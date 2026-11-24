@@ -132,8 +132,9 @@ export const ferry: ReelScene = {
     ambience: [
       // The ferry's own tune: a folk lullaby made with Lyria 3.5 from a text prompt about this dock at dusk (25 Nov
       // 2026, the maintainer: "it could use a custom piece of music"). It begins on its first notes after under a
-      // second of silence, so the Reel takes it from 0.9 s.
-      { src: "ferry-music.mp3", gain: 0.55, clip: [0.9, 15.9], at: 0 },
+      // second of silence, so the Reel takes it from 0.9 s. It is also on both Kind Country campaigns' Chapter 1
+      // soundboard pages and their "Stay a little longer" playlists, as "Boarding the toast ferry".
+      { src: "https://cdn.dungeongrimoire.com/sounds/fc8ae595-641f-4127-87ad-03588f3710d1/ai/783c2f34-5ac8-4c79-b98f-0ebdfb74a949.mp3", gain: 0.55, clip: [0.9, 15.9], at: 0 },
       // A breath of evening air under it (CC0, the soundboard library).
       { src: "https://cdn.dungeongrimoire.com/sounds/library/wind/park-wind.ogg", gain: 0.06 },
       // A small bell as he holds out the basket.
