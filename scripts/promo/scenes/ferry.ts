@@ -26,19 +26,22 @@ const look = (x: number) => (x - PLATE.width / 2) * k;
 // Measured on the painted plate (25 Nov 2026), in its own pixels. The porch lantern hangs at (275, 376); the dock's
 // deck runs from x 400 to 1264 with its top at about y 600; under its right half the marmalade is open water.
 const LANTERN = { x: 275, y: 376 };
-/** Where Crumble stands, on the deck near its end. */
-const CRUMBLE_FEET = { x: 1165, y: 604 };
+/** Where Crumble stands: on the deck near its end, set back from its front edge (at y 604 he stood on the very lip). */
+const CRUMBLE_FEET = { x: 1150, y: 590 };
 /**
  * He is drawn about 120 plate pixels tall, larger than the dock's posts strictly allow (about 50), so he reads on a
  * phone: a storybook's scale, not a survey's. His picture is 1024 x 1536 and he fills 0.98 of its height.
  */
 const CRUMBLE_WIDTH = (120 / (1.5 * 0.98)) * k;
-/** The raft floats in front of the dock, left of Crumble so its lantern post is not under his feet: its waterline, and about 280 plate pixels of toast. */
-const RAFT_WATERLINE = { x: 915, y: 728 };
+/**
+ * The raft is his, so it is moored right at his feet, along the dock's end, with its lantern post at the far end
+ * (right) so the post never stands under him: its waterline, and about 280 plate pixels of toast.
+ */
+const RAFT_WATERLINE = { x: 1215, y: 702 };
 const RAFT_WIDTH = (280 / 0.93) * k;
 
 /** How far the camera pushes in at the loop's middle (the Reel's end): 2 is twice as close. */
-const PUSH = 1;
+const PUSH = 0.85;
 const LOOP = 30;
 /** The camera's scale at `t`, as `cameraAt` computes it. */
 const scaleAt = (t: number) => 1 + PUSH * (0.5 - 0.5 * Math.cos((2 * Math.PI * t) / LOOP));
@@ -66,8 +69,8 @@ export const ferry: ReelScene = {
     path: [
       lookAt(0, 330, 512),
       lookAt(2.8, 330, 512),
-      lookAt(7.5, 1080, 540),
-      lookAt(15, 1105, 560),
+      lookAt(7.5, 1180, 540),
+      lookAt(15, 1215, 545),
     ],
   },
   seed: 1276,
@@ -127,11 +130,14 @@ export const ferry: ReelScene = {
   grade: { tint: { color: [255, 200, 150], amount: 0.05 }, vignette: 0.28 },
   sound: {
     ambience: [
-      // Evening air over the marsh and a warm night's insects, low (CC0, the soundboard library).
-      { src: "https://cdn.dungeongrimoire.com/sounds/library/wind/park-wind.ogg", gain: 0.12 },
-      { src: "https://cdn.dungeongrimoire.com/sounds/library/night/cicadas-bed.ogg", gain: 0.08 },
+      // The ferry's own tune: a folk lullaby made with Lyria 3.5 from a text prompt about this dock at dusk (25 Nov
+      // 2026, the maintainer: "it could use a custom piece of music"). It begins on its first notes after under a
+      // second of silence, so the Reel takes it from 0.9 s.
+      { src: "ferry-music.mp3", gain: 0.55, clip: [0.9, 15.9], at: 0 },
+      // A breath of evening air under it (CC0, the soundboard library).
+      { src: "https://cdn.dungeongrimoire.com/sounds/library/wind/park-wind.ogg", gain: 0.06 },
       // A small bell as he holds out the basket.
-      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--bell-03.ogg", gain: 2.4, clip: [0, 1.8], at: OFFER },
+      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--bell-03.ogg", gain: 3.5, clip: [0, 1.8], at: OFFER },
     ],
   },
 };
