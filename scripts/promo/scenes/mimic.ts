@@ -110,6 +110,14 @@ export const mimic: ReelScene = {
       { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--door-01.ogg", gain: 0.7, clip: [0, 0.9], at: BITE },
       { src: "https://cdn.dungeongrimoire.com/sounds/library/battle/melee-pack--animal-melee-sound.ogg", gain: 1.6, clip: [0, 0.6], at: BITE + 0.7 },
       { src: "https://cdn.dungeongrimoire.com/sounds/library/battle/rpg-sfx-pack--creature-roar-03.ogg", gain: 2.2, clip: [0, 1.2], at: BITE + 0.8 },
+      // Battle music from the bite to the end: "The mammoth thunders forth", the maintainer's own track made with the
+      // app's music generator, cut from its big hit at 23.85 s so the first beat lands on the snap.
+      {
+        src: "https://cdn.dungeongrimoire.com/sounds/fc8ae595-641f-4127-87ad-03588f3710d1/ai/b474356a-cf4c-4730-b233-04714fdde895.mp3",
+        gain: 0.7,
+        clip: [23.85, 29.85],
+        at: BITE + 0.7,
+      },
     ],
   },
 };
