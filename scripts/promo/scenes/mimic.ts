@@ -101,13 +101,15 @@ export const mimic: ReelScene = {
   grade: { tint: { color: [210, 185, 160], amount: 0.05 }, vignette: 0.35 },
   sound: {
     ambience: [
-      // CC0 dungeon room tone, a slow drip and the torches, from the soundboard library.
-      { src: "https://cdn.dungeongrimoire.com/sounds/library/dungeon/dungeon-ambience-loop.ogg", gain: 0.5 },
-      { src: "https://cdn.dungeongrimoire.com/sounds/library/dungeon/water-drip-loop.ogg", gain: 0.3 },
-      { src: "https://cdn.dungeongrimoire.com/sounds/library/fire/fireplace-loop.ogg", gain: 0.08 },
-      // The lid creaks as the chest shudders, then the bite (both CC0).
+      // CC0 dungeon room tone, a slow drip and the torches, from the soundboard library. Kept low: at 0.5 the room
+      // tone covered the first bite (it rose 4 dB over it, and the maintainer heard the creak but not the bite).
+      { src: "https://cdn.dungeongrimoire.com/sounds/library/dungeon/dungeon-ambience-loop.ogg", gain: 0.32 },
+      { src: "https://cdn.dungeongrimoire.com/sounds/library/dungeon/water-drip-loop.ogg", gain: 0.22 },
+      { src: "https://cdn.dungeongrimoire.com/sounds/library/fire/fireplace-loop.ogg", gain: 0.06 },
+      // The lid creaks as the chest shudders; then the jaws snap and it roars (all CC0).
       { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--door-01.ogg", gain: 0.7, clip: [0, 0.9], at: BITE },
-      { src: "https://cdn.dungeongrimoire.com/sounds/library/monster/creature-sfx-pack--monster-04.ogg", gain: 0.9, clip: [0, 1.3], at: BITE + 0.7 },
+      { src: "https://cdn.dungeongrimoire.com/sounds/library/battle/melee-pack--animal-melee-sound.ogg", gain: 1.6, clip: [0, 0.6], at: BITE + 0.7 },
+      { src: "https://cdn.dungeongrimoire.com/sounds/library/battle/rpg-sfx-pack--creature-roar-03.ogg", gain: 2.2, clip: [0, 1.2], at: BITE + 0.8 },
     ],
   },
 };
