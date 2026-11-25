@@ -100,10 +100,18 @@ export const mend: ReelScene = {
   grade: { tint: { color: [255, 205, 170], amount: 0.04 }, vignette: 0.3 },
   sound: {
     ambience: [
-      // Quiet room air, very low, so the bell stands clear of it.
-      { src: "https://cdn.dungeongrimoire.com/sounds/library/wind/park-wind.ogg", gain: 0.05 },
-      // A soft bell as the gold runs down the crack.
-      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--bell-01.ogg", gain: 4, clip: [0, 3], at: GATE.start },
+      // The Bisque Mending Song (the setting's songbook; the maintainer's recording, on both Kind Country
+      // campaigns' soundboards), verse 1 from 0:33.2: "Cracked is not broken, / Broken is not gone" under the first
+      // lines, "Gone is not the end of it, / Hold the pieces on" as the gold runs, and "Mended with a thread of gold"
+      // as the caption "Mended is the most beautiful word" arrives (line times from a transcription, 25 Nov 2026).
+      {
+        src: "https://cdn.dungeongrimoire.com/sounds/fc8ae595-641f-4127-87ad-03588f3710d1/a69c30a5-ea07-47fd-8dd6-b98b422983fb.mp3",
+        gain: 0.8,
+        clip: [33.2, 48.2],
+        at: 0,
+      },
+      // A soft bell as the gold starts down the crack, under the song.
+      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--bell-01.ogg", gain: 1.6, clip: [0, 3], at: GATE.start },
     ],
   },
 };

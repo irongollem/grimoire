@@ -108,9 +108,18 @@ export const hollow: ReelScene = {
   grade: { tint: { color: [255, 190, 150], amount: 0.05 }, vignette: 0.35 },
   sound: {
     ambience: [
-      // Evening air. A low hum would be ideal, and the library has none: the cicadas stand in, very low.
-      { src: "https://cdn.dungeongrimoire.com/sounds/library/wind/park-wind.ogg", gain: 0.2 },
-      { src: "https://cdn.dungeongrimoire.com/sounds/library/night/cicadas-bed.ogg", gain: 0.07 },
+      // The Settling Lullaby, the Hollow procession's own song (the setting's songbook; the maintainer's recording,
+      // on both Kind Country campaigns' soundboards), from 0:09.5: "The dusk is low, the road is white, / the line
+      // goes soft and slow" under the walk's first lines, then "The still-keeper has said your name. / Rest now.
+      // Here you go." to the end (line times from a transcription, 25 Nov 2026).
+      {
+        src: "https://cdn.dungeongrimoire.com/sounds/fc8ae595-641f-4127-87ad-03588f3710d1/6759c2e5-864f-4c86-98c8-68ef10000b61.mp3",
+        gain: 0.8,
+        clip: [9.5, 24.5],
+        at: 0,
+      },
+      // A breath of evening air under it.
+      { src: "https://cdn.dungeongrimoire.com/sounds/library/wind/park-wind.ogg", gain: 0.05 },
     ],
   },
 };
