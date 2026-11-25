@@ -144,11 +144,11 @@ export const hospice: ReelScene = {
       // forward at 0.75 s and fully back at 2.25 s, every 3 s, so the creak plays across each roll back. Only the
       // creak's body is used (0.5 to 1.5 s of the file; before 0.5 s it is all but silent). A cup set down at 10.5 s
       // sounded like metal and was taken out (the maintainer, 25 Nov 2026).
-      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--door-01.ogg", gain: 2.6, clip: [0.5, 1.5], at: 1.25 },
-      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--door-01.ogg", gain: 2.6, clip: [0.5, 1.5], at: 4.25 },
-      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--door-01.ogg", gain: 2.6, clip: [0.5, 1.5], at: 7.25 },
-      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--door-01.ogg", gain: 2.6, clip: [0.5, 1.5], at: 10.25 },
-      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--door-01.ogg", gain: 2.6, clip: [0.5, 1.5], at: 13.25 },
+      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--door-01.ogg", gain: 1.5, clip: [0.5, 1.5], at: 1.25 },
+      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--door-01.ogg", gain: 1.5, clip: [0.5, 1.5], at: 4.25 },
+      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--door-01.ogg", gain: 1.5, clip: [0.5, 1.5], at: 7.25 },
+      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--door-01.ogg", gain: 1.5, clip: [0.5, 1.5], at: 10.25 },
+      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--door-01.ogg", gain: 1.5, clip: [0.5, 1.5], at: 13.25 },
     ],
   },
 };
