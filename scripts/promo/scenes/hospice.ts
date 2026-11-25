@@ -130,13 +130,25 @@ export const hospice: ReelScene = {
   grade: { tint: { color: [255, 190, 130], amount: 0.05 }, vignette: 0.32 },
   sound: {
     ambience: [
-      // The hearth and the marsh wind, both very low: a quiet room.
-      { src: "https://cdn.dungeongrimoire.com/sounds/library/fire/fireplace-loop.ogg", gain: 0.1 },
-      { src: "https://cdn.dungeongrimoire.com/sounds/library/wind/park-wind.ogg", gain: 0.08 },
-      // The rocking chair creaks, twice, quietly; a cup is set down as the caption arrives.
-      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--door-01.ogg", gain: 0.25, clip: [0, 0.8], at: 5.2 },
-      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--door-01.ogg", gain: 0.2, clip: [0, 0.8], at: 9.4 },
-      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--dishes-02.ogg", gain: 1.2, clip: [0, 1.0], at: 10.5 },
+      // "Hospice Reach, clarinet I", the maintainer's piece for this place (on both Kind Country campaigns' Chapter 1
+      // soundboard pages), from its first notes at 0.9 s.
+      {
+        src: "https://cdn.dungeongrimoire.com/sounds/fc8ae595-641f-4127-87ad-03588f3710d1/9841ee61-5f07-40e1-b827-c89f53eb38fe.mp3",
+        gain: 0.5,
+        clip: [0.9, 15.9],
+        at: 0,
+      },
+      // The hearth, very low.
+      { src: "https://cdn.dungeongrimoire.com/sounds/library/fire/fireplace-loop.ogg", gain: 0.06 },
+      // The rocking chair creaks every time he leans back. His sway is 3 s a swing with no phase: he is fully
+      // forward at 0.75 s and fully back at 2.25 s, every 3 s, so the creak plays across each roll back. Only the
+      // creak's body is used (0.5 to 1.5 s of the file; before 0.5 s it is all but silent). A cup set down at 10.5 s
+      // sounded like metal and was taken out (the maintainer, 25 Nov 2026).
+      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--door-01.ogg", gain: 2.6, clip: [0.5, 1.5], at: 1.25 },
+      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--door-01.ogg", gain: 2.6, clip: [0.5, 1.5], at: 4.25 },
+      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--door-01.ogg", gain: 2.6, clip: [0.5, 1.5], at: 7.25 },
+      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--door-01.ogg", gain: 2.6, clip: [0.5, 1.5], at: 10.25 },
+      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--door-01.ogg", gain: 2.6, clip: [0.5, 1.5], at: 13.25 },
     ],
   },
 };
