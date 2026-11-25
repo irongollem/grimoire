@@ -142,11 +142,13 @@ export const watch: ReelScene = {
   grade: { tint: { color: [170, 170, 210], amount: 0.07 }, vignette: 0.4 },
   sound: {
     ambience: [
-      { src: "https://cdn.dungeongrimoire.com/sounds/library/night/cicadas-bed.ogg", gain: 0.25 },
+      // The night insects, until the first eyes open: then they stop, all at once, the way a wood goes quiet when
+      // something is watching (the caption's own tip). A breath and a howl from a creature pack were here first and
+      // read as a cartoon moan (the maintainer, 25 Nov 2026).
+      { src: "https://cdn.dungeongrimoire.com/sounds/library/night/cicadas-bed.ogg", gain: 0.35, clip: [0, 10.9], at: 0 },
       { src: "https://cdn.dungeongrimoire.com/sounds/library/fire/fireplace-loop.ogg", gain: 0.1 },
-      // The first pair opens on a long breath, and the rest answer with a howl.
-      { src: "https://cdn.dungeongrimoire.com/sounds/library/monster/creature-sfx-pack--breath.ogg", gain: 2.5, clip: [0, 2.2], at: 11.0 },
-      { src: "https://cdn.dungeongrimoire.com/sounds/library/monster/creature-sfx-pack--howl.ogg", gain: 1.9, clip: [0, 2.6], at: 12.4 },
+      // In the silence, one low growl from the trees as the rest of the eyes open.
+      { src: "https://cdn.dungeongrimoire.com/sounds/library/battle/rpg-sfx-pack--creature-roar-01.ogg", gain: 1.4, clip: [0, 0.7], at: 13.2 },
     ],
   },
 };
