@@ -6,9 +6,11 @@ import { createPinia, setActivePinia } from "pinia";
 import { useAuthStore } from "@/stores/auth";
 import type { PartyMember } from "@/types/party.types";
 
-const { fake, chat, partyRows } = await vi.hoisted(async () => {
+const { fake, chat, partyRows, memorialRows } = await vi.hoisted(async () => {
   const { createSupabaseFake } = await import("@/test/supabaseFake");
-  return { fake: createSupabaseFake(), chat: { sendCurrencyDrop: vi.fn() }, partyRows: { value: [] as { id: string; name: string }[] } };
+  return { fake: createSupabaseFake(), chat: { sendCurrencyDrop: vi.fn() }, partyRows: { value: [] as { id: string; name: string }[] },
+    memorialRows: { value: [] as { party_member_id: string; restored_at: string | null }[] },
+  };
 });
 vi.mock("@/lib/supabase", () => ({ supabase: fake.client, getCurrentUser: () => ({ id: "u1" }) }));
 vi.mock("@/composables/campaign/useCampaignMessages", () => ({ useCampaignMessages: () => chat }));
@@ -16,6 +18,9 @@ vi.mock("@/composables/campaign/chatSendErrors", () => ({ useChatSendFailure: ()
 vi.mock("@/composables/party/useParty", () => ({
   useParty: () => ({ data: ref(partyRows.value) }),
   useUpdatePartyMember: () => ({ mutateAsync: vi.fn() }),
+}));
+vi.mock("@/composables/memorials/useMemorials", () => ({
+  useCampaignMemorials: () => ({ data: ref(memorialRows.value) }),
 }));
 vi.mock("@/composables/rules/useSpecies", () => ({ useSpeciesByIds: () => ({ data: ref(new Map()) }) }));
 vi.mock("@/composables/items/useGiveInventory", () => ({ useGiveCoins: () => ({ mutateAsync: vi.fn() }) }));
@@ -47,6 +52,7 @@ const rpcCalls = (name: string) => fake.calls.filter((c) => c.kind === "rpc" && 
 beforeEach(() => {
   setActivePinia(createPinia());
   partyRows.value = [];
+  memorialRows.value = [];
   fake.reset();
   chat.sendCurrencyDrop.mockReset();
   fake.onRpc("adjust_purse", () => ({}));
@@ -96,6 +102,17 @@ describe("useCharacterPurse giving coins", () => {
     expect(purse.coinGiveCanSend.value).toBe(false);
     purse.coinGiveTo.value = "m2";
     expect(purse.coinGiveCanSend.value).toBe(true);
+  });
+
+  // #1289: a player's two dead characters were offered as people to give gold to.
+  it("offers only characters still at the table: a fallen one is left out, a restored one is back", () => {
+    partyRows.value = [{ id: "m1", name: "Vex" }, { id: "m2", name: "Irvine" }, { id: "m3", name: "Old Marn" }, { id: "m4", name: "Tansy" }];
+    memorialRows.value = [
+      { party_member_id: "m3", restored_at: null },
+      { party_member_id: "m4", restored_at: "2026-11-01T00:00:00Z" },
+    ];
+    const purse = mountPurse();
+    expect(purse.coinGiveRecipients.value.map((m) => m.name)).toEqual(["Irvine", "Tansy"]);
   });
 
   it("says whose coins leave: 'you' on your own purse, the character's name on anyone else's", () => {

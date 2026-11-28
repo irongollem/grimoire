@@ -240,6 +240,7 @@ const {
   partyStash,
   showStash,
   partyMembers,
+  giveRecipients,
   allContainers,
   allItems,
   catalogue,
@@ -261,6 +262,8 @@ const {
   /** False on the DM's character tab: the stash is the party's and lives on the Party page. */
   showStash: boolean;
   partyMembers: PartyMember[];
+  /** Who can be handed an item: the party as it sits at the table, without the fallen and retired (#1289). */
+  giveRecipients: PartyMember[];
   allContainers: PartyInventoryItem[];
   allItems: Item[];
   catalogue: ItemIndexEntry[];
@@ -288,7 +291,7 @@ function hasContent(inv: PartyInventoryItem): boolean {
 
 /** Everyone else at the table; the stash is already a Move target, so it is not repeated. */
 const giveTargets = computed(() =>
-  partyMembers.filter((m) => m.id !== resolvedMemberId).map((m) => ({ id: m.id, name: m.name })),
+  giveRecipients.filter((m) => m.id !== resolvedMemberId).map((m) => ({ id: m.id, name: m.name })),
 );
 
 interface SortAddEvent { newIndex?: number; }

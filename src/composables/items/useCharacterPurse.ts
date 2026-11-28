@@ -2,7 +2,8 @@ import { computed, ref, type Ref } from "vue";
 import type { PartyMember } from "@/types/party.types";
 import { hasPowerfulBuild, carryCapacity } from "@/lib/utils";
 import { ENCUMBERED_AT, HEAVY_AT, burdenLevel as burdenOf, carryColorClass } from "@/lib/inventory/pack";
-import { useParty, useUpdatePartyMember } from "@/composables/party/useParty";
+import { useUpdatePartyMember } from "@/composables/party/useParty";
+import { useActiveParty } from "@/composables/party/useActiveParty";
 import { useCurrency } from "@/composables/currency/useCurrency";
 import { hasCoins, type Coins } from "@/lib/currency/currency";
 import { useAdjustPurse, useSetPurseCoin } from "@/composables/items/usePurseWrites";
@@ -27,7 +28,7 @@ export function useCharacterPurse(member: Ref<PartyMember | null>, totalCarriedW
   const { sendCurrencyDrop } = useCampaignMessages();
   const toast = useToast();
   const { currency } = useCurrency();
-  const { data: partyMembers } = useParty();
+  const { data: activeParty } = useActiveParty();
   const { mutateAsync: giveCoins } = useGiveCoins();
   const { reportChatFailure } = useChatSendFailure();
   const { data: speciesById } = useSpeciesByIds(() => [member.value?.species_id]);
@@ -138,9 +139,9 @@ export function useCharacterPurse(member: Ref<PartyMember | null>, totalCarriedW
   const showCoinGive = ref(false);
   const coinGive = ref<Coins>({});
   const coinGiveTo = ref("");
-  /** Everyone at the table but this character; the stash is not a person to hand coin to. */
+  /** Everyone still at the table but this character: the fallen and retired are not paid (#1289), and the stash is not a person to hand coin to. */
   const coinGiveRecipients = computed(() =>
-    (partyMembers.value ?? []).filter((m) => m.id !== member.value?.id),
+    (activeParty.value ?? []).filter((m) => m.id !== member.value?.id),
   );
   const coinGiveRecipient = computed(
     () => coinGiveRecipients.value.find((m) => m.id === coinGiveTo.value) ?? null,

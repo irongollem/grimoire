@@ -330,7 +330,7 @@ A full equipment and item management system. Full detail documented separately i
 
 - One editable row per coin of the campaign's currency, with inline increment/decrement
 - "Drop Coins to Chat" form deducts chosen amounts and posts a currency-drop message to campaign chat
-- "Give coins…" opens a slip: a recipient (every other party member), one field per coin (`CoinInput`), a live "Leaves you 36 gp, 12 sp, 30 cp." line and a button naming the act ("Give 5 gp to Dorn"), disabled when nothing is entered or an amount is negative or above the purse (`coinGive.ts`, held by `coinGive.test.ts`). It calls `give_coins` through `useGiveCoins`; there is no accept step and no chat announcement, the receiver's page refreshes from the campaign ring. The DM gets the same on a character's Inventory tab (#1112)
+- "Give coins…" opens a slip: a recipient (every other character still at the table: `useActiveParty`, so the fallen and retired are not offered, and `give_coins` / `give_inventory_item` refuse one as a recipient whatever the picker shows, #1289), one field per coin (`CoinInput`), a live "Leaves you 36 gp, 12 sp, 30 cp." line and a button naming the act ("Give 5 gp to Dorn"), disabled when nothing is entered or an amount is negative or above the purse (`coinGive.ts`, held by `coinGive.test.ts`). It calls `give_coins` through `useGiveCoins`; there is no accept step and no chat announcement, the receiver's page refreshes from the campaign ring. The DM gets the same on a character's Inventory tab (#1112)
 
 **Giving items (#1112):** every row's menu (and a container's header menu) has a "Give to" group listing the other party members, stash rows included; the stash itself is a Move target, not repeated. A stack asks how many first (an inline count with minus and plus, default all); a container goes whole, contents with it. Always the `give_inventory_item` RPC (`useGiveInventoryItem`), never a `carried_by` update, which RLS no longer lets a player write into another pack.
 
@@ -439,7 +439,7 @@ Tab: `/play/journal?tab=world` (`PlayerJournalWorldTab.vue`). The canon as a pla
 
 Tab: `/play/journal?tab=story`, after My Journal (`PlayerJournalStoryTab.vue`). The player's own character's backstory
 as it is written together with the DM (see "Backstories, written together" in [canon.md](canon.md)). First the character's
-Backstory field as **Before play** (`BackstoryBeforePlay`, editable, the same field the character page's About edits),
+private opening as **Before play** (`BackstoryBeforePlay`, editable, stored in `party_member_backstories` and read only by the owner, the seated player and the DM; the public About is `player_description`, shown by `PlayerLoreTab`),
 then the passages told to this player in the order the story grew (`written_at`), from `usePlayerCanon` (`get_player_canon`
 for the entry, `get_player_lore_passages` for the passages, which now say `by_dm` and `written_at`). Their own passages are
 editable and removable (`StoryPassage`: heading and text autosave through `updateMyPassage`, which reads the row back to
@@ -451,7 +451,7 @@ default: a backstory is party-visible on the sheet), every party member (`shared
 cannot write. Unread rides `player_read_items` (type `canon_backstory`, keyed by the entry, dated by the DM's newest told
 passage): the newest passage the DM told since the player last opened the tab is marked New, and `usePlayerUnread` carries
 it as the `story` section (the tab dot, the nav dot) and a `story` item in the Hearth's "new for you". The party member
-lightbox shows another character's Before play as before plus their passages told to the viewer (`PartyMemberStory`).
+lightbox shows another character's passages told to the viewer (`PartyMemberStory`); it shows their public About (`player_description`), never their Before play, which is private.
 
 ### Handouts (#970)
 
