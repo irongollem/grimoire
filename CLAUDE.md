@@ -81,6 +81,24 @@ Same rule forward in time: no "we'll refactor later", no "we'll extract this whe
 
 Model choice for the *overseer* follows the judgment load, not habit: a spec-executable story (the ticket already contains the decisions) runs fine with Opus at the helm; judgment-heavy work — UX design, security-sensitive review, architecture — warrants the top model. Session model is the user's call; this paragraph is for recommending one when asked.
 
+## One Fact, One Place — before you add a table or a column
+
+**A fact is stored once. A new table is the last resort, not the first.** The schema passed 200 tables in eight months, each one reasonable on the day it was added, and nobody was counting (the maintainer, 29 Nov 2026: "I don't want the same data stored on two tables, that's bad software design"). Every table costs an RLS policy set, grants, ring triggers, a registry entry, a demo-copy verdict and a place in every campaign copy, hand-over and erasure, for as long as it exists.
+
+**Before a migration creates a table or a column, answer these in the migration's header comment:**
+
+1. **Where does this fact live today?** Search the schema, not your memory. If it already exists anywhere, read it from there; do not copy it.
+2. **Why can no existing table hold it?** A column on the row it describes, or a row in a table of the same shape, beats a new table. The reasons that do justify one: a different audience (RLS is per row, so a field only some readers of a row may see cannot share that row; this is why `party_member_backstories` exists, #1290), a different cardinality (many per parent), or a different lifetime.
+3. **What does it replace?** If the new shape supersedes an old one, the old column or table is dropped in the same change, with its readers moved. "Keep both for now" is how the duplicates below came to be.
+
+**Never store what can be derived.** No mirror columns, no denormalised copies, no cached totals kept in step by a trigger or, worse, by the client. `party_members.class` and `subclass` mirrored the primary `character_classes` row through three triggers, and `party_members.level` duplicated the sum of the class levels with nothing syncing it at all; a multiclass character then read as its primary class on some thirty-five screens, because each one had picked the nearer column (#1284, #1291). If a read is too slow, that is a measurement to show first, and then an index or a view, before a second copy of the data.
+
+**The one copy that is not a duplicate is a snapshot:** a record of what something was at a moment, which must not change when its source does. `character_memorials.class_name` freezes a fallen hero; an invoice line keeps the price it was sold at. Say so in a comment on the column, so the next reader does not "fix" it into a join or mistake it for precedent.
+
+**A table nothing reads is deleted, not kept in case.** The same holds for a column. Leave the Plate Clean applies to the schema too.
+
+#1292 is the audit of what had already grown by the time this was written.
+
 ## Supabase Migration Rules
 
 **CRITICAL — updated_at trigger pattern:**
