@@ -93,7 +93,8 @@ interface BackstoryMember {
   subrace: string | null;
   level: number | null;
   species_id: string | null;
-  player_description: string | null;
+  /** The private "Before play" opening, from `party_member_backstories` (#1290), not the public About. */
+  opening: string | null;
 }
 
 type Mode = "premise" | "truths" | "clues" | "questions" | "forces" | "lore" | "secrets" | "read" | "arcs" | "peoples" | "backstory" | "species" | "habitats";
@@ -299,12 +300,16 @@ serve(serveUser(async ({ user, req, report }) => {
   // A character of another campaign is not found, however well the id is spelt: asked before any credit is held.
   let backstoryMember: BackstoryMember | null = null;
   if (mode === "backstory") {
-    const members = await readRows<BackstoryMember>(
-      admin.from("party_members").select("name, class, subclass, subrace, level, species_id, player_description")
+    const members = await readRows<Omit<BackstoryMember, "opening">>(
+      admin.from("party_members").select("name, class, subclass, subrace, level, species_id")
         .eq("campaign_id", campaign.id).eq("id", partyMemberId),
     );
-    backstoryMember = members[0] ?? null;
-    if (!backstoryMember) return jsonError(404, "party_member_not_found", "Character not found.");
+    if (!members[0]) return jsonError(404, "party_member_not_found", "Character not found.");
+    // Read only for a character already proven to be this campaign's.
+    const openings = await readRows<{ opening: string | null }>(
+      admin.from("party_member_backstories").select("opening").eq("party_member_id", partyMemberId),
+    );
+    backstoryMember = { ...members[0], opening: openings[0]?.opening ?? null };
   }
 
   const { promptRow: PROMPT_ROW, ledger: LEDGER_REASON } = MODES[mode];
@@ -505,7 +510,7 @@ serve(serveUser(async ({ user, req, report }) => {
           member.class ? `${member.class}${member.subclass ? ` (${member.subclass})` : ""}` : null,
           member.level ? `level ${member.level}` : null,
         ].filter((t): t is string => !!t && t.trim() !== "").join(", ");
-        const before = toPlainText(member.player_description).trim();
+        const before = toPlainText(member.opening).trim();
         system = base(backstoryShape());
         user_ = `${steer}The character: ${wrapUserInput(member.name)}\n` +
           `What the sheet says: ${sheet !== "" ? sheet : "(nothing readable)"}\n\n` +

@@ -1,6 +1,7 @@
 import { getCurrentUser, supabase } from "@/lib/supabase";
 import { createCanonPassage } from "@/lib/canon/canonPassageWrites";
 import { queueCanonEmbedding } from "@/lib/canon/queueCanonEmbedding";
+import { fetchBackstoryOpening, saveBackstoryOpening } from "@/composables/party/usePartyMemberBackstory";
 import { appendTiptapDoc } from "@/lib/notes/appendTiptap";
 import type { NoteWas } from "@/lib/notes/noteSorting";
 import type { EntityNote } from "@/types/faction.types";
@@ -83,23 +84,12 @@ export async function linkNoteToSession(noteId: string, sessionId: string): Prom
   if (data.length === 0) throw new Error("The note could not be linked: it is gone, or you may not change it.");
 }
 
-/** Appends a note's text to a character's own description, read fresh so an edit made meanwhile is not overwritten. */
+/** Appends a note's text to a character's private backstory opening, read fresh so an edit made meanwhile is not overwritten. */
 export async function appendToBackstory(partyMemberId: string, content: string | null): Promise<void> {
-  const { data: member, error: readError } = await supabase
-    .from("party_members")
-    .select("player_description")
-    .eq("id", partyMemberId)
-    .single();
-  if (readError) throw readError;
-  const next = appendTiptapDoc((member as { player_description: string | null }).player_description, content);
-  if (next === null) throw new Error("This text, or the character's description, is in an older format. Open it to add the text by hand.");
-  const { data, error } = await supabase
-    .from("party_members")
-    .update({ player_description: next })
-    .eq("id", partyMemberId)
-    .select("id");
-  if (error) throw error;
-  if (data.length === 0) throw new Error("The character could not be changed.");
+  const opening = await fetchBackstoryOpening(partyMemberId);
+  const next = appendTiptapDoc(opening, content);
+  if (next === null) throw new Error("This text, or the character's backstory, is in an older format. Open it to add the text by hand.");
+  await saveBackstoryOpening(partyMemberId, next);
 }
 
 /**

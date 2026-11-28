@@ -57,7 +57,7 @@
 
 <script setup lang="ts">
 /**
- * One character's backstory, in the Backstories chapter's entry pane: their own Backstory field as "Before play", then every
+ * One character's backstory, in the Backstories chapter's entry pane: their private opening as "Before play" (`party_member_backstories`, #1290), then every
  * passage in order (the player's own marked as theirs, the DM's untold until told to that character), and the character's
  * own Connections block (#1279 item 12: the character is the one subject, so a hometown tied here is tied to the character
  * and shows on their page too; people, places and things alike). The DM edits every passage. The entry is made the first time a character is opened.

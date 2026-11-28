@@ -29,6 +29,7 @@
             :background-name="backgroundName"
             :ac="ac"
             :items="items"
+            :backstory-opening="backstoryOpening ?? null"
             :debug="showBoxes"
           />
           <CharacterSheetRenderer
@@ -117,6 +118,7 @@ import { useAllCustomClasses, useAllSystemClasses } from "@/composables/rules/us
 import type { SheetClassInput } from "@/rules/sheetClassData";
 import type { PartyInventoryItem } from "@/types/inventory.types";
 import type { Item } from "@/types/item.types";
+import { useBackstoryOpening } from "@/composables/party/usePartyMemberBackstory";
 import { useArmorClass } from "@/composables/party/useArmorClass";
 import {
   useCharacterSheetPdf,
@@ -177,6 +179,8 @@ watch(theme, (v) => storageKey && safeLocalStorage().setItem(`cs-theme-${storage
 watch(illustratedTheme, (v) => storageKey && safeLocalStorage().setItem(`cs-illus-theme-${storageKey}`, v));
 
 const { isGenerating, exportPdf } = useCharacterSheetPdf();
+// Null for a reader who may not see the private opening; the illustrated back then prints its blank box.
+const { data: backstoryOpening } = useBackstoryOpening(() => member.id);
 
 async function doExport() {
   if (!classInput.value) return;

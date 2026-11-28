@@ -6,6 +6,7 @@ import type { SheetClassInput } from "@/rules/sheetClassData";
 import CharacterSheetRenderer from "@/components/character-sheet/CharacterSheetRenderer.vue";
 import IllustratedSheetDocument from "@/components/character-sheet/illustrated/IllustratedSheetDocument.vue";
 import { PAGE_PX as ILLUSTRATED_PAGE_PX, type IllustratedTheme, type SheetPageSize, type SheetTheme } from "@/components/character-sheet/illustrated/sheetTypes";
+import { fetchBackstoryOpening } from "@/composables/party/usePartyMemberBackstory";
 import { chunksArrived } from "@/lib/staleChunkRecovery";
 
 /** Two distinct export styles: the CSS-themed "clean" sheets, and the fully
@@ -81,6 +82,17 @@ export function useCharacterSheetPdf() {
   ): Promise<void> {
     isGenerating.value = true;
 
+    // The off-screen app has no query client, so the private opening is read here. A reader who may not see it gets null.
+    let backstoryOpening: string | null = null;
+    if (mode === "illustrated") {
+      try {
+        backstoryOpening = await fetchBackstoryOpening(member.id);
+      } catch (error) {
+        isGenerating.value = false;
+        throw error;
+      }
+    }
+
     const { w: pxW, h: pxH } = mode === "illustrated" ? ILLUSTRATED_PAGE_PX[pageSize] : PAGE_DIMS_PX[pageSize];
     const { w: mmW, h: mmH, format } = PAGE_DIMS_MM[pageSize];
 
@@ -103,7 +115,7 @@ export function useCharacterSheetPdf() {
       speciesName,
       backgroundName,
       ac,
-      ...(mode === "illustrated" ? { items } : { sensesText }),
+      ...(mode === "illustrated" ? { items, backstoryOpening } : { sensesText }),
     });
     app.mount(container);
 

@@ -154,10 +154,12 @@ export function toFront(
 
 // BACK — populate from existing columns where present; everything else falls
 // back to "" / [] so an unfilled section prints as the blank illustrated box.
-export function toBack(m: PartyMember): BackData {
+// The backstory is the private opening (`party_member_backstories`, #1290), passed in because it is its own read;
+// a viewer who may not read it passes null and gets a blank box.
+export function toBack(m: PartyMember, backstoryOpening: string | null): BackData {
   return {
     appearance: m.physical_description ?? "",
-    backstory: m.player_description ?? "",
+    backstory: backstoryOpening ?? "",
     crest: initials(m.name),
     crestCap: "",
     allies: [],                          // no relation/JSON source yet

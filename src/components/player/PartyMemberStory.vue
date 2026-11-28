@@ -10,8 +10,8 @@
 
 <script setup lang="ts">
 /**
- * What this player may read of another character's backstory, past the Before play text the lightbox already shows
- * (#1226 story 10). The database's projection decides: a passage arrives only when it was told to the viewer, on a
+ * What this player may read of another character's backstory (#1226 story 10). The Before play opening is never
+ * here: it is private to that character's player and the DM (#1290). The database's projection decides: a passage arrives only when it was told to the viewer, on a
  * backstory the DM shared with them, so nothing is filtered here.
  */
 import { computed } from "vue";

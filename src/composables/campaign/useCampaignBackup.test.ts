@@ -160,6 +160,38 @@ describe("executeImport restored campaign", () => {
   });
 });
 
+describe("executeImport backstory openings (#1290)", () => {
+  beforeEach(() => {
+    inserted.length = 0;
+    fake.reset();
+  });
+
+  // Bug caught: openings dropped from a restore, or kept under the old character id so the row points at nobody.
+  it("restores each opening under the restored character's new id, mentions remapped", async () => {
+    const opening = JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "entityMention", attrs: { entityType: "npc", id: "npc-1" } }] }] });
+    const backup = backupWith({
+      party_members: [member],
+      npcs: [{ id: "npc-1", name: "Mira" }],
+      party_member_backstories: [{ id: "b-1", party_member_id: "pm-1", opening }],
+    });
+    await executeImport(backup, "Restored");
+    const restoredMember = inserted.find((i) => i.table === "party_members")!.rows[0];
+    const restoredNpc = inserted.find((i) => i.table === "npcs")!.rows[0];
+    const [row] = inserted.find((i) => i.table === "party_member_backstories")!.rows;
+    expect(row.party_member_id).toBe(restoredMember.id);
+    expect(row.party_member_id).not.toBe("pm-1");
+    expect(JSON.parse(row.opening as string).content[0].content[0].attrs.id).toBe(restoredNpc.id);
+  });
+
+  // Bug caught: an older backup's player_description (now the public About) restored as a private opening.
+  it("writes no opening for a backup that predates the table, and keeps player_description as the About", async () => {
+    const backup = backupWith({ party_members: [{ ...member, player_description: "the about" }] });
+    await executeImport(backup, "Restored");
+    expect(inserted.find((i) => i.table === "party_member_backstories")).toBeUndefined();
+    expect(inserted.find((i) => i.table === "party_members")!.rows[0].player_description).toBe("the about");
+  });
+});
+
 describe("executeImport class definitions", () => {
   beforeEach(() => {
     inserted.length = 0;
@@ -649,6 +681,18 @@ describe("exporting a campaign", () => {
     ]);
     const backup = await exportBackup("c1");
     expect(backup.scriptorium_chapters?.map((c) => c.id)).toEqual(["ch-1"]);
+  });
+
+  // Bug caught: the private openings left out of the file, so a restore loses every character's Before play.
+  it("carries this campaign's characters' backstory openings and no other campaign's", async () => {
+    fake.seed("campaigns", [campaignRow("c1", "The Mere")]);
+    fake.seed("party_members", [{ id: "pm1", campaign_id: "c1" }, { id: "pm-other", campaign_id: "c2" }]);
+    fake.seed("party_member_backstories", [
+      { id: "b1", party_member_id: "pm1", opening: "mine" },
+      { id: "b-other", party_member_id: "pm-other", opening: "theirs" },
+    ]);
+    const backup = await exportBackup("c1");
+    expect(backup.party_member_backstories?.map((b) => b.id)).toEqual(["b1"]);
   });
 
   it("names the file after the campaign without stray dashes", async () => {

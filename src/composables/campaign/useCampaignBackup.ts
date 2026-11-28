@@ -38,6 +38,9 @@ export interface GrimoireBackup {
   exported_at: string;
   campaign: Row;
   party_members: Row[];
+  /** The private backstory openings (#1290), one per character that has one. Absent from a backup taken before they
+   *  had a table of their own; those restore none (an old `player_description` is the public About, not an opening). */
+  party_member_backstories?: Row[];
   character_classes: Row[];
   /** The class and subclass definitions the characters are pinned to: the
    *  campaign's own, plus any campaign-less one a character plays. */
@@ -274,6 +277,7 @@ async function buildExport(campaignId: string): Promise<GrimoireBackup> {
 
   const [
     characterClasses,
+    partyMemberBackstories,
     characterSpells,
     factionNpcs,
     factionPartyMembers,
@@ -288,6 +292,7 @@ async function buildExport(campaignId: string): Promise<GrimoireBackup> {
     storeItems,
   ] = await Promise.all([
     qByIds("character_classes", "party_member_id", pmIds),
+    qByIds("party_member_backstories", "party_member_id", pmIds),
     qByIds("character_spells", "party_member_id", pmIds),
     qByIds("faction_npcs", "faction_id", factionIds),
     qByIds("faction_party_members", "faction_id", factionIds),
@@ -363,6 +368,7 @@ async function buildExport(campaignId: string): Promise<GrimoireBackup> {
     exported_at: new Date().toISOString(),
     campaign: campaignExport,
     party_members: partyMembers,
+    party_member_backstories: partyMemberBackstories,
     character_classes: characterClasses,
     custom_classes: customClasses,
     custom_subclasses: customSubclasses,
@@ -606,6 +612,15 @@ export async function executeImport(
         bonds: rMention(own.bonds, idMap),
         flaws: rMention(own.flaws, idMap),
         player_description: rMention(own.player_description, idMap),
+      })),
+    );
+
+    // The private openings, under the restored characters. A backup from before they had a table restores none.
+    await batchInsert(
+      "party_member_backstories",
+      (backup.party_member_backstories ?? []).map((row) => ({
+        party_member_id: r(row.party_member_id, idMap),
+        opening: rMention(row.opening, idMap),
       })),
     );
 

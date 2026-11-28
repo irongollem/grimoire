@@ -136,9 +136,11 @@ Clicking a member's name navigates to `/party/:id` (`PartyMemberView.vue`), whic
 
 ## The Backstory field is a backstory's opening (#1226 story 10)
 
-The Backstory field (`party_members.player_description`, rich text, labelled About on the sheet) is the first part,
-**Before play**, of the character's backstory in the campaign's canon, not a copy of it: it stays on the character so it
-travels between campaigns and into the Hall of Heroes, and the player and the DM both edit it there, on the Canon page
+The character's private opening (`party_member_backstories.opening`, rich text, #1290) is the first part,
+**Before play**, of the character's backstory in the campaign's canon, not a copy of it: it stays on the character, readable
+only by its owner, the player seated at it and the campaign's DM (no other member reads it; the print sheet's Backstory box
+is blank for them), and the player and the DM both edit it there, `usePartyMemberBackstory.ts` reads and saves it. The
+public **About** (`party_members.player_description`) is a separate field every member may read, on the Canon page
 (Backstories) and in the player's journal (My story). What grows from it during a campaign (the player's later passages,
 the DM's own, the people the past brings in) lives on the campaign's backstory entry. See "Backstories, written together" in
 [canon.md](canon.md).
@@ -1261,7 +1263,7 @@ The pipeline is `composables/party/useCharacterSheetPdf.ts` → off-screen `crea
 - `IllustratedSheet.vue` — renders one side; resolves its plate from `assets/sheets/{a4,letter}/` via `import.meta.glob`, lays out fields from the active config.
 - `IllustratedSheetDocument.vue` — stacks front + back (the two `.cs-page`s). Also the live preview component.
 - `sheetConfig.a4.ts` / `sheetConfig.letter.ts` — **independent** coordinate configs per page size; each `(theme, side)` owns its own `box: [left%, top%, width%, height%]` array, so nudging one never affects another. **All 20 (theme × side × size) sets are calibrated by eye against their plates.** Despite the design handoff's claim of a shared front grid, the AI-generated plates each have their **own geometry** (gothic sits ~5% lower than classic, fairy/sumi-e paint section headings mid-panel, letter plates are re-rendered — not squashed — A4), so every set is bespoke; treat any plate regeneration as a recalibration trigger.
-- `sheetData.ts` — maps `PartyMember` (+ inventory + vault `items`) to each section's values; ability/save/skill/spell/hit-die math mirrors `CharacterSheetRenderer`; attack bonus/damage math comes from the shared `src/rules/weaponAttack.ts` (extracted from `PlayerCombatTab`, 25 tests). The `items` catalog is supplied per context — views pass what `useStoredItemRefs` returns for the items the member holds (vault rows from the DM or player projection, library rows by id); without it equipped weapons degrade to improvised 1d4. Back narrative fields use existing columns where present (`physical_description`→appearance, `player_description`→backstory, `notes`→general notes, PIBF) and fall back to blank boxes otherwise (no migration).
+- `sheetData.ts` — maps `PartyMember` (+ inventory + vault `items`) to each section's values; ability/save/skill/spell/hit-die math mirrors `CharacterSheetRenderer`; attack bonus/damage math comes from the shared `src/rules/weaponAttack.ts` (extracted from `PlayerCombatTab`, 25 tests). The `items` catalog is supplied per context — views pass what `useStoredItemRefs` returns for the items the member holds (vault rows from the DM or player projection, library rows by id); without it equipped weapons degrade to improvised 1d4. Back narrative fields use existing columns where present (`physical_description`→appearance, the private opening (`party_member_backstories`, a read of its own passed in as `backstoryOpening`; the PDF export fetches it before mounting)→backstory, `notes`→general notes, PIBF) and fall back to blank boxes otherwise (no migration).
 - `sheetTypes.ts` — config + section types + page-px + per-theme typography/ink tokens.
 
 **Calibration:** the panel's **Boxes** toggle (illustrated mode, preview only — never exported) outlines every overlay box (`.illustrated.dbg .fld`) so coordinates can be nudged by eye against the plate art. For serious calibration work use the DEV-only route **`/dev/sheet-calibration?theme=<t>&side=<front|back>&size=<a4|letter>&debug=1`** (`views/dev/SheetCalibrationView.vue`) — a rich fixture at 100% scale, URL-driven for headless screenshot loops.

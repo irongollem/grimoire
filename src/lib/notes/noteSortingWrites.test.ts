@@ -80,18 +80,26 @@ describe("writeLoreEntry", () => {
 });
 
 describe("appendToBackstory", () => {
-  it("adds the text after the character's own description", async () => {
-    // Fails if the note's text replaces what the player wrote about their character.
-    fake.seed("party_members", [{ id: "pm1", player_description: doc("born in Mere") }]);
+  it("adds the text after the character's private opening, leaving the public About alone", async () => {
+    // Fails if the note's text replaces what the player wrote, or lands on the public About instead of the opening.
+    fake.seed("party_members", [{ id: "pm1", player_description: doc("the about") }]);
+    fake.seed("party_member_backstories", [{ party_member_id: "pm1", opening: doc("born in Mere") }]);
     await appendToBackstory("pm1", doc("raised by wolves"));
-    const [row] = fake.rows("party_members");
-    expect(JSON.parse(row.player_description as string).content).toHaveLength(2);
+    const [row] = fake.rows("party_member_backstories");
+    expect(JSON.parse(row.opening as string).content).toHaveLength(2);
+    expect(fake.rows("party_members")[0].player_description).toBe(doc("the about"));
   });
 
-  it("refuses a description in an older format instead of overwriting it", async () => {
-    fake.seed("party_members", [{ id: "pm1", player_description: "<p>old</p>" }]);
+  it("starts the opening when the character has none yet", async () => {
+    // Fails if a character with no opening row cannot receive a note.
+    await appendToBackstory("pm1", doc("raised by wolves"));
+    expect(fake.rows("party_member_backstories")).toEqual([expect.objectContaining({ party_member_id: "pm1" })]);
+  });
+
+  it("refuses an opening in an older format instead of overwriting it", async () => {
+    fake.seed("party_member_backstories", [{ party_member_id: "pm1", opening: "<p>old</p>" }]);
     await expect(appendToBackstory("pm1", doc("x"))).rejects.toThrow(/older format/);
-    expect(fake.rows("party_members")[0].player_description).toBe("<p>old</p>");
+    expect(fake.rows("party_member_backstories")[0].opening).toBe("<p>old</p>");
   });
 });
 
