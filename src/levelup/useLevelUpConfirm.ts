@@ -7,6 +7,8 @@ import type { PartyMember, SpellSlotEntry } from "@/types/party.types";
 import type { StoredClassResources } from "@/rules/features/characterFeatures";
 import { buildLevelUpPayload, type BuildLevelUpPayloadInput } from "./buildLevelUpPayload";
 import type { ResolvedPicks } from "./levelPicks";
+import { isPickCountMismatch, levelUpErrorMessage } from "./levelUpErrorMessage";
+import { LEVEL_UP_SPELL_REQUIREMENTS_KEY } from "./useLevelUpSpellRequirements";
 
 export interface ConfirmOptions {
   member: PartyMember;
@@ -155,7 +157,12 @@ export function useLevelUpConfirm(opts: ConfirmOptions) {
     } catch (e) {
       // A PostgREST error is a plain object with a message, not an Error: the server's own words
       // ("... is not a feat this character can take") are the ones worth showing.
-      error.value = errorMessage(e, "Failed to apply level up.");
+      const message = errorMessage(e, "Failed to apply level up.");
+      // The picks sent no longer match what the level requires: re-read the requirement so the steps follow it.
+      if (isPickCountMismatch(message)) {
+        void queryClient.invalidateQueries({ queryKey: [LEVEL_UP_SPELL_REQUIREMENTS_KEY] });
+      }
+      error.value = levelUpErrorMessage(message);
     } finally {
       isPending.value = false;
     }

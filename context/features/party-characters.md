@@ -1052,7 +1052,7 @@ The `LevelUpWizard` (at `src/levelup/LevelUpWizard.vue`) asks for every choice t
 
 Spell and cantrip choices come from `useLevelUpSpellCandidates`, which reads the merged Spellbook library — see [player-portal.md](player-portal.md) § "Where the spell pickers get their spells" for why it must not query the `spells` table, and for the three guards that keep an empty picker from producing a level-up that can never be confirmed (#736).
 
-The system class definition's `cantrips_known` table supplies the class-level total to the level-up picker where no revised-edition policy overrides it. For a 2014 Cleric, that is three through level 3 and four from level 4 onward (migration `20261127195331`).
+How many spells and cantrips the wizard asks for comes from `level_up_spell_requirements`, the function `apply_level_up` enforces the level with (#1287). `useLevelUpSpellRequirements` (`src/levelup/`) reads it with the arguments the server derives from the payload's class op (`spellRequirementArgsFor`) and never caches it; Confirm stays disabled until the server has answered, and a failed read shows its error. The class definition's `spells_known` / `cantrips_known` tables and the 2024 policy tables supply display totals only, so a data fix to them can no longer leave an open tab disagreeing with the server. If `apply_level_up` still refuses on the pick count, the wizard re-reads the requirement and says the spell picks changed (`levelUpErrorMessage`). For a 2014 Cleric the table gives three cantrips through level 3 and four from level 4 onward (migration `20261127195331`).
 
 ---
 

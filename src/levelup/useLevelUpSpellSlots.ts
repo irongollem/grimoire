@@ -6,11 +6,8 @@ import { castingFor, type EffectiveCasting, type SubclassCastingLike } from "@/r
 import type { CharacterClass } from "@/types/multiclass.types";
 import type { SpellSlotEntry } from "@/types/party.types";
 import type { RulesetKey } from "@/types/ruleset.types";
-import {
-  getSpellPreparationPolicy,
-  levelUpSpellChoiceCount,
-  type SpellDefinitionKind,
-} from "@/rules/spellPreparationPolicy";
+import { getSpellPreparationPolicy, type SpellDefinitionKind } from "@/rules/spellPreparationPolicy";
+import { useLevelUpSpellRequirements, type LevelUpSpellRequirementArgs } from "./useLevelUpSpellRequirements";
 
 interface ClassDataRef {
   spell_slots?: number[][] | null;
@@ -41,11 +38,16 @@ export function useLevelUpSpellSlots(opts: {
   /**
    * Whether the pinned class definition for this level-up is the official
    * system class or a campaign's custom class. Only "system" may use the
-   * 2024 policy tables / Wizard spellbook special-case — see
-   * levelUpSpellChoiceCount for why. Defaults to "system" to match the
-   * server's coalesce(p_definition_kind, 'system').
+   * 2024 policy tables for the DISPLAY totals. Defaults to "system" to match
+   * the server's coalesce(p_definition_kind, 'system').
    */
   definitionKind?: ComputedRef<SpellDefinitionKind>;
+  /**
+   * What `apply_level_up` will be handed for the class row. The spell and
+   * cantrip pick COUNTS are read from the server with these (#1287); the class
+   * tables here only supply display totals.
+   */
+  requirementArgs: ComputedRef<LevelUpSpellRequirementArgs>;
 }) {
   const {
     customClass, systemClass, levelInChosenClass,
@@ -62,7 +64,6 @@ export function useLevelUpSpellSlots(opts: {
   const chosenCasting = computed(() =>
     castingFor(customClass.value ?? systemClass.value, chosenSubclass.value),
   );
-  const chosenCasterType = computed<CasterType | null>(() => chosenCasting.value?.casterType ?? null);
   // Only a "system" definition may use the 2024 policy tables — a "custom"
   // definition (even one sharing an official class's name) always falls back
   // to its own spells_known/cantrips_known progression. Mirrors
@@ -136,15 +137,18 @@ export function useLevelUpSpellSlots(opts: {
     return `Spell slots: ${gains.join(", ")}`;
   });
 
-  const spellsKnownGain = computed(() => {
-    return levelUpSpellChoiceCount(
-      chosenClassName.value,
-      ruleset.value,
-      levelInChosenClass.value,
-      chosenCasting.value?.spellsKnown,
-      definitionKind.value,
-      chosenCasterType.value,
-    );
+  // The picks owed come from the function `apply_level_up` enforces with, never from the
+  // cached class tables: a data fix to those tables left open tabs disagreeing with the server.
+  // Until the server has answered, the counts are 0 and `requirementsReady` is false, so the
+  // wizard blocks Confirm instead of reading "not loaded" as "no picks".
+  const requirements = useLevelUpSpellRequirements(opts.requirementArgs);
+  const spellsKnownGain = requirements.spellCount;
+  const cantripsKnownGain = requirements.cantripCount;
+  const requirementsReady = requirements.isReady;
+  const requirementsError = computed(() => {
+    const e = requirements.error.value;
+    if (!e) return "";
+    return e instanceof Error ? e.message : "Could not load this level's spell picks.";
   });
 
   const spellsKnownTotal = computed(() => {
@@ -156,15 +160,6 @@ export function useLevelUpSpellSlots(opts: {
       : null;
     const table = policyTable ?? chosenCasting.value?.spellsKnown;
     return table?.[levelInChosenClass.value - 1] ?? 0;
-  });
-
-  const cantripsKnownGain = computed(() => {
-    const table = revisedPolicy.value?.cantrips
-      ?? chosenCasting.value?.cantripsKnown;
-    if (!table) return 0;
-    const cur  = table[levelInChosenClass.value - 1] ?? 0;
-    const prev = table[prevLevelInChosenClass.value - 1] ?? 0;
-    return Math.max(0, cur - prev);
   });
 
   const cantripsKnownTotal = computed(() => {
@@ -188,6 +183,8 @@ export function useLevelUpSpellSlots(opts: {
     spellsKnownTotal,
     cantripsKnownGain,
     cantripsKnownTotal,
+    requirementsReady,
+    requirementsError,
     maxCastableLevel,
   };
 }
