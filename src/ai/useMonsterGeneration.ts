@@ -1,4 +1,8 @@
+import { until } from "@vueuse/core";
 import { generateEntityText } from "./entityTextGeneration";
+import { useSpellIndex } from "@/composables/spells/useSpellIndex";
+import { resolveAiSpellcasting, unmatchedSpellsAbility } from "./monsterSpellcasting";
+import type { SpellIndexEntry } from "@/types/spell.types";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
 import type { MonsterAiResult, MonsterAiGenerated } from "./types";
 import {
@@ -30,6 +34,17 @@ registerAiGenerator({
 
 export function useMonsterGeneration() {
   const { ruleset } = useTableRuleset();
+  const spellIndex = useSpellIndex();
+
+  /**
+   * The index the editor's spell picker reads, once it has loaded: resolving against a list that is still loading
+   * would turn every spell into "not in your library". A failed load yields an empty list, so the names are all
+   * reported as unmatched rather than the generation failing.
+   */
+  async function loadedSpellIndex(): Promise<readonly SpellIndexEntry[]> {
+    await until(spellIndex.isLoading).toBe(false);
+    return spellIndex.data.value ?? [];
+  }
 
   async function generate(
     userPrompt: string,
@@ -91,6 +106,10 @@ export function useMonsterGeneration() {
       if (options?.monster_type) result.monster_type = options.monster_type as MonsterAiResult["monster_type"];
       if (options?.size) result.size = options.size as MonsterAiResult["size"];
 
+      // Before the art, which costs credits: nothing below waits on the index.
+      // The model names spells; the client turns the names into the ids the Spellcasting section stores (#1285).
+      const { spellcasting, unmatched } = resolveAiSpellcasting(result.stat_block.spellcasting, await loadedSpellIndex());
+
       // ── 2. Generate art (unless opted out) ───────────────────────────
       const wantImage = options?.generateImage !== false;
       let image_url: string | null = null;
@@ -108,7 +127,17 @@ export function useMonsterGeneration() {
         }
       }
 
-      return { ...result, image_url };
+      const { spellcasting: _byName, ...statBlock } = result.stat_block;
+      const left = unmatchedSpellsAbility(unmatched);
+      return {
+        ...result,
+        stat_block: {
+          ...statBlock,
+          ...(left ? { special_abilities: [...(statBlock.special_abilities ?? []), left] } : {}),
+          ...(spellcasting ? { spellcasting } : {}),
+        },
+        image_url,
+      };
     } catch (e) {
       _state.error.value = e instanceof Error ? e.message : "Generation failed";
       return null;

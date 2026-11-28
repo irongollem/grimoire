@@ -34,6 +34,7 @@ import { generationRefusal } from "../_shared/accountGate.ts";
 import type { AiProvenance } from "../_shared/provenance/types.ts";
 import { vetGeneratedSpell } from "../_shared/spellGeneration.ts";
 import { SPELL_CONDITION_EFFECT_PROMPT } from "../../../src/lib/spells/spellConditionPrompt.ts";
+import { MONSTER_SPELLCASTING_PROMPT } from "../../../src/ai/monsterSpellcastingPrompt.ts";
 import { callText, NO_TEXT_PROVIDER_MESSAGE, resolveTextProvider, type TextOutputFormat, type TextResult } from "../_shared/textGen.ts";
 import { loadWorldBlock } from "../_shared/worldBlockLoad.ts";
 import { worldBlockText } from "../_shared/worldBlock.ts";
@@ -73,7 +74,7 @@ const GENERATORS = {
   // `monster_stat_block` is the row the admin prices and the page quotes. This read `monster_generation` until
   // #1253, a key with no row, so the server always charged the 1-credit fallback whatever the admin set.
   // A Familiar request can carry the complete supplied stat block, so allow the long concept limit.
-  monster:         { promptKey: "monster",         reason: "monster_stat_block", fiveE: true, promptLimit: AI_PROMPT_LIMIT_LONG },
+  monster:         { promptKey: "monster",         reason: "monster_stat_block", fiveE: true, promptLimit: AI_PROMPT_LIMIT_LONG, extraInstructions: MONSTER_SPELLCASTING_PROMPT },
   item:            { promptKey: "item",            reason: "item_generation", fiveE: true },
   faction:         { promptKey: "faction",         reason: "faction_generation" },
   feature:         { promptKey: "feature",         reason: "feature_generation", fiveE: true },
