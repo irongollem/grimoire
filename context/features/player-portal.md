@@ -337,7 +337,7 @@ A full equipment and item management system. Full detail documented separately i
 **Carry weight bar:**
 
 - Burden portrait (4 levels: unencumbered / encumbered / heavily encumbered / over encumbered): the character's OWN doll. Unencumbered shows the figure in its current outfit; each heavier level shows that cell of the doll's burden sheet (`PlayerCarryWeight`'s `burdenPicture` prop, from `burdenPicture()`). The four generic burden webp files are gone; a character with no doll of its own gets its species' or the size template's burden figures
-- Weight shown vs carry capacity (STR × 15 lbs, doubled for Powerful Build)
+- Weight shown vs carry capacity (STR × 15 lbs × the species' size factor; a `carries_as_larger` trait raises the size one step and its name shows as the badge)
 - Carry capacity override field (accepts absolute value, multiplier `*2`, or offset `+30`)
 - Colour-coded progress bar
 
@@ -399,7 +399,7 @@ Hosts `LevelUpWizard` (from `src/levelup/`) which guides the player through gain
 
 **Why it survived to production, which is the reusable lesson here.** On 17 Aug 2026 the `spells` table held 12 rows in the entire production database, and **all 12 belonged to the admin account** — covering Wizard, Warlock, Sorcerer, Druid, Paladin, Ranger, Artificer and Arcane Trickster, cantrips included. RLS scopes the table per user, so the one account anybody would naturally test level-up on was the only account where that picker was ever populated. The flow worked perfectly in testing and was broken for every real user. When testing anything that reads a user-scoped table, the admin account is the least representative fixture available: it has years of hand-made content no new user has.
 
-That failure mode is the thing to protect. `apply_level_up` (migration `20260720000026`) rejects any submission whose class spell/cantrip count differs from its own server-derived requirement, so a picker with nothing in it is not a cosmetic gap — it is an unenterable level. Three guards exist because of it:
+That failure mode is the thing to protect. `apply_level_up` (migration `20260720000026`) rejects any submission whose class spell/cantrip count differs from its own server-derived requirement (which the wizard now reads from `level_up_spell_requirements` rather than recomputing it, #1287), so a picker with nothing in it is not a cosmetic gap — it is an unenterable level. Three guards exist because of it:
 
 - **Class fallback.** If no library spell lists the class (a DM-built custom class appears in no `classes` array), the picker widens to the full castable list and says so, rather than showing an empty box.
 - **`available` vs. the rendered list.** `pickSpellCandidates` reports how many spells existed *before* the search box narrowed them, so "no match for your search" is never confused with "no library at all".

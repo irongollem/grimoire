@@ -120,6 +120,22 @@ describe("SpeciesDetail scope default", () => {
     expect(subraces[1]).not.toHaveProperty("languages");
   });
 
+  it("saves a trait's carries_as_larger flag on the species and on a subrace (#1288: it was lost between load and save)", async () => {
+    const wrapper = mountDetail({
+      id: "s1",
+      campaign_id: null,
+      name: "Stoutfolk",
+      speed: { walk: 30 },
+      traits: [{ name: "Heft", description: "", carries_as_larger: true }, { name: "Eyes", description: "" }],
+      subraces: [{ name: "Big", description: "", traits: [{ name: "Heft", description: "", carries_as_larger: true }] }],
+    } as unknown as Species);
+    await (wrapper.vm as unknown as { save: () => Promise<void> }).save();
+    const update = mocks.update.mock.calls[0][0].update;
+    expect(update.traits[0].carries_as_larger).toBe(true);
+    expect(update.traits[1].carries_as_larger).not.toBe(true);
+    expect(update.subraces[0].traits[0].carries_as_larger).toBe(true);
+  });
+
   it("blocks the save and says why when nothing gives a walking speed", async () => {
     const wrapper = mountDetail({
       id: "s1",

@@ -22,7 +22,8 @@ vi.mock("@/composables/party/useParty", () => ({
 vi.mock("@/composables/memorials/useMemorials", () => ({
   useCampaignMemorials: () => ({ data: ref(memorialRows.value) }),
 }));
-vi.mock("@/composables/rules/useSpecies", () => ({ useSpeciesByIds: () => ({ data: ref(new Map()) }) }));
+const speciesRows = vi.hoisted(() => ({ value: new Map<string, unknown>() }));
+vi.mock("@/composables/rules/useSpecies", () => ({ useSpeciesByIds: () => ({ data: ref(speciesRows.value) }) }));
 vi.mock("@/composables/items/useGiveInventory", () => ({ useGiveCoins: () => ({ mutateAsync: vi.fn() }) }));
 vi.mock("@/composables/currency/useCurrency", () => ({
   useCurrency: () => ({
@@ -53,6 +54,7 @@ beforeEach(() => {
   setActivePinia(createPinia());
   partyRows.value = [];
   memorialRows.value = [];
+  speciesRows.value = new Map();
   fake.reset();
   chat.sendCurrencyDrop.mockReset();
   fake.onRpc("adjust_purse", () => ({}));
@@ -127,5 +129,42 @@ describe("useCharacterPurse giving coins", () => {
     const theirs = mountPurse();
     theirs.coinGive.value = { gp: 2 };
     expect(theirs.coinGiveLeaves.value).toBe("Leaves Vex 3 gp.");
+  });
+});
+
+describe("useCharacterPurse carrying capacity follows the species' trait and size (#1288)", () => {
+  function mountFor(species: unknown, over: Record<string, unknown> = {}) {
+    speciesRows.value = new Map([["sp1", species]]);
+    const member = ref({ id: "m1", name: "Vex", str: 10, species_id: "sp1", subrace: null, coins: {}, ...over } as unknown as PartyMember);
+    let out!: ReturnType<typeof useCharacterPurse>;
+    mount(
+      defineComponent({ setup() { out = useCharacterPurse(member, ref(0)); return () => h("div"); } }),
+      { global: { plugins: [[VueQueryPlugin, { queryClient: new QueryClient() }]] } },
+    );
+    return out;
+  }
+
+  it("doubles capacity and both thresholds for a flagged trait and names it for the badge, whatever the species is called", () => {
+    const purse = mountFor({ name: "Foo", size: "medium", subraces: null, traits: [{ name: "Giant's Heft", description: "", carries_as_larger: true }] });
+    expect(purse.effectiveCapacity.value).toBe(300);
+    expect(purse.encumberedThreshold.value).toBe(100);
+    expect(purse.heavyThreshold.value).toBe(200);
+    expect(purse.carryTraitName.value).toBe("Giant's Heft");
+  });
+
+  it("leaves a species named Goliath without the flag at the base, with no badge", () => {
+    const purse = mountFor({ name: "Goliath", size: "medium", subraces: null, traits: [] });
+    expect(purse.effectiveCapacity.value).toBe(150);
+    expect(purse.encumberedThreshold.value).toBe(50);
+    expect(purse.carryTraitName.value).toBeNull();
+  });
+
+  it("reads the member's own subrace for the flag", () => {
+    const species = {
+      name: "Foo", size: "medium", traits: [],
+      subraces: [{ name: "Stout", description: "", traits: [{ name: "Heft", description: "", carries_as_larger: true }] }],
+    };
+    expect(mountFor(species, { subrace: "Stout" }).effectiveCapacity.value).toBe(300);
+    expect(mountFor(species, { subrace: null }).effectiveCapacity.value).toBe(150);
   });
 });

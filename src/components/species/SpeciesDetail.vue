@@ -156,7 +156,7 @@
         </div>
 
         <!-- Traits -->
-        <TraitSection v-model="form.traits" label="Racial Trait" />
+        <TraitSection v-model="form.traits" label="Racial Trait" carry-flag />
 
         <!-- Subraces -->
         <div>
@@ -188,7 +188,7 @@
             </label>
             <RichTextEditor v-model="sub.description" placeholder="Subrace description…" />
             <SpeciesSubraceFields v-model="form.subraces[i]" />
-            <TraitSection v-model="sub.traits" label="Subrace Trait" />
+            <TraitSection v-model="sub.traits" label="Subrace Trait" carry-flag />
           </div>
           <AppButton variant="link" size="inline-xs" label="+ Add Subrace" @click="addSubrace" />
         </div>

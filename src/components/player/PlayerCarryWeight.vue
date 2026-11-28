@@ -25,9 +25,9 @@
         <!-- weight / capacity + powerful build -->
         <div class="flex items-center gap-1.5 shrink-0">
           <span
-            v-if="powerfulBuild"
+            v-if="carryTraitName"
             class="text-eyebrow text-ink-caution/70"
-          >Powerful Build</span>
+          >{{ carryTraitName }}</span>
           <span class="text-label text-foreground">{{ formatWeightLb(totalCarriedWeight) }}</span>
           <span class="text-label text-muted-foreground/40">/</span>
 
@@ -126,7 +126,7 @@ const {
   hasMember,
   burdenPicture,
   burdenLevel,
-  powerfulBuild,
+  carryTraitName,
   totalCarriedWeight,
   effectiveCapacity,
   carryPercent,
@@ -144,7 +144,8 @@ const {
   /** The doll picture for the current load; null while there is no character. */
   burdenPicture: DollPicture | null;
   burdenLevel: BurdenLevel;
-  powerfulBuild: boolean;
+  /** Name of the species trait that counts the character as one size larger; null when there is none. */
+  carryTraitName: string | null;
   totalCarriedWeight: number;
   effectiveCapacity: number;
   carryPercent: number;

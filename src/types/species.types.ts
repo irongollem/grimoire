@@ -25,6 +25,8 @@ export interface SpeciesSpeed {
 export interface SpeciesTrait {
   name: string;
   description: string;
+  /** Counts as one size larger for carrying capacity and push/drag/lift; Powerful Build and its kin (#1288). */
+  carries_as_larger?: boolean;
 }
 
 /**

@@ -87,13 +87,13 @@ import { usePartyInventory, useRemoveInventoryItem, useUpdateInventoryItem } fro
 import { useGiveInventoryItem } from "@/composables/items/useGiveInventory";
 import { useStoredItemRefs } from "@/composables/items/useStoredItemRefs";
 import { useCurrency } from "@/composables/currency/useCurrency";
-import { useSpeciesNames } from "@/composables/rules/useSpecies";
+import { useSpeciesByIds } from "@/composables/rules/useSpecies";
 import { usePartyUiStore } from "@/stores/ui/party";
 import { isCursedItem, isHiddenCurse } from "@/lib/dashboard/cursedItems";
 import { extradimensionalCheck, itemWeightMap, packSections, packSlices, packWeights } from "@/lib/inventory/pack";
 import { runPackSearch, type PackFilters, type PackSearchContext } from "@/lib/inventory/packSearch";
 import { inventoryItemRef } from "@/lib/itemRef";
-import { carryCapacity } from "@/lib/utils";
+import { carryCapacity, carrySizeFactor } from "@/rules/carryCapacity";
 import { inventoryItemWeight } from "@/rules/inventoryWeight";
 import type { PartyInventoryItem } from "@/types/inventory.types";
 import type { Item, ItemRarity } from "@/types/item.types";
@@ -176,14 +176,18 @@ const searchContext: PackSearchContext = { rarityOf, isCursed: (row) => isCursed
 const search = computed(() => runPackSearch(rows.value, party, filters.value, searchContext));
 
 // ── Columns ────────────────────────────────────────────────────────────────────
-const speciesNameOf = useSpeciesNames(() => party);
+const { data: speciesById } = useSpeciesByIds(() => party.map((m) => m.species_id));
 const weightMap = computed(() => itemWeightMap(resolved.value));
 const isExtradimensional = computed(() => extradimensionalCheck(resolved.value));
 const things = (list: readonly PartyInventoryItem[]) => list.reduce((n, r) => n + r.quantity, 0);
 
 function memberSubline(member: PartyMember, slices: ReturnType<typeof packSlices>): string {
   const weights = packWeights(slices, (inv) => inventoryItemWeight(inv, weightMap.value), isExtradimensional.value);
-  const capacity = carryCapacity(member.str, speciesNameOf(member), member.carry_capacity_override);
+  const capacity = carryCapacity(
+    member.str,
+    carrySizeFactor(member.species_id ? speciesById.value.get(member.species_id) : null, member.subrace),
+    member.carry_capacity_override,
+  );
   return `${weights.total} / ${capacity} lb · ✦ ${slices.attuned.length}/${ATTUNEMENT_SLOTS} · ${formatCoins(member.coins) || "no coins"}`;
 }
 

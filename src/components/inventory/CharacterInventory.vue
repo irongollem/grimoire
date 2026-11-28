@@ -55,7 +55,7 @@
       :has-member="!!member"
       :burden-picture="burdenDollPicture"
       :burden-level="burdenLevel"
-      :powerful-build="powerfulBuild"
+      :carry-trait-name="carryTraitName"
       :total-carried-weight="totalCarriedWeight"
       :effective-capacity="effectiveCapacity"
       :carry-percent="carryPercent"
@@ -272,7 +272,7 @@ const containerWeight = (cid: string) => weights.value.containerContents.get(cid
 
 // ── Purse, capacity, burden ────────────────────────────────────────────────────
 const {
-  powerfulBuild,
+  carryTraitName,
   effectiveCapacity,
   carryPercent,
   carryColor,

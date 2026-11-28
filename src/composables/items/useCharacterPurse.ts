@@ -1,6 +1,6 @@
 import { computed, ref, type Ref } from "vue";
 import type { PartyMember } from "@/types/party.types";
-import { hasPowerfulBuild, carryCapacity } from "@/lib/utils";
+import { carryCapacity, carrySizeFactor, carryTrait } from "@/rules/carryCapacity";
 import { ENCUMBERED_AT, HEAVY_AT, burdenLevel as burdenOf, carryColorClass } from "@/lib/inventory/pack";
 import { useUpdatePartyMember } from "@/composables/party/useParty";
 import { useActiveParty } from "@/composables/party/useActiveParty";
@@ -34,22 +34,24 @@ export function useCharacterPurse(member: Ref<PartyMember | null>, totalCarriedW
   const { data: speciesById } = useSpeciesByIds(() => [member.value?.species_id]);
 
   // ── Carry capacity ───────────────────────────────────────────────────────────
-  const memberSpeciesName = computed(() =>
-    member.value?.species_id ? (speciesById.value.get(member.value.species_id)?.name ?? null) : null,
+  const memberSpecies = computed(() =>
+    member.value?.species_id ? (speciesById.value.get(member.value.species_id) ?? null) : null,
   );
-  const powerfulBuild = computed(() => hasPowerfulBuild(memberSpeciesName.value));
+  // The trait that counts the character as one size larger (Powerful Build and its kin), by its own name.
+  const carryTraitName = computed(() => carryTrait(memberSpecies.value, member.value?.subrace)?.name ?? null);
+  const carryFactor = computed(() => carrySizeFactor(memberSpecies.value, member.value?.subrace));
   const effectiveCapacity = computed(() =>
-    carryCapacity(member.value?.str ?? 10, memberSpeciesName.value, member.value?.carry_capacity_override ?? null),
+    carryCapacity(member.value?.str ?? 10, carryFactor.value, member.value?.carry_capacity_override ?? null),
   );
   const carryPercent = computed(() =>
     effectiveCapacity.value > 0 ? Math.min(100, (totalCarriedWeight.value / effectiveCapacity.value) * 100) : 0,
   );
   const carryColor = computed(() => carryColorClass(carryPercent.value));
   const encumberedThreshold = computed(() =>
-    member.value ? member.value.str * 5 * (powerfulBuild.value ? 2 : 1) : 0,
+    member.value ? member.value.str * 5 * carryFactor.value : 0,
   );
   const heavyThreshold = computed(() =>
-    member.value ? member.value.str * 10 * (powerfulBuild.value ? 2 : 1) : 0,
+    member.value ? member.value.str * 10 * carryFactor.value : 0,
   );
   // The bands are proportional thirds of the effective capacity (which honours
   // carry_capacity_override), so the markers sit at fixed 1/3 and 2/3 of the bar.
@@ -193,7 +195,7 @@ export function useCharacterPurse(member: Ref<PartyMember | null>, totalCarriedW
     coinGiveLabel,
     openCoinGive,
     submitCoinGive,
-    powerfulBuild,
+    carryTraitName,
     effectiveCapacity,
     carryPercent,
     carryColor,
