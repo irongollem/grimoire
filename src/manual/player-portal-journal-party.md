@@ -37,6 +37,8 @@ Labelled **People** in the nav bar. Two parts: the party, and the ledger of ever
 
 **New to you**: someone you have just shared with this character arrives face down, on an ornate card with "Someone new" and where they met. The player taps to turn it over and meet them. When you reveal a disguised NPC's true self, their card waits face up as the face the party knew and turns to the truth ("You knew them as…"), once for each player. Nobody waiting here is in the ledger yet, so it never spoils the moment.
 
+When you reveal a person or a place to a player, the People and Atlas tabs and the Hearth's New for you list light a dot for them until they open it.
+
 **The ledger**: one line per person: portrait, name ("???" if you haven't shared it), species and occupation, how they regard the party, and a status only when it isn't "alive" (the dead are struck through, their portrait greyed). **Search people…** finds someone by name. Players sort with the sort control (their own star rating is the default, or when they met each person, place, or name) and filter by relationship, status (Alive, Dead, Missing, Unknown) and place under **Sort and filter**; **Clear** resets them. **Ledger** and **Portraits** switch the same people between lines and cards. Tapping someone opens their page: what they know, the **connection** you wrote for this character on the NPC's **With the party** tab (only when you wrote one), and the player's own notes. On a tablet in landscape the ledger and the person's page sit side by side.
 
 ## Live Encounter panel

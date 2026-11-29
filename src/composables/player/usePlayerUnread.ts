@@ -1,5 +1,6 @@
 import { computed } from "vue";
 import type { RouteLocationRaw } from "vue-router";
+import { useMyDiscoveries, type Discovery } from "@/composables/player/useMyDiscoveries";
 import { useReadMarkers } from "@/composables/player/useReadItems";
 import { usePlayerNoticeBoards } from "@/composables/noticeBoards/usePlayerNoticeBoards";
 import { usePlayerHandouts } from "@/scriptorium/composables/usePlayerHandouts";
@@ -30,7 +31,7 @@ export function anyUnread(
 }
 
 export interface UnreadItem {
-  kind: "quest" | "puzzle" | "handout" | "note" | "lore" | "chronicle" | "story";
+  kind: "quest" | "puzzle" | "handout" | "note" | "lore" | "chronicle" | "story" | "npc" | "location";
   id: string;
   title: string;
   updatedAt: string;
@@ -47,6 +48,8 @@ interface UnreadSources {
   chronicle?: readonly (Dated & { title: string })[] | undefined;
   /** What the DM told this player of their own backstory (My story). */
   story?: readonly (Dated & { title: string })[] | undefined;
+  /** People and places revealed to this player's character, dated by the reveal. Titled generically: their names are not read on every page. */
+  discoveries?: readonly Discovery[] | undefined;
   isNew: Record<UnreadItem["kind"], (id: string, updatedAt: string) => boolean>;
 }
 
@@ -79,6 +82,13 @@ export function collectUnreadItems(src: UnreadSources): UnreadItem[] {
     ...(src.story ?? [])
       .filter((b) => src.isNew.story(b.id, b.updated_at))
       .map((b): UnreadItem => ({ kind: "story", id: b.id, title: b.title, updatedAt: b.updated_at, to: { name: "play-journal", query: { tab: "story" } } })),
+    ...(src.discoveries ?? [])
+      .filter((d) => src.isNew[d.kind](d.entity_id, d.discovered_at))
+      .map((d): UnreadItem =>
+        d.kind === "npc"
+          ? { kind: "npc", id: d.entity_id, title: "Someone new", updatedAt: d.discovered_at, to: { name: "play-party", query: { npc: d.entity_id } } }
+          : { kind: "location", id: d.entity_id, title: "A new place", updatedAt: d.discovered_at, to: { name: "play-atlas", query: { open: d.entity_id } } },
+      ),
   ];
   return items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
@@ -109,7 +119,7 @@ export function usePlayerUnread() {
     ),
   );
   // One request for all the types (#999); they used to be four.
-  const { isNew: isNewOfType } = useReadMarkers(["quest", "puzzle", "handout", "note", "notice_board", "canon_lore", "canon_backstory", "canon_told"]);
+  const { isNew: isNewOfType } = useReadMarkers(["quest", "puzzle", "handout", "note", "notice_board", "canon_lore", "canon_backstory", "canon_told", "npc", "location"]);
   const isQuestNew = (id: string, updatedAt?: string) => isNewOfType("quest", id, updatedAt);
   const isPuzzleNew = (id: string, updatedAt?: string) => isNewOfType("puzzle", id, updatedAt);
   const isHandoutNew = (id: string, updatedAt?: string) => isNewOfType("handout", id, updatedAt);
@@ -123,6 +133,8 @@ export function usePlayerUnread() {
     return [...w.onlyMine, ...w.known, ...w.revealed].flatMap((e) => (e.revealed_at != null ? [{ id: e.id, updated_at: e.revealed_at }] : []));
   });
   const isToldNew = (id: string, updatedAt?: string) => isNewOfType("canon_told", id, updatedAt);
+  const isNpcNew = (id: string, updatedAt?: string) => isNewOfType("npc", id, updatedAt);
+  const isLocationNew = (id: string, updatedAt?: string) => isNewOfType("location", id, updatedAt);
   const isNoticeBoardNew = (id: string, updatedAt?: string) => isNewOfType("notice_board", id, updatedAt);
 
   // The Hearth's "Your DM asks…": an open question this player has not answered (#1212).
@@ -144,6 +156,11 @@ export function usePlayerUnread() {
     return questions.some((q) => isWaitingOn(q, answers.filter((a) => a.question_id === q.id), userId));
   });
 
+  // One request: what was revealed to this character, judged against the same markers the People and Atlas pages write.
+  const { data: discoveries } = useMyDiscoveries();
+  const newPeople = computed(() => (discoveries.value ?? []).some((d) => d.kind === "npc" && isNpcNew(d.entity_id, d.discovered_at)));
+  const newPlaces = computed(() => (discoveries.value ?? []).some((d) => d.kind === "location" && isLocationNew(d.entity_id, d.discovered_at)));
+
   const sections = computed(() => ({
     quests: anyUnread((quests.value ?? []).filter((q) => QUEST_LOG_STATUSES.includes(q.status)), isQuestNew),
     puzzles: anyUnread(puzzles.value, isPuzzleNew),
@@ -162,6 +179,8 @@ export function usePlayerUnread() {
   const unreadPaths = computed(() => [
     ...(waitingOnAnswer.value ? ["/play"] : []),
     ...(journal.value ? ["/play/journal"] : []),
+    ...(newPeople.value ? ["/play/party"] : []),
+    ...(newPlaces.value ? ["/play/atlas"] : []),
   ]);
 
   /** The unread things themselves, newest first (the Hearth's "new for you" list). */
@@ -174,7 +193,8 @@ export function usePlayerUnread() {
       lore: lore.value,
       chronicle: chronicle.value,
       story: story.value,
-      isNew: { quest: isQuestNew, puzzle: isPuzzleNew, handout: isHandoutNew, note: isNoteNew, lore: isLoreNew, chronicle: isNoteNew, story: isStoryNew },
+      discoveries: discoveries.value,
+      isNew: { quest: isQuestNew, puzzle: isPuzzleNew, handout: isHandoutNew, note: isNoteNew, lore: isLoreNew, chronicle: isNoteNew, story: isStoryNew, npc: isNpcNew, location: isLocationNew },
     }),
   );
 

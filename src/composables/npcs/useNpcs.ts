@@ -320,7 +320,8 @@ export function useDeleteNpc() {
 
 // ── Player portal: shared NPCs ────────────────────────────────────────────────
 
-export function useSharedNpcs() {
+/** `enabled` lets a caller that only sometimes needs the list (the Hearth naming a new person) skip the read. */
+export function useSharedNpcs(enabled?: () => boolean) {
   const campaign = useCampaignStore();
   const appUi = useAppUiStore();
   const campaignId = computed(() => campaign.activeCampaignId);
@@ -343,7 +344,7 @@ export function useSharedNpcs() {
         (a.name ?? "").localeCompare(b.name ?? ""),
       );
     },
-    enabled: () => !!campaignId.value,
+    enabled: () => !!campaignId.value && (enabled?.() ?? true),
   });
 }
 
