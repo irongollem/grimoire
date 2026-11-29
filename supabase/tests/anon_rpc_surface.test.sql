@@ -12,7 +12,7 @@ select plan(7);
 -- already taken: `create or replace function` preserves the ACL, but
 -- `drop function` + `create` resets it to the `PUBLIC` default, and PUBLIC
 -- includes anon. 20260711000024 drops and recreates apply_de_level exactly that
--- way, and 20261129213420 does it again (the signature is now (uuid, jsonb), and
+-- way, and 20261129222850 does it again (the signature is now (uuid, jsonb), and
 -- it revokes from public and anon itself). That default is also how all three acquired the grant in the first
 -- place, which is why it never appeared in a diff.
 --

@@ -2,7 +2,7 @@
 --
 -- The browser used to work out what a de-level undoes and send absolute values (max HP, scores, class_choices,
 -- skills, the class row's new level) for `apply_de_level` to write, trusting them, from a copy that could be minutes
--- old. The level's record (#1309) says exactly what the level gave, and `private.undo_top_level` (20261129213419)
+-- old. The level's record (#1309) says exactly what the level gave, and `private.undo_top_level` (20261129222849)
 -- reads it back under the character's row lock, as removing a class already does. So de-level is that undo without
 -- the refund: the level is taken away (a correction, not a refund). One undo, not a browser copy and a database copy.
 --
