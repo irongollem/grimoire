@@ -26,6 +26,14 @@
         <div class="rounded-lg border border-border bg-card p-4 flex flex-col gap-3">
           <h3 class="text-label-lg font-bold text-muted-foreground uppercase">Tags</h3>
           <TagInput v-model="tags" />
+          <label class="flex flex-col gap-1">
+            <span class="text-label-lg text-muted-foreground uppercase">Worn on</span>
+            <AppSelect v-model="wornOn" size="lg">
+              <option value="">None</option>
+              <option v-for="s in WORN_SLOTS" :key="s" :value="s">{{ WORN_SLOT_LABELS[s] }}</option>
+            </AppSelect>
+            <span v-if="nameWornOn" class="text-caption text-muted-foreground">Worn on the {{ nameWornOn }} by its name.</span>
+          </label>
         </div>
 
         <!-- Linked spells summary (when spells selected) -->
@@ -359,6 +367,9 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
+import {
+  WORN_SLOTS, WORN_SLOT_LABELS, explicitWornSlot, withWornSlot, wornSlotsOf, type WornSlot,
+} from "@/lib/inventory/wornSlot";
 import CampaignScopeField from "@/components/common/entity/CampaignScopeField.vue";
 import DiceExprInput from "@/components/common/dice/DiceExprInput.vue";
 import EntityImageBlock from "@/components/common/entity/EntityImageBlock.vue";
@@ -545,6 +556,17 @@ const isContainer = computed({
     if (v && !tags.value.includes('container')) tags.value = [...tags.value, 'container'];
     else if (!v) tags.value = tags.value.filter(t => t !== 'container');
   },
+});
+
+const wornOn = computed({
+  get: () => explicitWornSlot(tags.value) ?? "",
+  set: (v) => { tags.value = withWornSlot(tags.value, v ? (v as WornSlot) : null); },
+});
+// What the name alone decides while "Worn on" is None, so the DM sees the automatic result.
+const nameWornOn = computed(() => {
+  if (wornOn.value) return "";
+  const slots = wornSlotsOf({ name: name.value, item_type: itemType.value, subtype: subtype.value, tags: tags.value });
+  return slots.map((s) => WORN_SLOT_LABELS[s].toLowerCase()).join(" and the ");
 });
 
 // ── Pack / bundle fields ───────────────────────────────────────────────────────

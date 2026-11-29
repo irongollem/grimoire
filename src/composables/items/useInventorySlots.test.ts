@@ -48,6 +48,28 @@ describe("useInventorySlots", () => {
     expect(candidatesForSlot("feet")).toEqual([]);
   });
 
+  it("fits an untagged vault item named for boots to the feet", () => {
+    const { candidatesForSlot } = setup(
+      [inv({ id: "i1", item_id: "v1", name: "Boots of the Winterlands" })],
+      [{ id: "v1", item_type: "wondrous_item", subtype: null, tags: [], name: "Boots of the Winterlands" }],
+    );
+    expect(candidatesForSlot("feet").map((i) => i.name)).toEqual(["Boots of the Winterlands"]);
+  });
+
+  it("opens an empty slot even when nothing fits, so the modal can say what goes there", () => {
+    const { openSlot, slotModal } = setup([inv({ id: "i1", name: "Rope" })], []);
+    openSlot("feet");
+    expect(slotModal.value).toBe("feet");
+  });
+
+  it("selects the item of an occupied slot instead of opening the modal", () => {
+    const worn = inv({ id: "worn", location: "equipped", slot: "feet", is_equipped: true });
+    const { openSlot, slotModal, selectedInv } = setup([worn], []);
+    openSlot("feet");
+    expect(selectedInv.value?.id).toBe("worn");
+    expect(slotModal.value).toBeNull();
+  });
+
   it("lets Other take another item when one is already there", async () => {
     update.mockClear();
     const items = [
@@ -100,12 +122,10 @@ describe("useInventorySlots", () => {
     expect(update).toHaveBeenCalledWith({ id: "worn", update: { location: "backpack", slot: null, is_equipped: false } });
   });
 
-  it("tapping an occupied slot selects its item; an empty slot with something to wear opens the picker; an empty slot with nothing does neither", () => {
+  it("tapping an occupied slot selects its item; an empty slot opens the picker", () => {
     const worn = inv({ id: "worn", location: "equipped", slot: "head", is_equipped: true });
     const ring = inv({ id: "ring", item_id: "v9", name: "Ring" });
     const { openSlot, slotModal, selectedInv } = setup([worn, ring], [{ id: "v9", item_type: "ring", tags: [], subtype: null }]);
-    openSlot("feet");
-    expect(slotModal.value).toBeNull();
     openSlot("ring");
     expect(slotModal.value).toBe("ring");
     openSlot("head");

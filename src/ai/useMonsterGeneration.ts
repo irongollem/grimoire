@@ -1,7 +1,7 @@
 import { until } from "@vueuse/core";
 import { generateEntityText } from "./entityTextGeneration";
 import { useSpellIndex } from "@/composables/spells/useSpellIndex";
-import { resolveAiSpellcasting, unmatchedSpellsAbility } from "./monsterSpellcasting";
+import { resolveAiSpellcasting, unmatchedSpellsAbility } from "@/rules/statBlock/spellcastingByName";
 import type { SpellIndexEntry } from "@/types/spell.types";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
 import type { MonsterAiResult, MonsterAiGenerated } from "./types";

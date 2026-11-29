@@ -68,7 +68,7 @@ Same rule forward in time: no "we'll refactor later", no "we'll extract this whe
 
 **Waves by file overlap:** stories with disjoint files run in parallel in the shared checkout; stories sharing a file run in sequence. Structure work so shared code stabilizes first, then fan out dependents.
 
-**The integration gate is typecheck + full vitest + `npm run build`** — vue-tsc and vitest have both missed a malformed .vue SFC that only the vite build caught. Never accept agent-written .vue files without a build run. The overseer re-runs the gates itself; an executor's green report is a claim, not a verification. **The full suite and the build run once per push, by the overseer, and nowhere else** (the maintainer, 26 Nov 2026: 33k tests is too many to run "after every fart"). Per commit the overseer runs `npm run typecheck` and `npx vitest related <the commit's files> --run`; a branch with several commits gets the full suite and the build once, right before it is pushed, and CI runs them again on the push. An executor verifies with `npx vitest related <its files> --run` plus vue-tsc and oxlint on its own files (the `/overseer` skill has the wording for a spec).
+**The integration gate is typecheck + `npm run arch:graph` + full vitest + `npm run build`** — vue-tsc and vitest have both missed a malformed .vue SFC that only the vite build caught. Never accept agent-written .vue files without a build run. The overseer re-runs the gates itself; an executor's green report is a claim, not a verification. **The full suite and the build run once per push, by the overseer, and nowhere else** (the maintainer, 26 Nov 2026: 33k tests is too many to run "after every fart"). Per commit the overseer runs `npm run typecheck` and `npx vitest related <the commit's files> --run`; a branch with several commits gets the full suite and the build once, right before it is pushed, and CI runs them again on the push. An executor verifies with `npx vitest related <its files> --run` plus vue-tsc and oxlint on its own files (the `/overseer` skill has the wording for a spec).
 
 **One heavy job at a time on this machine, through the lock.** Several sessions share one laptop, each in its own checkout or worktree; their gates together have crashed VS Code twice (1.7 TB on 8 Nov 2026, about 4 TB on 26 Nov 2026), with Docker the biggest hog. So the heavy npm scripts (`typecheck`, `build`, `analyze`, `test`, `db:start`, `db:reset`, `verify:db`, `promo:record`, `perf:budgets`) run through `scripts/heavy-lock.mjs`, a lock under `~/.cache` that every checkout shares: one runs, the rest wait and print whose job they are waiting for. Use those scripts, never their tools raw: `npm test`, not `npx vitest run`; `npm run typecheck`, not `npx vue-tsc`. Anything else heavy, such as `supabase test db` or a capped suite (`--maxWorkers=4`), goes through `npm run heavy -- '<command>'`. `vitest related` on a few files and `oxlint` are light and need no lock. Run gate steps as separate commands, never one chained background line, so a crash does not leave later steps starting on their own. Stop dev servers you started.
 
@@ -249,6 +249,31 @@ Writing, reviewing or trimming a test means invoking **`/test-discipline`** firs
 GitHub issues on `irongollem/grimoire` are the single source of truth for open work. When you finish something, close the corresponding issue with `mcp__github__update_issue` (`state: closed`).
 
 There is no change log to update. The record of what shipped is the git history, and the record of *why* is a comment at the point of the decision — put it in the code, the migration, or the relevant `context/features/` doc, where the next person to touch that line will actually be standing.
+
+## Feature Docs Say What Is — not what changed
+
+**A doc in `context/features/` states what is true now, and why it is so. It is not a changelog.** The paragraph above sends the *why* of a decision to the feature doc, and that is right. What followed it there was the *history*: on 29 Nov 2026 the folder held 17,813 lines, `quests.md` alone cited 212 issue numbers and said "used to", "no longer" or "until #N" 56 times. A reader who wants to know how level-up works has to read past how it worked in September.
+
+- **Write the present tense.** "The wizard reads its pick counts from `level_up_spell_requirements`", not "the wizard no longer computes its pick counts, since #1287".
+- **Keep the reason, drop the story.** "Because the server enforces the count, the client asks it" is a reason and stays. "A data fix on 27 Nov left open tabs disagreeing" is the story; it is in the commit and the issue.
+- **When something stops being true, delete the sentence.** Do not append the new truth under the old one.
+- **An issue number appears only where the reader needs it to find a decision** that is not written down here: an epic's body, a design. Not as a receipt on every sentence.
+- **A date belongs to a maintainer's direction quoted as such**, which is a reason. Not to a fix.
+
+The incident narratives in this file are a different thing and stay: each is the reason for a rule, told once, where the rule is. #1295 is the pass that brings the existing docs in line.
+
+## Don't Do This — things that already went wrong once
+
+**When a session does something avoidably wrong, it adds a line here before it ends.** One line each: what not to do, what it cost, what to do instead. This list is for mistakes no check catches. **If a test, a lint rule or a CI step can catch it, build that and leave the line out**; a line here is the fallback, because it only works when it is read. A line whose check now exists is deleted.
+
+- **Don't `git add -A <dir>` or `git add .` in a checkout.** Several sessions share one worktree; on 29 Nov 2026 a sweep of `src` put another session's two finished files into a commit about something else. Stage the paths you changed, by name.
+- **Don't recognise a rule by matching a name.** Powerful Build was found by five species names, so the library's own Loxodon ("Heavy Frame") and every homebrew species missed it (#1288). Read the trait, the tag or the flag; if the data cannot say it, make it able to.
+- **Don't work out on the client what the server enforces.** The level-up wizard derived its pick counts from a cached table while `apply_level_up` enforced the live one, and a data fix left every open tab refused (#1287). Ask the function that enforces.
+- **Don't tell a reporter a thing does not exist before searching for it by what it does.** A customer wrote "ChatGPT" and the triage answered that there is no ChatGPT integration, then fixed the in-app generator. They meant the MCP server (`supabase/functions/mcp`), which was the path with the bug (#1285). An outside tool acting on Grimoire is the MCP until shown otherwise.
+- **Don't date an announcement in the future.** Every account created before `publishedAt` reads its dismissals at boot, so a date one day ahead cost each fresh account a request and failed four performance budgets. Date it the day it ships.
+- **Don't push without `npm run arch:graph`.** `oxlint` passing is not the lint job passing: the same CI job runs the import-graph rules (`lib` below `composables` and `stores`), and a `lib/` file importing a composable failed it. It takes seconds and needs no lock.
+- **Don't call `supabase migration new` with stdin open in a script.** It reads stdin into the new file and waits forever. `supabase migration new <name> </dev/null`.
+- **Don't answer "is it already there?" from other files doing the same.** Seventeen `lib` files imported from `composables` and the eighteenth was still an error, because the seventeen were type imports or exempted. Run the check; precedent in the tree is not the rule.
 
 ## The Knowledge Graph — query it before you grep for structure
 

@@ -21,6 +21,23 @@ describe("searchManual on the real manual", () => {
   });
 });
 
+describe("searchManual reaches an answer deep in a long section", () => {
+  // Bug caught: the NPC page documents that a voice cast at the table is kept on the NPC, and how accents work, but
+  // both sit at the end of a section longer than one answer may carry. The section was cut from its start, so the
+  // Familiar found the right page, never saw the answer, and logged a gap in a manual that had none.
+  it.each([
+    "NPC voice saved consistency narrator cast",
+    "voice cast for NPC saved",
+    "accent voice",
+    "accents voices dialogue",
+  ])("answers %s from the NPC page", (query) => {
+    const hit = searchManual(query, MANUAL_PAGES).find((h) => h.id === "npcs-overview");
+    expect(hit?.text).toContain("sound the same every sitting");
+    expect(hit?.text).toContain("The accent comes from how the voice was recorded");
+    expect(hit!.text.length).toBeLessThanOrEqual(MANUAL_TEXT_MAX + 10);
+  });
+});
+
 describe("searchManual ranking", () => {
   // Bug caught: weights flattened, so a page that merely mentions a word outranks the page named for it.
   it("ranks a title match over a body mention", () => {
@@ -54,6 +71,23 @@ describe("excerptOf", () => {
     const text = excerptOf(body, ["needle"]);
     expect(text).toContain("## Needle");
     expect(text.length).toBeLessThanOrEqual(MANUAL_TEXT_MAX + 10);
+  });
+
+  // Bug caught: one section longer than the limit cut from its start, losing the paragraph at its end that holds the answer.
+  it("cuts a section longer than the limit to the paragraphs that hold the terms, in their own order", () => {
+    const long = ["## Tabs", ...Array.from({ length: 40 }, (_, i) => `Filler paragraph ${i}. ${"padding ".repeat(30)}`), "The needle is here.", "After the needle."].join("\n\n");
+    const text = excerptOf(`Intro.\n\n${long}`, ["needle"]);
+    expect(text).toContain("## Tabs");
+    expect(text).toContain("The needle is here.");
+    expect(text.indexOf("The needle is here.")).toBeLessThan(text.indexOf("After the needle."));
+    expect(text).toContain("...");
+    expect(text.length).toBeLessThanOrEqual(MANUAL_TEXT_MAX + 10);
+  });
+
+  // Bug caught: a long section with no matching paragraph returned as nothing at all.
+  it("falls back to a long section's opening when none of its paragraphs holds a term", () => {
+    const long = `## Tabs needle\n\n${"plain words ".repeat(900)}`;
+    expect(excerptOf(`Intro.\n\n${long}`, ["needle"])).toContain("plain words");
   });
 
   // Bug caught: a short page cut or rearranged for no reason.

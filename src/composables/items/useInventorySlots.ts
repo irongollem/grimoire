@@ -9,6 +9,7 @@ import {
   useUpdateInventoryItem,
 } from "@/composables/items/usePartyInventory";
 import { inventoryItemRef, itemRefColumns } from "@/lib/itemRef";
+import { itemFitsSlot, WORN_SLOTS } from "@/lib/inventory/wornSlot";
 import { uniqueCatalogueMatch } from "@/lib/items/itemCatalogueNames";
 
 interface UseInventorySlotsOptions {
@@ -44,29 +45,11 @@ export function useInventorySlots({
   function candidatesForSlot(slot: InventorySlot): PartyInventoryItem[] {
     const unequipped = myItems.value.filter((i) => i.location !== "equipped");
 
-    const TAG_SLOTS: Partial<Record<InventorySlot, string[]>> = {
-      clothes: ["clothes", "clothing"],
-      neck: ["amulet", "necklace", "pendant"],
-      hands: ["gloves", "gauntlets", "bracers"],
-      feet: ["boots", "shoes", "sandals", "footwear"],
-      head: ["helmet", "hat", "hood", "circlet", "crown"],
-      shoulders: ["cloak", "cape", "mantle", "pauldrons"],
-      waist: ["belt", "girdle", "sash"],
-    };
-
     function matches(inv: PartyInventoryItem): boolean {
       const vi = vaultItem(inv);
-      if (slot === "body") return !!vi && vi.item_type === "armor";
-      if (slot === "ring") return !!vi && vi.item_type === "ring";
-      const tags = TAG_SLOTS[slot];
-      if (tags) {
-        if (!vi) return false;
-        const sub = vi.subtype?.toLowerCase() ?? "";
-        // The library tags worn wondrous items with the slot id itself (slotTags.ts).
-        if (vi.tags.includes(slot)) return true;
-        return tags.some((t) => vi.tags.includes(t) || sub.includes(t));
-      }
-      return true;
+      // No vault item: nothing is known of its type, so it fits no slot that is decided by type or words.
+      if (!vi) return slot !== "body" && slot !== "ring" && !(WORN_SLOTS as readonly string[]).includes(slot);
+      return itemFitsSlot(vi, slot);
     }
 
     return unequipped.filter(matches);
@@ -80,7 +63,8 @@ export function useInventorySlots({
     // "Other" holds any number of items, so it is never occupied: its row always offers to add one.
     const equipped = slot === "other" ? null : slotItem(slot);
     if (equipped) selectedInv.value = equipped;
-    else if (slotCanEquip(slot)) slotModal.value = slot;
+    // An empty slot always opens: with nothing to wear, the modal says what goes there.
+    else slotModal.value = slot;
   }
 
   async function unequipSelected() {

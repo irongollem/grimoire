@@ -17,6 +17,8 @@
 
 import { structureStatBlock, type ProseStatBlockFields } from "../../../../src/rules/statBlock/structureStatBlock.ts";
 import { monsterStatBlockProblem } from "./statBlockShape.ts";
+import { resolveMonsterSpellcasting } from "./monsterSpellcasting.ts";
+import type { ToolContext } from "./tools.ts";
 import { NPC_MEMORY_KINDS, SECRET_ENTITY_TYPES } from "../npcMemories.ts";
 
 /**
@@ -117,6 +119,16 @@ export interface EntityDef {
   campaignScope: "owned" | "shared";
   /** Writable fields for `create`/`update`. Omit to keep the entity read-only. */
   create?: CreateDef;
+  /**
+   * Async work on validated fields before a write: what a field's sync `transform` cannot do because it needs the
+   * database (a monster's spell names becoming spell ids). Runs on create and update; `existing` is the row being
+   * updated, null on create. Returns the fields to write.
+   */
+  prepareWrite?: (
+    ctx: ToolContext,
+    fields: Record<string, unknown>,
+    existing: { id: string } | null,
+  ) => Promise<Record<string, unknown>>;
   /**
    * The semantic-search corpus this entity feeds, or omitted when it has none
    * (spells, quests, traps, … are not embedded). `create`/`update` queue the
@@ -444,6 +456,7 @@ export const ENTITY_REGISTRY: Record<string, EntityDef> = {
     extraListColumns: ["size", "alignment"],
     campaignScope: "shared",
     embedOnWrite: { fn: "embed-monsters" },
+    prepareWrite: resolveMonsterSpellcasting,
     imageFields: { image: "image_url" },
     create: {
       fields: {
@@ -480,7 +493,7 @@ export const ENTITY_REGISTRY: Record<string, EntityDef> = {
           // from `get` is kept where it still holds.
           transform: (value) => structureStatBlock(value as ProseStatBlockFields),
           description:
-            'hit_points is a dice expression ("8d8+16"), challenge_rating a string ("5", "1/2"). Optional: saving_throws as ONE string ("Dex +6, Wis +3"), skills as {"perception": "+3", "sleight_of_hand": "+6"}, senses, languages, damage_resistances/immunities/vulnerabilities and condition_immunities as comma-separated strings ("charmed, frightened"), special_abilities/actions/bonus_actions/reactions/legendary_actions/lair_actions (each [{name,description}]). Send PROSE: the server reads the attack bonus of each action, damage, save DC and recharge out of its description and stores the structured form, and turns the four modifier strings into a `defenses` object. A stat block read back with `get` (entries with `structured`, a `defenses` object) may be sent as it is; those are preserved where they still match the description. Omitted = an empty stat block.',
+            'hit_points is a dice expression ("8d8+16"), challenge_rating a string ("5", "1/2"). Optional: saving_throws as ONE string ("Dex +6, Wis +3"), skills as {"perception": "+3", "sleight_of_hand": "+6"}, senses, languages, damage_resistances/immunities/vulnerabilities and condition_immunities as comma-separated strings ("charmed, frightened"), special_abilities/actions/bonus_actions/reactions/legendary_actions/lair_actions (each [{name,description}]). Send PROSE: the server reads the attack bonus of each action, damage, save DC and recharge out of its description and stores the structured form, and turns the four modifier strings into a `defenses` object. A stat block read back with `get` (entries with `structured`, a `defenses` object) may be sent as it is; those are preserved where they still match the description. Spellcasting goes in `spellcasting` {ability: "INT"|"WIS"|"CHA", save_dc#, attack_bonus#, entries: [{frequency: "at will" | "3/day each" | "1st level (4 slots)", spells: ["Fireball", …]}]}, never in special_abilities or actions: give each spell\'s NAME exactly as published; the server matches it to a spell in the campaign\'s books or the DM\'s own spells, and lists any name it cannot match in a "Spells not in your library" special ability. A `get` returns `spell_ids` instead of names; send those back unchanged. On update the stat_block REPLACES the whole block, so send all of it. Omitted = an empty stat block.',
         },
         description: { type: "text" },
         notes: { type: "text", description: "DM-facing tactics and lair notes." },
