@@ -38,7 +38,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { quote, sql } from "./lib/dev-db.ts";
+import { localPsql, psqlInvocation, quote, sql } from "./lib/dev-db.ts";
 import { buildMirrorSql, LIBRARY_TABLES, type MirrorTable } from "./lib/dev-library-sql.ts";
 import { assertRemoteUrl, readLocalStack, remoteRows } from "./lib/dev-stack.ts";
 
@@ -116,7 +116,11 @@ async function main(): Promise<void> {
   const file = join(dir, "mirror.sql");
   try {
     writeFileSync(file, buildMirrorSql(tables, `lib_${randomBytes(6).toString("hex")}`), { mode: 0o600 });
-    execFileSync("psql", [stack.DB_URL, "-q", "-v", "ON_ERROR_STOP=1", "-f", file], { stdio: ["ignore", "ignore", "pipe"] });
+    const psql = psqlInvocation(stack.DB_URL, ["-q", "-v", "ON_ERROR_STOP=1"], localPsql(), file);
+    execFileSync(psql.command, psql.args, {
+      input: psql.input,
+      stdio: [psql.input === undefined ? "ignore" : "pipe", "ignore", "pipe"],
+    });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

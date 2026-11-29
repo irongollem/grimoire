@@ -33,6 +33,11 @@
  * So this also clones a campaign and its locations onto a plain, non-admin user.
  * Same data shape, ordinary privileges — what a real DM actually sees.
  *
+ * Without a seed it builds the whole thing itself: a synthetic admin, and a
+ * campaign of the fixture's own with a small place tree (`createFixtureCampaign`).
+ * A machine that must not hold a dump of real data, CI and a new contributor
+ * all start there, and nothing below needs anything a seed would have given.
+ *
  * A third account exists for the same reason, one layer deeper. The DM fixture
  * above still cannot reach the player portal at all: `/play` routes are fenced
  * by the persisted DM/Player lens (#729) and `requiresPlayer` guards, so every
@@ -52,7 +57,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { parseArgs } from "node:util";
 import { quote, sql } from "./lib/dev-db.ts";
-import { fixtureCampaign } from "./lib/dev-fixture-campaign.ts";
+import { FIXTURE_CAMPAIGN_SUFFIX, fixtureCampaign } from "./lib/dev-fixture-campaign.ts";
 import { ensureFixtureContent } from "./lib/dev-fixture-content.ts";
 import { ensureFixtureQuest } from "./lib/dev-fixture-quest.ts";
 import { LOCAL_DEV_PASSWORD, readLocalStack, type StackStatus } from "./lib/dev-stack.ts";
@@ -60,6 +65,8 @@ import { LOCAL_DEV_PASSWORD, readLocalStack, type StackStatus } from "./lib/dev-
 /** Local-only, deliberately boring, never valid anywhere but this machine. */
 const DEV_PASSWORD = LOCAL_DEV_PASSWORD;
 const FIXTURE_EMAIL = "dm-fixture@example.invalid";
+/** The admin made when the stack has none (no seed). A seed's own admin is used as it is. */
+const ADMIN_EMAIL = "local-admin@example.invalid";
 const PLAYER_EMAIL = "player-fixture@example.invalid";
 
 
@@ -108,15 +115,15 @@ async function main() {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 
-  // ── The seeded admin account ────────────────────────────────────────────────
+  // ── The admin account ───────────────────────────────────────────────────────
+  // The seed's author when there is a seed; a synthetic one when there is not,
+  // so a stack with no dump of real data still has an admin to sign in as.
   const adminRow = sql(
     stack.DB_URL,
     `select id, email from auth.users
       where coalesce(raw_app_meta_data->>'role','') = 'admin'
       order by created_at limit 1`,
   );
-  if (!adminRow) throw new Error("No admin account in the local seed — run `npm run db:reset`.");
-  const [adminId, adminEmail] = adminRow.split("\t");
 
   // ── The non-admin fixture ───────────────────────────────────────────────────
   const existing = sql(
@@ -140,7 +147,7 @@ async function main() {
           `select count(*) from public.campaign_members where user_id = ${quote(existingPlayer)}`,
         )
       : "0";
-    console.log(`admin account   : ${adminEmail}`);
+    console.log(`admin account   : ${adminRow ? adminRow.split("\t")[1] : "absent"}`);
     console.log(`fixture account : ${existing ? `${FIXTURE_EMAIL} (${owned} locations)` : "absent"}`);
     console.log(
       `player account  : ${
@@ -154,7 +161,22 @@ async function main() {
   }
 
   const changed: string[] = [];
-  if (await ensurePassword(stack, admin, adminEmail, adminId)) changed.push(adminEmail);
+  let adminEmail: string;
+  if (adminRow) {
+    const [adminId, email] = adminRow.split("\t");
+    adminEmail = email;
+    if (await ensurePassword(stack, admin, adminEmail, adminId)) changed.push(adminEmail);
+  } else {
+    const { data, error } = await admin.auth.admin.createUser({
+      email: ADMIN_EMAIL,
+      password: DEV_PASSWORD,
+      email_confirm: true,
+      app_metadata: { role: "admin" },
+      user_metadata: { display_name: "Local Admin" },
+    });
+    if (error || !data.user) throw new Error(`Could not create the local admin: ${error?.message}`);
+    adminEmail = ADMIN_EMAIL;
+  }
 
   let fixtureId = existing;
   if (!fixtureId) {
@@ -245,7 +267,7 @@ function cloneRichestCampaign(dbUrl: string, ownerId: string): number {
       where private.game_system_is_5e(c.game_system)
       group by c.id order by count(l.id) desc limit 1`,
   );
-  if (!sourceId) return 0;
+  if (!sourceId) return createFixtureCampaign(dbUrl, ownerId);
 
   sql(
     dbUrl,
@@ -382,6 +404,67 @@ function cloneRichestCampaign(dbUrl: string, ownerId: string): number {
   );
 }
 
+
+/**
+ * Gives the fixture a campaign of its own when the stack has none to clone.
+ *
+ * A stack with no seed (a fresh machine, CI, a machine that must not hold a
+ * dump of real data) has no campaign anywhere, and the party, bestiary,
+ * content and quest below all hang off the fixture's campaign. So this makes
+ * one: a 5e campaign, found later by its " (fixture)" suffix like a clone, a
+ * small place tree (a region, a town, an inn and a room in it) so the Atlas
+ * and the room guard's parent chain have somewhere to be, and six people in it.
+ */
+function createFixtureCampaign(dbUrl: string, ownerId: string): number {
+  sql(
+    dbUrl,
+    `
+    begin;
+
+    create temporary table _new_campaign on commit drop as
+    select gen_random_uuid() as id;
+
+    insert into public.campaigns (id, user_id, name, setting, game_system)
+    select id, ${quote(ownerId)}, 'The Lantern Coast${FIXTURE_CAMPAIGN_SUFFIX}',
+           'A fog-bound coast of fishing towns, drowned shrines and smugglers.', 'dnd5e-2014'
+      from _new_campaign;
+
+    create temporary table _places on commit drop as
+    select v.key, gen_random_uuid() as id, v.parent_key, v.name, v.kind::public.location_type_enum as kind, v.description, v.depth
+      from (values
+        ('coast', null, 'The Lantern Coast', 'region', 'Cliffs, coves and a lighthouse on every headland.', 0),
+        ('town', 'coast', 'Saltmere', 'town', 'A fishing town built on stilts over the tide flats.', 1),
+        ('inn', 'town', 'The Drowned Lantern', 'inn', 'A crooked inn whose cellar floods at every spring tide.', 2),
+        ('cellar', 'inn', 'The Flooded Cellar', 'room', 'Barrels float in knee-deep water; something knocks below.', 3)
+      ) as v(key, parent_key, name, kind, description, depth);
+
+    insert into public.locations (id, user_id, campaign_id, parent_id, name, location_type, description)
+    select p.id, ${quote(ownerId)}, (select id from _new_campaign), parent.id, p.name, p.kind, p.description
+      from _places p left join _places parent on parent.key = p.parent_key
+     order by p.depth;
+
+    -- People, so the relationships, the family tree and "people in the area"
+    -- have someone to be about. Six, under the free tier's ten (see the clone's
+    -- note on the NPC quota), so the fixture can still create one.
+    insert into public.npcs (user_id, campaign_id, location_id, name, occupation, personality)
+    select ${quote(ownerId)}, (select id from _new_campaign), p.id, v.name, v.occupation, v.personality
+      from (values
+        ('inn', 'Marta Brine', 'Innkeeper', 'Runs the Drowned Lantern and knows every smuggler by their knock.'),
+        ('inn', 'Tobin Brine', 'Cook', 'Marta''s husband; feeds anyone who brings him a story.'),
+        ('town', 'Wren Brine', 'Lamplighter', 'Their daughter, who climbs the lighthouse every dusk.'),
+        ('town', 'Pell Brine', 'Fisher', 'Their son, back from sea with a net full of something wrong.'),
+        ('town', 'Captain Oda Fenn', 'Harbourmaster', 'Collects the tide tax and pretends not to see the night boats.'),
+        ('cellar', 'The Knocker', 'Drowned spirit', 'Whatever knocks beneath the cellar at spring tide.')
+      ) as v(place, name, occupation, personality)
+      join _places p on p.key = v.place;
+
+    commit;
+  `,
+  );
+  return Number(
+    sql(dbUrl, `select count(*) from public.locations where user_id = ${quote(ownerId)}`),
+  );
+}
 
 /**
  * Gives the fixture's campaign a party, if it has none.
