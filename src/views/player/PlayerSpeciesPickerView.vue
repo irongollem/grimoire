@@ -113,7 +113,7 @@
           variant="primary"
           size="md"
           class="flex-1"
-          :disabled="saving || needsSubrace"
+          :disabled="saving || needsSubrace || meClasses === undefined"
           :title="needsSubrace ? 'Choose a variant first' : undefined"
           :label="saving ? 'Saving…' : 'Confirm & Apply'"
           @click="confirm"
@@ -229,6 +229,9 @@ async function confirm() {
   if (!me.value || !pendingSpecies.value || needsSubrace.value) return;
   saving.value = true;
   try {
+    // Read before anything is written: it throws while the class rows are unknown, and thrown after the old species'
+    // spells were removed it would leave the character with none.
+    const level = grantLevel();
     // Strip the OLD species' grants before applying the new ones — otherwise a
     // Tiefling→Dwarf switch keeps Infernal + Thaumaturgy. Mirrors the background
     // picker's computeRemovals: drop old-species languages the new one doesn't
@@ -254,7 +257,7 @@ async function confirm() {
     // (returns free-pick grants to surface to the player).
     await removeSpeciesSpellGrants(me.value.id);
     const freePicks = await applySpeciesSpellGrants(
-      me.value.id, pendingSpecies.value, grantLevel(), selectedSubrace.value || null,
+      me.value.id, pendingSpecies.value, level, selectedSubrace.value || null,
     );
     // Navigate to innate spells tab so player can complete any free-pick selections
     if (freePicks.length > 0) {

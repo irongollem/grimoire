@@ -1115,8 +1115,13 @@ async function create(ctx: ToolContext, args: Record<string, unknown>) {
     try {
       await prepared.after(data);
     } catch (e) {
-      // Undo the first write so the caller can retry cleanly.
-      await ctx.supabase.from(def.table).delete().eq("id", data.id);
+      // Undo the first write so the caller can retry cleanly. A character whose class row failed holds its level in
+      // that row, so left behind it would be a level-0 character with no class: say so when the undo fails too.
+      const undo = await ctx.supabase.from(def.table).delete().eq("id", data.id);
+      if (undo.error) {
+        const cause = e instanceof Error ? e.message : String(e);
+        throw new Error(`${cause}. The ${def.table} row ${data.id} it was written for could not be removed (${undo.error.message}); delete it before retrying.`);
+      }
       throw e;
     }
     // The step wrote related rows (a character's class), so return what is stored, with them, not what was inserted.

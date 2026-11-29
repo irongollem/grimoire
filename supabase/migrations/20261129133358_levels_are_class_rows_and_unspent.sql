@@ -95,7 +95,10 @@ begin
     raise exception 'apply_level_up: a member update is required';
   end if;
   select coalesce(sum(levels), 0) into v_spent from public.character_classes where party_member_id = p_member_id;
-  if v_member.unspent_levels = 0 and v_spent + 1 > 20 then
+  -- Judged on the level after this pass, held or not: spending a held level leaves the total where it was, adding one
+  -- raises it by one. So a row already past 20 (which guard_level_cap refuses, but older data may hold) is stopped
+  -- here with this error instead of passing to the commit-time cap.
+  if v_spent + greatest(v_member.unspent_levels, 1) > 20 then
     raise exception 'apply_level_up: a character cannot pass level 20';
   end if;
   if p_class_op is null then

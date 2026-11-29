@@ -341,6 +341,7 @@ const {
   spellVariantFor, featureGrants, featureSpells,
 } = useLevelUpFeatures({
   member: () => props.member,
+  creation: false,
   ruleset,
   rows: classRows,
   chosenRowId: computed(() => chosenExistingEntry.value?.id ?? null),

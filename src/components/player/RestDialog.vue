@@ -49,10 +49,16 @@
             >HIT DICE</span
           >
           <span class="text-label-lg text-foreground">
-            {{ remainingAfterSpend }} / {{ hitDiceTotal }}
-            <span v-if="hitDie" class="text-muted-foreground">(d{{ hitDie }})</span>
+            <template v-if="classesReady">
+              {{ remainingAfterSpend }} / {{ hitDiceTotal }}
+              <span v-if="hitDie" class="text-muted-foreground">(d{{ hitDie }})</span>
+            </template>
+            <template v-else>…</template>
           </span>
         </div>
+        <p v-if="classesError" class="text-caption text-destructive">
+          Your classes could not be loaded, so your hit dice are unknown. Close this and try again.
+        </p>
 
         <!-- Short rest: spend dice -->
         <template v-if="mode === 'short'">
@@ -148,6 +154,7 @@
         variant="primary"
         size="sm"
         :label="mode === 'short' ? 'Finish Rest' : 'Sleep'"
+        :disabled="!classesReady"
         @click="confirm"
       />
     </div>
@@ -187,7 +194,10 @@ const emit = defineEmits<{
   confirm: [update: PartyMemberUpdate];
 }>();
 
-const { data: characterClasses } = useCharacterClasses(computed(() => props.member.id));
+const { data: characterClasses, error: classesError } = useCharacterClasses(computed(() => props.member.id));
+// The hit dice total is the levels spent on the class rows, so it is unknown
+// until they arrive: a rest confirmed before then would write 0 hit dice.
+const classesReady = computed(() => characterClasses.value !== undefined);
 const { hitDieOf } = useClassHitDice();
 
 // ── Hit dice ──────────────────────────────────────────────────────────────────
@@ -290,6 +300,7 @@ const hasSpellSlots = computed(() => props.effectiveSpellSlots.length > 0);
 // ── Confirm ───────────────────────────────────────────────────────────────────
 
 function confirm() {
+  if (!classesReady.value) return;
   const update: PartyMemberUpdate = {};
   if (props.mode === "short") {
     // HP from hit dice

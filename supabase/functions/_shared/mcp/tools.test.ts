@@ -868,6 +868,13 @@ describe("party_member — ruleset and class", () => {
     expect(fake.rows("character_classes")).toEqual([]);
   });
 
+  // #1291 wave 2: the level lives in the class row, so a failed undo leaves a level-0 character; the caller must hear it.
+  it("names the character left behind when its class row fails and removing it fails too", async () => {
+    fake.failNext("character_classes", { message: "boom" });
+    fake.failNext("party_members", { message: "denied" }, { after: 1 });
+    await expect(make({ name: "Ayla", ruleset: "2024", class: "Wizard" })).rejects.toThrow(/boom\. The party_members row .* could not be removed \(denied\)/);
+  });
+
   it("creates a classless character when no class is given", async () => {
     await make({ name: "Ayla", ruleset: "2024" });
     expect(ops()).toEqual(["party_members:insert"]);

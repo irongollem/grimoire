@@ -31,6 +31,7 @@ import type { PartyMember } from "@/types/party.types";
 import type { RulesetKey } from "@/types/ruleset.types";
 import { MASTERY_CHOICE_KEY, resolveLevelPicks, type ResolvedPicks } from "./levelPicks";
 import {
+  featsTakenNow,
   gainedAtLevel,
   poolChanges,
   projectClasses,
@@ -46,6 +47,12 @@ import type { FeatureGrants } from "@/rules/features/mechanics.types";
 
 export interface LevelUpFeaturesInput {
   member: () => PartyMember;
+  /**
+   * True for character creation, false for a level-up. The origin feat comes with the character, not with a class
+   * level: creation applies it whether or not a class is picked, so no level-up grants it, not even the one that
+   * spends a classless character's first level.
+   */
+  creation: boolean;
   ruleset: Ref<RulesetKey>;
   rows: ComputedRef<ClassRowInfo[]>;
   chosenRowId: ComputedRef<string | null>;
@@ -253,16 +260,10 @@ export function useLevelUpFeatures(input: LevelUpFeaturesInput) {
 
   const gained = computed(() => gainedAtLevel(grantedAfter.value, input.className.value, input.classLevel.value));
   // Features that come into force at this level: the class and subclass ones gained, and the feats taken.
-  // A character taking its first level (creation) takes its origin feat with it; at any later level it is already held.
-  const grantedNow = computed(() => {
-    const firstLevel = input.nextLevel.value === 1;
-    const feats = grantedAfter.value.filter(
-      (g) =>
-        g.grant.kind === "feat" &&
-        (g.grant.via === "origin" ? firstLevel : pickedFeats.value.includes(g.feature.id)),
-    );
-    return [...gained.value, ...feats];
-  });
+  const grantedNow = computed(() => [
+    ...gained.value,
+    ...featsTakenNow(grantedAfter.value, { creation: input.creation, pickedFeatIds: pickedFeats.value }),
+  ]);
   const featureGrants = computed<(FeatureGrants | undefined)[]>(() => grantedNow.value.map((g) => g.mechanics.grants));
   const featureSpells = computed<Omit<FeatureSpellInput, "existingSpellIds">>(() => ({
     fixed: grantedNow.value.map((g) => ({

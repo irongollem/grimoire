@@ -114,6 +114,17 @@ export function gainedAtLevel(granted: GrantedFeature[], className: string, clas
   return out;
 }
 
+/**
+ * The feats that come into force in this pass: the ones picked at this level, and the origin feat only at creation.
+ * The origin feat comes with the character, so a level-up never grants it, not even the one that spends a classless
+ * character's first level (creation applied it already).
+ */
+export function featsTakenNow(granted: GrantedFeature[], pass: { creation: boolean; pickedFeatIds: readonly string[] }): GrantedFeature[] {
+  return granted.filter(
+    (g) => g.grant.kind === "feat" && (g.grant.via === "origin" ? pass.creation : pass.pickedFeatIds.includes(g.feature.id)),
+  );
+}
+
 export interface ScalingChange {
   featureId: string;
   featureName: string;

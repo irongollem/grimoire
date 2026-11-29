@@ -74,6 +74,7 @@ export function useCreationLevelOne(input: CreationLevelOneInput) {
 
   const features = useLevelUpFeatures({
     member: () => member.value,
+    creation: true,
     ruleset,
     rows: computed(() => []),
     chosenRowId: computed(() => null),

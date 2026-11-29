@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classLabel, levelsSpent, orderedClasses, type ClassLabelRow } from "@/lib/party/classLabel";
+import { classLabel, fightLevel, levelsSpent, orderedClasses, type ClassLabelRow } from "@/lib/party/classLabel";
 
 function row(over: Partial<ClassLabelRow>): ClassLabelRow {
   return { class_name: "Fighter", subclass_name: null, levels: 1, is_primary: true, sort_order: 0, ...over };
@@ -64,5 +64,14 @@ describe("levelsSpent", () => {
   it("is 0 for a character with no class rows", () => {
     expect(levelsSpent([])).toBe(0);
     expect(levelsSpent(null)).toBe(0);
+  });
+});
+
+describe("fightLevel", () => {
+  // Bug caught (#1291 wave 2): the encounter prompt described a classless character as having no level at all while
+  // difficulty counted it as level 1, so the generator balanced against a weaker party than the one at the table.
+  it("is the levels spent, and 1 for a character with no class yet", () => {
+    expect(fightLevel([fighter4, wizard3])).toBe(7);
+    expect(fightLevel([])).toBe(1);
   });
 });

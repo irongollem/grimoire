@@ -12,7 +12,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(18);
+select plan(19);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data) values
   ('91291000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
@@ -91,6 +91,14 @@ select throws_ok($$
   select public.apply_level_up('91291000-0000-4000-8000-0000000000e3', '{}'::jsonb,
     jsonb_build_object('op', 'update', 'id', '91291000-0000-4000-8000-0000000000a3', 'levels', 21))
 $$, 'P0001', 'apply_level_up: a character cannot pass level 20', 'a level-20 character holding nothing cannot level up');
+-- Bug caught: the cap skipped whenever a level is held, so a row already past 20 (older data; the commit-time cap has
+-- not run on it yet, as here, where it is deferred) spends its held level and takes a class to 21.
+update public.party_members set unspent_levels = 1 where id = '91291000-0000-4000-8000-0000000000e3';
+select throws_ok($$
+  select public.apply_level_up('91291000-0000-4000-8000-0000000000e3', '{}'::jsonb,
+    jsonb_build_object('op', 'update', 'id', '91291000-0000-4000-8000-0000000000a3', 'levels', 21))
+$$, 'P0001', 'apply_level_up: a character cannot pass level 20', 'a character already past 20 cannot spend a held level');
+update public.party_members set unspent_levels = 0 where id = '91291000-0000-4000-8000-0000000000e3';
 
 -- ── Nothing passes level 20 ─────────────────────────────────────────────────
 -- The owner may write unspent_levels directly (level at will), but not past 20 in total. The cap is checked at

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GrantedFeature, ResourcePool } from "@/rules/features/characterFeatures";
 import type { ClassFeature } from "@/types/feature.types";
-import { gainedAtLevel, lowerClasses, poolChanges, projectClasses, projectWildShapeRows, scalingChanges, type ClassRowInfo } from "./levelUpProjection";
+import { featsTakenNow, gainedAtLevel, lowerClasses, poolChanges, projectClasses, projectWildShapeRows, scalingChanges, type ClassRowInfo } from "./levelUpProjection";
 
 const row = (over: Partial<ClassRowInfo> = {}): ClassRowInfo => ({
   id: "r1", className: "Rogue", subclassName: null, levels: 4, classFeatures: { "5": ["a"] }, subclassFeatures: null, armorProficiencies: [], capabilities: [], ...over,
@@ -34,6 +34,26 @@ describe("gainedAtLevel", () => {
   it("lists class and subclass features gained at the level, each once", () => {
     const list = [g("a", "class", [5]), g("a", "subclass", [5]), g("b", "subclass", [5]), g("c", "class", [1]), g("d", "class", [5], null, "Wizard")];
     expect(gainedAtLevel(list, "Rogue", 5).map((x) => x.feature.id)).toEqual(["a", "b"]);
+  });
+});
+
+// #1291 wave 2: a classless character holds its first level unspent, so spending it is a level-up at level 1, and
+// keying the origin feat on "level 1" granted it a second time (creation had applied it already).
+describe("featsTakenNow", () => {
+  const feat = (id: string, via: "origin" | "level"): GrantedFeature => ({
+    feature: { id, name: id } as unknown as ClassFeature,
+    mechanics: {},
+    grant: { kind: "feat", via, atLevel: 1 },
+    scalingValue: null,
+  });
+  const granted = [feat("alert", "origin"), feat("tough", "level"), feat("lucky", "level")];
+
+  it("a level-up takes the feat picked now and never the origin feat", () => {
+    expect(featsTakenNow(granted, { creation: false, pickedFeatIds: ["tough"] }).map((f) => f.feature.id)).toEqual(["tough"]);
+  });
+
+  it("creation takes the origin feat with the character", () => {
+    expect(featsTakenNow(granted, { creation: true, pickedFeatIds: [] }).map((f) => f.feature.id)).toEqual(["alert"]);
   });
 });
 

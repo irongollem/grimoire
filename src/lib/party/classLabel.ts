@@ -46,3 +46,12 @@ export function classLabel(
 export function levelsSpent(rows: readonly Pick<ClassLabelRow, "levels">[] | null | undefined): number {
   return (rows ?? []).reduce((sum, c) => sum + c.levels, 0);
 }
+
+/**
+ * The level a character fights at: the levels it has spent, at least 1. A level held unspent adds nothing in a fight,
+ * and a character with no class yet still fights as a level-1 one rather than counting for nothing. Encounter
+ * difficulty and the encounter generator's prompt both read it, so the two never disagree about a party's strength.
+ */
+export function fightLevel(rows: readonly Pick<ClassLabelRow, "levels">[] | null | undefined): number {
+  return Math.max(1, levelsSpent(rows));
+}

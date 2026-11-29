@@ -5,6 +5,7 @@ import { fetchProviderConfigs, applyMultiplier } from "../_shared/provider-confi
 import { gameSystemEdition, NO_RULES_SYSTEM_MESSAGE, rulesetContextKey } from "../_shared/gameSystem.ts";
 import { fetchCreditCost, wholeCredits } from "../_shared/credits.ts";
 import { checkRateLimit } from "../_shared/rate-limit.ts";
+import { fightLevel } from "../../../src/lib/party/classLabel.ts";
 import {
   AI_PROMPT_LIMIT_SHORT,
   INJECTION_GUARD_SUFFIX,
@@ -67,14 +68,13 @@ interface CharacterClassRow {
 }
 
 /**
- * One line per party member: "Level 5 Fighter/Rogue". The strength of a character is the levels it has
- * spent: the sum of its character_classes.levels, with the class names joined with "/". A character with no
- * class rows has spent none yet, whatever levels it holds unspent.
+ * One line per party member: "Level 5 Fighter/Rogue", at the level it fights at (`fightLevel`, the rule encounter
+ * difficulty uses too), with its class names joined with "/".
  */
 function formatPartyLine(classes: CharacterClassRow[]): string {
-  if (classes.length === 0) return "No class levels yet";
-  const totalLevel = classes.reduce((sum, c) => sum + c.levels, 0);
-  return `Level ${totalLevel} ${classes.map((c) => c.class_name).join("/")}`;
+  const level = fightLevel(classes);
+  if (classes.length === 0) return `Level ${level}, no class chosen yet`;
+  return `Level ${level} ${classes.map((c) => c.class_name).join("/")}`;
 }
 
 interface CustomMonsterRow {
