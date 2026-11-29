@@ -26,7 +26,7 @@
       <div class="px-4 pt-3 pb-2 grid grid-cols-6 gap-2">
         <div v-for="stat in ABILITY_STATS" :key="stat.key" class="text-center">
           <p class="text-label text-muted-foreground">{{ stat.label }}</p>
-          <p class="text-heading-sm font-bold">{{ displayScore(stat.key) }}</p>
+          <p class="text-heading-sm font-bold">{{ scores[stat.key] }}</p>
           <p class="text-label"
             :class="totalMod(stat.key) >= 0 ? 'text-ink-success' : 'text-destructive'">
             {{ totalMod(stat.key) >= 0 ? '+' : '' }}{{ totalMod(stat.key) }}
@@ -43,18 +43,18 @@
         </div>
         <div class="rounded-md bg-muted/40 p-2 text-center">
           <p class="text-label text-muted-foreground">ARMOR CLASS</p>
-          <p class="text-heading font-bold text-foreground">{{ derivedAc }}</p>
+          <p class="text-heading font-bold text-foreground">{{ armorClass }}</p>
           <p class="text-caption-sm text-muted-foreground">10 + DEX</p>
         </div>
         <div class="rounded-md bg-muted/40 p-2 text-center">
           <p class="text-label text-muted-foreground">SPEED</p>
-          <p class="text-heading font-bold text-foreground">{{ derivedSpeed }} ft</p>
+          <p class="text-heading font-bold text-foreground">{{ speed }} ft</p>
           <p class="text-caption-sm text-muted-foreground">{{ selectedSpecies?.name ?? 'base' }}</p>
         </div>
         <div class="rounded-md bg-muted/40 p-2 text-center">
           <p class="text-label text-muted-foreground">INITIATIVE</p>
           <p class="text-heading font-bold text-foreground">
-            {{ derivedInitiative >= 0 ? '+' : '' }}{{ derivedInitiative }}
+            {{ initiative >= 0 ? '+' : '' }}{{ initiative }}
           </p>
           <p class="text-caption-sm text-muted-foreground">DEX mod</p>
         </div>
@@ -140,51 +140,24 @@ const {
   f, displayLevel, saving, startingEquipmentDeferred,
   portraitUrl, focalPoint, savedMember, savedClassName, savedClassLabel,
   selectedSpecies, selectedBg,
-  selectedSubrace, asiMode,
-  derivedAc, derivedSpeed, derivedInitiative,
   mod, finish, originFeatMessage,
 } = form;
 
 /** The slots the character has now: the class level it took set them. */
 const slots = computed(() => (savedMember.value?.spell_slots ?? []).filter((s) => s.max > 0));
 
-// Reuse the same ASI logic to compute displayed scores on the summary card.
-function isStructuredAsi(asi: Record<string, number | string> | null | undefined): boolean {
-  if (!asi) return true;
-  if ("description" in asi) return false;
-  return Object.values(asi).every(v => typeof v === "number");
-}
-
-const asiIsStructured = computed(() =>
-  isStructuredAsi(selectedSpecies.value?.ability_score_increases) &&
-  isStructuredAsi(selectedSubrace.value?.ability_score_increases),
-);
-
-const racialBonusMap = computed((): Partial<Record<AbilityKey, number>> => {
-  if (!asiIsStructured.value || asiMode.value !== "bonus") return {};
-  const abilityKeyMap: Record<string, AbilityKey> = {
-    str: "str", dex: "dex", con: "con", int: "int", wis: "wis", cha: "cha",
-    strength: "str", dexterity: "dex", constitution: "con", intelligence: "int", wisdom: "wis", charisma: "cha",
-  };
-  const map: Partial<Record<AbilityKey, number>> = {};
-  const addAsi = (asi: Record<string, number | string>) => {
-    for (const [k, v] of Object.entries(asi)) {
-      const fk = abilityKeyMap[k.toLowerCase()];
-      if (fk && typeof v === "number") map[fk] = (map[fk] ?? 0) + v;
-    }
-  };
-  const base = selectedSpecies.value?.ability_score_increases;
-  if (base && !("description" in base)) addAsi(base);
-  const sub = selectedSubrace.value?.ability_score_increases;
-  if (sub && !("description" in sub)) addAsi(sub);
-  return map;
+// The card shows the character as saved (the wizard shows it only once there is one): its scores already hold the
+// species and background bonuses, so nothing is worked out again from the form.
+const scores = computed(() => {
+  const m = savedMember.value!;
+  return { str: m.str, dex: m.dex, con: m.con, int: m.int, wis: m.wis, cha: m.cha };
 });
 
-function displayScore(key: AbilityKey): number {
-  return f[key] + (racialBonusMap.value[key] ?? 0);
+function totalMod(key: AbilityKey): number {
+  return mod(scores.value[key]);
 }
 
-function totalMod(key: AbilityKey): number {
-  return mod(displayScore(key));
-}
+const armorClass = computed(() => 10 + mod(scores.value.dex));
+const initiative = computed(() => mod(scores.value.dex));
+const speed = computed(() => savedMember.value!.speed);
 </script>

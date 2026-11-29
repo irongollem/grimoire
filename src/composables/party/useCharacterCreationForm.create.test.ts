@@ -16,7 +16,23 @@ vi.mock("@/lib/observability/sentry", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/observability/sentry")>()),
   reportHandledError: vi.fn(),
 }));
+// The fake does not mint ids, and the save reads its own row back by id.
+vi.mock("@/composables/party/useParty", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/composables/party/useParty")>()),
+  useCreatePartyMember: () => ({
+    mutateAsync: async (member: Record<string, unknown>) => {
+      const row = { ...member, id: "pm-1", user_id: "user-1", level: 1 };
+      fake.seed("party_members", [row]);
+      return row;
+    },
+  }),
+}));
 const push = vi.hoisted(() => vi.fn());
+const toastError = vi.hoisted(() => vi.fn());
+vi.mock("@/composables/useToast", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/composables/useToast")>()),
+  useToast: () => ({ error: toastError, info: vi.fn(), success: vi.fn(), fromError: (_e: unknown, m: string) => m }),
+}));
 vi.mock("vue-router", () => ({
   useRouter: () => ({ push, options: { history: { state: {} } } }),
   useRoute: () => ({ name: "play-character-new", query: {} }),
@@ -75,11 +91,42 @@ describe("creating a character saves it classless, then lets the level-up give i
     expect(fake.rows("party_members")).toHaveLength(1);
   });
 
-  it("saves nothing for a character with no name", async () => {
+  it("saves nothing for a character with no name, and says why instead of failing silently", async () => {
     const form = await createdForm();
     form.f.name = " ";
     expect(await form.createCharacter()).toBe(false);
     expect(fake.rows("party_members")).toEqual([]);
+    // Catches the silent refusal: the Create button did nothing and the player was left with no message.
+    expect(toastError).toHaveBeenCalledWith(expect.stringContaining("name"));
+  });
+
+  it("saves the final scores once and leaves the form's typed scores alone, so species bonuses are not counted twice", async () => {
+    const form = await createdForm();
+    form.f.str = 15;
+    form.asiMode.value = "custom";
+    form.customAsi.str = 2;
+    await flushPromises();
+    expect(await form.createCharacter()).toBe(true);
+    // Catches `Object.assign(f, start)`: the form then held 17, and everything re-deriving the bonus from it showed 19.
+    expect(fake.rows("party_members")[0]).toMatchObject({ str: 17 });
+    expect(form.savedMember.value).toMatchObject({ str: 17 });
+    expect(form.f.str).toBe(15);
+    expect(form.finalScores.value.str).toBe(17);
+  });
+
+  it("saves the background's equipment with the character, before any class is taken", async () => {
+    fake.seed("backgrounds", [{
+      id: "00000000-0000-4000-8000-000000000002", name: "Sailor", ruleset: "2024", user_id: "user-1",
+      equipment: "a rope, a lucky charm", skill_proficiencies: [], tool_proficiencies: [], languages: [],
+    }]);
+    const form = await createdForm();
+    form.onBackgroundSelect("00000000-0000-4000-8000-000000000002");
+    await flushPromises();
+    await form.createCharacter();
+    // Catches the grant living only in finish(): a player who left mid-class-step kept a character with no equipment.
+    expect(fake.rows("party_members")[0]?.class_choices).toMatchObject({
+      starting_grants: { class_name: null, background_items: ["a rope", "a lucky charm"] },
+    });
   });
 });
 

@@ -122,9 +122,17 @@ export async function recordStartingGrants(characterId: string, plan: StartingEq
   const { data, error } = await supabase.from("party_members").select("class_choices").eq("id", characterId).single();
   if (error) throw error;
   const choices = (data.class_choices ?? {}) as Record<string, unknown>;
+  // A character is given its background's equipment when it is saved and its class's when the class is taken, so a
+  // plan still waiting for a table is added to, never replaced.
+  const waiting = parseStartingEquipmentPlan(choices.starting_grants);
+  const merged: StartingEquipmentPlan = {
+    class_name: plan.class_name ?? waiting?.class_name ?? null,
+    class_choice: plan.class_name ? plan.class_choice : (waiting?.class_choice ?? null),
+    background_items: plan.background_items.length > 0 ? plan.background_items : (waiting?.background_items ?? []),
+  };
   const { error: writeError } = await supabase
     .from("party_members")
-    .update({ class_choices: { ...choices, starting_grants: plan } })
+    .update({ class_choices: { ...choices, starting_grants: merged } })
     .eq("id", characterId);
   if (writeError) throw writeError;
 }

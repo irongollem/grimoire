@@ -314,11 +314,9 @@ export function useCharacterCreationForm() {
       : null,
   );
 
-  // Derived stats (preview in Done step; applied on save for new chars)
-  const derivedAc       = computed(() => 10 + mod(f.dex));
+  // The species' walking speed, saved with a new character.
   const derivedSpeed    = computed(() =>
     (selectedSpecies.value ? effectiveSpeed(selectedSpecies.value, f.subrace)?.walk : undefined) ?? DEFAULT_WALK_SPEED);
-  const derivedInitiative = computed(() => mod(f.dex));
 
   // Whether the loadout will wait: the character is not going to a table that
   // takes its edition. Mirrors the attach decision in save().
@@ -712,7 +710,7 @@ export function useCharacterCreationForm() {
   // Creating is two acts. Leaving Background saves the character as a classless level 1: its species,
   // background and scores, 8 hit points and its one level unspent, which is a valid character on its own.
   // The class is then taken through the level-up wizard, the same recorder every later level goes through,
-  // and `finish` seats the character at its table with its starting equipment.
+  // and `finish` adds the class's own equipment. The table and the background's equipment come with the first save.
 
   /** The class has been taken (through the level-up wizard), so the Class step is not offered again. */
   const classApplied = ref(false);
@@ -730,17 +728,13 @@ export function useCharacterCreationForm() {
   async function createCharacter(): Promise<boolean> {
     if (isEditMode.value || saving.value) return false;
     if (savedMember.value) return true;
-    if (!f.name.trim() || blockedByOriginFeatChoices.value) return false;
+    if (blockedByOriginFeatChoices.value) return false;
+    if (!f.name.trim()) {
+      // Never a silent refusal: the button that asked for this has to hear why nothing happened.
+      useToast().error("Give your character a name on the Basics step before creating it.");
+      return false;
+    }
     saving.value = true;
-
-    // Creating folds species/background bonuses and derived stats into `f` before the insert. The form is the Done
-    // card's source, so a failed save must put those fields back, or the retry would add the bonuses a second time.
-    const preSave = {
-      str: f.str, dex: f.dex, con: f.con, int: f.int, wis: f.wis, cha: f.cha,
-      proficiency_bonus: f.proficiency_bonus,
-      max_hp: f.max_hp, current_hp: f.current_hp, speed: f.speed,
-      initiative_bonus: f.initiative_bonus, hit_dice_remaining: f.hit_dice_remaining,
-    };
 
     try {
       const creatorId = auth.user?.id;
@@ -764,10 +758,11 @@ export function useCharacterCreationForm() {
         classResources: originFeatChoices.classResources.value,
       });
       const { unspent_levels, ...start } = classlessStart({ scores: origin.scores, speed: derivedSpeed.value });
-      Object.assign(f, start);
 
       const basePayload = buildCharacterPayload({
-        draft: { form: f, portraitUrl: portraitUrl.value, focalPoint: focalPoint.value, slots: spellSlotMaxes },
+        // The form keeps the scores as typed: the species and background bonuses are in `start`, and added to the form
+        // they would be counted a second time by everything that still reads it.
+        draft: { form: { ...f, ...start }, portraitUrl: portraitUrl.value, focalPoint: focalPoint.value, slots: spellSlotMaxes },
         existingSlots: null,
         playerNameFallback: auth.membership?.display_name ?? null,
       });
@@ -798,6 +793,16 @@ export function useCharacterCreationForm() {
         if (selectedSpecies.value) {
           await applySpeciesSpellGrants(created.id, selectedSpecies.value, 1, f.subrace || null);
         }
+        // The background's equipment is a creation grant of the background, so it is saved with the character
+        // and not with whatever class comes later. The class's own bundle is added when the class is known.
+        const backgroundEquipment = buildStartingEquipmentPlan({
+          className: "",
+          classChoice: "a",
+          importClass: false,
+          backgroundText: selectedBg.value?.equipment ?? null,
+          importBackground: importBackgroundEquipment.value,
+        });
+        if (backgroundEquipment) await recordStartingGrants(created.id, backgroundEquipment);
       } catch (seedErr) {
         // The character is not offered anywhere yet, and a retry would make a second one.
         await supabase.from("party_members").delete().eq("id", created.id);
@@ -805,9 +810,18 @@ export function useCharacterCreationForm() {
       }
       savedMember.value = created;
       landedCampaignId.value = created.campaign_id;
+      // Seated now, so a character saved at Background is whole: at its table, with its background's equipment.
+      // A failure here leaves the saved character as it is and is tried again when creation is finished.
+      try {
+        await seatAtTable(created);
+        await grantStartingEquipment();
+      } catch (seatErr) {
+        reportHandledError(seatErr, "createCharacter.seat", { characterId: created.id });
+        const toast = useToast();
+        toast.error(toast.fromError(seatErr, `${f.name.trim()} is saved, but couldn't join the table yet. It is tried again when you finish.`));
+      }
       return true;
     } catch (e) {
-      Object.assign(f, preSave);
       // Reported too: a toast alone left a player's five refused saves out of Sentry.
       reportHandledError(e, "createCharacter.save", { ruleset: chosenRuleset.value });
       const toast = useToast();
@@ -818,9 +832,8 @@ export function useCharacterCreationForm() {
     }
   }
 
-  /** The class was taken through the level-up wizard: read the character back as it is now. */
-  async function classTaken() {
-    classApplied.value = true;
+  /** Reads the saved character back as it is now (its class, its table). */
+  async function readSavedMember() {
     const id = savedMember.value?.id;
     if (!id) return;
     try {
@@ -834,76 +847,97 @@ export function useCharacterCreationForm() {
     }
   }
 
-  /** Done: the starting equipment waits on the character, it is seated at its table, and the player goes on. */
-  async function finish(levelUp = false) {
+  /** The class was taken through the level-up wizard: read the character back as it is now. */
+  async function classTaken() {
+    classApplied.value = true;
+    await readSavedMember();
+  }
+
+  /** What seating the character at its table left to say once creation is finished. */
+  let attachedNow = false;
+  let equipmentError: unknown = null;
+
+  /**
+   * Brings the saved character to the table it was made for, once. A table that does not take its edition leaves
+   * it in the pool, and so does a bounce on the attach itself (the DM may have changed the setting since the step
+   * was shown). Anything else failing is a real error: nothing is settled, and it is tried again.
+   * A failed starting-equipment replay does not fail the seating: the character is there.
+   */
+  async function seatAtTable(created: PartyMember) {
+    const ruleset = chosenRuleset.value;
+    if (!ruleset) throw new Error("Choose an edition before creating the character.");
+    const joinCampaignId = campaignToAttachAfterCreate(landingCampaign.value, isDmCreate.value);
+    if (!joinCampaignId || attachSettled) return;
+    const table = campaign.activeCampaign;
+    let restsInPool = !!table && !isRulesetAdmissible({ ruleset }, table);
+    if (!restsInPool) {
+      try {
+        await attachCharacter({ partyMemberId: created.id, campaignId: joinCampaignId });
+        landedCampaignId.value = joinCampaignId;
+        attachedNow = true;
+      } catch (attachErr) {
+        if (attachErr instanceof StartingEquipmentError) {
+          landedCampaignId.value = joinCampaignId;
+          attachedNow = true;
+          equipmentError = attachErr;
+        } else if (parseRulesetBounce(attachErr)) {
+          restsInPool = true;
+        } else {
+          throw attachErr;
+        }
+      }
+    }
+    attachSettled = true;
+    if (attachedNow) await readSavedMember();
+    if (restsInPool) {
+      const tableName = table?.name ?? "That table";
+      const tableEdition = table ? gameSystemEdition(table.game_system) : undefined;
+      const tableRules = table
+        ? `plays ${tableEdition ? `the ${rulesetRules(tableEdition)}` : gameSystemLabel(table.game_system)}`
+        : "does not take this edition";
+      useToast().info(`${f.name.trim()} rests in your pool: ${tableName} ${tableRules}.`);
+    }
+  }
+
+  /**
+   * Grants whatever starting equipment rides on a character already at its table (a DM's roster character is seated
+   * from the start; a player's once attached). A character still in the pool keeps it until it first joins a table.
+   * A failure is kept for `finish` to report, because the marker is back on the character and the next call retries.
+   */
+  async function grantStartingEquipment() {
     const created = savedMember.value;
-    if (!created || saving.value) return;
+    if (!created?.campaign_id) return;
+    try {
+      await replayStartingGrants(created.id, created.campaign_id, queryClient);
+      equipmentError = null;
+    } catch (replayErr) {
+      equipmentError = replayErr;
+    }
+  }
+
+  /** Done: the class's starting equipment joins the background's, the character is seated if it is not yet, and the player goes on. */
+  async function finish(levelUp = false) {
+    if (!savedMember.value || saving.value) return;
     saving.value = true;
     try {
-      const ruleset = chosenRuleset.value;
-      if (!ruleset) throw new Error("Choose an edition before creating the character.");
-      // The loadout travels with the character until a table can receive it: a character resting in the pool has
-      // no inventory. It is a creation grant, so it never belongs to a level's record.
+      // Only the class's bundle is left: it depends on the class taken after the save. It rides on the character
+      // beside the background's, which the save already recorded or granted.
       if (!startingGrantsWritten) {
-        const startingEquipment = buildStartingEquipmentPlan({
+        const classEquipment = buildStartingEquipmentPlan({
           className: savedClassName.value,
           classChoice: classEquipmentChoice.value,
           importClass: importClassEquipment.value,
-          backgroundText: (allBackgrounds.value ?? []).find((b) => b.id === f.background_id)?.equipment ?? null,
-          importBackground: importBackgroundEquipment.value,
+          backgroundText: null,
+          importBackground: false,
         });
-        if (startingEquipment) await recordStartingGrants(created.id, startingEquipment);
+        if (classEquipment) await recordStartingGrants(savedMember.value.id, classEquipment);
         startingGrantsWritten = true;
       }
 
-      // The character is made and seated whatever happens to its equipment, so an equipment failure is reported
-      // after the seating, never as a failure of it.
-      let equipmentError: unknown = null;
-      let attachedNow = false;
-      const joinCampaignId = campaignToAttachAfterCreate(landingCampaign.value, isDmCreate.value);
-      if (joinCampaignId && !attachSettled) {
-        // A table that does not take this edition leaves the character in the pool, and so does a bounce on the
-        // attach itself (the DM may have changed the setting since the step was shown). Anything else failing
-        // is a real error: the character stays as it is and Done can be pressed again.
-        const table = campaign.activeCampaign;
-        let restsInPool = !!table && !isRulesetAdmissible({ ruleset }, table);
-        if (!restsInPool) {
-          try {
-            await attachCharacter({ partyMemberId: created.id, campaignId: joinCampaignId });
-            landedCampaignId.value = joinCampaignId;
-            attachedNow = true;
-          } catch (attachErr) {
-            if (attachErr instanceof StartingEquipmentError) {
-              landedCampaignId.value = joinCampaignId;
-              attachedNow = true;
-              equipmentError = attachErr;
-            } else if (parseRulesetBounce(attachErr)) {
-              restsInPool = true;
-            } else {
-              throw attachErr;
-            }
-          }
-        }
-        attachSettled = true;
-        if (restsInPool) {
-          const tableName = table?.name ?? "That table";
-          const tableEdition = table ? gameSystemEdition(table.game_system) : undefined;
-          const tableRules = table
-            ? `plays ${tableEdition ? `the ${rulesetRules(tableEdition)}` : gameSystemLabel(table.game_system)}`
-            : "does not take this edition";
-          useToast().info(`${f.name.trim()} rests in your pool: ${tableName} ${tableRules}.`);
-        }
-      }
+      await seatAtTable(savedMember.value);
+      await grantStartingEquipment();
+      const created = savedMember.value;
 
-      // A roster character created by a DM is already at its table, so its starting equipment goes in now. A
-      // player's character gets it when it is attached, or later, whenever it first joins a table.
-      if (created.campaign_id) {
-        try {
-          await replayStartingGrants(created.id, created.campaign_id, queryClient);
-        } catch (replayErr) {
-          equipmentError = replayErr;
-        }
-      }
       if (equipmentError) {
         reportHandledError(equipmentError, "createCharacter.startingEquipment", { characterId: created.id });
         useToast().error(`${f.name.trim()} is made, but its starting equipment couldn't be added.`);
@@ -962,7 +996,7 @@ export function useCharacterCreationForm() {
     speciesChoices, backgroundOptions, selectedSpecies, subraceOptions, onSubraceSelect,
     selectedBg, selectedSubrace,
     pointsRemaining, profBonus,
-    derivedAc, derivedSpeed, derivedInitiative,
+    derivedSpeed,
     passivePerception, passiveInsight, passiveInvestigation,
     // background skill grants/choices
     bgSkillChoices, bgChosenSkills, bgChoiceLimit, bgFreeSkills,
