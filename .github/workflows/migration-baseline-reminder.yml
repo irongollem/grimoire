@@ -1,0 +1,57 @@
+name: Migration baseline reminder
+
+# Once a quarter, open an issue when enough migrations have piled up since the
+# last baseline to be worth squashing (#1324 is the runbook). Counting rather
+# than nagging on the calendar: a quiet quarter opens nothing. Never a second
+# reminder while one is still open.
+on:
+  schedule:
+    - cron: "0 9 1 1,4,7,10 *" # 09:00 UTC on the first of January, April, July and October
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  remind:
+    name: Count migrations since the last baseline
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      # A quarter of ordinary work adds a few hundred files; below this a squash is not worth a production repair.
+      THRESHOLD: 200
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Open a reminder if one is due
+        run: |
+          set -euo pipefail
+          cd supabase/migrations
+          # The newest squash: a file named *_baseline.sql, or the original *_squashed.sql.
+          base=$(ls | grep -E '_(baseline|squashed)\.sql$' | sort | tail -1)
+          if [ -z "$base" ]; then echo "No baseline file found"; exit 1; fi
+          since=$(ls | sort | awk -v b="$base" '$0 > b' | wc -l | tr -d ' ')
+          lines=$(cat *.sql | wc -l | tr -d ' ')
+          total=$(ls *.sql | wc -l | tr -d ' ')
+          echo "Last baseline: $base; $since migrations since; $total files, $lines lines in all."
+          if [ "$since" -lt "$THRESHOLD" ]; then
+            echo "Below $THRESHOLD: nothing to do."
+            exit 0
+          fi
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"Migration baseline due\"" --json number --jq 'length')
+          if [ "$open" -gt 0 ]; then
+            echo "A reminder is already open."
+            exit 0
+          fi
+          gh issue create --repo "$GITHUB_REPOSITORY" --label tech-debt \
+            --title "Migration baseline due: $since migrations since $base" \
+            --body "Time to squash the migrations into a new baseline.
+
+          - Last baseline: \`$base\`
+          - Migrations since: **$since** (the reminder opens at $THRESHOLD)
+          - In all: $total files, $lines lines
+
+          Follow the runbook in #1324. The preparation needs no production access. The comparison with production and the \`migration repair\` run on the maintainer's machine.
+
+          Opened by \`.github/workflows/migration-baseline-reminder.yml\`; it opens no other while this one is open."
