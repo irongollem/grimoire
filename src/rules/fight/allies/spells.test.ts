@@ -40,7 +40,7 @@ function sheets(over: { spells?: AllySpellRow[]; classes?: CharacterClass[]; slo
   return {
     members: [{
       id: "pm-1", ruleset: "2014", ac_formula: null, class_choices: {},
-      str: 8, dex: 14, con: 12, int: 16, wis: 14, cha: 18, proficiency_bonus: 3, saving_throw_proficiencies: [], speed: 30, level: 5, custom_attacks: [],
+      str: 8, dex: 14, con: 12, int: 16, wis: 14, cha: 18, proficiency_bonus: 3, saving_throw_proficiencies: [], speed: 30, levels_spent: 5, custom_attacks: [],
       spell_slots: over.slots ?? [slot(1, 4), slot(2, 3), slot(3, 2)], wildshape_state: null, ...over.member,
     }],
     inventory: [], items: [], beasts: [],
@@ -66,6 +66,16 @@ describe("an ally's spells", () => {
     expect(now).toHaveLength(1);
     expect(now[0]).toMatchObject({ spell: "Fire Bolt", castLevel: 0, useKey: null, limit: null, kind: "attack" });
     expect(now[0].entry.structured).toMatchObject({ attack: { bonus: 6 } });
+  });
+
+  // The sheet row carries the levels spent on classes, never the character's level (which counts unspent ones). A caster
+  // with 2 unspent levels and Wizard 3 is a 3rd-level spellcaster with +2 proficiency, so a save DC of 8 + 2 + 3 = 13.
+  // Bug caught: the description and the fallback proficiency read the character's level (5th, +3).
+  it("describes and scores the caster by the levels spent", () => {
+    const s = sheets({ spells: [grant("Fireball", 3)], member: { levels_spent: 3, proficiency_bonus: 0 } });
+    const entry = allySpellcastingEntries(s, "pm-1", undefined)[0];
+    expect(entry?.description).toContain("3rd-level spellcaster");
+    expect(castable(s)[0].entry.structured).toMatchObject({ save: { dc: 13 } });
   });
 
   // PHB 2014 "Spell Save DC": 8 + proficiency + ability modifier = 8 + 3 + 3 = 14. Bug caught: a DC taken from another ability or class.

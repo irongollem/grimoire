@@ -13,7 +13,7 @@
           <p class="text-caption">{{ reviewReasonText(review) }}</p>
         </div>
         <template v-if="canChange">
-          <template v-for="offer in [changeOffer(review.kind, member.level, review.reason)]" :key="review.id">
+          <template v-for="offer in [changeOffer(review.kind, spentOnClasses, review.reason)]" :key="review.id">
             <AppButton
               v-if="offer.type === 'link'"
               variant="link"
@@ -35,7 +35,7 @@
         </template>
         </div>
         <template v-if="canChange">
-          <template v-for="offer in [changeOffer(review.kind, member.level, review.reason)]" :key="review.id">
+          <template v-for="offer in [changeOffer(review.kind, spentOnClasses, review.reason)]" :key="review.id">
             <p v-if="offer.type === 'note'" class="text-caption mt-1" data-testid="approval-note">{{ offer.text }}</p>
           </template>
         </template>
@@ -65,10 +65,10 @@ export type ChangeOffer =
  * What a player can honestly be offered for a flagged choice. Species,
  * background and spells have pickers. A subclass or feat is only undone by
  * reversing the level that took it, and a class is fixed once the character is
- * made: at level 2 or higher the same level-down applies, at level 1 nothing can
- * change it. Something that no longer exists can only be removed.
+ * made: with two or more levels spent on classes the same level-down applies, with one nothing can
+ * change it (the last class level cannot be taken back, and a held, unspent level is not a class level). Something that no longer exists can only be removed.
  */
-export function changeOffer(kind: ContentKind, level: number, reason: ContentReviewReason): ChangeOffer {
+export function changeOffer(kind: ContentKind, levelsSpentOnClasses: number, reason: ContentReviewReason): ChangeOffer {
   if (reason === "missing") return { type: "remove" };
   switch (kind) {
     case "species":
@@ -79,7 +79,7 @@ export function changeOffer(kind: ContentKind, level: number, reason: ContentRev
     case "feat":
       return { type: "link", label: "Level down to change" };
     case "class":
-      if (level >= 2) return { type: "link", label: "Level down to change" };
+      if (levelsSpentOnClasses >= 2) return { type: "link", label: "Level down to change" };
       return {
         type: "note",
         text: reason === "foreign"
@@ -127,6 +127,8 @@ import {
   useRemoveMissingContent,
   type CharacterContentReview,
 } from "@/composables/party/useCharacterContentReviews";
+import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
+import { levelsSpent } from "@/lib/party/classLabel";
 import { useToast } from "@/composables/useToast";
 import { useAuthStore } from "@/stores/auth";
 import type { PartyMember } from "@/types/party.types";
@@ -135,6 +137,9 @@ const { member } = defineProps<{ member: PartyMember }>();
 
 const auth = useAuthStore();
 const toast = useToast();
+const { data: characterClasses } = useCharacterClasses(computed(() => member.id));
+// The level-down this offers is the de-level panel's, which exists from the second level spent on a class.
+const spentOnClasses = computed(() => levelsSpent(characterClasses.value));
 const { mutateAsync: removeContent } = useRemoveMissingContent();
 const removing = ref<string | null>(null);
 

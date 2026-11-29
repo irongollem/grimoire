@@ -630,24 +630,41 @@ definition to live on). There is now one:
   An official class is a `system_classes` row; a table's or a player's own is a
   `custom_classes` / `custom_subclasses` row. Nothing resolves a class by name
   against "whatever the viewer can read" any more.
-- **`party_members.class` / `.subclass` are a mirror the database keeps**: the
-  primary class row's names, null for a character with no class. About fifty
-  screens read them, so they stay; nothing writes them. A client's write is
-  overwritten (`mirror_party_member_class`), and a change to the class rows
-  refreshes them (`character_classes_refresh_mirror`). The types say so:
-  `PartyMemberInsert` / `PartyMemberUpdate` do not accept them.
-- **Classless is a valid state.** A character with no class rows has no class.
-  It takes its first class by levelling up, and that first row carries the
-  character's whole new level (`apply_level_up`'s rule for a first row).
+- **A character's class lives nowhere else.** `party_members` has no class or
+  subclass column (they were a mirror of the primary row, dropped in #1291
+  because some thirty screens read the primary class alone for a multiclass
+  character). Every label goes through `classLabel` (`src/lib/party/classLabel.ts`):
+  "Fighter" for one class, "Fighter 4 / Wizard 3" for several.
+- **A character's level is derived, never stored.** Levels spent are the sum of
+  the class rows (`levelsSpent`). Levels held and not yet given to a class are
+  `party_members.unspent_levels` (a classless character's, a removed class's,
+  and with #1298 a level the DM hands out). The character's level is the two
+  together, served by `public.level(party_members)` as the PostgREST computed
+  field `level`: a query gets it by naming it (`select("*, level")`), never from
+  `*`. Display reads `member.level`; what a character has gained (proficiency
+  bonus, hit dice, spell slots and prepared counts, class features, cantrip
+  scaling, feat prerequisites, encounter difficulty) follows levels spent, so a
+  level not yet given to a class earns nothing.
+- **Classless is a valid state.** A character with no class rows has no class,
+  and its level is all unspent. Levelling up spends one unspent level if there
+  is one (the level stays, a class gains one), else adds a level. Every class
+  starts at level one, the first included, so a classless level 3 spends its
+  levels one pass at a time, each with that level's choices (the maintainer,
+  29 Nov 2026). `level_choices` is keyed by the spent ordinal.
 - **A class is made and changed in three places only**: the creation wizard
-  (a pinned row for the class picked), level-up (add a class, or a subclass
+  (a pinned row for the class picked, at level 1; with none picked the
+  character holds one unspent level), level-up (add a class, or a subclass
   from the table's definitions, asked again at every level until one is
-  chosen) and de-level. `PartyMemberForm` shows the classes read-only; the MCP
-  tool's `class` on create resolves the name to a definition and inserts the
-  row, and refuses a name that resolves to nothing.
+  chosen) and de-level, which takes a class level away and the character's
+  level with it. `PartyMemberForm` shows the classes read-only; the MCP tool's
+  `class` on create resolves the name to a definition and inserts the row at
+  the given level, and refuses a name that resolves to nothing; without a
+  class the level is held unspent.
 - **A definition that is deleted** leaves a pin pointing at nothing, flagged
   `missing`. Removing it deletes the class row (a class is its definition),
-  with the spells learned through that class, or clears the subclass.
+  with the spells learned through that class, or clears the subclass. The
+  removed class's levels become unspent, so the character keeps its level;
+  what those levels gave is not taken back yet (#1306).
 
 The migration moved the old shapes rather than tolerating them. A typed class
 became a row pinned to the official class of that name in the character's own
@@ -1278,7 +1295,7 @@ Fonts: the illustrated themes need EB Garamond + Shippori Mincho (added to the `
 ## Key Capabilities / USPs
 
 - **Real-time sync:** `party_members` rings the campaign doorbell on every write, and `SIGNAL_KEYS` refreshes `party`, `my-characters` and `offered-characters`, so a DM's HP edit reaches the player's sheet (and the reverse) without a page refresh. The encounter runner hears the same ring through `onCampaignRing` (`useFightCommands`), which asks the `encounter-command` function to ingest the rows (`sync_party`).
-- **Multiclass support:** `character_classes` table tracks multiple class/level rows per character; `formatMulticlassLabel()` builds display strings like "Fighter 4 / Wizard 3"; total level from `totalLevel()`.
+- **Multiclass support:** `character_classes` table tracks multiple class/level rows per character; `classLabel()` builds display strings like "Fighter 4 / Wizard 3"; levels spent from `levelsSpent()`, the character's level from the `level` computed field.
 - **Wild Shape as a first-class feature:** Full CR/level/type filtering, stat block preview lightbox, beast HP tracking separate from character HP, ability score override (STR/DEX/CON from beast), automatic tab visibility for Druids only.
 - **Custom class/archetype system:** DMs can build fully custom classes with per-level feature tables and custom spell slot grids. Resource pools, scaling, damage riders, Ability Score Improvements and player-facing choices are all features with `mechanics`, and surface automatically in the level-up wizard and the character sheet.
 - **Open5e integration:** One-click import for species from the Black Flag SRD; official classes, subclasses, features and feats come from the admin's Open5e import (#976). Incremental (upsert-based) so re-importing is safe and reports changes. Backgrounds are not imported per user: they come from the shared library, which an admin refreshes with `seed-library-backgrounds`.

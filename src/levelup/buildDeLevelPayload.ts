@@ -12,6 +12,7 @@ import { reconcileSpellSlotUsage, spellSlotsFromProgression } from "@/rules/spel
 import type { EffectiveCasting } from "@/rules/subclassCasting";
 import type { RulesetKey } from "@/types/ruleset.types";
 import type { LevelChoiceEntry, PartyMember, SpellSlotEntry } from "@/types/party.types";
+import { levelsSpent } from "@/lib/party/classLabel";
 import { applyMasteryChanges, applySkillChanges } from "./levelPicks";
 
 const ABILITIES: AbilityKey[] = ["str", "dex", "con", "int", "wis", "cha"];
@@ -49,14 +50,15 @@ export function proficiencyBonusAt(level: number): number {
 export function buildDeLevelPayload(input: BuildDeLevelInput): DeLevelPayload {
   const { member, entry, classRow, characterClasses } = input;
   const record = entry.record ?? NO_RECORD;
-  const level = member.level;
+  // The level taken back is the last one spent on a class: its `level_choices` key and the ordinal every level-bound
+  // value (proficiency bonus, hit dice, retroactive CON) follows. The character's level is derived and never sent.
+  const level = levelsSpent(characterClasses);
   const newTotalLevel = level - 1;
   const newClassLevel = classRow.levels - 1;
 
   const update: Record<string, unknown> = {
-    level: newTotalLevel,
     proficiency_bonus: proficiencyBonusAt(newTotalLevel),
-    hit_dice_remaining: Math.max(0, (member.hit_dice_remaining ?? level) - 1),
+    hit_dice_remaining: Math.min(newTotalLevel, Math.max(0, (member.hit_dice_remaining ?? level) - 1)),
   };
 
   // Abilities: subtract exactly what the level added (the record holds the capped amounts).

@@ -165,8 +165,8 @@ describe("PartyTracker", () => {
   it("a character with no class rows is classless at its own level; one class names it; several are joined with total level", () => {
     mocks.partyData = [
       partyMember({ id: "none", sort_order: 0, level: 4 }),
-      partyMember({ id: "one", sort_order: 1, level: 1 }),
-      partyMember({ id: "multi", sort_order: 2, level: 1 }),
+      partyMember({ id: "one", sort_order: 1, level: 3 }),
+      partyMember({ id: "multi", sort_order: 2, level: 3 }),
     ];
     mocks.classes = [
       { party_member_id: "one", class_name: "Wizard", levels: 3, is_primary: true, sort_order: 0 },

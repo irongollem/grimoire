@@ -32,9 +32,9 @@ insert into public.spells (id, user_id, campaign_id, name, level, classes, rules
   ('99400000-0000-4000-8000-0000000000b0', '99400000-0000-4000-8000-000000000002', '99400000-0000-4000-8000-0000000000c1', 'Spark', 0, array['Wizard'], '2024'),
   ('99400000-0000-4000-8000-0000000000b1', '99400000-0000-4000-8000-000000000002', '99400000-0000-4000-8000-0000000000c1', 'Glimmer', 1, array['Wizard'], '2024');
 
-insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, level, ruleset, max_hp, current_hp, languages) values
+insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset, max_hp, current_hp, languages) values
   ('99400000-0000-4000-8000-0000000000e1', '99400000-0000-4000-8000-000000000001', '99400000-0000-4000-8000-000000000001',
-   '99400000-0000-4000-8000-0000000000c1', 'Ann''s Cleric', 13, '2024', 20, 20, array['Common']);
+   '99400000-0000-4000-8000-0000000000c1', 'Ann''s Cleric', '2024', 20, 20, array['Common']);
 -- A domain whose level-14 feature picks one wizard cantrip (Arcane Initiate's
 -- shape): the pick the level-up below writes, and the only one it may (#1027).
 insert into public.class_features (id, user_id, campaign_id, name, kind, ruleset, mechanics) values

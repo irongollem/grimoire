@@ -68,8 +68,8 @@ update public.custom_subclasses set spell_variant_label = 'Affinity',
 insert into public.custom_subclasses (id, user_id, campaign_id, class_name, subclass_name, ruleset, expanded_spells) values
   (pg_temp.u('d3'), null, null, 'Cleric', 'Zzs Patron', '2024', jsonb_build_object('1', jsonb_build_array(pg_temp.t('b7'))));
 
-insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, level, ruleset, max_hp, current_hp)
-select pg_temp.u(v.id), pg_temp.u('01'), pg_temp.u('01'), pg_temp.u('c1'), 'Zzs ' || v.id, v.lvl, '2024', 20, 20
+insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset, max_hp, current_hp)
+select pg_temp.u(v.id), pg_temp.u('01'), pg_temp.u('01'), pg_temp.u('c1'), 'Zzs ' || v.id, '2024', 20, 20
 from (values ('e1', 1), ('e3', 1), ('e4', 2), ('e5', 1), ('e6', 1), ('e7', 1)) as v(id, lvl);
 
 insert into public.character_classes (id, party_member_id, class_name, levels, is_primary, class_definition_id, class_definition_kind)
@@ -241,19 +241,20 @@ insert into public.custom_subclasses (id, user_id, campaign_id, class_name, subc
   (pg_temp.u('d6'), null, null, 'Cleric', 'Zzs Land', '2024', 'Terrain',
    jsonb_build_object('Coast', jsonb_build_object('3', jsonb_build_array(pg_temp.t('b2'))),
                       'Arctic', jsonb_build_object('3', jsonb_build_array(pg_temp.t('b3')))));
-insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, level, ruleset, max_hp, current_hp)
-select pg_temp.u(v), pg_temp.u('01'), pg_temp.u('01'), pg_temp.u('c1'), 'Zzs ' || v, 2, '2024', 20, 20 from unnest(array['e8', 'e9']) v;
+insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset, max_hp, current_hp)
+select pg_temp.u(v), pg_temp.u('01'), pg_temp.u('01'), pg_temp.u('c1'), 'Zzs ' || v, '2024', 20, 20 from unnest(array['e8', 'e9']) v;
 insert into public.character_classes (id, party_member_id, class_name, levels, is_primary, class_definition_id, class_definition_kind,
   subclass_name, subclass_definition_id)
 select pg_temp.u(replace(m, 'e', 'a')), pg_temp.u(m), 'Cleric', 2, true, sc.id, 'system', 'Zzs Land', pg_temp.u('d6')
 from unnest(array['e8', 'e9']) m join public.system_classes sc on sc.ruleset = '2024' and sc.class_name = 'Cleric';
 
--- A character with no class row yet takes Cleric (its whole level 2) with its subclass and affinity in one call.
+-- A character with no class row yet (level 1, held unspent) takes Cleric at level 1, spending that level, with its
+-- subclass and affinity in one call (#1291: every class starts at one, the first included).
 insert into public.custom_subclasses (id, user_id, campaign_id, class_name, subclass_name, ruleset, spell_variants, expanded_spell_variants) values
   (pg_temp.u('d7'), null, null, 'Cleric', 'Zzs Lords', '2024',
    jsonb_build_object('Air', jsonb_build_object('1', jsonb_build_array(pg_temp.t('b4')))),
    jsonb_build_object('Air', jsonb_build_object('1', jsonb_build_array(pg_temp.t('b7')))));
-insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, level, ruleset, max_hp, current_hp)
+insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, unspent_levels, ruleset, max_hp, current_hp)
 values (pg_temp.u('ea'), pg_temp.u('01'), pg_temp.u('01'), pg_temp.u('c1'), 'Zzs ea', 1, '2024', 20, 20);
 
 -- A grant the class cannot hold yet (a level-9 spell on a Wizard subclass tier 3).
@@ -263,8 +264,8 @@ insert into public.custom_subclasses (id, user_id, campaign_id, class_name, subc
   (pg_temp.u('d8'), null, null, 'Wizard', 'Zzs Deep School', '2024',
    jsonb_build_object('3', jsonb_build_array(pg_temp.t('b9'), pg_temp.t('c5')))),
   (pg_temp.u('d9'), null, null, 'Wizard', 'Zzs Shared School', '2024', '{}'::jsonb);
-insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, level, ruleset, max_hp, current_hp)
-select pg_temp.u(v.id), pg_temp.u('01'), pg_temp.u('01'), pg_temp.u('c1'), 'Zzs ' || v.id, v.lvl, '2024', 20, 20
+insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset, max_hp, current_hp)
+select pg_temp.u(v.id), pg_temp.u('01'), pg_temp.u('01'), pg_temp.u('c1'), 'Zzs ' || v.id, '2024', 20, 20
 from (values ('eb', 2), ('ec', 1), ('ed', 17)) as v(id, lvl);
 insert into public.character_classes (id, party_member_id, class_name, levels, is_primary, class_definition_id, class_definition_kind,
   subclass_name, subclass_definition_id)
@@ -315,7 +316,7 @@ select throws_like(format($$
     jsonb_build_object('op', 'update', 'id', %L, 'levels', 3, 'subclass_variant', 'Nope'),
     jsonb_build_array(jsonb_build_object('spell_id', %L, 'is_prepared', true)))
 $$, pg_temp.t('e9'), pg_temp.t('a9'), pg_temp.t('bb')), '%not an option%', 'an invalid variant through the RPC is refused');
-select is((select level from public.party_members where id = pg_temp.u('e9')), 2, 'and the character is still level 2');
+select is((select public.level(pm) from public.party_members pm where pm.id = pg_temp.u('e9')), 2, 'and the character is still level 2');
 select is((select count(*) from public.character_spells where party_member_id = pg_temp.u('e9')), 0::bigint, 'with no spell written');
 
 -- ── A grant the class cannot hold yet ────────────────────────────────────────
@@ -350,15 +351,27 @@ set local role authenticated;
 select pg_temp.as_user();
 
 -- ── apply_level_up 'add' carries the variant ─────────────────────────────────
+-- A first class starts at level one (#1291), where a Cleric picks its whole level-1 set: three cantrips and four
+-- spells, the expanded-list pick among them.
+reset role;
+insert into public.spells (id, user_id, campaign_id, name, level, classes, ruleset)
+select pg_temp.u(v.id), pg_temp.u('01'), pg_temp.u('c1'), 'Zzs ' || v.name, 0, array['Cleric'], '2024'
+from (values ('c7', 'C1'), ('c8', 'C2'), ('c9', 'C3')) as v(id, name);
+set local role authenticated;
+select pg_temp.as_user();
 
 select lives_ok(format($$
-  select public.apply_level_up(%L, '{"level": 2}'::jsonb,
+  select public.apply_level_up(%L, '{}'::jsonb,
     jsonb_build_object('op', 'add', 'class_name', 'Cleric', 'class_definition_id',
       (select id from public.system_classes where ruleset = '2024' and class_name = 'Cleric'),
-      'class_definition_kind', 'system', 'levels', 2, 'is_primary', true,
+      'class_definition_kind', 'system', 'levels', 1, 'is_primary', true,
       'subclass_name', 'Zzs Lords', 'subclass_definition_id', %L, 'subclass_variant', 'Air'),
-    jsonb_build_array(jsonb_build_object('spell_id', %L, 'is_prepared', true)))
-$$, pg_temp.t('ea'), pg_temp.t('d7'), pg_temp.t('b7')),
+    jsonb_build_array(jsonb_build_object('spell_id', %L, 'is_prepared', true),
+      jsonb_build_object('spell_id', %L, 'is_prepared', true), jsonb_build_object('spell_id', %L, 'is_prepared', true),
+      jsonb_build_object('spell_id', %L, 'is_prepared', true),
+      jsonb_build_object('spell_id', %L), jsonb_build_object('spell_id', %L), jsonb_build_object('spell_id', %L)))
+$$, pg_temp.t('ea'), pg_temp.t('d7'), pg_temp.t('b7'), pg_temp.t('ba'), pg_temp.t('bb'), pg_temp.t('bc'),
+   pg_temp.t('c7'), pg_temp.t('c8'), pg_temp.t('c9')),
   'a first class taken with a subclass and a variant succeeds, its pick from the variant''s expanded list included');
 select is((select subclass_variant from public.character_classes where party_member_id = pg_temp.u('ea')), 'Air',
   'the variant landed on the inserted row');

@@ -12,9 +12,9 @@ insert into auth.users (id, instance_id, aud, role, email, encrypted_password, r
 values ('97500000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000',
         'authenticated', 'authenticated', 'doll-guard-1@example.invalid', '', '{}'::jsonb, '{}'::jsonb);
 
-insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, level, ruleset, max_hp, current_hp) values
+insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset, max_hp, current_hp) values
   ('97500000-0000-4000-8000-0000000000e1', '97500000-0000-4000-8000-000000000001',
-   '97500000-0000-4000-8000-000000000001', null, 'Pia''s rogue', 3, '2014', 20, 20);
+   '97500000-0000-4000-8000-000000000001', null, 'Pia''s rogue', '2014', 20, 20);
 
 select set_config('request.jwt.claims', '{"sub":"97500000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 set local role authenticated;
@@ -28,8 +28,8 @@ select lives_ok(
   'the player can ask their DM for a doll');
 
 select throws_ok(
-  $$ insert into public.party_members (user_id, owner_user_id, name, level, ruleset, max_hp, current_hp, doll)
-     values ('97500000-0000-4000-8000-000000000001', '97500000-0000-4000-8000-000000000001', 'Forged', 1, '2014', 8, 8, '{"version":1}'::jsonb) $$,
+  $$ insert into public.party_members (user_id, owner_user_id, name, ruleset, max_hp, current_hp, doll)
+     values ('97500000-0000-4000-8000-000000000001', '97500000-0000-4000-8000-000000000001', 'Forged', '2014', 8, 8, '{"version":1}'::jsonb) $$,
   '42501', null, 'a new character cannot arrive with a doll');
 
 reset role;

@@ -14,9 +14,10 @@ export function abilityModOf(score: number): number {
  */
 export function useRunnerPcAttacks(member: Ref<PartyMember> | (() => PartyMember)) {
   const source = toRef(member);
+  const features = useCharacterFeatures(source);
   return {
-    features: useCharacterFeatures(source),
-    profBonus: computed(() => proficiencyBonusOf(source.value)),
+    features,
+    profBonus: computed(() => proficiencyBonusOf({ ...source.value, levels_spent: features.levelsSpent.value })),
     abilityMod: abilityModOf,
   };
 }

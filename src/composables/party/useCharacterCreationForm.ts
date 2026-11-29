@@ -9,7 +9,7 @@ import { useParty, useCreatePartyMember, useUpdatePartyMember } from "@/composab
 import { useCharacterPool } from "@/composables/party/useCharacterPool";
 import { benchedMessage, useBenchedAfterAttach } from "@/composables/party/useBenchedAfterAttach";
 import { useAddCharacterClass, useCharacterClasses } from "@/composables/party/useCharacterClasses";
-import { orderedClasses } from "@/lib/party/classLabel";
+import { levelsSpent, orderedClasses } from "@/lib/party/classLabel";
 import { useCampaignMembers } from "@/composables/campaign/useCampaignMembers";
 import { useAttachCharacter } from "@/composables/party/useCharacterPool";
 import { useCampaignSystemClasses, useCampaignCustomClasses } from "@/composables/rules/useCustomClasses";
@@ -34,7 +34,7 @@ import { useToast } from "@/composables/useToast";
 import { reportHandledError } from "@/lib/observability/sentry";
 import { abilityBonusesForChoice, unresolvedOriginFeatMessage } from "@/rules/backgroundAsi";
 import { useAllFeatures } from "@/composables/rules/useFeatures";
-import { characterSpellInserts, levelOneWrites, scoresAfterBonuses } from "@/composables/party/creationLevelOne";
+import { characterSpellInserts, levelOneWrites, scoresAfterBonuses, unspentLevelsAtCreation } from "@/composables/party/creationLevelOne";
 import { useCreationLevelOne } from "@/composables/party/useCreationLevelOne";
 import { jackOfAllTrades, passiveScore, skillCheckBonus, type JackOfAllTrades, type JackOfAllTradesClassRow, type SkillCheckSource } from "@/rules/skillCheck";
 import type { RulesetKey } from "@/types/ruleset.types";
@@ -421,6 +421,15 @@ export function useCharacterCreationForm() {
   const portraitUrl = ref(existingMember.value?.portrait_url ?? "");
   const focalPoint  = ref<{ x: number; y: number } | null>(existingMember.value?.portrait_focal_point ?? null);
 
+  /**
+   * The level the form's maths runs at: a new character is built at level 1; a saved one follows the levels it has spent
+   * in its class rows (proficiency, hit dice and species grants follow those, not the unspent ones). The level is derived
+   * by the database, so the form never holds or writes one.
+   */
+  const formLevel = computed(() => (isEditMode.value ? levelsSpent(memberClassRows.value) : 1));
+  /** The level shown for the character: the database's derived level (spent plus unspent), 1 while creating. */
+  const displayLevel = computed(() => (isEditMode.value ? existingMember.value?.level ?? null : 1));
+
   // In edit mode the form's class fields show the primary `character_classes` row; a new character picks its own, and a
   // character with no rows has none. They are display state: `buildCharacterPayload` leaves them out of the member's columns.
   const primaryClassOf = (m: PartyMember | null | undefined) =>
@@ -433,7 +442,6 @@ export function useCharacterCreationForm() {
     player_name:   m?.player_name ?? auth.membership?.display_name ?? "",
     class:         primaryClassOf(m)?.class_name ?? "",
     subclass:      primaryClassOf(m)?.subclass_name ?? "",
-    level:         m?.level ?? 1,
     subrace:       m?.subrace ?? "",
     species_id:         m?.species_id ?? null,
     disguise_species_id: null,
@@ -546,7 +554,7 @@ export function useCharacterCreationForm() {
     if (!cls) return [];
     return deriveEffectiveSpellSlots(
       { spell_slots: null },
-      [{ class_name: cls.class_name, levels: f.level, class_definition_kind: cls.definition_kind }],
+      [{ class_name: cls.class_name, levels: formLevel.value, class_definition_kind: cls.definition_kind }],
       ruleset,
       () => cls,
       () => pickedSubclass.value, // the subclass chosen at creation, if the class asks for one at level 1
@@ -691,7 +699,7 @@ export function useCharacterCreationForm() {
     // idempotent upsert); the ones that need a pick are offered inline.
     if (selectedSpecies.value) {
       await applySpeciesSpellGrants(
-        member.id, selectedSpecies.value, snapshot.form.level,
+        member.id, selectedSpecies.value, formLevel.value,
         snapshot.form.subrace || member.subrace || null,
       );
     }
@@ -710,7 +718,7 @@ export function useCharacterCreationForm() {
 
   /** Species spells the character may choose for itself and has not been offered a place for yet. */
   const freeSpeciesPicks = computed(() => (selectedSpecies.value?.granted_spells ?? []).filter(
-    (g) => g.spell_id === null && g.min_level <= f.level && (g.subrace === null || g.subrace === (f.subrace || null)),
+    (g) => g.spell_id === null && g.min_level <= formLevel.value && (g.subrace === null || g.subrace === (f.subrace || null)),
   ));
 
   /** Done: write what is pending, then go back to where the player came from. */
@@ -786,7 +794,7 @@ export function useCharacterCreationForm() {
   function mod(score: number) { return Math.floor((score - 10) / 2); }
 
   const profBonus = computed(() => {
-    const l = f.level;
+    const l = formLevel.value;
     if (l >= 17) return 6; if (l >= 13) return 5; if (l >= 9) return 4; if (l >= 5) return 3; return 2;
   });
 
@@ -794,7 +802,7 @@ export function useCharacterCreationForm() {
     const cls = mergedClasses.value.find(c => c.class_name === f.class);
     if (!cls) return null;
     const conMod = mod(f.con);
-    return cls.hit_die + conMod + Math.max(0, (f.level - 1) * (Math.ceil(cls.hit_die / 2) + 1 + conMod));
+    return cls.hit_die + conMod + Math.max(0, (formLevel.value - 1) * (Math.ceil(cls.hit_die / 2) + 1 + conMod));
   });
 
   function setSkillProf(key: keyof typeof f.skill_proficiencies, val: SkillProfLevel) {
@@ -816,7 +824,7 @@ export function useCharacterCreationForm() {
 
   const jack = computed(() => formJackOfAllTrades({
     existing: existingMember.value ? { ruleset: existingMember.value.ruleset, rows: memberClassRows.value ?? null } : null,
-    chosen: selectedClass.value ? { capabilities: selectedClass.value.capabilities, levels: f.level } : null,
+    chosen: selectedClass.value ? { capabilities: selectedClass.value.capabilities, levels: formLevel.value } : null,
     chosenRuleset: chosenRuleset.value,
   }));
 
@@ -842,7 +850,7 @@ export function useCharacterCreationForm() {
     // those fields back, or the retry would add the bonuses a second time.
     const preSave = {
       str: f.str, dex: f.dex, con: f.con, int: f.int, wis: f.wis, cha: f.cha,
-      level: f.level, proficiency_bonus: f.proficiency_bonus,
+      proficiency_bonus: f.proficiency_bonus,
       max_hp: f.max_hp, current_hp: f.current_hp, speed: f.speed,
       initiative_bonus: f.initiative_bonus, hit_dice_remaining: f.hit_dice_remaining,
     };
@@ -863,7 +871,6 @@ export function useCharacterCreationForm() {
     for (const { key } of ABILITY_STATS) f[key] = scores[key] + (picks.record.abilityIncreases[key] ?? 0);
 
     // ── Derive all stats from class / species sources — no magic numbers ───
-    f.level = 1;
     f.proficiency_bonus = 2;
 
     const cls = selectedClass.value;
@@ -934,6 +941,8 @@ export function useCharacterCreationForm() {
       const created = await create({
         ...basePayload,
         ...levelOneColumns,
+        // A character made without a class holds its one level unspent; a class row takes it otherwise.
+        unspent_levels: unspentLevelsAtCreation(pickedClass !== null),
         class_choices: startingEquipment
           ? { ...levelOneColumns.class_choices, starting_grants: startingEquipment }
           : levelOneColumns.class_choices,
@@ -1136,6 +1145,7 @@ export function useCharacterCreationForm() {
     // level 1 choices (new characters): what is owed, and whether the character may be made yet
     levelOne, blockedByLevelOne, finalScores,
     // methods
+    formLevel, displayLevel,
     mod, setSkillProf, skillBonus, toggleSave, saveBonus,
     resetSlotsToDefault, onSpeciesSelect, onClassSelect, onBackgroundSelect,
     toggleBgSkillChoice,

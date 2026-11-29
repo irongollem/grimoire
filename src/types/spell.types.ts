@@ -371,35 +371,36 @@ export type SpellUpdate = Partial<SpellInsert>;
 
 // ── Max prepared spells ───────────────────────────────────────────────────────
 /**
+ * `levels_spent` is the levels given to classes, not the character's level: a level not yet spent prepares nothing.
  * DB-driven max prepared calculation using class data from system_classes / custom_classes.
  * Falls back to the static getMaxPrepared() when classData is unavailable.
  */
 export function computeMaxPrepared(
-  member: { level: number; int: number; wis: number; cha: number } | null,
+  member: { levels_spent: number; int: number; wis: number; cha: number } | null,
   classData: { caster_type: string; prepared_ability: string | null; prepared_divisor: number | null } | null,
   fallbackCls: string,
 ): number | null {
   if (!member) return null;
   if (classData && (classData.caster_type === "prepared" || classData.caster_type === "spellbook") && classData.prepared_ability && classData.prepared_divisor) {
     const score = member[classData.prepared_ability as "int" | "wis" | "cha"];
-    return Math.max(1, Math.floor((score - 10) / 2) + Math.floor(member.level / classData.prepared_divisor));
+    return Math.max(1, Math.floor((score - 10) / 2) + Math.floor(member.levels_spent / classData.prepared_divisor));
   }
   return getMaxPrepared(member, fallbackCls);
 }
 
 /** Returns the maximum number of spells a character can have prepared, or null for known casters. */
 export function getMaxPrepared(
-  member: { level: number; int: number; wis: number; cha: number } | null,
+  member: { levels_spent: number; int: number; wis: number; cha: number } | null,
   cls: string,
 ): number | null {
   if (!member) return null;
   const mod = (score: number) => Math.floor((score - 10) / 2);
   switch (cls) {
-    case "Cleric":    return Math.max(1, mod(member.wis) + member.level);
-    case "Druid":     return Math.max(1, mod(member.wis) + member.level);
-    case "Paladin":   return Math.max(1, mod(member.cha) + Math.floor(member.level / 2));
-    case "Artificer": return Math.max(1, mod(member.int) + Math.floor(member.level / 2));
-    case "Wizard":    return Math.max(1, mod(member.int) + member.level);
+    case "Cleric":    return Math.max(1, mod(member.wis) + member.levels_spent);
+    case "Druid":     return Math.max(1, mod(member.wis) + member.levels_spent);
+    case "Paladin":   return Math.max(1, mod(member.cha) + Math.floor(member.levels_spent / 2));
+    case "Artificer": return Math.max(1, mod(member.int) + Math.floor(member.levels_spent / 2));
+    case "Wizard":    return Math.max(1, mod(member.int) + member.levels_spent);
     default:          return null;
   }
 }

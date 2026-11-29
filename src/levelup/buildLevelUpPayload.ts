@@ -50,12 +50,8 @@ export type ClassOp =
       /** Set together or both null, like the column pair they land in. */
       subclass_name: string | null;
       subclass_definition_id: string | null;
-      /**
-       * The member's NEW total level when the character has no class rows yet
-       * (its first class carries every level it has banked), 1 for a further
-       * class: `apply_level_up` requires exactly that.
-       */
-      levels: number;
+      /** Always 1: every new class starts at its first level, a classless character's first class included. */
+      levels: 1;
       is_primary: boolean;
       hit_dice_used: number;
       sort_order: number;
@@ -86,6 +82,11 @@ type ClassEntryRef = {
 
 export interface BuildLevelUpPayloadInput {
   member: PartyMember;
+  /**
+   * The spent ordinal this pass reaches: levels spent on classes before it, plus one. It keys `level_choices` and
+   * sets the proficiency bonus, hit dice and retroactive CON hit points. The character's own level is never sent:
+   * the database derives it, and a spend of an unspent level leaves it where it was.
+   */
   nextLevel: number;
   newProfBonus: number;
   hpGain: number;
@@ -141,7 +142,6 @@ export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPay
   } = input;
 
   const update: Record<string, unknown> = {
-    level: nextLevel,
     proficiency_bonus: newProfBonus,
     max_hp: member.max_hp + hpGain,
     current_hp: member.current_hp + hpGain,
@@ -166,7 +166,7 @@ export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPay
   const scoresAfter = applyAbilityScoreIncreases(scoresBefore, picks.record.abilityIncreases);
   for (const ability of ABILITIES) if (scoresAfter[ability] !== scoresBefore[ability]) update[ability] = scoresAfter[ability];
 
-  // A CON increase retroactively raises max HP by the CON-mod delta × total level
+  // A CON increase retroactively raises max HP by the CON-mod delta × levels spent
   // (5e), not just this level's roll — otherwise the character stays permanently
   // under-HP'd after a CON increase.
   if (scoresAfter.con !== scoresBefore.con) {
@@ -224,6 +224,7 @@ export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPay
     class_definition_id: levelDefinitionId,
     is_new_class: isAddingNewClass,
     hp_gained: hpGain,
+    // What the level was and gave, for the level history (#1306).
     record: picks.record,
     skills: levelSkills,
     masteries: picks.masteries,
@@ -252,7 +253,7 @@ export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPay
       // A subclass chosen with the class is its definition: both or neither.
       subclass_name: needsSubclassChoice && subclass && subclassDefinitionId ? subclass : null,
       subclass_definition_id: needsSubclassChoice && subclass && subclassDefinitionId ? subclassDefinitionId : null,
-      levels: existingClassOptions.length === 0 ? nextLevel : 1,
+      levels: 1,
       is_primary: existingClassOptions.length === 0,
       hit_dice_used: 0,
       sort_order: existingClassOptions.length,

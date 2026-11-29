@@ -25,7 +25,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(135);
+select plan(137);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
 select ('94400000-0000-4000-8000-00000000000' || n)::uuid, '00000000-0000-0000-0000-000000000000',
@@ -81,11 +81,11 @@ insert into public.custom_classes (id, user_id, class_name, features) values
 -- e6 a species that is not there  e7 the forged Acolyte
 -- e8 Pia's Sage                   e9 Oz's Sage
 -- ea Sam's private background
-insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, level, ruleset, species_id, background_id, class_choices, level_choices) values
+insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset, species_id, background_id, class_choices, level_choices) values
   ('94400000-0000-4000-8000-0000000000e1', '94400000-0000-4000-8000-000000000002', '94400000-0000-4000-8000-000000000002',
-   null, 'p1 tome', 1, '2014', 'test_toh_alseid', '94400000-0000-4000-8000-0000000000b1', '{}'::jsonb, '{}'::jsonb),
+   null, 'p1 tome', '2014', 'test_toh_alseid', '94400000-0000-4000-8000-0000000000b1', '{}'::jsonb, '{}'::jsonb),
   ('94400000-0000-4000-8000-0000000000e2', '94400000-0000-4000-8000-000000000002', '94400000-0000-4000-8000-000000000002',
-   null, 'p2 homebrew', 4, '2014', '94400000-0000-4000-8000-000000000061', null,
+   null, 'p2 homebrew', '2014', '94400000-0000-4000-8000-000000000061', null,
    '{"feats": ["94400000-0000-4000-8000-000000000071"]}'::jsonb,
    -- The record a level-up writes since #976: the feat is in the level's record and its choice.
    '{"4": {"class_name": "Hexer", "class_definition_id": "94400000-0000-4000-8000-000000000081", "is_new_class": false, "hp_gained": 5,
@@ -93,19 +93,19 @@ insert into public.party_members (id, user_id, owner_user_id, campaign_id, name,
                       "abilityIncreases": {}, "feats": ["94400000-0000-4000-8000-000000000071"], "swaps": {}},
            "skills": {}, "masteries": {"added": [], "removed": []}}}'::jsonb),
   ('94400000-0000-4000-8000-0000000000e3', '94400000-0000-4000-8000-000000000002', '94400000-0000-4000-8000-000000000002',
-   null, 'p3 foreign spell', 1, '2014', 'test_srd_elf', null, '{}'::jsonb, '{}'::jsonb),
+   null, 'p3 foreign spell', '2014', 'test_srd_elf', null, '{}'::jsonb, '{}'::jsonb),
   ('94400000-0000-4000-8000-0000000000e4', '94400000-0000-4000-8000-000000000004', '94400000-0000-4000-8000-000000000004',
-   null, 'p4 clean', 1, '2014', 'test_srd_elf', null, '{}'::jsonb, '{}'::jsonb),
+   null, 'p4 clean', '2014', 'test_srd_elf', null, '{}'::jsonb, '{}'::jsonb),
   ('94400000-0000-4000-8000-0000000000e6', '94400000-0000-4000-8000-000000000002', '94400000-0000-4000-8000-000000000002',
-   null, 'p6 ghost', 1, '2014', '94400000-0000-4000-8000-0000000000aa', null, '{}'::jsonb, '{}'::jsonb),
+   null, 'p6 ghost', '2014', '94400000-0000-4000-8000-0000000000aa', null, '{}'::jsonb, '{}'::jsonb),
   ('94400000-0000-4000-8000-0000000000e7', '94400000-0000-4000-8000-000000000004', '94400000-0000-4000-8000-000000000004',
-   null, 'p7 forged', 1, '2014', 'test_srd_elf', '94400000-0000-4000-8000-0000000000b2', '{}'::jsonb, '{}'::jsonb),
+   null, 'p7 forged', '2014', 'test_srd_elf', '94400000-0000-4000-8000-0000000000b2', '{}'::jsonb, '{}'::jsonb),
   ('94400000-0000-4000-8000-0000000000e8', '94400000-0000-4000-8000-000000000002', '94400000-0000-4000-8000-000000000002',
-   null, 'p8 sage', 1, '2014', 'test_srd_elf', '94400000-0000-4000-8000-0000000000b3', '{}'::jsonb, '{}'::jsonb),
+   null, 'p8 sage', '2014', 'test_srd_elf', '94400000-0000-4000-8000-0000000000b3', '{}'::jsonb, '{}'::jsonb),
   ('94400000-0000-4000-8000-0000000000e9', '94400000-0000-4000-8000-000000000004', '94400000-0000-4000-8000-000000000004',
-   null, 'p9 sage', 1, '2014', 'test_srd_elf', '94400000-0000-4000-8000-0000000000b4', '{}'::jsonb, '{}'::jsonb),
+   null, 'p9 sage', '2014', 'test_srd_elf', '94400000-0000-4000-8000-0000000000b4', '{}'::jsonb, '{}'::jsonb),
   ('94400000-0000-4000-8000-0000000000ea', '94400000-0000-4000-8000-000000000002', '94400000-0000-4000-8000-000000000002',
-   null, 'pa foreign background', 1, '2014', 'test_srd_elf', '94400000-0000-4000-8000-0000000000b5', '{}'::jsonb, '{}'::jsonb);
+   null, 'pa foreign background', '2014', 'test_srd_elf', '94400000-0000-4000-8000-0000000000b5', '{}'::jsonb, '{}'::jsonb);
 
 insert into public.character_classes (party_member_id, class_name, levels, is_primary, class_definition_id, class_definition_kind)
 select m.id, 'Wizard', 1, true, (select id from public.system_classes where ruleset = '2014' and class_name = 'Wizard'), 'system'
@@ -507,14 +507,14 @@ delete from public.character_spells where party_member_id = '94400000-0000-4000-
 set local role authenticated;
 select pg_temp.as_user(1);
 select throws_ok($$
-  insert into public.party_members (user_id, owner_user_id, campaign_id, name, level, ruleset)
-  values ('94400000-0000-4000-8000-000000000003', null, '94400000-0000-4000-8000-0000000000c1', 'In Sam''s name', 1, '2014')
+  insert into public.party_members (user_id, owner_user_id, campaign_id, name, ruleset)
+  values ('94400000-0000-4000-8000-000000000003', null, '94400000-0000-4000-8000-0000000000c1', 'In Sam''s name', '2014')
 $$, '42501', 'A character is created in its creator''s own name',
   'a DM cannot create a roster character with another account as its creator');
 select lives_ok($$
-  insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, level, ruleset, background_id)
+  insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset, background_id)
   values ('94400000-0000-4000-8000-0000000000eb', '94400000-0000-4000-8000-000000000001', null,
-          '94400000-0000-4000-8000-0000000000c1', 'Roster probe', 1, '2014', '94400000-0000-4000-8000-0000000000b5')
+          '94400000-0000-4000-8000-0000000000c1', 'Roster probe', '2014', '94400000-0000-4000-8000-0000000000b5')
 $$, 'control: a DM adds a roster character in their own name');
 select is(pg_temp.flags('eb') || ' / ' || pg_temp.flag_label('eb', 'background'),
   'background:foreign:pending / Content from another table',
@@ -528,8 +528,8 @@ $$, '42501', 'A character''s creator does not change', 'nor rewrite who made a c
 reset role;
 
 -- A player bringing a character they made, which nobody owns yet, becomes its owner.
-insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, level, ruleset, species_id)
-values ('94400000-0000-4000-8000-0000000000ec', '94400000-0000-4000-8000-000000000004', null, null, 'Oz unowned', 1, '2014', 'test_srd_elf');
+insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset, species_id)
+values ('94400000-0000-4000-8000-0000000000ec', '94400000-0000-4000-8000-000000000004', null, null, 'Oz unowned', '2014', 'test_srd_elf');
 set local role authenticated;
 select pg_temp.as_user(4);
 select lives_ok($$ select pg_temp.attach('ec', false) $$, 'a player attaches a character they made that nobody owns');
@@ -649,13 +649,18 @@ select is((select count(*)::int from public.character_classes where party_member
   'the class row is gone, not left as a name');
 select is((select count(*)::int from public.character_spells where party_member_id = '94400000-0000-4000-8000-0000000000ec'), 0,
   'and the spells learned through it went with it');
+-- #1291: a removed class's levels become unspent, so the character keeps its level and spends them again.
+select is((select unspent_levels from public.party_members where id = '94400000-0000-4000-8000-0000000000ec'), 3,
+  'its three Moonblade levels are kept as unspent levels');
+select is((select public.level(pm) from public.party_members pm where pm.id = '94400000-0000-4000-8000-0000000000ec'), 3,
+  'so the character is still level 3');
 
 -- ── A hand-over changes whose content is the character's own ─────────────────
 insert into public.species (id, user_id, name) values
   ('94400000-0000-4000-8000-000000000062', '94400000-0000-4000-8000-000000000002', 'Pia''s Reedfolk');
-insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, level, ruleset, species_id)
+insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset, species_id)
 values ('94400000-0000-4000-8000-0000000000ed', '94400000-0000-4000-8000-000000000001', null,
-        '94400000-0000-4000-8000-0000000000c1', 'Roster for Pia', 1, '2014', '94400000-0000-4000-8000-000000000062');
+        '94400000-0000-4000-8000-0000000000c1', 'Roster for Pia', '2014', '94400000-0000-4000-8000-000000000062');
 select is(pg_temp.flags('ed'), 'species:foreign:pending', 'on a character nobody owns, a player''s row is somebody else''s');
 update public.party_members set owner_user_id = '94400000-0000-4000-8000-000000000002'
  where id = '94400000-0000-4000-8000-0000000000ed';
@@ -694,9 +699,9 @@ select is(pg_temp.flags('e1'), 'none', 'an approval belongs to the table that ga
 
 -- ── Characters seated before approval existed ────────────────────────────────
 
-insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, level, ruleset, species_id)
+insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset, species_id)
 values ('94400000-0000-4000-8000-0000000000e5', '94400000-0000-4000-8000-000000000001', null,
-        '94400000-0000-4000-8000-0000000000c1', 'p5 seated before', 1, '2014', 'test_toh_alseid');
+        '94400000-0000-4000-8000-0000000000c1', 'p5 seated before', '2014', 'test_toh_alseid');
 delete from public.character_content_reviews where party_member_id = '94400000-0000-4000-8000-0000000000e5';
 -- The one-time statement of 20261003105148, for this character.
 insert into public.character_content_reviews

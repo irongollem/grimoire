@@ -87,12 +87,6 @@ export function meetsMulticlassPrereq(
   return { ok: false, reason: `Requires ${parts.join(" and ")}` };
 }
 
-/** Sum of all class levels — the character's total level for proficiency bonus. */
-export function totalLevel(classes: CharacterClass[]): number {
-  if (classes.length === 0) return 1;
-  return classes.reduce((s, c) => s + c.levels, 0);
-}
-
 import type { CasterType } from "./spell.types.ts";
 
 /**

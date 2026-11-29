@@ -17,7 +17,7 @@
         <div>
           <p class="text-heading-sm font-bold text-foreground">{{ f.name || '—' }}</p>
           <p class="text-caption text-muted-foreground">
-            Level {{ isEditMode ? f.level : 1 }}
+            Level {{ displayLevel }}
             {{ [selectedSpecies?.name, f.class].filter(Boolean).join(' ') }}{{ f.subclass ? ` (${f.subclass})` : '' }}
             {{ f.subrace ? `(${f.subrace})` : '' }}
           </p>
@@ -172,7 +172,7 @@ const { form } = defineProps<{ form: CharacterCreationForm }>();
 const { lowArt } = useLowArt();
 
 const {
-  f, isEditMode, saving, startingEquipmentDeferred,
+  f, isEditMode, displayLevel, saving, startingEquipmentDeferred,
   portraitUrl, focalPoint, spellSlotMaxes,
   selectedSpecies, selectedBg, selectedClass,
   selectedSubrace, asiMode,

@@ -14,7 +14,7 @@ import { ownInitiativeModifier } from "@/rules/initiative";
 import { formatHitDicePool, sheetCastingAbility, sheetHitDice, type SheetClassInput } from "@/rules/sheetClassData";
 import type { CharacterClass } from "@/types/multiclass.types";
 import type { Item } from "@/types/item.types";
-import { classLabel, classLevel } from "@/lib/party/classLabel";
+import { classLabel, levelsSpent } from "@/lib/party/classLabel";
 import {
   weaponAttackMod,
   weaponDamageExpr,
@@ -64,10 +64,10 @@ export interface BackData {
  * several print "Fighter 4 / Wizard 3", which already carries the levels.
  * "" for a classless character.
  */
-export function sheetClassLine(rows: readonly CharacterClass[], memberLevel: number): string {
+export function sheetClassLine(rows: readonly CharacterClass[]): string {
   const text = classLabel(rows, { subclass: true });
   if (!text) return "";
-  return rows.length > 1 ? text : `${text} ${classLevel(rows, memberLevel)}`;
+  return rows.length > 1 ? text : `${text} ${levelsSpent(rows)}`;
 }
 
 export function toFront(
@@ -115,7 +115,7 @@ export function toFront(
   const findWeaponItem = (itemId: string | null) => (itemId ? items.find((it) => it.id === itemId) ?? null : null);
   const weaponScores = { str: m.str, dex: m.dex, proficiencyBonus: pb };
 
-  const classLine = sheetClassLine(classInput.rows, m.level);
+  const classLine = sheetClassLine(classInput.rows);
 
   return {
     name: m.name,

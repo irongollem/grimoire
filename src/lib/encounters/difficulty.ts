@@ -1,6 +1,6 @@
 import { calculateDifficulty, crToXp } from "@/types/encounter.types";
 import type { CombatantDef, DifficultyResult, Encounter, FactionDef } from "@/types/encounter.types";
-import { totalLevel } from "@/types/multiclass.types";
+import { levelsSpent } from "@/lib/party/classLabel";
 import type { CharacterClass } from "@/types/multiclass.types";
 import type { Companion } from "@/types/companion.types";
 import type { Monster } from "@/types/monster.types";
@@ -130,7 +130,9 @@ export function difficultyLookups(rows: {
       const member = members.get(id);
       if (!member) return null;
       const classes = classesByMember.get(id);
-      return classes && classes.length > 0 ? totalLevel(classes) : member.level;
+      // Levels spent: what a character can do in a fight. A classless one, or one whose rows have not loaded, counts
+      // at its level.
+      return classes && classes.length > 0 ? levelsSpent(classes) : member.level;
     },
     companionCr: (id) => {
       const companion = companions.get(id);

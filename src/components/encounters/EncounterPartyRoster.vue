@@ -28,7 +28,7 @@
               [
                 speciesNameOf(member),
                 memberClassLabel(member.id),
-                memberLevel(member) ? `Lv${memberLevel(member)}` : '',
+                member.level ? `Lv${member.level}` : '',
               ]
                 .filter(Boolean)
                 .join(' · ')
@@ -36,7 +36,7 @@
           </span>
         </div>
         <span class="text-label text-muted-foreground shrink-0">
-          Lv {{ memberLevel(member) }}
+          Lv {{ member.level }}
         </span>
         <AppSelect
           v-if="partyMemberIds.includes(member.id)"
@@ -141,5 +141,5 @@ defineEmits<{
 }>();
 
 const speciesNameOf = useSpeciesNames(() => party ?? []);
-const { labelOf: memberClassLabel, levelOf: memberLevel } = useMemberClassLabels(() => party ?? []);
+const { labelOf: memberClassLabel } = useMemberClassLabels(() => party ?? []);
 </script>

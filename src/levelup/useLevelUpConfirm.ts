@@ -16,7 +16,10 @@ export interface ConfirmOptions {
   backRoute?: string;
 
   // Derived state
+  /** The spent ordinal after this pass (levels spent on classes, plus one). */
   nextLevel: ComputedRef<number>;
+  /** The character's level once this pass lands: unchanged when it spends a held level. */
+  characterLevelAfter: ComputedRef<number>;
   newProfBonus: ComputedRef<number>;
   hpGain: ComputedRef<number>;
   newHitDiceCount: ComputedRef<number>;
@@ -67,7 +70,7 @@ export function useLevelUpConfirm(opts: ConfirmOptions) {
     error.value = "";
     const {
       member, targetLevel, backRoute,
-      nextLevel, newProfBonus, hpGain, newHitDiceCount,
+      nextLevel, characterLevelAfter, newProfBonus, hpGain, newHitDiceCount,
       postLevelupSpellSlots, needsSubclassChoice, picks, classResources,
       isAddingNewClass,
       newClassProficiencyGrants, memberClass, chosenExistingEntry,
@@ -80,7 +83,7 @@ export function useLevelUpConfirm(opts: ConfirmOptions) {
 
     // Backstop: a level-up must know which class entry it is bumping, or which
     // class it adds (a classless character adds its first). Without this,
-    // party_members would get the new level while character_classes is silently
+    // party_members would get its update while character_classes is silently
     // skipped, leaving the two tables out of sync.
     if (!isAddingNewClass.value && !chosenExistingEntry.value) {
       error.value = "Select which class you are leveling in before confirming.";
@@ -146,7 +149,7 @@ export function useLevelUpConfirm(opts: ConfirmOptions) {
 
       // Multi-level loop or done. The parent route refetches the (now updated)
       // member and re-mounts the wizard for the next level.
-      if (targetLevel && nextLevel.value < targetLevel) {
+      if (targetLevel && characterLevelAfter.value < targetLevel) {
         // Preserve memberId across the loop — without it the next hop falls back
         // to auth.linkedPartyMemberId and a DM's XP catch-up jumps to the wrong
         // (or no) character after level 1.

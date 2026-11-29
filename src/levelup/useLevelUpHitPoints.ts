@@ -15,6 +15,7 @@ export function useLevelUpHitPoints(input: {
   member: () => PartyMember;
   hitDie: ComputedRef<number | null>;
   subclassHpBonus: ComputedRef<number>;
+  /** The spent ordinal after this pass (levels spent on classes, plus one). */
   nextLevel: ComputedRef<number>;
 }) {
   const { hitDie } = input;
@@ -58,8 +59,9 @@ export function useLevelUpHitPoints(input: {
   });
 
   const currentHitDice = computed(() => {
-    const m = input.member();
-    return Math.min(m.level, m.hit_dice_remaining ?? m.level);
+    // A die per level spent on a class; the level this pass spends is not yet one.
+    const spent = input.nextLevel.value - 1;
+    return Math.min(spent, input.member().hit_dice_remaining ?? spent);
   });
   const newHitDiceCount = computed(() => Math.min(input.nextLevel.value, currentHitDice.value + 1));
 

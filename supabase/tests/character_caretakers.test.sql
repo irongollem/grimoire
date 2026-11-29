@@ -27,14 +27,14 @@ insert into public.campaign_members (campaign_id, user_id, role, display_name) v
   ('10590000-0000-4000-8000-0000000000c2', '10590000-0000-4000-8000-000000000005', 'dm', 'Sam')
 on conflict (campaign_id, user_id) do update set role = excluded.role;
 
-insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, level, max_hp, current_hp, ruleset, notes, class_choices) values
+insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, max_hp, current_hp, ruleset, notes, class_choices) values
   ('10590000-0000-4000-8000-0000000000a1', '10590000-0000-4000-8000-000000000002', '10590000-0000-4000-8000-000000000002',
-   '10590000-0000-4000-8000-0000000000c1', 'Mira', 3, 24, 24, '2024', 'Pia''s notes', '{"feats": ["alert"], "rage_active": false}'::jsonb),
+   '10590000-0000-4000-8000-0000000000c1', 'Mira', 24, 24, '2024', 'Pia''s notes', '{"feats": ["alert"], "rage_active": false}'::jsonb),
   ('10590000-0000-4000-8000-0000000000a2', '10590000-0000-4000-8000-000000000003', '10590000-0000-4000-8000-000000000003',
-   '10590000-0000-4000-8000-0000000000c1', 'Toma', 3, 20, 20, '2024', null, '{}'::jsonb),
+   '10590000-0000-4000-8000-0000000000c1', 'Toma', 20, 20, '2024', null, '{}'::jsonb),
   -- A DM-managed character nobody owns, which any member may sit on.
   ('10590000-0000-4000-8000-0000000000a3', '10590000-0000-4000-8000-000000000001', null,
-   '10590000-0000-4000-8000-0000000000c1', 'Hireling', 1, 8, 8, '2024', null, '{}'::jsonb);
+   '10590000-0000-4000-8000-0000000000c1', 'Hireling', 8, 8, '2024', null, '{}'::jsonb);
 
 select set_config('grimoire.pm_campaign_transition', 'on', true);
 update public.campaign_members set party_member_id = '10590000-0000-4000-8000-0000000000a1'

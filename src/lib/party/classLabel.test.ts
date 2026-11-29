@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classLabel, classLevel, orderedClasses, type ClassLabelRow } from "@/lib/party/classLabel";
+import { classLabel, levelsSpent, orderedClasses, type ClassLabelRow } from "@/lib/party/classLabel";
 
 function row(over: Partial<ClassLabelRow>): ClassLabelRow {
   return { class_name: "Fighter", subclass_name: null, levels: 1, is_primary: true, sort_order: 0, ...over };
@@ -54,13 +54,15 @@ describe("orderedClasses", () => {
   });
 });
 
-describe("classLevel", () => {
+describe("levelsSpent", () => {
+  // Bug caught: a multiclass character's spent levels read as its primary class's alone.
   it("sums the levels of every class", () => {
-    expect(classLevel([fighter4, wizard3], 1)).toBe(7);
+    expect(levelsSpent([fighter4, wizard3])).toBe(7);
   });
 
-  it("falls back to the character's own level when it has no class rows", () => {
-    expect(classLevel([], 5)).toBe(5);
-    expect(classLevel(null, 6)).toBe(6);
+  // Bug caught: a classless character counting as level 1 for proficiency and hit dice it has not earned.
+  it("is 0 for a character with no class rows", () => {
+    expect(levelsSpent([])).toBe(0);
+    expect(levelsSpent(null)).toBe(0);
   });
 });

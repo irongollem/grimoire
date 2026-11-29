@@ -10,7 +10,7 @@
         {{ entry.class_name }}{{ entry.subclass_name ? ` (${entry.subclass_name})` : '' }},
         level {{ entry.levels }} → {{ entry.levels + 1 }}
       </option>
-      <option value="__new__">Take a level in a new class…</option>
+      <option value="__new__">Take a level in a new class (level 1)…</option>
     </AppSelect>
 
     <template v-if="isAddingNewClass">

@@ -1,16 +1,16 @@
 import { computed, toValue, type MaybeRefOrGetter } from "vue";
 import { useAllCampaignCharacterClasses, useClassRowsByMember } from "@/composables/party/useCharacterClasses";
-import { classLabel, classLevel } from "@/lib/party/classLabel";
+import { classLabel } from "@/lib/party/classLabel";
 import { useCampaignStore } from "@/stores/campaign";
 import type { CharacterClass } from "@/types/multiclass.types";
 
 /**
- * What a roster row prints for a character's class and level, from its class
- * rows alone. `labelOf` is "" while loading and for a classless character:
- * `party_members.class` is a mirror being dropped and is never consulted.
+ * What a roster row prints for a character's classes, from its class rows.
+ * `labelOf` is "" while loading and for a classless character. The level is
+ * `member.level`, which the database derives, so it is not worked out here.
  */
 export function useMemberClassLabels(
-  members: MaybeRefOrGetter<readonly { id: string; level: number; campaign_id?: string | null }[]>,
+  members: MaybeRefOrGetter<readonly { id: string; campaign_id?: string | null }[]>,
 ) {
   // A character of the active campaign is read from the campaign-wide query that armour class, Jack of All Trades
   // and encounter difficulty already hold, so a roster costs no request of its own. Only characters from elsewhere
@@ -34,6 +34,5 @@ export function useMemberClassLabels(
   const rowsOf = (id: string) => elsewhere.value.get(id) ?? campaignByMember.value.get(id);
   return {
     labelOf: (memberId: string, opts?: { subclass?: boolean }): string => classLabel(rowsOf(memberId), opts),
-    levelOf: (member: { id: string; level: number }): number => classLevel(rowsOf(member.id), member.level),
   };
 }

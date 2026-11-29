@@ -32,12 +32,12 @@ insert into public.campaign_members (campaign_id, user_id, role, display_name) v
 on conflict (campaign_id, user_id) do update set role = excluded.role;
 
 insert into public.party_members (
-  id, user_id, owner_user_id, campaign_id, name, level, cha, proficiency_bonus,
+  id, user_id, owner_user_id, campaign_id, name, cha, proficiency_bonus,
   spell_slots, class_resources, class_choices, ruleset
 ) values (
   '93610000-0000-4000-8000-0000000000e1', '93610000-0000-4000-8000-000000000002',
   '93610000-0000-4000-8000-000000000002', '93610000-0000-4000-8000-0000000000c1',
-  'Pia''s sorcerer', 7, 18, 3,
+  'Pia''s sorcerer', 18, 3,
   '[{"level":1,"max":2,"used":1,"pool":"spellcasting","recovery":"long"}]'::jsonb,
   '{"sorcery_points":{"current":3,"max":7,"rest":"long"},"innate_sorcery":{"current":2,"max":2,"rest":"long"}}'::jsonb,
   '{"metamagic_options":["Quickened Spell"]}'::jsonb,
@@ -193,8 +193,8 @@ select lives_ok($$ select public.change_prepared_spell('93610000-0000-4000-8000-
 select is(public.delete_character_spells('93610000-0000-4000-8000-0000000000e1', '93610000-0000-4000-8000-0000000000b2'), 1,
   'the owner deletes their own spell grant');
 select throws_ok($$ select public.apply_level_up('93610000-0000-4000-8000-0000000000e1', '{"level":12}'::jsonb) $$,
-  'P0001', 'apply_level_up: member level must increase by exactly one',
-  'the owner gets past authorization (the refusal is the level rule)');
+  'P0001', 'apply_level_up: a source class operation is required',
+  'the owner gets past authorization (the refusal is the missing class operation)');
 select lives_ok($$ select public.apply_de_level('93610000-0000-4000-8000-0000000000e1', '{"max_hp":9}'::jsonb) $$,
   'the owner de-levels their own character');
 select is((select max_hp from public.party_members where id = '93610000-0000-4000-8000-0000000000e1'), 9,

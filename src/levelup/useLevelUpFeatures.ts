@@ -54,6 +54,7 @@ export interface LevelUpFeaturesInput {
   className: ComputedRef<string>;
   /** The level in the class being taken, after this level-up. */
   classLevel: ComputedRef<number>;
+  /** The spent ordinal after this pass (levels spent on classes, plus one): the level every level-bound feature value follows. */
   nextLevel: ComputedRef<number>;
   newProfBonus: ComputedRef<number>;
   /** The chosen class's weapon proficiencies, for Weapon Mastery. */
@@ -254,7 +255,7 @@ export function useLevelUpFeatures(input: LevelUpFeaturesInput) {
   // Features that come into force at this level: the class and subclass ones gained, and the feats taken.
   // A character taking its first level (creation) takes its origin feat with it; at any later level it is already held.
   const grantedNow = computed(() => {
-    const firstLevel = input.member().level === 0;
+    const firstLevel = input.nextLevel.value === 1;
     const feats = grantedAfter.value.filter(
       (g) =>
         g.grant.kind === "feat" &&
@@ -287,7 +288,7 @@ export function useLevelUpFeatures(input: LevelUpFeaturesInput) {
       featuresById: featuresById.value,
       classChoices: m.class_choices,
       levelChoices: m.level_choices,
-      characterLevel: m.level,
+      characterLevel: input.nextLevel.value - 1,
     });
   });
   const poolsBefore = computed(() => {
@@ -295,7 +296,7 @@ export function useLevelUpFeatures(input: LevelUpFeaturesInput) {
     return resourcePools(grantedBefore.value, {
       proficiencyBonus: m.proficiency_bonus,
       abilityScores: scoresOf(m),
-      characterLevel: m.level,
+      characterLevel: input.nextLevel.value - 1,
     });
   });
   const poolsAfter = computed(() =>

@@ -174,7 +174,7 @@
         :known-spell-ids="browseKnownSpellIds"
         :prepared-spell-ids="browsePreparedSpellIds"
         :source-class-id="browseSourceClassId"
-        :source-class-level="browseClassEntry?.levels ?? member?.level ?? 1"
+        :source-class-level="browseClassEntry?.levels ?? memberLevel"
         :known-cantrip-count="browseKnownCantripCount"
         :prepared-spell-count="browsePreparedSpellCount"
         :official-rules-policy="!!browsePolicy"
@@ -216,6 +216,7 @@ import type { Spell } from "@/types/spell.types";
 import type { CharacterClass } from "@/types/multiclass.types";
 import { SPELL_SCHOOLS, computeMaxPrepared } from "@/types/spell.types";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
+import { levelsSpent } from "@/lib/party/classLabel";
 import { useAllCustomClasses, useAllSystemClasses } from "@/composables/rules/useCustomClasses";
 import { computeSpellcastingByClass } from "@/rules/spellcastingByClass";
 import { castingFor, castingListName, limitAtClassLevel, subclassPreparedLimit } from "@/rules/subclassCasting";
@@ -319,11 +320,11 @@ const memberPolicy = computed(() => memberClassEntry.value?.class_definition_kin
 const casterType  = computed(() => memberPolicy.value?.casterType ?? memberCasting.value?.casterType ?? "none");
 const maxPrepared = computed(() => {
   const policy = memberPolicy.value;
-  if (policy) return policyValueAtLevel(policy.prepared, memberClassEntry.value?.levels ?? member.value?.level ?? 1);
+  if (policy) return policyValueAtLevel(policy.prepared, memberClassEntry.value?.levels ?? memberLevel.value);
   if (memberCasting.value?.source === "subclass" && member.value) {
-    return subclassPreparedLimit(memberCasting.value, member.value, memberClassEntry.value?.levels ?? member.value.level);
+    return subclassPreparedLimit(memberCasting.value, member.value, memberClassEntry.value?.levels ?? memberLevel.value);
   }
-  return computeMaxPrepared(member.value, classData.value, memberClass.value);
+  return computeMaxPrepared(member.value ? { ...member.value, levels_spent: memberLevel.value } : null, classData.value, memberClass.value);
 });
 const memberName  = computed(() => member.value?.name ?? "");
 
@@ -355,12 +356,9 @@ const browseCasterType = computed(() =>
   browsePolicy.value?.casterType ?? browseCasting.value?.casterType ?? "none",
 );
 
-// Total character level — sum of all class levels (multiclass), falls back to member.level
-const memberLevel = computed(() => {
-  const classes = characterClasses.value;
-  if (classes && classes.length > 0) return classes.reduce((s, c) => s + c.levels, 0);
-  return member.value?.level ?? 1;
-});
+// Levels spent on classes (all of a multiclass character's rows summed), at least 1. Never `member.level`: that also counts
+// levels not yet given to a class, which prepare and know nothing.
+const memberLevel = computed(() => Math.max(1, levelsSpent(characterClasses.value)));
 
 // Effective spell slots — multiclass-aware: combines class levels per PHB.
 // Falls back to per-class progression for single-class characters.
@@ -491,17 +489,17 @@ const maxKnown      = computed(() => {
   if (!m || casterType.value !== "known") return null;
   const table = memberCasting.value?.spellsKnown;
   if (!table) return null;
-  return limitAtClassLevel(table, memberClassEntry.value?.levels ?? m.level);
+  return limitAtClassLevel(table, memberClassEntry.value?.levels ?? memberLevel.value);
 });
 const maxCantrips   = computed(() => {
   const m = member.value;
   if (!m) return null;
   if (memberPolicy.value) {
-    return policyValueAtLevel(memberPolicy.value.cantrips, memberClassEntry.value?.levels ?? m.level);
+    return policyValueAtLevel(memberPolicy.value.cantrips, memberClassEntry.value?.levels ?? memberLevel.value);
   }
   const table = memberCasting.value?.cantripsKnown;
   if (!table) return null;
-  return limitAtClassLevel(table, memberClassEntry.value?.levels ?? m.level);
+  return limitAtClassLevel(table, memberClassEntry.value?.levels ?? memberLevel.value);
 });
 
 // ── Tabs ───────────────────────────────────────────────────────────────────────

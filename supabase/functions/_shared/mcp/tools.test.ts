@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyCampaignFilter, audioRefusal, callTool, listTools, resolveClassDefinition, resolveImageColumn, validateFields } from "./tools.ts";
 import { emptyDefenses, type Defenses, type StatBlockEntry } from "../../../../src/types/statBlock.types.ts";
-import { CREATABLE_TYPES, ENTITY_REGISTRY, ENTITY_TYPES } from "./registry.ts";
+import { CREATABLE_TYPES, ENTITY_REGISTRY, ENTITY_TYPES, fullColumns } from "./registry.ts";
 import { createSupabaseFake, type SupabaseFake } from "../../../../src/test/supabaseFake.ts";
 
 /**
@@ -789,8 +789,10 @@ describe("party_member — ruleset and class", () => {
   it("pins the official class of the character's own edition and keeps class out of the member insert", async () => {
     await make({ name: "Ayla", ruleset: "2024", class: "fighter", level: 3 });
     const [member] = fake.rows("party_members");
-    expect(member).toMatchObject({ id: MEMBER, name: "Ayla", ruleset: "2024", level: 3, user_id: "dm-1" });
+    // The level is derived (levels spent + unspent): the class row holds the 3, and no `level` column is written (it does not exist).
+    expect(member).toMatchObject({ id: MEMBER, name: "Ayla", ruleset: "2024", unspent_levels: 0, user_id: "dm-1" });
     expect(member).not.toHaveProperty("class");
+    expect(member).not.toHaveProperty("level");
     expect(fake.rows("character_classes")).toEqual([{
       party_member_id: MEMBER,
       class_name: "Fighter",
@@ -801,6 +803,27 @@ describe("party_member — ruleset and class", () => {
       sort_order: 0,
       hit_dice_used: 0,
     }]);
+  });
+
+  it("holds the level unspent on a classless character, and writes no level column", async () => {
+    await make({ name: "Ayla", ruleset: "2024", level: 4 });
+    const [member] = fake.rows("party_members");
+    expect(member).toMatchObject({ unspent_levels: 4 });
+    expect(member).not.toHaveProperty("level");
+    expect(fake.rows("character_classes")).toEqual([]);
+  });
+
+  it("holds one unspent level on a classless character created with no level", async () => {
+    await make({ name: "Ayla", ruleset: "2024" });
+    expect(fake.rows("party_members")[0]).toMatchObject({ unspent_levels: 1 });
+  });
+
+  it("refuses to edit a level, which is derived", () => {
+    expect(() => validateFields(member, { level: 5 }, { partial: true })).toThrow(/levelling up or down in the app/);
+  });
+
+  it("reads a character with its derived level", () => {
+    expect(fullColumns(ENTITY_REGISTRY.party_member)).toMatch(/^\*,level,/);
   });
 
   it("refuses a class the caller scoped to another campaign, and prefers the campaign's own", async () => {

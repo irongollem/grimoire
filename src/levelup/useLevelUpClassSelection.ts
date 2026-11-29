@@ -81,11 +81,8 @@ export function useLevelUpClassSelection(member: () => PartyMember) {
 
   /** Per-chosen-class level: the level *inside the chosen class* after this bump. */
   const levelInChosenClass = computed(() => {
-    if (isAddingNewClass.value) {
-      // A classless character's first class carries every level it has banked
-      // (apply_level_up wants the member's new total); a further class starts at 1.
-      return existingClassOptions.value.length === 0 ? member().level + 1 : 1;
-    }
+    // Every new class starts at 1, a classless character's first class included: its banked levels are spent one pass at a time.
+    if (isAddingNewClass.value) return 1;
     if (chosenExistingEntry.value) return chosenExistingEntry.value.levels + 1;
     return 1;
   });

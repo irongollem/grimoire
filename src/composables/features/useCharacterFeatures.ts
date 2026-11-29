@@ -1,5 +1,6 @@
 import { computed, type Ref } from "vue";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
+import { levelsSpent as levelsSpentOn } from "@/lib/party/classLabel";
 import { useAllSystemClasses, useAllCustomClasses } from "@/composables/rules/useCustomClasses";
 import { useAllCustomSubclasses } from "@/composables/rules/useCustomSubclasses";
 import { useFeaturesByIds } from "@/composables/rules/useFeatures";
@@ -29,6 +30,9 @@ export function useCharacterFeatures(member: Ref<PartyMember>) {
   const customQuery = useAllCustomClasses();
   const subclassQuery = useAllCustomSubclasses();
 
+  // What the character's rules follow: the levels given to classes, not `member.level` (which also counts unspent ones).
+  const levelsSpent = computed(() => levelsSpentOn(classesQuery.data.value));
+
   const classInputs = computed<GrantedClassInput[]>(() =>
     (classesQuery.data.value ?? []).map((cc) => {
       const definitions = cc.class_definition_kind === "custom" ? customQuery.data.value : systemQuery.data.value;
@@ -56,7 +60,7 @@ export function useCharacterFeatures(member: Ref<PartyMember>) {
       featuresById: featuresById.value,
       classChoices: member.value.class_choices,
       levelChoices: member.value.level_choices,
-      characterLevel: member.value.level,
+      characterLevel: levelsSpent.value,
     }),
   );
 
@@ -71,7 +75,7 @@ export function useCharacterFeatures(member: Ref<PartyMember>) {
         wis: member.value.wis,
         cha: member.value.cha,
       },
-      characterLevel: member.value.level,
+      characterLevel: levelsSpent.value,
     }),
   );
 
@@ -85,7 +89,7 @@ export function useCharacterFeatures(member: Ref<PartyMember>) {
     ),
   );
 
-  const actions = computed(() => actionsByActivation(granted.value, member.value.level));
+  const actions = computed(() => actionsByActivation(granted.value, levelsSpent.value));
   const activeToggles = computed(() => activeTogglesOf(member.value.class_choices));
 
   function riders(attack: AttackShape, slotLevel?: number) {
@@ -122,7 +126,7 @@ export function useCharacterFeatures(member: Ref<PartyMember>) {
     return resolved && featuresSettled;
   });
 
-  return { granted, pools, actions, spellcasting, activeToggles, riders, isPending, complete, error };
+  return { levelsSpent, granted, pools, actions, spellcasting, activeToggles, riders, isPending, complete, error };
 }
 
 /**

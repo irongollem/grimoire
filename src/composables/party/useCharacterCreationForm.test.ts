@@ -109,7 +109,7 @@ describe("createDestination", () => {
 
 describe("editing a saved character", () => {
   const baseForm = (over: Partial<CharacterFormState> = {}): CharacterFormState => ({
-    campaign_id: "c1", name: "Chicory", player_name: "Sam", class: "Cleric", subclass: "", level: 6,
+    campaign_id: "c1", name: "Chicory", player_name: "Sam", class: "Cleric", subclass: "",
     subrace: "", species_id: null, background_id: null, max_hp: 40, current_hp: 40, temp_hp: 0,
     speed: 30, initiative_bonus: 0, str: 10, dex: 10, con: 10, int: 10, wis: 16, cha: 10,
     sort_order: 0, notes: "", alignment: "", ...over,
@@ -124,6 +124,12 @@ describe("editing a saved character", () => {
     const mine = draftOf(baseForm({ player_name: "Samantha", wis: 18, current_hp: 40 }));
     const columns = changedEditColumns(mine, server, build);
     expect(columns).toEqual({ player_name: "Samantha", wis: 18 });
+  });
+
+  it("never writes a level: it is derived from the class rows and unspent levels, and the column does not exist", () => {
+    // `level` left party_members; a payload that carries it fails the whole write (PGRST204).
+    expect(build(draftOf(baseForm()))).not.toHaveProperty("level");
+    expect(changedEditColumns(draftOf(baseForm({ wis: 18 })), draftOf(baseForm()), build)).not.toHaveProperty("level");
   });
 
   it("never sends the character's campaign or owner", () => {
@@ -201,7 +207,7 @@ describe("the edit form's autosave", () => {
   }
   function draftOf2(): CharacterEditDraft {
     return {
-      form: { campaign_id: "c1", name: "Chicory", player_name: "Sam", class: "Cleric", subclass: "", level: 6, wis: 16 } as CharacterFormState,
+      form: { campaign_id: "c1", name: "Chicory", player_name: "Sam", class: "Cleric", subclass: "", wis: 16 } as CharacterFormState,
       portraitUrl: "", focalPoint: null, slots: [0, 0, 0, 0, 0, 0, 0, 0, 0],
     };
   }

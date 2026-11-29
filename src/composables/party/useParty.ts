@@ -12,7 +12,7 @@ const QUERY_KEY = "party";
 async function fetchParty(campaignId: string): Promise<PartyMember[]> {
   const { data, error } = await supabase
     .from("party_members")
-    .select("*")
+    .select("*, level")
     .eq("campaign_id", campaignId)
     .order("sort_order", { ascending: true });
   if (error) throw error;
@@ -24,7 +24,8 @@ async function createPartyMember(member: PartyMemberInsert): Promise<PartyMember
   const { data, error } = await supabase
     .from("party_members")
     .insert({ ...member, user_id: user!.id })
-    .select()
+    // `level` is a computed field, so the returned row carries it only when asked.
+    .select("*, level")
     .single();
   if (error) throw error;
   return data as PartyMember;
@@ -35,7 +36,7 @@ async function updatePartyMember(id: string, update: PartyMemberUpdate): Promise
     .from("party_members")
     .update(update)
     .eq("id", id)
-    .select()
+    .select("*, level")
     .single();
   if (error) throw error;
   return data as PartyMember;
@@ -235,7 +236,7 @@ async function fetchMyCharacters(
 
   const { data, error } = await supabase
     .from("party_members")
-    .select("*")
+    .select("*, level")
     .eq("campaign_id", campaignId)
     .or(orParts.join(","))
     .order("created_at", { ascending: true });
@@ -317,7 +318,7 @@ const OFFERED_KEY = "offered-characters";
 async function fetchOfferedCharacters(campaignId: string): Promise<PartyMember[]> {
   const { data, error } = await supabase
     .from("party_members")
-    .select("*")
+    .select("*, level")
     .eq("campaign_id", campaignId)
     .eq("is_dm_managed", true)
     .is("owner_user_id", null)

@@ -1,5 +1,5 @@
 import type { PartyMember } from "@/types/party.types";
-import { classLabel, classLevel } from "@/lib/party/classLabel";
+import { classLabel } from "@/lib/party/classLabel";
 import type { CharacterClass } from "@/types/multiclass.types";
 
 type DisguiseFields = Pick<
@@ -59,18 +59,18 @@ export function getDisplaySubrace(
  * One-line character summary and total level for sheet headers and the Hearth
  * card: `line` is "Wood Elf · Ranger (Hunter)" (missing parts drop out;
  * several classes read "Fighter 4 / Wizard 3") and
- * `level` is the sum of class levels, or `fallbackLevel` for a classless
- * character (its own `party_members.level`).
+ * `level` is the character's level (`member.level`: its class rows plus its
+ * unspent levels), passed through so the header and the card read one value.
  */
 export function characterSummary(input: {
   speciesName: string | null;
   subrace: string | null;
   classes: readonly CharacterClass[] | null | undefined;
-  fallbackLevel: number;
+  level: number;
 }): { level: number; line: string } {
   const classes = input.classes ?? [];
   return {
-    level: classLevel(classes, input.fallbackLevel),
+    level: input.level,
     line: [input.speciesName, input.subrace, classLabel(classes, { subclass: true })].filter(Boolean).join(" · "),
   };
 }

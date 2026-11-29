@@ -156,3 +156,12 @@ export function characterSpellInserts(partyMemberId: string, rows: readonly Spel
     return { ...row, party_member_id: partyMemberId, source_type: "class", source_class_id: classRowId };
   });
 }
+
+/**
+ * The levels a new character holds without having given them to a class. A character is always made at level 1: with a
+ * class the one level is that class row's (`levels: 1`), without one it is held unspent (`party_members.level` is derived
+ * from the two and is never written).
+ */
+export function unspentLevelsAtCreation(hasClass: boolean): number {
+  return hasClass ? 0 : 1;
+}

@@ -68,7 +68,8 @@ function baseInput(overrides: Partial<BuildLevelUpPayloadInput> = {}): BuildLeve
 describe("buildLevelUpPayload", () => {
   it("sets core party_members fields and always records level_choices", () => {
     const { memberUpdate } = buildLevelUpPayload(baseInput());
-    expect(memberUpdate.level).toBe(4);
+    // `level` is derived by the database; sending it would fail the write (the column does not exist).
+    expect(memberUpdate).not.toHaveProperty("level");
     expect(memberUpdate.proficiency_bonus).toBe(2);
     expect(memberUpdate.max_hp).toBe(26); // 20 + 6
     expect(memberUpdate.current_hp).toBe(26);
@@ -77,6 +78,16 @@ describe("buildLevelUpPayload", () => {
     expect(memberUpdate.level_choices).toMatchObject({
       4: { class_name: "Ranger", is_new_class: false, hp_gained: 6 },
     });
+  });
+
+  it("spends a held level: keys level_choices by the spent ordinal and leaves the level to the database", () => {
+    // Level 5 with 2 unspent: three levels sit on class rows, so this pass spends the fourth.
+    const { memberUpdate, classOp } = buildLevelUpPayload(
+      baseInput({ member: member({ level: 5, unspent_levels: 2 } as unknown as Partial<PartyMember>), nextLevel: 4 }),
+    );
+    expect(memberUpdate).not.toHaveProperty("level");
+    expect(Object.keys(memberUpdate.level_choices as object)).toEqual(["4"]);
+    expect(classOp).toEqual({ op: "update", id: "cc1", levels: 4 });
   });
 
   it("keeps the slots already spent when the new slot table is written", () => {
@@ -224,10 +235,11 @@ describe("buildLevelUpPayload", () => {
     expect(levelChoices[4].subclass).toBeUndefined();
   });
 
-  it("adds a classless character's first class at its new total level", () => {
+  it("adds a classless character's first class at level 1, however many levels it holds", () => {
     const { classOp, memberUpdate } = buildLevelUpPayload(
       baseInput({
-        nextLevel: 4,
+        member: member({ level: 4, unspent_levels: 4 } as unknown as Partial<PartyMember>),
+        nextLevel: 1,
         isAddingNewClass: true,
         newClassName: "Fighter",
         newClassDefinitionId: "fighter-def",
@@ -244,12 +256,13 @@ describe("buildLevelUpPayload", () => {
       class_definition_kind: "system",
       subclass_name: null,
       subclass_definition_id: null,
-      levels: 4,
+      levels: 1,
       is_primary: true,
       hit_dice_used: 0,
       sort_order: 0,
     });
-    expect(memberUpdate.level).toBe(4);
+    expect(memberUpdate).not.toHaveProperty("level");
+    expect(Object.keys(memberUpdate.level_choices as object)).toEqual(["1"]);
   });
 
   it("refuses to add a class that resolved to no definition", () => {
@@ -432,7 +445,7 @@ describe("the wizard asks about the level the payload sends", () => {
       isAddingNewClass: adding,
       className: adding ? input.newClassName : input.memberClass,
       levelInChosenClass: adding
-        ? (input.existingClassOptions.length === 0 ? input.nextLevel : 1)
+        ? 1
         : (input.chosenExistingEntry?.levels ?? 0) + 1,
       newClass: input.newClassDefinitionId && input.newClassDefinitionKind
         ? { kind: input.newClassDefinitionKind, id: input.newClassDefinitionId }
@@ -455,7 +468,7 @@ describe("the wizard asks about the level the payload sends", () => {
       isAddingNewClass: true, newClassName: "Cleric", newClassDefinitionId: "def-cleric", newClassDefinitionKind: "system",
       needsSubclassChoice: true, subclassInput: "Life Domain", subclassDefinitionId: "sub-life",
     }],
-    ["a classless character's first class, carrying its whole level", {
+    ["a classless character's first class", {
       isAddingNewClass: true, newClassName: "Cleric", newClassDefinitionId: "def-cleric", newClassDefinitionKind: "system",
       existingClassOptions: [], chosenExistingEntry: null,
     }],

@@ -58,7 +58,6 @@ const MAX_CUSTOM_MONSTERS = 200;
 interface PartyMemberRow {
   id: string;
   name: string;
-  level: number;
 }
 
 interface CharacterClassRow {
@@ -68,18 +67,14 @@ interface CharacterClassRow {
 }
 
 /**
- * One line per party member: "Level 5 Fighter/Rogue". Multiclass characters
- * use the sum of character_classes.levels and their class names joined with
- * "/". A character's classes are only its `character_classes` rows; one with
- * none is "Level N" (the class part is omitted, not an empty string).
+ * One line per party member: "Level 5 Fighter/Rogue". The strength of a character is the levels it has
+ * spent: the sum of its character_classes.levels, with the class names joined with "/". A character with no
+ * class rows has spent none yet, whatever levels it holds unspent.
  */
-function formatPartyLine(member: PartyMemberRow, classes: CharacterClassRow[]): string {
-  if (classes.length > 0) {
-    const totalLevel = classes.reduce((sum, c) => sum + c.levels, 0);
-    const classNames = classes.map((c) => c.class_name).join("/");
-    return `Level ${totalLevel} ${classNames}`;
-  }
-  return `Level ${member.level}`;
+function formatPartyLine(classes: CharacterClassRow[]): string {
+  if (classes.length === 0) return "No class levels yet";
+  const totalLevel = classes.reduce((sum, c) => sum + c.levels, 0);
+  return `Level ${totalLevel} ${classes.map((c) => c.class_name).join("/")}`;
 }
 
 interface CustomMonsterRow {
@@ -171,7 +166,7 @@ serve(serveUser(async ({ user, req, report }) => {
   // ── Server-side context: party summary + custom monster index ─────────────
   const { data: partyMemberRows, error: partyError } = await admin
     .from("party_members")
-    .select("id, name, level")
+    .select("id, name")
     .eq("campaign_id", campaign_id);
   if (partyError) throw partyError;
   const partyMembers = (partyMemberRows ?? []) as PartyMemberRow[];
@@ -192,7 +187,7 @@ serve(serveUser(async ({ user, req, report }) => {
   }
 
   const partySummary = partyMembers.length > 0
-    ? `Party:\n${partyMembers.map((m) => formatPartyLine(m, classesByMember.get(m.id) ?? [])).join("\n")}`
+    ? `Party:\n${partyMembers.map((m) => formatPartyLine(classesByMember.get(m.id) ?? [])).join("\n")}`
     : "Party: unknown — assume 4 characters of level 3";
 
   // The compact-index FALLBACK, used when retrieval (below) is unavailable. It

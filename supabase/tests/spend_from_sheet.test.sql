@@ -12,8 +12,8 @@ insert into public.campaigns (id, user_id, name, game_system) values
   ('12640000-0000-4000-8000-000000000010', '12640000-0000-4000-8000-000000000001', 'Here', 'dnd5e-2024'),
   ('12640000-0000-4000-8000-000000000011', '12640000-0000-4000-8000-000000000001', 'Elsewhere', 'dnd5e-2024');
 
-insert into public.party_members (id, user_id, campaign_id, name, level, spell_slots, class_resources, ruleset) values
-  ('12640000-0000-4000-8000-000000000020', '12640000-0000-4000-8000-000000000001', '12640000-0000-4000-8000-000000000010', 'Tam', 5,
+insert into public.party_members (id, user_id, campaign_id, name, spell_slots, class_resources, ruleset) values
+  ('12640000-0000-4000-8000-000000000020', '12640000-0000-4000-8000-000000000001', '12640000-0000-4000-8000-000000000010', 'Tam',
    '[{"level":1,"max":2,"used":0},{"level":3,"max":2,"used":0,"pool":"spellcasting"},{"level":3,"max":2,"used":0,"pool":"pact","recovery":"short"}]'::jsonb,
    '{"second_wind":{"current":2,"max":2,"rest":"short"}}'::jsonb, '2024');
 

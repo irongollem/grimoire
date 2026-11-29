@@ -5,24 +5,27 @@
       <p class="text-label-lg text-primary uppercase">Level Up</p>
       <h2 class="text-title font-bold text-foreground">
         {{ member.name }}
-        <span class="text-muted-foreground">→ Level {{ nextLevel }}</span>
+        <span class="text-muted-foreground">→ Level {{ levelAfter }}</span>
       </h2>
+      <p v-if="spendingHeldLevel" class="text-caption text-muted-foreground">
+        Putting a level the character already holds into a class.
+      </p>
       <p v-if="heldClassesLabel" class="text-body text-muted-foreground italic">{{ heldClassesLabel }}</p>
       <!-- Multi-level progress indicator -->
       <div v-if="targetLevel && targetLevel > nextLevel" class="flex items-center justify-center gap-1 mt-2 flex-wrap">
-        <template v-for="lvl in (targetLevel - member.level)" :key="lvl">
+        <template v-for="lvl in (targetLevel - spentBefore)" :key="lvl">
           <span class="text-label px-1.5 py-0.5 rounded"
             :class="lvl === 1 ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'">
-            {{ member.level + lvl }}
+            {{ spentBefore + lvl }}
           </span>
-          <span v-if="lvl < (targetLevel - member.level)" class="text-muted-foreground/40 text-xs">→</span>
+          <span v-if="lvl < (targetLevel - spentBefore)" class="text-muted-foreground/40 text-xs">→</span>
         </template>
-        <span class="text-label text-muted-foreground ml-1">({{ nextLevel - member.level }} of {{ targetLevel - member.level }})</span>
+        <span class="text-label text-muted-foreground ml-1">({{ nextLevel - spentBefore }} of {{ targetLevel - spentBefore }})</span>
       </div>
     </div>
 
     <!-- Max level guard -->
-    <div v-if="nextLevel > 20" class="rounded-lg border border-border bg-card p-6 text-center">
+    <div v-if="levelAfter > 20" class="rounded-lg border border-border bg-card p-6 text-center">
       <p class="text-body text-muted-foreground">{{ member.name }} has already reached level 20.</p>
     </div>
 
@@ -179,7 +182,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from "vue";
-import { classLabel } from "@/lib/party/classLabel";
+import { classLabel, levelsSpent } from "@/lib/party/classLabel";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import LevelUpChoices from "@/components/features/LevelUpChoices.vue";
 import type { ChoiceValue } from "@/components/features/choiceValue";
@@ -228,10 +231,16 @@ const {
 // The header names what the character is now, from its class rows ("Fighter", or "Fighter 4 / Wizard 3").
 const heldClassesLabel = computed(() => classLabel(existingClassOptions.value));
 
-// `nextLevel` is the character's new TOTAL level — used for proficiency bonus.
+// `nextLevel` is the level this pass spends on a class: the levels already in class rows, plus one. It is the
+// ordinal the proficiency bonus, hit dice, `level_choices` key and level-bound features follow.
 // `levelInChosenClass` is the new level IN THE CLASS BEING LEVELLED — used for
 // features, subclass gates, hit die, and class-specific spell/cantrip tables.
-const nextLevel = computed(() => props.member.level + 1);
+// The character's level is not this: a character holding unspent levels keeps its level through a pass that spends
+// one, and only a pass with none left adds a level (`levelAfter`).
+const spentBefore = computed(() => levelsSpent(existingClassOptions.value));
+const nextLevel = computed(() => spentBefore.value + 1);
+const spendingHeldLevel = computed(() => props.member.unspent_levels > 0);
+const levelAfter = computed(() => (spendingHeldLevel.value ? props.member.level : props.member.level + 1));
 const newProfBonus = computed(() => 2 + Math.floor((nextLevel.value - 1) / 4));
 
 // ── Hit points + hit dice ──────────────────────────────────────────────────────
@@ -423,7 +432,7 @@ useClassScopedReset(classIdentityKey, {
 
 // ── Validation ─────────────────────────────────────────────────────────────────
 const canConfirm = computed(() => {
-  if (nextLevel.value > 20) return false;
+  if (levelAfter.value > 20) return false;
   if (!memberClass.value) return false;
   if (isAddingNewClass.value && !newClassName.value) return false;
   if (isAddingNewClass.value && !ignoreMulticlassPrereqs.value && !newClassPrereq.value.ok) return false;
@@ -451,6 +460,7 @@ const { confirm, error, isPending } = useLevelUpConfirm({
   targetLevel: props.targetLevel,
   backRoute: props.backRoute,
   nextLevel,
+  characterLevelAfter: levelAfter,
   newProfBonus,
   hpGain,
   newHitDiceCount,

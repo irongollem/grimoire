@@ -41,9 +41,9 @@ insert into public.class_features (id, user_id, name, source, ruleset, kind, fea
 insert into public.class_features (id, user_id, name, source, ruleset, kind) values
   ('97602000-0000-4000-8000-0000000000f3', null, 'Official Feature', 'grimoire-system', '2024', 'feature');
 
-insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, level, ruleset, max_hp, current_hp) values
+insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset, max_hp, current_hp) values
   ('97602000-0000-4000-8000-0000000000e1', '97602000-0000-4000-8000-000000000001', '97602000-0000-4000-8000-000000000001',
-   '97602000-0000-4000-8000-0000000000c1', 'Ann''s Fighter', 3, '2024', 20, 20);
+   '97602000-0000-4000-8000-0000000000c1', 'Ann''s Fighter', '2024', 20, 20);
 insert into public.character_classes (id, party_member_id, class_name, levels, is_primary, class_definition_id, class_definition_kind)
 select '97602000-0000-4000-8000-0000000000a1', m.id, 'Fighter', 3, true, sc.id, 'system'
   from public.party_members m join public.system_classes sc on sc.ruleset = '2024' and sc.class_name = 'Fighter'
@@ -52,7 +52,7 @@ select '97602000-0000-4000-8000-0000000000a1', m.id, 'Fighter', 3, true, sc.id, 
 -- Put the character back at level 3 with a given feat list, then level it up
 -- to 4 with another. Every call starts from the same row.
 create function pg_temp.reset_e1(p_old jsonb) returns void language sql security definer as $$
-  update public.party_members set level = 3, class_choices = jsonb_build_object('feats', p_old),
+  update public.party_members set class_choices = jsonb_build_object('feats', p_old),
          skill_proficiencies = '[]'::jsonb, weapon_masteries = '{}', tool_proficiencies = '{}'
    where id = '97602000-0000-4000-8000-0000000000e1';
   update public.character_classes set levels = 3 where id = '97602000-0000-4000-8000-0000000000a1';

@@ -49,3 +49,33 @@ describe("buildDeLevelPayload feature grants", () => {
     expect(run(entry({ feature_spells: ["new", "old"] })).spellIds).toEqual(["new"]);
   });
 });
+
+describe("buildDeLevelPayload follows the levels spent, not the character's level", () => {
+  // Level 9 with 4 unspent: five levels sit on class rows, so the last spent level is 5.
+  const holding = {
+    ...member,
+    level: 9, unspent_levels: 4, hit_dice_remaining: 9,
+    level_choices: { 4: { feature_spells: ["old"] }, 5: {} },
+  } as unknown as PartyMember;
+  const fiveRogue = { id: "cc1", class_name: "Rogue", levels: 5, is_primary: true } as unknown as CharacterClass;
+  const runHolding = () =>
+    buildDeLevelPayload({
+      member: holding, entry: entry({}), classRow: fiveRogue, characterClasses: [fiveRogue], ruleset: "2024",
+      rowCasting: () => null, classResources: {},
+    });
+
+  it("never sends level: the database derives it from the rows", () => {
+    // Fails on a payload that writes `level`: the column does not exist and the write is rejected.
+    expect(runHolding().memberUpdate).not.toHaveProperty("level");
+  });
+
+  it("removes the level_choices key of the last spent level and keeps the others", () => {
+    expect(Object.keys(runHolding().memberUpdate.level_choices as object)).toEqual(["4"]);
+  });
+
+  it("drops the proficiency bonus to the one for spent - 1 and clamps hit dice to it", () => {
+    const { memberUpdate } = runHolding();
+    expect(memberUpdate.proficiency_bonus).toBe(2); // level 4
+    expect(memberUpdate.hit_dice_remaining).toBe(4); // 9 held dice, clamped to the 4 levels that remain
+  });
+});

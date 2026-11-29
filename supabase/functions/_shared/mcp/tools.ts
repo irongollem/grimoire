@@ -1066,19 +1066,20 @@ const CREATE_STEPS: Record<CreateStepName, CreateStep> = {
   },
   // A character's class is a `character_classes` row, not a column, so "class"
   // on create means "give the character this class": one primary row, pinned to
-  // a definition, at the character's level. Without it the character would come
-  // out classless while the caller believes it has a class.
+  // a definition, holding the given level. Without it the character would come
+  // out classless while the caller believes it has a class. The level is never
+  // written to the member (it is derived): with a class the row holds it, without
+  // one the member holds it as `unspent_levels`.
   character_class: {
     async prepare(ctx, fields) {
-      const { class: className, ...columns } = fields;
+      const { class: className, level, ...rest } = fields;
+      const given = typeof level === "number" ? level : 1;
       if (className === undefined || className === "") {
-        return { columns, after: () => Promise.resolve() };
+        return { columns: { ...rest, unspent_levels: given }, after: () => Promise.resolve() };
       }
+      const columns: Record<string, unknown> = { ...rest, unspent_levels: 0 };
       const campaignId = typeof columns.campaign_id === "string" ? columns.campaign_id : null;
       const def = await resolveClassDefinition(ctx, String(columns.ruleset), String(className), campaignId);
-      // The column's own default when level is omitted; the class row must
-      // carry the same number the member row will get.
-      const levels = typeof columns.level === "number" ? columns.level : 1;
       return {
         columns,
         async after(row) {
@@ -1087,7 +1088,7 @@ const CREATE_STEPS: Record<CreateStepName, CreateStep> = {
             class_name: def.name,
             class_definition_id: def.id,
             class_definition_kind: def.kind,
-            levels,
+            levels: given,
             is_primary: true,
             sort_order: 0,
             hit_dice_used: 0,

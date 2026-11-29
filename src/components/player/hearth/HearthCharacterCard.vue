@@ -126,7 +126,7 @@ const summary = computed(() =>
     speciesName: member.species_id ? (speciesById.value.get(member.species_id)?.name ?? null) : null,
     subrace: member.subrace,
     classes: classes.value,
-    fallbackLevel: member.level,
+    level: member.level,
   }),
 );
 

@@ -26,7 +26,7 @@
         </template>
         <template #subtitle>
           <p v-if="speciesNameOf(m.party_member) || memberClassLabel(m.party_member.id)" class="text-caption text-muted-foreground italic truncate">
-            {{ [speciesNameOf(m.party_member), memberClassLabel(m.party_member.id), memberLevel(m.party_member) ? `Lv${memberLevel(m.party_member)}` : ''].filter(Boolean).join(' · ') }}
+            {{ [speciesNameOf(m.party_member), memberClassLabel(m.party_member.id), m.party_member.level ? `Lv${m.party_member.level}` : ''].filter(Boolean).join(' · ') }}
           </p>
         </template>
       </FactionMemberRow>
@@ -121,7 +121,7 @@ const props = defineProps<{ factionId: string }>();
 
 const { data: members }     = useFactionPartyMembers(props.factionId);
 const { data: allMembers }  = useParty();
-const { labelOf: memberClassLabel, levelOf: memberLevel } = useMemberClassLabels(() => (members.value ?? []).map((m) => m.party_member));
+const { labelOf: memberClassLabel } = useMemberClassLabels(() => (members.value ?? []).map((m) => m.party_member));
 const addMut          = useAddFactionPartyMember();
 const updateRoleMut   = useUpdateFactionPartyMemberRole();
 const updateStatusMut = useUpdateFactionPartyMemberStatus();

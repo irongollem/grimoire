@@ -12,11 +12,11 @@ insert into public.campaigns (id, user_id, name, game_system)
 values ('00000000-0000-4000-8000-000000000543', '00000000-0000-4000-8000-000000000549', 'Spell test 2024', 'dnd5e-2024');
 
 insert into public.party_members (
-  id, user_id, campaign_id, name, level, cha, proficiency_bonus,
+  id, user_id, campaign_id, name, cha, proficiency_bonus,
   spell_slots, class_resources, class_choices, ruleset
 ) values (
   '00000000-0000-4000-8000-000000000544', '00000000-0000-4000-8000-000000000549',
-  '00000000-0000-4000-8000-000000000543', 'Test Sorcerer', 7, 18, 3,
+  '00000000-0000-4000-8000-000000000543', 'Test Sorcerer', 18, 3,
   '[{"level":1,"max":1,"used":0,"pool":"spellcasting","recovery":"long"}]'::jsonb,
   '{"sorcery_points":{"current":7,"max":7,"rest":"long"},"innate_sorcery":{"current":2,"max":2,"rest":"long"}}'::jsonb,
   '{"metamagic_options":["Quickened Spell","Transmuted Spell","Empowered Spell"]}'::jsonb,
@@ -85,9 +85,9 @@ values
 update public.custom_classes
 set spell_slots = '[[2],[3]]'::jsonb
 where id = '00000000-0000-4000-8000-000000000570';
-insert into public.party_members (id, user_id, campaign_id, name, level, ruleset)
+insert into public.party_members (id, user_id, campaign_id, name, ruleset)
 values ('00000000-0000-4000-8000-000000000563', '00000000-0000-4000-8000-000000000549',
-  '00000000-0000-4000-8000-000000000543', 'Custom Sorcerer', 1, '2024');
+  '00000000-0000-4000-8000-000000000543', 'Custom Sorcerer', '2024');
 insert into public.character_classes
   (id, party_member_id, class_name, levels, is_primary, class_definition_id, class_definition_kind)
 values ('00000000-0000-4000-8000-000000000564', '00000000-0000-4000-8000-000000000563',
@@ -282,10 +282,10 @@ $$, '.*No level-1 spell slots remaining.*', 'an exhausted pool cannot be enlarge
 -- populated) cannot spend a slot without a template, but a trusted template
 -- can fill in the missing pool for a one-time reconciliation.
 insert into public.party_members (
-  id, user_id, campaign_id, name, level, cha, proficiency_bonus, spell_slots, ruleset
+  id, user_id, campaign_id, name, cha, proficiency_bonus, spell_slots, ruleset
 ) values (
   '00000000-0000-4000-8000-000000000575', '00000000-0000-4000-8000-000000000549',
-  '00000000-0000-4000-8000-000000000543', 'Legacy Sorcerer', 5, 16, 3, '[]'::jsonb,
+  '00000000-0000-4000-8000-000000000543', 'Legacy Sorcerer', 16, 3, '[]'::jsonb,
   '2024'
 );
 insert into public.character_classes
@@ -332,9 +332,9 @@ insert into public.spells (
   'Test Wizard Bolt', 1, 'Action', '60 ft.', 'Instantaneous', 'A leveled spell.', array['Wizard'], 'automatic',
   '[{"dice":"2d6","type":"force"}]'::jsonb, '1 creature', null
 );
-insert into public.party_members (id, user_id, campaign_id, name, level, "int", proficiency_bonus, spell_slots, ruleset)
+insert into public.party_members (id, user_id, campaign_id, name, "int", proficiency_bonus, spell_slots, ruleset)
 values ('00000000-0000-4000-8000-000000000579', '00000000-0000-4000-8000-000000000549',
-  '00000000-0000-4000-8000-000000000543', 'Test Wizard', 3, 16, 2,
+  '00000000-0000-4000-8000-000000000543', 'Test Wizard', 16, 2,
   '[{"level":1,"max":1,"used":0,"pool":"spellcasting","recovery":"long"}]'::jsonb, '2024');
 insert into public.character_classes
   (id, party_member_id, class_name, levels, is_primary, class_definition_id, class_definition_kind)
@@ -443,7 +443,7 @@ select is((select count(*)::integer from public.spell_cast_records
     '00000000-0000-4000-8000-000000000561')), 3,
   'every non-class source records its cast atomically');
 
-update public.party_members set level = 20,
+update public.party_members set
   class_resources = jsonb_set(class_resources, '{sorcery_points,current}', '1'::jsonb, false),
   class_choices = jsonb_set(
     jsonb_set(class_choices, '{metamagic_options}', '["Subtle Spell"]'::jsonb, true),
@@ -469,7 +469,7 @@ values ('00000000-0000-4000-8000-000000000586', '00000000-0000-4000-8000-0000000
 insert into public.encounter_state (id, encounter_id, campaign_id, user_id, is_running)
 values ('00000000-0000-4000-8000-000000000587', '00000000-0000-4000-8000-000000000586',
   '00000000-0000-4000-8000-000000000543', '00000000-0000-4000-8000-000000000549', true);
-update public.party_members set level = 18,
+update public.party_members set
   class_resources = jsonb_set(class_resources, '{sorcery_points,current}', '1'::jsonb, false),
   class_choices = (jsonb_set(
     jsonb_set(class_choices, '{metamagic_options}', '["Subtle Spell"]'::jsonb, true),

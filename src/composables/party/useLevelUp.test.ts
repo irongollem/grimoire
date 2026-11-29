@@ -50,6 +50,13 @@ describe("useLevelUp", () => {
     expect(useLevelUp(member({ experience_points: 6500 })).ready.value).toBe(true);
   });
 
+  // A held, unspent level is waiting to be put into a class: XP and the party level have nothing to say about it.
+  it("is ready whenever the character holds an unspent level, even at the party level with no XP", () => {
+    state.xp = true;
+    expect(useLevelUp(member({ level: 5, experience_points: 0, unspent_levels: 0 })).ready.value).toBe(false);
+    expect(useLevelUp(member({ level: 5, experience_points: 0, unspent_levels: 2 })).ready.value).toBe(true);
+  });
+
   it("does not offer the DM a player's character", () => {
     state.isDM = true;
     state.userId = "dm-1";

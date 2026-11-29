@@ -121,7 +121,7 @@ export function allySpellcastingEntries(sheets: PlayerSheets, memberId: string, 
     const ability = first.ability === null ? "" : ` Its spellcasting ability is ${ABILITY_NAMES[first.ability]} (spell save DC ${first.saveDc}, +${first.attackBonus} to hit with spell attacks).`;
     entries.push({
       name: `Spellcasting (${first.source})`,
-      description: `The character is a ${ordinal(member.level)}-level spellcaster.${ability}\n\n${lines.join("\n")}`,
+      description: `The character is a ${ordinal(member.levels_spent)}-level spellcaster.${ability}\n\n${lines.join("\n")}`,
       structured: { kind: "other", source: "parsed" },
     });
   }

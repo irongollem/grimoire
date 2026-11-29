@@ -62,7 +62,7 @@
         </div>
         <div>
           <span class="field-label">Level</span>
-          <p class="text-body text-foreground">{{ f.level }}</p>
+          <p class="text-body text-foreground">{{ displayLevel }}</p>
         </div>
         <div>
           <span class="field-label">Background</span>
@@ -201,7 +201,7 @@ import TagPickerInput from "@/components/common/controls/TagPickerInput.vue";
 const form = inject(CHARACTER_FORM_KEY)!;
 
 const {
-  auth, f,
+  auth, f, displayLevel,
   activeTab,
   portraitUrl, focalPoint, spellSlotMaxes,
   existingMember, memberClassRows, chosenRuleset,

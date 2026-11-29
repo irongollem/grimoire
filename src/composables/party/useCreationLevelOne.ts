@@ -60,7 +60,9 @@ export function useCreationLevelOne(input: CreationLevelOneInput) {
     return {
       ...fields,
       id: "",
+      // Nothing spent and nothing unspent: the character is about to take its first level.
       level: 0,
+      unspent_levels: 0,
       proficiency_bonus: STARTING_PROFICIENCY_BONUS,
       ...input.finalScores.value,
       weapon_masteries: f.weapon_masteries,

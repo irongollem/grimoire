@@ -6,7 +6,7 @@
     </div>
     <template v-else>
       <LevelUpWizard
-        :key="member.level"
+        :key="`${member.level}:${member.unspent_levels}`"
         :member="member"
         :target-level="targetLevel"
         :back-route="backRoute"

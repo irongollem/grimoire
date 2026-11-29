@@ -190,7 +190,7 @@ describe("PartyWidget", () => {
       { party_member_id: "multi", class_name: "Wizard", levels: 3, is_primary: false, sort_order: 1 },
     ];
     const w = mountParty([
-      partyMember({ id: "multi", name: "Mira" }),
+      partyMember({ id: "multi", name: "Mira", level: 7 }),
       partyMember({ id: "none", name: "Bram", ...({ class: "Paladin" } as object) }),
     ]);
     expect(w.text()).toContain("Fighter 4 / Wizard 3 \u00b7 Lvl 7");

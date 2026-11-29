@@ -39,11 +39,10 @@ export function classLabel(
   return ordered.map((c) => `${c.class_name} ${c.levels}`).join(" / ");
 }
 
-/** Total level: the sum of the rows' levels, or `fallback` for a classless character (its own `party_members.level`). */
-export function classLevel(
-  rows: readonly Pick<ClassLabelRow, "levels">[] | null | undefined,
-  fallback: number,
-): number {
-  if (!rows || rows.length === 0) return fallback;
-  return rows.reduce((sum, c) => sum + c.levels, 0);
+/**
+ * Levels spent: the sum of the character's class rows, 0 for none. What proficiency, hit dice, spells and class
+ * features follow. The character's level (`member.level`) adds the levels it holds unspent (`unspent_levels`).
+ */
+export function levelsSpent(rows: readonly Pick<ClassLabelRow, "levels">[] | null | undefined): number {
+  return (rows ?? []).reduce((sum, c) => sum + c.levels, 0);
 }

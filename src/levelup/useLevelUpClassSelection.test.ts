@@ -85,3 +85,24 @@ describe("useLevelUpClassSelection castingInputsLoaded", () => {
     stop();
   });
 });
+
+describe("useLevelUpClassSelection levelInChosenClass", () => {
+  it("starts a classless character's first class at 1, however many levels it holds", async () => {
+    // Fails on the old rule that gave the first class every level the member held (member.level + 1).
+    setup(1, null);
+    classRows.value = [];
+    const scope = effectScope();
+    const selection = scope.run(() => useLevelUpClassSelection(() => ({ id: "m1", level: 3, unspent_levels: 3 }) as PartyMember))!;
+    await nextTick();
+    expect(selection.isAddingNewClass.value).toBe(true);
+    expect(selection.levelInChosenClass.value).toBe(1);
+    scope.stop();
+  });
+
+  it("is one more than the held row's levels for a class the character already has", async () => {
+    const { selection, stop } = setup(4, null);
+    await nextTick();
+    expect(selection.levelInChosenClass.value).toBe(5);
+    stop();
+  });
+});

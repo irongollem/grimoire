@@ -12,6 +12,7 @@ vi.mock("@/composables/party/useCharacterSpells", () => ({
   applySpeciesSpellGrants: vi.fn(),
   removeSpeciesSpellGrants: vi.fn(),
 }));
+vi.mock("@/composables/party/useCharacterClasses", () => ({ useCharacterClasses: () => ({ data: ref([]) }) }));
 vi.mock("@/composables/rules/useRuleset", () => ({ provideCharacterRuleset: vi.fn() }));
 vi.mock("@/composables/rules/useSpecies", () => ({ useAllSpecies: () => ({ data: ref([]) }) }));
 vi.mock("@/composables/party/usePickerCharacter", () => ({

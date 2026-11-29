@@ -7,7 +7,7 @@ import { parseMechanics } from "@/rules/features/mechanics";
 import type { FeatureMechanics } from "@/rules/features/mechanics.types";
 import { resolveOriginFeat, unresolvedOriginFeatMessage, withOriginFeat } from "@/rules/backgroundAsi";
 import type { ClassFeature } from "@/types/feature.types";
-import { characterSpellInserts, levelOneWrites, scoresAfterBonuses } from "./creationLevelOne";
+import { characterSpellInserts, levelOneWrites, scoresAfterBonuses, unspentLevelsAtCreation } from "./creationLevelOne";
 
 function classFeature(id: string, name: string, className: string, mechanics: FeatureMechanics): GrantedFeature {
   const feature = { id, name, kind: "feature", mechanics, conceptual_key: null } as unknown as ClassFeature;
@@ -212,5 +212,15 @@ describe("scoresAfterBonuses", () => {
     expect(scoresAfterBonuses({ ...input, structured: [{ description: "two of your choice" }] })).toEqual(scores);
     const custom = scoresAfterBonuses({ ...input, asiMode: "custom", customAsi: { ...input.customAsi, cha: 2 }, structured: [{ str: 2 }] });
     expect(custom).toEqual({ ...scores, cha: 10 });
+  });
+});
+
+describe("unspentLevelsAtCreation", () => {
+  it("holds the one starting level unspent when no class is picked, so a classless character is level 1", () => {
+    expect(unspentLevelsAtCreation(false)).toBe(1);
+  });
+
+  it("holds none when a class is picked, because the class row takes the level (a second one would make it level 2)", () => {
+    expect(unspentLevelsAtCreation(true)).toBe(0);
   });
 });

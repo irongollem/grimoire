@@ -13,7 +13,7 @@ import { withWalkSpeed } from "@/rules/speciesStats";
 import { isUuid } from "@/lib/library/contentIdentity";
 import { downloadBlob } from "@/lib/downloadBlob";
 import { legacyTiesToLinks, linkEnd, remapLinkEnds } from "@/lib/campaign/worldLinkTransfer";
-import { membersLosingTheirClass } from "@/lib/campaign/legacyClassMirror";
+import { membersLosingTheirClass, withoutDroppedLevel } from "@/lib/campaign/legacyClassMirror";
 import { upgradeEncounterCoins, upgradePartyMemberCoins } from "@/lib/campaign/legacyCoins";
 import { upgradeLegacyGameSystem } from "@/lib/campaign/legacyGameSystem";
 import type { LinkKind } from "@edge-shared/worldLinkCatalogue.ts";
@@ -705,10 +705,11 @@ export const remapSpellForImport = remapLibraryRowForImport;
  *
  * `class` and `subclass` are dropped: a bundle written before those columns left
  * `party_members` still carries them, and the insert would be refused. A
- * character's classes are its `character_classes` rows.
+ * character's classes are its `character_classes` rows. A bundle written before `level` left the table
+ * carries it, and `classRows` (the bundle's own) say how much of it is spent.
  */
-export function remapPartyMemberForImport(pm: Row, ctx: ImportRemapCtx): Row {
-  const { class: _class, subclass: _subclass, ...own } = pm;
+export function remapPartyMemberForImport(pm: Row, ctx: ImportRemapCtx, classRows: readonly Row[]): Row {
+  const { class: _class, subclass: _subclass, ...own } = withoutDroppedLevel(pm, classRows);
   return {
     ...own,
     id: freshId(pm.id, ctx.idMap),
@@ -944,7 +945,7 @@ export async function executeImport(opts: ImportBundleOptions): Promise<ImportRe
   if (includeTypes.has("party_members") && bundle.party_members?.length) {
     await batchInsert(
       "party_members",
-      bundle.party_members.map((pm) => remapPartyMemberForImport(pm, ctx)),
+      bundle.party_members.map((pm) => remapPartyMemberForImport(pm, ctx, bundle.character_classes ?? [])),
     );
     if (bundle.character_classes?.length) {
       await batchInsert(

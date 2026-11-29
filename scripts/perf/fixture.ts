@@ -124,8 +124,8 @@ async function main() {
     `with camp as (
        select private.game_system_edition(game_system) as ruleset from public.campaigns where id = ${campaign}
      ), members as (
-       insert into public.party_members (user_id, campaign_id, name, player_name, ruleset, level, sort_order)
-       select ${dm}, ${campaign}, v.name, v.player_name, camp.ruleset, 4, v.sort_order
+       insert into public.party_members (user_id, campaign_id, name, player_name, ruleset, sort_order)
+       select ${dm}, ${campaign}, v.name, v.player_name, camp.ruleset, v.sort_order
          from camp,
               (values ('Perf Fighter', 'Player One',   0),
                       ('Perf Rogue',   'Perf Player',  1),

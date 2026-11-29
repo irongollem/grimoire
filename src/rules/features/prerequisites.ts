@@ -18,6 +18,7 @@ const ARMOR_NAMES = {
 } as const;
 
 export interface PrerequisiteCharacter {
+  /** Levels spent on classes (the sum of the class rows), counting the level being taken: a held, unspent level meets no prerequisite. */
   level: number;
   abilityScores: Record<AbilityKey, number>;
   canCastSpells: boolean;

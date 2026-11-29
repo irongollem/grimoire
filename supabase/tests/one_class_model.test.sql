@@ -36,9 +36,9 @@ $$;
 
 -- ── Classless is a valid state ───────────────────────────────────────────────
 
-insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, level, ruleset)
+insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset)
 values ('94600000-0000-4000-8000-0000000000e1', '94600000-0000-4000-8000-000000000002', '94600000-0000-4000-8000-000000000002',
-        null, 'Typed', 3, '2014');
+        null, 'Typed', '2014');
 select is(public.sorcerer_level(pg_temp.pm('e1')), 0,
   'a character with no class row has no sorcerer level');
 
