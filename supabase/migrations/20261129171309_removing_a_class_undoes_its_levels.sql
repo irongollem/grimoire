@@ -240,7 +240,8 @@ begin
     level_choices = level_choices - v_spent::text,
     proficiency_bonus = case when v_spent - 1 >= 1 then 2 + (v_spent - 2) / 4 else 2 end,
     hit_dice_remaining = least(v_spent - 1, greatest(0, coalesce(hit_dice_remaining, v_spent) - 1)),
-    unspent_levels = unspent_levels + case when p_refund then 1 else 0 end
+    -- Capped at 20, so a character whose rows drifted past it can still have a class removed.
+    unspent_levels = least(20, unspent_levels + case when p_refund then 1 else 0 end)
   where id = p_member_id;
 
   -- The class row loses the level; an emptied class goes, and a new primary is named if it was the primary.
@@ -310,27 +311,25 @@ begin
     raise exception 'Not authenticated';
   end if;
 
-  -- Authorized on an unlocked read and locked after, so a caller who may not act holds no lock on another's row.
+  -- The character is locked with the authorization inside the lock's own predicate, so a caller who may not act
+  -- locks nothing and the decision is made on the row as it is locked. A missing review and one the caller may not
+  -- act on are refused alike, so the answer says nothing about which ids exist.
   select * into v_review from public.character_content_reviews where id = p_review_id;
-  if not found then
-    raise exception 'Nothing is waiting under that id';
+  if found then
+    select * into v_pm from public.party_members pm
+     where pm.id = v_review.party_member_id
+       and coalesce(private.is_campaign_dm(v_review.campaign_id)
+                    or pm.owner_user_id = v_uid
+                    or (pm.owner_user_id is null and pm.user_id = v_uid), false)
+       for update;
   end if;
-
-  select * into v_pm from public.party_members where id = v_review.party_member_id;
-  if not coalesce(
-    private.is_campaign_dm(v_review.campaign_id)
-    or v_pm.owner_user_id = v_uid
-    or (v_pm.owner_user_id is null and v_pm.user_id = v_uid),
-    false
-  ) then
+  if v_review.id is null or v_pm.id is null then
     raise exception 'Not authorized' using errcode = '42501';
   end if;
   select * into v_review from public.character_content_reviews where id = p_review_id for update;
   if not found then
-    raise exception 'Nothing is waiting under that id';
+    raise exception 'Not authorized' using errcode = '42501';
   end if;
-  -- The character is locked while its levels are undone, after the caller is authorized.
-  select * into v_pm from public.party_members where id = v_review.party_member_id for update;
 
   v_a := private.assess_content(v_review.kind, v_review.ref, v_review.campaign_id, v_pm.owner_user_id);
   if v_a.approved or v_a.reason <> 'missing' then
