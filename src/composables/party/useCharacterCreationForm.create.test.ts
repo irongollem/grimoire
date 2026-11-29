@@ -82,3 +82,57 @@ describe("creating a character saves it classless, then lets the level-up give i
     expect(fake.rows("party_members")).toEqual([]);
   });
 });
+
+describe("a 2024 background's origin feat comes with the character, not with a level", () => {
+  beforeEach(() => {
+    fake.reset();
+    setActivePinia(createPinia());
+  });
+
+  const skilled = {
+    id: "feat-skilled", name: "Skilled", conceptual_key: "skilled", kind: "feat", feat_category: "origin", ruleset: "2024",
+    mechanics: {
+      choices: [{ key: "skilled_skills", label: "Skilled", pick: { kind: "skill", from: [] }, count: { kind: "per_grant", amount: 1 }, replace_on_level_up: false }],
+    },
+  };
+
+  async function formWithBackground() {
+    fake.seed("class_features", [skilled]);
+    fake.seed("backgrounds", [{
+      id: "00000000-0000-4000-8000-000000000001", name: "Sage", ruleset: "2024", user_id: "user-1",
+      origin_feat: { name: "Skilled", variant: null }, feat_grant_name: "Skilled",
+      skill_proficiencies: [], tool_proficiencies: [], languages: [],
+    }]);
+    const form = mountForm();
+    (useAuthStore() as unknown as { user: { id: string } }).user = { id: "user-1" };
+    form.chooseRuleset("2024");
+    form.f.name = "Ayla";
+    await flushPromises();
+    form.onBackgroundSelect("00000000-0000-4000-8000-000000000001");
+    await flushPromises();
+    return form;
+  }
+
+  it("asks the feat's choices before the save and refuses to go on until they are answered", async () => {
+    const form = await formWithBackground();
+    expect(form.originFeatChoices.due.value.map((d) => d.choice.key)).toEqual(["skilled_skills"]);
+    expect(form.blockedByOriginFeatChoices.value).toBe(true);
+    expect(await form.createCharacter()).toBe(false);
+    expect(fake.rows("party_members")).toEqual([]);
+  });
+
+  it("saves the feat and its picked skill with the classless character, and writes nothing to level_choices", async () => {
+    const form = await formWithBackground();
+    form.originFeatChoices.values.value = {
+      "feat-skilled:skilled_skills": { picks: ["arcana"], replace: null, asi: null, ability: { primary: null, secondary: null } },
+    };
+    // The choices card reports complete once every pick is made.
+    form.originFeatChoices.complete.value = true;
+    await flushPromises();
+    expect(await form.createCharacter()).toBe(true);
+    const [row] = fake.rows("party_members");
+    expect(row?.class_choices).toMatchObject({ origin_feat_id: "feat-skilled", feats: ["feat-skilled"], skilled_skills: ["arcana"] });
+    expect(row?.skill_proficiencies).toMatchObject({ arcana: "proficient" });
+    expect(row).not.toHaveProperty("level_choices");
+  });
+});

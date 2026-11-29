@@ -61,6 +61,9 @@
     <p v-else-if="blockedByOriginFeat" class="text-caption text-ink-caution italic text-right">
       {{ originFeatMessage }} Pick another background to continue.
     </p>
+    <p v-else-if="blockedByOriginFeatChoicesNow" class="text-caption text-ink-caution italic text-right">
+      Finish the origin feat's choices above before creating the character.
+    </p>
     <div class="flex items-center justify-between pt-2 border-t border-border">
       <!-- Back / Cancel -->
       <AppButton v-if="wizardStep > firstOpenStep" variant="subtle" size="md" label="← Back" @click="wizardStep--" />
@@ -108,7 +111,7 @@ import CharacterCreateDoneStep from "@/components/player/CharacterCreateDoneStep
 const form = inject(CHARACTER_FORM_KEY)!;
 const {
   router, f, wizardStep, isDmCreate, backRoute, backgroundAsiIncomplete, chosenRuleset, landingCampaign,
-  finished, originFeatMessage, originFeatPending, selectedSpecies, saving, savedMember, firstOpenStep,
+  finished, originFeatMessage, originFeatPending, blockedByOriginFeatChoices, selectedSpecies, saving, savedMember, firstOpenStep,
   createCharacter, classTaken,
 } = form;
 const confirm = useConfirm();
@@ -133,6 +136,9 @@ const blockedByAsiChoice = computed(() => currentStepId.value === "background" &
 // A background whose origin feat is not in this table's books cannot be taken.
 const blockedByOriginFeat = computed(() => currentStepId.value === "background" && originFeatMessage.value !== null);
 
+// A character is saved with its origin feat's choices answered, so the step cannot be left before they are.
+const blockedByOriginFeatChoicesNow = computed(() => currentStepId.value === "background" && blockedByOriginFeatChoices.value);
+
 // A species that leaves its walking speed to the variant has none until one is
 // chosen, the same rule the player species picker applies.
 const speciesNeedsVariant = computed(
@@ -141,7 +147,7 @@ const speciesNeedsVariant = computed(
 
 // Each step says what it needs before Next: an edition the table can take, a name.
 const nextBlocked = computed(() => {
-  if (blockedByAsiChoice.value || blockedByOriginFeat.value) return true;
+  if (blockedByAsiChoice.value || blockedByOriginFeat.value || blockedByOriginFeatChoicesNow.value) return true;
   // Leaving Background saves the character, and the feats it grants must have loaded to be saved with it.
   if (currentStepId.value === "background" && (originFeatPending.value || saving.value)) return true;
   if (currentStepId.value === "edition") {

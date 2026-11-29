@@ -32,6 +32,8 @@ import { reportHandledError } from "@/lib/observability/sentry";
 import { abilityBonusesForChoice, unresolvedOriginFeatMessage } from "@/rules/backgroundAsi";
 import { useAllFeatures } from "@/composables/rules/useFeatures";
 import { classlessStart, scoresAfterBonuses } from "@/composables/party/creationScores";
+import { originFeatSpellInserts, originFeatWrites } from "@/composables/party/creationOriginFeat";
+import { useCreationOriginFeat } from "@/composables/party/useCreationOriginFeat";
 import { jackOfAllTrades, passiveScore, skillCheckBonus, type JackOfAllTrades, type JackOfAllTradesClassRow, type SkillCheckSource } from "@/rules/skillCheck";
 import type { RulesetKey } from "@/types/ruleset.types";
 import {
@@ -503,8 +505,15 @@ export function useCharacterCreationForm() {
       : {},
   }));
 
+  // The origin feat's own choices, asked on the Background step and written by the classless save.
+  const originFeatChoices = useCreationOriginFeat({ f, finalScores });
+
   /** A background's origin feat resolves only once the feats have loaded; saving before then would make the character without it. */
   const originFeatPending = computed(() => originFeat.value !== null && allFeatures.value === undefined);
+  /** The origin feat's choices are still loading or unanswered: a character cannot be saved without them. */
+  const blockedByOriginFeatChoices = computed(() =>
+    !isEditMode.value && originFeat.value !== null
+      && (originFeatChoices.isLoading.value || !originFeatChoices.complete.value));
   let serverDraft: CharacterEditDraft | null = null;
 
   function resetSlotsToDefault() {
@@ -721,7 +730,7 @@ export function useCharacterCreationForm() {
   async function createCharacter(): Promise<boolean> {
     if (isEditMode.value || saving.value) return false;
     if (savedMember.value) return true;
-    if (!f.name.trim()) return false;
+    if (!f.name.trim() || blockedByOriginFeatChoices.value) return false;
     saving.value = true;
 
     // Creating folds species/background bonuses and derived stats into `f` before the insert. The form is the Done
@@ -741,7 +750,20 @@ export function useCharacterCreationForm() {
       const ruleset = chosenRuleset.value;
       if (!ruleset) throw new Error("Choose an edition before creating the character.");
 
-      const { unspent_levels, ...start } = classlessStart({ scores: finalScores.value, speed: derivedSpeed.value });
+      // The origin feat comes with the character: its answers and grants are applied here, never by a level.
+      const origin = originFeatWrites({
+        classChoices: f.class_choices,
+        skills: f.skill_proficiencies,
+        masteries: f.weapon_masteries,
+        tools: f.tool_proficiencies,
+        languages: f.languages,
+        scores: finalScores.value,
+        picks: originFeatChoices.resolved.value,
+        featureGrants: originFeatChoices.featureGrants.value,
+        featureSpells: originFeatChoices.featureSpells.value,
+        classResources: originFeatChoices.classResources.value,
+      });
+      const { unspent_levels, ...start } = classlessStart({ scores: origin.scores, speed: derivedSpeed.value });
       Object.assign(f, start);
 
       const basePayload = buildCharacterPayload({
@@ -751,6 +773,13 @@ export function useCharacterCreationForm() {
       });
       const created = await create({
         ...basePayload,
+        // The feat's effects are columns of the character, never a level's record: the form itself stays as typed.
+        class_choices: origin.class_choices,
+        skill_proficiencies: origin.skill_proficiencies,
+        tool_proficiencies: origin.tool_proficiencies,
+        languages: origin.languages,
+        weapon_masteries: origin.weapon_masteries,
+        class_resources: origin.class_resources,
         unspent_levels,
         ruleset,
         ...resolveCharacterPlacement({
@@ -760,6 +789,12 @@ export function useCharacterCreationForm() {
         }),
       });
       try {
+        if (origin.spellRows.length > 0) {
+          const { error: spellError } = await supabase
+            .from("character_spells")
+            .insert(originFeatSpellInserts(created.id, origin.spellRows), { defaultToNull: false });
+          if (spellError) throw spellError;
+        }
         if (selectedSpecies.value) {
           await applySpeciesSpellGrants(created.id, selectedSpecies.value, 1, f.subrace || null);
         }
@@ -937,6 +972,8 @@ export function useCharacterCreationForm() {
     originFeat, originFeatMessage,
     // the background's origin feat has not loaded yet: the character cannot be saved
     originFeatPending, finalScores,
+    // the origin feat's own choices (Skilled's skills, Magic Initiate's spells), asked on the Background step
+    originFeatChoices, blockedByOriginFeatChoices,
     // methods
     formLevel, displayLevel,
     mod, setSkillProf, skillBonus, toggleSave, saveBonus,

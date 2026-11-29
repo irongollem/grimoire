@@ -86,6 +86,24 @@
         </p>
       </BackgroundOriginFeatBadge>
 
+      <!-- The origin feat's own choices (Skilled's skills, Magic Initiate's spells), asked as a level-up asks a feat's -->
+      <template v-if="is2024 && originFeat">
+        <p v-if="originFeatChoices.isLoading.value" class="text-body text-muted-foreground italic">
+          Reading your origin feat…
+        </p>
+        <LevelUpChoices
+          v-model:values="originFeatChoices.values.value"
+          v-model:swaps="originFeatChoices.swapPicks.value"
+          v-model:complete="originFeatChoices.complete.value"
+          :due="originFeatChoices.due.value"
+          :swap-offers="[]"
+          :context="originFeatChoices.optionContext.value"
+          :feats-by-id="originFeatChoices.featuresById.value"
+          :feats-allowed="originFeatChoices.featsAllowed.value"
+          :spell-variant-for="originFeatChoices.spellVariantFor"
+        />
+      </template>
+
       <!-- Starting equipment preview -->
       <div v-if="selectedBg?.equipment" class="rounded-lg border border-primary/20 bg-primary/3 p-3 space-y-1">
         <p class="text-label-lg font-semibold text-primary/80">STARTING EQUIPMENT</p>
@@ -239,6 +257,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import BackgroundAsiPicker from "@/components/backgrounds/BackgroundAsiPicker.vue";
+import LevelUpChoices from "@/components/features/LevelUpChoices.vue";
 import BackgroundOriginFeatBadge from "@/components/backgrounds/BackgroundOriginFeatBadge.vue";
 import { IconCheck } from "@/lib/icons";
 import { useAllDeities } from "@/composables/deities/useDeities";
@@ -249,7 +268,7 @@ import { placeholderUrl } from "@/lib/placeholderFocalPoints";
 const { form } = defineProps<{ form: CharacterCreationForm }>();
 const { lowArt } = useLowArt();
 
-const { f, allBackgrounds, selectedBg, onBackgroundSelect, backgroundAsiChoice, originFeat } = form;
+const { f, allBackgrounds, selectedBg, onBackgroundSelect, backgroundAsiChoice, originFeat, originFeatChoices } = form;
 const { is2024 } = useRuleset();
 const { labelFor } = useSourceTitles();
 function bgSourceLabel(bg: Background): string | null {

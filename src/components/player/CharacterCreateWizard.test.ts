@@ -27,7 +27,7 @@ function harness(over: Record<string, unknown> = {}) {
     wizardStep: ref(0),
     isDmCreate: ref(false), backRoute: "/play/character",
     backgroundAsiIncomplete: ref(false), chosenRuleset: ref("2024"), landingCampaign: ref(null),
-    finished: ref(false), originFeatMessage: ref(null), originFeatPending: ref(false),
+    finished: ref(false), originFeatMessage: ref(null), originFeatPending: ref(false), blockedByOriginFeatChoices: ref(false),
     selectedSpecies: ref(null), saving: ref(false), savedMember: ref(null), firstOpenStep: ref(0),
     createCharacter: vi.fn(async () => true),
     classTaken: vi.fn(async () => undefined),
@@ -51,6 +51,15 @@ describe("character creation spends level 1 through the level-up wizard", () => 
     await flushPromises();
     expect(form.createCharacter).toHaveBeenCalledOnce();
     expect(form.wizardStep.value).toBe(4);
+  });
+
+  it("does not save the character while its origin feat's choices are unanswered", async () => {
+    const { form, wrapper } = harness({ blockedByOriginFeatChoices: ref(true) });
+    form.wizardStep.value = 3;
+    await flushPromises();
+    expect(button(wrapper, "Create character")!.attributes("disabled")).toBeDefined();
+    await button(wrapper, "Create character")!.trigger("click");
+    expect(form.createCharacter).not.toHaveBeenCalled();
   });
 
   it("stays on Background when the character could not be saved, so nothing is asked of a character that is not there", async () => {
