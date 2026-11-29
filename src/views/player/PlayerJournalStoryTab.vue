@@ -61,11 +61,19 @@ const lastVisit = ref<{ entryId: string; at: Date | null; unread: boolean } | nu
 watch(
   [backstory, unread, isFetched],
   ([story, rows, fetched]) => {
-    if (!story || !fetched || lastVisit.value !== null) return;
-    // No row: nothing new since the last visit, so no passage is marked. A row's `read_at` is that last visit (null: never).
-    const row = rows?.find((r) => r.kind === "canon_backstory" && r.entity_id === story.entry.id);
-    lastVisit.value = row === undefined ? { entryId: story.entry.id, at: null, unread: false } : { entryId: story.entry.id, at: row.read_at === null ? null : new Date(row.read_at), unread: true };
-    if (row !== undefined) markRead({ entityType: "canon_backstory", entityId: story.entry.id });
+    if (!story || !fetched) return;
+    const entryId = story.entry.id;
+    const prev = lastVisit.value?.entryId === entryId ? lastVisit.value : null;
+    // No row: nothing new since the last visit, so no passage is marked. A row appearing later, while the tab is open, is a passage told since.
+    const row = rows?.find((r) => r.kind === "canon_backstory" && r.entity_id === entryId);
+    if (row === undefined) {
+      if (prev === null) lastVisit.value = { entryId, at: null, unread: false };
+      return;
+    }
+    // A row's `read_at` is the last visit (null: never). Once this tab has held a visit time it keeps it: a later row's `read_at` is the read this tab made itself.
+    const at = prev?.at ?? (row.read_at === null ? null : new Date(row.read_at));
+    lastVisit.value = { entryId, at, unread: true };
+    markRead({ entityType: "canon_backstory", entityId: entryId });
   },
   { immediate: true },
 );

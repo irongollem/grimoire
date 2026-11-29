@@ -168,7 +168,7 @@
  * The unread row carries when the player last opened the entry; that time is held while the entry is open, so the
  * passages told since can be marked New even though opening it marks it read and takes the row away.
  */
-import { computed, onBeforeUnmount, ref } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import TagChips from "@/components/common/TagChips.vue";
 import AiGeneratedBadge from "@/components/common/ai/AiGeneratedBadge.vue";
 import NoteReading from "@/components/notes/NoteReading.vue";
@@ -275,6 +275,17 @@ const openId = ref<string | null>(null);
 const visits = ref(new Map<string, Date | null>());
 const visitBefore = (entryId: string) => visits.value.get(entryId) ?? null;
 
+/** The visit time of an open entry, from its unread row, and the entry marked read: held, because marking removes the row. */
+function noteVisit(id: string) {
+  const row = unread.value?.find((r) => r.kind === "canon_lore" && r.entity_id === id);
+  // Once a visit time is held the read this tab made itself must not replace it; a null one (never read, or no row) takes the row's.
+  const held = visits.value.get(id) ?? null;
+  const rowRead = row?.read_at ?? null;
+  visits.value.set(id, held ?? (rowRead === null ? null : new Date(rowRead)));
+  markRead({ entityType: "canon_lore", entityId: id });
+  return row !== undefined;
+}
+
 function toggle(item: PlayerLore) {
   const id = item.entry.id;
   if (openId.value === id) {
@@ -282,11 +293,19 @@ function toggle(item: PlayerLore) {
     return;
   }
   openId.value = id;
-  // Held before marking read removes the row; no row, or a row for an entry never opened, marks no passage.
-  const lastRead = unread.value?.find((r) => r.kind === "canon_lore" && r.entity_id === id)?.read_at ?? null;
-  visits.value.set(id, lastRead === null ? null : new Date(lastRead));
-  markRead({ entityType: "canon_lore", entityId: id });
+  visits.value.delete(id); // a fresh opening is judged from its own unread row
+  noteVisit(id);
 }
+
+// A passage told while an entry is open lights its row again: it is marked New and read, not left lit until the tab remounts.
+watch(
+  unread,
+  (rows) => {
+    const id = openId.value;
+    if (id === null || readOnly.value) return;
+    if (rows?.some((r) => r.kind === "canon_lore" && r.entity_id === id)) noteVisit(id);
+  },
+);
 
 const kindLabel = (item: PlayerLore) => (item.entry.lore_kind ? item.entry.lore_kind.charAt(0).toUpperCase() + item.entry.lore_kind.slice(1) : "Lore");
 /** The lore's date in the world, in the campaign's calendar, the way the DM's lore shows it; empty when it has none. */

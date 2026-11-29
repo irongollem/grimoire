@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ref } from "vue";
-import { flushPromises, mount } from "@vue/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { computed, ref } from "vue";
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import type { PlayerCanonEntry, PlayerLore, PlayerLorePassage, PlayerWorld } from "@/composables/canon/usePlayerCanon";
 
@@ -26,8 +26,10 @@ vi.mock("@/composables/canon/usePlayerCanon", async (orig) => {
     usePlayerCanon: () => ({ world: ref(state.world), isLoading: ref(false), error: ref(null) }),
   };
 });
+/** Bumped after `state.unread` changes, so a mounted tab sees the unread set move. */
+const unreadTick = ref(0);
 vi.mock("@/composables/player/useMyUnread", () => ({
-  useMyUnread: () => ({ data: { get value() { return state.unread; } } }),
+  useMyUnread: () => ({ data: computed(() => (unreadTick.value, state.unread)) }),
   useIsUnread: (kind: string) => (id: string) => state.unread.some((r) => r.kind === kind && r.entity_id === id),
 }));
 vi.mock("@/composables/player/useReadItems", () => ({
@@ -60,6 +62,8 @@ vi.mock("@/components/common/richtext/RichTextViewer.vue", () => ({
 }));
 
 import PlayerJournalWorldTab from "./PlayerJournalWorldTab.vue";
+
+enableAutoUnmount(afterEach);
 
 const truth = (id: string, title: string, knowledge: "all" | "some"): PlayerCanonEntry => ({
   id, part: "truth", premise_kind: null, knowledge, title, body: null, sort_order: 0, image_url: null,
@@ -134,6 +138,27 @@ describe("PlayerJournalWorldTab", () => {
     await flushPromises();
     expect(w.find("[data-testid='passage-p1']").find("[data-testid='passage-new']").exists()).toBe(false);
     expect(w.find("[data-testid='passage-p2']").find("[data-testid='passage-new']").exists()).toBe(true);
+  });
+
+  // Bug caught: the last-read time was read once at toggle time, so a passage told while the entry was open never got New and the entry stayed unread.
+  it("marks a passage told while the entry is open New, keeps the earlier visit time, and marks the entry read again", async () => {
+    state.unread = [{ kind: "canon_lore", entity_id: "l1", read_at: "2026-11-05T00:00:00Z" }];
+    state.world = world({ lore: [lore([passage("p1", "What everyone says", "2026-11-02T00:00:00Z"), passage("p2", "Told later", "2026-11-09T00:00:00Z")])] });
+    const w = mount(PlayerJournalWorldTab);
+    await w.find("button").trigger("click");
+    state.unread = []; // the server drops the row once this tab's read lands
+    unreadTick.value++;
+    await flushPromises();
+    expect(state.marked).toHaveLength(1);
+    // A passage told after the open: the row is back, its read_at is this tab's own read.
+    state.unread = [{ kind: "canon_lore", entity_id: "l1", read_at: "2026-11-10T00:00:00Z" }];
+    state.world = world({ lore: [lore([passage("p1", "What everyone says", "2026-11-02T00:00:00Z"), passage("p2", "Told later", "2026-11-09T00:00:00Z"), passage("p3", "Told while open", "2026-11-11T00:00:00Z")])] });
+    unreadTick.value++;
+    await flushPromises();
+    expect(state.marked).toHaveLength(2);
+    // p2 stays New too: the visit time held is the one from before this tab's own read, not the read it made.
+    expect(w.find("[data-testid='passage-p2']").find("[data-testid='passage-new']").exists()).toBe(true);
+    expect(w.find("[data-testid='passage-p1']").find("[data-testid='passage-new']").exists()).toBe(false);
   });
 
   const note = (id: string, over: Record<string, unknown>) => ({

@@ -10,7 +10,7 @@ import { useAuthStore } from "@/stores/auth";
 export const QUEST_LOG_STATUSES: readonly string[] = ["active", "completed", "failed"];
 
 export interface UnreadItem {
-  kind: "quest" | "puzzle" | "handout" | "note" | "lore" | "chronicle" | "story" | "npc" | "location";
+  kind: "quest" | "puzzle" | "handout" | "note" | "lore" | "truth" | "chronicle" | "story" | "npc" | "location";
   id: string;
   title: string;
   updatedAt: string;
@@ -38,7 +38,7 @@ export function collectUnreadItems(src: UnreadSources): UnreadItem[] {
       case "canon_backstory":
         return [{ kind: "story", id: d.entity_id, title: "Your story", updatedAt: d.revealed_at, to: { name: "play-journal", query: { tab: "story" } } }];
       case "canon_told":
-        return []; // a told truth or revealed secret lights The World, and the Hearth lists none
+        return [{ kind: "truth", id: d.entity_id, title: d.title ?? "A truth", updatedAt: d.revealed_at, to: { name: "play-journal", query: { tab: "world" } } }];
       case "npc":
         return [{ kind: "npc", id: d.entity_id, title: "Someone new", updatedAt: d.revealed_at, to: { name: "play-party", query: { npc: d.entity_id } } }];
       case "location":

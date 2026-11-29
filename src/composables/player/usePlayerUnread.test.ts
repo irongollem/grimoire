@@ -196,15 +196,16 @@ describe("unread items", () => {
     ];
     state.unread.push(row("notice_board", "nb1", "2026-10-05", "The Rusty Flagon's board"), row("canon_lore", "l1", "2026-10-06", "The Fall of the Bakers' Guild"), row("canon_backstory", "b1", "2026-10-08"), row("canon_told", "t1", "2026-10-09", "A told truth"));
     const { items, sections } = usePlayerUnread();
-    expect(items.value.map((i) => i.id)).toEqual(["b1", "c1", "l1", "h1", "p1", "q1", "n1"]);
-    // canon_told lists no Hearth item (parity with before); the lore item carries its entry's title.
-    expect(items.value[0]).toMatchObject({ kind: "story", title: "Your story", to: { name: "play-journal", query: { tab: "story" } } });
-    expect(items.value[2]).toMatchObject({ kind: "lore", title: "The Fall of the Bakers' Guild", to: { name: "play-journal", query: { tab: "world" } } });
-    expect(items.value[1]).toMatchObject({ kind: "chronicle", to: { name: "play-journal", query: { tab: "world" } } });
-    expect(items.value[3].to).toEqual({ name: "play-handout", params: { id: "h1" } });
-    expect(items.value[5]).toMatchObject({ title: "Quest", to: { name: "play-quest-detail", params: { id: "q1" } } });
-    expect(items.value[4].to).toEqual({ name: "play-journal", query: { tab: "puzzles" } });
-    expect(items.value[6]).toMatchObject({ kind: "note", to: { name: "play-journal", query: { tab: "dm-notes" } } });
+    expect(items.value.map((i) => i.id)).toEqual(["t1", "b1", "c1", "l1", "h1", "p1", "q1", "n1"]);
+    // Bug caught: the World dot lit for a told truth while the Hearth list had no row for it. The lore item carries its entry's title.
+    expect(items.value[0]).toMatchObject({ kind: "truth", title: "A told truth", to: { name: "play-journal", query: { tab: "world" } } });
+    expect(items.value[1]).toMatchObject({ kind: "story", title: "Your story", to: { name: "play-journal", query: { tab: "story" } } });
+    expect(items.value[3]).toMatchObject({ kind: "lore", title: "The Fall of the Bakers' Guild", to: { name: "play-journal", query: { tab: "world" } } });
+    expect(items.value[2]).toMatchObject({ kind: "chronicle", to: { name: "play-journal", query: { tab: "world" } } });
+    expect(items.value[4].to).toEqual({ name: "play-handout", params: { id: "h1" } });
+    expect(items.value[6]).toMatchObject({ title: "Quest", to: { name: "play-quest-detail", params: { id: "q1" } } });
+    expect(items.value[5].to).toEqual({ name: "play-journal", query: { tab: "puzzles" } });
+    expect(items.value[7]).toMatchObject({ kind: "note", to: { name: "play-journal", query: { tab: "dm-notes" } } });
     expect(Object.values(sections.value).every(Boolean)).toBe(true);
   });
 
