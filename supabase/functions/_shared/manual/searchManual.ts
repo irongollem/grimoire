@@ -86,6 +86,42 @@ function sectionsOf(body: string): string[] {
   return parts.filter((s) => s.trim() !== "");
 }
 
+/**
+ * A section too long to give whole, cut to `room` by its paragraphs: the heading, then the paragraphs that hold the
+ * query's words (best first when choosing, the section's own order when printing), with "..." where text was left
+ * out. Cutting such a section from its start loses whatever it says near its end: the NPC page's Tabs section runs
+ * to 7,700 characters with Voice last, so every question about an NPC's voice came back without the answer.
+ */
+function cutToTerms(text: string, terms: readonly string[], room: number): string {
+  const [heading, ...paragraphs] = text.split(/\n{2,}/);
+  const scored = paragraphs.map((para, index) => {
+    const words = termsOf(para);
+    let score = 0;
+    for (const t of terms) score += Math.min(countMatches(t, words), 3);
+    return { para, index, score };
+  });
+  const kept = new Set<number>();
+  let used = heading.length;
+  for (const p of [...scored].sort((a, b) => b.score - a.score || a.index - b.index)) {
+    if (p.score === 0) break;
+    if (used + p.para.length + 2 > room) continue;
+    kept.add(p.index);
+    used += p.para.length + 2;
+  }
+  // Nothing in it names the query (the page matched elsewhere): its opening is the best there is.
+  if (kept.size === 0) return `${text.slice(0, room).trimEnd()} ...`;
+  const out = [heading];
+  let last = -1;
+  for (const p of scored) {
+    if (!kept.has(p.index)) continue;
+    if (p.index !== last + 1) out.push("...");
+    out.push(p.para);
+    last = p.index;
+  }
+  if (last !== scored.length - 1) out.push("...");
+  return out.join("\n\n");
+}
+
 /** The page's text, cut to `max`: the intro first, then the sections that hold the terms, kept in the page's own order. */
 export function excerptOf(body: string, terms: readonly string[], max = MANUAL_TEXT_MAX): string {
   if (body.length <= max) return body;
@@ -103,7 +139,7 @@ export function excerptOf(body: string, terms: readonly string[], max = MANUAL_T
   const take = (index: number, text: string, limit: number) => {
     const room = Math.min(limit, max - used);
     if (room < 200) return;
-    const piece = text.length <= room ? text : `${text.slice(0, room).trimEnd()} ...`;
+    const piece = text.length <= room ? text : cutToTerms(text, terms, room);
     chosen.set(index, piece);
     used += piece.length + 2;
   };
