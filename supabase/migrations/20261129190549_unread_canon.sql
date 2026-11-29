@@ -76,7 +76,8 @@ on conflict do nothing;
 -- ── 3. The server keeps the moment ───────────────────────────────────────────
 -- A client's clock, or a second save, must not move when something was told: the first moment is the one kept.
 -- null -> set is stamped now(); set -> a different set value is put back; set -> null passes (Hide / take back).
--- Inserts are left alone: a restore, a demo copy and the dev scripts carry historical times.
+-- Only a signed-in client's write is held to it. A server write (a data fix, a demo copy, a migration, the dev
+-- scripts) has no signed-in user and sets the time it means, as inserts always may.
 create function private.keep_moment_server_side()
 returns trigger
 language plpgsql
@@ -87,7 +88,7 @@ declare
   v_old timestamptz := (to_jsonb(old) ->> v_col)::timestamptz;
   v_new timestamptz := (to_jsonb(new) ->> v_col)::timestamptz;
 begin
-  if v_new is null or v_new is not distinct from v_old then
+  if (select auth.uid()) is null or v_new is null or v_new is not distinct from v_old then
     return new;
   end if;
   new := jsonb_populate_record(new, jsonb_build_object(v_col, coalesce(v_old, now())));
@@ -184,8 +185,9 @@ as $$
     from public.party_members pm
    cross join (select coalesce(current_setting('grimoire.party_join', true), '') = 'on' as joining) j
     left join lateral (
+      -- Read only for a joining character (a one-time filter, so an ordinary share never scans the log).
       select r.revealed_at, r.session_id from public.reveals r
-       where r.campaign_id = p_campaign_id
+       where j.joining and r.campaign_id = p_campaign_id
          and r.npc_id is not distinct from p_npc_id
          and r.location_id is not distinct from p_location_id
          and r.document_id is not distinct from p_document_id
@@ -281,6 +283,9 @@ create trigger canon_lore_passages_record_reveals_update
   execute function private.record_passage_reveals();
 
 -- A later `known_to` link names a character or a faction: whoever now sees the truth through it learns it now.
+-- Once per statement and entry, not per link row: telling a truth to several characters or factions writes several
+-- links in one statement, and each entry's audience is worked out once. An update counts only where the link's
+-- target or type changed (a statement trigger cannot take a column list beside its transition tables).
 create function private.record_canon_known_reveals()
 returns trigger
 language plpgsql
@@ -288,18 +293,31 @@ security definer
 set search_path = ''
 as $$
 begin
-  if new.type = 'known_to' and new.from_canon_entry_id is not null then
-    perform private.log_canon_entry_reveals(new.from_canon_entry_id);
+  if tg_op = 'INSERT' then
+    perform private.log_canon_entry_reveals(e.id)
+       from (select distinct n.from_canon_entry_id as id from changed n
+              where n.type = 'known_to' and n.from_canon_entry_id is not null) e;
+  else
+    perform private.log_canon_entry_reveals(e.id)
+       from (select distinct n.from_canon_entry_id as id
+               from changed n join left_rows o on o.id = n.id
+              where n.type = 'known_to' and n.from_canon_entry_id is not null
+                and (o.to_party_member_id, o.to_faction_id, o.type)
+                    is distinct from (n.to_party_member_id, n.to_faction_id, n.type)) e;
   end if;
   return null;
 end;
 $$;
 revoke execute on function private.record_canon_known_reveals() from public, anon, authenticated;
 
-create trigger world_links_record_canon_reveals
-  after insert or update of to_party_member_id, to_faction_id, type on public.world_links
-  for each row when (new.type = 'known_to' and new.from_canon_entry_id is not null)
-  execute function private.record_canon_known_reveals();
+create trigger world_links_record_canon_reveals_insert
+  after insert on public.world_links
+  referencing new table as changed
+  for each statement execute function private.record_canon_known_reveals();
+create trigger world_links_record_canon_reveals_update
+  after update on public.world_links
+  referencing old table as left_rows new table as changed
+  for each statement execute function private.record_canon_known_reveals();
 
 -- A character who joins a faction inherits the truths it knows: approximate, so never news.
 create function private.record_faction_join_reveals()

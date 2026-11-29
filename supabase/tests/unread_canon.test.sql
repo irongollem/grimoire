@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(37);
+select plan(41);
 
 -- "New for you" for the canon (#1292 PR 4e). A truth, a secret, a lore entry and a passage are news to a character
 -- when the DM newly tells them; never when it is edited, hidden and shown again, inherited by a late joiner or a new
@@ -119,6 +119,13 @@ update public.canon_entries set revealed_at = '2099-01-01T00:00:00Z' where id = 
 -- Bug caught: a second write moving the moment a thing was told, or a client choosing it.
 select is((select revealed_at from public.canon_entries where id = pg_temp.u(301)), '2026-11-01T00:00:00Z'::timestamptz,
   'a second write cannot move when it was told');
+-- A server write (a data fix, a demo copy) has no signed-in user and sets the time it means.
+select set_config('request.jwt.claims', '{}', true);
+update public.canon_entries set revealed_at = '2026-10-01T00:00:00Z' where id = pg_temp.u(301);
+-- Bug caught: the trigger silently putting back a maintainer's correction, so the fix looks applied and is not.
+select is((select revealed_at from public.canon_entries where id = pg_temp.u(301)), '2026-10-01T00:00:00Z'::timestamptz,
+  'a server write may set when it was told');
+select pg_temp.as_user(1);
 
 -- ── Tell more: only the newly named character is told ────────────────────────
 insert into public.world_links (user_id, campaign_id, from_kind, from_canon_entry_id, to_kind, to_party_member_id, type)
@@ -269,6 +276,26 @@ select is((select approximate and revealed_at = (select r2.revealed_at from publ
 update public.canon_entries set sort_order = sort_order + 1 where id in (pg_temp.u(301), pg_temp.u(308));
 -- Bug caught: an unrelated update to the truth, later, lighting it for a character who inherited it.
 select is(pg_temp.unread(4), '', 'a later unrelated update does not light it for the newcomer');
+
+-- ── Telling several at once ──────────────────────────────────────────────────
+insert into public.canon_entries (id, user_id, campaign_id, part, knowledge, title, revealed_at) values
+  (pg_temp.u(311), pg_temp.u(1), pg_temp.u(10), 'truth', 'some', 'T6', now());
+-- Bug caught: the link trigger reaching only some rows of a statement that names several characters.
+insert into public.world_links (user_id, campaign_id, from_kind, from_canon_entry_id, to_kind, to_party_member_id, type)
+values (pg_temp.u(1), pg_temp.u(10), 'canon', pg_temp.u(311), 'party_member', pg_temp.u(20), 'known_to'),
+       (pg_temp.u(1), pg_temp.u(10), 'canon', pg_temp.u(311), 'party_member', pg_temp.u(21), 'known_to');
+select is((select count(*)::int from public.reveals where canon_entry_id = pg_temp.u(311)), 2,
+  'one statement naming two characters tells both');
+-- Bug caught: a link retargeted by an update (no insert) never telling the new character.
+update public.world_links set to_party_member_id = pg_temp.u(22)
+ where from_canon_entry_id = pg_temp.u(311) and to_party_member_id = pg_temp.u(21);
+select is((select count(*)::int from public.reveals where canon_entry_id = pg_temp.u(311) and party_member_id = pg_temp.u(22)), 1,
+  'a link moved to another character tells that character');
+-- An update that leaves the target alone tells no one new.
+delete from public.reveals where canon_entry_id = pg_temp.u(311) and party_member_id = pg_temp.u(20);
+update public.world_links set note = 'they whisper of it' where from_canon_entry_id = pg_temp.u(311);
+select is((select count(*)::int from public.reveals where canon_entry_id = pg_temp.u(311) and party_member_id = pg_temp.u(20)), 0,
+  'an edit that does not change who knows it writes no reveal');
 
 select * from finish();
 rollback;
