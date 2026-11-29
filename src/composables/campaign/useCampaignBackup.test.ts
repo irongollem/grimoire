@@ -171,6 +171,16 @@ describe("executeImport restored campaign", () => {
     expect(restored).toMatchObject({ user_id: "restorer", owner_user_id: null, campaign_id: campaign.id });
     expect(restored.id).not.toBe("pm-1");
   });
+
+  // Bug caught: a backup from before #1291 carrying `level`, which the restore would send to a column that no longer
+  // exists (refused), or drop, losing a classless character's level.
+  it("restores an older backup's level as unspent levels, and never writes `level`", async () => {
+    const backup = backupWith({ party_members: [{ ...member, level: 7 }] });
+    await executeImport(backup, "Restored");
+    const restored = inserted.find((i) => i.table === "party_members")!.rows[0];
+    expect(restored).not.toHaveProperty("level");
+    expect(restored.unspent_levels).toBe(7);
+  });
 });
 
 describe("executeImport backstory openings (#1290)", () => {

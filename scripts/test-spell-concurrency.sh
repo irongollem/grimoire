@@ -32,13 +32,13 @@ values ('$spell_test_user', '00000000-0000-0000-0000-000000000000', 'authenticat
   'spell-concurrency@example.invalid', '', '{}'::jsonb, '{}'::jsonb);
 insert into public.campaigns (id, user_id, name, game_system)
 values ('$spell_test_campaign', '$spell_test_user', 'Spell concurrency', 'dnd5e-2024');
-insert into public.party_members (id, user_id, campaign_id, name, ruleset, unspent_levels, cha, proficiency_bonus, spell_slots, class_resources, class_choices)
-values ('$spell_test_member', '$spell_test_user', '$spell_test_campaign', 'Concurrent Sorcerer', '2024', 7, 18, 3,
+insert into public.party_members (id, user_id, campaign_id, name, ruleset, cha, proficiency_bonus, spell_slots, class_resources, class_choices)
+values ('$spell_test_member', '$spell_test_user', '$spell_test_campaign', 'Concurrent Sorcerer', '2024', 18, 3,
   '[{"level":1,"max":1,"used":0,"pool":"spellcasting","recovery":"long"}]'::jsonb,
   '{"sorcery_points":{"current":1,"max":7,"rest":"long"},"innate_sorcery":{"current":2,"max":2,"rest":"long"}}'::jsonb,
   '{"metamagic_options":["Empowered Spell"],"sorcerous_restoration_available":true}'::jsonb);
--- The class is a row pinned to the official definition; party_members.class is
--- a mirror the database maintains from it, never written here.
+-- The class is a row pinned to the official definition; it is also the character's
+-- level (7), so nothing on party_members says so.
 insert into public.character_classes (id, party_member_id, class_name, class_definition_id, class_definition_kind, levels, is_primary)
 values ('$spell_test_class', '$spell_test_member', 'Sorcerer',
   (select id from public.system_classes where ruleset = '2024' and class_name = 'Sorcerer'), 'system', 7, true);

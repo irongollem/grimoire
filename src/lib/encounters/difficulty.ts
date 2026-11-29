@@ -97,8 +97,8 @@ export function encounterDifficulty(source: DifficultySource, lookups: Difficult
 
 /**
  * Lookups over the rows a surface already has loaded. A member's level is the
- * sum of their classes when they have any (multiclassing), else the level on
- * the member row itself.
+ * levels they have spent on classes (the sum of their class rows), at least 1:
+ * a level not yet given to a class adds nothing in a fight.
  */
 export function difficultyLookups(rows: {
   monsters: readonly Monster[];
@@ -129,10 +129,8 @@ export function difficultyLookups(rows: {
     memberLevel: (id) => {
       const member = members.get(id);
       if (!member) return null;
-      const classes = classesByMember.get(id);
-      // Levels spent: what a character can do in a fight. A classless one, or one whose rows have not loaded, counts
-      // at its level.
-      return classes && classes.length > 0 ? levelsSpent(classes) : member.level;
+      // Levels spent, at least 1: what a character can do in a fight, whatever it holds unspent.
+      return Math.max(1, levelsSpent(classesByMember.get(id)));
     },
     companionCr: (id) => {
       const companion = companions.get(id);

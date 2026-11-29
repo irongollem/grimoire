@@ -12,7 +12,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(18);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data) values
   ('91291000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
@@ -91,6 +91,19 @@ select throws_ok($$
   select public.apply_level_up('91291000-0000-4000-8000-0000000000e3', '{}'::jsonb,
     jsonb_build_object('op', 'update', 'id', '91291000-0000-4000-8000-0000000000a3', 'levels', 21))
 $$, 'P0001', 'apply_level_up: a character cannot pass level 20', 'a level-20 character holding nothing cannot level up');
+
+-- ── Nothing passes level 20 ─────────────────────────────────────────────────
+-- The owner may write unspent_levels directly (level at will), but not past 20 in total. The cap is checked at
+-- commit; immediate here so the test sees it.
+set constraints all immediate;
+-- Bug caught: Fighter 20 holding unspent levels on top, a level-21-plus character the old 1..20 column refused.
+select throws_ok($$
+  update public.party_members set unspent_levels = 1 where id = '91291000-0000-4000-8000-0000000000e3'
+$$, '23514', null, 'a level-20 character cannot be given an unspent level');
+select lives_ok($$
+  update public.party_members set unspent_levels = 3 where id = '91291000-0000-4000-8000-0000000000e2'
+$$, 'a classless level 2 may hold up to 20');
+set constraints all deferred;
 
 -- ── De-level ─────────────────────────────────────────────────────────────────
 select lives_ok($$

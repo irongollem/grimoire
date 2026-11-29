@@ -358,7 +358,8 @@ begin
     raise exception 'Not authenticated';
   end if;
 
-  select * into v_review from public.character_content_reviews where id = p_review_id for update;
+  -- Authorized on an unlocked read and locked after, so a caller who may not act holds no lock on another's row.
+  select * into v_review from public.character_content_reviews where id = p_review_id;
   if not found then
     raise exception 'Nothing is waiting under that id';
   end if;
@@ -371,6 +372,10 @@ begin
     false
   ) then
     raise exception 'Not authorized' using errcode = '42501';
+  end if;
+  select * into v_review from public.character_content_reviews where id = p_review_id for update;
+  if not found then
+    raise exception 'Nothing is waiting under that id';
   end if;
 
   v_a := private.assess_content(v_review.kind, v_review.ref, v_review.campaign_id, v_pm.owner_user_id);
@@ -561,3 +566,47 @@ begin
    where memorial_id = v_id;
 end;
 $function$;
+
+-- ── 7. No character passes level 20 ──────────────────────────────────────────
+-- `party_members.level` carried a 1..20 check; the derived level needs its own, and the sum spans two tables, so a
+-- constraint trigger on each checks it at commit. Only the ceiling: a character is inserted before its first class
+-- row in a separate request, so a moment at level 0 is legal. Deferred, so an RPC that moves a level from one table
+-- to the other is judged on where it ends.
+create function private.guard_level_cap()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_pm uuid;
+  v_level integer;
+begin
+  -- Two statements, not a CASE: PL/pgSQL resolves every field a CASE names, and a party_members row has no
+  -- party_member_id.
+  if tg_table_name = 'party_members' then
+    v_pm := new.id;
+  else
+    v_pm := new.party_member_id;
+  end if;
+  select pm.unspent_levels + coalesce((select sum(cc.levels) from public.character_classes cc where cc.party_member_id = pm.id), 0)
+    into v_level
+    from public.party_members pm where pm.id = v_pm;
+  if v_level > 20 then
+    raise exception 'A character cannot pass level 20 (this one would be level %)', v_level using errcode = '23514';
+  end if;
+  return null;
+end;
+$$;
+
+revoke execute on function private.guard_level_cap() from public, anon, authenticated;
+
+create constraint trigger party_members_level_cap
+  after insert or update of unspent_levels on public.party_members
+  deferrable initially deferred
+  for each row execute procedure private.guard_level_cap();
+
+create constraint trigger character_classes_level_cap
+  after insert or update of levels, party_member_id on public.character_classes
+  deferrable initially deferred
+  for each row execute procedure private.guard_level_cap();
