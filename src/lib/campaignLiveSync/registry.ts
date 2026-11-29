@@ -176,13 +176,14 @@ const SYNC_TABLE_OVERRIDES: Readonly<Record<string, readonly string[]>> = {
   // does not cover, so it refreshes the players' projection as well.
   notes: ["notes", PLAYER_NOTES_KEY, CAMPAIGN_SECRETS_KEY],
   factions: ["factions", PLAYER_FACTIONS_KEY, CAMPAIGN_SECRETS_KEY, CONNECTIONS_KEY],
-  locations: ["locations", CAMPAIGN_SECRETS_KEY, CONNECTIONS_KEY],
+  // REVEALS_KEY: an unshare takes a place off the player's unread set.
+  locations: ["locations", CAMPAIGN_SECRETS_KEY, CONNECTIONS_KEY, REVEALS_KEY],
   // A recipe card names and pictures its items through get_craftable_output_items.
   items: ["items", CAMPAIGN_SECRETS_KEY, "craftable-output-items", CONNECTIONS_KEY],
   // A deity is a node of the web: a rename or a new portrait reaches every sheet that names it.
   deities: ["deities", CONNECTIONS_KEY],
   puzzle_rooms: ["puzzle_rooms", CAMPAIGN_SECRETS_KEY],
-  npcs: ["npcs", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, CONNECTIONS_KEY],
+  npcs: ["npcs", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, CONNECTIONS_KEY, REVEALS_KEY],
   // get_connections (#1084) reads these as ties: a quest's giver and place, an NPC's pack. A rename also
   // reaches every sheet that names the other end.
   // A level milestone shows each quest it waits on as done or not (#1021 row 27).
@@ -375,7 +376,7 @@ export const SIGNAL_SOURCE_ENTRIES: ReadonlyArray<readonly [string, readonly str
   // It refreshes the DM's `npcs` root as well: a co-DM's or a second device's
   // edit rings it and must reach this tab.
   // PLAYER_KIN_KEY: a player sees a kin link only between people they can see (#1083), so a reveal changes it.
-  ["npcs_player", ["npcs", PLAYER_NPCS_KEY, PLAYER_KIN_KEY]],
+  ["npcs_player", ["npcs", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, REVEALS_KEY]],
   // Same shape for notes and factions (secret blocks, #932): players can no
   // longer select either table, because a raw row would carry the DM-only
   // passages. They read `get_player_visible_notes` / `_factions`, which strip
@@ -394,7 +395,7 @@ export const SIGNAL_SOURCE_ENTRIES: ReadonlyArray<readonly [string, readonly str
   // player root exists to add.
   // Sharing a place can share its linked NPCs, so the People projection
   // (PLAYER_NPCS_KEY) re-reads too; that is deliberate, not a stray key.
-  ["locations_player", ["locations", PLAYER_NPCS_KEY, PLAYER_KIN_KEY]],
+  ["locations_player", ["locations", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, REVEALS_KEY]],
   ["quests_player", ["quests", LEVEL_MILESTONES_KEY]],
   ["quest_beats_player", [BEATS_KEY]],
   // A level milestone shows each objective it waits on as done or not (#1021 row 27).
@@ -417,7 +418,8 @@ export const SIGNAL_SOURCE_ENTRIES: ReadonlyArray<readonly [string, readonly str
   // (20261004105821) rings only when a document a player holds changes. Only
   // the players' root is refreshed; the DM's own `scriptorium` queries back an
   // open editor and must not be refetched underneath it.
-  ["scriptorium_documents", [PLAYER_HANDOUTS_KEY, SESSION_LEARNED_KEY]],
+  // REVEALS_KEY: unsharing a handout takes it off the unread set.
+  ["scriptorium_documents", [PLAYER_HANDOUTS_KEY, SESSION_LEARNED_KEY, REVEALS_KEY]],
   // "Mentioned in" (#972). The index of @mentions is DM-only and rewritten by
   // a trigger only when a source's set of mentions actually changes
   // (20261004221637), so an autosave that leaves them alone rings nothing.

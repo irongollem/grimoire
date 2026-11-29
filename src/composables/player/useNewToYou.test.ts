@@ -22,7 +22,7 @@ const old = npc("old", "2026-05-01T10:00:00Z");
 describe("useNewToYou", () => {
   it("renders nothing until the read map has loaded", () => {
     const map = ref<Map<string, Date> | undefined>(undefined);
-    const { ready, entries, ledger } = useNewToYou(ref([fresh, old]), map);
+    const { ready, entries, ledger } = useNewToYou(ref([fresh, old]), map, new Set(["fresh"]));
     expect(ready.value).toBe(false);
     expect(entries.value).toEqual([]);
     expect(ledger.value).toEqual([]);
@@ -30,12 +30,14 @@ describe("useNewToYou", () => {
 
   it("puts an unread new person in the strip and keeps them there once turned and read", () => {
     const map = ref<Map<string, Date> | undefined>(new Map());
-    const { entries, ledger, turn } = useNewToYou(ref([fresh, old]), map);
+    const unread = ref(new Set(["fresh"]));
+    const { entries, ledger, turn } = useNewToYou(ref([fresh, old]), map, unread);
     expect(entries.value.map((e) => e.npc.id)).toEqual(["fresh"]);
     expect(ledger.value.map((n) => n.id)).toEqual(["old"]);
 
     turn("fresh");
     map.value = new Map([["fresh", new Date()]]);
+    unread.value = new Set();
 
     expect(entries.value.map((e) => [e.npc.id, e.kind])).toEqual([["fresh", "new"]]);
     expect(ledger.value.map((n) => n.id).sort()).toEqual(["fresh", "old"]);
@@ -54,7 +56,7 @@ describe("an unmasked person", () => {
   } as unknown as PlayerNpc;
 
   it("waits in the strip as unmasked, ahead of being treated as merely new", () => {
-    const { entries } = useNewToYou(ref([masked]), ref(new Map()));
+    const { entries } = useNewToYou(ref([masked]), ref(new Map()), new Set(["spy"]));
     expect(entries.value.map((e) => [e.npc.id, e.kind])).toEqual([["spy", "unmasked"]]);
   });
 

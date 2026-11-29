@@ -447,7 +447,7 @@ The alter-ego system integrates transparently: if the NPC is not yet revealed (`
 
 **New to you** (`NewToYouStrip`, `NewToYouCard`, `useNewToYou`). `classifyPeople` splits the player's NPCs three ways:
 
-- **face down**: shared with them after `NEW_TO_YOU_SINCE` (release day, so nothing a player already had lands face down) and never opened. The card back is a generated image (`public/assets/cards/npc-card-back.webp`, through `artUrl`; source and prompt in `docs/art/npc-card-back.md`) with "Someone new" and where they were met layered into its blank panel.
+- **face down**: in the player's unread set (`get_my_unread`, the same set that lights the People nav dot): revealed to their character, still shared, not inherited, and not opened since. The card back is a generated image (`public/assets/cards/npc-card-back.webp`, through `artUrl`; source and prompt in `docs/art/npc-card-back.md`) with "Someone new" and where they were met layered into its blank panel.
 - **unmasked**: a disguised NPC whose true self was revealed (`unmasked_at`) after this character met them, not opened since. It waits face up as the cover the party knew and turns to the true face, "You knew them as …". The projection hands the cover name and portrait only once the disguise has fallen (migration `20261005220516`).
 - **ledger**: everyone else. People waiting to be turned stay out of the ledger, so it cannot spoil the turn.
 

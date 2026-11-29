@@ -31,6 +31,10 @@ vi.mock("@/composables/npcs/useNpcs", () => ({
 vi.mock("@/composables/npcs/useNpcReveals", () => ({
   useMyNpcRevealMoments: () => ({ data: ref(new Map()), isLoading: ref(false) }),
 }));
+vi.mock("@/composables/player/useMyUnread", () => ({
+  useMyUnread: () => ({ data: ref([]) }),
+  unreadIdsOf: () => new Set<string>(),
+}));
 vi.mock("@/composables/player/useReadItems", () => ({
   useReadItems: () => ({ isNew: () => false, readAt: ref(new Map()), isError: ref(false) }),
   useMarkRead: () => ({ mutate: vi.fn() }),

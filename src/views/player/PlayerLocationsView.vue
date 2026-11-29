@@ -30,7 +30,7 @@
           :key="`fav-${loc.id}`"
           :data-location-id="loc.id"
           :loc="loc"
-          :is-new="isNew(loc.id, loc.updated_at)"
+          :is-new="isNew(loc.id)"
           :is-favourite="true"
           :has-children="hasSharedChildren.has(loc.id)"
           :children-open="childrenOpen.has(loc.id)"
@@ -80,7 +80,7 @@
         :key="entry.loc.id"
         :data-location-id="entry.loc.id"
         :loc="entry.loc"
-        :is-new="isNew(entry.loc.id, entry.loc.updated_at)"
+        :is-new="isNew(entry.loc.id)"
         :is-favourite="favouriteIds.has(entry.loc.id)"
         :has-children="hasSharedChildren.has(entry.loc.id)"
         :children-open="childrenOpen.has(entry.loc.id)"
@@ -154,7 +154,8 @@ import ListSkeleton from "@/components/common/feedback/ListSkeleton.vue";
 import { ref, computed, nextTick, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { IconNavAtlas } from '@/lib/icons';
-import { useReadItems, useMarkRead } from "@/composables/player/useReadItems";
+import { useMarkRead } from "@/composables/player/useReadItems";
+import { useMyUnread, unreadIdsOf } from "@/composables/player/useMyUnread";
 import { useSharedLocations } from "@/composables/locations/useLocations";
 import { usePlayerFavourites } from "@/composables/player/usePlayerFavourites";
 import { usePlayerUiStore } from "@/stores/ui/player";
@@ -193,7 +194,10 @@ interface WatchTarget {
 const { data: locations, isLoading } = useSharedLocations();
 const { todayYear } = storeToRefs(useCampaignStore());
 const { favouriteIds, toggleFavourite } = usePlayerFavourites("location");
-const { isNew } = useReadItems("location");
+// A place is new when it was revealed to this character and not read since (the nav dot's set), never `updated_at`.
+const { data: myUnread } = useMyUnread();
+const newPlaceIds = computed(() => unreadIdsOf(myUnread.value, "location"));
+const isNew = (id: string) => newPlaceIds.value.has(id);
 const { mutate: markRead } = useMarkRead();
 
 const route = useRoute();

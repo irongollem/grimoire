@@ -92,6 +92,7 @@ insert into definer_registry (name, kind, reason) values
   ('get_player_connections', 'refuses', null),
   ('get_player_encounter_state', 'refuses', null),
   ('get_player_npc_memories', 'refuses', null),
+  ('get_my_unread', 'refuses', null),
   ('get_player_notice_boards', 'refuses', null),
   ('get_player_session_state', 'refuses', null),
   ('get_player_sessions', 'refuses', null),

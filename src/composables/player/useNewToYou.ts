@@ -52,12 +52,15 @@ export function toNewToYouItem(entry: NewToYouEntry, place: string | null): NewT
 export function useNewToYou(
   npcs: MaybeRefOrGetter<readonly PlayerNpc[]>,
   readMap: MaybeRefOrGetter<ReadonlyMap<string, Date> | undefined>,
+  /** The people revealed to the player and not read since (`get_my_unread`); undefined while loading. */
+  unread: MaybeRefOrGetter<ReadonlySet<string> | undefined>,
 ) {
   const turnedKinds = ref(new Map<string, NewToYouKind>());
 
   const classified = computed(() => {
     const read = toValue(readMap);
-    return read ? classifyPeople(toValue(npcs), read) : null;
+    const waiting = toValue(unread);
+    return read && waiting ? classifyPeople(toValue(npcs), read, waiting) : null;
   });
 
   const ready = computed(() => classified.value !== null);

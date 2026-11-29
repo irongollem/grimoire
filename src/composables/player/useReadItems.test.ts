@@ -13,6 +13,7 @@ vi.mock("@/lib/supabase", () => ({ supabase: fake.client, getCurrentUser: () => 
 
 import { useCampaignStore } from "@/stores/campaign";
 import { useReadMarkers, useReadItems, useMarkRead } from "./useReadItems";
+import { MY_UNREAD_KEY } from "./useMyUnread";
 
 function mountWith<T>(qc: QueryClient, setup: () => T): T {
   let out!: T;
@@ -122,15 +123,29 @@ describe("useMarkRead", () => {
     expect(fake.rows("player_read_items")[0]).toMatchObject({ user_id: "u1", campaign_id: "c1", entity_type: "quest", entity_id: "q9" });
   });
 
-  it("marking again moves the one marker forward rather than adding a second", async () => {
+  // Fails if the client sends its own clock again: a phone running behind would leave a thing unread for good, because the
+  // server compares this time with the reveal it timed itself (a trigger stamps read_at).
+  it("marking again upserts the one marker and sends no read_at of its own", async () => {
     fake.seed("player_read_items", [marker("quest", "q9")]);
     const { markers, mark } = setup();
     await vi.waitFor(() => expect(markers.data.value).toBeDefined());
     mark.mutate({ entityType: "quest", entityId: "q9" });
     await vi.waitFor(() => expect(mark.isSuccess.value).toBe(true));
-    const rows = fake.rows("player_read_items");
-    expect(rows).toHaveLength(1);
-    expect(rows[0].read_at).not.toBe("2026-10-01T00:00:00Z");
+    expect(fake.rows("player_read_items")).toHaveLength(1);
+    const write = fake.calls.find((c) => c.target === "player_read_items" && c.op !== "select");
+    expect(write?.payload).not.toHaveProperty("read_at");
+  });
+
+  // Fails if marking a person, place or handout read leaves it in the unread set until the next ring: the nav dot would
+  // stay lit after the player opened the thing.
+  it("takes a person, place or handout out of the unread set at once, and leaves the others", async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const row = (kind: string, id: string) => ({ kind, entity_id: id, revealed_at: "2026-11-01T00:00:00Z", read_at: null, title: null });
+    qc.setQueryData([...MY_UNREAD_KEY, "c1", null], [row("handout", "h1"), row("handout", "h2"), row("npc", "h1")]);
+    const { mark } = mountWith(qc, () => ({ mark: useMarkRead() }));
+    mark.mutate({ entityType: "handout", entityId: "h1" });
+    await vi.waitFor(() => expect(mark.isSuccess.value).toBe(true));
+    expect(qc.getQueryData<{ kind: string; entity_id: string }[]>([...MY_UNREAD_KEY, "c1", null])?.map((r) => `${r.kind}:${r.entity_id}`)).toEqual(["handout:h2", "npc:h1"]);
   });
 
   it("marking another item keeps both markers, and leaves a cached entry for other types alone", async () => {

@@ -21,7 +21,7 @@ function handout(overrides: Partial<PlayerHandoutSummary> = {}): PlayerHandoutSu
   };
 }
 
-async function mountTab(props: { isLoading?: boolean; handouts: PlayerHandoutSummary[]; isNew?: (id: string, at: string) => boolean }) {
+async function mountTab(props: { isLoading?: boolean; handouts: PlayerHandoutSummary[]; isNew?: (id: string) => boolean }) {
   const wrapper = mount(PlayerJournalHandoutsTab, {
     props: {
       isLoading: props.isLoading ?? false,

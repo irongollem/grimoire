@@ -19,6 +19,7 @@ import {
   LEVEL_MILESTONES_KEY,
   CONNECTIONS_KEY,
   THREADS_KEY,
+  REVEALS_KEY,
 } from "@/lib/campaignLiveSync/registry";
 
 /**
@@ -162,8 +163,8 @@ describe("live sync registries", () => {
   it("refreshes the DM root and the player projection root from every projection signal", () => {
     // A co-DM's or a second device's edit rings `<table>_player`; this tab must
     // refresh its own `npcs` root as well as the players' projection.
-    expect(SIGNAL_KEYS.get("npcs_player")).toEqual(["npcs", PLAYER_NPCS_KEY, PLAYER_KIN_KEY]);
-    expect(SIGNAL_KEYS.get("npcs")).toEqual(["npcs", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, CONNECTIONS_KEY]);
+    expect(SIGNAL_KEYS.get("npcs_player")).toEqual(["npcs", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, REVEALS_KEY]);
+    expect(SIGNAL_KEYS.get("npcs")).toEqual(["npcs", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, CONNECTIONS_KEY, REVEALS_KEY]);
     expect(SIGNAL_KEYS.get("factions")).toEqual(["factions", PLAYER_FACTIONS_KEY, CAMPAIGN_SECRETS_KEY, CONNECTIONS_KEY]);
     expect(SIGNAL_KEYS.get("notes")).toEqual(["notes", PLAYER_NOTES_KEY, CAMPAIGN_SECRETS_KEY]);
     for (const signal of ["locations", "items", "puzzle_rooms"]) {
@@ -178,10 +179,18 @@ describe("live sync registries", () => {
     // Players' places, quests, beats and objectives live under the same roots
     // as the DM's reads, so the one root serves both. Places also refresh the
     // People projection: sharing a place can share its linked NPCs.
-    expect(SIGNAL_KEYS.get("locations_player")).toEqual(["locations", PLAYER_NPCS_KEY, PLAYER_KIN_KEY]);
+    expect(SIGNAL_KEYS.get("locations_player")).toEqual(["locations", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, REVEALS_KEY]);
     // A level milestone shows each quest and objective it waits on as done or not (#1021 row 27).
     expect(SIGNAL_KEYS.get("quests_player")).toEqual(["quests", LEVEL_MILESTONES_KEY]);
     expect(SIGNAL_KEYS.get("quest_beats_player")).toEqual([BEATS_KEY]);
     expect(SIGNAL_KEYS.get("quest_objectives_player")).toEqual(["quest_objectives", LEVEL_MILESTONES_KEY]);
+  });
+
+  // Fails if unsharing a person, place or handout leaves its dot lit: the unread set (get_my_unread) is read under the
+  // reveals root, and only a reveal rang it before, never the share going away.
+  it("refreshes the player's unread set when a person, place or handout stops being shared", () => {
+    for (const signal of ["npcs", "npcs_player", "locations", "locations_player", "scriptorium_documents"]) {
+      expect(SIGNAL_KEYS.get(signal), signal).toContain(REVEALS_KEY);
+    }
   });
 });

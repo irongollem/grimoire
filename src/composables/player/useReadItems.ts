@@ -1,6 +1,7 @@
 import { computed } from "vue";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
+import { MY_UNREAD_KEY, type UnreadRow } from "@/composables/player/useMyUnread";
 import { useCampaignStore } from "@/stores/campaign";
 
 const KEY = "player_read_items";
@@ -90,6 +91,7 @@ export function useMarkRead() {
   const campaign = useCampaignStore();
 
   return useMutation({
+    // `read_at` is the server's clock (a trigger stamps it): a phone running behind must not leave a thing unread for good.
     mutationFn: async ({ entityType, entityId }: { entityType: string; entityId: string }) => {
       const user = getCurrentUser();
       if (!user || !campaign.activeCampaignId) return;
@@ -101,7 +103,6 @@ export function useMarkRead() {
             campaign_id: campaign.activeCampaignId,
             entity_type: entityType,
             entity_id: entityId,
-            read_at: new Date().toISOString(),
           },
           { onConflict: "user_id,entity_type,entity_id" },
         );
@@ -123,11 +124,20 @@ export function useMarkRead() {
         next.set(markerKey(entityType, entityId), new Date());
         return next;
       });
-      return { prev };
+      // A person, place or handout leaves the unread set at once; the server's answer follows on settle.
+      const unreadFilters = { queryKey: MY_UNREAD_KEY };
+      await qc.cancelQueries(unreadFilters);
+      const prevUnread = qc.getQueriesData<UnreadRow[]>(unreadFilters);
+      qc.setQueriesData<UnreadRow[]>(unreadFilters, (old) => old?.filter((r) => !(r.kind === entityType && r.entity_id === entityId)));
+      return { prev, prevUnread };
     },
     onError: (_err, _vars, ctx) => {
       if (!ctx) return;
       for (const [key, data] of ctx.prev) qc.setQueryData(key, data);
+      for (const [key, data] of ctx.prevUnread) qc.setQueryData(key, data);
+    },
+    onSettled: (_data, _err, { entityType }) => {
+      if (entityType === "npc" || entityType === "location" || entityType === "handout") void qc.invalidateQueries({ queryKey: MY_UNREAD_KEY });
     },
   });
 }

@@ -3,7 +3,6 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 const state = vi.hoisted(() => ({
   quests: [] as unknown[],
   puzzles: [] as unknown[],
-  handouts: [] as unknown[],
   notes: [] as unknown[],
   noticeBoards: [] as unknown[],
   lore: [] as { entry: { id: string; title: string }; latestAt: string }[],
@@ -11,7 +10,7 @@ const state = vi.hoisted(() => ({
   told: { onlyMine: [] as { id: string; revealed_at: string | null }[], known: [] as { id: string; revealed_at: string | null }[], revealed: [] as { id: string; revealed_at: string | null }[] },
   newIds: new Set<string>(),
   readAt: new Map<string, string>(),
-  discoveries: [] as { kind: "npc" | "location"; entity_id: string; discovered_at: string }[],
+  unread: [] as { kind: "npc" | "location" | "handout"; entity_id: string; revealed_at: string; read_at: string | null; title: string | null }[],
   markerCalls: [] as (readonly string[])[],
   questions: [] as { id: string; closed_at: string | null; mode: string; exclusive: boolean }[],
   questionAnswers: [] as { question_id: string; user_id: string; option_id: string | null }[],
@@ -24,10 +23,6 @@ vi.mock("@/composables/quests/useQuests", async () => {
 vi.mock("@/composables/dungeon-features/usePuzzles", async () => {
   const { ref: r } = await import("vue");
   return { usePlayerVisiblePuzzles: () => ({ data: r(state.puzzles) }) };
-});
-vi.mock("@/scriptorium/composables/usePlayerHandouts", async () => {
-  const { ref: r } = await import("vue");
-  return { usePlayerHandouts: () => ({ data: r(state.handouts) }) };
 });
 vi.mock("@/composables/notes/useNotes", async () => {
   const { ref: r } = await import("vue");
@@ -52,15 +47,14 @@ vi.mock("@/composables/player/useReadItems", () => ({
       isNew: (type: string, id: string, updatedAt?: string) => {
         const readAt = state.readAt.get(`${type}:${id}`);
         if (readAt !== undefined) return updatedAt !== undefined && updatedAt > readAt;
-        // As the real marker: no row and a dated reveal is new.
-        return state.newIds.has(`${type}:${id}`) || ((type === "npc" || type === "location") && updatedAt !== undefined);
+        return state.newIds.has(`${type}:${id}`);
       },
     };
   },
 }));
-vi.mock("@/composables/player/useMyDiscoveries", async () => {
+vi.mock("@/composables/player/useMyUnread", async () => {
   const { ref: r } = await import("vue");
-  return { useMyDiscoveries: () => ({ data: r(state.discoveries) }) };
+  return { useMyUnread: () => ({ data: r(state.unread) }) };
 });
 
 vi.mock("@/composables/tableQuestions/useTableQuestions", async () => {
@@ -77,7 +71,6 @@ import { anyUnread, collectUnreadItems, usePlayerUnread } from "./usePlayerUnrea
 beforeEach(() => {
   state.quests = [];
   state.puzzles = [];
-  state.handouts = [];
   state.notes = [];
   state.noticeBoards = [];
   state.lore = [];
@@ -85,7 +78,7 @@ beforeEach(() => {
   state.told = { onlyMine: [], known: [], revealed: [] };
   state.newIds = new Set();
   state.readAt = new Map();
-  state.discoveries = [];
+  state.unread = [];
   state.markerCalls = [];
   state.questions = [];
   state.questionAnswers = [];
@@ -105,15 +98,13 @@ describe("anyUnread", () => {
 
 describe("usePlayerUnread", () => {
   it("is quiet when everything is read", () => {
-    state.handouts = [{ id: "h1", updated_at: "2026-10-01" }];
     const { journal, unreadPaths } = usePlayerUnread();
     expect(journal.value).toBe(false);
     expect(unreadPaths.value).toEqual([]);
   });
 
   it("lights the Journal and the section a shared handout arrives in", () => {
-    state.handouts = [{ id: "h1", updated_at: "2026-10-01" }];
-    state.newIds.add("handout:h1");
+    state.unread = [{ kind: "handout", entity_id: "h1", revealed_at: "2026-10-01T00:00:00Z", read_at: null, title: "Map" }];
     const { sections, journal, unreadPaths } = usePlayerUnread();
     expect(sections.value).toEqual({ quests: false, puzzles: false, handouts: true, dmNotes: false, noticeBoards: false, world: false, story: false });
     expect(journal.value).toBe(true);
@@ -197,43 +188,35 @@ describe("usePlayerUnread", () => {
   });
 });
 
-describe("people and places revealed to the player (#1299)", () => {
-  // Fails if the People path ignores discoveries: a revealed NPC appeared with no dot anywhere.
-  it("lights People for an NPC revealed and never opened, and Atlas for a place, each only its own", () => {
-    state.discoveries = [{ kind: "npc", entity_id: "n1", discovered_at: "2026-11-20T10:00:00Z" }];
+describe("people, places and handouts revealed to the player (get_my_unread)", () => {
+  const row = (kind: "npc" | "location" | "handout", id: string, revealed_at: string, title: string | null = null) => ({ kind, entity_id: id, revealed_at, read_at: null, title });
+
+  // Fails if a path ignores the unread set (a revealed NPC with no dot anywhere) or lights the wrong path.
+  it("lights People for a person, Atlas for a place and the Journal for a handout, each only its own", () => {
+    state.unread = [row("npc", "n1", "2026-11-20T10:00:00Z")];
     expect(usePlayerUnread().unreadPaths.value).toEqual(["/play/party"]);
-    state.discoveries = [{ kind: "location", entity_id: "l1", discovered_at: "2026-11-20T10:00:00Z" }];
+    state.unread = [row("location", "l1", "2026-11-20T10:00:00Z")];
     expect(usePlayerUnread().unreadPaths.value).toEqual(["/play/atlas"]);
+    state.unread = [row("handout", "h1", "2026-11-20T10:00:00Z", "Map")];
+    expect(usePlayerUnread().unreadPaths.value).toEqual(["/play/journal"]);
   });
 
-  // Fails if reading does not clear it, or if a reveal after the read does not relight it.
-  it("clears once opened after the reveal, and relights when revealed again after that", () => {
-    state.discoveries = [{ kind: "npc", entity_id: "n1", discovered_at: "2026-11-20T10:00:00Z" }];
-    state.readAt.set("npc:n1", "2026-11-21T10:00:00Z");
-    expect(usePlayerUnread().unreadPaths.value).toEqual([]);
-    state.readAt.set("npc:n1", "2026-11-19T10:00:00Z");
-    expect(usePlayerUnread().unreadPaths.value).toEqual(["/play/party"]);
+  // Fails if the handout dot is still judged from updated_at against the marker: a handout the DM edited after the
+  // player read it would light again, though the server (the unread set) says it is read.
+  it("does not light a handout the DM edited after it was read, because it is not in the unread set", () => {
+    state.readAt.set("handout:h1", "2026-11-01T00:00:00Z");
+    expect(usePlayerUnread().sections.value.handouts).toBe(false);
+    expect(usePlayerUnread().items.value).toEqual([]);
   });
 
-  // Fails if the unread markers split into a second request at boot.
-  it("reads the markers for people and places in the one existing call", () => {
-    usePlayerUnread();
-    expect(state.markerCalls).toHaveLength(1);
-    expect(state.markerCalls[0]).toEqual(expect.arrayContaining(["npc", "location", "quest", "handout"]));
-  });
-
-  // Fails if the Hearth list leaves them out, or links somewhere the player cannot open them from.
-  it("lists unread discoveries for the Hearth with a link to the entity, and not the read ones", () => {
-    state.discoveries = [
-      { kind: "npc", entity_id: "n1", discovered_at: "2026-11-20T10:00:00Z" },
-      { kind: "location", entity_id: "l1", discovered_at: "2026-11-21T10:00:00Z" },
-      { kind: "npc", entity_id: "n2", discovered_at: "2026-11-19T10:00:00Z" },
-    ];
-    state.readAt.set("npc:n2", "2026-11-22T10:00:00Z");
+  // Fails if the Hearth list leaves them out, links somewhere the player cannot open them from, or loses the handout's title.
+  it("lists the set for the Hearth with a link to each, newest first, the handout under its title", () => {
+    state.unread = [row("npc", "n1", "2026-11-20T10:00:00Z"), row("location", "l1", "2026-11-21T10:00:00Z"), row("handout", "h1", "2026-11-19T10:00:00Z", "The torn map")];
     const { items } = usePlayerUnread();
-    expect(items.value.map((i) => [i.kind, i.id, i.to])).toEqual([
-      ["location", "l1", { name: "play-atlas", query: { open: "l1" } }],
-      ["npc", "n1", { name: "play-party", query: { npc: "n1" } }],
+    expect(items.value.map((i) => [i.kind, i.id, i.title, i.to])).toEqual([
+      ["location", "l1", "A new place", { name: "play-atlas", query: { open: "l1" } }],
+      ["npc", "n1", "Someone new", { name: "play-party", query: { npc: "n1" } }],
+      ["handout", "h1", "The torn map", { name: "play-handout", params: { id: "h1" } }],
     ]);
   });
 });
@@ -242,8 +225,7 @@ describe("a question waiting on the player (#1212)", () => {
   it("dots the Hearth for an open question this player has not answered, and keeps the Journal dot", () => {
     state.questions = [{ id: "q1", closed_at: null, mode: "pick", exclusive: false }];
     state.questionAnswers = [{ question_id: "q1", user_id: "someone-else", option_id: "o1" }];
-    state.handouts = [{ id: "h1", updated_at: "2026-10-01" }];
-    state.newIds.add("handout:h1");
+    state.unread = [{ kind: "handout", entity_id: "h1", revealed_at: "2026-10-01T00:00:00Z", read_at: null, title: "Map" }];
     expect(usePlayerUnread().unreadPaths.value).toEqual(["/play", "/play/journal"]);
   });
 
@@ -272,10 +254,7 @@ describe("unread items", () => {
       { id: "p1", name: "Riddle", updated_at: "2026-10-03" },
       { id: "read-p", name: "Solved", updated_at: "2026-10-12" },
     ];
-    state.handouts = [
-      { id: "h1", title: "Map", updated_at: "2026-10-04" },
-      { id: "read-h", title: "Seen map", updated_at: "2026-10-12" },
-    ];
+    state.unread = [{ kind: "handout", entity_id: "h1", revealed_at: "2026-10-04", read_at: null, title: "Map" }];
     state.notes = [
       { id: "n1", title: "Rumour", updated_at: "2026-10-01", session_id: null },
       { id: "c1", title: "Session 3", updated_at: "2026-10-07", session_id: "s3" },
@@ -284,7 +263,7 @@ describe("unread items", () => {
     state.noticeBoards = [{ id: "b1", name: "The Rusty Flagon's board", updated_at: "2026-10-05" }];
     state.lore = [{ entry: { id: "l1", title: "The Fall of the Bakers' Guild" }, latestAt: "2026-10-06" }];
     state.backstories = [{ entry: { id: "b1" }, memberId: "m-me", latestDmAt: "2026-10-08" }];
-    state.newIds = new Set(["quest:q1", "quest:q0", "puzzle:p1", "handout:h1", "note:n1", "note:c1", "notice_board:b1", "canon_lore:l1", "canon_backstory:b1"]);
+    state.newIds = new Set(["quest:q1", "quest:q0", "puzzle:p1", "note:n1", "note:c1", "notice_board:b1", "canon_lore:l1", "canon_backstory:b1"]);
     const { items, sections } = usePlayerUnread();
     expect(items.value.map((i) => i.id)).toEqual(["b1", "c1", "l1", "h1", "p1", "q1", "n1"]);
     expect(items.value[0].to).toEqual({ name: "play-journal", query: { tab: "story" } });
@@ -300,7 +279,7 @@ describe("unread items", () => {
   it("is empty when everything is read, and tolerates undefined lists", () => {
     const never = () => false;
     expect(
-      collectUnreadItems({ quests: undefined, puzzles: undefined, handouts: undefined, notes: undefined, lore: undefined, isNew: { quest: never, puzzle: never, handout: never, note: never, lore: never, chronicle: never, story: never, npc: never, location: never } }),
+      collectUnreadItems({ quests: undefined, puzzles: undefined, notes: undefined, lore: undefined, isNew: { quest: never, puzzle: never, note: never, lore: never, chronicle: never, story: never } }),
     ).toEqual([]);
   });
 });

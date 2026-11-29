@@ -145,6 +145,7 @@ import { withRevealMoments } from "@/lib/npcs/peopleLedger";
 import { useReadItems, useMarkRead } from "@/composables/player/useReadItems";
 import { useCompanions } from "@/composables/encounters/useCompanions";
 import { useNewToYou, toNewToYouItem } from "@/composables/player/useNewToYou";
+import { useMyUnread, unreadIdsOf } from "@/composables/player/useMyUnread";
 import { usePlayerPeople } from "@/composables/player/usePlayerPeople";
 import { useGameSystem } from "@/composables/rules/useGameSystem";
 import { useAbove } from "@/composables/useBreakpoint";
@@ -183,6 +184,7 @@ const { data: members, isLoading: partyLoading } = useActiveParty();
 const { data: companions } = useCompanions();
 const { data: allSharedNpcs, isLoading: npcsLoading } = useSharedNpcs();
 const { data: revealMoments, isLoading: revealsLoading } = useMyNpcRevealMoments();
+const { data: unreadRows } = useMyUnread();
 const { isNew: isNpcNew, readAt: readMap, isError: readMapError } = useReadItems("npc");
 const { mutate: markNpcRead } = useMarkRead();
 
@@ -204,6 +206,8 @@ const { ready, entries: newToYouEntries, ledger, turn } = useNewToYou(
   // Nothing is classified until the reveal moments are in: without them every
   // NPC would sit in the ledger for a beat and then jump into the strip.
   () => (revealsLoading.value ? undefined : readMap.value),
+  // Face down means the same as the People nav dot: revealed to you and not read since.
+  () => (unreadRows.value === undefined ? undefined : unreadIdsOf(unreadRows.value, "npc")),
 );
 const {
   getRating,
