@@ -295,7 +295,7 @@ $$;
 revoke execute on function private.undo_levels_down_to(uuid, integer) from public, anon, authenticated;
 
 -- ── 3. Removing a class or subclass undoes its levels ───────────────────────
--- Restated whole from 20261129133358 with the class and subclass branches changed.
+-- Restated whole from 20261129222823 with the class and subclass branches changed.
 CREATE OR REPLACE FUNCTION public.remove_missing_character_content(p_review_id uuid)
  RETURNS integer
  LANGUAGE plpgsql
