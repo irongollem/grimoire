@@ -11,7 +11,6 @@ function partyMember(overrides: Partial<PartyMember> & { id: string }): PartyMem
     name: overrides.id,
     sort_order: 0,
     current_initiative: null,
-    class: null,
     level: 1,
     species_id: null,
     ...overrides,
@@ -61,8 +60,10 @@ vi.mock("@/composables/notes/usePlayerJournal", () => ({
   useDmAllSharedJournalEntries: () => ({ data: { value: [] } }),
 }));
 vi.mock("@/composables/rules/useSpecies", () => ({ useAllSpecies: () => ({ data: { value: [] } }), useSpeciesNames: () => () => null }));
-vi.mock("@/composables/party/useCharacterClasses", () => ({
-  useAllCampaignCharacterClasses: () => ({ data: { value: mocks.classes } }),
+// The real labels run over these class rows; only the cached read is replaced.
+vi.mock("@/composables/useRowsByIds", async (orig) => ({
+  ...(await orig<object>()),
+  useRowsByIds: (await import("@/test/classRowsByIds")).classRowsByIds(() => mocks.classes as never[]),
 }));
 vi.mock("@/composables/monsters/useMonstersByIds", () => ({ useMonstersByIds: () => ({ data: { value: mocks.monsters } }) }));
 vi.mock("@/composables/npcs/useNpcs", () => ({ useNpcs: () => ({ data: { value: mocks.npcs } }) }));
@@ -169,6 +170,12 @@ describe("PartyTracker", () => {
     const w = mount(PartyTracker, { global: { stubs: globalStubs } });
     const info = Object.fromEntries(rows(w).map((r) => [r.props("member").id, [r.props("classLabel"), r.props("levelDisplay")]]));
     expect(info).toEqual({ none: ["", 4], one: ["Wizard", 3], multi: ["Fighter 2 / Rogue 1", 3] });
+  });
+
+  it("does not fall back to a stale party_members.class mirror for a character with no class rows (#1291)", () => {
+    mocks.partyData = [partyMember({ id: "none", level: 4, ...({ class: "Fighter" } as object) })];
+    const w = mount(PartyTracker, { global: { stubs: globalStubs } });
+    expect(rows(w)[0]!.props("classLabel")).toBe("");
   });
 
   it("links a companion to the monster or NPC it was built from, and to nothing otherwise", () => {

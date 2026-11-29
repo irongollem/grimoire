@@ -25,7 +25,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(137);
+select plan(135);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
 select ('94400000-0000-4000-8000-00000000000' || n)::uuid, '00000000-0000-0000-0000-000000000000',
@@ -81,11 +81,11 @@ insert into public.custom_classes (id, user_id, class_name, features) values
 -- e6 a species that is not there  e7 the forged Acolyte
 -- e8 Pia's Sage                   e9 Oz's Sage
 -- ea Sam's private background
-insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, class, level, ruleset, species_id, background_id, class_choices, level_choices) values
+insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, level, ruleset, species_id, background_id, class_choices, level_choices) values
   ('94400000-0000-4000-8000-0000000000e1', '94400000-0000-4000-8000-000000000002', '94400000-0000-4000-8000-000000000002',
-   null, 'p1 tome', 'Wizard', 1, '2014', 'test_toh_alseid', '94400000-0000-4000-8000-0000000000b1', '{}'::jsonb, '{}'::jsonb),
+   null, 'p1 tome', 1, '2014', 'test_toh_alseid', '94400000-0000-4000-8000-0000000000b1', '{}'::jsonb, '{}'::jsonb),
   ('94400000-0000-4000-8000-0000000000e2', '94400000-0000-4000-8000-000000000002', '94400000-0000-4000-8000-000000000002',
-   null, 'p2 homebrew', 'Hexer', 4, '2014', '94400000-0000-4000-8000-000000000061', null,
+   null, 'p2 homebrew', 4, '2014', '94400000-0000-4000-8000-000000000061', null,
    '{"feats": ["94400000-0000-4000-8000-000000000071"]}'::jsonb,
    -- The record a level-up writes since #976: the feat is in the level's record and its choice.
    '{"4": {"class_name": "Hexer", "class_definition_id": "94400000-0000-4000-8000-000000000081", "is_new_class": false, "hp_gained": 5,
@@ -93,19 +93,19 @@ insert into public.party_members (id, user_id, owner_user_id, campaign_id, name,
                       "abilityIncreases": {}, "feats": ["94400000-0000-4000-8000-000000000071"], "swaps": {}},
            "skills": {}, "masteries": {"added": [], "removed": []}}}'::jsonb),
   ('94400000-0000-4000-8000-0000000000e3', '94400000-0000-4000-8000-000000000002', '94400000-0000-4000-8000-000000000002',
-   null, 'p3 foreign spell', 'Wizard', 1, '2014', 'test_srd_elf', null, '{}'::jsonb, '{}'::jsonb),
+   null, 'p3 foreign spell', 1, '2014', 'test_srd_elf', null, '{}'::jsonb, '{}'::jsonb),
   ('94400000-0000-4000-8000-0000000000e4', '94400000-0000-4000-8000-000000000004', '94400000-0000-4000-8000-000000000004',
-   null, 'p4 clean', 'Wizard', 1, '2014', 'test_srd_elf', null, '{}'::jsonb, '{}'::jsonb),
+   null, 'p4 clean', 1, '2014', 'test_srd_elf', null, '{}'::jsonb, '{}'::jsonb),
   ('94400000-0000-4000-8000-0000000000e6', '94400000-0000-4000-8000-000000000002', '94400000-0000-4000-8000-000000000002',
-   null, 'p6 ghost', 'Wizard', 1, '2014', '94400000-0000-4000-8000-0000000000aa', null, '{}'::jsonb, '{}'::jsonb),
+   null, 'p6 ghost', 1, '2014', '94400000-0000-4000-8000-0000000000aa', null, '{}'::jsonb, '{}'::jsonb),
   ('94400000-0000-4000-8000-0000000000e7', '94400000-0000-4000-8000-000000000004', '94400000-0000-4000-8000-000000000004',
-   null, 'p7 forged', 'Wizard', 1, '2014', 'test_srd_elf', '94400000-0000-4000-8000-0000000000b2', '{}'::jsonb, '{}'::jsonb),
+   null, 'p7 forged', 1, '2014', 'test_srd_elf', '94400000-0000-4000-8000-0000000000b2', '{}'::jsonb, '{}'::jsonb),
   ('94400000-0000-4000-8000-0000000000e8', '94400000-0000-4000-8000-000000000002', '94400000-0000-4000-8000-000000000002',
-   null, 'p8 sage', 'Wizard', 1, '2014', 'test_srd_elf', '94400000-0000-4000-8000-0000000000b3', '{}'::jsonb, '{}'::jsonb),
+   null, 'p8 sage', 1, '2014', 'test_srd_elf', '94400000-0000-4000-8000-0000000000b3', '{}'::jsonb, '{}'::jsonb),
   ('94400000-0000-4000-8000-0000000000e9', '94400000-0000-4000-8000-000000000004', '94400000-0000-4000-8000-000000000004',
-   null, 'p9 sage', 'Wizard', 1, '2014', 'test_srd_elf', '94400000-0000-4000-8000-0000000000b4', '{}'::jsonb, '{}'::jsonb),
+   null, 'p9 sage', 1, '2014', 'test_srd_elf', '94400000-0000-4000-8000-0000000000b4', '{}'::jsonb, '{}'::jsonb),
   ('94400000-0000-4000-8000-0000000000ea', '94400000-0000-4000-8000-000000000002', '94400000-0000-4000-8000-000000000002',
-   null, 'pa foreign background', 'Wizard', 1, '2014', 'test_srd_elf', '94400000-0000-4000-8000-0000000000b5', '{}'::jsonb, '{}'::jsonb);
+   null, 'pa foreign background', 1, '2014', 'test_srd_elf', '94400000-0000-4000-8000-0000000000b5', '{}'::jsonb, '{}'::jsonb);
 
 insert into public.character_classes (party_member_id, class_name, levels, is_primary, class_definition_id, class_definition_kind)
 select m.id, 'Wizard', 1, true, (select id from public.system_classes where ruleset = '2014' and class_name = 'Wizard'), 'system'
@@ -612,8 +612,6 @@ select is((select jsonb_build_object(
     from public.character_classes cc where cc.party_member_id = '94400000-0000-4000-8000-0000000000ec'),
   '{"class": "Moonblade", "kind": "custom", "subclass": "Oz School", "class_is_the_tables": true, "subclass_is_the_tables": true}'::jsonb,
   'approving pins the row to the table''s copies');
-select is((pg_temp.pm('ec')).class || ' / ' || (pg_temp.pm('ec')).subclass, 'Moonblade / Oz School',
-  'and the character''s typed class is whatever its class row says');
 
 -- A definition that is deleted leaves a pin pointing at nothing. The subclass
 -- comes off the row; a class row goes altogether, since a class is its
@@ -651,7 +649,6 @@ select is((select count(*)::int from public.character_classes where party_member
   'the class row is gone, not left as a name');
 select is((select count(*)::int from public.character_spells where party_member_id = '94400000-0000-4000-8000-0000000000ec'), 0,
   'and the spells learned through it went with it');
-select is((pg_temp.pm('ec')).class, null, 'and the character has no class until it takes one');
 
 -- ── A hand-over changes whose content is the character's own ─────────────────
 insert into public.species (id, user_id, name) values

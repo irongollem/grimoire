@@ -87,15 +87,11 @@ export function meetsMulticlassPrereq(
   return { ok: false, reason: `Requires ${parts.join(" and ")}` };
 }
 
-/** Short "Fighter 5 / Wizard 3" label for sheet headers and roster rows. */
+/** "Fighter 5" / "Fighter 5 / Wizard 3": levels always shown, even for one class (the multiclass editor's header). */
 export function formatMulticlassLabel(classes: CharacterClass[]): string {
-  if (classes.length === 0) return "";
-  const sorted = [...classes].sort((a, b) => {
-    if (a.is_primary && !b.is_primary) return -1;
-    if (!a.is_primary && b.is_primary) return 1;
-    return a.sort_order - b.sort_order;
-  });
-  return sorted.map((c) => `${c.class_name} ${c.levels}`).join(" / ");
+  return orderedClasses(classes)
+    .map((c) => `${c.class_name} ${c.levels}`)
+    .join(" / ");
 }
 
 /** Sum of all class levels — the character's total level for proficiency bonus. */
@@ -105,6 +101,7 @@ export function totalLevel(classes: CharacterClass[]): number {
 }
 
 import type { CasterType } from "./spell.types.ts";
+import { orderedClasses } from "@/lib/party/classLabel";
 
 /**
  * Per-class spellcasting stats (DC and attack bonus). A multiclass character
