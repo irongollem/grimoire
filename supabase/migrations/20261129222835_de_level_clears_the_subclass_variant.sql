@@ -8,7 +8,7 @@
 -- A first class gives its saving throws, recorded on that level (`level_choices[n].saves`); taking the level back
 -- writes `saving_throw_proficiencies` without them, so the member update accepts that column too.
 --
--- One Fact, One Place: no table or column; the function is restated whole from 20261129133358 with those changes.
+-- One Fact, One Place: no table or column; the function is restated whole from 20261129222823 with those changes.
 
 CREATE OR REPLACE FUNCTION public.apply_de_level(p_member_id uuid, p_member_update jsonb, p_class_op jsonb DEFAULT NULL::jsonb, p_spell_ids text[] DEFAULT '{}'::text[])
  RETURNS void
