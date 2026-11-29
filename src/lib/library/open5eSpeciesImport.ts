@@ -2,7 +2,8 @@ import { fetchAllFromDocuments, licenseForDocumentKey, rulesetForDocument } from
 import type { Open5eDocumentRef } from "@/lib/library/open5eApi";
 import { markdownToTiptapJson, toTiptapJson } from "@/lib/tiptap/markdownToTiptap";
 import { OPEN5E_SPECIES_GAPS } from "@/data/open5eSpeciesGaps";
-import type { SpeciesSize, SpeciesSpeed, SpeciesSubrace } from "@/types/species.types";
+import { traitTextCarriesAsLarger } from "@/rules/carryCapacity";
+import type { SpeciesSize, SpeciesSpeed, SpeciesSubrace, SpeciesTrait } from "@/types/species.types";
 
 export interface Open5eTrait {
   name: string;
@@ -165,6 +166,18 @@ function readStats(race: Open5eRace) {
 }
 
 /**
+ * One trait as stored. The carrying flag is read from the publisher's own words on every import (#1288): a
+ * refresh rebuilds each trait from Open5e, so a flag kept only on the stored row would be lost with it.
+ */
+function importedTrait(entry: Open5eTrait): SpeciesTrait {
+  return {
+    name: entry.name,
+    description: markdownToTiptapJson(entry.desc),
+    ...(traitTextCarriesAsLarger(entry.name, entry.desc) ? { carries_as_larger: true } : {}),
+  };
+}
+
+/**
  * Content Open5e actually supplies — safe to refresh on every re-import,
  * including on an existing row, so upstream fixes (e.g. open5e-api#964-style
  * corrections) are picked up.
@@ -173,7 +186,7 @@ export function buildImportedFields(race: Open5eRace, documentMetadata?: Readonl
   const { trait, size, speed, languages, consumed } = readStats(race);
   const speciesTraits = race.traits
     .filter(entry => !consumed.has(entry.name.toLowerCase()))
-    .map(entry => ({ name: entry.name, description: markdownToTiptapJson(entry.desc) }));
+    .map(importedTrait);
   return {
     name: race.name,
     description: race.desc ? toTiptapJson(race.desc) : null,
@@ -236,7 +249,7 @@ export function buildSubrace(race: Open5eRace): SpeciesSubrace {
     description: race.desc ? toTiptapJson(race.desc) : "",
     traits: race.traits
       .filter(entry => !consumed.has(entry.name.toLowerCase()))
-      .map(entry => ({ name: entry.name, description: markdownToTiptapJson(entry.desc) })),
+      .map(importedTrait),
     ability_score_increases: parseAsi(race.traits.find(entry => entry.name.toLowerCase() === ASI_TRAIT)?.desc),
     // Omitted rather than null when empty, so stored subraces stay lean.
     ...(size ? { size } : {}),

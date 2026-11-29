@@ -223,6 +223,9 @@ export const SIGNAL_SOURCE_ENTRIES: ReadonlyArray<readonly [string, readonly str
   // open a spell-change window (open_level_up_spell_window) and a subclass
   // change regrants spells server-side, which rings `character_spells` too.
   ["character_classes", ["character_classes", "spellChangeWindows"]],
+  // A character's private backstory opening (#1290): readable only by its owner, the seated player and the DM, so a
+  // ring tells everyone and only they read anything back.
+  ["party_member_backstories", ["partyMemberBackstory"]],
   ["character_spells", ["characterSpells", "characterSpellsDetails", "spellChangeWindows", "spellKnowers"]],
   // Play state (#1033). The rows are owner-only, readable by the DM and one
   // player, DM-only, or carry no campaign_id (places and characters ring

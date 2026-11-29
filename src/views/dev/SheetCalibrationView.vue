@@ -80,6 +80,7 @@
           :page-size="pageSize"
           :species-name="SPECIES_NAME"
           :background-name="BACKGROUND_NAME"
+          :backstory-opening="SAMPLE_OPENING"
           :debug="debug"
           :fields-override="editMode ? editFields : null"
         />
@@ -294,6 +295,10 @@ async function copyConfig() {
 // bug in this harness.
 const nowIso = new Date().toISOString();
 
+// The private backstory opening is its own read (#1290), so the harness supplies it beside the member.
+const SAMPLE_OPENING =
+  "Trained at the Sundered Vale academy until it fell to the Ashen Concord; fled with a handful of surviving apprentices and has spent the last decade rebuilding what she can of its library from memory, one recovered tome at a time.";
+
 const sampleMember: PartyMember = {
   id: "calib-member-0000-0000-000000000001",
   user_id: "calib-user-0000-0000-000000000001",
@@ -359,8 +364,7 @@ const sampleMember: PartyMember = {
   height: "5'6\"",
   physical_description:
     "Silver hair cropped short and singed at the ends from one too many evocation mishaps. A faint latticework of old burn scars traces her left forearm, mostly hidden beneath layered violet robes stitched with protective sigils. Keeps her wand sheathed at the small of her back rather than in a visible holster.",
-  player_description:
-    "Trained at the Sundered Vale academy until it fell to the Ashen Concord; fled with a handful of surviving apprentices and has spent the last decade rebuilding what she can of its library from memory, one recovered tome at a time.",
+  player_description: null,
   experience_points: 85000,
   // A D&D 5e sample sheet, so its purse is in the 5e default coins.
   coins: { cp: 23, sp: 47, gp: 312, pp: 8 },

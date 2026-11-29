@@ -8,7 +8,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(47);
+select plan(53);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
 select ('11120000-0000-4000-8000-00000000000' || n)::uuid, '00000000-0000-0000-0000-000000000000',
@@ -218,6 +218,43 @@ select lives_ok($$ select public.give_coins('11120000-0000-4000-8000-0000000000e
   'the DM moves a gold piece from Quinn back to Pat');
 select is((select coins from public.party_members where id = '11120000-0000-4000-8000-0000000000e2'),
   '{"gp": 37, "sp": 10}'::jsonb, 'Pat ends with 37 gp and 10 sp');
+
+-- ── Nothing is handed to a character who has been set down (#1289) ────────────
+-- Quinn's Dorn falls. The pickers listed him anyway, and both functions only asked
+-- whether he was at the same table.
+reset role;
+insert into public.party_inventory (id, campaign_id, user_id, name, quantity, carried_by, location, is_container, container_id, is_equipped, is_attuned, slot) values
+  ('11120000-0000-4000-8000-0000000000ad', '11120000-0000-4000-8000-0000000000c1', '11120000-0000-4000-8000-000000000002', 'Lantern', 1, '11120000-0000-4000-8000-0000000000e2', 'backpack', false, null, false, false, null);
+insert into public.character_memorials (id, party_member_id, campaign_id, kind, character_name, campaign_name) values
+  ('11120000-0000-4000-8000-0000000000f1', '11120000-0000-4000-8000-0000000000e3', '11120000-0000-4000-8000-0000000000c1', 'fallen', 'Dorn', 'Dana''s table');
+set local role authenticated;
+
+select pg_temp.as_user(2);
+select throws_ok(
+  $$ select public.give_coins('11120000-0000-4000-8000-0000000000e2', '11120000-0000-4000-8000-0000000000e3', '{"gp": 1}') $$,
+  '22023', 'That character is no longer in the party', 'Pat cannot pay a fallen character');
+select throws_ok(
+  $$ select public.give_inventory_item('11120000-0000-4000-8000-0000000000ad', '11120000-0000-4000-8000-0000000000e3') $$,
+  '22023', 'That character is no longer in the party', 'nor hand one an item');
+select lives_ok(
+  $$ select public.give_inventory_item('11120000-0000-4000-8000-0000000000ad', null) $$,
+  'the party stash still takes it');
+
+-- The fallen character's own pack is still shared out.
+select pg_temp.as_user(1);
+select lives_ok($$ select public.give_coins('11120000-0000-4000-8000-0000000000e3', '11120000-0000-4000-8000-0000000000e2', '{"gp": 1}') $$,
+  'the DM shares out a fallen character''s coins');
+
+-- Restored, he is handed things again.
+reset role;
+update public.character_memorials set restored_at = now() where id = '11120000-0000-4000-8000-0000000000f1';
+set local role authenticated;
+select pg_temp.as_user(2);
+select lives_ok($$ select public.give_coins('11120000-0000-4000-8000-0000000000e2', '11120000-0000-4000-8000-0000000000e3', '{"gp": 1}') $$,
+  'a restored character is paid again');
+select pg_temp.as_user(1);
+select lives_ok($$ select public.give_inventory_item('11120000-0000-4000-8000-0000000000ad', '11120000-0000-4000-8000-0000000000e3') $$,
+  'and handed an item again');
 
 select * from finish();
 rollback;

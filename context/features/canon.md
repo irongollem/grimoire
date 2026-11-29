@@ -621,10 +621,12 @@ new ones before it removes the old.
 ## Backstories, written together (Part VIII, frame 14; story 10)
 
 A character's backstory is a piece of the canon told in passages, and the two writers are the character's player and the
-DM. **Its opening is not copied:** the character's own Backstory field (`party_members.player_description`, the "About"
-on the sheet) is the backstory's first part, **Before play**, and stays where it is, because a character can live outside
-any campaign and carries that text between campaigns and into the Hall of Heroes. Player and DM both edit it, through the
-ordinary party member update (`BackstoryBeforePlay.vue`, autosaved). Everything that grows from there is the campaign's:
+DM. **Its opening is not copied:** the character's private opening (`party_member_backstories.opening`, #1290) is the
+backstory's first part, **Before play**, and stays on the character, not the campaign entry. It is **private**: only the
+character's owner, the player seated at it and the campaign's DM can read or write the row; every other campaign member
+reads nothing. The public **About** (`party_members.player_description`) is a different field that every member may read.
+Player and DM both edit the opening through `useSaveBackstoryOpening` (`BackstoryBeforePlay.vue`, autosaved, and only
+once the opening has loaded). Everything that grows from there is the campaign's:
 a `canon_entries` row with `part = 'backstory'` and `party_member_id` (one per character, a unique index), made on first
 use by `public.open_backstory(p_party_member_id)` (a definer, for the campaign's DMs and that character's player only,
 since a player cannot write `canon_entries`). The DM's page makes it the first time a character is opened
@@ -729,7 +731,7 @@ own `ai_system_prompts` row; the client reads each price through `canonSuggestio
     id, a repeat, or a share that would take the total past 100 is set aside with the reason. Creatures are never proposed
     as a people but count towards the 100.
   - **`backstory`** (`canon_backstory_suggestion`): up to three DM passages for one character (`party_member_id`, which
-    must be this campaign's: 404 before any credit is held), from the sheet, the player's Before play (wrapped as user
+    must be this campaign's: 404 before any credit is held), from the sheet, the player's Before play (read from `party_member_backstories`, wrapped as user
     input) and the titles already written; accepted as untold passages at the end of the backstory.
   - **`species`** (`canon_species_suggestion`, `20261127065537`): up to eight field-guide species from the DM's words
     (name, kingdom, habits, clade, description, forms, links), the DM's own creatures first. A name the guide already has

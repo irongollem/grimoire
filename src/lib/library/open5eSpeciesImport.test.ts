@@ -204,6 +204,23 @@ describe("parseTags", () => {
   });
 });
 
+describe("the carrying flag survives an import (#1288)", () => {
+  const heft = { name: "Giant's Heft", desc: "You count as one size larger when determining your carrying capacity and the weight you can push, drag, or lift.", type: null };
+  const plain = { name: "Keen Senses", desc: "You have proficiency in the Perception skill.", type: null };
+
+  // Bug caught: a refresh rebuilt each trait as { name, description } and dropped the flag, so the species carried 150 lb again.
+  it("flags a species trait from its own words, and no other trait", () => {
+    const traits = buildImportedFields(race({ traits: [heft, plain] })).traits;
+    expect(traits.find((t) => t.name === "Giant's Heft")?.carries_as_larger).toBe(true);
+    expect(traits.find((t) => t.name === "Keen Senses")).not.toHaveProperty("carries_as_larger");
+  });
+
+  it("flags a subrace's trait the same way", () => {
+    const traits = buildSubrace(race({ traits: [heft] })).traits;
+    expect(traits[0]?.carries_as_larger).toBe(true);
+  });
+});
+
 describe("buildImportedFields", () => {
   it("maps a realistic Open5e species into importable fields", () => {
     const fields = buildImportedFields(race());

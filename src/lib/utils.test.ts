@@ -1,7 +1,6 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
 import {
   abilityModifier,
-  carryCapacity,
   chunkArray,
   cn,
   deepEqual,
@@ -145,34 +144,6 @@ describe("abilityModifier", () => {
     [30, "+10"],
   ])("a score of %i gives %s", (score, modifier) => {
     expect(abilityModifier(score)).toBe(modifier);
-  });
-});
-
-// PHB 2014 "Variant: Encumbrance" / "Lifting and Carrying": capacity is 15 x
-// Strength, and a Powerful Build counts as one size larger, which doubles it.
-// A DM override is absolute, or a multiplier / increase / decrease written
-// "*2", "+30", "-30" (app convention).
-describe("carryCapacity", () => {
-  it("is 15 pounds per point of Strength, doubled for a powerful build", () => {
-    expect(carryCapacity(10, "Human", null)).toBe(150);
-    expect(carryCapacity(10, "Goliath", null)).toBe(300);
-    expect(carryCapacity(10, null, null)).toBe(150);
-  });
-
-  it.each([
-    ["*2", 300],
-    ["+30", 180],
-    ["-30", 120],
-    ["500", 500],
-    ["  +30  ", 180],
-  ])("applies the override %j to a base of 150", (override, expected) => {
-    expect(carryCapacity(10, "Human", override)).toBe(expected);
-  });
-
-  it("ignores an override it cannot read, and a blank one", () => {
-    expect(carryCapacity(10, "Human", "lots")).toBe(150);
-    expect(carryCapacity(10, "Human", "*x")).toBe(150);
-    expect(carryCapacity(10, "Human", "   ")).toBe(150);
   });
 });
 

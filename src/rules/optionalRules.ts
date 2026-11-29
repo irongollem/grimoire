@@ -234,7 +234,7 @@ registerOptionalRule({
     "**Encumbered** (STR × 5+ lbs): Speed −10 ft.\n" +
     "**Heavily Encumbered** (STR × 10+ lbs): Speed −20 ft, disadvantage on ability checks, attack rolls, and saving throws using STR, DEX, or CON.\n" +
     "**Over Encumbered** (STR × 15+ lbs): Speed 0.\n\n" +
-    "Creatures with **Powerful Build** use twice the weight thresholds.",
+    "The thresholds follow the creature's size: Large creatures use twice them, and a creature with a trait that counts it as one size larger (Powerful Build and the like) moves up one step.",
   dmOnly: false,
 });
 

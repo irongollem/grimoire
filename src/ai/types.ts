@@ -1,4 +1,4 @@
-import type { NpcStatus, NpcRelationship } from "@/types/npc.types";
+import type { NpcStatus, NpcRelationship, SpellcastingAbility, SpellcastingBlock } from "@/types/npc.types";
 import type { MonsterType, MonsterSize, MonsterStatBlock } from "@/types/monster.types";
 import type { ProseStatBlockFields } from "@/rules/statBlock/structureStatBlock";
 import type { ItemType, ItemRarity } from "@/types/item.types";
@@ -45,7 +45,20 @@ export interface NpcAiGenerated extends NpcAiResult {
  * Callers store it through `structureStatBlock` (#1017); the model is never asked
  * for the structured payload.
  */
-export type AiMonsterStatBlock = Omit<MonsterStatBlock, keyof ProseStatBlockFields> & ProseStatBlockFields;
+export type AiMonsterStatBlock = Omit<MonsterStatBlock, keyof ProseStatBlockFields | "spellcasting"> &
+  ProseStatBlockFields & { spellcasting?: AiSpellcasting };
+
+/**
+ * Spellcasting as the model writes it (#1285): spell NAMES. The stored `SpellcastingBlock` holds spell row ids,
+ * which the model would invent, so the client resolves these names against the spell index
+ * (`resolveAiSpellcasting`) before anything is stored. Untrusted until then.
+ */
+export interface AiSpellcasting {
+  ability?: SpellcastingAbility;
+  save_dc?: number;
+  attack_bonus?: number;
+  entries: { frequency: string; spells: string[] }[];
+}
 
 export interface MonsterAiResult {
   name: string;
@@ -65,7 +78,9 @@ export interface MonsterAiResult {
   ai_provenance?: AiProvenance;
 }
 
-export interface MonsterAiGenerated extends MonsterAiResult {
+/** What `generate()` returns: the stat block carries the stored spellcasting shape, spell names already resolved. */
+export interface MonsterAiGenerated extends Omit<MonsterAiResult, "stat_block"> {
+  stat_block: Omit<AiMonsterStatBlock, "spellcasting"> & { spellcasting?: SpellcastingBlock };
   image_url: string | null;
 }
 

@@ -38,6 +38,9 @@ export interface GrimoireBackup {
   exported_at: string;
   campaign: Row;
   party_members: Row[];
+  /** The private backstory openings (#1290), one per character that has one. Absent from a backup taken before they
+   *  had a table of their own: there the opening is the character's `player_description`, and is restored as private. */
+  party_member_backstories?: Row[];
   character_classes: Row[];
   /** The class and subclass definitions the characters are pinned to: the
    *  campaign's own, plus any campaign-less one a character plays. */
@@ -274,6 +277,7 @@ async function buildExport(campaignId: string): Promise<GrimoireBackup> {
 
   const [
     characterClasses,
+    partyMemberBackstories,
     characterSpells,
     factionNpcs,
     factionPartyMembers,
@@ -288,6 +292,7 @@ async function buildExport(campaignId: string): Promise<GrimoireBackup> {
     storeItems,
   ] = await Promise.all([
     qByIds("character_classes", "party_member_id", pmIds),
+    qByIds("party_member_backstories", "party_member_id", pmIds),
     qByIds("character_spells", "party_member_id", pmIds),
     qByIds("faction_npcs", "faction_id", factionIds),
     qByIds("faction_party_members", "faction_id", factionIds),
@@ -363,6 +368,7 @@ async function buildExport(campaignId: string): Promise<GrimoireBackup> {
     exported_at: new Date().toISOString(),
     campaign: campaignExport,
     party_members: partyMembers,
+    party_member_backstories: partyMemberBackstories,
     character_classes: characterClasses,
     custom_classes: customClasses,
     custom_subclasses: customSubclasses,
@@ -579,6 +585,9 @@ export async function executeImport(
     .single();
   if (campErr) throw new Error(`Campaign insert failed: ${campErr.message}`);
 
+  // A backup taken before the backstory opening had a table of its own (#1290).
+  const predatesOpenings = backup.party_member_backstories === undefined;
+
   try {
     // 2. Party members
     await batchInsert(
@@ -605,7 +614,24 @@ export async function executeImport(
         ideals: rMention(own.ideals, idMap),
         bonds: rMention(own.bonds, idMap),
         flaws: rMention(own.flaws, idMap),
-        player_description: rMention(own.player_description, idMap),
+        // In a backup from before #1290 this text was the backstory's opening as well, and the whole table could
+        // read it: it is restored as the private opening below, never back into the public About.
+        player_description: predatesOpenings ? null : rMention(own.player_description, idMap),
+      })),
+    );
+
+    // The private openings, under the restored characters. A backup from before they had a table carries each
+    // one in the character's own `player_description`, as the migration that split them found it (20261128232542).
+    const openings = predatesOpenings
+      ? backup.party_members
+          .filter((pm) => typeof pm.player_description === "string" && pm.player_description.trim() !== "")
+          .map((pm) => ({ party_member_id: pm.id, opening: pm.player_description }))
+      : (backup.party_member_backstories ?? []);
+    await batchInsert(
+      "party_member_backstories",
+      openings.map((row) => ({
+        party_member_id: r(row.party_member_id, idMap),
+        opening: rMention(row.opening, idMap),
       })),
     );
 

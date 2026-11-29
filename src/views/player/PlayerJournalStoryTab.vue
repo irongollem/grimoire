@@ -28,7 +28,7 @@
 
 <script setup lang="ts">
 /**
- * The journal's My story tab (#1226 story 10, frame 14): the character's own Backstory field as Before play, then the
+ * The journal's My story tab (#1226 story 10, frame 14): the character's private opening as Before play (`party_member_backstories`, #1290), then the
  * passages told to this player in the order the story grew, theirs editable and the DM's marked and read-only. The
  * database's own projection decides what arrives, so a passage the DM has not told is never here, nor the fact that it
  * exists. The DM's newest passage is marked New until the player has opened this tab since it was told.

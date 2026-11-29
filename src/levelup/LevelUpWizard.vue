@@ -158,6 +158,7 @@
       />
 
       <!-- Error -->
+      <p v-if="requirementsError" class="text-body text-destructive">{{ requirementsError }}</p>
       <p v-if="error" class="text-body text-destructive">{{ error }}</p>
 
       <!-- Confirm / Cancel -->
@@ -192,6 +193,8 @@ import LevelUpSpellsUnavailable from "./LevelUpSpellsUnavailable.vue";
 import { useLevelUpConfirm } from "./useLevelUpConfirm";
 import { isRuleEffectivelyEnabled } from "@/composables/rules/useOptionalRules";
 import { useLevelUpSpellSlots } from "./useLevelUpSpellSlots";
+import { spellRequirementArgsFor } from "./useLevelUpSpellRequirements";
+import { trimSelection } from "./pickSelection";
 import { castingListName } from "@/rules/subclassCasting";
 import { useClassScopedReset } from "./useClassScopedReset";
 import { useLevelUpClassSelection } from "./useLevelUpClassSelection";
@@ -265,7 +268,7 @@ const pickedSubclass = computed(() => {
 // ── Spell slot computation (multiclass-aware) ──────────────────────────────────
 const {
   chosenCasting, postLevelupSpellSlots, newSpellSlotSummary, spellsKnownGain, spellsKnownTotal,
-  cantripsKnownGain, cantripsKnownTotal, maxCastableLevel,
+  cantripsKnownGain, cantripsKnownTotal, requirementsReady, requirementsError, maxCastableLevel,
 } = useLevelUpSpellSlots({
   customClass: computed(() => customClass.value ?? null),
   systemClass,
@@ -284,6 +287,21 @@ const {
   // definition may claim "custom", so a custom class sharing an official
   // name never borrows the official policy table.
   definitionKind: computed(() => exactClassDefinition.value?.kind ?? "system"),
+  // The same arguments `apply_level_up` derives from the payload's class op, so the picks owed
+  // here are the ones the server holds the level to (#1287).
+  requirementArgs: computed(() => spellRequirementArgsFor({
+    memberId: props.member.id,
+    isAddingNewClass: isAddingNewClass.value,
+    className: memberClass.value,
+    levelInChosenClass: levelInChosenClass.value,
+    newClass: newClassDefinitionId.value && newClassDefinitionKind.value
+      ? { kind: newClassDefinitionKind.value, id: newClassDefinitionId.value }
+      : null,
+    existingRow: chosenExistingEntry.value,
+    // A subclass chosen at this level counts already; else the one the row holds.
+    subclassBeingChosen: needsSubclassChoice.value && !!subclassInput.value.trim() && !!subclassDefinitionId.value,
+    chosenSubclassDefinitionId: subclassDefinitionId.value,
+  })),
 });
 
 // ── Features, choices and resources (#976) ─────────────────────────────────────
@@ -379,6 +397,13 @@ const selectedSpellIds = ref(new Set<string>());
 const selectedCantripIds = ref(new Set<string>());
 const toggleSpell = (id: string) => togglePick(selectedSpellIds, id, spellsKnownGain.value);
 const toggleCantrip = (id: string) => togglePick(selectedCantripIds, id, cantripsKnownGain.value);
+// The counts are the server's and can change under an open wizard (a refused level re-reads them): the picks follow,
+// so a step that is no longer shown never holds Confirm shut with a pick nobody can see.
+watch([spellsKnownGain, cantripsKnownGain, requirementsReady], ([spells, cantrips, ready]) => {
+  if (!ready) return;
+  if (selectedSpellIds.value.size > spells) selectedSpellIds.value = trimSelection(selectedSpellIds.value, spells);
+  if (selectedCantripIds.value.size > cantrips) selectedCantripIds.value = trimSelection(selectedCantripIds.value, cantrips);
+});
 
 // Reset every per-class selection (subclass pin, spell/cantrip picks, feature
 // choices) whenever the chosen class changes — otherwise a stale
@@ -401,6 +426,8 @@ const canConfirm = computed(() => {
   if (hitDie.value === null) return false;
   // The class rows, definitions and subclasses are still loading: the slots built from them would read a casting subclass as a non-caster.
   if (!castingInputsLoaded.value) return false;
+  // The server has not said how many spells and cantrips this level takes: "not loaded" is not "none".
+  if (!requirementsReady.value) return false;
   if (hpMode.value === "roll" && rolledHp.value === null) return false;
   // The features are still loading: the picks owed are not known yet.
   if (featuresLoading.value) return false;

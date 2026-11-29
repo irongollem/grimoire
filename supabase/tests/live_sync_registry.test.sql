@@ -61,6 +61,8 @@ insert into live_sync_doorbell (name) values
   ('quest_beat_transitions'), ('campaign_sessions'), ('ruleset_reviews'),
   ('scriptorium_documents'), ('entity_mentions'), ('entity_notes'),
   ('quest_clocks'), ('character_classes'), ('character_spells'),
+  -- The private backstory opening rings its character's campaign (#1290).
+  ('party_member_backstories'),
   -- Play state (#1033 wave 1).
   ('handout_reveals'), ('location_reveals'), ('npc_reveals'),
   ('player_npc_ratings'), ('npc_favors'), ('faction_party_members'),

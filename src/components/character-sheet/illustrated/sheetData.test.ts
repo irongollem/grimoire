@@ -378,7 +378,7 @@ describe("toBack — narrative fields fall back to blank boxes by design", () =>
       flaws: null,
       notes: null,
     });
-    const back = toBack(m);
+    const back = toBack(m, null);
     expect(back.appearance).toBe("");
     expect(back.backstory).toBe("");
     expect(back.personality).toEqual({ traits: "", ideals: "", bonds: "", flaws: "" });
@@ -397,15 +397,20 @@ describe("toBack — narrative fields fall back to blank boxes by design", () =>
   it("populates from existing columns when present", () => {
     const m = member({
       physical_description: "Tall, silver-haired.",
-      player_description: "Grew up in a lighthouse.",
+      player_description: "How she presents to the party.",
       personality_traits: "Curious",
       notes: "Owes the thieves' guild a favor.",
     });
-    const back = toBack(m);
+    const back = toBack(m, "Grew up in a lighthouse.");
     expect(back.appearance).toBe("Tall, silver-haired.");
     expect(back.backstory).toBe("Grew up in a lighthouse.");
     expect(back.personality.traits).toBe("Curious");
     expect(back.generalnotes).toBe("Owes the thieves' guild a favor.");
+  });
+
+  // Bug caught: the public About printed as the private backstory for a reader who may not read the opening.
+  it("prints a blank backstory when the opening is unreadable, whatever the public About says", () => {
+    expect(toBack(member({ player_description: "How she presents to the party." }), null).backstory).toBe("");
   });
 });
 

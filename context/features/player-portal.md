@@ -330,14 +330,14 @@ A full equipment and item management system. Full detail documented separately i
 
 - One editable row per coin of the campaign's currency, with inline increment/decrement
 - "Drop Coins to Chat" form deducts chosen amounts and posts a currency-drop message to campaign chat
-- "Give coins…" opens a slip: a recipient (every other party member), one field per coin (`CoinInput`), a live "Leaves you 36 gp, 12 sp, 30 cp." line and a button naming the act ("Give 5 gp to Dorn"), disabled when nothing is entered or an amount is negative or above the purse (`coinGive.ts`, held by `coinGive.test.ts`). It calls `give_coins` through `useGiveCoins`; there is no accept step and no chat announcement, the receiver's page refreshes from the campaign ring. The DM gets the same on a character's Inventory tab (#1112)
+- "Give coins…" opens a slip: a recipient (every other character still at the table: `useActiveParty`, so the fallen and retired are not offered, and `give_coins` / `give_inventory_item` refuse one as a recipient whatever the picker shows, #1289), one field per coin (`CoinInput`), a live "Leaves you 36 gp, 12 sp, 30 cp." line and a button naming the act ("Give 5 gp to Dorn"), disabled when nothing is entered or an amount is negative or above the purse (`coinGive.ts`, held by `coinGive.test.ts`). It calls `give_coins` through `useGiveCoins`; there is no accept step and no chat announcement, the receiver's page refreshes from the campaign ring. The DM gets the same on a character's Inventory tab (#1112)
 
 **Giving items (#1112):** every row's menu (and a container's header menu) has a "Give to" group listing the other party members, stash rows included; the stash itself is a Move target, not repeated. A stack asks how many first (an inline count with minus and plus, default all); a container goes whole, contents with it. Always the `give_inventory_item` RPC (`useGiveInventoryItem`), never a `carried_by` update, which RLS no longer lets a player write into another pack.
 
 **Carry weight bar:**
 
 - Burden portrait (4 levels: unencumbered / encumbered / heavily encumbered / over encumbered): the character's OWN doll. Unencumbered shows the figure in its current outfit; each heavier level shows that cell of the doll's burden sheet (`PlayerCarryWeight`'s `burdenPicture` prop, from `burdenPicture()`). The four generic burden webp files are gone; a character with no doll of its own gets its species' or the size template's burden figures
-- Weight shown vs carry capacity (STR × 15 lbs, doubled for Powerful Build)
+- Weight shown vs carry capacity (STR × 15 lbs × the species' size factor; a `carries_as_larger` trait raises the size one step and its name shows as the badge)
 - Carry capacity override field (accepts absolute value, multiplier `*2`, or offset `+30`)
 - Colour-coded progress bar
 
@@ -399,7 +399,7 @@ Hosts `LevelUpWizard` (from `src/levelup/`) which guides the player through gain
 
 **Why it survived to production, which is the reusable lesson here.** On 17 Aug 2026 the `spells` table held 12 rows in the entire production database, and **all 12 belonged to the admin account** — covering Wizard, Warlock, Sorcerer, Druid, Paladin, Ranger, Artificer and Arcane Trickster, cantrips included. RLS scopes the table per user, so the one account anybody would naturally test level-up on was the only account where that picker was ever populated. The flow worked perfectly in testing and was broken for every real user. When testing anything that reads a user-scoped table, the admin account is the least representative fixture available: it has years of hand-made content no new user has.
 
-That failure mode is the thing to protect. `apply_level_up` (migration `20260720000026`) rejects any submission whose class spell/cantrip count differs from its own server-derived requirement, so a picker with nothing in it is not a cosmetic gap — it is an unenterable level. Three guards exist because of it:
+That failure mode is the thing to protect. `apply_level_up` (migration `20260720000026`) rejects any submission whose class spell/cantrip count differs from its own server-derived requirement (which the wizard now reads from `level_up_spell_requirements` rather than recomputing it, #1287), so a picker with nothing in it is not a cosmetic gap — it is an unenterable level. Three guards exist because of it:
 
 - **Class fallback.** If no library spell lists the class (a DM-built custom class appears in no `classes` array), the picker widens to the full castable list and says so, rather than showing an empty box.
 - **`available` vs. the rendered list.** `pickSpellCandidates` reports how many spells existed *before* the search box narrowed them, so "no match for your search" is never confused with "no library at all".
@@ -439,7 +439,7 @@ Tab: `/play/journal?tab=world` (`PlayerJournalWorldTab.vue`). The canon as a pla
 
 Tab: `/play/journal?tab=story`, after My Journal (`PlayerJournalStoryTab.vue`). The player's own character's backstory
 as it is written together with the DM (see "Backstories, written together" in [canon.md](canon.md)). First the character's
-Backstory field as **Before play** (`BackstoryBeforePlay`, editable, the same field the character page's About edits),
+private opening as **Before play** (`BackstoryBeforePlay`, editable, stored in `party_member_backstories` and read only by the owner, the seated player and the DM; the public About is `player_description`, shown by `PlayerLoreTab`),
 then the passages told to this player in the order the story grew (`written_at`), from `usePlayerCanon` (`get_player_canon`
 for the entry, `get_player_lore_passages` for the passages, which now say `by_dm` and `written_at`). Their own passages are
 editable and removable (`StoryPassage`: heading and text autosave through `updateMyPassage`, which reads the row back to
@@ -451,7 +451,7 @@ default: a backstory is party-visible on the sheet), every party member (`shared
 cannot write. Unread rides `player_read_items` (type `canon_backstory`, keyed by the entry, dated by the DM's newest told
 passage): the newest passage the DM told since the player last opened the tab is marked New, and `usePlayerUnread` carries
 it as the `story` section (the tab dot, the nav dot) and a `story` item in the Hearth's "new for you". The party member
-lightbox shows another character's Before play as before plus their passages told to the viewer (`PartyMemberStory`).
+lightbox shows another character's passages told to the viewer (`PartyMemberStory`); it shows their public About (`player_description`), never their Before play, which is private.
 
 ### Handouts (#970)
 

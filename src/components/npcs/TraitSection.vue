@@ -15,6 +15,12 @@
             @update:model-value="(v) => update(i, 'name', v)"
           />
         </label>
+        <AppCheckbox
+          v-if="carryFlag"
+          :model-value="entry.carries_as_larger === true"
+          label="Carries as one size larger"
+          @update:model-value="(v) => setCarryFlag(i, v)"
+        />
         <RichTextEditor
           :model-value="entry.description"
           placeholder="Description…"
@@ -40,12 +46,19 @@
 import { ref, watch } from "vue";
 import RichTextEditor from "@/components/common/richtext/RichTextEditor.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
+import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { IconClose } from "@/lib/icons";
 
-defineProps<{ label: string }>();
+defineProps<{
+  label: string;
+  /** Offer the species "Carries as one size larger" box on each row (#1288). */
+  carryFlag?: boolean;
+}>();
 
-const model = defineModel<Array<{ name: string; description: string }>>({ default: () => [] });
+type TraitRow = { name: string; description: string; carries_as_larger?: boolean };
+
+const model = defineModel<TraitRow[]>({ default: () => [] });
 
 /**
  * Stable per-item keys so Vue never reuses a Tiptap editor instance for a
@@ -77,6 +90,15 @@ function remove(i: number) {
   ownUpdate = true;
   const arr = [...model.value];
   arr.splice(i, 1);
+  model.value = arr;
+}
+
+/** Unchecking removes the key, so a species that never had the flag stores none. */
+function setCarryFlag(i: number, value: boolean) {
+  ownUpdate = true;
+  const arr = [...model.value];
+  const { carries_as_larger: _drop, ...rest } = arr[i]!;
+  arr[i] = value ? { ...rest, carries_as_larger: true } : rest;
   model.value = arr;
 }
 

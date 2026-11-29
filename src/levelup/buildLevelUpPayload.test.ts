@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { buildLevelUpPayload, type BuildLevelUpPayloadInput } from "./buildLevelUpPayload";
+import { spellRequirementArgsFor } from "./useLevelUpSpellRequirements";
 import type { PartyMember } from "@/types/party.types";
 import type { ResolvedPicks } from "./levelPicks";
 
@@ -395,5 +396,73 @@ describe("buildLevelUpPayload", () => {
     expect(spellRows).toContainEqual({ spell_id: "srd_guidance", is_prepared: true, always_prepared: true });
     const entry = (memberUpdate.level_choices as Record<number, { feature_spells?: string[] }>)[4];
     expect(entry.feature_spells).toEqual(["srd_guidance"]);
+  });
+});
+
+// #1287: the wizard asks the server how many spells this level takes, and apply_level_up works the same question out
+// from the payload's class op. If the two derive different arguments, the wizard asks about one level and is refused
+// on another, which is the reported bug again. This restates what the SQL reads from the op (20261127201203) and
+// holds the wizard's arguments to it.
+describe("the wizard asks about the level the payload sends", () => {
+  const heldRow = { class_definition_kind: "system" as const, class_definition_id: "def-existing", subclass_definition_id: "sub-held" };
+
+  /** What apply_level_up passes to required_level_up_spell_choices for this payload. */
+  function serverArgs(input: BuildLevelUpPayloadInput) {
+    const op = buildLevelUpPayload(input).classOp;
+    if (!op) throw new Error("no class op");
+    if (op.op === "add") {
+      return {
+        className: op.class_name, newClassLevel: op.levels,
+        definitionKind: op.class_definition_kind, definitionId: op.class_definition_id,
+        subclassDefinitionId: op.subclass_definition_id,
+      };
+    }
+    return {
+      className: input.memberClass, newClassLevel: op.levels,
+      definitionKind: heldRow.class_definition_kind, definitionId: heldRow.class_definition_id,
+      subclassDefinitionId: "subclass_name" in op ? (op.subclass_definition_id ?? null) : heldRow.subclass_definition_id,
+    };
+  }
+
+  /** What the wizard passes, from the same inputs (LevelUpWizard.vue, useLevelUpClassSelection.ts). */
+  function wizardArgs(input: BuildLevelUpPayloadInput) {
+    const adding = input.isAddingNewClass;
+    const { memberId: _memberId, ...args } = spellRequirementArgsFor({
+      memberId: input.member.id,
+      isAddingNewClass: adding,
+      className: adding ? input.newClassName : input.memberClass,
+      levelInChosenClass: adding
+        ? (input.existingClassOptions.length === 0 ? input.nextLevel : 1)
+        : (input.chosenExistingEntry?.levels ?? 0) + 1,
+      newClass: input.newClassDefinitionId && input.newClassDefinitionKind
+        ? { kind: input.newClassDefinitionKind, id: input.newClassDefinitionId }
+        : null,
+      existingRow: input.chosenExistingEntry ? heldRow : null,
+      subclassBeingChosen: input.needsSubclassChoice && !!input.subclassInput.trim() && !!input.subclassDefinitionId,
+      chosenSubclassDefinitionId: input.subclassDefinitionId ?? "",
+    });
+    return args;
+  }
+
+  const cases: [string, Partial<BuildLevelUpPayloadInput>][] = [
+    ["a further level in a held class", {}],
+    ["a held class choosing its subclass now", { needsSubclassChoice: true, subclassInput: "Hunter", subclassDefinitionId: "sub-new" }],
+    ["a subclass step with nothing chosen", { needsSubclassChoice: true, subclassInput: "", subclassDefinitionId: null }],
+    ["a second class, while a held row is still selected", {
+      isAddingNewClass: true, newClassName: "Wizard", newClassDefinitionId: "def-wizard", newClassDefinitionKind: "system",
+    }],
+    ["a second class with its subclass", {
+      isAddingNewClass: true, newClassName: "Cleric", newClassDefinitionId: "def-cleric", newClassDefinitionKind: "system",
+      needsSubclassChoice: true, subclassInput: "Life Domain", subclassDefinitionId: "sub-life",
+    }],
+    ["a classless character's first class, carrying its whole level", {
+      isAddingNewClass: true, newClassName: "Cleric", newClassDefinitionId: "def-cleric", newClassDefinitionKind: "system",
+      existingClassOptions: [], chosenExistingEntry: null,
+    }],
+  ];
+
+  it.each(cases)("%s", (_name, overrides) => {
+    const input = baseInput(overrides);
+    expect(wizardArgs(input)).toEqual(serverArgs(input));
   });
 });

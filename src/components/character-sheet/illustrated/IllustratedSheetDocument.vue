@@ -25,6 +25,7 @@
       :inventory="inventory"
       :class-input="classInput"
       side="back"
+      :backstory-opening="backstoryOpening"
       :theme="theme"
       :page-size="pageSize"
       :species-name="speciesName"
@@ -57,6 +58,8 @@ defineProps<{
   items?: Item[];
   /** Calibration aid: outline each overlay box (preview only). */
   debug?: boolean;
+  /** The private backstory opening, printed on the back. Null prints the blank box. */
+  backstoryOpening?: string | null;
 }>();
 </script>
 

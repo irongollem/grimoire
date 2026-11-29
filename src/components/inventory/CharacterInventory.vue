@@ -55,7 +55,7 @@
       :has-member="!!member"
       :burden-picture="burdenDollPicture"
       :burden-level="burdenLevel"
-      :powerful-build="powerfulBuild"
+      :carry-trait-name="carryTraitName"
       :total-carried-weight="totalCarriedWeight"
       :effective-capacity="effectiveCapacity"
       :carry-percent="carryPercent"
@@ -86,6 +86,7 @@
       :party-stash="partyStash"
       :show-stash="showStash"
       :party-members="partyMembers ?? []"
+      :give-recipients="activeParty ?? []"
       :all-containers="allContainers"
       :all-items="allItems"
       :catalogue="catalogue ?? []"
@@ -170,6 +171,7 @@ import { ref, computed, nextTick, watch } from "vue";
 import { useAuthStore } from "@/stores/auth";
 import { useAppUiStore } from "@/stores/ui/app";
 import { useParty } from "@/composables/party/useParty";
+import { useActiveParty } from "@/composables/party/useActiveParty";
 import { provideCharacterRuleset } from "@/composables/rules/useRuleset";
 import { useDollArt } from "@/composables/party/useDollArt";
 import { burdenPicture } from "@/lib/paperDoll/dollStack";
@@ -218,6 +220,8 @@ const { memberId, showStash = true } = defineProps<{
 const auth = useAuthStore();
 const appUi = useAppUiStore();
 const { data: partyMembers } = useParty();
+// Give targets only: a fallen or retired character still owns a sheet and a pack, so the lookups keep the full party.
+const { data: activeParty } = useActiveParty();
 const { data: inventory } = usePartyInventory();
 // `catalogue` is what the add pickers offer, slim (#972); `allItems` is what a carried row
 // resolves in (#961), so a character keeps its weight and details after an edition or
@@ -268,7 +272,7 @@ const containerWeight = (cid: string) => weights.value.containerContents.get(cid
 
 // ── Purse, capacity, burden ────────────────────────────────────────────────────
 const {
-  powerfulBuild,
+  carryTraitName,
   effectiveCapacity,
   carryPercent,
   carryColor,

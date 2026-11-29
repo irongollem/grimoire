@@ -127,6 +127,7 @@ insert into definer_registry (name, kind, reason) values
   ('give_item_drop', 'refuses', null),
   ('grab_item_drop', 'refuses', null),
   ('join_campaign_via_invite', 'refuses', null),
+  ('level_up_spell_requirements', 'refuses', null),
   ('load_demo_campaign', 'self', 'copies the demo into a campaign the caller owns'),
   ('mark_quest_move', 'refuses', null),
   ('merge_campaign_sessions', 'refuses', null),

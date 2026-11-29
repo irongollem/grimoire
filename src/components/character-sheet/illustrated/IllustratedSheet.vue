@@ -208,6 +208,7 @@ const {
   items = [],
   debug = false,
   fieldsOverride = null,
+  backstoryOpening = null,
 } = defineProps<{
   member: PartyMember;
   inventory: PartyInventoryItem[];
@@ -228,6 +229,8 @@ const {
   /** DEV calibration only: replaces the active config's field list so the
    *  calibration view can live-edit boxes before writing them to the config. */
   fieldsOverride?: FieldSpec[] | null;
+  /** The private backstory opening (`party_member_backstories`, #1290), a read of its own; null prints the blank box. */
+  backstoryOpening?: string | null;
 }>();
 
 // All plates, resolved to hashed build URLs. Keyed by their /src path so the
@@ -248,7 +251,7 @@ const sheet = computed(() => {
 const plateUrl = computed(() => resolvePlateUrl(pageSize, sheet.value.plate, plateModules));
 
 const front = computed(() => toFront(member, inventory, classInput, speciesName, backgroundName, ac, items));
-const back = computed(() => toBack(member));
+const back = computed(() => toBack(member, backstoryOpening));
 const pibfBlocks = computed(() => [
   { k: "Personality", v: back.value.personality.traits },
   { k: "Ideals", v: back.value.personality.ideals },
