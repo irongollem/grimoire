@@ -108,7 +108,7 @@ update public.party_members set level_choices = jsonb_build_object('14', jsonb_b
  where id = '99400000-0000-4000-8000-0000000000e1';
 set local role authenticated;
 select pg_temp.as_user(1);
-select lives_ok($$ select public.apply_de_level('99400000-0000-4000-8000-0000000000e1') $$, 'the owner levels the character down');
+select lives_ok($$ select public.apply_de_level('99400000-0000-4000-8000-0000000000e1', (select sum(levels)::int from public.character_classes where party_member_id = '99400000-0000-4000-8000-0000000000e1')) $$, 'the owner levels the character down');
 select is((pg_temp.pm()).languages, array['Common'], 'the language the level recorded as granted comes off, and the one held before stays');
 
 select * from finish();

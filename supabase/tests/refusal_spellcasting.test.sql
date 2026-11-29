@@ -120,7 +120,7 @@ select throws_ok($$ select public.open_spell_change_windows('93610000-0000-4000-
   '42501', 'Not authorized', 'a stranger cannot open another character''s spell-change windows');
 select throws_ok($$ select public.set_character_spell_prepared('93610000-0000-4000-8000-0000000000b1', false) $$,
   '42501', 'Not authorized', 'a stranger cannot unprepare another character''s spell');
-select throws_ok($$ select public.apply_de_level('93610000-0000-4000-8000-0000000000e1') $$,
+select throws_ok($$ select public.apply_de_level('93610000-0000-4000-8000-0000000000e1', (select sum(levels)::int from public.character_classes where party_member_id = '93610000-0000-4000-8000-0000000000e1')) $$,
   '42501', 'apply_de_level: not authorized for member 93610000-0000-4000-8000-0000000000e1',
   'a stranger cannot de-level another character');
 select throws_ok($$ select public.apply_level_up('93610000-0000-4000-8000-0000000000e1', '{"level":8}'::jsonb) $$,
@@ -198,7 +198,7 @@ select is(public.delete_character_spells('93610000-0000-4000-8000-0000000000e1',
 select throws_ok($$ select public.apply_level_up('93610000-0000-4000-8000-0000000000e1', '{"level":12}'::jsonb) $$,
   'P0001', 'apply_level_up: a source class operation is required',
   'the owner gets past authorization (the refusal is the missing class operation)');
-select lives_ok($$ select public.apply_de_level('93610000-0000-4000-8000-0000000000e1') $$,
+select lives_ok($$ select public.apply_de_level('93610000-0000-4000-8000-0000000000e1', (select sum(levels)::int from public.character_classes where party_member_id = '93610000-0000-4000-8000-0000000000e1')) $$,
   'the owner de-levels their own character');
 select is((select levels from public.character_classes where id = '93610000-0000-4000-8000-0000000000f1'), 6,
   'and the level came off');

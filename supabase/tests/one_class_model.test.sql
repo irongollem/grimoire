@@ -94,7 +94,7 @@ update public.party_members set level_choices = jsonb_build_object('4', jsonb_bu
  where id = '94600000-0000-4000-8000-0000000000e1';
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"94600000-0000-4000-8000-000000000002","role":"authenticated"}', true);
-select lives_ok($$ select public.apply_de_level('94600000-0000-4000-8000-0000000000e1') $$, 'a de-level that clears a pinned subclass goes through');
+select lives_ok($$ select public.apply_de_level('94600000-0000-4000-8000-0000000000e1', (select sum(levels)::int from public.character_classes where party_member_id = '94600000-0000-4000-8000-0000000000e1')) $$, 'a de-level that clears a pinned subclass goes through');
 reset role;
 select is((select coalesce(subclass_name, '-') || ' / ' || coalesce(subclass_definition_id::text, '-') || ' / ' || levels
              from public.character_classes where id = '94600000-0000-4000-8000-0000000000f1'),

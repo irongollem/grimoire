@@ -153,9 +153,11 @@ async function confirmDeLevel() {
   isPending.value = true;
   error.value = "";
   try {
-    // The database takes the top level back from its record in one transaction; only the two caches are sent.
+    // The database takes the top level back from its record in one transaction; only the two caches are sent, with
+    // the top level they were worked out for, so a character that moved on since is refused rather than mis-cached.
     const { error: rpcError } = await supabase.rpc("apply_de_level", {
       p_member_id: props.member.id,
+      p_expected_spent: levelsSpentOnClasses.value,
       p_caches: built,
     });
     if (rpcError) throw rpcError;

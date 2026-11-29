@@ -131,7 +131,7 @@ update public.party_members pm set level_choices = jsonb_build_object(
     'is_new_class', false, 'hp_gained', 0))
  where id = '91291000-0000-4000-8000-0000000000e1';
 set local role authenticated;
-select lives_ok($$ select public.apply_de_level('91291000-0000-4000-8000-0000000000e1') $$,
+select lives_ok($$ select public.apply_de_level('91291000-0000-4000-8000-0000000000e1', (select sum(levels)::int from public.character_classes where party_member_id = '91291000-0000-4000-8000-0000000000e1')) $$,
   'de-level takes a Fighter level away, from the level''s record');
 -- Bug caught: a de-level refunding the level as unspent instead of taking it away.
 select is(pg_temp.lvl('e1'), 4, 'the character drops to level 4');

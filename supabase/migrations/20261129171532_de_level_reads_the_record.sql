@@ -7,15 +7,17 @@
 -- the refund: the level is taken away (a correction, not a refund). One undo, not a browser copy and a database copy.
 --
 -- The browser sends only what it alone derives from the rules engine: the spell slots and class resource pools the
--- character has once the level is gone (`p_caches`: `spell_slots`, `class_resources`); both are caches the sheet also
--- rebuilds. A character's last class level is not de-levelled here, and a top level with no record is refused (it
--- cannot be undone exactly; the DM edits that character by hand).
+-- character has once the level is gone (`p_caches`: `spell_slots`, an array; `class_resources`, an object). Those
+-- were worked out for the top level the browser saw, so it names that level (`p_expected_spent`, the levels spent on
+-- classes) and a character that has moved on since (another tab levelled it, or took a level back) is refused rather
+-- than given caches for a level it no longer has. A character's last class level is not de-levelled here, and a top
+-- level with no record is refused (it cannot be undone exactly; the DM edits that character by hand).
 --
 -- One Fact, One Place: no table or column. The old four-argument function is dropped (no legacy).
 
 drop function public.apply_de_level(uuid, jsonb, jsonb, text[]);
 
-create function public.apply_de_level(p_member_id uuid, p_caches jsonb default '{}'::jsonb)
+create function public.apply_de_level(p_member_id uuid, p_expected_spent integer, p_caches jsonb default '{}'::jsonb)
 returns void
 language plpgsql
 security definer
@@ -36,7 +38,14 @@ begin
     raise exception 'apply_de_level: not authorized for member %', p_member_id using errcode = '42501';
   end if;
 
+  if (p_caches ? 'spell_slots' and jsonb_typeof(p_caches -> 'spell_slots') <> 'array')
+     or (p_caches ? 'class_resources' and jsonb_typeof(p_caches -> 'class_resources') <> 'object') then
+    raise exception 'apply_de_level: spell_slots must be an array and class_resources an object' using errcode = '22023';
+  end if;
   select coalesce(sum(levels), 0) into v_spent from public.character_classes where party_member_id = p_member_id;
+  if v_spent is distinct from p_expected_spent then
+    raise exception 'This character changed since the page was opened. Reload it and try again.' using errcode = '40001';
+  end if;
   if v_spent <= 1 then
     raise exception 'apply_de_level: a character''s last class level is not taken back here' using errcode = '22023';
   end if;
@@ -52,5 +61,5 @@ begin
 end;
 $$;
 
-revoke execute on function public.apply_de_level(uuid, jsonb) from public, anon;
-grant execute on function public.apply_de_level(uuid, jsonb) to authenticated, service_role;
+revoke execute on function public.apply_de_level(uuid, integer, jsonb) from public, anon;
+grant execute on function public.apply_de_level(uuid, integer, jsonb) to authenticated, service_role;

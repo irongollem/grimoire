@@ -138,7 +138,7 @@ update public.party_members set skill_proficiencies = '{"athletics": "proficient
 update public.character_classes set levels = 3 where id = '97602000-0000-4000-8000-0000000000a1';
 set local role authenticated;
 select pg_temp.as_user(1);
-select lives_ok($$ select public.apply_de_level('97602000-0000-4000-8000-0000000000e1') $$,
+select lives_ok($$ select public.apply_de_level('97602000-0000-4000-8000-0000000000e1', (select sum(levels)::int from public.character_classes where party_member_id = '97602000-0000-4000-8000-0000000000e1')) $$,
   'the owner levels the character down, taking its picks back');
 select is((pg_temp.pm()).class_choices, '{}'::jsonb, 'the feat the level recorded is gone');
 select is((pg_temp.pm()).skill_proficiencies, '{}'::jsonb, 'so is the skill it gave');
@@ -149,7 +149,7 @@ select is((pg_temp.pm()).tool_proficiencies, '{}'::text[], 'and a tool proficien
 
 select pg_temp.as_user(3);
 select throws_ok($$
-  select public.apply_de_level('97602000-0000-4000-8000-0000000000e1')
+  select public.apply_de_level('97602000-0000-4000-8000-0000000000e1', (select sum(levels)::int from public.character_classes where party_member_id = '97602000-0000-4000-8000-0000000000e1'))
 $$, '42501', null, 'a stranger cannot level the character down');
 select throws_ok($$
   select public.apply_level_up('97602000-0000-4000-8000-0000000000e1', '{"level": 4}'::jsonb,

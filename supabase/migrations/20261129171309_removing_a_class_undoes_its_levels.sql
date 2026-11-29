@@ -211,7 +211,9 @@ begin
 
   v_new_max := greatest(1, v_pm.max_hp - coalesce((v_entry ->> 'hp_gained')::integer, 0));
 
-  -- Spells the level learned or its features added, unless an earlier level also lists them.
+  -- Spells the level learned or its features added, unless an earlier level also lists them. Only the copies a level
+  -- writes: this class's own, or a feat's taken at a level. A species', an item's or another source's copy of the same
+  -- spell is a separate row (the key is member, spell and source) and is never a level's to take.
   v_learned := private.json_text_array(v_entry -> 'spells_learned') || private.json_text_array(v_entry -> 'cantrips_learned')
             || private.json_text_array(v_entry -> 'feature_spells');
   select coalesce(array_agg(s), '{}') into v_kept
@@ -220,7 +222,8 @@ begin
                 || private.json_text_array(e.value -> 'feature_spells')) s
    where e.key ~ '^[0-9]+$' and e.key::integer < v_spent;
   delete from public.character_spells
-   where party_member_id = p_member_id and spell_id = any (v_learned) and spell_id <> all (v_kept);
+   where party_member_id = p_member_id and spell_id = any (v_learned) and spell_id <> all (v_kept)
+     and (source_type = 'feat' or (source_type = 'class' and source_class_id = v_row.id));
 
   update public.party_members set
     str = str - coalesce((v_record -> 'abilityIncreases' ->> 'str')::integer, 0),

@@ -390,7 +390,7 @@ update public.party_members set level_choices = jsonb_build_object('2', jsonb_bu
  where id = pg_temp.u('ea');
 set local role authenticated;
 select pg_temp.as_user();
-select lives_ok(format($$ select public.apply_de_level(%L) $$, pg_temp.t('ea')),
+select lives_ok(format($$ select public.apply_de_level(%L, (select sum(levels)::int from public.character_classes where party_member_id = %L)) $$, pg_temp.t('ea'), pg_temp.t('ea')),
   'a de-level of the level that chose a subclass option runs');
 -- Bug caught: the option outlived the level that chose it.
 select is((select subclass_variant from public.character_classes where party_member_id = pg_temp.u('ea')), null,

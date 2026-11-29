@@ -73,7 +73,7 @@ select pg_temp.as_user(3);
 select isnt_empty($$ select id from public.party_members where id = '94700000-0000-4000-8000-0000000000e1' $$,
   'control: the creator, a member of the table, still sees the character he handed over');
 select throws_ok($$
-  select public.apply_de_level('94700000-0000-4000-8000-0000000000e1')
+  select public.apply_de_level('94700000-0000-4000-8000-0000000000e1', (select sum(levels)::int from public.character_classes where party_member_id = '94700000-0000-4000-8000-0000000000e1'))
 $$, '42501', null, 'but he cannot level it down');
 select throws_ok($$
   select public.apply_level_up('94700000-0000-4000-8000-0000000000e1', '{"level": 4}'::jsonb,
@@ -105,7 +105,7 @@ select is((pg_temp.pm('e1')).max_hp || ' / ' || (pg_temp.pm('e1')).level || ' / 
 set local role authenticated;
 select pg_temp.as_user(2);
 select lives_ok($$
-  select public.apply_de_level('94700000-0000-4000-8000-0000000000e1')
+  select public.apply_de_level('94700000-0000-4000-8000-0000000000e1', (select sum(levels)::int from public.character_classes where party_member_id = '94700000-0000-4000-8000-0000000000e1'))
 $$, 'control: the owner acts for her character');
 select isnt_empty($$
   update public.character_classes set hit_dice_used = 1
@@ -116,7 +116,7 @@ select lives_ok($$ select public.acknowledge_ruleset_reviews('94700000-0000-4000
 
 select pg_temp.as_user(3);
 select lives_ok($$
-  select public.apply_de_level('94700000-0000-4000-8000-0000000000e2')
+  select public.apply_de_level('94700000-0000-4000-8000-0000000000e2', (select sum(levels)::int from public.character_classes where party_member_id = '94700000-0000-4000-8000-0000000000e2'))
 $$, 'control: a creator still acts for a character nobody owns');
 select isnt_empty($$
   update public.character_classes set hit_dice_used = 1
@@ -129,7 +129,7 @@ select pg_temp.as_user(1);
 select isnt_empty($$ select id from public.character_classes where party_member_id = '94700000-0000-4000-8000-0000000000e3' $$,
   'the DM reads the class of a character its player made herself (he is neither its creator nor its owner)');
 select lives_ok($$
-  select public.apply_de_level('94700000-0000-4000-8000-0000000000e3')
+  select public.apply_de_level('94700000-0000-4000-8000-0000000000e3', (select sum(levels)::int from public.character_classes where party_member_id = '94700000-0000-4000-8000-0000000000e3'))
 $$, 'control: and acts for it through the level RPCs, as the table''s DM');
 select is_empty($$
   update public.character_classes set hit_dice_used = 2

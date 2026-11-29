@@ -232,7 +232,7 @@ update public.party_members set level_choices = jsonb_build_object('8', jsonb_bu
   'class_definition_id', (select class_definition_id::text from public.character_classes where id = '00000000-0000-4000-8000-000000000546'),
   'spells_learned', jsonb_build_array('00000000-0000-4000-8000-000000000557')))
  where id = '00000000-0000-4000-8000-000000000544';
-select lives_ok($$ select public.apply_de_level('00000000-0000-4000-8000-000000000544') $$,
+select lives_ok($$ select public.apply_de_level('00000000-0000-4000-8000-000000000544', (select sum(levels)::int from public.character_classes where party_member_id = '00000000-0000-4000-8000-000000000544')) $$,
   'de-level reverses the class and learned-spell changes atomically');
 select is((select levels from public.character_classes where id = '00000000-0000-4000-8000-000000000546'),
   7, 'de-level takes the level off the class it was taken in');

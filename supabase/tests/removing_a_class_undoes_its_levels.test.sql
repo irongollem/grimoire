@@ -11,7 +11,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(27);
+select plan(33);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data) values
   ('91306000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
@@ -39,10 +39,16 @@ insert into public.party_members (id, user_id, owner_user_id, campaign_id, name,
      '2', pg_temp.entry('Fighter', true, 8, '{"skills": {"athletics": {"from": null, "to": "proficient"}}, "masteries": {"added": ["longsword"], "removed": []}}'),
      '3', pg_temp.entry('Wizard', false, 5),
      '4', pg_temp.entry('Fighter', false, 7, '{"record": {"choices": {"fighting_style": {"added": ["defense"], "removed": []}}, "abilityIncreases": {"str": 2}, "feats": ["tough"], "swaps": {}}}'),
-     '5', pg_temp.entry('Wizard', false, 4, '{"spells_learned": ["srd_fireball"]}')));
+     '5', pg_temp.entry('Wizard', false, 4, '{"spells_learned": ["91306000-0000-4000-8000-0000000000f1"]}')));
 insert into public.character_classes (id, party_member_id, class_name, levels, is_primary, sort_order, class_definition_id, class_definition_kind) values
   ('91306000-0000-4000-8000-0000000000a1', '91306000-0000-4000-8000-0000000000e1', 'Wizard', 3, true, 0, pg_temp.def('Wizard'), 'system'),
   ('91306000-0000-4000-8000-0000000000a2', '91306000-0000-4000-8000-0000000000e1', 'Fighter', 2, false, 1, pg_temp.def('Fighter'), 'system');
+-- A Wizard spell twice: the copy level 5 learned through the Wizard, and the species' own copy of the same spell.
+insert into public.spells (id, user_id, name, level, classes) values
+  ('91306000-0000-4000-8000-0000000000f1', '91306000-0000-4000-8000-000000000001', 'Kindle', 1, array['Wizard']);
+insert into public.character_spells (party_member_id, spell_id, source_type, source_class_id, source_label) values
+  ('91306000-0000-4000-8000-0000000000e1', '91306000-0000-4000-8000-0000000000f1', 'class', '91306000-0000-4000-8000-0000000000a1', null),
+  ('91306000-0000-4000-8000-0000000000e1', '91306000-0000-4000-8000-0000000000f1', 'racial', null, 'Fire-touched');
 
 -- The walk the class removal runs, from the Fighter's first level (2).
 select is(private.undo_levels_down_to('91306000-0000-4000-8000-0000000000e1', 2), 1, 'the walk stops above the floor');
@@ -68,6 +74,11 @@ select is((select saving_throw_proficiencies from public.party_members where id 
   array['int', 'wis'], 'the first class''s saving throws stay with level 1');
 select is((select array_agg(k order by k) from public.party_members pm, jsonb_object_keys(pm.level_choices) k
             where pm.id = '91306000-0000-4000-8000-0000000000e1'), array['1'], 'only level 1''s record is left');
+select ok(not exists (select 1 from public.character_spells where party_member_id = '91306000-0000-4000-8000-0000000000e1'
+                       and spell_id = '91306000-0000-4000-8000-0000000000f1' and source_type = 'class'), 'the spell level 5 learned comes off');
+-- Bug caught: the undo deleting by spell alone, so the species' copy of the same spell went with the class's.
+select is((select count(*)::int from public.character_spells where party_member_id = '91306000-0000-4000-8000-0000000000e1'
+             and spell_id = '91306000-0000-4000-8000-0000000000f1' and source_type = 'racial'), 1, 'the species'' copy of the same spell stays');
 
 -- e2. An old character: Fighter 3, no level records. The walk takes nothing back.
 insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset, max_hp, current_hp) values
@@ -117,16 +128,29 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"91306000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 
 -- Bug caught: de-levelling a character's last class level, leaving it classless with its level 1 record gone.
-select throws_ok($$ select public.apply_de_level('91306000-0000-4000-8000-0000000000e4') $$,
+select throws_ok($$ select public.apply_de_level('91306000-0000-4000-8000-0000000000e4', (select sum(levels)::int from public.character_classes where party_member_id = '91306000-0000-4000-8000-0000000000e4')) $$,
   '22023', 'apply_de_level: a character''s last class level is not taken back here', 'a last class level is refused');
 -- Bug caught: a top level with no record guessed at (or silently skipped), so a client could lower the level by a number.
-select throws_ok($$ select public.apply_de_level('91306000-0000-4000-8000-0000000000e5') $$,
+select throws_ok($$ select public.apply_de_level('91306000-0000-4000-8000-0000000000e5', (select sum(levels)::int from public.character_classes where party_member_id = '91306000-0000-4000-8000-0000000000e5')) $$,
   '22023', 'apply_de_level: level 2 has no record to take back', 'a top level with no record is refused');
 select is((select levels from public.character_classes where id = '91306000-0000-4000-8000-0000000000a6'), 2,
   'and the refusal changed nothing');
 
+-- Bug caught (the #1287 lesson): caches worked out for a top level the character no longer has (another tab levelled
+-- it, or took a level back) written over the real ones.
+select throws_ok($$ select public.apply_de_level('91306000-0000-4000-8000-0000000000e6', 4, '{"spell_slots": []}'::jsonb) $$,
+  '40001', 'This character changed since the page was opened. Reload it and try again.',
+  'a de-level for a top level the character no longer has is refused');
+-- Bug caught: a malformed cache stored, breaking every sheet that reads the slots as a list or the pools as a map.
+select throws_ok($$ select public.apply_de_level('91306000-0000-4000-8000-0000000000e6', 3, '{"spell_slots": {"level": 1}}'::jsonb) $$,
+  '22023', 'apply_de_level: spell_slots must be an array and class_resources an object', 'slots that are not a list are refused');
+select throws_ok($$ select public.apply_de_level('91306000-0000-4000-8000-0000000000e6', 3, '{"class_resources": []}'::jsonb) $$,
+  '22023', 'apply_de_level: spell_slots must be an array and class_resources an object', 'pools that are not a map are refused');
+select is((select levels from public.character_classes where id = '91306000-0000-4000-8000-0000000000a7'), 3,
+  'and those refusals changed nothing');
+
 select lives_ok($$
-  select public.apply_de_level('91306000-0000-4000-8000-0000000000e6',
+  select public.apply_de_level('91306000-0000-4000-8000-0000000000e6', (select sum(levels)::int from public.character_classes where party_member_id = '91306000-0000-4000-8000-0000000000e6'),
     '{"spell_slots": [{"level": 1, "max": 3, "used": 0, "pool": "spellcasting", "recovery": "long"}],
       "class_resources": {"second_wind": {"current": 1, "max": 2, "rest": "short"}}}'::jsonb)
 $$, 'a de-level of a recorded level runs');
@@ -142,7 +166,7 @@ select is((select jsonb_array_length(spell_slots) || ':' || (spell_slots -> 0 ->
 select is((select class_resources -> 'second_wind' ->> 'max' from public.party_members where id = '91306000-0000-4000-8000-0000000000e6'), '2',
   'and so are the class resources');
 -- Bug caught: a call without caches overwriting the stored ones with null or empty.
-select lives_ok($$ select public.apply_de_level('91306000-0000-4000-8000-0000000000e6') $$, 'a de-level with no caches runs');
+select lives_ok($$ select public.apply_de_level('91306000-0000-4000-8000-0000000000e6', (select sum(levels)::int from public.character_classes where party_member_id = '91306000-0000-4000-8000-0000000000e6')) $$, 'a de-level with no caches runs');
 select is((select spell_slots -> 0 ->> 'max' from public.party_members where id = '91306000-0000-4000-8000-0000000000e6'), '3',
   'and leaves the stored caches as they were');
 reset role;
