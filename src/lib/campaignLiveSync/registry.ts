@@ -174,22 +174,20 @@ export const LISTENER_ONLY_SIGNALS: ReadonlySet<string> = new Set(["soundboard_b
 const SYNC_TABLE_OVERRIDES: Readonly<Record<string, readonly string[]>> = {
   // The table's own name still rings on a delete, which the `_player` signal
   // does not cover, so it refreshes the players' projection as well.
-  // REVEALS_KEY: an unshare takes a note off the player's unread set.
-  notes: ["notes", PLAYER_NOTES_KEY, CAMPAIGN_SECRETS_KEY, REVEALS_KEY],
+  notes: ["notes", PLAYER_NOTES_KEY, CAMPAIGN_SECRETS_KEY],
   factions: ["factions", PLAYER_FACTIONS_KEY, CAMPAIGN_SECRETS_KEY, CONNECTIONS_KEY],
-  // REVEALS_KEY: an unshare takes a place off the player's unread set.
-  locations: ["locations", CAMPAIGN_SECRETS_KEY, CONNECTIONS_KEY, REVEALS_KEY],
+  locations: ["locations", CAMPAIGN_SECRETS_KEY, CONNECTIONS_KEY],
   // A recipe card names and pictures its items through get_craftable_output_items.
   items: ["items", CAMPAIGN_SECRETS_KEY, "craftable-output-items", CONNECTIONS_KEY],
   // A deity is a node of the web: a rename or a new portrait reaches every sheet that names it.
   deities: ["deities", CONNECTIONS_KEY],
+  // REVEALS_KEY: puzzles have no player signal, so an unshare reaches the player's unread set only through this one.
   puzzle_rooms: ["puzzle_rooms", CAMPAIGN_SECRETS_KEY, REVEALS_KEY],
-  npcs: ["npcs", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, CONNECTIONS_KEY, REVEALS_KEY],
+  npcs: ["npcs", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, CONNECTIONS_KEY],
   // get_connections (#1084) reads these as ties: a quest's giver and place, an NPC's pack. A rename also
   // reaches every sheet that names the other end.
   // A level milestone shows each quest it waits on as done or not (#1021 row 27).
-  // REVEALS_KEY: a quest leaving the Quest Log's statuses leaves the unread set.
-  quests: ["quests", CONNECTIONS_KEY, LEVEL_MILESTONES_KEY, REVEALS_KEY],
+  quests: ["quests", CONNECTIONS_KEY, LEVEL_MILESTONES_KEY],
   npc_inventory: ["npc-inventory", CONNECTIONS_KEY],
   // The DM's editor and the players' view read the same two tables; a player
   // taking a pin also rings it, which is how the DM watches a notice come down.
