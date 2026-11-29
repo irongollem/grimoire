@@ -18,6 +18,7 @@ import {
   type LevelChoiceRecord,
 } from "@/rules/features/levelUpChoices";
 import type {
+  SkillKey,
   PartyMember,
   SpellSlotEntry,
   LevelChoiceEntry,
@@ -25,6 +26,7 @@ import type {
 } from "@/types/party.types";
 import type { CharacterSpell } from "@/types/spell.types";
 import { applyFeatureGrants, mergeSkillChanges, type FeatureSpellInput, featureSpellRows } from "./featureGrants";
+import { firstClassSaves, skillPickChanges } from "./firstClass";
 import { applyMasteryChanges, applySkillChanges, type ResolvedPicks } from "./levelPicks";
 
 /** One character_spells row to insert (matches apply_level_up's p_spell_rows). */
@@ -111,6 +113,11 @@ export interface BuildLevelUpPayloadInput {
   newClassDefinitionKind: "system" | "custom" | null;
   /** The option picked from the subclass's `spell_variants` at this level, or null when none was asked. */
   subclassVariant: string | null;
+  /**
+   * Set when the level opens the character's first class: the class definition's saving throws (names) and the skills
+   * the player picked from its list. Null for any later level and for a later class, which give neither.
+   */
+  firstClass: { savingThrows: readonly string[]; skillPicks: readonly SkillKey[] } | null;
   /** All spell ids the character already has — feature spell grants and picks skip these. */
   existingSpellIds: Set<string>;
   /** The `grants` of every feature newly granted at this level (class, subclass, and the feats taken). */
@@ -138,13 +145,14 @@ export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPay
     subclassInput, subclassDefinitionId,
     selectedSpellIds, selectedCantripIds, newClassName,
     newClassDefinitionId, newClassDefinitionKind,
-    subclassVariant, existingSpellIds, featureGrants, featureSpells,
+    subclassVariant, existingSpellIds, featureGrants, featureSpells, firstClass,
   } = input;
 
   const update: Record<string, unknown> = {
     proficiency_bonus: newProfBonus,
     max_hp: member.max_hp + hpGain,
-    current_hp: member.current_hp + hpGain,
+    // A first class sets max HP to the hit die's maximum, which can be below a classless character's 8.
+    current_hp: Math.max(0, member.current_hp + hpGain),
     hit_dice_remaining: newHitDiceCount,
   };
 
@@ -193,15 +201,21 @@ export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPay
     newProfsGranted = newClassProficiencyGrants.filter((p) => !existingProfs.includes(p));
   }
 
+  // The first class's saving throws: only those the character does not already hold, so a de-level takes back exactly these.
+  const savesAdded = firstClass ? firstClassSaves(firstClass.savingThrows, member.saving_throw_proficiencies) : [];
+  if (savesAdded.length > 0) update.saving_throw_proficiencies = [...member.saving_throw_proficiencies, ...savesAdded];
+
   // The level's picks: class_choices, Expertise and new skills, Weapon Mastery.
   if (!isEmptyRecord(picks.record)) update.class_choices = applyLevelChoices(member.class_choices, picks.record);
   // What the features give outright lands on top of the picks, so a skill picked and granted in one level is not counted twice.
-  const skillsAfterPicks = applySkillChanges(member.skill_proficiencies, picks.skills, "apply");
+  // The first class's skill picks are the level's own skill changes, merged with the feature picks below.
+  const classSkills = firstClass ? skillPickChanges(firstClass.skillPicks) : {};
+  const skillsAfterPicks = applySkillChanges(member.skill_proficiencies, mergeSkillChanges(classSkills, picks.skills), "apply");
   const grants = applyFeatureGrants(
     { skills: skillsAfterPicks, tools: (update.tool_proficiencies as string[] | undefined) ?? member.tool_proficiencies, languages: member.languages },
     featureGrants,
   );
-  const levelSkills = mergeSkillChanges(picks.skills, grants.skills);
+  const levelSkills = mergeSkillChanges(mergeSkillChanges(classSkills, picks.skills), grants.skills);
   if (Object.keys(levelSkills).length > 0) {
     update.skill_proficiencies = applySkillChanges(member.skill_proficiencies, levelSkills, "apply");
   }
@@ -239,6 +253,7 @@ export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPay
   if (selectedSpellIds.size > 0) choiceEntry.spells_learned = [...selectedSpellIds];
   if (selectedCantripIds.size > 0) choiceEntry.cantrips_learned = [...selectedCantripIds];
   if (newProfsGranted.length > 0) choiceEntry.new_class_profs = newProfsGranted;
+  if (savesAdded.length > 0) choiceEntry.saves = savesAdded;
   const level_choices: LevelChoices = { ...member.level_choices, [nextLevel]: choiceEntry };
   update.level_choices = level_choices;
 

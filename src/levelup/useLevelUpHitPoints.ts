@@ -2,6 +2,7 @@ import { computed, ref, type ComputedRef } from "vue";
 import type { DieSize } from "@/lib/dice/dice";
 import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
 import type { PartyMember } from "@/types/party.types";
+import { firstClassMaxHp } from "./firstClass";
 
 export type HpMode = "average" | "roll" | "max";
 
@@ -17,6 +18,8 @@ export function useLevelUpHitPoints(input: {
   subclassHpBonus: ComputedRef<number>;
   /** The spent ordinal after this pass (levels spent on classes, plus one). */
   nextLevel: ComputedRef<number>;
+  /** The level opens the character's first class: its hit points are the creation rule, not a roll or an average. */
+  firstClass: ComputedRef<boolean>;
 }) {
   const { hitDie } = input;
   const conMod = computed(() => Math.floor((input.member().con - 10) / 2));
@@ -45,10 +48,13 @@ export function useLevelUpHitPoints(input: {
     if (r) rolledHp.value = r.total;
   }
 
-  /** HP gained at this level-up. Minimum 1 per 5e guidance (no negative levels). */
+  /** HP gained at this level-up. Minimum 1 per 5e guidance (no negative levels), except a first class, which sets max HP. */
   const hpGain = computed(() => {
     // No die yet: nothing to gain. canConfirm refuses to apply until it resolves.
     if (hitDie.value === null || hpAverageValue.value === null) return 0;
+    // A first class sets max HP to the hit die's maximum + CON, as creation does. The gain is the change from the
+    // current max (a classless character has 8), so taking the level back lands exactly on it.
+    if (input.firstClass.value) return firstClassMaxHp(hitDie.value, conMod.value) - input.member().max_hp;
     const bonus = input.subclassHpBonus.value;
     if (hpMode.value === "roll") {
       if (rolledHp.value === null) return 0;

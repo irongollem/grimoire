@@ -62,6 +62,7 @@ function baseInput(overrides: Partial<BuildLevelUpPayloadInput> = {}): BuildLeve
     existingSpellIds: new Set(),
     featureGrants: [],
     featureSpells: { due: [], values: {}, isFeat: () => false, classHasSpellcasting: false },
+    firstClass: null,
     ...overrides,
   };
 }
@@ -498,5 +499,58 @@ describe("the wizard asks about the level the payload sends", () => {
   it.each(cases)("%s", (_name, overrides) => {
     const input = baseInput(overrides);
     expect(wizardArgs(input)).toEqual(serverArgs(input));
+  });
+});
+
+describe("a first class", () => {
+  // A classless character: 8 max HP, no saves, one level banked.
+  const classless = member({
+    max_hp: 8, current_hp: 8, con: 14, saving_throw_proficiencies: ["wis"], skill_proficiencies: { perception: "proficient" },
+  });
+  const firstClassInput = (overrides: Partial<BuildLevelUpPayloadInput> = {}) => baseInput({
+    member: classless, nextLevel: 1, hpGain: 12 - 8, isAddingNewClass: true, memberClass: "Fighter",
+    chosenExistingEntry: null, existingClassOptions: [], newClassName: "Fighter", newClassDefinitionId: "fighter-def",
+    newClassDefinitionKind: "system",
+    firstClass: { savingThrows: ["Strength", "Wisdom"], skillPicks: ["athletics", "history"] },
+    ...overrides,
+  });
+
+  // Bug caught (#1309): a classless character taking Fighter got no saving throws, because nothing in the level-up
+  // wrote them. It gets the definition's, minus any it already held, and the level records exactly the added ones.
+  it("applies the definition's saves the character lacks and records exactly those", () => {
+    const { memberUpdate } = buildLevelUpPayload(firstClassInput());
+    expect(memberUpdate.saving_throw_proficiencies).toEqual(["wis", "str"]);
+    expect((memberUpdate.level_choices as Record<number, { saves?: string[] }>)[1].saves).toEqual(["str"]);
+  });
+
+  // Bug caught (#1309): a later class's level handed out saving throws (5e gives them to the first class only).
+  it("gives a multiclass level no saves", () => {
+    const { memberUpdate } = buildLevelUpPayload(baseInput({ firstClass: null }));
+    expect(memberUpdate).not.toHaveProperty("saving_throw_proficiencies");
+    expect((memberUpdate.level_choices as Record<number, { saves?: string[] }>)[4].saves).toBeUndefined();
+  });
+
+  // Bug caught (#1309): the picks were applied but not recorded, so a de-level left the class's skills behind.
+  it("applies the skill picks and records them as proficient from nothing", () => {
+    const { memberUpdate } = buildLevelUpPayload(firstClassInput());
+    expect(memberUpdate.skill_proficiencies).toEqual({ perception: "proficient", athletics: "proficient", history: "proficient" });
+    const entry = (memberUpdate.level_choices as Record<number, { skills: Record<string, unknown> }>)[1];
+    expect(entry.skills).toEqual({ athletics: { from: null, to: "proficient" }, history: { from: null, to: "proficient" } });
+  });
+
+  // Bug caught (#1309): the HP recorded was the roll, not the change from the classless 8, so taking the level back
+  // landed on 8 minus the roll. hp_gained is new max (d10 + CON 2 = 12) minus 8.
+  it("records the change from the classless max HP so the de-level lands on it", () => {
+    const { memberUpdate } = buildLevelUpPayload(firstClassInput());
+    expect(memberUpdate.max_hp).toBe(12);
+    expect((memberUpdate.level_choices as Record<number, { hp_gained: number }>)[1].hp_gained).toBe(4);
+  });
+
+  // Bug caught (#1309): a first class whose hit die is smaller than 8 + CON drove current HP below zero.
+  it("never leaves current HP below zero when the first class's maximum is under the classless 8", () => {
+    const { memberUpdate } = buildLevelUpPayload(firstClassInput({
+      member: member({ max_hp: 8, current_hp: 2, con: 6, saving_throw_proficiencies: [] }), hpGain: 4 - 8,
+    }));
+    expect(memberUpdate.current_hp).toBe(0);
   });
 });

@@ -1,11 +1,14 @@
--- De-level takes back the subclass variant a level chose (#1309).
+-- De-level takes back the subclass variant and the saving throws a level gave (#1309).
 --
 -- A level records the variant it chose (`level_choices[n].subclass_variant`, an affinity or a domain option), and the
 -- client sends `clear_subclass_variant` when it takes that level back. Clearing a subclass clears its variant too: a
 -- variant belongs to its subclass, and `character_classes_variant_needs_subclass` refuses one without it. Before this,
 -- the variant outlived the level that chose it.
 --
--- One Fact, One Place: no table or column; the function is restated whole from 20261129133358 with that one change.
+-- A first class gives its saving throws, recorded on that level (`level_choices[n].saves`); taking the level back
+-- writes `saving_throw_proficiencies` without them, so the member update accepts that column too.
+--
+-- One Fact, One Place: no table or column; the function is restated whole from 20261129133358 with those changes.
 
 CREATE OR REPLACE FUNCTION public.apply_de_level(p_member_id uuid, p_member_update jsonb, p_class_op jsonb DEFAULT NULL::jsonb, p_spell_ids text[] DEFAULT '{}'::text[])
  RETURNS void
@@ -49,6 +52,8 @@ begin
     class_choices      = case when p_member_update ? 'class_choices'      then p_member_update->'class_choices'              else class_choices end,
     level_choices      = case when p_member_update ? 'level_choices'      then p_member_update->'level_choices'              else level_choices end,
     skill_proficiencies = case when p_member_update ? 'skill_proficiencies' then p_member_update->'skill_proficiencies'      else skill_proficiencies end,
+    saving_throw_proficiencies = case when p_member_update ? 'saving_throw_proficiencies'
+      then array(select jsonb_array_elements_text(p_member_update->'saving_throw_proficiencies')) else saving_throw_proficiencies end,
     weapon_masteries   = case when p_member_update ? 'weapon_masteries'
       then array(select jsonb_array_elements_text(p_member_update->'weapon_masteries')) else weapon_masteries end,
     tool_proficiencies = case when p_member_update ? 'tool_proficiencies'

@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { effectScope, ref, computed, nextTick } from "vue";
 import { useClassScopedReset } from "./useClassScopedReset";
+import type { SkillKey } from "@/types/party.types";
 
 function setup(initialIdentity: string) {
   const identity = ref(initialIdentity);
@@ -11,6 +12,7 @@ function setup(initialIdentity: string) {
   const selectedCantripIds = ref(new Set(["srd_light"]));
   const choiceValues = ref<Record<string, unknown>>({ "feat-1:favored_enemy": { picks: ["Orcs"] } });
   const swapPicks = ref<Record<string, string>>({ favored_enemy: "favored-foe" });
+  const skillPicks = ref<SkillKey[]>(["athletics", "history"]);
 
   const scope = effectScope();
   scope.run(() => {
@@ -22,12 +24,13 @@ function setup(initialIdentity: string) {
       selectedCantripIds,
       choiceValues,
       swapPicks,
+      skillPicks,
     });
   });
 
   return {
     identity, subclassDefinitionId, subclassInput, subclassVariant,
-    selectedSpellIds, selectedCantripIds, choiceValues, swapPicks,
+    selectedSpellIds, selectedCantripIds, choiceValues, swapPicks, skillPicks,
     stop: () => scope.stop(),
   };
 }
@@ -49,6 +52,8 @@ describe("useClassScopedReset", () => {
     expect(state.selectedCantripIds.value.size).toBe(0);
     expect(state.choiceValues.value).toEqual({});
     expect(state.swapPicks.value).toEqual({});
+    // Picks made from class A's skill list must not be sent as class B's.
+    expect(state.skillPicks.value).toEqual([]);
     state.stop();
   });
 

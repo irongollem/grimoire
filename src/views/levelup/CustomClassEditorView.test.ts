@@ -33,11 +33,12 @@ vi.mock("@/components/levelup/CustomClassSpellSlots.vue", () => ({ default: { te
 vi.mock("@/components/levelup/CustomClassProficienciesPanel.vue", () => ({ default: { template: "<div />" } }));
 
 import CustomClassEditorView from "./CustomClassEditorView.vue";
+import CustomClassProficienciesPanel from "@/components/levelup/CustomClassProficienciesPanel.vue";
 
 function cls(capabilities: string[] | undefined) {
   return {
     id: "c1", class_name: "Skinchanger", hit_die: 8, primary_ability: null, saving_throws: [],
-    armor_proficiencies: [], weapon_proficiencies: [], subclass_level: 3, features: {},
+    armor_proficiencies: [], weapon_proficiencies: [], skill_choice_count: 2, skill_choices: [], subclass_level: 3, features: {},
     spell_slots: null, spells_known: null, cantrips_known: null, slot_recovery: "long",
     caster_type: "none", prepared_ability: null, prepared_divisor: null, image_url: null,
     focal_point: null, source: null, campaign_id: null, ai_provenance: null, capabilities,
@@ -90,5 +91,23 @@ describe("CustomClassEditorView Wild Shape capability", () => {
     await w.find('input[type="checkbox"]').setValue(true);
     await (w.vm as unknown as { save: () => Promise<void> }).save();
     expect(update.mock.calls[1][0].update.capabilities).toEqual(["wild_shape"]);
+  });
+});
+
+describe("CustomClassEditorView skill rule", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    update.mockClear();
+  });
+
+  // Bug caught (#1309): the editor had no skill rule, so a homebrew class always gave "2 from any" whatever its maker meant.
+  it("saves the skill count and list the panel sets", async () => {
+    const w = await mountWith([]);
+    const panel = w.getComponent(CustomClassProficienciesPanel);
+    panel.vm.$emit("update:skillChoiceCount", 3);
+    panel.vm.$emit("update:skillChoices", ["stealth", "arcana"]);
+    await flushPromises();
+    await (w.vm as unknown as { save: () => Promise<void> }).save();
+    expect(update.mock.calls[0][0].update).toMatchObject({ skill_choice_count: 3, skill_choices: ["stealth", "arcana"] });
   });
 });

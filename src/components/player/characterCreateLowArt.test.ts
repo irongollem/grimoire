@@ -73,7 +73,7 @@ describe("character creation steps in low art", () => {
     const form = formOf({
       f,
       mergedClasses: ref([
-        { choice_key: "wizard", class_name: "Wizard", hit_die: 6, image_url: "https://cdn.test/wiz.webp", focal_point: null, definition_kind: "system", saving_throws: [] },
+        { choice_key: "wizard", class_name: "Wizard", hit_die: 6, image_url: "https://cdn.test/wiz.webp", focal_point: null, definition_kind: "system", saving_throws: [], skill_choice_count: 2, skill_choices: [] },
       ]),
     });
     const wrapper = mountStep(CharacterCreateClassStep, form);

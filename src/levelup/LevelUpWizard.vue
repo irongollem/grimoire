@@ -79,12 +79,22 @@
         :hp-average-value="hpAverageValue"
         :hp-gain="hpGain"
         :current-max-hp="member.max_hp"
+        :first-class="firstClass"
         :current-hit-dice="currentHitDice"
         :new-hit-dice-count="newHitDiceCount"
         @set-mode="setHpMode"
         @roll="rollHp"
       />
       <p v-else-if="memberClass" class="text-caption text-muted-foreground italic">Loading the class's hit die…</p>
+
+      <!-- The first class's skills -->
+      <LevelUpSkillPicker
+        v-if="firstClass && skillOwed.count > 0"
+        v-model="skillPicks"
+        :options="skillOptions"
+        :count="skillOwed.count"
+        :list-is-any="skillRule?.skills.length === 0"
+      />
 
       <!-- Subclass choice -->
       <LevelUpSubclassPicker
@@ -189,6 +199,7 @@ import type { ChoiceValue } from "@/components/features/choiceValue";
 import LevelUpClassPicker from "./LevelUpClassPicker.vue";
 import LevelUpFeaturesGained from "./LevelUpFeaturesGained.vue";
 import LevelUpHitPoints from "./LevelUpHitPoints.vue";
+import LevelUpSkillPicker from "./LevelUpSkillPicker.vue";
 import LevelUpSubclassPicker from "./LevelUpSubclassPicker.vue";
 import LevelUpSubclassSpells from "./LevelUpSubclassSpells.vue";
 import { subclassExpandedSpellIds, subclassVariantDue, subclassVariantOptions } from "./subclassSpells";
@@ -206,6 +217,8 @@ import { useLevelUpHitPoints } from "./useLevelUpHitPoints";
 import { useLevelUpFeatures } from "./useLevelUpFeatures";
 import { classHasSpellcastingProgression } from "./featureGrants";
 import { armorTrainingOf } from "./armorTraining";
+import { classSkillRule, skillPicksOwed } from "./firstClass";
+import { SKILLS, type SkillKey } from "@/types/party.types";
 import { useCharacterSpells } from "@/composables/party/useCharacterSpells";
 import { useLevelUpSpellCandidates } from "./useLevelUpSpellCandidates";
 import type { PartyMember } from "@/types/party.types";
@@ -245,10 +258,24 @@ const newProfBonus = computed(() => 2 + Math.floor((nextLevel.value - 1) / 4));
 
 // ── Hit points + hit dice ──────────────────────────────────────────────────────
 const hitDie = computed<number | null>(() => (customClass.value ?? systemClass.value)?.hit_die ?? null);
+/** The level opens the character's first class: no class row before it. Wait for the rows, as `undefined` is not "none". */
+const firstClass = computed(() => isAddingNewClass.value && existingClassOptions.value.length === 0 && castingInputsLoaded.value);
 const subclassHpBonus = computed(() => customSubclass.value?.hp_per_level ?? 0);
 const {
   conMod, hpAverageValue, hpMode, rolledHp, setHpMode, rollHp, hpGain, currentHitDice, newHitDiceCount,
-} = useLevelUpHitPoints({ member: () => props.member, hitDie, subclassHpBonus, nextLevel });
+} = useLevelUpHitPoints({ member: () => props.member, hitDie, subclassHpBonus, nextLevel, firstClass });
+
+// ── The first class's skills ───────────────────────────────────────────────────
+// The rule is the class definition's, read by the definition the level is taken in and never by the class's name.
+const skillRule = computed(() => {
+  const def = exactClassDefinition.value?.value;
+  return def ? classSkillRule(def) : null;
+});
+const skillOwed = computed(() =>
+  skillRule.value ? skillPicksOwed(skillRule.value, props.member.skill_proficiencies) : { options: [], count: 0 });
+const skillOptions = computed(() =>
+  skillOwed.value.options.map((key) => ({ key, label: SKILLS.find((s) => s.key === key)?.label ?? key })));
+const skillPicks = ref<SkillKey[]>([]);
 
 // ── Subclass ───────────────────────────────────────────────────────────────────
 /**
@@ -428,7 +455,7 @@ const classIdentityKey = computed(() =>
   isAddingNewClass.value ? `new:${newClassChoiceKey.value}` : `existing:${chosenClassSelector.value}`,
 );
 useClassScopedReset(classIdentityKey, {
-  subclassDefinitionId, subclassInput, subclassVariant, selectedSpellIds, selectedCantripIds, choiceValues, swapPicks,
+  subclassDefinitionId, subclassInput, subclassVariant, selectedSpellIds, selectedCantripIds, choiceValues, swapPicks, skillPicks,
 });
 
 // ── Validation ─────────────────────────────────────────────────────────────────
@@ -442,7 +469,9 @@ const canConfirm = computed(() => {
   if (!castingInputsLoaded.value) return false;
   // The server has not said how many spells and cantrips this level takes: "not loaded" is not "none".
   if (!requirementsReady.value) return false;
-  if (hpMode.value === "roll" && rolledHp.value === null) return false;
+  if (!firstClass.value && hpMode.value === "roll" && rolledHp.value === null) return false;
+  // The class's skills are owed before its first level is taken.
+  if (firstClass.value && skillPicks.value.length !== skillOwed.value.count) return false;
   // The features are still loading: the picks owed are not known yet.
   if (featuresLoading.value) return false;
   if (!choicesComplete.value) return false;
@@ -487,5 +516,8 @@ const { confirm, error, isPending } = useLevelUpConfirm({
   existingSpellIds: alreadyKnownIds,
   featureGrants,
   featureSpells,
+  firstClass: computed(() => (firstClass.value
+    ? { savingThrows: exactClassDefinition.value?.value.saving_throws ?? [], skillPicks: skillPicks.value }
+    : null)),
 });
 </script>

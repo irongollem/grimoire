@@ -130,6 +130,7 @@ describe("a level and its de-level", () => {
       selectedSpellIds: new Set(), selectedCantripIds: new Set(), newClassName: "", newClassDefinitionId: null,
       newClassDefinitionKind: null, subclassVariant: null, existingSpellIds: new Set(),
       featureGrants: [], featureSpells: { due: [], values: {}, isFeat: () => false, classHasSpellcasting: false },
+      firstClass: null,
     };
   }
 

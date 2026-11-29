@@ -51,6 +51,8 @@ export interface ConfirmOptions {
   /** Proficiencies the features gained this level give, and the spell picks to turn into rows (#994). */
   featureGrants: ComputedRef<BuildLevelUpPayloadInput["featureGrants"]>;
   featureSpells: ComputedRef<BuildLevelUpPayloadInput["featureSpells"]>;
+  /** The first class's saves and skill picks; null when the level does not open the first class. */
+  firstClass: ComputedRef<BuildLevelUpPayloadInput["firstClass"]>;
 }
 
 function errorMessage(e: unknown, fallback: string): string {
@@ -78,7 +80,7 @@ export function useLevelUpConfirm(opts: ConfirmOptions) {
       subclassInput, subclassDefinitionId,
       selectedSpellIds, selectedCantripIds, newClassName,
       newClassDefinitionId, newClassDefinitionKind,
-      subclassVariant, existingSpellIds, featureGrants, featureSpells,
+      subclassVariant, existingSpellIds, featureGrants, featureSpells, firstClass,
     } = opts;
 
     // Backstop: a level-up must know which class entry it is bumping, or which
@@ -121,6 +123,7 @@ export function useLevelUpConfirm(opts: ConfirmOptions) {
         existingSpellIds: existingSpellIds.value,
         featureGrants: featureGrants.value,
         featureSpells: featureSpells.value,
+        firstClass: firstClass.value,
       });
     } catch (e) {
       error.value = e instanceof Error ? e.message : "Could not prepare the level up.";

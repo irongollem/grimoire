@@ -98,3 +98,21 @@ describe("buildDeLevelPayload follows the levels spent, not the character's leve
     expect(memberUpdate.hit_dice_remaining).toBe(4); // 9 held dice, clamped to the 4 levels that remain
   });
 });
+
+describe("buildDeLevelPayload saving throws", () => {
+  const holder = { ...member, saving_throw_proficiencies: ["wis", "str", "dex"] } as unknown as PartyMember;
+  const runWith = (e: LevelChoiceEntry) =>
+    buildDeLevelPayload({
+      member: holder, entry: e, classRow, characterClasses: [classRow], ruleset: "2024", rowCasting: () => null, classResources: {},
+    }).memberUpdate;
+
+  // Bug caught (#1309): taking back a first class left its saving throws on the character.
+  it("removes exactly the saves the level recorded, and keeps one the character held before", () => {
+    expect(runWith(entry({ saves: ["str", "dex"] })).saving_throw_proficiencies).toEqual(["wis"]);
+  });
+
+  // Bug caught (#1309): a de-level of a level with no saves wrote the column anyway, wiping saves from another source.
+  it("leaves the column out of the update when the level recorded none", () => {
+    expect(runWith(entry({}))).not.toHaveProperty("saving_throw_proficiencies");
+  });
+});

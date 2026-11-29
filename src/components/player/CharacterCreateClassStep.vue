@@ -38,9 +38,9 @@
             class="px-1.5 py-0.5 rounded bg-muted/60 text-eyebrow text-muted-foreground ">{{ st }}</span>
         </div>
         <!-- Skill pick count hint on each card -->
-        <p v-if="classSkillDataFor(cls.class_name)" class="text-caption-sm text-muted-foreground/70 mt-1.5">
-          {{ classSkillDataFor(cls.class_name)!.count }} skill pick{{ classSkillDataFor(cls.class_name)!.count !== 1 ? 's' : '' }}
-          {{ classSkillDataFor(cls.class_name)!.skills.length ? `from ${classSkillDataFor(cls.class_name)!.skills.length} options` : 'from any skill' }}
+        <p class="text-caption-sm text-muted-foreground/70 mt-1.5">
+          {{ classSkillRule(cls).count }} skill pick{{ classSkillRule(cls).count !== 1 ? 's' : '' }}
+          {{ classSkillRule(cls).skills.length ? `from ${classSkillRule(cls).skills.length} options` : 'from any skill' }}
         </p>
         </div>
       </button>
@@ -222,7 +222,7 @@ import { useLowArt } from "@/composables/useLowArt";
 import { SAVE_STATS, PROF_LEVELS } from "@/rules/characterCreation";
 import { SKILLS } from "@/types/party.types";
 import { TOOL_PROFICIENCY_GROUPS, LANGUAGE_GROUPS } from "@/lib/proficiency-lists";
-import { CLASS_SKILL_CHOICES, FALLBACK_SKILL_DATA } from "@/data/classSkillChoices";
+import { classSkillRule } from "@/levelup/firstClass";
 import type { SkillKey } from "@/types/party.types";
 import LevelUpSubclassPicker from "@/levelup/LevelUpSubclassPicker.vue";
 import LevelUpSubclassSpells from "@/levelup/LevelUpSubclassSpells.vue";
@@ -237,7 +237,7 @@ const { lowArt } = useLowArt();
 const {
   f, subclassId, subclassLevel, subclassDueAtStart, subclassOptions,
   pickedSubclass, subclassVariant, subclassVariantChoices,
-  mergedClasses, selectedClassKey, onClassSelect, setSkillProf, skillBonus, toggleSave, saveBonus,
+  mergedClasses, selectedClass, selectedClassKey, onClassSelect, setSkillProf, skillBonus, toggleSave, saveBonus,
   bgSkillChoices, bgChosenSkills, bgChoiceLimit, bgFreeSkills, toggleBgSkillChoice,
 } = form;
 
@@ -273,16 +273,11 @@ function skillLabel(key: SkillKey): string {
   return SKILLS.find((s) => s.key === key)?.label ?? key;
 }
 
-/** Skill choices for the currently selected class, or null when no class chosen. */
+/** Skill choices of the picked class definition (never of a class by name), or null when no class is chosen. */
 const classSkillData = computed(() => {
-  if (!f.class) return null;
-  return CLASS_SKILL_CHOICES[f.class] ?? FALLBACK_SKILL_DATA;
+  const picked = f.class ? selectedClass.value : null;
+  return picked ? classSkillRule(picked) : null;
 });
-
-/** Returns the ClassSkillData for any class name — used on picker cards. */
-function classSkillDataFor(className: string) {
-  return CLASS_SKILL_CHOICES[className] ?? FALLBACK_SKILL_DATA;
-}
 
 /** True when the skill key is in the class's allowed list (or class allows any). */
 function isInClassList(key: string): boolean {

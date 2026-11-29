@@ -90,6 +90,11 @@ export interface LevelChoiceEntry {
   cantrips_learned?: string[];
   /** Tool proficiencies a new class gave, taken back with the class. */
   new_class_profs?: string[];
+  /**
+   * Saving throw keys ("wis") a character's first class gave at this level, only those it did not already hold; a
+   * de-level removes exactly these. A later class gives none.
+   */
+  saves?: string[];
   /** Tools and languages the level's features gave outright (#994); a de-level removes exactly these. */
   granted_profs?: { tools: string[]; languages: string[] };
   /** Spells the level's features, feats and Eldritch Invocations added to the sheet, taken back with the level. */

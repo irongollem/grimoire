@@ -83,6 +83,10 @@ export function buildDeLevelPayload(input: BuildDeLevelInput): DeLevelPayload {
   if (entry.masteries && (entry.masteries.added.length > 0 || entry.masteries.removed.length > 0)) {
     update.weapon_masteries = applyMasteryChanges(member.weapon_masteries, entry.masteries, "revert");
   }
+  // The saving throws a first class gave, and only those: one the character held before stays.
+  if (entry.saves && entry.saves.length > 0) {
+    update.saving_throw_proficiencies = member.saving_throw_proficiencies.filter((k) => !entry.saves?.includes(k));
+  }
   if (entry.new_class_profs && entry.new_class_profs.length > 0) {
     update.tool_proficiencies = member.tool_proficiencies.filter((p) => !entry.new_class_profs?.includes(p));
   }
