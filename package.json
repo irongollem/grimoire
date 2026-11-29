@@ -11,6 +11,7 @@
     "dev:portless": "portless grimoire vite --mode localdb",
     "typecheck": "node scripts/heavy-lock.mjs \"typecheck\" -- 'node scripts/typecheck.mjs'",
     "heavy": "node scripts/heavy-lock.mjs heavy --",
+    "graph": "node scripts/graph/cli.mjs",
     "build": "node scripts/heavy-lock.mjs \"build\" -- 'npm run typecheck && vite build'",
     "preview": "vite preview",
     "analyze": "node scripts/heavy-lock.mjs \"analyze\" -- 'ANALYZE=1 vite build'",
