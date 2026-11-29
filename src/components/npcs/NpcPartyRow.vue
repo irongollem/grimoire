@@ -133,9 +133,11 @@ import type { Connection } from "@/types/connections.types";
 import type { NpcListRow } from "@/types/npc.types";
 import type { PartyMember } from "@/types/party.types";
 
-const { npc, member, shared, metAt = null, connection = null, others = [] } = defineProps<{
+const { npc, member, classText = "", shared, metAt = null, connection = null, others = [] } = defineProps<{
   npc: NpcListRow;
   member: PartyMember;
+  /** The character's class label from its class rows ("Fighter 4 / Wizard 3"), loaded once by the list; "" for a classless character. */
+  classText?: string;
   shared: boolean;
   /** ISO timestamp this character first met the NPC; null when they have not. */
   metAt?: string | null;
@@ -174,7 +176,7 @@ async function rechoose(row: Connection, value: string) {
 }
 
 const firstName = computed(() => member.name.trim().split(/\s+/)[0] ?? member.name);
-const subtitle = computed(() => [member.class, `Level ${member.level}`].filter(Boolean).join(" · "));
+const subtitle = computed(() => [classText, `Level ${member.level}`].filter(Boolean).join(" · "));
 const subject = computed(() => ({ kind: "npc" as const, id: npc.id }));
 const other = computed(() => ({ kind: "party_member" as const, id: member.id, name: member.name }));
 

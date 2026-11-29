@@ -250,17 +250,13 @@ GitHub issues on `irongollem/grimoire` are the single source of truth for open w
 
 There is no change log to update. The record of what shipped is the git history, and the record of *why* is a comment at the point of the decision — put it in the code, the migration, or the relevant `context/features/` doc, where the next person to touch that line will actually be standing.
 
-## Feature Docs Say What Is — not what changed
+## Feature Docs Never Say What Is No Longer True
 
-**A doc in `context/features/` states what is true now, and why it is so. It is not a changelog.** The paragraph above sends the *why* of a decision to the feature doc, and that is right. What followed it there was the *history*: on 29 Nov 2026 the folder held 17,813 lines, `quests.md` alone cited 212 issue numbers and said "used to", "no longer" or "until #N" 56 times. A reader who wants to know how level-up works has to read past how it worked in September.
+**The docs in `context/features/` are written mostly for AI, to find its way around the app quickly. So their detail stays:** an issue number, a date or a line of history is often how an AI finds the decision behind a piece of code, and why the obvious alternative was already tried. Do not strip it.
 
-- **Write the present tense.** "The wizard reads its pick counts from `level_up_spell_requirements`", not "the wizard no longer computes its pick counts, since #1287".
-- **Keep the reason, drop the story.** "Because the server enforces the count, the client asks it" is a reason and stays. "A data fix on 27 Nov left open tabs disagreeing" is the story; it is in the commit and the issue.
-- **When something stops being true, delete the sentence.** Do not append the new truth under the old one.
-- **An issue number appears only where the reader needs it to find a decision** that is not written down here: an epic's body, a design. Not as a receipt on every sentence.
-- **A date belongs to a maintainer's direction quoted as such**, which is a reason. Not to a fix.
+**What a doc must never do is state something that is no longer true.** When a change makes a sentence false, fix or delete that sentence in the same change; do not append the new truth under the old one, so the reader meets two answers and has to guess which is current. History that is marked as history ("until #1291 the class was also on `party_members`") is fine; an old description left standing as if it were current is the bug.
 
-The incident narratives in this file are a different thing and stay: each is the reason for a rule, told once, where the rule is. #1295 is the pass that brings the existing docs in line.
+A rewrite of the existing docs to strip their history was tried on `combat-encounters.md` (#1295, #1303, 29 Nov 2026) and dropped: it saved no lines and 2% of the words, and what it removed was the detail an AI uses.
 
 ## Don't Do This — things that already went wrong once
 

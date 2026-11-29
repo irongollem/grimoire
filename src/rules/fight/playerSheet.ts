@@ -18,10 +18,13 @@ import { effectiveAbilityScores, savingThrowEntries } from "../characterChecks.t
 import { abilityMod } from "../abilityScore.ts";
 import { skillCheckBonus } from "../skillCheck.ts";
 
-/** The `party_members` columns this module reads, and no others. */
+/**
+ * The `party_members` columns this module reads, and no others. A character's classes are not among them: they are the
+ * `character_classes` rows in `PlayerSheets.casting.classes`.
+ */
 export type PlayerSheetRow = Pick<
   PartyMember,
-  | "id" | "ruleset" | "class" | "subclass" | "ac_formula" | "class_choices"
+  | "id" | "ruleset" | "ac_formula" | "class_choices"
   | "str" | "dex" | "con" | "int" | "wis" | "cha"
   | "proficiency_bonus" | "saving_throw_proficiencies"
   // What an ally the server plays is built from (#1021): its walking speed, the level the proficiency bonus falls back on,
@@ -113,7 +116,7 @@ export function playerArmorClass(sheets: PlayerSheets, memberId: string): number
   if (!member) return null;
   if (member.wildshape_state) return parseArmorClass(member.wildshape_state.beast_ac);
   const gear = wornGearByMember(sheets.inventory, sheets.items)[member.id] ?? [];
-  return calculateAc(member, gear).total;
+  return calculateAc(member, gear, sheets.casting.classes.filter((c) => c.party_member_id === member.id)).total;
 }
 
 /**

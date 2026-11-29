@@ -8,6 +8,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { PlayerCharacter } from "./playerCharacter.ts";
 import { readyToLevelUp } from "../../../../src/rules/levelReadiness.ts";
 import { UUID_RE } from "./parse.ts";
+import { classLabel, orderedClasses, type ClassLabelRow } from "../../../../src/lib/party/classLabel.ts";
 
 /** `party_members.species_id` is a custom species uuid or a shared library slug; each id goes to the table it lives in. */
 async function speciesName(admin: SupabaseClient, speciesId: string): Promise<string | null> {
@@ -46,7 +47,7 @@ function aboutOf(row: Record<string, unknown>): string | null {
 export async function loadPartyMember(admin: SupabaseClient, campaignId: string, id: string): Promise<PlayerCharacter | null> {
   const { data, error } = await admin
     .from("party_members")
-    .select("id, name, pronouns, class, subclass, level, experience_points, subrace, species_id, max_hp, current_hp, physical_description, personality_traits, ideals, bonds, flaws, player_description, notes")
+    .select("id, name, pronouns, level, experience_points, subrace, species_id, max_hp, current_hp, physical_description, personality_traits, ideals, bonds, flaws, player_description, notes")
     .eq("id", id)
     .eq("campaign_id", campaignId)
     .maybeSingle();
@@ -54,6 +55,14 @@ export async function loadPartyMember(admin: SupabaseClient, campaignId: string,
   if (!data) return null;
   const name = text(data.name);
   if (name === null) return null;
+  // A character is its `character_classes` rows. The prompt line names every class with its levels for a multiclass
+  // character ("Fighter 4 / Wizard 3") and "Class (Subclass)" for one; a classless character has neither.
+  const { data: classData, error: classError } = await admin
+    .from("character_classes")
+    .select("class_name, subclass_name, levels, is_primary, sort_order")
+    .eq("party_member_id", id);
+  if (classError) throw classError;
+  const classRows = orderedClasses((classData ?? []) as ClassLabelRow[]);
   let species: string | null = text(data.subrace);
   if (species === null && typeof data.species_id === "string") {
     try {
@@ -77,8 +86,8 @@ export async function loadPartyMember(admin: SupabaseClient, campaignId: string,
     name,
     pronouns: text(data.pronouns),
     species,
-    className: text(data.class),
-    subclass: text(data.subclass),
+    className: text(classLabel(classRows)),
+    subclass: classRows.length === 1 ? text(classRows[0]!.subclass_name) : null,
     level: typeof level === "number" && level > 0 ? level : null,
     hitPoints: typeof max === "number" && typeof current === "number" && max > 0 ? { current, max } : null,
     about: aboutOf(data),

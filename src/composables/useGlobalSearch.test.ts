@@ -264,7 +264,7 @@ describe("useGlobalSearch", () => {
 
     it("finds party members and deities as their own groups with routes and details", async () => {
       mocks.byTable = {
-        party_members: { data: [{ id: "p1", name: "Goblin Slayer", class: "Fighter", level: 3 }], error: null },
+        party_members: { data: [{ id: "p1", name: "Goblin Slayer", level: 3, character_classes: [{ class_name: "Fighter", subclass_name: null, levels: 3, is_primary: true, sort_order: 0 }] }], error: null },
         deities: { data: [{ id: "d1", name: "Goblin Mother", titles: "Queen of Warrens", domains: ["Trickery"] }], error: null },
       };
       const groups = (await run()).data.value?.groups;

@@ -39,7 +39,7 @@ const grant = (name: string, level: number, over: Partial<AllySpellRow> = {}): A
 function sheets(over: { spells?: AllySpellRow[]; classes?: CharacterClass[]; slots?: SpellSlotEntry[]; member?: Partial<PlayerSheetRow> } = {}): PlayerSheets {
   return {
     members: [{
-      id: "pm-1", ruleset: "2014", class: "Wizard", subclass: null, ac_formula: null, class_choices: {},
+      id: "pm-1", ruleset: "2014", ac_formula: null, class_choices: {},
       str: 8, dex: 14, con: 12, int: 16, wis: 14, cha: 18, proficiency_bonus: 3, saving_throw_proficiencies: [], speed: 30, level: 5, custom_attacks: [],
       spell_slots: over.slots ?? [slot(1, 4), slot(2, 3), slot(3, 2)], wildshape_state: null, ...over.member,
     }],

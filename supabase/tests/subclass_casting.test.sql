@@ -104,12 +104,12 @@ insert into public.custom_subclasses (id, user_id, campaign_id, class_name, subc
 select pg_temp.u('d3'), null, null, 'Wizard', 'Zzk Divine Mage', '2014', jsonb_set(spellcasting, '{list}', '"Cleric"')
   from public.custom_subclasses where id = pg_temp.u('d1');
 
-insert into public.party_members (id, user_id, campaign_id, name, class, level, "int", ruleset, spell_slots) values
-  (pg_temp.u('e1'), pg_temp.u('01'), pg_temp.u('c1'), 'Zzk Knight', 'Fighter', 3, 16, '2014',
+insert into public.party_members (id, user_id, campaign_id, name, level, "int", ruleset, spell_slots) values
+  (pg_temp.u('e1'), pg_temp.u('01'), pg_temp.u('c1'), 'Zzk Knight', 3, 16, '2014',
    '[{"level":1,"max":2,"used":0,"pool":"spellcasting","recovery":"long"}]'::jsonb),
-  (pg_temp.u('e2'), pg_temp.u('01'), pg_temp.u('c1'), 'Zzk Soldier', 'Fighter', 2, 16, '2014', '[]'::jsonb),
-  (pg_temp.u('e3'), pg_temp.u('01'), pg_temp.u('c1'), 'Zzk Plain', 'Fighter', 3, 16, '2014', '[]'::jsonb),
-  (pg_temp.u('e4'), pg_temp.u('01'), pg_temp.u('c1'), 'Zzk Mage', 'Wizard', 3, 16, '2014', '[]'::jsonb);
+  (pg_temp.u('e2'), pg_temp.u('01'), pg_temp.u('c1'), 'Zzk Soldier', 2, 16, '2014', '[]'::jsonb),
+  (pg_temp.u('e3'), pg_temp.u('01'), pg_temp.u('c1'), 'Zzk Plain', 3, 16, '2014', '[]'::jsonb),
+  (pg_temp.u('e4'), pg_temp.u('01'), pg_temp.u('c1'), 'Zzk Mage', 3, 16, '2014', '[]'::jsonb);
 
 insert into public.character_classes
   (id, party_member_id, class_name, levels, is_primary, class_definition_id, class_definition_kind, subclass_name, subclass_definition_id) values

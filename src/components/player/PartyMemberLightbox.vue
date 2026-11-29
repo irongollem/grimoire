@@ -45,7 +45,7 @@
                     >You</span>
                     <h2 class="text-heading-sm font-bold text-foreground leading-tight">{{ member.name }}</h2>
                     <p class="text-body text-muted-foreground italic">
-                      {{ [getDisplayRace(member, speciesName, viewerMemberId, viewerIsDm), member.class].filter(Boolean).join(' ') }}
+                      {{ [getDisplayRace(member, speciesName, viewerMemberId, viewerIsDm), classText].filter(Boolean).join(' ') }}
                       <span v-if="member.level" class="font-cinzel not-italic text-primary ml-1">Lv{{ member.level }}</span>
                     </p>
                     <!-- Low art: the picture column is gone; the portrait waits behind a button (#1179). -->
@@ -222,6 +222,8 @@ import { useCampaignStore } from "@/stores/campaign";
 import { provideCharacterRuleset } from "@/composables/rules/useRuleset";
 import { useSpecies, useSpeciesByIds } from "@/composables/rules/useSpecies";
 import { useArmorClass } from "@/composables/party/useArmorClass";
+import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
+import { classLabel } from "@/lib/party/classLabel";
 import { getDisplayRace, getDisplaySpeciesId, getDisplaySubrace } from "@/lib/partyMemberDisplay";
 import type { PartyMember } from "@/types/party.types";
 import { healthVisibilityOf } from "@/lib/healthVisibility";
@@ -240,6 +242,8 @@ const { lowArt } = useLowArt();
 const portraitOf = useFormPortraits(() => [props.member?.wildshape_state]);
 const portrait = computed(() => (props.member ? portraitOf(props.member, props.member.wildshape_state) : null));
 defineEmits<{ close: [] }>();
+const { data: classRows } = useCharacterClasses(computed(() => props.member?.id));
+const classText = computed(() => classLabel(classRows.value));
 
 // One character shown: everything below reads its build rules in the character's own edition.
 provideCharacterRuleset(() => props.member);

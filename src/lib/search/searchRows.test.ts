@@ -11,6 +11,8 @@ const group = (type: string, ...names: string[]): SearchGroup => ({
   items: names.map((name) => ({ id: name, name, route: `/${name}`, matchedBy: "name" as const })),
 });
 
+const row = (class_name: string, levels: number, is_primary: boolean, sort_order: number) => ({ class_name, subclass_name: null, levels, is_primary, sort_order });
+
 describe("row shaping", () => {
   it("says what an NPC does and where, and finds a disguised NPC by both names", () => {
     expect(npcDetail({ occupation: "Toll-man", location: { name: "Thane's Crossing" } })).toBe("Toll-man · Thane's Crossing");
@@ -19,7 +21,9 @@ describe("row shaping", () => {
   });
 
   it("gives a character its class and level, and a deity its titles and domains", () => {
-    expect(partyHit({ id: "p", name: "Brenna", class: "Rogue", level: 3 }).detail).toBe("Rogue · level 3");
+    expect(partyHit({ id: "p", name: "Brenna", level: 3, character_classes: [row("Rogue", 3, true, 0)] }).detail).toBe("Rogue · level 3");
+    // Bug caught (#1284): a Fighter 4 / Wizard 3 was found as "Fighter".
+    expect(partyHit({ id: "p", name: "Brenna", level: 7, character_classes: [row("Wizard", 3, false, 1), row("Fighter", 4, true, 0)] }).detail).toBe("Fighter 4 / Wizard 3 · level 7");
     expect(deityHit({ id: "d", name: "Maera", titles: "The Drowned Lady", domains: ["Tide", "Grave"] }).detail).toBe("The Drowned Lady · Tide, Grave");
   });
 
@@ -48,7 +52,7 @@ describe("where a row opens", () => {
 
 describe("row details", () => {
   it("leaves out the parts a row does not have", () => {
-    expect(partyHit({ id: "p", name: "Brenna", class: "Rogue", level: null }).detail).toBe("Rogue");
+    expect(partyHit({ id: "p", name: "Brenna", level: null, character_classes: [row("Rogue", 3, true, 0)] }).detail).toBe("Rogue");
     expect(npcDetail({ occupation: "  ", location: { name: "Inn" } })).toBe("Inn");
     expect(deityHit({ id: "d", name: "Maera", titles: null, domains: [] }).detail).toBeNull();
   });

@@ -215,8 +215,6 @@ export function wornGearByMember(
 export interface AcMember {
   id: string;
   ruleset?: RulesetKey | null;
-  class?: string | null;
-  subclass?: string | null;
   dex: number;
   con: number;
   wis: number;
@@ -224,6 +222,12 @@ export interface AcMember {
   /** An extra AC calculation the character has: "mage_armor", "natural:13+dex", "natural:12+con", "unarmored:dex+con", ... */
   ac_formula?: string | null;
   class_choices?: Record<string, unknown> | null;
+}
+
+/** The slice of a `character_classes` row the AC rules ask: which classes the character has, and the subclass of each. */
+export interface AcClassRow {
+  class_name: string;
+  subclass_name: string | null;
 }
 
 export interface AcPart {
@@ -251,19 +255,23 @@ function dexPart(member: AcMember): AcPart {
   return { label: "Dexterity", value: abilityMod(member.dex) };
 }
 
-function className(member: AcMember): string {
-  return (member.class ?? "").trim().toLowerCase();
+function hasClass(classes: readonly AcClassRow[], name: string): boolean {
+  return classes.some((c) => c.class_name.trim().toLowerCase() === name);
 }
 
-/** Every unarmoured calculation the character has, each valid only while no body armour is worn. */
-function unarmouredCandidates(member: AcMember, gear: WornGear[]): Candidate[] {
+/**
+ * Every unarmoured calculation the character has, each valid only while no body armour is worn. A feature
+ * applies when ANY of the character's class rows grants it, so a Fighter 3 / Barbarian 2 still has the
+ * Barbarian's Unarmored Defense; a character with both Barbarian and Monk levels is offered both, and the
+ * caller keeps the higher.
+ */
+function unarmouredCandidates(member: AcMember, gear: WornGear[], classes: readonly AcClassRow[]): Candidate[] {
   const out: Candidate[] = [
     { parts: [{ label: "Base", value: 10 }, dexPart(member)], allowsShield: true },
   ];
   const formula = member.ac_formula ?? "";
-  const cls = className(member);
 
-  if (cls === "barbarian" || formula === "unarmored:dex+con") {
+  if (hasClass(classes, "barbarian") || formula === "unarmored:dex+con") {
     out.push({
       parts: [
         { label: "Unarmored Defense", value: 10 },
@@ -273,7 +281,7 @@ function unarmouredCandidates(member: AcMember, gear: WornGear[]): Candidate[] {
       allowsShield: true,
     });
   }
-  if (cls === "monk" || formula === "unarmored:dex+wis") {
+  if (hasClass(classes, "monk") || formula === "unarmored:dex+wis") {
     out.push({
       parts: [
         { label: "Unarmored Defense", value: 10 },
@@ -286,7 +294,7 @@ function unarmouredCandidates(member: AcMember, gear: WornGear[]): Candidate[] {
   if (formula === "mage_armor") {
     out.push({ parts: [{ label: "Mage Armor", value: 13 }, dexPart(member)], allowsShield: true });
   }
-  if (cls === "sorcerer" && /draconic/i.test(member.subclass ?? "")) {
+  if (classes.some((c) => c.class_name.trim().toLowerCase() === "sorcerer" && /draconic/i.test(c.subclass_name ?? ""))) {
     // 2014 Draconic Resilience reads 13 + Dex; the 2024 text is 10 + Dex + Cha.
     out.push(
       member.ruleset === "2024"
@@ -328,10 +336,10 @@ function hasDefenseStyle(member: AcMember): boolean {
 }
 
 /**
- * A character's AC and how it is made. Pure: hand it the member and the gear
- * `wornGearByMember` found for them.
+ * A character's AC and how it is made. Pure: hand it the member, the gear
+ * `wornGearByMember` found for them and their `character_classes` rows.
  */
-export function calculateAc(member: AcMember, gear: WornGear[]): AcBreakdown {
+export function calculateAc(member: AcMember, gear: WornGear[], classes: readonly AcClassRow[]): AcBreakdown {
   const notes: string[] = [];
 
   const bodyItem = gear.find((g) => g.slot === "body" && g.item.item_type === "armor" && armorOfItem(g.item));
@@ -352,7 +360,7 @@ export function calculateAc(member: AcMember, gear: WornGear[]): AcBreakdown {
     if (hasDefenseStyle(member)) parts.push({ label: "Defense", value: 1 });
     candidates.push({ parts, allowsShield: true, armored: true });
   } else {
-    candidates.push(...unarmouredCandidates(member, gear));
+    candidates.push(...unarmouredCandidates(member, gear, classes));
   }
   const natural = naturalCandidate(member);
   if (natural) candidates.push(natural);

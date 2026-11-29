@@ -45,9 +45,9 @@ insert into public.custom_classes (id, user_id, campaign_id, class_name, ruleset
 
 -- A pool character each for Pat and Stan: a 2014 Cleric on the built-in class,
 -- no domain yet, which is where the creation wizard stands when it writes one.
-insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, class, level, ruleset) values
-  ('98100000-0000-4000-8000-0000000000e1', '98100000-0000-4000-8000-000000000001', '98100000-0000-4000-8000-000000000001', null, 'Pat''s cleric', 'Cleric', 1, '2014'),
-  ('98100000-0000-4000-8000-0000000000e2', '98100000-0000-4000-8000-000000000003', '98100000-0000-4000-8000-000000000003', null, 'Stan''s cleric', 'Cleric', 1, '2014');
+insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, level, ruleset) values
+  ('98100000-0000-4000-8000-0000000000e1', '98100000-0000-4000-8000-000000000001', '98100000-0000-4000-8000-000000000001', null, 'Pat''s cleric', 1, '2014'),
+  ('98100000-0000-4000-8000-0000000000e2', '98100000-0000-4000-8000-000000000003', '98100000-0000-4000-8000-000000000003', null, 'Stan''s cleric', 1, '2014');
 insert into public.character_classes (id, party_member_id, class_name, levels, is_primary, class_definition_id, class_definition_kind)
 select ('98100000-0000-4000-8000-0000000000d' || n)::uuid, ('98100000-0000-4000-8000-0000000000e' || n)::uuid, 'Cleric', 1, true,
   (select id from public.system_classes where ruleset = '2014' and class_name = 'Cleric'), 'system'

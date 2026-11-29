@@ -47,3 +47,31 @@ describe("loadPartyMember: whether the character may level up", () => {
     expect(loaded?.mayLevelUp).toBeNull();
   });
 });
+
+// The class line the Narrator reads comes from the class rows (#1291): the old column held the primary class only, so a
+// Fighter 4 / Wizard 3 was told to the narrator as a Fighter.
+describe("loadPartyMember: the character's classes", () => {
+  function load(rows: Record<string, unknown>[]) {
+    const fake = createSupabaseFake();
+    fake.seed("party_members", [{ id: "m1", campaign_id: "c1", name: "Wren", level: 7, experience_points: 0, max_hp: 20, current_hp: 20 }]);
+    fake.seed("campaigns", [{ id: "c1", party_level: null }]);
+    fake.seed("campaign_rules", []);
+    fake.seed("character_classes", rows);
+    return loadPartyMember(fake.client as unknown as SupabaseClient, "c1", "m1");
+  }
+  const row = (party_member_id: string, class_name: string, levels: number, is_primary: boolean, subclass_name: string | null = null) =>
+    ({ party_member_id, class_name, subclass_name, levels, is_primary, sort_order: is_primary ? 0 : 1 });
+
+  it("names every class with its levels for a multiclass character, and none from another character's rows", async () => {
+    const out = await load([row("m1", "Wizard", 3, false), row("m1", "Fighter", 4, true), row("m2", "Rogue", 9, true)]);
+    expect(out?.className).toBe("Fighter 4 / Wizard 3");
+    expect(out?.subclass).toBeNull();
+  });
+
+  it("gives one class with its subclass, and a classless character neither", async () => {
+    const one = await load([row("m1", "Fighter", 7, true, "Champion")]);
+    expect([one?.className, one?.subclass]).toEqual(["Fighter", "Champion"]);
+    const none = await load([]);
+    expect([none?.className, none?.subclass]).toEqual([null, null]);
+  });
+});

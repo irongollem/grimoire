@@ -27,8 +27,8 @@
             {{
               [
                 speciesNameOf(member),
-                memberClassLabel(member.id, member.class),
-                memberLevelDisplay(member.id, member.level) ? `Lv${memberLevelDisplay(member.id, member.level)}` : '',
+                memberClassLabel(member.id),
+                memberLevel(member) ? `Lv${memberLevel(member)}` : '',
               ]
                 .filter(Boolean)
                 .join(' · ')
@@ -36,7 +36,7 @@
           </span>
         </div>
         <span class="text-label text-muted-foreground shrink-0">
-          Lv {{ memberLevelDisplay(member.id, member.level) }}
+          Lv {{ memberLevel(member) }}
         </span>
         <AppSelect
           v-if="partyMemberIds.includes(member.id)"
@@ -106,11 +106,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
 import { useSpeciesNames } from '@/composables/rules/useSpecies';
-import { useAllCampaignCharacterClasses } from '@/composables/party/useCharacterClasses';
-import { formatMulticlassLabel, totalLevel } from '@/types/multiclass.types';
-import type { CharacterClass } from '@/types/multiclass.types';
+import { useMemberClassLabels } from '@/composables/party/useMemberClassLabels';
 import type { PartyMember } from '@/types/party.types';
 import { COMPANION_TYPE_LABELS } from '@/types/companion.types';
 import type { Companion } from '@/types/companion.types';
@@ -144,26 +141,5 @@ defineEmits<{
 }>();
 
 const speciesNameOf = useSpeciesNames(() => party ?? []);
-const { data: allCharacterClasses } = useAllCampaignCharacterClasses();
-const classesByMember = computed(() => {
-  const m = new Map<string, CharacterClass[]>();
-  for (const cc of allCharacterClasses.value ?? []) {
-    const list = m.get(cc.party_member_id) ?? [];
-    list.push(cc);
-    m.set(cc.party_member_id, list);
-  }
-  return m;
-});
-
-function memberClassLabel(memberId: string, legacyClass: string | null): string {
-  const list = classesByMember.value.get(memberId) ?? [];
-  if (list.length > 1) return formatMulticlassLabel(list);
-  if (list.length === 1) return list[0].class_name;
-  return legacyClass ?? '';
-}
-
-function memberLevelDisplay(memberId: string, legacyLevel: number): number {
-  const list = classesByMember.value.get(memberId) ?? [];
-  return list.length > 0 ? totalLevel(list) : legacyLevel;
-}
+const { labelOf: memberClassLabel, levelOf: memberLevel } = useMemberClassLabels(() => party ?? []);
 </script>

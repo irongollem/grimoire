@@ -12,7 +12,9 @@ import type { PartyInventoryItem } from "@/types/inventory.types";
 import { jackOfAllTrades, skillCheckBonus } from "@/rules/skillCheck";
 import { ownInitiativeModifier } from "@/rules/initiative";
 import { formatHitDicePool, sheetCastingAbility, sheetHitDice, type SheetClassInput } from "@/rules/sheetClassData";
+import type { CharacterClass } from "@/types/multiclass.types";
 import type { Item } from "@/types/item.types";
+import { classLabel, classLevel } from "@/lib/party/classLabel";
 import {
   weaponAttackMod,
   weaponDamageExpr,
@@ -57,11 +59,22 @@ export interface BackData {
   generalnotes: string; secrets: string; travel: string;
 }
 
+/**
+ * "Class & Level" on a sheet. One class prints its subclass and the level;
+ * several print "Fighter 4 / Wizard 3", which already carries the levels.
+ * "" for a classless character.
+ */
+export function sheetClassLine(rows: readonly CharacterClass[], memberLevel: number): string {
+  const text = classLabel(rows, { subclass: true });
+  if (!text) return "";
+  return rows.length > 1 ? text : `${text} ${classLevel(rows, memberLevel)}`;
+}
+
 export function toFront(
   m: PartyMember,
   inv: PartyInventoryItem[],
   // The character's class rows and the definitions they are pinned to. Casting
-  // ability and hit dice come from these, never from `m.class` (a mirror label).
+  // ability, hit dice and the class line come from these.
   classInput: SheetClassInput,
   speciesName: string | null | undefined,
   backgroundName: string | null | undefined,
@@ -102,10 +115,12 @@ export function toFront(
   const findWeaponItem = (itemId: string | null) => (itemId ? items.find((it) => it.id === itemId) ?? null : null);
   const weaponScores = { str: m.str, dex: m.dex, proficiencyBonus: pb };
 
+  const classLine = sheetClassLine(classInput.rows, m.level);
+
   return {
     name: m.name,
     sub: [
-      m.class && `${m.class}${m.subclass ? ` (${m.subclass})` : ""} ${m.level}`,
+      classLine,
       m.subrace ?? speciesName,
       m.alignment,
     ].filter(Boolean).join(" · "),

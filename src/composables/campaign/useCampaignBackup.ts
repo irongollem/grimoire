@@ -20,6 +20,7 @@ import type { JSONContent } from "@tiptap/core";
 import { disposeHomebrewAndDeleteCampaign } from "@/composables/campaign/useCampaigns";
 import { downloadBlob } from "@/lib/downloadBlob";
 import { isGameSystemKey } from "@/systems/registry";
+import { membersLosingTheirClass } from "@/lib/campaign/legacyClassMirror";
 import { upgradeEncounterCoins, upgradeLootTableCoins, upgradePartyMemberCoins } from "@/lib/campaign/legacyCoins";
 import { upgradeLegacyGameSystem } from "@/lib/campaign/legacyGameSystem";
 
@@ -589,7 +590,8 @@ export async function executeImport(
   const predatesOpenings = backup.party_member_backstories === undefined;
 
   try {
-    // 2. Party members
+    // 2. Party members. A backup taken before `class` and `subclass` left `party_members` still carries both keys, so they are
+    // dropped here: the insert would be refused with columns the table no longer has.
     await batchInsert(
       "party_members",
       backup.party_members.map(({ class: _class, subclass: _subclass, ...ownRow }) => fromV2 ? upgradePartyMemberCoins(ownRow) : ownRow).map((own) => ({
@@ -600,8 +602,9 @@ export async function executeImport(
         // stamp the campaign's on a character whose classes and spells were
         // still the other's. The restorer owns the new campaign, and the
         // database lets a table's own DM place a roster character as it is.
-        // `class` and `subclass` are left out: the database keeps them as a
-        // mirror of the `character_classes` rows restored below.
+        // `class` and `subclass` are left out: a character's classes are the
+        // `character_classes` rows restored below, and a backup that names a class
+        // without rows was refused at the door.
         ...own,
         id: r(own.id, idMap),
         campaign_id: newCampaignId,
@@ -1266,6 +1269,10 @@ export function assertBackupCarriesCharacterEditions(backup: GrimoireBackup): vo
   );
   if (unpinned.length > 0) {
     throw new RefusedBackupError(`${outdated} (${unpinned.length} character class(es) are not linked to a class definition.)`);
+  }
+  const classless = membersLosingTheirClass(backup.party_members, backup.character_classes);
+  if (classless.length > 0) {
+    throw new RefusedBackupError(`${outdated} (${classless.join(", ")} name a class but have no class rows to restore it from.)`);
   }
   if (!Array.isArray(backup.custom_classes) || !Array.isArray(backup.custom_subclasses)) {
     throw new RefusedBackupError(`${outdated} (It does not carry the class definitions its characters play.)`);

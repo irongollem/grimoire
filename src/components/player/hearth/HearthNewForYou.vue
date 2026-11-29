@@ -11,7 +11,7 @@
         <RouterLink :to="item.to" class="flex min-h-11 items-center gap-3 px-3 py-2.5 hover:bg-accent/40">
           <component :is="KIND[item.kind].icon" class="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
           <span class="min-w-0 flex-1">
-            <span class="block truncate text-body font-semibold">{{ item.title }}</span>
+            <span class="block truncate text-body font-semibold">{{ titleOf(item) }}</span>
             <span class="block text-caption text-muted-foreground">
               <span class="text-eyebrow">{{ KIND[item.kind].label }}</span> · {{ timeAgo(item.updatedAt) }}
             </span>
@@ -32,7 +32,9 @@ import { RouterLink } from "vue-router";
 import EntityNewDot from "@/components/common/entity/EntityNewDot.vue";
 import HearthSection from "@/components/player/hearth/HearthSection.vue";
 import { usePlayerUnread, type UnreadItem } from "@/composables/player/usePlayerUnread";
-import { IconBookUser, IconCalendarDays, IconLibrary, IconNote, IconPuzzle, IconQuest, IconScrollText } from "@/lib/icons";
+import { useSharedNpcs } from "@/composables/npcs/useNpcs";
+import { useSharedLocations } from "@/composables/locations/useLocations";
+import { IconBookUser, IconCalendarDays, IconLibrary, IconCompassRose, IconNote, IconPuzzle, IconQuest, IconScrollText, IconUser } from "@/lib/icons";
 import { timeAgo } from "@/lib/utils";
 
 /**
@@ -49,8 +51,24 @@ const KIND = {
   lore: { label: "Lore", icon: IconLibrary },
   chronicle: { label: "Chronicle", icon: IconCalendarDays },
   story: { label: "Your story", icon: IconBookUser },
+  npc: { label: "Person", icon: IconUser },
+  location: { label: "Place", icon: IconCompassRose },
 } satisfies Record<UnreadItem["kind"], { label: string; icon: unknown }>;
 
 const { items } = usePlayerUnread();
 const shown = computed(() => items.value.slice(0, MAX_ROWS));
+
+// A new person or place is named from the lists the player may read (a disguised NPC under their cover name),
+// and those lists are read only while such a row is on show, so a Hearth with nothing new costs no request.
+const { data: npcs } = useSharedNpcs(() => shown.value.some((i) => i.kind === "npc"));
+const { data: places } = useSharedLocations(() => shown.value.some((i) => i.kind === "location"));
+function titleOf(item: UnreadItem): string {
+  const name =
+    item.kind === "npc"
+      ? npcs.value?.find((n) => n.id === item.id)?.name
+      : item.kind === "location"
+        ? places.value?.find((l) => l.id === item.id)?.name
+        : undefined;
+  return name || item.title;
+}
 </script>

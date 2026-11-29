@@ -5,6 +5,8 @@ import { usePlayerItemProjection } from "@/composables/items/useItems";
 import { useAuthStore } from "@/stores/auth";
 import { useStoredItemRefs } from "@/composables/items/useStoredItemRefs";
 import { inventoryItemRef } from "@/lib/itemRef";
+import { useAllCampaignCharacterClasses } from "@/composables/party/useCharacterClasses";
+import type { CharacterClass } from "@/types/multiclass.types";
 import { calculateAc, wornGearByMember, type AcBreakdown, type AcMember, type WornGear } from "@/rules/armorClass";
 
 /**
@@ -35,6 +37,15 @@ function useArmorClassImpl() {
   const { items: playerItems, isLoading: playerLoading } = useStoredItemRefs(() => (auth.isDM ? [] : refs.value), projection);
   const mergedItems = computed(() => (auth.isDM ? dmItems.value : playerItems.value));
 
+  // The classes AC asks about (Unarmored Defense, Draconic Resilience) are the character's `character_classes` rows: the
+  // campaign's, loaded once here so no caller has to hand them in.
+  const { data: classRows, isLoading: classesLoading } = useAllCampaignCharacterClasses();
+  const classesByMember = computed(() => {
+    const byMember: Record<string, CharacterClass[]> = {};
+    for (const row of classRows.value ?? []) (byMember[row.party_member_id] ??= []).push(row);
+    return byMember;
+  });
+
   const gearByMember = computed(() => wornGearByMember(inventory.value ?? [], mergedItems.value));
 
   /** Currently resolved worn gear for the paper doll; empty when none is available for the member. */
@@ -44,7 +55,7 @@ function useArmorClassImpl() {
 
   /** The AC and the lines that make it up. */
   function acBreakdownFor(member: AcMember): AcBreakdown {
-    return calculateAc(member, gearByMember.value[member.id] ?? []);
+    return calculateAc(member, gearByMember.value[member.id] ?? [], classesByMember.value[member.id] ?? []);
   }
 
   /** The AC total. Excludes Wild Shape; call sites apply `beast_ac ?? acFor(member)`. */
@@ -59,6 +70,7 @@ function useArmorClassImpl() {
   const isReady = computed(
     () =>
       inventoryLoaded.value &&
+      !classesLoading.value &&
       !dmLoading.value &&
       !playerLoading.value &&
       (auth.isDM || projection.value !== undefined),

@@ -9,6 +9,7 @@ import { useParty, useCreatePartyMember, useUpdatePartyMember } from "@/composab
 import { useCharacterPool } from "@/composables/party/useCharacterPool";
 import { benchedMessage, useBenchedAfterAttach } from "@/composables/party/useBenchedAfterAttach";
 import { useAddCharacterClass, useCharacterClasses } from "@/composables/party/useCharacterClasses";
+import { orderedClasses } from "@/lib/party/classLabel";
 import { useCampaignMembers } from "@/composables/campaign/useCampaignMembers";
 import { useAttachCharacter } from "@/composables/party/useCharacterPool";
 import { useCampaignSystemClasses, useCampaignCustomClasses } from "@/composables/rules/useCustomClasses";
@@ -420,14 +421,18 @@ export function useCharacterCreationForm() {
   const portraitUrl = ref(existingMember.value?.portrait_url ?? "");
   const focalPoint  = ref<{ x: number; y: number } | null>(existingMember.value?.portrait_focal_point ?? null);
 
+  // In edit mode the form's class fields show the primary `character_classes` row; a new character picks its own, and a
+  // character with no rows has none. They are display state: `buildCharacterPayload` leaves them out of the member's columns.
+  const primaryClassOf = (m: PartyMember | null | undefined) =>
+    m ? orderedClasses(memberClassRows.value ?? [])[0] : undefined;
   const buildFormState = (
     m: PartyMember | null | undefined,
   ): CharacterFormState => ({
     campaign_id:   m?.campaign_id ?? null,
     name:          m?.name ?? "",
     player_name:   m?.player_name ?? auth.membership?.display_name ?? "",
-    class:         m?.class ?? "",
-    subclass:      m?.subclass ?? "",
+    class:         primaryClassOf(m)?.class_name ?? "",
+    subclass:      primaryClassOf(m)?.subclass_name ?? "",
     level:         m?.level ?? 1,
     subrace:       m?.subrace ?? "",
     species_id:         m?.species_id ?? null,
@@ -519,8 +524,8 @@ export function useCharacterCreationForm() {
   // chosen one there is no class to give slots to either.
   //
   // Editing derives from the member's class rows, each resolved through the
-  // definition it is pinned to (multiclass-aware); `party_members.class` is a
-  // mirror label and never builds slots. Creating has no rows yet, so the one
+  // definition it is pinned to (multiclass-aware); the form's own class field
+  // never builds slots. Creating has no rows yet, so the one
   // class the player picked stands in as a single row, resolved through its
   // definition too.
   function defaultSlots(): SpellSlotEntry[] {
@@ -647,7 +652,7 @@ export function useCharacterCreationForm() {
   // time the member resolves the form takes it whole. After that a change to the
   // row (the DM, combat, our own echo) only reaches fields the player has not
   // edited, so in-progress edits are never clobbered.
-  watch(existingMember, (member) => {
+  watch([existingMember, memberClassRows], ([member]) => {
     if (!member || !isEditMode.value) return;
     const incoming = draftOf(member);
     if (!serverDraft) {
@@ -1114,7 +1119,7 @@ export function useCharacterCreationForm() {
     // ASI (new chars)
     asiMode, customAsi, customAsiTotal, adjustCustomAsi,
     // computed
-    isEditMode, isDmCreate, existingMember, backRoute,
+    isEditMode, isDmCreate, existingMember, memberClassRows, backRoute,
     allBackgrounds,
     speciesChoices, backgroundOptions, selectedSpecies, subraceOptions, onSubraceSelect,
     selectedClass, selectedBg, selectedSubrace,
