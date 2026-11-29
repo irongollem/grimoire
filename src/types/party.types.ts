@@ -144,8 +144,6 @@ export interface PartyMember {
   ruleset: RulesetKey;
   name: string;
   player_name: string | null;
-  class: string | null;
-  subclass: string | null;
   level: number;
   subrace: string | null;
   species_id: string | null;

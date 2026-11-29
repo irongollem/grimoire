@@ -24,9 +24,9 @@ const EditorStub = defineComponent({
 });
 
 const npc = { id: "npc-1", name: "Maera" } as Npc;
-const member = { id: "pm-1", name: "Wren Ashdown", class: "Wizard", level: 5, portrait_url: null } as PartyMember;
+const member = { id: "pm-1", name: "Wren Ashdown", level: 5, portrait_url: null } as PartyMember;
 
-function mountRow(props: { shared?: boolean; metAt?: string | null; connection?: Connection | null; others?: Connection[] } = {}) {
+function mountRow(props: { shared?: boolean; classText?: string; metAt?: string | null; connection?: Connection | null; others?: Connection[] } = {}) {
   return mount(NpcPartyRow, {
     props: { npc, member, shared: false, ...props },
     global: { stubs: { RichTextEditor: EditorStub, FocalImage: true } },
@@ -52,7 +52,11 @@ describe("NpcPartyRow", () => {
     const row = mountRow({ shared: true });
     expect(row.text()).toContain("Shared");
     expect(row.get('[data-testid="party-row-identity"]').classes()).not.toContain("opacity-60");
-    expect(row.text()).toContain("Wizard · Level 5");
+    expect(row.text()).toContain("Level 5");
+  });
+
+  it("prints the class label the list loaded, both classes of a multiclass character (#1284)", () => {
+    expect(mountRow({ classText: "Fighter 4 / Wizard 3" }).text()).toContain("Fighter 4 / Wizard 3 · Level 5");
   });
 
   it("dims an unshared row and offers Share", () => {

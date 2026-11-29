@@ -87,18 +87,18 @@ $$, '23502', 'A character must state its ruleset',
   'a character with no campaign cannot be created without a ruleset');
 
 insert into public.party_members (
-  id, user_id, owner_user_id, campaign_id, name, class, level, cha, proficiency_bonus, class_resources, class_choices, ruleset
+  id, user_id, owner_user_id, campaign_id, name, level, cha, proficiency_bonus, class_resources, class_choices, ruleset
 ) values
   ('94300000-0000-4000-8000-0000000000e1', '94300000-0000-4000-8000-000000000002', '94300000-0000-4000-8000-000000000002',
-   null, 'Pia 2014', 'Sorcerer', 1, 16, 2, '{"innate_sorcery":{"current":2,"max":2,"rest":"long"}}'::jsonb, '{}'::jsonb, '2014'),
+   null, 'Pia 2014', 1, 16, 2, '{"innate_sorcery":{"current":2,"max":2,"rest":"long"}}'::jsonb, '{}'::jsonb, '2014'),
   ('94300000-0000-4000-8000-0000000000e2', '94300000-0000-4000-8000-000000000002', '94300000-0000-4000-8000-000000000002',
-   null, 'Pia 2024', 'Cleric', 1, 10, 2, '{}'::jsonb, '{"background_asi":{"str":2,"dex":1}}'::jsonb, '2024'),
+   null, 'Pia 2024', 1, 10, 2, '{}'::jsonb, '{"background_asi":{"str":2,"dex":1}}'::jsonb, '2024'),
   ('94300000-0000-4000-8000-0000000000e4', '94300000-0000-4000-8000-000000000002', '94300000-0000-4000-8000-000000000002',
-   null, 'Pia spare', 'Fighter', 1, 10, 2, '{}'::jsonb, '{}'::jsonb, '2014'),
+   null, 'Pia spare', 1, 10, 2, '{}'::jsonb, '{}'::jsonb, '2014'),
   ('94300000-0000-4000-8000-0000000000e6', '94300000-0000-4000-8000-000000000003', '94300000-0000-4000-8000-000000000003',
-   null, 'Sam 2024', 'Fighter', 1, 10, 2, '{}'::jsonb, '{}'::jsonb, '2024'),
+   null, 'Sam 2024', 1, 10, 2, '{}'::jsonb, '{}'::jsonb, '2024'),
   ('94300000-0000-4000-8000-0000000000e7', '94300000-0000-4000-8000-000000000003', '94300000-0000-4000-8000-000000000003',
-   null, 'Sam 2014', 'Fighter', 1, 10, 2, '{}'::jsonb, '{}'::jsonb, '2014');
+   null, 'Sam 2014', 1, 10, 2, '{}'::jsonb, '{}'::jsonb, '2014');
 
 -- Nor one made inside a campaign: "take the table's" was the old model living
 -- on as a default.

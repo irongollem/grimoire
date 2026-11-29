@@ -88,7 +88,7 @@ describe("NpcDisguisePanel low art (#1179)", () => {
 });
 
 describe("NpcPartyRow low art (#1179)", () => {
-  const member = { id: "pm1", name: "Wren Ashdown", class: "Wizard", level: 5, portrait_url: "https://cdn/wren.webp" } as PartyMember;
+  const member = { id: "pm1", name: "Wren Ashdown", level: 5, portrait_url: "https://cdn/wren.webp" } as PartyMember;
   // Bug: the character's portrait is fetched on every party row in low art.
   it("draws no portrait and keeps the character's name", () => {
     setLowArt(true);

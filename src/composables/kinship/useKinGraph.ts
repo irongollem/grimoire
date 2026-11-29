@@ -1,6 +1,7 @@
 import { computed, type ComputedRef } from "vue";
 import { useNpcs, useSharedNpcs } from "@/composables/npcs/useNpcs";
 import { useParty } from "@/composables/party/useParty";
+import { useMemberClassLabels } from "@/composables/party/useMemberClassLabels";
 import { useKinLinks } from "@/composables/kinship/useKinLinks";
 import { usePlayerVisibleKin, usePreviewMemberId } from "@/composables/kinship/usePlayerKin";
 import { useCampaignStore } from "@/stores/campaign";
@@ -36,6 +37,7 @@ export function useDmKinGraph(): KinGraphSource {
   const npcs = useNpcs();
   const party = useParty();
   const kin = useKinLinks();
+  const classLabels = useMemberClassLabels(() => party.data.value ?? []);
 
   const people = computed(() => {
     const map = new Map<PersonKey, KinPersonView>();
@@ -63,7 +65,7 @@ export function useDmKinGraph(): KinGraphSource {
         dead: false,
         isPc: true,
         portraitUrl: p.portrait_url,
-        subtitle: p.class,
+        subtitle: classLabels.labelOf(p.id) || null,
         to: `/party/${p.id}`,
       });
     }
@@ -92,6 +94,7 @@ export function usePlayerKinGraph(): KinGraphSource {
   const npcs = useSharedNpcs();
   const party = useParty();
   const previewMemberId = usePreviewMemberId();
+  const classLabels = useMemberClassLabels(() => party.data.value ?? []);
   const kin = usePlayerVisibleKin(() => campaign.activeCampaignId, previewMemberId);
 
   const people = computed(() => {
@@ -121,7 +124,7 @@ export function usePlayerKinGraph(): KinGraphSource {
         dead: false,
         isPc: true,
         portraitUrl: p.portrait_url,
-        subtitle: p.class,
+        subtitle: classLabels.labelOf(p.id) || null,
         to: null,
       });
     }

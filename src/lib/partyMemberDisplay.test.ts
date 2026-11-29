@@ -19,14 +19,14 @@ function cls(over: Partial<CharacterClass>): CharacterClass {
 }
 
 describe("characterSummary", () => {
-  it("joins species, subrace, class and subclass", () => {
+  it("joins species, subrace and the class with its subclass in brackets", () => {
     const r = characterSummary({
       speciesName: "Elf",
       subrace: "Wood Elf",
       classes: [cls({ levels: 4, subclass_name: "Hunter" })],
       fallbackLevel: 1,
     });
-    expect(r).toEqual({ level: 4, line: "Elf · Wood Elf · Ranger · Hunter" });
+    expect(r).toEqual({ level: 4, line: "Elf · Wood Elf · Ranger (Hunter)" });
   });
 
   it("lists multiclass levels, primary first, and sums the level", () => {
@@ -40,6 +40,19 @@ describe("characterSummary", () => {
       fallbackLevel: 1,
     });
     expect(r).toEqual({ level: 8, line: "Human · Fighter 5 / Wizard 3" });
+  });
+
+  it("leaves subclasses out of a multiclass line (#1284: it must not collapse to the primary class)", () => {
+    const r = characterSummary({
+      speciesName: null,
+      subrace: null,
+      classes: [
+        cls({ class_name: "Fighter", levels: 4, subclass_name: "Champion" }),
+        cls({ id: "b", class_name: "Wizard", levels: 3, is_primary: false, sort_order: 1, subclass_name: "Evoker" }),
+      ],
+      fallbackLevel: 1,
+    });
+    expect(r.line).toBe("Fighter 4 / Wizard 3");
   });
 
   it("drops a missing species", () => {

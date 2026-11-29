@@ -154,7 +154,7 @@ describe("player party surfaces in low art", () => {
   it("the pool card shows the portrait instead of the initial in low art", () => {
     setLowArt(true);
     const wrapper = mount(CharacterPoolCard, {
-      props: { character: member, attachedCampaign: null, availableCampaigns: [], waitingCount: 0 },
+      props: { character: member, classLabel: "", attachedCampaign: null, availableCampaigns: [], waitingCount: 0 },
       global: { stubs: { RulesetBounceDialog: true } },
     });
     expect(wrapper.find("img").exists()).toBe(false);

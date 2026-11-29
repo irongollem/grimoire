@@ -9,7 +9,7 @@
         <div class="cs-header-meta">
           <span class="cs-meta-item">
             <span class="cs-meta-label">Class &amp; Level</span>
-            {{ member.class ?? "—" }}{{ member.subclass ? ` (${member.subclass})` : "" }} {{ member.level }}
+            {{ classLine || "—" }}
           </span>
           <span class="cs-meta-sep">·</span>
           <span class="cs-meta-item">
@@ -302,6 +302,7 @@
 <script setup lang="ts">
 import { characterSenses, formatSenses } from "@/rules/characterSenses";
 import { computed } from "vue";
+import { sheetClassLine } from "@/components/character-sheet/illustrated/sheetData";
 import { useCurrency } from "@/composables/currency/useCurrency";
 import { SKILLS, type PartyMember, type SkillProficiencies } from "@/types/party.types";
 import type { PartyInventoryItem } from "@/types/inventory.types";
@@ -378,6 +379,7 @@ function skillLevel(key: keyof SkillProficiencies): string {
   return member.skill_proficiencies?.[key] ?? "none";
 }
 
+const classLine = computed(() => sheetClassLine(classInput.rows, member.level));
 const jack = computed(() => jackOfAllTrades(classInput.rows, member.ruleset));
 
 function computedSkillBonus(sk: typeof SKILLS[number]): number {

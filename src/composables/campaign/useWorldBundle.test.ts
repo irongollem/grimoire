@@ -160,7 +160,7 @@ describe("remapPartyMemberForImport ruleset", () => {
     expect(remapPartyMemberForImport({ id: "pm-1", name: "Brannor", ruleset: "2024" }, ctx).ruleset).toBe("2024");
   });
 
-  it("never sends class or subclass: they are the database's mirror of the class rows", () => {
+  it("never sends class or subclass: an old bundle carries them and the columns are gone", () => {
     const out = remapPartyMemberForImport({ id: "pm-1", name: "Brannor", ruleset: "2014", class: "Wizard", subclass: "Evocation" }, ctx);
     expect("class" in out).toBe(false);
     expect("subclass" in out).toBe(false);
@@ -472,6 +472,12 @@ describe("assertBundleCarriesCharacterEditions", () => {
   it("refuses a party member without its own edition", () => {
     const bundle = emptyBundle({ party_members: [{ id: "pm-1", name: "Old" }] });
     expect(() => assertBundleCarriesCharacterEditions(bundle)).toThrow(/do not record their edition/);
+  });
+
+  // Fails if the check is dropped: the character is imported classless, because `class` is stripped on insert.
+  it("refuses a character that names a class but has no class row", () => {
+    const bundle = emptyBundle({ party_members: [{ ...member, class: "Wizard" }], character_classes: [] });
+    expect(() => assertBundleCarriesCharacterEditions(bundle)).toThrow(/Brannor/);
   });
 
   it("refuses a class row without a pin", () => {

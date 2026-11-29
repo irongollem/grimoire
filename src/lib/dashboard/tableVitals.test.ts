@@ -15,8 +15,6 @@ function member(overrides: Partial<PartyMember> = {}): PartyMember {
     ruleset: "2014",
     name: "Aria",
     player_name: null,
-    class: "Wizard",
-    subclass: null,
     level: 5,
     subrace: null,
     species_id: null,

@@ -124,8 +124,10 @@ import { gameSystemEdition, gameSystemLabel, type GameSystemKey } from "@/system
 import type { PartyMember } from "@/types/party.types";
 import type { Campaign } from "@/types/campaign.types";
 
-const { character, attachedCampaign, availableCampaigns, waitingCount } = defineProps<{
+const { character, classLabel, attachedCampaign, availableCampaigns, waitingCount } = defineProps<{
   character: PartyMember;
+  /** "Fighter 4 / Wizard 3", built by the parent from the class rows of the whole list. Empty for a classless character. */
+  classLabel: string;
   /** The campaign this character is currently attached to, resolved by the parent. Null when resting. */
   attachedCampaign: Campaign | null;
   /** Campaigns where the caller's role is "player" — the only valid attach targets. */
@@ -198,9 +200,7 @@ const initial = computed(() => character.name.trim().charAt(0).toUpperCase() || 
 
 const summary = computed(() => {
   const parts: string[] = [];
-  if (character.class) {
-    parts.push(character.subclass ? `${character.class} (${character.subclass})` : character.class);
-  }
+  if (classLabel) parts.push(classLabel);
   if (character.subrace) parts.push(character.subrace);
   const levelStr = character.level ? `Level ${character.level}` : "Not yet levelled";
   const base = parts.length ? `${parts.join(" · ")} · ${levelStr}` : levelStr;

@@ -105,11 +105,9 @@ import { useCampaignJackOfAllTrades } from "@/composables/party/useJackOfAllTrad
 import { useAwarenessRolls, useUseAwarenessRolls } from "@/composables/party/useAwarenessRolls";
 import { describeAc } from "@/rules/armorClass";
 import { useSpeciesNames } from "@/composables/rules/useSpecies";
-import { useAllCampaignCharacterClasses } from "@/composables/party/useCharacterClasses";
+import { useMemberClassLabels } from "@/composables/party/useMemberClassLabels";
 import { useCampaignMembers } from "@/composables/campaign/useCampaignMembers";
 import { useCampaignPresence } from "@/composables/campaign/useCampaignPresence";
-import { formatMulticlassLabel, totalLevel } from "@/types/multiclass.types";
-import type { CharacterClass } from "@/types/multiclass.types";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
 import FocalImage from "@/components/common/media/FocalImage.vue";
@@ -163,35 +161,13 @@ const partyEmpty = computed(() => partyIsError.value || party.value?.length === 
 const speciesNameOf = useSpeciesNames(() => party.value ?? []);
 const { data: campaignMembers } = useCampaignMembers();
 const { isOnline } = useCampaignPresence();
-const { data: allCharacterClasses } = useAllCampaignCharacterClasses();
-
-const classesByMember = computed(() => {
-  const m = new Map<string, CharacterClass[]>();
-  for (const cc of allCharacterClasses.value ?? []) {
-    const list = m.get(cc.party_member_id) ?? [];
-    list.push(cc);
-    m.set(cc.party_member_id, list);
-  }
-  return m;
-});
-
-function memberClassLabel(memberId: string, legacyClass: string | null): string {
-  const list = classesByMember.value.get(memberId) ?? [];
-  if (list.length > 1) return formatMulticlassLabel(list);
-  if (list.length === 1) return list[0]!.class_name;
-  return legacyClass ?? "";
-}
-
-function memberLevelDisplay(memberId: string, legacyLevel: number): number {
-  const list = classesByMember.value.get(memberId) ?? [];
-  return list.length > 0 ? totalLevel(list) : legacyLevel;
-}
+const { labelOf: memberClassLabel, levelOf: memberLevel } = useMemberClassLabels(() => party.value ?? []);
 
 function memberSubtitle(member: PartyMember, speciesName: string | null): string {
-  const lvl = memberLevelDisplay(member.id, member.level);
+  const lvl = memberLevel(member);
   return [
     speciesName,
-    memberClassLabel(member.id, member.class),
+    memberClassLabel(member.id),
     lvl ? `Lvl ${lvl}` : null,
   ].filter(Boolean).join(" \u00b7 ") || "\u2014";
 }

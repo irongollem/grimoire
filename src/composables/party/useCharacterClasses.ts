@@ -1,5 +1,6 @@
-import { computed, type Ref } from "vue";
+import { computed, toValue, type MaybeRefOrGetter, type Ref } from "vue";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
+import { normaliseIds, useRowsByIds } from "@/composables/useRowsByIds";
 import { supabase } from "@/lib/supabase";
 import { useCampaignStore } from "@/stores/campaign";
 import type {
@@ -88,6 +89,43 @@ export function useAllCampaignCharacterClasses() {
   });
 }
 
+const BY_MEMBERS_KEY = [QUERY_KEY, "by-members"] as const;
+const CHUNK = 100;
+
+async function fetchClassesForMembers(memberIds: readonly string[]): Promise<Map<string, CharacterClass[]>> {
+  const byMember = new Map<string, CharacterClass[]>();
+  for (let i = 0; i < memberIds.length; i += CHUNK) {
+    const { data, error } = await supabase
+      .from("character_classes")
+      .select("*")
+      .in("party_member_id", memberIds.slice(i, i + CHUNK))
+      .order("sort_order", { ascending: true });
+    if (error) throw error;
+    for (const row of (data ?? []) as CharacterClass[]) {
+      const list = byMember.get(row.party_member_id) ?? [];
+      list.push(row);
+      byMember.set(row.party_member_id, list);
+    }
+  }
+  return byMember;
+}
+
+/**
+ * The class rows of exactly these characters, grouped by `party_member_id`
+ * (a character with no rows is absent). Any set of characters, whichever
+ * campaign they sit in: RLS makes a row readable exactly when its character is,
+ * so no campaign is needed. The key stays under `character_classes`, so the
+ * campaign doorbell keeps it live.
+ */
+export function useClassRowsByMember(memberIds: MaybeRefOrGetter<readonly (string | null | undefined)[]>) {
+  const ids = computed(() => normaliseIds(toValue(memberIds)));
+  return useRowsByIds<CharacterClass[]>({
+    keyRoot: BY_MEMBERS_KEY,
+    idLists: () => [ids.value],
+    fetch: ([wanted]) => fetchClassesForMembers(wanted ?? []),
+  });
+}
+
 /** Static PHB prereq table. Cached indefinitely — migrations change it. */
 export function useMulticlassPrereqs() {
   return useQuery({
@@ -112,6 +150,7 @@ export function useAddCharacterClass() {
     onSuccess: (row) => {
       void queryClient.invalidateQueries({ queryKey: [QUERY_KEY, row.party_member_id] });
       void queryClient.invalidateQueries({ queryKey: [QUERY_KEY, "by-campaign"] });
+      void queryClient.invalidateQueries({ queryKey: BY_MEMBERS_KEY });
     },
   });
 }
@@ -132,6 +171,7 @@ export function useUpdateCharacterClass() {
     onSuccess: (row) => {
       void queryClient.invalidateQueries({ queryKey: [QUERY_KEY, row.party_member_id] });
       void queryClient.invalidateQueries({ queryKey: [QUERY_KEY, "by-campaign"] });
+      void queryClient.invalidateQueries({ queryKey: BY_MEMBERS_KEY });
     },
   });
 }

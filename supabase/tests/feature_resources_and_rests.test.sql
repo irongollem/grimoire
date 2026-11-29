@@ -30,9 +30,9 @@ select ('97601000-0000-4000-8000-00000000000' || n)::uuid, '00000000-0000-0000-0
        'authenticated', 'authenticated', 'feature-rests-' || n || '@example.invalid', '', '{}'::jsonb, '{}'::jsonb
 from generate_series(1, 2) as n;
 
-insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, class, level, ruleset, class_resources, class_choices)
+insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, level, ruleset, class_resources, class_choices)
 values ('97601000-0000-4000-8000-0000000000e1', '97601000-0000-4000-8000-000000000001', '97601000-0000-4000-8000-000000000001',
-  null, 'Ann''s barbarian', 'Barbarian', 5, '2014',
+  null, 'Ann''s barbarian', 5, '2014',
   '{"rage_uses":   {"current": 0, "max": 3, "rest": "long", "short_rest_regain": 1},
     "wild_uses":   {"current": 0, "max": 2, "rest": "long"},
     "ki":          {"current": 0, "max": 4, "rest": "short"}}'::jsonb,

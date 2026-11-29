@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import type { PartyInventoryItem } from "@/types/inventory.types";
 import type { Item } from "@/types/item.types";
+import type { CharacterClass } from "@/types/multiclass.types";
 import type { WildshapeState } from "@/types/encounter.types";
 import { NO_CASTING, playerArmorClass, playerSaveBonus, playerSkillBonus, type PlayerSheetRow, type PlayerSheets } from "./playerSheet";
 
@@ -17,7 +18,7 @@ const SHIELD = item({ id: "shield", name: "Shield", item_type: "shield", armor_c
 
 function row(over: Partial<PlayerSheetRow> = {}): PlayerSheetRow {
   return {
-    id: "pm-nessa", ruleset: "2014", class: "Fighter", subclass: null, ac_formula: null, class_choices: {},
+    id: "pm-nessa", ruleset: "2014", ac_formula: null, class_choices: {},
     str: 10, dex: 14, con: 14, int: 10, wis: 10, cha: 10, proficiency_bonus: 2, saving_throw_proficiencies: [], wildshape_state: null, speed: 30, level: 1, custom_attacks: [], spell_slots: [],
     ...over,
   };
@@ -55,6 +56,20 @@ describe("playerArmorClass", () => {
   it("fails if a Wild Shaped druid is rolled against their own armour instead of the beast's 11", () => {
     const s = sheets({ members: [row({ wildshape_state: form({ beast_ac: "11" }) })], inventory: [worn("chain", "body")] });
     expect(playerArmorClass(s, "pm-nessa")).toBe(11);
+  });
+
+  // PHB 2014 "Barbarian: Unarmored Defense": 10 + Dex + Con with no armour. #1284: only the primary class was asked, so a
+  // Fighter 3 / Barbarian 2 was worked out at the plain 10 + Dex = 12.
+  it("fails if a second class's Unarmored Defense is ignored, or another character's class is used", () => {
+    const klass = (party_member_id: string, class_name: string, is_primary: boolean) =>
+      ({ id: `${party_member_id}-${class_name}`, party_member_id, class_name, subclass_name: null, levels: 2, is_primary, sort_order: is_primary ? 0 : 1 }) as CharacterClass;
+    const casting = {
+      ...NO_CASTING,
+      classes: [klass("pm-nessa", "Fighter", true), klass("pm-nessa", "Barbarian", false), klass("pm-other", "Barbarian", true)],
+    };
+    const s = sheets({ members: [row(), row({ id: "pm-fighter" })], casting });
+    expect(playerArmorClass(s, "pm-nessa")).toBe(14); // 10 + 2 + 2
+    expect(playerArmorClass(s, "pm-fighter")).toBe(12); // no class rows of its own: plain 10 + Dex
   });
 
   it("fails if a character whose row was not read is given an armour class anyway", () => {

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { mount } from "@vue/test-utils";
 import { useEncounterRunStore } from "@/stores/encounterRun";
@@ -8,6 +8,16 @@ import type { PartyMember } from "@/types/party.types";
 import type { Monster } from "@/types/monster.types";
 import { RUNNER_TAKE_TURN, createRunnerTakeTurn } from "@/components/encounters/runnerResolve";
 import PlayTurnCard from "./PlayTurnCard.vue";
+
+const mocks = vi.hoisted(() => ({ classes: [] as unknown[] }));
+vi.mock("@/composables/useRowsByIds", async (orig) => ({
+  ...(await orig<typeof import("@/composables/useRowsByIds")>()),
+  useRowsByIds: (await import("@/test/classRowsByIds")).classRowsByIds(() => mocks.classes as never[]),
+}));
+vi.mock("@/composables/party/useCharacterClasses", async (orig) => ({
+  ...(await orig<object>()),
+  useAllCampaignCharacterClasses: (await import("@/test/classRowsByIds")).campaignClassRows(() => mocks.classes as never[]),
+}));
 
 function c(id: string, over: Partial<RunCombatant> = {}): RunCombatant {
   return {
@@ -43,7 +53,10 @@ function setup(extra: Partial<RunCombatant> = {}, partyMembers: PartyMember[] = 
 
 // #1125 decision 10 / frame 10: the right column on someone's turn, read top to bottom.
 describe("PlayTurnCard", () => {
-  beforeEach(() => setActivePinia(createPinia()));
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    mocks.classes = [];
+  });
 
   it("names whose turn it is with their AC, hit points and conditions", () => {
     const { w } = setup({ conditions: [{ name: "Raging" }] });
@@ -101,10 +114,20 @@ describe("PlayTurnCard", () => {
   });
 
   it("lists a character's attacks on the card, under their own name, not a pointer to the sheet", async () => {
-    const pm = { id: "pm", class: "Barbarian", level: 5, speed: 30 } as PartyMember;
+    const pm = { id: "pm", level: 5, speed: 30 } as PartyMember;
     const { w } = setup({ type: "player", party_member_id: "pm", monster_id: undefined }, [pm]);
     expect(w.get("[data-testid=pc-attacks]").text()).toBe("pm Ogre");
     expect(w.text()).not.toContain("on the full sheet");
+  });
+
+  it("describes a character by every class they hold, not the primary alone (#1284)", () => {
+    const pm = { id: "pm", level: 7, speed: 30 } as PartyMember;
+    const row = (class_name: string, levels: number, is_primary: boolean, sort_order: number) => ({ party_member_id: "pm", class_name, levels, is_primary, sort_order });
+    const turn = { type: "player" as const, party_member_id: "pm", monster_id: undefined };
+    mocks.classes = [row("Fighter", 4, true, 0), row("Wizard", 3, false, 1)];
+    expect(setup(turn, [pm]).w.get("[data-testid=turn-card-line]").text()).toContain("Fighter 4 / Wizard 3 · AC");
+    mocks.classes = [row("Barbarian", 7, true, 0)];
+    expect(setup(turn, [pm]).w.get("[data-testid=turn-card-line]").text()).toContain("Barbarian 7 · AC");
   });
 
   it("lists a monster's actions to roll, and sends a character to the full sheet for theirs", () => {

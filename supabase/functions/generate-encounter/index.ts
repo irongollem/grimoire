@@ -58,7 +58,6 @@ const MAX_CUSTOM_MONSTERS = 200;
 interface PartyMemberRow {
   id: string;
   name: string;
-  class: string | null;
   level: number;
 }
 
@@ -70,10 +69,9 @@ interface CharacterClassRow {
 
 /**
  * One line per party member: "Level 5 Fighter/Rogue". Multiclass characters
- * use the sum of character_classes.levels (the authoritative level) and their
- * class names joined with "/", not party_members.level/class, which are only
- * accurate for single-class characters. The class part is omitted entirely
- * (not an empty string) when neither source has it.
+ * use the sum of character_classes.levels and their class names joined with
+ * "/". A character's classes are only its `character_classes` rows; one with
+ * none is "Level N" (the class part is omitted, not an empty string).
  */
 function formatPartyLine(member: PartyMemberRow, classes: CharacterClassRow[]): string {
   if (classes.length > 0) {
@@ -81,7 +79,6 @@ function formatPartyLine(member: PartyMemberRow, classes: CharacterClassRow[]): 
     const classNames = classes.map((c) => c.class_name).join("/");
     return `Level ${totalLevel} ${classNames}`;
   }
-  if (member.class) return `Level ${member.level} ${member.class}`;
   return `Level ${member.level}`;
 }
 
@@ -174,7 +171,7 @@ serve(serveUser(async ({ user, req, report }) => {
   // ── Server-side context: party summary + custom monster index ─────────────
   const { data: partyMemberRows, error: partyError } = await admin
     .from("party_members")
-    .select("id, name, class, level")
+    .select("id, name, level")
     .eq("campaign_id", campaign_id);
   if (partyError) throw partyError;
   const partyMembers = (partyMemberRows ?? []) as PartyMemberRow[];

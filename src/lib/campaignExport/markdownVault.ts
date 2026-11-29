@@ -29,6 +29,8 @@ import type { Npc } from "@/types/npc.types";
 import type { Note } from "@/types/notes.types";
 import type { CampaignSession } from "@/types/session.types";
 import type { PartyMember } from "@/types/party.types";
+import type { CharacterClass } from "@/types/multiclass.types";
+import { classLabel } from "@/lib/party/classLabel";
 import type { Quest, QuestObjective } from "@/types/quest.types";
 import { tiptapToMarkdown, type TiptapToMarkdownOptions } from "@/lib/tiptap/tiptapToMarkdown";
 import { buildFrontmatter, dedupeFileName, joinSections, markdownSection, sanitizeFileName, type VaultFrontmatterValue } from "./vaultText";
@@ -42,6 +44,8 @@ export interface MarkdownVaultInput {
   quests: Quest[];
   questObjectives: QuestObjective[];
   partyMembers: PartyMember[];
+  /** The `character_classes` rows of those party members: a character's class lives only here. */
+  classRows: readonly CharacterClass[];
   notes: Note[];
   /** The session log, so a session note can name the session it records. */
   sessions: CampaignSession[];
@@ -251,13 +255,15 @@ function buildQuestFile(quest: Quest, objectives: QuestObjective[], targets: { q
   return `${frontmatter}\n# ${quest.title || "Untitled"}\n\n${body}`.trimEnd() + "\n";
 }
 
-function buildPartyMemberFile(pm: PartyMember, mention: TiptapToMarkdownOptions): string {
+function buildPartyMemberFile(pm: PartyMember, classes: readonly CharacterClass[], mention: TiptapToMarkdownOptions): string {
+  // "Fighter" or "Fighter 4 / Wizard 3"; `subclass` only where one class makes it unambiguous.
+  const subclass = classes.length === 1 ? classes[0]!.subclass_name : null;
   const frontmatter = buildFrontmatter([
     ["type", "party_member"],
     ["grimoire_id", pm.id],
     ["player_name", pm.player_name],
-    ["class", pm.class],
-    ["subclass", pm.subclass],
+    ["class", classLabel(classes)],
+    ["subclass", subclass],
     ["level", pm.level],
     ["alignment", pm.alignment],
   ]);
@@ -354,7 +360,9 @@ export function buildMarkdownVault(input: MarkdownVaultInput): Record<string, st
   for (const q of input.quests) {
     files[`${FOLDERS.quests}/${questNames.get(q.id)}.md`] = buildQuestFile(q, objectivesByQuest.get(q.id) ?? [], { quest: questNames });
   }
-  for (const pm of input.partyMembers) files[`${FOLDERS.party}/${partyNames.get(pm.id)}.md`] = buildPartyMemberFile(pm, mention);
+  const classesOf = new Map<string, CharacterClass[]>();
+  for (const row of input.classRows) classesOf.set(row.party_member_id, [...(classesOf.get(row.party_member_id) ?? []), row]);
+  for (const pm of input.partyMembers) files[`${FOLDERS.party}/${partyNames.get(pm.id)}.md`] = buildPartyMemberFile(pm, classesOf.get(pm.id) ?? [], mention);
   for (const note of input.notes) files[`${FOLDERS.notes}/${noteNames.get(note.id)}.md`] = buildNoteFile(note, input.sessions, mention);
 
   files["README.md"] = buildReadme(input, {
