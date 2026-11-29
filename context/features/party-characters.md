@@ -140,8 +140,9 @@ The character's private opening (`party_member_backstories.opening`, rich text, 
 **Before play**, of the character's backstory in the campaign's canon, not a copy of it: it stays on the character, readable
 only by its owner, the player seated at it and the campaign's DM (no other member reads it; the print sheet's Backstory box
 is blank for them), and the player and the DM both edit it there, `usePartyMemberBackstory.ts` reads and saves it. The
-public **About** (`party_members.player_description`) is a separate field every member may read, on the Canon page
-(Backstories) and in the player's journal (My story). What grows from it during a campaign (the player's later passages,
+public **About** (`party_members.player_description`) is a separate field every member may read: the player writes it on their character's Lore tab
+(`PlayerLoreTab`), and the People lightbox shows it. Before play itself is edited on the Canon page (Backstories)
+and in the player's journal (My story). What grows from it during a campaign (the player's later passages,
 the DM's own, the people the past brings in) lives on the campaign's backstory entry. See "Backstories, written together" in
 [canon.md](canon.md).
 
@@ -1052,7 +1053,7 @@ The `LevelUpWizard` (at `src/levelup/LevelUpWizard.vue`) asks for every choice t
 
 Spell and cantrip choices come from `useLevelUpSpellCandidates`, which reads the merged Spellbook library — see [player-portal.md](player-portal.md) § "Where the spell pickers get their spells" for why it must not query the `spells` table, and for the three guards that keep an empty picker from producing a level-up that can never be confirmed (#736).
 
-How many spells and cantrips the wizard asks for comes from `level_up_spell_requirements`, the function `apply_level_up` enforces the level with (#1287). `useLevelUpSpellRequirements` (`src/levelup/`) reads it with the arguments the server derives from the payload's class op (`spellRequirementArgsFor`) and never caches it; Confirm stays disabled until the server has answered, and a failed read shows its error. The class definition's `spells_known` / `cantrips_known` tables and the 2024 policy tables supply display totals only, so a data fix to them can no longer leave an open tab disagreeing with the server. If `apply_level_up` still refuses on the pick count, the wizard re-reads the requirement and says the spell picks changed (`levelUpErrorMessage`). For a 2014 Cleric the table gives three cantrips through level 3 and four from level 4 onward (migration `20261127195331`).
+How many spells and cantrips the wizard asks for comes from `level_up_spell_requirements`, the function `apply_level_up` enforces the level with (#1287). `useLevelUpSpellRequirements` (`src/levelup/`) reads it with the arguments the server derives from the payload's class op (`spellRequirementArgsFor`) and never caches it; Confirm stays disabled until the server has answered, and a failed read shows its error. The class definition's `spells_known` / `cantrips_known` tables and the 2024 policy tables supply display totals only, so a data fix to them can no longer leave an open tab disagreeing with the server. If `apply_level_up` still refuses on the pick count, the wizard re-reads the requirement and says the spell picks changed (`levelUpErrorMessage`). For a 2014 Cleric the table gives three cantrips through level 3, four from level 4 and five from level 10 (migrations `20261127195331` and `20261127202009`).
 
 ---
 

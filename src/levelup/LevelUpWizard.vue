@@ -194,6 +194,7 @@ import { useLevelUpConfirm } from "./useLevelUpConfirm";
 import { isRuleEffectivelyEnabled } from "@/composables/rules/useOptionalRules";
 import { useLevelUpSpellSlots } from "./useLevelUpSpellSlots";
 import { spellRequirementArgsFor } from "./useLevelUpSpellRequirements";
+import { trimSelection } from "./pickSelection";
 import { castingListName } from "@/rules/subclassCasting";
 import { useClassScopedReset } from "./useClassScopedReset";
 import { useLevelUpClassSelection } from "./useLevelUpClassSelection";
@@ -396,6 +397,13 @@ const selectedSpellIds = ref(new Set<string>());
 const selectedCantripIds = ref(new Set<string>());
 const toggleSpell = (id: string) => togglePick(selectedSpellIds, id, spellsKnownGain.value);
 const toggleCantrip = (id: string) => togglePick(selectedCantripIds, id, cantripsKnownGain.value);
+// The counts are the server's and can change under an open wizard (a refused level re-reads them): the picks follow,
+// so a step that is no longer shown never holds Confirm shut with a pick nobody can see.
+watch([spellsKnownGain, cantripsKnownGain, requirementsReady], ([spells, cantrips, ready]) => {
+  if (!ready) return;
+  if (selectedSpellIds.value.size > spells) selectedSpellIds.value = trimSelection(selectedSpellIds.value, spells);
+  if (selectedCantripIds.value.size > cantrips) selectedCantripIds.value = trimSelection(selectedCantripIds.value, cantrips);
+});
 
 // Reset every per-class selection (subclass pin, spell/cantrip picks, feature
 // choices) whenever the chosen class changes — otherwise a stale

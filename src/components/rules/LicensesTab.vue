@@ -113,6 +113,22 @@
           </div>
         </section>
       </template>
+
+      <!-- Outside the loading/error branches on purpose: the trademark notice
+           does not depend on the content sources, and must show even when
+           they fail to load. The setting names come from the settings
+           registry, so a new built-in setting is named here without anyone
+           remembering to. -->
+      <section class="space-y-2" data-testid="trademark-notice">
+        <h2 class="text-heading-sm font-bold text-foreground">Trademarks</h2>
+        <p class="text-body text-muted-foreground leading-relaxed">
+          Dungeons &amp; Dragons, D&amp;D and the campaign settings Grimoire can start a
+          campaign in ({{ settingNames }}) are trademarks of Wizards of the Coast LLC.
+          Dungeon Grimoire is an independent, unofficial product: it is not affiliated
+          with, endorsed, sponsored or approved by Wizards of the Coast. Grimoire names
+          those settings only to say which world a campaign is set in.
+        </p>
+      </section>
     </div>
   </div>
 </template>
@@ -123,6 +139,7 @@ import { IconExternalLink } from "@/lib/icons";
 import { OGL_1_0A_TITLE, OGL_1_0A_PREAMBLE, OGL_1_0A_SECTIONS } from "@/data/ogl";
 import { groupSourcesByLicense, unlicensedSources, oglSection15Chain } from "@/lib/library/contentLicenses";
 import { useAudioLicenses, useContentLicenses } from "@/composables/library/useContentLicenses";
+import { listSettings } from "@/settings/index";
 import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
 import LicenseSourceCard from "./LicenseSourceCard.vue";
 import AudioLicenseCard from "./AudioLicenseCard.vue";
@@ -137,6 +154,8 @@ const licenseGroups = computed(() => groupSourcesByLicense(sources.value));
 const unlicensed = computed(() => unlicensedSources(sources.value));
 const presentLicenses = computed(() => licenseGroups.value.map((g) => g.license));
 const section15Lines = computed(() => oglSection15Chain(sources.value));
+
+const settingNames = new Intl.ListFormat("en", { type: "conjunction" }).format(listSettings().map((s) => s.label));
 
 // Sections 1-14 verbatim. Section 15 (index 14) carries the license's own d20
 // SRD chain — the app renders its own chain (section15Lines) in its place.

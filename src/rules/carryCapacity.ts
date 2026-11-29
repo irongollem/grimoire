@@ -11,6 +11,17 @@ import { findSubrace } from "./speciesStats.ts";
 
 type CarrySpecies = Pick<Species, "size" | "traits" | "subraces">;
 
+/**
+ * Whether a trait's own words say it: named "Powerful Build", or its text says the character counts as one size
+ * larger for its carrying capacity. The rule migration 20261128234010 flagged existing traits by, kept here for
+ * content that arrives as text (an Open5e import rebuilds every trait from the publisher's words, so a flag set
+ * on the stored row would be lost on the next refresh). A DM sets or clears the flag by hand in the species editor.
+ */
+export function traitTextCarriesAsLarger(name: string, text: string): boolean {
+  return name.trim().toLowerCase() === "powerful build"
+    || (/one size larger/i.test(text) && /carrying capacity/i.test(text));
+}
+
 /** Sizes in order, with the capacity factor of each. Huge is only reachable through the trait. */
 const SIZE_FACTORS = [0.5, 1, 1, 2, 4] as const;
 const SIZE_STEP: Record<string, number> = { tiny: 0, small: 1, medium: 2, large: 3 };

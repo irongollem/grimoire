@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { carriesAsLarger, carryCapacity, carrySizeFactor, carryTrait } from "./carryCapacity.ts";
+import { carriesAsLarger, carryCapacity, carrySizeFactor, carryTrait, traitTextCarriesAsLarger } from "./carryCapacity.ts";
 import type { Species, SpeciesSize, SpeciesTrait } from "../types/species.types.ts";
 
 const flagged: SpeciesTrait = { name: "Giant's Heft", description: "", carries_as_larger: true };
@@ -71,5 +71,20 @@ describe("carry override applies on the factored base", () => {
     ["   ", 300],
   ])("override %j on a base of 300", (override, expected) => {
     expect(carryCapacity(10, factor, override)).toBe(expected);
+  });
+});
+
+describe("traitTextCarriesAsLarger", () => {
+  // Bug caught: an Open5e refresh rebuilt a species' traits from text and the carrying flag went with the old row,
+  // so the species fell back to 150 lb at STR 10 (#1288).
+  it("reads the flag from the words of a trait under any name", () => {
+    expect(traitTextCarriesAsLarger("Giant's Heft", "You count as one size larger when determining your carrying capacity and the weight you can push, drag, or lift.")).toBe(true);
+    expect(traitTextCarriesAsLarger("Powerful Build", "")).toBe(true);
+  });
+
+  // Bug caught: a trait that only makes the creature larger, or only mentions carrying, doubling its capacity.
+  it("needs both phrases, so a size trait or a carrying trait alone is not flagged", () => {
+    expect(traitTextCarriesAsLarger("Enlarge", "You become one size larger and carry what you hold.")).toBe(false);
+    expect(traitTextCarriesAsLarger("Grasping Snout", "Your trunk can carry an object of up to 10 pounds.")).toBe(false);
   });
 });

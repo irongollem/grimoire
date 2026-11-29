@@ -50,7 +50,7 @@ A character's backstory is told in passages, and two people write it: the charac
 
 ### Before play
 
-The first part is **Before play**: the character's own opening text. Only the player and you can read it; no one else in the campaign sees it. It opens the story and travels with the character. Both you and the player can edit it, and it saves itself. The **About** on the character's sheet is separate: it is how they present to the party, and everyone in the campaign can read it.
+The first part is **Before play**: the character's own opening text. Only that character's player and the campaign's DMs can read it; no other player sees it. It opens the story and travels with the character. Both you and the player can edit it, and it saves itself. The **About** on the character's sheet is separate: it is how they present to the party, and everyone in the campaign can read it.
 
 ### Passages
 
