@@ -582,24 +582,52 @@ describe("list: a character's class comes from its class rows", () => {
 
 describe("search", () => {
   /** A query builder that records what each table was asked, and finds nothing. */
-  function searchCtx() {
-    const asked: { table: string; or: string[]; limit: number[]; eq: string[] }[] = [];
+  function searchCtx(rowsByTable: Record<string, Record<string, unknown>[]> = {}) {
+    const asked: { table: string; or: string[]; limit: number[]; eq: string[]; select: string[] }[] = [];
     const supabase = {
       from: (table: string) => {
-        const rec = { table, or: [] as string[], limit: [] as number[], eq: [] as string[] };
+        const rec = { table, or: [] as string[], limit: [] as number[], eq: [] as string[], select: [] as string[] };
         asked.push(rec);
         const q = {
-          select: () => q,
+          select: (columns: string) => (rec.select.push(columns), q),
           or: (filter: string) => (rec.or.push(filter), q),
           eq: (column: string, value: string) => (rec.eq.push(`${column}=${value}`), q),
           limit: (n: number) => (rec.limit.push(n), q),
-          overrideTypes: () => Promise.resolve({ data: [], error: null }),
+          overrideTypes: () => Promise.resolve({ data: rowsByTable[table] ?? [], error: null }),
         };
         return q;
       },
     };
     return { ctx: { userId: "dm-1", email: undefined, supabase } as unknown as Ctx, asked };
   }
+
+  const MEMBER = "11111111-1111-4111-8111-111111111111";
+
+  // Fails if `searchChildren` is dropped: "wizard" matches no column of party_members, so the character is not found.
+  it("finds a character by its class, through the class rows", async () => {
+    const { ctx, asked } = searchCtx({ character_classes: [{ party_member_id: MEMBER }] });
+    await callTool(ctx, "search", { query: "wizard", types: ["party_member"] });
+    const [classes, members] = asked;
+    expect(classes.table).toBe("character_classes");
+    expect(classes.or[0]).toBe("class_name.ilike.*wizard*,subclass_name.ilike.*wizard*");
+    expect(members.table).toBe("party_members");
+    expect(members.or[0].split(",")).toContain(`id.in.(${MEMBER})`);
+  });
+
+  // Fails if the class query ignores the campaign: another campaign's wizards would fill the candidate list.
+  it("collects class matches from the asked campaign only", async () => {
+    const { ctx, asked } = searchCtx({ character_classes: [] });
+    await callTool(ctx, "search", { query: "wizard", types: ["party_member"], campaign_id: CAMPAIGN });
+    expect(asked[0].eq).toEqual([`parent.campaign_id=${CAMPAIGN}`]);
+    expect(asked[1].or[0]).not.toContain("id.in");
+  });
+
+  // Fails if an id from the child rows is interpolated unchecked: it could carry filter syntax into the `or`.
+  it("never puts a non-UUID parent id into the filter", async () => {
+    const { ctx, asked } = searchCtx({ character_classes: [{ party_member_id: "x),user_id.eq.y" }] });
+    await callTool(ctx, "search", { query: "wizard", types: ["party_member"] });
+    expect(asked[1].or[0]).not.toContain("id.in");
+  });
 
   it("keeps PostgREST filter syntax in the DM's text from becoming syntax in the filter", async () => {
     const { ctx, asked } = searchCtx();

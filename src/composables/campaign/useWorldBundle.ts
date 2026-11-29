@@ -13,6 +13,7 @@ import { withWalkSpeed } from "@/rules/speciesStats";
 import { isUuid } from "@/lib/library/contentIdentity";
 import { downloadBlob } from "@/lib/downloadBlob";
 import { legacyTiesToLinks, linkEnd, remapLinkEnds } from "@/lib/campaign/worldLinkTransfer";
+import { membersLosingTheirClass } from "@/lib/campaign/legacyClassMirror";
 import { upgradeEncounterCoins, upgradePartyMemberCoins } from "@/lib/campaign/legacyCoins";
 import { upgradeLegacyGameSystem } from "@/lib/campaign/legacyGameSystem";
 import type { LinkKind } from "@edge-shared/worldLinkCatalogue.ts";
@@ -1155,6 +1156,10 @@ export function assertBundleCarriesCharacterEditions(bundle: GrimoireBundle): vo
   );
   if (unpinned.length > 0) {
     throw new Error(`${outdated} (${unpinned.length} character class(es) are not linked to a class definition.)`);
+  }
+  const classless = membersLosingTheirClass(bundle.party_members ?? [], bundle.character_classes ?? []);
+  if (classless.length > 0) {
+    throw new Error(`${outdated} (${classless.join(", ")} name a class but have no class rows to import it from.)`);
   }
   // Every custom pin must point at a definition the file carries; otherwise the
   // import would fail half way once the pin is remapped to nothing.

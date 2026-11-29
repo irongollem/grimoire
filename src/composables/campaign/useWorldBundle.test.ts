@@ -474,6 +474,12 @@ describe("assertBundleCarriesCharacterEditions", () => {
     expect(() => assertBundleCarriesCharacterEditions(bundle)).toThrow(/do not record their edition/);
   });
 
+  // Fails if the check is dropped: the character is imported classless, because `class` is stripped on insert.
+  it("refuses a character that names a class but has no class row", () => {
+    const bundle = emptyBundle({ party_members: [{ ...member, class: "Wizard" }], character_classes: [] });
+    expect(() => assertBundleCarriesCharacterEditions(bundle)).toThrow(/Brannor/);
+  });
+
   it("refuses a class row without a pin", () => {
     const bundle = emptyBundle({
       party_members: [member],

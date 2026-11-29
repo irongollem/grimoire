@@ -8,6 +8,10 @@
 --      primary class alone (#1284), because the nearer column was the wrong one. The readers move to the rows in
 --      the same change.
 --
+-- Dropping the columns loses nothing: no class can sit in them without a row. 20261003105148 gave every typed
+-- class a row, and from then on its triggers cleared whatever an insert sent and recomputed the columns from the
+-- rows on every update, so the columns could only ever repeat what the rows already said.
+--
 -- `party_members.level` stays for now: a character with no class keeps its level there, and wave 2 gives those
 -- levels a row of their own before the column goes.
 --

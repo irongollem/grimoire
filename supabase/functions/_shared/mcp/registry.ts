@@ -106,6 +106,12 @@ export interface EntityDef {
   /** A list/search snippet worked out from the row (with its embed) when no one column says it; wins over `summaryField`. */
   summaryFrom?: (row: Record<string, unknown>) => string | null;
   /**
+   * Text that lives on rows of another table which point at this one, and that `search` must still find this row by
+   * (a character is found by its class, which is a `character_classes` row). `search` asks the child table which
+   * parents match and ORs their ids into the row's own text match.
+   */
+  searchChildren?: { table: string; parentColumn: string; fields: string[] };
+  /**
    * How the table's `campaign_id` behaves, which decides how a `campaign_id`
    * argument filters `list`/`search`:
    *
@@ -1036,7 +1042,7 @@ export const ENTITY_REGISTRY: Record<string, EntityDef> = {
     table: "party_members",
     nameField: "name",
     // A character's class is its `character_classes` rows, which no column of this table holds: they are embedded and the
-    // snippet is worked out from them. `search` does not match on a class name for the same reason.
+    // snippet is worked out from them. `search` matches a class name through `searchChildren`.
     readEmbed: "classes:character_classes!character_classes_party_member_id_fkey(class_name,subclass_name,levels,is_primary,sort_order)",
     summaryFrom: (row) => classLabel(row.classes as ClassLabelRow[] | null, { subclass: true }) || null,
     searchFields: [
@@ -1048,6 +1054,7 @@ export const ENTITY_REGISTRY: Record<string, EntityDef> = {
       "bonds",
       "flaws",
     ],
+    searchChildren: { table: "character_classes", parentColumn: "party_member_id", fields: ["class_name", "subclass_name"] },
     extraListColumns: ["level"],
     campaignScope: "owned",
     imageFields: { portrait: "portrait_url" },

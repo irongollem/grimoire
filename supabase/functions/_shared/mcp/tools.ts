@@ -363,7 +363,7 @@ export function listTools(): ToolDef[] {
     {
       name: "search",
       description:
-        "Full-text-ish search across the DM's content by name and key text fields. Returns lightweight hits (type, id, name, summary). Use `get` to fetch full details for a hit. Optionally restrict to certain types or a campaign.",
+        "Full-text-ish search across the DM's content by name and key text fields (a character is also found by its class or subclass). Returns lightweight hits (type, id, name, summary). Use `get` to fetch full details for a hit. Optionally restrict to certain types or a campaign.",
       inputSchema: {
         type: "object",
         properties: {
@@ -698,10 +698,25 @@ async function search(ctx: ToolContext, args: Record<string, unknown>) {
 
   const perQuery = await Promise.all(
     requested.map(async (def) => {
+      const clauses = def.searchFields.map((f) => `${f}.ilike.${pattern}`);
+      if (def.searchChildren) {
+        const { table, parentColumn, fields } = def.searchChildren;
+        // The parent's own campaign is joined in, so a campaign-scoped search only collects this campaign's matches.
+        let childQuery = ctx.supabase
+          .from(table)
+          .select(`${parentColumn},parent:${def.table}!inner(campaign_id)`)
+          .or(fields.map((f) => `${f}.ilike.${pattern}`).join(","));
+        if (campaignId) childQuery = childQuery.eq("parent.campaign_id", campaignId);
+        const child = await childQuery.limit(MAX_LIMIT * 4).overrideTypes<Record<string, unknown>[]>();
+        if (child.error) return { type: def.type, error: child.error.message, hits: [] as unknown[] };
+        const childRows = (child.data ?? []) as unknown as Record<string, unknown>[];
+        const ids = [...new Set(childRows.map((r) => String(r[parentColumn])))].filter((id) => UUID_RE.test(id));
+        if (ids.length) clauses.push(`id.in.(${ids.join(",")})`);
+      }
       let query = ctx.supabase
         .from(def.table)
         .select(listColumns(def))
-        .or(def.searchFields.map((f) => `${f}.ilike.${pattern}`).join(","))
+        .or(clauses.join(","))
         .limit(perType);
       // A second `.or()` is appended as its own `or=` param, and PostgREST ANDs
       // top-level params — so the campaign group narrows the text match rather

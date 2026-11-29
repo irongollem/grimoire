@@ -104,6 +104,19 @@ describe("assertBackupCarriesCharacterEditions definitions", () => {
   });
 });
 
+describe("assertBackupCarriesCharacterEditions legacy class column", () => {
+  // Fails if the check is dropped: the character is restored classless, because `class` is stripped on insert.
+  it("refuses a character that names a class but has no class row", () => {
+    const backup = backupWith({
+      party_members: [{ ...member, class: "Wizard" }],
+      character_classes: [],
+      custom_classes: [],
+      custom_subclasses: [],
+    });
+    expect(() => assertBackupCarriesCharacterEditions(backup)).toThrow(/Brannor/);
+  });
+});
+
 describe("assertBackupCarriesCharacterEditions game system", () => {
   // Fails if the check is dropped: a pre-#934 file names `ruleset` and would be restored into a campaign with no system.
   it("refuses a backup whose campaign names no game system", () => {
