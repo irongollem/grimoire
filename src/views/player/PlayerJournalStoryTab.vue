@@ -41,7 +41,8 @@ import BackstoryBeforePlay from "@/components/canon/BackstoryBeforePlay.vue";
 import StoryPassage from "@/components/player/StoryPassage.vue";
 import { writtenWhen } from "@/lib/canon/canonBackstory";
 import { useMyStory } from "@/composables/canon/useMyStory";
-import { useMarkRead, useReadItems } from "@/composables/player/useReadItems";
+import { useMarkRead } from "@/composables/player/useReadItems";
+import { useMyUnread } from "@/composables/player/useMyUnread";
 import { usePlayerSessions } from "@/composables/sessions/usePlayerSessions";
 import { IconAdd } from "@/lib/icons";
 
@@ -54,22 +55,24 @@ const share = ref(true);
 
 // The newest passage the DM told since this tab was last opened is New. The time of that last visit is held while the
 // tab is open, because opening it marks it read.
-const { readAt } = useReadItems("canon_backstory");
+const { data: unread, isFetched } = useMyUnread();
 const { mutate: markRead } = useMarkRead();
-const lastVisit = ref<{ entryId: string; at: Date | null } | null>(null);
+const lastVisit = ref<{ entryId: string; at: Date | null; unread: boolean } | null>(null);
 watch(
-  [backstory, readAt],
-  ([story, reads]) => {
-    if (!story || reads === undefined || lastVisit.value !== null) return;
-    lastVisit.value = { entryId: story.entry.id, at: reads.get(story.entry.id) ?? null };
-    markRead({ entityType: "canon_backstory", entityId: story.entry.id });
+  [backstory, unread, isFetched],
+  ([story, rows, fetched]) => {
+    if (!story || !fetched || lastVisit.value !== null) return;
+    // No row: nothing new since the last visit, so no passage is marked. A row's `read_at` is that last visit (null: never).
+    const row = rows?.find((r) => r.kind === "canon_backstory" && r.entity_id === story.entry.id);
+    lastVisit.value = row === undefined ? { entryId: story.entry.id, at: null, unread: false } : { entryId: story.entry.id, at: row.read_at === null ? null : new Date(row.read_at), unread: true };
+    if (row !== undefined) markRead({ entityType: "canon_backstory", entityId: story.entry.id });
   },
   { immediate: true },
 );
 
 const newPassageId = computed(() => {
   const visit = lastVisit.value;
-  if (visit === null) return null;
+  if (visit === null || !visit.unread) return null;
   const told = passages.value.flatMap((p) => (p.by_dm && p.told_at !== null ? [{ id: p.id, at: p.told_at }] : []));
   const newest = told.sort((a, b) => a.at.localeCompare(b.at)).at(-1);
   if (newest === undefined) return null;

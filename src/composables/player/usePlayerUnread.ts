@@ -1,29 +1,13 @@
 import { computed } from "vue";
 import type { RouteLocationRaw } from "vue-router";
 import { useMyUnread, unreadIdsOf, type UnreadRow } from "@/composables/player/useMyUnread";
-import { useReadMarkers } from "@/composables/player/useReadItems";
 import { usePlayerVisibleNotes } from "@/composables/notes/useNotes";
-import { usePlayerCanon } from "@/composables/canon/usePlayerCanon";
-import { useMyMemberId } from "@/composables/canon/useMyStory";
 import { useTableQuestionAnswers, useTableQuestions } from "@/composables/tableQuestions/useTableQuestions";
 import { isWaitingOn } from "@/lib/tableQuestions/answers";
 import { useAuthStore } from "@/stores/auth";
 
 /** The quest statuses the Quest Log renders in a group; a shared quest outside them has no card to dot. */
 export const QUEST_LOG_STATUSES: readonly string[] = ["active", "completed", "failed"];
-
-interface Dated {
-  id: string;
-  updated_at: string;
-}
-
-/** True when any item is unread, by the same rule the journal cards use to draw their dot. */
-export function anyUnread(
-  items: readonly Dated[] | undefined,
-  isNew: (id: string, updatedAt: string) => boolean,
-): boolean {
-  return (items ?? []).some((i) => isNew(i.id, i.updated_at));
-}
 
 export interface UnreadItem {
   kind: "quest" | "puzzle" | "handout" | "note" | "lore" | "chronicle" | "story" | "npc" | "location";
@@ -34,88 +18,59 @@ export interface UnreadItem {
 }
 
 interface UnreadSources {
-  lore: readonly (Dated & { title: string })[] | undefined;
   /** The shared notes the player can read: a note linked to a session is read in The World's Chronicle, the rest among DM Notes. */
   notes: readonly { id: string; session_id: string | null }[] | undefined;
-  /** What the DM told this player of their own backstory (My story). */
-  story?: readonly (Dated & { title: string })[] | undefined;
   /** What was revealed to this player's character and not read since (`get_my_unread`), dated by the reveal. People and places are titled generically: their names are not read on every page. */
   unread?: readonly UnreadRow[] | undefined;
-  isNew: Record<"lore" | "story", (id: string, updatedAt: string) => boolean>;
 }
 
 /**
- * Every unread thing, newest first. Quests, puzzles, notes, Chronicle entries, handouts, people and places come from
- * the one unread set the nav dots read; lore and My story are still judged from their markers. Puzzles and DM notes
+ * Every unread thing, newest first, all from the one unread set the nav dots read. Puzzles and DM notes
  * have no detail route, so they open their Journal tab. A 'note' row is a Chronicle entry when that note is linked to a
  * session; one the player's note list does not hold (yet) is left out rather than filed in the wrong place.
  */
 export function collectUnreadItems(src: UnreadSources): UnreadItem[] {
   const sessionOfNote = new Map((src.notes ?? []).map((n) => [n.id, n.session_id]));
-  const items: UnreadItem[] = [
-    ...(src.lore ?? [])
-      .filter((l) => src.isNew.lore(l.id, l.updated_at))
-      .map((l): UnreadItem => ({ kind: "lore", id: l.id, title: l.title, updatedAt: l.updated_at, to: { name: "play-journal", query: { tab: "world" } } })),
-    ...(src.story ?? [])
-      .filter((b) => src.isNew.story(b.id, b.updated_at))
-      .map((b): UnreadItem => ({ kind: "story", id: b.id, title: b.title, updatedAt: b.updated_at, to: { name: "play-journal", query: { tab: "story" } } })),
-    ...(src.unread ?? []).flatMap((d): UnreadItem[] => {
-      switch (d.kind) {
-        case "npc":
-          return [{ kind: "npc", id: d.entity_id, title: "Someone new", updatedAt: d.revealed_at, to: { name: "play-party", query: { npc: d.entity_id } } }];
-        case "location":
-          return [{ kind: "location", id: d.entity_id, title: "A new place", updatedAt: d.revealed_at, to: { name: "play-atlas", query: { open: d.entity_id } } }];
-        case "handout":
-          return [{ kind: "handout", id: d.entity_id, title: d.title ?? "A handout", updatedAt: d.revealed_at, to: { name: "play-handout", params: { id: d.entity_id } } }];
-        case "quest":
-          return [{ kind: "quest", id: d.entity_id, title: d.title ?? "A quest", updatedAt: d.revealed_at, to: { name: "play-quest-detail", params: { id: d.entity_id } } }];
-        case "puzzle":
-          return [{ kind: "puzzle", id: d.entity_id, title: d.title ?? "A puzzle", updatedAt: d.revealed_at, to: { name: "play-journal", query: { tab: "puzzles" } } }];
-        case "notice_board":
-          return []; // a board lights its Journal tab and its cards; the Hearth lists no board
-        case "discovery":
-          return []; // a discovered monster lights its Bestiary card; the Hearth lists no monster
-        case "note": {
-          const session = sessionOfNote.get(d.entity_id);
-          if (session === undefined) return [];
-          const chronicle = session !== null;
-          return [{ kind: chronicle ? "chronicle" : "note", id: d.entity_id, title: d.title ?? "A note", updatedAt: d.revealed_at, to: { name: "play-journal", query: { tab: chronicle ? "world" : "dm-notes" } } }];
-        }
+  const items: UnreadItem[] = (src.unread ?? []).flatMap((d): UnreadItem[] => {
+    switch (d.kind) {
+      case "canon_lore":
+        return [{ kind: "lore", id: d.entity_id, title: d.title ?? "A story", updatedAt: d.revealed_at, to: { name: "play-journal", query: { tab: "world" } } }];
+      case "canon_backstory":
+        return [{ kind: "story", id: d.entity_id, title: "Your story", updatedAt: d.revealed_at, to: { name: "play-journal", query: { tab: "story" } } }];
+      case "canon_told":
+        return []; // a told truth or revealed secret lights The World, and the Hearth lists none
+      case "npc":
+        return [{ kind: "npc", id: d.entity_id, title: "Someone new", updatedAt: d.revealed_at, to: { name: "play-party", query: { npc: d.entity_id } } }];
+      case "location":
+        return [{ kind: "location", id: d.entity_id, title: "A new place", updatedAt: d.revealed_at, to: { name: "play-atlas", query: { open: d.entity_id } } }];
+      case "handout":
+        return [{ kind: "handout", id: d.entity_id, title: d.title ?? "A handout", updatedAt: d.revealed_at, to: { name: "play-handout", params: { id: d.entity_id } } }];
+      case "quest":
+        return [{ kind: "quest", id: d.entity_id, title: d.title ?? "A quest", updatedAt: d.revealed_at, to: { name: "play-quest-detail", params: { id: d.entity_id } } }];
+      case "puzzle":
+        return [{ kind: "puzzle", id: d.entity_id, title: d.title ?? "A puzzle", updatedAt: d.revealed_at, to: { name: "play-journal", query: { tab: "puzzles" } } }];
+      case "notice_board":
+        return []; // a board lights its Journal tab and its cards; the Hearth lists no board
+      case "discovery":
+        return []; // a discovered monster lights its Bestiary card; the Hearth lists no monster
+      case "note": {
+        const session = sessionOfNote.get(d.entity_id);
+        if (session === undefined) return [];
+        const chronicle = session !== null;
+        return [{ kind: chronicle ? "chronicle" : "note", id: d.entity_id, title: d.title ?? "A note", updatedAt: d.revealed_at, to: { name: "play-journal", query: { tab: chronicle ? "world" : "dm-notes" } } }];
       }
-    }),
-  ];
+    }
+  });
   return items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
 /**
- * Is anything new, per section, for the signed-in player. It reads the same
- * lists the journal tabs read (TanStack dedupes by key, and their live sync is
- * already wired) against the same `player_read_items` rows, so the nav dot and
- * the card dot cannot disagree and nothing new polls.
+ * Is anything new, per section, for the signed-in player. Every section but the question the Hearth asks is a kind in
+ * the one unread set (`get_my_unread`), the same set the journal cards' dots read, so the nav dot and the card dot
+ * cannot disagree and nothing new polls.
  */
 export function usePlayerUnread() {
   const { data: allNotes } = usePlayerVisibleNotes();
-  // Lore the player can read, dated by when it last grew for them (a new passage relights it, like a DM edit).
-  const { world } = usePlayerCanon();
-  const lore = computed(() => (world.value?.lore ?? []).map((l) => ({ id: l.entry.id, title: l.entry.title, updated_at: l.latestAt })));
-  // My story: the player's own backstory grows for them when the DM tells them a passage (their own writing is never news).
-  const myMemberId = useMyMemberId();
-  const story = computed(() =>
-    (world.value?.backstories ?? []).flatMap((b) =>
-      b.memberId === myMemberId.value && b.latestDmAt !== null ? [{ id: b.entry.id, title: "Your story", updated_at: b.latestDmAt }] : [],
-    ),
-  );
-  // One request for all the types (#999); they used to be four.
-  const { isNew: isNewOfType } = useReadMarkers(["canon_lore", "canon_backstory", "canon_told"]);
-  const isLoreNew = (id: string, updatedAt?: string) => isNewOfType("canon_lore", id, updatedAt);
-  const isStoryNew = (id: string, updatedAt?: string) => isNewOfType("canon_backstory", id, updatedAt);
-  // A truth told to the party, or a secret revealed, is New until the World tab has shown it: the same marker and rule the tab's own dot uses (#1279 item 27).
-  const told = computed(() => {
-    const w = world.value;
-    if (w === undefined) return [];
-    return [...w.onlyMine, ...w.known, ...w.revealed].flatMap((e) => (e.revealed_at != null ? [{ id: e.id, updated_at: e.revealed_at }] : []));
-  });
-  const isToldNew = (id: string, updatedAt?: string) => isNewOfType("canon_told", id, updatedAt);
 
   // The Hearth's "Your DM asks…": an open question this player has not answered (#1212).
   const auth = useAuthStore();
@@ -153,8 +108,8 @@ export function usePlayerUnread() {
     handouts: newHandouts.value,
     dmNotes: newDmNotes.value,
     noticeBoards: (unread.value ?? []).some((d) => d.kind === "notice_board"),
-    world: anyUnread(lore.value, isLoreNew) || newChronicle.value || anyUnread(told.value, isToldNew),
-    story: anyUnread(story.value, isStoryNew),
+    world: newChronicle.value || (unread.value ?? []).some((d) => d.kind === "canon_lore" || d.kind === "canon_told"),
+    story: (unread.value ?? []).some((d) => d.kind === "canon_backstory"),
   }));
 
   /** The Journal tile in the nav: anything new in any of its sections. */
@@ -171,11 +126,8 @@ export function usePlayerUnread() {
   /** The unread things themselves, newest first (the Hearth's "new for you" list). */
   const items = computed(() =>
     collectUnreadItems({
-      lore: lore.value,
       notes: allNotes.value,
-      story: story.value,
       unread: unread.value,
-      isNew: { lore: isLoreNew, story: isStoryNew },
     }),
   );
 

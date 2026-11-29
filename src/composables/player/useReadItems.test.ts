@@ -12,7 +12,7 @@ const session = vi.hoisted(() => ({ user: { id: "u1" } as { id: string } | null 
 vi.mock("@/lib/supabase", () => ({ supabase: fake.client, getCurrentUser: () => session.user }));
 
 import { useCampaignStore } from "@/stores/campaign";
-import { useReadMarkers, useReadItems, useMarkRead } from "./useReadItems";
+import { useReadItems, useMarkRead } from "./useReadItems";
 import { MY_UNREAD_KEY } from "./useMyUnread";
 
 function mountWith<T>(qc: QueryClient, setup: () => T): T {
@@ -46,32 +46,27 @@ beforeEach(() => {
   useCampaignStore().activeCampaignId = "c1";
 });
 
-describe("useReadMarkers", () => {
-  it("reads only my markers in this campaign for the asked types, never another member's, another campaign's or another type's", async () => {
+describe("useReadItems", () => {
+  it("reads only my markers in this campaign for the asked type, never another member's, another campaign's or another type's", async () => {
     fake.seed("player_read_items", [
       marker("quest", "q1"),
       marker("quest", "q-theirs", { user_id: "u2" }),
       marker("quest", "q-elsewhere", { campaign_id: "c2" }),
       marker("monster", "m1"),
     ]);
-    const r = mountWith(new QueryClient(), () => useReadMarkers(["quest", "puzzle"]));
-    await vi.waitFor(() => expect(r.data.value).toBeDefined());
-    expect([...(r.data.value?.keys() ?? [])]).toEqual(["quest:q1"]);
-    // read after the update: not new; same id under another type: no marker
-    expect(r.isNew("quest", "q1", "2026-09-01T00:00:00Z")).toBe(false);
-    expect(r.isNew("puzzle", "q1", "2026-09-01T00:00:00Z")).toBe(true);
-  });
-
-  it("the same set of types in any order is one request", async () => {
-    const qc = new QueryClient();
-    const [a, b] = mountWith(qc, () => [useReadMarkers(["quest", "puzzle"]), useReadMarkers(["puzzle", "quest"])] as const);
-    await vi.waitFor(() => expect(a.data.value && b.data.value).toBeDefined());
-    expect(fake.calls.filter((c) => c.op === "select")).toHaveLength(1);
+    const r = mountWith(new QueryClient(), () => useReadItems("quest"));
+    await vi.waitFor(() => expect(r.readAt.value).toBeDefined());
+    // Keyed by the bare id: the People page looked a bare id up in a `type:id` map once and kept every revealed person face down.
+    expect([...(r.readAt.value?.keys() ?? [])]).toEqual(["q1"]);
+    expect(r.isNew("q1", "2026-09-01T00:00:00Z")).toBe(false);
+    const other = mountWith(new QueryClient(), () => useReadItems("puzzle"));
+    await vi.waitFor(() => expect(other.readAt.value).toBeDefined());
+    expect(other.isNew("q1", "2026-09-01T00:00:00Z")).toBe(true);
   });
 
   it("a failed read is an error, not 'nothing is read'", async () => {
     fake.failNext("player_read_items", { message: "network" });
-    const r = mountWith(new QueryClient({ defaultOptions: { queries: { retry: false } } }), () => useReadMarkers(["quest"]));
+    const r = mountWith(new QueryClient({ defaultOptions: { queries: { retry: false } } }), () => useReadItems("quest"));
     await vi.waitFor(() => expect(r.isError.value).toBe(true));
   });
 
@@ -86,39 +81,28 @@ describe("useReadMarkers", () => {
     ["a read item with no edit date", "2026-10-01T00:00:00Z", undefined, false],
   ])("isNew: %s", async (_label, readAt, updatedAt, expected) => {
     if (readAt) fake.seed("player_read_items", [marker("quest", "q1", { read_at: readAt })]);
-    const r = mountWith(new QueryClient(), () => useReadMarkers(["quest"]));
-    await vi.waitFor(() => expect(r.data.value).toBeDefined());
-    expect(r.isNew("quest", "q1", updatedAt)).toBe(expected);
-  });
-});
-
-describe("useReadItems", () => {
-  // The People page classifies NPCs by looking a bare id up in this map. The shared
-  // entry is keyed `npc:<id>`, and handing that through meant no NPC was ever found
-  // read: every turned card came back face down on the next visit.
-  it("readAt holds its own type's markers under the bare entity id", async () => {
-    fake.seed("player_read_items", [marker("npc", "n1"), marker("quest", "n2")]);
-    const r = mountWith(new QueryClient(), () => useReadItems("npc"));
+    const r = mountWith(new QueryClient(), () => useReadItems("quest"));
     await vi.waitFor(() => expect(r.readAt.value).toBeDefined());
-    expect([...(r.readAt.value?.keys() ?? [])]).toEqual(["n1"]);
+    expect(r.isNew("q1", updatedAt)).toBe(expected);
   });
 });
 
 describe("useMarkRead", () => {
   function setup() {
     return mountWith(new QueryClient({ defaultOptions: { queries: { retry: false } } }), () => ({
-      markers: useReadMarkers(["quest", "puzzle"]),
+      markers: useReadItems("quest"),
+      puzzles: useReadItems("puzzle"),
       mark: useMarkRead(),
     }));
   }
 
   it("marks an item read for me in this campaign, in the shared entry at once, for its own type only", async () => {
-    const { markers, mark } = setup();
-    await vi.waitFor(() => expect(markers.data.value).toBeDefined());
-    expect(markers.isNew("quest", "q9", "2026-09-01T00:00:00Z")).toBe(true);
+    const { markers, puzzles, mark } = setup();
+    await vi.waitFor(() => expect(markers.readAt.value).toBeDefined());
+    expect(markers.isNew("q9", "2026-09-01T00:00:00Z")).toBe(true);
     mark.mutate({ entityType: "quest", entityId: "q9" });
-    await vi.waitFor(() => expect(markers.isNew("quest", "q9", "2026-09-01T00:00:00Z")).toBe(false));
-    expect(markers.isNew("puzzle", "q9", "2026-09-01T00:00:00Z")).toBe(true);
+    await vi.waitFor(() => expect(markers.isNew("q9", "2026-09-01T00:00:00Z")).toBe(false));
+    expect(puzzles.isNew("q9", "2026-09-01T00:00:00Z")).toBe(true);
     await vi.waitFor(() => expect(fake.rows("player_read_items")).toHaveLength(1));
     expect(fake.rows("player_read_items")[0]).toMatchObject({ user_id: "u1", campaign_id: "c1", entity_type: "quest", entity_id: "q9" });
   });
@@ -128,7 +112,7 @@ describe("useMarkRead", () => {
   it("marking again upserts the one marker and sends no read_at of its own", async () => {
     fake.seed("player_read_items", [marker("quest", "q9")]);
     const { markers, mark } = setup();
-    await vi.waitFor(() => expect(markers.data.value).toBeDefined());
+    await vi.waitFor(() => expect(markers.readAt.value).toBeDefined());
     mark.mutate({ entityType: "quest", entityId: "q9" });
     await vi.waitFor(() => expect(mark.isSuccess.value).toBe(true));
     expect(fake.rows("player_read_items")).toHaveLength(1);
@@ -149,13 +133,13 @@ describe("useMarkRead", () => {
   });
 
   // Fails if marking a note, puzzle, quest or notice board read leaves it in the unread set: the dot would stay lit after the player opened it.
-  it("takes a note, puzzle, quest or notice board out of the unread set at once", async () => {
+  it("takes a note, puzzle, quest, notice board or canon kind out of the unread set at once", async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const row = (kind: string, id: string) => ({ kind, entity_id: id, revealed_at: "2026-11-01T00:00:00Z", read_at: null, title: null });
     const key = [...MY_UNREAD_KEY, "c1", null];
-    qc.setQueryData(key, [row("note", "x"), row("puzzle", "x"), row("quest", "x"), row("notice_board", "x")]);
+    qc.setQueryData(key, [row("note", "x"), row("puzzle", "x"), row("quest", "x"), row("notice_board", "x"), row("canon_told", "x"), row("canon_lore", "x"), row("canon_backstory", "x")]);
     const { mark } = mountWith(qc, () => ({ mark: useMarkRead() }));
-    for (const entityType of ["note", "puzzle", "quest", "notice_board"]) {
+    for (const entityType of ["note", "puzzle", "quest", "notice_board", "canon_told", "canon_lore", "canon_backstory"]) {
       mark.mutate({ entityType, entityId: "x" });
       await vi.waitFor(() => expect(mark.isSuccess.value).toBe(true));
     }
@@ -165,21 +149,21 @@ describe("useMarkRead", () => {
   it("marking another item keeps both markers, and leaves a cached entry for other types alone", async () => {
     const qc = new QueryClient();
     const { markers, mark, monsters } = mountWith(qc, () => ({
-      markers: useReadMarkers(["quest", "puzzle"]),
-      monsters: useReadMarkers(["monster"]),
+      markers: useReadItems("quest"),
+      monsters: useReadItems("monster"),
       mark: useMarkRead(),
     }));
-    await vi.waitFor(() => expect(markers.data.value && monsters.data.value).toBeDefined());
+    await vi.waitFor(() => expect(markers.readAt.value && monsters.readAt.value).toBeDefined());
     mark.mutate({ entityType: "quest", entityId: "q1" });
     await vi.waitFor(() => expect(mark.isSuccess.value).toBe(true));
     mark.mutate({ entityType: "quest", entityId: "q2" });
     await vi.waitFor(() => expect(fake.rows("player_read_items")).toHaveLength(2));
-    expect([...(monsters.data.value?.keys() ?? [])]).toEqual([]);
+    expect([...(monsters.readAt.value?.keys() ?? [])]).toEqual([]);
   });
 
   it("writes nothing when no campaign is active", async () => {
     const { markers, mark } = setup();
-    await vi.waitFor(() => expect(markers.data.value).toBeDefined());
+    await vi.waitFor(() => expect(markers.readAt.value).toBeDefined());
     useCampaignStore().activeCampaignId = null;
     mark.mutate({ entityType: "quest", entityId: "q9" });
     await vi.waitFor(() => expect(mark.isSuccess.value).toBe(true));
@@ -188,16 +172,16 @@ describe("useMarkRead", () => {
 
   it("puts the item back to unread when the write fails", async () => {
     const { markers, mark } = setup();
-    await vi.waitFor(() => expect(markers.data.value).toBeDefined());
+    await vi.waitFor(() => expect(markers.readAt.value).toBeDefined());
     fake.failNext("player_read_items", { message: "network" });
     mark.mutate({ entityType: "quest", entityId: "q9" });
     await vi.waitFor(() => expect(mark.isError.value).toBe(true));
-    expect(markers.isNew("quest", "q9", "2026-09-01T00:00:00Z")).toBe(true);
+    expect(markers.isNew("q9", "2026-09-01T00:00:00Z")).toBe(true);
   });
 
   it("writes nothing when nobody is signed in", async () => {
     const { markers, mark } = setup();
-    await vi.waitFor(() => expect(markers.data.value).toBeDefined());
+    await vi.waitFor(() => expect(markers.readAt.value).toBeDefined());
     session.user = null;
     mark.mutate({ entityType: "quest", entityId: "q9" });
     await vi.waitFor(() => expect(mark.isSuccess.value).toBe(true));

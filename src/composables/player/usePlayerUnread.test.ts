@@ -4,13 +4,7 @@ const state = vi.hoisted(() => ({
   quests: [] as unknown[],
   puzzles: [] as unknown[],
   notes: [] as unknown[],
-  lore: [] as { entry: { id: string; title: string }; latestAt: string }[],
-  backstories: [] as { entry: { id: string }; memberId: string; latestDmAt: string | null }[],
-  told: { onlyMine: [] as { id: string; revealed_at: string | null }[], known: [] as { id: string; revealed_at: string | null }[], revealed: [] as { id: string; revealed_at: string | null }[] },
-  newIds: new Set<string>(),
-  readAt: new Map<string, string>(),
-  unread: [] as { kind: "npc" | "location" | "handout" | "note" | "puzzle" | "quest" | "notice_board"; entity_id: string; revealed_at: string; read_at: string | null; title: string | null }[],
-  markerCalls: [] as (readonly string[])[],
+  unread: [] as { kind: "npc" | "location" | "handout" | "note" | "puzzle" | "quest" | "notice_board" | "canon_told" | "canon_lore" | "canon_backstory"; entity_id: string; revealed_at: string; read_at: string | null; title: string | null }[],
   questions: [] as { id: string; closed_at: string | null; mode: string; exclusive: boolean }[],
   questionAnswers: [] as { question_id: string; user_id: string; option_id: string | null }[],
 }));
@@ -19,26 +13,6 @@ vi.mock("@/composables/notes/useNotes", async () => {
   const { ref: r } = await import("vue");
   return { usePlayerVisibleNotes: () => ({ data: r(state.notes) }) };
 });
-vi.mock("@/composables/canon/usePlayerCanon", async () => {
-  const { ref: r } = await import("vue");
-  return { usePlayerCanon: () => ({ world: r({ onlyMine: state.told.onlyMine, known: state.told.known, revealed: state.told.revealed, lore: state.lore, backstories: state.backstories }) }) };
-});
-vi.mock("@/composables/canon/useMyStory", async () => {
-  const { computed: c } = await import("vue");
-  return { useMyMemberId: () => c(() => "m-me") };
-});
-vi.mock("@/composables/player/useReadItems", () => ({
-  useReadMarkers: (types: readonly string[]) => {
-    state.markerCalls.push(types);
-    return {
-      isNew: (type: string, id: string, updatedAt?: string) => {
-        const readAt = state.readAt.get(`${type}:${id}`);
-        if (readAt !== undefined) return updatedAt !== undefined && updatedAt > readAt;
-        return state.newIds.has(`${type}:${id}`);
-      },
-    };
-  },
-}));
 vi.mock("@/composables/player/useMyUnread", async (importOriginal) => {
   const { ref: r } = await import("vue");
   return { ...(await importOriginal<typeof import("@/composables/player/useMyUnread")>()), useMyUnread: () => ({ data: r(state.unread) }) };
@@ -53,36 +27,18 @@ vi.mock("@/composables/tableQuestions/useTableQuestions", async () => {
 });
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ user: { id: "me" } }) }));
 
-import { anyUnread, collectUnreadItems, usePlayerUnread } from "./usePlayerUnread";
+import { collectUnreadItems, usePlayerUnread } from "./usePlayerUnread";
 
 beforeEach(() => {
   state.quests = [];
   state.puzzles = [];
   state.notes = [];
-  state.lore = [];
-  state.backstories = [];
-  state.told = { onlyMine: [], known: [], revealed: [] };
-  state.newIds = new Set();
-  state.readAt = new Map();
   state.unread = [];
-  state.markerCalls = [];
   state.questions = [];
   state.questionAnswers = [];
 });
 
-describe("anyUnread", () => {
-  it("is false for nothing and for an undefined list", () => {
-    expect(anyUnread(undefined, () => true)).toBe(false);
-    expect(anyUnread([], () => true)).toBe(false);
-  });
-  it("is true when any item is new", () => {
-    const items = [{ id: "a", updated_at: "x" }, { id: "b", updated_at: "x" }];
-    expect(anyUnread(items, (id) => id === "b")).toBe(true);
-    expect(anyUnread(items, () => false)).toBe(false);
-  });
-});
-
-const row = (kind: "npc" | "location" | "handout" | "note" | "puzzle" | "quest" | "notice_board", id: string, revealed_at: string, title: string | null = null) => ({ kind, entity_id: id, revealed_at, read_at: null, title });
+const row = (kind: "npc" | "location" | "handout" | "note" | "puzzle" | "quest" | "notice_board" | "canon_told" | "canon_lore" | "canon_backstory", id: string, revealed_at: string, title: string | null = null) => ({ kind, entity_id: id, revealed_at, read_at: null, title });
 
 describe("usePlayerUnread", () => {
   it("is quiet when everything is read", () => {
@@ -103,8 +59,6 @@ describe("usePlayerUnread", () => {
   // player read the board would light it again though it is not in the unread set; and if a board in the set does not light.
   it("lights the Journal for a board in the unread set only", () => {
     expect(usePlayerUnread().sections.value.noticeBoards).toBe(false);
-    state.newIds = new Set(["notice_board:b1"]);
-    state.readAt = new Map([["notice_board:b1", "2026-10-01"]]);
     expect(usePlayerUnread().journal.value).toBe(false);
     state.unread = [row("notice_board", "b1", "2026-10-15", "The Rusty Flagon's board")];
     const { sections, journal } = usePlayerUnread();
@@ -115,53 +69,42 @@ describe("usePlayerUnread", () => {
   // Fails if a quest dot is judged from updated_at against the marker (the old rule): a quest the DM edited after the player
   // read it lights again though it is not in the unread set; and if a quest in the set does not light the section.
   it("lights Quests only for a quest in the unread set, never for one merely edited after it was read", () => {
-    state.readAt.set("quest:q1", "2026-10-01T00:00:00Z");
-    state.newIds.add("quest:q1");
     expect(usePlayerUnread().sections.value.quests).toBe(false);
     state.unread = [row("quest", "q2", "2026-11-20T10:00:00Z", "The lost bell")];
     expect(usePlayerUnread().sections.value.quests).toBe(true);
   });
 
   it("lights Puzzles only for a puzzle in the unread set, never for one merely edited after it was read", () => {
-    state.newIds.add("puzzle:p1");
     expect(usePlayerUnread().sections.value.puzzles).toBe(false);
     state.unread = [row("puzzle", "p1", "2026-11-20T10:00:00Z", "Riddle")];
     expect(usePlayerUnread().sections.value.puzzles).toBe(true);
   });
 
-  // Fails if the nav badge ignores told truths: the tab's own dot lit (canon_told) while the badge stayed dark.
-  it("lights the World badge for a told truth or a revealed secret the tab has not shown yet, and not for one it has or one never told", () => {
-    state.told = { onlyMine: [], known: [{ id: "t1", revealed_at: "2026-11-20" }, { id: "t0", revealed_at: null }], revealed: [{ id: "s1", revealed_at: "2026-11-21" }] };
+  // Fails if the nav badge ignores told truths or lore (the tab's own dot lit while the badge stayed dark), or still judges them
+  // from the client's own dates: a lore entry the DM edited after it was read must not light again, because it is not in the set.
+  it("lights The World for a told truth, a revealed secret or a lore entry in the unread set, and for nothing else", () => {
     expect(usePlayerUnread().sections.value.world).toBe(false);
-    state.newIds.add("canon_told:t0");
-    expect(usePlayerUnread().sections.value.world).toBe(false);
-    state.newIds.add("canon_told:s1");
+    state.unread = [row("canon_told", "t1", "2026-11-20T10:00:00Z", "The river gives back")];
     expect(usePlayerUnread().sections.value.world).toBe(true);
     expect(usePlayerUnread().journal.value).toBe(true);
-  });
-
-  it("lights the Journal's World tab when a passage was told after the player last opened the lore", () => {
-    state.lore = [{ entry: { id: "l1", title: "The Fall of the Bakers' Guild" }, latestAt: "2026-11-02" }];
-    expect(usePlayerUnread().sections.value.world).toBe(false);
-    state.newIds.add("canon_lore:l1");
+    state.unread = [row("canon_lore", "l1", "2026-11-02T10:00:00Z", "The Fall of the Bakers' Guild")];
     const { sections, unreadPaths } = usePlayerUnread();
     expect(sections.value.world).toBe(true);
+    expect(sections.value.story).toBe(false);
     expect(unreadPaths.value).toEqual(["/play/journal"]);
+    state.unread = [row("quest", "q1", "2026-11-02T10:00:00Z", "Q")];
+    expect(usePlayerUnread().sections.value.world).toBe(false);
   });
 
-  // Bug this guards: My story lighting the Journal for a passage the player wrote themselves, or for someone else's
-  // shared backstory, so the dot promised news the tab did not hold.
-  it("lights My story for a passage the DM told this player, and not for another character's backstory or one never told", () => {
-    state.backstories = [{ entry: { id: "b-other" }, memberId: "m-other", latestDmAt: "2026-11-05" }, { entry: { id: "b-mine" }, memberId: "m-me", latestDmAt: null }];
-    state.newIds = new Set(["canon_backstory:b-other", "canon_backstory:b-mine"]);
+  // Bug this guards: My story lighting for a passage the player wrote themselves or for someone else's shared backstory.
+  // The server returns a canon_backstory row only for the player's own entry and a DM-told passage; the client trusts the row alone.
+  it("lights My story for a canon_backstory row, and no other section", () => {
     expect(usePlayerUnread().sections.value.story).toBe(false);
-    state.backstories = [{ entry: { id: "b-mine" }, memberId: "m-me", latestDmAt: "2026-11-05" }];
+    state.unread = [row("canon_backstory", "b-mine", "2026-11-05T10:00:00Z")];
     const { sections, unreadPaths } = usePlayerUnread();
     expect(sections.value.story).toBe(true);
     expect(sections.value.world).toBe(false);
     expect(unreadPaths.value).toEqual(["/play/journal"]);
-    state.newIds = new Set();
-    expect(usePlayerUnread().sections.value.story).toBe(false);
   });
 
   // Fails if one 'note' row set is not split by the note's session: a Chronicle entry lighting DM Notes, or the reverse.
@@ -180,7 +123,6 @@ describe("usePlayerUnread", () => {
   // Fails if a note edited after it was read still lights (the updated_at rule), or a puzzle and a note sharing an id mix.
   it("does not light a note edited after it was read, and keeps entity types apart", () => {
     state.notes = [{ id: "n1", updated_at: "2026-12-01", session_id: null }];
-    state.readAt.set("note:n1", "2026-11-01T00:00:00Z");
     expect(usePlayerUnread().sections.value.dmNotes).toBe(false);
     state.unread = [row("puzzle", "n1", "2026-11-20T10:00:00Z", "Riddle")];
     const { sections } = usePlayerUnread();
@@ -203,7 +145,6 @@ describe("people, places and handouts revealed to the player (get_my_unread)", (
   // Fails if the handout dot is still judged from updated_at against the marker: a handout the DM edited after the
   // player read it would light again, though the server (the unread set) says it is read.
   it("does not light a handout the DM edited after it was read, because it is not in the unread set", () => {
-    state.readAt.set("handout:h1", "2026-11-01T00:00:00Z");
     expect(usePlayerUnread().sections.value.handouts).toBe(false);
     expect(usePlayerUnread().items.value).toEqual([]);
   });
@@ -253,13 +194,12 @@ describe("unread items", () => {
       row("note", "n1", "2026-10-01", "Rumour"),
       row("note", "c1", "2026-10-07", "Session 3"),
     ];
-    state.lore = [{ entry: { id: "l1", title: "The Fall of the Bakers' Guild" }, latestAt: "2026-10-06" }];
-    state.backstories = [{ entry: { id: "b1" }, memberId: "m-me", latestDmAt: "2026-10-08" }];
-    state.unread.push(row("notice_board", "nb1", "2026-10-05", "The Rusty Flagon's board"));
-    state.newIds = new Set(["canon_lore:l1", "canon_backstory:b1"]);
+    state.unread.push(row("notice_board", "nb1", "2026-10-05", "The Rusty Flagon's board"), row("canon_lore", "l1", "2026-10-06", "The Fall of the Bakers' Guild"), row("canon_backstory", "b1", "2026-10-08"), row("canon_told", "t1", "2026-10-09", "A told truth"));
     const { items, sections } = usePlayerUnread();
     expect(items.value.map((i) => i.id)).toEqual(["b1", "c1", "l1", "h1", "p1", "q1", "n1"]);
-    expect(items.value[0].to).toEqual({ name: "play-journal", query: { tab: "story" } });
+    // canon_told lists no Hearth item (parity with before); the lore item carries its entry's title.
+    expect(items.value[0]).toMatchObject({ kind: "story", title: "Your story", to: { name: "play-journal", query: { tab: "story" } } });
+    expect(items.value[2]).toMatchObject({ kind: "lore", title: "The Fall of the Bakers' Guild", to: { name: "play-journal", query: { tab: "world" } } });
     expect(items.value[1]).toMatchObject({ kind: "chronicle", to: { name: "play-journal", query: { tab: "world" } } });
     expect(items.value[3].to).toEqual({ name: "play-handout", params: { id: "h1" } });
     expect(items.value[5]).toMatchObject({ title: "Quest", to: { name: "play-quest-detail", params: { id: "q1" } } });
@@ -269,7 +209,6 @@ describe("unread items", () => {
   });
 
   it("is empty when everything is read, and tolerates undefined lists", () => {
-    const never = () => false;
-    expect(collectUnreadItems({ lore: undefined, notes: undefined, isNew: { lore: never, story: never } })).toEqual([]);
+    expect(collectUnreadItems({ notes: undefined })).toEqual([]);
   });
 });

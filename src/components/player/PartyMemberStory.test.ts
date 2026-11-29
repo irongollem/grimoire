@@ -11,7 +11,7 @@ import PartyMemberStory from "./PartyMemberStory.vue";
 
 const world = (backstories: unknown[]) => ({ onlyMine: [], known: [], lore: [], backstories });
 const story = (memberId: string, titles: string[]) => ({
-  entry: { id: `e-${memberId}` }, memberId, latestDmAt: null,
+  entry: { id: `e-${memberId}` }, memberId,
   passages: titles.map((title, i) => ({ id: `${memberId}-${i}`, title, body: null })),
 });
 const mountStory = (memberId: string) => mount(PartyMemberStory, { props: { memberId }, global: { stubs: { RichTextViewer: true } } });

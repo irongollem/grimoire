@@ -6,12 +6,11 @@ import type { PlayerCanonEntry, PlayerLore, PlayerLorePassage, PlayerWorld } fro
 
 const state = vi.hoisted(() => ({
   world: undefined as unknown,
-  readAt: new Map<string, Date>(),
+  unread: [] as { kind: string; entity_id: string; read_at: string | null }[],
   marked: [] as { entityType: string; entityId: string }[],
   notes: [] as unknown[],
   sessions: [] as unknown[],
   noteReads: 0,
-  unreadNotes: new Set<string>(),
   tell: vi.fn(),
   addWonder: vi.fn(),
   found: [] as unknown[],
@@ -27,15 +26,11 @@ vi.mock("@/composables/canon/usePlayerCanon", async (orig) => {
     usePlayerCanon: () => ({ world: ref(state.world), isLoading: ref(false), error: ref(null) }),
   };
 });
-vi.mock("@/composables/player/useMyUnread", () => ({ useIsUnread: () => (id: string) => state.unreadNotes.has(id) }));
+vi.mock("@/composables/player/useMyUnread", () => ({
+  useMyUnread: () => ({ data: { get value() { return state.unread; } } }),
+  useIsUnread: (kind: string) => (id: string) => state.unread.some((r) => r.kind === kind && r.entity_id === id),
+}));
 vi.mock("@/composables/player/useReadItems", () => ({
-  useReadItems: () => ({
-    readAt: ref(state.readAt),
-    isNew: (id: string, updatedAt?: string) => {
-      const at = state.readAt.get(id);
-      return at ? new Date(updatedAt ?? 0) > at : true;
-    },
-  }),
   useMarkRead: () => ({ mutate: (v: { entityType: string; entityId: string }) => state.marked.push(v) }),
 }));
 vi.mock("@/composables/notes/useNotes", () => ({
@@ -74,7 +69,6 @@ const passage = (id: string, title: string, told_at: string | null): PlayerLoreP
 const lore = (passages: PlayerLorePassage[]): PlayerLore => ({
   entry: { ...truth("l1", "The Fall of the Guild", "all"), part: "lore", knowledge: null, lore_kind: "history", body: "body text" },
   passages,
-  latestAt: "2026-11-09T00:00:00Z",
 });
 const world = (over: Partial<PlayerWorld>): PlayerWorld => ({ onlyMine: [], known: [], lore: [], backstories: [], premise: [], revealed: [], ...over });
 
@@ -86,12 +80,11 @@ beforeEach(() => {
   state.wonders = [];
   state.beliefs = [];
   state.ask.mockReset();
-  state.readAt = new Map();
+  state.unread = [];
   state.marked = [];
   state.notes = [];
   state.sessions = [];
   state.noteReads = 0;
-  state.unreadNotes = new Set();
 });
 
 describe("PlayerJournalWorldTab", () => {
@@ -131,8 +124,10 @@ describe("PlayerJournalWorldTab", () => {
     expect(state.marked).toEqual([{ entityType: "canon_lore", entityId: "l1" }]);
   });
 
-  it("marks New only the passage told after the player's last visit, even though opening marks the entry read", async () => {
-    state.readAt = new Map([["l1", new Date("2026-11-05T00:00:00Z")]]);
+  // Bug caught: the passage "New" taken from a marker read after opening marked the entry read, so nothing was ever New; or
+  // from the passage dates alone, so every passage looked new.
+  it("marks New only the passage told after the unread row's read_at, held from before opening marks the entry read", async () => {
+    state.unread = [{ kind: "canon_lore", entity_id: "l1", read_at: "2026-11-05T00:00:00Z" }];
     state.world = world({ lore: [lore([passage("p1", "What everyone says", "2026-11-02T00:00:00Z"), passage("p2", "What Bell-Note believes", "2026-11-09T00:00:00Z")])] });
     const w = mount(PlayerJournalWorldTab);
     await w.find("button").trigger("click");
@@ -165,7 +160,7 @@ describe("PlayerJournalWorldTab", () => {
   // Fails if a Chronicle entry's dot is judged from updated_at against a marker: an entry edited after it was read would light.
   it("dots a Chronicle entry only when it is in the unread set, however recently it was edited", () => {
     state.notes = [note("a", { session_id: "s1", updated_at: "2026-12-01T00:00:00Z" }), note("b", { session_id: "s2" })];
-    state.unreadNotes = new Set(["b"]);
+    state.unread = [{ kind: "note", entity_id: "b", read_at: null }];
     const w = mount(PlayerJournalWorldTab, { global: { stubs: { RouterLink: true } } });
     const dots = w.find("[aria-labelledby='world-chronicle']").findAllComponents({ name: "EntityNewDot" }).map((d: { props: (k: string) => unknown }) => d.props("isNew"));
     expect(dots.filter(Boolean)).toHaveLength(1);
@@ -300,13 +295,14 @@ describe("PlayerJournalWorldTab: who knows, found clues and wonders (#1258 items
     expect(items[2]!.text()).toBe("Where does the river go?");
   });
 
-  // Bug caught (#1279 item 27): a truth the DM told the party looked like every old one, with no New dot.
-  it("marks a truth told since the player last looked as New, and an old truth not", () => {
-    state.readAt = new Map([["old", new Date("2026-11-20T00:00:00Z")]]);
+  // Bug caught (#1279 item 27): a truth the DM told the party looked like every old one, with no New dot. And (#1292): a
+  // truth edited after it was read lighting again, because the dot was judged from the entry's dates, not the unread set.
+  it("dots a truth only when it is in the unread set, however it is dated", () => {
+    state.unread = [{ kind: "canon_told", entity_id: "fresh", read_at: null }, { kind: "canon_lore", entity_id: "old", read_at: null }];
     state.world = world({
       known: [
-        { ...truth("old", "Old news", "all"), revealed_at: "2026-11-10T00:00:00Z" },
-        { ...truth("fresh", "Fresh news", "all"), revealed_at: "2026-11-21T00:00:00Z" },
+        { ...truth("old", "Old news", "all"), revealed_at: "2026-11-21T00:00:00Z" },
+        { ...truth("fresh", "Fresh news", "all"), revealed_at: "2026-11-10T00:00:00Z" },
         truth("plain", "Always known", "all"),
       ],
     });
@@ -314,6 +310,19 @@ describe("PlayerJournalWorldTab: who knows, found clues and wonders (#1258 items
     const rows = w.findAll("section")[0]!.findAll("li");
     const dots = rows.map((r) => r.findComponent({ name: "EntityNewDot" }).props("isNew"));
     expect(dots).toEqual([false, true, false]);
+  });
+
+  // Bug caught: a lore card dot judged from the entry's dates (an edit after the read relit it), or a passage marked New with no unread row.
+  it("dots a lore card only from its unread row, and marks no passage New when the row has never been read before", async () => {
+    state.world = world({ lore: [lore([passage("p1", "What everyone says", "2026-11-09T00:00:00Z")])] });
+    let w = mount(PlayerJournalWorldTab);
+    expect(w.findComponent({ name: "EntityNewDot" }).props("isNew")).toBe(false);
+    state.unread = [{ kind: "canon_lore", entity_id: "l1", read_at: null }];
+    w = mount(PlayerJournalWorldTab);
+    expect(w.findComponent({ name: "EntityNewDot" }).props("isNew")).toBe(true);
+    await w.find("button").trigger("click");
+    await flushPromises();
+    expect(w.find("[data-testid='passage-new']").exists()).toBe(false);
   });
 
   // Bug caught (#1279 item 28): the filter box narrowing nothing, or hiding the premise as well.

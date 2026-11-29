@@ -146,7 +146,6 @@ describe("playerCanonHtml", () => {
     lore: [{
       entry: entry({ id: "lore", part: "lore", title: "The Fall", lore_kind: "history", world_year: 5, body }),
       passages: [{ id: "p", entry_id: "lore", sort_order: 1, title: "Told passage", body, told_at: "x", by_dm: true, written_at: "x" }],
-      latestAt: "x",
     }],
     backstories: [],
     premise: [],

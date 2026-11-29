@@ -55,19 +55,6 @@ describe("groupPlayerWorld", () => {
     expect(world.lore[0].passages.map((p) => p.id)).toEqual(["a", "b"]);
     expect(world.lore[2].passages).toEqual([]);
   });
-
-  it("dates an entry by its newest passage told to this player, else by the entry itself", () => {
-    const world = groupPlayerWorld(
-      [entry({ id: "l1", part: "lore", knowledge: null }), entry({ id: "l2", part: "lore", knowledge: null, created_at: "2026-10-01T00:00:00Z" })],
-      [
-        passage({ id: "a", entry_id: "l1", told_at: "2026-11-02T10:00:00Z" }),
-        passage({ id: "b", entry_id: "l1", sort_order: 1, told_at: "2026-11-09T10:00:00Z" }),
-        passage({ id: "first", entry_id: "l2", told_at: null }),
-      ],
-    );
-    expect(world.lore.find((l) => l.entry.id === "l1")?.latestAt).toBe("2026-11-09T10:00:00Z");
-    expect(world.lore.find((l) => l.entry.id === "l2")?.latestAt).toBe("2026-10-01T00:00:00Z");
-  });
 });
 
 describe("groupPlayerWorld: who knows a truth (#1258 item 14)", () => {
@@ -178,20 +165,6 @@ describe("groupPlayerWorld: backstories", () => {
       [passage({ id: "told", entry_id: "b1", told_at: "2026-11-05T10:00:00Z" }), passage({ id: "untold", entry_id: "b1", told_at: null })],
     );
     expect(world.backstories[0]?.passages.map((p) => p.id)).toEqual(["told"]);
-  });
-
-  // Bug caught: the player's own passages lit their own "New" dot, so writing a passage told them there was news.
-  it("dates the DM's last telling from the DM's passages only", () => {
-    const world = groupPlayerWorld(
-      [backstory],
-      [
-        passage({ id: "mine", entry_id: "b1", by_dm: false, told_at: "2026-11-20T10:00:00Z" }),
-        passage({ id: "dm1", entry_id: "b1", by_dm: true, told_at: "2026-11-05T10:00:00Z" }),
-        passage({ id: "dm2", entry_id: "b1", by_dm: true, told_at: "2026-11-08T10:00:00Z" }),
-      ],
-    );
-    expect(world.backstories[0]?.latestDmAt).toBe("2026-11-08T10:00:00Z");
-    expect(groupPlayerWorld([backstory], [passage({ id: "mine", entry_id: "b1", by_dm: false, told_at: "2026-11-20T10:00:00Z" })]).backstories[0]?.latestDmAt).toBeNull();
   });
 });
 

@@ -175,6 +175,10 @@ describe("live sync registries", () => {
     // An item or a deity is a node of the web (#1084): a rename reaches every sheet that names it.
     expect(SIGNAL_KEYS.get("items")).toEqual(["items", CAMPAIGN_SECRETS_KEY, "craftable-output-items", CONNECTIONS_KEY]);
     expect(SIGNAL_KEYS.get("deities")).toEqual(["deities", CONNECTIONS_KEY]);
+    // Bug caught (#1292 4e): an unshared truth, lore entry or told passage, or a faction left, keeping a dot in the Journal until a reload.
+    for (const signal of ["canon_entries", "canon_lore_passages", "world_links", "faction_party_members"]) {
+      expect(SIGNAL_KEYS.get(signal), signal).toContain(REVEALS_KEY);
+    }
   });
 
   it("refreshes the projection roots for the projection signals", () => {

@@ -252,7 +252,8 @@ export const SIGNAL_SOURCE_ENTRIES: ReadonlyArray<readonly [string, readonly str
   ["character_caretakers", [CHARACTER_CARETAKERS_KEY, WHILE_AWAY_KEY]],
   ["player_npc_ratings", ["player_npc_ratings"]],
   ["npc_favors", ["npc_favors"]],
-  ["faction_party_members", ["faction-party-members", "party-member-factions", "player-faction-party-members", PLAYER_FACTIONS_KEY, PLAYER_KIN_KEY, CONNECTIONS_KEY]],
+  // REVEALS_KEY: leaving a faction takes the truths it knew off the unread set.
+  ["faction_party_members", ["faction-party-members", "party-member-factions", "player-faction-party-members", PLAYER_FACTIONS_KEY, PLAYER_KIN_KEY, CONNECTIONS_KEY, REVEALS_KEY]],
   ["party_member_tracker_state", ["tracker_state"]],
   // A pinned form widens get_player_visible_monsters (Wild Shape candidates).
   ["pinned_forms", ["pinned-forms", "monsters"]],
@@ -325,8 +326,9 @@ export const SIGNAL_SOURCE_ENTRIES: ReadonlyArray<readonly [string, readonly str
   // Family trees (#1083). Players cannot read the table; the ring tells them to re-read their kin projection.
   ["kin_links", [KIN_LINKS_KEY, PLAYER_KIN_KEY, CONNECTIONS_KEY]],
   // World Web (#1084). Players cannot read the table; their projection hangs off the same root.
-  ["world_links", [CONNECTIONS_KEY]],
-  ["canon_entries", [CANON_KEY, CONNECTIONS_KEY]],
+  // REVEALS_KEY on the next three: an unshare takes a truth, a secret, a lore entry or a told passage off the unread set.
+  ["world_links", [CONNECTIONS_KEY, REVEALS_KEY]],
+  ["canon_entries", [CANON_KEY, CONNECTIONS_KEY, REVEALS_KEY]],
   // A clue and its found tick, read under the same root as the entries.
   ["canon_clues", [CANON_KEY]],
   // What is moving (#1226 story 4) and lore told in passages (story 5): DM-only rows read under the canon root.
@@ -355,7 +357,7 @@ export const SIGNAL_SOURCE_ENTRIES: ReadonlyArray<readonly [string, readonly str
   ["campaign_habitat_life", [CANON_KEY]],
   // Who lives in the world (#1255 item 30): DM-only rows, read by name through campaign_peoples_named under the canon root.
   ["campaign_peoples", [CANON_KEY]],
-  ["canon_lore_passages", [CANON_KEY]],
+  ["canon_lore_passages", [CANON_KEY, REVEALS_KEY]],
   // The record (#1021). A member re-reads through RLS, which shows only what the party knows.
   ["story_facts", [STORY_RECORD_KEY]],
   ["story_fact_links", [STORY_RECORD_KEY]],

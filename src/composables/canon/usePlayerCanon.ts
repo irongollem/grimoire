@@ -58,16 +58,12 @@ export interface PlayerBackstory {
   entry: PlayerCanonEntry;
   memberId: string;
   passages: PlayerLorePassage[];
-  /** When the DM last told this player something of it, for the journal's New mark; null when never. */
-  latestDmAt: string | null;
 }
 
 export interface PlayerLore {
   entry: PlayerCanonEntry;
   /** Only the passages this player has been told, in order. The read never says how many exist. */
   passages: PlayerLorePassage[];
-  /** When the entry last grew for this player: its newest passage, else the entry itself. */
-  latestAt: string;
 }
 
 export interface PlayerWorld {
@@ -152,9 +148,7 @@ export function groupPlayerWorld(entries: readonly PlayerCanonEntry[], passages:
   const lore = entries
     .filter((e) => e.part === "lore")
     .map((entry): PlayerLore => {
-      const told = byEntry.get(entry.id) ?? [];
-      const times = told.flatMap((p) => (p.told_at === null ? [] : [p.told_at])).sort();
-      return { entry, passages: told, latestAt: times.at(-1) ?? entry.created_at };
+      return { entry, passages: byEntry.get(entry.id) ?? [] };
     })
     .sort((a, b) => {
       const [ay, am, ad] = dateKey(a.entry);
@@ -165,8 +159,7 @@ export function groupPlayerWorld(entries: readonly PlayerCanonEntry[], passages:
     if (entry.part !== "backstory" || entry.party_member_id === null) return [];
     // A backstory has no free first passage: one that carries no told time was never told, and is not shown.
     const told = inWrittenOrder((byEntry.get(entry.id) ?? []).filter((p) => p.told_at !== null));
-    const dmTimes = told.flatMap((p) => (p.by_dm && p.told_at !== null ? [p.told_at] : [])).sort();
-    return [{ entry, memberId: entry.party_member_id, passages: told, latestDmAt: dmTimes.at(-1) ?? null }];
+    return [{ entry, memberId: entry.party_member_id, passages: told }];
   });
   const premise = PREMISE_ORDER.flatMap((kind) =>
     entries.filter((e) => e.part === "premise" && e.premise_kind === kind).sort((a, b) => a.sort_order - b.sort_order),
