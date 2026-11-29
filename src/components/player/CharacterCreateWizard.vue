@@ -52,10 +52,13 @@
     <CharacterCreateEquipmentStep v-else-if="currentStepId === 'equipment'" :form="form" />
 
     <!-- Step: Done -->
-    <CharacterCreateDoneStep v-else-if="currentStepId === 'done'" :form="form" />
+    <CharacterCreateDoneStep v-else-if="currentStepId === 'done' && savedMember" :form="form" />
 
     <!-- Footer nav (not shown on Done step — actions are inline there) -->
-    <p v-if="blockedByAsiChoice" class="text-caption text-ink-caution  italic text-right">
+    <p v-if="blockedByNoName" class="text-caption text-ink-caution italic text-right">
+      Give your character a name on the Basics step to continue.
+    </p>
+    <p v-else-if="blockedByAsiChoice" class="text-caption text-ink-caution  italic text-right">
       Finish the ability score choice above, or clear it, before continuing.
     </p>
     <p v-else-if="blockedByOriginFeat" class="text-caption text-ink-caution italic text-right">
@@ -74,7 +77,7 @@
       <div v-if="wizardStep < WIZARD_STEPS.length - 1" class="flex items-center gap-2">
         <!-- The class is taken inside its own wizard, which moves on when it is confirmed: Skip leaves the character classless. -->
         <AppButton v-if="currentStepId === 'class'" variant="ghost" size="md" label="Skip" @click="wizardStep++" />
-        <AppButton v-else-if="currentStepId !== 'edition' && currentStepId !== 'background'" variant="ghost" size="md" label="Skip" :disabled="blockedByAsiChoice || blockedByOriginFeat || (currentStepId === 'basics' && speciesNeedsVariant)" @click="wizardStep++" />
+        <AppButton v-else-if="currentStepId !== 'edition' && currentStepId !== 'background'" variant="ghost" size="md" label="Skip" :disabled="blockedByAsiChoice || blockedByOriginFeat || (currentStepId === 'basics' && (!hasName || speciesNeedsVariant))" @click="wizardStep++" />
         <AppButton
           v-if="currentStepId !== 'class'"
           variant="primary"
@@ -130,6 +133,10 @@ useUnsavedGuard({
 
 const currentStepId = computed(() => WIZARD_STEPS[wizardStep.value]?.id ?? "done");
 
+// Nothing is saved without a name, and Basics (where it is typed) can be skipped.
+const hasName = computed(() => !!f.name.trim());
+const blockedByNoName = computed(() => currentStepId.value === "background" && !hasName.value);
+
 // A half-made 2024 background ASI choice blocks leaving the background step —
 // it must be finished or explicitly cleared (empty is a valid skip).
 const blockedByAsiChoice = computed(() => currentStepId.value === "background" && backgroundAsiIncomplete.value);
@@ -147,13 +154,13 @@ const speciesNeedsVariant = computed(
 
 // Each step says what it needs before Next: an edition the table can take, a name.
 const nextBlocked = computed(() => {
-  if (blockedByAsiChoice.value || blockedByOriginFeat.value || blockedByOriginFeatChoicesNow.value) return true;
+  if (blockedByNoName.value || blockedByAsiChoice.value || blockedByOriginFeat.value || blockedByOriginFeatChoicesNow.value) return true;
   // Leaving Background saves the character, and the feats it grants must have loaded to be saved with it.
   if (currentStepId.value === "background" && (originFeatPending.value || saving.value)) return true;
   if (currentStepId.value === "edition") {
     return editionStepBlocked({ chosen: chosenRuleset.value, landing: landingCampaign.value, isDmCreate: isDmCreate.value });
   }
-  return currentStepId.value === "basics" && (!f.name.trim() || speciesNeedsVariant.value);
+  return currentStepId.value === "basics" && (!hasName.value || speciesNeedsVariant.value);
 });
 
 /** Leaving Background saves the character as a classless level 1; every other step just moves on. */

@@ -93,4 +93,23 @@ describe("character creation spends level 1 through the level-up wizard", () => 
     const earlier = ["Edition", "Basics", "Abilities", "Background", "Class"].map((label) => button(wrapper, label)!);
     expect(earlier.every((b) => b.attributes("disabled") !== undefined)).toBe(true);
   });
+
+  // Catches the nameless creation: Skip on Basics passed the name, Background then had no check, and Create did nothing.
+  it("does not let Basics be skipped without a name", async () => {
+    const { form, wrapper } = harness({ f: reactive({ name: " ", subrace: "" }) });
+    form.wizardStep.value = 1; // Basics
+    await flushPromises();
+    expect(button(wrapper, "Skip")!.attributes("disabled")).toBeDefined();
+    expect(button(wrapper, "Next")!.attributes("disabled")).toBeDefined();
+  });
+
+  it("blocks creating without a name, and says why", async () => {
+    const { form, wrapper } = harness({ f: reactive({ name: "", subrace: "" }) });
+    form.wizardStep.value = 3; // Background
+    await flushPromises();
+    expect(button(wrapper, "Create character")!.attributes("disabled")).toBeDefined();
+    expect(wrapper.text()).toContain("Give your character a name");
+    await button(wrapper, "Create character")!.trigger("click");
+    expect(form.createCharacter).not.toHaveBeenCalled();
+  });
 });
