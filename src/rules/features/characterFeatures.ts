@@ -61,9 +61,14 @@ export function featIdsOf(classChoices: Record<string, unknown>): string[] {
 }
 
 /**
- * `class_choices.feature_swaps`: replaced feature's conceptual_key -> id of the
+ * `class_choices.feature_swaps`: `swapKey(class, replaced feature's conceptual_key)` -> id of the
  * optional feature taken instead. Untrusted jsonb, so non-string values drop.
  */
+/** The `feature_swaps` key for a feature of one class: the same conceptual key on two classes is two swaps. */
+export function swapKey(className: string, conceptualKey: string): string {
+  return `${className}:${conceptualKey}`;
+}
+
 export function swapsOf(classChoices: Record<string, unknown>): Record<string, string> {
   const raw = classChoices.feature_swaps;
   const out: Record<string, string> = {};
@@ -151,7 +156,8 @@ export function grantedFeatures(input: GrantedFeaturesInput): GrantedFeature[] {
         if (mechanics.replaces !== undefined) continue;
         // A swap puts the replacement where the replaced feature stood, at the same levels.
         const key = feature.conceptual_key;
-        const swappedId = key !== null && key !== undefined && Object.hasOwn(swaps, key) ? swaps[key] : null;
+        const swappedKey = key === null || key === undefined ? null : swapKey(cls.className, key);
+        const swappedId = swappedKey !== null && Object.hasOwn(swaps, swappedKey) ? swaps[swappedKey] : null;
         const replacement = swappedId === null ? undefined : input.featuresById.get(swappedId);
         if (replacement) {
           feature = replacement;

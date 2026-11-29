@@ -88,10 +88,18 @@
       <GrantedSpellsFields :grants="mechanics.grants.spells" :ruleset="ruleset" @update:grants="set('grants', { ...mechanics.grants, spells: $event })" />
     </MechSection>
 
-    <MechSection v-if="mechanics.replaces !== undefined" title="Replaces" hint="An optional feature a table can take instead of another of the same class." @remove="set('replaces', undefined)">
-      <MechField label="Key of the feature it replaces">
-        <AppInput :model-value="mechanics.replaces" tone="card" size="body" placeholder="natural-explorer" @update:model-value="set('replaces', String($event))" />
-      </MechField>
+    <MechSection v-if="mechanics.replaces !== undefined" title="Replaces" hint="An optional feature a 2014 table can take instead of another of the same class." @remove="clearReplaces">
+      <ReplacesField
+        v-if="ruleset === '2014'"
+        :replaces="mechanics.replaces"
+        :replaces-class="mechanics.replaces_class"
+        :ruleset="ruleset"
+        @update="setReplaces"
+      />
+      <p v-else class="text-body">
+        {{ mechanics.replaces_class }} {{ mechanics.replaces }}
+        <span class="text-muted-foreground">(only a 2014 feature can replace another; remove this to clear it)</span>
+      </p>
     </MechSection>
 
     <div v-if="addable.length > 0" class="flex flex-wrap gap-2">
@@ -128,6 +136,7 @@ import GrantsFields from "./GrantsFields.vue";
 import ListEditor from "./ListEditor.vue";
 import MechField from "./MechField.vue";
 import MechSection from "./MechSection.vue";
+import ReplacesField from "./ReplacesField.vue";
 import RiderFields from "./RiderFields.vue";
 import SubActionFields from "./SubActionFields.vue";
 import ToggleFields from "./ToggleFields.vue";
@@ -138,14 +147,29 @@ import UsesEditor from "./UsesEditor.vue";
  * Every part of `FeatureMechanics` as fields (#976). A part shows once it is
  * added, so a plain passive feature is one select and a row of "Add…" buttons.
  * `errors` are `parseMechanics`' messages, computed by the owner of the draft.
+ * `canReplace` is false for a feat: only a class feature can be an optional swap (#1286).
  */
-const { mechanics, ruleset, errors = [] } = defineProps<{ mechanics: FeatureMechanics; ruleset?: RulesetKey; errors?: readonly string[] }>();
+const { mechanics, ruleset, errors = [], canReplace = true } = defineProps<{ mechanics: FeatureMechanics; ruleset?: RulesetKey; errors?: readonly string[]; canReplace?: boolean }>();
 const emit = defineEmits<{ "update:mechanics": [value: FeatureMechanics] }>();
 
 const hasProficiencies = computed(() => {
   const grants = mechanics.grants;
   return grants && (grants.skills !== undefined || grants.tools !== undefined || grants.languages !== undefined);
 });
+
+function setReplaces(value: { replaces: string; replaces_class: string }) {
+  const next = { ...mechanics, replaces: value.replaces };
+  if (value.replaces_class === "") delete next.replaces_class;
+  else next.replaces_class = value.replaces_class;
+  emit("update:mechanics", tidyMechanics(next));
+}
+
+function clearReplaces() {
+  const next = { ...mechanics };
+  delete next.replaces;
+  delete next.replaces_class;
+  emit("update:mechanics", tidyMechanics(next));
+}
 
 function set<K extends keyof FeatureMechanics>(key: K, value: FeatureMechanics[K] | undefined) {
   const next = withPart(mechanics, key, value);
@@ -181,7 +205,7 @@ const addable = computed(() => {
   if (!mechanics.choices) out.push({ label: "Add a choice", add: () => set("choices", [newChoice()]) });
   if (!hasProficiencies.value) out.push({ label: "Proficiencies granted", add: () => set("grants", { ...mechanics.grants, ...newGrants() }) });
   if (!mechanics.grants?.spells) out.push({ label: "Spells granted", add: () => set("grants", { ...mechanics.grants, spells: [] }) });
-  if (mechanics.replaces === undefined) out.push({ label: "Replaces another feature", add: () => set("replaces", "") });
+  if (canReplace && ruleset === "2014" && mechanics.replaces === undefined) out.push({ label: "Replaces another feature", add: () => set("replaces", "") });
   return out;
 });
 </script>

@@ -173,6 +173,7 @@ export function useLevelUpFeatures(input: LevelUpFeaturesInput) {
       toLevel: input.classLevel.value,
       classChoices: baseChoices.value,
       optionalRuleOn: input.tashasOn.value,
+      ruleset: input.ruleset.value,
     });
   });
 

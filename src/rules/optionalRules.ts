@@ -85,11 +85,12 @@ registerOptionalRule({
   key: "tashas_optional_features",
   name: "Optional Class Features",
   summary:
-    "Allow the optional class-feature swaps from Tasha's Cauldron of Everything, e.g. a Ranger replacing Primeval Awareness with Primal Awareness to gain always-prepared spells.",
+    "Let 2014 characters swap a class feature for an optional one you add in the Codex, at level up or later from the sheet.",
   description:
-    "Tasha's Cauldron of Everything offers *optional* class features that a character may take **in place of** a default feature (PHB): Primal Awareness for Primeval Awareness, Favored Foe for Favored Enemy, Deft Explorer for Natural Explorer, and more.\n\n" +
-    "With this rule enabled, eligible characters can choose these swaps during **Level Up**, and already-levelled characters can adopt them from their sheet. Some of these features grant spells that are **always prepared and don't count against your prepared limit** (for example, Primal Awareness grants Speak with Animals at 3rd level, Beast Sense at 5th, and so on), with any once-per-long-rest free casting tracked for you.\n\n" +
-    "This is a permission the DM grants for the whole campaign; each player still opts in per feature. Leaving it off keeps every class on its default PHB features.",
+    "Tasha's Cauldron of Everything offers *optional* class features that a character may take **in place of** a default feature: Primal Awareness for Primeval Awareness, Favored Foe for Favored Enemy, Deft Explorer for Natural Explorer, and more.\n\n" +
+    "This rule is for **2014 characters** only; a 2024 character never sees these swaps. The swaps come from optional features **you add in the Codex**: an ability that *replaces* another feature of its class. None ship with the app.\n\n" +
+    "With the rule on, a character who may edit their sheet can take an optional feature instead of the feature it replaces at **Level Up**, or later from the **Features** tab of the character sheet, and can go back to the original there. Some of these features grant spells that are **always prepared and don't count against your prepared limit**, with any once-per-long-rest free casting tracked for you.\n\n" +
+    "Leaving it off keeps every class on its default features.",
   dmOnly: true,
   defaultEnabled: false,
 });
