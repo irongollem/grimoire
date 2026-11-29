@@ -6,7 +6,7 @@
 -- records exactly those on that level (`level_choices[n].saves`) so a de-level takes them back
 -- (20261129222835 lets apply_de_level write the column).
 --
--- One Fact, One Place: no table or column. `apply_level_up` is restated whole from 20261129133358 (as amended by the
+-- One Fact, One Place: no table or column. `apply_level_up` is restated whole from 20261129222823 (as amended by the
 -- #1308 review: the cap is judged on the total after the pass) with the one change: its member update accepts
 -- `saving_throw_proficiencies`.
 
