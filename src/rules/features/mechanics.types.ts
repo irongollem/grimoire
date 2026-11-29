@@ -315,6 +315,8 @@ export interface FeatureMechanics {
    * only when the table enables `tashas_optional_features`.
    */
   replaces?: string;
+  /** The class whose feature `replaces` names: the same key exists on several classes (`fighting-style`). Set together with `replaces`. */
+  replaces_class?: string;
 }
 
 /** The kinds of row in `class_features`. */

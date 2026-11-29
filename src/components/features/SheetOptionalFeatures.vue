@@ -18,6 +18,8 @@
 import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { useUpdatePartyMember } from "@/composables/party/useParty";
+import { useAllCustomClasses, useAllSystemClasses } from "@/composables/rules/useCustomClasses";
+import { supabase } from "@/lib/supabase";
 import { useIsRuleEnabled } from "@/composables/rules/useOptionalRules";
 import { useAllFeatures } from "@/composables/rules/useFeatures";
 import { useToast } from "@/composables/useToast";
@@ -41,7 +43,10 @@ const { member, granted, canWrite } = defineProps<{
 const toast = useToast();
 const ruleOn = useIsRuleEnabled("tashas_optional_features");
 const { data: allFeatures } = useAllFeatures();
-const { mutate: updateMember, isPending: pending } = useUpdatePartyMember();
+const { mutateAsync: updateMember, isPending: pending } = useUpdatePartyMember();
+const { data: systemClasses } = useAllSystemClasses();
+const { data: customClasses } = useAllCustomClasses();
+const classes = computed(() => [...(systemClasses.value ?? []), ...(customClasses.value ?? [])]);
 
 const features = computed(() => allFeatures.value ?? []);
 const candidates = computed(() =>
@@ -59,14 +64,23 @@ const available = computed(() =>
     ruleset: member.ruleset,
   }),
 );
-const taken = computed(() => swapsTakenOnSheet({ features: features.value, classChoices: member.class_choices }));
+const taken = computed(() => swapsTakenOnSheet({ features: features.value, classes: classes.value, classChoices: member.class_choices, ruleset: member.ruleset }));
 
 const show = computed(() => canWrite && ruleOn.value && member.ruleset === "2014" && (available.value.length > 0 || taken.value.length > 0));
 
-function apply(replacedKey: string, replacementId: string | null) {
-  updateMember(
-    { id: member.id, update: { class_choices: withSwap(member.class_choices, replacedKey, replacementId) } },
-    { onError: (e) => toast.error(toast.fromError(e, "Couldn't change that feature.")) },
-  );
+/**
+ * Reads `class_choices` fresh and changes only `feature_swaps` on that copy, so a
+ * fighting style or metamagic pick made meanwhile (another tab, the DM) is not overwritten.
+ */
+async function apply(replacedKey: string, replacementId: string | null) {
+  try {
+    const { data, error } = await supabase.from("party_members").select("class_choices").eq("id", member.id).single();
+    if (error) throw error;
+    const current = data.class_choices;
+    if (current === null || typeof current !== "object" || Array.isArray(current)) throw new Error("class_choices is not an object");
+    await updateMember({ id: member.id, update: { class_choices: withSwap({ ...current }, replacedKey, replacementId) } });
+  } catch (e) {
+    toast.error(toast.fromError(e, "Couldn't change that feature."));
+  }
 }
 </script>

@@ -27,16 +27,27 @@ describe("ReplacesField", () => {
     expect(featureSelect.findAll("option").map((o) => o.text())).toEqual(["Choose a feature", "Primeval Awareness (level 3)"]);
   });
 
-  it("writes the picked feature's key", async () => {
+  it("writes the picked feature's key with its class", async () => {
     const w = mount(ReplacesField, { props: { replaces: "", ruleset: "2014" } });
     await w.findAll("select")[0].setValue("Ranger");
     await w.findAll("select")[1].setValue("prim_key");
-    expect(w.emitted("update:replaces")?.at(-1)).toEqual(["prim_key"]);
+    expect(w.emitted("update")?.at(-1)).toEqual([{ replaces: "prim_key", replaces_class: "Ranger" }]);
   });
 
-  it("clears the key when the class changes to one that does not hold it", async () => {
-    const w = mount(ReplacesField, { props: { replaces: "prim_key", ruleset: "2014" } });
+  // Bug: changing the class cleared the stored feature without asking.
+  it("keeps the stored feature when the class changes, and shows it", async () => {
+    const w = mount(ReplacesField, { props: { replaces: "prim_key", replacesClass: "Ranger", ruleset: "2014" } });
     await w.findAll("select")[0].setValue("Druid");
-    expect(w.emitted("update:replaces")?.at(-1)).toEqual([""]);
+    expect(w.emitted("update")?.at(-1)).toEqual([{ replaces: "prim_key", replaces_class: "Druid" }]);
+  });
+
+  // Bug: a stored class missing from the options showed "Choose a class", disabled the feature select and hid the key.
+  it("shows a stored class and key that no table lists, and emits nothing on its own", () => {
+    const w = mount(ReplacesField, { props: { replaces: "gone_key", replacesClass: "Renamed", ruleset: "2014" } });
+    const [classSelect, featureSelect] = w.findAll("select");
+    expect((classSelect.element as HTMLSelectElement).value).toBe("Renamed");
+    expect((featureSelect.element as HTMLSelectElement).value).toBe("gone_key");
+    expect((featureSelect.element as HTMLSelectElement).disabled).toBe(false);
+    expect(w.emitted("update")).toBeUndefined();
   });
 });

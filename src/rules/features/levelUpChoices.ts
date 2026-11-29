@@ -11,7 +11,7 @@ import { FAVORED_ENEMIES_2014, FAVORED_TERRAINS_2014 } from "../../data/favoredE
 import { FIGHTING_STYLES_2014 } from "../../data/fightingStyles.ts";
 import { PACT_BOONS_2014 } from "../../data/pactBoons.ts";
 import type { GrantedFeature } from "./characterFeatures.ts";
-import { swapsOf } from "./characterFeatures.ts";
+import { swapKey, swapsOf } from "./characterFeatures.ts";
 import { parseFeatAbilityIncrease, parseFeatPrerequisites } from "./mechanics.ts";
 import type { ChoicePick, FeatureChoice, OptionSet } from "./mechanics.types.ts";
 import { applyAbilityIncrease, featPrerequisitesMet, type PrerequisiteCharacter } from "./prerequisites.ts";
@@ -95,7 +95,7 @@ export function choicesDue(input: ChoicesDueInput): DueChoice[] {
 // --- Tasha's swaps ---------------------------------------------------------
 
 export interface SwapOffer {
-  /** Conceptual key of the feature given up; the key under `feature_swaps`. */
+  /** The key under `feature_swaps`: `swapKey(class, conceptual key of the feature given up)`. */
   replacedKey: string;
   replacedFeatureId: string;
   replacedFeatureName: string;
@@ -122,8 +122,10 @@ export function swapsOffered(input: SwapsOfferedInput): SwapOffer[] {
   const taken = swapsOf(input.classChoices);
   const offers: SwapOffer[] = [];
   for (const candidate of input.candidates) {
-    const replaces = candidate.mechanics.replaces;
-    if (replaces === undefined || Object.hasOwn(taken, replaces)) continue;
+    const { replaces, replaces_class: className } = candidate.mechanics;
+    if (replaces === undefined || className !== input.className) continue;
+    const key = swapKey(className, replaces);
+    if (Object.hasOwn(taken, key)) continue;
     const target = input.granted.find(
       (g) =>
         g.grant.kind !== "feat" &&
@@ -133,7 +135,7 @@ export function swapsOffered(input: SwapsOfferedInput): SwapOffer[] {
     );
     if (!target) continue;
     offers.push({
-      replacedKey: replaces,
+      replacedKey: key,
       replacedFeatureId: target.feature.id,
       replacedFeatureName: target.feature.name,
       replacementId: candidate.id,
@@ -153,18 +155,25 @@ export interface SwapsOnSheetInput {
   ruleset: RulesetKey;
 }
 
-/** Swaps a character may adopt from its sheet: the replaced feature is held at any level gained, and not yet swapped. */
+/**
+ * Swaps a character may adopt from its sheet: the replaced feature is held at
+ * any level gained, from the class the optional feature belongs to, and not yet swapped.
+ */
 export function swapsAvailableOnSheet(input: SwapsOnSheetInput): SwapOffer[] {
   if (!input.optionalRuleOn || input.ruleset === "2024") return [];
   const taken = swapsOf(input.classChoices);
   const offers: SwapOffer[] = [];
   for (const candidate of input.candidates) {
-    const replaces = candidate.mechanics.replaces;
-    if (replaces === undefined || Object.hasOwn(taken, replaces)) continue;
-    const target = input.granted.find((g) => g.grant.kind !== "feat" && g.feature.conceptual_key === replaces);
+    const { replaces, replaces_class: className } = candidate.mechanics;
+    if (replaces === undefined || className === undefined) continue;
+    const key = swapKey(className, replaces);
+    if (Object.hasOwn(taken, key)) continue;
+    const target = input.granted.find(
+      (g) => g.grant.kind !== "feat" && g.grant.className === className && g.feature.conceptual_key === replaces,
+    );
     if (!target) continue;
     offers.push({
-      replacedKey: replaces,
+      replacedKey: key,
       replacedFeatureId: target.feature.id,
       replacedFeatureName: target.feature.name,
       replacementId: candidate.id,
@@ -174,25 +183,66 @@ export function swapsAvailableOnSheet(input: SwapsOnSheetInput): SwapOffer[] {
   return offers;
 }
 
+/** A class as far as swaps need it: its name, edition and the feature ids its table lists. */
+export interface SwapClassTable {
+  class_name: string;
+  features: Record<string, string[]>;
+  ruleset?: RulesetKey | null;
+}
+
+/** A swap the character has taken; the names fall back to generic words when a row cannot be read, so it can still be undone. */
+export interface TakenSwap {
+  /** The `feature_swaps` key. */
+  replacedKey: string;
+  replacedFeatureName: string;
+  replacementName: string;
+}
+
+const UNREADABLE_REPLACED = "the original feature";
+const UNREADABLE_REPLACEMENT = "An optional feature";
+
+function sameEdition(row: { ruleset?: RulesetKey | null }, ruleset: RulesetKey): boolean {
+  return row.ruleset === undefined || row.ruleset === null || row.ruleset === ruleset;
+}
+
 /**
  * Swaps the character has taken, so the player can go back. `features` is every
- * readable feature: the replaced one sits in no `granted` entry any more.
+ * readable feature: the replaced one sits in no `granted` entry any more. It is
+ * found in the swap's own class and the character's edition; a swap whose rows
+ * cannot be read is still listed, so it can be undone.
  */
-export function swapsTakenOnSheet(input: { features: ClassFeature[]; classChoices: Record<string, unknown> }): SwapOffer[] {
-  const offers: SwapOffer[] = [];
+export function swapsTakenOnSheet(input: {
+  features: ClassFeature[];
+  classes: readonly SwapClassTable[];
+  classChoices: Record<string, unknown>;
+  ruleset: RulesetKey;
+}): TakenSwap[] {
+  const byId = new Map(input.features.map((f) => [f.id, f]));
+  const out: TakenSwap[] = [];
   for (const [replacedKey, replacementId] of Object.entries(swapsOf(input.classChoices))) {
-    const replacement = input.features.find((f) => f.id === replacementId);
-    const replaced = input.features.find((f) => f.conceptual_key === replacedKey && f.mechanics?.replaces === undefined);
-    if (!replacement || !replaced) continue;
-    offers.push({
+    const replacement = byId.get(replacementId);
+    const separator = replacedKey.indexOf(":");
+    const className = separator < 0 ? null : replacedKey.slice(0, separator);
+    const conceptualKey = separator < 0 ? replacedKey : replacedKey.slice(separator + 1);
+    let replacedName: string | null = null;
+    if (className !== null) {
+      for (const cls of input.classes) {
+        if (cls.class_name !== className || !sameEdition(cls, input.ruleset)) continue;
+        for (const ids of Object.values(cls.features)) {
+          for (const id of ids) {
+            const f = byId.get(id);
+            if (f && f.conceptual_key === conceptualKey && sameEdition(f, input.ruleset) && f.mechanics?.replaces === undefined) replacedName ??= f.name;
+          }
+        }
+      }
+    }
+    out.push({
       replacedKey,
-      replacedFeatureId: replaced.id,
-      replacedFeatureName: replaced.name,
-      replacementId,
-      replacementName: replacement.name,
+      replacedFeatureName: replacedName ?? UNREADABLE_REPLACED,
+      replacementName: replacement?.name ?? UNREADABLE_REPLACEMENT,
     });
   }
-  return offers;
+  return out;
 }
 
 /** `class_choices` with one swap set (`replacementId`) or removed (`null`); every other key is left as it was. */

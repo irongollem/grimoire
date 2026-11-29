@@ -119,7 +119,7 @@ describe("Tasha's swaps", () => {
   });
 
   it("a Ranger 3 with a swap shows the replacement at level 3 and not the original", () => {
-    const classChoices = { feature_swaps: { primeval_awareness: "natural" } };
+    const classChoices = { feature_swaps: { "Ranger:primeval_awareness": "natural" } };
     const out = grantedFeatures({
       ...base,
       classChoices,

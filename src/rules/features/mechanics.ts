@@ -640,6 +640,10 @@ export function parseMechanics(value: unknown): { mechanics: FeatureMechanics; e
     if (isNonEmptyString(value.replaces)) mechanics.replaces = value.replaces;
     else errors.push("replaces: expected a non-empty feature key");
   }
+  if (value.replaces_class !== undefined) {
+    if (isNonEmptyString(value.replaces_class)) mechanics.replaces_class = value.replaces_class;
+    else errors.push("replaces_class: expected a non-empty class name");
+  }
   return { mechanics, errors };
 }
 
