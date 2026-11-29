@@ -19,8 +19,8 @@ interface PlayerRoadRow {
 
 /**
  * The roads a player knows (`get_player_roads`, #1222): a road is known when both of its places are shown to
- * them. The DM's encounter table never travels, so `roll_table_id` is null. A DM previewing a player passes the
- * previewed member, as the other player reads do. Filed under the roads root, so the `location_roads` ring
+ * them. The DM's encounter table never travels, so `roll_table_id` is null. A DM playing a player passes the
+ * played character, as the other player reads do. Filed under the roads root, so the `location_roads` ring
  * refreshes it with the DM's own read.
  */
 export function usePlayerLocationRoads() {

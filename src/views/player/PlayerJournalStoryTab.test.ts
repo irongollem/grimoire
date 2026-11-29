@@ -107,7 +107,7 @@ describe("PlayerJournalStoryTab", () => {
     expect(mocks.add).toHaveBeenLastCalledWith({ shareWithParty: false });
   });
 
-  // Bug caught: a DM previewing a player saw Add to my story and wrote into the player's story.
+  // Bug caught: a DM playing a player saw Add to my story and wrote into the player's story.
   it("offers no way to write, and no editor on any passage, while a DM previews", () => {
     state.readOnly = true;
     const w = mountTab();

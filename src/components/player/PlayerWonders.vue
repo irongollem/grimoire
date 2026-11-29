@@ -28,10 +28,10 @@
 import { computed } from "vue";
 import CanonAddRow from "@/components/canon/CanonAddRow.vue";
 import { useAddWonder, usePlayerWonders } from "@/composables/canon/useCanonWonders";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 
-const appUi = useAppUiStore();
-const readOnly = computed(() => appUi.dmPreviewMode);
+const tableUi = useTableUiStore();
+const readOnly = computed(() => tableUi.playingAs);
 const { data } = usePlayerWonders();
 const wonders = computed(() => data.value ?? []);
 const { mutateAsync: add } = useAddWonder();

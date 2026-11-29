@@ -6,11 +6,11 @@
  * switching is the existing seat change (`useSetActiveCharacter`); the server
  * admits a minded character while its hand-over is in force and moves the seat
  * back when it ends. A player minding nothing has nothing to switch to, and the
- * DM's preview never shows the switcher.
+ * DM playing a character never shows the switcher.
  */
 import { computed, ref } from "vue";
 import { useAuthStore } from "@/stores/auth";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { useCampaignStore } from "@/stores/campaign";
 import { useParty, useSetActiveCharacter } from "@/composables/party/useParty";
 import { useCampaignMembers } from "@/composables/campaign/useCampaignMembers";
@@ -25,7 +25,7 @@ export type { PlayableCharacter };
 
 export function usePlayableCharacters() {
   const auth = useAuthStore();
-  const appUi = useAppUiStore();
+  const tableUi = useTableUiStore();
   const campaign = useCampaignStore();
   const toast = useToast();
 
@@ -52,7 +52,7 @@ export function usePlayableCharacters() {
   const characters = computed<PlayableCharacter[]>(() => {
     const me = auth.user?.id;
     const roster = party.value;
-    if (appUi.dmPreviewMode || !me || !roster) return [];
+    if (tableUi.playingAs || !me || !roster) return [];
 
     const mineAll = roster.filter(
       m => m.owner_user_id === me || (m.owner_user_id === null && m.id === activeId.value),
@@ -79,7 +79,7 @@ export function usePlayableCharacters() {
   const switching = computed(() => switchingId.value !== null);
 
   async function switchTo(id: string): Promise<void> {
-    if (id === activeId.value || switching.value || appUi.dmPreviewMode) return;
+    if (id === activeId.value || switching.value || tableUi.playingAs) return;
     switchingId.value = id;
     try {
       await setActive(id);

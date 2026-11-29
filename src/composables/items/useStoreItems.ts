@@ -175,7 +175,7 @@ export function useStoreItems(locationId: Ref<string | undefined>) {
  * join comes back null (migration 20260711000014 dropped the player select
  * policies on `items`). So this fetches the bare rows and resolves each
  * `item_id` against {@link usePlayerItemProjection} instead, which shares its
- * DM-preview branch (full owned catalog) and real-player projection. A library
+ * DM-playing branch (full owned catalog) and real-player projection. A library
  * ware (a text id) is public and is read by id instead; only a DM's own ware (a
  * uuid) depends on the projection, which is why only uuids drive the refetch below.
  *

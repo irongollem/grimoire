@@ -271,7 +271,7 @@ import { useToast } from "@/composables/useToast";
 import { useConfirm } from "@/composables/useConfirm";
 import { useNpcs, useSharedNpcs } from "@/composables/npcs/useNpcs";
 import { useAuthStore } from "@/stores/auth";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { getNpcDisplayName } from "@/lib/npcDisplay";
 import { useImageUpload } from "@/composables/useImageUpload";
 import { hitPointsToMax } from "@/lib/dice/dice";
@@ -355,7 +355,7 @@ const { confirm } = useConfirm();
 // DM-preview counts as player (WYSIWYG); captured at setup — the role can't
 // change while the form is open.
 const auth = useAuthStore();
-const viewerIsDm = !useAppUiStore().dmPreviewMode && auth.isDM;
+const viewerIsDm = !useTableUiStore().playingAs && auth.isDM;
 const dmNpcsQuery     = viewerIsDm ? useNpcs() : null;
 const sharedNpcsQuery = viewerIsDm ? null : useSharedNpcs();
 

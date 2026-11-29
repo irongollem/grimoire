@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   /** When set, the next windowed read starts now but answers only when this resolves. */
   hold: null as Promise<void> | null,
   sent: 0,
-  ui: { dmPreviewMode: false, dmTalkAsNpcId: "", dmTalkAsNpcName: null as string | null, dmTalkAsNpcFace: null as { portrait: string | null; focal: { x: number; y: number } | null } | null },
+  ui: { playingAs: false, dmTalkAsNpcId: "", dmTalkAsNpcName: null as string | null, dmTalkAsNpcFace: null as { portrait: string | null; focal: { x: number; y: number } | null } | null },
 }));
 
 type Chain = { [key: string]: unknown };
@@ -56,6 +56,9 @@ vi.mock("@/stores/auth", () => ({
 }));
 vi.mock("@/stores/ui/app", () => ({
   useAppUiStore: () => mocks.ui,
+}));
+vi.mock("@/stores/ui/table", () => ({
+  useTableUiStore: () => mocks.ui,
 }));
 vi.mock("@/composables/party/useParty", () => ({ useParty: () => ({ data: { value: [] } }) }));
 vi.mock("@/composables/party/useSpeaker", () => ({

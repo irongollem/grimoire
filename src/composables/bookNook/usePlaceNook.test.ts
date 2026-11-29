@@ -1,7 +1,8 @@
 import { createPinia, setActivePinia } from "pinia";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, afterEach } from "vitest";
+import { safeSessionStorage } from "@/lib/safeLocalStorage";
 import { ref } from "vue";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 
 const reads = vi.hoisted(() => ({
   player: undefined as unknown,
@@ -36,6 +37,9 @@ beforeEach(() => {
   reads.dm = dmNook;
 });
 
+// Playing a character is kept for the tab in session storage; a test must not hand it to the next one.
+afterEach(() => safeSessionStorage().clear());
+
 describe("usePlaceNook", () => {
   it("a player reads the nook through the player rpc, keyed by place", () => {
     const { nook } = usePlaceNook(ref({ id: "l1", book_nook_id: "n1" }));
@@ -52,8 +56,8 @@ describe("usePlaceNook", () => {
     expect(value(reads.playerNookId)).toBe("n2");
   });
 
-  it("the DM previewing reads the nook by its id, not through the player rpc", () => {
-    useAppUiStore().dmPreviewMode = true;
+  it("the DM playing reads the nook by its id, not through the player rpc", () => {
+    useTableUiStore().enterTablePlay("m1");
     const { nook } = usePlaceNook(ref({ id: "l1", book_nook_id: "n1" }));
     expect(nook.value).toBe(dmNook);
     expect(value(reads.dmId)).toBe("n1");

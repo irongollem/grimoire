@@ -10,7 +10,7 @@ export const RECENTLY_CLOSED_MS = 24 * 60 * 60 * 1000;
 export function questionsToShow(
   questions: readonly TableQuestion[],
   answers: readonly TableQuestionAnswer[],
-  /** Null in DM preview, where nothing is the viewer's own. */
+  /** Null when playing a character, where nothing is the viewer's own. */
   userId: string | null,
   now: number,
 ): TableQuestion[] {

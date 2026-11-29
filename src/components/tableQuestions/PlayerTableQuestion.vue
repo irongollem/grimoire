@@ -67,7 +67,7 @@ const { question, answers, member, userId, memberNames, isChild, readOnly } = de
   /** Every answer to this question the caller may read. */
   answers: readonly TableQuestionAnswer[];
   member: PartyMember;
-  /** Null in DM preview: nothing is the viewer's own. */
+  /** Null when playing a character: nothing is the viewer's own. */
   userId: string | null;
   /** Character names by party member id, for "Taken by Wren". */
   memberNames: ReadonlyMap<string, string>;

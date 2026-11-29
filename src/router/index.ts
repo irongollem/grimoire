@@ -3,6 +3,7 @@ import type { Router, RouteLocationNormalized, RouteLocationRaw } from "vue-rout
 import type { QueryClient } from "@tanstack/vue-query";
 import { useAuthStore } from "@/stores/auth";
 import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { useCampaignStore } from "@/stores/campaign";
 import { systemOffers } from "@/systems/registry";
 import { featureForPath } from "./systemFeatures";
@@ -57,6 +58,7 @@ export function setupRouterGuard(router: Router, queryClient: QueryClient) {
     // membership; an account with no membership anywhere gets the /welcome
     // first-run choice instead of silently landing on the DM dashboard.
     const appUi = useAppUiStore();
+    const tableUi = useTableUiStore();
     if (auth.isAuthenticated && !appUi.userMode) {
       appUi.userMode = (await auth.inferUserMode()) ?? "";
     }
@@ -101,16 +103,16 @@ export function setupRouterGuard(router: Router, queryClient: QueryClient) {
 
     // ...and DM-mode users away from the player portal.
     // Exceptions:
-    //   - DM preview mode lets the DM browse the full player portal
+    //   - Playing a character at the AI table puts the DM on the player side
     //   - A memberId query param means the DM is managing a specific character
-    if (mode === "dm" && inPlayerArea && !appUi.dmPreviewMode && !dmManagingMember) {
+    if (mode === "dm" && inPlayerArea && !tableUi.playingAs && !dmManagingMember) {
       return { name: "dashboard" };
     }
 
     // Campaign-scoped player routes need an actual membership; the
     // playerStandalone ones (character pool, create/edit and its pickers)
     // exist precisely for the member-of-nothing player (#730).
-    if (to.meta.requiresPlayer && !to.meta.playerStandalone && !auth.isPlayer && !appUi.dmPreviewMode && !dmManagingMember) {
+    if (to.meta.requiresPlayer && !to.meta.playerStandalone && !auth.isPlayer && !tableUi.playingAs && !dmManagingMember) {
       return { name: "play-home" };
     }
 
@@ -122,7 +124,7 @@ export function setupRouterGuard(router: Router, queryClient: QueryClient) {
     //
     // Written over the lens rather than for the DM alone, because the rule is
     // symmetric and the DM-only spelling is a hole the co-DM work (#590) would
-    // walk straight into. `surface !== mode` is not a violation: a DM previewing
+    // walk straight into. `surface !== mode` is not a violation: a DM playing a character on
     // the player portal, and a player on a `playerReadable` DM route, are both
     // deliberate crossings that the checks above have already allowed.
     const campaignStore = useCampaignStore();
@@ -159,7 +161,7 @@ export function setupRouterGuard(router: Router, queryClient: QueryClient) {
     if (isTableRoute(to) && !(await tableIsOpen(queryClient, campaignStore, auth))) {
       // A sitting remembered for this tab must not keep a DM in the player lens, with a banner pointing at a screen
       // the account can no longer open.
-      useAppUiStore().exitTablePlay();
+      useTableUiStore().exitTablePlay();
       return { name: isPlayerArea(to.path) ? "play" : "dashboard" };
     }
 

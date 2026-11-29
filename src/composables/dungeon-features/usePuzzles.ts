@@ -7,7 +7,7 @@ import { computed, isRef, ref, toValue } from "vue";
 import { storeToRefs } from "pinia";
 import { useCampaignStore } from "@/stores/campaign";
 import { useLibrarySourceSlugs } from "@/composables/library/useEnabledSources";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { isLibraryId } from "@/lib/dungeon-features/library";
 import { libraryPuzzleToInsert } from "@/lib/dungeon-features/libraryCopy";
 import { allowedCampaignScoped } from "@/lib/campaignContentGating";
@@ -133,10 +133,10 @@ export function useDeletePuzzle() {
  */
 export function usePlayerVisiblePuzzles() {
   const campaign = useCampaignStore();
-  const appUi = useAppUiStore();
+  const tableUi = useTableUiStore();
   const campaignId = computed(() => campaign.activeCampaignId);
   const previewPartyMemberId = computed(() =>
-    appUi.dmPreviewMode ? appUi.dmPreviewPartyMemberId : null,
+    tableUi.playingAsMemberId,
   );
   return useQuery({
     queryKey: computed(() => [
@@ -169,10 +169,10 @@ export function usePlayerVisiblePuzzles() {
 export function usePlayerVisiblePuzzle(id: string | Ref<string>) {
   const resolved = isRef(id) ? id : ref(id);
   const campaign = useCampaignStore();
-  const appUi = useAppUiStore();
+  const tableUi = useTableUiStore();
   const campaignId = computed(() => campaign.activeCampaignId);
   const previewPartyMemberId = computed(() =>
-    appUi.dmPreviewMode ? appUi.dmPreviewPartyMemberId : null,
+    tableUi.playingAsMemberId,
   );
   return useQuery({
     queryKey: computed(() => [

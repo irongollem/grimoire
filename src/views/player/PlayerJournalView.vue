@@ -402,7 +402,7 @@ function categoryIcon(cat: string): Component {
 }
 
 // ── DM Notes ──────────────────────────────────────────────────────────────────
-// The server projection: secret blocks stripped, and a DM previewing a member
+// The server projection: secret blocks stripped, and a DM playing a member
 // sees exactly that member's notes.
 const { data: notesRaw, isLoading: loadingNotes } = usePlayerVisibleNotes();
 const dmNotes = computed(() => {

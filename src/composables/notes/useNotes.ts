@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
 import { sweepNoteReadings } from "@/lib/campaign/campaignFiles";
 import { useCampaignStore } from "@/stores/campaign";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { PLAYER_NOTES_KEY } from "@/lib/campaignLiveSync/registry";
 import type { Note, NoteInsert, NoteUpdate } from "@/types/notes.types";
 import { storeToRefs } from "pinia";
@@ -72,14 +72,14 @@ async function fetchSessionRecap(campaignId: string, sessionId: string): Promise
  * never reach this client. Players can no longer select `notes` at all; every
  * player surface reads this instead of `useNotes`.
  *
- * With a DM previewing as a party member the RPC returns exactly what that
+ * With a DM playing as a party member the RPC returns exactly what that
  * member would see, so the screen needs no client-side filtering of its own.
  * Refreshed by the `notes_player` doorbell (see SIGNAL_KEYS).
  */
 export function usePlayerVisibleNotes() {
   const campaign = useCampaignStore();
-  const appUi = useAppUiStore();
-  const previewMemberId = computed(() => (appUi.dmPreviewMode ? appUi.dmPreviewPartyMemberId : null));
+  const tableUi = useTableUiStore();
+  const previewMemberId = computed(() => tableUi.playingAsMemberId);
   return useQuery({
     queryKey: computed(() => [PLAYER_NOTES_KEY, campaign.activeCampaignId, previewMemberId.value] as const),
     queryFn: async ({ queryKey: [, cid, previewId] }): Promise<Note[]> => {

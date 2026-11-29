@@ -68,7 +68,6 @@ import { useToast } from "@/composables/useToast";
 import { IconChevronLeft } from "@/lib/icons";
 import { groupRecord, type SittingInfo, type StoryFact } from "@/lib/table/solo/storyRecord";
 import { useAuthStore } from "@/stores/auth";
-import { useAppUiStore } from "@/stores/ui/app";
 import { useTableUiStore } from "@/stores/ui/table";
 
 const auth = useAuthStore();
@@ -85,12 +84,11 @@ const canWrite = computed(() => auth.isDM);
 // At the table the reader is a player: the account is the DM's, so the database returns every fact, and this is
 // the one place that keeps what the party has not learned off the page. No Reveal and no hand-filed facts there
 // either (those are the Dungeon Master's); a correction stays, since the story is the player's to set right.
-const appUi = useAppUiStore();
-const asPlayer = computed(() => appUi.tablePlay !== null);
+const asPlayer = computed(() => ui.tablePlay !== null);
 // The review of what the table added is the DM's, never offered from a played seat.
 const canReview = computed(() => canWrite.value && !asPlayer.value);
 const backTo = computed(() => {
-  const play = appUi.tablePlay;
+  const play = ui.tablePlay;
   return play === null ? "/table" : `/play/table/${play.sessionId ?? "new"}`;
 });
 

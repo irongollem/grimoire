@@ -23,15 +23,15 @@ import CanonAddRow from "@/components/canon/CanonAddRow.vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import SegmentedControl, { type SegmentedOption } from "@/components/common/controls/SegmentedControl.vue";
 import { lineRequestSentMessage, useAskLineOrVeil } from "@/composables/canon/useCanonLineRequests";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 
 const KIND_OPTIONS: SegmentedOption<"line" | "veil">[] = [
   { value: "line", label: "Line" },
   { value: "veil", label: "Veil" },
 ];
 
-const appUi = useAppUiStore();
-const readOnly = computed(() => appUi.dmPreviewMode);
+const tableUi = useTableUiStore();
+const readOnly = computed(() => tableUi.playingAs);
 const { mutateAsync: ask } = useAskLineOrVeil();
 const kind = ref<"line" | "veil">("line");
 const signed = ref(false);

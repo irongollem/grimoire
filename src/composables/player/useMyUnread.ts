@@ -26,7 +26,7 @@ export interface UnreadRow {
 /**
  * The people, places, handouts, notes, puzzles, quests and notice boards revealed to the caller's character that they have not read since
  * (`get_my_unread`). One request; the server judges it (reveal against the caller's own read marker, still shared,
- * not inherited), so the nav dots, the cards and the Hearth all read the same set. Empty for a DM, who previews a
+ * not inherited), so the nav dots, the cards and the Hearth all read the same set. Empty for a DM, who plays a
  * member by passing its id.
  */
 export function useMyUnread() {

@@ -10,12 +10,12 @@
  */
 import { computed } from "vue";
 import { useAuthStore } from "@/stores/auth";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import FactionForcesBlock from "./FactionForcesBlock.vue";
 
 defineProps<{ factionId: string }>();
 
 const auth = useAuthStore();
-const appUi = useAppUiStore();
-const isRealDm = computed(() => auth.isDM && !appUi.dmPreviewMode);
+const tableUi = useTableUiStore();
+const isRealDm = computed(() => auth.isDM && !tableUi.playingAs);
 </script>

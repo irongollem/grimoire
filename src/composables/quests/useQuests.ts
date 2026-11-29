@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
 import { campaignScopeFilter, ownerKnownFor } from "@/composables/campaign/campaignLibraryScope";
 import { useCampaignStore } from "@/stores/campaign";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { useToast } from "@/composables/useToast";
 import { QUEST_BOARD_KEY } from "@/lib/quests/boardKey";
 import type {
@@ -185,9 +185,9 @@ export function useQuests() {
  */
 export function usePlayerVisibleQuests(previewPartyMemberId?: Ref<string | null>) {
   const campaign = useCampaignStore();
-  const appUi = useAppUiStore();
+  const tableUi = useTableUiStore();
   const campaignId = computed(() => campaign.activeCampaignId);
-  const previewId = computed(() => previewPartyMemberId?.value ?? (appUi.dmPreviewMode ? appUi.dmPreviewPartyMemberId : null));
+  const previewId = computed(() => previewPartyMemberId?.value ?? tableUi.playingAsMemberId);
   return useQuery({
     queryKey: computed(() => [QUESTS_KEY, campaignId.value, "player-visible", previewId.value] as const),
     queryFn: async ({ queryKey: [, cid, , previewMemberId] }) => {
@@ -213,8 +213,8 @@ export function usePlayerVisibleQuests(previewPartyMemberId?: Ref<string | null>
  */
 export function usePlayerVisibleQuest(id: string | Ref<string>) {
   const idRef = isRef(id) ? id : ref(id);
-  const appUi = useAppUiStore();
-  const previewId = computed(() => appUi.dmPreviewMode ? appUi.dmPreviewPartyMemberId : null);
+  const tableUi = useTableUiStore();
+  const previewId = computed(() => tableUi.playingAsMemberId);
   return useQuery({
     queryKey: computed(() => [QUESTS_KEY, "player-one", idRef.value, previewId.value] as const),
     queryFn: async ({ queryKey: [, , qid, previewMemberId] }) => {

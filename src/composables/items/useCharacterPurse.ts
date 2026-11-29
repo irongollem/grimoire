@@ -10,7 +10,7 @@ import { useAdjustPurse, useSetPurseCoin } from "@/composables/items/usePurseWri
 import { useGiveCoins } from "@/composables/items/useGiveInventory";
 import { coinGiveBlocked, giveCoinsLabel, leavesLine } from "@/lib/inventory/coinGive";
 import { useAuthStore } from "@/stores/auth";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { useSpeciesByIds } from "@/composables/rules/useSpecies";
 import { useCampaignMessages } from "@/composables/campaign/useCampaignMessages";
 import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
@@ -156,9 +156,9 @@ export function useCharacterPurse(member: Ref<PartyMember | null>, totalCarriedW
   );
   // The viewer's own character reads "you"; anyone else's purse (the DM's view) names them.
   const auth = useAuthStore();
-  const appUi = useAppUiStore();
+  const tableUi = useTableUiStore();
   const isOwnPurse = computed(() => {
-    const own = appUi.dmPreviewMode ? appUi.dmPreviewPartyMemberId : auth.linkedPartyMemberId;
+    const own = tableUi.playingAsMemberId ?? auth.linkedPartyMemberId;
     return !!member.value && member.value.id === own;
   });
   const coinGiveLeaves = computed(() =>

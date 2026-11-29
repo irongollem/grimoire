@@ -12,11 +12,11 @@ vi.mock("@/lib/supabase", () => ({ supabase: fake.client }));
 vi.mock("@/composables/notes/useDmNote", () => ({ recordDmNoteTouch: mocks.touch }));
 
 const stores = vi.hoisted(() => ({
-  ui: { dmPreviewMode: false, dmPreviewPartyMemberId: null as string | null },
+  ui: { playingAs: false, playingAsMemberId: null as string | null },
   auth: { linkedPartyMemberId: "pm-1" as string | null, user: { id: "u-1" } },
   campaign: { activeCampaignId: "c-1" as string | null },
 }));
-vi.mock("@/stores/ui/app", () => ({ useAppUiStore: () => stores.ui }));
+vi.mock("@/stores/ui/table", () => ({ useTableUiStore: () => stores.ui }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => stores.auth }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => stores.campaign }));
 
@@ -41,8 +41,8 @@ describe("npc memories", () => {
   beforeEach(() => {
     fake.reset();
     mocks.touch.mockReset();
-    stores.ui.dmPreviewMode = false;
-    stores.ui.dmPreviewPartyMemberId = null;
+    stores.ui.playingAs = false;
+    stores.ui.playingAsMemberId = null;
     stores.auth.linkedPartyMemberId = "pm-1";
   });
 
@@ -88,16 +88,10 @@ describe("npc memories", () => {
     expect(result().error.value?.message).toBe("Not authorized");
   });
 
-  it("reads as the previewed member in DM preview, and waits when none is picked", async () => {
+  it("reads as the played character when a DM sits down to play at the table", async () => {
     fake.onRpc("get_player_npc_memories", () => []);
-    stores.ui.dmPreviewMode = true;
-    stores.ui.dmPreviewPartyMemberId = null;
-    const waiting = run(() => useMyNpcMemories("npc-1"));
-    await flushPromises();
-    expect(fake.calls).toEqual([]);
-    expect(waiting.result().error.value).toBeNull();
-
-    stores.ui.dmPreviewPartyMemberId = "pm-9";
+    stores.ui.playingAs = true;
+    stores.ui.playingAsMemberId = "pm-9";
     run(() => useMyNpcMemories("npc-1"));
     await flushPromises();
     expect(rpcArgs()).toEqual([{ p_npc_id: "npc-1", p_party_member_id: "pm-9" }]);

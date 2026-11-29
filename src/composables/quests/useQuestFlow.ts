@@ -11,7 +11,7 @@ import { queueQuestEmbedding } from "@/composables/quests/queueQuestEmbedding";
 import { toQuestRuntimeRpcArgs, type QuestRuntimeCommandInput } from "@/lib/quests/runtime";
 import { toTiptapJson } from "@/lib/tiptap/markdownToTiptap";
 import { useCampaignStore } from "@/stores/campaign";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import type {
   PlayerQuestBeat,
   QuestBeat,
@@ -909,10 +909,10 @@ export function useQuestBeatTransitionsForQuest(questId: string | Ref<string>) {
 
 export function usePlayerQuestBeats(questId?: string | Ref<string>, previewPartyMemberId?: Ref<string | null>) {
   const campaign = useCampaignStore();
-  const appUi = useAppUiStore();
+  const tableUi = useTableUiStore();
   const campaignId = computed(() => campaign.activeCampaignId);
   const id = questId === undefined ? ref("") : asRef(questId);
-  const previewId = computed(() => previewPartyMemberId?.value ?? (appUi.dmPreviewMode ? appUi.dmPreviewPartyMemberId : null));
+  const previewId = computed(() => previewPartyMemberId?.value ?? tableUi.playingAsMemberId);
   return useQuery({
     queryKey: computed(() => [BEATS_KEY, "player", campaignId.value, id.value || null, previewId.value] as const),
     queryFn: async ({ queryKey: [, , cid, qid, previewMemberId] }): Promise<PlayerQuestBeat[]> => {

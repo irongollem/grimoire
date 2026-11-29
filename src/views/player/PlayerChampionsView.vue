@@ -100,7 +100,7 @@
                   label="Edit"
                 />
                 <OverflowMenu
-                  v-if="!appUi.dmPreviewMode"
+                  v-if="!tableUi.playingAs"
                   :label="`More actions for ${char.name}`"
                   :items="menuItems(char)"
                   @select="(key) => onMenu(key, char)"
@@ -128,7 +128,7 @@
       />
 
       <!-- Characters handed to me for a session (#1059): played, never rebuilt -->
-      <div v-if="!appUi.dmPreviewMode && minded.length" class="space-y-3">
+      <div v-if="!tableUi.playingAs && minded.length" class="space-y-3">
         <h2 class="text-heading-sm font-semibold text-foreground">Looking after</h2>
         <div
           v-for="entry in minded"
@@ -168,7 +168,7 @@
       </div>
 
       <!-- Offered by DM -->
-      <div v-if="!appUi.dmPreviewMode && offeredCharacters?.length" class="space-y-3">
+      <div v-if="!tableUi.playingAs && offeredCharacters?.length" class="space-y-3">
         <div class="flex items-center gap-2">
           <h2 class="text-heading-sm font-semibold text-foreground">Available from your DM</h2>
           <TagChip>{{ offeredCharacters.length }}</TagChip>
@@ -250,7 +250,7 @@ import { useCampaignStore } from '@/stores/campaign';
 import CharacterEditionNotice from '@/components/player/CharacterEditionNotice.vue';
 import CharacterApprovalNotice from '@/components/player/CharacterApprovalNotice.vue';
 import { isApprovalWait, useCampaignPendingContentReviews } from '@/composables/party/useCharacterContentReviews';
-import { useAppUiStore } from '@/stores/ui/app';
+import { useTableUiStore } from '@/stores/ui/table';
 import AppButton from '@/components/common/controls/AppButton.vue';
 import OverflowMenu, { type OverflowMenuEntry } from '@/components/common/overlays/OverflowMenu.vue';
 import { useToast } from '@/composables/useToast';
@@ -262,7 +262,7 @@ import { activeMembers } from "@/lib/party/activeMembers";
 import { useCampaignMemorials } from "@/composables/memorials/useMemorials";
 
 const auth = useAuthStore();
-const appUi = useAppUiStore();
+const tableUi = useTableUiStore();
 const { lowArt } = useLowArt();
 const { activeCampaign } = storeToRefs(useCampaignStore());
 const { data: myChars,        isPending: myPending }  = useMyCharacters();
@@ -283,18 +283,18 @@ const minded = computed(() => playable.value.filter((c) => c.kind === "minding")
 // character being looked after is shown in its own section, not as one of mine.
 const mindedIds = computed(() => new Set(minded.value.map((c) => c.member.id)));
 const characters = computed(() => {
-  const list = activeOf(appUi.dmPreviewMode ? allChars.value : myChars.value);
-  return appUi.dmPreviewMode ? list : list?.filter((c) => !mindedIds.value.has(c.id));
+  const list = activeOf(tableUi.playingAs ? allChars.value : myChars.value);
+  return tableUi.playingAs ? list : list?.filter((c) => !mindedIds.value.has(c.id));
 });
 const laidToRest = computed(() => {
   const mine = myChars.value;
-  if (appUi.dmPreviewMode || !mine || !memorials.value) return [];
+  if (tableUi.playingAs || !mine || !memorials.value) return [];
   const active = new Set(activeMembers(mine, memorials.value).map((c) => c.id));
   return mine.filter((c) => !active.has(c.id));
 });
 const speciesNameOf = useSpeciesNames(() => [...(characters.value ?? []), ...(offeredCharacters.value ?? [])]);
 const { labelOf } = useMemberClassLabels(() => [...(characters.value ?? []), ...(offeredCharacters.value ?? [])]);
-const isPending  = computed(() => appUi.dmPreviewMode ? allPending.value : myPending.value);
+const isPending  = computed(() => tableUi.playingAs ? allPending.value : myPending.value);
 const { mutateAsync: setActiveChar } = useSetActiveCharacter();
 const { mutateAsync: assumeChar }    = useAssumeCharacter();
 
@@ -324,7 +324,7 @@ function charSummary(char: PartyMember, species: string | null): string {
 }
 
 async function setActive(id: string) {
-  if (appUi.dmPreviewMode) return;
+  if (tableUi.playingAs) return;
   settingActive.value = id;
   setActiveError.value = '';
   try {

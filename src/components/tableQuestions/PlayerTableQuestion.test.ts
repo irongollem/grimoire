@@ -51,7 +51,7 @@ describe("PlayerTableQuestion", () => {
     expect(taken.text().split("Wren")).toHaveLength(2);
   });
 
-  it("answers nothing in DM preview or once closed", async () => {
+  it("answers nothing when playing a character or once closed", async () => {
     for (const props of [{ readOnly: true }, { question: question({ closed_at: "2026-11-16T10:00:00Z" }) }]) {
       const w = mountQ({ question: question(), ...props });
       await w.findAll("button")[0].trigger("click");

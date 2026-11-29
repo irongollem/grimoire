@@ -29,7 +29,7 @@ Each doc covers **both DM and player perspectives**, lists exact file paths, com
 | [downtime-interlude.md](downtime-interlude.md)           | The Interlude: DM-granted downtime credits, card-driven player draws, DM batch resolution, prepped deck backs                                    |
 | [simulacrum.md](simulacrum.md)                           | Simulacrum: portrait → AI mini-render → Meshy 3D sculpt (print STL / VTT GLB), teaser demand gate, /minis gallery                                |
 | [publishing-tools.md](publishing-tools.md)               | Scriptorium (document publisher, with the Illuminator inside it), Card Forge (MTG/Tarot print), The Mint (tokens+coins), Reliquary                |
-| [player-portal.md](player-portal.md)                     | The full player experience: all /play/\* views, layout, nav, live encounter panel, DM Preview Mode                                               |
+| [player-portal.md](player-portal.md)                     | The full player experience: all /play/\* views, layout, nav, live encounter panel, playing a character at the AI table                                             |
 | [player-hearth.md](player-hearth.md)                     | Hearth, the player's home at /play (#977): between sessions, at the table, first visit; what each section reads, and the decisions behind it |
 | [collaboration.md](collaboration.md)                     | Multi-user invite system, campaign members, DM/player roles, live sync, RLS security model                                                       |
 | [sessions.md](sessions.md)                               | The campaign session log: starting and ending the table, what changes while it runs, the live rail, the Sessions section (the log, a session's page, what the party learned) and its dashboard widget |
@@ -218,7 +218,7 @@ a heading never appears over an empty grid.
 
 - **Invite System** — token-based URLs; expiry + max uses; role assignment; label/copy/revoke
 - **Campaign Members** — member list; player→character assignment; presence indicator; remove player
-- **Player Portal** — full separate experience under `/play/*`; own layout with fixed bottom nav; persistent live encounter sidebar (drag-resize); campaign chat sidebar; DM Preview Mode
+- **Player Portal** — full separate experience under `/play/*`; own layout with fixed bottom nav; persistent live encounter sidebar (drag-resize); campaign chat sidebar; a DM can play a character at the AI table
 - **Live Sync** — the campaign doorbell (`useCampaignLiveSync`): every live table rings its campaign on insert, update and delete as a Realtime Broadcast message on the private topic `doorbell:<campaign id>`, naming what changed and never the row, and each client refetches through its own RLS (`SIGNAL_KEYS`). Nothing subscribes to `postgres_changes` (#999 4.2). Presence tracking
 - **Role-Based Access** — DM vs player enforced via Supabase RLS on every table; players see only DM-shared data + their own private data
 

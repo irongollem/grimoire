@@ -5,8 +5,8 @@ import PlayerHearthView from "./PlayerHearthView.vue";
 
 const state = vi.hoisted(() => ({
   linkedPartyMemberId: null as string | null,
-  dmPreviewMode: false,
-  dmPreviewPartyMemberId: null as string | null,
+  playingAs: false,
+  playingAsMemberId: null as string | null,
   isRunning: false,
   partyLoaded: true,
   sessionLoaded: true,
@@ -16,10 +16,10 @@ const state = vi.hoisted(() => ({
 vi.mock("@/stores/auth", () => ({
   useAuthStore: () => ({ linkedPartyMemberId: state.linkedPartyMemberId }),
 }));
-vi.mock("@/stores/ui/app", () => ({
-  useAppUiStore: () => ({
-    get dmPreviewMode() { return state.dmPreviewMode; },
-    get dmPreviewPartyMemberId() { return state.dmPreviewPartyMemberId; },
+vi.mock("@/stores/ui/table", () => ({
+  useTableUiStore: () => ({
+    get playingAs() { return state.playingAs; },
+    get playingAsMemberId() { return state.playingAsMemberId; },
   }),
 }));
 vi.mock("@/stores/campaign", () => ({
@@ -98,21 +98,21 @@ function sections(wrapper: ReturnType<typeof mountView>): string[] {
 describe("PlayerHearthView", () => {
   beforeEach(() => {
     state.linkedPartyMemberId = null;
-    state.dmPreviewMode = false;
-    state.dmPreviewPartyMemberId = null;
+    state.playingAs = false;
+    state.playingAsMemberId = null;
     state.isRunning = false;
     state.partyLoaded = true;
     state.sessionLoaded = true;
     state.sessionFailed = false;
   });
 
-  it("starts the player's own notes read early only outside DM preview", () => {
+  it("starts the player's own notes read early only outside playing a character", () => {
     hoisted.recentNotesEnabled.length = 0;
     mountView();
     expect(hoisted.recentNotesEnabled).toHaveLength(1);
-    state.dmPreviewMode = false;
+    state.playingAs = false;
     expect(hoisted.recentNotesEnabled[0]!()).toBe(true);
-    state.dmPreviewMode = true;
+    state.playingAs = true;
     expect(hoisted.recentNotesEnabled[0]!()).toBe(false);
   });
 
@@ -175,16 +175,9 @@ describe("PlayerHearthView", () => {
     expect(sections(mountView())).toEqual(["HearthFirstVisit"]);
   });
 
-  it("asks a previewing DM to pick a character instead of showing first-visit", () => {
-    state.dmPreviewMode = true;
-    const wrapper = mountView();
-    expect(sections(wrapper)).toEqual([]);
-    expect(wrapper.text()).toContain("Select a character above");
-  });
-
-  it("follows the previewed character in DM preview", () => {
-    state.dmPreviewMode = true;
-    state.dmPreviewPartyMemberId = "pm-1";
+  it("follows the played character when playing a character", () => {
+    state.playingAs = true;
+    state.playingAsMemberId = "pm-1";
     expect(sections(mountView())).toContain("HearthCharacterCard");
   });
 });

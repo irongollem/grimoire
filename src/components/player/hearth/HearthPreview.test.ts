@@ -10,7 +10,7 @@ const state = vi.hoisted(() => ({
   journalSuccess: true,
 }));
 
-vi.mock("@/stores/ui/app", () => ({ useAppUiStore: () => ({ dmPreviewMode: state.preview }) }));
+vi.mock("@/stores/ui/table", () => ({ useTableUiStore: () => ({ playingAs: state.preview }) }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ user: { id: "dm" } }) }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: "c1" }) }));
 vi.mock("@/composables/notes/usePlayerJournal", () => ({
@@ -59,7 +59,7 @@ beforeEach(() => {
   state.rsvp.mockClear();
 });
 
-describe("Hearth in DM preview", () => {
+describe("Hearth when playing a character", () => {
   it("replaces the session notes with a notice and never reads or writes the journal", () => {
     state.preview = true;
     const w = mount(HearthQuickNote, { props: { startedAt: "2026-10-06T19:00:00Z" }, global: { stubs: STUBS } });

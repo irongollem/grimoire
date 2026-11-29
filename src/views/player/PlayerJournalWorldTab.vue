@@ -192,7 +192,7 @@ import type { Note } from "@/types/notes.types";
 import { usePlayerCanon, filterPlayerWorld, isPassageNew, knownWithLabel, type PlayerCanonEntry, type PlayerLore } from "@/composables/canon/usePlayerCanon";
 import { usePlayerFoundClues } from "@/composables/canon/usePlayerFoundClues";
 import { useTellParty } from "@/composables/canon/useTellParty";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { useNotesUiStore } from "@/stores/ui/notes";
 import { usePlayerBeliefs } from "@/composables/canon/usePlayerBeliefs";
 import { entryDate, worldDateLabel } from "@/lib/canon/canonLore";
@@ -204,8 +204,8 @@ const { world: worldRef, isLoading, error } = usePlayerCanon();
 const { rows: foundRows } = usePlayerFoundClues();
 const { tellParty, telling } = useTellParty();
 /** A DM looking through a player's eyes reads, and does not tell the party on the player's behalf. */
-const appUi = useAppUiStore();
-const readOnly = computed(() => appUi.dmPreviewMode);
+const tableUi = useTableUiStore();
+const readOnly = computed(() => tableUi.playingAs);
 // A failed read says so (the query itself reports it to Sentry); it never reads as "nothing told yet".
 const ui = useNotesUiStore();
 const { beliefs } = usePlayerBeliefs();
@@ -236,7 +236,7 @@ function premiseWord(entry: PlayerCanonEntry): string | null {
 }
 
 // The Chronicle: shared notes linked to a session. The read is the same RPC DM Notes uses, so secret blocks never
-// arrive and a DM previewing a member sees exactly that member's notes.
+// arrive and a DM playing a member sees exactly that member's notes.
 const { data: notesRaw } = usePlayerVisibleNotes();
 const { data: sessions } = usePlayerSessions();
 const calendar = useCalendarStore();

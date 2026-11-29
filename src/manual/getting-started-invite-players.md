@@ -17,7 +17,6 @@ This page is for getting people to your table: how to invite a player, who can d
 | **Member** | Anyone (DM or player) attached to the campaign, tracked in the member list. |
 | **Character assignment** | Linking a player's account to one party member (character sheet) so they see and control it in the Player Portal. |
 | **Co-DM** | A player you let run the campaign beside you, or in your place for an evening. |
-| **DM Preview Mode** | Browsing the Player Portal as if you were a specific player, without a second account. |
 
 ## Generating an invite link
 
@@ -75,22 +74,19 @@ A player who becomes co-DM keeps their character; it sits out while they run the
 
 If a player can't make it, the DM (or the campaign owner) can ask another player to look after their character for the session. On the absent player's row, click **Hand over…** and pick who looks after them. The helper plays the character but cannot level them up or rebuild them. When the evening ends the character goes back by itself; use **Take back** on the row to end it sooner. Players can also ask for this themselves: see [Looking After Someone's Character](#looking-after-someone-s-character).
 
-## Presence and DM Preview Mode
+## Presence
 
 A green (online) or grey (offline) dot on each member's avatar shows who's currently connected: handy for checking who's at the table before you start.
 
-To see exactly what a specific player sees, click the eye icon (**Preview player portal as this character**) next to that character's name in the **Party Tracker**. This drops you into DM Preview Mode: a banner reading **Previewing as:** appears at the top of the player layout, with a dropdown to switch which character you're previewing and an **Exit Preview** button to leave.
-
 ## What your players see
 
-Everything in this page is DM-only: players never see the invite list, the member list's controls, or that you're previewing their view. What they *do* see is described in [Player Portal: Overview](#player-portal-overview).
+Everything in this page is DM-only: players never see the invite list or the member list's controls. What they *do* see is described in [Player Portal: Overview](#player-portal-overview).
 
 ## Tips
 
 > Revoking a link doesn't remove players who already used it: it only stops new joins. Use **Remove** on their row in the member list to remove someone who's already in.
 
 - An invite with no expiry and no max-uses cap never stops working: set one or the other for a link you're sharing publicly.
-- DM Preview Mode is genuinely read-only role-play: it doesn't let you act as the character, only see their screens the way they would.
 
 ## Related
 

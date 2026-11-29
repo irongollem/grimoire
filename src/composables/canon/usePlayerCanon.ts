@@ -2,7 +2,7 @@ import { computed } from "vue";
 import { useQuery } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
 import { useCampaignStore } from "@/stores/campaign";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { CANON_KEY } from "@/lib/campaignLiveSync/registry";
 import { inWrittenOrder } from "@/lib/canon/canonBackstory";
 import { tiptapToPlainText } from "@/lib/tiptap/tiptapText";
@@ -182,13 +182,13 @@ export function groupPlayerWorld(entries: readonly PlayerCanonEntry[], passages:
 
 /**
  * What the signed-in player reads of the campaign's canon: truths and lore, each already limited by the database to
- * what this player's audience reaches (a DM previewing a member reads exactly that member's). Both reads sit under
+ * what this player's audience reaches (a DM playing a member reads exactly that member's). Both reads sit under
  * the `canon` root, so the doorbell's `canon_entries` and `canon_lore_passages` rings refresh them.
  */
 export function usePlayerCanon() {
   const campaign = useCampaignStore();
-  const appUi = useAppUiStore();
-  const previewMemberId = computed(() => (appUi.dmPreviewMode ? appUi.dmPreviewPartyMemberId : null));
+  const tableUi = useTableUiStore();
+  const previewMemberId = computed(() => tableUi.playingAsMemberId);
   const enabled = computed(() => !!campaign.activeCampaignId);
 
   const entries = useQuery({

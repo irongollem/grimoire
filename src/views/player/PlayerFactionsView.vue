@@ -196,7 +196,7 @@ import { usePlayerVisibleFactions, usePartyMemberFactions, usePlayerFactionNpcs,
 import { useSharedLocations } from "@/composables/locations/useLocations";
 import { useSharedNpcs } from "@/composables/npcs/useNpcs";
 import { useAuthStore } from "@/stores/auth";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { usePlayerUiStore } from "@/stores/ui/player";
 import type { Faction } from "@/types/faction.types";
 import FocalImage from "@/components/common/media/FocalImage.vue";
@@ -214,18 +214,15 @@ import { usePlayerVisibleKin, usePreviewMemberId } from "@/composables/kinship/u
 import { useCampaignStore } from "@/stores/campaign";
 
 const auth = useAuthStore();
-const appUi = useAppUiStore();
+const tableUi = useTableUiStore();
 const playerUi = usePlayerUiStore();
 const { lowArt } = useLowArt();
 const { data: factions, isLoading } = usePlayerVisibleFactions();
 
 const selected = ref<Faction | null>(null);
 
-// In DM preview, use the previewed party member; otherwise use the real player's link.
-const myMemberId = computed(() => {
-  if (appUi.dmPreviewMode) return appUi.dmPreviewPartyMemberId ?? "";
-  return auth.linkedPartyMemberId ?? "";
-});
+// A DM playing a character at the AI table uses that character; otherwise the real player's link.
+const myMemberId = computed(() => tableUi.playingAsMemberId ?? auth.linkedPartyMemberId ?? "");
 const { data: myFactionMemberships } = usePartyMemberFactions(myMemberId);
 
 // Set of faction IDs this player/character belongs to.
@@ -235,7 +232,7 @@ const myFactionIds = computed(() =>
 
 // The server projection already applies the visibility rule (shared with this
 // character, or this character belongs), for a real player and, through the
-// preview member id, for a DM previewing one. Nothing to filter here.
+// preview member id, for a DM playing one. Nothing to filter here.
 const visibleFactions = computed(() => factions.value ?? []);
 
 // Member factions float to the top; within each group sort alphabetically.

@@ -2,19 +2,19 @@ import { computed } from "vue";
 import { useQuery } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
 import { useCampaignStore } from "@/stores/campaign";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { CANON_KEY } from "@/lib/campaignLiveSync/registry";
 
 /**
  * What people say (#1279 item 15, player side): the cover stories of secrets still open to this character, as plain
  * lines with no source. The database withholds a cover story once the secret has been revealed to the caller, so
- * nothing here filters. A DM previewing a member reads exactly that member's. Under the canon root, so the doorbell
+ * nothing here filters. A DM playing a member reads exactly that member's. Under the canon root, so the doorbell
  * refreshes it when a secret is revealed.
  */
 export function usePlayerBeliefs() {
   const campaign = useCampaignStore();
-  const appUi = useAppUiStore();
-  const previewMemberId = computed(() => (appUi.dmPreviewMode ? appUi.dmPreviewPartyMemberId : null));
+  const tableUi = useTableUiStore();
+  const previewMemberId = computed(() => tableUi.playingAsMemberId);
   const query = useQuery({
     queryKey: computed(() => [CANON_KEY, "player-beliefs", campaign.activeCampaignId, previewMemberId.value] as const),
     queryFn: async ({ queryKey: [, , cid, memberId] }): Promise<string[]> => {

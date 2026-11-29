@@ -46,7 +46,7 @@ import { useSpellWithArt } from "@/composables/spells/useSpellWithArt";
 import { IconEdit } from "@/lib/icons";
 import { isUuid } from "@/lib/library/contentIdentity";
 import { useAuthStore } from "@/stores/auth";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { spellLevelLabel } from "@/types/spell.types";
 
 const { id } = defineProps<{ id: string }>();
@@ -54,8 +54,8 @@ const { id } = defineProps<{ id: string }>();
 const emit = defineEmits<{ close: [] }>();
 
 const auth = useAuthStore();
-const appUi = useAppUiStore();
-const canEdit = computed(() => auth.isDM && !appUi.dmPreviewMode);
+const tableUi = useTableUiStore();
+const canEdit = computed(() => auth.isDM && !tableUi.playingAs);
 
 const { spell, isLibrarySpell, isLoading } = useSpellWithArt(toRef(() => id));
 

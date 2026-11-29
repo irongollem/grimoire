@@ -35,15 +35,6 @@
               {{ member.name }}
             </RouterLink>
             <AppButton
-              variant="ghost"
-              tone="primary"
-              size="inline-xs"
-              :icon="IconReveal"
-              tooltip="Preview player portal as this character"
-              class="shrink-0 text-muted-foreground/50"
-              @click="previewAsPlayer"
-            />
-            <AppButton
               v-if="dmSharedJournal.length"
               variant="ghost"
               tone="caution"
@@ -265,8 +256,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from "vue";
-import { useRouter } from "vue-router";
-import { IconGenerate, IconLocation, IconReveal, IconScrollText } from '@/lib/icons';
+import { IconGenerate, IconLocation, IconScrollText } from '@/lib/icons';
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
@@ -284,7 +274,6 @@ import PlayerJournalDmModal from "./PlayerJournalDmModal.vue";
 import type { PlayerJournalEntry } from "@/composables/notes/usePlayerJournal";
 import { useMonstersByIds } from "@/composables/monsters/useMonstersByIds";
 import { useNpcs } from "@/composables/npcs/useNpcs";
-import { useAppUiStore } from "@/stores/ui/app";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
 import { isInDisguise } from "@/lib/partyMemberDisplay";
@@ -338,8 +327,6 @@ const emit = defineEmits<{
 }>();
 
 const { lowArt } = useLowArt();
-const router = useRouter();
-const appUi = useAppUiStore();
 const campaign = useCampaignStore();
 const auth = useAuthStore();
 const { mutateAsync: updateMember } = useUpdatePartyMember();
@@ -523,10 +510,5 @@ function companionSourceLink(c: Companion): string {
   if (c.source_type === "monster" && c.source_monster_id) return `/bestiary/${c.source_monster_id}`;
   if (c.source_type === "npc" && c.source_npc_id) return `/npcs/${c.source_npc_id}`;
   return "";
-}
-
-function previewAsPlayer() {
-  appUi.enterDmPreview(member.id);
-  router.push({ name: "play-character" });
 }
 </script>

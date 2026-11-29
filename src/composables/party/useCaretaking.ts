@@ -4,7 +4,7 @@
  *
  * To its caretaker: "You're looking after Mira for Pia." with Hand back. To its
  * owner: "Tomas is looking after Mira." with Take back. Nothing to anyone else,
- * in DM preview, or on the DM's own view of a sheet (`viewedByDm`): the DM ends
+ * when playing a character, or on the DM's own view of a sheet (`viewedByDm`): the DM ends
  * hand-overs from the Members tab. The sheet and the Hearth both read this, so
  * the two say the same thing and offer the same button.
  */
@@ -14,7 +14,7 @@ import { useCampaignMembers } from "@/composables/campaign/useCampaignMembers";
 import { useToast } from "@/composables/useToast";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import type { PartyMember } from "@/types/party.types";
 
 export interface CaretakingNotice {
@@ -27,7 +27,7 @@ export function useCaretaking(
   viewedByDm: MaybeRefOrGetter<boolean> = false,
 ) {
   const auth = useAuthStore();
-  const appUi = useAppUiStore();
+  const tableUi = useTableUiStore();
   const campaign = useCampaignStore();
   const toast = useToast();
   const { active } = useCharacterCaretakers(() => campaign.activeCampaignId);
@@ -49,7 +49,7 @@ export function useCaretaking(
     return !!m && m.owner_user_id !== null && m.owner_user_id === auth.user?.id;
   });
 
-  const ownView = computed(() => !appUi.dmPreviewMode && !toValue(viewedByDm));
+  const ownView = computed(() => !tableUi.playingAs && !toValue(viewedByDm));
 
   /** The player is minding this character for its owner: play it, never rebuild it. */
   const isMindingThis = computed(

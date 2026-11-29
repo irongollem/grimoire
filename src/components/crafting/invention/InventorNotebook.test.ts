@@ -144,7 +144,7 @@ describe("InventorNotebook", () => {
     expect(w.text()).toContain("Open the recipe");
   });
 
-  it("is read-only in a DM preview", () => {
+  it("is read-only in a playing a character", () => {
     mocks.list.value = [inv("draft")];
     const w = mountIt({ previewing: true });
     expect(w.find("textarea").exists()).toBe(false);

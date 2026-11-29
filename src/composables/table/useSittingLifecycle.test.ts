@@ -17,7 +17,7 @@ vi.mock("@/composables/table/useLeaveTable", async () => {
 });
 vi.mock("@/lib/toast", () => ({ toast: { info: mocks.info, error: mocks.error } }));
 
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import type { TurnFailure } from "@/lib/table/solo/turnRefusal";
 import { useSittingLifecycle } from "./useSittingLifecycle";
 
@@ -137,7 +137,7 @@ describe("getting up from the table", () => {
   });
 
   it("goes back to being the Dungeon Master", async () => {
-    const appUi = useAppUiStore();
+    const appUi = useTableUiStore();
     appUi.enterTablePlay("m-1", "s-1");
     const { api } = sit();
     await api.leave();

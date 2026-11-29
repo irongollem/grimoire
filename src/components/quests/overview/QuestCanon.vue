@@ -5,17 +5,17 @@
 <script setup lang="ts">
 /**
  * "The canon behind this quest" (#1255 item 12), for the DM only. The canon tables are DM-only reads, so in the player
- * lens, or a DM's preview of the player portal, the block is not mounted and none of its reads run: the gate is here and
+ * lens, or a DM playing a character at the table, the block is not mounted and none of its reads run: the gate is here and
  * the reads are in the block it guards.
  */
 import { computed } from "vue";
 import { useAuthStore } from "@/stores/auth";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import QuestCanonBlock from "./QuestCanonBlock.vue";
 
 defineProps<{ questId: string; campaignId: string }>();
 
 const auth = useAuthStore();
-const appUi = useAppUiStore();
-const isRealDm = computed(() => auth.isDM && !appUi.dmPreviewMode);
+const tableUi = useTableUiStore();
+const isRealDm = computed(() => auth.isDM && !tableUi.playingAs);
 </script>

@@ -33,7 +33,7 @@ vi.mock("@/composables/spells/useSpellWithArt", () => ({
 }));
 
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ get isDM() { return mocks.isDM; } }) }));
-vi.mock("@/stores/ui/app", () => ({ useAppUiStore: () => ({ get dmPreviewMode() { return mocks.preview; } }) }));
+vi.mock("@/stores/ui/table", () => ({ useTableUiStore: () => ({ get playingAs() { return mocks.preview; } }) }));
 
 function mountView() {
   return mount(SpellDetailView, {

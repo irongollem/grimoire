@@ -422,7 +422,7 @@ import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
 import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
 import { useMarkRead } from "@/composables/player/useReadItems";
 import { useAuthStore } from "@/stores/auth";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { useCampaignStore } from "@/stores/campaign";
 import { supabase } from "@/lib/supabase";
 import { parseExpression, parsedToCounts } from "@/lib/dice/dice";
@@ -454,15 +454,15 @@ const emit = defineEmits<{
 // ── Written contents + entries ───────────────────────────────────────────────
 // This panel is the player surface (mounted only from PlayerInventoryView),
 // but the same view also renders for the DM's own real access (canIdentify
-// follows the identical `isDM && !dmPreviewMode` gate) and for DM preview —
+// follows the identical `isDM && !playingAs` gate) and for playing a character —
 // mirror ItemSheet.vue's split rather than assuming a single audience.
 const auth = useAuthStore();
-const appUi = useAppUiStore();
+const tableUi = useTableUiStore();
 const { activeCampaignId } = storeToRefs(useCampaignStore());
 
-const isRealDm = computed(() => auth.isDM && !appUi.dmPreviewMode);
+const isRealDm = computed(() => auth.isDM && !tableUi.playingAs);
 const authorPartyMemberId = computed(() =>
-  isRealDm.value ? null : (appUi.dmPreviewMode ? appUi.dmPreviewPartyMemberId : auth.linkedPartyMemberId),
+  isRealDm.value ? null : (tableUi.playingAsMemberId ?? auth.linkedPartyMemberId),
 );
 const canWriteEntries = computed(() => isRealDm.value || (props.vaultItem?.content_player_writable ?? false));
 const canModerate = computed(() => isRealDm.value);

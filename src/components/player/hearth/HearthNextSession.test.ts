@@ -9,7 +9,7 @@ const { fake, state } = await vi.hoisted(async () => {
 });
 
 vi.mock("@/lib/supabase", () => ({ supabase: fake.client, getCurrentUser: () => ({ id: "me" }) }));
-vi.mock("@/stores/ui/app", () => ({ useAppUiStore: () => ({ dmPreviewMode: state.preview }) }));
+vi.mock("@/stores/ui/table", () => ({ useTableUiStore: () => ({ playingAs: state.preview }) }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ user: { id: "me" } }) }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: "c1" }) }));
 vi.mock("@/composables/calendar/useLocalToday", () => ({ useLocalToday: () => ref("2026-11-17") }));
@@ -99,7 +99,7 @@ describe("HearthNextSession on a regular evening (#1213)", () => {
     expect(fake.rows("session_absences").map((r) => r.id)).toEqual(["a2"]);
   });
 
-  it("in DM preview the answer is disabled and nothing is written", async () => {
+  it("when playing a character the answer is disabled and nothing is written", async () => {
     state.preview = true;
     const w = await mountCard();
     for (const b of w.findAll("button")) expect(b.attributes("disabled")).toBeDefined();

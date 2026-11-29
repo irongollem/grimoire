@@ -30,7 +30,7 @@ shared pitch reached nobody.
 **Who knows a truth, what the party found, and what the players wonder (#1258 items 14, 23, 24).** `get_player_canon`
 returns `known_with` on a truth known to some: the names of the other party characters who know it. A truth with none
 stays under "Only you know", with **Tell the party** (asks first, then `tell_party_canon_truth`, which only a player whose
-character knows it may call; `useTellParty`; hidden while a DM previews as a player). With names it sits under "What we
+character knows it may call; `useTellParty`; hidden while a DM plays a character). With names it sits under "What we
 know" as "You and Mira know" / "You, Bram and Mira know" (`knownWithLabel`). "What we have found" lists the party's found
 clues from `get_player_found_clues`, newest first, each with where it lay only as a place, person or item the player can
 read through their own projections, else just its title (`usePlayerFoundClues`). "Things we wonder" is the player's own

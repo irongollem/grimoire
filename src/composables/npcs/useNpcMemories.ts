@@ -5,7 +5,7 @@ import { NPC_MEMORIES_KEY } from "@/lib/campaignLiveSync/registry";
 import { recordDmNoteTouch } from "@/composables/notes/useDmNote";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import type { NpcMemory, NpcMemoryInsert, NpcMemoryUpdate, PlayerNpcMemory } from "@/types/npcMemory.types";
 
 export { NPC_MEMORIES_KEY };
@@ -82,7 +82,7 @@ export function useDeleteNpcMemory() {
 }
 
 /**
- * The memories shared with my character: the previewed member in DM preview,
+ * The memories shared with my character: the played character when playing a character,
  * the linked one otherwise. Through `get_player_npc_memories` (#1056), never
  * the table: the table is the DM's, since its columns name the entity a
  * disclosed [secret] lives in, and the function returns only what a player may
@@ -90,9 +90,9 @@ export function useDeleteNpcMemory() {
  */
 export function useMyNpcMemories(npcId: MaybeRefOrGetter<string | null | undefined>) {
   const auth = useAuthStore();
-  const appUi = useAppUiStore();
+  const tableUi = useTableUiStore();
   const partyMemberId = computed(() =>
-    appUi.dmPreviewMode ? appUi.dmPreviewPartyMemberId : auth.linkedPartyMemberId,
+    tableUi.playingAsMemberId ?? auth.linkedPartyMemberId,
   );
   return useQuery({
     queryKey: computed(() => [NPC_MEMORIES_KEY, "mine", toValue(npcId), partyMemberId.value] as const),

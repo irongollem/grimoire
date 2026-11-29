@@ -1,6 +1,7 @@
 import { defineComponent, h } from "vue";
 import { mount, flushPromises } from "@vue/test-utils";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, afterEach } from "vitest";
+import { safeSessionStorage } from "@/lib/safeLocalStorage";
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import { createPinia, setActivePinia } from "pinia";
 
@@ -12,7 +13,7 @@ const { fake } = await vi.hoisted(async () => {
 vi.mock("@/lib/supabase", () => ({ supabase: fake.client, getCurrentUser: () => ({ id: "user-1" }) }));
 
 import { usePlayerMonstersByIds } from "./usePlayerMonstersByIds";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { useCampaignStore } from "@/stores/campaign";
 
 const UUID_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -58,6 +59,9 @@ async function settle() {
   await flushPromises();
 }
 
+// Playing a character is kept for the tab in session storage; a test must not hand it to the next one.
+afterEach(() => safeSessionStorage().clear());
+
 describe("usePlayerMonstersByIds", () => {
   it("gives a player library monsters with art, and custom ones only as the DM's projection shows them, never the monsters table", async () => {
     const { data } = run(() => {
@@ -89,9 +93,9 @@ describe("usePlayerMonstersByIds", () => {
     expect(rpcNames()).toEqual([]);
   });
 
-  it("reads the owner's rows for a DM preview, skipping the projection", async () => {
+  it("reads the owner's rows for a playing a character, skipping the projection", async () => {
     const { data } = run(() => {
-      useAppUiStore().dmPreviewMode = true;
+      useTableUiStore().enterTablePlay("m1");
       useCampaignStore().activeCampaignId = "camp-1";
       return usePlayerMonstersByIds([UUID_A]);
     });

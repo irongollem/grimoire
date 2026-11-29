@@ -178,7 +178,7 @@ import type { BoardLine } from "@/lib/table/solo/fight/boardLines";
 import { placeSummaryFor } from "@/lib/table/solo/placeKnown";
 import type { PlayMode, RollAsk, TablePressure } from "@/lib/table/solo/soloTypes";
 import { useCampaignStore } from "@/stores/campaign";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 
 const route = useRoute();
 const router = useRouter();
@@ -188,7 +188,7 @@ const wide = useAbove("md");
 // Three columns need room for a story that is never narrower than about 28rem: below `lg` the sheet is a tab.
 const showAll = useAbove("lg");
 const hitPoints = ref<{ current: number; max: number } | null>(null);
-const appUi = useAppUiStore();
+const tableUi = useTableUiStore();
 const disclosure = useTableDisclosure();
 const { openOutOfCredits } = useOutOfCredits();
 const { balance: rawBalance } = useAiCredits();
@@ -255,7 +255,7 @@ const turn = useTableTurn({
   fightTurn: () => fightTurn.value,
   onFightChange: (change) => stage.value?.apply(change),
   onSession: (id) => {
-    appUi.setTablePlaySession(id);
+    tableUi.setTablePlaySession(id);
     if (route.params.sessionId !== id) void router.replace({ name: "table-session", params: { sessionId: id } });
   },
   onScene: (arrived) => {

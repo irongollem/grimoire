@@ -15,7 +15,6 @@ vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm }) }))
 
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
-import { useAppUiStore } from "@/stores/ui/app";
 import { useTableUiStore } from "@/stores/ui/table";
 import TableStoryView from "./TableStoryView.vue";
 
@@ -105,7 +104,7 @@ describe("TableStoryView", () => {
     w.unmount();
 
     setUp("player");
-    useAppUiStore().tablePlay = { sessionId: "s1" } as never;
+    useTableUiStore().tablePlay = { sessionId: "s1" } as never;
     const asPlayer = await mountView();
     expect(texts(asPlayer)).toEqual([]);
     asPlayer.unmount();
@@ -138,7 +137,7 @@ describe("TableStoryView", () => {
   // Bug caught: the DM's account, sitting at the table as the played character (it is the DM's account there), offered a review that is not the player's.
   it("offers nobody at the played seat Keep or Strike, though the account is the DM's", async () => {
     setUp("dm");
-    useAppUiStore().tablePlay = { sessionId: "s1" } as never;
+    useTableUiStore().tablePlay = { sessionId: "s1" } as never;
     fake.seed("story_facts", [fact("a")]);
     const w = await mountView();
     expect(button(w, "Keep")).toBeUndefined();
@@ -273,7 +272,7 @@ describe("TableStoryView at the table", () => {
   // Bug caught: the DM's own read (every fact, hidden ones included) drawn for someone who is playing a character.
   it("shows a player at the table only what the party knows, with no Reveal and no field to file facts, but a way to correct", async () => {
     setUp("dm");
-    useAppUiStore().enterTablePlay("m1", "s9");
+    useTableUiStore().enterTablePlay("m1", "s9");
     fake.seed("story_facts", [fact("a", { body: "The key is brass" }), fact("bb", { body: "HIDDEN-MARK the duke is the lich", known_to_player: false })]);
     const wrapper = await mountView();
     expect(texts(wrapper)).toEqual(["The key is brass"]);

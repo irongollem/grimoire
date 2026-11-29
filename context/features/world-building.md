@@ -561,7 +561,7 @@ The Factions and Atlas "Generate" buttons open the generator's card in the Famil
 #### Faction list
 
 - Shows factions the player can see: factions where they are a member (`faction_party_members` row exists) OR where their `party_member_id` is in the faction's `player_visible_to[]` array
-- In DM preview mode the client filters to the same criteria
+- When a DM plays a character at the AI table the client filters to the same criteria
 - Factions the player belongs to float to the top (sorted first), then alphabetical within each group; member factions get a green border highlight
 - Filter: text search on name, type, tags
 - Card grid (1–2 columns): emblem thumbnail, name, type, tags (up to 3), and the party's standing as a `RelationshipMark` when it is not `unknown`
@@ -804,4 +804,4 @@ The `faction_relations` table is gone (#1084). A stance is a `world_links` row f
 
 ## Secret blocks in descriptions (#932)
 
-Location and faction descriptions can hold DM-only passages (`secretBlock`, see [campaign-notes-calendar.md](campaign-notes-calendar.md)). `get_player_visible_locations` strips them from `description`. Players no longer select `factions` (the `factions_member_select` policy is gone, `20261007092700`): they read `get_player_visible_factions(p_campaign_id, p_preview_member_id)`, which returns a faction shared with their character or one their character belongs to (`faction_party_members`), secrets stripped. Its projection returns `setof factions` positionally, so #1011's `party_standing` column had to be added to the function in the same migration (`20261007214426`) or players would never see the standing. `usePlayerVisibleFactions` keys on `[PLAYER_FACTIONS_KEY, campaignId, previewMemberId]` and `PlayerFactionsView` no longer filters a DM preview client-side. `usePartyMemberFactions` no longer embeds `factions`, which resolves to null for players.
+Location and faction descriptions can hold DM-only passages (`secretBlock`, see [campaign-notes-calendar.md](campaign-notes-calendar.md)). `get_player_visible_locations` strips them from `description`. Players no longer select `factions` (the `factions_member_select` policy is gone, `20261007092700`): they read `get_player_visible_factions(p_campaign_id, p_preview_member_id)`, which returns a faction shared with their character or one their character belongs to (`faction_party_members`), secrets stripped. Its projection returns `setof factions` positionally, so #1011's `party_standing` column had to be added to the function in the same migration (`20261007214426`) or players would never see the standing. `usePlayerVisibleFactions` keys on `[PLAYER_FACTIONS_KEY, campaignId, previewMemberId]` and `PlayerFactionsView` no longer filters for a DM playing a character client-side. `usePartyMemberFactions` no longer embeds `factions`, which resolves to null for players.

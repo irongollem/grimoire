@@ -6,7 +6,7 @@ import { earliestRevealPerNpc } from "@/lib/npcs/peopleLedger";
 import { REVEALS_KEY } from "@/lib/campaignLiveSync/registry";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 
 /**
  * When each character first met an NPC (the NPC's rows of `reveals`), keyed by
@@ -32,7 +32,7 @@ export function useNpcReveals(npcId: Ref<string> | string) {
 }
 
 /**
- * When the viewing character first met each NPC: the previewed member in DM
+ * When the viewing character first met each NPC: the played character in DM
  * preview, the player's own linked member otherwise. Only the People page reads
  * this, so it is its own query rather than a second request on every
  * `useSharedNpcs` fetch. RLS bounds `reveals` but does not filter it, hence
@@ -42,9 +42,9 @@ export function useNpcReveals(npcId: Ref<string> | string) {
  */
 export function useMyNpcRevealMoments() {
   const campaign = useCampaignStore();
-  const appUi = useAppUiStore();
+  const tableUi = useTableUiStore();
   const auth = useAuthStore();
-  const memberId = computed(() => (appUi.dmPreviewMode ? appUi.dmPreviewPartyMemberId : auth.linkedPartyMemberId));
+  const memberId = computed(() => (tableUi.playingAsMemberId ?? auth.linkedPartyMemberId));
   return useQuery({
     queryKey: computed(() => [REVEALS_KEY, "mine-npcs", campaign.activeCampaignId, memberId.value] as const),
     queryFn: async ({ queryKey: [, , cid, member] }) => {

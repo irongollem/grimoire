@@ -131,7 +131,7 @@
       :inv="selectedInv"
       :vault-item="selectedVaultItem"
       :attuned-count="attunedItems.length"
-      :can-identify="auth.isDM && !appUi.dmPreviewMode"
+      :can-identify="auth.isDM && !tableUi.playingAs"
       :catalogue-busy="catalogueBusy"
       :equip-options="selectedEquipOptions"
       @close="selectedInv = null"
@@ -169,7 +169,7 @@
 <script setup lang="ts">
 import { ref, computed, nextTick, watch } from "vue";
 import { useAuthStore } from "@/stores/auth";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { useParty } from "@/composables/party/useParty";
 import { useActiveParty } from "@/composables/party/useActiveParty";
 import { provideCharacterRuleset } from "@/composables/rules/useRuleset";
@@ -218,7 +218,7 @@ const { memberId, showStash = true } = defineProps<{
 }>();
 
 const auth = useAuthStore();
-const appUi = useAppUiStore();
+const tableUi = useTableUiStore();
 const { data: partyMembers } = useParty();
 // Give targets only: a fallen or retired character still owns a sheet and a pack, so the lookups keep the full party.
 const { data: activeParty } = useActiveParty();
@@ -369,7 +369,7 @@ const detailPanel = ref<InstanceType<typeof ItemDetailPanel> | null>(null);
 const catalogueBusy = ref(false);
 const catalogueTarget = computed(() => {
   const row = selectedInv.value;
-  if (!auth.isDM || appUi.dmPreviewMode || !row || row.campaign_id !== campaign.activeCampaignId) return null;
+  if (!auth.isDM || tableUi.playingAs || !row || row.campaign_id !== campaign.activeCampaignId) return null;
   return inventoryItemRef(row) ? null : row;
 });
 watch(() => catalogueTarget.value?.id, () => { catalogueBusy.value = false; });

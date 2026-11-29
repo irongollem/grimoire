@@ -10,10 +10,10 @@ const { fake } = await vi.hoisted(async () => {
   const { createSupabaseFake } = await import("@/test/supabaseFake");
   return { fake: createSupabaseFake() };
 });
-const ui = vi.hoisted(() => ({ dmPreviewMode: false }));
+const ui = vi.hoisted(() => ({ playingAs: false }));
 
 vi.mock("@/lib/supabase", () => ({ getCurrentUser: () => ({ id: "user-1" }), supabase: fake.client }));
-vi.mock("@/stores/ui/app", () => ({ useAppUiStore: () => ui }));
+vi.mock("@/stores/ui/table", () => ({ useTableUiStore: () => ui }));
 
 import { usePlayerItemProjection } from "@/composables/items/useItems";
 
@@ -33,13 +33,13 @@ function run<T>(setup: () => T): T {
 
 beforeEach(() => {
   fake.reset();
-  ui.dmPreviewMode = false;
+  ui.playingAs = false;
 });
 
 describe("closed panels fetch nothing (#972)", () => {
   it("usePlayerItemProjection with enabled false sends no request, in either mode", async () => {
     run(() => usePlayerItemProjection(() => ({ enabled: false })));
-    ui.dmPreviewMode = true;
+    ui.playingAs = true;
     run(() => usePlayerItemProjection(() => ({ enabled: false })));
     await flushPromises();
     expect(fake.calls).toEqual([]);
@@ -54,8 +54,8 @@ describe("closed panels fetch nothing (#972)", () => {
     expect(fake.calls.map((c) => c.target)).toEqual(["get_player_visible_items"]);
   });
 
-  it("the DM previewing as a player reads their own items instead, since the projection returns nothing to a non-member", async () => {
-    ui.dmPreviewMode = true;
+  it("the DM playing a character reads their own items instead, since the projection returns nothing to a non-member", async () => {
+    ui.playingAs = true;
     fake.onRpc("get_player_visible_items", () => []);
     fake.seed("items", [{ id: "dm-item", name: "Lantern" }]);
     const items = run(() => usePlayerItemProjection());

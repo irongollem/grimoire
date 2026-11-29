@@ -8,18 +8,15 @@
       v-model:height="hpStripHeight"
       :visible="hpRowOutOfSight"
     />
+    <!-- The party is still loading: a character is named but not read yet. Never "No character linked" for that beat. -->
+    <ListSkeleton v-if="!member && memberLoading" variant="stack" :count="3" />
     <!-- No character linked -->
-    <div v-if="!member" class="text-center py-16 space-y-4">
+    <div v-else-if="!member" class="text-center py-16 space-y-4">
       <p class="text-heading text-muted-foreground">No character linked</p>
-      <template v-if="appUi.dmPreviewMode">
-        <p class="text-body text-muted-foreground italic">Select a character above to preview their sheet.</p>
-      </template>
-      <template v-else>
-        <p class="text-body text-muted-foreground italic">
-          Build your own character sheet, or ask your DM to link you to an existing party member.
-        </p>
-        <AppButton to="/play/character/create" variant="primary" size="md" label="Create Character" />
-      </template>
+      <p class="text-body text-muted-foreground italic">
+        Build your own character sheet, or ask your DM to link you to an existing party member.
+      </p>
+      <AppButton to="/play/character/create" variant="primary" size="md" label="Create Character" />
     </div>
 
     <template v-else>
@@ -90,7 +87,7 @@
         />
       </div>
       <div v-if="!hidePlayerActions && !isMindingThis && member" class="flex items-center gap-2 sm:justify-end">
-        <AppButton v-if="!appUi.dmPreviewMode" to="/play/champions" variant="subtle" size="sm" class="max-sm:flex-1" label="My Characters" />
+        <AppButton v-if="!tableUi.playingAs" to="/play/champions" variant="subtle" size="sm" class="max-sm:flex-1" label="My Characters" />
         <AppButton :to="{ name: 'play-character-sheet' }" variant="subtle" size="sm" class="max-sm:flex-1" label="Export Sheet" />
         <OverflowMenu
           v-if="ownerMenuItems.length"
@@ -153,7 +150,7 @@
       />
 
       <!-- Kin (#1083). The DM's party page passes a memberId and edits; the player portal
-           (and the DM previewing it) reads only what the player may know. -->
+           (and the DM playing it) reads only what the player may know. -->
       <FamilyBlock
         :person="personKey('pc', member.id)"
         :player="!props.memberId"
@@ -177,12 +174,14 @@
 
 <script setup lang="ts">
 import { ref, computed, defineAsyncComponent, watch, onBeforeUnmount, provide } from "vue";
+import ListSkeleton from "@/components/common/feedback/ListSkeleton.vue";
+import { sheetMember } from "./sheetMember";
 import { useRoute, useRouter } from "vue-router";
 import { INVENTORY_LINK, DEFAULT_INVENTORY_LINK } from "@/components/player/inventoryLink";
 import { useWildshapeDruid } from "@/composables/player/useWildshapeDruid";
 import { scrollParentOf } from "@/lib/scrollParent";
 import { useAuthStore } from "@/stores/auth";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { useCampaignStore } from "@/stores/campaign";
 import { useParty } from "@/composables/party/useParty";
 import { provideCharacterRuleset } from "@/composables/rules/useRuleset";
@@ -233,27 +232,25 @@ const props = defineProps<{
 const emit = defineEmits<{ (e: "level-up"): void }>();
 
 const auth = useAuthStore();
-const appUi = useAppUiStore();
+const tableUi = useTableUiStore();
 const campaign = useCampaignStore();
 
 // The character is resolved first so its ruleset scope is provided before any
 // composable below (or any child) reads an edition. See useRuleset.ts.
-const { data: partyMembers } = useParty();
+const { data: partyMembers, isPending: partyPending } = useParty();
 const resolvedMemberId = computed(() =>
-  props.memberId ?? (appUi.dmPreviewMode ? appUi.dmPreviewPartyMemberId : auth.linkedPartyMemberId),
+  props.memberId ?? (tableUi.playingAsMemberId ?? auth.linkedPartyMemberId),
 );
-const member = computed<PartyMember | null>(() =>
-  resolvedMemberId.value && partyMembers.value
-    ? (partyMembers.value.find((m) => m.id === resolvedMemberId.value) ?? null)
-    : null,
-);
+const shown = computed(() => sheetMember(resolvedMemberId.value, partyMembers.value, partyPending.value));
+const member = computed<PartyMember | null>(() => (shown.value.state === "member" ? shown.value.member : null));
+const memberLoading = computed(() => shown.value.state === "loading");
 provideCharacterRuleset(() => member.value);
 
-// DM preview gets all rules; players get only player-visible ones.
+// playing a character gets all rules; players get only player-visible ones.
 const { data: dmRules }     = useRules();
 const { data: playerRules } = usePlayerVisibleRules();
 const customTrackers = computed(() => {
-  const rules = appUi.dmPreviewMode ? (dmRules.value ?? []) : (playerRules.value ?? []);
+  const rules = tableUi.playingAs ? (dmRules.value ?? []) : (playerRules.value ?? []);
   return rules
     .filter((r) => r.tracker !== null)
     .map((r) => ({ ruleId: r.id, def: r.tracker! }));
@@ -284,7 +281,7 @@ const { isDruid } = useWildshapeDruid(resolvedMemberId, () => member.value);
 // Seated: this is the character the signed-in player's seat points at. That is
 // true of the owner and of someone looking after it (#1059).
 const isSeated = computed(
-  () => !appUi.dmPreviewMode && !!auth.linkedPartyMemberId && auth.linkedPartyMemberId === member.value?.id,
+  () => !tableUi.playingAs && !!auth.linkedPartyMemberId && auth.linkedPartyMemberId === member.value?.id,
 );
 
 // ── Looking after a character (#1059) ─────────────────────────────────────────
@@ -309,17 +306,17 @@ const memorialViewer = computed<"dm" | "owner" | "other">(() =>
 );
 const retireOpen = ref(false);
 /** Only the owner retires from here; marking a character fallen is the DM's, on the party page. */
-const canRetire = computed(() => memberOwnedByMe.value && !appUi.dmPreviewMode && !memorialInEffect.value);
+const canRetire = computed(() => memberOwnedByMe.value && !tableUi.playingAs && !memorialInEffect.value);
 
-// The owner edits their own character; the DM does from the preview and from the
+// The owner edits their own character; the DM does when playing it at the table and from the
 // party page (the only place a memberId is passed in). Anyone else reads.
-const canManage = computed(() => isSeated.value || appUi.dmPreviewMode || !!props.memberId);
+const canManage = computed(() => isSeated.value || tableUi.playingAs || !!props.memberId);
 
 const ownerMenuItems = computed<OverflowMenuEntry[]>(() => {
   const m = member.value;
   if (!m) return [];
   const items: OverflowMenuEntry[] = [];
-  if (memberOwnedByMe.value && !appUi.dmPreviewMode && caretakingLoaded.value && !handOver.value) {
+  if (memberOwnedByMe.value && !tableUi.playingAs && caretakingLoaded.value && !handOver.value) {
     items.push({ key: "hand-over", label: `Ask someone to look after ${m.name}` });
   }
   if (canRetire.value) items.push({ key: "retire", label: "Retire…" });

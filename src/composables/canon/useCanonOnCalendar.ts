@@ -7,7 +7,7 @@ import { CANON_KEY } from "@/lib/campaignLiveSync/registry";
 import { fetchCanonForceData } from "@/composables/canon/useCanonForces";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { useCalendarUiStore } from "@/stores/ui/calendar";
 
 /**
@@ -18,11 +18,11 @@ import { useCalendarUiStore } from "@/stores/ui/calendar";
 export function useCanonOnCalendar() {
   const auth = useAuthStore();
   const campaign = useCampaignStore();
-  const app = useAppUiStore();
+  const tableUi = useTableUiStore();
   const ui = useCalendarUiStore();
   const campaignId = computed(() => campaign.activeCampaignId);
   const enabled = computed(() =>
-    canonOnCalendarEnabled({ isDM: auth.isDM, dmPreview: app.dmPreviewMode, show: ui.showCanonOnCalendar, campaignId: campaignId.value }),
+    canonOnCalendarEnabled({ isDM: auth.isDM, playingAs: tableUi.playingAs, show: ui.showCanonOnCalendar, campaignId: campaignId.value }),
   );
 
   const entries = useCanonEntries({ enabled });

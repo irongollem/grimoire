@@ -7,7 +7,7 @@ import { parseCr } from "@/lib/utils";
 import { wildShapeCandidateCost, type WildShapeCandidateFields, type WildShapeRules } from "@/rules/wildshape";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import type { MonsterIndexEntry, PlayerVisibleMonster } from "@/types/monster.types";
 
 /** Same key `usePlayerMonstersByIds` reads, so the projection is fetched once. */
@@ -22,7 +22,7 @@ export type WildShapeCandidate = Pick<MonsterIndexEntry, "id" | "name" | "challe
  *  that must offer beasts nobody has met reads it, and only once it opens
  *  (`enabled`).
  *
- *  - A DM (preview or own role) reads the index in full: it owns the custom rows.
+ *  - A DM (playing a character or own role) reads the index in full: it owns the custom rows.
  *  - A player cannot read the `monsters` table, so the library half of the index
  *    is joined with the custom monsters the DM has revealed, from the small
  *    `get_player_visible_monsters` projection. That projection nulls `stat_block`
@@ -32,11 +32,11 @@ export function useWildShapeCandidates(
   rules: MaybeRefOrGetter<WildShapeRules>,
   getOptions: () => { enabled: boolean },
 ): { data: ComputedRef<WildShapeCandidate[]>; isLoading: ComputedRef<boolean> } {
-  const appUi = useAppUiStore();
+  const tableUi = useTableUiStore();
   const auth = useAuthStore();
   const campaign = useCampaignStore();
   const { ruleset } = useTableRuleset();
-  const viewerIsDm = () => appUi.dmPreviewMode || auth.isDM;
+  const viewerIsDm = () => tableUi.playingAs || auth.isDM;
 
   const index = useMonsterIndex(() => ({
     enabled: getOptions().enabled,

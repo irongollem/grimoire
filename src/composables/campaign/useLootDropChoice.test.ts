@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   sendItemDrop: vi.fn(),
   auth: { isDM: true },
-  appUi: { dmPreviewMode: false },
+  appUi: { playingAs: false },
   rule: { value: true },
 }));
 
@@ -11,7 +11,7 @@ vi.mock("@/composables/campaign/useCampaignMessages", () => ({
   useCampaignMessages: () => ({ sendItemDrop: mocks.sendItemDrop }),
 }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => mocks.auth }));
-vi.mock("@/stores/ui/app", () => ({ useAppUiStore: () => mocks.appUi }));
+vi.mock("@/stores/ui/table", () => ({ useTableUiStore: () => mocks.appUi }));
 vi.mock("@/composables/rules/useOptionalRules", () => ({ useIsRuleEnabled: () => mocks.rule }));
 
 import { useDropItem, useLootDropChoice, useLootDropPolicy } from "./useLootDropChoice";
@@ -19,7 +19,7 @@ import { useDropItem, useLootDropChoice, useLootDropPolicy } from "./useLootDrop
 beforeEach(() => {
   mocks.sendItemDrop.mockReset().mockResolvedValue(undefined);
   mocks.auth.isDM = true;
-  mocks.appUi.dmPreviewMode = false;
+  mocks.appUi.playingAs = false;
   mocks.rule.value = true;
   useLootDropChoice().resolve(null);
 });
@@ -28,7 +28,7 @@ describe("the DM is asked at every drop only while the rule is on", () => {
   it.each([
     ["the rule is off", () => { mocks.rule.value = false; }],
     ["the sender is a player", () => { mocks.auth.isDM = false; }],
-    ["the DM is previewing the player view", () => { mocks.appUi.dmPreviewMode = true; }],
+    ["the DM is playing a character at the table", () => { mocks.appUi.playingAs = true; }],
   ])("a drop goes straight out, unasked, when %s", async (_why, setup) => {
     setup();
     expect(useLootDropPolicy().asks.value).toBe(false);

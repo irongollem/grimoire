@@ -1,7 +1,7 @@
 import { computed } from "vue";
 import { useRoute, useRouter, type RouteLocationRaw } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { useMyCharacters, useParty } from "@/composables/party/useParty";
 import { useCharacterPool } from "@/composables/party/useCharacterPool";
 import type { PartyMember } from "@/types/party.types";
@@ -9,8 +9,8 @@ import type { PartyMember } from "@/types/party.types";
 export interface PickerTargetInput {
   /** The `?memberId=` query value, if the URL carries one. */
   requested: string | null;
-  dmPreview: boolean;
-  dmPreviewId: string | null;
+  playingAs: boolean;
+  playingAsId: string | null;
   activeId: string | null;
   /** Every character the viewer owns: at the active table and in the pool. */
   ownedIds: ReadonlySet<string>;
@@ -26,11 +26,11 @@ export interface PickerTarget {
 /**
  * Which character the species, background and spell pickers act on. One
  * decision for all three views: each re-deriving it is how an unknown id once
- * fell back to the ACTIVE character and edited the wrong one. DM preview comes
+ * fell back to the ACTIVE character and edited the wrong one. playing a character comes
  * first, then an explicit `?memberId=` (owned, or refused), then the active one.
  */
 export function resolvePickerTarget(input: PickerTargetInput): PickerTarget {
-  if (input.dmPreview) return { id: input.dmPreviewId, notFound: false };
+  if (input.playingAs) return { id: input.playingAsId, notFound: false };
   if (input.requested !== null) {
     return input.ownedIds.has(input.requested)
       ? { id: input.requested, notFound: false }
@@ -66,7 +66,7 @@ export function usePickerCharacter() {
   const route = useRoute();
   const router = useRouter();
   const auth = useAuthStore();
-  const appUi = useAppUiStore();
+  const tableUi = useTableUiStore();
   const { data: party } = useParty();
   const { data: mine, isLoading: mineLoading } = useMyCharacters();
   const { data: pool, isLoading: poolLoading } = useCharacterPool();
@@ -76,8 +76,8 @@ export function usePickerCharacter() {
   const target = computed(() =>
     resolvePickerTarget({
       requested: requested.value,
-      dmPreview: appUi.dmPreviewMode,
-      dmPreviewId: appUi.dmPreviewPartyMemberId,
+      playingAs: tableUi.playingAs,
+      playingAsId: tableUi.playingAsMemberId,
       activeId: auth.linkedPartyMemberId,
       ownedIds: ownedIds.value,
     }),
@@ -92,7 +92,7 @@ export function usePickerCharacter() {
     if (!id) return null;
     return party.value?.find((m) => m.id === id) ?? pool.value?.find((m) => m.id === id) ?? mine.value?.find((m) => m.id === id) ?? null;
   });
-  const isOtherCharacter = computed(() => !appUi.dmPreviewMode && resolvedMemberId.value !== auth.linkedPartyMemberId);
+  const isOtherCharacter = computed(() => !tableUi.playingAs && resolvedMemberId.value !== auth.linkedPartyMemberId);
 
   /** Where to go after changing `m`. */
   function afterChangeRoute(m: PartyMember): RouteLocationRaw {

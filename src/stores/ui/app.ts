@@ -1,43 +1,13 @@
-// Shell-level UI state: chat panel, DM persona and preview, the DM/Player lens, the live-session mirror.
+// Shell-level UI state: chat panel, DM persona, the DM/Player lens, the live-session mirror.
 import { defineStore } from "pinia";
 import { ref, computed, watch } from "vue";
 import type { NpcSpeechFace } from "@/lib/chat/npcSpeech";
 import { useStorage } from "@vueuse/core";
-import { safeLocalStorage, safeSessionStorage } from "@/lib/safeLocalStorage";
+import { safeLocalStorage } from "@/lib/safeLocalStorage";
 
 /** A stored lens, or "" (never chosen) for anything the app does not write. */
 export function readUserMode(raw: string): "dm" | "player" | "" {
   return raw === "dm" || raw === "player" ? raw : "";
-}
-
-/** Who is being played at the AI table, and in which sitting once it has an id. */
-export interface TablePlay {
-  memberId: string;
-  sessionId: string | null;
-}
-
-const TABLE_PLAY_KEY = "grimoire:table-play";
-
-// Through the safe storage: where the browser will not hand session storage over, the lens lasts until the next reload.
-function readTablePlay(): TablePlay | null {
-  try {
-    const raw = JSON.parse(safeSessionStorage().getItem(TABLE_PLAY_KEY) ?? "null") as unknown;
-    if (typeof raw !== "object" || raw === null) return null;
-    const { memberId, sessionId } = raw as Record<string, unknown>;
-    if (typeof memberId !== "string" || memberId === "") return null;
-    return { memberId, sessionId: typeof sessionId === "string" ? sessionId : null };
-  } catch {
-    return null;
-  }
-}
-
-function writeTablePlay(value: TablePlay | null): void {
-  try {
-    if (value === null) safeSessionStorage().removeItem(TABLE_PLAY_KEY);
-    else safeSessionStorage().setItem(TABLE_PLAY_KEY, JSON.stringify(value));
-  } catch {
-    // Not kept for a reload; nothing else depends on it.
-  }
 }
 
 export const useAppUiStore = defineStore("ui:app", () => {
@@ -97,13 +67,9 @@ export const useAppUiStore = defineStore("ui:app", () => {
     dmTalkAsNpcFace.value = face;
   }
 
-  // DM preview mode — lets DM browse the player portal without a second account
-  const dmPreviewMode = ref(false);
-  const dmPreviewPartyMemberId = ref<string | null>(null);
-
   // User-level DM/Player mode (#729) — a persisted *lens*, never a grant.
   // `campaign_members.role` stays the per-campaign truth that RLS and the
-  // router's capability checks (dmPreviewMode, ?memberId=) key off; this only
+  // router's capability checks (playingAs, ?memberId=) key off; this only
   // decides which home the user lands on and which of their campaigns are in
   // view. Empty string = never chosen → the /welcome first-run modal. For
   // accounts that predate the mode, the router guard infers it once from the
@@ -142,48 +108,6 @@ export const useAppUiStore = defineStore("ui:app", () => {
    */
   const dmMode = computed<"prep" | "play">(() => (sessionRunning.value ? "play" : "prep"));
 
-  function enterDmPreview(partyMemberId?: string) {
-    dmPreviewPartyMemberId.value = partyMemberId ?? null;
-    dmPreviewMode.value = true;
-  }
-
-  function exitDmPreview() {
-    dmPreviewMode.value = false;
-    dmPreviewPartyMemberId.value = null;
-  }
-
-  // Playing at the AI table (#1021). "When you are playing, you are a player: the DM navigation should no longer be
-  // visible. You see only what your character has discovered, not the full DM toolkit which lets you see the entire
-  // story" (maintainer, 17 Nov 2026). So sitting down puts the shell on the player side AS the played character:
-  // the same lens as the DM's preview (every player page then reads through the player-visible rules for that
-  // character), with its own name because the reason differs and so does the wording around it.
-  //
-  // Kept for the tab, in session storage, unlike the preview: a reload in the middle of a sitting must land back in
-  // the story, and the router turns a DM away from /play without the lens. It grants nothing: what a page may read
-  // is still decided by the database, and this only chooses which side of the app is on screen.
-  const tablePlay = ref<TablePlay | null>(readTablePlay());
-  if (tablePlay.value !== null) enterDmPreview(tablePlay.value.memberId);
-
-  function enterTablePlay(memberId: string, sessionId: string | null = null) {
-    tablePlay.value = { memberId, sessionId };
-    writeTablePlay(tablePlay.value);
-    enterDmPreview(memberId);
-  }
-
-  /** The sitting now has an id (its first turn created it), so "back to the story" can find it. */
-  function setTablePlaySession(sessionId: string) {
-    if (tablePlay.value === null || tablePlay.value.sessionId === sessionId) return;
-    tablePlay.value = { ...tablePlay.value, sessionId };
-    writeTablePlay(tablePlay.value);
-  }
-
-  function exitTablePlay() {
-    if (tablePlay.value === null) return;
-    tablePlay.value = null;
-    writeTablePlay(null);
-    exitDmPreview();
-  }
-
   return {
     editorFocus,
     chatOpen,
@@ -197,14 +121,6 @@ export const useAppUiStore = defineStore("ui:app", () => {
     dmTalkAsNpcName,
     dmTalkAsNpcFace,
     setDmTalkAsNpc,
-    dmPreviewMode,
-    dmPreviewPartyMemberId,
-    tablePlay,
-    enterTablePlay,
-    setTablePlaySession,
-    exitTablePlay,
-    enterDmPreview,
-    exitDmPreview,
     userMode,
     dmMode,
     sessionRunning,

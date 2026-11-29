@@ -6,7 +6,7 @@ import { supabase, getCurrentUser } from "@/lib/supabase";
 import { createIdBatcher } from "@/lib/batchById";
 import type { Item, ItemInsert, ItemUpdate } from "@/types/item.types";
 import { deleteUnreferencedByPublicUrl } from "@/lib/storage";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { useToast } from "@/composables/useToast";
 import { isUuid } from "@/lib/library/contentIdentity";
 import { normalizeLibraryItem } from "@/lib/items/normalizeLibraryItem";
@@ -93,29 +93,29 @@ async function fetchPlayerVisibleItems(): Promise<Item[]> {
 }
 
 export function usePlayerItemProjection(getOptions?: () => { enabled?: boolean }) {
-  const appUi = useAppUiStore();
+  const tableUi = useTableUiStore();
   const isEnabled = () => getOptions?.().enabled !== false;
 
-  // Real player → gated projection. DM preview → the DM's own rows (the DM
+  // Real player → gated projection. playing a character → the DM's own rows (the DM
   // isn't a campaign_member, so the projection returns nothing; the DM owns the
   // rows and needs them to resolve inventory item details). Never the library: a held library id is
   // read by id through `useStoredItemRefs`, and a picker reads `useItemIndex` (#972).
   const projectionQuery = useQuery({
     queryKey: [QUERY_KEY, "player-visible"],
     queryFn: fetchPlayerVisibleItems,
-    enabled: () => isEnabled() && !appUi.dmPreviewMode,
+    enabled: () => isEnabled() && !tableUi.playingAs,
     staleTime: Infinity,
   });
   const baseQuery = useQuery({
     queryKey: [QUERY_KEY],
     queryFn: fetchItems,
-    enabled: () => isEnabled() && appUi.dmPreviewMode,
+    enabled: () => isEnabled() && tableUi.playingAs,
     staleTime: Infinity,
   });
   /** The player's custom items; the source to resolve held ids in. */
-  const data = computed(() => (appUi.dmPreviewMode ? baseQuery.data.value : projectionQuery.data.value));
+  const data = computed(() => (tableUi.playingAs ? baseQuery.data.value : projectionQuery.data.value));
   const isLoading = computed(() =>
-    appUi.dmPreviewMode ? baseQuery.isLoading.value : projectionQuery.isLoading.value,
+    tableUi.playingAs ? baseQuery.isLoading.value : projectionQuery.isLoading.value,
   );
 
   /**
@@ -130,7 +130,7 @@ export function usePlayerItemProjection(getOptions?: () => { enabled?: boolean }
    * here. See `useSharedStoreItems`.
    */
   async function refetch(): Promise<void> {
-    await (appUi.dmPreviewMode ? baseQuery.refetch() : projectionQuery.refetch());
+    await (tableUi.playingAs ? baseQuery.refetch() : projectionQuery.refetch());
   }
 
   return { data, isLoading, refetch };

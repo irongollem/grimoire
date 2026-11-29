@@ -372,7 +372,7 @@ export const routes: RouteRecordRaw[] = [
     component: () => import("@/views/AccountSettingsView.vue"),
     // playerReadable: this route holds no campaign, so `routeLens()` never
     // fences it (see lens.ts), but the ordinary player-mode redirect above it
-    // does — every real player (not just a DM previewing) reaches this page
+    // does — every real player (not just a DM playing) reaches this page
     // from PlayerSettingsView's "Manage account & billing" link, and #919's
     // Family page hangs off it the same way.
     meta: { requiresAuth: true, accountScoped: true, playerReadable: true, title: "My Account" },
@@ -1004,7 +1004,7 @@ export const routes: RouteRecordRaw[] = [
   },
   {
     // Playing is done as a player (maintainer, 17 Nov 2026): the sitting lives in the player portal, under the
-    // played character's lens (`useAppUiStore().tablePlay`), so the DM's navigation and toolkit are not on screen.
+    // played character's lens (`useTableUiStore().tablePlay`), so the DM's navigation and toolkit are not on screen.
     // `new` is a conversation that does not exist yet; its first turn creates it and the address becomes the real id.
     // fullscreenMobile: below md the screen draws its own bar and Story / Sheet / Scene tabs (Solo Table, frame 09).
     path: "/play/table/:sessionId",

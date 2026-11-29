@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, afterEach } from "vitest";
+import { safeSessionStorage } from "@/lib/safeLocalStorage";
 import { defineComponent, h } from "vue";
 import { flushPromises, mount } from "@vue/test-utils";
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
@@ -12,7 +13,7 @@ vi.mock("@/lib/supabase", () => ({ supabase: fake.client }));
 
 import { filterPlayerWorld, groupPlayerWorld, isPassageNew, knownWithLabel, usePlayerCanon, type PlayerCanonEntry, type PlayerLorePassage } from "./usePlayerCanon";
 import { useCampaignStore } from "@/stores/campaign";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 
 const entry = (over: Partial<PlayerCanonEntry>): PlayerCanonEntry => ({
   id: "e", part: "truth", premise_kind: null, knowledge: "all", title: "t", body: null, sort_order: 0, image_url: null,
@@ -22,6 +23,9 @@ const entry = (over: Partial<PlayerCanonEntry>): PlayerCanonEntry => ({
 const passage = (over: Partial<PlayerLorePassage>): PlayerLorePassage => ({
   id: "p", entry_id: "l1", sort_order: 0, title: "I", body: null, told_at: null, by_dm: true, written_at: "2026-11-01T10:00:00Z", ...over,
 });
+
+// Playing a character is kept for the tab in session storage; a test must not hand it to the next one.
+afterEach(() => safeSessionStorage().clear());
 
 describe("groupPlayerWorld", () => {
   it("keeps what only this player knows apart from what the table knows", () => {
@@ -199,17 +203,16 @@ describe("usePlayerCanon", () => {
     return result;
   }
 
-  // The server answers by who is looking, so each read must name the previewed member (or nobody) in both calls.
+  // The server answers by who is looking, so each read must name the played character (or nobody) in both calls.
   function answerFor(memberId: string | null) {
     const ok = (args: Record<string, unknown>) => args.p_campaign_id === "c1" && args.p_preview_member_id === memberId;
     fake.onRpc("get_player_canon", (args) => (ok(args) ? [entry({ id: "t", title: "Heard" })] : []));
     fake.onRpc("get_player_lore_passages", (args) => (ok(args) ? [passage({ id: "p1" })] : []));
   }
 
-  it("a DM previewing a member reads what that member was told, in both reads", async () => {
-    const app = useAppUiStore();
-    app.dmPreviewMode = true;
-    app.dmPreviewPartyMemberId = "pm-9";
+  it("a DM playing a member reads what that member was told, in both reads", async () => {
+    const app = useTableUiStore();
+    app.enterTablePlay("pm-9");
     answerFor("pm-9");
     const q = run();
     await flushPromises();

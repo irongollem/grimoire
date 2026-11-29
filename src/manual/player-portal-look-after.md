@@ -49,5 +49,4 @@ Your **Hearth** shows who looked after your character and in which session, with
 
 ## Related
 
-- [Previewing as a Player](#previewing-as-a-player): seeing the portal as a character, without a hand-over.
 - [Running a Session](#running-a-session): starting, ending and continuing the session a hand-over lasts for.

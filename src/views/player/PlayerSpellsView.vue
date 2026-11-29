@@ -572,7 +572,7 @@ watch(casterType, () => {
 // Filter state lives in a domain UI store so it survives navigation within a session.
 const search = refDebounced(computed(() => playerUi.playerSpellsSearch), 400);
 
-// When the previewed character changes, reset everything. The class filter goes
+// When the played character changes, reset everything. The class filter goes
 // to "" so the watcher below picks the new character's primary class once its
 // rows are in; seeding it here would read a class that has not loaded yet.
 watch(resolvedMemberId, () => {

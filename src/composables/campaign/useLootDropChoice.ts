@@ -1,6 +1,6 @@
 import { computed, ref } from "vue";
 import { useAuthStore } from "@/stores/auth";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { useIsRuleEnabled } from "@/composables/rules/useOptionalRules";
 import { useCampaignMessages } from "@/composables/campaign/useCampaignMessages";
 import type { LootDropChoice } from "@/types/chat.types";
@@ -34,14 +34,14 @@ export function useLootDropChoice() {
 }
 
 /**
- * Whether a drop from this client must first ask the DM. A DM previewing the player
+ * Whether a drop from this client must first ask the DM. A DM playing the player
  * view is playing a player: asking them would hand out loot they cannot hand out.
  */
 export function useLootDropPolicy() {
   const auth = useAuthStore();
-  const appUi = useAppUiStore();
+  const tableUi = useTableUiStore();
   const ruleOn = useIsRuleEnabled("need_or_greed");
-  const asks = computed(() => auth.isDM && !appUi.dmPreviewMode && ruleOn.value);
+  const asks = computed(() => auth.isDM && !tableUi.playingAs && ruleOn.value);
   return { asks };
 }
 

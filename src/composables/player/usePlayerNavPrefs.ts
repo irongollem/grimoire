@@ -5,7 +5,7 @@ import { ALL_PLAYER_NAV, playerNavItemOffered, type PlayerNavItem } from "@/lib/
 import { useOptionalRules, isRuleEffectivelyEnabled } from "@/composables/rules/useOptionalRules";
 import { useGameSystem } from "@/composables/rules/useGameSystem";
 import { useAuthStore } from "@/stores/auth";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 
 const NAV_ORDER_KEY = "grimoire_nav_order_v2";
 // Pre-#977 key: stored `to` paths, where "/play" meant the character sheet.
@@ -82,13 +82,13 @@ export function usePlayerNavPrefs() {
   const { data: campaignRules } = useOptionalRules();
   const { offers } = useGameSystem();
   const auth = useAuthStore();
-  const appUi = useAppUiStore();
+  const tableUi = useTableUiStore();
 
   const visibleNav = computed(() => {
     // No campaign membership (#729): every campaign-scoped tab would only
     // bounce off the router guard back to the pool, so show the pool alone.
-    // DM preview keeps the full nav — the preview *is* a membership's view.
-    if (!auth.isPlayer && !appUi.dmPreviewMode) {
+    // playing a character keeps the full nav — the preview *is* a membership's view.
+    if (!auth.isPlayer && !tableUi.playingAs) {
       return sortedNav.value.filter((item) => item.standalone);
     }
     return sortedNav.value.filter(

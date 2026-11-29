@@ -31,7 +31,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
 import { useToast } from "@/composables/useToast";
 import { useTableDisclosure } from "@/composables/table/useTableDisclosure";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import TableView from "./TableView.vue";
 
 const enc = new TextEncoder();
@@ -229,11 +229,11 @@ describe("TableView: leaving", () => {
   it("goes back to being the Dungeon Master when the table is left", async () => {
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ error: "x" }), { status: 503, headers: { "content-type": "application/json" } }));
     const { wrapper } = await mountTable("/play/table/new?character=m1");
-    expect(useAppUiStore().tablePlay?.memberId).toBe("m1");
+    expect(useTableUiStore().tablePlay?.memberId).toBe("m1");
     await leaveButton(wrapper).trigger("click");
     await flushPromises();
-    expect(useAppUiStore().tablePlay).toBeNull();
-    expect(useAppUiStore().dmPreviewMode).toBe(false);
+    expect(useTableUiStore().tablePlay).toBeNull();
+    expect(useTableUiStore().playingAs).toBe(false);
   });
 
   it("calls no leave for a sitting whose opening was refused, since no conversation exists to leave", async () => {
@@ -605,7 +605,7 @@ describe("TableView: the story turns into a fight", () => {
     expect(wrapper.get('[data-testid="solo-fight-stage"]').attributes("data-encounter")).toBe("e1");
     expect(router.currentRoute.value.path).toBe("/play/table/s1");
     // Still played as the character: the lens stays on through the fight.
-    expect(useAppUiStore().tablePlay).not.toBeNull();
+    expect(useTableUiStore().tablePlay).not.toBeNull();
   });
 
   // Bug caught: a fight of another campaign named on this table because the read went by id alone.

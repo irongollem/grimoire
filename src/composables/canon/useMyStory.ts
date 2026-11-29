@@ -9,7 +9,7 @@ import { usePlayerCanon, type PlayerBackstory, type PlayerLorePassage } from "@/
 import { useParty } from "@/composables/party/useParty";
 import { useCampaignStore } from "@/stores/campaign";
 import { useAuthStore } from "@/stores/auth";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import type { PartyMember } from "@/types/party.types";
 
 /**
@@ -17,8 +17,8 @@ import type { PartyMember } from "@/types/party.types";
  */
 export function useMyMemberId() {
   const auth = useAuthStore();
-  const appUi = useAppUiStore();
-  return computed(() => (appUi.dmPreviewMode ? appUi.dmPreviewPartyMemberId : auth.linkedPartyMemberId));
+  const tableUi = useTableUiStore();
+  return computed(() => (tableUi.playingAsMemberId ?? auth.linkedPartyMemberId));
 }
 
 /** What a DM's edit left on a passage the player wrote (#1279 item 30). */
@@ -42,7 +42,7 @@ export function withDmEdits(passages: readonly PlayerLorePassage[], edits: Reado
  */
 export function useMyStory() {
   const campaign = useCampaignStore();
-  const appUi = useAppUiStore();
+  const tableUi = useTableUiStore();
   const qc = useQueryClient();
   const memberId = useMyMemberId();
   const { world, isLoading, error } = usePlayerCanon();
@@ -65,14 +65,14 @@ export function useMyStory() {
       if (error) throw error;
       return new Map((data as (PassageDmEdit & { id: string })[]).map((r) => [r.id, r] as const));
     },
-    enabled: () => !!campaign.activeCampaignId && !appUi.dmPreviewMode,
+    enabled: () => !!campaign.activeCampaignId && !tableUi.playingAs,
   });
   const backstory = computed<PlayerBackstory | null>(() => {
     const found = world.value?.backstories.find((b) => b.memberId === memberId.value);
     return found ? { ...found, passages: withDmEdits(found.passages, edits.data.value ?? new Map()) } : null;
   });
   /** A DM looking through a player's eyes reads, never writes: what they wrote would not be the player's. */
-  const readOnly = computed(() => appUi.dmPreviewMode);
+  const readOnly = computed(() => tableUi.playingAs);
 
   const refresh = () => qc.invalidateQueries({ queryKey: [CANON_KEY] });
 

@@ -29,7 +29,7 @@ vi.mock("@edge-shared/edgeError.ts", () => ({ edgeErrorMessage: async (e: Error)
 
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import TableStartView from "./TableStartView.vue";
 
 const member = (id: string, name: string) => ({ id, campaign_id: "c1", name, class: "Rogue", level: 3 });
@@ -113,7 +113,7 @@ describe("TableStartView", () => {
     expect(router.currentRoute.value.path).toBe("/play/table/new");
     expect(router.currentRoute.value.query).toEqual({ character: "m2" });
     // Bug caught: sitting down while still on the Dungeon Master's side of the app.
-    expect(useAppUiStore().tablePlay).toEqual({ memberId: "m2", sessionId: null });
+    expect(useTableUiStore().tablePlay).toEqual({ memberId: "m2", sessionId: null });
   });
 
   describe("deleting a sitting", () => {
@@ -213,7 +213,7 @@ describe("TableStartView: picking the story up", () => {
     fake.seed("agent_sessions", [sitting("going", { updated_at: new Date(Date.now() - 60_000).toISOString() })]);
     const { router } = await mountView();
     expect(router.currentRoute.value.path).toBe("/play/table/going");
-    expect(useAppUiStore().tablePlay).toEqual({ memberId: "m1", sessionId: "going" });
+    expect(useTableUiStore().tablePlay).toEqual({ memberId: "m1", sessionId: "going" });
   });
 
   // Bug caught: asking who you play and where again after leaving, as if the story started over.
@@ -232,10 +232,10 @@ describe("TableStartView: picking the story up", () => {
 
   // Bug caught: coming back to the Dungeon Master's side after leaving and still wearing the character's lens.
   it("takes the played character's lens off on the Dungeon Master's side of the door", async () => {
-    useAppUiStore().enterTablePlay("m1", "left");
+    useTableUiStore().enterTablePlay("m1", "left");
     fake.seed("agent_sessions", [sitting("left", { left_at: "2026-11-10T11:00:00Z" })]);
     await mountView();
-    expect(useAppUiStore().tablePlay).toBeNull();
+    expect(useTableUiStore().tablePlay).toBeNull();
   });
 
   // Bug caught: no way to play someone else once a first sitting exists.
