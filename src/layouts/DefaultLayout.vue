@@ -34,7 +34,7 @@
         <div v-if="returnTo" class="border-b border-border bg-card px-3 py-2">
           <AppButton :to="returnTo" label="Back to quest beat" size="sm" variant="subtle" />
         </div>
-        <AnnouncementBanner />
+        <AnnouncementBanner audience="dm" />
         <DmCampaignGate>
           <slot />
         </DmCampaignGate>

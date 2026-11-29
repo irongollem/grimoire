@@ -260,6 +260,7 @@
              while a slow route chunk downloads, so a cancelled navigation
              finds its scroll and form state intact. Outside the padded
              wrapper because RouteSkeleton brings its own page padding. -->
+        <AnnouncementBanner audience="player" />
         <RouteSkeleton v-if="navigationPending" />
         <div
           v-show="!navigationPending"
@@ -379,6 +380,7 @@
 <script setup lang="ts">
 import MemorialTolling from "@/components/memorials/MemorialTolling.vue";
 import NoticeBoardPresenter from "@/components/player/noticeBoard/NoticeBoardPresenter.vue";
+import AnnouncementBanner from "@/components/announcements/AnnouncementBanner.vue";
 import BrandLogo from "@/components/brand/BrandLogo.vue";
 import { ref, computed, watch, defineAsyncComponent, useTemplateRef } from "vue";
 import { useRoute, useRouter } from "vue-router";

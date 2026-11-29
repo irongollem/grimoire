@@ -2,17 +2,17 @@ import { computed } from "vue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
 import { useAuthStore } from "@/stores/auth";
-import { ANNOUNCEMENTS, pendingAnnouncements } from "@/lib/announcements";
+import { ANNOUNCEMENTS, pendingAnnouncements, type AnnouncementAudience } from "@/lib/announcements";
 
 const QUERY_KEY = ["announcement-dismissals"] as const;
 const UNIQUE_VIOLATION = "23505";
 
 /**
- * The next announcement this account has not dismissed (or null), and
+ * The next announcement for this shell that this account has not dismissed (or null), and
  * `dismiss` to put it away for good. Dismissals are per account, stored in
  * `announcement_dismissals`.
  */
-export function useAnnouncements() {
+export function useAnnouncements(audience: AnnouncementAudience) {
   const auth = useAuthStore();
   const userId = computed(() => auth.user?.id ?? null);
   const queryClient = useQueryClient();
@@ -22,7 +22,7 @@ export function useAnnouncements() {
   // before the account existed is never shown, so an empty candidate set means
   // the dismissals table has nothing to say and is not read.
   const hasCandidate = computed(
-    () => pendingAnnouncements(ANNOUNCEMENTS, new Set<string>(), auth.user?.created_at).length > 0,
+    () => pendingAnnouncements(ANNOUNCEMENTS, audience, new Set<string>(), auth.user?.created_at).length > 0,
   );
 
   const query = useQuery({
@@ -46,6 +46,7 @@ export function useAnnouncements() {
     if (!query.isSuccess.value) return null;
     const pending = pendingAnnouncements(
       ANNOUNCEMENTS,
+      audience,
       new Set(query.data.value ?? []),
       auth.user?.created_at,
     );
