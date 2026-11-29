@@ -1085,7 +1085,8 @@ const CREATE_STEPS: Record<CreateStepName, CreateStep> = {
 
 async function create(ctx: ToolContext, args: Record<string, unknown>) {
   const def = resolveDef(args.type);
-  const fields = validateFields(def, args.fields, { partial: false });
+  const validated = validateFields(def, args.fields, { partial: false });
+  const fields = def.prepareWrite ? await def.prepareWrite(ctx, validated, null) : validated;
   const step = def.createStep ? CREATE_STEPS[def.createStep] : undefined;
   const prepared = step ? await step.prepare(ctx, fields) : undefined;
   // Force ownership to the authenticated caller; never trust a client-supplied id/user_id.
@@ -1115,7 +1116,8 @@ async function update(ctx: ToolContext, args: Record<string, unknown>) {
   const def = resolveDef(args.type);
   const id = String(args.id ?? "").trim();
   if (!id) throw new Error("`id` is required.");
-  const fields = validateFields(def, args.fields, { partial: true });
+  const validated = validateFields(def, args.fields, { partial: true });
+  const fields = def.prepareWrite ? await def.prepareWrite(ctx, validated, { id }) : validated;
   // RLS scopes the update to the caller's own rows; no match → not found / no access.
   const { data, error } = await ctx.supabase.from(def.table).update(fields).eq("id", id).select("*").maybeSingle();
   if (error) throw await writeError(ctx, error, def);

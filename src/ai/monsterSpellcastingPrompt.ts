@@ -3,7 +3,7 @@
  * `spellcasting` key in its stat block, so a caster's spells came back as prose under special abilities and the
  * editor's Spellcasting section stayed empty. This is appended to the stored prompt by the `generate-entity-text`
  * function, so the stored row needs no migration to teach it. The model names spells; it is never asked for ids
- * (it invents them), and the client resolves the names against the spell index (`monsterSpellcasting.ts`).
+ * (it invents them), and the client resolves the names against the spell index (`src/rules/statBlock/spellcastingByName.ts`).
  * No imports: an edge function reads this file.
  */
 export const MONSTER_SPELLCASTING_PROMPT = `

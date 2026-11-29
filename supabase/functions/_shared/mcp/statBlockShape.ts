@@ -96,8 +96,37 @@ function structuredProblem(s: unknown): string | null {
   return null;
 }
 
+const SPELLCASTING_ABILITIES = ["INT", "WIS", "CHA"];
+
+/**
+ * Structural check of `spellcasting`; null when it conforms. An entry names its spells (`spells`, as an agent knows
+ * them) and/or carries the ids a `get` returned (`spell_ids`); the server resolves the names on write.
+ */
+function spellcastingProblem(sc: unknown): string | null {
+  if (!isRecord(sc)) return `spellcasting must be an object, not ${kindOf(sc)}.`;
+  if (!Array.isArray(sc.entries)) return `spellcasting.entries must be an array of {frequency, spells}, not ${kindOf(sc.entries)}.`;
+  if ("ability" in sc && (typeof sc.ability !== "string" || !SPELLCASTING_ABILITIES.includes(sc.ability))) {
+    return `spellcasting.ability must be one of: ${SPELLCASTING_ABILITIES.join(", ")}.`;
+  }
+  for (const key of ["save_dc", "attack_bonus"]) {
+    if (key in sc && (typeof sc[key] !== "number" || !Number.isFinite(sc[key]))) {
+      return `spellcasting.${key} must be a number, not ${kindOf(sc[key])}.`;
+    }
+  }
+  for (const [i, e] of sc.entries.entries()) {
+    const at = `spellcasting.entries[${i}]`;
+    if (!isRecord(e)) return `${at} must be {frequency, spells}.`;
+    if (typeof e.frequency !== "string") return `${at}.frequency must be a string like "at will" or "3/day each".`;
+    if (!("spells" in e) && !("spell_ids" in e)) return `${at} needs spells (an array of spell names).`;
+    if ("spells" in e && !isStringArray(e.spells)) return `${at}.spells must be an array of spell names.`;
+    if ("spell_ids" in e && !isStringArray(e.spell_ids)) return `${at}.spell_ids must be an array of strings.`;
+  }
+  return null;
+}
+
 function kindOf(v: unknown): string {
   if (v === null) return "null";
+  if (v === undefined) return "missing";
   if (Array.isArray(v)) return "an array";
   return typeof v === "object" ? "an object" : `a ${typeof v}`;
 }
@@ -151,6 +180,10 @@ export function monsterStatBlockProblem(sb: object): string | null {
   }
   if ("defenses" in block) {
     const problem = defensesProblem(block.defenses);
+    if (problem) return problem;
+  }
+  if ("spellcasting" in block) {
+    const problem = spellcastingProblem(block.spellcasting);
     if (problem) return problem;
   }
   return null;

@@ -1,5 +1,11 @@
-import type { SpellcastingAbility, SpellcastingBlock, SpellcastingEntry } from "@/types/npc.types";
-import type { SpellIndexEntry } from "@/types/spell.types";
+import type { SpellcastingAbility, SpellcastingBlock, SpellcastingEntry } from "../../types/npc.types.ts";
+
+/** What the resolver needs of a spell row; the client's `SpellIndexEntry` satisfies it structurally. */
+export interface SpellNameIndexEntry {
+  id: string;
+  name: string;
+  is_shared: boolean;
+}
 
 export interface UnmatchedSpells {
   frequency: string;
@@ -32,8 +38,8 @@ function finiteNumber(value: unknown): number | undefined {
   return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
 
-function buildLookup(index: readonly SpellIndexEntry[]): Map<string, string> {
-  const byName = new Map<string, SpellIndexEntry>();
+function buildLookup(index: readonly SpellNameIndexEntry[]): Map<string, string> {
+  const byName = new Map<string, SpellNameIndexEntry>();
   for (const spell of index) {
     const key = normaliseSpellName(spell.name);
     if (key === "") continue;
@@ -49,7 +55,11 @@ function buildLookup(index: readonly SpellIndexEntry[]): Map<string, string> {
  * block yields `undefined`. Names that match nothing in the index are returned in `unmatched`, grouped by frequency,
  * never dropped silently.
  */
-export function resolveAiSpellcasting(ai: unknown, index: readonly SpellIndexEntry[]): ResolvedSpellcasting {
+export function resolveAiSpellcasting(
+  ai: unknown,
+  index: readonly SpellNameIndexEntry[],
+  options: { keepStoredIds?: boolean } = {},
+): ResolvedSpellcasting {
   if (!isRecord(ai) || !Array.isArray(ai.entries)) return { spellcasting: undefined, unmatched: [] };
 
   const lookup = buildLookup(index);
@@ -57,11 +67,20 @@ export function resolveAiSpellcasting(ai: unknown, index: readonly SpellIndexEnt
   const unmatched: UnmatchedSpells[] = [];
 
   for (const raw of ai.entries) {
-    if (!isRecord(raw) || typeof raw.frequency !== "string" || !Array.isArray(raw.spells)) continue;
+    if (!isRecord(raw) || typeof raw.frequency !== "string") continue;
+    // `spell_ids` is the stored form a `get` returned. A writer that may send it back (the MCP) opts in; the AI
+    // generator does not, because a model invents ids.
+    const hasStored = options.keepStoredIds === true && Array.isArray(raw.spell_ids);
+    if (!Array.isArray(raw.spells) && !hasStored) continue;
+    const stored: unknown[] = hasStored ? (raw.spell_ids as unknown[]) : [];
+    const names: unknown[] = Array.isArray(raw.spells) ? raw.spells : [];
     const frequency = raw.frequency.trim();
     const ids: string[] = [];
     const missed: string[] = [];
-    for (const name of raw.spells) {
+    for (const id of stored) {
+      if (typeof id === "string" && id !== "" && !ids.includes(id)) ids.push(id);
+    }
+    for (const name of names) {
       if (typeof name !== "string" || name.trim() === "") continue;
       const id = lookup.get(normaliseSpellName(name));
       if (id === undefined) missed.push(name.trim());

@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { resolveAiSpellcasting, unmatchedSpellsAbility } from "./monsterSpellcasting";
-import type { SpellIndexEntry } from "@/types/spell.types";
+import { resolveAiSpellcasting, unmatchedSpellsAbility, type SpellNameIndexEntry } from "./spellcastingByName.ts";
 
-function spell(id: string, name: string, is_shared = true): SpellIndexEntry {
-  return { id, name, level: 1, school: "evocation", concentration: false, source: null, classes: [], is_shared, campaign_id: null };
+function spell(id: string, name: string, is_shared = true): SpellNameIndexEntry {
+  return { id, name, is_shared };
 }
 
 const INDEX = [spell("lib-fireball", "Fireball"), spell("lib-mh", "Mage Hand"), spell("lib-hv", "Hunter's Mark")];
@@ -85,6 +84,31 @@ describe("resolveAiSpellcasting", () => {
     );
     expect(r.spellcasting).toEqual({ entries: [{ frequency: "at will", spell_ids: ["lib-fireball"] }] });
     expect(r.unmatched).toEqual([]);
+  });
+});
+
+describe("resolveAiSpellcasting with keepStoredIds", () => {
+  const keep = { keepStoredIds: true };
+
+  // Bug caught: a `get`'s spell_ids sent back on an update were dropped, wiping the Spellcasting section.
+  it("keeps stored ids and merges them with resolved names in the same entry, without duplicates", () => {
+    const r = resolveAiSpellcasting(
+      block([{ frequency: "at will", spell_ids: ["own-1", "lib-mh"], spells: ["Mage Hand", "Fireball"] }]),
+      INDEX,
+      keep,
+    );
+    expect(r.spellcasting?.entries).toEqual([{ frequency: "at will", spell_ids: ["own-1", "lib-mh", "lib-fireball"] }]);
+  });
+
+  it("keeps an entry that has only stored ids", () => {
+    const r = resolveAiSpellcasting(block([{ frequency: "1/day", spell_ids: ["x"] }]), INDEX, keep);
+    expect(r.spellcasting?.entries).toEqual([{ frequency: "1/day", spell_ids: ["x"] }]);
+  });
+
+  // Bug caught: a model-invented spell_ids reaching the stored block through the AI generator.
+  it("ignores spell_ids unless the writer opted in", () => {
+    const r = resolveAiSpellcasting(block([{ frequency: "1/day", spell_ids: ["invented"], spells: ["Fireball"] }]), INDEX);
+    expect(r.spellcasting?.entries).toEqual([{ frequency: "1/day", spell_ids: ["lib-fireball"] }]);
   });
 });
 
