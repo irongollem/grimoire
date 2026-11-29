@@ -6,7 +6,7 @@ import type { SheetClassInput } from "@/rules/sheetClassData";
 import CharacterSheetRenderer from "@/components/character-sheet/CharacterSheetRenderer.vue";
 import IllustratedSheetDocument from "@/components/character-sheet/illustrated/IllustratedSheetDocument.vue";
 import { PAGE_PX as ILLUSTRATED_PAGE_PX, type IllustratedTheme, type SheetPageSize, type SheetTheme } from "@/components/character-sheet/illustrated/sheetTypes";
-import { fetchBackstoryOpening } from "@/composables/party/usePartyMemberBackstory";
+import { fetchBackstoryOpening } from "@/lib/party/backstoryOpening";
 import { chunksArrived } from "@/lib/staleChunkRecovery";
 
 /** Two distinct export styles: the CSS-themed "clean" sheets, and the fully

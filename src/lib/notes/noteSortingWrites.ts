@@ -1,7 +1,7 @@
 import { getCurrentUser, supabase } from "@/lib/supabase";
 import { createCanonPassage } from "@/lib/canon/canonPassageWrites";
 import { queueCanonEmbedding } from "@/lib/canon/queueCanonEmbedding";
-import { fetchBackstoryOpening, saveBackstoryOpening } from "@/composables/party/usePartyMemberBackstory";
+import { fetchBackstoryOpening, saveBackstoryOpening } from "@/lib/party/backstoryOpening";
 import { appendTiptapDoc } from "@/lib/notes/appendTiptap";
 import type { NoteWas } from "@/lib/notes/noteSorting";
 import type { EntityNote } from "@/types/faction.types";
