@@ -138,7 +138,6 @@ function puzzle(over: Partial<PuzzleRoom> = {}): PuzzleRoom {
     tags: [],
     notes: null,
     campaign_id: null,
-    is_shared: false,
     player_visible_to: [],
     shared_hints: [],
     read_aloud: null,

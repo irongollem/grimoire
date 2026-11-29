@@ -14,7 +14,7 @@
     </div>
 
     <div
-      v-else-if="!puzzle || !puzzle.is_shared"
+      v-else-if="!puzzle"
       class="text-center py-16 space-y-3"
     >
       <IconPuzzle class="h-10 w-10 text-muted-foreground/30 mx-auto" />

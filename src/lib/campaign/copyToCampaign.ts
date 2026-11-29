@@ -447,11 +447,7 @@ export function buildCopyPlan(
       // SOURCE campaign's party members, who are not members of the target
       // campaign at all — there is nothing here for the DM to be told they
       // lost, so it is cleared silently and never appears in `dropped`.
-      // is_shared follows it to stay in lockstep, per the column's own
-      // docstring in src/types/puzzle.types.ts: "shared ⇔ the audience is
-      // non-empty."
       payload.player_visible_to = [];
-      payload.is_shared = false;
       break;
     }
     case "loot_tables": {

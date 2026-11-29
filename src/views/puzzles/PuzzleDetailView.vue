@@ -503,7 +503,7 @@ watch(puzzle, (p) => {
 //
 // The audience and the "share this at all" toggle used to live here, in a
 // `shareState` object mirrored back to the row. Both are now the reveal control
-// in the header, which owns `player_visible_to`, `is_shared` and `campaign_id`
+// in the header, which owns `player_visible_to` and `campaign_id`
 // together — one writer, so they cannot drift apart. What is left is the prose
 // and the hint ladder, which the page still edits in place.
 
@@ -626,18 +626,17 @@ async function save() {
       campaign_id:         form.campaign_id,
       // Widening a shared puzzle back to "all campaigns" un-shares it. Sharing
       // is a promise to one campaign's players, and get_player_visible_puzzles
-      // finds a puzzle by its campaign_id — so a null campaign with is_shared
+      // finds a puzzle by its campaign_id — so a null campaign with an audience
       // still set is a puzzle the DM believes is on the table and no player can
       // see. Narrowing the state beats leaving that lie in the row.
       ...(form.campaign_id === null
-        ? { is_shared: false, shared_hints: [], player_visible_to: [] }
+        ? { shared_hints: [], player_visible_to: [] }
         : {}),
     };
     if (isNew.value) {
       await createMutation.mutateAsync({
         ...payload,
         notes: null,
-        is_shared: false,
         shared_hints: [],
         player_visible_to: [],
         read_aloud: null,
