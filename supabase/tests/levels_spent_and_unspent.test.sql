@@ -1,4 +1,4 @@
--- #1291 wave 2: a character's level is its class rows plus its unspent levels (20261129133358).
+-- #1291 wave 2: a character's level is its class rows plus its unspent levels (20261129222823).
 --
 --   public.level(pm)   the class rows' levels plus party_members.unspent_levels; nothing stores the sum
 --   apply_level_up     spends an unspent level if the character holds one (its level stays), else adds one;
