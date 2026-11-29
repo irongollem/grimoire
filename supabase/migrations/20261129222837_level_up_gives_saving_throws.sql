@@ -4,7 +4,7 @@
 -- levelling up got none, because nothing in the level-up path wrote them. Creation now spends level 1 through the
 -- level-up path too, so the level that opens the first class adds the class's saving throws the character lacks, and
 -- records exactly those on that level (`level_choices[n].saves`) so a de-level takes them back
--- (20261129162517 lets apply_de_level write the column).
+-- (20261129222835 lets apply_de_level write the column).
 --
 -- One Fact, One Place: no table or column. `apply_level_up` is restated whole from 20261129133358 (as amended by the
 -- #1308 review: the cap is judged on the total after the pass) with the one change: its member update accepts
