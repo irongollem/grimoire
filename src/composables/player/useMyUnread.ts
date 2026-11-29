@@ -8,7 +8,7 @@ import { useCampaignStore } from "@/stores/campaign";
 /** Every cached unread set, whoever's it is: marking a thing read edits these in place. The `reveals` root rings (SIGNAL_KEYS), so a reveal or an unshare refreshes it without a poll. */
 export const MY_UNREAD_KEY = [REVEALS_KEY, "unread"] as const;
 
-export type UnreadKind = "npc" | "location" | "handout" | "note" | "puzzle" | "quest";
+export type UnreadKind = "npc" | "location" | "handout" | "note" | "puzzle" | "quest" | "notice_board";
 
 export interface UnreadRow {
   kind: UnreadKind;
@@ -17,12 +17,12 @@ export interface UnreadRow {
   revealed_at: string;
   /** When they last read it, before that reveal; null when never. */
   read_at: string | null;
-  /** The thing's title (a handout, note, puzzle or quest); null for people and places, whose names are not read on every page. */
+  /** The thing's title (a handout, note, puzzle, quest or board); null for people and places, whose names are not read on every page. */
   title: string | null;
 }
 
 /**
- * The people, places, handouts, notes, puzzles and quests revealed to the caller's character that they have not read since
+ * The people, places, handouts, notes, puzzles, quests and notice boards revealed to the caller's character that they have not read since
  * (`get_my_unread`). One request; the server judges it (reveal against the caller's own read marker, still shared,
  * not inherited), so the nav dots, the cards and the Hearth all read the same set. Empty for a DM, who previews a
  * member by passing its id.

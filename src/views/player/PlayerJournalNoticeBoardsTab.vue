@@ -5,7 +5,7 @@
     <p class="font-fell text-muted-foreground italic">No notice boards yet. When your DM puts one up, it will appear here.</p>
   </div>
   <div v-else class="grid grid-cols-1 gap-3 md:grid-cols-2">
-    <PlayerNoticeBoardPreview v-for="b in boards" :key="b.id" :board="b" :is-new="isNew(b.id, b.updated_at)" />
+    <PlayerNoticeBoardPreview v-for="b in boards" :key="b.id" :board="b" :is-new="isNew(b.id)" />
   </div>
 </template>
 
@@ -22,6 +22,6 @@ import type { PlayerNoticeBoard } from "@/types/noticeBoard.types";
 defineProps<{
   isLoading: boolean;
   boards: PlayerNoticeBoard[];
-  isNew: (id: string, updatedAt: string) => boolean;
+  isNew: (id: string) => boolean;
 }>();
 </script>

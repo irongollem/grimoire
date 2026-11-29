@@ -193,8 +193,9 @@ const SYNC_TABLE_OVERRIDES: Readonly<Record<string, readonly string[]>> = {
   npc_inventory: ["npc-inventory", CONNECTIONS_KEY],
   // The DM's editor and the players' view read the same two tables; a player
   // taking a pin also rings it, which is how the DM watches a notice come down.
-  notice_boards: [NOTICE_BOARDS_KEY, PLAYER_NOTICE_BOARDS_KEY],
-  notice_board_pins: [NOTICE_BOARDS_KEY, PLAYER_NOTICE_BOARDS_KEY],
+  // REVEALS_KEY: revealing or hiding a board, or a notice going up or coming down, moves it in or out of the unread set.
+  notice_boards: [NOTICE_BOARDS_KEY, PLAYER_NOTICE_BOARDS_KEY, REVEALS_KEY],
+  notice_board_pins: [NOTICE_BOARDS_KEY, PLAYER_NOTICE_BOARDS_KEY, REVEALS_KEY],
   // A role change (#590) moves a campaign between a DM's list and a player's,
   // so the other account's switcher and DM gate re-read the role-scoped lists.
   campaign_members: ["campaign-members", "campaigns", "my-memberships", PLAYER_SONGS_KEY],

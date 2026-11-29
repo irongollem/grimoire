@@ -2,7 +2,6 @@ import { computed } from "vue";
 import type { RouteLocationRaw } from "vue-router";
 import { useMyUnread, unreadIdsOf, type UnreadRow } from "@/composables/player/useMyUnread";
 import { useReadMarkers } from "@/composables/player/useReadItems";
-import { usePlayerNoticeBoards } from "@/composables/noticeBoards/usePlayerNoticeBoards";
 import { usePlayerVisibleNotes } from "@/composables/notes/useNotes";
 import { usePlayerCanon } from "@/composables/canon/usePlayerCanon";
 import { useMyMemberId } from "@/composables/canon/useMyStory";
@@ -72,6 +71,8 @@ export function collectUnreadItems(src: UnreadSources): UnreadItem[] {
           return [{ kind: "quest", id: d.entity_id, title: d.title ?? "A quest", updatedAt: d.revealed_at, to: { name: "play-quest-detail", params: { id: d.entity_id } } }];
         case "puzzle":
           return [{ kind: "puzzle", id: d.entity_id, title: d.title ?? "A puzzle", updatedAt: d.revealed_at, to: { name: "play-journal", query: { tab: "puzzles" } } }];
+        case "notice_board":
+          return []; // a board lights its Journal tab and its cards; the Hearth lists no board
         case "note": {
           const session = sessionOfNote.get(d.entity_id);
           if (session === undefined) return [];
@@ -92,7 +93,6 @@ export function collectUnreadItems(src: UnreadSources): UnreadItem[] {
  */
 export function usePlayerUnread() {
   const { data: allNotes } = usePlayerVisibleNotes();
-  const { data: noticeBoards } = usePlayerNoticeBoards();
   // Lore the player can read, dated by when it last grew for them (a new passage relights it, like a DM edit).
   const { world } = usePlayerCanon();
   const lore = computed(() => (world.value?.lore ?? []).map((l) => ({ id: l.entry.id, title: l.entry.title, updated_at: l.latestAt })));
@@ -104,7 +104,7 @@ export function usePlayerUnread() {
     ),
   );
   // One request for all the types (#999); they used to be four.
-  const { isNew: isNewOfType } = useReadMarkers(["notice_board", "canon_lore", "canon_backstory", "canon_told"]);
+  const { isNew: isNewOfType } = useReadMarkers(["canon_lore", "canon_backstory", "canon_told"]);
   const isLoreNew = (id: string, updatedAt?: string) => isNewOfType("canon_lore", id, updatedAt);
   const isStoryNew = (id: string, updatedAt?: string) => isNewOfType("canon_backstory", id, updatedAt);
   // A truth told to the party, or a secret revealed, is New until the World tab has shown it: the same marker and rule the tab's own dot uses (#1279 item 27).
@@ -114,7 +114,6 @@ export function usePlayerUnread() {
     return [...w.onlyMine, ...w.known, ...w.revealed].flatMap((e) => (e.revealed_at != null ? [{ id: e.id, updated_at: e.revealed_at }] : []));
   });
   const isToldNew = (id: string, updatedAt?: string) => isNewOfType("canon_told", id, updatedAt);
-  const isNoticeBoardNew = (id: string, updatedAt?: string) => isNewOfType("notice_board", id, updatedAt);
 
   // The Hearth's "Your DM asks…": an open question this player has not answered (#1212).
   const auth = useAuthStore();
@@ -135,7 +134,7 @@ export function usePlayerUnread() {
     return questions.some((q) => isWaitingOn(q, answers.filter((a) => a.question_id === q.id), userId));
   });
 
-  // One request: the people, places and handouts revealed to this character and not read since. The server judges it, so the
+  // One request: the people, places, handouts, boards and the rest revealed to this character and not read since. The server judges it, so the
   // nav, the cards and the Hearth cannot disagree, and a DM's later edit to something already shared never lights it again.
   const { data: unread } = useMyUnread();
   const newPeople = computed(() => (unread.value ?? []).some((d) => d.kind === "npc"));
@@ -151,8 +150,7 @@ export function usePlayerUnread() {
     puzzles: (unread.value ?? []).some((d) => d.kind === "puzzle"),
     handouts: newHandouts.value,
     dmNotes: newDmNotes.value,
-    // The RPC lists revealed boards only, so any new one is news for the player.
-    noticeBoards: anyUnread(noticeBoards.value, isNoticeBoardNew),
+    noticeBoards: (unread.value ?? []).some((d) => d.kind === "notice_board"),
     world: anyUnread(lore.value, isLoreNew) || newChronicle.value || anyUnread(told.value, isToldNew),
     story: anyUnread(story.value, isStoryNew),
   }));
@@ -179,5 +177,5 @@ export function usePlayerUnread() {
     }),
   );
 
-  return { sections, journal, unreadPaths, items, isNoticeBoardNew };
+  return { sections, journal, unreadPaths, items };
 }

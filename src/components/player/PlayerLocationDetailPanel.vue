@@ -63,7 +63,7 @@
     <div v-if="boardsHere.length" class="border-t border-border pt-3" data-place-boards>
       <p class="text-label text-muted-foreground mb-2">Notice board</p>
       <div class="flex flex-col gap-2">
-        <PlayerNoticeBoardPreview v-for="b in boardsHere" :key="b.id" :board="b" :is-new="isNoticeBoardNew(b.id, b.updated_at)" />
+        <PlayerNoticeBoardPreview v-for="b in boardsHere" :key="b.id" :board="b" :is-new="isNoticeBoardNew(b.id)" />
       </div>
     </div>
 
@@ -121,7 +121,7 @@ import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
 import PlayerStoreWares from "@/components/locations/place/PlayerStoreWares.vue";
 import PlayerNoticeBoardPreview from "@/components/player/noticeBoard/PlayerNoticeBoardPreview.vue";
 import { usePlayerNoticeBoards } from "@/composables/noticeBoards/usePlayerNoticeBoards";
-import { useReadItems } from "@/composables/player/useReadItems";
+import { useIsUnread } from "@/composables/player/useMyUnread";
 import PlayerNotesWidget from "@/components/player/PlayerNotesWidget.vue";
 import PlayerConnectionsList from "@/components/player/people/PlayerConnectionsList.vue";
 import LocationMap from "@/components/locations/map/LocationMap.vue";
@@ -158,7 +158,7 @@ defineEmits<{
 }>();
 
 const { data: noticeBoards } = usePlayerNoticeBoards();
-const { isNew: isNoticeBoardNew } = useReadItems("notice_board");
+const isNoticeBoardNew = useIsUnread("notice_board");
 const boardsHere = computed(() => (noticeBoards.value ?? []).filter((b) => b.location_ids.includes(loc.id)));
 const { data: roads } = usePlayerLocationRoads();
 const { data: knownPlaces } = useSharedLocations();

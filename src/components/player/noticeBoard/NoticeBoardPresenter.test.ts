@@ -49,7 +49,7 @@ describe("NoticeBoardPresenter", () => {
     const w = mountIt();
     await w.get("[data-close]").trigger("click");
     expect(w.find("[data-modal]").exists()).toBe(false);
-    state.board = board({ presented_at: "2026-10-15T20:00:00Z", updated_at: "2026-10-15T20:05:00Z" });
+    state.board = board({ presented_at: "2026-10-15T20:00:00Z", name: "A renamed board" });
     await nextTick();
     expect(w.find("[data-modal]").exists()).toBe(false);
     state.board = board({ presented_at: "2026-10-16T19:00:00Z" });

@@ -6,7 +6,7 @@ import { useCampaignStore } from "@/stores/campaign";
 
 const KEY = "player_read_items";
 /** The kinds `get_my_unread` judges: marking one read refreshes that set. */
-const UNREAD_KINDS: readonly string[] = ["npc", "location", "handout", "note", "puzzle", "quest"];
+const UNREAD_KINDS: readonly string[] = ["npc", "location", "handout", "note", "puzzle", "quest", "notice_board"];
 // Items not updated after this date are considered pre-read for existing users,
 // preventing everything from appearing as "new" on first feature deployment.
 const FEATURE_LAUNCH = new Date("2026-05-03");
@@ -126,7 +126,7 @@ export function useMarkRead() {
         next.set(markerKey(entityType, entityId), new Date());
         return next;
       });
-      // A person, place, handout, note, puzzle or quest leaves the unread set at once; the server's answer follows on settle.
+      // A person, place, handout, note, puzzle, quest or board leaves the unread set at once; the server's answer follows on settle.
       const unreadFilters = { queryKey: MY_UNREAD_KEY };
       await qc.cancelQueries(unreadFilters);
       const prevUnread = qc.getQueriesData<UnreadRow[]>(unreadFilters);

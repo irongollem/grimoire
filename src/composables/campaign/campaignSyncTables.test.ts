@@ -144,9 +144,9 @@ describe("live sync registries", () => {
 
   it("refreshes the DM's and the players' notice boards from either table, and from a placement", () => {
     // #1064: a pin the DM moves, or one a player tears down, reaches every open
-    // board; a placement hangs a board at a place the player's panel reads.
+    // board, and rings the unread set a board dot reads; a placement hangs a board at a place the player's panel reads.
     for (const signal of ["notice_boards", "notice_board_pins"]) {
-      expect([...(SIGNAL_KEYS.get(signal) ?? [])].sort(), signal).toEqual([NOTICE_BOARDS_KEY, PLAYER_NOTICE_BOARDS_KEY].sort());
+      expect([...(SIGNAL_KEYS.get(signal) ?? [])].sort(), signal).toEqual([NOTICE_BOARDS_KEY, PLAYER_NOTICE_BOARDS_KEY, REVEALS_KEY].sort());
     }
     expect(SIGNAL_KEYS.get("location_placements")).toContain(PLAYER_NOTICE_BOARDS_KEY);
   });

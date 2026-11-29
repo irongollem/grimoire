@@ -298,7 +298,7 @@ import { useCampaignMemorials } from "@/composables/memorials/useMemorials";
 import { useNotesUiStore } from "@/stores/ui/notes";
 import { storeToRefs } from "pinia";
 import { sortEntities, type SortField } from "@/lib/noteSort";
-import { useReadItems, useMarkRead } from "@/composables/player/useReadItems";
+import { useMarkRead } from "@/composables/player/useReadItems";
 import { useMyUnread, useIsUnread, unreadIdsOf } from "@/composables/player/useMyUnread";
 import { QUEST_LOG_STATUSES, usePlayerUnread } from "@/composables/player/usePlayerUnread";
 import type { JournalCategory, PlayerJournalEntry, PlayerJournalEntryUpdate, JournalRefType } from "@/composables/notes/usePlayerJournal";
@@ -424,7 +424,7 @@ const { data: myUnread } = useMyUnread();
 const newHandoutIds = computed(() => unreadIdsOf(myUnread.value, "handout"));
 const isHandoutNew = (id: string) => newHandoutIds.value.has(id);
 const { data: handouts, isLoading: loadingHandouts } = usePlayerHandouts();
-const { isNew: isNoticeBoardNew } = useReadItems("notice_board");
+const isNoticeBoardNew = useIsUnread("notice_board");
 const { data: noticeBoards, isLoading: loadingNoticeBoards } = usePlayerNoticeBoards();
 const { mutate: markRead } = useMarkRead();
 

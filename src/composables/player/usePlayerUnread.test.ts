@@ -4,13 +4,12 @@ const state = vi.hoisted(() => ({
   quests: [] as unknown[],
   puzzles: [] as unknown[],
   notes: [] as unknown[],
-  noticeBoards: [] as unknown[],
   lore: [] as { entry: { id: string; title: string }; latestAt: string }[],
   backstories: [] as { entry: { id: string }; memberId: string; latestDmAt: string | null }[],
   told: { onlyMine: [] as { id: string; revealed_at: string | null }[], known: [] as { id: string; revealed_at: string | null }[], revealed: [] as { id: string; revealed_at: string | null }[] },
   newIds: new Set<string>(),
   readAt: new Map<string, string>(),
-  unread: [] as { kind: "npc" | "location" | "handout" | "note" | "puzzle" | "quest"; entity_id: string; revealed_at: string; read_at: string | null; title: string | null }[],
+  unread: [] as { kind: "npc" | "location" | "handout" | "note" | "puzzle" | "quest" | "notice_board"; entity_id: string; revealed_at: string; read_at: string | null; title: string | null }[],
   markerCalls: [] as (readonly string[])[],
   questions: [] as { id: string; closed_at: string | null; mode: string; exclusive: boolean }[],
   questionAnswers: [] as { question_id: string; user_id: string; option_id: string | null }[],
@@ -19,10 +18,6 @@ const state = vi.hoisted(() => ({
 vi.mock("@/composables/notes/useNotes", async () => {
   const { ref: r } = await import("vue");
   return { usePlayerVisibleNotes: () => ({ data: r(state.notes) }) };
-});
-vi.mock("@/composables/noticeBoards/usePlayerNoticeBoards", async () => {
-  const { ref: r } = await import("vue");
-  return { usePlayerNoticeBoards: () => ({ data: r(state.noticeBoards) }) };
 });
 vi.mock("@/composables/canon/usePlayerCanon", async () => {
   const { ref: r } = await import("vue");
@@ -64,7 +59,6 @@ beforeEach(() => {
   state.quests = [];
   state.puzzles = [];
   state.notes = [];
-  state.noticeBoards = [];
   state.lore = [];
   state.backstories = [];
   state.told = { onlyMine: [], known: [], revealed: [] };
@@ -88,7 +82,7 @@ describe("anyUnread", () => {
   });
 });
 
-const row = (kind: "npc" | "location" | "handout" | "note" | "puzzle" | "quest", id: string, revealed_at: string, title: string | null = null) => ({ kind, entity_id: id, revealed_at, read_at: null, title });
+const row = (kind: "npc" | "location" | "handout" | "note" | "puzzle" | "quest" | "notice_board", id: string, revealed_at: string, title: string | null = null) => ({ kind, entity_id: id, revealed_at, read_at: null, title });
 
 describe("usePlayerUnread", () => {
   it("is quiet when everything is read", () => {
@@ -105,14 +99,17 @@ describe("usePlayerUnread", () => {
     expect(unreadPaths.value).toEqual(["/play/journal"]);
   });
 
-  it("lights the Journal when a revealed notice board is new, and not when it is read", () => {
-    state.noticeBoards = [{ id: "b1", name: "The Rusty Flagon's board", updated_at: "2026-10-15" }];
-    expect(usePlayerUnread().journal.value).toBe(false);
+  // Fails if a board dot is judged from a board's own date against a marker (the old rule): a notice taken down after the
+  // player read the board would light it again though it is not in the unread set; and if a board in the set does not light.
+  it("lights the Journal for a board in the unread set only", () => {
+    expect(usePlayerUnread().sections.value.noticeBoards).toBe(false);
     state.newIds = new Set(["notice_board:b1"]);
-    const { sections, journal, isNoticeBoardNew } = usePlayerUnread();
+    state.readAt = new Map([["notice_board:b1", "2026-10-01"]]);
+    expect(usePlayerUnread().journal.value).toBe(false);
+    state.unread = [row("notice_board", "b1", "2026-10-15", "The Rusty Flagon's board")];
+    const { sections, journal } = usePlayerUnread();
     expect(sections.value.noticeBoards).toBe(true);
     expect(journal.value).toBe(true);
-    expect(isNoticeBoardNew("b1", "2026-10-15")).toBe(true);
   });
 
   // Fails if a quest dot is judged from updated_at against the marker (the old rule): a quest the DM edited after the player
@@ -258,8 +255,8 @@ describe("unread items", () => {
     ];
     state.lore = [{ entry: { id: "l1", title: "The Fall of the Bakers' Guild" }, latestAt: "2026-10-06" }];
     state.backstories = [{ entry: { id: "b1" }, memberId: "m-me", latestDmAt: "2026-10-08" }];
-    state.noticeBoards = [{ id: "b1", name: "The Rusty Flagon's board", updated_at: "2026-10-05" }];
-    state.newIds = new Set(["notice_board:b1", "canon_lore:l1", "canon_backstory:b1"]);
+    state.unread.push(row("notice_board", "nb1", "2026-10-05", "The Rusty Flagon's board"));
+    state.newIds = new Set(["canon_lore:l1", "canon_backstory:b1"]);
     const { items, sections } = usePlayerUnread();
     expect(items.value.map((i) => i.id)).toEqual(["b1", "c1", "l1", "h1", "p1", "q1", "n1"]);
     expect(items.value[0].to).toEqual({ name: "play-journal", query: { tab: "story" } });

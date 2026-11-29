@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(48);
+select plan(47);
 
 -- notice_boards (20261015234112, #1064): the DM pins notices to a board; players read a revealed board only through
 -- get_player_notice_boards, which shows a pin's face and keeps its quest and handout back until it is taken; and while
@@ -239,9 +239,7 @@ select is((select p ->> 'quest_id' from jsonb_array_elements(public.get_player_n
 select is((select p ->> 'taken_by_name' from jsonb_array_elements(public.get_player_notice_boards('10640000-0000-4000-8000-000000000010')) b,
                  jsonb_array_elements(b -> 'pins') p
             where p ->> 'id' = '10640000-0000-4000-8000-000000000080'), 'Wren', 'and who took it');
-select is((select (b ->> 'updated_at')::timestamptz from jsonb_array_elements(public.get_player_notice_boards('10640000-0000-4000-8000-000000000010')) b
-            where b ->> 'id' = '10640000-0000-4000-8000-000000000070'), '2099-01-01T00:00:00Z'::timestamptz,
-  'the board reads as changed when a notice goes up, and a draft does not move it');
+-- Whether a board is news (a notice went up, not a draft) is get_my_unread's: unread_notice_boards.test.sql.
 select is((select b -> 'pins' -> -1 ->> 'id' from jsonb_array_elements(public.get_player_notice_boards('10640000-0000-4000-8000-000000000010')) b
             where b ->> 'id' = '10640000-0000-4000-8000-000000000070'), '10640000-0000-4000-8000-000000000080',
   'the taken stub reads after every notice still up, though it was pinned first');
