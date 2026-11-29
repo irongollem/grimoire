@@ -169,9 +169,10 @@ export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPay
   // A CON increase retroactively raises max HP by the CON-mod delta × levels spent
   // (5e), not just this level's roll — otherwise the character stays permanently
   // under-HP'd after a CON increase.
+  let retroHp = 0;
   if (scoresAfter.con !== scoresBefore.con) {
     const conMod = (score: number) => Math.floor((score - 10) / 2);
-    const retroHp = (conMod(scoresAfter.con) - conMod(scoresBefore.con)) * nextLevel;
+    retroHp = (conMod(scoresAfter.con) - conMod(scoresBefore.con)) * nextLevel;
     update.max_hp = (update.max_hp as number) + retroHp;
     update.current_hp = (update.current_hp as number) + retroHp;
   }
@@ -223,7 +224,9 @@ export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPay
     class_name: memberClass,
     class_definition_id: levelDefinitionId,
     is_new_class: isAddingNewClass,
-    hp_gained: hpGain,
+    // The level's whole change to max HP, the CON retro included, so taking the level back subtracts exactly this
+    // (#1309): a de-level never recomputes it from scores that may have changed since.
+    hp_gained: hpGain + retroHp,
     // What the level was and gave, for the level history (#1306).
     record: picks.record,
     skills: levelSkills,
@@ -231,6 +234,8 @@ export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPay
   };
   if (grants.granted.tools.length > 0 || grants.granted.languages.length > 0) choiceEntry.granted_profs = grants.granted;
   if (needsSubclassChoice && subclass) choiceEntry.subclass = subclass;
+  // A variant chosen at this level (an affinity, a domain option) is taken back with it.
+  if (subclassVariant) choiceEntry.subclass_variant = subclassVariant;
   if (selectedSpellIds.size > 0) choiceEntry.spells_learned = [...selectedSpellIds];
   if (selectedCantripIds.size > 0) choiceEntry.cantrips_learned = [...selectedCantripIds];
   if (newProfsGranted.length > 0) choiceEntry.new_class_profs = newProfsGranted;
@@ -282,9 +287,12 @@ export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPay
   const invocationsTaken = Object.hasOwn(picks.record.choices, "eldritch_invocations")
     ? picks.record.choices.eldritch_invocations.added
     : [];
+  const invocationSpellIds: string[] = [];
   for (const name of invocationsTaken) {
     const inv = ELDRITCH_INVOCATIONS_MAP.get(name);
     if (!inv?.grants_spell) continue;
+    // Recorded with the level when the sheet did not already hold it, so a de-level takes back exactly what it added.
+    if (!existingSpellIds.has(inv.grants_spell)) invocationSpellIds.push(inv.grants_spell);
     const usesPerDay = inv.spell_uses_per_day ?? null;
     spellRows.push({
       spell_id: inv.grants_spell,
@@ -301,9 +309,8 @@ export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPay
   const taken = new Set(spellRows.map((r) => r.spell_id));
   const fromFeatures = featureSpellRows({ ...featureSpells, existingSpellIds: new Set([...existingSpellIds, ...taken]) });
   spellRows.push(...fromFeatures.rows);
-  if (fromFeatures.spellIds.length > 0) {
-    choiceEntry.feature_spells = fromFeatures.spellIds;
-  }
+  const levelFeatureSpells = [...invocationSpellIds, ...fromFeatures.spellIds];
+  if (levelFeatureSpells.length > 0) choiceEntry.feature_spells = levelFeatureSpells;
 
   return { memberUpdate: update, classOp, spellRows };
 }

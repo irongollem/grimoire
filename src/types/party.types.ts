@@ -77,16 +77,22 @@ export interface LevelChoiceEntry {
   /** The class definition the level was taken in; a de-level finds the class row by it. */
   class_definition_id: string;
   is_new_class: boolean;
+  /**
+   * The level's whole change to max HP: the roll plus what a CON increase added to every earlier level. Entries written
+   * before #1309 hold the roll alone, and a de-level subtracts only what is recorded.
+   */
   hp_gained: number;
   /** Name of the subclass taken at this level, so a de-level clears it. */
   subclass?: string;
+  /** The subclass variant chosen at this level (an affinity, a domain option), so a de-level clears it. */
+  subclass_variant?: string;
   spells_learned?: string[];
   cantrips_learned?: string[];
   /** Tool proficiencies a new class gave, taken back with the class. */
   new_class_profs?: string[];
   /** Tools and languages the level's features gave outright (#994); a de-level removes exactly these. */
   granted_profs?: { tools: string[]; languages: string[] };
-  /** Spells the level's feature picks added to the sheet (#994), taken back with the level. */
+  /** Spells the level's features, feats and Eldritch Invocations added to the sheet, taken back with the level. */
   feature_spells?: string[];
   /**
    * What the level chose, exactly enough to take it back. Every level has one:

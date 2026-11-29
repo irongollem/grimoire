@@ -21,7 +21,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(71);
+select plan(74);
 
 create function pg_temp.u(p text) returns uuid language sql immutable as $$
   select ('99500000-0000-4000-8000-0000000000' || p)::uuid;
@@ -379,6 +379,18 @@ select is((select array_agg(spell_id) from pg_temp.rows_of('ea') where granted_b
   array[pg_temp.t('b4')], 'that option''s level-1 grant is in effect');
 select ok((select not always_prepared from pg_temp.rows_of('ea') where spell_id = pg_temp.t('b7')),
   'and the expanded-list pick was admitted as an ordinary pick');
+
+-- #1309: a de-level clears the subclass option the level chose, and keeps the subclass when only the option goes.
+select lives_ok(format($$
+  select public.apply_de_level(%L, '{}'::jsonb,
+    jsonb_build_object('op', 'update', 'id', (select id from public.character_classes where party_member_id = %L),
+      'levels', 1, 'clear_subclass_variant', true))
+$$, pg_temp.t('ea'), pg_temp.t('ea')), 'a de-level that clears only the subclass option runs');
+-- Bug caught: the option outlived the level that chose it.
+select is((select subclass_variant from public.character_classes where party_member_id = pg_temp.u('ea')), null,
+  'the subclass option is gone');
+select is((select subclass_name from public.character_classes where party_member_id = pg_temp.u('ea')), 'Zzs Lords',
+  'and the subclass stays');
 
 -- ── browse_spells ────────────────────────────────────────────────────────────
 

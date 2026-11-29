@@ -68,11 +68,8 @@ export function buildDeLevelPayload(input: BuildDeLevelInput): DeLevelPayload {
   const lower = revertAbilityScoreIncreases(scores, record.abilityIncreases);
   for (const ability of ABILITIES) if (lower[ability] !== scores[ability]) update[ability] = lower[ability];
 
-  // HP: reverse the base roll AND, if this level's increase touched CON, the
-  // retroactive (ΔconMod × level) that level-up added on top.
-  const conMod = (score: number) => Math.floor((score - 10) / 2);
-  const retroHp = (conMod(scores.con) - conMod(lower.con)) * level;
-  const newMaxHp = Math.max(1, member.max_hp - entry.hp_gained - retroHp);
+  // HP: take back exactly what the level recorded it added (#1309), never a value recomputed from today's scores.
+  const newMaxHp = Math.max(1, member.max_hp - entry.hp_gained);
   update.max_hp = newMaxHp;
   update.current_hp = Math.min(member.current_hp, newMaxHp);
 
@@ -161,7 +158,11 @@ export function buildDeLevelPayload(input: BuildDeLevelInput): DeLevelPayload {
         ? { op: "delete", id: classRow.id, promote_id: remaining[0].id }
         : { op: "delete", id: classRow.id };
   } else {
-    classOp = { op: "update", id: classRow.id, levels: newClassLevel, clear_subclass: !!entry.subclass };
+    classOp = {
+      op: "update", id: classRow.id, levels: newClassLevel,
+      clear_subclass: !!entry.subclass,
+      clear_subclass_variant: !!entry.subclass || !!entry.subclass_variant,
+    };
   }
 
   return { memberUpdate: update, classOp, spellIds };

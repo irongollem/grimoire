@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import type { LevelChoiceEntry } from "@/types/party.types";
 import { buildLevelUpPayload, type BuildLevelUpPayloadInput } from "./buildLevelUpPayload";
 import { spellRequirementArgsFor } from "./useLevelUpSpellRequirements";
 import type { PartyMember } from "@/types/party.types";
@@ -187,6 +188,9 @@ describe("buildLevelUpPayload", () => {
     expect(memberUpdate.con).toBe(16);
     expect(memberUpdate.max_hp).toBe(30); // 20 + 6 hpGain + 4 retro
     expect(memberUpdate.current_hp).toBe(30);
+    // Bug caught (#1309): the record held the roll alone, so taking the level back left the retro HP on the sheet.
+    const entry = (memberUpdate.level_choices as Record<number, LevelChoiceEntry>)[4];
+    expect(entry.hp_gained).toBe(10);
   });
 
   // PHB 2014 "Ability Scores and Modifiers": the modifier is (score - 10) / 2 rounded down, so 9 is -1 and 11 is 0.
@@ -298,6 +302,14 @@ describe("buildLevelUpPayload", () => {
     expect(buildLevelUpPayload(baseInput()).classOp).not.toHaveProperty("subclass_variant");
   });
 
+  // Bug caught (#1309): a variant outlived the level that chose it, because the level did not record it.
+  it("records the subclass option chosen at this level, so a de-level clears it", () => {
+    const withVariant = buildLevelUpPayload(baseInput({ subclassVariant: "Forest" })).memberUpdate.level_choices as Record<number, LevelChoiceEntry>;
+    expect(withVariant[4].subclass_variant).toBe("Forest");
+    const without = buildLevelUpPayload(baseInput()).memberUpdate.level_choices as Record<number, LevelChoiceEntry>;
+    expect(without[4]).not.toHaveProperty("subclass_variant");
+  });
+
   it("never writes the subclass into class_choices; the class row is its home", () => {
     const { memberUpdate } = buildLevelUpPayload(
       baseInput({
@@ -354,6 +366,15 @@ describe("buildLevelUpPayload", () => {
     expect(spellRows).toEqual([
       expect.objectContaining({ spell_id: "srd_srd_mage_armor", source_label: "Invocation: Armor of Shadows", uses_per_day: null, resets_on: null }),
     ]);
+  });
+
+  // Bug caught (#1309): an invocation's spell stayed on the sheet after its level was taken back, unrecorded.
+  it("records the spell an invocation added with the level, unless the sheet already held it", () => {
+    const pick = { ...noPicks, record: { ...noPicks.record, choices: { eldritch_invocations: { added: ["Armor of Shadows"], removed: [] } } } };
+    const fresh = buildLevelUpPayload(baseInput({ picks: pick })).memberUpdate.level_choices as Record<number, LevelChoiceEntry>;
+    expect(fresh[4].feature_spells).toEqual(["srd_srd_mage_armor"]);
+    const held = buildLevelUpPayload(baseInput({ picks: pick, existingSpellIds: new Set(["srd_srd_mage_armor"]) })).memberUpdate.level_choices as Record<number, LevelChoiceEntry>;
+    expect(held[4]).not.toHaveProperty("feature_spells");
   });
 
   it("records the subclass taken at this level in its level_choices entry", () => {

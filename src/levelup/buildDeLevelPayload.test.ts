@@ -29,6 +29,25 @@ const run = (e: LevelChoiceEntry) =>
     member, entry: e, classRow, characterClasses: [classRow], ruleset: "2024", rowCasting: () => null, classResources: {},
   });
 
+describe("buildDeLevelPayload records", () => {
+  // Bug caught (#1309): the HP taken back was recomputed from today's scores, so a CON edited since the level
+  // changed what came off. The record says what the level added, and exactly that comes off.
+  it("takes back exactly the HP the level recorded, whatever the scores are now", () => {
+    const conRaised = { ...member, con: 16 } as PartyMember;
+    const { memberUpdate } = buildDeLevelPayload({
+      member: conRaised, entry: entry({ hp_gained: 10, record: { choices: {}, abilityIncreases: { con: 2 }, feats: [], swaps: {} } }),
+      classRow, characterClasses: [classRow], ruleset: "2024", rowCasting: () => null, classResources: {},
+    });
+    expect(memberUpdate.max_hp).toBe(20);
+  });
+
+  // Bug caught (#1309): a subclass option chosen at a level stayed on the class row after the level went.
+  it("clears the subclass option the level chose, and only then", () => {
+    expect(run(entry({ subclass_variant: "Air" })).classOp).toMatchObject({ clear_subclass_variant: true });
+    expect(run(entry({})).classOp).toMatchObject({ clear_subclass_variant: false });
+  });
+});
+
 describe("buildDeLevelPayload feature grants", () => {
   it("removes exactly the tools and languages the level granted, and reverts the granted skill", () => {
     const { memberUpdate } = run(
