@@ -35,13 +35,13 @@ vi.mock("@/composables/party/useCharacterPool", () => ({
   useDeletePoolCharacter: () => ({ mutateAsync: remove, isPending: false }),
 }));
 
-const character = { id: "pm1", name: "Mira", class: "Wizard", level: 3, ruleset: "2024", portrait_url: null } as unknown as PartyMember;
+const character = { id: "pm1", name: "Mira", level: 3, ruleset: "2024", portrait_url: null } as unknown as PartyMember;
 const strict = { id: "c14", name: "Old Keep", game_system: "dnd5e-2014", allows_mixed_rulesets: false } as Campaign;
 const open = { id: "c24", name: "New Keep", game_system: "dnd5e-2024", allows_mixed_rulesets: false } as Campaign;
 
-function mountCard() {
+function mountCard(label = "Wizard") {
   return mount(CharacterPoolCard, {
-    props: { character, attachedCampaign: null, availableCampaigns: [strict, open], waitingCount: 0 },
+    props: { character, classLabel: label, attachedCampaign: null, availableCampaigns: [strict, open], waitingCount: 0 },
     global: { stubs: { FocalImage: true, RulesetBounceDialog: true } },
   });
 }
@@ -62,6 +62,10 @@ describe("CharacterPoolCard editions", () => {
     toastError.mockReset();
     toastInfo.mockReset();
     refetchReviews.mockReset();
+  });
+
+  it("names every class of a multiclass character, not only the first (#1284)", () => {
+    expect(mountCard("Fighter 4 / Wizard 3").text()).toContain("Fighter 4 / Wizard 3 · Level 3");
   });
 
   it("shows the character's edition and each table's", async () => {
@@ -134,7 +138,7 @@ describe("CharacterPoolCard editions", () => {
 
   it("marks an attached character that is waiting", () => {
     const wrapper = mount(CharacterPoolCard, {
-      props: { character, attachedCampaign: open, availableCampaigns: [], waitingCount: 1 },
+      props: { character, classLabel: "Fighter", attachedCampaign: open, availableCampaigns: [], waitingCount: 1 },
       global: { stubs: { FocalImage: true, RulesetBounceDialog: true } },
     });
     expect(wrapper.get("[data-testid='waiting-marker']").text()).toBe("Waiting for approval");
@@ -151,7 +155,7 @@ describe("CharacterPoolCard menu", () => {
 
   const attached = () =>
     mount(CharacterPoolCard, {
-      props: { character, attachedCampaign: open, availableCampaigns: [], waitingCount: 0 },
+      props: { character, classLabel: "Fighter", attachedCampaign: open, availableCampaigns: [], waitingCount: 0 },
       global: { stubs: { FocalImage: true, RulesetBounceDialog: true } },
     });
   const menu = (w: ReturnType<typeof mountCard>) => w.findComponent({ name: "OverflowMenu" });

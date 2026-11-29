@@ -9,7 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { isUuid } from "../../../src/lib/library/contentIdentity.ts";
 import { ART_COLUMNS, mergeLibraryMonsterArtLayers, withLibraryArtAll, type LibraryArtRow } from "../../../src/lib/library/monsterArtLayers.ts";
 import { activeMembers } from "../../../src/lib/party/activeMembers.ts";
-import { calculateAc, wornGearByMember, type WornGear } from "../../../src/rules/armorClass.ts";
+import { calculateAc, wornGearByMember, type AcClassRow, type WornGear } from "../../../src/rules/armorClass.ts";
 import { jackOfAllTrades, type JackOfAllTradesClassRow } from "../../../src/rules/skillCheck.ts";
 import { buildRunCombatants, legendaryActionCaps } from "../../../src/rules/fight/roster/buildRoster.ts";
 import { bystandersOf } from "../../../src/rules/fight/roster/bystanders.ts";
@@ -30,7 +30,7 @@ export type RosterEncounter = Pick<Encounter, "party_member_ids" | "companion_id
 /** The columns of the encounter row a roster reads; the caller adds them to the select that loads the encounter. */
 export const ROSTER_ENCOUNTER_COLUMNS = "party_member_ids, companion_ids, party_member_factions, combatants, location_id";
 
-export interface ClassRowOf extends JackOfAllTradesClassRow {
+export interface ClassRowOf extends JackOfAllTradesClassRow, AcClassRow {
   party_member_id: string;
 }
 
@@ -74,7 +74,7 @@ export function assembleRoster(rows: RosterRows, playedMemberId: string | null):
     npcs: rows.npcs,
     species: rows.species,
     // Wild Shape is deliberately not applied: the form's AC rides on `RunCombatant.wildshape`, as it did from `useArmorClass().acFor`.
-    acFor: (member) => calculateAc(member, rows.wornGear[member.id] ?? []).total,
+    acFor: (member) => calculateAc(member, rows.wornGear[member.id] ?? [], rows.classRows.filter((c) => c.party_member_id === member.id)).total,
     jackFor: (member) =>
       jackOfAllTrades(rows.classRows.filter((c) => c.party_member_id === member.id), member.ruleset),
   });
@@ -166,7 +166,7 @@ export async function loadRoster(
     const { rows, items } = await loadInventoryAndItems(admin, campaignId, memberIds);
     wornGear = wornGearByMember(rows, items);
     // Keyed by members this campaign's own read returned.
-    const { data, error } = await admin.from("character_classes").select("party_member_id, capabilities, levels").in("party_member_id", memberIds);
+    const { data, error } = await admin.from("character_classes").select("party_member_id, class_name, subclass_name, capabilities, levels").in("party_member_id", memberIds);
     if (error) throw new Error(`character_classes: ${error.message}`);
     classRows = data as ClassRowOf[];
   }

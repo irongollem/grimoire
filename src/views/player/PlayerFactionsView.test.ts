@@ -16,8 +16,10 @@ const mocks = vi.hoisted(() => ({
   memberships: { value: [] as Row[] },
   factionNpcs: { value: [] as Row[] },
   sharedNpcs: { value: [] as Row[] },
+  pcMembers: { value: [] as Row[] },
+  classes: { value: [] as Row[] },
 }));
-for (const key of ["factions", "memberships", "factionNpcs", "sharedNpcs"] as const) mocks[key] = reactive(mocks[key]);
+for (const key of ["factions", "memberships", "factionNpcs", "sharedNpcs", "pcMembers", "classes"] as const) mocks[key] = reactive(mocks[key]);
 
 const house: Record<string, unknown> = { id: "h1", name: "House Thane", faction_type: "House", emblem_url: null, tags: [], description: null };
 
@@ -33,7 +35,15 @@ vi.mock("@/composables/factions/useFactions", () => ({
     return { data: toRef(mocks.memberships, "value") };
   },
   usePlayerFactionNpcs: () => ({ data: toRef(mocks.factionNpcs, "value") }),
-  usePlayerFactionPartyMembers: () => ({ data: ref([]) }),
+  usePlayerFactionPartyMembers: () => ({ data: toRef(mocks.pcMembers, "value") }),
+}));
+vi.mock("@/composables/useRowsByIds", async (orig) => ({
+  ...(await orig<typeof import("@/composables/useRowsByIds")>()),
+  useRowsByIds: (await import("@/test/classRowsByIds")).classRowsByIds(() => mocks.classes.value as never[]),
+}));
+vi.mock("@/composables/party/useCharacterClasses", async (orig) => ({
+  ...(await orig<object>()),
+  useAllCampaignCharacterClasses: (await import("@/test/classRowsByIds")).campaignClassRows(() => mocks.classes.value as never[]),
 }));
 vi.mock("@/composables/locations/useLocations", () => ({
   useSharedLocations: () => ({ data: ref([{ id: "loc-1", name: "Thornkeep" }]) }),
@@ -65,6 +75,8 @@ describe("PlayerFactionsView", () => {
     mocks.memberships.value = [];
     mocks.factionNpcs.value = [];
     mocks.sharedNpcs.value = [];
+    mocks.pcMembers.value = [];
+    mocks.classes.value = [];
     mocks.visibleKin.mockReset().mockReturnValue({ data: ref({ links: [], houses: [{ faction_id: "h1", members: ["npc:a"] }] }) });
   });
 
@@ -146,6 +158,16 @@ describe("PlayerFactionsView", () => {
       const w = await openGuild();
       expect(w.text()).toContain("The Stranger");
       expect(w.text()).not.toContain("Real Name");
+    });
+
+    it("names every class of a character member, not the primary alone (#1284)", async () => {
+      mocks.pcMembers.value = [{ id: "e9", role: null, party_member: { id: "pm-9", name: "Wren", level: 7, species_id: null } }];
+      mocks.classes.value = [
+        { party_member_id: "pm-9", class_name: "Fighter", levels: 4, is_primary: true, sort_order: 0 },
+        { party_member_id: "pm-9", class_name: "Wizard", levels: 3, is_primary: false, sort_order: 1 },
+      ];
+      const w = await openGuild();
+      expect(w.text()).toContain("Fighter 4 / Wizard 3");
     });
 
     it("omits members the player cannot see and members who are no longer active", async () => {

@@ -25,8 +25,8 @@
           </span>
         </template>
         <template #subtitle>
-          <p v-if="speciesNameOf(m.party_member) || memberClassLabel(m.party_member.id, m.party_member.class)" class="text-caption text-muted-foreground italic truncate">
-            {{ [speciesNameOf(m.party_member), memberClassLabel(m.party_member.id, m.party_member.class), memberLevelDisplay(m.party_member.id, m.party_member.level) ? `Lv${memberLevelDisplay(m.party_member.id, m.party_member.level)}` : ''].filter(Boolean).join(' · ') }}
+          <p v-if="speciesNameOf(m.party_member) || memberClassLabel(m.party_member.id)" class="text-caption text-muted-foreground italic truncate">
+            {{ [speciesNameOf(m.party_member), memberClassLabel(m.party_member.id), memberLevel(m.party_member) ? `Lv${memberLevel(m.party_member)}` : ''].filter(Boolean).join(' · ') }}
           </p>
         </template>
       </FactionMemberRow>
@@ -67,8 +67,8 @@
             <span class="text-caption font-semibold text-foreground truncate block">{{ m.party_member.name }}</span>
           </template>
           <template #subtitle>
-            <p v-if="speciesNameOf(m.party_member) || m.party_member.class" class="text-caption text-muted-foreground italic truncate">
-              {{ [speciesNameOf(m.party_member), m.party_member.class].filter(Boolean).join(' · ') }}
+            <p v-if="speciesNameOf(m.party_member) || memberClassLabel(m.party_member.id)" class="text-caption text-muted-foreground italic truncate">
+              {{ [speciesNameOf(m.party_member), memberClassLabel(m.party_member.id)].filter(Boolean).join(' · ') }}
             </p>
           </template>
         </FactionMemberRow>
@@ -112,9 +112,7 @@ import {
 } from "@/composables/factions/useFactions";
 import { useParty } from "@/composables/party/useParty";
 import { useSpeciesNames } from "@/composables/rules/useSpecies";
-import { useAllCampaignCharacterClasses } from "@/composables/party/useCharacterClasses";
-import { formatMulticlassLabel, totalLevel } from "@/types/multiclass.types";
-import type { CharacterClass } from "@/types/multiclass.types";
+import { useMemberClassLabels } from "@/composables/party/useMemberClassLabels";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
 import FactionMemberRow from "@/components/factions/FactionMemberRow.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
@@ -123,26 +121,7 @@ const props = defineProps<{ factionId: string }>();
 
 const { data: members }     = useFactionPartyMembers(props.factionId);
 const { data: allMembers }  = useParty();
-const { data: allCharacterClasses } = useAllCampaignCharacterClasses();
-const classesByMember = computed(() => {
-  const m = new Map<string, CharacterClass[]>();
-  for (const cc of allCharacterClasses.value ?? []) {
-    const list = m.get(cc.party_member_id) ?? [];
-    list.push(cc);
-    m.set(cc.party_member_id, list);
-  }
-  return m;
-});
-function memberClassLabel(memberId: string, legacyClass: string | null): string {
-  const list = classesByMember.value.get(memberId) ?? [];
-  if (list.length > 1) return formatMulticlassLabel(list);
-  if (list.length === 1) return list[0].class_name;
-  return legacyClass ?? "";
-}
-function memberLevelDisplay(memberId: string, legacyLevel: number): number {
-  const list = classesByMember.value.get(memberId) ?? [];
-  return list.length > 0 ? totalLevel(list) : legacyLevel;
-}
+const { labelOf: memberClassLabel, levelOf: memberLevel } = useMemberClassLabels(() => (members.value ?? []).map((m) => m.party_member));
 const addMut          = useAddFactionPartyMember();
 const updateRoleMut   = useUpdateFactionPartyMemberRole();
 const updateStatusMut = useUpdateFactionPartyMemberStatus();

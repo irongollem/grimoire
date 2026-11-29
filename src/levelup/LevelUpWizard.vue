@@ -7,7 +7,7 @@
         {{ member.name }}
         <span class="text-muted-foreground">→ Level {{ nextLevel }}</span>
       </h2>
-      <p v-if="member.class" class="text-body text-muted-foreground italic">{{ member.class }}</p>
+      <p v-if="heldClassesLabel" class="text-body text-muted-foreground italic">{{ heldClassesLabel }}</p>
       <!-- Multi-level progress indicator -->
       <div v-if="targetLevel && targetLevel > nextLevel" class="flex items-center justify-center gap-1 mt-2 flex-wrap">
         <template v-for="lvl in (targetLevel - member.level)" :key="lvl">
@@ -179,6 +179,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from "vue";
+import { classLabel } from "@/lib/party/classLabel";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import LevelUpChoices from "@/components/features/LevelUpChoices.vue";
 import type { ChoiceValue } from "@/components/features/choiceValue";
@@ -223,6 +224,9 @@ const {
   customSubclass, allCustomSubclasses, campaignCustomSubclasses, newClassCandidates, ignoreMulticlassPrereqs, newClassPrereq,
   newClassProficiencyGrants, classRows, rowCasting, campaignRulesData,
 } = useLevelUpClassSelection(() => props.member);
+
+// The header names what the character is now, from its class rows ("Fighter", or "Fighter 4 / Wizard 3").
+const heldClassesLabel = computed(() => classLabel(existingClassOptions.value));
 
 // `nextLevel` is the character's new TOTAL level — used for proficiency bonus.
 // `levelInChosenClass` is the new level IN THE CLASS BEING LEVELLED — used for

@@ -4,7 +4,7 @@
       <div class="flex-1">
         <p class="text-heading-sm font-semibold text-foreground">{{ linkedCharacter.name }}</p>
         <p class="text-caption text-muted-foreground italic">
-          {{ linkedCharacter.class }} {{ linkedCharacter.level > 0 ? `· Level ${linkedCharacter.level}` : '' }}
+          {{ labelOf(linkedCharacter.id) }} {{ linkedCharacter.level > 0 ? `· Level ${linkedCharacter.level}` : '' }}
         </p>
       </div>
       <AppButton variant="subtle" size="sm" label="Change" @click="showClaim = true" />
@@ -36,7 +36,7 @@
         >
           <span class="text-heading-sm font-semibold">{{ m.name }}</span>
           <span class="text-caption text-muted-foreground ml-2">
-            {{ m.class }} {{ m.level > 0 ? `· Lv ${m.level}` : '' }}
+            {{ labelOf(m.id) }} {{ m.level > 0 ? `· Lv ${m.level}` : '' }}
           </span>
         </AppButton>
       </div>
@@ -62,12 +62,14 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import { IconCheck, IconUser } from "@/lib/icons";
 import { useAuthStore } from "@/stores/auth";
 import { useParty } from "@/composables/party/useParty";
+import { useMemberClassLabels } from "@/composables/party/useMemberClassLabels";
 import { useCampaignMembers } from "@/composables/campaign/useCampaignMembers";
 import { supabase } from "@/lib/supabase";
 
 const auth = useAuthStore();
 const { data: partyMembers } = useParty();
 const { data: campaignMembers } = useCampaignMembers();
+const { labelOf } = useMemberClassLabels(() => partyMembers.value ?? []);
 
 const showClaim = ref(false);
 const claimTarget = ref<string | null>(null);

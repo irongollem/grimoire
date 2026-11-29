@@ -46,6 +46,7 @@
           v-for="char in characters"
           :key="char.id"
           :character="char"
+          :class-label="labelOf(char.id, { subclass: true })"
           :attached-campaign="campaignFor(char.campaign_id)"
           :available-campaigns="playerCampaigns"
           :waiting-count="waitingCounts.get(char.id) ?? 0"
@@ -111,6 +112,7 @@ import CharacterPoolCard from "@/components/player/CharacterPoolCard.vue";
 import CampaignLensNotice from "@/components/campaign/CampaignLensNotice.vue";
 import { useCharacterPool } from "@/composables/party/useCharacterPool";
 import { pendingCountByCharacter, useCharactersContentReviews } from "@/composables/party/useCharacterContentReviews";
+import { useMemberClassLabels } from "@/composables/party/useMemberClassLabels";
 import { usePlayerCampaigns } from "@/composables/campaign/useCampaigns";
 import { useCampaignStore } from "@/stores/campaign";
 import { useAuthStore } from "@/stores/auth";
@@ -121,6 +123,7 @@ const campaignStore = useCampaignStore();
 const auth = useAuthStore();
 
 const { data: characters, isPending: isPendingChars } = useCharacterPool();
+const { labelOf } = useMemberClassLabels(() => characters.value ?? []);
 
 // Only campaigns where the caller's role is "player" — both the "Your
 // Campaigns" list and the per-card attach picker are scoped to these, never

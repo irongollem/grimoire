@@ -139,7 +139,8 @@ import { useCampaignSystemClasses, useCampaignCustomClasses } from "@/composable
 import { useAllCustomSubclasses } from "@/composables/rules/useCustomSubclasses";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { useArmorClass } from "@/composables/party/useArmorClass";
-import { formatMulticlassLabel, totalLevel } from "@/types/multiclass.types";
+import { totalLevel } from "@/types/multiclass.types";
+import { classLabel } from "@/lib/party/classLabel";
 import type { PartyMember, PartyMemberUpdate, SpellSlotEntry } from "@/types/party.types";
 import { deriveEffectiveSpellSlots } from "@/rules/spellSlots";
 import type { IdentityFormSlice, AbilitiesFormSlice, ProficienciesFormSlice, PersonaFormSlice } from "./partyMemberForm.types";
@@ -174,7 +175,7 @@ const { data: characterClassRows } = useCharacterClasses(memberId);
 // Jack of All Trades from the saved class rows; "none" until they load.
 const { jack } = useJackOfAllTrades(() => props.member);
 const hasClasses = computed(() => (characterClassRows.value?.length ?? 0) > 0);
-const multiclassLabel = computed(() => formatMulticlassLabel(characterClassRows.value ?? []));
+const multiclassLabel = computed(() => classLabel(characterClassRows.value, { subclass: true }));
 const multiclassTotal = computed(() => totalLevel(characterClassRows.value ?? []));
 // `all` resolves the definitions a row is pinned to (a class the campaign has since disabled
 // still defines its rows) and is undefined until loaded, which the slot defaults wait for.
@@ -212,8 +213,6 @@ const acBreakdown = computed(() =>
   acBreakdownFor({
     id: props.member.id,
     ruleset: props.member.ruleset,
-    class: props.member.class,
-    subclass: props.member.subclass,
     class_choices: props.member.class_choices,
     dex: form.dex,
     con: form.con,

@@ -41,7 +41,7 @@ type RunPartyMember = Pick<
   // What a character adds to DEX when rolling initiative (Alert, Jack of All Trades).
   | "initiative_bonus" | "proficiency_bonus"
   // What the AC calculation reads (`@/rules/armorClass`).
-  | "ruleset" | "class" | "subclass" | "con" | "wis" | "cha" | "ac_formula" | "class_choices"
+  | "ruleset" | "con" | "wis" | "cha" | "ac_formula" | "class_choices"
 >;
 
 type RunCompanionSource = Pick<

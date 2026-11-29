@@ -16,6 +16,10 @@ import {
 } from "@/ai/entityImageContext";
 import { ITEM_RARITY_LABELS, ITEM_TYPE_LABELS, type ItemRarity, type ItemType } from "@/types/item.types";
 import { fetchResolvedSpecies } from "@/composables/rules/useSpecies";
+import { classLabel, type ClassLabelRow } from "@/lib/party/classLabel";
+
+/** The class rows ride along on the party read; the embed names its FK because `character_classes` also reaches `party_members` through junction tables. */
+const CLASS_ROWS_EMBED = "character_classes!character_classes_party_member_id_fkey(class_name, subclass_name, levels, is_primary, sort_order)";
 
 export interface PortraitSubject {
   kind: PortraitKind;
@@ -47,11 +51,11 @@ export async function fetchPortraitSubject(target: PortraitTarget, campaignId: s
       return row && { kind, id, name: row.name, context: npcImageContext(row), hasPicture: !!row.portrait_url };
     }
     case "party": {
-      const row = await readRow<{ name: string; species_id: string | null; subrace: string | null; class: string | null; level: number; portrait_url: string | null }>(
-        "party_members", "name, species_id, subrace, class, level, portrait_url", campaignId, id);
+      const row = await readRow<{ name: string; species_id: string | null; subrace: string | null; level: number; portrait_url: string | null; character_classes: ClassLabelRow[] }>(
+        "party_members", `name, species_id, subrace, level, portrait_url, ${CLASS_ROWS_EMBED}`, campaignId, id);
       if (!row) return null;
       const species = row.species_id ? await fetchResolvedSpecies(row.species_id) : null;
-      const context = partyMemberImageContext({ name: row.name, speciesName: species?.name, subrace: row.subrace, className: row.class, level: row.level });
+      const context = partyMemberImageContext({ name: row.name, speciesName: species?.name, subrace: row.subrace, className: classLabel(row.character_classes, { subclass: true }) || null, level: row.level });
       return { kind, id, name: row.name, context, hasPicture: !!row.portrait_url };
     }
     case "monster": {

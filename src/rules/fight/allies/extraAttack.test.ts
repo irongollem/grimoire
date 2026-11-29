@@ -89,7 +89,7 @@ const arrows = { id: "ar", item_id: null, library_item_id: null, name: "Arrows",
 function warlockSheets(choices: Record<string, unknown>, levels = 5): PlayerSheets {
   return {
     members: [{
-      id: "pm-1", ruleset: "2014", class: "Warlock", subclass: null, ac_formula: null, class_choices: choices,
+      id: "pm-1", ruleset: "2014", ac_formula: null, class_choices: choices,
       str: 14, dex: 14, con: 12, int: 10, wis: 10, cha: 16, proficiency_bonus: 3, saving_throw_proficiencies: [], speed: 30, level: levels, custom_attacks: [], spell_slots: [],
       wildshape_state: null,
     }],

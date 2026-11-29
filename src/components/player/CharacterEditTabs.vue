@@ -57,7 +57,7 @@
         <div>
           <span class="field-label">Class</span>
           <p class="text-body text-foreground">
-            {{ f.class ?? '—' }}<span v-if="f.subclass" class="text-muted-foreground"> · {{ f.subclass }}</span>
+            {{ classText || '—' }}
           </p>
         </div>
         <div>
@@ -180,6 +180,7 @@ import { inject, computed } from "vue";
 import { onBeforeRouteLeave } from "vue-router";
 import { CHARACTER_FORM_KEY } from "@/composables/party/useCharacterCreationForm";
 import { rulesetLabel } from "@/composables/party/useCharacterRuleset";
+import { classLabel } from "@/lib/party/classLabel";
 import { useArmorClass } from "@/composables/party/useArmorClass";
 import AcFormField from "@/components/party/AcFormField.vue";
 import type { PartyMember } from "@/types/party.types";
@@ -203,13 +204,15 @@ const {
   auth, f,
   activeTab,
   portraitUrl, focalPoint, spellSlotMaxes,
-  existingMember, chosenRuleset,
+  existingMember, memberClassRows, chosenRuleset,
   backgroundOptions, selectedSpecies,
   passivePerception, passiveInsight, passiveInvestigation,
   mod, setSkillProf, skillBonus, toggleSave, saveBonus,
   resetSlotsToDefault,
   autosave, finishEditing, freeSpeciesPicks,
 } = form;
+// What the character is, read from its class rows ("Fighter (Champion)", or "Fighter 4 / Wizard 3" for several).
+const classText = computed(() => classLabel(memberClassRows.value, { subclass: true }));
 const speciesDarkvision = computed(() => (selectedSpecies.value ? darkvisionFeet(selectedSpecies.value, f.subrace) : 0));
 
 // Leaving by any route (a picker link, the tab bar, back) writes what is pending
@@ -244,8 +247,6 @@ const acBreakdown = computed(() =>
   acBreakdownFor({
     id: (existingMember.value as PartyMember | null)?.id ?? "",
     ruleset: (existingMember.value as PartyMember | null)?.ruleset ?? chosenRuleset.value,
-    class: f.class,
-    subclass: f.subclass,
     class_choices: f.class_choices,
     dex: f.dex,
     con: f.con,

@@ -1,5 +1,5 @@
 import type { PartyMember } from "@/types/party.types";
-import { formatMulticlassLabel, totalLevel } from "@/types/multiclass.types";
+import { classLabel, classLevel } from "@/lib/party/classLabel";
 import type { CharacterClass } from "@/types/multiclass.types";
 
 type DisguiseFields = Pick<
@@ -56,21 +56,9 @@ export function getDisplaySubrace(
 }
 
 /**
- * Class part of the summary line: "Fighter 5 / Wizard 3" when multiclass,
- * "Class · Subclass" for a single class, empty for a classless character.
- */
-function classLabelFor(classes: readonly CharacterClass[]): string {
-  if (classes.length > 1) return formatMulticlassLabel([...classes]);
-  if (classes.length === 1) {
-    const only = classes[0];
-    return [only.class_name, only.subclass_name].filter(Boolean).join(" · ");
-  }
-  return "";
-}
-
-/**
  * One-line character summary and total level for sheet headers and the Hearth
- * card: `line` is "Wood Elf · Ranger · Hunter" (missing parts drop out) and
+ * card: `line` is "Wood Elf · Ranger (Hunter)" (missing parts drop out;
+ * several classes read "Fighter 4 / Wizard 3") and
  * `level` is the sum of class levels, or `fallbackLevel` for a classless
  * character (its own `party_members.level`).
  */
@@ -82,7 +70,7 @@ export function characterSummary(input: {
 }): { level: number; line: string } {
   const classes = input.classes ?? [];
   return {
-    level: classes.length > 0 ? totalLevel([...classes]) : input.fallbackLevel,
-    line: [input.speciesName, input.subrace, classLabelFor(classes)].filter(Boolean).join(" · "),
+    level: classLevel(classes, input.fallbackLevel),
+    line: [input.speciesName, input.subrace, classLabel(classes, { subclass: true })].filter(Boolean).join(" · "),
   };
 }

@@ -42,13 +42,17 @@ vi.mock("@/composables/party/useCharacterContentReviews", async (importOriginal)
   const actual = await importOriginal<typeof import("@/composables/party/useCharacterContentReviews")>();
   return { ...actual, useCharacterContentReviews: () => ({ refetch: mocks.refetchReviews }) };
 });
-let pool: Array<{ id: string; name: string; class: string; level: number; ruleset: string; campaign_id: string | null }> = [];
+let pool: Array<{ id: string; name: string; level: number; ruleset: string; campaign_id: string | null }> = [];
 vi.mock("@/composables/party/useCharacterPool", () => ({
   useCharacterPool: () => ({
     data: ref(pool),
     isPending: ref(false),
     refetch: () => Promise.resolve({ data: pool, error: null }),
   }),
+}));
+const classLabels: Record<string, string> = {};
+vi.mock("@/composables/party/useMemberClassLabels", () => ({
+  useMemberClassLabels: () => ({ labelOf: (id: string) => classLabels[id] ?? "" }),
 }));
 vi.mock("@/lib/ageGateSession", () => ({ wasAnsweredUnder16: () => false }));
 
@@ -68,6 +72,7 @@ function mountView() {
 
 beforeEach(() => {
   pool = [];
+  for (const k of Object.keys(classLabels)) delete classLabels[k];
   Object.values(mocks).forEach((m) => m.mockReset());
   mocks.invoke.mockResolvedValue({ error: null });
 });
@@ -100,12 +105,13 @@ describe("JoinCampaignView", () => {
   });
 
   it("offers a converted copy instead of 'Invalid Invite' when the table refuses the edition", async () => {
-    pool = [{ id: "pm1", name: "Mira", class: "Wizard", level: 3, ruleset: "2024", campaign_id: null }];
+    pool = [{ id: "pm1", name: "Mira", level: 3, ruleset: "2024", campaign_id: null }];
     mocks.join.mockRejectedValue({
       code: "RS001",
       message: "This table plays the 2014 rules and does not take 2024 characters",
       details: JSON.stringify({ character_ruleset: "2024", campaign_ruleset: "2014", campaign_game_system: "dnd5e-2014" }),
     });
+    classLabels.pm1 = "Wizard";
     const wrapper = mountView();
     await flushPromises();
     expect(wrapper.text()).toContain("Wizard · Level 3 · 2024");
@@ -127,7 +133,7 @@ describe("JoinCampaignView", () => {
 
   describe("a character brought along", () => {
     async function joinWithMira() {
-      pool = [{ id: "pm1", name: "Mira", class: "Wizard", level: 3, ruleset: "2024", campaign_id: null }];
+      pool = [{ id: "pm1", name: "Mira", level: 3, ruleset: "2024", campaign_id: null }];
       mocks.join.mockResolvedValue({ status: "joined", campaignId: "c1" });
       const wrapper = mountView();
       await flushPromises();
@@ -162,10 +168,22 @@ describe("JoinCampaignView", () => {
     expect(mocks.toastInfo).not.toHaveBeenCalled();
   });
 
+  it("names every class of a multiclass character, and 'Adventurer' only for one with none (#1284)", async () => {
+    pool = [
+      { id: "multi", name: "Mira", level: 7, ruleset: "2024", campaign_id: null },
+      { id: "none", name: "Pip", level: 1, ruleset: "2024", campaign_id: null },
+    ];
+    classLabels.multi = "Fighter 4 / Wizard 3";
+    const wrapper = mountView();
+    await flushPromises();
+    expect(wrapper.text()).toContain("Fighter 4 / Wizard 3 · Level 7");
+    expect(wrapper.text()).toContain("Adventurer · Level 1");
+  });
+
   it("offers only characters that are not already seated at a table", async () => {
     pool = [
-      { id: "free", name: "Mira", class: "Wizard", level: 3, ruleset: "2024", campaign_id: null },
-      { id: "seated", name: "Oren", class: "Rogue", level: 2, ruleset: "2024", campaign_id: "other-campaign" },
+      { id: "free", name: "Mira", level: 3, ruleset: "2024", campaign_id: null },
+      { id: "seated", name: "Oren", level: 2, ruleset: "2024", campaign_id: "other-campaign" },
     ];
     const wrapper = mountView();
     await flushPromises();

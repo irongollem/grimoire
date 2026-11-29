@@ -240,6 +240,7 @@ import { RouterLink, useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { IconAdd, IconDM } from '@/lib/icons';
 import { useMyCharacters, useSetActiveCharacter, useParty, useOfferedCharacters, useAssumeCharacter } from '@/composables/party/useParty';
+import { useMemberClassLabels } from '@/composables/party/useMemberClassLabels';
 import { usePlayableCharacters } from '@/composables/party/usePlayableCharacters';
 import { useDetachCharacter, useCloneCharacter } from '@/composables/party/useCharacterPool';
 import { useConfirm } from '@/composables/useConfirm';
@@ -292,6 +293,7 @@ const laidToRest = computed(() => {
   return mine.filter((c) => !active.has(c.id));
 });
 const speciesNameOf = useSpeciesNames(() => [...(characters.value ?? []), ...(offeredCharacters.value ?? [])]);
+const { labelOf } = useMemberClassLabels(() => [...(characters.value ?? []), ...(offeredCharacters.value ?? [])]);
 const isPending  = computed(() => appUi.dmPreviewMode ? allPending.value : myPending.value);
 const { mutateAsync: setActiveChar } = useSetActiveCharacter();
 const { mutateAsync: assumeChar }    = useAssumeCharacter();
@@ -315,9 +317,8 @@ function isActive(char: PartyMember): boolean {
 function charSummary(char: PartyMember, species: string | null): string {
   const parts: string[] = [];
   if (species) parts.push(species);
-  if (char.class) {
-    parts.push(char.subclass ? `${char.class} (${char.subclass})` : char.class);
-  }
+  const label = labelOf(char.id, { subclass: true });
+  if (label) parts.push(label);
   const levelStr = char.level ? `· Level ${char.level}` : '· Not yet levelled';
   return parts.length ? `${parts.join(' ')} ${levelStr}` : levelStr;
 }

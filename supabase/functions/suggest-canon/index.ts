@@ -1,4 +1,5 @@
 import { serve } from "std/http/server.ts";
+import { classLabel, type ClassLabelRow } from "../../../src/lib/party/classLabel.ts";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { fetchPlatformKeys } from "../_shared/platform-keys.ts";
 import { fetchProviderConfigs, applyMultiplier } from "../_shared/provider-config.ts";
@@ -88,8 +89,8 @@ interface CanonCampaign extends BaseCampaign {
 
 interface BackstoryMember {
   name: string;
-  class: string | null;
-  subclass: string | null;
+  /** What the character is, from its `character_classes` rows ("Fighter (Champion)", or "Fighter 4 / Wizard 3"); null for a classless one. */
+  classes: string | null;
   subrace: string | null;
   level: number | null;
   species_id: string | null;
@@ -300,8 +301,8 @@ serve(serveUser(async ({ user, req, report }) => {
   // A character of another campaign is not found, however well the id is spelt: asked before any credit is held.
   let backstoryMember: BackstoryMember | null = null;
   if (mode === "backstory") {
-    const members = await readRows<Omit<BackstoryMember, "opening">>(
-      admin.from("party_members").select("name, class, subclass, subrace, level, species_id")
+    const members = await readRows<Omit<BackstoryMember, "opening" | "classes">>(
+      admin.from("party_members").select("name, subrace, level, species_id")
         .eq("campaign_id", campaign.id).eq("id", partyMemberId),
     );
     if (!members[0]) return jsonError(404, "party_member_not_found", "Character not found.");
@@ -309,7 +310,10 @@ serve(serveUser(async ({ user, req, report }) => {
     const openings = await readRows<{ opening: string | null }>(
       admin.from("party_member_backstories").select("opening").eq("party_member_id", partyMemberId),
     );
-    backstoryMember = { ...members[0], opening: openings[0]?.opening ?? null };
+    const classRows = await readRows<ClassLabelRow>(
+      admin.from("character_classes").select("class_name, subclass_name, levels, is_primary, sort_order").eq("party_member_id", partyMemberId),
+    );
+    backstoryMember = { ...members[0], classes: classLabel(classRows, { subclass: true }) || null, opening: openings[0]?.opening ?? null };
   }
 
   const { promptRow: PROMPT_ROW, ledger: LEDGER_REASON } = MODES[mode];
@@ -507,7 +511,7 @@ serve(serveUser(async ({ user, req, report }) => {
         const titles = listOfTitles(passages);
         const sheet = [
           speciesRows[0]?.name ?? member.subrace,
-          member.class ? `${member.class}${member.subclass ? ` (${member.subclass})` : ""}` : null,
+          member.classes,
           member.level ? `level ${member.level}` : null,
         ].filter((t): t is string => !!t && t.trim() !== "").join(", ");
         const before = toPlainText(member.opening).trim();

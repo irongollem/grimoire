@@ -8,7 +8,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(56);
+select plan(59);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
 select ('98200000-0000-4000-8000-00000000000' || n)::uuid, '00000000-0000-0000-0000-000000000000',
@@ -19,17 +19,29 @@ insert into public.campaigns (id, user_id, name, game_system) values
   ('98200000-0000-4000-8000-0000000000c1', '98200000-0000-4000-8000-000000000001', 'Sugarwell', 'dnd5e-2024'),
   ('98200000-0000-4000-8000-0000000000c2', '98200000-0000-4000-8000-000000000003', 'Sam''s table', 'dnd5e-2024');
 
-insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, class, level, sort_order, ruleset) values
+insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, level, sort_order, ruleset) values
   ('98200000-0000-4000-8000-0000000000e1', '98200000-0000-4000-8000-000000000002',
-   '98200000-0000-4000-8000-000000000002', '98200000-0000-4000-8000-0000000000c1', 'Chicory', 'Cleric', 6, 1, '2024'),
+   '98200000-0000-4000-8000-000000000002', '98200000-0000-4000-8000-0000000000c1', 'Chicory', 6, 1, '2024'),
   ('98200000-0000-4000-8000-0000000000e2', '98200000-0000-4000-8000-000000000004',
-   '98200000-0000-4000-8000-000000000004', '98200000-0000-4000-8000-0000000000c1', 'Toddy', 'Bard', 6, 2, '2024');
+   '98200000-0000-4000-8000-000000000004', '98200000-0000-4000-8000-0000000000c1', 'Toddy', 6, 2, '2024');
 
 -- m3: a DM-run character nobody has claimed (owner_user_id NULL), the case
 -- that turns a careless owner comparison into a NULL guard.
-insert into public.party_members (id, user_id, owner_user_id, is_dm_managed, campaign_id, name, class, level, ruleset) values
+insert into public.party_members (id, user_id, owner_user_id, is_dm_managed, campaign_id, name, level, ruleset) values
   ('98200000-0000-4000-8000-0000000000e3', '98200000-0000-4000-8000-000000000001', null, true,
-   '98200000-0000-4000-8000-0000000000c1', 'Old Pellam', 'Wizard', 9, '2024');
+   '98200000-0000-4000-8000-0000000000c1', 'Old Pellam', 9, '2024');
+
+-- A character's class is its class rows. Chicory is a multiclass (the second
+-- row is written first, so the memorial's order is the rule, not insertion
+-- order), Toddy has one class, and Old Pellam none.
+insert into public.character_classes
+  (party_member_id, class_name, levels, is_primary, sort_order, class_definition_id, class_definition_kind) values
+  ('98200000-0000-4000-8000-0000000000e1', 'Wizard', 2, false, 1,
+   (select id from public.system_classes where ruleset = '2024' and class_name = 'Wizard'), 'system'),
+  ('98200000-0000-4000-8000-0000000000e1', 'Cleric', 4, true, 0,
+   (select id from public.system_classes where ruleset = '2024' and class_name = 'Cleric'), 'system'),
+  ('98200000-0000-4000-8000-0000000000e2', 'Bard', 6, true, 0,
+   (select id from public.system_classes where ruleset = '2024' and class_name = 'Bard'), 'system');
 
 insert into public.campaign_members (campaign_id, user_id, role, display_name, party_member_id) values
   ('98200000-0000-4000-8000-0000000000c1', '98200000-0000-4000-8000-000000000001', 'dm', 'Dana', null),
@@ -103,12 +115,15 @@ select throws_ok($$ select public.set_character_down('98200000-0000-4000-8000-00
 select is(pg_temp.memorial('e1'), null, 'no refused call left a memorial behind');
 select lives_ok($$ select public.set_character_down('98200000-0000-4000-8000-0000000000e3', 'retired', null, null, null, null, null) $$,
   'the DM retires an unclaimed DM-run character');
+select is((pg_temp.memorial('e3')).class_name, null, 'a character with no class rows is remembered without a class');
 
 -- Positive control: the DM marks Chicory fallen.
 select lives_ok($$ select public.set_character_down('98200000-0000-4000-8000-0000000000e1', 'fallen',
   '14 Mirtul 1492 DR', '2026-05-04', 'Chicory held the Honeyed Gate.', 'a giant wasp', null) $$,
   'the DM marks a character fallen');
 select is((pg_temp.memorial('e1')).kind, 'fallen', 'the memorial records the fall');
+select is((pg_temp.memorial('e1')).class_name, 'Cleric 4 / Wizard 2',
+  'a multiclass hero is remembered by every class and its levels, the primary first, not by one class alone');
 select is((pg_temp.memorial('e1')).survived_by, array['Toddy'], 'survived by the rest of the party, frozen');
 select is((pg_temp.memorial('e1')).player_name, 'Mira', 'the player tag is the seat name at the moment');
 select is((pg_temp.memorial('e1')).campaign_name, 'Sugarwell', 'the campaign is snapshotted for the card');
@@ -172,6 +187,7 @@ select is((pg_temp.memorial('e1')).last_words, 'Plant something where I fell.', 
 select pg_temp.as_user(4);
 select lives_ok($$ select public.set_character_down('98200000-0000-4000-8000-0000000000e2', 'retired', null, null, null, null, 'Somebody has to teach parrying.') $$,
   'the owner retires their own character');
+select is((pg_temp.memorial('e2')).class_name, 'Bard', 'a single-class character is remembered by the bare class name');
 select pg_temp.as_user(2);
 select throws_ok($$ select public.restore_character('98200000-0000-4000-8000-0000000000e2') $$,
   'P0001', 'Access denied', 'a companion cannot return someone else''s retired character');
@@ -201,9 +217,9 @@ select is((pg_temp.mourner('e1', 2)).candle_lit_at, null, 'and only their own: t
 -- m4: Pia's second character, never on the wall: the positive control. Made
 -- here, after the falls above, so it is in nobody's "survived by".
 reset role;
-insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, class, level, ruleset) values
+insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, level, ruleset) values
   ('98200000-0000-4000-8000-0000000000e4', '98200000-0000-4000-8000-000000000002',
-   '98200000-0000-4000-8000-000000000002', '98200000-0000-4000-8000-0000000000c1', 'Spare', 'Rogue', 1, '2024');
+   '98200000-0000-4000-8000-000000000002', '98200000-0000-4000-8000-0000000000c1', 'Spare', 1, '2024');
 set local role authenticated;
 select pg_temp.as_user(2);
 delete from public.party_members where id = '98200000-0000-4000-8000-0000000000e1';

@@ -22,7 +22,6 @@ function partyMember(overrides: Partial<PartyMember> & { id: string }): PartyMem
     curses: [],
     species_id: null,
     level: 1,
-    class: null,
     ...overrides,
   } as PartyMember;
 }
@@ -35,6 +34,7 @@ const mocks = vi.hoisted(() => ({
   partyData: undefined as PartyMember[] | undefined,
   partyIsError: false,
   refetch: vi.fn(),
+  classes: [] as unknown[],
 }));
 
 // These tests are about the card, not the awareness rule: it is off here. The composable, the buttons and the use-all control have their own tests.
@@ -60,8 +60,16 @@ vi.mock("@/composables/rules/useSpecies", () => ({ useSpeciesNames: () => () => 
 vi.mock("@/composables/monsters/useMonstersByIds", () => ({ useMonstersByIds: () => ({ data: { value: new Map() } }) }));
 vi.mock("@/composables/party/useArmorClass", () => ({
   useArmorClass: () => ({ acFor: () => 10, acBreakdownFor: () => ({ total: 10, parts: [{ label: "Base", value: 10 }], notes: [] }) }),
-}));vi.mock("@/composables/party/useCharacterClasses", () => ({
-  useAllCampaignCharacterClasses: () => ({ data: { value: [] } }),
+}));
+// Jack of All Trades reads the campaign-wide rows through the same module.
+vi.mock("@/composables/party/useCharacterClasses", async (orig) => ({
+  ...(await orig<object>()),
+  useAllCampaignCharacterClasses: (await import("@/test/classRowsByIds")).campaignClassRows(() => mocks.classes as never[]),
+}));
+// The real labels run over these class rows; only the cached read is replaced.
+vi.mock("@/composables/useRowsByIds", async (orig) => ({
+  ...(await orig<object>()),
+  useRowsByIds: (await import("@/test/classRowsByIds")).classRowsByIds(() => mocks.classes as never[]),
 }));
 vi.mock("@/composables/campaign/useCampaignMembers", () => ({ useCampaignMembers: () => ({ data: { value: mocks.cms } }) }));
 vi.mock("@/composables/campaign/useCampaignPresence", () => ({ useCampaignPresence: () => ({ isOnline: (u: string) => mocks.online.has(u) }) }));
@@ -102,6 +110,7 @@ describe("PartyWidget", () => {
     mocks.refetch.mockReset();
     mocks.cms = [];
     mocks.online = new Set();
+    mocks.classes = [];
   });
 
   it("shows the loading state, not the empty state, while the query has no answer yet (disabled or in-flight)", () => {
@@ -173,6 +182,19 @@ describe("PartyWidget", () => {
     expect(curse.text()).toContain("Cursed: Ash");
     const none = mountParty([partyMember({ id: "c" })]);
     expect(none.text()).not.toContain("Cursed");
+  });
+
+  it("names every class of a multiclass member (#1284), and no class for one without rows, whatever a stale class mirror says", () => {
+    mocks.classes = [
+      { party_member_id: "multi", class_name: "Fighter", levels: 4, is_primary: true, sort_order: 0 },
+      { party_member_id: "multi", class_name: "Wizard", levels: 3, is_primary: false, sort_order: 1 },
+    ];
+    const w = mountParty([
+      partyMember({ id: "multi", name: "Mira" }),
+      partyMember({ id: "none", name: "Bram", ...({ class: "Paladin" } as object) }),
+    ]);
+    expect(w.text()).toContain("Fighter 4 / Wizard 3 \u00b7 Lvl 7");
+    expect(w.text()).not.toContain("Paladin");
   });
 
   it("marks a member online only when their campaign seat's user is present", () => {

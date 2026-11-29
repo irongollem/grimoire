@@ -90,7 +90,8 @@ select throws_ok($$
           (select id from public.system_classes where ruleset = '2014' and class_name = 'Wizard'), 'system')
 $$, '42501', null, 'or give it another class');
 reset role;
-select is((pg_temp.pm('e1')).max_hp || ' / ' || (pg_temp.pm('e1')).level || ' / ' || (pg_temp.pm('e1')).class, '20 / 3 / Fighter',
+select is((pg_temp.pm('e1')).max_hp || ' / ' || (pg_temp.pm('e1')).level || ' / ' ||
+  (select string_agg(class_name, ',') from public.character_classes where party_member_id = '94700000-0000-4000-8000-0000000000e1'), '20 / 3 / Fighter',
   'and the character is exactly as its owner left it');
 
 -- ── The owner, and a creator whose character nobody owns yet ─────────────────

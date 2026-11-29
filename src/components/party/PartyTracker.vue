@@ -63,7 +63,7 @@
         :location-name-map="locationNameMap"
         :species-name="speciesNameOf(member)"
         :class-label="memberClassLabel(member.id)"
-        :level-display="memberLevelDisplay(member.id, member.level)"
+        :level-display="memberLevel(member)"
         :companions="companionsFor(member.id)"
         :dm-shared-journal="dmSharedEntriesFor(member.id)"
         :dm-player-name="dmPlayerNameFor(member.id)"
@@ -120,9 +120,7 @@ import { useCampaignMembers } from "@/composables/campaign/useCampaignMembers";
 import { useSpeaker } from "@/composables/party/useSpeaker";
 import { useDmAllSharedJournalEntries } from "@/composables/notes/usePlayerJournal";
 import type { PlayerJournalEntry } from "@/composables/notes/usePlayerJournal";
-import { useAllCampaignCharacterClasses } from "@/composables/party/useCharacterClasses";
-import { formatMulticlassLabel, totalLevel } from "@/types/multiclass.types";
-import type { CharacterClass } from "@/types/multiclass.types";
+import { useMemberClassLabels } from "@/composables/party/useMemberClassLabels";
 import { useMonstersByIds } from "@/composables/monsters/useMonstersByIds";
 import { useNpcs } from "@/composables/npcs/useNpcs";
 import SkeletonBlock from "@/components/common/feedback/SkeletonBlock.vue";
@@ -151,28 +149,8 @@ const locationNameMap = computed(() => {
   return m;
 });
 
-const { data: allCharacterClasses } = useAllCampaignCharacterClasses();
-const classesByMember = computed(() => {
-  const m = new Map<string, CharacterClass[]>();
-  for (const cc of allCharacterClasses.value ?? []) {
-    const list = m.get(cc.party_member_id) ?? [];
-    list.push(cc);
-    m.set(cc.party_member_id, list);
-  }
-  return m;
-});
-
 // A character with no class rows is classless: no label, and its own level.
-function memberClassLabel(memberId: string): string {
-  const list = classesByMember.value.get(memberId) ?? [];
-  if (list.length > 1) return formatMulticlassLabel(list);
-  return list.length === 1 ? list[0].class_name : "";
-}
-
-function memberLevelDisplay(memberId: string, ownLevel: number): number {
-  const list = classesByMember.value.get(memberId) ?? [];
-  return list.length > 0 ? totalLevel(list) : ownLevel;
-}
+const { labelOf: memberClassLabel, levelOf: memberLevel } = useMemberClassLabels(() => party.value ?? []);
 
 // One species lookup for the whole party; each row gets its resolved name.
 const speciesNameOf = useSpeciesNames(() => party.value ?? []);

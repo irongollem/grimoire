@@ -15,6 +15,7 @@ import {
   describeImageFields,
   ENTITY_REGISTRY,
   ENTITY_TYPES,
+  fullColumns,
   IMAGE_WHICH_VALUES,
   IMAGEABLE_TYPES,
   listColumns,
@@ -26,6 +27,7 @@ import { isCampaignDm } from "../campaignAccess.ts";
 import { performServerRoll } from "../serverRoll.ts";
 import { UUID_RE } from "../uuid.ts";
 import { loadWorldBlock } from "../worldBlockLoad.ts";
+import { classLabel, type ClassLabelRow } from "../../../../src/lib/party/classLabel.ts";
 export interface ToolContext {
   supabase: SupabaseClient;
   /** The authenticated DM's user id (from the validated JWT). */
@@ -270,7 +272,7 @@ function toHit(def: EntityDef, row: EntityRow) {
     type: def.type,
     id: row.id,
     name: row[def.nameField] ?? null,
-    summary: def.summaryField ? (row[def.summaryField] ?? null) : null,
+    summary: def.summaryFrom ? def.summaryFrom(row) : def.summaryField ? (row[def.summaryField] ?? null) : null,
     campaign_id: row.campaign_id ?? null,
   };
 }
@@ -361,7 +363,7 @@ export function listTools(): ToolDef[] {
     {
       name: "search",
       description:
-        "Full-text-ish search across the DM's content by name and key text fields. Returns lightweight hits (type, id, name, summary). Use `get` to fetch full details for a hit. Optionally restrict to certain types or a campaign.",
+        "Full-text-ish search across the DM's content by name and key text fields (a character is also found by its class or subclass). Returns lightweight hits (type, id, name, summary). Use `get` to fetch full details for a hit. Optionally restrict to certain types or a campaign.",
       inputSchema: {
         type: "object",
         properties: {
@@ -696,10 +698,25 @@ async function search(ctx: ToolContext, args: Record<string, unknown>) {
 
   const perQuery = await Promise.all(
     requested.map(async (def) => {
+      const clauses = def.searchFields.map((f) => `${f}.ilike.${pattern}`);
+      if (def.searchChildren) {
+        const { table, parentColumn, fields } = def.searchChildren;
+        // The parent's own campaign is joined in, so a campaign-scoped search only collects this campaign's matches.
+        let childQuery = ctx.supabase
+          .from(table)
+          .select(`${parentColumn},parent:${def.table}!inner(campaign_id)`)
+          .or(fields.map((f) => `${f}.ilike.${pattern}`).join(","));
+        if (campaignId) childQuery = childQuery.eq("parent.campaign_id", campaignId);
+        const child = await childQuery.limit(MAX_LIMIT * 4).overrideTypes<Record<string, unknown>[]>();
+        if (child.error) return { type: def.type, error: child.error.message, hits: [] as unknown[] };
+        const childRows = (child.data ?? []) as unknown as Record<string, unknown>[];
+        const ids = [...new Set(childRows.map((r) => String(r[parentColumn])))].filter((id) => UUID_RE.test(id));
+        if (ids.length) clauses.push(`id.in.(${ids.join(",")})`);
+      }
       let query = ctx.supabase
         .from(def.table)
         .select(listColumns(def))
-        .or(def.searchFields.map((f) => `${f}.ilike.${pattern}`).join(","))
+        .or(clauses.join(","))
         .limit(perType);
       // A second `.or()` is appended as its own `or=` param, and PostgREST ANDs
       // top-level params — so the campaign group narrows the text match rather
@@ -721,7 +738,7 @@ async function get(ctx: ToolContext, args: Record<string, unknown>) {
   const def = resolveDef(args.type);
   const id = String(args.id ?? "").trim();
   if (!id) throw new Error("`id` is required.");
-  const { data, error } = await ctx.supabase.from(def.table).select("*").eq("id", id).maybeSingle();
+  const { data, error } = await ctx.supabase.from(def.table).select(fullColumns(def)).eq("id", id).maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) throw new Error(`No ${def.label} found with id ${id} (it may not exist or you may not have access).`);
   return data;
@@ -1047,11 +1064,10 @@ const CREATE_STEPS: Record<CreateStepName, CreateStep> = {
       return { columns, after: () => Promise.resolve() };
     },
   },
-  // `party_members.class`/`subclass` are a database mirror of the primary
-  // `character_classes` row and are not writable, so "class" on create means
-  // "give the character this class": one primary row, pinned to a definition,
-  // at the character's level. Without it the character would come out
-  // classless while the caller believes it has a class.
+  // A character's class is a `character_classes` row, not a column, so "class"
+  // on create means "give the character this class": one primary row, pinned to
+  // a definition, at the character's level. Without it the character would come
+  // out classless while the caller believes it has a class.
   character_class: {
     async prepare(ctx, fields) {
       const { class: className, ...columns } = fields;
@@ -1102,11 +1118,11 @@ async function create(ctx: ToolContext, args: Record<string, unknown>) {
       await ctx.supabase.from(def.table).delete().eq("id", data.id);
       throw e;
     }
-    // The step may have changed columns the database mirrors onto the row
-    // (a character's class), so return what is stored, not what was inserted.
-    const fresh = await ctx.supabase.from(def.table).select("*").eq("id", data.id).single();
+    // The step wrote related rows (a character's class), so return what is stored, with them, not what was inserted.
+    const fresh = await ctx.supabase.from(def.table).select(fullColumns(def)).eq("id", data.id).single();
     if (fresh.error) throw await writeError(ctx, fresh.error, def);
-    data = fresh.data as EntityRow;
+    // Columns are chosen at runtime, so PostgREST infers no row shape (see `EntityRow`).
+    data = fresh.data as unknown as EntityRow;
   }
   await queueEmbedding(ctx, def, data);
   return data;
@@ -1119,7 +1135,7 @@ async function update(ctx: ToolContext, args: Record<string, unknown>) {
   const validated = validateFields(def, args.fields, { partial: true });
   const fields = def.prepareWrite ? await def.prepareWrite(ctx, validated, { id }) : validated;
   // RLS scopes the update to the caller's own rows; no match → not found / no access.
-  const { data, error } = await ctx.supabase.from(def.table).update(fields).eq("id", id).select("*").maybeSingle();
+  const { data, error } = await ctx.supabase.from(def.table).update(fields).eq("id", id).select(fullColumns(def)).maybeSingle();
   if (error) throw await writeError(ctx, error, def);
   if (!data) throw new Error(`No ${def.label} found with id ${id} (it may not exist or you may not have access).`);
   await queueEmbedding(ctx, def, data);
@@ -1135,7 +1151,7 @@ async function campaignOverview(ctx: ToolContext, args: Record<string, unknown>)
     // No `ac`: Armour Class is calculated from worn gear in the app (src/rules/armorClass.ts)
     // and the stored column is only a retired number. Reporting a gear-blind figure here
     // would contradict the sheet, so the tool leaves it out rather than guess.
-    ctx.supabase.from("party_members").select("id, name, class, level, current_hp, max_hp").eq("campaign_id", campaignId),
+    ctx.supabase.from("party_members").select("id, name, level, current_hp, max_hp, classes:character_classes!character_classes_party_member_id_fkey(class_name,subclass_name,levels,is_primary,sort_order)").eq("campaign_id", campaignId),
     ctx.supabase.from("quests").select("id, title, summary, status").eq("campaign_id", campaignId).eq("status", "active"),
     ctx.supabase.from("notes").select("id, title, session_id, updated_at").eq("campaign_id", campaignId).order("updated_at", { ascending: false }).limit(5),
   ]);
@@ -1149,7 +1165,8 @@ async function campaignOverview(ctx: ToolContext, args: Record<string, unknown>)
   return {
     campaign: campaign.data,
     world,
-    party: party.data ?? [],
+    // Each character's `class` is worked out from its class rows: no column of `party_members` holds it.
+    party: (party.data ?? []).map(({ classes, ...member }) => ({ ...member, class: classLabel(classes as ClassLabelRow[], { subclass: true }) || null })),
     active_quests: quests.data ?? [],
     recent_notes: notes.data ?? [],
   };

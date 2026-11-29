@@ -7,6 +7,7 @@
 import type { CampaignSearchHit } from "@edge-shared/campaignSearch.ts";
 import { GROUP_ORDER, mergeSearchGroups, type SearchGroup, type SearchHit } from "@/lib/search/mergeSearchHits";
 import { searchRoute } from "@/lib/search/searchRoute";
+import { classLabel, type ClassLabelRow } from "@/lib/party/classLabel";
 
 export { SEARCH_KINDS, searchRoute, type SearchKind } from "@/lib/search/searchRoute";
 
@@ -20,7 +21,8 @@ export type NpcSearchRow = {
   // `npcs` and `locations` reference each other twice, so the embed names its FK.
   location: { name: string } | null;
 };
-export type PartySearchRow = { id: string; name: string; class: string | null; level: number | null };
+/** A character's class rows ride along on the search read (the embed names its FK: `character_classes` also reaches `party_members` through junction tables). */
+export type PartySearchRow = { id: string; name: string; level: number | null; character_classes: ClassLabelRow[] };
 export type DeitySearchRow = { id: string; name: string; titles: string | null; domains: string[] | null };
 
 function joinDetail(parts: (string | null | undefined)[]): string | null {
@@ -76,7 +78,7 @@ export function partyHit(r: PartySearchRow): SearchHit {
     id: r.id,
     name: r.name,
     route: searchRoute("party_member", r.id),
-    detail: joinDetail([r.class, r.level === null ? null : `level ${r.level}`]),
+    detail: joinDetail([classLabel(r.character_classes), r.level === null ? null : `level ${r.level}`]),
     matchedBy: "name",
   };
 }

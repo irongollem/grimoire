@@ -54,15 +54,19 @@ export function useCreationLevelOne(input: CreationLevelOneInput) {
 
   // The level-up machinery reads a stored member. A new character is one at
   // level 0 whose scores are the ones it will end up with.
-  const member = computed<PartyMember>(() => ({
-    ...f,
-    id: "",
-    level: 0,
-    proficiency_bonus: STARTING_PROFICIENCY_BONUS,
-    ...input.finalScores.value,
-    weapon_masteries: f.weapon_masteries,
-    level_choices: {},
-  }) as PartyMember);
+  const member = computed<PartyMember>(() => {
+    // The form's class and subclass are what the character is about to take, not columns of a stored member.
+    const { class: _class, subclass: _subclass, ...fields } = f;
+    return {
+      ...fields,
+      id: "",
+      level: 0,
+      proficiency_bonus: STARTING_PROFICIENCY_BONUS,
+      ...input.finalScores.value,
+      weapon_masteries: f.weapon_masteries,
+      level_choices: {},
+    } as PartyMember;
+  });
 
   const className = computed(() => input.selectedClass.value?.class_name ?? "");
 

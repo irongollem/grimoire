@@ -21,6 +21,8 @@ vi.mock("@/composables/party/useActiveParty", () => ({
     data: ref([{ id: "pm1", name: "Toddy" }, { id: "pm2", name: "Fresco" }, { id: "pm3", name: "Rosie" }]),
   }),
 }));
+const classRows = ref<{ class_name: string; subclass_name: string | null; levels: number; is_primary: boolean; sort_order: number }[]>([]);
+vi.mock("@/composables/party/useCharacterClasses", () => ({ useCharacterClasses: () => ({ data: classRows }) }));
 vi.mock("@/composables/rules/useSpecies", () => ({ useSpeciesNames: () => () => "Sippet" }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: vi.fn(), fromError: () => "x" }) }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => authState }));
@@ -39,7 +41,6 @@ function member(overrides: Partial<PartyMember> = {}): PartyMember {
     campaign_id: "c1",
     name: "Toddy Bellows",
     player_name: "Sam",
-    class: "Bard",
     level: 6,
     portrait_url: null,
     portrait_focal_point: null,
@@ -82,6 +83,21 @@ describe("SetDownDialog", () => {
     await w.find("[data-testid=game-date]").setValue("30 Kythorn 1492 DR");
     expect(w.find(".card-stub").text()).toContain("30 Kythorn 1492 DR");
     expect(w.find(".card-stub").text()).toContain("fallen");
+  });
+
+  it("previews every class of a multiclass character, primary first (#1284)", () => {
+    classRows.value = [
+      { class_name: "Wizard", subclass_name: null, levels: 3, is_primary: false, sort_order: 1 },
+      { class_name: "Fighter", subclass_name: null, levels: 4, is_primary: true, sort_order: 0 },
+    ];
+    const w = render({ mode: "fallen", member: member() });
+    expect(w.findComponent(stubs.MemorialCard).props("memorial").class_name).toBe("Fighter 4 / Wizard 3");
+    classRows.value = [];
+  });
+
+  it("previews no class for a character with no class rows", () => {
+    const w = render({ mode: "fallen", member: member() });
+    expect(w.findComponent(stubs.MemorialCard).props("memorial").class_name).toBeNull();
   });
 
   it("sends the DM's fields for a fall, and never last words", async () => {

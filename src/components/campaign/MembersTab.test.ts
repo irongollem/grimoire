@@ -15,16 +15,25 @@ const mocks = vi.hoisted(() => ({
   isDM: { value: true },
   deleteCharacter: vi.fn(),
   detach: vi.fn(),
+  classes: [] as { party_member_id: string; class_name: string; levels: number; is_primary: boolean; sort_order: number }[],
 }));
 
 const member = { id: "m1", user_id: "u1", role: "player", display_name: "Robin", party_member_id: null };
 const ownerRow = { id: "m0", user_id: "owner", role: "dm", display_name: "Ola", party_member_id: null };
 const coDmRow = { id: "m2", user_id: "u2", role: "dm", display_name: "Cass", party_member_id: "p2" };
 const party = [
-  { id: "p1", name: "Orphan", class: null, level: null, owner_user_id: null, is_dm_managed: false },
-  { id: "p2", name: "Mine", class: null, level: null, owner_user_id: "u1", is_dm_managed: false },
+  { id: "p1", name: "Orphan", level: null, owner_user_id: null, is_dm_managed: false },
+  { id: "p2", name: "Mine", level: null, owner_user_id: "u1", is_dm_managed: false },
 ];
 
+vi.mock("@/composables/useRowsByIds", async (orig) => ({
+  ...(await orig<typeof import("@/composables/useRowsByIds")>()),
+  useRowsByIds: (await import("@/test/classRowsByIds")).classRowsByIds(() => mocks.classes),
+}));
+vi.mock("@/composables/party/useCharacterClasses", async (orig) => ({
+  ...(await orig<object>()),
+  useAllCampaignCharacterClasses: (await import("@/test/classRowsByIds")).campaignClassRows(() => mocks.classes),
+}));
 vi.mock("@/composables/memorials/useMemorials", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/composables/memorials/useMemorials")>()),
   useCampaignMemorials: () => ({ data: { value: [] } }),
@@ -89,6 +98,7 @@ beforeEach(() => {
   mocks.isDM.value = true;
   mocks.deleteCharacter.mockReset();
   mocks.detach.mockReset();
+  mocks.classes = [];
   party.splice(2);
 });
 
@@ -242,6 +252,24 @@ describe("which characters a seat can pick", () => {
   });
 });
 
+describe("a character's class on this screen (#1284)", () => {
+  const twoClasses = (id: string) => [
+    { party_member_id: id, class_name: "Fighter", levels: 4, is_primary: true, sort_order: 0 },
+    { party_member_id: id, class_name: "Wizard", levels: 3, is_primary: false, sort_order: 1 },
+  ];
+
+  it("names both classes of a multiclass character without a player, not just the primary", () => {
+    mocks.classes = twoClasses("p1");
+    expect(mountTab().text()).toContain("Fighter 4 / Wizard 3");
+  });
+
+  it("builds the seat picker option from the class rows", () => {
+    mocks.classes = twoClasses("p1");
+    const names = mountTab().findComponent(EntityComboboxStub).props("options").map((o: { name: string }) => o.name);
+    expect(names).toContain("Orphan · Fighter 4 / Wizard 3");
+  });
+});
+
 describe("characters without a player", () => {
   const rowOf = (name: string) => party.find((pm) => pm.name === name)!;
   const orphanNames = (wrapper: ReturnType<typeof mountTab>) =>
@@ -249,9 +277,9 @@ describe("characters without a player", () => {
 
   it("lists only characters nobody holds: not a DM's pool, not a seated one, not a present player's", () => {
     party.push(
-      { id: "p3", name: "Pool", class: null, level: null, owner_user_id: null, is_dm_managed: true },
-      { id: "p4", name: "Left", class: null, level: null, owner_user_id: "gone", is_dm_managed: false },
-      { id: "p5", name: "Seated", class: null, level: null, owner_user_id: null, is_dm_managed: false },
+      { id: "p3", name: "Pool", level: null, owner_user_id: null, is_dm_managed: true },
+      { id: "p4", name: "Left", level: null, owner_user_id: "gone", is_dm_managed: false },
+      { id: "p5", name: "Seated", level: null, owner_user_id: null, is_dm_managed: false },
     );
     mocks.rows.value = [{ ...member, party_member_id: "p5" }];
     expect(orphanNames(mountTab()).sort()).toEqual(["Left", "Orphan"]);
@@ -270,7 +298,7 @@ describe("characters without a player", () => {
   });
 
   it("detaches a claimed character to its owner's pool, and never deletes it", async () => {
-    party.push({ id: "p4", name: "Left", class: null, level: null, owner_user_id: "gone", is_dm_managed: false });
+    party.push({ id: "p4", name: "Left", level: null, owner_user_id: "gone", is_dm_managed: false });
     mocks.rows.value = [member];
     mocks.confirm.mockResolvedValue(false);
     const wrapper = mountTab();

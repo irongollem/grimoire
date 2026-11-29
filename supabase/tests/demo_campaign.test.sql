@@ -721,7 +721,7 @@ select is(
 
 select is(
   (select jsonb_build_object(
-            'class', pm.class, 'subclass', pm.subclass,
+            'class', cc.class_name, 'subclass', cc.subclass_name,
             'pinned_to_the_official_class', cc.class_definition_id = (select id from public.system_classes where ruleset = '2014' and class_name = 'Bard'),
             'subclass_is_the_copys_own', d.campaign_id = pm.campaign_id and d.user_id = pm.user_id,
             'not_the_templates', d.id <> '91200000-0000-4000-8000-000000000083')
