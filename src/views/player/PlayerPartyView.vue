@@ -55,7 +55,7 @@
             @open-filters="filtersOpen = true"
           />
 
-          <p v-if="readMapError" class="text-body italic text-muted-foreground">
+          <p v-if="readMapError || unreadError" class="text-body italic text-muted-foreground">
             Your people could not be loaded. Try again in a moment.
           </p>
           <ListSkeleton v-else-if="!ready || groupsPending" variant="rows" :count="4" />
@@ -184,7 +184,7 @@ const { data: members, isLoading: partyLoading } = useActiveParty();
 const { data: companions } = useCompanions();
 const { data: allSharedNpcs, isLoading: npcsLoading } = useSharedNpcs();
 const { data: revealMoments, isLoading: revealsLoading } = useMyNpcRevealMoments();
-const { data: unreadRows } = useMyUnread();
+const { data: unreadRows, isError: unreadError } = useMyUnread();
 const { isNew: isNpcNew, readAt: readMap, isError: readMapError } = useReadItems("npc");
 const { mutate: markNpcRead } = useMarkRead();
 

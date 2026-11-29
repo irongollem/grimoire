@@ -164,9 +164,9 @@ describe("live sync registries", () => {
     // A co-DM's or a second device's edit rings `<table>_player`; this tab must
     // refresh its own `npcs` root as well as the players' projection.
     expect(SIGNAL_KEYS.get("npcs_player")).toEqual(["npcs", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, REVEALS_KEY]);
-    expect(SIGNAL_KEYS.get("npcs")).toEqual(["npcs", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, CONNECTIONS_KEY, REVEALS_KEY]);
+    expect(SIGNAL_KEYS.get("npcs")).toEqual(["npcs", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, CONNECTIONS_KEY]);
     expect(SIGNAL_KEYS.get("factions")).toEqual(["factions", PLAYER_FACTIONS_KEY, CAMPAIGN_SECRETS_KEY, CONNECTIONS_KEY]);
-    expect(SIGNAL_KEYS.get("notes")).toEqual(["notes", PLAYER_NOTES_KEY, CAMPAIGN_SECRETS_KEY, REVEALS_KEY]);
+    expect(SIGNAL_KEYS.get("notes")).toEqual(["notes", PLAYER_NOTES_KEY, CAMPAIGN_SECRETS_KEY]);
     // Bug caught (#1292 4d): a discovery shared or withdrawn leaving the Bestiary's dot stale.
     expect(SIGNAL_KEYS.get("discovered_monsters")).toEqual(["discovered-monsters", REVEALS_KEY]);
     for (const signal of ["locations", "items", "puzzle_rooms"]) {
@@ -189,10 +189,19 @@ describe("live sync registries", () => {
   });
 
   // Fails if unsharing a person, place or handout leaves its dot lit: the unread set (get_my_unread) is read under the
-  // reveals root, and only a reveal rang it before, never the share going away.
+  // reveals root, and an unshare writes no reveal row. Each projection signal rings on that update (puzzles have no
+  // projection signal, so their own carries it); a deletion cascades to the reveals row, whose own ring covers it.
   it("refreshes the player's unread set when a person, place, handout, note, puzzle or quest beat stops being shared", () => {
-    for (const signal of ["npcs", "npcs_player", "locations", "locations_player", "scriptorium_documents", "notes", "notes_player", "puzzle_rooms", "quests", "quests_player", "quest_beats_player"]) {
+    for (const signal of ["reveals", "npcs_player", "locations_player", "scriptorium_documents", "notes_player", "puzzle_rooms", "quests_player", "quest_beats_player"]) {
       expect(SIGNAL_KEYS.get(signal), signal).toContain(REVEALS_KEY);
+    }
+  });
+
+  // Fails if the unread query rides a base table signal that its projection signal already covers: every DM autosave
+  // would then make every player tab refetch get_my_unread a second time, though no share changed.
+  it("does not refetch the unread set on every edit of a person, place, note or quest", () => {
+    for (const signal of ["npcs", "locations", "notes", "quests"]) {
+      expect(SIGNAL_KEYS.get(signal), signal).not.toContain(REVEALS_KEY);
     }
   });
 });

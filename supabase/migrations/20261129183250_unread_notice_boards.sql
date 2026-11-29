@@ -62,8 +62,9 @@ as $$
     from public.party_members pm
    cross join (select coalesce(current_setting('grimoire.party_join', true), '') = 'on' as joining) j
     left join lateral (
+      -- Read only for a joining character (a one-time filter, so an ordinary share never scans the log).
       select r.revealed_at, r.session_id from public.reveals r
-       where r.campaign_id = p_campaign_id
+       where j.joining and r.campaign_id = p_campaign_id
          and r.npc_id is not distinct from p_npc_id
          and r.location_id is not distinct from p_location_id
          and r.document_id is not distinct from p_document_id
@@ -94,6 +95,13 @@ begin
   perform private.log_reveals(new.campaign_id,
     array(select pm.id from public.party_members pm where pm.campaign_id = new.campaign_id),
     p_notice_board_id => new.id);
+  -- The notices on it go up with it: one put up while the board was hidden was never revealed, so it is news now. One
+  -- already revealed keeps its first moment (the log's conflict rule).
+  perform private.log_reveals(new.campaign_id,
+    array(select pm.id from public.party_members pm where pm.campaign_id = new.campaign_id),
+    p_notice_board_pin_id => p.id)
+    from public.notice_board_pins p
+   where p.board_id = new.id and p.status <> 'draft';
   return null;
 end;
 $$;
@@ -104,7 +112,10 @@ security definer
 set search_path = ''
 as $$
 begin
-  if new.campaign_id is null or new.status = 'draft' or (tg_op = 'UPDATE' and old.status <> 'draft') then
+  -- A notice is revealed when it goes up, or when it is moved onto another board; a notice the character already saw
+  -- keeps its first moment (the log's conflict rule), so only a move off a hidden board is news.
+  if new.campaign_id is null or new.status = 'draft'
+     or (tg_op = 'UPDATE' and old.status <> 'draft' and old.board_id is not distinct from new.board_id) then
     return null;
   end if;
   if not exists (select 1 from public.notice_boards b where b.id = new.board_id and b.is_revealed) then
@@ -123,7 +134,7 @@ create trigger notice_boards_record_reveals
   after insert or update of is_revealed on public.notice_boards
   for each row execute function private.record_notice_board_reveals();
 create trigger notice_board_pins_record_reveals
-  after insert or update of status on public.notice_board_pins
+  after insert or update of status, board_id on public.notice_board_pins
   for each row execute function private.record_notice_board_pin_reveals();
 
 create or replace function public.get_my_unread(p_campaign_id uuid, p_preview_member_id uuid default null)
