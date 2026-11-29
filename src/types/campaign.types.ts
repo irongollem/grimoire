@@ -10,12 +10,6 @@ import type { ExploreParty } from "./exploreParty.types.ts";
 /** Re-exported: the shape lives in its own file so the server can read it without this module's imports. */
 export type { ExploreParty };
 
-/** Per-campaign house-rule toggles. Shape is open-ended; known keys are typed. */
-export interface CampaignOptionalRules {
-  /** PHB multiclass prereqs waived — any character can multiclass regardless of ability scores. */
-  ignore_multiclass_prereqs?: boolean;
-}
-
 export interface Campaign {
   id: string;
   user_id: string;
@@ -46,7 +40,6 @@ export interface Campaign {
    *  still sees their own view normally. Useful for in-person sessions
    *  where the VTT is used for map + fog only. */
   battle_map_show_tokens: boolean;
-  optional_rules: CampaignOptionalRules;
   excluded_monster_ids: string[];
   disabled_class_names: string[];
   disabled_species_ids: string[];
@@ -111,7 +104,6 @@ export type CampaignInsert = Omit<
   | "map_memory"
   | "player_sight"
   | "table_violence"
-  | "optional_rules"
   | "game_system"
   | "allows_mixed_rulesets"
   | ProviderFields
@@ -144,7 +136,6 @@ export type CampaignInsert = Omit<
   map_memory?: Campaign["map_memory"];
   player_sight?: Campaign["player_sight"];
   table_violence?: Campaign["table_violence"];
-  optional_rules?: CampaignOptionalRules;
   game_system?: GameSystemKey;
   allows_mixed_rulesets?: boolean;
   image_provider?: string | null;

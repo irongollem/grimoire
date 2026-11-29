@@ -125,7 +125,6 @@ describe("libraryPuzzleToInsert", () => {
     expect(insert.image_url).toBe(puzzle.image_url);
     expect(insert.image_focal_point).toEqual({ x: 0.5, y: 0.5 });
     expect(insert.campaign_id).toBe("camp-1");
-    expect(insert.is_shared).toBe(false);
     expect(insert.shared_hints).toEqual([]);
     expect(insert.player_visible_to).toEqual([]);
     expect(insert.location_id).toBeNull();

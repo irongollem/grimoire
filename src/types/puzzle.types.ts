@@ -65,16 +65,8 @@ export interface PuzzleRoom {
   image_focal_point: { x: number; y: number } | null;
   tags: string[];
   notes: string | null;
-  /** Campaign this puzzle is shared into (set automatically when is_shared = true) */
+  /** Campaign this puzzle belongs to; sharing it with players sets it. */
   campaign_id: string | null;
-  /**
-   * Whether players in the campaign can see this puzzle.
-   *
-   * Derived from `player_visible_to` and kept in lockstep with it — shared ⇔
-   * the audience is non-empty. It survives because it is what assigns
-   * `campaign_id`; the audience is the authority on who actually sees the row.
-   */
-  is_shared: boolean;
   /**
    * Party member ids this puzzle is revealed to; `[]` is nobody. Added by
    * `20260817230740` so puzzles can name an audience like every other

@@ -265,18 +265,18 @@ The generator produces a complete puzzle pre-filled into the editor. The text ca
 
 #### Reveal (DM view)
 
-Puzzles were the last entity that could not name an audience — a single `is_shared` boolean revealed the room to the whole campaign or to nobody, which is why the unified reveal control (#741) did not fit them. `20260817230740` added `player_visible_to`, so a DM can hand the riddle to the character standing in front of it.
+A puzzle names its audience in `player_visible_to`, so a DM can hand the riddle to the character standing in front of it.
 
 In view mode the header carries `PuzzleRevealControl`:
 
-1. **Who** — party members, as everywhere else in the app. Writing an audience also sets `is_shared` (shared ⇔ the list is non-empty) and auto-assigns `campaign_id` to the active campaign, but only if the puzzle isn't already scoped — see Campaign scope below.
+1. **Who** — party members, as everywhere else in the app. Writing an audience also assigns `campaign_id` to the active campaign, but only if the puzzle isn't already scoped — see Campaign scope below.
 2. **What** — which hints the party has been given, stored in `shared_hints[]`. The hint ladder is the puzzle's reveal ladder, so it sits with the audience decision. The hints list further down the page keeps its own per-hint toggle, because that is where the DM is reading the hint text; both write the same column through the same mutation.
 
 Hiding from everyone clears the revealed hints — the next group should start from the top — but leaves `campaign_id` untouched.
 
 **Read-Aloud** is no longer part of the share panel. It is prose the DM writes, not a switch they flip, so it lives in the page body with the puzzle's other text, saved on blur.
 
-`is_shared` survives as a derived flag rather than a second source of truth: it is what assigns `campaign_id`, and the player projection now gates on the audience (`private.is_puzzle_player_visible`). The migration backfilled every already-shared puzzle to its campaign's whole party, so no player lost a puzzle they could see.
+A puzzle is shared exactly when its audience is not empty; the player projection gates on the audience (`private.is_puzzle_player_visible`), and nothing else records it.
 
 #### Campaign scope
 
@@ -619,7 +619,6 @@ A board can hang at a place (`<EntityPlacements kind="notice_board" />`, "Hangs 
 | `success_outcome`     | Tiptap JSON\|null  |                                                                                          |
 | `failure_consequence` | Tiptap JSON\|null  |                                                                                          |
 | `campaign_id`         | string\|null       | NULL = every campaign, set = only that campaign; Scope control or sharing sets it (#597) |
-| `is_shared`           | boolean            | Derived: shared ⇔ `player_visible_to` is non-empty. Kept because it assigns `campaign_id` |
 | `player_visible_to`   | string[]           | Party member ids the puzzle is revealed to; `[]` is nobody (#741, `20260817230740`)      |
 | `shared_hints`        | number[]           | Orders of revealed hints                                                                 |
 | `read_aloud`          | string\|null       | Scripted narration for players                                                           |

@@ -36,7 +36,6 @@ export function libraryPuzzleToInsert(puzzle: LibraryPuzzle, campaignId: string)
   return {
     ...content,
     campaign_id: campaignId,
-    is_shared: false,
     shared_hints: [],
     player_visible_to: [],
     location_id: null,

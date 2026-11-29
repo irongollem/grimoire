@@ -2,10 +2,9 @@
   <!--
     A puzzle's reveal, in the app's one reveal control.
 
-    Puzzles were the last entity that could not name an audience: a single
-    `is_shared` boolean revealed the room to the whole campaign or to nobody.
-    `20260817230740` gave them `player_visible_to`, so the DM can hand the
-    riddle to the character standing in front of it.
+    A puzzle's audience is `player_visible_to`, so the DM can hand the riddle
+    to the character standing in front of it; shared means that list is not
+    empty.
 
     The "what" is which hints the party has been given. Hints are the puzzle's
     reveal ladder — a DM lets them out one at a time as the table gets stuck —
@@ -85,7 +84,6 @@ const adapter = arrayRevealAdapter(
     if (!shared) sharedHints.value = [];
     save({
       player_visible_to: next,
-      is_shared: shared,
       shared_hints: sharedHints.value,
       // Sharing a general puzzle scopes it here, and that is not a side effect
       // to design away: get_player_visible_puzzles finds a puzzle by its

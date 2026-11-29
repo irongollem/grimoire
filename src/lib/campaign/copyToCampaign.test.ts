@@ -278,15 +278,13 @@ describe("buildCopyPlan — puzzle_rooms", () => {
     expect(referencedIds("puzzle_rooms", row)).toEqual({ dungeon_features: ["feat-1"] });
   });
 
-  it("always clears player_visible_to and is_shared, silently — never in the drop report", () => {
+  it("always clears player_visible_to, silently — never in the drop report", () => {
     const row = {
       id: "p1",
       player_visible_to: ["pm-1", "pm-2"],
-      is_shared: true,
     };
     const { payload, dropped } = buildCopyPlan("puzzle_rooms", row, TARGET_CAMPAIGN, USER_ID, new Map());
     expect(payload.player_visible_to).toEqual([]);
-    expect(payload.is_shared).toBe(false);
     expect(dropped).toEqual([]);
   });
 });
