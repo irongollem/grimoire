@@ -8,7 +8,7 @@ import { useCampaignStore } from "@/stores/campaign";
 /** Every cached unread set, whoever's it is: marking a thing read edits these in place. The `reveals` root rings (SIGNAL_KEYS), so a reveal or an unshare refreshes it without a poll. */
 export const MY_UNREAD_KEY = [REVEALS_KEY, "unread"] as const;
 
-export type UnreadKind = "npc" | "location" | "handout" | "note" | "puzzle" | "quest" | "notice_board";
+export type UnreadKind = "npc" | "location" | "handout" | "note" | "puzzle" | "quest" | "notice_board" | "discovery";
 
 export interface UnreadRow {
   kind: UnreadKind;

@@ -73,6 +73,8 @@ export function collectUnreadItems(src: UnreadSources): UnreadItem[] {
           return [{ kind: "puzzle", id: d.entity_id, title: d.title ?? "A puzzle", updatedAt: d.revealed_at, to: { name: "play-journal", query: { tab: "puzzles" } } }];
         case "notice_board":
           return []; // a board lights its Journal tab and its cards; the Hearth lists no board
+        case "discovery":
+          return []; // a discovered monster lights its Bestiary card; the Hearth lists no monster
         case "note": {
           const session = sessionOfNote.get(d.entity_id);
           if (session === undefined) return [];

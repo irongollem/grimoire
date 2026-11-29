@@ -176,6 +176,8 @@ const SYNC_TABLE_OVERRIDES: Readonly<Record<string, readonly string[]>> = {
   // does not cover, so it refreshes the players' projection as well.
   // REVEALS_KEY: an unshare takes a note off the player's unread set.
   notes: ["notes", PLAYER_NOTES_KEY, CAMPAIGN_SECRETS_KEY, REVEALS_KEY],
+  // A discovery reaching or leaving a character changes what is new for them (#1292).
+  discovered_monsters: ["discovered-monsters", REVEALS_KEY],
   factions: ["factions", PLAYER_FACTIONS_KEY, CAMPAIGN_SECRETS_KEY, CONNECTIONS_KEY],
   // REVEALS_KEY: an unshare takes a place off the player's unread set.
   locations: ["locations", CAMPAIGN_SECRETS_KEY, CONNECTIONS_KEY, REVEALS_KEY],
