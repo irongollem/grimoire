@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(7);
+select plan(10);
 
 -- #1292 PR 4c: a notice board is new when it went up for the character or a notice went up on it since, not when a
 -- notice on it is edited.
@@ -64,6 +64,33 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"12940000-0000-4000-8000-000000000002","role":"authenticated"}', true);
 -- Bug caught: a board whose news is a new notice staying quiet once read.
 select is(pg_temp.unread(), 'notice_board:The square', 'a new notice going up makes the board news again');
+
+-- A notice put up while the board is hidden.
+reset role;
+update public.notice_boards set is_revealed = false where id = '12940000-0000-4000-8000-000000000030';
+insert into public.player_read_items (user_id, campaign_id, entity_type, entity_id) values
+  ('12940000-0000-4000-8000-000000000002', '12940000-0000-4000-8000-000000000010', 'notice_board', '12940000-0000-4000-8000-000000000030')
+on conflict (user_id, entity_type, entity_id) do update set read_at = now();
+insert into public.notice_board_pins (id, user_id, campaign_id, board_id, status) values
+  ('12940000-0000-4000-8000-000000000042', '12940000-0000-4000-8000-000000000001', '12940000-0000-4000-8000-000000000010',
+   '12940000-0000-4000-8000-000000000030', 'up');
+select is((select count(*)::int from public.reveals where notice_board_pin_id = '12940000-0000-4000-8000-000000000042'), 0,
+  'a notice going up on a hidden board is not revealed yet');
+update public.notice_boards set is_revealed = true where id = '12940000-0000-4000-8000-000000000030';
+-- Bug caught: the board's own reveal already existing, so a notice posted while it was hidden never became news.
+select is((select count(*)::int from public.reveals where notice_board_pin_id = '12940000-0000-4000-8000-000000000042'), 1,
+  'the board going back up reveals the notice posted while it was hidden');
+
+-- A notice moved onto this board from a hidden one.
+insert into public.notice_boards (id, user_id, campaign_id, name, is_revealed) values
+  ('12940000-0000-4000-8000-000000000031', '12940000-0000-4000-8000-000000000001', '12940000-0000-4000-8000-000000000010', 'The back room', false);
+insert into public.notice_board_pins (id, user_id, campaign_id, board_id, status) values
+  ('12940000-0000-4000-8000-000000000043', '12940000-0000-4000-8000-000000000001', '12940000-0000-4000-8000-000000000010',
+   '12940000-0000-4000-8000-000000000031', 'up');
+update public.notice_board_pins set board_id = '12940000-0000-4000-8000-000000000030' where id = '12940000-0000-4000-8000-000000000043';
+-- Bug caught: only a change of status watched, so a notice moved onto a visible board was never revealed.
+select is((select count(*)::int from public.reveals where notice_board_pin_id = '12940000-0000-4000-8000-000000000043'), 1,
+  'a notice moved onto a visible board is revealed');
 
 -- Taken down: not news.
 reset role;

@@ -57,8 +57,9 @@ as $$
     from public.party_members pm
    cross join (select coalesce(current_setting('grimoire.party_join', true), '') = 'on' as joining) j
     left join lateral (
+      -- Read only for a joining character (a one-time filter, so an ordinary share never scans the log).
       select r.revealed_at, r.session_id from public.reveals r
-       where r.campaign_id = p_campaign_id
+       where j.joining and r.campaign_id = p_campaign_id
          and r.npc_id is not distinct from p_npc_id
          and r.location_id is not distinct from p_location_id
          and r.document_id is not distinct from p_document_id

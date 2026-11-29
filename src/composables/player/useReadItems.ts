@@ -1,12 +1,11 @@
 import { computed } from "vue";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
-import { MY_UNREAD_KEY, type UnreadRow } from "@/composables/player/useMyUnread";
+import { MY_UNREAD_KEY, UNREAD_KINDS, type UnreadRow } from "@/composables/player/useMyUnread";
 import { useCampaignStore } from "@/stores/campaign";
 
 const KEY = "player_read_items";
 /** The kinds `get_my_unread` judges: marking one read refreshes that set. */
-const UNREAD_KINDS: readonly string[] = ["npc", "location", "handout", "note", "puzzle", "quest", "notice_board", "discovery", "canon_told", "canon_lore", "canon_backstory"];
 // Items not updated after this date are considered pre-read for existing users,
 // preventing everything from appearing as "new" on first feature deployment.
 // The kinds `get_my_unread` does not judge (journal entries, tomes, downtime outcomes) still use it.
@@ -112,7 +111,7 @@ export function useMarkRead() {
       for (const [key, data] of ctx.prevUnread) qc.setQueryData(key, data);
     },
     onSettled: (_data, _err, { entityType }) => {
-      if (UNREAD_KINDS.includes(entityType)) void qc.invalidateQueries({ queryKey: MY_UNREAD_KEY });
+      if ((UNREAD_KINDS as readonly string[]).includes(entityType)) void qc.invalidateQueries({ queryKey: MY_UNREAD_KEY });
     },
   });
 }
