@@ -19,7 +19,7 @@ export interface RevealMoment {
   session_id: string | null;
 }
 
-/** The earliest reveal moment per NPC from a viewer's `npc_reveals` rows. */
+/** The earliest reveal moment per NPC from a viewer's NPC rows of `reveals`. */
 export function earliestRevealPerNpc(
   rows: readonly { npc_id: string; revealed_at: string; session_id: string | null }[],
 ): Map<string, RevealMoment> {

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import { fetchAllRows } from "@/lib/fetchAllRows";
+import { REVEALS_KEY } from "@/lib/campaignLiveSync/registry";
 import { useParty } from "@/composables/party/useParty";
 import { useCampaignStore } from "@/stores/campaign";
 import {
@@ -26,50 +27,57 @@ function embeddedName(value: unknown, column: string): string | null {
 }
 
 interface RevealDbRow {
+  id: string;
+  npc_id: string | null;
+  location_id: string | null;
+  document_id: string | null;
   party_member_id: string;
   revealed_at: string;
   approximate: boolean;
   session_id: string | null;
-  [column: string]: unknown;
+  npcs: unknown;
+  locations: unknown;
+  scriptorium_documents: unknown;
 }
 
-interface RevealQuery {
-  table: "npc_reveals" | "location_reveals" | "handout_reveals";
-  entityColumn: string;
-  embed: string;
-  nameColumn: string;
-  fallback: string;
-}
-
-const REVEAL_QUERIES: Record<"person" | "place" | "handout", RevealQuery> = {
-  person: { table: "npc_reveals", entityColumn: "npc_id", embed: "npcs(name)", nameColumn: "npcs", fallback: "Someone" },
-  place: { table: "location_reveals", entityColumn: "location_id", embed: "locations(name)", nameColumn: "locations", fallback: "A place" },
-  handout: { table: "handout_reveals", entityColumn: "document_id", embed: "scriptorium_documents(title)", nameColumn: "scriptorium_documents", fallback: "A handout" },
-};
-
+/** One read of the reveals log, split into people, places and handouts by which column is set. */
 async function fetchReveals(
   campaignId: string,
   sessionId: string | null,
-  spec: RevealQuery,
-): Promise<RevealRow[]> {
+): Promise<{ person: RevealRow[]; place: RevealRow[]; handout: RevealRow[] }> {
   const data = await fetchAllRows<RevealDbRow>((from, to) => {
     const base = supabase
-      .from(spec.table)
-      .select(`${spec.entityColumn}, party_member_id, revealed_at, approximate, session_id, ${spec.embed}`)
+      .from("reveals")
+      .select(
+        "id, npc_id, location_id, document_id, party_member_id, revealed_at, approximate, session_id, npcs(name), locations(name), scriptorium_documents(title)",
+      )
       .eq("campaign_id", campaignId);
     return (sessionId === null ? base.is("session_id", null) : base.eq("session_id", sessionId))
-      .order(spec.entityColumn)
-      .order("party_member_id")
+      .order("id")
       .range(from, to) as unknown as PromiseLike<{ data: RevealDbRow[] | null; error: PostgrestError | null }>;
   });
-  return data.map((r) => ({
-    entityId: String(r[spec.entityColumn]),
-    name: embeddedName(r[spec.nameColumn], spec.table === "handout_reveals" ? "title" : "name") ?? spec.fallback,
-    partyMemberId: r.party_member_id,
-    revealedAt: r.revealed_at,
-    approximate: r.approximate,
-    sessionId: r.session_id,
-  }));
+  const out = { person: [] as RevealRow[], place: [] as RevealRow[], handout: [] as RevealRow[] };
+  for (const r of data) {
+    const common = {
+      id: r.id,
+      partyMemberId: r.party_member_id,
+      revealedAt: r.revealed_at,
+      approximate: r.approximate,
+      sessionId: r.session_id,
+    };
+    if (r.npc_id) {
+      out.person.push({ ...common, entityId: r.npc_id, name: embeddedName(r.npcs, "name") ?? "Someone" });
+    } else if (r.location_id) {
+      out.place.push({ ...common, entityId: r.location_id, name: embeddedName(r.locations, "name") ?? "A place" });
+    } else if (r.document_id) {
+      out.handout.push({
+        ...common,
+        entityId: r.document_id,
+        name: embeddedName(r.scriptorium_documents, "title") ?? "A handout",
+      });
+    }
+  }
+  return out;
 }
 
 interface CreatureDbRow {
@@ -176,10 +184,8 @@ async function fetchCombat(campaignId: string, sessionId: string): Promise<Comba
 }
 
 async function fetchLearned(campaignId: string, sessionId: string | null): Promise<LearnedRaw> {
-  const [person, place, handout, creatures, quests, combat] = await Promise.all([
-    fetchReveals(campaignId, sessionId, REVEAL_QUERIES.person),
-    fetchReveals(campaignId, sessionId, REVEAL_QUERIES.place),
-    fetchReveals(campaignId, sessionId, REVEAL_QUERIES.handout),
+  const [{ person, place, handout }, creatures, quests, combat] = await Promise.all([
+    fetchReveals(campaignId, sessionId),
     fetchCreatures(campaignId, sessionId),
     fetchQuestSteps(campaignId, sessionId),
     sessionId === null ? Promise.resolve([]) : fetchCombat(campaignId, sessionId),
@@ -239,14 +245,14 @@ export function useMoveLearned() {
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: [SESSION_LEARNED_KEY] });
       // The same reveal rows back the log's people counts and the unsorted count.
-      void queryClient.invalidateQueries({ queryKey: ["npc-reveals"] });
+      void queryClient.invalidateQueries({ queryKey: [REVEALS_KEY] });
     },
   });
 }
 
 export type FileSharedInput =
   | {
-      table: "npc_reveals" | "location_reveals" | "handout_reveals";
+      table: "reveals";
       entityColumn: "npc_id" | "location_id" | "document_id";
       entityId: string;
       memberIds: readonly string[];
@@ -283,7 +289,7 @@ export function useFileShared() {
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: [SESSION_LEARNED_KEY] });
       // The same reveal rows back the log's people counts and the unsorted count.
-      void queryClient.invalidateQueries({ queryKey: ["npc-reveals"] });
+      void queryClient.invalidateQueries({ queryKey: [REVEALS_KEY] });
     },
   });
 }

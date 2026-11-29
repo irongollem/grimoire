@@ -20,7 +20,9 @@ const party = [
 ];
 
 function reveal(over: Partial<RevealRow>): RevealRow {
+  const partyMemberId = over.partyMemberId ?? "m1";
   return {
+    id: `r-${partyMemberId}`,
     entityId: "npc-1",
     name: "Old Marta",
     partyMemberId: "m1",
@@ -31,7 +33,7 @@ function reveal(over: Partial<RevealRow>): RevealRow {
   };
 }
 
-const source = { kind: "person", table: "npc_reveals", entityColumn: "npc_id" } as const;
+const source = { kind: "person" } as const;
 
 function session(over: Partial<CampaignSession>): CampaignSession {
   return {
@@ -93,8 +95,8 @@ describe("groupPerCharacter", () => {
       sessionId: null,
     });
     expect(entries[0]?.recordRefs).toEqual([
-      { table: "npc_reveals", match: { npc_id: "npc-1", party_member_id: "m1" } },
-      { table: "npc_reveals", match: { npc_id: "npc-1", party_member_id: "m2" } },
+      { table: "reveals", match: { id: "r-m1" } },
+      { table: "reveals", match: { id: "r-m2" } },
     ]);
   });
 

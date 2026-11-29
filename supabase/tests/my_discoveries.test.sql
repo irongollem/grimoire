@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(5);
+select plan(6);
 
 -- A player's discoveries (#1299): the people and places revealed to their own character, first reveal each, and
 -- nobody else's.
@@ -30,13 +30,17 @@ insert into public.npcs (id, user_id, campaign_id, name) values
   ('12990000-0000-4000-8000-000000000031', '12990000-0000-4000-8000-000000000001', '12990000-0000-4000-8000-000000000010', 'Old Gorm');
 insert into public.locations (id, user_id, campaign_id, name) values
   ('12990000-0000-4000-8000-000000000040', '12990000-0000-4000-8000-000000000001', '12990000-0000-4000-8000-000000000010', 'The Ferry Steps');
+insert into public.scriptorium_documents (id, user_id, campaign_id, title) values
+  ('12990000-0000-4000-8000-000000000050', '12990000-0000-4000-8000-000000000001', '12990000-0000-4000-8000-000000000010', 'A letter');
 
--- Mira is revealed to Tansy, Old Gorm only to Bram, the Ferry Steps to Tansy.
-insert into public.npc_reveals (npc_id, party_member_id, campaign_id, revealed_at) values
+-- Mira is revealed to Tansy, Old Gorm only to Bram, the Ferry Steps and a letter (a handout) to Tansy.
+insert into public.reveals (npc_id, party_member_id, campaign_id, revealed_at) values
   ('12990000-0000-4000-8000-000000000030', '12990000-0000-4000-8000-000000000020', '12990000-0000-4000-8000-000000000010', '2026-11-01T10:00:00Z'),
   ('12990000-0000-4000-8000-000000000031', '12990000-0000-4000-8000-000000000021', '12990000-0000-4000-8000-000000000010', '2026-11-02T10:00:00Z');
-insert into public.location_reveals (location_id, party_member_id, campaign_id, revealed_at) values
+insert into public.reveals (location_id, party_member_id, campaign_id, revealed_at) values
   ('12990000-0000-4000-8000-000000000040', '12990000-0000-4000-8000-000000000020', '12990000-0000-4000-8000-000000000010', '2026-11-03T10:00:00Z');
+insert into public.reveals (document_id, party_member_id, campaign_id, revealed_at) values
+  ('12990000-0000-4000-8000-000000000050', '12990000-0000-4000-8000-000000000020', '12990000-0000-4000-8000-000000000010', '2026-11-04T10:00:00Z');
 
 set local role authenticated;
 select set_config('request.jwt.claim.role', 'authenticated', true);
@@ -47,6 +51,9 @@ select results_eq(
   $$ values ('location'::text, '12990000-0000-4000-8000-000000000040'::uuid, '2026-11-03T10:00:00Z'::timestamptz),
             ('npc'::text, '12990000-0000-4000-8000-000000000030'::uuid, '2026-11-01T10:00:00Z'::timestamptz) $$,
   'a player gets the people and places revealed to their character, with when');
+select is_empty(
+  $$ select 1 from public.get_my_discoveries('12990000-0000-4000-8000-000000000010') where entity_id = '12990000-0000-4000-8000-000000000050' $$,
+  'and not a handout, which the people and places lists do not read');
 select is_empty(
   $$ select 1 from public.get_my_discoveries('12990000-0000-4000-8000-000000000010') where entity_id = '12990000-0000-4000-8000-000000000031' $$,
   'and not what was revealed to another character');

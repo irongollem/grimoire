@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(15);
 
 -- merge_campaign_sessions (20261006151947): two log rows for one evening, the
 -- run and the written-up recap, become one row carrying both.
@@ -13,8 +13,8 @@ select plan(14);
 select set_eq(
   $$ select c.conrelid::regclass::text from pg_constraint c
       where c.contype = 'f' and c.confrelid = 'public.campaign_sessions'::regclass $$,
-  array['notes', 'session_proposals', 'encounter_state', 'npc_reveals', 'location_reveals',
-        'handout_reveals', 'discovered_monsters', 'quest_beat_transitions', 'npc_memories',
+  array['notes', 'session_proposals', 'encounter_state', 'reveals',
+        'discovered_monsters', 'quest_beat_transitions', 'npc_memories',
         'character_caretakers', 'agent_sessions', 'story_facts', 'party_member_memories',
         'canon_clues', 'canon_force_steps', 'canon_force_ticks', 'canon_lore_passages', 'canon_entries'],
   'the merge moves every link into the session log'
@@ -58,6 +58,23 @@ values ('98600000-0000-4000-8000-000000000030', '98600000-0000-4000-8000-0000000
 insert into public.session_proposals (id, user_id, campaign_id, proposed_date, title, session_id)
 values ('98600000-0000-4000-8000-000000000040', '98600000-0000-4000-8000-000000000001', '98600000-0000-4000-8000-000000000010',
         date '2026-10-02', 'Wolves', '98600000-0000-4000-8000-000000000021');
+
+-- One reveal of each kind, filed under the session that is absorbed (updated into it, so no insert trigger
+-- decides the session).
+insert into public.party_members (id, user_id, campaign_id, name, ruleset)
+values ('98600000-0000-4000-8000-000000000050', '98600000-0000-4000-8000-000000000002', '98600000-0000-4000-8000-000000000010', 'Wren', '2024');
+insert into public.npcs (id, user_id, campaign_id, name)
+values ('98600000-0000-4000-8000-000000000051', '98600000-0000-4000-8000-000000000001', '98600000-0000-4000-8000-000000000010', 'Mira');
+insert into public.locations (id, user_id, campaign_id, name)
+values ('98600000-0000-4000-8000-000000000052', '98600000-0000-4000-8000-000000000001', '98600000-0000-4000-8000-000000000010', 'The Steps');
+insert into public.scriptorium_documents (id, user_id, campaign_id, title)
+values ('98600000-0000-4000-8000-000000000053', '98600000-0000-4000-8000-000000000001', '98600000-0000-4000-8000-000000000010', 'A letter');
+insert into public.reveals (id, campaign_id, party_member_id, npc_id, location_id, document_id) values
+  ('98600000-0000-4000-8000-000000000060', '98600000-0000-4000-8000-000000000010', '98600000-0000-4000-8000-000000000050', '98600000-0000-4000-8000-000000000051', null, null),
+  ('98600000-0000-4000-8000-000000000061', '98600000-0000-4000-8000-000000000010', '98600000-0000-4000-8000-000000000050', null, '98600000-0000-4000-8000-000000000052', null),
+  ('98600000-0000-4000-8000-000000000062', '98600000-0000-4000-8000-000000000010', '98600000-0000-4000-8000-000000000050', null, null, '98600000-0000-4000-8000-000000000053');
+update public.reveals set session_id = '98600000-0000-4000-8000-000000000021'
+ where id in ('98600000-0000-4000-8000-000000000060', '98600000-0000-4000-8000-000000000061', '98600000-0000-4000-8000-000000000062');
 
 set local role authenticated;
 select set_config('request.jwt.claim.role', 'authenticated', true);
@@ -105,6 +122,8 @@ select is((select session_id from public.session_proposals where id = '98600000-
   '98600000-0000-4000-8000-000000000020'::uuid, 'and so does the scheduled session');
 -- Read as the owner: RLS hides another campaign's row from this DM either way.
 reset role;
+select is((select count(*)::integer from public.reveals where session_id = '98600000-0000-4000-8000-000000000020'), 3,
+  'a person, a place and a handout reveal each follow');
 select is((select count(*)::integer from public.campaign_sessions where id = '98600000-0000-4000-8000-000000000023'), 1,
   'another campaign''s session is untouched');
 

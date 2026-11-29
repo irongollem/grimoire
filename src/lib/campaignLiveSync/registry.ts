@@ -49,6 +49,8 @@ export const THREADS_KEY = "quest_threads";
 export const CLOCKS_KEY = "quest_clocks";
 export const OBJECTIVES_KEY = "quest_objectives";
 export const PLAYER_NPCS_KEY = "player-npcs";
+/** The root of every read of the reveals log (people, places and handouts shown to a character). */
+export const REVEALS_KEY = "reveals";
 export const PLAYER_NOTES_KEY = "player-notes";
 /** The notes still to sort into canon (#1226): the Notes page's one-time list. */
 export const NOTE_SORTING_KEY = "note-sorting";
@@ -231,12 +233,9 @@ export const SIGNAL_SOURCE_ENTRIES: ReadonlyArray<readonly [string, readonly str
   // player, DM-only, or carry no campaign_id (places and characters ring
   // through their parent).
   //
-  // What a player has been shown. The unsorted-facts count reads all three
-  // reveal tables under the "npc-reveals" root, and the session log files every
-  // reveal as a learned moment.
-  ["handout_reveals", ["session-learned", "npc-reveals"]],
-  ["location_reveals", ["session-learned", "npc-reveals"]],
-  ["npc_reveals", ["npc-reveals", PLAYER_NPCS_KEY, "session-learned"]],
+  // What a player has been shown: one log for people, places and handouts. Every read of it sits under the
+  // REVEALS_KEY root, and the session log files each reveal as a learned moment.
+  ["reveals", [REVEALS_KEY, "session-learned"]],
   ["npc_memories", [NPC_MEMORIES_KEY]],
   // What a party member lived through while someone else played them (#1021 row 26): their player reads it.
   ["party_member_memories", [PARTY_MEMBER_MEMORIES_KEY]],

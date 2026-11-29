@@ -398,7 +398,7 @@ Epic story 13. The fight itself is the campaign's own: an encounter, fought on t
 - **Three rules.** Only the played character (a sitting without one reveals nothing, and no other party member is added: in a campaign with other players, they learn it when their own character is there). Only ever more (nothing is removed from a list). Only with the kept turn.
 - **Through the caller's client**, so the DM's RLS decides the write and the campaign's own triggers (`locations_record_reveals`, `npcs_record_reveals`) log the reveal as they do for a hand-made share. A failure costs a reveal, never the turn.
 - **On the screen** the scene column shows the place's player summary once the place has been shown to the character (`placeSummaryFor`, the one gate between the DM's own row and the column), so it appears after the opening.
-- **Live** (17 Nov 2026): one turn in the workshop put Rosie in the place's and Honeycomb's lists and wrote one row each to `location_reveals` and `npc_reveals`.
+- **Live** (17 Nov 2026): one turn in the workshop put Rosie in the place's and Honeycomb's lists and wrote one `reveals` row for the place and one for the NPC.
 - **Monsters** enter the bestiary when a fight starts (see "The story turns into a fight").
 - **Not built:** items, a character seen but not spoken to, and revealing to companions who travel with the party.
 

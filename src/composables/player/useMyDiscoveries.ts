@@ -1,10 +1,11 @@
 import { computed } from "vue";
 import { useQuery } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
+import { REVEALS_KEY } from "@/lib/campaignLiveSync/registry";
 import { useCampaignStore } from "@/stores/campaign";
 
-/** The root `npc_reveals` and `location_reveals` both ring (SIGNAL_KEYS), so a reveal refreshes this without a poll. */
-export const MY_DISCOVERIES_KEY = "npc-reveals";
+/** The `reveals` root rings (SIGNAL_KEYS), so a reveal refreshes this without a poll. */
+export const MY_DISCOVERIES_KEY = REVEALS_KEY;
 
 export interface Discovery {
   kind: "npc" | "location";

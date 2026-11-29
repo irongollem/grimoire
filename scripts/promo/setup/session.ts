@@ -76,7 +76,7 @@ function leftoverTakeStartSql(campaign: string): string {
 function hideRevealedNpcSql(campaign: string): string {
   return `update public.npcs set player_visible_to = '{}', player_visible_fields = '{}'
            where campaign_id = ${campaign} and name = 'Sister Ribbon';
-          delete from public.npc_reveals where campaign_id = ${campaign};`;
+          delete from public.reveals where campaign_id = ${campaign} and npc_id is not null;`;
 }
 
 let takeStarted: string | null = null;
