@@ -10,7 +10,7 @@ import { randomBytes } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { quote, sql } from "./dev-db.ts";
+import { localPsql, psqlInvocation, quote, sql } from "./dev-db.ts";
 import { buildImportSql, collectSlugs, type DemoTable, type PulledTable, type ReferenceTable } from "./dev-demo-sql.ts";
 import { andFilters, detachMissingSpecies, ownershipFilter, type Rows, speciesIdsReferenced } from "./dev-ownership.ts";
 import { MissingRemoteTable, remoteCount, remoteRows } from "./dev-stack.ts";
@@ -34,9 +34,11 @@ export function runSqlFile(dbUrl: string, text: string): string {
   const file = join(dir, "import.sql");
   try {
     writeFileSync(file, text, { mode: 0o600 });
-    const run = spawnSync("psql", [dbUrl, "-q", "-v", "ON_ERROR_STOP=1", "-f", file], {
+    const psql = psqlInvocation(dbUrl, ["-q", "-v", "ON_ERROR_STOP=1"], localPsql(), file);
+    const run = spawnSync(psql.command, psql.args, {
       encoding: "utf8",
-      stdio: ["ignore", "ignore", "pipe"],
+      input: psql.input,
+      stdio: [psql.input === undefined ? "ignore" : "pipe", "ignore", "pipe"],
       maxBuffer: 32 * 1024 * 1024,
     });
     if (run.error) throw run.error;

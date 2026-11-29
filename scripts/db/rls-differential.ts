@@ -29,6 +29,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { localPsql, psqlInvocation } from "../lib/dev-db";
 import { readLocalStack } from "../lib/dev-stack";
 
 const MIGRATIONS = resolve(import.meta.dirname, "../../supabase/migrations");
@@ -136,7 +137,11 @@ function main(): void {
   const dir = mkdtempSync(join(tmpdir(), "rls-diff-"));
   const file = join(dir, "differential.sql");
   writeFileSync(file, buildSql(migrations));
-  const run = spawnSync("psql", [stack.DB_URL, "-X", "-f", file], { stdio: "inherit" });
+  const psql = psqlInvocation(stack.DB_URL, ["-X"], localPsql(), file);
+  const run = spawnSync(psql.command, psql.args, {
+    input: psql.input,
+    stdio: [psql.input === undefined ? "inherit" : "pipe", "inherit", "inherit"],
+  });
   process.exit(run.status ?? 1);
 }
 
