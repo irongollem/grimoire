@@ -32,7 +32,7 @@ import { RouterLink } from "vue-router";
 import EntityNewDot from "@/components/common/entity/EntityNewDot.vue";
 import HearthSection from "@/components/player/hearth/HearthSection.vue";
 import { usePlayerUnread, type UnreadItem } from "@/composables/player/usePlayerUnread";
-import { IconBookUser, IconCalendarDays, IconLibrary, IconNote, IconPuzzle, IconQuest, IconScrollText } from "@/lib/icons";
+import { IconBookUser, IconCalendarDays, IconLibrary, IconCompassRose, IconNote, IconPuzzle, IconQuest, IconScrollText, IconUser } from "@/lib/icons";
 import { timeAgo } from "@/lib/utils";
 
 /**
@@ -49,6 +49,8 @@ const KIND = {
   lore: { label: "Lore", icon: IconLibrary },
   chronicle: { label: "Chronicle", icon: IconCalendarDays },
   story: { label: "Your story", icon: IconBookUser },
+  npc: { label: "Person", icon: IconUser },
+  location: { label: "Place", icon: IconCompassRose },
 } satisfies Record<UnreadItem["kind"], { label: string; icon: unknown }>;
 
 const { items } = usePlayerUnread();
