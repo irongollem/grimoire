@@ -54,9 +54,10 @@ export function spellRequirementArgsFor(input: LevelUpRequirementInput): LevelUp
     newClassLevel: input.className ? input.levelInChosenClass : null,
     definitionKind: definition?.kind ?? null,
     definitionId: definition?.id ?? null,
+    // A new class row holds no subclass but the one chosen with it, whatever row was selected before.
     subclassDefinitionId: input.subclassBeingChosen
       ? input.chosenSubclassDefinitionId
-      : (input.existingRow?.subclass_definition_id ?? null),
+      : input.isAddingNewClass ? null : (input.existingRow?.subclass_definition_id ?? null),
   };
 }
 
@@ -106,12 +107,16 @@ export function useLevelUpSpellRequirements(args: MaybeRefOrGetter<LevelUpSpellR
       return !!a.memberId && !!a.className && a.newClassLevel !== null;
     },
     staleTime: 0,
+    // Asked again whenever the wizard opens or its choice changes, not each time the window regains focus: a
+    // background re-ask would take Confirm away from a player who only looked a spell up in another tab.
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 
   return {
     spellCount: computed(() => query.data.value?.spellCount ?? 0),
     cantripCount: computed(() => query.data.value?.cantripCount ?? 0),
-    /** True only once the server has answered for the current arguments. */
+    /** True only once the server has answered for the current arguments, and not while it is being asked again after a refused level. */
     isReady: computed(() => query.isSuccess.value && !query.isFetching.value),
     isLoading: computed(() => query.isPending.value || query.isFetching.value),
     error: computed(() => query.error.value),

@@ -183,12 +183,25 @@ describe("executeImport backstory openings (#1290)", () => {
     expect(JSON.parse(row.opening as string).content[0].content[0].attrs.id).toBe(restoredNpc.id);
   });
 
-  // Bug caught: an older backup's player_description (now the public About) restored as a private opening.
-  it("writes no opening for a backup that predates the table, and keeps player_description as the About", async () => {
-    const backup = backupWith({ party_members: [{ ...member, player_description: "the about" }] });
+  // Bug caught: restoring a backup from before #1290 put every player's backstory opening back into the public
+  // About, where the whole table reads it: the leak the split closed.
+  it("restores an older backup's player_description as the private opening, and leaves the About empty", async () => {
+    // The key is absent from such a file; the fixture's proxy answers [] for a key it lacks, so it is named as undefined.
+    const old = backupWith({ party_members: [{ ...member, player_description: "she left the Mere" }], party_member_backstories: undefined });
+    await executeImport(old, "Restored");
+    const restoredMember = inserted.find((i) => i.table === "party_members")!.rows[0];
+    expect(restoredMember.player_description).toBeNull();
+    expect(inserted.find((i) => i.table === "party_member_backstories")!.rows).toEqual([
+      { party_member_id: restoredMember.id, opening: "she left the Mere" },
+    ]);
+  });
+
+  // Bug caught: a current backup's public About mistaken for an opening and hidden.
+  it("keeps the About public in a backup that carries its openings separately", async () => {
+    const backup = backupWith({ party_members: [{ ...member, player_description: "the about" }], party_member_backstories: [] });
     await executeImport(backup, "Restored");
-    expect(inserted.find((i) => i.table === "party_member_backstories")).toBeUndefined();
     expect(inserted.find((i) => i.table === "party_members")!.rows[0].player_description).toBe("the about");
+    expect(inserted.find((i) => i.table === "party_member_backstories")).toBeUndefined();
   });
 });
 

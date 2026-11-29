@@ -44,7 +44,7 @@ export const ANNOUNCEMENTS: Announcement[] = [
       "Your character's About and the opening of your backstory used to be one text, and your whole party could read it. " +
       "They are now two. What you had written is kept as the opening of your backstory, which only you and your DM can read. " +
       "Your About, which the party sees, starts empty: write a few lines on your character's Lore tab if you want one.",
-    publishedAt: "2026-11-30",
+    publishedAt: "2026-11-29",
     action: { label: "My story", to: "/play/journal?tab=story" },
   },
   {
@@ -55,7 +55,7 @@ export const ANNOUNCEMENTS: Announcement[] = [
       "A character's About and the opening of its backstory used to be one text, and every player at the table could read it. " +
       "They are now two. What your players had written is kept as each backstory's opening, which only that player and you can read. " +
       "Their About, which the party sees, starts empty until they write one.",
-    publishedAt: "2026-11-30",
+    publishedAt: "2026-11-29",
     action: { label: "Backstories", to: "/canon" },
   },
 ];

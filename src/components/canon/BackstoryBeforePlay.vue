@@ -6,7 +6,12 @@
       <AutosaveStatus :status="status" :error="saveError" />
     </template>
     <RichTextViewer v-else-if="opening" :content="opening" />
-    <p v-else class="m-0 text-caption italic text-muted-foreground">They have not written anything yet.</p>
+    <p v-else-if="!isError" class="m-0 text-caption italic text-muted-foreground">They have not written anything yet.</p>
+    <!-- A failed read is said, never shown as an empty story: the editor stays away so nothing is saved over it. -->
+    <div v-if="isError" class="flex flex-wrap items-center gap-2" data-testid="before-play-error">
+      <p class="m-0 text-caption text-destructive">This could not be loaded.</p>
+      <AppButton variant="ghost" size="sm" label="Try again" @click="refetch()" />
+    </div>
     <p class="m-0 text-caption text-muted-foreground">Only this character's player and the DM read this. It opens the story and travels with the character.</p>
   </section>
 </template>
@@ -20,6 +25,7 @@
  * an opening that is merely not here yet.
  */
 import { computed, reactive, watch } from "vue";
+import AppButton from "@/components/common/controls/AppButton.vue";
 import AutosaveStatus from "@/components/common/feedback/AutosaveStatus.vue";
 import RichTextEditor from "@/components/common/richtext/RichTextEditor.vue";
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
@@ -30,7 +36,7 @@ import type { PartyMember } from "@/types/party.types";
 const { member, editable } = defineProps<{ member: PartyMember; editable: boolean }>();
 
 interface FieldDraft { text: string | null | undefined }
-const { data: opening, isSuccess } = useBackstoryOpening(() => member.id);
+const { data: opening, isSuccess, isError, refetch } = useBackstoryOpening(() => member.id);
 const loaded = computed(() => isSuccess.value);
 const draft = reactive<FieldDraft>({ text: opening.value ?? null });
 const { mutateAsync: saveOpening } = useSaveBackstoryOpening();

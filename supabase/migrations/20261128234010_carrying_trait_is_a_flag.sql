@@ -7,7 +7,8 @@
 -- inside `traits` jsonb (and a subrace's `traits`), `carries_as_larger: true`. The name list goes with this change.
 --
 -- Set here for every existing trait, library and homebrew, that says it: the trait is named "Powerful Build", or its
--- text says the character counts as one size larger for carrying. New and edited traits set it in the species editor.
+-- text says the character counts as one size larger for its carrying capacity (both phrases, so a trait that only
+-- makes a creature larger, or only mentions carrying something, is not flagged). New and edited traits set it in the species editor.
 
 create function pg_temp.flag_carrying_traits(p_traits jsonb)
 returns jsonb
@@ -21,7 +22,7 @@ as $$
         case
           when jsonb_typeof(t) = 'object'
                and (btrim(lower(t->>'name')) = 'powerful build'
-                    or (t->>'description' ~* 'one size larger' and t->>'description' ~* 'carry'))
+                    or (t->>'description' ~* 'one size larger' and t->>'description' ~* 'carrying capacity'))
             then t || jsonb_build_object('carries_as_larger', true)
           else t
         end order by ord), '[]'::jsonb)

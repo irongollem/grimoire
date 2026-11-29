@@ -2,15 +2,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
 import type { PartyMember } from "@/types/party.types";
 
-const mocks = vi.hoisted(() => ({ save: vi.fn(), updateMember: vi.fn() }));
+const mocks = vi.hoisted(() => ({ save: vi.fn(), updateMember: vi.fn(), refetch: vi.fn() }));
 // Hoisted refs stand in for the query: `loaded` is the first-load state, `opening` its data.
-const state = vi.hoisted(() => ({ opening: { value: null as string | null }, loaded: { value: false } }));
+const state = vi.hoisted(() => ({ opening: { value: null as string | null }, loaded: { value: false }, failed: { value: false } }));
 vi.mock("@/composables/party/usePartyMemberBackstory", async () => {
   const { ref: vueRef } = await import("vue");
   state.opening = vueRef<string | null>(null);
   state.loaded = vueRef(false);
+  state.failed = vueRef(false);
   return {
-    useBackstoryOpening: () => ({ data: state.opening, isSuccess: state.loaded }),
+    useBackstoryOpening: () => ({ data: state.opening, isSuccess: state.loaded, isError: state.failed, refetch: mocks.refetch }),
     useSaveBackstoryOpening: () => ({ mutateAsync: mocks.save }),
   };
 });
@@ -32,6 +33,8 @@ describe("BackstoryBeforePlay", () => {
     mocks.updateMember.mockReset();
     state.opening.value = null;
     state.loaded.value = false;
+    state.failed.value = false;
+    mocks.refetch.mockReset();
   });
 
   // Bug caught: the edit saved onto party_members.player_description (the public About), so the private opening
@@ -60,6 +63,22 @@ describe("BackstoryBeforePlay", () => {
     expect(w.findComponent({ name: "RichTextEditor" }).exists()).toBe(false);
     await vi.advanceTimersByTimeAsync(11_000);
     expect(mocks.save).not.toHaveBeenCalled();
+  });
+
+  // Bug caught: a failed read left a bare heading, with no editor, no message and no way to try again.
+  it("says a failed read and offers to try again, without an editor to save over the opening", async () => {
+    state.failed.value = true;
+    const w = mountIt(true);
+    expect(w.find("[data-testid='before-play-error']").exists()).toBe(true);
+    expect(w.findComponent({ name: "RichTextEditor" }).exists()).toBe(false);
+    await w.find("[data-testid='before-play-error'] button").trigger("click");
+    expect(mocks.refetch).toHaveBeenCalled();
+  });
+
+  // Bug caught: a reader told "They have not written anything yet" about an opening that merely failed to load.
+  it("does not call a failed read an empty story", () => {
+    state.failed.value = true;
+    expect(mountIt(false).text()).not.toContain("not written anything");
   });
 
   // Bug caught: the draft staying on its pre-load value, so the first edit after loading saved over the opening.
