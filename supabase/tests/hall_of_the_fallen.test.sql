@@ -19,17 +19,17 @@ insert into public.campaigns (id, user_id, name, game_system) values
   ('98200000-0000-4000-8000-0000000000c1', '98200000-0000-4000-8000-000000000001', 'Sugarwell', 'dnd5e-2024'),
   ('98200000-0000-4000-8000-0000000000c2', '98200000-0000-4000-8000-000000000003', 'Sam''s table', 'dnd5e-2024');
 
-insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, level, sort_order, ruleset) values
+insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, sort_order, ruleset) values
   ('98200000-0000-4000-8000-0000000000e1', '98200000-0000-4000-8000-000000000002',
-   '98200000-0000-4000-8000-000000000002', '98200000-0000-4000-8000-0000000000c1', 'Chicory', 6, 1, '2024'),
+   '98200000-0000-4000-8000-000000000002', '98200000-0000-4000-8000-0000000000c1', 'Chicory', 1, '2024'),
   ('98200000-0000-4000-8000-0000000000e2', '98200000-0000-4000-8000-000000000004',
-   '98200000-0000-4000-8000-000000000004', '98200000-0000-4000-8000-0000000000c1', 'Toddy', 6, 2, '2024');
+   '98200000-0000-4000-8000-000000000004', '98200000-0000-4000-8000-0000000000c1', 'Toddy', 2, '2024');
 
 -- m3: a DM-run character nobody has claimed (owner_user_id NULL), the case
 -- that turns a careless owner comparison into a NULL guard.
-insert into public.party_members (id, user_id, owner_user_id, is_dm_managed, campaign_id, name, level, ruleset) values
+insert into public.party_members (id, user_id, owner_user_id, is_dm_managed, campaign_id, name, ruleset) values
   ('98200000-0000-4000-8000-0000000000e3', '98200000-0000-4000-8000-000000000001', null, true,
-   '98200000-0000-4000-8000-0000000000c1', 'Old Pellam', 9, '2024');
+   '98200000-0000-4000-8000-0000000000c1', 'Old Pellam', '2024');
 
 -- A character's class is its class rows. Chicory is a multiclass (the second
 -- row is written first, so the memorial's order is the rule, not insertion
@@ -217,9 +217,9 @@ select is((pg_temp.mourner('e1', 2)).candle_lit_at, null, 'and only their own: t
 -- m4: Pia's second character, never on the wall: the positive control. Made
 -- here, after the falls above, so it is in nobody's "survived by".
 reset role;
-insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, level, ruleset) values
+insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset) values
   ('98200000-0000-4000-8000-0000000000e4', '98200000-0000-4000-8000-000000000002',
-   '98200000-0000-4000-8000-000000000002', '98200000-0000-4000-8000-0000000000c1', 'Spare', 1, '2024');
+   '98200000-0000-4000-8000-000000000002', '98200000-0000-4000-8000-0000000000c1', 'Spare', '2024');
 set local role authenticated;
 select pg_temp.as_user(2);
 delete from public.party_members where id = '98200000-0000-4000-8000-0000000000e1';

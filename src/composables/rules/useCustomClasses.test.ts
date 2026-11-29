@@ -48,6 +48,8 @@ const library = {
   saving_throws: ["str", "con"],
   armor_proficiencies: [],
   weapon_proficiencies: [],
+  skill_choice_count: 2,
+  skill_choices: [],
   subclass_level: 3,
   features: { "1": ["f1"] },
   spell_slots: null,

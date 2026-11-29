@@ -7,8 +7,16 @@
       </span>
     </template>
 
+    <p v-if="firstClass" class="text-body text-muted-foreground" data-testid="first-class-hp">
+      A first class takes the hit die's maximum:
+      <strong class="font-cinzel text-foreground">{{ hitDie }}</strong>
+      + CON {{ conMod >= 0 ? '+' : '' }}{{ conMod }}
+      = <strong class="font-cinzel text-primary">{{ Math.max(1, hitDie + conMod) }}</strong> HP
+    </p>
+
     <!-- Mode picker -->
     <SegmentedControl
+      v-if="!firstClass"
       :model-value="hpMode"
       :options="hpModeOptions"
       size="sm"
@@ -16,7 +24,7 @@
     />
 
     <!-- Roll mode -->
-    <template v-if="hpMode === 'roll'">
+    <template v-if="!firstClass && hpMode === 'roll'">
       <div class="flex items-center gap-2">
         <AppButton
           variant="subtle"
@@ -38,7 +46,7 @@
       </div>
     </template>
 
-    <p v-else class="text-body text-muted-foreground">
+    <p v-if="!firstClass && hpMode !== 'roll'" class="text-body text-muted-foreground">
       <template v-if="hpMode === 'average'">
         Take the average: <strong class="font-cinzel text-foreground">{{ hpAverageValue }}</strong>
         (½ hit die rounded up, +1) + CON {{ conMod >= 0 ? '+' : '' }}{{ conMod }}
@@ -54,7 +62,7 @@
     <!-- Totals -->
     <CalloutChip variant="muted" label="MAX HP">
       {{ currentMaxHp }} → <strong class="font-cinzel text-primary">{{ currentMaxHp + hpGain }}</strong>
-      <span class="text-muted-foreground ml-1">(+{{ hpGain }})</span>
+      <span class="text-muted-foreground ml-1">({{ hpGain >= 0 ? '+' : '' }}{{ hpGain }})</span>
     </CalloutChip>
     <CalloutChip variant="muted" label="HIT DICE">
       {{ currentHitDice }}d{{ hitDie }} → <strong class="font-cinzel text-primary">{{ newHitDiceCount }}d{{ hitDie }}</strong>
@@ -76,6 +84,7 @@ const {
   hpAverageValue,
   hpGain,
   currentMaxHp,
+  firstClass = false,
   currentHitDice,
   newHitDiceCount,
 } = defineProps<{
@@ -86,6 +95,8 @@ const {
   hpAverageValue: number;
   hpGain: number;
   currentMaxHp: number;
+  /** The level opens the first class: hit points are fixed, nothing to choose. */
+  firstClass?: boolean;
   currentHitDice: number;
   newHitDiceCount: number;
 }>();

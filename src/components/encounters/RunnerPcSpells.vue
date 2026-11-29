@@ -40,14 +40,16 @@
   <SpellEffectResolver
     :spell="pendingResolution?.spell ?? null"
     :cast-level="pendingResolution?.castLevel ?? 0"
-    :character-level="member.level"
+    :character-level="levelsSpentByMember"
     :spellcasting-modifier="pendingResolution?.modifier ?? 0"
     @close="pendingResolution = null"
   />
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
+import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
+import { levelsSpent } from "@/lib/party/classLabel";
 import type { CharacterSpellEntry, Spell } from "@/types/spell.types";
 import type { PartyMember } from "@/types/party.types";
 import { pickSpellcastingStats, type SpellcastingClassStats } from "@/types/multiclass.types";
@@ -72,6 +74,9 @@ const props = defineProps<{
   spellcastingByClass?: SpellcastingClassStats[];
 }>();
 
+// Cantrip scaling follows the levels spent on classes, not the character's level (which counts unspent ones too).
+const { data: memberClasses } = useCharacterClasses(computed(() => props.member.id));
+const levelsSpentByMember = computed(() => levelsSpent(memberClasses.value));
 const { mutateAsync: commitCast } = useCastCharacterSpell();
 const { prepareConcentration } = useConcentration();
 const { sendFlavorMessage } = useCampaignMessages();
@@ -100,7 +105,7 @@ function openEffectResolution(entry: CharacterSpellEntry, castLevel = lastCastLe
 function spellForLastCast(entry: CharacterSpellEntry): Spell {
   const spell = entry.spell;
   const castLevel = lastCastLevels.value[entry.id] ?? spell.level;
-  return { ...spell, damage_rolls: castDamageRolls(spell, castLevel, props.member.level), higher_level_damage: null };
+  return { ...spell, damage_rolls: castDamageRolls(spell, castLevel, levelsSpentByMember.value), higher_level_damage: null };
 }
 
 function castSlot(entry: CharacterSpellEntry) {

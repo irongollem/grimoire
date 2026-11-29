@@ -31,7 +31,7 @@ function sheets(over: { member?: Partial<PlayerSheetRow>; inventory?: PartyInven
   return {
     members: [{
       id: "pm-1", ruleset: "2014", ac_formula: null, class_choices: {},
-      str: 8, dex: 16, con: 12, int: 14, wis: 10, cha: 10, proficiency_bonus: 2, saving_throw_proficiencies: [], speed: 25, level: 1, custom_attacks: [], spell_slots: [],
+      str: 8, dex: 16, con: 12, int: 14, wis: 10, cha: 10, proficiency_bonus: 2, saving_throw_proficiencies: [], speed: 25, levels_spent: 1, custom_attacks: [], spell_slots: [],
       wildshape_state: null, ...over.member,
     }],
     inventory: over.inventory ?? [],

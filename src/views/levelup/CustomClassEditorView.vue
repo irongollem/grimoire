@@ -123,6 +123,10 @@
         :saving-throws="form.saving_throws"
         :armor-proficiencies="form.armor_proficiencies"
         :weapon-proficiencies="form.weapon_proficiencies"
+        :skill-choice-count="form.skill_choice_count"
+        :skill-choices="form.skill_choices"
+        @update:skill-choice-count="form.skill_choice_count = $event"
+        @update:skill-choices="form.skill_choices = $event"
         @update:saving-throws="form.saving_throws = $event"
         @update:armor-proficiencies="form.armor_proficiencies = $event"
         @update:weapon-proficiencies="form.weapon_proficiencies = $event"
@@ -235,6 +239,8 @@ interface FormState {
   saving_throws: string[];
   armor_proficiencies: string[];
   weapon_proficiencies: string[];
+  skill_choice_count: number;
+  skill_choices: string[];
   subclass_level: number;
   features: Record<string, string[]>;
   isSpellcaster: boolean;
@@ -257,6 +263,9 @@ const form = ref<FormState>({
   saving_throws: [],
   armor_proficiencies: [],
   weapon_proficiencies: [],
+  // What the column defaults to: 2, from any skill.
+  skill_choice_count: 2,
+  skill_choices: [],
   subclass_level: 3,
   features: {},
   isSpellcaster: false,
@@ -299,6 +308,8 @@ watch(existing, (val) => {
     saving_throws: raw.saving_throws,
     armor_proficiencies: raw.armor_proficiencies,
     weapon_proficiencies: raw.weapon_proficiencies,
+    skill_choice_count: raw.skill_choice_count,
+    skill_choices: raw.skill_choices,
     subclass_level: raw.subclass_level,
     features: raw.features,
     isSpellcaster: rawSlots !== null,
@@ -339,6 +350,8 @@ async function save() {
     saving_throws: form.value.saving_throws,
     armor_proficiencies: form.value.armor_proficiencies,
     weapon_proficiencies: form.value.weapon_proficiencies,
+    skill_choice_count: form.value.skill_choice_count,
+    skill_choices: form.value.skill_choices,
     subclass_level: form.value.subclass_level,
     features: form.value.features,
     spell_slots: form.value.isSpellcaster ? form.value.spell_slots : null,

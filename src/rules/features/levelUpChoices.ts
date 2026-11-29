@@ -384,6 +384,7 @@ export interface OptionContext {
   ruleset: RulesetKey;
   className: string;
   classLevel: number;
+  /** Levels spent on classes once this level is taken; feat prerequisites and level-bound grants read it. */
   characterLevel: number;
   abilityScores: Record<AbilityKey, number>;
   skills: Partial<Record<SkillKey, SkillProfLevel>>;

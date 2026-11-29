@@ -309,6 +309,7 @@ const sampleMember: PartyMember = {
   name: "Seraphina Emberlyn Duskwhisper-Ashford, Blade of the Sundered Vale",
   player_name: "Calibration Player",
   level: 12,
+  unspent_levels: 0,
   subrace: "High Elf",
   species_id: null,
   disguise_species_id: null,

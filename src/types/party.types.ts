@@ -77,16 +77,27 @@ export interface LevelChoiceEntry {
   /** The class definition the level was taken in; a de-level finds the class row by it. */
   class_definition_id: string;
   is_new_class: boolean;
+  /**
+   * The level's whole change to max HP: the roll plus what a CON increase added to every earlier level. Entries written
+   * before #1309 hold the roll alone, and a de-level subtracts only what is recorded.
+   */
   hp_gained: number;
   /** Name of the subclass taken at this level, so a de-level clears it. */
   subclass?: string;
+  /** The subclass variant chosen at this level (an affinity, a domain option), so a de-level clears it. */
+  subclass_variant?: string;
   spells_learned?: string[];
   cantrips_learned?: string[];
   /** Tool proficiencies a new class gave, taken back with the class. */
   new_class_profs?: string[];
+  /**
+   * Saving throw keys ("wis") a character's first class gave at this level, only those it did not already hold; a
+   * de-level removes exactly these. A later class gives none.
+   */
+  saves?: string[];
   /** Tools and languages the level's features gave outright (#994); a de-level removes exactly these. */
   granted_profs?: { tools: string[]; languages: string[] };
-  /** Spells the level's feature picks added to the sheet (#994), taken back with the level. */
+  /** Spells the level's features, feats and Eldritch Invocations added to the sheet, taken back with the level. */
   feature_spells?: string[];
   /**
    * What the level chose, exactly enough to take it back. Every level has one:
@@ -144,7 +155,14 @@ export interface PartyMember {
   ruleset: RulesetKey;
   name: string;
   player_name: string | null;
+  /**
+   * The character's level: its class rows plus `unspent_levels`. Derived by the database (`public.level`, a computed
+   * field), so a query must select it by name (`select("*, level")`); `*` does not include it. Never written.
+   * Rules that follow levels the character has spent (proficiency, hit dice, spells) read the class rows instead.
+   */
   level: number;
+  /** Levels the character holds and has not given to a class (a classless character's, a removed class's). */
+  unspent_levels: number;
   subrace: string | null;
   species_id: string | null;
   /** Generated paper doll (jsonb, shape in @edge-shared/paperDoll/types.ts); never trust it, read with parseDollSheets. */
@@ -246,11 +264,11 @@ export interface ConcentrationState {
 }
 
 /**
- * `class` and `subclass` are a database-maintained mirror of the character's
- * primary `character_classes` row, so a client write is silently overwritten and
- * neither is accepted here. They stay on `PartyMember` for reading.
+ * `level` is derived (the class rows plus `unspent_levels`), so it is never written; a character's classes are its
+ * `character_classes` rows. `unspent_levels` defaults to 0 and is set only for a character created without a class.
  */
-export type PartyMemberInsert = Omit<PartyMember, "id" | "user_id" | "owner_user_id" | "is_dm_managed" | "assumed_from_id" | "ac" | "created_at" | "updated_at" | "level_choices" | "ruleset" | "class" | "subclass" | "days_without_food"> & {
+export type PartyMemberInsert = Omit<PartyMember, "id" | "user_id" | "owner_user_id" | "is_dm_managed" | "assumed_from_id" | "ac" | "created_at" | "updated_at" | "level_choices" | "ruleset" | "level" | "unspent_levels" | "days_without_food"> & {
+  unspent_levels?: number;
   owner_user_id?: string | null;
   /** The column's default (0) for a new character: nobody starts out hungry. */
   days_without_food?: number;

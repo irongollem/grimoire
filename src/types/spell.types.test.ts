@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  computeMaxPrepared,
   getDefaultSpellSlots,
+  getMaxPrepared,
   getMulticlassSpellSlots,
   multiclassCasterLevel,
   spellLevelTab,
@@ -89,5 +91,19 @@ describe("spell level bookmark tab", () => {
     expect(spellLevelTab(0)).toBe("C");
     expect(spellLevelTab(1)).toBe("1");
     expect(spellLevelTab(9)).toBe("9");
+  });
+});
+
+// The caller hands over the levels spent on classes. A character with 2 unspent levels and Wizard 3 has a character level of 5,
+// and prepares like a level-3 Wizard: reading the character's level here gave it two spells it had not earned.
+describe("prepared spell count follows levels spent", () => {
+  const scores = { int: 16, wis: 10, cha: 10 }; // Int +3
+  it("prepares like the levels spent, not the character's level", () => {
+    expect(getMaxPrepared({ levels_spent: 3, ...scores }, "Wizard")).toBe(6);
+    expect(getMaxPrepared({ levels_spent: 5, ...scores }, "Wizard")).toBe(8);
+  });
+  it("halves levels spent for a half-caster from the class data", () => {
+    const paladin = { caster_type: "prepared", prepared_ability: "int", prepared_divisor: 2 };
+    expect(computeMaxPrepared({ levels_spent: 3, ...scores }, paladin, "Paladin")).toBe(4);
   });
 });

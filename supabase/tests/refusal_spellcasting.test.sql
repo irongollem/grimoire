@@ -32,16 +32,19 @@ insert into public.campaign_members (campaign_id, user_id, role, display_name) v
 on conflict (campaign_id, user_id) do update set role = excluded.role;
 
 insert into public.party_members (
-  id, user_id, owner_user_id, campaign_id, name, level, cha, proficiency_bonus,
-  spell_slots, class_resources, class_choices, ruleset
+  id, user_id, owner_user_id, campaign_id, name, cha, proficiency_bonus,
+  spell_slots, class_resources, class_choices, ruleset, level_choices
 ) values (
   '93610000-0000-4000-8000-0000000000e1', '93610000-0000-4000-8000-000000000002',
   '93610000-0000-4000-8000-000000000002', '93610000-0000-4000-8000-0000000000c1',
-  'Pia''s sorcerer', 7, 18, 3,
+  'Pia''s sorcerer', 18, 3,
   '[{"level":1,"max":2,"used":1,"pool":"spellcasting","recovery":"long"}]'::jsonb,
   '{"sorcery_points":{"current":3,"max":7,"rest":"long"},"innate_sorcery":{"current":2,"max":2,"rest":"long"}}'::jsonb,
   '{"metamagic_options":["Quickened Spell"]}'::jsonb,
-  '2024'
+  '2024',
+  -- Level 7 (the Sorcerer row below) is on record, which is what a de-level takes back.
+  jsonb_build_object('7', jsonb_build_object('class_name', 'Sorcerer', 'is_new_class', false, 'hp_gained', 0,
+    'class_definition_id', (select id::text from public.system_classes where ruleset = '2024' and class_name = 'Sorcerer')))
 );
 
 -- Linking goes through the admission path, as a join does.
@@ -117,7 +120,7 @@ select throws_ok($$ select public.open_spell_change_windows('93610000-0000-4000-
   '42501', 'Not authorized', 'a stranger cannot open another character''s spell-change windows');
 select throws_ok($$ select public.set_character_spell_prepared('93610000-0000-4000-8000-0000000000b1', false) $$,
   '42501', 'Not authorized', 'a stranger cannot unprepare another character''s spell');
-select throws_ok($$ select public.apply_de_level('93610000-0000-4000-8000-0000000000e1', '{"level":1,"max_hp":1}'::jsonb) $$,
+select throws_ok($$ select public.apply_de_level('93610000-0000-4000-8000-0000000000e1', (select sum(levels)::int from public.character_classes where party_member_id = '93610000-0000-4000-8000-0000000000e1')) $$,
   '42501', 'apply_de_level: not authorized for member 93610000-0000-4000-8000-0000000000e1',
   'a stranger cannot de-level another character');
 select throws_ok($$ select public.apply_level_up('93610000-0000-4000-8000-0000000000e1', '{"level":8}'::jsonb) $$,
@@ -193,12 +196,12 @@ select lives_ok($$ select public.change_prepared_spell('93610000-0000-4000-8000-
 select is(public.delete_character_spells('93610000-0000-4000-8000-0000000000e1', '93610000-0000-4000-8000-0000000000b2'), 1,
   'the owner deletes their own spell grant');
 select throws_ok($$ select public.apply_level_up('93610000-0000-4000-8000-0000000000e1', '{"level":12}'::jsonb) $$,
-  'P0001', 'apply_level_up: member level must increase by exactly one',
-  'the owner gets past authorization (the refusal is the level rule)');
-select lives_ok($$ select public.apply_de_level('93610000-0000-4000-8000-0000000000e1', '{"max_hp":9}'::jsonb) $$,
+  'P0001', 'apply_level_up: a source class operation is required',
+  'the owner gets past authorization (the refusal is the missing class operation)');
+select lives_ok($$ select public.apply_de_level('93610000-0000-4000-8000-0000000000e1', (select sum(levels)::int from public.character_classes where party_member_id = '93610000-0000-4000-8000-0000000000e1')) $$,
   'the owner de-levels their own character');
-select is((select max_hp from public.party_members where id = '93610000-0000-4000-8000-0000000000e1'), 9,
-  'and the change landed');
+select is((select levels from public.character_classes where id = '93610000-0000-4000-8000-0000000000f1'), 6,
+  'and the level came off');
 
 select * from finish();
 rollback;

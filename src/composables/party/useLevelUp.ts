@@ -26,6 +26,8 @@ export function useLevelUp(member: MaybeRefOrGetter<PartyMember>, hidePlayerActi
   const partyLevel = computed(() => (ownCampaign.value ? (campaignStore.activeCampaign?.party_level ?? null) : null));
   const ready = computed(() => {
     const m = toValue(member);
+    // A character holding a level it has not given to a class has one to spend, whatever its XP or table says.
+    if (m.unspent_levels > 0) return true;
     if (!ownCampaign.value) return false;
     return readyToLevelUp({
       mode: xpLevelling.value ? "experience" : "milestone",

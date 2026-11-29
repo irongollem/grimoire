@@ -49,10 +49,16 @@
             >HIT DICE</span
           >
           <span class="text-label-lg text-foreground">
-            {{ remainingAfterSpend }} / {{ member.level }}
-            <span v-if="hitDie" class="text-muted-foreground">(d{{ hitDie }})</span>
+            <template v-if="classesReady">
+              {{ remainingAfterSpend }} / {{ hitDiceTotal }}
+              <span v-if="hitDie" class="text-muted-foreground">(d{{ hitDie }})</span>
+            </template>
+            <template v-else>…</template>
           </span>
         </div>
+        <p v-if="classesError" class="text-caption text-destructive">
+          Your classes could not be loaded, so your hit dice are unknown. Close this and try again.
+        </p>
 
         <!-- Short rest: spend dice -->
         <template v-if="mode === 'short'">
@@ -148,6 +154,7 @@
         variant="primary"
         size="sm"
         :label="mode === 'short' ? 'Finish Rest' : 'Sleep'"
+        :disabled="!classesReady"
         @click="confirm"
       />
     </div>
@@ -162,6 +169,7 @@ import AppModal from "@/components/common/overlays/AppModal.vue";
 import ModalHeader from "@/components/common/overlays/ModalHeader.vue";
 import type { PartyMember, PartyMemberUpdate } from "@/types/party.types";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
+import { levelsSpent } from "@/lib/party/classLabel";
 import { useClassHitDice } from "@/composables/party/useClassHitDice";
 import { abilityModifier } from "@/lib/utils";
 import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
@@ -186,7 +194,10 @@ const emit = defineEmits<{
   confirm: [update: PartyMemberUpdate];
 }>();
 
-const { data: characterClasses } = useCharacterClasses(computed(() => props.member.id));
+const { data: characterClasses, error: classesError } = useCharacterClasses(computed(() => props.member.id));
+// The hit dice total is the levels spent on the class rows, so it is unknown
+// until they arrive: a rest confirmed before then would write 0 hit dice.
+const classesReady = computed(() => characterClasses.value !== undefined);
 const { hitDieOf } = useClassHitDice();
 
 // ── Hit dice ──────────────────────────────────────────────────────────────────
@@ -199,15 +210,17 @@ const hitDie = computed(() => {
   return row ? hitDieOf(row) : null;
 });
 const conMod = computed(() => Math.floor((props.member.con - 10) / 2));
+// One hit die per level spent on a class, not per character level: an unspent level has no die.
+const hitDiceTotal = computed(() => levelsSpent(characterClasses.value));
 const hitDiceRemaining = computed(
-  () => props.member.hit_dice_remaining ?? props.member.level,
+  () => props.member.hit_dice_remaining ?? hitDiceTotal.value,
 );
 
 // Dice recovered on long rest = floor(level / 2), min 1
 const diceRecovered = computed(() =>
   Math.min(
-    props.member.level - hitDiceRemaining.value, // can't exceed spent dice
-    Math.max(1, Math.floor(props.member.level / 2)),
+    hitDiceTotal.value - hitDiceRemaining.value, // can't exceed spent dice
+    Math.max(1, Math.floor(hitDiceTotal.value / 2)),
   ),
 );
 
@@ -287,6 +300,7 @@ const hasSpellSlots = computed(() => props.effectiveSpellSlots.length > 0);
 // ── Confirm ───────────────────────────────────────────────────────────────────
 
 function confirm() {
+  if (!classesReady.value) return;
   const update: PartyMemberUpdate = {};
   if (props.mode === "short") {
     // HP from hit dice
@@ -312,7 +326,7 @@ function confirm() {
     update.death_save_successes = 0;
     update.death_save_failures = 0;
     update.hit_dice_remaining = Math.min(
-      props.member.level,
+      hitDiceTotal.value,
       hitDiceRemaining.value + diceRecovered.value,
     );
 

@@ -121,7 +121,7 @@
         </p>
       </div>
       <RouterLink
-        :to="{ name: 'play-character-levelup', query: { memberId, targetLevel: level + 1 } }"
+        :to="{ name: 'play-character-levelup', query: { memberId } }"
         class="shrink-0 text-caption text-gold-400 hover:text-gold-300 underline italic transition-colors"
         @click="emit('close')"
       >Level Up →</RouterLink>
@@ -208,7 +208,7 @@ const {
   isShapeshifter?: boolean;
   /** "Fighter 5 / Wizard 3"; empty for a classless character. */
   multiclassLabel: string;
-  /** Total level, from the class rows. */
+  /** The character's level (its class rows plus its unspent levels). */
   level: number;
   memberId?: string | null;
   profBonus: number;

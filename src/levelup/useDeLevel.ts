@@ -3,6 +3,7 @@ import { useAllSystemClasses, useAllCustomClasses } from "@/composables/rules/us
 import { useAllCustomSubclasses } from "@/composables/rules/useCustomSubclasses";
 import { useFeaturesByIds } from "@/composables/rules/useFeatures";
 import { useRuleset } from "@/composables/rules/useRuleset";
+import { levelsSpent } from "@/lib/party/classLabel";
 import type { AbilityKey } from "@/rules/characterCreation";
 import {
   classResourcesFor,
@@ -14,7 +15,7 @@ import { revertAbilityScoreIncreases, revertLevelChoices } from "@/rules/feature
 import type { CharacterClass } from "@/types/multiclass.types";
 import type { LevelChoiceEntry, PartyMember } from "@/types/party.types";
 import { castingFor } from "@/rules/subclassCasting";
-import { proficiencyBonusAt } from "./buildDeLevelPayload";
+import { proficiencyBonusAt } from "./deLevelCaches";
 import { lowerClasses, type ClassRowInfo } from "./levelUpProjection";
 
 /**
@@ -32,7 +33,9 @@ export function useDeLevel(member: () => PartyMember, characterClasses: Ref<Char
   const recorded = computed<LevelChoiceEntry | null>(() => {
     const m = member();
     // A character made at a higher level has no entry for the levels it started with.
-    return Object.hasOwn(m.level_choices, m.level) ? m.level_choices[m.level] : null;
+    // Keyed by the spent ordinal: the last level spent on a class.
+    const spent = levelsSpent(characterClasses.value);
+    return Object.hasOwn(m.level_choices, spent) ? m.level_choices[spent] : null;
   });
 
   // The row is found by the definition the level was taken in, never by name.
@@ -74,9 +77,10 @@ export function useDeLevel(member: () => PartyMember, characterClasses: Ref<Char
   const classResources = computed(() => {
     const m = member();
     const e = entry.value;
-    const level = m.level - 1;
+    const spent = levelsSpent(characterClasses.value);
+    const level = spent - 1;
     const levelChoices = { ...m.level_choices };
-    delete levelChoices[m.level];
+    delete levelChoices[spent];
     const granted = grantedFeatures({
       classes: lower.value,
       featuresById: new Map((features.value ?? []).map((f) => [f.id, f])),

@@ -14,9 +14,14 @@ export interface ConfirmOptions {
   member: PartyMember;
   targetLevel?: number;
   backRoute?: string;
+  /** Called instead of navigating once the level is applied (character creation takes its first class here). */
+  onDone?: () => void | Promise<void>;
 
   // Derived state
+  /** The spent ordinal after this pass (levels spent on classes, plus one). */
   nextLevel: ComputedRef<number>;
+  /** The character's level once this pass lands: unchanged when it spends a held level. */
+  characterLevelAfter: ComputedRef<number>;
   newProfBonus: ComputedRef<number>;
   hpGain: ComputedRef<number>;
   newHitDiceCount: ComputedRef<number>;
@@ -48,6 +53,8 @@ export interface ConfirmOptions {
   /** Proficiencies the features gained this level give, and the spell picks to turn into rows (#994). */
   featureGrants: ComputedRef<BuildLevelUpPayloadInput["featureGrants"]>;
   featureSpells: ComputedRef<BuildLevelUpPayloadInput["featureSpells"]>;
+  /** The first class's saves and skill picks; null when the level does not open the first class. */
+  firstClass: ComputedRef<BuildLevelUpPayloadInput["firstClass"]>;
 }
 
 function errorMessage(e: unknown, fallback: string): string {
@@ -66,8 +73,8 @@ export function useLevelUpConfirm(opts: ConfirmOptions) {
   async function confirm() {
     error.value = "";
     const {
-      member, targetLevel, backRoute,
-      nextLevel, newProfBonus, hpGain, newHitDiceCount,
+      member, targetLevel, backRoute, onDone,
+      nextLevel, characterLevelAfter, newProfBonus, hpGain, newHitDiceCount,
       postLevelupSpellSlots, needsSubclassChoice, picks, classResources,
       isAddingNewClass,
       newClassProficiencyGrants, memberClass, chosenExistingEntry,
@@ -75,12 +82,12 @@ export function useLevelUpConfirm(opts: ConfirmOptions) {
       subclassInput, subclassDefinitionId,
       selectedSpellIds, selectedCantripIds, newClassName,
       newClassDefinitionId, newClassDefinitionKind,
-      subclassVariant, existingSpellIds, featureGrants, featureSpells,
+      subclassVariant, existingSpellIds, featureGrants, featureSpells, firstClass,
     } = opts;
 
     // Backstop: a level-up must know which class entry it is bumping, or which
     // class it adds (a classless character adds its first). Without this,
-    // party_members would get the new level while character_classes is silently
+    // party_members would get its update while character_classes is silently
     // skipped, leaving the two tables out of sync.
     if (!isAddingNewClass.value && !chosenExistingEntry.value) {
       error.value = "Select which class you are leveling in before confirming.";
@@ -118,6 +125,7 @@ export function useLevelUpConfirm(opts: ConfirmOptions) {
         existingSpellIds: existingSpellIds.value,
         featureGrants: featureGrants.value,
         featureSpells: featureSpells.value,
+        firstClass: firstClass.value,
       });
     } catch (e) {
       error.value = e instanceof Error ? e.message : "Could not prepare the level up.";
@@ -146,7 +154,9 @@ export function useLevelUpConfirm(opts: ConfirmOptions) {
 
       // Multi-level loop or done. The parent route refetches the (now updated)
       // member and re-mounts the wizard for the next level.
-      if (targetLevel && nextLevel.value < targetLevel) {
+      if (onDone) {
+        await onDone();
+      } else if (targetLevel && characterLevelAfter.value < targetLevel) {
         // Preserve memberId across the loop — without it the next hop falls back
         // to auth.linkedPartyMemberId and a DM's XP catch-up jumps to the wrong
         // (or no) character after level 1.

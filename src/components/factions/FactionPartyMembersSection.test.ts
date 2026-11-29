@@ -50,7 +50,7 @@ describe("FactionPartyMembersSection", () => {
       { party_member_id: "multi", class_name: "Fighter", levels: 4, is_primary: true, sort_order: 0 },
       { party_member_id: "multi", class_name: "Wizard", levels: 3, is_primary: false, sort_order: 1 },
     ];
-    mocks.members = [entry("multi", "Active")];
+    mocks.members = [entry("multi", "Active", 7)];
     const w = mount(FactionPartyMembersSection, { props: { factionId: "f" }, global: { stubs } });
     expect(w.text()).toContain("Fighter 4 / Wizard 3 · Lv7");
   });

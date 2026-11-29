@@ -82,6 +82,8 @@ export function customClassCopy(cls: CustomClass | SystemClass): CustomClassInse
     saving_throws: cls.saving_throws,
     armor_proficiencies: cls.armor_proficiencies,
     weapon_proficiencies: cls.weapon_proficiencies,
+    skill_choice_count: cls.skill_choice_count,
+    skill_choices: [...cls.skill_choices],
     subclass_level: cls.subclass_level,
     features: cls.features,
     spell_slots: cls.spell_slots,

@@ -1,6 +1,6 @@
 import { calculateDifficulty, crToXp } from "@/types/encounter.types";
 import type { CombatantDef, DifficultyResult, Encounter, FactionDef } from "@/types/encounter.types";
-import { totalLevel } from "@/types/multiclass.types";
+import { fightLevel } from "@/lib/party/classLabel";
 import type { CharacterClass } from "@/types/multiclass.types";
 import type { Companion } from "@/types/companion.types";
 import type { Monster } from "@/types/monster.types";
@@ -97,8 +97,8 @@ export function encounterDifficulty(source: DifficultySource, lookups: Difficult
 
 /**
  * Lookups over the rows a surface already has loaded. A member's level is the
- * sum of their classes when they have any (multiclassing), else the level on
- * the member row itself.
+ * levels they have spent on classes (the sum of their class rows), at least 1:
+ * a level not yet given to a class adds nothing in a fight.
  */
 export function difficultyLookups(rows: {
   monsters: readonly Monster[];
@@ -129,8 +129,8 @@ export function difficultyLookups(rows: {
     memberLevel: (id) => {
       const member = members.get(id);
       if (!member) return null;
-      const classes = classesByMember.get(id);
-      return classes && classes.length > 0 ? totalLevel(classes) : member.level;
+      // Levels spent, at least 1: what a character can do in a fight, whatever it holds unspent.
+      return fightLevel(classesByMember.get(id));
     },
     companionCr: (id) => {
       const companion = companions.get(id);

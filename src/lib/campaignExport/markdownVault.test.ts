@@ -98,6 +98,7 @@ function partyMember(over: Partial<PartyMember> = {}): PartyMember {
     name: "Aria Stormwind",
     player_name: "Sam",
     level: 5,
+    unspent_levels: 0,
     subrace: null,
     species_id: null,
     disguise_species_id: null,

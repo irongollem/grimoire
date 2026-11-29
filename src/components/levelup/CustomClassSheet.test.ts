@@ -44,6 +44,8 @@ const base = {
   saving_throws: [],
   armor_proficiencies: [],
   weapon_proficiencies: [],
+  skill_choice_count: 2,
+  skill_choices: [],
   subclass_level: 3,
   features: {},
   spell_slots: null,

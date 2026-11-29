@@ -1,0 +1,185 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { defineComponent } from "vue";
+import { mount, flushPromises } from "@vue/test-utils";
+import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
+import { createPinia, setActivePinia } from "pinia";
+
+const { fake } = await vi.hoisted(async () => {
+  const { createSupabaseFake } = await import("@/test/supabaseFake");
+  return { fake: createSupabaseFake() };
+});
+vi.mock("@/lib/supabase", () => ({
+  supabase: fake.client,
+  getCurrentUser: () => ({ id: "user-1" }),
+}));
+vi.mock("@/lib/observability/sentry", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/observability/sentry")>()),
+  reportHandledError: vi.fn(),
+}));
+// The fake does not mint ids, and the save reads its own row back by id.
+vi.mock("@/composables/party/useParty", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/composables/party/useParty")>()),
+  useCreatePartyMember: () => ({
+    mutateAsync: async (member: Record<string, unknown>) => {
+      const row = { ...member, id: "pm-1", user_id: "user-1", level: 1 };
+      fake.seed("party_members", [row]);
+      return row;
+    },
+  }),
+}));
+const push = vi.hoisted(() => vi.fn());
+const toastError = vi.hoisted(() => vi.fn());
+vi.mock("@/composables/useToast", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/composables/useToast")>()),
+  useToast: () => ({ error: toastError, info: vi.fn(), success: vi.fn(), fromError: (_e: unknown, m: string) => m }),
+}));
+vi.mock("vue-router", () => ({
+  useRouter: () => ({ push, options: { history: { state: {} } } }),
+  useRoute: () => ({ name: "play-character-new", query: {} }),
+}));
+
+import { useCharacterCreationForm, type CharacterCreationForm } from "./useCharacterCreationForm";
+import { useAuthStore } from "@/stores/auth";
+
+function mountForm() {
+  let form!: CharacterCreationForm;
+  mount(defineComponent({ setup() { form = useCharacterCreationForm(); return () => null; } }), {
+    global: { plugins: [createPinia(), [VueQueryPlugin, { queryClient: new QueryClient() }]] },
+  });
+  return form;
+}
+
+describe("creating a character saves it classless, then lets the level-up give it a class", () => {
+  beforeEach(() => {
+    fake.reset();
+    setActivePinia(createPinia());
+  });
+
+  async function createdForm() {
+    const form = mountForm();
+    (useAuthStore() as unknown as { user: { id: string } }).user = { id: "user-1" };
+    form.chooseRuleset("2024");
+    form.f.name = "Ayla";
+    await flushPromises();
+    return form;
+  }
+
+  it("holds the one level unspent with 8 hit points and writes no class row and no level record", async () => {
+    const form = await createdForm();
+    expect(await form.createCharacter()).toBe(true);
+    const [row] = fake.rows("party_members");
+    expect(row).toMatchObject({ name: "Ayla", ruleset: "2024", unspent_levels: 1, max_hp: 8, current_hp: 8 });
+    expect(row).not.toHaveProperty("level_choices");
+    expect(row?.saving_throw_proficiencies ?? []).toEqual([]);
+    expect(fake.rows("character_classes")).toEqual([]);
+  });
+
+  it("leaves the saved character in place when the player goes no further", async () => {
+    const form = await createdForm();
+    await form.createCharacter();
+    // Nothing later in creation is needed for the character to be valid: it is still there, classless, unattached.
+    expect(fake.rows("party_members")).toHaveLength(1);
+    expect(form.savedMember.value).toMatchObject({ name: "Ayla", unspent_levels: 1 });
+    expect(form.firstOpenStep.value).toBe(4);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("saves once: a second press does not make a second character", async () => {
+    const form = await createdForm();
+    await form.createCharacter();
+    expect(await form.createCharacter()).toBe(true);
+    expect(fake.rows("party_members")).toHaveLength(1);
+  });
+
+  it("saves nothing for a character with no name, and says why instead of failing silently", async () => {
+    const form = await createdForm();
+    form.f.name = " ";
+    expect(await form.createCharacter()).toBe(false);
+    expect(fake.rows("party_members")).toEqual([]);
+    // Catches the silent refusal: the Create button did nothing and the player was left with no message.
+    expect(toastError).toHaveBeenCalledWith(expect.stringContaining("name"));
+  });
+
+  it("saves the final scores once and leaves the form's typed scores alone, so species bonuses are not counted twice", async () => {
+    const form = await createdForm();
+    form.f.str = 15;
+    form.asiMode.value = "custom";
+    form.customAsi.str = 2;
+    await flushPromises();
+    expect(await form.createCharacter()).toBe(true);
+    // Catches `Object.assign(f, start)`: the form then held 17, and everything re-deriving the bonus from it showed 19.
+    expect(fake.rows("party_members")[0]).toMatchObject({ str: 17 });
+    expect(form.savedMember.value).toMatchObject({ str: 17 });
+    expect(form.f.str).toBe(15);
+    expect(form.finalScores.value.str).toBe(17);
+  });
+
+  it("saves the background's equipment with the character, before any class is taken", async () => {
+    fake.seed("backgrounds", [{
+      id: "00000000-0000-4000-8000-000000000002", name: "Sailor", ruleset: "2024", user_id: "user-1",
+      equipment: "a rope, a lucky charm", skill_proficiencies: [], tool_proficiencies: [], languages: [],
+    }]);
+    const form = await createdForm();
+    form.onBackgroundSelect("00000000-0000-4000-8000-000000000002");
+    await flushPromises();
+    await form.createCharacter();
+    // Catches the grant living only in finish(): a player who left mid-class-step kept a character with no equipment.
+    expect(fake.rows("party_members")[0]?.class_choices).toMatchObject({
+      starting_grants: { class_name: null, background_items: ["a rope", "a lucky charm"] },
+    });
+  });
+});
+
+describe("a 2024 background's origin feat comes with the character, not with a level", () => {
+  beforeEach(() => {
+    fake.reset();
+    setActivePinia(createPinia());
+  });
+
+  const skilled = {
+    id: "feat-skilled", name: "Skilled", conceptual_key: "skilled", kind: "feat", feat_category: "origin", ruleset: "2024",
+    mechanics: {
+      choices: [{ key: "skilled_skills", label: "Skilled", pick: { kind: "skill", from: [] }, count: { kind: "per_grant", amount: 1 }, replace_on_level_up: false }],
+    },
+  };
+
+  async function formWithBackground() {
+    fake.seed("class_features", [skilled]);
+    fake.seed("backgrounds", [{
+      id: "00000000-0000-4000-8000-000000000001", name: "Sage", ruleset: "2024", user_id: "user-1",
+      origin_feat: { name: "Skilled", variant: null }, feat_grant_name: "Skilled",
+      skill_proficiencies: [], tool_proficiencies: [], languages: [],
+    }]);
+    const form = mountForm();
+    (useAuthStore() as unknown as { user: { id: string } }).user = { id: "user-1" };
+    form.chooseRuleset("2024");
+    form.f.name = "Ayla";
+    await flushPromises();
+    form.onBackgroundSelect("00000000-0000-4000-8000-000000000001");
+    await flushPromises();
+    return form;
+  }
+
+  it("asks the feat's choices before the save and refuses to go on until they are answered", async () => {
+    const form = await formWithBackground();
+    expect(form.originFeatChoices.due.value.map((d) => d.choice.key)).toEqual(["skilled_skills"]);
+    expect(form.blockedByOriginFeatChoices.value).toBe(true);
+    expect(await form.createCharacter()).toBe(false);
+    expect(fake.rows("party_members")).toEqual([]);
+  });
+
+  it("saves the feat and its picked skill with the classless character, and writes nothing to level_choices", async () => {
+    const form = await formWithBackground();
+    form.originFeatChoices.values.value = {
+      "feat-skilled:skilled_skills": { picks: ["arcana"], replace: null, asi: null, ability: { primary: null, secondary: null } },
+    };
+    // The choices card reports complete once every pick is made.
+    form.originFeatChoices.complete.value = true;
+    await flushPromises();
+    expect(await form.createCharacter()).toBe(true);
+    const [row] = fake.rows("party_members");
+    expect(row?.class_choices).toMatchObject({ origin_feat_id: "feat-skilled", feats: ["feat-skilled"], skilled_skills: ["arcana"] });
+    expect(row?.skill_proficiencies).toMatchObject({ arcana: "proficient" });
+    expect(row).not.toHaveProperty("level_choices");
+  });
+});

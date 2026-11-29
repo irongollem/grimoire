@@ -379,7 +379,7 @@ function skillLevel(key: keyof SkillProficiencies): string {
   return member.skill_proficiencies?.[key] ?? "none";
 }
 
-const classLine = computed(() => sheetClassLine(classInput.rows, member.level));
+const classLine = computed(() => sheetClassLine(classInput.rows));
 const jack = computed(() => jackOfAllTrades(classInput.rows, member.ruleset));
 
 function computedSkillBonus(sk: typeof SKILLS[number]): number {

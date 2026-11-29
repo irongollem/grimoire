@@ -1077,7 +1077,7 @@ const wornRow = (itemId: string, slot: string) =>
 const NESSA_IN_PLATE: PlayerSheets = {
   members: [{
     id: "pm-nessa", ruleset: "2014", ac_formula: null, class_choices: {},
-    str: 10, dex: 14, con: 14, int: 10, wis: 10, cha: 10, proficiency_bonus: 2, saving_throw_proficiencies: ["con"], wildshape_state: null, speed: 30, level: 1, custom_attacks: [], spell_slots: [],
+    str: 10, dex: 14, con: 14, int: 10, wis: 10, cha: 10, proficiency_bonus: 2, saving_throw_proficiencies: ["con"], wildshape_state: null, speed: 30, levels_spent: 1, custom_attacks: [], spell_slots: [],
   }],
   inventory: [wornRow("chain", "body"), wornRow("shield", "off_hand")],
   items: [CHAIN_MAIL, SHIELD],
@@ -3049,7 +3049,7 @@ function tamSheets(over: { bare?: boolean; wildshape?: boolean; bear?: boolean; 
   return {
     members: [{
       id: "pm-tam", ruleset: "2014", ac_formula: null, class_choices: {},
-      str: 16, dex: 10, con: 12, int: 10, wis: 10, cha: 10, proficiency_bonus: 2, saving_throw_proficiencies: [], speed: 30, level: 1, custom_attacks: [], spell_slots: [],
+      str: 16, dex: 10, con: 12, int: 10, wis: 10, cha: 10, proficiency_bonus: 2, saving_throw_proficiencies: [], speed: 30, levels_spent: 1, custom_attacks: [], spell_slots: [],
       wildshape_state: over.wildshape ? { monster_id: "m-bear", beast_name: "Brown Bear", beast_image_url: null, beast_hp: 34, beast_max_hp: 34, beast_ac: "11", beast_dex: 10 } : null,
     }],
     inventory: over.gear ?? (over.bare ? [] : [heldSword]),
@@ -3358,7 +3358,7 @@ function wizardTamSheets(over: { slots?: SpellSlotEntry[]; spells?: AllySpellRow
   const grant = (name: string, level: number): AllySpellRow => ({ id: `${name}-row`, party_member_id: "pm-tam", name, level, is_known: true, is_prepared: true, always_prepared: false, source_type: "class", source_class_id: "cls-wiz", casting_ability: null, uses_per_day: null, uses_remaining: null });
   return {
     ...base,
-    members: [{ ...base.members[0], int: 16, level: 5, proficiency_bonus: 3, spell_slots: over.slots ?? [{ level: 3, max: 2, used: 0 }] }],
+    members: [{ ...base.members[0], int: 16, levels_spent: 5, proficiency_bonus: 3, spell_slots: over.slots ?? [{ level: 3, max: 2, used: 0 }] }],
     casting: {
       spells: over.spells ?? [grant("Fire Bolt", 0), grant("Fireball", 3)],
       classes: [wizard],
@@ -3865,7 +3865,7 @@ function clericTamSheets(over: { slots?: SpellSlotEntry[] } = {}): PlayerSheets 
   const grant = (name: string, level: number): AllySpellRow => ({ id: `${name}-row`, party_member_id: "pm-tam", name, level, is_known: true, is_prepared: true, always_prepared: false, source_type: "class", source_class_id: "cls-clr", casting_ability: null, uses_per_day: null, uses_remaining: null });
   return {
     ...base,
-    members: [{ ...base.members[0], wis: 16, level: 5, proficiency_bonus: 3, spell_slots: over.slots ?? [{ level: 1, max: 2, used: 0 }] }],
+    members: [{ ...base.members[0], wis: 16, levels_spent: 5, proficiency_bonus: 3, spell_slots: over.slots ?? [{ level: 1, max: 2, used: 0 }] }],
     casting: {
       spells: [grant("Healing Word", 1)],
       classes: [cleric],

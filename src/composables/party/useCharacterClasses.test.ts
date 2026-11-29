@@ -92,29 +92,27 @@ describe("useClassRowsByMember", () => {
 });
 
 describe("useMemberClassLabels", () => {
-  it("labels a multiclass member with every class (#1284) and sums the level", async () => {
-    const members = [{ id: "m1", level: 1 }, { id: "m2", level: 1 }];
-    const { labelOf, levelOf } = run(() => useMemberClassLabels(members));
+  it("labels a multiclass member with every class (#1284)", async () => {
+    const members = [{ id: "m1" }, { id: "m2" }];
+    const { labelOf } = run(() => useMemberClassLabels(members));
     await flushPromises();
     expect(labelOf("m1")).toBe("Fighter 4 / Wizard 3");
     expect(labelOf("m2")).toBe("Rogue");
-    expect(levelOf(members[0]!)).toBe(7);
   });
 
-  it("is empty for a classless member and keeps its own level", async () => {
-    const members = [{ id: "classless", level: 5 }, { id: "m2", level: 1 }];
-    const { labelOf, levelOf } = run(() => useMemberClassLabels(members));
+  it("is empty for a classless member", async () => {
+    const members = [{ id: "classless" }, { id: "m2" }];
+    const { labelOf } = run(() => useMemberClassLabels(members));
     await flushPromises();
     expect(labelOf("classless")).toBe("");
-    expect(levelOf(members[0]!)).toBe(5);
   });
 
   it("follows a changing roster", async () => {
-    const members = ref([{ id: "m2", level: 1 }]);
+    const members = ref([{ id: "m2" }]);
     const { labelOf } = run(() => useMemberClassLabels(members));
     await flushPromises();
     expect(labelOf("m1")).toBe("");
-    members.value = [...members.value, { id: "m1", level: 1 }];
+    members.value = [...members.value, { id: "m1" }];
     await flushPromises();
     expect(labelOf("m1")).toBe("Fighter 4 / Wizard 3");
   });
@@ -122,8 +120,8 @@ describe("useMemberClassLabels", () => {
   it("reads a member of the active campaign from the campaign-wide rows and asks for no ids; a member of another campaign is read by id (#1291)", async () => {
     useCampaignStore().activeCampaignId = "camp-1";
     const members = [
-      { id: "m1", level: 1, campaign_id: "camp-1" },
-      { id: "m2", level: 1, campaign_id: "camp-2" },
+      { id: "m1", campaign_id: "camp-1" },
+      { id: "m2", campaign_id: "camp-2" },
     ];
     const { labelOf } = run(() => useMemberClassLabels(members));
     await flushPromises();
@@ -139,7 +137,7 @@ describe("useMemberClassLabels", () => {
 
   it("sends no by-id request when every member belongs to the active campaign", async () => {
     useCampaignStore().activeCampaignId = "camp-1";
-    run(() => useMemberClassLabels([{ id: "m1", level: 1, campaign_id: "camp-1" }]));
+    run(() => useMemberClassLabels([{ id: "m1", campaign_id: "camp-1" }]));
     await flushPromises();
     expect(fake.calls.filter((c) => c.op === "select" && c.filters.some((f) => f.op === "in"))).toEqual([]);
   });

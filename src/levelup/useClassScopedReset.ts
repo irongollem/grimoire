@@ -1,5 +1,6 @@
 import { watch } from "vue";
 import type { ComputedRef, Ref } from "vue";
+import type { SkillKey } from "@/types/party.types";
 
 export interface ClassScopedSelectionRefs {
   /** Definition id of a subclass just picked this level-up. */
@@ -16,6 +17,8 @@ export interface ClassScopedSelectionRefs {
   choiceValues: Ref<Record<string, unknown>>;
   /** Tasha's swaps taken this level. */
   swapPicks: Ref<Record<string, string>>;
+  /** The first class's skill picks, from the list of the class they were picked in. */
+  skillPicks: Ref<SkillKey[]>;
 }
 
 /**
@@ -44,5 +47,6 @@ export function useClassScopedReset(
     refs.selectedCantripIds.value = new Set();
     refs.choiceValues.value = {};
     refs.swapPicks.value = {};
+    refs.skillPicks.value = [];
   });
 }

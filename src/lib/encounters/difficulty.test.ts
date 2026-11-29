@@ -15,6 +15,10 @@ function monster(id: string, cr: string): Monster {
 function member(id: string, level: number): PartyMember {
   return { id, name: id, level } as unknown as PartyMember;
 }
+/** Each member's level as one class row: difficulty reads the levels spent. */
+function classesAt(ids: readonly string[], levels: number): CharacterClass[] {
+  return ids.map((id) => ({ party_member_id: id, levels })) as unknown as CharacterClass[];
+}
 function combatant(over: Partial<CombatantDef> & { id: string }): CombatantDef {
   return { monster_id: null, npc_id: null, count: 1, faction_id: "enemy", custom_name: null, ...over } as CombatantDef;
 }
@@ -23,7 +27,7 @@ const rows = {
   monsters: [monster("knight", "3"), monster("wolf", "1/4")],
   npcs: [{ id: "villain", name: "Villain", stat_block: { challenge_rating: "5" } } as unknown as Npc],
   party: ["a", "b", "c", "d"].map((id) => member(id, 6)),
-  characterClasses: [] as CharacterClass[],
+  characterClasses: classesAt(["a", "b", "c", "d"], 6),
   companions: [] as Companion[],
   traps: [] as Trap[],
 };
@@ -40,7 +44,7 @@ describe("encounterDifficulty", () => {
       party_member_ids: ["a", "b", "c", "d"],
     });
     const atLevelSix = encounterDifficulty(fight, difficultyLookups(rows));
-    const atLevelThree = encounterDifficulty(fight, difficultyLookups({ ...rows, party: rows.party.map((m) => member(m.id, 3)) }));
+    const atLevelThree = encounterDifficulty(fight, difficultyLookups({ ...rows, party: rows.party.map((m) => member(m.id, 3)), characterClasses: classesAt(["a", "b", "c", "d"], 3) }));
 
     expect(atLevelSix.partyThresholds.deadly).toBe(4 * 1400);
     expect(atLevelSix.label).toBe("Easy");
@@ -54,6 +58,13 @@ describe("encounterDifficulty", () => {
     ] as unknown as CharacterClass[];
     const lookups = difficultyLookups({ ...rows, party: [member("a", 1)], characterClasses: classes });
     expect(lookups.memberLevel("a")).toBe(6);
+  });
+
+  // Bug caught: a classless character holding unspent levels weighing in at its held level (#1291: a level not yet
+  // given to a class adds nothing in a fight).
+  it("counts a classless member at level 1, whatever it holds unspent", () => {
+    const lookups = difficultyLookups({ ...rows, party: [member("a", 5)], characterClasses: [] });
+    expect(lookups.memberLevel("a")).toBe(1);
   });
 
   it("counts NPC enemies, not just monsters", () => {

@@ -113,7 +113,7 @@
           variant="primary"
           size="md"
           class="flex-1"
-          :disabled="saving || needsSubrace"
+          :disabled="saving || needsSubrace || meClasses === undefined"
           :title="needsSubrace ? 'Choose a variant first' : undefined"
           :label="saving ? 'Saving…' : 'Confirm & Apply'"
           @click="confirm"
@@ -130,6 +130,8 @@ import { ref, computed } from "vue";
 import { useRouter } from "vue-router";
 import { useSpeciesUiStore } from "@/stores/ui/species";
 import { useUpdatePartyMember } from "@/composables/party/useParty";
+import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
+import { speciesGrantLevel } from "@/lib/party/speciesGrantLevel";
 import SpeciesList from "@/components/species/SpeciesList.vue";
 import ListFilterBar from "@/components/common/list/ListFilterBar.vue";
 import ListSearchInput from "@/components/common/list/ListSearchInput.vue";
@@ -161,6 +163,13 @@ const { mutateAsync: update } = useUpdatePartyMember();
 // three pickers (usePickerCharacter): ?memberId= for a benched or pool character,
 // refused when it names nobody the viewer owns, else the active one.
 const { member: me, notFound, isOtherCharacter, afterChangeRoute } = usePickerCharacter();
+const { data: meClasses } = useCharacterClasses(computed(() => me.value?.id));
+
+/** The level species spells are granted at (`speciesGrantLevel`); refuses to guess before the class rows have loaded. */
+function grantLevel(): number {
+  if (meClasses.value === undefined) throw new Error("The character's classes have not loaded yet");
+  return speciesGrantLevel(meClasses.value);
+}
 // Species are build rules: the list shown is the character's edition (useRuleset.ts).
 provideCharacterRuleset(() => me.value);
 const { data: allSpecies } = useAllSpecies();
@@ -220,6 +229,9 @@ async function confirm() {
   if (!me.value || !pendingSpecies.value || needsSubrace.value) return;
   saving.value = true;
   try {
+    // Read before anything is written: it throws while the class rows are unknown, and thrown after the old species'
+    // spells were removed it would leave the character with none.
+    const level = grantLevel();
     // Strip the OLD species' grants before applying the new ones — otherwise a
     // Tiefling→Dwarf switch keeps Infernal + Thaumaturgy. Mirrors the background
     // picker's computeRemovals: drop old-species languages the new one doesn't
@@ -245,7 +257,7 @@ async function confirm() {
     // (returns free-pick grants to surface to the player).
     await removeSpeciesSpellGrants(me.value.id);
     const freePicks = await applySpeciesSpellGrants(
-      me.value.id, pendingSpecies.value, me.value.level ?? 1, selectedSubrace.value || null,
+      me.value.id, pendingSpecies.value, level, selectedSubrace.value || null,
     );
     // Navigate to innate spells tab so player can complete any free-pick selections
     if (freePicks.length > 0) {

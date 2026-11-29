@@ -27,12 +27,13 @@ export type PlayerSheetRow = Pick<
   | "id" | "ruleset" | "ac_formula" | "class_choices"
   | "str" | "dex" | "con" | "int" | "wis" | "cha"
   | "proficiency_bonus" | "saving_throw_proficiencies"
-  // What an ally the server plays is built from (#1021): its walking speed, the level the proficiency bonus falls back on,
-  // and the attacks the player wrote on their sheet.
-  | "speed" | "level" | "custom_attacks"
+  // What an ally the server plays is built from (#1021): its walking speed and the attacks the player wrote on their sheet.
+  | "speed" | "custom_attacks"
   // The slots an ally casts with, spent as they cast (#1021).
   | "spell_slots"
 > & {
+  /** The levels the character has spent on classes: the sum of its `character_classes.levels`. The proficiency bonus falls back on it, and the spellcaster level an ally reads. */
+  levels_spent: number;
   wildshape_state: WildshapeState | null;
   /**
    * The limited uses the sheet keeps (`class_resources`: Rage, Second Wind, Action Surge, Ki), spent by the features an ally fights

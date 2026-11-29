@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ref } from "vue";
 import { QueryClient } from "@tanstack/vue-query";
 import { CLASS_EQUIPMENT } from "@/data/classEquipment";
 
@@ -11,6 +12,8 @@ vi.mock("@/lib/observability/sentry", () => ({ reportHandledError: vi.fn() }));
 
 import {
   replayStartingGrants,
+  recordStartingGrants,
+  useCharacterEquipmentSeeding,
   buildStartingEquipmentPlan,
   parseStartingEquipmentPlan,
 } from "./useCharacterEquipmentSeeding";
@@ -196,5 +199,30 @@ const keysOf = () =>
   it("a failed read of the character is an error, not 'nothing to grant'", async () => {
     fake.failNext("party_members", { message: "boom" });
     await expect(replayStartingGrants("pm1", "camp-1", client)).rejects.toMatchObject({ message: "boom" });
+  });
+});
+
+describe("the loadout of a saved character", () => {
+  beforeEach(() => fake.reset());
+  const plan = { class_name: null, class_choice: null, background_items: ["A dagger"] };
+
+  it("is put beside the choices the character already holds, never over them", async () => {
+    fake.seed("party_members", [{ id: "pm1", class_choices: { fighting_style: ["defense"] } }]);
+    await recordStartingGrants("pm1", plan);
+    expect(fake.rows("party_members")[0]?.class_choices).toEqual({ fighting_style: ["defense"], starting_grants: plan });
+  });
+
+  it("is an error when the character cannot be read, and writes nothing", async () => {
+    await expect(recordStartingGrants("missing", plan)).rejects.toThrow();
+    expect(fake.rows("party_members")).toEqual([]);
+  });
+
+  it("offers the bundle of the class the character holds now, not of a class chosen on a form", () => {
+    const [name] = Object.keys(CLASS_EQUIPMENT);
+    const held = ref("");
+    const { classEquipmentPack } = useCharacterEquipmentSeeding(() => held.value);
+    expect(classEquipmentPack.value).toBeNull();
+    held.value = name!; // the level-up wrote the class row
+    expect(classEquipmentPack.value).toBe(CLASS_EQUIPMENT[name!]);
   });
 });

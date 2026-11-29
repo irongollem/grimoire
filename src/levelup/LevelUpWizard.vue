@@ -2,27 +2,30 @@
   <div class="space-y-6 max-w-lg mx-auto">
     <!-- Header -->
     <div class="text-center space-y-1">
-      <p class="text-label-lg text-primary uppercase">Level Up</p>
+      <p class="text-label-lg text-primary uppercase">{{ creation ? "Choose your class" : "Level Up" }}</p>
       <h2 class="text-title font-bold text-foreground">
         {{ member.name }}
-        <span class="text-muted-foreground">→ Level {{ nextLevel }}</span>
+        <span v-if="!creation" class="text-muted-foreground">→ Level {{ levelAfter }}</span>
       </h2>
+      <p v-if="spendingHeldLevel && !creation" class="text-caption text-muted-foreground">
+        Putting a level the character already holds into a class.
+      </p>
       <p v-if="heldClassesLabel" class="text-body text-muted-foreground italic">{{ heldClassesLabel }}</p>
       <!-- Multi-level progress indicator -->
       <div v-if="targetLevel && targetLevel > nextLevel" class="flex items-center justify-center gap-1 mt-2 flex-wrap">
-        <template v-for="lvl in (targetLevel - member.level)" :key="lvl">
+        <template v-for="lvl in (targetLevel - spentBefore)" :key="lvl">
           <span class="text-label px-1.5 py-0.5 rounded"
             :class="lvl === 1 ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'">
-            {{ member.level + lvl }}
+            {{ spentBefore + lvl }}
           </span>
-          <span v-if="lvl < (targetLevel - member.level)" class="text-muted-foreground/40 text-xs">→</span>
+          <span v-if="lvl < (targetLevel - spentBefore)" class="text-muted-foreground/40 text-xs">→</span>
         </template>
-        <span class="text-label text-muted-foreground ml-1">({{ nextLevel - member.level }} of {{ targetLevel - member.level }})</span>
+        <span class="text-label text-muted-foreground ml-1">({{ nextLevel - spentBefore }} of {{ targetLevel - spentBefore }})</span>
       </div>
     </div>
 
     <!-- Max level guard -->
-    <div v-if="nextLevel > 20" class="rounded-lg border border-border bg-card p-6 text-center">
+    <div v-if="levelAfter > 20" class="rounded-lg border border-border bg-card p-6 text-center">
       <p class="text-body text-muted-foreground">{{ member.name }} has already reached level 20.</p>
     </div>
 
@@ -76,12 +79,22 @@
         :hp-average-value="hpAverageValue"
         :hp-gain="hpGain"
         :current-max-hp="member.max_hp"
+        :first-class="firstClass"
         :current-hit-dice="currentHitDice"
         :new-hit-dice-count="newHitDiceCount"
         @set-mode="setHpMode"
         @roll="rollHp"
       />
       <p v-else-if="memberClass" class="text-caption text-muted-foreground italic">Loading the class's hit die…</p>
+
+      <!-- The first class's skills -->
+      <LevelUpSkillPicker
+        v-if="firstClass && skillOwed.count > 0"
+        v-model="skillPicks"
+        :options="skillOptions"
+        :count="skillOwed.count"
+        :list-is-any="skillRule?.skills.length === 0"
+      />
 
       <!-- Subclass choice -->
       <LevelUpSubclassPicker
@@ -163,7 +176,7 @@
 
       <!-- Confirm / Cancel -->
       <div class="flex gap-3">
-        <AppButton variant="subtle" size="body" class="flex-1" :to="backRoute ?? '/play/character'" label="Cancel" />
+        <AppButton v-if="!creation" variant="subtle" size="body" class="flex-1" :to="backRoute ?? '/play/character'" label="Cancel" />
         <AppButton
           variant="primary"
           size="body"
@@ -179,13 +192,14 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from "vue";
-import { classLabel } from "@/lib/party/classLabel";
+import { classLabel, levelsSpent } from "@/lib/party/classLabel";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import LevelUpChoices from "@/components/features/LevelUpChoices.vue";
 import type { ChoiceValue } from "@/components/features/choiceValue";
 import LevelUpClassPicker from "./LevelUpClassPicker.vue";
 import LevelUpFeaturesGained from "./LevelUpFeaturesGained.vue";
 import LevelUpHitPoints from "./LevelUpHitPoints.vue";
+import LevelUpSkillPicker from "./LevelUpSkillPicker.vue";
 import LevelUpSubclassPicker from "./LevelUpSubclassPicker.vue";
 import LevelUpSubclassSpells from "./LevelUpSubclassSpells.vue";
 import { subclassExpandedSpellIds, subclassVariantDue, subclassVariantOptions } from "./subclassSpells";
@@ -203,6 +217,8 @@ import { useLevelUpHitPoints } from "./useLevelUpHitPoints";
 import { useLevelUpFeatures } from "./useLevelUpFeatures";
 import { classHasSpellcastingProgression } from "./featureGrants";
 import { armorTrainingOf } from "./armorTraining";
+import { classSkillRule, skillPicksOwed } from "./firstClass";
+import { SKILLS, type SkillKey } from "@/types/party.types";
 import { useCharacterSpells } from "@/composables/party/useCharacterSpells";
 import { useLevelUpSpellCandidates } from "./useLevelUpSpellCandidates";
 import type { PartyMember } from "@/types/party.types";
@@ -212,7 +228,10 @@ const props = defineProps<{
   member: PartyMember;
   targetLevel?: number;
   backRoute?: string;
+  /** The first class of a character being created: no level counter, no Cancel, and `done` instead of navigating away. */
+  creation?: boolean;
 }>();
+const emit = defineEmits<{ done: [] }>();
 // Level-up is build rules: the character's own edition, not the table's (useRuleset.ts).
 provideCharacterRuleset(() => props.member);
 const { ruleset } = useRuleset();
@@ -228,18 +247,38 @@ const {
 // The header names what the character is now, from its class rows ("Fighter", or "Fighter 4 / Wizard 3").
 const heldClassesLabel = computed(() => classLabel(existingClassOptions.value));
 
-// `nextLevel` is the character's new TOTAL level — used for proficiency bonus.
+// `nextLevel` is the level this pass spends on a class: the levels already in class rows, plus one. It is the
+// ordinal the proficiency bonus, hit dice, `level_choices` key and level-bound features follow.
 // `levelInChosenClass` is the new level IN THE CLASS BEING LEVELLED — used for
 // features, subclass gates, hit die, and class-specific spell/cantrip tables.
-const nextLevel = computed(() => props.member.level + 1);
+// The character's level is not this: a character holding unspent levels keeps its level through a pass that spends
+// one, and only a pass with none left adds a level (`levelAfter`).
+const spentBefore = computed(() => levelsSpent(existingClassOptions.value));
+const nextLevel = computed(() => spentBefore.value + 1);
+const spendingHeldLevel = computed(() => props.member.unspent_levels > 0);
+const levelAfter = computed(() => (spendingHeldLevel.value ? props.member.level : props.member.level + 1));
 const newProfBonus = computed(() => 2 + Math.floor((nextLevel.value - 1) / 4));
 
 // ── Hit points + hit dice ──────────────────────────────────────────────────────
 const hitDie = computed<number | null>(() => (customClass.value ?? systemClass.value)?.hit_die ?? null);
+/** The level opens the character's first class: no class row before it. Wait for the rows, as `undefined` is not "none". */
+const firstClass = computed(() => isAddingNewClass.value && existingClassOptions.value.length === 0 && castingInputsLoaded.value);
 const subclassHpBonus = computed(() => customSubclass.value?.hp_per_level ?? 0);
 const {
   conMod, hpAverageValue, hpMode, rolledHp, setHpMode, rollHp, hpGain, currentHitDice, newHitDiceCount,
-} = useLevelUpHitPoints({ member: () => props.member, hitDie, subclassHpBonus, nextLevel });
+} = useLevelUpHitPoints({ member: () => props.member, hitDie, subclassHpBonus, nextLevel, firstClass });
+
+// ── The first class's skills ───────────────────────────────────────────────────
+// The rule is the class definition's, read by the definition the level is taken in and never by the class's name.
+const skillRule = computed(() => {
+  const def = exactClassDefinition.value?.value;
+  return def ? classSkillRule(def) : null;
+});
+const skillOwed = computed(() =>
+  skillRule.value ? skillPicksOwed(skillRule.value, props.member.skill_proficiencies) : { options: [], count: 0 });
+const skillOptions = computed(() =>
+  skillOwed.value.options.map((key) => ({ key, label: SKILLS.find((s) => s.key === key)?.label ?? key })));
+const skillPicks = ref<SkillKey[]>([]);
 
 // ── Subclass ───────────────────────────────────────────────────────────────────
 /**
@@ -332,6 +371,7 @@ const {
   spellVariantFor, featureGrants, featureSpells,
 } = useLevelUpFeatures({
   member: () => props.member,
+  creation: false,
   ruleset,
   rows: classRows,
   chosenRowId: computed(() => chosenExistingEntry.value?.id ?? null),
@@ -418,12 +458,12 @@ const classIdentityKey = computed(() =>
   isAddingNewClass.value ? `new:${newClassChoiceKey.value}` : `existing:${chosenClassSelector.value}`,
 );
 useClassScopedReset(classIdentityKey, {
-  subclassDefinitionId, subclassInput, subclassVariant, selectedSpellIds, selectedCantripIds, choiceValues, swapPicks,
+  subclassDefinitionId, subclassInput, subclassVariant, selectedSpellIds, selectedCantripIds, choiceValues, swapPicks, skillPicks,
 });
 
 // ── Validation ─────────────────────────────────────────────────────────────────
 const canConfirm = computed(() => {
-  if (nextLevel.value > 20) return false;
+  if (levelAfter.value > 20) return false;
   if (!memberClass.value) return false;
   if (isAddingNewClass.value && !newClassName.value) return false;
   if (isAddingNewClass.value && !ignoreMulticlassPrereqs.value && !newClassPrereq.value.ok) return false;
@@ -432,7 +472,9 @@ const canConfirm = computed(() => {
   if (!castingInputsLoaded.value) return false;
   // The server has not said how many spells and cantrips this level takes: "not loaded" is not "none".
   if (!requirementsReady.value) return false;
-  if (hpMode.value === "roll" && rolledHp.value === null) return false;
+  if (!firstClass.value && hpMode.value === "roll" && rolledHp.value === null) return false;
+  // The class's skills are owed before its first level is taken.
+  if (firstClass.value && skillPicks.value.length !== skillOwed.value.count) return false;
   // The features are still loading: the picks owed are not known yet.
   if (featuresLoading.value) return false;
   if (!choicesComplete.value) return false;
@@ -450,7 +492,9 @@ const { confirm, error, isPending } = useLevelUpConfirm({
   member: props.member,
   targetLevel: props.targetLevel,
   backRoute: props.backRoute,
+  onDone: props.creation ? () => emit("done") : undefined,
   nextLevel,
+  characterLevelAfter: levelAfter,
   newProfBonus,
   hpGain,
   newHitDiceCount,
@@ -476,5 +520,8 @@ const { confirm, error, isPending } = useLevelUpConfirm({
   existingSpellIds: alreadyKnownIds,
   featureGrants,
   featureSpells,
+  firstClass: computed(() => (firstClass.value
+    ? { savingThrows: exactClassDefinition.value?.value.saving_throws ?? [], skillPicks: skillPicks.value }
+    : null)),
 });
 </script>

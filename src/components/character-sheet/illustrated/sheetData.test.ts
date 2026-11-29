@@ -21,6 +21,7 @@ function member(overrides: Partial<PartyMember> = {}): PartyMember {
     name: "Elowen Ashvale",
     player_name: "Jamie",
     level: 5,
+    unspent_levels: 0,
     subrace: "High Elf",
     species_id: null,
     disguise_species_id: null,

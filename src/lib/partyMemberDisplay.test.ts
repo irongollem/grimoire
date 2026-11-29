@@ -24,7 +24,7 @@ describe("characterSummary", () => {
       speciesName: "Elf",
       subrace: "Wood Elf",
       classes: [cls({ levels: 4, subclass_name: "Hunter" })],
-      fallbackLevel: 1,
+      level: 4,
     });
     expect(r).toEqual({ level: 4, line: "Elf · Wood Elf · Ranger (Hunter)" });
   });
@@ -37,7 +37,7 @@ describe("characterSummary", () => {
         cls({ id: "b", class_name: "Wizard", levels: 3, is_primary: false, sort_order: 1 }),
         cls({ id: "a", class_name: "Fighter", levels: 5 }),
       ],
-      fallbackLevel: 1,
+      level: 8,
     });
     expect(r).toEqual({ level: 8, line: "Human · Fighter 5 / Wizard 3" });
   });
@@ -50,20 +50,21 @@ describe("characterSummary", () => {
         cls({ class_name: "Fighter", levels: 4, subclass_name: "Champion" }),
         cls({ id: "b", class_name: "Wizard", levels: 3, is_primary: false, sort_order: 1, subclass_name: "Evoker" }),
       ],
-      fallbackLevel: 1,
+      level: 7,
     });
     expect(r.line).toBe("Fighter 4 / Wizard 3");
   });
 
   it("drops a missing species", () => {
-    const r = characterSummary({ speciesName: null, subrace: null, classes: [cls({})], fallbackLevel: 1 });
+    const r = characterSummary({ speciesName: null, subrace: null, classes: [cls({})], level: 1 });
     expect(r.line).toBe("Ranger");
   });
 
-  it("falls back to the member level for a classless character", () => {
-    expect(characterSummary({ speciesName: "Dwarf", subrace: null, classes: [], fallbackLevel: 2 }))
+  // Bug caught: a classless character's header showing no level, or a level summed from no rows.
+  it("carries the character's level through for a classless character", () => {
+    expect(characterSummary({ speciesName: "Dwarf", subrace: null, classes: [], level: 2 }))
       .toEqual({ level: 2, line: "Dwarf" });
-    expect(characterSummary({ speciesName: null, subrace: null, classes: undefined, fallbackLevel: 3 }))
+    expect(characterSummary({ speciesName: null, subrace: null, classes: undefined, level: 3 }))
       .toEqual({ level: 3, line: "" });
   });
 });

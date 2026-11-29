@@ -34,16 +34,22 @@ insert into public.campaign_members (campaign_id, user_id, role, display_name) v
   ('94700000-0000-4000-8000-0000000000c1', '94700000-0000-4000-8000-000000000003', 'player', 'Rex')
 on conflict (campaign_id, user_id) do update set role = excluded.role;
 
-insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, level, ruleset, max_hp, current_hp) values
+insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset, max_hp, current_hp) values
   ('94700000-0000-4000-8000-0000000000e1', '94700000-0000-4000-8000-000000000003', '94700000-0000-4000-8000-000000000002',
-   '94700000-0000-4000-8000-0000000000c1', 'Handed over', 3, '2014', 20, 20),
+   '94700000-0000-4000-8000-0000000000c1', 'Handed over', '2014', 20, 20),
   ('94700000-0000-4000-8000-0000000000e2', '94700000-0000-4000-8000-000000000003', null,
-   null, 'Still Rex''s to give', 3, '2014', 20, 20),
+   null, 'Still Rex''s to give', '2014', 20, 20),
   ('94700000-0000-4000-8000-0000000000e3', '94700000-0000-4000-8000-000000000002', '94700000-0000-4000-8000-000000000002',
-   '94700000-0000-4000-8000-0000000000c1', 'Pia''s own', 3, '2014', 20, 20);
+   '94700000-0000-4000-8000-0000000000c1', 'Pia''s own', '2014', 20, 20);
 insert into public.character_classes (id, party_member_id, class_name, levels, is_primary, class_definition_id, class_definition_kind)
 select ('94700000-0000-4000-8000-0000000000f' || right(m.id::text, 1))::uuid, m.id, 'Fighter', 3, true, sc.id, 'system'
   from public.party_members m join public.system_classes sc on sc.ruleset = '2014' and sc.class_name = 'Fighter'
+ where m.id::text like '94700000-%';
+
+-- Each has a third level on record, so a de-level has something to take back (apply_de_level reads the record).
+update public.party_members m set level_choices = jsonb_build_object('3', jsonb_build_object(
+  'class_name', 'Fighter', 'class_definition_id', (select id::text from public.system_classes where ruleset = '2014' and class_name = 'Fighter'),
+  'is_new_class', false, 'hp_gained', 1))
  where m.id::text like '94700000-%';
 
 create function pg_temp.as_user(p_n int) returns void language sql as $$
@@ -67,7 +73,7 @@ select pg_temp.as_user(3);
 select isnt_empty($$ select id from public.party_members where id = '94700000-0000-4000-8000-0000000000e1' $$,
   'control: the creator, a member of the table, still sees the character he handed over');
 select throws_ok($$
-  select public.apply_de_level('94700000-0000-4000-8000-0000000000e1', '{"max_hp": 1, "str": 3}'::jsonb, null, '{}')
+  select public.apply_de_level('94700000-0000-4000-8000-0000000000e1', (select sum(levels)::int from public.character_classes where party_member_id = '94700000-0000-4000-8000-0000000000e1'))
 $$, '42501', null, 'but he cannot level it down');
 select throws_ok($$
   select public.apply_level_up('94700000-0000-4000-8000-0000000000e1', '{"level": 4}'::jsonb,
@@ -99,7 +105,7 @@ select is((pg_temp.pm('e1')).max_hp || ' / ' || (pg_temp.pm('e1')).level || ' / 
 set local role authenticated;
 select pg_temp.as_user(2);
 select lives_ok($$
-  select public.apply_de_level('94700000-0000-4000-8000-0000000000e1', '{"max_hp": 19}'::jsonb, null, '{}')
+  select public.apply_de_level('94700000-0000-4000-8000-0000000000e1', (select sum(levels)::int from public.character_classes where party_member_id = '94700000-0000-4000-8000-0000000000e1'))
 $$, 'control: the owner acts for her character');
 select isnt_empty($$
   update public.character_classes set hit_dice_used = 1
@@ -110,7 +116,7 @@ select lives_ok($$ select public.acknowledge_ruleset_reviews('94700000-0000-4000
 
 select pg_temp.as_user(3);
 select lives_ok($$
-  select public.apply_de_level('94700000-0000-4000-8000-0000000000e2', '{"max_hp": 18}'::jsonb, null, '{}')
+  select public.apply_de_level('94700000-0000-4000-8000-0000000000e2', (select sum(levels)::int from public.character_classes where party_member_id = '94700000-0000-4000-8000-0000000000e2'))
 $$, 'control: a creator still acts for a character nobody owns');
 select isnt_empty($$
   update public.character_classes set hit_dice_used = 1
@@ -123,7 +129,7 @@ select pg_temp.as_user(1);
 select isnt_empty($$ select id from public.character_classes where party_member_id = '94700000-0000-4000-8000-0000000000e3' $$,
   'the DM reads the class of a character its player made herself (he is neither its creator nor its owner)');
 select lives_ok($$
-  select public.apply_de_level('94700000-0000-4000-8000-0000000000e3', '{"max_hp": 17}'::jsonb, null, '{}')
+  select public.apply_de_level('94700000-0000-4000-8000-0000000000e3', (select sum(levels)::int from public.character_classes where party_member_id = '94700000-0000-4000-8000-0000000000e3'))
 $$, 'control: and acts for it through the level RPCs, as the table''s DM');
 select is_empty($$
   update public.character_classes set hit_dice_used = 2

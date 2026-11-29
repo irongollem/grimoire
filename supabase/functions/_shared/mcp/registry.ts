@@ -105,6 +105,11 @@ export interface EntityDef {
    * `search`, `get`, `create` and `update` results under the embed's alias. A character's classes are such rows.
    */
   readEmbed?: string;
+  /**
+   * Fields the database works out and `select("*")` does not return (PostgREST computed fields, e.g. a character's `level`),
+   * read with every row of this type in `get`, `create` and `update`. `extraListColumns` carries them in `list` and `search`.
+   */
+  computedColumns?: string[];
   /** A list/search snippet worked out from the row (with its embed) when no one column says it; wins over `summaryField`. */
   summaryFrom?: (row: Record<string, unknown>) => string | null;
   /**
@@ -186,7 +191,7 @@ export interface EntityDef {
 }
 
 /** The named type-specific create steps tools.ts implements. */
-export type CreateStepName = "character_class" | "npc_memory_session";
+export type CreateStepName = "classless_character" | "npc_memory_session";
 
 /** Which embedding edge function owns an entity's corpus — see `EntityDef.embedOnWrite`. */
 export type EmbedOnWriteTarget =
@@ -384,6 +389,13 @@ const SHARED_CAMPAIGN_ID: FieldDef = {
 /** Why `class`/`subclass` cannot be written to an existing character. */
 const CLASS_CHANGE_REFUSAL =
   "A character's class is changed by levelling up or down in the app, not by editing a field.";
+
+/** Why a new character takes no class, subclass or level: it is made at level 1 with no class, as in the app. */
+const CLASS_CREATE_REFUSAL =
+  "A new character is made classless at level 1, and its player picks the class (and a subclass) in the app, where the level-up records everything the class gives. It cannot be set over MCP.";
+
+const LEVEL_CHANGE_REFUSAL =
+  "A character's level is the levels it has given to its classes plus the ones it holds unspent. It changes by levelling up or down in the app, not by editing a field.";
 
 /** Why `campaign_id` is not a memory field. */
 const MEMORY_CAMPAIGN_REFUSAL = "A memory belongs to its NPC's campaign; it is set from npc_id.";
@@ -1069,19 +1081,22 @@ export const ENTITY_REGISTRY: Record<string, EntityDef> = {
     ],
     searchChildren: { table: "character_classes", parentColumn: "party_member_id", fields: ["class_name", "subclass_name"] },
     extraListColumns: ["level"],
+    // A character's level is derived (levels spent on classes + levels it holds unspent), so `*` does not carry it.
+    computedColumns: ["level"],
     campaignScope: "owned",
     imageFields: { portrait: "portrait_url" },
-    // A class is a `character_classes` row pinned to a definition, not a column;
-    // the step creates the row.
-    createStep: "character_class",
+    // A new character is a classless level 1 (`unspent_levels: 1`), as in the web; the player picks the class in the app.
+    createStep: "classless_character",
     refusedFields: {
       create: {
-        subclass:
-          "A subclass is a definition the table owns and is chosen in the app when the character reaches the level for it. It cannot be set over MCP.",
+        class: CLASS_CREATE_REFUSAL,
+        subclass: CLASS_CREATE_REFUSAL,
+        level: CLASS_CREATE_REFUSAL,
       },
       update: {
         class: CLASS_CHANGE_REFUSAL,
         subclass: CLASS_CHANGE_REFUSAL,
+        level: LEVEL_CHANGE_REFUSAL,
         ruleset:
           "A character's rules edition is fixed when it is created, because its class is pinned to that edition's definition. Create a new character to use the other edition.",
       },
@@ -1098,12 +1113,6 @@ export const ENTITY_REGISTRY: Record<string, EntityDef> = {
         },
         campaign_id: { type: "uuid" },
         player_name: { type: "text", description: "The human at the table." },
-        class: {
-          type: "text",
-          description:
-            "Gives the character this class at its level: an official class of that edition (e.g. Fighter) or one of the table's own classes. An unknown name is refused. Creating without it makes a classless character. Subclass is chosen in the app and cannot be set here.",
-        },
-        level: { type: "number", min: 1, max: 20, description: "Defaults to 1." },
         subrace: { type: "text" },
         alignment: { type: "text" },
         deity: { type: "text" },
@@ -1270,7 +1279,7 @@ export function describeCreatableFields(): string {
 /** Lightweight column list for list/search rows (keeps heavy JSONB out). */
 /** The select that reads a whole row of this type: every column, plus its `readEmbed`. */
 export function fullColumns(def: EntityDef): string {
-  return def.readEmbed ? `*,${def.readEmbed}` : "*";
+  return ["*", ...(def.computedColumns ?? []), ...(def.readEmbed ? [def.readEmbed] : [])].join(",");
 }
 
 export function listColumns(def: EntityDef): string {

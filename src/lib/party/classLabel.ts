@@ -39,11 +39,19 @@ export function classLabel(
   return ordered.map((c) => `${c.class_name} ${c.levels}`).join(" / ");
 }
 
-/** Total level: the sum of the rows' levels, or `fallback` for a classless character (its own `party_members.level`). */
-export function classLevel(
-  rows: readonly Pick<ClassLabelRow, "levels">[] | null | undefined,
-  fallback: number,
-): number {
-  if (!rows || rows.length === 0) return fallback;
-  return rows.reduce((sum, c) => sum + c.levels, 0);
+/**
+ * Levels spent: the sum of the character's class rows, 0 for none. What proficiency, hit dice, spells and class
+ * features follow. The character's level (`member.level`) adds the levels it holds unspent (`unspent_levels`).
+ */
+export function levelsSpent(rows: readonly Pick<ClassLabelRow, "levels">[] | null | undefined): number {
+  return (rows ?? []).reduce((sum, c) => sum + c.levels, 0);
+}
+
+/**
+ * The level a character fights at: the levels it has spent, at least 1. A level held unspent adds nothing in a fight,
+ * and a character with no class yet still fights as a level-1 one rather than counting for nothing. Encounter
+ * difficulty and the encounter generator's prompt both read it, so the two never disagree about a party's strength.
+ */
+export function fightLevel(rows: readonly Pick<ClassLabelRow, "levels">[] | null | undefined): number {
+  return Math.max(1, levelsSpent(rows));
 }

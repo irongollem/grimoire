@@ -61,6 +61,17 @@ beforeEach(() => {
 describe("loadPlayerSheets: what an ally casts from", () => {
   // Bug caught: the member read not scoped to the campaign, so another campaign's character named in the ids brought its slots,
   // classes and spells into this fight.
+  it("counts the levels spent on classes, not the level the character holds, for proficiency", async () => {
+    // pm1 holds a level of 99 (computed: spent + unspent) but has spent 4 x 5 = 20 on its four class rows.
+    fake.seed("party_members", [{ id: "pm1", campaign_id: "c1", level: 99, spell_slots: [], wildshape_state: null }]);
+    const out = await load(["pm1"]);
+    expect(out.members.find((m) => m.id === "pm1")).toMatchObject({ levels_spent: 20 });
+    // A member with no class rows has spent nothing, whatever it holds.
+    fake.seed("party_members", [{ id: "pm3", campaign_id: "c1", level: 6, spell_slots: [], wildshape_state: null }]);
+    const classless = await load(["pm3"]);
+    expect(classless.members[0]).toMatchObject({ levels_spent: 0 });
+  });
+
   it("returns nothing of a member of another campaign", async () => {
     const sheets = await load();
     expect(sheets.members.map((m) => m.id)).toEqual(["pm1"]);

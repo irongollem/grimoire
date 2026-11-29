@@ -3,7 +3,6 @@ import { defineComponent, nextTick, reactive } from "vue";
 import { mount } from "@vue/test-utils";
 import {
   resolveCharacterPlacement,
-  creationSubclassOptions,
   swapSpeciesLanguages,
   swapSubraceLanguages,
   createDestination,
@@ -16,31 +15,6 @@ import { useAutosave, type UseAutosaveHandle } from "@/composables/useAutosave";
 import { cloneDraftValue, draftValueEqual } from "@/composables/useRecordDraft";
 import { DEFAULT_WALK_SPEED, effectiveSpeed } from "@/rules/speciesStats";
 import type { CharacterFormState } from "@/rules/characterCreation";
-
-describe("creationSubclassOptions", () => {
-  const TABLE = "campaign-1";
-  const rows = [
-    { id: "life", class_name: "Cleric", subclass_name: "Life Domain", campaign_id: null },
-    { id: "arcana", class_name: "Cleric", subclass_name: "Arcana Domain", campaign_id: TABLE },
-    { id: "elsewhere", class_name: "Cleric", subclass_name: "Other Table Domain", campaign_id: "campaign-2" },
-    { id: "fiend", class_name: "Warlock", subclass_name: "The Fiend", campaign_id: null },
-  ];
-
-  it("offers a character made onto a table that table's own homebrew beside the universal subclasses", () => {
-    // A player's 2014 cleric at a table with its own Arcana Domain was offered
-    // official domains only, and once one was set, level-up never asked again.
-    expect(creationSubclassOptions(rows, "Cleric", TABLE).map((o) => o.name))
-      .toEqual(["Life Domain", "Arcana Domain"]);
-  });
-
-  it("offers a character landing nowhere the universal subclasses only", () => {
-    expect(creationSubclassOptions(rows, "Cleric", null).map((o) => o.id)).toEqual(["life"]);
-  });
-
-  it("never offers another table's homebrew, nor another class's subclasses", () => {
-    expect(creationSubclassOptions(rows, "Warlock", TABLE)).toEqual([{ id: "fiend", name: "The Fiend" }]);
-  });
-});
 
 describe("resolveCharacterPlacement", () => {
   const CREATOR = "user-1";
@@ -109,7 +83,7 @@ describe("createDestination", () => {
 
 describe("editing a saved character", () => {
   const baseForm = (over: Partial<CharacterFormState> = {}): CharacterFormState => ({
-    campaign_id: "c1", name: "Chicory", player_name: "Sam", class: "Cleric", subclass: "", level: 6,
+    campaign_id: "c1", name: "Chicory", player_name: "Sam", class: "Cleric", subclass: "",
     subrace: "", species_id: null, background_id: null, max_hp: 40, current_hp: 40, temp_hp: 0,
     speed: 30, initiative_bonus: 0, str: 10, dex: 10, con: 10, int: 10, wis: 16, cha: 10,
     sort_order: 0, notes: "", alignment: "", ...over,
@@ -124,6 +98,12 @@ describe("editing a saved character", () => {
     const mine = draftOf(baseForm({ player_name: "Samantha", wis: 18, current_hp: 40 }));
     const columns = changedEditColumns(mine, server, build);
     expect(columns).toEqual({ player_name: "Samantha", wis: 18 });
+  });
+
+  it("never writes a level: it is derived from the class rows and unspent levels, and the column does not exist", () => {
+    // `level` left party_members; a payload that carries it fails the whole write (PGRST204).
+    expect(build(draftOf(baseForm()))).not.toHaveProperty("level");
+    expect(changedEditColumns(draftOf(baseForm({ wis: 18 })), draftOf(baseForm()), build)).not.toHaveProperty("level");
   });
 
   it("never sends the character's campaign or owner", () => {
@@ -201,7 +181,7 @@ describe("the edit form's autosave", () => {
   }
   function draftOf2(): CharacterEditDraft {
     return {
-      form: { campaign_id: "c1", name: "Chicory", player_name: "Sam", class: "Cleric", subclass: "", level: 6, wis: 16 } as CharacterFormState,
+      form: { campaign_id: "c1", name: "Chicory", player_name: "Sam", class: "Cleric", subclass: "", wis: 16 } as CharacterFormState,
       portraitUrl: "", focalPoint: null, slots: [0, 0, 0, 0, 0, 0, 0, 0, 0],
     };
   }
@@ -320,21 +300,12 @@ describe("languages the player removed by hand", () => {
 describe("formJackOfAllTrades", () => {
   const bard = (levels: number) => ({ capabilities: ["jack_of_all_trades"], levels });
 
-  it("gives a Bard being created Jack of All Trades from level 2, not level 1", () => {
-    // PHB 2014 "Bard": Jack of All Trades at 2nd level. Without the create-mode
-    // derivation the form showed passive Perception without it for a new Bard 2.
-    expect(formJackOfAllTrades({ existing: null, chosen: bard(1), chosenRuleset: "2014" })).toBe("none");
-    expect(formJackOfAllTrades({ existing: null, chosen: bard(2), chosenRuleset: "2014" })).toBe("any_check");
-    expect(formJackOfAllTrades({ existing: null, chosen: bard(2), chosenRuleset: "2024" })).toBe("skill_check");
-  });
-
-  it("gives nothing before a class or edition is chosen", () => {
-    expect(formJackOfAllTrades({ existing: null, chosen: null, chosenRuleset: "2014" })).toBe("none");
-    expect(formJackOfAllTrades({ existing: null, chosen: bard(5), chosenRuleset: null })).toBe("none");
+  it("gives a new character nothing: it has no class until the level-up wizard gives it one", () => {
+    expect(formJackOfAllTrades(null)).toBe("none");
   });
 
   it("reads a saved character's class rows, and gives nothing while they load", () => {
-    expect(formJackOfAllTrades({ existing: { ruleset: "2014", rows: [bard(3)] }, chosen: null, chosenRuleset: null })).toBe("any_check");
-    expect(formJackOfAllTrades({ existing: { ruleset: "2014", rows: null }, chosen: null, chosenRuleset: null })).toBe("none");
+    expect(formJackOfAllTrades({ ruleset: "2014", rows: [bard(3)] })).toBe("any_check");
+    expect(formJackOfAllTrades({ ruleset: "2014", rows: null })).toBe("none");
   });
 });

@@ -150,18 +150,28 @@ describe("remapCustomSubclassForImport", () => {
   });
 });
 
+describe("remapPartyMemberForImport level", () => {
+  // `party_members.level` is derived now: a bundle that still carries it must not insert it, and the levels no class row holds stay with the character.
+  it("turns an old bundle's level into the levels its class rows do not hold", () => {
+    const ctx = { idMap: new Map(), campaignId: "c", userId: "u" } as unknown as Parameters<typeof remapPartyMemberForImport>[1];
+    const out = remapPartyMemberForImport({ id: "pm-1", name: "Brannor", level: 7 }, ctx, [{ party_member_id: "pm-1", levels: 4 }]);
+    expect(out).not.toHaveProperty("level");
+    expect(out.unspent_levels).toBe(3);
+  });
+});
+
 describe("remapPartyMemberForImport ruleset", () => {
   const ctx: ImportRemapCtx = { idMap: new Map([["pm-1", "pm-fresh"]]), campaignId: "camp-new", userId: "dm-importer" };
 
   it("carries the character's own edition, whatever the destination plays", () => {
     // Dropping it had the database stamp the destination's edition on a
     // character whose classes were still the other's.
-    expect(remapPartyMemberForImport({ id: "pm-1", name: "Brannor", ruleset: "2014" }, ctx).ruleset).toBe("2014");
-    expect(remapPartyMemberForImport({ id: "pm-1", name: "Brannor", ruleset: "2024" }, ctx).ruleset).toBe("2024");
+    expect(remapPartyMemberForImport({ id: "pm-1", name: "Brannor", ruleset: "2014" }, ctx, []).ruleset).toBe("2014");
+    expect(remapPartyMemberForImport({ id: "pm-1", name: "Brannor", ruleset: "2024" }, ctx, []).ruleset).toBe("2024");
   });
 
   it("never sends class or subclass: an old bundle carries them and the columns are gone", () => {
-    const out = remapPartyMemberForImport({ id: "pm-1", name: "Brannor", ruleset: "2014", class: "Wizard", subclass: "Evocation" }, ctx);
+    const out = remapPartyMemberForImport({ id: "pm-1", name: "Brannor", ruleset: "2014", class: "Wizard", subclass: "Evocation" }, ctx, []);
     expect("class" in out).toBe(false);
     expect("subclass" in out).toBe(false);
   });
@@ -341,7 +351,7 @@ describe("character round-trip (export → import)", () => {
       created_at: "2026-01-01",
       updated_at: "2026-01-02",
       name: "Brannor Vex",
-      level: 7,
+      unspent_levels: 0,
       species_id: "sp-1",
       disguise_species_id: "sp-2",
       current_location_id: "loc-not-bundled",
@@ -384,7 +394,7 @@ describe("character round-trip (export → import)", () => {
 
     const species = bundle.species!.map((s) => remapSpeciesForImport(s, ctx));
     const spells = bundle.spells!.map((s) => remapSpellForImport(s, ctx));
-    const member = remapPartyMemberForImport(bundle.party_members![0], ctx);
+    const member = remapPartyMemberForImport(bundle.party_members![0], ctx, bundle.character_classes!);
     const classes = bundle.character_classes!.map((c) => remapCharacterClassForImport(c, ctx));
     const customClasses = bundle.custom_classes!.map((c) => remapCustomClassForImport(c, ctx));
     const customSubs = bundle.custom_subclasses!.map((c) => remapCustomSubclassForImport(c, ctx));
@@ -406,7 +416,9 @@ describe("character round-trip (export → import)", () => {
     expect(member.user_id).toBe("dm-importer");
     expect(member.id).toBe(idMap.get("pm-1"));
     expect(member.name).toBe("Brannor Vex");
-    expect(member.level).toBe(7);
+    // The level is derived (5 + 2 spent, 0 unspent): neither a level nor a changed unspent count rides along.
+    expect(member).not.toHaveProperty("level");
+    expect(member.unspent_levels).toBe(0);
     expect(member.max_hp).toBe(58);
 
     // species_id + disguise_species_id remap to the imported species rows.
@@ -706,7 +718,7 @@ describe("deities and pantheons in a bundle (#1119)", () => {
 
   it("a character whose god did not travel imports with no god, never the exporter's row", () => {
     const ctx: ImportRemapCtx = { idMap: buildIdMap(emptyBundle()), campaignId: "camp-new", userId: "importer" };
-    expect(remapPartyMemberForImport({ id: "pm1", ruleset: "2024", deity_id: "d-exporters" }, ctx).deity_id).toBeNull();
+    expect(remapPartyMemberForImport({ id: "pm1", ruleset: "2024", deity_id: "d-exporters" }, ctx, []).deity_id).toBeNull();
   });
 });
 

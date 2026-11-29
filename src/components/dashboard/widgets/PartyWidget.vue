@@ -161,10 +161,10 @@ const partyEmpty = computed(() => partyIsError.value || party.value?.length === 
 const speciesNameOf = useSpeciesNames(() => party.value ?? []);
 const { data: campaignMembers } = useCampaignMembers();
 const { isOnline } = useCampaignPresence();
-const { labelOf: memberClassLabel, levelOf: memberLevel } = useMemberClassLabels(() => party.value ?? []);
+const { labelOf: memberClassLabel } = useMemberClassLabels(() => party.value ?? []);
 
 function memberSubtitle(member: PartyMember, speciesName: string | null): string {
-  const lvl = memberLevel(member);
+  const lvl = member.level;
   return [
     speciesName,
     memberClassLabel(member.id),

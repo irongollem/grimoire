@@ -15,7 +15,8 @@ import { weaponAttackMod, weaponAbilityMod, weaponDamageType } from "../../weapo
 
 /** The member fields the weapon rules read; a server sheet row fits (it holds no level or custom attacks). */
 export type PcAttackMember = Pick<PartyMember, "str" | "dex" | "proficiency_bonus"> & {
-  level?: number;
+  /** Levels spent on classes (the sum of the class rows): what the proficiency bonus falls back on. */
+  levels_spent?: number;
   /** Absent for a sheet row that carries none: the member then has no custom attacks. */
   custom_attacks?: PartyMember["custom_attacks"];
 };

@@ -2,7 +2,7 @@ import { ref, computed } from "vue";
 import type { QueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
 import { CLASS_EQUIPMENT, type EquipmentEntry } from "@/data/classEquipment";
-import { parseEquipmentList, type CharacterFormState } from "@/rules/characterCreation";
+import { parseEquipmentList } from "@/rules/characterCreation";
 import type { BundleItemEntry } from "@/types/item.types";
 import type { PartyInventoryInsert } from "@/types/inventory.types";
 import { itemRefColumns } from "@/lib/itemRef";
@@ -112,6 +112,29 @@ async function lookupLibraryGear(names: string[], ruleset: RulesetKey): Promise<
     }
   }
   return matches;
+}
+
+/**
+ * Puts the plan on a saved character, beside the choices it already holds, for `replayStartingGrants` to grant once
+ * the character sits at a table. The loadout is a creation grant: no level's record ever names it.
+ */
+export async function recordStartingGrants(characterId: string, plan: StartingEquipmentPlan): Promise<void> {
+  const { data, error } = await supabase.from("party_members").select("class_choices").eq("id", characterId).single();
+  if (error) throw error;
+  const choices = (data.class_choices ?? {}) as Record<string, unknown>;
+  // A character is given its background's equipment when it is saved and its class's when the class is taken, so a
+  // plan still waiting for a table is added to, never replaced.
+  const waiting = parseStartingEquipmentPlan(choices.starting_grants);
+  const merged: StartingEquipmentPlan = {
+    class_name: plan.class_name ?? waiting?.class_name ?? null,
+    class_choice: plan.class_name ? plan.class_choice : (waiting?.class_choice ?? null),
+    background_items: plan.background_items.length > 0 ? plan.background_items : (waiting?.background_items ?? []),
+  };
+  const { error: writeError } = await supabase
+    .from("party_members")
+    .update({ class_choices: { ...choices, starting_grants: merged } })
+    .eq("id", characterId);
+  if (writeError) throw writeError;
 }
 
 /** The ids of rows written so far, so a failed replay removes exactly its own. */
@@ -270,7 +293,7 @@ export async function replayStartingGrants(
  * background's) on creation. The loadout itself is written by
  * `replayStartingGrants` once the character sits in a campaign.
  */
-export function useCharacterEquipmentSeeding(f: CharacterFormState) {
+export function useCharacterEquipmentSeeding(className: () => string) {
   // Whether to import the chosen background's equipment text into inventory
   // on creation. Defaults to true so new characters don't end up empty-handed;
   // the player can untick it on the Background step.
@@ -280,8 +303,8 @@ export function useCharacterEquipmentSeeding(f: CharacterFormState) {
   const classEquipmentChoice = ref<"a" | "b">("a");
   const importClassEquipment = ref(true);
 
-  /** The two equipment bundles for the currently chosen class (null if class has no data). */
-  const classEquipmentPack = computed(() => f.class ? (CLASS_EQUIPMENT[f.class] ?? null) : null);
+  /** The two equipment bundles for the character's class, read from its class row (null if it has none or no data). */
+  const classEquipmentPack = computed(() => (className() ? (CLASS_EQUIPMENT[className()] ?? null) : null));
 
   return {
     importBackgroundEquipment,

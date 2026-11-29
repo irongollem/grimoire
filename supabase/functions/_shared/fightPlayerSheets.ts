@@ -54,9 +54,11 @@ export async function loadPlayerSheets(admin: SupabaseClient, campaignId: string
     .eq("campaign_id", campaignId)
     .in("id", memberIds);
   if (memberError) throw new Error(`party_members: ${memberError.message}`);
+  // `levels_spent` is worked out below from the class rows, so the read rows do not carry it yet.
+  const readRows = members as unknown as Omit<PlayerSheetRow, "levels_spent">[];
   const { rows, items } = await loadInventoryAndItems(admin, campaignId, memberIds);
   // A Wild Shape form's STR, DEX and CON replace the character's own on a save.
-  const formIds = [...new Set((members as PlayerSheetRow[]).flatMap((m) => m.wildshape_state?.monster_id ?? []))];
+  const formIds = [...new Set(readRows.flatMap((m) => m.wildshape_state?.monster_id ?? []))];
   const beasts: BeastScores[] = [];
   const libraryForms = formIds.filter((id) => !isUuid(id));
   const customForms = formIds.filter(isUuid);
@@ -71,8 +73,13 @@ export async function loadPlayerSheets(admin: SupabaseClient, campaignId: string
     if (error) throw new Error(`monsters: ${error.message}`);
     beasts.push(...(data as BeastScores[]));
   }
-  const sheetRows = members as PlayerSheetRow[];
-  const casting = await loadAllyCasting(admin, campaignId, sheetRows.map((m) => m.id));
+  const casting = await loadAllyCasting(admin, campaignId, readRows.map((m) => m.id));
+  // Proficiency and "Nth-level spellcaster" follow the levels a character has spent on classes, not the level it holds:
+  // a character with unspent levels has not yet earned them. `level` stays on the row for display.
+  const sheetRows: PlayerSheetRow[] = readRows.map((m) => ({
+    ...m,
+    levels_spent: casting.classes.filter((c) => c.party_member_id === m.id).reduce((sum, c) => sum + c.levels, 0),
+  }));
   return { members: sheetRows, inventory: rows, items, beasts, casting };
 }
 

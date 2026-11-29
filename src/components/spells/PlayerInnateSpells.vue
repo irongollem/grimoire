@@ -156,7 +156,7 @@
     <SpellEffectResolver
       :spell="pendingResolution?.spell ?? null"
       :cast-level="pendingResolution?.castLevel ?? 0"
-      :character-level="thisMember?.level ?? 1"
+      :character-level="levelsSpentByMember"
       :spellcasting-modifier="pendingResolution?.modifier ?? 0"
       @close="pendingResolution = null"
     />
@@ -173,6 +173,8 @@ import {
   useRemoveCharacterSpellById,
 } from "@/composables/party/useCharacterSpells";
 import { useCastCharacterSpell, useParty } from "@/composables/party/useParty";
+import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
+import { levelsSpent } from "@/lib/party/classLabel";
 import { useCampaignMessages } from "@/composables/campaign/useCampaignMessages";
 import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
 import { useConcentration } from "@/composables/party/useConcentration";
@@ -217,6 +219,10 @@ const { reportChatFailure } = useChatSendFailure();
 const { promptRoll } = usePromptedRoll();
 const { data: partyList } = useParty();
 const { prepareConcentration } = useConcentration();
+
+// Cantrip scaling follows the levels spent on classes, not the character's level (which counts unspent ones too).
+const { data: memberClasses } = useCharacterClasses(computed(() => props.partyMemberId));
+const levelsSpentByMember = computed(() => levelsSpent(memberClasses.value));
 
 const thisMember = computed(() =>
   props.partyMemberId && partyList.value

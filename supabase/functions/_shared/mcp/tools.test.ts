@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { applyCampaignFilter, audioRefusal, callTool, listTools, resolveClassDefinition, resolveImageColumn, validateFields } from "./tools.ts";
+import { applyCampaignFilter, audioRefusal, callTool, listTools, resolveImageColumn, validateFields } from "./tools.ts";
 import { emptyDefenses, type Defenses, type StatBlockEntry } from "../../../../src/types/statBlock.types.ts";
-import { CREATABLE_TYPES, ENTITY_REGISTRY, ENTITY_TYPES } from "./registry.ts";
+import { CREATABLE_TYPES, ENTITY_REGISTRY, ENTITY_TYPES, fullColumns } from "./registry.ts";
 import { createSupabaseFake, type SupabaseFake } from "../../../../src/test/supabaseFake.ts";
 
 /**
@@ -130,9 +130,6 @@ describe("validateFields — create", () => {
     expect(validateFields(spell, { name: "Wish", level: 9 }, { partial: false }).level).toBe(9);
     expect(() => validateFields(spell, { name: "x", level: 10 }, { partial: false })).toThrow(/at most 9/);
     expect(() => validateFields(spell, { name: "x", level: -1 }, { partial: false })).toThrow(/at least 0/);
-    expect(validateFields(ENTITY_REGISTRY.party_member, { name: "x", ruleset: "2024", level: 20 }, { partial: false }).level).toBe(20);
-    expect(() => validateFields(ENTITY_REGISTRY.party_member, { name: "x", level: 21 }, { partial: false }))
-      .toThrow(/at most 20/);
   });
 
   it("validates uuid arrays element by element", () => {
@@ -741,9 +738,8 @@ describe("voice_coach", () => {
   });
 });
 
-describe("party_member — ruleset and class", () => {
+describe("party_member — ruleset and creation", () => {
   const MEMBER_ID = "123e4567-e89b-12d3-a456-426614174001";
-  const CAMPAIGN_ID = "123e4567-e89b-12d3-a456-426614174002";
   const member = ENTITY_REGISTRY.party_member;
 
   const MEMBER = MEMBER_ID;
@@ -751,16 +747,6 @@ describe("party_member — ruleset and class", () => {
 
   beforeEach(() => {
     fake = createSupabaseFake();
-    // 2014 rows come first so a lookup that forgets the edition finds the wrong one.
-    fake.seed("system_classes", [
-      { id: "sys-fighter-2014", class_name: "Fighter", ruleset: "2014" },
-      { id: "sys-fighter-2024", class_name: "Fighter", ruleset: "2024" },
-      { id: "sys-wizard-2024", class_name: "Wizard", ruleset: "2024" },
-    ]);
-    fake.seed("custom_classes", [
-      { id: "cus-tinker", class_name: "Tinkerer", ruleset: null, user_id: "dm-1", campaign_id: null },
-      { id: "cus-other", class_name: "Hexblade-ish", ruleset: null, user_id: "dm-2", campaign_id: null },
-    ]);
   });
 
   const ctx = () => mcpCtx(fake, { ids: { party_members: MEMBER } });
@@ -775,7 +761,7 @@ describe("party_member — ruleset and class", () => {
 
   it("refuses subclass on create with the reason", () => {
     expect(() => validateFields(member, { name: "Ayla", ruleset: "2024", subclass: "Champion" }, { partial: false })).toThrow(
-      /chosen in the app/,
+      /picks the class/,
     );
   });
 
@@ -786,67 +772,27 @@ describe("party_member — ruleset and class", () => {
     expect(validateFields(member, { notes: "ok" }, { partial: true })).toEqual({ notes: "ok" });
   });
 
-  it("pins the official class of the character's own edition and keeps class out of the member insert", async () => {
-    await make({ name: "Ayla", ruleset: "2024", class: "fighter", level: 3 });
-    const [member] = fake.rows("party_members");
-    expect(member).toMatchObject({ id: MEMBER, name: "Ayla", ruleset: "2024", level: 3, user_id: "dm-1" });
-    expect(member).not.toHaveProperty("class");
-    expect(fake.rows("character_classes")).toEqual([{
-      party_member_id: MEMBER,
-      class_name: "Fighter",
-      class_definition_id: "sys-fighter-2024",
-      class_definition_kind: "system",
-      levels: 3,
-      is_primary: true,
-      sort_order: 0,
-      hit_dice_used: 0,
-    }]);
-  });
-
-  it("refuses a class the caller scoped to another campaign, and prefers the campaign's own", async () => {
-    fake.seed("custom_classes", [
-      { id: "cus-elsewhere", class_name: "Rune Smith", ruleset: null, user_id: "dm-1", campaign_id: "other-campaign" },
-      { id: "cus-general", class_name: "Glassblower", ruleset: null, user_id: "dm-1", campaign_id: null },
-      { id: "cus-here", class_name: "Glassblower", ruleset: null, user_id: "dm-2", campaign_id: CAMPAIGN_ID },
-    ]);
-    await expect(resolveClassDefinition(ctx(), "2024", "Rune Smith", CAMPAIGN_ID)).rejects.toThrow(/No 2024 class named/);
-    await expect(resolveClassDefinition(ctx(), "2024", "Glassblower", CAMPAIGN_ID)).resolves.toMatchObject({ id: "cus-here" });
-    await expect(resolveClassDefinition(ctx(), "2024", "Glassblower", null)).resolves.toMatchObject({ id: "cus-general" });
-  });
-
-  it("falls back to the caller's own class, at level 1 when none is given", async () => {
-    await make({ name: "Ayla", ruleset: "2014", class: "Tinkerer", campaign_id: CAMPAIGN_ID });
-    expect(fake.rows("character_classes")[0]).toMatchObject({ class_definition_id: "cus-tinker", class_definition_kind: "custom", levels: 1 });
-  });
-
-  it("does not resolve a custom class tied to the other edition", async () => {
-    fake.seed("custom_classes", [{ id: "cus-2014-only", class_name: "Gunsmith", ruleset: "2014", user_id: "dm-1", campaign_id: null }]);
-    await expect(make({ name: "Ayla", ruleset: "2024", class: "Gunsmith" })).rejects.toThrow(/No 2024 class named "Gunsmith"/);
-    await make({ name: "Ayla", ruleset: "2014", class: "Gunsmith" });
-    expect(fake.rows("character_classes")[0]).toMatchObject({ class_definition_id: "cus-2014-only" });
-  });
-
-  it("does not resolve another user's class", async () => {
-    await expect(make({ name: "Ayla", ruleset: "2014", class: "Hexblade-ish" })).rejects.toThrow(/No 2014 class named "Hexblade-ish"/);
-    expect(ops()).toEqual([]);
-  });
-
-  it("names the class and only the character's edition's official options when it resolves to nothing, writing nothing", async () => {
-    const failure = make({ name: "Ayla", ruleset: "2024", class: "Gunslinger" });
-    await expect(failure).rejects.toThrow(/"Gunslinger".*Fighter, Wizard/);
-    await expect(make({ name: "Ayla", ruleset: "2014", class: "Gunslinger" })).rejects.toThrow(/Official 2014 classes: Fighter\./);
-    expect(ops()).toEqual([]);
-  });
-
-  it("removes the character when its class row cannot be written", async () => {
-    fake.failNext("character_classes", { message: "boom" });
-    await expect(make({ name: "Ayla", ruleset: "2024", class: "Wizard" })).rejects.toThrow("boom");
-    expect(fake.rows("party_members")).toEqual([]);
-    expect(fake.rows("character_classes")).toEqual([]);
-  });
-
-  it("creates a classless character when no class is given", async () => {
+  it("makes a classless level 1: one unspent level, no class row, no level column", async () => {
     await make({ name: "Ayla", ruleset: "2024" });
+    const [member] = fake.rows("party_members");
+    expect(member).toMatchObject({ id: MEMBER, name: "Ayla", ruleset: "2024", unspent_levels: 1, user_id: "dm-1" });
+    expect(member).not.toHaveProperty("class");
+    expect(member).not.toHaveProperty("level");
+    expect(fake.rows("character_classes")).toEqual([]);
     expect(ops()).toEqual(["party_members:insert"]);
+  });
+
+  it("refuses a class or a level on create, whatever it names, and writes nothing", async () => {
+    await expect(make({ name: "Ayla", ruleset: "2024", class: "Fighter" })).rejects.toThrow(/classless at level 1/);
+    await expect(make({ name: "Ayla", ruleset: "2024", level: 3 })).rejects.toThrow(/picks the class/);
+    expect(ops()).toEqual([]);
+  });
+
+  it("refuses to edit a level, which is derived", () => {
+    expect(() => validateFields(member, { level: 5 }, { partial: true })).toThrow(/levelling up or down in the app/);
+  });
+
+  it("reads a character with its derived level", () => {
+    expect(fullColumns(ENTITY_REGISTRY.party_member)).toMatch(/^\*,level,/);
   });
 });

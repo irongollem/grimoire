@@ -139,8 +139,7 @@ import { useCampaignSystemClasses, useCampaignCustomClasses } from "@/composable
 import { useAllCustomSubclasses } from "@/composables/rules/useCustomSubclasses";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { useArmorClass } from "@/composables/party/useArmorClass";
-import { totalLevel } from "@/types/multiclass.types";
-import { classLabel } from "@/lib/party/classLabel";
+import { classLabel, levelsSpent } from "@/lib/party/classLabel";
 import type { PartyMember, PartyMemberUpdate, SpellSlotEntry } from "@/types/party.types";
 import { deriveEffectiveSpellSlots } from "@/rules/spellSlots";
 import type { IdentityFormSlice, AbilitiesFormSlice, ProficienciesFormSlice, PersonaFormSlice } from "./partyMemberForm.types";
@@ -174,9 +173,8 @@ const memberId = computed(() => props.member.id);
 const { data: characterClassRows } = useCharacterClasses(memberId);
 // Jack of All Trades from the saved class rows; "none" until they load.
 const { jack } = useJackOfAllTrades(() => props.member);
-const hasClasses = computed(() => (characterClassRows.value?.length ?? 0) > 0);
 const multiclassLabel = computed(() => classLabel(characterClassRows.value, { subclass: true }));
-const multiclassTotal = computed(() => totalLevel(characterClassRows.value ?? []));
+const multiclassTotal = computed(() => levelsSpent(characterClassRows.value));
 // `all` resolves the definitions a row is pinned to (a class the campaign has since disabled
 // still defines its rows) and is undefined until loaded, which the slot defaults wait for.
 const { all: allSystemClasses } = useCampaignSystemClasses();
@@ -326,9 +324,9 @@ const focalPoint = computed({
 });
 const spellSlotMaxes = computed(() => form.spellSlotMaxes);
 
-// Total level: the sum of the class rows, or the row's own level for a
-// classless character (which has no rows to sum).
-const level = computed(() => (hasClasses.value ? multiclassTotal.value : props.member.level));
+// The character's level as shown: levels spent plus unspent ones, which the database derives. The rules below read
+// `multiclassTotal` (levels spent) instead: an unspent level earns no proficiency.
+const level = computed(() => props.member.level);
 
 // --- Computed slices for each tab ---
 const identitySlice = computed<IdentityFormSlice>(() => ({
@@ -440,7 +438,7 @@ function setSlotMax(index: number, value: number) {
 
 // --- Proficiency bonus ---
 const profBonus = computed(() => {
-  const l = level.value;
+  const l = multiclassTotal.value;
   if (l >= 17) return 6;
   if (l >= 13) return 5;
   if (l >= 9) return 4;

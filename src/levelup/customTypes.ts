@@ -105,6 +105,11 @@ export interface CustomClass extends VersionedContentMetadata {
   saving_throws: string[];
   armor_proficiencies: string[];
   weapon_proficiencies: string[];
+
+  /** How many skills a character of this class chooses at its first class level (`skill_choice_count`). */
+  skill_choice_count: number;
+  /** The skills it chooses from, as skill keys ("sleight_of_hand"); empty means any skill. */
+  skill_choices: string[];
   subclass_level: number;
 
   /** Feature UUIDs grouped by level: { "1": ["<uuid>"], "3": ["<uuid>"] } */
@@ -157,7 +162,12 @@ export interface CustomClass extends VersionedContentMetadata {
   updated_at: string;
 }
 
-export type CustomClassInsert = Omit<CustomClass, "id" | "user_id" | "created_at" | "updated_at">;
+/**
+ * The skill rule is optional on an insert: the column defaults (2, from any skill) are the rule of a class whose maker
+ * has not set one, as for an imported or AI-made class.
+ */
+export type CustomClassInsert = Omit<CustomClass, "id" | "user_id" | "created_at" | "updated_at" | "skill_choice_count" | "skill_choices">
+  & Partial<Pick<CustomClass, "skill_choice_count" | "skill_choices">>;
 export type CustomClassUpdate = Partial<CustomClassInsert>;
 
 /** Read-only SRD class template — stored in system_classes, visible to all users. */
@@ -169,6 +179,11 @@ export interface SystemClass extends VersionedContentMetadata {
   saving_throws: string[];
   armor_proficiencies: string[];
   weapon_proficiencies: string[];
+
+  /** How many skills a character of this class chooses at its first class level (`skill_choice_count`). */
+  skill_choice_count: number;
+  /** The skills it chooses from, as skill keys ("sleight_of_hand"); empty means any skill. */
+  skill_choices: string[];
   subclass_level: number;
   features: CustomFeatures;
   spell_slots: number[][] | null;

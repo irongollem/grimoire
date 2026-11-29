@@ -7,6 +7,8 @@ import type { CharacterContentReview } from "@/composables/party/useCharacterCon
 import type { PartyMember } from "@/types/party.types";
 
 const reviews = ref<CharacterContentReview[]>([]);
+/** The character's class rows: levels spent decide whether a level-down exists. */
+const classRows = ref<{ levels: number }[]>([{ levels: 3 }]);
 const userId = { value: "u1" };
 const removeContent = vi.fn();
 const toastSuccess = vi.fn();
@@ -20,6 +22,9 @@ vi.mock("@/composables/party/useCharacterContentReviews", async (importOriginal)
     useRemoveMissingContent: () => ({ mutateAsync: removeContent }),
   };
 });
+vi.mock("@/composables/party/useCharacterClasses", () => ({
+  useCharacterClasses: () => ({ data: classRows }),
+}));
 vi.mock("@/composables/useToast", () => ({
   useToast: () => ({ success: toastSuccess, error: toastError, fromError: (e: unknown) => String(e) }),
 }));
@@ -51,6 +56,7 @@ function mountNotice(m: PartyMember = member) {
 describe("CharacterApprovalNotice", () => {
   beforeEach(() => {
     reviews.value = [];
+    classRows.value = [{ levels: 3 }];
     userId.value = "u1";
     removeContent.mockReset();
     toastSuccess.mockReset();
@@ -130,13 +136,22 @@ describe("CharacterApprovalNotice", () => {
     expect(mountNotice().find("button").exists()).toBe(false);
   });
 
-  it("says plainly that a level 1 class cannot be changed", () => {
+  it("says plainly that a class with one level spent cannot be changed", () => {
     reviews.value = [review({ kind: "class", label: "Wizard" })];
+    classRows.value = [{ levels: 1 }];
     const wrapper = mountNotice({ ...member, level: 1 });
     expect(wrapper.find("[data-testid='change']").exists()).toBe(false);
     expect(wrapper.get("[data-testid='approval-note']").text()).toBe(
       "A class cannot be changed once a character is made. Your DM can approve it, or you can build a new character.",
     );
+  });
+
+  it("offers no level down to a character whose level is mostly unspent: no class level beyond the last can be taken back", () => {
+    reviews.value = [review({ kind: "class", label: "Wizard" })];
+    classRows.value = [{ levels: 1 }];
+    // Level 3, one level on a class, two held: `member.level` alone would offer a level down that does not exist.
+    const wrapper = mountNotice({ ...member, level: 3, unspent_levels: 2 });
+    expect(wrapper.find("[data-testid='change']").exists()).toBe(false);
   });
 
   it("labels a subclass link honestly", () => {
@@ -157,7 +172,7 @@ describe("changeOffer", () => {
     expect(changeOffer("feat", 4, "blocked")).toEqual({ type: "link", label: "Level down to change" });
   });
 
-  it("makes a class a level down from level 2, and a note at level 1", () => {
+  it("makes a class a level down from two levels spent, and a note at one", () => {
     expect(changeOffer("class", 2, "source")).toEqual({ type: "link", label: "Level down to change" });
     const one = changeOffer("class", 1, "blocked");
     expect(one.type === "note" && one.text).toBe(

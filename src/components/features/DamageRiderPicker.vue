@@ -190,8 +190,8 @@ const addContext = computed<AddContext>(() => ({
 
 /** The rider's flat amount for this character, or null when it is not a flat rider. */
 function flatOf(entry: OfferedRider): number | null {
-  // A feat has no granting class, so "class level" reads the character's total level.
-  const classLevel = entry.classLevel === null ? member.level : entry.classLevel;
+  // A feat has no granting class, so "class level" reads the levels the character has spent on classes.
+  const classLevel = entry.classLevel === null ? features.levelsSpent.value : entry.classLevel;
   return riderFlatValue(entry.rider, { ...addContext.value, classLevel });
 }
 

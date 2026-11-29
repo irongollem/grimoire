@@ -18,6 +18,7 @@ import {
   type LevelChoiceRecord,
 } from "@/rules/features/levelUpChoices";
 import type {
+  SkillKey,
   PartyMember,
   SpellSlotEntry,
   LevelChoiceEntry,
@@ -25,6 +26,7 @@ import type {
 } from "@/types/party.types";
 import type { CharacterSpell } from "@/types/spell.types";
 import { applyFeatureGrants, mergeSkillChanges, type FeatureSpellInput, featureSpellRows } from "./featureGrants";
+import { firstClassSaves, skillPickChanges } from "./firstClass";
 import { applyMasteryChanges, applySkillChanges, type ResolvedPicks } from "./levelPicks";
 
 /** One character_spells row to insert (matches apply_level_up's p_spell_rows). */
@@ -50,12 +52,8 @@ export type ClassOp =
       /** Set together or both null, like the column pair they land in. */
       subclass_name: string | null;
       subclass_definition_id: string | null;
-      /**
-       * The member's NEW total level when the character has no class rows yet
-       * (its first class carries every level it has banked), 1 for a further
-       * class: `apply_level_up` requires exactly that.
-       */
-      levels: number;
+      /** Always 1: every new class starts at its first level, a classless character's first class included. */
+      levels: 1;
       is_primary: boolean;
       hit_dice_used: number;
       sort_order: number;
@@ -86,6 +84,11 @@ type ClassEntryRef = {
 
 export interface BuildLevelUpPayloadInput {
   member: PartyMember;
+  /**
+   * The spent ordinal this pass reaches: levels spent on classes before it, plus one. It keys `level_choices` and
+   * sets the proficiency bonus, hit dice and retroactive CON hit points. The character's own level is never sent:
+   * the database derives it, and a spend of an unspent level leaves it where it was.
+   */
   nextLevel: number;
   newProfBonus: number;
   hpGain: number;
@@ -110,6 +113,11 @@ export interface BuildLevelUpPayloadInput {
   newClassDefinitionKind: "system" | "custom" | null;
   /** The option picked from the subclass's `spell_variants` at this level, or null when none was asked. */
   subclassVariant: string | null;
+  /**
+   * Set when the level opens the character's first class: the class definition's saving throws (names) and the skills
+   * the player picked from its list. Null for any later level and for a later class, which give neither.
+   */
+  firstClass: { savingThrows: readonly string[]; skillPicks: readonly SkillKey[] } | null;
   /** All spell ids the character already has — feature spell grants and picks skip these. */
   existingSpellIds: Set<string>;
   /** The `grants` of every feature newly granted at this level (class, subclass, and the feats taken). */
@@ -137,14 +145,14 @@ export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPay
     subclassInput, subclassDefinitionId,
     selectedSpellIds, selectedCantripIds, newClassName,
     newClassDefinitionId, newClassDefinitionKind,
-    subclassVariant, existingSpellIds, featureGrants, featureSpells,
+    subclassVariant, existingSpellIds, featureGrants, featureSpells, firstClass,
   } = input;
 
   const update: Record<string, unknown> = {
-    level: nextLevel,
     proficiency_bonus: newProfBonus,
     max_hp: member.max_hp + hpGain,
-    current_hp: member.current_hp + hpGain,
+    // A first class sets max HP to the hit die's maximum, which can be below a classless character's 8.
+    current_hp: Math.max(0, member.current_hp + hpGain),
     hit_dice_remaining: newHitDiceCount,
   };
 
@@ -166,12 +174,13 @@ export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPay
   const scoresAfter = applyAbilityScoreIncreases(scoresBefore, picks.record.abilityIncreases);
   for (const ability of ABILITIES) if (scoresAfter[ability] !== scoresBefore[ability]) update[ability] = scoresAfter[ability];
 
-  // A CON increase retroactively raises max HP by the CON-mod delta × total level
+  // A CON increase retroactively raises max HP by the CON-mod delta × levels spent
   // (5e), not just this level's roll — otherwise the character stays permanently
   // under-HP'd after a CON increase.
+  let retroHp = 0;
   if (scoresAfter.con !== scoresBefore.con) {
     const conMod = (score: number) => Math.floor((score - 10) / 2);
-    const retroHp = (conMod(scoresAfter.con) - conMod(scoresBefore.con)) * nextLevel;
+    retroHp = (conMod(scoresAfter.con) - conMod(scoresBefore.con)) * nextLevel;
     update.max_hp = (update.max_hp as number) + retroHp;
     update.current_hp = (update.current_hp as number) + retroHp;
   }
@@ -192,15 +201,21 @@ export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPay
     newProfsGranted = newClassProficiencyGrants.filter((p) => !existingProfs.includes(p));
   }
 
+  // The first class's saving throws: only those the character does not already hold, so a de-level takes back exactly these.
+  const savesAdded = firstClass ? firstClassSaves(firstClass.savingThrows, member.saving_throw_proficiencies) : [];
+  if (savesAdded.length > 0) update.saving_throw_proficiencies = [...member.saving_throw_proficiencies, ...savesAdded];
+
   // The level's picks: class_choices, Expertise and new skills, Weapon Mastery.
   if (!isEmptyRecord(picks.record)) update.class_choices = applyLevelChoices(member.class_choices, picks.record);
   // What the features give outright lands on top of the picks, so a skill picked and granted in one level is not counted twice.
-  const skillsAfterPicks = applySkillChanges(member.skill_proficiencies, picks.skills, "apply");
+  // The first class's skill picks are the level's own skill changes, merged with the feature picks below.
+  const classSkills = firstClass ? skillPickChanges(firstClass.skillPicks) : {};
+  const skillsAfterPicks = applySkillChanges(member.skill_proficiencies, mergeSkillChanges(classSkills, picks.skills), "apply");
   const grants = applyFeatureGrants(
     { skills: skillsAfterPicks, tools: (update.tool_proficiencies as string[] | undefined) ?? member.tool_proficiencies, languages: member.languages },
     featureGrants,
   );
-  const levelSkills = mergeSkillChanges(picks.skills, grants.skills);
+  const levelSkills = mergeSkillChanges(mergeSkillChanges(classSkills, picks.skills), grants.skills);
   if (Object.keys(levelSkills).length > 0) {
     update.skill_proficiencies = applySkillChanges(member.skill_proficiencies, levelSkills, "apply");
   }
@@ -223,16 +238,22 @@ export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPay
     class_name: memberClass,
     class_definition_id: levelDefinitionId,
     is_new_class: isAddingNewClass,
-    hp_gained: hpGain,
+    // The level's whole change to max HP, the CON retro included, so taking the level back subtracts exactly this
+    // (#1309): a de-level never recomputes it from scores that may have changed since.
+    hp_gained: hpGain + retroHp,
+    // What the level was and gave, for the level history (#1306).
     record: picks.record,
     skills: levelSkills,
     masteries: picks.masteries,
   };
   if (grants.granted.tools.length > 0 || grants.granted.languages.length > 0) choiceEntry.granted_profs = grants.granted;
   if (needsSubclassChoice && subclass) choiceEntry.subclass = subclass;
+  // A variant chosen at this level (an affinity, a domain option) is taken back with it.
+  if (subclassVariant) choiceEntry.subclass_variant = subclassVariant;
   if (selectedSpellIds.size > 0) choiceEntry.spells_learned = [...selectedSpellIds];
   if (selectedCantripIds.size > 0) choiceEntry.cantrips_learned = [...selectedCantripIds];
   if (newProfsGranted.length > 0) choiceEntry.new_class_profs = newProfsGranted;
+  if (savesAdded.length > 0) choiceEntry.saves = savesAdded;
   const level_choices: LevelChoices = { ...member.level_choices, [nextLevel]: choiceEntry };
   update.level_choices = level_choices;
 
@@ -252,7 +273,7 @@ export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPay
       // A subclass chosen with the class is its definition: both or neither.
       subclass_name: needsSubclassChoice && subclass && subclassDefinitionId ? subclass : null,
       subclass_definition_id: needsSubclassChoice && subclass && subclassDefinitionId ? subclassDefinitionId : null,
-      levels: existingClassOptions.length === 0 ? nextLevel : 1,
+      levels: 1,
       is_primary: existingClassOptions.length === 0,
       hit_dice_used: 0,
       sort_order: existingClassOptions.length,
@@ -281,9 +302,12 @@ export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPay
   const invocationsTaken = Object.hasOwn(picks.record.choices, "eldritch_invocations")
     ? picks.record.choices.eldritch_invocations.added
     : [];
+  const invocationSpellIds: string[] = [];
   for (const name of invocationsTaken) {
     const inv = ELDRITCH_INVOCATIONS_MAP.get(name);
     if (!inv?.grants_spell) continue;
+    // Recorded with the level when the sheet did not already hold it, so a de-level takes back exactly what it added.
+    if (!existingSpellIds.has(inv.grants_spell)) invocationSpellIds.push(inv.grants_spell);
     const usesPerDay = inv.spell_uses_per_day ?? null;
     spellRows.push({
       spell_id: inv.grants_spell,
@@ -300,9 +324,8 @@ export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPay
   const taken = new Set(spellRows.map((r) => r.spell_id));
   const fromFeatures = featureSpellRows({ ...featureSpells, existingSpellIds: new Set([...existingSpellIds, ...taken]) });
   spellRows.push(...fromFeatures.rows);
-  if (fromFeatures.spellIds.length > 0) {
-    choiceEntry.feature_spells = fromFeatures.spellIds;
-  }
+  const levelFeatureSpells = [...invocationSpellIds, ...fromFeatures.spellIds];
+  if (levelFeatureSpells.length > 0) choiceEntry.feature_spells = levelFeatureSpells;
 
   return { memberUpdate: update, classOp, spellRows };
 }

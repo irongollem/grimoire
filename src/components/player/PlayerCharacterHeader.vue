@@ -253,6 +253,7 @@ import { useCampaignStore } from "@/stores/campaign";
 import { useCalendarStore } from "@/stores/calendar";
 import { useUpdatePartyMember } from "@/composables/party/useParty";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
+import { levelsSpent } from "@/lib/party/classLabel";
 import { useArmorClass } from "@/composables/party/useArmorClass";
 import { characterSummary } from "@/lib/partyMemberDisplay";
 import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
@@ -413,10 +414,11 @@ const summary = computed(() =>
     speciesName: speciesName.value,
     subrace: props.member.subrace,
     classes: characterClasses.value,
-    fallbackLevel: props.member.level,
+    level: props.member.level,
   }),
 );
-const memberTotalLevel = computed(() => summary.value.level);
+// Hit dice are one per level spent on a class: a level not yet given to a class has no die to roll.
+const memberTotalLevel = computed(() => levelsSpent(characterClasses.value));
 
 const hitDiceRemaining = computed(() =>
   Math.min(memberTotalLevel.value, props.member.hit_dice_remaining ?? memberTotalLevel.value),

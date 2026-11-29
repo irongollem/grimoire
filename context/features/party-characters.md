@@ -294,7 +294,7 @@ A feature no longer has a `feature_type`. What it is and how it is used is in `m
 
 **A feature can grant a proficiency and teach spells from a class list (#994).** Two more parts of `mechanics`:
 
-- `grants: { skills?, tools?, languages? }` gives proficiencies outright when the feature is gained (2014 Arcana Domain's Arcane Initiate: Arcana). Only what the character does not already hold is added, and the level's `level_choices` entry keeps exactly what was added (skills in `skills`, tools and languages in `granted_profs`), so a de-level takes back that and nothing else. `apply_level_up` and `apply_de_level` write `languages` for it (`20261006160034`). Armour and weapon proficiencies are not grantable, because the character tracks neither.
+- `grants: { skills?, tools?, languages? }` gives proficiencies outright when the feature is gained (2014 Arcana Domain's Arcane Initiate: Arcana). Only what the character does not already hold is added, and the level's `level_choices` entry keeps exactly what was added (skills in `skills`, tools and languages in `granted_profs`), so a de-level takes back that and nothing else. `apply_level_up` writes `languages` for it (`20261006160034`), and a de-level takes back the ones the level's `granted_profs` names. Armour and weapon proficiencies are not grantable, because the character tracks neither.
 - A choice whose pick is `{ kind: "spell", lists, level, free_cast }` asks for spells of one level (0 is cantrips) from the named class spell lists, through the same `ChoicePicker` as every other choice. With several `lists`, the character's origin feat variant picks one ("Magic Initiate (Wizard)"); with no variant the pick draws from them all (`resolveSpellLists`). The picks are stored like any choice in `class_choices[key]`, and become `character_spells` rows by who granted them (`featureSpellRows` in `src/levelup/featureGrants.ts`): a feat's are `feat` rows labelled with the feat; a class feature's are always-prepared rows of that class when it casts spells, which is what "counts as a cleric spell" means (its DC and attack, no limit, never part of the level's required spell count); and a class feature on a class that casts nothing gets `other` rows, because the database refuses a class spell on a class with no spellcasting. `free_cast` gives a levelled pick one use per long rest. The level's entry keeps the ids in `feature_spells` for a de-level.
 - **The database decides whether an always-prepared row was earned** (#1027, migration `20261008225424`). The flag skips the class list and every limit, so it is not taken on the writer's word, whether the writer is a client insert (creation) or `apply_level_up`'s client-built `p_spell_rows`. An always-prepared class row that is not a subclass grant passes `validate_character_spell_source` only when one of the class row's own features (class and subclass `features` maps, reached by its level) has a spell choice at that spell level whose lists the spell is on, and `validate_character_spell_limits` allows no more such rows per spell level than those choices grant (`private.feature_spell_picks`, which mirrors `choicePicksDue`). A copy or a ruleset conversion, which suspend the limits, carry rows as they stand.
 
@@ -630,24 +630,50 @@ definition to live on). There is now one:
   An official class is a `system_classes` row; a table's or a player's own is a
   `custom_classes` / `custom_subclasses` row. Nothing resolves a class by name
   against "whatever the viewer can read" any more.
-- **`party_members.class` / `.subclass` are a mirror the database keeps**: the
-  primary class row's names, null for a character with no class. About fifty
-  screens read them, so they stay; nothing writes them. A client's write is
-  overwritten (`mirror_party_member_class`), and a change to the class rows
-  refreshes them (`character_classes_refresh_mirror`). The types say so:
-  `PartyMemberInsert` / `PartyMemberUpdate` do not accept them.
-- **Classless is a valid state.** A character with no class rows has no class.
-  It takes its first class by levelling up, and that first row carries the
-  character's whole new level (`apply_level_up`'s rule for a first row).
+- **A character's class lives nowhere else.** `party_members` has no class or
+  subclass column (they were a mirror of the primary row, dropped in #1291
+  because some thirty screens read the primary class alone for a multiclass
+  character). Every label goes through `classLabel` (`src/lib/party/classLabel.ts`):
+  "Fighter" for one class, "Fighter 4 / Wizard 3" for several.
+- **A character's level is derived, never stored.** Levels spent are the sum of
+  the class rows (`levelsSpent`). Levels held and not yet given to a class are
+  `party_members.unspent_levels` (a classless character's, a removed class's,
+  and with #1298 a level the DM hands out). The character's level is the two
+  together, served by `public.level(party_members)` as the PostgREST computed
+  field `level`: a query gets it by naming it (`select("*, level")`), never from
+  `*`. Display reads `member.level`; what a character has gained (proficiency
+  bonus, hit dice, spell slots and prepared counts, class features, cantrip
+  scaling, feat prerequisites, encounter difficulty) follows levels spent, so a
+  level not yet given to a class earns nothing.
+- **Classless is a valid state.** A character with no class rows has no class,
+  and its level is all unspent. Levelling up spends one unspent level if there
+  is one (the level stays, a class gains one), else adds a level. Every class
+  starts at level one, the first included, so a classless level 3 spends its
+  levels one pass at a time, each with that level's choices (the maintainer,
+  29 Nov 2026). `level_choices` is keyed by the spent ordinal.
 - **A class is made and changed in three places only**: the creation wizard
-  (a pinned row for the class picked), level-up (add a class, or a subclass
+  (a pinned row for the class picked, at level 1; with none picked the
+  character holds one unspent level), level-up (add a class, or a subclass
   from the table's definitions, asked again at every level until one is
-  chosen) and de-level. `PartyMemberForm` shows the classes read-only; the MCP
-  tool's `class` on create resolves the name to a definition and inserts the
-  row, and refuses a name that resolves to nothing.
+  chosen) and de-level, which takes a class level away and the character's
+  level with it. `PartyMemberForm` shows the classes read-only; the MCP tool's
+  `class` on create resolves the name to a definition and inserts the row at
+  the given level, and refuses a name that resolves to nothing; without a
+  class the level is held unspent.
 - **A definition that is deleted** leaves a pin pointing at nothing, flagged
-  `missing`. Removing it deletes the class row (a class is its definition),
-  with the spells learned through that class, or clears the subclass.
+  `missing`. Removing it (`remove_missing_character_content`) undoes levels
+  from the top, down to and including the level that opened that class (or
+  chose that subclass): levels are ordered, so later levels built on it come
+  off too. Each comes off from its record (`private.undo_top_level`: HP,
+  ability increases, picks, feats, skills, masteries, tools, languages,
+  saving throws, spells, subclass) and becomes unspent, so the character
+  keeps its level and spends them again. Wizard, Fighter, Wizard, Fighter,
+  Wizard with the Fighter removed is Wizard 1 holding four levels. A level
+  with no record (an old character) stops the walk: the class's remaining
+  levels are refunded and its row goes, and what no record names stays for
+  the DM. The origin feat and starting equipment belong to creation, so no
+  undo touches them. With no class left, spell slots and class resources are
+  cleared; otherwise the sheet rebuilds them.
 
 The migration moved the old shapes rather than tolerating them. A typed class
 became a row pinned to the official class of that name in the character's own
@@ -958,7 +984,7 @@ This view switches between two modes based on whether a `memberId` query param i
 - **Create mode:** `CharacterCreateWizard` — a multi-step wizard that walks the player through name, species, background, class selection, ability score allocation, and equipment. Leaving with progress (bottom nav, back gesture, Cancel) asks first instead of throwing the wizard away. Creating stays one explicit first save followed by the usual navigation.
 - **Edit mode:** `CharacterEditTabs` — a tabbed form for updating an existing character (same data as the DM's `PartyMemberForm` but in the player's own portal). It **autosaves** (`useAutosave` + `AutosaveStatus`) and Done flushes and leaves; there is no Save/Cancel. It writes only the columns the player changed against the server copy (`changedColumns` from `useRecordDraft`), and fresh server values reach the fields the player has not touched (`mergeDraft`), because the DM and the encounter change HP, conditions and slots while the sheet is open and a whole-form save would write them back. A free species spell pick is an inline link rather than a forced navigation. Armor Class is not an editable field here, it shows the live breakdown.
 
-**Level-1 subclasses.** The Class step asks for a subclass when the class's subclass level has come (a 2014 Cleric, Sorcerer or Warlock chooses at level 1), with the level-up picker and its options, and the save writes it; otherwise it says when the choice comes. `system_classes` holds the subclass level, and in the 2024 book every class chooses at level 3 (`20261005081947`; 2024 Cleric and Warlock had read 1 and Druid and Wizard 2). A level-1 subclass brings its granted spells the same way every level does: the server grants them when the class row lands (`private.sync_subclass_spells`, see "Subclass spells"), so a 2014 Life Domain cleric gets Bless and Cure Wounds; the creation step only shows them, through `src/levelup/subclassSpells.ts`, and asks for the subclass's choice (a terrain) when it has one.
+**Level-1 subclasses.** A subclass chosen at level 1 is asked by the level-up wizard that gives the character its first class (a 2014 Cleric, Sorcerer or Warlock chooses at level 1), with its options; otherwise the wizard says when the choice comes. `system_classes` holds the subclass level, and in the 2024 book every class chooses at level 3. A level-1 subclass brings its granted spells the same way every level does: the server grants them when the class row lands (`private.sync_subclass_spells`, see "Subclass spells"), so a 2014 Life Domain cleric gets Bless and Cure Wounds.
 
 **Starting equipment is granted when the character joins.** Inventory rows need a campaign (`party_inventory.campaign_id` is NOT NULL) and a character resting in the pool has none, so the loadout the wizard chose is kept on the character as `class_choices.starting_grants` (class bundle choice and background gear) and the Done step says it is added on joining a table. Attaching or joining with the character replays it once (`useCharacterEquipmentSeeding`): the marker is claimed (removed) with a filter before anything is written, so a second caller finds nothing, and it is restored if the write fails. Class gear, background gear and pack contents use shared library references for the character's edition. Entries without a library match are skipped and reported, so equipment grants never produce name-only inventory rows.
 
@@ -1047,7 +1073,7 @@ Wild Shape tab is only shown for characters with a class whose definition carrie
 
 ### Level Up (`/play/levelup` — `PlayerLevelUpView.vue`)
 
-Wraps `LevelUpWizard` with a target level (from query param or current level + 1) and the player's linked member. Also includes `DeLevelPanel` for correcting level mistakes if character classes are present. De-level reverses a level exactly from the record that level kept in `level_choices[n].record`: the picks, the feats, the ability increases (capped amounts, subtracted as stored) and any Tasha's swaps. It finds the class by its definition id, not by name, and the panel lists what it will undo before confirming.
+Wraps `LevelUpWizard` with a target level (from query param or current level + 1) and the player's linked member. Also includes `DeLevelPanel` for correcting level mistakes if character classes are present. De-level reverses the top level exactly from the record that level kept in `level_choices[n]`, and the database does it: `apply_de_level(member, caches)` locks the character and runs `private.undo_top_level` (HP, ability increases, picks, feats, swaps, skills, masteries, tools, languages, saving throws, learned spells, proficiency bonus, hit dice, the class row and its subclass), the same undo a class removal runs, without the refund. It finds the class by its definition id, not by name. It refuses a character's last class level and a top level with no record (the DM edits that character by hand). The panel lists what it will undo before confirming, from the same record, but writes none of it: the browser sends only the two caches it alone derives from class definitions, the spell slots and class resources of the lower level (`buildDeLevelCaches`).
 
 The `LevelUpWizard` (at `src/levelup/LevelUpWizard.vue`) asks for every choice the book grants at the new level, then commits the result to the `character_classes` table. A choice belongs to the feature that grants it (`mechanics.choices`), so the wizard asks what the character's granted features say is due (`choicesDue` in `src/rules/features/levelUpChoices.ts`): the Ability Score Improvement (2014: +2/+1/+1 or, behind the `feats_2014` rule, a feat; 2024: a General feat, with an Epic Boon at 19), Expertise, Fighting Style, invocations, maneuvers, metamagic, Weapon Mastery, Favored Enemy and the rest, picked in `ChoicePicker` and gathered by `LevelUpChoices`. The class and subclass feature lists are merged, so a class's own features still show at a level where the subclass grants one. Features unlocked at the new level are displayed with expandable descriptions. There are no per-class `steps` any more. See [Class features, subclass features and feats (#976)](#class-features-subclass-features-and-feats-976) for how choices, swaps and de-level fit together.
 
@@ -1111,8 +1137,9 @@ A choice is owned by the feature that grants it (`mechanics.choices`). Each name
 
 - **What is picked** (`ChoicePick`): a feat (by 2024 category, or any feat in 2014), the 2014 `asi_or_feat`, Expertise (with Thieves' Tools where the book says so), skills, a fixed option set (Fighting Style, Eldritch Invocation, Maneuver, Metamagic, Pact Boon, Favored Enemy, Favored Terrain, Weapon Mastery, Wild Shape form, Artificer infusion), or a homebrew list of names.
 - **How many** (`ChoiceCount`): `per_grant` asks for `amount` more at every level that grants the feature (ASI at 4, 8, 12; Expertise at 1 and 6). `known` gives the **total** known at a level and level-up asks for the difference (invocations, metamagic, Weapon Mastery).
-- **Recording.** Each level's picks are stored in `level_choices[n].record`: the added and removed picks per key, the feats taken, the ability increases (already capped, so reverting subtracts exactly what was added) and the swaps. `applyLevelChoices` writes them into `class_choices`; `revertLevelChoices` and `revertAbilityScoreIncreases` undo them exactly, which is how de-level works (`buildDeLevelPayload`). `apply_level_up` also checks that a chosen feat is a readable feat of the character's edition, and `apply_de_level` can write `class_choices`, skill and tool proficiencies and weapon masteries.
-- **Creation.** The creation wizard asks the level-1 choices through the same pieces (`useCreationLevelOne`, pure halves in `creationLevelOne.ts`), so a new character gets Expertise, a Fighting Style or an origin feat's own choices at once.
+- **Recording.** Each level's picks are stored in `level_choices[n].record`: the added and removed picks per key, the feats taken, the ability increases (already capped, so reverting subtracts exactly what was added) and the swaps. `applyLevelChoices` writes them into `class_choices`; `revertLevelChoices` and `revertAbilityScoreIncreases` undo them exactly for the de-level panel's preview and the projected resource pools; the write itself is the database's (`private.revert_level_choices`, the SQL twin). `apply_level_up` also checks that a chosen feat is a readable feat of the character's edition.
+- **A level records everything it gave, so taking it back is reading the record (#1309).** Beside `record`, each entry holds the class and its definition, whether it opened the class, `hp_gained` (the level's whole change to max HP, a CON increase's retroactive hit points included, so a de-level subtracts exactly that and never recomputes from today's scores), the subclass and the subclass option (`subclass_variant`) chosen at that level, the spells learned, the spells its features, feats and Eldritch Invocations added (`feature_spells`), the tools and languages its features granted, a new class's tools, its skill changes and its weapon masteries. A de-level clears the subclass option the level chose. A level's record is what the database reads back, so a level without one cannot be taken back.
+- **Creation.** Leaving Background saves the character as a classless level 1 (8 hit points, its one level unspent); the Class step is then the level-up wizard's first-class flow for that saved character (`LevelUpWizard` with `creation`), so Expertise, a Fighting Style and the class's other level-1 choices are asked, and the first class recorded on `level_choices[1]`, exactly as at every later level. The origin feat comes with the character, not with a class level: creation applies it, with its own choices, when it saves the classless character, and no level records it, so no level-up grants it (`featsTakenNow` keyed on `creation`) and undoing levels never takes it back. Starting equipment is a creation grant, written after the class (`recordStartingGrants`) and never part of a level's record.
 - **Fixed spell grants.** `mechanics.grants.spells` lists spells a feature or feat grants outright, with an optional casting ability (including the ability increased by that feat) and limited free casts with a rest reset. Character creation and level-up write these to `character_spells` with the feature/feat as their source; the existing spell history makes level-down remove grants gained at that level. The mechanics editor searches the spell library and lets DMs set the casting ability and free-cast uses.
 - **Tasha's swaps.** The `tashas_optional_features` optional rule is for 2014 characters only (`swapsOffered`, `swapsAvailableOnSheet` and the sheet block all return nothing for a 2024 one). A Codex ability whose `mechanics.replaces` and `mechanics.replaces_class` name another class's feature is an optional feature, offered only to that class; the DM authors it in the ability editor's Replaces section (`ReplacesField`: the class, then one of that class's features of the same edition; only abilities, never feats). With the rule on it is offered at level up in place of a feature the class gains at that level (`swapsOffered`), and from the character's sheet at any later time (`SheetOptionalFeatures` on the Features tab, shown to whoever may edit the character: "Take X instead of Y" and, once taken, "Back to Y"; `swapsAvailableOnSheet`, `swapsTakenOnSheet`, `withSwap`), so a level 3 Ranger can take Primal Awareness for the Primeval Awareness it already has. Both write `class_choices.feature_swaps` (`swapKey(class, replaced conceptual_key)`, "Ranger:favored_enemy", to the replacement id) through `useUpdatePartyMember`; the sheet reads `class_choices` fresh before it writes and changes only that key, so a pick made meanwhile in another tab survives. `grantedFeatures` puts the replacement where the replaced feature stood, in that class only, at the same levels. A swap whose rows cannot be read is still listed on the sheet so it can be undone, and the editor shows a stored replacement even when its class is not found. The old `class_feature_options` table is gone; its one row became a feature that `replaces` another.
 - **The `feats_2014` rule.** The 2014 Player's Handbook makes feats optional. The `feats_2014` optional rule (on by default, in `src/rules/optionalRules.ts`) lets a 2014 character take a feat instead of a 2014 Ability Score Improvement. It only affects 2014: in 2024 the Ability Score Improvement is itself the General feat of that name, with an Epic Boon at level 19.
@@ -1278,7 +1305,7 @@ Fonts: the illustrated themes need EB Garamond + Shippori Mincho (added to the `
 ## Key Capabilities / USPs
 
 - **Real-time sync:** `party_members` rings the campaign doorbell on every write, and `SIGNAL_KEYS` refreshes `party`, `my-characters` and `offered-characters`, so a DM's HP edit reaches the player's sheet (and the reverse) without a page refresh. The encounter runner hears the same ring through `onCampaignRing` (`useFightCommands`), which asks the `encounter-command` function to ingest the rows (`sync_party`).
-- **Multiclass support:** `character_classes` table tracks multiple class/level rows per character; `formatMulticlassLabel()` builds display strings like "Fighter 4 / Wizard 3"; total level from `totalLevel()`.
+- **Multiclass support:** `character_classes` table tracks multiple class/level rows per character; `classLabel()` builds display strings like "Fighter 4 / Wizard 3"; levels spent from `levelsSpent()`, the character's level from the `level` computed field.
 - **Wild Shape as a first-class feature:** Full CR/level/type filtering, stat block preview lightbox, beast HP tracking separate from character HP, ability score override (STR/DEX/CON from beast), automatic tab visibility for Druids only.
 - **Custom class/archetype system:** DMs can build fully custom classes with per-level feature tables and custom spell slot grids. Resource pools, scaling, damage riders, Ability Score Improvements and player-facing choices are all features with `mechanics`, and surface automatically in the level-up wizard and the character sheet.
 - **Open5e integration:** One-click import for species from the Black Flag SRD; official classes, subclasses, features and feats come from the admin's Open5e import (#976). Incremental (upsert-based) so re-importing is safe and reports changes. Backgrounds are not imported per user: they come from the shared library, which an admin refreshes with `seed-library-backgrounds`.

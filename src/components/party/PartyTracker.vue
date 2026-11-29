@@ -63,7 +63,7 @@
         :location-name-map="locationNameMap"
         :species-name="speciesNameOf(member)"
         :class-label="memberClassLabel(member.id)"
-        :level-display="memberLevel(member)"
+        :level-display="member.level"
         :companions="companionsFor(member.id)"
         :dm-shared-journal="dmSharedEntriesFor(member.id)"
         :dm-player-name="dmPlayerNameFor(member.id)"
@@ -150,7 +150,7 @@ const locationNameMap = computed(() => {
 });
 
 // A character with no class rows is classless: no label, and its own level.
-const { labelOf: memberClassLabel, levelOf: memberLevel } = useMemberClassLabels(() => party.value ?? []);
+const { labelOf: memberClassLabel } = useMemberClassLabels(() => party.value ?? []);
 
 // One species lookup for the whole party; each row gets its resolved name.
 const speciesNameOf = useSpeciesNames(() => party.value ?? []);

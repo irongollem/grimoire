@@ -5,7 +5,6 @@ import { createPinia } from "pinia";
 import { reactive, ref } from "vue";
 import { useLowArt } from "@/composables/useLowArt";
 import CharacterCreateBasicsStep from "./CharacterCreateBasicsStep.vue";
-import CharacterCreateClassStep from "./CharacterCreateClassStep.vue";
 import CharacterCreateBackgroundStep from "./CharacterCreateBackgroundStep.vue";
 import type { CharacterCreationForm } from "@/composables/party/useCharacterCreationForm";
 
@@ -42,7 +41,7 @@ function mountStep(component: typeof CharacterCreateBasicsStep, form: CharacterC
   });
 }
 
-const f = reactive({ species_id: "", subrace: "", class: "", background_id: "", saving_throw_proficiencies: [] as string[] });
+const f = reactive({ species_id: "", subrace: "", background_id: "", saving_throw_proficiencies: [] as string[] });
 
 describe("character creation steps in low art", () => {
   it("shows the species art when low art is off (the control for the guard below)", () => {
@@ -66,19 +65,6 @@ describe("character creation steps in low art", () => {
     const wrapper = mountStep(CharacterCreateBasicsStep, form);
     expect(wrapper.find("img").exists()).toBe(false);
     expect(wrapper.text()).toContain("Elf");
-  });
-
-  it("the class picker still downloads class art in low art", () => {
-    setLowArt(true);
-    const form = formOf({
-      f,
-      mergedClasses: ref([
-        { choice_key: "wizard", class_name: "Wizard", hit_die: 6, image_url: "https://cdn.test/wiz.webp", focal_point: null, definition_kind: "system", saving_throws: [] },
-      ]),
-    });
-    const wrapper = mountStep(CharacterCreateClassStep, form);
-    expect(wrapper.find("img").exists()).toBe(false);
-    expect(wrapper.text()).toContain("Wizard");
   });
 
   it("the background picker still downloads background art in low art, and keeps the selected mark and the feat", () => {

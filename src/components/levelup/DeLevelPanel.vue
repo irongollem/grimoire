@@ -1,6 +1,6 @@
 <template>
-  <!-- Nothing to show if already at level 1 -->
-  <template v-if="member.level > 1">
+  <!-- A character's last class level cannot be taken back here: nothing to show until two levels are spent -->
+  <template v-if="levelsSpentOnClasses > 1">
     <!-- No history warning (subtle) -->
     <div v-if="!lastChoice" class="flex items-center gap-2 pt-2">
       <span class="text-eyebrow text-ink-caution/70">No level history</span>
@@ -10,7 +10,7 @@
     <template v-else>
       <!-- Confirmation details (shown above the action row when active) -->
       <div v-if="showConfirmation" class="rounded-md border border-border/60 bg-muted/20 p-3 space-y-2">
-        <p class="text-eyebrow text-muted-foreground">Reversing level {{ member.level }} · {{ lastChoice.class_name }}</p>
+        <p class="text-eyebrow text-muted-foreground">Reversing level {{ levelsSpentOnClasses }} · {{ lastChoice.class_name }}</p>
 
         <div class="space-y-1">
           <p class="text-caption text-foreground">
@@ -57,8 +57,8 @@
             tone="danger"
             emphasis="solid"
             size="sm"
-            :disabled="isPending || !payload"
-            :label="isPending ? 'Applying…' : `Confirm: remove level ${member.level}`"
+            :disabled="isPending || !caches"
+            :label="isPending ? 'Applying…' : `Confirm: remove level ${levelsSpentOnClasses}`"
             @click="confirmDeLevel"
           />
         </div>
@@ -72,11 +72,12 @@ import { ref, computed, toRef } from "vue";
 import { useQueryClient } from "@tanstack/vue-query";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { supabase } from "@/lib/supabase";
+import { levelsSpent } from "@/lib/party/classLabel";
 import { SKILLS } from "@/types/party.types";
 import type { PartyMember } from "@/types/party.types";
 import type { CharacterClass } from "@/types/multiclass.types";
 import { provideCharacterRuleset } from "@/composables/rules/useRuleset";
-import { buildDeLevelPayload, proficiencyBonusAt } from "@/levelup/buildDeLevelPayload";
+import { buildDeLevelCaches, proficiencyBonusAt } from "@/levelup/deLevelCaches";
 import { useDeLevel } from "@/levelup/useDeLevel";
 
 const props = defineProps<{
@@ -94,10 +95,10 @@ const queryClient = useQueryClient();
 const { entry: lastChoice, classRow, ruleset, rowCasting, classResources, isLoading, notReadyReason, featuresById } =
   useDeLevel(() => props.member, toRef(props, "characterClasses"));
 
-// Everything the de-level writes, built the moment it is shown so the preview and the write cannot differ.
-const payload = computed(() => {
+// The only two things the browser writes with a de-level; the database undoes the rest from the level's record.
+const caches = computed(() => {
   if (!lastChoice.value || !classRow.value || isLoading.value) return null;
-  return buildDeLevelPayload({
+  return buildDeLevelCaches({
     member: props.member,
     entry: lastChoice.value,
     classRow: classRow.value,
@@ -108,11 +109,12 @@ const payload = computed(() => {
   });
 });
 
-const newMaxHp = computed(() => {
-  const value = payload.value?.memberUpdate.max_hp;
-  return typeof value === "number" ? value : props.member.max_hp;
-});
-const newProfBonus = computed(() => proficiencyBonusAt(props.member.level - 1));
+/** The level taken back is the last one spent on a class; the character's own level is derived from the rows. */
+const levelsSpentOnClasses = computed(() => levelsSpent(props.characterClasses));
+
+// Preview only: what the database takes back is the HP the level recorded.
+const newMaxHp = computed(() => Math.max(1, props.member.max_hp - (lastChoice.value?.hp_gained ?? 0)));
+const newProfBonus = computed(() => proficiencyBonusAt(levelsSpentOnClasses.value - 1));
 const profWillDrop = computed(() => newProfBonus.value < props.member.proficiency_bonus);
 
 const ABILITY_NAME: Record<string, string> = {
@@ -145,18 +147,18 @@ const revertedLines = computed<string[]>(() => {
 });
 
 async function confirmDeLevel() {
-  const built = payload.value;
+  const built = caches.value;
   if (!built) return;
 
   isPending.value = true;
   error.value = "";
   try {
-    // One atomic RPC — all-or-nothing, no half-de-leveled state (mirrors apply_level_up).
+    // The database takes the top level back from its record in one transaction; only the two caches are sent, with
+    // the top level they were worked out for, so a character that moved on since is refused rather than mis-cached.
     const { error: rpcError } = await supabase.rpc("apply_de_level", {
       p_member_id: props.member.id,
-      p_member_update: built.memberUpdate,
-      p_class_op: built.classOp,
-      p_spell_ids: built.spellIds,
+      p_expected_spent: levelsSpentOnClasses.value,
+      p_caches: built,
     });
     if (rpcError) throw rpcError;
 
