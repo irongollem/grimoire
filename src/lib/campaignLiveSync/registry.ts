@@ -174,7 +174,8 @@ export const LISTENER_ONLY_SIGNALS: ReadonlySet<string> = new Set(["soundboard_b
 const SYNC_TABLE_OVERRIDES: Readonly<Record<string, readonly string[]>> = {
   // The table's own name still rings on a delete, which the `_player` signal
   // does not cover, so it refreshes the players' projection as well.
-  notes: ["notes", PLAYER_NOTES_KEY, CAMPAIGN_SECRETS_KEY],
+  // REVEALS_KEY: an unshare takes a note off the player's unread set.
+  notes: ["notes", PLAYER_NOTES_KEY, CAMPAIGN_SECRETS_KEY, REVEALS_KEY],
   factions: ["factions", PLAYER_FACTIONS_KEY, CAMPAIGN_SECRETS_KEY, CONNECTIONS_KEY],
   // REVEALS_KEY: an unshare takes a place off the player's unread set.
   locations: ["locations", CAMPAIGN_SECRETS_KEY, CONNECTIONS_KEY, REVEALS_KEY],
@@ -182,12 +183,13 @@ const SYNC_TABLE_OVERRIDES: Readonly<Record<string, readonly string[]>> = {
   items: ["items", CAMPAIGN_SECRETS_KEY, "craftable-output-items", CONNECTIONS_KEY],
   // A deity is a node of the web: a rename or a new portrait reaches every sheet that names it.
   deities: ["deities", CONNECTIONS_KEY],
-  puzzle_rooms: ["puzzle_rooms", CAMPAIGN_SECRETS_KEY],
+  puzzle_rooms: ["puzzle_rooms", CAMPAIGN_SECRETS_KEY, REVEALS_KEY],
   npcs: ["npcs", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, CONNECTIONS_KEY, REVEALS_KEY],
   // get_connections (#1084) reads these as ties: a quest's giver and place, an NPC's pack. A rename also
   // reaches every sheet that names the other end.
   // A level milestone shows each quest it waits on as done or not (#1021 row 27).
-  quests: ["quests", CONNECTIONS_KEY, LEVEL_MILESTONES_KEY],
+  // REVEALS_KEY: a quest leaving the Quest Log's statuses leaves the unread set.
+  quests: ["quests", CONNECTIONS_KEY, LEVEL_MILESTONES_KEY, REVEALS_KEY],
   npc_inventory: ["npc-inventory", CONNECTIONS_KEY],
   // The DM's editor and the players' view read the same two tables; a player
   // taking a pin also rings it, which is how the DM watches a notice come down.
@@ -383,7 +385,7 @@ export const SIGNAL_SOURCE_ENTRIES: ReadonlyArray<readonly [string, readonly str
   // them, and hear about changes here. Every `<table>_player` signal refreshes
   // both the DM root and the players' projection root for its table, so any
   // device or a player's write reaches every tab.
-  ["notes_player", ["notes", PLAYER_NOTES_KEY]],
+  ["notes_player", ["notes", PLAYER_NOTES_KEY, REVEALS_KEY]],
   // The one-time list of notes still to sort into canon (#1226 story 6): DM-only rows, read under one root.
   ["note_sorting", [NOTE_SORTING_KEY]],
   ["factions_player", ["factions", PLAYER_FACTIONS_KEY, PLAYER_KIN_KEY]],
@@ -396,8 +398,9 @@ export const SIGNAL_SOURCE_ENTRIES: ReadonlyArray<readonly [string, readonly str
   // Sharing a place can share its linked NPCs, so the People projection
   // (PLAYER_NPCS_KEY) re-reads too; that is deliberate, not a stray key.
   ["locations_player", ["locations", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, REVEALS_KEY]],
-  ["quests_player", ["quests", LEVEL_MILESTONES_KEY]],
-  ["quest_beats_player", [BEATS_KEY]],
+  ["quests_player", ["quests", LEVEL_MILESTONES_KEY, REVEALS_KEY]],
+  // REVEALS_KEY: a beat hidden again takes its quest off the unread set.
+  ["quest_beats_player", [BEATS_KEY, REVEALS_KEY]],
   // A level milestone shows each objective it waits on as done or not (#1021 row 27).
   ["quest_objectives_player", [OBJECTIVES_KEY, LEVEL_MILESTONES_KEY]],
   // Not in SYNC_TABLES: the root is not the table's name. `items` as well: an

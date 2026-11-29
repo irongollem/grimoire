@@ -299,7 +299,7 @@ import { useNotesUiStore } from "@/stores/ui/notes";
 import { storeToRefs } from "pinia";
 import { sortEntities, type SortField } from "@/lib/noteSort";
 import { useReadItems, useMarkRead } from "@/composables/player/useReadItems";
-import { useMyUnread, unreadIdsOf } from "@/composables/player/useMyUnread";
+import { useMyUnread, useIsUnread, unreadIdsOf } from "@/composables/player/useMyUnread";
 import { QUEST_LOG_STATUSES, usePlayerUnread } from "@/composables/player/usePlayerUnread";
 import type { JournalCategory, PlayerJournalEntry, PlayerJournalEntryUpdate, JournalRefType } from "@/composables/notes/usePlayerJournal";
 import { usePlayerVisibleQuests } from "@/composables/quests/useQuests";
@@ -416,8 +416,9 @@ const dmNotes = computed(() => {
   return [...pinned, ...rest];
 });
 
-const { isNew: isNoteNew } = useReadItems("note");
-const { isNew: isQuestNew } = useReadItems("quest");
+// A note or quest is new when it was revealed to this character and not read since: the set the nav dot reads, never `updated_at`.
+const isNoteNew = useIsUnread("note");
+const isQuestNew = useIsUnread("quest");
 // A handout is new when it was revealed to this character and not read since: the set the nav dot reads, never `updated_at`.
 const { data: myUnread } = useMyUnread();
 const newHandoutIds = computed(() => unreadIdsOf(myUnread.value, "handout"));

@@ -8,7 +8,7 @@ import { useCampaignStore } from "@/stores/campaign";
 /** Every cached unread set, whoever's it is: marking a thing read edits these in place. The `reveals` root rings (SIGNAL_KEYS), so a reveal or an unshare refreshes it without a poll. */
 export const MY_UNREAD_KEY = [REVEALS_KEY, "unread"] as const;
 
-export type UnreadKind = "npc" | "location" | "handout";
+export type UnreadKind = "npc" | "location" | "handout" | "note" | "puzzle" | "quest";
 
 export interface UnreadRow {
   kind: UnreadKind;
@@ -17,12 +17,12 @@ export interface UnreadRow {
   revealed_at: string;
   /** When they last read it, before that reveal; null when never. */
   read_at: string | null;
-  /** The handout's title; null for people and places, whose names are not read on every page. */
+  /** The thing's title (a handout, note, puzzle or quest); null for people and places, whose names are not read on every page. */
   title: string | null;
 }
 
 /**
- * The people, places and handouts revealed to the caller's character that they have not read since
+ * The people, places, handouts, notes, puzzles and quests revealed to the caller's character that they have not read since
  * (`get_my_unread`). One request; the server judges it (reveal against the caller's own read marker, still shared,
  * not inherited), so the nav dots, the cards and the Hearth all read the same set. Empty for a DM, who previews a
  * member by passing its id.
@@ -45,4 +45,11 @@ export function useMyUnread() {
 /** The ids of one kind in the set, for a card to ask "is this one new". */
 export function unreadIdsOf(rows: readonly UnreadRow[] | undefined, kind: UnreadKind): Set<string> {
   return new Set((rows ?? []).filter((r) => r.kind === kind).map((r) => r.entity_id));
+}
+
+/** "Is this one new for me", for a card's dot: membership in the same unread set the nav reads, so the two cannot disagree. */
+export function useIsUnread(kind: UnreadKind): (id: string) => boolean {
+  const { data } = useMyUnread();
+  const ids = computed(() => unreadIdsOf(data.value, kind));
+  return (id: string) => ids.value.has(id);
 }

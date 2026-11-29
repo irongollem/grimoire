@@ -166,7 +166,7 @@ describe("live sync registries", () => {
     expect(SIGNAL_KEYS.get("npcs_player")).toEqual(["npcs", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, REVEALS_KEY]);
     expect(SIGNAL_KEYS.get("npcs")).toEqual(["npcs", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, CONNECTIONS_KEY, REVEALS_KEY]);
     expect(SIGNAL_KEYS.get("factions")).toEqual(["factions", PLAYER_FACTIONS_KEY, CAMPAIGN_SECRETS_KEY, CONNECTIONS_KEY]);
-    expect(SIGNAL_KEYS.get("notes")).toEqual(["notes", PLAYER_NOTES_KEY, CAMPAIGN_SECRETS_KEY]);
+    expect(SIGNAL_KEYS.get("notes")).toEqual(["notes", PLAYER_NOTES_KEY, CAMPAIGN_SECRETS_KEY, REVEALS_KEY]);
     for (const signal of ["locations", "items", "puzzle_rooms"]) {
       expect(SIGNAL_KEYS.get(signal)).toContain(CAMPAIGN_SECRETS_KEY);
     }
@@ -181,15 +181,15 @@ describe("live sync registries", () => {
     // People projection: sharing a place can share its linked NPCs.
     expect(SIGNAL_KEYS.get("locations_player")).toEqual(["locations", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, REVEALS_KEY]);
     // A level milestone shows each quest and objective it waits on as done or not (#1021 row 27).
-    expect(SIGNAL_KEYS.get("quests_player")).toEqual(["quests", LEVEL_MILESTONES_KEY]);
-    expect(SIGNAL_KEYS.get("quest_beats_player")).toEqual([BEATS_KEY]);
+    expect(SIGNAL_KEYS.get("quests_player")).toEqual(["quests", LEVEL_MILESTONES_KEY, REVEALS_KEY]);
+    expect(SIGNAL_KEYS.get("quest_beats_player")).toEqual([BEATS_KEY, REVEALS_KEY]);
     expect(SIGNAL_KEYS.get("quest_objectives_player")).toEqual(["quest_objectives", LEVEL_MILESTONES_KEY]);
   });
 
   // Fails if unsharing a person, place or handout leaves its dot lit: the unread set (get_my_unread) is read under the
   // reveals root, and only a reveal rang it before, never the share going away.
-  it("refreshes the player's unread set when a person, place or handout stops being shared", () => {
-    for (const signal of ["npcs", "npcs_player", "locations", "locations_player", "scriptorium_documents"]) {
+  it("refreshes the player's unread set when a person, place, handout, note, puzzle or quest beat stops being shared", () => {
+    for (const signal of ["npcs", "npcs_player", "locations", "locations_player", "scriptorium_documents", "notes", "notes_player", "puzzle_rooms", "quests", "quests_player", "quest_beats_player"]) {
       expect(SIGNAL_KEYS.get(signal), signal).toContain(REVEALS_KEY);
     }
   });

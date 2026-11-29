@@ -138,7 +138,7 @@
         @toggle="toggleNote(note.id)"
       >
         <template #meta>
-          <EntityNewDot :is-new="isNoteNew(note.id, note.updated_at)" title="New" />
+          <EntityNewDot :is-new="isNoteNew(note.id)" title="New" />
           <AiGeneratedBadge variant="line" :provenance="note.ai_provenance" />
         </template>
         <div class="px-4 py-4">
@@ -197,6 +197,7 @@ import { useNotesUiStore } from "@/stores/ui/notes";
 import { usePlayerBeliefs } from "@/composables/canon/usePlayerBeliefs";
 import { entryDate, worldDateLabel } from "@/lib/canon/canonLore";
 import { useMarkRead, useReadItems } from "@/composables/player/useReadItems";
+import { useIsUnread } from "@/composables/player/useMyUnread";
 import { useLowArt } from "@/composables/useLowArt";
 
 const { world: worldRef, isLoading, error } = usePlayerCanon();
@@ -240,7 +241,7 @@ const { data: notesRaw } = usePlayerVisibleNotes();
 const { data: sessions } = usePlayerSessions();
 const calendar = useCalendarStore();
 const chronicle = computed(() => chronicleNotes(notesRaw.value ?? [], sessions.value));
-const { isNew: isNoteNew } = useReadItems("note");
+const isNoteNew = useIsUnread("note");
 const openNoteId = ref<string | null>(null);
 function toggleNote(id: string) {
   if (openNoteId.value !== id) markRead({ entityType: "note", entityId: id });

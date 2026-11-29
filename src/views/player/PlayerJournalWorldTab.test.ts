@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
   notes: [] as unknown[],
   sessions: [] as unknown[],
   noteReads: 0,
+  unreadNotes: new Set<string>(),
   tell: vi.fn(),
   addWonder: vi.fn(),
   found: [] as unknown[],
@@ -26,6 +27,7 @@ vi.mock("@/composables/canon/usePlayerCanon", async (orig) => {
     usePlayerCanon: () => ({ world: ref(state.world), isLoading: ref(false), error: ref(null) }),
   };
 });
+vi.mock("@/composables/player/useMyUnread", () => ({ useIsUnread: () => (id: string) => state.unreadNotes.has(id) }));
 vi.mock("@/composables/player/useReadItems", () => ({
   useReadItems: () => ({
     readAt: ref(state.readAt),
@@ -89,6 +91,7 @@ beforeEach(() => {
   state.notes = [];
   state.sessions = [];
   state.noteReads = 0;
+  state.unreadNotes = new Set();
 });
 
 describe("PlayerJournalWorldTab", () => {
@@ -157,6 +160,15 @@ describe("PlayerJournalWorldTab", () => {
     expect(text.indexOf("The Guild Falls")).toBeLessThan(text.indexOf("Into the Mere"));
     expect(text).toContain("Session 2: The Guild");
     expect(text).not.toContain("A plain note");
+  });
+
+  // Fails if a Chronicle entry's dot is judged from updated_at against a marker: an entry edited after it was read would light.
+  it("dots a Chronicle entry only when it is in the unread set, however recently it was edited", () => {
+    state.notes = [note("a", { session_id: "s1", updated_at: "2026-12-01T00:00:00Z" }), note("b", { session_id: "s2" })];
+    state.unreadNotes = new Set(["b"]);
+    const w = mount(PlayerJournalWorldTab, { global: { stubs: { RouterLink: true } } });
+    const dots = w.find("[aria-labelledby='world-chronicle']").findAllComponents({ name: "EntityNewDot" }).map((d: { props: (k: string) => unknown }) => d.props("isNew"));
+    expect(dots.filter(Boolean)).toHaveLength(1);
   });
 
   it("shows no Chronicle block when no shared note has a session", () => {

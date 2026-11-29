@@ -38,7 +38,7 @@
           <span class="text-label px-1.5 py-0.5 rounded text-white font-bold" :class="PUZZLE_DIFFICULTY_BG[puzzle.difficulty]">{{ puzzle.difficulty }}</span>
         </div>
         <div class="flex items-center gap-1.5 min-w-0">
-          <EntityNewDot :is-new="isNew(puzzle.id, puzzle.updated_at)" size="sm" />
+          <EntityNewDot :is-new="isNew(puzzle.id)" size="sm" />
           <h3 class="text-heading-xs font-bold text-foreground leading-tight truncate">{{ puzzle.name }}</h3>
         </div>
         <p v-if="puzzle.shared_hints.length" class="text-caption-sm text-primary mt-0.5">
@@ -56,7 +56,7 @@ import { IconPuzzle } from '@/lib/icons';
 import FocalImage from '@/components/common/media/FocalImage.vue';
 import { useLowArt } from "@/composables/useLowArt";
 import EntityNewDot from '@/components/common/entity/EntityNewDot.vue';
-import { useReadItems } from '@/composables/player/useReadItems';
+import { useIsUnread } from '@/composables/player/useMyUnread';
 import { PUZZLE_TYPE_BG, PUZZLE_DIFFICULTY_BG } from '@/types/puzzle.types';
 import type { PuzzleRoom } from '@/types/puzzle.types';
 import { placeholderUrl } from "@/lib/placeholderFocalPoints";
@@ -68,8 +68,6 @@ defineProps<{
   puzzles: PuzzleRoom[];
 }>();
 
-// This tab's parent (PlayerJournalView.vue) doesn't yet compute a puzzle
-// read-state, unlike its sibling quest-log tab — so this component owns its
-// own useReadItems("puzzle") call rather than receiving isNew as a prop.
-const { isNew } = useReadItems('puzzle');
+// New is membership in the unread set (revealed to this character, not read since), never `updated_at`.
+const isNew = useIsUnread('puzzle');
 </script>

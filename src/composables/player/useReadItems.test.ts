@@ -148,6 +148,20 @@ describe("useMarkRead", () => {
     expect(qc.getQueryData<{ kind: string; entity_id: string }[]>([...MY_UNREAD_KEY, "c1", null])?.map((r) => `${r.kind}:${r.entity_id}`)).toEqual(["handout:h2", "npc:h1"]);
   });
 
+  // Fails if marking a note, puzzle or quest read leaves it in the unread set: the dot would stay lit after the player opened it.
+  it("takes a note, puzzle or quest out of the unread set at once", async () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const row = (kind: string, id: string) => ({ kind, entity_id: id, revealed_at: "2026-11-01T00:00:00Z", read_at: null, title: null });
+    const key = [...MY_UNREAD_KEY, "c1", null];
+    qc.setQueryData(key, [row("note", "x"), row("puzzle", "x"), row("quest", "x")]);
+    const { mark } = mountWith(qc, () => ({ mark: useMarkRead() }));
+    for (const entityType of ["note", "puzzle", "quest"]) {
+      mark.mutate({ entityType, entityId: "x" });
+      await vi.waitFor(() => expect(mark.isSuccess.value).toBe(true));
+    }
+    expect(qc.getQueryData<unknown[]>(key)).toEqual([]);
+  });
+
   it("marking another item keeps both markers, and leaves a cached entry for other types alone", async () => {
     const qc = new QueryClient();
     const { markers, mark, monsters } = mountWith(qc, () => ({
