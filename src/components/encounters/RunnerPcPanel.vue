@@ -2,7 +2,7 @@
   <div class="detail-scroll">
     <RunnerPortrait :src="portrait.src" :alt="combatant.name" :focal-point="portrait.focalPoint" />
     <p class="detail-meta">
-      {{ [speciesName, member.class].filter(Boolean).join(' · ') }}
+      {{ [speciesName, className].filter(Boolean).join(' · ') }}
       <span v-if="member.level"> · Level {{ member.level }}</span>
     </p>
     <div class="detail-divider" />
@@ -125,6 +125,7 @@ import { useAllCustomClasses, useAllSystemClasses } from "@/composables/rules/us
 import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
 import { jackOfAllTradesBonus, skillCheckBonus, type JackOfAllTrades } from "@/rules/skillCheck";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
+import { classLabel } from "@/lib/party/classLabel";
 import { useArmorClass } from "@/composables/party/useArmorClass";
 import { provideCharacterRuleset, useRuleset } from "@/composables/rules/useRuleset";
 import { wildshapeStateFor } from "@/rules/wildshape";
@@ -175,6 +176,7 @@ const memberId = computed(() => member.id);
 
 const { data: playerSpells } = useCharacterSpellsWithDetails(memberId);
 const { data: characterClasses } = useCharacterClasses(memberId);
+const className = computed(() => classLabel(characterClasses.value));
 const { jack, settledJack } = useJackOfAllTrades(() => member);
 const { data: allSystemClasses } = useAllSystemClasses();
 const { data: allCustomClasses } = useAllCustomClasses();
@@ -187,8 +189,8 @@ const spellcastingByClass = computed(() => computeSpellcastingByClass(
   ruleset.value,
 ));
 
-// The primary class row decides how the sheet reads (rows are the only source of
-// class data; `member.class` is a mirror). A classless character casts nothing.
+// The primary class row decides how the sheet reads (the rows are the only source
+// of class data). A classless character casts nothing.
 const primaryCasting = computed(() => pickSpellcastingStats(spellcastingByClass.value, null));
 const casterType = computed(() => primaryCasting.value ? primaryCasting.value.casterType : "none");
 

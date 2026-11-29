@@ -52,7 +52,7 @@ function row(name: string, levels: number, primary: boolean): CharacterClass {
 
 function member(ruleset: RulesetKey): PartyMember {
   return {
-    id: "m1", name: "Mira", ruleset, campaign_id: null, class: "Paladin", subclass: null, level: 2,
+    id: "m1", name: "Mira", ruleset, campaign_id: null, level: 2,
     skill_proficiencies: {}, saving_throw_proficiencies: [], tool_proficiencies: [], languages: [],
     spell_slots: [],
   } as unknown as PartyMember;
@@ -97,8 +97,22 @@ describe("PartyMemberForm default spell slots", () => {
   });
 
   it("give a classless character none", async () => {
-    const slots = await slotsAfterReset({ ...member("2024"), class: null });
+    const slots = await slotsAfterReset(member("2024"));
     expect(slots.every((v) => v === 0)).toBe(true);
+  });
+});
+
+describe("PartyMemberForm class line", () => {
+  beforeEach(() => { rows.value = []; systemDefs.value = []; subclassDefs.value = []; update.mockReset(); });
+
+  // #1284: the line read the primary class only; a Paladin 1 / Cleric 1 must show both.
+  it("shows every class of a multiclass character, and none for a classless one", async () => {
+    rows.value = [row("Paladin", 1, true), row("Cleric", 1, false)];
+    const wrapper = mountForm(member("2024"));
+    expect(wrapper.findComponent({ name: "PartyMemberIdentityTab" }).props("multiclassLabel")).toBe("Paladin 1 / Cleric 1");
+    rows.value = [];
+    await wrapper.vm.$nextTick();
+    expect(wrapper.findComponent({ name: "PartyMemberIdentityTab" }).props("multiclassLabel")).toBe("");
   });
 });
 

@@ -75,7 +75,7 @@
       <div class="flex items-start gap-3 rounded-lg border border-border bg-muted/20 px-4 py-3">
         <div class="flex-1 min-w-0">
           <p class="text-caption font-semibold text-foreground">
-            {{ member?.['class'] }} · Level {{ member?.level }}
+            {{ [classLabel(characterClasses), `Level ${member?.level}`].filter(Boolean).join(' · ') }}
           </p>
           <p v-if="isDruid" class="text-caption text-muted-foreground italic mt-0.5">
             Max CR {{ maxWildshapeCrDisplay }}
@@ -355,6 +355,7 @@ import { useWildShapeCandidates } from "@/composables/monsters/useWildShapeCandi
 import { usePlayerMonstersByIds } from "@/composables/monsters/usePlayerMonstersByIds";
 import { useParty } from "@/composables/party/useParty";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
+import { classLabel } from "@/lib/party/classLabel";
 import { useAppUiStore } from "@/stores/ui/app";
 import { usePlayerUiStore } from "@/stores/ui/player";
 import { useAuthStore } from "@/stores/auth";

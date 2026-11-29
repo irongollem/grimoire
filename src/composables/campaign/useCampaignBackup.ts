@@ -589,7 +589,8 @@ export async function executeImport(
   const predatesOpenings = backup.party_member_backstories === undefined;
 
   try {
-    // 2. Party members
+    // 2. Party members. A backup taken before `class` and `subclass` left `party_members` still carries both keys, so they are
+    // dropped here: the insert would be refused with columns the table no longer has.
     await batchInsert(
       "party_members",
       backup.party_members.map(({ class: _class, subclass: _subclass, ...ownRow }) => fromV2 ? upgradePartyMemberCoins(ownRow) : ownRow).map((own) => ({

@@ -189,7 +189,7 @@
               {{ pm.name }}
             </p>
             <p class="text-caption text-muted-foreground italic truncate">
-              {{ pm.class || "Adventurer" }}{{ pm.level ? ` · Level ${pm.level}` : "" }}
+              {{ classLabels.labelOf(pm.id) || "Adventurer" }}{{ pm.level ? ` · Level ${pm.level}` : "" }}
             </p>
           </div>
           <!-- Claimed characters (owner_user_id set) can only be detached — RLS
@@ -291,6 +291,7 @@ import {
   useSetMemberRole,
 } from "@/composables/campaign/useCampaignMembers";
 import { useParty, useDeletePartyMember } from "@/composables/party/useParty";
+import { useMemberClassLabels } from "@/composables/party/useCharacterClasses";
 import { useCharacterCaretakers, useEndHandOver } from "@/composables/party/useCharacterCaretakers";
 import { FALLEN_DELETE_REASON, hasMemorialInEffect, useCampaignMemorials } from "@/composables/memorials/useMemorials";
 import { useDetachCharacter } from "@/composables/party/useCharacterPool";
@@ -423,6 +424,7 @@ async function handBackChair(member: CampaignMember) {
 
 const members = computed(() => membersQuery.data.value ?? []);
 const partyMembers = computed(() => partyQuery.data.value ?? []);
+const classLabels = useMemberClassLabels(() => partyMembers.value);
 
 // Characters that render on the dashboard/party tracker but aren't attached to
 // any player — a player was removed (or a link cleared) and the character was
@@ -479,10 +481,12 @@ function availablePartyMembers(forMember: CampaignMember) {
 
 // EntityCombobox options: composed "Name · Class Level" label, searchable by name.
 function characterOptions(forMember: CampaignMember): { id: string; name: string }[] {
-  return availablePartyMembers(forMember).map((pm) => ({
-    id: pm.id,
-    name: `${pm.name}${pm.class ? ` · ${pm.class}` : ""}${pm.level ? ` ${pm.level}` : ""}`,
-  }));
+  return availablePartyMembers(forMember).map((pm) => {
+    const label = classLabels.labelOf(pm.id);
+    // A multiclass label ("Fighter 4 / Wizard 3") already carries the levels.
+    const level = !label.includes(" / ") && pm.level ? ` ${pm.level}` : "";
+    return { id: pm.id, name: `${pm.name}${label ? ` · ${label}` : ""}${level}` };
+  });
 }
 
 async function assignPartyMember(member: CampaignMember, partyMemberId: string) {

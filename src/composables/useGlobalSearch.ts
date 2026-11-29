@@ -224,7 +224,7 @@ async function searchAll(query: string, campaignId: string | null, ownerId: stri
         .eq("campaign_id", campaignId).or(`name.ilike.${orFilterValue(q)},disguise_name.ilike.${orFilterValue(q)}`).limit(LIMIT)
       : Promise.resolve({ data: [] as NpcSearchRow[], error: null })),
     skip("party_member", () => campaignId
-      ? supabase.from("party_members").select("id, name, class, level").eq("campaign_id", campaignId).ilike("name", q).limit(LIMIT)
+      ? supabase.from("party_members").select("id, name, level, character_classes!character_classes_party_member_id_fkey(class_name, subclass_name, levels, is_primary, sort_order)").eq("campaign_id", campaignId).ilike("name", q).limit(LIMIT)
       : Promise.resolve({ data: [] as PartySearchRow[], error: null })),
     // Custom monsters and items: this campaign's own plus the DM's globals, the
     // scope their list views use, so one campaign's material stays out of another's.

@@ -207,7 +207,7 @@
                   {{ pm.name }}
                 </span>
                 <span class="text-caption text-muted-foreground italic block truncate">
-                  {{ pm.class || "Adventurer" }}{{ pm.level ? ` · Level ${pm.level}` : "" }} · {{ rulesetYear(pm.ruleset) }}
+                  {{ labelOf(pm.id) || "Adventurer" }}{{ pm.level ? ` · Level ${pm.level}` : "" }} · {{ rulesetYear(pm.ruleset) }}
                 </span>
               </div>
             </label>
@@ -262,6 +262,7 @@ import { postgrestMessage } from "@/composables/campaign/chatSendErrors";
 import { supabase } from "@/lib/supabase";
 import { reportHandledError } from "@/lib/observability/sentry";
 import { useCharacterPool } from "@/composables/party/useCharacterPool";
+import { useMemberClassLabels } from "@/composables/party/useCharacterClasses";
 import { useModeSwitch } from "@/composables/useModeSwitch";
 import { useToast } from "@/composables/useToast";
 import { benchedMessage, useBenchedAfterAttach } from "@/composables/party/useBenchedAfterAttach";
@@ -329,6 +330,8 @@ const myCharactersQuery = useCharacterPool();
 const unattachedCharacters = computed(() =>
   (myCharactersQuery.data.value ?? []).filter((pm) => pm.campaign_id === null),
 );
+
+const { labelOf } = useMemberClassLabels(() => unattachedCharacters.value);
 
 // Transient chooser state — never the ui store, this view never reopens with
 // a stale selection. null = nothing picked yet; "" = "join without one".

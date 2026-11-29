@@ -1,4 +1,4 @@
-import type { CharacterClass } from "@/types/multiclass.types";
+import type { CharacterClass } from "../../types/multiclass.types.ts";
 
 /** The slice of a `character_classes` row a label reads. */
 export type ClassLabelRow = Pick<

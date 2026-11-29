@@ -2,11 +2,12 @@ import { describe, it, expect } from "vitest";
 import {
   armorAcFor,
   armorOfItem,
-  calculateAc,
+  calculateAc as calculateAcWith,
   describeAc,
   parseArmorClass,
   parseShieldAcBonus,
   wornGearByMember,
+  type AcClassRow,
   type AcMember,
   type WornGear,
 } from "@/rules/armorClass";
@@ -39,8 +40,14 @@ function worn(it: Item, slot: InventorySlot | null, attuned = false): WornGear {
 }
 
 function member(over: Partial<AcMember> = {}): AcMember {
-  return { id: "pm-1", ruleset: "2014", class: "Fighter", subclass: null, dex: 10, con: 10, wis: 10, cha: 10, ...over };
+  return { id: "pm-1", ruleset: "2014", dex: 10, con: 10, wis: 10, cha: 10, ...over };
 }
+
+const FIGHTER: AcClassRow[] = [{ class_name: "Fighter", subclass_name: null }];
+/** A plain Fighter unless a test names the character's classes. */
+const calculateAc = (m: AcMember, gear: WornGear[], classes: readonly AcClassRow[] = FIGHTER) =>
+  calculateAcWith(m, gear, classes);
+const rows = (...names: string[]): AcClassRow[] => names.map((class_name) => ({ class_name, subclass_name: null }));
 
 describe("parseArmorClass", () => {
   it("returns null when there is no readable base", () => {
@@ -119,7 +126,7 @@ describe("calculateAc: the base", () => {
   });
 
   it("does not ask an unarmoured-by-design character to put armour on", () => {
-    expect(calculateAc(member({ class: "Monk", dex: 16, wis: 16 }), []).notes)
+    expect(calculateAc(member({ dex: 16, wis: 16 }), [], rows("Monk")).notes)
       .not.toContain("Nothing is equipped in your Body slot.");
     expect(calculateAc(member({ ac_formula: "mage_armor", dex: 14 }), []).notes)
       .not.toContain("Nothing is equipped in your Body slot.");
@@ -172,21 +179,23 @@ describe("calculateAc: the base", () => {
 describe("calculateAc: unarmoured calculations", () => {
   // PHB 2014 "Barbarian: Unarmored Defense" (shields allowed)
   it("Barbarian uses 10 + Dex + Con and keeps a shield", () => {
-    const m = member({ class: "Barbarian", dex: 14, con: 16 });
-    expect(calculateAc(m, []).total).toBe(15);
-    expect(calculateAc(m, [worn(SHIELD, "off_hand")]).total).toBe(17);
+    const m = member({ dex: 14, con: 16 });
+    const barb = rows("Barbarian");
+    expect(calculateAc(m, [], barb).total).toBe(15);
+    expect(calculateAc(m, [worn(SHIELD, "off_hand")], barb).total).toBe(17);
   });
 
   // PHB 2014 "Monk: Unarmored Defense" (no armor, no shield)
   it("Monk uses 10 + Dex + Wis but not with a shield", () => {
-    const m = member({ class: "Monk", dex: 16, wis: 16 });
-    expect(calculateAc(m, []).total).toBe(16);
+    const m = member({ dex: 16, wis: 16 });
+    const monk = rows("Monk");
+    expect(calculateAc(m, [], monk).total).toBe(16);
     // Shield + plain base would be 15, so the Monk puts the shield down and keeps 16.
-    const withShield = calculateAc(m, [worn(SHIELD, "off_hand")]);
+    const withShield = calculateAc(m, [worn(SHIELD, "off_hand")], monk);
     expect(withShield.total).toBe(16);
     expect(withShield.notes).toContain("Monk Unarmored Defense does not work while you use a shield.");
     // A weak Monk is better off with the shield: 10 + 0 + 0 + 2 beats 10 + 0 + 0.
-    expect(calculateAc(member({ class: "Monk" }), [worn(SHIELD, "off_hand")]).total).toBe(12);
+    expect(calculateAc(member(), [worn(SHIELD, "off_hand")], monk).total).toBe(12);
   });
 
   // SRD 5.1 "Mage Armor" (base AC 13 + Dex modifier)
@@ -195,13 +204,13 @@ describe("calculateAc: unarmoured calculations", () => {
   });
 
   it("body armour replaces an unarmoured calculation", () => {
-    const m = member({ class: "Barbarian", dex: 14, con: 20 });
-    expect(calculateAc(m, [worn(LEATHER, "body")]).total).toBe(13); // 11 + 2; UD not combined with armour
+    const m = member({ dex: 14, con: 20 });
+    expect(calculateAc(m, [worn(LEATHER, "body")], rows("Barbarian")).total).toBe(13); // 11 + 2; UD not combined with armour
   });
 
   it("takes the highest calculation the character qualifies for", () => {
-    const m = member({ class: "Barbarian", ac_formula: "mage_armor", dex: 14, con: 12 });
-    expect(calculateAc(m, []).total).toBe(15); // mage armor 13 + 2 beats 10 + 2 + 1
+    const m = member({ ac_formula: "mage_armor", dex: 14, con: 12 });
+    expect(calculateAc(m, [], rows("Barbarian")).total).toBe(15); // mage armor 13 + 2 beats 10 + 2 + 1
   });
 
   it("natural armour competes with worn armour", () => {
@@ -219,9 +228,30 @@ describe("calculateAc: unarmoured calculations", () => {
   });
 
   it("Draconic Resilience: 13 + Dex in 2014, 10 + Dex + Cha in 2024", () => {
-    const base = { class: "Sorcerer", subclass: "Draconic Bloodline", dex: 14, cha: 18 };
-    expect(calculateAc(member({ ...base, ruleset: "2014" }), []).total).toBe(15);
-    expect(calculateAc(member({ ...base, ruleset: "2024", subclass: "Draconic Sorcery" }), []).total).toBe(16);
+    const base = { dex: 14, cha: 18 };
+    const draconic = (subclass_name: string): AcClassRow[] => [{ class_name: "Sorcerer", subclass_name }];
+    expect(calculateAc(member({ ...base, ruleset: "2014" }), [], draconic("Draconic Bloodline")).total).toBe(15);
+    expect(calculateAc(member({ ...base, ruleset: "2024" }), [], draconic("Draconic Sorcery")).total).toBe(16);
+  });
+
+  // #1284: the class mirror held only the primary class, so a Fighter 3 / Barbarian 2 lost Unarmored Defense.
+  it("a multiclass character gets the feature of a class that is not their primary", () => {
+    const barbSecond: AcClassRow[] = [
+      { class_name: "Fighter", subclass_name: null },
+      { class_name: "Barbarian", subclass_name: null },
+    ];
+    expect(calculateAc(member({ dex: 14, con: 16 }), [], barbSecond).total).toBe(15);
+    const sorcSecond: AcClassRow[] = [
+      { class_name: "Fighter", subclass_name: null },
+      { class_name: "Sorcerer", subclass_name: "Draconic Bloodline" },
+    ];
+    expect(calculateAc(member({ dex: 14 }), [], sorcSecond).total).toBe(15);
+  });
+
+  it("a Barbarian / Monk is offered both Unarmored Defenses and keeps the higher", () => {
+    const both = rows("Barbarian", "Monk");
+    expect(calculateAc(member({ dex: 14, con: 18, wis: 10 }), [], both).total).toBe(16); // 10 + 2 + 4
+    expect(calculateAc(member({ dex: 14, con: 10, wis: 18 }), [], both).total).toBe(16); // 10 + 2 + 4
   });
 
   it("Robe of the Archmagi needs attunement", () => {

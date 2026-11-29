@@ -93,6 +93,7 @@ import { IconChevronRight, IconUndo } from "@/lib/icons";
 import { RUNNER_ROLL_CONTEXT } from "@/components/encounters/runnerResolve";
 import RunnerRunForMe from "@/components/encounters/RunnerRunForMe.vue";
 import RunnerActionList from "@/components/encounters/RunnerActionList.vue";
+import { useMemberClassLabels } from "@/composables/party/useCharacterClasses";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import { MONSTER_SIZES } from "@/types/monster.types";
 import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
@@ -120,9 +121,14 @@ provide(RUNNER_ROLL_CONTEXT, { rollMode: ref<RollMode>("normal"), silent: comput
 const monster = computed(() => store.availableMonsters.find((m) => m.id === c.value?.monster_id) ?? null);
 const npc = computed(() => store.availableNpcs.find((n) => n.id === c.value?.npc_id) ?? null);
 const member = computed(() => partyMembers.find((m) => m.id === c.value?.party_member_id) ?? null);
+const classLabels = useMemberClassLabels(() => partyMembers);
 
 const descriptor = computed(() => {
-  if (member.value) return [member.value.class, member.value.level].filter((part) => part !== null && part !== "").join(" ");
+  if (member.value) {
+    const label = classLabels.labelOf(member.value.id);
+    // A multiclass label ("Fighter 4 / Wizard 3") already carries the levels.
+    return label.includes(" / ") ? label : [label, member.value.level].filter((part) => part !== null && part !== "").join(" ");
+  }
   if (monster.value) return `${monster.value.size.charAt(0).toUpperCase()}${monster.value.size.slice(1)} ${monster.value.monster_type}`;
   return npc.value ? "NPC" : "";
 });

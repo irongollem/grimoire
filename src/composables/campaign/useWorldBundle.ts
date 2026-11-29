@@ -702,8 +702,9 @@ export const remapSpellForImport = remapLibraryRowForImport;
  * the destination's DM, whom the database lets place a roster character as it
  * is (#943); it shows in that list and is converted from there.
  *
- * `class` and `subclass` are dropped: they are a mirror the database keeps
- * from the character's `character_classes` rows, never written by a client.
+ * `class` and `subclass` are dropped: a bundle written before those columns left
+ * `party_members` still carries them, and the insert would be refused. A
+ * character's classes are its `character_classes` rows.
  */
 export function remapPartyMemberForImport(pm: Row, ctx: ImportRemapCtx): Row {
   const { class: _class, subclass: _subclass, ...own } = pm;

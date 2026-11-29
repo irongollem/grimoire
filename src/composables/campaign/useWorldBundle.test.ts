@@ -160,7 +160,7 @@ describe("remapPartyMemberForImport ruleset", () => {
     expect(remapPartyMemberForImport({ id: "pm-1", name: "Brannor", ruleset: "2024" }, ctx).ruleset).toBe("2024");
   });
 
-  it("never sends class or subclass: they are the database's mirror of the class rows", () => {
+  it("never sends class or subclass: an old bundle carries them and the columns are gone", () => {
     const out = remapPartyMemberForImport({ id: "pm-1", name: "Brannor", ruleset: "2014", class: "Wizard", subclass: "Evocation" }, ctx);
     expect("class" in out).toBe(false);
     expect("subclass" in out).toBe(false);

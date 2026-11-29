@@ -5,6 +5,7 @@ import type { Location } from "@/types/location.types";
 import type { Faction } from "@/types/faction.types";
 import type { Note } from "@/types/notes.types";
 import type { PartyMember } from "@/types/party.types";
+import type { CharacterClass } from "@/types/multiclass.types";
 import type { Quest, QuestObjective } from "@/types/quest.types";
 
 function tiptapDoc(text: string): string {
@@ -35,6 +36,7 @@ function baseInput(overrides: Partial<MarkdownVaultInput> = {}): MarkdownVaultIn
     quests: [],
     questObjectives: [],
     partyMembers: [],
+    classRows: [],
     notes: [],
     sessions: [],
     ...overrides,
@@ -95,8 +97,6 @@ function partyMember(over: Partial<PartyMember> = {}): PartyMember {
     campaign_id: "c1",
     name: "Aria Stormwind",
     player_name: "Sam",
-    class: "Fighter",
-    subclass: null,
     level: 5,
     subrace: null,
     species_id: null,
@@ -318,6 +318,33 @@ describe("buildMarkdownVault — @mentions become wikilinks", () => {
     expect(files["Party/Aria Stormwind.md"]).toContain('type: "party_member"');
     expect(files["Party/Aria Stormwind.md"]).toContain("level: 5");
     expect(files["NPCs/Elminster.md"]).toContain("See [[Party/Aria Stormwind|Aria Stormwind]].");
+  });
+});
+
+describe("buildMarkdownVault — a party member's class", () => {
+  const row = (over: Partial<CharacterClass>): CharacterClass => ({
+    id: "cc", party_member_id: "pm-1", class_name: "Fighter", class_definition_id: "def-fighter",
+    class_definition_kind: "system", subclass_name: null, subclass_definition_id: null,
+    subclass_variant: null, levels: 5, is_primary: true, hit_dice_used: 0, sort_order: 0,
+    capabilities: [], created_at: "", updated_at: "", ...over,
+  });
+  const file = (classRows: CharacterClass[]) =>
+    buildMarkdownVault(baseInput({ partyMembers: [partyMember()], classRows }))["Party/Aria Stormwind.md"]!;
+
+  it("writes both classes of a multiclass character, and no single subclass (#1284)", () => {
+    const md = file([row({ levels: 4 }), row({ id: "cc2", class_name: "Wizard", levels: 3, is_primary: false, sort_order: 1, subclass_name: "Evocation" })]);
+    expect(md).toContain('class: "Fighter 4 / Wizard 3"');
+    expect(md).not.toContain("subclass:");
+  });
+
+  it("writes the subclass of a single-class character", () => {
+    const md = file([row({ subclass_name: "Champion" })]);
+    expect(md).toContain('class: "Fighter"');
+    expect(md).toContain('subclass: "Champion"');
+  });
+
+  it("writes no class for a character with no class rows", () => {
+    expect(file([])).not.toContain("class:");
   });
 });
 

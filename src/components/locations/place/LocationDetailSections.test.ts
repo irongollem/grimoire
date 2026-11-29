@@ -61,3 +61,17 @@ describe("LocationDetailSections: Roads from here", () => {
     expect(wrapper.findComponent({ name: "LocationRoadsPanel" }).vm).not.toBe(first);
   });
 });
+
+describe("LocationDetailSections: Currently here", () => {
+  // Bug caught (#1284): the class beside a resident read the primary-class mirror, so a Fighter 4 / Wizard 3 showed "Fighter".
+  it("names every class of a character who is here", async () => {
+    fake.seed("party_members", [{ id: "pm1", campaign_id: "c1", user_id: "dm", name: "Wren", level: 7, current_location_id: "harbour" }]);
+    fake.seed("character_classes", [
+      { id: "k1", party_member_id: "pm1", class_name: "Fighter", subclass_name: null, levels: 4, is_primary: true, sort_order: 0 },
+      { id: "k2", party_member_id: "pm1", class_name: "Wizard", subclass_name: null, levels: 3, is_primary: false, sort_order: 1 },
+    ]);
+    const wrapper = mountFor(town("harbour", "c1"));
+    await flushPromises();
+    expect(wrapper.text()).toContain("Fighter 4 / Wizard 3");
+  });
+});

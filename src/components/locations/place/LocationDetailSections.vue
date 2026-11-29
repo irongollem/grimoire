@@ -210,7 +210,7 @@
           class="flex items-center gap-2 rounded-md border border-border bg-card px-3 py-1.5 transition-colors hover:border-primary/50"
         >
           <span class="text-caption font-semibold text-foreground">{{ m.name }}</span>
-          <span v-if="m.class" class="text-caption-sm text-muted-foreground italic">{{ m.class }}</span>
+          <span v-if="classLabels.labelOf(m.id)" class="text-caption-sm text-muted-foreground italic">{{ classLabels.labelOf(m.id) }}</span>
         </RouterLink>
       </div>
     </section>
@@ -257,6 +257,7 @@ import { useLocationSubtreeIds } from "@/composables/locations/useLocationSubtre
 import { useLootPlacements } from "@/composables/quests/useQuestFlow";
 import { useNpc, useNpcsByLocations } from "@/composables/npcs/useNpcs";
 import { useParty } from "@/composables/party/useParty";
+import { useMemberClassLabels } from "@/composables/party/useCharacterClasses";
 import { useCampaignStore } from "@/stores/campaign";
 import { IconChevronRight } from "@/lib/icons";
 import { isInteriorType, isSiteType, spaceHeading } from "@/lib/locations/tiers";
@@ -310,6 +311,8 @@ const membersHere = computed(() =>
     (m) => effectiveLocationId(m, campaign.activeCampaign?.current_location_id ?? null) === location.id,
   ),
 );
+
+const classLabels = useMemberClassLabels(() => membersHere.value);
 
 const isStoreType = computed(() => STORE_LOCATION_TYPES.has(location.location_type));
 const isSite = computed(() => isSiteType(location.location_type));

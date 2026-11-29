@@ -172,6 +172,7 @@ import TabBar from "@/components/common/controls/TabBar.vue";
 import ManualHelpLink from "@/components/common/ManualHelpLink.vue";
 import type { TabItem } from "@/components/common/controls/TabBar.vue";
 import { useParty } from "@/composables/party/useParty";
+import { useMemberClassLabels } from "@/composables/party/useCharacterClasses";
 import { useSpeciesByIds } from "@/composables/rules/useSpecies";
 import { useToast } from "@/composables/useToast";
 import { useFetchNpc, useNpcs } from "@/composables/npcs/useNpcs";
@@ -368,6 +369,7 @@ const tokenBackSheet = computed(() => tokenBackOrder(renderedTokenUrls.value));
 
 const sourceTab = ref<SourceTab>("party");
 const { data: partyMembers } = useParty();
+const { labelOf: classLabelOf } = useMemberClassLabels(() => partyMembers.value ?? []);
 // By id, not from the campaign-edition list: a character of the other edition keeps its species.
 const { data: speciesById } = useSpeciesByIds(() => (partyMembers.value ?? []).map((m) => m.species_id));
 const { data: npcs }         = useNpcs();
@@ -382,7 +384,7 @@ const partyEntities = computed<TokenEntity[]>(() =>
   (partyMembers.value ?? []).map((m) => ({
     id:          m.id,
     name:        m.name,
-    subtitle:    [speciesById.value.get(m.species_id ?? '')?.name, m.class].filter(Boolean).join(" · ") || "Party Member",
+    subtitle:    [speciesById.value.get(m.species_id ?? '')?.name, classLabelOf(m.id)].filter(Boolean).join(" · ") || "Party Member",
     imageUrl:    m.portrait_url ?? null,
     focalPoint:  m.portrait_focal_point ?? null,
     bgGradient:  ["#1e3a5f", "#060d1a"],
@@ -539,7 +541,7 @@ async function paintContext(id: string): Promise<string> {
         name: p.name,
         speciesName: speciesById.value.get(p.species_id ?? "")?.name,
         subrace: p.subrace,
-        className: p.class,
+        className: classLabelOf(p.id) || null,
         level: p.level,
       })
     : "";

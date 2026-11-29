@@ -37,6 +37,7 @@
           :key="member.id"
           :npc="npc"
           :member="member"
+          :class-text="classLabels.labelOf(member.id)"
           :shared="adapter.isMemberVisible(member.id)"
           :met-at="reveals?.get(member.id) ?? null"
           :connection="connectionsByMember.get(member.id)?.[0] ?? null"
@@ -57,6 +58,7 @@ import { useConnections } from "@/composables/connections/useConnections";
 import { useNpcReveal } from "@/composables/npcs/useNpcReveal";
 import { useNpcReveals } from "@/composables/npcs/useNpcReveals";
 import { useParty } from "@/composables/party/useParty";
+import { useMemberClassLabels } from "@/composables/party/useCharacterClasses";
 import { NPC_PLAYER_FIELDS } from "@/lib/npcDisplay";
 import type { Connection } from "@/types/connections.types";
 import type { NpcListRow } from "@/types/npc.types";
@@ -70,6 +72,7 @@ const { data: reveals } = useNpcReveals(npcId);
 const { visibleTo, fields, isRevealed, hasDisguise, adapter, setFields, setRevealed } = useNpcReveal(() => npc);
 
 const members = computed(() => party.value ?? []);
+const classLabels = useMemberClassLabels(() => members.value);
 // Every link per character (a world link may hold several types between one NPC and one PC): the ties this
 // NPC holds towards them, from the NPC's side. The first is the row's main connection, the rest its chips.
 const connectionsByMember = computed(() => {

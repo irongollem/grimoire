@@ -74,6 +74,11 @@ import { useCampaignStore } from "@/stores/campaign";
 import { useAskPrefillStore } from "@/stores/ui/askPrefill";
 
 const beastArt = vi.hoisted(() => ({ byId: new Map<string, { image_url: string | null }>() }));
+// The Play screen's turn card reads class rows for a character; there are none to read here.
+vi.mock("@/composables/useRowsByIds", async (orig) => ({
+  ...(await orig<typeof import("@/composables/useRowsByIds")>()),
+  useRowsByIds: (await import("@/test/classRowsByIds")).classRowsByIds(() => []),
+}));
 vi.mock("@/composables/monsters/useMonstersByIds", () => ({
   useMonstersByIds: () => ({ data: { value: beastArt.byId } }),
 }));

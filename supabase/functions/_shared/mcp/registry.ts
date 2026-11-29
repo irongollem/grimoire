@@ -16,6 +16,7 @@
 //     any object it likes. `get_image` reads art; writing it stays in the UI.
 
 import { structureStatBlock, type ProseStatBlockFields } from "../../../../src/rules/statBlock/structureStatBlock.ts";
+import { classLabel, type ClassLabelRow } from "../../../../src/lib/party/classLabel.ts";
 import { monsterStatBlockProblem } from "./statBlockShape.ts";
 import { NPC_MEMORY_KINDS, SECRET_ENTITY_TYPES } from "../npcMemories.ts";
 
@@ -96,6 +97,14 @@ export interface EntityDef {
   searchFields: string[];
   /** Extra lightweight columns to include in list/search rows. */
   extraListColumns?: string[];
+  /**
+   * Related rows read along with every row of this type (PostgREST embed syntax, e.g.
+   * `classes:character_classes!fk(class_name,levels)`), for what the table does not hold itself. They ride in `list`,
+   * `search`, `get`, `create` and `update` results under the embed's alias. A character's classes are such rows.
+   */
+  readEmbed?: string;
+  /** A list/search snippet worked out from the row (with its embed) when no one column says it; wins over `summaryField`. */
+  summaryFrom?: (row: Record<string, unknown>) => string | null;
   /**
    * How the table's `campaign_id` behaves, which decides how a `campaign_id`
    * argument filters `list`/`search`:
@@ -1026,23 +1035,24 @@ export const ENTITY_REGISTRY: Record<string, EntityDef> = {
     label: "Party Member",
     table: "party_members",
     nameField: "name",
-    summaryField: "class",
+    // A character's class is its `character_classes` rows, which no column of this table holds: they are embedded and the
+    // snippet is worked out from them. `search` does not match on a class name for the same reason.
+    readEmbed: "classes:character_classes!character_classes_party_member_id_fkey(class_name,subclass_name,levels,is_primary,sort_order)",
+    summaryFrom: (row) => classLabel(row.classes as ClassLabelRow[] | null, { subclass: true }) || null,
     searchFields: [
       "name",
       "player_name",
-      "class",
       "notes",
       "personality_traits",
       "ideals",
       "bonds",
       "flaws",
     ],
-    extraListColumns: ["class", "level"],
+    extraListColumns: ["level"],
     campaignScope: "owned",
     imageFields: { portrait: "portrait_url" },
-    // A class is a `character_classes` row pinned to a definition, not a column.
-    // `party_members.class`/`subclass` are a database-maintained mirror of the
-    // primary class row, so writing them does nothing; the step creates the row.
+    // A class is a `character_classes` row pinned to a definition, not a column;
+    // the step creates the row.
     createStep: "character_class",
     refusedFields: {
       create: {
@@ -1238,10 +1248,16 @@ export function describeCreatableFields(): string {
 }
 
 /** Lightweight column list for list/search rows (keeps heavy JSONB out). */
+/** The select that reads a whole row of this type: every column, plus its `readEmbed`. */
+export function fullColumns(def: EntityDef): string {
+  return def.readEmbed ? `*,${def.readEmbed}` : "*";
+}
+
 export function listColumns(def: EntityDef): string {
   const cols = new Set<string>(["id", def.nameField]);
   if (def.summaryField) cols.add(def.summaryField);
   for (const c of def.extraListColumns ?? []) cols.add(c);
+  if (def.readEmbed) cols.add(def.readEmbed);
   // Every exposed table carries campaign_id — on a "shared" one a null value is
   // itself the answer to "which campaign is this in?", so it is always listed.
   cols.add("campaign_id");

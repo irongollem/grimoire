@@ -11,7 +11,7 @@ import { assembleRoster, loadRoster, type RosterEncounter, type RosterRows } fro
 
 const member = (id: string, over: Partial<PartyMember> = {}): PartyMember =>
   ({
-    id, campaign_id: "c1", name: id, ruleset: "2014", class: "Fighter", subclass: null, current_hp: 10, max_hp: 10, temp_hp: 0, conditions: [], curses: [],
+    id, campaign_id: "c1", name: id, ruleset: "2014", current_hp: 10, max_hp: 10, temp_hp: 0, conditions: [], curses: [],
     death_save_successes: 0, death_save_failures: 0, str: 10, dex: 14, con: 12, int: 10, wis: 10, cha: 10, portrait_url: null, portrait_focal_point: null,
     wildshape_state: null, species_id: null, subrace: null, initiative_bonus: 0, proficiency_bonus: 2, ac_formula: null, class_choices: null, sort_order: 0,
     ai_speaks: false, ...over,
@@ -109,12 +109,25 @@ describe("assembleRoster: the numbers a combatant carries", () => {
   });
 
   // Bug: Jack of All Trades not read from the class rows: initiative is an ability check, so a 2014 Bard at proficiency 4 adds half of it, 2.
+  // #1284: AC read the primary class only, so a Fighter 3 / Barbarian 2 lost Unarmored Defense (10 + Dex + Con).
+  it("gives a character the Unarmored Defense of a class that is not their primary", () => {
+    const r = assembleRoster(rows({
+      party: [{ ...member("nessa"), dex: 14, con: 16 }, { ...member("tam"), dex: 14, con: 16 }],
+      classRows: [
+        { party_member_id: "nessa", class_name: "Fighter", subclass_name: null, capabilities: [], levels: 3 },
+        { party_member_id: "nessa", class_name: "Barbarian", subclass_name: null, capabilities: [], levels: 2 },
+        { party_member_id: "tam", class_name: "Fighter", subclass_name: null, capabilities: [], levels: 5 },
+      ],
+    }), null);
+    expect(r.combatants.filter((c) => c.party_member_id).map((c) => c.ac)).toEqual(["15", "12"]);
+  });
+
   it("adds Jack of All Trades to a Bard's initiative, and only to the Bard", () => {
     const r = assembleRoster(rows({
       party: [member("nessa", { proficiency_bonus: 4 }), member("tam", { proficiency_bonus: 4 })],
       classRows: [
-        { party_member_id: "nessa", capabilities: ["jack_of_all_trades"], levels: 2 },
-        { party_member_id: "tam", capabilities: [], levels: 5 },
+        { party_member_id: "nessa", class_name: "Bard", subclass_name: null, capabilities: ["jack_of_all_trades"], levels: 2 },
+        { party_member_id: "tam", class_name: "Fighter", subclass_name: null, capabilities: [], levels: 5 },
       ],
     }), null);
     expect(r.combatants.filter((c) => c.party_member_id).map((c) => c.initiative_extra)).toEqual([2, 0]);

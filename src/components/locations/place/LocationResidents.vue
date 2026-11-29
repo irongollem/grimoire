@@ -107,9 +107,9 @@
         {{ m.name }}
       </RouterLink>
       <span
-        v-if="m.class"
+        v-if="classLabels.labelOf(m.id)"
         class="text-caption-sm text-muted-foreground italic"
-        >{{ m.class }}</span
+        >{{ classLabels.labelOf(m.id) }}</span
       >
       <!-- A follower has nothing to clear — they're here only because the
            party is. Only an explicit override gets the "rejoin" control. -->
@@ -158,6 +158,7 @@ import { IconChevronRight } from '@/lib/icons';
 import EntityCombobox from '@/components/common/controls/EntityCombobox.vue';
 import AppButton from '@/components/common/controls/AppButton.vue';
 import { useParty, useUpdatePartyMember } from '@/composables/party/useParty';
+import { useMemberClassLabels } from '@/composables/party/useCharacterClasses';
 import { useNpcsByLocations } from '@/composables/npcs/useNpcs';
 import { useEncountersByLocation } from '@/composables/encounters/useEncounters';
 import { useCampaignStore } from '@/stores/campaign';
@@ -207,6 +208,8 @@ function hasOverrideHere(m: PartyMember): boolean {
 const membersHere = computed(() =>
   (allPartyMembers.value ?? []).filter((m) => memberEffectiveLocationId(m) === locationId),
 );
+
+const classLabels = useMemberClassLabels(() => membersHere.value);
 
 const availableMembers = computed(() =>
   (allPartyMembers.value ?? []).filter((m) => memberEffectiveLocationId(m) !== locationId),

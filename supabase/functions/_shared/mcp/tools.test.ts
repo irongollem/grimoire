@@ -555,6 +555,31 @@ describe("soundboard", () => {
   });
 });
 
+describe("list: a character's class comes from its class rows", () => {
+  // #1284: the snippet read the `class` column (the primary class only). It is the embedded `character_classes` rows now.
+  it("reads the rows with the characters and summarises every class", async () => {
+    let selected = "";
+    const rows = [
+      { id: "m1", name: "Ayla", level: 7, campaign_id: CAMPAIGN, updated_at: "", classes: [
+        { class_name: "Wizard", subclass_name: null, levels: 3, is_primary: false, sort_order: 1 },
+        { class_name: "Fighter", subclass_name: "Champion", levels: 4, is_primary: true, sort_order: 0 },
+      ] },
+      { id: "m2", name: "Bo", level: 2, campaign_id: CAMPAIGN, updated_at: "", classes: [] },
+    ];
+    const q = {
+      select: (cols: string) => ((selected = cols), q),
+      order: () => q,
+      limit: () => q,
+      overrideTypes: () => Promise.resolve({ data: rows, error: null }),
+    };
+    const supabase = { from: () => q };
+    const out = await callTool({ userId: "dm-1", email: undefined, supabase } as unknown as Ctx, "list", { type: "party_member" }) as { items: { summary: string | null }[] };
+    expect(selected).toContain("character_classes");
+    expect(selected).not.toMatch(/(^|,)class(,|$)/);
+    expect(out.items.map((i) => i.summary)).toEqual(["Fighter 4 / Wizard 3", null]);
+  });
+});
+
 describe("search", () => {
   /** A query builder that records what each table was asked, and finds nothing. */
   function searchCtx() {

@@ -17,6 +17,7 @@ import type { Location } from "@/types/location.types";
 import type { Npc } from "@/types/npc.types";
 import type { Note } from "@/types/notes.types";
 import type { PartyMember } from "@/types/party.types";
+import type { CharacterClass } from "@/types/multiclass.types";
 import type { Quest, QuestObjective } from "@/types/quest.types";
 import type { CampaignSession } from "@/types/session.types";
 import { downloadBlob } from "@/lib/downloadBlob";
@@ -37,8 +38,16 @@ async function fetchCampaignRows(campaignId: string) {
     if (result.error) throw result.error;
   }
   if (!campaign.data) throw new Error("Campaign not found");
+  // A character's class lives only in its class rows; the hint is mandatory (see useCharacterClasses, #728).
+  const classRows = await supabase
+    .from("character_classes")
+    .select("*, party_members!character_classes_party_member_id_fkey!inner(campaign_id)")
+    .eq("party_members.campaign_id", campaignId)
+    .order("sort_order", { ascending: true });
+  if (classRows.error) throw classRows.error;
   return {
     campaignName: campaign.data.name,
+    classRows: (classRows.data ?? []) as CharacterClass[],
     npcs: npcs.data as Npc[],
     locations: locations.data as Location[],
     factions: factions.data as Faction[],
@@ -72,7 +81,7 @@ async function fetchMonsterNames(ids: string[]): Promise<Record<string, string>>
 }
 
 async function buildVault(campaignId: string): Promise<{ campaignName: string; files: Record<string, string> }> {
-  const { campaignName, npcs, locations, factions, quests, partyMembers, notes, sessions } = await fetchCampaignRows(campaignId);
+  const { campaignName, classRows, npcs, locations, factions, quests, partyMembers, notes, sessions } = await fetchCampaignRows(campaignId);
 
   // quest_objectives has no campaign_id of its own — scoped through the
   // quests just fetched, same as `useCampaignBackup.ts`'s qByIds.
@@ -97,6 +106,7 @@ async function buildVault(campaignId: string): Promise<{ campaignName: string; f
     quests,
     questObjectives,
     partyMembers,
+    classRows,
     notes,
     sessions,
     monsterNames,

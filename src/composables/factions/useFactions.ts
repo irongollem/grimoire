@@ -212,12 +212,12 @@ export function usePlayerFactionPartyMembers(factionId: Ref<string>, enabled: Re
     queryFn: async ({ queryKey: [, fid] }) => {
       const { data, error } = await supabase
         .from("faction_party_members")
-        .select("*, party_member:party_members(id, name, class, species_id, level, portrait_url, portrait_focal_point, ruleset, campaign_id)")
+        .select("*, party_member:party_members(id, name, species_id, level, portrait_url, portrait_focal_point, ruleset, campaign_id)")
         .eq("faction_id", fid)
         .order("created_at", { ascending: true });
       if (error) throw error;
       return data as (FactionPartyMember & {
-        party_member: Pick<PartyMember, "id" | "name" | "class" | "species_id" | "level" | "portrait_url" | "portrait_focal_point" | "ruleset" | "campaign_id">;
+        party_member: Pick<PartyMember, "id" | "name" | "species_id" | "level" | "portrait_url" | "portrait_focal_point" | "ruleset" | "campaign_id">;
       })[];
     },
     enabled: computed(() => !!factionId.value && enabled.value),
@@ -368,7 +368,7 @@ export function useRemoveFactionNpc() {
 // ── Faction Party Members ──────────────────────────────────────────────────────
 
 export interface FactionPartyMemberWithMember extends FactionPartyMember {
-  party_member: Pick<PartyMember, "id" | "name" | "class" | "species_id" | "level" | "portrait_url" | "portrait_focal_point" | "ruleset" | "campaign_id">;
+  party_member: Pick<PartyMember, "id" | "name" | "species_id" | "level" | "portrait_url" | "portrait_focal_point" | "ruleset" | "campaign_id">;
 }
 
 export function useFactionPartyMembers(factionId: MaybeRefOrGetter<string | null>) {
@@ -378,7 +378,7 @@ export function useFactionPartyMembers(factionId: MaybeRefOrGetter<string | null
       if (id === null) throw new Error("No faction to read the roster of");
       const { data, error } = await supabase
         .from("faction_party_members")
-        .select("*, party_member:party_members(id, name, class, species_id, level, portrait_url, portrait_focal_point, ruleset, campaign_id)")
+        .select("*, party_member:party_members(id, name, species_id, level, portrait_url, portrait_focal_point, ruleset, campaign_id)")
         .eq("faction_id", id)
         .order("created_at", { ascending: true });
       if (error) throw error;

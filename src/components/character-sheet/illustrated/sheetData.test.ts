@@ -20,8 +20,6 @@ function member(overrides: Partial<PartyMember> = {}): PartyMember {
     ruleset: "2014",
     name: "Elowen Ashvale",
     player_name: "Jamie",
-    class: "Wizard",
-    subclass: "Evocation",
     level: 5,
     subrace: "High Elf",
     species_id: null,
@@ -245,9 +243,9 @@ describe("toFront — spell DC/attack", () => {
     expect(front.spell).toBeNull();
   });
 
-  it("reads the ability from the pinned definition, not the mirror class text", () => {
-    // The mirror says Wizard, the pinned (custom) class casts off Charisma.
-    const m = member({ class: "Wizard", cha: 16, int: 8, proficiency_bonus: 3 });
+  it("reads the ability from the pinned definition, not the class name", () => {
+    // The pinned (custom) class casts off Charisma.
+    const m = member({ cha: 16, int: 8, proficiency_bonus: 3 });
     const front = toFront(m, [], input(classRow("homebrew", 5, { is_primary: true, class_definition_kind: "custom" })), null, null, 12);
     expect(front.spell?.ability).toBe("CHA");
     expect(front.spell?.dc).toBe("14"); // 8 + 3 + 3
@@ -270,8 +268,27 @@ describe("toFront — spell DC/attack", () => {
     expect(toFront(member(), [], rows, null, null, 12).spell?.ability).toBe("INT");
   });
 
-  it("is null for a classless character, whatever the mirror text says", () => {
-    expect(toFront(member({ class: "Wizard" }), [], input(), null, null, 12).spell).toBeNull();
+  it("is null for a classless character", () => {
+    expect(toFront(member(), [], input(), null, null, 12).spell).toBeNull();
+  });
+});
+
+describe("toFront — the class line under the name", () => {
+  it("prints a single class with its subclass and level", () => {
+    const rows = input(classRow("wizard", 5, { is_primary: true, class_name: "Wizard", subclass_name: "Evocation" }));
+    expect(toFront(member(), [], rows, null, null, 12).sub).toBe("Wizard (Evocation) 5 · High Elf");
+  });
+
+  it("prints every class of a multiclass character, not only the primary (#1284)", () => {
+    const rows = input(
+      classRow("fighter", 4, { is_primary: true, class_name: "Fighter" }),
+      classRow("wizard", 3, { sort_order: 1, class_name: "Wizard" }),
+    );
+    expect(toFront(member(), [], rows, null, null, 12).sub).toBe("Fighter 4 / Wizard 3 · High Elf");
+  });
+
+  it("prints no class for a classless character", () => {
+    expect(toFront(member(), [], input(), null, null, 12).sub).toBe("High Elf");
   });
 });
 
@@ -303,7 +320,7 @@ describe("toFront — hit dice (print-first: die type + level total; remaining i
   });
 
   it("prints no hit die for a classless character", () => {
-    expect(toFront(member({ class: null }), [], input(), null, null, 12).hitdice).toBeNull();
+    expect(toFront(member(), [], input(), null, null, 12).hitdice).toBeNull();
   });
 });
 

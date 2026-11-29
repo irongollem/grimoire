@@ -109,6 +109,8 @@ import RichTextEditor from "@/components/common/richtext/RichTextEditor.vue";
 import { fieldVariants } from "@/components/common/controls/fieldVariants";
 import MemorialCard from "@/components/memorials/MemorialCard.vue";
 import { useActiveParty } from "@/composables/party/useActiveParty";
+import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
+import { classLabel } from "@/lib/party/classLabel";
 import { useCampaignMemorials, useEditMemorialAccount, useSetCharacterDown } from "@/composables/memorials/useMemorials";
 import { useSpeciesNames } from "@/composables/rules/useSpecies";
 import { useToast } from "@/composables/useToast";
@@ -154,6 +156,9 @@ const editAccount = useEditMemorialAccount();
 const { data: activeParty } = useActiveParty();
 const { data: memorials } = useCampaignMemorials();
 const speciesNameOf = useSpeciesNames(() => (props.member ? [props.member] : []));
+// The card's class is what the server will record: built from the class rows, primary first.
+const { data: classRows } = useCharacterClasses(computed(() => props.member?.id));
+const classText = computed(() => classLabel(classRows.value));
 
 const edit = computed(() => props.mode === "edit");
 const kind = computed<MemorialKind>(() => (props.mode === "edit" ? (props.memorial?.kind ?? "fallen") : props.mode));
@@ -303,7 +308,7 @@ const draft = computed<CharacterMemorial>(() => {
     portrait_url: member ? member.portrait_url : null,
     portrait_focal_point: member && member.portrait_focal_point ? member.portrait_focal_point : null,
     species_name: member ? speciesNameOf(member) : null,
-    class_name: member ? member.class : null,
+    class_name: classText.value || null,
     level: member ? member.level : null,
     campaign_name: campaign.activeCampaign ? campaign.activeCampaign.name : "",
     created_at: now,
