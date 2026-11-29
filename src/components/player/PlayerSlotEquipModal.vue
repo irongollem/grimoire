@@ -33,8 +33,11 @@
           @click="emit('equip', item)"
         />
       </div>
-      <p v-else class="text-caption text-muted-foreground italic">
+      <p v-else-if="slotItem" class="text-caption text-muted-foreground italic">
         No items available to equip here.
+      </p>
+      <p v-else class="text-caption text-muted-foreground" data-testid="slot-explanation">
+        {{ emptyExplanation }}
       </p>
     </div>
   </AppModal>
@@ -45,6 +48,7 @@ import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppModal from "@/components/common/overlays/AppModal.vue";
 import ModalHeader from "@/components/common/overlays/ModalHeader.vue";
+import { WORN_SLOTS, WORN_SLOT_EXAMPLES, WORN_SLOT_LABELS, type WornSlot } from "@/lib/inventory/wornSlot";
 import type { PartyInventoryItem, InventorySlot } from "@/types/inventory.types";
 
 const { slot, slotItem, candidates } = defineProps<{
@@ -58,6 +62,10 @@ const emit = defineEmits<{
   unequip: [];
   close: [];
 }>();
+
+function isWornSlot(s: InventorySlot): s is WornSlot {
+  return (WORN_SLOTS as readonly string[]).includes(s);
+}
 
 const SLOT_LABELS: Record<InventorySlot, string> = {
   head: "Head",
@@ -75,5 +83,16 @@ const SLOT_LABELS: Record<InventorySlot, string> = {
 };
 
 const slotLabel = computed(() => (slot ? SLOT_LABELS[slot] : ""));
+
+/** Shown when the slot is empty and nothing in the pack fits: what goes here, and who can fix a miss. */
+const emptyExplanation = computed(() => {
+  if (!slot) return "";
+  if (slot === "body") return "Nothing in your pack fits here. Armor goes on the body.";
+  if (slot === "ring") return "Nothing in your pack fits here. Rings go here.";
+  if (isWornSlot(slot)) {
+    return `Nothing in your pack fits here. ${WORN_SLOT_EXAMPLES[slot]} ${slot === "clothes" ? "are worn as clothes" : `go on the ${WORN_SLOT_LABELS[slot].toLowerCase()}`}. If an item belongs here and is not offered, your DM can set where it is worn on the item itself.`;
+  }
+  return "Nothing in your pack to put here.";
+});
 </script>
 

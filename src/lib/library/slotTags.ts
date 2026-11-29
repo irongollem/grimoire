@@ -10,26 +10,15 @@
  * exactly one doll slot. Rings and body armour are already covered by their
  * item_type and are not tagged here.
  *
- * `slotTagPatterns()` is the one list both this module and the SQL that tags
+ * The word list lives in `src/lib/inventory/wornSlot.ts` (`NAME_TERMS`), beside the
+ * rule the doll reads. `slotTagPatterns()` is the one list both this module and the SQL that tags
  * rows already in the database are built from.
  */
-import type { InventorySlot } from "@/types/inventory.types";
+import { NAME_TERMS, type WornSlot } from "@/lib/inventory/wornSlot";
 
-export type WornSlotTag = Extract<
-  InventorySlot,
-  "neck" | "shoulders" | "feet" | "hands" | "waist" | "head" | "clothes"
->;
+export type WornSlotTag = WornSlot;
 
-/** Whole words (or word starts via an explicit plural), matched case-insensitively. */
-const SLOT_TERMS: Record<WornSlotTag, readonly string[]> = {
-  neck: ["amulets?", "necklaces?", "periapts?", "medallions?", "pendants?", "talismans?", "scarabs?", "brooch(?:es)?"],
-  shoulders: ["cloaks?", "capes?", "mantles?", "wings of flying"],
-  feet: ["boots", "slippers?"],
-  hands: ["gloves", "gauntlets", "bracers"],
-  waist: ["belts?", "girdles?"],
-  head: ["helms?", "hats?", "circlets?", "headbands?", "crowns?", "diadems?", "goggles", "eyes of", "lenses"],
-  clothes: ["robes?", "vestments?", "clothes"],
-} as const;
+const SLOT_TERMS: Record<WornSlotTag, readonly string[]> = NAME_TERMS;
 
 /** Only these kinds of item are worn by name; a "Belt Pouch" weapon or a "Boots" potion label never is. */
 const WORN_BY_NAME_TYPES: ReadonlySet<string> = new Set(["wondrous_item", "gear"]);

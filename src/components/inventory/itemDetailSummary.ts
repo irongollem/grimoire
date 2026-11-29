@@ -1,5 +1,6 @@
 import { ITEM_RARITY_LABELS, ITEM_TYPE_LABELS, MAGIC_ONLY_ITEM_TYPES } from "@/types/item.types";
 import type { Item, ItemType } from "@/types/item.types";
+import { WORN_SLOTS } from "@/lib/inventory/wornSlot";
 import type { InventorySlot } from "@/types/inventory.types";
 
 /**
@@ -52,9 +53,6 @@ const OTHER_SLOT_TYPES: ReadonlySet<ItemType> = new Set<ItemType>([
   "wondrous_item", "staff", "rod", "wand", "tool", "gear",
 ]);
 
-/** Slots that only accept an item when `fitsTagSlot` (candidatesForSlot) says it belongs there. */
-const TAG_SLOTS = ["clothes", "neck", "hands", "feet", "head", "shoulders", "waist"] as const satisfies readonly InventorySlot[];
-
 /**
  * Where this item can be equipped, in the order to offer them. Armor goes on the
  * body, a shield in the off hand, a weapon in either hand, a ring on the ring slot;
@@ -75,7 +73,7 @@ export function equipSlotOptions(
     case "weapon": slots = ["main_hand", "off_hand"]; break;
     case "ring": slots = ["ring"]; break;
     default: {
-      slots = TAG_SLOTS.filter((s) => fitsTagSlot(s));
+      slots = WORN_SLOTS.filter((s) => fitsTagSlot(s));
       if (slots.length === 0 && OTHER_SLOT_TYPES.has(item.item_type)) slots = ["other"];
     }
   }
