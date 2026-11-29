@@ -291,7 +291,7 @@ import {
   useSetMemberRole,
 } from "@/composables/campaign/useCampaignMembers";
 import { useParty, useDeletePartyMember } from "@/composables/party/useParty";
-import { useMemberClassLabels } from "@/composables/party/useCharacterClasses";
+import { useMemberClassLabels } from "@/composables/party/useMemberClassLabels";
 import { useCharacterCaretakers, useEndHandOver } from "@/composables/party/useCharacterCaretakers";
 import { FALLEN_DELETE_REASON, hasMemorialInEffect, useCampaignMemorials } from "@/composables/memorials/useMemorials";
 import { useDetachCharacter } from "@/composables/party/useCharacterPool";

@@ -1,5 +1,6 @@
 import { mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
 import EncounterPartyRoster from "./EncounterPartyRoster.vue";
 import type { PartyMember } from "@/types/party.types";
 
@@ -9,6 +10,10 @@ const mocks = vi.hoisted(() => ({ classes: [] as unknown[] }));
 vi.mock("@/composables/useRowsByIds", async (orig) => ({
   ...(await orig<object>()),
   useRowsByIds: (await import("@/test/classRowsByIds")).classRowsByIds(() => mocks.classes as never[]),
+}));
+vi.mock("@/composables/party/useCharacterClasses", async (orig) => ({
+  ...(await orig<object>()),
+  useAllCampaignCharacterClasses: (await import("@/test/classRowsByIds")).campaignClassRows(() => mocks.classes as never[]),
 }));
 vi.mock("@/composables/rules/useSpecies", () => ({ useSpeciesNames: () => () => null }));
 
@@ -32,6 +37,7 @@ function mountRoster(party: PartyMember[]) {
 
 describe("EncounterPartyRoster", () => {
   beforeEach(() => {
+    setActivePinia(createPinia());
     mocks.classes = [];
   });
 

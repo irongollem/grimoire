@@ -1,7 +1,7 @@
 import { computed, type ComputedRef } from "vue";
 import { useNpcs, useSharedNpcs } from "@/composables/npcs/useNpcs";
 import { useParty } from "@/composables/party/useParty";
-import { useMemberClassLabels } from "@/composables/party/useCharacterClasses";
+import { useMemberClassLabels } from "@/composables/party/useMemberClassLabels";
 import { useKinLinks } from "@/composables/kinship/useKinLinks";
 import { usePlayerVisibleKin, usePreviewMemberId } from "@/composables/kinship/usePlayerKin";
 import { useCampaignStore } from "@/stores/campaign";

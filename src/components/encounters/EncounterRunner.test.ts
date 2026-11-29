@@ -79,6 +79,10 @@ vi.mock("@/composables/useRowsByIds", async (orig) => ({
   ...(await orig<typeof import("@/composables/useRowsByIds")>()),
   useRowsByIds: (await import("@/test/classRowsByIds")).classRowsByIds(() => []),
 }));
+vi.mock("@/composables/party/useCharacterClasses", async (orig) => ({
+  ...(await orig<object>()),
+  useAllCampaignCharacterClasses: (await import("@/test/classRowsByIds")).campaignClassRows(() => []),
+}));
 vi.mock("@/composables/monsters/useMonstersByIds", () => ({
   useMonstersByIds: () => ({ data: { value: beastArt.byId } }),
 }));

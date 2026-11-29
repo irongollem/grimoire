@@ -158,7 +158,7 @@ import { IconChevronRight } from '@/lib/icons';
 import EntityCombobox from '@/components/common/controls/EntityCombobox.vue';
 import AppButton from '@/components/common/controls/AppButton.vue';
 import { useParty, useUpdatePartyMember } from '@/composables/party/useParty';
-import { useMemberClassLabels } from '@/composables/party/useCharacterClasses';
+import { useMemberClassLabels } from '@/composables/party/useMemberClassLabels';
 import { useNpcsByLocations } from '@/composables/npcs/useNpcs';
 import { useEncountersByLocation } from '@/composables/encounters/useEncounters';
 import { useCampaignStore } from '@/stores/campaign';

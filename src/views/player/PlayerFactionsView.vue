@@ -191,7 +191,7 @@ import { ref, computed } from "vue";
 import { getNpcDisplayName } from "@/lib/npcDisplay";
 import { IconClose, IconShield } from '@/lib/icons';
 import { useSpeciesNames } from "@/composables/rules/useSpecies";
-import { useMemberClassLabels } from "@/composables/party/useCharacterClasses";
+import { useMemberClassLabels } from "@/composables/party/useMemberClassLabels";
 import { usePlayerVisibleFactions, usePartyMemberFactions, usePlayerFactionNpcs, usePlayerFactionPartyMembers } from "@/composables/factions/useFactions";
 import { useSharedLocations } from "@/composables/locations/useLocations";
 import { useSharedNpcs } from "@/composables/npcs/useNpcs";

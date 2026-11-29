@@ -172,7 +172,7 @@ import TabBar from "@/components/common/controls/TabBar.vue";
 import ManualHelpLink from "@/components/common/ManualHelpLink.vue";
 import type { TabItem } from "@/components/common/controls/TabBar.vue";
 import { useParty } from "@/composables/party/useParty";
-import { useMemberClassLabels } from "@/composables/party/useCharacterClasses";
+import { useMemberClassLabels } from "@/composables/party/useMemberClassLabels";
 import { useSpeciesByIds } from "@/composables/rules/useSpecies";
 import { useToast } from "@/composables/useToast";
 import { useFetchNpc, useNpcs } from "@/composables/npcs/useNpcs";

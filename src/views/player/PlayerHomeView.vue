@@ -112,7 +112,7 @@ import CharacterPoolCard from "@/components/player/CharacterPoolCard.vue";
 import CampaignLensNotice from "@/components/campaign/CampaignLensNotice.vue";
 import { useCharacterPool } from "@/composables/party/useCharacterPool";
 import { pendingCountByCharacter, useCharactersContentReviews } from "@/composables/party/useCharacterContentReviews";
-import { useMemberClassLabels } from "@/composables/party/useCharacterClasses";
+import { useMemberClassLabels } from "@/composables/party/useMemberClassLabels";
 import { usePlayerCampaigns } from "@/composables/campaign/useCampaigns";
 import { useCampaignStore } from "@/stores/campaign";
 import { useAuthStore } from "@/stores/auth";

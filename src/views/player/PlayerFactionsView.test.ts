@@ -41,6 +41,10 @@ vi.mock("@/composables/useRowsByIds", async (orig) => ({
   ...(await orig<typeof import("@/composables/useRowsByIds")>()),
   useRowsByIds: (await import("@/test/classRowsByIds")).classRowsByIds(() => mocks.classes.value as never[]),
 }));
+vi.mock("@/composables/party/useCharacterClasses", async (orig) => ({
+  ...(await orig<object>()),
+  useAllCampaignCharacterClasses: (await import("@/test/classRowsByIds")).campaignClassRows(() => mocks.classes.value as never[]),
+}));
 vi.mock("@/composables/locations/useLocations", () => ({
   useSharedLocations: () => ({ data: ref([{ id: "loc-1", name: "Thornkeep" }]) }),
 }));

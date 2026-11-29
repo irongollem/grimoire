@@ -2,7 +2,6 @@ import { computed, toValue, type MaybeRefOrGetter, type Ref } from "vue";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { normaliseIds, useRowsByIds } from "@/composables/useRowsByIds";
 import { supabase } from "@/lib/supabase";
-import { classLabel, classLevel } from "@/lib/party/classLabel";
 import { useCampaignStore } from "@/stores/campaign";
 import type {
   CharacterClass,
@@ -125,21 +124,6 @@ export function useClassRowsByMember(memberIds: MaybeRefOrGetter<readonly (strin
     idLists: () => [ids.value],
     fetch: ([wanted]) => fetchClassesForMembers(wanted ?? []),
   });
-}
-
-/**
- * What a roster row prints for a character's class and level, from its class
- * rows alone. `labelOf` is "" while loading and for a classless character:
- * `party_members.class` is a mirror being dropped and is never consulted.
- */
-export function useMemberClassLabels(members: MaybeRefOrGetter<readonly { id: string; level: number }[]>) {
-  const { data: rowsByMember } = useClassRowsByMember(() => toValue(members).map((m) => m.id));
-  return {
-    labelOf: (memberId: string, opts?: { subclass?: boolean }): string =>
-      classLabel(rowsByMember.value.get(memberId), opts),
-    levelOf: (member: { id: string; level: number }): number =>
-      classLevel(rowsByMember.value.get(member.id), member.level),
-  };
 }
 
 /** Static PHB prereq table. Cached indefinitely — migrations change it. */

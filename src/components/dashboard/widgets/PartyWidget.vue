@@ -105,7 +105,7 @@ import { useCampaignJackOfAllTrades } from "@/composables/party/useJackOfAllTrad
 import { useAwarenessRolls, useUseAwarenessRolls } from "@/composables/party/useAwarenessRolls";
 import { describeAc } from "@/rules/armorClass";
 import { useSpeciesNames } from "@/composables/rules/useSpecies";
-import { useMemberClassLabels } from "@/composables/party/useCharacterClasses";
+import { useMemberClassLabels } from "@/composables/party/useMemberClassLabels";
 import { useCampaignMembers } from "@/composables/campaign/useCampaignMembers";
 import { useCampaignPresence } from "@/composables/campaign/useCampaignPresence";
 import { useAuthStore } from "@/stores/auth";

@@ -51,7 +51,7 @@ vi.mock("@/composables/party/useCharacterPool", () => ({
   }),
 }));
 const classLabels: Record<string, string> = {};
-vi.mock("@/composables/party/useCharacterClasses", () => ({
+vi.mock("@/composables/party/useMemberClassLabels", () => ({
   useMemberClassLabels: () => ({ labelOf: (id: string) => classLabels[id] ?? "" }),
 }));
 vi.mock("@/lib/ageGateSession", () => ({ wasAnsweredUnder16: () => false }));

@@ -30,6 +30,10 @@ vi.mock("@/composables/useRowsByIds", async (orig) => ({
   ...(await orig<typeof import("@/composables/useRowsByIds")>()),
   useRowsByIds: (await import("@/test/classRowsByIds")).classRowsByIds(() => mocks.classes),
 }));
+vi.mock("@/composables/party/useCharacterClasses", async (orig) => ({
+  ...(await orig<object>()),
+  useAllCampaignCharacterClasses: (await import("@/test/classRowsByIds")).campaignClassRows(() => mocks.classes),
+}));
 vi.mock("@/composables/memorials/useMemorials", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/composables/memorials/useMemorials")>()),
   useCampaignMemorials: () => ({ data: { value: [] } }),

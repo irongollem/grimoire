@@ -262,7 +262,7 @@ import { postgrestMessage } from "@/composables/campaign/chatSendErrors";
 import { supabase } from "@/lib/supabase";
 import { reportHandledError } from "@/lib/observability/sentry";
 import { useCharacterPool } from "@/composables/party/useCharacterPool";
-import { useMemberClassLabels } from "@/composables/party/useCharacterClasses";
+import { useMemberClassLabels } from "@/composables/party/useMemberClassLabels";
 import { useModeSwitch } from "@/composables/useModeSwitch";
 import { useToast } from "@/composables/useToast";
 import { benchedMessage, useBenchedAfterAttach } from "@/composables/party/useBenchedAfterAttach";

@@ -21,3 +21,15 @@ export function classRowsByIds(rows: () => readonly Partial<CharacterClass>[]) {
     isLoading: computed(() => false),
   });
 }
+
+/**
+ * Stands in for `useAllCampaignCharacterClasses` (the campaign-wide read that `useMemberClassLabels` uses for a
+ * member of the active campaign), answering with the same fixture rows as `classRowsByIds`, so a test states its
+ * class rows once. Use as `vi.mock("@/composables/party/useCharacterClasses", async (orig) => ({ ...(await orig<object>()), useAllCampaignCharacterClasses: (await import("@/test/classRowsByIds")).campaignClassRows(() => mocks.classes) }))`.
+ */
+export function campaignClassRows(rows: () => readonly Partial<CharacterClass>[]) {
+  return () => ({
+    data: computed(() => rows()),
+    isLoading: computed(() => false),
+  });
+}

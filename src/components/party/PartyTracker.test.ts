@@ -1,6 +1,7 @@
 import { mount } from "@vue/test-utils";
 import { ref } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
 import PartyTracker from "./PartyTracker.vue";
 import type { PartyMember } from "@/types/party.types";
 
@@ -65,6 +66,10 @@ vi.mock("@/composables/useRowsByIds", async (orig) => ({
   ...(await orig<object>()),
   useRowsByIds: (await import("@/test/classRowsByIds")).classRowsByIds(() => mocks.classes as never[]),
 }));
+vi.mock("@/composables/party/useCharacterClasses", async (orig) => ({
+  ...(await orig<object>()),
+  useAllCampaignCharacterClasses: (await import("@/test/classRowsByIds")).campaignClassRows(() => mocks.classes as never[]),
+}));
 vi.mock("@/composables/monsters/useMonstersByIds", () => ({ useMonstersByIds: () => ({ data: { value: mocks.monsters } }) }));
 vi.mock("@/composables/npcs/useNpcs", () => ({ useNpcs: () => ({ data: { value: mocks.npcs } }) }));
 vi.mock("@/composables/rules/useOptionalRules", () => ({ useIsRuleEnabled: () => ({ value: false }) }));
@@ -81,6 +86,7 @@ const globalStubs = {
 
 describe("PartyTracker", () => {
   beforeEach(() => {
+    setActivePinia(createPinia());
     mocks.partyData = undefined;
     mocks.partyIsError = false;
     mocks.companions = [];

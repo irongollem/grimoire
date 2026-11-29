@@ -58,7 +58,7 @@ import { useConnections } from "@/composables/connections/useConnections";
 import { useNpcReveal } from "@/composables/npcs/useNpcReveal";
 import { useNpcReveals } from "@/composables/npcs/useNpcReveals";
 import { useParty } from "@/composables/party/useParty";
-import { useMemberClassLabels } from "@/composables/party/useCharacterClasses";
+import { useMemberClassLabels } from "@/composables/party/useMemberClassLabels";
 import { NPC_PLAYER_FIELDS } from "@/lib/npcDisplay";
 import type { Connection } from "@/types/connections.types";
 import type { NpcListRow } from "@/types/npc.types";

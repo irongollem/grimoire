@@ -112,7 +112,7 @@ import {
 } from "@/composables/factions/useFactions";
 import { useParty } from "@/composables/party/useParty";
 import { useSpeciesNames } from "@/composables/rules/useSpecies";
-import { useMemberClassLabels } from "@/composables/party/useCharacterClasses";
+import { useMemberClassLabels } from "@/composables/party/useMemberClassLabels";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
 import FactionMemberRow from "@/components/factions/FactionMemberRow.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";

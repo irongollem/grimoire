@@ -240,7 +240,7 @@ import { RouterLink, useRouter } from 'vue-router';
 import { storeToRefs } from 'pinia';
 import { IconAdd, IconDM } from '@/lib/icons';
 import { useMyCharacters, useSetActiveCharacter, useParty, useOfferedCharacters, useAssumeCharacter } from '@/composables/party/useParty';
-import { useMemberClassLabels } from '@/composables/party/useCharacterClasses';
+import { useMemberClassLabels } from '@/composables/party/useMemberClassLabels';
 import { usePlayableCharacters } from '@/composables/party/usePlayableCharacters';
 import { useDetachCharacter, useCloneCharacter } from '@/composables/party/useCharacterPool';
 import { useConfirm } from '@/composables/useConfirm';

@@ -64,7 +64,7 @@ vi.mock("@/composables/party/useArmorClass", () => ({
 // Jack of All Trades reads the campaign-wide rows through the same module.
 vi.mock("@/composables/party/useCharacterClasses", async (orig) => ({
   ...(await orig<object>()),
-  useAllCampaignCharacterClasses: () => ({ data: { value: [] } }),
+  useAllCampaignCharacterClasses: (await import("@/test/classRowsByIds")).campaignClassRows(() => mocks.classes as never[]),
 }));
 // The real labels run over these class rows; only the cached read is replaced.
 vi.mock("@/composables/useRowsByIds", async (orig) => ({

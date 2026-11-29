@@ -107,7 +107,7 @@
 
 <script setup lang="ts">
 import { useSpeciesNames } from '@/composables/rules/useSpecies';
-import { useMemberClassLabels } from '@/composables/party/useCharacterClasses';
+import { useMemberClassLabels } from '@/composables/party/useMemberClassLabels';
 import type { PartyMember } from '@/types/party.types';
 import { COMPANION_TYPE_LABELS } from '@/types/companion.types';
 import type { Companion } from '@/types/companion.types';

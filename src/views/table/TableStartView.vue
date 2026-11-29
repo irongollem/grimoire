@@ -113,7 +113,7 @@ import SoloAiOff from "@/components/table/solo/SoloAiOff.vue";
 import SoloSittingSettings from "@/components/table/solo/SoloSittingSettings.vue";
 import { useAllLocations } from "@/composables/locations/useLocations";
 import { useActiveParty } from "@/composables/party/useActiveParty";
-import { useMemberClassLabels } from "@/composables/party/useCharacterClasses";
+import { useMemberClassLabels } from "@/composables/party/useMemberClassLabels";
 import { useQuests } from "@/composables/quests/useQuests";
 import { useTableSessions } from "@/composables/table/useTableSessions";
 import { useForgetSitting } from "@/composables/table/useForgetSitting";

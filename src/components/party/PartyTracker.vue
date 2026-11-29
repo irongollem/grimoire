@@ -120,7 +120,7 @@ import { useCampaignMembers } from "@/composables/campaign/useCampaignMembers";
 import { useSpeaker } from "@/composables/party/useSpeaker";
 import { useDmAllSharedJournalEntries } from "@/composables/notes/usePlayerJournal";
 import type { PlayerJournalEntry } from "@/composables/notes/usePlayerJournal";
-import { useMemberClassLabels } from "@/composables/party/useCharacterClasses";
+import { useMemberClassLabels } from "@/composables/party/useMemberClassLabels";
 import { useMonstersByIds } from "@/composables/monsters/useMonstersByIds";
 import { useNpcs } from "@/composables/npcs/useNpcs";
 import SkeletonBlock from "@/components/common/feedback/SkeletonBlock.vue";

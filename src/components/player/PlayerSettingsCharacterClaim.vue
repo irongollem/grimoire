@@ -62,7 +62,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import { IconCheck, IconUser } from "@/lib/icons";
 import { useAuthStore } from "@/stores/auth";
 import { useParty } from "@/composables/party/useParty";
-import { useMemberClassLabels } from "@/composables/party/useCharacterClasses";
+import { useMemberClassLabels } from "@/composables/party/useMemberClassLabels";
 import { useCampaignMembers } from "@/composables/campaign/useCampaignMembers";
 import { supabase } from "@/lib/supabase";
 

@@ -257,7 +257,7 @@ import { useLocationSubtreeIds } from "@/composables/locations/useLocationSubtre
 import { useLootPlacements } from "@/composables/quests/useQuestFlow";
 import { useNpc, useNpcsByLocations } from "@/composables/npcs/useNpcs";
 import { useParty } from "@/composables/party/useParty";
-import { useMemberClassLabels } from "@/composables/party/useCharacterClasses";
+import { useMemberClassLabels } from "@/composables/party/useMemberClassLabels";
 import { useCampaignStore } from "@/stores/campaign";
 import { IconChevronRight } from "@/lib/icons";
 import { isInteriorType, isSiteType, spaceHeading } from "@/lib/locations/tiers";

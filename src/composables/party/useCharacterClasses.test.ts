@@ -2,6 +2,7 @@ import { defineComponent, h, ref } from "vue";
 import { mount, flushPromises } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
+import { createPinia, setActivePinia } from "pinia";
 
 const { fake } = await vi.hoisted(async () => {
   const { createSupabaseFake } = await import("@/test/supabaseFake");
@@ -9,7 +10,9 @@ const { fake } = await vi.hoisted(async () => {
 });
 vi.mock("@/lib/supabase", () => ({ supabase: fake.client, getCurrentUser: () => ({ id: "user-1" }) }));
 
-import { useClassRowsByMember, useMemberClassLabels } from "@/composables/party/useCharacterClasses";
+import { useClassRowsByMember } from "@/composables/party/useCharacterClasses";
+import { useMemberClassLabels } from "@/composables/party/useMemberClassLabels";
+import { useCampaignStore } from "@/stores/campaign";
 
 function run<T>(setup: () => T): T {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -26,6 +29,7 @@ function classRow(over: Record<string, unknown>) {
 }
 
 beforeEach(() => {
+  setActivePinia(createPinia());
   fake.reset();
   fake.seed("character_classes", [
     classRow({ id: "1", party_member_id: "m1", class_name: "Fighter", levels: 4 }),
@@ -113,5 +117,30 @@ describe("useMemberClassLabels", () => {
     members.value = [...members.value, { id: "m1", level: 1 }];
     await flushPromises();
     expect(labelOf("m1")).toBe("Fighter 4 / Wizard 3");
+  });
+
+  it("reads a member of the active campaign from the campaign-wide rows and asks for no ids; a member of another campaign is read by id (#1291)", async () => {
+    useCampaignStore().activeCampaignId = "camp-1";
+    const members = [
+      { id: "m1", level: 1, campaign_id: "camp-1" },
+      { id: "m2", level: 1, campaign_id: "camp-2" },
+    ];
+    const { labelOf } = run(() => useMemberClassLabels(members));
+    await flushPromises();
+    const selects = fake.calls.filter((c) => c.op === "select");
+    const byId = selects.filter((c) => c.filters.some((f) => f.op === "in"));
+    const campaignWide = selects.filter((c) => c.filters.some((f) => f.column === "party_members.campaign_id"));
+    expect(campaignWide).toHaveLength(1);
+    expect(byId).toHaveLength(1);
+    // Only the member from elsewhere was asked for by id: the active campaign's member rides the campaign-wide read.
+    expect(byId[0]?.filters.find((f) => f.op === "in")?.value).toEqual(["m2"]);
+    expect(labelOf("m2")).toBe("Rogue");
+  });
+
+  it("sends no by-id request when every member belongs to the active campaign", async () => {
+    useCampaignStore().activeCampaignId = "camp-1";
+    run(() => useMemberClassLabels([{ id: "m1", level: 1, campaign_id: "camp-1" }]));
+    await flushPromises();
+    expect(fake.calls.filter((c) => c.op === "select" && c.filters.some((f) => f.op === "in"))).toEqual([]);
   });
 });

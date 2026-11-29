@@ -1,6 +1,7 @@
 import { mount } from "@vue/test-utils";
 import { ref } from "vue";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
 import FactionPartyMembersSection from "./FactionPartyMembersSection.vue";
 
 const mocks = vi.hoisted(() => ({ classes: [] as unknown[], members: [] as unknown[] }));
@@ -9,6 +10,10 @@ const mocks = vi.hoisted(() => ({ classes: [] as unknown[], members: [] as unkno
 vi.mock("@/composables/useRowsByIds", async (orig) => ({
   ...(await orig<object>()),
   useRowsByIds: (await import("@/test/classRowsByIds")).classRowsByIds(() => mocks.classes as never[]),
+}));
+vi.mock("@/composables/party/useCharacterClasses", async (orig) => ({
+  ...(await orig<object>()),
+  useAllCampaignCharacterClasses: (await import("@/test/classRowsByIds")).campaignClassRows(() => mocks.classes as never[]),
 }));
 vi.mock("@/composables/rules/useSpecies", () => ({ useSpeciesNames: () => () => null }));
 vi.mock("@/composables/factions/useFactions", () => ({
@@ -35,6 +40,7 @@ const stubs = { FactionMemberRow: { template: '<div><slot name="subtitle" /></di
 
 describe("FactionPartyMembersSection", () => {
   beforeEach(() => {
+    setActivePinia(createPinia());
     mocks.classes = [];
     mocks.members = [];
   });
