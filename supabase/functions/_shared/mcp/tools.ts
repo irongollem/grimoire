@@ -431,6 +431,7 @@ export function listTools(): ToolDef[] {
         "Create a new piece of the DM's content and return the created record. Provide `type` and a `fields` object. " +
         "The owner is set automatically — never pass user_id/id. Free-tier limits apply (some types are capped). " +
         "Images are never writable here; upload art in the app. " +
+        "A new party_member is made classless at level 1 with no class, as in the app: the player picks the class in the app. " +
         "Omitting `campaign_id` on item/monster/spell/trap/rule files the row in the DM's general catalogue, visible from every campaign — " +
         "which is usually what you want when transcribing source material. " +
         "Writable fields per type (`*`=required, `[]`=string array, `[uuid]`=id array, `#`=number, `?`=boolean, `(a|b)`=enum, `{…}`=JSON shape):\n" +
@@ -978,65 +979,6 @@ interface CreateStep {
   ): Promise<{ columns: Record<string, unknown>; after(row: EntityRow): Promise<void> }>;
 }
 
-interface ClassCandidate {
-  id: string;
-  class_name: string;
-}
-
-function sameName(a: string, b: string): boolean {
-  return a.trim().toLowerCase() === b.trim().toLowerCase();
-}
-
-/**
- * Resolve a class name to the definition a `character_classes` row must pin:
- * the official class of the character's edition first, else a custom class the
- * database will admit for this character: one scoped to the character's own
- * campaign, or a campaign-less one of the caller's. A class scoped to ANOTHER
- * campaign is never admissible, even when the caller made it. The campaign's
- * own class wins over a general one of the same name.
- * Matching is done here over the (small) lists rather than through a PostgREST
- * filter, so the name never has to be escaped into a filter string.
- */
-export async function resolveClassDefinition(
-  ctx: ToolContext,
-  ruleset: string,
-  className: string,
-  campaignId: string | null,
-): Promise<{ id: string; kind: "system" | "custom"; name: string }> {
-  const system = await ctx.supabase
-    .from("system_classes")
-    .select("id, class_name")
-    .eq("ruleset", ruleset);
-  if (system.error) throw new Error(system.error.message);
-  const officials = (system.data ?? []) as ClassCandidate[];
-  const official = officials.find((c) => sameName(c.class_name, className));
-  if (official) return { id: official.id, kind: "system", name: official.class_name };
-
-  const custom = await ctx.supabase
-    .from("custom_classes")
-    .select("id, class_name, ruleset, user_id, campaign_id");
-  if (custom.error) throw new Error(custom.error.message);
-  const matches = ((custom.data ?? []) as (ClassCandidate & {
-    ruleset: string | null;
-    user_id: string;
-    campaign_id: string | null;
-  })[]).filter((c) =>
-    sameName(c.class_name, className) &&
-    // A null ruleset means the class is not tied to an edition.
-    (c.ruleset === null || c.ruleset === ruleset)
-  );
-  const own =
-    matches.find((c) => campaignId !== null && c.campaign_id === campaignId) ??
-    matches.find((c) => c.campaign_id === null && c.user_id === ctx.userId);
-  if (own) return { id: own.id, kind: "custom", name: own.class_name };
-
-  throw new Error(
-    `No ${ruleset} class named "${className}". Official ${ruleset} classes: ${
-      officials.map((c) => c.class_name).sort().join(", ")
-    }. A class the table made itself must exist in the app first.`,
-  );
-}
-
 const CREATE_STEPS: Record<CreateStepName, CreateStep> = {
   // A memory left without a session belongs to the one running now, if any.
   // The table has no stamp trigger, because there a null is the DM's own
@@ -1064,38 +1006,12 @@ const CREATE_STEPS: Record<CreateStepName, CreateStep> = {
       return { columns, after: () => Promise.resolve() };
     },
   },
-  // A character's class is a `character_classes` row, not a column, so "class"
-  // on create means "give the character this class": one primary row, pinned to
-  // a definition, holding the given level. Without it the character would come
-  // out classless while the caller believes it has a class. The level is never
-  // written to the member (it is derived): with a class the row holds it, without
-  // one the member holds it as `unspent_levels`.
-  character_class: {
-    async prepare(ctx, fields) {
-      const { class: className, level, ...rest } = fields;
-      const given = typeof level === "number" ? level : 1;
-      if (className === undefined || className === "") {
-        return { columns: { ...rest, unspent_levels: given }, after: () => Promise.resolve() };
-      }
-      const columns: Record<string, unknown> = { ...rest, unspent_levels: 0 };
-      const campaignId = typeof columns.campaign_id === "string" ? columns.campaign_id : null;
-      const def = await resolveClassDefinition(ctx, String(columns.ruleset), String(className), campaignId);
-      return {
-        columns,
-        async after(row) {
-          const { error } = await ctx.supabase.from("character_classes").insert({
-            party_member_id: row.id,
-            class_name: def.name,
-            class_definition_id: def.id,
-            class_definition_kind: def.kind,
-            levels: given,
-            is_primary: true,
-            sort_order: 0,
-            hit_dice_used: 0,
-          });
-          if (error) throw new Error(error.message);
-        },
-      };
+  // The MCP makes the character the web makes: a classless level 1, its one level held unspent. The class is
+  // taken in the app through the level-up wizard, which records everything a first class gives; a class row
+  // written here would be a character the level-up record knows nothing about.
+  classless_character: {
+    prepare(_ctx, fields) {
+      return Promise.resolve({ columns: { ...fields, unspent_levels: 1 }, after: () => Promise.resolve() });
     },
   },
 };
@@ -1124,7 +1040,7 @@ async function create(ctx: ToolContext, args: Record<string, unknown>) {
       }
       throw e;
     }
-    // The step wrote related rows (a character's class), so return what is stored, with them, not what was inserted.
+    // The step changed what is written (a memory's session, a character's held level), so return what is stored, not what was sent.
     const fresh = await ctx.supabase.from(def.table).select(fullColumns(def)).eq("id", data.id).single();
     if (fresh.error) throw await writeError(ctx, fresh.error, def);
     // Columns are chosen at runtime, so PostgREST infers no row shape (see `EntityRow`).

@@ -14,6 +14,8 @@ export interface ConfirmOptions {
   member: PartyMember;
   targetLevel?: number;
   backRoute?: string;
+  /** Called instead of navigating once the level is applied (character creation takes its first class here). */
+  onDone?: () => void | Promise<void>;
 
   // Derived state
   /** The spent ordinal after this pass (levels spent on classes, plus one). */
@@ -71,7 +73,7 @@ export function useLevelUpConfirm(opts: ConfirmOptions) {
   async function confirm() {
     error.value = "";
     const {
-      member, targetLevel, backRoute,
+      member, targetLevel, backRoute, onDone,
       nextLevel, characterLevelAfter, newProfBonus, hpGain, newHitDiceCount,
       postLevelupSpellSlots, needsSubclassChoice, picks, classResources,
       isAddingNewClass,
@@ -152,7 +154,9 @@ export function useLevelUpConfirm(opts: ConfirmOptions) {
 
       // Multi-level loop or done. The parent route refetches the (now updated)
       // member and re-mounts the wizard for the next level.
-      if (targetLevel && characterLevelAfter.value < targetLevel) {
+      if (onDone) {
+        await onDone();
+      } else if (targetLevel && characterLevelAfter.value < targetLevel) {
         // Preserve memberId across the loop — without it the next hop falls back
         // to auth.linkedPartyMemberId and a DM's XP catch-up jumps to the wrong
         // (or no) character after level 1.

@@ -8,16 +8,13 @@ import { useCampaignStore } from "@/stores/campaign";
 import { useParty, useCreatePartyMember, useUpdatePartyMember } from "@/composables/party/useParty";
 import { useCharacterPool } from "@/composables/party/useCharacterPool";
 import { benchedMessage, useBenchedAfterAttach } from "@/composables/party/useBenchedAfterAttach";
-import { useAddCharacterClass, useCharacterClasses } from "@/composables/party/useCharacterClasses";
-import { levelsSpent, orderedClasses } from "@/lib/party/classLabel";
+import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
+import { classLabel, levelsSpent, orderedClasses } from "@/lib/party/classLabel";
 import { useCampaignMembers } from "@/composables/campaign/useCampaignMembers";
 import { useAttachCharacter } from "@/composables/party/useCharacterPool";
 import { useCampaignSystemClasses, useCampaignCustomClasses } from "@/composables/rules/useCustomClasses";
 import { useAllCustomSubclasses } from "@/composables/rules/useCustomSubclasses";
 import { useCampaignSpecies } from "@/composables/rules/useSpecies";
-import { useCampaignCustomSubclasses } from "@/composables/rules/useCustomSubclasses";
-import { subclassChoiceDue } from "@/levelup/subclassChoice";
-import { subclassVariantOptions } from "@/levelup/subclassSpells";
 import { useBackgrounds } from "@/composables/rules/useBackgrounds";
 import { useRuleset } from "@/composables/rules/useRuleset";
 import { useCharacterCreationEdition } from "@/composables/party/useCharacterCreationEdition";
@@ -34,17 +31,15 @@ import { useToast } from "@/composables/useToast";
 import { reportHandledError } from "@/lib/observability/sentry";
 import { abilityBonusesForChoice, unresolvedOriginFeatMessage } from "@/rules/backgroundAsi";
 import { useAllFeatures } from "@/composables/rules/useFeatures";
-import { characterSpellInserts, levelOneWrites, scoresAfterBonuses, unspentLevelsAtCreation } from "@/composables/party/creationLevelOne";
-import { useCreationLevelOne } from "@/composables/party/useCreationLevelOne";
+import { classlessStart, scoresAfterBonuses } from "@/composables/party/creationScores";
 import { jackOfAllTrades, passiveScore, skillCheckBonus, type JackOfAllTrades, type JackOfAllTradesClassRow, type SkillCheckSource } from "@/rules/skillCheck";
 import type { RulesetKey } from "@/types/ruleset.types";
 import {
-  ABILITY_STATS, POINT_BUY_COSTS, POINT_BUY_TOTAL,
+  ABILITY_STATS, POINT_BUY_COSTS, POINT_BUY_TOTAL, WIZARD_STEPS,
   type CharacterFormState, type AbilityKey, type AsiMode, type ScoreMode,
-  saveKeysFromNames,
 } from "@/rules/characterCreation";
 import {
-  useCharacterEquipmentSeeding, buildStartingEquipmentPlan, replayStartingGrants, StartingEquipmentError,
+  useCharacterEquipmentSeeding, buildStartingEquipmentPlan, recordStartingGrants, replayStartingGrants, StartingEquipmentError,
 } from "@/composables/party/useCharacterEquipmentSeeding";
 import { useCharacterBackgroundSelection } from "@/composables/party/useCharacterBackgroundSelection";
 
@@ -111,26 +106,6 @@ export function swapSpeciesLanguages(
   const dropped = new Set(from ? effectiveLanguages(from.species, from.subrace) : []);
   const added = to ? effectiveLanguages(to, "") : [];
   return [...new Set([...languages.filter((lang) => !dropped.has(lang)), ...added])];
-}
-
-/**
- * The subclasses a new character may choose at level 1: the class's universal
- * ones, and the homebrew of the table it will land at. A character made onto a
- * table is built from everything that table offers, its own Arcana Domain
- * included, even though the class row is written while the character is still
- * in the pool; the database admits a table's homebrew to anyone who sits there
- * (migration 20261006112320). Another table's rows, and every table's rows for
- * a character landing nowhere, are left out. Exported for testing.
- */
-export function creationSubclassOptions(
-  rows: readonly { id: string; class_name: string; subclass_name: string; campaign_id: string | null }[],
-  className: string,
-  landingCampaignId: string | null,
-): { id: string; name: string }[] {
-  return rows
-    .filter((sc) => sc.class_name === className
-      && (sc.campaign_id === null || (landingCampaignId !== null && sc.campaign_id === landingCampaignId)))
-    .map((sc) => ({ id: sc.id, name: sc.subclass_name }));
 }
 
 // ── Editing a saved character ─────────────────────────────────────────────────
@@ -214,21 +189,12 @@ export type CreateDestination =
 
 /**
  * Jack of All Trades for the form's scores. Editing reads the member's class
- * rows (null while they load: none until they land). Creating has no rows yet,
- * so the chosen class at the chosen level stands in as one; no class or no
- * edition chosen yet is none too.
+ * rows (null while they load: none until they land). A new character has no
+ * class yet, so none.
  */
-export function formJackOfAllTrades(input: {
-  existing: { ruleset: RulesetKey; rows: readonly JackOfAllTradesClassRow[] | null } | null;
-  chosen: JackOfAllTradesClassRow | null;
-  chosenRuleset: RulesetKey | null;
-}): JackOfAllTrades {
-  if (input.existing) {
-    if (!input.existing.rows) return "none";
-    return jackOfAllTrades(input.existing.rows, input.existing.ruleset);
-  }
-  if (!input.chosen || !input.chosenRuleset) return "none";
-  return jackOfAllTrades([input.chosen], input.chosenRuleset);
+export function formJackOfAllTrades(existing: { ruleset: RulesetKey; rows: readonly JackOfAllTradesClassRow[] | null } | null): JackOfAllTrades {
+  if (!existing || !existing.rows) return "none";
+  return jackOfAllTrades(existing.rows, existing.ruleset);
 }
 
 /** Where a finished create lands. A benched character goes where its notice is. */
@@ -311,19 +277,20 @@ export function useCharacterCreationForm() {
   const subraceOptions    = computed(() => selectedSpecies.value?.subraces?.map(sr => sr.name) ?? []);
 
   // `all` resolves the classes a character already has (a class the campaign has
-  // since disabled still defines its rows); the gated lists are for pickers.
-  const { data: systemClasses, all: allSystemClasses } = useCampaignSystemClasses();
-  const { data: customClasses, all: allCustomClasses } = useCampaignCustomClasses();
-  const { data: memberClassRows } = useCharacterClasses(editMemberId);
+  // since disabled still defines its rows). A new character has none: its class
+  // is taken through the level-up wizard once it is saved.
+  const { all: allSystemClasses } = useCampaignSystemClasses();
+  const { all: allCustomClasses } = useCampaignCustomClasses();
   const { data: allSubclasses } = useAllCustomSubclasses();
 
-  const mergedClasses = computed(() => [
-    ...systemClasses.value.map(c => ({ ...c, definition_kind: "system" as const, choice_key: `system:${c.id}` })),
-    ...customClasses.value.map(c => ({ ...c, definition_kind: "custom" as const, choice_key: `custom:${c.id}` })),
-  ].sort((a, b) => a.class_name.localeCompare(b.class_name)
-    || a.definition_kind.localeCompare(b.definition_kind)
-    || a.id.localeCompare(b.id)));
-  const selectedClassKey = ref("");
+  /** The new character once it is saved (at the end of Background), a classless level 1 until a class is taken. */
+  const savedMember = ref<PartyMember | null>(null);
+  const { data: memberClassRows } = useCharacterClasses(
+    computed(() => (isEditMode.value ? editMemberId.value : savedMember.value?.id ?? null)),
+  );
+  /** What a new character is, read from its class row once it has one. Equipment follows it. */
+  const savedClassName = computed(() => orderedClasses(memberClassRows.value ?? [])[0]?.class_name ?? "");
+  const savedClassLabel = computed(() => classLabel(memberClassRows.value, { subclass: true }));
 
   // ── ASI mode (new chars only) ─────────────────────────────────────────────────
   const asiMode   = ref<AsiMode>("bonus");
@@ -337,9 +304,7 @@ export function useCharacterCreationForm() {
     customAsi[key] = next;
   }
 
-  // ── Selected class / subrace (for HP / spell-slot / ASI derivation) ─────────
-  const selectedClass   = computed(() => mergedClasses.value.find(c => c.choice_key === selectedClassKey.value)
-    ?? mergedClasses.value.find(c => c.class_name === f.class) ?? null);
+  // ── Selected subrace (for speed / ASI derivation) ─────────────────────────────
   const selectedBg      = computed(() => (allBackgrounds.value ?? []).find(b => b.id === f.background_id) ?? null);
   const selectedSubrace = computed(() =>
     (f.subrace && selectedSpecies.value?.subraces)
@@ -348,39 +313,11 @@ export function useCharacterCreationForm() {
   );
 
   // Derived stats (preview in Done step; applied on save for new chars)
-  const derivedHp       = computed(() => {
-    const cls = selectedClass.value;
-    return cls ? Math.max(1, cls.hit_die + mod(f.con)) : null;
-  });
   const derivedAc       = computed(() => 10 + mod(f.dex));
   const derivedSpeed    = computed(() =>
     (selectedSpecies.value ? effectiveSpeed(selectedSpecies.value, f.subrace)?.walk : undefined) ?? DEFAULT_WALK_SPEED);
   const derivedInitiative = computed(() => mod(f.dex));
 
-  // ── Subclass at creation (#973) ───────────────────────────────────────────────
-  // A character starts at level 1, and some classes choose their subclass there
-  // (2014 Cleric, Sorcerer, Warlock). The question is due by the same rule the
-  // level-up wizard uses, and is answered from the same options.
-  const STARTING_LEVEL = 1;
-  const { data: campaignSubclasses } = useCampaignCustomSubclasses();
-  const subclassId = ref("");
-  const subclassLevel = computed(() => selectedClass.value?.subclass_level ?? null);
-  // Creating only: an edit never writes a class row (a subclass is changed where
-  // the character levels), so it neither asks nor blocks.
-  const subclassDueAtStart = computed(() =>
-    !isEditMode.value && !!selectedClass.value && subclassChoiceDue(null, STARTING_LEVEL, subclassLevel.value));
-  const subclassOptions = computed(() =>
-    creationSubclassOptions(campaignSubclasses.value, f.class, landingCampaign.value?.id ?? null));
-  // The option the picked subclass's grants depend on (Circle of the Land's terrain),
-  // asked in the same step: the server grants the spells from the class row.
-  const subclassVariant = ref("");
-  const pickedSubclass = computed(() =>
-    subclassDueAtStart.value ? (campaignSubclasses.value ?? []).find((sc) => sc.id === subclassId.value) ?? null : null);
-  const subclassVariantChoices = computed(() => subclassVariantOptions(pickedSubclass.value));
-  watch(subclassId, () => { subclassVariant.value = ""; });
-  const blockedBySubclassChoice = computed(() =>
-    subclassDueAtStart.value && subclassOptions.value.length > 0
-    && (!subclassId.value || (subclassVariantChoices.value.length > 0 && !subclassVariant.value)));
   // Whether the loadout will wait: the character is not going to a table that
   // takes its edition. Mirrors the attach decision in save().
   const startingEquipmentDeferred = computed(() => {
@@ -391,15 +328,8 @@ export function useCharacterCreationForm() {
     const ruleset = chosenRuleset.value;
     return !!table && !!ruleset && !isRulesetAdmissible({ ruleset }, table);
   });
-  function clearSubclass() {
-    subclassId.value = "";
-    subclassVariant.value = "";
-    f.subclass = "";
-  }
-
   const { mutateAsync: create }               = useCreatePartyMember();
   const { mutateAsync: update }               = useUpdatePartyMember();
-  const { mutateAsync: addCharacterClass }    = useAddCharacterClass();
   const { mutateAsync: attachCharacter } = useAttachCharacter();
 
   // A memberId query param means either "DM managing a campaign member" (the
@@ -506,7 +436,7 @@ export function useCharacterCreationForm() {
   const {
     importBackgroundEquipment,
     classEquipmentChoice, importClassEquipment, classEquipmentPack,
-  } = useCharacterEquipmentSeeding(f);
+  } = useCharacterEquipmentSeeding(() => (isEditMode.value ? f.class : savedClassName.value));
 
   const { data: allFeatures } = useAllFeatures();
   const {
@@ -538,27 +468,17 @@ export function useCharacterCreationForm() {
   // definition too.
   function defaultSlots(): SpellSlotEntry[] {
     const em = existingMember.value;
-    const ruleset = em?.ruleset ?? chosenRuleset.value;
-    if (!ruleset) return [];
-    if (em) {
-      const rows = memberClassRows.value;
-      const system = allSystemClasses.value;
-      const custom = allCustomClasses.value;
-      const subclasses = allSubclasses.value;
-      if (!rows || !system || !custom || !subclasses) return []; // still loading: the watch below seeds once they land
-      return deriveEffectiveSpellSlots({ spell_slots: null }, rows, ruleset, (row) =>
-        (row.class_definition_kind === "custom" ? custom : system).find((c) => c.id === row.class_definition_id),
-        (row) => subclasses.find((s) => s.id === row.subclass_definition_id));
-    }
-    const cls = selectedClass.value;
-    if (!cls) return [];
-    return deriveEffectiveSpellSlots(
-      { spell_slots: null },
-      [{ class_name: cls.class_name, levels: formLevel.value, class_definition_kind: cls.definition_kind }],
-      ruleset,
-      () => cls,
-      () => pickedSubclass.value, // the subclass chosen at creation, if the class asks for one at level 1
-    );
+    // A new character has no class yet; its slots arrive with the class level it takes.
+    if (!em) return [];
+    const ruleset = em.ruleset;
+    const rows = memberClassRows.value;
+    const system = allSystemClasses.value;
+    const custom = allCustomClasses.value;
+    const subclasses = allSubclasses.value;
+    if (!rows || !system || !custom || !subclasses) return []; // still loading: the watch below seeds once they land
+    return deriveEffectiveSpellSlots({ spell_slots: null }, rows, ruleset, (row) =>
+      (row.class_definition_kind === "custom" ? custom : system).find((c) => c.id === row.class_definition_id),
+      (row) => subclasses.find((s) => s.id === row.subclass_definition_id));
   }
 
   function buildSlotMaxes(em: PartyMember | null | undefined = existingMember.value): number[] {
@@ -569,9 +489,6 @@ export function useCharacterCreationForm() {
     return Array.from({ length: 9 }, (_, i) => defaults.find((s) => s.level === i + 1)?.max ?? 0);
   }
   const spellSlotMaxes = reactive<number[]>(buildSlotMaxes());
-  // What the slots were last seeded to, so a later change of class or subclass
-  // re-seeds only slots the player has not typed over.
-  let lastSeededSlots: number[] = [...spellSlotMaxes];
 
   // The scores a new character ends with, worked out once: the Done card, the
   // level-1 choices (a pool scaling with Charisma wants the final score) and the
@@ -586,35 +503,13 @@ export function useCharacterCreationForm() {
       : {},
   }));
 
-  // ── Level 1 choices (#976) ────────────────────────────────────────────────────
-  // The book's level-1 questions (Expertise, Fighting Style, Weapon Mastery, an
-  // order or an invocation) and the origin feat's own, asked by the machinery a
-  // level-up uses. Creating only: an edit has no level 1 to take.
-  const subclassPicked = computed(() => {
-    if (!subclassDueAtStart.value || !subclassId.value) return null;
-    const found = (campaignSubclasses.value ?? []).find((sc) => sc.id === subclassId.value);
-    return found ? { name: found.subclass_name, features: found.features } : null;
-  });
-  const levelOne = useCreationLevelOne({
-    f,
-    selectedClass: computed(() => (isEditMode.value ? null : selectedClass.value)),
-    pickedSubclass: subclassPicked,
-    finalScores,
-    canCastSpells: computed(() => spellSlotMaxes.some((max) => max > 0)),
-  });
-  /** A new character cannot be made until every level-1 choice is answered and the origin feat resolves. */
-  // A background's origin feat resolves only once the feats have loaded; saving
-  // before then would create the character without its origin feat.
+  /** A background's origin feat resolves only once the feats have loaded; saving before then would make the character without it. */
   const originFeatPending = computed(() => originFeat.value !== null && allFeatures.value === undefined);
-  const blockedByLevelOne = computed(() =>
-    !isEditMode.value
-      && (levelOne.isLoading.value || !levelOne.complete.value || originFeatMessage.value !== null || originFeatPending.value));
   let serverDraft: CharacterEditDraft | null = null;
 
   function resetSlotsToDefault() {
     const defaults = defaultSlots();
     Array.from({ length: 9 }, (_, i) => { spellSlotMaxes[i] = defaults.find((s) => s.level === i + 1)?.max ?? 0; });
-    lastSeededSlots = [...spellSlotMaxes];
   }
   // The class rows and their definitions arrive after the form is built, so an
   // edit with no stored slots is seeded when they land, unless the player has
@@ -632,12 +527,6 @@ export function useCharacterCreationForm() {
     },
   );
   watch(() => f.class, () => { if (spellSlotMaxes.every((v) => v === 0)) resetSlotsToDefault(); });
-  // A subclass picked at creation can cast (Eldritch Knight): its slots follow the pick
-  // while the player has not typed maxima of their own.
-  watch(pickedSubclass, () => {
-    if (existingMember.value) return;
-    if (spellSlotMaxes.every((v, i) => v === (lastSeededSlots[i] ?? 0))) resetSlotsToDefault();
-  });
 
   // ── Editing: the form saves itself ────────────────────────────────────────────
   // `serverDraft` is the character as the server last reported it, in the shape
@@ -760,20 +649,6 @@ export function useCharacterCreationForm() {
     f.speed = derivedSpeed.value;
   }
 
-  // ── Class selection ───────────────────────────────────────────────────────────
-
-  function onClassSelect(choiceKey: string) {
-    const cls = mergedClasses.value.find(c => c.choice_key === choiceKey);
-    if (!cls) return;
-    selectedClassKey.value = choiceKey;
-    f.class   = cls.class_name;
-    clearSubclass();
-    if (cls?.saving_throws?.length) {
-      f.saving_throw_proficiencies = saveKeysFromNames(cls.saving_throws);
-    }
-    resetSlotsToDefault();
-  }
-
   // ── Changing the edition ──────────────────────────────────────────────────────
   // The reset for a different edition (see `useCharacterCreationEdition`): it
   // needs the form fields and handlers declared above, hence registered here.
@@ -782,11 +657,6 @@ export function useCharacterCreationForm() {
     if (selectedSpecies.value) f.speed = DEFAULT_WALK_SPEED;
     onSpeciesSelect("");
     onBackgroundSelect("");
-    selectedClassKey.value = "";
-    f.class = "";
-    clearSubclass();
-    f.saving_throw_proficiencies = [];
-    resetSlotsToDefault();
   });
 
   // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -796,13 +666,6 @@ export function useCharacterCreationForm() {
   const profBonus = computed(() => {
     const l = formLevel.value;
     if (l >= 17) return 6; if (l >= 13) return 5; if (l >= 9) return 4; if (l >= 5) return 3; return 2;
-  });
-
-  const suggestedHp = computed(() => {
-    const cls = mergedClasses.value.find(c => c.class_name === f.class);
-    if (!cls) return null;
-    const conMod = mod(f.con);
-    return cls.hit_die + conMod + Math.max(0, (formLevel.value - 1) * (Math.ceil(cls.hit_die / 2) + 1 + conMod));
   });
 
   function setSkillProf(key: keyof typeof f.skill_proficiencies, val: SkillProfLevel) {
@@ -822,11 +685,9 @@ export function useCharacterCreationForm() {
     return (bonus >= 0 ? "+" : "") + bonus;
   }
 
-  const jack = computed(() => formJackOfAllTrades({
-    existing: existingMember.value ? { ruleset: existingMember.value.ruleset, rows: memberClassRows.value ?? null } : null,
-    chosen: selectedClass.value ? { capabilities: selectedClass.value.capabilities, levels: formLevel.value } : null,
-    chosenRuleset: chosenRuleset.value,
-  }));
+  const jack = computed(() => formJackOfAllTrades(
+    existingMember.value ? { ruleset: existingMember.value.ruleset, rows: memberClassRows.value ?? null } : null,
+  ));
 
   // The form scores like a member: same rules module as the sheet and the DM's tracker.
   const skillSource = computed<SkillCheckSource>(() => ({
@@ -839,15 +700,32 @@ export function useCharacterCreationForm() {
   const passiveInvestigation = computed(() => passiveScore(skillSource.value, "investigation", jack.value));
 
   // ── Save ──────────────────────────────────────────────────────────────────────
+  // Creating is two acts. Leaving Background saves the character as a classless level 1: its species,
+  // background and scores, 8 hit points and its one level unspent, which is a valid character on its own.
+  // The class is then taken through the level-up wizard, the same recorder every later level goes through,
+  // and `finish` seats the character at its table with its starting equipment.
 
-  // Creating only: a saved character is edited through `autosave` above.
-  async function save(levelUp = false) {
-    if (isEditMode.value || !f.name.trim() || saving.value) return;
+  /** The class has been taken (through the level-up wizard), so the Class step is not offered again. */
+  const classApplied = ref(false);
+  /** The first step still open: a saved character's earlier steps are done, and a class already taken is not asked twice. */
+  const firstOpenStep = computed(() => {
+    const stepOf = (id: string) => WIZARD_STEPS.findIndex((step) => step.id === id);
+    if (classApplied.value) return stepOf("equipment");
+    return savedMember.value ? stepOf("class") : 0;
+  });
+  const landedCampaignId = ref<string | null>(null);
+  let attachSettled = false;
+  let startingGrantsWritten = false;
+
+  /** Saves the new character, classless, at level 1. Returns whether it is saved. */
+  async function createCharacter(): Promise<boolean> {
+    if (isEditMode.value || saving.value) return false;
+    if (savedMember.value) return true;
+    if (!f.name.trim()) return false;
     saving.value = true;
 
-    // Creating folds racial/background bonuses and derived stats into `f` before
-    // the insert. The form is the Done card's source, so a failed save must put
-    // those fields back, or the retry would add the bonuses a second time.
+    // Creating folds species/background bonuses and derived stats into `f` before the insert. The form is the Done
+    // card's source, so a failed save must put those fields back, or the retry would add the bonuses a second time.
     const preSave = {
       str: f.str, dex: f.dex, con: f.con, int: f.int, wis: f.wis, cha: f.cha,
       proficiency_bonus: f.proficiency_bonus,
@@ -855,97 +733,25 @@ export function useCharacterCreationForm() {
       initiative_bonus: f.initiative_bonus, hit_dice_remaining: f.hit_dice_remaining,
     };
 
-    // ── Level 1 choices, captured before the form is changed below ────────────────
-    // Their answers were computed against the scores the character will have, so
-    // they are read now, while the form still holds the typed ones.
-    const picks = levelOne.resolved.value;
-    const classResources = levelOne.classResources.value;
-    const featureGrants = levelOne.featureGrants.value;
-    const featureSpells = levelOne.featureSpells.value;
-
-    // ── Species ASI (standard = structured bonuses; custom = distributed freely)
-    // and the 2024 background ASI, from the scores worked out once above (an
-    // incomplete background choice grants nothing rather than guessing), then
-    // whatever level 1's own picks raise.
-    const scores = finalScores.value;
-    for (const { key } of ABILITY_STATS) f[key] = scores[key] + (picks.record.abilityIncreases[key] ?? 0);
-
-    // ── Derive all stats from class / species sources — no magic numbers ───
-    f.proficiency_bonus = 2;
-
-    const cls = selectedClass.value;
-    const hp  = cls ? Math.max(1, cls.hit_die + Math.floor((f.con - 10) / 2)) : 8;
-    f.max_hp     = hp;
-    f.current_hp = hp;
-    f.speed      = derivedSpeed.value;
-    // initiative_bonus is the EXTRA on top of the DEX mod (feat/special bonuses,
-    // e.g. Alert), not the total — the DEX mod is added wherever initiative is
-    // shown/rolled. A fresh character has no such extra.
-    f.initiative_bonus  = 0;
-    f.hit_dice_remaining = 1;
-  
-
-    const basePayload = buildCharacterPayload({
-      draft: { form: f, portraitUrl: portraitUrl.value, focalPoint: focalPoint.value, slots: spellSlotMaxes },
-      existingSlots: existingMember.value?.spell_slots,
-      playerNameFallback: auth.membership?.display_name ?? null,
-    });
-
     try {
-      // ── Create flow ───────────────────────────────────────────────────────
       const creatorId = auth.user?.id;
-      // An unowned character is not a degraded success — no list view in the
-      // app returns one (#738). Refuse to create it rather than orphan it.
+      // An unowned character is not a degraded success: no list view in the app returns one (#738).
       if (!creatorId) throw new Error("You must be signed in to create a character.");
-      // The edition step cannot be left without a choice; this is the last
-      // line against a character that has none (the database refuses it too).
+      // The edition step cannot be left without a choice; this is the last line against a character that has none.
       const ruleset = chosenRuleset.value;
       if (!ruleset) throw new Error("Choose an edition before creating the character.");
-      // A class the player picked must resolve to a definition: every class row
-      // is pinned to one, so a name that matches none is an error to show, not
-      // a row without a pin.
-      const pickedClass = f.class ? selectedClass.value : null;
-      if (f.class && !pickedClass) {
-        throw new Error(`${f.class} is not available in this edition. Pick a class again.`);
-      }
-      const chosenSubclass = subclassDueAtStart.value
-        ? subclassOptions.value.find((o) => o.id === subclassId.value) ?? null
-        : null;
-      // The loadout the player picked travels with the character until a table
-      // can receive it: a character resting in the pool has no inventory.
-      const startingEquipment = buildStartingEquipmentPlan({
-        className: f.class,
-        classChoice: classEquipmentChoice.value,
-        importClass: importClassEquipment.value,
-        backgroundText: (allBackgrounds.value ?? []).find((b) => b.id === f.background_id)?.equipment ?? null,
-        importBackground: importBackgroundEquipment.value,
-      });
-      // Level 1's picks land the way a level-up's do: class_choices, skills,
-      // masteries, the resource pools at full, and the history entry the feature
-      // card reads its picks from.
-      // `spellRows` are character_spells rows, written after the class row; the rest are party_members columns.
-      const { spellRows: featureSpellRows, ...levelOneColumns } = levelOneWrites({
-        classChoices: basePayload.class_choices,
-        skills: basePayload.skill_proficiencies,
-        masteries: basePayload.weapon_masteries,
-        tools: basePayload.tool_proficiencies,
-        languages: basePayload.languages,
-        picks,
-        featureGrants,
-        featureSpells,
-        classResources,
-        className: f.class,
-        classDefinitionId: pickedClass?.id ?? null,
-        hpGained: hp,
+
+      const { unspent_levels, ...start } = classlessStart({ scores: finalScores.value, speed: derivedSpeed.value });
+      Object.assign(f, start);
+
+      const basePayload = buildCharacterPayload({
+        draft: { form: f, portraitUrl: portraitUrl.value, focalPoint: focalPoint.value, slots: spellSlotMaxes },
+        existingSlots: null,
+        playerNameFallback: auth.membership?.display_name ?? null,
       });
       const created = await create({
         ...basePayload,
-        ...levelOneColumns,
-        // A character made without a class holds its one level unspent; a class row takes it otherwise.
-        unspent_levels: unspentLevelsAtCreation(pickedClass !== null),
-        class_choices: startingEquipment
-          ? { ...levelOneColumns.class_choices, starting_grants: startingEquipment }
-          : levelOneColumns.class_choices,
+        unspent_levels,
         ruleset,
         ...resolveCharacterPlacement({
           isDmCreate: isDmCreate.value,
@@ -953,106 +759,109 @@ export function useCharacterCreationForm() {
           creatorId,
         }),
       });
-
-      // The shell row now exists but the character isn't usable until its
-      // class/spells/equipment are seeded. If any seeding step fails, roll the
-      // whole thing back so we don't leave an orphaned, broken half-character
-      // (which a retry would then duplicate). party_members delete cascades
-      // character_classes/character_spells and SET-NULLs the campaign_member
-      // link; seeded inventory only SET-NULLs carried_by, so delete it first.
-      // The campaign the character ends up in: a DM roster row is created
-      // there, a seated player's character is brought there, anything else
-      // stays in the pool.
-      let landedCampaignId = created.campaign_id;
-      let attachedNow = false;
-      // The character is made and seated whatever happens to its equipment, so
-      // an equipment failure is reported after the rollback window, never inside it.
-      let equipmentError: unknown = null;
       try {
-        // Every choice the character has is written BEFORE it is attached: the
-        // table reviews them at attach time (#943), and a review that only saw
-        // species and background would seat the character and then flag it.
-
-        // Seed level 1 character_classes row
-        let classRowId: string | null = null;
-        if (pickedClass) {
-          const classRow = await addCharacterClass({
-            party_member_id: created.id,
-            class_name:      f.class,
-            class_definition_id: pickedClass.id,
-            class_definition_kind: pickedClass.definition_kind,
-            // Chosen here when the class picks its subclass at level 1;
-            // otherwise null and the level-up wizard asks at the due level.
-            subclass_name:   chosenSubclass?.name ?? null,
-            subclass_definition_id: chosenSubclass?.id ?? null,
-            subclass_variant: chosenSubclass && subclassVariantChoices.value.length > 0 ? subclassVariant.value : null,
-            levels:          1,
-            is_primary:      true,
-            hit_dice_used:   0,
-            sort_order:      0,
-          });
-          classRowId = classRow.id;
-        }
-
-        // The spells the level's features grant or ask the player to pick.
-        if (featureSpellRows.length > 0) {
-          const { error: spellError } = await supabase
-            .from("character_spells")
-            .insert(characterSpellInserts(created.id, featureSpellRows, classRowId), { defaultToNull: false });
-          if (spellError) throw spellError;
-        }
-
         if (selectedSpecies.value) {
           await applySpeciesSpellGrants(created.id, selectedSpecies.value, 1, f.subrace || null);
         }
-
-        const joinCampaignId = campaignToAttachAfterCreate(landingCampaign.value, isDmCreate.value);
-        if (joinCampaignId) {
-          // A table that does not take this edition leaves the character in
-          // the pool, and so does a bounce on the attach itself (the DM may
-          // have changed the setting since the step was shown). Anything else
-          // failing is a real error and rolls back below.
-          const table = campaign.activeCampaign;
-          let restsInPool = !!table && !isRulesetAdmissible({ ruleset }, table);
-          if (!restsInPool) {
-            try {
-              await attachCharacter({ partyMemberId: created.id, campaignId: joinCampaignId });
-              landedCampaignId = joinCampaignId;
-              attachedNow = true;
-            } catch (attachErr) {
-              if (attachErr instanceof StartingEquipmentError) {
-                landedCampaignId = joinCampaignId;
-                attachedNow = true;
-                equipmentError = attachErr;
-              } else if (parseRulesetBounce(attachErr)) {
-                restsInPool = true;
-              } else {
-                throw attachErr;
-              }
-            }
-          }
-          if (restsInPool) {
-            const tableName = table?.name ?? "That table";
-            const tableEdition = table ? gameSystemEdition(table.game_system) : undefined;
-            const tableRules = table
-              ? `plays ${tableEdition ? `the ${rulesetRules(tableEdition)}` : gameSystemLabel(table.game_system)}`
-              : "does not take this edition";
-            useToast().info(`${f.name.trim()} rests in your pool: ${tableName} ${tableRules}.`);
-          }
-        }
-
       } catch (seedErr) {
-        await supabase.from("party_inventory").delete().eq("carried_by", created.id);
+        // The character is not offered anywhere yet, and a retry would make a second one.
         await supabase.from("party_members").delete().eq("id", created.id);
         throw seedErr;
       }
+      savedMember.value = created;
+      landedCampaignId.value = created.campaign_id;
+      return true;
+    } catch (e) {
+      Object.assign(f, preSave);
+      // Reported too: a toast alone left a player's five refused saves out of Sentry.
+      reportHandledError(e, "createCharacter.save", { ruleset: chosenRuleset.value });
+      const toast = useToast();
+      toast.error(toast.fromError(e, "Couldn't save the character. Please try again."));
+      return false;
+    } finally {
+      saving.value = false;
+    }
+  }
 
-      // A roster character created by a DM is already at its table, so its
-      // starting equipment goes in now. A player's character gets it when it
-      // is attached (above, inside attachCharacter), or later, whenever it
-      // first joins a table; until then the loadout waits on the character.
-      // Outside the rollback: a failed grant puts its marker back and removes
-      // its own rows, and is no reason to delete a character that exists.
+  /** The class was taken through the level-up wizard: read the character back as it is now. */
+  async function classTaken() {
+    classApplied.value = true;
+    const id = savedMember.value?.id;
+    if (!id) return;
+    try {
+      const { data, error } = await supabase.from("party_members").select("*, level").eq("id", id).single();
+      if (error) throw error;
+      savedMember.value = data as PartyMember;
+    } catch (e) {
+      reportHandledError(e, "createCharacter.readBack", { characterId: id });
+      const toast = useToast();
+      toast.error(toast.fromError(e, "Couldn't read the character back."));
+    }
+  }
+
+  /** Done: the starting equipment waits on the character, it is seated at its table, and the player goes on. */
+  async function finish(levelUp = false) {
+    const created = savedMember.value;
+    if (!created || saving.value) return;
+    saving.value = true;
+    try {
+      const ruleset = chosenRuleset.value;
+      if (!ruleset) throw new Error("Choose an edition before creating the character.");
+      // The loadout travels with the character until a table can receive it: a character resting in the pool has
+      // no inventory. It is a creation grant, so it never belongs to a level's record.
+      if (!startingGrantsWritten) {
+        const startingEquipment = buildStartingEquipmentPlan({
+          className: savedClassName.value,
+          classChoice: classEquipmentChoice.value,
+          importClass: importClassEquipment.value,
+          backgroundText: (allBackgrounds.value ?? []).find((b) => b.id === f.background_id)?.equipment ?? null,
+          importBackground: importBackgroundEquipment.value,
+        });
+        if (startingEquipment) await recordStartingGrants(created.id, startingEquipment);
+        startingGrantsWritten = true;
+      }
+
+      // The character is made and seated whatever happens to its equipment, so an equipment failure is reported
+      // after the seating, never as a failure of it.
+      let equipmentError: unknown = null;
+      let attachedNow = false;
+      const joinCampaignId = campaignToAttachAfterCreate(landingCampaign.value, isDmCreate.value);
+      if (joinCampaignId && !attachSettled) {
+        // A table that does not take this edition leaves the character in the pool, and so does a bounce on the
+        // attach itself (the DM may have changed the setting since the step was shown). Anything else failing
+        // is a real error: the character stays as it is and Done can be pressed again.
+        const table = campaign.activeCampaign;
+        let restsInPool = !!table && !isRulesetAdmissible({ ruleset }, table);
+        if (!restsInPool) {
+          try {
+            await attachCharacter({ partyMemberId: created.id, campaignId: joinCampaignId });
+            landedCampaignId.value = joinCampaignId;
+            attachedNow = true;
+          } catch (attachErr) {
+            if (attachErr instanceof StartingEquipmentError) {
+              landedCampaignId.value = joinCampaignId;
+              attachedNow = true;
+              equipmentError = attachErr;
+            } else if (parseRulesetBounce(attachErr)) {
+              restsInPool = true;
+            } else {
+              throw attachErr;
+            }
+          }
+        }
+        attachSettled = true;
+        if (restsInPool) {
+          const tableName = table?.name ?? "That table";
+          const tableEdition = table ? gameSystemEdition(table.game_system) : undefined;
+          const tableRules = table
+            ? `plays ${tableEdition ? `the ${rulesetRules(tableEdition)}` : gameSystemLabel(table.game_system)}`
+            : "does not take this edition";
+          useToast().info(`${f.name.trim()} rests in your pool: ${tableName} ${tableRules}.`);
+        }
+      }
+
+      // A roster character created by a DM is already at its table, so its starting equipment goes in now. A
+      // player's character gets it when it is attached, or later, whenever it first joins a table.
       if (created.campaign_id) {
         try {
           await replayStartingGrants(created.id, created.campaign_id, queryClient);
@@ -1065,9 +874,7 @@ export function useCharacterCreationForm() {
         useToast().error(`${f.name.trim()} is made, but its starting equipment couldn't be added.`);
       }
 
-      // The review ran inside the attach: a character the table did not approve
-      // is seated but benched. Reading how many choices wait happens outside the
-      // rollback above, since a failed read is no reason to delete a made character.
+      // The review ran inside the attach: a character the table did not approve is seated but benched.
       let benchedChoices = 0;
       if (attachedNow) {
         try {
@@ -1079,32 +886,20 @@ export function useCharacterCreationForm() {
       }
 
       await auth.refreshMembership();
-      // Campaign-less first: a DM create with no campaign selected lands in
-      // the pool, not on a roster, so /party would be an empty list view
-      // (#738). Ordering this after the isDmCreate branch is what sent the
-      // character somewhere it could never appear.
-      if (!landedCampaignId) {
-        // Standalone create (#729/#730): no campaign to land in — the character
-        // pool is the list view / success feedback, same as any other create.
-        void queryClient.invalidateQueries({ queryKey: ["character-pool"] });
-      }
+      // Campaign-less first: a DM create with no campaign selected lands in the pool, not on a roster (#738).
+      void queryClient.invalidateQueries({ queryKey: ["character-pool"] });
       if (benchedChoices > 0) {
         useToast().info(benchedMessage(f.name.trim(), campaign.activeCampaign?.name ?? null, benchedChoices));
       }
       finished.value = true;
       void router.push(createDestination({
-        landedCampaignId, isDmCreate: isDmCreate.value, levelUp, benched: benchedChoices > 0, characterId: created.id,
+        landedCampaignId: landedCampaignId.value, isDmCreate: isDmCreate.value, levelUp,
+        benched: benchedChoices > 0, characterId: created.id,
       }));
-    
     } catch (e) {
-      Object.assign(f, preSave);
-      // Surface the failure (incl. a rolled-back partial creation) to the user
-      // instead of letting it become an unhandled rejection from the @click.
-      // Reported too: a toast alone left a player's five refused saves (a
-      // trigger that turned away every official subclass) out of Sentry.
-      reportHandledError(e, "createCharacter.save", { ruleset: chosenRuleset.value, className: f.class || null });
+      reportHandledError(e, "createCharacter.finish", { ruleset: chosenRuleset.value });
       const toast = useToast();
-      toast.error(toast.fromError(e, "Couldn't save the character. Please try again."));
+      toast.error(toast.fromError(e, "Couldn't finish the character. Please try again."));
     } finally {
       saving.value = false;
     }
@@ -1122,19 +917,17 @@ export function useCharacterCreationForm() {
     portraitUrl, focalPoint, spellSlotMaxes,
     importBackgroundEquipment,
     classEquipmentChoice, importClassEquipment, classEquipmentPack, startingEquipmentDeferred,
-    // subclass chosen at creation, when the class picks one at level 1
-    subclassId, subclassLevel, subclassDueAtStart, subclassOptions, blockedBySubclassChoice,
-    pickedSubclass, subclassVariant, subclassVariantChoices,
+    // the saved character: classless until the level-up wizard gives it a class
+    savedMember, classApplied, firstOpenStep, savedClassName, savedClassLabel,
     // ASI (new chars)
     asiMode, customAsi, customAsiTotal, adjustCustomAsi,
     // computed
     isEditMode, isDmCreate, existingMember, memberClassRows, backRoute,
     allBackgrounds,
     speciesChoices, backgroundOptions, selectedSpecies, subraceOptions, onSubraceSelect,
-    selectedClass, selectedBg, selectedSubrace,
-    mergedClasses, selectedClassKey,
-    pointsRemaining, suggestedHp, profBonus,
-    derivedHp, derivedAc, derivedSpeed, derivedInitiative,
+    selectedBg, selectedSubrace,
+    pointsRemaining, profBonus,
+    derivedAc, derivedSpeed, derivedInitiative,
     passivePerception, passiveInsight, passiveInvestigation,
     // background skill grants/choices
     bgSkillChoices, bgChosenSkills, bgChoiceLimit, bgFreeSkills,
@@ -1142,14 +935,14 @@ export function useCharacterCreationForm() {
     backgroundAsiChoice, backgroundAsiIncomplete,
     // the background's origin feat: null message when it resolves
     originFeat, originFeatMessage,
-    // level 1 choices (new characters): what is owed, and whether the character may be made yet
-    levelOne, blockedByLevelOne, finalScores,
+    // the background's origin feat has not loaded yet: the character cannot be saved
+    originFeatPending, finalScores,
     // methods
     formLevel, displayLevel,
     mod, setSkillProf, skillBonus, toggleSave, saveBonus,
-    resetSlotsToDefault, onSpeciesSelect, onClassSelect, onBackgroundSelect,
+    resetSlotsToDefault, onSpeciesSelect, onBackgroundSelect,
     toggleBgSkillChoice,
-    save,
+    createCharacter, classTaken, finish,
     // editing: the form saves itself (null while creating)
     autosave, finishEditing, freeSpeciesPicks,
   };

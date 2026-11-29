@@ -1,9 +1,7 @@
 <template>
   <div class="space-y-4">
     <p class="text-body text-muted-foreground italic">
-      {{ isEditMode
-        ? 'Review your changes before saving.'
-        : 'All set. Your scores, hit points and armor come from the choices you made.' }}
+      All set. Your scores, hit points and armor come from the choices you made.
     </p>
 
     <!-- Summary card -->
@@ -18,7 +16,7 @@
           <p class="text-heading-sm font-bold text-foreground">{{ f.name || '—' }}</p>
           <p class="text-caption text-muted-foreground">
             Level {{ displayLevel }}
-            {{ [selectedSpecies?.name, f.class].filter(Boolean).join(' ') }}{{ f.subclass ? ` (${f.subclass})` : '' }}
+            {{ [selectedSpecies?.name, savedClassLabel].filter(Boolean).join(' ') }}
             {{ f.subrace ? `(${f.subrace})` : '' }}
           </p>
         </div>
@@ -37,12 +35,11 @@
       </div>
 
       <!-- Derived combat stats (new chars only) -->
-      <div v-if="!isEditMode" class="px-4 pb-3 grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div class="px-4 pb-3 grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div class="rounded-md bg-muted/40 p-2 text-center">
           <p class="text-label text-muted-foreground">MAX HP</p>
-          <p class="text-heading font-bold text-foreground">{{ derivedHp ?? '—' }}</p>
-          <p v-if="selectedClass" class="text-caption-sm text-muted-foreground">d{{ selectedClass.hit_die }} + CON</p>
-          <p v-else class="text-caption-sm text-muted-foreground">pick a class</p>
+          <p class="text-heading font-bold text-foreground">{{ savedMember?.max_hp ?? '—' }}</p>
+          <p class="text-caption-sm text-muted-foreground">{{ savedClassName ? 'hit die + CON' : 'no class yet' }}</p>
         </div>
         <div class="rounded-md bg-muted/40 p-2 text-center">
           <p class="text-label text-muted-foreground">ARMOR CLASS</p>
@@ -76,47 +73,26 @@
       </div>
 
       <!-- Spell slots (if class is a caster) -->
-      <div v-if="spellSlotMaxes.some(v => v > 0)" class="px-4 pb-3">
+      <div v-if="slots.length > 0" class="px-4 pb-3">
         <p class="text-label text-muted-foreground mb-1.5">SPELL SLOTS</p>
         <div class="flex flex-wrap gap-1.5">
-          <span v-for="(max, idx) in spellSlotMaxes" v-show="max > 0" :key="idx"
+          <span v-for="slot in slots" :key="slot.level"
             class="px-2 py-0.5 rounded bg-primary/10 border border-primary/20 text-label text-primary">
-            {{ ordinal(idx + 1) }}: {{ max }}
+            {{ ordinal(slot.level) }}: {{ slot.max }}
           </span>
         </div>
       </div>
     </div>
 
-    <!-- Level 1 choices: the class's own questions and the origin feat's, asked as a level-up asks them -->
-    <template v-if="!isEditMode">
-      <p v-if="levelOne.isLoading.value" class="text-body text-muted-foreground italic">
-        Reading your class features…
-      </p>
-      <LevelUpChoices
-        v-model:values="choiceValues"
-        v-model:swaps="swapPicks"
-        v-model:complete="choicesComplete"
-        :due="levelOne.due.value"
-        :swap-offers="levelOne.swapOffers.value"
-        :context="levelOne.optionContext.value"
-        :feats-by-id="levelOne.featuresById.value"
-        :feats-allowed="levelOne.featsAllowed.value"
-        :spell-variant-for="levelOne.spellVariantFor"
-      />
-      <p v-if="levelOne.due.value.length > 0" class="text-caption text-muted-foreground">
-        Choices for later levels are made as you level up.
-      </p>
-    </template>
-
     <p v-if="originFeatMessage" class="text-body text-ink-caution">
       {{ originFeatMessage }} Pick another background to go on.
     </p>
 
-    <!-- Warning: no class selected -->
-    <div v-if="!f.class" class="rounded-lg border border-tone-caution/30 bg-tone-caution/5 p-3 flex items-start gap-2">
+    <!-- Warning: no class taken -->
+    <div v-if="!savedClassName" class="rounded-lg border border-tone-caution/30 bg-tone-caution/5 p-3 flex items-start gap-2">
       <span class="text-ink-caution shrink-0 mt-0.5">⚡</span>
       <p class="text-body text-ink-caution ">
-        No class selected. HP will default to 8. You can set your class later via the Edit screen.
+        No class yet. Your hit points stay at 8 and your level is held until you spend it on a class, which you do by levelling up.
       </p>
     </div>
 
@@ -125,14 +101,14 @@
     </p>
 
     <!-- Save actions -->
-    <div v-if="!isEditMode" class="flex flex-col sm:flex-row items-stretch gap-3">
+    <div class="flex flex-col sm:flex-row items-stretch gap-3">
       <AppButton
         variant="primary"
         size="lg"
         class="flex-1"
-        :disabled="!f.name.trim() || saving || blockedByLevelOne"
+        :disabled="saving"
         :label="saving ? 'Creating…' : 'Begin My Adventure'"
-        @click="save(false)"
+        @click="finish(false)"
       />
       <AppButton
         variant="tinted"
@@ -140,19 +116,9 @@
         emphasis="outline"
         size="lg"
         class="flex-1"
-        :disabled="!f.name.trim() || saving || blockedByLevelOne"
+        :disabled="saving"
         label="Begin + Level Up to 2"
-        @click="save(true)"
-      />
-    </div>
-    <div v-else>
-      <AppButton
-        variant="primary"
-        size="lg"
-        block
-        :disabled="!f.name.trim() || saving"
-        :label="saving ? 'Saving…' : 'Save Character'"
-        @click="save(false)"
+        @click="finish(true)"
       />
     </div>
   </div>
@@ -163,7 +129,6 @@ import { computed } from "vue";
 import FocalImage from "@/components/common/media/FocalImage.vue";
 import { useLowArt } from "@/composables/useLowArt";
 import AppButton from "@/components/common/controls/AppButton.vue";
-import LevelUpChoices from "@/components/features/LevelUpChoices.vue";
 import { ABILITY_STATS, type AbilityKey } from "@/rules/characterCreation";
 import { ordinal } from "@/lib/ordinal";
 import type { CharacterCreationForm } from "@/composables/party/useCharacterCreationForm";
@@ -172,15 +137,16 @@ const { form } = defineProps<{ form: CharacterCreationForm }>();
 const { lowArt } = useLowArt();
 
 const {
-  f, isEditMode, displayLevel, saving, startingEquipmentDeferred,
-  portraitUrl, focalPoint, spellSlotMaxes,
-  selectedSpecies, selectedBg, selectedClass,
+  f, displayLevel, saving, startingEquipmentDeferred,
+  portraitUrl, focalPoint, savedMember, savedClassName, savedClassLabel,
+  selectedSpecies, selectedBg,
   selectedSubrace, asiMode,
-  derivedHp, derivedAc, derivedSpeed, derivedInitiative,
-  mod, save, levelOne, blockedByLevelOne, originFeatMessage,
+  derivedAc, derivedSpeed, derivedInitiative,
+  mod, finish, originFeatMessage,
 } = form;
-// Top-level refs, so v-model reaches them in the template.
-const { values: choiceValues, swapPicks, complete: choicesComplete } = levelOne;
+
+/** The slots the character has now: the class level it took set them. */
+const slots = computed(() => (savedMember.value?.spell_slots ?? []).filter((s) => s.max > 0));
 
 // Reuse the same ASI logic to compute displayed scores on the summary card.
 function isStructuredAsi(asi: Record<string, number | string> | null | undefined): boolean {

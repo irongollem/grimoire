@@ -6,16 +6,16 @@
     <div>
       <h1 v-if="isDmCreate" class="mb-3 text-heading-lg font-bold text-foreground">Create Character</h1>
       <div ref="stepBar" class="flex items-center gap-1 overflow-x-auto pb-1">
-        <template v-for="(step, idx) in activeSteps" :key="step.id">
+        <template v-for="(step, idx) in WIZARD_STEPS" :key="step.id">
           <AppButton
             variant="ghost"
             size="xs"
             class="shrink-0"
             :active="wizardStep === idx"
             :data-current-step="wizardStep === idx ? 'true' : undefined"
-            :disabled="idx > wizardStep"
+            :disabled="idx > wizardStep || idx < firstOpenStep"
             :class="idx < wizardStep ? 'text-primary/70 hover:text-primary' : ''"
-            @click="idx < wizardStep && (wizardStep = idx)"
+            @click="idx < wizardStep && idx >= firstOpenStep && (wizardStep = idx)"
           >
             <span class="w-4 h-4 rounded-full text-2xs flex items-center justify-center shrink-0"
               :class="wizardStep === idx ? 'bg-white/20' : idx < wizardStep ? 'bg-primary/20' : 'bg-muted'">
@@ -23,7 +23,7 @@
             </span>
             {{ step.label }}
           </AppButton>
-          <div v-if="idx < activeSteps.length - 1" class="shrink-0 w-3 h-px bg-border" />
+          <div v-if="idx < WIZARD_STEPS.length - 1" class="shrink-0 w-3 h-px bg-border" />
         </template>
       </div>
     </div>
@@ -40,8 +40,13 @@
     <!-- Step: Background & Identity -->
     <CharacterCreateBackgroundStep v-else-if="currentStepId === 'background'" :form="form" />
 
-    <!-- Step: Class + Proficiencies -->
-    <CharacterCreateClassStep v-else-if="currentStepId === 'class'" :form="form" />
+    <!-- Step: Class. The saved character takes it through the level-up wizard, as it takes every later level. -->
+    <LevelUpWizard
+      v-else-if="currentStepId === 'class' && savedMember"
+      creation
+      :member="savedMember"
+      @done="takeClass"
+    />
 
     <!-- Step: Equipment -->
     <CharacterCreateEquipmentStep v-else-if="currentStepId === 'equipment'" :form="form" />
@@ -56,23 +61,25 @@
     <p v-else-if="blockedByOriginFeat" class="text-caption text-ink-caution italic text-right">
       {{ originFeatMessage }} Pick another background to continue.
     </p>
-    <p v-else-if="blockedBySubclass" class="text-caption text-ink-caution italic text-right">
-      Choose your subclass above before continuing.
-    </p>
     <div class="flex items-center justify-between pt-2 border-t border-border">
       <!-- Back / Cancel -->
-      <AppButton v-if="wizardStep > 0" variant="subtle" size="md" label="← Back" @click="wizardStep--" />
-      <AppButton v-else variant="subtle" size="md" label="Cancel" @click="router.push(backRoute)" />
+      <AppButton v-if="wizardStep > firstOpenStep" variant="subtle" size="md" label="← Back" @click="wizardStep--" />
+      <AppButton v-else-if="wizardStep === 0" variant="subtle" size="md" label="Cancel" @click="router.push(backRoute)" />
+      <span v-else />
 
       <!-- Next / Skip (hidden on Done step) -->
-      <div v-if="wizardStep < activeSteps.length - 1" class="flex items-center gap-2">
-        <AppButton v-if="currentStepId !== 'edition'" variant="ghost" size="md" label="Skip" :disabled="blockedByAsiChoice || blockedBySubclass || blockedByOriginFeat || (currentStepId === 'basics' && speciesNeedsVariant)" @click="wizardStep++" />
+      <div v-if="wizardStep < WIZARD_STEPS.length - 1" class="flex items-center gap-2">
+        <!-- The class is taken inside its own wizard, which moves on when it is confirmed: Skip leaves the character classless. -->
+        <AppButton v-if="currentStepId === 'class'" variant="ghost" size="md" label="Skip" @click="wizardStep++" />
+        <AppButton v-else-if="currentStepId !== 'edition' && currentStepId !== 'background'" variant="ghost" size="md" label="Skip" :disabled="blockedByAsiChoice || blockedByOriginFeat || (currentStepId === 'basics' && speciesNeedsVariant)" @click="wizardStep++" />
         <AppButton
+          v-if="currentStepId !== 'class'"
           variant="primary"
           size="md"
-          label="Next →"
+          :label="currentStepId === 'background' ? 'Create character →' : 'Next →'"
+          :loading="saving"
           :disabled="nextBlocked"
-          @click="wizardStep++"
+          @click="next"
         />
       </div>
     </div>
@@ -84,7 +91,7 @@
 import { inject, computed, ref, watch, onMounted, nextTick } from "vue";
 import { CHARACTER_FORM_KEY } from "@/composables/party/useCharacterCreationForm";
 import { editionStepBlocked } from "@/composables/party/characterCreationEdition";
-import { WIZARD_STEPS, WIZARD_STEPS_EDIT } from "@/rules/characterCreation";
+import { WIZARD_STEPS } from "@/rules/characterCreation";
 import { walkSpeedFromSubrace } from "@/rules/speciesStats";
 import { useConfirm } from "@/composables/useConfirm";
 import { useUnsavedGuard } from "@/composables/useUnsavedGuard";
@@ -94,39 +101,37 @@ import CharacterCreateEditionStep from "@/components/player/CharacterCreateEditi
 import CharacterCreateBasicsStep from "@/components/player/CharacterCreateBasicsStep.vue";
 import CharacterCreateAbilitiesStep from "@/components/player/CharacterCreateAbilitiesStep.vue";
 import CharacterCreateBackgroundStep from "@/components/player/CharacterCreateBackgroundStep.vue";
-import CharacterCreateClassStep from "@/components/player/CharacterCreateClassStep.vue";
+import LevelUpWizard from "@/levelup/LevelUpWizard.vue";
 import CharacterCreateEquipmentStep from "@/components/player/CharacterCreateEquipmentStep.vue";
 import CharacterCreateDoneStep from "@/components/player/CharacterCreateDoneStep.vue";
 
 const form = inject(CHARACTER_FORM_KEY)!;
 const {
-  router, f, wizardStep, isEditMode, isDmCreate, backRoute, backgroundAsiIncomplete, chosenRuleset, landingCampaign,
-  blockedBySubclassChoice, finished, originFeatMessage, selectedSpecies,
+  router, f, wizardStep, isDmCreate, backRoute, backgroundAsiIncomplete, chosenRuleset, landingCampaign,
+  finished, originFeatMessage, originFeatPending, selectedSpecies, saving, savedMember, firstOpenStep,
+  createCharacter, classTaken,
 } = form;
 const confirm = useConfirm();
 
 // Everything made so far lives only in this form: one tap on the bottom nav, a
 // back gesture or Cancel would throw it away. Past the first step, or once a name
-// is typed, leaving asks first; a character that has been saved does not.
+// is typed, leaving asks first; a character that has been saved (at the end of
+// Background) is a usable one, so leaving it is no loss.
 useUnsavedGuard({
-  isDirty: () => !isEditMode.value && !finished.value && (wizardStep.value > 0 || !!f.name.trim()),
+  isDirty: () => !savedMember.value && !finished.value && (wizardStep.value > 0 || !!f.name.trim()),
   ask: () => confirm.confirm("Your character isn't saved yet. Leave and lose what you've entered?", {
     title: "Leave character creation?",
     confirmLabel: "Leave",
   }),
 });
 
-const activeSteps = computed(() => isEditMode.value ? WIZARD_STEPS_EDIT : WIZARD_STEPS);
-const currentStepId = computed(() => activeSteps.value[wizardStep.value]?.id ?? "done");
+const currentStepId = computed(() => WIZARD_STEPS[wizardStep.value]?.id ?? "done");
 
 // A half-made 2024 background ASI choice blocks leaving the background step —
 // it must be finished or explicitly cleared (empty is a valid skip).
 const blockedByAsiChoice = computed(() => currentStepId.value === "background" && backgroundAsiIncomplete.value);
 // A background whose origin feat is not in this table's books cannot be taken.
 const blockedByOriginFeat = computed(() => currentStepId.value === "background" && originFeatMessage.value !== null);
-// A class that picks its subclass at level 1 must be answered before leaving the
-// class step, the same way the level-up wizard will not move on without it.
-const blockedBySubclass = computed(() => currentStepId.value === "class" && blockedBySubclassChoice.value);
 
 // A species that leaves its walking speed to the variant has none until one is
 // chosen, the same rule the player species picker applies.
@@ -136,12 +141,26 @@ const speciesNeedsVariant = computed(
 
 // Each step says what it needs before Next: an edition the table can take, a name.
 const nextBlocked = computed(() => {
-  if (blockedByAsiChoice.value || blockedBySubclass.value || blockedByOriginFeat.value) return true;
+  if (blockedByAsiChoice.value || blockedByOriginFeat.value) return true;
+  // Leaving Background saves the character, and the feats it grants must have loaded to be saved with it.
+  if (currentStepId.value === "background" && (originFeatPending.value || saving.value)) return true;
   if (currentStepId.value === "edition") {
     return editionStepBlocked({ chosen: chosenRuleset.value, landing: landingCampaign.value, isDmCreate: isDmCreate.value });
   }
   return currentStepId.value === "basics" && (!f.name.trim() || speciesNeedsVariant.value);
 });
+
+/** Leaving Background saves the character as a classless level 1; every other step just moves on. */
+async function next() {
+  if (currentStepId.value === "background" && !(await createCharacter())) return;
+  wizardStep.value++;
+}
+
+/** The level-up wizard gave the character its class: read it back and go on to the equipment. */
+async function takeClass() {
+  await classTaken();
+  wizardStep.value++;
+}
 
 // The bar scrolls sideways on a phone, so the step the player is on has to be
 // brought into view whenever it changes, or from step 5 on it sits off-screen.

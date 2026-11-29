@@ -37,15 +37,6 @@ export const WIZARD_STEPS = [
   { id: "done",       label: "Done" },
 ] as const;
 
-/** Edit mode skips the equipment step — character already has gear. */
-export const WIZARD_STEPS_EDIT = [
-  { id: "basics",     label: "Basics" },
-  { id: "abilities",  label: "Abilities" },
-  { id: "background", label: "Background" },
-  { id: "class",      label: "Class" },
-  { id: "done",       label: "Done" },
-] as const;
-
 export type AsiMode = "bonus" | "custom" | "manual";
 export type AbilityKey = "str" | "dex" | "con" | "int" | "wis" | "cha";
 

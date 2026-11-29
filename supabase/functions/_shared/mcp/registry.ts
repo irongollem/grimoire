@@ -191,7 +191,7 @@ export interface EntityDef {
 }
 
 /** The named type-specific create steps tools.ts implements. */
-export type CreateStepName = "character_class" | "npc_memory_session";
+export type CreateStepName = "classless_character" | "npc_memory_session";
 
 /** Which embedding edge function owns an entity's corpus — see `EntityDef.embedOnWrite`. */
 export type EmbedOnWriteTarget =
@@ -389,6 +389,10 @@ const SHARED_CAMPAIGN_ID: FieldDef = {
 /** Why `class`/`subclass` cannot be written to an existing character. */
 const CLASS_CHANGE_REFUSAL =
   "A character's class is changed by levelling up or down in the app, not by editing a field.";
+
+/** Why a new character takes no class, subclass or level: it is made at level 1 with no class, as in the app. */
+const CLASS_CREATE_REFUSAL =
+  "A new character is made classless at level 1, and its player picks the class (and a subclass) in the app, where the level-up records everything the class gives. It cannot be set over MCP.";
 
 const LEVEL_CHANGE_REFUSAL =
   "A character's level is the levels it has given to its classes plus the ones it holds unspent. It changes by levelling up or down in the app, not by editing a field.";
@@ -1081,13 +1085,13 @@ export const ENTITY_REGISTRY: Record<string, EntityDef> = {
     computedColumns: ["level"],
     campaignScope: "owned",
     imageFields: { portrait: "portrait_url" },
-    // A class is a `character_classes` row pinned to a definition, not a column;
-    // the step creates the row.
-    createStep: "character_class",
+    // A new character is a classless level 1 (`unspent_levels: 1`), as in the web; the player picks the class in the app.
+    createStep: "classless_character",
     refusedFields: {
       create: {
-        subclass:
-          "A subclass is a definition the table owns and is chosen in the app when the character reaches the level for it. It cannot be set over MCP.",
+        class: CLASS_CREATE_REFUSAL,
+        subclass: CLASS_CREATE_REFUSAL,
+        level: CLASS_CREATE_REFUSAL,
       },
       update: {
         class: CLASS_CHANGE_REFUSAL,
@@ -1109,18 +1113,6 @@ export const ENTITY_REGISTRY: Record<string, EntityDef> = {
         },
         campaign_id: { type: "uuid" },
         player_name: { type: "text", description: "The human at the table." },
-        class: {
-          type: "text",
-          description:
-            "Gives the character this class at its level: an official class of that edition (e.g. Fighter) or one of the table's own classes. An unknown name is refused. Creating without it makes a classless character. Subclass is chosen in the app and cannot be set here.",
-        },
-        level: {
-          type: "number",
-          min: 1,
-          max: 20,
-          description:
-            "The character's starting level, 1 to 20; defaults to 1. With `class`, the class holds all of it. Without one, the character holds them unspent and gives them to a class in the app.",
-        },
         subrace: { type: "text" },
         alignment: { type: "text" },
         deity: { type: "text" },

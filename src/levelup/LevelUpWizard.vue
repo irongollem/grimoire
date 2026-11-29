@@ -2,12 +2,12 @@
   <div class="space-y-6 max-w-lg mx-auto">
     <!-- Header -->
     <div class="text-center space-y-1">
-      <p class="text-label-lg text-primary uppercase">Level Up</p>
+      <p class="text-label-lg text-primary uppercase">{{ creation ? "Choose your class" : "Level Up" }}</p>
       <h2 class="text-title font-bold text-foreground">
         {{ member.name }}
-        <span class="text-muted-foreground">→ Level {{ levelAfter }}</span>
+        <span v-if="!creation" class="text-muted-foreground">→ Level {{ levelAfter }}</span>
       </h2>
-      <p v-if="spendingHeldLevel" class="text-caption text-muted-foreground">
+      <p v-if="spendingHeldLevel && !creation" class="text-caption text-muted-foreground">
         Putting a level the character already holds into a class.
       </p>
       <p v-if="heldClassesLabel" class="text-body text-muted-foreground italic">{{ heldClassesLabel }}</p>
@@ -176,7 +176,7 @@
 
       <!-- Confirm / Cancel -->
       <div class="flex gap-3">
-        <AppButton variant="subtle" size="body" class="flex-1" :to="backRoute ?? '/play/character'" label="Cancel" />
+        <AppButton v-if="!creation" variant="subtle" size="body" class="flex-1" :to="backRoute ?? '/play/character'" label="Cancel" />
         <AppButton
           variant="primary"
           size="body"
@@ -228,7 +228,10 @@ const props = defineProps<{
   member: PartyMember;
   targetLevel?: number;
   backRoute?: string;
+  /** The first class of a character being created: no level counter, no Cancel, and `done` instead of navigating away. */
+  creation?: boolean;
 }>();
+const emit = defineEmits<{ done: [] }>();
 // Level-up is build rules: the character's own edition, not the table's (useRuleset.ts).
 provideCharacterRuleset(() => props.member);
 const { ruleset } = useRuleset();
@@ -489,6 +492,7 @@ const { confirm, error, isPending } = useLevelUpConfirm({
   member: props.member,
   targetLevel: props.targetLevel,
   backRoute: props.backRoute,
+  onDone: props.creation ? () => emit("done") : undefined,
   nextLevel,
   characterLevelAfter: levelAfter,
   newProfBonus,
