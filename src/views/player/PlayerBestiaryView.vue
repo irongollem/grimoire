@@ -54,7 +54,7 @@
             @click="openLightbox(entry.monster, entry.discovery)"
           >
             <span
-              v-if="isNew(entry.discovery.id, entry.discovery.discovered_at)"
+              v-if="isUnread(entry.discovery.id)"
               class="absolute top-1.5 left-1.5 z-10 h-2.5 w-2.5 rounded-full bg-destructive"
               title="New"
             />
@@ -346,7 +346,8 @@ import { ref, computed, useId } from "vue";
 import { refDebounced } from "@vueuse/core";
 import { IconClose, IconPin, IconSearch } from '@/lib/icons';
 import { usePlayerDiscoveries, useAutoDiscoverMonsters } from "@/composables/encounters/useDiscoveredMonsters";
-import { useReadItems, useMarkRead } from "@/composables/player/useReadItems";
+import { useMarkRead } from "@/composables/player/useReadItems";
+import { useIsUnread } from "@/composables/player/useMyUnread";
 import { usePinnedForms, useTogglePinnedForm } from "@/composables/player/usePinnedForms";
 import { availableWildShapeForms, knownFormIds, wildShapeFormCost } from "@/rules/wildshape";
 import { useRuleset } from "@/composables/rules/useRuleset";
@@ -401,7 +402,8 @@ const { speakerName } = useSpeaker();
 const { reportChatFailure } = useChatSendFailure();
 const { promptRoll } = usePromptedRoll();
 const { data: discoveries, isLoading: isLoadingDiscoveries } = usePlayerDiscoveries();
-const { isNew } = useReadItems("discovery");
+// A discovery is new to the player while it is in their unread set (`get_my_unread`), like every other kind.
+const isUnread = useIsUnread("discovery");
 const { mutate: markRead } = useMarkRead();
 const { data: partyMembers } = useParty();
 const { data: playerPinnedForms } = usePinnedForms();

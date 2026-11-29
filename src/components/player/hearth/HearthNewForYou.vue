@@ -49,6 +49,7 @@ const KIND = {
   handout: { label: "Handout", icon: IconScrollText },
   note: { label: "From your DM", icon: IconNote },
   lore: { label: "Lore", icon: IconLibrary },
+  truth: { label: "The World", icon: IconLibrary },
   chronicle: { label: "Chronicle", icon: IconCalendarDays },
   story: { label: "Your story", icon: IconBookUser },
   npc: { label: "Person", icon: IconUser },

@@ -807,8 +807,7 @@ alone (never the secret's id, title or words) for every open secret not yet reve
 
 **Telling a truth** (item 27). **Tell the party** (knowledge `all`) and **Tell…** (`some`, a `known_to` link per chosen
 character) stamp `revealed_at` and `revealed_session_id` on the truth as a reveal does on a secret (`useTellTruth`; the
-constraint now allows both parts). Telling more keeps the first stamp. `get_player_canon` returns `revealed_at`, which
-gives a told truth the World tab's New dot (read marker `canon_told`), and "This session" counts it.
+constraint now allows both parts). Telling more keeps the first stamp. A telling is also what makes a truth news for the character told: it writes a `reveals` row for them, and the World tab's New dot is the truth's membership in the player's unread set (kind `canon_told`, read marker `canon_told`). "This session" counts it.
 
 **Peoples are cultures** (item 22). A people may take its own name over its record (`campaign_peoples.name`: "the Vell",
 humans); several peoples may share a record when their names differ, and an unnamed second one is refused (23505). The

@@ -41,7 +41,8 @@ import BackstoryBeforePlay from "@/components/canon/BackstoryBeforePlay.vue";
 import StoryPassage from "@/components/player/StoryPassage.vue";
 import { writtenWhen } from "@/lib/canon/canonBackstory";
 import { useMyStory } from "@/composables/canon/useMyStory";
-import { useMarkRead, useReadItems } from "@/composables/player/useReadItems";
+import { useMarkRead } from "@/composables/player/useReadItems";
+import { useMyUnread } from "@/composables/player/useMyUnread";
 import { usePlayerSessions } from "@/composables/sessions/usePlayerSessions";
 import { IconAdd } from "@/lib/icons";
 
@@ -54,22 +55,32 @@ const share = ref(true);
 
 // The newest passage the DM told since this tab was last opened is New. The time of that last visit is held while the
 // tab is open, because opening it marks it read.
-const { readAt } = useReadItems("canon_backstory");
+const { data: unread, isFetched } = useMyUnread();
 const { mutate: markRead } = useMarkRead();
-const lastVisit = ref<{ entryId: string; at: Date | null } | null>(null);
+const lastVisit = ref<{ entryId: string; at: Date | null; unread: boolean } | null>(null);
 watch(
-  [backstory, readAt],
-  ([story, reads]) => {
-    if (!story || reads === undefined || lastVisit.value !== null) return;
-    lastVisit.value = { entryId: story.entry.id, at: reads.get(story.entry.id) ?? null };
-    markRead({ entityType: "canon_backstory", entityId: story.entry.id });
+  [backstory, unread, isFetched],
+  ([story, rows, fetched]) => {
+    if (!story || !fetched) return;
+    const entryId = story.entry.id;
+    const prev = lastVisit.value?.entryId === entryId ? lastVisit.value : null;
+    // No row: nothing new since the last visit, so no passage is marked. A row appearing later, while the tab is open, is a passage told since.
+    const row = rows?.find((r) => r.kind === "canon_backstory" && r.entity_id === entryId);
+    if (row === undefined) {
+      if (prev === null) lastVisit.value = { entryId, at: null, unread: false };
+      return;
+    }
+    // A row's `read_at` is the last visit (null: never). Once this tab has held a visit time it keeps it: a later row's `read_at` is the read this tab made itself.
+    const at = prev?.at ?? (row.read_at === null ? null : new Date(row.read_at));
+    lastVisit.value = { entryId, at, unread: true };
+    markRead({ entityType: "canon_backstory", entityId: entryId });
   },
   { immediate: true },
 );
 
 const newPassageId = computed(() => {
   const visit = lastVisit.value;
-  if (visit === null) return null;
+  if (visit === null || !visit.unread) return null;
   const told = passages.value.flatMap((p) => (p.by_dm && p.told_at !== null ? [{ id: p.id, at: p.told_at }] : []));
   const newest = told.sort((a, b) => a.at.localeCompare(b.at)).at(-1);
   if (newest === undefined) return null;

@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   lg: false,
   newToYou: [] as { npc: { id: string }; kind: string }[],
   inLedger: true,
+  unreadError: false,
+  ready: true,
 }));
 
 vi.mock("vue-router", () => ({ useRoute: () => ({ query: {} }), useRouter: () => ({ replace: vi.fn() }) }));
@@ -31,13 +33,17 @@ vi.mock("@/composables/npcs/useNpcs", () => ({
 vi.mock("@/composables/npcs/useNpcReveals", () => ({
   useMyNpcRevealMoments: () => ({ data: ref(new Map()), isLoading: ref(false) }),
 }));
+vi.mock("@/composables/player/useMyUnread", () => ({
+  useMyUnread: () => ({ data: ref(mocks.unreadError ? undefined : []), isError: ref(mocks.unreadError) }),
+  unreadIdsOf: () => new Set<string>(),
+}));
 vi.mock("@/composables/player/useReadItems", () => ({
   useReadItems: () => ({ isNew: () => false, readAt: ref(new Map()), isError: ref(false) }),
   useMarkRead: () => ({ mutate: vi.fn() }),
 }));
 vi.mock("@/composables/player/useNewToYou", () => ({
   useNewToYou: (npcs: { value: unknown[] }) => ({
-    ready: ref(true),
+    ready: ref(mocks.ready),
     entries: ref(mocks.newToYou),
     ledger: mocks.inLedger ? npcs : ref([]),
     turn: vi.fn(),
@@ -88,6 +94,8 @@ beforeEach(() => {
   mocks.lg = false;
   mocks.newToYou = [];
   mocks.inLedger = true;
+  mocks.unreadError = false;
+  mocks.ready = true;
 });
 
 describe("PlayerPartyView", () => {
@@ -139,5 +147,15 @@ describe("PlayerPartyView", () => {
     const w = mountView();
     expect(w.find('[data-test="PeopleWaitingPane"]').exists()).toBe(false);
     expect(w.find('[data-test="PeopleDetailPane"]').exists()).toBe(false);
+  });
+
+  // Fails if a failed get_my_unread leaves the ledger on its skeleton for good (the page never classifies without the
+  // unread set) with the failure shown nowhere.
+  it("says the people could not be loaded when the unread read fails, instead of a skeleton forever", () => {
+    mocks.unreadError = true;
+    mocks.ready = false;
+    const w = mountView();
+    expect(w.text()).toContain("Your people could not be loaded");
+    expect(w.find('[data-test="PeopleLedger"]').exists()).toBe(false);
   });
 });

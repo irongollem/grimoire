@@ -53,7 +53,6 @@ export function board(over: Partial<PlayerNoticeBoard> = {}): PlayerNoticeBoard 
     surface: "cork",
     presented_at: null,
     scatter: [],
-    updated_at: "2026-10-15T10:00:00Z",
     location_ids: [],
     pins: [grellPoster, goatNote, ratsStub],
     ...over,

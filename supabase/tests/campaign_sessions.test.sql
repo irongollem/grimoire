@@ -65,7 +65,7 @@ select set_config('request.jwt.claim.role', 'authenticated', true);
 -- Shared during prep, before the session starts.
 update public.npcs set player_visible_to = array['98500000-0000-4000-8000-000000000030']::uuid[]
  where id = '98500000-0000-4000-8000-000000000061';
-select is((select session_id from public.npc_reveals where npc_id = '98500000-0000-4000-8000-000000000061'),
+select is((select session_id from public.reveals where npc_id = '98500000-0000-4000-8000-000000000061'),
   null, 'a share while no session is open belongs to none yet');
 
 select is((public.start_campaign_session('98500000-0000-4000-8000-000000000010', 15, ' Into the Mere ', '98500000-0000-4000-8000-000000000050')).number,
@@ -74,7 +74,7 @@ select set_config('grimoire.s15', (select id::text from public.campaign_sessions
 select is((select title from public.campaign_sessions where number = 15), 'Into the Mere', 'the title is trimmed');
 select is((select session_id::text from public.session_proposals where id = '98500000-0000-4000-8000-000000000050'),
   current_setting('grimoire.s15'), 'the scheduled session points at the session it became');
-select is((select session_id::text from public.npc_reveals where npc_id = '98500000-0000-4000-8000-000000000061'),
+select is((select session_id::text from public.reveals where npc_id = '98500000-0000-4000-8000-000000000061'),
   current_setting('grimoire.s15'), 'what was shared during prep joins the session started next');
 
 -- Re-starting returns the open session and keeps its clock (backdated so the
@@ -96,17 +96,17 @@ select throws_ok(
 
 update public.npcs set player_visible_to = array['98500000-0000-4000-8000-000000000030']::uuid[]
  where id = '98500000-0000-4000-8000-000000000060';
-select is((select session_id::text from public.npc_reveals where npc_id = '98500000-0000-4000-8000-000000000060'),
+select is((select session_id::text from public.reveals where npc_id = '98500000-0000-4000-8000-000000000060'),
   current_setting('grimoire.s15'), 'a person met during play belongs to the open session');
 
 update public.locations set player_visible_to = array['98500000-0000-4000-8000-000000000030']::uuid[]
  where id = '98500000-0000-4000-8000-000000000070';
-select is((select session_id::text from public.location_reveals where location_id = '98500000-0000-4000-8000-000000000070'),
+select is((select session_id::text from public.reveals where location_id = '98500000-0000-4000-8000-000000000070'),
   current_setting('grimoire.s15'), 'a place shared during play is recorded, in the open session');
 
 update public.scriptorium_documents set player_visible_to = array['98500000-0000-4000-8000-000000000030']::uuid[]
  where id = '98500000-0000-4000-8000-000000000080';
-select is((select session_id::text from public.handout_reveals where document_id = '98500000-0000-4000-8000-000000000080'),
+select is((select session_id::text from public.reveals where document_id = '98500000-0000-4000-8000-000000000080'),
   current_setting('grimoire.s15'), 'a handout shared during play is recorded, in the open session');
 
 insert into public.encounter_state (encounter_id, campaign_id, user_id, is_running, started_at, session_id)
@@ -131,9 +131,9 @@ select ok(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.p
   'neither projection hands back who started a session');
 select is((select title from public.get_player_sessions('98500000-0000-4000-8000-000000000010')),
   'Into the Mere', 'a player reads past session labels');
-select is((select count(*)::integer from public.location_reveals), 1, 'a player reads their own place reveals');
-update public.npc_reveals set session_id = null where npc_id = '98500000-0000-4000-8000-000000000060';
-select is((select session_id::text from public.npc_reveals where npc_id = '98500000-0000-4000-8000-000000000060'),
+select is((select count(*)::integer from public.reveals where location_id is not null), 1, 'a player reads their own place reveals');
+update public.reveals set session_id = null where npc_id = '98500000-0000-4000-8000-000000000060';
+select is((select session_id::text from public.reveals where npc_id = '98500000-0000-4000-8000-000000000060'),
   current_setting('grimoire.s15'), 'a player cannot move a learned moment (the DM-only policy filters it out)');
 select throws_ok(
   $$ select public.start_campaign_session('98500000-0000-4000-8000-000000000010') $$,
@@ -193,7 +193,7 @@ select is((select started_at from public.campaign_sessions where id = current_se
   timestamptz '2026-10-05 19:30+00', 'with its clock from the first start');
 select is((select count(*)::integer from public.campaign_sessions where campaign_id = '98500000-0000-4000-8000-000000000010'),
   1, 'and no second row');
-select is((select session_id::text from public.npc_reveals where npc_id = '98500000-0000-4000-8000-000000000062'),
+select is((select session_id::text from public.reveals where npc_id = '98500000-0000-4000-8000-000000000062'),
   current_setting('grimoire.s15'), 'what was shared during the break joins the session it interrupted');
 select is((public.resume_campaign_session(current_setting('grimoire.s15')::uuid)).id::text,
   current_setting('grimoire.s15'), 'continuing the open session again returns it');
@@ -226,10 +226,10 @@ select public.end_campaign_session('98500000-0000-4000-8000-000000000010');
 -- ── Corrections and notes ────────────────────────────────────────────────────
 
 select lives_ok(
-  $$ update public.npc_reveals set session_id = null where npc_id = '98500000-0000-4000-8000-000000000060' $$,
+  $$ update public.reveals set session_id = null where npc_id = '98500000-0000-4000-8000-000000000060' $$,
   'the DM can move a learned moment out of a session');
 select throws_ok(
-  $$ update public.npc_reveals set revealed_at = now() where npc_id = '98500000-0000-4000-8000-000000000060' $$,
+  $$ update public.reveals set revealed_at = now() where npc_id = '98500000-0000-4000-8000-000000000060' $$,
   '42501', null, 'but cannot rewrite when it happened');
 
 insert into public.notes (id, user_id, campaign_id, title, session_id)
@@ -241,7 +241,7 @@ select is((select s.number from public.notes n join public.campaign_sessions s o
 delete from public.campaign_sessions where id = current_setting('grimoire.s15')::uuid;
 select is((select session_id from public.notes where id = '98500000-0000-4000-8000-000000000090'), null,
   'deleting a session keeps its note, unlinked');
-select is((select count(*)::integer from public.npc_reveals where npc_id = '98500000-0000-4000-8000-000000000061'), 1,
+select is((select count(*)::integer from public.reveals where npc_id = '98500000-0000-4000-8000-000000000061'), 1,
   'and what the party learned stays learned');
 
 select * from finish();

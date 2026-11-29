@@ -12,9 +12,7 @@ export type LearnedKind = "person" | "place" | "handout" | "creature" | "quest" 
 
 /** The tables a learned moment lives in, and the one column set that names a row. */
 export type LearnedTable =
-  | "npc_reveals"
-  | "location_reveals"
-  | "handout_reveals"
+  | "reveals"
   | "discovered_monsters"
   | "quest_beat_transitions";
 
@@ -54,8 +52,10 @@ export function learnedKindLabel(kind: LearnedKind): string {
   return LEARNED_KINDS.find((k) => k.kind === kind)?.label ?? kind;
 }
 
-/** One per-character record, from npc_reveals / location_reveals / handout_reveals. */
+/** One per-character record: a row of `reveals` whose person, place or handout column is set. */
 export interface RevealRow {
+  /** The reveal row's own id, which is what a move or an unshare addresses. */
+  id: string;
   entityId: string;
   name: string;
   partyMemberId: string;
@@ -71,8 +71,6 @@ export interface PartyName {
 
 export interface RevealSource {
   kind: "person" | "place" | "handout";
-  table: "npc_reveals" | "location_reveals" | "handout_reveals";
-  entityColumn: "npc_id" | "location_id" | "document_id";
 }
 
 /** "Wren", "Wren and Brakka", "Wren, Brakka and Thessaly". */
@@ -127,8 +125,8 @@ export function groupPerCharacter(
       approximate: first.approximate,
       sessionId: first.sessionId,
       recordRefs: sorted.map((r) => ({
-        table: source.table,
-        match: { [source.entityColumn]: r.entityId, party_member_id: r.partyMemberId },
+        table: "reveals" as const,
+        match: { id: r.id },
       })),
     });
   }
@@ -288,9 +286,9 @@ export interface LearnedRaw {
 }
 
 export const REVEAL_SOURCES: Readonly<Record<"person" | "place" | "handout", RevealSource>> = {
-  person: { kind: "person", table: "npc_reveals", entityColumn: "npc_id" },
-  place: { kind: "place", table: "location_reveals", entityColumn: "location_id" },
-  handout: { kind: "handout", table: "handout_reveals", entityColumn: "document_id" },
+  person: { kind: "person" },
+  place: { kind: "place" },
+  handout: { kind: "handout" },
 };
 
 export function shapeLearned(raw: LearnedRaw, party: readonly PartyName[]): LearnedEntry[] {

@@ -23,7 +23,7 @@ const boards = vi.hoisted(() => ({ list: [] as unknown[] }));
 vi.mock("@/composables/noticeBoards/usePlayerNoticeBoards", () => ({
   usePlayerNoticeBoards: () => ({ data: ref(boards.list) }),
 }));
-vi.mock("@/composables/player/useReadItems", () => ({ useReadItems: () => ({ isNew: () => false }) }));
+vi.mock("@/composables/player/useMyUnread", () => ({ useIsUnread: () => () => false }));
 vi.mock("@/composables/bookNook/usePlaceNook", () => ({ usePlaceNook: () => ({ nook: ref(null) }) }));
 const roadState = vi.hoisted(() => ({
   roads: [] as unknown[],

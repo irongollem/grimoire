@@ -19,6 +19,7 @@ import {
   LEVEL_MILESTONES_KEY,
   CONNECTIONS_KEY,
   THREADS_KEY,
+  REVEALS_KEY,
 } from "@/lib/campaignLiveSync/registry";
 
 /**
@@ -73,14 +74,14 @@ describe("live sync registries", () => {
       "class_features", "class_option_texts", "companions", "crafting_recipes", "custom_classes", "custom_subclasses",
       "deities", "discovered_monsters", "dm_note_touches", "downtime_deck_backs", "downtime_draws", "downtime_grants",
       "downtime_outcomes", "dungeon_features", "dungeon_maps", "encounter_state", "encounters", "entity_mentions",
-      "entity_notes", "factions", "factions_player", "handout_reveals", "item_entries", "items", "kin_links",
-      "location_reveals", "locations", "locations_player", "loot_placements", "loot_tables", "memorial_mourners",
+      "entity_notes", "factions", "factions_player", "item_entries", "items", "kin_links",
+      "locations", "locations_player", "loot_placements", "loot_tables", "memorial_mourners",
       "minis", "monsters", "notes", "notes_player", "npc_favors", "npc_inventory", "npc_memories",
-      "npc_reveals", "npc_sets", "npcs", "npcs_player", "pantheons", "party_inventory", "party_member_memories", "party_member_tracker_state",
+      "npc_sets", "npcs", "npcs_player", "pantheons", "party_inventory", "party_member_memories", "party_member_tracker_state",
       "party_members", "party_milestones", "pinned_forms", "player_favourites", "player_journal_entries",
       "player_npc_ratings", "puzzle_rooms", "quest_beat_attachments", "quest_beat_edge_gates", "quest_beat_edges",
       "quest_beat_transitions", "quest_beats_player", "quest_clocks", "quest_consequence_events", "quest_runtime_state",
-      "quest_threads", "quests", "quests_player", "roll_tables", "rules", "session_availability", "session_proposals",
+      "quest_threads", "quests", "quests_player", "reveals", "roll_tables", "rules", "session_availability", "session_proposals",
       "soundboard_broadcast", "soundboard_pad_takes", "soundboard_pads", "soundboard_pages", "soundboard_playlists", "sounds", "species", "spells", "traps",
       "campaigns",
     ];
@@ -143,9 +144,9 @@ describe("live sync registries", () => {
 
   it("refreshes the DM's and the players' notice boards from either table, and from a placement", () => {
     // #1064: a pin the DM moves, or one a player tears down, reaches every open
-    // board; a placement hangs a board at a place the player's panel reads.
+    // board, and rings the unread set a board dot reads; a placement hangs a board at a place the player's panel reads.
     for (const signal of ["notice_boards", "notice_board_pins"]) {
-      expect([...(SIGNAL_KEYS.get(signal) ?? [])].sort(), signal).toEqual([NOTICE_BOARDS_KEY, PLAYER_NOTICE_BOARDS_KEY].sort());
+      expect([...(SIGNAL_KEYS.get(signal) ?? [])].sort(), signal).toEqual([NOTICE_BOARDS_KEY, PLAYER_NOTICE_BOARDS_KEY, REVEALS_KEY].sort());
     }
     expect(SIGNAL_KEYS.get("location_placements")).toContain(PLAYER_NOTICE_BOARDS_KEY);
   });
@@ -162,26 +163,49 @@ describe("live sync registries", () => {
   it("refreshes the DM root and the player projection root from every projection signal", () => {
     // A co-DM's or a second device's edit rings `<table>_player`; this tab must
     // refresh its own `npcs` root as well as the players' projection.
-    expect(SIGNAL_KEYS.get("npcs_player")).toEqual(["npcs", PLAYER_NPCS_KEY, PLAYER_KIN_KEY]);
+    expect(SIGNAL_KEYS.get("npcs_player")).toEqual(["npcs", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, REVEALS_KEY]);
     expect(SIGNAL_KEYS.get("npcs")).toEqual(["npcs", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, CONNECTIONS_KEY]);
     expect(SIGNAL_KEYS.get("factions")).toEqual(["factions", PLAYER_FACTIONS_KEY, CAMPAIGN_SECRETS_KEY, CONNECTIONS_KEY]);
     expect(SIGNAL_KEYS.get("notes")).toEqual(["notes", PLAYER_NOTES_KEY, CAMPAIGN_SECRETS_KEY]);
+    // Bug caught (#1292 4d): a discovery shared or withdrawn leaving the Bestiary's dot stale.
+    expect(SIGNAL_KEYS.get("discovered_monsters")).toEqual(["discovered-monsters", REVEALS_KEY]);
     for (const signal of ["locations", "items", "puzzle_rooms"]) {
       expect(SIGNAL_KEYS.get(signal)).toContain(CAMPAIGN_SECRETS_KEY);
     }
     // An item or a deity is a node of the web (#1084): a rename reaches every sheet that names it.
     expect(SIGNAL_KEYS.get("items")).toEqual(["items", CAMPAIGN_SECRETS_KEY, "craftable-output-items", CONNECTIONS_KEY]);
     expect(SIGNAL_KEYS.get("deities")).toEqual(["deities", CONNECTIONS_KEY]);
+    // Bug caught (#1292 4e): an unshared truth, lore entry or told passage, or a faction left, keeping a dot in the Journal until a reload.
+    for (const signal of ["canon_entries", "canon_lore_passages", "world_links", "faction_party_members"]) {
+      expect(SIGNAL_KEYS.get(signal), signal).toContain(REVEALS_KEY);
+    }
   });
 
   it("refreshes the projection roots for the projection signals", () => {
     // Players' places, quests, beats and objectives live under the same roots
     // as the DM's reads, so the one root serves both. Places also refresh the
     // People projection: sharing a place can share its linked NPCs.
-    expect(SIGNAL_KEYS.get("locations_player")).toEqual(["locations", PLAYER_NPCS_KEY, PLAYER_KIN_KEY]);
+    expect(SIGNAL_KEYS.get("locations_player")).toEqual(["locations", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, REVEALS_KEY]);
     // A level milestone shows each quest and objective it waits on as done or not (#1021 row 27).
-    expect(SIGNAL_KEYS.get("quests_player")).toEqual(["quests", LEVEL_MILESTONES_KEY]);
-    expect(SIGNAL_KEYS.get("quest_beats_player")).toEqual([BEATS_KEY]);
+    expect(SIGNAL_KEYS.get("quests_player")).toEqual(["quests", LEVEL_MILESTONES_KEY, REVEALS_KEY]);
+    expect(SIGNAL_KEYS.get("quest_beats_player")).toEqual([BEATS_KEY, REVEALS_KEY]);
     expect(SIGNAL_KEYS.get("quest_objectives_player")).toEqual(["quest_objectives", LEVEL_MILESTONES_KEY]);
+  });
+
+  // Fails if unsharing a person, place or handout leaves its dot lit: the unread set (get_my_unread) is read under the
+  // reveals root, and an unshare writes no reveal row. Each projection signal rings on that update (puzzles have no
+  // projection signal, so their own carries it); a deletion cascades to the reveals row, whose own ring covers it.
+  it("refreshes the player's unread set when a person, place, handout, note, puzzle or quest beat stops being shared", () => {
+    for (const signal of ["reveals", "npcs_player", "locations_player", "scriptorium_documents", "notes_player", "puzzle_rooms", "quests_player", "quest_beats_player"]) {
+      expect(SIGNAL_KEYS.get(signal), signal).toContain(REVEALS_KEY);
+    }
+  });
+
+  // Fails if the unread query rides a base table signal that its projection signal already covers: every DM autosave
+  // would then make every player tab refetch get_my_unread a second time, though no share changed.
+  it("does not refetch the unread set on every edit of a person, place, note or quest", () => {
+    for (const signal of ["npcs", "locations", "notes", "quests"]) {
+      expect(SIGNAL_KEYS.get(signal), signal).not.toContain(REVEALS_KEY);
+    }
   });
 });

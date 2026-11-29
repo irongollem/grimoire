@@ -1,6 +1,7 @@
 import { computed, ref, watch, onUnmounted, toValue, type MaybeRefOrGetter } from "vue";
 import { useQuery, useQueryClient } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
+import { REVEALS_KEY } from "@/lib/campaignLiveSync/registry";
 import { useCampaignStore } from "@/stores/campaign";
 import { useAppUiStore } from "@/stores/ui/app";
 import { sendCampaignAnnouncement } from "@/composables/campaign/useCampaignBroadcast";
@@ -138,7 +139,7 @@ export function useCampaignSession() {
       void queryClient.invalidateQueries({ queryKey: ["campaign-sessions"] });
       // Both RPCs file what was shared while nothing was open (prep, or the
       // break) under the session they open.
-      void queryClient.invalidateQueries({ queryKey: ["npc-reveals"] });
+      void queryClient.invalidateQueries({ queryKey: [REVEALS_KEY] });
       void queryClient.invalidateQueries({ queryKey: [SESSION_LEARNED_KEY] });
       if (row.id !== previousId) {
         void announceSessionStart(campaignId, options.continueId ? "⚔️ The session continues." : undefined);

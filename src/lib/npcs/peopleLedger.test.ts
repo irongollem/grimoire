@@ -4,7 +4,6 @@ import {
   withRevealMoments,
   buildPeopleGroups,
   classifyPeople,
-  NEW_TO_YOU_SINCE,
   statusWord,
   type PeopleGroupContext,
 } from "./peopleLedger";
@@ -66,42 +65,35 @@ function make(specs: Spec[]) {
 const ids = (l: PlayerNpc[]) => l.map((n) => n.id);
 
 describe("classifyPeople", () => {
-  it("puts an unopened reveal after launch face down, and out of the ledger", () => {
+  // Bug caught: the People page deciding "new" its own way, so its face-down cards and the People nav dot disagreed
+  // (an inherited share, or a caretaker's earlier reveals, face down with no dot).
+  it("puts a person in the unread set face down, and out of the ledger", () => {
     const { npcs } = make([{ id: "a", revealed_at: AFTER }]);
-    const r = classifyPeople(npcs, new Map());
+    const r = classifyPeople(npcs, new Map(), new Set(["a"]));
     expect(ids(r.faceDown)).toEqual(["a"]);
     expect(r.ledger).toEqual([]);
   });
 
-  it("never turns a reveal at or before the launch instant face down", () => {
-    const { npcs } = make([
-      { id: "at", revealed_at: NEW_TO_YOU_SINCE.toISOString() },
-      { id: "before", revealed_at: "2026-10-05T23:59:59Z" },
-    ]);
-    const r = classifyPeople(npcs, new Map());
-    expect(r.faceDown).toEqual([]);
-    expect(ids(r.ledger)).toEqual(["at", "before"]);
-  });
-
-  it("an opened NPC lands in the ledger", () => {
+  it("leaves a person outside the unread set in the ledger, even if never opened", () => {
     const { npcs } = make([{ id: "a", revealed_at: AFTER }]);
-    const r = classifyPeople(npcs, new Map([["a", new Date(AFTER)]]));
+    const r = classifyPeople(npcs, new Map(), new Set());
+    expect(r.faceDown).toEqual([]);
     expect(ids(r.ledger)).toEqual(["a"]);
   });
 
   it("an NPC with no revealed_at is ledger", () => {
     const { npcs } = make([{ id: "a" }]);
-    expect(ids(classifyPeople(npcs, new Map()).ledger)).toEqual(["a"]);
+    expect(ids(classifyPeople(npcs, new Map(), new Set()).ledger)).toEqual(["a"]);
   });
 
   it("unmasked: met before the unmask and not opened since", () => {
     const { npcs } = make([
       { id: "a", revealed_at: "2026-09-01T00:00:00Z", unmasked_at: "2026-10-07T00:00:00Z" },
     ]);
-    expect(ids(classifyPeople(npcs, new Map()).unmasked)).toEqual(["a"]);
+    expect(ids(classifyPeople(npcs, new Map(), new Set()).unmasked)).toEqual(["a"]);
     // opened before the unmask: still unmasked
     expect(
-      ids(classifyPeople(npcs, new Map([["a", new Date("2026-09-15T00:00:00Z")]])).unmasked),
+      ids(classifyPeople(npcs, new Map([["a", new Date("2026-09-15T00:00:00Z")]]), new Set()).unmasked),
     ).toEqual(["a"]);
   });
 
@@ -109,14 +101,14 @@ describe("classifyPeople", () => {
     const { npcs } = make([
       { id: "a", revealed_at: "2026-10-07T00:00:00Z", unmasked_at: "2026-10-07T00:00:00Z" },
     ]);
-    expect(ids(classifyPeople(npcs, new Map()).unmasked)).toEqual(["a"]);
+    expect(ids(classifyPeople(npcs, new Map(), new Set()).unmasked)).toEqual(["a"]);
   });
 
   it("read exactly at unmasked_at counts as seen", () => {
     const { npcs } = make([
       { id: "a", revealed_at: "2026-09-01T00:00:00Z", unmasked_at: "2026-10-07T00:00:00Z" },
     ]);
-    const r = classifyPeople(npcs, new Map([["a", new Date("2026-10-07T00:00:00Z")]]));
+    const r = classifyPeople(npcs, new Map([["a", new Date("2026-10-07T00:00:00Z")]]), new Set());
     expect(r.unmasked).toEqual([]);
     expect(ids(r.ledger)).toEqual(["a"]);
   });
@@ -125,7 +117,7 @@ describe("classifyPeople", () => {
     const { npcs } = make([
       { id: "a", revealed_at: "2026-10-06T08:00:00Z", unmasked_at: "2026-10-07T00:00:00Z" },
     ]);
-    const r = classifyPeople(npcs, new Map());
+    const r = classifyPeople(npcs, new Map(), new Set());
     expect(ids(r.unmasked)).toEqual(["a"]);
     expect(r.faceDown).toEqual([]);
   });
@@ -134,14 +126,14 @@ describe("classifyPeople", () => {
     const { npcs } = make([
       { id: "a", revealed_at: "2026-10-08T00:00:00Z", unmasked_at: "2026-10-07T00:00:00Z" },
     ]);
-    const r = classifyPeople(npcs, new Map());
+    const r = classifyPeople(npcs, new Map(), new Set(["a"]));
     expect(r.unmasked).toEqual([]);
     expect(ids(r.faceDown)).toEqual(["a"]);
   });
 
   it("not unmasked without a known reveal", () => {
     const { npcs } = make([{ id: "a", unmasked_at: "2026-10-07T00:00:00Z" }]);
-    expect(ids(classifyPeople(npcs, new Map()).ledger)).toEqual(["a"]);
+    expect(ids(classifyPeople(npcs, new Map(), new Set()).ledger)).toEqual(["a"]);
   });
 
   it("keeps input order and handles empty input", () => {
@@ -150,8 +142,8 @@ describe("classifyPeople", () => {
       { id: "a", revealed_at: AFTER },
       { id: "b", revealed_at: AFTER },
     ]);
-    expect(ids(classifyPeople(npcs, new Map()).faceDown)).toEqual(["c", "a", "b"]);
-    expect(classifyPeople([], new Map())).toEqual({ faceDown: [], unmasked: [], ledger: [] });
+    expect(ids(classifyPeople(npcs, new Map(), new Set(["a", "b", "c"])).faceDown)).toEqual(["c", "a", "b"]);
+    expect(classifyPeople([], new Map(), new Set())).toEqual({ faceDown: [], unmasked: [], ledger: [] });
   });
 });
 

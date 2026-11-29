@@ -40,7 +40,7 @@
       <h2 id="world-mine" class="text-label text-muted-foreground mb-2">Only you know</h2>
       <ul class="rounded-lg border border-border bg-card divide-y divide-border">
         <li v-for="truth in world.onlyMine" :key="truth.id" class="px-4 py-3">
-          <p class="text-body text-foreground">{{ truth.title }}<EntityNewDot :is-new="isToldNew(truth)" title="New" class="ml-2" /></p>
+          <p class="text-body text-foreground">{{ truth.title }}<EntityNewDot :is-new="isToldNew(truth.id)" title="New" class="ml-2" /></p>
           <p class="text-caption text-muted-foreground/70 italic mt-0.5">Only yours, until you tell the table.</p>
           <RichTextViewer v-if="truth.body" :content="truth.body" class="mt-1" />
           <AppButton
@@ -61,7 +61,7 @@
       <h2 id="world-known" class="text-label text-muted-foreground mb-2">What we know</h2>
       <ul class="rounded-lg border border-border bg-card divide-y divide-border">
         <li v-for="truth in world.known" :key="truth.id" class="px-4 py-3">
-          <p class="text-body text-foreground">{{ truth.title }}<EntityNewDot :is-new="isToldNew(truth)" title="New" class="ml-2" /></p>
+          <p class="text-body text-foreground">{{ truth.title }}<EntityNewDot :is-new="isToldNew(truth.id)" title="New" class="ml-2" /></p>
           <p v-if="knownWithLabel(truth)" class="text-caption text-muted-foreground/70 italic mt-0.5" data-testid="known-with">{{ knownWithLabel(truth) }}</p>
           <RichTextViewer v-if="truth.body" :content="truth.body" class="mt-1" />
         </li>
@@ -72,7 +72,7 @@
       <h2 id="world-revealed" class="text-label text-muted-foreground mb-2">Secrets revealed</h2>
       <ul class="rounded-lg border border-border bg-card divide-y divide-border">
         <li v-for="secret in world.revealed" :key="secret.id" class="px-4 py-3">
-          <p class="text-body text-foreground">{{ secret.title }}<EntityNewDot :is-new="isToldNew(secret)" title="New" class="ml-2" /></p>
+          <p class="text-body text-foreground">{{ secret.title }}<EntityNewDot :is-new="isToldNew(secret.id)" title="New" class="ml-2" /></p>
           <RichTextViewer v-if="secret.body" :content="secret.body" class="mt-1" />
         </li>
       </ul>
@@ -93,7 +93,7 @@
         @toggle="toggle(item)"
       >
         <template #meta>
-          <EntityNewDot :is-new="isNew(item.entry.id, item.latestAt)" title="New" />
+          <EntityNewDot :is-new="isLoreNew(item.entry.id)" title="New" />
         </template>
         <div class="px-4 py-4 space-y-4">
           <img
@@ -138,7 +138,7 @@
         @toggle="toggleNote(note.id)"
       >
         <template #meta>
-          <EntityNewDot :is-new="isNoteNew(note.id, note.updated_at)" title="New" />
+          <EntityNewDot :is-new="isNoteNew(note.id)" title="New" />
           <AiGeneratedBadge variant="line" :provenance="note.ai_provenance" />
         </template>
         <div class="px-4 py-4">
@@ -164,11 +164,11 @@
  * knows offers "Tell the party" (#1258 item 14); one shared with some says who ("You and Mira know"). Below the lore
  * sit what the party has found (#1258 item 23) and the player's own questions, "Things we wonder" (item 24).
  *
- * Unread uses `player_read_items` (type `canon_lore`, keyed by the entry): an entry is new when it last grew after the
- * player last opened it. The time of that last visit is held while the entry is open, so the passages told since can
- * be marked New even though opening it marks it read.
+ * Unread is the server's set (`get_my_unread`, kinds `canon_lore` and `canon_told`), so a card's dot and the nav's agree.
+ * The unread row carries when the player last opened the entry; that time is held while the entry is open, so the
+ * passages told since can be marked New even though opening it marks it read and takes the row away.
  */
-import { computed, onBeforeUnmount, ref } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import TagChips from "@/components/common/TagChips.vue";
 import AiGeneratedBadge from "@/components/common/ai/AiGeneratedBadge.vue";
 import NoteReading from "@/components/notes/NoteReading.vue";
@@ -196,7 +196,8 @@ import { useAppUiStore } from "@/stores/ui/app";
 import { useNotesUiStore } from "@/stores/ui/notes";
 import { usePlayerBeliefs } from "@/composables/canon/usePlayerBeliefs";
 import { entryDate, worldDateLabel } from "@/lib/canon/canonLore";
-import { useMarkRead, useReadItems } from "@/composables/player/useReadItems";
+import { useMarkRead } from "@/composables/player/useReadItems";
+import { useIsUnread, useMyUnread } from "@/composables/player/useMyUnread";
 import { useLowArt } from "@/composables/useLowArt";
 
 const { world: worldRef, isLoading, error } = usePlayerCanon();
@@ -240,7 +241,7 @@ const { data: notesRaw } = usePlayerVisibleNotes();
 const { data: sessions } = usePlayerSessions();
 const calendar = useCalendarStore();
 const chronicle = computed(() => chronicleNotes(notesRaw.value ?? [], sessions.value));
-const { isNew: isNoteNew } = useReadItems("note");
+const isNoteNew = useIsUnread("note");
 const openNoteId = ref<string | null>(null);
 function toggleNote(id: string) {
   if (openNoteId.value !== id) markRead({ entityType: "note", entityId: id });
@@ -257,15 +258,15 @@ function worldDay(note: Note): string {
 }
 
 const { lowArt } = useLowArt();
-const { isNew, readAt } = useReadItems("canon_lore");
-const { isNew: isToldKnown } = useReadItems("canon_told");
-/** A truth or secret the DM told the party is New until the player has been on this tab with it showing (#1279 item 27). */
-const isToldNew = (e: PlayerCanonEntry) => e.revealed_at != null && isToldKnown(e.id, e.revealed_at);
+const { data: unread } = useMyUnread();
+const isLoreNew = useIsUnread("canon_lore");
+/** A truth or secret told to this player is New until the player has been on this tab with it showing (#1279 item 27). */
+const isToldNew = useIsUnread("canon_told");
 // Marked read as the tab is left, so the dot is seen on this visit and gone on the next.
 onBeforeUnmount(() => {
   if (readOnly.value) return;
   const w = world.value; // what was on screen: a line the filter hid was not seen
-  for (const e of [...w.onlyMine, ...w.known, ...w.revealed]) if (isToldNew(e)) markRead({ entityType: "canon_told", entityId: e.id });
+  for (const e of [...w.onlyMine, ...w.known, ...w.revealed]) if (isToldNew(e.id)) markRead({ entityType: "canon_told", entityId: e.id });
 });
 const { mutate: markRead } = useMarkRead();
 
@@ -274,6 +275,17 @@ const openId = ref<string | null>(null);
 const visits = ref(new Map<string, Date | null>());
 const visitBefore = (entryId: string) => visits.value.get(entryId) ?? null;
 
+/** The visit time of an open entry, from its unread row, and the entry marked read: held, because marking removes the row. */
+function noteVisit(id: string) {
+  const row = unread.value?.find((r) => r.kind === "canon_lore" && r.entity_id === id);
+  // Once a visit time is held the read this tab made itself must not replace it; a null one (never read, or no row) takes the row's.
+  const held = visits.value.get(id) ?? null;
+  const rowRead = row?.read_at ?? null;
+  visits.value.set(id, held ?? (rowRead === null ? null : new Date(rowRead)));
+  markRead({ entityType: "canon_lore", entityId: id });
+  return row !== undefined;
+}
+
 function toggle(item: PlayerLore) {
   const id = item.entry.id;
   if (openId.value === id) {
@@ -281,9 +293,19 @@ function toggle(item: PlayerLore) {
     return;
   }
   openId.value = id;
-  visits.value.set(id, readAt.value?.get(id) ?? null);
-  markRead({ entityType: "canon_lore", entityId: id });
+  visits.value.delete(id); // a fresh opening is judged from its own unread row
+  noteVisit(id);
 }
+
+// A passage told while an entry is open lights its row again: it is marked New and read, not left lit until the tab remounts.
+watch(
+  unread,
+  (rows) => {
+    const id = openId.value;
+    if (id === null || readOnly.value) return;
+    if (rows?.some((r) => r.kind === "canon_lore" && r.entity_id === id)) noteVisit(id);
+  },
+);
 
 const kindLabel = (item: PlayerLore) => (item.entry.lore_kind ? item.entry.lore_kind.charAt(0).toUpperCase() + item.entry.lore_kind.slice(1) : "Lore");
 /** The lore's date in the world, in the campaign's calendar, the way the DM's lore shows it; empty when it has none. */

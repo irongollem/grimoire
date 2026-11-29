@@ -5,21 +5,13 @@ import { formatSessionShortDay, playerSessionWhen } from "@/lib/sessions/session
 import type { NpcStatus, PlayerNpc } from "@/types/npc.types";
 import type { PlayerSessionLabel } from "@/types/session.types";
 
-/**
- * A reveal before this never lands face down. Everything a player already had
- * stays in the ledger on release day, rather than the whole People page
- * turning into a wall of unopened cards (same idiom as FEATURE_LAUNCH in
- * `useReadItems`).
- */
-export const NEW_TO_YOU_SINCE = new Date("2026-10-06T00:00:00Z");
-
 /** When, and in which session, a viewer first met an NPC. */
 export interface RevealMoment {
   revealed_at: string;
   session_id: string | null;
 }
 
-/** The earliest reveal moment per NPC from a viewer's `npc_reveals` rows. */
+/** The earliest reveal moment per NPC from a viewer's NPC rows of `reveals`. */
 export function earliestRevealPerNpc(
   rows: readonly { npc_id: string; revealed_at: string; session_id: string | null }[],
 ): Map<string, RevealMoment> {
@@ -49,7 +41,7 @@ export function withRevealMoments(
 }
 
 export interface ClassifiedPeople {
-  /** Revealed since launch and never opened: waiting to be turned. */
+  /** Unread reveals (`get_my_unread`, the same set as the People nav dot): waiting to be turned. */
   faceDown: PlayerNpc[];
   /** Met under a cover identity, since unmasked, not yet opened afterwards. */
   unmasked: PlayerNpc[];
@@ -60,6 +52,7 @@ export interface ClassifiedPeople {
 export function classifyPeople(
   npcs: readonly PlayerNpc[],
   readAt: ReadonlyMap<string, Date>,
+  unread: ReadonlySet<string>,
 ): ClassifiedPeople {
   const out: ClassifiedPeople = { faceDown: [], unmasked: [], ledger: [] };
   for (const npc of npcs) {
@@ -71,7 +64,7 @@ export function classifyPeople(
     // met at the very moment the cover was lifted was still met in disguise.
     if (unmaskedAt && revealed && revealed <= unmaskedAt && !(read && read >= unmaskedAt)) {
       out.unmasked.push(npc);
-    } else if (revealed && revealed > NEW_TO_YOU_SINCE && !read) {
+    } else if (unread.has(npc.id)) {
       out.faceDown.push(npc);
     } else {
       out.ledger.push(npc);

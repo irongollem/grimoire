@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
 import { reportHandledError } from "@/lib/observability/sentry";
 import { queueNoteEmbedding } from "@/composables/notes/useNotes";
+import { REVEALS_KEY } from "@/lib/campaignLiveSync/registry";
 import { useCampaignStore } from "@/stores/campaign";
 import { dropLoggedSession } from "@/composables/campaign/useCampaignSession";
 import { sortSessionLog } from "@/lib/sessions/sessionPrefill";
@@ -105,7 +106,7 @@ export function useMergeCampaignSessions() {
     onSuccess: (_row, { keepId, absorbId }) => {
       dropLoggedSession(absorbId);
       // Everything that hung off the absorbed row now hangs off the kept one.
-      for (const key of [CAMPAIGN_SESSIONS_KEY, "notes", "session-facts", "npc-reveals", SESSION_LEARNED_KEY]) {
+      for (const key of [CAMPAIGN_SESSIONS_KEY, "notes", "session-facts", REVEALS_KEY, SESSION_LEARNED_KEY]) {
         void queryClient.invalidateQueries({ queryKey: [key] });
       }
       void reembedSessionNotes(keepId);

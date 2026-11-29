@@ -90,14 +90,14 @@ export function useShareCandidates(kind: Ref<ShareKind>) {
           id: npc.id,
           update: npcShareUpdate([...new Set([...npc.player_visible_to, ...memberIds])], npc.player_visible_fields),
         });
-        return { table: "npc_reveals", entityColumn: "npc_id", entityId, memberIds };
+        return { table: "reveals", entityColumn: "npc_id", entityId, memberIds };
       }
       case "place":
         await updateLocation.mutateAsync({ id: entityId, update: { player_visible_to: memberIds } });
-        return { table: "location_reveals", entityColumn: "location_id", entityId, memberIds };
+        return { table: "reveals", entityColumn: "location_id", entityId, memberIds };
       case "handout":
         await handouts.share(entityId, memberIds);
-        return { table: "handout_reveals", entityColumn: "document_id", entityId, memberIds };
+        return { table: "reveals", entityColumn: "document_id", entityId, memberIds };
       case "creature": {
         const monster = (monsterIndex.value ?? []).find((m) => m.id === entityId);
         if (!monster) throw new Error("That creature is no longer in the bestiary");

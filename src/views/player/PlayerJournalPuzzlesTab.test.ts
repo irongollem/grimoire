@@ -5,7 +5,7 @@ import PlayerJournalPuzzlesTab from "./PlayerJournalPuzzlesTab.vue";
 import { useLowArt } from "@/composables/useLowArt";
 import type { PuzzleRoom } from "@/types/puzzle.types";
 
-vi.mock("@/composables/player/useReadItems", () => ({ useReadItems: () => ({ isNew: () => false }) }));
+vi.mock("@/composables/player/useMyUnread", () => ({ useIsUnread: () => () => false }));
 
 const puzzle = {
   id: "p1",

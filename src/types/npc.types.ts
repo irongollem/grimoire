@@ -123,7 +123,7 @@ export const NPC_LIST_COLUMNS = [
 export type PlayerNpc = Omit<Npc, "name" | "size"> & {
   name: string | null;
   relevance?: number;
-  /** First moment this viewer could see the NPC (`npc_reveals`); null when unknown. */
+  /** First moment this viewer could see the NPC (`reveals`); null when unknown. */
   revealed_at?: string | null;
   /** The session of the viewer's earliest reveal of this NPC (null: outside the log). */
   revealed_session_id?: string | null;

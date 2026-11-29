@@ -49,6 +49,8 @@ export const THREADS_KEY = "quest_threads";
 export const CLOCKS_KEY = "quest_clocks";
 export const OBJECTIVES_KEY = "quest_objectives";
 export const PLAYER_NPCS_KEY = "player-npcs";
+/** The root of every read of the reveals log (people, places and handouts shown to a character). */
+export const REVEALS_KEY = "reveals";
 export const PLAYER_NOTES_KEY = "player-notes";
 /** The notes still to sort into canon (#1226): the Notes page's one-time list. */
 export const NOTE_SORTING_KEY = "note-sorting";
@@ -173,13 +175,16 @@ const SYNC_TABLE_OVERRIDES: Readonly<Record<string, readonly string[]>> = {
   // The table's own name still rings on a delete, which the `_player` signal
   // does not cover, so it refreshes the players' projection as well.
   notes: ["notes", PLAYER_NOTES_KEY, CAMPAIGN_SECRETS_KEY],
+  // A discovery reaching or leaving a character changes what is new for them (#1292).
+  discovered_monsters: ["discovered-monsters", REVEALS_KEY],
   factions: ["factions", PLAYER_FACTIONS_KEY, CAMPAIGN_SECRETS_KEY, CONNECTIONS_KEY],
   locations: ["locations", CAMPAIGN_SECRETS_KEY, CONNECTIONS_KEY],
   // A recipe card names and pictures its items through get_craftable_output_items.
   items: ["items", CAMPAIGN_SECRETS_KEY, "craftable-output-items", CONNECTIONS_KEY],
   // A deity is a node of the web: a rename or a new portrait reaches every sheet that names it.
   deities: ["deities", CONNECTIONS_KEY],
-  puzzle_rooms: ["puzzle_rooms", CAMPAIGN_SECRETS_KEY],
+  // REVEALS_KEY: puzzles have no player signal, so an unshare reaches the player's unread set only through this one.
+  puzzle_rooms: ["puzzle_rooms", CAMPAIGN_SECRETS_KEY, REVEALS_KEY],
   npcs: ["npcs", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, CONNECTIONS_KEY],
   // get_connections (#1084) reads these as ties: a quest's giver and place, an NPC's pack. A rename also
   // reaches every sheet that names the other end.
@@ -188,8 +193,9 @@ const SYNC_TABLE_OVERRIDES: Readonly<Record<string, readonly string[]>> = {
   npc_inventory: ["npc-inventory", CONNECTIONS_KEY],
   // The DM's editor and the players' view read the same two tables; a player
   // taking a pin also rings it, which is how the DM watches a notice come down.
-  notice_boards: [NOTICE_BOARDS_KEY, PLAYER_NOTICE_BOARDS_KEY],
-  notice_board_pins: [NOTICE_BOARDS_KEY, PLAYER_NOTICE_BOARDS_KEY],
+  // REVEALS_KEY: revealing or hiding a board, or a notice going up or coming down, moves it in or out of the unread set.
+  notice_boards: [NOTICE_BOARDS_KEY, PLAYER_NOTICE_BOARDS_KEY, REVEALS_KEY],
+  notice_board_pins: [NOTICE_BOARDS_KEY, PLAYER_NOTICE_BOARDS_KEY, REVEALS_KEY],
   // A role change (#590) moves a campaign between a DM's list and a player's,
   // so the other account's switcher and DM gate re-read the role-scoped lists.
   campaign_members: ["campaign-members", "campaigns", "my-memberships", PLAYER_SONGS_KEY],
@@ -231,12 +237,9 @@ export const SIGNAL_SOURCE_ENTRIES: ReadonlyArray<readonly [string, readonly str
   // player, DM-only, or carry no campaign_id (places and characters ring
   // through their parent).
   //
-  // What a player has been shown. The unsorted-facts count reads all three
-  // reveal tables under the "npc-reveals" root, and the session log files every
-  // reveal as a learned moment.
-  ["handout_reveals", ["session-learned", "npc-reveals"]],
-  ["location_reveals", ["session-learned", "npc-reveals"]],
-  ["npc_reveals", ["npc-reveals", PLAYER_NPCS_KEY, "session-learned"]],
+  // What a player has been shown: one log for people, places and handouts. Every read of it sits under the
+  // REVEALS_KEY root, and the session log files each reveal as a learned moment.
+  ["reveals", [REVEALS_KEY, "session-learned"]],
   ["npc_memories", [NPC_MEMORIES_KEY]],
   // What a party member lived through while someone else played them (#1021 row 26): their player reads it.
   ["party_member_memories", [PARTY_MEMBER_MEMORIES_KEY]],
@@ -247,7 +250,8 @@ export const SIGNAL_SOURCE_ENTRIES: ReadonlyArray<readonly [string, readonly str
   ["character_caretakers", [CHARACTER_CARETAKERS_KEY, WHILE_AWAY_KEY]],
   ["player_npc_ratings", ["player_npc_ratings"]],
   ["npc_favors", ["npc_favors"]],
-  ["faction_party_members", ["faction-party-members", "party-member-factions", "player-faction-party-members", PLAYER_FACTIONS_KEY, PLAYER_KIN_KEY, CONNECTIONS_KEY]],
+  // REVEALS_KEY: leaving a faction takes the truths it knew off the unread set.
+  ["faction_party_members", ["faction-party-members", "party-member-factions", "player-faction-party-members", PLAYER_FACTIONS_KEY, PLAYER_KIN_KEY, CONNECTIONS_KEY, REVEALS_KEY]],
   ["party_member_tracker_state", ["tracker_state"]],
   // A pinned form widens get_player_visible_monsters (Wild Shape candidates).
   ["pinned_forms", ["pinned-forms", "monsters"]],
@@ -320,8 +324,9 @@ export const SIGNAL_SOURCE_ENTRIES: ReadonlyArray<readonly [string, readonly str
   // Family trees (#1083). Players cannot read the table; the ring tells them to re-read their kin projection.
   ["kin_links", [KIN_LINKS_KEY, PLAYER_KIN_KEY, CONNECTIONS_KEY]],
   // World Web (#1084). Players cannot read the table; their projection hangs off the same root.
-  ["world_links", [CONNECTIONS_KEY]],
-  ["canon_entries", [CANON_KEY, CONNECTIONS_KEY]],
+  // REVEALS_KEY on the next three: an unshare takes a truth, a secret, a lore entry or a told passage off the unread set.
+  ["world_links", [CONNECTIONS_KEY, REVEALS_KEY]],
+  ["canon_entries", [CANON_KEY, CONNECTIONS_KEY, REVEALS_KEY]],
   // A clue and its found tick, read under the same root as the entries.
   ["canon_clues", [CANON_KEY]],
   // What is moving (#1226 story 4) and lore told in passages (story 5): DM-only rows read under the canon root.
@@ -350,7 +355,7 @@ export const SIGNAL_SOURCE_ENTRIES: ReadonlyArray<readonly [string, readonly str
   ["campaign_habitat_life", [CANON_KEY]],
   // Who lives in the world (#1255 item 30): DM-only rows, read by name through campaign_peoples_named under the canon root.
   ["campaign_peoples", [CANON_KEY]],
-  ["canon_lore_passages", [CANON_KEY]],
+  ["canon_lore_passages", [CANON_KEY, REVEALS_KEY]],
   // The record (#1021). A member re-reads through RLS, which shows only what the party knows.
   ["story_facts", [STORY_RECORD_KEY]],
   ["story_fact_links", [STORY_RECORD_KEY]],
@@ -376,14 +381,14 @@ export const SIGNAL_SOURCE_ENTRIES: ReadonlyArray<readonly [string, readonly str
   // It refreshes the DM's `npcs` root as well: a co-DM's or a second device's
   // edit rings it and must reach this tab.
   // PLAYER_KIN_KEY: a player sees a kin link only between people they can see (#1083), so a reveal changes it.
-  ["npcs_player", ["npcs", PLAYER_NPCS_KEY, PLAYER_KIN_KEY]],
+  ["npcs_player", ["npcs", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, REVEALS_KEY]],
   // Same shape for notes and factions (secret blocks, #932): players can no
   // longer select either table, because a raw row would carry the DM-only
   // passages. They read `get_player_visible_notes` / `_factions`, which strip
   // them, and hear about changes here. Every `<table>_player` signal refreshes
   // both the DM root and the players' projection root for its table, so any
   // device or a player's write reaches every tab.
-  ["notes_player", ["notes", PLAYER_NOTES_KEY]],
+  ["notes_player", ["notes", PLAYER_NOTES_KEY, REVEALS_KEY]],
   // The one-time list of notes still to sort into canon (#1226 story 6): DM-only rows, read under one root.
   ["note_sorting", [NOTE_SORTING_KEY]],
   ["factions_player", ["factions", PLAYER_FACTIONS_KEY, PLAYER_KIN_KEY]],
@@ -395,9 +400,10 @@ export const SIGNAL_SOURCE_ENTRIES: ReadonlyArray<readonly [string, readonly str
   // player root exists to add.
   // Sharing a place can share its linked NPCs, so the People projection
   // (PLAYER_NPCS_KEY) re-reads too; that is deliberate, not a stray key.
-  ["locations_player", ["locations", PLAYER_NPCS_KEY, PLAYER_KIN_KEY]],
-  ["quests_player", ["quests", LEVEL_MILESTONES_KEY]],
-  ["quest_beats_player", [BEATS_KEY]],
+  ["locations_player", ["locations", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, REVEALS_KEY]],
+  ["quests_player", ["quests", LEVEL_MILESTONES_KEY, REVEALS_KEY]],
+  // REVEALS_KEY: a beat hidden again takes its quest off the unread set.
+  ["quest_beats_player", [BEATS_KEY, REVEALS_KEY]],
   // A level milestone shows each objective it waits on as done or not (#1021 row 27).
   ["quest_objectives_player", [OBJECTIVES_KEY, LEVEL_MILESTONES_KEY]],
   // Not in SYNC_TABLES: the root is not the table's name. `items` as well: an
@@ -418,7 +424,8 @@ export const SIGNAL_SOURCE_ENTRIES: ReadonlyArray<readonly [string, readonly str
   // (20261004105821) rings only when a document a player holds changes. Only
   // the players' root is refreshed; the DM's own `scriptorium` queries back an
   // open editor and must not be refetched underneath it.
-  ["scriptorium_documents", [PLAYER_HANDOUTS_KEY, SESSION_LEARNED_KEY]],
+  // REVEALS_KEY: unsharing a handout takes it off the unread set.
+  ["scriptorium_documents", [PLAYER_HANDOUTS_KEY, SESSION_LEARNED_KEY, REVEALS_KEY]],
   // "Mentioned in" (#972). The index of @mentions is DM-only and rewritten by
   // a trigger only when a source's set of mentions actually changes
   // (20261004221637), so an autosave that leaves them alone rings nothing.

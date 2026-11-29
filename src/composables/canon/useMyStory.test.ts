@@ -76,7 +76,7 @@ describe("useMyStory: Add to my story", () => {
   });
 
   it("puts the new passage after the ones the player already reads", async () => {
-    world.value = { onlyMine: [], known: [], lore: [], backstories: [{ entry: { id: "entry-new" }, memberId: "m1", passages: [{ id: "p", sort_order: 4 }], latestDmAt: null }] };
+    world.value = { onlyMine: [], known: [], lore: [], backstories: [{ entry: { id: "entry-new" }, memberId: "m1", passages: [{ id: "p", sort_order: 4 }] }] };
     const story = run();
     story.add.mutate({ shareWithParty: false });
     await flushPromises();
@@ -127,7 +127,7 @@ describe("useMyStory: DM edits", () => {
   it("reads the edit marks of the caller's own passages only", async () => {
     world.value = {
       onlyMine: [], known: [], lore: [], premise: [], revealed: [],
-      backstories: [{ entry: { id: "e" }, memberId: "m1", passages: [{ id: "mine", sort_order: 0 }, { id: "theirs", sort_order: 1 }], latestDmAt: null }],
+      backstories: [{ entry: { id: "e" }, memberId: "m1", passages: [{ id: "mine", sort_order: 0 }, { id: "theirs", sort_order: 1 }] }],
     };
     fake.seed("canon_lore_passages", [
       { id: "mine", campaign_id: "c1", author_id: "lotte", dm_edited_at: "2026-11-20T00:00:00Z", body_before_dm_edit: "before" },

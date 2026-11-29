@@ -31,7 +31,7 @@ Say **session** for the first. Do not say "play mode" — `/play` belongs to the
 - **Players** read two projections, both `SECURITY DEFINER`, gated on `private.is_campaign_member`, never returning `user_id`: `get_player_session_state(uuid)` (the open session: `is_running`, `started_at`, `session_id`, `number`, `title`; no rows once it ends) and `get_player_sessions(uuid)` (`id`, `number`, `title`, `played_on`, `started_at`, `ended_at` for every session: the labels People and the journal print). Both are in `supabase/tests/definer_refusal_registry.test.sql`.
 - **Links to a session**: `notes.session_id` (a session note belongs to a session; `notes.session_num` is gone, so a note's number is its session's), `session_proposals.session_id`, `encounter_state.session_id` (now a real foreign key into the log), `npc_memories.session_id` (what an NPC and the party told each other, #1019, filed by the DM rather than swept in at Start; see npcs.md), `character_caretakers.session_id` (a character handed to another member for the session, #1059: start and continue file the hand-overs granted between sessions, and ending the session ends them; see party-characters.md, "Look after my character") and the learned-moment tables below. Every foreign key is `on delete set null`: deleting a session leaves its note, proposal and moments in place, unlinked. The one exception is a hand-over, which is deleted with its session: unlinked, it would read as granted between sessions and come back into force. `zz_same_campaign_refs` keeps each link inside one campaign.
 - **Live sync**, the campaign doorbell. Every write rings `campaign_sessions` (`campaign_sessions_signal_insert|update|delete`). On a DM's client `useCampaignLiveSync` re-reads the live session (`refetchCampaignSession()`) and invalidates the `campaign-sessions` log query; `SIGNAL_KEYS` maps the same signal to `player-session-state` and `player-sessions`, so a player's live indicator and labels refresh. It is in `live_sync_registry.test.sql`.
-- **Demo copy**: `campaign_sessions` is a copied table (tier 1), so a template's session notes keep their numbers and links. Nothing a session references is left uncopied; `location_reveals` and `handout_reveals` are play state and are not copied.
+- **Demo copy**: `campaign_sessions` is a copied table (tier 1), so a template's session notes keep their numbers and links. Nothing a session references is left uncopied; `reveals` is play state and is not copied.
 - **Backup and export** carry the log. A backup restores sessions before notes and remaps both links; an older backup's `session_num` becomes sessions the way the migration did. Markdown export writes `session` and `session_title` for a session note.
 
 - **Composable**: `useCampaignSession()` in `src/composables/campaign/` is a module-level singleton owning the first read and the commands (`start(options)`, `end()`). It has **no channel of its own**: the table rides the campaign doorbell in `useCampaignLiveSync`, which calls `refetchCampaignSession()` on each `campaign_sessions` ring and on reconnect. It is handled by hand rather than only through `SIGNAL_KEYS` because it feeds a store ref, not a list query, the same shape as the `campaigns` re-read beside it.
@@ -98,24 +98,24 @@ Read by `usePlayerSessionState`, refreshed by the campaign doorbell. Every write
 
 ## What the party learned
 
-Every moment the table learned something carries the session it belongs to (migration `20261006072853`). Six kinds, and where each one records its session:
+Every moment the table learned something carries the session it belongs to (migration `20261006072853`). Six kinds, and where each one records its session (people, places and handouts are one log, `reveals`, whose kind is which of `npc_id`, `location_id` and `document_id` is set):
 
 | Kind (list heading) | Table | Written when |
 | --- | --- | --- |
-| People met | `npc_reveals` (`20261005220422`, plus `session_id`, `approximate`) | an NPC, or its location's linked NPCs, is first shared with a party member |
-| Places | `location_reveals` (new) | a location is first shared with a party member |
-| Handouts | `handout_reveals` (new) | a Scriptorium document is first shared with a party member |
+| People met | `reveals` (`npc_id` set) | an NPC, or its location's linked NPCs, is first shared with a party member |
+| Places | `reveals` (`location_id` set) | a location is first shared with a party member |
+| Handouts | `reveals` (`document_id` set) | a Scriptorium document is first shared with a party member |
 | Creatures discovered | `discovered_monsters` (`session_id`) | the party discovers a monster |
 | Quests | `quest_beat_transitions` (`session_id`) | a quest step happens |
 | Combat | `encounter_state.session_id` | the `go_live` command (the runner passes the session it ensured), read-only on the page |
 
 - **Stamping.** `public.stamp_open_session()` is a `before insert` trigger on each table: if the row has no `session_id` it takes the campaign's open session. It is a trigger function, so it has no `EXECUTE` grant.
 - **Prep moments join the next session.** What is shared while no session is open has no session yet; `start_campaign_session` attaches every unstamped, non-approximate moment recorded since the last session ended. "Since" never reaches before `private.session_log_began()`, so older moments are never swept into the first session.
-- **Approximate.** `approximate` marks a moment whose time was reconstructed, not recorded: the backfills of `npc_reveals`, `location_reveals` and `handout_reveals` use the entity's `created_at`. Approximate moments are never attached automatically.
-- **The DM alone may move one.** `update` is revoked on these tables and `grant update (session_id)` given back, with a `_dm_update` policy: the only change anyone can make to a moment is which session it is in. `quest_beat_transitions` stays append-only in substance for the same reason. The two new reveal tables are written only by triggers, readable by the DM and by the member they belong to.
+- **Approximate.** `approximate` marks a moment whose time was reconstructed, not recorded: a reveal backfilled for something shared before the log began takes the entity's `created_at`. Approximate moments are never attached automatically.
+- **The DM alone may move one.** `update` is revoked on these tables and `grant update (session_id)` given back, with a `_dm_update` policy: the only change anyone can make to a moment is which session it is in. `quest_beat_transitions` stays append-only in substance for the same reason. `reveals` is written only by triggers, readable by the DM and by the member they belong to.
 - **The unsorted list.** Moments before the log began, and anything the DM leaves, have `session_id` null. `/sessions/unsorted` works through them.
-- **Live sync.** The page's reads sit under the `session-learned` query root (`SESSION_LEARNED_KEY`, `src/lib/sessions/learned.ts`); the reveal and discovery tables' rings refresh it (`SIGNAL_KEYS`).
-- **Demo copy.** `location_reveals` and `handout_reveals` are tier 1 with `copy = false`: a demo starts with nothing shared.
+- **Live sync.** The page's reads sit under the `session-learned` query root (`SESSION_LEARNED_KEY`, `src/lib/sessions/learned.ts`); the `reveals` and discovery rings refresh it (`SIGNAL_KEYS`).
+- **Demo copy.** `reveals` is tier 1 with `copy = false`: a demo starts with nothing shared.
 
 `src/lib/sessions/learned.ts` shapes the rows into entries (`LearnedEntry`, one per kind, entity and session, each with the `recordRefs` to update when it moves); `useSessionLearned` reads and moves them, `useShareCandidates` and `useFileShared` back the "forgot to share" correction.
 

@@ -2,6 +2,7 @@ import { computed, type ComputedRef } from "vue";
 import { useQuery } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
 import { fetchAllRows } from "@/lib/fetchAllRows";
+import { REVEALS_KEY } from "@/lib/campaignLiveSync/registry";
 import { useCampaignStore } from "@/stores/campaign";
 import type { SessionFacts } from "@/lib/sessions/sessionLog";
 
@@ -10,25 +11,24 @@ import type { SessionFacts } from "@/lib/sessions/sessionLog";
  * (distinct NPCs revealed during it) and encounters run in it. One read per
  * kind for the whole campaign, not one per row.
  *
- * The NPC read sits under the `npc-reveals` root so the world subscription's
- * existing invalidation of that root keeps it live; the encounter read rides
+ * The NPC read sits under the `reveals` root so the `reveals` doorbell keeps it live; the encounter read rides
  * the `encounter_state` row events the campaign channel already carries.
  */
 export function useSessionFacts(): ComputedRef<Map<string, SessionFacts>> {
   const campaign = useCampaignStore();
 
   const reveals = useQuery({
-    queryKey: computed(() => ["npc-reveals", "by-session", campaign.activeCampaignId] as const),
+    queryKey: computed(() => [REVEALS_KEY, "by-session", campaign.activeCampaignId] as const),
     queryFn: async ({ queryKey: [, , cid] }) => {
       if (cid === null) throw new Error("useSessionFacts fetched without a campaign");
       return fetchAllRows<{ session_id: string; npc_id: string }>((from, to) =>
         supabase
-          .from("npc_reveals")
+          .from("reveals")
           .select("session_id,npc_id")
           .eq("campaign_id", cid)
+          .not("npc_id", "is", null)
           .not("session_id", "is", null)
-          .order("npc_id")
-          .order("party_member_id")
+          .order("id")
           .range(from, to),
       );
     },
@@ -81,29 +81,21 @@ export function useSessionFacts(): ComputedRef<Map<string, SessionFacts>> {
 export function useUnsortedCount() {
   const campaign = useCampaignStore();
   return useQuery({
-    queryKey: computed(() => ["npc-reveals", "unsorted-count", campaign.activeCampaignId] as const),
+    queryKey: computed(() => [REVEALS_KEY, "unsorted-count", campaign.activeCampaignId] as const),
     queryFn: async ({ queryKey: [, , cid] }): Promise<number> => {
       if (cid === null) throw new Error("useUnsortedCount fetched without a campaign");
-      const kinds = [
-        { table: "npc_reveals", column: "npc_id" },
-        { table: "location_reveals", column: "location_id" },
-        { table: "handout_reveals", column: "document_id" },
-      ] as const;
-      let total = 0;
-      for (const { table, column } of kinds) {
-        const rows = await fetchAllRows<Record<string, string>>((from, to) =>
+      const rows = await fetchAllRows<{ npc_id: string | null; location_id: string | null; document_id: string | null }>(
+        (from, to) =>
           supabase
-            .from(table)
-            .select(column)
+            .from("reveals")
+            .select("npc_id,location_id,document_id")
             .eq("campaign_id", cid)
             .is("session_id", null)
-            .order(column)
-            .order("party_member_id")
+            .order("id")
             .range(from, to),
-        );
-        total += new Set(rows.map((row) => row[column])).size;
-      }
-      return total;
+      );
+      // Exactly one of the three is set (reveals_one_thing), and ids are uuids, so one set counts distinct things.
+      return new Set(rows.map((row) => row.npc_id ?? row.location_id ?? row.document_id)).size;
     },
     enabled: () => !!campaign.activeCampaignId,
   });

@@ -28,7 +28,7 @@
             </div>
             <div class="mt-1.5 flex flex-wrap items-center gap-3">
               <span class="text-label text-muted-foreground/60">{{ formatDate(h.updated_at) }}</span>
-              <EntityNewDot :is-new="isNew(h.id, h.updated_at)" title="New" />
+              <EntityNewDot :is-new="isNew(h.id)" title="New" />
             </div>
           </div>
           <IconChevronRight class="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
@@ -58,7 +58,7 @@ import type { PlayerHandoutSummary } from "@/scriptorium/composables/usePlayerHa
 defineProps<{
   isLoading: boolean;
   handouts: PlayerHandoutSummary[];
-  isNew: (id: string, updatedAt: string) => boolean;
+  isNew: (id: string) => boolean;
   formatDate: (iso: string) => string;
 }>();
 

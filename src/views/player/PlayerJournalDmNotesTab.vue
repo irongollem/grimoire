@@ -24,7 +24,7 @@
       @toggle="$emit('toggleNote', note.id)"
     >
       <template #meta>
-        <EntityNewDot :is-new="isNoteNew(note.id, note.updated_at)" title="New" />
+        <EntityNewDot :is-new="isNoteNew(note.id)" title="New" />
         <IconPin v-if="note.is_pinned" class="h-2.5 w-2.5 text-primary shrink-0" />
         <span class="text-caption text-muted-foreground/70 italic">by DM</span>
         <AiGeneratedBadge variant="line" :provenance="note.ai_provenance" />
@@ -57,7 +57,7 @@ const { dmNotes } = defineProps<{
   isLoading: boolean;
   dmNotes: Note[];
   selectedNote: string | null;
-  isNoteNew: (id: string, updatedAt: string) => boolean;
+  isNoteNew: (id: string) => boolean;
   formatDate: (iso: string) => string;
 }>();
 

@@ -16,7 +16,7 @@
         >
           <div class="flex items-start justify-between gap-2">
             <div class="flex items-center gap-2 min-w-0">
-              <EntityNewDot :is-new="isQuestNew(q.id, q.updated_at)" title="New" />
+              <EntityNewDot :is-new="isQuestNew(q.id)" title="New" />
               <p class="text-heading-xs font-semibold text-foreground truncate">{{ q.title }}</p>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
@@ -47,6 +47,6 @@ defineProps<{
   isLoading: boolean;
   quests: Quest[];
   questGroups: [string, Quest[]][];
-  isQuestNew: (id: string, updatedAt: string) => boolean;
+  isQuestNew: (id: string) => boolean;
 }>();
 </script>
