@@ -13,7 +13,6 @@ const form: IdentityFormSlice = {
   subrace: "",
   species_id: null,
   disguise_species_id: null,
-  disguise_race: null,
   disguise_subrace: null,
   background_id: null,
   height: null,
@@ -116,16 +115,16 @@ describe("PartyMemberIdentityTab edits", () => {
     it("picking a disguise species stores its name as the race shown, and resets the disguise variant", () => {
       const w = mountTab("", 1, shifter);
       combos(w)[1].vm.$emit("update:modelValue", "sp-9");
-      expect(lastPatch(w)).toEqual({ disguise_species_id: "sp-9", disguise_race: "Elf", disguise_subrace: null });
+      expect(lastPatch(w)).toEqual({ disguise_species_id: "sp-9", disguise_subrace: null });
       combos(w)[1].vm.$emit("update:modelValue", "");
-      expect(lastPatch(w)).toEqual({ disguise_species_id: null, disguise_race: null, disguise_subrace: null });
+      expect(lastPatch(w)).toEqual({ disguise_species_id: null, disguise_subrace: null });
     });
 
     it("clears the whole disguise at once, and the button only shows while one is set", async () => {
       expect(mountTab("", 1, shifter).text()).not.toContain("Clear disguise");
-      const w = mountTab("", 1, { ...shifter, form: { ...shifter.form, disguise_species_id: "sp-9", disguise_race: "Elf" } });
+      const w = mountTab("", 1, { ...shifter, form: { ...shifter.form, disguise_species_id: "sp-9" } });
       await w.findAll("button").find((b) => b.text() === "Clear disguise")!.trigger("click");
-      expect(lastPatch(w)).toEqual({ disguise_species_id: null, disguise_race: null, disguise_subrace: null });
+      expect(lastPatch(w)).toEqual({ disguise_species_id: null, disguise_subrace: null });
     });
 
     it("offers a disguise variant only when the disguise species has some", () => {

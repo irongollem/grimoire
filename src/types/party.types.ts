@@ -170,7 +170,6 @@ export interface PartyMember {
   /** When the player asked the DM to draw their doll (#975); null = no open ask. */
   doll_requested_at?: string | null;
   disguise_species_id: string | null;
-  disguise_race: string | null;
   disguise_subrace: string | null;
   background_id: string | null;
   max_hp: number;

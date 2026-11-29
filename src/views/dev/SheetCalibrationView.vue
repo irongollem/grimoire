@@ -313,7 +313,6 @@ const sampleMember: PartyMember = {
   subrace: "High Elf",
   species_id: null,
   disguise_species_id: null,
-  disguise_race: null,
   disguise_subrace: null,
   background_id: null,
   max_hp: 88,

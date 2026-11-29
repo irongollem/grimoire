@@ -248,12 +248,11 @@ function onSpeciesSelected(id: string) {
 }
 
 function onDisguiseSpeciesSelected(id: string) {
-  const name = allSpeciesMap[id] ?? null;
-  patch({ disguise_species_id: id || null, disguise_race: name, disguise_subrace: null });
+  patch({ disguise_species_id: id || null, disguise_subrace: null });
 }
 
 function clearDisguise() {
-  patch({ disguise_species_id: null, disguise_race: null, disguise_subrace: null });
+  patch({ disguise_species_id: null, disguise_subrace: null });
 }
 </script>
 
