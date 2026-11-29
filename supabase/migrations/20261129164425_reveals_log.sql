@@ -13,10 +13,7 @@
 -- is the one remembered). No `updated_at`: a log row's moment is `revealed_at`, and a column nothing reads is a fact
 -- stored for nobody (CLAUDE.md, Sanctioned Exceptions). This PR moves storage only: what a player sees is unchanged.
 
--- ── 1. Nothing is shared while the rows move ─────────────────────────────────
-lock table public.npc_reveals, public.location_reveals, public.handout_reveals in access exclusive mode;
-
--- ── 2. The log ───────────────────────────────────────────────────────────────
+-- ── 1. The log ───────────────────────────────────────────────────────────────
 create table public.reveals (
   id              uuid primary key default gen_random_uuid(),
   campaign_id     uuid not null references public.campaigns (id) on delete cascade,
@@ -56,34 +53,41 @@ grant select on public.reveals to authenticated;
 grant update (session_id) on public.reveals to authenticated;
 grant select, insert, update, delete on public.reveals to service_role;
 
--- ── 3. The rows move, exactly as they were (before any trigger exists: the session stamp would file every unsorted
---      reveal under whatever session is open, and the rings would wake every campaign) ─────────────────────────
-insert into public.reveals (campaign_id, party_member_id, npc_id, revealed_at, session_id, approximate)
-select campaign_id, party_member_id, npc_id, revealed_at, session_id, approximate from public.npc_reveals;
-insert into public.reveals (campaign_id, party_member_id, location_id, revealed_at, session_id, approximate)
-select campaign_id, party_member_id, location_id, revealed_at, session_id, approximate from public.location_reveals;
-insert into public.reveals (campaign_id, party_member_id, document_id, revealed_at, session_id, approximate)
-select campaign_id, party_member_id, document_id, revealed_at, session_id, approximate from public.handout_reveals;
-
+-- ── 2. The rows move, exactly as they were ──────────────────────────────────
+-- One `do` block, so the lock, the copy, the count and the drop are one transaction (the CLI runs a migration file
+-- statement by statement): a share committed between the copy and the drop would otherwise be lost. Before any
+-- trigger exists on the log, because the session stamp would file every unsorted reveal under whatever session is
+-- open, and the rings would wake every campaign.
 do $$
 declare
-  v_old bigint := (select count(*) from public.npc_reveals) + (select count(*) from public.location_reveals)
-                + (select count(*) from public.handout_reveals);
-  v_new bigint := (select count(*) from public.reveals);
+  v_old bigint;
+  v_new bigint;
 begin
+  lock table public.npc_reveals, public.location_reveals, public.handout_reveals in access exclusive mode;
+
+  insert into public.reveals (campaign_id, party_member_id, npc_id, revealed_at, session_id, approximate)
+  select campaign_id, party_member_id, npc_id, revealed_at, session_id, approximate from public.npc_reveals;
+  insert into public.reveals (campaign_id, party_member_id, location_id, revealed_at, session_id, approximate)
+  select campaign_id, party_member_id, location_id, revealed_at, session_id, approximate from public.location_reveals;
+  insert into public.reveals (campaign_id, party_member_id, document_id, revealed_at, session_id, approximate)
+  select campaign_id, party_member_id, document_id, revealed_at, session_id, approximate from public.handout_reveals;
+
+  v_old := (select count(*) from public.npc_reveals) + (select count(*) from public.location_reveals)
+         + (select count(*) from public.handout_reveals);
+  v_new := (select count(*) from public.reveals);
   if v_old <> v_new then
     raise exception 'reveals: % rows moved, % expected', v_new, v_old;
   end if;
-end $$;
 
-drop table public.npc_reveals, public.location_reveals, public.handout_reveals;
+  drop table public.npc_reveals, public.location_reveals, public.handout_reveals;
+end $$;
 
 delete from private.demo_campaign_tables where table_name in ('npc_reveals', 'location_reveals', 'handout_reveals');
 insert into private.demo_campaign_tables (table_name, tier, parent_column, parent_table, copy, defer_columns, reason)
 values ('reveals', 1, null, null, false, '{}',
         'play state: written by triggers as things are shared; a demo starts with nothing shared');
 
--- ── 4. The log's own triggers ────────────────────────────────────────────────
+-- ── 3. The log's own triggers ────────────────────────────────────────────────
 create trigger reveals_stamp_session
   before insert on public.reveals
   for each row execute function public.stamp_open_session();
@@ -101,7 +105,7 @@ create trigger reveals_signal_update after update on public.reveals
 create trigger reveals_signal_delete after delete on public.reveals
   referencing old table as changed for each statement execute function public.signal_campaign_change();
 
--- ── 5. One writer ────────────────────────────────────────────────────────────
+-- ── 4. One writer ────────────────────────────────────────────────────────────
 -- The only insert into the log. Each source's trigger works out its audience and calls this. `on conflict do nothing`
 -- keeps the first moment: an unshare deletes nothing and a re-share does not move it.
 create function private.log_reveals(p_campaign_id uuid, p_members uuid[],
@@ -189,7 +193,7 @@ begin
 end;
 $function$;
 
--- ── 6. The readers ───────────────────────────────────────────────────────────
+-- ── 5. The readers ───────────────────────────────────────────────────────────
 CREATE OR REPLACE FUNCTION public.get_my_discoveries(p_campaign_id uuid)
  RETURNS TABLE(kind text, entity_id uuid, discovered_at timestamp with time zone)
  LANGUAGE sql
