@@ -97,12 +97,19 @@ select is((pg_temp.spell_row('99400000-0000-4000-8000-0000000000b1')).uses_per_d
 
 -- ── And back down ────────────────────────────────────────────────────────────
 
-select lives_ok($$
-  select public.apply_de_level('99400000-0000-4000-8000-0000000000e1', '{"level": 13, "languages": ["Common"]}'::jsonb,
-    '{"op": "update", "id": "99400000-0000-4000-8000-0000000000a1", "levels": 13}'::jsonb,
-    array['99400000-0000-4000-8000-0000000000b0', '99400000-0000-4000-8000-0000000000b1'])
-$$, 'the owner levels the character down');
-select is((pg_temp.pm()).languages, array['Common'], 'taking the granted language back');
+-- The level just taken (14) is on record, as the level-up wizard writes it: the language and the picked spells it granted.
+reset role;
+update public.party_members set level_choices = jsonb_build_object('14', jsonb_build_object(
+  'class_name', 'Cleric',
+  'class_definition_id', (select id::text from public.system_classes where ruleset = '2024' and class_name = 'Cleric'),
+  'is_new_class', false, 'hp_gained', 0,
+  'granted_profs', '{"languages": ["Draconic"]}'::jsonb,
+  'feature_spells', jsonb_build_array('99400000-0000-4000-8000-0000000000b0', '99400000-0000-4000-8000-0000000000b1')))
+ where id = '99400000-0000-4000-8000-0000000000e1';
+set local role authenticated;
+select pg_temp.as_user(1);
+select lives_ok($$ select public.apply_de_level('99400000-0000-4000-8000-0000000000e1') $$, 'the owner levels the character down');
+select is((pg_temp.pm()).languages, array['Common'], 'the language the level recorded as granted comes off, and the one held before stays');
 
 select * from finish();
 rollback;

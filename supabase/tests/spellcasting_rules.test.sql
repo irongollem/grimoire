@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(65);
+select plan(66);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
 values ('00000000-0000-4000-8000-000000000549', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
@@ -226,12 +226,16 @@ select lives_ok($$
 $$, 'level-up atomically accepts the exact required spell choices');
 select is((select levels from public.character_classes where id = '00000000-0000-4000-8000-000000000546'),
   8, 'level-up advances the selected source class');
-select lives_ok($$
-  select public.apply_de_level(
-    '00000000-0000-4000-8000-000000000544', '{"level":7}'::jsonb,
-    '{"op":"update","id":"00000000-0000-4000-8000-000000000546","levels":7}'::jsonb,
-    array['00000000-0000-4000-8000-000000000557']::text[])
-$$, 'de-level reverses the class and learned-spell changes atomically');
+-- The level-up wizard records the level it took, with the spell it learned; the de-level reads that back.
+update public.party_members set level_choices = jsonb_build_object('8', jsonb_build_object(
+  'class_name', 'Sorcerer', 'is_new_class', false, 'hp_gained', 0,
+  'class_definition_id', (select class_definition_id::text from public.character_classes where id = '00000000-0000-4000-8000-000000000546'),
+  'spells_learned', jsonb_build_array('00000000-0000-4000-8000-000000000557')))
+ where id = '00000000-0000-4000-8000-000000000544';
+select lives_ok($$ select public.apply_de_level('00000000-0000-4000-8000-000000000544') $$,
+  'de-level reverses the class and learned-spell changes atomically');
+select is((select levels from public.character_classes where id = '00000000-0000-4000-8000-000000000546'),
+  7, 'de-level takes the level off the class it was taken in');
 select is((select count(*)::integer from public.character_spells
   where party_member_id = '00000000-0000-4000-8000-000000000544'
     and spell_id = '00000000-0000-4000-8000-000000000557'), 0,

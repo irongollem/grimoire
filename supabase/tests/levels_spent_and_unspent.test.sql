@@ -122,10 +122,17 @@ $$, 'a classless level 2 may hold up to 20');
 set constraints all deferred;
 
 -- ── De-level ─────────────────────────────────────────────────────────────────
-select lives_ok($$
-  select public.apply_de_level('91291000-0000-4000-8000-0000000000e1', '{"level": 1}'::jsonb,
-    jsonb_build_object('op', 'update', 'id', '91291000-0000-4000-8000-0000000000a1', 'levels', 3))
-$$, 'de-level takes a Fighter level away, whatever level the client claims');
+-- The top spent level is on record, as a level-up writes it; the de-level takes back what the record names.
+reset role;
+update public.party_members pm set level_choices = jsonb_build_object(
+  (select sum(levels) from public.character_classes where party_member_id = pm.id)::text,
+  jsonb_build_object('class_name', 'Fighter',
+    'class_definition_id', (select id::text from public.system_classes where ruleset = '2024' and class_name = 'Fighter'),
+    'is_new_class', false, 'hp_gained', 0))
+ where id = '91291000-0000-4000-8000-0000000000e1';
+set local role authenticated;
+select lives_ok($$ select public.apply_de_level('91291000-0000-4000-8000-0000000000e1') $$,
+  'de-level takes a Fighter level away, from the level''s record');
 -- Bug caught: a de-level refunding the level as unspent instead of taking it away.
 select is(pg_temp.lvl('e1'), 4, 'the character drops to level 4');
 select is(pg_temp.unspent('e1'), 1, 'its unspent level untouched');

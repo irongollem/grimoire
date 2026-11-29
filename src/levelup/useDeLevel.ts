@@ -15,7 +15,7 @@ import { revertAbilityScoreIncreases, revertLevelChoices } from "@/rules/feature
 import type { CharacterClass } from "@/types/multiclass.types";
 import type { LevelChoiceEntry, PartyMember } from "@/types/party.types";
 import { castingFor } from "@/rules/subclassCasting";
-import { proficiencyBonusAt } from "./buildDeLevelPayload";
+import { proficiencyBonusAt } from "./deLevelCaches";
 import { lowerClasses, type ClassRowInfo } from "./levelUpProjection";
 
 /**

@@ -124,18 +124,24 @@ select is((pg_temp.pm()).weapon_masteries, array['Longsword', 'Handaxe'], 'and s
 
 select pg_temp.reset_e1('["97602000-0000-4000-8000-0000000000f1"]');
 reset role;
-update public.party_members set skill_proficiencies = '[{"skill": "Athletics", "expertise": true}]'::jsonb,
-       weapon_masteries = array['Longsword', 'Handaxe'], tool_proficiencies = array['Smith''s Tools']
+-- Level 3 is on record with what it gave: the feat, a skill, a weapon mastery and a tool. apply_de_level reads it back.
+update public.party_members set skill_proficiencies = '{"athletics": "proficient"}'::jsonb,
+       weapon_masteries = array['Longsword', 'Handaxe'], tool_proficiencies = array['Smith''s Tools'],
+       level_choices = jsonb_build_object('3', jsonb_build_object('class_name', 'Fighter',
+         'class_definition_id', (select id::text from public.system_classes where ruleset = '2024' and class_name = 'Fighter'),
+         'is_new_class', false, 'hp_gained', 0,
+         'record', '{"choices": {}, "abilityIncreases": {}, "feats": ["97602000-0000-4000-8000-0000000000f1"], "swaps": {}}'::jsonb,
+         'skills', '{"athletics": {"from": null, "to": "proficient"}}'::jsonb,
+         'masteries', '{"added": ["Handaxe"], "removed": []}'::jsonb,
+         'granted_profs', '{"tools": ["Smith''s Tools"]}'::jsonb))
  where id = '97602000-0000-4000-8000-0000000000e1';
+update public.character_classes set levels = 3 where id = '97602000-0000-4000-8000-0000000000a1';
 set local role authenticated;
 select pg_temp.as_user(1);
-select lives_ok($$
-  select public.apply_de_level('97602000-0000-4000-8000-0000000000e1',
-    '{"level": 2, "class_choices": {"feats": []}, "skill_proficiencies": [], "weapon_masteries": ["Longsword"], "tool_proficiencies": []}'::jsonb,
-    '{"op": "update", "id": "97602000-0000-4000-8000-0000000000a1", "levels": 2}'::jsonb, '{}')
-$$, 'the owner levels the character down, taking its picks back');
-select is((pg_temp.pm()).class_choices -> 'feats', '[]'::jsonb, 'the feat is gone');
-select is((pg_temp.pm()).skill_proficiencies, '[]'::jsonb, 'so is the expertise');
+select lives_ok($$ select public.apply_de_level('97602000-0000-4000-8000-0000000000e1') $$,
+  'the owner levels the character down, taking its picks back');
+select is((pg_temp.pm()).class_choices, '{}'::jsonb, 'the feat the level recorded is gone');
+select is((pg_temp.pm()).skill_proficiencies, '{}'::jsonb, 'so is the skill it gave');
 select is((pg_temp.pm()).weapon_masteries, array['Longsword'], 'and a mastery');
 select is((pg_temp.pm()).tool_proficiencies, '{}'::text[], 'and a tool proficiency');
 
@@ -143,7 +149,7 @@ select is((pg_temp.pm()).tool_proficiencies, '{}'::text[], 'and a tool proficien
 
 select pg_temp.as_user(3);
 select throws_ok($$
-  select public.apply_de_level('97602000-0000-4000-8000-0000000000e1', '{"class_choices": {"feats": ["x"]}}'::jsonb, null, '{}')
+  select public.apply_de_level('97602000-0000-4000-8000-0000000000e1')
 $$, '42501', null, 'a stranger cannot level the character down');
 select throws_ok($$
   select public.apply_level_up('97602000-0000-4000-8000-0000000000e1', '{"level": 4}'::jsonb,

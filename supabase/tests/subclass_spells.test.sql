@@ -381,11 +381,17 @@ select ok((select not always_prepared from pg_temp.rows_of('ea') where spell_id 
   'and the expanded-list pick was admitted as an ordinary pick');
 
 -- #1309: a de-level clears the subclass option the level chose, and keeps the subclass when only the option goes.
-select lives_ok(format($$
-  select public.apply_de_level(%L, '{}'::jsonb,
-    jsonb_build_object('op', 'update', 'id', (select id from public.character_classes where party_member_id = %L),
-      'levels', 1, 'clear_subclass_variant', true))
-$$, pg_temp.t('ea'), pg_temp.t('ea')), 'a de-level that clears only the subclass option runs');
+-- A de-level never takes a character's last level, so the Cleric is given a second, which chose the option.
+reset role;
+update public.character_classes set levels = 2 where party_member_id = pg_temp.u('ea');
+update public.party_members set level_choices = jsonb_build_object('2', jsonb_build_object(
+  'class_name', 'Cleric', 'is_new_class', false, 'hp_gained', 0, 'subclass_variant', 'Air',
+  'class_definition_id', (select class_definition_id::text from public.character_classes where party_member_id = pg_temp.u('ea'))))
+ where id = pg_temp.u('ea');
+set local role authenticated;
+select pg_temp.as_user();
+select lives_ok(format($$ select public.apply_de_level(%L) $$, pg_temp.t('ea')),
+  'a de-level of the level that chose a subclass option runs');
 -- Bug caught: the option outlived the level that chose it.
 select is((select subclass_variant from public.character_classes where party_member_id = pg_temp.u('ea')), null,
   'the subclass option is gone');

@@ -12,7 +12,8 @@ select plan(7);
 -- already taken: `create or replace function` preserves the ACL, but
 -- `drop function` + `create` resets it to the `PUBLIC` default, and PUBLIC
 -- includes anon. 20260711000024 drops and recreates apply_de_level exactly that
--- way. That default is also how all three acquired the grant in the first
+-- way, and 20261129171532 does it again (the signature is now (uuid, jsonb), and
+-- it revokes from public and anon itself). That default is also how all three acquired the grant in the first
 -- place, which is why it never appeared in a diff.
 --
 -- So this is written against the whole anon surface rather than the three
@@ -112,7 +113,7 @@ select ok(
 );
 
 select ok(
-  has_function_privilege('authenticated', 'public.apply_de_level(uuid, jsonb, jsonb, text[])', 'EXECUTE'),
+  has_function_privilege('authenticated', 'public.apply_de_level(uuid, jsonb)', 'EXECUTE'),
   'authenticated can still execute apply_de_level'
 );
 
@@ -125,7 +126,7 @@ select ok(
 -- the issue it re-opens instead of an unexplained set difference.
 select ok(
   not has_function_privilege('anon', 'public.apply_level_up(uuid, jsonb, jsonb, jsonb)', 'EXECUTE')
-  and not has_function_privilege('anon', 'public.apply_de_level(uuid, jsonb, jsonb, text[])', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.apply_de_level(uuid, jsonb)', 'EXECUTE')
   and not has_function_privilege('anon', 'public.acknowledge_ai_generation_job(uuid)', 'EXECUTE'),
   'anon cannot execute the three login-only RPCs from #650'
 );

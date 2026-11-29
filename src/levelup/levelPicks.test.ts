@@ -5,9 +5,7 @@ import { choicesDue, applyLevelChoices, type DueChoice } from "@/rules/features/
 import { parseMechanics } from "@/rules/features/mechanics";
 import type { FeatureMechanics } from "@/rules/features/mechanics.types";
 import type { ClassFeature } from "@/types/feature.types";
-import type { CharacterClass } from "@/types/multiclass.types";
 import type { PartyMember } from "@/types/party.types";
-import { buildDeLevelPayload } from "./buildDeLevelPayload";
 import { buildLevelUpPayload, type BuildLevelUpPayloadInput } from "./buildLevelUpPayload";
 import { applyMasteryChanges, applySkillChanges, resolveLevelPicks, type ResolveInput } from "./levelPicks";
 
@@ -105,11 +103,7 @@ describe("resolveLevelPicks", () => {
   });
 });
 
-describe("a level and its de-level", () => {
-  const classRow: CharacterClass = {
-    id: "cc1", party_member_id: "m1", class_name: "Fighter", class_definition_id: "fighter-def", class_definition_kind: "system",
-    subclass_name: null, subclass_definition_id: null, subclass_variant: null, levels: 3, is_primary: true, hit_dice_used: 0, sort_order: 0, capabilities: [], created_at: "", updated_at: "",
-  };
+describe("the picks of a level", () => {
   const before = {
     id: "m1", level: 3, proficiency_bonus: 2, max_hp: 28, current_hp: 28, hit_dice_remaining: 3,
     str: 15, dex: 12, con: 15, int: 8, wis: 13, cha: 11,
@@ -134,7 +128,7 @@ describe("a level and its de-level", () => {
     };
   }
 
-  it("restores the member exactly: feat, +2 Constitution, expertise, a skill, masteries and a swap", () => {
+  it("applies every pick a level holds: feat, +2 Constitution, expertise, a skill, masteries and a swap", () => {
     const picks = resolveLevelPicks({
       due: [], values: {}, swaps: { favored_enemy: "favored-foe" }, scores: { str: 15, dex: 12, con: 15, int: 8, wis: 13, cha: 11 },
       skills: before.skill_proficiencies, featsById: new Map(), masteryIdByName: new Map(),
@@ -151,24 +145,6 @@ describe("a level and its de-level", () => {
     expect((up.class_choices as Record<string, unknown>).feats).toEqual(["tough", "athlete"]);
     expect(up.skill_proficiencies).toEqual({ stealth: "expertise", athletics: "proficient", arcana: "proficient" });
     expect(up.weapon_masteries).toEqual(["w-longsword", "w-rapier"]);
-
-    const after = { ...before, ...up } as unknown as PartyMember;
-    const entry = (up.level_choices as PartyMember["level_choices"])[4];
-    const down = buildDeLevelPayload({
-      member: after, entry, classRow: { ...classRow, levels: 4 }, characterClasses: [{ ...classRow, levels: 4 }],
-      ruleset: "2014", rowCasting: () => null, classResources: {},
-    }).memberUpdate;
-    const restored = { ...after, ...down } as PartyMember;
-
-    expect(restored.level).toBe(3);
-    expect(restored.max_hp).toBe(before.max_hp);
-    expect(restored.current_hp).toBe(before.current_hp);
-    expect(restored.hit_dice_remaining).toBe(3);
-    for (const k of ["str", "dex", "con", "int", "wis", "cha"] as const) expect(restored[k]).toBe(before[k]);
-    expect(restored.class_choices).toEqual(before.class_choices);
-    expect(restored.skill_proficiencies).toEqual(before.skill_proficiencies);
-    expect([...restored.weapon_masteries].sort()).toEqual([...before.weapon_masteries].sort());
-    expect(restored.level_choices).toEqual(before.level_choices);
   });
 
   it("takes back the tools a new class gave and nothing the character already held", () => {
@@ -177,15 +153,8 @@ describe("a level and its de-level", () => {
       ...base, isAddingNewClass: true, chosenExistingEntry: null, newClassName: "Rogue", newClassDefinitionId: "rogue-def",
       newClassDefinitionKind: "system", memberClass: "Rogue", newClassProficiencyGrants: ["Smith's Tools", "Thieves' Tools"],
     }).memberUpdate;
-    const after = { ...before, ...up } as unknown as PartyMember;
     const entry = (up.level_choices as PartyMember["level_choices"])[4];
     expect(entry.new_class_profs).toEqual(["Thieves' Tools"]);
-    const rogueRow: CharacterClass = { ...classRow, id: "cc2", class_name: "Rogue", class_definition_id: "rogue-def", levels: 1, is_primary: false };
-    const down = buildDeLevelPayload({
-      member: after, entry, classRow: rogueRow, characterClasses: [classRow, rogueRow], ruleset: "2014", rowCasting: () => null, classResources: {},
-    });
-    expect(down.memberUpdate.tool_proficiencies).toEqual(["Smith's Tools"]);
-    expect(down.classOp).toEqual({ op: "delete", id: "cc2" });
   });
 });
 
