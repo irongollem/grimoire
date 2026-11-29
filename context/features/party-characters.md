@@ -661,10 +661,19 @@ definition to live on). There is now one:
   the given level, and refuses a name that resolves to nothing; without a
   class the level is held unspent.
 - **A definition that is deleted** leaves a pin pointing at nothing, flagged
-  `missing`. Removing it deletes the class row (a class is its definition),
-  with the spells learned through that class, or clears the subclass. The
-  removed class's levels become unspent, so the character keeps its level;
-  what those levels gave is not taken back yet (#1306).
+  `missing`. Removing it (`remove_missing_character_content`) undoes levels
+  from the top, down to and including the level that opened that class (or
+  chose that subclass): levels are ordered, so later levels built on it come
+  off too. Each comes off from its record (`private.undo_top_level`: HP,
+  ability increases, picks, feats, skills, masteries, tools, languages,
+  saving throws, spells, subclass) and becomes unspent, so the character
+  keeps its level and spends them again. Wizard, Fighter, Wizard, Fighter,
+  Wizard with the Fighter removed is Wizard 1 holding four levels. A level
+  with no record (an old character) stops the walk: the class's remaining
+  levels are refunded and its row goes, and what no record names stays for
+  the DM. The origin feat and starting equipment belong to creation, so no
+  undo touches them. With no class left, spell slots and class resources are
+  cleared; otherwise the sheet rebuilds them.
 
 The migration moved the old shapes rather than tolerating them. A typed class
 became a row pinned to the official class of that name in the character's own
