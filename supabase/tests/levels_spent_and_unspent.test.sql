@@ -12,7 +12,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(19);
+select plan(20);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data) values
   ('91291000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
@@ -78,10 +78,18 @@ select throws_ok($$
       'class_definition_id', (select id from public.system_classes where ruleset = '2024' and class_name = 'Fighter')))
 $$, 'P0001', 'apply_level_up: a new class starts at level one', 'a first class cannot start above level one');
 select lives_ok($$
-  select public.apply_level_up('91291000-0000-4000-8000-0000000000e2', '{}'::jsonb,
+  select public.apply_level_up('91291000-0000-4000-8000-0000000000e2',
+    '{"saving_throw_proficiencies": ["str", "con"]}'::jsonb,
     jsonb_build_object('op', 'add', 'class_name', 'Fighter', 'levels', 1, 'is_primary', true, 'class_definition_kind', 'system',
       'class_definition_id', (select id from public.system_classes where ruleset = '2024' and class_name = 'Fighter')))
 $$, 'a classless character takes its first class at level one');
+-- #1309. Bug caught: the level that opened a first class wrote no saving throws, so a character who took its class
+-- by levelling up never had the class's saves.
+reset role;
+select is((select saving_throw_proficiencies from public.party_members where id = '91291000-0000-4000-8000-0000000000e2'),
+  array['str', 'con']::text[], 'the first class''s saving throws reach the character');
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"91291000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 select is(pg_temp.lvl('e2'), 2, 'spending a held level: the character is still level 2');
 select is(pg_temp.unspent('e2'), 1, 'with one level left to spend');
 
