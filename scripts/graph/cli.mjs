@@ -13,24 +13,31 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { judgeFreshness } from "./freshness.mjs";
+import { countChanged, judgeFreshness } from "./freshness.mjs";
 
 const root = resolve(import.meta.dirname, "../..");
+const graphPath = join(root, "graphify-out", "graph.json");
 const stampPath = join(root, "graphify-out", "BUILT_AT.json");
 
 function git(args) {
   return execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
 }
 
+/** The stamp of the last build, or null when there is no graph, no stamp, or a stamp that cannot be read. */
 function readStamp() {
-  if (!existsSync(join(root, "graphify-out", "graph.json")) || !existsSync(stampPath)) return null;
-  return JSON.parse(readFileSync(stampPath, "utf8"));
+  if (!existsSync(graphPath) || !existsSync(stampPath)) return null;
+  try {
+    const stamp = JSON.parse(readFileSync(stampPath, "utf8"));
+    return typeof stamp?.commit === "string" && typeof stamp?.at === "string" ? stamp : null;
+  } catch {
+    // A truncated or hand-edited stamp says nothing about what the graph describes: treat it as no graph.
+    return null;
+  }
 }
 
 function changedSince(commit) {
   try {
-    const out = git(["diff", "--name-only", `${commit}..HEAD`]);
-    return out === "" ? 0 : out.split("\n").length;
+    return countChanged(git(["diff", "--name-only", commit]), git(["ls-files", "--others", "--exclude-standard"]));
   } catch {
     return null;
   }
@@ -41,9 +48,13 @@ function graphifyBin() {
   return probe.status === 0 ? probe.stdout.trim() : null;
 }
 
-function hasSqlParser(bin) {
-  // graphify is a uv tool: its own python sits beside the entry point.
-  const python = join(dirname(realpathSync(bin)), "python");
+/** graphify's own interpreter: it is a uv tool, so its python sits beside the entry point. Null when it does not. */
+function graphifyPython(bin) {
+  const dir = dirname(realpathSync(bin));
+  return ["python", "python3"].map((name) => join(dir, name)).find((path) => existsSync(path)) ?? null;
+}
+
+function hasSqlParser(python) {
   return spawnSync(python, ["-c", "import tree_sitter_sql"], { stdio: "ignore" }).status === 0;
 }
 
@@ -59,7 +70,15 @@ if (!bin) {
   console.error("graphify is not installed: uv tool install \"graphifyy[sql]\"");
   process.exit(1);
 }
-if (!hasSqlParser(bin)) {
+const python = graphifyPython(bin);
+if (!python) {
+  console.error(
+    `Cannot find graphify's own python beside ${realpathSync(bin)}, so the SQL parser cannot be checked.\n` +
+      "Install graphify as a uv tool: uv tool install --upgrade \"graphifyy[sql]\"",
+  );
+  process.exit(1);
+}
+if (!hasSqlParser(python)) {
   console.error(
     "graphify has no SQL parser, so the graph would silently leave out supabase/ (every migration, policy and function).\n" +
       "Install it first: uv tool install --upgrade \"graphifyy[sql]\"",
@@ -69,5 +88,9 @@ if (!hasSqlParser(bin)) {
 
 const run = spawnSync(bin, ["update", "."], { cwd: root, stdio: "inherit" });
 if (run.status !== 0) process.exit(run.status ?? 1);
+if (!existsSync(graphPath)) {
+  console.error("graphify finished without writing graphify-out/graph.json; nothing was stamped.");
+  process.exit(1);
+}
 writeFileSync(stampPath, `${JSON.stringify({ commit: git(["rev-parse", "HEAD"]), at: new Date().toISOString().slice(0, 10) })}\n`);
 console.log(`graph built at ${git(["rev-parse", "--short", "HEAD"])}`);

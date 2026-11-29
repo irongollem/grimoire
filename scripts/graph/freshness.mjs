@@ -12,7 +12,8 @@ export const STALE_AFTER_FILES = 40;
 /**
  * @param {{ built: { commit: string, at: string } | null, changedSince: number | null }} input
  *   `built` is the stamp the last build wrote (null: no graph). `changedSince` is how many tracked files differ between
- *   the build commit and HEAD (null: the build commit is unknown to git, e.g. built on a branch since deleted).
+ *   the build commit and the working tree, uncommitted and untracked files included (null: the build commit is unknown
+ *   to git, e.g. built on a branch since deleted).
  * @returns {{ state: "missing" | "fresh" | "stale", reason: string }}
  */
 export function judgeFreshness({ built, changedSince }) {
@@ -29,4 +30,15 @@ export function judgeFreshness({ built, changedSince }) {
     };
   }
   return { state: "fresh", reason: `Built at ${built.commit.slice(0, 9)} (${built.at}); ${changedSince} files changed since.` };
+}
+
+/**
+ * How many files differ from the build: the tracked files `git diff --name-only <commit>` lists (committed and
+ * uncommitted edits alike) plus the untracked ones `git ls-files --others --exclude-standard` lists, each counted once.
+ * Mid-task most edits are not committed yet, and a graph that ignored them would read as fresh while it is not.
+ * @param {string} trackedOut @param {string} untrackedOut
+ */
+export function countChanged(trackedOut, untrackedOut) {
+  const lines = (out) => out.split("\n").map((l) => l.trim()).filter((l) => l !== "");
+  return new Set([...lines(trackedOut), ...lines(untrackedOut)]).size;
 }
