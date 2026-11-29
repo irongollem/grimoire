@@ -88,10 +88,8 @@
       <GrantedSpellsFields :grants="mechanics.grants.spells" :ruleset="ruleset" @update:grants="set('grants', { ...mechanics.grants, spells: $event })" />
     </MechSection>
 
-    <MechSection v-if="mechanics.replaces !== undefined" title="Replaces" hint="An optional feature a table can take instead of another of the same class." @remove="set('replaces', undefined)">
-      <MechField label="Key of the feature it replaces">
-        <AppInput :model-value="mechanics.replaces" tone="card" size="body" placeholder="natural-explorer" @update:model-value="set('replaces', String($event))" />
-      </MechField>
+    <MechSection v-if="mechanics.replaces !== undefined && ruleset" title="Replaces" hint="An optional feature a 2014 table can take instead of another of the same class." @remove="set('replaces', undefined)">
+      <ReplacesField :replaces="mechanics.replaces" :ruleset="ruleset" @update:replaces="set('replaces', $event)" />
     </MechSection>
 
     <div v-if="addable.length > 0" class="flex flex-wrap gap-2">
@@ -128,6 +126,7 @@ import GrantsFields from "./GrantsFields.vue";
 import ListEditor from "./ListEditor.vue";
 import MechField from "./MechField.vue";
 import MechSection from "./MechSection.vue";
+import ReplacesField from "./ReplacesField.vue";
 import RiderFields from "./RiderFields.vue";
 import SubActionFields from "./SubActionFields.vue";
 import ToggleFields from "./ToggleFields.vue";
@@ -138,8 +137,9 @@ import UsesEditor from "./UsesEditor.vue";
  * Every part of `FeatureMechanics` as fields (#976). A part shows once it is
  * added, so a plain passive feature is one select and a row of "Add…" buttons.
  * `errors` are `parseMechanics`' messages, computed by the owner of the draft.
+ * `canReplace` is false for a feat: only a class feature can be an optional swap (#1286).
  */
-const { mechanics, ruleset, errors = [] } = defineProps<{ mechanics: FeatureMechanics; ruleset?: RulesetKey; errors?: readonly string[] }>();
+const { mechanics, ruleset, errors = [], canReplace = true } = defineProps<{ mechanics: FeatureMechanics; ruleset?: RulesetKey; errors?: readonly string[]; canReplace?: boolean }>();
 const emit = defineEmits<{ "update:mechanics": [value: FeatureMechanics] }>();
 
 const hasProficiencies = computed(() => {
@@ -181,7 +181,7 @@ const addable = computed(() => {
   if (!mechanics.choices) out.push({ label: "Add a choice", add: () => set("choices", [newChoice()]) });
   if (!hasProficiencies.value) out.push({ label: "Proficiencies granted", add: () => set("grants", { ...mechanics.grants, ...newGrants() }) });
   if (!mechanics.grants?.spells) out.push({ label: "Spells granted", add: () => set("grants", { ...mechanics.grants, spells: [] }) });
-  if (mechanics.replaces === undefined) out.push({ label: "Replaces another feature", add: () => set("replaces", "") });
+  if (canReplace && ruleset === "2014" && mechanics.replaces === undefined) out.push({ label: "Replaces another feature", add: () => set("replaces", "") });
   return out;
 });
 </script>

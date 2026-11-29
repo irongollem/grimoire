@@ -46,6 +46,8 @@
       @navigate-spells="router.push('/play/spells')"
     />
 
+    <SheetOptionalFeatures :member="member" :granted="granted" :can-write="canWrite" />
+
     <!-- ── Spell choices ─────────────────────────────────────────────────── -->
 
     <!-- ── Racial / Subrace traits ───────────────────────────────────────────── -->
@@ -129,6 +131,7 @@ import PlayerExpandableList from "./PlayerExpandableList.vue";
 import type { ExpandableItem } from "./PlayerExpandableList.vue";
 import PlayerProficienciesCard from "./PlayerProficienciesCard.vue";
 import PlayerChoicesCard from "./PlayerChoicesCard.vue";
+import SheetOptionalFeatures from "@/components/features/SheetOptionalFeatures.vue";
 import CharacterFeaturesPanel from "@/components/features/CharacterFeaturesPanel.vue";
 import { useMetamagicOptions } from "@/composables/party/useMetamagic";
 import type { MetamagicOption } from "@/rules/metamagic";

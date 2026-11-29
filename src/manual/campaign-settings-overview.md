@@ -92,7 +92,7 @@ In the same way, **Campaign Settings** drops the **Classes** and **Species** tab
 | Turn Timer | Puts a countdown on each combatant's turn in the encounter runner (DM sets the seconds). It's a soft nudge: it never force-ends a turn. | Off |
 | Random Initiative Each Round | Re-rolls and re-sorts initiative at the start of every round instead of once per fight. | Off |
 | Ignore Multiclass Prerequisites | Waives the PHB ability-score minimums for multiclassing. | Off |
-| Optional Class Features | Allows the Tasha's Cauldron class-feature swaps (e.g. Primal Awareness for Primeval Awareness) at Level Up. | Off |
+| Optional Class Features | For 2014 characters: lets a character swap a class feature for an optional one you add in the Codex (an ability that replaces another of its class, e.g. Primal Awareness for Primeval Awareness), at Level Up or later from the Features tab of the sheet. | Off |
 | Experience Points | Switches from milestone leveling (the Levels card on the Party page) to tracked XP: a won fight shares the defeated foes' XP among the characters in it, and Level Up unlocks automatically at the threshold. | Off |
 | Awareness Rolls | Rolls a secret Perception d20 for each character when a session starts and keeps it until a Perception check is due. The DM sees it beside passive Perception; players never do. See [Party Tracker](#party-tracker). | Off |
 | **Crafting** | Turns on the **Workshop**: players gather recipes and craft items between sessions. See [Workshop Overview](#workshop-overview). | **On** |

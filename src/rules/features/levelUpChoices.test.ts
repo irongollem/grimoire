@@ -11,7 +11,10 @@ import {
   optionsFor,
   revertAbilityScoreIncreases,
   revertLevelChoices,
+  swapsAvailableOnSheet,
   swapsOffered,
+  swapsTakenOnSheet,
+  withSwap,
   type LevelChoiceRecord,
   type OptionContext,
   resolveSpellLists,
@@ -217,7 +220,7 @@ describe("level records", () => {
 describe("swapsOffered", () => {
   const natural = { id: "natural", name: "Primal Awareness", kind: "feature", mechanics: { replaces: "primeval_awareness" } } as unknown as ClassFeature;
   const prim = granted("prim", "Primeval Awareness", {}, "Ranger", [3], 3, "primeval_awareness");
-  const input = { candidates: [natural], granted: [prim], className: "Ranger", fromLevel: 2, toLevel: 3, classChoices: {}, optionalRuleOn: true };
+  const input = { candidates: [natural], granted: [prim], className: "Ranger", fromLevel: 2, toLevel: 3, classChoices: {}, optionalRuleOn: true, ruleset: "2014" as const };
 
   it("offers the swap at the level the replaced feature is gained", () => {
     expect(swapsOffered(input)).toMatchObject([{ replacedKey: "primeval_awareness", replacementId: "natural" }]);
@@ -229,6 +232,41 @@ describe("swapsOffered", () => {
     expect(swapsOffered({ ...input, optionalRuleOn: false })).toEqual([]);
     expect(swapsOffered({ ...input, classChoices: { feature_swaps: { primeval_awareness: "natural" } } })).toEqual([]);
     expect(swapsOffered({ ...input, fromLevel: 3, toLevel: 4 })).toEqual([]);
+  });
+  it("offers nothing to a 2024 character, whose book has no such swaps", () => {
+    expect(swapsOffered({ ...input, ruleset: "2024" })).toEqual([]);
+  });
+});
+
+describe("swaps from the sheet", () => {
+  const natural = { id: "natural", name: "Primal Awareness", kind: "feature", mechanics: { replaces: "primeval_awareness" } } as unknown as ClassFeature;
+  const primeval = { id: "prim", name: "Primeval Awareness", kind: "feature", mechanics: {}, conceptual_key: "primeval_awareness" } as unknown as ClassFeature;
+  // A level 5 Ranger who gained Primeval Awareness at 3, past the level up that offered it.
+  const prim = granted("prim", "Primeval Awareness", {}, "Ranger", [3], 5, "primeval_awareness");
+  const input = { candidates: [natural], granted: [prim], classChoices: {}, optionalRuleOn: true, ruleset: "2014" as const };
+
+  it("offers a feature gained at an earlier level (a level 3 Ranger who already has Primeval Awareness)", () => {
+    expect(swapsAvailableOnSheet(input)).toMatchObject([{ replacedKey: "primeval_awareness", replacedFeatureName: "Primeval Awareness", replacementId: "natural" }]);
+  });
+  it("offers nothing once swapped, with the rule off, or for a 2024 character", () => {
+    expect(swapsAvailableOnSheet({ ...input, classChoices: { feature_swaps: { primeval_awareness: "natural" } } })).toEqual([]);
+    expect(swapsAvailableOnSheet({ ...input, optionalRuleOn: false })).toEqual([]);
+    expect(swapsAvailableOnSheet({ ...input, ruleset: "2024" })).toEqual([]);
+  });
+  it("offers nothing for a feature the character does not have", () => {
+    expect(swapsAvailableOnSheet({ ...input, granted: [] })).toEqual([]);
+  });
+  it("lists the swaps taken, naming the feature given up, so one can be undone", () => {
+    expect(swapsTakenOnSheet({ features: [natural, primeval], classChoices: { feature_swaps: { primeval_awareness: "natural" } } })).toMatchObject([
+      { replacedKey: "primeval_awareness", replacedFeatureName: "Primeval Awareness", replacementName: "Primal Awareness" },
+    ]);
+    expect(swapsTakenOnSheet({ features: [natural, primeval], classChoices: {} })).toEqual([]);
+  });
+  it("sets and removes one swap and leaves every other class_choices key alone", () => {
+    const before = { feats: ["f"], feature_swaps: { other: "o" } };
+    const taken = withSwap(before, "primeval_awareness", "natural");
+    expect(taken).toEqual({ feats: ["f"], feature_swaps: { other: "o", primeval_awareness: "natural" } });
+    expect(withSwap(taken, "primeval_awareness", null)).toEqual(before);
   });
 });
 

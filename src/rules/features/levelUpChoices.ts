@@ -112,11 +112,13 @@ export interface SwapsOfferedInput {
   toLevel: number;
   classChoices: Record<string, unknown>;
   optionalRuleOn: boolean;
+  /** The character's edition: the optional features are Tasha's, a 2014 book. */
+  ruleset: RulesetKey;
 }
 
 /** Swaps for features this class gained in (fromLevel, toLevel] and that are not already swapped. */
 export function swapsOffered(input: SwapsOfferedInput): SwapOffer[] {
-  if (!input.optionalRuleOn) return [];
+  if (!input.optionalRuleOn || input.ruleset === "2024") return [];
   const taken = swapsOf(input.classChoices);
   const offers: SwapOffer[] = [];
   for (const candidate of input.candidates) {
@@ -139,6 +141,66 @@ export function swapsOffered(input: SwapsOfferedInput): SwapOffer[] {
     });
   }
   return offers;
+}
+
+export interface SwapsOnSheetInput {
+  /** Readable features whose `mechanics.replaces` is set, fetched by the UI. */
+  candidates: ClassFeature[];
+  /** What the character has now; a feature already swapped appears as its replacement. */
+  granted: GrantedFeature[];
+  classChoices: Record<string, unknown>;
+  optionalRuleOn: boolean;
+  ruleset: RulesetKey;
+}
+
+/** Swaps a character may adopt from its sheet: the replaced feature is held at any level gained, and not yet swapped. */
+export function swapsAvailableOnSheet(input: SwapsOnSheetInput): SwapOffer[] {
+  if (!input.optionalRuleOn || input.ruleset === "2024") return [];
+  const taken = swapsOf(input.classChoices);
+  const offers: SwapOffer[] = [];
+  for (const candidate of input.candidates) {
+    const replaces = candidate.mechanics.replaces;
+    if (replaces === undefined || Object.hasOwn(taken, replaces)) continue;
+    const target = input.granted.find((g) => g.grant.kind !== "feat" && g.feature.conceptual_key === replaces);
+    if (!target) continue;
+    offers.push({
+      replacedKey: replaces,
+      replacedFeatureId: target.feature.id,
+      replacedFeatureName: target.feature.name,
+      replacementId: candidate.id,
+      replacementName: candidate.name,
+    });
+  }
+  return offers;
+}
+
+/**
+ * Swaps the character has taken, so the player can go back. `features` is every
+ * readable feature: the replaced one sits in no `granted` entry any more.
+ */
+export function swapsTakenOnSheet(input: { features: ClassFeature[]; classChoices: Record<string, unknown> }): SwapOffer[] {
+  const offers: SwapOffer[] = [];
+  for (const [replacedKey, replacementId] of Object.entries(swapsOf(input.classChoices))) {
+    const replacement = input.features.find((f) => f.id === replacementId);
+    const replaced = input.features.find((f) => f.conceptual_key === replacedKey && f.mechanics?.replaces === undefined);
+    if (!replacement || !replaced) continue;
+    offers.push({
+      replacedKey,
+      replacedFeatureId: replaced.id,
+      replacedFeatureName: replaced.name,
+      replacementId,
+      replacementName: replacement.name,
+    });
+  }
+  return offers;
+}
+
+/** `class_choices` with one swap set (`replacementId`) or removed (`null`); every other key is left as it was. */
+export function withSwap(classChoices: Record<string, unknown>, replacedKey: string, replacementId: string | null): Record<string, unknown> {
+  const swaps = { ...swapsOf(classChoices) };
+  if (replacementId === null) delete swaps[replacedKey];
+  else swaps[replacedKey] = replacementId;
+  return { ...classChoices, feature_swaps: swaps };
 }
 
 // --- Recording and undoing a level's picks ---------------------------------
