@@ -99,7 +99,7 @@ const CLASS_DEFINITION_COLUMNS = "id, caster_type, spell_slots, spells_known, ca
  */
 async function loadAllyCasting(admin: SupabaseClient, campaignId: string, memberIds: string[]): Promise<AllyCasting> {
   if (memberIds.length === 0) return { spells: [], classes: [], definitions: { system: [], custom: [], subclasses: [] } };
-  const { data: classData, error: classError } = await admin.from("character_classes").select("*").in("party_member_id", memberIds);
+  const { data: classData, error: classError } = await admin.from("character_classes").select("*, class_feature_map, subclass_feature_map").in("party_member_id", memberIds);
   if (classError) throw new Error(`character_classes: ${classError.message}`);
   const classes = classData as CharacterClass[];
   const { data: spellData, error: spellError } = await admin.from("character_spells").select("*").in("party_member_id", memberIds);

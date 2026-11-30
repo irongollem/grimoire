@@ -1,5 +1,5 @@
-// What a fight reads to know the features its characters hold (#911): the class definitions, species, subrace and background each
-// character's rows point at, and the feature rows those name. Shared by the roster a fight opens with (its Jack of All Trades, its
+// What a fight reads to know the features its characters hold (#911): the feature maps its class rows carry, the species,
+// subrace and background it points at, and the feature rows those name. Shared by the roster a fight opens with (its Jack of All Trades, its
 // Powerful Build) and by the player sheets the server adjudicates against (its AC, its d20 rolls), so both are worked out from the
 // same features the table's browser reads (`grantedFeatures`). Every read is scoped to the campaign in the query, and a failed read is
 // thrown, never turned into "nothing".
@@ -8,7 +8,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { isUuid } from "../../../src/lib/library/contentIdentity.ts";
 import { levelsSpent } from "../../../src/lib/party/classLabel.ts";
 import { featureIdsNeeded, grantedFeatures, type GrantedFeature } from "../../../src/rules/features/characterFeatures.ts";
-import { backgroundInputOf, classInputsFor, speciesInputOf, type ClassRowRef, type FeatureMapDefinition } from "../../../src/rules/features/classEngine.ts";
+import { backgroundInputOf, classInputsFromRows, speciesInputOf, type ClassRowFeatureMaps } from "../../../src/rules/features/classEngine.ts";
 import type { Background } from "../../../src/types/background.types.ts";
 import type { ClassFeature } from "../../../src/types/feature.types.ts";
 import type { PartyMember } from "../../../src/types/party.types.ts";
@@ -18,13 +18,13 @@ import { campaignDmIds, customContentScope } from "./fightStatBlocks.ts";
 /** What of a party member the features are read from: its classes' rows are separate, its species, background and own choices are here. */
 export type GrantedMember = Pick<PartyMember, "id" | "species_id" | "subrace" | "background_id" | "class_choices" | "level_choices">;
 
-/** A `character_classes` row as the loader reads it: enough to find its definitions. */
-export interface GrantedClassRow extends ClassRowRef {
+/** A `character_classes` row as the loader reads it: with the feature maps of its definitions (computed fields the select names). */
+export interface GrantedClassRow extends ClassRowFeatureMaps {
   party_member_id: string;
 }
 
 /**
- * What each member's classes, species, subrace and background grant: the definitions' feature maps and the feature rows
+ * What each member's classes, species, subrace and background grant: the feature maps the class rows carry and the feature rows
  * they name, read for these members only. A species' traits and a background's feature are feature rows like a class's, so
  * Powerful Build or a sense reaches the fight the same way a class feature does (#911 waves 3a and 3b).
  */
@@ -38,29 +38,7 @@ export async function loadGranted(
 ): Promise<Record<string, GrantedFeature[]>> {
   const scope = await customContentScope(admin, campaignId);
   const shared = `${scope},and(user_id.is.null,campaign_id.is.null)`;
-  const systemIds = [...new Set(classRows.filter((c) => c.class_definition_kind === "system").flatMap((c) => c.class_definition_id ?? []))];
-  const customIds = [...new Set(classRows.filter((c) => c.class_definition_kind === "custom").flatMap((c) => c.class_definition_id ?? []))];
-  const subclassIds = [...new Set(classRows.flatMap((c) => c.subclass_definition_id ?? []))];
-  const system: FeatureMapDefinition[] = [];
-  const custom: FeatureMapDefinition[] = [];
-  const subclasses: FeatureMapDefinition[] = [];
-  if (systemIds.length > 0) {
-    const { data, error } = await admin.from("system_classes").select("id, features").in("id", systemIds);
-    if (error) throw new Error(`system_classes: ${error.message}`);
-    system.push(...(data as FeatureMapDefinition[]));
-  }
-  if (customIds.length > 0) {
-    const { data, error } = await admin.from("custom_classes").select("id, features").in("id", customIds).or(shared);
-    if (error) throw new Error(`custom_classes: ${error.message}`);
-    custom.push(...(data as FeatureMapDefinition[]));
-  }
-  if (subclassIds.length > 0) {
-    const { data, error } = await admin.from("custom_subclasses").select("id, features").in("id", subclassIds).or(shared);
-    if (error) throw new Error(`custom_subclasses: ${error.message}`);
-    subclasses.push(...(data as FeatureMapDefinition[]));
-  }
-  const defs = { system, custom, subclasses };
-  const inputsOf = (memberId: string) => classInputsFor(classRows.filter((c) => c.party_member_id === memberId), defs);
+  const inputsOf = (memberId: string) => classInputsFromRows(classRows.filter((c) => c.party_member_id === memberId));
   const speciesOf = (m: GrantedMember) => speciesInputOf(species.find((s) => s.id === m.species_id), m.subrace);
   const backgroundOf = (m: GrantedMember) => backgroundInputOf(backgrounds.find((b) => b.id === m.background_id));
   const featureIds = [...new Set(party.flatMap((m) => featureIdsNeeded(inputsOf(m.id), m.class_choices, speciesOf(m), backgroundOf(m))))];

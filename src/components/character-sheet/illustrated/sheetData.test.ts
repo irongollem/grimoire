@@ -151,6 +151,8 @@ function classRow(definitionId: string, levels: number, overrides: Partial<Chara
     sort_order: 0,
     created_at: "",
     updated_at: "",
+    class_feature_map: null,
+    subclass_feature_map: null,
     ...overrides,
   };
 }

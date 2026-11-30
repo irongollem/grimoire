@@ -2,11 +2,10 @@ import { computed, toValue, type MaybeRefOrGetter } from "vue";
 import { createSharedComposable } from "@vueuse/core";
 import { useAllCampaignCharacterClasses, useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { useParty } from "@/composables/party/useParty";
-import { useClassDefinitionsByIds } from "@/composables/rules/useClassDefinitionsByIds";
 import { useFeaturesByIds } from "@/composables/rules/useFeatures";
 import { levelsSpent as levelsSpentOn } from "@/lib/party/classLabel";
 import { featureIdsNeeded, grantedFeatures, type GrantedFeature } from "@/rules/features/characterFeatures";
-import { backgroundInputOf, classInputsFor, speciesInputOf } from "@/rules/features/classEngine";
+import { backgroundInputOf, classInputsFromRows, speciesInputOf } from "@/rules/features/classEngine";
 import { useBackgroundsByIds } from "@/composables/rules/useBackgrounds";
 import { useSpeciesByIds } from "@/composables/rules/useSpecies";
 import type { CharacterClass } from "@/types/multiclass.types";
@@ -14,8 +13,9 @@ import type { PartyMember } from "@/types/party.types";
 
 /**
  * The features a character's classes grant, for the places that need only what they do (Jack of All Trades, Wild
- * Shape), not the whole sheet's pools and actions (`useCharacterFeatures`). `undefined` until every row, definition
- * and feature has loaded: a roll or a tab must not be judged on a half-loaded answer.
+ * Shape), not the whole sheet's pools and actions (`useCharacterFeatures`). `undefined` until every row and feature
+ * has loaded: a roll or a tab must not be judged on a half-loaded answer. The rows carry their definitions' feature
+ * maps (computed fields), so no class or subclass definition is read here.
  */
 export type MemberChoices = Pick<PartyMember, "id" | "class_choices" | "level_choices" | "species_id" | "subrace" | "background_id">;
 
@@ -24,9 +24,8 @@ export function useMemberGrants(member: MaybeRefOrGetter<MemberChoices | null | 
   const memberId = computed(() => toValue(member)?.id);
   const classesQuery = useCharacterClasses(memberId);
   const classRows = computed<CharacterClass[] | undefined>(() => classesQuery.data.value);
-  const defs = useClassDefinitionsByIds(classRows);
 
-  const inputs = computed(() => classInputsFor(classRows.value ?? [], defs.definitions.value));
+  const inputs = computed(() => classInputsFromRows(classRows.value ?? []));
   const { data: speciesById, isLoading: speciesLoading, settled: speciesSettled } = useSpeciesByIds(() => [toValue(member)?.species_id]);
   const speciesInput = computed(() => {
     const m = toValue(member);
@@ -43,7 +42,7 @@ export function useMemberGrants(member: MaybeRefOrGetter<MemberChoices | null | 
   const granted = computed<GrantedFeature[] | undefined>(() => {
     const m = toValue(member);
     const rows = classRows.value;
-    if (!m || rows === undefined || !defs.loaded.value || speciesLoading.value || backgroundLoading.value) return undefined;
+    if (!m || rows === undefined || speciesLoading.value || backgroundLoading.value) return undefined;
     if (featureIds.value.length > 0 && featuresQuery.data.value === undefined) return undefined;
     return grantedFeatures({
       classes: inputs.value,
@@ -60,7 +59,6 @@ export function useMemberGrants(member: MaybeRefOrGetter<MemberChoices | null | 
   async function settled(): Promise<void> {
     if (!toValue(member)) return;
     if (classesQuery.data.value === undefined) await classesQuery.suspense();
-    await defs.settled();
     await speciesSettled();
     await backgroundSettled();
     if (featureIds.value.length > 0 && featuresQuery.data.value === undefined) await featuresQuery.suspense();
@@ -72,7 +70,6 @@ export function useMemberGrants(member: MaybeRefOrGetter<MemberChoices | null | 
 function useCampaignGrantsImpl() {
   const classesQuery = useAllCampaignCharacterClasses();
   const partyQuery = useParty();
-  const defs = useClassDefinitionsByIds(() => classesQuery.data.value);
 
   const rowsByMember = computed(() => {
     const rows = classesQuery.data.value;
@@ -102,18 +99,18 @@ function useCampaignGrantsImpl() {
     const ids = new Set<string>();
     if (byMember === null) return [];
     for (const m of partyQuery.data.value ?? []) {
-      const inputs = classInputsFor(byMember.get(m.id) ?? [], defs.definitions.value);
+      const inputs = classInputsFromRows(byMember.get(m.id) ?? []);
       for (const id of featureIdsNeeded(inputs, m.class_choices, speciesInputFor(m), backgroundInputFor(m))) ids.add(id);
     }
     return [...ids];
   });
   const featuresQuery = useFeaturesByIds(featureIds);
+  const featuresById = computed(() => new Map((featuresQuery.data.value ?? []).map((f) => [f.id, f])));
 
   const ready = computed(
     () =>
       rowsByMember.value !== null &&
       partyQuery.data.value !== undefined &&
-      defs.loaded.value &&
       !speciesLoading.value &&
       !backgroundLoading.value &&
       (featureIds.value.length === 0 || featuresQuery.data.value !== undefined),
@@ -125,10 +122,10 @@ function useCampaignGrantsImpl() {
     if (!ready.value || byMember === null) return [];
     const rows = byMember.get(member.id) ?? [];
     return grantedFeatures({
-      classes: classInputsFor(rows, defs.definitions.value),
+      classes: classInputsFromRows(rows),
       species: speciesInputFor(member),
       background: backgroundInputFor(member),
-      featuresById: new Map((featuresQuery.data.value ?? []).map((f) => [f.id, f])),
+      featuresById: featuresById.value,
       classChoices: member.class_choices,
       levelChoices: member.level_choices,
       characterLevel: levelsSpentOn(rows),
@@ -138,7 +135,6 @@ function useCampaignGrantsImpl() {
   async function settled(): Promise<void> {
     if (classesQuery.data.value === undefined) await classesQuery.suspense();
     if (partyQuery.data.value === undefined) await partyQuery.suspense();
-    await defs.settled();
     await speciesSettled();
     await backgroundSettled();
     if (featureIds.value.length > 0 && featuresQuery.data.value === undefined) await featuresQuery.suspense();

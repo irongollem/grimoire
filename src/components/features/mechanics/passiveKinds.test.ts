@@ -82,6 +82,8 @@ describe("editing helpers", () => {
   it("changing the roll kind keeps the abilities a check and a save share, and drops the rest", () => {
     expect(testOfRoll("save", { roll: "check", abilities: ["wis"], unproficient_only: true })).toEqual({ roll: "save", abilities: ["wis"] });
     expect(testOfRoll("attack", { roll: "check", abilities: ["wis"] })).toEqual({ roll: "attack" });
+    // Bug guard: a stale skill_only left on a check that was switched to a save and back would still limit Jack of All Trades.
+    expect(testOfRoll("check", testOfRoll("save", { roll: "check", skill_only: true }))).toEqual({ roll: "check" });
   });
 
   it("an emptied list part of a test is removed", () => {

@@ -12,12 +12,16 @@ import type {
 const QUERY_KEY = "character_classes";
 const PREREQS_KEY = "multiclass_prerequisites";
 
+// Every whole-row read below names `class_feature_map` and `subclass_feature_map`: computed fields (#911 wave 2b) that
+// `*` leaves out, which the generated types cannot see, so `overrideTypes` states the row shape the database returns.
+
 async function fetchClassesForMember(partyMemberId: string): Promise<CharacterClass[]> {
   const { data, error } = await supabase
     .from("character_classes")
-    .select("*")
+    .select("*, class_feature_map, subclass_feature_map")
     .eq("party_member_id", partyMemberId)
-    .order("sort_order", { ascending: true });
+    .order("sort_order", { ascending: true })
+    .overrideTypes<CharacterClass[], { merge: false }>();
   if (error) throw error;
   return (data ?? []) as CharacterClass[];
 }
@@ -40,9 +44,10 @@ async function fetchAllClassesForCampaign(campaignId: string): Promise<Character
   // multiclassed, and the "Fighter 5 / Wizard 3" labels simply never appear.
   const { data, error } = await supabase
     .from("character_classes")
-    .select("*, party_members!character_classes_party_member_id_fkey!inner(campaign_id)")
+    .select("*, class_feature_map, subclass_feature_map, party_members!character_classes_party_member_id_fkey!inner(campaign_id)")
     .eq("party_members.campaign_id", campaignId)
-    .order("sort_order", { ascending: true });
+    .order("sort_order", { ascending: true })
+    .overrideTypes<CharacterClass[], { merge: false }>();
   if (error) throw error;
   return (data ?? []) as CharacterClass[];
 }
@@ -96,9 +101,10 @@ async function fetchClassesForMembers(memberIds: readonly string[]): Promise<Map
   for (let i = 0; i < memberIds.length; i += CHUNK) {
     const { data, error } = await supabase
       .from("character_classes")
-      .select("*")
+      .select("*, class_feature_map, subclass_feature_map")
       .in("party_member_id", memberIds.slice(i, i + CHUNK))
-      .order("sort_order", { ascending: true });
+      .order("sort_order", { ascending: true })
+      .overrideTypes<CharacterClass[], { merge: false }>();
     if (error) throw error;
     for (const row of (data ?? []) as CharacterClass[]) {
       const list = byMember.get(row.party_member_id) ?? [];
@@ -142,10 +148,11 @@ export function useUpdateCharacterClass() {
         .from("character_classes")
         .update(update)
         .eq("id", id)
-        .select()
-        .single();
+        .select("*, class_feature_map, subclass_feature_map")
+        .single()
+        .overrideTypes<CharacterClass, { merge: false }>();
       if (error) throw error;
-      return data as CharacterClass;
+      return data;
     },
     onSuccess: (row) => {
       void queryClient.invalidateQueries({ queryKey: [QUERY_KEY, row.party_member_id] });

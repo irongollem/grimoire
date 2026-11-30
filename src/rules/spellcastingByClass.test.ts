@@ -18,6 +18,8 @@ function classEntry(overrides: Partial<CharacterClass> = {}): CharacterClass {
     sort_order: 0,
     created_at: "",
     updated_at: "",
+    class_feature_map: null,
+    subclass_feature_map: null,
     ...overrides,
   };
 }

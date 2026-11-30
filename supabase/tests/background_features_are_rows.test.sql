@@ -1,5 +1,5 @@
 -- #911 wave 3b: a background's feature is a feature row, and its origin feat is found by id; `feature_name`,
--- `feature_description`, `feat_grant_name` and `feat_grant_description` are gone (migration 20261130153457).
+-- `feature_description`, `feat_grant_name` and `feat_grant_description` are gone (migration 20261130162336).
 --
 -- The migration's data step (a row per feature, the origin feat's name resolved to a feat row's id once, an unresolvable
 -- one cleared and recorded) ran once against whatever the database held. It was exercised on homebrew fixtures in a

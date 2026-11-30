@@ -151,7 +151,7 @@ export async function loadRoster(
     const { rows, items } = await loadInventoryAndItems(admin, campaignId, memberIds);
     wornGear = wornGearByMember(rows, items);
     // Keyed by members this campaign's own read returned.
-    const { data, error } = await admin.from("character_classes").select("party_member_id, class_name, subclass_name, levels, class_definition_id, class_definition_kind, subclass_definition_id").in("party_member_id", memberIds);
+    const { data, error } = await admin.from("character_classes").select("party_member_id, class_name, subclass_name, levels, class_feature_map, subclass_feature_map").in("party_member_id", memberIds);
     if (error) throw new Error(`character_classes: ${error.message}`);
     classRows = data as GrantedClassRow[];
     granted = await loadGranted(admin, campaignId, party.filter((m) => memberIds.includes(m.id)), classRows, species, backgrounds);

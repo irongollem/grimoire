@@ -117,13 +117,13 @@ describe("loadPlayerSheets: what an ally casts from", () => {
   // Bug caught: the sheets carrying no features, so the server worked a character's AC and d20 rolls from their gear alone (an Unarmored Defense, a
   // chosen Defense style or a feature given to this one character counted for nothing), or read a feature row another account owns because a sheet names its id.
   it("reads the features a member holds: their class's, their chosen fighting style, and a given one, and not another account's", async () => {
-    fake.seed("system_classes", [{ id: "sysF", caster_type: "none", features: { "1": ["f-ud"] } }]);
+    fake.seed("system_classes", [{ id: "sysF", caster_type: "none" }]);
     fake.seed("class_features", [
       { id: "f-ud", user_id: null, campaign_id: null, name: "Unarmored Defense", mechanics: { passive: [BARBARIAN_UNARMORED_DEFENSE_EFFECT] } },
       { id: "f-bespoke", user_id: "owner", campaign_id: null, name: "Bespoke", mechanics: { passive: [{ kind: "ac_bonus", add: [{ kind: "flat", value: 3 }] }] } },
       { id: "f-stolen", user_id: "stranger", campaign_id: null, name: "Stolen", mechanics: { passive: [{ kind: "ac_bonus", add: [{ kind: "flat", value: 9 }] }] } },
     ]);
-    fake.seed("character_classes", [{ ...classRow("cls-fighter", "pm1", "system", "sysF"), class_name: "Fighter" }]);
+    fake.seed("character_classes", [{ ...classRow("cls-fighter", "pm1", "system", "sysF"), class_name: "Fighter", class_feature_map: { "1": ["f-ud"] }, subclass_feature_map: null }]);
     fake.seed("party_members", [{ id: "pm1", campaign_id: "c1", spell_slots: [], wildshape_state: null, level_choices: {}, class_choices: { fighting_style: ["defense"], granted_features: ["f-bespoke", "f-stolen"] } }]);
     const out = await load(["pm1"]);
     expect((out.features?.pm1 ?? []).map((f) => f.feature.name).sort()).toEqual(["Bespoke", "Defense", "Unarmored Defense"]);
