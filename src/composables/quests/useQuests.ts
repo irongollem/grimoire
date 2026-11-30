@@ -195,7 +195,7 @@ export function usePlayerVisibleQuests(previewPartyMemberId?: Ref<string | null>
       const { data, error } = await supabase.rpc("get_player_visible_quests", {
         p_campaign_id: cid,
         p_quest_id: null,
-        p_preview_party_member_id: previewMemberId,
+        p_play_as_member_id: previewMemberId,
       });
       if (error) throw error;
       return ((data ?? []) as Quest[]).sort(
@@ -221,7 +221,7 @@ export function usePlayerVisibleQuest(id: string | Ref<string>) {
       const { data, error } = await supabase.rpc("get_player_visible_quests", {
         p_campaign_id: null,
         p_quest_id: qid,
-        p_preview_party_member_id: previewMemberId,
+        p_play_as_member_id: previewMemberId,
       });
       if (error) throw error;
       return ((data ?? []) as Quest[])[0] ?? null;

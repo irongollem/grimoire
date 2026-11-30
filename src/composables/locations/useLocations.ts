@@ -492,32 +492,21 @@ export function useUpdateLocation() {
  * shared, and secret `map_pins` (visible_to_players=false) never reach the
  * client. Players have no direct base-table read path (RLS is owner-only).
  *
- * While the DM plays a character the DM owns the rows, so it reads the base table directly
- * (the projection would return nothing — the DM isn't a campaign_member).
+ * A DM playing a character reads through the same projection, naming that character
+ * (`p_play_as_member_id`): playing a character reads exactly what that character's player reads.
  */
 export function useSharedLocations(enabled?: () => boolean) {
   const campaign = useCampaignStore();
   const tableUi = useTableUiStore();
   const campaignId = computed(() => campaign.activeCampaignId);
   return useQuery({
-    queryKey: computed(() => [QUERY_KEY, campaignId.value, "shared", tableUi.playingAs] as const),
-    queryFn: async ({ queryKey: [, cid, , playingAs] }) => {
+    queryKey: computed(() => [QUERY_KEY, campaignId.value, "shared", tableUi.playingAsMemberId] as const),
+    queryFn: async ({ queryKey: [, cid, , playAs] }) => {
       if (cid === null) throw new Error("useSharedLocations fetched without an active campaign");
-      if (playingAs) {
-        // DM playing player portal: show locations shared with at least one
-        // player, read from the base table (DM owns them).
-        const { data, error } = await supabase
-          .from("locations")
-          .select("*")
-          .eq("campaign_id", cid)
-          .not("player_visible_to", "eq", "{}")
-          .order("name", { ascending: true });
-        if (error) throw error;
-        return data as Location[];
-      }
       const { data, error } = await supabase.rpc("get_player_visible_locations", {
         p_campaign_id: cid,
         p_location_id: null,
+        p_play_as_member_id: playAs,
       });
       if (error) throw error;
       return ((data ?? []) as Location[]).sort((a, b) => a.name.localeCompare(b.name));
@@ -537,14 +526,12 @@ export function usePlayerVisibleLocation(id: string | Ref<string>) {
   const idRef = isRef(id) ? id : ref(id);
   const tableUi = useTableUiStore();
   return useQuery({
-    queryKey: computed(() => [QUERY_KEY, "player-one", idRef.value, tableUi.playingAs] as const),
-    queryFn: async ({ queryKey: [, , locationId, playingAs] }) => {
-      // playing a character: the DM owns the row, read it from the base table (the
-      // projection would return nothing — the DM isn't a campaign_member).
-      if (playingAs) return fetchLocation(locationId);
+    queryKey: computed(() => [QUERY_KEY, "player-one", idRef.value, tableUi.playingAsMemberId] as const),
+    queryFn: async ({ queryKey: [, , locationId, playAs] }) => {
       const { data, error } = await supabase.rpc("get_player_visible_locations", {
         p_campaign_id: null,
         p_location_id: locationId,
+        p_play_as_member_id: playAs,
       });
       if (error) throw error;
       return ((data ?? []) as Location[])[0] ?? null;

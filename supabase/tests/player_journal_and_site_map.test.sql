@@ -204,11 +204,11 @@ select is(
 
 select set_config('request.jwt.claims', '{"sub":"79800000-0000-4000-8000-000000000002","role":"authenticated"}', true);
 
-select is(
-  jsonb_array_length((public.get_player_visible_site_state(
-     '79800000-0000-4000-8000-000000000050', '79800000-0000-4000-8000-000000000020'))->'spaces'),
-  0,
-  'a player cannot use the preview argument to read as somebody else'
+select throws_ok(
+  $$ select public.get_player_visible_site_state(
+     '79800000-0000-4000-8000-000000000050', '79800000-0000-4000-8000-000000000020') $$,
+  '42501', 'Only the campaign DM plays a character',
+  'a player cannot use the play-as argument to read as somebody else (#1292 2c decision 2: refused, was an empty answer)'
 );
 
 reset role;

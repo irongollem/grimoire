@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(25);
+select plan(27);
 
 -- family_trees (20261022113302, #1083): kin is its own record with a direction; players see it only through
 -- get_player_visible_kin, between two people they can see; a House's line of succession is set in one write by
@@ -18,7 +18,9 @@ insert into public.campaigns (id, user_id, name, game_system) values
   ('10830000-0000-4000-8000-000000000011', '10830000-0000-4000-8000-000000000004', 'Elsewhere', 'dnd5e-2014');
 
 insert into public.party_members (id, user_id, campaign_id, name, ruleset) values
-  ('10830000-0000-4000-8000-000000000020', '10830000-0000-4000-8000-000000000001', '10830000-0000-4000-8000-000000000010', 'Ilse Thane', '2014');
+  ('10830000-0000-4000-8000-000000000020', '10830000-0000-4000-8000-000000000001', '10830000-0000-4000-8000-000000000010', 'Ilse Thane', '2014'),
+  -- A second character in the table, in no house: what the DM sees playing them is no house.
+  ('10830000-0000-4000-8000-000000000021', '10830000-0000-4000-8000-000000000001', '10830000-0000-4000-8000-000000000010', 'Fenn Marsh', '2014');
 
 insert into public.campaign_members (campaign_id, user_id, role, display_name, party_member_id) values
   ('10830000-0000-4000-8000-000000000010', '10830000-0000-4000-8000-000000000001', 'dm', 'DM', null),
@@ -147,8 +149,14 @@ select throws_ok($$ select public.set_house_succession('10830000-0000-4000-8000-
 
 select set_config('request.jwt.claim.sub', '10830000-0000-4000-8000-000000000001', true);
 select is(jsonb_array_length(public.get_player_visible_kin('10830000-0000-4000-8000-000000000010',
-            '10830000-0000-4000-8000-0000000000ff') -> 'houses'), 0,
-  'the DM previewing a member sees only the houses that member can see');
+            '10830000-0000-4000-8000-000000000021') -> 'houses'), 0,
+  'the DM playing a character in no house sees no house');
+select is(jsonb_array_length(public.get_player_visible_kin('10830000-0000-4000-8000-000000000010',
+            '10830000-0000-4000-8000-000000000020') -> 'houses'), 1,
+  'positive control: the DM playing a character in the house sees it');
+select throws_ok($$ select public.get_player_visible_kin('10830000-0000-4000-8000-000000000010',
+            '10830000-0000-4000-8000-0000000000ff') $$, '22023', 'Not a character of this campaign',
+  'the DM cannot play a character that is not in the campaign (#1292 2c decision 2: refused, was an empty answer)');
 update public.faction_npcs set status = 'Expelled'
  where faction_id = '10830000-0000-4000-8000-000000000040' and npc_id = '10830000-0000-4000-8000-000000000030';
 select set_config('request.jwt.claim.sub', '10830000-0000-4000-8000-000000000002', true);

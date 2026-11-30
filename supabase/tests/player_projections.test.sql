@@ -30,6 +30,18 @@ select set_config(
 );
 select set_config('request.jwt.claim.role', 'authenticated', true);
 
+-- Projections that refuse a stranger before they read (get_player_discoveries, get_player_recipes,
+-- get_player_store_items, #1292 PR 2d) would never execute their bodies for the placeholder, so the placeholder is a
+-- player of a campaign whose id is the same placeholder uuid every uuid argument receives below.
+insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
+values ('00000000-0000-4000-8000-000000000000', '00000000-0000-0000-0000-000000000000', 'authenticated',
+        'authenticated', 'projection-guard@example.invalid', '', '{}'::jsonb, '{}'::jsonb);
+insert into public.campaigns (id, user_id, name, game_system)
+values ('00000000-0000-4000-8000-000000000000', '00000000-0000-4000-8000-000000000000', 'Projection guard', 'dnd5e-2014');
+insert into public.campaign_members (campaign_id, user_id, role, display_name)
+values ('00000000-0000-4000-8000-000000000000', '00000000-0000-4000-8000-000000000000', 'player', 'Guard')
+on conflict (campaign_id, user_id) do update set role = excluded.role;
+
 create or replace function pg_temp.broken_projections()
 returns setof text
 language plpgsql as $fn$
@@ -50,7 +62,7 @@ begin
     select coalesce(string_agg(
       case
         when a like '%uuid[]%' then 'null::uuid[]'
-        when a like '%preview%' then 'null::uuid'
+        when a like '%preview%' or a like '%play_as%' then 'null::uuid'
         when a like '%uuid%'   then '''00000000-0000-4000-8000-000000000000''::uuid'
         else 'null'
       end, ', '), '')

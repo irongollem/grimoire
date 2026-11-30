@@ -2,6 +2,8 @@ import { computed } from "vue";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
 import { useCampaignStore } from "@/stores/campaign";
+import { useAuthStore } from "@/stores/auth";
+import { useTableUiStore } from "@/aiTable/public/table";
 import type { DiscoveredMonster, DiscoveredMonsterInsert, Monster } from "@/types/monster.types";
 
 const QUERY_KEY = "discovered-monsters";
@@ -228,20 +230,26 @@ export function useAutoDiscoverMonsters() {
 
 // ── Player: monsters visible to this player ────────────────────────────────
 
-export function usePlayerDiscoveries() {
+/**
+ * What this character has discovered: `get_player_discoveries` names the character. A DM reading one character's sheet
+ * passes that character as `viewAs`; otherwise a DM at the AI table passes the one they play. A player names nobody: the
+ * server refuses a non-DM who names a character (reader_of, 42501) and reads a player as their own seat.
+ */
+export function usePlayerDiscoveries(viewAs: () => string | null = () => null) {
   const campaign = useCampaignStore();
+  const tableUi = useTableUiStore();
+  const auth = useAuthStore();
   const campaignId = computed(() => campaign.activeCampaignId);
   return useQuery({
-    queryKey: computed(() => [QUERY_KEY, "player", campaignId.value] as const),
-    queryFn: async ({ queryKey: [, , cid] }) => {
+    queryKey: computed(() => [QUERY_KEY, "player", campaignId.value, (auth.isDM ? viewAs() : null) ?? tableUi.playingAsMemberId] as const),
+    queryFn: async ({ queryKey: [, , cid, playAs] }) => {
       if (cid === null) throw new Error("usePlayerDiscoveries fetched without a campaign");
-      const { data, error } = await supabase
-        .from("discovered_monsters")
-        .select("*")
-        .eq("campaign_id", cid)
-        .order("discovered_at", { ascending: false });
+      const { data, error } = await supabase.rpc("get_player_discoveries", {
+        p_campaign_id: cid,
+        p_play_as_member_id: playAs,
+      });
       if (error) throw error;
-      return data as DiscoveredMonster[];
+      return (data ?? []) as DiscoveredMonster[];
     },
     enabled: () => !!campaignId.value,
   });

@@ -335,7 +335,7 @@ Key columns:
 | `linked_calendar_event_id`     | uuid FK → calendar_events | auto-managed; null on event delete                                   |
 | `sort_order`                   | integer                   | manual drag order; null until reordered (migration `20260608000002`) |
 
-**RLS (current):** `auth.uid() = user_id` gives the DM full access. Players have **no select policy on `notes`** since `20261007092700` (#932): a raw row would carry the DM's secret blocks (see "DM-only secret blocks" below). Players read through `get_player_visible_notes(p_campaign_id, p_preview_member_id)`, which returns a note when their character's `party_member_id` is in `player_visible_to`, with every `secretBlock` removed from `content`. With `p_preview_member_id` the campaign DM sees exactly what that member would; with null, anything shared with at least one member. The rule that used to be a policy (`cm.party_member_id = any(notes.player_visible_to)`) now lives in the function.
+**RLS (current):** `auth.uid() = user_id` gives the DM full access. Players have **no select policy on `notes`** since `20261007092700` (#932): a raw row would carry the DM's secret blocks (see "DM-only secret blocks" below). Players read through `get_player_visible_notes(p_campaign_id, p_play_as_member_id)`, which returns a note when their character's `party_member_id` is in `player_visible_to`, with every `secretBlock` removed from `content`. With `p_play_as_member_id` the campaign DM reads as that member; with null a caller reads as their own seat (a DM with no seat reads nothing: the DM's own table read is `useNotes()`). The rule that used to be a policy (`cm.party_member_id = any(notes.player_visible_to)`) now lives in the function.
 
 #### DM-only secret blocks (#932)
 
@@ -475,7 +475,7 @@ All note creation and editing happens here. Key integrations:
 
 ### Player-Facing Notes View — `src/views/player/PlayerNotesView.vue`
 
-- Players read notes through `usePlayerVisibleNotes()` (`get_player_visible_notes`, key `[PLAYER_NOTES_KEY, campaignId, previewMemberId]`, refreshed by the `notes_player` doorbell); `useNotes()` is the DM's table read
+- Players read notes through `usePlayerVisibleNotes()` (`get_player_visible_notes`, key `[PLAYER_NOTES_KEY, campaignId, playingAsMemberId]`, refreshed by the `notes_player` doorbell); `useNotes()` is the DM's table read
 - Read-only accordion list: pinned-first sort, expand to `RichTextViewer`
 - No create/edit/delete capability for players
 

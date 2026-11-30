@@ -2132,7 +2132,7 @@ type — the CHECK, the validator, the rows and the client all lost it, and this
 one call site did not, which is precisely the half-deletion this epic exists to
 stop.
 
-`get_player_visible_site_state(site_id, preview_party_member_id)` returns one row
+`get_player_visible_site_state(site_id, play_as_member_id)` returns one row
 per traced region whose space the party has **explored**, with the region's
 `cells` and the `cleared`/`looted` facts they established. Unexplored rooms are
 absent from the payload rather than flagged in it — filtering on the client would

@@ -36,7 +36,8 @@ export function useWildShapeCandidates(
   const auth = useAuthStore();
   const campaign = useCampaignStore();
   const { ruleset } = useTableRuleset();
-  const viewerIsDm = () => tableUi.playingAs || auth.isDM;
+  // A DM playing a character reads what that character's player reads (the projection, naming the character).
+  const viewerIsDm = () => auth.isDM && !tableUi.playingAs;
 
   const index = useMonsterIndex(() => ({
     enabled: getOptions().enabled,
@@ -44,10 +45,10 @@ export function useWildShapeCandidates(
   }));
 
   const projection = useQuery({
-    queryKey: computed(() => [...PLAYER_PROJECTION_KEY, campaign.activeCampaignId] as const),
-    queryFn: ({ queryKey: [, , campaignId] }) => {
+    queryKey: computed(() => [...PLAYER_PROJECTION_KEY, campaign.activeCampaignId, tableUi.playingAsMemberId] as const),
+    queryFn: ({ queryKey: [, , campaignId, playAs] }) => {
       if (campaignId === null) throw new Error("useWildShapeCandidates fetched without a campaign");
-      return fetchPlayerVisibleMonsters(campaignId);
+      return fetchPlayerVisibleMonsters(campaignId, playAs);
     },
     enabled: () => getOptions().enabled && !viewerIsDm() && !!campaign.activeCampaignId,
     staleTime: Infinity,

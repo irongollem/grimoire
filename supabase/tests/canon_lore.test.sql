@@ -98,9 +98,10 @@ select is_empty(
 
 -- ── Someone else ──────────────────────────────────────────────────────────────
 select set_config('request.jwt.claim.sub', '12260000-0000-4000-8000-000000000403', true);
-select is_empty(
+select throws_ok(
   $$ select 1 from public.get_player_lore_passages('12260000-0000-4000-8000-000000000410', '12260000-0000-4000-8000-000000000420') $$,
-  'another campaign''s DM cannot read these passages, even naming a character to preview');
+  '42501', 'Only the campaign DM plays a character',
+  'another campaign''s DM cannot read these passages, even naming a character to play (#1292 2c decision 2: refused, was an empty answer)');
 select is_empty($$ select id from public.canon_lore_passages $$, 'another campaign''s DM reads no passage of this one');
 
 select * from finish();

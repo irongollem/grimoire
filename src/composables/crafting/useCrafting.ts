@@ -2,6 +2,7 @@ import { computed, toValue, type MaybeRefOrGetter, type Ref } from "vue";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
 import { useCampaignStore } from "@/stores/campaign";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { campaignScopeFilter } from "@/composables/campaign/campaignLibraryScope";
 import type {
   CraftingRecipe,
@@ -197,9 +198,24 @@ export function useCraftingRecipes() {
   });
 }
 
-/** Player-facing: only recipes the player can see (RLS handles the filter) */
+/** Player-facing: the recipes this character knows, as `get_player_recipes` answers for them (a DM at the AI table passes theirs). */
 export function usePlayerCraftingRecipes() {
-  return useCraftingRecipes();
+  const campaign = useCampaignStore();
+  const tableUi = useTableUiStore();
+  const campaignId = computed(() => campaign.activeCampaignId);
+  return useQuery({
+    queryKey: computed(() => [RECIPES_KEY, campaignId.value, "player", tableUi.playingAsMemberId] as const),
+    queryFn: async ({ queryKey: [, cid, , playAs] }) => {
+      if (cid === null) throw new Error("usePlayerCraftingRecipes fetched without a campaign");
+      const { data, error } = await supabase.rpc("get_player_recipes", {
+        p_campaign_id: cid,
+        p_play_as_member_id: playAs,
+      });
+      if (error) throw error;
+      return (data ?? []) as CraftingRecipe[];
+    },
+    enabled: () => !!campaignId.value,
+  });
 }
 
 /**

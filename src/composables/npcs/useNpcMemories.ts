@@ -83,7 +83,7 @@ export function useDeleteNpcMemory() {
 
 /**
  * The memories shared with my character: the played character when playing a character,
- * the linked one otherwise. Through `get_player_npc_memories` (#1056), never
+ * the linked one otherwise (the call names only the played one). Through `get_player_npc_memories` (#1056), never
  * the table: the table is the DM's, since its columns name the entity a
  * disclosed [secret] lives in, and the function returns only what a player may
  * see of a line.
@@ -94,13 +94,15 @@ export function useMyNpcMemories(npcId: MaybeRefOrGetter<string | null | undefin
   const partyMemberId = computed(() =>
     tableUi.playingAsMemberId ?? auth.linkedPartyMemberId,
   );
+  // Only a DM names a character (the one they play); a player reads as their seat and names none.
+  const playAsMemberId = computed(() => tableUi.playingAsMemberId);
   return useQuery({
-    queryKey: computed(() => [NPC_MEMORIES_KEY, "mine", toValue(npcId), partyMemberId.value] as const),
-    queryFn: async ({ queryKey: [, , id, memberId] }): Promise<PlayerNpcMemory[]> => {
+    queryKey: computed(() => [NPC_MEMORIES_KEY, "mine", toValue(npcId), partyMemberId.value, playAsMemberId.value] as const),
+    queryFn: async ({ queryKey: [, , id, memberId, playAs] }): Promise<PlayerNpcMemory[]> => {
       if (!id || !memberId) throw new Error("useMyNpcMemories fetched without an NPC and a party member");
       const { data, error } = await supabase.rpc("get_player_npc_memories", {
         p_npc_id: id,
-        p_party_member_id: memberId,
+        p_play_as_member_id: playAs,
       });
       if (error) throw error;
       return data as PlayerNpcMemory[];

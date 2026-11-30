@@ -555,7 +555,7 @@ describe("TableView: what you are after", () => {
     fake.seed("character_classes", []);
     // What the character may see, and what only a wider view (the DM's own, or nobody's) would return.
     fake.onRpc("get_player_visible_quests", (args) =>
-      args?.p_preview_party_member_id === "m1" ? [quest("q1", "KNOWN-QUEST")] : [quest("q2", "UNSEEN-QUEST")],
+      args?.p_play_as_member_id === "m1" ? [quest("q1", "KNOWN-QUEST")] : [quest("q2", "UNSEEN-QUEST")],
     );
     fake.onRpc("get_player_visible_quest_beats", () => []);
   });

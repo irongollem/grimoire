@@ -24,7 +24,7 @@ import { usePlayerItemProjection } from "@/composables/items/useItems";
 import { useStoredItemRefs } from "@/composables/items/useStoredItemRefs";
 import { usePlayerVisibleQuests } from "@/composables/quests/useQuests";
 import { useLibrarySpell } from "@/composables/spells/useSpells";
-import { useAllDeities } from "@/composables/deities/useDeities";
+import { usePlayerDeities } from "@/composables/deities/useDeities";
 import { usePlayerVisibleFactions } from "@/composables/factions/useFactions";
 import { useSpecies } from "@/composables/rules/useSpecies";
 import { useCustomSubclass } from "@/composables/rules/useCustomSubclasses";
@@ -130,10 +130,10 @@ function useSpellEmbed(id: string): Source {
   };
 }
 
-/** The deities list is RLS-filtered: a player gets only the rows shared with
- *  their character, so an id absent from it is simply not there. */
+/** The deities list is `get_player_deities`: only the rows shared with the reading
+ *  character, so an id absent from it is simply not there. */
 function useDeityEmbed(id: string): Source {
-  const { data, isLoading } = useAllDeities();
+  const { data, isLoading } = usePlayerDeities();
   return {
     html: computed(() => {
       const deity = data.value?.find((d) => d.id === id);

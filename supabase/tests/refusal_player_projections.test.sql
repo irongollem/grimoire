@@ -162,8 +162,9 @@ select is_empty($$ select * from public.get_player_visible_npcs('93640000-0000-4
 select pg_temp.as_user(4);
 select is_empty($$ select * from public.get_player_visible_npcs('93640000-0000-4000-8000-0000000000c1') $$,
   'a stranger naming another table''s campaign sees no NPC');
-select is_empty($$ select * from public.get_player_visible_npcs('93640000-0000-4000-8000-0000000000c1', null, '93640000-0000-4000-8000-0000000000e1') $$,
-  'nor does naming a character to preview as make a stranger a DM');
+select throws_ok($$ select * from public.get_player_visible_npcs('93640000-0000-4000-8000-0000000000c1', null, '93640000-0000-4000-8000-0000000000e1') $$,
+  '42501', 'Only the campaign DM plays a character',
+  'nor does naming a character to play make a stranger a DM (#1292 2c decision 2: refused, was an empty answer)');
 
 select pg_temp.as_user(1);
 select isnt_empty($$ select * from public.get_player_visible_npcs('93640000-0000-4000-8000-0000000000c1', null, '93640000-0000-4000-8000-0000000000e1') $$,
@@ -183,8 +184,8 @@ select pg_temp.as_user(4);
 select is_empty($$ select * from public.get_player_visible_puzzles('93640000-0000-4000-8000-0000000000c1', '93640000-0000-4000-8000-000000000063') $$,
   'a stranger naming another table''s puzzle sees nothing');
 select throws_ok($$ select * from public.get_player_visible_puzzles(null, null, '93640000-0000-4000-8000-0000000000e1') $$,
-  'P0001', 'Preview audience is not available to this DM',
-  'a DM of a different table cannot preview as someone else''s character');
+  '42501', 'Only the campaign DM plays a character',
+  'a DM of a different table cannot play as someone else''s character (#1292 2c decision 2: the one refusal, was P0001)');
 
 select pg_temp.as_user(1);
 select lives_ok($$ select * from public.get_player_visible_puzzles('93640000-0000-4000-8000-0000000000c1', null, '93640000-0000-4000-8000-0000000000e1') $$,
@@ -215,8 +216,8 @@ select pg_temp.as_user(4);
 select is_empty($$ select * from public.get_player_visible_quests('93640000-0000-4000-8000-0000000000c1', '93640000-0000-4000-8000-000000000064') $$,
   'a stranger naming another table''s quest sees nothing');
 select throws_ok($$ select * from public.get_player_visible_quests(null, null, '93640000-0000-4000-8000-0000000000e1') $$,
-  'P0001', 'Preview audience is not available to this DM',
-  'a DM of a different table cannot preview quests as someone else''s character');
+  '42501', 'Only the campaign DM plays a character',
+  'a DM of a different table cannot play quests as someone else''s character (#1292 2c decision 2: the one refusal, was P0001)');
 
 select pg_temp.as_user(1);
 select lives_ok($$ select * from public.get_player_visible_quests('93640000-0000-4000-8000-0000000000c1', null, '93640000-0000-4000-8000-0000000000e1') $$,
@@ -237,8 +238,9 @@ select is_empty($$ select jsonb_array_elements(public.get_player_visible_site_st
 select pg_temp.as_user(4);
 select is_empty($$ select jsonb_array_elements(public.get_player_visible_site_state('93640000-0000-4000-8000-000000000051') -> 'spaces') $$,
   'a stranger naming another table''s site learns no room');
-select is_empty($$ select jsonb_array_elements(public.get_player_visible_site_state('93640000-0000-4000-8000-000000000051', '93640000-0000-4000-8000-0000000000e1') -> 'spaces') $$,
-  'and naming a character to preview as does not make them a DM');
+select throws_ok($$ select public.get_player_visible_site_state('93640000-0000-4000-8000-000000000051', '93640000-0000-4000-8000-0000000000e1') $$,
+  '42501', 'Only the campaign DM plays a character',
+  'and naming a character to play does not make them a DM (#1292 2c decision 2: refused, was an empty answer)');
 
 -- ── update_combatant_position ───────────────────────────────────────────────
 

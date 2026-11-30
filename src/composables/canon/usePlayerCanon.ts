@@ -195,7 +195,7 @@ export function usePlayerCanon() {
     queryKey: computed(() => [CANON_KEY, "player", campaign.activeCampaignId, previewMemberId.value] as const),
     queryFn: async ({ queryKey: [, , cid, memberId] }): Promise<PlayerCanonEntry[]> => {
       if (!cid) throw new Error("usePlayerCanon fetched without a campaign");
-      const { data, error } = await supabase.rpc("get_player_canon", { p_campaign_id: cid, p_preview_member_id: memberId });
+      const { data, error } = await supabase.rpc("get_player_canon", { p_campaign_id: cid, p_play_as_member_id: memberId });
       if (error) throw error;
       return data as PlayerCanonEntry[];
     },
@@ -206,7 +206,7 @@ export function usePlayerCanon() {
     queryKey: computed(() => [CANON_KEY, "player-passages", campaign.activeCampaignId, previewMemberId.value] as const),
     queryFn: async ({ queryKey: [, , cid, memberId] }): Promise<PlayerLorePassage[]> => {
       if (!cid) throw new Error("usePlayerCanon fetched without a campaign");
-      const { data, error } = await supabase.rpc("get_player_lore_passages", { p_campaign_id: cid, p_preview_member_id: memberId });
+      const { data, error } = await supabase.rpc("get_player_lore_passages", { p_campaign_id: cid, p_play_as_member_id: memberId });
       if (error) throw error;
       return data as PlayerLorePassage[];
     },

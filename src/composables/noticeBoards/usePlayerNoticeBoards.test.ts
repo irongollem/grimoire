@@ -7,11 +7,18 @@ const { fake } = await vi.hoisted(async () => {
   const { createSupabaseFake } = await import("@/test/supabaseFake");
   return { fake: createSupabaseFake() };
 });
-const session = vi.hoisted(() => ({ activeCampaignId: "camp-1" as string | null, linkedPartyMemberId: "pm-1" as string | null }));
+const session = vi.hoisted(() => ({
+  activeCampaignId: "camp-1" as string | null,
+  linkedPartyMemberId: "pm-1" as string | null,
+  playingAsMemberId: null as string | null,
+}));
 
 vi.mock("@/lib/supabase", () => ({ supabase: fake.client }));
 vi.mock("@/stores/campaign", () => ({
   useCampaignStore: () => ({ get activeCampaignId() { return session.activeCampaignId; } }),
+}));
+vi.mock("@/aiTable/public/table", () => ({
+  useTableUiStore: () => ({ get playingAsMemberId() { return session.playingAsMemberId; } }),
 }));
 vi.mock("@/stores/auth", () => ({
   useAuthStore: () => ({ get linkedPartyMemberId() { return session.linkedPartyMemberId; } }),

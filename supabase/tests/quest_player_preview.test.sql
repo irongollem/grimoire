@@ -54,8 +54,8 @@ select ok((select to_jsonb(b)::text not like '%DM LEAD%' and to_jsonb(b)::text n
 select set_config('request.jwt.claim.sub', '67600000-0000-4000-8000-000000000002', true);
 select throws_ok(
   $$ select * from public.get_player_visible_quest_beats('67600000-0000-4000-8000-000000000010', null, '67600000-0000-4000-8000-000000000020') $$,
-  'P0001', 'Only a campaign DM can choose a preview audience',
-  'players cannot forge the DM preview parameter'
+  '42501', 'Only the campaign DM plays a character',
+  'players cannot forge the DM play-as parameter (#1292 2c decision 2: the same refusal as every other read)'
 );
 
 select * from finish();

@@ -205,7 +205,7 @@ describe("usePlayerCanon", () => {
 
   // The server answers by who is looking, so each read must name the played character (or nobody) in both calls.
   function answerFor(memberId: string | null) {
-    const ok = (args: Record<string, unknown>) => args.p_campaign_id === "c1" && args.p_preview_member_id === memberId;
+    const ok = (args: Record<string, unknown>) => args.p_campaign_id === "c1" && args.p_play_as_member_id === memberId;
     fake.onRpc("get_player_canon", (args) => (ok(args) ? [entry({ id: "t", title: "Heard" })] : []));
     fake.onRpc("get_player_lore_passages", (args) => (ok(args) ? [passage({ id: "p1" })] : []));
   }

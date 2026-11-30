@@ -69,7 +69,7 @@ describe("World ties reads", () => {
     useCampaignStore().activeCampaignId = "c1";
     const app = useTableUiStore();
     app.enterTablePlay("pm-9");
-    fake.onRpc("get_player_world_ties", (args) => [tieIn(String(args.p_campaign_id), String(args.p_preview_member_id))]);
+    fake.onRpc("get_player_world_ties", (args) => [tieIn(String(args.p_campaign_id), String(args.p_play_as_member_id))]);
     const { result, queryClient } = run(() => usePlayerWorldTies());
     await flushPromises();
     expect(result.data.value).toEqual([tieIn("c1", "pm-9")]);
@@ -78,7 +78,7 @@ describe("World ties reads", () => {
 
   it("a real player reads as themself, with no played character", async () => {
     useCampaignStore().activeCampaignId = "c1";
-    fake.onRpc("get_player_world_ties", (args) => [tieIn(String(args.p_campaign_id), String(args.p_preview_member_id))]);
+    fake.onRpc("get_player_world_ties", (args) => [tieIn(String(args.p_campaign_id), String(args.p_play_as_member_id))]);
     const { result } = run(() => usePlayerWorldTies());
     await flushPromises();
     expect(result.data.value).toEqual([tieIn("c1", "null")]);
