@@ -51,7 +51,7 @@ function onAppearanceSelected(id: string) {
     </p>
     <p v-else class="text-body text-muted-foreground italic">
       Appearing as
-      <span class="text-foreground not-italic font-semibold">{{ disguiseSpecies?.name }}</span>
+      <span class="text-foreground not-italic font-semibold">{{ disguiseSpecies?.name ?? '…' }}</span>
       <span v-if="setting" class="text-muted-foreground/60"> (saving…)</span>
     </p>
     <EntityCombobox

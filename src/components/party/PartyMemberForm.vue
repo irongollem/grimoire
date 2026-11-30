@@ -300,6 +300,7 @@ const CONFLICT_LABELS: Partial<Record<keyof MemberDraft, string>> = {
   skill_proficiencies: "Skill proficiencies", saving_throw_proficiencies: "Saving throws",
   tool_proficiencies: "Tool proficiencies", languages: "Languages",
   carry_capacity_override: "Carry capacity", species_id: "Species", disguise_species_id: "Disguise species",
+  disguise_subrace: "Disguise subrace", background_id: "Background",
   subrace: "Subrace", notes: "Notes", height: "Height", alignment: "Alignment", deity: "Deity",
   deity_id: "Deity", age: "Age", born_year: "Birth date", born_month: "Birth date", born_day: "Birth date", gender: "Gender", pronouns: "Pronouns",
   physical_description: "Physical description", personality_traits: "Personality traits",

@@ -1256,8 +1256,7 @@ The player can toggle their own disguise on/off using DB functions `set_shapeshi
   - `viewerMemberId === member.id` (the shapeshifter viewing themselves)
 - Returns `true` (show disguise) in all other cases when `disguise_species_id` is set
 
-`getDisplaySpeciesId()` returns either `species_id` or `disguise_species_id` based on this logic.
-`getDisplaySpeciesId()` decides which species a viewer is shown, and the name shown is that species row's own name (the lightbox and `PlayerAppearanceSection` load it by id, so a species disabled after the fact still reads).
+`getDisplaySpeciesId()` returns either `species_id` or `disguise_species_id` based on this logic. The name shown is that species row's own name: the lightbox and `PlayerAppearanceSection` load it by id, so a species disabled after the fact still reads.
 `getDisplaySubrace()` returns either true subrace or `disguise_subrace`.
 
 **What each viewer sees:**
@@ -1350,7 +1349,7 @@ Fonts: the illustrated themes need EB Garamond + Shippori Mincho (added to the `
 | `carry_capacity_override`       | text   | Expression or fixed number                             |
 | `notes`                         | jsonb  | Tiptap rich text                                       |
 | `current_location_id`           | uuid   | FK → locations. **Override**: NULL = with the party (#786) |
-| `disguise_species_id`           | uuid   | FK → species (shapeshifter disguise)                   |
+| `disguise_species_id`           | text   | A `species` or `library_species` id (shapeshifter disguise) |
 | `disguise_subrace`              | text   | Display subrace string for disguise                    |
 | `wildshape_state`               | jsonb  | `WildshapeState \| null`                               |
 | `wildshapes_used`               | int    | Uses consumed today                                    |
