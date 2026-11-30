@@ -3,7 +3,8 @@ import { useAllFeatures, useFeaturesByIds } from "@/composables/rules/useFeature
 import { useMetamagicOptions } from "@/composables/party/useMetamagic";
 import { useWildShapeCandidates } from "@/composables/monsters/useWildShapeCandidates";
 import { wildShapeRulesFor } from "@/rules/wildshape";
-import { wildShapeRowsOf } from "@/rules/features/classEngine";
+import { engineFeaturesOf, wildShapeRowsOf } from "@/rules/features/classEngine";
+import { characterHpMax } from "@/rules/hpMax";
 import type { AbilityKey } from "@/rules/characterCreation";
 import {
   classResourcesFor,
@@ -313,6 +314,16 @@ export function useLevelUpFeatures(input: LevelUpFeaturesInput) {
     }),
   );
 
+  // What the features raise the hit point maximum by besides the hit dice gain (Tough's 2 per level, Dwarven Toughness's 1): the level
+  // raises current hit points by the same amount, as it does by the gain. Composed before and after on the stored number, conditions left out.
+  const hpMaxRise = computed(() => {
+    const m = input.member();
+    const at = (granted: GrantedFeature[], level: number, proficiencyBonus: number, abilityScores: Record<AbilityKey, number>) =>
+      characterHpMax({ member: { max_hp: m.max_hp }, creature: { conditions: [], features: engineFeaturesOf(granted), level, proficiencyBonus, abilityScores }, ruleset: m.ruleset }).max;
+    const before = at(grantedBefore.value, input.nextLevel.value - 1, m.proficiency_bonus, scoresOf(m));
+    return at(grantedAfter.value, input.nextLevel.value, input.newProfBonus.value, scoresAfter.value) - before;
+  });
+
   const scaling = computed(() => scalingChanges(grantedBefore.value, grantedAfter.value));
   const pools = computed(() => poolChanges(poolsBefore.value, poolsAfter.value));
   const classResources = computed<StoredClassResources>(() => classResourcesFor(poolsAfter.value, input.member().class_resources));
@@ -333,6 +344,7 @@ export function useLevelUpFeatures(input: LevelUpFeaturesInput) {
     featureSpells,
     resolved,
     classResources,
+    hpMaxRise,
     masteryWeapons,
   };
 }

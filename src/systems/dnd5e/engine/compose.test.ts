@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Amount, PassiveEffect, Sourced } from "./effects.types.ts";
-import { amountValue, atLevel, composeAc, composeAttacks, composeBonus, composeCarrySize, composeCritRange, composeDefenses, composeMode, composeSenses, composeSpeed, dedupeBySource, holds, matchesD20, sumAmounts } from "./compose.ts";
+import { amountValue, atLevel, composeAc, composeAttacks, composeBonus, composeCarrySize, composeCritRange, composeDefenses, composeHpMax, composeMode, composeSenses, composeSpeed, dedupeBySource, holds, matchesD20, sumAmounts } from "./compose.ts";
 import { has, resolveAc, resolveAttacksPerAction, resolveAutoCrit, resolveD20, resolveHpMax, resolveSpeed } from "./resolve.ts";
 import type { EngineSubject } from "./subject.types.ts";
 
@@ -431,7 +431,15 @@ describe("hit point maximum", () => {
   it("sums each source once, from the character's figures", () => {
     const tough = from("tough", { kind: "hp_max", add: [{ kind: "level", of: "character", per: 2 }] });
     const s = subject({ features: [{ feature: { id: "tough", name: "Tough" }, mechanics: { passive: [tough.effect] } }] });
-    expect(resolveHpMax(s, { ruleset: "2024" }).value).toBe(10);
+    expect(resolveHpMax(s, { ruleset: "2024" }, 30).value).toBe(40);
+  });
+
+  // Bug: a multiplier applied before the adds, or to the adds alone, so Exhaustion 4 halved 30 + 10 to 25 or 35.
+  it("multiplies after every add, rounds down and stays at 1 or more", () => {
+    const tough = from("tough", { kind: "hp_max", add: [{ kind: "flat", value: 10 }] });
+    const half = from("half", { kind: "hp_max_multiply", factor: 0.5 });
+    expect(composeHpMax([half, tough], subject(), 31).value).toBe(20);
+    expect(composeHpMax([half], subject(), 1).value).toBe(1);
   });
 });
 

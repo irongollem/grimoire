@@ -108,7 +108,7 @@
         <div class="flex items-baseline gap-1.5">
           <span class="text-label text-muted-foreground">Hit points</span>
           <span class="text-title font-bold leading-none" :class="hpColor">{{ displayHp }}</span>
-          <span class="text-body text-muted-foreground">/ {{ displayMaxHp }}</span>
+          <span class="text-body text-muted-foreground" :title="wildshape ? '' : memberHp.tip">/ {{ displayMaxHp }}</span>
           <AppButton
             v-if="member.temp_hp"
             variant="link"
@@ -298,6 +298,7 @@ import type { PartyMember } from "@/types/party.types";
 import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
 import { xpForNextLevel, xpForLevel } from "@/types/party.types";
 import { useLevelUp } from "@/composables/party/useLevelUp";
+import { useMemberHpMax } from "@/composables/party/useHpMax";
 import type { WildshapeState } from "@/types/encounter.types";
 import { useFormPortraits } from "@/composables/party/useFormPortraits";
 import { useAllSpecies } from "@/composables/rules/useSpecies";
@@ -463,8 +464,10 @@ const hitDiceRemaining = computed(() =>
 // replaces it.
 const { ac: memberAc, breakdown: acBreakdown } = useMemberArmorClass(() => props.member);
 
-const displayHp    = computed(() => props.wildshape?.beast_hp    ?? props.member.current_hp);
-const displayMaxHp = computed(() => props.wildshape?.beast_max_hp ?? props.member.max_hp);
+// The maximum is the rules' answer (hit dice plus what its features and gear add), and the hit points shown never pass it.
+const { hp: memberHp } = useMemberHpMax(() => props.member);
+const displayHp    = computed(() => props.wildshape?.beast_hp    ?? memberHp.value.current);
+const displayMaxHp = computed(() => props.wildshape?.beast_max_hp ?? memberHp.value.max);
 const displayAc    = computed(() => props.wildshape?.beast_ac     ?? memberAc.value);
 
 // The one initiative rule (#1149): the form's DEX while shaped, plus bonus and Jack of All Trades.

@@ -31,7 +31,7 @@
             <span class="text-eyebrow text-muted-foreground">Hit points</span>
             <span class="text-heading-sm font-bold tabular-nums" :class="hp.textClass">
               {{ hp.current }}
-              <span class="text-caption font-normal text-muted-foreground">/ {{ hp.max }}</span>
+              <span class="text-caption font-normal text-muted-foreground" :title="hp.tip">/ {{ hp.max }}</span>
             </span>
           </div>
           <div

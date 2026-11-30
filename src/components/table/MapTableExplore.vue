@@ -37,6 +37,7 @@ import { imageGrid } from "@/lib/battlemap/imageGrid";
 import { shownCells, tableTokens } from "@/lib/battlemap/partySight";
 import { combatantFootprint } from "@/lib/battlemap/tokenFootprint";
 import { exploreTokens } from "@/lib/locations/explore";
+import { useHpMax } from "@/composables/party/useHpMax";
 import { partyRoomInSite } from "@/lib/locations/siteRun";
 import { isInteriorType } from "@/lib/locations/tiers";
 import { compareSiblings } from "@/lib/locations/tree";
@@ -65,7 +66,9 @@ const room = computed(() => rooms.value.find((r) => r.id === roomId.value) ?? nu
 // Where each character stands is read, never written: the DM's window owns `explore_party`.
 const { data: members } = useActiveParty();
 const sizeOf = usePartyTokenSizes(members);
-const party = computed(() => exploreTokens(members.value ?? [], campaign.activeCampaign?.explore_party ?? null, mapId.value, sizeOf));
+// The token carries the hit points the rules give (the maximum is the stored number plus what features and gear add).
+const { hpFor } = useHpMax();
+const party = computed(() => exploreTokens((members.value ?? []).map((m) => ({ ...m, current_hp: hpFor(m).current, max_hp: hpFor(m).max })), campaign.activeCampaign?.explore_party ?? null, mapId.value, sizeOf));
 // A character with no square yet is not on the map (the token layer would stack them in a corner).
 const standing = computed(() => tableTokens(party.value, new Set()));
 const waiting = computed(() => campaign.activeCampaign?.explore_party?.site_id !== mapId.value);

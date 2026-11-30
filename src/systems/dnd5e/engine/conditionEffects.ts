@@ -98,6 +98,7 @@ export function exhaustionEffects(ruleset: RulesetKey, level: number): PassiveEf
   const out: PassiveEffect[] = [checkDis];
   if (level >= 2) out.push({ kind: "speed", mode: "all", op: "multiply", value: [flat(0.5)] });
   if (level >= 3) out.push(attackDis, saveDis);
+  if (level >= 4) out.push({ kind: "hp_max_multiply", factor: 0.5 });
   if (level >= 5) out.push(speedZero);
   return out;
 }

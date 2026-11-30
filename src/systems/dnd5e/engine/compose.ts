@@ -436,12 +436,16 @@ export function composeCarrySize(effects: readonly Sourced[], size: SizeCategory
   return { value: SIZE_CATEGORIES[index] ?? size, reasons };
 }
 
-/** Hit points added to the maximum, each source once. */
-export function composeHpMax(effects: readonly Sourced[], subject: EngineSubject): { value: number; reasons: Sourced[] } {
-  const reasons = dedupeBySource(effects.filter((s) => s.effect.kind === "hp_max"));
-  let value = 0;
+/**
+ * The hit point maximum by phase: the `base` (hit dice and Constitution, as stored), then every `hp_max` add, each source once,
+ * then every `hp_max_multiply`, rounded down and never below 1. Halving after the adds is the rule: Exhaustion halves the whole maximum.
+ */
+export function composeHpMax(effects: readonly Sourced[], subject: EngineSubject, base: number): { value: number; reasons: Sourced[] } {
+  const reasons = dedupeBySource(effects.filter((s) => s.effect.kind === "hp_max" || s.effect.kind === "hp_max_multiply"));
+  let value = base;
   for (const { effect, source } of reasons) if (effect.kind === "hp_max") value += sumAmounts(effect.add, subject, source);
-  return { value, reasons };
+  for (const { effect } of reasons) if (effect.kind === "hp_max_multiply") value *= effect.factor;
+  return { value: Math.max(1, Math.floor(value)), reasons };
 }
 
 // ── Union ─────────────────────────────────────────────────────────────────────

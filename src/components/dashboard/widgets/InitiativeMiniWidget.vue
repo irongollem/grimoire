@@ -99,13 +99,15 @@
 import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { useRunningEncounters } from "@/composables/encounters/useEncounterLive";
+import { useTableRuleset } from "@/composables/rules/useRuleset";
 import { deriveInitiativeMiniState, type CombatantHpState } from "@/lib/dashboard/initiativeMini";
 import type { ButtonTone } from "@/components/common/controls/appButtonVariants";
 import DashboardWidget from "../DashboardWidget.vue";
 
 const { firstRunning } = useRunningEncounters();
 
-const miniState = computed(() => deriveInitiativeMiniState(firstRunning.value));
+const { ruleset } = useTableRuleset();
+const miniState = computed(() => deriveInitiativeMiniState(firstRunning.value, ruleset.value));
 
 /** Semantic tones for the HP pill — matches the danger/caution/success ladder
  *  every other tinted badge in the app already uses, rather than a bespoke

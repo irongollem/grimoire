@@ -60,7 +60,7 @@
                       <div class="flex items-center justify-between mb-1">
                         <span class="text-label text-muted-foreground">HP</span>
                         <span class="text-heading-sm font-bold" :class="hpColor">
-                          {{ member.current_hp }} / {{ member.max_hp }}
+                          {{ memberHp.current }} / {{ memberHp.max }}
                         </span>
                       </div>
                       <div class="h-1.5 rounded-full bg-muted/40 overflow-hidden">
@@ -207,6 +207,7 @@ import TagChip from "@/components/common/TagChip.vue";
 import TagChips from "@/components/common/TagChips.vue";
 import SourceBadge from "@/components/common/entity/SourceBadge.vue";
 import { ref, computed, defineAsyncComponent } from "vue";
+import { useHpMax } from "@/composables/party/useHpMax";
 import { healthWord } from "@/lib/encounters/healthWord";
 import { useFormPortraits } from "@/composables/party/useFormPortraits";
 import { IconClose, IconShield } from '@/lib/icons';
@@ -290,9 +291,12 @@ const displayLanguages = computed(() =>
   displaySpecies.value ? effectiveLanguages(displaySpecies.value, displaySubrace.value) : [],
 );
 
+// The maximum is what the member's rules make of the stored number; null while no one is open.
+const { hpFor } = useHpMax();
+const memberHp = computed(() => (props.member ? hpFor(props.member) : { current: 0, max: 0, tip: "", parts: [] }));
 const hpPct = computed(() => {
-  if (!props.member || props.member.max_hp === 0) return 0;
-  return Math.max(0, Math.min(100, (props.member.current_hp / props.member.max_hp) * 100));
+  if (memberHp.value.max === 0) return 0;
+  return Math.max(0, Math.min(100, (memberHp.value.current / memberHp.value.max) * 100));
 });
 const hpColor = computed(() => {
   const p = hpPct.value;

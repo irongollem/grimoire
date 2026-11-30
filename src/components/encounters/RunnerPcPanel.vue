@@ -11,7 +11,7 @@
       <div class="detail-stat">
         <span>HP</span>
         <strong>
-          {{ member.current_hp }}/{{ member.max_hp }}
+          <span :title="memberHp.tip">{{ memberHp.current }}/{{ memberHp.max }}</span>
           <span v-if="member.temp_hp > 0" class="text-ink-info">+{{ member.temp_hp }}</span>
         </strong>
       </div>
@@ -137,6 +137,7 @@ import { useWornGear } from "@/composables/party/useWornGear";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { classLabel } from "@/lib/party/classLabel";
 import { useArmorClass } from "@/composables/party/useArmorClass";
+import { useHpMax } from "@/composables/party/useHpMax";
 import { provideCharacterRuleset, useRuleset } from "@/composables/rules/useRuleset";
 import { wildshapeStateFor } from "@/rules/wildshape";
 import { useWildshapeDruid } from "@/composables/player/useWildshapeDruid";
@@ -178,6 +179,9 @@ const store = useEncounterRunStore();
 const { data: speciesById } = useSpeciesByIds(() => [member.species_id]);
 const speciesName = computed(() => (member.species_id ? (speciesById.value.get(member.species_id)?.name ?? null) : null));
 const { acFor } = useArmorClass();
+// The maximum the rules give, with the conditions the combatant carries in this fight.
+const { hpFor } = useHpMax();
+const memberHp = computed(() => hpFor(member, combatant.conditions));
 const { ruleset } = useRuleset();
 
 const memberId = computed(() => member.id);

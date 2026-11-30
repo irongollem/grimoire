@@ -9,7 +9,7 @@
         <p class="text-eyebrow uppercase text-muted-foreground">Whose turn</p>
         <h2 class="truncate text-heading-sm font-bold text-foreground">{{ c.name }}</h2>
         <p class="text-caption text-muted-foreground" data-testid="turn-card-line">
-          <span v-if="descriptor">{{ descriptor }} · </span>AC {{ c.ac }} · {{ c.hp }} / {{ c.max_hp }} HP<template v-for="cond in c.conditions" :key="cond.name"> · <span class="text-tone-caution">{{ cond.name }}</span></template>
+          <span v-if="descriptor">{{ descriptor }} · </span>AC {{ c.ac }} · {{ hp.hp }} / {{ hp.max }} HP<template v-for="cond in c.conditions" :key="cond.name"> · <span class="text-tone-caution">{{ cond.name }}</span></template>
         </p>
       </div>
     </header>
@@ -94,6 +94,7 @@ import { RUNNER_ROLL_CONTEXT } from "@/components/encounters/runnerResolve";
 import RunnerRunForMe from "@/components/encounters/RunnerRunForMe.vue";
 import RunnerActionList from "@/components/encounters/RunnerActionList.vue";
 import { useMemberClassLabels } from "@/composables/party/useMemberClassLabels";
+import { useCombatantHpMax } from "@/composables/party/useHpMax";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import { MONSTER_SIZES } from "@/types/monster.types";
 import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
@@ -114,6 +115,9 @@ const emit = defineEmits<{ "back-to-start": []; "open-sheet": [] }>();
 
 const store = useEncounterRunStore();
 const c = computed(() => store.activeCombatant);
+// Hit points against the maximum the combatant has now (its own conditions on the seeded number), never above it.
+const { hpOf } = useCombatantHpMax();
+const hp = computed(() => (c.value ? hpOf(c.value) : { hp: 0, max: 0 }));
 
 // The action list rolls with the DM's mode and chat setting; the card has no toggles of its own, so it rolls plain and public.
 provide(RUNNER_ROLL_CONTEXT, { rollMode: ref<RollMode>("normal"), silent: computed(() => false) });

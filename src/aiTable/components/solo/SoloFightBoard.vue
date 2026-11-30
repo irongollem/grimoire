@@ -55,7 +55,7 @@
       v-else-if="host.yourTurn.value && played && host.budget.value"
       :member="member"
       :round="host.round.value"
-      :hp="{ hp: played.hp, maxHp: played.max_hp }"
+      :hp="playedHp(played)"
       :speed-feet="speedFeet"
       :moved-feet="movedFeet"
       :budget="host.budget.value"
@@ -142,6 +142,7 @@ import BannerLoader from "@/components/brand/BannerLoader.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
+import { useCombatantHpMax } from "@/composables/party/useHpMax";
 import { useDrawWeapon } from "@/aiTable/composables/useDrawWeapon";
 import { usePcAttackRows } from "@/composables/encounters/usePcAttackRows";
 import type { PcAttackRow } from "@/types/pcAttack.types";
@@ -208,6 +209,12 @@ const store = useEncounterRunStore();
 const toast = useToast();
 const { mutateAsync: updateMember } = useUpdatePartyMember();
 const { ruleset } = useTableRuleset();
+// The played character's hit points: the maximum it was seeded with (its features in it) with its own conditions on it, and never above it.
+const { hpOf } = useCombatantHpMax();
+const playedHp = (c: RunCombatant) => {
+  const { hp, max } = hpOf(c);
+  return { hp, maxHp: max };
+};
 
 const d20Extras = useTableD20Extras(() => member);
 const { quiet: helpersQuiet } = useTableHelpers();

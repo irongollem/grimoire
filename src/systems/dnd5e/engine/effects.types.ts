@@ -137,6 +137,8 @@ export type PassiveEffect = { when?: When; side?: Side } & (
   /** SRD condition names ("Poisoned"): the bearer cannot be given them by a save-imposed effect. */
   | { kind: "condition_immunity"; conditions: string[] }
   | { kind: "hp_max"; add: Amount[] }
+  /** Added: the hit point maximum, after every `hp_max` add, is multiplied by `factor` (2014 Exhaustion 4: 0.5), rounded down. Factors multiply. */
+  | { kind: "hp_max_multiply"; factor: number }
   /** The count at the nearest level at or below the granting class level; `only` limits it to one kind of attack. */
   | { kind: "attacks_per_action"; count: ByLevel<number>; only?: "pact_weapon" }
   /** A natural roll this high or higher is a critical hit (Champion: 19). */
@@ -168,6 +170,7 @@ export const PASSIVE_EFFECT_KINDS = [
   "defense",
   "condition_immunity",
   "hp_max",
+  "hp_max_multiply",
   "attacks_per_action",
   "crit_range",
   "condition",

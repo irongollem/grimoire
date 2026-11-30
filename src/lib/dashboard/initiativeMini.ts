@@ -1,3 +1,5 @@
+import { atTheirMaximum } from "@/rules/hpMax";
+import type { RulesetKey } from "@/types/ruleset.types";
 import type { RunningEncounterState, RunCombatant } from "@/types/encounter.types";
 import { sortCombatantsByInitiative } from "@/rules/combatantSort";
 import { stepTurnIndex } from "@/rules/turnOrder";
@@ -62,10 +64,12 @@ function deriveHpState(hp: number, maxHp: number): CombatantHpState {
  * disagreeing with the runner about whose turn it visibly is, which is worse
  * than not showing a mini-tracker at all.
  */
-export function deriveInitiativeMiniState(state: RunningEncounterState | null): InitiativeMiniState | null {
+export function deriveInitiativeMiniState(state: RunningEncounterState | null, ruleset: RulesetKey): InitiativeMiniState | null {
   if (!state || !state.is_running) return null;
-  const combatants = state.combatants_live;
-  if (!combatants || combatants.length === 0) return null;
+  const live = state.combatants_live;
+  if (!live || live.length === 0) return null;
+  // Hit points are read against each maximum with its own conditions on it (2014 Exhaustion 4 halves it).
+  const combatants = atTheirMaximum(live, ruleset);
 
   const sorted = sortCombatantsByInitiative(combatants);
 

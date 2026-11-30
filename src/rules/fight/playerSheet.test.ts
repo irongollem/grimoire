@@ -11,7 +11,7 @@ import type { PassiveEffect } from "@/systems/dnd5e/engine/effects.types";
 import type { SaveAbility } from "@/types/statBlock.types";
 import { BARBARIAN_UNARMORED_DEFENSE_EFFECT } from "@/rules/features/catalogue/passives";
 import { sheetsOf } from "../../test/playerSheets";
-import { NO_CASTING, playerArmorClass, playerD20Extras, playerSaveBonus, playerSkillBonus, type PlayerSheetRow, type PlayerSheets } from "./playerSheet";
+import { NO_CASTING, playerArmorClass, playerD20Extras, playerHpMax, playerSaveBonus, playerSkillBonus, type PlayerSheetRow, type PlayerSheets } from "./playerSheet";
 
 function item(over: Partial<Item>): Item {
   return { id: "i1", user_id: "u1", name: "Item", item_type: "armor", rarity: "mundane", armor: null, mechanics: {}, tags: [], description: "", ...over } as Item;
@@ -209,5 +209,23 @@ describe("playerD20Extras", () => {
   it("answers nothing for a character whose row was not read, and no features for one that holds none", () => {
     expect(playerD20Extras(sheets(), "pm-nobody")).toEqual({});
     expect(playerD20Extras(sheets(), "pm-nessa").features).toEqual([]);
+  });
+});
+
+describe("playerHpMax", () => {
+  const toughness = { feature: { id: "dwarven-toughness", name: "Dwarven Toughness" }, mechanics: { passive: [{ kind: "hp_max" as const, add: [{ kind: "level" as const, of: "character" as const, per: 1 }] }] } };
+  const held = (conditions: { name: string; level?: number }[] = []) => ({ max_hp: 40, conditions });
+
+  // Bug: the AI turn prompt and the MCP party list told the stored hit dice number, so Dwarven Toughness never reached the narrator.
+  it("adds what the character's features give to the stored number, at the levels it has spent", () => {
+    const hp = playerHpMax(sheets({ members: [row({ levels_spent: 5 })], features: { "pm-nessa": [toughness] } }), "pm-nessa", held());
+    expect(hp?.max).toBe(45);
+  });
+
+  // Bug: a character with Exhaustion 4 was told its seeded maximum.
+  it("halves it after the adds under 2014 Exhaustion 4, and is null for a character whose row was not read", () => {
+    const s = sheets({ members: [row({ levels_spent: 5 })], features: { "pm-nessa": [toughness] } });
+    expect(playerHpMax(s, "pm-nessa", held([{ name: "Exhaustion", level: 4 }]))?.max).toBe(22);
+    expect(playerHpMax(s, "pm-nobody", held())).toBeNull();
   });
 });

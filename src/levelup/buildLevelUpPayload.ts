@@ -124,6 +124,11 @@ export interface BuildLevelUpPayloadInput {
   featureGrants: (FeatureGrants | undefined)[];
   /** What the level's feature spell grants and picks need to become rows. `existingSpellIds` is added here. */
   featureSpells: Omit<FeatureSpellInput, "existingSpellIds">;
+  /**
+   * What the level's features raise the hit point maximum by besides `hpGain` (Tough, Dwarven Toughness: composed before and after the
+   * level). Current hit points rise by it too. `max_hp` stays the stored number: the rise is never written into it.
+   */
+  hpMaxRise: number;
 }
 
 const ABILITIES: AbilityKey[] = ["str", "dex", "con", "int", "wis", "cha"];
@@ -145,13 +150,13 @@ export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPay
     subclassInput, subclassDefinitionId,
     selectedSpellIds, selectedCantripIds, newClassName,
     newClassDefinitionId, newClassDefinitionKind,
-    subclassVariant, existingSpellIds, featureGrants, featureSpells, firstClass,
+    subclassVariant, existingSpellIds, featureGrants, featureSpells, hpMaxRise, firstClass,
   } = input;
 
   const update: Record<string, Json | undefined> = {
     max_hp: member.max_hp + hpGain,
     // A first class sets max HP to the hit die's maximum, which can be below a classless character's 8.
-    current_hp: Math.max(0, member.current_hp + hpGain),
+    current_hp: Math.max(0, member.current_hp + hpGain + hpMaxRise),
     hit_dice_remaining: newHitDiceCount,
   };
 

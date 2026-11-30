@@ -125,6 +125,7 @@ import { listedSaveBonus, saveBonusFromStatBlock } from "@/rules/combat/savingTh
 import type { PartyMember } from "@/types/party.types";
 import type { RunCombatant } from "@/types/encounter.types";
 import type { Monster } from "@/types/monster.types";
+import { useCombatantHpMax } from "@/composables/party/useHpMax";
 import { useDiscoveredKeys } from "@/composables/encounters/useDiscoveredMonsters";
 import { useDmPinnedForms, useTogglePinnedForm } from "@/composables/player/usePinnedForms";
 import { availableWildShapeForms, knownFormIds, wildShapeFormCost } from "@/rules/wildshape";
@@ -149,6 +150,7 @@ const emit = defineEmits<{
 // ── Composables ───────────────────────────────────────────────────────────────
 
 const discoveredKeys = useDiscoveredKeys();
+const { hpOf } = useCombatantHpMax();
 const memberId = computed(() => member.id);
 const { data: pinnedForms } = useDmPinnedForms(memberId);
 const { mutate: togglePinnedForm } = useTogglePinnedForm();
@@ -229,7 +231,8 @@ const formHpLabel = computed(() => {
   const ws = combatant.wildshape;
   if (ws && ws.beast_hp !== null && ws.beast_max_hp !== null) return `${ws.beast_hp}/${ws.beast_max_hp}`;
   const temp = combatant.temp_hp ?? 0;
-  return `${combatant.hp}/${combatant.max_hp}${temp > 0 ? ` +${temp} temp` : ""}`;
+  const { hp, max } = hpOf(combatant);
+  return `${hp}/${max}${temp > 0 ? ` +${temp} temp` : ""}`;
 });
 
 const ABILITY_KEYS = [

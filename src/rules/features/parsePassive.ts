@@ -324,6 +324,8 @@ function parseBody(kind: string, v: Rec, path: string, errors: string[]): Passiv
       if (!add) return null;
       return add.length > 0 ? { kind, add } : bad("add: expected at least one amount");
     }
+    case "hp_max_multiply":
+      return isFiniteNumber(v.factor) && v.factor > 0 ? { kind, factor: v.factor } : bad("factor: expected a number above 0");
     case "attacks_per_action": {
       const count = parseByLevel(v.count, `${path}.count`, errors, (n): n is number => isCount(n) && n >= 1, "a whole number from 1");
       if (!count) return null;

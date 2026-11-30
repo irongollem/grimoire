@@ -7,6 +7,7 @@ import type { PartyMember } from "@/types/party.types";
 import { testRolls } from "@/test/characterRolls";
 
 const update = vi.hoisted(() => vi.fn());
+vi.mock("@/composables/party/useHpMax", async () => (await import("@/test/hpMaxFake")).hpMaxFake());
 vi.mock("@/composables/party/useParty", () => ({ useUpdatePartyMember: () => ({ mutateAsync: update }) }));
 vi.mock("@/composables/features/useSpeciesGrants", () => ({ useMemberSpeciesGrants: () => ({ features: ref([]) }) }));
 vi.mock("@/composables/rules/useSpecies", () => ({ useAllSpecies: () => ({ data: ref([]) }) }));

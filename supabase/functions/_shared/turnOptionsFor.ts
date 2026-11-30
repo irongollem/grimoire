@@ -2,6 +2,7 @@
 // Shared by `encounter-options` (which serves them as a read) and `encounter-command` (whose `take_turn` plays one), so
 // the two can never disagree about what a creature may do. Pure: the database is the caller's business.
 
+import { atTheirMaximum } from "../../../src/rules/hpMax.ts";
 import type { FactionSides } from "../../../src/rules/fight/sides.ts";
 import { combatantSpeeds, type SpeedMember } from "../../../src/rules/fight/combatantSpeeds.ts";
 import type { D20Extras } from "../../../src/rules/d20.ts";
@@ -69,7 +70,10 @@ export interface TurnOptionsFacts {
 }
 
 /** The options as `turnOptions` composes them, before any gate or numbers. */
-export function assembleTurnOptions(facts: TurnOptionsFacts): { options: TurnOption[]; attacks: UsableAttack[]; spells: CastNow[] } {
+export function assembleTurnOptions(given: TurnOptionsFacts): { options: TurnOption[]; attacks: UsableAttack[]; spells: CastNow[] } {
+  // Who is hurt, and what a heal can restore, is judged against each creature's maximum with its own conditions (2014 Exhaustion 4 halves it).
+  const combatants = atTheirMaximum(given.combatants, given.ruleset);
+  const facts: TurnOptionsFacts = { ...given, combatants, mover: combatants.find((c) => c.instance_id === given.mover.instance_id) ?? given.mover };
   const { mover, sources } = facts;
   const speeds = combatantSpeeds(mover, { monsters: sources.monsters, npcs: sources.npcs, members: facts.members }, { extras: facts.extras, ruleset: facts.ruleset });
   const budgetFeet = movementBudgetFeet({ speed: speeds === null ? null : speeds.speeds.walk, movementUsed: mover.movement_used });

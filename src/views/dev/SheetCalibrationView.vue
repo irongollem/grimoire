@@ -75,7 +75,7 @@
           :inventory="sampleInventory"
           :class-input="sampleClassInput"
           :ac="SAMPLE_AC"
-          :speed="SAMPLE_SPEED"
+          :numbers="SAMPLE_NUMBERS"
           :side="side"
           :theme="theme"
           :page-size="pageSize"
@@ -134,7 +134,7 @@ import type { PartyMember } from "@/types/party.types";
 import type { PartyInventoryItem } from "@/types/inventory.types";
 import type { CharacterClass } from "@/types/multiclass.types";
 import type { SheetClassInput } from "@/rules/sheetClassData";
-import { sheetSpeeds, speedLine } from "@/rules/fight/creatureSpeed";
+import { sheetNumbers } from "@/rules/sheetNumbers";
 
 const THEMES = ["classic", "adventure", "gothic", "fairy", "sumie"] as const;
 const SIDES = ["front", "back"] as const;
@@ -142,7 +142,7 @@ const PAGE_SIZES = ["A4", "Letter"] as const;
 
 // A sample Wizard 12 in 10 + Dex armour-free gear; calibration only needs a plausible number.
 const SAMPLE_AC = 17;
-const SAMPLE_SPEED = speedLine(sheetSpeeds({ member: { speed: 30, origin_grants: { species: null } }, creature: {}, ruleset: "2014" }));
+const SAMPLE_NUMBERS = sheetNumbers({ member: { speed: 30, max_hp: 88, origin_grants: { species: null } }, creature: {}, ruleset: "2014" });
 const SPECIES_NAME = "High Elf";
 const BACKGROUND_NAME = "Sage";
 

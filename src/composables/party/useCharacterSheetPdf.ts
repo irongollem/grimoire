@@ -4,7 +4,7 @@ import type { PartyInventoryItem } from "@/types/inventory.types";
 import type { Item } from "@/types/item.types";
 import type { SheetClassInput } from "@/rules/sheetClassData";
 import type { JackOfAllTrades } from "@/rules/skillCheck";
-import type { SpeedLine } from "@/rules/fight/creatureSpeed";
+import type { SheetNumbers } from "@/rules/sheetNumbers";
 import CharacterSheetRenderer from "@/components/character-sheet/CharacterSheetRenderer.vue";
 import IllustratedSheetDocument from "@/components/character-sheet/illustrated/IllustratedSheetDocument.vue";
 import { PAGE_PX as ILLUSTRATED_PAGE_PX, type IllustratedTheme, type SheetPageSize, type SheetTheme } from "@/components/character-sheet/illustrated/sheetTypes";
@@ -46,8 +46,8 @@ export interface SheetExportOptions {
   backgroundName?: string | null;
   /** The calculated Armour Class, from `useArmorClass().acFor`. */
   ac: number;
-  /** The speed the sheet states, from `useSheetSpeed`. */
-  speed: SpeedLine;
+  /** The speed and hit point maximum the sheet states, from `useSheetNumbers`. */
+  numbers: SheetNumbers;
   /** Jack of All Trades, from `useJackOfAllTrades` (the off-screen app has no query client). */
   jack: JackOfAllTrades;
   /** Vault items backing equipped weapons — illustrated mode's attack math. */
@@ -83,7 +83,7 @@ export function useCharacterSheetPdf() {
       sensesText = null,
       backgroundName = null,
       ac,
-      speed,
+      numbers,
       jack,
       items = [],
     }: SheetExportOptions,
@@ -123,7 +123,7 @@ export function useCharacterSheetPdf() {
       speciesName,
       backgroundName,
       ac,
-      speed,
+      numbers,
       jack,
       ...(mode === "illustrated" ? { items, backstoryOpening } : { sensesText }),
     });

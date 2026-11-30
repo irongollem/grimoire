@@ -160,6 +160,14 @@ describe("the summary", () => {
   });
 });
 
+describe("hp_max_multiply", () => {
+  // Bug: the multiplier read as a blank bullet, and a new one started at 0, which the parser refuses.
+  it("reads in words and starts at half", () => {
+    expect(describePassive({ kind: "hp_max_multiply", factor: 0.5 })).toBe("Hit point maximum x 0.5");
+    expect(newPassive("hp_max_multiply")).toEqual({ kind: "hp_max_multiply", factor: 0.5 });
+  });
+});
+
 describe("armor_speed_exempt and the Strength limit", () => {
   // Bug: the dwarf's exemption read as a blank bullet, and a Strength-limited effect did not say so.
   it("reads in words, with the Strength limit and the light-or-none armor in the `when`", () => {

@@ -4,7 +4,7 @@
       <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
         <div class="flex items-baseline gap-1.5" :aria-label="`Hit points ${hp.current} of ${hp.max}`">
           <span class="hearth-num" :class="hp.textClass">{{ hp.current }}</span>
-          <span class="text-body text-muted-foreground">/ {{ hp.max }} HP</span>
+          <span class="text-body text-muted-foreground" :title="hp.tip">/ {{ hp.max }} HP</span>
           <span v-if="hp.temp > 0" class="text-label text-tone-info">+{{ hp.temp }} temp</span>
         </div>
         <span v-if="wildshape" class="text-label text-muted-foreground">As {{ wildshape.beast_name }}</span>

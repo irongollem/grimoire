@@ -38,7 +38,7 @@ const ability = (key: string): string => ABILITY_LABELS[key] ?? key;
 
 export type FieldSpec = { key: string; label: string; hint?: string; showIf?: (effect: Rec) => boolean } & (
   | { type: "select"; options: Option[]; /** A blank choice: the key is left off. */ optional?: boolean }
-  | { type: "number"; min?: number; max?: number; optional?: boolean }
+  | { type: "number"; min?: number; max?: number; optional?: boolean; /** Any number, not only a whole one (a factor such as 0.5). */ decimal?: boolean }
   | { type: "text"; placeholder?: string; optional?: boolean }
   | { type: "strings"; placeholder?: string }
   | { type: "boolean" }
@@ -356,6 +356,13 @@ const SPECS: Record<PassiveEffectKind, Omit<PassiveKindSpec, "kind">> = {
     blank: () => ({ kind: "hp_max", add: [{ kind: "level", of: "character", per: 1 }] }),
     describe: (e) => (e.kind === "hp_max" ? `Hit point maximum + ${describeAmounts(e.add)}` : ""),
   },
+  hp_max_multiply: {
+    label: "Hit point maximum multiplied",
+    hint: "Applied after every addition, rounded down: 0.5 halves it (2014 Exhaustion 4).",
+    fields: [{ key: "factor", label: "Factor", type: "number", min: 0.1, decimal: true }],
+    blank: () => ({ kind: "hp_max_multiply", factor: 0.5 }),
+    describe: (e) => (e.kind === "hp_max_multiply" ? `Hit point maximum x ${e.factor}` : ""),
+  },
   attacks_per_action: {
     label: "Attacks per Attack action",
     hint: "The most any feature gives wins. The count is read at the class level.",
@@ -502,6 +509,12 @@ export function blankToUndefined(value: unknown): string | undefined {
 export function wholeNumberOrUndefined(value: unknown): number | undefined {
   const n = Number(value);
   return String(value).trim() === "" || !Number.isInteger(n) ? undefined : n;
+}
+
+/** A number typed in a decimal field: blank or not a number is undefined, which the parser then reports. */
+export function numberOrUndefined(value: unknown): number | undefined {
+  const n = Number(value);
+  return String(value).trim() === "" || !Number.isFinite(n) ? undefined : n;
 }
 
 /** Splits "fire, cold" into names; blanks are dropped. */

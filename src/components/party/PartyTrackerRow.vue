@@ -104,7 +104,7 @@
             <span class="text-label-lg font-semibold text-muted-foreground flex-1">
               HP
               <span class="ml-2 text-sm font-bold" :class="hpColor(displayHp, displayMaxHp)">{{ displayHp }}</span>
-              <span class="text-muted-foreground font-normal"> / {{ displayMaxHp }}</span>
+              <span class="text-muted-foreground font-normal" :title="member.wildshape_state ? '' : memberHp.tip"> / {{ displayMaxHp }}</span>
               <span v-if="member.temp_hp > 0" class="ml-1 text-ink-info font-bold">+{{ member.temp_hp }} tmp</span>
               <span
                 v-if="member.wildshape_state"
@@ -293,6 +293,8 @@ import KeyStatGrid from "./KeyStatGrid.vue";
 import PartyConditionsPanel from "./PartyConditionsPanel.vue";
 import PartyDeathSaves from "./PartyDeathSaves.vue";
 import { betterTempHp, formHpPools } from "@/rules/hitPoints";
+import { ownPools } from "@/rules/hpMax";
+import { useHpMax } from "@/composables/party/useHpMax";
 import type { PartyMember, PartyMemberUpdate } from "@/types/party.types";
 import { passiveScore } from "@/rules/skillCheck";
 import { useCampaignJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
@@ -396,12 +398,15 @@ const displaySpeed = computed(() => {
     }),
   );
 });
-const displayHp = computed(() => member.wildshape_state?.beast_hp ?? member.current_hp);
-const displayMaxHp = computed(() => member.wildshape_state?.beast_max_hp ?? member.max_hp);
+// The maximum is the rules' answer (the stored hit dice number plus what its features and gear add, halved by 2014 Exhaustion 4).
+const { hpFor } = useHpMax();
+const memberHp = computed(() => hpFor(member));
+const displayHp = computed(() => member.wildshape_state?.beast_hp ?? memberHp.value.current);
+const displayMaxHp = computed(() => member.wildshape_state?.beast_max_hp ?? memberHp.value.max);
 
 /** HP pools as the shared arithmetic sees them — beast form included, so a
  *  wildshaped druid takes damage on the beast's HP here too, not their own. */
-const hpPools = computed(() => formHpPools(member, member.wildshape_state));
+const hpPools = computed(() => formHpPools(ownPools(member, memberHp.value.max), member.wildshape_state));
 
 const toast = useToast();
 const criticalHit = ref(false);

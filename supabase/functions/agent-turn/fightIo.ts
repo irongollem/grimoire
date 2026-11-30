@@ -68,7 +68,12 @@ async function fightOf(client: SupabaseClient, campaignId: string, fightEncounte
       .eq("campaign_id", campaignId)
       .maybeSingle();
     if (live.error) throw live.error;
+    // The table's edition: a creature's maximum is read with its own conditions on it (2014 Exhaustion 4 halves it).
+    const campaign = await client.from("campaigns").select("game_system").eq("id", campaignId).maybeSingle();
+    if (campaign.error) throw campaign.error;
+    const ruleset = gameSystemEdition(campaign.data?.game_system) ?? DEFAULT_RULESET;
     fight = fightStateOf({
+      ruleset,
       encounterId: enc.data.id as string,
       name: enc.data.name as string,
       finished: enc.data.is_finished === true,
@@ -86,9 +91,6 @@ async function fightOf(client: SupabaseClient, campaignId: string, fightEncounte
     try {
       const roster = Array.isArray(live.data?.combatants_live) ? (live.data.combatants_live as RunCombatant[]) : [];
       const sources = await loadStatBlocks(client, campaignId, statBlockIdsOf(roster));
-      const campaign = await client.from("campaigns").select("game_system").eq("id", campaignId).maybeSingle();
-      if (campaign.error) throw campaign.error;
-      const ruleset = gameSystemEdition(campaign.data?.game_system) ?? DEFAULT_RULESET;
       const natures = new Map<string, NonNullable<Fighter["nature"]>>();
       for (const c of roster) {
         const block = statBlockOf(c, sources);

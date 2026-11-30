@@ -21,6 +21,7 @@ import type { StatBlockEntry } from "../../../src/types/statBlock.types.ts";
 import { statBlockOf, type StatBlockSources } from "../_shared/fightStatBlocks.ts";
 import type { StatBlockListKey } from "../../../src/rules/statBlock/parseAction.ts";
 import { holdsConcentration } from "../../../src/rules/conditionDurations.ts";
+import { combatantHpMax } from "../../../src/rules/hpMax.ts";
 import { attackRollMode } from "../../../src/rules/combat/attackRoll.ts";
 import { allyInnateSpend, allySlotSpend, settleInnateSpend, settleSlotSpend, slotPoolFor } from "../../../src/rules/fight/allies/spells.ts";
 import { enemyBesideTarget, sneakUseKey } from "../../../src/rules/fight/allies/sneak.ts";
@@ -918,7 +919,9 @@ export async function applyResolvingCommand(state: FightState, command: Resolvin
       return !(kind !== null && plan.excludes.includes(kind));
     };
     // The pool goes to the downed first, then the lowest share of hit points (the order the targets are offered in); a dice heal does not care.
-    const share = (c: RunCombatant): number => ctx.live(c).hp / Math.max(1, ctx.live(c).max_hp);
+    // A heal stops at the maximum the combatant has now: the one it was seeded with, with its own conditions on it (2014 Exhaustion 4 halves it).
+    const maxOf = (c: RunCombatant): number => combatantHpMax(ctx.live(c), holder.state.ruleset);
+    const share = (c: RunCombatant): number => ctx.live(c).hp / Math.max(1, maxOf(c));
     const order = plan.pool === null ? targets : [...targets].sort((x, y) => share(x) - share(y));
     let left = amount;
     const known = new Set<string>(CONDITIONS.map((n) => n.toLowerCase()));
@@ -926,7 +929,7 @@ export async function applyResolvingCommand(state: FightState, command: Resolvin
     const byId = new Map<string, HealResult>(order.map((target): readonly [string, HealResult] => {
       if (!affected(target)) return [target.instance_id, { targetId: target.instance_id, regained: 0, revived: false, unaffected: true }] as const;
       const before = ctx.live(target).hp;
-      const missing = Math.max(0, ctx.live(target).max_hp - Math.max(0, before));
+      const missing = Math.max(0, maxOf(target) - Math.max(0, before));
       const give = plan.full ? missing : plan.pool === null ? amount : Math.min(missing, left);
       left -= plan.pool === null ? 0 : give;
       if (give > 0) ctx.apply({ type: "adjust_hp", instanceId: target.instance_id, delta: give });

@@ -8,7 +8,7 @@
 // prints as the blank illustrated box (which is what a player handwrites on).
 
 import { SKILLS, type PartyMember } from "@/types/party.types";
-import type { SpeedLine } from "@/rules/fight/creatureSpeed";
+import type { SheetNumbers } from "@/rules/sheetNumbers";
 import type { PartyInventoryItem } from "@/types/inventory.types";
 import { skillCheckBonus, type JackOfAllTrades } from "@/rules/skillCheck";
 import { ownInitiativeModifier } from "@/rules/initiative";
@@ -82,8 +82,8 @@ export function toFront(
   // The calculated AC (`useArmorClass().acFor`), handed in because this module is
   // pure and also runs in a bare createApp for PDF export, with no query client.
   ac: number,
-  // The speed the sheet states (`useSheetSpeed`), handed in for the same reason.
-  speed: SpeedLine,
+  // The speed and the hit point maximum the sheet states (`useSheetNumbers`), handed in for the same reason.
+  numbers: SheetNumbers,
   // Jack of All Trades (`useJackOfAllTrades`), handed in for the same reason as `ac`.
   jack: JackOfAllTrades,
   // Vault items backing equipped weapons, for real atk-bonus/damage math (see
@@ -138,8 +138,8 @@ export function toFront(
     }),
     ac: String(ac),
     init: signed(ownInitiativeModifier(m, jack)),
-    speed: speed.walkFeet === null ? "" : String(speed.walkFeet),
-    hp: { max: m.max_hp },
+    speed: numbers.speed.walkFeet === null ? "" : String(numbers.speed.walkFeet),
+    hp: { max: numbers.hpMax },
     hitdice: hitDicePool.length === 0
       ? null
       : {
