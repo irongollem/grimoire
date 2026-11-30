@@ -103,7 +103,7 @@ export function playerItemHtml(item: Item): string {
   return formatEntityEmbedBodyHtml({ type: "item", item: { ...item, curse_description: null, dm_notes: null }, spells: [] });
 }
 
-/** A deity the player may already read (`player_visible_to` holds their
+/** A deity the player may already read (its `audience` includes their
  *  character). The deity has no DM-only field, so the ordinary formatter prints
  *  nothing a player lacks; the row only reaches here if RLS let it through. */
 export function playerDeityHtml(deity: Deity): string {

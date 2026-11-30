@@ -642,6 +642,74 @@ describe("executeImport kin links (#1083)", () => {
   });
 });
 
+describe("executeImport upgrades the audience of a backup taken before #1292 6b", () => {
+  beforeEach(() => {
+    inserted.length = 0;
+    fake.reset();
+  });
+  const rowsOf = (table: string) => inserted.find((i) => i.table === table)!.rows;
+
+  it("reads the latch as the party, a list as those members, an empty list as nobody, and never makes a full list the party", async () => {
+    const backup = backupWith({
+      party_members: [member, { id: "pm-2", name: "Edda", ruleset: "2024" }],
+      npcs: [
+        { id: "n-latched", name: "A", player_visible_to: ["pm-1", "pm-2"], shared_with_party: true },
+        { id: "n-list", name: "B", player_visible_to: ["pm-1"], shared_with_party: false },
+        { id: "n-none", name: "C", player_visible_to: [], shared_with_party: false },
+        { id: "n-everyone", name: "D", player_visible_to: ["pm-1", "pm-2"], shared_with_party: false },
+      ],
+    });
+    await executeImport(backup, "Restored");
+    const [pm1, pm2] = rowsOf("party_members");
+    const [latched, list, none, everyone] = rowsOf("npcs");
+    expect(latched).toMatchObject({ audience: "party", audience_members: [] });
+    expect(list).toMatchObject({ audience: "members", audience_members: [pm1.id] });
+    expect(none).toMatchObject({ audience: "nobody", audience_members: [] });
+    expect(everyone).toMatchObject({ audience: "members", audience_members: [pm1.id, pm2.id] });
+    for (const row of [latched, list, none, everyone]) {
+      expect(row).not.toHaveProperty("player_visible_to");
+      expect(row).not.toHaveProperty("shared_with_party");
+    }
+  });
+
+  it("upgrades places, factions and faction memberships the same way, and keeps a pair a newer backup already holds", async () => {
+    const backup = backupWith({
+      party_members: [member],
+      locations: [{ id: "loc-1", name: "Crypt", player_visible_to: [], shared_with_party: true }],
+      factions: [
+        { id: "fac-1", name: "Guild", player_visible_to: ["pm-1"], shared_with_party: false },
+        { id: "fac-2", name: "Order", audience: "party", audience_members: [] },
+      ],
+      npcs: [{ id: "npc-1", name: "Bram" }],
+      faction_npcs: [{ id: "fn-1", faction_id: "fac-1", npc_id: "npc-1", player_visible_to: ["pm-1"], shared_with_party: false }],
+      faction_party_members: [{ id: "fp-1", faction_id: "fac-1", party_member_id: "pm-1", player_visible_to: [], shared_with_party: true }],
+    });
+    await executeImport(backup, "Restored");
+    const pm = rowsOf("party_members")[0];
+    expect(rowsOf("locations")[0]).toMatchObject({ audience: "party", audience_members: [] });
+    expect(rowsOf("factions")[0]).toMatchObject({ audience: "members", audience_members: [pm.id] });
+    expect(rowsOf("factions")[1]).toMatchObject({ audience: "party", audience_members: [] });
+    expect(rowsOf("faction_npcs")[0]).toMatchObject({ audience: "members", audience_members: [pm.id] });
+    expect(rowsOf("faction_party_members")[0]).toMatchObject({ audience: "party", audience_members: [] });
+    expect(rowsOf("faction_npcs")[0]).not.toHaveProperty("player_visible_to");
+  });
+
+  it("upgrades the audience of a world link from an old backup", async () => {
+    const backup = backupWith({
+      party_members: [member],
+      npcs: [{ id: "npc-1", name: "Bram" }, { id: "npc-2", name: "Wren" }],
+      world_links: [
+        {
+          id: "l-1", campaign_id: "old-camp", user_id: "x", from_kind: "npc", from_npc_id: "npc-1", to_kind: "npc", to_npc_id: "npc-2",
+          type: "ally", note: "", told: "", player_visible_to: [], shared_with_party: true, ai_provenance: null,
+        },
+      ],
+    });
+    await executeImport(backup, "Restored");
+    expect(rowsOf("world_links")[0]).toMatchObject({ audience: "party", audience_members: [] });
+  });
+});
+
 describe("executeImport world links (#1084)", () => {
   beforeEach(() => {
     inserted.length = 0;
@@ -660,7 +728,8 @@ describe("executeImport world links (#1084)", () => {
     type: "ally",
     note: "n",
     told: "",
-    player_visible_to: ["pm-1", "pm-gone"],
+    audience: "members",
+    audience_members: ["pm-1", "pm-gone"],
     ai_provenance: null,
     from_id: "npc-1",
     to_id: to[1],
@@ -677,7 +746,8 @@ describe("executeImport world links (#1084)", () => {
     expect(a).toMatchObject({ from_npc_id: n1.id, to_npc_id: n2.id, user_id: "restorer", type: "ally" });
     expect(a.id).not.toBe("l-1");
     expect(a).not.toHaveProperty("from_id");
-    expect(b).toMatchObject({ to_party_member_id: pm.id, player_visible_to: [pm.id, "pm-gone"] });
+    expect(b).toMatchObject({ to_party_member_id: pm.id, audience: "members", audience_members: [pm.id, "pm-gone"] });
+    expect(b).not.toHaveProperty("player_visible_to");
   });
 
   it("drops a link whose end did not restore", async () => {

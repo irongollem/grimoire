@@ -227,7 +227,6 @@ async function removeOldRows(ctx: Context): Promise<void> {
 
 async function createDrawingAndSite(
   ctx: Context,
-  partyIds: string[],
 ): Promise<{ mapId: string; siteId: string }> {
   const { admin, userId, campaignId } = ctx;
   const { data: map, error: mapError } = await admin
@@ -261,7 +260,7 @@ async function createDrawingAndSite(
       tags: [TAG],
       map_pins: [],
       is_map_shared: true,
-      player_visible_to: partyIds,
+      audience: "party",
       is_description_shared: true,
       is_npcs_shared: false,
       is_inventory_shared: false,
@@ -433,7 +432,7 @@ async function createBattlefield(ctx: Context): Promise<string> {
       tags: [TAG],
       map_pins: [],
       is_map_shared: false,
-      player_visible_to: [],
+      audience: "nobody",
       is_description_shared: false,
       is_npcs_shared: false,
       is_inventory_shared: false,
@@ -500,7 +499,7 @@ async function main(): Promise<void> {
     .filter(Boolean);
 
   await removeOldRows(ctx);
-  const { mapId, siteId } = await createDrawingAndSite(ctx, partyIds);
+  const { mapId, siteId } = await createDrawingAndSite(ctx);
   console.log(`drawing ${mapId} and site ${siteId} created`);
 
   let chapelId = siteId;

@@ -13,11 +13,10 @@ import type { Audience, AudienceValue } from "@/types/audience.types";
  * guard against: several surfaces today offer only "who", which silently makes
  * the reveal less useful than the one next to it.
  *
- * Beneath "who" there are two storage models — a `player_visible_to[]` column
- * on most entities, and the audience value (`audience` + `audience_members`) on
- * the monster discovery row, where absence means "not discovered". The control must not
- * know which it is talking to, hence this adapter: four operations that both
- * models can implement. `useMonsterVisibility` already exposes exactly these
+ * Beneath "who" there are two storage models — the audience value (`audience` + `audience_members`) on
+ * the world tables, beats and discoveries, and a `player_visible_to[]` column on the seven tables that
+ * keep it until #1292 PR 6c/6d. The control must not know which it is talking to, hence this adapter:
+ * four operations that both models can implement. `useMonsterVisibility` already exposes exactly these
  * names, so it satisfies the interface as-is.
  */
 export interface RevealAdapter {
@@ -27,6 +26,12 @@ export interface RevealAdapter {
   setWholeParty(): void;
   /** Hide from everyone. */
   unshare(): void;
+  /**
+   * How widely it is revealed, when the stored value already says so (#1292: an audience of `party` or `nobody`).
+   * Without it the control derives the state from the loaded party, which reads a whole-party row as hidden while
+   * the party is still loading, or in a campaign with no characters yet.
+   */
+  storedState?(): PartyRevealState | null;
 }
 
 /**
@@ -66,7 +71,8 @@ export function revealLabel(state: PartyRevealState, sharedCount: number, inBook
 }
 
 /**
- * Adapter over the ordinary `player_visible_to: string[]` column.
+ * Adapter over a `player_visible_to: string[]` column, which the seven tables not yet on the audience value keep
+ * (notes, puzzles, recipes, handouts, NPC memories, canon entries and lore passages) until #1292 PR 6c/6d.
  *
  * `partyIds` is a getter rather than a value because the party can load after
  * the control mounts, and "reveal to the whole party" must mean the party as it
@@ -169,4 +175,48 @@ export function audienceFromVisibleTo(visibleTo: readonly string[] | null | unde
   if (visibleTo == null) return wholePartyAudience();
   if (visibleTo.length === 0) return nobodyAudience();
   return { audience: "members", audience_members: [...visibleTo] };
+}
+
+/**
+ * The audience an exported row carried before #1292 6b, as the pair it is now: the `shared_with_party` latch meant
+ * the whole party, otherwise a list meant those members and an empty list nobody. A list that names everyone but
+ * is not latched stays members: it never becomes "the party" because it happens to name everyone. As with
+ * `audienceFromVisibleTo`, this is for old data in someone's hands (a backup or a `.grimoire` bundle), not a
+ * second path through the app.
+ */
+export function audienceFromLatch(
+  playerVisibleTo: readonly string[] | null | undefined,
+  sharedWithParty: boolean | null | undefined,
+): AudienceValue {
+  if (sharedWithParty) return wholePartyAudience();
+  if (playerVisibleTo == null || playerVisibleTo.length === 0) return nobodyAudience();
+  return { audience: "members", audience_members: [...playerVisibleTo] };
+}
+
+/**
+ * Adapter over a stored audience value, for the reveal control of anything that holds `audience` +
+ * `audience_members`. `partyIds` is a getter (the party can load after the control mounts). Ticking every
+ * character makes the party (`audienceFromMembers`); "whole party" is the party itself, never today's list of it.
+ * `onChange` fires once per user action with the new value, for the same reason `arrayRevealAdapter`'s does.
+ */
+export function audienceRevealAdapter(
+  value: Ref<AudienceValue>,
+  partyIds: () => readonly string[],
+  onChange?: (next: AudienceValue) => void,
+): RevealAdapter {
+  const apply = (next: AudienceValue) => {
+    value.value = next;
+    onChange?.(next);
+  };
+  return {
+    isMemberVisible: (id) => audienceIncludes(value.value, id),
+    toggleMember: (id) => {
+      const party = partyIds();
+      const current = audienceMemberIds(value.value, party);
+      apply(audienceFromMembers(current.includes(id) ? current.filter((existing) => existing !== id) : [...current, id], party));
+    },
+    setWholeParty: () => apply(wholePartyAudience()),
+    unshare: () => apply(nobodyAudience()),
+    storedState: () => (value.value.audience === "party" ? "everyone" : value.value.audience === "nobody" ? "private" : null),
+  };
 }

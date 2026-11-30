@@ -13,7 +13,7 @@ const conn = (over: Partial<Connection>): Connection => ({
   other_image: null,
   note: null,
   told: null,
-  player_visible_to: null,
+  audience: null, audience_members: null,
   ai_provenance: null,
   role: null,
   status: null,

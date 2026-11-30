@@ -37,15 +37,15 @@ insert into public.book_nooks (id, user_id, campaign_id, title, scene) values
   ('11420000-0000-4000-8000-0000000000a2', '11420000-0000-4000-8000-000000000004', '11420000-0000-4000-8000-0000000000c2', 'Sam''s cellar', '{"id":"n2"}'),
   ('11420000-0000-4000-8000-0000000000a3', '11420000-0000-4000-8000-000000000001', '11420000-0000-4000-8000-0000000000c1', 'The vault, lit', '{"id":"n3"}');
 
-insert into public.locations (id, user_id, campaign_id, name, location_type, player_visible_to, book_nook_id) values
+insert into public.locations (id, user_id, campaign_id, name, location_type, audience, audience_members, book_nook_id) values
   ('11420000-0000-4000-8000-000000000051', '11420000-0000-4000-8000-000000000001', '11420000-0000-4000-8000-0000000000c1',
-   'The Pulled Sugar Inn', 'building', array['11420000-0000-4000-8000-0000000000e1']::uuid[], '11420000-0000-4000-8000-0000000000a1'),
+   'The Pulled Sugar Inn', 'building', 'members', array['11420000-0000-4000-8000-0000000000e1']::uuid[], '11420000-0000-4000-8000-0000000000a1'),
   ('11420000-0000-4000-8000-000000000052', '11420000-0000-4000-8000-000000000001', '11420000-0000-4000-8000-0000000000c1',
-   'The Bellhouse', 'building', array['11420000-0000-4000-8000-0000000000e1']::uuid[], null);
+   'The Bellhouse', 'building', 'members', array['11420000-0000-4000-8000-0000000000e1']::uuid[], null);
 -- A vault whose map is shared with the table but which is shown to no one: its nook is not the DM's to give yet.
-insert into public.locations (id, user_id, campaign_id, name, location_type, map_url, is_map_shared, player_visible_to, book_nook_id) values
+insert into public.locations (id, user_id, campaign_id, name, location_type, map_url, is_map_shared, audience, audience_members, book_nook_id) values
   ('11420000-0000-4000-8000-000000000053', '11420000-0000-4000-8000-000000000001', '11420000-0000-4000-8000-0000000000c1',
-   'The vault', 'building', 'https://example.invalid/vault.webp', true, '{}'::uuid[], '11420000-0000-4000-8000-0000000000a3');
+   'The vault', 'building', 'https://example.invalid/vault.webp', true, 'nobody', '{}'::uuid[], '11420000-0000-4000-8000-0000000000a3');
 
 create function pg_temp.as_user(p_n int) returns void language sql as $$
   select set_config('request.jwt.claims',

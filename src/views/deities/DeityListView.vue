@@ -97,7 +97,7 @@
           :focal-point="deity.portrait_focal_point ?? null"
           :placeholder="placeholderUrl('deity')"
           :badge-text="deity.alignment ?? undefined"
-          :shared="deity.player_visible_to.length > 0"
+          :shared="deity.audience !== 'nobody'"
           :eyebrow="deity.pantheon?.name ?? 'Deity'"
           :stat="deity.domains?.slice(0, 2).join(' · ') || null"
           :tab="alignmentTab(deity)"
@@ -129,9 +129,10 @@
         >
           <template #actions-start="{ artFree }">
             <div @click.prevent.stop>
-              <AudienceRevealControl
+              <AudienceValueRevealControl
                 :name="deity.name"
-                :visible-to="deity.player_visible_to"
+                :audience="deity.audience"
+                :audience-members="deity.audience_members"
                 :book-entry="{ type: 'deity', id: deity.id }"
                 :form="artFree ? 'inline' : 'overlay'"
                 @change="(next) => revealDeity(deity.id, next)"
@@ -172,9 +173,10 @@
             :cells="[deity.titles, deity.pantheon?.name ?? null, alignmentCell(deity), deity.domains?.join(', ') || null]"
           >
             <template #actions>
-              <AudienceRevealControl
+              <AudienceValueRevealControl
                 :name="deity.name"
-                :visible-to="deity.player_visible_to"
+                :audience="deity.audience"
+                :audience-members="deity.audience_members"
                 :book-entry="{ type: 'deity', id: deity.id }"
                 @change="(next) => revealDeity(deity.id, next)"
               />
@@ -208,7 +210,8 @@ import ListFilterSelect from "@/components/common/list/ListFilterSelect.vue";
 import ListSearchInput from "@/components/common/list/ListSearchInput.vue";
 import ListSkeleton from "@/components/common/feedback/ListSkeleton.vue";
 import EmptyState from "@/components/common/feedback/EmptyState.vue";
-import AudienceRevealControl from "@/components/common/reveal/AudienceRevealControl.vue";
+import AudienceValueRevealControl from "@/components/common/reveal/AudienceValueRevealControl.vue";
+import type { AudienceValue } from "@/types/audience.types";
 import EntityGridCard from "@/components/common/entity/EntityGridCard.vue";
 import EntityMobileCard from "@/components/common/entity/EntityMobileCard.vue";
 import MobileEntityMetaRow from "@/components/common/entity/MobileEntityMetaRow.vue";
@@ -230,8 +233,8 @@ const { data: deities, isLoading } = useAllDeities();
 const { data: pantheons } = useAllPantheons();
 const { mutate: updateDeity } = useUpdateDeity();
 
-function revealDeity(id: string, playerVisibleTo: string[]) {
-  updateDeity({ id, update: { player_visible_to: playerVisibleTo } });
+function revealDeity(id: string, next: AudienceValue) {
+  updateDeity({ id, update: next });
 }
 
 const { showPaywall, handleNew, gateQuotaError } = useCreateGate("deities", "/deities/new");

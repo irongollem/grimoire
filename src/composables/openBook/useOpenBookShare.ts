@@ -4,6 +4,8 @@ import { supabase } from "@/lib/supabase";
 import { chunkArray } from "@/lib/utils";
 import { CANON_KEY, OPEN_BOOK_KEY } from "@/lib/campaignLiveSync/registry";
 import { fieldsForFirstReveal } from "@/lib/npcDisplay";
+import { wholePartyAudience } from "@/lib/reveal";
+import type { Audience, AudienceValue } from "@/types/audience.types";
 import type { OpenBookEntityType } from "@/types/openBook.types";
 
 /** An `in (...)` id list rides the URL, so a share goes out in groups this size (as `ENTRY_DELETE_CHUNK`). */
@@ -11,7 +13,8 @@ export const SHARE_CHUNK = 100;
 
 export interface PlaceVisibility {
   id: string;
-  player_visible_to: string[];
+  audience: Audience;
+  audience_members: string[];
   is_npcs_shared: boolean;
 }
 
@@ -28,7 +31,7 @@ export function useLocationVisibility(campaignId: MaybeRefOrGetter<string | null
       if (id.value === null) throw new Error("useLocationVisibility fetched without a campaign");
       const { data, error } = await supabase
         .from("locations")
-        .select("id, player_visible_to, is_npcs_shared")
+        .select("id, audience, audience_members, is_npcs_shared")
         .eq("campaign_id", id.value);
       if (error) throw error;
       return data as PlaceVisibility[];
@@ -43,7 +46,9 @@ export interface ShareTarget {
 }
 
 /**
- * Shows entries to the whole party: each one's `player_visible_to` becomes every party member id. An NPC the DM
+ * Shows entries to the whole party: a place, NPC, faction, pantheon or deity becomes `audience: 'party'` (the party
+ * itself, so a character who joins later reads it too); a canon entry or note, which still hold a list until #1292
+ * PR 6c/6d, gets every party member id. An NPC the DM
  * has never shared also gets the default field list, exactly as `npcShareUpdate` does for one NPC, or the party
  * would see a name-less shell; `seedNpcFields` names those.
  */
@@ -61,6 +66,7 @@ export function useShareWithParty() {
     }) => {
       if (partyIds.length === 0) throw new Error("Sharing with the party needs at least one party member");
       const visible = [...partyIds];
+      const party = wholePartyAudience();
       for (const { type, ids } of targets) {
         const unique = [...new Set(ids)];
         if (type === "npc") {
@@ -69,18 +75,18 @@ export function useShareWithParty() {
           for (const group of chunkArray(seeded, SHARE_CHUNK)) {
             const { error } = await supabase
               .from("npcs")
-              .update({ player_visible_to: visible, player_visible_fields: fieldsForFirstReveal([]) })
+              .update({ ...party, player_visible_fields: fieldsForFirstReveal([]) })
               .in("id", group);
             if (error) throw error;
           }
           for (const group of chunkArray(rest, SHARE_CHUNK)) {
-            const { error } = await supabase.from("npcs").update({ player_visible_to: visible }).in("id", group);
+            const { error } = await supabase.from("npcs").update(party).in("id", group);
             if (error) throw error;
           }
           continue;
         }
         for (const group of chunkArray(unique, SHARE_CHUNK)) {
-          const { error } = await WRITERS[type](group, visible);
+          const { error } = await WRITERS[type](group, visible, party);
           if (error) throw error;
         }
       }
@@ -94,13 +100,13 @@ export function useShareWithParty() {
   });
 }
 
-type Write = (ids: string[], visible: string[]) => PromiseLike<{ error: unknown }>;
+type Write = (ids: string[], visible: string[], party: AudienceValue) => PromiseLike<{ error: unknown }>;
 
 const WRITERS: Record<Exclude<OpenBookEntityType, "npc">, Write> = {
-  location: (ids, v) => supabase.from("locations").update({ player_visible_to: v }).in("id", ids),
-  faction: (ids, v) => supabase.from("factions").update({ player_visible_to: v }).in("id", ids),
-  pantheon: (ids, v) => supabase.from("pantheons").update({ player_visible_to: v }).in("id", ids),
-  deity: (ids, v) => supabase.from("deities").update({ player_visible_to: v }).in("id", ids),
+  location: (ids, _v, party) => supabase.from("locations").update(party).in("id", ids),
+  faction: (ids, _v, party) => supabase.from("factions").update(party).in("id", ids),
+  pantheon: (ids, _v, party) => supabase.from("pantheons").update(party).in("id", ids),
+  deity: (ids, _v, party) => supabase.from("deities").update(party).in("id", ids),
   canon: (ids, v) => supabase.from("canon_entries").update({ player_visible_to: v }).in("id", ids),
   note: (ids, v) => supabase.from("notes").update({ player_visible_to: v }).in("id", ids),
 };

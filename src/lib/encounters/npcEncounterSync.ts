@@ -1,9 +1,10 @@
 import { NPC_DEFAULT_REVEAL_FIELDS } from "@/lib/npcDisplay";
+import { wholePartyAudience } from "@/lib/reveal";
 import type { Npc, NpcUpdate } from "@/types/npc.types";
 
 /** Only the NPC-record fields the sync reads/widens. `Npc` satisfies this
  *  structurally, so call sites pass the real record unchanged. */
-type NpcRecord = Pick<Npc, "id" | "name" | "status" | "player_visible_to" | "player_visible_fields">;
+type NpcRecord = Pick<Npc, "id" | "name" | "status" | "audience" | "player_visible_fields">;
 
 /** An NPC combatant's current standing in the fight, as the runner watches it. */
 export interface NpcSyncState {
@@ -22,9 +23,9 @@ export interface NpcSyncState {
  * - **Death is a world fact** — `died` writes `status: "dead"` whether or not the
  *   party saw it. A hidden NPC that dies is recorded dead but never disclosed.
  * - **Reveal requires being seen** — only a `seen` NPC (token at `reveal_state
- *   "revealed"`) is added to the party's seen list, via a *widening* union on
- *   `player_visible_to` (never narrows an existing partial share) with
- *   `player_visible_fields` gaining `name`/`portrait`, plus `status` when the NPC
+ *   "revealed"`) is shown to the whole party (`audience: "party"`, which a
+ *   partial share only ever widens into, never narrows, and which a character who
+ *   joins later is in too) with `player_visible_fields` gaining `name`/`portrait`, plus `status` when the NPC
  *   is dead so the death shows.
  *
  * Idempotent: an NPC already dead + already fully revealed yields `null`, so
@@ -43,17 +44,13 @@ export function buildNpcSyncUpdate(
 
   // Reveal only NPCs the party has actually seen.
   if (state.seen && partyMemberIds.length > 0) {
-    const visibleTo = new Set(npc.player_visible_to ?? []);
-    const visibleBefore = visibleTo.size;
-    for (const id of partyMemberIds) visibleTo.add(id);
-
     const fields = new Set(npc.player_visible_fields ?? []);
     const fieldsBefore = fields.size;
     for (const f of NPC_DEFAULT_REVEAL_FIELDS) fields.add(f);
     // A dead NPC's death only shows if `status` is among the shared fields.
     if (isDead) fields.add("status");
 
-    if (visibleTo.size !== visibleBefore) update.player_visible_to = [...visibleTo];
+    if (npc.audience !== "party") Object.assign(update, wholePartyAudience());
     if (fields.size !== fieldsBefore) update.player_visible_fields = [...fields];
   }
 

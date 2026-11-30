@@ -43,7 +43,8 @@ function makeNpc(over: Partial<Npc> = {}): Npc {
     disguise_name: null,
     disguise_portrait_url: null,
     is_revealed: false,
-    player_visible_to: [],
+    audience: "nobody",
+    audience_members: [],
     player_visible_fields: [],
     ...over,
   } as Npc;
@@ -57,15 +58,15 @@ describe("useNpcReveal", () => {
     mocks.dmMode.value = "play";
   });
 
-  it("seeds the default fields on a first share and writes both columns at once", () => {
-    const { adapter, fields, visibleTo } = useNpcReveal(() => makeNpc());
+  it("seeds the default fields on a first share and writes the audience and the fields at once", () => {
+    const { adapter, fields, audience } = useNpcReveal(() => makeNpc());
     adapter.toggleMember("pc-1");
     expect(mocks.updateNpc).toHaveBeenCalledTimes(1);
     expect(mocks.updateNpc).toHaveBeenCalledWith({
       id: "npc-1",
-      update: { player_visible_to: ["pc-1"], player_visible_fields: ["name", "portrait"] },
+      update: { audience: "members", audience_members: ["pc-1"], player_visible_fields: ["name", "portrait"] },
     });
-    expect(visibleTo.value).toEqual(["pc-1"]);
+    expect(audience.value).toEqual({ audience: "members", audience_members: ["pc-1"] });
     expect(fields.value).toEqual(["name", "portrait"]);
   });
 
@@ -74,18 +75,18 @@ describe("useNpcReveal", () => {
     adapter.toggleMember("pc-1");
     expect(mocks.updateNpc).toHaveBeenCalledWith({
       id: "npc-1",
-      update: { player_visible_to: ["pc-1"], player_visible_fields: ["name"] },
+      update: { audience: "members", audience_members: ["pc-1"], player_visible_fields: ["name"] },
     });
   });
 
   it("leaves the field list alone when unsharing", () => {
     const { adapter, fields } = useNpcReveal(() =>
-      makeNpc({ player_visible_to: ["pc-1"], player_visible_fields: ["portrait"] }),
+      makeNpc({ audience: "members", audience_members: ["pc-1"], player_visible_fields: ["portrait"] }),
     );
     adapter.unshare();
     expect(mocks.updateNpc).toHaveBeenCalledWith({
       id: "npc-1",
-      update: { player_visible_to: [], player_visible_fields: ["portrait"] },
+      update: { audience: "nobody", audience_members: [], player_visible_fields: ["portrait"] },
     });
     expect(fields.value).toEqual(["portrait"]);
     expect(mocks.sendNarrativeEvent).not.toHaveBeenCalled();
@@ -112,11 +113,11 @@ describe("useNpcReveal", () => {
   });
 
   it("follows the NPC when the row behind it changes", async () => {
-    const row = ref(makeNpc({ player_visible_to: ["pc-1"], player_visible_fields: ["name"], is_revealed: false }));
-    const { visibleTo, fields, isRevealed } = useNpcReveal(() => row.value);
-    row.value = makeNpc({ id: "npc-2", player_visible_to: ["pc-2"], player_visible_fields: ["portrait"], is_revealed: true });
+    const row = ref(makeNpc({ audience: "members", audience_members: ["pc-1"], player_visible_fields: ["name"], is_revealed: false }));
+    const { audience, fields, isRevealed } = useNpcReveal(() => row.value);
+    row.value = makeNpc({ id: "npc-2", audience: "party", audience_members: [], player_visible_fields: ["portrait"], is_revealed: true });
     await nextTick();
-    expect([visibleTo.value, fields.value, isRevealed.value]).toEqual([["pc-2"], ["portrait"], true]);
+    expect([audience.value, fields.value, isRevealed.value]).toEqual([{ audience: "party", audience_members: [] }, ["portrait"], true]);
   });
 
   it("announces under 'someone' when the name is not shared", () => {
@@ -131,13 +132,35 @@ describe("useNpcReveal", () => {
     expect(mocks.sendNarrativeEvent).toHaveBeenCalledWith("The party encounters Lord Vance.", "npc-1");
     expect(mocks.updateNpc).toHaveBeenCalledWith({
       id: "npc-1",
-      update: { player_visible_to: ["pc-1", "pc-2"], player_visible_fields: ["name", "portrait"] },
+      update: { audience: "party", audience_members: [], player_visible_fields: ["name", "portrait"] },
     });
 
     mocks.sendNarrativeEvent.mockClear();
-    const shared = useNpcReveal(() => makeNpc({ player_visible_to: ["pc-1"] }));
+    const shared = useNpcReveal(() => makeNpc({ audience: "members", audience_members: ["pc-1"] }));
     shared.adapter.setWholeParty();
     expect(mocks.sendNarrativeEvent).not.toHaveBeenCalled();
+  });
+
+  // Bug caught: ticking every character one by one wrote the list of today's party, so a character who joined later never saw the NPC.
+  it("ticking the last character stores the party, not the list, and unticking one from the party names the rest", () => {
+    const { adapter, audience } = useNpcReveal(() => makeNpc({ audience: "members", audience_members: ["pc-1"] }));
+    adapter.toggleMember("pc-2");
+    expect(mocks.updateNpc).toHaveBeenLastCalledWith({
+      id: "npc-1",
+      update: { audience: "party", audience_members: [], player_visible_fields: ["name", "portrait"] },
+    });
+    adapter.toggleMember("pc-1");
+    expect(audience.value).toEqual({ audience: "members", audience_members: ["pc-2"] });
+    expect(mocks.updateNpc).toHaveBeenLastCalledWith({
+      id: "npc-1",
+      update: { audience: "members", audience_members: ["pc-2"], player_visible_fields: ["name", "portrait"] },
+    });
+  });
+
+  it("reads a party row as shown to every character even though audience_members is empty", () => {
+    const { adapter } = useNpcReveal(() => makeNpc({ audience: "party", audience_members: [] }));
+    expect(adapter.isMemberVisible("pc-1")).toBe(true);
+    expect(adapter.isMemberVisible("pc-gone")).toBe(true);
   });
 
   it("announces nothing in prep mode", () => {
@@ -153,7 +176,7 @@ describe("useNpcReveal", () => {
   });
 
   it("does not announce when a member is removed", () => {
-    const { adapter } = useNpcReveal(() => makeNpc({ player_visible_to: ["pc-1"] }));
+    const { adapter } = useNpcReveal(() => makeNpc({ audience: "members", audience_members: ["pc-1"] }));
     adapter.toggleMember("pc-1");
     expect(mocks.sendNarrativeEvent).not.toHaveBeenCalled();
   });
@@ -218,7 +241,23 @@ describe("useNpcReveal", () => {
 
 describe("npcShareUpdate", () => {
   it("leaves the DM's field choice alone when hiding, even an empty one", () => {
-    expect(npcShareUpdate([], ["name"])).toEqual({ player_visible_to: [], player_visible_fields: ["name"] });
-    expect(npcShareUpdate([], [])).toEqual({ player_visible_to: [], player_visible_fields: [] });
+    expect(npcShareUpdate({ audience: "nobody", audience_members: [] }, ["name"])).toEqual({
+      audience: "nobody",
+      audience_members: [],
+      player_visible_fields: ["name"],
+    });
+    expect(npcShareUpdate({ audience: "nobody", audience_members: [] }, [])).toEqual({
+      audience: "nobody",
+      audience_members: [],
+      player_visible_fields: [],
+    });
+  });
+
+  it("seeds the default fields for a share to the whole party too", () => {
+    expect(npcShareUpdate({ audience: "party", audience_members: [] }, [])).toEqual({
+      audience: "party",
+      audience_members: [],
+      player_visible_fields: ["name", "portrait"],
+    });
   });
 });

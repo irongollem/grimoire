@@ -46,13 +46,13 @@ insert into public.campaign_sessions (id, user_id, campaign_id, number, title, p
 
 -- Shared with Ash directly; the array also holds Cedar, a member of another
 -- campaign, which must not become a row.
-insert into public.npcs (id, user_id, campaign_id, name, player_visible_to, player_visible_fields) values
+insert into public.npcs (id, user_id, campaign_id, name, audience, audience_members, player_visible_fields) values
   ('94400000-0000-4000-8000-000000000020', '94400000-0000-4000-8000-000000000001', '94400000-0000-4000-8000-000000000010',
-   'Froya', array['94400000-0000-4000-8000-000000000030', '94400000-0000-4000-8000-000000000032']::uuid[], array['name']),
+   'Froya', 'members', array['94400000-0000-4000-8000-000000000030', '94400000-0000-4000-8000-000000000032']::uuid[], array['name']),
   ('94400000-0000-4000-8000-000000000021', '94400000-0000-4000-8000-000000000001', '94400000-0000-4000-8000-000000000010',
-   'Innkeeper', '{}'::uuid[], array['name']),
+   'Innkeeper', 'nobody', '{}'::uuid[], array['name']),
   ('94400000-0000-4000-8000-000000000022', '94400000-0000-4000-8000-000000000001', '94400000-0000-4000-8000-000000000010',
-   'Wanderer', '{}'::uuid[], array['name']);
+   'Wanderer', 'nobody', '{}'::uuid[], array['name']);
 
 select is(
   (select array_agg(party_member_id order by party_member_id) from public.reveals
@@ -68,8 +68,8 @@ select is(
 -- Pin the first moment in the past, then unshare and share again.
 update public.reveals set revealed_at = '2020-01-01T00:00:00Z'
  where npc_id = '94400000-0000-4000-8000-000000000020';
-update public.npcs set player_visible_to = '{}'::uuid[] where id = '94400000-0000-4000-8000-000000000020';
-update public.npcs set player_visible_to = array['94400000-0000-4000-8000-000000000030']::uuid[]
+update public.npcs set audience = 'nobody', audience_members = '{}'::uuid[] where id = '94400000-0000-4000-8000-000000000020';
+update public.npcs set audience = 'members', audience_members = array['94400000-0000-4000-8000-000000000030']::uuid[]
  where id = '94400000-0000-4000-8000-000000000020';
 
 select is(
@@ -87,7 +87,7 @@ select is(
   0, 'placing an NPC in a location that shares nothing reveals nothing');
 
 update public.locations
-   set is_npcs_shared = true, player_visible_to = array['94400000-0000-4000-8000-000000000031']::uuid[]
+   set is_npcs_shared = true, audience = 'members', audience_members = array['94400000-0000-4000-8000-000000000031']::uuid[]
  where id = '94400000-0000-4000-8000-000000000040';
 
 select is(
@@ -107,7 +107,7 @@ select is(
 -- The array also holds Cedar, a member of another campaign, which must not become a row.
 
 update public.locations
-   set player_visible_to = array['94400000-0000-4000-8000-000000000030', '94400000-0000-4000-8000-000000000032']::uuid[]
+   set audience = 'members', audience_members = array['94400000-0000-4000-8000-000000000030', '94400000-0000-4000-8000-000000000032']::uuid[]
  where id = '94400000-0000-4000-8000-000000000041';
 
 select is(
@@ -137,8 +137,8 @@ select is(
 -- Pin the first moment in the past, then unshare and share again: a place and a handout keep it too.
 update public.reveals set revealed_at = '2020-02-02T00:00:00Z'
  where location_id = '94400000-0000-4000-8000-000000000041' or document_id = '94400000-0000-4000-8000-000000000050';
-update public.locations set player_visible_to = '{}'::uuid[] where id = '94400000-0000-4000-8000-000000000041';
-update public.locations set player_visible_to = array['94400000-0000-4000-8000-000000000030']::uuid[]
+update public.locations set audience = 'nobody', audience_members = '{}'::uuid[] where id = '94400000-0000-4000-8000-000000000041';
+update public.locations set audience = 'members', audience_members = array['94400000-0000-4000-8000-000000000030']::uuid[]
  where id = '94400000-0000-4000-8000-000000000041';
 update public.scriptorium_documents set player_visible_to = '{}'::uuid[] where id = '94400000-0000-4000-8000-000000000050';
 update public.scriptorium_documents set player_visible_to = array['94400000-0000-4000-8000-000000000030']::uuid[]
@@ -182,12 +182,12 @@ select throws_ok(
 -- the six above (Ash: the Innkeeper, a place, a handout; Birch: the Innkeeper and the other resident, and the Inn
 -- itself, which sharing its people also shares).
 
-insert into public.npcs (id, user_id, campaign_id, name, player_visible_to, player_visible_fields) values
+insert into public.npcs (id, user_id, campaign_id, name, audience, audience_members, player_visible_fields) values
   ('94400000-0000-4000-8000-000000000023', '94400000-0000-4000-8000-000000000001', '94400000-0000-4000-8000-000000000010',
-   'Passer-by', array['94400000-0000-4000-8000-000000000033', '94400000-0000-4000-8000-000000000034']::uuid[], array['name']);
-insert into public.locations (id, user_id, campaign_id, name, player_visible_to) values
+   'Passer-by', 'members', array['94400000-0000-4000-8000-000000000033', '94400000-0000-4000-8000-000000000034']::uuid[], array['name']);
+insert into public.locations (id, user_id, campaign_id, name, audience, audience_members) values
   ('94400000-0000-4000-8000-000000000042', '94400000-0000-4000-8000-000000000001', '94400000-0000-4000-8000-000000000010',
-   'The Quay', array['94400000-0000-4000-8000-000000000033', '94400000-0000-4000-8000-000000000034']::uuid[]);
+   'The Quay', 'members', array['94400000-0000-4000-8000-000000000033', '94400000-0000-4000-8000-000000000034']::uuid[]);
 insert into public.scriptorium_documents (id, user_id, campaign_id, title, player_visible_to) values
   ('94400000-0000-4000-8000-000000000051', '94400000-0000-4000-8000-000000000001', '94400000-0000-4000-8000-000000000010',
    'A map', array['94400000-0000-4000-8000-000000000033', '94400000-0000-4000-8000-000000000034']::uuid[]);

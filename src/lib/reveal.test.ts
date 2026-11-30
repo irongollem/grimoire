@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { ref } from "vue";
-import { arrayRevealAdapter, audienceFromMembers, audienceFromVisibleTo, audienceIncludes, audienceLabel, audienceMemberIds, revealLabel, revealState } from "./reveal";
+import { arrayRevealAdapter, audienceRevealAdapter, audienceFromMembers, audienceFromVisibleTo, audienceIncludes, audienceLabel, audienceMemberIds, revealLabel, revealState } from "./reveal";
 
 const PARTY = ["a", "b", "c"];
 
@@ -167,5 +167,18 @@ describe("audienceFromVisibleTo", () => {
     expect(audienceFromVisibleTo(null)).toEqual({ audience: "party", audience_members: [] });
     expect(audienceFromVisibleTo([])).toEqual({ audience: "nobody", audience_members: [] });
     expect(audienceFromVisibleTo(["pm-1"])).toEqual({ audience: "members", audience_members: ["pm-1"] });
+  });
+});
+
+describe("audienceRevealAdapter.storedState", () => {
+  // Bug caught (#1292 6b): a whole-party row read as "Hidden" on its reveal button while the party was still loading
+  // (or in a campaign with no characters yet), because the state was derived from the loaded party's ids.
+  it("says the stored party and nobody outright, and leaves a member list to the party count", () => {
+    const party = ref({ audience: "party" as const, audience_members: [] as string[] });
+    expect(audienceRevealAdapter(party, () => []).storedState?.()).toBe("everyone");
+    const nobody = ref({ audience: "nobody" as const, audience_members: [] as string[] });
+    expect(audienceRevealAdapter(nobody, () => []).storedState?.()).toBe("private");
+    const some = ref({ audience: "members" as const, audience_members: ["a"] });
+    expect(audienceRevealAdapter(some, () => PARTY).storedState?.()).toBeNull();
   });
 });

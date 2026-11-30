@@ -31,36 +31,36 @@ insert into public.locations (id, user_id, campaign_id, name) values
   ('10840000-0000-4000-8000-000000000050', '10840000-0000-4000-8000-000000000001', '10840000-0000-4000-8000-000000000010', 'Thane''s Crossing');
 
 -- Dorn knows Brenna and Sister Ama by name, the Drowned Lady, and House Thane; not Harl, not the Toll-men.
-insert into public.npcs (id, user_id, campaign_id, name, location_id, player_visible_to, player_visible_fields) values
+insert into public.npcs (id, user_id, campaign_id, name, location_id, audience, audience_members, player_visible_fields) values
   ('10840000-0000-4000-8000-000000000030', '10840000-0000-4000-8000-000000000001', '10840000-0000-4000-8000-000000000010', 'Brenna Ashe',
-   '10840000-0000-4000-8000-000000000050', array['10840000-0000-4000-8000-000000000020']::uuid[], array['name']),
+   '10840000-0000-4000-8000-000000000050', 'members', array['10840000-0000-4000-8000-000000000020']::uuid[], array['name']),
   ('10840000-0000-4000-8000-000000000031', '10840000-0000-4000-8000-000000000001', '10840000-0000-4000-8000-000000000010', 'Harl', null,
-   '{}', '{}'),
+   'nobody', '{}'::uuid[], '{}'),
   ('10840000-0000-4000-8000-000000000032', '10840000-0000-4000-8000-000000000001', '10840000-0000-4000-8000-000000000010', 'Sister Ama', null,
-   array['10840000-0000-4000-8000-000000000020']::uuid[], array['name']),
+   'members', array['10840000-0000-4000-8000-000000000020']::uuid[], array['name']),
   ('10840000-0000-4000-8000-000000000034', '10840000-0000-4000-8000-000000000004', '10840000-0000-4000-8000-000000000011', 'A stranger', null,
-   '{}', '{}');
+   'nobody', '{}'::uuid[], '{}');
 
-insert into public.deities (id, user_id, campaign_id, name, player_visible_to) values
+insert into public.deities (id, user_id, campaign_id, name, audience, audience_members) values
   ('10840000-0000-4000-8000-000000000060', '10840000-0000-4000-8000-000000000001', '10840000-0000-4000-8000-000000000010', 'The Drowned Lady',
-   array['10840000-0000-4000-8000-000000000020']::uuid[]);
+   'members', array['10840000-0000-4000-8000-000000000020']::uuid[]);
 
-insert into public.factions (id, user_id, campaign_id, name, player_visible_to) values
+insert into public.factions (id, user_id, campaign_id, name, audience, audience_members) values
   ('10840000-0000-4000-8000-000000000040', '10840000-0000-4000-8000-000000000001', '10840000-0000-4000-8000-000000000010', 'House Thane',
-   array['10840000-0000-4000-8000-000000000020']::uuid[]),
-  ('10840000-0000-4000-8000-000000000041', '10840000-0000-4000-8000-000000000001', '10840000-0000-4000-8000-000000000010', 'Toll-men', '{}');
+   'members', array['10840000-0000-4000-8000-000000000020']::uuid[]),
+  ('10840000-0000-4000-8000-000000000041', '10840000-0000-4000-8000-000000000001', '10840000-0000-4000-8000-000000000010', 'Toll-men', 'nobody', '{}'::uuid[]);
 -- A membership has its own reveal. Dorn has been told Brenna is House Thane's heir; not that Sister Ama is its secret
 -- member; and though told of Corwin's place in the house, Corwin is the Grey Pilgrim in disguise, so it stays hidden
 -- while the cover holds.
-insert into public.npcs (id, user_id, campaign_id, name, disguise_name, player_visible_to, player_visible_fields) values
+insert into public.npcs (id, user_id, campaign_id, name, disguise_name, audience, audience_members, player_visible_fields) values
   ('10840000-0000-4000-8000-000000000033', '10840000-0000-4000-8000-000000000001', '10840000-0000-4000-8000-000000000010', 'Corwin Ashe',
-   'The Grey Pilgrim', array['10840000-0000-4000-8000-000000000020']::uuid[], array['name']);
-insert into public.faction_npcs (user_id, faction_id, npc_id, role, player_visible_to) values
+   'The Grey Pilgrim', 'members', array['10840000-0000-4000-8000-000000000020']::uuid[], array['name']);
+insert into public.faction_npcs (user_id, faction_id, npc_id, role, audience, audience_members) values
   ('10840000-0000-4000-8000-000000000001', '10840000-0000-4000-8000-000000000040', '10840000-0000-4000-8000-000000000030', 'Heir',
-   array['10840000-0000-4000-8000-000000000020']::uuid[]),
-  ('10840000-0000-4000-8000-000000000001', '10840000-0000-4000-8000-000000000040', '10840000-0000-4000-8000-000000000032', 'Secret member', '{}'),
+   'members', array['10840000-0000-4000-8000-000000000020']::uuid[]),
+  ('10840000-0000-4000-8000-000000000001', '10840000-0000-4000-8000-000000000040', '10840000-0000-4000-8000-000000000032', 'Secret member', 'nobody', '{}'::uuid[]),
   ('10840000-0000-4000-8000-000000000001', '10840000-0000-4000-8000-000000000040', '10840000-0000-4000-8000-000000000033', 'Married in',
-   array['10840000-0000-4000-8000-000000000020']::uuid[]);
+   'members', array['10840000-0000-4000-8000-000000000020']::uuid[]);
 -- Mira, another character, is sworn to House Thane, which nobody has told Dorn; Dorn himself runs with the Toll-men.
 insert into public.party_members (id, user_id, campaign_id, name, ruleset) values
   ('10840000-0000-4000-8000-000000000021', '10840000-0000-4000-8000-000000000001', '10840000-0000-4000-8000-000000000010', 'Mira', '2014');
@@ -93,12 +93,11 @@ select throws_ok($$
 $$, '23505', null, 'the same symmetric tie the other way round is the same row');
 
 select lives_ok($$
-  insert into public.world_links (user_id, campaign_id, from_kind, from_npc_id, to_kind, to_deity_id, type, told, note,
-                                  player_visible_to) values
+  insert into public.world_links (user_id, campaign_id, from_kind, from_npc_id, to_kind, to_deity_id, type, told, note, audience, audience_members) values
     ('10840000-0000-4000-8000-000000000001', '10840000-0000-4000-8000-000000000010',
      'npc', '10840000-0000-4000-8000-000000000030', 'deity', '10840000-0000-4000-8000-000000000060', 'worships',
      'She leaves the first fish of the season at the weir.', 'She stopped believing years ago.',
-     array['10840000-0000-4000-8000-000000000020']::uuid[])
+     'members', array['10840000-0000-4000-8000-000000000020']::uuid[])
 $$, 'the DM says Brenna worships the Drowned Lady');
 
 select throws_ok($$

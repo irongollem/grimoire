@@ -40,9 +40,9 @@ insert into public.campaign_members (campaign_id, user_id, role, display_name, p
   ('97100000-0000-4000-8000-000000000010', '97100000-0000-4000-8000-000000000004', 'dm', 'Co-DM', null)
 on conflict (campaign_id, user_id) do update set role = excluded.role;
 
-insert into public.npcs (id, user_id, campaign_id, name, player_visible_to, player_visible_fields) values
+insert into public.npcs (id, user_id, campaign_id, name, audience, audience_members, player_visible_fields) values
   ('97100000-0000-4000-8000-000000000020', '97100000-0000-4000-8000-000000000001', '97100000-0000-4000-8000-000000000010',
-   'The widow', '{}'::uuid[], '{}'::text[]);
+   'The widow', 'nobody', '{}'::uuid[], '{}'::text[]);
 
 -- Nessa already holds the letter, given by hand; Bram does not.
 insert into public.scriptorium_documents (id, user_id, campaign_id, title, player_visible_to) values
@@ -131,9 +131,9 @@ select is(
   'the event remembers only the recipient it added');
 
 select is(
-  (select row(array(select x from unnest(player_visible_to) x order by x), player_visible_fields)::text
+  (select row(audience, array(select x from unnest(audience_members) x order by x), player_visible_fields)::text
      from public.npcs where id = '97100000-0000-4000-8000-000000000020'),
-  row(array['97100000-0000-4000-8000-000000000030', '97100000-0000-4000-8000-000000000031']::uuid[],
+  row('members'::public.audience, array['97100000-0000-4000-8000-000000000030', '97100000-0000-4000-8000-000000000031']::uuid[],
       array['name', 'portrait']::text[])::text,
   'and it revealed the widow it names, to everyone who holds it');
 
@@ -150,7 +150,7 @@ select is(
   'undo takes the letter back from Bram and leaves Nessa''s hand-given copy');
 
 select is(
-  (select cardinality(player_visible_to) from public.npcs where id = '97100000-0000-4000-8000-000000000020'),
+  (select cardinality(audience_members) from public.npcs where id = '97100000-0000-4000-8000-000000000020'),
   2, 'what the letter revealed stays revealed');
 
 -- The DM files the letter under another campaign after writing the rule. The

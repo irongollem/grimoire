@@ -77,8 +77,8 @@ select is(
   'and withholds the faction set not to reveal and the other campaign''s faction');
 
 select is(
-  (select player_visible_to from public.deities where id = '97100000-0000-4000-8000-000000000020'),
-  '{}'::uuid[], 'a dry run writes nothing');
+  (select row(audience, audience_members)::text from public.deities where id = '97100000-0000-4000-8000-000000000020'),
+  row('nobody'::public.audience, '{}'::uuid[])::text, 'a dry run writes nothing');
 
 select lives_ok(
   $$ select public.share_handout('97100000-0000-4000-8000-000000000080',
@@ -86,16 +86,16 @@ select lives_ok(
   'the DM shares the page with Pip');
 
 select is(
-  (select player_visible_to from public.deities where id = '97100000-0000-4000-8000-000000000020'),
-  array['97100000-0000-4000-8000-000000000030']::uuid[], 'the deity is now shared with Pip');
+  (select row(audience, audience_members)::text from public.deities where id = '97100000-0000-4000-8000-000000000020'),
+  row('members'::public.audience, array['97100000-0000-4000-8000-000000000030']::uuid[])::text, 'the deity is now shared with Pip');
 
 select is(
-  (select player_visible_to from public.factions where id = '97100000-0000-4000-8000-000000000040'),
-  '{}'::uuid[], 'the faction set not to reveal stays the DM''s');
+  (select row(audience, audience_members)::text from public.factions where id = '97100000-0000-4000-8000-000000000040'),
+  row('nobody'::public.audience, '{}'::uuid[])::text, 'the faction set not to reveal stays the DM''s');
 
 select is(
-  (select player_visible_to from public.factions where id = '97100000-0000-4000-8000-000000000041'),
-  '{}'::uuid[], 'a faction from another campaign is never touched');
+  (select row(audience, audience_members)::text from public.factions where id = '97100000-0000-4000-8000-000000000041'),
+  row('nobody'::public.audience, '{}'::uuid[])::text, 'a faction from another campaign is never touched');
 
 select lives_ok(
   $$ select public.share_handout('97100000-0000-4000-8000-000000000081',
@@ -103,8 +103,8 @@ select lives_ok(
   'the DM shares the march, which links the faction automatically');
 
 select is(
-  (select player_visible_to from public.factions where id = '97100000-0000-4000-8000-000000000040'),
-  array['97100000-0000-4000-8000-000000000030']::uuid[], 'a faction left automatic is shared with Pip');
+  (select row(audience, audience_members)::text from public.factions where id = '97100000-0000-4000-8000-000000000040'),
+  row('members'::public.audience, array['97100000-0000-4000-8000-000000000030']::uuid[])::text, 'a faction left automatic is shared with Pip');
 
 -- ── As Pip ─────────────────────────────────────────────────────────────────
 

@@ -4,7 +4,7 @@ import { forceWhoMap, isWhoTie, whoLine, whoPath } from "./forceWho";
 
 const tie = (over: Partial<Connection> = {}): Connection => ({
   source: "link", row_id: "r", type: "about", outward: true, other_kind: "npc", other_id: "n1", other_name: "Vexa", other_image: null,
-  note: null, told: null, player_visible_to: null, ai_provenance: null, role: null, status: null, ...over,
+  note: null, told: null, audience: null, audience_members: null, ai_provenance: null, role: null, status: null, ...over,
 });
 
 describe("isWhoTie", () => {

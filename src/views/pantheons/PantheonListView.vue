@@ -66,9 +66,10 @@
           >
             <template #actions-end="{ artFree }">
               <div @click.prevent.stop>
-                <AudienceRevealControl
+                <AudienceValueRevealControl
                   :name="pantheon.name"
-                  :visible-to="pantheon.player_visible_to"
+                  :audience="pantheon.audience"
+                :audience-members="pantheon.audience_members"
                   :book-entry="{ type: 'pantheon', id: pantheon.id }"
                   :form="artFree ? 'inline' : 'overlay'"
                   @change="(next) => revealPantheon(pantheon.id, next)"
@@ -96,9 +97,10 @@
             :cells="[deityCountLabel(pantheon.id)]"
           >
             <template #actions>
-              <AudienceRevealControl
+              <AudienceValueRevealControl
                 :name="pantheon.name"
-                :visible-to="pantheon.player_visible_to"
+                :audience="pantheon.audience"
+                :audience-members="pantheon.audience_members"
                 :book-entry="{ type: 'pantheon', id: pantheon.id }"
                 form="inline"
                 @change="(next) => revealPantheon(pantheon.id, next)"
@@ -127,7 +129,8 @@ import ListSearchInput from "@/components/common/list/ListSearchInput.vue";
 import ListSkeleton from "@/components/common/feedback/ListSkeleton.vue";
 import EmptyState from "@/components/common/feedback/EmptyState.vue";
 import PaywallModal from "@/components/common/overlays/PaywallModal.vue";
-import AudienceRevealControl from "@/components/common/reveal/AudienceRevealControl.vue";
+import AudienceValueRevealControl from "@/components/common/reveal/AudienceValueRevealControl.vue";
+import type { AudienceValue } from "@/types/audience.types";
 import EntityListRow from "@/components/common/entity/EntityListRow.vue";
 import { useCreateGate } from "@/composables/billing/useCreateGate";
 import { useScrollRestore } from "@/composables/useScrollRestore";
@@ -145,8 +148,8 @@ const { data: pantheons, isLoading } = useAllPantheons();
 const { data: deities } = useAllDeities();
 const { mutate: updatePantheon } = useUpdatePantheon();
 
-function revealPantheon(id: string, playerVisibleTo: string[]) {
-  updatePantheon({ id, update: { player_visible_to: playerVisibleTo } });
+function revealPantheon(id: string, next: AudienceValue) {
+  updatePantheon({ id, update: next });
 }
 
 const { showPaywall, handleNew } = useCreateGate("pantheons", "/pantheons/new");

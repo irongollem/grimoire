@@ -10,7 +10,7 @@
       <div class="flex items-baseline justify-between gap-3">
         <h3 class="text-heading-sm font-bold text-foreground">With the party</h3>
         <span v-if="members.length" class="text-caption text-muted-foreground">
-          {{ sharedCount }} of {{ members.length }} shared
+          Shown to: {{ shownTo }}
         </span>
       </div>
       <div class="gold-divider mt-1" />
@@ -60,6 +60,7 @@ import { useNpcReveals } from "@/composables/npcs/useNpcReveals";
 import { useParty } from "@/composables/party/useParty";
 import { useMemberClassLabels } from "@/composables/party/useMemberClassLabels";
 import { NPC_PLAYER_FIELDS } from "@/lib/npcDisplay";
+import { audienceLabel } from "@/lib/reveal";
 import type { Connection } from "@/types/connections.types";
 import type { NpcListRow } from "@/types/npc.types";
 
@@ -69,7 +70,7 @@ const npcId = computed(() => npc.id);
 const { data: party } = useParty();
 const { data: connections } = useConnections("npc", npcId);
 const { data: reveals } = useNpcReveals(npcId);
-const { visibleTo, fields, isRevealed, hasDisguise, adapter, setFields, setRevealed } = useNpcReveal(() => npc);
+const { audience, fields, isRevealed, hasDisguise, adapter, setFields, setRevealed } = useNpcReveal(() => npc);
 
 const members = computed(() => party.value ?? []);
 const classLabels = useMemberClassLabels(() => members.value);
@@ -83,5 +84,6 @@ const connectionsByMember = computed(() => {
   }
   return byMember;
 });
-const sharedCount = computed(() => members.value.filter((m) => visibleTo.value.includes(m.id)).length);
+// Read off the stored value: "Whole party" is the party, not a count of today's characters.
+const shownTo = computed(() => audienceLabel(audience.value.audience, audience.value.audience_members, members.value));
 </script>

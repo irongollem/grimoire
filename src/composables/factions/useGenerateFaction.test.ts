@@ -40,7 +40,7 @@ describe("useGenerateFaction", () => {
   it("stores a blank generated type and alignment as null and keeps the leader and place out of the generator's options", async () => {
     await useGenerateFaction().generateAndCreateFaction("spies", { leader_name: "Mara", leaderNpcId: "n1", headquartersLocationId: "l1" });
     expect(mocks.generate).toHaveBeenCalledWith("spies", { leader_name: "Mara" });
-    expect(mocks.createFaction).toHaveBeenCalledWith(expect.objectContaining({ faction_type: null, alignment: null, emblem_url: "emblem.png", player_visible_to: [] }));
+    expect(mocks.createFaction).toHaveBeenCalledWith(expect.objectContaining({ faction_type: null, alignment: null, emblem_url: "emblem.png", audience: "nobody", audience_members: [] }));
   });
 
   it("seats the leader and ties the headquarters, each only when named", async () => {

@@ -8,8 +8,16 @@ import {
   getNpcPlayerFacingName,
   NPC_UNNAMED_IN_PROSE,
 } from "@/lib/npcDisplay";
+import {
+  audienceFromMembers,
+  audienceIncludes,
+  audienceMemberIds,
+  nobodyAudience,
+  wholePartyAudience,
+} from "@/lib/reveal";
 import type { RevealAdapter } from "@/lib/reveal";
 import { useAppUiStore } from "@/stores/ui/app";
+import type { AudienceValue } from "@/types/audience.types";
 import type { NpcListRow } from "@/types/npc.types";
 
 /**
@@ -28,12 +36,12 @@ import type { NpcListRow } from "@/types/npc.types";
  * "forgot to share" both write through this, so a share means one thing.
  */
 export function npcShareUpdate(
-  nextVisibleTo: string[],
+  next: AudienceValue,
   currentFields: string[],
-): { player_visible_to: string[]; player_visible_fields: string[] } {
+): AudienceValue & { player_visible_fields: string[] } {
   return {
-    player_visible_to: nextVisibleTo,
-    player_visible_fields: nextVisibleTo.length ? fieldsForFirstReveal(currentFields) : currentFields,
+    ...next,
+    player_visible_fields: next.audience !== "nobody" ? fieldsForFirstReveal(currentFields) : currentFields,
   };
 }
 
@@ -45,12 +53,12 @@ export function useNpcReveal(npc: () => NpcListRow) {
   const appUi = useAppUiStore();
 
   /** Local optimistic state, so a toggle lands without waiting for the refetch. */
-  const visibleTo = ref<string[]>([...npc().player_visible_to]);
+  const audience = ref<AudienceValue>({ audience: npc().audience, audience_members: [...npc().audience_members] });
   const fields = ref<string[]>([...npc().player_visible_fields]);
   const isRevealed = ref<boolean>(npc().is_revealed);
 
   watch(npc, (next) => {
-    visibleTo.value = [...next.player_visible_to];
+    audience.value = { audience: next.audience, audience_members: [...next.audience_members] };
     fields.value = [...next.player_visible_fields];
     isRevealed.value = next.is_revealed;
   });
@@ -66,12 +74,15 @@ export function useNpcReveal(npc: () => NpcListRow) {
    * *before* the change, which an `onChange(next)` callback has already discarded.
    */
   const adapter: RevealAdapter = {
-    isMemberVisible: (memberId) => visibleTo.value.includes(memberId),
+    isMemberVisible: (memberId) => audienceIncludes(audience.value, memberId),
     toggleMember: (memberId) => {
-      const adding = !visibleTo.value.includes(memberId);
-      const next = adding
-        ? [...visibleTo.value, memberId]
-        : visibleTo.value.filter((id) => id !== memberId);
+      const party = partyIds();
+      const current = audienceMemberIds(audience.value, party);
+      const adding = !current.includes(memberId);
+      const next = audienceFromMembers(
+        adding ? [...current, memberId] : current.filter((id) => id !== memberId),
+        party,
+      );
       const nextFields = apply(next);
       if (adding && appUi.dmMode === "play") {
         const who = (partyData.value ?? []).find(
@@ -84,8 +95,8 @@ export function useNpcReveal(npc: () => NpcListRow) {
       }
     },
     setWholeParty: () => {
-      const wasHidden = visibleTo.value.length === 0;
-      const nextFields = apply((partyData.value ?? []).map((m) => m.id));
+      const wasHidden = audience.value.audience === "nobody";
+      const nextFields = apply(wholePartyAudience());
       if (wasHidden && appUi.dmMode === "play") {
         sendNarrativeEvent(
           `The party encounters ${announcedName(nextFields)}.`,
@@ -93,18 +104,18 @@ export function useNpcReveal(npc: () => NpcListRow) {
         ).catch((e) => reportChatFailure(e, "announce the reveal in the chat"));
       }
     },
-    unshare: () => void apply([]),
+    unshare: () => void apply(nobodyAudience()),
   };
 
+  const partyIds = () => (partyData.value ?? []).map((m) => m.id);
+
   /** The stored field list, so callers can announce against what was actually saved. */
-  function apply(next: string[]): string[] {
-    const nextFields = npcShareUpdate(next, fields.value).player_visible_fields;
-    visibleTo.value = next;
-    fields.value = nextFields;
-    updateNpc({
-      id: npc().id,
-      update: { player_visible_to: next, player_visible_fields: nextFields },
-    });
+  function apply(next: AudienceValue): string[] {
+    const update = npcShareUpdate(next, fields.value);
+    audience.value = next;
+    fields.value = update.player_visible_fields;
+    const nextFields = update.player_visible_fields;
+    updateNpc({ id: npc().id, update });
     return nextFields;
   }
 
@@ -166,7 +177,7 @@ export function useNpcReveal(npc: () => NpcListRow) {
     }
   }
   return {
-    visibleTo,
+    audience,
     fields,
     isRevealed,
     hasDisguise,

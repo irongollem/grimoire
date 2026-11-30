@@ -21,10 +21,11 @@
       </template>
 
       <!-- View-mode: instant reveal -->
-      <AudienceRevealControl
+      <AudienceValueRevealControl
         v-if="!isEditing && deity?.id"
         :name="deity.name"
-        :visible-to="deity.player_visible_to"
+        :audience="deity.audience"
+        :audience-members="deity.audience_members"
         :book-entry="{ type: 'deity', id: deity.id }"
         @change="revealDeity($event)"
       />
@@ -85,7 +86,8 @@ import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
 import DeityEditor from "@/components/deities/DeityEditor.vue";
 import DeitySheet from "@/components/deities/DeitySheet.vue";
 import DmNoteBox from "@/components/notes/DmNoteBox.vue";
-import AudienceRevealControl from "@/components/common/reveal/AudienceRevealControl.vue";
+import AudienceValueRevealControl from "@/components/common/reveal/AudienceValueRevealControl.vue";
+import type { AudienceValue } from "@/types/audience.types";
 
 const route     = useRoute();
 const router    = useRouter();
@@ -99,9 +101,9 @@ const loading = computed(() => !isNew.value && deityLoading.value);
 const deityEditor = ref<InstanceType<typeof DeityEditor> | null>(null);
 const updateDeity = useUpdateDeity();
 
-async function revealDeity(playerVisibleTo: string[]) {
+async function revealDeity(next: AudienceValue) {
   if (!deity.value?.id) return;
-  await updateDeity.mutateAsync({ id: deity.value.id, update: { player_visible_to: playerVisibleTo } });
+  await updateDeity.mutateAsync({ id: deity.value.id, update: next });
 }
 
 function startEditing() {

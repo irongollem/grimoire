@@ -21,7 +21,7 @@ function loc(over: Partial<Location> = {}): Location {
     map_url: null,
     map_pins: [],
     is_map_shared: false,
-    player_visible_to: [],
+    audience: "nobody", audience_members: [],
     player_summary: null,
     is_description_shared: false,
     is_npcs_shared: false,
@@ -165,7 +165,8 @@ describe("planCloneLevel", () => {
       is_description_shared: true,
       is_npcs_shared: true,
       is_inventory_shared: true,
-      player_visible_to: ["player-1"],
+      audience: "members",
+      audience_members: ["player-1"],
       map_pins: [{ child_location_id: "x", child_name: "x", child_type: "room", child_image_url: null, x: 0, y: 0, visible_to_players: true }],
     });
     const roomShared = loc({ ...room1, notes: "trap here", is_description_shared: true, tags: ["wet"] });
@@ -177,7 +178,8 @@ describe("planCloneLevel", () => {
       expect(insert.is_description_shared).toBe(false);
       expect(insert.is_npcs_shared).toBe(false);
       expect(insert.is_inventory_shared).toBe(false);
-      expect(insert.player_visible_to).toEqual([]);
+      expect(insert.audience).toBe("nobody");
+      expect(insert.audience_members).toEqual([]);
       expect(insert.map_pins).toEqual([]);
     }
   });

@@ -10,6 +10,7 @@
 //    links, by the same rules as migration 20261026213604. A downloaded backup is the user's own data, not a
 //    surpassed code path: this is its one way in, and the importers read nothing else of the old shape.
 
+import { audienceFromVisibleTo } from "@/lib/reveal";
 import { linkEndColumn } from "@/lib/worldLinks/connections";
 import { LINK_KINDS, linkTypeFor, type LinkKind } from "@edge-shared/worldLinkCatalogue.ts";
 
@@ -205,7 +206,7 @@ export function legacyTiesToLinks(old: LegacyTies): Row[] {
     type: d.type,
     note: d.note,
     told: d.told,
-    player_visible_to: d.visibleTo,
+    ...audienceFromVisibleTo(d.visibleTo),
     ai_provenance: d.provenance ?? null,
     ...(typeof d.createdAt === "string" ? { created_at: d.createdAt } : {}),
   }));

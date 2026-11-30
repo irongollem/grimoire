@@ -18,10 +18,11 @@
       </template>
 
       <!-- View-mode: instant reveal -->
-      <AudienceRevealControl
+      <AudienceValueRevealControl
         v-if="!isEditing && pantheon?.id"
         :name="pantheon.name"
-        :visible-to="pantheon.player_visible_to"
+        :audience="pantheon.audience"
+        :audience-members="pantheon.audience_members"
         :book-entry="{ type: 'pantheon', id: pantheon.id }"
         @change="revealPantheon($event)"
       />
@@ -77,7 +78,8 @@ import PageHeaderAction from "@/components/common/list/PageHeaderAction.vue";
 import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
 import PantheonEditor from "@/components/pantheons/PantheonEditor.vue";
 import PantheonSheet from "@/components/pantheons/PantheonSheet.vue";
-import AudienceRevealControl from "@/components/common/reveal/AudienceRevealControl.vue";
+import AudienceValueRevealControl from "@/components/common/reveal/AudienceValueRevealControl.vue";
+import type { AudienceValue } from "@/types/audience.types";
 
 const route     = useRoute();
 const router    = useRouter();
@@ -91,9 +93,9 @@ const loading = computed(() => !isNew.value && pantheonLoading.value);
 const pantheonEditor = ref<InstanceType<typeof PantheonEditor> | null>(null);
 const updatePantheon = useUpdatePantheon();
 
-async function revealPantheon(playerVisibleTo: string[]) {
+async function revealPantheon(next: AudienceValue) {
   if (!pantheon.value?.id) return;
-  await updatePantheon.mutateAsync({ id: pantheon.value.id, update: { player_visible_to: playerVisibleTo } });
+  await updatePantheon.mutateAsync({ id: pantheon.value.id, update: next });
 }
 
 function startEditing() {

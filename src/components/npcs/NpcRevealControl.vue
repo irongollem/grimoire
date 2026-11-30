@@ -44,13 +44,13 @@ const { npc, form = "button" } = defineProps<{
   form?: RevealForm;
 }>();
 
-const { fields, isRevealed, hasDisguise, adapter, setFields, setRevealed } = useNpcReveal(() => npc);
+const { audience, fields, isRevealed, hasDisguise, adapter, setFields, setRevealed } = useNpcReveal(() => npc);
 
 // The book's NPC rule, read off the live state so an edit not yet saved is reflected (see `npcBookBlock`).
-const { partyIds, blockFor } = useNpcBookRule();
+const { blockFor } = useNpcBookRule();
 const bookRule = computed(() => {
   const block = blockFor({
-    player_visible_to: partyIds.value.filter(adapter.isMemberVisible),
+    audience: audience.value.audience,
     player_visible_fields: fields.value,
     location_id: npc.location_id,
   });

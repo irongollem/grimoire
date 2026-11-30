@@ -29,21 +29,21 @@ insert into public.campaign_members (campaign_id, user_id, role, display_name, p
 on conflict (campaign_id, user_id) do update set role = excluded.role, party_member_id = excluded.party_member_id;
 
 -- Bren and Brenna are known to Ilse; Wren is not; the "Grey Pilgrim" is Brenna's husband in disguise; one NPC lives elsewhere.
-insert into public.npcs (id, user_id, campaign_id, name, player_visible_to, player_visible_fields, disguise_name) values
+insert into public.npcs (id, user_id, campaign_id, name, audience, audience_members, player_visible_fields, disguise_name) values
   ('10830000-0000-4000-8000-000000000030', '10830000-0000-4000-8000-000000000001', '10830000-0000-4000-8000-000000000010', 'Old Bren Thane',
-   array['10830000-0000-4000-8000-000000000020']::uuid[], array['name'], null),
+   'members', array['10830000-0000-4000-8000-000000000020']::uuid[], array['name'], null),
   ('10830000-0000-4000-8000-000000000031', '10830000-0000-4000-8000-000000000001', '10830000-0000-4000-8000-000000000010', 'Brenna Ashe',
-   array['10830000-0000-4000-8000-000000000020']::uuid[], array['name'], null),
+   'members', array['10830000-0000-4000-8000-000000000020']::uuid[], array['name'], null),
   ('10830000-0000-4000-8000-000000000032', '10830000-0000-4000-8000-000000000001', '10830000-0000-4000-8000-000000000010', 'Wren Ashe',
-   '{}', '{}', null),
+   'nobody', '{}'::uuid[], '{}', null),
   ('10830000-0000-4000-8000-000000000033', '10830000-0000-4000-8000-000000000001', '10830000-0000-4000-8000-000000000010', 'Corwin Ashe',
-   array['10830000-0000-4000-8000-000000000020']::uuid[], array['name'], 'The Grey Pilgrim'),
+   'members', array['10830000-0000-4000-8000-000000000020']::uuid[], array['name'], 'The Grey Pilgrim'),
   ('10830000-0000-4000-8000-000000000034', '10830000-0000-4000-8000-000000000004', '10830000-0000-4000-8000-000000000011', 'A stranger',
-   '{}', '{}', null);
+   'nobody', '{}'::uuid[], '{}', null);
 
-insert into public.factions (id, user_id, campaign_id, name, faction_type, descent, player_visible_to) values
+insert into public.factions (id, user_id, campaign_id, name, faction_type, descent, audience, audience_members) values
   ('10830000-0000-4000-8000-000000000040', '10830000-0000-4000-8000-000000000001', '10830000-0000-4000-8000-000000000010', 'House Thane', 'House', 'either',
-   array['10830000-0000-4000-8000-000000000020']::uuid[]);
+   'members', array['10830000-0000-4000-8000-000000000020']::uuid[]);
 insert into public.faction_npcs (user_id, faction_id, npc_id, role) values
   ('10830000-0000-4000-8000-000000000001', '10830000-0000-4000-8000-000000000040', '10830000-0000-4000-8000-000000000030', 'Head of house');
 

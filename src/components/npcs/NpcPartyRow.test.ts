@@ -35,7 +35,7 @@ function mountRow(props: { shared?: boolean; classText?: string; metAt?: string 
 
 const link = (over: Partial<Connection> = {}): Connection => ({
   source: "link", row_id: "link-1", type: "ally", outward: true, other_kind: "party_member", other_id: "pm-1",
-  other_name: "Wren Ashdown", other_image: null, note: null, told: "Old friend", player_visible_to: null,
+  other_name: "Wren Ashdown", other_image: null, note: null, told: "Old friend", audience: null, audience_members: null,
   ai_provenance: null, role: null, status: null, ...over,
 });
 
@@ -105,20 +105,36 @@ describe("NpcPartyRow", () => {
         subject: { kind: "npc", id: "npc-1" },
         other: expect.objectContaining({ kind: "party_member", id: "pm-1" }),
         choice: expect.objectContaining({ key: "rival" }),
-        playerVisibleTo: ["pm-1"],
+        audience: { audience: "members", audience_members: ["pm-1"] },
       }),
     );
   });
 
   it("retypes in place after the link exists and tells that player", async () => {
-    const row = mountRow({ connection: link({ player_visible_to: [] }) });
+    const row = mountRow({ connection: link({ audience: "nobody", audience_members: [] }) });
     await row.get("select").setValue("friend:from");
     await flushPromises();
     expect(mocks.retype).toHaveBeenCalledWith(
       expect.objectContaining({ connection: expect.objectContaining({ row_id: "link-1" }), choice: expect.objectContaining({ key: "friend" }) }),
     );
-    expect(mocks.update).toHaveBeenCalledWith({ id: "link-1", playerVisibleTo: ["pm-1"] });
+    expect(mocks.update).toHaveBeenCalledWith({ id: "link-1", audience: { audience: "members", audience_members: ["pm-1"] } });
     expect(mocks.create).not.toHaveBeenCalled();
+  });
+
+  // Bug caught: a link shown to the whole party was rewritten as a list of one when its type changed, narrowing it.
+  it("retyping a link shown to the whole party leaves its audience alone", async () => {
+    const row = mountRow({ connection: link({ audience: "party", audience_members: [] }) });
+    await row.get("select").setValue("friend:from");
+    await flushPromises();
+    expect(mocks.retype).toHaveBeenCalled();
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  it("adds this character to a link shown to others, keeping them", async () => {
+    const row = mountRow({ connection: link({ audience: "members", audience_members: ["pm-2"] }) });
+    await row.get("select").setValue("friend:from");
+    await flushPromises();
+    expect(mocks.update).toHaveBeenCalledWith({ id: "link-1", audience: { audience: "members", audience_members: ["pm-2", "pm-1"] } });
   });
 
   it("lists every further link between them as its own retypable chip and hides the types already held", async () => {
@@ -151,24 +167,24 @@ describe("NpcPartyRow", () => {
     await vi.advanceTimersByTimeAsync(2_500);
     await flushPromises();
     expect(mocks.create).toHaveBeenCalledWith(
-      expect.objectContaining({ choice: expect.objectContaining({ key: "contact" }), told: "Owes Wren a life debt", playerVisibleTo: ["pm-1"] }),
+      expect.objectContaining({ choice: expect.objectContaining({ key: "contact" }), told: "Owes Wren a life debt", audience: { audience: "members", audience_members: ["pm-1"] } }),
     );
   });
 
   it("saves an edited line onto the existing link", async () => {
-    const row = mountRow({ connection: link({ player_visible_to: ["pm-1"] }) });
+    const row = mountRow({ connection: link({ audience: "members", audience_members: ["pm-1"] }) });
     await row.get('[data-testid="editor"]').setValue("Changed");
     await vi.advanceTimersByTimeAsync(2_500);
     await flushPromises();
-    expect(mocks.update).toHaveBeenCalledWith({ id: "link-1", told: "Changed", playerVisibleTo: ["pm-1"] });
+    expect(mocks.update).toHaveBeenCalledWith({ id: "link-1", told: "Changed", audience: { audience: "members", audience_members: ["pm-1"] } });
   });
 
   it("keeps the link when the line is cleared", async () => {
-    const row = mountRow({ connection: link({ player_visible_to: ["pm-1"] }) });
+    const row = mountRow({ connection: link({ audience: "members", audience_members: ["pm-1"] }) });
     await row.get('[data-testid="editor"]').setValue("");
     await vi.advanceTimersByTimeAsync(2_500);
     await flushPromises();
-    expect(mocks.update).toHaveBeenCalledWith({ id: "link-1", told: "", playerVisibleTo: ["pm-1"] });
+    expect(mocks.update).toHaveBeenCalledWith({ id: "link-1", told: "", audience: { audience: "members", audience_members: ["pm-1"] } });
     expect(mocks.remove).not.toHaveBeenCalled();
   });
   it("removing the connection from its menu removes that link and closes the editor", async () => {

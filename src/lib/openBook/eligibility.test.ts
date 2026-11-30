@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isInBook, npcBookBlock, npcEligible, npcSharingPlaceIds, wholeParty } from "./eligibility";
+import { isInBook, isPartyAudience, npcBookBlock, npcEligible, npcSharingPlaceIds, wholeParty } from "./eligibility";
 
 describe("wholeParty", () => {
   it("is false for an empty party, whatever the entry holds", () => {
@@ -18,6 +18,14 @@ describe("wholeParty", () => {
   });
 });
 
+describe("isPartyAudience", () => {
+  it("is the stored party and nothing else: a list naming every character is members, not the party", () => {
+    expect(isPartyAudience("party")).toBe(true);
+    expect(isPartyAudience("members")).toBe(false);
+    expect(isPartyAudience("nobody")).toBe(false);
+  });
+});
+
 describe("isInBook", () => {
   it("never takes an ineligible entry", () => {
     expect(isInBook(false, true, true)).toBe(false);
@@ -33,15 +41,16 @@ describe("isInBook", () => {
 });
 
 describe("npc rule", () => {
-  const party = ["a", "b"];
   const places = [
-    { id: "open", player_visible_to: ["a", "b"], is_npcs_shared: true },
-    { id: "open-private-folk", player_visible_to: ["a", "b"], is_npcs_shared: false },
-    { id: "half", player_visible_to: ["a"], is_npcs_shared: true },
+    { id: "open", audience: "party" as const, is_npcs_shared: true },
+    { id: "open-private-folk", audience: "party" as const, is_npcs_shared: false },
+    { id: "half", audience: "members" as const, is_npcs_shared: true },
+    // Names both characters of the party, but is a list, not the party: the book does not take it.
+    { id: "names-everyone", audience: "members" as const, is_npcs_shared: true },
   ];
-  const shared = npcSharingPlaceIds(places, party);
+  const shared = npcSharingPlaceIds(places);
   const npc = (over: Partial<Parameters<typeof npcEligible>[0]>) => ({
-    player_visible_to: [] as string[],
+    audience: "nobody" as "nobody" | "party" | "members",
     player_visible_fields: ["name"],
     location_id: null as string | null,
     ...over,
@@ -49,27 +58,28 @@ describe("npc rule", () => {
 
   it("collects only places that are whole-party visible and share their residents", () => {
     expect([...shared]).toEqual(["open"]);
-    expect(npcSharingPlaceIds(places, []).size).toBe(0);
   });
   it("needs the name shared, even when the whole party sees the NPC", () => {
-    const hidden = npc({ player_visible_to: party, player_visible_fields: ["portrait"] });
-    expect(npcBookBlock(hidden, party, shared)).toBe("name");
-    expect(npcEligible(hidden, party, shared)).toBe(false);
+    const hidden = npc({ audience: "party", player_visible_fields: ["portrait"] });
+    expect(npcBookBlock(hidden, shared)).toBe("name");
+    expect(npcEligible(hidden, shared)).toBe(false);
   });
   it("takes an NPC the whole party sees", () => {
-    expect(npcEligible(npc({ player_visible_to: party }), party, shared)).toBe(true);
+    expect(npcEligible(npc({ audience: "party" }), shared)).toBe(true);
   });
   it("takes an NPC living in a place that shares its residents, with nobody told directly", () => {
-    expect(npcEligible(npc({ location_id: "open" }), party, shared)).toBe(true);
+    expect(npcEligible(npc({ location_id: "open" }), shared)).toBe(true);
   });
   it("does not take an NPC from a place that hides its residents or is only half visible", () => {
-    expect(npcBookBlock(npc({ location_id: "open-private-folk" }), party, shared)).toBe("party");
-    expect(npcBookBlock(npc({ location_id: "half" }), party, shared)).toBe("party");
-    expect(npcBookBlock(npc({ location_id: "gone" }), party, shared)).toBe("party");
+    expect(npcBookBlock(npc({ location_id: "open-private-folk" }), shared)).toBe("party");
+    expect(npcBookBlock(npc({ location_id: "half" }), shared)).toBe("party");
+    expect(npcBookBlock(npc({ location_id: "gone" }), shared)).toBe("party");
+    expect(npcBookBlock(npc({ location_id: "names-everyone" }), shared)).toBe("party");
+    expect(npcBookBlock(npc({ audience: "members" }), shared)).toBe("party");
   });
-  it("is never eligible with an empty party", () => {
-    expect(npcEligible(npc({ player_visible_to: ["a"] }), [], new Set(["open"]))).toBe(false);
-    // Not even a place that shares its residents rescues an NPC when there is no party to share with.
-    expect(npcBookBlock(npc({ location_id: "open" }), [], new Set(["open"]))).toBe("party");
+  it("does not depend on who is in the party today: 'party' is the stored value, as the database reads it", () => {
+    expect(npcEligible(npc({ audience: "party" }), new Set())).toBe(true);
+    expect(npcBookBlock(npc({ location_id: "open" }), new Set(["open"]))).toBeNull();
+    expect(npcBookBlock(npc({ audience: "members" }), new Set())).toBe("party");
   });
 });

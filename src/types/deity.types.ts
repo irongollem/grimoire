@@ -1,4 +1,5 @@
 import type { AiProvenance } from "@/ai/provenance";
+import type { Audience } from "@/types/audience.types";
 
 export const CLERIC_DOMAINS = [
   "Arcana",
@@ -66,7 +67,8 @@ export interface Pantheon {
   description: string | null; // Tiptap JSON
   emblem_url: string | null;
   tags: string[];
-  player_visible_to: string[];
+  audience: Audience;
+  audience_members: string[];
   /**
    * Setting key that seeded this row via Populate Setting; null when the user
    * made it. Content we ship does not count against free-tier quotas — see
@@ -99,7 +101,8 @@ export interface Deity {
   portfolio: string | null;
   description: string | null; // Tiptap JSON
   tags: string[];
-  player_visible_to: string[];
+  audience: Audience;
+  audience_members: string[];
   /** Set when the deity was AI-generated; `edited` flips on a material edit. */
   ai_provenance?: AiProvenance | null;
   /**

@@ -28,8 +28,8 @@ vi.mock("@/composables/npcs/useNpcs", () => ({
   useSharedNpcs: () => ({
     // n2 is met through a place's shared NPCs: the server returns it though its own audience does not list the character.
     data: ref([
-      { id: "n1", name: "Mira", player_visible_to: ["pm1"] },
-      { id: "n2", name: "Odo", player_visible_to: [] },
+      { id: "n1", name: "Mira", audience: "party", audience_members: [] },
+      { id: "n2", name: "Odo", audience: "nobody", audience_members: [] },
     ]),
     isLoading: ref(false),
   }),
@@ -123,7 +123,7 @@ describe("PlayerPartyView", () => {
     expect(w.find('[data-test="PeopleLedger"]').exists()).toBe(true);
   });
 
-  // Bug caught: the page re-tested `player_visible_to` on what get_player_visible_npcs returned and dropped every NPC
+  // Bug caught: the page re-tested the audience on what get_player_visible_npcs returned and dropped every NPC
   // the character meets through a place (is_npcs_shared) rather than by name.
   it("shows a person the server returned through a place, though their own audience does not list the character", async () => {
     mocks.lg = true;

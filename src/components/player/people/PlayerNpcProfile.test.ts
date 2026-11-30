@@ -18,7 +18,7 @@ const npc = { id: "n1", name: "Maera", status: "alive", relationship: "neutral",
 function row(over: Partial<Connection>): Connection {
   return {
     source: "link", row_id: "l1", type: "ally", outward: true, other_kind: "party_member", other_id: "pm-1",
-    other_name: "Wren", other_image: null, note: null, told: "<p>Pulled you from the river</p>", player_visible_to: null,
+    other_name: "Wren", other_image: null, note: null, told: "<p>Pulled you from the river</p>", audience: null, audience_members: null,
     ai_provenance: null, role: null, status: null, ...over,
   };
 }

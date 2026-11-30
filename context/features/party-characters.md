@@ -747,7 +747,7 @@ player-side counterpart of co-DM (collaboration.md).
 **Minding is a seat.** Everything a player does as their character keys on the
 seat, `campaign_members.party_member_id`: the play RPCs, loot claims, the
 `party_members` update policy, every read of what a character has been shown
-(`player_visible_to`, the reveal tables, the projection RPCs), and the client's
+(`audience` / `player_visible_to`, the reveal tables, the projection RPCs), and the client's
 `auth.linkedPartyMemberId`. So a caretaker gets no parallel set of checks:
 while a hand-over is active their seat may point at the minded character,
 beside the owner's seat, which never moves, and switching between their own
@@ -1177,7 +1177,7 @@ Companions are interleaved under their owner's card; unowned group companions ap
 
 ### People Section (shared NPCs)
 
-Displays NPCs that the DM has made player-visible to this specific character (`npc.player_visible_to` array includes the viewer's `party_member_id`).
+Displays NPCs that the DM has made player-visible to this specific character (`npc.audience` is `party`, or `members` with the viewer's `party_member_id` in `audience_members`; the projection returns `audience` and an empty `audience_members`, #1292 PR 6b).
 
 Each NPC card (`PlayerNpcCard`) shows only the fields the DM has flagged as visible per-NPC (`player_visible_fields` array): name, portrait, race, occupation, relationship badge (colour-coded), status badge.
 

@@ -1,4 +1,5 @@
 import { reMintSecretIds } from "@/lib/tiptap/secretIds";
+import { nobodyAudience } from "@/lib/reveal";
 import type { BulkScopeTable } from "@/composables/campaign/useBulkCampaignScope";
 
 /**
@@ -68,7 +69,7 @@ import type { BulkScopeTable } from "@/composables/campaign/useBulkCampaignScope
  * this batch, so a link from a copied NPC to a faction, place or item that stayed
  * behind is left out and named. A link also holds `campaign_id` NOT NULL and
  * names party members of its source campaign, so it never reaches the general
- * scope and its `player_visible_to` is cleared.
+ * scope and its audience is cleared to `nobody`.
  *
  * Two tables never travel with a copy, because they record what happened at
  * a table rather than what the table is: player_npc_ratings,
@@ -232,11 +233,11 @@ const SOURCE_IDENTITY_TABLES = new Set<BulkScopeTable>(["items", "spells", "mons
  * row. Keyed by referenced table name so the caller can batch one `.in()`
  * lookup per target table across a whole selection.
  *
- * `puzzle_rooms.player_visible_to`, `npcs.player_visible_to` and
- * `factions.player_visible_to` are all deliberately absent — each names the
- * *source* campaign's party members, a categorical clear rather than a
- * dangling-reference case (see `buildCopyPlan`), so none of them is ever
- * looked up.
+ * `puzzle_rooms.player_visible_to` and the `audience_members` of `npcs` and
+ * `factions` are all deliberately absent — each names the *source* campaign's
+ * party members (or, for `audience: 'party'`, its party), a categorical clear
+ * rather than a dangling-reference case (see `buildCopyPlan`), so none of them
+ * is ever looked up.
  */
 export function referencedIds(table: BulkScopeTable, row: Record<string, unknown>): Record<string, string[]> {
   switch (table) {
@@ -523,16 +524,16 @@ export function buildCopyPlan(
       clearScalarRef(payload, "linked_monster_id", targetCampaignId, referenced, "Linked monster", dropped);
       clearScalarRef(payload, "scriptorium_doc_id", targetCampaignId, referenced, "Linked document", dropped);
       // Categorical, not a dangling-reference case — same reasoning as
-      // puzzle_rooms above: player_visible_to names the SOURCE campaign's
-      // party members, who are not members of the target campaign at all, so
-      // it is cleared silently and never appears in `dropped`. is_revealed
+      // puzzle_rooms above: the audience names the SOURCE campaign's party (or
+      // its members), which is not the target campaign's, so it is cleared to
+      // `nobody` silently and never appears in `dropped`. is_revealed
       // follows it in lockstep: it is the disguise-reveal flag that sits with
       // disguise_name/disguise_portrait_url (npc.types.ts:222-225), and no
       // player in the target campaign has ever met this NPC to have had the
       // disguise revealed to them. player_visible_fields is left alone — it
       // is the DM's authored choice of *which* fields a reveal would show,
       // not an audience, so it travels with the copy.
-      payload.player_visible_to = [];
+      Object.assign(payload, nobodyAudience());
       payload.is_revealed = false;
       break;
     }
@@ -541,11 +542,11 @@ export function buildCopyPlan(
       // (the same-campaign trigger would refuse it otherwise). Memberships live
       // in join tables, not here. See `buildJoinRowPayload`.
       clearScalarRef(payload, "seat_location_id", targetCampaignId, referenced, "Seat", dropped);
-      // player_visible_to is still cleared, though, for the same categorical
-      // reason as npcs and puzzle_rooms above: it names the SOURCE campaign's
-      // party members. Factions have no is_shared/is_revealed sibling to
+      // The audience is still cleared to `nobody`, though, for the same
+      // categorical reason as npcs and puzzle_rooms above: it names the SOURCE
+      // campaign's party. Factions have no is_shared/is_revealed sibling to
       // follow it.
-      payload.player_visible_to = [];
+      Object.assign(payload, nobodyAudience());
       break;
     default: {
       // Compile-time guard: if BulkScopeTable ever gains a member without a
@@ -905,8 +906,8 @@ function buildJoinRowPayload(
       payload.campaign_id = targetCampaignId;
       payload[`from_${from.kind}_id`] = fromCopy;
       payload[`to_${to.kind}_id`] = toCopy;
-      // It names the source campaign's party members, which the copy does not have.
-      payload.player_visible_to = [];
+      // It names the source campaign's party, which the copy does not have.
+      Object.assign(payload, nobodyAudience());
       return { payload, dropped };
     }
     case "kin_links": {
@@ -969,6 +970,8 @@ function buildJoinRowPayload(
       if (!resolved) return { payload: null, dropped };
       payload.faction_id = resolved.faction_id;
       payload.npc_id = resolved.npc_id;
+      // Who is told of the membership is the source campaign's party; the copy starts unshared.
+      Object.assign(payload, nobodyAudience());
       return { payload, dropped };
     }
   }

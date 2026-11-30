@@ -51,17 +51,17 @@ insert into public.encounter_state (id, encounter_id, campaign_id, user_id, is_r
      jsonb_build_object('instance_id', 'p-93640000-0000-4000-8000-0000000000e2', 'type', 'player', 'name', 'Bo''s bard', 'initiative', 12)));
 
 -- A site shared with Ada, with one explored room.
-insert into public.locations (id, user_id, campaign_id, name, location_type, map_url, is_map_shared, is_description_shared, description, player_visible_to) values
+insert into public.locations (id, user_id, campaign_id, name, location_type, map_url, is_map_shared, is_description_shared, description, audience, audience_members) values
   ('93640000-0000-4000-8000-000000000051', '93640000-0000-4000-8000-000000000001', '93640000-0000-4000-8000-0000000000c1',
    'Caldron Caves', 'dungeon', 'https://example.invalid/map.webp', true, true, 'A cave.',
-   array['93640000-0000-4000-8000-0000000000e1']::uuid[]);
+   'members', array['93640000-0000-4000-8000-0000000000e1']::uuid[]);
 insert into public.locations (id, user_id, campaign_id, name, location_type, parent_id) values
   ('93640000-0000-4000-8000-000000000052', '93640000-0000-4000-8000-000000000001', '93640000-0000-4000-8000-0000000000c1',
    'Sunken courtyard', 'room', '93640000-0000-4000-8000-000000000051');
 -- A lair whose map is NOT shared: visible to Ada by name, to no one else.
-insert into public.locations (id, user_id, campaign_id, name, location_type, player_visible_to) values
+insert into public.locations (id, user_id, campaign_id, name, location_type, audience, audience_members) values
   ('93640000-0000-4000-8000-000000000054', '93640000-0000-4000-8000-000000000001', '93640000-0000-4000-8000-0000000000c1',
-   'Hidden lair', 'dungeon', array['93640000-0000-4000-8000-0000000000e1']::uuid[]);
+   'Hidden lair', 'dungeon', 'members', array['93640000-0000-4000-8000-0000000000e1']::uuid[]);
 insert into public.location_map_regions (id, user_id, site_location_id, space_location_id, cells, label, sort_order) values
   ('93640000-0000-4000-8000-000000000053', '93640000-0000-4000-8000-000000000001', '93640000-0000-4000-8000-000000000051',
    '93640000-0000-4000-8000-000000000052', '["0,0","0,1"]'::jsonb, 'Courtyard', 1);
@@ -75,9 +75,9 @@ insert into public.monsters (id, user_id, name) values
 insert into public.discovered_monsters (campaign_id, monster_id, audience, audience_members, reveal_stats) values
   ('93640000-0000-4000-8000-0000000000c1', '93640000-0000-4000-8000-000000000061',
    'members', array['93640000-0000-4000-8000-0000000000e1']::uuid[], true);
-insert into public.npcs (id, user_id, campaign_id, name, player_visible_fields, player_visible_to) values
+insert into public.npcs (id, user_id, campaign_id, name, player_visible_fields, audience, audience_members) values
   ('93640000-0000-4000-8000-000000000062', '93640000-0000-4000-8000-000000000001', '93640000-0000-4000-8000-0000000000c1',
-   'Mara', array['name']::text[], array['93640000-0000-4000-8000-0000000000e1']::uuid[]);
+   'Mara', array['name']::text[], 'members', array['93640000-0000-4000-8000-0000000000e1']::uuid[]);
 insert into public.puzzle_rooms (id, user_id, campaign_id, name, player_visible_to) values
   ('93640000-0000-4000-8000-000000000063', '93640000-0000-4000-8000-000000000001', '93640000-0000-4000-8000-0000000000c1',
    'The riddle door', array['93640000-0000-4000-8000-0000000000e1']::uuid[]);

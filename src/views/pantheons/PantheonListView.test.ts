@@ -35,7 +35,7 @@ describe("PantheonListView in low art (#1179)", () => {
   // Bug: the pantheon list still downloads each emblem although art is off.
   it.each(["rows", "grid"] as const)("draws a %s entry with its deity count and no emblem", async (layout) => {
     useListLayout("pantheons", "rows").value = layout;
-    const wrapper = mount(PantheonListView, { global: { stubs: { RouterLink: true, AiImageBadge: true, PaywallModal: true, AudienceRevealControl: true } } });
+    const wrapper = mount(PantheonListView, { global: { stubs: { RouterLink: true, AiImageBadge: true, PaywallModal: true, AudienceValueRevealControl: true } } });
     await Promise.resolve();
     await Promise.resolve();
     expect(wrapper.text()).toContain("Faerunian");

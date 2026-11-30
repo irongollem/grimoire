@@ -27,27 +27,32 @@ Invite links can be configured with roles (`player`), labels, expiry dates, and 
 
 ### A character who joins later (#1259)
 
-Every reveal stores the party member ids it was shared with in `player_visible_to` (fifteen tables: notes, NPCs, places,
-factions and their memberships, deities, pantheons, recipes, puzzles, handouts, canon entries and passages, NPC memories,
-world links), and every reader checks `member = any (player_visible_to)`. A replacement character used to start with
-none of what the party knew. The array now means the whole party when the DM meant the whole party
-(`20261125222311_shared_with_party.sql`):
+Every reveal says who it was shared with. The eight world tables (NPCs, places, factions and their two membership tables,
+deities, pantheons, world links) hold the audience as a value, `audience` (`nobody` | `party` | `members`) plus
+`audience_members` (#1292 PR 6b; until then they held `player_visible_to` and the `shared_with_party` latch described
+below, and so do the seven that remain: notes, recipes, puzzles, handouts, canon entries and passages, NPC memories, until
+PR 6c/6d). A replacement character used to start with none of what the party knew. The latch tables' array now means the
+whole party when the DM meant the whole party (`20261125222311_shared_with_party.sql`):
 
-- **`shared_with_party`** on each of those tables is derived on every write by `private.stamp_shared_with_party`: true
-  when the row lists every character at the table. Clients never set it, and the stamp overrides a client that tries.
+- **`shared_with_party`** on each of those seven tables is derived on every write by `private.stamp_shared_with_party`:
+  true when the row lists every character at the table. Clients never set it, and the stamp overrides a client that tries.
 - **The party at the table** is `private.active_party(campaign)`: party members without a memorial in effect, the same
   rule as `activeMembers` on the client. A fallen character stays a party member but is not someone to share with, so
-  the reveal controls (`RevealControl`, `AudienceRevealControl`, the place, puzzle, NPC and monster ones) list
-  `useActiveParty()`, and the Open Book's whole-party rule uses the same function.
+  the reveal controls (`RevealControl`, `AudienceRevealControl`, `AudienceValueRevealControl`, the place, puzzle, NPC and
+  monster ones) list `useActiveParty()`, and the Open Book's whole-party rule uses the same function.
 - **When the party changes** (a character made or attached, one falling or coming back), `private.reconcile_party_shares`
-  adds the newcomer to every row shared with the whole party, and marks a row that now lists everyone at the table.
+  adds the newcomer to every latch-table row shared with the whole party, and marks a row that now lists everyone at the
+  table. A row that holds the audience value needs no write: `party` reads as every character the campaign has.
   An explicit audience stays explicit: a secret kept from one character is not widened to the next who joins. The
   widening is the server's write, not an edit: it keeps `updated_at`, and `guard_player_passage` lets it through though
   it runs inside the joining player's transaction (the transaction-local `grimoire.party_join` setting).
-- **A discovered monster and a quest beat** hold the audience as a value, `audience` (`nobody` | `party` | `members`) plus
-  `audience_members` (#1292 PR 6a; before it, `visible_to` null was the party). "Whole party", and a tick that reaches
-  everyone at the table, store `party` (`useMonsterVisibility`), so a character who joins later reads it with no write.
-  `private.in_audience(audience, members, member)` is the rule (the boolean overload stays for the latch tables until PR 6d),
+- **The eight world tables, a discovered monster and a quest beat** hold the audience as a value, `audience` (`nobody` | `party` | `members`) plus
+  `audience_members` (#1292 PR 6a for beats and monsters, where `visible_to` null was the party; PR 6b for the world
+  tables, where the latch and `player_visible_to` were dropped with the 16 stamp triggers on them). "Whole party", and a
+  tick that reaches everyone at the table, store `party` (`useMonsterVisibility`, `AudienceValueRevealControl`), so a
+  character who joins later reads it with no write. The player projections of the world tables return `audience` and an
+  empty `audience_members`: a player learns whether a row is theirs, never who else it is shown to.
+  `private.in_audience(audience, members, member)` is the rule (the boolean overload stays for the seven latch tables until PR 6d),
   and `audienceLabel` in `src/lib/reveal.ts` words it for the DM's screens.
 
 Rows shared before the change were read from the evidence once, in the migration: a row lists at least two characters
@@ -686,7 +691,7 @@ The DM opens `/locations/:id/table` in a second window for a screen built into t
 
 3. **Live encounter participation** — Players see the initiative order and get notified when their turn starts (toast + audio cue). The encounter panel slides in automatically; players never have to navigate away from their character sheet on tablet.
 
-4. **Role-appropriate information** — Everything players see has been explicitly shared by the DM. NPCs are filtered to `player_visible_to` lists. Location descriptions, NPC details, quest visibility, monster stat reveals — all DM-gated. No accidental spoilers.
+4. **Role-appropriate information** — Everything players see has been explicitly shared by the DM. NPCs are filtered to those whose `audience` includes the reader. Location descriptions, NPC details, quest visibility, monster stat reveals — all DM-gated. No accidental spoilers.
 
 5. **Full character ownership** — Players can create and edit their own character sheets, level up step-by-step with guided feature selection, manage their entire inventory, and track all spell slots. They don't need the DM to manage their character for them.
 

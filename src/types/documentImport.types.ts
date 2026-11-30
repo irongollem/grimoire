@@ -10,7 +10,7 @@
  *
  * The obvious design is "extract straight into `MonsterInsert`". It is wrong in
  * both directions. An Insert type carries fields a document cannot possibly
- * supply (`campaign_id`, `player_visible_to`, focal points, FK ids to rows that
+ * supply (`campaign_id`, who the row is shown to, focal points, FK ids to rows that
  * do not exist yet), and asking a model to fill them produces confident
  * fabrication rather than a blank. It also omits the things a *review* step
  * needs and a finished row does not: which page a statblock came from, and

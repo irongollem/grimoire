@@ -237,7 +237,8 @@ async function createNpc(name: string) {
       tags: [],
       stat_block: null,
       scriptorium_doc_id: null,
-      player_visible_to: [],
+      audience: "nobody",
+      audience_members: [],
       player_visible_fields: [],
     });
     const key = personKey("npc", npc.id);

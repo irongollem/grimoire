@@ -16,6 +16,7 @@ import { legacyTiesToLinks, linkEnd, remapLinkEnds } from "@/lib/campaign/worldL
 import { membersLosingTheirClass, withoutDroppedLevel } from "@/lib/campaign/legacyClassMirror";
 import { upgradeEncounterCoins, upgradePartyMemberCoins } from "@/lib/campaign/legacyCoins";
 import { upgradeLegacyGameSystem } from "@/lib/campaign/legacyGameSystem";
+import { clearedAudience } from "@/lib/campaign/audienceUpgrade";
 import type { LinkKind } from "@edge-shared/worldLinkCatalogue.ts";
 import {
   sortByHierarchy,
@@ -204,6 +205,12 @@ const LIBRARY_STRIP = ["user_id", "campaign_id", "created_at", "updated_at"];
 function stripCampaignRow(row: Row): Row {
   const copy = { ...row };
   for (const f of CAMPAIGN_STRIP) delete copy[f];
+  // A row of the tables that hold the audience value (#1292 PR 6b) leaves as `nobody`; the seven that still hold a
+  // list leave with it emptied. The exporter's party does not exist in the importer's account.
+  if ("audience" in copy) {
+    copy.audience = "nobody";
+    copy.audience_members = [];
+  }
   if (Array.isArray(copy.player_visible_to)) copy.player_visible_to = [];
   return copy;
 }
@@ -235,7 +242,7 @@ export function bundledLinks(found: Row[], bundled: (kind: LinkKind, id: string)
  * A bundle's links as rows for the importer's campaign: both ends remapped onto the rows this import created,
  * and a link whose end was not imported (its type left out of `imported`, or not in the file) dropped, since a
  * link cannot point outside its campaign. A bundle from before the World Web has its old tie tables turned into
- * links first. The audience is empty: the exporter's party does not exist here.
+ * links first. The audience is `nobody`: the exporter's party does not exist here.
  */
 export function bundleLinkRows(bundle: GrimoireBundle, idMap: IdMap, imported: ReadonlySet<LinkKind>, campaignId: string, userId: string): Row[] {
   // `family` / `sibling` bonds are kin (written as kin links elsewhere), not world links.
@@ -261,7 +268,8 @@ export function bundleLinkRows(bundle: GrimoireBundle, idMap: IdMap, imported: R
       type: link.type,
       note: link.note,
       told: link.told,
-      player_visible_to: [],
+      audience: "nobody",
+      audience_members: [],
       ai_provenance: link.ai_provenance,
     });
   }
@@ -724,9 +732,9 @@ export function remapPartyMemberForImport(pm: Row, ctx: ImportRemapCtx, classRow
   };
 }
 
-/** Pantheons and deities are campaign rows: fresh id, the importer's campaign, an empty audience. */
+/** Pantheons and deities are campaign rows: fresh id, the importer's campaign, an audience of `nobody`. */
 export function remapPantheonForImport(row: Row, ctx: ImportRemapCtx): Row {
-  return { ...row, id: freshId(row.id, ctx.idMap), campaign_id: ctx.campaignId, user_id: ctx.userId, player_visible_to: [] };
+  return { ...clearedAudience(row), id: freshId(row.id, ctx.idMap), campaign_id: ctx.campaignId, user_id: ctx.userId };
 }
 
 export function remapDeityForImport(row: Row, ctx: ImportRemapCtx): Row {
@@ -865,13 +873,12 @@ export async function executeImport(opts: ImportBundleOptions): Promise<ImportRe
   if (includeTypes.has("locations") && bundle.locations?.length) {
     const sorted = sortByHierarchy(bundle.locations, "parent_id");
     await batchInsert("locations", sorted.map((loc) => ({
-      ...loc,
+      ...clearedAudience(loc),
       id: idMap.get(loc.id as string) ?? crypto.randomUUID(),
       campaign_id: campaignId,
       user_id: userId,
       parent_id: rCamp(loc.parent_id, idMap),
       npc_owner_id: rCamp(loc.npc_owner_id, idMap),
-      player_visible_to: [],
       map_pins: [],
     })));
     if (bundle.store_items?.length) {
@@ -977,12 +984,11 @@ export async function executeImport(opts: ImportBundleOptions): Promise<ImportRe
 
   if (includeTypes.has("npcs") && bundle.npcs?.length) {
     await batchInsert("npcs", bundle.npcs.map((npc) => ({
-      ...npc,
+      ...clearedAudience(npc),
       id: idMap.get(npc.id as string) ?? crypto.randomUUID(),
       campaign_id: campaignId,
       user_id: userId,
       location_id: rCamp(npc.location_id, idMap),
-      player_visible_to: [],
       linked_monster_id: rLib(npc.linked_monster_id, idMap),
     })));
     // A bundle from before family trees keeps kin as `family` / `sibling` bonds, which are kin now.
@@ -1002,15 +1008,14 @@ export async function executeImport(opts: ImportBundleOptions): Promise<ImportRe
 
   if (includeTypes.has("factions") && bundle.factions?.length) {
     await batchInsert("factions", bundle.factions.map((f) => ({
-      ...f,
+      ...clearedAudience(f),
       id: idMap.get(f.id as string) ?? crypto.randomUUID(),
       campaign_id: campaignId,
       user_id: userId,
-      player_visible_to: [],
     })));
     if (bundle.faction_npcs?.length) {
       await batchInsert("faction_npcs", bundle.faction_npcs.map((fn) => ({
-        ...fn, id: idMap.get(fn.id as string) ?? crypto.randomUUID(), user_id: userId,
+        ...clearedAudience(fn), id: idMap.get(fn.id as string) ?? crypto.randomUUID(), user_id: userId,
         faction_id: rCamp(fn.faction_id, idMap), npc_id: rCamp(fn.npc_id, idMap),
       })));
     }

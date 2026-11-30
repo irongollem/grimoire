@@ -130,7 +130,7 @@ const places = computed(() => {
   return (locations.value ?? []).flatMap((l) => {
     const seen = shown.get(l.id);
     return seen
-      ? [{ id: l.id, parent_id: l.parent_id, name: l.name, player_visible_to: seen.player_visible_to, is_npcs_shared: seen.is_npcs_shared }]
+      ? [{ id: l.id, parent_id: l.parent_id, name: l.name, audience: seen.audience, audience_members: seen.audience_members, is_npcs_shared: seen.is_npcs_shared }]
       : [];
   });
 });

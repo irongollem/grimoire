@@ -1257,7 +1257,7 @@ describe("runImportSweep: deities and canon (#1226)", () => {
       deps,
     );
     expect(report.perKind.deities).toMatchObject({ planned: 1, imported: 1 });
-    expect(deps.insertRow).toHaveBeenCalledWith("deities", expect.objectContaining({ name: "Bell-Note", campaign_id: CAMPAIGN_ID, player_visible_to: [] }));
+    expect(deps.insertRow).toHaveBeenCalledWith("deities", expect.objectContaining({ name: "Bell-Note", campaign_id: CAMPAIGN_ID, audience: "nobody", audience_members: [] }));
   });
 
   it("writes a truth's known_to as a tie to the person it names, and reports a name that matches nothing instead of linking it", async () => {

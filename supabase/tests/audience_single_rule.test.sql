@@ -14,7 +14,8 @@ select plan(20);
 -- Comments are stripped first, so a comment may still name the old form.
 --
 -- The allow-list is functions whose `@>` / `<@` is not a question about one reader but a write's own bookkeeping.
--- Each stays until the storage it works on changes (#1292 PR 6):
+-- Each stays until the storage it works on changes (#1292 PR 6; 6b moved the eight world tables and their writers
+-- onto private.audience_covers / audience_after_adding / audience_members_after_adding, which are built on in_audience):
 --   private.in_audience              the rule itself (it tests its own `p_members` argument)
 --   private.apply_handout_reveals    `audience @> p_members`: "already told to all of these?", before appending them
 --   private.reconcile_party_shares   widens a latched audience to a newcomer; deleted with the latch (PR 6)

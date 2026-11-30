@@ -47,10 +47,10 @@ values ('98500000-0000-4000-8000-000000000040', '98500000-0000-4000-8000-0000000
 insert into public.session_proposals (id, user_id, campaign_id, proposed_date, title)
 values ('98500000-0000-4000-8000-000000000050', '98500000-0000-4000-8000-000000000001', '98500000-0000-4000-8000-000000000010', current_date, 'Into the Mere');
 
-insert into public.npcs (id, user_id, campaign_id, name, player_visible_to, player_visible_fields) values
-  ('98500000-0000-4000-8000-000000000060', '98500000-0000-4000-8000-000000000001', '98500000-0000-4000-8000-000000000010', 'Met in play', '{}'::uuid[], array['name']),
-  ('98500000-0000-4000-8000-000000000061', '98500000-0000-4000-8000-000000000001', '98500000-0000-4000-8000-000000000010', 'Met in prep', '{}'::uuid[], array['name']),
-  ('98500000-0000-4000-8000-000000000062', '98500000-0000-4000-8000-000000000001', '98500000-0000-4000-8000-000000000010', 'Met in the break', '{}'::uuid[], array['name']);
+insert into public.npcs (id, user_id, campaign_id, name, audience, audience_members, player_visible_fields) values
+  ('98500000-0000-4000-8000-000000000060', '98500000-0000-4000-8000-000000000001', '98500000-0000-4000-8000-000000000010', 'Met in play', 'nobody', '{}'::uuid[], array['name']),
+  ('98500000-0000-4000-8000-000000000061', '98500000-0000-4000-8000-000000000001', '98500000-0000-4000-8000-000000000010', 'Met in prep', 'nobody', '{}'::uuid[], array['name']),
+  ('98500000-0000-4000-8000-000000000062', '98500000-0000-4000-8000-000000000001', '98500000-0000-4000-8000-000000000010', 'Met in the break', 'nobody', '{}'::uuid[], array['name']);
 insert into public.locations (id, user_id, campaign_id, name)
 values ('98500000-0000-4000-8000-000000000070', '98500000-0000-4000-8000-000000000001', '98500000-0000-4000-8000-000000000010', 'The Inn');
 insert into public.scriptorium_documents (id, user_id, campaign_id, title)
@@ -63,7 +63,7 @@ select set_config('request.jwt.claim.sub', '98500000-0000-4000-8000-000000000001
 select set_config('request.jwt.claim.role', 'authenticated', true);
 
 -- Shared during prep, before the session starts.
-update public.npcs set player_visible_to = array['98500000-0000-4000-8000-000000000030']::uuid[]
+update public.npcs set audience = 'members', audience_members = array['98500000-0000-4000-8000-000000000030']::uuid[]
  where id = '98500000-0000-4000-8000-000000000061';
 select is((select session_id from public.reveals where npc_id = '98500000-0000-4000-8000-000000000061'),
   null, 'a share while no session is open belongs to none yet');
@@ -94,12 +94,12 @@ select throws_ok(
 
 -- ── During play ──────────────────────────────────────────────────────────────
 
-update public.npcs set player_visible_to = array['98500000-0000-4000-8000-000000000030']::uuid[]
+update public.npcs set audience = 'members', audience_members = array['98500000-0000-4000-8000-000000000030']::uuid[]
  where id = '98500000-0000-4000-8000-000000000060';
 select is((select session_id::text from public.reveals where npc_id = '98500000-0000-4000-8000-000000000060'),
   current_setting('grimoire.s15'), 'a person met during play belongs to the open session');
 
-update public.locations set player_visible_to = array['98500000-0000-4000-8000-000000000030']::uuid[]
+update public.locations set audience = 'members', audience_members = array['98500000-0000-4000-8000-000000000030']::uuid[]
  where id = '98500000-0000-4000-8000-000000000070';
 select is((select session_id::text from public.reveals where location_id = '98500000-0000-4000-8000-000000000070'),
   current_setting('grimoire.s15'), 'a place shared during play is recorded, in the open session');
@@ -182,7 +182,7 @@ select set_config('request.jwt.claim.sub', '98500000-0000-4000-8000-000000000001
 -- the break has a length inside one transaction, where now() never moves.
 update public.campaign_sessions set ended_at = timestamptz '2026-10-05 22:00+00'
  where id = current_setting('grimoire.s15')::uuid;
-update public.npcs set player_visible_to = array['98500000-0000-4000-8000-000000000030']::uuid[]
+update public.npcs set audience = 'members', audience_members = array['98500000-0000-4000-8000-000000000030']::uuid[]
  where id = '98500000-0000-4000-8000-000000000062';
 
 select is((public.resume_campaign_session(current_setting('grimoire.s15')::uuid)).id::text,

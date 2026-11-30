@@ -131,9 +131,9 @@ insert into secret_doc values (
 );
 grant select on secret_doc to authenticated;
 
-insert into public.locations (id, user_id, campaign_id, name, location_type, is_description_shared, description, player_visible_to)
+insert into public.locations (id, user_id, campaign_id, name, location_type, is_description_shared, description, audience, audience_members)
 select '93720000-0000-4000-8000-000000000051', '93720000-0000-4000-8000-000000000001', '93720000-0000-4000-8000-0000000000c1',
-       'Duke''s manor', 'building', true, body, array['93720000-0000-4000-8000-0000000000e1']::uuid[]
+       'Duke''s manor', 'building', true, body, 'members', array['93720000-0000-4000-8000-0000000000e1']::uuid[]
   from secret_doc;
 
 insert into public.notes (id, user_id, campaign_id, title, content, player_visible_to)
@@ -141,9 +141,9 @@ select '93720000-0000-4000-8000-000000000061', '93720000-0000-4000-8000-00000000
        'Rumours', body, array['93720000-0000-4000-8000-0000000000e1']::uuid[]
   from secret_doc;
 
-insert into public.factions (id, user_id, campaign_id, name, description, player_visible_to)
+insert into public.factions (id, user_id, campaign_id, name, description, audience, audience_members)
 select '93720000-0000-4000-8000-000000000071', '93720000-0000-4000-8000-000000000001', '93720000-0000-4000-8000-0000000000c1',
-       'The Lantern Guild', body, array['93720000-0000-4000-8000-0000000000e1']::uuid[]
+       'The Lantern Guild', body, 'members', array['93720000-0000-4000-8000-0000000000e1']::uuid[]
   from secret_doc;
 -- Bo is not shown the faction, but his character belongs to it.
 insert into public.faction_party_members (faction_id, party_member_id, user_id) values
@@ -272,12 +272,12 @@ select isnt_empty(
 -- ── A faction's deity reaches the player who knows both, once revealed (World Web, #1084) ─
 
 reset role;
-insert into public.deities (id, user_id, campaign_id, name, player_visible_to) values
+insert into public.deities (id, user_id, campaign_id, name, audience, audience_members) values
   ('93720000-0000-4000-8000-0000000000a1', '93720000-0000-4000-8000-000000000001', '93720000-0000-4000-8000-0000000000c1', 'The Lantern',
-   array['93720000-0000-4000-8000-0000000000e2']::uuid[]);
-insert into public.world_links (user_id, campaign_id, from_kind, from_faction_id, to_kind, to_deity_id, type, player_visible_to) values
+   'members', array['93720000-0000-4000-8000-0000000000e2']::uuid[]);
+insert into public.world_links (user_id, campaign_id, from_kind, from_faction_id, to_kind, to_deity_id, type, audience, audience_members) values
   ('93720000-0000-4000-8000-000000000001', '93720000-0000-4000-8000-0000000000c1', 'faction', '93720000-0000-4000-8000-000000000071',
-   'deity', '93720000-0000-4000-8000-0000000000a1', 'worships', array['93720000-0000-4000-8000-0000000000e2']::uuid[]);
+   'deity', '93720000-0000-4000-8000-0000000000a1', 'worships', 'members', array['93720000-0000-4000-8000-0000000000e2']::uuid[]);
 set local role authenticated;
 
 select pg_temp.as_user(3);

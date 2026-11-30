@@ -25,7 +25,7 @@ function conn(over: Partial<Connection>): Connection {
     other_image: null,
     note: "",
     told: "",
-    player_visible_to: [],
+    audience: "nobody", audience_members: [],
     ai_provenance: null,
     role: null,
     status: null,

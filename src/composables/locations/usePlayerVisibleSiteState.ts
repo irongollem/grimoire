@@ -129,7 +129,7 @@ async function fetchPlayerSitePlan(
  * `/play/quests/:id` keeps showing the composed plan once a DM has entered
  * preview via "Open actual player route". Without this fallback the RPC
  * would see the DM's own `campaign_members` row, whose `party_member_id` is
- * null and so matches nothing in `player_visible_to` — an empty plan for the
+ * null and so matches no named member of an audience — an empty plan for the
  * one person who needs to check what the plan shows.
  *
  * `enabled` (#884, wave 4, S12) additionally gates the query — for a

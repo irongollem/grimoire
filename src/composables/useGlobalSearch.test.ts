@@ -306,7 +306,7 @@ describe("useGlobalSearch", () => {
   describe("ties by words (#1084)", () => {
     const connection = (over: Record<string, unknown>) => ({
       source: "link", row_id: "r", type: "worships", outward: false, other_kind: "npc", other_id: "n1", other_name: "Brenna",
-      other_image: null, note: null, told: null, player_visible_to: null, ai_provenance: null, role: null, status: null, ...over,
+      other_image: null, note: null, told: null, audience: null, audience_members: null, ai_provenance: null, role: null, status: null, ...over,
     });
 
     async function ask(text: string) {

@@ -50,7 +50,8 @@ export function npcInsertFromSeed(npc: DowntimeSeedNpc): Omit<NpcInsert, "campai
     tags: [...npc.tags],
     stat_block: null,
     scriptorium_doc_id: null,
-    player_visible_to: [],
+    audience: "nobody",
+    audience_members: [],
     player_visible_fields: [],
   };
 }

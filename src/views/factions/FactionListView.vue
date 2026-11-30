@@ -117,9 +117,10 @@
           >
             <template #actions-end="{ artFree }">
               <div @click.prevent.stop>
-                <AudienceRevealControl
+                <AudienceValueRevealControl
                   :name="faction.name"
-                  :visible-to="faction.player_visible_to"
+                  :audience="faction.audience"
+                  :audience-members="faction.audience_members"
                   :book-entry="{ type: 'faction', id: faction.id }"
                   :form="artFree ? 'inline' : 'overlay'"
                   @change="(next) => revealFaction(faction.id, next)"
@@ -160,9 +161,10 @@
               <RelationshipMark :relationship="faction.party_standing" class="mt-1.5" />
             </template>
             <template #actions>
-              <AudienceRevealControl
+              <AudienceValueRevealControl
                 :name="faction.name"
-                :visible-to="faction.player_visible_to"
+                :audience="faction.audience"
+                  :audience-members="faction.audience_members"
                 :book-entry="{ type: 'faction', id: faction.id }"
                 form="inline"
                 @change="(next) => revealFaction(faction.id, next)"
@@ -195,6 +197,7 @@ import { ref, computed, watch } from "vue";
 import { IconCheck, IconGenerate, IconNavFactions, IconPopulate, IconShield } from '@/lib/icons';
 import { useAllFactions, usePopulateFactions, useUpdateFaction } from "@/composables/factions/useFactions";
 import { FACTION_TYPES } from "@/types/faction.types";
+import type { AudienceValue } from "@/types/audience.types";
 import { useFactionsUiStore } from "@/stores/ui/factions";
 import { useOpenGenerator } from "@/composables/ask/useOpenGenerator";
 import { useCampaignStore } from "@/stores/campaign";
@@ -206,13 +209,13 @@ import ManualHelpLink from "@/components/common/ManualHelpLink.vue";
 import ListFilterBar from "@/components/common/list/ListFilterBar.vue";
 import ListFilterSelect from "@/components/common/list/ListFilterSelect.vue";
 import ListSearchInput from "@/components/common/list/ListSearchInput.vue";
-import AudienceRevealControl from "@/components/common/reveal/AudienceRevealControl.vue";
+import AudienceValueRevealControl from "@/components/common/reveal/AudienceValueRevealControl.vue";
 import EntityListRow from "@/components/common/entity/EntityListRow.vue";
 import RelationshipMark from "@/components/common/entity/RelationshipMark.vue";
 import ListSkeleton from "@/components/common/feedback/ListSkeleton.vue";
 import EmptyState from "@/components/common/feedback/EmptyState.vue";
 import PaywallModal from "@/components/common/overlays/PaywallModal.vue";
-import { wholeParty } from "@/lib/openBook/eligibility";
+import { isPartyAudience } from "@/lib/openBook/eligibility";
 import BulkOpenBookActions from "@/components/common/list/BulkOpenBookActions.vue";
 import BulkScopeBar from "@/components/common/list/BulkScopeBar.vue";
 import BulkSelectableCard from "@/components/common/list/BulkSelectableCard.vue";
@@ -244,8 +247,8 @@ const allowGeneralScope = bulkScopeAllowsGeneral("factions");
 const { data: factions, isLoading } = useAllFactions();
 const { mutate: updateFaction } = useUpdateFaction();
 
-function revealFaction(id: string, playerVisibleTo: string[]) {
-  updateFaction({ id, update: { player_visible_to: playerVisibleTo } });
+function revealFaction(id: string, next: AudienceValue) {
+  updateFaction({ id, update: next });
 }
 
 const { showPaywall, handleNew, gateQuotaError } = useCreateGate("factions", "/factions/new");
@@ -341,8 +344,9 @@ const {
   pruneTo,
 } = useBulkSelection();
 
-function factionBookEligible(id: string, partyIds: readonly string[]): boolean {
-  return wholeParty(factions.value?.find((f) => f.id === id)?.player_visible_to, partyIds);
+function factionBookEligible(id: string): boolean {
+  const faction = factions.value?.find((f) => f.id === id);
+  return faction !== undefined && isPartyAudience(faction.audience);
 }
 
 function toggleSelecting() {

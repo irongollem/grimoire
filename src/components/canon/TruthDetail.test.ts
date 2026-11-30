@@ -48,7 +48,7 @@ const entry = (over: Partial<CanonEntry> = {}): CanonEntry => canonEntry({
 
 const knower = (over: Partial<Connection> = {}): Connection => ({
   source: "link", row_id: "k1", type: "known_to", outward: true, other_kind: "faction", other_id: "f1",
-  other_name: "The Ferrymen", other_image: null, note: null, told: null, player_visible_to: null,
+  other_name: "The Ferrymen", other_image: null, note: null, told: null, audience: null, audience_members: null,
   ai_provenance: null, role: null, status: null, ...over,
 });
 

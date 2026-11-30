@@ -10,7 +10,7 @@ import { useScriptoriumDocuments } from "@/scriptorium/composables/useScriptoriu
 import type { FileSharedInput } from "@/composables/sessions/useSessionLearned";
 import { npcShareUpdate } from "@/composables/npcs/useNpcReveal";
 import { useActiveParty } from "@/composables/party/useActiveParty";
-import { audienceFromMembers } from "@/lib/reveal";
+import { audienceFromMembers, audienceMemberIds } from "@/lib/reveal";
 import { useCampaignStore } from "@/stores/campaign";
 
 /** What the "forgot to share" flow can share. Quests are not among them: a quest begins on its own surface. */
@@ -37,7 +37,7 @@ function useUnsharedPlaces(enabled: () => boolean) {
         .from("locations")
         .select("id, name")
         .eq("campaign_id", cid)
-        .eq("player_visible_to", "{}")
+        .eq("audience", "nobody")
         .order("name", { ascending: true });
       if (error) throw error;
       return data as Option[];
@@ -69,7 +69,7 @@ export function useShareCandidates(kind: Ref<ShareKind>) {
     switch (kind.value) {
       case "person":
         return (npcs.value ?? [])
-          .filter((n) => n.campaign_id === campaign.activeCampaignId && n.player_visible_to.length === 0)
+          .filter((n) => n.campaign_id === campaign.activeCampaignId && n.audience === "nobody")
           .map((n) => ({ id: n.id, name: n.name }));
       case "place":
         return places.value ?? [];
@@ -84,6 +84,8 @@ export function useShareCandidates(kind: Ref<ShareKind>) {
     }
   });
 
+  const partyIds = () => (party.value ?? []).map((member) => member.id);
+
   async function share(entityId: string, memberIds: string[]): Promise<SharedTarget> {
     switch (kind.value) {
       case "person": {
@@ -91,12 +93,12 @@ export function useShareCandidates(kind: Ref<ShareKind>) {
         if (!npc) throw new Error("That person is no longer in the campaign");
         await updateNpc.mutateAsync({
           id: npc.id,
-          update: npcShareUpdate([...new Set([...npc.player_visible_to, ...memberIds])], npc.player_visible_fields),
+          update: npcShareUpdate(audienceFromMembers([...audienceMemberIds(npc, partyIds()), ...memberIds], partyIds()), npc.player_visible_fields),
         });
         return { table: "reveals", entityColumn: "npc_id", entityId, memberIds };
       }
       case "place":
-        await updateLocation.mutateAsync({ id: entityId, update: { player_visible_to: memberIds } });
+        await updateLocation.mutateAsync({ id: entityId, update: audienceFromMembers(memberIds, partyIds()) });
         return { table: "reveals", entityColumn: "location_id", entityId, memberIds };
       case "handout":
         await handouts.share(entityId, memberIds);
@@ -107,7 +109,7 @@ export function useShareCandidates(kind: Ref<ShareKind>) {
         const row = await discover.mutateAsync({
           monster: { id: monster.id, is_shared: monster.is_shared },
           currentDiscovery: undefined,
-          audience: audienceFromMembers(memberIds, (party.value ?? []).map((member) => member.id)),
+          audience: audienceFromMembers(memberIds, partyIds()),
         });
         if (!row) throw new Error("The discovery was not saved");
         return { table: "discovered_monsters", id: row.id };
