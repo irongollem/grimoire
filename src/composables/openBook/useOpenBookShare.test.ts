@@ -12,12 +12,15 @@ vi.mock("@/lib/supabase", () => ({ supabase: fake.client }));
 
 import { useShareWithParty } from "@/composables/openBook/useOpenBookShare";
 
-function shareWithParty(targets: Parameters<ReturnType<typeof useShareWithParty>["mutateAsync"]>[0]["targets"]) {
+function shareWithParty(
+  targets: Parameters<ReturnType<typeof useShareWithParty>["mutateAsync"]>[0]["targets"],
+  partyIds: string[] = ["pc-1", "pc-2"],
+) {
   let mutation!: ReturnType<typeof useShareWithParty>;
   mount(defineComponent({ setup() { mutation = useShareWithParty(); return () => null; } }), {
     global: { plugins: [[VueQueryPlugin, { queryClient: new QueryClient() }]] },
   });
-  return mutation.mutateAsync({ partyIds: ["pc-1", "pc-2"], targets, seedNpcFields: new Set(["n-new"]) }).then(() => flushPromises());
+  return mutation.mutateAsync({ partyIds, targets, seedNpcFields: new Set(["n-new"]) }).then(() => flushPromises());
 }
 
 describe("useShareWithParty (#1292 PR 6b)", () => {
@@ -60,5 +63,13 @@ describe("useShareWithParty (#1292 PR 6b)", () => {
   it("gives canon, which still holds a list, every party member", async () => {
     await shareWithParty([{ type: "canon", ids: ["c1"] }]);
     expect(fake.rows("canon_entries")[0].player_visible_to).toEqual(["pc-1", "pc-2"]);
+  });
+
+  // Bug caught (#1292 6b review): the empty-party guard ran for every target, so a campaign with no characters yet
+  // could not share a place with the party although 'party' needs no list.
+  it("shares a place with the party in a campaign with no characters, and refuses only what needs the list", async () => {
+    await shareWithParty([{ type: "location", ids: ["l1"] }], []);
+    expect(fake.rows("locations")[0]).toMatchObject({ audience: "party", audience_members: [] });
+    await expect(shareWithParty([{ type: "note", ids: ["no1"] }], [])).rejects.toThrow("at least one party member");
   });
 });

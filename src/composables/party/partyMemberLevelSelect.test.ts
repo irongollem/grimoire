@@ -8,6 +8,8 @@ import { extname, join, relative } from "node:path";
  * level-N characters but whose `level` is undefined: "Lv undefined" on screen, NaN in the level-up arithmetic, and
  * a max-level guard that never fires. TypeScript cannot see it, because every reader casts to `PartyMember`. So the
  * rule is held here, over the source: every `*` read of a party member, direct or embedded, names `level`.
+ * `proficiency_bonus` is the same kind of field (`public.proficiency_bonus(party_members)`, #911 wave 2a), and a row
+ * read without it gives NaN in every roll and DC, so the rule covers both names.
  */
 const ROOTS = ["src", "supabase/functions"];
 const SOURCE = new Set([".ts", ".vue"]);
@@ -40,24 +42,27 @@ function partyMemberSelects(text: string): { columns: string; line: number }[] {
   return found;
 }
 
+const COMPUTED = ["level", "proficiency_bonus"];
+
 /** A read returns whole rows when it says `*` or names no columns at all (`.select()`). */
 function dropsLevel(columns: string): boolean {
   const list = columns.split(",").map((c) => c.trim());
   const whole = columns.trim() === "" || list.includes("*");
-  return whole && !list.includes("level");
+  return whole && COMPUTED.some((name) => !list.includes(name));
 }
 
-describe("party member reads select the computed level (#1291)", () => {
+describe("party member reads select the computed level and proficiency_bonus (#1291, #911)", () => {
   it("flags a whole-row read that leaves level out, and passes one that names it", () => {
     const reads = (text: string) => partyMemberSelects(text).map((s) => dropsLevel(s.columns));
     expect(reads(`supabase.from("party_members").select("*").eq("id", id);`)).toEqual([true]);
     expect(reads(`supabase.from("party_members").insert(row).select().single();`)).toEqual([true]);
     expect(reads(`supabase.from("items").select("*, owner:party_members(*)");`)).toEqual([true]);
-    expect(reads(`supabase.from("party_members").select("*, level").eq("id", id);`)).toEqual([false]);
+    expect(reads(`supabase.from("party_members").select("*, level, proficiency_bonus").eq("id", id);`)).toEqual([false]);
+    expect(reads(`supabase.from("party_members").select("*, level").eq("id", id);`)).toEqual([true]);
     expect(reads(`supabase.from("party_members").select("id, name");`)).toEqual([false]);
   });
 
-  it("every whole-row read in the app and the edge functions names level", () => {
+  it("every whole-row read in the app and the edge functions names level and proficiency_bonus", () => {
     const offenders = ROOTS.flatMap((root) =>
       sourceFiles(root).flatMap((file) =>
         partyMemberSelects(readFileSync(file, "utf8"))

@@ -86,11 +86,10 @@ export interface BuildLevelUpPayloadInput {
   member: PartyMember;
   /**
    * The spent ordinal this pass reaches: levels spent on classes before it, plus one. It keys `level_choices` and
-   * sets the proficiency bonus, hit dice and retroactive CON hit points. The character's own level is never sent:
+   * sets hit dice and retroactive CON hit points. The character's own level is never sent:
    * the database derives it, and a spend of an unspent level leaves it where it was.
    */
   nextLevel: number;
-  newProfBonus: number;
   hpGain: number;
   newHitDiceCount: number;
   postLevelupSpellSlots: SpellSlotEntry[];
@@ -138,7 +137,7 @@ function isEmptyRecord(record: LevelChoiceRecord): boolean {
 
 export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPayload {
   const {
-    member, nextLevel, newProfBonus, hpGain, newHitDiceCount,
+    member, nextLevel, hpGain, newHitDiceCount,
     postLevelupSpellSlots, needsSubclassChoice,
     isAddingNewClass, newClassProficiencyGrants, memberClass,
     chosenExistingEntry, existingClassOptions, picks, classResources,
@@ -149,7 +148,6 @@ export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPay
   } = input;
 
   const update: Record<string, unknown> = {
-    proficiency_bonus: newProfBonus,
     max_hp: member.max_hp + hpGain,
     // A first class sets max HP to the hit die's maximum, which can be below a classless character's 8.
     current_hp: Math.max(0, member.current_hp + hpGain),

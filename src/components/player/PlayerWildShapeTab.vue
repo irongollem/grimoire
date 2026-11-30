@@ -194,7 +194,7 @@ const { ruleset } = useRuleset();
 // A player cannot read the `monsters` table at all, so a beast the DM made (and
 // pinned or revealed for this druid) comes through the projection; a DM gets
 // their own rows. Neither branch filters by campaign scope.
-const { data: discoveries } = usePlayerDiscoveries();
+const { data: discoveries } = usePlayerDiscoveries(() => member.id);
 const { data: pinnedForms } = usePinnedForms();
 
 const memberId = computed(() => member.id);

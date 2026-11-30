@@ -77,6 +77,8 @@ export function useNpcReveal(npc: () => NpcListRow) {
     isMemberVisible: (memberId) => audienceIncludes(audience.value, memberId),
     toggleMember: (memberId) => {
       const party = partyIds();
+      // Same guard as `audienceRevealAdapter`: no narrowing a whole-party NPC before the party has loaded.
+      if (audience.value.audience === "party" && party.length === 0) return;
       const current = audienceMemberIds(audience.value, party);
       const adding = !current.includes(memberId);
       const next = audienceFromMembers(
