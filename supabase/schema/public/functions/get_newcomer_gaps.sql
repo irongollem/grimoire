@@ -28,8 +28,7 @@ begin
 
   return query
     select r.kind, r.id, r.label, r.parent_kind, r.parent_id
-      from private.newcomer_rows(v_campaign) r
-     where private.is_newcomer_gap(r.audience, r.audience_members, v_others, p_party_member_id)
+      from private.newcomer_rows(v_campaign, v_others, p_party_member_id) r
      order by r.kind, r.label, r.id;
 end;
 $$;

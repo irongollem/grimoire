@@ -131,8 +131,8 @@ begin
   end if;
 
   if 'pantheon' = any (v_book.chapters) then
-    -- Players read pantheons and deities as raw rows (DM notes on them live in entity_notes, which the book never
-    -- reads); the book also strips the secret blocks the raw read would show.
+    -- The book reads pantheons and deities through the same audience rule as every other chapter (DM notes on them
+    -- live in entity_notes, which the book never reads) and strips the secret blocks.
     select coalesce(jsonb_agg(jsonb_build_object(
              'id', p.id,
              'name', p.name,

@@ -95,7 +95,6 @@ begin
     languages = v_languages,
     saving_throw_proficiencies = v_saves,
     level_choices = level_choices - v_spent::text,
-    proficiency_bonus = case when v_spent - 1 >= 1 then 2 + (v_spent - 2) / 4 else 2 end,
     hit_dice_remaining = least(v_spent - 1, greatest(0, coalesce(hit_dice_remaining, v_spent) - 1)),
     -- Capped at 20, so a character whose rows drifted past it can still have a class removed.
     unspent_levels = least(20, unspent_levels + case when p_refund then 1 else 0 end)

@@ -71,7 +71,10 @@ begin
 
   return v_reveals || jsonb_build_object(
     'added', to_jsonb(array(select x from unnest(v_members) x except select y from unnest(v_before) y)),
-    'removed', to_jsonb(array(select y from unnest(v_before) y except select x from unnest(v_members) x)));
+    -- Only who loses read: a party audience shows every character of the campaign, so re-sharing a party handout to
+    -- the active party removes no one, however many fallen characters were in v_before.
+    'removed', case when v_after = 'party' then '[]'::jsonb
+                    else to_jsonb(array(select y from unnest(v_before) y except select x from unnest(v_members) x)) end);
 end;
 $$;
 

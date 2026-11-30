@@ -2,9 +2,9 @@
 -- Read-only: never edit, never apply. Change the schema with a migration, then regenerate.
 
 --
--- Name: inherit_party_truths(uuid); Type: FUNCTION; Schema: private; Owner: -
+-- Name: inherit_party_truths(uuid, uuid[]); Type: FUNCTION; Schema: private; Owner: -
 --
-CREATE FUNCTION private.inherit_party_truths(p_campaign_id uuid) RETURNS void
+CREATE FUNCTION private.inherit_party_truths(p_campaign_id uuid, p_joined uuid[]) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
@@ -15,7 +15,10 @@ begin
   if p_campaign_id is null or not exists (select 1 from public.campaigns c where c.id = p_campaign_id) then
     return;
   end if;
-  v_party := private.active_party(p_campaign_id);
+  -- Only the characters that just joined: everyone else already has these rows.
+  select coalesce(array_agg(m), '{}') into v_party
+    from unnest(private.active_party(p_campaign_id)) m
+   where m = any (p_joined);
   if cardinality(v_party) = 0 then
     return;
   end if;
@@ -26,6 +29,6 @@ end;
 $$;
 
 --
--- Name: FUNCTION inherit_party_truths(p_campaign_id uuid); Type: ACL; Schema: private; Owner: -
+-- Name: FUNCTION inherit_party_truths(p_campaign_id uuid, p_joined uuid[]); Type: ACL; Schema: private; Owner: -
 --
-REVOKE ALL ON FUNCTION private.inherit_party_truths(p_campaign_id uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION private.inherit_party_truths(p_campaign_id uuid, p_joined uuid[]) FROM PUBLIC;
