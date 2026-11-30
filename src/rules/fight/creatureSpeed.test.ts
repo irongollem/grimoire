@@ -149,11 +149,11 @@ describe("speedLine", () => {
   it("splits the walk from the other movements and names what moved them", () => {
     const winged = creatureSpeeds({ base: { walk: 30, fly: 60 }, creature: { conditions: [], features: [feature("Fast Movement", { kind: "speed", mode: "walk", op: "add", value: flat(10) })] }, ruleset: "2024" });
     expect(speedLine(winged)).toEqual({
-      walkFeet: 40, walk: "40 ft", others: "fly 60 ft", text: "40 ft, fly 60 ft", title: "Fast Movement", tip: "40 ft, fly 60 ft (Fast Movement)",
+      walkFeet: 40, walk: "40 ft", others: "fly 60 ft", text: "40 ft, fly 60 ft", tip: "40 ft, fly 60 ft (Fast Movement)",
     });
   });
   it("has no other movements and no title for a plain walker, and a dash for an unknown speed", () => {
-    expect(speedLine(creatureSpeeds({ base: { walk: 30 }, creature: { conditions: [] }, ruleset: "2024" }))).toMatchObject({ others: null, title: null, tip: "30 ft" });
+    expect(speedLine(creatureSpeeds({ base: { walk: 30 }, creature: { conditions: [] }, ruleset: "2024" }))).toMatchObject({ others: null, tip: "30 ft" });
     expect(speedLine(null)).toMatchObject({ walkFeet: null, walk: "\u2014", others: null });
   });
 });

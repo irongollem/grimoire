@@ -178,7 +178,7 @@
         <!-- Key stats grid -->
         <KeyStatGrid>
           <KeyStat label="AC" :value="displayAc" :title="acTitle" />
-          <KeyStat label="Speed" :value="displaySpeed.text" :title="displaySpeed.title ?? undefined" />
+          <KeyStat label="Speed" :value="displaySpeed.text" :title="displaySpeed.tip" />
           <KeyStat label="Perception" :value="passivePerception">
             <AwarenessRollButton
               v-if="awarenessOn"

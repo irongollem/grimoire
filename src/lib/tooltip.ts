@@ -53,10 +53,20 @@ function getTooltipText(el: HTMLElement): string {
 function promoteTitle(el: HTMLElement) {
   const title = el.getAttribute("title");
   if (!title) return;
-  el.dataset.tooltip = title;
+  label(el, title, labelIsOwn(el));
+}
+
+/** A label equal to the tooltip is one this engine set, so it follows the text. Any other is the author's own. */
+function labelIsOwn(el: HTMLElement): boolean {
+  return el.dataset.tooltip !== undefined && el.getAttribute("aria-label") === el.dataset.tooltip;
+}
+
+function label(el: HTMLElement, text: string, own: boolean) {
+  el.dataset.tooltip = text;
+  // Always remove `title` so the native tooltip stays silent.
   el.removeAttribute("title");
-  if (!el.hasAttribute("aria-label") && !el.hasAttribute("aria-labelledby")) {
-    el.setAttribute("aria-label", title);
+  if (own || (!el.hasAttribute("aria-label") && !el.hasAttribute("aria-labelledby"))) {
+    el.setAttribute("aria-label", text);
   }
 }
 
@@ -194,14 +204,15 @@ function onPointerCancel() {
 }
 
 // ── MutationObserver: promote any new `title` attributes ──────────────────────
-function promoteAllTitles(root: ParentNode) {
+const TITLED = "[title]:not(input):not(select):not(textarea)";
+
+function promoteAllTitles(root: HTMLElement) {
   // Skip form controls — `title` on input/select/textarea has accessibility
   // weight (some screen readers expose it as the accessible name) and the
   // browser's tooltip is generally fine for those. Easy to relax later.
-  const els = root.querySelectorAll<HTMLElement>(
-    "[title]:not(input):not(select):not(textarea)",
-  );
-  els.forEach(promoteTitle);
+  // `querySelectorAll` leaves out the root, which is itself the titled element when a list adds one.
+  if (root.matches(TITLED)) promoteTitle(root);
+  root.querySelectorAll<HTMLElement>(TITLED).forEach(promoteTitle);
 }
 
 function startMutationObserver() {
@@ -257,19 +268,13 @@ export function installTooltipEngine() {
 
 /** Public for the directive — set the tooltip text on an element directly. */
 export function setTooltipText(el: HTMLElement, text: string | undefined | null) {
+  const own = labelIsOwn(el);
   if (text === null || text === undefined || text === "") {
+    if (own) el.removeAttribute("aria-label");
     delete el.dataset.tooltip;
-    if (el.getAttribute("aria-label") === el.dataset.tooltip) {
-      el.removeAttribute("aria-label");
-    }
     return;
   }
-  el.dataset.tooltip = text;
-  if (!el.hasAttribute("aria-label") && !el.hasAttribute("aria-labelledby")) {
-    el.setAttribute("aria-label", text);
-  }
-  // Always remove `title` so the native tooltip stays silent.
-  el.removeAttribute("title");
+  label(el, text, own);
 }
 
 void HIDE_FADE_MS;

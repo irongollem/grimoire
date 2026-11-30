@@ -15,7 +15,7 @@
           <span v-if="member.temp_hp > 0" class="text-ink-info">+{{ member.temp_hp }}</span>
         </strong>
       </div>
-      <div class="detail-stat" :title="speed.title ?? undefined"><span>Speed</span><strong>{{ speed.text }}</strong></div>
+      <div class="detail-stat" :title="speed.tip"><span>Speed</span><strong>{{ speed.text }}</strong></div>
       <div class="detail-stat"><span>Prof</span><strong>+{{ profBonus }}</strong></div>
     </div>
     <CharacterDefenses :grants="defenseGrants" class="mt-2" />

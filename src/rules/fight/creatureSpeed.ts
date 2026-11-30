@@ -113,15 +113,13 @@ export interface SpeedLine {
   others: string | null;
   /** All of it, "40 ft, fly 60 ft". */
   text: string;
-  /** Why it is what it is ("Fast Movement, Plate"), or null when nothing moved it. */
-  title: string | null;
-  /** A tooltip for a tile that prints only the walk: all of it, then the reasons, "40 ft, fly 60 ft (Fast Movement)". */
+  /** A tooltip: all of it, then the reasons, "40 ft, fly 60 ft (Fast Movement)". Never empty, so a reason that ends leaves no old tooltip behind. */
   tip: string;
 }
 
 /** A speed as a screen prints it: the walk for a tile with room for one number, `others` for a line beneath it, `title` for the reasons. */
 export function speedLine(speeds: CreatureSpeeds | null): SpeedLine {
-  if (speeds === null) return { walkFeet: null, walk: "\u2014", others: null, text: "\u2014", title: null, tip: "\u2014" };
+  if (speeds === null) return { walkFeet: null, walk: "\u2014", others: null, text: "\u2014", tip: "\u2014" };
   const others = otherMovements(speeds.speeds);
   const why = speedReasonText(speeds.reasons);
   const text = speedText(speeds.speeds);
@@ -130,7 +128,6 @@ export function speedLine(speeds: CreatureSpeeds | null): SpeedLine {
     walk: speedText({ walk: speeds.speeds.walk }),
     others: others.length === 0 ? null : others.join(", "),
     text,
-    title: why === "" ? null : why,
     tip: why === "" ? text : `${text} (${why})`,
   };
 }

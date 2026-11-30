@@ -79,7 +79,7 @@ describe("useMemberVitals", () => {
     const aarakocra = character({ origin_grants: { species: { speed: { walk: 30, fly: 50 }, subrace: null }, background: null } } as Partial<PartyMember>);
     expect(vitals(aarakocra).speed.value).toMatchObject({ walkFeet: 30, others: "fly 50 ft", text: "30 ft, fly 50 ft" });
     creature.value = { conditions: [{ name: "Grappled" }] };
-    expect(vitals(aarakocra).speed.value).toMatchObject({ walkFeet: 0, text: "0 ft, fly 0 ft", title: "Grappled" });
+    expect(vitals(aarakocra).speed.value).toMatchObject({ walkFeet: 0, text: "0 ft, fly 0 ft", tip: "0 ft, fly 0 ft (Grappled)" });
   });
 
   // Bug: a shaped character kept its own species' fly speed and its sheet's walk next to the beast's.
