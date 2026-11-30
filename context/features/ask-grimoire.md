@@ -137,8 +137,10 @@ the scripted walk above, **Just tell you** starts the interview (`useAskIntervie
   free a day, then credits.
 - **Turn this into my canon** (the interview line under the header) sends that as one more interview turn, and the
   model answers with its `import_story` proposal (a `screen` generator), which it may also offer by itself. The
-  proposal's concept is the whole story, written up from the DM's notes by a model call of its own (`askStory.ts`): every
-  fact kept, no person, event or motive added, corrections told only as corrected, and atmosphere the DM did not give, as
+  proposal's concept is the whole story, written up from the DM's notes by two model calls of its own (`askStory.ts`): the
+  first lists what is true at the end of the notes, the second writes the story from that list and never sees the notes,
+  because a writer that saw a correction told it as a denial ("she has not died") in about one story of six, and more
+  effort only made that rarer. Every fact is kept, no person, event or motive is added, and there is atmosphere the DM did not give, as
   long as it contradicts neither the notes nor the canon (the maintainer, 30 Nov 2026: "I can just drop some details and
   let the ai make it a nice story to read back later"). It is not written in the `propose` call itself: there the model
   kept to the Familiar's plain voice and gave a summary, and sometimes ran on into blank space until the cap. It reads

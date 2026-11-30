@@ -391,20 +391,20 @@ describe("turning an interview into canon", () => {
   const card = (h: Harness) => h.events.find((e) => e.type === "propose");
 
   // Bug caught: the card carrying the model's one-line label, or a story written without the DM's notes or the canon it may not contradict.
-  it("puts the story, written by its own call from the notes and the canon, on the card, and meters both calls", async () => {
+  it("puts the story, written by its own calls from the notes and the canon, on the card, and meters all three", async () => {
     const h = harness();
     h.sessions.set(SESSION, { id: SESSION, user_id: DM, campaign_id: CAMPAIGN, kind: "ask", summary: null, summary_through_seq: 0 });
     h.turns.push({ session_id: SESSION, seq: 1, role: "user", blocks: [{ type: "text", text: "light went out" }] });
-    h.steps.push(proposeStory, say("Salt hangs over the dark tower.", 300));
+    h.steps.push(proposeStory, say("The light went out.", 100), say("Salt hangs over the dark tower.", 300));
     await ask(h, { body: { campaignId: CAMPAIGN, sessionId: SESSION, message: "Turn this into my canon.", mode: "interview" } });
     expect(card(h)).toMatchObject({ proposal: { generator: "import_story", concept: "Salt hangs over the dark tower." } });
-    const prompt = (h.requests[1].messages[0].blocks[0] as { text: string }).text;
-    expect(prompt).toContain("Truth: Salt keeps the dead quiet");
-    expect(prompt).toContain("DM: light went out");
-    expect(h.requests[1].tools).toEqual([]);
+    const prompt = (n: number) => (h.requests[n].messages[0].blocks[0] as { text: string }).text;
+    expect(prompt(1)).toContain("DM: light went out");
+    expect(prompt(2)).toContain("Truth: Salt keeps the dead quiet");
+    expect(h.requests.slice(1).map((r) => r.tools)).toEqual([[], []]);
     // The story is the card's, never streamed as the Familiar talking.
     expect(h.events.some((e) => e.type === "text")).toBe(false);
-    expect(h.pending).toMatchObject([{ credits: 0.4 }]);
+    expect(h.pending).toMatchObject([{ credits: 0.5 }]);
   });
 
   // Bug caught: the notes the rolling summary folded away missing from the story.
@@ -415,7 +415,7 @@ describe("turning an interview into canon", () => {
       { session_id: SESSION, seq: 1, role: "user", blocks: [{ type: "text", text: "old tam drownd" }] },
       { session_id: SESSION, seq: 2, role: "assistant", blocks: [{ type: "text", text: "Who saw it?" }] },
     );
-    h.steps.push(proposeStory, say("Old Tam drowns."));
+    h.steps.push(proposeStory, say("Old Tam drowned."), say("Old Tam drowns."));
     await ask(h, { body: { campaignId: CAMPAIGN, sessionId: SESSION, message: "Turn this into my canon.", mode: "interview" } });
     expect((h.requests[1].messages[0].blocks[0] as { text: string }).text).toContain("DM: old tam drownd");
   });
@@ -424,11 +424,11 @@ describe("turning an interview into canon", () => {
   it("makes no card from a story cut off half way, and does not write it twice", async () => {
     const h = harness();
     h.usage = { day: TODAY, free_used: 5 };
-    h.steps.push(proposeStory, { ...say("Salt hangs over the", 1000), stop: "max_tokens" }, call("c2", "propose", { generator: "import_story", concept: "again" }), say("Press it again.", 0));
+    h.steps.push(proposeStory, say("The light went out.", 0), { ...say("Salt hangs over the", 1000), stop: "max_tokens" }, call("c2", "propose", { generator: "import_story", concept: "again" }), say("Press it again.", 0));
     await press(h);
     expect(card(h)).toBeUndefined();
     expect(h.pending).toEqual([]);
-    expect(h.requests).toHaveLength(4);
+    expect(h.requests).toHaveLength(5);
     expect(h.ledger.filter((l) => l.kind === "charge")).toHaveLength(1);
   });
 

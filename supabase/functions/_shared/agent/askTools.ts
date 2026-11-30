@@ -260,7 +260,7 @@ export interface AskToolsInput {
   reads: ReadLog;
   emit(event: AskEvent): void;
   /** An interview's: the told story written up (`askStory.ts`), which becomes `import_story`'s concept. */
-  writeStory?(): Promise<{ story: string | null; usage: AgentUsage }>;
+  writeStory?(): Promise<{ story: string | null; usage: AgentUsage[] }>;
   /**
    * What the DM wrote in this conversation, this turn's message last. Their own words only, never a tool result or
    * a record: `ask_choice` reads it to refuse a question about a picture they already answered.
@@ -415,15 +415,10 @@ export function makeAskTools(input: AskToolsInput): AskTools {
     let concept = checked.proposal.concept;
     if (checked.proposal.generator === "import_story" && input.writeStory !== undefined) {
       if (storyFailed) return unwritten([]);
-      try {
-        const written = await input.writeStory();
-        usage = [written.usage];
-        if (written.story === null) return unwritten(usage);
-        concept = written.story;
-      } catch (error) {
-        console.error("ask-turn: writing the told story failed:", error);
-        return unwritten([]);
-      }
+      const written = await input.writeStory();
+      usage = written.usage;
+      if (written.story === null) return unwritten(usage);
+      concept = written.story;
     }
     proposal = { proposalId: input.newId(), ...checked.proposal, concept };
     emit({ type: "propose", proposal });
