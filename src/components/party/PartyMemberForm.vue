@@ -50,7 +50,7 @@
           v-if="activeTab === 'stats'"
           :form="abilitiesSlice"
           :ac-breakdown="acBreakdown"
-          :natural-seed="selectedSpecies?.natural_armor_ac ?? null"
+          :natural-seed="naturalSeed"
           :species-darkvision-feet="speciesDarkvisionFeet"
           :spell-slot-maxes="spellSlotMaxes"
           :skill-proficiencies="form.skill_proficiencies"
@@ -122,7 +122,8 @@ import PartyMemberAbilitiesTab from "./PartyMemberAbilitiesTab.vue";
 import PartyMemberProficienciesTab from "./PartyMemberProficienciesTab.vue";
 import PartyMemberPersonaTab from "./PartyMemberPersonaTab.vue";
 import CharacterAiPlay from "./CharacterAiPlay.vue";
-import { darkvisionFeet } from "@/rules/speciesStats";
+import { darkvisionFeet, naturalArmorBase } from "@/rules/speciesStats";
+import { useSpeciesGrants } from "@/composables/features/useSpeciesGrants";
 import { provideCharacterRuleset, useRuleset } from "@/composables/rules/useRuleset";
 import { useCampaignSpecies } from "@/composables/rules/useSpecies";
 import {
@@ -197,7 +198,11 @@ const allSpeciesMap = computed<Record<string, string>>(() =>
 );
 
 const selectedSpecies = computed(() => (allSpecies.value ?? []).find(s => s.id === form.species_id) ?? null);
-const speciesDarkvisionFeet = computed(() => (selectedSpecies.value ? darkvisionFeet(selectedSpecies.value, form.subrace) : 0));
+// The species the form has picked, not the saved one: the trait rows it grants carry the darkvision and the natural armour.
+const { features: speciesFeatures } = useSpeciesGrants(selectedSpecies, () => form.subrace);
+const formRuleset = computed(() => props.member.ruleset);
+const speciesDarkvisionFeet = computed(() => darkvisionFeet(speciesFeatures.value, formRuleset.value));
+const naturalSeed = computed(() => naturalArmorBase(speciesFeatures.value, formRuleset.value));
 const subraceOptions  = computed(() => selectedSpecies.value?.subraces?.map(sr => sr.name) ?? []);
 
 const selectedDisguiseSpecies = computed(() => (allSpecies.value ?? []).find(s => s.id === form.disguise_species_id) ?? null);

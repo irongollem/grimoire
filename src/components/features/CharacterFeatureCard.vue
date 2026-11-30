@@ -86,7 +86,7 @@ import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
 import FeatureUsesControl from "@/components/features/FeatureUsesControl.vue";
 import type { FeaturePick } from "@/components/features/featurePicks";
 import type { GrantedFeature, ResourcePool } from "@/rules/features/characterFeatures";
-import { poolLabel } from "@/rules/features/characterFeatures";
+import { isClassGrant, poolLabel } from "@/rules/features/characterFeatures";
 import { costsOf } from "@/rules/features/resolve";
 import type { Activation, FeatCategory, Recharge } from "@/rules/features/mechanics.types";
 import type { Remaining } from "@/rules/features/uses";
@@ -154,6 +154,7 @@ const levelText = computed(() => {
     if (grant.via === "origin") return "Origin feat";
     return grant.atLevel === null ? null : `Level ${grant.atLevel}`;
   }
+  if (!isClassGrant(grant)) return null;
   if (grant.levelsGained.length === 0) return null;
   return grant.levelsGained.length === 1
     ? `Level ${grant.levelsGained[0]}`
@@ -189,7 +190,7 @@ const usesView = computed(() => {
 });
 
 const isSpellcasting = computed(() => {
-  if (granted.grant.kind === "feat") return false;
+  if (!isClassGrant(granted.grant)) return false;
   const name = feature.value.name.toLowerCase();
   return name.includes("spellcasting") || name === "pact magic";
 });

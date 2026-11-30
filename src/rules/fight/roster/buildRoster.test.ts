@@ -363,7 +363,7 @@ describe("buildRunCombatants: every creature takes its size (#1125 decision 13)"
   });
 
   it("a party member whose subrace is Small takes a Medium species' square, not its size", () => {
-    const species = [{ id: "sp-halfling", size: "medium" as const, subraces: [{ name: "Lightfoot", description: "", traits: [], size: "small" as const }] }];
+    const species = [{ id: "sp-halfling", size: "medium" as const, subraces: [{ name: "Lightfoot", description: "", features: {}, size: "small" as const }] }];
     expect(withMember({ subrace: "Lightfoot" }, species)).toMatchObject({ size: "small", footprint: 1 });
   });
 

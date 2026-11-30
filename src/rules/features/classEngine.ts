@@ -1,5 +1,6 @@
 import type { EngineFeature, EngineSubject } from "../../systems/dnd5e/engine/subject.types.ts";
-import type { GrantedClassInput, GrantedFeature } from "./characterFeatures.ts";
+import type { SpeciesFeatureMap, SpeciesSubrace } from "../../types/species.types.ts";
+import { isClassGrant, type GrantedClassInput, type GrantedFeature, type GrantedSpeciesInput } from "./characterFeatures.ts";
 
 /**
  * The bridge from a character's class rows to the rule engine (#911 wave 2b). A class's special abilities (Jack of
@@ -45,17 +46,47 @@ export function classInputsFor(rows: readonly ClassRowRef[], defs: ClassDefiniti
   });
 }
 
+/** The part of a species that grants features: its name, its map and its subraces' maps. */
+export interface SpeciesFeatureSource {
+  name: string;
+  features: SpeciesFeatureMap | null;
+  subraces: readonly Pick<SpeciesSubrace, "name" | "features">[] | null;
+}
+
+/**
+ * The grantor input for a character's species and chosen subrace; null for no species. A subrace the species does not
+ * list (a name left over from a species the character changed) grants nothing.
+ */
+export function speciesInputOf(
+  species: SpeciesFeatureSource | null | undefined,
+  subraceName: string | null | undefined,
+): GrantedSpeciesInput | null {
+  if (!species) return null;
+  const subrace = subraceName ? species.subraces?.find((s) => s.name === subraceName) : undefined;
+  return {
+    speciesName: species.name,
+    subraceName: subrace ? subrace.name : null,
+    speciesMap: species.features,
+    subraceMap: subrace ? subrace.features ?? null : null,
+  };
+}
+
 /** What the engine reads of a list of granted features. */
 export function engineFeaturesOf(granted: readonly GrantedFeature[]): EngineFeature[] {
   return granted.map((g) => ({
     feature: { id: g.feature.id, name: g.feature.name },
-    ...(g.grant.kind === "feat" ? {} : { classLevel: g.grant.classLevel }),
+    ...(isClassGrant(g.grant) ? { classLevel: g.grant.classLevel } : {}),
     mechanics: g.mechanics,
   }));
 }
 
 /** A creature that holds only these features: enough for an effect that asks about nothing else (an unlock, a flat bonus). */
-export function subjectOf(features: readonly EngineFeature[], proficiencyBonus: number, level = 1): EngineSubject {
+export function subjectOf(
+  features: readonly EngineFeature[],
+  proficiencyBonus: number,
+  level = 1,
+  base: Partial<Pick<EngineSubject, "size" | "senses" | "speeds" | "abilityScores" | "armor" | "shield">> = {},
+): EngineSubject {
   return {
     level,
     proficiencyBonus,
@@ -68,6 +99,7 @@ export function subjectOf(features: readonly EngineFeature[], proficiencyBonus: 
     speeds: {},
     senses: {},
     size: "medium",
+    ...base,
   };
 }
 
@@ -100,6 +132,6 @@ export function wildShapeRowsOf(rows: readonly ClassRowLevels[], granted: readon
     class_name: row.class_name,
     subclass_name: row.subclass_name,
     levels: row.levels,
-    features: engineFeaturesOf(granted.filter((g) => g.grant.kind !== "feat" && g.grant.className === row.class_name)),
+    features: engineFeaturesOf(granted.filter((g) => isClassGrant(g.grant) && g.grant.className === row.class_name)),
   }));
 }

@@ -7,10 +7,18 @@ import type { RulesetKey } from "@/types/ruleset.types";
 
 const QUERY_KEY = "class_features";
 
+/**
+ * The kinds offered where features are picked freely. A species' trait and a background's feature are dedicated to
+ * what grants them (#1292 PR 7): they are read by id through the species or background that lists them, never offered
+ * to a class editor's picker or the Abilities list.
+ */
+const FREE_KINDS = ["feature", "feat"];
+
 async function fetchAll(ruleset: RulesetKey): Promise<ClassFeature[]> {
   const { data, error } = await supabase
     .from("class_features")
     .select("*")
+    .in("kind", FREE_KINDS)
     .or(`ruleset.is.null,ruleset.eq.${ruleset}`)
     .order("name", { ascending: true });
   if (error) throw error;
@@ -84,11 +92,21 @@ export function useAllFeats() {
   });
 }
 
-async function fetchByIds(ids: readonly string[]): Promise<ClassFeature[]> {
-  if (ids.length === 0) return [];
-  const { data, error } = await supabase.from("class_features").select("*").in("id", [...ids]);
-  if (error) throw error;
-  return data as ClassFeature[];
+/** Ids per request: a filter of every trait of every species in a list would outgrow a URL. */
+const IDS_PER_REQUEST = 100;
+
+/** Feature rows by id, in any order; an id with no readable row is absent. */
+export async function fetchFeaturesByIds(ids: readonly string[]): Promise<ClassFeature[]> {
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += IDS_PER_REQUEST) chunks.push(ids.slice(i, i + IDS_PER_REQUEST));
+  const pages = await Promise.all(
+    chunks.map(async (chunk) => {
+      const { data, error } = await supabase.from("class_features").select("*").in("id", chunk);
+      if (error) throw error;
+      return data as ClassFeature[];
+    }),
+  );
+  return pages.flat();
 }
 
 /**
@@ -101,7 +119,7 @@ async function fetchByIds(ids: readonly string[]): Promise<ClassFeature[]> {
 export function useFeaturesByIds(ids: Ref<readonly string[]>) {
   return useQuery({
     queryKey: computed(() => [QUERY_KEY, "by-ids", [...ids.value].sort()] as const),
-    queryFn: ({ queryKey: [, , wanted] }) => fetchByIds(wanted),
+    queryFn: ({ queryKey: [, , wanted] }) => fetchFeaturesByIds(wanted),
     enabled: () => ids.value.length > 0,
     staleTime: Infinity,
   });

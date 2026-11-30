@@ -2,7 +2,9 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { computed, type MaybeRefOrGetter, toValue, type Ref } from "vue";
 import { supabase, getCurrentUser } from "@/lib/supabase";
 import { deleteUnreferencedByPublicUrl } from "@/lib/storage";
-import type { Species, SpeciesInsert, SpeciesUpdate } from "@/types/species.types";
+import type { Species, SpeciesInsert, SpeciesSubrace, SpeciesSubraceDraft, SpeciesTraitDraft, SpeciesUpdate } from "@/types/species.types";
+import { featureMapOf, speciesTraitIds, traitIdsOf, traitRowsOf } from "@/rules/speciesTraits";
+import { fetchFeaturesByIds } from "@/composables/rules/useFeatures";
 import { useLibrarySourceSlugs } from "@/composables/library/useEnabledSources";
 import { isUuid } from "@/lib/library/contentIdentity";
 import { indexById, splitSpeciesIds } from "@/lib/library/speciesLookup";
@@ -13,6 +15,14 @@ import { allowedSpecies } from "@/lib/campaignContentGating";
 import type { RulesetKey } from "@/types/ruleset.types";
 
 const QUERY_KEY = "species";
+
+/** A species write changes the species, the rows its traits are, and every read of either by id. */
+function invalidateSpecies(queryClient: ReturnType<typeof useQueryClient>, id?: string) {
+  queryClient.invalidateQueries({ queryKey: [QUERY_KEY] });
+  if (id) queryClient.invalidateQueries({ queryKey: [QUERY_KEY, id] });
+  queryClient.invalidateQueries({ queryKey: ["species-by-ids"] });
+  queryClient.invalidateQueries({ queryKey: ["class_features"] });
+}
 const LIBRARY_QUERY_KEY = "library-species";
 
 async function fetchAllSpecies(ruleset: RulesetKey): Promise<Species[]> {
@@ -31,11 +41,102 @@ async function fetchSpecies(id: string): Promise<Species> {
   return data as Species;
 }
 
+/** Who the trait rows of a species belong to: the species' own owner, campaign, edition and book. */
+interface TraitScope {
+  userId: string;
+  campaignId: string | null;
+  ruleset: string | null;
+  source: string | null;
+  aiProvenance: unknown;
+}
+
+/**
+ * Saves a species' trait drafts as feature rows and returns their ids in order. A draft whose id the species already
+ * lists (`ownIds`) is updated in place; any other is a new row, so a draft taken from a library species (whose rows
+ * are nobody's to edit) becomes the writer's own copy. Rows the species listed and no draft keeps are deleted.
+ */
+async function saveTraitRows(
+  groups: readonly (readonly SpeciesTraitDraft[])[],
+  scope: TraitScope,
+  ownIds: ReadonlySet<string>,
+): Promise<string[][]> {
+  const kept = new Set<string>();
+  const result: string[][] = [];
+  for (const drafts of groups) {
+    const ids: string[] = [];
+    for (const draft of drafts) {
+      if (draft.id && ownIds.has(draft.id)) {
+        const { error } = await supabase
+          .from("class_features")
+          .update({ name: draft.name, description: draft.description, mechanics: draft.mechanics })
+          .eq("id", draft.id);
+        if (error) throw error;
+        kept.add(draft.id);
+        ids.push(draft.id);
+        continue;
+      }
+      const { data, error } = await supabase
+        .from("class_features")
+        .insert({
+          user_id: scope.userId,
+          campaign_id: scope.campaignId,
+          name: draft.name,
+          description: draft.description,
+          kind: "species_trait",
+          ruleset: scope.ruleset,
+          source: scope.source,
+          mechanics: draft.mechanics,
+          ai_provenance: scope.aiProvenance ?? null,
+        })
+        .select("id")
+        .single();
+      if (error) throw error;
+      ids.push(data.id as string);
+    }
+    result.push(ids);
+  }
+  const dropped = [...ownIds].filter((id) => !kept.has(id));
+  if (dropped.length > 0) {
+    const { error } = await supabase.from("class_features").delete().in("id", dropped);
+    if (error) throw error;
+  }
+  return result;
+}
+
+/** The species' own drafts, then each subrace's, saved; the `features` maps they come to. */
+async function saveSpeciesTraits(
+  traits: readonly SpeciesTraitDraft[],
+  subraces: readonly SpeciesSubraceDraft[] | null | undefined,
+  scope: TraitScope,
+  ownIds: ReadonlySet<string>,
+): Promise<{ features: Species["features"]; subraces: SpeciesSubrace[] | null }> {
+  const [own, ...perSubrace] = await saveTraitRows([traits, ...(subraces ?? []).map((sub) => sub.traits)], scope, ownIds);
+  return {
+    features: featureMapOf(own),
+    subraces: subraces
+      ? subraces.map(({ traits: _drafts, ...sub }, i) => ({ ...sub, features: featureMapOf(perSubrace[i]) }))
+      : null,
+  };
+}
+
 async function createSpecies(species: SpeciesInsert): Promise<Species> {
   const user = getCurrentUser();
+  const { traits, subraces, ...columns } = species;
+  const saved = await saveSpeciesTraits(
+    traits,
+    subraces,
+    {
+      userId: user!.id,
+      campaignId: columns.campaign_id ?? null,
+      ruleset: columns.ruleset ?? null,
+      source: columns.source ?? null,
+      aiProvenance: columns.ai_provenance,
+    },
+    new Set(),
+  );
   const { data, error } = await supabase
     .from("species")
-    .insert({ ...species, user_id: user!.id })
+    .insert({ ...columns, features: saved.features, subraces: saved.subraces, user_id: user!.id })
     .select()
     .single();
   if (error) throw error;
@@ -43,9 +144,34 @@ async function createSpecies(species: SpeciesInsert): Promise<Species> {
 }
 
 async function updateSpecies(id: string, update: SpeciesUpdate): Promise<Species> {
+  const { traits, subraces, ...columns } = update;
+  if (subraces !== undefined && traits === undefined) {
+    throw new Error("A species' subraces are written with its traits: their trait rows are saved together");
+  }
+  let features: { features: Species["features"]; subraces: SpeciesSubrace[] | null } | null = null;
+  if (traits !== undefined) {
+    const before = await fetchSpecies(id);
+    // Without subraces in the update, only the species' own rows are the draft's to keep or drop.
+    const ownIds = subraces === undefined ? traitIdsOf(before.features) : speciesTraitIds(before);
+    features = await saveSpeciesTraits(
+      traits,
+      subraces === undefined ? [] : subraces,
+      {
+        userId: before.user_id,
+        campaignId: before.campaign_id,
+        ruleset: before.ruleset ?? null,
+        source: columns.source === undefined ? before.source : columns.source,
+        aiProvenance: before.ai_provenance,
+      },
+      new Set(ownIds),
+    );
+  }
   const { data, error } = await supabase
     .from("species")
-    .update(update)
+    .update({
+      ...columns,
+      ...(features ? { features: features.features, ...(subraces === undefined ? {} : { subraces: features.subraces }) } : {}),
+    })
     .eq("id", id)
     .select()
     .single();
@@ -172,7 +298,12 @@ export function useSpeciesByIds(ids: MaybeRefOrGetter<readonly (string | null | 
     staleTime: Infinity,
   });
   const data = computed(() => indexById(query.data.value ?? []));
-  return { data, isLoading: query.isLoading };
+  const wanted = () => split.value.libraryIds.length + split.value.customIds.length > 0;
+  /** Resolves once the species rows have loaded; at once when there are none to load. */
+  async function settled(): Promise<void> {
+    if (wanted() && query.data.value === undefined) await query.suspense();
+  }
+  return { data, isLoading: query.isLoading, settled };
 }
 
 /**
@@ -224,7 +355,7 @@ export function useCreateSpecies() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: createSpecies,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [QUERY_KEY] }),
+    onSuccess: () => invalidateSpecies(queryClient),
   });
 }
 
@@ -233,10 +364,7 @@ export function useUpdateSpecies() {
   return useMutation({
     mutationFn: ({ id, update }: { id: string; update: SpeciesUpdate }) =>
       updateSpecies(id, update),
-    onSuccess: (_data, { id }) => {
-      queryClient.invalidateQueries({ queryKey: [QUERY_KEY] });
-      queryClient.invalidateQueries({ queryKey: [QUERY_KEY, id] });
-    },
+    onSuccess: (_data, { id }) => invalidateSpecies(queryClient, id),
   });
 }
 
@@ -244,7 +372,7 @@ export function useDeleteSpecies() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: deleteSpecies,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [QUERY_KEY] }),
+    onSuccess: () => invalidateSpecies(queryClient),
   });
 }
 
@@ -259,11 +387,15 @@ export function useCloneLibrarySpecies() {
     mutationFn: async (librarySpecies: Species): Promise<Species> => {
       const {
         name, description, size, avg_height, avg_weight, speed,
-        ability_score_increases, traits, languages, tags, source, subraces,
-        image_url, focal_point, is_shapeshifter, natural_armor_ac, granted_spells,
+        ability_score_increases, languages, tags, source, subraces,
+        image_url, focal_point, is_shapeshifter, granted_spells,
         ruleset, conceptual_key, source_document_key, source_record_key,
         source_revision, source_license, provenance,
       } = librarySpecies;
+      // The library's trait rows are nobody's to edit, so the clone gets rows of its own, copied.
+      const rows = new Map((await fetchFeaturesByIds(speciesTraitIds(librarySpecies))).map((row) => [row.id, row]));
+      const draftsOf = (map: Species["features"] | null | undefined): SpeciesTraitDraft[] =>
+        traitRowsOf(map, rows).map((row) => ({ name: row.name, description: row.description ?? "", mechanics: row.mechanics }));
       return createSpecies({
         name,
         description,
@@ -272,15 +404,14 @@ export function useCloneLibrarySpecies() {
         avg_weight,
         speed,
         ability_score_increases,
-        traits,
+        traits: draftsOf(librarySpecies.features),
         languages,
         tags,
         source,
-        subraces,
+        subraces: subraces?.map(({ features, ...sub }) => ({ ...sub, traits: draftsOf(features) })) ?? null,
         image_url,
         focal_point,
         is_shapeshifter,
-        natural_armor_ac,
         granted_spells,
         ruleset,
         conceptual_key,
@@ -291,6 +422,6 @@ export function useCloneLibrarySpecies() {
         provenance,
       });
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [QUERY_KEY] }),
+    onSuccess: () => invalidateSpecies(queryClient),
   });
 }

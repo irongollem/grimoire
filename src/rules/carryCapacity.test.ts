@@ -1,34 +1,52 @@
 import { describe, expect, it } from "vitest";
-import { carriesAsLarger, carryCapacity, carrySizeFactor, carryTrait, traitTextCarriesAsLarger } from "./carryCapacity.ts";
-import type { Species, SpeciesSize, SpeciesTrait } from "../types/species.types.ts";
+import { carryCapacity, carrySize, carrySizeFactor, carryTraitName } from "./carryCapacity.ts";
+import { engineFeaturesOf } from "./features/classEngine.ts";
+import { grantedFeatures } from "./features/characterFeatures.ts";
+import type { ClassFeature } from "../types/feature.types.ts";
+import type { PassiveEffect } from "../systems/dnd5e/engine/effects.types.ts";
+import type { SpeciesSize } from "../types/species.types.ts";
 
-const flagged: SpeciesTrait = { name: "Giant's Heft", description: "", carries_as_larger: true };
-const plain: SpeciesTrait = { name: "Darkvision", description: "" };
-
-function species(over: Partial<Pick<Species, "size" | "traits" | "subraces">> = {}) {
-  return { size: "medium" as SpeciesSize | null, traits: [plain], subraces: null, ...over };
+/** A species trait row carrying these effects; its name says nothing about what it does. */
+function trait(id: string, name: string, passive: PassiveEffect[]): ClassFeature {
+  return { id, name, kind: "species_trait", mechanics: { passive } } as unknown as ClassFeature;
 }
-const sub = (name: string, traits: SpeciesTrait[], size?: SpeciesSize) => ({ name, description: "", traits, speed: null, size });
 
-const cap = (s: ReturnType<typeof species> | null, subrace: string | null = null, str = 10) =>
-  carryCapacity(str, carrySizeFactor(s, subrace), null);
+const heft = trait("t-heft", "Giant's Heft", [{ kind: "size", purpose: "carry", steps: 1 }]);
+const plain = trait("t-eyes", "Keen Eyes", [{ kind: "sense", sense: "darkvision", feet: 60 }]);
 
-describe("carry capacity follows the trait and the size", () => {
-  it("doubles for a flagged trait whatever the species is called (the reported bug: 150 lb instead of 300)", () => {
-    expect(cap(species({ traits: [plain, flagged] }))).toBe(300);
+/** What the engine reads of a species that lists these trait rows. */
+function featuresOf(rows: ClassFeature[]) {
+  return engineFeaturesOf(
+    grantedFeatures({
+      classes: [],
+      species: { speciesName: "Test", subraceName: null, speciesMap: { "1": rows.map((r) => r.id) }, subraceMap: null },
+      featuresById: new Map(rows.map((r) => [r.id, r])),
+      classChoices: {},
+      levelChoices: {},
+      characterLevel: 1,
+    }),
+  );
+}
+
+const cap = (size: SpeciesSize | null, rows: ClassFeature[], str = 10) =>
+  carryCapacity(str, carrySizeFactor(size, featuresOf(rows), "2014"), null);
+
+describe("carry capacity follows the trait's effect and the size", () => {
+  // Bug caught: capacity read off a trait's name or a flag, so a homebrew species with its own Powerful Build, or the
+  // library's "Giant's Heft", carried 150 lb instead of 300 (#1288).
+  it("doubles for a trait whose effect raises the carry size, whatever the trait is called", () => {
+    expect(cap("medium", [plain, heft])).toBe(300);
+    expect(cap("medium", [trait("t-x", "Powerful Build", [])])).toBe(150);
   });
 
-  it("does not double a species named Goliath or Half-Orc that has no flagged trait (the name match is gone)", () => {
-    // The factor takes no name at all; a named species with the trait absent is just a Medium one.
-    expect(cap({ ...species(), name: "Goliath" } as ReturnType<typeof species>)).toBe(150);
-    expect(cap({ ...species(), name: "Half-Orc" } as ReturnType<typeof species>)).toBe(150);
+  // The #1288 report: the library's Loxodon calls it "Heavy Frame", so no list of names could be right.
+  it("doubles a Loxodon's capacity through its Heavy Frame trait, found by its effect", () => {
+    expect(cap("medium", [trait("t-frame", "Heavy Frame", [{ kind: "size", purpose: "carry", steps: 1 }])])).toBe(300);
   });
 
-  it("counts a flagged trait on the member's subrace, not on another subrace or on none", () => {
-    const s = species({ subraces: [sub("Stout", [flagged]), sub("Slim", [plain])] });
-    expect(cap(s, "Stout")).toBe(300);
-    expect(cap(s, "Slim")).toBe(150);
-    expect(cap(s, null)).toBe(150);
+  // Bug caught: matching the species' own name ("Goliath", "Half-Orc") instead of its traits' effects.
+  it("does not double a species that has no such effect, whatever the species is called", () => {
+    expect(cap("medium", [plain])).toBe(150);
   });
 
   it.each([
@@ -41,22 +59,23 @@ describe("carry capacity follows the trait and the size", () => {
     ["tiny", false, 75],
     ["tiny", true, 150],
   ] as const)("a %s creature, as larger %s, carries %d at STR 10", (size, flag, expected) => {
-    expect(cap(species({ size, traits: flag ? [flagged] : [plain] }))).toBe(expected);
+    expect(cap(size, flag ? [heft] : [plain])).toBe(expected);
   });
 
-  it("treats an unknown size and no species as Medium", () => {
-    expect(cap(species({ size: null }))).toBe(150);
-    expect(cap(species({ size: null, traits: [flagged] }))).toBe(300);
-    expect(cap(null)).toBe(150);
+  it("treats an unknown size as Medium", () => {
+    expect(cap(null, [plain])).toBe(150);
+    expect(cap(null, [heft])).toBe(300);
   });
 
-  it("lets a subrace's size replace the species' size", () => {
-    expect(cap(species({ size: null, subraces: [sub("Big", [], "large")] }), "Big")).toBe(300);
+  it("takes the largest raise, not the sum, when two traits both raise it", () => {
+    const other = trait("t-other", "Broad Frame", [{ kind: "size", purpose: "carry", steps: 1 }]);
+    expect(cap("medium", [heft, other])).toBe(300);
   });
 
-  it("only a literal true counts", () => {
-    expect(carriesAsLarger(species({ traits: [{ ...flagged, carries_as_larger: false }] }), null)).toBe(false);
-    expect(carryTrait(species({ traits: [plain, flagged] }), null)?.name).toBe("Giant's Heft");
+  it("names the feature that raised the size, for the line that explains the capacity", () => {
+    expect(carryTraitName("medium", featuresOf([plain, heft]), "2014")).toBe("Giant's Heft");
+    expect(carryTraitName("medium", featuresOf([plain]), "2014")).toBeNull();
+    expect(carrySize("large", featuresOf([heft]), "2014").value).toBe("huge");
   });
 });
 
@@ -71,20 +90,5 @@ describe("carry override applies on the factored base", () => {
     ["   ", 300],
   ])("override %j on a base of 300", (override, expected) => {
     expect(carryCapacity(10, factor, override)).toBe(expected);
-  });
-});
-
-describe("traitTextCarriesAsLarger", () => {
-  // Bug caught: an Open5e refresh rebuilt a species' traits from text and the carrying flag went with the old row,
-  // so the species fell back to 150 lb at STR 10 (#1288).
-  it("reads the flag from the words of a trait under any name", () => {
-    expect(traitTextCarriesAsLarger("Giant's Heft", "You count as one size larger when determining your carrying capacity and the weight you can push, drag, or lift.")).toBe(true);
-    expect(traitTextCarriesAsLarger("Powerful Build", "")).toBe(true);
-  });
-
-  // Bug caught: a trait that only makes the creature larger, or only mentions carrying, doubling its capacity.
-  it("needs both phrases, so a size trait or a carrying trait alone is not flagged", () => {
-    expect(traitTextCarriesAsLarger("Enlarge", "You become one size larger and carry what you hold.")).toBe(false);
-    expect(traitTextCarriesAsLarger("Grasping Snout", "Your trunk can carry an object of up to 10 pounds.")).toBe(false);
   });
 });

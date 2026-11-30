@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ClassFeature } from "@/types/feature.types";
-import { grantedFeatures } from "./characterFeatures";
-import { classInputsFor, engineFeaturesOf, wildShapeRowsOf } from "./classEngine";
+import { featureIdsNeeded, grantedFeatures } from "./characterFeatures";
+import { classInputsFor, engineFeaturesOf, speciesInputOf, wildShapeRowsOf, type SpeciesFeatureSource } from "./classEngine";
 import { JACK_OF_ALL_TRADES_EFFECT } from "./catalogue/passives";
 import { jackOfAllTrades, skillCheckBonus, type SkillCheckSource } from "@/rules/skillCheck";
 import { druidProfile } from "@/rules/wildshape";
@@ -69,5 +69,62 @@ describe("Wild Shape is an effect on a feature row", () => {
     ];
     const granted = grants("Grovewarden", 2, WILD, 2).granted;
     expect(druidProfile(wildShapeRowsOf(rows, granted), "2014")).toMatchObject({ isDruid: true, druidLevel: 2 });
+  });
+});
+
+
+describe("a species' and a subrace's trait rows are granted beside the classes' features (#911 wave 3a)", () => {
+  const trait = (id: string, name: string, passive: unknown[]): ClassFeature =>
+    ({ id, name, kind: "species_trait", mechanics: { passive } }) as unknown as ClassFeature;
+  const heft = trait("heft", "Giant's Heft", [{ kind: "size", purpose: "carry", steps: 1 }]);
+  const eyes = trait("eyes", "Superior Darkvision", [{ kind: "sense", sense: "darkvision", feet: 120 }]);
+  const rows = new Map([heft, eyes].map((f) => [f.id, f]));
+  const species: SpeciesFeatureSource = {
+    name: "Stoutfolk",
+    features: { "1": ["heft"] },
+    subraces: [
+      { name: "Deep", features: { "1": ["eyes"] } },
+      { name: "Hill", features: {} },
+    ],
+  };
+  const grant = (subrace: string | null, characterLevel = 0) =>
+    grantedFeatures({
+      classes: [],
+      species: speciesInputOf(species, subrace),
+      featuresById: rows,
+      classChoices: {},
+      levelChoices: {},
+      characterLevel,
+    });
+
+  // Bug caught: species grants read only for a character with a class level, so a character at creation (no class yet)
+  // had no species traits until its first level.
+  it("grants a species' level-1 trait to a character with no class levels yet", () => {
+    expect(grant(null).map((g) => g.feature.id)).toEqual(["heft"]);
+  });
+
+  // Bug caught: every subrace's traits granted at once, so a Hill character saw the Deep subrace's darkvision.
+  it("grants only the chosen subrace's traits, and none for a subrace the species does not list", () => {
+    expect(grant("Deep").map((g) => g.feature.id)).toEqual(["heft", "eyes"]);
+    expect(grant("Hill").map((g) => g.feature.id)).toEqual(["heft"]);
+    expect(grant("Gone").map((g) => g.feature.id)).toEqual(["heft"]);
+  });
+
+  it("marks each as the species' or the subrace's, so a class reading does not mistake it for a class feature", () => {
+    expect(grant("Deep").map((g) => g.grant.kind)).toEqual(["species", "subrace"]);
+    const wildRows = wildShapeRowsOf([{ class_name: "Druid", subclass_name: null, levels: 2 }], grant("Deep"));
+    expect(wildRows[0]!.features).toEqual([]);
+  });
+
+  it("gives the engine the effects the rows carry, with no class level", () => {
+    const engine = engineFeaturesOf(grant("Deep"));
+    expect(engine.map((f) => f.classLevel)).toEqual([undefined, undefined]);
+    expect(engine[1]!.mechanics.passive).toEqual([{ kind: "sense", sense: "darkvision", feet: 120 }]);
+  });
+
+  it("asks for the rows the chosen species and subrace list, no more", () => {
+    expect(featureIdsNeeded([], {}, speciesInputOf(species, "Deep")).sort()).toEqual(["eyes", "heft"]);
+    expect(featureIdsNeeded([], {}, speciesInputOf(species, null))).toEqual(["heft"]);
+    expect(featureIdsNeeded([], {}, speciesInputOf(null, "Deep"))).toEqual([]);
   });
 });

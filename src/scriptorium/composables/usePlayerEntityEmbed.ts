@@ -29,6 +29,7 @@ import { usePlayerVisibleFactions } from "@/composables/factions/useFactions";
 import { useSpecies } from "@/composables/rules/useSpecies";
 import { useCustomSubclass } from "@/composables/rules/useCustomSubclasses";
 import { useFeaturesByIds } from "@/composables/rules/useFeatures";
+import { speciesTraitIds } from "@/rules/speciesTraits";
 import { fetchResolvedSpell, resolvedSpellKey } from "@/composables/spells/useSpells";
 import { isUuid } from "@/lib/library/contentIdentity";
 import { usePlayerCanon } from "@/composables/canon/usePlayerCanon";
@@ -161,9 +162,16 @@ function useFactionEmbed(id: string): Source {
 function useSpeciesEmbed(id: string): Source {
   const speciesId = ref(id);
   const { data, isLoading } = useSpecies(speciesId);
+  const traitIds = computed(() => (data.value ? speciesTraitIds(data.value) : []));
+  const { data: traits, isLoading: traitsLoading } = useFeaturesByIds(traitIds);
   return {
-    html: computed(() => (data.value ? playerSpeciesHtml(data.value) : null)),
-    isLoading: computed(() => isLoading.value),
+    html: computed(() => {
+      if (!data.value) return null;
+      // Never a species without its traits: wait for them rather than print a stub.
+      const rows = traitIds.value.length > 0 ? traits.value : [];
+      return rows ? playerSpeciesHtml(data.value, new Map(rows.map((row) => [row.id, row]))) : null;
+    }),
+    isLoading: computed(() => isLoading.value || (traitIds.value.length > 0 && traitsLoading.value)),
   };
 }
 

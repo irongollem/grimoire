@@ -1,3 +1,4 @@
+import { withStatedSenses } from "@/lib/library/traitSenses";
 import { toTiptapJson } from "@/lib/tiptap/markdownToTiptap";
 import type { AiProvenance } from "@/ai/provenance";
 import { DEFAULT_WALK_SPEED, speciesHasWalkSpeed } from "@/rules/speciesStats";
@@ -6,8 +7,8 @@ import type {
   SpeciesInsert,
   SpeciesSize,
   SpeciesSpeed,
-  SpeciesSubrace,
-  SpeciesTrait,
+  SpeciesSubraceDraft,
+  SpeciesTraitDraft,
 } from "@/types/species.types";
 
 /** What `generate-entity-text` returns for the `species` generator (untrusted). */
@@ -117,15 +118,16 @@ export function sanitizeAbilityIncreases(raw: unknown): Record<string, number | 
   return { description: [...numeric, rider].join(", ") };
 }
 
-function sanitizeTraits(raw: unknown, max: number): SpeciesTrait[] {
+/** The model's traits as trait drafts (the species writer saves each as a feature row): words only, no rules of their own. */
+function sanitizeTraits(raw: unknown, max: number): SpeciesTraitDraft[] {
   if (!Array.isArray(raw)) return [];
-  const out: SpeciesTrait[] = [];
+  const out: SpeciesTraitDraft[] = [];
   for (const item of raw) {
     if (!isRecord(item)) continue;
     const name = text(item.name);
     const description = text(item.description);
     if (!name || !description) continue;
-    out.push({ name, description: toTiptapJson(description) });
+    out.push({ name, description: toTiptapJson(description), mechanics: withStatedSenses({}, description) });
     if (out.length >= max) break;
   }
   return out;
@@ -135,15 +137,15 @@ function sanitizeSize(raw: unknown): SpeciesSize | null {
   return SPECIES_SIZES.find((s) => s === text(raw).toLowerCase()) ?? null;
 }
 
-function sanitizeSubraces(raw: unknown): SpeciesSubrace[] | null {
+function sanitizeSubraces(raw: unknown): SpeciesSubraceDraft[] | null {
   if (!Array.isArray(raw)) return null;
-  const out: SpeciesSubrace[] = [];
+  const out: SpeciesSubraceDraft[] = [];
   for (const item of raw) {
     if (!isRecord(item)) continue;
     const name = text(item.name);
     if (!name) continue;
     const description = text(item.description);
-    const subrace: SpeciesSubrace = {
+    const subrace: SpeciesSubraceDraft = {
       name,
       description: description ? toTiptapJson(description) : "",
       traits: sanitizeTraits(item.traits, 6),
@@ -189,6 +191,16 @@ export function speciesInsertFromAi(ai: SpeciesAiResult, ctx: SpeciesDraftContex
     ? sanitizedSpeed
     : { ...sanitizedSpeed, walk: DEFAULT_WALK_SPEED };
 
+  // A natural armour base the model states becomes a trait that carries it as an `ac_base` effect, where the engine reads it.
+  const traits = sanitizeTraits(ai.traits, MAX_TRAITS);
+  if (ac !== null && ac >= 10 && ac <= 20) {
+    traits.push({
+      name: "Natural Armor",
+      description: toTiptapJson(`When you are not wearing armor, your base Armor Class is ${ac}.`),
+      mechanics: { passive: [{ kind: "ac_base", label: "Natural Armor", base: ac, add: [], allows_shield: true }] },
+    });
+  }
+
   return {
     name: text(ai.name),
     description: description ? toTiptapJson(description) : null,
@@ -197,10 +209,7 @@ export function speciesInsertFromAi(ai: SpeciesAiResult, ctx: SpeciesDraftContex
     avg_weight: textOrNull(ai.avg_weight),
     speed,
     ability_score_increases: is2024 ? null : sanitizeAbilityIncreases(ai.ability_score_increases),
-    traits: (() => {
-      const traits = sanitizeTraits(ai.traits, MAX_TRAITS);
-      return traits.length ? traits : null;
-    })(),
+    traits,
     languages: stringList(ai.languages, MAX_LANGUAGES),
     tags: stringList(ai.tags, MAX_TAGS).map((t) => t.toLowerCase()),
     source: "Grimoire:AI",
@@ -208,7 +217,6 @@ export function speciesInsertFromAi(ai: SpeciesAiResult, ctx: SpeciesDraftContex
     image_url: ctx.imageUrl ?? null,
     focal_point: null,
     is_shapeshifter: ai.is_shapeshifter === true,
-    natural_armor_ac: ac !== null && ac >= 10 && ac <= 20 ? ac : null,
     granted_spells: [],
     ruleset: ctx.ruleset,
     campaign_id: ctx.campaignId,

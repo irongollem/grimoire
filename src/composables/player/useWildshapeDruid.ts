@@ -20,7 +20,7 @@ export function useWildshapeDruid(
   const { classRows, granted } = useMemberGrants(() => {
     const m = member();
     const id = memberId.value;
-    return m && id ? { id, class_choices: m.class_choices, level_choices: m.level_choices } : null;
+    return m && id ? { id, class_choices: m.class_choices, level_choices: m.level_choices, species_id: m.species_id, subrace: m.subrace } : null;
   });
   // Until the rows and what they grant have loaded nobody is a druid (a tab appears the moment they land).
   const wildRows = computed(() => wildShapeRowsOf(classRows.value ?? [], granted.value ?? []));

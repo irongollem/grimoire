@@ -119,6 +119,16 @@ describe("optionsFor", () => {
     expect(names).toEqual(["Defense", "Dueling", "Great Weapon Fighting", "Protection"]);
   });
 
+  // Bug caught: a species' trait offered where a feat is picked (a "dedicated" row treated as free), so a player could take
+  // Powerful Build at level 4. The kind is the marker; a dedicated row is never a feat option, whatever it is called.
+  it("never offers a species trait or a background feature as a feat, even one that looks like a feat", () => {
+    const trait = feat("t", "Tough", { kind: "species_trait" as never, feat_category: null });
+    const background = feat("b", "Alert", { kind: "background_feature" as never, feat_category: "origin" });
+    const real = feat("f", "Lucky");
+    const offered = optionsFor({ kind: "feat", categories: null }, ctx({ feats: [trait, background, real] })).map((o) => o.value);
+    expect(offered).toEqual(["f"]);
+  });
+
   it("Grappler 2024 is unavailable at Str 12 Dex 12 with the book's wording", () => {
     const grappler = feat("g", "Grappler", { prerequisites: { abilities: { any_of: { str: 13, dex: 13 } } } });
     const [o] = optionsFor({ kind: "feat", categories: ["general"] }, ctx({ feats: [grappler] }));

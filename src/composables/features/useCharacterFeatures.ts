@@ -13,7 +13,8 @@ import {
   resourcePools,
   type GrantedClassInput,
 } from "@/rules/features/characterFeatures";
-import { classInputsFor } from "@/rules/features/classEngine";
+import { classInputsFor, speciesInputOf } from "@/rules/features/classEngine";
+import { useSpeciesByIds } from "@/composables/rules/useSpecies";
 import type { AttackShape } from "@/rules/features/resolve";
 import { computeSpellcastingByClass } from "@/rules/spellcastingByClass";
 import type { PartyMember } from "@/types/party.types";
@@ -42,13 +43,20 @@ export function useCharacterFeatures(member: Ref<PartyMember>) {
     }),
   );
 
-  const featureIds = computed(() => featureIdsNeeded(classInputs.value, member.value.class_choices));
+  // The character's species and subrace grant their trait rows beside the classes' features (#911 wave 3a).
+  const { data: speciesById, isLoading: speciesLoading } = useSpeciesByIds(() => [member.value.species_id]);
+  const speciesInput = computed(() =>
+    speciesInputOf(member.value.species_id ? speciesById.value.get(member.value.species_id) : null, member.value.subrace),
+  );
+
+  const featureIds = computed(() => featureIdsNeeded(classInputs.value, member.value.class_choices, speciesInput.value));
   const featuresQuery = useFeaturesByIds(featureIds);
   const featuresById = computed(() => new Map((featuresQuery.data.value ?? []).map((f) => [f.id, f])));
 
   const granted = computed(() =>
     grantedFeatures({
       classes: classInputs.value,
+      species: speciesInput.value,
       featuresById: featuresById.value,
       classChoices: member.value.class_choices,
       levelChoices: member.value.level_choices,
@@ -115,7 +123,7 @@ export function useCharacterFeatures(member: Ref<PartyMember>) {
       return (subclassQuery.data.value ?? []).some((d) => d.id === cc.subclass_definition_id);
     });
     const featuresSettled = featureIds.value.length === 0 || (!featuresQuery.isPending.value && !featuresQuery.isError.value);
-    return resolved && featuresSettled;
+    return resolved && featuresSettled && !speciesLoading.value;
   });
 
   return { levelsSpent, granted, pools, actions, spellcasting, activeToggles, riders, isPending, complete, error };

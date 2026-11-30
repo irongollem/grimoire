@@ -184,7 +184,9 @@ import { classLabel } from "@/lib/party/classLabel";
 import { useArmorClass } from "@/composables/party/useArmorClass";
 import AcFormField from "@/components/party/AcFormField.vue";
 import type { PartyMember } from "@/types/party.types";
-import { darkvisionFeet } from "@/rules/speciesStats";
+import { darkvisionFeet, naturalArmorBase } from "@/rules/speciesStats";
+import { DEFAULT_RULESET } from "@/types/ruleset.types";
+import { useSpeciesGrants } from "@/composables/features/useSpeciesGrants";
 import { EDIT_TABS, ABILITY_STATS, SAVE_STATS, PROF_LEVELS } from "@/rules/characterCreation";
 import { ordinal } from "@/lib/ordinal";
 import { SKILLS } from "@/types/party.types";
@@ -213,7 +215,10 @@ const {
 } = form;
 // What the character is, read from its class rows ("Fighter (Champion)", or "Fighter 4 / Wizard 3" for several).
 const classText = computed(() => classLabel(memberClassRows.value, { subclass: true }));
-const speciesDarkvision = computed(() => (selectedSpecies.value ? darkvisionFeet(selectedSpecies.value, f.subrace) : 0));
+const { features: speciesFeatures } = useSpeciesGrants(selectedSpecies, () => f.subrace);
+// A character not yet created has no edition until one is chosen; the table's default reads its species meanwhile.
+const speciesRuleset = computed(() => chosenRuleset.value ?? DEFAULT_RULESET);
+const speciesDarkvision = computed(() => darkvisionFeet(speciesFeatures.value, speciesRuleset.value));
 
 // Leaving by any route (a picker link, the tab bar, back) writes what is pending
 // first, so an edit made a moment ago is never lost to the debounce.
@@ -240,9 +245,7 @@ const currentBgName = computed(
 // shows what the sheets will. Gear is keyed by the saved member id: a character
 // that does not exist yet has none.
 const { acBreakdownFor } = useArmorClass();
-const naturalSeed = computed(
-  () => (selectedSpecies.value as { natural_armor_ac?: number | null } | null)?.natural_armor_ac ?? null,
-);
+const naturalSeed = computed(() => naturalArmorBase(speciesFeatures.value, speciesRuleset.value));
 const acBreakdown = computed(() =>
   acBreakdownFor({
     id: (existingMember.value as PartyMember | null)?.id ?? "",

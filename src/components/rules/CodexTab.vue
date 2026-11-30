@@ -68,10 +68,10 @@
                         <span v-for="(val, key) in selectedSpecies.ability_score_increases" :key="key" class="px-2 py-0.5 rounded bg-primary/10 border border-primary/20 text-label-lg text-primary uppercase">{{ typeof val === "number" ? `${key} +${val}` : val }}</span>
                       </div>
                     </div>
-                    <div v-if="selectedSpecies.traits?.length">
+                    <div v-if="selectedTraits.length">
                       <p class="text-eyebrow font-semibold text-muted-foreground mb-1.5">TRAITS</p>
                       <div class="flex flex-col gap-1">
-                        <div v-for="trait in selectedSpecies.traits" :key="trait.name" class="rounded-md border border-border overflow-hidden">
+                        <div v-for="trait in selectedTraits" :key="trait.id" class="rounded-md border border-border overflow-hidden">
                           <AppButton
                             variant="menu"
                             size="md"
@@ -111,8 +111,8 @@
                               <RichTextViewer v-if="isRichText(sub.description)" :content="sub.description" />
                               <p v-else class="italic">{{ sub.description }}</p>
                             </div>
-                            <div v-if="sub.traits?.length" class="flex flex-col gap-1">
-                              <div v-for="trait in sub.traits" :key="trait.name" class="rounded border border-border/60 overflow-hidden">
+                            <div v-if="speciesTraitRows.rowsOf(sub.features).length" class="flex flex-col gap-1">
+                              <div v-for="trait in speciesTraitRows.rowsOf(sub.features)" :key="trait.id" class="rounded border border-border/60 overflow-hidden">
                                 <AppButton
                                   variant="menu"
                                   size="sm"
@@ -461,6 +461,7 @@ import { backgroundSourceKey, useBackgrounds } from "@/composables/rules/useBack
 import { useAllSystemClasses, useAllCustomClasses } from "@/composables/rules/useCustomClasses";
 import { useAllCustomSubclasses } from "@/composables/rules/useCustomSubclasses";
 import { useAllFeatures } from "@/composables/rules/useFeatures";
+import { useSpeciesTraits } from "@/composables/features/useSpeciesGrants";
 import type { CustomFeatures } from "@/levelup/customTypes";
 import { useAllDeities } from "@/composables/deities/useDeities";
 import { useAuthStore } from "@/stores/auth";
@@ -483,6 +484,8 @@ function bgSourceLabel(bg: Background): string | null {
 }
 const { data: allSpecies } = useAllSpecies();
 const selectedSpecies = ref<Species | null>(null);
+const speciesTraitRows = useSpeciesTraits(() => (selectedSpecies.value ? [selectedSpecies.value] : []));
+const selectedTraits = computed(() => speciesTraitRows.rowsOf(selectedSpecies.value?.features));
 const speciesHeadingId = useId();
 
 // ── Backgrounds ──

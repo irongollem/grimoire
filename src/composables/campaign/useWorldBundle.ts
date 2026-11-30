@@ -8,7 +8,9 @@ import { supabase, getCurrentUser } from "@/lib/supabase";
 import { queueEmbeddingsInBackground } from "@/lib/queueEmbeddings";
 import type { Campaign } from "@/types/campaign.types";
 import { defaultCurrencyFor, isGameSystemKey, type GameSystemKey } from "@/systems/registry";
-import type { SpeciesSpeed, SpeciesSubrace } from "@/types/species.types";
+import type { Species, SpeciesSpeed, SpeciesSubrace } from "@/types/species.types";
+import { speciesTraitIds } from "@/rules/speciesTraits";
+import { isRetiredSpecies, upgradeRetiredSpecies } from "@/lib/library/retiredSpeciesTraits";
 import { withWalkSpeed } from "@/rules/speciesStats";
 import { isUuid } from "@/lib/library/contentIdentity";
 import { downloadBlob } from "@/lib/downloadBlob";
@@ -115,6 +117,8 @@ export interface GrimoireBundle {
   items?: Row[];
   spells?: Row[];
   species?: Row[];
+  /** The trait rows (kind species_trait) the bundled species list in their `features` maps, which carry the species' traits and what they do (#911 wave 3a). */
+  species_traits?: Row[];
   scriptorium_documents?: Row[];
   /** The books' chapters (#1115). Absent from a bundle written before books had chapters, whose documents carry `content` instead. */
   scriptorium_chapters?: Row[];
@@ -571,6 +575,12 @@ export async function buildBundle(opts: BuildBundleOptions): Promise<GrimoireBun
     entityCounts.custom_subclasses = bundle.custom_subclasses?.length ?? 0;
   }
 
+  // A species is its trait rows: the ones its maps list travel with it, or the species would arrive with traits it cannot read.
+  if (bundle.species?.length) {
+    const traitIds = bundle.species.flatMap((sp) => speciesTraitIds(sp as unknown as Pick<Species, "features" | "subraces">));
+    bundle.species_traits = (await fetchByIds("class_features", [...new Set(traitIds)])).map(stripCampaignRow);
+  }
+
   return {
     version: BUNDLE_FORMAT_VERSION,
     file_type: "world_bundle",
@@ -635,7 +645,7 @@ export function buildIdMap(bundle: GrimoireBundle): IdMap {
     bundle.party_members, bundle.character_classes, bundle.character_spells,
     bundle.custom_classes, bundle.custom_subclasses,
     bundle.pantheons, bundle.deities,
-    bundle.monsters, bundle.items, bundle.spells, bundle.species,
+    bundle.monsters, bundle.items, bundle.spells, bundle.species, bundle.species_traits,
     bundle.scriptorium_documents, bundle.scriptorium_chapters,
   ]);
 }
@@ -675,8 +685,29 @@ function remapLibraryRowForImport(row: Row, ctx: ImportRemapCtx): Row {
  * DM note is not the importer's to keep, so it is dropped, not moved.
  */
 export function remapSpeciesForImport(row: Row, ctx: ImportRemapCtx): Row {
+  // (A bundle from before a species' traits were feature rows is upgraded at parse: `upgradeBundleSpecies`.)
   const { notes: _exportersDmNote, ...own } = row;
-  return remapLibraryRowForImport(withWalkSpeedRow(own), ctx);
+  const features = remapFeatureMap(own.features, ctx.idMap);
+  const subraces = Array.isArray(own.subraces)
+    ? (own.subraces as Row[]).map((sub) => ({ ...sub, features: remapFeatureMap(sub.features, ctx.idMap) }))
+    : own.subraces;
+  return remapLibraryRowForImport(withWalkSpeedRow({ ...own, features, subraces }), ctx);
+}
+
+/** A species' `features` map with each trait row's id replaced by the importer's own copy of it. */
+function remapFeatureMap(map: unknown, idMap: IdMap): Record<string, string[]> {
+  if (typeof map !== "object" || map === null || Array.isArray(map)) return {};
+  return Object.fromEntries(
+    Object.entries(map as Record<string, unknown>).map(([level, ids]) => [
+      level,
+      Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string").map((id) => idMap.get(id) ?? id) : [],
+    ]),
+  );
+}
+
+/** A trait row of a bundled species, owned by the importer and scoped to the importing campaign like the species it belongs to. */
+export function remapSpeciesTraitForImport(row: Row, ctx: ImportRemapCtx): Row {
+  return remapLibraryRowForImport(row, ctx);
 }
 
 /**
@@ -901,6 +932,7 @@ export async function executeImport(opts: ImportBundleOptions): Promise<ImportRe
       ((existingSpeciesData ?? []) as Row[]).map((s) => [s.name as string, s.id as string]),
     );
     const speciesToInsert: Row[] = [];
+    const speciesInserted = new Set<string>();
     for (const sp of bundle.species) {
       const existingId = existingByName.get(sp.name as string);
       if (existingId) {
@@ -908,8 +940,12 @@ export async function executeImport(opts: ImportBundleOptions): Promise<ImportRe
         idMap.set(sp.id as string, existingId);
       } else {
         speciesToInsert.push(remapSpeciesForImport(sp, ctx));
+        for (const id of speciesTraitIds(sp as unknown as Pick<Species, "features" | "subraces">)) speciesInserted.add(id);
       }
     }
+    // The trait rows of the species that arrive, before the species that list them; a species the importer already had keeps its own.
+    const traitsToInsert = (bundle.species_traits ?? []).filter((row) => speciesInserted.has(row.id as string));
+    if (traitsToInsert.length) await batchInsert("class_features", traitsToInsert.map((row) => remapSpeciesTraitForImport(row, ctx)));
     if (speciesToInsert.length) await batchInsert("species", speciesToInsert);
   }
 
@@ -1189,6 +1225,17 @@ export function upgradeBundleCoins(bundle: GrimoireBundle): GrimoireBundle {
   };
 }
 
+/**
+ * A bundle exported before a species' traits were feature rows carries them as prose on the species. Each becomes a trait
+ * row the bundle now carries beside its species, with its carry, natural armour and sense effects
+ * (`src/lib/library/retiredSpeciesTraits.ts`), before the id map is built so the rows get the importer's own ids.
+ */
+export function upgradeBundleSpecies(bundle: GrimoireBundle): GrimoireBundle {
+  if (!bundle.species?.some(isRetiredSpecies)) return bundle;
+  const upgraded = upgradeRetiredSpecies(bundle.species);
+  return { ...bundle, species: upgraded.species, species_traits: [...(bundle.species_traits ?? []), ...upgraded.traits] };
+}
+
 export async function parseBundleFile(file: File): Promise<GrimoireBundle> {
   let text: string;
   try {
@@ -1213,7 +1260,7 @@ export async function parseBundleFile(file: File): Promise<GrimoireBundle> {
   if (json.version !== BUNDLE_FORMAT_VERSION && json.version !== LEGACY_BUNDLE_FORMAT_VERSION) {
     throw new Error(`Unsupported bundle version: ${json.version}. Export it again from the campaign it came from.`);
   }
-  json = upgradeLegacyGameSystem(upgradeBundleCoins(json));
+  json = upgradeBundleSpecies(upgradeLegacyGameSystem(upgradeBundleCoins(json)));
   assertBundleCarriesCharacterEditions(json);
   const hasContent = [
     json.npcs, json.locations, json.factions, json.quests,

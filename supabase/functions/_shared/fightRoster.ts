@@ -11,7 +11,7 @@ import { ART_COLUMNS, mergeLibraryMonsterArtLayers, withLibraryArtAll, type Libr
 import { activeMembers } from "../../../src/lib/party/activeMembers.ts";
 import { calculateAc, wornGearByMember, type AcClassRow, type WornGear } from "../../../src/rules/armorClass.ts";
 import { grantedFeatures, featureIdsNeeded, type GrantedFeature } from "../../../src/rules/features/characterFeatures.ts";
-import { classInputsFor, engineFeaturesOf, type ClassRowRef, type FeatureMapDefinition } from "../../../src/rules/features/classEngine.ts";
+import { classInputsFor, engineFeaturesOf, speciesInputOf, type ClassRowRef, type FeatureMapDefinition } from "../../../src/rules/features/classEngine.ts";
 import { jackOfAllTrades } from "../../../src/rules/skillCheck.ts";
 import { levelsSpent } from "../../../src/lib/party/classLabel.ts";
 import type { ClassFeature } from "../../../src/types/feature.types.ts";
@@ -93,12 +93,17 @@ export function assembleRoster(rows: RosterRows, playedMemberId: string | null):
   return { combatants, legendaryCaps: legendaryActionCaps(combatants, rows.monsters) };
 }
 
-/** What each member's classes grant: the definitions' feature maps and the feature rows they name, read for these members only. */
+/**
+ * What each member's classes, species and subrace grant: the definitions' feature maps and the feature rows they name,
+ * read for these members only. A species' traits are feature rows like a class's, so Powerful Build or a sense reaches the
+ * fight the same way a class feature does (#911 wave 3a).
+ */
 async function loadGranted(
   admin: SupabaseClient,
   campaignId: string,
   party: readonly PartyMember[],
   classRows: readonly ClassRowRead[],
+  species: readonly Pick<Species, "id" | "name" | "features" | "subraces">[],
 ): Promise<Record<string, GrantedFeature[]>> {
   const scope = await customContentScope(admin, campaignId);
   const shared = `${scope},and(user_id.is.null,campaign_id.is.null)`;
@@ -125,7 +130,8 @@ async function loadGranted(
   }
   const defs = { system, custom, subclasses };
   const inputsOf = (memberId: string) => classInputsFor(classRows.filter((c) => c.party_member_id === memberId), defs);
-  const featureIds = [...new Set(party.flatMap((m) => featureIdsNeeded(inputsOf(m.id), m.class_choices)))];
+  const speciesOf = (m: PartyMember) => speciesInputOf(species.find((s) => s.id === m.species_id), m.subrace);
+  const featureIds = [...new Set(party.flatMap((m) => featureIdsNeeded(inputsOf(m.id), m.class_choices, speciesOf(m))))];
   const features: ClassFeature[] = [];
   if (featureIds.length > 0) {
     // Official features carry no owner; a custom one is read only when its campaign's author owns it, as the classes are.
@@ -138,6 +144,7 @@ async function loadGranted(
   for (const m of party) {
     out[m.id] = grantedFeatures({
       classes: inputsOf(m.id),
+      species: speciesOf(m),
       featuresById,
       classChoices: m.class_choices,
       levelChoices: m.level_choices,
@@ -233,7 +240,7 @@ export async function loadRoster(
     const { data, error } = await admin.from("character_classes").select("party_member_id, class_name, subclass_name, levels, class_definition_id, class_definition_kind, subclass_definition_id").in("party_member_id", memberIds);
     if (error) throw new Error(`character_classes: ${error.message}`);
     classRows = data as ClassRowRead[];
-    granted = await loadGranted(admin, campaignId, party.filter((m) => memberIds.includes(m.id)), classRows);
+    granted = await loadGranted(admin, campaignId, party.filter((m) => memberIds.includes(m.id)), classRows, species);
   }
 
   return assembleRoster({ encounter, party, memorials, companions, monsters, npcs, species, wornGear, classRows, granted }, playedMemberId);

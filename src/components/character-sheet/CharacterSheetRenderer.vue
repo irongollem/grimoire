@@ -347,7 +347,7 @@ const { currency } = useCurrency();
 // ── Data resolution ────────────────────────────────────────────────────────────
 
 const sensesLine = computed(
-  () => sensesText ?? formatSenses(characterSenses({ species: null, senses: member.senses })),
+  () => sensesText ?? formatSenses(characterSenses({ ruleset: member.ruleset, senses: member.senses })),
 );
 
 /** Resolved display name: subrace takes priority, then speciesName prop, else em dash */

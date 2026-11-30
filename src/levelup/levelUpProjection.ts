@@ -1,3 +1,4 @@
+import { isClassGrant } from "@/rules/features/characterFeatures";
 import type {
   GrantedClassInput,
   GrantedFeature,
@@ -103,7 +104,7 @@ export function gainedAtLevel(granted: GrantedFeature[], className: string, clas
   const seen = new Set<string>();
   const out: GrantedFeature[] = [];
   for (const g of granted) {
-    if (g.grant.kind === "feat" || g.grant.className !== className) continue;
+    if (!isClassGrant(g.grant) || g.grant.className !== className) continue;
     if (!g.grant.levelsGained.includes(classLevel) || seen.has(g.feature.id)) continue;
     seen.add(g.feature.id);
     out.push(g);

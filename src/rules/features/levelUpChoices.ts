@@ -11,7 +11,7 @@ import { FAVORED_ENEMIES_2014, FAVORED_TERRAINS_2014 } from "../../data/favoredE
 import { FIGHTING_STYLES_2014 } from "../../data/fightingStyles.ts";
 import { PACT_BOONS_2014 } from "../../data/pactBoons.ts";
 import type { GrantedFeature } from "./characterFeatures.ts";
-import { swapKey, swapsOf } from "./characterFeatures.ts";
+import { isClassGrant, swapKey, swapsOf } from "./characterFeatures.ts";
 import { parseFeatAbilityIncrease, parseFeatPrerequisites } from "./mechanics.ts";
 import type { ChoicePick, FeatureChoice, OptionSet } from "./mechanics.types.ts";
 import { applyAbilityIncrease, featPrerequisitesMet, type PrerequisiteCharacter } from "./prerequisites.ts";
@@ -60,6 +60,8 @@ export function choicesDue(input: ChoicesDueInput): DueChoice[] {
     const choices = g.mechanics.choices;
     if (!choices) continue;
     const grant = g.grant;
+    // A species' trait has no level-up of its own: its choices are not asked at a class level.
+    if (grant.kind === "species" || grant.kind === "subrace") continue;
     let range: { levelsGranted: number[]; fromLevel: number; toLevel: number };
     if (grant.kind === "feat") {
       // A feat's own choice (2024 Skilled) is asked the level the feat is taken, or at creation for the origin feat.
@@ -128,7 +130,7 @@ export function swapsOffered(input: SwapsOfferedInput): SwapOffer[] {
     if (Object.hasOwn(taken, key)) continue;
     const target = input.granted.find(
       (g) =>
-        g.grant.kind !== "feat" &&
+        isClassGrant(g.grant) &&
         g.grant.className === input.className &&
         g.feature.conceptual_key === replaces &&
         g.grant.levelsGained.some((l) => l > input.fromLevel && l <= input.toLevel),
@@ -169,7 +171,7 @@ export function swapsAvailableOnSheet(input: SwapsOnSheetInput): SwapOffer[] {
     const key = swapKey(className, replaces);
     if (Object.hasOwn(taken, key)) continue;
     const target = input.granted.find(
-      (g) => g.grant.kind !== "feat" && g.grant.className === className && g.feature.conceptual_key === replaces,
+      (g) => isClassGrant(g.grant) && g.grant.className === className && g.feature.conceptual_key === replaces,
     );
     if (!target) continue;
     offers.push({

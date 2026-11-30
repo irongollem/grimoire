@@ -22,8 +22,12 @@ vi.mock("@/composables/party/useParty", () => ({
 vi.mock("@/composables/memorials/useMemorials", () => ({
   useCampaignMemorials: () => ({ data: ref(memorialRows.value) }),
 }));
-const speciesRows = vi.hoisted(() => ({ value: new Map<string, unknown>() }));
-vi.mock("@/composables/rules/useSpecies", () => ({ useSpeciesByIds: () => ({ data: ref(speciesRows.value) }) }));
+// The member's species, and the trait rows it lists (read by id): held still, so a test sets what they are.
+const speciesRows = vi.hoisted(() => ({ value: new Map<string, unknown>(), traits: [] as unknown[] }));
+vi.mock("@/composables/rules/useSpecies", () => ({
+  useSpeciesByIds: () => ({ data: ref(speciesRows.value), isLoading: ref(false), settled: async () => {} }),
+}));
+vi.mock("@/composables/rules/useFeatures", () => ({ useFeaturesByIds: () => ({ data: ref(speciesRows.traits), isPending: ref(false) }) }));
 vi.mock("@/composables/items/useGiveInventory", () => ({ useGiveCoins: () => ({ mutateAsync: vi.fn() }) }));
 vi.mock("@/composables/currency/useCurrency", () => ({
   useCurrency: () => ({
@@ -55,6 +59,7 @@ beforeEach(() => {
   partyRows.value = [];
   memorialRows.value = [];
   speciesRows.value = new Map();
+  speciesRows.traits = [];
   fake.reset();
   chat.sendCurrencyDrop.mockReset();
   fake.onRpc("adjust_purse", () => ({}));
@@ -132,10 +137,14 @@ describe("useCharacterPurse giving coins", () => {
   });
 });
 
-describe("useCharacterPurse carrying capacity follows the species' trait and size (#1288)", () => {
-  function mountFor(species: unknown, over: Record<string, unknown> = {}) {
+describe("useCharacterPurse carrying capacity follows the species' trait row and size (#1288)", () => {
+  /** A species trait row whose effect raises the carry size; its name says nothing about it. */
+  const heft = (id: string, name: string) => ({ id, name, kind: "species_trait", mechanics: { passive: [{ kind: "size", purpose: "carry", steps: 1 }] } });
+
+  function mountFor(species: unknown, traits: unknown[], over: Record<string, unknown> = {}) {
     speciesRows.value = new Map([["sp1", species]]);
-    const member = ref({ id: "m1", name: "Vex", str: 10, species_id: "sp1", subrace: null, coins: {}, ...over } as unknown as PartyMember);
+    speciesRows.traits = traits;
+    const member = ref({ id: "m1", name: "Vex", str: 10, species_id: "sp1", subrace: null, ruleset: "2014", coins: {}, ...over } as unknown as PartyMember);
     let out!: ReturnType<typeof useCharacterPurse>;
     mount(
       defineComponent({ setup() { out = useCharacterPurse(member, ref(0)); return () => h("div"); } }),
@@ -144,27 +153,29 @@ describe("useCharacterPurse carrying capacity follows the species' trait and siz
     return out;
   }
 
-  it("doubles capacity and both thresholds for a flagged trait and names it for the badge, whatever the species is called", () => {
-    const purse = mountFor({ name: "Foo", size: "medium", subraces: null, traits: [{ name: "Giant's Heft", description: "", carries_as_larger: true }] });
+  it("doubles capacity and both thresholds for a trait whose effect raises the size, and names it for the badge, whatever the species is called", () => {
+    const purse = mountFor({ name: "Foo", size: "medium", subraces: null, features: { "1": ["t1"] } }, [heft("t1", "Giant's Heft")]);
     expect(purse.effectiveCapacity.value).toBe(300);
     expect(purse.encumberedThreshold.value).toBe(100);
     expect(purse.heavyThreshold.value).toBe(200);
     expect(purse.carryTraitName.value).toBe("Giant's Heft");
   });
 
-  it("leaves a species named Goliath without the flag at the base, with no badge", () => {
-    const purse = mountFor({ name: "Goliath", size: "medium", subraces: null, traits: [] });
+  it("leaves a species named Goliath with no such effect at the base, with no badge", () => {
+    const purse = mountFor({ name: "Goliath", size: "medium", subraces: null, features: {} }, []);
     expect(purse.effectiveCapacity.value).toBe(150);
     expect(purse.encumberedThreshold.value).toBe(50);
     expect(purse.carryTraitName.value).toBeNull();
   });
 
-  it("reads the member's own subrace for the flag", () => {
+  it("reads the member's own subrace's traits, not another subrace's", () => {
     const species = {
-      name: "Foo", size: "medium", traits: [],
-      subraces: [{ name: "Stout", description: "", traits: [{ name: "Heft", description: "", carries_as_larger: true }] }],
+      name: "Foo", size: "medium", features: {},
+      subraces: [{ name: "Stout", description: "", features: { "1": ["t1"] } }, { name: "Slim", description: "", features: {} }],
     };
-    expect(mountFor(species, { subrace: "Stout" }).effectiveCapacity.value).toBe(300);
-    expect(mountFor(species, { subrace: null }).effectiveCapacity.value).toBe(150);
+    const traits = [heft("t1", "Heft")];
+    expect(mountFor(species, traits, { subrace: "Stout" }).effectiveCapacity.value).toBe(300);
+    expect(mountFor(species, traits, { subrace: "Slim" }).effectiveCapacity.value).toBe(150);
+    expect(mountFor(species, traits, { subrace: null }).effectiveCapacity.value).toBe(150);
   });
 });

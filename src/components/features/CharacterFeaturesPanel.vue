@@ -63,7 +63,7 @@ import CharacterFeatureGroup from "@/components/features/CharacterFeatureGroup.v
 import { pickIdsOf, spellPickIdsOf, type PickNames } from "@/components/features/featurePicks";
 import { useFeaturesByIds } from "@/composables/rules/useFeatures";
 import { useSpellsByIds } from "@/composables/spells/useSpellsByIds";
-import type { GrantedFeature, ResourcePool } from "@/rules/features/characterFeatures";
+import { isClassGrant, type GrantedFeature, type ResourcePool } from "@/rules/features/characterFeatures";
 import type { Remaining } from "@/rules/features/uses";
 
 /**
@@ -97,7 +97,8 @@ interface ClassGroup {
 const classGroups = computed<ClassGroup[]>(() => {
   const groups = new Map<string, ClassGroup>();
   for (const g of granted) {
-    if (g.grant.kind === "feat") continue;
+    // A species' traits are shown with the racial traits, not under a class.
+    if (!isClassGrant(g.grant)) continue;
     const existing = groups.get(g.grant.className);
     if (existing) {
       existing.features.push(g);

@@ -339,7 +339,7 @@ A full equipment and item management system. Full detail documented separately i
 **Carry weight bar:**
 
 - Burden portrait (4 levels: unencumbered / encumbered / heavily encumbered / over encumbered): the character's OWN doll. Unencumbered shows the figure in its current outfit; each heavier level shows that cell of the doll's burden sheet (`PlayerCarryWeight`'s `burdenPicture` prop, from `burdenPicture()`). The four generic burden webp files are gone; a character with no doll of its own gets its species' or the size template's burden figures
-- Weight shown vs carry capacity (STR × 15 lbs × the species' size factor; a `carries_as_larger` trait raises the size one step and its name shows as the badge)
+- Weight shown vs carry capacity (STR × 15 lbs × the species' size factor; a trait row with a carry `size` effect raises the size one step and its name shows as the badge)
 - Carry capacity override field (accepts absolute value, multiplier `*2`, or offset `+30`)
 - Colour-coded progress bar
 

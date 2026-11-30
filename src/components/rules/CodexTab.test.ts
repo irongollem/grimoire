@@ -13,6 +13,10 @@ vi.mock("@/composables/rules/useCustomClasses", () => ({
 }));
 vi.mock("@/composables/rules/useCustomSubclasses", () => ({ useAllCustomSubclasses: () => ({ data: ref([]) }) }));
 vi.mock("@/composables/rules/useFeatures", () => ({ useAllFeatures: () => ({ data: ref([]) }) }));
+// A species lists its traits by id; these tests are about the picture and the text beside them.
+vi.mock("@/composables/features/useSpeciesGrants", () => ({
+  useSpeciesTraits: () => ({ rowsById: ref(new Map()), rowsOf: () => [], isPending: ref(false) }),
+}));
 vi.mock("@/composables/deities/useDeities", () => ({ useAllDeities: () => ({ data: ref([]), isLoading: ref(false) }) }));
 vi.mock("@/composables/library/useSourceTitles", () => ({ useSourceTitles: () => ({ labelFor: () => null }) }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ linkedPartyMemberId: null }) }));

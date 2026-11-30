@@ -45,7 +45,10 @@ import { fetchOpen5eDocuments } from "@/lib/library/open5eMonsterImport";
 import { fetchOpen5eDocumentRefs, fetchSupported5eDocumentKeys, stableSrdId } from "@/lib/library/open5eApi";
 import type { Open5eDocumentRef } from "@/lib/library/open5eApi";
 import type { RulesetKey } from "@/types/ruleset.types";
-import type { SpeciesSubrace } from "@/types/species.types";
+import type { SpeciesFeatureMap, SpeciesSubraceDraft, SpeciesTraitDraft } from "@/types/species.types";
+import { libraryTraitKeys } from "@/lib/library/speciesTraitKeys";
+import { featureMapOf } from "@/rules/speciesTraits";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   requireEnv,
   installOpen5eUserAgent,
@@ -79,7 +82,8 @@ type SeededSpecies = Omit<ImportedFields, "ruleset" | "source"> &
     ruleset: RulesetKey;
     source: string;
     source_title: string;
-    subraces: SpeciesSubrace[] | null;
+    /** The traits as drafts: `saveTraitRows` writes each as a feature row and turns them into the table's `features` maps. */
+    subraces: SpeciesSubraceDraft[] | null;
   };
 
 /**
@@ -91,7 +95,7 @@ type SeededSpecies = Omit<ImportedFields, "ruleset" | "source"> &
 export function buildSeededSpeciesRow(
   race: Parameters<typeof buildImportedFields>[0],
   documentMetadata?: ReadonlyMap<string, Open5eDocumentRef>,
-  subraces: readonly SpeciesSubrace[] = [],
+  subraces: readonly SpeciesSubraceDraft[] = [],
 ): SeededSpecies | null {
   // A species with no walking speed anywhere (no subrace states one either) takes 30, as the table's check requires.
   const imported = withWalkSpeed(buildImportedFields(race, documentMetadata), subraces);
@@ -140,6 +144,87 @@ export function splitForReseed(
     refresh.push(Object.fromEntries(Object.entries(row).filter(([column]) => !CREATE_ONLY_COLUMNS.includes(column))));
   }
   return { fresh, refresh, keptEmpty };
+}
+
+// ── trait rows ────────────────────────────────────────────────────────────────
+
+type LibraryRow = Omit<SeededSpecies, "traits" | "subraces"> & {
+  features: SpeciesFeatureMap;
+  subraces: Array<Omit<SpeciesSubraceDraft, "traits"> & { features: SpeciesFeatureMap }> | null;
+};
+
+/**
+ * Writes a species' traits as official `class_features` rows (kind species_trait, no owner, identified by
+ * `libraryTraitKeys`) and returns the species as `library_species` stores it: the rows listed in `features`, none of
+ * the draft traits. A row that exists has its words, book and licence refreshed and its `mechanics` left alone: what a
+ * trait does is set on the row (by the migration that made it, by #1305's audit), and a re-seed rebuilds the words only.
+ * A row the species listed before and no longer lists is deleted.
+ */
+export async function saveTraitRows(supabase: SupabaseClient, row: SeededSpecies): Promise<LibraryRow> {
+  const { traits, subraces, ...columns } = row;
+  const keys = libraryTraitKeys(
+    row.source_record_key,
+    traits.map((t) => t.name),
+    (subraces ?? []).map((sub) => ({ name: sub.name, traitNames: sub.traits.map((t) => t.name) })),
+  );
+  const identity = { source_document_key: row.source_document_key, ruleset: row.ruleset };
+
+  const { data: stored, error: storedError } = await supabase
+    .from("class_features")
+    .select("id, source_record_key")
+    .is("user_id", null)
+    .eq("kind", "species_trait")
+    .eq("source_document_key", identity.source_document_key)
+    .eq("ruleset", identity.ruleset)
+    .like("source_record_key", `${row.source_record_key}\\_%`);
+  if (storedError) throw storedError;
+  const idByKey = new Map((stored ?? []).map((r) => [r.source_record_key as string, r.id as string]));
+
+  async function write(draft: SpeciesTraitDraft, key: string): Promise<string> {
+    const words = {
+      name: draft.name,
+      description: draft.description,
+      source: row.source,
+      source_revision: row.source_revision,
+      source_license: row.source_license,
+    };
+    const existing = idByKey.get(key);
+    if (existing) {
+      const { error } = await supabase.from("class_features").update(words).eq("id", existing);
+      if (error) throw error;
+      return existing;
+    }
+    const { data, error } = await supabase
+      .from("class_features")
+      .insert({ ...words, user_id: null, kind: "species_trait", ...identity, source_record_key: key, mechanics: draft.mechanics })
+      .select("id")
+      .single();
+    if (error) throw error;
+    return data.id as string;
+  }
+
+  const ownIds: string[] = [];
+  for (const [i, draft] of traits.entries()) ownIds.push(await write(draft, keys.own[i]!));
+  const subraceIds: string[][] = [];
+  for (const [j, sub] of (subraces ?? []).entries()) {
+    const ids: string[] = [];
+    for (const [i, draft] of sub.traits.entries()) ids.push(await write(draft, keys.subraces[j]![i]!));
+    subraceIds.push(ids);
+  }
+
+  // Rows this species listed before and does not now (a trait the book dropped or renamed) go with the old list.
+  const kept = new Set([...ownIds, ...subraceIds.flat()]);
+  const stale = [...idByKey.values()].filter((id) => !kept.has(id));
+  if (stale.length > 0) {
+    const { error } = await supabase.from("class_features").delete().in("id", stale);
+    if (error) throw error;
+  }
+
+  return {
+    ...columns,
+    features: featureMapOf(ownIds),
+    subraces: subraces ? subraces.map(({ traits: _drafts, ...sub }, j) => ({ ...sub, features: featureMapOf(subraceIds[j]!) })) : null,
+  };
 }
 
 // ── dry run ───────────────────────────────────────────────────────────────────
@@ -235,9 +320,19 @@ async function main(): Promise<void> {
   const emptyRecordKeys = new Set(coreRaces.filter((race) => race.traits.length === 0).map((race) => race.key));
   const { fresh, refresh, keptEmpty } = splitForReseed(rows, existing, emptyRecordKeys);
   for (const key of keptEmpty) console.log(`  ${key}: Open5e's record is empty; keeping the stored row.`);
-  await upsertBatch(supabase, "library_species", fresh, "source_document_key,source_record_key");
+  const freshRows: LibraryRow[] = [];
+  for (const row of fresh) freshRows.push(await saveTraitRows(supabase, row));
+  await upsertBatch(supabase, "library_species", freshRows, "source_document_key,source_record_key");
   if (!parsed.insertOnly) {
-    await upsertBatch(supabase, "library_species", refresh, "source_document_key,source_record_key");
+    // A refreshed row is a partial (the create-only columns are left out), so its traits are saved from the full row.
+    const refreshRows: object[] = [];
+    for (const partial of refresh) {
+      const full = rows.find((r) => r.source_document_key === partial.source_document_key && r.source_record_key === partial.source_record_key)!;
+      const saved = await saveTraitRows(supabase, full);
+      const { traits: _drafts, subraces: _subraceDrafts, ...rest } = partial;
+      refreshRows.push({ ...rest, features: saved.features, subraces: saved.subraces });
+    }
+    await upsertBatch(supabase, "library_species", refreshRows, "source_document_key,source_record_key");
   }
   console.log(`  Done — ${fresh.length} inserted, ${parsed.insertOnly ? 0 : refresh.length} refreshed.\n`);
 

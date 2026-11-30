@@ -247,6 +247,7 @@
 
 <script setup lang="ts">
 import { characterSenses, formatSenses } from "@/rules/characterSenses";
+import { useMemberSpeciesGrants } from "@/composables/features/useSpeciesGrants";
 import { ref, computed, nextTick, type ComponentPublicInstance } from "vue";
 import { IconAdd, IconStar } from '@/lib/icons';
 import { useCampaignStore } from "@/stores/campaign";
@@ -313,10 +314,10 @@ const speciesName = computed(() =>
 );
 
 // Species darkvision and the character's own senses field, the better of each (what the map reads too).
-const sensesText = computed(() => {
-  const species = (allSpecies.value ?? []).find((s) => s.id === props.member.species_id);
-  return formatSenses(characterSenses({ species, subrace: props.member.subrace, senses: props.member.senses }));
-});
+const { features: speciesFeatures } = useMemberSpeciesGrants(() => props.member);
+const sensesText = computed(() =>
+  formatSenses(characterSenses({ features: speciesFeatures.value, ruleset: props.member.ruleset, senses: props.member.senses })),
+);
 
 const campaignStore = useCampaignStore();
 const calendarStore = useCalendarStore();

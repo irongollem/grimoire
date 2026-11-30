@@ -38,6 +38,10 @@ vi.mock("@/composables/party/useParty", () => ({
   useUpdatePartyMember: () => ({ mutateAsync: update }),
   useDeletePartyMember: () => ({ mutateAsync: vi.fn() }),
 }));
+// What the species the form has picked grants (its trait rows, read by id); none in these tests.
+vi.mock("@/composables/features/useSpeciesGrants", () => ({
+  useSpeciesGrants: () => ({ granted: ref([]), features: ref([]), isPending: ref(false) }),
+}));
 vi.mock("@/composables/party/useCharacterPool", () => ({ useDetachCharacter: () => ({ mutateAsync: vi.fn() }) }));
 vi.mock("@/composables/party/useArmorClass", () => ({
   useArmorClass: () => ({ acBreakdownFor: () => ({ total: 10, parts: [{ label: "Base", value: 10 }], notes: [] }) }),

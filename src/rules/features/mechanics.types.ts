@@ -322,8 +322,13 @@ export interface FeatureMechanics {
   replaces_class?: string;
 }
 
-/** The kinds of row in `class_features`. */
-export const FEATURE_KINDS = ["feature", "feat"] as const;
+/**
+ * The kinds of row in `class_features`. A feature a class grants and a feat a character chooses are offered where
+ * features are picked; a species' trait and a background's feature are dedicated to what grants them (#911 wave 3,
+ * #1292 PR 7): the kind is the marker, so the free pickers (`useAllFeatures`, the feat picker) never offer them, and
+ * in every other way they are one more feature carrying rules.
+ */
+export const FEATURE_KINDS = ["feature", "feat", "species_trait", "background_feature"] as const;
 export type FeatureKind = (typeof FEATURE_KINDS)[number];
 
 /** A prerequisite a character must meet to take a feat. Every listed condition must hold. */

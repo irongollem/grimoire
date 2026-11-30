@@ -94,24 +94,6 @@
           </div>
         </div>
 
-        <!-- Natural Armor AC -->
-        <div>
-          <label class="block text-label-lg font-semibold text-muted-foreground mb-1.5">NATURAL ARMOR AC</label>
-          <div class="flex items-center gap-2">
-            <AppInput
-              v-model.number="form.natural_armor_ac"
-              type="number"
-              min="1"
-              max="30"
-              tone="card"
-              size="body"
-              placeholder="—"
-              class="w-24"
-            />
-            <span class="text-caption text-muted-foreground italic">Leave blank if the species has no natural armor trait</span>
-          </div>
-        </div>
-
         <!-- Speed -->
         <div>
           <label class="block text-label-lg font-semibold text-muted-foreground mb-1.5">SPEED (ft)</label>
@@ -156,7 +138,7 @@
         </div>
 
         <!-- Traits -->
-        <TraitSection v-model="form.traits" label="Racial Trait" carry-flag />
+        <SpeciesTraitSection v-model="form.traits" label="Racial Trait" :ruleset="traitRuleset" />
 
         <!-- Subraces -->
         <div>
@@ -188,7 +170,7 @@
             </label>
             <RichTextEditor v-model="sub.description" placeholder="Subrace description…" />
             <SpeciesSubraceFields v-model="form.subraces[i]" />
-            <TraitSection v-model="sub.traits" label="Subrace Trait" carry-flag />
+            <SpeciesTraitSection v-model="sub.traits" label="Subrace Trait" :ruleset="traitRuleset" />
           </div>
           <AppButton variant="link" size="inline-xs" label="+ Add Subrace" @click="addSubrace" />
         </div>
@@ -218,15 +200,20 @@ import EntityImageBlock from "@/components/common/entity/EntityImageBlock.vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import CampaignScopeField from "@/components/common/entity/CampaignScopeField.vue";
 import TagInput from "@/components/common/controls/TagInput.vue";
-import TraitSection from "@/components/npcs/TraitSection.vue";
+import SpeciesTraitSection from "@/components/species/SpeciesTraitSection.vue";
 import SpeciesSpellGrants from "@/components/species/SpeciesSpellGrants.vue";
 import SpeciesSubraceFields, { type SubraceStatsForm } from "@/components/species/SpeciesSubraceFields.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
-import type { Species, SpeciesSize } from "@/types/species.types";
+import type { Species, SpeciesSize, SpeciesTraitDraft } from "@/types/species.types";
+import { useSpeciesTraits } from "@/composables/features/useSpeciesGrants";
+import { useRuleset } from "@/composables/rules/useRuleset";
+import { checkMechanics } from "@/components/features/featureDraft";
+import type { ClassFeature } from "@/types/feature.types";
 import { markEdited } from "@/ai/provenance";
 import { deepEqual } from "@/lib/utils";
+import { parseMechanics } from "@/rules/features/mechanics";
 import { asiToString, DEFAULT_WALK_SPEED, setSpeedMode, speciesHasWalkSpeed, walkSpeedFromSubrace } from "@/rules/speciesStats";
 
 const props = defineProps<{ species?: Species | null }>();
@@ -285,14 +272,15 @@ function makeForm(s?: Species | null) {
     // A new custom species starts at the 5e baseline walk; an existing one keeps what it has.
     speed: (s ? { ...s.speed } : { walk: DEFAULT_WALK_SPEED }) as Partial<Record<typeof SPEED_TYPES[number], number>>,
     asiDescription: asiToString(s?.ability_score_increases ?? null),
-    traits: (s?.traits ?? []).map((t) => ({ ...t })),
+    // The trait rows load by id (`loadTraitDrafts`); a new species starts with none.
+    traits: [] as SpeciesTraitDraft[],
     languages: [...(s?.languages ?? [])],
     tags: [...(s?.tags ?? [])],
     source: s?.source ?? "",
     subraces: (s?.subraces ?? []).map((sr) => ({
       name: sr.name,
       description: sr.description,
-      traits: sr.traits.map((t) => ({ ...t })),
+      traits: [] as SpeciesTraitDraft[],
       ability_score_increases: sr.ability_score_increases ?? null,
       asiText: asiToString(sr.ability_score_increases ?? null),
       size: (sr.size ?? "") as SpeciesSize | "",
@@ -302,7 +290,6 @@ function makeForm(s?: Species | null) {
     image_url: s?.image_url ?? "",
     focal_point: s?.focal_point ?? null,
     is_shapeshifter: s?.is_shapeshifter ?? false,
-    natural_armor_ac: s?.natural_armor_ac ?? null as number | null,
     avg_height: s?.avg_height ?? "",
     avg_weight: s?.avg_weight ?? "",
     grantedSpells: (s?.granted_spells ?? []).map((g) => ({ ...g })),
@@ -327,9 +314,43 @@ const aiContext = computed(() =>
   buildEntityContext([form.name, toPlainText(form.description)]),
 );
 
+/** The trait rows as the editor holds them: a draft per row, each keeping its id so a save updates it in place. */
+function draftOf(row: ClassFeature): SpeciesTraitDraft {
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description ?? "",
+    mechanics: JSON.parse(JSON.stringify(parseMechanics(row.mechanics).mechanics)),
+  };
+}
+
+// The species lists its traits by id, so the drafts wait for the rows. `loaded` holds what they were when they arrived,
+// which a save compares against to see whether the content changed (#606).
+const traitRows = useSpeciesTraits(() => (props.species ? [props.species] : []));
+const loadedFor = ref<string | null>(null);
+const loaded = ref<{ traits: SpeciesTraitDraft[]; subraces: SpeciesTraitDraft[][] } | null>(null);
+const traitsPending = computed(() => !!props.species && loadedFor.value !== props.species.id);
+function loadTraitDrafts() {
+  const s = props.species;
+  if (!s || loadedFor.value === s.id || traitRows.isPending.value) return;
+  form.traits = traitRows.rowsOf(s.features).map(draftOf);
+  (s.subraces ?? []).forEach((sr, i) => {
+    if (form.subraces[i]) form.subraces[i].traits = traitRows.rowsOf(sr.features).map(draftOf);
+  });
+  loaded.value = JSON.parse(JSON.stringify({ traits: form.traits, subraces: form.subraces.map((sr) => sr.traits) }));
+  loadedFor.value = s.id;
+}
+watch([() => props.species, traitRows.rowsById, traitRows.isPending], loadTraitDrafts, { immediate: true });
+
 watch(() => props.species, (s) => {
+  loadedFor.value = null;
+  loaded.value = null;
   Object.assign(form, makeForm(s));
+  loadTraitDrafts();
 });
+
+const { ruleset: tableRuleset } = useRuleset();
+const traitRuleset = computed(() => props.species?.ruleset ?? tableRuleset.value);
 
 function setSpeed(type: typeof SPEED_TYPES[number], raw: string) {
   form.speed = setSpeedMode(form.speed, type, raw);
@@ -355,7 +376,7 @@ const speedFields = reactive(
 const WALK_SPEED_MESSAGE = "Give the species a walking speed, or one on every subrace.";
 const walkSpeedSource = computed(() => ({
   speed: form.speed,
-  subraces: form.subraces.map((sr) => ({ name: sr.name, description: "", traits: [], speed: sr.speed })),
+  subraces: form.subraces.map((sr) => ({ name: sr.name, description: "", features: {}, speed: sr.speed })),
 }));
 const hasWalkSpeed = computed(() => speciesHasWalkSpeed(walkSpeedSource.value));
 const walkFromSubrace = computed(() => walkSpeedFromSubrace(walkSpeedSource.value));
@@ -382,9 +403,18 @@ async function save() {
     saveError.value = WALK_SPEED_MESSAGE;
     return;
   }
+  if (traitsPending.value) return;
+  // A trait with a half-filled effect would be stored as the parser could read it; the editor shows what is wrong instead.
+  const mechanicsErrors = [...form.traits, ...form.subraces.flatMap((sr) => sr.traits)].flatMap((t) => checkMechanics(t.mechanics).errors);
+  if (mechanicsErrors.length > 0) {
+    saveError.value = mechanicsErrors[0]!;
+    return;
+  }
   saving.value = true;
   saveError.value = "";
   try {
+    const traitDrafts = (drafts: SpeciesTraitDraft[]) =>
+      drafts.filter((t) => t.name.trim()).map((t) => ({ ...t, name: t.name.trim(), mechanics: checkMechanics(t.mechanics).mechanics }));
     const payload = {
       name: form.name.trim(),
       description: form.description || null,
@@ -395,7 +425,7 @@ async function save() {
         if (!t) return null;
         return tryParseAsiText(t) ?? { description: t };
       })(),
-      traits: form.traits.length ? form.traits : null,
+      traits: traitDrafts(form.traits),
       languages: form.languages,
       tags: form.tags,
       source: form.source.trim() || null,
@@ -403,7 +433,7 @@ async function save() {
         ? form.subraces.map((sr) => ({
             name: sr.name,
             description: sr.description,
-            traits: sr.traits,
+            traits: traitDrafts(sr.traits),
             ability_score_increases: (() => {
               const t = sr.asiText?.trim();
               if (!t) return null;
@@ -418,7 +448,6 @@ async function save() {
       image_url: form.image_url || null,
       focal_point: form.focal_point,
       is_shapeshifter: form.is_shapeshifter,
-      natural_armor_ac: form.natural_armor_ac || null,
       avg_height: form.avg_height.trim() || null,
       avg_weight: form.avg_weight.trim() || null,
       granted_spells: form.grantedSpells,
@@ -436,9 +465,14 @@ async function save() {
         payload.size !== prior.size ||
         !deepEqual(payload.speed, prior.speed) ||
         !deepEqual(payload.ability_score_increases, prior.ability_score_increases) ||
-        !deepEqual(payload.traits, prior.traits) ||
+        !deepEqual(payload.traits, loaded.value?.traits ?? []) ||
         !deepEqual(payload.languages, prior.languages) ||
-        !deepEqual(payload.subraces, prior.subraces) ||
+        !deepEqual(
+          payload.subraces,
+          prior.subraces
+            ? prior.subraces.map(({ features: _features, ...sr }, i) => ({ ...sr, traits: loaded.value?.subraces[i] ?? [] }))
+            : null,
+        ) ||
         !deepEqual(payload.granted_spells, prior.granted_spells);
       if (contentChanged) payload.ai_provenance = markEdited(prior.ai_provenance);
     }
@@ -466,7 +500,7 @@ async function remove() {
 
 defineExpose({
   saving,
-  canSave: computed(() => !saving.value && !!form.name.trim() && hasWalkSpeed.value),
+  canSave: computed(() => !saving.value && !traitsPending.value && !!form.name.trim() && hasWalkSpeed.value),
   save,
   remove,
 })

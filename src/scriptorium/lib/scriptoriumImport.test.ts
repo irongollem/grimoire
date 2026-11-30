@@ -892,9 +892,9 @@ describe("codex entry embeds (#1115)", () => {
   it("a species with no traits prints no Traits heading; with traits and a subrace it prints both", () => {
     const base = {
       name: "Emberkin", description: null, size: "medium", avg_height: "6 ft", speed: { walk: 30, fly: 20 },
-      ability_score_increases: null, traits: [], languages: ["Common"], subraces: null, image_url: null,
+      ability_score_increases: null, features: {}, languages: ["Common"], subraces: null, image_url: null,
     };
-    const plain = formatEntityEmbedBodyHtml({ type: "species", species: base as never });
+    const plain = formatEntityEmbedBodyHtml({ type: "species", species: base as never, traits: new Map() });
     expect(plain).not.toContain("Traits");
     expect(plain).not.toContain("Ability Score Increases");
     expect(plain).toContain("<strong>Size</strong> Medium (6 ft)");
@@ -905,9 +905,14 @@ describe("codex entry embeds (#1115)", () => {
       species: {
         ...base,
         ability_score_increases: { str: 2, dex: "1" },
-        traits: [{ name: "Fire Sight", description: "See <warm> things." }],
-        subraces: [{ name: "Ashen", description: "Grey.", traits: [{ name: "Cinder", description: "Burn." }] }],
+        features: { "1": ["t-fire"] },
+        subraces: [{ name: "Ashen", description: "Grey.", features: { "1": ["t-cinder"] } }],
       } as never,
+      // The species lists its traits by id; the rows are read apart and handed in by id.
+      traits: new Map([
+        ["t-fire", { id: "t-fire", name: "Fire Sight", description: "See <warm> things." }],
+        ["t-cinder", { id: "t-cinder", name: "Cinder", description: "Burn." }],
+      ]) as never,
     });
     const root = render(full);
     expect(full).toContain("<strong>Ability Score Increases</strong> Str +2, Dex 1");

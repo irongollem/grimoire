@@ -117,8 +117,8 @@ export function playerFactionHtml(faction: Faction): string {
 }
 
 /** Species are rules text the campaign's players can read. */
-export function playerSpeciesHtml(species: Species): string {
-  return formatEntityEmbedBodyHtml({ type: "species", species });
+export function playerSpeciesHtml(species: Species, traits: ReadonlyMap<string, ClassFeature>): string {
+  return formatEntityEmbedBodyHtml({ type: "species", species, traits });
 }
 
 /** A subclass and its features, which a campaign member can read. */

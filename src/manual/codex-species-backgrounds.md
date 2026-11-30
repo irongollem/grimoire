@@ -23,12 +23,11 @@ Click **New Species**. A new species opens as a form with **Create** at the top;
 - **Size**: Tiny, Small, Medium or Large, or None.
 - **Source**: attribution (e.g. "PHB 2024", "Homebrew").
 - **Avg. Height** / **Avg. Weight**: free text (e.g. "5 ft 9 in (175 cm)").
-- **Natural Armor AC**: a fixed AC for species with an innate armor trait (Tortle, Lizardfolk); leave blank otherwise.
 - **Speed**: walk / fly / swim / climb / burrow, each in feet.
 - **Ability Score Increases**: free text (e.g. "+2 STR, +1 to any ability score of your choice").
 - **Languages**: tag list.
 - **Description**: rich text.
-- **Traits**: a list of named racial traits, each with a rich-text description. These appear on the player's **Features** tab.
+- **Traits**: a list of named racial traits, each with a rich-text description. These appear on the player's **Features** tab. What a trait does is set on the trait itself, in its **Always in effect** section, the same fields a class feature has: counting as one size larger for carrying (Powerful Build), a darkvision range, a natural armor formula (Tortle, Lizardfolk), a resistance, and so on. A trait with nothing set there is words only. An import, and the AI generator, set a darkvision (or blindsight, tremorsense, truesight) range there themselves when the trait's text states one.
 - **Subraces / Lineages**: sub-options (e.g. High Elf, Wood Elf for "Elf"), each with its own name, ability bonus text, description, and traits.
 - **Spell Grants**: spells a character of this species knows automatically. Either pick a specific spell (optionally scoped to one subrace), or check **Player chooses spell** for a free pick (e.g. a High Elf's bonus cantrip). Each grant can be limited to a minimum character level and a uses-per-day allowance that resets on a short or long rest, leave uses per day blank for an at-will spell.
 - **DM notes**: not a field on this form. Your own species has a **DM notes** box on its page, private to you and saved as you type; see [DM Notes and the Scratchpad](#dm-notes-and-the-scratchpad).

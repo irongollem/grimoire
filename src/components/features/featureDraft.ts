@@ -54,6 +54,20 @@ export function draftFromFeature(feature: ClassFeature): FeatureDraft {
   };
 }
 
+/**
+ * Runs mechanics through the parser the app reads rows with: what would be stored, and what is wrong with the draft.
+ * The parser leaves out a part it rejected without saying the part was edited away, so a draft that differs from its
+ * own parse has a part the parser could not keep. A species' trait edits its mechanics the same way a feature does.
+ */
+export function checkMechanics(draft: FeatureMechanics): { mechanics: FeatureMechanics; errors: string[] } {
+  const { mechanics, errors } = parseMechanics(draft);
+  const all = [...errors];
+  if (errors.length === 0 && !deepEqual(mechanics, draft)) {
+    all.push("Some mechanics are incomplete: fill in every field of the parts you added, or remove them.");
+  }
+  return { mechanics, errors: all };
+}
+
 export interface DraftCheck {
   /** The mechanics as they would be stored. Only meaningful when `errors` is empty. */
   mechanics: FeatureMechanics;
@@ -68,13 +82,7 @@ export interface DraftCheck {
  * the editor pauses instead and shows the messages beside the fields.
  */
 export function checkDraft(draft: FeatureDraft, kind: FeatureKind): DraftCheck {
-  const { mechanics, errors } = parseMechanics(draft.mechanics);
-  // The parser leaves out a part it rejected without saying the part was edited away;
-  // a draft that differs from its own parse has a part the parser could not keep.
-  const mechanicsErrors = [...errors];
-  if (errors.length === 0 && !deepEqual(mechanics, draft.mechanics)) {
-    mechanicsErrors.push("Some mechanics are incomplete: fill in every field of the parts you added, or remove them.");
-  }
+  const { mechanics, errors: mechanicsErrors } = checkMechanics(draft.mechanics);
   if (kind === "feature") {
     return {
       mechanics,

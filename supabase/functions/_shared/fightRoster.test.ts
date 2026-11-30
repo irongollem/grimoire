@@ -241,6 +241,38 @@ describe("loadRoster: every read stays in this campaign", () => {
     });
   });
 
+  // Bug (#911 wave 3a): a species' trait rows read in the browser but never at the edge, so what a trait carries (here the
+  // same Jack of All Trades effect, which the roster turns into an initiative bonus) applied on the sheet and not in the fight.
+  describe("a species' trait rows reach the fight as a class's features do", () => {
+    const trait = (id: string, owner: Record<string, unknown>) => ({ id, name: "Hand of Many Trades", kind: "species_trait", conceptual_key: null, mechanics: { passive: [JACK_OF_ALL_TRADES_EFFECT] }, ...owner });
+    const withSpecies = (speciesRow: Record<string, unknown>) => {
+      fake.seed("party_members", [
+        { ...member("nessa"), campaign_id: "c1" },
+        { ...member("tam", { species_id: "srd_kin", subrace: "Deep" }), campaign_id: "c1" },
+      ]);
+      fake.seed("library_species", [speciesRow]);
+    };
+    const initiativeExtra = async () => (await load(null, goblinEncounter({ party_member_ids: ["tam"] }))).combatants.find((c) => c.party_member_id === "tam")!.initiative_extra;
+
+    it("adds the effect a species or chosen subrace trait carries", async () => {
+      withSpecies({ id: "srd_kin", size: "medium", features: {}, subraces: [{ name: "Deep", features: { "1": ["t-deep"] } }] });
+      fake.seed("class_features", [trait("t-deep", { user_id: null, campaign_id: null })]);
+      expect(await initiativeExtra()).toBe(1);
+    });
+
+    it("grants nothing from a subrace the character did not choose", async () => {
+      withSpecies({ id: "srd_kin", size: "medium", features: {}, subraces: [{ name: "Shallow", features: { "1": ["t-deep"] } }] });
+      fake.seed("class_features", [trait("t-deep", { user_id: null, campaign_id: null })]);
+      expect(await initiativeExtra()).toBe(0);
+    });
+
+    it("ignores a trait row that belongs to another campaign's author", async () => {
+      withSpecies({ id: "srd_kin", size: "medium", features: { "1": ["t-theirs"] }, subraces: null });
+      fake.seed("class_features", [trait("t-theirs", { user_id: "stranger", campaign_id: "c2" })]);
+      expect(await initiativeExtra()).toBe(0);
+    });
+  });
+
   // Bug: the room's NPCs read without the campaign: another campaign's character in the same-named room joins the party's side.
   it("seats the room's characters of this campaign only", async () => {
     const r = await load("tam", goblinEncounter({ party_member_ids: ["tam"] }));

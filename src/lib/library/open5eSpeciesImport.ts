@@ -1,9 +1,9 @@
 import { fetchAllFromDocuments, licenseForDocumentKey, rulesetForDocument } from "@/lib/library/open5eApi";
 import type { Open5eDocumentRef } from "@/lib/library/open5eApi";
 import { markdownToTiptapJson, toTiptapJson } from "@/lib/tiptap/markdownToTiptap";
+import { withStatedSenses } from "@/lib/library/traitSenses";
 import { OPEN5E_SPECIES_GAPS } from "@/data/open5eSpeciesGaps";
-import { traitTextCarriesAsLarger } from "@/rules/carryCapacity";
-import type { SpeciesSize, SpeciesSpeed, SpeciesSubrace, SpeciesTrait } from "@/types/species.types";
+import type { SpeciesSize, SpeciesSpeed, SpeciesSubraceDraft, SpeciesTraitDraft } from "@/types/species.types";
 
 export interface Open5eTrait {
   name: string;
@@ -166,15 +166,12 @@ function readStats(race: Open5eRace) {
 }
 
 /**
- * One trait as stored. The carrying flag is read from the publisher's own words on every import (#1288): a
- * refresh rebuilds each trait from Open5e, so a flag kept only on the stored row would be lost with it.
+ * One trait as a draft: the publisher's words, to be saved as a feature row of its own. The senses the words state outright
+ * become `sense` effects here, once (`withStatedSenses`); every other rule is left to #1305's audit, one trait at a time. A
+ * refresh rewrites the words and leaves what a person or a migration set on the row.
  */
-function importedTrait(entry: Open5eTrait): SpeciesTrait {
-  return {
-    name: entry.name,
-    description: markdownToTiptapJson(entry.desc),
-    ...(traitTextCarriesAsLarger(entry.name, entry.desc) ? { carries_as_larger: true } : {}),
-  };
+function importedTrait(entry: Open5eTrait): SpeciesTraitDraft {
+  return { name: entry.name, description: markdownToTiptapJson(entry.desc), mechanics: withStatedSenses({}, entry.desc) };
 }
 
 /**
@@ -242,7 +239,7 @@ const ASI_TRAIT = "ability score increase";
  * parent's `subraces`, which is what the character builder offers. Its ability
  * score increase is the subrace's own, added to the parent's.
  */
-export function buildSubrace(race: Open5eRace): SpeciesSubrace {
+export function buildSubrace(race: Open5eRace): SpeciesSubraceDraft {
   const { size, speed, languages, consumed } = readStats(race);
   return {
     name: race.name,
@@ -265,12 +262,12 @@ export function buildSubrace(race: Open5eRace): SpeciesSubrace {
  */
 export function groupSubspecies(races: readonly Open5eRace[]): {
   core: Open5eRace[];
-  subracesByParent: Map<string, SpeciesSubrace[]>;
+  subracesByParent: Map<string, SpeciesSubraceDraft[]>;
   orphans: Open5eRace[];
 } {
   const core = races.filter(race => !race.is_subspecies);
   const coreKeys = new Set(core.map(race => race.key));
-  const subracesByParent = new Map<string, SpeciesSubrace[]>();
+  const subracesByParent = new Map<string, SpeciesSubraceDraft[]>();
   const orphans: Open5eRace[] = [];
   for (const race of races) {
     if (!race.is_subspecies) continue;
