@@ -15,7 +15,6 @@ import {
   type PickerSources,
 } from "./pickerRows";
 
-const PARTY = ["a", "b"];
 const empty: PickerSources = { locations: [], npcs: [], factions: [], pantheons: [], deities: [], notes: [], canon: [] };
 
 const sources: PickerSources = {
@@ -37,16 +36,16 @@ const sources: PickerSources = {
     { id: "no2", title: "The Flood", session_id: null, audience: "party", audience_members: [] },
   ],
   canon: [
-    { id: "c-fall", title: "The Fall of the Guild", part: "lore", knowledge: null, player_visible_to: ["a", "b"] },
-    { id: "c-roads", title: "Why the Roads are Spun", part: "lore", knowledge: null, player_visible_to: ["a"] },
-    { id: "c-all", title: "Magic leaves a taste", part: "truth", knowledge: "all", player_visible_to: [] },
-    { id: "c-some", title: "The river gives back", part: "truth", knowledge: "some", player_visible_to: [] },
-    { id: "c-secret", title: "The Stain", part: "secret", knowledge: null, player_visible_to: ["a", "b"] },
+    { id: "c-fall", title: "The Fall of the Guild", part: "lore", knowledge: null, audience: "party", audience_members: [] },
+    { id: "c-roads", title: "Why the Roads are Spun", part: "lore", knowledge: null, audience: "members", audience_members: ["a", "b"] },
+    { id: "c-all", title: "Magic leaves a taste", part: "truth", knowledge: "all", audience: "nobody", audience_members: [] },
+    { id: "c-some", title: "The river gives back", part: "truth", knowledge: "some", audience: "nobody", audience_members: [] },
+    { id: "c-secret", title: "The Stain", part: "secret", knowledge: null, audience: "party", audience_members: [] },
   ],
 };
 
 const rows = (includeShared: boolean, entries: Parameters<typeof buildPickerRows>[1] = []) =>
-  buildPickerRows(sources, entries, { includeShared }, PARTY);
+  buildPickerRows(sources, entries, { includeShared });
 const byId = (list: PickerRow[], id: string) => list.find((r) => r.id === id)!;
 
 describe("buildPickerRows", () => {
@@ -72,7 +71,6 @@ describe("buildPickerRows", () => {
       },
       [],
       { includeShared: true },
-      PARTY,
     );
     expect(list.map((r) => r.id).sort()).toEqual(["c1", "c2", "x"]);
   });
@@ -88,7 +86,6 @@ describe("buildPickerRows", () => {
       },
       [],
       { includeShared: true },
-      PARTY,
     );
     expect(list.map((r) => [r.id, r.depth])).toEqual([["a", 0], ["b", 0]]);
   });
@@ -113,7 +110,8 @@ describe("buildPickerRows", () => {
     ]);
   });
 
-  it("holds a truth known to all eligible whatever the party, and lore only once the whole party can read it", () => {
+  // Bug caught: lore told to both characters by name read as the party and went in the book (the snapshot takes only the party itself).
+  it("holds a truth known to all eligible whatever the party, and lore only once it is stored as the party", () => {
     const list = rows(true);
     expect(byId(list, "c-all").eligible).toBe(true);
     expect(byId(list, "c-fall").eligible).toBe(true);
@@ -146,7 +144,6 @@ describe("buildPickerRows", () => {
       },
       [],
       { includeShared: true },
-      PARTY,
     );
     expect(byId(list, "f-party")).toMatchObject({ audience: "party", eligible: true });
     expect(byId(list, "f-all-named")).toMatchObject({ audience: "some", eligible: false, sharedCount: 2 });
@@ -170,7 +167,6 @@ describe("buildPickerRows", () => {
       },
       [],
       { includeShared: true },
-      PARTY,
     );
     expect(byId(list, "n-direct")).toMatchObject({ eligible: true, inBook: true, nameHidden: false });
     expect(byId(list, "n-nameless")).toMatchObject({ eligible: false, inBook: false, nameHidden: true, audience: "party" });
@@ -202,19 +198,8 @@ describe("buildPickerRows", () => {
       { ...empty, factions: [{ id: "same", name: "F", audience: "nobody", audience_members: [] }], pantheons: [{ id: "same", name: "P", audience: "nobody", audience_members: [] }] },
       [],
       { includeShared: true },
-      PARTY,
     );
     expect(new Set(list.map((r) => r.key)).size).toBe(2);
-  });
-
-  it("with no party loaded, a row stored as the party (a note too) is still eligible, and a canon list is not", () => {
-    const list = buildPickerRows(sources, [], { includeShared: true }, []);
-    // The database reads `audience = 'party'` whoever is in the party today; canon still holds a list,
-    // which names the whole party only when it names every character, so with no party nothing of theirs qualifies
-    // (a truth known to all needs no party to be read by).
-    expect(list.filter((r) => r.eligible).map((r) => r.id).sort()).toEqual(
-      ["c-all", "f1", "l-coast", "l-far", "n-orla", "no1", "p1"].sort(),
-    );
   });
 });
 

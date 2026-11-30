@@ -747,7 +747,7 @@ player-side counterpart of co-DM (collaboration.md).
 **Minding is a seat.** Everything a player does as their character keys on the
 seat, `campaign_members.party_member_id`: the play RPCs, loot claims, the
 `party_members` update policy, every read of what a character has been shown
-(`audience` / `player_visible_to`, the reveal tables, the projection RPCs), and the client's
+(`audience` + `audience_members`, the reveal tables, the projection RPCs), and the client's
 `auth.linkedPartyMemberId`. So a caretaker gets no parallel set of checks:
 while a hand-over is active their seat may point at the minded character,
 beside the owner's seat, which never moves, and switching between their own

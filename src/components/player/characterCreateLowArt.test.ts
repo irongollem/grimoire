@@ -17,7 +17,7 @@ vi.mock("@/composables/rules/useRuleset", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/composables/rules/useRuleset")>()),
   useRuleset: () => ({ is2024: ref(false) }),
 }));
-vi.mock("@/composables/deities/useDeities", () => ({ useAllDeities: () => ({ data: ref([]) }) }));
+vi.mock("@/composables/deities/useDeities", () => ({ usePlayerDeities: () => ({ data: ref([]) }) }));
 
 const { setLowArt } = useLowArt();
 afterEach(() => {

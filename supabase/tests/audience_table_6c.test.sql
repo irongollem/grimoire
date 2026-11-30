@@ -40,7 +40,7 @@ select is_empty(
        where not tgisinternal
          and tgrelid in ('public.notes'::regclass, 'public.puzzle_rooms'::regclass, 'public.crafting_recipes'::regclass,
                          'public.scriptorium_documents'::regclass, 'public.npc_memories'::regclass)
-         and tgfoid = 'private.stamp_shared_with_party'::regproc $q$,
+         and tgname like 'zzz\_shared\_with\_party\_%' $q$,
   'no stamp trigger remains on the five tables');
 select is(
   (select array_agg(column_name || ':' || udt_name order by column_name) from information_schema.columns

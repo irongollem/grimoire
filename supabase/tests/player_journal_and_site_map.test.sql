@@ -186,8 +186,7 @@ select is(
 -- ── DM preview ──────────────────────────────────────────────────────────────
 --
 -- Without this the DM cannot see what the journal shows, because a DM's own
--- campaign_members row has a null party_member_id and matches nothing in
--- player_visible_to — the feature would be unpreviewable by the one person able
+-- campaign_members row has a null party_member_id and -- the audience of any row — the feature would be unpreviewable by the one person able
 -- to change what it reveals.
 
 reset role;

@@ -80,9 +80,9 @@ insert into public.canon_entries (id, user_id, campaign_id, part, knowledge, tit
   (pg_temp.u(305), pg_temp.u(1), pg_temp.u(10), 'truth', 'all',  'T4'),
   (pg_temp.u(308), pg_temp.u(1), pg_temp.u(10), 'truth', 'some', 'T3'),
   (pg_temp.u(309), pg_temp.u(1), pg_temp.u(10), 'truth', 'some', 'T5');
-insert into public.canon_entries (id, user_id, campaign_id, part, title, player_visible_to, became_entry_id) values
-  (pg_temp.u(303), pg_temp.u(1), pg_temp.u(10), 'secret', 'S1', array[pg_temp.u(20)], null),
-  (pg_temp.u(304), pg_temp.u(1), pg_temp.u(10), 'secret', 'S2', array[pg_temp.u(20)], pg_temp.u(305));
+insert into public.canon_entries (id, user_id, campaign_id, part, title, audience, audience_members, became_entry_id) values
+  (pg_temp.u(303), pg_temp.u(1), pg_temp.u(10), 'secret', 'S1', 'members', array[pg_temp.u(20)], null),
+  (pg_temp.u(304), pg_temp.u(1), pg_temp.u(10), 'secret', 'S2', 'members', array[pg_temp.u(20)], pg_temp.u(305));
 insert into public.canon_entries (id, user_id, campaign_id, part, lore_kind, title) values
   (pg_temp.u(306), pg_temp.u(1), pg_temp.u(10), 'lore', 'history', 'L1');
 insert into public.canon_entries (id, user_id, campaign_id, part, party_member_id, title) values
@@ -185,19 +185,19 @@ select pg_temp.read(2, 'canon_told', pg_temp.u(305));
 select pg_temp.read(3, 'canon_told', pg_temp.u(305));
 
 -- ── Lore ─────────────────────────────────────────────────────────────────────
-update public.canon_entries set player_visible_to = array[pg_temp.u(20), pg_temp.u(21)] where id = pg_temp.u(306);
+update public.canon_entries set audience = 'party' where id = pg_temp.u(306);
 select is(pg_temp.both(2, 3), 'canon_lore:L1|canon_lore:L1', 'sharing a lore entry is news to who it is shared with');
 select pg_temp.age();
 select pg_temp.read(2, 'canon_lore', pg_temp.u(306));
 select pg_temp.read(3, 'canon_lore', pg_temp.u(306));
 
-update public.canon_lore_passages set player_visible_to = array[pg_temp.u(20)], told_at = now() where id = pg_temp.u(402);
+update public.canon_lore_passages set audience = 'members', audience_members = array[pg_temp.u(20)], told_at = now() where id = pg_temp.u(402);
 -- Bug caught: a passage told later not relighting a lore entry already read.
 select is(pg_temp.both(2, 3), 'canon_lore:L1|', 'a passage told later relights the entry for who it was told to');
-update public.canon_lore_passages set player_visible_to = '{}' where id = pg_temp.u(402);
+update public.canon_lore_passages set audience = 'nobody', audience_members = '{}' where id = pg_temp.u(402);
 -- Bug caught: a dot for a passage taken back.
 select is(pg_temp.both(2, 3), '|', 'taking the passage back drops it');
-update public.canon_lore_passages set player_visible_to = array[pg_temp.u(20)] where id = pg_temp.u(402);
+update public.canon_lore_passages set audience = 'members', audience_members = array[pg_temp.u(20)] where id = pg_temp.u(402);
 select pg_temp.age();
 select pg_temp.read(2, 'canon_lore', pg_temp.u(306));
 update public.canon_lore_passages set body = 'reworded' where id = pg_temp.u(402);
@@ -224,16 +224,16 @@ select is((select revealed_at from public.canon_entries where id = pg_temp.u(310
   'an entry insert keeps the time it carries');
 
 -- ── A backstory ──────────────────────────────────────────────────────────────
-insert into public.canon_lore_passages (id, user_id, campaign_id, entry_id, title, sort_order, author_id, player_visible_to, told_at)
-values (pg_temp.u(404), pg_temp.u(1), pg_temp.u(10), pg_temp.u(307), 'Q1', 0, pg_temp.u(1), array[pg_temp.u(20)], now());
+insert into public.canon_lore_passages (id, user_id, campaign_id, entry_id, title, sort_order, author_id, audience, audience_members, told_at)
+values (pg_temp.u(404), pg_temp.u(1), pg_temp.u(10), pg_temp.u(307), 'Q1', 0, pg_temp.u(1), 'members', array[pg_temp.u(20)], now());
 select is(pg_temp.both(2, 3), 'canon_backstory:-|', 'a passage the DM told on my own backstory is news, and not to Bram');
 select pg_temp.age();
 select pg_temp.read(2, 'canon_backstory', pg_temp.u(307));
 
 select pg_temp.as_user(2);
-insert into public.canon_lore_passages (id, user_id, campaign_id, entry_id, title, sort_order, author_id, player_visible_to, told_at)
+insert into public.canon_lore_passages (id, user_id, campaign_id, entry_id, title, sort_order, author_id, audience, audience_members, told_at)
 values (pg_temp.u(405), pg_temp.u(2), pg_temp.u(10), pg_temp.u(307), 'Q2', 1, pg_temp.u(2),
-        array[pg_temp.u(20), pg_temp.u(21)], '2020-01-01T00:00:00Z');
+        'party', '{}', '2020-01-01T00:00:00Z');
 select pg_temp.as_user(1);
 -- Bug caught: a player choosing when their own passage counts as told.
 select is((select told_at from public.canon_lore_passages where id = pg_temp.u(405)), now(),
@@ -256,7 +256,6 @@ insert into public.party_members (id, user_id, owner_user_id, campaign_id, name,
 insert into public.campaign_members (campaign_id, user_id, role, display_name, party_member_id) values
   (pg_temp.u(10), pg_temp.u(4), 'player', 'Cass', pg_temp.u(22))
 on conflict (campaign_id, user_id) do update set role = excluded.role, party_member_id = excluded.party_member_id;
-select private.reconcile_party_shares(pg_temp.u(10));
 -- Bug caught: a truth told to all touching no row at join, so the newcomer has no history for it and it reads as news
 -- the moment anything logs it.
 select is((select approximate from public.reveals where canon_entry_id = pg_temp.u(301) and party_member_id = pg_temp.u(22)),

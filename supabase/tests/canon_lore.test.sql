@@ -30,22 +30,22 @@ insert into public.campaign_members (campaign_id, user_id, role, display_name, p
 on conflict (campaign_id, user_id) do update set role = excluded.role, party_member_id = excluded.party_member_id;
 
 -- The Fall of the Bakers' Guild, shared with both; a secret whose clue is the guild's last passage; a truth.
-insert into public.canon_entries (id, user_id, campaign_id, part, knowledge, lore_kind, world_year, title, player_visible_to) values
+insert into public.canon_entries (id, user_id, campaign_id, part, knowledge, lore_kind, world_year, title, audience, audience_members) values
   ('12260000-0000-4000-8000-000000000430', '12260000-0000-4000-8000-000000000401', '12260000-0000-4000-8000-000000000410',
    'lore', null, 'history', 412, 'The Fall of the Bakers'' Guild',
-   array['12260000-0000-4000-8000-000000000420', '12260000-0000-4000-8000-000000000421']::uuid[]),
+   'members', array['12260000-0000-4000-8000-000000000420', '12260000-0000-4000-8000-000000000421']::uuid[]),
   ('12260000-0000-4000-8000-000000000431', '12260000-0000-4000-8000-000000000401', '12260000-0000-4000-8000-000000000410',
-   'secret', null, null, null, 'The Stain began under the great oven.', '{}'),
+   'secret', null, null, null, 'The Stain began under the great oven.', 'nobody', '{}'),
   ('12260000-0000-4000-8000-000000000432', '12260000-0000-4000-8000-000000000401', '12260000-0000-4000-8000-000000000410',
-   'truth', 'all', null, null, 'Magic leaves a taste on the tongue.', '{}');
+   'truth', 'all', null, null, 'Magic leaves a taste on the tongue.', 'nobody', '{}');
 
-insert into public.canon_lore_passages (id, user_id, campaign_id, entry_id, title, sort_order, player_visible_to) values
+insert into public.canon_lore_passages (id, user_id, campaign_id, entry_id, title, sort_order, audience, audience_members) values
   ('12260000-0000-4000-8000-000000000440', '12260000-0000-4000-8000-000000000401', '12260000-0000-4000-8000-000000000410',
-   '12260000-0000-4000-8000-000000000430', 'What everyone says', 0, '{}'),
+   '12260000-0000-4000-8000-000000000430', 'What everyone says', 0, 'nobody', '{}'),
   ('12260000-0000-4000-8000-000000000441', '12260000-0000-4000-8000-000000000401', '12260000-0000-4000-8000-000000000410',
-   '12260000-0000-4000-8000-000000000430', 'What Bell-Note believes', 1, array['12260000-0000-4000-8000-000000000420']::uuid[]),
+   '12260000-0000-4000-8000-000000000430', 'What Bell-Note believes', 1, 'members', array['12260000-0000-4000-8000-000000000420']::uuid[]),
   ('12260000-0000-4000-8000-000000000442', '12260000-0000-4000-8000-000000000401', '12260000-0000-4000-8000-000000000410',
-   '12260000-0000-4000-8000-000000000430', 'Where the master went', 2, '{}');
+   '12260000-0000-4000-8000-000000000430', 'Where the master went', 2, 'nobody', '{}');
 
 insert into public.canon_clues (id, user_id, campaign_id, secret_id, title, passage_id) values
   ('12260000-0000-4000-8000-000000000450', '12260000-0000-4000-8000-000000000401', '12260000-0000-4000-8000-000000000410',
@@ -64,7 +64,7 @@ select throws_ok($$
   update public.canon_entries set lore_kind = 'legend' where id = '12260000-0000-4000-8000-000000000432'
 $$, '23514', null, 'only lore has a lore kind');
 
-update public.canon_lore_passages set told_at = now(), player_visible_to = array['12260000-0000-4000-8000-000000000420']::uuid[]
+update public.canon_lore_passages set told_at = now(), audience = 'members', audience_members = array['12260000-0000-4000-8000-000000000420']::uuid[]
  where id = '12260000-0000-4000-8000-000000000442';
 select isnt(
   (select found_at from public.canon_clues where id = '12260000-0000-4000-8000-000000000450'),
@@ -90,7 +90,7 @@ select is(
   'a member nobody told a later passage reads only the first');
 
 select set_config('request.jwt.claim.sub', '12260000-0000-4000-8000-000000000401', true);
-update public.canon_entries set player_visible_to = '{}' where id = '12260000-0000-4000-8000-000000000430';
+update public.canon_entries set audience = 'nobody', audience_members = '{}' where id = '12260000-0000-4000-8000-000000000430';
 select set_config('request.jwt.claim.sub', '12260000-0000-4000-8000-000000000402', true);
 select is_empty(
   $$ select 1 from public.get_player_lore_passages('12260000-0000-4000-8000-000000000410') $$,

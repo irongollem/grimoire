@@ -166,8 +166,8 @@ select is(pg_temp.experiment(array['a1','a2']), '{"result":"none"}'::jsonb,
 -- The exact set reveals the recipe, and the reveal is real: RLS now lets Pat read it.
 select is(pg_temp.experiment(array['a3','a1','a2']) ->> 'result', 'match',
   'the exact set, in any order, is a match');
-select is((select name from public.crafting_recipes where id = '11030000-0000-4000-8000-0000000000d1'), 'Frostbrand Dagger',
-  'the revealed recipe is now readable by Pat');
+select is((select name from public.get_player_recipes('11030000-0000-4000-8000-0000000000c1') where id = '11030000-0000-4000-8000-0000000000d1'), 'Frostbrand Dagger',
+  'the revealed recipe is now readable by Pat (a player reads recipes through get_player_recipes; the table is the DM''s, #1292 6d)');
 select is(pg_temp.experiment(array['a1','a2','a3']), '{"result":"none"}'::jsonb,
   'a recipe already known is not found again');
 select is(pg_temp.experiment(array['a3'], 'alchemy') ->> 'name', 'Frost Tincture',

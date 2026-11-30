@@ -46,7 +46,9 @@ describe("PremisePitch", () => {
   it("starts a DM-only pitch from the world's text as a document, one paragraph per block", async () => {
     await startButton(mountPitch([], "eberron"))!.trigger("click");
     const input = mocks.create.mock.calls[0]![0];
-    expect(input).toMatchObject({ part: "premise", premise_kind: "pitch", player_visible_to: [] });
+    expect(input).toMatchObject({ part: "premise", premise_kind: "pitch" });
+    // Bug caught: the pitch created already shown to the party, or to a list: it is written with no audience, and the table keeps it DM-only.
+    expect(input).not.toHaveProperty("audience");
     expect(JSON.parse(input.body).content).toHaveLength(2);
   });
 });

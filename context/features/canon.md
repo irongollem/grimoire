@@ -39,7 +39,11 @@ be" once dismissed. It is drawn even when nothing has been told yet.
 
 `private.canon_entry_seen(entry, member)` is the one audience rule: `get_player_canon` and the players' world web
 (`private.player_world_ties`) both use it, so a player's journal and their web never disagree. It is total (an absent
-entry or member is false, never NULL). The world's name stays `campaigns.setting`; nothing else of the canon may live on
+entry or member is false, never NULL). Who an entry or a passage is shown to is one stored value on the row, `audience`
+(`nobody` | `party` | `members`) plus `audience_members` (#1292 PR 6d; it was `player_visible_to` and a
+`shared_with_party` latch until then), read through `private.in_audience`: `party` is every character the campaign has,
+now or later, so a late joiner and a fallen character's player read what the party was told with no write. The two
+canon reads a player calls return neither column. The world's name stays `campaigns.setting`; nothing else of the canon may live on
 the `campaigns` row, which every member reads (#1228).
 
 ## Data
@@ -330,7 +334,7 @@ are `canon_clues` rows, each placed at a place, a person, a quest beat, an item 
 derived, never stored: **hidden** (no clue found), **partly known** (any clue has `found_at`), **revealed**
 (`revealed_at` set). Each state is a word and a shape (empty, half, full circle), never colour alone. Finding every
 clue does not reveal a secret: **Reveal to the party** is the DM's button (it asks first, stamps `revealed_at` and
-shares the secret with every party member through `player_visible_to`); **Hide again** clears `revealed_at`. Players
+shares the secret with the party itself, `audience = 'party'`); **Hide again** clears `revealed_at`. Players
 read a secret only once revealed, through `get_player_canon`, and never see a clue.
 
 The Found tick sets `found_at` and `found_session_id` (the open session, null when none runs); unticking clears both.
@@ -368,7 +372,7 @@ grouped by quest: the beats tied to it and the clues placed at that quest's beat
 `useBeatsByIds` under the beats query root, so the `quest_beats` ring refreshes them), each linking to the beat
 (`/quests/:id/beats/:beatId`). A quest linked by hand (`canon_entry_quests`) with neither reads "Planned, no beat yet";
 its picker says "Plan it in a quest…" and unlinks only hand links. Revealing is one rule, `useRevealSecret` (stamp
-`revealed_at` and `revealed_session_id`, share with every party member), used by the secret's own button and by a tied
+`revealed_at` and `revealed_session_id`, share with the party itself), used by the secret's own button and by a tied
 beat's prompt. **Reveal to…** (#1258 item 23) uses the same pick-some picker as a passage's Tell (`PassageTellSome`) and
 shares with only the characters ticked; both stamp the open session (null when none runs, as a Found clue does), and
 *Hide again* clears both columns, since the table refuses a session with no reveal time. A revealed secret says who has it
@@ -590,7 +594,7 @@ Gallery's kinds; stored in the `chronicle` bucket). The list orders dated lore b
 and each row says "told n of m" and shows its picture unless low art is on.
 
 The text is `canon_lore_passages` (`useCanonPassages.ts`): a heading and rich text (secret blocks allowed) per
-passage, autosaved. The entry's sharing (`AudienceRevealControl`) tells its first passage, so the first passage reads
+passage, autosaved. The entry's sharing (`AudienceValueRevealControl`) tells its first passage, so the first passage reads
 "Told with the entry" and is never offered **Tell the party**. One rule, kept in SQL (`get_player_lore_passages`' `firsts`; `get_canon_here`
 never offers it): the lore detail labels it "The opening, read when the entry is shared" with a line saying it never waits at a place.
 A lore entry also carries `EntryStoryLinks` (Because of, Led to, Carries). An NPC's sheet (desktop and phone) has one **In the
@@ -600,8 +604,8 @@ told"), and the clues and passages on them (`CanonHere`, bare, whose two groups 
 through them** in the block's own group-label style, beside Knows and About them rather than under a heading of their own). All of it is the one `get_canon_here` read (its `knows` and
 `about` from `20261125233840`), and the Relations tab hides canon ties since the block shows them. **Write lore about this person** makes an entry, ties it `about` the NPC and lands on
 it at `/canon?entry=<id>`; the NPC's own `backstory` field stays the DM's summary. A later passage is told on its own: **Tell the party**
-sets `told_at`, `told_session_id` (the open session) and `player_visible_to` (every party member); **Take back** asks
-first and clears all three. It may come out at one place, person or beat (`WherePicker.vue`, shared with the clue form;
+sets `told_at`, `told_session_id` (the open session) and `audience = 'party'`; **Take back** asks
+first and clears all of it (the audience goes back to `nobody`). It may come out at one place, person or beat (`WherePicker.vue`, shared with the clue form;
 the other two columns are cleared on a move), and shows "Also a clue to" any secret whose clue points at it
 (`canon_clues.passage_id`; telling it the first time marks those clues found, in the database). **Make it a clue to a
 secret…** in the passage's margin (`PassageClues.vue`, #1255) files that clue: named by the passage's heading, lying
@@ -637,7 +641,7 @@ signed-in user). The DM edits **every** passage, the player's included (maintain
 which start untold and are told like lore (by hand, at a place, person or beat, or by the Narrator): **Tell <character>**
 tells that character, **Tell the party** everyone. A player may insert, update and delete only the passages they wrote in
 their own character's backstory (`private.writes_own_backstory`); a trigger (`guard_player_passage`) tells it when
-written, lets them share it only with party members, and refuses a place, a beat or a changed author (42501). Each
+written, lets them tell it only to the party or to named members of their campaign, and refuses a place, a beat or a changed author (42501). Each
 passage says whose it is: "Written by <player> · before play" or "... after session N" (N is the latest session that had
 started before it was written, `writtenWhen`) or "Your passage".
 
@@ -666,7 +670,7 @@ gives about one third to the ledger and two thirds to editing, then stacks below
 the Backstories section.
 `LorePassageRow` carries the byline, the player's-own variant (no Tell, no place) and the
 tell target, and `usePassageList` is the add/move/remove the lore entry shares. Who may read the entry besides its
-character is the entry's own `player_visible_to` (the **Share** control in the detail): `canon_entry_seen` lets a backstory
+character is the entry's own audience (the **Share** control in the detail): `canon_entry_seen` lets a backstory
 reach its own character always, others when it is shared, and any member who was told one of its passages (a passage
 reaches only whom it was told to, `get_player_lore_passages`). **A player's "Share with the party" therefore reaches the
 other characters without the DM sharing the entry:** being told a passage is enough to read the entry, and they see only

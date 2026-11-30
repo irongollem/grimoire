@@ -11,7 +11,6 @@ import {
   removeFromSortingList,
   writeLoreEntry,
 } from "@/lib/notes/noteSortingWrites";
-import { useActiveParty } from "@/composables/party/useActiveParty";
 import { useCampaignStore } from "@/stores/campaign";
 import type { Note } from "@/types/notes.types";
 import { queueNoteEmbedding, useDeleteNote } from "./useNotes";
@@ -40,14 +39,13 @@ export function useSortNote() {
   const queryClient = useQueryClient();
   const { mutateAsync: deleteNote } = useDeleteNote();
   const campaign = useCampaignStore();
-  const { data: party } = useActiveParty();
   function currentCampaign(): string {
     if (!campaign.activeCampaignId) throw new Error("No campaign is open.");
     return campaign.activeCampaignId;
   }
 
   const writes: SortWrites = {
-    createLoreEntry: (entry) => writeLoreEntry(entry, (party.value ?? []).map((member) => member.id)),
+    createLoreEntry: writeLoreEntry,
     linkToSession: async (noteId, sessionId) => {
       await linkNoteToSession(noteId, sessionId);
       queueNoteEmbedding(noteId);

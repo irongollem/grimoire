@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { wholeParty } from "@/lib/openBook/eligibility";
+import { isPartyAudience } from "@/lib/openBook/eligibility";
 import { addToBookMessage, splitByEligibility } from "@/composables/openBook/useBulkOpenBook";
 
 describe("splitByEligibility", () => {
-  const shared: Record<string, string[]> = { a: ["p1", "p2"], b: ["p1"], c: [] };
-  const wholeOnly = (id: string, party: readonly string[]) => wholeParty(shared[id], party);
+  const shared: Record<string, "party" | "members" | "nobody"> = { a: "party", b: "members", c: "nobody" };
+  // Stands in for a picker row's eligibility; the party list is only the guard that nothing is eligible with no party.
+  const wholeOnly = (id: string, party: readonly string[]) => party.length > 0 && isPartyAudience(shared[id] ?? "nobody");
   it("keeps only entries the predicate accepts", () => {
     const out = splitByEligibility(["a", "b", "c"], wholeOnly, ["p1", "p2"]);
     expect(out).toEqual({ eligible: ["a"], skipped: ["b", "c"] });

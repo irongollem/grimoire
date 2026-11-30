@@ -40,7 +40,7 @@
           <PassageTellSome
             v-if="choosingWho && !tellTarget"
             :members="party ?? []"
-            :told="passage.player_visible_to"
+            :told="audienceMemberIds(passage, partyIds)"
             @tell="tellChosen"
             @cancel="choosingWho = false"
           />
@@ -85,6 +85,7 @@ import { useEntityMentionItems } from "@/composables/notes/useEntityMentionItems
 import { useAutosave } from "@/composables/useAutosave";
 import { useConfirm } from "@/composables/useConfirm";
 import { IconChevronDown, IconChevronUp, IconDelete } from "@/lib/icons";
+import { audienceFromMembers, audienceMemberIds, audienceWidened } from "@/lib/reveal";
 import type { CanonLorePassage } from "@/types/canon.types";
 
 const { passage, index, first, canMoveUp, canMoveDown, byline = null, playersOwn = false, tellTarget = null } = defineProps<{
@@ -123,30 +124,31 @@ const untold = computed(() => passage.told_at === null);
 const toldOn = computed(() => (passage.told_at ? new Date(passage.told_at).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : ""));
 
 const { data: party } = useParty();
+const partyIds = computed(() => (party.value ?? []).map((m) => m.id));
 const toldTo = computed(() => {
-  const members = party.value ?? [];
-  if (members.length === 0 || passage.player_visible_to.length === 0) return "";
-  if (members.every((m) => passage.player_visible_to.includes(m.id))) return "the whole party";
-  return members.filter((m) => passage.player_visible_to.includes(m.id)).map((m) => m.name).join(", ");
+  if (passage.audience === "party") return "the whole party";
+  if (passage.audience === "nobody") return "";
+  return (party.value ?? []).filter((m) => passage.audience_members.includes(m.id)).map((m) => m.name).join(", ");
 });
 
-/** A told passage some of the party do not have yet: it offers Tell more. */
-const toldToSome = computed(() => {
-  const members = party.value ?? [];
-  return !untold.value && members.length > 0 && !members.every((m) => passage.player_visible_to.includes(m.id));
-});
+/** A told passage that is not the party's yet: it offers Tell more. */
+const toldToSome = computed(() => !untold.value && passage.audience === "members");
 const choosingWho = ref(false);
 
 const { tell, takeBack: take } = useTellPassage();
 function tellFirst() {
-  if (tellTarget) void tell(passage, [tellTarget.id]);
-  else void tell(passage);
+  if (tellTarget) tell(passage, audienceFromMembers([tellTarget.id], []));
+  else tell(passage);
 }
 /** A first telling stamps the time and session; widening a told passage only adds people, so who already has it keeps the day they were told. */
 function tellChosen(ids: string[]) {
   choosingWho.value = false;
-  if (untold.value) void tell(passage, ids);
-  else update({ id: passage.id, patch: { player_visible_to: [...new Set([...passage.player_visible_to, ...ids])] } });
+  if (untold.value) {
+    tell(passage, audienceFromMembers(ids, partyIds.value));
+    return;
+  }
+  const next = audienceWidened(passage, ids, partyIds.value);
+  if (next !== null) update({ id: passage.id, patch: next });
 }
 const { confirm } = useConfirm();
 async function takeBack() {

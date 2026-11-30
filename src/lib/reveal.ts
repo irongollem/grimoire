@@ -13,11 +13,10 @@ import type { Audience, AudienceValue } from "@/types/audience.types";
  * guard against: several surfaces today offer only "who", which silently makes
  * the reveal less useful than the one next to it.
  *
- * Beneath "who" there are two storage models — the audience value (`audience` + `audience_members`) on
- * almost every shareable table, and a `player_visible_to[]` column on the two canon tables
- * (canon entries and lore passages) that keep it until #1292 PR 6d. The control must not know which it is talking to, hence this adapter:
- * four operations that both models can implement. `useMonsterVisibility` already exposes exactly these
- * names, so it satisfies the interface as-is.
+ * Beneath "who" there are two storage models — the audience value (`audience` + `audience_members`) on every
+ * shareable table, and a monster's own visibility rows (`useMonsterVisibility`). The control must not know which it is
+ * talking to, hence this adapter: four operations that both models can implement. `useMonsterVisibility` already
+ * exposes exactly these names, so it satisfies the interface as-is.
  */
 export interface RevealAdapter {
   isMemberVisible(memberId: string): boolean;
@@ -70,49 +69,9 @@ export function revealLabel(state: PartyRevealState, sharedCount: number, inBook
   return "Hidden";
 }
 
-/**
- * Adapter over a `player_visible_to: string[]` column, which the two tables not yet on the audience value keep
- * (canon entries and lore passages) until #1292 PR 6d.
- *
- * `partyIds` is a getter rather than a value because the party can load after
- * the control mounts, and "reveal to the whole party" must mean the party as it
- * is at the moment of the click.
- *
- * `onChange` fires once per user action, with the new list. Persisting belongs
- * here rather than in a watcher on `visibleTo`, and the difference is not
- * stylistic: a watcher that saves will re-fire when the save's refetch pushes a
- * fresh array back into the ref, because the identity changed even though the
- * contents did not. That is an endless write loop — and on entities that
- * re-embed on save, an endless loop of edge-function calls behind it.
- *
- * Omit `onChange` where a parent owns saving, such as an editor with its own
- * Save button.
- */
-export function arrayRevealAdapter(
-  visibleTo: Ref<string[]>,
-  partyIds: () => readonly string[],
-  onChange?: (next: string[]) => void,
-): RevealAdapter {
-  const apply = (next: string[]) => {
-    visibleTo.value = next;
-    onChange?.(next);
-  };
-  return {
-    isMemberVisible: (id) => visibleTo.value.includes(id),
-    toggleMember: (id) =>
-      apply(
-        visibleTo.value.includes(id)
-          ? visibleTo.value.filter((existing) => existing !== id)
-          : [...visibleTo.value, id],
-      ),
-    setWholeParty: () => apply([...partyIds()]),
-    unshare: () => apply([]),
-  };
-}
-
 // ── The stored audience (#1292 PR 6a) ─────────────────────────────────────────────────────────────────────────────
-// A discovery and a quest beat hold their audience as a value: nobody, the party, or named members. Every DM screen
-// reads and writes it through these four functions, so none re-derives "the whole party" from a list of ids.
+// Every shareable row holds its audience as a value: nobody, the party, or named members. Every DM screen reads and
+// writes it through these functions, so none re-derives "the whole party" from a list of ids.
 
 export interface AudienceMember {
   id: string;
@@ -154,6 +113,18 @@ export function audienceMemberIds(value: AudienceValue, party: readonly string[]
 }
 
 /**
+ * The audience once `added` are in it, or null when that changes nothing ("Reveal to more…" never takes anyone off,
+ * and the party already holds everyone, now and later). Naming every character of the party makes the party.
+ */
+export function audienceWidened(current: AudienceValue, added: readonly string[], party: readonly string[]): AudienceValue | null {
+  if (current.audience === "party") return null;
+  const have = audienceMemberIds(current, party);
+  const next = [...new Set([...have, ...added])];
+  if (next.length === have.length) return null;
+  return audienceFromMembers(next, party);
+}
+
+/**
  * The words for who a row is shown to: "Whole party", "No one", a name or two ("Brannigan", "Brannigan and Edda")
  * and, from three or when a name is unknown, "3 of 4".
  */
@@ -178,8 +149,8 @@ export function audienceFromVisibleTo(visibleTo: readonly string[] | null | unde
 }
 
 /**
- * The audience an exported row carried before #1292 6b, as the pair it is now: the `shared_with_party` latch meant
- * the whole party, otherwise a list meant those members and an empty list nobody. A list that names everyone but
+ * The audience an exported row carried before #1292 6b (the world tables) and 6d (canon), as the pair it is now: the
+ * `shared_with_party` latch meant the whole party, otherwise a list meant those members and an empty list nobody. A list that names everyone but
  * is not latched stays members: it never becomes "the party" because it happens to name everyone. As with
  * `audienceFromVisibleTo`, this is for old data in someone's hands (a backup or a `.grimoire` bundle), not a
  * second path through the app.
@@ -197,7 +168,11 @@ export function audienceFromLatch(
  * Adapter over a stored audience value, for the reveal control of anything that holds `audience` +
  * `audience_members`. `partyIds` is a getter (the party can load after the control mounts). Ticking every
  * character makes the party (`audienceFromMembers`); "whole party" is the party itself, never today's list of it.
- * `onChange` fires once per user action with the new value, for the same reason `arrayRevealAdapter`'s does.
+ * `onChange` fires once per user action with the new value. Persisting belongs there rather than in a watcher on
+ * `value`: a watcher that saves re-fires when the save's refetch pushes a fresh object back into the ref, because the
+ * identity changed even though the contents did not, and that is an endless write loop (and, on entities that re-embed
+ * on save, an endless loop of edge-function calls behind it). Omit `onChange` where a parent owns saving, such as an
+ * editor with its own Save button.
  */
 export function audienceRevealAdapter(
   value: Ref<AudienceValue>,

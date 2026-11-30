@@ -2,7 +2,6 @@ import { getCurrentUser, supabase } from "@/lib/supabase";
 import { createCanonPassage } from "@/lib/canon/canonPassageWrites";
 import { queueCanonEmbedding } from "@/lib/canon/queueCanonEmbedding";
 import { fetchBackstoryOpening, saveBackstoryOpening } from "@/lib/party/backstoryOpening";
-import { audienceMemberIds } from "@/lib/reveal";
 import { appendTiptapDoc } from "@/lib/notes/appendTiptap";
 import type { NoteWas } from "@/lib/notes/noteSorting";
 import type { EntityNote } from "@/types/faction.types";
@@ -41,20 +40,16 @@ export async function removeFromSortingList(noteId: string): Promise<void> {
 
 /**
  * A lore entry in Canon from a note: its title, its text, who it was shared with and where it came from. RLS answers
- * a write it refuses with no row and no error, so the row is asked for back and its absence is thrown. A note holds
- * its audience as a value but canon entries still hold a list (until #1292 PR 6d), so the value is spelled out as the
- * `partyIds` it names now; a note stored as the party with no party loaded would share with nobody, so that throws.
+ * a write it refuses with no row and no error, so the row is asked for back and its absence is thrown. A note and a
+ * canon entry hold their audience as the same value, so it is copied as it stands: a note shown to the party makes an
+ * entry shown to the party, characters who join later included.
  */
 export async function writeLoreEntry(
   note: Pick<Note, "campaign_id" | "title" | "content" | "audience" | "audience_members" | "ai_provenance">,
-  partyIds: readonly string[],
 ): Promise<void> {
   if (!note.campaign_id) throw new Error("This note belongs to no campaign, so it has no canon to join.");
   const user = getCurrentUser();
   if (!user) throw new Error("Not authenticated");
-  if (note.audience === "party" && partyIds.length === 0) {
-    throw new Error("The party has not loaded yet, so the note's audience cannot be carried over. Try again in a moment.");
-  }
   const { data, error } = await supabase
     .from("canon_entries")
     .insert({
@@ -62,7 +57,8 @@ export async function writeLoreEntry(
       user_id: user.id,
       part: "lore",
       title: note.title,
-      player_visible_to: audienceMemberIds(note, partyIds),
+      audience: note.audience,
+      audience_members: note.audience_members,
       ai_provenance: note.ai_provenance ?? null,
     })
     .select("id");

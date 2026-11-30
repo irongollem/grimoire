@@ -47,21 +47,21 @@ select set_config('request.jwt.claim.role', 'authenticated', true);
 select set_config('request.jwt.claim.sub', '12260000-0000-4000-8000-000000000001', true);
 
 select lives_ok($$
-  insert into public.canon_entries (id, user_id, campaign_id, part, knowledge, premise_kind, title, player_visible_to) values
+  insert into public.canon_entries (id, user_id, campaign_id, part, knowledge, premise_kind, title, audience, audience_members) values
     ('12260000-0000-4000-8000-000000000101', '12260000-0000-4000-8000-000000000001', '12260000-0000-4000-8000-000000000010',
-     'truth', 'all', null, 'Magic leaves a taste on the tongue.', '{}'),
+     'truth', 'all', null, 'Magic leaves a taste on the tongue.', 'nobody', '{}'),
     ('12260000-0000-4000-8000-000000000102', '12260000-0000-4000-8000-000000000001', '12260000-0000-4000-8000-000000000010',
-     'truth', 'some', null, 'The river gives back whatever is thrown into it.', '{}'),
+     'truth', 'some', null, 'The river gives back whatever is thrown into it.', 'nobody', '{}'),
     ('12260000-0000-4000-8000-000000000103', '12260000-0000-4000-8000-000000000001', '12260000-0000-4000-8000-000000000010',
-     'truth', 'some', null, 'The bridge toll was never the Ferrymen''s idea.', '{}'),
+     'truth', 'some', null, 'The bridge toll was never the Ferrymen''s idea.', 'nobody', '{}'),
     ('12260000-0000-4000-8000-000000000104', '12260000-0000-4000-8000-000000000001', '12260000-0000-4000-8000-000000000010',
-     'truth', 'secret', null, 'The Stain is a wound in the dream.', array['12260000-0000-4000-8000-000000000020']::uuid[]),
+     'truth', 'secret', null, 'The Stain is a wound in the dream.', 'members', array['12260000-0000-4000-8000-000000000020']::uuid[]),
     ('12260000-0000-4000-8000-000000000105', '12260000-0000-4000-8000-000000000001', '12260000-0000-4000-8000-000000000010',
-     'premise', null, 'theme', 'Kindness is a kind of courage.', array['12260000-0000-4000-8000-000000000020']::uuid[]),
+     'premise', null, 'theme', 'Kindness is a kind of courage.', 'members', array['12260000-0000-4000-8000-000000000020']::uuid[]),
     ('12260000-0000-4000-8000-000000000106', '12260000-0000-4000-8000-000000000001', '12260000-0000-4000-8000-000000000010',
-     'premise', null, 'voice', 'Wonder first, menace underneath.', array['12260000-0000-4000-8000-000000000020']::uuid[]),
+     'premise', null, 'voice', 'Wonder first, menace underneath.', 'members', array['12260000-0000-4000-8000-000000000020']::uuid[]),
     ('12260000-0000-4000-8000-000000000107', '12260000-0000-4000-8000-000000000001', '12260000-0000-4000-8000-000000000010',
-     'force', null, null, 'The Ferrymen want the bridge.', array['12260000-0000-4000-8000-000000000020']::uuid[])
+     'force', null, null, 'The Ferrymen want the bridge.', 'members', array['12260000-0000-4000-8000-000000000020']::uuid[])
 $$, 'the DM writes truths, premise and a force');
 
 select throws_ok($$
@@ -131,12 +131,12 @@ select throws_ok($$
 $$, '23514', null, 'an entry''s part never changes, so a secret cannot become lore its clues then hang off');
 
 -- Two revealed secrets: one became a truth known to all, the other a truth the player cannot read (#1258).
-insert into public.canon_entries (id, user_id, campaign_id, part, title, revealed_at, player_visible_to, became_entry_id) values
+insert into public.canon_entries (id, user_id, campaign_id, part, title, revealed_at, audience, audience_members, became_entry_id) values
   ('12260000-0000-4000-8000-000000000109', '12260000-0000-4000-8000-000000000001', '12260000-0000-4000-8000-000000000010',
-   'secret', 'The taste is the Stain leaking.', now(), array['12260000-0000-4000-8000-000000000020']::uuid[],
+   'secret', 'The taste is the Stain leaking.', now(), 'members', array['12260000-0000-4000-8000-000000000020']::uuid[],
    '12260000-0000-4000-8000-000000000101'),
   ('12260000-0000-4000-8000-000000000110', '12260000-0000-4000-8000-000000000001', '12260000-0000-4000-8000-000000000010',
-   'secret', 'The dream bleeds into the river.', now(), array['12260000-0000-4000-8000-000000000020']::uuid[],
+   'secret', 'The dream bleeds into the river.', now(), 'members', array['12260000-0000-4000-8000-000000000020']::uuid[],
    '12260000-0000-4000-8000-000000000104');
 
 -- ── The player reads ───────────────────────────────────────────────────────────
@@ -183,7 +183,7 @@ select is(
   'a secret that became a truth the player cannot read hands out no id for it');
 select ok(
   not exists (select 1 from pg_proc p, unnest(p.proargnames) as n
-               where p.proname = 'get_player_canon' and n in ('player_visible_to', 'user_id')),
+               where p.proname = 'get_player_canon' and n in ('audience_members', 'user_id')),
   'the players'' read never hands out who else was told, or who wrote it');
 
 -- ── Someone else ───────────────────────────────────────────────────────────────

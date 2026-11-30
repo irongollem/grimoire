@@ -27,36 +27,37 @@ Invite links can be configured with roles (`player`), labels, expiry dates, and 
 
 ### A character who joins later (#1259)
 
-Every reveal says who it was shared with. The eight world tables (NPCs, places, factions and their two membership tables,
-deities, pantheons, world links) hold the audience as a value, `audience` (`nobody` | `party` | `members`) plus
-`audience_members` (#1292 PR 6b), and so do notes, puzzles, recipes, handouts (`scriptorium_documents`) and NPC memories
-(PR 6c; until then they held `player_visible_to` and the `shared_with_party` latch described below, and the two canon
-tables still do, until PR 6d). A replacement character used to start with none of what the party knew. The latch tables' array now means the
-whole party when the DM meant the whole party (`20261125222311_shared_with_party.sql`):
+Every reveal says who it was shared with, and every shareable table holds that as a value, `audience` (`nobody` |
+`party` | `members`) plus `audience_members`: the eight world tables (NPCs, places, factions and their two membership
+tables, deities, pantheons, world links) in #1292 PR 6b, notes, puzzles, recipes, handouts (`scriptorium_documents`)
+and NPC memories in PR 6c, and the last two, `canon_entries` and `canon_lore_passages`, in PR 6d. Until then the
+tables held `player_visible_to` and a `shared_with_party` latch (`20261125222311_shared_with_party.sql`) that
+`stamp_shared_with_party` derived from the list and `reconcile_party_shares` widened on every party change; both are
+gone, with the stamp triggers on them. A replacement character used to start with none of what the party knew.
 
-- **`shared_with_party`** on `canon_entries` and `canon_lore_passages` is derived on every write by `private.stamp_shared_with_party`:
-  true when the row lists every character at the table. Clients never set it, and the stamp overrides a client that tries.
 - **The party at the table** is `private.active_party(campaign)`: party members without a memorial in effect, the same
   rule as `activeMembers` on the client. A fallen character stays a party member but is not someone to share with, so
-  the reveal controls (`RevealControl`, `AudienceRevealControl`, `AudienceValueRevealControl`, the place, puzzle, NPC and
-  monster ones) list `useActiveParty()`, and the Open Book's whole-party rule uses the same function.
-- **When the party changes** (a character made or attached, one falling or coming back), `private.reconcile_party_shares`
-  adds the newcomer to every canon row shared with the whole party, and marks a row that now lists everyone at the
-  table. A row that holds the audience value needs no write: `party` reads as every character the campaign has.
-  An explicit audience stays explicit: a secret kept from one character is not widened to the next who joins. The
-  widening is the server's write, not an edit: it keeps `updated_at`, and `guard_player_passage` lets it through though
-  it runs inside the joining player's transaction (the transaction-local `grimoire.party_join` setting).
-- **The eight world tables, notes, puzzles, recipes, handouts, NPC memories, a discovered monster and a quest beat** hold the audience as a value, `audience` (`nobody` | `party` | `members`) plus
+  the reveal controls (`RevealControl`, `AudienceValueRevealControl`, the place, puzzle, NPC and monster ones) list
+  `useActiveParty()`, and the Open Book's whole-party rule is `audience = 'party'`.
+- **When the party changes** (a character made or attached, one falling or coming back) nothing is written to a row:
+  `party` reads as every character the campaign has, now or later, and a fallen character's player keeps reading what
+  the party was told (decision 2). An explicit audience stays explicit: a secret kept from one character is not widened
+  to the next who joins. The one thing a join still does is log what the newcomer inherits: a truth told to all gets an
+  approximate reveal for them (`private.inherit_party_truths`, from a trigger on `party_members`), so a later edit of
+  that truth does not light it as news.
+- **Every shareable row, a discovered monster and a quest beat** hold the audience as a value, `audience` (`nobody` | `party` | `members`) plus
   `audience_members` (#1292 PR 6a for beats and monsters, where `visible_to` null was the party; PR 6b for the world
-  tables and 6c for the five table tables, where the latch and `player_visible_to` were dropped with the stamp triggers on them;
-  `scriptorium_documents`' old text `audience` ('dm' | 'players', who a drawn book is for) is `drawn_for`). "Whole party", and a
-  tick that reaches everyone at the table, store `party` (`useMonsterVisibility`, `AudienceValueRevealControl`), so a
-  character who joins later reads it with no write. The player projections (the world tables, `get_player_visible_notes`, `get_player_visible_puzzles`, `get_player_recipes`) return `audience` and an
-  empty `audience_members`: a player learns whether a row is theirs, never who else it is shown to.
-  `private.in_audience(audience, members, member)` is the rule (the boolean overload stays for the two canon latch tables until PR 6d),
+  tables, 6c for the five table tables and 6d for canon, where the latch and `player_visible_to` were dropped with the
+  stamp triggers on them; `scriptorium_documents`' old text `audience` ('dm' | 'players', who a drawn book is for) is
+  `drawn_for`). "Whole party", and a tick that reaches everyone at the table, store `party` (`useMonsterVisibility`,
+  `AudienceValueRevealControl`), so a character who joins later reads it with no write. The player projections (the
+  world tables, `get_player_visible_notes`, `get_player_visible_puzzles`, `get_player_recipes`) return `audience` and an
+  empty `audience_members`, and the canon reads (`get_player_canon`, `get_player_lore_passages`) return neither: a
+  player learns whether a row is theirs, never who else it is shown to.
+  `private.in_audience(audience, members, member)` is the rule (its old boolean overload went with the latch),
   and `audienceLabel` in `src/lib/reveal.ts` words it for the DM's screens.
 
-Rows shared before the change were read from the evidence once, in the migration: a row lists at least two characters
+History: rows shared before #1259's change were read from the evidence once, in that migration: a row lists at least two characters
 at the table and every character at the table who existed when it was shared (the later of the row's creation and its
 newest listed character's). Nothing shared with one character, or kept from someone already there, was widened.
 
@@ -488,8 +489,8 @@ editable and removable (`StoryPassage`: heading and text autosave through `updat
 tell a refusal from a save, and never queues an embedding, which is the DM's); the DM's are marked **Told by the DM** and
 offer nothing to change. A passage the DM has not told is never here and nothing says it exists (the client also drops a
 backstory passage with no told time). **Add to my story** opens the backstory (`open_backstory`) and then inserts a passage
-with `author_id` the player and `player_visible_to` their own character plus, when **Share with the party** is on (the
-default: a backstory is party-visible on the sheet), every party member (`sharedWith`). A DM playing a character reads, and
+with `author_id` the player and an audience of their own character alone, or, when **Share with the party** is on (the
+default: a backstory is party-visible on the sheet), the party itself (`sharedWith`). A DM playing a character reads, and
 cannot write. Unread is a `canon_backstory` row in `get_my_unread` (the member's own backstory, a passage the DM told them; their own writing and another character's shared backstory never make one): the newest DM-told passage is marked New when the tab opens with a row, against the row's `read_at` (the last visit), and `usePlayerUnread` carries it as the `story` section (the tab dot, the nav dot) and a `story` item in the Hearth's "new for you". The party member
 lightbox shows another character's passages told to the viewer (`PartyMemberStory`); it shows their public About (`player_description`), never their Before play, which is private.
 

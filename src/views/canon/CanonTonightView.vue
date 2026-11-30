@@ -106,6 +106,7 @@ import { useTellPassage } from "@/composables/canon/useCanonPassageEdits";
 import { useTonight } from "@/composables/canon/useTonight";
 import { pinFor, useLeaveLooseEnd, useTonightPinWrites, type PinTarget } from "@/composables/canon/useTonightPlan";
 import { withoutDone, type TonightClue, type TonightDone as DoneEntry, type LooseEnd, type TonightForce, type TonightLore } from "@/lib/canon/canonTonight";
+import { audienceFromMembers } from "@/lib/reveal";
 import { toast } from "@/lib/toast";
 import { IconChevronLeft } from "@/lib/icons";
 
@@ -152,7 +153,7 @@ function undo(key: string) {
   else tickBy(id.slice(0, id.lastIndexOf("#")), -1);
 }
 function tellPassage(item: TonightLore) {
-  void tell({ id: item.passageId }, item.tellTo === null ? undefined : [item.tellTo]);
+  tell({ id: item.passageId }, item.tellTo === null ? undefined : audienceFromMembers([item.tellTo], []));
   record({ key: `tell:${item.passageId}`, kind: "tell", title: item.passageTitle }, `Told "${item.passageTitle || "an untitled passage"}".`);
 }
 function foundClue(item: TonightClue) {

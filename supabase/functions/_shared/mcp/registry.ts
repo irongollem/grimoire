@@ -855,7 +855,16 @@ export const ENTITY_REGISTRY: Record<string, EntityDef> = {
             "Only when part is truth: who knows it. Only truths marked all reach the AI generators.",
         },
         sort_order: { type: "number" },
-        player_visible_to: { type: "uuid[]", description: "Party members who may see it." },
+        audience: {
+          type: "enum",
+          values: AUDIENCE_VALUES,
+          description:
+            "Who may read it: nobody (DM-only), party (every character, now and later) or members (only audience_members). Omit to keep it DM-only.",
+        },
+        audience_members: {
+          type: "uuid[]",
+          description: "The party members who may read it. Only with audience members, and then at least one.",
+        },
         wants: { type: "text", description: "Only when part is force: what it wants, in one line." },
         clock_size: { type: "number", description: "Only when part is force: how many ticks fill its clock, 2 to 12." },
       },

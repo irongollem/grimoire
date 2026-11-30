@@ -7,7 +7,7 @@ import { useLowArt } from "@/composables/useLowArt";
 import { useListLayout } from "@/composables/useListLayout";
 
 const pantheons = ref([
-  { id: "p1", name: "Faerunian", emblem_url: "https://cdn.test/e.webp", tags: [], player_visible_to: [] },
+  { id: "p1", name: "Faerunian", emblem_url: "https://cdn.test/e.webp", tags: [], audience: "nobody", audience_members: [] },
 ]);
 vi.mock("@/composables/deities/useDeities", () => ({
   useAllPantheons: () => ({ data: pantheons, isLoading: ref(false) }),

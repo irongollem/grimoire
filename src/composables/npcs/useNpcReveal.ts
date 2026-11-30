@@ -68,7 +68,7 @@ export function useNpcReveal(npc: () => NpcListRow) {
   );
 
   /**
-   * Written out rather than built on `arrayRevealAdapter` because an NPC's
+   * Written out rather than built on `audienceRevealAdapter` because an NPC's
    * audience change is not only an audience change: it seeds the field list and,
    * in play mode, narrates the encounter. Both need to know what the audience was
    * *before* the change, which an `onChange(next)` callback has already discarded.

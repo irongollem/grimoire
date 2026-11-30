@@ -24,7 +24,7 @@ import { markdownToTiptapJson } from "@/lib/tiptap/markdownToTiptap";
  */
 
 /**
- * Seed contacts are hidden from players by default (`player_visible_to: []`):
+ * Seed contacts are hidden from players by default (`audience: "nobody"`):
  * the DM decides when a new face becomes known to the table.
  */
 export function npcInsertFromSeed(npc: DowntimeSeedNpc): Omit<NpcInsert, "campaign_id"> {

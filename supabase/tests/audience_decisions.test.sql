@@ -306,8 +306,8 @@ select is(pg_temp.seen($q$select name from public.get_player_visible_monsters('1
 select is(pg_temp.seen($q$select id from public.discovered_monsters where campaign_id = '1292c000-0000-4000-8000-000000000100'$q$), '1292c000-0000-4000-8000-000000000118',
   'positive control: the DM''s own screen (the table) still lists it');
 reset role;
-select is(private.in_audience(true, null, null), false, 'the audience rule: everyone is every character, so nobody is not in it');
-select is(private.in_audience(true, null, '1292c000-0000-4000-8000-000000000102'), true, 'positive control: everyone includes a character');
+select is(private.in_audience('party'::public.audience, null, null), false, 'the audience rule: the party is every character, so nobody is not in it');
+select is(private.in_audience('party'::public.audience, null, '1292c000-0000-4000-8000-000000000102'), true, 'positive control: the party includes a character');
 
 select * from finish();
 rollback;

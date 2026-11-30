@@ -93,7 +93,7 @@ export function useMyStory() {
         title: "",
         body: null,
         sort_order: sortOrder,
-        player_visible_to: sharedWith(own, (party.value ?? []).map((m) => m.id), shareWithParty),
+        ...sharedWith(own, shareWithParty),
       });
       if (insertError) throw insertError;
     },

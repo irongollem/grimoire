@@ -1,26 +1,13 @@
 /**
  * Whether an entry may be in the Open Book, restated from SQL so the Settings tab can show the same answer the
- * release will give. The database is the authority: these mirror `private.open_book_whole_party` and
+ * release will give. The database is the authority: these mirror `private.open_book_snapshot` and
  * `private.open_book_takes` (migration 20261023230210) and must change with them.
  */
 
 import type { Audience } from "@/types/audience.types";
 
 /**
- * The whole-party test for the tables that hold a `player_visible_to` list (canon entries, until #1292
- * PR 6d): true when `visibleTo` holds every party member and the party is not empty.
- */
-export function wholeParty(
-  visibleTo: readonly string[] | null | undefined,
-  partyIds: readonly string[],
-): boolean {
-  if (partyIds.length === 0) return false;
-  const seen = new Set(visibleTo ?? []);
-  return partyIds.every((id) => seen.has(id));
-}
-
-/**
- * The whole-party test for a row that stores its audience (#1292 PR 6b): the party itself, and nothing else. A list
+ * The whole-party test for a row that stores its audience (#1292 PR 6b, canon since 6d): the party itself, and nothing else. A list
  * that happens to name every character is `members`, not the party, exactly as `private.open_book_snapshot` reads it.
  */
 export function isPartyAudience(audience: Audience): boolean {

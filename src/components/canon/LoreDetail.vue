@@ -5,7 +5,7 @@
     </template>
 
     <template #who>
-      <AudienceRevealControl :visible-to="entry.player_visible_to" :name="entry.title" @change="(next) => update({ id: entry.id, patch: { player_visible_to: next } })" />
+      <AudienceValueRevealControl :audience="entry.audience" :audience-members="entry.audience_members" :name="entry.title" @change="(next) => update({ id: entry.id, patch: next })" />
       <EntryArcPicker v-if="shown('arc')" :entry="entry" />
     </template>
 
@@ -92,7 +92,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import EntityImageBlock from "@/components/common/entity/EntityImageBlock.vue";
-import AudienceRevealControl from "@/components/common/reveal/AudienceRevealControl.vue";
+import AudienceValueRevealControl from "@/components/common/reveal/AudienceValueRevealControl.vue";
 import ConnectionsSection from "@/components/connections/ConnectionsSection.vue";
 import CanonReview from "./CanonReview.vue";
 import CanonBlock from "./kit/CanonBlock.vue";

@@ -29,11 +29,11 @@ insert into public.quests (id, user_id, campaign_id, title) values
   ('12260000-0000-4000-8000-000000000340', '12260000-0000-4000-8000-000000000301', '12260000-0000-4000-8000-000000000310', 'The Souring'),
   ('12260000-0000-4000-8000-000000000341', '12260000-0000-4000-8000-000000000303', '12260000-0000-4000-8000-000000000311', 'Elsewhere quest');
 
-insert into public.canon_entries (id, user_id, campaign_id, part, knowledge, title, wants, clock_size, player_visible_to) values
+insert into public.canon_entries (id, user_id, campaign_id, part, knowledge, title, wants, clock_size, audience, audience_members) values
   ('12260000-0000-4000-8000-000000000330', '12260000-0000-4000-8000-000000000301', '12260000-0000-4000-8000-000000000310',
-   'force', null, 'The Ferrymen', 'The bridge, and the toll with it.', 6, array['12260000-0000-4000-8000-000000000320']::uuid[]),
+   'force', null, 'The Ferrymen', 'The bridge, and the toll with it.', 6, 'members', array['12260000-0000-4000-8000-000000000320']::uuid[]),
   ('12260000-0000-4000-8000-000000000331', '12260000-0000-4000-8000-000000000301', '12260000-0000-4000-8000-000000000310',
-   'truth', 'all', 'Magic leaves a taste on the tongue.', null, null, '{}');
+   'truth', 'all', 'Magic leaves a taste on the tongue.', null, null, 'nobody', '{}');
 
 set local role authenticated;
 select set_config('request.jwt.claim.role', 'authenticated', true);

@@ -148,7 +148,6 @@ const rows = computed<PickerRow[]>(() =>
     },
     entries.value ?? [],
     { includeShared: book.value?.include_shared ?? true },
-    partyIds.value,
   ),
 );
 

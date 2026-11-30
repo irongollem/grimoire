@@ -7,11 +7,11 @@
  * see it. `open_book_entries` only ever holds exceptions to the book's default, so putting an entry in clears its
  * row when the default already includes it, and writes `included: true` only when it does not (and the reverse).
  */
-import { isInBook, isPartyAudience, npcBookBlock, npcSharingPlaceIds, wholeParty } from "@/lib/openBook/eligibility";
+import { isInBook, isPartyAudience, npcBookBlock, npcSharingPlaceIds } from "@/lib/openBook/eligibility";
 import type { Audience } from "@/types/audience.types";
 import type { OpenBookChapter, OpenBookEntityType, OpenBookEntry } from "@/types/openBook.types";
 
-/** A row of the tables that store their audience (#1292 PR 6b): places, NPCs, factions, pantheons and deities. */
+/** A row of the tables that store their audience (#1292): places, NPCs, factions, pantheons, deities, notes and canon entries. */
 export interface PickerAudienceFields {
   audience: Audience;
   audience_members: readonly string[];
@@ -45,12 +45,11 @@ export interface PickerNote extends PickerAudienceFields {
 }
 
 /** A canon entry (#1226): lore, or a truth. Only lore and the truths known to all can be in the book. */
-export interface PickerCanon {
+export interface PickerCanon extends PickerAudienceFields {
   id: string;
   title: string;
   part: string;
   knowledge: string | null;
-  player_visible_to: readonly string[] | null;
 }
 
 export interface PickerSources {
@@ -95,21 +94,15 @@ export function rowKey(type: OpenBookEntityType, id: string): string {
   return `${type}:${id}`;
 }
 
-/** What a row says about who it is shown to, read off the stored value or, for canon, off its list. */
+/** What a row says about who it is shown to, read off its stored audience. */
 interface PickerShare {
   party: boolean;
   count: number;
 }
 
-/** The stored audience of one of the tables that hold it: "party" is the party itself, never a list that names everyone. */
+/** The stored audience of a row: "party" is the party itself, never a list that names everyone. */
 export function shareOfAudience(row: PickerAudienceFields): PickerShare {
   return { party: isPartyAudience(row.audience), count: row.audience === "members" ? row.audience_members.length : 0 };
-}
-
-/** The list a canon entry holds until #1292 PR 6d: the whole party is a list naming every character. */
-function shareOfList(visibleTo: readonly string[] | null, partyIds: readonly string[]): PickerShare {
-  const list = visibleTo ?? [];
-  return { party: wholeParty(list, partyIds), count: list.length };
 }
 
 export function audienceOf(share: PickerShare): PickerAudience {
@@ -158,7 +151,6 @@ export function buildPickerRows(
   sources: PickerSources,
   entries: readonly Pick<OpenBookEntry, "entity_type" | "entity_id" | "included">[],
   book: PickerBook,
-  partyIds: readonly string[],
 ): PickerRow[] {
   const sharingPlaces = npcSharingPlaceIds(sources.locations);
   const choices = new Map(entries.map((e) => [rowKey(e.entity_type, e.entity_id), e.included]));
@@ -215,7 +207,7 @@ export function buildPickerRows(
       .filter((c) => c.part === "lore" || (c.part === "truth" && c.knowledge === "all"))
       .sort((a, b) => (a.part === b.part ? a.title.localeCompare(b.title) : a.part === "truth" ? -1 : 1))
       .map((c) =>
-        make("canon", c.id, "lore", c.title, shareOfList(c.player_visible_to, partyIds), {
+        make("canon", c.id, "lore", c.title, shareOfAudience(c), {
           detail: c.part === "truth" ? "Truth" : "Lore",
           alwaysEligible: c.part === "truth",
         }),

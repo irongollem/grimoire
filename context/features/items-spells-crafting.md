@@ -539,7 +539,7 @@ Not every discipline maps to an artisan's tool. Herbalism, Poisoncraft and Forge
 
 **Starter recipe data invariants** — `src/data/starterRecipes.test.ts` asserts four things, each because it shipped broken and nothing failed: no duplicate recipe names (the whole `painting` block was once duplicated, so every DM who imported got doubled cards); every output names an item that actually exists **in each edition**, as an SRD row from `WORKSHOP_LIBRARY_EQUIVALENTS` or a `gear.ts`/`provisions.ts`/`ammunition.ts` entry visible in that edition (`buildStarterRecipeChildRows` silently *drops* an output it cannot resolve, so the recipe imports fine and then crafts into nothing); every `discipline` is a real id; and no modifier repeats the discipline's workspace bonus (#1081: 119 starters carried "Full forge available" or its like beside the dialog's own workspace checkbox, so a player could take it twice, and migration `20261022091117` deleted the 353 copies campaigns had imported). Note the third list — ammunition was missing from the importer's lookup, which is why the two arrow/bolt recipes produced nothing.
 
-**Reveal control** — `AudienceRevealControl` on each recipe card controls which player characters can see the recipe in their portal. This can be changed directly from the list without entering the editor, and `RecipeSheet` and `RecipeEditor` carry the same control (#741).
+**Reveal control** — `AudienceValueRevealControl` on each recipe card controls which player characters can see the recipe in their portal. This can be changed directly from the list without entering the editor, and `RecipeSheet` and `RecipeEditor` carry the same control (#741).
 
 **Starter recipe import** — "Import Starter Recipes" button imports a built-in set of starter recipes (idempotent). The gear/provisions/ammunition items it mints as recipe outputs are deliberately left with `campaign_id: null` (#596 did not flip this one) — the existing-item lookup that keeps a second import idempotent is scoped by `user_id` alone, not by campaign, so if a second campaign's import stamped its own copy of "Torch" with that campaign's id, the crafting recipe in campaign two would resolve to an item invisible in campaign two's own Vault. Global is the correct scope for this basic universal gear, not an oversight.
 
@@ -574,7 +574,7 @@ Not every discipline maps to an artisan's tool. Herbalism, Poisoncraft and Forge
 
 ### Player Crafting (`/play/crafting`)
 
-Players see only recipes the DM has shared with them (via `audience` / `audience_members`) via `usePlayerCraftingRecipes`.
+Players see only recipes the DM has shared with them (via `audience` / `audience_members`) via `usePlayerCraftingRecipes`, which calls `get_player_recipes` (member list withheld). A player never selects `crafting_recipes` itself (#1292 PR 6d: its select policy is the author, the DM and the library authors; a direct select returned `audience_members`, the other characters' ids). The recipe's ingredients, outputs and modifiers are still read straight from their tables: their select policies keep the parent's rule (`recipe_id in (select id from crafting_recipes)`) and add `private.recipe_shown_to_reader(recipe_id)`, a definer that answers only whether the recipe is in the reader's audience, so a player reads the children of a recipe shown to them and of no other.
 
 **Discipline tabs** — only disciplines with at least one accessible recipe are shown. Tabs where the character lacks the required tool proficiency show a "NO PROF" badge and use dimmer styling.
 
@@ -738,7 +738,8 @@ A player asks what the materials on the bench could make ("Ask what these could 
 | `description`          | Tiptap JSON        |                                     |
 | `requires_proficiency` | boolean            | hard-lock on proficiency            |
 | `requires_tools`       | boolean            | hard-lock on tools                  |
-| `player_visible_to`    | string[]           | party member ids                    |
+| `audience`             | enum               | nobody, party, members (#1292 6c; was `player_visible_to`) |
+| `audience_members`     | string[]           | party member ids, only for `members` |
 | `image_url`            | string             | DM's own picture; null = the primary output's art |
 | `image_focal_point`    | object             | {x, y} for FocalImage               |
 

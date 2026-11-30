@@ -8,7 +8,9 @@ import type { AudienceValue } from "@/types/audience.types";
  * the tables hold now. A file written before that held `player_visible_to` and the `shared_with_party` latch; those are
  * translated the way the migration translated the stored rows (`audienceFromLatch`) and both old keys are dropped,
  * so nothing downstream ever sees them. A row that already carries the pair keeps it. This is old data in
- * someone's hands being upgraded on the way in, not a second path through the app.
+ * someone's hands being upgraded on the way in, not a second path through the app. Canon (`canon_entries`,
+ * `canon_lore_passages`, the last tables to move, #1292 PR 6d) is carried by neither a backup nor a bundle, so no file
+ * holds a canon row of the old shape and nothing here is for one.
  *
  * `mapIds` lets a restore remap the named characters onto the restored party's ids; a bundle, whose exporter's
  * party does not exist in the importer's account, clears the audience instead (`clearedAudience`).

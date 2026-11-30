@@ -111,8 +111,8 @@ select is(
 select set_config('request.jwt.claim.sub', '97100000-0000-4000-8000-000000000002', true);
 
 select is(
-  (select name from public.deities where id = '97100000-0000-4000-8000-000000000020'),
-  'The Kettle Witch', 'Pip can now read the deity the handout embeds');
+  (select d ->> 'name' from public.get_player_deities('97100000-0000-4000-8000-000000000010') d where d ->> 'id' = '97100000-0000-4000-8000-000000000020'),
+  'The Kettle Witch', 'Pip can now read the deity the handout embeds (through get_player_deities; a player does not select the table, #1292 6d)');
 
 select * from finish();
 rollback;

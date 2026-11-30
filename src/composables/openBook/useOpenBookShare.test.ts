@@ -20,7 +20,7 @@ function shareWithParty(targets: Parameters<ReturnType<typeof useShareWithParty>
   return mutation.mutateAsync({ partyIds: ["pc-1", "pc-2"], targets, seedNpcFields: new Set(["n-new"]) }).then(() => flushPromises());
 }
 
-describe("useShareWithParty (#1292 PR 6b)", () => {
+describe("useShareWithParty (#1292)", () => {
   beforeEach(() => {
     fake.reset();
     const old = { audience: "nobody", audience_members: [] };
@@ -32,11 +32,11 @@ describe("useShareWithParty (#1292 PR 6b)", () => {
       { id: "n-new", ...old, player_visible_fields: [] },
       { id: "n-old", ...old, player_visible_fields: ["name"] },
     ]);
-    fake.seed("canon_entries", [{ id: "c1", player_visible_to: [] }]);
+    fake.seed("canon_entries", [{ id: "c1", ...old }]);
     fake.seed("notes", [{ id: "no1", ...old }]);
   });
 
-  it("stores the party itself on a place, NPC, faction, pantheon, deity or note, never a list of today's party", async () => {
+  it("stores the party itself on a place, NPC, faction, pantheon, deity, note or canon entry, never a list of today's party", async () => {
     await shareWithParty([
       { type: "location", ids: ["l1"] },
       { type: "npc", ids: ["n-new", "n-old"] },
@@ -44,8 +44,9 @@ describe("useShareWithParty (#1292 PR 6b)", () => {
       { type: "pantheon", ids: ["p1"] },
       { type: "deity", ids: ["d1"] },
       { type: "note", ids: ["no1"] },
+      { type: "canon", ids: ["c1"] },
     ]);
-    for (const table of ["locations", "npcs", "factions", "pantheons", "deities", "notes"]) {
+    for (const table of ["locations", "npcs", "factions", "pantheons", "deities", "notes", "canon_entries"]) {
       for (const row of fake.rows(table)) expect(row, `${table} ${String(row.id)}`).toMatchObject({ audience: "party", audience_members: [] });
     }
   });
@@ -55,10 +56,5 @@ describe("useShareWithParty (#1292 PR 6b)", () => {
     const byId = new Map(fake.rows("npcs").map((row) => [row.id, row]));
     expect((byId.get("n-new")!.player_visible_fields as string[]).length).toBeGreaterThan(0);
     expect(byId.get("n-old")!.player_visible_fields).toEqual(["name"]);
-  });
-
-  it("gives canon, which still holds a list, every party member", async () => {
-    await shareWithParty([{ type: "canon", ids: ["c1"] }]);
-    expect(fake.rows("canon_entries")[0].player_visible_to).toEqual(["pc-1", "pc-2"]);
   });
 });

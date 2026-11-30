@@ -1,4 +1,5 @@
 import type { AiProvenance } from "../../supabase/functions/_shared/provenance/types.ts";
+import type { Audience } from "./audience.types.ts";
 /**
  * The campaign's canon (#1226): one table, `canon_entries`, holding the
  * premise, the truths, the forces, the secrets, the open questions, the lore
@@ -49,7 +50,12 @@ export interface CanonEntry {
   /** Tiptap JSON string. */
   body: string | null;
   sort_order: number;
-  player_visible_to: string[];
+  /**
+   * Who reads it: nobody, the party or the named characters (#1292 6d). A secret's audience counts only once it is
+   * revealed (`revealed_at`); a backstory is always its own character's besides.
+   */
+  audience: Audience;
+  audience_members: string[];
   /**
    * When a secret was revealed, or a truth told to the party (#1279 item 27). Set only on a secret or a truth: until
    * then players never read a secret, and a told truth's moment is what gives it a New dot and a place in a session.
@@ -99,7 +105,7 @@ export interface CanonEntry {
 
 /**
  * One passage of a lore entry, in order (`sort_order`). The first is told with the entry itself; every later one is
- * told on its own (`told_at`, to the party members in `player_visible_to`) and may say where it comes out: a place, a
+ * told on its own (`told_at`, to the audience below) and may say where it comes out: a place, a
  * person or a beat, at most one of the three.
  */
 export interface CanonLorePassage {
@@ -111,7 +117,9 @@ export interface CanonLorePassage {
   /** Tiptap JSON string. */
   body: string | null;
   sort_order: number;
-  player_visible_to: string[];
+  /** Who it is told to (#1292 6d): nobody, the party or the named characters. */
+  audience: Audience;
+  audience_members: string[];
   told_at: string | null;
   /** The session that was running when it was told; only ever set with `told_at`. */
   told_session_id: string | null;

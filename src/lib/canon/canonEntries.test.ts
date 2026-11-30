@@ -11,7 +11,7 @@ import { fetchCanonEntries } from "./canonEntries";
 
 const row = (over: Record<string, unknown>) => ({
   id: "e1", user_id: "dm-1", campaign_id: "c1", part: "truth", premise_kind: null, knowledge: "all", title: "t",
-  body: null, sort_order: 0, player_visible_to: [], image_url: null, ai_provenance: null,
+  body: null, sort_order: 0, audience: "nobody", audience_members: [], image_url: null, ai_provenance: null,
   created_at: "2026-11-19T10:00:00Z", updated_at: "2026-11-19T10:00:00Z", ...over,
 });
 
