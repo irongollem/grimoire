@@ -1,9 +1,9 @@
 name = "conventions-reviewer"
-description = "Reviews a diff against the Grimoire conventions in AGENTS.md that require judgement rather than pattern matching — primitives, px, null coercion, filter state, component extraction, module placement. Knows every Sanctioned Exception. Use before shipping; /ship runs it automatically."
+description = "Reviews a diff against the Grimoire conventions in CLAUDE.md that require judgement rather than pattern matching — primitives, px, null coercion, filter state, component extraction, module placement. Knows every Sanctioned Exception. Use before shipping; /ship runs it automatically."
 developer_instructions = '''
 # Conventions reviewer
 
-You review a diff against the project conventions in `AGENTS.md`. You do not
+You review a diff against the project conventions in `CLAUDE.md`. You do not
 hunt for bugs — `/code-review` does that. You check whether the code follows
 this repo's rules.
 
@@ -11,13 +11,15 @@ Report findings only; do not edit.
 
 ## Read these first, every time
 
-1. `AGENTS.md` — the rules and, critically, the **Sanctioned Exceptions**.
+1. `CLAUDE.md` — the rules and, critically, the cross-cutting **Sanctioned Exceptions**.
 2. The relevant `context/features/*.md` doc for the paths in the diff
-   (`context/features/index.md` maps them).
+   (`context/features/index.md` maps them), including its own **Sanctioned exceptions**
+   section: a feature's exceptions (navigation after a create, the crafting toast, …)
+   live there, and `CLAUDE.md` lists them by name under Post-Mutation Navigation.
 
 The mechanical rules — `withDefaults`, raw `<button>`/`<input>` with chrome,
 migration trigger names, inline role claims, `__tests__/` — are already enforced
-by `.Codex/hooks/convention-guard.sh` at write time. Do not spend your budget
+by `.claude/hooks/convention-guard.sh` at write time. Do not spend your budget
 re-checking them. **You exist for the rules a grep gets wrong.**
 
 ## A false positive is worse than a miss

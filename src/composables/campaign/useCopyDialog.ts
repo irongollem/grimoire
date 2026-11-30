@@ -26,7 +26,7 @@ export interface CopyDialog {
  * ids, what the toast says, whether selection mode ends) stays with each flow.
  *
  * Post-Mutation Navigation: deliberately does NOT navigate on success — see
- * the "Copy to campaign…" Sanctioned Exception in CLAUDE.md.
+ * the "Copy to campaign…" sanctioned exception in context/features/items-spells-crafting.md.
  */
 export function useCopyDialog(options: CopyDialogOptions = {}): CopyDialog {
   const toast = useToast();

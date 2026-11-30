@@ -847,7 +847,7 @@ found again however it is renamed, and a book the DM wrote by hand under the sam
 **Starting from an entry, and the Calendar** (item 32). **Start a quest from this** on a secret (`SecretOutlets`) or a
 force (its quests block) creates an undiscovered quest with the entry's title in the entry's arc, ties it to the entry
 (`canon_entry_quests`), for a secret makes a beat for each unplaced clue the DM ticks and places the clue there, and lands
-on the quest (`useStartQuestFrom`; a Sanctioned Exception in CLAUDE.md). It is several writes, not one transaction: a failed
+on the quest (`useStartQuestFrom`; a Sanctioned exception, [below](#sanctioned-exceptions)). It is several writes, not one transaction: a failed
 beat or tie is told and leaves the quest. **Put this step on the Calendar** on a dated force step makes a hidden world event
 on its date and points the step at it (`canon_force_steps.calendar_event_id`, emptied when the event is deleted; the event
 is taken back if the pointer cannot be written), so "On the Calendar" opens the event's month wherever the DM moves it and
@@ -961,3 +961,11 @@ share the writes and `factReview`, not a component. Adding a fact of your own an
 section's intro says so and links to it.
 
 **A book drawn from the campaign (story 8).** The Scriptorium can draw a setting book from the canon and the Atlas, For the DM or For the players, as chapters of linked entries (`entityEmbed` with `entityType: "canon"` for canon rows), so the book follows the campaign until published. The DM's book sets each secret in a DM box; a players' book is built from, and its preview and PDF resolved from, the Open Book snapshot, never the DM's tables. See publishing-tools.md, "From this campaign".
+
+## Sanctioned exceptions
+
+*Moved verbatim from `CLAUDE.md` "Sanctioned Exceptions". They look like oversights and get "fixed", so they are written down here, next to the feature.*
+
+- **Starting a quest from a secret or a force opens it, and that is not a Post-Mutation Navigation violation.** *Start a quest from this* (#1279 item 32, `useStartQuestFrom`) creates the quest, ties it to the entry and lands on `/quests/:id`, because the DM's next act is to build its story; the quest list would confirm nothing they can act on. Creating a quest from the Quests list still lands on the list.
+- **New NPC from this backstory stays on the backstory, and that is not a Post-Mutation Navigation violation.** On a backstory in the Canon page a small form (a name, an optional relationship) creates a hidden NPC tied to the character (a contact unless the DM picks another relationship) and leaves the DM where they are (`useNewBackstoryNpc`, #1226 story 10, #1258 item 25, #1279 item 12). The new person appears in the character's Connections block on the backstory, which is the list here and so the confirmation. It used to land on the new sheet, which lost the DM's place in the backstory.
+- **Write lore about this person opens the lore it creates, and that is not a Post-Mutation Navigation violation.** On an NPC's sheet the button creates a lore entry tied `about` the NPC and lands on it in the Canon (`useNpcLore`, #1258 item 26), because the entry is made empty and the DM's next act is to write its passages; the NPC's sheet lists it under "Told of in", one click back.

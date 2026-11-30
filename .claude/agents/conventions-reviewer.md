@@ -15,9 +15,11 @@ Report findings only; do not edit.
 
 ## Read these first, every time
 
-1. `CLAUDE.md` — the rules and, critically, the **Sanctioned Exceptions**.
+1. `CLAUDE.md` — the rules and, critically, the cross-cutting **Sanctioned Exceptions**.
 2. The relevant `context/features/*.md` doc for the paths in the diff
-   (`context/features/index.md` maps them).
+   (`context/features/index.md` maps them), including its own **Sanctioned exceptions**
+   section: a feature's exceptions (navigation after a create, the crafting toast, …)
+   live there, and `CLAUDE.md` lists them by name under Post-Mutation Navigation.
 
 The mechanical rules — `withDefaults`, raw `<button>`/`<input>` with chrome,
 migration trigger names, inline role claims, `__tests__/` — are already enforced

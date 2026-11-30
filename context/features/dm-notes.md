@@ -82,3 +82,9 @@ Because the doorbell rings for whatever campaign a note names, `entity_notes`' i
 - `src/lib/dmNotes/registry.ts`, `src/stores/scratchpad.ts`, `src/types/dmNote.types.ts`
 - `supabase/migrations/20261006093358_dm_notes_scratchpad.sql`
 - Manual: `src/manual/running-dm-notes.md`
+
+## Design record: Vellum ink
+
+*These records were the numbered design list in `CLAUDE.md` ("The Design Is The Spec"). The numbers are kept because the records cite each other. `CLAUDE.md` keeps the one-line table that points here.*
+
+**Design 5.** **Vellum ink** is epic #1031 (8 Oct 2026), drawn on the *Vellum Ink* canvas (claude.ai artifact `7ki7cZxWSVDq5xDC67CNLn`, frames `01 Delta` to `08 Pro note`, on the *Dungeon Grimoire* design system). Print is the book's voice and hand is the DM's: what is typed into an `AppInput` is set in Fondamento, and so is a DM note's whole text (`DmNoteBox` carries `data-hand`); placeholders and everything scanned at the table stay in print. A short field is a line on a card surface (`bg-card`, which includes the sidebar and the phone search overlay) and a torn slip on the bare page; stat grids keep their boxes. Anything floating carries `data-slip` and is drawn as a torn slip with a `border-image`, not a `::before`, because an input cannot have one and a `::before` scrolls away inside a list. A new menu, popover or picker list gets `data-slip`; read the epic body before changing any of it.

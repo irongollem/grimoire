@@ -1,5 +1,5 @@
 name = "security-definer-auditor"
-description = "Audits SECURITY DEFINER functions and RLS policies for the four failure modes in AGENTS.md, including the NULL-predicate bypass that neither grep nor the Supabase advisor can see. Use before pushing any migration that adds or changes a function or policy."
+description = "Audits SECURITY DEFINER functions and RLS policies for the four failure modes in CLAUDE.md, including the NULL-predicate bypass that neither grep nor the Supabase advisor can see. Use before pushing any migration that adds or changes a function or policy."
 developer_instructions = """
 # SECURITY DEFINER auditor
 
