@@ -34,6 +34,7 @@ const KIND_LABELS: Record<string, string> = {
 
 /** The page of a kind of row, by its id. A kind not listed has no page of its own. */
 const KIND_ROUTES: Record<string, (id: string) => string> = {
+  canon_entries: (id) => `/canon?entry=${id}`,
   crafting_recipes: (id) => `/crafting/${id}`,
   deities: (id) => `/deities/${id}`,
   factions: (id) => `/factions/${id}`,
@@ -47,6 +48,15 @@ const KIND_ROUTES: Record<string, (id: string) => string> = {
   quests: (id) => `/quests/${id}`,
   scriptorium_documents: (id) => `/scriptorium/${id}`,
 };
+
+/**
+ * Kinds `get_newcomer_gaps` returns that have no page to link to: a discovered monster is a row of what the party has
+ * met, drawn inside its monster's page by the monster's id, which the gap does not carry.
+ */
+export const UNLINKED_GAP_KINDS: readonly string[] = ["discovered_monsters"];
+
+/** Every kind the function can return (`private.newcomer_kinds()`); a test holds this equal to the migration. */
+export const GAP_KINDS: readonly string[] = Object.keys(KIND_LABELS);
 
 /** The tag before a gap's label. An unknown kind (a table the function learns later) shows its own name. */
 export function gapKindLabel(kind: string): string {
