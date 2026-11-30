@@ -1,0 +1,95 @@
+import { describe, expect, it } from "vitest";
+import { PASSIVE_EFFECT_KINDS, type PassiveEffect } from "../../systems/dnd5e/engine/effects.types.ts";
+import { parseMechanics } from "./mechanics.ts";
+
+/** One valid effect of every kind, so adding a kind to the vocabulary without a parser case fails the round trip below. */
+const SAMPLES: Record<(typeof PASSIVE_EFFECT_KINDS)[number], PassiveEffect> = {
+  d20_mode: { kind: "d20_mode", mode: "advantage", test: { roll: "save", abilities: ["wis"], against: ["frightened"] }, when: { toggle: "raging" } },
+  d20_bonus: { kind: "d20_bonus", test: { roll: "check", unproficient_only: true, skills: ["stealth"] }, add: [{ kind: "proficiency", multiplier: 0.5 }, { kind: "flat", value: 1 }], dice: "1d4", side: "by" },
+  d20_floor: { kind: "d20_floor", test: { roll: "check", skills: ["stealth"] }, min_die: 10 },
+  ac_base: { kind: "ac_base", label: "Unarmored Defense", base: 10, add: [{ kind: "ability", ability: "dex" }, { kind: "ability", ability: "con" }], allows_shield: true, when: { armor: "none" } },
+  ac_bonus: { kind: "ac_bonus", add: [{ kind: "flat", value: 1 }] },
+  ac_floor: { kind: "ac_floor", value: 13 },
+  speed: { kind: "speed", mode: "all", op: "add", value: [{ kind: "flat", value: 10 }] },
+  size: { kind: "size", purpose: "carry", steps: 1 },
+  sense: { kind: "sense", sense: "devils_sight", feet: 120 },
+  defense: { kind: "defense", level: "resistance", damage_types: ["fire", "cold"] },
+  condition_immunity: { kind: "condition_immunity", conditions: ["Poisoned"] },
+  hp_max: { kind: "hp_max", add: [{ kind: "level", of: "class", per: 2 }] },
+  attacks_per_action: { kind: "attacks_per_action", count: { "5": 2, "11": 3 }, only: "pact_weapon" },
+  crit_range: { kind: "crit_range", from: 19 },
+  condition: { kind: "condition", name: "Exhaustion", level: 1 },
+  prompt_save: {
+    kind: "prompt_save",
+    trigger: "turn_start",
+    ability: "con",
+    dc: [{ kind: "flat", value: 8 }, { kind: "proficiency" }, { kind: "ability", ability: "con" }],
+    on_fail: [{ kind: "condition", name: "Poisoned" }, { kind: "note", text: "Burns" }],
+  },
+  unlocks: { kind: "unlocks", system: "disguise" },
+  note: { kind: "note", text: "Speaks with beasts", side: "against" },
+  auto_crit_against: { kind: "auto_crit_against", within_feet: 5, side: "against" },
+};
+
+describe("mechanics.passive", () => {
+  // Bug: a kind the parser forgot was silently lost on save, or the whole list rejected.
+  it.each(PASSIVE_EFFECT_KINDS)("keeps a valid %s effect exactly as written", (kind) => {
+    const { mechanics, errors } = parseMechanics({ passive: [SAMPLES[kind]] });
+    expect(errors).toEqual([]);
+    expect(mechanics.passive).toEqual([SAMPLES[kind]]);
+  });
+
+  // Bug: a row written by a newer app, with a kind this one lacks, threw and hid the feature's other effects.
+  it("drops an unknown kind and reports it, keeping the valid ones around it", () => {
+    const parse = () => parseMechanics({ passive: [SAMPLES.ac_bonus, { kind: "levitate", height: 5 }, SAMPLES.size] });
+    expect(parse).not.toThrow();
+    const { mechanics, errors } = parse();
+    expect(mechanics.passive).toEqual([SAMPLES.ac_bonus, SAMPLES.size]);
+    expect(errors).toEqual(["passive[1].kind: unknown kind 'levitate'"]);
+  });
+
+  it("leaves `passive` off when nothing in it is valid, and reports a non-list", () => {
+    expect("passive" in parseMechanics({ passive: [{ kind: "levitate" }] }).mechanics).toBe(false);
+    expect(parseMechanics({ passive: "advantage" }).errors).toEqual(["passive: expected a list"]);
+  });
+
+  // Bug: an effect with a missing or wrong field was accepted, then crashed or no-oped in a resolver.
+  it.each([
+    [{ kind: "speed", mode: "walk", op: "add", value: [] }, "value"],
+    [{ kind: "speed", mode: "teleport", op: "add", value: [{ kind: "flat", value: 1 }] }, "mode"],
+    [{ kind: "sense", sense: "x-ray", feet: 30 }, "sense"],
+    [{ kind: "d20_mode", mode: "maybe", test: { roll: "any" } }, "mode"],
+    [{ kind: "d20_mode", mode: "advantage" }, "test"],
+    [{ kind: "d20_mode", mode: "advantage", test: { roll: "luck" } }, "roll"],
+    [{ kind: "d20_bonus", test: { roll: "any" }, add: [{ kind: "ability", ability: "luck" }] }, "ability"],
+    [{ kind: "hp_max", add: "lots" }, "add"],
+    [{ kind: "ac_bonus", add: [{ kind: "flat", value: 1 }], when: { armor: "plate" } }, "armor"],
+    [{ kind: "ac_bonus", add: [{ kind: "flat", value: 1 }], side: "sideways" }, "side"],
+    [{ kind: "ac_base", label: "x", base: 10, add: [] }, "allows_shield"],
+    [{ kind: "unlocks", system: "flight" }, "system"],
+    [{ kind: "attacks_per_action", count: 2 }, "count"],
+    [{ kind: "d20_bonus", test: { roll: "check", skills: ["luck"] }, add: [{ kind: "flat", value: 1 }] }, "skills"],
+  ])("rejects %j", (effect, field) => {
+    const { mechanics, errors } = parseMechanics({ passive: [effect] });
+    expect(mechanics.passive).toBeUndefined();
+    expect(errors.join()).toContain(field);
+  });
+
+  it("accepts as_walk without an amount, and a proficiency amount with no multiplier", () => {
+    expect(parseMechanics({ passive: [{ kind: "speed", mode: "fly", op: "as_walk", value: [] }] }).errors).toEqual([]);
+    expect(parseMechanics({ passive: [{ kind: "ac_bonus", add: [{ kind: "proficiency" }] }] }).mechanics.passive).toEqual([{ kind: "ac_bonus", add: [{ kind: "proficiency" }] }]);
+  });
+
+  // Bug: a bad entry inside a prompted save's failure list lost the save, or let a bad effect through.
+  it("reads a prompted save's failure list like any other list, dropping what it cannot read", () => {
+    const { mechanics, errors } = parseMechanics({ passive: [{ ...SAMPLES.prompt_save, on_fail: [{ kind: "levitate" }, { kind: "note", text: "ok" }] }] });
+    expect(errors).toEqual(["passive[0].on_fail[0].kind: unknown kind 'levitate'"]);
+    expect(mechanics.passive?.[0]).toMatchObject({ kind: "prompt_save", on_fail: [{ kind: "note", text: "ok" }] });
+  });
+
+  it("keeps a by-level table's levels and reports one that is not a level", () => {
+    const { mechanics, errors } = parseMechanics({ passive: [{ kind: "attacks_per_action", count: { "5": 2, "99": 3 } }] });
+    expect(mechanics.passive).toEqual([{ kind: "attacks_per_action", count: { "5": 2 } }]);
+    expect(errors.join()).toContain("99");
+  });
+});

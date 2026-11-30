@@ -1,0 +1,333 @@
+import type { RollMode } from "../dice/rollMode.ts";
+import type { AbilityKey, Amount, D20Roll, D20Test, DefenseLevel, EffectSource, Movement, SenseKind, Sourced, When } from "./effects.types.ts";
+import { SIZE_CATEGORIES, type EngineSubject, type SizeCategory } from "./subject.types.ts";
+
+/**
+ * How effects combine (#911). Composition is fixed by phase, never by the order the sources were collected in, so a
+ * feature granted later cannot flip what an earlier one decided. Everything here is pure and takes effects that have
+ * already been filtered to the ones that apply (`holds`, `matchesD20`); `resolve.ts` does the filtering.
+ */
+
+export function abilityMod(subject: EngineSubject, ability: AbilityKey): number {
+  return Math.floor((subject.abilityScores[ability] - 10) / 2);
+}
+
+/** The value at the nearest listed level at or below `level`; null below the first listed one. */
+export function atLevel(values: Readonly<Record<string, number>>, level: number): number | null {
+  let best: number | null = null;
+  let bestLevel = 0;
+  for (const [key, value] of Object.entries(values)) {
+    const at = Number(key);
+    if (at <= level && at > bestLevel) {
+      best = value;
+      bestLevel = at;
+    }
+  }
+  return best;
+}
+
+/** The level an amount or a table reads for an effect: the granting class's when the source knows it, else the character's. */
+function levelOf(subject: EngineSubject, source: EffectSource | undefined): number {
+  return source?.classLevel ?? subject.level;
+}
+
+/** What an `Amount` comes to for this creature, for the effect of `source`. */
+export function amountValue(amount: Amount, subject: EngineSubject, source?: EffectSource): number {
+  switch (amount.kind) {
+    case "flat": return amount.value;
+    case "ability": return abilityMod(subject, amount.ability);
+    case "proficiency": return Math.floor(subject.proficiencyBonus * (amount.multiplier ?? 1));
+    case "level": return (amount.per ?? 1) * (amount.of === "character" ? subject.level : levelOf(subject, source));
+    case "by_level": return atLevel(amount.values, levelOf(subject, source)) ?? 0;
+    case "tracker": return (source && subject.trackers?.[source.id]) || 0;
+  }
+}
+
+/** A list of amounts, summed. */
+export function sumAmounts(amounts: readonly Amount[], subject: EngineSubject, source?: EffectSource): number {
+  return amounts.reduce((sum, a) => sum + amountValue(a, subject, source), 0);
+}
+
+/** Whether every part of a `when` holds for this creature. No `when` always holds. */
+export function holds(when: When | undefined, subject: EngineSubject, ruleset?: "2014" | "2024"): boolean {
+  if (!when) return true;
+  if (when.armor !== undefined) {
+    const ok = when.armor === "not_heavy" ? subject.armor !== "heavy" : when.armor === subject.armor;
+    if (!ok) return false;
+  }
+  if (when.shield !== undefined && when.shield !== subject.shield) return false;
+  if (when.toggle !== undefined && !subject.toggles.includes(when.toggle)) return false;
+  if (when.condition !== undefined && !subject.conditions.some((c) => c.name === when.condition)) return false;
+  if (when.ruleset !== undefined && when.ruleset !== ruleset) return false;
+  // `equipped` and `attuned` belong to an item source, which the caller already resolves before handing its effects in.
+  return true;
+}
+
+const includesAny = (wanted: readonly string[], have: readonly string[] | undefined): boolean =>
+  have !== undefined && have.some((h) => wanted.some((w) => w.toLowerCase() === h.toLowerCase()));
+
+/**
+ * Whether a filter covers a roll. A part the filter names but the roll does not state does not match. An initiative
+ * roll also counts as a Dex check, a concentration roll as a Con save and a death save as a save.
+ */
+export function matchesD20(filter: D20Test, roll: D20Roll): boolean {
+  switch (filter.roll) {
+    case "any":
+      return true;
+    case "attack": {
+      if (roll.roll !== "attack") return false;
+      if (filter.delivery !== undefined && filter.delivery !== roll.delivery) return false;
+      if (filter.with !== undefined && filter.with !== roll.with) return false;
+      if (filter.within_five_feet !== undefined && filter.within_five_feet !== roll.within_five_feet) return false;
+      return true;
+    }
+    case "check": {
+      if (roll.roll !== "check" && roll.roll !== "initiative") return false;
+      const ability: AbilityKey | undefined = roll.roll === "initiative" ? "dex" : roll.ability;
+      if (filter.abilities && (ability === undefined || !filter.abilities.includes(ability))) return false;
+      if (filter.skills && (roll.roll !== "check" || roll.skill === undefined || !filter.skills.includes(roll.skill))) return false;
+      if (filter.unproficient_only && (roll.roll !== "check" || roll.proficient !== false)) return false;
+      return true;
+    }
+    case "save": {
+      if (roll.roll !== "save" && roll.roll !== "concentration" && roll.roll !== "death_save") return false;
+      const ability: AbilityKey | undefined = roll.roll === "concentration" ? "con" : roll.roll === "save" ? roll.ability : undefined;
+      if (filter.abilities && (ability === undefined || !filter.abilities.includes(ability))) return false;
+      if (filter.against && (roll.roll !== "save" || !includesAny(filter.against, roll.against))) return false;
+      return true;
+    }
+    case "initiative":
+    case "death_save":
+    case "concentration":
+      return roll.roll === filter.roll;
+  }
+}
+
+/** Drops a repeat of the same source's same effect, so one source counts once however many ways it was collected. */
+export function dedupeBySource(effects: readonly Sourced[]): Sourced[] {
+  const seen = new Set<string>();
+  const out: Sourced[] = [];
+  for (const sourced of effects) {
+    const key = `${sourced.source.kind}:${sourced.source.id}:${JSON.stringify(sourced.effect)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(sourced);
+  }
+  return out;
+}
+
+// ── d20 ───────────────────────────────────────────────────────────────────────
+
+/**
+ * Collect every advantage and every disadvantage, then decide once: any of each is a straight roll, however many of
+ * either there are and in whatever order they arrived.
+ */
+export function composeMode(effects: readonly Sourced[]): { mode: RollMode; reasons: Sourced[] } {
+  const adv = effects.filter((s) => s.effect.kind === "d20_mode" && s.effect.mode === "advantage");
+  const dis = effects.filter((s) => s.effect.kind === "d20_mode" && s.effect.mode === "disadvantage");
+  const mode: RollMode = (adv.length > 0) === (dis.length > 0) ? "normal" : adv.length > 0 ? "advantage" : "disadvantage";
+  return { mode, reasons: [...adv, ...dis] };
+}
+
+/** Flat bonuses summed and dice listed, each source once. */
+export function composeBonus(effects: readonly Sourced[], subject: EngineSubject): { bonus: number; dice: string[]; reasons: Sourced[] } {
+  const reasons = dedupeBySource(effects.filter((s) => s.effect.kind === "d20_bonus"));
+  let bonus = 0;
+  const dice: string[] = [];
+  for (const { effect, source } of reasons) {
+    if (effect.kind !== "d20_bonus") continue;
+    bonus += sumAmounts(effect.add, subject, source);
+    if (effect.dice !== undefined) dice.push(effect.dice);
+  }
+  return { bonus, dice, reasons };
+}
+
+/** The highest floor on a natural roll, or null when none. */
+export function composeFloor(effects: readonly Sourced[]): { floor: number | null; reasons: Sourced[] } {
+  let floor: number | null = null;
+  let reasons: Sourced[] = [];
+  for (const s of effects) {
+    if (s.effect.kind !== "d20_floor") continue;
+    if (floor === null || s.effect.min_die > floor) {
+      floor = s.effect.min_die;
+      reasons = [s];
+    }
+  }
+  return { floor, reasons };
+}
+
+/** Whether a hit is automatically critical: any `auto_crit_against` that holds, within its distance. */
+export function composeAutoCrit(effects: readonly Sourced[], withinFiveFeet: boolean | undefined): { value: boolean; reasons: Sourced[] } {
+  const reasons = effects.filter((s) => s.effect.kind === "auto_crit_against" && (s.effect.within_feet === undefined || (s.effect.within_feet <= 5 && withinFiveFeet === true)));
+  return { value: reasons.length > 0, reasons };
+}
+
+// ── AC ────────────────────────────────────────────────────────────────────────
+
+/**
+ * Armor Class by phase: the highest valid base, then the bonuses, then the floors. A base is valid when its `when`
+ * holds, and a carried shield rules out a base that does not `allows_shield` (a monk's Unarmored Defense) while the
+ * plain 10 + Dex and the armor's own figure stay open. `effects` are the ones whose `when` already holds.
+ */
+export function composeAc(effects: readonly Sourced[], subject: EngineSubject): { value: number; reasons: Sourced[] } {
+  let best = 10 + abilityMod(subject, "dex");
+  let reasons: Sourced[] = [];
+  if (subject.armorAc !== undefined && subject.armorAc > best) best = subject.armorAc;
+  for (const s of effects) {
+    if (s.effect.kind !== "ac_base") continue;
+    if (subject.shield && !s.effect.allows_shield) continue;
+    const value = s.effect.base + sumAmounts(s.effect.add, subject, s.source);
+    if (value > best) {
+      best = value;
+      reasons = [s];
+    }
+  }
+  const bonuses = dedupeBySource(effects.filter((s) => s.effect.kind === "ac_bonus"));
+  let value = best;
+  for (const { effect, source } of bonuses) if (effect.kind === "ac_bonus") value += sumAmounts(effect.add, subject, source);
+  const floors: Sourced[] = [];
+  for (const s of effects) {
+    if (s.effect.kind === "ac_floor" && s.effect.value > value) {
+      value = s.effect.value;
+      floors.push(s);
+    }
+  }
+  return { value, reasons: [...reasons, ...bonuses, ...floors] };
+}
+
+// ── Speed ─────────────────────────────────────────────────────────────────────
+
+/**
+ * Speed by phase: the base, then `as_walk` (a movement that is at least the walking speed), then every `add`, then
+ * every `multiply`, then the lowest `cap`, never below 0. The result is whole feet, rounded down.
+ */
+export function composeSpeed(effects: readonly Sourced[], subject: EngineSubject, movement: Movement): { value: number; reasons: Sourced[] } {
+  const speedEffects = effects.filter((s) => s.effect.kind === "speed" && (s.effect.mode === movement || s.effect.mode === "all"));
+  const walk = subject.speeds.walk ?? 0;
+  let value = subject.speeds[movement] ?? 0;
+  const reasons: Sourced[] = [];
+  for (const s of speedEffects) {
+    if (s.effect.kind === "speed" && s.effect.op === "as_walk" && s.effect.mode === movement && walk > value) {
+      value = walk;
+      reasons.push(s);
+    }
+  }
+  for (const s of speedEffects) {
+    if (s.effect.kind === "speed" && s.effect.op === "add") {
+      value += sumAmounts(s.effect.value, subject, s.source);
+      reasons.push(s);
+    }
+  }
+  for (const s of speedEffects) {
+    if (s.effect.kind === "speed" && s.effect.op === "multiply") {
+      value *= sumAmounts(s.effect.value, subject, s.source);
+      reasons.push(s);
+    }
+  }
+  value = Math.floor(value);
+  let cap: { source: Sourced; value: number } | null = null;
+  for (const s of speedEffects) {
+    if (s.effect.kind !== "speed" || s.effect.op !== "cap") continue;
+    const limit = sumAmounts(s.effect.value, subject, s.source);
+    if (cap === null || limit < cap.value) cap = { source: s, value: limit };
+  }
+  if (cap !== null) {
+    value = Math.min(value, cap.value);
+    reasons.push(cap.source);
+  }
+  return { value: Math.max(0, value), reasons };
+}
+
+// ── Best value wins ───────────────────────────────────────────────────────────
+
+/** Each sense at the best range any source gives, or the creature's own when that is better. */
+export function composeSenses(effects: readonly Sourced[], base: EngineSubject["senses"]): { value: Partial<Record<SenseKind, number>>; reasons: Sourced[] } {
+  const value: Partial<Record<SenseKind, number>> = { ...base };
+  const winners = new Map<SenseKind, Sourced>();
+  for (const s of effects) {
+    if (s.effect.kind !== "sense") continue;
+    if (s.effect.feet > (value[s.effect.sense] ?? 0)) {
+      value[s.effect.sense] = s.effect.feet;
+      winners.set(s.effect.sense, s);
+    }
+  }
+  return { value, reasons: [...winners.values()] };
+}
+
+/**
+ * The most attacks any source gives (its table read at the granting class level), never fewer than the base. An effect
+ * limited with `only` counts only when that is the kind of attack being asked about.
+ */
+export function composeAttacks(effects: readonly Sourced[], subject: EngineSubject, base: number, only?: "pact_weapon"): { value: number; reasons: Sourced[] } {
+  let value = base;
+  let reasons: Sourced[] = [];
+  for (const s of effects) {
+    if (s.effect.kind !== "attacks_per_action") continue;
+    if (s.effect.only !== undefined && s.effect.only !== only) continue;
+    const count = atLevel(s.effect.count, levelOf(subject, s.source));
+    if (count !== null && count > value) {
+      value = count;
+      reasons = [s];
+    }
+  }
+  return { value, reasons };
+}
+
+/** The lowest natural roll that is a critical hit: 20, or lower where a source says so. */
+export function composeCritRange(effects: readonly Sourced[]): { value: number; reasons: Sourced[] } {
+  let value = 20;
+  let reasons: Sourced[] = [];
+  for (const s of effects) {
+    if (s.effect.kind === "crit_range" && s.effect.from < value) {
+      value = s.effect.from;
+      reasons = [s];
+    }
+  }
+  return { value, reasons };
+}
+
+/** The size the creature counts as for carrying: its own, moved up by the most any source gives, capped at the top. */
+export function composeCarrySize(effects: readonly Sourced[], size: SizeCategory): { value: SizeCategory; reasons: Sourced[] } {
+  let steps = 0;
+  let reasons: Sourced[] = [];
+  for (const s of effects) {
+    if (s.effect.kind === "size" && s.effect.steps > steps) {
+      steps = s.effect.steps;
+      reasons = [s];
+    }
+  }
+  const index = Math.min(SIZE_CATEGORIES.length - 1, SIZE_CATEGORIES.indexOf(size) + steps);
+  return { value: SIZE_CATEGORIES[index] ?? size, reasons };
+}
+
+/** Hit points added to the maximum, each source once. */
+export function composeHpMax(effects: readonly Sourced[], subject: EngineSubject): { value: number; reasons: Sourced[] } {
+  const reasons = dedupeBySource(effects.filter((s) => s.effect.kind === "hp_max"));
+  let value = 0;
+  for (const { effect, source } of reasons) if (effect.kind === "hp_max") value += sumAmounts(effect.add, subject, source);
+  return { value, reasons };
+}
+
+// ── Union ─────────────────────────────────────────────────────────────────────
+
+export interface Defenses {
+  damage: Record<DefenseLevel, string[]>;
+  conditions: string[];
+}
+
+/** Every resistance, vulnerability, immunity and condition immunity any source gives, each once. */
+export function composeDefenses(effects: readonly Sourced[]): { value: Defenses; reasons: Sourced[] } {
+  const value: Defenses = { damage: { resistance: [], vulnerability: [], immunity: [] }, conditions: [] };
+  const reasons: Sourced[] = [];
+  for (const s of effects) {
+    const e = s.effect;
+    if (e.kind === "defense") {
+      for (const type of e.damage_types) if (!value.damage[e.level].includes(type)) value.damage[e.level].push(type);
+      reasons.push(s);
+    } else if (e.kind === "condition_immunity") {
+      for (const name of e.conditions) if (!value.conditions.includes(name)) value.conditions.push(name);
+      reasons.push(s);
+    }
+  }
+  return { value, reasons };
+}
