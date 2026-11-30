@@ -19,7 +19,6 @@ CREATE TABLE public.character_classes (
     class_definition_kind text NOT NULL,
     subclass_definition_id uuid,
     subclass_variant text,
-    capabilities text[] DEFAULT '{}'::text[] NOT NULL,
     CONSTRAINT character_classes_definition_kind_check CHECK ((class_definition_kind = ANY (ARRAY['system'::text, 'custom'::text]))),
     CONSTRAINT character_classes_levels_check CHECK (((levels >= 1) AND (levels <= 20))),
     CONSTRAINT character_classes_subclass_pair_check CHECK (((subclass_name IS NULL) = (subclass_definition_id IS NULL))),
@@ -58,11 +57,6 @@ CREATE INDEX character_classes_subclass_definition_idx ON public.character_class
 --
 ALTER TABLE ONLY public.character_classes
     ADD CONSTRAINT character_classes_party_member_id_fkey FOREIGN KEY (party_member_id) REFERENCES public.party_members(id) ON DELETE CASCADE;
-
---
--- Name: character_classes character_classes_capabilities; Type: TRIGGER; Schema: public; Owner: -
---
-CREATE TRIGGER character_classes_capabilities BEFORE INSERT OR UPDATE ON public.character_classes FOR EACH ROW EXECUTE FUNCTION private.character_class_capabilities();
 
 --
 -- Name: character_classes character_classes_level_cap; Type: TRIGGER; Schema: public; Owner: -

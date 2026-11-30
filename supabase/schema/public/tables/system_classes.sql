@@ -33,10 +33,8 @@ CREATE TABLE public.system_classes (
     image_url text,
     focal_point jsonb,
     focal_point_checked_at timestamp with time zone,
-    capabilities text[] DEFAULT '{}'::text[] NOT NULL,
     skill_choice_count smallint DEFAULT 2 NOT NULL,
     skill_choices text[] DEFAULT '{}'::text[] NOT NULL,
-    CONSTRAINT system_classes_capabilities_known CHECK ((capabilities <@ ARRAY['wild_shape'::text, 'jack_of_all_trades'::text])),
     CONSTRAINT system_classes_ruleset_check CHECK ((ruleset = ANY (ARRAY['2014'::text, '2024'::text]))),
     CONSTRAINT system_classes_skill_choice_count_check CHECK (((skill_choice_count >= 0) AND (skill_choice_count <= 18)))
 );
@@ -52,11 +50,6 @@ ALTER TABLE ONLY public.system_classes
 --
 ALTER TABLE ONLY public.system_classes
     ADD CONSTRAINT system_classes_ruleset_name_unique UNIQUE (ruleset, class_name);
-
---
--- Name: system_classes system_classes_capabilities_changed; Type: TRIGGER; Schema: public; Owner: -
---
-CREATE TRIGGER system_classes_capabilities_changed AFTER UPDATE OF capabilities ON public.system_classes FOR EACH ROW WHEN ((old.capabilities IS DISTINCT FROM new.capabilities)) EXECUTE FUNCTION private.class_definition_capabilities_changed();
 
 --
 -- Name: system_classes system_classes_updated_at; Type: TRIGGER; Schema: public; Owner: -

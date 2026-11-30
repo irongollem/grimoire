@@ -36,10 +36,8 @@ CREATE TABLE public.custom_classes (
     ai_provenance jsonb,
     image_url text,
     focal_point jsonb,
-    capabilities text[] DEFAULT '{}'::text[] NOT NULL,
     skill_choice_count smallint DEFAULT 2 NOT NULL,
     skill_choices text[] DEFAULT '{}'::text[] NOT NULL,
-    CONSTRAINT custom_classes_capabilities_known CHECK ((capabilities <@ ARRAY['wild_shape'::text, 'jack_of_all_trades'::text])),
     CONSTRAINT custom_classes_ruleset_check CHECK (((ruleset IS NULL) OR (ruleset = ANY (ARRAY['2014'::text, '2024'::text])))),
     CONSTRAINT custom_classes_skill_choice_count_check CHECK (((skill_choice_count >= 0) AND (skill_choice_count <= 18)))
 );
@@ -86,11 +84,6 @@ ALTER TABLE ONLY public.custom_classes
 --
 ALTER TABLE ONLY public.custom_classes
     ADD CONSTRAINT custom_classes_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
-
---
--- Name: custom_classes custom_classes_capabilities_changed; Type: TRIGGER; Schema: public; Owner: -
---
-CREATE TRIGGER custom_classes_capabilities_changed AFTER UPDATE OF capabilities ON public.custom_classes FOR EACH ROW WHEN ((old.capabilities IS DISTINCT FROM new.capabilities)) EXECUTE FUNCTION private.class_definition_capabilities_changed();
 
 --
 -- Name: custom_classes custom_classes_guard_content_author; Type: TRIGGER; Schema: public; Owner: -

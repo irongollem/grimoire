@@ -3576,7 +3576,6 @@ export type Database = {
       }
       character_classes: {
         Row: {
-          capabilities: string[]
           class_definition_id: string
           class_definition_kind: string
           class_name: string
@@ -3593,7 +3592,6 @@ export type Database = {
           updated_at: string
         }
         Insert: {
-          capabilities?: string[]
           class_definition_id: string
           class_definition_kind: string
           class_name: string
@@ -3610,7 +3608,6 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          capabilities?: string[]
           class_definition_id?: string
           class_definition_kind?: string
           class_name?: string
@@ -4677,7 +4674,6 @@ export type Database = {
           armor_proficiencies: string[]
           campaign_id: string | null
           cantrips_known: number[] | null
-          capabilities: string[]
           caster_type: string
           class_name: string
           conceptual_key: string | null
@@ -4713,7 +4709,6 @@ export type Database = {
           armor_proficiencies?: string[]
           campaign_id?: string | null
           cantrips_known?: number[] | null
-          capabilities?: string[]
           caster_type?: string
           class_name: string
           conceptual_key?: string | null
@@ -4749,7 +4744,6 @@ export type Database = {
           armor_proficiencies?: string[]
           campaign_id?: string | null
           cantrips_known?: number[] | null
-          capabilities?: string[]
           caster_type?: string
           class_name?: string
           conceptual_key?: string | null
@@ -14950,7 +14944,6 @@ export type Database = {
         Row: {
           armor_proficiencies: string[]
           cantrips_known: number[] | null
-          capabilities: string[]
           caster_type: string
           class_name: string
           conceptual_key: string
@@ -14983,7 +14976,6 @@ export type Database = {
         Insert: {
           armor_proficiencies?: string[]
           cantrips_known?: number[] | null
-          capabilities?: string[]
           caster_type?: string
           class_name: string
           conceptual_key: string
@@ -15016,7 +15008,6 @@ export type Database = {
         Update: {
           armor_proficiencies?: string[]
           cantrips_known?: number[] | null
-          capabilities?: string[]
           caster_type?: string
           class_name?: string
           conceptual_key?: string
