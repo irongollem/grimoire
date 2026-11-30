@@ -16,6 +16,7 @@
     "api/**/*.ts",
     "scripts/**/*.{ts,mjs,js}"
   ],
+  "ignore": ["src/types/database.generated.ts"],
   "ignoreExportsUsedInFile": true,
   "ignoreDependencies": ["std", "claude-code", "npm"],
   "ignoreBinaries": ["supabase", "psql", "magick", "ffmpeg", "ffprobe", "potrace"],
