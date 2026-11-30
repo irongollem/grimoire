@@ -1,4 +1,5 @@
 import type { Ref } from "vue";
+import type { Audience, AudienceValue } from "@/types/audience.types";
 
 /**
  * Revealing an entity to players means two independent things, and both matter:
@@ -13,8 +14,8 @@ import type { Ref } from "vue";
  * the reveal less useful than the one next to it.
  *
  * Beneath "who" there are two storage models — a `player_visible_to[]` column
- * on most entities, and the monster discovery row, where absence means "not
- * discovered" and `visible_to === null` means "everyone". The control must not
+ * on most entities, and the audience value (`audience` + `audience_members`) on
+ * the monster discovery row, where absence means "not discovered". The control must not
  * know which it is talking to, hence this adapter: four operations that both
  * models can implement. `useMonsterVisibility` already exposes exactly these
  * names, so it satisfies the interface as-is.
@@ -101,4 +102,71 @@ export function arrayRevealAdapter(
     setWholeParty: () => apply([...partyIds()]),
     unshare: () => apply([]),
   };
+}
+
+// ── The stored audience (#1292 PR 6a) ─────────────────────────────────────────────────────────────────────────────
+// A discovery and a quest beat hold their audience as a value: nobody, the party, or named members. Every DM screen
+// reads and writes it through these four functions, so none re-derives "the whole party" from a list of ids.
+
+export interface AudienceMember {
+  id: string;
+  name: string;
+}
+
+/** The party itself, not today's list of it: a character who joins later is in it without a write. */
+export function wholePartyAudience(): AudienceValue {
+  return { audience: "party", audience_members: [] };
+}
+
+/** Nobody: the row is kept but no character reads it. */
+export function nobodyAudience(): AudienceValue {
+  return { audience: "nobody", audience_members: [] };
+}
+
+/**
+ * The value for a set of ticked characters. None is nobody; every character of the party is the party (ticking all
+ * the boxes means the party, so a character who joins later is shown it too, #1259); anything else is those members.
+ * An empty `party` (not loaded yet) never turns a list into "the party".
+ */
+export function audienceFromMembers(chosen: readonly string[], party: readonly string[]): AudienceValue {
+  const ids = [...new Set(chosen)];
+  if (ids.length === 0) return nobodyAudience();
+  if (party.length > 0 && party.every((id) => ids.includes(id))) return wholePartyAudience();
+  return { audience: "members", audience_members: ids };
+}
+
+/** Whether one character is in the audience, as the database's rule answers it for a character of the campaign. */
+export function audienceIncludes(value: AudienceValue, memberId: string): boolean {
+  if (value.audience === "party") return true;
+  return value.audience === "members" && value.audience_members.includes(memberId);
+}
+
+/** Who is in the audience now, as ids of the given party. For a control that ticks and unticks one character. */
+export function audienceMemberIds(value: AudienceValue, party: readonly string[]): string[] {
+  if (value.audience === "party") return [...party];
+  return value.audience === "members" ? [...value.audience_members] : [];
+}
+
+/**
+ * The words for who a row is shown to: "Whole party", "No one", a name or two ("Brannigan", "Brannigan and Edda")
+ * and, from three or when a name is unknown, "3 of 4".
+ */
+export function audienceLabel(audience: Audience, members: readonly string[], party: readonly AudienceMember[]): string {
+  if (audience === "party") return "Whole party";
+  if (audience === "nobody") return "No one";
+  const names = members.flatMap((id) => party.find((member) => member.id === id)?.name ?? []);
+  if (names.length === members.length && names.length === 1) return names[0];
+  if (names.length === members.length && names.length === 2) return `${names[0]} and ${names[1]}`;
+  return `${members.length} of ${party.length}`;
+}
+
+/**
+ * The audience an exported row carried before #1292 6a, as the pair it is now: `visible_to` NULL meant the whole
+ * party, an empty list nobody, a list those members. A backup in someone's hands is old data to translate on import,
+ * the way the migration translated the rows already stored; it is not a second path through the app.
+ */
+export function audienceFromVisibleTo(visibleTo: readonly string[] | null | undefined): AudienceValue {
+  if (visibleTo == null) return wholePartyAudience();
+  if (visibleTo.length === 0) return nobodyAudience();
+  return { audience: "members", audience_members: [...visibleTo] };
 }

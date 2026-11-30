@@ -1,3 +1,4 @@
+import type { Audience } from "@/types/audience.types";
 import type { CampaignSession } from "@/types/session.types";
 
 /**
@@ -261,8 +262,8 @@ export interface CreatureRow {
   /** The custom monster id, else the library monster id. */
   entityId: string;
   name: string;
-  /** Null is the whole party (legacy rows). */
-  visibleTo: string[] | null;
+  audience: Audience;
+  audienceMembers: string[];
   discoveredAt: string;
   sessionId: string | null;
 }
@@ -297,7 +298,7 @@ export function shapeLearned(raw: LearnedRaw, party: readonly PartyName[]): Lear
     key: `creature:${c.id}`,
     entityId: c.entityId,
     name: c.name,
-    detail: c.visibleTo === null ? "The whole party" : audienceLabel(c.visibleTo, party),
+    detail: c.audience === "party" ? "The whole party" : audienceLabel(c.audienceMembers, party),
     whenIso: c.discoveredAt,
     approximate: false,
     sessionId: c.sessionId,

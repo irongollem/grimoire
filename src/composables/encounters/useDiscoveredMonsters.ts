@@ -3,6 +3,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
 import { useCampaignStore } from "@/stores/campaign";
 import { useTableUiStore } from "@/aiTable/public/table";
+import { wholePartyAudience } from "@/lib/reveal";
+import type { AudienceValue } from "@/types/audience.types";
 import type { DiscoveredMonster, DiscoveredMonsterInsert, Monster } from "@/types/monster.types";
 
 const QUERY_KEY = "discovered-monsters";
@@ -51,11 +53,11 @@ export function useToggleMonsterDiscovery() {
     mutationFn: async ({
       monster,
       currentDiscovery,
-      visibleTo = null,
+      audience = wholePartyAudience(),
     }: {
       monster: Pick<Monster, "id" | "is_shared">;
       currentDiscovery: DiscoveredMonster | undefined;
-      visibleTo?: string[] | null;
+      audience?: AudienceValue;
     }) => {
       const campaignId = campaign.activeCampaignId!;
       if (currentDiscovery) {
@@ -66,14 +68,14 @@ export function useToggleMonsterDiscovery() {
           campaign_id: campaignId,
           monster_id:  monster.is_shared ? null : monster.id,
           library_monster_id:    monster.is_shared ? monster.id : null,
-          visible_to:  visibleTo,
+          ...audience,
         };
         const { data, error } = await supabase.from("discovered_monsters").insert(insert).select().single();
         if (error) throw error;
         return data as DiscoveredMonster;
       }
     },
-    onMutate: async ({ monster, currentDiscovery, visibleTo = null }) => {
+    onMutate: async ({ monster, currentDiscovery, audience = wholePartyAudience() }) => {
       const queryKey = [QUERY_KEY, campaign.activeCampaignId];
       await queryClient.cancelQueries({ queryKey });
       const previous = queryClient.getQueryData(queryKey);
@@ -87,7 +89,7 @@ export function useToggleMonsterDiscovery() {
           campaign_id: campaign.activeCampaignId!,
           monster_id: monster.is_shared ? null : monster.id,
           library_monster_id: monster.is_shared ? monster.id : null,
-          visible_to: visibleTo,
+          ...audience,
           reveal_stats: false,
           discovered_at: new Date().toISOString(),
         };
@@ -121,16 +123,16 @@ export function useUpdateDiscoveryVisibility() {
   const queryClient = useQueryClient();
   const campaign = useCampaignStore();
   return useMutation({
-    mutationFn: async ({ id, visibleTo }: { id: string; visibleTo: string[] | null }) => {
-      const { error } = await supabase.from("discovered_monsters").update({ visible_to: visibleTo }).eq("id", id);
+    mutationFn: async ({ id, audience }: { id: string; audience: AudienceValue }) => {
+      const { error } = await supabase.from("discovered_monsters").update({ audience: audience.audience, audience_members: audience.audience_members }).eq("id", id);
       if (error) throw error;
     },
-    onMutate: async ({ id, visibleTo }) => {
+    onMutate: async ({ id, audience }) => {
       const queryKey = [QUERY_KEY, campaign.activeCampaignId];
       await queryClient.cancelQueries({ queryKey });
       const previous = queryClient.getQueryData(queryKey);
       queryClient.setQueryData(queryKey, (old: DiscoveredMonster[] | undefined) =>
-        (old ?? []).map((d) => (d.id === id ? { ...d, visible_to: visibleTo } : d)),
+        (old ?? []).map((d) => (d.id === id ? { ...d, ...audience } : d)),
       );
       return { previous };
     },
@@ -174,7 +176,7 @@ export function useUpdateDiscoveryStats() {
 }
 
 // ── Bulk auto-discover revealed monsters at end of combat ───────────────────
-// partyMemberIds: explicit list of who should see the discovery (all active party members).
+// audience: who should see the discovery. The runner passes the party; a player sharing for their own character passes them.
 
 export function useAutoDiscoverMonsters() {
   const queryClient = useQueryClient();
@@ -183,10 +185,10 @@ export function useAutoDiscoverMonsters() {
   return useMutation({
     mutationFn: async ({
       monsters,
-      partyMemberIds,
+      audience,
     }: {
       monsters: Pick<Monster, "id" | "is_shared">[];
-      partyMemberIds: string[];
+      audience: AudienceValue;
     }) => {
       const campaignId = campaign.activeCampaignId!;
 
@@ -209,7 +211,7 @@ export function useAutoDiscoverMonsters() {
           campaign_id: campaignId,
           monster_id: m.is_shared ? null : m.id,
           library_monster_id: m.is_shared ? m.id : null,
-          visible_to: partyMemberIds.length > 0 ? partyMemberIds : null,
+          ...audience,
         }));
 
       if (toInsert.length === 0) return [];

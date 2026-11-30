@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { audienceLabel, partyBeatIdsOf, questAudienceOf, toggleAudienceMember, reachedBeatIdsOf, visibilityFloor, visibilityRank } from "./visibility";
+import type { AudienceValue } from "@/types/audience.types";
+import { partyBeatIdsOf, questAudienceOf, toggleAudienceMember, reachedBeatIdsOf, visibilityFloor, visibilityRank } from "./visibility";
 
 const edges = [{ source_beat_id: "here", target_beat_id: "next" }];
 const base = { beatId: "next", partyBeatIds: new Set(["here"]), reachedBeatIds: new Set<string>(), edges, secret: false };
@@ -44,41 +45,32 @@ const MEMBERS = [{ id: "a", name: "Brannigan" }, { id: "b", name: "Edda" }, { id
 describe("questAudienceOf", () => {
   // Fails if a hidden beat's audience leaks into the quest's, or an unshown quest is not hidden.
   it("ignores hidden beats", () => {
-    expect(questAudienceOf([{ visibility: "hidden", visible_to: ["a"] }])).toEqual({ kind: "hidden" });
+    expect(questAudienceOf([{ visibility: "hidden", audience: "members", audience_members: ["a"] }])).toEqual({ kind: "hidden" });
     expect(questAudienceOf([])).toEqual({ kind: "hidden" });
   });
   // Fails if a members-only beat narrows a quest that another shown beat gives to everyone.
   it("lets a whole-party beat win", () => {
-    expect(questAudienceOf([{ visibility: "revealed", visible_to: ["a"] }, { visibility: "rumored", visible_to: null }])).toEqual({ kind: "party" });
+    expect(questAudienceOf([{ visibility: "revealed", audience: "members", audience_members: ["a"] }, { visibility: "rumored", audience: "party", audience_members: [] }])).toEqual({ kind: "party" });
   });
   // Fails if the union drops a member or repeats one.
   it("unions the members of shown beats", () => {
-    expect(questAudienceOf([{ visibility: "revealed", visible_to: ["a", "b"] }, { visibility: "rumored", visible_to: ["b", "c"] }])).toEqual({ kind: "members", memberIds: ["a", "b", "c"] });
-  });
-});
-
-describe("audienceLabel", () => {
-  // Fails if null stops reading as the whole party or names are not joined.
-  it("names the whole party, one, two, or counts", () => {
-    expect(audienceLabel(null, MEMBERS)).toBe("Whole party");
-    expect(audienceLabel(["a"], MEMBERS)).toBe("Brannigan");
-    expect(audienceLabel(["a", "b"], MEMBERS)).toBe("Brannigan and Edda");
-    expect(audienceLabel(["a", "b", "c"], MEMBERS)).toBe("3 of 3");
-    expect(audienceLabel(["gone"], MEMBERS)).toBe("1 of 3");
+    expect(questAudienceOf([{ visibility: "revealed", audience: "members", audience_members: ["a", "b"] }, { visibility: "rumored", audience: "members", audience_members: ["b", "c"] }])).toEqual({ kind: "members", memberIds: ["a", "b", "c"] });
   });
 });
 
 describe("toggleAudienceMember", () => {
+  const party: AudienceValue = { audience: "party", audience_members: [] };
   // Fails if unticking from the whole party does not leave everyone else.
   it("unticks one from the whole party", () => {
-    expect(toggleAudienceMember(null, "b", MEMBERS)).toEqual(["a", "c"]);
+    expect(toggleAudienceMember(party, "b", MEMBERS)).toEqual({ audience: "members", audience_members: ["a", "c"] });
   });
   // Fails if ticking the last missing member leaves an explicit full list instead of the whole party.
   it("returns to the whole party when everyone is ticked", () => {
-    expect(toggleAudienceMember(["a", "b"], "c", MEMBERS)).toBeNull();
+    expect(toggleAudienceMember({ audience: "members", audience_members: ["a", "b"] }, "c", MEMBERS)).toEqual(party);
   });
   // Fails if the last member can be unticked (an empty audience).
   it("keeps the last member", () => {
-    expect(toggleAudienceMember(["a"], "a", MEMBERS)).toEqual(["a"]);
+    const only: AudienceValue = { audience: "members", audience_members: ["a"] };
+    expect(toggleAudienceMember(only, "a", MEMBERS)).toEqual(only);
   });
 });

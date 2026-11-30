@@ -2,6 +2,7 @@ import { ref, computed, onScopeDispose, toValue, watch, type MaybeRefOrGetter } 
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import { useParty } from "@/composables/party/useParty";
 import { useActiveParty } from "@/composables/party/useActiveParty";
+import { wholePartyAudience } from "@/lib/reveal";
 import { useAutoDiscoverMonsters } from "@/composables/encounters/useDiscoveredMonsters";
 import { useConcentration } from "@/composables/party/useConcentration";
 import { useArmorClass } from "@/composables/party/useArmorClass";
@@ -243,7 +244,7 @@ export function useRunnerCombatant(getCombatant: MaybeRefOrGetter<RunCombatant>)
     const monstersToDiscover = store.availableMonsters.filter((m) => m.id === updated.monster_id);
     const partyMemberIds = (activeList.value ?? []).map((m) => m.id);
     if (monstersToDiscover.length && partyMemberIds.length) {
-      void autoDiscover({ monsters: monstersToDiscover, partyMemberIds });
+      void autoDiscover({ monsters: monstersToDiscover, audience: wholePartyAudience() });
     }
   }
 

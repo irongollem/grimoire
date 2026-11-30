@@ -183,14 +183,14 @@ select is(
   'rumored', 'its entry beat becomes the rumour');
 
 select is(
-  (select visible_to from public.quest_beats where id = '97000000-0000-4000-8000-000000000041'),
+  (select audience_members from public.quest_beats where id = '97000000-0000-4000-8000-000000000041'),
   array['97000000-0000-4000-8000-000000000030']::uuid[],
   'and only for the member the handout was given to (fails if a handout shows the quest to the whole party)');
 
 select is(
-  (select row(visible_to, reveal_stats)::text from public.discovered_monsters
+  (select row(audience, audience_members, reveal_stats)::text from public.discovered_monsters
     where campaign_id = '97000000-0000-4000-8000-000000000010' and monster_id = '97000000-0000-4000-8000-000000000050'),
-  row(array['97000000-0000-4000-8000-000000000030']::uuid[], false)::text,
+  row('members'::public.audience, array['97000000-0000-4000-8000-000000000030']::uuid[], false)::text,
   'the monster is discovered by Nessa, stats still hidden');
 
 select is(

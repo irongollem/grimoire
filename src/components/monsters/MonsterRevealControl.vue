@@ -4,7 +4,7 @@
 
     Monsters are the second storage model: there is no `player_visible_to`
     column, but a discovery row whose absence means "not discovered" and whose
-    `visible_to === null` means "everyone". `useMonsterVisibility` already
+    `audience` (party, members or nobody) says who. `useMonsterVisibility` already
     exposes exactly the four `RevealAdapter` operations, so the control never
     learns which model it is talking to.
 

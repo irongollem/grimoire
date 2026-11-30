@@ -1,4 +1,5 @@
 import { stripRetiredQuestColumns } from "@/lib/quests/retiredQuestColumns";
+import { audienceFromVisibleTo } from "@/lib/reveal";
 import { ref } from "vue";
 import { useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
@@ -925,14 +926,19 @@ export async function executeImport(
     // 18. Discovered monsters
     await batchInsert(
       "discovered_monsters",
-      backup.discovered_monsters.map((dm) => ({
+      backup.discovered_monsters.map(({ visible_to, ...dm }) => {
+        // A backup exported before #1292 6a carries `visible_to`: translate it, real data rather than a legacy path.
+        const audience = "audience" in dm ? { audience: dm.audience, audience_members: dm.audience_members } : audienceFromVisibleTo(visible_to as string[] | null | undefined);
+        return {
         ...dm,
         id: r(dm.id, idMap),
         campaign_id: newCampaignId,
-        visible_to: rArr(dm.visible_to, idMap),
+        audience: audience.audience,
+        audience_members: rArr(audience.audience_members as string[], idMap),
         session_id: r(dm.session_id, idMap),
         // monster_id kept as-is (user-library ref)
-      })),
+        };
+      }),
     );
 
     // 19. Party inventory (containers before items in containers)

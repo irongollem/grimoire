@@ -68,12 +68,12 @@ insert into public.npc_memories (id, campaign_id, npc_id, kind, body, player_vis
 insert into public.canon_entries (id, campaign_id, user_id, part, knowledge, title) values
   ('1292c000-0000-4000-8000-000000000113', '1292c000-0000-4000-8000-000000000100', '1292c000-0000-4000-8000-00000000f001', 'truth', 'all', 'truth-all');
 insert into public.quests (id, user_id, campaign_id, title, status) values ('1292c000-0000-4000-8000-000000000114', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'quest-null', 'active');
-insert into public.quest_beats (id, quest_id, campaign_id, title, visibility, visible_to) values
-  ('1292c000-0000-4000-8000-000000000115', '1292c000-0000-4000-8000-000000000114', '1292c000-0000-4000-8000-000000000100', 'beat-null', 'revealed', null);
+insert into public.quest_beats (id, quest_id, campaign_id, title, visibility, audience, audience_members) values
+  ('1292c000-0000-4000-8000-000000000115', '1292c000-0000-4000-8000-000000000114', '1292c000-0000-4000-8000-000000000100', 'beat-null', 'revealed', 'party', '{}');
 insert into public.puzzle_rooms (id, user_id, campaign_id, name, player_visible_to) values ('1292c000-0000-4000-8000-000000000116', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'puzzle-A', array['1292c000-0000-4000-8000-000000000102']::uuid[]);
--- A party-wide discovery: visible_to NULL means every character.
+-- A party-wide discovery: audience 'party' means every character.
 insert into public.monsters (id, user_id, name) values ('1292c000-0000-4000-8000-000000000117', '1292c000-0000-4000-8000-00000000f001', 'monster-null');
-insert into public.discovered_monsters (id, campaign_id, monster_id, visible_to) values ('1292c000-0000-4000-8000-000000000118', '1292c000-0000-4000-8000-000000000100', '1292c000-0000-4000-8000-000000000117', null);
+insert into public.discovered_monsters (id, campaign_id, monster_id, audience, audience_members) values ('1292c000-0000-4000-8000-000000000118', '1292c000-0000-4000-8000-000000000100', '1292c000-0000-4000-8000-000000000117', 'party', '{}');
 -- A battle map shared by its flag only, a site holding one room, and a map elsewhere that no fight is on.
 insert into public.locations (id, user_id, campaign_id, name, location_type, is_map_shared, is_battle_map, map_url, player_visible_to) values
   ('1292c000-0000-4000-8000-000000000119', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'battle-map', 'dungeon', true, true, 'https://example.invalid/battle.webp', '{}'::uuid[]),

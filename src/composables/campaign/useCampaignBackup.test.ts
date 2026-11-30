@@ -402,12 +402,41 @@ describe("executeImport session log", () => {
   it("remaps a discovered monster's session onto the restored log", async () => {
     const backup = backupWith({
       campaign_sessions: [{ id: "s-1", campaign_id: "old-camp", user_id: "x", number: 3, started_at: null, ended_at: null }],
-      discovered_monsters: [{ id: "dm-1", campaign_id: "old-camp", visible_to: [], session_id: "s-1" }],
+      discovered_monsters: [{ id: "dm-1", campaign_id: "old-camp", audience: "nobody", audience_members: [], session_id: "s-1" }],
     });
     await executeImport(backup, "Restored");
     const session = inserted.find((i) => i.table === "campaign_sessions")!.rows[0];
     const found = inserted.find((i) => i.table === "discovered_monsters")!.rows[0];
     expect(found.session_id).toBe(session.id);
+  });
+});
+
+describe("executeImport: a backup from before the audience value (#1292 6a)", () => {
+  beforeEach(() => {
+    inserted.length = 0;
+    fake.reset();
+  });
+
+  // Bug caught: an old backup's discovered monsters spread `visible_to` into the insert, a column that no longer
+  // exists, so the whole restore failed.
+  it("translates an old discovery's visible_to into the audience pair, with its members remapped", async () => {
+    const backup = backupWith({
+      party_members: [{ id: "pm-1", campaign_id: "old-camp", user_id: "x", name: "Tansy" }],
+      discovered_monsters: [
+        { id: "dm-party", campaign_id: "old-camp", visible_to: null, session_id: null },
+        { id: "dm-none", campaign_id: "old-camp", visible_to: [], session_id: null },
+        { id: "dm-tansy", campaign_id: "old-camp", visible_to: ["pm-1"], session_id: null },
+      ],
+    });
+    await executeImport(backup, "Restored");
+    const rows = inserted.find((i) => i.table === "discovered_monsters")!.rows;
+    const tansy = inserted.find((i) => i.table === "party_members")!.rows[0];
+    expect(rows.every((r) => !("visible_to" in r))).toBe(true);
+    expect(rows.map((r) => [r.audience, r.audience_members])).toEqual([
+      ["party", []],
+      ["nobody", []],
+      ["members", [tansy.id]],
+    ]);
   });
 });
 

@@ -34,12 +34,12 @@ insert into public.campaign_members (campaign_id, user_id, role, display_name, p
   ('1292d000-0000-4000-8000-000000000011', '1292d000-0000-4000-8000-00000000f006', 'dm', 'Other DM', null)
 on conflict (campaign_id, user_id) do update set role = excluded.role, party_member_id = excluded.party_member_id;
 
--- Discoveries: one for A, one for B, one for everyone (visible_to null).
+-- Discoveries: one for A, one for B, one for everyone (audience party).
 insert into public.monsters (id, user_id, name) values ('1292d000-0000-4000-8000-000000000015', '1292d000-0000-4000-8000-00000000f001', 'monster-1'), ('1292d000-0000-4000-8000-000000000016', '1292d000-0000-4000-8000-00000000f001', 'monster-2'), ('1292d000-0000-4000-8000-000000000017', '1292d000-0000-4000-8000-00000000f001', 'monster-3');
-insert into public.discovered_monsters (id, campaign_id, monster_id, visible_to) values
-  ('1292d000-0000-4000-8000-000000000020', '1292d000-0000-4000-8000-000000000010', '1292d000-0000-4000-8000-000000000015', array['1292d000-0000-4000-8000-000000000012']::uuid[]),
-  ('1292d000-0000-4000-8000-000000000021', '1292d000-0000-4000-8000-000000000010', '1292d000-0000-4000-8000-000000000016', array['1292d000-0000-4000-8000-000000000013']::uuid[]),
-  ('1292d000-0000-4000-8000-000000000022', '1292d000-0000-4000-8000-000000000010', '1292d000-0000-4000-8000-000000000017', null);
+insert into public.discovered_monsters (id, campaign_id, monster_id, audience, audience_members) values
+  ('1292d000-0000-4000-8000-000000000020', '1292d000-0000-4000-8000-000000000010', '1292d000-0000-4000-8000-000000000015', 'members', array['1292d000-0000-4000-8000-000000000012']::uuid[]),
+  ('1292d000-0000-4000-8000-000000000021', '1292d000-0000-4000-8000-000000000010', '1292d000-0000-4000-8000-000000000016', 'members', array['1292d000-0000-4000-8000-000000000013']::uuid[]),
+  ('1292d000-0000-4000-8000-000000000022', '1292d000-0000-4000-8000-000000000010', '1292d000-0000-4000-8000-000000000017', 'party', '{}');
 -- Deities: one for A under a pantheon A sees, one for A and B under a pantheon only B sees, one for nobody.
 insert into public.pantheons (id, user_id, campaign_id, name, player_visible_to) values
   ('1292d000-0000-4000-8000-000000000033', '1292d000-0000-4000-8000-00000000f001', '1292d000-0000-4000-8000-000000000010', 'pantheon-A', array['1292d000-0000-4000-8000-000000000012']::uuid[]),

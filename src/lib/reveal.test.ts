@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { ref } from "vue";
-import { arrayRevealAdapter, revealLabel, revealState } from "./reveal";
+import { arrayRevealAdapter, audienceFromMembers, audienceFromVisibleTo, audienceIncludes, audienceLabel, audienceMemberIds, revealLabel, revealState } from "./reveal";
 
 const PARTY = ["a", "b", "c"];
 
@@ -110,5 +110,62 @@ describe("arrayRevealAdapter", () => {
     adapter.toggleMember("a");
     expect(visibleTo.value).not.toBe(original);
     expect(original).toEqual([]);
+  });
+});
+
+describe("the stored audience (#1292 6a)", () => {
+  // Fails if a pick of no one is stored as an empty `members` (the database check refuses it) or as the party.
+  it("is nobody for no one", () => {
+    expect(audienceFromMembers([], PARTY)).toEqual({ audience: "nobody", audience_members: [] });
+  });
+  // Fails if ticking every character stores their ids, which leaves a character who joins later out of it.
+  it("is the party when every character is picked, in any order and with repeats", () => {
+    expect(audienceFromMembers(["c", "a", "b", "a"], PARTY)).toEqual({ audience: "party", audience_members: [] });
+  });
+  it("is the members picked while someone is left out", () => {
+    expect(audienceFromMembers(["a", "b", "a"], PARTY)).toEqual({ audience: "members", audience_members: ["a", "b"] });
+  });
+  // Fails if a party that has not loaded makes any pick "the party" (`every` on an empty list is true).
+  it("never turns a list into the party while the party is unknown", () => {
+    expect(audienceFromMembers(["a"], [])).toEqual({ audience: "members", audience_members: ["a"] });
+  });
+
+  it("includes a character as the database does", () => {
+    expect(audienceIncludes({ audience: "party", audience_members: [] }, "z")).toBe(true);
+    expect(audienceIncludes({ audience: "members", audience_members: ["a"] }, "a")).toBe(true);
+    expect(audienceIncludes({ audience: "members", audience_members: ["a"] }, "b")).toBe(false);
+    expect(audienceIncludes({ audience: "nobody", audience_members: [] }, "a")).toBe(false);
+  });
+
+  it("lists who is in it against the party", () => {
+    expect(audienceMemberIds({ audience: "party", audience_members: [] }, PARTY)).toEqual(PARTY);
+    expect(audienceMemberIds({ audience: "members", audience_members: ["b"] }, PARTY)).toEqual(["b"]);
+    expect(audienceMemberIds({ audience: "nobody", audience_members: [] }, PARTY)).toEqual([]);
+  });
+
+  describe("audienceLabel", () => {
+    const names = [{ id: "a", name: "Brannigan" }, { id: "b", name: "Edda" }, { id: "c", name: "Corin" }];
+    // Fails if the party stops reading as the whole party, nobody as no one, or names are not joined.
+    it("names the party, no one, one, two, or counts", () => {
+      expect(audienceLabel("party", [], names)).toBe("Whole party");
+      expect(audienceLabel("nobody", [], names)).toBe("No one");
+      expect(audienceLabel("members", ["a"], names)).toBe("Brannigan");
+      expect(audienceLabel("members", ["a", "b"], names)).toBe("Brannigan and Edda");
+      expect(audienceLabel("members", ["a", "b", "c"], names)).toBe("3 of 3");
+      expect(audienceLabel("members", ["gone"], names)).toBe("1 of 3");
+    });
+    // Fails if the label reads the member list instead of the audience, so a party row with a stale list shows names.
+    it("reads the audience, not the list", () => {
+      expect(audienceLabel("party", ["a"], names)).toBe("Whole party");
+    });
+  });
+});
+
+describe("audienceFromVisibleTo", () => {
+  // Bug caught: an old export's NULL ("everyone") read as nobody, hiding every party-wide discovery on restore.
+  it("reads NULL as the party, an empty list as nobody, and a list as those members", () => {
+    expect(audienceFromVisibleTo(null)).toEqual({ audience: "party", audience_members: [] });
+    expect(audienceFromVisibleTo([])).toEqual({ audience: "nobody", audience_members: [] });
+    expect(audienceFromVisibleTo(["pm-1"])).toEqual({ audience: "members", audience_members: ["pm-1"] });
   });
 });

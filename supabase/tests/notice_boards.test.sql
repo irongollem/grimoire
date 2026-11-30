@@ -195,7 +195,7 @@ select set_config('request.jwt.claim.sub', '10640000-0000-4000-8000-000000000001
 select is((select status::text from public.quests where id = '10640000-0000-4000-8000-000000000030'), 'active', 'the quest has begun');
 select is((select visibility from public.quest_beats where id = '10640000-0000-4000-8000-000000000032'), 'rumored',
   'taking the notice rumors the quest''s entry beat, which is what shows the quest to the whole party (fails if reveal_quest leaves it hidden)');
-select is((select visible_to from public.quest_beats where id = '10640000-0000-4000-8000-000000000032'), null,
+select is((select audience::text from public.quest_beats where id = '10640000-0000-4000-8000-000000000032'), 'party',
   'for the whole party, not named members (fails if a notice pin narrows the reveal)');
 select is((select player_visible_to @> array['10640000-0000-4000-8000-000000000020', '10640000-0000-4000-8000-000000000021']::uuid[]
              from public.scriptorium_documents where id = '10640000-0000-4000-8000-000000000040'), true, 'the whole party has the handout');

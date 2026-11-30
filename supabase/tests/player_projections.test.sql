@@ -30,6 +30,18 @@ select set_config(
 );
 select set_config('request.jwt.claim.role', 'authenticated', true);
 
+-- The projections that check membership first (get_player_discoveries, _recipes, _store_items) refuse a caller who
+-- is in no campaign before they run a query, so a placeholder user would never reach the body whose shape this
+-- guards. Make the placeholder user the DM of a campaign with the placeholder id, which every uuid argument carries.
+set local grimoire.bypass_quota = 'on';
+insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
+  values ('00000000-0000-4000-8000-000000000000', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'projections-guard@example.invalid', '', '{}'::jsonb, '{}'::jsonb);
+insert into public.campaigns (id, user_id, name, game_system)
+  values ('00000000-0000-4000-8000-000000000000', '00000000-0000-4000-8000-000000000000', 'Projection guard', 'dnd5e-2014');
+insert into public.campaign_members (campaign_id, user_id, role, display_name)
+  values ('00000000-0000-4000-8000-000000000000', '00000000-0000-4000-8000-000000000000', 'dm', 'DM')
+  on conflict (campaign_id, user_id) do nothing;
+
 create or replace function pg_temp.broken_projections()
 returns setof text
 language plpgsql as $fn$
