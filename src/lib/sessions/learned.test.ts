@@ -239,6 +239,7 @@ describe("shapeLearned", () => {
         handout: [],
         creatures: [
           { id: "d1", entityId: "srd_owlbear", name: "Owlbear", audience: "party", audienceMembers: [], discoveredAt: "2026-10-02T19:00:00Z", sessionId: null },
+          { id: "d3", entityId: "m8", name: "Shadow", audience: "nobody", audienceMembers: [], discoveredAt: "2026-10-02T18:00:00Z", sessionId: null },
           { id: "d2", entityId: "m9", name: "Gloom Hound", audience: "members", audienceMembers: ["m2"], discoveredAt: "2026-10-02T20:00:00Z", sessionId: null },
         ],
         quests: [],
@@ -246,7 +247,9 @@ describe("shapeLearned", () => {
       },
       party,
     );
-    expect(entries.map((e) => e.name)).toEqual(["Bridge ambush", "Gloom Hound", "Owlbear", "Old Marta"]);
+    expect(entries.map((e) => e.name)).toEqual(["Bridge ambush", "Gloom Hound", "Owlbear", "Shadow", "Old Marta"]);
+    // Bug caught: a creature kept for nobody read with a blank detail line.
+    expect(entries.find((e) => e.name === "Shadow")?.detail).toBe("No one");
     expect(entries.find((e) => e.name === "Owlbear")?.detail).toBe("The whole party");
     expect(entries.find((e) => e.name === "Gloom Hound")?.detail).toBe("Brakka");
     expect(entries.find((e) => e.kind === "combat")?.recordRefs).toEqual([]);

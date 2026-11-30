@@ -161,6 +161,17 @@ export function audienceLabel(audience: Audience, members: readonly string[], pa
 }
 
 /**
+ * An exported row's audience pair made to satisfy the database's check ((audience = 'members') = members non-empty):
+ * 'members' with no one names no one, so it is nobody; the other values carry no members. An unknown value is nobody,
+ * the reading that widens no one's access.
+ */
+export function audienceFromBackupRow(audience: unknown, members: readonly string[] | null | undefined): AudienceValue {
+  if (audience === "party") return wholePartyAudience();
+  if (audience === "members" && members && members.length > 0) return { audience: "members", audience_members: [...members] };
+  return nobodyAudience();
+}
+
+/**
  * The audience an exported row carried before #1292 6a, as the pair it is now: `visible_to` NULL meant the whole
  * party, an empty list nobody, a list those members. A backup in someone's hands is old data to translate on import,
  * the way the migration translated the rows already stored; it is not a second path through the app.

@@ -347,3 +347,23 @@ describe("QuestFlowCanvas authoring gestures", () => {
     wrapper.unmount();
   });
 });
+
+describe("QuestFlowCanvas audience chip", () => {
+  // Bug caught: a beat kept for nobody read "0 of 4" on its node, as if the DM had named a count.
+  it("labels a nobody beat 'No one' and a members beat 'n of m'", () => {
+    const wrapper = mount(QuestFlowCanvas, {
+      props: {
+        graphId: "quest-q",
+        beats: [
+          { id: "n", quest_id: "q", title: "N", kind: "social", visibility: "revealed", canvas_x: 0, canvas_y: 0, audience: "nobody", audience_members: [] },
+          { id: "m", quest_id: "q", title: "M", kind: "social", visibility: "revealed", canvas_x: 0, canvas_y: 0, audience: "members", audience_members: ["a"] },
+        ] as QuestBeat[],
+        edges: [] as QuestBeatEdge[],
+        party: [{ id: "a", name: "Ana" }, { id: "b", name: "Bo" }],
+      },
+      global: { stubs: { QuestGraphOutline: true, QuestFlowEdge: true } },
+    });
+    const chips = wrapper.findAllComponents(QuestFlowNode).map((node) => node.props("audience")?.label);
+    expect(chips).toEqual(["No one", "1 of 2"]);
+  });
+});

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { ref } from "vue";
-import { arrayRevealAdapter, audienceFromMembers, audienceFromVisibleTo, audienceIncludes, audienceLabel, audienceMemberIds, revealLabel, revealState } from "./reveal";
+import { arrayRevealAdapter, audienceFromBackupRow, audienceFromMembers, audienceFromVisibleTo, audienceIncludes, audienceLabel, audienceMemberIds, revealLabel, revealState } from "./reveal";
 
 const PARTY = ["a", "b", "c"];
 
@@ -167,5 +167,19 @@ describe("audienceFromVisibleTo", () => {
     expect(audienceFromVisibleTo(null)).toEqual({ audience: "party", audience_members: [] });
     expect(audienceFromVisibleTo([])).toEqual({ audience: "nobody", audience_members: [] });
     expect(audienceFromVisibleTo(["pm-1"])).toEqual({ audience: "members", audience_members: ["pm-1"] });
+  });
+});
+
+describe("audienceFromBackupRow", () => {
+  // Bug caught: a backup row with audience 'members' and no members violated the audience check and aborted the restore.
+  it("reads 'members' with no members as nobody, and keeps real members", () => {
+    expect(audienceFromBackupRow("members", [])).toEqual({ audience: "nobody", audience_members: [] });
+    expect(audienceFromBackupRow("members", undefined)).toEqual({ audience: "nobody", audience_members: [] });
+    expect(audienceFromBackupRow("members", ["a"])).toEqual({ audience: "members", audience_members: ["a"] });
+  });
+  // Bug caught: 'party' carrying stray members, or an unknown value, reaching the insert as is.
+  it("drops members from party and reads an unknown value as nobody", () => {
+    expect(audienceFromBackupRow("party", ["a"])).toEqual({ audience: "party", audience_members: [] });
+    expect(audienceFromBackupRow("everyone", ["a"])).toEqual({ audience: "nobody", audience_members: [] });
   });
 });

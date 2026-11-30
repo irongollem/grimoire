@@ -110,6 +110,7 @@ const { graphId, beats, edges, presentations = {}, visitedEdgeIds = new Set<stri
 function audienceOf(audience: Audience, members: string[]): { label: string; names: string } | null {
   // No chip for the whole party, and none until the party has loaded (a count of 0 would read wrong).
   if (audience === "party" || party.length === 0) return null;
+  if (audience === "nobody") return { label: "No one", names: "" };
   return { label: `${members.length} of ${party.length}`, names: audienceNames(members, party) };
 }
 const emit = defineEmits<{ command: [command: QuestGraphCommand]; "viewport-change": [viewport: ViewportTransform] }>();
