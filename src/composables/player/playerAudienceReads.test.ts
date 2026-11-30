@@ -96,7 +96,8 @@ describe("player reads that answer for a character", () => {
     run(() => usePlayerDeities(undefined, () => "pm-own"));
     await flushPromises();
     for (const rpc of ["get_player_discoveries", "get_player_deities"]) {
-      expect(fake.calls.find((c) => c.target === rpc)?.payload).toEqual({ p_campaign_id: "camp-1", p_play_as_member_id: null });
+      // Named by nobody: the argument is left out and the database defaults it to null (#1328).
+      expect(fake.calls.find((c) => c.target === rpc)?.payload as Record<string, unknown>).toEqual({ p_campaign_id: "camp-1" });
     }
   });
 });
