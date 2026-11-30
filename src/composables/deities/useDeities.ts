@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { computed, type Ref } from "vue";
 import { supabase, getCurrentUser } from "@/lib/supabase";
+import { wholePartyAudience } from "@/lib/reveal";
 import { useCampaignStore } from "@/stores/campaign";
 import { useAuthStore } from "@/stores/auth";
 import { useTableUiStore } from "@/aiTable/public/table";
@@ -214,7 +215,7 @@ function toRichText(text: string): string {
   });
 }
 
-/** Reveal all deities and pantheons to all party members in one shot. */
+/** Reveal all deities and pantheons to the whole party in one shot: the party itself, so a character who joins later reads them too. */
 export function useRevealAllDeities() {
   const qc = useQueryClient();
   const campaign = useCampaignStore();
@@ -223,18 +224,10 @@ export function useRevealAllDeities() {
       const campaignId = campaign.activeCampaignId;
       if (!campaignId) throw new Error("No active campaign");
 
-      const { data: members, error: mErr } = await supabase
-        .from("party_members")
-        .select("id")
-        .eq("campaign_id", campaignId);
-      if (mErr) throw mErr;
-
-      const allIds = (members ?? []).map((m: { id: string }) => m.id);
-      if (!allIds.length) return;
-
+      const party = wholePartyAudience();
       const [{ error: dErr }, { error: pErr }] = await Promise.all([
-        supabase.from("deities").update({ player_visible_to: allIds }).eq("campaign_id", campaignId),
-        supabase.from("pantheons").update({ player_visible_to: allIds }).eq("campaign_id", campaignId),
+        supabase.from("deities").update(party).eq("campaign_id", campaignId),
+        supabase.from("pantheons").update(party).eq("campaign_id", campaignId),
       ]);
       if (dErr) throw dErr;
       if (pErr) throw pErr;
@@ -298,7 +291,8 @@ export function usePopulateDeities() {
           description: p.description ? toRichText(p.description) : null,
           tags: p.tags,
           emblem_url: null,
-          player_visible_to: [],
+          audience: "nobody" as const,
+          audience_members: [] as string[],
           setting_source: calendarId,
           user_id: user!.id,
           campaign_id: campaignId,
@@ -364,7 +358,8 @@ export function usePopulateDeities() {
             portfolio: d.portfolio ?? null,
             description: d.description ? toRichText(d.description) : null,
             tags: d.tags,
-            player_visible_to: [],
+            audience: "nobody" as const,
+            audience_members: [] as string[],
             setting_source: calendarId,
             user_id: user!.id,
             campaign_id: campaignId,

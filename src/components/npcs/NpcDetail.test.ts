@@ -53,7 +53,7 @@ function npc(overrides: Partial<Npc> = {}): Npc {
     stat_block: null,
     linked_monster_id: null,
     scriptorium_doc_id: null,
-    player_visible_to: [],
+    audience: "nobody", audience_members: [],
     player_visible_fields: [],
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
@@ -351,7 +351,7 @@ describe("NpcDetail — save sends only what changed (#946)", () => {
 });
 
 describe("NpcDetail — telling the players about a newly shown NPC", () => {
-  type Vm = { form: { name: string; player_visible_to: string[]; player_visible_fields: string[] }; save: () => Promise<void> };
+  type Vm = { form: { name: string; audience: string; audience_members: string[]; player_visible_fields: string[] }; save: () => Promise<void> };
   beforeEach(() => {
     updateNpc.mockReset().mockResolvedValue({});
     sendNarrativeEvent.mockClear();
@@ -362,7 +362,8 @@ describe("NpcDetail — telling the players about a newly shown NPC", () => {
   async function reveal(base: Npc, tweak: (form: Vm["form"]) => void = () => undefined) {
     const wrapper = mountDetail(base);
     const vm = wrapper.vm as unknown as Vm;
-    vm.form.player_visible_to = ["pm-1"];
+    vm.form.audience = "members";
+    vm.form.audience_members = ["pm-1"];
     tweak(vm.form);
     await vm.save();
   }
@@ -397,8 +398,8 @@ describe("NpcDetail — telling the players about a newly shown NPC", () => {
     expect(sendNarrativeEvent).not.toHaveBeenCalled();
   });
 
-  it("announces nothing when the NPC was already visible to a player, only a later player is added", async () => {
-    await reveal(npc({ player_visible_to: ["pm-0"], player_visible_fields: ["name"] }));
+  it("announces nothing when the NPC was already visible to the party, only the audience changes", async () => {
+    await reveal(npc({ audience: "party", player_visible_fields: ["name"] }));
     expect(sendNarrativeEvent).not.toHaveBeenCalled();
   });
 

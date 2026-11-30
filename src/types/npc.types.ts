@@ -1,5 +1,6 @@
 import type { AiProvenance } from "../ai/provenance.ts";
 import type { MonsterSize, MonsterStatBlock } from "./monster.types.ts";
+import type { Audience } from "./audience.types.ts";
 
 export type NpcStatus = "alive" | "dead" | "missing" | "unknown";
 export type NpcRelationship =
@@ -84,7 +85,9 @@ export interface Npc {
   stat_block: StatBlock | null;
   linked_monster_id: string | null; // links to a Bestiary monster (monstrous NPC)
   scriptorium_doc_id: string | null; // links to a ScriptoriumDocument (e.g. stat block sheet)
-  player_visible_to: string[]; // [] = hidden; uuid[] = visible to those party_member_ids
+  /** Who the NPC is shown to: nobody, the party or the named characters (#1292 6b). Players read it with `audience_members` empty. */
+  audience: Audience;
+  audience_members: string[];
   player_visible_fields: string[]; // subset of: portrait | name | status | race | occupation | relationship | location
   ai_provenance?: AiProvenance | null;
   /** When the disguise fell (set by a DB trigger only); null while concealed or never disguised. */
@@ -110,7 +113,7 @@ export const NPC_LIST_COLUMNS = [
   "id", "user_id", "campaign_id", "name", "race", "alignment", "age", "born_year", "born_month", "born_day", "died_year", "died_month", "died_day", "occupation", "location_id",
   "status", "relationship", "portrait_url", "portrait_focal_point", "cutout_url", "size", "stat_block", "disguise_name",
   "disguise_portrait_url", "disguise_portrait_focal_point", "is_revealed", "tags", "linked_monster_id",
-  "scriptorium_doc_id", "player_visible_to", "player_visible_fields", "ai_provenance", "unmasked_at", "speech_voice_id",
+  "scriptorium_doc_id", "audience", "audience_members", "player_visible_fields", "ai_provenance", "unmasked_at", "speech_voice_id",
   "created_at", "updated_at",
 ] as const satisfies readonly (keyof NpcListRow)[];
 

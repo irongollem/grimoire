@@ -519,7 +519,7 @@ export function useSharedLocations(enabled?: () => boolean) {
  * A single player-visible location by id, via the same projection. Used by the
  * player battle-map views instead of useLocation (a base-table `select *` that
  * would leak DM notes / secret pins). The single-id mode also returns a shared
- * map (is_map_shared) the player isn't explicitly in player_visible_to for, so
+ * map (is_map_shared) the player isn't in the place's audience for, so
  * live-encounter VTT reads keep working.
  */
 export function usePlayerVisibleLocation(id: string | Ref<string>) {

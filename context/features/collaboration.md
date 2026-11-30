@@ -478,8 +478,8 @@ That was reachable, not theoretical. `ImportBundleModal.vue` is mounted at
 anywhere in the app, including `/play/*`; `useWorldBundle.executeImport()` then
 batch-inserts into `locations`, `npcs`, `world_links`, `monsters` and `items`
 at `campaign_id = activeCampaignId` — for a player, the DM's campaign. And the
-injected rows were visible to others, because `npcs_player_select` keys on
-`player_visible_to` and `calendar_events_player_select` on
+injected rows were visible to others, because `npcs_player_select` keyed on
+`player_visible_to` (the NPC audience is `audience` since #1292 PR 6b) and `calendar_events_player_select` on
 `player_visible`/`event_type = 'session'` — all columns the inserting user controls.
 
 Every affected policy now carries:

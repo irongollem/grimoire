@@ -548,21 +548,22 @@ describe("world links in a bundle (#1084)", () => {
     type: "ally",
     note: "",
     told: "",
-    player_visible_to: ["pm-1"],
+    audience: "members",
+    audience_members: ["pm-1"],
     ai_provenance: null,
   });
 
-  it("exports a link once, only when both ends are bundled, without owner or audience", () => {
+  it("exports a link once, only when both ends are bundled, without owner and with the audience reset to nobody", () => {
     const inBundle = (kind: string, id: string) => kind === "npc" && id !== "npc-out";
     const both = link("l-1", ["npc", "a"], ["npc", "b"]);
     const out = bundledLinks([both, both, link("l-2", ["npc", "a"], ["npc", "npc-out"])], inBundle);
     expect(out).toHaveLength(1);
     expect(out[0]).not.toHaveProperty("user_id");
     expect(out[0]).not.toHaveProperty("from_id");
-    expect(out[0].player_visible_to).toEqual([]);
+    expect(out[0]).toMatchObject({ audience: "nobody", audience_members: [] });
   });
 
-  it("imports links remapped, with an empty audience, and drops one whose end type was not imported", () => {
+  it("imports links remapped, with an audience of nobody, and drops one whose end type was not imported", () => {
     const bundle = emptyBundle({
       npcs: [{ id: "a" }, { id: "b" }],
       factions: [{ id: "f" }],
@@ -571,7 +572,7 @@ describe("world links in a bundle (#1084)", () => {
     const idMap = buildIdMap(bundle);
     const rows = bundleLinkRows(bundle, idMap, new Set(["npc"]), "camp", "me");
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ from_npc_id: idMap.get("a"), to_npc_id: idMap.get("b"), campaign_id: "camp", user_id: "me", player_visible_to: [] });
+    expect(rows[0]).toMatchObject({ from_npc_id: idMap.get("a"), to_npc_id: idMap.get("b"), campaign_id: "camp", user_id: "me", audience: "nobody", audience_members: [] });
   });
 
   it("turns a bundle's old tie tables into links", () => {
@@ -669,7 +670,7 @@ describe("deities and pantheons in a bundle (#1119)", () => {
   });
 
   const owned = (id: string, over: Record<string, unknown> = {}) => ({
-    id, user_id: "exporter", campaign_id: "c1", created_at: "x", updated_at: "y", name: id, player_visible_to: ["pm-x"], ...over,
+    id, user_id: "exporter", campaign_id: "c1", created_at: "x", updated_at: "y", name: id, audience: "members", audience_members: ["pm-x"], ...over,
   });
 
   it("carries the god a bundled character worships, and that god's pantheon, with no audience", async () => {
@@ -679,7 +680,7 @@ describe("deities and pantheons in a bundle (#1119)", () => {
     const bundle = await buildBundle({ campaignId: "c1", name: "Sothery", description: "", selection: new Map([["party_members", ["pm1"]]]) });
     expect(bundle.deities?.map((d) => d.id)).toEqual(["d1"]);
     expect(bundle.pantheons?.map((p) => p.id)).toEqual(["p1"]);
-    expect(bundle.deities?.[0].player_visible_to).toEqual([]);
+    expect(bundle.deities?.[0]).toMatchObject({ audience: "nobody", audience_members: [] });
     // The import dialog offers a category only when the file counts it.
     expect(bundle._meta.entity_counts).toMatchObject({ deities: 1, pantheons: 1 });
   });
@@ -688,7 +689,7 @@ describe("deities and pantheons in a bundle (#1119)", () => {
     fake.seed("npcs", [owned("n1")]);
     fake.seed("deities", [owned("d1", { pantheon_id: null })]);
     fake.seed("world_links", [
-      { id: "l1", from_kind: "npc", from_npc_id: "n1", to_kind: "deity", to_deity_id: "d1", type: "worships", player_visible_to: [] },
+      { id: "l1", from_kind: "npc", from_npc_id: "n1", to_kind: "deity", to_deity_id: "d1", type: "worships", audience: "nobody", audience_members: [] },
     ]);
     const bundle = await buildBundle({
       campaignId: "c1", name: "Sothery", description: "", selection: new Map([["npcs", ["n1"]], ["deities", ["d1"]]]),
@@ -702,8 +703,8 @@ describe("deities and pantheons in a bundle (#1119)", () => {
     const bundle = emptyBundle({
       game_system: "dnd5e-2024",
       party_members: [{ id: "pm1", name: "Pip", ruleset: "2024", deity_id: "d1" }],
-      deities: [{ id: "d1", name: "The Kettle Witch", pantheon_id: "p1", player_visible_to: [] }],
-      pantheons: [{ id: "p1", name: "The Hearth", player_visible_to: [] }],
+      deities: [{ id: "d1", name: "The Kettle Witch", pantheon_id: "p1", audience: "nobody", audience_members: [] }],
+      pantheons: [{ id: "p1", name: "The Hearth", audience: "nobody", audience_members: [] }],
     });
     await executeImport({ bundle, includeTypes: new Set(["party_members"]), campaignId: "camp-new" });
 
@@ -719,6 +720,38 @@ describe("deities and pantheons in a bundle (#1119)", () => {
   it("a character whose god did not travel imports with no god, never the exporter's row", () => {
     const ctx: ImportRemapCtx = { idMap: buildIdMap(emptyBundle()), campaignId: "camp-new", userId: "importer" };
     expect(remapPartyMemberForImport({ id: "pm1", ruleset: "2024", deity_id: "d-exporters" }, ctx, []).deity_id).toBeNull();
+  });
+});
+
+describe("a bundle written before #1292 6b imports with nobody told (#1292 PR 6b)", () => {
+  beforeEach(() => {
+    fake.reset();
+    auth.user = { id: "importer" };
+    fake.seed("campaigns", [{ id: "camp-new", game_system: "dnd5e-2024" }]);
+  });
+
+  it("drops player_visible_to and the latch and starts every world row at nobody, even one the exporter had shared with the party", async () => {
+    const old = { player_visible_to: ["pm-x"], shared_with_party: true };
+    const bundle = emptyBundle({
+      game_system: "dnd5e-2024",
+      npcs: [{ id: "n1", name: "Bram", ...old }],
+      locations: [{ id: "l1", name: "Crypt", ...old }],
+      factions: [{ id: "f1", name: "Guild", ...old }],
+      faction_npcs: [{ id: "fn1", faction_id: "f1", npc_id: "n1", ...old }],
+      pantheons: [{ id: "p1", name: "The Hearth", ...old }],
+      deities: [{ id: "d1", name: "The Kettle Witch", pantheon_id: "p1", ...old }],
+    });
+    await executeImport({
+      bundle,
+      includeTypes: new Set(["npcs", "locations", "factions", "pantheons", "deities"]),
+      campaignId: "camp-new",
+    });
+    for (const table of ["npcs", "locations", "factions", "faction_npcs", "pantheons", "deities"]) {
+      const [row] = fake.rows(table);
+      expect(row, table).toMatchObject({ audience: "nobody", audience_members: [] });
+      expect(row, table).not.toHaveProperty("player_visible_to");
+      expect(row, table).not.toHaveProperty("shared_with_party");
+    }
   });
 });
 

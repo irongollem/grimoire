@@ -12,7 +12,7 @@ vi.mock("@/composables/connections/usePlayerConnections", () => ({
 function row(over: Partial<Connection>): Connection {
   return {
     source: "link", row_id: "l1", type: "friend", outward: true, other_kind: "npc", other_id: "n2",
-    other_name: "Bram", other_image: null, note: null, told: null, player_visible_to: null,
+    other_name: "Bram", other_image: null, note: null, told: null, audience: null, audience_members: null,
     ai_provenance: null, role: null, status: null, ...over,
   };
 }

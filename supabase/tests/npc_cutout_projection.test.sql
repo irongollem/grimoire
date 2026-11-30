@@ -23,19 +23,19 @@ insert into public.campaign_members (campaign_id, user_id, role, display_name, p
 values ('91700000-0000-4000-8000-000000000010', '91700000-0000-4000-8000-000000000002', 'player', 'Player', '91700000-0000-4000-8000-000000000020')
 on conflict (campaign_id, user_id) do update set party_member_id = excluded.party_member_id, role = excluded.role;
 
-insert into public.npcs (id, user_id, campaign_id, name, portrait_url, cutout_url, disguise_name, disguise_portrait_url, is_revealed, player_visible_fields, player_visible_to) values
+insert into public.npcs (id, user_id, campaign_id, name, portrait_url, cutout_url, disguise_name, disguise_portrait_url, is_revealed, player_visible_fields, audience, audience_members) values
   -- Plain NPC, portrait shared: the cutout comes along.
   ('91700000-0000-4000-8000-000000000031', '91700000-0000-4000-8000-000000000001', '91700000-0000-4000-8000-000000000010',
    'Sister Ribbon', 'https://cdn.example.invalid/ribbon.webp', 'https://cdn.example.invalid/ribbon-cut.webp', null, null, false,
-   array['name','portrait'], array['91700000-0000-4000-8000-000000000020'::uuid]),
+   array['name','portrait'], 'members', array['91700000-0000-4000-8000-000000000020'::uuid]),
   -- Disguised and not revealed: players see the disguise, never the true form's cutout.
   ('91700000-0000-4000-8000-000000000032', '91700000-0000-4000-8000-000000000001', '91700000-0000-4000-8000-000000000010',
    'Fondant', 'https://cdn.example.invalid/fondant.webp', 'https://cdn.example.invalid/fondant-cut.webp', 'A Stagehand', 'https://cdn.example.invalid/stagehand.webp', false,
-   array['name','portrait'], array['91700000-0000-4000-8000-000000000020'::uuid]),
+   array['name','portrait'], 'members', array['91700000-0000-4000-8000-000000000020'::uuid]),
   -- Portrait not shared: no cutout either.
   ('91700000-0000-4000-8000-000000000033', '91700000-0000-4000-8000-000000000001', '91700000-0000-4000-8000-000000000010',
    'Honeycomb', 'https://cdn.example.invalid/honeycomb.webp', 'https://cdn.example.invalid/honeycomb-cut.webp', null, null, false,
-   array['name'], array['91700000-0000-4000-8000-000000000020'::uuid]);
+   array['name'], 'members', array['91700000-0000-4000-8000-000000000020'::uuid]);
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"91700000-0000-4000-8000-000000000002","role":"authenticated"}', true);

@@ -102,11 +102,12 @@
       <!-- Visibility -->
       <div class="space-y-1.5">
         <label class="text-eyebrow font-semibold text-muted-foreground">Visible to Players</label>
-        <AudienceRevealControl
+        <AudienceValueRevealControl
           :name="form.name"
-          :visible-to="form.player_visible_to"
+          :audience="form.audience"
+          :audience-members="form.audience_members"
           :book-entry="faction ? { type: 'faction', id: faction.id } : undefined"
-          @change="form.player_visible_to = $event"
+          @change="(next) => Object.assign(form, next)"
         />
       </div>
 
@@ -219,13 +220,14 @@ import TagInput from "@/components/common/controls/TagInput.vue";
 import RichTextEditor from "@/components/common/richtext/RichTextEditor.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
-import AudienceRevealControl from "@/components/common/reveal/AudienceRevealControl.vue";
+import AudienceValueRevealControl from "@/components/common/reveal/AudienceValueRevealControl.vue";
 import FocalImage from "@/components/common/media/FocalImage.vue";
 import PaywallModal from "@/components/common/overlays/PaywallModal.vue";
 import CopyToCampaignDialog from "@/components/common/overlays/CopyToCampaignDialog.vue";
 import { useCopyEntityToCampaign } from "@/composables/campaign/useCopyEntityToCampaign";
 import { useLocationTree } from "@/composables/locations/useLocations";
 import { useEntityMentionItems } from "@/composables/notes/useEntityMentionItems";
+import type { Audience } from "@/types/audience.types";
 
 const props = defineProps<{
   faction: Faction | null;
@@ -312,7 +314,8 @@ const form = ref({
   descent: null as HouseDescent | null,
   seat_location_id: null as string | null,
   party_standing: "unknown" as NpcRelationship,
-  player_visible_to: [] as string[],
+  audience: "nobody" as Audience,
+  audience_members: [] as string[],
   ai_provenance: null as AiProvenance | null,
 });
 
@@ -328,7 +331,8 @@ watch(
     form.value.descent = f.descent;
     form.value.seat_location_id = f.seat_location_id;
     form.value.party_standing = f.party_standing;
-    form.value.player_visible_to = f.player_visible_to ?? [];
+    form.value.audience = f.audience;
+    form.value.audience_members = [...f.audience_members];
     form.value.ai_provenance = f.ai_provenance ?? null;
     tags.value = [...f.tags];
   },
@@ -358,7 +362,8 @@ async function handleSave() {
       descent: form.value.faction_type === "House" ? (form.value.descent ?? "either") : null,
       seat_location_id: form.value.faction_type === "House" ? form.value.seat_location_id : null,
       party_standing: form.value.party_standing,
-      player_visible_to: form.value.player_visible_to,
+      audience: form.value.audience,
+      audience_members: form.value.audience_members,
       tags: tags.value,
       ai_provenance: form.value.ai_provenance,
     };

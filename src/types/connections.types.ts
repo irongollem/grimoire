@@ -1,4 +1,5 @@
 import type { ConnectionKind, LinkKind, RecordHome } from "@edge-shared/worldLinkCatalogue.ts";
+import type { Audience } from "@/types/audience.types";
 
 /** A `world_links` row (#1084): one typed link between two things in a campaign. */
 export interface WorldLink {
@@ -26,8 +27,9 @@ export interface WorldLink {
   note: string;
   /** What someone who knows of the link reads. */
   told: string;
-  /** party_members ids the link is revealed to. */
-  player_visible_to: string[];
+  /** Who the link is shown to. */
+  audience: Audience;
+  audience_members: string[];
   ai_provenance: Record<string, unknown> | null;
   /** Generated: whichever `from_*_id` is set. */
   from_id: string;
@@ -58,7 +60,9 @@ export interface Connection {
   /** Links only. */
   note: string | null;
   told: string | null;
-  player_visible_to: string[] | null;
+  /** Who the tie is shown to; null on a tie that is not a link or a membership, and for a player. */
+  audience: Audience | null;
+  audience_members: string[] | null;
   ai_provenance: Record<string, unknown> | null;
   /** Memberships only. */
   role: string | null;

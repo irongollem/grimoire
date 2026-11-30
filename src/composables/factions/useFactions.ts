@@ -14,6 +14,7 @@ import type {
   FactionNpc,
   FactionPartyMember,
 } from "@/types/faction.types";
+import type { AudienceValue } from "@/types/audience.types";
 import type { Npc } from "@/types/npc.types";
 import type { PartyMember } from "@/types/party.types";
 import { queueEmbeddingsInBackground } from "@/lib/queueEmbeddings";
@@ -422,12 +423,12 @@ export function useAddFactionPartyMember() {
   });
 }
 
-/** Who is told that this NPC belongs to the faction (party_members ids). */
+/** Who is told that this NPC belongs to the faction: the stored audience value (#1292 PR 6b). */
 export function useUpdateFactionNpcAudience() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, playerVisibleTo }: { id: string; playerVisibleTo: string[]; faction_id: string; npc_id: string }) => {
-      const { error } = await supabase.from("faction_npcs").update({ player_visible_to: playerVisibleTo }).eq("id", id);
+    mutationFn: async ({ id, audience }: { id: string; audience: AudienceValue; faction_id: string; npc_id: string }) => {
+      const { error } = await supabase.from("faction_npcs").update(audience).eq("id", id);
       if (error) throw error;
     },
     onSuccess: (_d, vars) => {
@@ -437,12 +438,12 @@ export function useUpdateFactionNpcAudience() {
   });
 }
 
-/** Who is told that this character belongs to the faction (party_members ids). */
+/** Who is told that this character belongs to the faction: the stored audience value (#1292 PR 6b). */
 export function useUpdateFactionPartyMemberAudience() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, playerVisibleTo }: { id: string; playerVisibleTo: string[]; faction_id: string; party_member_id: string }) => {
-      const { error } = await supabase.from("faction_party_members").update({ player_visible_to: playerVisibleTo }).eq("id", id);
+    mutationFn: async ({ id, audience }: { id: string; audience: AudienceValue; faction_id: string; party_member_id: string }) => {
+      const { error } = await supabase.from("faction_party_members").update(audience).eq("id", id);
       if (error) throw error;
     },
     onSuccess: (_d, vars) => {
@@ -557,7 +558,8 @@ export function usePopulateFactions() {
           alignment: f.alignment,
           tags: f.tags,
           emblem_url: null,
-          player_visible_to: [],
+          audience: "nobody" as const,
+          audience_members: [] as string[],
           setting_source: calendarId,
           user_id: user!.id,
           campaign_id: campaignId,

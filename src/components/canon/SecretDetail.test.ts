@@ -313,7 +313,7 @@ describe("SecretDetail", () => {
   it("keeps led_to and carries ties out of its Connections block, and nothing else", () => {
     const conn = (over: Partial<Connection>): Connection => ({
       source: "link", row_id: "r", type: "about", outward: true, other_kind: "npc", other_id: "n1", other_name: "Sift",
-      other_image: null, note: null, told: null, player_visible_to: null, ai_provenance: null, role: null, status: null, ...over,
+      other_image: null, note: null, told: null, audience: null, audience_members: null, ai_provenance: null, role: null, status: null, ...over,
     });
     connRows.value = [conn({ type: "about", row_id: "x" })];
     const hide = mountDetail(secret()).getComponent(ConnectionsSection).props("hide") as (c: Connection) => boolean;

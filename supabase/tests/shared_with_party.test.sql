@@ -28,10 +28,12 @@ insert into public.notes (id, user_id, campaign_id, title, player_visible_to, up
    'Kept from Cedar', array['12590000-0000-4000-8000-0000000000a1', '12590000-0000-4000-8000-0000000000b1']::uuid[],
    '2026-01-01T00:00:00Z');
 
--- A deity, whose updated_at moves on any edit (a note's does not move when only its audience changes).
-insert into public.deities (id, user_id, campaign_id, name, player_visible_to, updated_at)
+-- A recipe, whose updated_at moves on any edit (a note's does not move when only its audience changes). It stood in
+-- for a deity until #1292 6b: the world tables (npcs, locations, factions, their memberships, deities, pantheons and
+-- world links) hold `audience` and have no latch, so a late joiner reaching them is audience_world_6b.test.sql's.
+insert into public.crafting_recipes (id, user_id, campaign_id, player_visible_to, updated_at)
 values ('12590000-0000-4000-8000-000000000301', '12590000-0000-4000-8000-000000000001', '12590000-0000-4000-8000-000000000010',
-        'The Tide Mother', array['12590000-0000-4000-8000-0000000000a1', '12590000-0000-4000-8000-0000000000b1', '12590000-0000-4000-8000-0000000000c1']::uuid[],
+        array['12590000-0000-4000-8000-0000000000a1', '12590000-0000-4000-8000-0000000000b1', '12590000-0000-4000-8000-0000000000c1']::uuid[],
         '2026-01-01T00:00:00Z');
 
 select ok(
@@ -77,9 +79,9 @@ select ok(
 
 select is(
   (select array[updated_at = '2026-01-01T00:00:00Z'::timestamptz, '12590000-0000-4000-8000-0000000000d1'::uuid = any (player_visible_to)]
-     from public.deities where id = '12590000-0000-4000-8000-000000000301'),
+     from public.crafting_recipes where id = '12590000-0000-4000-8000-000000000301'),
   array[true, true],
-  'the party changing is not an edit: the deity reaches Dove and its updated_at stays'
+  'the party changing is not an edit: the recipe reaches Dove and its updated_at stays'
 );
 
 select ok(

@@ -50,15 +50,15 @@ insert into public.notes (id, user_id, campaign_id, title, player_visible_to) va
   ('1292c000-0000-4000-8000-000000000106', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'note-A', array['1292c000-0000-4000-8000-000000000102']::uuid[]),
   ('1292c000-0000-4000-8000-000000000107', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'note-H', array['1292c000-0000-4000-8000-000000000104']::uuid[]),
   ('1292c000-0000-4000-8000-000000000108', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'note-nobody', '{}'::uuid[]);
-insert into public.factions (id, user_id, campaign_id, name, faction_type, player_visible_to) values
-  ('1292c000-0000-4000-8000-000000000109', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'faction-A', 'House', array['1292c000-0000-4000-8000-000000000102']::uuid[]),
-  ('1292c000-0000-4000-8000-00000000010a', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'faction-H', 'Guild', array['1292c000-0000-4000-8000-000000000104']::uuid[]);
-insert into public.locations (id, user_id, campaign_id, name, location_type, is_npcs_shared, player_visible_to) values
-  ('1292c000-0000-4000-8000-00000000010b', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'place-A', 'town', true, array['1292c000-0000-4000-8000-000000000102']::uuid[]);
-insert into public.npcs (id, user_id, campaign_id, name, player_visible_fields, location_id, player_visible_to) values
-  ('1292c000-0000-4000-8000-00000000010c', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'npc-A', array['name'], null, array['1292c000-0000-4000-8000-000000000102']::uuid[]),
-  ('1292c000-0000-4000-8000-00000000010d', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'npc-via-place', array['name'], '1292c000-0000-4000-8000-00000000010b', '{}'::uuid[]),
-  ('1292c000-0000-4000-8000-00000000010e', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'npc-nobody', array['name'], null, '{}'::uuid[]);
+insert into public.factions (id, user_id, campaign_id, name, faction_type, audience, audience_members) values
+  ('1292c000-0000-4000-8000-000000000109', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'faction-A', 'House', 'members', array['1292c000-0000-4000-8000-000000000102']::uuid[]),
+  ('1292c000-0000-4000-8000-00000000010a', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'faction-H', 'Guild', 'members', array['1292c000-0000-4000-8000-000000000104']::uuid[]);
+insert into public.locations (id, user_id, campaign_id, name, location_type, is_npcs_shared, audience, audience_members) values
+  ('1292c000-0000-4000-8000-00000000010b', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'place-A', 'town', true, 'members', array['1292c000-0000-4000-8000-000000000102']::uuid[]);
+insert into public.npcs (id, user_id, campaign_id, name, player_visible_fields, location_id, audience, audience_members) values
+  ('1292c000-0000-4000-8000-00000000010c', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'npc-A', array['name'], null, 'members', array['1292c000-0000-4000-8000-000000000102']::uuid[]),
+  ('1292c000-0000-4000-8000-00000000010d', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'npc-via-place', array['name'], '1292c000-0000-4000-8000-00000000010b', 'nobody', '{}'::uuid[]),
+  ('1292c000-0000-4000-8000-00000000010e', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'npc-nobody', array['name'], null, 'nobody', '{}'::uuid[]);
 insert into public.scriptorium_documents (id, user_id, campaign_id, title, player_visible_to) values
   ('1292c000-0000-4000-8000-00000000010f', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'doc-A', array['1292c000-0000-4000-8000-000000000102']::uuid[]),
   ('1292c000-0000-4000-8000-000000000110', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'doc-nobody', '{}'::uuid[]);
@@ -75,10 +75,10 @@ insert into public.puzzle_rooms (id, user_id, campaign_id, name, player_visible_
 insert into public.monsters (id, user_id, name) values ('1292c000-0000-4000-8000-000000000117', '1292c000-0000-4000-8000-00000000f001', 'monster-null');
 insert into public.discovered_monsters (id, campaign_id, monster_id, audience, audience_members) values ('1292c000-0000-4000-8000-000000000118', '1292c000-0000-4000-8000-000000000100', '1292c000-0000-4000-8000-000000000117', 'party', '{}');
 -- A battle map shared by its flag only, a site holding one room, and a map elsewhere that no fight is on.
-insert into public.locations (id, user_id, campaign_id, name, location_type, is_map_shared, is_battle_map, map_url, player_visible_to) values
-  ('1292c000-0000-4000-8000-000000000119', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'battle-map', 'dungeon', true, true, 'https://example.invalid/battle.webp', '{}'::uuid[]),
-  ('1292c000-0000-4000-8000-00000000011a', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'site-mapshared', 'dungeon', true, false, 'https://example.invalid/site.webp', '{}'::uuid[]),
-  ('1292c000-0000-4000-8000-00000000011b', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'quiet-map', 'dungeon', true, true, 'https://example.invalid/quiet.webp', '{}'::uuid[]);
+insert into public.locations (id, user_id, campaign_id, name, location_type, is_map_shared, is_battle_map, map_url, audience, audience_members) values
+  ('1292c000-0000-4000-8000-000000000119', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'battle-map', 'dungeon', true, true, 'https://example.invalid/battle.webp', 'nobody', '{}'::uuid[]),
+  ('1292c000-0000-4000-8000-00000000011a', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'site-mapshared', 'dungeon', true, false, 'https://example.invalid/site.webp', 'nobody', '{}'::uuid[]),
+  ('1292c000-0000-4000-8000-00000000011b', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'quiet-map', 'dungeon', true, true, 'https://example.invalid/quiet.webp', 'nobody', '{}'::uuid[]);
 insert into public.locations (id, user_id, campaign_id, name, location_type, parent_id) values ('1292c000-0000-4000-8000-00000000011c', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'room-of-site', 'room', '1292c000-0000-4000-8000-00000000011a');
 insert into public.location_map_regions (user_id, site_location_id, space_location_id, cells, label, sort_order) values ('1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-00000000011a', '1292c000-0000-4000-8000-00000000011c', '["0,0"]'::jsonb, 'room-of-site', 1);
 

@@ -13,7 +13,7 @@ vi.mock("@/composables/rules/useCustomClasses", () => ({
 }));
 vi.mock("@/composables/rules/useCustomSubclasses", () => ({ useAllCustomSubclasses: () => ({ data: ref([]) }) }));
 vi.mock("@/composables/rules/useFeatures", () => ({ useAllFeatures: () => ({ data: ref([]) }) }));
-const deities = vi.hoisted(() => ({ rows: [] as { id: string; name: string; player_visible_to: string[]; pantheon: null }[] }));
+const deities = vi.hoisted(() => ({ rows: [] as { id: string; name: string; audience: string; audience_members: string[]; pantheon: null }[] }));
 vi.mock("@/composables/deities/useDeities", () => ({ usePlayerDeities: () => ({ data: ref(deities.rows), isLoading: ref(false) }) }));
 vi.mock("@/composables/library/useSourceTitles", () => ({ useSourceTitles: () => ({ labelFor: () => null }) }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ linkedPartyMemberId: null }) }));
@@ -52,12 +52,12 @@ describe("CodexTab low art (#1179)", () => {
 
 describe("CodexTab deities", () => {
   // Bug caught: the tab kept only deities whose own audience listed the signed-in account's seat. A DM at the AI table
-  // has no seat of their own, so the server's answer for the character they play (a deity listing someone else, as a
+  // has no seat of their own, so the server's answer for the character they play (a deity naming someone else, as a
   // shared one may) was thrown away and the Codex showed no deities at all.
   it("lists every deity the server returned, without testing the account's own seat", async () => {
     deities.rows = [
-      { id: "g1", name: "Pelor", player_visible_to: ["pm-played"], pantheon: null },
-      { id: "g2", name: "Moradin", player_visible_to: [], pantheon: null },
+      { id: "g1", name: "Pelor", audience: "members", audience_members: [], pantheon: null },
+      { id: "g2", name: "Moradin", audience: "nobody", audience_members: [], pantheon: null },
     ];
     const w = mount(CodexTab, { global: { stubs } });
     w.findComponent({ name: "SegmentedControl" }).vm.$emit("update:modelValue", "deities");

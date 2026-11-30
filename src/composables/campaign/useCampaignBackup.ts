@@ -1,5 +1,6 @@
 import { stripRetiredQuestColumns } from "@/lib/quests/retiredQuestColumns";
 import { audienceFromBackupRow, audienceFromVisibleTo } from "@/lib/reveal";
+import { upgradedAudience } from "@/lib/campaign/audienceUpgrade";
 import { ref } from "vue";
 import { useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
@@ -522,6 +523,7 @@ async function restoredWorldLinks(links: Row[], idMap: IdMap, campaignId: string
       return idMap.get(id) ?? null;
     });
     if (!ends) continue;
+    const { audience, audience_members } = upgradedAudience(link, (ids) => rArr(ids, idMap));
     rows.push({
       ...ends,
       id: r(link.id, idMap),
@@ -530,7 +532,8 @@ async function restoredWorldLinks(links: Row[], idMap: IdMap, campaignId: string
       type: link.type,
       note: rMention(link.note, idMap),
       told: rMention(link.told, idMap),
-      player_visible_to: rArr(link.player_visible_to, idMap),
+      audience,
+      audience_members,
       ai_provenance: link.ai_provenance,
       ...(typeof link.created_at === "string" ? { created_at: link.created_at } : {}),
     });
@@ -644,13 +647,12 @@ export async function executeImport(
     await batchInsert(
       "locations",
       sortedLocations.map((loc) => ({
-        ...loc,
+        ...upgradedAudience(loc, (ids) => rArr(ids, idMap)),
         id: r(loc.id, idMap),
         campaign_id: newCampaignId,
         user_id: userId,
         parent_id: r(loc.parent_id, idMap),
         npc_owner_id: r(loc.npc_owner_id, idMap),
-        player_visible_to: rArr(loc.player_visible_to, idMap),
         map_pins: remapMapPins(loc.map_pins, idMap),
         description: rMention(loc.description, idMap),
       })),
@@ -680,12 +682,11 @@ export async function executeImport(
     await batchInsert(
       "npcs",
       backup.npcs.map((npc) => ({
-        ...npc,
+        ...upgradedAudience(npc, (ids) => rArr(ids, idMap)),
         id: r(npc.id, idMap),
         campaign_id: newCampaignId,
         user_id: userId,
         location_id: r(npc.location_id, idMap),
-        player_visible_to: rArr(npc.player_visible_to, idMap),
         // A handout the backup carries is remapped to its copy; an
         // account-wide one keeps its id. linked_monster_id is a user-library
         // ref and is kept as-is.
@@ -701,11 +702,10 @@ export async function executeImport(
     await batchInsert(
       "factions",
       backup.factions.map((f) => ({
-        ...f,
+        ...upgradedAudience(f, (ids) => rArr(ids, idMap)),
         id: r(f.id, idMap),
         campaign_id: newCampaignId,
         user_id: userId,
-        player_visible_to: rArr(f.player_visible_to, idMap),
         description: rMention(f.description, idMap),
       })),
     );
@@ -1034,7 +1034,7 @@ export async function executeImport(
     await batchInsert(
       "faction_npcs",
       backup.faction_npcs.map((fn) => ({
-        ...fn,
+        ...upgradedAudience(fn, (ids) => rArr(ids, idMap)),
         id: r(fn.id, idMap),
         user_id: userId,
         faction_id: r(fn.faction_id, idMap),
@@ -1044,7 +1044,7 @@ export async function executeImport(
     await batchInsert(
       "faction_party_members",
       backup.faction_party_members.map((fpm) => ({
-        ...fpm,
+        ...upgradedAudience(fpm, (ids) => rArr(ids, idMap)),
         id: r(fpm.id, idMap),
         user_id: userId,
         faction_id: r(fpm.faction_id, idMap),

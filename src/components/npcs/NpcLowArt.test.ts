@@ -36,7 +36,7 @@ const npc = {
   disguise_portrait_url: "https://cdn/mara.webp",
   disguise_portrait_focal_point: null,
   is_revealed: false,
-  player_visible_to: [],
+  audience: "nobody", audience_members: [],
   player_visible_fields: [],
 } as unknown as NpcListRow;
 

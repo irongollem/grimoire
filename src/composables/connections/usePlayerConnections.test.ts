@@ -20,7 +20,7 @@ vi.mock("@/lib/supabase", () => ({ supabase: fake.client }));
 function row(over: Partial<Connection>): Connection {
   return {
     source: "link", row_id: "l1", type: "friend", outward: true, other_kind: "party_member", other_id: "pm-1",
-    other_name: "Wren", other_image: null, note: null, told: "Old friends", player_visible_to: null,
+    other_name: "Wren", other_image: null, note: null, told: "Old friends", audience: null, audience_members: null,
     ai_provenance: null, role: null, status: null, ...over,
   };
 }

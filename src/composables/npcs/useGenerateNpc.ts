@@ -374,7 +374,8 @@ export function useGenerateNpc() {
       stat_block: tpl?.stat_block ?? null,
       location_id: request.locationId,
       scriptorium_doc_id: null,
-      player_visible_to: [],
+      audience: "nobody",
+      audience_members: [],
       player_visible_fields: [],
       ai_provenance: result.ai_provenance ?? null,
     };

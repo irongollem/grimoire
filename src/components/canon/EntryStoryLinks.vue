@@ -163,7 +163,7 @@ watch(pickedEffect, (id) => {
 function removeTie(link: WorldLink, other: CanonEntry) {
   const connection: Connection = {
     source: "link", row_id: link.id, type: "led_to", outward: link.from_id === entry.id, other_kind: "canon", other_id: other.id, other_name: other.title, other_image: null,
-    note: null, told: null, player_visible_to: null, ai_provenance: null, role: null, status: null,
+    note: null, told: null, audience: null, audience_members: null, ai_provenance: null, role: null, status: null,
   };
   disconnect({ connection, subject: subject.value });
 }
@@ -171,7 +171,7 @@ function removeTie(link: WorldLink, other: CanonEntry) {
 function uncarry({ link, theme }: { link: WorldLink; theme: CanonEntry }) {
   const connection: Connection = {
     source: "link", row_id: link.id, type: "carries", outward: true, other_kind: "canon", other_id: theme.id, other_name: theme.title, other_image: null,
-    note: null, told: null, player_visible_to: null, ai_provenance: null, role: null, status: null,
+    note: null, told: null, audience: null, audience_members: null, ai_provenance: null, role: null, status: null,
   };
   disconnect({ connection, subject: subject.value });
 }

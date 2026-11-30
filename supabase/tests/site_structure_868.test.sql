@@ -428,9 +428,9 @@ select is(
 -- 8. The composed player plan: spaces, glimpsed, ways, zones (20260908215645)
 -- ══════════════════════════════════════════════════════════════════════════
 
-insert into public.locations (id, user_id, campaign_id, name, location_type, is_map_shared, player_visible_to, map_url)
+insert into public.locations (id, user_id, campaign_id, name, location_type, is_map_shared, audience, audience_members, map_url)
 values ('86800000-0000-4000-8000-000000000400', '86800000-0000-4000-8000-000000000001', '86800000-0000-4000-8000-000000000010',
-        'Composed Plan Site', 'dungeon', true, array['86800000-0000-4000-8000-000000000020']::uuid[],
+        'Composed Plan Site', 'dungeon', true, 'members', array['86800000-0000-4000-8000-000000000020']::uuid[],
         'https://example.invalid/composed-plan.webp');
 insert into public.locations (id, user_id, campaign_id, parent_id, name, location_type) values
   ('86800000-0000-4000-8000-000000000401', '86800000-0000-4000-8000-000000000001', '86800000-0000-4000-8000-000000000010', '86800000-0000-4000-8000-000000000400', 'Room A2', 'room'),

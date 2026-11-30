@@ -1,6 +1,7 @@
 import type { AiProvenance } from "@/ai/provenance";
 import type { NpcRelationship } from "@/types/npc.types";
 import type { HouseDescent } from "@/types/kinship.types";
+import type { Audience } from "@/types/audience.types";
 
 export const FACTION_TYPES = [
   "Guild",
@@ -83,7 +84,8 @@ export interface Faction {
   description: string | null;
   emblem_url: string | null;
   alignment: string | null;
-  player_visible_to: string[];
+  audience: Audience;
+  audience_members: string[];
   tags: string[];
   ai_provenance?: AiProvenance | null;
   /**
@@ -139,8 +141,9 @@ export interface FactionNpc {
   user_id: string;
   /** Place in a House's line of succession (#1083): 1 is the heir; null is not in the line. */
   succession_rank: number | null;
-  /** party_members ids this membership is revealed to; a character in the faction reads it regardless. */
-  player_visible_to: string[];
+  /** Who the membership is shown to; a character in the faction reads it regardless. */
+  audience: Audience;
+  audience_members: string[];
 }
 
 export interface FactionPartyMember {
@@ -152,8 +155,9 @@ export interface FactionPartyMember {
   user_id: string;
   /** Place in a House's line of succession (#1083): 1 is the heir; null is not in the line. */
   succession_rank: number | null;
-  /** party_members ids this membership is revealed to; the character in it reads it regardless. */
-  player_visible_to: string[];
+  /** Who the membership is shown to; the character in it reads it regardless. */
+  audience: Audience;
+  audience_members: string[];
   created_at: string;
   updated_at: string;
 }

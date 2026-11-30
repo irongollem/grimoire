@@ -456,7 +456,8 @@ export function mapExtractedNpc(
     tags: [], // schema default '{}'; not extracted
     stat_block: null, // no schema default; NPC statblocks aren't part of this payload
     scriptorium_doc_id: null,
-    player_visible_to: [], // schema default '{}'
+    audience: "nobody", // schema default
+    audience_members: [],
     player_visible_fields: [], // schema default '{}'
     ai_provenance: provenance,
   };
@@ -500,7 +501,8 @@ export function mapExtractedLocation(
     map_url: null,
     map_pins: [], // schema default '[]'
     is_map_shared: false, // schema default
-    player_visible_to: [], // schema default '{}'
+    audience: "nobody", // schema default
+    audience_members: [],
     // Deliberately NOT where a keyed area's boxed text goes (#829), even though
     // "the passage read to players" is close to what this column means.
     //
@@ -756,7 +758,8 @@ export function mapExtractedFaction(
     description: capProse(payload.description),
     emblem_url: null,
     alignment: payload.alignment ?? null,
-    player_visible_to: [], // schema default '{}'
+    audience: "nobody", // schema default
+    audience_members: [],
     tags: [], // schema default '{}'; not extracted
     ai_provenance: provenance,
   };
@@ -811,7 +814,8 @@ export function mapExtractedDeity(
     portfolio: trimmedOrNull(payload.portfolio),
     description: description ? toTiptapJson(description) : null,
     tags: [],
-    player_visible_to: [],
+    audience: "nobody",
+    audience_members: [],
     ai_provenance: provenance,
   };
   return { row, links: {} };

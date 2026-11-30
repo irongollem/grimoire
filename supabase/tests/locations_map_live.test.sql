@@ -25,9 +25,9 @@ insert into public.campaign_members (campaign_id, user_id, role, display_name, p
   ('10730000-0000-4000-8000-000000000010', '10730000-0000-4000-8000-000000000002', 'player', 'Player', '10730000-0000-4000-8000-000000000020')
 on conflict (campaign_id, user_id) do update set role = excluded.role, party_member_id = excluded.party_member_id;
 
-insert into public.locations (id, user_id, campaign_id, name, location_type, map_layer_url, is_map_shared, player_visible_to, map_live) values
+insert into public.locations (id, user_id, campaign_id, name, location_type, map_layer_url, is_map_shared, audience, audience_members, map_live) values
   ('10730000-0000-4000-8000-000000000050', '10730000-0000-4000-8000-000000000001', '10730000-0000-4000-8000-000000000010',
-   'Drowned Hall', 'dungeon', 'https://example.invalid/drawing.webp', true, array['10730000-0000-4000-8000-000000000020']::uuid[],
+   'Drowned Hall', 'dungeon', 'https://example.invalid/drawing.webp', true, 'members', array['10730000-0000-4000-8000-000000000020']::uuid[],
    '{"version": 1, "groups": [], "lights": []}'::jsonb);
 update public.locations set map_layer_stand_url = 'https://example.invalid/standing.webp',
   map_layer_stand_live_url = 'https://example.invalid/standing-live.webp' where id = '10730000-0000-4000-8000-000000000050';

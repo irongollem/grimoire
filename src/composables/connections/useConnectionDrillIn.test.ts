@@ -15,7 +15,7 @@ import { isDrillInKind, personMatches, useConnectionDrillIn } from "./useConnect
 
 const row = (over: Partial<Connection>): Connection => ({
   source: "npc_home", row_id: "r", type: "lives_in", outward: false, other_kind: "npc", other_id: "n1", other_name: "Harl",
-  other_image: null, note: null, told: null, player_visible_to: null, ai_provenance: null, role: null, status: null, ...over,
+  other_image: null, note: null, told: null, audience: null, audience_members: null, ai_provenance: null, role: null, status: null, ...over,
 });
 
 describe("peopleOf", () => {

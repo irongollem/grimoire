@@ -1,5 +1,6 @@
 // Rules about the characters the table speaks for and makes up (NPCs and party members), apart from the queries.
 import { COMPANIONS_MAX, type Companion } from "../_shared/agent/companions.ts";
+import { audienceFromMembers } from "../_shared/audience.ts";
 import { shownNpcName } from "../_shared/npcProfile.ts";
 import type { AiProvenance } from "../_shared/provenance/types.ts";
 
@@ -45,7 +46,7 @@ export function characterInsert(
     occupation: intro.occupation,
     backstory: intro.about,
     location_id: intro.here ? ctx.locationId : null,
-    player_visible_to: intro.known && ctx.memberId !== null ? [ctx.memberId] : [],
+    ...audienceFromMembers(intro.known && ctx.memberId !== null ? [ctx.memberId] : []),
     ai_provenance: provenance,
   };
 }

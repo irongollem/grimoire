@@ -27,10 +27,10 @@ insert into public.campaign_members (campaign_id, user_id, role, display_name, p
 on conflict (campaign_id, user_id) do update set role = excluded.role, party_member_id = excluded.party_member_id;
 
 -- Harbour and Brightwater are known to Wren; the Ford is not.
-insert into public.locations (id, user_id, campaign_id, name, player_visible_to) values
-  ('12221000-0000-4000-8000-0000000000c1', '12221000-0000-4000-8000-0000000000a1', '12221000-0000-4000-8000-0000000000b1', 'Harbour', '{12221000-0000-4000-8000-0000000000d1}'),
-  ('12221000-0000-4000-8000-0000000000c2', '12221000-0000-4000-8000-0000000000a1', '12221000-0000-4000-8000-0000000000b1', 'Brightwater', '{12221000-0000-4000-8000-0000000000d1}'),
-  ('12221000-0000-4000-8000-0000000000c3', '12221000-0000-4000-8000-0000000000a1', '12221000-0000-4000-8000-0000000000b1', 'The Ford', '{}');
+insert into public.locations (id, user_id, campaign_id, name, audience, audience_members) values
+  ('12221000-0000-4000-8000-0000000000c1', '12221000-0000-4000-8000-0000000000a1', '12221000-0000-4000-8000-0000000000b1', 'Harbour', 'members', '{12221000-0000-4000-8000-0000000000d1}'::uuid[]),
+  ('12221000-0000-4000-8000-0000000000c2', '12221000-0000-4000-8000-0000000000a1', '12221000-0000-4000-8000-0000000000b1', 'Brightwater', 'members', '{12221000-0000-4000-8000-0000000000d1}'::uuid[]),
+  ('12221000-0000-4000-8000-0000000000c3', '12221000-0000-4000-8000-0000000000a1', '12221000-0000-4000-8000-0000000000b1', 'The Ford', 'nobody', '{}'::uuid[]);
 
 insert into public.location_roads (id, user_id, campaign_id, from_location_id, to_location_id, distance, name, terrain) values
   ('12221000-0000-4000-8000-0000000000e1', '12221000-0000-4000-8000-0000000000a1', '12221000-0000-4000-8000-0000000000b1', '12221000-0000-4000-8000-0000000000c1', '12221000-0000-4000-8000-0000000000c2', 40, 'the coast road', 'road'),

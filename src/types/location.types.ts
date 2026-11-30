@@ -1,6 +1,7 @@
 import type { Climate, Terrain } from "./calendar.types.ts";
 import type { AiProvenance } from "../ai/provenance.ts";
 import type { MapLive } from "./mapLive.types.ts";
+import type { Audience } from "./audience.types.ts";
 
 export type LocationType =
   | "world"
@@ -195,16 +196,9 @@ export interface Location {
   map_url: string | null;
   map_pins: MapPin[];
   is_map_shared: boolean;
-  /**
-   * Party member ids this location is revealed to; `[]` is nobody.
-   *
-   * This column allowed NULL until `20260817224804_constrain_player_visible_to`,
-   * and a reveal control that indexed straight into it took the whole Atlas down
-   * on the first location nobody had ever shared. That migration backfills and
-   * constrains all six affected tables, so the type is `string[]` here and on
-   * every sibling entity — one shape, no per-entity variance to rediscover.
-   */
-  player_visible_to: string[];
+  /** Who the place is shown to: nobody, the party or the named characters (#1292 6b). Players read it with `audience_members` empty. */
+  audience: Audience;
+  audience_members: string[];
   player_summary: string | null;
   is_description_shared: boolean;
   is_npcs_shared: boolean;

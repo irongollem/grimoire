@@ -32,35 +32,35 @@ insert into public.campaign_members (campaign_id, user_id, role, display_name, p
 on conflict (campaign_id, user_id) do update set role = excluded.role, party_member_id = excluded.party_member_id;
 
 -- Whole party: Ada and Bram. Part of the party: Ada alone.
-insert into public.npcs (id, user_id, campaign_id, name, race, occupation, backstory, player_visible_to, player_visible_fields, disguise_name, is_revealed) values
+insert into public.npcs (id, user_id, campaign_id, name, race, occupation, backstory, audience, audience_members, player_visible_fields, disguise_name, is_revealed) values
   ('10850000-0000-4000-8000-000000000030', '10850000-0000-4000-8000-000000000001', '10850000-0000-4000-8000-000000000010',
    'Maren Vell', 'Human', 'Smuggler', 'OB-SECRET-BACKSTORY',
-   array['10850000-0000-4000-8000-000000000020', '10850000-0000-4000-8000-000000000021']::uuid[], array['name', 'race'], null, false),
+   'party', '{}'::uuid[], array['name', 'race'], null, false),
   ('10850000-0000-4000-8000-000000000031', '10850000-0000-4000-8000-000000000001', '10850000-0000-4000-8000-000000000010',
    'OB-Only-Ada-Knows', null, null, null,
-   array['10850000-0000-4000-8000-000000000020']::uuid[], array['name'], null, false),
+   'members', array['10850000-0000-4000-8000-000000000020']::uuid[], array['name'], null, false),
   ('10850000-0000-4000-8000-000000000032', '10850000-0000-4000-8000-000000000001', '10850000-0000-4000-8000-000000000010',
    'OB-True-Name', null, null, null,
-   array['10850000-0000-4000-8000-000000000020', '10850000-0000-4000-8000-000000000021']::uuid[], array['name'], 'The Grey Pilgrim', false),
+   'party', '{}'::uuid[], array['name'], 'The Grey Pilgrim', false),
   ('10850000-0000-4000-8000-000000000033', '10850000-0000-4000-8000-000000000001', '10850000-0000-4000-8000-000000000010',
    'OB-Taken-Out', null, null, null,
-   array['10850000-0000-4000-8000-000000000020', '10850000-0000-4000-8000-000000000021']::uuid[], array['name'], null, false);
+   'party', '{}'::uuid[], array['name'], null, false);
 
-insert into public.locations (id, user_id, campaign_id, name, description, notes, is_description_shared, player_visible_to) values
+insert into public.locations (id, user_id, campaign_id, name, description, notes, is_description_shared, audience, audience_members) values
   ('10850000-0000-4000-8000-000000000040', '10850000-0000-4000-8000-000000000001', '10850000-0000-4000-8000-000000000010', 'Hollowmere',
    '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"OB public words"}]},{"type":"secretBlock","content":[{"type":"paragraph","content":[{"type":"text","text":"OB-SECRET-BLOCK"}]}]}]}',
    'OB-DM-LOCATION-NOTE', true,
-   array['10850000-0000-4000-8000-000000000020', '10850000-0000-4000-8000-000000000021']::uuid[]);
+   'party', '{}'::uuid[]);
 
 -- A place the DM will take out, and a room inside it that stays in: the room's parent_id names the place's id,
 -- which must not bring the place's name into the book.
-insert into public.locations (id, user_id, campaign_id, name, player_visible_to) values
+insert into public.locations (id, user_id, campaign_id, name, audience, audience_members) values
   ('10850000-0000-4000-8000-000000000041', '10850000-0000-4000-8000-000000000001', '10850000-0000-4000-8000-000000000010', 'OB-Taken-Place',
-   array['10850000-0000-4000-8000-000000000020', '10850000-0000-4000-8000-000000000021']::uuid[]);
-insert into public.locations (id, user_id, campaign_id, parent_id, name, player_visible_to) values
+   'party', '{}'::uuid[]);
+insert into public.locations (id, user_id, campaign_id, parent_id, name, audience, audience_members) values
   ('10850000-0000-4000-8000-000000000042', '10850000-0000-4000-8000-000000000001', '10850000-0000-4000-8000-000000000010',
    '10850000-0000-4000-8000-000000000041', 'The Cellar',
-   array['10850000-0000-4000-8000-000000000020', '10850000-0000-4000-8000-000000000021']::uuid[]);
+   'party', '{}'::uuid[]);
 
 -- Lore (#1226: the canon's, no longer notes) whose mention has no attrs (an import's shape): it must not stop the book
 -- from being built.
@@ -80,23 +80,23 @@ insert into public.canon_entries (id, user_id, campaign_id, title, part, knowled
   ('10850000-0000-4000-8000-000000000072', '10850000-0000-4000-8000-000000000001', '10850000-0000-4000-8000-000000000010', 'The tide takes the bold.', 'truth', 'all'),
   ('10850000-0000-4000-8000-000000000073', '10850000-0000-4000-8000-000000000001', '10850000-0000-4000-8000-000000000010', 'OB-CANON-SECRET', 'truth', 'secret');
 
-insert into public.deities (id, user_id, campaign_id, name, description, player_visible_to) values
+insert into public.deities (id, user_id, campaign_id, name, description, audience, audience_members) values
   ('10850000-0000-4000-8000-000000000050', '10850000-0000-4000-8000-000000000001', '10850000-0000-4000-8000-000000000010', 'Orla',
    '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Saint of the drowned"}]},{"type":"secretBlock","content":[{"type":"paragraph","content":[{"type":"text","text":"OB-DEITY-SECRET"}]}]}]}',
-   array['10850000-0000-4000-8000-000000000020', '10850000-0000-4000-8000-000000000021']::uuid[]);
+   'party', '{}'::uuid[]);
 
 -- World Web (#1084): Maren worships Orla and the whole party knows it; she is friends with the pilgrim, which only
 -- Ada has been told; and she is rivals with someone only Ada knows, which the table cannot read at all.
-insert into public.world_links (user_id, campaign_id, from_kind, from_npc_id, to_kind, to_deity_id, type, told, note, player_visible_to) values
+insert into public.world_links (user_id, campaign_id, from_kind, from_npc_id, to_kind, to_deity_id, type, told, note, audience, audience_members) values
   ('10850000-0000-4000-8000-000000000001', '10850000-0000-4000-8000-000000000010', 'npc', '10850000-0000-4000-8000-000000000030',
    'deity', '10850000-0000-4000-8000-000000000050', 'worships', 'Lights a candle at every tide.', 'OB-TIE-DM-NOTE',
-   array['10850000-0000-4000-8000-000000000020', '10850000-0000-4000-8000-000000000021']::uuid[]);
-insert into public.world_links (user_id, campaign_id, from_kind, from_npc_id, to_kind, to_npc_id, type, told, player_visible_to) values
+   'party', '{}'::uuid[]);
+insert into public.world_links (user_id, campaign_id, from_kind, from_npc_id, to_kind, to_npc_id, type, told, audience, audience_members) values
   ('10850000-0000-4000-8000-000000000001', '10850000-0000-4000-8000-000000000010', 'npc', '10850000-0000-4000-8000-000000000030',
-   'npc', '10850000-0000-4000-8000-000000000032', 'friend', 'OB-TIE-ADA-ONLY', array['10850000-0000-4000-8000-000000000020']::uuid[]),
+   'npc', '10850000-0000-4000-8000-000000000032', 'friend', 'OB-TIE-ADA-ONLY', 'members', array['10850000-0000-4000-8000-000000000020']::uuid[]),
   ('10850000-0000-4000-8000-000000000001', '10850000-0000-4000-8000-000000000010', 'npc', '10850000-0000-4000-8000-000000000030',
    'npc', '10850000-0000-4000-8000-000000000031', 'rival', 'OB-TIE-UNSEEN-END',
-   array['10850000-0000-4000-8000-000000000020', '10850000-0000-4000-8000-000000000021']::uuid[]);
+   'party', '{}'::uuid[]);
 -- Maren is the pilgrim's mother; the pilgrim is a disguise, so who his mother is stays out of the book.
 insert into public.kin_links (user_id, campaign_id, from_npc_id, to_npc_id, kind, parent_role) values
   ('10850000-0000-4000-8000-000000000001', '10850000-0000-4000-8000-000000000010', '10850000-0000-4000-8000-000000000030',

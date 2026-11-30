@@ -50,8 +50,8 @@ insert into public.quest_objectives (id, quest_id, description, status) values
   ('79800000-0000-4000-8000-000000000043', '79800000-0000-4000-8000-000000000030', 'Avenge Sildar',    'dormant');
 
 -- A site with two rooms; one explored, one not.
-insert into public.locations (id, user_id, campaign_id, name, location_type, map_url, is_map_shared, player_visible_to) values
-  ('79800000-0000-4000-8000-000000000050', '79800000-0000-4000-8000-000000000001', '79800000-0000-4000-8000-000000000010', 'Caldron Caves', 'dungeon', 'https://example.invalid/map.webp', true, array['79800000-0000-4000-8000-000000000020']::uuid[]);
+insert into public.locations (id, user_id, campaign_id, name, location_type, map_url, is_map_shared, audience, audience_members) values
+  ('79800000-0000-4000-8000-000000000050', '79800000-0000-4000-8000-000000000001', '79800000-0000-4000-8000-000000000010', 'Caldron Caves', 'dungeon', 'https://example.invalid/map.webp', true, 'members', array['79800000-0000-4000-8000-000000000020']::uuid[]);
 insert into public.locations (id, user_id, campaign_id, name, location_type, parent_id) values
   ('79800000-0000-4000-8000-000000000051', '79800000-0000-4000-8000-000000000001', '79800000-0000-4000-8000-000000000010', 'Sunken courtyard', 'room', '79800000-0000-4000-8000-000000000050'),
   ('79800000-0000-4000-8000-000000000052', '79800000-0000-4000-8000-000000000001', '79800000-0000-4000-8000-000000000010', 'The vault',        'room', '79800000-0000-4000-8000-000000000050');

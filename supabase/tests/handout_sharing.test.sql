@@ -41,11 +41,11 @@ on conflict (campaign_id, user_id) do update set role = excluded.role, party_mem
 -- What the poster links to: a disguised NPC drawn wrong (art off), an NPC from
 -- another campaign, a quest nobody has heard of, a monster, a location set not
 -- to reveal, and an item.
-insert into public.npcs (id, user_id, campaign_id, name, disguise_name, is_revealed, player_visible_to, player_visible_fields) values
+insert into public.npcs (id, user_id, campaign_id, name, disguise_name, is_revealed, audience, audience_members, player_visible_fields) values
   ('97000000-0000-4000-8000-000000000020', '97000000-0000-4000-8000-000000000001', '97000000-0000-4000-8000-000000000010',
-   'Ser Vallis', 'The Almoner', false, '{}'::uuid[], '{}'::text[]),
+   'Ser Vallis', 'The Almoner', false, 'nobody', '{}'::uuid[], '{}'::text[]),
   ('97000000-0000-4000-8000-000000000021', '97000000-0000-4000-8000-000000000001', '97000000-0000-4000-8000-000000000011',
-   'Elsewhere NPC', null, true, '{}'::uuid[], '{}'::text[]);
+   'Elsewhere NPC', null, true, 'nobody', '{}'::uuid[], '{}'::text[]);
 
 insert into public.quests (id, user_id, campaign_id, title, status) values
   ('97000000-0000-4000-8000-000000000040', '97000000-0000-4000-8000-000000000001', '97000000-0000-4000-8000-000000000010', 'The Bounty', 'undiscovered');
@@ -116,8 +116,8 @@ select is(
   'and withholds the other campaign''s NPC, the location set not to reveal, and the item');
 
 select is(
-  (select player_visible_to from public.npcs where id = '97000000-0000-4000-8000-000000000020'),
-  '{}'::uuid[], 'a dry run writes nothing');
+  (select row(audience, audience_members)::text from public.npcs where id = '97000000-0000-4000-8000-000000000020'),
+  row('nobody'::public.audience, '{}'::uuid[])::text, 'a dry run writes nothing');
 
 select is(
   (select jsonb_build_array(jsonb_array_length(r -> 'revealed'), jsonb_array_length(r -> 'withheld'))
@@ -165,13 +165,13 @@ select lives_ok(
   'a private draft holding a lens pair saves as usual');
 
 select is(
-  (select row(player_visible_to, player_visible_fields)::text from public.npcs where id = '97000000-0000-4000-8000-000000000020'),
-  row(array['97000000-0000-4000-8000-000000000030']::uuid[], array['name']::text[])::text,
+  (select row(audience, audience_members, player_visible_fields)::text from public.npcs where id = '97000000-0000-4000-8000-000000000020'),
+  row('members'::public.audience, array['97000000-0000-4000-8000-000000000030']::uuid[], array['name']::text[])::text,
   'the NPC is now known to Nessa by name, and the real portrait stays withheld');
 
 select is(
-  (select player_visible_to from public.npcs where id = '97000000-0000-4000-8000-000000000021'),
-  '{}'::uuid[], 'an NPC from another campaign is never revealed, whatever the embed says');
+  (select row(audience, audience_members)::text from public.npcs where id = '97000000-0000-4000-8000-000000000021'),
+  row('nobody'::public.audience, '{}'::uuid[])::text, 'an NPC from another campaign is never revealed, whatever the embed says');
 
 select is(
   (select status::text from public.quests where id = '97000000-0000-4000-8000-000000000040'),
@@ -194,8 +194,8 @@ select is(
   'the monster is discovered by Nessa, stats still hidden');
 
 select is(
-  (select player_visible_to from public.locations where id = '97000000-0000-4000-8000-000000000060'),
-  '{}'::uuid[], 'a location set not to reveal stays unshared');
+  (select row(audience, audience_members)::text from public.locations where id = '97000000-0000-4000-8000-000000000060'),
+  row('nobody'::public.audience, '{}'::uuid[])::text, 'a location set not to reveal stays unshared');
 
 select is(
   (select jsonb_array_length(public.share_handout('97000000-0000-4000-8000-000000000080',
@@ -268,8 +268,8 @@ select lives_ok(
   'the DM takes the poster back');
 
 select is(
-  (select player_visible_to from public.npcs where id = '97000000-0000-4000-8000-000000000020'),
-  array['97000000-0000-4000-8000-000000000030']::uuid[],
+  (select row(audience, audience_members)::text from public.npcs where id = '97000000-0000-4000-8000-000000000020'),
+  row('members'::public.audience, array['97000000-0000-4000-8000-000000000030']::uuid[])::text,
   'what it revealed stays revealed: knowledge is not taken back with the paper');
 
 reset role;

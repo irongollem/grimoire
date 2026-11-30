@@ -89,7 +89,8 @@ export function useGenerateFaction() {
       alignment: result.alignment || null,
       description: toTiptapJson(result.description),
       emblem_url: result.image_url,
-      player_visible_to: [],
+      audience: "nobody",
+      audience_members: [],
       tags: result.tags,
       ai_provenance: result.ai_provenance ?? null,
     });

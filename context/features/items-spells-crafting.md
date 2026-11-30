@@ -116,6 +116,11 @@ account DMs has always been permitted. It reaches the DM two ways — the Select
 surface's bar (so a shelf of homebrew travels in one action) and a
 "Copy to campaign…" action on each detail editor.
 
+**The audience never travels (#1292 PR 6b).** A copied NPC, faction, faction membership or world link arrives with
+`audience: 'nobody', audience_members: []`: the source's `party` is the source campaign's party, not the target's, and a
+member list names characters the target does not have. (A copied puzzle clears its `player_visible_to` for the same
+reason.) It is cleared silently and never appears in the drop report.
+
 Seven decisions worth keeping:
 
 - **The target picker exists here and deliberately does not on the Move

@@ -62,7 +62,7 @@ describe("npcInsertFromSeed", () => {
   });
 
   it("mints a living contact hidden from players until the DM shares it", () => {
-    expect(npcInsertFromSeed(npc)).toMatchObject({ status: "alive", is_revealed: true, player_visible_to: [], player_visible_fields: [], stat_block: null });
+    expect(npcInsertFromSeed(npc)).toMatchObject({ status: "alive", is_revealed: true, audience: "nobody", audience_members: [], player_visible_fields: [], stat_block: null });
   });
 
   it("copies tags rather than aliasing the seed array", () => {

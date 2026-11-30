@@ -17,6 +17,7 @@ import { connectionsQueryKey, fetchConnections } from "@/lib/worldLinks/connecti
 import { endColumns, kinInsertFor, personKey } from "@/lib/kinship/keys";
 import type { Connection, ConnectionSource, WorldLink, WorldRef } from "@/types/connections.types";
 import type { AiProvenance } from "@/ai/provenance";
+import type { AudienceValue } from "@/types/audience.types";
 import type { KinKind, PersonKey } from "@/types/kinship.types";
 
 export { CONNECTIONS_KEY };
@@ -30,8 +31,8 @@ export interface CreateConnectionInput {
   choice: TypeChoice;
   note?: string;
   told?: string;
-  /** party_members ids the link is revealed to (links only; a record has no reveal of its own). */
-  playerVisibleTo?: string[];
+  /** Who the link is shown to (links only; a record has no reveal of its own). Absent: the table's default, nobody. */
+  audience?: AudienceValue;
   /** A membership's role; "Member" when absent. */
   role?: string;
   /** A kin parent's role, father or mother, when it is known. */
@@ -44,7 +45,7 @@ export interface UpdateLinkInput {
   id: string;
   note?: string;
   told?: string;
-  playerVisibleTo?: string[];
+  audience?: AudienceValue;
 }
 
 export interface RemoveConnectionInput {
@@ -246,7 +247,7 @@ async function writeTie(input: CreateConnectionInput, campaignOverride?: string)
       // Absent fields take the table's defaults: no note, nothing told, nobody knows.
       ...(input.note !== undefined ? { note: input.note } : {}),
       ...(input.told !== undefined ? { told: input.told } : {}),
-      ...(input.playerVisibleTo !== undefined ? { player_visible_to: input.playerVisibleTo } : {}),
+      ...(input.audience !== undefined ? { audience: input.audience.audience, audience_members: input.audience.audience_members } : {}),
       ...(input.aiProvenance !== undefined ? { ai_provenance: input.aiProvenance } : {}),
     });
     if (error) throw error;
@@ -405,11 +406,11 @@ export function useCreateConnectionInCampaign() {
 export function useUpdateLink() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, note, told, playerVisibleTo }: UpdateLinkInput): Promise<void> => {
+    mutationFn: async ({ id, note, told, audience }: UpdateLinkInput): Promise<void> => {
       const patch = {
         ...(note !== undefined ? { note } : {}),
         ...(told !== undefined ? { told } : {}),
-        ...(playerVisibleTo !== undefined ? { player_visible_to: playerVisibleTo } : {}),
+        ...(audience !== undefined ? { audience: audience.audience, audience_members: audience.audience_members } : {}),
       };
       const { error } = await supabase.from("world_links").update(patch).eq("id", id);
       if (error) throw error;
@@ -421,7 +422,7 @@ export function useUpdateLink() {
 export interface UpdateTieAudienceInput {
   connection: Connection;
   subject: WorldRef;
-  playerVisibleTo: string[];
+  audience: AudienceValue;
 }
 
 /**
@@ -431,16 +432,17 @@ export interface UpdateTieAudienceInput {
 export function useUpdateTieAudience() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ connection, subject, playerVisibleTo }: UpdateTieAudienceInput): Promise<void> => {
+    mutationFn: async ({ connection, subject, audience }: UpdateTieAudienceInput): Promise<void> => {
+      const pair = { audience: audience.audience, audience_members: audience.audience_members };
       if (connection.source === "link") {
-        const { error } = await supabase.from("world_links").update({ player_visible_to: playerVisibleTo }).eq("id", connection.row_id);
+        const { error } = await supabase.from("world_links").update(pair).eq("id", connection.row_id);
         if (error) throw error;
         return;
       }
       if (connection.source === "membership") {
         const personKind = subject.kind === "faction" ? connection.other_kind : subject.kind;
         const table = personKind === "npc" ? "faction_npcs" : "faction_party_members";
-        const { error } = await supabase.from(table).update({ player_visible_to: playerVisibleTo }).eq("id", connection.row_id);
+        const { error } = await supabase.from(table).update(pair).eq("id", connection.row_id);
         if (error) throw error;
         return;
       }
@@ -509,7 +511,9 @@ export function useRetypeConnection() {
         choice,
         ...(connection.note !== null ? { note: connection.note } : {}),
         ...(connection.told !== null ? { told: connection.told } : {}),
-        ...(connection.player_visible_to !== null ? { playerVisibleTo: connection.player_visible_to } : {}),
+        ...(connection.audience !== null && connection.audience_members !== null
+          ? { audience: { audience: connection.audience, audience_members: connection.audience_members } }
+          : {}),
         ...(connection.role !== null ? { role: connection.role } : {}),
       });
       await eraseTie(connection, subject);

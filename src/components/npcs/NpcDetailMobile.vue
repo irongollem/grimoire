@@ -250,7 +250,7 @@ const disguisedLine = computed(() => {
 const relClass = computed(() => npcRelationshipBg(npc.relationship));
 const statusClass = computed(() => npcStatusBg(npc.status));
 
-const shared = computed(() => npc.player_visible_to.length > 0);
+const shared = computed(() => npc.audience !== "nobody");
 
 // ── Quick facts ────────────────────────────────────────────────────────────────
 const { data: allLocations } = useAllLocations();

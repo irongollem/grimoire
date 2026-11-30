@@ -404,7 +404,7 @@ function npcSubtitle(npc: NpcListRow): string | undefined {
 // ~90 lines of popover left this file.
 
 function isShared(npc: NpcListRow): boolean {
-  return npc.player_visible_to.length > 0;
+  return npc.audience !== "nobody";
 }
 
 // ── Bulk selection (#885) ───────────────────────────────────────────────────

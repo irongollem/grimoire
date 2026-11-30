@@ -39,7 +39,7 @@ const PickerStub = defineComponent({
 function conn(over: Partial<Connection>): Connection {
   return {
     source: "link", row_id: "r", type: "rival", outward: true, other_kind: "npc", other_id: "n2", other_name: "Harl the Toll-man",
-    other_image: null, note: "", told: "", player_visible_to: [], ai_provenance: null, role: null, status: null, ...over,
+    other_image: null, note: "", told: "", audience: "nobody", audience_members: [], ai_provenance: null, role: null, status: null, ...over,
   };
 }
 
@@ -53,7 +53,7 @@ function render(connections: Connection[] = []) {
         WorldEntityPicker: PickerStub,
         AddConnectionKinNote: true,
         AddRelativeDialog: { props: ["initialRelation", "subject"], template: "<div data-testid='relative' :data-relation='initialRelation' />" },
-        AudienceRevealControl: { emits: ["change"], template: "<button data-testid='who-knows' @click=\"$emit('change', ['u1'])\" />" },
+        AudienceValueRevealControl: { emits: ["change"], template: "<button data-testid='who-knows' @click=\"$emit('change', { audience: 'party', audience_members: [] })\" />" },
       },
     },
   });
@@ -114,7 +114,7 @@ describe("AddConnectionDialog", () => {
       note: "owes her a ferry fare",
       told: "She ferried you for free.",
     });
-    expect(call.playerVisibleTo).toBeUndefined();
+    expect(call.audience).toBeUndefined();
     expect(w.emitted("close")).toHaveLength(1);
   });
 
@@ -178,14 +178,14 @@ describe("AddConnectionDialog", () => {
     expect(call.told).toBe("She ferried you.");
   });
 
-  it("writes who knows when the DM chose someone, and nobody otherwise", async () => {
+  it("writes who knows as the audience the DM chose (the party stays the party), and nothing otherwise", async () => {
     const w = render();
     await w.get("[data-pick='harl']").trigger("click");
     await choiceButton(w, "friend of")!.trigger("click");
     await w.get("[data-testid='who-knows']").trigger("click");
     await w.findAll("button").find((b) => b.text() === "Add connection")!.trigger("click");
     await flushPromises();
-    expect(mocks.create.mock.calls[0]![0].playerVisibleTo).toEqual(["u1"]);
+    expect(mocks.create.mock.calls[0]![0].audience).toEqual({ audience: "party", audience_members: [] });
   });
 
   it("forgets the last pick when the dialog opens again", async () => {

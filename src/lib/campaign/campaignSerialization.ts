@@ -8,7 +8,7 @@
 // IMPORTANT — what is deliberately NOT shared:
 // The per-entity FK-rewiring flows live in their respective composables. The
 // two import paths differ in data-integrity-critical ways (backup preserves
-// player_visible_to / map_pins and every FK; the bundle resets visibility and
+// the audience (upgrading an older file's, see audienceUpgrade.ts) / map_pins and every FK; the bundle resets visibility and
 // nulls out FKs to entities that did not travel in the subset). Merging those
 // would obscure two distinct flows. Only the primitives below are shared.
 

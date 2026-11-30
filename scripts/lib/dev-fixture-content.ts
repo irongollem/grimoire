@@ -25,7 +25,7 @@
  * for looking at anything. Each set leaves a slot or two spare so the fixture
  * can still create one by hand. Items are not quota'd.
  *
- * **Every set spreads `player_visible_to` across all three reveal states.** With
+ * **Every set spreads the audience (`player_visible_to` on notes, the audience value on the world tables) across all three reveal states.** With
  * every row in one state you cannot see whether the states are distinguishable
  * from each other — and that was the actual defect behind the reveal-control
  * fix, where the "shared" chip rendered as an unreadable smear on a light theme
@@ -44,14 +44,15 @@ export function ensureFixtureContent(dbUrl: string, ownerId: string): FixtureCon
 
   const owner = quote(ownerId);
   const campaign = quote(campaignId);
-  const [hidden, some, all] = revealSpread(
-    sql(
-      dbUrl,
-      `select id from public.party_members where campaign_id = ${campaign} order by sort_order`,
-    )
-      .split("\n")
-      .filter(Boolean),
-  );
+  const partyIds = sql(
+    dbUrl,
+    `select id from public.party_members where campaign_id = ${campaign} order by sort_order`,
+  )
+    .split("\n")
+    .filter(Boolean);
+  // Notes still hold a `player_visible_to` list; the world tables hold the audience value (#1292 PR 6b).
+  const [hidden, some, all] = revealSpread(partyIds);
+  const [hiddenAudience, someAudience, allAudience] = audienceSpread(partyIds);
 
   const seed = (table: string, statement: string) =>
     seedIfEmpty(dbUrl, table, campaignId, statement);
@@ -103,12 +104,12 @@ export function ensureFixtureContent(dbUrl: string, ownerId: string): FixtureCon
 
     factions: seed(
       "factions",
-      `insert into public.factions (user_id, campaign_id, name, faction_type, tags, player_visible_to)
+      `insert into public.factions (user_id, campaign_id, name, faction_type, tags, audience, audience_members)
        values
-         (${owner}, ${campaign}, 'Board of Syrup-Wardens', 'Government', '{political,civic,"sugar city"}', ${all}),
-         (${owner}, ${campaign}, 'The Sweet-Tooth Syndicate', 'Criminal', '{"thieves guild",market}', ${some}),
-         (${owner}, ${campaign}, 'Pastille Drifters', 'Tribe', '{nomads,spice-flats}', ${some}),
-         (${owner}, ${campaign}, 'Order of the Bitter Almond', 'Cult', '{almond,secretive}', ${hidden});`,
+         (${owner}, ${campaign}, 'Board of Syrup-Wardens', 'Government', '{political,civic,"sugar city"}', ${allAudience}),
+         (${owner}, ${campaign}, 'The Sweet-Tooth Syndicate', 'Criminal', '{"thieves guild",market}', ${someAudience}),
+         (${owner}, ${campaign}, 'Pastille Drifters', 'Tribe', '{nomads,spice-flats}', ${someAudience}),
+         (${owner}, ${campaign}, 'Order of the Bitter Almond', 'Cult', '{almond,secretive}', ${hiddenAudience});`,
     ),
 
     /**
@@ -156,8 +157,8 @@ export function ensureFixtureContent(dbUrl: string, ownerId: string): FixtureCon
                 (5, 3, 'contact', 'Sells information, and to whoever asks.')
        ), pcs as (
          insert into public.world_links
-           (user_id, campaign_id, from_kind, from_npc_id, to_kind, to_party_member_id, type, told, player_visible_to)
-         select ${owner}, ${campaign}, 'npc', n.id, 'party_member', p.id, pc.type, pc.told, array[p.id]
+           (user_id, campaign_id, from_kind, from_npc_id, to_kind, to_party_member_id, type, told, audience, audience_members)
+         select ${owner}, ${campaign}, 'npc', n.id, 'party_member', p.id, pc.type, pc.told, 'members', array[p.id]
            from pc join n on n.rn = pc.nrn join p on p.rn = pc.prn
          returning 1
        )
@@ -255,25 +256,25 @@ export function ensureFixtureContent(dbUrl: string, ownerId: string): FixtureCon
 
     pantheons: seed(
       "pantheons",
-      `insert into public.pantheons (user_id, campaign_id, name, tags, player_visible_to)
+      `insert into public.pantheons (user_id, campaign_id, name, tags, audience, audience_members)
        values
-         (${owner}, ${campaign}, 'Powers of the Pastille Drifters', '{tribal,shamanic}', ${all}),
-         (${owner}, ${campaign}, 'The Bitter Almond and Its Kin', '{bitter,almond}', ${hidden});`,
+         (${owner}, ${campaign}, 'Powers of the Pastille Drifters', '{tribal,shamanic}', ${allAudience}),
+         (${owner}, ${campaign}, 'The Bitter Almond and Its Kin', '{bitter,almond}', ${hiddenAudience});`,
     ),
 
     deities: seed(
       "deities",
       `insert into public.deities
-         (user_id, campaign_id, name, titles, alignment, domains, tags, player_visible_to)
+         (user_id, campaign_id, name, titles, alignment, domains, tags, audience, audience_members)
        values
          (${owner}, ${campaign}, 'Lumen Lollop', 'Keeper of the Yellow Lamp', 'Lawful Neutral',
-          '{Life,Light}', '{lamp,law}', ${all}),
+          '{Life,Light}', '{lamp,law}', ${allAudience}),
          (${owner}, ${campaign}, 'Brandysnap', 'Lord of the Brittle Charge', 'Chaotic Neutral',
-          '{War}', '{battle}', ${some}),
+          '{War}', '{battle}', ${someAudience}),
          (${owner}, ${campaign}, 'Mother Bitterglaze', 'The Burnt-Sugar Queen', 'Neutral Evil',
-          '{Nature,Tempest}', '{glaze}', ${hidden}),
+          '{Nature,Tempest}', '{glaze}', ${hiddenAudience}),
          (${owner}, ${campaign}, 'Old Rockcandy', 'Lord of the Slow Crystals', 'Lawful Neutral',
-          '{Nature}', '{crystal,sleeping}', ${hidden});`,
+          '{Nature}', '{crystal,sleeping}', ${hiddenAudience});`,
     ),
 
     // Not quota'd, but the item card carries a rarity badge and a quick-stat
@@ -353,7 +354,7 @@ function seedIfEmpty(
 }
 
 /**
- * The three `player_visible_to` literals a set cycles through: nobody, one
+ * The three `player_visible_to` literals a note set cycles through: nobody, one
  * player, the whole party.
  *
  * Degrades to all-hidden when the campaign has no party, which cannot happen
@@ -367,6 +368,16 @@ function revealSpread(partyIds: readonly string[]): [string, string, string] {
     `array[${quote(partyIds[0])}]::uuid[]`,
     `array[${partyIds.map(quote).join(",")}]::uuid[]`,
   ];
+}
+
+/**
+ * The same three states as the audience value the world tables hold, as the SQL for the `audience, audience_members`
+ * pair: nobody, one named player, the party itself (stored as `party`, never as a list of today's party).
+ */
+function audienceSpread(partyIds: readonly string[]): [string, string, string] {
+  const nobody = "'nobody', '{}'::uuid[]";
+  if (!partyIds.length) return [nobody, nobody, nobody];
+  return [nobody, `'members', array[${quote(partyIds[0])}]::uuid[]`, "'party', '{}'::uuid[]"];
 }
 
 /**

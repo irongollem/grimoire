@@ -404,7 +404,8 @@ export function useNpcAskAdapter(): AskAdapter {
       disguise_portrait_url: null,
       disguise_portrait_focal_point: null,
       is_revealed: false,
-      player_visible_to: [],
+      audience: "nobody",
+      audience_members: [],
       player_visible_fields: [],
     };
     let created;

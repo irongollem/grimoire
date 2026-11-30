@@ -4,6 +4,7 @@
  */
 import { wordFor, type LinkFamily } from "@edge-shared/worldLinkCatalogue.ts";
 import { connectionFamily } from "@/lib/worldLinks/connections";
+import type { Audience } from "@/types/audience.types";
 import type { Connection, ConnectionSource } from "@/types/connections.types";
 import { isLinkKind, nodeKey, type WebKind } from "./kinds";
 
@@ -33,8 +34,9 @@ export interface WorldTie {
   role: string | null;
   /** A membership's or a quest's status. */
   status: string | null;
-  /** Links only, and only for the DM: who the link is revealed to. */
-  player_visible_to?: string[] | null;
+  /** Links and memberships, and only for the DM: who the tie is shown to. */
+  audience?: Audience | null;
+  audience_members?: string[] | null;
 }
 
 /** Kin has its own colour (`--relation-family`), so the web filters on it as a family of its own. */
@@ -122,7 +124,8 @@ export function asConnection(tie: WorldTie, subject: string): Connection {
     other_image: outward ? tie.to_image : tie.from_image,
     note: tie.note ?? null,
     told: tie.told,
-    player_visible_to: tie.player_visible_to ?? null,
+    audience: tie.audience ?? null,
+    audience_members: tie.audience_members ?? null,
     ai_provenance: null,
     role: tie.role,
     status: tie.status,

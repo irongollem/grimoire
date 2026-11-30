@@ -22,7 +22,8 @@ function faction(overrides: Partial<Faction> = {}): Faction {
     description: null,
     emblem_url: null,
     alignment: null,
-    player_visible_to: [],
+    audience: "nobody",
+    audience_members: [],
     tags: [],
     setting_source: null,
     created_at: new Date().toISOString(),
@@ -119,7 +120,7 @@ useVirtualGridViewport();
 
 const stubs = {
   EntityListRow: { template: '<div class="stub-card"><slot name="actions" /></div>' },
-  AudienceRevealControl: true,
+  AudienceValueRevealControl: true,
   RouterLink: true,
   // Unrelated to bulk selection; it independently needs a real VueQueryPlugin
   // context (`usePlan`), which this test does not set up.
@@ -451,12 +452,27 @@ describe("FactionListView — finding factions and populating a setting", () => 
     expect(populateButton(wrapper)?.props("label")).toBe("Populate Setting");
   });
 
-  it("revealing a faction to some players writes exactly that audience on that faction", async () => {
+  it("revealing a faction to some players writes exactly that audience pair on that faction", async () => {
     factionsData.value = [faction({ id: "f1" })];
     const wrapper = mountView();
     await flushMicrotasks();
-    wrapper.findComponent({ name: "AudienceRevealControl" }).vm.$emit("change", ["pc-1", "pc-2"]);
-    expect(updateFaction).toHaveBeenCalledWith({ id: "f1", update: { player_visible_to: ["pc-1", "pc-2"] } });
+    wrapper
+      .findComponent({ name: "AudienceValueRevealControl" })
+      .vm.$emit("change", { audience: "members", audience_members: ["pc-1", "pc-2"] });
+    expect(updateFaction).toHaveBeenCalledWith({
+      id: "f1",
+      update: { audience: "members", audience_members: ["pc-1", "pc-2"] },
+    });
+  });
+
+  it("hands the control the stored audience, so a party row is not rebuilt from a list of ids", async () => {
+    factionsData.value = [faction({ id: "f1", audience: "party", audience_members: [] })];
+    const wrapper = mountView();
+    await flushMicrotasks();
+    expect(wrapper.findComponent({ name: "AudienceValueRevealControl" }).props()).toMatchObject({
+      audience: "party",
+      audienceMembers: [],
+    });
   });
 });
 
@@ -476,7 +492,7 @@ describe("FactionListView in low art (#1179)", () => {
   it.each(["rows", "grid"] as const)("draws a %s entry with its type and standing and no emblem", async (layout) => {
     const { useListLayout } = await import("@/composables/useListLayout");
     useListLayout("factions", "rows").value = layout;
-    const wrapper = mount(FactionListView, { global: { stubs: { RouterLink: true, PaywallModal: true, AudienceRevealControl: true } } });
+    const wrapper = mount(FactionListView, { global: { stubs: { RouterLink: true, PaywallModal: true, AudienceValueRevealControl: true } } });
     await flushMicrotasks();
     expect(wrapper.text()).toContain("The Iron Circle");
     expect(wrapper.text()).toContain("Guild");

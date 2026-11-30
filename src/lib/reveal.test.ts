@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { ref } from "vue";
-import { arrayRevealAdapter, audienceFromBackupRow, audienceFromMembers, audienceFromVisibleTo, audienceIncludes, audienceLabel, audienceMemberIds, revealLabel, revealState } from "./reveal";
+import { arrayRevealAdapter, audienceRevealAdapter, audienceFromBackupRow, audienceFromMembers, audienceFromVisibleTo, audienceIncludes, audienceLabel, audienceMemberIds, revealLabel, revealState } from "./reveal";
 
 const PARTY = ["a", "b", "c"];
 
@@ -167,6 +167,31 @@ describe("audienceFromVisibleTo", () => {
     expect(audienceFromVisibleTo(null)).toEqual({ audience: "party", audience_members: [] });
     expect(audienceFromVisibleTo([])).toEqual({ audience: "nobody", audience_members: [] });
     expect(audienceFromVisibleTo(["pm-1"])).toEqual({ audience: "members", audience_members: ["pm-1"] });
+  });
+});
+
+describe("audienceRevealAdapter.storedState", () => {
+  // Bug caught (#1292 6b): a whole-party row read as "Hidden" on its reveal button while the party was still loading
+  // (or in a campaign with no characters yet), because the state was derived from the loaded party's ids.
+  it("says the stored party and nobody outright, and leaves a member list to the party count", () => {
+    const party = ref({ audience: "party" as const, audience_members: [] as string[] });
+    expect(audienceRevealAdapter(party, () => []).storedState?.()).toBe("everyone");
+    const nobody = ref({ audience: "nobody" as const, audience_members: [] as string[] });
+    expect(audienceRevealAdapter(nobody, () => []).storedState?.()).toBe("private");
+    const some = ref({ audience: "members" as const, audience_members: ["a"] });
+    expect(audienceRevealAdapter(some, () => PARTY).storedState?.()).toBeNull();
+  });
+});
+
+describe("audienceRevealAdapter on a party that has not loaded", () => {
+  // Bug caught (#1292 6b review): unticking one character of a whole-party row before the party list loaded stored
+  // members:[that one id] (audienceMemberIds([]) then audienceFromMembers), silently narrowing the share.
+  it("refuses to narrow a whole-party row while the party list is empty", () => {
+    const party = ref({ audience: "party" as const, audience_members: [] as string[] });
+    const seen: unknown[] = [];
+    audienceRevealAdapter(party, () => [], (next) => seen.push(next)).toggleMember("a");
+    expect(party.value.audience).toBe("party");
+    expect(seen).toEqual([]);
   });
 });
 

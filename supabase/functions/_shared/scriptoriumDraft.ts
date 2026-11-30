@@ -15,6 +15,7 @@
  * draft gets everything the row holds.
  */
 
+import { audienceOf, audienceReachesPlayers, type AudienceValue } from "./audience.ts";
 import { toPlainText } from "./ai-prompt.ts";
 import { pairFor } from "./worldLinkCatalogue.ts";
 
@@ -109,6 +110,12 @@ function present(lines: (string | null)[]): string[] {
   return lines.filter((l): l is string => l !== null);
 }
 
+/** The audience pair a world row is read with: shown to someone but the DM. Notes still hold the older list. */
+interface Audienced {
+  audience: AudienceValue["audience"];
+  audience_members: readonly string[];
+}
+const reachesPlayers = (row: Audienced): boolean => audienceReachesPlayers(audienceOf(row));
 const sharedWithPlayers = (ids: string[] | null | undefined): boolean => (ids?.length ?? 0) > 0;
 
 export interface DraftNpc {
@@ -119,7 +126,8 @@ export interface DraftNpc {
   appearance: string | null;
   personality: string | null;
   backstory: string | null;
-  player_visible_to: string[] | null;
+  audience: AudienceValue["audience"];
+  audience_members: string[];
   /** Which fields a player may see (name, race, occupation, ...). */
   player_visible_fields: string[] | null;
   disguise_name: string | null;
@@ -134,7 +142,8 @@ export interface DraftFaction {
   faction_type: string | null;
   alignment: string | null;
   description: string | null;
-  player_visible_to: string[] | null;
+  audience: AudienceValue["audience"];
+  audience_members: string[];
 }
 
 export interface DraftLocation {
@@ -143,7 +152,8 @@ export interface DraftLocation {
   location_type: string | null;
   description: string | null;
   is_description_shared: boolean | null;
-  player_visible_to: string[] | null;
+  audience: AudienceValue["audience"];
+  audience_members: string[];
 }
 
 export interface DraftNote {
@@ -193,7 +203,7 @@ export function factionLinkWord(
  * NPCs" on. The caller works out the second part (`locationSharesNpcs`).
  */
 export function npcVisibleToPlayers(npc: DraftNpc, locationSharesNpcs: boolean): boolean {
-  return sharedWithPlayers(npc.player_visible_to) || locationSharesNpcs;
+  return reachesPlayers(npc) || locationSharesNpcs;
 }
 
 /** An NPC wearing a disguise that has not been revealed (the projection's `concealed`). */
@@ -240,7 +250,7 @@ function npcLabel(m: FactionMember, audience: DraftAudience): string {
 }
 
 export function buildNpcBlock(npc: DraftNpc, factions: DraftFaction[], audience: DraftAudience): string {
-  const visibleFactions = audience === "dm" ? factions : factions.filter((f) => sharedWithPlayers(f.player_visible_to));
+  const visibleFactions = audience === "dm" ? factions : factions.filter((f) => reachesPlayers(f));
   const belongs = visibleFactions.length ? `Belongs to: ${visibleFactions.map((f) => f.name).join(", ")}` : null;
   if (audience === "dm") {
     return present([
@@ -266,18 +276,18 @@ export function buildNpcBlock(npc: DraftNpc, factions: DraftFaction[], audience:
  * Whether a players draft may be written about this subject at all. Returns the
  * refusal message, or `null` when allowed. Always `null` for a DM draft. A
  * location or faction is visible when shared with at least one player (the
- * projections' `player_visible_to` rule); an NPC per `npcVisibleToPlayers`.
+ * projections' audience rule); an NPC per `npcVisibleToPlayers`.
  */
 export function subjectRefusal(
   audience: DraftAudience,
   subjectType: "npc" | "location" | "faction",
-  row: { player_visible_to: string[] | null },
+  row: Audienced,
   locationSharesNpcs = false,
 ): string | null {
   if (audience === "dm") return null;
   const shared = subjectType === "npc"
     ? npcVisibleToPlayers(row as DraftNpc, locationSharesNpcs)
-    : sharedWithPlayers(row.player_visible_to);
+    : reachesPlayers(row);
   if (shared) return null;
   const noun = subjectType === "npc" ? "NPC" : subjectType === "location" ? "location" : "faction";
   return `This ${noun} isn't shared with your players yet; draft it for the DM or share it first.`;
@@ -308,8 +318,8 @@ export function buildFactionBlock(
 ): string {
   const dm = audience === "dm";
   const shownMembers = dm ? members : members.filter((m) => npcVisibleToPlayers(m.npc, m.locationSharesNpcs));
-  const shownHoldings = dm ? holdings : holdings.filter((h) => sharedWithPlayers(h.location.player_visible_to));
-  const shownRelations = dm ? relations : relations.filter((r) => sharedWithPlayers(r.target.player_visible_to));
+  const shownHoldings = dm ? holdings : holdings.filter((h) => reachesPlayers(h.location));
+  const shownRelations = dm ? relations : relations.filter((r) => reachesPlayers(r.target));
 
   return present([
     `Faction: ${faction.name}`,

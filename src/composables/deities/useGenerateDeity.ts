@@ -108,7 +108,8 @@ export function useGenerateDeity() {
       domains: result.domains,
       portfolio: result.portfolio,
       description: result.description ? toTiptapJson(result.description) : null,
-      player_visible_to: [],
+      audience: "nobody",
+      audience_members: [],
       tags: result.tags,
       ai_provenance: result.ai_provenance ?? null,
     });

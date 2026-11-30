@@ -26,17 +26,17 @@ import {
 const npc: DraftNpc = {
   id: "n1", name: "Mara Voss", race: "Human", occupation: "Harbourmaster",
   appearance: "Weathered, grey braid", personality: "Cold and exact", backstory: "Secretly sells maps",
-  player_visible_to: ["p1"],
+  audience: "members", audience_members: ["p1"],
   player_visible_fields: ["name", "race", "occupation"],
   disguise_name: null, disguise_portrait_url: null, is_revealed: false, location_id: null,
 };
 const faction = (id: string, name: string, shared: boolean): DraftFaction => ({
   id, name, faction_type: "Guild", alignment: "Neutral", description: "A trading guild",
-  player_visible_to: shared ? ["p1"] : [],
+  ...(shared ? { audience: "members", audience_members: ["p1"] } : { audience: "nobody", audience_members: [] }),
 });
 const loc = (shared: boolean): DraftLocation => ({
   id: "l1", name: "Saltgate", location_type: "City", description: "Hidden smuggler tunnels",
-  is_description_shared: shared, player_visible_to: ["p1"],
+  is_description_shared: shared, audience: "members", audience_members: ["p1"],
 });
 const note = (id: string, shared: boolean, title = id): DraftNote => ({
   id, title, content: `content of ${id}`, session_id: "s1", session: { number: 3 }, session_real_date: "2026-09-01",
@@ -86,7 +86,7 @@ describe("context blocks", () => {
     expect(buildLocationBlock(loc(false), null, "dm")).toContain("tunnels");
   });
   it("filters a faction's related entities for players", () => {
-    const hidden: DraftNpc = { ...npc, id: "n2", name: "Hidden Spy", player_visible_to: [] };
+    const hidden: DraftNpc = { ...npc, id: "n2", name: "Hidden Spy", audience: "nobody", audience_members: [] };
     const text = buildFactionBlock(
       faction("f1", "Tide Guild", true),
       [{ npc, role: "Leader", status: "active", locationSharesNpcs: false },
@@ -153,8 +153,8 @@ describe("context blocks", () => {
   });
 
   it("gives a DM draft the unshared members, holdings and relations with their notes; a players draft none of them", () => {
-    const hidden: DraftNpc = { ...npc, id: "n2", name: "Hidden Spy", player_visible_to: [] };
-    const unsharedPlace: DraftLocation = { ...loc(true), name: "Smuggler Cove", player_visible_to: [] };
+    const hidden: DraftNpc = { ...npc, id: "n2", name: "Hidden Spy", audience: "nobody", audience_members: [] };
+    const unsharedPlace: DraftLocation = { ...loc(true), name: "Smuggler Cove", audience: "nobody", audience_members: [] };
     const members: FactionMember[] = [{ npc: hidden, role: "Spy", status: null, locationSharesNpcs: false }];
     const holdings: FactionHolding[] = [{ location: unsharedPlace, word: "controls", notes: "tunnels under the quay" }];
     const relations: FactionRelationRow[] = [{ target: faction("f2", "Black Ledger", false), word: "hostile to", notes: "owes them money" }];
@@ -189,7 +189,7 @@ describe("context blocks", () => {
   });
 
   it("lists a member shared only through its location, and drops an unshared one", () => {
-    const viaLocation: DraftNpc = { ...npc, id: "n3", name: "Via Location", player_visible_to: [] };
+    const viaLocation: DraftNpc = { ...npc, id: "n3", name: "Via Location", audience: "nobody", audience_members: [] };
     const text = buildFactionBlock(
       faction("f1", "Tide Guild", true),
       [{ npc: viaLocation, role: null, status: null, locationSharesNpcs: true }],
@@ -198,11 +198,13 @@ describe("context blocks", () => {
     expect(text).toContain("Via Location");
   });
   it("refuses an unshared subject for players, never for the DM", () => {
-    const unshared = { player_visible_to: [] };
+    const unshared = { audience: "nobody", audience_members: [] } as const;
     for (const t of ["npc", "location", "faction"] as const) {
       expect(subjectRefusal("players", t, unshared)).toContain("isn't shared with your players yet");
       expect(subjectRefusal("dm", t, unshared)).toBeNull();
-      expect(subjectRefusal("players", t, { player_visible_to: ["p1"] })).toBeNull();
+      expect(subjectRefusal("players", t, { audience: "members", audience_members: ["p1"] })).toBeNull();
+      // The whole party names no one in audience_members and still reaches players.
+      expect(subjectRefusal("players", t, { audience: "party", audience_members: [] })).toBeNull();
     }
     expect(subjectRefusal("players", "npc", unshared, true)).toBeNull();
   });

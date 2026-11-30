@@ -160,7 +160,7 @@ const { data: partyData } = useActiveParty();
 const party = computed(() => partyData.value ?? []);
 const partyIds = computed(() => party.value.map((m) => m.id));
 
-const state = computed(() => revealState(partyIds.value, adapter.isMemberVisible));
+const state = computed(() => adapter.storedState?.() ?? revealState(partyIds.value, adapter.isMemberVisible));
 const sharedCount = computed(() => partyIds.value.filter(adapter.isMemberVisible).length);
 
 const book = useBookReveal(() => bookEntry, adapter, () => bookRule);

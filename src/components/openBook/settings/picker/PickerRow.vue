@@ -29,7 +29,7 @@ const { row, selected } = defineProps<{ row: PickerRow; selected: boolean }>();
 const emit = defineEmits<{ toggle: [key: string] }>();
 
 const audienceLabel = computed(() =>
-  row.audience === "party" ? "Whole party" : row.audience === "some" ? pluralizeCount(row.visibleTo.length, "player") : "Only you",
+  row.audience === "party" ? "Whole party" : row.audience === "some" ? pluralizeCount(row.sharedCount, "player") : "Only you",
 );
 const audienceTone = computed(() => (row.audience === "party" ? "text-primary" : "text-muted-foreground"));
 const bookLabel = computed(() => (row.inBook ? "In the book" : row.eligible ? "Not in the book" : row.nameHidden ? "Needs a name" : "Needs the party"));

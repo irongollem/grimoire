@@ -50,11 +50,11 @@ insert into public.campaign_sessions (id, campaign_id, user_id, number, started_
   ('10640000-0000-4000-8000-000000000050', '10640000-0000-4000-8000-000000000010', '10640000-0000-4000-8000-000000000001', 12, now());
 
 -- The party knows the Flagon; the cellar is still undiscovered.
-insert into public.locations (id, user_id, campaign_id, name, player_visible_to) values
+insert into public.locations (id, user_id, campaign_id, name, audience, audience_members) values
   ('10640000-0000-4000-8000-000000000060', '10640000-0000-4000-8000-000000000001', '10640000-0000-4000-8000-000000000010', 'The Rusty Flagon',
-   array['10640000-0000-4000-8000-000000000020', '10640000-0000-4000-8000-000000000021']::uuid[]),
-  ('10640000-0000-4000-8000-000000000062', '10640000-0000-4000-8000-000000000001', '10640000-0000-4000-8000-000000000010', 'The cellar', '{}'),
-  ('10640000-0000-4000-8000-000000000061', '10640000-0000-4000-8000-000000000004', '10640000-0000-4000-8000-000000000011', 'Their inn', '{}');
+   'members', array['10640000-0000-4000-8000-000000000020', '10640000-0000-4000-8000-000000000021']::uuid[]),
+  ('10640000-0000-4000-8000-000000000062', '10640000-0000-4000-8000-000000000001', '10640000-0000-4000-8000-000000000010', 'The cellar', 'nobody', '{}'::uuid[]),
+  ('10640000-0000-4000-8000-000000000061', '10640000-0000-4000-8000-000000000004', '10640000-0000-4000-8000-000000000011', 'Their inn', 'nobody', '{}'::uuid[]);
 
 -- The DM's own campaign-less quest and account-wide handout: the same-campaign trigger lets a pin name them (their owner
 -- is the DM), but a take reveals and shares within the pin's campaign only, so the pin refuses them

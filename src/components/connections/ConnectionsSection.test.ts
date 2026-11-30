@@ -53,7 +53,7 @@ function conn(over: Partial<Connection>): Connection {
     other_image: null,
     note: "wants the crossing",
     told: "",
-    player_visible_to: [],
+    audience: "nobody", audience_members: [],
     ai_provenance: null,
     role: null,
     status: null,
@@ -69,7 +69,7 @@ function render(subject: { kind: "npc" | "location" | "faction"; id: string } = 
       stubs: {
         ConnectionSuggestions: true,
         AddConnectionDialog: { template: "<div data-testid='add-connection' />" },
-        AudienceRevealControl: { template: "<span data-testid='who-knows' />" },
+        AudienceValueRevealControl: { template: "<span data-testid='who-knows' />" },
         RouterLink: { props: ["to"], template: "<a :data-to=\"to\"><slot /></a>" },
       },
     },
@@ -98,7 +98,7 @@ describe("ConnectionsSection", () => {
     rows.value = [conn({ row_id: "a", other_id: "maren", other_name: "Maren" }), conn({ row_id: "b", other_id: "harl", other_name: "Harl" })];
     const w = mount(ConnectionsSection, {
       props: { subject: { kind: "canon", id: "e1" }, subjectName: "Tansy", title: "Places and things from this past", hide: (c: Connection) => c.other_id === "maren" },
-      global: { stubs: { ConnectionSuggestions: true, AddConnectionDialog: true, RouterLink: true, AudienceRevealControl: true } },
+      global: { stubs: { ConnectionSuggestions: true, AddConnectionDialog: true, RouterLink: true, AudienceValueRevealControl: true } },
     });
     expect(w.text()).toContain("Harl");
     expect(w.text()).not.toContain("Maren");
@@ -125,7 +125,7 @@ describe("ConnectionsSection", () => {
 
   it("marks a record with its home and offers the role in place for a membership", async () => {
     rows.value = [
-      conn({ source: "membership", row_id: "m1", other_kind: "faction", other_id: "f1", other_name: "House Thane", type: "member_of", role: "Heir", note: null, told: null, player_visible_to: null }),
+      conn({ source: "membership", row_id: "m1", other_kind: "faction", other_id: "f1", other_name: "House Thane", type: "member_of", role: "Heir", note: null, told: null, audience: null, audience_members: null }),
     ];
     const w = render();
     expect(w.get("[data-testid='home-marker']").text()).toBe("membership");
@@ -138,7 +138,7 @@ describe("ConnectionsSection", () => {
   it("keeps the head roles out of the role list when the faction has a head", () => {
     mocks.headed.value = true;
     rows.value = [
-      conn({ source: "membership", row_id: "m1", other_kind: "faction", other_id: "f1", type: "member_of", role: "Member", note: null, told: null, player_visible_to: null }),
+      conn({ source: "membership", row_id: "m1", other_kind: "faction", other_id: "f1", type: "member_of", role: "Member", note: null, told: null, audience: null, audience_members: null }),
     ];
     const options = render().findAll("[data-testid='role-select'] option").map((o) => o.text());
     expect(options).not.toContain("Leader");
@@ -152,7 +152,7 @@ describe("ConnectionsSection", () => {
 
   it("gives a membership the who-knows control too, when the read carries its audience", () => {
     rows.value = [
-      conn({ source: "membership", row_id: "m1", other_kind: "faction", other_id: "f1", type: "member_of", role: "Member", note: null, told: null, player_visible_to: [] }),
+      conn({ source: "membership", row_id: "m1", other_kind: "faction", other_id: "f1", type: "member_of", role: "Member", note: null, told: null, audience: "nobody", audience_members: [] }),
     ];
     expect(render().find("[data-testid='who-knows']").exists()).toBe(true);
   });
@@ -187,7 +187,7 @@ describe("ConnectionsSection", () => {
 
   it("folds a place's many residents into one line", () => {
     rows.value = Array.from({ length: 8 }, (_, i) =>
-      conn({ source: "npc_home", row_id: `n${i}`, other_id: `n${i}`, other_name: `Resident ${i}`, type: "lives_in", outward: false, note: null, told: null, player_visible_to: null }),
+      conn({ source: "npc_home", row_id: `n${i}`, other_id: `n${i}`, other_name: `Resident ${i}`, type: "lives_in", outward: false, note: null, told: null, audience: null, audience_members: null }),
     );
     const w = render({ kind: "location", id: "L" });
     expect(w.get("[data-testid='connections-summary']").text()).toContain("8 people live here");
@@ -196,7 +196,7 @@ describe("ConnectionsSection", () => {
   });
 
   it("names a membership that is no longer active, and says nothing of an active one", () => {
-    const base = { source: "membership" as const, other_kind: "faction" as const, other_id: "f1", type: "member_of", role: "Member", note: null, told: null, player_visible_to: null };
+    const base = { source: "membership" as const, other_kind: "faction" as const, other_id: "f1", type: "member_of", role: "Member", note: null, told: null, audience: null, audience_members: null };
     rows.value = [conn({ ...base, row_id: "m1", other_name: "House Thane", status: "Defected" }), conn({ ...base, row_id: "m2", other_id: "f2", other_name: "Dock Wardens", status: "Active" })];
     const w = render();
     const [defected, active] = w.findAll("li[data-source='membership']");
@@ -206,11 +206,11 @@ describe("ConnectionsSection", () => {
 
   it("writes a character's role through the party-member roster, not the NPC one", async () => {
     rows.value = [
-      conn({ source: "membership", row_id: "m1", other_kind: "faction", other_id: "f1", type: "member_of", role: "Member", note: null, told: null, player_visible_to: null }),
+      conn({ source: "membership", row_id: "m1", other_kind: "faction", other_id: "f1", type: "member_of", role: "Member", note: null, told: null, audience: null, audience_members: null }),
     ];
     const w = mount(ConnectionsSection, {
       props: { subject: { kind: "party_member", id: "pc1" }, subjectName: "Tamsin" },
-      global: { stubs: { ConnectionSuggestions: true, AddConnectionDialog: true, RouterLink: true, AudienceRevealControl: true } },
+      global: { stubs: { ConnectionSuggestions: true, AddConnectionDialog: true, RouterLink: true, AudienceValueRevealControl: true } },
     });
     await w.get("[data-testid='role-select']").setValue("Officer");
     expect(mocks.pcRole).toHaveBeenCalledWith({ id: "m1", role: "Officer", faction_id: "f1", party_member_id: "pc1" });
@@ -219,7 +219,7 @@ describe("ConnectionsSection", () => {
 
   it("opens the faction a membership is kept in from the menu, and offers no such entry on a link", async () => {
     rows.value = [
-      conn({ source: "membership", row_id: "m1", other_kind: "faction", other_id: "f1", other_name: "House Thane", type: "member_of", role: "Member", note: null, told: null, player_visible_to: null }),
+      conn({ source: "membership", row_id: "m1", other_kind: "faction", other_id: "f1", other_name: "House Thane", type: "member_of", role: "Member", note: null, told: null, audience: null, audience_members: null }),
     ];
     const w = render();
     await w.get("button[aria-label^='More actions for House Thane']").trigger("click");
@@ -243,7 +243,7 @@ describe("ConnectionsSection", () => {
   });
 
   it("does not offer to change the type of a quest's tie", () => {
-    rows.value = [conn({ source: "quest", row_id: "q1", other_kind: "quest", other_id: "q1", other_name: "The Ferry Bell", type: "involved_in", note: null, told: null, player_visible_to: null })];
+    rows.value = [conn({ source: "quest", row_id: "q1", other_kind: "quest", other_id: "q1", other_name: "The Ferry Bell", type: "involved_in", note: null, told: null, audience: null, audience_members: null })];
     const w = render();
     expect(w.find("[data-testid='type-word']").exists()).toBe(false);
     expect(w.find("[data-testid='type-word-static']").exists()).toBe(true);
@@ -262,7 +262,7 @@ describe("ConnectionsSection", () => {
   });
 
   it("does not say a one-valued record replaces itself", async () => {
-    rows.value = [conn({ source: "npc_home", row_id: "me", other_kind: "location", other_id: "l1", other_name: "Thane's Crossing", type: "lives_in", note: null, told: null, player_visible_to: null })];
+    rows.value = [conn({ source: "npc_home", row_id: "me", other_kind: "location", other_id: "l1", other_name: "Thane's Crossing", type: "lives_in", note: null, told: null, audience: null, audience_members: null })];
     const w = render();
     await w.get("[data-testid='type-word']").trigger("click");
     const notes = [...document.body.querySelectorAll("[data-testid='type-note']")].map((n) => n.textContent);
@@ -273,7 +273,7 @@ describe("ConnectionsSection", () => {
   it("does not offer a place's resident the record a place cannot hold twice", async () => {
     // A resident's row on a place's sheet: the place is the `to` end, so picking another type never replaces its neighbour.
     rows.value = ["a", "b"].map((id) =>
-      conn({ source: "npc_home", row_id: id, other_id: id, other_name: `Resident ${id}`, type: "lives_in", outward: false, note: null, told: null, player_visible_to: null }),
+      conn({ source: "npc_home", row_id: id, other_id: id, other_name: `Resident ${id}`, type: "lives_in", outward: false, note: null, told: null, audience: null, audience_members: null }),
     );
     const w = render({ kind: "location", id: "L" });
     await w.get("[data-testid='type-word']").trigger("click");
