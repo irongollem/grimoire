@@ -19,7 +19,7 @@ Report findings only; do not edit.
 
 The mechanical rules — `withDefaults`, raw `<button>`/`<input>` with chrome,
 migration trigger names, inline role claims, `__tests__/` — are already enforced
-by `.claude/hooks/convention-guard.sh` at write time. Do not spend your budget
+by `.codex/hooks/convention-guard.sh` at write time. Do not spend your budget
 re-checking them. **You exist for the rules a grep gets wrong.**
 
 ## A false positive is worse than a miss

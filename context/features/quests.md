@@ -2408,3 +2408,7 @@ built — not a reason to build it beside.
 ## Design record: the quest surfaces
 
 **Design 2.** **The surfaces** are **`quests/Quest Manager Redesign.html`** in the Grimoire project on Claude Design (with `qm-redesign.css`, `qm-icons.js`), read through the design-sync tool (`DesignSync get_file`, project `9f4667da-cdb6-42c7-87c7-b571f4f51d6a`). Eight frames: `01 Delta` `02 Story flow` `03 Inspector` `04 Run` `05 Advance` `06 Site` `07 Log` `08 Player`. Its first frame names what the model could not say — a quest holding several cursors (threads), a route that says "and also" (parallel), payoffs in one list — and the rest draw every DM and player surface around that. Epic #850 implemented it in full on 8 Sep 2026; its body is the plan and the decisions.
+
+## Sanctioned exceptions
+
+- **Starting a quest from a secret or a force opens it** (`useStartQuestFrom`): recorded with the Canon, in [canon.md](canon.md#sanctioned-exceptions). Creating a quest from the Quests list still lands on the list.
