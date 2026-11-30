@@ -29,6 +29,7 @@ import {
   type UsesCost,
 } from "./mechanics.types.ts";
 import { parseAddList, parseEffect } from "./effectParse.ts";
+import { parsePassive } from "./parsePassive.ts";
 import {
   ABILITY_KEYS,
   ARMOR_KINDS,
@@ -635,6 +636,10 @@ export function parseMechanics(value: unknown): { mechanics: FeatureMechanics; e
   if (value.grants !== undefined) {
     const grants = parseGrants(value.grants, errors);
     if (grants) mechanics.grants = grants;
+  }
+  if (value.passive !== undefined) {
+    const passive = parsePassive(value.passive, errors);
+    if (passive) mechanics.passive = passive;
   }
   if (value.replaces !== undefined) {
     if (isNonEmptyString(value.replaces)) mechanics.replaces = value.replaces;

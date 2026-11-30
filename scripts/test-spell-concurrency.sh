@@ -32,8 +32,8 @@ values ('$spell_test_user', '00000000-0000-0000-0000-000000000000', 'authenticat
   'spell-concurrency@example.invalid', '', '{}'::jsonb, '{}'::jsonb);
 insert into public.campaigns (id, user_id, name, game_system)
 values ('$spell_test_campaign', '$spell_test_user', 'Spell concurrency', 'dnd5e-2024');
-insert into public.party_members (id, user_id, campaign_id, name, ruleset, cha, proficiency_bonus, spell_slots, class_resources, class_choices)
-values ('$spell_test_member', '$spell_test_user', '$spell_test_campaign', 'Concurrent Sorcerer', '2024', 18, 3,
+insert into public.party_members (id, user_id, campaign_id, name, ruleset, cha, spell_slots, class_resources, class_choices)
+values ('$spell_test_member', '$spell_test_user', '$spell_test_campaign', 'Concurrent Sorcerer', '2024', 18,
   '[{"level":1,"max":1,"used":0,"pool":"spellcasting","recovery":"long"}]'::jsonb,
   '{"sorcery_points":{"current":1,"max":7,"rest":"long"},"innate_sorcery":{"current":2,"max":2,"rest":"long"}}'::jsonb,
   '{"metamagic_options":["Empowered Spell"],"sorcerous_restoration_available":true}'::jsonb);

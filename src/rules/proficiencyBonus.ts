@@ -1,16 +1,22 @@
 // The proficiency bonus. Pure and edge-importable (relative `.ts` imports only).
 
 /**
- * A member's proficiency bonus: the stored one, else the one for the levels the character has spent on classes
- * (PHB "Proficiency Bonus" table). Levels spent, never the character's level: a level not yet given to a class earns nothing.
- * A caller that holds no class rows passes the stored bonus, which a played character always has; with neither, 1 level.
+ * The proficiency bonus for a count of levels spent on classes (PHB "Proficiency Bonus" table), 2 + (levels - 1) / 4.
+ * Levels spent, never the character's level: a level not yet given to a class earns nothing. The database holds the
+ * same rule in `public.proficiency_bonus(party_members)`; below one spent level it is 2, as here.
  */
-export function proficiencyBonusOf(member: { proficiency_bonus: number; levels_spent?: number }): number {
-  if (member.proficiency_bonus) return member.proficiency_bonus;
-  const l = Math.max(1, member.levels_spent ?? 1);
-  if (l >= 17) return 6;
-  if (l >= 13) return 5;
-  if (l >= 9) return 4;
-  if (l >= 5) return 3;
-  return 2;
+export function proficiencyBonusAt(levelsSpent: number): number {
+  return 2 + Math.floor((Math.max(1, levelsSpent) - 1) / 4);
+}
+
+/**
+ * A member's proficiency bonus. The bonus is derived, never stored: the database serves it as the computed field
+ * `proficiency_bonus`, which a `party_members` query must name in its select (`select("*, level, proficiency_bonus")`).
+ * A caller that holds only class rows passes `levels_spent` instead. A member carrying neither read its row without the
+ * field, and guessing 2 would be silently wrong from level 5 on, so that throws.
+ */
+export function proficiencyBonusOf(member: { proficiency_bonus?: number | null; levels_spent?: number }): number {
+  if (typeof member.proficiency_bonus === "number") return member.proficiency_bonus;
+  if (member.levels_spent !== undefined) return proficiencyBonusAt(member.levels_spent);
+  throw new Error("proficiencyBonusOf: the member row has no proficiency_bonus; select it by name (select(\"*, level, proficiency_bonus\")).");
 }

@@ -440,6 +440,22 @@ describe("executeImport: a backup from before the audience value (#1292 6a)", ()
   });
 });
 
+describe("executeImport discovered monsters, partly shaped rows", () => {
+  beforeEach(() => {
+    inserted.length = 0;
+    fake.reset();
+  });
+  // Bug caught: audience 'members' with no members failed the database check and aborted the whole restore.
+  it("restores a members row with no members as nobody", async () => {
+    const backup = backupWith({
+      discovered_monsters: [{ id: "dm-x", campaign_id: "old-camp", audience: "members", audience_members: [], session_id: null }],
+    });
+    await executeImport(backup, "Restored");
+    const rows = inserted.find((i) => i.table === "discovered_monsters")!.rows;
+    expect([rows[0].audience, rows[0].audience_members]).toEqual(["nobody", []]);
+  });
+});
+
 describe("executeImport sounds (#1136)", () => {
   beforeEach(() => {
     inserted.length = 0;

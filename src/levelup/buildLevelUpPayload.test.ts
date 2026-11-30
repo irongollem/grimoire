@@ -39,7 +39,6 @@ function baseInput(overrides: Partial<BuildLevelUpPayloadInput> = {}): BuildLeve
   return {
     member: member(),
     nextLevel: 4,
-    newProfBonus: 2,
     hpGain: 6,
     newHitDiceCount: 4,
     postLevelupSpellSlots: [],
@@ -72,7 +71,8 @@ describe("buildLevelUpPayload", () => {
     const { memberUpdate } = buildLevelUpPayload(baseInput());
     // `level` is derived by the database; sending it would fail the write (the column does not exist).
     expect(memberUpdate).not.toHaveProperty("level");
-    expect(memberUpdate.proficiency_bonus).toBe(2);
+    // Derived by the database from the class rows, never sent.
+    expect(memberUpdate).not.toHaveProperty("proficiency_bonus");
     expect(memberUpdate.max_hp).toBe(26); // 20 + 6
     expect(memberUpdate.current_hp).toBe(26);
     expect(memberUpdate.hit_dice_remaining).toBe(4);

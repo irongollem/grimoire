@@ -35,10 +35,6 @@ export interface DeLevelCaches {
   class_resources?: StoredClassResources;
 }
 
-export function proficiencyBonusAt(level: number): number {
-  return 2 + Math.floor((level - 1) / 4);
-}
-
 export function buildDeLevelCaches(input: BuildDeLevelInput): DeLevelCaches {
   const { member, entry, classRow, characterClasses } = input;
   const newClassLevel = classRow.levels - 1;
