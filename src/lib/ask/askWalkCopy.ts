@@ -54,5 +54,8 @@ export const WALK_WAY_QUESTION =
 export const INTERVIEW_OPENING =
   "Tell me about your campaign in your own words: where it happens, who is in it, what is going wrong, anything at all. I will ask as we go, and whenever you like you can turn what you have told me into your canon.";
 
+/** What "Turn this into my canon" says to the Familiar: the interview's instructions answer it with the story written up. */
+export const INTERVIEW_TURN_MESSAGE = "Turn this into my canon.";
+
 /** What the composer says while the interview is running. */
 export const INTERVIEW_PLACEHOLDER = "Tell me about your campaign, in any order";

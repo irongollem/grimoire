@@ -366,6 +366,8 @@ describe("an answer", () => {
     expect(text).toContain("Interviewing the DM");
     expect(text).toContain("Truth: Salt keeps the dead quiet");
     expect(iv.requests[0].system).not.toContain("Interviewing the DM");
+    // Bug caught: the told story, written up in one proposal, cut off at an ordinary reply's length and so lost.
+    expect(iv.requests[0].maxOutputTokens).toBeGreaterThan(plain.requests[0].maxOutputTokens);
   });
 
   // Bug caught: a failed canon read failing the whole interview turn.

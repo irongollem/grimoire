@@ -180,7 +180,7 @@ export function askOwnTools(fiveE: boolean): AgentTool[] {
         type: "object",
         properties: {
           generator: { type: "string", enum: generatorsFor(fiveE).map((g) => g.id) },
-          concept: { type: "string", description: "What the DM described, in their words, with every detail they gave." },
+          concept: { type: "string", description: "What the DM described, in their words, with every detail they gave. For import_story: the finished story, as the interview's instructions say." },
           inputs: {
             type: "object",
             description: `The generator's options, only the keys it lists and only what the DM said or you resolved with the readers. The keys, by generator:\n${generatorInputGuide(generatorsFor(fiveE))}`,

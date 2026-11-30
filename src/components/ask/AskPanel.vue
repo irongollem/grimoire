@@ -59,9 +59,8 @@ import { useAskUiStore } from "@/stores/ui/ask";
 import { useCanonUiStore } from "@/stores/ui/canon";
 import { useModalStack } from "@/components/common/overlays/modalStack";
 import AskSurface from "@/components/ask/AskSurface.vue";
-import { stopChapterPath, type AskWalkView } from "@/lib/ask/askWalkCopy";
+import { INTERVIEW_TURN_MESSAGE, stopChapterPath, type AskWalkView } from "@/lib/ask/askWalkCopy";
 import { stopKey, type WalkStopRef } from "@/lib/canon/canonWalk";
-import { offerToldStory } from "@/composables/ask/useAskInterview";
 import { useStatBlockBinder } from "@/composables/canon/useStatBlockBinding";
 import AskResultNotice from "@/components/ask/AskResultNotice.vue";
 
@@ -178,13 +177,10 @@ watch(
   },
 );
 
-// What the DM has told in the interview waits in the store, for the `import_story` screen to offer as the button does.
-watch(() => convo.interview.story.value, (story) => { ui.interviewStory = story; }, { immediate: true });
-
 const surfaceProps = computed(() => ({
   items: convo.items.value,
   walk: walkView.value,
-  interview: { active: convo.interview.active.value, told: convo.interview.told.value },
+  interview: { active: convo.interview.active.value, told: convo.interview.told.value && !convo.running.value },
   adapters,
   running: convo.running.value,
   startingOverBlocked: convo.generating.value,
@@ -232,10 +228,8 @@ const surfaceHandlers = {
   leave: convo.leavePart,
   "walk-way": (id: number, way: "sections" | "story") => convo.chooseWay(id, way),
   "interview-leave": () => convo.interview.leave(),
-  "interview-turn": () => {
-    const story = convo.interview.story.value;
-    if (story !== null) void router.push(offerToldStory(story));
-  },
+  // One more turn: the Familiar writes up what was told, and its card opens the import with it.
+  "interview-turn": () => void convo.send(INTERVIEW_TURN_MESSAGE),
   "walk-jump": (stop: WalkStopRef) => convo.walk.jump(stop),
   "walk-leave": () => convo.walk.leave(),
   "walk-decide": () => convo.walk.youDecide(),

@@ -18,7 +18,7 @@
       data-testid="ask-concept"
       @update:model-value="emit('concept', $event)"
     />
-    <p v-else-if="item.proposal.concept" class="text-caption text-muted-foreground">{{ item.proposal.concept }}</p>
+    <p v-else-if="item.proposal.concept" class="whitespace-pre-line text-caption text-muted-foreground">{{ item.proposal.concept }}</p>
 
     <!-- A generator that works in its own screen has nothing to quote: Ask opens it with the request filled in. -->
     <template v-if="screen">

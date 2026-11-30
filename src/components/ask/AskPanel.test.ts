@@ -7,7 +7,6 @@ import type { AnyAskAdapter, AskAdapter, AskRunResult } from "@/lib/ask/askAdapt
 import type { User } from "@supabase/supabase-js";
 import { useAuthStore } from "@/stores/auth";
 import { useAskUiStore } from "@/stores/ui/ask";
-import { useAskPrefillStore } from "@/stores/ui/askPrefill";
 
 const route: { fullPath: string; path: string; name?: string; query: object; meta: { title: string } } = { fullPath: "/dashboard", path: "/dashboard", query: {}, meta: { title: "Dashboard" } };
 const push = vi.fn();
@@ -170,9 +169,9 @@ describe("AskPanel", () => {
     elsewhere.unmount();
   });
 
-  // Bug caught: the interview's button (or its line) not wired: Turn this into my canon opening the import without the
-  // DM's words, or an interview turn sent as an ordinary one, or the line still shown after leaving.
-  it("tells the story as an interview, then Turn this into my canon opens the import with it", async () => {
+  // Bug caught: the interview's button (or its line) not wired: Turn this into my canon not asking the Familiar for the
+  // write-up, an interview turn sent as an ordinary one, or the line still shown after leaving.
+  it("tells the story as an interview, then Turn this into my canon asks the Familiar to write it up", async () => {
     const ui = useAskUiStore();
     ui.openWalk();
     const w = mount(AskPanel, { global: { stubs } });
@@ -187,9 +186,8 @@ describe("AskPanel", () => {
     await flushPromises();
     expect(transport).toHaveBeenCalledWith(expect.objectContaining({ mode: "interview" }), expect.anything());
     await w.get("[data-testid=interview-turn]").trigger("click");
-    expect(push).toHaveBeenCalledWith("/canon/import");
-    const offer = useAskPrefillStore().takeOffer("document_import");
-    expect(offer?.text).toContain("I said: A drowned kingdom");
+    await flushPromises();
+    expect(transport).toHaveBeenLastCalledWith(expect.objectContaining({ mode: "interview", message: "Turn this into my canon." }), expect.anything());
     await w.get("[data-testid=interview-leave]").trigger("click");
     expect(w.find("[data-testid=interview-line]").exists()).toBe(false);
     w.unmount();

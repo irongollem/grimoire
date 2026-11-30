@@ -27,6 +27,7 @@ import { createReadLog, seedReadLog } from "../_shared/agent/askReads.ts";
 import { dmWordsOf } from "../_shared/agent/askSettled.ts";
 import { makeAskTools } from "../_shared/agent/askTools.ts";
 import {
+  ASK_INTERVIEW_MAX_OUTPUT_TOKENS,
   ASK_MAX_OUTPUT_TOKENS,
   ASK_MAX_STEPS,
   ASK_MESSAGES,
@@ -160,7 +161,7 @@ export async function beginAsk(input: { userId: string; body: unknown; deps: Ask
           tools: tools.tools,
           callModel: tools.endAware(callModel, { provider: provider.provider, model: provider.model }),
           callTool: tools.callTool,
-          limits: { maxSteps: ASK_MAX_STEPS, maxOutputTokens: ASK_MAX_OUTPUT_TOKENS, tokenBudget: ASK_TOKEN_BUDGET },
+          limits: { maxSteps: ASK_MAX_STEPS, maxOutputTokens: body.mode === "interview" ? ASK_INTERVIEW_MAX_OUTPUT_TOKENS : ASK_MAX_OUTPUT_TOKENS, tokenBudget: ASK_TOKEN_BUDGET },
           signal,
           onEvent: (event) => {
             if (event.type === "text") emit({ type: "text", delta: event.delta });
