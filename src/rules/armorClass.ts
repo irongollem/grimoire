@@ -1,6 +1,7 @@
 import type { PartyInventoryItem, InventorySlot } from "../types/inventory.types.ts";
 import type { Item } from "../types/item.types.ts";
 import type { RulesetKey } from "../types/ruleset.types.ts";
+import { levelsSpentOf } from "./levelsSpent.ts";
 import { inventoryItemRef } from "../lib/itemRef.ts";
 import type { AcPart } from "../systems/dnd5e/engine/compose.ts";
 import type { EffectSource, PassiveEffect, Sourced } from "../systems/dnd5e/engine/effects.types.ts";
@@ -79,6 +80,8 @@ export interface AcMember {
   id: string;
   ruleset?: RulesetKey | null;
   level: number;
+  /** The levels `level` holds that no class has taken yet: the engine counts the levels spent (`levelsSpentOf`). */
+  unspent_levels: number;
   proficiency_bonus: number;
   str: number;
   dex: number;
@@ -182,6 +185,21 @@ export function gearEffects(gear: readonly WornGear[]): { effects: Sourced[]; no
 }
 
 /**
+ * The AC a roster bakes into a hero's combatant (`RunCombatant.ac`): everything the character carries that cannot be added later (armour,
+ * features, a Mage Armor base) but NOT the boons the conditions grant (Shield of Faith's `grants.ac`). `attackedArmorClass` adds those from the
+ * combatant's live conditions on top of a printed AC, so a boon baked in here would count twice, and would stay in the AC after the spell ended.
+ */
+export function rosterArmorClass(
+  member: AcMember,
+  gear: readonly WornGear[],
+  features: readonly EngineFeature[],
+  conditions: readonly EngineCondition[],
+): number {
+  const withoutBoons = conditions.map((c): EngineCondition => ({ name: c.name, ...(c.level === undefined ? {} : { level: c.level }) }));
+  return calculateAc(member, gear, features, withoutBoons).total;
+}
+
+/**
  * A character's AC and how it is made: the engine's composition over the character's scores, the armour and shield worn, the
  * effects of its features and conditions, and the items it wears. Pure: hand it the member, the gear `wornGearByMember`
  * found for them, the features `grantedFeatures` returned (as `engineFeaturesOf` reads them) and their conditions.
@@ -213,7 +231,7 @@ export function calculateAc(
   const items = gearEffects(gear);
   notes.push(...items.notes);
   const subject: EngineSubject = {
-    level: member.level,
+    level: levelsSpentOf(member),
     proficiencyBonus: member.proficiency_bonus,
     abilityScores: { str: member.str, dex: member.dex, con: member.con, int: member.int, wis: member.wis, cha: member.cha },
     conditions,

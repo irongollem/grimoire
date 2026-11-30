@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(10);
 
--- #911 wave 5b (20261130153459): an item's armour and magic are data on its row. A player gets the mundane armour of what
+-- #911 wave 5b (20261130162340): an item's armour and magic are data on its row. A player gets the mundane armour of what
 -- they carry and none of its magic until it is identified; neither does the copy an import keeps in `provenance` reach them.
 
 select hasnt_column('public', 'items', 'armor_class', 'no armour text on items');

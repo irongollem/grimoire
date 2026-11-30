@@ -31,7 +31,8 @@
 --     truesight) with a range in feet in its own sentence ("You have Darkvision with a range of 60 feet", "Your
 --     darkvision has a radius of 120 feet", "Blindsight 10 ft."). Neither table had a structured range, so this is
 --     the one place prose is read, once, here, and the trait's name plays no part (Superior Darkvision is just a larger
---     number). A mention with no range sets nothing. The same conversion is `sensesStatedIn` in
+--     number) except for a trait named for the sense whose prose never says the word (the 2014 SRD's "Darkvision": "You
+--     can see in dim light within 60 feet..."), which takes the first range in its words. A mention with no range sets nothing. The same conversion is `sensesStatedIn` in
 --     src/lib/library/traitSenses.ts, which the Open5e importer, the library seed and the species AI apply when
 --     they create a trait row; nothing at runtime reads a trait's words. Every trait converted this way is listed
 --     in a notice (species, edition, trait, sense, feet) for #1305's audit to verify.
@@ -84,7 +85,8 @@ $$;
 
 -- The senses a trait's words state outright, as sense effects (mirrors sensesStatedIn in src/lib/library/traitSenses.ts):
 -- per sentence that names the sense, the range in feet after its name, else one before it; the larger when several.
-create function pg_temp.senses_of(p_text text) returns jsonb
+-- A trait named for the sense takes the first range in its words when they never name it.
+create function pg_temp.senses_of(p_text text, p_name text default null) returns jsonb
 language plpgsql immutable as $$
 declare
   v_txt text := pg_temp.plain_text(p_text);
@@ -107,6 +109,12 @@ begin
       if v_m is null then continue; end if;
       v_best := greatest(coalesce(v_best, 0), v_m[1]::integer);
     end loop;
+    -- A trait named for the sense whose prose never says the word (the 2014 SRD's "Darkvision": "You can see in dim light
+    -- within 60 feet..."): the name says which sense, the first range in the words how far.
+    if v_best is null and coalesce(p_name, '') ilike '%' || v_sense || '%' then
+      v_m := regexp_match(v_txt, '(\d+)[\s-]*(?:feet|foot|ft)\M', 'i');
+      if v_m is not null then v_best := v_m[1]::integer; end if;
+    end if;
     if v_best is not null then
       v_out := v_out || jsonb_build_array(jsonb_build_object('kind', 'sense', 'sense', v_sense, 'feet', v_best));
     end if;
@@ -147,7 +155,7 @@ begin
   -- The trait whose own words state the natural armour base.
   if p_ac is not null then
     for v_i in 0 .. jsonb_array_length(p_traits) - 1 loop
-      v_text := coalesce(p_traits -> v_i ->> 'description', '');
+      v_text := pg_temp.plain_text(p_traits -> v_i ->> 'description');
       if v_text ~* 'arm[ou]+r class' and v_text ~* format('\m%s\M', p_ac) then
         v_carrier := v_i;
         exit;
@@ -157,7 +165,7 @@ begin
 
   for v_i in 0 .. jsonb_array_length(p_traits) - 1 loop
     v_trait := p_traits -> v_i;
-    v_text := coalesce(v_trait ->> 'description', '');
+    v_text := pg_temp.plain_text(v_trait ->> 'description');
     v_effects := '[]'::jsonb;
     perform pg_temp.bump('traits_read');
 
@@ -180,7 +188,7 @@ begin
       perform pg_temp.bump('ac_effects');
     end if;
 
-    v_senses := pg_temp.senses_of(v_text);
+    v_senses := pg_temp.senses_of(v_text, v_trait ->> 'name');
     if jsonb_array_length(v_senses) > 0 then
       v_effects := v_effects || v_senses;
       perform pg_temp.bump('senses_converted');
@@ -348,6 +356,15 @@ $$;
 
 drop table conv_stats;
 drop table conv_senses;
+-- The conversion's helpers go with it: pg_temp lives for the session, and the CLI applies every migration on one
+-- connection, so a later migration defining its own pg_temp.slug or pg_temp.bump would otherwise collide.
+drop function pg_temp.convert_species(jsonb, boolean);
+drop function pg_temp.convert_traits(jsonb, jsonb, boolean, text, integer);
+drop function pg_temp.bump(text);
+drop function pg_temp.senses_of(text, text);
+drop function pg_temp.plain_text(text);
+drop function pg_temp.rich(text);
+drop function pg_temp.slug(text);
 
 -- What the rows replace.
 alter table public.library_species drop column traits;
@@ -586,13 +603,3 @@ begin
   return v_new_id;
 end;
 $function$;
-
--- Temp objects live as long as the session, and one session applies every pending migration (a replay, `db push`):
--- the next conversion reuses these names, so each drops its own.
-drop function pg_temp.slug(text);
-drop function pg_temp.rich(text);
-drop function pg_temp.plain_text(text);
-drop function pg_temp.senses_of(text);
-drop function pg_temp.bump(text);
-drop function pg_temp.convert_traits(jsonb, jsonb, boolean, text, integer);
-drop function pg_temp.convert_species(jsonb, boolean);

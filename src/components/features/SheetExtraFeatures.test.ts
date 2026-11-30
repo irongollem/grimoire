@@ -131,6 +131,20 @@ describe("SheetExtraFeatures", () => {
     expect(mutate).not.toHaveBeenCalled();
   });
 
+  // Bug caught: the handed-over feature was taken before `canWrite` was looked at, so a sheet that could not write yet lost it for good.
+  it("keeps the made ability until the sheet can write, then gives it once", async () => {
+    fresh.mockResolvedValue({ data: { class_choices: {} }, error: null });
+    expectNewFeature("m", "/play/features");
+    deliverNewFeature("/play/features", "made");
+    const w = mountIt(false);
+    await flushPromises();
+    expect(mutate).not.toHaveBeenCalled();
+    await w.setProps({ canWrite: true });
+    await flushPromises();
+    expect(mutate).toHaveBeenCalledTimes(1);
+    expect(mutate).toHaveBeenCalledWith({ id: "m", update: { class_choices: { granted_features: ["made"] } } });
+  });
+
   describe("the DM's add is the approval", () => {
     const review = (id: string, ref: string, over: Record<string, unknown> = {}) => ({ id, ref, party_member_id: "m", status: "pending", reason: "granted", kind: "feat", ...over });
     async function add(featureId: string) {

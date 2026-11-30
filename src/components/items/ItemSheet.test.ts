@@ -136,6 +136,20 @@ describe("ItemSheet armour and effects (#911 wave 5b)", () => {
     expect(w.text()).toContain("needs attunement");
   });
 
+  // Bug caught: two effects that read the same gave duplicate v-for keys, so Vue warned and could drop or reuse a row.
+  it("lists two effects that read alike without a duplicate key", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const ac = (value: number): PassiveEffect => ({ kind: "ac_bonus", add: [{ kind: "flat", value }] });
+    const ring = (passive: PassiveEffect[]) => item({ id: UUID, item_type: "ring", armor: null, mechanics: { passive } });
+    const w = shown({ item: ring([ac(3), ac(1), ac(1), ac(4)]) });
+    expect(w.findAll("li").length).toBe(4);
+    // Vue checks keys when a list changes around its repeats, not on the first draw.
+    await w.setProps({ item: ring([ac(3), ac(5), ac(1), ac(1), ac(6), ac(4)]) });
+    expect(w.findAll("li").length).toBe(6);
+    expect(warn.mock.calls.filter((c) => String(c[0]).includes("Duplicate keys"))).toEqual([]);
+    warn.mockRestore();
+  });
+
   // Bug caught: the sheet crashing, or inventing an empty Effects box, for an item whose `mechanics` the projection withheld (unidentified).
   it("lists no effects for an item whose rules were not given, and for one that has none", () => {
     expect(shown({ item: item({ id: UUID, item_type: "ring", armor: null, mechanics: {} }), playerView: true }).text()).not.toContain("Effects");

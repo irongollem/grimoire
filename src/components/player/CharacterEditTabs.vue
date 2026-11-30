@@ -249,6 +249,8 @@ const { breakdown: acBreakdown } = useMemberArmorClass(
       id: saved?.id ?? "",
       ruleset: saved?.ruleset ?? chosenRuleset.value,
       level: displayLevel.value ?? 1,
+      // One not created yet holds no level unspent: its form spends the level it starts with.
+      unspent_levels: saved ? saved.unspent_levels : 0,
       // One not created yet has spent the levels it starts with.
       proficiency_bonus: saved ? saved.proficiency_bonus : proficiencyBonusAt(displayLevel.value ?? 1),
       str: f.str,
@@ -260,9 +262,8 @@ const { breakdown: acBreakdown } = useMemberArmorClass(
       class_choices: f.class_choices,
       // A character not created yet has taken no levels.
       level_choices: saved ? saved.level_choices : {},
-      species_id: f.species_id,
-      subrace: f.subrace,
-      background_id: f.background_id,
+      // A character not created yet has no row to say: its species' traits come in as `features` below.
+      origin_grants: saved ? saved.origin_grants : { species: null, background: null },
       conditions: f.conditions,
     };
   },

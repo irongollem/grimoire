@@ -16373,6 +16373,12 @@ export type Database = {
         }
         Returns: Json
       }
+      class_feature_map: {
+        Args: {
+          p_row: Database["public"]["Tables"]["character_classes"]["Row"]
+        }
+        Returns: Json
+      }
       clawback_pack_credits: {
         Args: {
           p_amount?: number
@@ -18006,6 +18012,10 @@ export type Database = {
         Args: { p_party_member_id: string; p_timing: string }
         Returns: undefined
       }
+      origin_grants: {
+        Args: { p_row: Database["public"]["Tables"]["party_members"]["Row"] }
+        Returns: Json
+      }
       perform_quest_consequence: {
         Args: {
           p_day: number
@@ -18460,6 +18470,12 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      subclass_feature_map: {
+        Args: {
+          p_row: Database["public"]["Tables"]["character_classes"]["Row"]
+        }
+        Returns: Json
       }
       submit_crafting_invention: {
         Args: { p_invention_id: string }

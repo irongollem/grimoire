@@ -12,7 +12,7 @@ const ruleset = ref<"2014" | "2024">("2024");
 vi.mock("@/composables/dice/usePromptedRoll", () => ({ usePromptedRoll: () => ({ promptRoll }) }));
 vi.mock("@/composables/rules/useRuleset", () => ({ useTableRuleset: () => ({ ruleset }) }));
 // A party member whose sheet AC (17) differs from the stale copy on the combatant.
-const party = ref([{ id: "pm-1", ac: 17, wildshape_state: null as { beast_ac: string } | null, class_choices: {}, level: 4, proficiency_bonus: 2, str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }]);
+const party = ref([{ id: "pm-1", ac: 17, wildshape_state: null as { beast_ac: string } | null, class_choices: {}, level: 4, unspent_levels: 0, proficiency_bonus: 2, str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }]);
 vi.mock("@/composables/party/useParty", () => ({ useParty: () => ({ data: party }) }));
 const grantsReady = ref(true);
 const gearReady = ref(true);

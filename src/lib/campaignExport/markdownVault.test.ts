@@ -118,6 +118,7 @@ function partyMember(over: Partial<PartyMember> = {}): PartyMember {
     current_initiative: null,
     str: 16, dex: 14, con: 14, int: 10, wis: 10, cha: 10,
     proficiency_bonus: 3,
+    origin_grants: { species: null, background: null },
     skill_proficiencies: {},
     saving_throw_proficiencies: [],
     conditions: [],
@@ -336,7 +337,7 @@ describe("buildMarkdownVault — a party member's class", () => {
   const row = (over: Partial<CharacterClass>): CharacterClass => ({
     id: "cc", party_member_id: "pm-1", class_name: "Fighter", class_definition_id: "def-fighter",
     class_definition_kind: "system", subclass_name: null, subclass_definition_id: null,
-    subclass_variant: null, levels: 5, is_primary: true, hit_dice_used: 0, sort_order: 0, created_at: "", updated_at: "", ...over,
+    subclass_variant: null, levels: 5, is_primary: true, hit_dice_used: 0, sort_order: 0, created_at: "", updated_at: "", class_feature_map: null, subclass_feature_map: null, ...over,
   });
   const file = (classRows: CharacterClass[]) =>
     buildMarkdownVault(baseInput({ partyMembers: [partyMember()], classRows }))["Party/Aria Stormwind.md"]!;

@@ -140,7 +140,7 @@ export function playerArmorClass(sheets: PlayerSheets, memberId: string, conditi
     return beast === null ? null : beast + boonArmorClass(conditions);
   }
   const gear = wornGearByMember(sheets.inventory, sheets.items)[member.id] ?? [];
-  return calculateAc({ ...member, level: member.levels_spent }, gear, memberFeatures(sheets, member.id), conditions).total;
+  return calculateAc({ ...member, level: member.levels_spent, unspent_levels: 0 }, gear, memberFeatures(sheets, member.id), conditions).total;
 }
 
 /**

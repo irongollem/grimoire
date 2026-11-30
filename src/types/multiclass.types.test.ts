@@ -5,6 +5,7 @@ const classRow = (id: string, class_name: string, levels: number): CharacterClas
   id, class_name, levels, party_member_id: "member", class_definition_id: `${id}-def`, class_definition_kind: "system",
   subclass_name: null, subclass_definition_id: null, subclass_variant: null,
   is_primary: id === "paladin", hit_dice_used: 0, sort_order: 0, created_at: "", updated_at: "",
+  class_feature_map: null, subclass_feature_map: null,
 });
 
 describe("multiclass spell source abilities", () => {

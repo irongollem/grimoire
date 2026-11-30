@@ -351,6 +351,7 @@ async function confirm() {
       table,
       payloads: plan.value.payloads,
       linkPayloads: plan.value.linkPayloads,
+      featurePayloads: plan.value.featurePayloads,
       dropped: plan.value.dropped,
       needsSources: needsSources.value,
     });

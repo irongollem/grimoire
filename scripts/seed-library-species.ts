@@ -47,7 +47,7 @@ import type { Open5eDocumentRef } from "@/lib/library/open5eApi";
 import type { RulesetKey } from "@/types/ruleset.types";
 import type { SpeciesFeatureMap, SpeciesSubraceDraft, SpeciesTraitDraft } from "@/types/species.types";
 import { libraryTraitKeys } from "@/lib/library/speciesTraitKeys";
-import { featureMapOf } from "@/rules/speciesTraits";
+import { featureMapOf, speciesTraitIds } from "@/rules/speciesTraits";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   requireEnv,
@@ -212,9 +212,19 @@ export async function saveTraitRows(supabase: SupabaseClient, row: SeededSpecies
     subraceIds.push(ids);
   }
 
-  // Rows this species listed before and does not now (a trait the book dropped or renamed) go with the old list.
+  // Rows this species listed before and does not now (a trait the book dropped or renamed) go with the old list. What it
+  // listed is read from its own stored row, never from a key prefix: "x_elf_" also begins another species' keys ("x_elf_high").
+  const { data: before, error: beforeError } = await supabase
+    .from("library_species")
+    .select("features, subraces")
+    .eq("source_document_key", identity.source_document_key)
+    .eq("source_record_key", row.source_record_key)
+    .eq("ruleset", identity.ruleset)
+    .maybeSingle();
+  if (beforeError) throw beforeError;
+  const listedBefore = new Set(before ? speciesTraitIds(before) : []);
   const kept = new Set([...ownIds, ...subraceIds.flat()]);
-  const stale = [...idByKey.values()].filter((id) => !kept.has(id));
+  const stale = [...idByKey.values()].filter((id) => listedBefore.has(id) && !kept.has(id));
   if (stale.length > 0) {
     const { error } = await supabase.from("class_features").delete().in("id", stale);
     if (error) throw error;

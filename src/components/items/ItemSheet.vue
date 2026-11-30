@@ -178,7 +178,7 @@
             Effects
           </h3>
           <ul class="flex flex-col gap-0.5 text-body text-foreground">
-            <li v-for="line in effectLines" :key="line">{{ line }}</li>
+            <li v-for="(line, i) in effectLines" :key="`${i}:${line}`">{{ line }}</li>
           </ul>
         </div>
 

@@ -289,9 +289,10 @@ export const SIGNAL_SOURCE_ENTRIES: ReadonlyArray<readonly [string, readonly str
   // persisted to disk (lib/queryPersistence/policy.ts).
   ["monsters", ["monsters", "resolved-monster", QUEST_BOARD_KEY, "session-learned"]],
   ["spells", ["spells", "characterSpellsDetails", "itemSpells", "character-content-reviews"]],
-  ["species", ["species", "species-by-ids"]],
-  ["custom_classes", ["custom_classes"]],
-  ["custom_subclasses", ["custom_subclasses"]],
+  // A character's row carries what its species grants, and a class row what its definition grants (computed fields, #911).
+  ["species", ["species", "species-by-ids", "party"]],
+  ["custom_classes", ["custom_classes", "character_classes"]],
+  ["custom_subclasses", ["custom_subclasses", "character_classes"]],
   ["class_features", ["class_features", "character-content-reviews"]],
   ["rules", ["rules"]],
   ["traps", ["traps"]],

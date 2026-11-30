@@ -25,8 +25,6 @@ import { farthestFeet } from "../terrain/options/attacks.ts";
 /** The row the sheet lists for a stick picked up off the floor: never a weapon the character holds, so never one a turn swings. */
 const IMPROVISED_KEY = "improvised";
 
-
-
 /**
  * RULE martial-arts (PHB 2014 "Monk: Martial Arts"; PHB 2024 "Martial Arts"): a Monk's Unarmed Strike and monk weapons use Dexterity or Strength, whichever is better, for
  * the attack and the damage, and may roll the Martial Arts die in place of the normal damage ("in place of" is a choice: the greater of the weapon's own die and the Martial Arts die

@@ -40,6 +40,7 @@ import type { AgentLine, AgentTool, AgentUsage, CallTool, DmRoll } from "../_sha
 import type { JobLedger } from "../_shared/pipeline/creditHold.ts";
 import type { TextScreenIo } from "./campaignTextScreen.ts";
 import type { Refusal } from "../_shared/agent/conversation/gates.ts";
+import type { PlayerSheets } from "../../../src/rules/fight/playerSheet.ts";
 
 // Limits of one turn. The player waits on a turn, and a model that loops on tools can spend a lot without saying
 // anything, so each limit has its own reason.
@@ -250,6 +251,8 @@ export interface AgentTurnDeps {
    * the id is not a character of THIS campaign, whoever asks.
    */
   loadSpeaker(campaignId: string, characterId: string): ReturnType<SpeechToolsDeps["loadSpeaker"]>;
+  /** The sheets of these characters of THIS campaign, as the server adjudicates their rolls against (a failed read throws). */
+  loadPlayerSheets(campaignId: string, memberIds: string[]): Promise<PlayerSheets>;
   /** A character of THIS campaign as the narrator may know them. Null when the id is not a character of this campaign. */
   loadCharacter(campaignId: string, characterId: string): Promise<PlayerCharacter | null>;
   /** A place of THIS campaign with the people in it, as the narrator may know them. Null when it is not in the campaign. */

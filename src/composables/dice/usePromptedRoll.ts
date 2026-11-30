@@ -97,7 +97,31 @@ export function usePromptedRoll() {
     // and internal rolls never take it.
     const poolTakesOption = ALL_DICE.some((sides) => (args.counts[sides] ?? 0) > 0 && rules.optionAppliesTo(sides));
     const takesPick = poolTakesOption && !args.silent && !args.isDamage;
+    // The dice mode is read once, here: the prompt is shown with it and the roll is scored by it, so a preference
+    // changed while the prompt is open cannot make the two disagree.
+    const physical = diceMode.value === "physical";
+    const offers = args.offers ?? [];
+    // One prompt at a time: an open one is cancelled (so its roll resolves null and gives ITS pick back) BEFORE this
+    // roll takes the pick, or that restore would overwrite the pick this roll just used.
+    if (physical || offers.length > 0) answerRollPrompt(null);
     const picked = takesPick ? takePickedMode() : NORMAL_ROLL;
+    try {
+      return await rollWithPick(args, rules, picked, physical, offers);
+    } catch (e) {
+      // A roll that failed never used the pick; give it back.
+      if (takesPick) restorePickedMode(picked);
+      throw e;
+    }
+  }
+
+  async function rollWithPick(
+    args: PromptedRollArgs,
+    rules: ReturnType<typeof activeDiceRules>,
+    picked: RollModeKey,
+    physical: boolean,
+    offers: readonly RollOffer[],
+  ): Promise<RollResult | null> {
+    const takesPick = picked !== NORMAL_ROLL;
     const sources: RollModeKey[] = [
       ...(args.mode === undefined ? [] : [args.mode]),
       ...(args.modes ?? []),
@@ -111,9 +135,7 @@ export function usePromptedRoll() {
       floor: args.floor ?? null,
     };
     for (const term of bonus.unreadable) reportHandledError(new Error(`Bonus dice term left out of a roll: "${term}"`), "promptRoll");
-    const offers = args.offers ?? [];
     const reasons = args.reasons ?? [];
-    const physical = diceMode.value === "physical";
     let result: RollResult | null = null;
 
     const isHidden = !!args.recipientUserId;
@@ -121,8 +143,6 @@ export function usePromptedRoll() {
     let answer: PromptAnswer | null = { accepted: [] };
 
     if (physical || offers.length > 0) {
-      // One prompt at a time: an open one is cancelled (so its roll resolves null and gives its pick back) before this replaces it.
-      answerRollPrompt(null);
       answer = await new Promise<PromptAnswer | null>((resolve) => {
         pending.value = {
           counts: args.counts,

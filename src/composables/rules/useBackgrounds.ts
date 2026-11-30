@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { computed, toValue, type MaybeRefOrGetter, type Ref } from "vue";
 import { supabase, getCurrentUser } from "@/lib/supabase";
 import type { Background, BackgroundInsert, BackgroundUpdate } from "@/types/background.types";
-import { saveFeatureRows } from "@/composables/features/saveFeatureRows";
+import { deleteFeatureRows, saveFeatureRows } from "@/composables/features/saveFeatureRows";
 import { useFeaturesByIds } from "@/composables/rules/useFeatures";
 import { featureMapOf, traitIdsOf } from "@/rules/speciesTraits";
 import { backgroundFeatureOf, backgroundOriginFeatRow, backgroundRowIds } from "@/rules/backgroundFeatures";
@@ -85,6 +85,7 @@ async function createBackground(bg: BackgroundInsert): Promise<Background> {
   const user = getCurrentUser();
   if (!user) throw new Error("Not authenticated");
   const { feature, ...columns } = bg;
+  const created: string[] = [];
   const [ids] = await saveFeatureRows(
     "background_feature",
     [feature ? [feature] : []],
@@ -96,6 +97,7 @@ async function createBackground(bg: BackgroundInsert): Promise<Background> {
       aiProvenance: columns.ai_provenance,
     },
     new Set(),
+    { created },
   );
   const { data, error } = await supabase
     .from("backgrounds")
@@ -107,15 +109,22 @@ async function createBackground(bg: BackgroundInsert): Promise<Background> {
     })
     .select()
     .single();
-  if (error) throw error;
+  if (error) {
+    // The feature row is nobody's without its background: take it back rather than leave it behind.
+    await deleteFeatureRows(created).catch(() => undefined);
+    throw error;
+  }
   return data as Background;
 }
 
 async function updateBackground(id: string, update: BackgroundUpdate): Promise<Background> {
   const { feature, ...columns } = update;
   let features: Background["features"] | null = null;
+  const created: string[] = [];
+  let dropped: string[] = [];
   if (feature !== undefined) {
     const before = await fetchBackground(id);
+    const ownIds = traitIdsOf(before.features);
     const [ids] = await saveFeatureRows(
       "background_feature",
       [feature ? [feature] : []],
@@ -124,11 +133,14 @@ async function updateBackground(id: string, update: BackgroundUpdate): Promise<B
         campaignId: null,
         ruleset: before.ruleset ?? null,
         source: columns.source === undefined ? before.source : columns.source,
-        aiProvenance: before.ai_provenance,
+        aiProvenance: columns.ai_provenance === undefined ? before.ai_provenance : columns.ai_provenance,
       },
-      new Set(traitIdsOf(before.features)),
+      new Set(ownIds),
+      // The old rows go only once the background no longer lists them.
+      { deferDeletes: true, created },
     );
     features = featureMapOf(ids!);
+    dropped = ownIds.filter((rowId) => !ids!.includes(rowId));
   }
   const { data, error } = await supabase
     .from("backgrounds")
@@ -140,7 +152,11 @@ async function updateBackground(id: string, update: BackgroundUpdate): Promise<B
     .eq("id", id)
     .select()
     .single();
-  if (error) throw error;
+  if (error) {
+    await deleteFeatureRows(created).catch(() => undefined);
+    throw error;
+  }
+  await deleteFeatureRows(dropped);
   return data as Background;
 }
 
@@ -272,6 +288,8 @@ export function useUpdateBackground() {
       queryClient.invalidateQueries({ queryKey: [QUERY_KEY] });
       queryClient.invalidateQueries({ queryKey: [QUERY_KEY, id] });
       queryClient.invalidateQueries({ queryKey: [BY_IDS_KEY] });
+      // A character's row carries what its background grants (`origin_grants`).
+      queryClient.invalidateQueries({ queryKey: ["party"] });
       queryClient.invalidateQueries({ queryKey: ["class_features"] });
     },
   });
@@ -284,6 +302,8 @@ export function useDeleteBackground() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [QUERY_KEY] });
       queryClient.invalidateQueries({ queryKey: [BY_IDS_KEY] });
+      // A character's row carries what its background grants (`origin_grants`).
+      queryClient.invalidateQueries({ queryKey: ["party"] });
       queryClient.invalidateQueries({ queryKey: ["class_features"] });
     },
   });
@@ -303,5 +323,6 @@ export function useBackgroundFeatures(backgrounds: MaybeRefOrGetter<readonly Pic
     featureOf: (background: Pick<Background, "features"> | null | undefined) => backgroundFeatureOf(background, rowsById.value),
     originFeatOf: (background: Pick<Background, "origin_feat"> | null | undefined) => backgroundOriginFeatRow(background, rowsById.value),
     isPending: computed(() => ids.value.length > 0 && query.isPending.value),
+    isError: computed(() => query.isError.value),
   };
 }

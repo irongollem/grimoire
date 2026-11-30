@@ -46,7 +46,7 @@ function withSetup<T>(fn: () => T): T {
   return result;
 }
 
-const toddy = { id: "m1", ruleset: "2014" as const, class_choices: {}, level_choices: {}, species_id: null, subrace: null, background_id: null };
+const toddy = { id: "m1", ruleset: "2014" as const, class_choices: {}, level_choices: {}, origin_grants: { species: null, background: null } };
 
 describe("useJackOfAllTrades", () => {
   beforeEach(() => { q.member = null; });

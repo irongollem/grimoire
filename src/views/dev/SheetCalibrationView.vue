@@ -328,6 +328,7 @@ const sampleMember: PartyMember = {
   wis: 12,
   cha: 10,
   proficiency_bonus: 4,
+  origin_grants: { species: null, background: null },
   skill_proficiencies: {
     arcana: "expertise",
     history: "proficient",
@@ -410,6 +411,8 @@ const sampleClassRow: CharacterClass = {
   sort_order: 0,
   created_at: nowIso,
   updated_at: nowIso,
+  class_feature_map: null,
+  subclass_feature_map: null,
 };
 
 const sampleClassInput: SheetClassInput = {

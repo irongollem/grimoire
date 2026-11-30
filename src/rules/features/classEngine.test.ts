@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ClassFeature } from "@/types/feature.types";
 import { featureIdsNeeded, grantedFeatures } from "./characterFeatures";
-import { backgroundInputOf, classInputsFor, engineFeaturesOf, speciesInputOf, wildShapeRowsOf, type SpeciesFeatureSource } from "./classEngine";
+import { backgroundInputOf, classInputsFor, classInputsFromRows, engineFeaturesOf, speciesInputOf, wildShapeRowsOf, type SpeciesFeatureSource } from "./classEngine";
 import { JACK_OF_ALL_TRADES_EFFECT } from "./catalogue/passives";
 import { jackOfAllTrades, skillCheckBonus, type SkillCheckSource } from "@/rules/skillCheck";
 import { druidProfile } from "@/rules/wildshape";
@@ -154,5 +154,27 @@ describe("a background's feature row is granted beside the species' traits and t
     expect(grant({ name: "Plain", features: {} })).toEqual([]);
     expect(featureIdsNeeded([], {}, null, backgroundInputOf({ name: "Hermit", features: { "1": ["bf"] } }))).toEqual(["bf"]);
     expect(featureIdsNeeded([], {}, null, backgroundInputOf(null))).toEqual([]);
+  });
+});
+
+describe("classInputsFromRows", () => {
+  // Bug: the maps read from a definition table (or dropped) instead of the row's computed fields, so a class granted
+  // nothing the moment the definitions were not loaded beside the rows.
+  it("takes the class and subclass maps from the rows, null where a row has none", () => {
+    const inputs = classInputsFromRows([
+      { class_name: "Bard", subclass_name: "Lore", levels: 3, class_feature_map: { "2": ["joat"] }, subclass_feature_map: { "3": ["cut"] } },
+      { class_name: "Fighter", subclass_name: null, levels: 1, class_feature_map: null, subclass_feature_map: null },
+    ]);
+    expect(inputs).toEqual([
+      { className: "Bard", subclassName: "Lore", levels: 3, classMap: { "2": ["joat"] }, subclassMap: { "3": ["cut"] } },
+      { className: "Fighter", subclassName: null, levels: 1, classMap: null, subclassMap: null },
+    ]);
+  });
+
+  // Bug: a row read without the computed fields (`select("*")`) has them undefined; undefined must read as "no map",
+  // not leak into the engine as a map.
+  it("reads a row whose computed fields were never selected as granting nothing", () => {
+    const row = { class_name: "Bard", subclass_name: null, levels: 2 } as unknown as Parameters<typeof classInputsFromRows>[0][number];
+    expect(classInputsFromRows([row])[0]).toMatchObject({ classMap: null, subclassMap: null });
   });
 });

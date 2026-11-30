@@ -31,7 +31,7 @@ async function fetchCampaignRows(campaignId: string) {
     supabase.from("factions").select("*").eq("campaign_id", campaignId),
     supabase.from("quests").select("*").eq("campaign_id", campaignId),
     // `level` and `proficiency_bonus` are computed fields the generated types cannot see, so the row shape is stated.
-    supabase.from("party_members").select("*, level, proficiency_bonus").eq("campaign_id", campaignId).overrideTypes<PartyMember[], { merge: false }>(),
+    supabase.from("party_members").select("*, level, proficiency_bonus, origin_grants").eq("campaign_id", campaignId).overrideTypes<PartyMember[], { merge: false }>(),
     supabase.from("notes").select("*").eq("campaign_id", campaignId),
     supabase.from("campaign_sessions").select("*").eq("campaign_id", campaignId),
   ]);
@@ -42,13 +42,14 @@ async function fetchCampaignRows(campaignId: string) {
   // A character's class lives only in its class rows; the hint is mandatory (see useCharacterClasses, #728).
   const classRows = await supabase
     .from("character_classes")
-    .select("*, party_members!character_classes_party_member_id_fkey!inner(campaign_id)")
+    .select("*, class_feature_map, subclass_feature_map, party_members!character_classes_party_member_id_fkey!inner(campaign_id)")
     .eq("party_members.campaign_id", campaignId)
-    .order("sort_order", { ascending: true });
+    .order("sort_order", { ascending: true })
+    .overrideTypes<CharacterClass[], { merge: false }>();
   if (classRows.error) throw classRows.error;
   return {
     campaignName: campaign.data.name,
-    classRows: (classRows.data ?? []) as CharacterClass[],
+    classRows: classRows.data ?? [],
     npcs: npcs.data as Npc[],
     locations: locations.data ?? [],
     factions: factions.data as Faction[],

@@ -171,7 +171,7 @@ function readStats(race: Open5eRace) {
  * refresh rewrites the words and leaves what a person or a migration set on the row.
  */
 function importedTrait(entry: Open5eTrait): SpeciesTraitDraft {
-  return { name: entry.name, description: markdownToTiptapJson(entry.desc), mechanics: withStatedSenses({}, entry.desc) };
+  return { name: entry.name, description: markdownToTiptapJson(entry.desc), mechanics: withStatedSenses({}, entry.desc, entry.name) };
 }
 
 /**

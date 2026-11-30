@@ -45,6 +45,26 @@ describe("sensesStatedIn: the phrasings the library uses", () => {
   });
 });
 
+describe("a trait named for the sense", () => {
+  const srd = "You can see in dim light within 60 feet of you as if it were bright light, and in darkness as if it were dim light.";
+
+  // Bug caught: the 2014 SRD's "Darkvision" never says the word in its prose, so the sentence-only reader gave every 2014
+  // elf, dwarf and gnome no sense at all once the old columns were gone.
+  it("takes its range from the prose when the words never name the sense", () => {
+    expect(sensesStatedIn(srd, "Darkvision")).toEqual(dark(60));
+    expect(sensesStatedIn(srd)).toEqual([]);
+    expect(withStatedSenses({}, srd, "Darkvision").passive).toEqual(dark(60));
+  });
+
+  it("sets nothing when the name says the sense but the prose gives no range", () => {
+    expect(sensesStatedIn("You can see in the dark.", "Darkvision")).toEqual([]);
+  });
+
+  it("does not let a name override a range the words already state", () => {
+    expect(sensesStatedIn("Superior Darkvision. Your darkvision has a radius of 120 feet.", "Superior Darkvision")).toEqual(dark(120));
+  });
+});
+
 describe("withStatedSenses", () => {
   it("adds the senses beside the effects a row already has, once", () => {
     const size = { kind: "size", purpose: "carry", steps: 1 } as const;

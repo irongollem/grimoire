@@ -41,6 +41,7 @@ import type { DatePoint } from "../_shared/npcAge";
 import { NO_QUESTS, type QuestMove, type QuestPayoff, type QuestsInPlay } from "../_shared/agent/quests";
 import { AgentProviderError, type AgentBlock, type CallModel, type ModelRequest, type ModelStep } from "../_shared/agent/types";
 import { blocksOf, type StoredTurn, type TurnRow } from "../_shared/agent/transcript";
+import { NO_SHEETS, type PlayerSheets } from "../../../src/rules/fight/playerSheet";
 import type { CreditLogFields } from "../_shared/credits";
 import type { JudgeRequest, JudgeResult } from "../_shared/typesafe";
 import { NO_CANON_HERE, type BroughtOut, type CanonHere, type CanonLookupEntry } from "../_shared/agent/canon";
@@ -152,6 +153,9 @@ interface Harness {
     /** The party members of CAMPAIGN by id. One of another campaign is simply not here. */
     characters: Map<string, PlayerCharacter>;
     characterThrows: boolean;
+    /** The player sheets `loadPlayerSheets` answers with, and the member-id lists it was asked for. */
+    sheets: PlayerSheets;
+    sheetLoads: string[][];
     sceneThrows: boolean;
     memoriesThrow: boolean;
     playSessionThrows: boolean;
@@ -332,6 +336,8 @@ function harness(script: Script = [step(600)]): Harness {
       places: new Map<string, SceneView>([[CELLAR, cellarScene()]]),
       characters: new Map<string, PlayerCharacter>(),
       characterThrows: false,
+      sheets: NO_SHEETS,
+      sheetLoads: [],
       sceneThrows: false,
       memoriesThrow: false,
       playSessionThrows: false,
@@ -537,6 +543,10 @@ function harness(script: Script = [step(600)]): Harness {
       characterLoads.push({ campaignId, characterId });
       if (h.state.characterThrows) throw new Error("db down");
       return campaignId === CAMPAIGN ? (h.state.characters.get(characterId) ?? null) : null;
+    },
+    loadPlayerSheets: async (_campaignId, memberIds) => {
+      h.state.sheetLoads.push(memberIds);
+      return h.state.sheets;
     },
     loadScene: async (campaignId, locationId) => {
       sceneLoads.push({ campaignId, locationId });
@@ -3390,6 +3400,18 @@ describe("a roll that is the player's", () => {
     expect(block).toMatchObject({ roll: rolled });
     // No words were sent, so there is no player line to draw.
     expect(block.type === "text" && block.player).toBeUndefined();
+  });
+
+  // Bug caught: the server took the page's floor as sent, so `floor: 20` turned any roll into a success.
+  it("caps the page's floor at what the played character's own features give, and reads their sheet only then", async () => {
+    const h = played([step(100)], { pending_roll: asked() });
+    await play(h, { body: { ...SAY, message: "", roll: { ...ROLL, faces: [2], floor: 20 } } });
+    // No feature of Wren's raises the die: 2 + 4 = 6, not 20 + 4.
+    expect(firstUser(h)).toMatchObject({ roll: { kept: 2, total: 6 } });
+    expect(h.state.sheetLoads).toEqual([[WREN]]);
+    const plain = played([step(100)], { pending_roll: asked() });
+    await play(plain, { body: { ...SAY, message: "", roll: ROLL } });
+    expect(plain.state.sheetLoads).toEqual([]);
   });
 
   it("tells the narrator a roll one under the DC fails", async () => {

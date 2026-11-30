@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(13);
 
--- #911 wave 5a (20261130153458): a feature given to one character is listed in `class_choices.granted_features`. It is
+-- #911 wave 5a (20261130162338): a feature given to one character is listed in `class_choices.granted_features`. It is
 -- content the character brings, so the table reviews it as it reviews a feat, and a repoint or a removal
 -- reaches it. (A caretaker cannot change the list: `guard_caretaker_party_member_update` lets only `_active` keys through.) `party_members.ac_formula` is gone: armour class comes from features and conditions.
 
