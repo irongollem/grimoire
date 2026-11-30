@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(3);
+select plan(12);
 
 -- #1292 PR 2b: "is this member in this row's audience" is answered by one function, private.in_audience. Body-based,
 -- like the structural assertions in admin_authorization_guards.test.sql, for the same reason: an outcome test only
@@ -61,6 +61,42 @@ select is(
       and regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~* '(@>|<@)'),
   5,
   'each allow-listed function still uses a subset test on its audience, so none is excused for nothing');
+
+-- The rule is total (CLAUDE.md, "An authorization predicate must be total"): it answers true or false, never NULL,
+-- whatever is absent. A NULL here would read as "no" where it is used affirmatively and as "yes" under a `not`.
+select is(private.in_audience(null, null, null), false, 'in_audience: nothing known is false, not NULL');
+select is(private.in_audience(false, null, '1292b000-0000-4000-8000-000000000001'), false, 'in_audience: no audience array admits nobody');
+select is(private.in_audience(false, array['1292b000-0000-4000-8000-000000000001'::uuid], null), false, 'in_audience: a reader with no character is in no listed audience');
+select is(private.in_audience(null, array['1292b000-0000-4000-8000-000000000001'::uuid], '1292b000-0000-4000-8000-000000000001'), true, 'in_audience: a listed member is in, even when the everyone flag is unknown');
+select is(private.in_audience(true, null, null), true, 'in_audience: an audience of everyone admits a reader with no character');
+
+-- reader_of: who a read is for. One campaign, its DM, a player seated at a character, and a stranger.
+insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data) values
+  ('1292b000-0000-4000-8000-00000000f001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'reader-dm@example.invalid', '', '{}'::jsonb, '{}'::jsonb),
+  ('1292b000-0000-4000-8000-00000000f002', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'reader-player@example.invalid', '', '{}'::jsonb, '{}'::jsonb),
+  ('1292b000-0000-4000-8000-00000000f003', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'reader-stranger@example.invalid', '', '{}'::jsonb, '{}'::jsonb);
+insert into public.campaigns (id, user_id, name, game_system) values
+  ('1292b000-0000-4000-8000-0000000000c1', '1292b000-0000-4000-8000-00000000f001', 'Reader test', 'dnd5e-2014');
+insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset) values
+  ('1292b000-0000-4000-8000-0000000000a1', '1292b000-0000-4000-8000-00000000f002', '1292b000-0000-4000-8000-00000000f002', '1292b000-0000-4000-8000-0000000000c1', 'Wren', '2014');
+insert into public.campaign_members (campaign_id, user_id, role, display_name, party_member_id) values
+  ('1292b000-0000-4000-8000-0000000000c1', '1292b000-0000-4000-8000-00000000f001', 'dm', 'DM', null),
+  ('1292b000-0000-4000-8000-0000000000c1', '1292b000-0000-4000-8000-00000000f002', 'player', 'P', '1292b000-0000-4000-8000-0000000000a1')
+on conflict (campaign_id, user_id) do update set role = excluded.role, party_member_id = excluded.party_member_id;
+
+select set_config('request.jwt.claims', '{"sub":"1292b000-0000-4000-8000-00000000f001","role":"authenticated"}', true);
+select is(private.reader_of('1292b000-0000-4000-8000-0000000000c1', '1292b000-0000-4000-8000-0000000000a1'),
+  '1292b000-0000-4000-8000-0000000000a1'::uuid, 'reader_of: a DM naming a member of their campaign reads as that member');
+select is(private.reader_of('1292b000-0000-4000-8000-0000000000c1', '1292b000-0000-4000-8000-0000000000a1', true),
+  null, 'reader_of: a players-only read gives a DM nothing, even when they name a member');
+
+select set_config('request.jwt.claims', '{"sub":"1292b000-0000-4000-8000-00000000f002","role":"authenticated"}', true);
+select is(private.reader_of('1292b000-0000-4000-8000-0000000000c1', '1292b000-0000-4000-8000-0000000000ff'),
+  '1292b000-0000-4000-8000-0000000000a1'::uuid, 'reader_of: a player naming another member still reads as their own seat');
+
+select set_config('request.jwt.claims', '{"sub":"1292b000-0000-4000-8000-00000000f003","role":"authenticated"}', true);
+select is(private.reader_of('1292b000-0000-4000-8000-0000000000c1', '1292b000-0000-4000-8000-0000000000a1'),
+  null, 'reader_of: a stranger reads as nobody');
 
 select * from finish();
 rollback;

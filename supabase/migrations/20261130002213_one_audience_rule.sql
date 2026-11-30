@@ -29,7 +29,8 @@ $$;
 
 -- The reader: the character a player read reads as. A DM who names a preview member reads as that member (the AI
 -- table's sitting); anyone else reads as their own seat, or as nobody. `p_players_only` is the "player role only"
--- check four readers carry today (a DM seated at a character reads nothing through them); 2c removes it.
+-- check four readers carry today (a DM seated at a character reads nothing through them); 2c removes it. It wins over
+-- a preview: a read meant to give a DM nothing must not give them a previewed member's eyes either.
 -- Not an authorization: it only names whose eyes a read is for, and the readers still gate on membership themselves.
 create or replace function private.reader_of(
   p_campaign_id uuid,
@@ -43,14 +44,14 @@ security invoker
 set search_path = ''
 as $$
   select case
-    when p_preview_member_id is not null and coalesce(private.is_campaign_dm(p_campaign_id), false)
-      then p_preview_member_id
     when p_players_only
       then (select cm.party_member_id from public.campaign_members cm
              where cm.campaign_id = p_campaign_id
                and cm.user_id = (select auth.uid())
                and cm.role = 'player'
              limit 1)
+    when p_preview_member_id is not null and coalesce(private.is_campaign_dm(p_campaign_id), false)
+      then p_preview_member_id
     else private.my_party_member_id(p_campaign_id)
   end
 $$;
