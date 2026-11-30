@@ -53,7 +53,7 @@ describe("party member reads select the computed level (#1291)", () => {
     expect(reads(`supabase.from("party_members").select("*").eq("id", id);`)).toEqual([true]);
     expect(reads(`supabase.from("party_members").insert(row).select().single();`)).toEqual([true]);
     expect(reads(`supabase.from("items").select("*, owner:party_members(*)");`)).toEqual([true]);
-    expect(reads(`supabase.from("party_members").select("*, level").eq("id", id);`)).toEqual([false]);
+    expect(reads(`supabase.from("party_members").select("*, level, proficiency_bonus").eq("id", id);`)).toEqual([false]);
     expect(reads(`supabase.from("party_members").select("id, name");`)).toEqual([false]);
   });
 
