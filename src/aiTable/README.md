@@ -15,10 +15,11 @@ The AI table is the table where the Narrator (the AI Dungeon Master) runs the st
 - `table.ts`: the play-as lens and story-record search store (Pinia id `ui:table`). Read by the party, quest, NPC, canon, location, item and player composables and views, the router and `PlayerLayout`.
 - `storyRecord.ts`, `useStoryRecord.ts`, `useStoryRecordWrites.ts`, `useFactAbout.ts`, `SoloCorrectDialog.vue`: the story record the Narrator keeps. The Canon reads and corrects it through these (`useTableFacts`, `useFactReview`, `TableAddedSection`, `TableFactRow`, the canon libs).
 - `placeMap.ts`: pure place-tree helpers shared with the edge functions (`supabase/functions/agent-turn/mapMakeIo.ts` and `partyMoveIo.ts` import it by relative path, so its own imports stay relative and edge-safe).
+- `foeLine.ts`: the moments a foe speaks at. `supabase/functions/agent-turn/turnBody.ts` keeps its own copy, and `turnBody.test.ts` imports this one to hold the two equal.
 - `voiceLines.ts`: the voice-line vocabulary (`VoicePart`, `SpokenLine`, `NO_VOICES`). `src/composables/voices/useTableVoice.ts` speaks them, and the slice's own speech composable and bar use them too.
 
 Voice playback (`useTableVoice`, `useTableNarratorVoice`, `lib/voices/voiceCost`) and `narratorProvenance` are not in the slice: the Familiar, the admin voice panel, note reading and the AI badge use them too.
 
 ## Rules
 
-A module outside `src/aiTable/` may not import from it except `src/aiTable/public/`; `src/router/routes.ts` may also import `src/aiTable/views/`. `npm run arch:graph` enforces it (`ai-table-slice-boundary`, `ai-table-slice-boundary-router`). dependency-cruiser skips `*.test.ts`, so a test outside the slice follows the rule by convention. The Map Table (`src/components/table/`, `src/lib/table/`, `useTableChannel`) is a different feature and stays outside.
+A module outside `src/aiTable/` may not import from it except `src/aiTable/public/`; `src/router/routes.ts` may also import `src/aiTable/views/`. `npm run arch:graph` enforces it (`ai-table-slice-boundary`, `ai-table-slice-boundary-router`). dependency-cruiser skips `*.test.ts`, so `sliceBoundary.test.ts` holds tests (imports and `vi.mock` paths) to the same rule. The Map Table (`src/components/table/`, `src/lib/table/`, `useTableChannel`) is a different feature and stays outside.

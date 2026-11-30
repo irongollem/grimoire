@@ -36,6 +36,8 @@ const DOM_TEST_FILES = [
   "src/aiTable/components/**/*.{test,spec}.ts",
   "src/aiTable/views/**/*.{test,spec}.ts",
   "src/aiTable/composables/**/*.{test,spec}.ts",
+  // public/ holds composables and a component too, so a test beside them needs the DOM.
+  "src/aiTable/public/**/*.{test,spec}.ts",
 ];
 
 export default defineConfig({
