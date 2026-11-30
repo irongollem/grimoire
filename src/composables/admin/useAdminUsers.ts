@@ -72,7 +72,7 @@ export function useAdminUsers() {
       const { error } = await supabase.rpc('admin_set_user_suspended', {
         p_user_id: userId,
         p_suspended: suspended,
-        p_reason: reason ?? null,
+        p_reason: reason,
       })
       if (error) throw error
     },
@@ -105,7 +105,7 @@ export function useAdminUsers() {
         p_user_id: userId,
         p_delta: amount,
         p_reason: reason || 'admin_grant',
-        p_message: message,
+        p_message: message ?? undefined,
       })
       if (error) throw error
     },

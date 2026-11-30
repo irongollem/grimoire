@@ -11,10 +11,10 @@ export const PLAYER_BOOK_NOOK_KEY = "player-book-nook";
 export async function fetchPlayerBookNook(locationId: string, playAsMemberId: string | null = null): Promise<BookNook | null> {
   const { data, error } = await supabase.rpc("get_player_book_nook", {
     p_location_id: locationId,
-    p_play_as_member_id: playAsMemberId,
-  });
+    p_play_as_member_id: playAsMemberId ?? undefined,
+  }).overrideTypes<BookNook[], { merge: false }>();
   if (error) throw error;
-  return ((data ?? []) as BookNook[])[0] ?? null;
+  return (data ?? [])[0] ?? null;
 }
 
 /**

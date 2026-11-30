@@ -177,10 +177,11 @@ async function stampMourner(
   column: MournerGesture,
 ): Promise<void> {
   if (!userId) throw new Error("Sign in to light a candle or answer for a memorial.");
+  const gesture: Partial<Record<MournerGesture, string>> = { [column]: new Date().toISOString() };
   const { error } = await supabase
     .from("memorial_mourners")
     .upsert(
-      { memorial_id: memorialId, user_id: userId, campaign_id: campaignId, [column]: new Date().toISOString() },
+      { memorial_id: memorialId, user_id: userId, campaign_id: campaignId, ...gesture },
       { onConflict: "memorial_id,user_id" },
     );
   if (error) throw error;

@@ -2,15 +2,16 @@ import type { AppliedCondition } from "./condition.types.ts";
 import type { RewardCurrencyPool } from "./quest.types.ts";
 import type { AiProvenance } from "../ai/provenance.ts";
 import type { MonsterSize } from "./monster.types.ts";
+import type { Database, Tables, TablesInsert } from "./database.generated.ts";
 export type { RewardCurrencyPool };
 
 // Faction definition — who fights whom
-export interface FactionDef {
+export type FactionDef = {
   id: string;       // "players" | "enemy" | "ally" | "neutral" | custom UUID
   name: string;
   color: string;    // hex color for UI borders/highlights
   hostile_to: string[]; // array of faction ids this faction will attack
-}
+};
 
 /** What a token ring needs of a faction. */
 export type FactionColor = Pick<FactionDef, "id" | "color">;
@@ -24,7 +25,7 @@ export const DEFAULT_FACTIONS: FactionDef[] = [
 
 // A blueprint combatant entry in the encounter (stored in DB as JSONB)
 // Either monster_id or npc_id is set, not both.
-export interface CombatantDef {
+export type CombatantDef = {
   id: string;           // local UUID for this slot
   monster_id: string | null;
   npc_id: string | null;
@@ -38,42 +39,46 @@ export interface CombatantDef {
    * encounter state.
    */
   starting_positions?: Array<{ x: number; y: number } | null>;
-}
+};
 
-export interface Encounter {
-  id: string;
-  user_id: string;
-  campaign_id: string | null;
-  name: string;
-  description: string | null;
+/**
+ * An encounter, as `encounters` holds it. Column notes:
+ *
+ * - `party_member_factions`: memberId/companionId to factionId.
+ * - `party_member_ids`, `combatants`, `factions`: nullable columns that every
+ *   writer fills (the column defaults are empty), so the domain reads them
+ *   as always present.
+ * - `library_trap_ids`: library traps (#1060), by slug id. A separate column
+ *   beside `trap_ids` because that one is uuid[] with ownership-transfer
+ *   rewrites; a library id never needs rewriting. Read both through
+ *   `encounterTrapRefs`.
+ * - `events`: optional because the list read leaves it out (see
+ *   `EncounterListRow`).
+ * - `lair_owner_def_id`: references a `CombatantDef.id` in `combatants[]`.
+ *   Null means no owner chosen yet.
+ * - `audio_theme`: theme label requested from the soundboard when this
+ *   encounter goes live, matched against music playlists tagged with it. Null
+ *   leaves audio alone.
+ */
+export type Encounter = Omit<
+  Tables<"encounters">,
+  | "party_member_ids"
+  | "party_member_factions"
+  | "combatants"
+  | "factions"
+  | "reward_currency_pools"
+  | "events"
+  | "ai_provenance"
+  | "demo_source"
+> & {
   party_member_ids: string[];
-  companion_ids: string[];
-  party_member_factions: Record<string, string>; // memberId/companionId → factionId
+  party_member_factions: Record<string, string>;
   combatants: CombatantDef[];
   factions: FactionDef[];
-  item_ids: string[];
-  trap_ids: string[];
-  /** Library traps (#1060), by slug id. A separate column beside `trap_ids`
-   *  because that one is uuid[] with ownership-transfer rewrites; a library id
-   *  never needs rewriting. Read both through `encounterTrapRefs`. */
-  library_trap_ids: string[];
   reward_currency_pools: RewardCurrencyPool[];
-  location_id: string | null;
-  is_finished: boolean;
   events?: EncounterEvent[];
-  // Boss-fight mechanics
-  lair_enabled: boolean;
-  /** References a CombatantDef.id in `combatants[]`. Null = no owner chosen yet. */
-  lair_owner_def_id: string | null;
-  /**
-   * Theme label requested from the soundboard when this encounter goes live,
-   * matched against music playlists tagged with it. Null = leave audio alone.
-   */
-  audio_theme: string | null;
   ai_provenance?: AiProvenance | null;
-  created_at: string;
-  updated_at: string;
-}
+};
 
 /**
  * What the campaign encounter list carries (#999). The scripted events and the
@@ -92,14 +97,29 @@ export const ENCOUNTER_LIST_COLUMNS = [
   "created_at", "updated_at",
 ] as const satisfies readonly (keyof EncounterListRow)[];
 
+/** Omitted columns take their defaults: `library_trap_ids` `{}` (#1060), `audio_theme` null (no audio requested). */
 export type EncounterInsert = Omit<
-  Encounter,
-  "id" | "user_id" | "created_at" | "updated_at" | "audio_theme" | "library_trap_ids"
+  TablesInsert<"encounters">,
+  | "id"
+  | "user_id"
+  | "created_at"
+  | "updated_at"
+  | "demo_source"
+  | "party_member_ids"
+  | "party_member_factions"
+  | "combatants"
+  | "factions"
+  | "reward_currency_pools"
+  | "events"
+  | "ai_provenance"
 > & {
-  /** Omit to take the column default of `{}` (#1060). */
-  library_trap_ids?: string[];
-  /** Omit to take the column default of null — no audio is requested. */
-  audio_theme?: string | null;
+  party_member_ids?: string[];
+  party_member_factions?: Record<string, string>;
+  combatants?: CombatantDef[];
+  factions?: FactionDef[];
+  reward_currency_pools?: RewardCurrencyPool[];
+  events?: EncounterEvent[];
+  ai_provenance?: AiProvenance | null;
 };
 export type EncounterUpdate = Partial<EncounterInsert>;
 
@@ -110,7 +130,7 @@ export type HealthVisibility = "strategic" | "immersive" | "unknown";
 export type RevealState = "hidden" | "unseen" | "revealed";
 
 // Spawn definition for event actions
-export interface SpawnDef {
+export type SpawnDef = {
   /** The bestiary monster, or — when `kind` is "npc" — the NPC to bring in.
    *  Named `monster_id` rather than `entity_id` because every pre-#604 row in
    *  `encounters.events` already uses that key and these live in JSONB: a
@@ -126,7 +146,7 @@ export interface SpawnDef {
   count: number;
   faction_id: string;
   custom_name?: string;
-}
+};
 
 export type EventTrigger =
   | { type: "round_start"; round: number }
@@ -153,24 +173,24 @@ export type EventAction =
   | { type: "environment_effect"; label: string; description: string };
 
 /** A fired, player-visible scripted beat as the player-safe projection carries it: no trigger, no other actions. */
-export interface FiredPlayerEvent {
+export type FiredPlayerEvent = {
   id: string;
   name: string | null;
   /** The beat's broadcast message, or null when it broadcasts none. */
   message: string | null;
-}
+};
 
-export interface EncounterEvent {
+export type EncounterEvent = {
   id: string;
   name: string;
   trigger: EventTrigger;
   actions: EventAction[];
   fire_once: boolean;
   is_player_visible?: boolean;
-}
+};
 
 // Wildshape overlay — tracks beast form HP independently; player's real stats are NEVER modified
-export interface WildshapeState {
+export type WildshapeState = {
   monster_id: string;
   beast_name: string;
   beast_image_url: string | null;
@@ -183,7 +203,7 @@ export interface WildshapeState {
   beast_size?: MonsterSize;
   /** The beast's DEX score, which replaces the character's for initiative and DEX checks (#1149). */
   beast_dex: number;
-}
+};
 
 /**
  * How often one limited ability (a stat-block entry with a recharge or a
@@ -191,18 +211,18 @@ export interface WildshapeState {
  * printed name. DM-only: players never see which of a monster's abilities are
  * spent.
  */
-export interface ActionUse {
+export type ActionUse = {
   /** Times used since it last recharged (or since the fight began). */
   used: number;
   /** "Recharge 5-6": a spent ability rolls a d6 at the start of its owner's turn. */
   recharge?: { min: number; max: number };
   /** "3/Day": exhausted once `used` reaches this. Never resets during combat. */
   per_day?: number;
-}
+};
 
 // Live combatant during a run (ephemeral — not stored in DB)
 /** What a fight has seen a creature do (`RunCombatant.shown_deeds`). */
-export interface ShownDeeds {
+export type ShownDeeds = {
   /** Damage it has dealt to others, after their defenses, summed. */
   dealt: number;
   /** Its own turns that have started. */
@@ -213,9 +233,9 @@ export interface ShownDeeds {
   ranged: number;
   /** Attacks it has been seen to make in melee. */
   melee: number;
-}
+};
 
-export interface RunCombatant {
+export type RunCombatant = {
   instance_id: string;      // unique: "m-{defId}-{index}" or "p-{memberId}"
   type: "player" | "monster";
   name: string;
@@ -345,7 +365,7 @@ export interface RunCombatant {
   size_override?: MonsterSize | null;
   // Limited abilities (recharge, N/day) used so far, keyed by the entry's printed name.
   action_uses?: Record<string, ActionUse>;
-}
+};
 
 // ── XP / CR tables (D&D 5e) ──────────────────────────────────────────────────
 
@@ -407,7 +427,7 @@ export const DIFFICULTY_COLORS: Record<DifficultyLabel, string> = {
   Legendary:  "#7C3AED",
 };
 
-export interface DifficultyResult {
+export type DifficultyResult = {
   rawXp: number;
   adjustedXp: number;
   hazardXp: number;
@@ -419,7 +439,7 @@ export interface DifficultyResult {
   allyCount: number;
   partyThresholds: { easy: number; medium: number; hard: number; deadly: number };
   label: DifficultyLabel;
-}
+};
 
 export function calculateDifficulty(
   enemyEntries: { cr: string | null | undefined; count: number }[],
@@ -491,43 +511,61 @@ export type RunningEncounterState = Pick<
 
 /** A sphere of magical darkness the DM placed (story 10 of #1073): centre in battle-map image cells (fractional, the
  *  space of the fog and tokens), radius in feet. No light lifts it and darkvision cannot see into it. */
-export interface MagicalDarknessZone {
+export type MagicalDarknessZone = {
   id: string;
   x: number;
   y: number;
   radius: number;
-}
+};
 
-export interface EncounterState {
-  id: string;
-  encounter_id: string;
-  campaign_id: string;
-  user_id: string;
-  /** The session this combat ran inside (#758). Null for rows that predate it,
-   *  or where the session could not be started. */
-  session_id?: string | null;
-  is_running: boolean;
-  current_round: number;
-  active_combatant_index: number;
-  /** Present on the player-safe projection. Null when the active combatant is hidden. */
-  active_combatant_instance_id?: string | null;
-  /** Present on the player-safe projection: the battle location, since players cannot read the encounter row. */
-  location_id?: string | null;
-  /** Present on the player-safe projection: the scripted beats marked player-visible that have fired. */
-  fired_player_events?: FiredPlayerEvent[];
-  /** Present on the player-safe projection: each faction's ring colour, without its name or hostilities. */
-  faction_colors?: FactionColor[];
-  combatants_live: RunCombatant[];
-  events_fired?: string[];
-  /** Magical darkness on the battle map; reaches players through the player-safe projection. */
-  magical_darkness: MagicalDarknessZone[];
-  started_at: string | null;
-  updated_at: string;
-  /** The DM's own read of the row only (the players' projection has none of these four): it rises on every update, and a batch is saved only against the one it loaded (#1201). */
-  version?: number;
-  /** When End combat or Abandon closed the fight; null while it is being set up or played. */
-  ended_at?: string | null;
-  /** The newest batch ids the server has applied to this row, so a read can tell which pending batch it already holds. */
-  applied_command_ids?: string[];
-  lair_fired_rounds?: number[];
-}
+type EncounterStateRow = Tables<"encounter_state">;
+type PlayerEncounterStateRow = Database["public"]["Functions"]["get_player_encounter_state"]["Returns"][number];
+
+/**
+ * The live state of a fight. One shape for the DM's own `encounter_state` row
+ * and for the player-safe projection (`get_player_encounter_state`), so what
+ * only one of them carries is optional. The row's server bookkeeping
+ * (`owed_writes`, `pending_reaction`, `xp_awarded_at`) is not read here.
+ *
+ * - `session_id`: the session this combat ran inside (#758). Null for rows
+ *   that predate it, or where the session could not be started.
+ * - `active_combatant_instance_id`: player-safe projection only. Null when the
+ *   active combatant is hidden.
+ * - `location_id`: player-safe projection only: the battle location, since
+ *   players cannot read the encounter row.
+ * - `fired_player_events`: player-safe projection only: the scripted beats
+ *   marked player-visible that have fired.
+ * - `faction_colors`: player-safe projection only: each faction's ring colour,
+ *   without its name or hostilities.
+ * - `magical_darkness`: on the battle map; reaches players through the
+ *   player-safe projection.
+ * - `version`, `ended_at`, `applied_command_ids`, `lair_fired_rounds`: the
+ *   DM's own read of the row only. `version` rises on every update, and a
+ *   batch is saved only against the one it loaded (#1201). `ended_at` is when
+ *   End combat or Abandon closed the fight; null while it is being set up or
+ *   played. `applied_command_ids` are the newest batch ids the server has
+ *   applied, so a read can tell which pending batch it already holds.
+ */
+export type EncounterState = Pick<
+  EncounterStateRow,
+  | "id"
+  | "encounter_id"
+  | "campaign_id"
+  | "user_id"
+  | "is_running"
+  | "current_round"
+  | "active_combatant_index"
+  | "started_at"
+  | "updated_at"
+> &
+  Partial<
+    Pick<EncounterStateRow, "session_id" | "ended_at" | "version" | "applied_command_ids" | "lair_fired_rounds">
+  > & {
+    active_combatant_instance_id?: PlayerEncounterStateRow["active_combatant_instance_id"] | null;
+    location_id?: PlayerEncounterStateRow["location_id"] | null;
+    fired_player_events?: FiredPlayerEvent[];
+    faction_colors?: FactionColor[];
+    combatants_live: RunCombatant[];
+    events_fired?: string[];
+    magical_darkness: MagicalDarknessZone[];
+  };

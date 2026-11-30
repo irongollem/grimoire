@@ -4,6 +4,7 @@ import { upgradedAudience, upgradedDocumentAudience } from "@/lib/campaign/audie
 import { ref } from "vue";
 import { useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
+import { fromDynamicTable } from "@/lib/supabaseDynamic";
 import type { Campaign } from "@/types/campaign.types";
 import {
   sortByHierarchy,
@@ -136,7 +137,7 @@ export interface BackupPreview {
 // ── Query helpers ────────────────────────────────────────────────────────────
 
 async function qByCampaign(table: string, campaignId: string): Promise<Row[]> {
-  const { data, error } = await (supabase.from(table as never) as ReturnType<typeof supabase.from>)
+  const { data, error } = await fromDynamicTable(table)
     .select("*")
     .eq("campaign_id", campaignId);
   if (error) throw error;
@@ -145,7 +146,7 @@ async function qByCampaign(table: string, campaignId: string): Promise<Row[]> {
 
 async function qByIds(table: string, field: string, ids: string[]): Promise<Row[]> {
   if (ids.length === 0) return [];
-  const { data, error } = await (supabase.from(table as never) as ReturnType<typeof supabase.from>)
+  const { data, error } = await fromDynamicTable(table)
     .select("*")
     .in(field, ids);
   if (error) throw error;
@@ -499,7 +500,7 @@ async function batchInsert(table: string, rows: Row[], omit: string[] = []): Pro
       for (const f of omit) delete copy[f];
       return copy;
     });
-    const { error } = await (supabase.from(table as never) as ReturnType<typeof supabase.from>).insert(batch as never);
+    const { error } = await fromDynamicTable(table).insert(batch);
     if (error) throw new Error(`Insert into ${table} failed: ${error.message}`);
   }
 }

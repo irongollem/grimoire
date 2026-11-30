@@ -24,15 +24,21 @@ export async function fetchBookNooks(campaignId: string): Promise<BookNook[]> {
     .from("book_nooks")
     .select("*")
     .eq("campaign_id", campaignId)
-    .order("updated_at", { ascending: false });
+    .order("updated_at", { ascending: false })
+    .overrideTypes<BookNook[], { merge: false }>();
   if (error) throw error;
-  return data as BookNook[];
+  return data;
 }
 
 export async function fetchBookNook(id: string): Promise<BookNook> {
-  const { data, error } = await supabase.from("book_nooks").select("*").eq("id", id).single();
+  const { data, error } = await supabase
+    .from("book_nooks")
+    .select("*")
+    .eq("id", id)
+    .single()
+    .overrideTypes<BookNook, { merge: false }>();
   if (error) throw error;
-  return data as BookNook;
+  return data;
 }
 
 // user_id is stamped by the column default (auth.uid()), never by the client.
@@ -41,9 +47,10 @@ export async function createBookNook(campaignId: string, nook: BookNookInsert): 
     .from("book_nooks")
     .insert({ ...nook, campaign_id: campaignId })
     .select()
-    .single();
+    .single()
+    .overrideTypes<BookNook, { merge: false }>();
   if (error) throw error;
-  return data as BookNook;
+  return data;
 }
 
 /**
@@ -56,23 +63,27 @@ export async function saveBookNook(id: string, currentRev: number, update: BookN
     .update({ ...update, rev: currentRev + 1 })
     .eq("id", id)
     .eq("rev", currentRev)
-    .select();
+    .select()
+    .overrideTypes<BookNook[], { merge: false }>();
   if (error) throw error;
-  const rows = data as BookNook[];
-  if (rows.length > 0) return rows[0];
+  if (data.length > 0) return data[0];
   // No row matched: either another tab saved first (the row is readable at a different rev) or the caller lost
   // the right to write it (RLS hides the row, or it is gone). Only the first is a stale copy.
   const { data: current, error: readError } = await supabase.from("book_nooks").select("rev").eq("id", id).maybeSingle();
   if (readError) throw readError;
-  if (current && (current as { rev: number }).rev !== currentRev) throw new StaleNookError(id);
+  if (current && current.rev !== currentRev) throw new StaleNookError(id);
   throw new Error("You can no longer edit this nook.");
 }
 
 /** Deletes the nook and returns the row that went, so its files can follow. RLS decides who may delete. */
 export async function deleteBookNook(id: string): Promise<Pick<BookNook, "id" | "campaign_id" | "scene" | "still_url">> {
-  const { data, error } = await supabase.from("book_nooks").delete().eq("id", id).select("id, campaign_id, scene, still_url");
+  const { data, error } = await supabase.from("book_nooks")
+    .delete()
+    .eq("id", id)
+    .select("id, campaign_id, scene, still_url")
+    .overrideTypes<Pick<BookNook, "id" | "campaign_id" | "scene" | "still_url">[], { merge: false }>();
   if (error) throw error;
-  const rows = data as Pick<BookNook, "id" | "campaign_id" | "scene" | "still_url">[];
+  const rows = data;
   // RLS lets only the author or the campaign's owner delete; anyone else matches no row and gets no error.
   if (rows.length === 0) throw new Error("Only the nook's author or the campaign's owner can delete it.");
   return rows[0];
@@ -144,7 +155,7 @@ export function useDeleteBookNook() {
           ? await supabase.from("locations").select("image_url").eq("campaign_id", gone.campaign_id).in("image_url", files)
           : { data: [], error: null };
         if (error) throw error;
-        const used = new Set((data as { image_url: string | null }[]).map((r) => r.image_url));
+        const used = new Set(data.map((r) => r.image_url));
         await removeNookImages(files.filter((u) => !used.has(u)));
       } catch (e) {
         reportHandledError(e, "bookNook.removeFiles", { nookId: id });

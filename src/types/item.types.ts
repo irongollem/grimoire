@@ -1,3 +1,4 @@
+import type { Tables } from "./database.generated.ts";
 import type { DamageRoll } from "../systems/dnd5e/dice/damageExpression.ts";
 import type { VersionedContentMetadata } from "./content.types.ts";
 import type { AiProvenance } from "../ai/provenance.ts";
@@ -177,10 +178,10 @@ export const WEAPON_MASTERY_PROPERTIES = [
 export type WeaponMasteryProperty = (typeof WEAPON_MASTERY_PROPERTIES)[number];
 
 /** One entry in a pack/bundle's contents list. */
-export interface BundleItemEntry {
+export type BundleItemEntry = {
   name: string;
   quantity?: number;
-}
+};
 
 /** One row of `browse_items` (#972): the slim card projection of a vault item,
  *  already merged (own rows shadow library twins) with its art defaults applied. */
@@ -230,53 +231,54 @@ export interface ItemBrowsePage extends Partial<ItemBrowseSummary> {
   rows: ItemBrowseRow[];
 }
 
-export interface Item extends VersionedContentMetadata {
-  id: string;
-  user_id: string;
-  name: string;
-  item_type: ItemType;
-  subtype: string | null; // e.g. "longsword", "chain mail", "saddle"
-  rarity: ItemRarity;
-  requires_attunement: boolean;
-  attunement_requirements: string | null; // e.g. "by a spellcaster"
-  weight: number | null;
-  cost: string | null; // e.g. "50 gp"
-  damage_rolls: DamageRoll[] | null; // for weapons
-  armor_class: string | null; // e.g. "13 + DEX modifier (max 2)"
-  properties: string[]; // weapon properties
-  mastery?: WeaponMasteryProperty | null; // 2024 PHB weapon mastery property (weapons only)
-  charges: number | null; // max charges (staff/wand/rod) or quantity (ammunition)
-  recharge: string | null; // e.g. "Regains 1d6+4 charges daily at dawn"
-  spell_ids: string[]; // UUIDs referencing spells in the spells table
-  weapon_range?: string | null; // e.g. "80/320 ft." for ranged weapons
-  versatile_damage?: string | null; // e.g. "1d10" two-handed damage for versatile weapons
-  description: string;
-  source: string | null; // open5e document slug, used for filtering
-  source_title?: string | null; // human-readable document title, e.g. "Vault of Magic"
-  source_url?: string | null; // link to the product page
-  tags: string[];
-  bundle_items?: BundleItemEntry[] | null;
-  image_url: string | null;
-  image_focal_point?: { x: number; y: number } | null;
-  is_arcane_focus: boolean;
-  mundane_description: string | null; // shown to players before identification
-  mundane_image_url: string | null; // artwork shown before identification
-  mundane_image_focal_point?: { x: number; y: number } | null;
-  curse_description: string | null;
-  /** NULL = general (visible in all campaigns); set = only visible when that campaign is active. */
-  campaign_id: string | null;
-  /** DM-only rich-text notes never shown to players. */
-  dm_notes: string | null;
-  ai_provenance?: AiProvenance | null;
-  /** In-world written content (Tiptap JSON string) — what the object itself says. NULL = not a document item. Distinct from description (meta, about the item). */
-  content: string | null;
-  /** When true, campaign members may append item_entries to this item. */
-  content_player_writable: boolean;
-  /** Bumped by trigger when content changes; player unread dots key on this rather than updated_at so unrelated item edits do not re-flag. */
-  content_updated_at: string | null;
-  created_at: string;
-  updated_at: string;
-}
+/** Columns this file narrows (a check-constrained text column into its union, a jsonb column into its shape). */
+type ItemNarrowed =
+  | "item_type"
+  | "rarity"
+  | "damage_rolls"
+  | "mastery"
+  | "bundle_items"
+  | "image_focal_point"
+  | "mundane_image_focal_point"
+  | "ai_provenance"
+  | "ruleset"
+  | "provenance";
+
+/** Columns a hand-built `Item` (a static data file, a draft) may leave out; the database always returns them. */
+type ItemLoose =
+  | "mastery"
+  | "weapon_range"
+  | "versatile_damage"
+  | "source_title"
+  | "source_url"
+  | "bundle_items"
+  | "image_focal_point"
+  | "mundane_image_focal_point"
+  | "ai_provenance"
+  | "ruleset"
+  | "conceptual_key"
+  | "source_document_key"
+  | "source_record_key"
+  | "source_revision"
+  | "source_license"
+  | "provenance";
+
+type ItemRow = Tables<"items">;
+
+export type Item = Omit<ItemRow, ItemNarrowed | ItemLoose> &
+  Partial<Pick<ItemRow, Exclude<ItemLoose, ItemNarrowed>>> &
+  VersionedContentMetadata & {
+    item_type: ItemType;
+    rarity: ItemRarity;
+    /** For weapons. */
+    damage_rolls: DamageRoll[] | null;
+    /** 2024 PHB weapon mastery property (weapons only). */
+    mastery?: WeaponMasteryProperty | null;
+    bundle_items?: BundleItemEntry[] | null;
+    image_focal_point?: { x: number; y: number } | null;
+    mundane_image_focal_point?: { x: number; y: number } | null;
+    ai_provenance?: AiProvenance | null;
+  };
 
 /**
  * The slim row a picker needs to list and filter items (#972): identity, the
@@ -324,19 +326,9 @@ export type ItemUpdate = Partial<ItemInsert>;
 export type StaticItemData = Omit<ItemInsert, "user_id" | "curse_description" | "is_arcane_focus">;
 
 /** A player- or DM-authored addition to a document item's writing. Append-only:
- *  authors own their own entries (RLS), nobody edits or deletes another's. */
-export interface ItemEntry {
-  id: string;
-  item_id: string;
-  campaign_id: string;
-  user_id: string;
-  /** The in-fiction hand that wrote it; null for the DM (or a departed member). */
-  party_member_id: string | null;
-  /** Tiptap JSON string, capped at 50000 chars (matches the DB check constraint). */
-  content: string;
-  created_at: string;
-  updated_at: string;
-}
+ *  authors own their own entries (RLS), nobody edits or deletes another's. `content` is a Tiptap JSON string, capped
+ *  at 50000 chars by a check constraint; `party_member_id` is the in-fiction hand, null for the DM (or a departed member). */
+export type ItemEntry = Tables<"item_entries">;
 
 export type ItemEntryInsert = Omit<ItemEntry, "id" | "user_id" | "created_at" | "updated_at">;
 export type ItemEntryUpdate = Pick<ItemEntry, "content">;

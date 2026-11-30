@@ -1,6 +1,7 @@
 import { computed, toValue, type MaybeRefOrGetter } from "vue";
 import { useQuery } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
+import { readJson } from "@/lib/readJson";
 import { PLAYER_KIN_KEY } from "@/lib/campaignLiveSync/registry";
 import { useTableUiStore } from "@/aiTable/public/table";
 import type { PlayerVisibleKin } from "@/types/kinship.types";
@@ -22,10 +23,10 @@ export function usePlayerVisibleKin(
       if (cid === null) throw new Error("usePlayerVisibleKin fetched without a campaign");
       const { data, error } = await supabase.rpc("get_player_visible_kin", {
         p_campaign_id: cid,
-        p_play_as_member_id: previewId,
+        p_play_as_member_id: previewId ?? undefined,
       });
       if (error) throw error;
-      return data as PlayerVisibleKin;
+      return readJson<PlayerVisibleKin>(data);
     },
     enabled: computed(() => !!toValue(campaignId)),
   });

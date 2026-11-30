@@ -349,10 +349,11 @@ async function handleAddToEvents() {
       .from("encounters")
       .select("events")
       .eq("id", encounterId)
-      .maybeSingle();
+      .maybeSingle()
+      .overrideTypes<{ events: EncounterEvent[] }, { merge: false }>();
     if (selectError) throw selectError;
 
-    const existing = (data?.events ?? []) as EncounterEvent[];
+    const existing = data?.events ?? [];
     const { error: updateError } = await supabase
       .from("encounters")
       .update({ events: [...existing, event] })

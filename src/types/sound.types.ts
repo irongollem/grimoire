@@ -1,3 +1,5 @@
+import type { Tables } from "./database.generated.ts";
+
 /**
  * One per bus (music, ambient, effects). `misc` went in #1136: production held
  * none, and it quietly played through the ambience bus.
@@ -6,17 +8,9 @@ export type SoundCategory = "ambient" | "music" | "effects";
 
 export type SoundSourceType = "upload" | "url" | "spotify" | "freesound" | "library";
 
-export interface SoundboardPage {
-  id: string;
-  campaign_id: string;
-  user_id: string;
-  name: string;
-  sort_order: number;
-  /** Always eight, one per deck column (#1136). The database's CHECK holds it. */
-  lanes: DeckLane[];
-  created_at: string;
-  updated_at: string;
-}
+/** `lanes` is always eight, one per deck column (#1136); the database's CHECK holds it. */
+/** `demo_source` marks a row copied from the demo campaign; the server owns it, so the app never holds or writes it. */
+export type SoundboardPage = Omit<Tables<"soundboard_pages">, "lanes" | "demo_source"> & { lanes: DeckLane[] };
 
 export type SoundboardPageUpdate = Partial<
   Pick<SoundboardPage, "name" | "sort_order" | "lanes">
@@ -39,12 +33,12 @@ export type DeckLaneRule = "one" | "together";
  */
 export type DeckFeed = "music" | "place" | "ambience";
 
-export interface DeckLane {
+export type DeckLane = {
   name: string;
   rule: DeckLaneRule;
   /** Absent or null: nothing the campaign starts shows up here. At most one lane per feed. */
   feed?: DeckFeed | null;
-}
+};
 
 /**
  * What a press does, by Ableton's names. Trigger: plays once, every press
@@ -53,45 +47,17 @@ export interface DeckLane {
  */
 export type LaunchMode = "trigger" | "toggle" | "gate" | "repeat";
 
-/** A `soundboard_pads` row. Null settings mean "the default for its kind". */
-export interface SoundboardPad {
-  id: string;
-  campaign_id: string;
-  user_id: string;
-  page_id: string;
-  /** 0 to 7. */
-  lane: number;
-  /** 0 and up; a controller shows rows 0 to 7. */
-  grid_row: number;
-  /** A scene (ambient) or music playlist; null for a pad that plays its takes. */
-  playlist_id: string | null;
-  /** Overrides the sound's or playlist's own name on the pad. */
-  name: string | null;
-  launch_mode: LaunchMode | null;
-  loop: boolean | null;
-  /** 0 to 1. */
-  volume: number;
-  fade_in_ms: number | null;
-  fade_out_ms: number | null;
-  /** Nudge pitch and loudness a little on each press. */
-  vary: boolean;
-  /** Louder the harder a controller pad is hit. */
-  velocity: boolean;
-  /** Repeat mode's beat, 100 to 5000 ms. */
-  repeat_ms: number;
-  created_at: string;
-  updated_at: string;
-}
+/**
+ * A `soundboard_pads` row. Null settings mean "the default for its kind". `lane` is 0 to 7; `grid_row` 0 and up (a
+ * controller shows rows 0 to 7); `playlist_id` is a scene (ambient) or music playlist, null for a pad that plays its
+ * takes; `name` overrides the sound's or playlist's own name on the pad; `volume` is 0 to 1; `vary` nudges pitch and
+ * loudness a little on each press; `velocity` is louder the harder a controller pad is hit; `repeat_ms` is Repeat
+ * mode's beat, 100 to 5000 ms.
+ */
+export type SoundboardPad = Omit<Tables<"soundboard_pads">, "launch_mode"> & { launch_mode: LaunchMode | null };
 
 /** A `soundboard_pad_takes` row: one of the sounds a sound pad plays, in order. */
-export interface SoundboardPadTake {
-  id: string;
-  pad_id: string;
-  sound_id: string;
-  position: number;
-  created_at: string;
-  updated_at: string;
-}
+export type SoundboardPadTake = Tables<"soundboard_pad_takes">;
 
 /** A pad as read: its takes embedded, in position order. */
 export type SoundboardPadWithTakes = SoundboardPad & { takes: SoundboardPadTake[] };
@@ -104,38 +70,20 @@ export type SoundboardPadUpdate = Partial<Pick<SoundboardPad,
   "page_id" | "lane" | "grid_row" | "playlist_id" | "name" | "launch_mode" | "loop" | "volume"
   | "fade_in_ms" | "fade_out_ms" | "vary" | "velocity" | "repeat_ms">>;
 
-export interface Sound {
-  id: string;
-  user_id: string;
-  campaign_id: string;
-  name: string;
+/**
+ * `file_url` is a public URL (Supabase storage), an external URL, or a Spotify URL. `storage_path` is only set for the
+ * user's own uploads (deleting a sound deletes this object); null for external URLs, Spotify and anything from the
+ * shared catalogue, whose file is one object every campaign points at, so recording it here would let one DM's delete
+ * take the sound away from everyone. `library_id` is set when the row came from the curated catalogue
+ * (`sound_library`): catalogue sounds are exempt from the free tier's cap and their bucket object is never deleted
+ * with the row. `attribution` is only set when the licence requires it; `thumbnail_url` is optional cover art for
+ * Media Session; `artist` defaults to "Dungeon Grimoire"; `gain_trim` is a loudness-normalisation multiplier applied
+ * ahead of user volume, 1.0 = unmodified.
+ */
+export type Sound = Omit<Tables<"sounds">, "category" | "source_type" | "demo_source"> & {
   category: SoundCategory;
   source_type: SoundSourceType;
-  file_url: string; // public URL (Supabase storage), external URL, or Spotify URL
-  /**
-   * Only set for the user's own uploads — deleting a sound deletes this object.
-   *
-   * Null for external URLs, Spotify, and anything from the shared catalogue:
-   * a catalogue file is one object that every campaign points at, so recording
-   * it here would let one DM's delete take the sound away from everyone.
-   */
-  storage_path: string | null;
-  /**
-   * Set when this row came from the curated catalogue (`sound_library`).
-   *
-   * Two things hang off it: catalogue sounds are exempt from the free tier's
-   * cap, and their bucket object is never deleted with the row.
-   */
-  library_id: string | null;
-  tags: string[];
-  attribution: string | null; // e.g. "Sound by FreesoundUser (CC-BY)" — only set when license requires it
-  attribution_url: string | null; // link back to the source page
-  thumbnail_url: string | null; // optional cover art — used by Media Session (CarPlay, lock screen, etc.)
-  artist: string | null; // e.g. "Vindsvept" — shown in Media Session; defaults to "Dungeon Grimoire"
-  gain_trim: number; // loudness-normalisation multiplier applied ahead of user volume; 1.0 = unmodified
-  created_at: string;
-  updated_at: string;
-}
+};
 
 export type SoundInsert = Omit<
   Sound,
@@ -172,37 +120,16 @@ export type AudioEffectPreset =
 
 export type PlaylistType = "music" | "ambient";
 
-export interface SoundboardPlaylist {
-  id: string;
-  campaign_id: string;
-  user_id: string;
-  name: string;
+/**
+ * `tags` are theme labels this playlist can answer, e.g. `["battle", "boss"]`, matched against an encounter's or
+ * location's `audio_theme` (several playlists sharing a label gives repeated combats variety without prep).
+ * `library_scene_slug` is the curated starter scene it came from (`tavern`), null for every playlist a DM built
+ * themselves; set means shipped content, which exempts it from the free tier's playlist cap. `players_can_listen`
+ * lets every member of the campaign play a music playlist on `/songs` (`get_player_songs`).
+ */
+export type SoundboardPlaylist = Omit<Tables<"soundboard_playlists">, "playlist_type" | "demo_source"> & {
   playlist_type: PlaylistType;
-  shuffle: boolean;
-  repeat: boolean;
-  sort_order: number;
-  /**
-   * Theme labels this playlist can answer, e.g. `["battle", "boss"]`. Matched
-   * against an encounter's or location's `audio_theme` — several playlists
-   * sharing a label is what gives repeated combats variety without prep.
-   */
-  tags: string[];
-  /**
-   * Which curated starter scene this came from, e.g. `tavern`. Null for every
-   * playlist a DM built themselves.
-   *
-   * Set means the playlist is shipped content, which is what exempts it from
-   * the free tier's playlist cap.
-   */
-  library_scene_slug: string | null;
-  /**
-   * A music playlist every member of the campaign may play on `/songs`, the
-   * big-button songs page for a player's phone (`get_player_songs`).
-   */
-  players_can_listen: boolean;
-  created_at: string;
-  updated_at: string;
-}
+};
 
 export type SoundboardPlaylistInsert = Omit<
   SoundboardPlaylist,
@@ -222,25 +149,12 @@ export type SoundboardPlaylistUpdate = Partial<
   >
 >;
 
-export interface PlaylistTrack {
-  id: string;
-  playlist_id: string;
-  sound_id: string;
-  sort_order: number;
-  created_at: string;
-  /** Level of this layer inside its scene, independent of the sound elsewhere. */
-  layer_volume: number;
-  /** True = fire one-shots at random intervals; false = loop continuously. */
-  is_generator: boolean;
-  /** Seconds between firings; drawn uniformly from [min, max] each time. */
-  min_interval_s: number;
-  max_interval_s: number;
-  /** Per-firing level multiplier, drawn from [min, max]. */
-  min_gain: number;
-  max_gain: number;
-  /** Stereo spread: 0 = always centred, 1 = anywhere across the field. */
-  pan_spread: number;
-}
+/**
+ * `layer_volume` is this layer's level inside its scene, independent of the sound elsewhere; `is_generator` true
+ * fires one-shots at random intervals, false loops continuously; the interval (seconds) and gain (per-firing level
+ * multiplier) are each drawn uniformly from [min, max]; `pan_spread` 0 is always centred, 1 anywhere across the field.
+ */
+export type PlaylistTrack = Tables<"soundboard_playlist_tracks">;
 
 /** Editable layer settings — everything a scene remembers about one of its tracks. */
 export type PlaylistTrackLayer = Pick<
@@ -264,9 +178,9 @@ export const DEFAULT_LAYER: PlaylistTrackLayer = {
   pan_spread: 0.5,
 } as const;
 
-export interface PlaylistTrackWithSound extends PlaylistTrack {
+export type PlaylistTrackWithSound = PlaylistTrack & {
   sound: Sound;
-}
+};
 
 // ── Shared playback ───────────────────────────────────────────────────────
 
@@ -277,26 +191,11 @@ export interface PlaylistTrackWithSound extends PlaylistTrack {
  * access to the `sounds` table: this row is a snapshot of exactly what is
  * audible right now, which is all a player is entitled to see.
  */
-export interface SoundboardBroadcast {
-  id: string;
-  campaign_id: string;
-  user_id: string;
-  /** Off by default and per session — most tables are in one room. */
-  is_live: boolean;
-  sound_id: string | null;
-  track_name: string | null;
-  track_url: string | null;
-  artist: string | null;
-  thumbnail_url: string | null;
-  playlist_name: string | null;
-  /** Wall clock corresponding to position zero of the current track. */
-  started_at: string | null;
-  is_paused: boolean;
-  /** Where the track froze, so a paused broadcast stops advancing. */
-  paused_at: string | null;
-  created_at: string;
-  updated_at: string;
-}
+/**
+ * `is_live` is off by default and per session (most tables are in one room). `started_at` is the wall clock
+ * corresponding to position zero of the current track; `paused_at` is where the track froze.
+ */
+export type SoundboardBroadcast = Tables<"soundboard_broadcast">;
 
 /** The half a DM pushes; identity and timestamps are server-owned. */
 export type SoundboardBroadcastState = Pick<
@@ -324,31 +223,7 @@ export type SoundboardBroadcastState = Pick<
  * when a DM adds the sound, rather than something a future change could quietly
  * drop.
  */
-export interface SoundLibraryEntry {
-  id: string;
-  /** Stable id from the curation manifest, e.g. `rain/rain-gutter-loop`. */
-  slug: string;
-  /** Curator's grouping — how the catalogue is browsed (`rain`, `tavern`). */
-  collection: string;
+export type SoundLibraryEntry = Omit<Tables<"sound_library">, "category"> & {
   /** Which mixer bus it lands on when added. */
   category: SoundCategory;
-  title: string;
-  author: string;
-  source: string;
-  source_page: string;
-  license: string;
-  license_url: string | null;
-  /** Ready-to-display credit line; null when the licence requires none. */
-  attribution: string | null;
-  storage_path: string;
-  file_url: string;
-  duration_seconds: number | null;
-  /** Theme labels, so encounter and location triggers work without setup. */
-  tags: string[];
-  /** True only when the source says so — never inferred from length. */
-  is_loopable: boolean;
-  gain_trim: number;
-  sort_order: number;
-  created_at: string;
-  updated_at: string;
-}
+};

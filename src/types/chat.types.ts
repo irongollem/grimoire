@@ -1,10 +1,11 @@
 import type { Coins } from "../lib/currency/currency.ts";
 import type { AiProvenance } from "../ai/provenance.ts";
 import type { ItemQuality } from "./inventory.types.ts";
+import type { Tables, TablesInsert } from "./database.generated.ts";
 
 export type MessageType = "chat" | "roll" | "system" | "item_drop" | "currency_drop" | "vendor_offer" | "player_offer" | "loot_chest" | "dm_roll";
 
-export interface RollMetadata {
+export type RollMetadata = {
   label: string;
   total: number;
   breakdown: { val: number; dropped: boolean }[];
@@ -16,66 +17,66 @@ export interface RollMetadata {
   isDamage?: boolean;
   /** Set when the roll was made for a character its roller is minding (#1059). */
   for_party_member_id?: string;
-}
+};
 
 /**
  * Carried by a line sent for a character someone else owns, while it is handed
  * to the sender for the session (#1059). The owner's "while you were away"
  * summary reads messages by this key.
  */
-export interface SpeakerMetadata {
+export type SpeakerMetadata = {
   for_party_member_id: string;
-}
+};
 
 /**
  * A line an NPC says (#1270): drawn as that NPC's speech bubble. The portrait's URL is stored so a player sees the face
  * the DM put in the chat without reading an NPC record RLS may hide (`lib/chat/npcSpeech.ts`). `ai` and its
  * provenance are set when the Familiar wrote the line.
  */
-export interface NpcSpeechMetadata {
+export type NpcSpeechMetadata = {
   for_npc_id: string;
   speaker_portrait_url?: string;
   speaker_portrait_focal?: { x: number; y: number };
   ai?: true;
   ai_provenance?: AiProvenance;
-}
+};
 
 /** Whom a chat line addresses with an "@" (#1021 row 26; `lib/chat/chatMentions.ts`). Rides beside any other metadata of the line. */
-export interface MentionsMetadata {
+export type MentionsMetadata = {
   mentions: StoredMention[];
-}
+};
 
-export interface ItemDropClaim {
+export type ItemDropClaim = {
   user_id: string;
   name: string;
   party_member_id: string | null;
   qty: number;
   at: string; // ISO timestamp
-}
+};
 
 export type LootRollChoice = "need" | "greed" | "pass";
 
 /** One character's pick in a Need or Greed roll. `roll` is null for a pass. */
-export interface LootRollEntry {
+export type LootRollEntry = {
   party_member_id: string;
   user_id: string;
   name: string;
   choice: LootRollChoice;
   roll: number | null;
   at: string; // ISO timestamp
-}
+};
 
 /**
  * The Need or Greed window on a drop. Stamped by a BEFORE INSERT trigger when the
  * campaign rule is on; the client never writes it.
  */
-export interface LootRoll {
+export type LootRoll = {
   seconds: number;
   closes_at: string; // ISO, server-stamped
   entries: LootRollEntry[];
   resolved_at: string | null;
   outcome: "won" | "unclaimed" | null; // null while open
-}
+};
 
 /** How the DM chose to hand a drop out while Need or Greed is on. */
 export type LootRollMode = "roll" | "free" | "give";
@@ -86,7 +87,7 @@ export type LootDropChoice =
   | { mode: "free" }
   | { mode: "give"; partyMemberId: string };
 
-export interface ItemDropMetadata {
+export type ItemDropMetadata = {
   item_id: string | null;
   /**
    * The shared-library half of the reference (#815/#819). `claim_item_drop`
@@ -125,9 +126,9 @@ export interface ItemDropMetadata {
   thrown?: boolean;
   /** The DM's choice when the drop was made; absent on drops from before 20261117234419. */
   roll_mode?: LootRollMode;
-}
+};
 
-export interface CurrencyDropMetadata {
+export type CurrencyDropMetadata = {
   label: string | null;
   coins: Coins;
   claimed_by_user_id: string | null;
@@ -135,9 +136,9 @@ export interface CurrencyDropMetadata {
   claimed_party_member_id: string | null;
   /** Set when the coin was dropped for a character its sender is minding (#1059). */
   for_party_member_id?: string;
-}
+};
 
-export interface VendorOfferMetadata {
+export type VendorOfferMetadata = {
   description: string;          // what is being sold / flavor text
   item_name: string | null;     // if set, added to buyer's inventory on payment
   item_id: string | null;       // optional vault item link
@@ -145,9 +146,9 @@ export interface VendorOfferMetadata {
   paid_by_user_id: string | null;
   paid_by_name: string | null;
   paid_party_member_id: string | null;
-}
+};
 
-export interface PlayerOfferMetadata {
+export type PlayerOfferMetadata = {
   item_name: string;
   item_id: string | null;
   inventory_item_id: string;        // party_inventory row being sold
@@ -157,19 +158,19 @@ export interface PlayerOfferMetadata {
   sold_to_user_id: string | null;
   sold_to_name: string | null;
   sold_to_party_member_id: string | null; // null when sold to DM
-}
+};
 
-export interface FlavorMetadata {
+export type FlavorMetadata = {
   skill_label: string;
   for_party_member_id?: string;
-}
+};
 
 export type EntityLinkType = 'note' | 'quest' | 'npc' | 'location' | 'calendar_event';
 
-export interface EntityLinkMetadata {
+export type EntityLinkMetadata = {
   entity_type: EntityLinkType;
   entity_id: string;
-}
+};
 
 // ── Loot chest (issue #121, part B) ──────────────────────────────────────────
 //
@@ -184,7 +185,7 @@ export interface EntityLinkMetadata {
 
 export type LootChestAtomType = "item" | "currency";
 
-export interface LootChestAtom {
+export type LootChestAtom = {
   /** Stable client uuid — primary key when racing to claim. */
   atom_id: string;
   /** Missing in legacy chests — treat as "item". */
@@ -203,16 +204,16 @@ export interface LootChestAtom {
   // ── Currency fields (type === "currency") ──────────────────────────────────
   currency_label?: string | null;
   coins?: Coins;
-}
+};
 
-export interface LootChestClaim {
+export type LootChestClaim = {
   atom_id: string;
   claimed_by_user_id: string;
   claimed_by_name: string;
   claimed_at: string;  // ISO timestamp
-}
+};
 
-export interface LootChestMetadata {
+export type LootChestMetadata = {
   /** Snapshot of the source loot table (id may be null if the table was deleted). */
   loot_table_id: string | null;
   loot_table_name: string;
@@ -226,33 +227,41 @@ export interface LootChestMetadata {
   /** Cap on how many atoms can be claimed from this chest. Rolled at drop time
    *  from the DM's dice expression (default 1). */
   claims_total: number;
-}
+};
 
-export interface CampaignMessage {
-  id: string;
-  campaign_id: string;
-  user_id: string;
-  recipient_user_id: string | null;  // null = group, non-null = private whisper
-  sender_name: string | null;
-  message: string;
-  type: MessageType;
-  metadata: RollMetadata | ItemDropMetadata | CurrencyDropMetadata | VendorOfferMetadata | PlayerOfferMetadata | FlavorMetadata | SpeakerMetadata | NpcSpeechMetadata | MentionsMetadata | LootChestMetadata | EntityLinkMetadata | null;
+export type MessageMetadata =
+  | RollMetadata
+  | ItemDropMetadata
+  | CurrencyDropMetadata
+  | VendorOfferMetadata
+  | PlayerOfferMetadata
+  | FlavorMetadata
+  | SpeakerMetadata
+  | NpcSpeechMetadata
+  | MentionsMetadata
+  | LootChestMetadata
+  | EntityLinkMetadata;
+
+/**
+ * A `campaign_messages` row. `recipient_user_id` is null for the group, non-null for a private whisper.
+ * `server_rolled` is true for a roll the server made (#1204): only a service-role insert can set it, so it tells a
+ * roll Grimoire threw from one a member typed or rolled on a device.
+ */
+export type CampaignMessage = Omit<Tables<"campaign_messages">, "type" | "metadata" | "created_at"> & {
+  /** The column is nullable but defaults to `now()` and nothing writes null, so a message always has its time. */
   created_at: string;
-  /**
-   * True for a roll the server made (#1204): only a service-role insert can set it,
-   * so it tells a roll Grimoire threw from one a member typed or rolled on a device.
-   */
-  server_rolled: boolean;
-}
+  type: MessageType;
+  metadata: MessageMetadata | null;
+};
 
 export type CampaignMessageInsert = Pick<
-  CampaignMessage,
-  "campaign_id" | "user_id" | "recipient_user_id" | "sender_name" | "message" | "type" | "metadata"
->;
+  TablesInsert<"campaign_messages">,
+  "campaign_id" | "user_id" | "recipient_user_id" | "sender_name" | "message"
+> & Pick<CampaignMessage, "type" | "metadata">;
 
 /** A mention as it is stored on the message. */
-export interface StoredMention {
+export type StoredMention = {
   kind: "member" | "dm" | "party";
   party_member_id: string | null;
   name: string;
-}
+};

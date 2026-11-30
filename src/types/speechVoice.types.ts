@@ -1,6 +1,8 @@
 // The voice registry (#1272): the slots the AI table speaks characters in, and the voice studio's contract.
 // The table is `speech_voices` (migration 20261124200320); the studio is the `voice-studio` edge function.
 
+import type { Tables } from "./database.generated.ts";
+
 export type SpeechService = "elevenlabs" | "inworld";
 export type VoiceSex = "woman" | "man";
 export type VoiceAge = "child" | "young" | "adult" | "old";
@@ -15,31 +17,18 @@ export type VoiceOrigin = "stock" | "designed" | "library" | "imported";
  */
 export type VoiceBinding = "narrator-man-elevenlabs" | "narrator-man-inworld" | "narrator-woman-inworld" | "narrator-woman-elevenlabs" | "familiar";
 
-export interface SpeechVoice {
-  id: string;
-  name: string;
-  /** Who this voice fits, in words: what casting matches a character's record against. */
-  description: string;
-  design_prompt: string | null;
-  preview_text: string | null;
+export type SpeechVoice = Omit<
+  Tables<"speech_voices">,
+  "sex" | "age" | "kind" | "origin" | "service" | "binding"
+> & {
   sex: VoiceSex | null;
   age: VoiceAge | null;
   kind: VoiceKind;
   origin: VoiceOrigin;
-  /** Null together with `voice_id` while the slot is only planned. */
   service: SpeechService | null;
-  voice_id: string | null;
-  /** For a Voice Library voice: its id in the library, which the account's copy need not share. */
-  library_voice_id: string | null;
-  sample_key: string | null;
-  /** Null for a character's voice. */
   binding: VoiceBinding | null;
-  active: boolean;
-  created_at: string;
-  updated_at: string;
-}
+};
 
-/** The fields of a slot the admin writes. */
 export type SpeechVoiceFields = Pick<SpeechVoice, "name" | "description" | "design_prompt" | "preview_text" | "sex" | "age" | "kind">;
 
 export const VOICE_SEX_OPTIONS: ReadonlyArray<{ value: VoiceSex; label: string }> = [

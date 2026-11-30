@@ -210,10 +210,10 @@ export function usePlayerCraftingRecipes() {
       if (cid === null) throw new Error("usePlayerCraftingRecipes fetched without a campaign");
       const { data, error } = await supabase.rpc("get_player_recipes", {
         p_campaign_id: cid,
-        p_play_as_member_id: playAs,
-      });
+        p_play_as_member_id: playAs ?? undefined,
+      }).overrideTypes<CraftingRecipe[], { merge: false }>();
       if (error) throw error;
-      return (data ?? []) as CraftingRecipe[];
+      return data ?? [];
     },
     enabled: () => !!campaignId.value,
   });

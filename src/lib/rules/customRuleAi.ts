@@ -1,3 +1,4 @@
+import type { Json } from "@/types/database.generated";
 import {
   RULE_CATEGORIES,
   type DmButton,
@@ -25,10 +26,10 @@ export interface CustomRuleDraft {
   tracker: TrackerDef | null;
 }
 
-export interface RuleContentDoc {
+export type RuleContentDoc = {
   type: "doc";
-  content: Array<Record<string, unknown>>;
-}
+  content: Array<Record<string, Json | undefined>>;
+};
 
 const EFFECT_TYPES = ["speed", "disadvantage_checks", "disadvantage_saves", "exhaustion", "note", "save"] as const;
 const ABILITIES = ["STR", "DEX", "CON", "INT", "WIS", "CHA"] as const;
@@ -180,11 +181,11 @@ export function normalizeTracker(raw: unknown): TrackerDef | null {
   return tracker;
 }
 
-function heading(textValue: string): Record<string, unknown> {
+function heading(textValue: string): Record<string, Json | undefined> {
   return { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: textValue }] };
 }
 
-function paragraphs(body: string): Array<Record<string, unknown>> {
+function paragraphs(body: string): Array<Record<string, Json | undefined>> {
   return body
     .split(/\n\n+/)
     .map((p) => p.trim())
@@ -193,7 +194,7 @@ function paragraphs(body: string): Array<Record<string, unknown>> {
 }
 
 function buildContent(summary: string, trigger: string, effect: string, exceptions: string): RuleContentDoc {
-  const content: Array<Record<string, unknown>> = [];
+  const content: Array<Record<string, Json | undefined>> = [];
   if (summary) content.push(...paragraphs(summary));
   const sections: Array<[string, string]> = [
     ["When it applies", trigger],

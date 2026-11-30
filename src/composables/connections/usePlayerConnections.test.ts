@@ -50,7 +50,7 @@ describe("usePlayerConnections", () => {
   // nobody-in-particular for a real player (null).
   function knownTo(memberId: string | null) {
     fake.onRpc("get_player_connections", (args) =>
-      args.p_play_as_member_id === memberId && args.p_campaign_id === "c1" ? [row({})] : [],
+      (args.p_play_as_member_id ?? null) === memberId && args.p_campaign_id === "c1" ? [row({})] : [],
     );
   }
 

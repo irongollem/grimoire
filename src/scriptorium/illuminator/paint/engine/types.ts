@@ -19,16 +19,16 @@ export type DynamicControl = "off" | "pressure" | "tilt" | "rotation" | "directi
  * A value that varies per dab: random jitter (0 to 1) on top of a control. `minimum` (0 to 1) is the floor the
  * control can bring it down to, so it means nothing when `control` is "off".
  */
-export interface Varied {
+export type Varied = {
   jitter: number;
   control: DynamicControl;
   minimum: number;
-}
+};
 
 /** A round tip computed from its hardness (0 soft to 1 hard), or an image tip from the asset store. */
 export type TipSource = { kind: "round"; hardness: number } | { kind: "image"; id: string };
 
-export interface TipSettings {
+export type TipSettings = {
   source: TipSource;
   /** Diameter in canvas pixels at full pressure. */
   size: number;
@@ -42,16 +42,16 @@ export interface TipSettings {
   flipY: boolean;
   /** Turn the tip with the stroke's heading (a flat brush keeps its edge across the stroke). */
   followDirection: boolean;
-}
+};
 
-export interface ShapeDynamics {
+export type ShapeDynamics = {
   size: Varied;
   /** `minimum` is unused for angle; jitter 1 is a full turn. */
   angle: Varied;
   roundness: Varied;
-}
+};
 
-export interface Scatter {
+export type Scatter = {
   /** How far a dab may land off the path, as a fraction of its size. */
   amount: number;
   /** Off the path in both directions, not only across it. */
@@ -59,9 +59,9 @@ export interface Scatter {
   /** Dabs per spacing step (1 or more). */
   count: number;
   countJitter: number;
-}
+};
 
-export interface Grain {
+export type Grain = {
   /**
    * The grain this brush brings. With mode "paper" on a picture painted on a paper, the paper's own grain is
    * used instead, so every brush catches the tooth of the sheet it is on; `id` is the fallback.
@@ -73,9 +73,9 @@ export interface Grain {
   depth: number;
   /** "paper" stays put in the canvas; "moving" travels with each dab. */
   mode: "paper" | "moving";
-}
+};
 
-export interface Transfer {
+export type Transfer = {
   /** Paint per dab (0 to 1). Dabs build up within a stroke. The options bar's Flow replaces it. */
   flow: number;
   /** The most a single stroke can lay down (0 to 1), however many dabs overlap. The options bar's Opacity replaces it. */
@@ -84,31 +84,31 @@ export interface Transfer {
   flowDynamics: Varied;
   /** How the opacity cap varies per dab, as a multiplier of `opacity`. */
   opacityDynamics: Varied;
-}
+};
 
 /** Picks up the paint underneath and drags it. Smudge always mixes; a brush mixes only when this is set. */
-export interface WetMix {
+export type WetMix = {
   /** How much water thins what the brush lays down (0 to 1). */
   dilution: number;
   /** How much of its own colour the brush carries at the start of a stroke (0 to 1). */
   charge: number;
   /** How strongly the paint underneath is picked up and carried (0 to 1). */
   pull: number;
-}
+};
 
-export interface ColourDynamics {
+export type ColourDynamics = {
   /** Jitter ranges, 0 to 1 each. */
   hue: number;
   saturation: number;
   value: number;
-}
+};
 
 /** How a stroke mixes with what is already on its layer. "behind" paints only where the layer is empty; "clear" removes. */
 export type BrushBlend = "normal" | "multiply" | "screen" | "overlay" | "soft-light" | "colour" | "behind" | "clear";
 
 export type BrushGroup = "basic" | "watercolour" | "bristle" | "dry" | "ink" | "texture" | "yours";
 
-export interface BrushPreset {
+export type BrushPreset = {
   v: 1;
   id: string;
   name: string;
@@ -128,10 +128,10 @@ export interface BrushPreset {
   blend: BrushBlend;
   /** Pixels over which "fade" runs from full to its minimum. */
   fadeLength: number;
-}
+};
 
 /** One pointer sample, in canvas pixels. Tilt in degrees (-90 to 90), twist in degrees (0 to 359). */
-export interface PenSample {
+export type PenSample = {
   x: number;
   y: number;
   pressure: number;
@@ -140,39 +140,39 @@ export interface PenSample {
   twist: number;
   time: number;
   pointer: "pen" | "mouse" | "touch";
-}
+};
 
 /** The pressure curve: a cubic from (0,0) to (1,1) through two control points. Kept per device, not per brush. */
-export interface PressureCurve {
+export type PressureCurve = {
   c1: { x: number; y: number };
   c2: { x: number; y: number };
-}
+};
 
-export interface Rgb {
+export type Rgb = {
   r: number;
   g: number;
   b: number;
-}
+};
 
 /** A tip's coverage, 0 to 255 per pixel, row by row. */
-export interface TipImage {
+export type TipImage = {
   width: number;
   height: number;
   alpha: Uint8Array;
-}
+};
 
 /** A grain's height, 0 (hollow) to 255 (peak), row by row. Tiles seamlessly. */
-export interface GrainImage {
+export type GrainImage = {
   width: number;
   height: number;
   value: Uint8Array;
-}
+};
 
 /** Where the engine finds image tips and grains by id. */
-export interface PaintAssets {
+export type PaintAssets = {
   tip(id: string): TipImage | undefined;
   grain(id: string): GrainImage | undefined;
-}
+};
 
 export type { Paper } from "@/scriptorium/papers/papers";
 

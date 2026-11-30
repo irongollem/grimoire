@@ -22,8 +22,9 @@ const ART_TABLES = ["library_monster_art", "library_monster_art_canonical"];
 
 function makeBuilder(table: string) {
   if (ART_TABLES.includes(table)) {
-    // The own-override read adds `.eq("user_id", ...)` after the `.in`.
-    const result = () => Promise.resolve({ data: mocks.artRows[table] ?? [], error: null });
+    // The own-override read adds `.eq("user_id", ...)` after the `.in`, and every read ends in `.overrideTypes()`
+    // (type-level only, so it answers with the same result).
+    const result = () => Object.assign(Promise.resolve({ data: mocks.artRows[table] ?? [], error: null }), { overrideTypes: result });
     return { select: () => ({ in: () => Object.assign(result(), { eq: result }) }) };
   }
   const filters: Record<string, string> = {};

@@ -6,192 +6,100 @@ import type { CurrencyConfig } from "@/lib/currency/currency";
 
 import type { TableShows } from "@/types/bookNook.types";
 import type { ExploreParty } from "./exploreParty.types.ts";
+import type { Tables, TablesInsert, TablesUpdate } from "./database.generated.ts";
 
 /** Re-exported: the shape lives in its own file so the server can read it without this module's imports. */
 export type { ExploreParty };
 
-export interface Campaign {
-  id: string;
-  user_id: string;
-  name: string;
-  /** The game system this campaign plays (#934); never empty. Its 5e edition, if it has one, comes from `gameSystemEdition`. */
-  game_system: GameSystemKey;
-  /** When true, characters built for a compatible system may be seated in this campaign (5e systems only). */
-  allows_mixed_rulesets: boolean;
-  /** The world the DM named; null = none named. */
-  setting: string | null;
-  current_year: number;
-  current_month: number;
-  current_day: number;
-  /** references CalendarAdapter.id; 'custom' uses custom_calendar. null = none chosen, read as the blank calendar. */
-  calendar_id: string | null;
-  /** When calendar_id === 'custom', this holds the per-campaign calendar definition used to build a runtime adapter. */
-  custom_calendar: SettingCalendarDef | null;
-  theme: string; // references GrimoireTheme.id, defaults to 'vellum' (DEFAULT_THEME_ID)
-  health_visibility: "strategic" | "immersive" | "unknown";
-  immersive_rolls: boolean;
-  /** What the map keeps of what the party has seen: "remembered" greys it out, "strict" hides it again. */
-  map_memory: "remembered" | "strict";
-  /** "shared": the party sees through each other's eyes; "own": each player sees only their own character. */
-  player_sight: "shared" | "own";
-  /** How hard the AI table's narrator tells violence and horror. The sexual-content rules have no setting. */
-  table_violence: "gentle" | "standard" | "grim";
-  /** When false, hide the VTT token layer from players entirely. The DM
-   *  still sees their own view normally. Useful for in-person sessions
-   *  where the VTT is used for map + fog only. */
-  battle_map_show_tokens: boolean;
-  excluded_monster_ids: string[];
-  disabled_class_names: string[];
-  disabled_species_ids: string[];
-  // Active image provider selection (text is picked by the platform)
-  image_provider: string | null;
-  allow_chronicle_promotion: boolean;
-  /** Tri-state EU AI Act consent (context/compliance/ai-act.md §4): true =
-   *  owner opted in, false = owner explicitly declined, null = not chosen
-   *  yet. New campaigns start null; only the owner may choose. */
-  ai_enabled: boolean | null;
-  group_portrait_url: string | null;
-  spotify_client_id: string | null;
-  ical_token: string; // UUID; used as the shared secret for the iCal subscription URL
-  current_location_id: string | null;
-  /** The terrain between places with no road, which a journey across a map goes over (#1222; `rules/travelSpeed.ts`). */
-  open_land_terrain: string;
-  /**
-   * The quest the campaign's story opens with (#1021): the AI table's first sitting begins at its entry beat. Not a
-   * foreign key, so it can name a quest that was since deleted; readers treat one they cannot find as none.
-   */
-  opening_quest_id: string | null;
-  /**
-   * The level the party has reached by milestone (#1021 row 27); null until the DM sets a starting level or a
-   * milestone is reached. In a campaign that levels by milestone, a character below it may level up.
-   */
-  party_level: number | null;
-  /** What the Table screen shows while no fight runs: the map, or the picture of a place's nook (#1142). */
-  table_shows: TableShows;
-  /** Where each character stands on a site's grid while the party explores it (#1125 decision 9). Null until a site is explored. */
-  explore_party: ExploreParty | null;
-  /** The weather's climate wherever no Atlas place names one (#1086). */
-  climate: Climate;
-  /** The DM's overrides of the generated weather, for every climate source (#1086). */
-  weather_pins: WeatherPin[];
-  /** The denominations this campaign counts money in (#934). */
-  currency: CurrencyConfig;
-  is_archived: boolean;
-  /** True on the one campaign new users can load as the demo (#912). Set only by `publish_demo_version`. */
-  demo_template: boolean;
-  /** On the demo template: the published version stamp. Null everywhere else. */
-  demo_version: string | null;
-  /** On a user's copy of the demo: the template version it was copied from. Non-null marks a demo campaign. */
-  demo_source: string | null;
-  created_at: string;
-  updated_at: string;
-}
+/**
+ * A `campaigns` row. What the columns mean beyond their type:
+ * - `game_system` is the game system this campaign plays (#934); never empty. Its 5e edition, if it has one, comes
+ *   from `gameSystemEdition`.
+ * - `allows_mixed_rulesets`: when true, characters built for a compatible system may be seated here (5e only).
+ * - `setting` is the world the DM named; null = none named.
+ * - `calendar_id` references CalendarAdapter.id; 'custom' uses `custom_calendar`. null = none chosen, read as the
+ *   blank calendar. When `calendar_id === 'custom'`, `custom_calendar` holds the per-campaign calendar definition
+ *   used to build a runtime adapter.
+ * - `theme` references GrimoireTheme.id, defaulting to 'vellum' (DEFAULT_THEME_ID).
+ * - `map_memory`: what the map keeps of what the party has seen: "remembered" greys it out, "strict" hides it again.
+ * - `player_sight`: "shared" lets the party see through each other's eyes; "own" shows each player only their own
+ *   character.
+ * - `table_violence`: how hard the AI table's narrator tells violence and horror. The sexual-content rules have no
+ *   setting.
+ * - `battle_map_show_tokens`: when false, the VTT token layer is hidden from players entirely (the DM still sees
+ *   their own view). Useful for in-person sessions where the VTT is used for map + fog only.
+ * - `image_provider` is the active image provider selection (text is picked by the platform).
+ * - `ai_enabled` is the tri-state EU AI Act consent (context/compliance/ai-act.md section 4): true = owner opted
+ *   in, false = owner explicitly declined, null = not chosen yet. New campaigns start null; only the owner may
+ *   choose.
+ * - `ical_token` is a UUID used as the shared secret for the iCal subscription URL.
+ * - `open_land_terrain` is the terrain between places with no road, which a journey across a map goes over (#1222;
+ *   `rules/travelSpeed.ts`).
+ * - `opening_quest_id` is the quest the campaign's story opens with (#1021): the AI table's first sitting begins
+ *   at its entry beat. Not a foreign key, so it can name a quest that was since deleted; readers treat one they
+ *   cannot find as none.
+ * - `party_level` is the level the party has reached by milestone (#1021 row 27); null until the DM sets a
+ *   starting level or a milestone is reached. In a campaign that levels by milestone, a character below it may
+ *   level up.
+ * - `table_shows` is what the Table screen shows while no fight runs: the map, or the picture of a place's nook
+ *   (#1142).
+ * - `explore_party` is where each character stands on a site's grid while the party explores it (#1125 decision 9).
+ *   Null until a site is explored.
+ * - `climate` is the weather's climate wherever no Atlas place names one (#1086); `weather_pins` the DM's
+ *   overrides of the generated weather, for every climate source.
+ * - `currency` is the denominations this campaign counts money in (#934).
+ * - `demo_template` is true on the one campaign new users can load as the demo (#912); set only by
+ *   `publish_demo_version`. `demo_version` is the published version stamp on the template, null everywhere else.
+ *   `demo_source` on a user's copy of the demo is the template version it was copied from; non-null marks a demo
+ *   campaign.
+ */
+export type Campaign = Omit<Tables<"campaigns">, CampaignNarrowedKey> & CampaignNarrowed;
 
-type PortraitFields = "group_portrait_url";
-type ProviderFields = "image_provider";
+type CampaignNarrowed = {
+  game_system: GameSystemKey;
+  custom_calendar: SettingCalendarDef | null;
+  health_visibility: "strategic" | "immersive" | "unknown";
+  map_memory: "remembered" | "strict";
+  player_sight: "shared" | "own";
+  table_violence: "gentle" | "standard" | "grim";
+  table_shows: TableShows;
+  explore_party: ExploreParty | null;
+  climate: Climate;
+  weather_pins: WeatherPin[];
+  currency: CurrencyConfig;
+};
+type CampaignNarrowedKey = keyof CampaignNarrowed;
 
 export type CampaignInsert = Omit<
-  Campaign,
+  TablesInsert<"campaigns">,
   | "id"
   | "user_id"
   | "created_at"
   | "updated_at"
-  | "excluded_monster_ids"
-  | "disabled_class_names"
-  | "disabled_species_ids"
-  | "health_visibility"
-  | "immersive_rolls"
-  | "map_memory"
-  | "player_sight"
-  | "table_violence"
-  | "game_system"
-  | "allows_mixed_rulesets"
-  | ProviderFields
-  | "allow_chronicle_promotion"
   | "ical_token"
-  | PortraitFields
-  | "current_month"
-  | "current_day"
-  | "current_location_id"
-  | "open_land_terrain"
+  | "group_portrait_url"
   | "opening_quest_id"
   | "party_level"
-  | "table_shows"
-  | "explore_party"
-  | "climate"
-  | "weather_pins"
-  | "custom_calendar"
-  | "ai_enabled"
-  | "currency"
   // Written only by the demo RPCs; a trigger discards client writes to them.
   | "demo_template"
   | "demo_version"
   | "demo_source"
-> & {
-  excluded_monster_ids?: string[];
-  disabled_class_names?: string[];
-  disabled_species_ids?: string[];
-  health_visibility?: Campaign["health_visibility"];
-  immersive_rolls?: boolean;
-  map_memory?: Campaign["map_memory"];
-  player_sight?: Campaign["player_sight"];
-  table_violence?: Campaign["table_violence"];
-  game_system?: GameSystemKey;
-  allows_mixed_rulesets?: boolean;
-  image_provider?: string | null;
-  allow_chronicle_promotion?: boolean;
-  /** Omitted on create so new campaigns start unchosen (null) — see the
-   *  column comment on `campaigns.ai_enabled`. */
-  ai_enabled?: boolean | null;
-  current_month?: number;
-  current_day?: number;
-  current_location_id?: string | null;
-  open_land_terrain?: string;
-  table_shows?: TableShows;
-  explore_party?: ExploreParty | null;
-  climate?: Climate;
-  weather_pins?: WeatherPin[];
-  custom_calendar?: SettingCalendarDef | null;
-  currency?: CurrencyConfig;
-};
-export type CampaignUpdate = Partial<CampaignInsert> & {
-  opening_quest_id?: string | null;
-  party_level?: number | null;
-  ical_token?: string;
-  spotify_client_id?: string | null;
-  is_archived?: boolean;
-  group_portrait_url?: string | null;
-};
+  | "demo_offered"
+  | CampaignNarrowedKey
+> &
+  Partial<CampaignNarrowed>;
+export type CampaignUpdate = Partial<CampaignInsert> &
+  Pick<TablesUpdate<"campaigns">, "opening_quest_id" | "party_level" | "ical_token" | "group_portrait_url">;
 
 export type CampaignRole = "dm" | "player";
 
-export interface CampaignMember {
-  id: string;
-  campaign_id: string;
-  user_id: string;
-  role: CampaignRole;
-  party_member_id: string | null;
-  display_name: string | null;
-  joined_at: string;
-  updated_at: string;
-}
+export type CampaignMember = Omit<Tables<"campaign_members">, "role"> & { role: CampaignRole };
 
 export type CampaignMemberUpdate = Partial<
   Pick<CampaignMember, "display_name" | "party_member_id">
 >;
 
-export interface CampaignInvite {
-  id: string;
-  campaign_id: string;
-  token: string;
-  role: CampaignRole;
-  created_by: string;
-  label: string | null;
-  expires_at: string | null;
-  max_uses: number | null;
-  use_count: number;
-  created_at: string;
-}
+export type CampaignInvite = Omit<Tables<"campaign_invites">, "role"> & { role: CampaignRole };
 
 export type CampaignInviteInsert = Pick<CampaignInvite, "campaign_id"> &
   Partial<Pick<CampaignInvite, "role" | "label" | "expires_at" | "max_uses">>;

@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient, type UseMutationReturnType } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
+import { fromDynamicTable } from "@/lib/supabaseDynamic";
 import { chunkArray } from "@/lib/utils";
 import { JOIN_TABLES_REQUIRING_CAMPAIGN, type CopyJoinTable } from "@/lib/campaign/copyToCampaign";
 
@@ -182,9 +183,12 @@ async function moveKinLinks(ownerIds: readonly string[], campaignId: string | nu
     const { error } = await supabase.from("kin_links").delete().in("id", [...chunk]).select("id");
     if (error) throw error;
   }
-  for (const chunk of chunkArray(keep, CHUNK_SIZE)) {
-    const { error } = await supabase.from("kin_links").update({ campaign_id: campaignId }).in("id", [...chunk]).select("id");
-    if (error) throw error;
+  // `keep` is only filled for a campaign (see above); a link holds one, so there is nothing to re-stamp without it.
+  if (campaignId !== null) {
+    for (const chunk of chunkArray(keep, CHUNK_SIZE)) {
+      const { error } = await supabase.from("kin_links").update({ campaign_id: campaignId }).in("id", [...chunk]).select("id");
+      if (error) throw error;
+    }
   }
   return drop.length;
 }
@@ -211,7 +215,7 @@ async function moveWorldLinks(table: BulkScopeTable, ownerIds: readonly string[]
   const endColumns = LINK_END_COLUMNS[table];
   if (!endColumns) return 0;
   const moved = new Set(ownerIds);
-  type Found = { id: string; from: string; to: string; fromKind: EndKind; toKind: EndKind };
+  type Found = { id: string; from: string | null; to: string | null; fromKind: EndKind; toKind: EndKind };
   const links = new Map<string, Found>();
   for (const column of endColumns) {
     for (const chunk of chunkArray(ownerIds, CHUNK_SIZE)) {
@@ -229,7 +233,7 @@ async function moveWorldLinks(table: BulkScopeTable, ownerIds: readonly string[]
   const staying = new Map<EndKind, Set<string>>();
   for (const link of links.values()) {
     for (const [kind, id] of [[link.fromKind, link.from], [link.toKind, link.to]] as const) {
-      if (moved.has(id)) continue;
+      if (id === null || moved.has(id)) continue;
       staying.set(kind, (staying.get(kind) ?? new Set<string>()).add(id));
     }
   }
@@ -241,7 +245,9 @@ async function moveWorldLinks(table: BulkScopeTable, ownerIds: readonly string[]
       for (const row of data) endCampaign.set(row.id, row.campaign_id);
     }
   }
-  const canLiveInTarget = (id: string): boolean => {
+  const canLiveInTarget = (id: string | null): boolean => {
+    // An end the row does not name is not known to fit.
+    if (id === null) return false;
     if (moved.has(id)) return true;
     // An end that cannot be read is not known to be general: the link goes rather than span two campaigns.
     if (!endCampaign.has(id)) return false;
@@ -259,9 +265,11 @@ async function moveWorldLinks(table: BulkScopeTable, ownerIds: readonly string[]
     const { error } = await supabase.from("world_links").delete().in("id", [...chunk]).select("id");
     if (error) throw error;
   }
-  for (const chunk of chunkArray(keep, CHUNK_SIZE)) {
-    const { error } = await supabase.from("world_links").update({ campaign_id: campaignId }).in("id", [...chunk]).select("id");
-    if (error) throw error;
+  if (campaignId !== null) {
+    for (const chunk of chunkArray(keep, CHUNK_SIZE)) {
+      const { error } = await supabase.from("world_links").update({ campaign_id: campaignId }).in("id", [...chunk]).select("id");
+      if (error) throw error;
+    }
   }
   return drop.length;
 }
@@ -279,9 +287,10 @@ async function moveChildRows(
   const familyLinksRemoved = table === "npcs" ? await moveKinLinks(ownerIds, campaignId) : 0;
   const worldLinksRemoved = await moveWorldLinks(table, ownerIds, campaignId);
   for (const child of CHILD_TABLES[table] ?? []) {
+    // These rows carry a NOT NULL `campaign_id`, which is why `bulkScopeAllowsGeneral` never offers the general scope.
+    if (campaignId === null) throw new Error(`Rows of ${child.table} belong to one campaign; they cannot move to the general scope.`);
     for (const chunk of chunkArray(ownerIds, CHUNK_SIZE)) {
-      const { error } = await supabase
-        .from(child.table)
+      const { error } = await fromDynamicTable(child.table)
         .update({ campaign_id: campaignId })
         .in(child.ownerColumn, [...chunk])
         .select("id");

@@ -1,10 +1,10 @@
 import { supabase, getCurrentUser } from "@/lib/supabase";
 import { planCanonicalArtWrite } from "@/lib/library/canonicalArt";
 
-export interface FocalPoint {
+export type FocalPoint = {
   x: number;
   y: number;
-}
+};
 
 /** The art fields an edit may carry. Spells never send cutout_url. */
 export type CanonicalArtField = "image_url" | "cutout_url" | "portrait_focal_point";

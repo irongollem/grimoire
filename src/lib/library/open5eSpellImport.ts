@@ -1,3 +1,4 @@
+import type { Json } from "@/types/database.generated";
 import type { SpellInsert, SpellSchool, HigherLevelDamage } from "@/types/spell.types";
 import { SPELL_SCHOOLS, SPELL_CLASSES } from "@/types/spell.types";
 import { ARTIFICER_SPELL_DELTA } from "@/data/artificerSpellDelta";
@@ -75,7 +76,7 @@ export interface ImportedLibrarySpell extends SpellInsert {
   source_record_key: string;
   source_revision: string;
   source_license: string | null;
-  provenance: Record<string, unknown>;
+  provenance: Record<string, Json | undefined>;
   casting_options: Open5eCastingOption[];
   mechanics_reviewed: boolean;
   effect_schema_version: number;

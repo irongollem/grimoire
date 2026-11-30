@@ -329,9 +329,9 @@ function invalidateLibrary(queryClient: ReturnType<typeof useQueryClient>) {
 async function fetchAvailablePlayerBooks(): Promise<AvailableLibrarySource[]> {
   // Both editions: a table-less character picks its edition per character.
   const [species, spells, backgrounds] = await Promise.all([
-    supabase.rpc("get_library_species_sources", { p_ruleset: null }),
-    supabase.rpc("get_library_spell_sources", { p_ruleset: null }),
-    supabase.rpc("get_library_background_sources", { p_ruleset: null }),
+    supabase.rpc("get_library_species_sources"),
+    supabase.rpc("get_library_spell_sources"),
+    supabase.rpc("get_library_background_sources"),
   ]);
   if (species.error) throw species.error;
   if (spells.error) throw spells.error;

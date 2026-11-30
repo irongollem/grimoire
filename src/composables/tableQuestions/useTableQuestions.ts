@@ -8,6 +8,13 @@ import type { TableQuestion, TableQuestionAnswer, TableQuestionInsert } from "@/
 // No refetchInterval anywhere here: both tables ring the campaign doorbell, which
 // invalidates TABLE_QUESTIONS_KEY (CLAUDE.md "Live Data").
 
+/** The active campaign, for an answer's `campaign_id`: the database overwrites it with the question's, the insert type still asks for one. */
+function requireCampaignId(): string {
+  const campaignId = useCampaignStore().activeCampaignId;
+  if (campaignId === null) throw new Error("table question answers written without a campaign");
+  return campaignId;
+}
+
 function requireUserId(): string {
   const user = getCurrentUser();
   if (!user) throw new Error("table questions written without a signed-in user");
@@ -28,10 +35,11 @@ export function useTableQuestions(opts?: {
   return useQuery({
     queryKey: computed(() => [TABLE_QUESTIONS_KEY, "questions", campaignId.value, rollTableId.value, openOnly.value] as const),
     queryFn: async ({ queryKey: [, , cid, tableId, open] }): Promise<TableQuestion[]> => {
+      if (cid === null) throw new Error("useTableQuestions fetched without a campaign");
       let q = supabase
         .from("table_questions")
         .select("*")
-        .eq("campaign_id", cid!)
+        .eq("campaign_id", cid)
         .order("created_at", { ascending: false })
         .limit(30);
       if (tableId) q = q.eq("roll_table_id", tableId);
@@ -105,9 +113,10 @@ export function useDeleteTableQuestion() {
 }
 
 /**
- * A pick or a vote: one answer per member, changed by choosing again. No
- * campaign_id is sent, the guard trigger fills it from the question (a BEFORE
- * trigger runs ahead of the RLS check, so the insert is not refused for its absence).
+ * A pick or a vote: one answer per member, changed by choosing again. The
+ * campaign_id sent is the active one only because the insert type asks for it: the
+ * guard trigger overwrites it with the question's own (a BEFORE trigger runs ahead
+ * of the RLS check).
  */
 export function useAnswerTableQuestion() {
   return useQuestionMutation(
@@ -115,7 +124,7 @@ export function useAnswerTableQuestion() {
       const { error } = await supabase
         .from("table_question_answers")
         .upsert(
-          { question_id: questionId, user_id: requireUserId(), option_id: optionId, party_member_id: partyMemberId },
+          { question_id: questionId, campaign_id: requireCampaignId(), user_id: requireUserId(), option_id: optionId, party_member_id: partyMemberId },
           { onConflict: "question_id,user_id" },
         );
       if (error) throw error;
@@ -129,7 +138,7 @@ export function useRollTableQuestion() {
     async ({ questionId, partyMemberId }: { questionId: string; partyMemberId: string | null }): Promise<TableQuestionAnswer> => {
       const { data, error } = await supabase
         .from("table_question_answers")
-        .insert({ question_id: questionId, user_id: requireUserId(), party_member_id: partyMemberId })
+        .insert({ question_id: questionId, campaign_id: requireCampaignId(), user_id: requireUserId(), party_member_id: partyMemberId })
         .select()
         .single();
       if (error) throw error;

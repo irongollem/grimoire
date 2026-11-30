@@ -31,7 +31,11 @@ async function fetchForceWhoLinks(campaignId: string): Promise<{ force_id: strin
     .eq("type", "about")
     .order("created_at", { ascending: true });
   if (error) throw error;
-  return data.map((row) => ({ force_id: row.from_id, kind: row.to_kind as WhoKind, id: row.to_id }));
+  // Both ends of a link are always set (`from_id` and `to_id` are generated from the end columns), though the
+  // generated type cannot say so.
+  return data.flatMap((row) =>
+    row.from_id === null || row.to_id === null ? [] : [{ force_id: row.from_id, kind: row.to_kind as WhoKind, id: row.to_id }],
+  );
 }
 
 /** Read side, for a list: the who of any force, by name as it is now. */

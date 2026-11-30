@@ -11,6 +11,7 @@
 
 import type { AiProvenance } from "@/ai/provenance";
 import type { EntryRef } from "@/types/tableQuestion.types";
+import type { Tables, TablesInsert } from "./database.generated.ts";
 
 export const ROLL_TABLE_DICE = ["1d4", "1d6", "1d8", "1d10", "1d12", "1d20", "1d100"] as const;
 export type RollTableDie = (typeof ROLL_TABLE_DICE)[number];
@@ -26,7 +27,7 @@ export const ROLL_TABLE_DIE_MAX: Record<RollTableDie, number> = {
   "1d100": 100,
 };
 
-export interface RollTableEntry {
+export type RollTableEntry = {
   /** Stable client-side uuid for v-for keying + reorder safety. */
   id: string;
   /** Inclusive range start (1..die_max). */
@@ -47,48 +48,39 @@ export interface RollTableEntry {
   /** One or two plain sentences a player reads under the picture when the table is
    *  sent as a question (#1212). Unlike `notes`, players see it. */
   blurb?: string | null;
-}
+};
 
-export interface RollTable {
-  id: string;
-  user_id: string;
-  campaign_id: string | null;
-  name: string;
-  description: string | null;
+/** A roll table, as `roll_tables` holds it. */
+export type RollTable = Omit<Tables<"roll_tables">, "dice" | "entries" | "ai_provenance"> & {
   dice: RollTableDie;
   entries: RollTableEntry[];
-  tags: string[];
-  notes: string | null;
   ai_provenance?: AiProvenance | null;
-  created_at: string;
-  updated_at: string;
-}
+};
 
-export type RollTableInsert = Omit<RollTable, "id" | "user_id" | "created_at" | "updated_at">;
+export type RollTableInsert = Omit<
+  TablesInsert<"roll_tables">,
+  "id" | "user_id" | "created_at" | "updated_at" | "dice" | "entries" | "ai_provenance"
+> & {
+  dice: RollTableDie;
+  entries?: RollTableEntry[];
+  ai_provenance?: AiProvenance | null;
+};
 export type RollTableUpdate = Partial<RollTableInsert>;
 
 /** A library entry (#1060): no `id` and no `encounter_id`, both minted/wired
  *  when a DM copies the table into a campaign. */
-export interface LibraryRollTableEntry {
+export type LibraryRollTableEntry = {
   min: number;
   max: number;
   label: string;
   notes: string | null;
-}
+};
 
-/** A Grimoire-authored roll table (#1060), copied into the DM's own table on use. */
-export interface LibraryRollTable {
-  id: string;
-  name: string;
-  description: string | null;
+/** A Grimoire-authored roll table (#1060), as `library_roll_tables` holds it; copied into the DM's own table on use. */
+export type LibraryRollTable = Omit<Tables<"library_roll_tables">, "dice" | "entries"> & {
   dice: RollTableDie;
   entries: LibraryRollTableEntry[];
-  tags: string[];
-  notes: string | null;
-  source: string;
-  created_at: string;
-  updated_at: string;
-}
+};
 
 // ── Validation ───────────────────────────────────────────────────────────────
 

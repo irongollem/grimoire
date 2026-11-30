@@ -1,9 +1,20 @@
 import { computed, toValue, type MaybeRefOrGetter } from "vue";
 import { useQuery, useQueryClient } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
+import type { Json } from "@/types/database.generated";
 import { sameDoorStates } from "@/lib/battlemap/doors";
 import { NO_DOOR_STATES } from "@/lib/battlemap/occlusion";
 import type { MapLiveDoorState } from "@/types/mapLive.types";
+
+/** `set_map_door` answers with bare jsonb: read it as the door list it documents, and refuse anything else. */
+function isDoorStates(value: Json): value is MapLiveDoorState[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (d) => typeof d === "object" && d !== null && !Array.isArray(d) && typeof d.id === "string" && typeof d.open === "boolean",
+    )
+  );
+}
 
 /**
  * The doors of one place's map the DM opened or shut in play (`map_memory.door_states`, #1134): like the fog they
@@ -25,7 +36,8 @@ export function useMapDoors(campaignId: MaybeRefOrGetter<string | null>, placeId
         .select("door_states")
         .eq("campaign_id", cid)
         .eq("location_id", pid)
-        .maybeSingle();
+        .maybeSingle()
+        .overrideTypes<{ door_states: MapLiveDoorState[] }, { merge: false }>();
       if (error) throw error;
       return data ? data.door_states : [];
     },
@@ -53,6 +65,7 @@ export function useMapDoors(campaignId: MaybeRefOrGetter<string | null>, placeId
       void queryClient.invalidateQueries({ queryKey: cacheKey });
       throw error;
     }
+    if (!isDoorStates(data)) throw new Error("set_map_door returned something other than a door list");
     queryClient.setQueryData<MapLiveDoorState[]>(cacheKey, data);
   }
 

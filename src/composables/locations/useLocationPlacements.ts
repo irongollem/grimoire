@@ -120,9 +120,10 @@ async function fetchEntityPlacements(
     .from("location_placements")
     .select("*, location:locations(id, name, location_type)")
     .eq(columnForEntity(kind, entityId), entityId)
-    .order("created_at", { ascending: true });
+    .order("created_at", { ascending: true })
+    .overrideTypes<LocationPlacementWithLocation[], { merge: false }>();
   if (error) throw error;
-  return data as LocationPlacementWithLocation[];
+  return data;
 }
 
 /** The batched form of `fetchEntityPlacements` — every placement for a set of
@@ -146,9 +147,10 @@ async function fetchEntityPlacementsFor(
   } else {
     query = query.in(`${kind}_id`, entityIds);
   }
-  const { data, error } = await query.order("created_at", { ascending: true });
+  const { data, error } = await query.order("created_at", { ascending: true })
+    .overrideTypes<LocationPlacementWithLocation[], { merge: false }>();
   if (error) throw error;
-  return data as LocationPlacementWithLocation[];
+  return data;
 }
 
 async function createLocationPlacement(insert: LocationPlacementInsert): Promise<LocationPlacement> {
@@ -157,9 +159,10 @@ async function createLocationPlacement(insert: LocationPlacementInsert): Promise
     .from("location_placements")
     .insert({ ...insert, user_id: user!.id })
     .select()
-    .single();
+    .single()
+    .overrideTypes<LocationPlacement, { merge: false }>();
   if (error) throw error;
-  return data as LocationPlacement;
+  return data;
 }
 
 /** Many placements in ONE request (#972); see `insertLocationMapRegions` for
@@ -181,7 +184,7 @@ export async function updateLocationPlacements(
   updates: readonly { id: string; update: LocationPlacementUpdate }[],
 ): Promise<void> {
   if (!updates.length) return;
-  const { error } = await supabase.rpc("update_location_placements", { p_updates: updates });
+  const { error } = await supabase.rpc("update_location_placements", { p_updates: [...updates] });
   if (error) throw error;
 }
 
@@ -191,18 +194,20 @@ async function updateLocationPlacement(id: string, update: LocationPlacementUpda
     .update(update)
     .eq("id", id)
     .select()
-    .single();
+    .single()
+    .overrideTypes<LocationPlacement, { merge: false }>();
   if (error) throw error;
-  return data as LocationPlacement;
+  return data;
 }
 
 /** Deletes and returns the removed row — the caller needs its exclusive-arc
  *  columns and `location_id` to invalidate both the forward and reverse
  *  queries, and a plain `.delete()` with no `.select()` returns nothing. */
 async function deleteLocationPlacement(id: string): Promise<LocationPlacement> {
-  const { data, error } = await supabase.from("location_placements").delete().eq("id", id).select().single();
+  const { data, error } = await supabase.from("location_placements").delete().eq("id", id).select().single()
+    .overrideTypes<LocationPlacement, { merge: false }>();
   if (error) throw error;
-  return data as LocationPlacement;
+  return data;
 }
 
 /**

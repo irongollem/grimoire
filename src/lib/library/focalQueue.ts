@@ -22,10 +22,10 @@ export function isNamedKind(kind: FocalKind): kind is NamedFocalKind {
 }
 export type FocalStatus = "unchecked" | "all";
 
-export interface FocalPointValue {
+export type FocalPointValue = {
   x: number;
   y: number;
-}
+};
 
 /** A canonical art row (monster/spell) or a library_art_defaults row (item). */
 export interface QueueArtRow {

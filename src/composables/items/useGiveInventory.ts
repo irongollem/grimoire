@@ -27,8 +27,9 @@ export function useGiveInventoryItem() {
     mutationFn: async ({ itemId, toMemberId, quantity }: GiveItemArgs): Promise<string> => {
       const { data, error } = await supabase.rpc("give_inventory_item", {
         p_item_id: itemId,
-        p_to_member_id: toMemberId,
-        p_quantity: quantity ?? null,
+        // The function reads null as the party stash, which its generated `string` argument cannot say.
+        p_to_member_id: toMemberId as string,
+        p_quantity: quantity,
       });
       if (error) throw error;
       return data as string;

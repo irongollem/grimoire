@@ -18,6 +18,8 @@
 // "unknown", not "false" — and every reader of this type must keep the two
 // distinct rather than treating a missing row as `value: false`.
 
+import type { Tables } from "./database.generated.ts";
+
 export const LOCATION_STATE_FACTS = ["explored", "cleared", "looted"] as const;
 export type LocationStateFact = (typeof LOCATION_STATE_FACTS)[number];
 
@@ -41,19 +43,9 @@ export type DoorStateFact = (typeof DOOR_STATE_FACTS)[number];
 
 /** One row of the append-only log. A location fact has `door_id: null`; a
  *  door fact names the door and logs against its site. */
-export interface LocationStateEvent {
-  id: string;
-  user_id: string;
-  location_id: string;
-  door_id: string | null;
+export type LocationStateEvent = Omit<Tables<"location_state_events">, "fact"> & {
   fact: LocationStateFact | DoorStateFact;
-  /** What this event asserts. `false` is how a prior `true` is taken back —
-   *  never a row deletion. */
-  value: boolean;
-  /** "we only got as far as the nave", "the Drowned Bell party had it first". */
-  note: string | null;
-  created_at: string;
-}
+};
 
 export type LocationStateEventInsert =
   | {
@@ -77,13 +69,8 @@ export type LocationStateEventInsert =
  * (location, fact). There is no update path for this shape: a new answer is
  * a new `LocationStateEventInsert`, never a patch to a row of this type.
  */
-export interface LocationState {
-  location_id: string;
+export type LocationState = {
+  [K in "location_id" | "value" | "asserted_by" | "asserted_at"]: NonNullable<Tables<"location_state">[K]>;
+} & Pick<Tables<"location_state">, "asserted_note" | "door_id"> & {
   fact: LocationStateFact | DoorStateFact;
-  value: boolean;
-  asserted_by: string;
-  asserted_note: string | null;
-  asserted_at: string;
-  /** Null for a location fact; the door for `unlocked` / `found`. */
-  door_id: string | null;
-}
+};

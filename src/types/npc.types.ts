@@ -1,15 +1,9 @@
 import type { AiProvenance } from "../ai/provenance.ts";
 import type { MonsterSize, MonsterStatBlock } from "./monster.types.ts";
-import type { Audience } from "./audience.types.ts";
+import type { Enums, Tables, TablesInsert } from "./database.generated.ts";
 
 export type NpcStatus = "alive" | "dead" | "missing" | "unknown";
-export type NpcRelationship =
-  | "hostile"
-  | "unfriendly"
-  | "indifferent"
-  | "friendly"
-  | "helpful"
-  | "unknown";
+export type NpcRelationship = Enums<"npc_relationship">;
 
 export const NPC_RELATIONSHIP_LABELS: Record<NpcRelationship, string> = {
   hostile:      "Hostile",
@@ -41,60 +35,36 @@ export interface SpellcastingBlock {
  */
 export type StatBlock = MonsterStatBlock;
 
-export interface Npc {
-  id: string;
-  user_id: string;
-  campaign_id: string | null;
-  name: string;
-  race: string | null;
-  alignment: string | null;
-  age: string | null;
-  /** Birth date on the campaign's calendar (#1086); the year alone gives an age. */
-  born_year: number | null;
-  born_month: number | null;
-  born_day: number | null;
-  /** Death date, DM-only like the birth date; `status` still says who is dead. */
-  died_year: number | null;
-  died_month: number | null;
-  died_day: number | null;
-  occupation: string | null;
-  location_id: string | null;
-  appearance: string | null;
-  personality: string | null;
-  /** How this character talks (#1021): register, pace, turns of phrase, a sample line. Plain text, DM-only. */
-  voice: string | null;
-  /** The voice slot that reads this character aloud at the AI table (#1272, `speech_voices`); null until picked or cast. DM-only. */
-  speech_voice_id: string | null;
-  backstory: string | null;
-  notes: string | null;
+/**
+ * An `npcs` row. What the columns mean beyond their type:
+ * - `born_*` is the birth date on the campaign's calendar (#1086; the year alone gives an age); `died_*` the death
+ *   date, DM-only like the birth date (`status` still says who is dead).
+ * - `voice` is how this character talks (#1021): register, pace, turns of phrase, a sample line. Plain text, DM-only.
+ * - `speech_voice_id` is the voice slot that reads this character aloud at the AI table (#1272, `speech_voices`);
+ *   null until picked or cast. DM-only.
+ * - `portrait_focal_point` is a manual override for FocalImage (0-100 percentages).
+ * - `cutout_url` is the true form on a transparent background, preferred in Scriptorium books and on tokens (#917);
+ *   never shown to players while the NPC is concealed.
+ * - `size` is the creature size: it sets the token's footprint on the battle map (#1125).
+ * - `disguise_*` is the alter ego, the false identity shown to players until revealed (`is_revealed`).
+ * - `linked_monster_id` links to a Bestiary monster (monstrous NPC); `scriptorium_doc_id` to a ScriptoriumDocument
+ *   (e.g. a stat block sheet).
+ * - `audience` is who the NPC is shown to: nobody, the party or the named characters (#1292 6b). Players read it
+ *   with `audience_members` empty.
+ * - `player_visible_fields` is a subset of: portrait | name | status | race | occupation | relationship | location.
+ * - `unmasked_at` is when the disguise fell (set by a DB trigger only); null while concealed or never disguised.
+ */
+export type Npc = Omit<
+  Tables<"npcs">,
+  "status" | "size" | "stat_block" | "ai_provenance" | "portrait_focal_point" | "disguise_portrait_focal_point"
+> & {
   status: NpcStatus;
-  relationship: NpcRelationship;
-  portrait_url: string | null; // tall profile image
-  portrait_focal_point?: { x: number; y: number } | null; // manual override for FocalImage (0–100 percentages)
-  // The true form on a transparent background, preferred in Scriptorium books
-  // and on tokens (#917). Never shown to players while the NPC is concealed.
-  cutout_url: string | null;
-  /** The NPC's creature size: sets its token's footprint on the battle map (#1125). */
   size: MonsterSize;
-  // Alter ego / disguise: false identity shown to players until revealed
-  disguise_name: string | null;
-  disguise_portrait_url: string | null;
-  disguise_portrait_focal_point?: { x: number; y: number } | null;
-  is_revealed: boolean;
-  tags: string[];
   stat_block: StatBlock | null;
-  linked_monster_id: string | null; // links to a Bestiary monster (monstrous NPC)
-  scriptorium_doc_id: string | null; // links to a ScriptoriumDocument (e.g. stat block sheet)
-  /** Who the NPC is shown to: nobody, the party or the named characters (#1292 6b). Players read it with `audience_members` empty. */
-  audience: Audience;
-  audience_members: string[];
-  player_visible_fields: string[]; // subset of: portrait | name | status | race | occupation | relationship | location
-  ai_provenance?: AiProvenance | null;
-  /** When the disguise fell (set by a DB trigger only); null while concealed or never disguised. */
-  unmasked_at: string | null;
-  created_at: string;
-  updated_at: string;
-}
+  ai_provenance: AiProvenance | null;
+  portrait_focal_point: { x: number; y: number } | null;
+  disguise_portrait_focal_point: { x: number; y: number } | null;
+};
 
 /**
  * What the campaign NPC list carries (#999). The five prose columns are the bulk
@@ -106,7 +76,7 @@ export interface Npc {
  * would trade one wide read for many narrow ones.
  */
 export const NPC_LIST_HEAVY_COLUMNS = ["appearance", "personality", "voice", "backstory", "notes"] as const;
-export type NpcListRow = Omit<Npc, (typeof NPC_LIST_HEAVY_COLUMNS)[number]>;
+export type NpcListRow = Omit<Npc, (typeof NPC_LIST_HEAVY_COLUMNS)[number] | "demo_source" | "relevance">;
 
 /** Every `npcs` column except the heavy ones; a typed list so a renamed column fails the build. */
 export const NPC_LIST_COLUMNS = [
@@ -117,13 +87,17 @@ export const NPC_LIST_COLUMNS = [
   "created_at", "updated_at",
 ] as const satisfies readonly (keyof NpcListRow)[];
 
+/** Fails the build when a column joins `npcs` (and so `NpcListRow`) without joining the list read, or the list read keeps a column it should not. */
+type MissingFromList = Exclude<keyof NpcListRow, (typeof NPC_LIST_COLUMNS)[number]>;
+export type NpcListColumnsAreComplete = [MissingFromList] extends [never] ? true : { missing: MissingFromList };
+
 /**
  * NPC as returned by the `get_player_visible_npcs` projection. Field-gated, so a
  * hidden `name` (and other gated columns) can be null — use this, not `Npc`, for
  * anything reading `useSharedNpcs`, and resolve the name through `getNpcDisplayName`
  * (falling back to "???"). Also carries `relevance` (1–5), which the RPC returns.
  */
-export type PlayerNpc = Omit<Npc, "name" | "size"> & {
+export type PlayerNpc = Omit<Npc, "name" | "size" | "relevance"> & {
   name: string | null;
   relevance?: number;
   /** First moment this viewer could see the NPC (`reveals`); null when unknown. */
@@ -133,55 +107,31 @@ export type PlayerNpc = Omit<Npc, "name" | "size"> & {
 };
 
 export type NpcInsert = Omit<
-  Npc,
-  "id" | "user_id" | "created_at" | "updated_at" | "unmasked_at" | "location_id" | "linked_monster_id" | "size"
-  | "born_year" | "born_month" | "born_day" | "died_year" | "died_month" | "died_day" | "speech_voice_id"
+  TablesInsert<"npcs">,
+  | "id" | "user_id" | "created_at" | "updated_at" | "unmasked_at" | "demo_source"
+  | "status" | "size" | "stat_block" | "ai_provenance" | "portrait_focal_point" | "disguise_portrait_focal_point"
 > & {
-  location_id?: string | null;
-  /** A new character has no voice until the DM picks one or the table casts one (#1272). */
-  speech_voice_id?: string | null;
-  linked_monster_id?: string | null;
+  status?: NpcStatus;
   /** Omit to take the column default: Medium. */
   size?: MonsterSize;
-  /** Omit to take the column default of null: no birth date. */
-  born_year?: number | null;
-  born_month?: number | null;
-  born_day?: number | null;
-  /** Omit to take the column default of null: no death date. */
-  died_year?: number | null;
-  died_month?: number | null;
-  died_day?: number | null;
+  stat_block?: StatBlock | null;
+  ai_provenance?: AiProvenance | null;
+  portrait_focal_point?: { x: number; y: number } | null;
+  disguise_portrait_focal_point?: { x: number; y: number } | null;
 };
 export type NpcUpdate = Partial<NpcInsert>;
 
 // ── Hall of Heroes ─────────────────────────────────────────────────────────────
 
-export interface HallOfHero {
-  id: string;
-  user_id: string;
-  name: string;
-  setting: string;
-  race: string | null;
-  alignment: string | null;
-  age: string | null;
-  occupation: string | null;
-  appearance: string | null;
-  personality: string | null;
-  backstory: string | null;
+export type HallOfHero = Omit<
+  Tables<"hall_of_heroes">,
+  "status" | "stat_block" | "portrait_focal_point" | "disguise_portrait_focal_point"
+> & {
   status: NpcStatus;
-  relationship: NpcRelationship;
-  portrait_url: string | null;
-  card_art_url: string | null;
-  portrait_focal_point?: { x: number; y: number } | null;
-  disguise_name: string | null;
-  disguise_portrait_url: string | null;
-  disguise_portrait_focal_point?: { x: number; y: number } | null;
-  is_revealed: boolean;
-  tags: string[];
   stat_block: StatBlock | null;
-  created_at: string;
-  updated_at: string;
-}
+  portrait_focal_point: { x: number; y: number } | null;
+  disguise_portrait_focal_point: { x: number; y: number } | null;
+};
 
 export type HallOfHeroInsert = Omit<HallOfHero, "id" | "user_id" | "created_at" | "updated_at">;
 export type HallOfHeroUpdate = Partial<HallOfHeroInsert>;
@@ -191,16 +141,7 @@ export type HallOfHeroUpdate = Partial<HallOfHeroInsert>;
 // export to the Card Forge. `npc_ids` is ordered; ids of deleted NPCs are
 // tolerated and filtered out at render time.
 
-export interface NpcSet {
-  id: string;
-  user_id: string;
-  campaign_id: string;
-  name: string;
-  description: string | null;
-  npc_ids: string[];
-  created_at: string;
-  updated_at: string;
-}
+export type NpcSet = Tables<"npc_sets">;
 
 export type NpcSetInsert = Omit<
   NpcSet,

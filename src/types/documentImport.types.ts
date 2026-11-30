@@ -45,6 +45,7 @@ import type { MonsterStatBlock } from "@/types/monster.types";
 import type { ProseStatBlockFields } from "@/rules/statBlock/structureStatBlock";
 import type { QuestObjectiveResult, QuestSpineBeatResult, QuestSpineRouteResult } from "@/ai/types";
 import type { ArchiveManifest } from "@/lib/archiveImport/archiveManifest";
+import type { Tables, TablesInsert } from "./database.generated.ts";
 
 // ── Entity kinds ─────────────────────────────────────────────────────────────
 
@@ -652,28 +653,15 @@ export type DocumentImportStatus = (typeof DOCUMENT_IMPORT_STATUSES)[number];
  * So the safety is per-field and distributed, not a gate. Do not add one on the
  * strength of this comment alone — decide whether it is wanted first.
  */
-export interface DocumentImportBase {
-  id: string;
-  user_id: string;
-  campaign_id: string;
-  /** Storage paths under `{userId}/` in `import-documents`, in page order. */
-  source_paths: string[];
-  display_name: string;
-  page_count: number;
+export type DocumentImportBase = Omit<
+  Tables<"document_imports">,
+  "status" | "source_kind" | "extracted" | "imported_counts" | "ai_provenance"
+> & {
   status: DocumentImportStatus;
-  /** The DM wrote this themselves: the import keeps their words rather than rewriting them. */
-  own_writing: boolean;
-  /**
-   * Kind → how many rows that step imported. Absent means "not reviewed yet",
-   * 0 means "reviewed and skipped everything" — the wizard resumes on the
-   * difference, so the two must not be collapsed.
-   */
-  rights_attested_at: string;
-  error: string | null;
-  expires_at: string;
-  created_at: string;
-  updated_at: string;
-}
+};
+// Column notes: `source_paths` are storage paths under `{userId}/` in `import-documents`, in page order;
+// `own_writing` means the DM wrote this themselves, so the import keeps their words rather than rewriting them;
+// `imported_counts` (on each variant below) maps kind to how many rows that step imported.
 
 /** An import an AI pass reads (`pdf`, `images`, `text`): `extracted` is the model's output. */
 export interface AiDocumentImport extends DocumentImportBase {
@@ -709,12 +697,11 @@ export function isArchiveImport(row: DocumentImport): row is ArchiveDocumentImpo
 }
 
 export type DocumentImportInsert = Omit<
-  DocumentImportBase,
-  "id" | "user_id" | "status" | "error" | "expires_at" | "created_at" | "updated_at" | "own_writing"
+  TablesInsert<"document_imports">,
+  "id" | "user_id" | "status" | "error" | "expires_at" | "created_at" | "updated_at" | "source_kind"
+  | "extracted" | "imported_counts" | "ai_provenance"
 > & {
   source_kind: DocumentImportSourceKind;
-  /** Omit to take the column default of false. */
-  own_writing?: boolean;
   status?: DocumentImportStatus;
   expires_at?: string;
 };

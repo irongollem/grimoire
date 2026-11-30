@@ -1,17 +1,11 @@
 import type { AppliedCondition } from "./condition.types.ts";
 import type { MonsterSize, MonsterStatBlock } from "./monster.types.ts";
+import { Constants, type Enums, type Tables, type TablesInsert } from "./database.generated.ts";
 
-export type CompanionType = "familiar" | "animal_companion" | "mount" | "ally" | "sidekick" | "pet";
-export type CompanionSourceType = "monster" | "npc" | "custom";
+export type CompanionType = Enums<"companion_type">;
+export type CompanionSourceType = Enums<"companion_source_type">;
 
-export const COMPANION_TYPES: CompanionType[] = [
-  "familiar",
-  "animal_companion",
-  "mount",
-  "ally",
-  "sidekick",
-  "pet",
-];
+export const COMPANION_TYPES: CompanionType[] = [...Constants.public.Enums.companion_type];
 
 export const COMPANION_TYPE_LABELS: Record<CompanionType, string> = {
   familiar:         "Familiar",
@@ -31,35 +25,33 @@ export const COMPANION_TYPE_COLORS: Record<CompanionType, string> = {
   pet:              "#0d9488",
 };
 
-export interface Companion {
-  id: string;
-  user_id: string;
-  campaign_id: string | null;
-  name: string;
-  companion_type: CompanionType;
-  source_type: CompanionSourceType;
-  source_monster_id: string | null;  // text — supports both SRD slugs and custom UUID ids
-  source_npc_id: string | null;
-  owner_party_member_id: string | null;
-  max_hp: number;
-  current_hp: number;
-  ac: number;
-  speed: number;
+/**
+ * A companion, as `companions` holds it. Column notes:
+ *
+ * - `source_monster_id`: text, supports both SRD slugs and custom UUID ids.
+ * - `combat_ready`: false means elsewhere (another room, stabled, dismissed):
+ *   it skips new encounters. Toggleable by DM and owning player (#569).
+ * - `size`: the companion's creature size; sets its token's footprint on the
+ *   battle map (#1125).
+ */
+export type Companion = Omit<
+  Tables<"companions">,
+  "conditions" | "stat_block" | "size" | "portrait_focal_point"
+> & {
   conditions: AppliedCondition[];
-  /** false = elsewhere (another room, stabled, dismissed) — skips new encounters. Toggleable by DM and owning player (#569). */
-  combat_ready: boolean;
-  sort_order: number;
-  portrait_url: string | null;
-  portrait_focal_point?: { x: number; y: number } | null;
   stat_block: MonsterStatBlock | null;
-  /** The companion's creature size: sets its token's footprint on the battle map (#1125). */
   size: MonsterSize;
-  created_at: string;
-  updated_at: string;
-}
+  portrait_focal_point?: { x: number; y: number } | null;
+};
 
-export type CompanionInsert = Omit<Companion, "id" | "user_id" | "created_at" | "updated_at" | "size"> & {
-  /** Omit to take the column default: Medium. */
+/** Omit `size` to take the column default: Medium. */
+export type CompanionInsert = Omit<
+  TablesInsert<"companions">,
+  "id" | "user_id" | "created_at" | "updated_at" | "conditions" | "stat_block" | "size" | "portrait_focal_point"
+> & {
+  conditions?: AppliedCondition[];
+  stat_block?: MonsterStatBlock | null;
   size?: MonsterSize;
+  portrait_focal_point?: { x: number; y: number } | null;
 };
 export type CompanionUpdate = Partial<CompanionInsert>;

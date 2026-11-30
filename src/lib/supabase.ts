@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Session, User } from "@supabase/supabase-js";
+import type { Database } from "@/types/database.generated";
 import { createAuthAwareFetch } from "./authAwareFetch";
 import { authStorageKey, readPersistedSession } from "./persistedSession";
 import { withRequestDeadline } from "./requestDeadline";
@@ -64,7 +65,8 @@ export function readStoredSession(): Session | null {
   return readPersistedSession(AUTH_STORAGE_KEY);
 }
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+// Typed by the schema itself (#1328): a renamed column or a changed RPC argument is a type error at every reader.
+export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
   auth: {
     persistSession: true,
     // Proactive refresh is the SDK's job and must stay that way. Never call

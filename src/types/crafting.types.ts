@@ -1,5 +1,5 @@
+import type { Tables } from "./database.generated.ts";
 import type { AiProvenance } from "@/ai/provenance";
-import type { Audience } from "@/types/audience.types";
 import type { InventionBenchEntry, InventionDraft, InventionMode, InventionStatus } from "@edge-shared/invention/types.ts";
 
 export type CraftingDiscipline =
@@ -19,32 +19,21 @@ export type CraftingDiscipline =
   | "masonry"
   | "painting";
 
-export interface CraftingRecipe {
-  id: string;
-  user_id: string;
-  campaign_id: string;
-  name: string;
-  description: string;
+/**
+ * `image_url` is the DM's own picture; null shows the primary output's art instead (`resolveRecipeArt`,
+ * src/lib/crafting/recipeArt.ts). `discoverable`: a player can find this recipe by experimenting (craft_experiment,
+ * #1103); off keeps it secret. `audience` / `audience_members`: who it is shown to (#1292 6c). `ai_provenance` is set
+ * when the recipe came from the generator; flipped by markEdited on a material edit.
+ */
+export type CraftingRecipe = Omit<
+  Tables<"crafting_recipes">,
+  "discipline" | "crafting_time_unit" | "image_focal_point" | "ai_provenance"
+> & {
   discipline: CraftingDiscipline;
-  dc: number;
-  crafting_time: number;
   crafting_time_unit: "minutes" | "hours" | "days";
-  requires_proficiency: boolean;
-  requires_tools: boolean;
-  /** A player can find this recipe by experimenting (craft_experiment, #1103). Off keeps it secret. */
-  discoverable: boolean;
-  /** Who the recipe is shown to: nobody, the party or the named characters (#1292 6c). Players read it with `audience_members` empty. */
-  audience: Audience;
-  audience_members: string[];
-  /** The DM's own picture. Null shows the primary output's art instead
-   *  (`resolveRecipeArt`, src/lib/crafting/recipeArt.ts). */
-  image_url: string | null;
   image_focal_point: { x: number; y: number } | null;
-  /** Set when the recipe came from the generator; flipped by markEdited on a material edit. */
   ai_provenance?: AiProvenance | null;
-  created_at: string;
-  updated_at: string;
-}
+};
 
 export type CraftingRecipeInsert = Omit<
   CraftingRecipe,
@@ -52,45 +41,25 @@ export type CraftingRecipeInsert = Omit<
 >;
 export type CraftingRecipeUpdate = Partial<CraftingRecipeInsert>;
 
-export interface CraftingOutput {
-  id: string;
-  recipe_id: string;
-  // At most one of these is set — a DB check constraint enforces it. Resolve
-  // through `src/lib/itemRef.ts`, never by reading a column directly.
-  item_id: string | null; // the owner's own items row (uuid)
-  library_item_id: string | null; // shared library content (text id) — #819
-  quantity: number;
-  /** List order; 0 is the primary result, whose art a recipe shows by default.
-   *  Written by the replace helpers from the list index, never by a caller. */
-  position: number;
-}
+/**
+ * At most one of `item_id` / `library_item_id` is set (a DB check constraint enforces it); resolve through
+ * `src/lib/itemRef.ts`. `position` is the list order, 0 the primary result whose art a recipe shows by default; written
+ * by the replace helpers from the list index, never by a caller.
+ */
+export type CraftingOutput = Tables<"crafting_recipe_outputs">;
 
 export type CraftingOutputInsert = Omit<CraftingOutput, "id" | "position">;
 
-export interface CraftingIngredient {
-  id: string;
-  recipe_id: string;
-  /** Specific item required. Exactly one of item_id / library_item_id / tags
-   *  must be set — resolve via `src/lib/itemRef.ts`. */
-  item_id: string | null;
-  /** Shared library content required (text id) — #819. */
-  library_item_id: string | null;
-  /** Tag-based ingredient: any item whose tags include ALL values in this array. */
-  tags: string[] | null;
-  quantity: number;
-  /** List order; 0 is the PRIMARY ingredient, ruined on a critical fail.
-   *  Written by the replace helpers from the list index, never by a caller. */
-  position: number;
-}
+/**
+ * Exactly one of `item_id` / `library_item_id` / `tags` must be set (resolve via `src/lib/itemRef.ts`); `tags` is a
+ * tag-based ingredient: any item whose tags include ALL values. `position` 0 is the PRIMARY ingredient, ruined on a
+ * critical fail; written by the replace helpers from the list index, never by a caller.
+ */
+export type CraftingIngredient = Tables<"crafting_recipe_ingredients">;
 
 export type CraftingIngredientInsert = Omit<CraftingIngredient, "id" | "position">;
 
-export interface CraftingModifier {
-  id: string;
-  recipe_id: string;
-  description: string;
-  bonus: number;
-}
+export type CraftingModifier = Tables<"crafting_recipe_modifiers">;
 
 export type CraftingModifierInsert = Omit<CraftingModifier, "id">;
 
@@ -120,23 +89,14 @@ export type {
 } from "@edge-shared/invention/types.ts";
 
 /** A `crafting_inventions` row. */
-export interface CraftingInvention {
-  id: string;
-  campaign_id: string;
-  party_member_id: string;
-  user_id: string;
+export type CraftingInvention = Omit<
+  Tables<"crafting_inventions">,
+  "discipline" | "mode" | "bench" | "draft" | "status" | "ai_provenance"
+> & {
   discipline: CraftingDiscipline;
   mode: InventionMode;
-  wish: string | null;
   bench: InventionBenchEntry[];
   draft: InventionDraft;
-  revision: number;
   status: InventionStatus;
-  dm_note: string | null;
-  recipe_id: string | null;
   ai_provenance: AiProvenance;
-  decided_by: string | null;
-  decided_at: string | null;
-  created_at: string;
-  updated_at: string;
-}
+};

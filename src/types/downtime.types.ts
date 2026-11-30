@@ -1,3 +1,4 @@
+import type { Tables } from "./database.generated.ts";
 import type { NpcInsert } from "./npc.types";
 import type { ItemInsert } from "./item.types";
 import type { AiProvenance } from "@/ai/provenance";
@@ -30,11 +31,11 @@ export const DOWNTIME_DRAW_STATUS_LABELS: Record<DowntimeDrawStatus, string> = {
 // the DM ticks it on the resolution board. `gold` is the only kind Phase 1
 // applies programmatically — the rest are a checklist the DM enacts at the table.
 
-interface DowntimeEffectShared {
+type DowntimeEffectShared = {
   applied: boolean;
   /** Why this effect exists, in the DM's voice. Absent when self-evident. */
   note: string | null;
-}
+};
 
 export type DowntimeEffect =
   | (DowntimeEffectShared & {
@@ -158,55 +159,23 @@ export interface DowntimeSeed {
 
 // ── DB rows ───────────────────────────────────────────────────────────────────
 
-export interface DowntimeGrant {
-  id: string;
-  campaign_id: string;
-  party_member_id: string;
-  granted_by: string | null;
-  amount: number;
-  reason: string | null;
-  created_at: string;
-  updated_at: string;
-}
+export type DowntimeGrant = Tables<"downtime_grants">;
 
-export interface DowntimeDraw {
-  id: string;
-  campaign_id: string;
-  party_member_id: string;
-  activity_key: string;
-  status: DowntimeDrawStatus;
-  created_at: string;
-  updated_at: string;
-  resolved_at: string | null;
-}
+export type DowntimeDraw = Omit<Tables<"downtime_draws">, "status"> & { status: DowntimeDrawStatus };
 
-export interface DowntimeDeckBack {
-  id: string;
-  campaign_id: string;
-  activity_key: string;
+export type DowntimeDeckBack = Omit<Tables<"downtime_deck_backs">, "reward_type"> & {
   reward_type: DowntimeRewardType;
-  reward_id: string;
-  is_recurring: boolean;
-  position: number;
-  consumed_at: string | null;
-  created_at: string;
-  updated_at: string;
-}
+};
 
-export interface DowntimeOutcome {
-  id: string;
-  campaign_id: string;
-  draw_id: string;
-  title: string;
-  vignette: string | null;
-  /** Null together with `reward_id` — an outcome may create nothing. */
+/** `reward_type` and `reward_id` are null together — an outcome may create nothing. */
+export type DowntimeOutcome = Omit<
+  Tables<"downtime_outcomes">,
+  "reward_type" | "proposed_effects" | "ai_provenance"
+> & {
   reward_type: DowntimeRewardType | null;
-  reward_id: string | null;
   proposed_effects: DowntimeEffect[];
   ai_provenance?: AiProvenance | null;
-  created_at: string;
-  updated_at: string;
-}
+};
 
 export type DowntimeGrantInsert = Pick<
   DowntimeGrant,

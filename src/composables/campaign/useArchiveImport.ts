@@ -13,6 +13,7 @@
 import { computed, toValue, type MaybeRefOrGetter } from "vue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
+import { fromDynamicTable } from "@/lib/supabaseDynamic";
 import { edgeErrorMessage } from "@edge-shared/edgeError.ts";
 import { useCampaignStore } from "@/stores/campaign";
 import { queueEmbeddingsInBackground } from "@/lib/queueEmbeddings";
@@ -138,7 +139,7 @@ const LOCATION_TYPE_CHUNK = 100;
 function buildDeps(userId: string): ArchiveSweepDeps {
   return {
     insertRow: async (table, row) => {
-      const { data, error } = await supabase.from(table).insert({ ...row, user_id: userId }).select("id").single();
+      const { data, error } = await fromDynamicTable(table).insert({ ...row, user_id: userId }).select("id").single();
       if (error) {
         if (isQuotaExceeded(error)) return { status: "quota_exceeded" };
         return { status: "failed", message: error.message };
@@ -146,7 +147,7 @@ function buildDeps(userId: string): ArchiveSweepDeps {
       return { status: "inserted", id: (data as { id: string }).id };
     },
     updateRow: async (table, id, patch) => {
-      const { error } = await supabase.from(table).update(patch).eq("id", id);
+      const { error } = await fromDynamicTable(table).update(patch).eq("id", id);
       return error ? { ok: false, message: error.message } : { ok: true };
     },
     locationTypes: async (ids) => {

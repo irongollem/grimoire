@@ -1,5 +1,6 @@
 import { computed, type MaybeRefOrGetter, toValue } from "vue";
 import { supabase } from "@/lib/supabase";
+import type { Json } from "@/types/database.generated";
 import { useCampaignStore } from "@/stores/campaign";
 import { useQuota } from "@/composables/billing/useQuota";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
@@ -20,15 +21,20 @@ export interface MonsterBrowseFilters {
 
 /** What `browse_monsters` reports about the whole filtered result. Only the
  *  first page (offset 0) carries it. */
-interface MonsterBrowseSummary {
+type MonsterBrowseSummary = {
   total: number;
   scope_total: number;
   selectable_ids: string[];
   locked_ids: string[];
-}
+};
 
-interface MonsterBrowsePage extends Partial<MonsterBrowseSummary> {
+type MonsterBrowsePage = Partial<MonsterBrowseSummary> & {
   rows: MonsterBrowseRow[];
+};
+
+/** `browse_monsters` answers with bare jsonb in the shape above: the server owns the rows, so only the envelope is checked. */
+function isMonsterBrowsePage(value: Json): value is MonsterBrowsePage {
+  return typeof value === "object" && value !== null && !Array.isArray(value) && Array.isArray(value.rows);
 }
 
 async function fetchPage(
@@ -44,15 +50,16 @@ async function fetchPage(
     p_slugs: slugs,
     p_ruleset: ruleset,
     p_campaign_id: campaignId,
-    p_search: search === "" ? null : search,
+    p_search: search === "" ? undefined : search,
     p_source: f.source,
-    p_type: f.type === "all" ? null : f.type,
+    p_type: f.type === "all" ? undefined : f.type,
     p_limit: MONSTER_BROWSE_PAGE_SIZE,
     p_offset: offset,
     p_lock_count: lockCount,
   });
   if (error) throw error;
-  return data as unknown as MonsterBrowsePage;
+  if (!isMonsterBrowsePage(data)) throw new Error("browse_monsters returned something other than a page");
+  return data;
 }
 
 /**

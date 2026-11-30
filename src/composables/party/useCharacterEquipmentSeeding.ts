@@ -8,7 +8,8 @@ import type { PartyInventoryInsert } from "@/types/inventory.types";
 import { itemRefColumns } from "@/lib/itemRef";
 import { itemCatalogueNames } from "@/lib/items/itemCatalogueNames";
 import { likeLiteral, orFilterValue } from "@/lib/postgrestFilter";
-import type { RulesetKey } from "@/types/ruleset.types";
+import { isRulesetKey, type RulesetKey } from "@/types/ruleset.types";
+import type { Json } from "@/types/database.generated";
 import { reportHandledError } from "@/lib/observability/sentry";
 
 interface LibraryGear {
@@ -30,6 +31,11 @@ function equipmentRow(item: LibraryGear, quantity: number, carrierId: string): I
   };
 }
 
+/** `class_choices` is a jsonb object; anything else reads as no choices. */
+function classChoicesOf(value: Json): Record<string, Json | undefined> {
+  return typeof value === "object" && value !== null && !Array.isArray(value) ? value : {};
+}
+
 // ── The loadout a character is made with, kept until it can be granted ───────
 
 /**
@@ -39,14 +45,14 @@ function equipmentRow(item: LibraryGear, quantity: number, carrierId: string): I
  * need a campaign (`party_inventory.campaign_id` is NOT NULL) and a character
  * resting in the pool has none. Replaying removes it, so it is granted once.
  */
-export interface StartingEquipmentPlan {
+export type StartingEquipmentPlan = {
   /** The class whose bundle is granted; null when the player left it out. */
   class_name: string | null;
   /** Which of the class's two bundles. */
   class_choice: "a" | "b" | null;
   /** The background's items, already split into names. */
   background_items: string[];
-}
+};
 
 export function buildStartingEquipmentPlan(input: {
   className: string;
@@ -121,7 +127,7 @@ async function lookupLibraryGear(names: string[], ruleset: RulesetKey): Promise<
 export async function recordStartingGrants(characterId: string, plan: StartingEquipmentPlan): Promise<void> {
   const { data, error } = await supabase.from("party_members").select("class_choices").eq("id", characterId).single();
   if (error) throw error;
-  const choices = (data.class_choices ?? {}) as Record<string, unknown>;
+  const choices = classChoicesOf(data.class_choices);
   // A character is given its background's equipment when it is saved and its class's when the class is taken, so a
   // plan still waiting for a table is added to, never replaced.
   const waiting = parseStartingEquipmentPlan(choices.starting_grants);
@@ -244,7 +250,7 @@ export async function replayStartingGrants(
     .eq("id", characterId)
     .single();
   if (readError) throw readError;
-  const choices = (row.class_choices ?? {}) as Record<string, unknown>;
+  const choices = classChoicesOf(row.class_choices);
   const plan = parseStartingEquipmentPlan(choices.starting_grants);
   if (!plan) return false;
 
@@ -260,6 +266,7 @@ export async function replayStartingGrants(
 
   const written: Written = [];
   try {
+    if (!isRulesetKey(row.ruleset)) throw new Error(`Unknown ruleset: ${row.ruleset}`);
     await writePlan(plan, characterId, campaignId, row.ruleset, written);
   } catch (writeError) {
     // Put the marker back on top of the choices as they are NOW. A failed read
@@ -270,7 +277,7 @@ export async function replayStartingGrants(
     if (rereadError) {
       reportHandledError(rereadError, "replayStartingGrants.restoreMarker", { characterId });
     } else {
-      const restored = { ...((current.class_choices ?? {}) as Record<string, unknown>), starting_grants: marker };
+      const restored = { ...classChoicesOf(current.class_choices), starting_grants: marker };
       const { error: restoreError } = await supabase
         .from("party_members").update({ class_choices: restored }).eq("id", characterId);
       if (restoreError) reportHandledError(restoreError, "replayStartingGrants.restoreMarker", { characterId });

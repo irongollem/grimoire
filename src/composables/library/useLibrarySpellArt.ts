@@ -53,9 +53,9 @@ async function fetchLibrarySpellArtEntry(entryId: string): Promise<LibrarySpellA
   const user = getCurrentUser();
   const columns = "entry_id, image_url, portrait_focal_point";
   const [canonicalRes, ownRes] = await Promise.all([
-    supabase.from("library_spell_art_canonical").select(columns).eq("entry_id", entryId),
+    supabase.from("library_spell_art_canonical").select(columns).eq("entry_id", entryId).overrideTypes<LibrarySpellArtRow[], { merge: false }>(),
     user
-      ? supabase.from("library_spell_art").select(columns).eq("entry_id", entryId).eq("user_id", user.id)
+      ? supabase.from("library_spell_art").select(columns).eq("entry_id", entryId).eq("user_id", user.id).overrideTypes<LibrarySpellArtRow[], { merge: false }>()
       : Promise.resolve({ data: [] as LibrarySpellArtRow[], error: null }),
   ]);
   if (canonicalRes.error) throw canonicalRes.error;

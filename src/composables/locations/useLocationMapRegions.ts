@@ -18,9 +18,10 @@ async function fetchSiteRegions(siteId: string): Promise<LocationMapRegion[]> {
     .select("*")
     .eq("site_location_id", siteId)
     .order("sort_order", { ascending: true, nullsFirst: false })
-    .order("created_at", { ascending: true });
+    .order("created_at", { ascending: true })
+    .overrideTypes<LocationMapRegion[], { merge: false }>();
   if (error) throw error;
-  return data as LocationMapRegion[];
+  return data;
 }
 
 async function createLocationMapRegion(insert: LocationMapRegionInsert): Promise<LocationMapRegion> {
@@ -29,9 +30,10 @@ async function createLocationMapRegion(insert: LocationMapRegionInsert): Promise
     .from("location_map_regions")
     .insert({ ...insert, user_id: user!.id })
     .select()
-    .single();
+    .single()
+    .overrideTypes<LocationMapRegion, { merge: false }>();
   if (error) throw error;
-  return data as LocationMapRegion;
+  return data;
 }
 
 /** Many regions in ONE request (#972). `defaultToNull: false` so a column a
@@ -55,7 +57,7 @@ export async function updateLocationMapRegions(
   updates: readonly { id: string; update: LocationMapRegionUpdate }[],
 ): Promise<void> {
   if (!updates.length) return;
-  const { error } = await supabase.rpc("update_location_map_regions", { p_updates: updates });
+  const { error } = await supabase.rpc("update_location_map_regions", { p_updates: [...updates] });
   if (error) throw error;
 }
 
@@ -65,9 +67,10 @@ async function updateLocationMapRegion(id: string, update: LocationMapRegionUpda
     .update(update)
     .eq("id", id)
     .select()
-    .single();
+    .single()
+    .overrideTypes<LocationMapRegion, { merge: false }>();
   if (error) throw error;
-  return data as LocationMapRegion;
+  return data;
 }
 
 /** Selects the deleted row back (`site_location_id` in particular) so the
@@ -79,9 +82,10 @@ async function deleteLocationMapRegion(id: string): Promise<{ site_location_id: 
     .delete()
     .eq("id", id)
     .select("site_location_id")
-    .single();
+    .single()
+    .overrideTypes<{ site_location_id: string }, { merge: false }>();
   if (error) throw error;
-  return data as { site_location_id: string };
+  return data;
 }
 
 // ── Re-deriving door endpoints off a region change (#884, Build step 5) ─────
@@ -110,9 +114,10 @@ async function fetchPlacedSiteDoors(spaceIds: readonly string[]): Promise<Locati
     .from("location_doors")
     .select("*")
     .in("from_location_id", spaceIds)
-    .not("edge_key", "is", null);
+    .not("edge_key", "is", null)
+    .overrideTypes<LocationDoor[], { merge: false }>();
   if (error) throw error;
-  return data as LocationDoor[];
+  return data;
 }
 
 /**

@@ -63,6 +63,9 @@ describe("player reads that answer for a character", () => {
     fake.onRpc("get_player_deities", () => []);
     run(() => usePlayerDeities());
     await flushPromises();
-    expect(fake.calls.find((c) => c.target === "get_player_deities")?.payload).toEqual({ p_campaign_id: "camp-1", p_play_as_member_id: null });
+    // No character is left out of the call, which is how the server reads as the caller's own seat.
+    const payload = fake.calls.find((c) => c.target === "get_player_deities")?.payload as Record<string, unknown>;
+    expect(payload).toEqual({ p_campaign_id: "camp-1" });
+    expect(payload.p_play_as_member_id).toBeUndefined();
   });
 });

@@ -24,23 +24,26 @@ const IN_FLIGHT = new Set<TilePackGenerationRun["status"]>(["proof_pending", "ge
 
 async function fetchPacks(): Promise<UserTilePack[]> {
   const { data, error } = await supabase.from("user_tile_packs")
-    .select("*, campaign_tile_packs(campaign_id)").order("updated_at", { ascending: false });
+    .select("*, campaign_tile_packs(campaign_id)").order("updated_at", { ascending: false })
+    .overrideTypes<UserTilePack[], { merge: false }>();
   if (error) throw error;
-  return data as UserTilePack[];
+  return data;
 }
 
 async function fetchRuns(): Promise<(TilePackGenerationRun & { tile_pack_generation_jobs: TilePackGenerationJob[] })[]> {
   const { data, error } = await supabase.from("tile_pack_generation_runs")
-    .select("*, user_tile_packs(*), tile_pack_generation_jobs(*)").order("updated_at", { ascending: false });
+    .select("*, user_tile_packs(*), tile_pack_generation_jobs(*)").order("updated_at", { ascending: false })
+    .overrideTypes<(TilePackGenerationRun & { tile_pack_generation_jobs: TilePackGenerationJob[] })[], { merge: false }>();
   if (error) throw error;
-  return (data ?? []) as (TilePackGenerationRun & { tile_pack_generation_jobs: TilePackGenerationJob[] })[];
+  return data ?? [];
 }
 
 async function fetchRun(id: string): Promise<TilePackGenerationRun & { tile_pack_generation_jobs: TilePackGenerationJob[] }> {
   const { data, error } = await supabase.from("tile_pack_generation_runs")
-    .select("*, user_tile_packs(*), tile_pack_generation_jobs(*)").eq("id", id).single();
+    .select("*, user_tile_packs(*), tile_pack_generation_jobs(*)").eq("id", id).single()
+    .overrideTypes<TilePackGenerationRun & { tile_pack_generation_jobs: TilePackGenerationJob[] }, { merge: false }>();
   if (error) throw error;
-  return data as TilePackGenerationRun & { tile_pack_generation_jobs: TilePackGenerationJob[] };
+  return data;
 }
 
 function namespacedPackId(packId: string, userId: string): string {

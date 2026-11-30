@@ -1,16 +1,6 @@
-export type InventorySlot =
-  | "head"
-  | "neck"
-  | "shoulders"
-  | "body"
-  | "clothes"
-  | "hands"
-  | "ring"
-  | "waist"
-  | "feet"
-  | "main_hand"
-  | "off_hand"
-  | "other";
+import type { Enums, Tables } from "./database.generated.ts";
+
+export type InventorySlot = Enums<"inventory_slot">;
 
 export type InventoryLocation =
   | "equipped"
@@ -22,32 +12,18 @@ export type InventoryLocation =
 /** A row's condition (#1102), worst to best. Crafting reads it through `src/lib/items/quality.ts`. */
 export type ItemQuality = "ruined" | "poor" | "standard" | "fine" | "masterwork";
 
-export interface PartyInventoryItem {
-  id: string;
-  campaign_id: string;
-  user_id: string;
-  // At most one of these is set — a DB check constraint enforces it. Both null
-  // is legal: free-text loot with no catalogue entry behind it. Resolve them
-  // through `src/lib/itemRef.ts`, never by reading a column directly.
-  item_id: string | null; // the owner's own items row (uuid)
-  library_item_id: string | null; // shared library content (text id) — #815
-  name: string;
-  quantity: number;
-  carried_by: string | null; // party_member id; null = party stash
+/**
+ * `item_id` and `library_item_id` are at most one set (a DB check constraint enforces it); both null is legal:
+ * free-text loot with no catalogue entry behind it. Resolve them through `src/lib/itemRef.ts`, never by reading a
+ * column directly. `slot` is only set when location = 'equipped', `container_id` only when location = 'container';
+ * `is_equipped` is legacy, derived from location='equipped'; `current_charges` null = full (use Item.charges as max);
+ * `is_identified` false = players see only mundane_description; `quality` ("ruined" rows can never be spent) replaced
+ * the ruined flag (#1102); `curse_revealed` is DM-toggled.
+ */
+export type PartyInventoryItem = Omit<Tables<"party_inventory">, "location" | "quality"> & {
   location: InventoryLocation;
-  slot: InventorySlot | null; // only set when location = 'equipped'
-  is_container: boolean;
-  container_id: string | null; // only set when location = 'container'
-  is_attuned: boolean;
-  is_equipped: boolean; // legacy; derived from location='equipped'
-  notes: string | null;
-  current_charges: number | null; // remaining charges; null = full (use Item.charges as max)
-  updated_at: string;
-  is_identified: boolean; // false = players see only mundane_description
-  quality: ItemQuality; // #1102: replaced the ruined flag; "ruined" rows can never be spent
-  sort_order: number;
-  curse_revealed: boolean; // DM-toggled: players only see curse_description when true
-}
+  quality: ItemQuality;
+};
 
 export type PartyInventoryInsert = Omit<
   PartyInventoryItem,

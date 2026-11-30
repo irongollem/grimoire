@@ -5,6 +5,7 @@ import type { Ref } from "vue";
 import { computed } from "vue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
+import { fromDynamicTable } from "@/lib/supabaseDynamic";
 import { queueEmbeddingsInBackground } from "@/lib/queueEmbeddings";
 import type { Campaign } from "@/types/campaign.types";
 import { defaultCurrencyFor, isGameSystemKey, type GameSystemKey } from "@/systems/registry";
@@ -136,7 +137,7 @@ export interface BundlePreview {
 
 async function qByIds(table: string, field: string, ids: string[]): Promise<Row[]> {
   if (ids.length === 0) return [];
-  const { data, error } = await (supabase.from(table as never) as ReturnType<typeof supabase.from>)
+  const { data, error } = await fromDynamicTable(table)
     .select("*")
     .in(field, ids);
   if (error) throw error;
@@ -165,12 +166,10 @@ export function useEntityPickerItems(
 
       if (def.scope === "campaign") {
         if (!campaignIdRef.value) return [];
-        const { data, error } = await (
-          supabase.from(def.key as never) as ReturnType<typeof supabase.from>
-        )
+        const { data, error } = await fromDynamicTable(def.key)
           .select(`id, ${nameField}`)
           .eq("campaign_id", campaignIdRef.value)
-          .order(nameField as never);
+          .order(nameField);
         if (error) throw error;
         return (data ?? []).map((row) => ({
           id: (row as Row).id as string,
@@ -178,11 +177,9 @@ export function useEntityPickerItems(
         }));
       } else {
         // Library scope — RLS handles user filter
-        const { data, error } = await (
-          supabase.from(def.key as never) as ReturnType<typeof supabase.from>
-        )
+        const { data, error } = await fromDynamicTable(def.key)
           .select(`id, ${nameField}`)
-          .order(nameField as never);
+          .order(nameField);
         if (error) throw error;
         return (data ?? []).map((row) => ({
           id: (row as Row).id as string,
@@ -809,8 +806,8 @@ async function batchInsert(table: string, rows: Row[]): Promise<void> {
   if (rows.length === 0) return;
   const BATCH = 100;
   for (let i = 0; i < rows.length; i += BATCH) {
-    const { error } = await (supabase.from(table as never) as ReturnType<typeof supabase.from>)
-      .insert(rows.slice(i, i + BATCH) as never);
+    const { error } = await fromDynamicTable(table)
+      .insert(rows.slice(i, i + BATCH));
     if (error) throw new Error(`Insert into ${table} failed: ${error.message}`);
   }
 }
@@ -890,14 +887,12 @@ export async function executeImport(opts: ImportBundleOptions): Promise<ImportRe
   // Match-by-name: if the importer already has a species with the same name,
   // reuse that id (avoids duplicate species on repeat imports of the same bundle).
   if (bundle.species?.length && (includeTypes.has("species") || includeTypes.has("party_members"))) {
-    const { data: existingSpeciesData } = await (
-      supabase.from("species") as ReturnType<typeof supabase.from>
-    )
+    const { data: existingSpeciesData, error: speciesError } = await supabase
+      .from("species")
       .select("id, name")
       .eq("user_id", userId);
-    const existingByName = new Map(
-      ((existingSpeciesData ?? []) as Row[]).map((s) => [s.name as string, s.id as string]),
-    );
+    if (speciesError) throw new Error(`Reading existing species failed: ${speciesError.message}`);
+    const existingByName = new Map((existingSpeciesData ?? []).map((s) => [s.name, s.id]));
     const speciesToInsert: Row[] = [];
     for (const sp of bundle.species) {
       const existingId = existingByName.get(sp.name as string);

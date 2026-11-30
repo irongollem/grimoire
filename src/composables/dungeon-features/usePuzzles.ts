@@ -18,9 +18,10 @@ async function fetchPuzzles(): Promise<PuzzleRoom[]> {
   const { data, error } = await supabase
     .from("puzzle_rooms")
     .select("*")
-    .order("name", { ascending: true });
+    .order("name", { ascending: true })
+    .overrideTypes<PuzzleRoom[], { merge: false }>();
   if (error) throw error;
-  return data as PuzzleRoom[];
+  return data;
 }
 
 async function fetchPuzzle(id: string): Promise<PuzzleRoom | null> {
@@ -28,9 +29,10 @@ async function fetchPuzzle(id: string): Promise<PuzzleRoom | null> {
     .from("puzzle_rooms")
     .select("*")
     .eq("id", id)
-    .maybeSingle();
+    .maybeSingle()
+    .overrideTypes<PuzzleRoom, { merge: false }>();
   if (error) throw error;
-  return data as PuzzleRoom | null;
+  return data;
 }
 
 async function createPuzzle(puzzle: PuzzleInsert): Promise<PuzzleRoom> {
@@ -39,9 +41,10 @@ async function createPuzzle(puzzle: PuzzleInsert): Promise<PuzzleRoom> {
     .from("puzzle_rooms")
     .insert({ ...puzzle, user_id: user!.id })
     .select()
-    .single();
+    .single()
+    .overrideTypes<PuzzleRoom, { merge: false }>();
   if (error) throw error;
-  return data as PuzzleRoom;
+  return data;
 }
 
 async function updatePuzzle(id: string, update: PuzzleUpdate): Promise<PuzzleRoom> {
@@ -50,9 +53,10 @@ async function updatePuzzle(id: string, update: PuzzleUpdate): Promise<PuzzleRoo
     .update(update)
     .eq("id", id)
     .select()
-    .single();
+    .single()
+    .overrideTypes<PuzzleRoom, { merge: false }>();
   if (error) throw error;
-  return data as PuzzleRoom;
+  return data;
 }
 
 async function deletePuzzle(puzzle: PuzzleRoom): Promise<void> {
@@ -149,11 +153,10 @@ export function usePlayerVisiblePuzzles() {
       if (cid === null) throw new Error("usePlayerVisiblePuzzles fetched without a campaign");
       const { data, error } = await supabase.rpc("get_player_visible_puzzles", {
         p_campaign_id: cid,
-        p_puzzle_id: null,
-        p_play_as_member_id: previewId,
-      });
+        p_play_as_member_id: previewId ?? undefined,
+      }).overrideTypes<PuzzleRoom[], { merge: false }>();
       if (error) throw error;
-      return ((data ?? []) as PuzzleRoom[]).sort((a, b) => a.name.localeCompare(b.name));
+      return (data ?? []).sort((a, b) => a.name.localeCompare(b.name));
     },
     enabled: () => !!campaignId.value,
   });
@@ -183,13 +186,14 @@ export function usePlayerVisiblePuzzle(id: string | Ref<string>) {
       previewPartyMemberId.value,
     ] as const),
     queryFn: async ({ queryKey: [, , cid, pid, previewId] }) => {
+      if (cid === null) throw new Error("usePlayerVisiblePuzzle fetched without a campaign");
       const { data, error } = await supabase.rpc("get_player_visible_puzzles", {
         p_campaign_id: cid,
         p_puzzle_id: pid,
-        p_play_as_member_id: previewId,
-      });
+        p_play_as_member_id: previewId ?? undefined,
+      }).overrideTypes<PuzzleRoom[], { merge: false }>();
       if (error) throw error;
-      return ((data ?? []) as PuzzleRoom[])[0] ?? null;
+      return (data ?? [])[0] ?? null;
     },
     enabled: () => !!campaignId.value && !!resolved.value,
   });
@@ -203,9 +207,10 @@ const LIBRARY_KEY = "library-puzzles";
 const LIBRARY_STALE_MS = 60 * 60 * 1000;
 
 async function fetchLibraryPuzzle(id: string): Promise<LibraryPuzzle | null> {
-  const { data, error } = await supabase.from("library_puzzles").select("*").eq("id", id).maybeSingle();
+  const { data, error } = await supabase.from("library_puzzles").select("*").eq("id", id).maybeSingle()
+    .overrideTypes<LibraryPuzzle, { merge: false }>();
   if (error) throw error;
-  return data as LibraryPuzzle | null;
+  return data;
 }
 
 /** The library puzzles of the sources this scope has enabled. Puzzles are copied on
@@ -219,9 +224,10 @@ export function useLibraryPuzzles() {
         .from("library_puzzles")
         .select("*")
         .in("source", slugs.value!)
-        .order("name", { ascending: true });
+        .order("name", { ascending: true })
+    .overrideTypes<LibraryPuzzle[], { merge: false }>();
       if (error) throw error;
-      return data as LibraryPuzzle[];
+      return data;
     },
     enabled: () => slugs.value !== null,
     staleTime: LIBRARY_STALE_MS,

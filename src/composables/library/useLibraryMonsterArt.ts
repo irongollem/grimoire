@@ -26,9 +26,9 @@ export const LIBRARY_MONSTER_ART_STALE_TIME = 1000 * 60 * 30; // 30 minutes — 
 export async function fetchLibraryMonsterArtEntry(entryId: string): Promise<LibraryArtEntry | null> {
   const user = getCurrentUser();
   const [canonicalRes, ownRes] = await Promise.all([
-    supabase.from("library_monster_art_canonical").select(ART_COLUMNS).eq("entry_id", entryId),
+    supabase.from("library_monster_art_canonical").select(ART_COLUMNS).eq("entry_id", entryId).overrideTypes<LibraryArtRow[], { merge: false }>(),
     user
-      ? supabase.from("library_monster_art").select(ART_COLUMNS).eq("entry_id", entryId).eq("user_id", user.id)
+      ? supabase.from("library_monster_art").select(ART_COLUMNS).eq("entry_id", entryId).eq("user_id", user.id).overrideTypes<LibraryArtRow[], { merge: false }>()
       : Promise.resolve({ data: [] as LibraryArtRow[], error: null }),
   ]);
   if (canonicalRes.error) throw canonicalRes.error;
@@ -48,9 +48,9 @@ export async function fetchLibraryMonsterArtEntries(entryIds: readonly string[])
   const user = getCurrentUser();
   const ids = [...entryIds];
   const [canonicalRes, ownRes] = await Promise.all([
-    supabase.from("library_monster_art_canonical").select(ART_COLUMNS).in("entry_id", ids),
+    supabase.from("library_monster_art_canonical").select(ART_COLUMNS).in("entry_id", ids).overrideTypes<LibraryArtRow[], { merge: false }>(),
     user
-      ? supabase.from("library_monster_art").select(ART_COLUMNS).in("entry_id", ids).eq("user_id", user.id)
+      ? supabase.from("library_monster_art").select(ART_COLUMNS).in("entry_id", ids).eq("user_id", user.id).overrideTypes<LibraryArtRow[], { merge: false }>()
       : Promise.resolve({ data: [] as LibraryArtRow[], error: null }),
   ]);
   if (canonicalRes.error) throw canonicalRes.error;

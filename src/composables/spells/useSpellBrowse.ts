@@ -1,5 +1,6 @@
 import { computed, toValue, type MaybeRefOrGetter } from "vue";
 import { supabase } from "@/lib/supabase";
+import { readJson } from "@/lib/readJson";
 import { useCampaignStore } from "@/stores/campaign";
 import { useRuleset } from "@/composables/rules/useRuleset";
 import { useCatalogueBrowse, useSettledSearch } from "@/composables/library/useCatalogueBrowse";
@@ -42,18 +43,19 @@ async function fetchPage(
   const { data, error } = await supabase.rpc("browse_spells", {
     p_slugs: slugs,
     p_ruleset: ruleset,
-    p_campaign_id: campaignId,
-    p_search: search === "" ? null : search,
-    p_level: f.level === "" ? null : parseInt(f.level, 10),
-    p_school: f.school === "" ? null : f.school,
-    p_class: f.class === "" ? null : f.class,
+    // The function reads null as "no campaign" (a table-less character), which its generated `string` argument cannot say.
+    p_campaign_id: campaignId as string,
+    p_search: search === "" ? undefined : search,
+    p_level: f.level === "" ? undefined : parseInt(f.level, 10),
+    p_school: f.school === "" ? undefined : f.school,
+    p_class: f.class === "" ? undefined : f.class,
     p_source: f.source === "" ? "all" : f.source,
     p_limit: SPELL_BROWSE_PAGE_SIZE,
     p_offset: offset,
-    p_extra_ids: f.extraIds && f.extraIds.length > 0 ? [...f.extraIds] : null,
+    p_extra_ids: f.extraIds && f.extraIds.length > 0 ? [...f.extraIds] : undefined,
   });
   if (error) throw error;
-  return data as unknown as SpellBrowsePage;
+  return readJson<SpellBrowsePage>(data);
 }
 
 /**

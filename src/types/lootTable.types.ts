@@ -12,6 +12,7 @@
 import { parseExpression, maxExpression } from "@/lib/dice/dice";
 import type { Coins } from "@/lib/currency/currency";
 import type { AiProvenance } from "@/ai/provenance";
+import type { Tables, TablesInsert } from "./database.generated.ts";
 
 export const LOOT_CR_TIERS = ["any", "0-4", "5-10", "11-16", "17+"] as const;
 export type LootCrTier = (typeof LOOT_CR_TIERS)[number];
@@ -25,7 +26,7 @@ export const LOOT_CR_TIER_LABELS: Record<LootCrTier, string> = {
   "17+":   "CR 17+",
 };
 
-export interface LootEntry {
+export type LootEntry = {
   /** Stable client-side uuid for v-for keying + reorder safety. */
   id: string;
   /** Entry kind. Absent in legacy entries → treated as "item". */
@@ -55,28 +56,23 @@ export interface LootEntry {
   currency_label?: string | null;
   /** Whole coins per denomination key of the campaign's currency. */
   coins?: Coins;
-}
+};
 
-export interface LootTable {
-  id: string;
-  user_id: string;
-  campaign_id: string | null;
-  name: string;
-  description: string | null;
+/** A loot table, as `loot_tables` holds it. */
+export type LootTable = Omit<Tables<"loot_tables">, "cr_tier" | "entries" | "ai_provenance"> & {
   cr_tier: LootCrTier;
   entries: LootEntry[];
-  tags: string[];
-  notes: string | null;
-  monster_ids: string[];
-  /** Set when the table came out of the AI loot generator (#602); null for
-   *  hand-authored tables. Never removed once written — see
-   *  context/compliance/provenance-architecture.md. */
   ai_provenance?: AiProvenance | null;
-  created_at: string;
-  updated_at: string;
-}
+};
 
-export type LootTableInsert = Omit<LootTable, "id" | "user_id" | "created_at" | "updated_at">;
+export type LootTableInsert = Omit<
+  TablesInsert<"loot_tables">,
+  "id" | "user_id" | "created_at" | "updated_at" | "cr_tier" | "entries" | "ai_provenance"
+> & {
+  cr_tier?: LootCrTier;
+  entries?: LootEntry[];
+  ai_provenance?: AiProvenance | null;
+};
 export type LootTableUpdate = Partial<LootTableInsert>;
 
 // ── Validation ───────────────────────────────────────────────────────────────

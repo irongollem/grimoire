@@ -19,7 +19,7 @@ export function usePlayerBeliefs() {
     queryKey: computed(() => [CANON_KEY, "player-beliefs", campaign.activeCampaignId, previewMemberId.value] as const),
     queryFn: async ({ queryKey: [, , cid, memberId] }): Promise<string[]> => {
       if (!cid) throw new Error("usePlayerBeliefs fetched without a campaign");
-      const { data, error } = await supabase.rpc("get_player_common_beliefs", { p_campaign_id: cid, p_play_as_member_id: memberId });
+      const { data, error } = await supabase.rpc("get_player_common_beliefs", { p_campaign_id: cid, p_play_as_member_id: memberId ?? undefined });
       if (error) throw error;
       return (data as { belief: string }[]).map((row) => row.belief);
     },

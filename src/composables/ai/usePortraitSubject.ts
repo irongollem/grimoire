@@ -8,7 +8,7 @@
  */
 import { computed, type MaybeRefOrGetter, toValue } from "vue";
 import { useQuery } from "@tanstack/vue-query";
-import { supabase } from "@/lib/supabase";
+import { fromDynamicTable } from "@/lib/supabaseDynamic";
 import { useCampaignStore } from "@/stores/campaign";
 import type { PortraitKind } from "@/ai/useMissingPortrait";
 import {
@@ -37,7 +37,7 @@ export interface PortraitTarget {
 
 /** One row of `table` for this campaign, or null when the campaign has no such row. */
 async function readRow<T>(table: string, columns: string, campaignId: string, id: string): Promise<T | null> {
-  const { data, error } = await supabase.from(table).select(columns).eq("id", id).eq("campaign_id", campaignId).maybeSingle();
+  const { data, error } = await fromDynamicTable(table).select(columns).eq("id", id).eq("campaign_id", campaignId).maybeSingle();
   if (error) throw error;
   return data as T | null;
 }

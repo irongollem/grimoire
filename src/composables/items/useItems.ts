@@ -69,9 +69,10 @@ async function deleteItem(item: Item): Promise<void> {
  *  20260711000014), with `dm_notes` nulled. Players have no direct base-table
  *  read path (RLS is owner-only). A small list: it holds no library rows. */
 async function fetchPlayerVisibleItems(playAsMemberId: string | null): Promise<Item[]> {
-  const { data, error } = await supabase.rpc("get_player_visible_items", { p_play_as_member_id: playAsMemberId });
+  const { data, error } = await supabase.rpc("get_player_visible_items", { p_play_as_member_id: playAsMemberId ?? undefined })
+    .overrideTypes<Item[], { merge: false }>();
   if (error) throw error;
-  return (data ?? []) as Item[];
+  return data ?? [];
 }
 
 export function usePlayerItemProjection(getOptions?: () => { enabled?: boolean }) {

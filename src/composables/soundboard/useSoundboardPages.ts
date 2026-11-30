@@ -16,9 +16,10 @@ async function fetchPages(campaignId: string): Promise<SoundboardPage[]> {
     .select("*")
     .eq("campaign_id", campaignId)
     .order("sort_order", { ascending: true })
-    .order("name", { ascending: true });
+    .order("name", { ascending: true })
+    .overrideTypes<SoundboardPage[], { merge: false }>();
   if (error) throw error;
-  return data as SoundboardPage[];
+  return data;
 }
 
 async function createPage(page: { campaign_id: string; user_id: string; name: string; sort_order: number }): Promise<SoundboardPage> {
@@ -26,9 +27,10 @@ async function createPage(page: { campaign_id: string; user_id: string; name: st
     .from("soundboard_pages")
     .insert(page)
     .select()
-    .single();
+    .single()
+    .overrideTypes<SoundboardPage, { merge: false }>();
   if (error) throw error;
-  return data as SoundboardPage;
+  return data;
 }
 
 async function updatePage(id: string, update: SoundboardPageUpdate): Promise<SoundboardPage> {
@@ -37,9 +39,10 @@ async function updatePage(id: string, update: SoundboardPageUpdate): Promise<Sou
     .update(update)
     .eq("id", id)
     .select()
-    .single();
+    .single()
+    .overrideTypes<SoundboardPage, { merge: false }>();
   if (error) throw error;
-  return data as SoundboardPage;
+  return data;
 }
 
 async function deletePage(id: string): Promise<void> {

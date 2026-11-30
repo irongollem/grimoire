@@ -119,9 +119,10 @@ async function fetchLocations(campaignId: string, ownerId: string | null, parent
   // scale on top of this client-side, for views that mix tiers.
   const { data, error } = await query
     .order("sort_order", { ascending: true, nullsFirst: false })
-    .order("name", { ascending: true });
+    .order("name", { ascending: true })
+    .overrideTypes<Location[], { merge: false }>();
   if (error) throw error;
-  return data as Location[];
+  return data;
 }
 
 async function fetchAllLocations(campaignId: string, ownerId: string | null): Promise<LocationSummary[]> {
@@ -137,9 +138,10 @@ async function fetchAllLocations(campaignId: string, ownerId: string | null): Pr
     .select(LOCATION_SUMMARY_SELECT)
     .or(campaignScopeFilter(campaignId, user.id, ownerId))
     .order("sort_order", { ascending: true, nullsFirst: false })
-    .order("name", { ascending: true });
+    .order("name", { ascending: true })
+    .overrideTypes<LocationSummary[], { merge: false }>();
   if (error) throw error;
-  return data as unknown as LocationSummary[];
+  return data;
 }
 
 /**
@@ -149,9 +151,10 @@ async function fetchAllLocations(campaignId: string, ownerId: string | null): Pr
  */
 const locationBatcher = createIdBatcher<Location>({
   fetchMany: async (ids) => {
-    const { data, error } = await supabase.from("locations").select("*").in("id", ids);
+    const { data, error } = await supabase.from("locations").select("*").in("id", ids)
+    .overrideTypes<Location[], { merge: false }>();
     if (error) throw error;
-    return data as Location[];
+    return data;
   },
   idOf: (location) => location.id,
 });
@@ -173,9 +176,10 @@ async function createLocation(loc: LocationInsert): Promise<Location> {
     .from("locations")
     .insert({ ...loc, user_id: user!.id })
     .select()
-    .single();
+    .single()
+    .overrideTypes<Location, { merge: false }>();
   if (error) throw error;
-  return data as Location;
+  return data;
 }
 
 /**
@@ -207,9 +211,10 @@ async function updateLocation(id: string, update: LocationUpdate): Promise<Locat
     .update(update)
     .eq("id", id)
     .select()
-    .single();
+    .single()
+    .overrideTypes<Location, { merge: false }>();
   if (error) throw error;
-  return data as Location;
+  return data;
 }
 
 async function deleteLocation(id: string): Promise<void> {
@@ -505,11 +510,10 @@ export function useSharedLocations(enabled?: () => boolean) {
       if (cid === null) throw new Error("useSharedLocations fetched without an active campaign");
       const { data, error } = await supabase.rpc("get_player_visible_locations", {
         p_campaign_id: cid,
-        p_location_id: null,
-        p_play_as_member_id: playAs,
-      });
+        p_play_as_member_id: playAs ?? undefined,
+      }).overrideTypes<Location[], { merge: false }>();
       if (error) throw error;
-      return ((data ?? []) as Location[]).sort((a, b) => a.name.localeCompare(b.name));
+      return (data ?? []).sort((a, b) => a.name.localeCompare(b.name));
     },
     enabled: () => !!campaignId.value && (enabled?.() ?? true),
   });
@@ -529,12 +533,11 @@ export function usePlayerVisibleLocation(id: string | Ref<string>) {
     queryKey: computed(() => [QUERY_KEY, "player-one", idRef.value, tableUi.playingAsMemberId] as const),
     queryFn: async ({ queryKey: [, , locationId, playAs] }) => {
       const { data, error } = await supabase.rpc("get_player_visible_locations", {
-        p_campaign_id: null,
         p_location_id: locationId,
-        p_play_as_member_id: playAs,
-      });
+        p_play_as_member_id: playAs ?? undefined,
+      }).overrideTypes<Location[], { merge: false }>();
       if (error) throw error;
-      return ((data ?? []) as Location[])[0] ?? null;
+      return (data ?? [])[0] ?? null;
     },
     enabled: () => !!idRef.value,
   });
