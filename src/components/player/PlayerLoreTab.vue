@@ -450,7 +450,7 @@ function scheduleAutoSave() {
 }
 
 // ── Deity suggestions ────────────────────────────────────────────────────────
-const { data: allDeities } = usePlayerDeities();
+const { data: allDeities } = usePlayerDeities(undefined, () => member.id);
 const showDeityDropdown = ref(false);
 
 const deityHints = computed(() => {

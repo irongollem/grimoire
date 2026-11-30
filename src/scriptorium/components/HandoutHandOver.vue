@@ -91,7 +91,7 @@
  *
  * Renders a body and a footer as siblings: the dialog gives it its column.
  */
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { keepPreviousData, useQuery } from "@tanstack/vue-query";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
@@ -126,9 +126,20 @@ const toast = useToast();
 const { share, takeBack, isSharing } = useHandoutSharing();
 
 // Seeded once: the dialog mounts this fresh on every open, so a cancelled dialog never leaves a stale choice.
-// Who holds it now: every character when it is given to the party, else those named.
+// Who holds it now: every character when it is given to the party, else those named. A party handout has no
+// names until the party has loaded, so the seed waits for it (a seed taken earlier would show no ticks and no "Take back").
 const existing = computed(() => audienceMemberIds(handout, party.value.map((m) => m.id)));
-const recipients = ref<string[]>([...(existing.value.length ? existing.value : (initialRecipients ?? []))]);
+const recipients = ref<string[]>([]);
+let seeded = false;
+watch(
+  partyData,
+  (loaded) => {
+    if (seeded || (handout.audience === "party" && loaded === undefined)) return;
+    seeded = true;
+    recipients.value = [...(existing.value.length ? existing.value : (initialRecipients ?? []))];
+  },
+  { immediate: true },
+);
 const submitError = ref("");
 
 const allPicked = computed(() => party.value.length > 0 && recipients.value.length === party.value.length);

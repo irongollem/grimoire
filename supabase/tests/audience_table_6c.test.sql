@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(32);
+select plan(33);
 
 -- #1292 PR 6c: notes, puzzle_rooms, crafting_recipes, scriptorium_documents and npc_memories hold one audience value.
 -- The matrix (audience_matrix.test.sql) pins who reads what; this file pins what 6c changed: the data mapping, the old
@@ -148,6 +148,10 @@ insert into public.scriptorium_documents (id, user_id, campaign_id, title) value
 select public.share_handout('1292d000-0000-4000-8000-000000000133', array['1292d000-0000-4000-8000-0000000000b2', '1292d000-0000-4000-8000-0000000000b4']::uuid[]);
 select is((select audience::text || ':' || cardinality(audience_members) from public.scriptorium_documents where id = '1292d000-0000-4000-8000-000000000133'), 'party:0',
   'share_handout: ticking every character still at the table (Fen has fallen) stores the party itself, so a later joiner is shown it');
+-- Bug caught: removed was every character holding it before (Fen, fallen, included) minus the ticked, so re-sharing a
+-- party handout to the same active party reported a removal that never happens.
+select is((select (public.share_handout('1292d000-0000-4000-8000-000000000133', array['1292d000-0000-4000-8000-0000000000b2', '1292d000-0000-4000-8000-0000000000b4']::uuid[]) -> 'removed')::text), '[]',
+  'share_handout: re-sharing a party handout to the active party removes no one');
 select public.share_handout('1292d000-0000-4000-8000-000000000133', array['1292d000-0000-4000-8000-0000000000b2']::uuid[]);
 select is((select audience::text || ':' || cardinality(audience_members) from public.scriptorium_documents where id = '1292d000-0000-4000-8000-000000000133'), 'members:1',
   'share_handout: a subset is named members');

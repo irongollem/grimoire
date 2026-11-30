@@ -1092,8 +1092,9 @@ export const ENTITY_REGISTRY: Record<string, EntityDef> = {
     ],
     searchChildren: { table: "character_classes", parentColumn: "party_member_id", fields: ["class_name", "subclass_name"] },
     extraListColumns: ["level"],
-    // A character's level is derived (levels spent on classes + levels it holds unspent), so `*` does not carry it.
-    computedColumns: ["level"],
+    // A character's level and proficiency bonus are derived (from the levels spent on classes + the levels it holds
+    // unspent), so `*` does not carry them.
+    computedColumns: ["level", "proficiency_bonus"],
     campaignScope: "owned",
     imageFields: { portrait: "portrait_url" },
     // A new character is a classless level 1 (`unspent_levels: 1`), as in the web; the player picks the class in the app.
@@ -1133,7 +1134,6 @@ export const ENTITY_REGISTRY: Record<string, EntityDef> = {
         temp_hp: { type: "number" },
         speed: { type: "number", description: "In feet. Defaults to 30." },
         initiative_bonus: { type: "number" },
-        proficiency_bonus: { type: "number", description: "Defaults to 2." },
         str: { type: "number", description: "Ability score, not modifier. Defaults to 10." },
         dex: { type: "number" },
         con: { type: "number" },

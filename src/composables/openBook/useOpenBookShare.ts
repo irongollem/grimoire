@@ -55,15 +55,14 @@ export function useShareWithParty() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({
-      partyIds,
       targets,
       seedNpcFields,
     }: {
-      partyIds: readonly string[];
       targets: readonly ShareTarget[];
       seedNpcFields: ReadonlySet<string>;
     }) => {
-      if (partyIds.length === 0) throw new Error("Sharing with the party needs at least one party member");
+      // Every target stores the party itself (audience 'party'), so sharing needs no list of characters: a campaign with
+      // no characters yet can share too, and a later joiner reads it.
       const party = wholePartyAudience();
       for (const { type, ids } of targets) {
         const unique = [...new Set(ids)];

@@ -222,6 +222,7 @@ import { SKILLS, type SkillKey } from "@/types/party.types";
 import { useCharacterSpells } from "@/composables/party/useCharacterSpells";
 import { useLevelUpSpellCandidates } from "./useLevelUpSpellCandidates";
 import type { PartyMember } from "@/types/party.types";
+import { proficiencyBonusAt } from "@/rules/proficiencyBonus";
 import { provideCharacterRuleset, useRuleset } from "@/composables/rules/useRuleset";
 
 const props = defineProps<{
@@ -257,7 +258,7 @@ const spentBefore = computed(() => levelsSpent(existingClassOptions.value));
 const nextLevel = computed(() => spentBefore.value + 1);
 const spendingHeldLevel = computed(() => props.member.unspent_levels > 0);
 const levelAfter = computed(() => (spendingHeldLevel.value ? props.member.level : props.member.level + 1));
-const newProfBonus = computed(() => 2 + Math.floor((nextLevel.value - 1) / 4));
+const newProfBonus = computed(() => proficiencyBonusAt(nextLevel.value));
 
 // ── Hit points + hit dice ──────────────────────────────────────────────────────
 const hitDie = computed<number | null>(() => (customClass.value ?? systemClass.value)?.hit_die ?? null);
@@ -495,7 +496,6 @@ const { confirm, error, isPending } = useLevelUpConfirm({
   onDone: props.creation ? () => emit("done") : undefined,
   nextLevel,
   characterLevelAfter: levelAfter,
-  newProfBonus,
   hpGain,
   newHitDiceCount,
   postLevelupSpellSlots,

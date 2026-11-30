@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { ref } from "vue";
 import type { AudienceValue } from "@/types/audience.types";
-import { audienceRevealAdapter, audienceFromMembers, audienceFromVisibleTo, audienceIncludes, audienceLabel, audienceMemberIds, audienceWidened, revealLabel, revealState } from "./reveal";
+import { audienceRevealAdapter, audienceFromBackupRow, audienceFromMembers, audienceFromVisibleTo, audienceIncludes, audienceLabel, audienceMemberIds, audienceWidened, revealLabel, revealState } from "./reveal";
 
 const PARTY = ["a", "b", "c"];
 
@@ -199,5 +199,31 @@ describe("audienceRevealAdapter.storedState", () => {
     expect(audienceRevealAdapter(nobody, () => []).storedState?.()).toBe("private");
     const some = ref({ audience: "members" as const, audience_members: ["a"] });
     expect(audienceRevealAdapter(some, () => PARTY).storedState?.()).toBeNull();
+  });
+});
+
+describe("audienceRevealAdapter on a party that has not loaded", () => {
+  // Bug caught (#1292 6b review): unticking one character of a whole-party row before the party list loaded stored
+  // members:[that one id] (audienceMemberIds([]) then audienceFromMembers), silently narrowing the share.
+  it("refuses to narrow a whole-party row while the party list is empty", () => {
+    const party = ref({ audience: "party" as const, audience_members: [] as string[] });
+    const seen: unknown[] = [];
+    audienceRevealAdapter(party, () => [], (next) => seen.push(next)).toggleMember("a");
+    expect(party.value.audience).toBe("party");
+    expect(seen).toEqual([]);
+  });
+});
+
+describe("audienceFromBackupRow", () => {
+  // Bug caught: a backup row with audience 'members' and no members violated the audience check and aborted the restore.
+  it("reads 'members' with no members as nobody, and keeps real members", () => {
+    expect(audienceFromBackupRow("members", [])).toEqual({ audience: "nobody", audience_members: [] });
+    expect(audienceFromBackupRow("members", undefined)).toEqual({ audience: "nobody", audience_members: [] });
+    expect(audienceFromBackupRow("members", ["a"])).toEqual({ audience: "members", audience_members: ["a"] });
+  });
+  // Bug caught: 'party' carrying stray members, or an unknown value, reaching the insert as is.
+  it("drops members from party and reads an unknown value as nobody", () => {
+    expect(audienceFromBackupRow("party", ["a"])).toEqual({ audience: "party", audience_members: [] });
+    expect(audienceFromBackupRow("everyone", ["a"])).toEqual({ audience: "nobody", audience_members: [] });
   });
 });

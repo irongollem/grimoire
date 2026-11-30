@@ -123,6 +123,7 @@ import PartyMemberProficienciesTab from "./PartyMemberProficienciesTab.vue";
 import PartyMemberPersonaTab from "./PartyMemberPersonaTab.vue";
 import CharacterAiPlay from "./CharacterAiPlay.vue";
 import { darkvisionFeet } from "@/rules/speciesStats";
+import { proficiencyBonusAt } from "@/rules/proficiencyBonus";
 import { provideCharacterRuleset, useRuleset } from "@/composables/rules/useRuleset";
 import { useCampaignSpecies } from "@/composables/rules/useSpecies";
 import {
@@ -435,14 +436,7 @@ function setSlotMax(index: number, value: number) {
 }
 
 // --- Proficiency bonus ---
-const profBonus = computed(() => {
-  const l = multiclassTotal.value;
-  if (l >= 17) return 6;
-  if (l >= 13) return 5;
-  if (l >= 9) return 4;
-  if (l >= 5) return 3;
-  return 2;
-});
+const profBonus = computed(() => proficiencyBonusAt(multiclassTotal.value));
 
 // --- Campaign members ---
 const { data: campaignMembers } = useCampaignMembers();
@@ -533,8 +527,6 @@ async function save() {
   try {
     const partyMemberId = props.member.id;
     const changed = changes(buildPayload);
-    // Derived from the class rows, not edited here, so it is compared to the row directly.
-    if (profBonus.value !== props.member.proficiency_bonus) changed.proficiency_bonus = profBonus.value;
     if (Object.keys(changed).length > 0) {
       await update({ id: partyMemberId, update: changed });
     }
