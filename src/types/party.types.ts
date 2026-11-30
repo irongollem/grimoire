@@ -188,6 +188,10 @@ export interface PartyMember {
   int: number;
   wis: number;
   cha: number;
+  /**
+   * Derived by the database from the levels spent on classes (`public.proficiency_bonus`, a computed field like
+   * `level`), so a query must select it by name; `*` does not include it. Never written.
+   */
   proficiency_bonus: number;
   skill_proficiencies: SkillProficiencies;
   saving_throw_proficiencies: SaveKey[];
@@ -266,7 +270,7 @@ export interface ConcentrationState {
  * `level` is derived (the class rows plus `unspent_levels`), so it is never written; a character's classes are its
  * `character_classes` rows. `unspent_levels` defaults to 0 and is set only for a character created without a class.
  */
-export type PartyMemberInsert = Omit<PartyMember, "id" | "user_id" | "owner_user_id" | "is_dm_managed" | "assumed_from_id" | "ac" | "created_at" | "updated_at" | "level_choices" | "ruleset" | "level" | "unspent_levels" | "days_without_food"> & {
+export type PartyMemberInsert = Omit<PartyMember, "id" | "user_id" | "owner_user_id" | "is_dm_managed" | "assumed_from_id" | "ac" | "created_at" | "updated_at" | "level_choices" | "ruleset" | "level" | "proficiency_bonus" | "unspent_levels" | "days_without_food"> & {
   unspent_levels?: number;
   owner_user_id?: string | null;
   /** The column's default (0) for a new character: nobody starts out hungry. */

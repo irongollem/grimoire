@@ -1,0 +1,164 @@
+/**
+ * The vocabulary of the rule engine (#911): what a rule can do to a number, in data.
+ *
+ * A rule is data on the thing that imposes it (a feature row's `mechanics.passive`, a condition, later an item, a
+ * custom rule or an encounter event), in these shapes; it reaches a number only through the resolvers in
+ * `resolve.ts`. The shapes are plain JSON so they live in jsonb and are authored in a form. They follow the
+ * architecture sketch recorded on #911; the few additions the sketch did not name are marked "Added".
+ *
+ * Edge-importable: type imports only, all relative.
+ */
+import type { ByLevel } from "../../../rules/features/mechanics.types.ts";
+import type { SkillKey } from "../../../types/party.types.ts";
+
+/** The six abilities (the same union as `AbilityKey` in rules/characterCreation.ts). */
+export type AbilityKey = "str" | "dex" | "con" | "int" | "wis" | "cha";
+
+/** A number a rule adds. A list of amounts is summed. */
+export type Amount =
+  | { kind: "flat"; value: number }
+  | { kind: "ability"; ability: AbilityKey }
+  /** Proficiency bonus times the multiplier (Jack of All Trades: 0.5, rounded down). */
+  | { kind: "proficiency"; multiplier?: 0.5 | 1 | 2 }
+  /** `per` (default 1) for each level: of the class that grants the effect, or of the character. */
+  | { kind: "level"; of: "class" | "character"; per?: number }
+  /** The value at the nearest listed level at or below the granting class level. */
+  | { kind: "by_level"; values: ByLevel<number> }
+  /** A custom rule's current value. */
+  | { kind: "tracker" };
+
+/**
+ * Which d20 Tests an effect covers. A part left out means any. Added: `{ roll: "any" }`, every d20 Test (2024
+ * Exhaustion); `within_five_feet` on an attack (Prone: advantage from within 5 ft, disadvantage from farther).
+ */
+export type D20Test =
+  | { roll: "any" }
+  | { roll: "attack"; delivery?: "melee" | "ranged"; with?: "weapon" | "spell" | "unarmed"; within_five_feet?: boolean }
+  | { roll: "check"; abilities?: AbilityKey[]; skills?: SkillKey[]; unproficient_only?: boolean }
+  /** `against`: what the save resists ("frightened", "poison", "magic"). */
+  | { roll: "save"; abilities?: AbilityKey[]; against?: string[] }
+  | { roll: "initiative" }
+  | { roll: "death_save" }
+  | { roll: "concentration" };
+
+/**
+ * The d20 Test being rolled, which a resolver is asked about. Added: the sketch gives only the filter (`D20Test`);
+ * this is the roll it is matched against. An initiative roll also counts as a Dex check, a concentration roll as a
+ * Con save and a death save as a save.
+ */
+export type D20Roll =
+  | { roll: "attack"; delivery?: "melee" | "ranged"; with?: "weapon" | "spell" | "unarmed"; within_five_feet?: boolean }
+  | { roll: "check"; ability?: AbilityKey; skill?: SkillKey; /** Absent means not known. */ proficient?: boolean }
+  | { roll: "save"; ability?: AbilityKey; against?: string[] }
+  | { roll: "initiative" }
+  | { roll: "death_save" }
+  | { roll: "concentration" };
+
+/** The conditions under which an effect holds. Every part given must hold. */
+export interface When {
+  armor?: "none" | "light" | "medium" | "heavy" | "not_heavy";
+  /** Whether a shield is carried. */
+  shield?: boolean;
+  /** A toggle of the granting feature that is switched on. */
+  toggle?: string;
+  /** A condition on the bearer. */
+  condition?: string;
+  /** The granting item is equipped / attuned. */
+  equipped?: boolean;
+  attuned?: boolean;
+  /** The edition the effect belongs to, for a rule that differs between 2014 and 2024. */
+  ruleset?: "2014" | "2024";
+}
+
+export const MOVEMENTS = ["walk", "fly", "swim", "climb", "burrow"] as const;
+export type Movement = (typeof MOVEMENTS)[number];
+export const SPEED_OPS = ["add", "multiply", "cap", "as_walk"] as const;
+export type SpeedOp = (typeof SPEED_OPS)[number];
+export const SENSES = ["darkvision", "blindsight", "tremorsense", "truesight", "devils_sight"] as const;
+export type SenseKind = (typeof SENSES)[number];
+export const DEFENSE_LEVELS = ["resistance", "immunity", "vulnerability"] as const;
+export type DefenseLevel = (typeof DEFENSE_LEVELS)[number];
+export const PROMPT_TRIGGERS = ["turn_start", "turn_end", "short_rest", "long_rest"] as const;
+export type PromptTrigger = (typeof PROMPT_TRIGGERS)[number];
+/** What a feature, spell or item can switch on for its bearer. */
+export const UNLOCK_SYSTEMS = ["wild_shape", "sorcery", "infusions", "ki", "maneuvers", "favored_foe", "disguise"] as const;
+export type Unlock = (typeof UNLOCK_SYSTEMS)[number];
+export const ROLL_KINDS = ["any", "attack", "check", "save", "initiative", "death_save", "concentration"] as const;
+
+/** Whose roll an effect is about: the bearer's own (`by`), or a roll made against the bearer (`against`). */
+export type Side = "by" | "against";
+
+export type PassiveEffect = { when?: When; side?: Side } & (
+  | { kind: "d20_mode"; test: D20Test; mode: "advantage" | "disadvantage" }
+  | { kind: "d20_bonus"; test: D20Test; add: Amount[]; /** Dice added to the roll (Bless: 1d4). */ dice?: string }
+  /** A natural roll below `min_die` counts as `min_die` (Reliable Talent: 10). */
+  | { kind: "d20_floor"; test: D20Test; min_die: number }
+  /** A way to work out AC: `base` plus the amounts. Usable with a shield only where `allows_shield`. */
+  | { kind: "ac_base"; label: string; base: number; add: Amount[]; allows_shield: boolean }
+  | { kind: "ac_bonus"; add: Amount[] }
+  | { kind: "ac_floor"; value: number }
+  /** `mode` is the movement it is about, or all of them. `value` is summed; `as_walk` takes none. */
+  | { kind: "speed"; mode: Movement | "all"; op: SpeedOp; value: Amount[] }
+  /** Counts as this many size categories larger for carrying (Powerful Build: 1). */
+  | { kind: "size"; purpose: "carry"; steps: number }
+  | { kind: "sense"; sense: SenseKind; feet: number }
+  | { kind: "defense"; level: DefenseLevel; damage_types: string[] }
+  | { kind: "condition_immunity"; conditions: string[] }
+  | { kind: "hp_max"; add: Amount[] }
+  /** The count at the nearest level at or below the granting class level; `only` limits it to one kind of attack. */
+  | { kind: "attacks_per_action"; count: ByLevel<number>; only?: "pact_weapon" }
+  /** A natural roll this high or higher is a critical hit (Champion: 19). */
+  | { kind: "crit_range"; from: number }
+  /** Imposes a real condition on the bearer while active. */
+  | { kind: "condition"; name: string; level?: number }
+  | { kind: "prompt_save"; trigger: PromptTrigger; ability: AbilityKey; dc: Amount[]; on_fail: PassiveEffect[] }
+  | { kind: "unlocks"; system: Unlock }
+  /** Stays text, for what cannot be mechanised. */
+  | { kind: "note"; text: string }
+  /** Added: a hit on the bearer is a critical hit (Paralyzed, Unconscious: from within 5 ft). Use with `side: "against"`. */
+  | { kind: "auto_crit_against"; within_feet?: number }
+);
+
+export type PassiveEffectKind = PassiveEffect["kind"];
+
+export const PASSIVE_EFFECT_KINDS = [
+  "d20_mode",
+  "d20_bonus",
+  "d20_floor",
+  "ac_base",
+  "ac_bonus",
+  "ac_floor",
+  "speed",
+  "size",
+  "sense",
+  "defense",
+  "condition_immunity",
+  "hp_max",
+  "attacks_per_action",
+  "crit_range",
+  "condition",
+  "prompt_save",
+  "unlocks",
+  "note",
+  "auto_crit_against",
+] as const satisfies readonly PassiveEffectKind[];
+
+/** Where an effect came from, for the reason shown beside the number ("Disadvantage: Poisoned"). */
+export type SourceKind = "feature" | "condition" | "item" | "rule" | "optional_rule" | "event" | "dm";
+
+export interface EffectSource {
+  kind: SourceKind;
+  /** Stable: two effects with the same id are one source, so a bonus is counted once. */
+  id: string;
+  label: string;
+  /** Added: the level in the granting class, for an amount that reads "of class" or a level table. */
+  classLevel?: number;
+}
+
+export type Sourced = { effect: PassiveEffect; source: EffectSource };
+
+/** A resolver's answer: the number or mode, and every effect that moved it. */
+export interface Resolved<T> {
+  value: T;
+  reasons: Sourced[];
+}
