@@ -23,6 +23,15 @@ export type BackgroundOriginFeat = {
  * Player character backgrounds (Acolyte, Outlander, Urchin …). Modelled on
  * the Open5e `/v1/backgrounds/` schema plus Grimoire-specific fields
  * (tags, custom image, Tiptap JSON description).
+ *
+ * What the columns mean beyond their type:
+ * - `description` is Tiptap JSON or plain prose: what the background is narratively.
+ * - `equipment` is a free-text starting-equipment list; Open5e ships it as prose.
+ * - `feat_grant_name` (2024 PHB: every background grants a feat at 1st level) is a free-text name, so any ruleset
+ *   or homebrew feat can be referenced; `feat_grant_description` is an optional summary of what the feat does, for
+ *   in-app display.
+ * - `suggested_characteristics` is a block of personality trait / ideal / bond / flaw suggestions.
+ * - `source_document_key` is the book a library row (or a copy of one) belongs to: the key to label it by.
  */
 type BackgroundRow = Tables<"backgrounds">;
 

@@ -204,8 +204,5 @@ export interface RemoveRequest {
   slotId: string;
   fromService: boolean;
 }
-export interface RemoveResponse {
-  ok: true;
-}
 
 export type VoiceStudioRequest = DesignRequest | KeepRequest | LibrarySearchRequest | LibraryAddRequest | AccountRequest | LookupRequest | SampleRequest | GreetingRequest | RemoveRequest;

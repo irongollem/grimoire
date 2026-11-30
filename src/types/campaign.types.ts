@@ -31,7 +31,8 @@ export type { ExploreParty };
  * - `image_provider` is the active image provider selection (text is picked by the platform).
  * - `ai_enabled` is the tri-state EU AI Act consent (context/compliance/ai-act.md section 4): true = owner opted
  *   in, false = owner explicitly declined, null = not chosen yet. New campaigns start null; only the owner may
- *   choose.
+ *   choose. A create leaves it out so the campaign starts unchosen (see the column comment on
+ *   `campaigns.ai_enabled`).
  * - `ical_token` is a UUID used as the shared secret for the iCal subscription URL.
  * - `open_land_terrain` is the terrain between places with no road, which a journey across a map goes over (#1222;
  *   `rules/travelSpeed.ts`).
