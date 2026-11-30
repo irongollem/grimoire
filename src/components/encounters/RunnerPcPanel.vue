@@ -15,7 +15,7 @@
           <span v-if="member.temp_hp > 0" class="text-ink-info">+{{ member.temp_hp }}</span>
         </strong>
       </div>
-      <div class="detail-stat"><span>Speed</span><strong>{{ member.speed }} ft.</strong></div>
+      <div class="detail-stat" :title="speed.title ?? undefined"><span>Speed</span><strong>{{ speed.text }}</strong></div>
       <div class="detail-stat"><span>Prof</span><strong>+{{ profBonus }}</strong></div>
     </div>
     <CharacterDefenses :grants="defenseGrants" class="mt-2" />
@@ -131,6 +131,8 @@ import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
 import { jackOfAllTradesBonus, skillCheckBonus } from "@/rules/skillCheck";
 import { abilityCheckAsk, abilitySaveAsk, characterSkillAsk, memberD20Extras, wornForm, type RunnerD20Ask } from "@/composables/encounters/runnerD20";
 import { useMemberGrants } from "@/composables/features/useGrantedClassFeatures";
+import { combatantSpeeds } from "@/rules/fight/combatantSpeeds";
+import { speedLine } from "@/rules/fight/creatureSpeed";
 import { useWornGear } from "@/composables/party/useWornGear";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { classLabel } from "@/lib/party/classLabel";
@@ -225,8 +227,9 @@ function saveBonus(key: SaveKey): number {
 // effects are in it once, so the save shown here (entry + the engine's flat bonus) is the one `useRunnerRolls` rolls.
 const grants = useMemberGrants(() => member);
 const { wornGearFor, isReady: gearReady } = useWornGear();
+const extras = computed(() => memberD20Extras(member, grants.granted.value, wornForm(combatant, monsters), { worn: wornGearFor(member.id), ready: gearReady.value }));
 const playerSaves = computed<Record<string, SaveEntry>>(() => {
-  const creature = { conditions: member.conditions, ...memberD20Extras(member, grants.granted.value, wornForm(combatant, monsters), { worn: wornGearFor(member.id), ready: gearReady.value }) };
+  const creature = { conditions: member.conditions, ...extras.value };
   return Object.fromEntries(
     ABILITY_KEYS.map((s) => {
       const entry = { bonus: saveBonus(s.key as SaveKey), proficient: member.saving_throw_proficiencies.includes(s.key as SaveKey) };
@@ -235,13 +238,17 @@ const playerSaves = computed<Record<string, SaveEntry>>(() => {
   );
 });
 
+// How fast the character is on the board: the sheet's walk (or the form's speeds while shaped), then its features, gear and the
+// conditions it carries in this fight (`combatantSpeeds`).
+const speed = computed(() => speedLine(combatantSpeeds(combatant, { monsters, npcs: [], members: [member] }, { extras: extras.value, ruleset: ruleset.value })));
+
 // What the character resists and is immune to, as a damage roll asks it (`creatureDefenses`): its features, gear and conditions, and the
 // Wild Shape form's own while shaped. The same creature the saves above are judged by.
 const defenseGrants = computed(() =>
   creatureDefenses({
     block: defenseBlockOf(combatant, { monsters, npcs: [], companions: [], form: (id) => monsters.find((m) => m.id === id)?.stat_block ?? null }),
     blockLabel: "Wild Shape form",
-    creature: { conditions: combatant.conditions, ...memberD20Extras(member, grants.granted.value, wornForm(combatant, monsters), { worn: wornGearFor(member.id), ready: gearReady.value }) },
+    creature: { conditions: combatant.conditions, ...extras.value },
     ruleset: ruleset.value,
   }).grants,
 );

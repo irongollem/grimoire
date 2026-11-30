@@ -28,7 +28,7 @@ import PlayerCharacterHeader from "./PlayerCharacterHeader.vue";
 
 const member = {
   id: "m1", name: "Wren", campaign_id: null, ruleset: "2014", conditions: [], curses: [], level: 3, current_hp: 5, max_hp: 10, temp_hp: 0,
-  str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10, proficiency_bonus: 2, class_choices: {}, speed: 30, experience_points: 0,
+  str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10, proficiency_bonus: 2, class_choices: {}, speed: 30, experience_points: 0, origin_grants: { species: null, background: null },
 } as unknown as PartyMember;
 
 let wrapper: ReturnType<typeof mount> | null = null;
@@ -78,5 +78,49 @@ describe("PlayerCharacterHeader defenses", () => {
     wrapper.unmount();
     wrapper = mountWith(member);
     expect(wrapper.find("[data-defenses]").exists()).toBe(false);
+  });
+});
+
+describe("PlayerCharacterHeader speed", () => {
+  const mountWith = (m: PartyMember, props: Record<string, unknown> = {}, rolls = testRolls(m)) =>
+    mount(PlayerCharacterHeader, {
+      props: { member: m, rolls, ...props },
+      global: { stubs: { RestButtons: true, PlayerHpControls: true, AcBreakdownPopover: true, SubclassVariantControl: true, MiniPortraitOverlay: true, FocalImage: true, PlayerConditions: true } },
+    });
+  const tile = (w: ReturnType<typeof mount>) => w.findAll("dl > div").find((d) => d.text().includes("Speed"))!;
+  const fastMovement = { feature: { id: "fm", name: "Fast Movement" }, mechanics: { passive: [{ kind: "speed", mode: "walk", op: "add", value: [{ kind: "flat", value: 10 }] }] } } as never;
+
+  // Bug: the tile printed the stored number, so Fast Movement never reached the sheet and the reason was nowhere to read.
+  it("counts what the character's features add, and names it in the tile's title", () => {
+    wrapper = mountWith(member, {}, testRolls(member, { features: [fastMovement], ruleset: "2024" }));
+    expect(tile(wrapper).text()).toContain("40");
+    expect(tile(wrapper).find("dd").attributes("title")).toBe("40 ft (Fast Movement)");
+  });
+
+  // Bug: a Grappled character's sheet kept saying it could walk.
+  it("a condition that stops the character shows 0", () => {
+    const grappled = { ...member, conditions: [{ name: "Grappled" }] } as PartyMember;
+    wrapper = mountWith(grappled, {}, testRolls(grappled, { ruleset: "2024" }));
+    expect(tile(wrapper).text()).toContain("0");
+    expect(tile(wrapper).text()).not.toContain("30");
+  });
+
+  // Bug: the species' fly speed had no place on the sheet, so only the walk was ever read out.
+  it("says the other movements in a line of their own", () => {
+    const winged = { ...member, origin_grants: { species: { speed: { walk: 30, fly: 50 }, subrace: null }, background: null } } as PartyMember;
+    wrapper = mountWith(winged);
+    expect(wrapper.find("[data-testid=other-speeds]").text()).toContain("fly 50 ft");
+    wrapper.unmount();
+    wrapper = mountWith(member);
+    expect(wrapper.find("[data-testid=other-speeds]").exists()).toBe(false);
+  });
+
+  // Bug: a shaped druid walked at its own speed, or kept its species' fly speed, beside the beast's.
+  it("while Wild Shaped the form's speeds replace the character's", () => {
+    const shaped = { ...member, origin_grants: { species: { speed: { walk: 30, fly: 50 }, subrace: null }, background: null } } as PartyMember;
+    const wildshape = { monster_id: "wolf", beast_name: "Wolf", beast_ac: "13", beast_hp: 9, beast_max_hp: 11, beast_image_url: null, beast_dex: 16 };
+    wrapper = mountWith(shaped, { wildshape, beastSpeed: "40 ft." });
+    expect(tile(wrapper).text()).toContain("40");
+    expect(wrapper.find("[data-testid=other-speeds]").exists()).toBe(false);
   });
 });

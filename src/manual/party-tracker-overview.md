@@ -36,7 +36,7 @@ On each character's card:
 5. Toggle **Inspiration** with the sparkle icon on the card.
 6. Under the character's name, a **with [name]** tag shows when another player is looking after the character for the evening, and the eye icon previews the player's view (see [Inviting Players](#inviting-players)).
 
-Passive skills (AC, Speed, Perception, Insight, Investigation, Arcana, History, Nature, Religion) and any saving-throw proficiencies are shown read-only on the card: they're calculated from the character sheet, not edited here.
+Passive skills (AC, Speed, Perception, Insight, Investigation, Arcana, History, Nature, Religion) and any saving-throw proficiencies are shown read-only on the card: they're calculated from the character sheet, not edited here. Speed counts what the character wears and holds (Fast Movement, heavy armor that is too heavy for them, a species' wings or fins) and any condition on them; hover it to see why, and a shaped druid shows the beast's speeds.
 
 ## Editing a character
 

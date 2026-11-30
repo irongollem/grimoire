@@ -28,6 +28,7 @@
             :species-name="speciesName"
             :background-name="backgroundName"
             :ac="ac"
+            :speed="speed"
             :jack="jack"
             :items="items"
             :backstory-opening="backstoryOpening ?? null"
@@ -44,6 +45,7 @@
             :senses-text="sensesText"
             :background-name="backgroundName"
             :ac="ac"
+            :speed="speed"
             :jack="jack"
           />
         </div>
@@ -123,6 +125,7 @@ import type { Item } from "@/types/item.types";
 import { useBackstoryOpening } from "@/composables/party/usePartyMemberBackstory";
 import { useMemberArmorClass } from "@/composables/party/useArmorClass";
 import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
+import { useSheetSpeed } from "@/composables/party/useSheetSpeed";
 import {
   useCharacterSheetPdf,
   SHEET_THEMES,
@@ -151,6 +154,8 @@ const { member, inventory, storageKey, speciesName = null, sensesText = null, ba
 const { ac, settled: settledAc } = useMemberArmorClass(() => member);
 // Jack of All Trades, from the features the character's classes grant; the export waits for it (`settledJack`).
 const { jack, settledJack } = useJackOfAllTrades(() => member);
+// The speed, stated as the AC is: features and gear in it, no conditions.
+const { speed, settled: settledSpeed } = useSheetSpeed(() => member);
 
 // The sheet's hit dice and casting ability come from the class rows and the
 // definitions they are pinned to. The sheet waits for all four to load rather
@@ -188,6 +193,7 @@ async function doExport() {
   if (!classInput.value) return;
   // The printed AC is final: wait for the features it is worked out from, so it is not the unarmoured number.
   await settledAc();
+  await settledSpeed();
   const settled = await settledJack();
   await exportPdf(member, inventory, classInput.value, {
     pageSize: pageSize.value,
@@ -198,6 +204,7 @@ async function doExport() {
     sensesText,
     backgroundName,
     ac: ac.value,
+    speed: speed.value,
     jack: settled,
     items,
   });

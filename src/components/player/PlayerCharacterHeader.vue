@@ -228,7 +228,7 @@
         <dt class="text-center text-label leading-tight text-muted-foreground">
           <span class="@3xl:hidden">{{ cs.short }}</span><span class="@max-3xl:hidden">{{ cs.label }}</span>
         </dt>
-        <dd class="relative flex h-12 w-full items-center justify-center text-heading font-bold leading-none text-foreground @3xl:w-16">
+        <dd class="relative flex h-12 w-full items-center justify-center text-heading font-bold leading-none text-foreground @3xl:w-16" :title="cs.title">
           <svg
             v-if="cs.shield"
             viewBox="0 0 40 48"
@@ -257,6 +257,9 @@
          wrapping, where a full basis would squeeze the name column to nothing. -->
     <p v-if="sensesText" class="basis-full text-caption text-muted-foreground @3xl:basis-auto @3xl:max-w-48 @3xl:pt-1">
       <span class="font-semibold">Senses:</span> {{ sensesText }}
+    </p>
+    <p v-if="speed.others" class="basis-full text-caption text-muted-foreground @3xl:basis-auto @3xl:max-w-48 @3xl:pt-1" data-testid="other-speeds">
+      <span class="font-semibold">Also moves:</span> {{ speed.others }}
     </p>
     <CharacterDefenses :grants="defenseGrants" class="basis-full" />
   </div>
@@ -297,7 +300,6 @@ import { xpForNextLevel, xpForLevel } from "@/types/party.types";
 import { useLevelUp } from "@/composables/party/useLevelUp";
 import type { WildshapeState } from "@/types/encounter.types";
 import { useFormPortraits } from "@/composables/party/useFormPortraits";
-import { walkingSpeed } from "@/lib/movement";
 import { useAllSpecies } from "@/composables/rules/useSpecies";
 import { useIsRuleEnabled } from "@/composables/rules/useOptionalRules";
 import FocalImage from "@/components/common/media/FocalImage.vue";
@@ -305,6 +307,7 @@ import { useLowArt } from "@/composables/useLowArt";
 import AcBreakdownPopover from "@/components/player/AcBreakdownPopover.vue";
 import CharacterDefenses from "@/components/common/statblock/CharacterDefenses.vue";
 import { creatureDefenses } from "@/rules/fight/creatureDefenses";
+import { characterSpeeds, speedLine } from "@/rules/fight/creatureSpeed";
 import { useMonstersByIds } from "@/composables/monsters/useMonstersByIds";
 import SubclassVariantControl from "@/components/player/SubclassVariantControl.vue";
 import RestButtons from "@/components/player/RestButtons.vue";
@@ -318,7 +321,7 @@ import type { AppInputHandle } from "@/components/common/controls/fieldVariants"
 const props = defineProps<{
   member: PartyMember;
   wildshape?: WildshapeState;
-  /** The beast's speed string while wild-shaped; its walking speed replaces the character's. */
+  /** The beast's speed string while wild-shaped; its speeds replace the character's. */
   beastSpeed?: string | null;
   hidePlayerActions?: boolean;
   /** The character's d20 answers: what conditions and features add to every roll is read from them. */
@@ -470,10 +473,23 @@ const initiativeDisplay = computed(() => {
   return total >= 0 ? `+${total}` : `${total}`;
 });
 
+// How fast, as the rules work it out for the creature the rolls are judged by: Fast Movement, heavy armor and conditions are in it, and a
+// Wild Shape form's own speeds replace the character's. The tile has room for the walk; the other movements go in the line under the boxes.
+const speed = computed(() =>
+  speedLine(
+    characterSpeeds({
+      member: props.member,
+      form: props.wildshape ? { speed: props.beastSpeed } : null,
+      creature: props.rolls.creature(),
+      ruleset: ruleset.value,
+    }),
+  ),
+);
+
 const combatStats = computed(() => [
   { label: "Armor Class", short: "AC",       value: displayAc.value, suffix: "", shield: true, rolls: false },
   { label: "Initiative",  short: "Init",     value: initiativeDisplay.value, suffix: "", shield: false, rolls: true },
-  { label: "Speed",       short: "Speed",    value: (props.wildshape ? walkingSpeed(props.beastSpeed) : null) ?? props.member.speed, suffix: "ft", shield: false, rolls: false },
+  { label: "Speed",       short: "Speed",    value: speed.value.walkFeet === null ? speed.value.walk : speed.value.walkFeet, suffix: speed.value.walkFeet === null ? "" : "ft", shield: false, rolls: false, title: speed.value.tip },
   { label: "Proficiency", short: "Prof",     value: `+${props.member.proficiency_bonus}`, suffix: "", shield: false, rolls: false },
   { label: "Hit Dice",    short: "Hit Dice", value: `${hitDiceRemaining.value}/${memberTotalLevel.value}`, suffix: hitDicePoolLabel.value, shield: false, rolls: false },
 ]);

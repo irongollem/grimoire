@@ -3,7 +3,8 @@
 // the two can never disagree about what a creature may do. Pure: the database is the caller's business.
 
 import type { FactionSides } from "../../../src/rules/fight/sides.ts";
-import { combatantSpeed } from "../../../src/lib/encounters/combatantSpeed.ts";
+import { combatantSpeeds, type SpeedMember } from "../../../src/rules/fight/combatantSpeeds.ts";
+import type { D20Extras } from "../../../src/rules/d20.ts";
 import { strongestBreakFreeAbility } from "../../../src/rules/fight/resolution/breakFree.ts";
 import { actionAvailability } from "../../../src/rules/encounterTurn.ts";
 import type { FightMap } from "../../../src/rules/fight/terrain/battleMap.ts";
@@ -55,7 +56,9 @@ export interface TurnOptionsFacts {
   ruleset: RulesetKey;
   sources: StatBlockSources;
   /** The party members' sheet speeds; a creature with a stat block never reads one, so a caller that refuses players may pass none. */
-  members: { id: string; speed: number }[];
+  members: SpeedMember[];
+  /** What the caller has loaded of the mover's features, worn gear and scores (`playerD20Extras`), so its speed carries Fast Movement and armor's penalty; `{}` for a creature it knows nothing more of. */
+  extras: D20Extras;
   /** The fight's map, or null when it has none the rules can use. */
   map: FightMap | null;
   /**
@@ -68,12 +71,8 @@ export interface TurnOptionsFacts {
 /** The options as `turnOptions` composes them, before any gate or numbers. */
 export function assembleTurnOptions(facts: TurnOptionsFacts): { options: TurnOption[]; attacks: UsableAttack[]; spells: CastNow[] } {
   const { mover, sources } = facts;
-  const budgetFeet = movementBudgetFeet({
-    speed: combatantSpeed(mover, { monsters: sources.monsters, npcs: sources.npcs, members: facts.members }),
-    movementUsed: mover.movement_used,
-    conditions: mover.conditions,
-    ruleset: facts.ruleset,
-  });
+  const speeds = combatantSpeeds(mover, { monsters: sources.monsters, npcs: sources.npcs, members: facts.members }, { extras: facts.extras, ruleset: facts.ruleset });
+  const budgetFeet = movementBudgetFeet({ speed: speeds === null ? null : speeds.speeds.walk, movementUsed: mover.movement_used });
   const block = statBlockOf(mover, sources);
   const attacks = usableAttacks(mover, block);
   const spells = block === null || facts.spellRecords === undefined ? [] : castableNow(block, mover, facts.spellRecords, facts.ruleset, { kindsChecked: true });

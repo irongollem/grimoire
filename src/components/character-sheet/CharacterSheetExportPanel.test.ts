@@ -4,8 +4,10 @@ import { ref } from "vue";
 import { flushPromises, mount } from "@vue/test-utils";
 import type { PartyMember } from "@/types/party.types";
 
-const h = vi.hoisted(() => ({ exportPdf: vi.fn(), release: null as null | (() => void), gate: null as null | Promise<void> }));
+const h = vi.hoisted(() => ({ exportPdf: vi.fn(), release: null as null | (() => void), gate: null as null | Promise<void>, speedGate: null as null | Promise<void>, releaseSpeed: null as null | (() => void) }));
 const acValue = ref(10);
+const speed = ref({ walkFeet: 30 });
+vi.mock("@/composables/party/useSheetSpeed", () => ({ useSheetSpeed: () => ({ speed, settled: () => h.speedGate }) }));
 vi.mock("@/composables/party/useArmorClass", () => ({
   useMemberArmorClass: () => ({ ac: acValue, settled: () => h.gate }),
 }));
@@ -24,6 +26,7 @@ describe("CharacterSheetExportPanel", () => {
   // Bug caught: the PDF printed with the AC of a character whose features had not loaded (the unarmoured number), never corrected.
   it("waits for the armour class to settle, then prints the number it settled on", async () => {
     h.gate = new Promise<void>((resolve) => { h.release = resolve; });
+    h.speedGate = Promise.resolve();
     const w = mount(CharacterSheetExportPanel, {
       props: { member: { id: "m" } as PartyMember, inventory: [], storageKey: "" },
       global: { stubs: { CharacterSheetRenderer: true, IllustratedSheetDocument: true } },
@@ -37,5 +40,24 @@ describe("CharacterSheetExportPanel", () => {
     await flushPromises();
     expect(h.exportPdf).toHaveBeenCalledTimes(1);
     expect(h.exportPdf.mock.calls[0]?.[3]).toMatchObject({ ac: 17 });
+  });
+
+  // Bug caught: the PDF printed the walk of a character whose features and gear had not loaded, so Fast Movement or heavy armor's penalty was missing.
+  it("waits for the speed to settle, then prints the speed it settled on", async () => {
+    h.exportPdf.mockClear();
+    h.gate = Promise.resolve();
+    h.speedGate = new Promise<void>((resolve) => { h.releaseSpeed = resolve; });
+    speed.value = { walkFeet: 30 };
+    const w = mount(CharacterSheetExportPanel, {
+      props: { member: { id: "m" } as PartyMember, inventory: [], storageKey: "" },
+      global: { stubs: { CharacterSheetRenderer: true, IllustratedSheetDocument: true } },
+    });
+    await w.findAll("button").find((b) => /export|download|pdf/i.test(b.text()))?.trigger("click");
+    await flushPromises();
+    expect(h.exportPdf).not.toHaveBeenCalled();
+    speed.value = { walkFeet: 40 };
+    h.releaseSpeed?.();
+    await flushPromises();
+    expect(h.exportPdf.mock.calls[0]?.[3]).toMatchObject({ speed: { walkFeet: 40 } });
   });
 });

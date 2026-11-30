@@ -123,8 +123,9 @@
               <div class="cs-combat-label">Initiative</div>
             </div>
             <div class="cs-combat-stat">
-              <div class="cs-combat-value">{{ member.speed }}</div>
+              <div class="cs-combat-value">{{ speed.walkFeet }}</div>
               <div class="cs-combat-label">Speed</div>
+              <div v-if="speed.others" class="cs-combat-label">{{ speed.others }}</div>
             </div>
             <div class="cs-combat-stat cs-combat-stat--wide">
               <div class="cs-hp-row">
@@ -312,12 +313,13 @@ import { formatHitDicePool, sheetCastingAbility, sheetHitDice, type SheetClassIn
 import { tiptapToPlainText } from "@/lib/tiptap/tiptapText";
 import type { SheetPageSize, SheetTheme } from "@/components/character-sheet/illustrated/sheetTypes";
 import { ordinal } from "@/lib/ordinal";
+import type { SpeedLine } from "@/rules/fight/creatureSpeed";
 
 // `ac` is passed in (not derived here) because this component is also
 // mounted via a bare createApp for PDF export, where query composables
 // have no QueryClient to attach to. The same goes for `classInput`: the class
 // rows and their pinned definitions are loaded by the caller and handed in.
-const { member, inventory, classInput, theme = "default", speciesName = null, backgroundName = null, ac, jack, sensesText = null } = defineProps<{
+const { member, inventory, classInput, theme = "default", speciesName = null, backgroundName = null, ac, speed, jack, sensesText = null } = defineProps<{
   member: PartyMember;
   inventory: PartyInventoryItem[];
   classInput: SheetClassInput;
@@ -329,6 +331,8 @@ const { member, inventory, classInput, theme = "default", speciesName = null, ba
   backgroundName?: string | null;
   /** The calculated Armour Class, from `useArmorClass().acFor`. */
   ac: number;
+  /** The speed the sheet states (`useSheetSpeed`), handed in like `ac`: features and gear in it, no conditions. */
+  speed: SpeedLine;
   /** Jack of All Trades (`useJackOfAllTrades`), handed in like `ac`. */
   jack: JackOfAllTrades;
 }>();

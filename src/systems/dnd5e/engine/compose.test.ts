@@ -312,6 +312,86 @@ describe("composeSpeed", () => {
   });
 });
 
+describe("speed: as_walk, the Strength limit and armor_speed_exempt", () => {
+  const sp = (id: string, op: "add" | "multiply" | "cap" | "as_walk", value: number | null, mode: "walk" | "fly" | "climb" | "all", extra: Partial<PassiveEffect> = {}, kind: "feature" | "item" = "feature"): Sourced => ({
+    effect: { kind: "speed", mode, op, value: value === null ? [] : [flat(value)], ...extra } as PassiveEffect,
+    source: { kind, id, label: id },
+  });
+  const s = (speeds: EngineSubject["speeds"], over: Partial<EngineSubject> = {}) => subject({ speeds, ...over });
+
+  // Bug: a climb speed "equal to your Speed" ignored a walking bonus (Roving: 30 + 10), giving 30.
+  it("as_walk follows the walking speed with the adds that apply to walking", () => {
+    const r = composeSpeed([sp("roving", "as_walk", null, "climb"), sp("add", "add", 10, "walk")], s({ walk: 30 }), "climb");
+    expect(r.value).toBe(40);
+    expect(r.reasons.map((x) => x.source.id)).toEqual(["roving", "add"]);
+  });
+
+  // Bug: an add on every movement was counted in the walking speed AND again on top, giving 50.
+  it("does not add an all-movement bonus a second time on top of the walking speed", () => {
+    expect(composeSpeed([sp("roving", "as_walk", null, "climb"), sp("boost", "add", 10, "all")], s({ walk: 30 }), "climb").value).toBe(40);
+  });
+
+  // Bug: as_walk replaced a movement's own better base, so a 60 ft climber dropped to the walk.
+  it("a movement with a better base of its own keeps it", () => {
+    const r = composeSpeed([sp("roving", "as_walk", null, "climb"), sp("add", "add", 10, "walk")], s({ walk: 30, climb: 50 }), "climb");
+    expect(r.value).toBe(50);
+    expect(r.reasons.map((x) => x.source.id)).not.toContain("roving");
+  });
+
+  // Bug: the walk total was compared with the movement's bare base, so an all-movement bonus lifted the walk but not the climb it was weighed against.
+  it("weighs the walking speed against the movement's own base with its adds", () => {
+    expect(composeSpeed([sp("roving", "as_walk", null, "climb"), sp("boost", "add", 10, "all")], s({ walk: 30, climb: 35 }), "climb").value).toBe(45);
+  });
+
+  // Bug: a walk bonus counted for the walk-equal movement but a movement's own add vanished when as_walk won.
+  it("a bonus of the movement's own mode still joins the walking speed", () => {
+    expect(composeSpeed([sp("roving", "as_walk", null, "climb"), sp("c", "add", 5, "climb")], s({ walk: 30 }), "climb").value).toBe(35);
+  });
+
+  // Bug: the cap ran before as_walk, so a stopped creature kept a climb speed.
+  it("a cap still applies after as_walk", () => {
+    expect(composeSpeed([sp("roving", "as_walk", null, "climb"), sp("stop", "cap", 0, "all")], s({ walk: 30 }), "climb").value).toBe(0);
+  });
+
+  // Bug: the armor-heavy `when.armor: light_or_none` was matched as an exact kind, so medium armor still allowed flight.
+  it("light_or_none holds for no armor and light, not for medium or heavy", () => {
+    for (const armor of ["none", "light"] as const) expect(holds({ armor: "light_or_none" }, subject({ armor }))).toBe(true);
+    for (const armor of ["medium", "heavy"] as const) expect(holds({ armor: "light_or_none" }, subject({ armor }))).toBe(false);
+  });
+
+  // Bug: a Strength-limited effect applied to a creature strong enough for the armor.
+  it("strength_below holds only while the Strength score is under the limit", () => {
+    const str = (n: number) => subject({ abilityScores: { str: n, dex: 10, con: 10, int: 10, wis: 10, cha: 10 } });
+    expect(holds({ strength_below: 13 }, str(12))).toBe(true);
+    expect(holds({ strength_below: 13 }, str(13))).toBe(false);
+  });
+
+  const armorPenalty = (id = "plate") => sp(id, "add", -10, "all", { when: { strength_below: 15 } }, "item");
+  const exempt: Sourced = { effect: { kind: "armor_speed_exempt" }, source: { kind: "feature", id: "dwarf", label: "Dwarf" } };
+
+  // Bug: the Dwarf was slowed by heavy armor it is too weak for.
+  it("armor_speed_exempt drops a Strength-limited penalty from an item, and names the exemption", () => {
+    expect(composeSpeed([armorPenalty()], s({ walk: 25 }), "walk").value).toBe(15);
+    const r = composeSpeed([armorPenalty(), exempt], s({ walk: 25 }), "walk");
+    expect(r.value).toBe(25);
+    expect(r.reasons).toContain(exempt);
+  });
+
+  // Bug: the exemption swallowed every penalty: a feature's slow, an item's flat penalty with no Strength limit.
+  it("armor_speed_exempt leaves other slowing alone", () => {
+    const flatItem = sp("boots", "add", -5, "walk", {}, "item");
+    const slow = sp("slow", "add", -10, "walk", { when: { strength_below: 15 } }, "feature");
+    expect(composeSpeed([exempt, flatItem, slow], s({ walk: 30 }), "walk").value).toBe(15);
+    expect(composeSpeed([exempt, armorPenalty()], s({ walk: 30 }, {}), "walk").reasons).not.toContainEqual(expect.objectContaining({ source: expect.objectContaining({ id: "plate" }) }));
+  });
+
+  // Bug: an exempted penalty still lowered a walk-equal movement, because the walking total was built from unfiltered effects.
+  it("an exempted penalty does not slow an as_walk movement either", () => {
+    expect(composeSpeed([sp("roving", "as_walk", null, "climb"), armorPenalty(), exempt], s({ walk: 30 }), "climb").value).toBe(30);
+    expect(composeSpeed([sp("roving", "as_walk", null, "climb"), armorPenalty()], s({ walk: 30 }), "climb").value).toBe(20);
+  });
+});
+
 describe("best value wins", () => {
   // Bug: the last source decided, so a weaker darkvision granted later shrank a stronger one.
   it("senses take the best range per sense, and keep the creature's own when better", () => {

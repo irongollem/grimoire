@@ -144,6 +144,7 @@ export const ARMOR_OPTIONS: Option[] = [
   { value: "medium", label: "Medium armor" },
   { value: "heavy", label: "Heavy armor" },
   { value: "not_heavy", label: "Any but heavy armor" },
+  { value: "light_or_none", label: "Light armor or none" },
   { value: "any", label: "Any armor" },
 ];
 
@@ -181,6 +182,7 @@ export function describeWhen(when: When | undefined): string {
   const parts: string[] = [];
   if (when.armor) parts.push(`armor: ${ARMOR_OPTIONS.find((o) => o.value === when.armor)?.label.toLowerCase() ?? when.armor}`);
   if (when.shield !== undefined) parts.push(when.shield ? "with a shield" : "without a shield");
+  if (when.strength_below !== undefined) parts.push(`Strength below ${when.strength_below}`);
   if (when.toggle) parts.push(`while ${when.toggle} is on`);
   if (when.condition) parts.push(`while ${when.condition}`);
   if (when.ruleset) parts.push(`${when.ruleset} rules`);
@@ -303,6 +305,13 @@ const SPECS: Record<PassiveEffectKind, Omit<PassiveKindSpec, "kind">> = {
         case "as_walk": return `${what} speed at least as fast as walking`;
       }
     },
+  },
+  armor_speed_exempt: {
+    label: "Armor never slows",
+    hint: "Heavy armor that asks for more Strength than the bearer has does not reduce speed (2014 Dwarf).",
+    fields: [],
+    blank: () => ({ kind: "armor_speed_exempt" }),
+    describe: (e) => (e.kind === "armor_speed_exempt" ? "Speed is not reduced by wearing heavy armor" : ""),
   },
   size: {
     label: "Counts as larger for carrying",

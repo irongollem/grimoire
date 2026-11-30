@@ -48,7 +48,7 @@
 
         <dl class="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-caption text-muted-foreground">
           <div class="flex items-baseline gap-1"><dt class="text-eyebrow">AC</dt><dd class="font-bold text-foreground">{{ armorClass }}</dd></div>
-          <div class="flex items-baseline gap-1"><dt class="text-eyebrow">Speed</dt><dd class="font-bold text-foreground">{{ speed }} ft</dd></div>
+          <div class="flex items-baseline gap-1" :title="speed.title ?? undefined"><dt class="text-eyebrow">Speed</dt><dd class="font-bold text-foreground">{{ speed.text }}</dd></div>
           <div class="flex items-baseline gap-1"><dt class="text-eyebrow">Init</dt><dd class="font-bold text-foreground">{{ signed(initiative) }}</dd></div>
           <div class="flex items-baseline gap-1"><dt class="text-eyebrow">Passive</dt><dd class="font-bold text-foreground">{{ passivePerception }}</dd></div>
         </dl>

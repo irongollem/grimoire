@@ -13,7 +13,8 @@ import { abilityMod } from "../../abilityScore.ts";
 import { attackEntryOf, UNARMED_KEY } from "../pcAttacks/entry.ts";
 import { pcAttackRowsOf } from "../pcAttacks/rows.ts";
 import type { AppliedCondition } from "../../../types/condition.types.ts";
-import { playerArmorClass, type PlayerSheets } from "../playerSheet.ts";
+import { playerArmorClass, playerD20Extras, type PlayerSheets } from "../playerSheet.ts";
+import { sheetSpeeds, speedText } from "../creatureSpeed.ts";
 import { allySpellcastingEntries, type CastTally } from "./spells.ts";
 import { availableAmmoFor, carriedGearOf, rangedAttackAvailable, rangedSpend, remainingOf, thrownAttackAvailable, thrownSpend, weaponChargesLeft, type AllySpend, type CarriedGear } from "../pcAttacks/gear.ts";
 import { attacksPerAttackAction, bestOfStrAndDex, featureReady, featureUse, memberClasses, monkTraining, sneakAttackFor, type AllyFeature, type MonkTraining, type SneakAttack } from "./features.ts";
@@ -302,7 +303,8 @@ export function allyStatBlock(sheets: PlayerSheets, memberId: string, tally?: Ca
     armor_class: armorClass,
     // Not read by a turn: the fight holds the character's real hit points.
     hit_points: "1",
-    speed: `${member.speed} ft.`,
+    // The speed as the sheet states it: Fast Movement, armor's penalty and the rest in it, no conditions (the fight puts those on).
+    speed: speedText(sheetSpeeds({ member: { speed: member.speed, origin_grants: { species: null } }, creature: playerD20Extras(sheets, memberId), ruleset: member.ruleset }).speeds),
     str: member.str, dex: member.dex, con: member.con, int: member.int, wis: member.wis, cha: member.cha,
     challenge_rating: "0",
     proficiency_bonus: proficiencyBonusOf(member),

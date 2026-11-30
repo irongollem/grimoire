@@ -160,6 +160,17 @@ describe("the summary", () => {
   });
 });
 
+describe("armor_speed_exempt and the Strength limit", () => {
+  // Bug: the dwarf's exemption read as a blank bullet, and a Strength-limited effect did not say so.
+  it("reads in words, with the Strength limit and the light-or-none armor in the `when`", () => {
+    expect(describePassive({ kind: "armor_speed_exempt" })).toBe("Speed is not reduced by wearing heavy armor");
+    expect(newPassive("armor_speed_exempt")).toEqual({ kind: "armor_speed_exempt" });
+    expect(describePassive({ kind: "speed", mode: "fly", op: "add", value: [{ kind: "flat", value: -10 }], when: { armor: "light_or_none", strength_below: 15 } })).toBe(
+      "-10 ft fly speed (armor: light armor or none, Strength below 15)",
+    );
+  });
+});
+
 describe("armor_restriction", () => {
   // Bug: the restriction read as a blank bullet in the summary, so a feature's gear rule was invisible on its sheet.
   it("reads as the gear it forbids", () => {

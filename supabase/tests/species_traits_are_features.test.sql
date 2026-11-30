@@ -130,6 +130,12 @@ select is(
                      select 1 from jsonb_array_elements(cf.mechanics -> 'passive') as e(effect),
                                    jsonb_array_elements_text(e.effect -> 'damage_types') as t(type)
                       where e.effect ->> 'kind' = 'defense' and cf.description !~* ('resistance[^.]*' || t.type)))
+               -- A speed the trait states (#911 wave 6b): the words name each movement, and the armor that stops it.
+               or (cf.mechanics -> 'passive' @> '[{"kind":"speed"}]' and not exists (
+                     select 1 from jsonb_array_elements(cf.mechanics -> 'passive') as e(effect)
+                      where e.effect ->> 'kind' = 'speed'
+                        and (cf.description !~* ((e.effect ->> 'mode') || '[a-z]* speed') or cf.description !~* coalesce(e.effect #>> '{when,armor}', ''))))
+               or (cf.mechanics -> 'passive' @> '[{"kind":"armor_speed_exempt"}]' and cf.description ~* 'speed is not reduced by wearing heavy armor')
                or (cf.mechanics -> 'passive' @> '[{"kind":"sense"}]' and (cf.description ~* '(darkvision|blindsight|tremorsense|truesight)' or cf.name ~* '(darkvision|blindsight|tremorsense|truesight)')))),
   0, 'no library trait gained an effect its own words do not state'
 );

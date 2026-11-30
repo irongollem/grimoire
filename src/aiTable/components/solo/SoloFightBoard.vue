@@ -153,6 +153,9 @@ import { actOutcome, hideAction, searchOutcome, type ActKind } from "@/aiTable/l
 import type { FogCellKey } from "@/lib/battlemap/fogMask";
 import { statBlockPassive } from "@/rules/skillCheck";
 import { useTableCheck } from "@/aiTable/composables/useTableCheck";
+import { turnFeet } from "@/aiTable/lib/fight/turnFeet";
+import { characterSpeeds } from "@/rules/fight/creatureSpeed";
+import { useWildshapeForm } from "@/composables/party/useWildshapeForm";
 import { useTableD20Extras } from "@/aiTable/composables/useTableD20Extras";
 import { useSoloAttack } from "@/aiTable/composables/useSoloAttack";
 import { useSoloFightHost, type SoloFightEnd } from "@/aiTable/composables/useSoloFightHost";
@@ -226,12 +229,24 @@ const host = useSoloFightHost({
 });
 const played = host.played;
 
-// A Dash doubles what the turn may walk (SRD 5.1 "Dash": extra movement equal to your speed). It lasts the turn.
+// A Dash lasts the turn (`turnFeet`).
 const dashed = ref(false);
 watch(() => `${host.round.value}:${host.activeInstanceId.value}`, () => (dashed.value = false));
-const speedFeet = computed(() => member.speed * (dashed.value ? 2 : 1));
-// What a Dash would still add: the character's speed, while the Action is unspent and no Dash was taken.
-const dashFeet = computed(() => (!dashed.value && played.value && played.value.action_used !== true ? member.speed : 0));
+// The speed is the rules' answer (`characterSpeeds`): features, worn gear and the conditions the fight has put on the character are in
+// it, and a Wild Shape form's walk replaces its own. Until a shaped form's speed is read nothing says it, so the token does not move.
+const { activeWildshape, beastMonster } = useWildshapeForm(() => member);
+const walkFeet = computed(() => {
+  const speeds = characterSpeeds({
+    member,
+    form: activeWildshape.value ? { speed: beastMonster.value?.stat_block?.speed } : null,
+    creature: { ...(d20Extras.value === null ? {} : d20Extras.value), conditions: played.value ? played.value.conditions : member.conditions },
+    ruleset: ruleset.value,
+  });
+  return speeds === null ? 0 : speeds.speeds.walk;
+});
+const feet = computed(() => turnFeet({ walkFeet: walkFeet.value, dashed: dashed.value, actionUsed: !played.value || played.value.action_used === true }));
+const speedFeet = computed(() => feet.value.speedFeet);
+const dashFeet = computed(() => feet.value.dashFeet);
 const movedFeet = computed(() => (played.value?.movement_used === undefined ? 0 : played.value.movement_used));
 
 const attack = useSoloAttack({ attackerId: () => (played.value ? played.value.instance_id : ""), ruleset: () => ruleset.value, extras: () => d20Extras.value });

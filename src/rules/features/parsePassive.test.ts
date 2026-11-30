@@ -12,6 +12,7 @@ const SAMPLES: Record<(typeof PASSIVE_EFFECT_KINDS)[number], PassiveEffect> = {
   ac_bonus: { kind: "ac_bonus", add: [{ kind: "flat", value: 1 }] },
   ac_floor: { kind: "ac_floor", value: 13 },
   speed: { kind: "speed", mode: "all", op: "add", value: [{ kind: "flat", value: 10 }] },
+  armor_speed_exempt: { kind: "armor_speed_exempt" },
   size: { kind: "size", purpose: "carry", steps: 1 },
   sense: { kind: "sense", sense: "devils_sight", feet: 120 },
   defense: { kind: "defense", level: "resistance", damage_types: ["fire", "cold"] },
@@ -48,6 +49,16 @@ describe("mechanics.passive", () => {
     const bad = read(false);
     expect(bad.mechanics.passive).toBeUndefined();
     expect(bad.errors.join()).toContain("skill_only");
+  });
+
+  // Bug: a `when` with a Strength limit or the light-or-none armor was dropped on save, so a dwarf's armor exemption could never be written.
+  it("keeps `strength_below` and `light_or_none` in a `when`, and refuses a limit that is not a whole number above 0", () => {
+    const read = (when: unknown) => parseMechanics({ passive: [{ kind: "speed", mode: "fly", op: "add", value: [{ kind: "flat", value: -10 }], when }] });
+    expect(read({ strength_below: 13, armor: "light_or_none" }).mechanics.passive?.[0]).toMatchObject({ when: { strength_below: 13, armor: "light_or_none" } });
+    for (const bad of [0, -3, 1.5, "13"]) {
+      expect(read({ strength_below: bad }).mechanics.passive).toBeUndefined();
+      expect(read({ strength_below: bad }).errors.join()).toContain("strength_below");
+    }
   });
 
   it("drops an unknown kind and reports it, keeping the valid ones around it", () => {

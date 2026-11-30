@@ -56,8 +56,11 @@ export type D20Roll =
   | { roll: "death_save" }
   | { roll: "concentration" };
 
-/** The body armour a `when` can ask about: a kind, "not_heavy" (none, light or medium), or "any" (some body armour is worn: Defense). */
-export const WHEN_ARMORS = ["none", "light", "medium", "heavy", "not_heavy", "any"] as const;
+/**
+ * The body armour a `when` can ask about: a kind, "not_heavy" (none, light or medium), "light_or_none" (none or light: "you cannot
+ * fly while wearing medium or heavy armor"), or "any" (some body armour is worn: Defense).
+ */
+export const WHEN_ARMORS = ["none", "light", "medium", "heavy", "not_heavy", "light_or_none", "any"] as const;
 export type WhenArmor = (typeof WHEN_ARMORS)[number];
 
 /**
@@ -75,6 +78,8 @@ export type When = {
   /** The granting item is equipped / attuned. */
   equipped?: boolean;
   attuned?: boolean;
+  /** The bearer's Strength score is below this (heavy armour that asks for more than the wearer has). */
+  strength_below?: number;
   /** The edition the effect belongs to, for a rule that differs between 2014 and 2024. */
   ruleset?: "2014" | "2024";
 };
@@ -118,6 +123,8 @@ export type PassiveEffect = { when?: When; side?: Side } & (
   | { kind: "armor_restriction"; forbids: RestrictedGear[] }
   /** `mode` is the movement it is about, or all of them. `value` is summed; `as_walk` takes none. */
   | { kind: "speed"; mode: Movement | "all"; op: SpeedOp; value: Amount[] }
+  /** Added: armour never slows the bearer (2014 Dwarf): a negative speed `add` from an item that asks for Strength does not count. */
+  | { kind: "armor_speed_exempt" }
   /** Counts as this many size categories larger for carrying (Powerful Build: 1). */
   | { kind: "size"; purpose: "carry"; steps: number }
   | { kind: "sense"; sense: SenseKind; feet: number }
@@ -155,6 +162,7 @@ export const PASSIVE_EFFECT_KINDS = [
   "ac_floor",
   "armor_restriction",
   "speed",
+  "armor_speed_exempt",
   "size",
   "sense",
   "defense",

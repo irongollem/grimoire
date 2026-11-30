@@ -166,7 +166,7 @@ the DM's own, the people the past brings in) lives on the campaign's backstory e
 ### Stats Tab
 
 - **Ability Scores** (STR, DEX, CON, INT, WIS, CHA) with live modifier display
-- **Combat stats**: Max HP, Current HP, Temp HP, Armor Class (not a field: the live, read-only breakdown, see below), Speed (ft), Initiative Bonus, Carry Capacity Override (`*2`, `+30`, `150`, or blank for STR×15), Other senses (`party_members.senses`, free text such as "darkvision 60 ft., blindsight 10 ft." for class features, feats, items and spells; the species' own darkvision is shown beneath it and is not typed again)
+- **Combat stats**: Max HP, Current HP, Temp HP, Armor Class (not a field: the live, read-only breakdown, see below), Speed (ft: the walking base; what every screen shows is the rules' answer, see the sheet header), Initiative Bonus, Carry Capacity Override (`*2`, `+30`, `150`, or blank for STR×15), Other senses (`party_members.senses`, free text such as "darkvision 60 ft., blindsight 10 ft." for class features, feats, items and spells; the species' own darkvision is shown beneath it and is not typed again)
 - **Computed passives** (read-only): Passive Perception, Insight, Investigation
 - **Spell Slots (Max per Level)** — 9-level grid with a "Reset to class defaults" action
 
@@ -1028,7 +1028,7 @@ The primary player-facing character sheet. Also used by the DM via `PartyMemberV
 **Header section** (`PlayerCharacterHeader`):
 
 - Portrait as a plate inset in the paper, name, class/level, species, inspiration star
-- Armor Class (in a shield, calculated, with a breakdown popover), Initiative, Speed, Proficiency, Hit Dice, boxed as on the 2024 sheet, with a Senses line beneath when the character has any (the `sense` effects of the species' trait rows and the senses field, the better of each)
+- Armor Class (in a shield, calculated, with a breakdown popover), Initiative, Speed (the walk the rules work out: Fast Movement, Unarmored Movement, heavy armor's penalty and conditions in it, a Wild Shape form's own speeds while shaped; the title names what moved it, and a species' fly, swim, climb or burrow speed has a line of its own under the boxes), Proficiency, Hit Dice, boxed as on the 2024 sheet, with a Senses line beneath when the character has any (the `sense` effects of the species' trait rows and the senses field, the better of each)
 - Current HP / Max HP with temp HP, a colour-coded meter (green → amber → red → grey at 0, and Stable / Dead states from `dyingStatus`) and the damage/heal/temp controls
 - Rest, conditions (slotted in from `PlayerConditions`) and the add-condition picker
 - The in-game date under the class line

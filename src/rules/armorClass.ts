@@ -151,7 +151,7 @@ function withoutItemConditions(effect: PassiveEffect): PassiveEffect {
 
 /**
  * What worn items do, as effects the engine counts like any other source (#911 wave 5b): the item's own `mechanics.passive`
- * and the Stealth disadvantage of body armour that has it. An item effect holds only while the item is equipped unless its
+ * the Stealth disadvantage of body armour that has it, and its 10 ft speed penalty below the Strength it asks for. An item effect holds only while the item is equipped unless its
  * `when.equipped` is `false`, and asks for attunement when its `when.attuned` is `true`; both are decided here and taken off
  * the effect, so the engine never meets them. An item the carrier has not identified gives its armour (it is seen) and none
  * of its `mechanics`. The notes are the reasons an item gives nothing yet. Every ask of AC, a save or a check hands the
@@ -166,6 +166,9 @@ export function gearEffects(gear: readonly WornGear[]): { effects: Sourced[]; no
     const armor = g.item.armor;
     if (g.slot === "body" && armor !== null && armor.kind === "body" && armor.stealth_disadvantage === true) {
       effects.push({ effect: { kind: "d20_mode", test: { roll: "check", skills: ["stealth"] }, mode: "disadvantage" }, source });
+    }
+    if (g.slot === "body" && armor !== null && armor.kind === "body" && armor.strength !== undefined) {
+      effects.push({ effect: { kind: "speed", mode: "all", op: "add", value: [{ kind: "flat", value: -10 }], when: { strength_below: armor.strength } }, source });
     }
     if (!g.identified) return;
     let needsAttunement = false;

@@ -101,7 +101,7 @@ import type { PartyMember } from "@/types/party.types";
 import PlayPcAttacks from "./PlayPcAttacks.vue";
 import PlayPortrait from "./PlayPortrait.vue";
 import { adjacentFoes, movementUsedOf } from "./playRoster";
-import { combatantSpeed } from "@/lib/encounters/combatantSpeed";
+import { useCombatantSpeeds } from "@/composables/encounters/useCombatantSpeeds";
 import { moveBarShares } from "./playSpeed";
 
 /**
@@ -138,7 +138,8 @@ const ownSizeLabel = computed(() => {
 });
 
 const sizeOverride = computed(() => (c.value?.size_override ? c.value.size_override : ""));
-const speed = computed(() => (c.value ? combatantSpeed(c.value, { monsters: store.availableMonsters, npcs: store.availableNpcs, members: partyMembers }) : null));
+const { walkingFeetOf } = useCombatantSpeeds({ members: () => partyMembers, monsters: () => store.availableMonsters, npcs: () => store.availableNpcs });
+const speed = computed(() => (c.value ? walkingFeetOf(c.value) : null));
 const used = computed(() => movementUsedOf(c.value ?? undefined));
 // No known speed means no bar: a bar against 0 would read as full.
 const bar = computed(() => (speed.value === null ? null : moveBarShares(used.value, speed.value)));

@@ -96,7 +96,7 @@ function parseWhen(value: unknown, path: string, errors: string[]): When | null 
   const out: When = {};
   if (value.armor !== undefined) {
     if (!isMember(WHEN_ARMORS, value.armor)) {
-      errors.push(`${path}.armor: expected none, light, medium, heavy, not_heavy or any`);
+      errors.push(`${path}.armor: expected none, light, medium, heavy, not_heavy, light_or_none or any`);
       return null;
     }
     out.armor = value.armor;
@@ -116,6 +116,13 @@ function parseWhen(value: unknown, path: string, errors: string[]): When | null 
       return null;
     }
     out[key] = value[key];
+  }
+  if (value.strength_below !== undefined) {
+    if (!isCount(value.strength_below) || value.strength_below < 1) {
+      errors.push(`${path}.strength_below: expected a whole number above 0`);
+      return null;
+    }
+    out.strength_below = value.strength_below;
   }
   if (value.ruleset !== undefined) {
     if (value.ruleset !== "2014" && value.ruleset !== "2024") {
@@ -279,6 +286,8 @@ function parseBody(kind: string, v: Rec, path: string, errors: string[]): Passiv
       if (v.op !== "as_walk" && value.length === 0) return bad("value: expected at least one amount");
       return { kind, mode: v.mode as Movement | "all", op: v.op, value };
     }
+    case "armor_speed_exempt":
+      return { kind };
     case "size":
       if (v.purpose !== "carry") return bad("purpose: expected carry");
       return isCount(v.steps) && v.steps > 0 ? { kind, purpose: "carry", steps: v.steps } : bad("steps: expected a whole number above 0");

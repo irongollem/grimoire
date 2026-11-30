@@ -253,7 +253,7 @@ export async function applyTakeTurn(fightState: FightState, command: TakeTurnCom
   const listed = listedSpellNames(block);
   const spellRecords = listed.length === 0 ? [] : await env.spellsListed(listed);
   const { options, attacks, spells } = assembleTurnOptions({
-    combatants: state.combatants, mover, ruleset: state.ruleset, sources: env.sources, members: ally ? env.players.members : [], map: env.map, spellRecords, factions: env.factions, round: state.round,
+    combatants: state.combatants, mover, ruleset: state.ruleset, sources: env.sources, members: ally ? env.players.members : [], extras: creatureExtrasOf(mover, env.players), map: env.map, spellRecords, factions: env.factions, round: state.round,
   });
   if (options.length === 0) {
     // PHB 2014 ch. 9 "Surprise": a surprised creature cannot move or act on its first turn. Said for what it is.
@@ -292,7 +292,7 @@ export async function applyTakeTurn(fightState: FightState, command: TakeTurnCom
       const tired: RunCombatant = { ...mover, action_uses: { ...mover.action_uses, [cast.useKey]: { ...cast.limit, used: (prior === undefined ? 0 : prior.used) + 1 } } };
       const roster = state.combatants.map((c) => (c.instance_id === mover.instance_id ? tired : c));
       const later = assembleTurnOptions({
-        combatants: roster, mover: tired, ruleset: state.ruleset, sources: env.sources, members: env.players.members, map: env.map, spellRecords, factions: env.factions, round: state.round,
+        combatants: roster, mover: tired, ruleset: state.ruleset, sources: env.sources, members: env.players.members, extras: creatureExtrasOf(mover, env.players), map: env.map, spellRecords, factions: env.factions, round: state.round,
       });
       return numbersFor(tired, roster, later.options, later.attacks, later.spells);
     })

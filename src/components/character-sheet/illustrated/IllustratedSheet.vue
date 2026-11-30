@@ -193,6 +193,7 @@ import {
 import { A4 } from "./sheetConfig.a4";
 import { LETTER } from "./sheetConfig.letter";
 import { toFront, toBack } from "./sheetData";
+import type { SpeedLine } from "@/rules/fight/creatureSpeed";
 import type { SheetClassInput } from "@/rules/sheetClassData";
 import { NO_JACK, type JackOfAllTrades } from "@/rules/skillCheck";
 
@@ -206,6 +207,7 @@ const {
   speciesName = null,
   backgroundName = null,
   ac,
+  speed,
   jack = NO_JACK,
   items = [],
   debug = false,
@@ -223,6 +225,8 @@ const {
   backgroundName?: string | null;
   /** The calculated Armour Class, from `useArmorClass().acFor`. */
   ac: number;
+  /** The speed the sheet states (`useSheetSpeed`): its walk prints in the box. */
+  speed: SpeedLine;
   /** Jack of All Trades (`useJackOfAllTrades`); absent scores none. */
   jack?: JackOfAllTrades;
   /** Vault items backing equipped weapons — enables real attack-bonus/damage
@@ -254,7 +258,7 @@ const sheet = computed(() => {
 // isn't a plain artUrl() call.
 const plateUrl = computed(() => resolvePlateUrl(pageSize, sheet.value.plate, plateModules));
 
-const front = computed(() => toFront(member, inventory, classInput, speciesName, backgroundName, ac, jack, items));
+const front = computed(() => toFront(member, inventory, classInput, speciesName, backgroundName, ac, speed, jack, items));
 const back = computed(() => toBack(member, backstoryOpening));
 const pibfBlocks = computed(() => [
   { k: "Personality", v: back.value.personality.traits },
