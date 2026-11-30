@@ -8,7 +8,7 @@ import { normaliseIds } from "@/composables/useRowsByIds";
 import { isUuid } from "@/lib/library/contentIdentity";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import type { PlayerVisibleMonster } from "@/types/monster.types";
 
 /** Same keys the by-ids readers use, so an edit's prefix invalidation reaches them. */

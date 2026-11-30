@@ -48,7 +48,7 @@ import { primeAudioMeter } from "@/composables/voices/audioMeter";
 import { loadLastAskConversation } from "@/composables/ask/askHistory";
 import { useAuthStore } from "@/stores/auth";
 import { useFamiliarVoice } from "@/composables/ask/useFamiliarVoice";
-import { useTableVoiceRates } from "@/composables/table/useTableVoice";
+import { useTableVoiceRates } from "@/composables/voices/useTableVoice";
 import { askContextFor } from "@/composables/ask/askContext";
 import { useAskUsage } from "@/composables/ask/askUsage";
 import { useOutOfCredits } from "@/composables/ai/useOutOfCredits";

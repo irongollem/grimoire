@@ -9,7 +9,7 @@ import { usePlayerCanon, type PlayerBackstory, type PlayerLorePassage } from "@/
 import { useParty } from "@/composables/party/useParty";
 import { useCampaignStore } from "@/stores/campaign";
 import { useAuthStore } from "@/stores/auth";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import type { PartyMember } from "@/types/party.types";
 
 /**

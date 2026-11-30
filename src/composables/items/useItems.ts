@@ -6,7 +6,7 @@ import { supabase, getCurrentUser } from "@/lib/supabase";
 import { createIdBatcher } from "@/lib/batchById";
 import type { Item, ItemInsert, ItemUpdate } from "@/types/item.types";
 import { deleteUnreferencedByPublicUrl } from "@/lib/storage";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { useToast } from "@/composables/useToast";
 import { isUuid } from "@/lib/library/contentIdentity";
 import { normalizeLibraryItem } from "@/lib/items/normalizeLibraryItem";

@@ -2,7 +2,7 @@ import { computed, toValue, type MaybeRefOrGetter } from "vue";
 import { useQuery } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
 import { PLAYER_KIN_KEY } from "@/lib/campaignLiveSync/registry";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import type { PlayerVisibleKin } from "@/types/kinship.types";
 
 export { PLAYER_KIN_KEY };

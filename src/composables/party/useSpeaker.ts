@@ -5,7 +5,7 @@
 import { computed } from "vue";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { useCharacterCaretakers } from "@/composables/party/useCharacterCaretakers";
 import { useCampaignMembers } from "@/composables/campaign/useCampaignMembers";
 import { minderTagOfName, speakerFor, type Speaker } from "@/lib/player/speaker";

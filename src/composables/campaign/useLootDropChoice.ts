@@ -1,6 +1,6 @@
 import { computed, ref } from "vue";
 import { useAuthStore } from "@/stores/auth";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { useIsRuleEnabled } from "@/composables/rules/useOptionalRules";
 import { useCampaignMessages } from "@/composables/campaign/useCampaignMessages";
 import type { LootDropChoice } from "@/types/chat.types";

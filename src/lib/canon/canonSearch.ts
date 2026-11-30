@@ -1,7 +1,7 @@
 import { CANON_SECTIONS, sectionOfPart, type CanonSectionId } from "@/lib/canon/canonParts";
 import { tiptapToPlainText } from "@/lib/tiptap/tiptapText";
 import type { CanonArc } from "@/composables/canon/useCanonArcs";
-import type { StoryFact } from "@/lib/table/solo/storyRecord";
+import type { StoryFact } from "@/aiTable/public/storyRecord";
 import type { CanonClue, CanonEntry, CanonForceStep, CanonLorePassage } from "@/types/canon.types";
 
 /** The words contain the query, any case. An empty or blank query matches everything. */

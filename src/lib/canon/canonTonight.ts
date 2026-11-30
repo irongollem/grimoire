@@ -4,7 +4,7 @@ import type { WorldDate } from "@/lib/canon/canonLore";
 import { openThreads, type BackstoryThreadLink } from "@/lib/canon/backstoryThreads";
 import { isPlayersPassage } from "@/lib/canon/canonBackstory";
 import { unreviewedCount } from "@/lib/canon/canonTableFacts";
-import type { StoryFact } from "@/lib/table/solo/storyRecord";
+import type { StoryFact } from "@/aiTable/public/storyRecord";
 import type { CanonClue, CanonEntry, CanonEntryQuest, CanonForceStep, CanonForceTick, CanonLorePassage, CanonTonightPin } from "@/types/canon.types";
 import type { PartyMember } from "@/types/party.types";
 import type { Quest } from "@/types/quest.types";

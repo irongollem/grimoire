@@ -10,7 +10,7 @@
  */
 import { computed, ref } from "vue";
 import { useAuthStore } from "@/stores/auth";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { useCampaignStore } from "@/stores/campaign";
 import { useParty, useSetActiveCharacter } from "@/composables/party/useParty";
 import { useCampaignMembers } from "@/composables/campaign/useCampaignMembers";

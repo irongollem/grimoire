@@ -11,7 +11,7 @@ import { queueQuestEmbedding } from "@/composables/quests/queueQuestEmbedding";
 import { toQuestRuntimeRpcArgs, type QuestRuntimeCommandInput } from "@/lib/quests/runtime";
 import { toTiptapJson } from "@/lib/tiptap/markdownToTiptap";
 import { useCampaignStore } from "@/stores/campaign";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import type {
   PlayerQuestBeat,
   QuestBeat,

@@ -102,7 +102,7 @@ import { usePlayerSessionState } from "@/composables/campaign/useCampaignSession
 import { useActiveParty } from "@/composables/party/useActiveParty";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import type { PartyMember } from "@/types/party.types";
 
 /**

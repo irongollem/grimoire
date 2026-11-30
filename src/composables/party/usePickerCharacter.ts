@@ -1,7 +1,7 @@
 import { computed } from "vue";
 import { useRoute, useRouter, type RouteLocationRaw } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { useMyCharacters, useParty } from "@/composables/party/useParty";
 import { useCharacterPool } from "@/composables/party/useCharacterPool";
 import type { PartyMember } from "@/types/party.types";

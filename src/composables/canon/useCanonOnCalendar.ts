@@ -7,7 +7,7 @@ import { CANON_KEY } from "@/lib/campaignLiveSync/registry";
 import { fetchCanonForceData } from "@/composables/canon/useCanonForces";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { useCalendarUiStore } from "@/stores/ui/calendar";
 
 /**

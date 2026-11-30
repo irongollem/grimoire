@@ -75,7 +75,7 @@ import ModalHeader from "@/components/common/overlays/ModalHeader.vue";
 import { useItemIndex } from "@/composables/items/useItemIndex";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import ListSkeleton from "@/components/common/feedback/ListSkeleton.vue";
 import { IconAdd, IconInventory } from "@/lib/icons";
 import { useBelow } from "@/composables/useBreakpoint";

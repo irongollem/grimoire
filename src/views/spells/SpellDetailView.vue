@@ -61,7 +61,7 @@ import { useDetailModal } from "@/composables/useDetailModal";
 import { isUuid } from "@/lib/library/contentIdentity";
 import { spellLevelLabel } from "@/types/spell.types";
 import { useAuthStore } from "@/stores/auth";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import MobileEditBar from "@/components/common/entity/MobileEditBar.vue";
 import PageHeader from "@/components/common/list/PageHeader.vue";
 import PageHeaderAction from "@/components/common/list/PageHeaderAction.vue";

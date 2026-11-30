@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { canonThisSession, sessionCanonText } from "./canonSession";
 import { canonEntry } from "@/test/canonEntry";
-import type { StoryFact } from "@/lib/table/solo/storyRecord";
+import type { StoryFact } from "@/aiTable/public/storyRecord";
 import type { CanonClue, CanonForceStep, CanonForceTick, CanonLorePassage } from "@/types/canon.types";
 
 const session = { id: "s1", started_at: null, played_on: "2026-11-14", created_at: "2026-11-14T10:00:00Z" };

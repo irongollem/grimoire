@@ -84,6 +84,24 @@ module.exports = {
         pathNot: "^src/components/(common|brand|layout)/",
       },
     },
+    {
+      name: "ai-table-slice-boundary",
+      severity: "error",
+      comment:
+        "src/aiTable/ is a vertical slice (#1327): the rest of the app reaches it only through src/aiTable/public/, so its views, components, composables and lib can change without a hunt for importers. Test files follow the same rule (depcruise skips them; src/aiTable/README.md says so).",
+      // The router is the one outsider allowed further in, and only into views/
+      // (next rule): dependency-cruiser cannot except a single from/to pair.
+      from: { pathNot: "^(src/aiTable/|src/router/routes\\.ts$)" },
+      to: { path: "^src/aiTable/", pathNot: "^src/aiTable/public/" },
+    },
+    {
+      name: "ai-table-slice-boundary-router",
+      severity: "error",
+      comment:
+        "The router lazy-loads the AI table's views and nothing else of the slice (#1327); see ai-table-slice-boundary.",
+      from: { path: "^src/router/routes\\.ts$" },
+      to: { path: "^src/aiTable/", pathNot: "^src/aiTable/(views|public)/" },
+    },
   ],
   options: {
     doNotFollow: { path: "node_modules" },

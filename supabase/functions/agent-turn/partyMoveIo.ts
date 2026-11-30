@@ -15,7 +15,7 @@ import type { ExploreParty } from "../../../src/types/exploreParty.types.ts";
 import type { LocationMapRegion } from "../../../src/types/locationMapRegion.types.ts";
 import { buildMapStack, type MapStackSource } from "../../../src/lib/locations/mapStack.ts";
 import { partyArrival, type RoomRegion } from "../../../src/lib/locations/exploreSeating.ts";
-import { MAX_ANCESTOR_STEPS, siteOf, type PlaceForMap } from "../../../src/lib/table/solo/placeMap.ts";
+import { MAX_ANCESTOR_STEPS, siteOf, type PlaceForMap } from "../../../src/aiTable/public/placeMap.ts";
 
 const MAP_COLUMNS = "id, parent_id, map_url, grid_calibration, map_layer_url, map_layer_stand_url, map_layer_calibration, plan_size";
 const REGION_COLUMNS = "region_role, space_location_id, cells";

@@ -15,7 +15,7 @@ import { resolveRecipeArt, type RecipeArt } from "@/lib/crafting/recipeArt";
 import { inventoryItemRef } from "@/lib/itemRef";
 import { canonicalToolName, hasToolProficiency } from "@/rules/toolProficiency";
 import { useAuthStore } from "@/stores/auth";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import type { CraftingIngredient, CraftingModifier, CraftingOutput, CraftingRecipe } from "@/types/crafting.types";
 
 /**

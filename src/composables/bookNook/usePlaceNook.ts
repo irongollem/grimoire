@@ -1,7 +1,7 @@
 import { computed, type Ref } from "vue";
 import { useBookNook } from "@/composables/bookNook/useBookNooks";
 import { usePlayerBookNook } from "@/composables/bookNook/usePlayerBookNook";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import type { BookNook } from "@/types/bookNook.types";
 
 /** The two fields of a place that decide whether it shows a nook. */

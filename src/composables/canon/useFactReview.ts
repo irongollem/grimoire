@@ -1,7 +1,7 @@
 import { reactive } from "vue";
 import { useTableFactWrites } from "@/composables/canon/useTableFacts";
 import { useToast } from "@/composables/useToast";
-import type { StoryFact } from "@/lib/table/solo/storyRecord";
+import type { StoryFact } from "@/aiTable/public/storyRecord";
 
 /**
  * The DM's review of a fact the table added, as every screen that offers it runs it: the Canon page's "What the table

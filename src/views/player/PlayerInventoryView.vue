@@ -8,7 +8,7 @@
 import { computed } from "vue";
 import CharacterInventory from "@/components/inventory/CharacterInventory.vue";
 import { useAuthStore } from "@/stores/auth";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 
 // The DM reaches another character's pack from the Inventory tab on /party/:id, not here.
 const auth = useAuthStore();

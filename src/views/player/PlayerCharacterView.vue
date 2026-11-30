@@ -181,7 +181,7 @@ import { INVENTORY_LINK, DEFAULT_INVENTORY_LINK } from "@/components/player/inve
 import { useWildshapeDruid } from "@/composables/player/useWildshapeDruid";
 import { scrollParentOf } from "@/lib/scrollParent";
 import { useAuthStore } from "@/stores/auth";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { useCampaignStore } from "@/stores/campaign";
 import { useParty } from "@/composables/party/useParty";
 import { provideCharacterRuleset } from "@/composables/rules/useRuleset";

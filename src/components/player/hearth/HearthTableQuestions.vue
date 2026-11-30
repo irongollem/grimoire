@@ -26,7 +26,7 @@ import { useActiveParty } from "@/composables/party/useActiveParty";
 import { useTableQuestionAnswers, useTableQuestions } from "@/composables/tableQuestions/useTableQuestions";
 import { questionsToShow } from "@/lib/tableQuestions/hearthQuestions";
 import { useAuthStore } from "@/stores/auth";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import type { PartyMember } from "@/types/party.types";
 import type { TableQuestionAnswer } from "@/types/tableQuestion.types";
 

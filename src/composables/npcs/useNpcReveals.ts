@@ -6,7 +6,7 @@ import { earliestRevealPerNpc } from "@/lib/npcs/peopleLedger";
 import { REVEALS_KEY } from "@/lib/campaignLiveSync/registry";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 
 /**
  * When each character first met an NPC (the NPC's rows of `reveals`), keyed by

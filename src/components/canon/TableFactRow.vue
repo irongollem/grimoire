@@ -39,7 +39,7 @@
  */
 import AppButton from "@/components/common/controls/AppButton.vue";
 import OverflowMenu, { type OverflowMenuEntry } from "@/components/common/overlays/OverflowMenu.vue";
-import type { StoryFact } from "@/lib/table/solo/storyRecord";
+import type { StoryFact } from "@/aiTable/public/storyRecord";
 import type { FactReview } from "@/lib/canon/canonTableFacts";
 
 defineProps<{

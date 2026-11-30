@@ -250,7 +250,7 @@ import { useCampaignStore } from '@/stores/campaign';
 import CharacterEditionNotice from '@/components/player/CharacterEditionNotice.vue';
 import CharacterApprovalNotice from '@/components/player/CharacterApprovalNotice.vue';
 import { isApprovalWait, useCampaignPendingContentReviews } from '@/composables/party/useCharacterContentReviews';
-import { useTableUiStore } from '@/stores/ui/table';
+import { useTableUiStore } from '@/aiTable/public/table';
 import AppButton from '@/components/common/controls/AppButton.vue';
 import OverflowMenu, { type OverflowMenuEntry } from '@/components/common/overlays/OverflowMenu.vue';
 import { useToast } from '@/composables/useToast';

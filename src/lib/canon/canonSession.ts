@@ -1,6 +1,6 @@
 import { tickTitle } from "./canonChronicle";
 import { factReview } from "./canonTableFacts";
-import { factChains, type StoryFact } from "@/lib/table/solo/storyRecord";
+import { factChains, type StoryFact } from "@/aiTable/public/storyRecord";
 import { sessionWhen } from "@/lib/sessions/sessionPrefill";
 import type { CanonClue, CanonEntry, CanonForceStep, CanonForceTick, CanonLorePassage } from "@/types/canon.types";
 import type { CampaignSession } from "@/types/session.types";

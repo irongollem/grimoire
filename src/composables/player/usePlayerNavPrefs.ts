@@ -5,7 +5,7 @@ import { ALL_PLAYER_NAV, playerNavItemOffered, type PlayerNavItem } from "@/lib/
 import { useOptionalRules, isRuleEffectivelyEnabled } from "@/composables/rules/useOptionalRules";
 import { useGameSystem } from "@/composables/rules/useGameSystem";
 import { useAuthStore } from "@/stores/auth";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 
 const NAV_ORDER_KEY = "grimoire_nav_order_v2";
 // Pre-#977 key: stored `to` paths, where "/play" meant the character sheet.

@@ -13,7 +13,7 @@ vi.mock("@/lib/supabase", () => ({ supabase: fake.client }));
 
 import { filterPlayerWorld, groupPlayerWorld, isPassageNew, knownWithLabel, usePlayerCanon, type PlayerCanonEntry, type PlayerLorePassage } from "./usePlayerCanon";
 import { useCampaignStore } from "@/stores/campaign";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 
 const entry = (over: Partial<PlayerCanonEntry>): PlayerCanonEntry => ({
   id: "e", part: "truth", premise_kind: null, knowledge: "all", title: "t", body: null, sort_order: 0, image_url: null,

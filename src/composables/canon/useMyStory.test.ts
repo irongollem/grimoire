@@ -23,7 +23,7 @@ vi.mock("@/composables/party/useParty", () => ({
 }));
 
 import { updateMyPassage, useMyStory, withDmEdits } from "./useMyStory";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { useCampaignStore } from "@/stores/campaign";
 
 function run() {

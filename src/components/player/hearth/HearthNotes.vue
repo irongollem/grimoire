@@ -8,7 +8,7 @@
 <script setup lang="ts">
 import HearthNotesList from "./HearthNotesList.vue";
 import HearthQuietNote from "./HearthQuietNote.vue";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 
 /**
  * In playing a character the player's notes cannot be shown (they are private to the

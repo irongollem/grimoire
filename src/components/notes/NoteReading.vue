@@ -54,7 +54,7 @@ import { computed, ref } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
 import { READING_TELLING_OPTIONS, useNoteReading, type ReadingEstimate, type ReadingTelling, type ReadingTransport, type ReadingVoice } from "@/composables/notes/useNoteReading";
-import { NARRATOR_VOICE_OPTIONS } from "@/composables/table/useTableNarratorVoice";
+import { NARRATOR_VOICE_OPTIONS } from "@/composables/voices/useTableNarratorVoice";
 import { IconVolume } from "@/lib/icons";
 import { readingState, type ReadableNote } from "@/lib/notes/noteReading";
 

@@ -11,7 +11,7 @@ vi.mock("@/composables/campaign/useCampaignMessages", () => ({
   useCampaignMessages: () => ({ sendItemDrop: mocks.sendItemDrop }),
 }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => mocks.auth }));
-vi.mock("@/stores/ui/table", () => ({ useTableUiStore: () => mocks.appUi }));
+vi.mock("@/aiTable/public/table", () => ({ useTableUiStore: () => mocks.appUi }));
 vi.mock("@/composables/rules/useOptionalRules", () => ({ useIsRuleEnabled: () => mocks.rule }));
 
 import { useDropItem, useLootDropChoice, useLootDropPolicy } from "./useLootDropChoice";

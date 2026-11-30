@@ -96,7 +96,7 @@ import { useOutOfCredits } from "@/composables/ai/useOutOfCredits";
 import { INVENTION_COST_KEY, useCraftInventions, useInventionAvailable } from "@/composables/crafting/useCraftInventions";
 import type { PlayerCrafting } from "@/composables/crafting/usePlayerCrafting";
 import { useAbove } from "@/composables/useBreakpoint";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { CRAFTING_DISCIPLINES, getDiscipline } from "@/lib/crafting/disciplines";
 import { EXPERIMENT_MAX_ITEMS, experimentEntries, experimentPack, experimentPackEntries, standingLayout } from "@/lib/crafting/experiment";
 import { benchArtFor } from "@/lib/crafting/workbench/art";

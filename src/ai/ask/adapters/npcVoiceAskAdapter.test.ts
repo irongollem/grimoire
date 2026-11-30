@@ -42,7 +42,7 @@ vi.mock("@/composables/voices/useVoiceLineSpeech", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   stopVoiceLines: mocks.stopVoiceLines,
 }));
-vi.mock("@/composables/table/useTableVoice", () => ({
+vi.mock("@/composables/voices/useTableVoice", () => ({
   useTableVoiceRates: () => ({ data: { get value() { return { on: state.voicesOn, perMinute: { elevenlabs: 1, inworld: 1 } }; } } }),
   sendToTableVoice: vi.fn(),
 }));

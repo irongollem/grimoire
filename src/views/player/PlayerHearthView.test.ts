@@ -16,7 +16,7 @@ const state = vi.hoisted(() => ({
 vi.mock("@/stores/auth", () => ({
   useAuthStore: () => ({ linkedPartyMemberId: state.linkedPartyMemberId }),
 }));
-vi.mock("@/stores/ui/table", () => ({
+vi.mock("@/aiTable/public/table", () => ({
   useTableUiStore: () => ({
     get playingAs() { return state.playingAs; },
     get playingAsMemberId() { return state.playingAsMemberId; },

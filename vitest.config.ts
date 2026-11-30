@@ -33,6 +33,9 @@ const DOM_TEST_FILES = [
   "src/scriptorium/components/**/*.{test,spec}.ts",
   "src/scriptorium/views/**/*.{test,spec}.ts",
   "src/scriptorium/composables/**/*.{test,spec}.ts",
+  "src/aiTable/components/**/*.{test,spec}.ts",
+  "src/aiTable/views/**/*.{test,spec}.ts",
+  "src/aiTable/composables/**/*.{test,spec}.ts",
 ];
 
 export default defineConfig({

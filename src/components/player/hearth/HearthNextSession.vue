@@ -62,7 +62,7 @@ import SegmentedControl from "@/components/common/controls/SegmentedControl.vue"
 import { IconClock } from "@/lib/icons";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { useCampaignMembers } from "@/composables/campaign/useCampaignMembers";
 import { useLocalToday } from "@/composables/calendar/useLocalToday";
 import {

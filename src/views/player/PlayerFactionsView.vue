@@ -196,7 +196,7 @@ import { usePlayerVisibleFactions, usePartyMemberFactions, usePlayerFactionNpcs,
 import { useSharedLocations } from "@/composables/locations/useLocations";
 import { useSharedNpcs } from "@/composables/npcs/useNpcs";
 import { useAuthStore } from "@/stores/auth";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { usePlayerUiStore } from "@/stores/ui/player";
 import type { Faction } from "@/types/faction.types";
 import FocalImage from "@/components/common/media/FocalImage.vue";

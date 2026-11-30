@@ -300,7 +300,9 @@ const campaignStore = useCampaignStore();
 const identity = computed(() =>
   auth.user ? { id: auth.user.id, name: auth.publicName ?? "The DM", color: senderColor(auth.user.id) } : null,
 );
-const table = useTableChannel(() => campaignStore.activeCampaign?.id ?? null, { identity });
+// The live table (pings, shared measure lines) is the Map Table's. At the AI table one player walks the map alone,
+// so their marks stay on their own screen: no channel, local echo only.
+const table = useTableChannel(() => (asPlayer ? null : (campaignStore.activeCampaign?.id ?? null)), { identity });
 const drawPinned = ref(false);
 const tableTools = usePlayTableTools({
   channel: table,

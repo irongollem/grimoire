@@ -14,7 +14,7 @@ import { useCampaignMembers } from "@/composables/campaign/useCampaignMembers";
 import { useToast } from "@/composables/useToast";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import type { PartyMember } from "@/types/party.types";
 
 export interface CaretakingNotice {

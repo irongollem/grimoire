@@ -46,7 +46,7 @@ import { useSpellWithArt } from "@/composables/spells/useSpellWithArt";
 import { IconEdit } from "@/lib/icons";
 import { isUuid } from "@/lib/library/contentIdentity";
 import { useAuthStore } from "@/stores/auth";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { spellLevelLabel } from "@/types/spell.types";
 
 const { id } = defineProps<{ id: string }>();

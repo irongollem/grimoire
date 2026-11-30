@@ -10,7 +10,7 @@
  */
 import { computed } from "vue";
 import { useAuthStore } from "@/stores/auth";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import QuestCanonBlock from "./QuestCanonBlock.vue";
 
 defineProps<{ questId: string; campaignId: string }>();

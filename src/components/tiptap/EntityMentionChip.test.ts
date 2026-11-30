@@ -10,7 +10,7 @@ vi.mock("vue-router", () => ({
   useRouter: () => ({ push }),
   useRoute: () => route,
 }));
-vi.mock("@/stores/ui/table", () => ({
+vi.mock("@/aiTable/public/table", () => ({
   useTableUiStore: () => ({ playingAs: false }),
 }));
 const openLocation = vi.fn();

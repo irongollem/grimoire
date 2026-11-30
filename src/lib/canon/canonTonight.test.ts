@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { canonEntry } from "@/test/canonEntry";
 import { activeQuestBeatIds, cluesToFind, forcesMoving, looseEnds, loreToTell, nothingTonight, placesWithin, plannedItems, scopeCounts, scopeHidAll, scopeTonight, stepDueState, threadsLeftOpen, tonight, withoutDone, type LooseEndsInput, type TonightInput, type TonightScopeContext } from "./canonTonight";
-import type { StoryFact } from "@/lib/table/solo/storyRecord";
+import type { StoryFact } from "@/aiTable/public/storyRecord";
 import type { CanonClue, CanonForceStep, CanonForceTick, CanonLorePassage } from "@/types/canon.types";
 import type { PartyMember } from "@/types/party.types";
 

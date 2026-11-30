@@ -4,7 +4,7 @@ import { defineComponent, h, reactive, ref, toRef } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { safeSessionStorage } from "@/lib/safeLocalStorage";
 import PlayerFactionsView from "./PlayerFactionsView.vue";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { useLowArt } from "@/composables/useLowArt";
 
 type Row = Record<string, unknown>;

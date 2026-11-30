@@ -1,4 +1,4 @@
-import { factChains, groupRecord, type RecordGroup, type SittingInfo, type StoryFact } from "@/lib/table/solo/storyRecord";
+import { factChains, groupRecord, type RecordGroup, type SittingInfo, type StoryFact } from "@/aiTable/public/storyRecord";
 import type { CanonEntry, KnowledgeMark } from "@/types/canon.types";
 
 /**

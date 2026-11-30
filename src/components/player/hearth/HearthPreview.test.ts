@@ -10,7 +10,7 @@ const state = vi.hoisted(() => ({
   journalSuccess: true,
 }));
 
-vi.mock("@/stores/ui/table", () => ({ useTableUiStore: () => ({ playingAs: state.preview }) }));
+vi.mock("@/aiTable/public/table", () => ({ useTableUiStore: () => ({ playingAs: state.preview }) }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ user: { id: "dm" } }) }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: "c1" }) }));
 vi.mock("@/composables/notes/usePlayerJournal", () => ({
