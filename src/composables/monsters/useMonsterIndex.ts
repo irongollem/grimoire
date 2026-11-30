@@ -10,9 +10,8 @@ import { campaignScopeFilter, ownerKnownFor } from "@/composables/campaign/campa
 import type { MonsterIndexEntry } from "@/types/monster.types";
 import type { RulesetKey } from "@/types/ruleset.types";
 
-/** Deliberately NOT prefixed "library-monsters": that prefix holds full rows
- *  (`useLibraryMonster`), and a slim row there crashed a page on `stat_block`
- *  (Sentry, 27 Sep 2026). */
+/** Its own key: slim rows under a key that full rows are read from crashed a page
+ *  on `stat_block` (Sentry, 27 Sep 2026). */
 const LIBRARY_INDEX_KEY = "library-monster-index";
 /** Shape segment of the persisted library half: an entry written by an older build
  *  lacks the fields added since (#972), so a new shape starts a new key. */
