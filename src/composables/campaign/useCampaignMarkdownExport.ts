@@ -30,7 +30,7 @@ async function fetchCampaignRows(campaignId: string) {
     supabase.from("locations").select("*").eq("campaign_id", campaignId),
     supabase.from("factions").select("*").eq("campaign_id", campaignId),
     supabase.from("quests").select("*").eq("campaign_id", campaignId),
-    supabase.from("party_members").select("*, level").eq("campaign_id", campaignId),
+    supabase.from("party_members").select("*, level, proficiency_bonus").eq("campaign_id", campaignId),
     supabase.from("notes").select("*").eq("campaign_id", campaignId),
     supabase.from("campaign_sessions").select("*").eq("campaign_id", campaignId),
   ]);

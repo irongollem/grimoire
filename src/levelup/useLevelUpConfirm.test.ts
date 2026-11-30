@@ -16,7 +16,7 @@ function options(extra: Partial<ConfirmOptions> = {}): ConfirmOptions {
   return {
     member: { id: "pm1" } as ConfirmOptions["member"],
     backRoute: "/play/character",
-    nextLevel: c(1), characterLevelAfter: c(1), newProfBonus: c(2), hpGain: c(0), newHitDiceCount: c(1),
+    nextLevel: c(1), characterLevelAfter: c(1), hpGain: c(0), newHitDiceCount: c(1),
     postLevelupSpellSlots: c([]), needsSubclassChoice: c(false), picks: c({}) as ConfirmOptions["picks"],
     classResources: c({}), isAddingNewClass: c(true), newClassProficiencyGrants: c([]), memberClass: c("Fighter"),
     chosenExistingEntry: c(null), existingClassOptions: c([]),

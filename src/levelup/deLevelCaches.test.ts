@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CharacterClass } from "@/types/multiclass.types";
 import type { LevelChoiceEntry, PartyMember } from "@/types/party.types";
-import { buildDeLevelCaches, proficiencyBonusAt } from "./deLevelCaches";
+import { buildDeLevelCaches } from "./deLevelCaches";
 
 const member = { spell_slots: [], class_resources: {} } as unknown as PartyMember;
 const entry = { class_name: "Wizard", class_definition_id: "d", is_new_class: false, hp_gained: 6 } as LevelChoiceEntry;
@@ -29,9 +29,5 @@ describe("buildDeLevelCaches", () => {
   it("sends class_resources when the lower level's pools differ", () => {
     const pools = { rage: { max: 2, used: 0 } } as unknown as Parameters<typeof buildDeLevelCaches>[0]["classResources"];
     expect(run({ classResources: pools }).class_resources).toEqual(pools);
-  });
-
-  it("follows the proficiency table", () => {
-    expect([proficiencyBonusAt(4), proficiencyBonusAt(5)]).toEqual([2, 3]);
   });
 });

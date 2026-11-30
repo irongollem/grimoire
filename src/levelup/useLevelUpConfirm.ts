@@ -22,7 +22,6 @@ export interface ConfirmOptions {
   nextLevel: ComputedRef<number>;
   /** The character's level once this pass lands: unchanged when it spends a held level. */
   characterLevelAfter: ComputedRef<number>;
-  newProfBonus: ComputedRef<number>;
   hpGain: ComputedRef<number>;
   newHitDiceCount: ComputedRef<number>;
   postLevelupSpellSlots: ComputedRef<SpellSlotEntry[]>;
@@ -74,7 +73,7 @@ export function useLevelUpConfirm(opts: ConfirmOptions) {
     error.value = "";
     const {
       member, targetLevel, backRoute, onDone,
-      nextLevel, characterLevelAfter, newProfBonus, hpGain, newHitDiceCount,
+      nextLevel, characterLevelAfter, hpGain, newHitDiceCount,
       postLevelupSpellSlots, needsSubclassChoice, picks, classResources,
       isAddingNewClass,
       newClassProficiencyGrants, memberClass, chosenExistingEntry,
@@ -102,7 +101,6 @@ export function useLevelUpConfirm(opts: ConfirmOptions) {
       payload = buildLevelUpPayload({
         member,
         nextLevel: nextLevel.value,
-        newProfBonus: newProfBonus.value,
         hpGain: hpGain.value,
         newHitDiceCount: newHitDiceCount.value,
         postLevelupSpellSlots: postLevelupSpellSlots.value,
