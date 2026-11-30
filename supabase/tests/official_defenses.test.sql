@@ -3,7 +3,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 select plan(4);
 
--- #911 wave 6a (20261130161119): the defenses the books state are effects on the rows that state them. The library's own species
+-- #911 wave 6a (20261130202742): the defenses the books state are effects on the rows that state them. The library's own species
 -- are in every environment, so they stand for the rest.
 create function pg_temp.trait(p_species text, p_subrace text, p_name text) returns jsonb language sql as $$
   with maps as (
