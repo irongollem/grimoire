@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useLowArt } from "@/composables/useLowArt";
 import PartyWidget from "./PartyWidget.vue";
 import type { PartyMember } from "@/types/party.types";
+import { jackByMode } from "@/test/jackOfAllTrades";
 
 /** Just the fields PartyWidget actually reads — see the identical convention
  *  in `src/lib/dashboard/deathSaves.test.ts`. */
@@ -61,7 +62,11 @@ vi.mock("@/composables/monsters/useMonstersByIds", () => ({ useMonstersByIds: ()
 vi.mock("@/composables/party/useArmorClass", () => ({
   useArmorClass: () => ({ acFor: () => 10, acBreakdownFor: () => ({ total: 10, parts: [{ label: "Base", value: 10 }], notes: [] }) }),
 }));
-// Jack of All Trades reads the campaign-wide rows through the same module.
+// Jack of All Trades reads the campaign-wide class rows and what they grant; none of these tests is about it.
+vi.mock("@/composables/party/useJackOfAllTrades", () => ({
+  useCampaignJackOfAllTrades: () => ({ jackFor: () => jackByMode("none"), settled: () => Promise.resolve(), ready: { value: true } }),
+}));
+// The campaign's class rows, for the class labels.
 vi.mock("@/composables/party/useCharacterClasses", async (orig) => ({
   ...(await orig<object>()),
   useAllCampaignCharacterClasses: (await import("@/test/classRowsByIds")).campaignClassRows(() => mocks.classes as never[]),

@@ -44,7 +44,7 @@ const sse = (...events: object[]) =>
 const MEMBER = {
   id: "m1", campaign_id: "c1", name: "Inkling", class: "Rogue", level: 3, current_hp: 24, max_hp: 27, temp_hp: 0, speed: 30,
   str: 10, dex: 14, con: 12, int: 10, wis: 14, cha: 10, proficiency_bonus: 2, skill_proficiencies: { perception: "proficient" },
-  saving_throw_proficiencies: [], conditions: [], spell_slots: [], wildshape_state: null, ruleset: "2014", initiative_bonus: 0,
+  saving_throw_proficiencies: [], conditions: [], spell_slots: [], wildshape_state: null, ruleset: "2014", initiative_bonus: 0, class_choices: {}, level_choices: {},
 };
 
 const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();

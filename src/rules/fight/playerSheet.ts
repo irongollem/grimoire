@@ -16,7 +16,7 @@ import { parseArmorClass } from "./targeting.ts";
 import { calculateAc, savingThrowItemBonus, wornGearByMember } from "../armorClass.ts";
 import { effectiveAbilityScores, savingThrowEntries } from "../characterChecks.ts";
 import { abilityMod } from "../abilityScore.ts";
-import { skillCheckBonus } from "../skillCheck.ts";
+import { NO_JACK, skillCheckBonus } from "../skillCheck.ts";
 
 /**
  * The `party_members` columns this module reads, and no others. A character's classes are not among them: they are the
@@ -163,5 +163,5 @@ export function playerSkillBonus(sheets: PlayerSheets, memberId: string, skill: 
   const beast = form ? (sheets.beasts.find((b) => b.id === form.monster_id)?.stat_block ?? null) : null;
   const scores = effectiveAbilityScores(member, { active: form !== null, statBlock: beast });
   const source = { ...scores, proficiency_bonus: member.proficiency_bonus, skill_proficiencies: member.skill_proficiencies };
-  return skillCheckBonus(source, skill, "none", scores);
+  return skillCheckBonus(source, skill, NO_JACK, scores);
 }

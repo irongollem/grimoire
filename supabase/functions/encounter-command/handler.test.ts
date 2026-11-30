@@ -3354,7 +3354,7 @@ describe("take_turn: an ally's ammunition and thrown weapons", () => {
 /** Tam as a level 5 Wizard: Intelligence 16 (+3), proficiency +3, so spell save DC 14 and +6 to hit with spell attacks. */
 function wizardTamSheets(over: { slots?: SpellSlotEntry[]; spells?: AllySpellRow[]; bear?: boolean; wildshape?: boolean } = {}): PlayerSheets {
   const base = tamSheets({ bare: true, bear: over.bear, wildshape: over.wildshape });
-  const wizard = { id: "cls-wiz", party_member_id: "pm-tam", class_name: "Wizard", class_definition_id: "def-wiz", class_definition_kind: "system", subclass_name: null, subclass_definition_id: null, subclass_variant: null, levels: 5, is_primary: true, hit_dice_used: 0, sort_order: 0, capabilities: [] } as unknown as CharacterClass;
+  const wizard = { id: "cls-wiz", party_member_id: "pm-tam", class_name: "Wizard", class_definition_id: "def-wiz", class_definition_kind: "system", subclass_name: null, subclass_definition_id: null, subclass_variant: null, levels: 5, is_primary: true, hit_dice_used: 0, sort_order: 0 } as unknown as CharacterClass;
   const grant = (name: string, level: number): AllySpellRow => ({ id: `${name}-row`, party_member_id: "pm-tam", name, level, is_known: true, is_prepared: true, always_prepared: false, source_type: "class", source_class_id: "cls-wiz", casting_ability: null, uses_per_day: null, uses_remaining: null });
   return {
     ...base,
@@ -3861,7 +3861,7 @@ describe("healing spells in a fight", () => {
 /** Tam as a level 5 Cleric: Wisdom 16 (+3), proficiency +3, one prepared 1st-level spell, Healing Word, and two 1st-level slots. */
 function clericTamSheets(over: { slots?: SpellSlotEntry[] } = {}): PlayerSheets {
   const base = tamSheets({ bare: true });
-  const cleric = { id: "cls-clr", party_member_id: "pm-tam", class_name: "Cleric", class_definition_id: "def-clr", class_definition_kind: "system", subclass_name: null, subclass_definition_id: null, subclass_variant: null, levels: 5, is_primary: true, hit_dice_used: 0, sort_order: 0, capabilities: [] } as unknown as CharacterClass;
+  const cleric = { id: "cls-clr", party_member_id: "pm-tam", class_name: "Cleric", class_definition_id: "def-clr", class_definition_kind: "system", subclass_name: null, subclass_definition_id: null, subclass_variant: null, levels: 5, is_primary: true, hit_dice_used: 0, sort_order: 0 } as unknown as CharacterClass;
   const grant = (name: string, level: number): AllySpellRow => ({ id: `${name}-row`, party_member_id: "pm-tam", name, level, is_known: true, is_prepared: true, always_prepared: false, source_type: "class", source_class_id: "cls-clr", casting_ability: null, uses_per_day: null, uses_remaining: null });
   return {
     ...base,
@@ -3913,7 +3913,7 @@ describe("take_turn: an ally heals the character who is down", () => {
 
 /** One class row of Tam's: a book (system) class unless `custom`. */
 const classRow = (name: string, levels: number, kind: "system" | "custom" = "system"): CharacterClass =>
-  ({ id: `cls-${name}`, party_member_id: "pm-tam", class_name: name, class_definition_id: `def-${name}`, class_definition_kind: kind, subclass_name: null, subclass_definition_id: null, subclass_variant: null, levels, is_primary: true, hit_dice_used: 0, sort_order: 0, capabilities: [] }) as unknown as CharacterClass;
+  ({ id: `cls-${name}`, party_member_id: "pm-tam", class_name: name, class_definition_id: `def-${name}`, class_definition_kind: kind, subclass_name: null, subclass_definition_id: null, subclass_variant: null, levels, is_primary: true, hit_dice_used: 0, sort_order: 0 }) as unknown as CharacterClass;
 const withClasses = (sheets: PlayerSheets, ...classes: CharacterClass[]): PlayerSheets => ({ ...sheets, casting: { ...sheets.casting, classes } });
 /** What the sheet's `class_resources` hold for one pool: `current` of `max`. */
 const pool = (key: string, current: number, max: number, rest: "short" | "long" = "short") => ({ [key]: { current, max, rest } });
@@ -4989,7 +4989,7 @@ describe("take_turn: an ally's daily-limited innate spell", () => {
 });
 
 describe("take_turn: Pact Magic slots", () => {
-  const warlockClass = { id: "cls-wl", party_member_id: "pm-tam", class_name: "Warlock", class_definition_id: "def-wl", class_definition_kind: "system", subclass_name: null, subclass_definition_id: null, subclass_variant: null, levels: 5, is_primary: true, hit_dice_used: 0, sort_order: 0, capabilities: [] } as unknown as CharacterClass;
+  const warlockClass = { id: "cls-wl", party_member_id: "pm-tam", class_name: "Warlock", class_definition_id: "def-wl", class_definition_kind: "system", subclass_name: null, subclass_definition_id: null, subclass_variant: null, levels: 5, is_primary: true, hit_dice_used: 0, sort_order: 0 } as unknown as CharacterClass;
   const SPELLCASTING_3: SpellSlotEntry = { level: 3, max: 2, used: 0 };
   const PACT_3: SpellSlotEntry = { level: 3, max: 2, used: 0, pool: "pact", recovery: "short" };
   const fireballFrom = (classId: string): AllySpellRow => ({ id: "row-fb", party_member_id: "pm-tam", name: "Fireball", level: 3, is_known: true, is_prepared: true, always_prepared: false, source_type: "class", source_class_id: classId, casting_ability: null, uses_per_day: null, uses_remaining: null });

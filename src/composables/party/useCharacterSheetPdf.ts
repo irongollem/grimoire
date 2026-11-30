@@ -3,6 +3,7 @@ import type { PartyMember } from "@/types/party.types";
 import type { PartyInventoryItem } from "@/types/inventory.types";
 import type { Item } from "@/types/item.types";
 import type { SheetClassInput } from "@/rules/sheetClassData";
+import type { JackOfAllTrades } from "@/rules/skillCheck";
 import CharacterSheetRenderer from "@/components/character-sheet/CharacterSheetRenderer.vue";
 import IllustratedSheetDocument from "@/components/character-sheet/illustrated/IllustratedSheetDocument.vue";
 import { PAGE_PX as ILLUSTRATED_PAGE_PX, type IllustratedTheme, type SheetPageSize, type SheetTheme } from "@/components/character-sheet/illustrated/sheetTypes";
@@ -44,6 +45,8 @@ export interface SheetExportOptions {
   backgroundName?: string | null;
   /** The calculated Armour Class, from `useArmorClass().acFor`. */
   ac: number;
+  /** Jack of All Trades, from `useJackOfAllTrades` (the off-screen app has no query client). */
+  jack: JackOfAllTrades;
   /** Vault items backing equipped weapons — illustrated mode's attack math. */
   items?: Item[];
 }
@@ -77,6 +80,7 @@ export function useCharacterSheetPdf() {
       sensesText = null,
       backgroundName = null,
       ac,
+      jack,
       items = [],
     }: SheetExportOptions,
   ): Promise<void> {
@@ -115,6 +119,7 @@ export function useCharacterSheetPdf() {
       speciesName,
       backgroundName,
       ac,
+      jack,
       ...(mode === "illustrated" ? { items, backstoryOpening } : { sensesText }),
     });
     app.mount(container);

@@ -1,3 +1,4 @@
+import { JACK_OF_ALL_TRADES_2024_EFFECT } from "./passives.ts";
 import type { FeatCatalogue, FeatCatalogueEntry, FeatureCatalogue } from "./types.ts";
 import type { FeatureChoice, FeatureMechanics } from "../mechanics.types.ts";
 
@@ -142,6 +143,7 @@ export const SRD_2024_FEATURES: FeatureCatalogue = {
     replace_on_level_up: false,
   }),
   "srd-2024_bard_countercharm": { activation: "reaction" },
+  "srd-2024_bard_jack-of-all-trades": { passive: [JACK_OF_ALL_TRADES_2024_EFFECT] },
   "srd-2024_bard_ability-score-improvement": asi(),
   "srd-2024_bard_epic-boon": epicBoon(),
   "srd-2024_college-of-lore_bonus-proficiencies": withChoice({
@@ -180,6 +182,7 @@ export const SRD_2024_FEATURES: FeatureCatalogue = {
   // Wild Shape's uses are a column of the druid's own table, not a feature-level amount, so none are encoded here.
   "srd-2024_druid_wild-shape": {
     activation: "bonus_action",
+    passive: [{ kind: "unlocks", system: "wild_shape" }],
     choices: [
       {
         key: "wild_shape_known_forms",

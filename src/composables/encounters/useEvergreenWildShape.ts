@@ -4,6 +4,8 @@ import { useParty, useUpdatePartyMember } from "@/composables/party/useParty";
 import { useAllCampaignCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { useRuleset } from "@/composables/rules/useRuleset";
 import { useToast } from "@/composables/useToast";
+import { useCampaignGrants } from "@/composables/features/useGrantedClassFeatures";
+import { wildShapeRowsOf } from "@/rules/features/classEngine";
 import { wildShapeRulesFor } from "@/rules/wildshape";
 import { evergreenWildShapeRegain } from "@/rules/wildshapeEvergreen";
 
@@ -22,6 +24,7 @@ export function useEvergreenWildShape() {
   const store = useEncounterRunStore();
   const { data: party } = useParty();
   const { data: classRows } = useAllCampaignCharacterClasses();
+  const grants = useCampaignGrants();
   const { ruleset } = useRuleset();
   const { mutateAsync: updatePartyMember } = useUpdatePartyMember();
   const toast = useToast();
@@ -36,11 +39,11 @@ export function useEvergreenWildShape() {
 
   async function regain(partyMemberId: string) {
     const member = party.value?.find((m) => m.id === partyMemberId);
-    // Class rows still loading: without them a multiclass druid reads as a
-    // non-druid, so wait rather than judge on the legacy fields.
-    if (!member || !classRows.value) return;
+    // Class rows and the features they grant still loading: without them a
+    // multiclass druid reads as a non-druid, so wait rather than judge early.
+    if (!member || !classRows.value || !grants.ready.value) return;
     const rows = classRows.value.filter((row) => row.party_member_id === partyMemberId);
-    const rules = wildShapeRulesFor(member, rows, ruleset.value);
+    const rules = wildShapeRulesFor(member, wildShapeRowsOf(rows, grants.grantedFor(member)), ruleset.value);
     const next = evergreenWildShapeRegain(rules, member.wildshapes_used ?? 0);
     if (next === null) return;
     try {

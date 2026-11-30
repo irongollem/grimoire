@@ -8,6 +8,7 @@ import UnarmedDamageLabel from "./UnarmedDamageLabel.vue";
 import type { PartyMember } from "@/types/party.types";
 import type { PlayerVisibleMonster } from "@/types/monster.types";
 import type { StatBlockEntry } from "@/types/statBlock.types";
+import { jackByMode } from "@/test/jackOfAllTrades";
 
 const promptRoll = vi.fn();
 const updateMember = vi.hoisted(() => vi.fn());
@@ -17,7 +18,7 @@ const sharedFeatures = vi.hoisted(() => ({
 }));
 const useCharacterFeatures = vi.hoisted(() => vi.fn(() => sharedFeatures));
 vi.mock("@/composables/features/useCharacterFeatures", () => ({ useCharacterFeatures }));
-vi.mock("@/composables/party/useJackOfAllTrades", () => ({ useJackOfAllTrades: () => ({ jack: { value: "none" }, settledJack: () => Promise.resolve("none") }) }));
+vi.mock("@/composables/party/useJackOfAllTrades", () => ({ useJackOfAllTrades: () => ({ jack: { value: jackByMode("none") }, settledJack: () => Promise.resolve(jackByMode("none")) }) }));
 vi.mock("@/composables/dice/usePromptedRoll", () => ({ usePromptedRoll: () => ({ promptRoll }) }));
 vi.mock("@/composables/campaign/useCampaignMessages", () => ({ useCampaignMessages: () => ({ sendRoll: vi.fn().mockResolvedValue(undefined) }) }));
 vi.mock("@/composables/campaign/chatSendErrors", () => ({ useChatSendFailure: () => ({ reportChatFailure: vi.fn() }) }));

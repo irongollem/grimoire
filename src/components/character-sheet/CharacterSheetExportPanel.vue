@@ -28,6 +28,7 @@
             :species-name="speciesName"
             :background-name="backgroundName"
             :ac="ac"
+            :jack="jack"
             :items="items"
             :backstory-opening="backstoryOpening ?? null"
             :debug="showBoxes"
@@ -43,6 +44,7 @@
             :senses-text="sensesText"
             :background-name="backgroundName"
             :ac="ac"
+            :jack="jack"
           />
         </div>
       </div>
@@ -120,6 +122,7 @@ import type { PartyInventoryItem } from "@/types/inventory.types";
 import type { Item } from "@/types/item.types";
 import { useBackstoryOpening } from "@/composables/party/usePartyMemberBackstory";
 import { useArmorClass } from "@/composables/party/useArmorClass";
+import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
 import {
   useCharacterSheetPdf,
   SHEET_THEMES,
@@ -148,6 +151,8 @@ const { member, inventory, storageKey, speciesName = null, sensesText = null, ba
 // sheet matches the live party tracker.
 const { acFor } = useArmorClass();
 const ac = computed(() => acFor(member));
+// Jack of All Trades, from the features the character's classes grant; the export waits for it (`settledJack`).
+const { jack, settledJack } = useJackOfAllTrades(() => member);
 
 // The sheet's hit dice and casting ability come from the class rows and the
 // definitions they are pinned to. The sheet waits for all four to load rather
@@ -184,6 +189,7 @@ const { data: backstoryOpening } = useBackstoryOpening(() => member.id);
 
 async function doExport() {
   if (!classInput.value) return;
+  const settled = await settledJack();
   await exportPdf(member, inventory, classInput.value, {
     pageSize: pageSize.value,
     mode: mode.value,
@@ -193,6 +199,7 @@ async function doExport() {
     sensesText,
     backgroundName,
     ac: ac.value,
+    jack: settled,
     items,
   });
 }

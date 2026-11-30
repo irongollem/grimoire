@@ -9,6 +9,9 @@ import {
   textToTiptap,
   unionFeatureMap,
 } from "@/lib/library/officialClassContent";
+import { JACK_OF_ALL_TRADES_2024_EFFECT, JACK_OF_ALL_TRADES_EFFECT } from "@/rules/features/catalogue/passives";
+import { SRD_2014_FEATURES } from "@/rules/features/catalogue/srd2014";
+import { SRD_2024_FEATURES } from "@/rules/features/catalogue/srd2024";
 import type { OfficialClassContentInput } from "@/lib/library/officialClassContent";
 import type { Open5eV2Class } from "@/lib/library/open5eClassImport";
 import type { Open5eV2Feat } from "@/lib/library/open5eFeatImport";
@@ -142,21 +145,30 @@ describe("planOfficialClassContent", () => {
     expect(result.features[0].insert.source).toBe("tdcs");
   });
 
-  // Bug: an imported Druid-like book class without the capability could never
-  // Wild Shape; and the update must not write capabilities, or a re-import would
-  // clear what an admin set by hand.
-  it("gives a Druid base class the wild_shape capability on insert only", () => {
-    const result = plan({ classes: [fighter(taldorei, { name: "Druid", key: "tdcs_druid" }), fighter(taldorei, { name: "Blood Hunter", key: "tdcs_blood-hunter" })] });
-    const byName = (n: string) => result.classes.find(c => c.insert.class_name === n)!;
-    expect(byName("Druid").insert.capabilities).toEqual(["wild_shape"]);
-    expect(byName("Blood Hunter").insert.capabilities).toEqual([]);
-    expect(byName("Druid").update).not.toHaveProperty("capabilities");
-  });
-
-  // Bug (#1147): an imported Bard without the capability never adds Jack of All Trades to a check.
-  it("gives a Bard base class Jack of All Trades on insert", () => {
-    const result = plan({ classes: [fighter(taldorei, { name: "Bard", key: "tdcs_bard" })] });
-    expect(result.classes[0].insert.capabilities).toEqual(["jack_of_all_trades"]);
+  // Bug (#1147, #934): Jack of All Trades and Wild Shape were flags on the class row that the import set by concept key.
+  // They are effects on the feature rows now, so the import must write them there, from the catalogue, in both editions.
+  it("writes Jack of All Trades and Wild Shape onto the SRD feature rows, and no flag on the class", () => {
+    const withFeature = (document: typeof srd2014, className: string, key: string, name: string) =>
+      fighter(document, {
+        name: className,
+        key: `${document.key}_${className.toLowerCase()}`,
+        features: [{ key, name, desc: "", feature_type: "CLASS_LEVEL_FEATURE", gained_at: [{ level: 2, detail: null }] }],
+      });
+    const result = plan({
+      classes: [
+        withFeature(srd2014, "Bard", "srd_bard_jack-of-all-trades", "Jack of All Trades"),
+        withFeature(srd2014, "Druid", "srd_druid_wild-shape", "Wild Shape"),
+        withFeature(srd2024, "Bard", "srd-2024_bard_jack-of-all-trades", "Jack of All Trades"),
+      ],
+      systemClasses: [],
+      catalogues: { ...noCatalogues, features: { "2014": SRD_2014_FEATURES, "2024": SRD_2024_FEATURES } },
+    });
+    const passiveOf = (name: string, ruleset: string) =>
+      result.features.find((f) => f.insert.name === name && f.insert.ruleset === ruleset)!.insert.mechanics?.passive;
+    expect(passiveOf("Jack of All Trades", "2014")).toEqual([JACK_OF_ALL_TRADES_EFFECT]);
+    expect(passiveOf("Jack of All Trades", "2024")).toEqual([JACK_OF_ALL_TRADES_2024_EFFECT]);
+    expect(passiveOf("Wild Shape", "2014")).toEqual([{ kind: "unlocks", system: "wild_shape" }]);
+    expect(result.classes.every((c) => !("capabilities" in c.insert))).toBe(true);
   });
 
   it("skips a book that has no content source and says so", () => {

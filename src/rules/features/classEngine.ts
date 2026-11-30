@@ -1,0 +1,105 @@
+import type { EngineFeature, EngineSubject } from "../../systems/dnd5e/engine/subject.types.ts";
+import type { GrantedClassInput, GrantedFeature } from "./characterFeatures.ts";
+
+/**
+ * The bridge from a character's class rows to the rule engine (#911 wave 2b). A class's special abilities (Jack of
+ * All Trades, Wild Shape) are effects on its feature rows, so what a character can do is read off the features its
+ * classes grant, never off a class name or a flag on the definition. Pure and edge-importable: relative imports only.
+ */
+
+/** The part of a `character_classes` row that picks its definitions. */
+export interface ClassRowRef {
+  class_name: string;
+  subclass_name: string | null;
+  levels: number;
+  class_definition_id: string | null;
+  class_definition_kind: string | null;
+  subclass_definition_id: string | null;
+}
+
+/** The part of a class or subclass definition that grants features: its per-level id lists. */
+export interface FeatureMapDefinition {
+  id: string;
+  features: Record<string, string[]>;
+}
+
+export interface ClassDefinitionSet {
+  system: readonly FeatureMapDefinition[];
+  custom: readonly FeatureMapDefinition[];
+  subclasses: readonly FeatureMapDefinition[];
+}
+
+/** Each class row with the feature maps of its definition and subclass; null where the definition has not loaded. */
+export function classInputsFor(rows: readonly ClassRowRef[], defs: ClassDefinitionSet): GrantedClassInput[] {
+  return rows.map((row) => {
+    const pool = row.class_definition_kind === "custom" ? defs.custom : defs.system;
+    const classDef = pool.find((d) => d.id === row.class_definition_id);
+    const subclassDef = row.subclass_definition_id ? defs.subclasses.find((d) => d.id === row.subclass_definition_id) : undefined;
+    return {
+      className: row.class_name,
+      subclassName: row.subclass_name,
+      levels: row.levels,
+      classMap: classDef ? classDef.features : null,
+      subclassMap: subclassDef ? subclassDef.features : null,
+    };
+  });
+}
+
+/** What the engine reads of a list of granted features. */
+export function engineFeaturesOf(granted: readonly GrantedFeature[]): EngineFeature[] {
+  return granted.map((g) => ({
+    feature: { id: g.feature.id, name: g.feature.name },
+    ...(g.grant.kind === "feat" ? {} : { classLevel: g.grant.classLevel }),
+    mechanics: g.mechanics,
+  }));
+}
+
+/** A creature that holds only these features: enough for an effect that asks about nothing else (an unlock, a flat bonus). */
+export function subjectOf(features: readonly EngineFeature[], proficiencyBonus: number, level = 1): EngineSubject {
+  return {
+    level,
+    proficiencyBonus,
+    abilityScores: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    conditions: [],
+    features,
+    armor: "none",
+    shield: false,
+    toggles: [],
+    speeds: {},
+    senses: {},
+    size: "medium",
+  };
+}
+
+/**
+ * The part of a class row Wild Shape reads: the features the row's class grants
+ * at its level (`wildShapeRowsOf`). Whether the class can Wild Shape is whether
+ * one of them unlocks it (#911 wave 2b), never what the class is called, so a
+ * homebrew "Grovewarden" can and a homebrew class named "Druid" need not.
+ */
+export interface WildShapeClassRow {
+  class_name: string;
+  features: readonly EngineFeature[];
+  subclass_name: string | null;
+  levels: number;
+}
+
+/** The part of a class row `wildShapeRowsOf` reads. */
+export interface ClassRowLevels {
+  class_name: string;
+  subclass_name: string | null;
+  levels: number;
+}
+
+/**
+ * Each class row with the features its own class (or subclass) grants at its level, the shape Wild Shape reads. A feat
+ * has no granting class, so it is not part of any row.
+ */
+export function wildShapeRowsOf(rows: readonly ClassRowLevels[], granted: readonly GrantedFeature[]): WildShapeClassRow[] {
+  return rows.map((row) => ({
+    class_name: row.class_name,
+    subclass_name: row.subclass_name,
+    levels: row.levels,
+    features: engineFeaturesOf(granted.filter((g) => g.grant.kind !== "feat" && g.grant.className === row.class_name)),
+  }));
+}

@@ -8,7 +8,7 @@ import { attacksPerAttackAction } from "./features";
 import { allyStatBlock } from "./statBlock";
 
 const row = (name: string, levels: number, subclass: string | null = null, over: Partial<CharacterClass> = {}): CharacterClass =>
-  ({ id: `cls-${name}`, party_member_id: "pm-1", class_name: name, class_definition_id: `def-${name}`, class_definition_kind: "system", subclass_name: subclass, subclass_definition_id: null, subclass_variant: null, levels, is_primary: true, hit_dice_used: 0, sort_order: 0, capabilities: [], ...over }) as unknown as CharacterClass;
+  ({ id: `cls-${name}`, party_member_id: "pm-1", class_name: name, class_definition_id: `def-${name}`, class_definition_kind: "system", subclass_name: subclass, subclass_definition_id: null, subclass_variant: null, levels, is_primary: true, hit_dice_used: 0, sort_order: 0, ...over }) as unknown as CharacterClass;
 
 const melee = { pactWeapon: true };
 const times = (classes: CharacterClass[], ruleset: RulesetKey = "2014", choices: Record<string, unknown> = {}, attack = melee) =>

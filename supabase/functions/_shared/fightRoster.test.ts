@@ -1,3 +1,5 @@
+import { JACK_OF_ALL_TRADES_EFFECT } from "../../../src/rules/features/catalogue/passives.ts";
+import type { GrantedFeature } from "../../../src/rules/features/characterFeatures.ts";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createSupabaseFake, type SupabaseFake } from "@/test/supabaseFake";
@@ -13,7 +15,7 @@ const member = (id: string, over: Partial<PartyMember> = {}): PartyMember =>
   ({
     id, campaign_id: "c1", name: id, ruleset: "2014", current_hp: 10, max_hp: 10, temp_hp: 0, conditions: [], curses: [],
     death_save_successes: 0, death_save_failures: 0, str: 10, dex: 14, con: 12, int: 10, wis: 10, cha: 10, portrait_url: null, portrait_focal_point: null,
-    wildshape_state: null, species_id: null, subrace: null, initiative_bonus: 0, proficiency_bonus: 2, ac_formula: null, class_choices: null, sort_order: 0,
+    wildshape_state: null, species_id: null, subrace: null, initiative_bonus: 0, proficiency_bonus: 2, ac_formula: null, class_choices: {}, level_choices: {}, sort_order: 0,
     ai_speaks: false, ...over,
   }) as unknown as PartyMember;
 
@@ -45,6 +47,7 @@ const rows = (over: Partial<RosterRows> = {}): RosterRows => ({
   species: [],
   wornGear: {},
   classRows: [],
+  granted: {},
   ...over,
 });
 
@@ -114,20 +117,27 @@ describe("assembleRoster: the numbers a combatant carries", () => {
     const r = assembleRoster(rows({
       party: [{ ...member("nessa"), dex: 14, con: 16 }, { ...member("tam"), dex: 14, con: 16 }],
       classRows: [
-        { party_member_id: "nessa", class_name: "Fighter", subclass_name: null, capabilities: [], levels: 3 },
-        { party_member_id: "nessa", class_name: "Barbarian", subclass_name: null, capabilities: [], levels: 2 },
-        { party_member_id: "tam", class_name: "Fighter", subclass_name: null, capabilities: [], levels: 5 },
+        { party_member_id: "nessa", class_name: "Fighter", subclass_name: null, levels: 3 },
+        { party_member_id: "nessa", class_name: "Barbarian", subclass_name: null, levels: 2 },
+        { party_member_id: "tam", class_name: "Fighter", subclass_name: null, levels: 5 },
       ],
     }), null);
     expect(r.combatants.filter((c) => c.party_member_id).map((c) => c.ac)).toEqual(["15", "12"]);
   });
 
   it("adds Jack of All Trades to a Bard's initiative, and only to the Bard", () => {
+    const joat = {
+      feature: { id: "joat", name: "Jack of All Trades" },
+      mechanics: { passive: [JACK_OF_ALL_TRADES_EFFECT] },
+      grant: { kind: "class", className: "Bard", subclassName: null, classLevel: 2, levelsGained: [2] },
+      scalingValue: null,
+    } as unknown as GrantedFeature;
     const r = assembleRoster(rows({
+      granted: { nessa: [joat], tam: [] },
       party: [member("nessa", { proficiency_bonus: 4 }), member("tam", { proficiency_bonus: 4 })],
       classRows: [
-        { party_member_id: "nessa", class_name: "Bard", subclass_name: null, capabilities: ["jack_of_all_trades"], levels: 2 },
-        { party_member_id: "tam", class_name: "Fighter", subclass_name: null, capabilities: [], levels: 5 },
+        { party_member_id: "nessa", class_name: "Bard", subclass_name: null, levels: 2 },
+        { party_member_id: "tam", class_name: "Fighter", subclass_name: null, levels: 5 },
       ],
     }), null);
     expect(r.combatants.filter((c) => c.party_member_id).map((c) => c.initiative_extra)).toEqual([2, 0]);
@@ -180,6 +190,10 @@ describe("loadRoster: every read stays in this campaign", () => {
     fake.seed("companions", []);
     fake.seed("party_inventory", []);
     fake.seed("character_classes", []);
+    fake.seed("system_classes", []);
+    fake.seed("custom_classes", []);
+    fake.seed("custom_subclasses", []);
+    fake.seed("class_features", []);
     fake.seed("species", []);
     fake.seed("library_species", []);
   });
@@ -204,6 +218,27 @@ describe("loadRoster: every read stays in this campaign", () => {
   it("leaves out a member on this campaign's wall", async () => {
     const r = await load(null, goblinEncounter({ party_member_ids: ["nessa"] }));
     expect(r.combatants.some((c) => c.party_member_id === "nessa")).toBe(false);
+  });
+
+  // Bug: Jack of All Trades read from a flag on the class row, or from a feature row of another campaign's author.
+  describe("Jack of All Trades from the granted feature rows", () => {
+    const bardRow = { party_member_id: "tam", class_name: "Bard", subclass_name: null, levels: 2, class_definition_id: "sys-bard", class_definition_kind: "system", subclass_definition_id: null };
+    const joat = (id: string, owner: object) => ({ id, name: "Jack of All Trades", kind: "feature", conceptual_key: id, mechanics: { passive: [JACK_OF_ALL_TRADES_EFFECT] }, ...owner });
+    const initiativeExtra = async () => (await load(null, goblinEncounter({ party_member_ids: ["tam"] }))).combatants.find((c) => c.party_member_id === "tam")!.initiative_extra;
+
+    it("adds half the proficiency bonus when the Bard's class grants the effect", async () => {
+      fake.seed("character_classes", [bardRow]);
+      fake.seed("system_classes", [{ id: "sys-bard", features: { "2": ["f-joat"] } }]);
+      fake.seed("class_features", [joat("f-joat", { user_id: null, campaign_id: null })]);
+      expect(await initiativeExtra()).toBe(1);
+    });
+
+    it("ignores a feature row that belongs to another campaign's author", async () => {
+      fake.seed("character_classes", [bardRow]);
+      fake.seed("system_classes", [{ id: "sys-bard", features: { "2": ["f-theirs"] } }]);
+      fake.seed("class_features", [joat("f-theirs", { user_id: "stranger", campaign_id: "c2" })]);
+      expect(await initiativeExtra()).toBe(0);
+    });
   });
 
   // Bug: the room's NPCs read without the campaign: another campaign's character in the same-named room joins the party's side.

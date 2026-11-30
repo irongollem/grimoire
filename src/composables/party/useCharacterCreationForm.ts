@@ -34,8 +34,8 @@ import { useAllFeatures } from "@/composables/rules/useFeatures";
 import { classlessStart, scoresAfterBonuses } from "@/composables/party/creationScores";
 import { originFeatSpellInserts, originFeatWrites } from "@/composables/party/creationOriginFeat";
 import { useCreationOriginFeat } from "@/composables/party/useCreationOriginFeat";
-import { jackOfAllTrades, passiveScore, skillCheckBonus, type JackOfAllTrades, type JackOfAllTradesClassRow, type SkillCheckSource } from "@/rules/skillCheck";
-import type { RulesetKey } from "@/types/ruleset.types";
+import { passiveScore, skillCheckBonus, type SkillCheckSource } from "@/rules/skillCheck";
+import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
 import {
   ABILITY_STATS, POINT_BUY_COSTS, POINT_BUY_TOTAL, WIZARD_STEPS,
   type CharacterFormState, type AbilityKey, type AsiMode, type ScoreMode,
@@ -188,16 +188,6 @@ export type CreateDestination =
   | { name: "play-home" }
   | { name: "play-champions" }
   | { path: string };
-
-/**
- * Jack of All Trades for the form's scores. Editing reads the member's class
- * rows (null while they load: none until they land). A new character has no
- * class yet, so none.
- */
-export function formJackOfAllTrades(existing: { ruleset: RulesetKey; rows: readonly JackOfAllTradesClassRow[] | null } | null): JackOfAllTrades {
-  if (!existing || !existing.rows) return "none";
-  return jackOfAllTrades(existing.rows, existing.ruleset);
-}
 
 /** Where a finished create lands. A benched character goes where its notice is. */
 export function createDestination(input: {
@@ -691,9 +681,8 @@ export function useCharacterCreationForm() {
     return (bonus >= 0 ? "+" : "") + bonus;
   }
 
-  const jack = computed(() => formJackOfAllTrades(
-    existingMember.value ? { ruleset: existingMember.value.ruleset, rows: memberClassRows.value ?? null } : null,
-  ));
+  // Editing scores Jack of All Trades from the member's granted features; a new character has no class yet, so none.
+  const { jack } = useJackOfAllTrades(() => existingMember.value);
 
   // The form scores like a member: same rules module as the sheet and the DM's tracker.
   const skillSource = computed<SkillCheckSource>(() => ({

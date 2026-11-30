@@ -109,6 +109,14 @@ describe("matchesD20", () => {
     expect(matchesD20(jack, { roll: "initiative" })).toBe(false);
   });
 
+  // Bug: ignoring `skill_only` let a 2024 Bard's Jack of All Trades apply to a plain Strength check and to initiative.
+  it("skill_only needs an ability check made with a skill", () => {
+    const jack = { roll: "check", unproficient_only: true, skill_only: true } as const;
+    expect(matchesD20(jack, { roll: "check", ability: "str", skill: "athletics", proficient: false })).toBe(true);
+    expect(matchesD20(jack, { roll: "check", ability: "str", proficient: false })).toBe(false);
+    expect(matchesD20(jack, { roll: "initiative" })).toBe(false);
+  });
+
   it("a save `against` matches a roll that names what it resists, ignoring case", () => {
     expect(matchesD20({ roll: "save", against: ["Frightened"] }, { roll: "save", ability: "wis", against: ["frightened"] })).toBe(true);
     expect(matchesD20({ roll: "save", against: ["frightened"] }, { roll: "save", ability: "wis" })).toBe(false);

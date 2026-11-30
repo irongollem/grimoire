@@ -5,6 +5,7 @@ import { liveState } from "@/composables/encounters/useEncounterLive";
 import type { EncounterState, RunCombatant } from "@/types/encounter.types";
 import type { PartyMember } from "@/types/party.types";
 import { setExhaustionLevel } from "@/rules/conditions";
+import { jackByMode } from "@/test/jackOfAllTrades";
 
 const h = vi.hoisted(() => ({
   promptRoll: vi.fn(),
@@ -28,7 +29,7 @@ vi.mock("@/composables/useToast", () => ({
 }));
 vi.mock("@/composables/rules/useRuleset", () => ({ useTableRuleset: () => ({ ruleset: ref("2024") }) }));
 vi.mock("@/composables/party/useJackOfAllTrades", () => ({
-  useJackOfAllTrades: () => ({ jack: { get value() { return h.jack; } }, settledJack: () => Promise.resolve(h.settledJack) }),
+  useJackOfAllTrades: () => ({ jack: { get value() { return jackByMode(h.jack); } }, settledJack: () => Promise.resolve(jackByMode(h.settledJack)) }),
 }));
 vi.mock("@/composables/party/useWildshapeForm", () => ({
   useWildshapeForm: () => ({ activeWildshape: { get value() { return h.shaped ? { beast_name: "Wolf" } : null; } }, beastMonster: ref(null) }),

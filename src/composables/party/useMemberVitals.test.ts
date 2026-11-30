@@ -8,10 +8,11 @@ vi.mock("@/composables/monsters/usePlayerMonstersByIds", () => ({
     data: computed(() => new Map(beast.value ? [["wolf", beast.value]] : [])),
   }),
 }));
-vi.mock("@/composables/party/useJackOfAllTrades", () => ({ useJackOfAllTrades: () => ({ jack: { value: "none" }, settledJack: () => Promise.resolve("none") }) }));
+vi.mock("@/composables/party/useJackOfAllTrades", () => ({ useJackOfAllTrades: () => ({ jack: { value: jackByMode("none") }, settledJack: () => Promise.resolve(jackByMode("none")) }) }));
 vi.mock("@/composables/party/useArmorClass", () => ({ useArmorClass: () => ({ acFor: () => 15 }) }));
 
 import { useMemberVitals } from "./useMemberVitals";
+import { jackByMode } from "@/test/jackOfAllTrades";
 
 function character(over: Partial<PartyMember> = {}): PartyMember {
   return {

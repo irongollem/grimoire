@@ -10,7 +10,11 @@ import { isUuid } from "../../../src/lib/library/contentIdentity.ts";
 import { ART_COLUMNS, mergeLibraryMonsterArtLayers, withLibraryArtAll, type LibraryArtRow } from "../../../src/lib/library/monsterArtLayers.ts";
 import { activeMembers } from "../../../src/lib/party/activeMembers.ts";
 import { calculateAc, wornGearByMember, type AcClassRow, type WornGear } from "../../../src/rules/armorClass.ts";
-import { jackOfAllTrades, type JackOfAllTradesClassRow } from "../../../src/rules/skillCheck.ts";
+import { grantedFeatures, featureIdsNeeded, type GrantedFeature } from "../../../src/rules/features/characterFeatures.ts";
+import { classInputsFor, engineFeaturesOf, type ClassRowRef, type FeatureMapDefinition } from "../../../src/rules/features/classEngine.ts";
+import { jackOfAllTrades } from "../../../src/rules/skillCheck.ts";
+import { levelsSpent } from "../../../src/lib/party/classLabel.ts";
+import type { ClassFeature } from "../../../src/types/feature.types.ts";
 import { buildRunCombatants, legendaryActionCaps } from "../../../src/rules/fight/roster/buildRoster.ts";
 import { bystandersOf } from "../../../src/rules/fight/roster/bystanders.ts";
 import { foughtEncounter } from "../../../src/rules/fight/roster/foughtEncounter.ts";
@@ -30,9 +34,13 @@ export type RosterEncounter = Pick<Encounter, "party_member_ids" | "companion_id
 /** The columns of the encounter row a roster reads; the caller adds them to the select that loads the encounter. */
 export const ROSTER_ENCOUNTER_COLUMNS = "party_member_ids, companion_ids, party_member_factions, combatants, location_id";
 
-export interface ClassRowOf extends JackOfAllTradesClassRow, AcClassRow {
+export interface ClassRowOf extends AcClassRow {
   party_member_id: string;
+  levels: number;
 }
+
+/** A `character_classes` row as the loader reads it: enough to find its definitions as well. */
+type ClassRowRead = ClassRowOf & ClassRowRef;
 
 export interface RosterRows {
   encounter: RosterEncounter;
@@ -45,6 +53,8 @@ export interface RosterRows {
   species: Pick<Species, "id" | "size" | "subraces">[];
   wornGear: Record<string, WornGear[]>;
   classRows: ClassRowOf[];
+  /** The features each member's classes grant (and feats), by member id; Jack of All Trades is an effect on one of them. */
+  granted: Record<string, GrantedFeature[]>;
 }
 
 /**
@@ -75,13 +85,66 @@ export function assembleRoster(rows: RosterRows, playedMemberId: string | null):
     species: rows.species,
     // Wild Shape is deliberately not applied: the form's AC rides on `RunCombatant.wildshape`, as it did from `useArmorClass().acFor`.
     acFor: (member) => calculateAc(member, rows.wornGear[member.id] ?? [], rows.classRows.filter((c) => c.party_member_id === member.id)).total,
-    jackFor: (member) =>
-      jackOfAllTrades(rows.classRows.filter((c) => c.party_member_id === member.id), member.ruleset),
+    jackFor: (member) => jackOfAllTrades(engineFeaturesOf(rows.granted[member.id] ?? []), member.ruleset),
   });
   // Only the AI table seats the characters who are in the room: a DM's own run adds whom they choose.
   const inTheRoom = playedMemberId !== null ? bystandersOf(rows.npcs, rows.encounter.location_id, built) : [];
   const combatants = [...built, ...inTheRoom];
   return { combatants, legendaryCaps: legendaryActionCaps(combatants, rows.monsters) };
+}
+
+/** What each member's classes grant: the definitions' feature maps and the feature rows they name, read for these members only. */
+async function loadGranted(
+  admin: SupabaseClient,
+  campaignId: string,
+  party: readonly PartyMember[],
+  classRows: readonly ClassRowRead[],
+): Promise<Record<string, GrantedFeature[]>> {
+  const scope = await customContentScope(admin, campaignId);
+  const shared = `${scope},and(user_id.is.null,campaign_id.is.null)`;
+  const systemIds = [...new Set(classRows.filter((c) => c.class_definition_kind === "system").flatMap((c) => c.class_definition_id ?? []))];
+  const customIds = [...new Set(classRows.filter((c) => c.class_definition_kind === "custom").flatMap((c) => c.class_definition_id ?? []))];
+  const subclassIds = [...new Set(classRows.flatMap((c) => c.subclass_definition_id ?? []))];
+  const system: FeatureMapDefinition[] = [];
+  const custom: FeatureMapDefinition[] = [];
+  const subclasses: FeatureMapDefinition[] = [];
+  if (systemIds.length > 0) {
+    const { data, error } = await admin.from("system_classes").select("id, features").in("id", systemIds);
+    if (error) throw new Error(`system_classes: ${error.message}`);
+    system.push(...(data as FeatureMapDefinition[]));
+  }
+  if (customIds.length > 0) {
+    const { data, error } = await admin.from("custom_classes").select("id, features").in("id", customIds).or(shared);
+    if (error) throw new Error(`custom_classes: ${error.message}`);
+    custom.push(...(data as FeatureMapDefinition[]));
+  }
+  if (subclassIds.length > 0) {
+    const { data, error } = await admin.from("custom_subclasses").select("id, features").in("id", subclassIds).or(shared);
+    if (error) throw new Error(`custom_subclasses: ${error.message}`);
+    subclasses.push(...(data as FeatureMapDefinition[]));
+  }
+  const defs = { system, custom, subclasses };
+  const inputsOf = (memberId: string) => classInputsFor(classRows.filter((c) => c.party_member_id === memberId), defs);
+  const featureIds = [...new Set(party.flatMap((m) => featureIdsNeeded(inputsOf(m.id), m.class_choices)))];
+  const features: ClassFeature[] = [];
+  if (featureIds.length > 0) {
+    // Official features carry no owner; a custom one is read only when its campaign's author owns it, as the classes are.
+    const { data, error } = await admin.from("class_features").select("*").in("id", featureIds).or(shared);
+    if (error) throw new Error(`class_features: ${error.message}`);
+    features.push(...(data as ClassFeature[]));
+  }
+  const featuresById = new Map(features.map((f) => [f.id, f]));
+  const out: Record<string, GrantedFeature[]> = {};
+  for (const m of party) {
+    out[m.id] = grantedFeatures({
+      classes: inputsOf(m.id),
+      featuresById,
+      classChoices: m.class_choices,
+      levelChoices: m.level_choices,
+      characterLevel: levelsSpent(classRows.filter((c) => c.party_member_id === m.id)),
+    });
+  }
+  return out;
 }
 
 async function loadMonstersWithArt(admin: SupabaseClient, campaignId: string, userId: string, ids: string[]): Promise<Monster[]> {
@@ -161,15 +224,17 @@ export async function loadRoster(
   const memberIds = fielded.map((m) => m.id);
   const species = await loadSpecies(admin, campaignId, [...new Set(fielded.flatMap((m) => m.species_id ?? []))]);
   let wornGear: Record<string, WornGear[]> = {};
-  let classRows: ClassRowOf[] = [];
+  let classRows: ClassRowRead[] = [];
+  let granted: Record<string, GrantedFeature[]> = {};
   if (memberIds.length > 0) {
     const { rows, items } = await loadInventoryAndItems(admin, campaignId, memberIds);
     wornGear = wornGearByMember(rows, items);
     // Keyed by members this campaign's own read returned.
-    const { data, error } = await admin.from("character_classes").select("party_member_id, class_name, subclass_name, capabilities, levels").in("party_member_id", memberIds);
+    const { data, error } = await admin.from("character_classes").select("party_member_id, class_name, subclass_name, levels, class_definition_id, class_definition_kind, subclass_definition_id").in("party_member_id", memberIds);
     if (error) throw new Error(`character_classes: ${error.message}`);
-    classRows = data as ClassRowOf[];
+    classRows = data as ClassRowRead[];
+    granted = await loadGranted(admin, campaignId, party.filter((m) => memberIds.includes(m.id)), classRows);
   }
 
-  return assembleRoster({ encounter, party, memorials, companions, monsters, npcs, species, wornGear, classRows }, playedMemberId);
+  return assembleRoster({ encounter, party, memorials, companions, monsters, npcs, species, wornGear, classRows, granted }, playedMemberId);
 }

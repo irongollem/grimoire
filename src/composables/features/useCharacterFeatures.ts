@@ -13,6 +13,7 @@ import {
   resourcePools,
   type GrantedClassInput,
 } from "@/rules/features/characterFeatures";
+import { classInputsFor } from "@/rules/features/classEngine";
 import type { AttackShape } from "@/rules/features/resolve";
 import { computeSpellcastingByClass } from "@/rules/spellcastingByClass";
 import type { PartyMember } from "@/types/party.types";
@@ -34,19 +35,10 @@ export function useCharacterFeatures(member: Ref<PartyMember>) {
   const levelsSpent = computed(() => levelsSpentOn(classesQuery.data.value));
 
   const classInputs = computed<GrantedClassInput[]>(() =>
-    (classesQuery.data.value ?? []).map((cc) => {
-      const definitions = cc.class_definition_kind === "custom" ? customQuery.data.value : systemQuery.data.value;
-      const classDef = (definitions ?? []).find((d) => d.id === cc.class_definition_id);
-      const subclassDef = cc.subclass_definition_id
-        ? (subclassQuery.data.value ?? []).find((d) => d.id === cc.subclass_definition_id)
-        : undefined;
-      return {
-        className: cc.class_name,
-        subclassName: cc.subclass_name,
-        levels: cc.levels,
-        classMap: classDef ? classDef.features : null,
-        subclassMap: subclassDef ? subclassDef.features : null,
-      };
+    classInputsFor(classesQuery.data.value ?? [], {
+      system: systemQuery.data.value ?? [],
+      custom: customQuery.data.value ?? [],
+      subclasses: subclassQuery.data.value ?? [],
     }),
   );
 

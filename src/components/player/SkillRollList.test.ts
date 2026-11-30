@@ -4,6 +4,7 @@ import { flushPromises } from "@vue/test-utils";
 import { ref } from "vue";
 import SkillRollList from "./SkillRollList.vue";
 import type { PartyMember } from "@/types/party.types";
+import { jackByMode } from "@/test/jackOfAllTrades";
 
 const mocks = vi.hoisted(() => ({
   flavor: vi.fn(),
@@ -13,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   jack: "none" as "none" | "any_check" | "skill_check",
   whisper: { ids: new Set<string>(), ok: true },
 }));
-vi.mock("@/composables/party/useJackOfAllTrades", () => ({ useJackOfAllTrades: () => ({ jack: { get value() { return mocks.jack; } }, settledJack: () => Promise.resolve(mocks.jack) }) }));
+vi.mock("@/composables/party/useJackOfAllTrades", () => ({ useJackOfAllTrades: () => ({ jack: { get value() { return jackByMode(mocks.jack); } }, settledJack: () => Promise.resolve(jackByMode(mocks.jack)) }) }));
 vi.mock("@/composables/campaign/useCampaignMessages", () => ({ useCampaignMessages: () => ({ sendFlavorMessage: mocks.flavor }) }));
 vi.mock("@/composables/campaign/chatSendErrors", () => ({ useChatSendFailure: () => ({ reportChatFailure: vi.fn() }) }));
 vi.mock("@/composables/dice/usePromptedRoll", () => ({ usePromptedRoll: () => ({ promptRoll: mocks.prompt }) }));

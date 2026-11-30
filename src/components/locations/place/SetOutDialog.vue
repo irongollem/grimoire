@@ -47,7 +47,6 @@ import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import AppModal from "@/components/common/overlays/AppModal.vue";
 import ModalHeader from "@/components/common/overlays/ModalHeader.vue";
 import { useSetOut } from "@/composables/locations/useSetOut";
-import { useAllCampaignCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { usePartyInventory } from "@/composables/items/usePartyInventory";
 import { useParty } from "@/composables/party/useParty";
 import { useIsRuleEnabled } from "@/composables/rules/useOptionalRules";
@@ -59,7 +58,8 @@ import { FORAGE_TERRAINS, isRationRow, planProvisions, type ForageTerrainId } fr
 import { daysWithoutFoodAllowed } from "@/rules/rations";
 import { getExhaustionLevel } from "@/rules/conditions";
 import { abilityMod } from "@/rules/abilityScore";
-import { jackOfAllTrades, skillCheckBonus } from "@/rules/skillCheck";
+import { skillCheckBonus } from "@/rules/skillCheck";
+import { useCampaignJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
 import { formatTravelTime } from "@/rules/travelPace";
 import { useCalendarStore } from "@/stores/calendar";
 import { useCampaignStore } from "@/stores/campaign";
@@ -87,7 +87,6 @@ const calendar = useCalendarStore();
 const campaign = useCampaignStore();
 const { data: party } = useParty();
 const { data: inventory } = usePartyInventory();
-const { data: classRows } = useAllCampaignCharacterClasses();
 const countsFood = useIsRuleEnabled("rations");
 const { setOut } = useSetOut();
 
@@ -139,7 +138,7 @@ watch(isSlow, (slow) => {
 });
 
 const dc = computed(() => FORAGE_TERRAINS.find((t) => t.id === terrain.value)?.dc ?? FORAGE_TERRAINS[1].dc);
-const jackOf = (m: { id: string; ruleset: "2014" | "2024" }) => jackOfAllTrades((classRows.value ?? []).filter((c) => c.party_member_id === m.id), m.ruleset);
+const { jackFor: jackOf } = useCampaignJackOfAllTrades();
 
 const provisions = computed(() => {
   if (!countsFood.value) return null;

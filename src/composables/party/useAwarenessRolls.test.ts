@@ -26,13 +26,14 @@ vi.mock("@/composables/rules/useOptionalRules", () => ({
 vi.mock("@/composables/party/useActiveParty", () => ({ useActiveParty: () => ({ data: { get value() { return use.party; } } }) }));
 vi.mock("@/composables/party/useJackOfAllTrades", () => ({
   useCampaignJackOfAllTrades: () => ({
-    jackFor: () => (use.rowsLoaded ? "any_check" : "none"),
+    jackFor: () => jackByMode(use.rowsLoaded ? "any_check" : "none"),
     settled: () => { use.rowsLoaded = true; return Promise.resolve(); },
   }),
 }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ info: use.info, error: vi.fn(), fromError: () => "" }) }));
 
 import { useAwarenessRolls, useUseAwarenessRolls } from "./useAwarenessRolls";
+import { jackByMode } from "@/test/jackOfAllTrades";
 
 const row = (id: string, member: string, campaign: string) => ({
   id, party_member_id: member, campaign_id: campaign, d20: 10, d20_second: 4,

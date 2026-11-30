@@ -4,6 +4,7 @@ import type { CombatantDef } from "@/types/encounter.types";
 import type { Monster } from "@/types/monster.types";
 import { initiativeModifier } from "@/rules/initiative";
 import { emptyDefenses } from "@/types/statBlock.types";
+import { NO_JACK, ANY_CHECK } from "@/test/jackOfAllTrades";
 
 const CAMPAIGN = "campaign-here";
 const OTHER_CAMPAIGN = "campaign-elsewhere";
@@ -72,7 +73,7 @@ function sources(overrides: Partial<RunCombatantSources> = {}): RunCombatantSour
     npcs: [],
     species: [],
     acFor: () => 10,
-    jackFor: () => "none",
+    jackFor: () => NO_JACK,
     ...overrides,
   };
 }
@@ -419,7 +420,7 @@ describe("buildRunCombatants: a character's initiative modifier matches their sh
     portrait_url: null, portrait_focal_point: null, wildshape_state: null,
     initiative_bonus: 0, proficiency_bonus: 2,
   };
-  const build = (member: RunCombatantSources["party"][number], jackFor: RunCombatantSources["jackFor"] = () => "none") =>
+  const build = (member: RunCombatantSources["party"][number], jackFor: RunCombatantSources["jackFor"] = () => NO_JACK) =>
     buildRunCombatants(sources({
       encounter: { party_member_ids: ["pm-1"], companion_ids: [], party_member_factions: {}, combatants: [] },
       party: [member],
@@ -434,7 +435,7 @@ describe("buildRunCombatants: a character's initiative modifier matches their sh
 
   it("a 2014 Bard 2 (DEX 16, PB 2) rolls +4: DEX +3 and Jack of All Trades +1", () => {
     // Bug: the runner lost Jack of All Trades.
-    const out = build({ ...hero, dex: 16 }, () => "any_check");
+    const out = build({ ...hero, dex: 16 }, () => ANY_CHECK);
     expect(out && initiativeModifier(out)).toBe(4);
   });
 

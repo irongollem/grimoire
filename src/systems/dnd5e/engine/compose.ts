@@ -86,6 +86,7 @@ export function matchesD20(filter: D20Test, roll: D20Roll): boolean {
       const ability: AbilityKey | undefined = roll.roll === "initiative" ? "dex" : roll.ability;
       if (filter.abilities && (ability === undefined || !filter.abilities.includes(ability))) return false;
       if (filter.skills && (roll.roll !== "check" || roll.skill === undefined || !filter.skills.includes(roll.skill))) return false;
+      if (filter.skill_only && (roll.roll !== "check" || roll.skill === undefined)) return false;
       if (filter.unproficient_only && (roll.roll !== "check" || roll.proficient !== false)) return false;
       return true;
     }

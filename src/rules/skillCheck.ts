@@ -1,9 +1,12 @@
 import { SKILLS } from "../types/party.types.ts";
-import type { SkillProficiencies } from "../types/party.types.ts";
+import type { SkillKey, SkillProficiencies } from "../types/party.types.ts";
 import type { AbilityScores } from "../types/multiclass.types.ts";
 import type { RulesetKey } from "../types/ruleset.types.ts";
 import type { MonsterStatBlock } from "../types/monster.types.ts";
 import { abilityMod } from "./abilityScore.ts";
+import { subjectOf } from "./features/classEngine.ts";
+import { resolveD20 } from "../systems/dnd5e/engine/resolve.ts";
+import type { EngineFeature } from "../systems/dnd5e/engine/subject.types.ts";
 
 /**
  * Minimal shape needed to score a skill check — a `PartyMember` satisfies it,
@@ -18,64 +21,43 @@ export interface SkillCheckSource extends AbilityScores {
 
 /**
  * Jack of All Trades, the Bard's 2nd-level feature: half the proficiency bonus,
- * rounded down, on a check that does not already use it. Which checks differs
- * by edition, so it is read once per character and passed to every check:
- *
- * - `"any_check"` (PHB 2014 / SRD 5.1): every ability check without the
- *   proficiency bonus, so an unproficient skill, a plain ability check, and
- *   initiative, which is a Dexterity check.
- * - `"skill_check"` (SRD 5.2): only a check "that uses a skill proficiency you
- *   lack", so a plain ability check and initiative get nothing.
- * - `"none"`: the character does not have the feature.
+ * rounded down, on a check that does not already use it. It is not a rule of
+ * this module: it is a `d20_bonus` effect on a feature row (#911 wave 2b), so a
+ * homebrew class can grant it from any level and a class merely named "Bard"
+ * need not have it. A character's value is the features its classes grant, read
+ * once and passed to every check; the bonus is whatever the engine's d20
+ * resolver answers for an unproficient check.
  */
-export type JackOfAllTrades = "any_check" | "skill_check" | "none";
-
-/** The capability a class definition carries when it grants Jack of All Trades (#1147). */
-export const JACK_OF_ALL_TRADES = "jack_of_all_trades";
-/** Both editions grant it at 2nd level in the class (PHB 2014 / SRD 5.2 "Bard"). */
-const JACK_OF_ALL_TRADES_LEVEL = 2;
-
-/** The part of a `character_classes` row Jack of All Trades reads. */
-export interface JackOfAllTradesClassRow {
-  capabilities: readonly string[];
-  levels: number;
+export interface JackOfAllTrades {
+  readonly features: readonly EngineFeature[];
+  readonly ruleset: RulesetKey;
 }
 
-/**
- * Whether the character has Jack of All Trades, from its class rows. It is the
- * `jack_of_all_trades` capability of the row's class definition (#934's rule,
- * stamped onto the row by trigger), never the class name, so a homebrew class
- * can grant it and a class merely named "Bard" need not. The level is the
- * level in that class, not the character's total: a Fighter 5 / Bard 1 has not
- * got it yet.
- */
-export function jackOfAllTrades(
-  classRows: readonly JackOfAllTradesClassRow[],
-  ruleset: RulesetKey,
-): JackOfAllTrades {
-  // A row restored from a persisted cache older than #934 has no `capabilities`
-  // and is refetched at once; for that beat it grants nothing.
-  const has = classRows.some(
-    (row) => Array.isArray(row.capabilities) && row.capabilities.includes(JACK_OF_ALL_TRADES) && row.levels >= JACK_OF_ALL_TRADES_LEVEL,
-  );
-  if (!has) return "none";
-  return ruleset === "2024" ? "skill_check" : "any_check";
+/** A character whose classes grant nothing (and a stand-in while the rows load). */
+export const NO_JACK: JackOfAllTrades = { features: [], ruleset: "2014" };
+
+/** A character's Jack of All Trades, from the features its classes grant and its own edition. */
+export function jackOfAllTrades(features: readonly EngineFeature[], ruleset: RulesetKey): JackOfAllTrades {
+  return { features, ruleset };
 }
 
 /**
  * What Jack of All Trades adds to a check made without the proficiency bonus:
- * a `"skill"` check in an unproficient skill, or a plain `"ability"` check
+ * a check made with a skill (pass its key) or a plain `"ability"` check
  * (initiative is one). The caller decides the check does not already use the
- * proficiency bonus.
+ * proficiency bonus. Which of the two the feature covers is data on its effect
+ * (`skill_only` in SRD 5.2), so this only asks the engine.
  */
 export function jackOfAllTradesBonus(
   jack: JackOfAllTrades,
   proficiencyBonus: number,
-  check: "skill" | "ability",
+  check: SkillKey | "ability",
 ): number {
-  if (jack === "none") return 0;
-  if (check === "ability" && jack !== "any_check") return 0;
-  return Math.floor(proficiencyBonus / 2);
+  if (jack.features.length === 0) return 0;
+  return resolveD20(subjectOf(jack.features, proficiencyBonus), {
+    ruleset: jack.ruleset,
+    test: check === "ability" ? { roll: "check", proficient: false } : { roll: "check", skill: check, proficient: false },
+  }).value.bonus;
 }
 
 /**
@@ -102,7 +84,7 @@ export function skillCheckBonus(
   const pb = source.proficiency_bonus;
   if (level === "expertise") return mod + pb * 2;
   if (level === "proficient") return mod + pb;
-  return mod + jackOfAllTradesBonus(jack, pb, "skill");
+  return mod + jackOfAllTradesBonus(jack, pb, skillKey);
 }
 
 /**

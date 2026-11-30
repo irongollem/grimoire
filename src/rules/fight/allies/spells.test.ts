@@ -14,7 +14,7 @@ import { allyStatBlock } from "./statBlock";
 const slot = (level: number, max: number, used = 0, over: Partial<SpellSlotEntry> = {}): SpellSlotEntry => ({ level, max, used, ...over });
 
 const classRow = (id: string, name: string, definitionId: string): CharacterClass =>
-  ({ id, party_member_id: "pm-1", class_name: name, class_definition_id: definitionId, class_definition_kind: "system", subclass_name: null, subclass_definition_id: null, subclass_variant: null, levels: 5, is_primary: true, hit_dice_used: 0, sort_order: 0, capabilities: [] }) as unknown as CharacterClass;
+  ({ id, party_member_id: "pm-1", class_name: name, class_definition_id: definitionId, class_definition_kind: "system", subclass_name: null, subclass_definition_id: null, subclass_variant: null, levels: 5, is_primary: true, hit_dice_used: 0, sort_order: 0 }) as unknown as CharacterClass;
 
 const WIZARD = classRow("cls-wiz", "Wizard", "def-wiz");
 const SORCERER = classRow("cls-sor", "Sorcerer", "def-sor");

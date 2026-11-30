@@ -34,7 +34,7 @@ export type Amount =
 export type D20Test =
   | { roll: "any" }
   | { roll: "attack"; delivery?: "melee" | "ranged"; with?: "weapon" | "spell" | "unarmed"; within_five_feet?: boolean }
-  | { roll: "check"; abilities?: AbilityKey[]; skills?: SkillKey[]; unproficient_only?: boolean }
+  | { roll: "check"; abilities?: AbilityKey[]; skills?: SkillKey[]; unproficient_only?: boolean; /** Only an ability check made with a skill (SRD 5.2 Jack of All Trades): a plain ability check and initiative do not match. */ skill_only?: true }
   /** `against`: what the save resists ("frightened", "poison", "magic"). */
   | { roll: "save"; abilities?: AbilityKey[]; against?: string[] }
   | { roll: "initiative" }

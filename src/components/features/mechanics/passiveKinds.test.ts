@@ -122,6 +122,14 @@ describe("round trip through the draft", () => {
 });
 
 describe("the summary", () => {
+  // Bug: the 2024 Jack of All Trades read the same as the 2014 one, so an author could not tell the two apart.
+  it("says a check is limited to one made with a skill", () => {
+    const groups = summarizeMechanics({
+      passive: [{ kind: "d20_bonus", test: { roll: "check", unproficient_only: true, skill_only: true }, add: [{ kind: "proficiency", multiplier: 0.5 }] }],
+    });
+    expect(groups[0].lines[0]).toContain("made with a skill");
+  });
+
   it("lists each effect as a line, noting `against` and a `when`", () => {
     const groups = summarizeMechanics({
       passive: [

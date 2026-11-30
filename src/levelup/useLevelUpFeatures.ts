@@ -3,6 +3,7 @@ import { useAllFeatures, useFeaturesByIds } from "@/composables/rules/useFeature
 import { useMetamagicOptions } from "@/composables/party/useMetamagic";
 import { useWildShapeCandidates } from "@/composables/monsters/useWildShapeCandidates";
 import { wildShapeRulesFor } from "@/rules/wildshape";
+import { wildShapeRowsOf } from "@/rules/features/classEngine";
 import type { AbilityKey } from "@/rules/characterCreation";
 import {
   classResourcesFor,
@@ -56,7 +57,7 @@ export interface LevelUpFeaturesInput {
   ruleset: Ref<RulesetKey>;
   rows: ComputedRef<ClassRowInfo[]>;
   chosenRowId: ComputedRef<string | null>;
-  newClass: ComputedRef<{ className: string; classFeatures: FeatureMap | null; startLevels: number; capabilities: string[] } | null>;
+  newClass: ComputedRef<{ className: string; classFeatures: FeatureMap | null; startLevels: number } | null>;
   pickedSubclass: ComputedRef<{ name: string; features: FeatureMap | null } | null>;
   className: ComputedRef<string>;
   /** The level in the class being taken, after this level-up. */
@@ -191,12 +192,15 @@ export function useLevelUpFeatures(input: LevelUpFeaturesInput) {
   const wildRules = computed(() =>
     wildShapeRulesFor(
       input.member(),
-      projectWildShapeRows({
-        rows: input.rows.value,
-        chosenRowId: input.chosenRowId.value,
-        newClass: input.newClass.value,
-        pickedSubclass: input.pickedSubclass.value,
-      }),
+      wildShapeRowsOf(
+        projectWildShapeRows({
+          rows: input.rows.value,
+          chosenRowId: input.chosenRowId.value,
+          newClass: input.newClass.value,
+          pickedSubclass: input.pickedSubclass.value,
+        }),
+        grantedAfter.value,
+      ),
       input.ruleset.value,
     ),
   );

@@ -2,28 +2,37 @@
 import { defineComponent, h, ref } from "vue";
 import { mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { CharacterClass } from "@/types/multiclass.types";
+import { JACK_OF_ALL_TRADES_EFFECT } from "@/rules/features/catalogue/passives";
+import { jackOfAllTradesBonus } from "@/rules/skillCheck";
+import type { GrantedFeature } from "@/rules/features/characterFeatures";
 
-// The class-rows queries, held still so a test decides when the rows "land".
+// What the member's and the campaign's classes grant, held still so a test decides when it "lands".
 const q = vi.hoisted(() => ({ member: null as unknown, campaign: null as unknown }));
-vi.mock("@/composables/party/useCharacterClasses", () => ({
-  useCharacterClasses: () => q.member,
-  useAllCampaignCharacterClasses: () => q.campaign,
+vi.mock("@/composables/features/useGrantedClassFeatures", () => ({
+  useMemberGrants: () => q.member,
+  useCampaignGrants: () => q.campaign,
 }));
 
 import { useCampaignJackOfAllTrades, useJackOfAllTrades } from "./useJackOfAllTrades";
 
-const bardRow = (memberId: string, levels: number) =>
-  ({ party_member_id: memberId, capabilities: ["jack_of_all_trades"], levels }) as unknown as CharacterClass;
+/** The Bard's Jack of All Trades row, as `grantedFeatures` returns it. */
+const joat = {
+  feature: { id: "joat", name: "Jack of All Trades" },
+  mechanics: { passive: [JACK_OF_ALL_TRADES_EFFECT] },
+  grant: { kind: "class", className: "Bard", subclassName: null, classLevel: 2, levelsGained: [2] },
+  scalingValue: null,
+} as unknown as GrantedFeature;
 
-/** A query whose rows arrive when `land` is called; `suspense` resolves then. */
-function pendingQuery(rows: CharacterClass[]) {
-  const data = ref<CharacterClass[] | undefined>(undefined);
+const bonusOf = (jack: Parameters<typeof jackOfAllTradesBonus>[0]) => jackOfAllTradesBonus(jack, 4, "ability");
+
+/** Grants that arrive when `land` is called; `settled` resolves then. */
+function pendingGrants(granted: GrantedFeature[]) {
+  const data = ref<GrantedFeature[] | undefined>(undefined);
   let resolve!: () => void;
   const landed = new Promise<void>((r) => { resolve = r; });
   return {
-    query: { data, suspense: vi.fn(() => landed) },
-    land: () => { data.value = rows; resolve(); },
+    grants: { granted: data, classRows: ref(undefined), settled: vi.fn(() => landed) },
+    land: () => { data.value = granted; resolve(); },
   };
 }
 
@@ -37,58 +46,59 @@ function withSetup<T>(fn: () => T): T {
   return result;
 }
 
-const toddy = { id: "m1", ruleset: "2014" as const };
+const toddy = { id: "m1", ruleset: "2014" as const, class_choices: {}, level_choices: {} };
 
 describe("useJackOfAllTrades", () => {
   beforeEach(() => { q.member = null; });
 
-  it("reads none for display while the rows load, then the real value", () => {
-    const pending = pendingQuery([bardRow("m1", 2)]);
-    q.member = pending.query;
+  it("scores nothing for display while the grants load, then the real bonus", () => {
+    const pending = pendingGrants([joat]);
+    q.member = pending.grants;
     const { jack } = withSetup(() => useJackOfAllTrades(toddy));
-    expect(jack.value).toBe("none");
+    expect(bonusOf(jack.value)).toBe(0);
     pending.land();
-    expect(jack.value).toBe("any_check");
+    expect(bonusOf(jack.value)).toBe(2);
   });
 
-  it("makes a roll wait for the rows rather than score a Bard short while they load", async () => {
-    // #1147 review: a tap before the rows land must not roll with "none".
-    const pending = pendingQuery([bardRow("m1", 2)]);
-    q.member = pending.query;
+  it("makes a roll wait for the grants rather than score a Bard short while they load", async () => {
+    // #1147 review: a tap before the rows land must not roll without it.
+    const pending = pendingGrants([joat]);
+    q.member = pending.grants;
     const { settledJack } = withSetup(() => useJackOfAllTrades(toddy));
     const settled = settledJack();
     pending.land();
-    await expect(settled).resolves.toBe("any_check");
-  });
-
-  it("does not wait again once the rows are there", async () => {
-    const pending = pendingQuery([bardRow("m1", 2)]);
-    pending.land();
-    q.member = pending.query;
-    const { settledJack } = withSetup(() => useJackOfAllTrades(toddy));
-    await expect(settledJack()).resolves.toBe("any_check");
-    expect(pending.query.suspense).not.toHaveBeenCalled();
+    expect(bonusOf(await settled)).toBe(2);
   });
 });
 
 describe("useCampaignJackOfAllTrades", () => {
-  it("reads each character from its own rows, and a classless one as none", async () => {
-    const pending = pendingQuery([bardRow("m1", 2), { party_member_id: "m2", capabilities: [], levels: 5 } as unknown as CharacterClass]);
-    q.campaign = pending.query;
+  function campaign(byMember: Record<string, GrantedFeature[]>) {
+    const ready = ref(false);
+    let resolve!: () => void;
+    const landed = new Promise<void>((r) => { resolve = r; });
+    return {
+      grants: { ready, grantedFor: (m: { id: string }) => byMember[m.id] ?? [], settled: vi.fn(() => landed) },
+      land: () => { ready.value = true; resolve(); },
+    };
+  }
+
+  it("reads each character from its own grants, and one with none as no bonus", async () => {
+    const pending = campaign({ m1: [joat], m2: [] });
+    q.campaign = pending.grants;
     const { jackFor, settled } = withSetup(() => useCampaignJackOfAllTrades());
-    expect(jackFor(toddy)).toBe("none");
+    expect(bonusOf(jackFor(toddy))).toBe(0);
     const ready = settled();
     pending.land();
     await ready;
-    expect(jackFor(toddy)).toBe("any_check");
-    expect(jackFor({ id: "m2", ruleset: "2014" })).toBe("none");
-    expect(jackFor({ id: "m3", ruleset: "2014" })).toBe("none");
+    expect(bonusOf(jackFor(toddy))).toBe(2);
+    expect(bonusOf(jackFor({ ...toddy, id: "m2" }))).toBe(0);
+    expect(bonusOf(jackFor({ ...toddy, id: "m3" }))).toBe(0);
   });
 
-  it("is not ready until the class rows land, so a fight is not built with a Bard scored short", () => {
-    // Bug: a combatant snapshot taken before the rows load reads "none" for everyone.
-    const pending = pendingQuery([bardRow("m1", 2)]);
-    q.campaign = pending.query;
+  it("is not ready until the grants land, so a fight is not built with a Bard scored short", () => {
+    // Bug: a combatant snapshot taken before the rows load reads no bonus for everyone.
+    const pending = campaign({ m1: [joat] });
+    q.campaign = pending.grants;
     const { ready } = withSetup(() => useCampaignJackOfAllTrades());
     expect(ready.value).toBe(false);
     pending.land();

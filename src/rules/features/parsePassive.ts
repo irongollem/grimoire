@@ -192,6 +192,13 @@ function parseTest(value: unknown, path: string, errors: string[]): D20Test | nu
         }
         out.unproficient_only = value.unproficient_only;
       }
+      if (value.skill_only !== undefined) {
+        if (value.skill_only !== true) {
+          errors.push(`${path}.skill_only: expected true`);
+          return null;
+        }
+        out.skill_only = true;
+      }
       return out;
     }
     case "save": {

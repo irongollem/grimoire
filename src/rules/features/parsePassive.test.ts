@@ -40,6 +40,15 @@ describe("mechanics.passive", () => {
   });
 
   // Bug: a row written by a newer app, with a kind this one lacks, threw and hid the feature's other effects.
+  it("reads `skill_only` on a check and refuses anything but true", () => {
+    const read = (skill_only: unknown) =>
+      parseMechanics({ passive: [{ kind: "d20_bonus", test: { roll: "check", skill_only }, add: [{ kind: "proficiency" }] }] });
+    expect(read(true).mechanics.passive?.[0]).toMatchObject({ test: { roll: "check", skill_only: true } });
+    const bad = read(false);
+    expect(bad.mechanics.passive).toBeUndefined();
+    expect(bad.errors.join()).toContain("skill_only");
+  });
+
   it("drops an unknown kind and reports it, keeping the valid ones around it", () => {
     const parse = () => parseMechanics({ passive: [SAMPLES.ac_bonus, { kind: "levitate", height: 5 }, SAMPLES.size] });
     expect(parse).not.toThrow();

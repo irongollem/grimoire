@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ref } from "vue";
 import type { Journey } from "@/lib/travel/journey";
 import SetOutDialog from "./SetOutDialog.vue";
+import { jackByMode } from "@/test/jackOfAllTrades";
 
 const mocks = vi.hoisted(() => ({ setOut: vi.fn(), rule: { value: false } }));
 
@@ -14,7 +15,9 @@ const row = (id: string, carriedBy: string | null, quantity: number) => ({ id, n
 vi.mock("@/composables/locations/useSetOut", () => ({ useSetOut: () => ({ setOut: mocks.setOut }) }));
 vi.mock("@/composables/party/useParty", () => ({ useParty: () => ({ data: ref([member("wren", "Wren"), member("dorn", "Dorn"), member("elsewhere", "Mira")]) }) }));
 vi.mock("@/composables/items/usePartyInventory", () => ({ usePartyInventory: () => ({ data: ref([row("r1", "wren", 1), row("r2", null, 1)]) }) }));
-vi.mock("@/composables/party/useCharacterClasses", () => ({ useAllCampaignCharacterClasses: () => ({ data: ref([]) }) }));
+vi.mock("@/composables/party/useJackOfAllTrades", () => ({
+  useCampaignJackOfAllTrades: () => ({ jackFor: () => jackByMode("none"), settled: () => Promise.resolve(), ready: { value: true } }),
+}));
 vi.mock("@/composables/rules/useOptionalRules", async () => {
   const { computed } = await import("vue");
   return { useIsRuleEnabled: () => computed(() => mocks.rule.value) };

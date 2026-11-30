@@ -123,6 +123,7 @@ export function describeTest(test: D20Test): string {
   }
   if ((test.roll === "check" || test.roll === "save") && test.abilities) parts.push(test.abilities.map(ability).join("/"));
   if (test.roll === "check" && test.skills) parts.push(test.skills.map((s) => s.replace(/_/g, " ")).join(", "));
+  if (test.roll === "check" && test.skill_only) parts.push("made with a skill");
   if (test.roll === "check" && test.unproficient_only) parts.push("you are not proficient in");
   if (test.roll === "save" && test.against) parts.push(`against ${test.against.join(", ")}`);
   return parts.join(" ");

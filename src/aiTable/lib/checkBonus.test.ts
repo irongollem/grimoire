@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { checkBonus, type CheckBonusInput } from "./checkBonus";
 import type { RollAsk } from "./soloTypes";
 import type { AppliedCondition } from "@/types/condition.types";
+import { NO_JACK, ANY_CHECK, SKILL_CHECK } from "@/test/jackOfAllTrades";
 
 const scores = { str: 10, dex: 14, con: 12, int: 10, wis: 16, cha: 8 };
 const cond = (name: string, extra: Record<string, unknown> = {}) => ({ name, ...extra }) as unknown as AppliedCondition;
@@ -10,7 +11,7 @@ function input(over: Partial<CheckBonusInput["member"]> = {}, rest: Partial<Chec
   return {
     member: { ...scores, proficiency_bonus: 3, skill_proficiencies: {}, saving_throw_proficiencies: [], conditions: [], ...over },
     scores,
-    jack: "none",
+    jack: NO_JACK,
     ruleset: "2014",
     itemSaveBonus: 0,
     ...rest,
@@ -45,7 +46,7 @@ describe("checkBonus", () => {
   // PHB 2014 "Bard: Jack of All Trades": half proficiency, rounded down (1), on a check without proficiency.
   // Bug caught: Jack applied to a save, or to a skill the character is proficient in.
   it("gives Jack of All Trades a plain ability check and an unproficient skill, never a save or a proficient skill", () => {
-    const jack = { jack: "any_check" } as const;
+    const jack = { jack: ANY_CHECK } as const;
     expect(checkBonus(plain("dex"), input({}, jack)).bonus).toBe(3);
     expect(checkBonus(skill("perception"), input({}, jack)).bonus).toBe(4);
     expect(checkBonus(skill("perception"), input({ skill_proficiencies: { perception: "proficient" } }, jack)).bonus).toBe(6);
@@ -54,7 +55,7 @@ describe("checkBonus", () => {
 
   // SRD 5.2 "Bard: Jack of All Trades": only a check that uses a skill proficiency you lack, so no plain ability check.
   it("leaves a plain ability check without Jack of All Trades under the 2024 wording", () => {
-    expect(checkBonus(plain("dex"), input({}, { jack: "skill_check" })).bonus).toBe(2);
+    expect(checkBonus(plain("dex"), input({}, { jack: SKILL_CHECK })).bonus).toBe(2);
   });
 
   // PHB 2014 "Variant: Skills with Different Abilities": Strength (Intimidation) uses the Strength modifier.

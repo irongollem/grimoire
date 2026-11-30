@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { characterInitiativeSource, initiativeModifier, initiativeRoll, cannotReactWhileSurprised, losesFirstTurnToSurprise, ownInitiativeModifier } from "@/rules/initiative";
+import { NO_JACK, ANY_CHECK, SKILL_CHECK } from "@/test/jackOfAllTrades";
 
 const form = (beast_dex: number) => ({ beast_dex });
 
@@ -44,27 +45,27 @@ describe("characterInitiativeSource", () => {
   const bard = { dex: 16, initiative_bonus: 0, proficiency_bonus: 3, wildshape_state: null, conditions: [] };
   it("adds a 2014 Bard's Jack of All Trades, initiative being a Dexterity check", () => {
     // PHB 2014 Jack of All Trades reaches any ability check: +3 DEX, half of PB 3 rounded down is 1.
-    expect(initiativeModifier(characterInitiativeSource(bard, "any_check"))).toBe(4);
+    expect(initiativeModifier(characterInitiativeSource(bard, ANY_CHECK))).toBe(4);
   });
   it("leaves a 2024 Bard's initiative alone, since it uses no skill", () => {
     // SRD 5.2 Bard: only a check that uses a skill proficiency the character lacks.
-    expect(initiativeModifier(characterInitiativeSource(bard, "skill_check"))).toBe(3);
+    expect(initiativeModifier(characterInitiativeSource(bard, SKILL_CHECK))).toBe(3);
   });
   it("adds the character's initiative_bonus with Jack of All Trades", () => {
-    expect(initiativeModifier(characterInitiativeSource({ ...bard, initiative_bonus: 5 }, "any_check"))).toBe(9);
+    expect(initiativeModifier(characterInitiativeSource({ ...bard, initiative_bonus: 5 }, ANY_CHECK))).toBe(9);
   });
   it("carries the character's Wild Shape form and conditions", () => {
     const shaped = { ...bard, wildshape_state: { monster_id: "wolf", beast_name: "Wolf", beast_image_url: null, beast_hp: 11, beast_max_hp: 11, beast_ac: "13", beast_dex: 10 } };
-    expect(initiativeModifier(characterInitiativeSource(shaped, "none"))).toBe(0);
+    expect(initiativeModifier(characterInitiativeSource(shaped, NO_JACK))).toBe(0);
     const poisoned = { ...bard, conditions: [{ name: "Poisoned" }] };
-    expect(initiativeRoll(characterInitiativeSource(poisoned, "none"), "2014").disadvantage).toBe(true);
+    expect(initiativeRoll(characterInitiativeSource(poisoned, NO_JACK), "2014").disadvantage).toBe(true);
   });
 });
 
 describe("ownInitiativeModifier", () => {
   it("prints the character's own DEX and extras, ignoring a Wild Shape form they happen to wear", () => {
     // A printed sheet is the character, not the beast: DEX 16 (+3), Alert +5, a 2014 Bard 2 at PB 2 adds 1.
-    expect(ownInitiativeModifier({ dex: 16, initiative_bonus: 5, proficiency_bonus: 2 }, "any_check")).toBe(9);
+    expect(ownInitiativeModifier({ dex: 16, initiative_bonus: 5, proficiency_bonus: 2 }, ANY_CHECK)).toBe(9);
   });
 });
 
