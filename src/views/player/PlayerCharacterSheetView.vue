@@ -62,7 +62,7 @@ const tableUi = useTableUiStore();
 
 // Derive the member ID from auth — never trust URL params for this
 // (issue #419: players can only export their own sheet).
-// playing a character mode uses playingAsMemberId so DMs can see the player view.
+// A DM playing a character at the AI table reads playingAsMemberId, so the sheet is that character's.
 const linkedMemberId = computed(() =>
   tableUi.playingAsMemberId ?? auth.linkedPartyMemberId,
 );

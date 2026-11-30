@@ -59,10 +59,10 @@ describe("QuestCanon", () => {
     expect(mocks.remove).toHaveBeenCalledWith("a");
   });
 
-  // Bug caught: the DM-only canon reads running (and the block drawing) for a player, or a DM playing the player portal.
+  // Bug caught: the DM-only canon reads running (and the block drawing) for a player, or a DM playing a character at the AI table.
   it.each([
     ["a player", { isDM: false, preview: false }],
-    ["a DM playing the player portal", { isDM: true, preview: true }],
+    ["a DM playing a character at the AI table", { isDM: true, preview: true }],
   ])("mounts nothing and runs no read for %s", (_who, state) => {
     Object.assign(session, state);
     const w = mountIt();

@@ -85,7 +85,7 @@ const isOpen = computed(() => question.closed_at === null);
 const canAnswer = computed(() => isOpen.value && !readOnly);
 const secret = computed(() => question.mode === "vote" && question.hidden && isOpen.value);
 const rolledOption = computed(() => optionById(question, mine.value?.option_id ?? null));
-const closedNoAnswer = computed(() => (readOnly ? "The player answers here." : "This one has closed."));
+const closedNoAnswer = computed(() => (readOnly ? "This character's player answers here." : "This one has closed."));
 
 const hint = computed(() => {
   if (isChild) return null;

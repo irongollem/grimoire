@@ -1,6 +1,6 @@
 <template>
   <HearthSection v-if="shown.length > 0" title="Your DM asks…">
-    <p v-if="tableUi.playingAs" class="text-caption italic text-muted-foreground">The player answers here.</p>
+    <p v-if="tableUi.playingAs" class="text-caption italic text-muted-foreground">This character's player answers here.</p>
     <div class="flex flex-col gap-6">
       <PlayerTableQuestion
         v-for="q in shown"
@@ -46,7 +46,7 @@ const { data: party } = useActiveParty();
 const ids = computed(() => (questions.value ?? []).map((q) => q.id));
 const { data: answers } = useTableQuestionAnswers(ids);
 
-// In playing a character the viewer is the DM, so nothing is "theirs": show open ones and outcomes only.
+// While the DM plays a character the viewer is the DM, so nothing is "theirs": show open ones and outcomes only.
 const userId = computed(() => (tableUi.playingAs ? null : (auth.user?.id ?? null)));
 // Settled means the answers have arrived too: shown earlier, every open question
 // reads as unanswered for a moment and a returning player sees their pick vanish.

@@ -108,7 +108,7 @@ describe("PlayerJournalStoryTab", () => {
   });
 
   // Bug caught: a DM playing a player saw Add to my story and wrote into the player's story.
-  it("offers no way to write, and no editor on any passage, while a DM previews", () => {
+  it("offers no way to write, and no editor on any passage, while the DM plays a character", () => {
     state.readOnly = true;
     const w = mountTab();
     expect(w.find("[data-testid=add-to-story]").exists()).toBe(false);

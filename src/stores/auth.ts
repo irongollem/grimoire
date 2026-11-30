@@ -17,6 +17,7 @@ import type { CaptchaSource } from "@/lib/auth/captcha";
 import type { CampaignMember, CampaignRole } from "@/types/campaign.types";
 import type { ChildAccountLink } from "@/types/childAccount.types";
 import { safeLocalStorage } from "@/lib/safeLocalStorage";
+import { useTableUiStore } from "@/stores/ui/table";
 
 /**
  * How long a boot waits on a token refresh before it starts on the stored
@@ -620,6 +621,8 @@ export const useAuthStore = defineStore("auth", () => {
     childLinkLoaded.value = false;
     clearAuthSnapshot();
     setCachedUser(null);
+    // A sitting is remembered per tab: the next account to sign in here must not inherit the DM's played character.
+    useTableUiStore().exitTablePlay();
   }
 
   // Called after a player successfully joins via invite, or when the active campaign

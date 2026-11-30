@@ -347,9 +347,9 @@ export function useCampaignMessages() {
   const { formatCoins } = useCurrency();
   const appUi = useAppUiStore();
   const tableUi = useTableUiStore();
-  // Both lists are read only to resolve a name or a previewed player (#999), so
-  // they load only when there is one to resolve: a linked or previewed
-  // character for the sender name, playing a character for the whisper filter, or the
+  // Both lists are read only to resolve a name or a played character (#999), so
+  // they load only when there is one to resolve: a linked or played
+  // character for the sender name, a played character for the whisper filter, or the
   // chat panel being open. Anything else sends under the account's own name and
   // needs neither. A disabled query still serves a list another surface cached.
   const { data: partyMembers } = useParty(
@@ -407,7 +407,7 @@ export function useCampaignMessages() {
     };
   }
 
-  // In playing a character the DM sees only what the previewed player would see:
+  // While the DM plays a character they see only what that character's player would see:
   // public messages + whispers addressed to that player's user_id.
   const previewedUserId = computed(() => {
     const playedId = tableUi.playingAsMemberId;
