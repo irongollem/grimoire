@@ -18,7 +18,7 @@
     "dm-nav": {
       "/npcs": {
         "apiRequests": 4,
-        "codeRequests": 16,
+        "codeRequests": 15,
         "serialDepth": 2
       },
       "/encounters": {

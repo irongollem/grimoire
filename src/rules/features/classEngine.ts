@@ -17,10 +17,25 @@ export interface ClassRowRef {
   subclass_definition_id: string | null;
 }
 
+/** A definition's feature map: the feature ids it grants at each level (keyed by the level). */
+export type FeatureMap = Record<string, string[]>;
+
 /** The part of a class or subclass definition that grants features: its per-level id lists. */
 export interface FeatureMapDefinition {
   id: string;
-  features: Record<string, string[]>;
+  features: FeatureMap;
+}
+
+/**
+ * The part of a `character_classes` row that carries its definitions' feature maps. The database computes them
+ * (`class_feature_map`, `subclass_feature_map`), so a reader needs no definition table, only the rows.
+ */
+export interface ClassRowFeatureMaps {
+  class_name: string;
+  subclass_name: string | null;
+  levels: number;
+  class_feature_map: FeatureMap | null;
+  subclass_feature_map: FeatureMap | null;
 }
 
 export interface ClassDefinitionSet {
@@ -43,6 +58,17 @@ export function classInputsFor(rows: readonly ClassRowRef[], defs: ClassDefiniti
       subclassMap: subclassDef ? subclassDef.features : null,
     };
   });
+}
+
+/** Each class row with the feature maps the database computed onto it; no definition is read. */
+export function classInputsFromRows(rows: readonly ClassRowFeatureMaps[]): GrantedClassInput[] {
+  return rows.map((row) => ({
+    className: row.class_name,
+    subclassName: row.subclass_name,
+    levels: row.levels,
+    classMap: row.class_feature_map ?? null,
+    subclassMap: row.subclass_feature_map ?? null,
+  }));
 }
 
 /** What the engine reads of a list of granted features. */

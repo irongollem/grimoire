@@ -1,53 +1,35 @@
 import { computed, toValue, type MaybeRefOrGetter } from "vue";
 import { useAllCampaignCharacterClasses, useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { useParty } from "@/composables/party/useParty";
-import { useAllCustomClasses, useAllSystemClasses } from "@/composables/rules/useCustomClasses";
-import { useAllCustomSubclasses } from "@/composables/rules/useCustomSubclasses";
 import { useFeaturesByIds } from "@/composables/rules/useFeatures";
 import { levelsSpent as levelsSpentOn } from "@/lib/party/classLabel";
 import { featureIdsNeeded, grantedFeatures, type GrantedFeature } from "@/rules/features/characterFeatures";
-import { classInputsFor, type ClassDefinitionSet } from "@/rules/features/classEngine";
+import { classInputsFromRows } from "@/rules/features/classEngine";
 import type { CharacterClass } from "@/types/multiclass.types";
 import type { PartyMember } from "@/types/party.types";
 
 /**
  * The features a character's classes grant, for the places that need only what they do (Jack of All Trades, Wild
- * Shape), not the whole sheet's pools and actions (`useCharacterFeatures`). `undefined` until every row, definition
- * and feature has loaded: a roll or a tab must not be judged on a half-loaded answer.
+ * Shape), not the whole sheet's pools and actions (`useCharacterFeatures`). `undefined` until every row and feature
+ * has loaded: a roll or a tab must not be judged on a half-loaded answer. The rows carry their definitions' feature
+ * maps (computed fields), so no class or subclass definition is read here.
  */
 export type MemberChoices = Pick<PartyMember, "id" | "class_choices" | "level_choices">;
-
-function useClassDefinitions() {
-  const system = useAllSystemClasses();
-  const custom = useAllCustomClasses();
-  const subclasses = useAllCustomSubclasses();
-  const definitions = computed<ClassDefinitionSet>(() => ({
-    system: system.data.value ?? [],
-    custom: custom.data.value ?? [],
-    subclasses: subclasses.data.value ?? [],
-  }));
-  const loaded = computed(() => system.data.value !== undefined && custom.data.value !== undefined && subclasses.data.value !== undefined);
-  async function settled() {
-    for (const q of [system, custom, subclasses]) if (q.data.value === undefined) await q.suspense();
-  }
-  return { definitions, loaded, settled };
-}
 
 /** One character's granted features and the class rows they came from. */
 export function useMemberGrants(member: MaybeRefOrGetter<MemberChoices | null | undefined>) {
   const memberId = computed(() => toValue(member)?.id);
   const classesQuery = useCharacterClasses(memberId);
-  const defs = useClassDefinitions();
   const classRows = computed<CharacterClass[] | undefined>(() => classesQuery.data.value);
 
-  const inputs = computed(() => classInputsFor(classRows.value ?? [], defs.definitions.value));
+  const inputs = computed(() => classInputsFromRows(classRows.value ?? []));
   const featureIds = computed(() => featureIdsNeeded(inputs.value, toValue(member)?.class_choices ?? {}));
   const featuresQuery = useFeaturesByIds(featureIds);
 
   const granted = computed<GrantedFeature[] | undefined>(() => {
     const m = toValue(member);
     const rows = classRows.value;
-    if (!m || rows === undefined || !defs.loaded.value) return undefined;
+    if (!m || rows === undefined) return undefined;
     if (featureIds.value.length > 0 && featuresQuery.data.value === undefined) return undefined;
     return grantedFeatures({
       classes: inputs.value,
@@ -62,7 +44,6 @@ export function useMemberGrants(member: MaybeRefOrGetter<MemberChoices | null | 
   async function settled(): Promise<void> {
     if (!toValue(member)) return;
     if (classesQuery.data.value === undefined) await classesQuery.suspense();
-    await defs.settled();
     if (featureIds.value.length > 0 && featuresQuery.data.value === undefined) await featuresQuery.suspense();
   }
 
@@ -73,7 +54,6 @@ export function useMemberGrants(member: MaybeRefOrGetter<MemberChoices | null | 
 export function useCampaignGrants() {
   const classesQuery = useAllCampaignCharacterClasses();
   const partyQuery = useParty();
-  const defs = useClassDefinitions();
 
   const rowsByMember = computed(() => {
     const rows = classesQuery.data.value;
@@ -92,7 +72,7 @@ export function useCampaignGrants() {
     const ids = new Set<string>();
     if (byMember === null) return [];
     for (const m of partyQuery.data.value ?? []) {
-      const inputs = classInputsFor(byMember.get(m.id) ?? [], defs.definitions.value);
+      const inputs = classInputsFromRows(byMember.get(m.id) ?? []);
       for (const id of featureIdsNeeded(inputs, m.class_choices)) ids.add(id);
     }
     return [...ids];
@@ -104,7 +84,6 @@ export function useCampaignGrants() {
     () =>
       rowsByMember.value !== null &&
       partyQuery.data.value !== undefined &&
-      defs.loaded.value &&
       (featureIds.value.length === 0 || featuresQuery.data.value !== undefined),
   );
 
@@ -114,7 +93,7 @@ export function useCampaignGrants() {
     if (!ready.value || byMember === null) return [];
     const rows = byMember.get(member.id) ?? [];
     return grantedFeatures({
-      classes: classInputsFor(rows, defs.definitions.value),
+      classes: classInputsFromRows(rows),
       featuresById: featuresById.value,
       classChoices: member.class_choices,
       levelChoices: member.level_choices,
@@ -125,7 +104,6 @@ export function useCampaignGrants() {
   async function settled(): Promise<void> {
     if (classesQuery.data.value === undefined) await classesQuery.suspense();
     if (partyQuery.data.value === undefined) await partyQuery.suspense();
-    await defs.settled();
     if (featureIds.value.length > 0 && featuresQuery.data.value === undefined) await featuresQuery.suspense();
   }
 

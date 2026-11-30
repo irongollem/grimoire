@@ -11,7 +11,7 @@ import { ART_COLUMNS, mergeLibraryMonsterArtLayers, withLibraryArtAll, type Libr
 import { activeMembers } from "../../../src/lib/party/activeMembers.ts";
 import { calculateAc, wornGearByMember, type AcClassRow, type WornGear } from "../../../src/rules/armorClass.ts";
 import { grantedFeatures, featureIdsNeeded, type GrantedFeature } from "../../../src/rules/features/characterFeatures.ts";
-import { classInputsFor, engineFeaturesOf, type ClassRowRef, type FeatureMapDefinition } from "../../../src/rules/features/classEngine.ts";
+import { classInputsFromRows, engineFeaturesOf, type ClassRowFeatureMaps } from "../../../src/rules/features/classEngine.ts";
 import { jackOfAllTrades } from "../../../src/rules/skillCheck.ts";
 import { levelsSpent } from "../../../src/lib/party/classLabel.ts";
 import type { ClassFeature } from "../../../src/types/feature.types.ts";
@@ -40,7 +40,7 @@ export interface ClassRowOf extends AcClassRow {
 }
 
 /** A `character_classes` row as the loader reads it: enough to find its definitions as well. */
-type ClassRowRead = ClassRowOf & ClassRowRef;
+type ClassRowRead = ClassRowOf & ClassRowFeatureMaps;
 
 export interface RosterRows {
   encounter: RosterEncounter;
@@ -93,33 +93,15 @@ export function assembleRoster(rows: RosterRows, playedMemberId: string | null):
   return { combatants, legendaryCaps: legendaryActionCaps(combatants, rows.monsters) };
 }
 
-/** What each member's classes grant: the definitions' feature maps and the feature rows they name, read for these members only. */
+/** What each member's classes grant: the feature maps the class rows carry and the feature rows they name, read for these members only. */
 async function loadGranted(
   admin: SupabaseClient,
   campaignId: string,
   party: readonly PartyMember[],
   classRows: readonly ClassRowRead[],
 ): Promise<Record<string, GrantedFeature[]>> {
-  const scope = await customContentScope(admin, campaignId);
-  const shared = `${scope},and(user_id.is.null,campaign_id.is.null)`;
-  const systemIds = [...new Set(classRows.filter((c) => c.class_definition_kind === "system").flatMap((c) => c.class_definition_id ?? []))];
-  const customIds = [...new Set(classRows.filter((c) => c.class_definition_kind === "custom").flatMap((c) => c.class_definition_id ?? []))];
-  const subclassIds = [...new Set(classRows.flatMap((c) => c.subclass_definition_id ?? []))];
-  // The three definition reads are independent: one round trip, not three.
-  const readDefs = async (table: "system_classes" | "custom_classes" | "custom_subclasses", ids: string[], scoped: boolean): Promise<FeatureMapDefinition[]> => {
-    if (ids.length === 0) return [];
-    const query = admin.from(table).select("id, features").in("id", ids);
-    const { data, error } = await (scoped ? query.or(shared) : query);
-    if (error) throw new Error(`${table}: ${error.message}`);
-    return data as FeatureMapDefinition[];
-  };
-  const [system, custom, subclasses] = await Promise.all([
-    readDefs("system_classes", systemIds, false),
-    readDefs("custom_classes", customIds, true),
-    readDefs("custom_subclasses", subclassIds, true),
-  ]);
-  const defs = { system, custom, subclasses };
-  const inputsOf = (memberId: string) => classInputsFor(classRows.filter((c) => c.party_member_id === memberId), defs);
+  const shared = `${await customContentScope(admin, campaignId)},and(user_id.is.null,campaign_id.is.null)`;
+  const inputsOf = (memberId: string) => classInputsFromRows(classRows.filter((c) => c.party_member_id === memberId));
   const featureIds = [...new Set(party.flatMap((m) => featureIdsNeeded(inputsOf(m.id), m.class_choices)))];
   const features: ClassFeature[] = [];
   if (featureIds.length > 0) {
@@ -225,7 +207,7 @@ export async function loadRoster(
     const { rows, items } = await loadInventoryAndItems(admin, campaignId, memberIds);
     wornGear = wornGearByMember(rows, items);
     // Keyed by members this campaign's own read returned.
-    const { data, error } = await admin.from("character_classes").select("party_member_id, class_name, subclass_name, levels, class_definition_id, class_definition_kind, subclass_definition_id").in("party_member_id", memberIds);
+    const { data, error } = await admin.from("character_classes").select("party_member_id, class_name, subclass_name, levels, class_feature_map, subclass_feature_map").in("party_member_id", memberIds);
     if (error) throw new Error(`character_classes: ${error.message}`);
     classRows = data as ClassRowRead[];
     granted = await loadGranted(admin, campaignId, party.filter((m) => memberIds.includes(m.id)), classRows);

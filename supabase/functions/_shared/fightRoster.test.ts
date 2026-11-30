@@ -222,22 +222,35 @@ describe("loadRoster: every read stays in this campaign", () => {
 
   // Bug: Jack of All Trades read from a flag on the class row, or from a feature row of another campaign's author.
   describe("Jack of All Trades from the granted feature rows", () => {
-    const bardRow = { party_member_id: "tam", class_name: "Bard", subclass_name: null, levels: 2, class_definition_id: "sys-bard", class_definition_kind: "system", subclass_definition_id: null };
+    const bardRow = (map: Record<string, string[]>) => ({ party_member_id: "tam", class_name: "Bard", subclass_name: null, levels: 2, class_feature_map: map, subclass_feature_map: null });
     const joat = (id: string, owner: object) => ({ id, name: "Jack of All Trades", kind: "feature", conceptual_key: id, mechanics: { passive: [JACK_OF_ALL_TRADES_EFFECT] }, ...owner });
     const initiativeExtra = async () => (await load(null, goblinEncounter({ party_member_ids: ["tam"] }))).combatants.find((c) => c.party_member_id === "tam")!.initiative_extra;
 
     it("adds half the proficiency bonus when the Bard's class grants the effect", async () => {
-      fake.seed("character_classes", [bardRow]);
-      fake.seed("system_classes", [{ id: "sys-bard", features: { "2": ["f-joat"] } }]);
+      fake.seed("character_classes", [bardRow({ "2": ["f-joat"] })]);
       fake.seed("class_features", [joat("f-joat", { user_id: null, campaign_id: null })]);
       expect(await initiativeExtra()).toBe(1);
     });
 
     it("ignores a feature row that belongs to another campaign's author", async () => {
-      fake.seed("character_classes", [bardRow]);
-      fake.seed("system_classes", [{ id: "sys-bard", features: { "2": ["f-theirs"] } }]);
+      fake.seed("character_classes", [bardRow({ "2": ["f-theirs"] })]);
       fake.seed("class_features", [joat("f-theirs", { user_id: "stranger", campaign_id: "c2" })]);
       expect(await initiativeExtra()).toBe(0);
+    });
+
+    // Bug: the loader read every class definition table again beside the rows that already carry the maps.
+    it("reads no class definition table: the class rows carry their feature maps", async () => {
+      fake.seed("character_classes", [bardRow({ "2": ["f-joat"] })]);
+      fake.seed("class_features", [joat("f-joat", { user_id: null, campaign_id: null })]);
+      await initiativeExtra();
+      const read = fake.calls.map((c) => c.target);
+      expect(read).toContain("character_classes");
+      // The fake returns whole rows whatever is asked, so the request itself is the property: both maps are named.
+      const columns = fake.calls.find((c) => c.target === "character_classes")?.columns;
+      const named = (columns ?? "").split(",").map((c) => c.trim());
+      expect(named).toContain("class_feature_map");
+      expect(named).toContain("subclass_feature_map");
+      expect(read.filter((t) => ["system_classes", "custom_classes", "custom_subclasses"].includes(t))).toEqual([]);
     });
   });
 
