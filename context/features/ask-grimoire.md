@@ -144,6 +144,9 @@ the scripted walk above, **Just tell you** starts the interview (`useAskIntervie
   wording (`offerToldStory`, the `document_import` prefill). The DM ticks the rights, sees the price and presses Start;
   the import's own review files it into canon parts, people, places, factions and quests. A turn that ends in a
   proposal is routing, so it uses no free question.
+- One import is open per campaign, so with another on screen there is no paste step to fill. The import screen then holds
+  the story (`useHeldStory`), says it is waiting, and fills it in when that import is finished. It is held by the page:
+  after leaving it, the card is pressed again.
 - A screen card's button says its generator's action ("Turn this into my canon", "Design quest"), not "Open" and a noun.
 
 ## Not built yet

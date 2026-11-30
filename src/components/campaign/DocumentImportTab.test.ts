@@ -62,6 +62,18 @@ describe("DocumentImportTab and the Familiar's told story", () => {
     // The tab only switches the source: taking the text is the paste step's, so it is still waiting.
     expect(useAskPrefillStore().pending.document_import).toBeDefined();
   });
+
+  // Bug caught: landing on an old import in review with the new story gone and nothing said about it. A wiki export's
+  // review counts too: it sits on the same screen as the paste step, which would otherwise take the story.
+  it.each(["text", "archive"] as const)("says the story is waiting while a %s import is in review", (source_kind) => {
+    mocks.aiEnabled = true;
+    mocks.active.value = row({ source_kind });
+    expect(mount(DocumentImportTab).find("[data-testid=held-story]").exists()).toBe(false);
+    useAskPrefillStore().offer("document_import", "The light is out.");
+    const wrapper = mount(DocumentImportTab);
+    expect(wrapper.find("[data-testid=held-story]").exists()).toBe(true);
+    expect(wrapper.find(".paste").exists()).toBe(false);
+  });
 });
 
 describe("DocumentImportTab and a wiki export", () => {
