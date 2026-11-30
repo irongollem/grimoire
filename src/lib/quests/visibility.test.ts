@@ -48,6 +48,10 @@ describe("questAudienceOf", () => {
     expect(questAudienceOf([{ visibility: "hidden", audience: "members", audience_members: ["a"] }])).toEqual({ kind: "hidden" });
     expect(questAudienceOf([])).toEqual({ kind: "hidden" });
   });
+  // Fails if shown beats that are all for nobody read as "members" with no one ("Shown to 0 of N").
+  it("is hidden from players when every shown beat is for nobody", () => {
+    expect(questAudienceOf([{ visibility: "revealed", audience: "nobody", audience_members: [] }])).toEqual({ kind: "hidden" });
+  });
   // Fails if a members-only beat narrows a quest that another shown beat gives to everyone.
   it("lets a whole-party beat win", () => {
     expect(questAudienceOf([{ visibility: "revealed", audience: "members", audience_members: ["a"] }, { visibility: "rumored", audience: "party", audience_members: [] }])).toEqual({ kind: "party" });

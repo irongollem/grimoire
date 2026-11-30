@@ -2,7 +2,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { ref } from "vue";
 import { mount } from "@vue/test-utils";
+import { PASSIVE_EFFECT_KINDS } from "@/systems/dnd5e/engine/effects.types";
+import type { FeatureMechanics } from "@/rules/features/mechanics.types";
 import MechanicsEditor from "./MechanicsEditor.vue";
+import { newPassive } from "./passiveKinds";
 
 vi.mock("@/composables/rules/useCustomClasses", () => ({
   useAllSystemClasses: () => ({ data: ref([]) }),
@@ -26,5 +29,73 @@ describe("MechanicsEditor Replaces section", () => {
     expect(add({ ruleset: "2014" })).toBe(true);
     expect(add({ ruleset: "2024" })).toBe(false);
     expect(add({ ruleset: "2014", canReplace: false })).toBe(false);
+  });
+});
+
+describe("MechanicsEditor passive effects", () => {
+  const kindSelect = (w: ReturnType<typeof mount>) => w.findAll("select").find((s) => s.text().includes("Advantage or disadvantage"));
+
+  // Bug: the editor had no way to author a passive effect, so a homebrew feature could not carry one.
+  it("adds an always-on effect from the Add button and emits it in the mechanics", async () => {
+    const w = mount(MechanicsEditor, { props: { mechanics: {} } });
+    const add = w.findAll("button").find((b) => b.text().includes("Add an effect that is always on"));
+    expect(add).toBeDefined();
+    await add?.trigger("click");
+    expect(w.emitted("update:mechanics")?.at(-1)).toEqual([{ passive: [{ kind: "d20_mode", test: { roll: "any" }, mode: "advantage" }] }]);
+  });
+
+  // Bug: a kind in the registry that the form could not switch to, or that came out in the wrong shape.
+  it.each(PASSIVE_EFFECT_KINDS)("switching an effect to %s saves that kind's blank", async (kind) => {
+    const w = mount(MechanicsEditor, { props: { mechanics: { passive: [newPassive("d20_mode")] } } });
+    await kindSelect(w)?.setValue(kind);
+    expect(w.emitted("update:mechanics")?.at(-1)).toEqual(kind === "d20_mode" ? undefined : [{ passive: [newPassive(kind)] }]);
+  });
+
+  it("edits a field of the effect and keeps the others", async () => {
+    const w = mount(MechanicsEditor, { props: { mechanics: { passive: [newPassive("ac_bonus")] } } });
+    await w.find('input[type="number"]').setValue("3");
+    expect(w.emitted("update:mechanics")?.at(-1)).toEqual([{ passive: [{ kind: "ac_bonus", add: [{ kind: "flat", value: 3 }] }] }]);
+  });
+
+  // Bug: the test, the amounts and the `when` could not be edited, so every effect applied to every roll.
+  it("edits the roll an effect applies to, and what it is only while", async () => {
+    const w = mount(MechanicsEditor, { props: { mechanics: { passive: [newPassive("d20_mode")] } } });
+    const rollSelect = w.findAll("select").find((s) => s.text().includes("Concentration saves"));
+    await rollSelect?.setValue("save");
+    expect(w.emitted("update:mechanics")?.at(-1)).toEqual([{ passive: [{ kind: "d20_mode", test: { roll: "save" }, mode: "advantage" }] }]);
+    const armor = w.findAll("select").find((s) => s.text().includes("Any but heavy armor"));
+    await armor?.setValue("not_heavy");
+    expect(w.emitted("update:mechanics")?.at(-1)).toEqual([{ passive: [{ kind: "d20_mode", test: { roll: "any" }, mode: "advantage", when: { armor: "not_heavy" } }] }]);
+  });
+
+  it("adds an effect to a prompted save's failure list", async () => {
+    const w = mount(MechanicsEditor, { props: { mechanics: { passive: [newPassive("prompt_save")] } } });
+    const add = w.findAll("button").filter((b) => b.text().includes("Add an effect")).at(-1);
+    await add?.trigger("click");
+    const last = w.emitted("update:mechanics")?.at(-1)?.[0] as { passive: Array<{ on_fail: unknown[] }> };
+    expect(last.passive[0]?.on_fail).toEqual([newPassive("d20_mode")]);
+  });
+
+  it("removes the part when the last effect is removed", async () => {
+    const w = mount(MechanicsEditor, { props: { mechanics: { passive: [newPassive("ac_bonus")] } } });
+    await w.find('button[aria-label="Remove"]').trigger("click");
+    expect(w.emitted("update:mechanics")?.at(-1)).toEqual([{}]);
+  });
+
+  // Bug: the toggle and condition names were trimmed on every keystroke, so a two-word name could not be typed.
+  it("keeps the space typed inside a multi-word condition and stores it trimmed", async () => {
+    const w = mount(MechanicsEditor, { props: { mechanics: { passive: [newPassive("ac_bonus")] } } });
+    const input = w.find('input[placeholder="Poisoned"]');
+    await input.setValue("Heavily ");
+    const saved = w.emitted("update:mechanics")?.at(-1) as [FeatureMechanics];
+    expect(saved).toEqual([{ passive: [{ kind: "ac_bonus", add: [{ kind: "flat", value: 1 }], when: { condition: "Heavily" } }] }]);
+    // The owner writes the trimmed value back; the box must still hold the space the DM typed.
+    await w.setProps({ mechanics: saved[0] });
+    expect((w.find('input[placeholder="Poisoned"]').element as HTMLInputElement).value).toBe("Heavily ");
+  });
+
+  // Bug: a critical-hit-against effect offered "Applies to", and the bearer's own rolls made their own attacks critical.
+  it("offers no 'Applies to' for a critical hit against the bearer", () => {
+    expect(mount(MechanicsEditor, { props: { mechanics: { passive: [newPassive("auto_crit_against")] } } }).text()).not.toContain("Applies to");
   });
 });

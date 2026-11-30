@@ -17,6 +17,7 @@ import type {
 import { ABILITY_LABELS } from "@/types/card.types";
 import { ordinal } from "@/lib/ordinal";
 import { ACTIVATION_LABELS } from "@/types/feature.types";
+import { describePassive } from "./passiveKinds";
 
 /**
  * The read view of mechanics: short labelled lines, never prose. The rules text
@@ -197,6 +198,9 @@ export function summarizeMechanics(mechanics: FeatureMechanics, spellNames?: Rea
         lines: mechanics.grants.spells.map((grant) => describeSpellGrant(grant, spellNames?.get(grant.spell_id) ?? grant.spell_id)),
       });
     }
+  }
+  if (mechanics.passive) {
+    groups.push({ heading: "Always in effect", lines: mechanics.passive.map(describePassive) });
   }
   if (mechanics.choices) groups.push({ heading: "Choices", lines: mechanics.choices.map(describeChoice) });
   if (mechanics.replaces) groups.push({ heading: "Replaces", lines: [mechanics.replaces] });

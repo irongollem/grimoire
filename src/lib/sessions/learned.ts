@@ -298,7 +298,7 @@ export function shapeLearned(raw: LearnedRaw, party: readonly PartyName[]): Lear
     key: `creature:${c.id}`,
     entityId: c.entityId,
     name: c.name,
-    detail: c.audience === "party" ? "The whole party" : audienceLabel(c.audienceMembers, party),
+    detail: c.audience === "party" ? "The whole party" : c.audience === "nobody" ? "No one" : audienceLabel(c.audienceMembers, party),
     whenIso: c.discoveredAt,
     approximate: false,
     sessionId: c.sessionId,

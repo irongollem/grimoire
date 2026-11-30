@@ -121,9 +121,9 @@ AS $function$
       when 'premise' then e.premise_kind not in ('voice', 'look') and private.in_audience(e.audience, e.audience_members, p_member)
       when 'lore' then private.in_audience(e.audience, e.audience_members, p_member)
       when 'secret' then e.revealed_at is not null and private.in_audience(e.audience, e.audience_members, p_member)
-      -- A backstory is its own character's, and whoever else the DM or its player told.
-      -- or a member told any of its passages (a player shares their own passages with the party; each passage still
-      -- reaches only whom it was told to, get_player_lore_passages).
+      -- A backstory is its own character's, and whoever else the DM or its player told, or a member told any of its
+      -- passages (a player shares their own passages with the party; each passage still reaches only whom it was told
+      -- to, get_player_lore_passages).
       when 'backstory' then p_member = e.party_member_id or private.in_audience(e.audience, e.audience_members, p_member)
         or exists (select 1 from public.canon_lore_passages bp
                     where bp.entry_id = e.id and private.in_audience(bp.audience, bp.audience_members, p_member))
@@ -447,8 +447,8 @@ begin
   end if;
 
   if 'pantheon' = any (v_book.chapters) then
-    -- Players read pantheons and deities as raw rows (DM notes on them live in entity_notes, which the book never
-    -- reads); the book also strips the secret blocks the raw read would show.
+    -- The book reads pantheons and deities through the same audience rule as every other chapter (DM notes on them
+    -- live in entity_notes, which the book never reads) and strips the secret blocks.
     select coalesce(jsonb_agg(jsonb_build_object(
              'id', p.id,
              'name', p.name,
@@ -784,7 +784,7 @@ create trigger canon_lore_passages_record_reveals_update
 -- ── The one thing a join did that is not visibility ──────────────────────────────────────────────────────────────
 -- A truth told to all is known to a character who joins later: logged as inherited (approximate, at the truth's first
 -- moment), so no later edit of the truth reads as news to them.
-CREATE OR REPLACE FUNCTION private.inherit_party_truths(p_campaign_id uuid)
+CREATE OR REPLACE FUNCTION private.inherit_party_truths(p_campaign_id uuid, p_joined uuid[])
  RETURNS void
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -797,7 +797,10 @@ begin
   if p_campaign_id is null or not exists (select 1 from public.campaigns c where c.id = p_campaign_id) then
     return;
   end if;
-  v_party := private.active_party(p_campaign_id);
+  -- Only the characters that just joined: everyone else already has these rows.
+  select coalesce(array_agg(m), '{}') into v_party
+    from unnest(private.active_party(p_campaign_id)) m
+   where m = any (p_joined);
   if cardinality(v_party) = 0 then
     return;
   end if;
@@ -815,15 +818,16 @@ CREATE OR REPLACE FUNCTION private.party_inherits_truths()
 AS $function$
 declare
   v_campaign uuid;
+  v_joined uuid[];
 begin
   if tg_op = 'UPDATE' then
     -- Attached to one campaign, detached from another (`attach_party_member_to_campaign` and its siblings).
-    perform private.inherit_party_truths(new.campaign_id);
+    perform private.inherit_party_truths(new.campaign_id, array[new.id]);
     return null;
   end if;
   -- Statement-level for inserts, so a campaign copy inserting a party is handled once per campaign.
-  for v_campaign in select distinct campaign_id from changed where campaign_id is not null loop
-    perform private.inherit_party_truths(v_campaign);
+  for v_campaign, v_joined in select c.campaign_id, array_agg(c.id) from changed c where c.campaign_id is not null group by c.campaign_id loop
+    perform private.inherit_party_truths(v_campaign, v_joined);
   end loop;
   return null;
 end;
@@ -948,7 +952,7 @@ end;
 $function$;
 
 -- Trigger and internal helpers: nobody calls them directly.
-revoke execute on function private.inherit_party_truths(uuid) from public, anon, authenticated;
+revoke execute on function private.inherit_party_truths(uuid, uuid[]) from public, anon, authenticated;
 revoke execute on function private.party_inherits_truths() from public, anon, authenticated;
 
 -- ── The latch is gone ────────────────────────────────────────────────────────────────────────────────────────────

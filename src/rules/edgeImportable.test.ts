@@ -39,6 +39,14 @@ const PENDING_ENTRIES = [
   join(SRC, "rules/fight/tactics/pick.ts"),
   join(SRC, "rules/fight/tactics/carryOut.ts"),
   join(SRC, "lib/encounters/combatantSpeed.ts"),
+  // The rule engine (#911): one pure resolver, the same module in the browser and in the fight functions.
+  join(SRC, "systems/dnd5e/engine/effects.types.ts"),
+  join(SRC, "systems/dnd5e/engine/subject.types.ts"),
+  join(SRC, "systems/dnd5e/engine/conditionEffects.ts"),
+  join(SRC, "systems/dnd5e/engine/collect.ts"),
+  join(SRC, "systems/dnd5e/engine/compose.ts"),
+  join(SRC, "systems/dnd5e/engine/resolve.ts"),
+  join(SRC, "rules/features/parsePassive.ts"),
 ];
 const FORBIDDEN_PACKAGES = ["vue", "pinia"];
 

@@ -1,5 +1,5 @@
 import { stripRetiredQuestColumns } from "@/lib/quests/retiredQuestColumns";
-import { audienceFromVisibleTo } from "@/lib/reveal";
+import { audienceFromBackupRow, audienceFromVisibleTo } from "@/lib/reveal";
 import { upgradedAudience, upgradedDocumentAudience } from "@/lib/campaign/audienceUpgrade";
 import { ref } from "vue";
 import { useMutation, useQueryClient } from "@tanstack/vue-query";
@@ -924,7 +924,7 @@ export async function executeImport(
       "discovered_monsters",
       backup.discovered_monsters.map(({ visible_to, ...dm }) => {
         // A backup exported before #1292 6a carries `visible_to`: translate it, real data rather than a legacy path.
-        const audience = "audience" in dm ? { audience: dm.audience, audience_members: dm.audience_members } : audienceFromVisibleTo(visible_to as string[] | null | undefined);
+        const audience = "audience" in dm ? audienceFromBackupRow(dm.audience, dm.audience_members) : audienceFromVisibleTo(visible_to as string[] | null | undefined);
         return {
         ...dm,
         id: r(dm.id, idMap),

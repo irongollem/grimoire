@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   success: vi.fn(),
   error: vi.fn(),
 }));
-const gapsData = vi.hoisted(() => ({ value: null as unknown as { value: Map<string, NewcomerGap[]> } }));
+const gapsData = vi.hoisted(() => ({ value: null as unknown as { value: Map<string, NewcomerGap[]> }, isError: { value: false } }));
 
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ isDM: state.isDM }) }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: "camp-1" }) }));
@@ -20,7 +20,7 @@ vi.mock("@/composables/party/useActiveParty", () => ({
   useActiveParty: () => ({ data: ref([{ id: "p1", name: "Brakka" }, { id: "p2", name: "Ilsa" }]) }),
 }));
 vi.mock("@/composables/party/useNewcomerGaps", () => ({
-  useNewcomerGaps: () => ({ data: gapsData.value }),
+  useNewcomerGaps: () => ({ data: gapsData.value, isError: gapsData.isError }),
   useShareWithNewcomer: () => ({ mutateAsync: mocks.share }),
 }));
 vi.mock("@/composables/useToast", () => ({
@@ -54,6 +54,7 @@ beforeEach(() => {
   mocks.share.mockReset().mockResolvedValue(1);
   mocks.success.mockReset();
   mocks.error.mockReset();
+  gapsData.isError.value = false;
   setGaps([]);
 });
 
@@ -137,6 +138,7 @@ describe("NewcomerGapsNotice", () => {
     setGaps([["p1", [gap("n1"), gap("n2", { kind: "npcs" }), gap("n3")]]]);
     const wrapper = mountNotice();
     await button(wrapper, "Keep", wrapper.findAll("[data-testid=newcomer-gap]")[2] as never).trigger("click");
+    mocks.share.mockResolvedValue(2);
     await button(wrapper, "Share all").trigger("click");
     await flushPromises();
     expect(mocks.share).toHaveBeenCalledWith({
@@ -165,5 +167,42 @@ describe("NewcomerGapsNotice", () => {
     await flushPromises();
     expect(mocks.error).toHaveBeenCalledWith("failed");
     expect(mocks.success).not.toHaveBeenCalled();
+  });
+
+  // Bug caught: the toast counted the rows asked for, so a row shared or deleted meanwhile still read as shared.
+  it("reports the count the server changed, not the count asked for", async () => {
+    mocks.share.mockResolvedValue(1);
+    setGaps([["p1", [gap("n1"), gap("n2")]]]);
+    const wrapper = mountNotice();
+    await button(wrapper, "Share all").trigger("click");
+    await flushPromises();
+    expect(mocks.success).toHaveBeenCalledWith("1 thing is now shared with Brakka and the rest of the party.");
+  });
+
+  it("says nothing was left when the server changed nothing", async () => {
+    mocks.share.mockResolvedValue(0);
+    setGaps([["p1", [gap("n1")]]]);
+    const wrapper = mountNotice();
+    await button(wrapper, "Share").trigger("click");
+    await flushPromises();
+    expect(mocks.success).toHaveBeenCalledWith("Nothing was left to share with Brakka.");
+  });
+
+  // Bug caught: a failed read looked exactly like "nobody is missing anything", so the notice just vanished.
+  it("shows an error, not silence, when the gaps could not be read", () => {
+    gapsData.isError.value = true;
+    expect(mountNotice().find("[data-testid=newcomer-error]").exists()).toBe(true);
+  });
+
+  // Bug caught: kept keys were never forgotten, so the device's list grew for ever.
+  it("forgets kept items that are no longer gaps, and keeps the ones still missing", () => {
+    usePartyUiStore().newcomerKept = {
+      "camp-1:p1": ["notes:n1", "notes:gone"],
+      "camp-1:left": ["notes:x"],
+      "camp-2:p1": ["notes:other"],
+    };
+    setGaps([["p1", [gap("n1")]]]);
+    mountNotice();
+    expect(usePartyUiStore().newcomerKept).toEqual({ "camp-1:p1": ["notes:n1"], "camp-2:p1": ["notes:other"] });
   });
 });
