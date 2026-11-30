@@ -15,7 +15,7 @@
       </MechField>
 
       <MechField v-else-if="f.type === 'number'" :label="f.label" :hint="f.hint">
-        <AppInput :model-value="text(f.key)" type="number" tone="card" size="body" :min="f.min" :max="f.max" @update:model-value="setField(f.key, numberOrUndefined($event))" />
+        <AppInput :model-value="text(f.key)" type="number" step="1" tone="card" size="body" :min="f.min" :max="f.max" @update:model-value="setField(f.key, wholeNumberOrUndefined($event))" />
       </MechField>
 
       <MechField v-else-if="f.type === 'text'" :label="f.label" :hint="f.hint">
@@ -77,9 +77,7 @@ import PassiveAmounts from "./PassiveAmounts.vue";
 import PassiveStrings from "./PassiveStrings.vue";
 import PassiveTestFields from "./PassiveTestFields.vue";
 import PassiveWhenFields from "./PassiveWhenFields.vue";
-import { newPassive, PASSIVE_KIND_OPTIONS, PASSIVE_KIND_SPECS, passiveOfKind, SIDE_OPTIONS, withPassiveField, withWhen } from "./passiveKinds";
-// Recursive: a prompted save holds the effects of a failure.
-import PassiveFields from "./PassiveFields.vue";
+import { blankToUndefined, newPassive, PASSIVE_KIND_OPTIONS, PASSIVE_KIND_SPECS, passiveOfKind, SIDE_OPTIONS, wholeNumberOrUndefined, withPassiveField, withWhen } from "./passiveKinds";
 
 /**
  * One passive effect as fields (#911). The fields of a kind come from `PASSIVE_KIND_SPECS`, so this component knows
@@ -102,11 +100,6 @@ const amounts = (key: string): Amount[] => (Array.isArray(rec.value[key]) ? (rec
 const effects = (key: string): PassiveEffect[] => (Array.isArray(rec.value[key]) ? (rec.value[key] as PassiveEffect[]) : []);
 const byLevel = (key: string): Record<string, number> => (rec.value[key] as Record<string, number> | undefined) ?? {};
 
-const blankToUndefined = (value: unknown): string | undefined => (String(value).trim() === "" ? undefined : String(value));
-const numberOrUndefined = (value: unknown): number | undefined => {
-  const n = Number(value);
-  return String(value).trim() === "" || Number.isNaN(n) ? undefined : n;
-};
 
 function setField(key: string, value: unknown) {
   emit("update:effect", withPassiveField(effect, key, value));

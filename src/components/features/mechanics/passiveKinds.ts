@@ -354,8 +354,7 @@ const SPECS: Record<PassiveEffectKind, Omit<PassiveKindSpec, "kind">> = {
   },
   auto_crit_against: {
     label: "A hit on the bearer is a critical hit",
-    hint: "Like Paralyzed: a hit from within 5 feet. Point it at rolls made against the bearer.",
-    side: true,
+    hint: "Like Paralyzed: a hit from within 5 feet on the bearer.",
     fields: [{ key: "within_feet", label: "From within (feet)", type: "number", min: 1, optional: true, hint: "Blank means from any distance." }],
     blank: () => ({ kind: "auto_crit_against", side: "against", within_feet: 5 }),
     describe: (e) => (e.kind === "auto_crit_against" ? `A hit is a critical hit${e.within_feet === undefined ? "" : ` from within ${e.within_feet} ft`}${against(e)}` : ""),
@@ -423,6 +422,17 @@ export function withTestPart(test: D20Test, key: string, value: unknown): D20Tes
   if (value === undefined || (Array.isArray(value) && value.length === 0)) delete next[key];
   else next[key] = value;
   return next as unknown as D20Test;
+}
+
+/** A select's value, or undefined for the blank choice (the key is then left off). */
+export function blankToUndefined(value: unknown): string | undefined {
+  return String(value).trim() === "" ? undefined : String(value);
+}
+
+/** A count typed in a number field: blank or not a whole number is undefined, which the parser then reports. */
+export function wholeNumberOrUndefined(value: unknown): number | undefined {
+  const n = Number(value);
+  return String(value).trim() === "" || !Number.isInteger(n) ? undefined : n;
 }
 
 /** Splits "fire, cold" into names; blanks are dropped. */

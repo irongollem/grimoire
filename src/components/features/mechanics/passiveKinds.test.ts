@@ -16,6 +16,7 @@ import {
   testOfRoll,
   toggleInList,
   withPassiveField,
+  wholeNumberOrUndefined,
   withTestPart,
   withWhen,
 } from "./passiveKinds";
@@ -146,5 +147,20 @@ describe("the summary", () => {
     expect(describePassive({ ...newPassive("prompt_save"), on_fail: [{ kind: "condition", name: "Poisoned" }] } as PassiveEffect)).toBe(
       "CON save, DC 8 + proficiency bonus + CON modifier, at long rest; on a failure: Poisoned",
     );
+  });
+});
+
+describe("number and side fields", () => {
+  // Bug: a decimal in a whole-number field was kept and the effect then failed to parse.
+  it("reads a count as a whole number, and blank or a fraction as unset", () => {
+    expect(wholeNumberOrUndefined("3")).toBe(3);
+    expect(wholeNumberOrUndefined("2.5")).toBeUndefined();
+    expect(wholeNumberOrUndefined("")).toBeUndefined();
+  });
+
+  // Bug: "Applies to" was offered for auto_crit_against, and the bearer's own rolls made the bearer's attacks critical.
+  it("does not offer a side for a critical-hit-against effect", () => {
+    expect(PASSIVE_KIND_SPECS.auto_crit_against.side).toBeFalsy();
+    expect(passiveOfKind("auto_crit_against", { ...newPassive("d20_mode"), side: "by" as const })).toMatchObject({ side: "against" });
   });
 });

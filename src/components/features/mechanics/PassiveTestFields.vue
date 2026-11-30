@@ -6,14 +6,14 @@
 
     <div v-if="test.roll === 'attack'" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
       <MechField label="Delivery">
-        <AppSelect :model-value="test.delivery ?? ''" tone="card" size="body" weight="normal" block @update:model-value="setPart('delivery', blank($event))">
+        <AppSelect :model-value="test.delivery ?? ''" tone="card" size="body" weight="normal" block @update:model-value="setPart('delivery', blankToUndefined($event))">
           <option value="">Either</option>
           <option value="melee">Melee</option>
           <option value="ranged">Ranged</option>
         </AppSelect>
       </MechField>
       <MechField label="Made with">
-        <AppSelect :model-value="test.with ?? ''" tone="card" size="body" weight="normal" block @update:model-value="setPart('with', blank($event))">
+        <AppSelect :model-value="test.with ?? ''" tone="card" size="body" weight="normal" block @update:model-value="setPart('with', blankToUndefined($event))">
           <option value="">Anything</option>
           <option value="weapon">A weapon</option>
           <option value="spell">A spell</option>
@@ -77,7 +77,7 @@ import { ABILITY_KEYS, ABILITY_LABELS } from "@/types/card.types";
 import { SKILLS } from "@/types/party.types";
 import MechField from "./MechField.vue";
 import PassiveStrings from "./PassiveStrings.vue";
-import { ROLL_OPTIONS, testOfRoll, toggleInList, withTestPart } from "./passiveKinds";
+import { blankToUndefined, ROLL_OPTIONS, testOfRoll, toggleInList, withTestPart } from "./passiveKinds";
 
 /** Which d20 Tests an effect covers: the roll, then the parts that roll has. */
 const { test } = defineProps<{ test: D20Test }>();
@@ -85,7 +85,6 @@ const emit = defineEmits<{ "update:test": [value: D20Test] }>();
 
 const SKILL_KEYS = SKILLS.map((s) => s.key);
 const distance = computed(() => (test.roll !== "attack" || test.within_five_feet === undefined ? "" : test.within_five_feet ? "near" : "far"));
-const blank = (value: unknown): string | undefined => (value === "" ? undefined : String(value));
 
 function setRoll(roll: D20Test["roll"]) {
   if (roll !== test.roll) emit("update:test", testOfRoll(roll, test));
