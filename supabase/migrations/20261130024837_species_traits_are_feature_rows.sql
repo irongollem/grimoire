@@ -356,6 +356,15 @@ $$;
 
 drop table conv_stats;
 drop table conv_senses;
+-- The conversion's helpers go with it: pg_temp lives for the session, and the CLI applies every migration on one
+-- connection, so a later migration defining its own pg_temp.slug or pg_temp.bump would otherwise collide.
+drop function pg_temp.convert_species(jsonb, boolean);
+drop function pg_temp.convert_traits(jsonb, jsonb, boolean, text, integer);
+drop function pg_temp.bump(text);
+drop function pg_temp.senses_of(text, text);
+drop function pg_temp.plain_text(text);
+drop function pg_temp.rich(text);
+drop function pg_temp.slug(text);
 
 -- What the rows replace.
 alter table public.library_species drop column traits;
