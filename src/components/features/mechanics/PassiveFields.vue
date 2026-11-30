@@ -78,6 +78,9 @@ import PassiveStrings from "./PassiveStrings.vue";
 import PassiveTestFields from "./PassiveTestFields.vue";
 import PassiveWhenFields from "./PassiveWhenFields.vue";
 import { blankToUndefined, newPassive, PASSIVE_KIND_OPTIONS, PASSIVE_KIND_SPECS, passiveOfKind, SIDE_OPTIONS, wholeNumberOrUndefined, withPassiveField, withWhen } from "./passiveKinds";
+// Recursive: a prompted save holds the effects of a failure. Imported explicitly although Vue would resolve the
+// self-reference, because crossArtifactInvariants.test.ts holds every component in a template to a real import.
+import PassiveFields from "./PassiveFields.vue";
 
 /**
  * One passive effect as fields (#911). The fields of a kind come from `PASSIVE_KIND_SPECS`, so this component knows
