@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { effectiveMode, parseRollAsk, parseRolled, rollBody, rollLine } from "./tableRoll";
+import { answerTotal, effectiveMode, parseRollAsk, parseRolled, rollBody, rollBonusDice, rollLine } from "./tableRoll";
 import type { Rolled } from "./soloTypes";
 
 const ask = { label: "Wisdom (Perception)", kind: "check", ability: "wis", skill: "perception" };
@@ -85,10 +85,58 @@ describe("rollBody", () => {
 describe("effectiveMode", () => {
   // PHB 2014 "Advantage and Disadvantage": advantage and disadvantage cancel to a straight roll.
   // Bug caught: a chosen advantage winning over a condition's disadvantage.
-  it("makes chosen advantage plus forced disadvantage a normal roll", () => {
-    expect(effectiveMode("advantage", true)).toBe("normal");
-    expect(effectiveMode("normal", true)).toBe("disadvantage");
-    expect(effectiveMode("advantage", false)).toBe("advantage");
+  it("makes chosen advantage plus a disadvantage a normal roll", () => {
+    expect(effectiveMode("advantage", ["disadvantage"])).toBe("normal");
+    expect(effectiveMode("normal", ["disadvantage"])).toBe("disadvantage");
+    expect(effectiveMode("advantage", [])).toBe("advantage");
+  });
+
+  // Bug caught: a running pairwise fold, where a third source flips a roll the first two had cancelled. Here adv + dis
+  // cancel however many there are, and a second disadvantage does not tip a straight roll back into disadvantage.
+  it("decides every source at once: advantage and disadvantage cancel whatever the count", () => {
+    expect(effectiveMode("advantage", ["disadvantage", "disadvantage"])).toBe("normal");
+    expect(effectiveMode("normal", ["advantage", "disadvantage", "disadvantage"])).toBe("normal");
+  });
+
+  // Bug caught: a feature's advantage ignored because only a forced disadvantage was ever passed in.
+  it("applies a feature's advantage on its own", () => {
+    expect(effectiveMode("normal", ["advantage"])).toBe("advantage");
+  });
+});
+
+describe("a floored roll", () => {
+  const floored = { ...rolled, faces: [3], kept: 3, floor: 10, bonus: 4, total: 14 };
+
+  // Bug caught: a stored floored roll refused because its total is not kept + bonus, or one whose total ignores the floor drawn.
+  it("reads a roll whose total uses the floor and refuses one that ignores it", () => {
+    expect(parseRolled(floored)).toMatchObject({ floor: 10, total: 14 });
+    expect(parseRolled({ ...floored, total: 7 })).toBeNull();
+    // A tampered row whose total agrees with its out-of-range floor: only the range check refuses it.
+    expect(parseRolled({ ...floored, floor: 21, total: 25 })).toBeNull();
+  });
+
+  // Bug caught: the story showing 14 beside "d20 (3) + 4", which no one can add up.
+  it("says the die was counted as the floor", () => {
+    expect(rollLine(floored as Rolled, "Rosie").detail).toBe("d20 (3, counted as 10) + 4");
+  });
+
+  it("totals the die it keeps raised to the floor", () => {
+    expect(answerTotal({ faces: [3, 17], mode: "disadvantage", bonus: 4, atTable: false, floor: 10 })).toBe(14);
+    expect(answerTotal({ faces: [3, 17], mode: "advantage", bonus: 4, atTable: false, floor: 10 })).toBe(21);
+  });
+});
+
+describe("rollBonusDice", () => {
+  // Bug caught: a bonus die dropped, or a penalty die (Bane) added instead of subtracted. The server scores kept + bonus.
+  it("adds a die and subtracts a penalty die, rolling each once", () => {
+    const rolls = [3, 2];
+    expect(rollBonusDice(["1d4", "-1d4"], () => rolls.shift()!)).toBe(1);
+    expect(rollBonusDice([], () => 1)).toBe(0);
+  });
+
+  // Bug caught: a term nothing can roll counted as 0, so the total silently loses a die.
+  it("answers null for a term it cannot roll", () => {
+    expect(rollBonusDice(["1d7"], () => 1)).toBeNull();
   });
 });
 

@@ -36,7 +36,7 @@ import type { JackOfAllTrades } from "../../skillCheck.ts";
 type RunPartyMember = Pick<
   PartyMember,
   | "id" | "name" | "current_hp" | "max_hp" | "temp_hp" | "conditions" | "curses"
-  | "death_save_successes" | "death_save_failures" | "dex" | "portrait_url" | "portrait_focal_point"
+  | "death_save_successes" | "death_save_failures" | "str" | "dex" | "int" | "portrait_url" | "portrait_focal_point"
   | "wildshape_state" | "species_id" | "subrace"
   // What a character adds to DEX when rolling initiative (Alert, Jack of All Trades).
   | "initiative_bonus" | "proficiency_bonus"
@@ -132,7 +132,7 @@ export function buildRunCombatants({
       party_member_id: member.id,
       dex_mod: Math.floor(((member.dex ?? 10) - 10) / 2),
       // Alert and Jack of All Trades, so the runner rolls the number the sheet shows (#1149).
-      initiative_extra: characterInitiativeExtra(member, jackFor(member)),
+      initiative_extra: characterInitiativeExtra(member, jackFor(member), member.wildshape_state),
       portrait_url: member.portrait_url ?? null,
       portrait_focal_point: member.portrait_focal_point ?? null,
       // A druid who took a form before the fight walks in wearing it. Left out,

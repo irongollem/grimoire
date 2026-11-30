@@ -3,16 +3,16 @@ import type { PassiveEffect, Sourced } from "./effects.types.ts";
 import type { EngineCondition } from "./subject.types.ts";
 
 /**
- * What each condition does, per ruleset, as effects: the system's own table in code (#911). It is the single place
- * these rules live; the bespoke predicates in `rules/conditions.ts` and the target sets in `rules/combat/attackRoll.ts`
- * say the same things and are replaced by this table in a later wave, once `conditionEffects.test.ts` has held the two
- * equal.
+ * What each condition does, per ruleset, as effects: the system's own table in code (#911). It is the single place these
+ * rules live: every d20 roll (`attackRollMode`, `saveRollMode`, `initiativeRoll`, the fight's rolls), the movement budget
+ * and the auto-critical on a hit ask the engine, which reads this table; the predicates and condition sets that said the
+ * same things beside it are gone (wave 4). `conditionEffects.test.ts` holds the table to the SRD, condition by condition.
  *
- * Not here: Dodging, which stays a wave-4 special case. Disadvantage on attacks against a dodger holds only while the
- * dodger can see the attacker, is able to act and has Speed above 0, and the attacker is not Invisible (`attackRollMode`
- * in rules/combat/attackRoll.ts). A `when` reads the bearer alone, so it cannot say "the attacker is not Invisible";
- * and Dodging is a stance record, not one of the conditions in `CONDITIONS`. A `requires_bearer_can_act` flag on `When`
- * would capture one of the three parts only, so the whole rule moves with the fight code rather than half of it here.
+ * Not here: Dodging, which is a stance record and not one of the conditions in `CONDITIONS`, and whose advantage holds only
+ * while the dodger can see the attacker, is able to act and has Speed above 0, and the attacker is not Invisible
+ * (`attackRollMode` in rules/combat/attackRoll.ts). A `when` reads the bearer alone, so it cannot say "the attacker is not
+ * Invisible"; the rule is worked out beside the roll and handed to the resolver as a fact of that roll
+ * (`EngineContext.situation`), so it still composes with everything else once.
  */
 
 const flat = (value: number) => ({ kind: "flat" as const, value });
@@ -51,7 +51,7 @@ const SHARED: Record<string, PassiveEffect[]> = {
   ],
 };
 
-/** Stunned stops movement in 2014 only (`SPEED_ZERO_2014` in terrain/movementBudget.ts); in both it is attacked with advantage. */
+/** Stunned stops movement in 2014 only (SRD 5.1 "can't move"; SRD 5.2 says nothing of movement); in both it is attacked with advantage. */
 const BY_RULESET: Record<RulesetKey, Record<string, PassiveEffect[]>> = {
   "2014": { ...SHARED, Stunned: [attackedAdv, speedZero] },
   "2024": { ...SHARED, Stunned: [attackedAdv] },

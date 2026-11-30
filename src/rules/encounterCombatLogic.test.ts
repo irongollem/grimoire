@@ -31,18 +31,33 @@ function c(partial: Partial<RunCombatant> & Pick<RunCombatant, "instance_id">): 
 
 describe("rollInitiativeValue", () => {
   it("adds the modifier to one d20", () => {
-    expect(rollInitiativeValue({ modifier: 5, disadvantage: false }, () => 10)).toBe(15);
+    expect(rollInitiativeValue({ modifier: 5, mode: "normal" }, () => 10)).toBe(15);
   });
 
   it("keeps the lower of two d20s at disadvantage (PHB 2014 ch.7, Advantage and Disadvantage)", () => {
     // Bug: a Poisoned combatant rolled a single die. Dice 17 then 4: lower is 4, +2 = 6.
     const dice = [17, 4];
-    expect(rollInitiativeValue({ modifier: 2, disadvantage: true }, () => dice.shift() ?? 20)).toBe(6);
+    expect(rollInitiativeValue({ modifier: 2, mode: "disadvantage" }, () => dice.shift() ?? 20)).toBe(6);
   });
 
   it("keeps the lower die whichever order the two land in", () => {
     const dice = [3, 18];
-    expect(rollInitiativeValue({ modifier: 2, disadvantage: true }, () => dice.shift() ?? 20)).toBe(5);
+    expect(rollInitiativeValue({ modifier: 2, mode: "disadvantage" }, () => dice.shift() ?? 20)).toBe(5);
+  });
+});
+
+describe("rollInitiativeValue with a floor and added dice", () => {
+  // A floor of 10 raises a natural 4 to 10; a d4 the answer adds is rolled after the d20 and added: 10 + 2 + 3 = 15.
+  // Bug caught: the answer's floor and dice were returned to the caller and never used, so a feature changed the mode only.
+  it("raises the die to the floor and adds the rolled dice", () => {
+    expect(rollInitiativeValue({ modifier: 2, mode: "normal", floor: 10, dice: ["1d4"] }, () => 4, () => 3)).toBe(15);
+    expect(rollInitiativeValue({ modifier: 2, mode: "normal" }, () => 4)).toBe(6);
+  });
+  it("keeps the higher of two dice at advantage, and floors the kept one", () => {
+    const dice = [3, 9];
+    expect(rollInitiativeValue({ modifier: 0, mode: "advantage", floor: 5 }, () => dice.shift() ?? 1)).toBe(9);
+    const low = [3, 2];
+    expect(rollInitiativeValue({ modifier: 0, mode: "advantage", floor: 5 }, () => low.shift() ?? 1)).toBe(5);
   });
 });
 

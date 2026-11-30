@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { explainAwareness, formatAwarenessUse, readAwareness, type AwarenessSource } from "@/rules/awareness";
 import { NO_JACK, ANY_CHECK } from "@/test/jackOfAllTrades";
+import type { PassiveEffect } from "@/systems/dnd5e/engine/effects.types";
+import type { EngineFeature } from "@/systems/dnd5e/engine/subject.types";
 
 // WIS 14 (+2), proficient at PB 3: Perception +5.
 const base: AwarenessSource = {
@@ -32,19 +34,20 @@ describe("readAwareness", () => {
     const reading = readAwareness(poisoned, { d20: 15, d20Second: 4 }, NO_JACK);
     expect(reading.die).toBe(4);
     expect(reading.total).toBe(4 + 5);
-    expect(reading.disadvantageFrom).toEqual(["Poisoned"]);
+    expect(reading.mode).toBe("disadvantage");
+    expect(reading.modeReasons).toEqual(["Poisoned"]);
   });
 
   it("Exhaustion 1 is disadvantage in 2014 and -2 in 2024, never both (PHB 2014 / SRD 5.2 \"Exhaustion\")", () => {
     const exhausted = [{ name: "Exhaustion", level: 1 }];
     const old = readAwareness({ ...base, conditions: exhausted, ruleset: "2014" }, { d20: 15, d20Second: 4 }, NO_JACK);
     const now = readAwareness({ ...base, conditions: exhausted, ruleset: "2024" }, { d20: 15, d20Second: 4 }, NO_JACK);
-    expect([old.total, old.disadvantageFrom]).toEqual([4 + 5, ["Exhaustion"]]);
-    expect([now.total, now.disadvantageFrom]).toEqual([15 + 5 - 2, []]);
+    expect([old.total, old.mode, old.modeReasons]).toEqual([4 + 5, "disadvantage", ["Exhaustion 1"]]);
+    expect([now.total, now.mode, now.modeReasons, now.bonusReasons]).toEqual([15 + 5 - 2, "normal", [], ["Exhaustion 1 -2"]]);
   });
 
   it("2024 Exhaustion takes 2 per level (SRD 5.2: level 3 is -6)", () => {
-    expect(readAwareness({ ...base, ruleset: "2024", conditions: [{ name: "Exhaustion", level: 3 }] }, { d20: 15, d20Second: 4 }, NO_JACK).penalty).toBe(-6);
+    expect(readAwareness({ ...base, ruleset: "2024", conditions: [{ name: "Exhaustion", level: 3 }] }, { d20: 15, d20Second: 4 }, NO_JACK).total).toBe(15 + 5 - 6);
   });
 });
 
@@ -52,6 +55,38 @@ describe("explainAwareness", () => {
   it("names both dice and the cause under disadvantage, so the DM sees why the number dropped", () => {
     const dice = { d20: 15, d20Second: 4 };
     expect(explainAwareness(dice, readAwareness(poisoned, dice, NO_JACK))).toBe("lower of 15 and 4 (disadvantage: Poisoned) + 5");
+  });
+});
+
+/** A feature the character holds, with one effect. */
+const held = (id: string, name: string, effect: PassiveEffect): EngineFeature[] => [{ feature: { id, name }, mechanics: { passive: [effect] } }];
+
+describe("an advantage on the check", () => {
+  const keen = held("k", "Keen Senses", { kind: "d20_mode", test: { roll: "check", skills: ["perception"] }, mode: "advantage" });
+  // Bug: only disadvantage was read, so a feature's advantage on Perception kept the first die and lost the better of the two.
+  it("keeps the higher of the two stored dice and says why", () => {
+    const dice = { d20: 4, d20Second: 15 };
+    const reading = readAwareness(base, dice, { features: keen, ruleset: "2014" });
+    expect([reading.die, reading.total, reading.mode]).toEqual([15, 20, "advantage"]);
+    expect(explainAwareness(dice, reading)).toBe("higher of 4 and 15 (advantage: Keen Senses) + 5");
+  });
+  it("advantage from a feature and Poisoned's disadvantage are a straight roll", () => {
+    const reading = readAwareness(poisoned, { d20: 4, d20Second: 15 }, { features: keen, ruleset: "2014" });
+    expect([reading.die, reading.mode]).toEqual([4, "normal"]);
+  });
+  // Bug: Jack of All Trades added twice (once in the bonus, once again as a condition-aware check), or a feature's bonus on a proficient skill ignored.
+  it("counts a feature's bonus on a proficient check once", () => {
+    const observant = held("o", "Observant", { kind: "d20_bonus", test: { roll: "check", skills: ["perception"] }, add: [{ kind: "flat", value: 2 }] });
+    expect(readAwareness(base, { d20: 10, d20Second: 10 }, { features: observant, ruleset: "2014" }).total).toBe(10 + 5 + 2);
+  });
+});
+
+describe("explainAwareness keeps a flat penalty out of the mode's reasons", () => {
+  // Bug: a 2024 Exhaustion penalty was listed after "disadvantage:" beside Poisoned, as if it were a source of the disadvantage.
+  it("Poisoned and 2024 Exhaustion: disadvantage from Poisoned only, the penalty beside the number", () => {
+    const dice = { d20: 15, d20Second: 4 };
+    const member = { ...poisoned, ruleset: "2024" as const, conditions: [{ name: "Poisoned" }, { name: "Exhaustion", level: 1 }] };
+    expect(explainAwareness(dice, readAwareness(member, dice, NO_JACK))).toBe("lower of 15 and 4 (disadvantage: Poisoned) + 3 (Exhaustion 1 -2)");
   });
 });
 

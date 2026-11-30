@@ -40,11 +40,12 @@ import {
   setNextRollMode,
 } from "@/composables/dice/useNextRollMode";
 import { disadvantageNote, type DisadvantageTarget } from "@/rules/rollModeNotes";
-import type { AppliedCondition } from "@/types/condition.types";
+import type { D20Creature } from "@/rules/d20";
 import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
 
-const { conditions, shown } = defineProps<{
-  conditions: AppliedCondition[];
+const { creature, shown } = defineProps<{
+  /** The character with its features, so a feature that imposes disadvantage is named beside the conditions. */
+  creature: D20Creature;
   /** The kinds of roll this surface makes, so the sentence names only what applies here. */
   shown: readonly DisadvantageTarget[];
 }>();
@@ -57,7 +58,7 @@ const MODE_OPTIONS = [
 
 const isPhone = useBelow("sm");
 const { ruleset } = useTableRuleset();
-const note = computed(() => disadvantageNote(conditions, ruleset.value, shown));
+const note = computed(() => disadvantageNote(creature, ruleset.value, shown));
 
 const showHint = ref(!rollModeHintSeen());
 function dismissHint() {

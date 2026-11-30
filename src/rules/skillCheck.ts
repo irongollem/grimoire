@@ -4,9 +4,14 @@ import type { AbilityScores } from "../types/multiclass.types.ts";
 import type { RulesetKey } from "../types/ruleset.types.ts";
 import type { MonsterStatBlock } from "../types/monster.types.ts";
 import { abilityMod } from "./abilityScore.ts";
+import { d20Subject } from "./d20.ts";
 import { subjectOf } from "./features/classEngine.ts";
-import { resolveD20 } from "../systems/dnd5e/engine/resolve.ts";
+import type { RollMode } from "../systems/dnd5e/dice/rollMode.ts";
+import type { AbilityKey, Sourced } from "../systems/dnd5e/engine/effects.types.ts";
+import { askD20, resolveD20, type D20Answer } from "../systems/dnd5e/engine/resolve.ts";
+import { pickedModes } from "../systems/dnd5e/engine/situation.ts";
 import type { EngineFeature } from "../systems/dnd5e/engine/subject.types.ts";
+import type { AppliedCondition } from "../types/condition.types.ts";
 
 /**
  * Minimal shape needed to score a skill check — a `PartyMember` satisfies it,
@@ -46,29 +51,103 @@ export function jackOfAllTrades(features: readonly EngineFeature[], ruleset: Rul
  * a check made with a skill (pass its key) or a plain `"ability"` check
  * (initiative is one). The caller decides the check does not already use the
  * proficiency bonus. Which of the two the feature covers is data on its effect
- * (`skill_only` in SRD 5.2), so this only asks the engine.
+ * (`skill_only` in SRD 5.2), so this only asks the engine. `scores` are the character's, for an effect whose amount is an
+ * ability modifier (the beast's, where a form is worn); required so a caller cannot forget them.
  */
 export function jackOfAllTradesBonus(
   jack: JackOfAllTrades,
   proficiencyBonus: number,
   check: SkillKey | "ability",
+  scores: AbilityScores,
 ): number {
   if (jack.features.length === 0) return 0;
-  return resolveD20(subjectOf(jack.features, proficiencyBonus), {
+  return resolveD20(subjectOf(jack.features, proficiencyBonus, 1, { abilityScores: scores }), {
     ruleset: jack.ruleset,
     test: check === "ability" ? { roll: "check", proficient: false } : { roll: "check", skill: check, proficient: false },
   }).value.bonus;
 }
 
+/** Everything one ability check or skill check comes to, from the engine: the die's mode, the number added, why. */
+export type CheckAnswer = D20Answer & {
+  ability: AbilityKey;
+  skill?: SkillKey;
+  /** Whether the check uses the proficiency bonus (a skill the character is proficient in). Jack of All Trades applies only when not. */
+  proficient: boolean;
+  /** The ability modifier plus the proficiency bonus (doubled for expertise): what the sheet prints before any effect. */
+  base: number;
+  /** `base` plus what every effect adds to this check (`bonus`: a feature's, 2024 Exhaustion's ...): the whole number added to the die. */
+  modifier: number;
+};
+
 /**
- * Total bonus for a skill check: ability modifier (doubled proficiency for
- * expertise, single for proficient, Jack of All Trades or nothing otherwise).
- * `overrideScores` swaps in beast STR/DEX/CON etc. while keeping the member's
- * proficiency bonus and proficiencies — the wildshape case. Returns 0 for an
+ * One ability check or skill check, answered whole (#911 wave 4): the ability modifier, the proficiency bonus (doubled
+ * for expertise) when the check uses it, and what the engine's d20 resolver adds for this check from the character's
+ * features AND its conditions: Jack of All Trades on an unproficient check, a feature's bonus on a proficient one, the
+ * 2024 Exhaustion penalty, and the mode (Poisoned's disadvantage, a feature's advantage), each with its reason.
+ * `overrideScores` swaps in beast STR/DEX/CON etc. while keeping the member's proficiency bonus and proficiencies: the
+ * wildshape case. A caller adds `modifier` to the die and never adds Jack of All Trades or Exhaustion again.
+ */
+export function checkAnswer(input: {
+  source: SkillCheckSource;
+  jack: JackOfAllTrades;
+  ability: AbilityKey;
+  skill?: SkillKey;
+  overrideScores?: AbilityScores;
+  /** The conditions the check is made under: a check rolled now is judged by them. Absent for a number printed on a sheet. */
+  conditions?: readonly AppliedCondition[];
+  /** The character's level, for an effect that scales with it. */
+  level?: number;
+  dmMode?: RollMode;
+  playerMode?: RollMode;
+  /** Facts of this roll as effects (`situational`), composed with everything else. */
+  situation?: readonly Sourced[];
+  accepted?: readonly Sourced[];
+}): CheckAnswer {
+  const { source, jack, ability, skill } = input;
+  const level = skill === undefined ? "none" : source.skill_proficiencies?.[skill] ?? "none";
+  const proficient = level === "proficient" || level === "expertise";
+  const pb = source.proficiency_bonus;
+  const scores = input.overrideScores ?? source;
+  const base = abilityMod(scores[ability]) + (level === "expertise" ? pb * 2 : proficient ? pb : 0);
+  const answer = askD20(
+    d20Subject({
+      conditions: input.conditions === undefined ? [] : input.conditions,
+      features: jack.features,
+      proficiencyBonus: pb,
+      level: input.level,
+      abilityScores: { str: scores.str, dex: scores.dex, con: scores.con, int: scores.int, wis: scores.wis, cha: scores.cha },
+    }),
+    {
+      ruleset: jack.ruleset,
+      test: { roll: "check", ability, ...(skill === undefined ? {} : { skill }), proficient },
+      situation: [...pickedModes({ dm: input.dmMode, player: input.playerMode }), ...(input.situation === undefined ? [] : input.situation)],
+      ...(input.accepted === undefined ? {} : { accepted: input.accepted }),
+    },
+  );
+  return { ...answer, ability, ...(skill === undefined ? {} : { skill }), proficient, base, modifier: base + answer.bonus };
+}
+
+/** `checkAnswer` for a skill: the ability is the skill's own. Null for an unknown skill key. */
+export function skillCheckAnswer(
+  source: SkillCheckSource,
+  skillKey: keyof SkillProficiencies,
+  jack: JackOfAllTrades,
+  extra: { conditions?: readonly AppliedCondition[]; level?: number; overrideScores?: AbilityScores; dmMode?: RollMode; playerMode?: RollMode; situation?: readonly Sourced[]; accepted?: readonly Sourced[] } = {},
+): CheckAnswer | null {
+  const skill = SKILLS.find((s) => s.key === skillKey);
+  if (!skill) return null;
+  return checkAnswer({ source, jack, ability: skill.ability, skill: skillKey, ...extra });
+}
+
+/**
+ * Total bonus for a skill check as a printed sheet shows it: ability modifier, doubled proficiency for expertise, single
+ * for proficient, and what the character's FEATURES add to that check (Jack of All Trades on one without proficiency, a
+ * feature's own bonus on one with it); no passing condition, no die, no mode. `overrideScores` swaps in beast
+ * STR/DEX/CON etc. while keeping the member's proficiency bonus and proficiencies: the wildshape case. Returns 0 for an
  * unknown skill key.
  *
- * The one place a skill check is scored: the sheet, Hearth, the Hide action,
- * passive scores, the DM's forms and runner, and Awareness Rolls all read it.
+ * The one place a static skill number is scored: the sheet, Hearth, the Hide action, passive scores and the DM's forms and
+ * runner read it. A check that is rolled now asks `skillCheckAnswer`, which adds the conditions as well.
  */
 export function skillCheckBonus(
   source: SkillCheckSource,
@@ -76,15 +155,8 @@ export function skillCheckBonus(
   jack: JackOfAllTrades,
   overrideScores?: AbilityScores,
 ): number {
-  const skill = SKILLS.find((s) => s.key === skillKey);
-  if (!skill) return 0;
-  const score = (overrideScores ?? source)[skill.ability];
-  const mod = abilityMod(score);
-  const level = source.skill_proficiencies?.[skillKey] ?? "none";
-  const pb = source.proficiency_bonus;
-  if (level === "expertise") return mod + pb * 2;
-  if (level === "proficient") return mod + pb;
-  return mod + jackOfAllTradesBonus(jack, pb, skillKey);
+  const answer = skillCheckAnswer(source, skillKey, jack, { overrideScores });
+  return answer === null ? 0 : answer.modifier;
 }
 
 /**

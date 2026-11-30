@@ -49,4 +49,12 @@ describe("AwarenessRollButton", () => {
     const w = mount(AwarenessRollButton, { props: { member, jack: NO_JACK, roll } });
     expect(w.find("button").attributes("title")).toContain("d20 12 + 5");
   });
+
+  // Bug caught: the hover explaining a poisoned character's roll as a plain die, hiding why the lower die counts.
+  it("says in the hover that Poisoned makes the lower die count", () => {
+    const poisoned = { ...member, conditions: [{ name: "Poisoned" }] };
+    const w = mount(AwarenessRollButton, { props: { member: poisoned, jack: NO_JACK, roll } });
+    expect(w.text()).toContain("8");
+    expect(w.find("button").attributes("aria-label")).toContain("lower of 12 and 3 (disadvantage: Poisoned)");
+  });
 });

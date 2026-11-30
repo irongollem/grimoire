@@ -43,8 +43,9 @@ export type D20Test =
 
 /**
  * The d20 Test being rolled, which a resolver is asked about. Added: the sketch gives only the filter (`D20Test`);
- * this is the roll it is matched against. An initiative roll also counts as a Dex check, a concentration roll as a
- * Con save and a death save as a save.
+ * this is the roll it is matched against. An initiative roll also counts as an unproficient Dex check (never a check
+ * made with a skill), a concentration roll as a Con save and a death save as a save. A part left out is not stated:
+ * `matchesD20` does not match a filter on it, and `resolveD20` offers the effect instead (`D20Result.offers`).
  */
 export type D20Roll =
   | { roll: "attack"; delivery?: "melee" | "ranged"; with?: "weapon" | "spell" | "unarmed"; within_five_feet?: boolean }

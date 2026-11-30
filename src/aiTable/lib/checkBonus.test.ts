@@ -1,3 +1,4 @@
+import type { PassiveEffect } from "@/systems/dnd5e/engine/effects.types";
 import { describe, expect, it } from "vitest";
 import { checkBonus, type CheckBonusInput } from "./checkBonus";
 import type { RollAsk } from "./soloTypes";
@@ -12,6 +13,7 @@ function input(over: Partial<CheckBonusInput["member"]> = {}, rest: Partial<Chec
     member: { ...scores, proficiency_bonus: 3, skill_proficiencies: {}, saving_throw_proficiencies: [], conditions: [], ...over },
     scores,
     jack: NO_JACK,
+    level: 1,
     ruleset: "2014",
     itemSaveBonus: 0,
     ...rest,
@@ -65,13 +67,73 @@ describe("checkBonus", () => {
   });
 
   // SRD 5.1 "Conditions" (Poisoned): disadvantage on ability checks. Restrained: disadvantage on DEX saves only.
-  // Bug caught: a condition's disadvantage dropped, or applied to the wrong kind of roll.
-  it("forces disadvantage from a condition on the right roll only", () => {
-    expect(checkBonus(skill("perception"), input({ conditions: [cond("Poisoned")] })).forcedDisadvantage).toBe(true);
-    expect(checkBonus(save("wis"), input({ conditions: [cond("Poisoned")] })).forcedDisadvantage).toBe(false);
-    expect(checkBonus(save("dex"), input({ conditions: [cond("Restrained")] })).forcedDisadvantage).toBe(true);
-    expect(checkBonus(save("wis"), input({ conditions: [cond("Restrained")] })).forcedDisadvantage).toBe(false);
-    expect(checkBonus(plain("wis"), input()).forcedDisadvantage).toBe(false);
+  // Bug caught: a condition's disadvantage dropped, or applied to the wrong kind of roll, or left without its reason.
+  it("lists a condition's disadvantage as a source, with its reason, on the right roll only", () => {
+    const poisoned = checkBonus(skill("perception"), input({ conditions: [cond("Poisoned")] }));
+    expect(poisoned.modes).toEqual(["disadvantage"]);
+    expect(poisoned.reasons).toEqual(["Disadvantage: Poisoned"]);
+    expect(checkBonus(save("wis"), input({ conditions: [cond("Poisoned")] })).modes).toEqual([]);
+    expect(checkBonus(save("dex"), input({ conditions: [cond("Restrained")] })).modes).toEqual(["disadvantage"]);
+    expect(checkBonus(save("wis"), input({ conditions: [cond("Restrained")] })).modes).toEqual([]);
+    expect(checkBonus(plain("wis"), input())).toMatchObject({ modes: [], reasons: [], offers: [], dice: [], floor: null });
+  });
+
+  // #911 wave 4: a feature's advantage is a source like a condition's, and both stay undecided for the card.
+  // Bug caught: the feature's advantage ignored, or folded into a mode already decided so a later pick could not cancel it.
+  it("hands over a feature's advantage beside a condition's disadvantage, both undecided", () => {
+    const keen = { feature: { id: "keen", name: "Keen Mind" }, mechanics: { passive: [{ kind: "d20_mode", test: { roll: "check", skills: ["perception"] }, mode: "advantage" }] as PassiveEffect[] } };
+    const got = checkBonus(skill("perception"), input({ conditions: [cond("Poisoned")] }, { jack: { features: [keen], ruleset: "2014" } }));
+    expect([...got.modes].sort()).toEqual(["advantage", "disadvantage"]);
+    expect(got.reasons).toEqual(expect.arrayContaining(["Advantage: Keen Mind", "Disadvantage: Poisoned"]));
+  });
+
+  // Bug caught: Bless-like dice dropped from the card, or counted in the flat bonus.
+  it("lists a feature's bonus dice apart from the flat bonus, with the source named", () => {
+    const blessed = { feature: { id: "b", name: "Blessing" }, mechanics: { passive: [{ kind: "d20_bonus", test: { roll: "any" }, add: [], dice: "1d4" }] as PassiveEffect[] } };
+    const got = checkBonus(skill("perception"), input({}, { jack: { features: [blessed], ruleset: "2014" } }));
+    expect(got.dice).toEqual(["1d4"]);
+    expect(got.bonus).toBe(3);
+    expect(got.reasons).toContain("Blessing +1d4");
+  });
+
+  // Reliable Talent: the server totals max(kept, floor) + bonus, so the floor is handed over and named as a reason.
+  // Bug caught: the floor dropped on the way to the card, so a proficient rogue rolls a plain die.
+  it("hands over a floor and names its source", () => {
+    const reliable = { feature: { id: "r", name: "Reliable Talent" }, mechanics: { passive: [{ kind: "d20_floor", test: { roll: "check" }, min_die: 10 }] as PassiveEffect[] } };
+    const got = checkBonus(skill("perception"), input({}, { jack: { features: [reliable], ruleset: "2014" } }));
+    expect(got.floor).toBe(10);
+    expect(got.reasons).toEqual(["Reliable Talent (natural 10 at least)"]);
+    expect(got.bonus).toBe(3);
+  });
+
+  // #911: an effect that scales with level reads the character's level. Level 6 adds 6.
+  // Bug caught: the level not handed to the engine, so a level-scaled bonus adds nothing (the engine's neutral level 1).
+  it("scales an effect with the character's level", () => {
+    const grows = { feature: { id: "g", name: "Growing Lore" }, mechanics: { passive: [{ kind: "d20_bonus", test: { roll: "check" }, add: [{ kind: "level", of: "character" }] }] as PassiveEffect[] } };
+    const at = (level: number) => checkBonus(plain("wis"), input({}, { level, jack: { features: [grows], ruleset: "2014" } })).bonus;
+    expect(at(6)).toBe(3 + 6);
+    expect(at(2)).toBe(3 + 2);
+    // Bug caught: the level handed to the check but not to the save, so the same effect adds nothing there.
+    const guards = { feature: { id: "s", name: "Warded Mind" }, mechanics: { passive: [{ kind: "d20_bonus", test: { roll: "save" }, add: [{ kind: "level", of: "character" }] }] as PassiveEffect[] } };
+    expect(checkBonus(save("wis"), input({}, { level: 4, jack: { features: [guards], ruleset: "2014" } })).bonus).toBe(3 + 4);
+  });
+
+  // "Apply when known, offer otherwise": a save asked without what it resists offers the effect that waits on it.
+  // Bug caught: the effect applied unasked (advantage the situation never earned) or silently lost.
+  it("offers an effect that waits on a fact the table did not state, and applies nothing for it", () => {
+    const brave = { feature: { id: "brave", name: "Brave" }, mechanics: { passive: [{ kind: "d20_mode", test: { roll: "save", against: ["frightened"] }, mode: "advantage" }] as PassiveEffect[] } };
+    const got = checkBonus(save("wis"), input({}, { jack: { features: [brave], ruleset: "2014" } }));
+    expect(got.modes).toEqual([]);
+    expect(got.offers).toHaveLength(1);
+    expect(got.offers[0]).toMatchObject({ mode: "advantage" });
+    expect(got.offers[0].label).toContain("Brave");
+  });
+
+  // SRD 5.2 Bard + "Exhaustion": a 2024 bard at exhaustion 2 with PB 3 and WIS +3 on an unproficient skill is 3 + 1 - 4.
+  // Bug caught: Jack of All Trades or the Exhaustion penalty added a second time (once by the engine, once by the card).
+  it("counts Jack of All Trades and 2024 exhaustion once each", () => {
+    const got = checkBonus(skill("perception"), input({ conditions: [cond("Exhaustion", { level: 2 })] }, { jack: SKILL_CHECK, ruleset: "2024" }));
+    expect(got.bonus).toBe(0);
   });
 
   // SRD 5.2 "Exhaustion": every d20 Test is reduced by 2 x level. Level 2 is -4.

@@ -1,9 +1,12 @@
+import type { PassiveEffect } from "@/systems/dnd5e/engine/effects.types";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import type { PcAttackRow } from "@/types/pcAttack.types";
 import type { RunCombatant } from "@/types/encounter.types";
 import { useSoloAttack } from "./useSoloAttack";
+import type { D20Extras } from "@/rules/d20";
+import { effectiveMode, facesToRoll } from "@/aiTable/lib/tableRoll";
 
 const AC = 17;
 const HP = 43;
@@ -20,11 +23,11 @@ const sword = {
   damageType: "slashing", baseDice: "1d8", shape: null, description: "", ammoTag: null, weaponInvId: "inv",
 } as PcAttackRow;
 
-function setup() {
+function setup(extras: D20Extras | null = {}) {
   setActivePinia(createPinia());
   const store = useEncounterRunStore();
   store.combatants = [combatant("mira", { type: "player", name: "Mira", faction_id: "p", ac: "15", hp: 30 }), combatant("orc", { name: "Orc" })];
-  const attack = useSoloAttack({ attackerId: () => "mira", ruleset: () => "2024" });
+  const attack = useSoloAttack({ attackerId: () => "mira", ruleset: () => "2024", extras: () => extras });
   const orc = () => store.combatants.find((c) => c.instance_id === "orc");
   const mira = () => store.combatants.find((c) => c.instance_id === "mira");
   async function toHit(faces: number[], atTable = false, row: PcAttackRow = sword) {
@@ -268,11 +271,11 @@ describe("useSoloAttack: ranged attacks", () => {
     const t = archers({ guard: true });
     t.attack.aim(bow);
     t.attack.pickTarget("orc");
-    expect(t.attack.toHitDisadvantage.value).toBe("Disadvantage: a foe is within 5 feet of you");
+    expect(t.attack.toHitCard.value).toMatchObject({ modes: ["disadvantage"], reasons: ["Disadvantage: Ranged attack with an enemy within 5 ft"] });
     const far = archers({ farFeet: 200 });
     far.attack.aim(bow);
     far.attack.pickTarget("orc");
-    expect(far.attack.toHitDisadvantage.value).toBe("Disadvantage: long range");
+    expect(far.attack.toHitCard.value).toMatchObject({ modes: ["disadvantage"], reasons: ["Disadvantage: Long range"] });
   });
 
   it("never adds ranged disadvantage to a melee weapon", async () => {
@@ -281,5 +284,119 @@ describe("useSoloAttack: ranged attacks", () => {
     t.orc()!.position = { x: 1, y: 1 };
     await t.toHit([18, 3], false, sword);
     expect(t.attack.state.value.step).toBe("damage");
+  });
+});
+
+describe("useSoloAttack: the card and the engine decide from the same sources", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+  const bow = {
+    key: "bow", name: "Longbow", kind: "ranged", attackBonus: 5, damageDice: "1d8+3", damageFixed: null, modifier: 3,
+    damageType: "piercing", baseDice: "1d8", shape: null, description: "", ammoTag: null, weaponInvId: "inv", range: { normal: 150, long: 600 },
+  } as PcAttackRow;
+
+  function far() {
+    const t = setup();
+    t.mira()!.position = { x: 0, y: 0 };
+    t.orc()!.position = { x: 40, y: 0 };
+    return t;
+  }
+
+  // Bug caught: the card folding the player's advantage into long range's disadvantage and handing the engine the
+  // combined mode, which it then composed with long range again: a straight roll on the card, disadvantage in the engine.
+  // Chosen advantage plus long range is straight in both: one face on the card, and the engine keeps the first face.
+  it("makes chosen advantage plus long range one face and a straight roll in the engine too", async () => {
+    const t = far();
+    t.attack.aim(bow);
+    t.attack.pickTarget("orc");
+    const card = t.attack.toHitCard.value!;
+    expect(card.modes).toEqual(["disadvantage"]);
+    const mode = effectiveMode("advantage", card.modes);
+    expect(mode).toBe("normal");
+    expect(facesToRoll(mode)).toBe(1);
+    // The engine is handed the pick alone: advantage and long range cancel, so the first face (18, a hit) counts. Handed
+    // the combined mode it would have rolled disadvantage and kept the lower 3.
+    await t.attack.rollToHit({ faces: [18, 3], atTable: false, mode: "advantage" });
+    expect(t.attack.state.value.step).toBe("damage");
+  });
+
+  // Prone (PHB 2014 "Prone"): advantage against a Prone target within 5 feet. The foe's condition is a source the card names.
+  // Bug caught: the card not knowing the target's conditions, so it counts one face where the engine needs two.
+  it("lists a Prone target's advantage and cancels it against the player's disadvantage in both", async () => {
+    const t = setup();
+    t.orc()!.conditions = [{ name: "Prone" } as never];
+    t.attack.aim(sword);
+    t.attack.pickTarget("orc");
+    const card = t.attack.toHitCard.value!;
+    expect(card.modes).toEqual(["advantage"]);
+    expect(card.reasons[0]).toContain("Prone");
+    expect(effectiveMode("disadvantage", card.modes)).toBe("normal");
+    await t.attack.rollToHit({ faces: [18, 3], atTable: false, mode: "disadvantage" });
+    expect(t.attack.state.value.step).toBe("damage");
+  });
+
+  // Bug caught: an effect that scales with level adding nothing because the character's level never reached the attack.
+  it("scales an attacker's effect with its level, on the card and in the total", async () => {
+    const grows = { feature: { id: "g", name: "Battle Lore" }, mechanics: { passive: [{ kind: "d20_bonus", test: { roll: "attack" }, add: [{ kind: "level", of: "character" }] }] as PassiveEffect[] } };
+    const at = async (level: number) => {
+      const t = setup({ features: [grows], level });
+      t.attack.aim(sword);
+      t.attack.pickTarget("orc");
+      const bonus = t.attack.toHitCard.value!.bonus;
+      await t.attack.rollToHit({ faces: [8], atTable: false, mode: "normal" });
+      return { bonus, hit: t.attack.state.value.step === "damage" };
+    };
+    expect(await at(5)).toEqual({ bonus: 10, hit: true });
+    expect(await at(1)).toEqual({ bonus: 6, hit: false });
+  });
+
+  it("has no card until the character's features have loaded", () => {
+    const t = setup(null);
+    t.attack.aim(sword);
+    t.attack.pickTarget("orc");
+    expect(t.attack.toHitCard.value).toBeNull();
+  });
+
+  const spellAdvantage = { feature: { id: "ar", name: "Arcane Eye" }, mechanics: { passive: [{ kind: "d20_mode", test: { roll: "attack", with: "spell" }, mode: "advantage" }] as PassiveEffect[] } };
+  const spellBonus = { feature: { id: "sb", name: "Spell Focus" }, mechanics: { passive: [{ kind: "d20_bonus", test: { roll: "attack", with: "spell" }, add: [{ kind: "flat", value: 3 }] }] as PassiveEffect[] } };
+
+  // "Apply when known, offer otherwise": the attack does not say what it is made with, so a spell effect is offered.
+  // Bug caught: a ticked advantage offer that never reaches the engine, so the card rolls two dice and the engine keeps the first.
+  it("offers an advantage, takes two faces when it is ticked, and the engine keeps the higher; unticked it is one face", async () => {
+    const ticked = setup({ features: [spellAdvantage], level: 1 });
+    ticked.attack.aim(sword);
+    ticked.attack.pickTarget("orc");
+    const offer = ticked.attack.toHitCard.value!.offers[0];
+    expect(ticked.attack.toHitCard.value!.modes).toEqual([]);
+    expect(offer).toMatchObject({ mode: "advantage" });
+    expect(facesToRoll(effectiveMode("normal", []))).toBe(1);
+    expect(facesToRoll(effectiveMode("normal", ["advantage"]))).toBe(2);
+    await ticked.attack.rollToHit({ faces: [3, 18], atTable: false, mode: "normal", accepted: [offer.id] });
+    expect(ticked.attack.state.value.step).toBe("damage");
+
+    const plain = setup({ features: [spellAdvantage], level: 1 });
+    plain.attack.aim(sword);
+    plain.attack.pickTarget("orc");
+    await plain.attack.rollToHit({ faces: [3], atTable: false, mode: "normal" });
+    expect(plain.attack.state.value.step).toBe("idle");
+  });
+
+  // Bug caught: an accepted flat bonus added by the card as well as by the engine, so the line reads + 11 for a +8 attack.
+  it("applies a ticked flat bonus once, in the engine", async () => {
+    const t = setup({ features: [spellBonus], level: 1 });
+    t.attack.aim(sword);
+    t.attack.pickTarget("orc");
+    expect(t.attack.toHitCard.value!.bonus).toBe(5);
+    const offer = t.attack.toHitCard.value!.offers[0];
+    const lines = await t.attack.rollToHit({ faces: [8], atTable: false, mode: "normal", accepted: [offer.id] });
+    expect(lines[0]).toMatchObject({ detail: "d20 (8) + 8" });
+  });
+
+  // Bug caught: a tick for an offer that is not there any more applied anyway, or throwing.
+  it("drops a tick it cannot map back to an offer", async () => {
+    const t = setup({ features: [spellBonus], level: 1 });
+    t.attack.aim(sword);
+    t.attack.pickTarget("orc");
+    const lines = await t.attack.rollToHit({ faces: [8], atTable: false, mode: "normal", accepted: ["nothing:there"] });
+    expect(lines[0]).toMatchObject({ detail: "d20 (8) + 5" });
   });
 });

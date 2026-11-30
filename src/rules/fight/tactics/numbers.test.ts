@@ -7,6 +7,7 @@ import type { AttackStructure, StatBlockEntry } from "../../../types/statBlock.t
 import type { TurnOption, TurnOptionAttack, UsableAttack } from "../terrain/options/types.ts";
 import { castableNow } from "../spells/castNow.ts";
 import { fireball, fireBolt, mageBlock } from "../spells/spellTestKit.ts";
+import type { EngineFeature } from "../../../systems/dnd5e/engine/subject.types.ts";
 import { chanceOfNatural20, chanceToFail, chanceToHit, UNKNOWN_SAVE_FAIL_CHANCE, withNumbers, type NumbersContext } from "./numbers.ts";
 
 function creature(id: string, over: Partial<RunCombatant> = {}): RunCombatant {
@@ -52,7 +53,7 @@ function option(over: Partial<TurnOptionAttack> = {}, action = "Greatclub"): Tur
   };
 }
 
-function numbersOf(opt: TurnOption, over: { ac?: number | null; attacks?: UsableAttack[]; mover?: Partial<RunCombatant>; target?: Partial<RunCombatant>; ruleset?: RulesetKey } = {}) {
+function numbersOf(opt: TurnOption, over: { ac?: number | null; attacks?: UsableAttack[]; mover?: Partial<RunCombatant>; target?: Partial<RunCombatant>; ruleset?: RulesetKey; features?: EngineFeature[] } = {}) {
   const ac = over.ac === undefined ? 15 : over.ac;
   const ctx: NumbersContext = {
     attacks: over.attacks ?? [CLUB],
@@ -60,6 +61,7 @@ function numbersOf(opt: TurnOption, over: { ac?: number | null; attacks?: Usable
     moverId: "ogre",
     armorClassOf: () => ac,
     ruleset: over.ruleset ?? "2014",
+    ...(over.features === undefined ? {} : { creatureFor: (c: RunCombatant) => (c.instance_id === "ogre" ? { features: over.features } : {}) }),
   };
   const out = withNumbers([opt], ctx)[0];
   return { hit: out.attack?.hitChance ?? null, damage: out.attack?.expectedDamage ?? null, out };
@@ -241,14 +243,14 @@ describe("spell options (#1021)", () => {
     provokes: [], exposure: [], summary: "",
     spell: { name, castLevel, kind, targetIds, friendsCaught: [], spends: castLevel > 0, distanceFeet: 20, hitChance: null, expectedDamage: null },
   });
-  const run = (opt: TurnOption, over: { targets?: Record<string, Partial<RunCombatant>>; bonus?: number | null; ac?: number | null } = {}) => {
+  const run = (opt: TurnOption, over: { targets?: Record<string, Partial<RunCombatant>>; bonus?: number | null; ac?: number | null; ruleset?: "2014" | "2024" } = {}) => {
     const ids = Object.keys(over.targets === undefined ? { fresco: {} } : over.targets);
     const ctx: NumbersContext = {
       attacks: [],
       combatants: [mage, ...ids.map((id) => creature(id, over.targets === undefined ? {} : over.targets[id]))],
       moverId: "ogre",
       armorClassOf: () => (over.ac === undefined ? 15 : over.ac),
-      ruleset: "2014",
+      ruleset: over.ruleset === undefined ? "2014" : over.ruleset,
       spells: SPELLS,
       saveBonusOf: () => (over.bonus === undefined ? 0 : over.bonus),
     };
@@ -290,6 +292,15 @@ describe("spell options (#1021)", () => {
     const paralyzed = run(spellOption("Fireball", 3, "save", ["a"]), { targets: { a: { conditions: [{ name: "Paralyzed" }] } } });
     expect(paralyzed?.hitChance).toBe(1);
     expect(paralyzed?.expectedDamage).toBeCloseTo(28, 10);
+  });
+
+  // SRD 5.2 "Exhaustion": a D20 Test is reduced by 2 per level, a saving throw included. Level 2 is -4: DC 14 against -4 needs an 18,
+  // so 3 of 20 faces save and it fails 0.85. Bug caught: the penalty was added to the caster's attack roll but forgotten on the target's save.
+  it("weighs a 2024 target's Exhaustion on its save (0.65 to 0.85), and a 2014 one not at all", () => {
+    const tired: AppliedCondition = { name: "Exhaustion", level: 2 };
+    const opt = spellOption("Fireball", 3, "save", ["a"]);
+    expect(run(opt, { targets: { a: { conditions: [tired] } }, ruleset: "2024" })?.hitChance).toBeCloseTo(0.85, 10);
+    expect(run(opt, { targets: { a: { conditions: [tired] } }, ruleset: "2014" })?.hitChance).toBeCloseTo(0.65, 10);
   });
 
   // APP CONVENTION: a save bonus that cannot be read (a character the server did not load) is a coin flip: 0.5*28 + 0.5*14 = 21.
@@ -502,5 +513,30 @@ describe("boons in the estimates (#1021)", () => {
   it("fails if a fractional save bonus is not interpolated: DC 14 at +2 saves on 12 or more (9/20), at +3 on 11 or more (10/20); +2.5 is 9.5/20 saving, so it fails 0.525", () => {
     expect(chanceToFail(2, 14, "normal")).toBeCloseTo(0.55, 10);
     expect(chanceToFail(2.5, 14, "normal")).toBeCloseTo(0.525, 10);
+  });
+});
+
+describe("a floor on the natural roll (#911)", () => {
+  // The mover's feature floors its attack rolls at 10: +6 against AC 15 needs a 9, and faces 2 to 8 count as 10, which reaches 16: all but the 1.
+  // Bug caught: the answer's floor was computed but never reached the hit chance of an option.
+  it("an attacker's floor reaches an option's hit chance through creatureFor", () => {
+    const steady: EngineFeature[] = [{ feature: { id: "s", name: "Steady" }, mechanics: { passive: [{ kind: "d20_floor", test: { roll: "attack" }, min_die: 10 }] } }];
+    expect(numbersOf(option()).hit).toBeCloseTo(0.6, 10);
+    expect(numbersOf(option(), { features: steady }).hit).toBeCloseTo(0.95, 10);
+  });
+
+  // Floor 10 with +2 against AC 12: faces 2 to 9 count as 10, so 12 is reached on 2 to 19, and the 20 hits: 19 of 20. The 1 still misses.
+  // Bug caught: the floor was ignored in the chance, so a Reliable-Talent-like effect read as 0.5.
+  it("chanceToHit raises every face below the floor, and never the natural 1", () => {
+    expect(chanceToHit(2, 12, "normal")).toBeCloseTo(0.55, 10);
+    expect(chanceToHit(2, 12, "normal", 10)).toBeCloseTo(0.95, 10);
+    // A floor that cannot reach the AC changes nothing; one of 20 still leaves the 1 a miss.
+    expect(chanceToHit(0, 25, "normal", 10)).toBeCloseTo(0.05, 10);
+    expect(chanceToHit(30, 5, "normal", 20)).toBeCloseTo(0.95, 10);
+  });
+  // Floor 10 with +3 against DC 13: every face but those that land under 10 raised to 10 passes: 10 + 3 = 13 meets it, so all 20 save.
+  it("chanceToFail raises every face below the floor, a natural 1 included (saves have no natural 1)", () => {
+    expect(chanceToFail(3, 13, "normal")).toBeCloseTo(0.45, 10);
+    expect(chanceToFail(3, 13, "normal", 10)).toBe(0);
   });
 });

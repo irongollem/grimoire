@@ -349,6 +349,8 @@ import { useCampaignMessages } from "@/composables/campaign/useCampaignMessages"
 import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
 import { useSpellSlotWrite } from "@/composables/spells/useSpellSlotWrite";
 import { useConcentration } from "@/composables/party/useConcentration";
+import { useRollsAtTheRoll } from "@/composables/party/useRollsAtTheRoll";
+import { spellAttackArgs, spellAttackArgsWithoutCaster } from "@/composables/party/characterRolls";
 import { usePlayerUiStore } from "@/stores/ui/player";
 import { SCHOOL_BG } from "@/types/spell.types";
 import { parseExpression, parsedToCounts, scaleExpression } from "@/lib/dice/dice";
@@ -430,6 +432,8 @@ const thisMember = computed(() =>
     ? (partyList.value.find((m) => m.id === props.partyMemberId) ?? null)
     : null,
 );
+// A spell attack is judged by the caster's conditions and features (#911 wave 4); their grants are read when it is rolled.
+const withRolls = useRollsAtTheRoll();
 const playerUi = usePlayerUiStore();
 const toast = useToast();
 const { ruleset } = useRuleset();
@@ -473,16 +477,16 @@ async function rollSpellAttack(entry: CharacterSpellEntry, override: RollMode | 
   const atk = attackBonusFor(entry);
   if (atk === null) return;
   const innateAdvantage = innateActive.value && isSorcererSpell(entry);
-  const mode: RollMode = innateAdvantage
-    ? (override === "disadvantage" ? "normal" : "advantage")
-    : (override ?? "normal");
-  const modeTag = mode === "advantage" ? " (Adv)" : mode === "disadvantage" ? " (Dis)" : "";
-  await promptRoll({
-    counts: { 20: 1 },
-    modifier: atk,
-    label: `${entry.spell.name}: Spell Attack${modeTag}`,
-    mode,
-  });
+  // Innate Sorcery's advantage is a fact of this roll, one more source beside the character's own and the player's pick.
+  const caster = thisMember.value;
+  // A caster the party list does not hold has no conditions or features to judge: Innate Sorcery and the player's pick only.
+  if (!caster) {
+    await promptRoll({ counts: { 20: 1 }, label: `${entry.spell.name}: Spell Attack`, ...spellAttackArgsWithoutCaster(atk, override, innateAdvantage) });
+    return;
+  }
+  await withRolls(caster, (rolls) =>
+    promptRoll({ counts: { 20: 1 }, label: `${entry.spell.name}: Spell Attack`, ...spellAttackArgs(rolls, atk, override, innateAdvantage) }),
+  );
 }
 
 /** Announce a saving throw (DC + ability) to the table so others can roll against it. */

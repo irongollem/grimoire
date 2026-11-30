@@ -1,14 +1,13 @@
 import { safeLocalStorage } from "@/lib/safeLocalStorage";
 import { ref, readonly } from "vue";
 import { NORMAL_ROLL, type RollModeKey } from "@/lib/dice/diceRules";
-import { activeDiceRules } from "@/systems/registry";
 
 /**
  * The roll option (5e: advantage/disadvantage) a player picked on the sheet for their NEXT roll
  * it applies to. One
  * module-level value, so the control on the sheet and every roll button agree
- * without each call site passing it along: `usePromptedRoll` folds it into the
- * roll and puts it back to a normal roll, so a pick never lingers into a roll the
+ * without each call site passing it along: `usePromptedRoll` takes it for the
+ * roll and puts it back to a normal roll (or gives it back if the roll is cancelled), so a pick never lingers into a roll the
  * player did not mean it for.
  */
 const next = ref<RollModeKey>(NORMAL_ROLL);
@@ -21,14 +20,19 @@ export function setNextRollMode(mode: RollModeKey): void {
 }
 
 /**
- * Fold the pending pick into `base` (a condition-imposed or long-press option)
- * and reset it. The active system decides how two options combine (5e: opposing
- * sources cancel to normal).
+ * Hand over the pending pick and reset it. The pick is one more source for the
+ * roll to combine with the rest, undecided: the active system combines every
+ * source at once (5e: any advantage against any disadvantage is a straight roll).
  */
-export function takeNextRollMode(base: RollModeKey): RollModeKey {
+export function takePickedMode(): RollModeKey {
   const picked = next.value;
   next.value = NORMAL_ROLL;
-  return activeDiceRules().combine(base, picked);
+  return picked;
+}
+
+/** Give a pick back, for a roll that was cancelled and so never used it. */
+export function restorePickedMode(picked: RollModeKey): void {
+  next.value = picked;
 }
 
 const HINT_KEY = "grimoire_roll_mode_hint_seen";

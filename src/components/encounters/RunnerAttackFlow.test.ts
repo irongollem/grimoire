@@ -20,9 +20,12 @@ function creature(id: string, extra: Partial<RunCombatant> = {}): RunCombatant {
 const bow: AttackStructure = { delivery: "ranged", bonus: 4, range: { normal: 80, long: 320 }, hit: [{ dice: "1d6+2", type: "piercing" }] };
 const entry: StatBlockEntry = { name: "Shortbow", description: "", structured: { kind: "attack", source: "manual", attack: bow } };
 
-function mountFlow(attack: AttackStructure = bow, dmMode: "normal" | "advantage" = "normal") {
+// A feature whose advantage waits on the attack being a spell attack, which the fight does not state: it is offered, not applied.
+const spellSight = { feature: { id: "ss", name: "Spell Sight" }, classLevel: 1, mechanics: { passive: [{ kind: "d20_mode", test: { roll: "attack", with: "spell" }, mode: "advantage" }] } };
+
+function mountFlow(attack: AttackStructure = bow, dmMode: "normal" | "advantage" = "normal", features: unknown[] = []) {
   const store = useEncounterRunStore();
-  const resolution = { armorClassFor: () => 12, resolveAttack: vi.fn().mockResolvedValue(null) };
+  const resolution = { armorClassFor: () => 12, creatureFor: (c: RunCombatant) => (c.instance_id === "archer" ? { features } : {}), resolveAttack: vi.fn().mockResolvedValue(null) };
   const wrapper = mount(RunnerAttackFlow, {
     props: { attacker: store.combatants[0], entry: { ...entry, structured: { ...entry.structured, attack } }, attack, resolution: resolution as never, dmMode, silent: false },
     global: { stubs: { RunnerResolveTargets: true, RunnerAttackOutcome: true, RunnerSaveFlow: true, RunnerDamageAmounts: true, RunnerAppliedLine: true } },
@@ -46,14 +49,14 @@ describe("RunnerAttackFlow: the ranged-attack rules", () => {
     store.combatants.push(creature("guard", { faction_id: "players", position: { x: 1, y: 0 } }));
     const { wrapper } = mountFlow();
     expect(wrapper.get("[data-testid='attack-mode']").text()).toContain("Disadvantage");
-    expect(wrapper.get("[data-testid='attack-mode']").text()).toContain("enemy within 5 ft of the attacker");
+    expect(wrapper.get("[data-testid='attack-mode']").text()).toContain("Ranged attack with an enemy within 5 ft");
   });
 
   it("says before the roll that a target beyond the normal range gives disadvantage", () => {
     // PHB 2014 ch. 9 "Long Range": 80 ft normal, the target is 100 ft off. Bug caught: long range never shown.
     useEncounterRunStore().combatants[1].position = { x: 20, y: 0 };
     const { wrapper } = mountFlow();
-    expect(wrapper.get("[data-testid='attack-mode']").text()).toContain("long range");
+    expect(wrapper.get("[data-testid='attack-mode']").text()).toContain("Long range");
   });
 
   it("shows nothing inside the normal range with nobody beside the archer", () => {
@@ -84,5 +87,54 @@ describe("RunnerAttackFlow: the ranged-attack rules", () => {
     const claw: AttackStructure = { delivery: "melee", bonus: 4, reach: 5, hit: [{ dice: "1d6", type: "slashing" }] };
     const { wrapper } = mountFlow(claw);
     expect(wrapper.find("[data-testid='attack-mode']").exists()).toBe(false);
+  });
+});
+
+describe("RunnerAttackFlow: offers the DM may accept", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    useEncounterRunStore().combatants = [
+      creature("archer", { position: { x: 0, y: 0 }, initiative: 15 }),
+      creature("hero", { faction_id: "players", type: "player", position: { x: 4, y: 0 } }),
+      creature("mage", { faction_id: "players", type: "player", position: { x: 5, y: 0 } }),
+    ];
+  });
+
+  // Bug caught: an effect waiting on an unstated fact silently dropped, so the DM never learns it might apply.
+  it("lists an effect that waits on an unstated fact as a tick before the roll, and applies nothing yet", () => {
+    const { wrapper } = mountFlow(bow, "normal", [spellSight]);
+    expect(wrapper.get("[data-testid='attack-offers']").text()).toContain("Spell Sight");
+    expect(wrapper.find("[data-testid='attack-mode']").exists()).toBe(false);
+  });
+
+  // Bug caught: a ticked offer shown but never reaching the roll, or vanishing from the list the moment it is accepted.
+  it("joins the ticked offer to the pre-roll and to the roll itself, and keeps it listed", async () => {
+    const { wrapper, resolution } = mountFlow(bow, "normal", [spellSight]);
+    await wrapper.get("[data-testid='attack-offers'] input").setValue(true);
+    expect(wrapper.get("[data-testid='attack-mode']").text()).toContain("Advantage");
+    expect(wrapper.find("[data-testid='attack-offers']").exists()).toBe(true);
+    await wrapper.get("[data-testid='roll-attack']").trigger("click");
+    expect(resolution.resolveAttack.mock.calls[0][0].accepted).toHaveLength(1);
+  });
+
+  // Bug caught: a tick made for one target carrying over to the next.
+  it("clears the ticks when the target changes", async () => {
+    const { wrapper } = mountFlow(bow, "normal", [spellSight]);
+    await wrapper.get("[data-testid='attack-offers'] input").setValue(true);
+    await wrapper.findComponent({ name: "RunnerResolveTargets" }).vm.$emit("update:modelValue", ["mage"]);
+    expect(wrapper.find("[data-testid='attack-mode']").exists()).toBe(false);
+  });
+
+  it("offers nothing to a creature that holds no such feature", () => {
+    expect(mountFlow().wrapper.find("[data-testid='attack-offers']").exists()).toBe(false);
+  });
+
+  // Bug caught: the pre-roll read off the attacker as it was when the panel opened, so a condition added since never showed.
+  it("reads the attacker's conditions as the fight holds them now", async () => {
+    const { wrapper } = mountFlow();
+    expect(wrapper.find("[data-testid='attack-mode']").exists()).toBe(false);
+    useEncounterRunStore().applyCondition("archer", { name: "Poisoned" });
+    await wrapper.vm.$nextTick();
+    expect(wrapper.get("[data-testid='attack-mode']").text()).toContain("Poisoned");
   });
 });

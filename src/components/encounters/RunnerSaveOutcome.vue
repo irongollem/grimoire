@@ -35,6 +35,7 @@
           />
         </div>
       </div>
+      <p v-if="modeLine(r.mode, r.reasons)" class="save-hint" data-testid="save-mode">{{ modeLine(r.mode, r.reasons) }}</p>
       <p v-if="needsTotal(r)" class="save-hint">Player's total</p>
     </li>
   </ul>
@@ -45,6 +46,7 @@ import { reactive } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
+import { modeLine } from "@/composables/encounters/runnerD20";
 import type { SaveTargetResult } from "@/composables/encounters/useActionResolution";
 
 const CHOICES = [

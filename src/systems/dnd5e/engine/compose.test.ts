@@ -106,7 +106,13 @@ describe("matchesD20", () => {
     expect(matchesD20(jack, { roll: "check", ability: "str", proficient: false })).toBe(true);
     expect(matchesD20(jack, { roll: "check", ability: "str", proficient: true })).toBe(false);
     expect(matchesD20(jack, { roll: "check", ability: "str" })).toBe(false);
-    expect(matchesD20(jack, { roll: "initiative" })).toBe(false);
+  });
+
+  // Bug: a 2014 Bard's Jack of All Trades lost on an initiative roll asked of the engine, because initiative counted as a check
+  // with no stated proficiency; it is a Dexterity check made without proficiency (never one made with a skill).
+  it("an initiative roll is an unproficient Dex check: Jack of All Trades covers it, a skill-only one does not", () => {
+    expect(matchesD20({ roll: "check", unproficient_only: true }, { roll: "initiative" })).toBe(true);
+    expect(matchesD20({ roll: "check", skills: ["stealth"] }, { roll: "initiative" })).toBe(false);
   });
 
   // Bug: ignoring `skill_only` let a 2024 Bard's Jack of All Trades apply to a plain Strength check and to initiative.

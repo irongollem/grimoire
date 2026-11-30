@@ -1,20 +1,43 @@
 import { ref } from "vue";
 import { activeDiceRules } from "@/systems/registry";
 import { ALL_DICE } from "@/lib/dice/dice";
-import { NORMAL_ROLL, type RollModeKey } from "@/lib/dice/diceRules";
+import { NORMAL_ROLL, type RollModeKey, type RollOffer, type RolledFaces } from "@/lib/dice/diceRules";
+import { parseBonusDice } from "@/lib/dice/bonusDice";
+import { planRoll, type RollBasis, type RollPlan } from "@/lib/dice/rollPlan";
+import { reportHandledError } from "@/lib/observability/sentry";
 import { rollDiceWithRules } from "@/lib/dice/roller";
 import { playDiceRollSound } from "@/lib/dice/diceAudio";
 import type { DieSize, RollResult } from "@/lib/dice/dice";
 import { useDicePrefs } from "@/composables/dice/useDicePrefs";
 import { useCampaignMessages } from "@/composables/campaign/useCampaignMessages";
 import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
-import { takeNextRollMode } from "@/composables/dice/useNextRollMode";
+import { restorePickedMode, takePickedMode } from "@/composables/dice/useNextRollMode";
 
 export interface PromptedRollArgs {
   counts: Partial<Record<DieSize, number>>;
   modifier: number;
   label: string;
+  /** One source's roll option, for a caller with just the one. Counts with `modes`. */
   mode?: RollModeKey;
+  /**
+   * Every source's roll option, none of them decided (5e: one per advantage and
+   * disadvantage the character has). The system combines them once, together
+   * with the player's pick and any offer they tick, so pass them all here
+   * rather than folding them yourself.
+   */
+  modes?: readonly RollModeKey[];
+  /**
+   * Things the roll may take if the player says they apply. A roll with offers
+   * asks first, with a tick for each, even in digital mode. A silent roll too:
+   * silent is about the chat (a death save, a craft), not about who decides.
+   */
+  offers?: readonly RollOffer[];
+  /** Why the roll is as it is ("Disadvantage: Poisoned"): shown while a prompt is open. Never sent to chat or stored: a DM's reason could tell players something. */
+  reasons?: readonly string[];
+  /** Dice rolled beside the pool and added with their sign: "1d4", "-1d4". */
+  bonusDice?: readonly string[];
+  /** A natural d20 below this counts as this (5e Reliable Talent). */
+  floor?: number | null;
   recipientUserId?: string | null;
   senderName?: string;
   /** Skip posting to chat (e.g. internal mechanics rolls). Default false. */
@@ -23,15 +46,43 @@ export interface PromptedRollArgs {
   isDamage?: boolean;
 }
 
+/** What a prompt hands back: the offers ticked, and for a physical roll the faces typed in. */
+export interface PromptAnswer {
+  accepted: string[];
+  faces?: RolledFaces;
+  /** One face per die of the plan's bonus dice, in the plan's order. */
+  bonusFaces?: number[];
+}
+
 export interface PendingManualRoll {
   counts: Partial<Record<DieSize, number>>;
-  modifier: number;
   label: string;
-  mode: RollModeKey;
-  resolve: (result: RollResult | null) => void;
+  /** The roll before any offer is ticked. */
+  basis: RollBasis;
+  offers: readonly RollOffer[];
+  reasons: readonly string[];
+  /** Physical dice ask for faces; a digital roll with offers only asks for ticks. */
+  physical: boolean;
+  resolve: (answer: PromptAnswer | null) => void;
+  /** Gives the pick this roll took back, run when the prompt is cancelled (synchronously, so a roll that replaces it sees it). */
+  restorePick: () => void;
 }
 
 const pending = ref<PendingManualRoll | null>(null);
+
+/** The roll a prompt will make for the offers ticked so far. One function, so the faces the prompt asks for and the roll scored agree. */
+export function planPending(p: PendingManualRoll, accepted: readonly string[]): RollPlan {
+  return planRoll(activeDiceRules(), p.basis, p.offers, accepted);
+}
+
+/** The prompt's answer, or `null` for a cancel. */
+export function answerRollPrompt(answer: PromptAnswer | null): void {
+  const p = pending.value;
+  if (!p) return;
+  pending.value = null;
+  if (answer === null) p.restorePick();
+  p.resolve(answer);
+}
 
 export function usePromptedRoll() {
   const { diceMode } = useDicePrefs();
@@ -46,58 +97,88 @@ export function usePromptedRoll() {
     // and internal rolls never take it.
     const poolTakesOption = ALL_DICE.some((sides) => (args.counts[sides] ?? 0) > 0 && rules.optionAppliesTo(sides));
     const takesPick = poolTakesOption && !args.silent && !args.isDamage;
-    const base = args.mode ?? NORMAL_ROLL;
-    const mode = takesPick ? takeNextRollMode(base) : base;
-    const label = mode === base ? args.label : rules.tagLabel(args.label, mode, args.counts);
+    const picked = takesPick ? takePickedMode() : NORMAL_ROLL;
+    const sources: RollModeKey[] = [
+      ...(args.mode === undefined ? [] : [args.mode]),
+      ...(args.modes ?? []),
+      picked,
+    ];
+    const bonus = parseBonusDice(args.bonusDice ?? []);
+    const basis: RollBasis = {
+      modes: sources,
+      modifier: args.modifier + bonus.flat,
+      bonus: bonus.dice,
+      floor: args.floor ?? null,
+    };
+    for (const term of bonus.unreadable) reportHandledError(new Error(`Bonus dice term left out of a roll: "${term}"`), "promptRoll");
+    const offers = args.offers ?? [];
+    const reasons = args.reasons ?? [];
+    const physical = diceMode.value === "physical";
     let result: RollResult | null = null;
 
     const isHidden = !!args.recipientUserId;
+    let plan = planRoll(rules, basis, [], []);
+    let answer: PromptAnswer | null = { accepted: [] };
 
-    if (diceMode.value === "physical") {
-      const manual = await new Promise<RollResult | null>((resolve) => {
+    if (physical || offers.length > 0) {
+      // One prompt at a time: an open one is cancelled (so its roll resolves null and gives its pick back) before this replaces it.
+      answerRollPrompt(null);
+      answer = await new Promise<PromptAnswer | null>((resolve) => {
         pending.value = {
           counts: args.counts,
-          modifier: args.modifier,
-          label,
-          mode,
+          label: args.label,
+          basis,
+          offers,
+          reasons,
+          physical,
           resolve,
+          // The pick was for a roll that never happened; the next one may still use it.
+          restorePick: () => {
+            if (takesPick) restorePickedMode(picked);
+          },
         };
       });
-      result = manual;
+      if (answer === null) return null;
+      plan = planRoll(rules, basis, offers, answer.accepted);
+      for (const term of plan.unreadable) reportHandledError(new Error(`Offer dice term left out of a roll: "${term}"`), "promptRoll");
+    }
+    // Only a roll with an option in play is re-tagged, so a caller's own label stays untouched otherwise.
+    const label = plan.mode !== NORMAL_ROLL || sources.some((m) => m !== NORMAL_ROLL) ? rules.tagLabel(args.label, plan.mode, args.counts) : args.label;
+
+    if (physical) {
+      if (!answer.faces) throw new Error("A physical roll was answered without faces");
+      // A physical roll is scored by the same rules as a digital one.
+      result = {
+        ...rules.score(args.counts, plan.modifier, plan.mode, answer.faces, {
+          bonus: plan.bonus,
+          bonusFaces: answer.bonusFaces,
+          floor: plan.floor,
+        }),
+        manual: true,
+      };
       // Play sound manually for physical rolls — suppress fumble on hidden rolls
-      if (result) playDiceRollSound(result.isCrit, isHidden ? false : result.isFumble);
+      playDiceRollSound(result.isCrit, isHidden ? false : result.isFumble);
     } else {
       // Mute automatic sound so we can control fumble suppression
-      result = rollDiceWithRules(rules, args.counts, args.modifier, mode, { mute: true });
-      if (result) playDiceRollSound(result.isCrit, isHidden ? false : result.isFumble);
+      result = rollDiceWithRules(rules, args.counts, plan.modifier, plan.mode, {
+        mute: true,
+        bonus: plan.bonus,
+        floor: plan.floor,
+      });
+      playDiceRollSound(result.isCrit, isHidden ? false : result.isFumble);
     }
 
-    if (result) {
-      if (label) result.label = label;
-      if (args.isDamage) result.isDamage = true;
-      if (!args.silent) {
-        // The roll happened whether or not the table hears of it, so a failed
-        // post toasts and the caller still gets its result.
-        await sendRoll(result, args.recipientUserId ?? null, args.senderName).catch((e) =>
-          reportChatFailure(e, "post the roll to the chat"),
-        );
-      }
+    if (label) result.label = label;
+    if (args.isDamage) result.isDamage = true;
+    if (!args.silent) {
+      // The roll happened whether or not the table hears of it, so a failed
+      // post toasts and the caller still gets its result.
+      await sendRoll(result, args.recipientUserId ?? null, args.senderName).catch((e) =>
+        reportChatFailure(e, "post the roll to the chat"),
+      );
     }
     return result;
   }
 
-  function _resolveManual(values: Record<DieSize, number[]> | null): void {
-    const p = pending.value;
-    if (!p) return;
-    pending.value = null;
-    if (values === null) {
-      p.resolve(null);
-      return;
-    }
-    // A physical roll is scored by the same rules as a digital one.
-    const result: RollResult = { ...activeDiceRules().score(p.counts, p.modifier, p.mode, values), manual: true };
-    p.resolve(result);
-  }
-
-  return { promptRoll, pending, _resolveManual };
+  return { promptRoll, pending, answerRollPrompt };
 }

@@ -21,6 +21,8 @@ const h = await vi.hoisted(async () => {
     isLive: vueRef(false),
     loaded: vueRef(true),
     site: vueRef<{ id: string; name: string } | null>(null),
+    promptRoll: vi.fn(),
+    extras: { value: {} as Record<string, unknown> },
   };
 });
 vi.mock("@/composables/useBreakpoint", async (importOriginal) => ({
@@ -57,7 +59,9 @@ vi.mock("@/composables/encounters/useFightCommands", () => ({
   useFightCommands: () => ({ lifecycle: h.lifecycle, takeTurn: vi.fn(), requestPartySync: vi.fn(), releaseFight: h.releaseFight }),
 }));
 vi.mock("@/composables/encounters/useDiscoveredMonsters", () => ({ useAutoDiscoverMonsters: () => ({ mutateAsync: vi.fn() }) }));
-vi.mock("@/composables/dice/usePromptedRoll", () => ({ usePromptedRoll: () => ({ promptRoll: vi.fn() }) }));
+vi.mock("@/composables/dice/usePromptedRoll", () => ({ usePromptedRoll: () => ({ promptRoll: h.promptRoll }) }));
+// The campaign's grants are queries; the runner asks them through this, and a test says what a character brings.
+vi.mock("@/composables/encounters/useCombatantExtras", () => ({ useCombatantExtras: () => ({ extrasFor: async () => h.extras.value }) }));
 vi.mock("@/composables/rules/useOptionalRules", () => ({
   useOptionalRules: () => ({ data: ref(undefined) }),
   isRuleEffectivelyEnabled: () => false,
@@ -412,5 +416,17 @@ describe("EncounterRunner", () => {
       const next = w.findAll("button").find((b) => b.text().includes("Next turn"))!;
       expect(next.attributes("disabled")).toBeDefined();
     });
+  });
+
+  // Bug caught: the runner's initiative roll judging a character by its conditions alone, so a feature's advantage never reached it.
+  it("rolls a character's initiative with the features it brings", async () => {
+    const store = useEncounterRunStore();
+    store.combatants = [{ ...combatant("p"), type: "player", party_member_id: "pm-1", initiative: null }];
+    h.promptRoll.mockResolvedValue({ total: 14 });
+    h.extras.value = { features: [{ feature: { id: "fi", name: "Feral Instinct" }, classLevel: 7, mechanics: { passive: [{ kind: "d20_mode", test: { roll: "initiative" }, mode: "advantage" }] } }] };
+    mountRunner();
+    await store.rollInitiative("p");
+    expect(h.promptRoll).toHaveBeenCalledWith(expect.objectContaining({ modes: ["advantage"], silent: true }));
+    expect(store.combatants[0].initiative).toBe(14);
   });
 });

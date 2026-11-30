@@ -133,7 +133,7 @@
           </div>
         </div>
         <PlayerHpControls :member="member" :wildshape="wildshape" />
-        <span v-if="exhaustionD20Penalty !== 0" class="text-label text-ink-caution px-1.5 py-0.5 rounded bg-tone-caution/10 border border-tone-caution/20" title="Exhaustion penalty on every d20 Test (attack rolls, ability checks, saving throws)">{{ exhaustionD20Penalty }} d20</span>
+        <span v-if="d20Bonus.bonus !== 0" class="text-label text-ink-caution px-1.5 py-0.5 rounded bg-tone-caution/10 border border-tone-caution/20" :title="d20Bonus.title">{{ signedNum(d20Bonus.bonus) }} d20</span>
         <AppButton
           v-if="member.concentration"
           variant="tinted"
@@ -267,10 +267,11 @@ import {
   getConditionDescription,
   getExhaustionLevel,
   setExhaustionLevel,
-  getExhaustionD20Penalty,
   hasCondition as hasConditionRecord,
   withCondition,
 } from "@/rules/conditions";
+import { rollHint, type CharacterRolls } from "@/composables/party/characterRolls";
+import { signedNum } from "@/rules/weaponAttack";
 import type { PartyMember } from "@/types/party.types";
 import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
 import { xpForNextLevel, xpForLevel } from "@/types/party.types";
@@ -298,6 +299,8 @@ const props = defineProps<{
   /** The beast's speed string while wild-shaped; its walking speed replaces the character's. */
   beastSpeed?: string | null;
   hidePlayerActions?: boolean;
+  /** The character's d20 answers: what conditions and features add to every roll is read from them. */
+  rolls: CharacterRolls;
 }>();
 const { lowArt } = useLowArt();
 const { jack } = useJackOfAllTrades(() => props.member);
@@ -491,7 +494,12 @@ const hpBarColor = computed(() => {
 });
 
 const { ruleset } = useTableRuleset();
-const exhaustionD20Penalty = computed(() => getExhaustionD20Penalty(props.member.conditions, ruleset.value));
+// What the character's conditions and features add to a d20 (the 2024 Exhaustion penalty, a feature's bonus), asked of
+// the engine as an attack roll: the number is the same on every kind of roll the Exhaustion rule covers.
+const d20Bonus = computed(() => {
+  const answer = props.rolls.attack();
+  return { bonus: answer.bonus, title: rollHint(answer).title };
+});
 
 async function clearTempHp() {
   await updateMember({ id: props.member.id, update: { temp_hp: 0 } });

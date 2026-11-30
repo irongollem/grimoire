@@ -1,15 +1,16 @@
 /** A creature spends its Action on an ability check to end a condition a spell holds it in (#1021). See `context.ts` for how a resolution is driven. */
 import type { RollResult } from "../../../lib/dice/dice.ts";
-import type { RollMode } from "../../../systems/dnd5e/dice/rollMode.ts";
+import { askD20 } from "../../../systems/dnd5e/engine/resolve.ts";
 import type { AppliedCondition } from "../../../types/condition.types.ts";
 import type { RunCombatant } from "../../../types/encounter.types.ts";
 import type { MonsterStatBlock } from "../../../types/monster.types.ts";
 import type { BreakFreeSkill, SaveAbility } from "../../../types/statBlock.types.ts";
 import { abilityMod } from "../../abilityScore.ts";
-import { getExhaustionD20Penalty, hasCheckDisadvantage } from "../../conditions.ts";
 import { listedSkillBonus } from "../../skillCheck.ts";
 import type { ResolvedAction } from "../fightState.ts";
-import { ActionRefused, keptD20, rollD20, tracked, type ResolutionCommand, type ResolutionContext, type RollOptions } from "./context.ts";
+import { d20Subject, flooredDie } from "../../d20.ts";
+import { rollBoons } from "./boonRolls.ts";
+import { ActionRefused, d20CreatureOf, keptD20, rollD20, tracked, type ResolutionCommand, type ResolutionContext, type RollOptions } from "./context.ts";
 
 /** The ability a skill the spell names is rolled with: the book's own pairing (Athletics is Strength, Acrobatics Dexterity). */
 const BREAK_FREE_SKILL_ABILITY: Record<BreakFreeSkill, SaveAbility> = { athletics: "str", acrobatics: "dex" };
@@ -43,9 +44,11 @@ export interface BreakFreeResolved {
  * itself."). `bonus` is the whole modifier of the check, worked out by the caller from what it can read of the creature;
  * the DC is the one the condition carries. Spending the Action is the caller's: this rolls, compares and frees.
  *
- * Roll mode: the rules' own disadvantage on ability checks (`hasCheckDisadvantage`: Poisoned, Frightened, and 2014
- * Exhaustion) and the 2024 Exhaustion penalty, as any other ability check. Restrained gives none on a Strength check.
- * A meets-or-beats comparison, and no natural 20 or 1 rule: ability checks have none.
+ * Roll mode and bonus: the engine's answer for an ability check (disadvantage from Poisoned, Frightened and 2014
+ * Exhaustion, the 2024 Exhaustion penalty, a feature's advantage or bonus, a dice bonus rolled after the d20), as any other
+ * ability check. Restrained gives none on a Strength check. Whether the creature is proficient in the named skill is not
+ * known here, so an effect that waits on it (Jack of All Trades) is offered, not applied. A meets-or-beats comparison, and
+ * no natural 20 or 1 rule: ability checks have none.
  */
 export async function resolveBreakFreeOn(
   base: ResolutionContext,
@@ -55,12 +58,16 @@ export async function resolveBreakFreeOn(
   const target = ctx.live(input.target);
   const free = input.condition.breakFree;
   if (!free) throw new ActionRefused(`${input.condition.name} on ${target.name} cannot be broken free of with a check.`);
-  const mode: RollMode = hasCheckDisadvantage(target.conditions, ctx.ruleset) ? "disadvantage" : "normal";
-  const penalty = getExhaustionD20Penalty(target.conditions, ctx.ruleset);
-  const roll = await rollD20(ctx, `${input.condition.name}: break free, ${input.ability.toUpperCase()} check (DC ${free.dc})`, input.bonus + penalty, mode, target, input);
+  const d20 = askD20(d20Subject(d20CreatureOf(ctx, target)), {
+    ruleset: ctx.ruleset,
+    test: { roll: "check", ability: input.ability, ...(free.skill === undefined ? {} : { skill: free.skill }) },
+  });
+  const d20Bonus = d20.bonus;
+  const roll = await rollD20(ctx, `${input.condition.name}: break free, ${input.ability.toUpperCase()} check (DC ${free.dc})`, input.bonus + d20Bonus, d20, target, input);
   if (!roll) throw new ActionRefused(`${target.name}'s check to break free of ${input.condition.name} was not rolled.`);
   const natural = keptD20(roll);
-  const total = natural + input.bonus + penalty;
+  const added = await rollBoons(ctx, target, "check", input, d20);
+  const total = flooredDie(natural, d20.floor) + input.bonus + d20Bonus + added.total;
   const success = total >= free.dc;
   if (success) ctx.apply({ type: "remove_condition", instanceId: target.instance_id, name: input.condition.name });
   return {

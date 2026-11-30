@@ -272,7 +272,8 @@ import { useCampaignStore } from "@/stores/campaign";
 import { useAppUiStore } from "@/stores/ui/app";
 import { useAutoDiscoverMonsters } from "@/composables/encounters/useDiscoveredMonsters";
 import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
-import { initiativeRoll } from "@/rules/initiative";
+import { initiativePromptArgs } from "@/composables/encounters/initiativePrompt";
+import { useCombatantExtras } from "@/composables/encounters/useCombatantExtras";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
 import { useOptionalRules, isRuleEffectivelyEnabled } from "@/composables/rules/useOptionalRules";
 import { useTurnTimerConfig } from "@/composables/encounters/useTurnTimerConfig";
@@ -430,12 +431,11 @@ const { promptRoll } = usePromptedRoll();
 const { ruleset } = useTableRuleset();
 watch(ruleset, (r) => store.setRuleset(r), { immediate: true });
 
+const { extrasFor } = useCombatantExtras(() => partyMembers.value);
 store.setInitiativeRoller(async (combatant) => {
-  const { modifier, disadvantage } = initiativeRoll(combatant, ruleset.value);
   const result = await promptRoll({
     counts: { 20: 1 },
-    modifier,
-    mode: disadvantage ? "disadvantage" : "normal",
+    ...initiativePromptArgs(combatant, ruleset.value, await extrasFor(combatant)),
     label: `Initiative · ${combatant.name}`,
     senderName: combatant.name,
     silent: true,

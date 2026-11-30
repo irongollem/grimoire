@@ -1,6 +1,6 @@
 <template>
   <div class="space-y-3">
-    <PlayerRollModeControl :conditions="member.conditions" :shown="ROLL_TARGETS" />
+    <PlayerRollModeControl :creature="rolls.creature()" :shown="ROLL_TARGETS" />
 
     <!-- ── Hide action / hidden state ────────────────────────────────────────── -->
     <!-- Take the Hide action (rolls Dexterity (Stealth) + marks the Hidden
@@ -34,15 +34,15 @@
         size="md"
         class="shrink-0"
         :disabled="hiding"
-        tooltip="Take the Hide action"
+        :tooltip="hideShown.title ?? 'Take the Hide action'"
         v-roll-mode="(mode: RollMode | null) => takeHideAction(mode)"
       >
         <IconHide class="h-3.5 w-3.5 text-muted-foreground" />
         <span class="text-label-lg text-foreground">Hide</span>
-        <span class="text-label-lg " :class="stealthBonus >= 0 ? 'text-elven-green' : 'text-destructive'">
-          {{ signedNum(stealthBonus) }}
+        <span class="text-label-lg " :class="hideShown.total >= 0 ? 'text-elven-green' : 'text-destructive'">
+          {{ signedNum(hideShown.total) }}
         </span>
-        <span v-if="checkBadgeLabel" class="text-label text-ink-caution">{{ checkBadgeLabel }}</span>
+        <span v-if="hideShown.badge" class="text-label text-ink-caution">{{ hideShown.badge }}</span>
       </AppButton>
       <AppButton
         v-else
@@ -80,14 +80,15 @@
                     fill="muted"
                     size="md"
                     class="shrink-0"
+                    :tooltip="action.shown.title"
                     v-roll-mode="(mode: RollMode | null) => rollEntryAttack(action, mode)"
                   >
                     <IconSword class="h-3 w-3 text-muted-foreground" />
                     <span class="text-label-lg text-foreground">Attack</span>
-                    <span class="text-label-lg " :class="action.attackBonus >= 0 ? 'text-elven-green' : 'text-destructive'">
-                      {{ signedNum(action.attackBonus) }}
+                    <span class="text-label-lg " :class="action.shown.total >= 0 ? 'text-elven-green' : 'text-destructive'">
+                      {{ signedNum(action.shown.total) }}
                     </span>
-                    <span v-if="attackBadgeLabel" class="text-label text-ink-caution">{{ attackBadgeLabel }}</span>
+                    <span v-if="action.shown.badge" class="text-label text-ink-caution">{{ action.shown.badge }}</span>
                   </AppButton>
                   <AppButton
                     v-if="beastDamage(action.structured)"
@@ -136,7 +137,7 @@
       <PlayerLoadout :member-id="member.id" />
 
       <!-- Feature actions: Rage, Cunning Action, Second Wind… (#976) -->
-      <FeatureActionsCard :member="member" :features="features" @roll="emit('roll', $event)" />
+      <FeatureActionsCard :member="member" :features="features" :rolls="rolls" @roll="emit('roll', $event)" />
 
       <!-- Equipped weapon list -->
       <div v-if="equippedWeapons.length" class="rounded-lg border border-border bg-card overflow-hidden divide-y divide-border">
@@ -167,15 +168,15 @@
               size="md"
               class="group disabled:hover:border-border disabled:hover:bg-transparent"
               :disabled="weaponAmmoById[inv.id]?.needsAmmo && !weaponAmmoById[inv.id]?.hasAmmo"
-              :tooltip="weaponAmmoById[inv.id]?.needsAmmo && !weaponAmmoById[inv.id]?.hasAmmo ? 'No ammunition available' : undefined"
+              :tooltip="weaponAmmoById[inv.id]?.needsAmmo && !weaponAmmoById[inv.id]?.hasAmmo ? 'No ammunition available' : weaponShown[inv.id]?.title"
               v-roll-mode="(mode: RollMode | null) => rollWeaponAttack(inv, item, mode)"
             >
               <IconSword class="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary transition-colors" />
               <span class="text-label-lg text-foreground">Attack</span>
-              <span class="text-label-lg " :class="weaponAttackMod(item) >= 0 ? 'text-elven-green' : 'text-destructive'">
-                {{ signedNum(weaponAttackMod(item)) }}
+              <span class="text-label-lg " :class="weaponShown[inv.id].total >= 0 ? 'text-elven-green' : 'text-destructive'">
+                {{ signedNum(weaponShown[inv.id].total) }}
               </span>
-              <span v-if="attackBadgeLabel" class="text-label text-ink-caution">{{ attackBadgeLabel }}</span>
+              <span v-if="weaponShown[inv.id].badge" class="text-label text-ink-caution">{{ weaponShown[inv.id].badge }}</span>
             </AppButton>
             <AppButton
               v-if="weaponIsThrowable(inv, item)"
@@ -188,9 +189,10 @@
             >
               <IconSend class="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary transition-colors" />
               <span class="text-label-lg text-foreground">Throw</span>
-              <span class="text-label-lg " :class="weaponAttackMod(item) >= 0 ? 'text-elven-green' : 'text-destructive'">
-                {{ signedNum(weaponAttackMod(item)) }}
+              <span class="text-label-lg " :class="throwShown[inv.id].total >= 0 ? 'text-elven-green' : 'text-destructive'">
+                {{ signedNum(throwShown[inv.id].total) }}
               </span>
+              <span v-if="throwShown[inv.id].badge" class="text-label text-ink-caution">{{ throwShown[inv.id].badge }}</span>
               <span class="text-label-lg text-muted-foreground">× {{ inv.quantity }}</span>
             </AppButton>
             <AppButton
@@ -233,8 +235,7 @@
       <!-- Custom attacks — player-defined attacks not derived from equipment (#568) -->
       <PlayerCustomAttacks
         :member="member"
-        :attack-disadvantage="attackDisadvantage"
-        :attack-penalty="attackPenalty"
+        :rolls="rolls"
         @roll="emit('roll', $event)"
         @attacked="clearHidden"
       />
@@ -252,14 +253,15 @@
               fill="muted"
               size="md"
               class="group"
+              :tooltip="unarmedShown.title"
               v-roll-mode="(mode: RollMode | null) => rollUnarmedAttack(mode)"
             >
               <IconSword class="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary transition-colors" />
               <span class="text-label-lg text-foreground">Attack</span>
-              <span class="text-label-lg " :class="unarmedAttackMod >= 0 ? 'text-elven-green' : 'text-destructive'">
-                {{ signedNum(unarmedAttackMod) }}
+              <span class="text-label-lg " :class="unarmedShown.total >= 0 ? 'text-elven-green' : 'text-destructive'">
+                {{ signedNum(unarmedShown.total) }}
               </span>
-              <span v-if="attackBadgeLabel" class="text-label text-ink-caution">{{ attackBadgeLabel }}</span>
+              <span v-if="unarmedShown.badge" class="text-label text-ink-caution">{{ unarmedShown.badge }}</span>
             </AppButton>
             <AppButton
               variant="subtle"
@@ -298,14 +300,15 @@
               fill="muted"
               size="md"
               class="group"
+              :tooltip="improvisedShown.title"
               v-roll-mode="(mode: RollMode | null) => rollImprovisedAttack(mode)"
             >
               <IconSword class="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary transition-colors" />
               <span class="text-label-lg text-foreground">Attack</span>
-              <span class="text-label-lg " :class="improvisedAttackMod >= 0 ? 'text-elven-green' : 'text-destructive'">
-                {{ signedNum(improvisedAttackMod) }}
+              <span class="text-label-lg " :class="improvisedShown.total >= 0 ? 'text-elven-green' : 'text-destructive'">
+                {{ signedNum(improvisedShown.total) }}
               </span>
-              <span v-if="attackBadgeLabel" class="text-label text-ink-caution">{{ attackBadgeLabel }}</span>
+              <span v-if="improvisedShown.badge" class="text-label text-ink-caution">{{ improvisedShown.badge }}</span>
             </AppButton>
             <AppButton
               variant="subtle"
@@ -333,7 +336,6 @@ import { IconHide, IconLightning, IconReveal, IconSend, IconSword } from '@/lib/
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { rollParsed } from "@/lib/dice/roller";
 import { parsedToCounts } from "@/lib/dice/dice";
-import { combineModes } from "@/systems/dnd5e/dice/rollMode";
 import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
 import type { ParsedExpression } from "@/lib/dice/dice";
 import { usePartyInventory } from "@/composables/items/usePartyInventory";
@@ -349,8 +351,7 @@ import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
 import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
 import { useRuleset } from "@/composables/rules/useRuleset";
 import { useUpdatePartyMember } from "@/composables/party/useParty";
-import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
-import { skillCheckBonus } from "@/rules/skillCheck";
+import { IMPROVISED_ATTACK, rollHint, THROWN_ATTACK, UNARMED_ATTACK, weaponAttackFacts, type AttackFacts, type CharacterRolls } from "@/composables/party/characterRolls";
 import { WEAPON_MASTERY_DEFINITIONS } from "@/data/weaponMastery";
 import PlayerRollModeControl from "@/components/player/PlayerRollModeControl.vue";
 import { hideOutcome, HIDE_DC_2024 } from "@/rules/hide";
@@ -386,13 +387,8 @@ import {
 
 const props = defineProps<{
   member: PartyMember;
-  attackDisadvantage: boolean;
-  /** 2024-only flat Exhaustion penalty to every attack roll (0 under 2014 — see `attackDisadvantage`). */
-  attackPenalty: number;
-  /** Disadvantage on ability checks (used by the Hide action's Stealth roll). */
-  checkDisadvantage: boolean;
-  /** 2024-only flat Exhaustion penalty to every ability check (0 under 2014). */
-  checkPenalty: number;
+  /** The character's d20 answers: attacks and the Hide action's Stealth check ask it, conditions and features included. */
+  rolls: CharacterRolls;
   wildshapeMonster?: PlayerVisibleMonster;
 }>();
 const emit = defineEmits<{ roll: [result: { label: string; dice: number; modifier: number; total: number }] }>();
@@ -412,22 +408,24 @@ const toast = useToast();
 /** What this tab rolls, so the roll mode control names only the conditions that matter here. */
 const ROLL_TARGETS = ["attack rolls", "ability checks"] as const satisfies readonly DisadvantageTarget[];
 
-// Badge next to each Attack button: "Dis" under 2014 exhaustion/conditions,
-// or the flat numeric penalty under 2024 exhaustion (never both at once —
-// see `hasAttackDisadvantage` / `getExhaustionD20Penalty` in `@/rules/conditions`).
-const attackBadgeLabel = computed(() => {
-  if (props.attackDisadvantage) return "Dis";
-  if (props.attackPenalty !== 0) return String(props.attackPenalty);
-  return null;
-});
+function weaponFacts(item: Item | null): AttackFacts {
+  return weaponAttackFacts(item !== null && isRangedWeaponItem(item));
+}
+/** One attack button: the number it rolls (the sheet's modifier plus what the engine adds), "Adv" or "Dis", and why. */
+function attackShown(modifier: number, facts: AttackFacts) {
+  const answer = props.rolls.attack(facts);
+  return { total: modifier + answer.bonus, ...rollHint(answer) };
+}
 
 // ── Hide action ───────────────────────────────────────────────────────────────
-// The Hide action rolls Dexterity (Stealth) — an ability *check*, so it uses the
-// check-disadvantage/penalty props, not the attack ones. On a completed roll the
+// The Hide action rolls Dexterity (Stealth) — an ability *check*, so it asks the
+// engine for a check, not an attack. On a completed roll the
 // character is marked with the "Hidden" condition (a shared, DM-visible chip);
 // making any attack clears it again (see rollAttackWith).
-const { jack, settledJack } = useJackOfAllTrades(() => props.member);
-const stealthBonus = computed(() => skillCheckBonus(props.member, "stealth", jack.value));
+const hideShown = computed(() => {
+  const answer = props.rolls.check("dex", "stealth");
+  return { total: answer.modifier, ...rollHint(answer) };
+});
 const isHidden = computed(() => hasCondition(props.member.conditions, "Hidden"));
 const hiding = ref(false);
 const characterRuleset = computed(() => props.member.ruleset);
@@ -445,13 +443,6 @@ const hideInstruction = computed(() =>
     : "Roll Dexterity (Stealth). Your DM compares it with what others notice.",
 );
 
-// Same "Dis" / numeric-penalty badge as attacks, but for the Stealth check.
-const checkBadgeLabel = computed(() => {
-  if (props.checkDisadvantage) return "Dis";
-  if (props.checkPenalty !== 0) return String(props.checkPenalty);
-  return null;
-});
-
 async function markHidden(stealth: number) {
   const conditions = props.member.conditions;
   // withCondition replaces by name, so a second successful Hide swaps in the new total.
@@ -468,20 +459,15 @@ async function takeHideAction(override: RollMode | null = null) {
   if (hiding.value) return;
   hiding.value = true;
   try {
-    // Player-picked mode merged with condition-imposed disadvantage — opposing
-    // sources cancel to normal (5e RAW), matching the Skills tab.
-    const mode: RollMode = combineModes(
-      override ?? "normal",
-      props.checkDisadvantage ? "disadvantage" : "normal",
-    );
-    // The class rows decide Jack of All Trades; the roll waits for them rather than score short.
-    await settledJack();
-    const modifier = stealthBonus.value + props.checkPenalty;
-    const label = "Hide · Dexterity (Stealth)" + modeTag(mode);
-    const result = await promptRoll({ counts: { 20: 1 }, modifier, label, mode });
+    // The class rows decide the features that join the roll; it waits for them rather than score short.
+    await props.rolls.settled();
+    // Every source of advantage or disadvantage and the player's pick go in undecided: the dice rules cancel them once.
+    const answer = props.rolls.check("dex", "stealth");
+    const args = props.rolls.args(answer, answer.base, override);
+    const result = await promptRoll({ counts: { 20: 1 }, label: "Hide · Dexterity (Stealth)", ...args });
     if (!result) return; // physical-dice prompt cancelled — don't mark hidden
     const kept = result.breakdown.find((d) => !d.dropped)!;
-    emit("roll", { label: result.label, dice: kept.val, modifier, total: result.total });
+    emit("roll", { label: result.label, dice: kept.val, modifier: result.modifier, total: result.total });
     const outcome = hideOutcome(result.total, characterRuleset.value);
     toast.info(outcome.message);
     if (!outcome.hidden) return;
@@ -593,6 +579,8 @@ async function toggleMastery(item: Item | null) {
 
 const unarmedAttackMod = computed(() => libUnarmedAttackMod(props.member.str, props.member.proficiency_bonus));
 const improvisedAttackMod = computed(() => libImprovisedAttackMod(props.member.str, props.member.dex));
+const unarmedShown = computed(() => attackShown(unarmedAttackMod.value, UNARMED_ATTACK));
+const improvisedShown = computed(() => attackShown(improvisedAttackMod.value, IMPROVISED_ATTACK));
 
 // Beast action sections shown when wildshaped
 const beastActionSections = computed(() => {
@@ -600,7 +588,13 @@ const beastActionSections = computed(() => {
   if (!sb) return [];
   // The bonus is read once per entry so the template's `v-if` narrows it to a number.
   const withBonus = (list: StatBlockEntry[] | undefined) =>
-    (list ?? []).map((entry) => ({ ...entry, attackBonus: structuredAttackBonus(entry.structured) }));
+    (list ?? []).map((entry) => {
+      const attackBonus = structuredAttackBonus(entry.structured);
+      const delivery = entry.structured.attack?.delivery;
+      // A beast attack that is melee or ranged is stated; one that can be either stays unstated, so it is offered.
+      const facts: AttackFacts = { with: "weapon", ...(delivery === "melee" || delivery === "ranged" ? { delivery } : {}) };
+      return { ...entry, attackBonus, facts, shown: attackShown(attackBonus === null ? 0 : attackBonus, facts) };
+    });
   return [
     { label: "Actions",       entries: withBonus(sb.actions) },
     { label: "Bonus Actions", entries: withBonus(sb.bonus_actions) },
@@ -619,13 +613,9 @@ function rollBeastDamage(name: string, structure: ActionStructure) {
 }
 
 /** The roll-mode callback is a closure, which the template's `v-if` does not narrow; check here. */
-function rollEntryAttack(entry: { name: string; attackBonus: number | null }, mode: RollMode | null) {
+function rollEntryAttack(entry: { name: string; attackBonus: number | null; facts: AttackFacts }, mode: RollMode | null) {
   if (entry.attackBonus === null) return;
-  void rollBeastAttack(entry.name, entry.attackBonus, mode);
-}
-
-async function rollBeastAttack(name: string, bonus: number, override: RollMode | null = null) {
-  return rollAttackWith(bonus, name, override);
+  void rollAttackWith(entry.attackBonus, entry.name, mode, entry.facts);
 }
 
 // Thin wrappers over src/rules/weaponAttack.ts, binding in this member's scores —
@@ -642,37 +632,32 @@ function weaponAttackMod(item: Item | null): number {
 function weaponDamageExpr(item: Item | null): string {
   return libWeaponDamageExpr(item, memberScores());
 }
-
-function modeTag(mode: RollMode) {
-  return mode === "advantage" ? " (Adv)" : mode === "disadvantage" ? " (Dis)" : "";
-}
+const weaponShown = computed(() => Object.fromEntries(equippedWeapons.value.map(({ inv, item }) => [inv.id, attackShown(weaponAttackMod(item), weaponFacts(item))])));
+const throwShown = computed(() => Object.fromEntries(equippedWeapons.value.map(({ inv, item }) => [inv.id, attackShown(weaponAttackMod(item), THROWN_ATTACK)])));
 
 /** Resolves an attack roll; returns the result, or null when the prompt was cancelled. */
-async function rollAttackWith(mod: number, baseLabel: string, override: RollMode | null = null): Promise<RollResult | null> {
-  // Player-picked mode (long-press/right-click) merged with condition-imposed
-  // disadvantage — opposing sources cancel to normal (5e RAW).
-  const mode: RollMode = combineModes(
-    override ?? "normal",
-    props.attackDisadvantage ? "disadvantage" : "normal",
-  );
-  const totalMod = mod + props.attackPenalty;
-  const fullLabel = `${baseLabel} · Attack` + modeTag(mode);
-  const result = await promptRoll({ counts: { 20: 1 }, modifier: totalMod, label: fullLabel, mode });
+async function rollAttackWith(mod: number, baseLabel: string, override: RollMode | null, facts: AttackFacts): Promise<RollResult | null> {
+  // The features decide the roll; it waits for them rather than score on half of them.
+  await props.rolls.settled();
+  // The engine's answer (the character's conditions and features; the target is unknown from here, so what depends on it
+  // is offered) with every mode undecided, so the player's pick and the sources cancel once in the dice rules.
+  const args = props.rolls.args(props.rolls.attack(facts), mod, override);
+  const result = await promptRoll({ counts: { 20: 1 }, label: `${baseLabel} · Attack`, ...args });
   if (!result) return null;
   const kept = result.breakdown.find(d => !d.dropped)!;
-  emit("roll", { label: result.label, dice: kept.val, modifier: totalMod, total: result.total });
+  emit("roll", { label: result.label, dice: kept.val, modifier: result.modifier, total: result.total });
   // Attacking gives away your position (5e RAW) — drop Hidden if it was set.
   void clearHidden();
   return result;
 }
 
 async function rollUnarmedAttack(override: RollMode | null = null) {
-  const rolled = await rollAttackWith(unarmedAttackMod.value, "Unarmed Strike", override);
+  const rolled = await rollAttackWith(unarmedAttackMod.value, "Unarmed Strike", override, UNARMED_ATTACK);
   if (rolled) lastAttackCrit.value = { ...lastAttackCrit.value, unarmed: rolled.isCrit };
 }
-function rollImprovisedAttack(override: RollMode | null = null) { return rollAttackWith(improvisedAttackMod.value, "Improvised Weapon", override); }
+function rollImprovisedAttack(override: RollMode | null = null) { return rollAttackWith(improvisedAttackMod.value, "Improvised Weapon", override, IMPROVISED_ATTACK); }
 async function rollWeaponAttack(inv: PartyInventoryItem, item: Item | null, override: RollMode | null = null) {
-  const rolled = await rollAttackWith(weaponAttackMod(item), inv.name, override);
+  const rolled = await rollAttackWith(weaponAttackMod(item), inv.name, override, weaponFacts(item));
   if (rolled) lastAttackCrit.value = { ...lastAttackCrit.value, [inv.id]: rolled.isCrit };
   // Only deplete ammo once the attack has actually been made.
   if (!rolled || !item) return;
@@ -691,7 +676,7 @@ function weaponIsThrowable(inv: PartyInventoryItem, item: Item | null): boolean 
   return isThrownWeapon(inv.name, item);
 }
 async function rollThrowAttack(inv: PartyInventoryItem, item: Item | null, override: RollMode | null = null) {
-  const rolled = await rollAttackWith(weaponAttackMod(item), `${inv.name} (Thrown)`, override);
+  const rolled = await rollAttackWith(weaponAttackMod(item), `${inv.name} (Thrown)`, override, THROWN_ATTACK);
   if (!rolled) return; // cancelled physical-dice prompt spends nothing
   lastAttackCrit.value = { ...lastAttackCrit.value, [inv.id]: rolled.isCrit };
   await throwWeapon(inv, item, props.member.name);

@@ -23,7 +23,7 @@ const joat = {
   scalingValue: null,
 } as unknown as GrantedFeature;
 
-const bonusOf = (jack: Parameters<typeof jackOfAllTradesBonus>[0]) => jackOfAllTradesBonus(jack, 4, "ability");
+const bonusOf = (jack: Parameters<typeof jackOfAllTradesBonus>[0]) => jackOfAllTradesBonus(jack, 4, "ability", { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 });
 
 /** Grants that arrive when `land` is called; `settled` resolves then. */
 function pendingGrants(granted: GrantedFeature[]) {
@@ -68,6 +68,28 @@ describe("useJackOfAllTrades", () => {
     const settled = settledJack();
     pending.land();
     expect(bonusOf(await settled)).toBe(2);
+  });
+});
+
+describe("useJackOfAllTrades, for the sheet's d20 answers", () => {
+  it("hands out the granted features as the engine reads them, none until they land, so a roll can be scored from the one query", () => {
+    // Bug caught: the sheet's rolls running a second grants query of their own, or reading features that are not loaded as an empty list.
+    const pending = pendingGrants([joat]);
+    q.member = pending.grants;
+    const { features, level } = withSetup(() => useJackOfAllTrades(toddy));
+    expect(features.value).toBeUndefined();
+    expect(level.value).toBeUndefined();
+    pending.land();
+    expect(features.value?.map((f) => f.feature.id)).toEqual(["joat"]);
+  });
+
+  it("counts a character's level as the levels spent on class rows, not the levels it holds unspent", () => {
+    // Bug caught: level taken from the sum including unspent levels, so a level effect over-scales in a fight.
+    const pending = pendingGrants([]);
+    pending.grants.classRows = ref([{ levels: 2 }, { levels: 3 }]) as never;
+    q.member = pending.grants;
+    const { level } = withSetup(() => useJackOfAllTrades({ ...toddy }));
+    expect(level.value).toBe(5);
   });
 });
 

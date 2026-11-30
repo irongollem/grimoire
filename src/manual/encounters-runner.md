@@ -125,7 +125,7 @@ A few honest limits:
 
 Click any combatant to open its stat block on the right (drag the left edge to resize). What's shown depends on the type: full stat block with attack/damage roll buttons for monsters and NPCs with one; ability scores, saves, skills, and attacks for players; type, stats and traits for companions.
 
-- **Roll mode**: a three-way toggle (**DIS** / Normal / **ADV**) applies to every roll button in the panel.
+- **Roll mode**: a three-way toggle (**DIS** / Normal / **ADV**) applies to every roll button in the panel. What the creature suffers is added for you: a Poisoned goblin rolls its checks and attacks at disadvantage without the toggle, and the result says why. Any advantage together with any disadvantage is a normal roll. When an effect depends on something Grimoire cannot see, it is offered as a tick before the roll.
 - **Chat mode**: a two-way toggle between **📢 Public** and **🔇 Silent**, controlling whether rolls post to the campaign chat.
 
 ## Optional combat rules

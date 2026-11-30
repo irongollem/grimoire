@@ -8,7 +8,10 @@
  */
 import { rollDie } from "../lib/dice/dice.ts";
 import { abilityMod } from "./abilityScore.ts";
+import { flooredDie } from "./d20.ts";
+import { boonDie } from "./fight/boons.ts";
 import { initiativeModifier, initiativeRoll, type InitiativeSource } from "./initiative.ts";
+import type { RollMode } from "../systems/dnd5e/dice/rollMode.ts";
 import type { RulesetKey } from "../types/ruleset.types.ts";
 import { hitPointsToMax } from "../lib/dice/dice.ts";
 import { sizeToFootprint } from "../lib/battlemap/tokenFootprint.ts";
@@ -19,21 +22,33 @@ import type { NpcListRow } from "../types/npc.types.ts";
 
 // ── Initiative rolling ──────────────────────────────────────────────────────
 
-/** An automatic initiative d20 test. At disadvantage (a condition that hampers
- *  ability checks, PHB 2014 / SRD 5.2 "Initiative" is a DEX check) it rolls two
- *  d20s and keeps the lower. `rollD20` is injectable so tests can pin the dice. */
+/**
+ * An automatic initiative d20 test. At disadvantage (a condition that hampers ability checks, PHB 2014 / SRD 5.2 "Initiative" is
+ * a DEX check) it rolls two d20s and keeps the lower; at advantage, the higher. A floor on the natural roll raises the die the
+ * total uses, and the dice the answer adds are rolled after it (`rollAny`). `rollD20` and `rollAny` are injectable so tests can
+ * pin the dice.
+ */
 export function rollInitiativeValue(
-  roll: { modifier: number; disadvantage: boolean },
+  roll: { modifier: number; mode: RollMode; floor?: number | null; dice?: readonly string[] },
   rollD20: () => number = () => rollDie(20),
+  rollAny: (sides: number) => number = rollDie,
 ): number {
   const first = rollD20();
-  const die = roll.disadvantage ? Math.min(first, rollD20()) : first;
-  return die + roll.modifier;
+  const die = roll.mode === "normal" ? first : roll.mode === "advantage" ? Math.max(first, rollD20()) : Math.min(first, rollD20());
+  let added = 0;
+  for (const expression of roll.dice === undefined ? [] : roll.dice) {
+    const extra = boonDie("", expression);
+    if (extra === null) continue;
+    let faces = 0;
+    for (const [sides, count] of Object.entries(extra.counts)) for (let i = 0; i < (count === undefined ? 0 : count); i++) faces += rollAny(Number(sides));
+    added += extra.sign * faces + extra.flat;
+  }
+  return flooredDie(die, roll.floor) + roll.modifier + added;
 }
 
 /** A freshly spawned monster has no conditions, so it rolls its plain modifier. */
 function spawnInitiative(stats: InitiativeSource, rollD20?: () => number): number {
-  return rollInitiativeValue({ modifier: initiativeModifier(stats), disadvantage: false }, rollD20);
+  return rollInitiativeValue({ modifier: initiativeModifier(stats), mode: "normal" }, rollD20);
 }
 
 /** Re-rolls every combatant's initiative and returns a Map of instance_id →

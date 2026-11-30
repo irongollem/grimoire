@@ -18,6 +18,10 @@ const h = vi.hoisted(() => ({
   gear: [] as unknown[],
   /** Whether a Wild Shape form is worn. */
   shaped: false,
+  /** Whether the grants have landed: `settled()` flips it, as the class rows arriving would. */
+  landed: false,
+  /** Features a test adds on top of Jack of All Trades, as the sheet's other rows grant them. */
+  extra: [] as unknown[],
 }));
 
 vi.mock("@/composables/party/useArmorClass", () => ({ useArmorClass: () => ({ wornGearFor: () => h.gear }) }));
@@ -29,7 +33,13 @@ vi.mock("@/composables/useToast", () => ({
 }));
 vi.mock("@/composables/rules/useRuleset", () => ({ useTableRuleset: () => ({ ruleset: ref("2024") }) }));
 vi.mock("@/composables/party/useJackOfAllTrades", () => ({
-  useJackOfAllTrades: () => ({ jack: { get value() { return jackByMode(h.jack); } }, settledJack: () => Promise.resolve(jackByMode(h.settledJack)) }),
+  useJackOfAllTrades: () => ({
+    jack: { get value() { return jackByMode(h.jack); } },
+    // What the answers read: the loading stand-in until `settled()` runs, then what the rows settled to.
+    features: { get value() { return [...jackByMode(h.landed ? h.settledJack : h.jack).features, ...h.extra]; } },
+    level: { value: 3 },
+    settled: () => { h.landed = true; return Promise.resolve(); },
+  }),
 }));
 vi.mock("@/composables/party/useWildshapeForm", () => ({
   useWildshapeForm: () => ({ activeWildshape: { get value() { return h.shaped ? { beast_name: "Wolf" } : null; } }, beastMonster: ref(null) }),
@@ -58,6 +68,8 @@ beforeEach(() => {
   h.updateMember.mockResolvedValue(undefined);
   h.jack = "none";
   h.settledJack = "none";
+  h.landed = false;
+  h.extra = [];
 });
 
 describe("rollAbility", () => {
@@ -130,7 +142,7 @@ describe("rollInitiative", () => {
     rolled(10);
     const poisoned = { ...member, conditions: [{ name: "Poisoned" }] } as unknown as PartyMember;
     await useCharacterRolls(() => poisoned).rollInitiative();
-    expect(h.promptRoll.mock.calls[0][0].mode).toBe("disadvantage");
+    expect(h.promptRoll.mock.calls[0][0].modes).toEqual(["disadvantage"]);
   });
 
   it("takes the 2024 Exhaustion penalty, as every d20 Test does", async () => {
@@ -204,5 +216,82 @@ describe("useCharacterRolls saving throws and worn items", () => {
     h.gear = [ring(true)];
     h.shaped = true;
     expect(useCharacterRolls(() => wis12).saves.value?.wis.bonus).toBe(3);
+  });
+});
+
+describe("useCharacterRolls: every d20 asks the engine", () => {
+  const sheet = { ...member, id: "pm-3", str: 10, con: 10, proficiency_bonus: 4, saving_throw_proficiencies: [] } as unknown as PartyMember;
+  const fear = (mode: "advantage" | "disadvantage") => ({
+    feature: { id: "f", name: "Brave" },
+    mechanics: { passive: [{ kind: "d20_mode", mode, test: { roll: "save" } }] },
+  });
+
+  beforeEach(() => {
+    h.gear = [];
+    h.shaped = false;
+    rolled(12);
+  });
+
+  it("a poisoned character's ability check rolls with the disadvantage Poisoned gives, as an undecided mode", async () => {
+    // PHB 2014 "Poisoned". Bug caught: the check never asked the engine about the character's conditions.
+    const poisoned = { ...sheet, conditions: [{ name: "Poisoned" }] } as unknown as PartyMember;
+    await useCharacterRolls(() => poisoned).rollAbility("str", "Strength", 0);
+    expect(h.promptRoll.mock.calls[0][0].modes).toEqual(["disadvantage"]);
+    expect(h.promptRoll.mock.calls[0][0].reasons).toContain("Disadvantage: Poisoned");
+  });
+
+  it("a poisoned character's attack answer carries the disadvantage, and a healthy one's does not", () => {
+    // Bug caught: attack answers ignoring conditions (the prop pair they replace).
+    const poisoned = { ...sheet, conditions: [{ name: "Poisoned" }] } as unknown as PartyMember;
+    expect(useCharacterRolls(() => poisoned).rolls.attack({ delivery: "melee", with: "weapon" }).mode).toBe("disadvantage");
+    expect(useCharacterRolls(() => sheet).rolls.attack({ delivery: "melee", with: "weapon" }).mode).toBe("normal");
+  });
+
+  it("a feature's advantage on a save reaches the prompt's modes", async () => {
+    // Bug caught: saves rolled from a bare bonus, so a feature's advantage (and Poisoned alike) never reached promptRoll.
+    h.extra = [fear("advantage")];
+    await useCharacterRolls(() => sheet).rollSave("wis", "Wisdom", 3);
+    expect(h.promptRoll.mock.calls[0][0].modes).toEqual(["advantage"]);
+  });
+
+  it("an advantage source, a disadvantage source and the player's own advantage all reach the prompt undecided", async () => {
+    // 5e: any advantage with any disadvantage is straight. Bug caught: the player's pick folded into a decided mode.
+    h.extra = [fear("advantage"), { ...fear("disadvantage"), feature: { id: "g", name: "Cursed" } }];
+    await useCharacterRolls(() => sheet).rollSave("wis", "Wisdom", 3, "advantage");
+    const { modes } = h.promptRoll.mock.calls[0][0];
+    expect([...modes].sort()).toEqual(["advantage", "advantage", "disadvantage"]);
+  });
+
+  it("2024 Exhaustion is counted once on a check, with Jack of All Trades counted once", async () => {
+    // SRD 5.2: Exhaustion 2 is -4 on every d20 Test. 2014 Jack at PB 4 is +2. STR 10 is +0: -2 in all.
+    // Bug caught: either added by the caller as well as by the answer.
+    h.settledJack = "any_check";
+    const tired = { ...sheet, conditions: setExhaustionLevel([], 2) } as unknown as PartyMember;
+    await useCharacterRolls(() => tired).rollAbility("str", "Strength", 0);
+    expect(h.promptRoll.mock.calls[0][0].modifier).toBe(-2);
+  });
+
+  it("asks the grants to settle before a save is rolled", async () => {
+    // Bug caught: a save rolled without waiting, so features that land afterwards are missing from a total the chat keeps.
+    await useCharacterRolls(() => sheet).rollSave("wis", "Wisdom", 0);
+    expect(h.landed).toBe(true);
+  });
+
+  it("waits for the grants before initiative: a 2014 Bard's Jack of All Trades is in it", async () => {
+    // Bug caught: initiative scored on the stand-in. DEX 14 is +2, PB 4 gives Jack +2.
+    h.settledJack = "any_check";
+    const bard = { ...sheet, initiative_bonus: 0 } as unknown as PartyMember;
+    await useCharacterRolls(() => bard).rollInitiative();
+    expect(h.landed).toBe(true);
+    expect(h.promptRoll.mock.calls[0][0].modifier).toBe(4);
+  });
+
+  it("waits for the granted features: a save is not scored on the stand-in while they load", async () => {
+    // Bug caught: the answer read before `settled()` runs, so a feature that lands afterwards is missing from a roll the chat keeps.
+    h.settledJack = "any_check";
+    h.jack = "none";
+    const bard = { ...sheet, saving_throw_proficiencies: [] } as unknown as PartyMember;
+    await useCharacterRolls(() => bard).rollAbility("str", "Strength", 0);
+    expect(h.promptRoll.mock.calls[0][0].modifier).toBe(2);
   });
 });

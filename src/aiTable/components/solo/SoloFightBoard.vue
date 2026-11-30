@@ -28,8 +28,12 @@
           <SoloRollAsk
             class="w-full max-w-md shadow-lg"
             :ask="{ label: 'Roll for initiative', kind: 'check', ability: 'dex', skill: null }"
-            :bonus="host.initiative.value.modifier"
-            :forced-disadvantage="host.initiative.value.disadvantage"
+            :bonus="host.initiative.value.bonus"
+            :modes="host.initiative.value.modes"
+            :reasons="host.initiative.value.reasons"
+            :offers="host.initiative.value.offers"
+            :dice="host.initiative.value.dice"
+            :floor="host.initiative.value.floor"
             :busy="host.rollingInitiative.value"
             @roll="onInitiative"
           />
@@ -94,20 +98,22 @@
     <SoloReactCard v-if="reacting" :key="reacting.key" :offer="reacting.offer" :name-of="nameOf" @answer="answerReaction" />
     <!-- Hide is a Dexterity (Stealth) check: asked like any roll of yours, with a way back out before it is made. -->
     <div v-if="hideAsk && attack.state.value.step === 'idle'" class="mx-auto flex w-full max-w-176 flex-col gap-1" data-testid="solo-hide-ask">
-      <SoloRollAsk :ask="hideAsk" :bonus="hideCheck ? hideCheck.bonus : null" :forced-disadvantage="hideCheck ? hideCheck.forcedDisadvantage : false" :busy="resolving" @roll="onHide" />
+      <SoloRollAsk :ask="hideAsk" :bonus="hideCheck ? hideCheck.bonus : null" :modes="hideCheck?.modes" :reasons="hideCheck?.reasons" :offers="hideCheck?.offers" :dice="hideCheck?.dice" :floor="hideCheck?.floor" :busy="resolving" @roll="onHide" />
       <AppButton variant="ghost" size="sm" label="Not now" class="self-end" @click="hideAsk = null" />
     </div>
     <!-- Search is the same kind of ask: a Wisdom (Perception) check, with a way back out before it is made. -->
     <div v-else-if="searchAsk && attack.state.value.step === 'idle'" class="mx-auto flex w-full max-w-176 flex-col gap-1" data-testid="solo-search-ask">
-      <SoloRollAsk :ask="searchAsk" :bonus="searchCheck ? searchCheck.bonus : null" :forced-disadvantage="searchCheck ? searchCheck.forcedDisadvantage : false" :busy="resolving" @roll="onSearch" />
+      <SoloRollAsk :ask="searchAsk" :bonus="searchCheck ? searchCheck.bonus : null" :modes="searchCheck?.modes" :reasons="searchCheck?.reasons" :offers="searchCheck?.offers" :dice="searchCheck?.dice" :floor="searchCheck?.floor" :busy="resolving" @roll="onSearch" />
       <AppButton variant="ghost" size="sm" label="Not now" class="self-end" @click="searchAsk = null" />
     </div>
     <SoloRollAsk
       v-else-if="attack.state.value.step === 'to_hit'"
       :ask="{ label: `${attack.state.value.row.name}: to hit`, kind: 'check', ability: 'str', skill: null }"
-      :bonus="attack.state.value.row.attackBonus"
-      :forced-disadvantage="attack.toHitDisadvantage.value !== null"
-      :forced-reason="attack.toHitDisadvantage.value ?? undefined"
+      :bonus="attack.toHitCard.value ? attack.toHitCard.value.bonus : null"
+      :modes="attack.toHitCard.value?.modes"
+      :reasons="attack.toHitCard.value?.reasons"
+      :offers="attack.toHitCard.value?.offers"
+      engine-scored
       :busy="resolving"
       @roll="onToHit"
     />
@@ -147,6 +153,7 @@ import { actOutcome, hideAction, searchOutcome, type ActKind } from "@/aiTable/l
 import type { FogCellKey } from "@/lib/battlemap/fogMask";
 import { statBlockPassive } from "@/rules/skillCheck";
 import { useTableCheck } from "@/aiTable/composables/useTableCheck";
+import { useTableD20Extras } from "@/aiTable/composables/useTableD20Extras";
 import { useSoloAttack } from "@/aiTable/composables/useSoloAttack";
 import { useSoloFightHost, type SoloFightEnd } from "@/aiTable/composables/useSoloFightHost";
 import { useToast } from "@/composables/useToast";
@@ -155,7 +162,8 @@ import { useTableHelpers } from "@/aiTable/composables/useTableHelpers";
 import { useTableFoes } from "@/aiTable/composables/useTableFoes";
 import type { FightChange, FightTurn } from "@/aiTable/lib/fight/fightChange";
 import { attackEntryOf, damageDicePlan } from "@/rules/fight/pcAttacks/entry";
-import type { RollAnswer, RollAsk } from "@/aiTable/lib/soloTypes";
+import type { RollAnswer, RollAsk, RollPick } from "@/aiTable/lib/soloTypes";
+import { answerTotal } from "@/aiTable/lib/tableRoll";
 import { HIDDEN } from "@/rules/fight/stances";
 import type { RunCombatant } from "@/types/encounter.types";
 import { useEncounterRunStore } from "@/stores/encounterRun";
@@ -224,7 +232,8 @@ const speedFeet = computed(() => member.speed * (dashed.value ? 2 : 1));
 const dashFeet = computed(() => (!dashed.value && played.value && played.value.action_used !== true ? member.speed : 0));
 const movedFeet = computed(() => (played.value?.movement_used === undefined ? 0 : played.value.movement_used));
 
-const attack = useSoloAttack({ attackerId: () => (played.value ? played.value.instance_id : ""), ruleset: () => ruleset.value });
+const d20Extras = useTableD20Extras(() => member);
+const attack = useSoloAttack({ attackerId: () => (played.value ? played.value.instance_id : ""), ruleset: () => ruleset.value, extras: () => d20Extras.value });
 const resolving = ref(false);
 const attackError = ref<string | null>(null);
 const busy = computed(() => resolving.value || attack.state.value.step === "to_hit" || attack.state.value.step === "damage");
@@ -244,9 +253,7 @@ const typedDamageOk = computed(() =>
 );
 
 function onInitiative(answer: RollAnswer): void {
-  // Advantage keeps the higher die and disadvantage the lower (SRD 5.1 "Advantage and Disadvantage").
-  const kept = answer.mode === "disadvantage" ? Math.min(...answer.faces) : Math.max(...answer.faces);
-  host.rollInitiative(kept + answer.bonus);
+  host.rollInitiative(answerTotal(answer));
 }
 
 function onMoved(feet: number): void {
@@ -274,7 +281,8 @@ async function settle(run: () => Promise<BoardLine[]>): Promise<void> {
   }
 }
 
-const onToHit = (answer: RollAnswer) => settle(() => attack.rollToHit({ faces: answer.faces, atTable: answer.atTable, mode: answer.mode }));
+// The engine composes every source once, with the player's pick: the card's combined mode only counted the dice.
+const onToHit = (answer: RollAnswer, pick: RollPick) => settle(() => attack.rollToHit({ faces: answer.faces, atTable: answer.atTable, mode: pick.chosen, accepted: pick.accepted }));
 const onDamage = (faces: number[] | null) => settle(() => attack.rollDamage(faces === null ? { roll: true } : { faces: [...faces], atTable: true }));
 
 // What the turn holds, told to the page whenever it changes: sent to the Narrator with every message, and
@@ -461,10 +469,8 @@ function passiveOf(c: RunCombatant): number | null {
 function onHide(answer: RollAnswer): void {
   const me = played.value;
   if (!me || me.action_used === true) return;
-  // Advantage keeps the higher die and disadvantage the lower (SRD 5.1 "Advantage and Disadvantage").
-  const kept = answer.mode === "disadvantage" ? Math.min(...answer.faces) : Math.max(...answer.faces);
   const { outcome, condition } = hideAction({
-    total: kept + answer.bonus,
+    total: answerTotal(answer),
     ruleset: ruleset.value,
     hider: me,
     combatants: store.combatants,
@@ -482,8 +488,7 @@ function onHide(answer: RollAnswer): void {
 function onSearch(answer: RollAnswer): void {
   const me = played.value;
   if (!me || me.action_used === true) return;
-  const kept = answer.mode === "disadvantage" ? Math.min(...answer.faces) : Math.max(...answer.faces);
-  const { found, line } = searchOutcome({ total: kept + answer.bonus, name: me.name, searcher: me, combatants: store.combatants, ruleset: ruleset.value });
+  const { found, line } = searchOutcome({ total: answerTotal(answer), name: me.name, searcher: me, combatants: store.combatants, ruleset: ruleset.value });
   searchAsk.value = null;
   store.setActionUsed(me.instance_id, true);
   for (const c of found) store.removeCondition(c.instance_id, HIDDEN);

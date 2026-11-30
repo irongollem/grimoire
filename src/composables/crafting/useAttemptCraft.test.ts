@@ -9,9 +9,20 @@ vi.mock("@tanstack/vue-query", async (orig) => ({
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
   useMutation: (o: { mutationFn: (p: unknown) => Promise<unknown> }) => ({ mutateAsync: o.mutationFn }),
 }));
+// The crafter's rows: who is in the party, and what their classes grant.
+const crew = vi.hoisted(() => ({ party: [] as unknown[], features: [] as unknown[] }));
+vi.mock("@/composables/party/useParty", async () => {
+  const { computed } = await import("vue");
+  return { useParty: () => ({ data: computed(() => crew.party) }) };
+});
+vi.mock("@/composables/party/useJackOfAllTrades", () => ({
+  useJackOfAllTrades: () => ({ features: { value: crew.features }, level: { value: 4 }, settled: () => Promise.resolve() }),
+}));
+vi.mock("@/composables/rules/useRuleset", () => ({ useRuleset: () => ({}), useTableRuleset: () => ({ ruleset: { value: "2014" } }) }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({}) }));
-vi.mock("@/composables/rules/useRuleset", () => ({ useRuleset: () => ({}) }));
 
+import { defineComponent, h } from "vue";
+import { mount } from "@vue/test-utils";
 import { useAttemptCraft } from "./useCrafting";
 
 function roll(natural: number, total: number) {
@@ -36,11 +47,17 @@ function params(over: Record<string, unknown> = {}) {
 }
 
 async function run(p: ReturnType<typeof params>) {
-  const { mutateAsync } = useAttemptCraft() as unknown as { mutateAsync: (p: unknown) => Promise<{ outcome: string }> };
-  return mutateAsync(p);
+  // Set up inside a component, as the workbench has it: the crafter's grants are read through the app's context.
+  let api!: { mutateAsync: (p: unknown) => Promise<{ outcome: string }> };
+  mount(defineComponent({ setup() { api = useAttemptCraft() as unknown as typeof api; return () => h("div"); } }));
+  return api.mutateAsync(p);
 }
 
+const crafter = (over: Record<string, unknown> = {}) => ({ id: "m", str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10, proficiency_bonus: 2, conditions: [], ...over });
+
 beforeEach(() => {
+  crew.party = [crafter()];
+  crew.features = [];
   rpc.mockReset().mockResolvedValue({ error: null });
 });
 
@@ -94,15 +111,51 @@ describe("useAttemptCraft", () => {
   it("rolls with disadvantage and adds ability, proficiency and every bonus once, when the tools are missing", async () => {
     roll(15, 15);
     const result = await run(params({ hasTools: false, abilityMod: 3, profBonus: 2, modifierBonuses: [1, -2] }));
-    expect(promptRoll).toHaveBeenCalledWith(expect.objectContaining({ mode: "disadvantage", modifier: 4 }));
+    expect(promptRoll).toHaveBeenCalledWith(expect.objectContaining({ modes: ["disadvantage"], modifier: 4 }));
     expect(result).toMatchObject({ hasDisadvantage: true });
   });
 
   it("rolls normally with the tools in the pack", async () => {
     roll(15, 15);
     const result = await run(params({ hasTools: true }));
-    expect(promptRoll).toHaveBeenCalledWith(expect.objectContaining({ mode: "normal" }));
+    expect(promptRoll).toHaveBeenCalledWith(expect.objectContaining({ modes: [] }));
     expect(result).toMatchObject({ hasDisadvantage: false });
+  });
+
+  it("a poisoned crafter's check carries the disadvantage beside the missing tools'", async () => {
+    // PHB 2014 "Poisoned": disadvantage on ability checks, and a craft is one. Bug caught: the craft roll ignored the crafter's conditions.
+    crew.party = [crafter({ conditions: [{ name: "Poisoned" }] })];
+    roll(15, 15);
+    await run(params({ hasTools: false, ability: "int" }));
+    expect(promptRoll.mock.calls[0][0].modes).toEqual(["disadvantage", "disadvantage"]);
+    expect(promptRoll.mock.calls[0][0].reasons).toContain("Disadvantage: Poisoned");
+  });
+
+  it("scales a level effect on a craft by the class rows' levels, not member.level", async () => {
+    // Bug caught: crafter.level (9, with unspent levels) used instead of the levels spent (4).
+    crew.party = [crafter({ level: 9 })];
+    crew.features = [{ feature: { id: "lv", name: "Artisan" }, mechanics: { passive: [{ kind: "d20_bonus", test: { roll: "check" }, add: [{ kind: "level", of: "character" }] }] } }];
+    roll(15, 15);
+    await run(params({ abilityMod: 1, ability: "int" }));
+    expect(promptRoll.mock.calls[0][0].modifier).toBe(1 + 4);
+  });
+
+  it("Jack of All Trades counts on a craft the crafter has no tool proficiency for, and not on one it has", async () => {
+    // Bug caught: a proficient craft stated as unproficient, so a feature that only applies without proficiency was added on top.
+    crew.features = [{ feature: { id: "j", name: "Jack" }, mechanics: { passive: [{ kind: "d20_bonus", test: { roll: "check", unproficient_only: true }, add: [{ kind: "flat", value: 1 }] }] } }];
+    roll(15, 15);
+    await run(params({ ability: "int", profBonus: 0, abilityMod: 0 }));
+    expect(promptRoll.mock.calls[0][0].modifier).toBe(1);
+    promptRoll.mockClear();
+    await run(params({ ability: "int", profBonus: 2, abilityMod: 0 }));
+    expect(promptRoll.mock.calls[0][0].modifier).toBe(2);
+  });
+
+  it("a crafter the party list does not hold is judged by the tools alone", async () => {
+    crew.party = [];
+    roll(15, 15);
+    await run(params({ hasTools: false }));
+    expect(promptRoll.mock.calls[0][0].modes).toEqual(["disadvantage"]);
   });
 
   it("writes nothing when the player cancels the roll", async () => {

@@ -10,7 +10,7 @@ function rulesWith(options: RollOption[]): DiceRules {
     optionAppliesTo: () => true,
     facesNeeded: (_s, n) => n,
     score: () => ({ total: 0, label: "", modifier: 0, breakdown: [], isCrit: false, isFumble: false }),
-    combine: (a) => a,
+    combine: (modes) => modes[0] ?? NORMAL_ROLL,
     tagLabel: (l) => l,
   };
 }

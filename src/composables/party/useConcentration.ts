@@ -4,6 +4,7 @@ import { useSeatedSpeaker } from "@/composables/party/useSpeaker";
 import { useCampaignMessages } from "@/composables/campaign/useCampaignMessages";
 import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
 import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
+import { useRollsAtTheRoll } from "@/composables/party/useRollsAtTheRoll";
 import type { ConcentrationState, PartyMember } from "@/types/party.types";
 import type { Spell } from "@/types/spell.types";
 
@@ -31,6 +32,8 @@ export function useConcentration() {
   const { speakerName } = useSeatedSpeaker();
   const { reportChatFailure } = useChatSendFailure();
   const { promptRoll } = usePromptedRoll();
+  // Mounted by the HP controls, the spell lists and the runner, so it reads the character's grants only when a save is rolled.
+  const withRolls = useRollsAtTheRoll();
 
   async function prepareConcentration(
     member: PartyMember,
@@ -90,7 +93,8 @@ export function useConcentration() {
   }
 
   /**
-   * Prompt a Constitution saving throw for concentration after taking `damage`.
+   * Prompt a Constitution saving throw for concentration after taking `damage`, as a concentration save to the engine
+   * (#911 wave 4): the member's conditions and features (War Caster's advantage, a condition's disadvantage) decide its mode.
    * Returns true if concentration held (or member wasn't concentrating), false
    * if the save failed (caller should expect concentration to be cleared).
    * Ends concentration automatically on failure.
@@ -106,12 +110,14 @@ export function useConcentration() {
     const modifier = conMod + pb;
     const spellName = member.concentration.spellName;
     const label = `Con Save (concentration on ${spellName}, DC ${dc})`;
-    const result = await promptRoll({
-      counts: { 20: 1 },
-      modifier,
-      label,
-      senderName: speakerName(member),
-    });
+    const result = await withRolls(member, (rolls) =>
+      promptRoll({
+        counts: { 20: 1 },
+        label,
+        senderName: speakerName(member),
+        ...rolls.args(rolls.save("con", { kind: "concentration" }), modifier),
+      }),
+    );
     if (!result) return true;
     const success = result.total >= dc;
     if (!success) {

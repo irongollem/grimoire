@@ -76,7 +76,11 @@
                 v-if="asked && !hasLeft"
                 :ask="asked"
                 :bonus="check?.bonus ?? null"
-                :forced-disadvantage="check?.forcedDisadvantage ?? false"
+                :modes="check?.modes"
+                :reasons="check?.reasons"
+                :offers="check?.offers"
+                :dice="check?.dice"
+                :floor="check?.floor"
                 :busy="turn.running.value"
                 @roll="(answer) => sendTurn(ROLL_MODE, '', answer)"
               />

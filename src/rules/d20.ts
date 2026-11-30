@@ -1,0 +1,42 @@
+import type { AbilityKey } from "../systems/dnd5e/engine/effects.types.ts";
+import type { EngineFeature, EngineSubject } from "../systems/dnd5e/engine/subject.types.ts";
+import type { AppliedCondition } from "../types/condition.types.ts";
+import { subjectOf } from "./features/classEngine.ts";
+
+/**
+ * What a d20 question needs to know about a creature (#911 wave 4): its conditions, and, where they matter, the features
+ * it holds and the numbers an effect can scale with. Structural, so a combatant, a party member and a bare list of
+ * conditions all fill it. Edge-importable.
+ */
+export interface D20Creature {
+  conditions: readonly AppliedCondition[];
+  /** Features it holds (`engineFeaturesOf`): their `d20_mode`, `d20_bonus` and `d20_floor` effects join the roll. */
+  features?: readonly EngineFeature[];
+  level?: number;
+  proficiencyBonus?: number;
+  abilityScores?: Record<AbilityKey, number>;
+}
+
+/**
+ * The part of a creature a fight adds to its conditions: what `ResolutionContext.creatureFor` answers, so a roll in a
+ * fight sees the features of the creature rolling. Absent for a creature the fight knows nothing more about.
+ */
+export type D20Extras = Omit<D20Creature, "conditions">;
+
+/**
+ * The engine's subject for a d20 question: its conditions and features, with the abilities it was given. A number that was
+ * not given is the neutral one (proficiency bonus 0, level 1, every score 10), so an effect that scales with it adds
+ * nothing rather than a guess.
+ */
+export function d20Subject(creature: D20Creature): EngineSubject {
+  const base = creature.abilityScores === undefined ? {} : { abilityScores: creature.abilityScores };
+  return {
+    ...subjectOf(creature.features === undefined ? [] : creature.features, creature.proficiencyBonus === undefined ? 0 : creature.proficiencyBonus, creature.level, base),
+    conditions: creature.conditions,
+  };
+}
+
+/** The die a total uses: the natural roll, raised to a floor on it (Reliable Talent's "treat a roll below 10 as 10"). The natural roll itself is never changed. */
+export function flooredDie(natural: number, floor: number | null | undefined): number {
+  return floor === null || floor === undefined ? natural : Math.max(natural, floor);
+}

@@ -1,7 +1,9 @@
 import { computed, toValue, type MaybeRefOrGetter } from "vue";
 import { createSharedComposable } from "@vueuse/core";
 import { useCampaignGrants, useMemberGrants, type MemberChoices } from "@/composables/features/useGrantedClassFeatures";
+import { fightLevel } from "@/lib/party/classLabel";
 import { engineFeaturesOf } from "@/rules/features/classEngine";
+import type { EngineFeature } from "@/systems/dnd5e/engine/subject.types";
 import { jackOfAllTrades, NO_JACK, type JackOfAllTrades } from "@/rules/skillCheck";
 import type { PartyMember } from "@/types/party.types";
 
@@ -18,17 +20,21 @@ export function useJackOfAllTrades(
   member: MaybeRefOrGetter<(Pick<PartyMember, "ruleset"> & MemberChoices) | null | undefined>,
 ) {
   const grants = useMemberGrants(member);
+  const features = computed<EngineFeature[] | undefined>(() => {
+    const granted = grants.granted.value;
+    return granted === undefined ? undefined : engineFeaturesOf(granted);
+  });
   const jack = computed<JackOfAllTrades>(() => {
     const m = toValue(member);
-    const granted = grants.granted.value;
-    if (!m || granted === undefined) return NO_JACK;
-    return jackOfAllTrades(engineFeaturesOf(granted), m.ruleset);
+    if (!m || features.value === undefined) return NO_JACK;
+    return jackOfAllTrades(features.value, m.ruleset);
   });
+  const level = computed(() => (grants.classRows.value === undefined ? undefined : fightLevel(grants.classRows.value)));
   async function settledJack(): Promise<JackOfAllTrades> {
     await grants.settled();
     return jack.value;
   }
-  return { jack, settledJack };
+  return { jack, settledJack, features, level, settled: grants.settled };
 }
 
 /**

@@ -3,6 +3,7 @@ import { buildRunCombatants, legendaryActionCaps, type RunCombatantSources } fro
 import type { CombatantDef } from "@/types/encounter.types";
 import type { Monster } from "@/types/monster.types";
 import { initiativeModifier } from "@/rules/initiative";
+import { jackOfAllTrades } from "@/rules/skillCheck";
 import { emptyDefenses } from "@/types/statBlock.types";
 import { NO_JACK, ANY_CHECK } from "@/test/jackOfAllTrades";
 
@@ -149,7 +150,7 @@ describe("buildRunCombatants", () => {
     const form = { monster_id: "srd_wolf", beast_name: "Wolf", beast_image_url: null, beast_hp: 9, beast_max_hp: 11, beast_ac: "13", beast_dex: 10 };
     const member = {
       id: "pm-briar", name: "Briar", current_hp: 20, max_hp: 24, temp_hp: 0, conditions: [], curses: [],
-      death_save_successes: 0, death_save_failures: 0, dex: 12, con: 12, wis: 10, cha: 8,
+      death_save_successes: 0, death_save_failures: 0, str: 10, int: 10, dex: 12, con: 12, wis: 10, cha: 8,
       species_id: null, subrace: null, ruleset: "2014" as const, ac_formula: null, class_choices: {}, portrait_url: null,
       portrait_focal_point: { x: 0.5, y: 0.25 }, wildshape_state: form,
       initiative_bonus: 0, proficiency_bonus: 2,
@@ -173,7 +174,7 @@ describe("buildRunCombatants", () => {
   it("walks a party member in with the HP, temp HP, death saves and faction the sheet had", () => {
     const member = {
       id: "pm-briar", name: "Briar", current_hp: 7, max_hp: 24, temp_hp: 5, conditions: [{ name: "Prone" }], curses: [],
-      death_save_successes: 2, death_save_failures: 1, dex: 14, con: 12, wis: 10, cha: 8,
+      death_save_successes: 2, death_save_failures: 1, str: 10, dex: 14, con: 12, int: 10, wis: 10, cha: 8,
       species_id: null, subrace: null, ruleset: "2014" as const, ac_formula: null, class_choices: {},
       portrait_url: null, portrait_focal_point: null, wildshape_state: null, initiative_bonus: 0, proficiency_bonus: 2,
     };
@@ -229,7 +230,7 @@ describe("buildRunCombatants", () => {
   it("snapshots the calculated AC, not a stored number", () => {
     const member = {
       id: "pm-briar", name: "Briar", current_hp: 20, max_hp: 24, temp_hp: 0, conditions: [], curses: [],
-      death_save_successes: 0, death_save_failures: 0, dex: 12, con: 12, wis: 10, cha: 8,
+      death_save_successes: 0, death_save_failures: 0, str: 10, int: 10, dex: 12, con: 12, wis: 10, cha: 8,
       species_id: null, subrace: null, ruleset: "2014" as const, ac_formula: null, class_choices: {},
       portrait_url: null, portrait_focal_point: null, wildshape_state: null, initiative_bonus: 0, proficiency_bonus: 2,
     };
@@ -344,7 +345,7 @@ describe("buildRunCombatants", () => {
 describe("buildRunCombatants: every creature takes its size (#1125 decision 13)", () => {
   const member = {
     id: "pm-1", name: "Pip", current_hp: 8, max_hp: 8, temp_hp: 0, conditions: [], curses: [],
-    death_save_successes: 0, death_save_failures: 0, dex: 12, con: 12, wis: 10, cha: 8,
+    death_save_successes: 0, death_save_failures: 0, str: 10, int: 10, dex: 12, con: 12, wis: 10, cha: 8,
     species_id: "sp-halfling" as string | null, subrace: null as string | null,
     ruleset: "2014" as const, ac_formula: null, class_choices: {},
     portrait_url: null, portrait_focal_point: null, wildshape_state: null, initiative_bonus: 0, proficiency_bonus: 2,
@@ -414,7 +415,7 @@ describe("legendaryActionCaps", () => {
 describe("buildRunCombatants: a character's initiative modifier matches their sheet (#1149)", () => {
   const hero: RunCombatantSources["party"][number] = {
     id: "pm-1", name: "Pip", current_hp: 8, max_hp: 8, temp_hp: 0, conditions: [], curses: [],
-    death_save_successes: 0, death_save_failures: 0, dex: 14, con: 12, wis: 10, cha: 8,
+    death_save_successes: 0, death_save_failures: 0, str: 10, int: 10, dex: 14, con: 12, wis: 10, cha: 8,
     species_id: null, subrace: null,
     ruleset: "2014" as const, ac_formula: null, class_choices: {},
     portrait_url: null, portrait_focal_point: null, wildshape_state: null,
@@ -431,6 +432,15 @@ describe("buildRunCombatants: a character's initiative modifier matches their sh
     // Bug: the runner rolled from dex_mod alone and lost Alert.
     const out = build({ ...hero, initiative_bonus: 5 });
     expect(out && initiativeModifier(out)).toBe(7);
+  });
+
+  // SRD/PHB Gloom Stalker "Dread Ambusher": add your Wisdom modifier to initiative. The baked extra must read the character's real
+  // Wisdom (WIS 16 is +3), not a neutral 10. Bug caught: the roster passed no scores, so the effect added +0.
+  it("a Gloom Stalker's Wisdom modifier is baked into the extra the roster brings", () => {
+    const stalker = jackOfAllTrades([{ feature: { id: "da", name: "Dread Ambusher" }, mechanics: { passive: [{ kind: "d20_bonus", test: { roll: "initiative" }, add: [{ kind: "ability", ability: "wis" }] }] } }], "2014");
+    const out = build({ ...hero, wis: 16 }, () => stalker);
+    expect(out?.initiative_extra).toBe(3);
+    expect(out && initiativeModifier(out)).toBe(2 + 3);
   });
 
   it("a 2014 Bard 2 (DEX 16, PB 2) rolls +4: DEX +3 and Jack of All Trades +1", () => {

@@ -39,13 +39,14 @@
             fill="muted"
             size="sm"
             class="group"
+            :tooltip="attackHint.title"
           >
             <IconSword class="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary transition-colors" />
             <span class="text-label-lg text-foreground">Attack</span>
-            <span class="text-label-lg" :class="attack.attack_bonus >= 0 ? 'text-elven-green' : 'text-destructive'">
-              {{ signedNum(attack.attack_bonus) }}
+            <span class="text-label-lg" :class="attack.attack_bonus + attackAnswer.bonus >= 0 ? 'text-elven-green' : 'text-destructive'">
+              {{ signedNum(attack.attack_bonus + attackAnswer.bonus) }}
             </span>
-            <span v-if="attackBadgeLabel" class="text-label text-ink-caution">{{ attackBadgeLabel }}</span>
+            <span v-if="attackHint.badge" class="text-label text-ink-caution">{{ attackHint.badge }}</span>
           </AppButton>
           <AppButton
             variant="subtle"
@@ -131,7 +132,6 @@ import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import { IconAdd, IconDelete, IconEdit, IconLightning, IconSword } from "@/lib/icons";
 import { rollParsed } from "@/lib/dice/roller";
-import { combineModes } from "@/systems/dnd5e/dice/rollMode";
 import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
 import { parsedToCounts } from "@/lib/dice/dice";
 import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
@@ -142,12 +142,12 @@ import { validateCustomAttack, customAttackDamageExpression } from "@/rules/cust
 import { signedNum } from "@/rules/weaponAttack";
 import type { PartyMember, CustomAttack } from "@/types/party.types";
 import { useToast } from "@/composables/useToast";
+import { rollHint, type CharacterRolls } from "@/composables/party/characterRolls";
 
-const { member, attackDisadvantage, attackPenalty } = defineProps<{
+const { member, rolls } = defineProps<{
   member: PartyMember;
-  attackDisadvantage: boolean;
-  /** 2024-only flat Exhaustion penalty to every attack roll (0 under 2014). */
-  attackPenalty: number;
+  /** The character's d20 answers: a custom attack asks it, so conditions and features join the roll. */
+  rolls: CharacterRolls;
 }>();
 const emit = defineEmits<{
   roll: [result: { label: string; dice: number; modifier: number; total: number }];
@@ -168,28 +168,20 @@ watch(() => [member.id, member.custom_attacks] as const, () => {
   localAttacks.value = [...member.custom_attacks];
 }, { immediate: true });
 
-// Same "Dis" / numeric-penalty badge as the equipped-weapons card.
-const attackBadgeLabel = computed(() => {
-  if (attackDisadvantage) return "Dis";
-  if (attackPenalty !== 0) return String(attackPenalty);
-  return null;
-});
-
-function modeTag(mode: RollMode) {
-  return mode === "advantage" ? " (Adv)" : mode === "disadvantage" ? " (Dis)" : "";
-}
+// A custom attack has no structure to say how it is delivered or what it is made with, so neither is stated: an effect
+// that waits on either is offered to the player rather than applied or missed.
+const attackAnswer = computed(() => rolls.attack());
+const attackHint = computed(() => rollHint(attackAnswer.value));
 
 async function rollAttack(attack: CustomAttack, override: RollMode | null = null) {
   if (attack.attack_bonus === null) return;
-  // Player-picked mode merged with condition-imposed disadvantage — opposing
-  // sources cancel to normal (5e RAW), same as PlayerCombatTab's rollAttackWith.
-  const mode: RollMode = combineModes(override ?? "normal", attackDisadvantage ? "disadvantage" : "normal");
-  const totalMod = attack.attack_bonus + attackPenalty;
-  const label = `${attack.name} · Attack` + modeTag(mode);
-  const result = await promptRoll({ counts: { 20: 1 }, modifier: totalMod, label, mode });
+  // The features decide the roll; it waits for them rather than score on half of them.
+  await rolls.settled();
+  const args = rolls.args(rolls.attack(), attack.attack_bonus, override);
+  const result = await promptRoll({ counts: { 20: 1 }, label: `${attack.name} · Attack`, ...args });
   if (!result) return;
   const kept = result.breakdown.find((d) => !d.dropped)!;
-  emit("roll", { label, dice: kept.val, modifier: totalMod, total: result.total });
+  emit("roll", { label: result.label, dice: kept.val, modifier: result.modifier, total: result.total });
   emit("attacked");
 }
 

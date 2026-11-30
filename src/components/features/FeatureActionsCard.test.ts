@@ -7,6 +7,7 @@ import FeatureActionsCard from "@/components/features/FeatureActionsCard.vue";
 import type { ActionEntry, ResourcePool } from "@/rules/features/characterFeatures";
 import type { FeatureEffect } from "@/rules/features/mechanics.types";
 import type { PartyMember } from "@/types/party.types";
+import { testRolls } from "@/test/characterRolls";
 
 const entry = (over: Partial<ActionEntry>): ActionEntry => ({
   featureId: "f", featureName: "Feature", name: "Feature", activation: "action",
@@ -48,6 +49,9 @@ vi.mock("@/composables/features/useFeatureUses", () => ({
     remaining: () => left.value, isSaving: ref(false), pools,
   }),
 }));
+// The character's d20 answers, over the member under test: the card asks them for every attack roll.
+const sheet = vi.hoisted(() => ({ member: null as unknown, rolls: null as unknown }));
+vi.mock("@/composables/party/useCharacterRolls", () => ({ useCharacterD20: () => ({ rolls: sheet.rolls }) }));
 const toastError = vi.fn();
 vi.mock("@/composables/useToast", () => ({
   useToast: () => ({ error: toastError, fromError: (_e: unknown, m: string) => m }),
@@ -57,6 +61,7 @@ const member = { id: "pm", str: 10, dex: 14, con: 12, int: 10, wis: 10, cha: 18,
 
 describe("FeatureActionsCard", () => {
   beforeEach(() => {
+    sheet.rolls = testRolls(member);
     spend.mockClear(); setToggle.mockClear(); toastError.mockClear();
     payable.mockReturnValue(true);
     on.value = false;
@@ -217,13 +222,62 @@ describe("FeatureActionsCard", () => {
       promptRoll.mockResolvedValueOnce(result(27, 7, true));
       await w.get('button[aria-label="Ballista: attack roll"]').trigger("click");
       await flushPromises();
-      expect(promptRoll).toHaveBeenLastCalledWith({ counts: { 20: 1 }, modifier: 7, label: "Ballista · Attack", mode: "normal" });
+      expect(promptRoll).toHaveBeenLastCalledWith(expect.objectContaining({ counts: { 20: 1 }, modifier: 7, label: "Ballista · Attack", modes: [] }));
       expect(spend).toHaveBeenCalledTimes(1);
       promptRoll.mockResolvedValueOnce(result(20, 0));
       await w.get('button[aria-label="Ballista: damage roll"]').trigger("click");
       await flushPromises();
       expect(promptRoll).toHaveBeenLastCalledWith(expect.objectContaining({ counts: { 8: 4 }, isDamage: true }));
       expect(spend).toHaveBeenCalledTimes(1);
+    });
+
+    it("a poisoned character's feature attack takes the disadvantage, and a cancelled prompt is still no attack", async () => {
+      // PHB 2014 "Poisoned". Bug caught: the card rolled attacks from the bare to-hit and ignored every condition.
+      sheet.rolls = testRolls({ ...member, conditions: [{ name: "Poisoned" }] });
+      const bolt: FeatureEffect = { kind: "attack", attack: { delivery: "ranged", ability: "spell" }, dice: { "1": "2d8" }, damage_type: "force" };
+      const w = mountWith([entry({ featureId: "fb", name: "Ballista", effect: bolt, className: "Bard" })]);
+      promptRoll.mockResolvedValueOnce(result(12, 7));
+      await w.get('button[aria-label="Ballista: attack roll"]').trigger("click");
+      await flushPromises();
+      const args = promptRoll.mock.calls[promptRoll.mock.calls.length - 1][0];
+      expect(args.modes).toEqual(["disadvantage"]);
+      expect(args.reasons).toContain("Disadvantage: Poisoned");
+      expect(args.modifier).toBe(7);
+    });
+
+    it("waits for the granted features before it rolls a feature attack", async () => {
+      // Bug caught: a feature attack scored before the features that join it have landed.
+      let land!: () => void;
+      sheet.rolls = testRolls(member, { settled: () => new Promise<void>((r) => { land = r; }) });
+      const bolt: FeatureEffect = { kind: "attack", attack: { delivery: "ranged", ability: "spell" }, dice: { "1": "2d8" } };
+      const w = mountWith([entry({ featureId: "fb", name: "Ballista", effect: bolt, className: "Bard" })]);
+      promptRoll.mockResolvedValue(result(12, 7));
+      promptRoll.mockClear();
+      await w.get('button[aria-label="Ballista: attack roll"]').trigger("click");
+      await flushPromises();
+      expect(promptRoll).not.toHaveBeenCalled();
+      land();
+      await flushPromises();
+      expect(promptRoll).toHaveBeenCalledTimes(1);
+    });
+
+    it("states a feature attack as a spell or weapon attack, and its delivery", async () => {
+      // Bug caught: every feature attack stated one way, so a spell-only or ranged-only effect was misjudged.
+      const spellOnly = { feature: { id: "s", name: "Arcane Eye" }, mechanics: { passive: [{ kind: "d20_mode", mode: "advantage", test: { roll: "attack", with: "spell", delivery: "ranged" } }] } };
+      sheet.rolls = testRolls(member, { features: [spellOnly] as never });
+      const spell: FeatureEffect = { kind: "attack", attack: { delivery: "ranged", ability: "spell" }, dice: { "1": "2d8" } };
+      const weapon: FeatureEffect = { kind: "attack", attack: { delivery: "ranged", ability: "dex" }, dice: { "1": "1d8" } };
+      const w = mountWith([
+        entry({ featureId: "a", name: "Bolt", effect: spell, className: "Bard" }),
+        entry({ featureId: "b", name: "Shot", effect: weapon }),
+      ]);
+      promptRoll.mockResolvedValue(result(12, 7));
+      promptRoll.mockClear();
+      await w.get('button[aria-label="Bolt: attack roll"]').trigger("click");
+      await w.get('button[aria-label="Shot: attack roll"]').trigger("click");
+      await flushPromises();
+      expect(promptRoll.mock.calls[0][0].modes).toEqual(["advantage"]);
+      expect(promptRoll.mock.calls[1][0].modes).toEqual([]);
     });
 
     it("a toggle's attack never spends: the switch-on paid for it", async () => {

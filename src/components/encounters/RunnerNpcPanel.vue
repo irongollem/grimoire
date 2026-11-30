@@ -23,8 +23,8 @@
           wis: npc.stat_block.wis ?? 10,
           cha: npc.stat_block.cha ?? 10,
         }"
-        @roll-ability="(_, label, mod) => emit('roll-check', mod, label + ' Check')"
-        @roll-save="(_, label, bonus) => emit('roll-check', bonus, label + ' Save')"
+        @roll-ability="(key, label, mod) => emit('roll-d20', abilityCheckAsk(key, label, mod))"
+        @roll-save="(key, label, bonus) => emit('roll-d20', abilitySaveAsk(key, label, bonus))"
       />
       <p v-if="npc.stat_block.senses" class="detail-line"><span>Senses</span>{{ npc.stat_block.senses }}</p>
       <p v-if="npc.stat_block.languages" class="detail-line"><span>Languages</span>{{ npc.stat_block.languages }}</p>
@@ -53,6 +53,7 @@ import RunnerRunForMe from "@/components/encounters/RunnerRunForMe.vue";
 import RunnerActionList from "@/components/encounters/RunnerActionList.vue";
 import { formatConditionImmunities, formatDefenseList } from "@/rules/statBlock/parseDefenses";
 import type { NpcListRow } from "@/types/npc.types";
+import { abilityCheckAsk, abilitySaveAsk, type RunnerD20Ask } from "@/composables/encounters/runnerD20";
 import type { RunCombatant } from "@/types/encounter.types";
 
 const { combatant, npc } = defineProps<{
@@ -64,7 +65,7 @@ const portraitOf = useFormPortraits(() => [combatant.wildshape]);
 const portrait = computed(() => portraitOf(combatant, combatant.wildshape));
 
 const emit = defineEmits<{
-  "roll-check": [modifier: number, label: string];
+  "roll-d20": [ask: RunnerD20Ask];
 }>();
 
 // Only a creature that is not on the party's side and has Actions can be run for the DM.

@@ -32,6 +32,7 @@
                   size="md"
                   :disabled="uses.isSaving.value || rollBlocked(entry)"
                   label="Attack"
+                  :tooltip="attackHint(entry)"
                   :aria-label="`${entry.name}: attack roll`"
                 />
                 <AppButton
@@ -113,6 +114,8 @@ import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
 import { useCampaignMessages } from "@/composables/campaign/useCampaignMessages";
 import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
 import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
+import { rollHint, type CharacterRolls } from "@/composables/party/characterRolls";
+import { useCharacterD20 } from "@/composables/party/useCharacterRolls";
 import { abilityMod } from "@/rules/armorClass";
 import type { ActionEntry } from "@/rules/features/characterFeatures";
 import { poolLabel } from "@/rules/features/characterFeatures";
@@ -140,8 +143,10 @@ import type { PartyMember } from "@/types/party.types";
  * sheet also starts a new use. A toggle entry (Rage-like, with an effect) paid
  * when it was switched on: its rolls never spend, and are disabled while off.
  */
-const { member, features, readonly = false } = defineProps<{
+const { member, features, rolls: givenRolls, readonly = false } = defineProps<{
   member: PartyMember;
+  /** The member's d20 answers, from the parent that already has them. */
+  rolls?: CharacterRolls;
   /** The member's resolved features, owned by the parent so the graph is built once. */
   features: CharacterFeatures;
   readonly?: boolean;
@@ -153,6 +158,9 @@ const memberRef = toRef(() => member);
 const featurePools = features.pools;
 const { actions, spellcasting } = features;
 const { promptRoll } = usePromptedRoll();
+// The character's d20 answers: a feature attack is judged by the character's conditions and features like any other (#911 wave 4).
+// The Combat tab hands over its own; the DM runner's card has none and asks for them.
+const rolls = givenRolls ?? useCharacterD20(memberRef).rolls;
 const { sendRoll } = useCampaignMessages();
 const { reportChatFailure } = useChatSendFailure();
 const uses = useFeatureUses(memberRef, featurePools);
@@ -277,8 +285,20 @@ function effectLine(entry: ActionEntry): { ok: boolean; text: string } | null {
 /** Whether the last attack roll for each entry was a natural 20, so its damage roll doubles the dice. */
 const crits = ref<Record<string, boolean>>({});
 
-function modeTag(mode: RollMode): string {
-  return mode === "advantage" ? " (Adv)" : mode === "disadvantage" ? " (Dis)" : "";
+/** What the feature's attack is, as the engine's filters read it: a spell attack when the feature attacks with the class's casting, else a weapon's. */
+function attackFacts(entry: ActionEntry, effect: ResolvedEffect) {
+  return {
+    ...(effect.delivery === null ? {} : { delivery: effect.delivery }),
+    with: entry.effect?.attack?.ability === "spell" ? ("spell" as const) : ("weapon" as const),
+  };
+}
+
+/** "Adv" or "Dis" with why, for the attack button's title; undefined when the die is straight and nothing moved it. */
+function attackHint(entry: ActionEntry): string | undefined {
+  const effect = rollOf(entry);
+  if (!effect || effect.toHit === null) return undefined;
+  const hint = rollHint(rolls.attack(attackFacts(entry, effect)));
+  return hint.badge === null || hint.title === undefined ? hint.title : `${hint.badge}: ${hint.title}`;
 }
 
 async function spendFor(entry: ActionEntry) {
@@ -293,8 +313,10 @@ async function spendFor(entry: ActionEntry) {
 async function rollAttack(entry: ActionEntry, override: RollMode | null) {
   const effect = rollOf(entry);
   if (!effect || effect.toHit === null) return;
-  const mode: RollMode = override ?? "normal";
-  const result = await promptRoll({ counts: { 20: 1 }, modifier: effect.toHit, label: `${rowName(entry)} · Attack${modeTag(mode)}`, mode });
+  // The features decide the roll; it waits for them rather than score on half of them.
+  await rolls.settled();
+  const args = rolls.args(rolls.attack(attackFacts(entry, effect)), effect.toHit, override);
+  const result = await promptRoll({ counts: { 20: 1 }, label: `${rowName(entry)} · Attack`, ...args });
   // A cancelled attack is no attack: the last roll's crit must not double the next damage.
   if (!result) {
     crits.value = { ...crits.value, [entryKey(entry)]: false };

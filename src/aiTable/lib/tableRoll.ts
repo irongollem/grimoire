@@ -1,6 +1,7 @@
 import { SKILLS } from "@/types/party.types";
 import type { SaveKey } from "@/types/party.types";
-import { combineModes } from "@/systems/dnd5e/dice/rollMode";
+import { parseBonusDice } from "@/lib/dice/bonusDice";
+import { decideMode } from "@/systems/dnd5e/dice/rollMode";
 import type { RollAnswer, RollAsk, RollMode, Rolled } from "./soloTypes";
 
 const ABILITIES: readonly SaveKey[] = ["str", "dex", "con", "int", "wis", "cha"];
@@ -45,22 +46,48 @@ export function parseRollAsk(raw: unknown): RollAsk | null {
   return { label, kind: raw.kind, ability, skill: skill.key };
 }
 
+/** The die a total uses: the face kept, raised to the floor where an effect gives one (Reliable Talent). The face itself stays as rolled. */
+export function countedDie(kept: number, floor: number | null | undefined): number {
+  return floor === null || floor === undefined ? kept : Math.max(kept, floor);
+}
+
+/** The total of a roll answer: the die it keeps (the higher with advantage, the lower with disadvantage), raised to its floor, plus the bonus. */
+export function answerTotal(answer: RollAnswer): number {
+  const kept = answer.mode === "disadvantage" ? Math.min(...answer.faces) : Math.max(...answer.faces);
+  return countedDie(kept, answer.floor) + answer.bonus;
+}
+
 /** A roll as the server worked it out, or null when its arithmetic does not hold. */
 export function parseRolled(raw: unknown): Rolled | null {
   if (!isRecord(raw)) return null;
   const label = parseLabel(raw.label);
-  const { faces, kept, bonus, total, mode, atTable } = raw;
+  const { faces, kept, bonus, total, mode, atTable, floor } = raw;
   if (label === null || !Array.isArray(faces) || faces.length < 1 || faces.length > 2 || !faces.every(isFace)) return null;
   const knownMode = MODES.find((m) => m === mode);
   if (knownMode === undefined || typeof atTable !== "boolean") return null;
   if (knownMode === "normal" && faces.length !== 1) return null;
-  if (!isFace(kept) || !faces.includes(kept) || !isBonus(bonus) || total !== kept + bonus) return null;
-  return { label, faces: [...faces], kept, bonus, total, mode: knownMode, atTable };
+  if (floor !== undefined && !isFace(floor)) return null;
+  if (!isFace(kept) || !faces.includes(kept) || !isBonus(bonus) || total !== countedDie(kept, floor) + bonus) return null;
+  return { label, faces: [...faces], kept, bonus, total, mode: knownMode, atTable, ...(floor === undefined ? {} : { floor }) };
 }
 
-/** Advantage the player chose and disadvantage a condition imposes cancel to a normal roll (PHB 2014 "Advantage and Disadvantage"). */
-export function effectiveMode(chosen: RollMode, forcedDisadvantage: boolean): RollMode {
-  return combineModes(chosen, forcedDisadvantage ? "disadvantage" : "normal");
+/**
+ * The one mode a roll is made in, from the player's own pick and every source the sheet found (a condition, a feature, an
+ * offer they ticked), decided once: any advantage with any disadvantage is a straight roll, however many of each (PHB 2014
+ * "Advantage and Disadvantage").
+ */
+export function effectiveMode(chosen: RollMode, modes: readonly RollMode[]): RollMode {
+  return decideMode([chosen, ...modes]);
+}
+
+/**
+ * What a roll's bonus dice (Bless "1d4", Bane "-1d4") come to once the page has rolled them, or null when a term cannot
+ * be rolled. The server scores a roll as `kept + bonus`, so a rolled bonus die travels as part of the flat bonus.
+ */
+export function rollBonusDice(terms: readonly string[], rollDie: (sides: number) => number): number | null {
+  const parsed = parseBonusDice(terms);
+  if (parsed.unreadable.length > 0) return null;
+  return parsed.dice.reduce((sum, die) => sum + die.sign * rollDie(die.sides), parsed.flat);
 }
 
 /** How many faces rolled on screen make this mode: two dice for advantage or disadvantage, otherwise one. */
@@ -74,13 +101,14 @@ export type RollChoice = { source: "screen"; faces: readonly number[] } | { sour
  * The `roll` a turn carries. On screen the faces are the ones rolled (two for advantage or disadvantage); at the
  * table the player types the one face they keep. Null when it is not a roll the server would accept.
  */
-export function rollBody(choice: RollChoice, mode: RollMode, bonus: number): RollAnswer | null {
-  if (!isBonus(bonus)) return null;
+export function rollBody(choice: RollChoice, mode: RollMode, bonus: number, floor: number | null = null): RollAnswer | null {
+  if (!isBonus(bonus) || (floor !== null && !isFace(floor))) return null;
+  const raised = floor === null ? {} : { floor };
   if (choice.source === "table") {
-    return isFace(choice.face) ? { faces: [choice.face], mode, bonus, atTable: true } : null;
+    return isFace(choice.face) ? { faces: [choice.face], mode, bonus, atTable: true, ...raised } : null;
   }
   if (choice.faces.length !== facesToRoll(mode) || !choice.faces.every(isFace)) return null;
-  return { faces: [...choice.faces], mode, bonus, atTable: false };
+  return { faces: [...choice.faces], mode, bonus, atTable: false, ...raised };
 }
 
 export interface RollLine {
@@ -91,7 +119,8 @@ export interface RollLine {
 
 /** The three texts of a roll in the story: the total, who rolled what, and the dice behind it. */
 export function rollLine(rolled: Rolled, who: string): RollLine {
-  const dice = `d20 (${rolled.faces.join(", ")})`;
+  const raised = rolled.floor !== undefined && rolled.floor > rolled.kept ? `, counted as ${rolled.floor}` : "";
+  const dice = `d20 (${rolled.faces.join(", ")}${raised})`;
   const bonus = rolled.bonus > 0 ? ` + ${rolled.bonus}` : rolled.bonus < 0 ? ` - ${-rolled.bonus}` : "";
   const keep = rolled.faces.length === 2 ? (rolled.mode === "advantage" ? ", the higher" : rolled.mode === "disadvantage" ? ", the lower" : "") : "";
   return {

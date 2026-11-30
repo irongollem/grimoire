@@ -23,8 +23,8 @@
       :scores="playerScores"
       :saves="playerSaves"
       :check-bonus="abilityCheckBonus"
-      @roll-ability="(_, label, mod) => rollAbilityCheck(mod, label)"
-      @roll-save="(_, label, bonus) => emit('roll-check', bonus, label + ' Save')"
+      @roll-ability="(key, label, mod) => emit('roll-d20', abilityCheckAsk(key, label, mod, { proficient: false }))"
+      @roll-save="(key, label, bonus) => emit('roll-d20', abilitySaveAsk(key, label, bonus))"
     />
     <!-- Skills -->
     <div class="detail-divider" />
@@ -55,7 +55,7 @@
       :ability-mod="abilityMod"
       :sender-name="combatant.name"
       :silent="chatSilent"
-      @roll-attack="(bonus, name, onResolved) => emit('roll-attack', bonus, name, onResolved)"
+      @roll-d20="(ask) => emit('roll-d20', ask)"
       @roll-damage="(desc, name) => emit('roll-damage', desc, name)"
       @damage-rolled="(result) => emit('damage-rolled', result)"
     />
@@ -73,7 +73,7 @@
       :combatant="combatant"
       :member="member"
       :monsters="monsters"
-      @roll-check="(mod, label) => emit('roll-check', mod, label)"
+      @roll-d20="(ask) => emit('roll-d20', ask)"
       @revert-wildshape="store.revertWildshape(combatant.instance_id)"
       @enter-wildshape="handleWildshape"
     />
@@ -94,7 +94,7 @@
       :spell-attack-bonus="spellAttackBonus"
       :spellcasting-by-class="spellcastingByClass"
       @roll-spell="(spell) => emit('roll-spell', spell)"
-      @roll-attack="(bonus, name) => emit('roll-attack', bonus, name)"
+      @roll-d20="(ask) => emit('roll-d20', ask)"
       @roll-spell-save="(spell, dc) => emit('roll-spell-save', spell, dc)"
     />
   </div>
@@ -123,7 +123,8 @@ import { useSpeciesByIds } from "@/composables/rules/useSpecies";
 import { useCharacterSpellsWithDetails } from "@/composables/party/useCharacterSpells";
 import { useClassDefinitionsByIds } from "@/composables/rules/useClassDefinitionsByIds";
 import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
-import { jackOfAllTradesBonus, skillCheckBonus, type JackOfAllTrades } from "@/rules/skillCheck";
+import { jackOfAllTradesBonus, skillCheckBonus } from "@/rules/skillCheck";
+import { abilityCheckAsk, abilitySaveAsk, characterSkillAsk, type RunnerD20Ask } from "@/composables/encounters/runnerD20";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { classLabel } from "@/lib/party/classLabel";
 import { useArmorClass } from "@/composables/party/useArmorClass";
@@ -152,8 +153,7 @@ const portraitOf = useFormPortraits(() => [combatant.wildshape]);
 const portrait = computed(() => portraitOf(combatant, combatant.wildshape));
 
 const emit = defineEmits<{
-  "roll-check": [modifier: number, label: string];
-  "roll-attack": [bonus: number, name: string, onResolved?: (rolled: boolean, crit?: boolean) => void];
+  "roll-d20": [ask: RunnerD20Ask];
   "roll-damage": [desc: string, name: string];
   "damage-rolled": [result: RollResult];
   "roll-spell": [spell: Spell];
@@ -176,7 +176,7 @@ const memberId = computed(() => member.id);
 const { data: playerSpells } = useCharacterSpellsWithDetails(memberId);
 const { data: characterClasses } = useCharacterClasses(memberId);
 const className = computed(() => classLabel(characterClasses.value));
-const { jack, settledJack } = useJackOfAllTrades(() => member);
+const { jack } = useJackOfAllTrades(() => member);
 // The character's own definitions by id, not an edition-filtered list.
 const { definitions: classDefinitions } = useClassDefinitionsByIds(characterClasses);
 
@@ -234,22 +234,21 @@ const skillSource = computed(() => ({
   skill_proficiencies: member.skill_proficiencies,
 }));
 
-function skillBonus(key: keyof SkillProficiencies, jackOfAllTrades: JackOfAllTrades = jack.value): number {
-  return skillCheckBonus(skillSource.value, key, jackOfAllTrades);
+function skillBonus(key: keyof SkillProficiencies): number {
+  return skillCheckBonus(skillSource.value, key, jack.value);
 }
 
 // Jack of All Trades on a plain check, shown on the ability table's buttons.
 const abilityCheckBonus = computed(() => {
-  const amount = jackOfAllTradesBonus(jack.value, profBonus.value, "ability");
+  const amount = jackOfAllTradesBonus(jack.value, profBonus.value, "ability", playerScores.value);
   return amount === 0 ? null : { amount, source: "Jack of All Trades" };
 });
 
-// A roll waits for the class rows that decide Jack of All Trades rather than score short.
-async function rollAbilityCheck(mod: number, label: string) {
-  emit("roll-check", mod + jackOfAllTradesBonus(await settledJack(), profBonus.value, "ability"), label + " Check");
-}
-async function rollSkillCheck(key: keyof SkillProficiencies, label: string) {
-  emit("roll-check", skillBonus(key, await settledJack()), label);
+// The roll waits for the character's grants (Jack of All Trades among them) in `useRunnerRolls`, and the engine adds them there:
+// the ask carries the sheet's own number, so Jack of All Trades is counted once.
+function rollSkillCheck(key: keyof SkillProficiencies, label: string) {
+  const ask = characterSkillAsk(skillSource.value, key, label);
+  if (ask !== null) emit("roll-d20", ask);
 }
 
 // ── Spells ────────────────────────────────────────────────────────────────────

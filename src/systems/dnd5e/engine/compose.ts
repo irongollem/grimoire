@@ -67,34 +67,40 @@ const includesAny = (wanted: readonly string[], have: readonly string[] | undefi
   have !== undefined && have.some((h) => wanted.some((w) => w.toLowerCase() === h.toLowerCase()));
 
 /**
- * Whether a filter covers a roll. A part the filter names but the roll does not state does not match. An initiative
- * roll also counts as a Dex check, a concentration roll as a Con save and a death save as a save.
+ * Whether a filter covers a roll. A part the filter names but the roll does not state does not match, unless
+ * `unstated` is "wildcard": then it does, which is how an effect that WOULD match once the roll's missing part is known
+ * is found (`resolveD20`'s offers). A part the roll states and the filter contradicts never matches either way.
+ * An initiative roll also counts as a Dex check, made without proficiency (so a Jack of All Trades that covers any
+ * unproficient check covers it, and one that needs a skill does not); a concentration roll counts as a Con save and a
+ * death save as a save. Those three state everything about themselves, so nothing of them is ever unstated.
  */
-export function matchesD20(filter: D20Test, roll: D20Roll): boolean {
+export function matchesD20(filter: D20Test, roll: D20Roll, unstated: "refuse" | "wildcard" = "refuse"): boolean {
+  const open = unstated === "wildcard";
   switch (filter.roll) {
     case "any":
       return true;
     case "attack": {
       if (roll.roll !== "attack") return false;
-      if (filter.delivery !== undefined && filter.delivery !== roll.delivery) return false;
-      if (filter.with !== undefined && filter.with !== roll.with) return false;
-      if (filter.within_five_feet !== undefined && filter.within_five_feet !== roll.within_five_feet) return false;
+      if (filter.delivery !== undefined && filter.delivery !== roll.delivery && !(open && roll.delivery === undefined)) return false;
+      if (filter.with !== undefined && filter.with !== roll.with && !(open && roll.with === undefined)) return false;
+      if (filter.within_five_feet !== undefined && filter.within_five_feet !== roll.within_five_feet && !(open && roll.within_five_feet === undefined)) return false;
       return true;
     }
     case "check": {
       if (roll.roll !== "check" && roll.roll !== "initiative") return false;
       const ability: AbilityKey | undefined = roll.roll === "initiative" ? "dex" : roll.ability;
-      if (filter.abilities && (ability === undefined || !filter.abilities.includes(ability))) return false;
-      if (filter.skills && (roll.roll !== "check" || roll.skill === undefined || !filter.skills.includes(roll.skill))) return false;
-      if (filter.skill_only && (roll.roll !== "check" || roll.skill === undefined)) return false;
-      if (filter.unproficient_only && (roll.roll !== "check" || roll.proficient !== false)) return false;
+      if (filter.abilities && (ability === undefined ? !open : !filter.abilities.includes(ability))) return false;
+      const skill = roll.roll === "check" ? roll.skill : undefined;
+      if (filter.skills && (roll.roll !== "check" || (skill === undefined ? !open : !filter.skills.includes(skill)))) return false;
+      if (filter.skill_only && (roll.roll !== "check" || (skill === undefined && !open))) return false;
+      if (filter.unproficient_only && roll.roll === "check" && (roll.proficient === undefined ? !open : roll.proficient !== false)) return false;
       return true;
     }
     case "save": {
       if (roll.roll !== "save" && roll.roll !== "concentration" && roll.roll !== "death_save") return false;
       const ability: AbilityKey | undefined = roll.roll === "concentration" ? "con" : roll.roll === "save" ? roll.ability : undefined;
-      if (filter.abilities && (ability === undefined || !filter.abilities.includes(ability))) return false;
-      if (filter.against && (roll.roll !== "save" || !includesAny(filter.against, roll.against))) return false;
+      if (filter.abilities && (ability === undefined ? !(open && roll.roll === "save") : !filter.abilities.includes(ability))) return false;
+      if (filter.against && (roll.roll !== "save" || (roll.against === undefined ? !open : !includesAny(filter.against, roll.against)))) return false;
       return true;
     }
     case "initiative":
@@ -104,12 +110,17 @@ export function matchesD20(filter: D20Test, roll: D20Roll): boolean {
   }
 }
 
+/** What makes two sourced effects one: the same source's same effect. */
+export function sourceKey(sourced: Sourced): string {
+  return `${sourced.source.kind}:${sourced.source.id}:${JSON.stringify(sourced.effect)}`;
+}
+
 /** Drops a repeat of the same source's same effect, so one source counts once however many ways it was collected. */
 export function dedupeBySource(effects: readonly Sourced[]): Sourced[] {
   const seen = new Set<string>();
   const out: Sourced[] = [];
   for (const sourced of effects) {
-    const key = `${sourced.source.kind}:${sourced.source.id}:${JSON.stringify(sourced.effect)}`;
+    const key = sourceKey(sourced);
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(sourced);
@@ -237,6 +248,18 @@ export function composeSpeed(effects: readonly Sourced[], subject: EngineSubject
     reasons.push(cap.source);
   }
   return { value: Math.max(0, value), reasons };
+}
+
+/**
+ * Whether a speed cap of 0 holds for this movement: a condition that stops it ("Your Speed is 0", "can't move", 2014
+ * Exhaustion 5). The question Dodging asks (it is lost at Speed 0) and the movement budget's first line; answered from the
+ * same effects the speed itself is, so no list of conditions is kept beside them.
+ */
+export function composeSpeedStopped(effects: readonly Sourced[], subject: EngineSubject, movement: Movement): { value: boolean; reasons: Sourced[] } {
+  const reasons = effects.filter(
+    (s) => s.effect.kind === "speed" && s.effect.op === "cap" && (s.effect.mode === movement || s.effect.mode === "all") && sumAmounts(s.effect.value, subject, s.source) <= 0,
+  );
+  return { value: reasons.length > 0, reasons };
 }
 
 // ── Best value wins ───────────────────────────────────────────────────────────

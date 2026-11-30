@@ -12,12 +12,15 @@ import {
   composeMode,
   composeSenses,
   composeSpeed,
+  composeSpeedStopped,
+  dedupeBySource,
   holds,
   matchesD20,
+  sourceKey,
   type Defenses,
 } from "./compose.ts";
 import { collectEffects } from "./collect.ts";
-import type { D20Roll, Resolved, SenseKind, Sourced, Unlock } from "./effects.types.ts";
+import type { D20Roll, PassiveEffect, Resolved, SenseKind, Sourced, Unlock } from "./effects.types.ts";
 import type { EngineContext, EngineSubject, SizeCategory } from "./subject.types.ts";
 
 /**
@@ -38,11 +41,25 @@ export interface D20Result {
   dice: string[];
   /** A natural roll below this counts as this. */
   floor: number | null;
+  /**
+   * Effects that would apply if a part of the roll the caller did not state were known: a save asked without what it
+   * resists, an attack without its delivery, a check without whether it is proficient. "Apply when known, offer
+   * otherwise": the person can accept one (`withOffers`). A part that is stated and different never offers, and a
+   * toggle on the creature is always known, so it is never offered.
+   */
+  offers: Sourced[];
 }
 
+/** A d20 answer with every effect that moved it: the number a caller adds, and why. */
+export type D20Answer = D20Result & { reasons: Sourced[] };
+
+type D20Effect = Extract<PassiveEffect, { kind: "d20_mode" | "d20_bonus" | "d20_floor" }>;
+const isD20 = (s: Sourced): s is Sourced & { effect: D20Effect } => s.effect.kind === "d20_mode" || s.effect.kind === "d20_bonus" || s.effect.kind === "d20_floor";
+
 /**
- * A d20 Test: the bearer's own effects plus the `against` effects of `ctx.target`. A roll the bearer makes is judged
- * by its own effects; an attack is also judged by what the target is suffering.
+ * A d20 Test: the bearer's own effects, the `against` effects of `ctx.target`, the facts of the roll (`ctx.situation`)
+ * and any offers the person accepted (`ctx.accepted`), composed once. A roll the bearer makes is judged by its own
+ * effects; an attack is also judged by what the target is suffering.
  */
 export function resolveD20(subject: EngineSubject, ctx: EngineContext & { test: D20Roll }): Resolved<D20Result> {
   const { test } = ctx;
@@ -50,14 +67,38 @@ export function resolveD20(subject: EngineSubject, ctx: EngineContext & { test: 
   const against = target
     ? collectEffects(target, ctx).filter((s) => s.effect.side === "against" && holds(s.effect.when, target, ctx.ruleset))
     : [];
-  const applies = [...own(subject, ctx), ...against].filter((s) => {
-    const e = s.effect;
-    return (e.kind === "d20_mode" || e.kind === "d20_bonus" || e.kind === "d20_floor") && matchesD20(e.test, test);
-  });
+  const candidates = [...own(subject, ctx), ...against].filter(isD20);
+  const accepted = (ctx.accepted === undefined ? [] : ctx.accepted).filter(isD20);
+  const taken = new Set(accepted.map(sourceKey));
+  const applies = [
+    ...candidates.filter((s) => matchesD20(s.effect.test, test)),
+    ...(ctx.situation === undefined ? [] : ctx.situation).filter((s) => isD20(s) && matchesD20(s.effect.test, test)),
+    ...accepted,
+  ];
+  const offers = dedupeBySource(candidates.filter((s) => !matchesD20(s.effect.test, test) && matchesD20(s.effect.test, test, "wildcard") && !taken.has(sourceKey(s))));
   const { mode, reasons: modeReasons } = composeMode(applies);
-  const { bonus, dice, reasons: bonusReasons } = composeBonus(applies, subject);
+  // An amount is the BEARER's: a bonus the target's `against` effect gives (an ability modifier, its proficiency) is worked out
+  // from the target, not from the creature rolling.
+  const ownApplies = applies.filter((s) => s.effect.side !== "against");
+  const theirs = applies.filter((s) => s.effect.side === "against");
+  const mine = composeBonus(ownApplies, subject);
+  const their = target === undefined ? { bonus: 0, dice: [] as string[], reasons: [] as Sourced[] } : composeBonus(theirs, target);
+  const bonus = mine.bonus + their.bonus;
+  const dice = [...mine.dice, ...their.dice];
+  const bonusReasons = [...mine.reasons, ...their.reasons];
   const { floor, reasons: floorReasons } = composeFloor(applies);
-  return { value: { mode, bonus, dice, floor }, reasons: [...modeReasons, ...bonusReasons, ...floorReasons] };
+  return { value: { mode, bonus, dice, floor, offers }, reasons: [...modeReasons, ...bonusReasons, ...floorReasons] };
+}
+
+/** `resolveD20` flattened to what a caller keeps: the result with its reasons beside it. */
+export function askD20(subject: EngineSubject, ctx: EngineContext & { test: D20Roll }): D20Answer {
+  const { value, reasons } = resolveD20(subject, ctx);
+  return { ...value, reasons };
+}
+
+/** The same question once the person has accepted some of its offers: they join the one composition. */
+export function withOffers(subject: EngineSubject, ctx: EngineContext & { test: D20Roll }, accepted: readonly Sourced[]): D20Answer {
+  return askD20(subject, { ...ctx, accepted: [...(ctx.accepted === undefined ? [] : ctx.accepted), ...accepted] });
 }
 
 export function resolveAc(subject: EngineSubject, ctx: EngineContext): Resolved<number> {
@@ -66,6 +107,11 @@ export function resolveAc(subject: EngineSubject, ctx: EngineContext): Resolved<
 
 export function resolveSpeed(subject: EngineSubject, ctx: EngineContext): Resolved<number> {
   return composeSpeed(own(subject, ctx), subject, ctx.movement ?? "walk");
+}
+
+/** Whether a condition stops this movement outright (a speed cap of 0), and which. */
+export function speedIsStopped(subject: EngineSubject, ctx: EngineContext): Resolved<boolean> {
+  return composeSpeedStopped(own(subject, ctx), subject, ctx.movement ?? "walk");
 }
 
 export function resolveDefenses(subject: EngineSubject, ctx: EngineContext): Resolved<Defenses> {

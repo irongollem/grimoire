@@ -55,6 +55,18 @@ export interface EngineContext {
   test?: D20Roll;
   /** The creature a roll is made against: its `against` effects apply to the roll. */
   target?: EngineSubject;
+  /**
+   * Facts of this one roll that are not on either creature (Dodging, a ranged attack with an enemy beside the
+   * attacker, long range, the DM's mode, the player's pick, a 2024 creature surprised on its initiative): `d20_mode`
+   * effects that `resolveD20` composes with everything else, so one decision covers every source. A filter on one is
+   * matched against the roll like any other.
+   */
+  situation?: readonly Sourced[];
+  /**
+   * Effects the person has accepted from `D20Result.offers`: a part of the roll the caller could not state turned out to
+   * be so, and the effect that waited on it now joins the composition (`withOffers`). Not matched against the roll again.
+   */
+  accepted?: readonly Sourced[];
   /** The kind of attack an `attacks_per_action` effect with `only` is asked about. */
   attacksWith?: "pact_weapon";
   /** Which movement `resolveSpeed` answers for. Absent is walking. */

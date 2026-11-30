@@ -55,7 +55,7 @@
 
       <RunnerRunForMe v-if="sections.length > 0 && c.type !== 'player'" :combatant="c" class="mt-2" />
       <RunnerActionList v-if="sections.length > 0" :combatant="c" :sections="sections" class="mt-2" />
-      <PlayPcAttacks v-else-if="member" :key="member.id" class="mt-2" :member="member" :sender-name="c.name" />
+      <PlayPcAttacks v-else-if="member" :key="member.id" class="mt-2" :member="member" :combatant="c" :sender-name="c.name" />
       <p v-else-if="c.type === 'player'" class="mt-2 text-caption text-muted-foreground">Their attacks and spells are on the full sheet.</p>
 
       <label class="mt-3 flex items-center gap-2 text-caption text-muted-foreground">

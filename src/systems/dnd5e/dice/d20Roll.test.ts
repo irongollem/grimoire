@@ -100,3 +100,77 @@ describe("scoreRoll (a physical roll typed in by a player)", () => {
     expect(scoreRoll({ 6: 1 }, 0, "normal", { 6: [4], 20: [20] }).total).toBe(4);
   });
 });
+
+describe("a 5e roll with bonus dice and a floor", () => {
+  const bonus = (sides: DieSize, sign: 1 | -1) => ({ sides, sign });
+
+  it("raises a kept d20 below the floor in the total and the shown die (Reliable Talent)", () => {
+    const r = scoreRoll({ 20: 1 }, 5, "normal", { 20: [4] }, { floor: 10 });
+    expect(r.total).toBe(15);
+    expect(r.breakdown).toEqual([{ val: 10, dropped: false }]);
+  });
+
+  it("leaves a d20 at or above the floor alone", () => {
+    expect(scoreRoll({ 20: 1 }, 0, "normal", { 20: [14] }, { floor: 10 }).total).toBe(14);
+  });
+
+  it("still calls a natural 1 a fumble when the floor lifts it", () => {
+    const r = scoreRoll({ 20: 1 }, 0, "normal", { 20: [1] }, { floor: 10 });
+    expect(r.total).toBe(10);
+    expect(r.isFumble).toBe(true);
+  });
+
+  it("reads the floor after advantage: the kept die is raised, the dropped die is shown as rolled", () => {
+    const r = scoreRoll({ 20: 1 }, 0, "advantage", { 20: [3, 6] }, { floor: 10 });
+    expect(r.breakdown).toEqual([
+      { val: 10, dropped: false },
+      { val: 3, dropped: true },
+    ]);
+    expect(r.total).toBe(10);
+  });
+
+  it("does not raise any d20 of a pool of several (the floor is a single check's)", () => {
+    expect(scoreRoll({ 20: 2 }, 0, "normal", { 20: [3, 4] }, { floor: 10 }).total).toBe(7);
+  });
+
+  it("does not raise a damage die (the floor is the d20's)", () => {
+    expect(scoreRoll({ 6: 1 }, 0, "normal", { 6: [2] }, { floor: 10 }).total).toBe(2);
+  });
+
+  it("adds bonus dice after the roll with their sign, in the breakdown and the label", () => {
+    const r = scoreRoll({ 20: 1 }, 2, "normal", { 20: [12] }, { bonus: [bonus(4, 1), bonus(4, -1)], bonusFaces: [3, 1] });
+    expect(r.total).toBe(12 + 2 + 3 - 1);
+    expect(r.breakdown).toEqual([
+      { val: 12, dropped: false },
+      { val: 3, dropped: false },
+      { val: -1, dropped: false },
+    ]);
+    expect(r.label).toBe("1d20+2+1d4-1d4");
+  });
+
+  it("keeps advantage on the lone d20 beside a bonus d20 (the bonus is not a second pool d20)", () => {
+    const r = scoreRoll({ 20: 1 }, 0, "advantage", { 20: [4, 15] }, { bonus: [bonus(20, 1)], bonusFaces: [7] });
+    expect(r.breakdown[0]).toEqual({ val: 15, dropped: false });
+    expect(r.total).toBe(15 + 7);
+    expect(r.label.endsWith(" (Adv)")).toBe(true);
+  });
+
+  it("does not let a bonus d20 showing 20 or 1 make the roll a crit or fumble", () => {
+    const r = scoreRoll({ 20: 1 }, 0, "normal", { 20: [9] }, { bonus: [bonus(20, 1), bonus(20, -1)], bonusFaces: [20, 1] });
+    expect(r.isCrit).toBe(false);
+    expect(r.isFumble).toBe(false);
+  });
+
+  it("keeps the roll's own d20 first so consumers find it by the first undropped die", () => {
+    const r = scoreRoll({ 20: 1 }, 0, "disadvantage", { 20: [18, 6] }, { bonus: [bonus(4, 1)], bonusFaces: [2] });
+    expect(r.breakdown.find((d) => !d.dropped)).toEqual({ val: 6, dropped: false });
+  });
+
+  it("rolls a face for every bonus die digitally, several of one size", () => {
+    const spy = vi.spyOn(Math, "random");
+    spy.mockReturnValueOnce(0.5).mockReturnValueOnce(0).mockReturnValueOnce(0.99);
+    const r = rollWithRules(dnd5eDiceRules, { 20: 1 }, 0, "normal", undefined, { bonus: [bonus(4, 1), bonus(4, 1)] });
+    expect(r.breakdown.map((d) => d.val)).toEqual([11, 1, 4]);
+    vi.restoreAllMocks();
+  });
+});

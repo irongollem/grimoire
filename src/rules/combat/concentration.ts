@@ -1,4 +1,5 @@
 import { INCAPACITATING_CONDITIONS } from "../conditions.ts";
+import { flooredDie } from "../d20.ts";
 import type { AppliedCondition } from "../../types/condition.types.ts";
 import type { RulesetKey } from "../../types/ruleset.types.ts";
 
@@ -20,9 +21,11 @@ export function resolveConcentration(input: {
   d20: number;
   conSaveBonus: number;
   ruleset: RulesetKey;
-  penalty?: number;
+  d20Bonus?: number;
+  /** A floor on the natural roll: the total uses the die raised to it. */
+  floor?: number | null;
 }): { dc: number; total: number; maintained: boolean } {
   const dc = concentrationDc(input.damage, input.ruleset);
-  const total = input.d20 + input.conSaveBonus + (input.penalty ?? 0);
+  const total = flooredDie(input.d20, input.floor) + input.conSaveBonus + (input.d20Bonus ?? 0);
   return { dc, total, maintained: total >= dc };
 }

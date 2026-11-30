@@ -25,12 +25,15 @@
  */
 import type { DieSize, RollResult } from "../../../lib/dice/dice.ts";
 import type { RollMode } from "../../../systems/dnd5e/dice/rollMode.ts";
+import type { Sourced } from "../../../systems/dnd5e/engine/effects.types.ts";
+import { sourceModes } from "../../../systems/dnd5e/engine/reasons.ts";
 import type { RunCombatant } from "../../../types/encounter.types.ts";
 import type { RulesetKey } from "../../../types/ruleset.types.ts";
 import type { Defenses, SaveAbility } from "../../../types/statBlock.types.ts";
 import type { FightCommand } from "../fightCommands.ts";
 import type { FightEffect } from "../fightState.ts";
 import type { Cover } from "../terrain/sight.ts";
+import type { D20Creature, D20Extras } from "../../d20.ts";
 
 // ── the outside world ───────────────────────────────────────────────────────────
 
@@ -41,6 +44,13 @@ export interface DiceAsk {
   label: string;
   /** Advantage or disadvantage, for a lone d20; absent on a damage roll. */
   mode?: RollMode;
+  /**
+   * Every source of advantage or disadvantage on this roll, each undecided (`sourceModes` of the d20 answer's reasons): `mode`
+   * is what they compose to, for a source of dice that decides nothing more (the server). A source that can still add a choice
+   * (the DM's browser, where the player picks) composes its pick with THESE once, never with `mode`, so a pick of advantage
+   * against one disadvantage and one condition's advantage is not read as a third cancelling pair. Absent on a roll with no d20 answer.
+   */
+  modes?: readonly RollMode[];
   /** Whose roll it is, for the log. */
   senderName?: string;
   /** The instance id of the creature making the roll, when it is one creature's (a save), so a source can hold a person's faces for exactly that creature. */
@@ -73,6 +83,12 @@ export interface ResolutionContext {
   defensesFor(c: RunCombatant): Defenses;
   /** A save bonus from the stat block, or null when the combatant has none (a player rolls their own). */
   saveBonusFor(c: RunCombatant, ability: SaveAbility): number | null;
+  /**
+   * What the rules know of a combatant besides its conditions, for its d20 rolls (#911 wave 4): the features it holds (their
+   * advantage, their bonus, their floor), its level, proficiency bonus and scores. Absent, or answering nothing for a
+   * creature, a roll is judged by the conditions alone.
+   */
+  creatureFor?(c: RunCombatant): D20Extras;
   /** The combatant as the fight holds it now: a held reference goes stale the moment a command is applied. */
   live(c: RunCombatant): RunCombatant;
   /** Puts a command into the fight and returns what the rules raised (a dying player's outcome, a concentration check owed ...). */
@@ -125,15 +141,21 @@ export function keptD20(roll: RollResult): number {
   return kept.val;
 }
 
+/** A combatant as the d20 rules see it: what the context knows of it, and its conditions as the fight holds them now. */
+export function d20CreatureOf(ctx: ResolutionContext, c: RunCombatant): D20Creature {
+  return { ...(ctx.creatureFor === undefined ? {} : ctx.creatureFor(c)), conditions: c.conditions };
+}
+
 export async function rollD20(
   ctx: ResolutionContext,
   label: string,
   modifier: number,
-  mode: RollMode,
+  d20: { mode: RollMode; reasons?: readonly Sourced[]; modes?: readonly RollMode[] },
   roller: RunCombatant,
   opts: RollOptions,
 ): Promise<RollResult | null> {
-  const rolled = await ctx.dice({ counts: { 20: 1 }, modifier, label, mode, senderName: roller.name, rollerId: roller.instance_id, silent: opts.silent });
+  const modes = d20.modes !== undefined ? d20.modes : d20.reasons === undefined ? undefined : sourceModes(d20.reasons);
+  const rolled = await ctx.dice({ counts: { 20: 1 }, modifier, label, mode: d20.mode, ...(modes === undefined ? {} : { modes }), senderName: roller.name, rollerId: roller.instance_id, silent: opts.silent });
   return rolled ? rolled.result : null;
 }
 

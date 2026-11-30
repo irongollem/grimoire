@@ -1,4 +1,7 @@
+import { reasonLabels } from "../systems/dnd5e/engine/reasons.ts";
 import { describe, it, expect } from "vitest";
+import type { PassiveEffect } from "../systems/dnd5e/engine/effects.types.ts";
+import { jackOfAllTrades } from "./skillCheck.ts";
 import { characterInitiativeSource, initiativeModifier, initiativeRoll, cannotReactWhileSurprised, losesFirstTurnToSurprise, ownInitiativeModifier } from "@/rules/initiative";
 import { NO_JACK, ANY_CHECK, SKILL_CHECK } from "@/test/jackOfAllTrades";
 
@@ -29,20 +32,90 @@ describe("initiativeRoll", () => {
   it("takes the 2024 Exhaustion penalty, initiative being a d20 test", () => {
     // SRD 5.2 Exhaustion: d20 tests drop by 2 times the level.
     const roll = initiativeRoll({ dex_mod: 3, conditions: [{ name: "Exhaustion", level: 2 }] }, "2024");
-    expect(roll).toEqual({ modifier: -1, disadvantage: false });
+    expect(roll).toMatchObject({ modifier: -1, mode: "normal", bonus: -4 });
   });
   it("rolls at disadvantage under 2014 Exhaustion, with no penalty", () => {
     // PHB 2014 Exhaustion level 1: disadvantage on ability checks.
     const roll = initiativeRoll({ dex_mod: 3, conditions: [{ name: "Exhaustion", level: 1 }] }, "2014");
-    expect(roll).toEqual({ modifier: 3, disadvantage: true });
+    expect(roll).toMatchObject({ modifier: 3, mode: "disadvantage", bonus: 0 });
   });
   it("rolls at disadvantage while Poisoned, in either edition", () => {
-    expect(initiativeRoll({ dex_mod: 3, conditions: [{ name: "Poisoned" }] }, "2024").disadvantage).toBe(true);
+    expect(initiativeRoll({ dex_mod: 3, conditions: [{ name: "Poisoned" }] }, "2024").mode).toBe("disadvantage");
+  });
+});
+
+describe("initiativeRoll through the engine", () => {
+  // Bug: the DM's mode and the player's pick had no way into an initiative roll, so a picked advantage was lost.
+  it("composes the DM's mode and the player's pick with the conditions", () => {
+    const poisoned = { dex_mod: 1, conditions: [{ name: "Poisoned" }] };
+    expect(initiativeRoll(poisoned, "2024", { dmMode: "advantage" }).mode).toBe("normal");
+    expect(initiativeRoll({ dex_mod: 1, conditions: [] }, "2024", { playerMode: "advantage" }).mode).toBe("advantage");
+  });
+  // Bug: a Poisoned reason that says nothing, so the DM cannot see why initiative rolls twice.
+  it("says why: the sources of the mode and of the bonus", () => {
+    const roll = initiativeRoll({ dex_mod: 1, conditions: [{ name: "Poisoned" }], surprised: true }, "2024");
+    expect(reasonLabels(roll.reasons, roll.mode)).toEqual(["Poisoned", "Surprised"]);
+  });
+  // Bug: Jack of All Trades counted twice, once baked into initiative_extra when the combatant joined and once more by the roll.
+  it("never re-adds what the character baked into initiative_extra: the roll reads conditions only", () => {
+    expect(initiativeRoll({ dex_mod: 3, initiative_extra: 1, conditions: [] }, "2014").modifier).toBe(4);
+  });
+});
+
+describe("initiative with the character's features", () => {
+  const bard = { str: 10, dex: 16, con: 10, int: 10, wis: 10, cha: 10, initiative_bonus: 0, proficiency_bonus: 3, wildshape_state: null, conditions: [] };
+  const held = (name: string, ...passive: PassiveEffect[]) => jackOfAllTrades([{ feature: { id: name, name }, mechanics: { passive } }], "2024");
+  const feral = held("Feral Instinct", { kind: "d20_mode", test: { roll: "initiative" }, mode: "advantage" });
+
+  // Bug: a Barbarian's Feral Instinct never reached initiative, because the roll read conditions only.
+  it("a feature's advantage reaches the roll, and says which feature", () => {
+    const roll = initiativeRoll(characterInitiativeSource(bard, feral), "2024");
+    expect(roll.mode).toBe("advantage");
+    expect(reasonLabels(roll.reasons, roll.mode)).toEqual(["Feral Instinct"]);
+  });
+
+  // Bug: Alert's +5 counted twice, once baked into initiative_extra when the combatant joined and once more by the roll.
+  it("a flat bonus an initiative roll gets from a feature is in the baked extra and not added again", () => {
+    const alert = held("Alert", { kind: "d20_bonus", test: { roll: "initiative" }, add: [{ kind: "flat", value: 5 }] });
+    const source = characterInitiativeSource(bard, alert);
+    expect(source.initiative_extra).toBe(5);
+    expect(initiativeModifier(source)).toBe(8);
+    expect(initiativeRoll(source, "2024").modifier).toBe(8);
+    expect(initiativeRoll(source, "2024").bonus).toBe(5);
+  });
+
+  it("the conditions' own bonus still lands on top: Alert and 2024 Exhaustion 1 is +3, not +5 and not -2", () => {
+    const alert = held("Alert", { kind: "d20_bonus", test: { roll: "initiative" }, add: [{ kind: "flat", value: 5 }] });
+    const source = { ...characterInitiativeSource(bard, alert), conditions: [{ name: "Exhaustion", level: 1 }] };
+    expect(initiativeRoll(source, "2024").modifier).toBe(3 + 5 - 2);
+  });
+
+  // Dread Ambusher adds the Wisdom modifier: WIS 18 is +4, a worn form leaves Wisdom alone and swaps only Dexterity (+1 for a DEX 12 form).
+  // Bug caught: the amount read a neutral 10 and added +0, so the sheet, Hearth and the roll all lost it.
+  it("an ability amount on an initiative bonus reads the character's real score, on the sheet and in the roll", () => {
+    const stalker = held("Dread Ambusher", { kind: "d20_bonus", test: { roll: "initiative" }, add: [{ kind: "ability", ability: "wis" }] });
+    const gloom = { ...bard, wis: 18 };
+    expect(characterInitiativeSource(gloom, stalker).initiative_extra).toBe(4);
+    expect(ownInitiativeModifier(gloom, stalker)).toBe(3 + 4);
+    expect(initiativeRoll(characterInitiativeSource(gloom, stalker), "2024").modifier).toBe(7);
+  });
+  it("a Wild Shape form's Dexterity replaces the character's in an ability amount, never the other scores", () => {
+    const dexterous = held("Quick Study", { kind: "d20_bonus", test: { roll: "initiative" }, add: [{ kind: "ability", ability: "dex" }] });
+    const shaped = { ...bard, dex: 10, wildshape_state: { monster_id: "w", beast_name: "Wolf", beast_image_url: null, beast_hp: 11, beast_max_hp: 11, beast_ac: "13", beast_dex: 14 } };
+    expect(characterInitiativeSource(shaped, dexterous).initiative_extra).toBe(2);
+    expect(characterInitiativeSource({ ...shaped, wildshape_state: null }, dexterous).initiative_extra).toBe(0);
+  });
+
+  // JoaT 2014 reaches initiative as before; the 2024 skill-only reading does not.
+  it("keeps Jack of All Trades exactly: 2014 adds half proficiency, 2024 adds nothing", () => {
+    expect(characterInitiativeSource(bard, ANY_CHECK).initiative_extra).toBe(1);
+    expect(characterInitiativeSource(bard, SKILL_CHECK).initiative_extra).toBe(0);
+    expect(initiativeRoll(characterInitiativeSource(bard, ANY_CHECK), "2014").modifier).toBe(4);
   });
 });
 
 describe("characterInitiativeSource", () => {
-  const bard = { dex: 16, initiative_bonus: 0, proficiency_bonus: 3, wildshape_state: null, conditions: [] };
+  const bard = { str: 10, dex: 16, con: 10, int: 10, wis: 10, cha: 10, initiative_bonus: 0, proficiency_bonus: 3, wildshape_state: null, conditions: [] };
   it("adds a 2014 Bard's Jack of All Trades, initiative being a Dexterity check", () => {
     // PHB 2014 Jack of All Trades reaches any ability check: +3 DEX, half of PB 3 rounded down is 1.
     expect(initiativeModifier(characterInitiativeSource(bard, ANY_CHECK))).toBe(4);
@@ -58,29 +131,29 @@ describe("characterInitiativeSource", () => {
     const shaped = { ...bard, wildshape_state: { monster_id: "wolf", beast_name: "Wolf", beast_image_url: null, beast_hp: 11, beast_max_hp: 11, beast_ac: "13", beast_dex: 10 } };
     expect(initiativeModifier(characterInitiativeSource(shaped, NO_JACK))).toBe(0);
     const poisoned = { ...bard, conditions: [{ name: "Poisoned" }] };
-    expect(initiativeRoll(characterInitiativeSource(poisoned, NO_JACK), "2014").disadvantage).toBe(true);
+    expect(initiativeRoll(characterInitiativeSource(poisoned, NO_JACK), "2014").mode).toBe("disadvantage");
   });
 });
 
 describe("ownInitiativeModifier", () => {
   it("prints the character's own DEX and extras, ignoring a Wild Shape form they happen to wear", () => {
     // A printed sheet is the character, not the beast: DEX 16 (+3), Alert +5, a 2014 Bard 2 at PB 2 adds 1.
-    expect(ownInitiativeModifier({ dex: 16, initiative_bonus: 5, proficiency_bonus: 2 }, ANY_CHECK)).toBe(9);
+    expect(ownInitiativeModifier({ str: 10, dex: 16, con: 10, int: 10, wis: 10, cha: 10, initiative_bonus: 5, proficiency_bonus: 2 }, ANY_CHECK)).toBe(9);
   });
 });
 
 describe("surprise (SRD 5.2 \"Surprise\"; PHB 2014 ch. 9 \"Surprise\")", () => {
   // Bug: the surprised flag was shown and cleared but never changed a roll or a turn.
   it("rolls initiative with disadvantage under 2024 when surprised, and not otherwise", () => {
-    expect(initiativeRoll({ dex_mod: 2, conditions: [], surprised: true }, "2024").disadvantage).toBe(true);
-    expect(initiativeRoll({ dex_mod: 2, conditions: [], surprised: false }, "2024").disadvantage).toBe(false);
-    expect(initiativeRoll({ dex_mod: 2, conditions: [] }, "2024").disadvantage).toBe(false);
+    expect(initiativeRoll({ dex_mod: 2, conditions: [], surprised: true }, "2024").mode).toBe("disadvantage");
+    expect(initiativeRoll({ dex_mod: 2, conditions: [], surprised: false }, "2024").mode).toBe("normal");
+    expect(initiativeRoll({ dex_mod: 2, conditions: [] }, "2024").mode).toBe("normal");
   });
   it("does not touch the 2014 initiative roll: there surprise costs the first turn instead", () => {
-    expect(initiativeRoll({ dex_mod: 2, conditions: [], surprised: true }, "2014").disadvantage).toBe(false);
+    expect(initiativeRoll({ dex_mod: 2, conditions: [], surprised: true }, "2014").mode).toBe("normal");
   });
   it("a surprised 2024 creature that is also Poisoned has one disadvantage, not two", () => {
-    expect(initiativeRoll({ dex_mod: 2, conditions: [{ name: "Poisoned" }], surprised: true }, "2024")).toEqual({ modifier: 2, disadvantage: true });
+    expect(initiativeRoll({ dex_mod: 2, conditions: [{ name: "Poisoned" }], surprised: true }, "2024")).toMatchObject({ modifier: 2, mode: "disadvantage" });
   });
 
   it("loses the first turn under 2014 only: round 1, flagged", () => {

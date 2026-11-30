@@ -10,7 +10,7 @@
     :attack-bonus="atk.attackBonus"
     :damage-label="atk.damageDice ? actionDiceLabel(atk.damageDice) : atk.shape?.kind === 'unarmed' ? atk.damageFixed : null"
     :description="atk.description"
-    @attack="emit('roll-attack', atk.attackBonus, atk.name, resolvedFor(atk.key))"
+    @attack="emit('roll-d20', attackAsk(atk.name, atk.attackBonus, { delivery: 'melee', with: atk.shape?.kind === 'unarmed' ? 'unarmed' : 'weapon' }, resolvedFor(atk.key)))"
     @damage="toggleDamage(atk.key)"
   >
     <template #below>
@@ -118,6 +118,7 @@ import type { AttackShape } from "@/rules/features/resolve";
 import type { CharacterFeatures } from "@/composables/features/useCharacterFeatures";
 import DamageRiderPicker from "@/components/features/DamageRiderPicker.vue";
 import RunnerPcAttackRow from "@/components/encounters/RunnerPcAttackRow.vue";
+import { attackAsk, type RunnerD20Ask } from "@/composables/encounters/runnerD20";
 import { IconLightning, IconRangedAttack, IconSpellAttack, IconThrownAttack } from "@/lib/icons";
 
 const { member, features, profBonus, abilityMod, senderName, silent = false, compact = false } = defineProps<{
@@ -135,7 +136,7 @@ const { member, features, profBonus, abilityMod, senderName, silent = false, com
 }>();
 
 const emit = defineEmits<{
-  "roll-attack": [bonus: number, name: string, onResolved?: (rolled: boolean, crit?: boolean) => void];
+  "roll-d20": [ask: RunnerD20Ask];
   "roll-damage": [desc: string, name: string];
   "damage-rolled": [result: RollResult];
 }>();
@@ -170,7 +171,7 @@ const { mutateAsync: updateMember } = useUpdatePartyMember();
 // A custom attack with no to-hit bonus (auto-hit or save-based) has nothing to roll: never roll it as +0.
 function rollCustomAttack(atk: { name: string; attackBonus: number | null }) {
   if (atk.attackBonus == null) return;
-  emit("roll-attack", atk.attackBonus, atk.name);
+  emit("roll-d20", attackAsk(atk.name, atk.attackBonus, { with: "spell" }));
 }
 
 // ── Hidden clearing ───────────────────────────────────────────────────────────
@@ -235,7 +236,7 @@ function rangedBlocked(atk: PcRangedAttackRow): string | null {
 
 function fireRangedAttack(atk: PcRangedAttackRow) {
   const remember = resolvedFor(atk.weaponInvId);
-  emit("roll-attack", atk.attackBonus, atk.name, (rolled, crit) => {
+  emit("roll-d20", attackAsk(atk.name, atk.attackBonus, { delivery: "ranged", with: "weapon" }, (rolled, crit) => {
     remember(rolled, crit);
     if (!rolled) return; // cancelled physical-dice prompt spends nothing
     if (atk.ammoTag) {
@@ -245,7 +246,7 @@ function fireRangedAttack(atk: PcRangedAttackRow) {
       const vaultItem = inv?.item_id ? vaultItemMap.value.get(inv.item_id) : undefined;
       if (vaultItem?.charges && weaponUsesChargesAsAmmo(vaultItem)) consumeWeaponCharge(atk.weaponInvId, vaultItem.charges);
     }
-  });
+  }));
 }
 
 // ── Thrown attacks ────────────────────────────────────────────────────────────
@@ -260,14 +261,14 @@ function throwCountFor(weaponInvId: string): number {
 
 function fireThrownAttack(atk: PcThrownAttackRow) {
   const remember = resolvedFor(atk.weaponInvId);
-  emit("roll-attack", atk.attackBonus, atk.name, (rolled, crit) => {
+  emit("roll-d20", attackAsk(atk.name, atk.attackBonus, { delivery: "ranged", with: "weapon" }, (rolled, crit) => {
     remember(rolled, crit);
     if (!rolled) return; // cancelled physical-dice prompt throws nothing
     const inv = memberInventory.value.find((i) => i.id === atk.weaponInvId);
     if (!inv) return;
     const item = inv.item_id ? vaultItemMap.value.get(inv.item_id) ?? null : null;
     void throwWeapon(inv, item, member.name);
-  });
+  }));
 }
 
 // ── Dice label helper ─────────────────────────────────────────────────────────

@@ -1,6 +1,7 @@
 import { ALL_DICE, formatCounts, keepOne } from "../../../lib/dice/dice.ts";
 import type { DieResult, DieSize, RollResult } from "../../../lib/dice/dice.ts";
-import type { RollModeKey, RolledFaces } from "../../../lib/dice/diceRules.ts";
+import { formatBonusDice, scoreBonusDice } from "../../../lib/dice/bonusDice.ts";
+import type { RollExtras, RollModeKey, RolledFaces } from "../../../lib/dice/diceRules.ts";
 import { modeSuffix, toRollMode } from "./rollMode.ts";
 
 /** 5e advantage and disadvantage change only a lone d20; on any other pool the mode does nothing. */
@@ -18,6 +19,12 @@ export function modeTakesEffect(counts: Partial<Record<DieSize, number>>): boole
  * - Any kept d20 showing 20 is a crit, showing 1 a fumble. With several d20s and
  *   no mode, every d20 counts.
  * - The label gets " (Adv)" / " (Dis)" only where the mode takes effect: a lone d20.
+ * - A floor (Reliable Talent) raises a lone d20, kept, below it to the floor, in the
+ *   total and in the shown die. Crit and fumble still read the natural die: a
+ *   rolled 1 stays a fumble however high the floor lifts it.
+ * - Bonus dice are scored apart from the pool, after it, with their sign, so a
+ *   bonus d20 is never the roll's d20 and never takes advantage. The pool's
+ *   kept d20 stays first in the breakdown.
  * Sizes not in `counts` are ignored, so stray faces cannot inflate a total.
  */
 export function scoreRoll(
@@ -25,7 +32,12 @@ export function scoreRoll(
   modifier: number,
   modeKey: RollModeKey,
   faces: RolledFaces,
+  extras: RollExtras = {},
 ): RollResult {
+  // A floor is a single-d20 check's (Reliable Talent); a pool of several d20s has no one natural die to raise.
+  const floor = modeTakesEffect(counts) ? (extras.floor ?? null) : null;
+  /** A kept d20 raised to the floor; any other die is as rolled. */
+  const counted = (sides: DieSize, val: number): number => (sides === 20 && floor !== null && val < floor ? floor : val);
   const mode = toRollMode(modeKey);
   const breakdown: DieResult[] = [];
   let sum = 0;
@@ -38,26 +50,28 @@ export function scoreRoll(
     if (need === 0) continue;
     if (sides === 20 && need === 1 && mode !== "normal" && values.length === 2) {
       const [kept, dropped] = keepOne(values, mode === "advantage" ? "highest" : "lowest");
-      breakdown.push(kept, dropped);
-      sum += kept.val;
+      breakdown.push({ val: counted(20, kept.val), dropped: false }, dropped);
+      sum += counted(20, kept.val);
       if (kept.val === 20) isCrit = true;
       if (kept.val === 1) isFumble = true;
       continue;
     }
     for (const val of values) {
-      breakdown.push({ val, dropped: false });
-      sum += val;
+      breakdown.push({ val: counted(sides, val), dropped: false });
+      sum += counted(sides, val);
       if (sides === 20 && val === 20) isCrit = true;
       if (sides === 20 && val === 1) isFumble = true;
     }
   }
 
+  const bonus = extras.bonus ?? [];
+  const scored = scoreBonusDice(bonus, extras.bonusFaces ?? []);
   const suffix = modeTakesEffect(counts) ? modeSuffix(mode) : "";
   return {
-    total: sum + modifier,
-    label: formatCounts(counts, modifier) + suffix,
+    total: sum + modifier + scored.sum,
+    label: formatCounts(counts, modifier) + formatBonusDice(bonus) + suffix,
     modifier,
-    breakdown,
+    breakdown: [...breakdown, ...scored.breakdown],
     isCrit,
     isFumble,
   };

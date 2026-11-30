@@ -23,7 +23,7 @@ Always visible at the top: portrait, name, class/subclass/level/species/backgrou
 
 Below that, a row of tabs: **Skills**, **Features**, **Combat**, **Lore**, and **Wild Shape** for druids. (A fixed **Inventory** tab also appears when the sheet is opened from the party page.) The tabs are:
 
-- **Skills**: every skill, tappable to roll with advantage/disadvantage auto-applied from conditions. **Long-press (touch) or right-click (desktop)** any roll button (skill, ability, save, or attack) to force Normal/Advantage/Disadvantage for that one roll; it combines with any condition-imposed mode (opposing sources cancel to normal, per 5e RAW).
+- **Skills**: every skill, tappable to roll with advantage/disadvantage auto-applied from your conditions and features. When an effect depends on something Grimoire cannot see (advantage against being frightened, say), you get a tick for it before the roll. **Long-press (touch) or right-click (desktop)** any roll button (skill, ability, save, or attack) to force Normal/Advantage/Disadvantage for that one roll; it combines with any condition-imposed mode (opposing sources cancel to normal, per 5e RAW).
 - **Features**: class features, racial traits, and feats, with expandable descriptions.
 - **Combat**: attack actions (to-hit + damage), the weapon list, and action/bonus action/reaction economy. Also has:
   - The **Hide** button: rolls Dexterity (Stealth) and marks the character **Hidden**; the button then reads **Hidden** with a note, and attacking clears it.

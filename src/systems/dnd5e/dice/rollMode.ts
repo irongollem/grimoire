@@ -10,13 +10,14 @@ export function toRollMode(key: RollModeKey): RollMode {
 }
 
 /**
- * Combine two roll modes per 5e RAW: any advantage + any disadvantage cancel to
- * normal, regardless of how many of each. Used to merge a player-chosen mode
- * (from the long-press / right-click picker) with a condition-imposed one.
+ * Decide the one roll mode from every source's, per 5e RAW: any advantage and
+ * any disadvantage cancel to a straight roll, however many of each. Takes all
+ * the sources at once and never a running result, because a pairwise fold lets
+ * a third source flip a roll that the first two had already cancelled.
  */
-export function combineModes(a: RollModeKey, b: RollModeKey): RollMode {
-  const adv = a === "advantage" || b === "advantage";
-  const dis = a === "disadvantage" || b === "disadvantage";
+export function decideMode(modes: readonly RollModeKey[]): RollMode {
+  const adv = modes.includes("advantage");
+  const dis = modes.includes("disadvantage");
   if (adv && dis) return "normal";
   if (adv) return "advantage";
   if (dis) return "disadvantage";

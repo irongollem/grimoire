@@ -14,6 +14,7 @@ import { turnBudgetOf } from "@/aiTable/lib/fight/turnBudget";
 import type { FightChange } from "@/aiTable/lib/fight/fightChange";
 import type { ReactionAnswer, ReactionOffer } from "@/rules/fight/reactionOffer";
 import { initiativeRoll } from "@/rules/initiative";
+import { cardFromAnswer, type CheckBonus } from "@/aiTable/lib/checkBonus";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
 import { isRetryable } from "@/lib/encounters/fightWire";
 
@@ -153,7 +154,13 @@ export function useSoloFightHost(options: {
   );
 
   // ── Initiative: the player's roll, then everyone else's, then the fight ───────────────────────────────────────
-  const initiative = computed(() => (played.value ? initiativeRoll(played.value, ruleset.value) : null));
+  // A Dexterity check, answered by the engine: the modifier, and every source of the mode with its reason.
+  const initiative = computed<CheckBonus | null>(() => {
+    const me = played.value;
+    if (!me) return null;
+    const answer = initiativeRoll(me, ruleset.value);
+    return cardFromAnswer(answer, answer.modifier, { conditions: me.conditions });
+  });
   const asksInitiative = computed(() => mine.value && !store.started && played.value !== null && played.value.initiative === null);
 
   function rollInitiative(total: number): void {

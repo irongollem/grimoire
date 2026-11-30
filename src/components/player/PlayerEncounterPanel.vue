@@ -238,6 +238,7 @@ import { useCampaignStore } from "@/stores/campaign";
 import { liveState } from "@/composables/encounters/useEncounterLive";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
 import { initiativeRoll } from "@/rules/initiative";
+import { useRollsAtTheRoll } from "@/composables/party/useRollsAtTheRoll";
 import { sortCombatantsByInitiative } from "@/rules/combatantSort";
 import { healthVisibilityOf } from "@/lib/healthVisibility";
 import type { RunCombatant, HealthVisibility, FiredPlayerEvent } from "@/types/encounter.types";
@@ -378,10 +379,12 @@ const showMyInitiative = computed(() => isInLobby.value || myInitiative.value ==
 // the 2024 Exhaustion penalty and check disadvantage. It is the number the DM's runner would roll
 // for them. One value feeds both the button's label and the roll.
 const { ruleset } = useTableRuleset();
-const myInitiativeRoll = computed(() =>
-  myPlayer.value ? initiativeRoll(myPlayer.value, ruleset.value) : { modifier: 0, disadvantage: false },
-);
-const rollModifier = computed(() => myInitiativeRoll.value.modifier);
+const { data: partyList } = useParty();
+// What the button shows: the number the conditions leave (the features' flat bonuses are already in `initiative_extra`). The
+// features' own advantage and dice join when the roll is made, once the character's grants are read, so the panel loads none at boot.
+const withRolls = useRollsAtTheRoll();
+const myInitiativeRoll = computed(() => (myPlayer.value ? initiativeRoll(myPlayer.value, ruleset.value) : null));
+const rollModifier = computed(() => (myInitiativeRoll.value ? myInitiativeRoll.value.modifier : 0));
 const dexModLabel = computed(() => (rollModifier.value >= 0 ? `+${rollModifier.value}` : `${rollModifier.value}`));
 
 // A new encounter clears the local echo so a stale value can't linger.
@@ -395,11 +398,15 @@ async function rollMyInitiative() {
   if (!member?.party_member_id || rollingInitiative.value) return;
   rollingInitiative.value = true;
   try {
-    const result = await promptRoll({
-      counts: { 20: 1 },
-      modifier: rollModifier.value,
-      mode: myInitiativeRoll.value.disadvantage ? "disadvantage" : "normal",
-      label: "Initiative",
+    const character = (partyList.value ?? []).find((m) => m.id === member.party_member_id);
+    if (!character) return;
+    // The features decide the roll (Feral Instinct's advantage, a die); it waits for them rather than score on half of them.
+    // `modifier` is the whole number the engine adds (what a feature adds flat is already in the combatant's `initiative_extra`),
+    // so `args` takes the answer's bonus off again before adding it back.
+    const result = await withRolls(character, (rolls) => {
+      const { features, level, proficiencyBonus, abilityScores } = rolls.creature();
+      const answer = initiativeRoll({ ...member, features, level, proficiencyBonus, abilityScores }, ruleset.value);
+      return promptRoll({ counts: { 20: 1 }, label: "Initiative", ...rolls.args(answer, answer.modifier - answer.bonus) });
     });
     if (!result) return; // physical-dice prompt cancelled
     myRolledInitiative.value = result.total;
@@ -430,7 +437,6 @@ watch(isMyTurn, (now, prev) => {
 });
 
 // Portrait / HP helpers via party map (passed to EncounterCombatantList)
-const { data: partyList } = useParty();
 const partyMap = computed(() => new Map(partyList.value?.map((m) => [m.id, m]) ?? []));
 
 // Party member / companion lightbox

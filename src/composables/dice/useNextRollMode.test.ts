@@ -4,7 +4,8 @@ import {
   nextRollMode,
   rollModeHintSeen,
   setNextRollMode,
-  takeNextRollMode,
+  takePickedMode,
+  restorePickedMode,
 } from "./useNextRollMode";
 
 describe("next roll mode", () => {
@@ -13,20 +14,18 @@ describe("next roll mode", () => {
     localStorage.clear();
   });
 
-  it("applies the pick once, then returns to normal", () => {
+  it("hands over the pick once, then returns to normal", () => {
     setNextRollMode("advantage");
-    expect(takeNextRollMode("normal")).toBe("advantage");
+    expect(takePickedMode()).toBe("advantage");
     expect(nextRollMode.value).toBe("normal");
-    expect(takeNextRollMode("normal")).toBe("normal");
+    expect(takePickedMode()).toBe("normal");
   });
 
-  it("keeps a condition's disadvantage when nothing is picked", () => {
-    expect(takeNextRollMode("disadvantage")).toBe("disadvantage");
-  });
-
-  it("cancels advantage against disadvantage", () => {
+  it("gives a pick back for a roll that was cancelled", () => {
     setNextRollMode("advantage");
-    expect(takeNextRollMode("disadvantage")).toBe("normal");
+    const picked = takePickedMode();
+    restorePickedMode(picked);
+    expect(nextRollMode.value).toBe("advantage");
   });
 
   it("remembers that the long-press tip was shown", () => {

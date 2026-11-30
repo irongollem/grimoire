@@ -30,12 +30,14 @@ describe("RunnerPcAttacks custom attacks", () => {
   it("never rolls a custom attack with no to-hit bonus as +0", () => {
     const w = mountAttacks([{ id: "a1", name: "Frost Breath", attack_bonus: null, damage: "6d6", damage_type: "cold" }]);
     w.findAllComponents(RunnerPcAttackRow).at(-1)!.vm.$emit("attack");
-    expect(w.emitted("roll-attack")).toBeUndefined();
+    expect(w.emitted("roll-d20")).toBeUndefined();
   });
 
   it("rolls a custom attack that has a bonus, with that bonus, even when it is +0", () => {
     const w = mountAttacks([{ id: "a2", name: "Rapier", attack_bonus: 0, damage: "1d8", damage_type: "piercing" }]);
     w.findAllComponents(RunnerPcAttackRow).at(-1)!.vm.$emit("attack");
-    expect(w.emitted("roll-attack")?.[0]).toEqual([0, "Rapier"]);
+    const emitted = w.emitted("roll-d20") as [{ base: number; label: string; test: unknown }][];
+    const ask = emitted[0][0];
+    expect({ base: ask.base, label: ask.label, test: ask.test }).toEqual({ base: 0, label: "Rapier Attack", test: { roll: "attack", with: "spell" } });
   });
 });

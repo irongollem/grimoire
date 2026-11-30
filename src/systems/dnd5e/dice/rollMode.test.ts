@@ -1,24 +1,31 @@
 import { describe, expect, it } from "vitest";
 import { ALL_DICE } from "@/lib/dice/dice";
-import { advantageAppliesTo, combineModes, modeSuffix, withModeTag } from "./rollMode";
+import { advantageAppliesTo, decideMode, modeSuffix, withModeTag } from "./rollMode";
 
-describe("combineModes", () => {
-  it("returns the other mode when one side is normal", () => {
-    expect(combineModes("normal", "normal")).toBe("normal");
-    expect(combineModes("advantage", "normal")).toBe("advantage");
-    expect(combineModes("normal", "advantage")).toBe("advantage");
-    expect(combineModes("disadvantage", "normal")).toBe("disadvantage");
-    expect(combineModes("normal", "disadvantage")).toBe("disadvantage");
+describe("decideMode", () => {
+  it("is normal with no source and for a source that asks for nothing", () => {
+    expect(decideMode([])).toBe("normal");
+    expect(decideMode(["normal", "normal"])).toBe("normal");
   });
 
-  it("keeps the mode when both sides agree", () => {
-    expect(combineModes("advantage", "advantage")).toBe("advantage");
-    expect(combineModes("disadvantage", "disadvantage")).toBe("disadvantage");
+  it("keeps the mode every source agrees on, however many ask", () => {
+    expect(decideMode(["advantage", "normal"])).toBe("advantage");
+    expect(decideMode(["advantage", "advantage", "advantage"])).toBe("advantage");
+    expect(decideMode(["normal", "disadvantage", "disadvantage"])).toBe("disadvantage");
   });
 
-  it("cancels to normal when advantage meets disadvantage (5e RAW)", () => {
-    expect(combineModes("advantage", "disadvantage")).toBe("normal");
-    expect(combineModes("disadvantage", "advantage")).toBe("normal");
+  it("cancels to normal when advantage meets disadvantage, whatever the counts (5e RAW)", () => {
+    expect(decideMode(["advantage", "disadvantage"])).toBe("normal");
+    expect(decideMode(["disadvantage", "advantage", "advantage"])).toBe("normal");
+  });
+
+  it("does not let a third source flip a roll the first two cancelled", () => {
+    // A pairwise fold gives (adv, dis) -> normal, then normal + adv -> advantage.
+    expect(decideMode(["advantage", "disadvantage", "advantage"])).toBe("normal");
+  });
+
+  it("reads a key 5e does not offer as no mode", () => {
+    expect(decideMode(["bane", "advantage"])).toBe("advantage");
   });
 });
 

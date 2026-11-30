@@ -80,6 +80,8 @@ export interface PlayerRolled {
   /** The die that counts: the only one, the higher with advantage, the lower with disadvantage. */
   kept: number;
   bonus: number;
+  /** A natural roll below this counted as this (Reliable Talent); `total` is `max(kept, floor) + bonus`. Absent when nothing raised the die. */
+  floor?: number;
   total: number;
   mode: "normal" | "advantage" | "disadvantage";
   /** True when the player rolled real dice and typed the face. */

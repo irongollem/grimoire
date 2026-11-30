@@ -8,6 +8,7 @@ import { useTableRuleset } from "@/composables/rules/useRuleset";
 import { checkBonus, type CheckBonus } from "@/aiTable/lib/checkBonus";
 import type { RollAsk } from "@/aiTable/lib/soloTypes";
 import { effectiveAbilityScores } from "@/rules/characterChecks";
+import { levelsSpent } from "@/lib/party/classLabel";
 import type { PartyMember } from "@/types/party.types";
 
 /**
@@ -27,6 +28,6 @@ export function useTableCheck(member: MaybeRefOrGetter<PartyMember | null | unde
     const asked = toValue(ask);
     if (!m || !asked || classes.data.value === undefined) return null;
     const scores = effectiveAbilityScores(m, { active: activeWildshape.value !== null, statBlock: beastMonster.value?.stat_block });
-    return checkBonus(asked, { member: m, scores, overrideScores: activeWildshape.value ? scores : undefined, jack: jack.value, ruleset: ruleset.value, itemSaveBonus: activeWildshape.value ? 0 : savingThrowItemBonus(wornGearFor(m.id)) });
+    return checkBonus(asked, { member: m, scores, jack: jack.value, level: levelsSpent(classes.data.value), ruleset: ruleset.value, itemSaveBonus: activeWildshape.value ? 0 : savingThrowItemBonus(wornGearFor(m.id)) });
   });
 }
