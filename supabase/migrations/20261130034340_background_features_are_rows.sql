@@ -461,3 +461,11 @@ begin
   return v_new_id;
 end;
 $function$;
+
+-- Temp objects live as long as the session, and one session applies every pending migration (a replay, `db push`):
+-- the next conversion reuses these names, so each drops its own.
+drop function pg_temp.slug(text);
+drop function pg_temp.bump(text);
+drop function pg_temp.convert_background(jsonb, boolean);
+drop table pg_temp.conv_stats;
+drop table pg_temp.conv_unresolved;

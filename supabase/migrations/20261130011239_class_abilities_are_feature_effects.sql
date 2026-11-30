@@ -168,3 +168,9 @@ alter table public.custom_classes drop constraint custom_classes_capabilities_kn
 alter table public.system_classes drop column capabilities;
 alter table public.custom_classes drop column capabilities;
 alter table public.character_classes drop column capabilities;
+
+-- Temp objects live as long as the session, and one session applies every pending migration (a replay, `db push`):
+-- the next conversion reuses these names, so each drops its own.
+drop function pg_temp.passive_effect(text, text);
+drop function pg_temp.ability_name(text);
+drop function pg_temp.ability_text(text);
