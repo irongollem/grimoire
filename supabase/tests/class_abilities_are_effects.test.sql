@@ -9,7 +9,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(15);
 
 select hasnt_column('public', 'system_classes', 'capabilities', 'system_classes no longer carries a capabilities flag');
 select hasnt_column('public', 'custom_classes', 'capabilities', 'custom_classes no longer carries a capabilities flag');
@@ -54,6 +54,18 @@ select is(
         or pg_temp.map_has_effect(features, '{"kind":"d20_bonus","test":{"roll":"check","unproficient_only":true},"add":[{"kind":"proficiency","multiplier":0.5}]}'::jsonb)
         or pg_temp.map_has_effect(features, '{"kind":"d20_bonus","test":{"roll":"check","unproficient_only":true,"skill_only":true},"add":[{"kind":"proficiency","multiplier":0.5}]}'::jsonb))),
   0, 'no other library class gains either ability (bug: matching by a name fragment)'
+);
+
+-- Wild Shape's row on an official Druid has the book's record identity, so the importer fills it in place.
+select ok(
+  (select bool_and(exists (
+     select 1 from jsonb_each(sc.features) lvl(level, ids)
+       cross join lateral jsonb_array_elements_text(lvl.ids) m(feature_id)
+       join public.class_features cf on cf.id::text = m.feature_id
+      where cf.mechanics -> 'passive' @> '[{"kind":"unlocks","system":"wild_shape"}]'::jsonb
+        and cf.user_id is null and cf.source_record_key like '%druid_wild-shape'))
+     from public.system_classes sc where sc.conceptual_key = 'druid'),
+  'the official Druid''s Wild Shape row carries its book record key (bug: a synthetic row with none gets a duplicate when the importer fills the map)'
 );
 
 -- The Jack of All Trades row sits where the class table lists it: level 2.

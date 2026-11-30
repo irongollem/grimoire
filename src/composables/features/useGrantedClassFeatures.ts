@@ -98,6 +98,7 @@ export function useCampaignGrants() {
     return [...ids];
   });
   const featuresQuery = useFeaturesByIds(featureIds);
+  const featuresById = computed(() => new Map((featuresQuery.data.value ?? []).map((f) => [f.id, f])));
 
   const ready = computed(
     () =>
@@ -114,7 +115,7 @@ export function useCampaignGrants() {
     const rows = byMember.get(member.id) ?? [];
     return grantedFeatures({
       classes: classInputsFor(rows, defs.definitions.value),
-      featuresById: new Map((featuresQuery.data.value ?? []).map((f) => [f.id, f])),
+      featuresById: featuresById.value,
       classChoices: member.class_choices,
       levelChoices: member.level_choices,
       characterLevel: levelsSpentOn(rows),

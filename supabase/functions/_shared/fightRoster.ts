@@ -105,24 +105,19 @@ async function loadGranted(
   const systemIds = [...new Set(classRows.filter((c) => c.class_definition_kind === "system").flatMap((c) => c.class_definition_id ?? []))];
   const customIds = [...new Set(classRows.filter((c) => c.class_definition_kind === "custom").flatMap((c) => c.class_definition_id ?? []))];
   const subclassIds = [...new Set(classRows.flatMap((c) => c.subclass_definition_id ?? []))];
-  const system: FeatureMapDefinition[] = [];
-  const custom: FeatureMapDefinition[] = [];
-  const subclasses: FeatureMapDefinition[] = [];
-  if (systemIds.length > 0) {
-    const { data, error } = await admin.from("system_classes").select("id, features").in("id", systemIds);
-    if (error) throw new Error(`system_classes: ${error.message}`);
-    system.push(...(data as FeatureMapDefinition[]));
-  }
-  if (customIds.length > 0) {
-    const { data, error } = await admin.from("custom_classes").select("id, features").in("id", customIds).or(shared);
-    if (error) throw new Error(`custom_classes: ${error.message}`);
-    custom.push(...(data as FeatureMapDefinition[]));
-  }
-  if (subclassIds.length > 0) {
-    const { data, error } = await admin.from("custom_subclasses").select("id, features").in("id", subclassIds).or(shared);
-    if (error) throw new Error(`custom_subclasses: ${error.message}`);
-    subclasses.push(...(data as FeatureMapDefinition[]));
-  }
+  // The three definition reads are independent: one round trip, not three.
+  const readDefs = async (table: "system_classes" | "custom_classes" | "custom_subclasses", ids: string[], scoped: boolean): Promise<FeatureMapDefinition[]> => {
+    if (ids.length === 0) return [];
+    const query = admin.from(table).select("id, features").in("id", ids);
+    const { data, error } = await (scoped ? query.or(shared) : query);
+    if (error) throw new Error(`${table}: ${error.message}`);
+    return data as FeatureMapDefinition[];
+  };
+  const [system, custom, subclasses] = await Promise.all([
+    readDefs("system_classes", systemIds, false),
+    readDefs("custom_classes", customIds, true),
+    readDefs("custom_subclasses", subclassIds, true),
+  ]);
   const defs = { system, custom, subclasses };
   const inputsOf = (memberId: string) => classInputsFor(classRows.filter((c) => c.party_member_id === memberId), defs);
   const featureIds = [...new Set(party.flatMap((m) => featureIdsNeeded(inputsOf(m.id), m.class_choices)))];

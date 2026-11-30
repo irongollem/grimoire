@@ -19,7 +19,8 @@
 -- among the ids that map already lists, to tell Jack of All Trades from Song of Rest at the same level; nothing is
 -- matched across the table. A definition whose map has no such row (a homebrew class that was merely ticked, the
 -- 2024 Druid whose map is not filled in) gets a new `class_features` row, owned like the class (same user,
--- campaign and edition), placed in its map at level 2: Jack of All Trades is a 2nd-level feature in both editions
+-- campaign and edition; an official definition's row carries the book's record identity so the importer fills it in
+-- place), placed in its map at level 2: Jack of All Trades is a 2nd-level feature in both editions
 -- (PHB 2014 / SRD 5.2 "Bard") and Wild Shape's rules start at level 2 (`wildShapeRules`: no uses below 2nd).
 -- A row that already carries the effect is left alone, so the migration may run over a half-converted database.
 --
@@ -64,6 +65,10 @@ declare
   v_feature_id uuid;
   v_effect jsonb;
   v_level_ids jsonb;
+  v_new boolean;
+  v_document text;
+  v_record text;
+  v_description text;
   v_found int := 0;
   v_created int := 0;
   v_updated int := 0;
@@ -88,18 +93,43 @@ begin
        order by lvl.level::int, cf.id
        limit 1;
 
+      v_new := false;
       if v_feature_id is null then
-        insert into public.class_features (user_id, campaign_id, name, description, kind, ruleset, conceptual_key, mechanics)
-        values (
-          v_def.user_id, v_def.campaign_id, pg_temp.ability_name(v_cap),
-          jsonb_build_object('type', 'doc', 'content', jsonb_build_array(jsonb_build_object(
+        -- An official (system) definition's missing row is the book's own record: the importer matches rows on
+        -- (document, record key, edition), so the row takes that identity and a later import fills it in place instead
+        -- of adding a second "Wild Shape" beside it. A row already stored under that identity is adopted, not copied.
+        if v_def.kind = 'system' then
+          v_document := case when v_def.ruleset = '2024' then 'srd-2024' else 'srd-2014' end;
+          v_record := case when v_def.ruleset = '2024' then 'srd-2024_' else 'srd_' end
+            || case v_cap when 'jack_of_all_trades' then 'bard_jack-of-all-trades' else 'druid_wild-shape' end;
+          select cf.id into v_feature_id from public.class_features cf
+           where cf.user_id is null and cf.source_document_key = v_document
+             and cf.source_record_key = v_record and cf.ruleset = v_def.ruleset
+           order by cf.created_at, cf.id limit 1;
+        else
+          v_document := null;
+          v_record := null;
+        end if;
+
+        if v_feature_id is null then
+          v_new := true;
+          v_description := jsonb_build_object('type', 'doc', 'content', jsonb_build_array(jsonb_build_object(
             'type', 'paragraph', 'content', jsonb_build_array(jsonb_build_object('type', 'text', 'text', pg_temp.ability_text(v_cap)))
-          )))::text,
-          'feature', v_def.ruleset, v_cap,
-          jsonb_build_object('passive', jsonb_build_array(v_effect))
-        )
-        returning id into v_feature_id;
-        v_created := v_created + 1;
+          )))::text;
+          insert into public.class_features (user_id, campaign_id, name, description, kind, ruleset, conceptual_key, mechanics,
+                                             source_document_key, source_record_key, provenance)
+          values (
+            v_def.user_id, v_def.campaign_id, pg_temp.ability_name(v_cap), v_description,
+            'feature', v_def.ruleset, v_cap, jsonb_build_object('passive', jsonb_build_array(v_effect)),
+            v_document, v_record,
+            -- The baseline lets the importer refresh these fields once it has the book's own text.
+            case when v_document is null then '{}'::jsonb else jsonb_build_object('imported', jsonb_build_object(
+              'name', pg_temp.ability_name(v_cap), 'description', v_description,
+              'mechanics', jsonb_build_object('passive', jsonb_build_array(v_effect)))) end
+          )
+          returning id into v_feature_id;
+          v_created := v_created + 1;
+        end if;
 
         v_level_ids := coalesce(v_def.features -> '2', '[]'::jsonb) || to_jsonb(v_feature_id::text);
         if v_def.kind = 'system' then
@@ -109,7 +139,9 @@ begin
         end if;
         -- A second capability on the same definition reads the map it just changed.
         v_def.features := jsonb_set(v_def.features, '{2}', v_level_ids);
-      else
+      end if;
+
+      if not v_new then
         v_found := v_found + 1;
         update public.class_features cf
            set mechanics = cf.mechanics || jsonb_build_object('passive',
