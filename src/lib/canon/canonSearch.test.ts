@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { canonEntry } from "@/test/canonEntry";
 import { excerptAround, matchesQuery, searchCanon } from "./canonSearch";
-import type { StoryFact } from "@/lib/table/solo/storyRecord";
+import type { StoryFact } from "@/aiTable/public/storyRecord";
 import type { CanonClue, CanonForceStep, CanonLorePassage } from "@/types/canon.types";
 
 const doc = (text: string) => JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });

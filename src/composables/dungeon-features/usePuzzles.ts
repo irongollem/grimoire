@@ -7,7 +7,7 @@ import { computed, isRef, ref, toValue } from "vue";
 import { storeToRefs } from "pinia";
 import { useCampaignStore } from "@/stores/campaign";
 import { useLibrarySourceSlugs } from "@/composables/library/useEnabledSources";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { isLibraryId } from "@/lib/dungeon-features/library";
 import { libraryPuzzleToInsert } from "@/lib/dungeon-features/libraryCopy";
 import { allowedCampaignScoped } from "@/lib/campaignContentGating";

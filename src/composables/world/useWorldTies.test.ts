@@ -6,7 +6,7 @@ import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import { createPinia, setActivePinia } from "pinia";
 import { peopleEntities, usePlayerWorldTies, useWorldTies } from "./useWorldTies";
 import { useCampaignStore } from "@/stores/campaign";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import type { NpcListRow } from "@/types/npc.types";
 import type { PartyMember } from "@/types/party.types";
 

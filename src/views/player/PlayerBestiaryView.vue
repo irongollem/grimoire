@@ -357,7 +357,7 @@ import { usePlayerMonstersByIds } from "@/composables/monsters/usePlayerMonsters
 import { useParty } from "@/composables/party/useParty";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { classLabel } from "@/lib/party/classLabel";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { usePlayerUiStore } from "@/stores/ui/player";
 import { useAuthStore } from "@/stores/auth";
 import { useSpeaker } from "@/composables/party/useSpeaker";
@@ -520,7 +520,7 @@ const pinnedFormMonsters = computed<FormEntry[]>(() => {
 const pinnedMonsterIds = computed(() => new Set(pinnedFormMonsters.value.map((e) => e.monster.id)));
 
 // DM: eligible beasts not yet shared with the played character
-// The ONE whole-list read on this view: the playing a character's "share all eligible"
+// The ONE whole-list read on this view: the DM's "share all eligible", while playing a character,
 // has to see beasts nobody has met, so there are no ids to ask for. A player
 // never reaches it (enabled only when playing a character of a 2014 druid).
 const { data: legalForms } = useWildShapeCandidates(() => wildshapeRules.value, () => ({

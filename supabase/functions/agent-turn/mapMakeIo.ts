@@ -11,7 +11,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { GridCalibration } from "../../../src/types/location.types.ts";
 import type { MapLive } from "../../../src/types/mapLive.types.ts";
 import { hasAnyMapLayer } from "../../../src/lib/locations/mapStack.ts";
-import { MAX_ANCESTOR_STEPS, siteOf, type PlaceForMap } from "../../../src/lib/table/solo/placeMap.ts";
+import { MAX_ANCESTOR_STEPS, siteOf, type PlaceForMap } from "../../../src/aiTable/public/placeMap.ts";
 import { buildMap, type BuiltDoor, type BuiltRoom, type MapPlan } from "../_shared/agent/mapPlan.ts";
 import { planPicturePng, type PlanPicture } from "../_shared/planPicture.ts";
 import { buildMapStylePrompt } from "../_shared/mapStylePrompt.ts";

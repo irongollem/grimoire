@@ -3,7 +3,7 @@ import { safeSessionStorage } from "@/lib/safeLocalStorage";
 import { ref } from "vue";
 import { createPinia, setActivePinia } from "pinia";
 import { ALL_PLAYER_NAV } from "@/lib/playerNav";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import type { CampaignRule } from "@/types/rule.types";
 
 const session = vi.hoisted(() => ({ isPlayer: true }));

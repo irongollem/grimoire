@@ -8,7 +8,7 @@ import { findMyConnection, usePlayerConnections, useViewerMemberId } from "./use
 import { useAuthStore } from "@/stores/auth";
 import type { CampaignMember } from "@/types/campaign.types";
 import { useCampaignStore } from "@/stores/campaign";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import type { Connection } from "@/types/connections.types";
 
 const { fake } = await vi.hoisted(async () => {

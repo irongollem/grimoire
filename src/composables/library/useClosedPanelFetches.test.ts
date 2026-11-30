@@ -13,7 +13,7 @@ const { fake } = await vi.hoisted(async () => {
 const ui = vi.hoisted(() => ({ playingAs: false }));
 
 vi.mock("@/lib/supabase", () => ({ getCurrentUser: () => ({ id: "user-1" }), supabase: fake.client }));
-vi.mock("@/stores/ui/table", () => ({ useTableUiStore: () => ui }));
+vi.mock("@/aiTable/public/table", () => ({ useTableUiStore: () => ui }));
 
 import { usePlayerItemProjection } from "@/composables/items/useItems";
 

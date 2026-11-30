@@ -82,7 +82,7 @@ Route: `/npcs/:id` (also `/npcs/new`)
 
 **Intent prefetch reaches NPCs through `v-prefetch`.** `NpcList` puts `v-prefetch="/npcs/:id"` on the grid cards and rows. `routeDataPrefetch.ts` maps `/npcs/:id` (not `new`, `web`, `sets`) to `npcQuery(id)`, `dmNoteColumnQuery("npc", id)` and `entityBacklinksQuery(campaignId, id)`, all keyed by the id alone, so the record, the note and the backlinks start together at hover instead of in series behind the by-id read. Those builders are exported from their composables and used by the hooks themselves, so key and fetcher cannot drift. DM only. Measured with `dm-npc-detail` (4x CPU, +150 ms/request): settled at 350 ms with serial depth 1, against 776 ms and depth 2 before.
 
-**Editing** (`?edit=true`) keeps the full page at every width. Reading is a glance, editing is a commitment, and a modal's best property — that it is cheap to dismiss — is the wrong property for a form with unsaved work: backdrop and Escape would become a data-loss surface, `NpcDetail` already opens overlays of its own (`PaywallModal`, delete confirm), and its header actions need a page header rather than a dialog's title bar. Saving an existing NPC returns to the bare `/npcs` list at every width, not to the sheet it was opened from (see the Sanctioned Exceptions entry in CLAUDE.md).
+**Editing** (`?edit=true`) keeps the full page at every width. Reading is a glance, editing is a commitment, and a modal's best property — that it is cheap to dismiss — is the wrong property for a form with unsaved work: backdrop and Escape would become a data-loss surface, `NpcDetail` already opens overlays of its own (`PaywallModal`, delete confirm), and its header actions need a page header rather than a dialog's title bar. Saving an existing NPC returns to the bare `/npcs` list at every width, not to the sheet it was opened from (see [Sanctioned exceptions](#sanctioned-exceptions) below).
 
 `useDetailModal` (`src/composables/useDetailModal.ts`) owns the decision, and both halves ask it the same question: `NpcsView` asks `showList`, `NpcDetailView` asks `asModal`, so the two can never disagree about which one the user is looking at.
 
@@ -532,3 +532,12 @@ AC, HP (dice expression string), Speed (string), STR/DEX/CON/INT/WIS/CHA, Challe
 ### NpcPcNote (separate table)
 
 `npc_id`, `party_member_id`, `relationship_type`, `notes` (Tiptap JSON) — one row per (NPC, party member) pair.
+
+## Sanctioned exceptions
+
+*Moved verbatim from `CLAUDE.md` "Sanctioned Exceptions". They look like oversights and get "fixed", so they are written down here, next to the feature.*
+
+- **Saving an NPC, monster or spell lands on the bare list at every width, never back on `/npcs/:id`, `/monsters/:id` or `/spells/:id`.** Those paths are child routes of their list, so on tablet and up they draw the grid with the sheet as a modal over it, and for a while that was a recorded exception: "landing there *is* landing on the list". The maintainer found it weird in use (19 Oct 2026): the sheet you opened before editing reopens, which reads as being sent back into the record rather than out of it. Do not reinstate it on the strength of the nesting. Creating one still lands on the new record's sheet; the nesting argument was never made for that, and it has not been revisited.
+
+  The test is the nesting, not the URL shape: a detail route may target its own id after a mutation **only** when it is nested under its list and the list stays mounted underneath. A standalone detail route must still go to the list. Delete still goes to the list at every width — there is no record left to confirm. The monster and spell sides are in [combat-encounters.md](combat-encounters.md) and [items-spells-crafting.md](items-spells-crafting.md); the modal is `useDetailModal`.
+- **Two NPC actions are sanctioned in [canon.md](canon.md#sanctioned-exceptions):** *New NPC from this backstory* stays on the backstory, and *Write lore about this person* on an NPC's sheet opens the lore it creates (`useNpcLore`).

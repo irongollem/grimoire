@@ -7,7 +7,7 @@ import { parseCr } from "@/lib/utils";
 import { wildShapeCandidateCost, type WildShapeCandidateFields, type WildShapeRules } from "@/rules/wildshape";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import type { MonsterIndexEntry, PlayerVisibleMonster } from "@/types/monster.types";
 
 /** Same key `usePlayerMonstersByIds` reads, so the projection is fetched once. */

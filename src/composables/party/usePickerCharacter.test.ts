@@ -24,7 +24,7 @@ vi.mock("vue-router", () => ({
 vi.mock("@/stores/auth", () => ({
   useAuthStore: () => ({ get linkedPartyMemberId() { return mocks.linked; } }),
 }));
-vi.mock("@/stores/ui/table", () => ({
+vi.mock("@/aiTable/public/table", () => ({
   useTableUiStore: () => ({
     get playingAs() { return mocks.playingAs; },
     get playingAsMemberId() { return mocks.playingAsId; },

@@ -3,7 +3,7 @@ import type { Router, RouteLocationNormalized, RouteLocationRaw } from "vue-rout
 import type { QueryClient } from "@tanstack/vue-query";
 import { useAuthStore } from "@/stores/auth";
 import { useAppUiStore } from "@/stores/ui/app";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { useCampaignStore } from "@/stores/campaign";
 import { systemOffers } from "@/systems/registry";
 import { featureForPath } from "./systemFeatures";

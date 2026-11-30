@@ -57,7 +57,7 @@ vi.mock("@/stores/auth", () => ({
 vi.mock("@/stores/ui/app", () => ({
   useAppUiStore: () => mocks.ui,
 }));
-vi.mock("@/stores/ui/table", () => ({
+vi.mock("@/aiTable/public/table", () => ({
   useTableUiStore: () => mocks.ui,
 }));
 vi.mock("@/composables/party/useParty", () => ({ useParty: () => ({ data: { value: [] } }) }));

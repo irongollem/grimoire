@@ -26,7 +26,7 @@ vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => h.campaign }));
 vi.mock("@/composables/canon/useCanonForces", () => ({ fetchCanonForceData: vi.fn() }));
 
 import { useCanonOnCalendar } from "./useCanonOnCalendar";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { useCalendarUiStore } from "@/stores/ui/calendar";
 
 beforeEach(() => {
@@ -49,8 +49,8 @@ describe("useCanonOnCalendar", () => {
     expect(items.value).toEqual([]);
   });
 
-  // Bug caught: a DM playing the player portal still shown (and querying) the canon.
-  it("is off while the DM previews the player portal", () => {
+  // Bug caught: a DM playing a character at the AI table still shown (and querying) the canon.
+  it("is off while the DM plays a character at the AI table", () => {
     useTableUiStore().enterTablePlay("m1");
     const { items } = useCanonOnCalendar();
     expect(h.options.map((o) => o.enabled.value)).toEqual([false, false]);

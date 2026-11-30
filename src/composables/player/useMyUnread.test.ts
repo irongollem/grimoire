@@ -12,7 +12,7 @@ const { fake } = await vi.hoisted(async () => {
 vi.mock("@/lib/supabase", () => ({ supabase: fake.client }));
 
 import { useCampaignStore } from "@/stores/campaign";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { useMyUnread, unreadIdsOf } from "./useMyUnread";
 
 function mountWith<T>(qc: QueryClient, setup: () => T): T {
@@ -53,7 +53,7 @@ describe("useMyUnread", () => {
     expect(rpcCalls()).toEqual([{ p_campaign_id: "c1", p_preview_member_id: null }]);
   });
 
-  // Fails if a DM playing a member reads their own (empty) set: the previewed player's dots would never show.
+  // Fails if a DM playing a member reads their own (empty) set: the played character's dots would never show.
   it("passes the played character's id when playing a character", async () => {
     useCampaignStore().activeCampaignId = "c1";
     useTableUiStore().enterTablePlay("m7");

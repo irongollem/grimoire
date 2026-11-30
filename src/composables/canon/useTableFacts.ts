@@ -3,9 +3,9 @@ import { supabase } from "@/lib/supabase";
 import { CANON_KEY, STORY_RECORD_KEY } from "@/lib/campaignLiveSync/registry";
 import { keepPatch, strikePatch, truthFromFact, undoStrikePatch } from "@/lib/canon/canonTableFacts";
 import { createCanonEntry } from "@/composables/canon/useCanonEntries";
-import { useStoryRecord } from "@/composables/table/useStoryRecord";
-import { useStoryRecordWrites } from "@/composables/table/useStoryRecordWrites";
-import type { StoryFact } from "@/lib/table/solo/storyRecord";
+import { useStoryRecord } from "@/aiTable/public/useStoryRecord";
+import { useStoryRecordWrites } from "@/aiTable/public/useStoryRecordWrites";
+import type { StoryFact } from "@/aiTable/public/storyRecord";
 import { useCampaignStore } from "@/stores/campaign";
 
 function activeCampaign(): string {

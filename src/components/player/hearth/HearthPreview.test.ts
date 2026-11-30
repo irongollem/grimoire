@@ -10,7 +10,7 @@ const state = vi.hoisted(() => ({
   journalSuccess: true,
 }));
 
-vi.mock("@/stores/ui/table", () => ({ useTableUiStore: () => ({ playingAs: state.preview }) }));
+vi.mock("@/aiTable/public/table", () => ({ useTableUiStore: () => ({ playingAs: state.preview }) }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ user: { id: "dm" } }) }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: "c1" }) }));
 vi.mock("@/composables/notes/usePlayerJournal", () => ({
@@ -78,7 +78,7 @@ describe("Hearth when playing a character", () => {
   it("shows the next session but disables the RSVP, with a caption", () => {
     state.preview = true;
     const w = mount(HearthNextSession);
-    expect(w.text()).toContain("The player answers here.");
+    expect(w.text()).toContain("This character's player answers here.");
     expect(w.text()).toContain("Confirmed");
     for (const b of w.findAll("button")) expect(b.attributes("disabled")).toBeDefined();
   });

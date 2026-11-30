@@ -10,7 +10,7 @@ import type { PlayerSitePlan, PlayerSitePlanSpace } from "./usePlayerVisibleSite
 const playingAs = ref(false);
 const playingAsMemberId = ref<string | null>(null);
 
-vi.mock("@/stores/ui/table", () => ({
+vi.mock("@/aiTable/public/table", () => ({
   useTableUiStore: () => ({
     get playingAs() { return playingAs.value; },
     get playingAsMemberId() { return playingAsMemberId.value; },
@@ -74,9 +74,9 @@ describe("usePlayerVisibleSiteState", () => {
     expect(roomNames(q)).toEqual(["Flooded Nave"]);
   });
 
-  // The DM-preview hole this closes: a DM's own campaign_members row has a
+  // The played-character hole this closes: a DM's own campaign_members row has a
   // null party_member_id, so without this the RPC would always see "not
-  // this party member" and the previewed journal's plan would show nothing.
+  // this party member" and the played character's plan would show nothing.
   it("asks about the site it was given, not another", async () => {
     exploredBy(null);
     const q = mountWidget("site-2");

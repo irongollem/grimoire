@@ -48,7 +48,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import { useAdminModelPricing, type ModelPricing } from "@/composables/admin/useAdminModelPricing";
 import { useKeyedRecordDrafts } from "@/composables/admin/useKeyedRecordDrafts";
-import { useTableVoiceRates } from "@/composables/table/useTableVoice";
+import { useTableVoiceRates } from "@/composables/voices/useTableVoice";
 import { useToast } from "@/composables/useToast";
 
 const pricing = useAdminModelPricing();

@@ -1,6 +1,6 @@
 import { computed, ref, watch } from "vue";
 import { useAuthStore } from "@/stores/auth";
-import { sendToTableVoice, type VoiceTransport } from "@/composables/table/useTableVoice";
+import { sendToTableVoice, type VoiceTransport } from "@/composables/voices/useTableVoice";
 import { useClipQueue, type VoicePlayer } from "@/composables/voices/useClipQueue";
 
 /** Where one line's Speak aloud stands: nothing, a clip being made, or the clip playing. */

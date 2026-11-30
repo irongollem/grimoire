@@ -16,7 +16,7 @@ const links = ref([
 ]);
 
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ get isDM() { return session.isDM; } }) }));
-vi.mock("@/stores/ui/table", () => ({ useTableUiStore: () => ({ get playingAs() { return session.preview; } }) }));
+vi.mock("@/aiTable/public/table", () => ({ useTableUiStore: () => ({ get playingAs() { return session.preview; } }) }));
 vi.mock("@/composables/canon/useCanonEntries", () => ({ useCanonEntries: () => { mocks.entries(); return { data: entries }; } }));
 vi.mock("@/composables/canon/useCanonForces", () => ({ useCanonForceData: () => { mocks.forces(); return { data: computed(() => ({ steps: [], ticks: [{ force_id: "f1", delta: 1 }], quests: links.value })) }; } }));
 vi.mock("@/composables/canon/useCanonClues", () => ({ useCanonClues: () => { mocks.clues(); return { data: ref([]) }; } }));
@@ -59,10 +59,10 @@ describe("QuestCanon", () => {
     expect(mocks.remove).toHaveBeenCalledWith("a");
   });
 
-  // Bug caught: the DM-only canon reads running (and the block drawing) for a player, or a DM playing the player portal.
+  // Bug caught: the DM-only canon reads running (and the block drawing) for a player, or a DM playing a character at the AI table.
   it.each([
     ["a player", { isDM: false, preview: false }],
-    ["a DM playing the player portal", { isDM: true, preview: true }],
+    ["a DM playing a character at the AI table", { isDM: true, preview: true }],
   ])("mounts nothing and runs no read for %s", (_who, state) => {
     Object.assign(session, state);
     const w = mountIt();

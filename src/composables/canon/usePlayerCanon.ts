@@ -2,7 +2,7 @@ import { computed } from "vue";
 import { useQuery } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
 import { useCampaignStore } from "@/stores/campaign";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { CANON_KEY } from "@/lib/campaignLiveSync/registry";
 import { inWrittenOrder } from "@/lib/canon/canonBackstory";
 import { tiptapToPlainText } from "@/lib/tiptap/tiptapText";

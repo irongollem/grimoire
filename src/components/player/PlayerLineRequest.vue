@@ -23,7 +23,7 @@ import CanonAddRow from "@/components/canon/CanonAddRow.vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import SegmentedControl, { type SegmentedOption } from "@/components/common/controls/SegmentedControl.vue";
 import { lineRequestSentMessage, useAskLineOrVeil } from "@/composables/canon/useCanonLineRequests";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 
 const KIND_OPTIONS: SegmentedOption<"line" | "veil">[] = [
   { value: "line", label: "Line" },

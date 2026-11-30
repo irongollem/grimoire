@@ -6,7 +6,7 @@ import { campaignScopeFilter, ownerKnownFor } from "@/composables/campaign/campa
 import { createIdBatcher } from "@/lib/batchById";
 import { MissingRowError } from "@/lib/queryRetry";
 import { useCampaignStore } from "@/stores/campaign";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { useToast } from "@/composables/useToast";
 import type { GridCalibration, Location, LocationInsert, LocationSummary, LocationUpdate, MapScale } from "@/types/location.types";
 import type { MapLive } from "@/types/mapLive.types";
@@ -492,7 +492,7 @@ export function useUpdateLocation() {
  * shared, and secret `map_pins` (visible_to_players=false) never reach the
  * client. Players have no direct base-table read path (RLS is owner-only).
  *
- * In DM-playing a character the DM owns the rows, so it reads the base table directly
+ * While the DM plays a character the DM owns the rows, so it reads the base table directly
  * (the projection would return nothing — the DM isn't a campaign_member).
  */
 export function useSharedLocations(enabled?: () => boolean) {

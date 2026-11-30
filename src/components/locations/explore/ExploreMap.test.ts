@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
+import { toValue, type MaybeRefOrGetter } from "vue";
+import { useCampaignStore } from "@/stores/campaign";
+import type { Campaign } from "@/types/campaign.types";
 import { mount } from "@vue/test-utils";
 import { defineComponent, effectScope } from "vue";
 import { useHotkeys } from "@/composables/useHotkeys";
@@ -34,11 +37,11 @@ vi.mock("@/composables/encounters/useMapCanvas", () => ({
   }),
 }));
 
-const table = vi.hoisted(() => ({ sendPing: vi.fn(), startMeasure: vi.fn(), endMeasure: vi.fn() }));
+const table = vi.hoisted(() => ({ sendPing: vi.fn(), startMeasure: vi.fn(), endMeasure: vi.fn(), campaignId: null as unknown }));
 vi.mock("@/composables/table/useTableChannel", async () => {
   const { ref } = await import("vue");
   return {
-    useTableChannel: () => ({
+    useTableChannel: (campaignId: unknown) => (table.campaignId = campaignId, {
       pings: ref([]), measures: ref([]), drawings: ref([]), connected: ref(false), sendPing: table.sendPing, startMeasure: table.startMeasure,
       updateMeasure: vi.fn(), endMeasure: table.endMeasure, draw: vi.fn(), clearDrawing: vi.fn(), clearAll: vi.fn(), clearUnpinned: vi.fn(),
     }),
@@ -93,6 +96,19 @@ beforeEach(() => {
 });
 
 describe("ExploreMap", () => {
+  // Bug caught (#1327): the AI table's map opened the campaign's live table channel, so a solo player's measure lines
+  // went out over Broadcast to a campaign that was not at a table.
+  it("keeps an AI-table player's marks off the live table, and opens it for the Map Table", () => {
+    useCampaignStore().activeCampaign = { id: "camp-1" } as Campaign;
+    mount(ExploreMap, {
+      props: { surface, tokens: [], rooms: [], enteringCells: [], asPlayer: true },
+      global: { stubs: { BattleMapStack: true, PlayMovePath: true, ExploreRoomLayer: true, BattleMapTokenLayer: TokenLayerStub } },
+    });
+    expect(toValue(table.campaignId as MaybeRefOrGetter<string | null>)).toBeNull();
+    mountMap([], "p-a");
+    expect(toValue(table.campaignId as MaybeRefOrGetter<string | null>)).toBe("camp-1");
+  });
+
   // #1125 decision 9: "they move together and keep their order".
   it("moves everyone selected by the lead's own offset, so the formation keeps its shape", () => {
     const w = mountMap(["p-a", "p-b", "p-c"], "p-a");

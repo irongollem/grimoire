@@ -8,10 +8,10 @@
 <script setup lang="ts">
 import HearthNotesList from "./HearthNotesList.vue";
 import HearthQuietNote from "./HearthQuietNote.vue";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 
 /**
- * In playing a character the player's notes cannot be shown (they are private to the
+ * While the DM plays a character the player's notes cannot be shown (they are private to the
  * player), and the list reads user-scoped queries that would answer as the DM,
  * so the list is not mounted at all.
  */

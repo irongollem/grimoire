@@ -1242,7 +1242,7 @@ The shapeshifter disguise feature lets one party member appear to be a different
 1. The character's species must have `is_shapeshifter = true` in the Species compendium.
 2. In `PartyMemberForm` (Identity tab), a "Disguise" section appears when a shapeshifter species is selected.
 3. The DM (or player via their edit form) picks a disguise species and optionally a subrace/variant.
-4. This sets `disguise_species_id`, `disguise_race`, `disguise_subrace` on the `party_members` row.
+4. This sets `disguise_species_id` and `disguise_subrace` on the `party_members` row. The disguise's name is its species' name; nothing stores a copy of it.
 
 **Player control (`PlayerAppearanceSection`):**
 The player can toggle their own disguise on/off using DB functions `set_shapeshifter_appearance(member_id, target_species)` and `clear_shapeshifter_appearance(member_id)`. They run as the caller (`SECURITY INVOKER` since #936), so `party_members_creator_update` and `party_members_player_update` decide who may write; the functions add their own check on top.
@@ -1256,8 +1256,7 @@ The player can toggle their own disguise on/off using DB functions `set_shapeshi
   - `viewerMemberId === member.id` (the shapeshifter viewing themselves)
 - Returns `true` (show disguise) in all other cases when `disguise_species_id` is set
 
-`getDisplaySpeciesId()` returns either `species_id` or `disguise_species_id` based on this logic.
-`getDisplayRace()` returns either the true species name or `disguise_race`.
+`getDisplaySpeciesId()` returns either `species_id` or `disguise_species_id` based on this logic. The name shown is that species row's own name: the lightbox and `PlayerAppearanceSection` load it by id, so a species disabled after the fact still reads.
 `getDisplaySubrace()` returns either true subrace or `disguise_subrace`.
 
 **What each viewer sees:**
@@ -1350,8 +1349,7 @@ Fonts: the illustrated themes need EB Garamond + Shippori Mincho (added to the `
 | `carry_capacity_override`       | text   | Expression or fixed number                             |
 | `notes`                         | jsonb  | Tiptap rich text                                       |
 | `current_location_id`           | uuid   | FK → locations. **Override**: NULL = with the party (#786) |
-| `disguise_species_id`           | uuid   | FK → species (shapeshifter disguise)                   |
-| `disguise_race`                 | text   | Display race string for disguise                       |
+| `disguise_species_id`           | text   | A `species` or `library_species` id (shapeshifter disguise) |
 | `disguise_subrace`              | text   | Display subrace string for disguise                    |
 | `wildshape_state`               | jsonb  | `WildshapeState \| null`                               |
 | `wildshapes_used`               | int    | Uses consumed today                                    |

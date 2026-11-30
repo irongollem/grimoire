@@ -2,7 +2,7 @@ import { computed, isRef, ref } from "vue";
 import type { Ref } from "vue";
 import { useQuery } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import type { CellKey } from "@/types/dungeonMap.types";
 import type { DoorKind, DoorSegment } from "@/types/locationDoor.types";
 import type { GridPoint, ZoneKind } from "@/types/locationMapRegion.types";
@@ -123,7 +123,7 @@ async function fetchPlayerSitePlan(
  * the same shape as `useSharedLocations`'s `get_player_visible_locations`.
  *
  * `previewPartyMemberId` mirrors `usePlayerQuestBeats`'s own parameter, the
- * existing DM-preview mechanism — not a second one invented for this widget.
+ * existing played-character mechanism — not a second one invented for this widget.
  * Pass an explicit ref to preview a specific character regardless of global
  * state; omit it and a DM's own `tableUi.playingAs` is read instead, so
  * `/play/quests/:id` keeps showing the composed plan once a DM has entered

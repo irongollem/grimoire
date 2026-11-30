@@ -60,7 +60,7 @@ Click a spell to open its **read view**: a compact stat-block summary (level, sc
 
 ## Editing a spell
 
-DMs see an **Edit** button on any spell they own (players, and a DM in DM Preview mode, never see it at all). Opening a **shared spell from a book** shows only art controls and the note "Reference spell: art only", and its button reads **Done**. There is no clone-to-customize path for spells the way there is for monsters and items; if you want your own editable version, use **New Spell** and rebuild it.
+DMs see an **Edit** button on any spell they own (players, and a DM playing a character at the AI table, never see it at all). Opening a **shared spell from a book** shows only art controls and the note "Reference spell: art only", and its button reads **Done**. There is no clone-to-customize path for spells the way there is for monsters and items; if you want your own editable version, use **New Spell** and rebuild it.
 
 From the editor, **Send to Scriptorium** formats the spell as a publishable document, and (for your own spells) **Copy to campaign…** duplicates it into another campaign you run.
 

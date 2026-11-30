@@ -258,6 +258,14 @@ describe("loadChildLink / isChildAccount (#919)", () => {
     expect(auth.childLinkLoaded).toBe(false);
     expect(auth.isChildAccount).toBe(false);
   });
+
+  it("ends a remembered AI-table sitting on sign-out", async () => {
+    // Bug caught: the next account signed in on this tab reads the DM's played character as its own seat.
+    const { useTableUiStore } = await import("@/aiTable/public/table");
+    useTableUiStore().enterTablePlay("pm-played");
+    await useAuthStore().signOut();
+    expect(useTableUiStore().playingAs).toBe(false);
+  });
 });
 
 const MEMBER = {

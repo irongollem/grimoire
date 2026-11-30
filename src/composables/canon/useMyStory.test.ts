@@ -23,7 +23,7 @@ vi.mock("@/composables/party/useParty", () => ({
 }));
 
 import { updateMyPassage, useMyStory, withDmEdits } from "./useMyStory";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { useCampaignStore } from "@/stores/campaign";
 
 function run() {
@@ -88,7 +88,7 @@ describe("useMyStory: Add to my story", () => {
   });
 
   // Bug caught: a DM playing a player wrote a passage under their own name into the player's story.
-  it("is read-only while a DM previews a player", () => {
+  it("is read-only while the DM plays a character", () => {
     useTableUiStore().enterTablePlay("m1");
     expect(run().readOnly.value).toBe(true);
   });

@@ -9,7 +9,7 @@ const { fake, state } = await vi.hoisted(async () => {
 });
 
 vi.mock("@/lib/supabase", () => ({ supabase: fake.client, getCurrentUser: () => ({ id: "me" }) }));
-vi.mock("@/stores/ui/table", () => ({ useTableUiStore: () => ({ playingAs: state.preview }) }));
+vi.mock("@/aiTable/public/table", () => ({ useTableUiStore: () => ({ playingAs: state.preview }) }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ user: { id: "me" } }) }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: "c1" }) }));
 vi.mock("@/composables/calendar/useLocalToday", () => ({ useLocalToday: () => ref("2026-11-17") }));

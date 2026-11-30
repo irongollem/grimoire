@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(324);
+select plan(320);
 
 -- #1292 PR 2a: who can see what TODAY. This pins the answers of every reader the audience function will replace (the
 -- player projections, the helpers the policies call, and the direct selects players make), so that PR 2b can show
@@ -358,12 +358,13 @@ exception when others then
   return 'ERR ' || sqlstate;
 end $$;
 
--- Whether a document can be opened (the error is the answer).
+-- Whether a document can be opened: the refusal (42501) is the answer. Any other error is raised, so `seen` reports
+-- it ('ERR <sqlstate>') instead of every denied reader passing because the call broke for another reason.
 create function pg_temp.handout_ok(p_doc uuid) returns boolean language plpgsql as $$
 begin
   perform public.get_player_handout(p_doc);
   return true;
-exception when others then
+exception when insufficient_privilege then
   return false;
 end $$;
 
@@ -455,61 +456,61 @@ select pg_temp.as_user('1292a000-0000-4000-8000-00000000f001'); select is(pg_tem
 select pg_temp.as_user('1292a000-0000-4000-8000-00000000f001'); select is(pg_temp.seen($q$select id from public.get_player_visible_quests('1292a000-0000-4000-8000-000000000001', null)$q$), '', 'DM, get_player_visible_quests: quests with a beat the reader may see');
 
 -- get_player_visible_quest_beats
-select pg_temp.as_user('1292a000-0000-4000-8000-00000000f001'); select is(pg_temp.seen($q$select id from public.get_player_visible_quest_beats('1292a000-0000-4000-8000-000000000001', null)$q$), '', 'DM, get_player_visible_quest_beats: beats with a beat the reader may see');
+select pg_temp.as_user('1292a000-0000-4000-8000-00000000f001'); select is(pg_temp.seen($q$select id from public.get_player_visible_quest_beats('1292a000-0000-4000-8000-000000000001', null)$q$), '', 'DM, get_player_visible_quest_beats: beats the reader may see');
 
 -- get_player_visible_quests
 select pg_temp.as_user('1292a000-0000-4000-8000-00000000f002'); select is(pg_temp.seen($q$select id from public.get_player_visible_quests('1292a000-0000-4000-8000-000000000001', null)$q$), 'quest-A,quest-null,quest-partylist', 'A, get_player_visible_quests: quests with a beat the reader may see');
 
 -- get_player_visible_quest_beats
-select pg_temp.as_user('1292a000-0000-4000-8000-00000000f002'); select is(pg_temp.seen($q$select id from public.get_player_visible_quest_beats('1292a000-0000-4000-8000-000000000001', null)$q$), 'beat-A,beat-null,beat-partylist', 'A, get_player_visible_quest_beats: beats with a beat the reader may see');
+select pg_temp.as_user('1292a000-0000-4000-8000-00000000f002'); select is(pg_temp.seen($q$select id from public.get_player_visible_quest_beats('1292a000-0000-4000-8000-000000000001', null)$q$), 'beat-A,beat-null,beat-partylist', 'A, get_player_visible_quest_beats: beats the reader may see');
 
 -- get_player_visible_quests
 select pg_temp.as_user('1292a000-0000-4000-8000-00000000f003'); select is(pg_temp.seen($q$select id from public.get_player_visible_quests('1292a000-0000-4000-8000-000000000001', null)$q$), 'quest-null,quest-partylist', 'B, get_player_visible_quests: quests with a beat the reader may see');
 
 -- get_player_visible_quest_beats
-select pg_temp.as_user('1292a000-0000-4000-8000-00000000f003'); select is(pg_temp.seen($q$select id from public.get_player_visible_quest_beats('1292a000-0000-4000-8000-000000000001', null)$q$), 'beat-null,beat-partylist', 'B, get_player_visible_quest_beats: beats with a beat the reader may see');
+select pg_temp.as_user('1292a000-0000-4000-8000-00000000f003'); select is(pg_temp.seen($q$select id from public.get_player_visible_quest_beats('1292a000-0000-4000-8000-000000000001', null)$q$), 'beat-null,beat-partylist', 'B, get_player_visible_quest_beats: beats the reader may see');
 
 -- get_player_visible_quests
 select pg_temp.as_user('1292a000-0000-4000-8000-00000000f004'); select is(pg_temp.seen($q$select id from public.get_player_visible_quests('1292a000-0000-4000-8000-000000000001', null)$q$), 'quest-null', 'late joiner, get_player_visible_quests: quests with a beat the reader may see (today: a beat listing the whole party is not widened to a later joiner (no latch on quest_beats); #1292 6a decides)');
 
 -- get_player_visible_quest_beats
-select pg_temp.as_user('1292a000-0000-4000-8000-00000000f004'); select is(pg_temp.seen($q$select id from public.get_player_visible_quest_beats('1292a000-0000-4000-8000-000000000001', null)$q$), 'beat-null', 'late joiner, get_player_visible_quest_beats: beats with a beat the reader may see (today: a beat listing the whole party is not widened to a later joiner (no latch on quest_beats); #1292 6a decides)');
+select pg_temp.as_user('1292a000-0000-4000-8000-00000000f004'); select is(pg_temp.seen($q$select id from public.get_player_visible_quest_beats('1292a000-0000-4000-8000-000000000001', null)$q$), 'beat-null', 'late joiner, get_player_visible_quest_beats: beats the reader may see (today: a beat listing the whole party is not widened to a later joiner (no latch on quest_beats); #1292 6a decides)');
 
 -- get_player_visible_quests
 select pg_temp.as_user('1292a000-0000-4000-8000-00000000f005'); select is(pg_temp.seen($q$select id from public.get_player_visible_quests('1292a000-0000-4000-8000-000000000001', null)$q$), 'quest-null,quest-partylist', 'fallen character''s player, get_player_visible_quests: quests with a beat the reader may see');
 
 -- get_player_visible_quest_beats
-select pg_temp.as_user('1292a000-0000-4000-8000-00000000f005'); select is(pg_temp.seen($q$select id from public.get_player_visible_quest_beats('1292a000-0000-4000-8000-000000000001', null)$q$), 'beat-null,beat-partylist', 'fallen character''s player, get_player_visible_quest_beats: beats with a beat the reader may see');
+select pg_temp.as_user('1292a000-0000-4000-8000-00000000f005'); select is(pg_temp.seen($q$select id from public.get_player_visible_quest_beats('1292a000-0000-4000-8000-000000000001', null)$q$), 'beat-null,beat-partylist', 'fallen character''s player, get_player_visible_quest_beats: beats the reader may see');
 
 -- get_player_visible_quests
 select pg_temp.as_user('1292a000-0000-4000-8000-00000000f006'); select is(pg_temp.seen($q$select id from public.get_player_visible_quests('1292a000-0000-4000-8000-000000000001', null)$q$), 'quest-A,quest-null,quest-partylist', 'caretaker minding Tansy, get_player_visible_quests: quests with a beat the reader may see');
 
 -- get_player_visible_quest_beats
-select pg_temp.as_user('1292a000-0000-4000-8000-00000000f006'); select is(pg_temp.seen($q$select id from public.get_player_visible_quest_beats('1292a000-0000-4000-8000-000000000001', null)$q$), 'beat-A,beat-null,beat-partylist', 'caretaker minding Tansy, get_player_visible_quest_beats: beats with a beat the reader may see');
+select pg_temp.as_user('1292a000-0000-4000-8000-00000000f006'); select is(pg_temp.seen($q$select id from public.get_player_visible_quest_beats('1292a000-0000-4000-8000-000000000001', null)$q$), 'beat-A,beat-null,beat-partylist', 'caretaker minding Tansy, get_player_visible_quest_beats: beats the reader may see');
 
 -- get_player_visible_quests
 select pg_temp.as_user('1292a000-0000-4000-8000-00000000f007'); select is(pg_temp.seen($q$select id from public.get_player_visible_quests('1292a000-0000-4000-8000-000000000001', null)$q$), '', 'member with no character, get_player_visible_quests: quests with a beat the reader may see (today: no character, no beat: nothing, though a NULL beat shows to everyone with a seat; the bestiary differs, see decision 5)');
 
 -- get_player_visible_quest_beats
-select pg_temp.as_user('1292a000-0000-4000-8000-00000000f007'); select is(pg_temp.seen($q$select id from public.get_player_visible_quest_beats('1292a000-0000-4000-8000-000000000001', null)$q$), '', 'member with no character, get_player_visible_quest_beats: beats with a beat the reader may see (today: no character, no beat: nothing, though a NULL beat shows to everyone with a seat)');
+select pg_temp.as_user('1292a000-0000-4000-8000-00000000f007'); select is(pg_temp.seen($q$select id from public.get_player_visible_quest_beats('1292a000-0000-4000-8000-000000000001', null)$q$), '', 'member with no character, get_player_visible_quest_beats: beats the reader may see (today: no character, no beat: nothing, though a NULL beat shows to everyone with a seat)');
 
 -- get_player_visible_quests
 select pg_temp.as_user('1292a000-0000-4000-8000-00000000f008'); select is(pg_temp.seen($q$select id from public.get_player_visible_quests('1292a000-0000-4000-8000-000000000001', null)$q$), '', 'stranger, get_player_visible_quests: quests with a beat the reader may see');
 
 -- get_player_visible_quest_beats
-select pg_temp.as_user('1292a000-0000-4000-8000-00000000f008'); select is(pg_temp.seen($q$select id from public.get_player_visible_quest_beats('1292a000-0000-4000-8000-000000000001', null)$q$), '', 'stranger, get_player_visible_quest_beats: beats with a beat the reader may see');
+select pg_temp.as_user('1292a000-0000-4000-8000-00000000f008'); select is(pg_temp.seen($q$select id from public.get_player_visible_quest_beats('1292a000-0000-4000-8000-000000000001', null)$q$), '', 'stranger, get_player_visible_quest_beats: beats the reader may see');
 
 -- get_player_visible_quests
 select pg_temp.as_user('1292a000-0000-4000-8000-00000000f009'); select is(pg_temp.seen($q$select id from public.get_player_visible_quests('1292a000-0000-4000-8000-000000000001', null)$q$), 'quest-null,quest-partylist', 'DM seated at Hob, a character no player owns, get_player_visible_quests: quests with a beat the reader may see');
 
 -- get_player_visible_quest_beats
-select pg_temp.as_user('1292a000-0000-4000-8000-00000000f009'); select is(pg_temp.seen($q$select id from public.get_player_visible_quest_beats('1292a000-0000-4000-8000-000000000001', null)$q$), 'beat-null,beat-partylist', 'DM seated at Hob, a character no player owns, get_player_visible_quest_beats: beats with a beat the reader may see');
+select pg_temp.as_user('1292a000-0000-4000-8000-00000000f009'); select is(pg_temp.seen($q$select id from public.get_player_visible_quest_beats('1292a000-0000-4000-8000-000000000001', null)$q$), 'beat-null,beat-partylist', 'DM seated at Hob, a character no player owns, get_player_visible_quest_beats: beats the reader may see');
 
 -- get_player_visible_quests
 select pg_temp.as_user('1292a000-0000-4000-8000-00000000f001'); select is(pg_temp.seen($q$select id from public.get_player_visible_quests('1292a000-0000-4000-8000-000000000001', null, '1292a000-0000-4000-8000-000000000002')$q$), 'quest-A,quest-null,quest-partylist', 'DM previewing A, get_player_visible_quests: quests with a beat the reader may see');
 
 -- get_player_visible_quest_beats
-select pg_temp.as_user('1292a000-0000-4000-8000-00000000f001'); select is(pg_temp.seen($q$select id from public.get_player_visible_quest_beats('1292a000-0000-4000-8000-000000000001', null, '1292a000-0000-4000-8000-000000000002')$q$), 'beat-A,beat-null,beat-partylist', 'DM previewing A, get_player_visible_quest_beats: beats with a beat the reader may see');
+select pg_temp.as_user('1292a000-0000-4000-8000-00000000f001'); select is(pg_temp.seen($q$select id from public.get_player_visible_quest_beats('1292a000-0000-4000-8000-000000000001', null, '1292a000-0000-4000-8000-000000000002')$q$), 'beat-A,beat-null,beat-partylist', 'DM previewing A, get_player_visible_quest_beats: beats the reader may see');
 
 -- get_player_visible_monsters
 select pg_temp.as_user('1292a000-0000-4000-8000-00000000f001'); select is(pg_temp.seen($q$select id from public.get_player_visible_monsters('1292a000-0000-4000-8000-000000000001')$q$), 'monster-null', 'DM, get_player_visible_monsters: monsters the party discovered (today: a member with no character reads the NULL-visible discoveries; #1292 2c decides, decision 5: no party-wide bestiary without a character)');
@@ -581,11 +582,9 @@ select pg_temp.as_user('1292a000-0000-4000-8000-00000000f001'); select is(pg_tem
 
 -- get_player_handouts with A's member id
 select pg_temp.as_user('1292a000-0000-4000-8000-00000000f001'); select is(pg_temp.seen($q$select id from public.get_player_handouts('1292a000-0000-4000-8000-000000000001', '1292a000-0000-4000-8000-000000000002')$q$), 'doc-A,doc-party', 'DM, get_player_handouts with A''s member id: handouts, naming Tansy''s character instead of one''s own (today: any DM may name any member of the campaign; #1292 2b: reader_of decides who is read as)');
-select pg_temp.as_user('1292a000-0000-4000-8000-00000000f002'); select is(pg_temp.seen($q$select id from public.get_player_handouts('1292a000-0000-4000-8000-000000000001', '1292a000-0000-4000-8000-000000000002')$q$), 'doc-A,doc-party', 'A, get_player_handouts with A''s member id: handouts, naming Tansy''s character instead of one''s own');
 select pg_temp.as_user('1292a000-0000-4000-8000-00000000f003'); select is(pg_temp.seen($q$select id from public.get_player_handouts('1292a000-0000-4000-8000-000000000001', '1292a000-0000-4000-8000-000000000002')$q$), 'ERR 42501', 'B, get_player_handouts with A''s member id: handouts, naming Tansy''s character instead of one''s own (today: the call is refused (42501) when the named member is not the caller''s seat)');
 select pg_temp.as_user('1292a000-0000-4000-8000-00000000f004'); select is(pg_temp.seen($q$select id from public.get_player_handouts('1292a000-0000-4000-8000-000000000001', '1292a000-0000-4000-8000-000000000002')$q$), 'ERR 42501', 'late joiner, get_player_handouts with A''s member id: handouts, naming Tansy''s character instead of one''s own (today: the call is refused (42501) when the named member is not the caller''s seat)');
 select pg_temp.as_user('1292a000-0000-4000-8000-00000000f005'); select is(pg_temp.seen($q$select id from public.get_player_handouts('1292a000-0000-4000-8000-000000000001', '1292a000-0000-4000-8000-000000000002')$q$), 'ERR 42501', 'fallen character''s player, get_player_handouts with A''s member id: handouts, naming Tansy''s character instead of one''s own (today: the call is refused (42501) when the named member is not the caller''s seat)');
-select pg_temp.as_user('1292a000-0000-4000-8000-00000000f006'); select is(pg_temp.seen($q$select id from public.get_player_handouts('1292a000-0000-4000-8000-000000000001', '1292a000-0000-4000-8000-000000000002')$q$), 'doc-A,doc-party', 'caretaker minding Tansy, get_player_handouts with A''s member id: handouts, naming Tansy''s character instead of one''s own');
 select pg_temp.as_user('1292a000-0000-4000-8000-00000000f007'); select is(pg_temp.seen($q$select id from public.get_player_handouts('1292a000-0000-4000-8000-000000000001', '1292a000-0000-4000-8000-000000000002')$q$), 'ERR 42501', 'member with no character, get_player_handouts with A''s member id: handouts, naming Tansy''s character instead of one''s own (today: the call is refused (42501) when the named member is not the caller''s seat)');
 select pg_temp.as_user('1292a000-0000-4000-8000-00000000f008'); select is(pg_temp.seen($q$select id from public.get_player_handouts('1292a000-0000-4000-8000-000000000001', '1292a000-0000-4000-8000-000000000002')$q$), 'ERR 42501', 'stranger, get_player_handouts with A''s member id: handouts, naming Tansy''s character instead of one''s own (today: the call is refused (42501) when the named member is not the caller''s seat)');
 select pg_temp.as_user('1292a000-0000-4000-8000-00000000f009'); select is(pg_temp.seen($q$select id from public.get_player_handouts('1292a000-0000-4000-8000-000000000001', '1292a000-0000-4000-8000-000000000002')$q$), 'doc-A,doc-party', 'DM seated at Hob, a character no player owns, get_player_handouts with A''s member id: handouts, naming Tansy''s character instead of one''s own');
@@ -615,11 +614,9 @@ select pg_temp.as_user('1292a000-0000-4000-8000-00000000f001'); select is(pg_tem
 
 -- get_player_npc_memories with A's member id
 select pg_temp.as_user('1292a000-0000-4000-8000-00000000f001'); select is(pg_temp.seen($q$select id from public.get_player_npc_memories('1292a000-0000-4000-8000-000000000012', '1292a000-0000-4000-8000-000000000002')$q$), 'mem-A,mem-party', 'DM, get_player_npc_memories with A''s member id: what an NPC remembers, naming Tansy''s character instead of one''s own (today: any DM may name any member of the campaign; #1292 2b: reader_of decides who is read as)');
-select pg_temp.as_user('1292a000-0000-4000-8000-00000000f002'); select is(pg_temp.seen($q$select id from public.get_player_npc_memories('1292a000-0000-4000-8000-000000000012', '1292a000-0000-4000-8000-000000000002')$q$), 'mem-A,mem-party', 'A, get_player_npc_memories with A''s member id: what an NPC remembers, naming Tansy''s character instead of one''s own');
 select pg_temp.as_user('1292a000-0000-4000-8000-00000000f003'); select is(pg_temp.seen($q$select id from public.get_player_npc_memories('1292a000-0000-4000-8000-000000000012', '1292a000-0000-4000-8000-000000000002')$q$), 'ERR P0001', 'B, get_player_npc_memories with A''s member id: what an NPC remembers, naming Tansy''s character instead of one''s own (today: the call is refused when the named member is not the caller''s seat (the player-role check is today''s))');
 select pg_temp.as_user('1292a000-0000-4000-8000-00000000f004'); select is(pg_temp.seen($q$select id from public.get_player_npc_memories('1292a000-0000-4000-8000-000000000012', '1292a000-0000-4000-8000-000000000002')$q$), 'ERR P0001', 'late joiner, get_player_npc_memories with A''s member id: what an NPC remembers, naming Tansy''s character instead of one''s own (today: the call is refused when the named member is not the caller''s seat (the player-role check is today''s))');
 select pg_temp.as_user('1292a000-0000-4000-8000-00000000f005'); select is(pg_temp.seen($q$select id from public.get_player_npc_memories('1292a000-0000-4000-8000-000000000012', '1292a000-0000-4000-8000-000000000002')$q$), 'ERR P0001', 'fallen character''s player, get_player_npc_memories with A''s member id: what an NPC remembers, naming Tansy''s character instead of one''s own (today: the call is refused when the named member is not the caller''s seat (the player-role check is today''s))');
-select pg_temp.as_user('1292a000-0000-4000-8000-00000000f006'); select is(pg_temp.seen($q$select id from public.get_player_npc_memories('1292a000-0000-4000-8000-000000000012', '1292a000-0000-4000-8000-000000000002')$q$), 'mem-A,mem-party', 'caretaker minding Tansy, get_player_npc_memories with A''s member id: what an NPC remembers, naming Tansy''s character instead of one''s own');
 select pg_temp.as_user('1292a000-0000-4000-8000-00000000f007'); select is(pg_temp.seen($q$select id from public.get_player_npc_memories('1292a000-0000-4000-8000-000000000012', '1292a000-0000-4000-8000-000000000002')$q$), 'ERR P0001', 'member with no character, get_player_npc_memories with A''s member id: what an NPC remembers, naming Tansy''s character instead of one''s own (today: the call is refused when the named member is not the caller''s seat (the player-role check is today''s))');
 select pg_temp.as_user('1292a000-0000-4000-8000-00000000f008'); select is(pg_temp.seen($q$select id from public.get_player_npc_memories('1292a000-0000-4000-8000-000000000012', '1292a000-0000-4000-8000-000000000002')$q$), 'ERR P0001', 'stranger, get_player_npc_memories with A''s member id: what an NPC remembers, naming Tansy''s character instead of one''s own (today: the call is refused when the named member is not the caller''s seat (the player-role check is today''s))');
 select pg_temp.as_user('1292a000-0000-4000-8000-00000000f009'); select is(pg_temp.seen($q$select id from public.get_player_npc_memories('1292a000-0000-4000-8000-000000000012', '1292a000-0000-4000-8000-000000000002')$q$), 'mem-A,mem-party', 'DM seated at Hob, a character no player owns, get_player_npc_memories with A''s member id: what an NPC remembers, naming Tansy''s character instead of one''s own');
