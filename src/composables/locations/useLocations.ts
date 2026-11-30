@@ -6,7 +6,7 @@ import { campaignScopeFilter, ownerKnownFor } from "@/composables/campaign/campa
 import { createIdBatcher } from "@/lib/batchById";
 import { MissingRowError } from "@/lib/queryRetry";
 import { useCampaignStore } from "@/stores/campaign";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { useToast } from "@/composables/useToast";
 import type { GridCalibration, Location, LocationInsert, LocationSummary, LocationUpdate, MapScale } from "@/types/location.types";
 import type { MapLive } from "@/types/mapLive.types";

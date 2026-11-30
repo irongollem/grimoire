@@ -58,7 +58,7 @@
 import { computed } from "vue";
 import { IconGenerate } from "@/lib/icons";
 import { useAiLabelPrefs } from "@/composables/ai/useAiLabelPrefs";
-import { writtenByNarrator } from "@/lib/table/solo/narratorProvenance";
+import { writtenByNarrator } from "@/ai/narratorProvenance";
 
 /** Display-only projection of `AiProvenance` (src/ai/provenance.ts) — every field optional, so a caller that only knows the provider (e.g. minis) can still show a badge. */
 export interface AiBadgeProvenance {

@@ -26,7 +26,7 @@ vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => h.campaign }));
 vi.mock("@/composables/canon/useCanonForces", () => ({ fetchCanonForceData: vi.fn() }));
 
 import { useCanonOnCalendar } from "./useCanonOnCalendar";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { useCalendarUiStore } from "@/stores/ui/calendar";
 
 beforeEach(() => {

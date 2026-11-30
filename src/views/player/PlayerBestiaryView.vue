@@ -357,7 +357,7 @@ import { usePlayerMonstersByIds } from "@/composables/monsters/usePlayerMonsters
 import { useParty } from "@/composables/party/useParty";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { classLabel } from "@/lib/party/classLabel";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { usePlayerUiStore } from "@/stores/ui/player";
 import { useAuthStore } from "@/stores/auth";
 import { useSpeaker } from "@/composables/party/useSpeaker";

@@ -28,7 +28,7 @@
 import { computed } from "vue";
 import CanonAddRow from "@/components/canon/CanonAddRow.vue";
 import { useAddWonder, usePlayerWonders } from "@/composables/canon/useCanonWonders";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 
 const tableUi = useTableUiStore();
 const readOnly = computed(() => tableUi.playingAs);

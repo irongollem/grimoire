@@ -11,7 +11,7 @@
 import HearthQuickNotePad from "./HearthQuickNotePad.vue";
 import HearthQuietNote from "./HearthQuietNote.vue";
 import HearthSection from "./HearthSection.vue";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 
 /**
  * A jotting pad for this sitting, saving itself into the player's journal. In

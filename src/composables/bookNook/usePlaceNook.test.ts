@@ -2,7 +2,7 @@ import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi, afterEach } from "vitest";
 import { safeSessionStorage } from "@/lib/safeLocalStorage";
 import { ref } from "vue";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 
 const reads = vi.hoisted(() => ({
   player: undefined as unknown,

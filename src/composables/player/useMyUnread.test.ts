@@ -12,7 +12,7 @@ const { fake } = await vi.hoisted(async () => {
 vi.mock("@/lib/supabase", () => ({ supabase: fake.client }));
 
 import { useCampaignStore } from "@/stores/campaign";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { useMyUnread, unreadIdsOf } from "./useMyUnread";
 
 function mountWith<T>(qc: QueryClient, setup: () => T): T {

@@ -217,7 +217,7 @@ import PortraitOnRequest from "@/components/common/media/PortraitOnRequest.vue";
 import { useLowArt } from "@/composables/useLowArt";
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
 import { useAuthStore } from "@/stores/auth";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { useCampaignStore } from "@/stores/campaign";
 import { provideCharacterRuleset } from "@/composables/rules/useRuleset";
 import { useSpecies } from "@/composables/rules/useSpecies";

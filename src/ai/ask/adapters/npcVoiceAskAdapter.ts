@@ -23,8 +23,8 @@ import { conceptBlock, failedRun, spent } from "@/ai/ask/adapters/askAdapterKit"
 import { useAskGate } from "@/ai/ask/useAskGate";
 import { AI_PROMPT_LIMIT_SHORT } from "@/ai/utils";
 import { stopVoiceLines, useVoiceLineSpeech } from "@/composables/voices/useVoiceLineSpeech";
-import { lineCredits } from "@/lib/table/solo/voiceCost";
-import { useTableVoiceRates } from "@/composables/table/useTableVoice";
+import { lineCredits } from "@/lib/voices/voiceCost";
+import { useTableVoiceRates } from "@/composables/voices/useTableVoice";
 import { useNpcVoiceCoach } from "@/ai/useNpcVoiceCoach";
 import { useCampaignStore } from "@/stores/campaign";
 import { useNpcVoiceQuote } from "@/composables/ai/quotes/npcVoiceQuote";

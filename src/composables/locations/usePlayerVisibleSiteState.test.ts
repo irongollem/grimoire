@@ -10,7 +10,7 @@ import type { PlayerSitePlan, PlayerSitePlanSpace } from "./usePlayerVisibleSite
 const playingAs = ref(false);
 const playingAsMemberId = ref<string | null>(null);
 
-vi.mock("@/stores/ui/table", () => ({
+vi.mock("@/aiTable/public/table", () => ({
   useTableUiStore: () => ({
     get playingAs() { return playingAs.value; },
     get playingAsMemberId() { return playingAsMemberId.value; },

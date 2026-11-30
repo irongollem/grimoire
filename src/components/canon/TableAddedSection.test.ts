@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { ref } from "vue";
-import type { StoryFact } from "@/lib/table/solo/storyRecord";
+import type { StoryFact } from "@/aiTable/public/storyRecord";
 
 const facts = ref<StoryFact[]>([]);
 const mocks = vi.hoisted(() => ({
@@ -17,7 +17,7 @@ vi.mock("@/composables/canon/useTableFacts", () => ({
     makeTruth: { mutateAsync: mocks.makeTruth }, correct: { mutateAsync: mocks.correct, ...pending },
   }),
 }));
-vi.mock("@/composables/table/useFactAbout", () => ({ useFactAbout: () => () => [] }));
+vi.mock("@/aiTable/public/useFactAbout", () => ({ useFactAbout: () => () => [] }));
 vi.mock("@/composables/sessions/useCampaignSessions", () => ({ useCampaignSessions: () => ({ data: ref([]) }) }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: mocks.error, success: mocks.success, fromError: (_e: unknown, m: string) => m }) }));
 vi.mock("vue-router", () => ({ RouterLink: { props: ["to"], template: "<a :href='to'><slot /></a>" } }));

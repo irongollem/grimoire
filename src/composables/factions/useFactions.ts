@@ -3,7 +3,7 @@ import { computed, toValue, type Ref, type MaybeRefOrGetter } from "vue";
 import { supabase, getCurrentUser } from "@/lib/supabase";
 import { reportHandledError } from "@/lib/observability/sentry";
 import { useCampaignStore } from "@/stores/campaign";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { PLAYER_FACTIONS_KEY } from "@/lib/campaignLiveSync/registry";
 import { loadSettingContent } from "@/settings/content";
 import { matchSettingRowIds, stampSettingSource } from "@/lib/populateSetting/settingContent";

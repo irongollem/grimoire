@@ -261,7 +261,7 @@ describe("loadChildLink / isChildAccount (#919)", () => {
 
   it("ends a remembered AI-table sitting on sign-out", async () => {
     // Bug caught: the next account signed in on this tab reads the DM's played character as its own seat.
-    const { useTableUiStore } = await import("@/stores/ui/table");
+    const { useTableUiStore } = await import("@/aiTable/public/table");
     useTableUiStore().enterTablePlay("pm-played");
     await useAuthStore().signOut();
     expect(useTableUiStore().playingAs).toBe(false);

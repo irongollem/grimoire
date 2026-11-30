@@ -6,7 +6,7 @@ vi.mock("@/lib/supabase", () => ({ supabase: {} }));
 
 import { safeLocalStorage } from "@/lib/safeLocalStorage";
 import { useAuthStore } from "@/stores/auth";
-import type { VoiceRequest } from "@/composables/table/useTableVoice";
+import type { VoiceRequest } from "@/composables/voices/useTableVoice";
 import type { VoicePlayer } from "@/composables/voices/useClipQueue";
 import { useFamiliarVoice } from "./useFamiliarVoice";
 

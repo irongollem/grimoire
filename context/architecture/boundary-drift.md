@@ -7,7 +7,7 @@ sanctioned instead of silently normalized.
 
 **Audited from code alone on 2026-08-11** (grep sweeps over import edges,
 raw-client call sites, filter refs, file sizes). Re-run the checks below when
-touching these areas; update this doc — or CLAUDE.md § Sanctioned Exceptions —
+touching these areas; update this doc — or the Sanctioned Exceptions (cross-cutting ones in CLAUDE.md, a feature's own in its context/features doc) —
 when an entry is fixed or ruled intentional. Open work is tracked in the
 linked issues, per the repo's work-tracking convention.
 

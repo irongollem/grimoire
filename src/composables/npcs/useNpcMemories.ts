@@ -5,7 +5,7 @@ import { NPC_MEMORIES_KEY } from "@/lib/campaignLiveSync/registry";
 import { recordDmNoteTouch } from "@/composables/notes/useDmNote";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import type { NpcMemory, NpcMemoryInsert, NpcMemoryUpdate, PlayerNpcMemory } from "@/types/npcMemory.types";
 
 export { NPC_MEMORIES_KEY };
