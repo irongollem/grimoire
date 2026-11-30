@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Monster } from "@/types/monster.types";
 import { abilityCheckAsk, abilityKeyOf, memberD20Extras, modeLine, statBlockSkillAsk, wornForm } from "./runnerD20";
 
-const member = { level: 5, proficiency_bonus: 3, str: 8, dex: 14, con: 12, int: 10, wis: 10, cha: 10 };
+const member = { class_choices: {}, level: 5, proficiency_bonus: 3, str: 8, dex: 14, con: 12, int: 10, wis: 10, cha: 10 };
 const bear = { id: "bear", stat_block: { str: 19, dex: 10, con: 14 } } as unknown as Monster;
 
 describe("wornForm and memberD20Extras", () => {
@@ -16,6 +16,14 @@ describe("wornForm and memberD20Extras", () => {
     expect(wornForm({ wildshape: undefined }, [bear])).toBeNull();
     expect(wornForm({ wildshape: { monster_id: "gone" } as never }, [bear])).toBeNull();
     expect(memberD20Extras(member, [], null).abilityScores).toMatchObject({ str: 8, dex: 14 });
+  });
+});
+
+describe("memberD20Extras toggles", () => {
+  // Bug caught: a runner roll for a character that has Rage or Draw In on ignoring the toggle.
+  it("lists the toggles the character has switched on, and none otherwise", () => {
+    expect(memberD20Extras({ ...member, class_choices: { rage_active: true, draw_in_active: false } }, [], null).toggles).toEqual(["rage"]);
+    expect(memberD20Extras(member, [], null).toggles).toEqual([]);
   });
 });
 

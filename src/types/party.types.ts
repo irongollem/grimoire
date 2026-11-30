@@ -175,8 +175,6 @@ export interface PartyMember {
   max_hp: number;
   current_hp: number;
   temp_hp: number;
-  /** An extra AC calculation the character has; see the grammar below. */
-  ac_formula?: string | null;
   speed: number;
   /** Senses beyond the species' own ("darkvision 60 ft., blindsight 10 ft."); the battle map reads the ranges. */
   senses?: string | null;
@@ -280,21 +278,10 @@ export type PartyMemberUpdate = Partial<Omit<PartyMemberInsert, "ruleset">> & {
   ac?: null;
 };
 
-// ── AC formula ───────────────────────────────────────────────────────────────
-// Armour Class is calculated from the character and their gear (`@/rules/armorClass`),
-// never stored. `party_members.ac_formula` names an extra calculation the character
-// has on top of what their class gives automatically (Barbarian and Monk Unarmored
-// Defense, Draconic Resilience); the highest calculation they qualify for wins.
-// null                → none beyond the class's own.
-// "unarmored:dex+con" → Barbarian Unarmored Defense: 10 + DEX mod + CON mod (multiclass)
-// "unarmored:dex+wis" → Monk Unarmored Defense:      10 + DEX mod + WIS mod (multiclass, no shield)
-// "mage_armor"        → Mage Armor spell:             13 + DEX mod
-// "natural:<N>"       → Natural Armor:                fixed base AC N (e.g. "natural:15")
-// "natural:<N>+dex"   → Natural Armor + Dex:           base N + DEX mod (e.g. Lizardfolk
-//                       "natural:13+dex")
-// "natural:<N>+con"   → Natural Armor + Con:           base N + CON mod (e.g. Loxodon
-//                       "natural:12+con")
-// Worn armour, a shield in the off hand and magic items are read from the inventory.
+// ── Armour Class ─────────────────────────────────────────────────────────────
+// Armour Class is calculated from the character, their gear, the features they hold and their conditions
+// (`@/rules/armorClass`), never stored. Unarmored Defense, Draconic Resilience, a species' natural armour and the
+// Mage Armor spell are effects of those features and conditions; the highest calculation they qualify for wins.
 
 // ── XP-per-level table (D&D 5e PHB) ──────────────────────────────────────────
 // Total XP required to reach each level. Index 0 → Lv 1, index 19 → Lv 20.

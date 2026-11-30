@@ -1,6 +1,7 @@
 // #1264: a fight sends what it spent from a sheet, not the sheet's new values. Each expected spend is the difference worked by hand.
 import { describe, expect, it } from "vitest";
 import { NO_CASTING, type PlayerSheets } from "../playerSheet";
+import { sheetsOf } from "@/test/playerSheets";
 import { sheetSpends, sheetsRead } from "./sheetSpend";
 import { settleFeatureSpend } from "./features";
 import { settleInnateSpend, settleSlotSpend } from "./spells";
@@ -9,13 +10,13 @@ type Member = PlayerSheets["members"][number];
 type SpellRow = PlayerSheets["casting"]["spells"][number];
 
 function sheets(members: Array<Pick<Member, "id" | "spell_slots"> & Partial<Member>>, spells: Array<Pick<SpellRow, "id" | "party_member_id" | "uses_remaining">> = []): PlayerSheets {
-  return {
+  return sheetsOf({
     members: members as Member[],
     inventory: [],
     items: [],
     beasts: [],
     casting: { ...NO_CASTING, spells: spells as SpellRow[] },
-  };
+  });
 }
 
 describe("sheetSpends (#1264)", () => {

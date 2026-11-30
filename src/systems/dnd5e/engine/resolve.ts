@@ -17,11 +17,13 @@ import {
   holds,
   matchesD20,
   sourceKey,
+  type AcComposition,
   type Defenses,
 } from "./compose.ts";
 import { collectEffects } from "./collect.ts";
+import { conditionEffects } from "./conditionEffects.ts";
 import type { D20Roll, PassiveEffect, Resolved, SenseKind, Sourced, Unlock } from "./effects.types.ts";
-import type { EngineContext, EngineSubject, SizeCategory } from "./subject.types.ts";
+import type { EngineCondition, EngineContext, EngineSubject, SizeCategory } from "./subject.types.ts";
 
 /**
  * The only place a number is answered (#911): each resolver collects the creature's effects, keeps the ones that apply
@@ -29,9 +31,38 @@ import type { EngineContext, EngineSubject, SizeCategory } from "./subject.types
  * Pure, and the same module in the browser and in the edge functions.
  */
 
+/**
+ * Everything a creature carries that applies right now, worked out once: its restrictions first (gear it may not count is taken off
+ * the subject, so a creature whose body armour is forbidden counts as wearing none for every `when`), then the effects whose `when`
+ * holds for that subject, then what a held `condition` effect puts on the bearer (Draw In: Prone), once and without recursion.
+ */
+function prepared(subject: EngineSubject, ctx: Pick<EngineContext, "ruleset">): { subject: EngineSubject; effects: Sourced[]; restricted: { armor: Sourced | null; shield: Sourced | null } } {
+  const all = collectEffects(subject, ctx);
+  const restrictions = all.filter((s) => s.effect.kind === "armor_restriction" && s.effect.side !== "against" && holds(s.effect.when, subject, ctx.ruleset));
+  const forbidding = (gear: "light" | "medium" | "heavy" | "shield") => restrictions.find((s) => s.effect.kind === "armor_restriction" && s.effect.forbids.includes(gear)) ?? null;
+  const armorBy = subject.armor === "none" ? null : forbidding(subject.armor);
+  const shieldBy = subject.shield === null ? null : forbidding("shield");
+  const effective: EngineSubject = { ...subject, ...(armorBy ? { armor: "none" as const, wornArmor: null } : {}), ...(shieldBy ? { shield: null } : {}) };
+  const held = all.filter((s) => holds(s.effect.when, effective, ctx.ruleset));
+  const imposed = new Map<string, EngineCondition>();
+  for (const s of held) {
+    if (s.effect.kind !== "condition" || s.effect.side === "against") continue;
+    const { name, level } = s.effect;
+    if (subject.conditions.some((c) => c.name === name)) continue;
+    imposed.set(name, { name, ...(level === undefined ? {} : { level }) });
+  }
+  const fromImposed = conditionEffects([...imposed.values()], ctx.ruleset).filter((s) => holds(s.effect.when, effective, ctx.ruleset));
+  return { subject: effective, effects: [...held, ...fromImposed], restricted: { armor: armorBy, shield: shieldBy } };
+}
+
 /** The creature's own effects that hold right now, whichever way they point except `against`. */
 function own(subject: EngineSubject, ctx: EngineContext): Sourced[] {
-  return collectEffects(subject, ctx).filter((s) => s.effect.side !== "against" && holds(s.effect.when, subject, ctx.ruleset));
+  return prepared(subject, ctx).effects.filter((s) => s.effect.side !== "against");
+}
+
+/** The effects a creature has that apply to rolls made against it. */
+function againstOf(subject: EngineSubject, ctx: Pick<EngineContext, "ruleset">): Sourced[] {
+  return prepared(subject, ctx).effects.filter((s) => s.effect.side === "against");
 }
 
 export interface D20Result {
@@ -64,9 +95,7 @@ const isD20 = (s: Sourced): s is Sourced & { effect: D20Effect } => s.effect.kin
 export function resolveD20(subject: EngineSubject, ctx: EngineContext & { test: D20Roll }): Resolved<D20Result> {
   const { test } = ctx;
   const target = ctx.target;
-  const against = target
-    ? collectEffects(target, ctx).filter((s) => s.effect.side === "against" && holds(s.effect.when, target, ctx.ruleset))
-    : [];
+  const against = target ? againstOf(target, ctx) : [];
   const candidates = [...own(subject, ctx), ...against].filter(isD20);
   const accepted = (ctx.accepted === undefined ? [] : ctx.accepted).filter(isD20);
   const taken = new Set(accepted.map(sourceKey));
@@ -101,9 +130,14 @@ export function withOffers(subject: EngineSubject, ctx: EngineContext & { test: 
   return askD20(subject, { ...ctx, accepted: [...(ctx.accepted === undefined ? [] : ctx.accepted), ...accepted] });
 }
 
-export function resolveAc(subject: EngineSubject, ctx: EngineContext): Resolved<number> {
-  return composeAc(own(subject, ctx), subject);
+/** Armor Class with its breakdown (`composeAc`): the only place a creature's AC is put together. */
+export function resolveAc(subject: EngineSubject, ctx: EngineContext): AcResolution {
+  const ready = prepared(subject, ctx);
+  return { ...composeAc(ready.effects.filter((s) => s.effect.side !== "against"), ready.subject), restricted: ready.restricted };
 }
+
+/** An AC with the restriction (if any) that kept worn body armour or a shield from counting, for the note that says why. */
+export type AcResolution = AcComposition & { restricted: { armor: Sourced | null; shield: Sourced | null } };
 
 export function resolveSpeed(subject: EngineSubject, ctx: EngineContext): Resolved<number> {
   return composeSpeed(own(subject, ctx), subject, ctx.movement ?? "walk");
@@ -151,7 +185,7 @@ export function resolveHpMax(subject: EngineSubject, ctx: EngineContext): Resolv
 export function resolveAutoCrit(_attacker: EngineSubject, ctx: EngineContext): Resolved<boolean> {
   const target = ctx.target;
   if (!target) return { value: false, reasons: [] };
-  const against = collectEffects(target, ctx).filter((s) => s.effect.side === "against" && holds(s.effect.when, target, ctx.ruleset));
+  const against = againstOf(target, ctx);
   const within = ctx.test?.roll === "attack" ? ctx.test.within_five_feet : undefined;
   return composeAutoCrit(against, within);
 }

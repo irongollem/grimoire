@@ -53,7 +53,7 @@ async function run(p: ReturnType<typeof params>) {
   return api.mutateAsync(p);
 }
 
-const crafter = (over: Record<string, unknown> = {}) => ({ id: "m", str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10, proficiency_bonus: 2, conditions: [], ...over });
+const crafter = (over: Record<string, unknown> = {}) => ({ id: "m", str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10, proficiency_bonus: 2, conditions: [], class_choices: {}, ...over });
 
 beforeEach(() => {
   crew.party = [crafter()];

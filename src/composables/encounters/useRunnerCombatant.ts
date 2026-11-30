@@ -67,7 +67,7 @@ export function useRunnerCombatant(getCombatant: MaybeRefOrGetter<RunCombatant>)
   const displayAc = computed((): string => {
     const c = combatant.value;
     const m = c.type === "player" ? partyMap.value.get(c.party_member_id ?? "") : undefined;
-    return effectiveArmorClass(c, m ? { ac: acFor(m), beastAc: m.wildshape_state?.beast_ac ?? null } : undefined);
+    return effectiveArmorClass(c, m ? { ac: acFor(m, c.conditions), beastAc: m.wildshape_state?.beast_ac ?? null } : undefined);
   });
 
   function combatantInitials(): string {

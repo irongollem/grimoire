@@ -12,14 +12,17 @@ const ruleset = ref<"2014" | "2024">("2024");
 vi.mock("@/composables/dice/usePromptedRoll", () => ({ usePromptedRoll: () => ({ promptRoll }) }));
 vi.mock("@/composables/rules/useRuleset", () => ({ useTableRuleset: () => ({ ruleset }) }));
 // A party member whose sheet AC (17) differs from the stale copy on the combatant.
-const party = ref([{ id: "pm-1", ac: 17, wildshape_state: null as { beast_ac: string } | null, level: 4, proficiency_bonus: 2, str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }]);
+const party = ref([{ id: "pm-1", ac: 17, wildshape_state: null as { beast_ac: string } | null, class_choices: {}, level: 4, proficiency_bonus: 2, str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }]);
 vi.mock("@/composables/party/useParty", () => ({ useParty: () => ({ data: party }) }));
 const grantsReady = ref(true);
 const grantsSettled = { gate: Promise.resolve() as Promise<void> };
 vi.mock("@/composables/features/useGrantedClassFeatures", () => ({
   useCampaignGrants: () => ({ ready: grantsReady, grantedFor: () => [], settled: () => grantsSettled.gate }),
 }));
-vi.mock("@/composables/party/useArmorClass", () => ({ useArmorClass: () => ({ acFor: (m: { ac: number }) => m.ac }) }));
+// The sheet AC with the conditions it is asked with: a boon's `grants.ac` is in it once, as the engine puts it.
+vi.mock("@/composables/party/useArmorClass", () => ({
+  useArmorClass: () => ({ acFor: (m: { ac: number }, conditions: { grants?: { ac?: number } }[] = []) => m.ac + conditions.reduce((n, c) => n + (c.grants?.ac ?? 0), 0) }),
+}));
 
 import { useActionResolution } from "./useActionResolution";
 
@@ -501,7 +504,7 @@ describe("useActionResolution condition saves (#1018)", () => {
 
 describe("useActionResolution armorClassFor", () => {
   beforeEach(() => setActivePinia(createPinia()));
-  const pc = { instance_id: "p-1", type: "player", party_member_id: "pm-1", ac: "12" } as RunCombatant;
+  const pc = { instance_id: "p-1", type: "player", party_member_id: "pm-1", ac: "12", conditions: [] } as unknown as RunCombatant;
 
   it("rolls against a party member's live sheet AC, not the combatant's stale copy", () => {
     party.value[0].wildshape_state = null;
@@ -514,8 +517,27 @@ describe("useActionResolution armorClassFor", () => {
     party.value[0].wildshape_state = null;
   });
 
+  const shieldOfFaith = { name: "Shield of Faith", grants: { ac: 2 } };
+
+  // Bug caught: the combatant's Shield of Faith missing from a character's AC (asked without its conditions), or added twice (sheet AC and again on top).
+  it("counts a party member's Shield of Faith once", () => {
+    expect(useActionResolution().armorClassFor({ ...pc, conditions: [shieldOfFaith] } as RunCombatant)).toBe(19);
+  });
+
+  it("counts a Wild Shaped member's Shield of Faith on the beast's AC, once", () => {
+    party.value[0].wildshape_state = { beast_ac: "13" };
+    expect(useActionResolution().armorClassFor({ ...pc, conditions: [shieldOfFaith] } as RunCombatant)).toBe(15);
+    party.value[0].wildshape_state = null;
+  });
+
+  // Bug caught: a monster's printed AC rolled against without the boon its target carries.
+  it("adds a monster's Shield of Faith on top of its printed AC", () => {
+    const goblin = { instance_id: "m-1", type: "monster", ac: "15 (leather armor)", conditions: [shieldOfFaith] } as unknown as RunCombatant;
+    expect(useActionResolution().armorClassFor(goblin)).toBe(17);
+  });
+
   it("reads a monster's printed AC", () => {
-    const goblin = { instance_id: "m-1", type: "monster", ac: "15 (leather armor)" } as RunCombatant;
+    const goblin = { instance_id: "m-1", type: "monster", ac: "15 (leather armor)", conditions: [] } as unknown as RunCombatant;
     expect(useActionResolution().armorClassFor(goblin)).toBe(15);
   });
 

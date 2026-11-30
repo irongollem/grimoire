@@ -5,9 +5,10 @@
 import { describe, expect, it } from "vitest";
 import type { PartyInventoryItem } from "@/types/inventory.types";
 import type { Item } from "@/types/item.types";
-import type { CharacterClass } from "@/types/multiclass.types";
 import type { WildshapeState } from "@/types/encounter.types";
-import { NO_CASTING, playerArmorClass, playerSaveBonus, playerSkillBonus, type PlayerSheetRow, type PlayerSheets } from "./playerSheet";
+import { BARBARIAN_UNARMORED_DEFENSE_EFFECT } from "@/rules/features/catalogue/passives";
+import { sheetsOf } from "../../test/playerSheets";
+import { NO_CASTING, playerArmorClass, playerD20Extras, playerSaveBonus, playerSkillBonus, type PlayerSheetRow, type PlayerSheets } from "./playerSheet";
 
 function item(over: Partial<Item>): Item {
   return { id: "i1", user_id: "u1", name: "Item", item_type: "armor", rarity: "mundane", armor_class: null, tags: [], description: "", ...over } as Item;
@@ -18,7 +19,7 @@ const SHIELD = item({ id: "shield", name: "Shield", item_type: "shield", armor_c
 
 function row(over: Partial<PlayerSheetRow> = {}): PlayerSheetRow {
   return {
-    id: "pm-nessa", ruleset: "2014", ac_formula: null, class_choices: {},
+    id: "pm-nessa", ruleset: "2014", class_choices: {},
     str: 10, dex: 14, con: 14, int: 10, wis: 10, cha: 10, proficiency_bonus: 2, saving_throw_proficiencies: [], wildshape_state: null, speed: 30, levels_spent: 1, custom_attacks: [], spell_slots: [],
     ...over,
   };
@@ -29,7 +30,7 @@ function worn(itemId: string, slot: PartyInventoryItem["slot"], carriedBy = "pm-
 }
 
 function sheets(over: Partial<PlayerSheets> = {}): PlayerSheets {
-  return { members: [row()], inventory: [], items: [CHAIN_MAIL, SHIELD], beasts: [], casting: NO_CASTING, ...over };
+  return sheetsOf({ members: [row()], inventory: [], items: [CHAIN_MAIL, SHIELD], beasts: [], casting: NO_CASTING, ...over });
 }
 
 const form = (over: Partial<WildshapeState> = {}): WildshapeState =>
@@ -39,7 +40,7 @@ describe("playerArmorClass", () => {
   // PHB 2014 "Armor": chain mail is AC 16 and heavy armour ignores Dexterity; a shield adds 2. 16 + 2 = 18, though Dex 14 is +2.
   it("fails if worn armour and shield are not counted (the server would use the unarmoured 10 + Dex = 12)", () => {
     const s = sheets({ inventory: [worn("chain", "body"), worn("shield", "off_hand")] });
-    expect(playerArmorClass(s, "pm-nessa")).toBe(18);
+    expect(playerArmorClass(s, "pm-nessa", [])).toBe(18);
   });
 
   // PHB 2014 "Armor Class": with no armour, AC is 10 + the Dexterity modifier; Dex 14 is +2, so 12.
@@ -48,32 +49,46 @@ describe("playerArmorClass", () => {
       members: [row(), row({ id: "pm-other" })],
       inventory: [worn("chain", "body", "pm-other")],
     });
-    expect(playerArmorClass(s, "pm-nessa")).toBe(12);
-    expect(playerArmorClass(s, "pm-other")).toBe(16);
+    expect(playerArmorClass(s, "pm-nessa", [])).toBe(12);
+    expect(playerArmorClass(s, "pm-other", [])).toBe(16);
   });
 
   // The beast's AC replaces all of the character's own while shaped (PHB 2014 "Wild Shape": the beast's game statistics).
   it("fails if a Wild Shaped druid is rolled against their own armour instead of the beast's 11", () => {
     const s = sheets({ members: [row({ wildshape_state: form({ beast_ac: "11" }) })], inventory: [worn("chain", "body")] });
-    expect(playerArmorClass(s, "pm-nessa")).toBe(11);
+    expect(playerArmorClass(s, "pm-nessa", [])).toBe(11);
   });
 
   // PHB 2014 "Barbarian: Unarmored Defense": 10 + Dex + Con with no armour. #1284: only the primary class was asked, so a
-  // Fighter 3 / Barbarian 2 was worked out at the plain 10 + Dex = 12.
-  it("fails if a second class's Unarmored Defense is ignored, or another character's class is used", () => {
-    const klass = (party_member_id: string, class_name: string, is_primary: boolean) =>
-      ({ id: `${party_member_id}-${class_name}`, party_member_id, class_name, subclass_name: null, levels: 2, is_primary, sort_order: is_primary ? 0 : 1 }) as CharacterClass;
-    const casting = {
-      ...NO_CASTING,
-      classes: [klass("pm-nessa", "Fighter", true), klass("pm-nessa", "Barbarian", false), klass("pm-other", "Barbarian", true)],
-    };
-    const s = sheets({ members: [row(), row({ id: "pm-fighter" })], casting });
-    expect(playerArmorClass(s, "pm-nessa")).toBe(14); // 10 + 2 + 2
-    expect(playerArmorClass(s, "pm-fighter")).toBe(12); // no class rows of its own: plain 10 + Dex
+  // Fighter 3 / Barbarian 2 was worked out at the plain 10 + Dex = 12. Now the features a member holds decide, whichever class gave them.
+  it("fails if a feature's Unarmored Defense is ignored, or another character's feature is used", () => {
+    const s = sheets({
+      members: [row(), row({ id: "pm-fighter" })],
+      features: { "pm-nessa": [{ feature: { id: "ud", name: "Unarmored Defense" }, classLevel: 2, mechanics: { passive: [BARBARIAN_UNARMORED_DEFENSE_EFFECT] } }], "pm-fighter": [] },
+    });
+    expect(playerArmorClass(s, "pm-nessa", [])).toBe(14); // 10 + 2 + 2
+    expect(playerArmorClass(s, "pm-fighter", [])).toBe(12); // holds no feature: plain 10 + Dex
+  });
+
+  // PHB 2014 "Shield of Faith": +2 AC. Bug caught: the sheet's AC ignored the boon (so the server added it on top, or dropped it for a
+  // character), or the boon was counted twice (once by the engine, once by the caller).
+  it("counts a boon once, for a character in armour and for the beast form they wear", () => {
+    const shield = [{ name: "Shield of Faith", grants: { ac: 2 } }];
+    const armoured = sheets({ inventory: [worn("chain", "body")] });
+    expect(playerArmorClass(armoured, "pm-nessa", shield)).toBe(18);
+    const shaped = sheets({ members: [row({ wildshape_state: form({ beast_ac: "11" }) })] });
+    expect(playerArmorClass(shaped, "pm-nessa", shield)).toBe(13);
+  });
+
+  // SRD "Mage Armor": base AC 13 + Dex while not wearing armor. Bug caught: a Mage Armor condition on a character changing nothing, or
+  // lowering the AC of one in armour.
+  it("works out Mage Armor from the condition, and not over armour", () => {
+    expect(playerArmorClass(sheets(), "pm-nessa", [{ name: "Mage Armor" }])).toBe(15); // 13 + 2
+    expect(playerArmorClass(sheets({ inventory: [worn("chain", "body")] }), "pm-nessa", [{ name: "Mage Armor" }])).toBe(16);
   });
 
   it("fails if a character whose row was not read is given an armour class anyway", () => {
-    expect(playerArmorClass(sheets(), "pm-nobody")).toBeNull();
+    expect(playerArmorClass(sheets(), "pm-nobody", [])).toBeNull();
   });
 });
 
@@ -149,5 +164,26 @@ describe("playerSkillBonus", () => {
   // Wis 10 is +0 and Perception is untrained; a row the server did not read has no bonus to give.
   it("is null for a character whose row was not read", () => {
     expect(playerSkillBonus(sheets(), "pm-nobody", "perception")).toBeNull();
+  });
+});
+
+describe("playerD20Extras", () => {
+  const archery = { feature: { id: "option:fighting_style:archery", name: "Archery" }, classLevel: 3, mechanics: { passive: [] } };
+
+  // Bug caught: the server judging a player's roll by conditions alone (the wave 4 seam left empty), so a feature's d20 effect never reached it.
+  it("hands over the features a member holds with the level, proficiency and scores their rolls read", () => {
+    const s = sheets({ members: [row({ levels_spent: 4 })], features: { "pm-nessa": [archery] } });
+    expect(playerD20Extras(s, "pm-nessa")).toEqual({ features: [archery], level: 4, proficiencyBonus: 2, abilityScores: { str: 10, dex: 14, con: 14, int: 10, wis: 10, cha: 10 }, toggles: [] });
+  });
+
+  // Bug caught: a Wild Shaped character's roll scaled with their own Strength, Dexterity and Constitution instead of the beast's.
+  it("reads a Wild Shape form's physical scores", () => {
+    const s = sheets({ members: [row({ wildshape_state: form() })], beasts: [{ id: "bear", stat_block: { str: 19, dex: 10, con: 16 } }] });
+    expect(playerD20Extras(s, "pm-nessa").abilityScores).toMatchObject({ str: 19, dex: 10, con: 16, wis: 10 });
+  });
+
+  it("answers nothing for a character whose row was not read, and no features for one that holds none", () => {
+    expect(playerD20Extras(sheets(), "pm-nobody")).toEqual({});
+    expect(playerD20Extras(sheets(), "pm-nessa").features).toEqual([]);
   });
 });

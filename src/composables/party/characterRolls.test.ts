@@ -60,3 +60,30 @@ describe("spellAttackArgsWithoutCaster", () => {
     expect(spellAttackArgsWithoutCaster(7, null, false)).toEqual({ modifier: 7, modes: [] });
   });
 });
+
+describe("a toggled feature on a save", () => {
+  const drawIn = { feature: { id: "di", name: "Draw In" }, mechanics: { passive: [{ kind: "d20_mode", test: { roll: "save", abilities: ["str", "con"] }, mode: "advantage", when: { toggle: "draw_in" } }] } };
+  // Bug caught: the character's switched-on toggles never reaching the sheet's save, so a feature that waits on one never applied.
+  it("gives advantage on the save only while the toggle is switched on", () => {
+    expect(testRolls({ class_choices: { draw_in_active: true } }, { features: [drawIn] as never }).save("con").mode).toBe("advantage");
+    expect(testRolls({}, { features: [drawIn] as never }).save("con").mode).toBe("normal");
+  });
+});
+
+describe("a toggled feature on a check and on initiative", () => {
+  const checkFeature = { feature: { id: "k", name: "Keen" }, mechanics: { passive: [{ kind: "d20_mode", test: { roll: "check", abilities: ["wis"] }, mode: "advantage", when: { toggle: "keen" } }] } };
+  const initFeature = { feature: { id: "q", name: "Quick" }, mechanics: { passive: [{ kind: "d20_mode", test: { roll: "initiative" }, mode: "advantage", when: { toggle: "quick" } }] } };
+  const dex = { dex: 14, initiative_bonus: 0 };
+
+  // Bug caught: the switched-on toggle never reaching an ability check, so a feature that waits on it never applied.
+  it("reaches an ability check only while it is switched on", () => {
+    expect(testRolls({ class_choices: { keen_active: true } }, { features: [checkFeature] as never }).check("wis").mode).toBe("advantage");
+    expect(testRolls({}, { features: [checkFeature] as never }).check("wis").mode).toBe("normal");
+  });
+
+  // Bug caught: the switched-on toggle never reaching initiative.
+  it("reaches initiative only while it is switched on", () => {
+    expect(testRolls({ ...dex, class_choices: { quick_active: true } }, { features: [initFeature] as never }).initiative().mode).toBe("advantage");
+    expect(testRolls(dex, { features: [initFeature] as never }).initiative().mode).toBe("normal");
+  });
+});

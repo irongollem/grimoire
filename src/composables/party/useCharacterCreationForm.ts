@@ -370,7 +370,6 @@ export function useCharacterCreationForm() {
     max_hp:        m?.max_hp ?? 10,
     current_hp:    m?.current_hp ?? 10,
     temp_hp:       m?.temp_hp ?? 0,
-    ac_formula:    (m?.ac_formula ?? null) as string | null,
     speed:         m?.speed ?? DEFAULT_WALK_SPEED,
     senses:        (m?.senses ?? null) as string | null,
     initiative_bonus:   m?.initiative_bonus ?? 0,

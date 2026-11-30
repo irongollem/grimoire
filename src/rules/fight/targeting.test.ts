@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   combatantDefenses,
+  attackedArmorClass,
   effectiveArmorClass,
   filterImmuneConditions,
   parseArmorClass,
@@ -124,5 +125,28 @@ describe("effectiveArmorClass", () => {
   it("falls back to the combatant's own AC, or its Wild Shape overlay", () => {
     expect(effectiveArmorClass({ type: "monster", ac: "15" } as RunCombatant)).toBe("15");
     expect(effectiveArmorClass({ type: "player", ac: "12", wildshape: { beast_ac: "11", beast_dex: 10 } } as RunCombatant)).toBe("11");
+  });
+});
+
+describe("attackedArmorClass", () => {
+  const shield = [{ name: "Shield of Faith", grants: { ac: 2 } }];
+  const monster = (over: Partial<RunCombatant> = {}) => ({ type: "monster", ac: "15 (natural armor)", conditions: [], ...over }) as RunCombatant;
+  const pc = (over: Partial<RunCombatant> = {}) => ({ type: "player", ac: "12", conditions: [], ...over }) as RunCombatant;
+
+  // PHB "Shield of Faith": +2 AC. Bug caught: a printed AC attacked without the boon.
+  it("puts a monster's boons on its printed AC", () => {
+    expect(attackedArmorClass(monster())).toBe(15);
+    expect(attackedArmorClass(monster({ conditions: shield }))).toBe(17);
+    expect(attackedArmorClass(monster({ ac: "none" }))).toBeNull();
+  });
+
+  // Bug caught: a character's boon counted twice, once in the sheet's AC (the engine adds it from the same record) and once here.
+  it("takes a character's sheet AC as it is, boons already in it", () => {
+    expect(attackedArmorClass(pc({ conditions: shield }), { ac: 16, beastAc: null })).toBe(16);
+  });
+
+  // Bug caught: a Wild Shaped character's boon dropped with the sheet, though the spell is on the creature and not the body.
+  it("puts a character's boons on the beast form they wear", () => {
+    expect(attackedArmorClass(pc({ conditions: shield }), { ac: 16, beastAc: "11" })).toBe(13);
   });
 });

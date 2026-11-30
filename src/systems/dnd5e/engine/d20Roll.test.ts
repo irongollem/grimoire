@@ -12,7 +12,7 @@ const subject = (passive: PassiveEffect[] = [], over: Partial<EngineSubject> = {
   conditions: [],
   features: passive.length === 0 ? [] : [{ feature: { id: "f", name: "Feat" }, mechanics: { passive } }],
   armor: "none",
-  shield: false,
+  shield: null,
   toggles: [],
   speeds: { walk: 30 },
   senses: {},

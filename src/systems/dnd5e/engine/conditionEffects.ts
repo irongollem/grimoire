@@ -51,10 +51,22 @@ const SHARED: Record<string, PassiveEffect[]> = {
   ],
 };
 
+/**
+ * The effects a spell leaves on its target that the table knows by name, the same in both editions: a record named after
+ * the spell, like Bless or Shield of Faith (`AppliedCondition.grants`), but whose number is worked out by a rule and not
+ * carried on the record. Mage Armor (SRD "Mage Armor": base AC 13 + Dex while not wearing armor; a shield is fine). `SPELL_EFFECT_CONDITIONS` is the list the picker offers.
+ */
+export const SPELL_EFFECT_CONDITIONS = ["Mage Armor"] as const;
+export type SpellEffectCondition = (typeof SPELL_EFFECT_CONDITIONS)[number];
+
+const SPELL_EFFECTS: Record<SpellEffectCondition, PassiveEffect[]> = {
+  "Mage Armor": [{ kind: "ac_base", label: "Mage Armor", base: 13, add: [{ kind: "ability", ability: "dex" }], allows_shield: true, when: { armor: "none" } }],
+};
+
 /** Stunned stops movement in 2014 only (SRD 5.1 "can't move"; SRD 5.2 says nothing of movement); in both it is attacked with advantage. */
-const BY_RULESET: Record<RulesetKey, Record<string, PassiveEffect[]>> = {
-  "2014": { ...SHARED, Stunned: [attackedAdv, speedZero] },
-  "2024": { ...SHARED, Stunned: [attackedAdv] },
+const BY_RULESET: Record<RulesetKey, Record<string, readonly PassiveEffect[]>> = {
+  "2014": { ...SHARED, ...SPELL_EFFECTS, Stunned: [attackedAdv, speedZero] },
+  "2024": { ...SHARED, ...SPELL_EFFECTS, Stunned: [attackedAdv] },
 };
 
 /**
@@ -76,19 +88,27 @@ export function exhaustionEffects(ruleset: RulesetKey, level: number): PassiveEf
   return out;
 }
 
-/** The effects of the conditions on a creature, each sourced to its condition. A name the table does not know has none. */
+/** What a spell's boon adds to AC (`grants.ac`, Shield of Faith: 2): the one place that number is read, for the engine's effects and for a creature that has no engine AC (a monster's printed one). */
+export function boonAc(condition: Pick<EngineCondition, "grants">): number {
+  const ac = condition.grants === undefined ? undefined : condition.grants.ac;
+  return typeof ac === "number" ? ac : 0;
+}
+
+/** The effects of the conditions on a creature, each sourced to its condition. A name the table does not know has none, bar the AC a boon's `grants` carries. */
 export function conditionEffects(conditions: readonly EngineCondition[], ruleset: RulesetKey): Sourced[] {
   const out: Sourced[] = [];
   for (const condition of conditions) {
     const exhaustion = condition.name === "Exhaustion";
     const effects = exhaustion ? exhaustionEffects(ruleset, condition.level ?? 0) : BY_RULESET[ruleset][condition.name];
-    if (!effects) continue;
     const source = {
       kind: "condition" as const,
       id: condition.name.toLowerCase(),
       label: exhaustion ? `Exhaustion ${condition.level ?? 0}` : condition.name,
     };
-    for (const effect of effects) out.push({ effect, source });
+    for (const effect of effects ?? []) out.push({ effect, source });
+    // A boon's own number (Shield of Faith: +2), named after the spell that put it there.
+    const ac = boonAc(condition);
+    if (ac !== 0) out.push({ effect: { kind: "ac_bonus", add: [flat(ac)] }, source });
   }
   return out;
 }

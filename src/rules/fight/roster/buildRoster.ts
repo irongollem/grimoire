@@ -41,7 +41,7 @@ type RunPartyMember = Pick<
   // What a character adds to DEX when rolling initiative (Alert, Jack of All Trades).
   | "initiative_bonus" | "proficiency_bonus"
   // What the AC calculation reads (`@/rules/armorClass`).
-  | "ruleset" | "con" | "wis" | "cha" | "ac_formula" | "class_choices"
+  | "ruleset" | "level" | "con" | "wis" | "cha" | "class_choices"
 >;
 
 type RunCompanionSource = Pick<
@@ -72,7 +72,7 @@ export interface RunCombatantSources {
   npcs: RunNpcSource[];
   /** The species the party's characters have, for their size. A hero with none, or of one with no size, is Medium. */
   species: Pick<Species, "id" | "size" | "subraces">[];
-  /** A hero's calculated AC (`useArmorClass().acFor`), snapshotted into the combatant. */
+  /** A hero's calculated AC (`useArmorClass().acFor`, the engine's), snapshotted into the combatant. */
   acFor: (member: RunPartyMember) => number;
   /**
    * A hero's Jack of All Trades (`useCampaignJackOfAllTrades().jackFor`),

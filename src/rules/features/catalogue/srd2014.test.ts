@@ -188,3 +188,16 @@ describe("SRD 2014 feat catalogue", () => {
     expect(parseMechanics(grappler.mechanics).errors).toEqual([]);
   });
 });
+
+describe("SRD 2014 AC features", () => {
+  const passive = (key: string) => parseMechanics(SRD_2014_FEATURES[key]).mechanics.passive;
+  const dexAnd = (a: "con" | "wis") => [{ kind: "ability", ability: "dex" }, { kind: "ability", ability: a }];
+
+  // PHB 2014: Barbarian 10 + Dex + Con (shield allowed), Monk 10 + Dex + Wis (no shield), Draconic Resilience 13 + Dex. Bug caught: a row with
+  // empty mechanics, so the class's AC was a class-name branch in code, or a wrong ability or shield rule on the row.
+  it("Unarmored Defense and Draconic Resilience carry their AC as effects", () => {
+    expect(passive("srd_barbarian_unarmored-defense")).toEqual([{ kind: "ac_base", label: "Unarmored Defense", base: 10, add: dexAnd("con"), allows_shield: true, when: { armor: "none" } }]);
+    expect(passive("srd_monk_unarmored-defense")).toEqual([{ kind: "ac_base", label: "Unarmored Defense", base: 10, add: dexAnd("wis"), allows_shield: false, when: { armor: "none" } }]);
+    expect(passive("srd_draconic-bloodline_draconic-resilience")).toEqual([{ kind: "ac_base", label: "Draconic Resilience", base: 13, add: [{ kind: "ability", ability: "dex" }], allows_shield: true, when: { armor: "none" } }]);
+  });
+});

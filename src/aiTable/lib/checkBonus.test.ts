@@ -10,7 +10,7 @@ const cond = (name: string, extra: Record<string, unknown> = {}) => ({ name, ...
 
 function input(over: Partial<CheckBonusInput["member"]> = {}, rest: Partial<CheckBonusInput> = {}): CheckBonusInput {
   return {
-    member: { ...scores, proficiency_bonus: 3, skill_proficiencies: {}, saving_throw_proficiencies: [], conditions: [], ...over },
+    member: { ...scores, proficiency_bonus: 3, skill_proficiencies: {}, saving_throw_proficiencies: [], conditions: [], class_choices: {}, ...over },
     scores,
     jack: NO_JACK,
     level: 1,
@@ -149,5 +149,25 @@ describe("checkBonus", () => {
   // A Wild Shape form's STR, DEX and CON replace the character's own (PHB 2014 "Wild Shape").
   it("scores from the scores in effect, not the character's own", () => {
     expect(checkBonus(save("str"), input({}, { scores: { ...scores, str: 18 } })).bonus).toBe(4);
+  });
+});
+
+describe("a toggled feature on a save", () => {
+  const drawIn = [{ feature: { id: "di", name: "Draw In" }, mechanics: { passive: [{ kind: "d20_mode", test: { roll: "save", abilities: ["str", "con"] }, mode: "advantage", when: { toggle: "draw_in" } }] } }];
+  const jack = { ...NO_JACK, features: drawIn } as never;
+  // Bug caught: the character's switched-on toggles never reaching the save's creature, so a feature that waits on one never applied.
+  it("gives advantage only while the toggle is switched on", () => {
+    expect(checkBonus(save("con"), input({ class_choices: { draw_in_active: true } }, { jack })).modes).toEqual(["advantage"]);
+    expect(checkBonus(save("con"), input({}, { jack })).modes).toEqual([]);
+  });
+});
+
+describe("a toggled feature on a check", () => {
+  const keen = [{ feature: { id: "k", name: "Keen" }, mechanics: { passive: [{ kind: "d20_mode", test: { roll: "check", abilities: ["wis"] }, mode: "advantage", when: { toggle: "keen" } }] } }];
+  const jack = { ...NO_JACK, features: keen } as never;
+  // Bug caught: the toggle reaching a save but not a check, so a feature's advantage on checks never applied.
+  it("gives advantage only while the toggle is switched on", () => {
+    expect(checkBonus(plain("wis"), input({ class_choices: { keen_active: true } }, { jack })).modes).toEqual(["advantage"]);
+    expect(checkBonus(plain("wis"), input({}, { jack })).modes).toEqual([]);
   });
 });

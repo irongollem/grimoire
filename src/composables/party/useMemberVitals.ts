@@ -1,5 +1,5 @@
 import { computed, toValue, type MaybeRefOrGetter } from "vue";
-import { useArmorClass } from "@/composables/party/useArmorClass";
+import { useMemberArmorClass } from "@/composables/party/useArmorClass";
 import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
 import { useWildshapeForm } from "@/composables/party/useWildshapeForm";
 import { useHpDisplay } from "@/composables/player/useHpDisplay";
@@ -19,7 +19,7 @@ import type { PartyMember } from "@/types/party.types";
 export function useMemberVitals(member: MaybeRefOrGetter<PartyMember>) {
   const { activeWildshape: wildshape, beastMonster } = useWildshapeForm(member);
   const { jack } = useJackOfAllTrades(member);
-  const { acFor } = useArmorClass();
+  const { ac } = useMemberArmorClass(member);
 
   const scores = computed(() =>
     effectiveAbilityScores(toValue(member), {
@@ -28,7 +28,7 @@ export function useMemberVitals(member: MaybeRefOrGetter<PartyMember>) {
     }),
   );
 
-  const armorClass = computed(() => wildshape.value?.beast_ac ?? acFor(toValue(member)));
+  const armorClass = computed(() => wildshape.value?.beast_ac ?? ac.value);
   const initiative = computed(() => initiativeModifier(characterInitiativeSource(toValue(member), jack.value)));
   const speed = computed(
     () => (wildshape.value ? walkingSpeed(beastMonster.value?.stat_block?.speed) : null) ?? toValue(member).speed,

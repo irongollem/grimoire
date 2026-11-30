@@ -48,6 +48,8 @@
 
     <SheetOptionalFeatures :member="member" :granted="granted" :can-write="canWrite" />
 
+    <SheetExtraFeatures :member="member" :granted="granted" :can-write="canWrite" />
+
     <!-- ── Spell choices ─────────────────────────────────────────────────── -->
 
     <!-- ── Racial / Subrace traits ───────────────────────────────────────────── -->
@@ -132,6 +134,7 @@ import type { ExpandableItem } from "./PlayerExpandableList.vue";
 import PlayerProficienciesCard from "./PlayerProficienciesCard.vue";
 import PlayerChoicesCard from "./PlayerChoicesCard.vue";
 import SheetOptionalFeatures from "@/components/features/SheetOptionalFeatures.vue";
+import SheetExtraFeatures from "@/components/features/SheetExtraFeatures.vue";
 import CharacterFeaturesPanel from "@/components/features/CharacterFeaturesPanel.vue";
 import { useMetamagicOptions } from "@/composables/party/useMetamagic";
 import { useSpeciesTraits } from "@/composables/features/useSpeciesGrants";

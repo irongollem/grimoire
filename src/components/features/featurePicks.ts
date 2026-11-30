@@ -1,4 +1,5 @@
 import type { FeatureGrants, FeatureMechanics } from "@/rules/features/mechanics.types";
+import { FIGHTING_STYLES_2014, type FightingStyleOption } from "@/data/fightingStyles";
 import { SKILLS } from "@/types/party.types";
 
 /** What a character picked for one of a feature's choices, ready to show. */
@@ -25,7 +26,20 @@ function valuesOf(stored: unknown): string[] {
 }
 
 /**
- * The picks a feature's choices hold in `class_choices`. A feature-id value shows
+ * The display name of a stored fighting style (`class_choices.fighting_style` holds option keys, "great-weapon-fighting"),
+ * looked up in the options a class offers; a key no class offers is shown as it is stored.
+ */
+export function fightingStyleName(key: string): string {
+  for (const options of Object.values<readonly FightingStyleOption[]>(FIGHTING_STYLES_2014)) {
+    const found = options.find((o) => o.key === key);
+    if (found) return found.name;
+  }
+  return key;
+}
+
+/**
+ * The picks a feature's choices hold in `class_choices`. A 2014 fighting style is left out: the style the character
+ * picked is a feature of its own on the sheet (`grantedFeatures`), so naming it here as well would list it twice. A feature-id value shows
  * as that feature's name and a spell pick's values (any shape of id, a homebrew
  * spell's UUID included) as spell names; one that has not resolved yet is left
  * out rather than shown as an id a player cannot read.
@@ -37,6 +51,7 @@ export function picksFor(
 ): FeaturePick[] {
   const picks: FeaturePick[] = [];
   for (const choice of mechanics.choices ?? []) {
+    if (choice.pick.kind === "option" && choice.pick.set === "fighting_style") continue;
     const isSpell = choice.pick.kind === "spell";
     const values = valuesOf(classChoices[choice.key]).flatMap((value) => {
       if (isSpell) {

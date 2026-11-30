@@ -1,4 +1,4 @@
-import { JACK_OF_ALL_TRADES_EFFECT } from "../../../src/rules/features/catalogue/passives.ts";
+import { BARBARIAN_UNARMORED_DEFENSE_EFFECT, JACK_OF_ALL_TRADES_EFFECT } from "../../../src/rules/features/catalogue/passives.ts";
 import type { GrantedFeature } from "../../../src/rules/features/characterFeatures.ts";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -15,7 +15,7 @@ const member = (id: string, over: Partial<PartyMember> = {}): PartyMember =>
   ({
     id, campaign_id: "c1", name: id, ruleset: "2014", current_hp: 10, max_hp: 10, temp_hp: 0, conditions: [], curses: [],
     death_save_successes: 0, death_save_failures: 0, str: 10, dex: 14, con: 12, int: 10, wis: 10, cha: 10, portrait_url: null, portrait_focal_point: null,
-    wildshape_state: null, species_id: null, subrace: null, initiative_bonus: 0, proficiency_bonus: 2, ac_formula: null, class_choices: {}, level_choices: {}, sort_order: 0,
+    wildshape_state: null, species_id: null, subrace: null, initiative_bonus: 0, proficiency_bonus: 2, level: 5, class_choices: {}, level_choices: {}, sort_order: 0,
     ai_speaks: false, ...over,
   }) as unknown as PartyMember;
 
@@ -46,7 +46,6 @@ const rows = (over: Partial<RosterRows> = {}): RosterRows => ({
   npcs: [],
   species: [],
   wornGear: {},
-  classRows: [],
   granted: {},
   ...over,
 });
@@ -111,18 +110,29 @@ describe("assembleRoster: the numbers a combatant carries", () => {
     expect(r.combatants.filter((c) => c.party_member_id).map((c) => c.ac)).toEqual(["16", "12"]);
   });
 
-  // Bug: Jack of All Trades not read from the class rows: initiative is an ability check, so a 2014 Bard at proficiency 4 adds half of it, 2.
-  // #1284: AC read the primary class only, so a Fighter 3 / Barbarian 2 lost Unarmored Defense (10 + Dex + Con).
-  it("gives a character the Unarmored Defense of a class that is not their primary", () => {
+  // #1284: AC read the primary class only, so a Fighter 3 / Barbarian 2 lost Unarmored Defense (10 + Dex + Con). The AC now reads the features
+  // the member holds, so what gives it is the feature and not the class's name; a member without it is the plain 10 + Dex.
+  it("gives a character the Unarmored Defense they hold, whichever class granted it", () => {
+    const ud = {
+      feature: { id: "ud", name: "Unarmored Defense" },
+      mechanics: { passive: [BARBARIAN_UNARMORED_DEFENSE_EFFECT] },
+      grant: { kind: "class", className: "Barbarian", subclassName: null, classLevel: 2, levelsGained: [1] },
+      scalingValue: null,
+    } as unknown as GrantedFeature;
     const r = assembleRoster(rows({
       party: [{ ...member("nessa"), dex: 14, con: 16 }, { ...member("tam"), dex: 14, con: 16 }],
-      classRows: [
-        { party_member_id: "nessa", class_name: "Fighter", subclass_name: null, levels: 3 },
-        { party_member_id: "nessa", class_name: "Barbarian", subclass_name: null, levels: 2 },
-        { party_member_id: "tam", class_name: "Fighter", subclass_name: null, levels: 5 },
-      ],
+      granted: { nessa: [ud], tam: [] },
     }), null);
     expect(r.combatants.filter((c) => c.party_member_id).map((c) => c.ac)).toEqual(["15", "12"]);
+  });
+
+  // Bug caught: the roster's AC worked out without the member's conditions, so a character who started the fight under Mage Armor was snapshotted at 10 + Dex.
+  it("counts a spell on the character: Mage Armor makes 13 + Dex", () => {
+    const r = assembleRoster(rows({
+      encounter: encounter({ party_member_ids: ["nessa"] }),
+      party: [member("nessa", { conditions: [{ name: "Mage Armor" }] })],
+    }), null);
+    expect(r.combatants[0]).toMatchObject({ ac: "15" });
   });
 
   it("adds Jack of All Trades to a Bard's initiative, and only to the Bard", () => {
@@ -135,10 +145,6 @@ describe("assembleRoster: the numbers a combatant carries", () => {
     const r = assembleRoster(rows({
       granted: { nessa: [joat], tam: [] },
       party: [member("nessa", { proficiency_bonus: 4 }), member("tam", { proficiency_bonus: 4 })],
-      classRows: [
-        { party_member_id: "nessa", class_name: "Bard", subclass_name: null, levels: 2 },
-        { party_member_id: "tam", class_name: "Fighter", subclass_name: null, levels: 5 },
-      ],
     }), null);
     expect(r.combatants.filter((c) => c.party_member_id).map((c) => c.initiative_extra)).toEqual([2, 0]);
   });

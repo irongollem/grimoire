@@ -2,6 +2,7 @@ import { SKILLS } from "@/types/party.types";
 import type { SkillKey, SkillProficiencies } from "@/types/party.types";
 import { NO_JACK, skillCheckAnswer, type SkillCheckSource } from "@/rules/skillCheck";
 import { d20Subject, type D20Creature, type D20Extras } from "@/rules/d20";
+import { activeToggles } from "@/rules/features/characterFeatures";
 import { engineFeaturesOf } from "@/rules/features/classEngine";
 import type { GrantedFeature } from "@/rules/features/characterFeatures";
 import type { PartyMember } from "@/types/party.types";
@@ -144,7 +145,7 @@ export function wornForm(combatant: Pick<RunCombatant, "wildshape">, monsters: r
  * (`effectiveAbilityScores`), so an effect that scales with an ability reads the score the roll uses.
  */
 export function memberD20Extras(
-  member: Pick<PartyMember, "level" | "proficiency_bonus" | "str" | "dex" | "con" | "int" | "wis" | "cha">,
+  member: Pick<PartyMember, "level" | "proficiency_bonus" | "str" | "dex" | "con" | "int" | "wis" | "cha" | "class_choices">,
   granted: readonly GrantedFeature[] | undefined,
   form: Pick<AbilityScores, "str" | "dex" | "con"> | null = null,
 ): D20Extras {
@@ -152,6 +153,8 @@ export function memberD20Extras(
     features: granted === undefined ? [] : engineFeaturesOf(granted),
     level: member.level,
     proficiencyBonus: member.proficiency_bonus,
+    // The toggles the character has switched on (Rage, Draw In): an effect whose `when.toggle` names one applies only while it is on.
+    toggles: [...activeToggles(member.class_choices)],
     abilityScores: effectiveAbilityScores(member, { active: form !== null, statBlock: form }),
   };
 }

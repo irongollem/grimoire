@@ -1,4 +1,10 @@
-import { JACK_OF_ALL_TRADES_2024_EFFECT } from "./passives.ts";
+import {
+  BARBARIAN_UNARMORED_DEFENSE_EFFECT,
+  DEFENSE_EFFECT,
+  DRACONIC_RESILIENCE_2024_EFFECT,
+  JACK_OF_ALL_TRADES_2024_EFFECT,
+  MONK_UNARMORED_DEFENSE_EFFECT,
+} from "./passives.ts";
 import type { FeatCatalogue, FeatCatalogueEntry, FeatureCatalogue } from "./types.ts";
 import type { FeatureChoice, FeatureMechanics } from "../mechanics.types.ts";
 
@@ -144,6 +150,9 @@ export const SRD_2024_FEATURES: FeatureCatalogue = {
   }),
   "srd-2024_bard_countercharm": { activation: "reaction" },
   "srd-2024_bard_jack-of-all-trades": { passive: [JACK_OF_ALL_TRADES_2024_EFFECT] },
+  "srd-2024_barbarian_unarmored-defense": { passive: [BARBARIAN_UNARMORED_DEFENSE_EFFECT] },
+  "srd-2024_monk_unarmored-defense": { passive: [MONK_UNARMORED_DEFENSE_EFFECT] },
+  "srd-2024_sorcerer_draconic-sorcery_draconic-resilience": { passive: [DRACONIC_RESILIENCE_2024_EFFECT] },
   "srd-2024_bard_ability-score-improvement": asi(),
   "srd-2024_bard_epic-boon": epicBoon(),
   "srd-2024_college-of-lore_bonus-proficiencies": withChoice({
@@ -511,7 +520,7 @@ export const SRD_2024_FEATS: FeatCatalogue = {
     ],
   }),
   "srd-2024_archery": fightingStyleFeat,
-  "srd-2024_defense": fightingStyleFeat,
+  "srd-2024_defense": { ...fightingStyleFeat, mechanics: { passive: [DEFENSE_EFFECT] } },
   "srd-2024_great-weapon-fighting": fightingStyleFeat,
   "srd-2024_two-weapon-fighting": fightingStyleFeat,
   "srd-2024_boon-of-combat-prowess": boon(

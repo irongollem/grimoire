@@ -1,7 +1,7 @@
 import type { SpeciesSize, SpeciesSpeed, SpeciesSubrace } from "../types/species.types.ts";
 import type { RulesetKey } from "../types/ruleset.types.ts";
 import type { EngineFeature } from "../systems/dnd5e/engine/subject.types.ts";
-import { resolveAc, resolveSenses } from "../systems/dnd5e/engine/resolve.ts";
+import { resolveSenses } from "../systems/dnd5e/engine/resolve.ts";
 import { subjectOf } from "./features/classEngine.ts";
 
 /**
@@ -128,16 +128,6 @@ export function setSpeedMode(
  */
 export function darkvisionFeet(features: readonly EngineFeature[], ruleset: RulesetKey): number {
   return resolveSenses(subjectOf(features, 0), { ruleset }).value.darkvision ?? 0;
-}
-
-/**
- * The base of the natural armour the species' features give, or null when they give none: the engine's AC over those
- * features alone, read as the base when an `ac_base` effect is what set it. A character's own abilities decide the
- * rest; this is what the AC form seeds a "natural armor" formula with.
- */
-export function naturalArmorBase(features: readonly EngineFeature[], ruleset: RulesetKey): number | null {
-  const ac = resolveAc(subjectOf(features, 0), { ruleset });
-  return ac.reasons.some((r) => r.effect.kind === "ac_base") ? ac.value : null;
 }
 
 /**

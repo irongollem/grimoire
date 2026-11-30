@@ -39,6 +39,24 @@
           @click.stop="emit('pick', cond)"
         />
       </div>
+      <!-- A spell the table works out itself (Mage Armor): it changes the character's numbers, and it is only a character's. -->
+      <template v-if="spellEffects">
+        <p class="picker-heading">Spell effects</p>
+        <div class="picker-grid">
+          <AppButton
+            v-for="cond in SPELL_EFFECT_CONDITIONS"
+            :key="cond"
+            :variant="hasCondition(conditions, cond) ? 'tinted' : 'subtle'"
+            tone="arcane"
+            :emphasis="hasCondition(conditions, cond) ? 'strong' : 'soft'"
+            size="xs"
+            :tooltip="getConditionDescription(cond, ruleset)"
+            :label="cond"
+            class="picker-chip"
+            @click.stop="emit('pick', cond)"
+          />
+        </div>
+      </template>
       <AppButton
         variant="menu"
         tone="arcane"
@@ -58,17 +76,19 @@ import { ref } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { useAnchoredPopover } from "@/composables/useAnchoredPopover";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
-import { CONDITIONS, getExhaustionLevel, getConditionShort, hasCondition } from "@/rules/conditions";
+import { CONDITIONS, SPELL_EFFECT_CONDITIONS, getConditionDescription, getExhaustionLevel, getConditionShort, hasCondition } from "@/rules/conditions";
 import type { ConditionName } from "@/rules/conditions";
 import type { AppliedCondition } from "@/types/condition.types";
 
 const props = defineProps<{
   /** Current conditions on this combatant. */
   conditions: AppliedCondition[];
+  /** Offer the spell effects the table works out (Mage Armor) under their own heading. */
+  spellEffects?: boolean;
 }>();
 
 const emit = defineEmits<{
-  pick: [name: ConditionName];
+  pick: [name: string];
   /** Open the editor for a new, named condition, anchored to `anchor`. */
   custom: [anchor: Element | null];
 }>();
@@ -111,6 +131,10 @@ defineExpose({ close });
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 0.25rem;
+}
+
+.picker-heading {
+  @apply mt-2 mb-1 px-1 text-eyebrow text-muted-foreground;
 }
 
 .picker-chip {

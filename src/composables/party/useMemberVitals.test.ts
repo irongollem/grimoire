@@ -9,7 +9,7 @@ vi.mock("@/composables/monsters/usePlayerMonstersByIds", () => ({
   }),
 }));
 vi.mock("@/composables/party/useJackOfAllTrades", () => ({ useJackOfAllTrades: () => ({ jack: { value: jackByMode("none") }, settledJack: () => Promise.resolve(jackByMode("none")) }) }));
-vi.mock("@/composables/party/useArmorClass", () => ({ useArmorClass: () => ({ acFor: () => 15 }) }));
+vi.mock("@/composables/party/useArmorClass", () => ({ useMemberArmorClass: () => ({ ac: { value: 15 } }) }));
 
 import { useMemberVitals } from "./useMemberVitals";
 import { jackByMode } from "@/test/jackOfAllTrades";

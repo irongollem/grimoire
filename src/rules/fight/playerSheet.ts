@@ -12,11 +12,16 @@ import type { PartyMember, SkillProficiencies } from "../../types/party.types.ts
 import type { CharacterClass } from "../../types/multiclass.types.ts";
 import type { SpellcastingClassDefinitions } from "../spellcastingByClass.ts";
 import type { SaveAbility } from "../../types/statBlock.types.ts";
+import type { EngineFeature } from "../../systems/dnd5e/engine/subject.types.ts";
+import type { AppliedCondition } from "../../types/condition.types.ts";
+import { boonArmorClass } from "./boons.ts";
 import { parseArmorClass } from "./targeting.ts";
 import { calculateAc, savingThrowItemBonus, wornGearByMember } from "../armorClass.ts";
 import { effectiveAbilityScores, savingThrowEntries } from "../characterChecks.ts";
 import { abilityMod } from "../abilityScore.ts";
 import { NO_JACK, skillCheckBonus } from "../skillCheck.ts";
+import type { D20Extras } from "../d20.ts";
+import { activeToggles } from "../features/characterFeatures.ts";
 
 /**
  * The `party_members` columns this module reads, and no others. A character's classes are not among them: they are the
@@ -24,7 +29,7 @@ import { NO_JACK, skillCheckBonus } from "../skillCheck.ts";
  */
 export type PlayerSheetRow = Pick<
   PartyMember,
-  | "id" | "ruleset" | "ac_formula" | "class_choices"
+  | "id" | "ruleset" | "class_choices"
   | "str" | "dex" | "con" | "int" | "wis" | "cha"
   | "proficiency_bonus" | "saving_throw_proficiencies"
   // What an ally the server plays is built from (#1021): its walking speed and the attacks the player wrote on their sheet.
@@ -101,6 +106,20 @@ export interface PlayerSheets {
   beasts: BeastScores[];
   /** The spells, classes and class definitions the allies cast from. */
   casting: AllyCasting;
+  /**
+   * The features each member holds (`engineFeaturesOf` over `grantedFeatures`), by member id: what their AC and their d20 rolls are
+   * worked out from (#911 wave 5a). Required: a loader that forgets it is a type error. A member the server could not read has none.
+   */
+  features: Readonly<Record<string, readonly EngineFeature[]>>;
+}
+
+/** No one in the fight (or a read that has no use for sheets). */
+export const NO_SHEETS: PlayerSheets = { members: [], inventory: [], items: [], beasts: [], casting: NO_CASTING, features: {} };
+
+/** The features this member holds. */
+export function memberFeatures(sheets: PlayerSheets, memberId: string): readonly EngineFeature[] {
+  if (!Object.hasOwn(sheets.features, memberId)) return [];
+  return sheets.features[memberId];
 }
 
 function memberRow(sheets: PlayerSheets, memberId: string): PlayerSheetRow | null {
@@ -108,16 +127,20 @@ function memberRow(sheets: PlayerSheets, memberId: string): PlayerSheetRow | nul
 }
 
 /**
- * The AC the runner shows for this player: the form's own while Wild Shaped (the beast's AC replaces the
- * character's, as `useMemberVitals` has it), otherwise the calculation over what they wear. Null when the
- * character's row was not read, or the beast's AC is not a number.
+ * The AC an attack on this player rolls against: the form's own while Wild Shaped (the beast's AC replaces the
+ * character's, as `useMemberVitals` has it), otherwise the calculation over what they wear, the features they hold and
+ * `conditions` (the combatant's own, as the fight holds them now). Either way the boons in `conditions` are in it, once.
+ * Null when the character's row was not read, or the beast's AC is not a number.
  */
-export function playerArmorClass(sheets: PlayerSheets, memberId: string): number | null {
+export function playerArmorClass(sheets: PlayerSheets, memberId: string, conditions: readonly AppliedCondition[]): number | null {
   const member = memberRow(sheets, memberId);
   if (!member) return null;
-  if (member.wildshape_state) return parseArmorClass(member.wildshape_state.beast_ac);
+  if (member.wildshape_state) {
+    const beast = parseArmorClass(member.wildshape_state.beast_ac);
+    return beast === null ? null : beast + boonArmorClass(conditions);
+  }
   const gear = wornGearByMember(sheets.inventory, sheets.items)[member.id] ?? [];
-  return calculateAc(member, gear, sheets.casting.classes.filter((c) => c.party_member_id === member.id)).total;
+  return calculateAc({ ...member, level: member.levels_spent }, gear, memberFeatures(sheets, member.id), conditions).total;
 }
 
 /**
@@ -164,4 +187,23 @@ export function playerSkillBonus(sheets: PlayerSheets, memberId: string, skill: 
   const scores = effectiveAbilityScores(member, { active: form !== null, statBlock: beast });
   const source = { ...scores, proficiency_bonus: member.proficiency_bonus, skill_proficiencies: member.skill_proficiencies };
   return skillCheckBonus(source, skill, NO_JACK, scores);
+}
+
+/**
+ * What a player's features do to their d20 rolls (#911 wave 4 seam, filled in wave 5a): the features they hold, their level, proficiency
+ * bonus and scores, with a Wild Shape form's STR, DEX and CON in place of their own, as the table's browser reads them
+ * (`memberD20Extras`). Nothing for a character whose row was not read.
+ */
+export function playerD20Extras(sheets: PlayerSheets, memberId: string): D20Extras {
+  const member = memberRow(sheets, memberId);
+  if (!member) return {};
+  const form = member.wildshape_state;
+  const beast = form ? (sheets.beasts.find((b) => b.id === form.monster_id)?.stat_block ?? null) : null;
+  return {
+    features: memberFeatures(sheets, memberId),
+    level: member.levels_spent,
+    proficiencyBonus: member.proficiency_bonus,
+    abilityScores: effectiveAbilityScores(member, { active: form !== null, statBlock: beast }),
+    toggles: [...activeToggles(member.class_choices)],
+  };
 }

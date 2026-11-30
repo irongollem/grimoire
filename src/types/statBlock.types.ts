@@ -57,8 +57,14 @@ export interface DamagePart {
   type: DamageType | null;
 }
 
+/** What an attack is made with, for the effects that ask (Archery: ranged weapon attacks). */
+export const ATTACK_WITH = ["weapon", "spell", "unarmed"] as const;
+export type AttackWith = (typeof ATTACK_WITH)[number];
+
 export interface AttackStructure {
   delivery: "melee" | "ranged" | "melee_or_ranged";
+  /** What it is made with, where the entry's author or builder knows it (a PC's weapon row, a cast spell). Absent: the rules read the prose line ("Melee Weapon Attack"), else the roll leaves it unstated. */
+  with?: AttackWith;
   bonus: number;
   /** Feet. */
   reach?: number;

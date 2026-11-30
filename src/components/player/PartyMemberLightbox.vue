@@ -221,7 +221,7 @@ import { useTableUiStore } from "@/aiTable/public/table";
 import { useCampaignStore } from "@/stores/campaign";
 import { provideCharacterRuleset } from "@/composables/rules/useRuleset";
 import { useSpecies } from "@/composables/rules/useSpecies";
-import { useArmorClass } from "@/composables/party/useArmorClass";
+import { useOptionalMemberArmorClass } from "@/composables/party/useArmorClass";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { classLabel } from "@/lib/party/classLabel";
 import { getDisplaySpeciesId, getDisplaySubrace } from "@/lib/partyMemberDisplay";
@@ -254,10 +254,10 @@ const campaign = useCampaignStore();
 
 const speciesModalOpen = ref(false);
 
-const { acFor } = useArmorClass();
+const { ac: memberAc } = useOptionalMemberArmorClass(() => props.member);
 const displayAc = computed(() => {
-  if (!props.member) return 0;
-  return props.member.wildshape_state?.beast_ac ?? acFor(props.member);
+  if (!props.member || memberAc.value === null) return 0;
+  return props.member.wildshape_state?.beast_ac ?? memberAc.value;
 });
 
 const healthVis = computed<HealthVisibility>(

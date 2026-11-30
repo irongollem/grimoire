@@ -72,6 +72,11 @@
       </div>
     </dl>
 
+    <!-- What it does, for a feature with no rules text of its own (an extra feature, a fighting style) -->
+    <ul v-if="effectLines.length > 0" class="space-y-0.5">
+      <li v-for="line in effectLines" :key="line" class="text-caption text-muted-foreground">{{ line }}</li>
+    </ul>
+
     <div v-if="canExpand && expanded" class="rounded-md bg-muted/30 border border-border/60 px-3 py-2">
       <RichTextViewer :content="description!" />
     </div>
@@ -85,6 +90,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
 import FeatureUsesControl from "@/components/features/FeatureUsesControl.vue";
 import type { FeaturePick } from "@/components/features/featurePicks";
+import { describePassive } from "@/components/features/mechanics/passiveKinds";
 import type { GrantedFeature, ResourcePool } from "@/rules/features/characterFeatures";
 import { isClassGrant, poolLabel } from "@/rules/features/characterFeatures";
 import { costsOf } from "@/rules/features/resolve";
@@ -129,6 +135,13 @@ const CATEGORY_LABEL: Record<FeatCategory, string> = {
 
 const feature = computed(() => granted.feature);
 const description = computed(() => feature.value.description);
+
+/** One line per effect, for a feature given to this character or one with no words of its own: its effects are all it says. */
+const effectLines = computed(() =>
+  granted.grant.kind === "granted" || description.value === null || description.value === ""
+    ? (granted.mechanics.passive ?? []).map(describePassive)
+    : [],
+);
 
 const title = computed(() => {
   const name = variant === null ? feature.value.name : `${feature.value.name} (${variant})`;

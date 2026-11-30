@@ -3,6 +3,7 @@ import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
 import { levelsSpent } from "@/lib/party/classLabel";
 import type { D20Extras } from "@/rules/d20";
+import { activeToggles } from "@/rules/features/characterFeatures";
 import type { PartyMember } from "@/types/party.types";
 
 /**
@@ -20,6 +21,7 @@ export function useTableD20Extras(member: MaybeRefOrGetter<PartyMember | null | 
       features: jack.value.features,
       level: levelsSpent(classes.data.value),
       proficiencyBonus: m.proficiency_bonus,
+      toggles: [...activeToggles(m.class_choices)],
       abilityScores: { str: m.str, dex: m.dex, con: m.con, int: m.int, wis: m.wis, cha: m.cha },
     };
   });

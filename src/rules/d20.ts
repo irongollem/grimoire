@@ -15,6 +15,8 @@ export interface D20Creature {
   level?: number;
   proficiencyBonus?: number;
   abilityScores?: Record<AbilityKey, number>;
+  /** The toggles switched on (`activeToggles(class_choices)`, keyed by the granting feature's `toggle.key`): an effect whose `when.toggle` names one applies. */
+  toggles?: readonly string[];
 }
 
 /**
@@ -29,7 +31,10 @@ export type D20Extras = Omit<D20Creature, "conditions">;
  * nothing rather than a guess.
  */
 export function d20Subject(creature: D20Creature): EngineSubject {
-  const base = creature.abilityScores === undefined ? {} : { abilityScores: creature.abilityScores };
+  const base = {
+    ...(creature.abilityScores === undefined ? {} : { abilityScores: creature.abilityScores }),
+    ...(creature.toggles === undefined ? {} : { toggles: creature.toggles }),
+  };
   return {
     ...subjectOf(creature.features === undefined ? [] : creature.features, creature.proficiencyBonus === undefined ? 0 : creature.proficiencyBonus, creature.level, base),
     conditions: creature.conditions,

@@ -8,7 +8,10 @@ import type { EncounterEvent, RunCombatant } from "../../../src/types/encounter.
 import type { PartyIngestRow } from "../../../src/rules/fight/partyIngest";
 import type { Monster, MonsterStatBlock } from "../../../src/types/monster.types";
 import { emptyDefenses, type StatBlockEntry } from "../../../src/types/statBlock.types";
-import { NO_CASTING, type PlayerSheets } from "../../../src/rules/fight/playerSheet";
+import { NO_CASTING, NO_SHEETS, type PlayerSheets } from "../../../src/rules/fight/playerSheet";
+import { FIGHTING_STYLES_2014 } from "../../../src/data/fightingStyles.ts";
+import type { EngineFeature } from "../../../src/systems/dnd5e/engine/subject.types.ts";
+import { sheetsOf } from "../../../src/test/playerSheets";
 import type { GearWrite, ThrownDrop } from "../../../src/rules/fight/pcAttacks/gear";
 import type { FightMap } from "../../../src/rules/fight/terrain/battleMap";
 import { occluders } from "../../../src/lib/battlemap/occlusion";
@@ -302,7 +305,7 @@ function harness(
     },
     async loadPlayerSheets(ids) {
       h.playerLoads.push(ids);
-      const read = structuredClone(options.players ?? { members: [], inventory: [], items: [], beasts: [], casting: NO_CASTING });
+      const read = structuredClone(options.players ?? NO_SHEETS);
       if (options.afterSheetsRead && options.players) options.afterSheetsRead(options.players);
       return read;
     },
@@ -1074,15 +1077,15 @@ const wornRow = (itemId: string, slot: string) =>
   ({ id: `inv-${itemId}`, item_id: itemId, library_item_id: null, carried_by: "pm-nessa", location: "equipped", slot, is_attuned: false, quality: "standard" }) as unknown as PartyInventoryItem;
 
 /** Nessa: a fighter with Dex 14, Con 14 (proficient save), proficiency +2, in chain mail and with a shield. */
-const NESSA_IN_PLATE: PlayerSheets = {
+const NESSA_IN_PLATE: PlayerSheets = sheetsOf({
   members: [{
-    id: "pm-nessa", ruleset: "2014", ac_formula: null, class_choices: {},
+    id: "pm-nessa", ruleset: "2014", class_choices: {},
     str: 10, dex: 14, con: 14, int: 10, wis: 10, cha: 10, proficiency_bonus: 2, saving_throw_proficiencies: ["con"], wildshape_state: null, speed: 30, levels_spent: 1, custom_attacks: [], spell_slots: [],
   }],
   inventory: [wornRow("chain", "body"), wornRow("shield", "off_hand")],
   items: [CHAIN_MAIL, SHIELD],
   beasts: [], casting: NO_CASTING,
-};
+});
 
 const SOURCES: StatBlockSources = { monsters: [monster("m-wolf"), monster("m-ox")], npcs: [], companions: [] };
 
@@ -3046,16 +3049,16 @@ const daggers = (quantity: number) => ({ id: "inv-dagger", item_id: "dagger", li
 
 /** Tam: Strength 16 (+3), Dexterity 10, proficiency +2, nothing worn, 30 ft. of speed; with a longsword in hand unless `bare`. */
 function tamSheets(over: { bare?: boolean; wildshape?: boolean; bear?: boolean; gear?: PartyInventoryItem[]; items?: Item[] } = {}): PlayerSheets {
-  return {
+  return sheetsOf({
     members: [{
-      id: "pm-tam", ruleset: "2014", ac_formula: null, class_choices: {},
+      id: "pm-tam", ruleset: "2014", class_choices: {},
       str: 16, dex: 10, con: 12, int: 10, wis: 10, cha: 10, proficiency_bonus: 2, saving_throw_proficiencies: [], speed: 30, levels_spent: 1, custom_attacks: [], spell_slots: [],
       wildshape_state: over.wildshape ? { monster_id: "m-bear", beast_name: "Brown Bear", beast_image_url: null, beast_hp: 34, beast_max_hp: 34, beast_ac: "11", beast_dex: 10 } : null,
     }],
     inventory: over.gear ?? (over.bare ? [] : [heldSword]),
     items: over.items ?? (over.bare ? [] : [LONGSWORD]),
     beasts: over.bear ? [{ id: "m-bear", stat_block: { str: 19, dex: 10, con: 16, speed: "40 ft.", actions: [BEAR_CLAWS] } }] : [], casting: NO_CASTING,
-  };
+  });
 }
 
 /** Tam (party side) at (1,1) with `over`, and the 40-HP, AC 13 ox (the enemy) beside them at (2,1). */
@@ -3267,6 +3270,22 @@ describe("take_turn: an ally's ammunition and thrown weapons", () => {
     expect(hpOf(stored(h), "victim")).toBe(36);
     expect(h.gearWrites).toEqual([[{ kind: "quantity", inventoryId: "inv-arrows", quantity: 19 }]]);
     expect(h.log.indexOf("save")).toBeLessThan(h.log.indexOf("gear"));
+  });
+
+  // SRD 5.1 Archery: +2 to attack rolls with ranged weapons. A PC's weapon entry says what it is made with (`AttackStructure.with`), and a cast spell's says "spell",
+  // so the style applies to the shortbow and to nothing else. Tam's +2 and a 9 is 11 against AC 13 (a miss); Archery makes it 13 (a hit).
+  // Bug caught: the style only ever "offered" (the entry said nothing of what it was made with), or applied to a melee weapon or a spell attack.
+  it("gives an ally with Archery +2 on a bow, and not on a sword or a spell", async () => {
+    const archery: EngineFeature = { feature: { id: "option:fighting_style:archery", name: "Archery" }, classLevel: 3, mechanics: { passive: [...(FIGHTING_STYLES_2014.Fighter[0].passive ?? [])] } };
+    const run = async (fight: ReturnType<typeof archerFight>, optionId: string, base: PlayerSheets, dieFaces: number[], spells: ReturnType<typeof fireBolt>[] = []) => {
+      const h = harness(fight, { sources: SOURCES, players: { ...base, features: { "pm-tam": [archery] } }, map: mapOf(), dieFaces, spells });
+      await runBatch(batch("b", tamTurn({ optionId })), h.deps);
+      return hpOf(stored(h), "victim");
+    };
+    const gear = { gear: [SHORTBOW_HELD, ARROWS_ON_BELT], items: [SHORTBOW] };
+    expect(await run(archerFight(), SHOOT, tamSheets(gear), [9, 4])).toBeLessThan(40);
+    expect(await run(allyFight(), "attack:actions:Longsword:victim", tamSheets(), [6, 4])).toBe(40);
+    expect(await run(archerFight(), BOLT, wizardTamSheets(), [6, 4, 4], [fireBolt(), fireball()])).toBe(40);
   });
 
   // Bug caught: a miss costing nothing (the arrow flies either way).

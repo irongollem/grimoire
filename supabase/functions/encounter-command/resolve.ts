@@ -26,7 +26,8 @@ import { allyInnateSpend, allySlotSpend, settleInnateSpend, settleSlotSpend, slo
 import { enemyBesideTarget, sneakUseKey } from "../../../src/rules/fight/allies/sneak.ts";
 import { allyAttackShape, allySneakAttack } from "../../../src/rules/fight/allies/statBlock.ts";
 import { RAGE_RESISTANCES, RAGING, divineSmiteFor, featureSpend, improvedSmiteFor, rageDamageFor, settleFeatureSpend } from "../../../src/rules/fight/allies/features.ts";
-import { combatantDefenses, effectiveArmorClass, parseArmorClass, withinFiveFeet } from "../../../src/rules/fight/targeting.ts";
+import type { D20Extras } from "../../../src/rules/d20.ts";
+import { attackedArmorClass, combatantDefenses, withinFiveFeet } from "../../../src/rules/fight/targeting.ts";
 import { applyFightCommand } from "../../../src/rules/fight/fightCommands.ts";
 import type { FightDeps, FightResult } from "../../../src/rules/fight/fightEvents.ts";
 import type { FightEffect, FightState, ResolvedAction } from "../../../src/rules/fight/fightState.ts";
@@ -36,7 +37,7 @@ import { breakFreeModifier, resolveBreakFreeOn } from "../../../src/rules/fight/
 import { resolveConcentrationOn, resolveConditionSaveOn } from "../../../src/rules/fight/resolution/conditionSaves.ts";
 import { resolveOngoingDamageOn } from "../../../src/rules/fight/resolution/ongoingDamage.ts";
 import { resolveSaveOn, saveBonusFromBlock } from "../../../src/rules/fight/resolution/saves.ts";
-import { playerAbilityModifier, playerArmorClass, playerSaveBonus, type PlayerSheets } from "../../../src/rules/fight/playerSheet.ts";
+import { playerAbilityModifier, playerArmorClass, playerD20Extras, playerSaveBonus, type PlayerSheets } from "../../../src/rules/fight/playerSheet.ts";
 import { castableBy, slotLimitAt } from "../../../src/rules/fight/spells/castLimit.ts";
 import { pickSpellRecord, type SpellRecord } from "../../../src/rules/fight/spells/spellChoice.ts";
 import { creatureKindOf, kindAllowed, kindLimitOf, kindPhrase } from "../../../src/rules/fight/spells/creatureKind.ts";
@@ -383,12 +384,24 @@ function playerMemberId(c: RunCombatant): string {
   return c.party_member_id;
 }
 
-/** The AC the runner shows: a player's is worked out from their sheet and gear, anyone else's is the printed one (the beast's in Wild Shape). */
+/**
+ * The AC an attack on this combatant rolls against, its boons already in it: a player's is worked out from their sheet, gear, features and
+ * conditions, anyone else's is the printed one (the beast's in Wild Shape) with its boons on top (`attackedArmorClass`).
+ */
 function armorClassOf(c: RunCombatant, players: PlayerSheets): number | null {
-  if (c.type !== "player") return parseArmorClass(effectiveArmorClass(c));
-  const ac = playerArmorClass(players, playerMemberId(c));
+  if (c.type !== "player") return attackedArmorClass(c);
+  const ac = playerArmorClass(players, playerMemberId(c), c.conditions);
   if (ac === null) throw new ActionRefused(`${c.name}'s character could not be read in this campaign, so there is no armour class to roll against.`);
   return ac;
+}
+
+/**
+ * What a combatant's features do to its d20 rolls: a player's from their sheet (features, level, proficiency, scores, toggles), nothing for anyone
+ * else. The one answer the resolution (`ResolutionContext.creatureFor`) and the tactics' estimates (`NumbersContext.creatureFor`) both ask, so an
+ * estimate weighs a roll as the roll is made, for the AI-run allies and the DM's stand-ins alike.
+ */
+export function creatureExtrasOf(c: RunCombatant, players: PlayerSheets): D20Extras {
+  return c.party_member_id === undefined ? {} : playerD20Extras(players, c.party_member_id);
 }
 
 /**
@@ -559,8 +572,8 @@ export async function applyResolvingCommand(state: FightState, command: Resolvin
     armorClassFor: (c) => armorClassOf(c, env.players),
     defensesFor: (c) => ragingDefenses(c, combatantDefenses(c, env.sources)),
     saveBonusFor: (c, ability) => saveBonusOf(c, ability, env),
-    // No `creatureFor`: this path loads no granted features (they are read once, when the fight opens, `loadGranted` in
-    // _shared/fightRoster.ts), so a roll here is judged by the conditions alone. The seam is `ResolutionContext.creatureFor`.
+    // What a player's features do to their d20 rolls (#911 wave 5a): the sheets carry each member's granted features, as the browser's table has them.
+    creatureFor: (c) => creatureExtrasOf(c, env.players),
     live: (c) => holder.state.combatants.find((x) => x.instance_id === c.instance_id) ?? c,
     factionOf: (id) => holder.state.combatants.find((x) => x.instance_id === id)?.faction_id ?? null,
     // Positions are read from the fight as it stands now: an earlier command in the batch may have moved a creature.

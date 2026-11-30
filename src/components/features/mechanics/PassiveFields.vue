@@ -28,6 +28,18 @@
 
       <AppCheckbox v-else-if="f.type === 'boolean'" :model-value="rec[f.key] === true" :label="f.label" label-role="caption" @update:model-value="setField(f.key, $event)" />
 
+      <fieldset v-else-if="f.type === 'checks'" class="flex flex-col gap-2">
+        <legend class="block text-eyebrow text-muted-foreground mb-1.5">{{ f.label }}</legend>
+        <AppCheckbox
+          v-for="o in f.options"
+          :key="o.value"
+          :model-value="list(f.key).includes(o.value)"
+          :label="o.label"
+          label-role="caption"
+          @update:model-value="setField(f.key, toggleInList(list(f.key), o.value, $event, f.options.map((x) => x.value)))"
+        />
+      </fieldset>
+
       <fieldset v-else-if="f.type === 'amounts'" class="flex flex-col gap-2">
         <legend class="block text-eyebrow text-muted-foreground mb-1.5">{{ f.label }}</legend>
         <PassiveAmounts :amounts="amounts(f.key)" @update:amounts="setField(f.key, $event)" />
@@ -77,7 +89,7 @@ import PassiveAmounts from "./PassiveAmounts.vue";
 import PassiveStrings from "./PassiveStrings.vue";
 import PassiveTestFields from "./PassiveTestFields.vue";
 import PassiveWhenFields from "./PassiveWhenFields.vue";
-import { newPassive, PASSIVE_KIND_OPTIONS, PASSIVE_KIND_SPECS, passiveOfKind, SIDE_OPTIONS, withPassiveField, withWhen } from "./passiveKinds";
+import { newPassive, PASSIVE_KIND_OPTIONS, PASSIVE_KIND_SPECS, passiveOfKind, SIDE_OPTIONS, toggleInList, withPassiveField, withWhen } from "./passiveKinds";
 // Recursive: a prompted save holds the effects of a failure.
 import PassiveFields from "./PassiveFields.vue";
 

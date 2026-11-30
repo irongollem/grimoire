@@ -92,7 +92,7 @@ export function subjectOf(
   features: readonly EngineFeature[],
   proficiencyBonus: number,
   level = 1,
-  base: Partial<Pick<EngineSubject, "size" | "senses" | "speeds" | "abilityScores" | "armor" | "shield">> = {},
+  base: Partial<Pick<EngineSubject, "size" | "senses" | "speeds" | "abilityScores" | "armor" | "shield" | "toggles">> = {},
 ): EngineSubject {
   return {
     level,
@@ -101,7 +101,7 @@ export function subjectOf(
     conditions: [],
     features,
     armor: "none",
-    shield: false,
+    shield: null,
     toggles: [],
     speeds: {},
     senses: {},

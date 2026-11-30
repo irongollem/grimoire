@@ -5,6 +5,7 @@ import type { RulesetKey } from "../types/ruleset.types.ts";
 import type { MonsterStatBlock } from "../types/monster.types.ts";
 import { abilityMod } from "./abilityScore.ts";
 import { d20Subject } from "./d20.ts";
+import { activeToggles } from "./features/characterFeatures.ts";
 import { subjectOf } from "./features/classEngine.ts";
 import type { RollMode } from "../systems/dnd5e/dice/rollMode.ts";
 import type { AbilityKey, Sourced } from "../systems/dnd5e/engine/effects.types.ts";
@@ -20,6 +21,8 @@ import type { AppliedCondition } from "../types/condition.types.ts";
  * unit-tested without fabricating a whole member.
  */
 export interface SkillCheckSource extends AbilityScores {
+  /** A character's choices, whose switched-on toggles (`rage_active`) join its checks. Absent for a bare source (a printed number): no toggles. */
+  class_choices?: Record<string, unknown>;
   proficiency_bonus: number;
   skill_proficiencies?: SkillProficiencies | null;
 }
@@ -97,6 +100,8 @@ export function checkAnswer(input: {
   conditions?: readonly AppliedCondition[];
   /** The character's level, for an effect that scales with it. */
   level?: number;
+  /** The toggles switched on, when the source holds no `class_choices` to read them from. */
+  toggles?: readonly string[];
   dmMode?: RollMode;
   playerMode?: RollMode;
   /** Facts of this roll as effects (`situational`), composed with everything else. */
@@ -115,6 +120,7 @@ export function checkAnswer(input: {
       features: jack.features,
       proficiencyBonus: pb,
       level: input.level,
+      toggles: input.toggles !== undefined ? input.toggles : source.class_choices === undefined ? [] : [...activeToggles(source.class_choices)],
       abilityScores: { str: scores.str, dex: scores.dex, con: scores.con, int: scores.int, wis: scores.wis, cha: scores.cha },
     }),
     {
@@ -132,7 +138,7 @@ export function skillCheckAnswer(
   source: SkillCheckSource,
   skillKey: keyof SkillProficiencies,
   jack: JackOfAllTrades,
-  extra: { conditions?: readonly AppliedCondition[]; level?: number; overrideScores?: AbilityScores; dmMode?: RollMode; playerMode?: RollMode; situation?: readonly Sourced[]; accepted?: readonly Sourced[] } = {},
+  extra: { conditions?: readonly AppliedCondition[]; level?: number; toggles?: readonly string[]; overrideScores?: AbilityScores; dmMode?: RollMode; playerMode?: RollMode; situation?: readonly Sourced[]; accepted?: readonly Sourced[] } = {},
 ): CheckAnswer | null {
   const skill = SKILLS.find((s) => s.key === skillKey);
   if (!skill) return null;

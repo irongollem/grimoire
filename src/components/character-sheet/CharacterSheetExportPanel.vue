@@ -121,7 +121,7 @@ import type { SheetClassInput } from "@/rules/sheetClassData";
 import type { PartyInventoryItem } from "@/types/inventory.types";
 import type { Item } from "@/types/item.types";
 import { useBackstoryOpening } from "@/composables/party/usePartyMemberBackstory";
-import { useArmorClass } from "@/composables/party/useArmorClass";
+import { useMemberArmorClass } from "@/composables/party/useArmorClass";
 import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
 import {
   useCharacterSheetPdf,
@@ -148,8 +148,7 @@ const { member, inventory, storageKey, speciesName = null, sensesText = null, ba
 
 // The calculated AC, printed in both preview modes and the exported PDF so the
 // sheet matches the live party tracker.
-const { acFor } = useArmorClass();
-const ac = computed(() => acFor(member));
+const { ac, settled: settledAc } = useMemberArmorClass(() => member);
 // Jack of All Trades, from the features the character's classes grant; the export waits for it (`settledJack`).
 const { jack, settledJack } = useJackOfAllTrades(() => member);
 
@@ -187,6 +186,8 @@ const { data: backstoryOpening } = useBackstoryOpening(() => member.id);
 
 async function doExport() {
   if (!classInput.value) return;
+  // The printed AC is final: wait for the features it is worked out from, so it is not the unarmoured number.
+  await settledAc();
   const settled = await settledJack();
   await exportPdf(member, inventory, classInput.value, {
     pageSize: pageSize.value,

@@ -1,5 +1,5 @@
 import { savingThrowItemBonus } from "@/rules/armorClass";
-import { useArmorClass } from "@/composables/party/useArmorClass";
+import { useWornGear } from "@/composables/party/useWornGear";
 import { computed, toValue, type MaybeRefOrGetter } from "vue";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
@@ -20,7 +20,7 @@ export function useTableCheck(member: MaybeRefOrGetter<PartyMember | null | unde
   const { ruleset } = useTableRuleset();
   const { activeWildshape, beastMonster } = useWildshapeForm(member);
   const { jack } = useJackOfAllTrades(member);
-  const { wornGearFor } = useArmorClass();
+  const { wornGearFor } = useWornGear();
   const classes = useCharacterClasses(computed(() => toValue(member)?.id ?? null));
 
   return computed<CheckBonus | null>(() => {

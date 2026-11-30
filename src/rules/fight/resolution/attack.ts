@@ -5,11 +5,10 @@ import type { RunCombatant } from "../../../types/encounter.types.ts";
 import type { DamagePart, StatBlockEntry } from "../../../types/statBlock.types.ts";
 import type { Sourced } from "../../../systems/dnd5e/engine/effects.types.ts";
 import { reasonLabels } from "../../../systems/dnd5e/engine/reasons.ts";
-import { attackRollMode, attackWith, autoCritOnHit, resolveAttack as resolveAttackRoll } from "../../combat/attackRoll.ts";
+import { attackRollMode, entryWith, autoCritOnHit, resolveAttack as resolveAttackRoll } from "../../combat/attackRoll.ts";
 import { flooredDie } from "../../d20.ts";
 import type { ResolvedAction } from "../fightState.ts";
 import { coverBonus, type Cover } from "../terrain/sight.ts";
-import { boonArmorClass } from "../boons.ts";
 import { rollBoons } from "./boonRolls.ts";
 import { ActionRefused, d20CreatureOf, keptD20, rollD20, tracked, type ResolutionCommand, type ResolutionContext, type RollOptions } from "./context.ts";
 import { appliedDamage, applyDamage, rollDamageParts, type DamageAmount, type DamageApplied } from "./damage.ts";
@@ -84,7 +83,7 @@ export async function rollToHit(ctx: ResolutionContext, input: AttackInput): Pro
     attacker: d20CreatureOf(ctx, attacker),
     target: d20CreatureOf(ctx, target),
     delivery,
-    with: input.with === undefined ? attackWith(entry) : input.with,
+    with: input.with === undefined ? entryWith(entry) : input.with,
     ...(input.accepted === undefined ? {} : { accepted: input.accepted }),
     withinFiveFeet: input.withinFiveFeet,
     hostileWithinFiveFeetOfAttacker: input.hostileWithinFiveFeetOfAttacker,
@@ -96,13 +95,14 @@ export async function rollToHit(ctx: ResolutionContext, input: AttackInput): Pro
   const reasons = reasonLabels(d20.reasons, mode);
   const d20Bonus = d20.bonus + (input.extraPenalty ?? 0);
   // Looked up before the die is thrown: a lookup that refuses (the server cannot know a player's sheet AC) should not cost a roll.
-  const printedAc = ctx.armorClassFor(target);
+  // The AC already carries the target's boons (`armorClassFor`), read from the combatant as the fight holds it now: a boon that just ended is gone.
+  const armorClass = ctx.armorClassFor(ctx.live(target));
   // Cover likewise: PHB 2014 ch. 9, a target with total cover cannot be targeted directly by an attack.
   const cover = ctx.coverFor ? ctx.coverFor(attacker, target) : null;
   if (cover === "total") throw new ActionRefused(`${target.name} has total cover from ${attacker.name}, so it cannot be targeted by "${entry.name}".`);
   const coverAc = cover === null ? 0 : coverBonus(cover).ac;
-  // RULE shield-of-faith (PHB "Shield of Faith"): +2 AC, on top of the armour and of cover. Read live: a boon that just ended is gone.
-  let targetAc = printedAc === null ? null : printedAc + coverAc + boonArmorClass(ctx.live(target).conditions);
+  // RULE shield-of-faith (PHB "Shield of Faith"): +2 AC, on top of the armour and of cover; it is in `armorClass` already, so it is counted once.
+  let targetAc = armorClass === null ? null : armorClass + coverAc;
   const roll = await rollD20(ctx, `${entry.name} attack vs ${target.name}`, attack.bonus + d20Bonus, d20, attacker, input);
   if (!roll) return null;
   // An attack made is an attack seen, hit or miss, and of the delivery it was made with (#1021).

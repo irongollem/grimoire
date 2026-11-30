@@ -2,7 +2,12 @@ import type {
   FeatureChoice,
   FeatureMechanics,
 } from "../mechanics.types.ts";
-import { JACK_OF_ALL_TRADES_EFFECT } from "./passives.ts";
+import {
+  BARBARIAN_UNARMORED_DEFENSE_EFFECT,
+  DRACONIC_RESILIENCE_2014_EFFECT,
+  JACK_OF_ALL_TRADES_EFFECT,
+  MONK_UNARMORED_DEFENSE_EFFECT,
+} from "./passives.ts";
 import type { FeatCatalogue, FeatureCatalogue } from "./types.ts";
 
 /**
@@ -302,6 +307,9 @@ export const SRD_2014_FEATURES: FeatureCatalogue = {
       values: { "1": "d4", "5": "d6", "11": "d8", "17": "d10" },
     },
   },
+  "srd_monk_unarmored-defense": { passive: [MONK_UNARMORED_DEFENSE_EFFECT] },
+  "srd_barbarian_unarmored-defense": { passive: [BARBARIAN_UNARMORED_DEFENSE_EFFECT] },
+  "srd_draconic-bloodline_draconic-resilience": { passive: [DRACONIC_RESILIENCE_2014_EFFECT] },
   "srd_monk_unarmored-movement": {
     scaling: {
       label: "Unarmored Movement",

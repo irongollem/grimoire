@@ -7,10 +7,21 @@ import {
   parseArmorClass,
   parseShieldAcBonus,
   wornGearByMember,
-  type AcClassRow,
   type AcMember,
   type WornGear,
 } from "@/rules/armorClass";
+import type { PassiveEffect } from "@/systems/dnd5e/engine/effects.types";
+import type { EngineCondition, EngineFeature } from "@/systems/dnd5e/engine/subject.types";
+import {
+  BARBARIAN_UNARMORED_DEFENSE_EFFECT,
+  DEFENSE_EFFECT,
+  DRACONIC_RESILIENCE_2014_EFFECT,
+  DRACONIC_RESILIENCE_2024_EFFECT,
+  MONK_UNARMORED_DEFENSE_EFFECT,
+} from "@/rules/features/catalogue/passives";
+import { engineFeaturesOf } from "@/rules/features/classEngine";
+import { grantedFeatures } from "@/rules/features/characterFeatures";
+import type { ClassFeature } from "@/types/feature.types";
 import type { InventorySlot, PartyInventoryItem } from "@/types/inventory.types";
 import type { Item } from "@/types/item.types";
 
@@ -40,14 +51,19 @@ function worn(it: Item, slot: InventorySlot | null, attuned = false): WornGear {
 }
 
 function member(over: Partial<AcMember> = {}): AcMember {
-  return { id: "pm-1", ruleset: "2014", dex: 10, con: 10, wis: 10, cha: 10, ...over };
+  return { id: "pm-1", ruleset: "2014", level: 5, proficiency_bonus: 3, class_choices: {}, str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10, ...over };
 }
 
-const FIGHTER: AcClassRow[] = [{ class_name: "Fighter", subclass_name: null }];
-/** A plain Fighter unless a test names the character's classes. */
-const calculateAc = (m: AcMember, gear: WornGear[], classes: readonly AcClassRow[] = FIGHTER) =>
-  calculateAcWith(m, gear, classes);
-const rows = (...names: string[]): AcClassRow[] => names.map((class_name) => ({ class_name, subclass_name: null }));
+/** A feature that holds one effect, as the engine reads a granted feature. */
+const feature = (name: string, effect: PassiveEffect, classLevel = 1): EngineFeature => ({ feature: { id: name, name }, classLevel, mechanics: { passive: [effect] } });
+const BARBARIAN = feature("Unarmored Defense", BARBARIAN_UNARMORED_DEFENSE_EFFECT);
+const MONK = feature("Unarmored Defense", MONK_UNARMORED_DEFENSE_EFFECT);
+const DEFENSE = feature("Defense", DEFENSE_EFFECT);
+const MAGE_ARMOR: EngineCondition = { name: "Mage Armor" };
+
+/** A plain character with no features and no conditions unless a test names them. */
+const calculateAc = (m: AcMember, gear: WornGear[], features: readonly EngineFeature[] = [], conditions: readonly EngineCondition[] = []) =>
+  calculateAcWith(m, gear, features, conditions);
 
 describe("parseArmorClass", () => {
   it("returns null when there is no readable base", () => {
@@ -125,13 +141,6 @@ describe("calculateAc: the base", () => {
     expect(r.notes).toContain("Nothing is equipped in your Body slot.");
   });
 
-  it("does not ask an unarmoured-by-design character to put armour on", () => {
-    expect(calculateAc(member({ dex: 16, wis: 16 }), [], rows("Monk")).notes)
-      .not.toContain("Nothing is equipped in your Body slot.");
-    expect(calculateAc(member({ ac_formula: "mage_armor", dex: 14 }), []).notes)
-      .not.toContain("Nothing is equipped in your Body slot.");
-  });
-
   it("heavy armour ignores Dex; a shield in the off hand adds 2", () => {
     expect(calculateAc(member({ dex: 8 }), [worn(CHAIN_MAIL, "body")]).total).toBe(16);
     expect(calculateAc(member({ dex: 8 }), [worn(CHAIN_MAIL, "body"), worn(SHIELD, "off_hand")]).total).toBe(18);
@@ -169,10 +178,24 @@ describe("calculateAc: the base", () => {
   });
 
   // PHB 2014 "Fighter: Fighting Style" (Defense: +1 AC while wearing armor)
-  it("Defense fighting style adds 1 only in armour", () => {
-    const m = member({ class_choices: { fighting_style: "Defense" } });
-    expect(calculateAc(m, [worn(CHAIN_MAIL, "body")]).total).toBe(17);
-    expect(calculateAc(m, []).total).toBe(10);
+  it("Defense adds 1 only in armour", () => {
+    expect(calculateAc(member(), [worn(CHAIN_MAIL, "body")], [DEFENSE]).total).toBe(17);
+    expect(calculateAc(member(), [], [DEFENSE]).total).toBe(10);
+  });
+
+  // Bug caught: Defense was found by matching the string "Defense" in `class_choices.fighting_style`, so a level-up pick (stored as a list)
+  // and the 2024 feat (stored as a feat id) gave nothing. Either way it now reaches AC through the features the character is granted.
+  it("a Defense picked at level-up, or taken as the 2024 feat, adds 1 in armour", () => {
+    const row = (id: string, name: string, mechanics: ClassFeature["mechanics"]): ClassFeature => ({ id, name, mechanics } as ClassFeature);
+    const classes = [{ className: "Fighter", subclassName: null, levels: 3, classMap: null, subclassMap: null }];
+    const acWith = (classChoices: Record<string, unknown>, featuresById: Map<string, ClassFeature> = new Map()) =>
+      calculateAc(member(), [worn(CHAIN_MAIL, "body")], engineFeaturesOf(grantedFeatures({ classes, featuresById, classChoices, levelChoices: {}, characterLevel: 3 }))).total;
+    expect(acWith({ fighting_style: ["defense"] })).toBe(17);
+    expect(acWith({ fighting_style: ["dueling"] })).toBe(16);
+    // The stored value is the option's key; a display name or the old single string is not read (the migration converts them).
+    expect(acWith({ fighting_style: ["Defense"] })).toBe(16);
+    expect(acWith({ fighting_style: "defense" })).toBe(16);
+    expect(acWith({ feats: ["srd-2024_defense"] }, new Map([["srd-2024_defense", row("srd-2024_defense", "Defense", { passive: [DEFENSE_EFFECT] })]]))).toBe(17);
   });
 });
 
@@ -180,88 +203,88 @@ describe("calculateAc: unarmoured calculations", () => {
   // PHB 2014 "Barbarian: Unarmored Defense" (shields allowed)
   it("Barbarian uses 10 + Dex + Con and keeps a shield", () => {
     const m = member({ dex: 14, con: 16 });
-    const barb = rows("Barbarian");
-    expect(calculateAc(m, [], barb).total).toBe(15);
-    expect(calculateAc(m, [worn(SHIELD, "off_hand")], barb).total).toBe(17);
+    expect(calculateAc(m, [], [BARBARIAN]).total).toBe(15);
+    expect(calculateAc(m, [worn(SHIELD, "off_hand")], [BARBARIAN]).total).toBe(17);
   });
 
   // PHB 2014 "Monk: Unarmored Defense" (no armor, no shield)
   it("Monk uses 10 + Dex + Wis but not with a shield", () => {
     const m = member({ dex: 16, wis: 16 });
-    const monk = rows("Monk");
-    expect(calculateAc(m, [], monk).total).toBe(16);
+    expect(calculateAc(m, [], [MONK]).total).toBe(16);
     // Shield + plain base would be 15, so the Monk puts the shield down and keeps 16.
-    const withShield = calculateAc(m, [worn(SHIELD, "off_hand")], monk);
+    const withShield = calculateAc(m, [worn(SHIELD, "off_hand")], [MONK]);
     expect(withShield.total).toBe(16);
-    expect(withShield.notes).toContain("Monk Unarmored Defense does not work while you use a shield.");
+    expect(withShield.notes).toContain("Unarmored Defense does not work while you use a shield.");
+    // Bug caught: the shield added to a base that forbids it before comparing: 10 + 0 + 1 = 11 without it loses to the plain 10 + 2 with it.
+    expect(calculateAc(member({ wis: 12, dex: 10 }), [worn(SHIELD, "off_hand")], [MONK]).total).toBe(12);
     // A weak Monk is better off with the shield: 10 + 0 + 0 + 2 beats 10 + 0 + 0.
-    expect(calculateAc(member(), [worn(SHIELD, "off_hand")], monk).total).toBe(12);
+    const weak = calculateAc(member(), [worn(SHIELD, "off_hand")], [MONK]);
+    expect(weak.total).toBe(12);
+    expect(weak.notes).not.toContain("Unarmored Defense does not work while you use a shield.");
   });
 
   // SRD 5.1 "Mage Armor" (base AC 13 + Dex modifier)
-  it("Mage Armor is 13 + Dex", () => {
-    expect(calculateAc(member({ ac_formula: "mage_armor", dex: 14 }), []).total).toBe(15);
+  it("Mage Armor is 13 + Dex, from the condition on the character", () => {
+    expect(calculateAc(member({ dex: 14 }), [], [], [MAGE_ARMOR]).total).toBe(15);
   });
 
   it("body armour replaces an unarmoured calculation", () => {
     const m = member({ dex: 14, con: 20 });
-    expect(calculateAc(m, [worn(LEATHER, "body")], rows("Barbarian")).total).toBe(13); // 11 + 2; UD not combined with armour
+    expect(calculateAc(m, [worn(LEATHER, "body")], [BARBARIAN]).total).toBe(13); // 11 + 2; UD not combined with armour
   });
 
   it("takes the highest calculation the character qualifies for", () => {
-    const m = member({ ac_formula: "mage_armor", dex: 14, con: 12 });
-    expect(calculateAc(m, [], rows("Barbarian")).total).toBe(15); // mage armor 13 + 2 beats 10 + 2 + 1
+    const m = member({ dex: 14, con: 12 });
+    expect(calculateAc(m, [], [BARBARIAN], [MAGE_ARMOR]).total).toBe(15); // mage armor 13 + 2 beats 10 + 2 + 1
   });
 
-  it("natural armour competes with worn armour", () => {
-    const m = member({ ac_formula: "natural:15", dex: 10 });
-    expect(calculateAc(m, []).total).toBe(15);
-    expect(calculateAc(m, [worn(CHAIN_MAIL, "body")]).total).toBe(16);
-    expect(calculateAc(m, [worn(SHIELD, "off_hand")]).total).toBe(17);
-    expect(calculateAc(member({ ac_formula: "natural:13+dex", dex: 14 }), []).total).toBe(15);
+  it("does not ask an unarmoured-by-design character to put armour on", () => {
+    expect(calculateAc(member({ dex: 16, wis: 16 }), [], [MONK]).notes).not.toContain("Nothing is equipped in your Body slot.");
+    expect(calculateAc(member({ dex: 14 }), [], [], [MAGE_ARMOR]).notes).not.toContain("Nothing is equipped in your Body slot.");
   });
 
+  it("natural armour from a species trait competes with worn armour", () => {
+    const natural = feature("Natural Armor", { kind: "ac_base", label: "Natural Armor", base: 15, add: [], allows_shield: true });
+    const m = member({ dex: 10 });
+    expect(calculateAc(m, [], [natural]).total).toBe(15);
+    expect(calculateAc(m, [worn(CHAIN_MAIL, "body")], [natural]).total).toBe(16);
+    expect(calculateAc(m, [worn(SHIELD, "off_hand")], [natural]).total).toBe(17);
+    const lizardfolk = feature("Natural Armor", { kind: "ac_base", label: "Natural Armor", base: 13, add: [{ kind: "ability", ability: "dex" }], allows_shield: true });
+    expect(calculateAc(member({ dex: 14 }), [], [lizardfolk]).total).toBe(15);
+  });
+
+  // Bug caught: natural armour's Con and Dex read from a stored formula string, so a trait that adds Constitution did nothing in the AC.
   it("Loxodon natural armour adds Constitution, not Dexterity, and takes a shield", () => {
-    const m = member({ ac_formula: "natural:12+con", dex: 16, con: 16 });
-    expect(calculateAc(m, []).total).toBe(15);
-    expect(calculateAc(m, [worn(SHIELD, "off_hand")]).total).toBe(17);
+    const loxodon = feature("Natural Armor", { kind: "ac_base", label: "Natural Armor", base: 12, add: [{ kind: "ability", ability: "con" }], allows_shield: true });
+    const m = member({ dex: 16, con: 16 });
+    expect(calculateAc(m, [], [loxodon]).total).toBe(15);
+    expect(calculateAc(m, [worn(SHIELD, "off_hand")], [loxodon]).total).toBe(17);
   });
 
   it("Draconic Resilience: 13 + Dex in 2014, 10 + Dex + Cha in 2024", () => {
     const base = { dex: 14, cha: 18 };
-    const draconic = (subclass_name: string): AcClassRow[] => [{ class_name: "Sorcerer", subclass_name }];
-    expect(calculateAc(member({ ...base, ruleset: "2014" }), [], draconic("Draconic Bloodline")).total).toBe(15);
-    expect(calculateAc(member({ ...base, ruleset: "2024" }), [], draconic("Draconic Sorcery")).total).toBe(16);
+    expect(calculateAc(member({ ...base, ruleset: "2014" }), [], [feature("Draconic Resilience", DRACONIC_RESILIENCE_2014_EFFECT)]).total).toBe(15);
+    expect(calculateAc(member({ ...base, ruleset: "2024" }), [], [feature("Draconic Resilience", DRACONIC_RESILIENCE_2024_EFFECT)]).total).toBe(16);
   });
 
-  // #1284: the class mirror held only the primary class, so a Fighter 3 / Barbarian 2 lost Unarmored Defense.
-  it("a multiclass character gets the feature of a class that is not their primary", () => {
-    const barbSecond: AcClassRow[] = [
-      { class_name: "Fighter", subclass_name: null },
-      { class_name: "Barbarian", subclass_name: null },
-    ];
-    expect(calculateAc(member({ dex: 14, con: 16 }), [], barbSecond).total).toBe(15);
-    const sorcSecond: AcClassRow[] = [
-      { class_name: "Fighter", subclass_name: null },
-      { class_name: "Sorcerer", subclass_name: "Draconic Bloodline" },
-    ];
-    expect(calculateAc(member({ dex: 14 }), [], sorcSecond).total).toBe(15);
+  // #1284: the class mirror held only the primary class, so a Fighter 3 / Barbarian 2 lost Unarmored Defense. Features are what a character holds, whichever class gave them.
+  it("a feature of any class the character has counts, and a Barbarian / Monk keeps the higher of the two Unarmored Defenses", () => {
+    expect(calculateAc(member({ dex: 14, con: 16 }), [], [feature("Second Wind", { kind: "note", text: "x" }), BARBARIAN]).total).toBe(15);
+    expect(calculateAc(member({ dex: 14, con: 18, wis: 10 }), [], [BARBARIAN, MONK]).total).toBe(16); // 10 + 2 + 4
+    expect(calculateAc(member({ dex: 14, con: 10, wis: 18 }), [], [BARBARIAN, MONK]).total).toBe(16); // 10 + 2 + 4
   });
 
-  it("a Barbarian / Monk is offered both Unarmored Defenses and keeps the higher", () => {
-    const both = rows("Barbarian", "Monk");
-    expect(calculateAc(member({ dex: 14, con: 18, wis: 10 }), [], both).total).toBe(16); // 10 + 2 + 4
-    expect(calculateAc(member({ dex: 14, con: 10, wis: 18 }), [], both).total).toBe(16); // 10 + 2 + 4
+  // Bug caught: a feature that adds AC only while a toggle is on (Rage-like) read with every toggle off, so it never applied on the sheet.
+  it("reads the toggles the character has switched on", () => {
+    const raging = feature("Rage", { kind: "ac_bonus", add: [{ kind: "flat", value: 1 }], when: { toggle: "rage" } });
+    expect(calculateAc(member({ class_choices: { rage_active: true } }), [], [raging]).total).toBe(11);
+    expect(calculateAc(member(), [], [raging]).total).toBe(10);
   });
 
   it("Robe of the Archmagi needs attunement", () => {
     const robe = item({ name: "Robe of the Archmagi", item_type: "wondrous_item", conceptual_key: "robe_of_the_archmagi" });
     expect(calculateAc(member({ dex: 14 }), [worn(robe, "clothes", true)]).total).toBe(17);
     expect(calculateAc(member({ dex: 14 }), [worn(robe, "clothes", false)]).total).toBe(12);
-  });
-
-  it("an unknown formula changes nothing", () => {
-    expect(calculateAc(member({ ac_formula: "armor", dex: 14 }), []).total).toBe(12);
   });
 });
 
@@ -292,10 +315,18 @@ describe("calculateAc: magic items", () => {
     expect(calculateAc(member(), [worn(ioun, null, true)]).total).toBe(11);
   });
 
+  // Bug caught: two worn items of one kind dedupe into one source (a bonus counted once), or a boon on the character is lost beside them.
+  it("two worn rings each count, and a boon on the character adds beside the gear", () => {
+    const second = item({ id: "i2", name: "Ring of Protection", item_type: "ring", conceptual_key: "ring_of_protection" });
+    expect(calculateAc(member(), [worn(ring, "ring", true), worn(second, "ring", true)]).total).toBe(12);
+    expect(calculateAc(member(), [worn(ring, "ring", true)], [], [{ name: "Shield of Faith", grants: { ac: 2 } }]).total).toBe(13);
+  });
+
   it("parts sum to the total", () => {
-    const r = calculateAc(member({ dex: 14 }), [worn(HALF_PLATE, "body"), worn(SHIELD, "off_hand"), worn(cloak, "shoulders", true)]);
+    const r = calculateAc(member({ dex: 14 }), [worn(HALF_PLATE, "body"), worn(SHIELD, "off_hand"), worn(cloak, "shoulders", true)], [DEFENSE]);
     expect(r.parts.reduce((s, p) => s + p.value, 0)).toBe(r.total);
-    expect(r.total).toBe(20);
+    expect(r.total).toBe(21);
+    expect(r.parts.map((p) => p.label)).toEqual(["Half Plate Armor", "Dexterity", "Shield", "Defense", "Cloak of Protection"]);
   });
 });
 

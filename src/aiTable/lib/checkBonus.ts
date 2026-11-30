@@ -2,6 +2,7 @@ import { abilityMod } from "@/rules/weaponAttack";
 import { savingThrowEntries } from "@/rules/characterChecks";
 import { saveRollMode } from "@/rules/combat/savingThrow";
 import type { D20Creature } from "@/rules/d20";
+import { activeToggles } from "@/rules/features/characterFeatures";
 import { rollPromptArgs } from "@/rules/rollPrompt";
 import { checkAnswer, jackOfAllTrades, type JackOfAllTrades, type SkillCheckSource } from "@/rules/skillCheck";
 import type { D20Answer } from "@/systems/dnd5e/engine/resolve";
@@ -12,7 +13,7 @@ import type { RulesetKey } from "@/types/ruleset.types";
 import type { RollAsk, RollMode } from "./soloTypes";
 
 export interface CheckBonusInput {
-  member: SkillCheckSource & Pick<PartyMember, "saving_throw_proficiencies" | "conditions">;
+  member: SkillCheckSource & Pick<PartyMember, "saving_throw_proficiencies" | "conditions" | "class_choices">;
   /** The scores in effect (a Wild Shape form's STR, DEX and CON replace the character's own). */
   scores: AbilityScores;
   /** The character's level (the class rows' levels spent), for an effect that scales with it. */
@@ -70,6 +71,7 @@ export function checkBonus(ask: RollAsk, input: CheckBonusInput): CheckBonus {
     features: jack.features,
     proficiencyBonus: member.proficiency_bonus,
     level: input.level,
+    toggles: [...activeToggles(member.class_choices)],
     abilityScores: scores,
   };
   if (ask.kind === "save") {

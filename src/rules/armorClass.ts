@@ -2,7 +2,12 @@ import type { PartyInventoryItem, InventorySlot } from "../types/inventory.types
 import type { Item } from "../types/item.types.ts";
 import type { RulesetKey } from "../types/ruleset.types.ts";
 import { inventoryItemRef } from "../lib/itemRef.ts";
+import type { AcPart } from "../systems/dnd5e/engine/compose.ts";
+import type { EffectSource, Sourced } from "../systems/dnd5e/engine/effects.types.ts";
+import { resolveAc } from "../systems/dnd5e/engine/resolve.ts";
+import type { ArmorWorn, EngineCondition, EngineFeature, EngineSubject, WornArmor, WornShield } from "../systems/dnd5e/engine/subject.types.ts";
 import { abilityMod } from "./abilityScore.ts";
+import { activeToggles } from "./features/characterFeatures.ts";
 
 // Other folders still import `abilityMod` from here.
 export { abilityMod };
@@ -13,11 +18,11 @@ export { abilityMod };
  * What counts, in the book's terms:
  *  - Body armour on the paper doll's Body slot sets the base: light is
  *    base + Dex, medium is base + Dex (max +2), heavy is the base alone.
- *  - With no body armour the base is 10 + Dex, or the best unarmoured
- *    calculation the character has: Barbarian (10 + Dex + Con), Monk
- *    (10 + Dex + Wis, and no shield), Mage Armor (13 + Dex), Draconic
- *    Resilience, natural armour, Robe of the Archmagi (15 + Dex). A character
- *    uses one calculation, so the highest they qualify for wins.
+ *  - With no body armour the base is 10 + Dex, or the best calculation the
+ *    character's features, conditions and items give (Unarmored Defense, Draconic
+ *    Resilience, natural armour, Mage Armor, the Robe of the Archmagi): they are
+ *    effects, and the engine (`systems/dnd5e/engine`) puts the number together. A
+ *    character uses one calculation, so the highest they qualify for wins.
  *  - A shield counts only in the Off hand slot.
  *  - Magic items that give a flat bonus count while worn (and attuned if they
  *    ask for it): see `BONUS_ITEMS`.
@@ -215,194 +220,133 @@ export function wornGearByMember(
 export interface AcMember {
   id: string;
   ruleset?: RulesetKey | null;
+  level: number;
+  proficiency_bonus: number;
+  str: number;
   dex: number;
   con: number;
+  int: number;
   wis: number;
   cha: number;
-  /** An extra AC calculation the character has: "mage_armor", "natural:13+dex", "natural:12+con", "unarmored:dex+con", ... */
-  ac_formula?: string | null;
-  class_choices?: Record<string, unknown> | null;
+  /** The toggles a feature switches on (`rage_active`) are read from here. */
+  class_choices: Record<string, unknown>;
 }
 
-/** The slice of a `character_classes` row the AC rules ask: which classes the character has, and the subclass of each. */
-export interface AcClassRow {
-  class_name: string;
-  subclass_name: string | null;
-}
-
-export interface AcPart {
-  label: string;
-  /** What this line adds. Lines sum to the total. */
-  value: number;
-}
+export type { AcPart };
 
 export interface AcBreakdown {
   total: number;
+  /** The lines of the calculation, in order. They sum to the total. */
   parts: AcPart[];
   /** Plain-language reasons the number is not higher, for a player who has not set up their gear. */
   notes: string[];
 }
 
-interface Candidate {
-  parts: AcPart[];
-  /** Whether a shield may be added on top (Monk Unarmored Defense forbids it). */
-  allowsShield: boolean;
-  /** Built on worn body armour. */
-  armored?: boolean;
+/** The kind of body armour a parsed one is: heavy ignores Dex, light takes all of it, medium takes a capped part. */
+function armorKind(armor: WornArmor): ArmorWorn {
+  return armor.dexCap === "none" ? "heavy" : armor.dexCap === null ? "light" : "medium";
 }
 
-function dexPart(member: AcMember): AcPart {
-  return { label: "Dexterity", value: abilityMod(member.dex) };
-}
-
-function hasClass(classes: readonly AcClassRow[], name: string): boolean {
-  return classes.some((c) => c.class_name.trim().toLowerCase() === name);
+function dexCapOf(armor: ParsedArmor): WornArmor["dexCap"] {
+  return armor.dex === "none" ? "none" : armor.dex === "full" ? null : (armor.maxDex ?? 0);
 }
 
 /**
- * Every unarmoured calculation the character has, each valid only while no body armour is worn. A feature
- * applies when ANY of the character's class rows grants it, so a Fighter 3 / Barbarian 2 still has the
- * Barbarian's Unarmored Defense; a character with both Barbarian and Monk levels is offered both, and the
- * caller keeps the higher.
+ * The body armour an item wears as, in the engine's structured form, or null when its AC cannot be read. The one place an item
+ * becomes worn armour (#1305: wave 5b replaces its source, the `armor_class` text and the named tables, with item data).
  */
-function unarmouredCandidates(member: AcMember, gear: WornGear[], classes: readonly AcClassRow[]): Candidate[] {
-  const out: Candidate[] = [
-    { parts: [{ label: "Base", value: 10 }, dexPart(member)], allowsShield: true },
-  ];
-  const formula = member.ac_formula ?? "";
-
-  if (hasClass(classes, "barbarian") || formula === "unarmored:dex+con") {
-    out.push({
-      parts: [
-        { label: "Unarmored Defense", value: 10 },
-        dexPart(member),
-        { label: "Constitution", value: abilityMod(member.con) },
-      ],
-      allowsShield: true,
-    });
-  }
-  if (hasClass(classes, "monk") || formula === "unarmored:dex+wis") {
-    out.push({
-      parts: [
-        { label: "Unarmored Defense", value: 10 },
-        dexPart(member),
-        { label: "Wisdom", value: abilityMod(member.wis) },
-      ],
-      allowsShield: false,
-    });
-  }
-  if (formula === "mage_armor") {
-    out.push({ parts: [{ label: "Mage Armor", value: 13 }, dexPart(member)], allowsShield: true });
-  }
-  if (classes.some((c) => c.class_name.trim().toLowerCase() === "sorcerer" && /draconic/i.test(c.subclass_name ?? ""))) {
-    // 2014 Draconic Resilience reads 13 + Dex; the 2024 text is 10 + Dex + Cha.
-    out.push(
-      member.ruleset === "2024"
-        ? {
-            parts: [
-              { label: "Draconic Resilience", value: 10 },
-              dexPart(member),
-              { label: "Charisma", value: abilityMod(member.cha) },
-            ],
-            allowsShield: true,
-          }
-        : { parts: [{ label: "Draconic Resilience", value: 13 }, dexPart(member)], allowsShield: true },
-    );
-  }
-  if (gear.some((g) => g.slot === "clothes" && g.attuned && itemKey(g.item) === ROBE_KEY)) {
-    out.push({ parts: [{ label: "Robe of the Archmagi", value: 15 }, dexPart(member)], allowsShield: true });
-  }
-  return out;
+export function wornArmorOf(item: Item): WornArmor | null {
+  const armor = armorOfItem(item);
+  return armor ? { label: item.name, base: armor.base, dexCap: dexCapOf(armor) } : null;
 }
 
-/** Natural armour competes with worn armour: you use whichever leaves you higher. */
-function naturalCandidate(member: AcMember): Candidate | null {
-  const match = (member.ac_formula ?? "").match(/^natural:(\d+)(\+dex|\+con)?$/);
-  if (!match) return null;
-  const parts: AcPart[] = [{ label: "Natural armor", value: parseInt(match[1], 10) }];
-  // Lizardfolk add Dexterity; a Loxodon's thick hide adds Constitution instead.
-  if (match[2] === "+dex") parts.push(dexPart(member));
-  if (match[2] === "+con") parts.push({ label: "Constitution", value: abilityMod(member.con) });
-  return { parts, allowsShield: true };
-}
-
-function total(parts: AcPart[]): number {
-  return parts.reduce((sum, p) => sum + p.value, 0);
-}
-
-function hasDefenseStyle(member: AcMember): boolean {
-  const style = member.class_choices?.fighting_style;
-  return typeof style === "string" && /defense$/i.test(style.trim());
+/** The shield an item is, in the engine's structured form. The one place an item becomes a shield (see `wornArmorOf`). */
+export function wornShieldOf(item: Item): WornShield {
+  return { label: item.name, bonus: parseShieldAcBonus(item.armor_class) };
 }
 
 /**
- * A character's AC and how it is made. Pure: hand it the member, the gear
- * `wornGearByMember` found for them and their `character_classes` rows.
+ * What worn items do to AC, as effects (#911 wave 5a; wave 5b makes them data on the items): a flat bonus while worn and
+ * attuned as the table asks (`BONUS_ITEMS`), and the Robe of the Archmagi's calculation. One place builds them, so the
+ * engine counts them like any other source. The notes are the reasons an item gives nothing yet.
  */
-export function calculateAc(member: AcMember, gear: WornGear[], classes: readonly AcClassRow[]): AcBreakdown {
+function gearEffects(gear: readonly WornGear[]): { effects: Sourced[]; notes: string[] } {
+  const effects: Sourced[] = [];
+  const notes: string[] = [];
+  gear.forEach((g, index) => {
+    // One source per row of gear, so two worn Rings of Protection are two bonuses, not one counted twice.
+    const source: EffectSource = { kind: "item", id: `${g.item.id}#${index}`, label: g.item.name };
+    const rule = BONUS_ITEMS[itemKey(g.item)];
+    if (rule) {
+      if (rule.attuned && !g.attuned) {
+        notes.push(`Attune to ${g.item.name} to use its +${rule.bonus} AC.`);
+      } else if (!rule.slots || (g.slot && rule.slots.includes(g.slot))) {
+        effects.push({
+          effect: { kind: "ac_bonus", add: [{ kind: "flat", value: rule.bonus }], ...(rule.unprotectedOnly ? { when: { armor: "none", shield: false } } : {}) },
+          source,
+        });
+      }
+    }
+    if (g.slot === "clothes" && g.attuned && itemKey(g.item) === ROBE_KEY) {
+      effects.push({
+        effect: { kind: "ac_base", label: g.item.name, base: 15, add: [{ kind: "ability", ability: "dex" }], allows_shield: true, when: { armor: "none" } },
+        source,
+      });
+    }
+  });
+  return { effects, notes };
+}
+
+/**
+ * A character's AC and how it is made: the engine's composition over the character's scores, the armour and shield worn, the
+ * effects of its features and conditions, and the items it wears. Pure: hand it the member, the gear `wornGearByMember`
+ * found for them, the features `grantedFeatures` returned (as `engineFeaturesOf` reads them) and their conditions.
+ * Wild Shape is not handled here: the beast's AC replaces all of this, and callers apply `wildshape_state.beast_ac` first.
+ */
+export function calculateAc(
+  member: AcMember,
+  gear: readonly WornGear[],
+  features: readonly EngineFeature[],
+  conditions: readonly EngineCondition[],
+): AcBreakdown {
   const notes: string[] = [];
 
-  const bodyItem = gear.find((g) => g.slot === "body" && g.item.item_type === "armor" && armorOfItem(g.item));
-  const armor = bodyItem ? armorOfItem(bodyItem.item) : null;
+  const bodyItem = gear.find((g) => g.slot === "body" && g.item.item_type === "armor" && wornArmorOf(g.item));
+  const armor = bodyItem ? wornArmorOf(bodyItem.item) : null;
   if (!bodyItem && gear.some((g) => g.slot === "body" && g.item.item_type === "armor")) {
     notes.push("Your body armor has no armor class listed, so it adds nothing yet.");
   }
-
   const shieldGear = gear.find((g) => g.slot === "off_hand" && g.item.item_type === "shield");
-  const shieldBonus = shieldGear ? parseShieldAcBonus(shieldGear.item.armor_class) : 0;
   const strayShield = gear.find((g) => g.item.item_type === "shield" && g.slot !== "off_hand" && g.slot !== null);
 
-  // Candidate bases: worn armour, or each unarmoured calculation, plus natural armour either way.
-  const candidates: Candidate[] = [];
-  if (armor && bodyItem) {
-    const parts: AcPart[] = [{ label: bodyItem.item.name, value: armor.base }];
-    if (armor.dex !== "none") parts.push({ label: "Dexterity", value: dexApplied(armor, member.dex) });
-    if (hasDefenseStyle(member)) parts.push({ label: "Defense", value: 1 });
-    candidates.push({ parts, allowsShield: true, armored: true });
-  } else {
-    candidates.push(...unarmouredCandidates(member, gear, classes));
-  }
-  const natural = naturalCandidate(member);
-  if (natural) candidates.push(natural);
+  const items = gearEffects(gear);
+  notes.push(...items.notes);
+  const subject: EngineSubject = {
+    level: member.level,
+    proficiencyBonus: member.proficiency_bonus,
+    abilityScores: { str: member.str, dex: member.dex, con: member.con, int: member.int, wis: member.wis, cha: member.cha },
+    conditions,
+    features,
+    extra: items.effects,
+    armor: armor ? armorKind(armor) : "none",
+    wornArmor: armor,
+    shield: shieldGear ? wornShieldOf(shieldGear.item) : null,
+    toggles: [...activeToggles(member.class_choices)],
+    speeds: {},
+    senses: {},
+    size: "medium",
+  };
+  const resolved = resolveAc(subject, { ruleset: member.ruleset === "2024" ? "2024" : "2014" });
 
-  let best: { candidate: Candidate; sum: number } | null = null;
-  for (const candidate of candidates) {
-    const sum = total(candidate.parts) + (candidate.allowsShield ? shieldBonus : 0);
-    if (!best || sum > best.sum) best = { candidate, sum };
-  }
-  // `candidates` always holds at least the 10 + Dex base or worn armour.
-  const chosen = best!.candidate;
-  const parts = [...chosen.parts];
+  if (resolved.restricted.armor && armor) notes.push(`Your ${resolved.restricted.armor.source.label}: armour does not count.`);
+  if (resolved.restricted.shield && shieldGear) notes.push(`Your ${resolved.restricted.shield.source.label}: a shield does not count.`);
+  if (resolved.shieldIgnoredBy) notes.push(`${resolved.shieldIgnoredBy.source.label} does not work while you use a shield.`);
+  // Only worth saying when the plain 10 + Dex base is all the character has: an Unarmored Defense, Mage Armor or natural
+  // armour is unarmoured on purpose, and putting armour on would lower their AC or switch the feature off.
+  if (!armor && resolved.baseEffects === 0) notes.push("Nothing is equipped in your Body slot.");
+  if (!shieldGear && strayShield) notes.push("Your shield only counts in the Off hand slot.");
 
-  const shieldCounts = chosen.allowsShield && shieldGear !== undefined;
-  if (shieldCounts && shieldGear) parts.push({ label: shieldGear.item.name, value: shieldBonus });
-  if (shieldGear && !chosen.allowsShield) {
-    notes.push("Monk Unarmored Defense does not work while you use a shield.");
-  }
-
-  // Magic items with a flat bonus.
-  const wearsArmor = chosen.armored === true;
-  for (const g of gear) {
-    const rule = BONUS_ITEMS[itemKey(g.item)];
-    if (!rule) continue;
-    if (rule.attuned && !g.attuned) {
-      notes.push(`Attune to ${g.item.name} to use its +${rule.bonus} AC.`);
-      continue;
-    }
-    if (rule.slots && !(g.slot && rule.slots.includes(g.slot))) continue;
-    if (rule.unprotectedOnly && (wearsArmor || shieldCounts)) continue;
-    parts.push({ label: g.item.name, value: rule.bonus });
-  }
-
-  // Only worth saying when the plain 10 + Dex base is all the character has: a
-  // Monk, Barbarian, Mage Armor or natural armour is unarmoured on purpose, and
-  // putting armour on would lower their AC or switch the feature off.
-  if (!armor && candidates.length === 1) notes.push("Nothing is equipped in your Body slot.");
-  if (!shieldGear && strayShield) {
-    notes.push("Your shield only counts in the Off hand slot.");
-  }
-
-  return { total: total(parts), parts, notes };
+  return { total: resolved.value, parts: resolved.parts, notes };
 }
 
 /**

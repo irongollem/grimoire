@@ -79,7 +79,7 @@ import type { CharacterClass } from "@/types/multiclass.types";
 import { provideCharacterRuleset } from "@/composables/rules/useRuleset";
 import { buildDeLevelCaches, proficiencyBonusAt } from "@/levelup/deLevelCaches";
 import { useDeLevel } from "@/levelup/useDeLevel";
-
+import { fightingStyleName } from "@/components/features/featurePicks";
 const props = defineProps<{
   member: PartyMember;
   characterClasses: CharacterClass[];
@@ -130,8 +130,10 @@ const revertedLines = computed<string[]>(() => {
   for (const id of e.record.feats) lines.push(`Feat removed: ${featuresById.value.get(id)?.name ?? "a feat"}`);
   for (const [key, delta] of Object.entries(e.record.choices)) {
     const label = key.replaceAll("_", " ");
-    if (delta.added.length > 0) lines.push(`${label}: ${delta.added.join(", ")} removed`);
-    if (delta.removed.length > 0) lines.push(`${label}: ${delta.removed.join(", ")} restored`);
+    // A fighting style is stored by its option key; the line names it.
+    const named = (values: readonly string[]) => (key === "fighting_style" ? values.map(fightingStyleName) : values).join(", ");
+    if (delta.added.length > 0) lines.push(`${label}: ${named(delta.added)} removed`);
+    if (delta.removed.length > 0) lines.push(`${label}: ${named(delta.removed)} restored`);
   }
   for (const [key, change] of Object.entries(e.skills ?? {})) {
     const label = SKILLS.find((s) => s.key === key)?.label ?? key;

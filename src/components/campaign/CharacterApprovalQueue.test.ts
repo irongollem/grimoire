@@ -127,6 +127,20 @@ describe("CharacterApprovalQueue", () => {
     expect(flags[4].text()).toContain("It points at nothing.");
   });
 
+  // Bug caught: a given feature shown as a "Feat" with a table-wide option (there is none), or with no way to read it.
+  it("shows a feature given to a character as a Feature, with its reason, a View and only the per-character option", async () => {
+    state.reviews = [review({ id: "g", reason: "granted", kind: "feat", label: "Tortle Shell", source_slug: null, source_title: null })];
+    const flag = mountQueue().find("[data-testid=approval-flag]");
+    expect(flag.text()).toContain("Feature");
+    expect(flag.text()).not.toContain("Feat ");
+    expect(flag.text()).toContain("Given to this character. Allow it here?");
+    expect(flag.findAll("button").map((b) => b.text())).toEqual(["View", "Allow for this character"]);
+    await flag.findAll("button")[1].trigger("click");
+    await flushPromises();
+    expect(mocks.confirm).not.toHaveBeenCalled();
+    expect(mocks.mutateAsync).toHaveBeenCalledWith({ reviewId: "g", scope: "character", seenUpdatedAt: undefined });
+  });
+
   it("removes a missing choice without asking", async () => {
     state.reviews = [review({ reason: "missing", label: "Gone" })];
     mocks.removeAsync.mockResolvedValue(0);

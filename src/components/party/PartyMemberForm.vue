@@ -50,7 +50,6 @@
           v-if="activeTab === 'stats'"
           :form="abilitiesSlice"
           :ac-breakdown="acBreakdown"
-          :natural-seed="naturalSeed"
           :species-darkvision-feet="speciesDarkvisionFeet"
           :spell-slot-maxes="spellSlotMaxes"
           :skill-proficiencies="form.skill_proficiencies"
@@ -122,7 +121,7 @@ import PartyMemberAbilitiesTab from "./PartyMemberAbilitiesTab.vue";
 import PartyMemberProficienciesTab from "./PartyMemberProficienciesTab.vue";
 import PartyMemberPersonaTab from "./PartyMemberPersonaTab.vue";
 import CharacterAiPlay from "./CharacterAiPlay.vue";
-import { darkvisionFeet, naturalArmorBase } from "@/rules/speciesStats";
+import { darkvisionFeet } from "@/rules/speciesStats";
 import { useSpeciesGrants } from "@/composables/features/useSpeciesGrants";
 import { provideCharacterRuleset, useRuleset } from "@/composables/rules/useRuleset";
 import { useCampaignSpecies } from "@/composables/rules/useSpecies";
@@ -202,13 +201,12 @@ const selectedSpecies = computed(() => (allSpecies.value ?? []).find(s => s.id =
 const { features: speciesFeatures } = useSpeciesGrants(selectedSpecies, () => form.subrace);
 const formRuleset = computed(() => props.member.ruleset);
 const speciesDarkvisionFeet = computed(() => darkvisionFeet(speciesFeatures.value, formRuleset.value));
-const naturalSeed = computed(() => naturalArmorBase(speciesFeatures.value, formRuleset.value));
 const subraceOptions  = computed(() => selectedSpecies.value?.subraces?.map(sr => sr.name) ?? []);
 
 const selectedDisguiseSpecies = computed(() => (allSpecies.value ?? []).find(s => s.id === form.disguise_species_id) ?? null);
 const disguiseSubraceOptions  = computed(() => selectedDisguiseSpecies.value?.subraces?.map(sr => sr.name) ?? []);
 
-// The AC the hero has right now, with the form's unsaved scores and formula, so
+// The AC the hero has right now, with the form's unsaved scores, so
 // the DM sees the effect of a Dexterity change before saving. Gear comes from the
 // inventory; nothing here edits it.
 const { acBreakdownFor } = useArmorClass();
@@ -216,12 +214,20 @@ const acBreakdown = computed(() =>
   acBreakdownFor({
     id: props.member.id,
     ruleset: props.member.ruleset,
-    class_choices: props.member.class_choices,
+    level: props.member.level,
+    proficiency_bonus: props.member.proficiency_bonus,
+    str: form.str,
     dex: form.dex,
     con: form.con,
+    int: form.int,
     wis: form.wis,
     cha: form.cha,
-    ac_formula: form.ac_formula,
+    class_choices: props.member.class_choices,
+    level_choices: props.member.level_choices,
+    species_id: props.member.species_id,
+    subrace: props.member.subrace,
+    background_id: props.member.background_id,
+    conditions: props.member.conditions,
   }),
 );
 
@@ -243,7 +249,6 @@ function toMemberDraft(m: PartyMember) {
     max_hp: m.max_hp,
     current_hp: m.current_hp,
     temp_hp: m.temp_hp,
-    ac_formula: m.ac_formula ?? null,
     speed: m.speed,
     senses: m.senses ?? null,
     initiative_bonus: m.initiative_bonus,
@@ -300,7 +305,7 @@ const { draft: form, changes, commit, reset, conflicts } = useRecordDraft({
 
 const CONFLICT_LABELS: Partial<Record<keyof MemberDraft, string>> = {
   name: "Name", player_name: "Player", max_hp: "Max HP", current_hp: "Current HP", temp_hp: "Temp HP",
-  ac_formula: "AC calculation", speed: "Speed", senses: "Senses", initiative_bonus: "Initiative", str: "Strength", dex: "Dexterity",
+  speed: "Speed", senses: "Senses", initiative_bonus: "Initiative", str: "Strength", dex: "Dexterity",
   con: "Constitution", int: "Intelligence", wis: "Wisdom", cha: "Charisma",
   skill_proficiencies: "Skill proficiencies", saving_throw_proficiencies: "Saving throws",
   tool_proficiencies: "Tool proficiencies", languages: "Languages",
@@ -355,7 +360,6 @@ const abilitiesSlice = computed<AbilitiesFormSlice>(() => ({
   max_hp: form.max_hp,
   current_hp: form.current_hp,
   temp_hp: form.temp_hp,
-  ac_formula: form.ac_formula,
   speed: form.speed,
   senses: form.senses,
   initiative_bonus: form.initiative_bonus,
@@ -487,7 +491,6 @@ function buildPayload(d: MemberDraft): PartyMemberUpdate {
     max_hp: d.max_hp,
     current_hp: d.current_hp,
     temp_hp: d.temp_hp,
-    ac_formula: d.ac_formula,
     speed: d.speed,
     senses: d.senses?.trim() || null,
     initiative_bonus: d.initiative_bonus,

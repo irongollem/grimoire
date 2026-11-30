@@ -23,7 +23,7 @@ vi.mock("@/composables/encounters/useRunnerPcAttacks", () => ({ useRunnerPcAttac
 import PlayPcAttacks from "./PlayPcAttacks.vue";
 
 const roll: RollResult = { total: 12, label: "", modifier: 0, breakdown: [{ val: 10, dropped: false }], isCrit: false, isFumble: false };
-const member = { id: "pm", level: 3, proficiency_bonus: 2, str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 } as PartyMember;
+const member = { id: "pm", class_choices: {}, level: 3, proficiency_bonus: 2, str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 } as PartyMember;
 
 function mountWith(conditions: RunCombatant["conditions"]) {
   const store = useEncounterRunStore();

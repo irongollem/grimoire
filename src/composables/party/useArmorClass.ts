@@ -1,19 +1,22 @@
-import { computed } from "vue";
+import { computed, toValue, type MaybeRefOrGetter } from "vue";
 import { createSharedComposable } from "@vueuse/core";
-import { usePartyInventory } from "@/composables/items/usePartyInventory";
-import { usePlayerItemProjection } from "@/composables/items/useItems";
-import { useAuthStore } from "@/stores/auth";
-import { useStoredItemRefs } from "@/composables/items/useStoredItemRefs";
-import { inventoryItemRef } from "@/lib/itemRef";
-import { useAllCampaignCharacterClasses } from "@/composables/party/useCharacterClasses";
-import type { CharacterClass } from "@/types/multiclass.types";
-import { calculateAc, wornGearByMember, type AcBreakdown, type AcMember, type WornGear } from "@/rules/armorClass";
+import { useWornGear } from "@/composables/party/useWornGear";
+import { useCampaignGrants, useMemberGrants, type MemberChoices } from "@/composables/features/useGrantedClassFeatures";
+import { engineFeaturesOf } from "@/rules/features/classEngine";
+import type { EngineFeature } from "@/systems/dnd5e/engine/subject.types";
+import type { AppliedCondition } from "@/types/condition.types";
+import { calculateAc, type AcBreakdown, type AcMember } from "@/rules/armorClass";
+
+/** What AC reads of a character, and the conditions it carries. A `PartyMember` satisfies it. */
+export type AcSubject = AcMember & MemberChoices & { conditions?: readonly AppliedCondition[] | null };
 
 /**
- * Reactive Armour Class, per party member.
+ * Reactive Armour Class, per party member, for a roster (the dashboard, the party page, the runner).
  *
- * AC is worked out from the character and what they have on (see
- * `@/rules/armorClass` for the rules); nothing is stored. Swapping armour or
+ * AC is worked out from the character, what they have on, the features they hold and their conditions (see
+ * `@/rules/armorClass` for the rules); nothing is stored. The features come from the campaign's shared grants
+ * (`useCampaignGrants`, the same instance Jack of All Trades reads), so this adds no request to a screen that already shows
+ * one of them. A screen of one character asks only for that character: `useMemberArmorClass`. A live combatant passes its own conditions (a Shield of Faith or Mage Armor put on it in the fight). Swapping armour or
  * moving a shield on the paper doll updates every sheet at once.
  *
  * Wild Shape is not applied here: a shaped character's AC is the beast's, so
@@ -24,60 +27,84 @@ import { calculateAc, wornGearByMember, type AcBreakdown, type AcMember, type Wo
  * own copy and re-scan the inventory and item catalog per row.
  */
 function useArmorClassImpl() {
-  const { data: inventory, isSuccess: inventoryLoaded } = usePartyInventory();
-  // Runs in both DM and player contexts, and reads only the equipped ids (#972,
-  // never the catalogue). The DM reads those ids directly (owner policy, library
-  // ids included); a player resolves them in the gated projection (base items RLS
-  // is owner-only since 20260711000014), with library ids read by id. Equipped gear
-  // is *held*, so no edition or book filter applies (#961).
-  const auth = useAuthStore();
-  const refs = computed(() => (inventory.value ?? []).map(inventoryItemRef));
-  const { items: dmItems, isLoading: dmLoading } = useStoredItemRefs(() => (auth.isDM ? refs.value : []));
-  const { data: projection } = usePlayerItemProjection(() => ({ enabled: !auth.isDM }));
-  const { items: playerItems, isLoading: playerLoading } = useStoredItemRefs(() => (auth.isDM ? [] : refs.value), projection);
-  const mergedItems = computed(() => (auth.isDM ? dmItems.value : playerItems.value));
+  const gear = useWornGear();
+  const grants = useCampaignGrants();
 
-  // The classes AC asks about (Unarmored Defense, Draconic Resilience) are the character's `character_classes` rows: the
-  // campaign's, loaded once here so no caller has to hand them in.
-  const { data: classRows, isLoading: classesLoading } = useAllCampaignCharacterClasses();
-  const classesByMember = computed(() => {
-    const byMember: Record<string, CharacterClass[]> = {};
-    for (const row of classRows.value ?? []) (byMember[row.party_member_id] ??= []).push(row);
-    return byMember;
-  });
-
-  const gearByMember = computed(() => wornGearByMember(inventory.value ?? [], mergedItems.value));
-
-  /** Currently resolved worn gear for the paper doll; empty when none is available for the member. */
-  function wornGearFor(memberId: string): WornGear[] {
-    return gearByMember.value[memberId] ?? [];
-  }
-
-  /** The AC and the lines that make it up. */
-  function acBreakdownFor(member: AcMember): AcBreakdown {
-    return calculateAc(member, gearByMember.value[member.id] ?? [], classesByMember.value[member.id] ?? []);
+  /** The AC and the lines that make it up. `conditions` are the ones to count: a live combatant's own, else the member's. Until `isReady` the features are none. */
+  function acBreakdownFor(member: AcSubject, conditions?: readonly AppliedCondition[]): AcBreakdown {
+    return calculateAc(member, gear.gearByMember.value[member.id] ?? [], engineFeaturesOf(grants.grantedFor(member)), conditions ?? member.conditions ?? []);
   }
 
   /** The AC total. Excludes Wild Shape; call sites apply `beast_ac ?? acFor(member)`. */
-  function acFor(member: AcMember): number {
-    return acBreakdownFor(member).total;
+  function acFor(member: AcSubject, conditions?: readonly AppliedCondition[]): number {
+    return acBreakdownFor(member, conditions).total;
   }
 
   /**
-   * True once the gear is known. Until then every AC reads as if nothing were worn,
-   * so anything that compares the calculated AC against something must wait for this.
+   * True once the gear and the features are known. Until then every AC reads as if nothing were worn and nothing were granted,
+   * so anything that rolls or writes against the calculated AC must wait for `settled()`, and a display may show the
+   * number it shows while the inventory loads.
    */
-  const isReady = computed(
-    () =>
-      inventoryLoaded.value &&
-      !classesLoading.value &&
-      !dmLoading.value &&
-      !playerLoading.value &&
-      (auth.isDM || projection.value !== undefined),
-  );
+  const isReady = computed(() => gear.isReady.value && grants.ready.value);
 
-  return { acFor, acBreakdownFor, wornGearFor, isReady };
+  /** Resolves once what the number is worked out from has loaded (the class rows and what they grant; the gear reads with the screen, as it always has): a roll or a write against AC awaits this. */
+  async function settled(): Promise<void> {
+    await grants.settled();
+  }
+
+  return { acFor, acBreakdownFor, wornGearFor: gear.wornGearFor, isReady, settled };
 }
 
 /** Shared across all instances (see composable docstring above). */
 export const useArmorClass = createSharedComposable(useArmorClassImpl);
+
+/**
+ * Armour Class of one character, for a screen about that character (the Hearth, the sheet, its editor): the features come from
+ * that character's own grants (`useMemberGrants`, the same queries Jack of All Trades reads there), never the campaign's, so
+ * the screen asks for nothing it did not. The calculation is the same function as the roster's.
+ *
+ * `features` replaces the grants with features the caller already holds (a character not yet saved, whose species the form
+ * has loaded): when it returns an array, no grants are read for the member. A null member (a lightbox with nothing open) reads nothing.
+ */
+export function useOptionalMemberArmorClass(
+  member: MaybeRefOrGetter<AcSubject | null | undefined>,
+  options: { features?: () => readonly EngineFeature[] | undefined } = {},
+) {
+  const gear = useWornGear();
+  const given = () => (options.features === undefined ? undefined : options.features());
+  const grants = useMemberGrants(() => (given() === undefined ? (toValue(member) ?? null) : null));
+
+  function features(): readonly EngineFeature[] {
+    const own = given();
+    if (own !== undefined) return own;
+    return grants.granted.value === undefined ? [] : engineFeaturesOf(grants.granted.value);
+  }
+
+  /** The AC and its lines, counting the member's own conditions; null with no character. */
+  const breakdown = computed<AcBreakdown | null>(() => {
+    const m = toValue(member);
+    if (!m) return null;
+    return calculateAc(m, gear.gearByMember.value[m.id] ?? [], features(), m.conditions ?? []);
+  });
+  /** The AC total, excluding Wild Shape (callers keep `beast_ac ?? ac`); null with no character. */
+  const ac = computed(() => (breakdown.value === null ? null : breakdown.value.total));
+
+  const isReady = computed(() => gear.isReady.value && (given() !== undefined || grants.granted.value !== undefined));
+
+  async function settled(): Promise<void> {
+    if (given() === undefined) await grants.settled();
+  }
+
+  return { breakdown, ac, isReady, settled, wornGearFor: gear.wornGearFor };
+}
+
+/** {@link useOptionalMemberArmorClass} for a screen that always has its character: the AC and its lines are never null. */
+export function useMemberArmorClass(member: MaybeRefOrGetter<AcSubject>, options: { features?: () => readonly EngineFeature[] | undefined } = {}) {
+  const core = useOptionalMemberArmorClass(member, options);
+  const breakdown = computed<AcBreakdown>(() => {
+    if (core.breakdown.value === null) throw new Error("useMemberArmorClass was given no character");
+    return core.breakdown.value;
+  });
+  const ac = computed(() => breakdown.value.total);
+  return { ...core, breakdown, ac };
+}

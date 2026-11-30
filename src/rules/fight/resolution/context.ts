@@ -78,7 +78,11 @@ export type ResolutionCommand = Extract<
 export interface ResolutionContext {
   ruleset: RulesetKey;
   dice: DiceSource;
-  /** The AC to roll against as a number; null when its printed AC has none, so the caller rules. May refuse (`ActionRefused`) when it cannot be known. */
+  /**
+   * The AC to roll against as a number, with the combatant's boons (Shield of Faith) already in it and counted once: a character's
+   * AC is worked out with its conditions, a printed AC takes them on top (`attackedArmorClass`). Null when its printed AC has none,
+   * so the caller rules. May refuse (`ActionRefused`) when it cannot be known. Asked of the combatant as the fight holds it now.
+   */
   armorClassFor(c: RunCombatant): number | null;
   defensesFor(c: RunCombatant): Defenses;
   /** A save bonus from the stat block, or null when the combatant has none (a player rolls their own). */

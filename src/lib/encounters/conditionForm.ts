@@ -1,4 +1,4 @@
-import { CONDITIONS, EXHAUSTION } from "@/rules/conditions";
+import { CONDITIONS, EXHAUSTION, SPELL_EFFECT_CONDITIONS } from "@/rules/conditions";
 import type { AppliedCondition, ConditionEnds, OngoingDamage, TurnEdge } from "@/types/condition.types";
 import { DAMAGE_TYPES } from "@/types/damage.types";
 import type { SaveAbility } from "@/types/statBlock.types";
@@ -88,7 +88,9 @@ function ongoingFromForm(f: ConditionForm): OngoingDamage | undefined {
  */
 function canonicalName(typed: string): string {
   const name = typed.trim();
-  return CONDITIONS.find((c) => c.toLowerCase() === name.toLowerCase()) ?? name;
+  // The spell effects the table works out (Mage Armor) are matched by name as well: a typed "mage armor" would do nothing.
+  const known: readonly string[] = [...CONDITIONS, ...SPELL_EFFECT_CONDITIONS];
+  return known.find((c) => c.toLowerCase() === name.toLowerCase()) ?? name;
 }
 
 /** The record a form describes. Optional parts are left out, not set to empty values. */

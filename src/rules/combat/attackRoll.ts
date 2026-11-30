@@ -49,8 +49,14 @@ function attackTest(input: Pick<AttackRollModeInput, "delivery" | "with" | "with
   };
 }
 
+/** What an attack entry is made with: its structure says so when its builder knew (`AttackStructure.with`), else its printed line does (`attackWith`). */
+export function entryWith(entry: { description: string; structured: { attack?: { with?: "weapon" | "spell" | "unarmed" } } }): "weapon" | "spell" | "unarmed" | undefined {
+  const made = entry.structured.attack?.with;
+  return made === undefined ? attackWith(entry) : made;
+}
+
 /**
- * What an attack entry is made with, where the entry says it: the printed attack line of a 2014 stat block reads "Melee Weapon
+ * What an attack entry is made with, where the entry says it in prose (`entryWith` reads the structure first): the printed attack line of a 2014 stat block reads "Melee Weapon
  * Attack:" or "Ranged Spell Attack:". No structure field says it (`AttackStructure` has a delivery, a bonus and the hit), so
  * the prose is the only source; an entry whose text does not say it (a 2024 block's "Melee Attack Roll:", a structured entry
  * with no prose) is left unstated and an effect that waits on it is offered, never guessed. A caller that knows it (a cast

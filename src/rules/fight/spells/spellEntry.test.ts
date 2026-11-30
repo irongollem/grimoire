@@ -37,7 +37,7 @@ describe("spellEntryFor: attack spells", () => {
     const made = spellEntryFor(fireBolt(), 0, MAGE);
     expect(made).toMatchObject({ automatable: true, kind: "attack" });
     if (!made.automatable) return;
-    expect(made.entry.structured.attack).toEqual({ delivery: "ranged", bonus: 6, hit: [{ dice: "2d10", type: "fire" }] });
+    expect(made.entry.structured.attack).toEqual({ delivery: "ranged", with: "spell", bonus: 6, hit: [{ dice: "2d10", type: "fire" }] });
   });
 
   // Without a known caster level the cantrip rolls its base dice rather than a guessed step.

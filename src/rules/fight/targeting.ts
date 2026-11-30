@@ -7,6 +7,7 @@ import type { Companion } from "../../types/companion.types.ts";
 import type { Monster, MonsterStatBlock } from "../../types/monster.types.ts";
 import type { NpcListRow } from "../../types/npc.types.ts";
 import { emptyDefenses, type Defenses, type SrdConditionName } from "../../types/statBlock.types.ts";
+import { boonArmorClass } from "./boons.ts";
 import { boxesWithinFiveFeet } from "./terrain/sight.ts";
 
 /** The number in a printed AC ("15", "15 (natural armor)", "13 (hide armor), 15 with shield"), or null when there is none. */
@@ -24,6 +25,17 @@ export function parseArmorClass(ac: string): number | null {
 export function effectiveArmorClass(c: RunCombatant, sheet?: { ac: number; beastAc: string | null }): string {
   if (c.type === "player" && sheet) return sheet.beastAc ?? String(sheet.ac);
   return c.wildshape?.beast_ac ?? c.ac;
+}
+
+/**
+ * The AC an attack on this combatant rolls against, boons included (Shield of Faith), counted once: what `armorClassFor` answers.
+ * A party member's `sheet.ac` is the sheet's own number worked out with the combatant's conditions, so it already carries them; a
+ * printed AC (a monster's, an NPC's, the form a character is Wild Shaped into) takes them on top. Null when the printed AC has no number.
+ */
+export function attackedArmorClass(c: RunCombatant, sheet?: { ac: number; beastAc: string | null }): number | null {
+  if (c.type === "player" && sheet && sheet.beastAc === null) return sheet.ac;
+  const printed = parseArmorClass(effectiveArmorClass(c, sheet));
+  return printed === null ? null : printed + boonArmorClass(c.conditions);
 }
 
 /**

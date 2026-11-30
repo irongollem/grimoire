@@ -202,10 +202,14 @@ describe("pickTurn: rule target", () => {
     expect(pickTurn(o, lowest, ctxOf([OGRE, FRESCO, CHICORY], { fresco: null, chicory: 20 }))?.optionId).toBe("attack:actions:Greatclub:chicory");
   });
 
-  it("lowest_armor counts Shield of Faith: printed AC 14 + 2 = 16 loses to printed AC 15 (fails if the target's boon is not read)", () => {
+  // The AC `armorClassOf` answers carries the boon already (Shield of Faith: printed 14 + 2 = 16), so the order is read from it as it stands.
+  // Bug caught: the boon added again on top of an AC that carries it.
+  it("lowest_armor ranks by the AC it is given, a Shield of Faith in it already: 16 loses to 15, and is not read twice", () => {
     const shielded = who("fresco", { conditions: [{ name: "Shield of Faith", grants: { ac: 2 } }] });
     const lowest = prof({ tactics: { targets: "lowest_armor" } });
-    expect(pickTurn(opts("fresco", "chicory"), lowest, ctxOf([OGRE, shielded, CHICORY], { fresco: 14, chicory: 15 }))?.optionId).toBe("attack:actions:Greatclub:chicory");
+    expect(pickTurn(opts("fresco", "chicory"), lowest, ctxOf([OGRE, shielded, CHICORY], { fresco: 16, chicory: 15 }))?.optionId).toBe("attack:actions:Greatclub:chicory");
+    // Given 15 against 16: read again with the boon it would be 17 and lose to 16, so the lowest would be the wrong one.
+    expect(pickTurn(opts("fresco", "chicory"), lowest, ctxOf([OGRE, shielded, CHICORY], { fresco: 15, chicory: 16 }))?.optionId).toBe("attack:actions:Greatclub:fresco");
   });
 
   it("breaks a tie by the order of the fight: two equally near targets give the one listed first among combatants", () => {

@@ -11,7 +11,7 @@ const subject = (over: Partial<EngineSubject> = {}): EngineSubject => ({
   conditions: [],
   features: [],
   armor: "none",
-  shield: false,
+  shield: null,
   toggles: [],
   speeds: { walk: 30 },
   senses: {},
@@ -179,32 +179,87 @@ describe("composeAc", () => {
     expect(composeAc([barbarian, unarmored], s).value).toBe(10 + 2 + 3);
   });
 
-  // Bug: Unarmored Defense kept applying with a shield in hand, so a monk with a shield had the monk's AC plus the shield.
-  it("does not use a base that disallows a shield while one is carried, and falls back to 10 + Dex", () => {
-    const s = subject({ shield: true, abilityScores: { str: 10, dex: 14, con: 10, int: 10, wis: 18, cha: 10 } });
-    expect(composeAc([unarmored], s).value).toBe(12);
-    expect(composeAc([unarmored, barbarian], s).value).toBe(10 + 2 + 0);
-    expect(composeAc([barbarian], s).value).toBe(12);
+  const SHIELD = { label: "Shield", bonus: 2 };
+
+  // Bug: Unarmored Defense kept applying with a shield in hand on top of the shield's bonus, so a monk with a shield had the monk's AC plus the shield.
+  // The base that forbids a shield is compared WITHOUT it against the others with it (SRD: a Monk is no Monk without the shield put down), and the shield counts for nothing when it wins.
+  it("compares a base that disallows a shield without the shield, against the others with it", () => {
+    const strongMonk = subject({ shield: SHIELD, abilityScores: { str: 10, dex: 14, con: 10, int: 10, wis: 18, cha: 10 } });
+    const won = composeAc([unarmored], strongMonk);
+    expect(won.value).toBe(10 + 2 + 4); // 16 against 10 + 2 + 2 = 14 with the shield
+    expect(won.shieldIgnoredBy?.source.id).toBe("monk");
+    expect(won.parts.map((p) => p.label)).not.toContain("Shield");
+    const weakMonk = subject({ shield: SHIELD, abilityScores: { str: 10, dex: 14, con: 10, int: 10, wis: 10, cha: 10 } });
+    const lost = composeAc([unarmored], weakMonk);
+    expect(lost.value).toBe(10 + 2 + 2); // 12 without the shield loses to the plain base with it: 14
+    expect(lost.shieldIgnoredBy).toBeNull();
+    // Bug caught: the shield added to the base that forbids it while comparing, so 13 + 2 = 15 beat the plain 14 and the monk kept a shield.
+    expect(composeAc([unarmored], subject({ shield: SHIELD, abilityScores: { str: 10, dex: 14, con: 10, int: 10, wis: 12, cha: 10 } })).value).toBe(14);
+    expect(composeAc([unarmored, barbarian], strongMonk).value).toBe(16);
   });
 
-  it("adds the shield's bonus on a base that allows it, then applies the floors last", () => {
-    const shield = from("shield", { kind: "ac_bonus", add: [flat(2)] });
-    const s = subject({ shield: true });
-    expect(composeAc([barbarian, shield], s).value).toBe(10 + 2 + 2 + 2);
+  it("adds the shield on a base that allows it, then the bonuses, and applies the floors last", () => {
+    const bonus = from("ring", { kind: "ac_bonus", add: [flat(1)] });
+    const s = subject({ shield: SHIELD });
+    expect(composeAc([barbarian], s).value).toBe(10 + 2 + 2 + 2);
+    expect(composeAc([barbarian, bonus], s).value).toBe(10 + 2 + 2 + 2 + 1);
     // A floor lifts only a total below it; it does not add.
     expect(composeAc([from("floor", { kind: "ac_floor", value: 20 })], s).value).toBe(20);
-    expect(composeAc([from("floor", { kind: "ac_floor", value: 5 })], s).value).toBe(12);
+    expect(composeAc([from("floor", { kind: "ac_floor", value: 5 })], s).value).toBe(14);
   });
 
-  it("starts from the armor's own figure when it is the best base", () => {
-    expect(composeAc([], subject({ armorAc: 16 })).value).toBe(16);
-    expect(composeAc([], subject({ armorAc: 11 })).value).toBe(12);
+  // Bug caught: a breakdown whose lines did not add up to the total (a floor, a shield or a bonus left out of `parts`), so the sheet's tooltip contradicted the number.
+  it("names every line of the number, in order, and the lines sum to the total", () => {
+    const s = subject({ shield: SHIELD, abilityScores: { str: 10, dex: 14, con: 16, int: 10, wis: 10, cha: 10 } });
+    const bonus = from("ring", { kind: "ac_bonus", add: [flat(1)] });
+    const result = composeAc([barbarian, bonus, from("floor", { kind: "ac_floor", value: 25 })], s);
+    expect(result.parts).toEqual([
+      { label: "Unarmored Defense", value: 10 },
+      { label: "Dexterity", value: 2 },
+      { label: "Constitution", value: 3 },
+      { label: "Shield", value: 2 },
+      { label: "ring", value: 1 },
+      { label: "floor", value: 7 },
+    ]);
+    expect(result.parts.reduce((sum, p) => sum + p.value, 0)).toBe(result.value);
+    expect(result.value).toBe(25);
+  });
+
+  // Bug caught: worn armour read as a bare number, so heavy armour took the Dex modifier, a medium armour's cap was lost or a penalty was capped away.
+  it("worn armour sets the base: light takes all of Dex, medium a capped part, heavy none, and the plain base is not an option", () => {
+    const dex = (n: number) => ({ str: 10, dex: n, con: 10, int: 10, wis: 10, cha: 10 });
+    const worn = (base: number, dexCap: number | null | "none", dexScore: number) => composeAc([], subject({ abilityScores: dex(dexScore), armor: "light", wornArmor: { label: "Armor", base, dexCap } })).value;
+    expect(worn(16, "none", 8)).toBe(16);
+    expect(worn(11, null, 14)).toBe(13);
+    expect(worn(14, 2, 20)).toBe(16);
+    expect(worn(14, 2, 8)).toBe(13);
+    // Ring mail 14 with Dex 20 is 14, not the 15 the plain base would give: armour replaces it.
+    expect(worn(14, "none", 20)).toBe(14);
+  });
+
+  it("natural armour competes with worn armour and takes a shield", () => {
+    const natural = from("species", { kind: "ac_base", label: "Natural Armor", base: 15, add: [], allows_shield: true });
+    const armored = (base: number) => subject({ armor: "heavy", wornArmor: { label: "Chain Mail", base, dexCap: "none" }, shield: SHIELD });
+    expect(composeAc([natural], armored(14)).value).toBe(17);
+    expect(composeAc([natural], armored(16)).value).toBe(18);
   });
 
   it("only counts an effect whose `when` holds (a toggle that is off adds nothing)", () => {
     const bonus: PassiveEffect = { kind: "ac_bonus", add: [flat(5)], when: { toggle: "shielded" } };
     expect(resolveAc(subject({ features: features([bonus]) }), { ruleset: "2024" }).value).toBe(12);
     expect(resolveAc(subject({ features: features([bonus]), toggles: ["shielded"] }), { ruleset: "2024" }).value).toBe(17);
+  });
+
+  // Bug: Defense had no way to say "any armor at all", so it was a special case in the AC code that read a fighting style by name.
+  it("`when.armor: any` holds for any body armour and not for none", () => {
+    expect(holds({ armor: "any" }, subject())).toBe(false);
+    for (const armor of ["light", "medium", "heavy"] as const) expect(holds({ armor: "any" }, subject({ armor }))).toBe(true);
+  });
+
+  it("`when.shield` asks whether a shield is carried", () => {
+    expect(holds({ shield: true }, subject({ shield: { label: "Shield", bonus: 2 } }))).toBe(true);
+    expect(holds({ shield: false }, subject({ shield: { label: "Shield", bonus: 2 } }))).toBe(false);
+    expect(holds({ shield: false }, subject())).toBe(true);
   });
 
   // Bug: "not heavy" read as "none", so a mage in leather lost the effect.

@@ -4,7 +4,7 @@
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
       <MechField label="Armor">
         <AppSelect :model-value="when?.armor ?? ''" tone="card" size="body" weight="normal" block @update:model-value="emit('update:when', 'armor', blank($event))">
-          <option value="">Any</option>
+          <option value="">Doesn't matter</option>
           <option v-for="o in ARMOR_OPTIONS" :key="o.value" :value="o.value">{{ o.label }}</option>
         </AppSelect>
       </MechField>

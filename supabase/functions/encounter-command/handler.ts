@@ -33,7 +33,7 @@ import { endOfFightPatches } from "../../../src/rules/fight/fightEnd.ts";
 import { fightXp, type FightXpAward } from "../../../src/rules/fight/fightXp.ts";
 import { startedFromRound, type FightEffect, type FightState } from "../../../src/rules/fight/fightState.ts";
 import type { GearWrite, ThrownDrop } from "../../../src/rules/fight/pcAttacks/gear.ts";
-import { NO_CASTING, type PlayerSheets } from "../../../src/rules/fight/playerSheet.ts";
+import { NO_SHEETS, type PlayerSheets } from "../../../src/rules/fight/playerSheet.ts";
 import type { FightMap } from "../../../src/rules/fight/terrain/battleMap.ts";
 import type { JudgeRequest, JudgeResult } from "../_shared/typesafe.ts";
 import { FightCommandError } from "./commandError.ts";
@@ -563,7 +563,7 @@ async function attempt(
       // A replay of a paused turn plays from the sheets the first run read (`SheetSnapshot`); the first run keeps what it reads for a pause to save.
       if (played !== null && played.frozen !== null && played.frozen.players !== null) players = played.frozen.players;
       else {
-        players = memberIds.length > 0 ? await deps.loadPlayerSheets(memberIds) : { members: [], inventory: [], items: [], beasts: [], casting: NO_CASTING };
+        players = memberIds.length > 0 ? await deps.loadPlayerSheets(memberIds) : NO_SHEETS;
         // A copy: the turn spends from `players` in memory, and a pause must keep the sheets as they were read, or its replay would spend twice.
         if (played !== null) played.seen.players = structuredClone(players);
       }

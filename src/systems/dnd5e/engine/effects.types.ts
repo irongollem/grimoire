@@ -55,9 +55,13 @@ export type D20Roll =
   | { roll: "death_save" }
   | { roll: "concentration" };
 
+/** The body armour a `when` can ask about: a kind, "not_heavy" (none, light or medium), or "any" (some body armour is worn: Defense). */
+export const WHEN_ARMORS = ["none", "light", "medium", "heavy", "not_heavy", "any"] as const;
+export type WhenArmor = (typeof WHEN_ARMORS)[number];
+
 /** The conditions under which an effect holds. Every part given must hold. */
 export interface When {
-  armor?: "none" | "light" | "medium" | "heavy" | "not_heavy";
+  armor?: WhenArmor;
   /** Whether a shield is carried. */
   shield?: boolean;
   /** A toggle of the granting feature that is switched on. */
@@ -84,6 +88,9 @@ export type PromptTrigger = (typeof PROMPT_TRIGGERS)[number];
 /** What a feature, spell or item can switch on for its bearer. */
 export const UNLOCK_SYSTEMS = ["wild_shape", "sorcery", "infusions", "ki", "maneuvers", "favored_foe", "disguise"] as const;
 export type Unlock = (typeof UNLOCK_SYSTEMS)[number];
+/** What an `armor_restriction` can forbid the bearer to count: a kind of body armour, or a shield. */
+export const RESTRICTED_GEAR = ["light", "medium", "heavy", "shield"] as const;
+export type RestrictedGear = (typeof RESTRICTED_GEAR)[number];
 export const ROLL_KINDS = ["any", "attack", "check", "save", "initiative", "death_save", "concentration"] as const;
 
 /** Whose roll an effect is about: the bearer's own (`by`), or a roll made against the bearer (`against`). */
@@ -98,6 +105,11 @@ export type PassiveEffect = { when?: When; side?: Side } & (
   | { kind: "ac_base"; label: string; base: number; add: Amount[]; allows_shield: boolean }
   | { kind: "ac_bonus"; add: Amount[] }
   | { kind: "ac_floor"; value: number }
+  /**
+   * Gear of a forbidden kind does not count for the bearer (Shellfolk Carapace: no armour): a base from forbidden body armour is not
+   * a candidate, a forbidden shield adds nothing, and a creature whose body armour is forbidden counts as wearing none for every `when`.
+   */
+  | { kind: "armor_restriction"; forbids: RestrictedGear[] }
   /** `mode` is the movement it is about, or all of them. `value` is summed; `as_walk` takes none. */
   | { kind: "speed"; mode: Movement | "all"; op: SpeedOp; value: Amount[] }
   /** Counts as this many size categories larger for carrying (Powerful Build: 1). */
@@ -129,6 +141,7 @@ export const PASSIVE_EFFECT_KINDS = [
   "ac_base",
   "ac_bonus",
   "ac_floor",
+  "armor_restriction",
   "speed",
   "size",
   "sense",

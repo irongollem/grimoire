@@ -76,7 +76,7 @@ import ModalHeader from "@/components/common/overlays/ModalHeader.vue";
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
 import {
   approvalOptions,
-  contentKindLabel,
+  reviewKindLabel,
   reviewReasonText,
   useCharacterContentItem,
   type ApprovalScope,
@@ -117,7 +117,7 @@ const rows = computed<ContentRow[]>(() => (review && item.value ? contentRows(re
 const title = computed(() => (item.value && contentName(item.value)) ?? review?.label ?? "");
 
 const subtitle = computed(() =>
-  review ? `${contentKindLabel(review.kind)}. ${reviewReasonText(review)}` : undefined,
+  review ? `${reviewKindLabel(review)}. ${reviewReasonText(review)}` : undefined,
 );
 
 const options = computed(() => (review ? approvalOptions(review) : []));

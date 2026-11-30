@@ -42,7 +42,7 @@
 import { computed } from "vue";
 import { isInternalChoiceKey } from "@/lib/player/classChoices";
 import { useAllFeatures } from "@/composables/rules/useFeatures";
-import type { SaveKey } from "@/types/party.types";
+import { fightingStyleName } from "@/components/features/featurePicks";import type { SaveKey } from "@/types/party.types";
 
 const { classChoices, backgroundAsiBonuses, excludeKeys = [] } = defineProps<{
   classChoices: Record<string, unknown>;
@@ -62,9 +62,9 @@ const featureNameById = computed(() => {
   return map;
 });
 
-function displayValue(value: unknown): string {
+function displayValue(value: unknown, key: string): string {
   const raw = String(value);
-  return featureNameById.value.get(raw) ?? raw;
+  return key === "fighting_style" ? fightingStyleName(raw) : (featureNameById.value.get(raw) ?? raw);
 }
 
 // ── Class choices (read-only) ─────────────────────────────────────────────────
@@ -102,7 +102,7 @@ const choiceEntries = computed(() => {
     .map(([key, value]) => ({
       key,
       label: CHOICE_LABELS[key] ?? key.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase()),
-      values: (Array.isArray(value) ? (value as unknown[]) : [value]).map(displayValue),
+      values: (Array.isArray(value) ? (value as unknown[]) : [value]).map((v) => displayValue(v, key)),
     }));
 });
 </script>

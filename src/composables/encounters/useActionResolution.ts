@@ -3,7 +3,7 @@ import { useEncounterRunStore } from "@/stores/encounterRun";
 import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
 import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
-import { combatantDefenses, effectiveArmorClass, parseArmorClass } from "@/rules/fight/targeting";
+import { attackedArmorClass, combatantDefenses } from "@/rules/fight/targeting";
 import { useParty } from "@/composables/party/useParty";
 import { useArmorClass } from "@/composables/party/useArmorClass";
 import { useCampaignGrants } from "@/composables/features/useGrantedClassFeatures";
@@ -47,10 +47,14 @@ export function useActionResolution(options: { companions?: MaybeRefOrGetter<Com
   const { acFor } = useArmorClass();
   const grants = useCampaignGrants();
 
-  /** The AC to roll against, the same one the runner row shows (`effectiveArmorClass`). */
+  /**
+   * The AC to roll against: the live combatant's (`attackedArmorClass`). A party member's is its sheet's AC worked out with that
+   * combatant's own conditions, so a Shield of Faith or Mage Armor put on it in the fight is in it once; a printed AC takes the boons on top.
+   */
   function armorClassFor(c: RunCombatant): number | null {
-    const m = c.type === "player" ? partyList.value?.find((p) => p.id === c.party_member_id) : undefined;
-    return parseArmorClass(effectiveArmorClass(c, m ? { ac: acFor(m), beastAc: m.wildshape_state?.beast_ac ?? null } : undefined));
+    const now = live(c);
+    const m = now.type === "player" ? partyList.value?.find((p) => p.id === now.party_member_id) : undefined;
+    return attackedArmorClass(now, m ? { ac: acFor(m, now.conditions), beastAc: m.wildshape_state?.beast_ac ?? null } : undefined);
   }
 
   function lookup() {

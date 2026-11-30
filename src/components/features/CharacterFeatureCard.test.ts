@@ -110,3 +110,20 @@ describe("CharacterFeatureCard", () => {
     expect(unplaced.text()).not.toContain("Level");
   });
 });
+
+describe("CharacterFeatureCard effects", () => {
+  const shell: FeatureMechanics = { passive: [{ kind: "armor_restriction", forbids: ["heavy"] }] };
+
+  // Bug: a feature given to a character showing its name and nothing it does, so a bespoke armour rule could not be read off the sheet.
+  it("lists the effects of a feature given to the character", () => {
+    const w = mountCard({ feature: feature("Tortle Shell", shell, "words"), mechanics: shell, grant: { kind: "granted", atLevel: null }, scalingValue: null });
+    expect(w.text()).toContain("Can't use heavy armour");
+  });
+
+  it("lists the effects of a feature with no words of its own, and leaves one with words to its words", () => {
+    const bare = mountCard({ feature: feature("Shell", shell), mechanics: shell, grant: classGrant([1]), scalingValue: null });
+    expect(bare.text()).toContain("Can't use heavy armour");
+    const worded = mountCard({ feature: feature("Shell", shell, "words"), mechanics: shell, grant: classGrant([1]), scalingValue: null });
+    expect(worded.text()).not.toContain("Can't use heavy armour");
+  });
+});

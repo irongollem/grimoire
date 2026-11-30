@@ -1,6 +1,7 @@
 import { abilityMod } from "./abilityScore.ts";
 import type { JackOfAllTrades } from "./skillCheck.ts";
 import { d20Subject } from "./d20.ts";
+import { activeToggles } from "./features/characterFeatures.ts";
 import type { RollMode } from "../systems/dnd5e/dice/rollMode.ts";
 import type { AbilityKey, Sourced } from "../systems/dnd5e/engine/effects.types.ts";
 import type { EngineFeature } from "../systems/dnd5e/engine/subject.types.ts";
@@ -61,6 +62,8 @@ export type InitiativeCreature = InitiativeSource & {
   proficiencyBonus?: number;
   level?: number;
   abilityScores?: Record<AbilityKey, number>;
+  /** The toggles switched on (`activeToggles`): a feature's initiative bonus or advantage that asks for one applies. */
+  toggles?: readonly string[];
 };
 
 /**
@@ -80,7 +83,7 @@ export function initiativeRoll(c: InitiativeCreature, ruleset: RulesetKey, picks
   if (ruleset === "2024" && c.surprised === true) situation.push(situational("surprised", "Surprised", "disadvantage", { roll: "initiative" }));
   situation.push(...pickedModes({ dm: picks.dmMode, player: picks.playerMode }));
   const ctx = { ruleset, test: { roll: "initiative" }, situation } as const;
-  const answer = askD20(d20Subject({ conditions: c.conditions, features: c.features, proficiencyBonus: c.proficiencyBonus, level: c.level, abilityScores: c.abilityScores }), ctx);
+  const answer = askD20(d20Subject({ conditions: c.conditions, features: c.features, proficiencyBonus: c.proficiencyBonus, level: c.level, abilityScores: c.abilityScores, toggles: c.toggles }), ctx);
   const conditionBonus = c.features === undefined || c.features.length === 0 ? answer.bonus : askD20(d20Subject({ conditions: c.conditions }), ctx).bonus;
   return { ...answer, modifier: initiativeModifier(c) + conditionBonus };
 }
@@ -98,6 +101,11 @@ export function losesFirstTurnToSurprise(c: { surprised?: boolean }, ruleset: Ru
 /** The six ability scores a character has. */
 type CharacterScores = Pick<PartyMember, "str" | "dex" | "con" | "int" | "wis" | "cha">;
 
+/** The toggles a character has switched on; none for a source that holds no choices. */
+function togglesOf(member: Partial<Pick<PartyMember, "class_choices">>): string[] {
+  return member.class_choices === undefined ? [] : [...activeToggles(member.class_choices)];
+}
+
 /** The scores an effect's ability amount reads: the character's own, with a worn Wild Shape form's DEX in place of theirs (both editions). */
 function scoresWorn(member: CharacterScores, wildshape: Pick<WildshapeState, "beast_dex"> | null | undefined): CharacterScores {
   return { str: member.str, dex: wildshape ? wildshape.beast_dex : member.dex, con: member.con, int: member.int, wis: member.wis, cha: member.cha };
@@ -110,11 +118,11 @@ function scoresWorn(member: CharacterScores, wildshape: Pick<WildshapeState, "be
  * theirs). Baked into the combatant when it joins; `initiativeRoll` does not add it again.
  */
 export function characterInitiativeExtra(
-  member: Pick<PartyMember, "initiative_bonus" | "proficiency_bonus"> & CharacterScores,
+  member: Pick<PartyMember, "initiative_bonus" | "proficiency_bonus"> & CharacterScores & Partial<Pick<PartyMember, "class_choices">>,
   jack: JackOfAllTrades,
   wildshape?: Pick<WildshapeState, "beast_dex"> | null,
 ): number {
-  const features = askD20(d20Subject({ conditions: [], features: jack.features, proficiencyBonus: member.proficiency_bonus, abilityScores: scoresWorn(member, wildshape) }), { ruleset: jack.ruleset, test: { roll: "initiative" } });
+  const features = askD20(d20Subject({ conditions: [], features: jack.features, proficiencyBonus: member.proficiency_bonus, abilityScores: scoresWorn(member, wildshape), toggles: togglesOf(member) }), { ruleset: jack.ruleset, test: { roll: "initiative" } });
   return member.initiative_bonus + features.bonus;
 }
 
@@ -123,7 +131,7 @@ export function characterInitiativeExtra(
  * what they add to it, with no Wild Shape form and no passing condition.
  */
 export function ownInitiativeModifier(
-  member: Pick<PartyMember, "initiative_bonus" | "proficiency_bonus"> & CharacterScores,
+  member: Pick<PartyMember, "initiative_bonus" | "proficiency_bonus"> & CharacterScores & Partial<Pick<PartyMember, "class_choices">>,
   jack: JackOfAllTrades,
 ): number {
   return initiativeModifier({ dex_mod: abilityMod(member.dex), initiative_extra: characterInitiativeExtra(member, jack) });
@@ -135,7 +143,7 @@ export function ownInitiativeModifier(
  * builds for them carries the same fields (`buildRunCombatants`).
  */
 export function characterInitiativeSource(
-  member: Pick<PartyMember, "initiative_bonus" | "proficiency_bonus" | "wildshape_state" | "conditions"> & CharacterScores,
+  member: Pick<PartyMember, "initiative_bonus" | "proficiency_bonus" | "wildshape_state" | "conditions"> & CharacterScores & Partial<Pick<PartyMember, "class_choices">>,
   jack: JackOfAllTrades,
 ): InitiativeCreature & { conditions: readonly AppliedCondition[] } {
   return {
@@ -146,6 +154,7 @@ export function characterInitiativeSource(
     features: jack.features,
     proficiencyBonus: member.proficiency_bonus,
     abilityScores: scoresWorn(member, member.wildshape_state),
+    toggles: togglesOf(member),
   };
 }
 

@@ -51,6 +51,18 @@ describe("useSoloAttack roll to hit", () => {
     expect(b.attack.state.value.step).toBe("idle");
   });
 
+  it("rolls against a foe's armour class with its Shield of Faith on it, once", async () => {
+    // PHB "Shield of Faith": +2 to AC. Bug caught: a foe's boon ignored (a hit on 17 that should miss), or counted twice.
+    const hit = setup();
+    hit.orc()!.conditions = [{ name: "Shield of Faith", grants: { ac: 2 } }];
+    await hit.toHit([14]);
+    expect(hit.attack.state.value.step).toBe("damage");
+    const miss = setup();
+    miss.orc()!.conditions = [{ name: "Shield of Faith", grants: { ac: 2 } }];
+    await miss.toHit([13]);
+    expect(miss.attack.state.value.step).toBe("idle");
+  });
+
   it("hits on a natural 20 whatever the armour class and misses on a natural 1 whatever the bonus", async () => {
     // SRD 5.1 "Attack Rolls": a 20 always hits, a 1 always misses. Bug caught: the bonus rescuing a 1, or AC 30 stopping a 20.
     const a = setup();

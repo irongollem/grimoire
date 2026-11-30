@@ -1,5 +1,6 @@
 import type { PromptedRollArgs } from "@/composables/dice/usePromptedRoll";
 import { checkAnswer, jackOfAllTrades, type CheckAnswer } from "@/rules/skillCheck";
+import { activeToggles } from "@/rules/features/characterFeatures";
 import { attackRollMode } from "@/rules/combat/attackRoll";
 import { saveRollMode } from "@/rules/combat/savingThrow";
 import { characterInitiativeSource, initiativeRoll } from "@/rules/initiative";
@@ -81,6 +82,7 @@ export function characterRolls(src: CharacterRollsSource): CharacterRolls {
       features: src.features(),
       level: src.level(),
       proficiencyBonus: member ? member.proficiency_bonus : 0,
+      toggles: member ? [...activeToggles(member.class_choices)] : [],
       abilityScores: src.scores(),
     };
   }

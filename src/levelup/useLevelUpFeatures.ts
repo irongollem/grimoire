@@ -11,6 +11,7 @@ import {
   featureIdsNeeded,
   grantedFeatures,
   resourcePools,
+  storedPicks,
   swapsOf,
   type GrantedFeature,
   type StoredClassResources,
@@ -18,7 +19,6 @@ import {
 import {
   applyAbilityScoreIncreases,
   choicesDue,
-  storedPicks,
   swapsOffered,
   type DueChoice,
   type OptionContext,

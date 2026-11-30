@@ -1,4 +1,5 @@
 import { computed, toValue, type MaybeRefOrGetter } from "vue";
+import { createSharedComposable } from "@vueuse/core";
 import { useAllCampaignCharacterClasses, useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { useParty } from "@/composables/party/useParty";
 import { useClassDefinitionsByIds } from "@/composables/rules/useClassDefinitionsByIds";
@@ -68,8 +69,7 @@ export function useMemberGrants(member: MaybeRefOrGetter<MemberChoices | null | 
   return { classRows, granted, settled };
 }
 
-/** Every party member's granted features in the active campaign, for a roster that reads them in one pass. */
-export function useCampaignGrants() {
+function useCampaignGrantsImpl() {
   const classesQuery = useAllCampaignCharacterClasses();
   const partyQuery = useParty();
   const defs = useClassDefinitionsByIds(() => classesQuery.data.value);
@@ -146,3 +146,10 @@ export function useCampaignGrants() {
 
   return { grantedFor, ready, settled };
 }
+
+/**
+ * Every party member's granted features in the active campaign, for a roster that reads them in one pass. Shared across every
+ * caller (Jack of All Trades, armour class, the runner), so a page asks the class rows, definitions, species, backgrounds and
+ * feature rows once and no caller adds a request of its own to a screen that already shows one of them.
+ */
+export const useCampaignGrants = createSharedComposable(useCampaignGrantsImpl);

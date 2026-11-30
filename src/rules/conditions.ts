@@ -3,8 +3,23 @@ import { SRD_CONDITIONS_2024 } from "../data/srdConditions2024.ts";
 import { CONDITION_PATCHES } from "../data/conditionPatches.ts";
 import type { AppliedCondition, Condition } from "../types/condition.types.ts";
 import type { RulesetKey } from "../types/ruleset.types.ts";
+import { SPELL_EFFECT_CONDITIONS, type SpellEffectCondition } from "../systems/dnd5e/engine/conditionEffects.ts";
 
 export type { Condition };
+
+/**
+ * Spell effects the table knows by name and works out itself (Mage Armor: base AC 13 + Dex), put on a creature as a
+ * condition record of that name. Not SRD conditions: they are offered beside the list above, never in it.
+ */
+export { SPELL_EFFECT_CONDITIONS };
+
+/** What the chip of a spell-effect condition says, in the words of the spell. */
+const SPELL_EFFECT_DESCRIPTIONS: Readonly<Record<SpellEffectCondition, string>> = {
+  "Mage Armor":
+    "A protective magical force surrounds the creature. Its base Armor Class is 13 plus its Dexterity modifier while it is not wearing armor, and it may still carry a shield. The spell ends if the creature dons armor.",
+};
+
+const isSpellEffect = (name: string): name is SpellEffectCondition => SPELL_EFFECT_CONDITIONS.some((n) => n === name);
 
 /**
  * Pickable conditions surfaced in the "+ Condition" dropdown. The canonical 15
@@ -201,6 +216,7 @@ export function getConditionDescription(
   ruleset: RulesetKey,
   level?: number,
 ): string {
+  if (isSpellEffect(name)) return SPELL_EFFECT_DESCRIPTIONS[name];
   const cond = getCondition(name, ruleset);
   if (!cond) return name;
   if (cond.name === EXHAUSTION && level !== undefined) {

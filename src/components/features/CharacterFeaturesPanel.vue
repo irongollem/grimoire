@@ -42,6 +42,18 @@
         @navigate-spells="emit('navigate-spells')"
       />
       <CharacterFeatureGroup
+        v-if="extras.length > 0"
+        title="Extra features"
+        :features="extras"
+        :pools="pools"
+        :remaining="remaining"
+        :class-choices="classChoices"
+        :names="names"
+        :readonly="readonly"
+        @spend="(key: string, amount: number) => emit('spend', key, amount)"
+        @restore="(key: string, amount: number) => emit('restore', key, amount)"
+      />
+      <CharacterFeatureGroup
         v-if="feats.length > 0"
         title="Feats"
         :features="feats"
@@ -115,6 +127,8 @@ const classGroups = computed<ClassGroup[]>(() => {
 });
 
 const feats = computed(() => granted.filter((g) => g.grant.kind === "feat"));
+/** What was given to this one character outside its classes (`class_choices.granted_features`), under its own heading. */
+const extras = computed(() => granted.filter((g) => g.grant.kind === "granted"));
 
 // A pick can name a feature by id (a feat taken at an Ability Score Improvement);
 // the granted ones are already loaded, the rest are fetched by id.

@@ -13,7 +13,7 @@ export function testRolls(
   member: Partial<PartyMember> | null,
   opts: { features?: readonly EngineFeature[]; ruleset?: RulesetKey; level?: number; settled?: () => Promise<void> } = {},
 ): CharacterRolls {
-  const full = member === null ? null : ({ ...FLAT, proficiency_bonus: 2, conditions: [], skill_proficiencies: {}, ...member } as PartyMember);
+  const full = member === null ? null : ({ ...FLAT, proficiency_bonus: 2, conditions: [], class_choices: {}, skill_proficiencies: {}, ...member } as PartyMember);
   return characterRolls({
     member: () => full,
     features: () => opts.features ?? [],

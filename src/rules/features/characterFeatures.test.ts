@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ClassFeature } from "@/types/feature.types";
 import type { FeatureEffect, FeatureMechanics } from "./mechanics.types";
+import { DEFENSE_EFFECT } from "./catalogue/passives";
 import {
   poolLabel,
   actionsByActivation,
@@ -8,6 +9,7 @@ import {
   classResourcesChanged,
   classResourcesFor,
   damageRidersFor,
+  featIdsOf,
   featureIdsNeeded,
   grantedFeatures,
   resourcePools,
@@ -262,6 +264,13 @@ describe("actionsByActivation", () => {
     damage_type: "thunder",
   };
 
+  // Bug caught: a switch that names no action listed nowhere, so its effects could never be turned on.
+  it("lists a feature with a switch but no activation under special", () => {
+    const shell = feature("shell", "Shell Up", { toggle: { key: "shell_up", label: "Shell Up", ends_on: "short_rest" } });
+    const g = grantedFeatures({ ...base, classes: [klass({ classMap: { "1": ["shell"] } })], featuresById: byId(shell) });
+    expect(actionsByActivation(g, 5).special).toMatchObject([{ name: "Shell Up", toggleKey: "shell_up" }]);
+  });
+
   it("lists a feature with an effect but no activation under special, carrying its effect and granting class", () => {
     const psychic = feature("psychic", "Psychic Blades", { effect: thunder });
     const g = grantedFeatures({ ...base, classes: [klass({ className: "Bard", levels: 12, classMap: { "1": ["psychic"] } })], featuresById: byId(psychic) });
@@ -333,5 +342,42 @@ describe("riders and toggles", () => {
 describe("poolLabel", () => {
   it("names a pool the character lacks in capitalised words, never the raw key (it printed 'channel divinity not available')", () => {
     expect(poolLabel([], "channel_divinity")).toBe("Channel Divinity");
+  });
+});
+
+describe("fighting styles and given features", () => {
+  const fighter: GrantedClassInput = { className: "Fighter", subclassName: null, levels: 3, classMap: null, subclassMap: null };
+  const grant = (classChoices: Record<string, unknown>, classes = [fighter], extra: ClassFeature[] = []) =>
+    grantedFeatures({ classes, featuresById: new Map(extra.map((f) => [f.id, f])), classChoices, levelChoices: {}, characterLevel: 3 });
+
+  // Bug caught: a chosen style reaching no resolver (Defense was found by name in the AC code), so Archery and Defense did nothing for the sheet or the fight.
+  it("a chosen fighting style is a feature granted by the class that offers it, carrying the style's effects", () => {
+    const got = grant({ fighting_style: ["defense", "archery"] });
+    expect(got.map((g) => [g.feature.id, g.feature.name])).toEqual([["option:fighting_style:defense", "Defense"], ["option:fighting_style:archery", "Archery"]]);
+    expect(got[0]!.grant).toMatchObject({ kind: "class", className: "Fighter", classLevel: 3 });
+    expect(got[0]!.mechanics.passive).toEqual([DEFENSE_EFFECT]);
+    expect(got[1]!.mechanics.passive).toEqual([{ kind: "d20_bonus", test: { roll: "attack", delivery: "ranged", with: "weapon" }, add: [{ kind: "flat", value: 2 }] }]);
+  });
+
+  // Bug caught: a style the character's classes do not offer (Archery on a Paladin) granted anyway, or a display name or the old single string still read.
+  it("grants nothing for a style no class of theirs offers, a name that is not a key, or the old single string", () => {
+    expect(grant({ fighting_style: ["archery"] }, [{ ...fighter, className: "Paladin" }])).toEqual([]);
+    expect(grant({ fighting_style: ["Defense"] })).toEqual([]);
+    expect(grant({ fighting_style: "defense" })).toEqual([]);
+  });
+
+  it("a style two of the character's classes offer is granted once", () => {
+    expect(grant({ fighting_style: ["defense", "defense"] }, [fighter, { ...fighter, className: "Paladin" }])).toHaveLength(1);
+  });
+
+  const bespoke = feature("bespoke", "Bespoke", { passive: [{ kind: "ac_bonus", add: [{ kind: "flat", value: 1 }] }] });
+
+  // Bug caught: a feature given to one character counted as a feat (listed in feats, taking a level), or not read at all.
+  it("`granted_features` are read as granted, not as feats, and their rows are fetched", () => {
+    const got = grant({ granted_features: ["bespoke", "bespoke", "missing"] }, [], [bespoke]);
+    expect(got).toHaveLength(1);
+    expect(got[0]!.grant).toEqual({ kind: "granted", atLevel: null });
+    expect(featureIdsNeeded([], { granted_features: ["bespoke"], feats: ["asi"] })).toEqual(["asi", "bespoke"]);
+    expect(featIdsOf({ granted_features: ["bespoke"] })).toEqual([]);
   });
 });

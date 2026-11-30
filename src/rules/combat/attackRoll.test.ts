@@ -3,7 +3,7 @@ import type { AppliedCondition } from "../../types/condition.types.ts";
 import type { RollMode } from "../../systems/dnd5e/dice/rollMode.ts";
 import type { PassiveEffect } from "../../systems/dnd5e/engine/effects.types.ts";
 import { reasonLabels } from "../../systems/dnd5e/engine/reasons.ts";
-import { attackRollMode as attackAnswer, attackWith, autoCritOnHit, resolveAttack } from "./attackRoll.ts";
+import { attackRollMode as attackAnswer, attackWith, autoCritOnHit, entryWith, resolveAttack } from "./attackRoll.ts";
 
 const base = { attackerConditions: [] as AppliedCondition[], targetConditions: [] as AppliedCondition[], delivery: "melee" as const, withinFiveFeet: true, ruleset: "2014" as const };
 
@@ -202,5 +202,16 @@ describe("attackWith", () => {
   it("is left unstated when the prose does not say (a 2024 block's roll, or no prose), never guessed", () => {
     expect(attackWith({ description: "Melee Attack Roll: +5, reach 5 ft." })).toBeUndefined();
     expect(attackWith({ description: "" })).toBeUndefined();
+  });
+});
+
+describe("entryWith", () => {
+  // Bug caught: the prose line read before the structure (or the structure ignored), so a character's weapon or a cast spell was left unstated.
+  it("reads the structure first, then the printed attack line, else says nothing", () => {
+    const structured = (made?: "weapon" | "spell" | "unarmed") => ({ attack: { delivery: "melee" as const, bonus: 1, hit: [], ...(made === undefined ? {} : { with: made }) } });
+    expect(entryWith({ description: "", structured: structured("unarmed") })).toBe("unarmed");
+    expect(entryWith({ description: "Melee Weapon Attack: +4", structured: structured("spell") })).toBe("spell");
+    expect(entryWith({ description: "Melee Weapon Attack: +4", structured: structured() })).toBe("weapon");
+    expect(entryWith({ description: "", structured: structured() })).toBeUndefined();
   });
 });

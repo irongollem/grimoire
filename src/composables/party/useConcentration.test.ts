@@ -37,7 +37,7 @@ import { useConcentration } from "./useConcentration";
 
 const caster = (conditions: unknown[] = []) =>
   ({
-    id: "pm", name: "Wren", str: 10, dex: 10, con: 14, int: 10, wis: 10, cha: 10, proficiency_bonus: 3,
+    id: "pm", name: "Wren", class_choices: {}, str: 10, dex: 10, con: 14, int: 10, wis: 10, cha: 10, proficiency_bonus: 3,
     saving_throw_proficiencies: ["con"], conditions, concentration: { spellName: "Bless" },
   }) as unknown as PartyMember;
 

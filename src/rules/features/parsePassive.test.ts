@@ -7,6 +7,7 @@ const SAMPLES: Record<(typeof PASSIVE_EFFECT_KINDS)[number], PassiveEffect> = {
   d20_mode: { kind: "d20_mode", mode: "advantage", test: { roll: "save", abilities: ["wis"], against: ["frightened"] }, when: { toggle: "raging" } },
   d20_bonus: { kind: "d20_bonus", test: { roll: "check", unproficient_only: true, skills: ["stealth"] }, add: [{ kind: "proficiency", multiplier: 0.5 }, { kind: "flat", value: 1 }], dice: "1d4", side: "by" },
   d20_floor: { kind: "d20_floor", test: { roll: "check", skills: ["stealth"] }, min_die: 10 },
+  armor_restriction: { kind: "armor_restriction", forbids: ["light", "medium", "heavy"] },
   ac_base: { kind: "ac_base", label: "Unarmored Defense", base: 10, add: [{ kind: "ability", ability: "dex" }, { kind: "ability", ability: "con" }], allows_shield: true, when: { armor: "none" } },
   ac_bonus: { kind: "ac_bonus", add: [{ kind: "flat", value: 1 }] },
   ac_floor: { kind: "ac_floor", value: 13 },
@@ -62,6 +63,14 @@ describe("mechanics.passive", () => {
     expect(parseMechanics({ passive: "advantage" }).errors).toEqual(["passive: expected a list"]);
   });
 
+  // Bug caught: "any" (some body armour is worn: Defense) refused as an unknown armour, so the effect was dropped on load and Defense gave nothing.
+  it("accepts `when.armor: any`", () => {
+    const effect = { kind: "ac_bonus", add: [{ kind: "flat", value: 1 }], when: { armor: "any" } };
+    const parsed = parseMechanics({ passive: [effect] });
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.mechanics.passive).toEqual([effect]);
+  });
+
   // Bug: an effect with a missing or wrong field was accepted, then crashed or no-oped in a resolver.
   it.each([
     [{ kind: "speed", mode: "walk", op: "add", value: [] }, "value"],
@@ -75,6 +84,8 @@ describe("mechanics.passive", () => {
     [{ kind: "ac_bonus", add: [{ kind: "flat", value: 1 }], when: { armor: "plate" } }, "armor"],
     [{ kind: "ac_bonus", add: [{ kind: "flat", value: 1 }], side: "sideways" }, "side"],
     [{ kind: "ac_base", label: "x", base: 10, add: [] }, "allows_shield"],
+    [{ kind: "armor_restriction", forbids: ["plate"] }, "forbids"],
+    [{ kind: "armor_restriction", forbids: [] }, "forbids"],
     [{ kind: "unlocks", system: "flight" }, "system"],
     [{ kind: "attacks_per_action", count: 2 }, "count"],
     [{ kind: "d20_bonus", test: { roll: "check", skills: ["luck"] }, add: [{ kind: "flat", value: 1 }] }, "skills"],

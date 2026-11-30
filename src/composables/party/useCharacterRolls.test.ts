@@ -24,7 +24,7 @@ const h = vi.hoisted(() => ({
   extra: [] as unknown[],
 }));
 
-vi.mock("@/composables/party/useArmorClass", () => ({ useArmorClass: () => ({ wornGearFor: () => h.gear }) }));
+vi.mock("@/composables/party/useWornGear", () => ({ useWornGear: () => ({ wornGearFor: () => h.gear }) }));
 
 vi.mock("@/composables/dice/usePromptedRoll", () => ({ usePromptedRoll: () => ({ promptRoll: h.promptRoll }) }));
 vi.mock("@/composables/party/useParty", () => ({ useUpdatePartyMember: () => ({ mutateAsync: h.updateMember }) }));
@@ -52,7 +52,7 @@ vi.mock("@/composables/encounters/useEncounterLive", async () => {
 vi.mock("vue", async (orig) => ({ ...(await orig<typeof import("vue")>()), onBeforeUnmount: () => {} }));
 
 // DEX 14 (+2) and Alert-style initiative_bonus 5: an initiative of +7.
-const member = { id: "pm-1", dex: 14, initiative_bonus: 5, conditions: [] } as unknown as PartyMember;
+const member = { id: "pm-1", class_choices: {}, dex: 14, initiative_bonus: 5, conditions: [] } as unknown as PartyMember;
 
 function encounterWith(combatants: Partial<RunCombatant>[]) {
   liveState.value = { combatants_live: combatants, current_round: 1 } as unknown as EncounterState;
@@ -194,7 +194,7 @@ describe("rollInitiative", () => {
 // DMG 2014 ch. 7 "Ring of Protection": +1 to AC and saving throws while worn and attuned. The sheet must show the
 // number a fight rolls a save with (`playerSaveBonus` on the server uses the same `savingThrowItemBonus`).
 describe("useCharacterRolls saving throws and worn items", () => {
-  const wis12 = { id: "pm-2", str: 10, dex: 10, con: 10, int: 10, wis: 12, cha: 10, proficiency_bonus: 2, saving_throw_proficiencies: ["wis"], conditions: [] } as unknown as PartyMember;
+  const wis12 = { id: "pm-2", str: 10, dex: 10, con: 10, int: 10, wis: 12, cha: 10, proficiency_bonus: 2, saving_throw_proficiencies: ["wis"], conditions: [], class_choices: {} } as unknown as PartyMember;
   const ring = (attuned: boolean) => ({ slot: "ring", attuned, item: { name: "Ring of Protection", conceptual_key: "ring_of_protection" } });
 
   beforeEach(() => {

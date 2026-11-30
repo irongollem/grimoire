@@ -6,7 +6,7 @@ import type { PcAttackRow } from "@/types/pcAttack.types";
 import { rollDie, type DieSize } from "@/lib/dice/dice";
 import { NORMAL_ROLL, rollWithRules } from "@/lib/dice/diceRules";
 import { dnd5eDiceRules } from "@/systems/dnd5e/dice/rules";
-import { combatantDefenses, effectiveArmorClass, parseArmorClass, withinFiveFeet } from "@/rules/fight/targeting";
+import { attackedArmorClass, combatantDefenses, withinFiveFeet } from "@/rules/fight/targeting";
 import { attackLines, damageLine, type DamageMath } from "@/aiTable/lib/fight/pcAttack";
 import { attackEntryOf, d20FromFaces, damageDicePlan, damageFromFaces, facesFit } from "@/rules/fight/pcAttacks/entry";
 import type { BoardLine } from "@/aiTable/lib/fight/boardLines";
@@ -75,7 +75,8 @@ export function useSoloAttack(options: SoloAttackOptions) {
 
   /** The AC to roll against; a creature with none to read cannot be attacked this way, and the player is never asked for a roll first. */
   function armorClassFor(c: RunCombatant): number | null {
-    const ac = parseArmorClass(effectiveArmorClass(c));
+    // The live copy, boons included once (Shield of Faith on a foe): what the server's attack is rolled against as well.
+    const ac = attackedArmorClass(store.combatants.find((x) => x.instance_id === c.instance_id) ?? c);
     if (ac === null) throw new ActionRefused(`${c.name} has no armour class to roll against`);
     return ac;
   }

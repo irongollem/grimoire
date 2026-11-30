@@ -156,3 +156,10 @@ describe("the summary", () => {
     );
   });
 });
+
+describe("armor_restriction", () => {
+  // Bug: the restriction read as a blank bullet in the summary, so a feature's gear rule was invisible on its sheet.
+  it("reads as the gear it forbids", () => {
+    expect(describePassive({ kind: "armor_restriction", forbids: ["light", "shield"] })).toBe("Can't use light armour, shields");
+  });
+});

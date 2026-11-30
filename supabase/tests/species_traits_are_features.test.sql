@@ -81,8 +81,8 @@ select is(
 );
 select is(
   (select (pg_temp.library_trait('Lizardfolk', '2014', 'Scaled Hide')).mechanics -> 'passive' -> 0),
-  '{"kind":"ac_base","label":"Natural Armor","base":13,"add":[{"kind":"ability","ability":"dex"}],"allows_shield":true}'::jsonb,
-  'natural armour is an ac_base effect on the trait that states it, with the ability its words add'
+  '{"kind":"ac_base","label":"Scaled Hide","base":13,"add":[{"kind":"ability","ability":"dex"}],"allows_shield":true,"when":{"armor":"none"}}'::jsonb,
+  'natural armour is an ac_base effect on the trait that states it, with the ability its words add and only while no armour is worn (#911 wave 5a)'
 );
 select is(
   (select (pg_temp.library_trait('Shellfolk', '2014', 'Carapace')).mechanics -> 'passive' -> 0 -> 'add'), '[]'::jsonb,
@@ -111,6 +111,10 @@ select is(
   (select count(*)::int from public.class_features cf
     where cf.kind = 'species_trait' and cf.user_id is null and cf.mechanics <> '{}'::jsonb
       and not (cf.mechanics -> 'passive' @> '[{"kind":"size"}]' or cf.mechanics -> 'passive' @> '[{"kind":"ac_base"}]'
+               -- A switched-on trait (Draw In, #911 wave 5a): its effects hold only while its own toggle is on.
+               or (cf.mechanics ? 'toggle' and not exists (
+                     select 1 from jsonb_array_elements(cf.mechanics -> 'passive') as e(effect)
+                      where e.effect #>> '{when,toggle}' is distinct from cf.mechanics #>> '{toggle,key}'))
                or (cf.mechanics -> 'passive' @> '[{"kind":"sense"}]' and cf.description ~* '(darkvision|blindsight|tremorsense|truesight)'))),
   0, 'no library trait gained an effect its own words do not state'
 );

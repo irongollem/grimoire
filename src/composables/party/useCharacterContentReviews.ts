@@ -32,8 +32,11 @@ export type ContentKind = "species" | "background" | "class" | "subclass" | "spe
  *   never named or shown, and has to be changed.
  * - `missing`: it points at something that no longer exists. It cannot be
  *   approved, only removed from the character.
+ * - `granted`: an official feature that is not a feat, put on this one
+ *   character (`class_choices.granted_features`). Whatever the book, it waits
+ *   for the DM, per character: there is no table-wide approval of it.
  */
-export type ContentReviewReason = "source" | "blocked" | "homebrew" | "foreign" | "missing";
+export type ContentReviewReason = "source" | "blocked" | "homebrew" | "foreign" | "missing" | "granted";
 
 export interface CharacterContentReview {
   id: string;
@@ -73,6 +76,11 @@ export function contentKindLabel(kind: ContentKind): string {
   return KIND_LABELS[kind];
 }
 
+/** What a flag is called on screen: a feature given to a character is held as a feat row's kind but is not one. */
+export function reviewKindLabel(review: Pick<CharacterContentReview, "kind" | "reason">): string {
+  return review.reason === "granted" ? "Feature" : contentKindLabel(review.kind);
+}
+
 /** The flags that still bench the character. */
 export function pendingReviews(reviews: readonly CharacterContentReview[] | undefined): CharacterContentReview[] {
   return (reviews ?? []).filter((review) => review.status === "pending");
@@ -99,6 +107,8 @@ export function reviewReasonText(review: CharacterContentReview): string {
       return "Made at another table. It cannot be approved here and has to be changed.";
     case "missing":
       return "It no longer exists, so it has to be removed from the character.";
+    case "granted":
+      return "Given to this character. Allow it here?";
   }
 }
 
@@ -144,6 +154,10 @@ export function approvalOptions(review: CharacterContentReview): ApprovalOption[
           label: "Approve",
           effect: "A copy is added to your table's content, which you can edit. The player's original is not changed.",
         },
+      ];
+    case "granted":
+      return [
+        { scope: "character", label: "Allow for this character", effect: "Only this character has it. Another character it is given to is asked about separately." },
       ];
     case "foreign":
     case "missing":

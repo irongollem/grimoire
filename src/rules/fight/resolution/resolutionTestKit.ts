@@ -8,7 +8,7 @@ import type { RunCombatant } from "@/types/encounter.types";
 import { emptyDefenses, type Defenses, type StatBlockEntry } from "@/types/statBlock.types";
 import type { D20Extras } from "@/rules/d20";
 import type { DiceAsk, DiceSource, ResolutionContext } from "./context";
-import { effectiveArmorClass, parseArmorClass } from "../targeting";
+import { attackedArmorClass } from "../targeting";
 import { applyFightCommand } from "../fightCommands";
 import { combatant, deps, fight } from "../fightTestKit";
 import type { Cover } from "../terrain/sight";
@@ -55,7 +55,7 @@ export function table(combatants: RunCombatant[], setup: Setup) {
   const ctx: ResolutionContext = {
     ruleset,
     dice: setup.dice,
-    armorClassFor: (c) => parseArmorClass(effectiveArmorClass(c)),
+    armorClassFor: (c) => attackedArmorClass(c),
     defensesFor: (c) => setup.defenses?.[c.instance_id] ?? emptyDefenses(),
     saveBonusFor: (c) => setup.bonus?.[c.instance_id] ?? null,
     creatureFor: setup.creature ? (c) => setup.creature?.[c.instance_id] ?? {} : undefined,

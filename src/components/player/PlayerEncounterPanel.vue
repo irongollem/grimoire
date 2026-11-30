@@ -404,8 +404,8 @@ async function rollMyInitiative() {
     // `modifier` is the whole number the engine adds (what a feature adds flat is already in the combatant's `initiative_extra`),
     // so `args` takes the answer's bonus off again before adding it back.
     const result = await withRolls(character, (rolls) => {
-      const { features, level, proficiencyBonus, abilityScores } = rolls.creature();
-      const answer = initiativeRoll({ ...member, features, level, proficiencyBonus, abilityScores }, ruleset.value);
+      const { features, level, proficiencyBonus, abilityScores, toggles } = rolls.creature();
+      const answer = initiativeRoll({ ...member, features, level, proficiencyBonus, abilityScores, toggles }, ruleset.value);
       return promptRoll({ counts: { 20: 1 }, label: "Initiative", ...rolls.args(answer, answer.modifier - answer.bonus) });
     });
     if (!result) return; // physical-dice prompt cancelled

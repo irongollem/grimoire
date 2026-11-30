@@ -67,6 +67,25 @@ describe("MechanicsEditor passive effects", () => {
     expect(w.emitted("update:mechanics")?.at(-1)).toEqual([{ passive: [{ kind: "d20_mode", test: { roll: "any" }, mode: "advantage", when: { armor: "not_heavy" } }] }]);
   });
 
+  // Bug: "any armour" (a worn armour of any kind) missing from the editor, so a feature that waits on it could not be authored.
+  it("offers Any armour as a thing an effect waits on", async () => {
+    const w = mount(MechanicsEditor, { props: { mechanics: { passive: [newPassive("ac_bonus")] } } });
+    const armor = w.findAll("select").find((s) => s.text().includes("Any armour"));
+    await armor?.setValue("any");
+    expect(w.emitted("update:mechanics")?.at(-1)).toEqual([{ passive: [{ kind: "ac_bonus", add: [{ kind: "flat", value: 1 }], when: { armor: "any" } }] }]);
+  });
+
+  // Bug: a restriction that could be added but not edited (ticks that did nothing), or one ticked down to nothing saved as an empty list.
+  it("ticks the gear a restriction forbids, in the book's order, and drops the key when none is ticked", async () => {
+    const w = mount(MechanicsEditor, { props: { mechanics: { passive: [newPassive("armor_restriction")] } } });
+    const tick = (label: string) => w.findAll('input[type="checkbox"]').find((c) => c.element.closest("label")?.textContent?.includes(label));
+    await tick("Light armour")?.setValue(true);
+    expect(w.emitted("update:mechanics")?.at(-1)).toEqual([{ passive: [{ kind: "armor_restriction", forbids: ["light", "heavy"] }] }]);
+    await w.setProps({ mechanics: { passive: [{ kind: "armor_restriction", forbids: ["light"] }] } });
+    await tick("Light armour")?.setValue(false);
+    expect(w.emitted("update:mechanics")?.at(-1)).toEqual([{ passive: [{ kind: "armor_restriction" }] }]);
+  });
+
   it("adds an effect to a prompted save's failure list", async () => {
     const w = mount(MechanicsEditor, { props: { mechanics: { passive: [newPassive("prompt_save")] } } });
     const add = w.findAll("button").filter((b) => b.text().includes("Add an effect")).at(-1);

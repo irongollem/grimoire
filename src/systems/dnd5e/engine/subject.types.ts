@@ -15,6 +15,8 @@ export interface EngineCondition {
   name: string;
   /** Exhaustion only. */
   level?: number;
+  /** What a spell's boon adds to the bearer's AC (Shield of Faith: `{ ac: 2 }`), as `AppliedCondition.grants` stores it. */
+  grants?: { ac?: number };
 }
 
 /** The part of a granted feature (`GrantedFeature` in rules/features/characterFeatures.ts) the engine reads. */
@@ -23,6 +25,20 @@ export interface EngineFeature {
   /** The character's level in the class that grants it (`grant.classLevel`), for `level` and `by_level` amounts. */
   classLevel?: number;
   mechanics: { passive?: readonly PassiveEffect[] };
+}
+
+/** Body armour as AC reads it: the label for the breakdown, the base, and how much of the Dex modifier it lets through. */
+export interface WornArmor {
+  label: string;
+  base: number;
+  /** null: the whole modifier (light armour); a number: no more than that (medium: 2); "none": Dex does not apply (heavy). */
+  dexCap: number | null | "none";
+}
+
+/** A shield as AC reads it. */
+export interface WornShield {
+  label: string;
+  bonus: number;
 }
 
 export interface EngineSubject {
@@ -34,10 +50,12 @@ export interface EngineSubject {
   features: readonly EngineFeature[];
   /** Effects from sources this wave cannot see yet (items, custom rules, encounter events): collected as they are. */
   extra?: readonly Sourced[];
+  /** The kind of body armour worn, which a `when.armor` asks about. */
   armor: ArmorWorn;
-  shield: boolean;
-  /** An AC from the armor worn, or a natural one: a candidate base, like an `ac_base` effect that allows a shield. */
-  armorAc?: number;
+  /** The body armour itself, for the AC it sets: null or absent when none is worn (the plain 10 + Dex base then applies). */
+  wornArmor?: WornArmor | null;
+  /** The shield carried, or null: its bonus joins any base that allows a shield, and `when.shield` asks whether it is there. */
+  shield: WornShield | null;
   /** The current value of each custom rule tracker, by the rule's id (a `tracker` amount reads its source's). */
   trackers?: Readonly<Record<string, number>>;
   /** Keys of the toggles that are switched on. */

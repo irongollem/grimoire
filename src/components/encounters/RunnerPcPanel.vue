@@ -7,7 +7,7 @@
     </p>
     <div class="detail-divider" />
     <div class="detail-stats">
-      <div class="detail-stat"><span>AC</span><strong>{{ acFor(member) }}</strong></div>
+      <div class="detail-stat"><span>AC</span><strong>{{ acFor(member, combatant.conditions) }}</strong></div>
       <div class="detail-stat">
         <span>HP</span>
         <strong>

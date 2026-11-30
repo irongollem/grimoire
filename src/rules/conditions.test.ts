@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
+  CONDITIONS,
+  SPELL_EFFECT_CONDITIONS,
   getCondition,
   getConditionDescription,
   getConditionShort,
@@ -132,5 +134,17 @@ describe("condition record helpers", () => {
       { name: "Prone" },
       { name: "Exhaustion", level: 1 },
     ]);
+  });
+});
+
+describe("spell-effect conditions", () => {
+  // Bug caught: Mage Armor offered with no words on its chip (its name echoed back), or listed among the SRD conditions.
+  it("Mage Armor has its own description in both editions and is not an SRD condition", () => {
+    expect(SPELL_EFFECT_CONDITIONS).toEqual(["Mage Armor"]);
+    for (const ruleset of ["2014", "2024"] as const) {
+      expect(getConditionDescription("Mage Armor", ruleset)).toMatch(/13 plus its Dexterity modifier/);
+      expect(getCondition("Mage Armor", ruleset)).toBeUndefined();
+    }
+    expect((CONDITIONS as readonly string[]).includes("Mage Armor")).toBe(false);
   });
 });

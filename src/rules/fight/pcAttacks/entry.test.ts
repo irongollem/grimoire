@@ -18,6 +18,14 @@ describe("attackEntryOf", () => {
     expect(attackEntryOf(row({ kind: "thrown" }))?.structured.attack?.delivery).toBe("ranged");
   });
 
+  // Bug caught: a weapon attack's entry saying nothing of what it is made with, so Archery was only ever offered; an unarmed strike counted as a weapon.
+  it("says what the attack is made with: a weapon, or an unarmed strike", () => {
+    expect(attackEntryOf(row())?.structured.attack?.with).toBe("weapon");
+    expect(attackEntryOf(row({ key: "unarmed", damageDice: null, damageFixed: "3 bludgeoning" }))?.structured.attack?.with).toBe("unarmed");
+    // Bug caught: a typed-in Fire Bolt read as a weapon, so Archery's +2 went on a cantrip.
+    expect(attackEntryOf(row({ kind: "custom", customDamage: "1d10", customDamageType: "fire" }))?.structured.attack).not.toHaveProperty("with");
+  });
+
   it("hands the weapon's range to the attack, and none when the row has none", () => {
     // Bug caught: the range dropped here, so a shot at 500 ft was never long range.
     expect(attackEntryOf(row({ kind: "ranged", range: { normal: 80, long: 320 } }))?.structured.attack?.range).toEqual({ normal: 80, long: 320 });

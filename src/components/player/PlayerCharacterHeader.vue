@@ -194,6 +194,23 @@
                   :tooltip="getConditionDescription(cond, ruleset)"
                   @click="addCondition(cond)"
                 />
+                <template v-if="filteredSpellEffects.length > 0">
+                  <p class="px-3 pt-2 pb-1 text-eyebrow text-muted-foreground">Spell effects</p>
+                  <AppButton
+                    v-for="cond in filteredSpellEffects"
+                    :key="cond"
+                    variant="menu"
+                    block
+                    size="sm"
+                    class="max-md:min-h-11"
+                    :tone="hasCondition(cond) ? 'danger' : 'arcane'"
+                    :fill="hasCondition(cond) ? 'none' : 'tone'"
+                    :disabled="hasCondition(cond)"
+                    :label="cond"
+                    :tooltip="getConditionDescription(cond, ruleset)"
+                    @click="addCondition(cond)"
+                  />
+                </template>
               </div>
             </div>
           </template>
@@ -255,7 +272,7 @@ import { useCalendarStore } from "@/stores/calendar";
 import { useUpdatePartyMember } from "@/composables/party/useParty";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { levelsSpent } from "@/lib/party/classLabel";
-import { useArmorClass } from "@/composables/party/useArmorClass";
+import { useMemberArmorClass } from "@/composables/party/useArmorClass";
 import { characterSummary } from "@/lib/partyMemberDisplay";
 import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
 import { characterInitiativeSource, initiativeModifier } from "@/rules/initiative";
@@ -264,6 +281,7 @@ import { useConcentration } from "@/composables/party/useConcentration";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
 import {
   CONDITIONS,
+  SPELL_EFFECT_CONDITIONS,
   getConditionDescription,
   getExhaustionLevel,
   setExhaustionLevel,
@@ -361,6 +379,11 @@ const filteredConditions = computed(() => {
     return true;
   });
 });
+/** The spell effects the table works out (Mage Armor), found by the same search, under their own heading. */
+const filteredSpellEffects = computed(() => {
+  const q = conditionSearch.value.toLowerCase();
+  return SPELL_EFFECT_CONDITIONS.filter((c) => c.toLowerCase().includes(q));
+});
 function hasCondition(cond: string) {
   if (cond === "Exhaustion") return getExhaustionLevel(props.member.conditions) > 0;
   return hasConditionRecord(props.member.conditions, cond);
@@ -431,12 +454,11 @@ const hitDiceRemaining = computed(() =>
 // When wildshaped, display beast AC/HP; otherwise real member stats.
 // Armor Class is worked out from gear (tap the shield to see how); a beast form
 // replaces it.
-const { acFor, acBreakdownFor } = useArmorClass();
+const { ac: memberAc, breakdown: acBreakdown } = useMemberArmorClass(() => props.member);
 
 const displayHp    = computed(() => props.wildshape?.beast_hp    ?? props.member.current_hp);
 const displayMaxHp = computed(() => props.wildshape?.beast_max_hp ?? props.member.max_hp);
-const acBreakdown  = computed(() => acBreakdownFor(props.member));
-const displayAc    = computed(() => props.wildshape?.beast_ac     ?? acFor(props.member));
+const displayAc    = computed(() => props.wildshape?.beast_ac     ?? memberAc.value);
 
 // The one initiative rule (#1149): the form's DEX while shaped, plus bonus and Jack of All Trades.
 const initiativeDisplay = computed(() => {

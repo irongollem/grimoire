@@ -3,7 +3,8 @@ import type { AppliedCondition } from "../../../types/condition.types.ts";
 import type { RulesetKey } from "../../../types/ruleset.types.ts";
 import type { RollMode } from "../dice/rollMode.ts";
 import type { AbilityKey, D20Roll } from "./effects.types.ts";
-import { resolveAutoCrit, resolveD20, resolveSpeed, speedIsStopped } from "./resolve.ts";
+import { boonAc, SPELL_EFFECT_CONDITIONS } from "./conditionEffects.ts";
+import { resolveAc, resolveAutoCrit, resolveD20, resolveSpeed, speedIsStopped } from "./resolve.ts";
 import type { EngineSubject } from "./subject.types.ts";
 
 /**
@@ -19,7 +20,7 @@ const creature = (conditions: AppliedCondition[]): EngineSubject => ({
   conditions,
   features: [],
   armor: "none",
-  shield: false,
+  shield: null,
   toggles: [],
   speeds: { walk: 30 },
   senses: {},
@@ -141,5 +142,37 @@ describe("the table's own shape", () => {
   // Bug caught: sources counted instead of cancelled, so a Poisoned Invisible attacker rolled at disadvantage.
   it("advantage and disadvantage from different conditions cancel to a straight roll", () => {
     expect(modeOf([{ name: "Poisoned" }, { name: "Invisible" }], "2024", { roll: "attack" })).toBe("normal");
+  });
+});
+
+describe("AC from a condition record", () => {
+  const dex14 = (conditions: AppliedCondition[], over: Partial<EngineSubject> = {}): EngineSubject => ({ ...creature(conditions), abilityScores: { str: 10, dex: 14, con: 10, int: 10, wis: 10, cha: 10 }, ...over });
+
+  // SRD "Mage Armor": base AC 13 + Dex while not wearing armor. Bug caught: the spell worked out in the AC code by a stored formula string, so a condition named Mage Armor did nothing.
+  for (const ruleset of ["2014", "2024"] as const) {
+    it(`${ruleset}: Mage Armor is 13 + Dex unarmored, keeps a shield, and gives way to armor`, () => {
+      const mage = [{ name: "Mage Armor" }];
+      expect(resolveAc(dex14(mage), { ruleset }).value).toBe(15);
+      expect(resolveAc(dex14(mage, { shield: { label: "Shield", bonus: 2 } }), { ruleset }).value).toBe(17);
+      expect(resolveAc(dex14(mage, { armor: "heavy", wornArmor: { label: "Plate", base: 18, dexCap: "none" } }), { ruleset }).value).toBe(18);
+      expect(resolveAc(dex14(mage, { armor: "light", wornArmor: { label: "Leather", base: 11, dexCap: null } }), { ruleset }).value).toBe(13);
+    });
+  }
+
+  it("names Mage Armor as the base that won", () => {
+    const result = resolveAc(dex14([{ name: "Mage Armor" }]), { ruleset: "2014" });
+    expect(result.parts).toEqual([{ label: "Mage Armor", value: 13 }, { label: "Dexterity", value: 2 }]);
+    expect(SPELL_EFFECT_CONDITIONS).toEqual(["Mage Armor"]);
+  });
+
+  // PHB "Shield of Faith": +2 AC. Bug caught: the boon read only by the fight, so the sheet showed the AC without it.
+  it("a boon's `grants.ac` is an ac_bonus labelled with its spell, once however it is collected", () => {
+    const shielded = [{ name: "Shield of Faith", grants: { ac: 2 } }];
+    const result = resolveAc(dex14(shielded), { ruleset: "2014" });
+    expect(result.value).toBe(14);
+    expect(result.parts.at(-1)).toEqual({ label: "Shield of Faith", value: 2 });
+    expect(resolveAc(dex14([{ name: "Bless", grants: { attack: "1d4" } }]), { ruleset: "2014" }).value).toBe(12);
+    expect(boonAc({ grants: { ac: 2 } })).toBe(2);
+    expect(boonAc({})).toBe(0);
   });
 });

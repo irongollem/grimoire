@@ -37,3 +37,12 @@ describe("initiativePromptArgs", () => {
     expect([...args.modes].sort()).toEqual(["advantage", "disadvantage"]);
   });
 });
+
+describe("initiativePromptArgs toggles", () => {
+  const quick = { feature: { id: "q", name: "Quick" }, mechanics: { passive: [{ kind: "d20_mode", test: { roll: "initiative" }, mode: "advantage", when: { toggle: "quick" } }] } };
+  // Bug caught: the runner's extras carrying features but not the switched-on toggles, so a toggled initiative feature never applied.
+  it("hands over a toggled feature's advantage only while its toggle is on", () => {
+    expect(initiativePromptArgs(goblin([]), "2014", { features: [quick] as never, toggles: ["quick"] }).modes).toEqual(["advantage"]);
+    expect(initiativePromptArgs(goblin([]), "2014", { features: [quick] as never, toggles: [] }).modes).toEqual([]);
+  });
+});

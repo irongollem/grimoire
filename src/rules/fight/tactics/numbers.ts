@@ -44,7 +44,7 @@ import type { FactionSides } from "../sides.ts";
 import { autoFailsSave, saveRollMode, savesAgainst } from "../../combat/savingThrow.ts";
 import type { D20Answer } from "../../../systems/dnd5e/engine/resolve.ts";
 import type { D20Creature, D20Extras } from "../../d20.ts";
-import { boonArmorClass, boonDie, boonMean } from "../boons.ts";
+import { boonDie, boonMean } from "../boons.ts";
 import { coverBonus, DEFAULT_REACH_FEET } from "../terrain/sight.ts";
 import { ASSUMED_ROUNDS, conditionWorth, expectedRounds, type StopsCasting } from "./conditionWorth.ts";
 import { shownDefenseMultiplier } from "./shownDefenses.ts";
@@ -56,7 +56,7 @@ export interface NumbersContext {
   attacks: readonly UsableAttack[];
   combatants: readonly RunCombatant[];
   moverId: string;
-  /** A target's armor class, or null when it is not known: both numbers of its options stay null. */
+  /** A target's armor class with its boons (Shield of Faith) already in it, as `ResolutionContext.armorClassFor` answers, or null when it is not known: both numbers of its options stay null. */
   armorClassOf: (target: RunCombatant) => number | null;
   ruleset: RulesetKey;
   /** The mover's castable spells: where a spell option's entry is found. Left out for a creature that casts none. */
@@ -187,6 +187,8 @@ function answerOf(attack: AttackStructure, facts: TurnOptionAttack, mover: RunCo
     attacker: creatureOf(mover, ctx),
     target: creatureOf(target, ctx),
     delivery,
+    // What the structure says it is made with (a character's weapon, a cast spell); a monster's prose line is not read here.
+    ...(attack.with === undefined ? {} : { with: attack.with }),
     // Prone asks whether the attacker is within 5 ft of the target; a ranged attack's close combat and long range are
     // their own facts (`attackFrom` worked them out for this square).
     withinFiveFeet: near,
@@ -203,9 +205,9 @@ function oneAttack(attack: AttackStructure, facts: TurnOptionAttack, mover: RunC
   const answer = answerOf(attack, facts, mover, target, ctx);
   const { mode } = answer;
   // Cover adds to the target's AC (PHB 2014 ch. 9 "Cover"); the d20 answer's bonus (the 2024 exhaustion penalty, a feature's bonus) and the mean of its dice move the roll.
-  // A boon (Bless) adds its mean to the roll; the target's boon (Shield of Faith) adds to its AC. Both weapon and spell attacks come through here.
+  // A boon (Bless) adds its mean to the roll; the target's boon (Shield of Faith) is in `ac` already (`armorClassOf`). Both weapon and spell attacks come through here.
   const bonus = attack.bonus + answer.bonus + diceMean(answer) + boonMean(mover.conditions, "attack");
-  const hit = chanceToHit(bonus, ac + boonArmorClass(target.conditions) + coverBonus(facts.cover === null ? "none" : facts.cover).ac, mode, answer.floor);
+  const hit = chanceToHit(bonus, ac + coverBonus(facts.cover === null ? "none" : facts.cover).ac, mode, answer.floor);
   const avg = averageOf(attack.hit, target, properties);
   // A critical hit rolls the dice twice: the extra roll is the dice alone, on a natural 20 (ch. 9 "Critical Hits").
   const damage = avg === null ? null : hit * avg.all + chanceOfNatural20(mode) * avg.diceOnly;

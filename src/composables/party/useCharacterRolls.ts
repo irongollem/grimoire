@@ -13,7 +13,7 @@ import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
 import type { AbilityKey } from "@/systems/dnd5e/engine/effects.types";
 import { effectiveAbilityScores, savingThrowEntries } from "@/rules/characterChecks";
 import { savingThrowItemBonus } from "@/rules/armorClass";
-import { useArmorClass } from "@/composables/party/useArmorClass";
+import { useWornGear } from "@/composables/party/useWornGear";
 import { characterRolls, type CharacterRolls } from "@/composables/party/characterRolls";
 import { jackOfAllTradesBonus } from "@/rules/skillCheck";
 import type { SaveAbility } from "@/types/statBlock.types";
@@ -69,7 +69,7 @@ export function useCharacterRolls(member: MaybeRefOrGetter<PartyMember | null | 
   // What worn, attuned items add to every save (a Ring or Cloak of Protection, DMG 2014 ch. 7), by the one rule the
   // server rolls a save with (`playerSaveBonus`), so the sheet shows the number a fight uses. Not while Wild Shaped:
   // the form wears nothing, as for armour class.
-  const { wornGearFor } = useArmorClass();
+  const { wornGearFor } = useWornGear();
   const itemSaveBonus = computed(() => {
     const m = toValue(member);
     return !m || activeWildshape.value !== null ? 0 : savingThrowItemBonus(wornGearFor(m.id));

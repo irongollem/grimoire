@@ -2,6 +2,7 @@ import {
   DEFENSE_LEVELS,
   MOVEMENTS,
   PROMPT_TRIGGERS,
+  RESTRICTED_GEAR,
   ROLL_KINDS,
   SENSES,
   SPEED_OPS,
@@ -37,6 +38,8 @@ export type FieldSpec = { key: string; label: string; hint?: string; showIf?: (e
   | { type: "text"; placeholder?: string; optional?: boolean }
   | { type: "strings"; placeholder?: string }
   | { type: "boolean" }
+  /** A few ticks: the key holds the ticked options, in the order listed, and is left off when none are ticked. */
+  | { type: "checks"; options: Option[] }
   | { type: "amounts" }
   | { type: "by_level" }
   | { type: "test" }
@@ -137,7 +140,14 @@ export const ARMOR_OPTIONS: Option[] = [
   { value: "medium", label: "Medium armor" },
   { value: "heavy", label: "Heavy armor" },
   { value: "not_heavy", label: "Any but heavy armor" },
+  { value: "any", label: "Any armour" },
 ];
+
+/** What an `armor_restriction` can forbid, as the editor words it. */
+export const RESTRICTED_GEAR_OPTIONS: Option[] = RESTRICTED_GEAR.map((value) => ({
+  value,
+  label: value === "shield" ? "Shields" : `${titleCase(value)} armour`,
+}));
 
 export function describeWhen(when: When | undefined): string {
   if (!when) return "";
@@ -226,6 +236,16 @@ const SPECS: Record<PassiveEffectKind, Omit<PassiveKindSpec, "kind">> = {
     fields: [{ key: "value", label: "At least", type: "number", min: 0 }],
     blank: () => ({ kind: "ac_floor", value: 10 }),
     describe: (e) => (e.kind === "ac_floor" ? `AC at least ${e.value}` : ""),
+  },
+  armor_restriction: {
+    label: "Can't use armour",
+    hint: "Worn gear of these kinds adds nothing to armour class, like a tortle's shell.",
+    fields: [{ key: "forbids", label: "Gear that adds nothing", type: "checks", options: RESTRICTED_GEAR_OPTIONS }],
+    blank: () => ({ kind: "armor_restriction", forbids: ["heavy"] }),
+    describe: (e) =>
+      e.kind === "armor_restriction" && e.forbids.length > 0
+        ? `Can't use ${RESTRICTED_GEAR_OPTIONS.filter((o) => e.forbids.some((g) => g === o.value)).map((o) => o.label.toLowerCase()).join(", ")}`
+        : "",
   },
   speed: {
     label: "Speed",

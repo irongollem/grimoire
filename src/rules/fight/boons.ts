@@ -6,13 +6,15 @@
 // RULE bless (PHB 2014 and 2024 "Bless"): "Whenever a target makes an attack roll or a saving throw before the spell ends, the
 // target can roll a d4 and add the number rolled to the attack roll or saving throw." The d4 is its own roll, after the d20, so a
 // natural 20 or 1 is still read on the d20 alone.
-// RULE shield-of-faith (PHB 2014 and 2024 "Shield of Faith"): "+2 bonus to AC for the duration."
+// RULE shield-of-faith (PHB 2014 and 2024 "Shield of Faith"): "+2 bonus to AC for the duration." Counted once: in a character's AC (the engine adds
+// it) or on top of a printed AC (`boonArmorClass`), never both; `ResolutionContext.armorClassFor` answers with it included.
 // RULE combining-effects (PHB 2014 ch. 10 "Combining Magical Effects", PHB 2024 "Combining Effects"): the same spell's effects do not
 // add together. A condition is one record per name, so a second Bless replaces the first; two different boons do add.
 //
 // Pure and edge-importable (relative `.ts` imports only).
 
 import { parseExpression, parsedToCounts, type DieSize } from "../../lib/dice/dice.ts";
+import { boonAc } from "../../systems/dnd5e/engine/conditionEffects.ts";
 import type { AppliedCondition } from "../../types/condition.types.ts";
 
 /** One boon's dice for a roll: what to roll and whether it adds or takes away. */
@@ -53,9 +55,13 @@ export function boonMean(conditions: readonly AppliedCondition[], roll: "attack"
   return boonDice(conditions, roll).reduce((sum, d) => sum + d.mean, 0);
 }
 
-/** What its boons add to its armour class (Shield of Faith: 2). */
+/**
+ * What its boons add to its armour class (Shield of Faith: 2). For a creature whose AC is a printed number (a monster, a Wild Shape
+ * form); a character's own AC already carries its boons, because `conditionEffects` turns the same `grants.ac` into an `ac_bonus`
+ * effect the engine adds (`calculateAc`), so a caller adds this to a printed AC and never to a sheet's.
+ */
 export function boonArmorClass(conditions: readonly AppliedCondition[]): number {
-  return conditions.reduce((sum, c) => sum + (c.grants !== undefined && typeof c.grants.ac === "number" ? c.grants.ac : 0), 0);
+  return conditions.reduce((sum, c) => sum + boonAc(c), 0);
 }
 
 /**

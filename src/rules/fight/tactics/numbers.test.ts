@@ -485,9 +485,11 @@ describe("boons in the estimates (#1021)", () => {
   const bane: AppliedCondition = { name: "Bane", grants: { attack: "-1d4" } };
   const CLUB6: UsableAttack = attackEntry("Greatclub", { bonus: 3 });
 
-  it("fails if the target's Shield of Faith is not read: +3 vs AC 15 needs a 12, 9/20 = 0.45; vs AC 17 needs 14, 7/20 = 0.35", () => {
+  // The target's Shield of Faith is in the AC `armorClassOf` answers (a character's sheet AC carries it, a printed AC takes it on top, `attackedArmorClass`).
+  // Bug caught: the tactics adding it again on top of an AC that already carries it, so a shielded character was weighed at AC 19: +3 vs AC 17 needs 14, 7/20 = 0.35 (vs 19: 0.25).
+  it("fails if the target's Shield of Faith is counted twice: +3 vs the AC 17 it already makes needs a 14, 7/20 = 0.35", () => {
     expect(numbersOf(option(), { attacks: [CLUB6] }).hit).toBeCloseTo(0.45, 10);
-    expect(numbersOf(option(), { attacks: [CLUB6], target: { conditions: [shield] } }).hit).toBeCloseTo(0.35, 10);
+    expect(numbersOf(option(), { attacks: [CLUB6], ac: 17, target: { conditions: [shield] } }).hit).toBeCloseTo(0.35, 10);
   });
 
   it("fails if the attacker's boon is read off the target instead: a Blessed target does not hit harder against itself, and a Blessed attacker does", () => {
@@ -523,6 +525,26 @@ describe("a floor on the natural roll (#911)", () => {
     const steady: EngineFeature[] = [{ feature: { id: "s", name: "Steady" }, mechanics: { passive: [{ kind: "d20_floor", test: { roll: "attack" }, min_die: 10 }] } }];
     expect(numbersOf(option()).hit).toBeCloseTo(0.6, 10);
     expect(numbersOf(option(), { features: steady }).hit).toBeCloseTo(0.95, 10);
+  });
+
+  // The mover's feature adds 2 to its attack rolls (Archery-like): +6 becomes +8 against AC 15 and needs a 7, 14/20 = 0.70, not 0.60.
+  // Bug caught: the estimate weighing a roll without the features the roll is made with (the server passed no `creatureFor` to the tactics).
+  it("an attacker's flat attack bonus reaches an option's hit chance through creatureFor", () => {
+    const keen: EngineFeature[] = [{ feature: { id: "k", name: "Keen" }, mechanics: { passive: [{ kind: "d20_bonus", test: { roll: "attack" }, add: [{ kind: "flat", value: 2 }] }] } }];
+    expect(numbersOf(option(), { features: keen }).hit).toBeCloseTo(0.7, 10);
+    expect(numbersOf(option()).hit).toBeCloseTo(0.6, 10);
+  });
+
+  // Archery (+2 to attack rolls with ranged weapons): +6 against AC 15 is 0.60, +8 is 0.70. Bug caught: the estimate ignoring what the attack is made
+  // with, so a bow was weighed without Archery (offered, never applied), or a ranged spell attack was credited with it.
+  it("a ranged-weapon style applies to a ranged weapon attack and not to a spell attack or a melee one", () => {
+    const archery: EngineFeature[] = [{ feature: { id: "a", name: "Archery" }, mechanics: { passive: [{ kind: "d20_bonus", test: { roll: "attack", delivery: "ranged", with: "weapon" }, add: [{ kind: "flat", value: 2 }] }] } }];
+    const made = (delivery: "melee" | "ranged", withWhat?: "weapon" | "spell") => attackEntry("Greatclub", { delivery, ...(withWhat === undefined ? {} : { with: withWhat }) });
+    const hit = (a: UsableAttack) => numbersOf(option(), { attacks: [a], features: archery }).hit;
+    expect(hit(made("ranged", "weapon"))).toBeCloseTo(0.7, 10);
+    expect(hit(made("ranged", "spell"))).toBeCloseTo(0.6, 10);
+    expect(hit(made("melee", "weapon"))).toBeCloseTo(0.6, 10);
+    expect(hit(made("ranged"))).toBeCloseTo(0.6, 10);
   });
 
   // Floor 10 with +2 against AC 12: faces 2 to 9 count as 10, so 12 is reached on 2 to 19, and the 20 hits: 19 of 20. The 1 still misses.

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Item } from "@/types/item.types";
 import type { PartyInventoryItem } from "@/types/inventory.types";
 import { NO_CASTING, type PlayerSheetRow, type PlayerSheets } from "../playerSheet";
+import { sheetsOf } from "@/test/playerSheets";
 import { allyAttackSpend, allySneakAttack, allyStatBlock } from "./statBlock";
 import type { CharacterClass } from "@/types/multiclass.types";
 import { settleSpend } from "../pcAttacks/gear";
@@ -28,16 +29,16 @@ const held = (id: string, itemId: string, name: string, over: Partial<PartyInven
   ({ id, item_id: itemId, library_item_id: null, name, quantity: 1, carried_by: "pm-1", slot: "main_hand", ...over }) as unknown as PartyInventoryItem;
 
 function sheets(over: { member?: Partial<PlayerSheetRow>; inventory?: PartyInventoryItem[]; items?: Item[] } = {}): PlayerSheets {
-  return {
+  return sheetsOf({
     members: [{
-      id: "pm-1", ruleset: "2014", ac_formula: null, class_choices: {},
+      id: "pm-1", ruleset: "2014", class_choices: {},
       str: 8, dex: 16, con: 12, int: 14, wis: 10, cha: 10, proficiency_bonus: 2, saving_throw_proficiencies: [], speed: 25, levels_spent: 1, custom_attacks: [], spell_slots: [],
       wildshape_state: null, ...over.member,
     }],
     inventory: over.inventory ?? [],
     items: over.items ?? [],
     beasts: [], casting: NO_CASTING,
-  };
+  });
 }
 
 const namesOf = (block: ReturnType<typeof allyStatBlock>) => (block?.actions ?? []).map((a) => a.name);

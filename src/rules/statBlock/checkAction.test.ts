@@ -24,6 +24,12 @@ describe("checkActionAgainstProse", () => {
     expect(checkActionAgainstProse(bite, attack({ hit: [{ dice: "1d6+2", type: "thunder" }] }), []).ok).toBe(false);
   });
 
+  // Bug caught: a client's structured attack carrying a `with` the rules do not know, stored and then read as if it were stated.
+  it("accepts a known `with` and refuses an unknown one", () => {
+    expect(checkActionAgainstProse(bite, attack({ with: "weapon" }), []).ok).toBe(true);
+    expect(checkActionAgainstProse(bite, attack({ with: "magic" as never }), []).ok).toBe(false);
+  });
+
   it("rejects the wrong delivery", () => {
     expect(checkActionAgainstProse(bite, attack({ delivery: "ranged" }), []).ok).toBe(false);
   });

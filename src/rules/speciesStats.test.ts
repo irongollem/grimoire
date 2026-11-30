@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   asiToString,
   darkvisionFeet,
-  naturalArmorBase,
   effectiveLanguages,
   effectiveSize,
   effectiveSpeed,
@@ -156,7 +155,7 @@ describe("setSpeedMode", () => {
   });
 });
 
-describe("darkvisionFeet and naturalArmorBase read the species' trait rows (#911 wave 3a)", () => {
+describe("darkvisionFeet reads the species' trait rows (#911 wave 3a)", () => {
   /** What the engine reads of a species whose trait rows carry these effects. */
   function featuresOf(...traits: Array<{ name: string; passive: PassiveEffect[] }>): EngineFeature[] {
     return traits.map((t, i) => ({ feature: { id: `t${i}`, name: t.name }, mechanics: { passive: t.passive } }));
@@ -180,14 +179,6 @@ describe("darkvisionFeet and naturalArmorBase read the species' trait rows (#911
   it("is zero without any sense effect", () => {
     expect(darkvisionFeet(featuresOf({ name: "Lucky", passive: [] }), "2014")).toBe(0);
     expect(darkvisionFeet([], "2014")).toBe(0);
-  });
-
-  // Bug caught: seeding the AC form from a column the species no longer has, so natural armour was never offered.
-  it("seeds natural armour from the ac_base effect, and from nothing else", () => {
-    const natural: PassiveEffect = { kind: "ac_base", label: "Natural Armor", base: 13, add: [{ kind: "ability", ability: "dex" }], allows_shield: true };
-    expect(naturalArmorBase(featuresOf({ name: "Scaled Hide", passive: [natural] }), "2014")).toBe(13);
-    expect(naturalArmorBase(featuresOf({ name: "Natural Armor", passive: [] }), "2014")).toBeNull();
-    expect(naturalArmorBase([], "2014")).toBeNull();
   });
 });
 

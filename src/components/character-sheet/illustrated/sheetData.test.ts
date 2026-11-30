@@ -31,7 +31,6 @@ function member(overrides: Partial<PartyMember> = {}): PartyMember {
     max_hp: 32,
     current_hp: 32,
     temp_hp: 0,
-    ac_formula: null,
     speed: 30,
     initiative_bonus: 0,
     current_initiative: null,
