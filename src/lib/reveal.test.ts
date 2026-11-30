@@ -182,3 +182,15 @@ describe("audienceRevealAdapter.storedState", () => {
     expect(audienceRevealAdapter(some, () => PARTY).storedState?.()).toBeNull();
   });
 });
+
+describe("audienceRevealAdapter on a party that has not loaded", () => {
+  // Bug caught (#1292 6b review): unticking one character of a whole-party row before the party list loaded stored
+  // members:[that one id] (audienceMemberIds([]) then audienceFromMembers), silently narrowing the share.
+  it("refuses to narrow a whole-party row while the party list is empty", () => {
+    const party = ref({ audience: "party" as const, audience_members: [] as string[] });
+    const seen: unknown[] = [];
+    audienceRevealAdapter(party, () => [], (next) => seen.push(next)).toggleMember("a");
+    expect(party.value.audience).toBe("party");
+    expect(seen).toEqual([]);
+  });
+});

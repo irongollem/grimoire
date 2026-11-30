@@ -64,7 +64,10 @@ export function useShareWithParty() {
       targets: readonly ShareTarget[];
       seedNpcFields: ReadonlySet<string>;
     }) => {
-      if (partyIds.length === 0) throw new Error("Sharing with the party needs at least one party member");
+      // Only a canon entry or note still holds a list of characters; the rest take 'party' and need none.
+      if (partyIds.length === 0 && targets.some(({ type }) => type === "canon" || type === "note")) {
+        throw new Error("Sharing with the party needs at least one party member");
+      }
       const visible = [...partyIds];
       const party = wholePartyAudience();
       for (const { type, ids } of targets) {

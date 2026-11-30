@@ -212,6 +212,9 @@ export function audienceRevealAdapter(
     isMemberVisible: (id) => audienceIncludes(value.value, id),
     toggleMember: (id) => {
       const party = partyIds();
+      // A whole-party row cannot be narrowed to "everyone but one" without the party list; writing from an
+      // unloaded party would store just this one character.
+      if (value.value.audience === "party" && party.length === 0) return;
       const current = audienceMemberIds(value.value, party);
       apply(audienceFromMembers(current.includes(id) ? current.filter((existing) => existing !== id) : [...current, id], party));
     },
