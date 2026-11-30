@@ -46,12 +46,12 @@ export interface CopyEntityToCampaignFlow {
  * shapes only look similar from the outside.
  *
  * Post-Mutation Navigation: this deliberately does NOT navigate on success.
- * That is a documented Sanctioned Exception in CLAUDE.md, not an oversight —
+ * That is a documented sanctioned exception, not an oversight —
  * the copy lands in another campaign, which neither the page the DM is
  * standing on nor its list can show, so the toast naming the destination is
  * the only confirmation there can be; navigating away from the record the DM
- * is still looking at would be strictly worse. See CLAUDE.md's "Copy to
- * campaign…" Sanctioned Exception for the full reasoning — it lives there
+ * is still looking at would be strictly worse. See the "Copy to campaign…"
+ * sanctioned exception in context/features/items-spells-crafting.md for the full reasoning — it lives there
  * once rather than being re-explained at each of the eight call sites.
  */
 export function useCopyEntityToCampaign(options: CopyEntityToCampaignOptions): CopyEntityToCampaignFlow {
