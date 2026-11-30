@@ -37,12 +37,11 @@ export interface PickerNamed extends PickerAudienceFields {
 export interface PickerDeity extends PickerNamed {
   pantheon?: { name: string } | null;
 }
-export interface PickerNote {
+export interface PickerNote extends PickerAudienceFields {
   id: string;
   title: string;
   /** A note linked to a session is that session's chronicle entry (#1226 story 6); the book prints only those. */
   session_id: string | null;
-  player_visible_to: readonly string[] | null;
 }
 
 /** A canon entry (#1226): lore, or a truth. Only lore and the truths known to all can be in the book. */
@@ -96,18 +95,18 @@ export function rowKey(type: OpenBookEntityType, id: string): string {
   return `${type}:${id}`;
 }
 
-/** What a row says about who it is shown to, read off the stored value or, for canon and notes, off their list. */
+/** What a row says about who it is shown to, read off the stored value or, for canon, off its list. */
 interface PickerShare {
   party: boolean;
   count: number;
 }
 
-/** The stored audience of one of the six tables that hold it: "party" is the party itself, never a list that names everyone. */
+/** The stored audience of one of the tables that hold it: "party" is the party itself, never a list that names everyone. */
 export function shareOfAudience(row: PickerAudienceFields): PickerShare {
   return { party: isPartyAudience(row.audience), count: row.audience === "members" ? row.audience_members.length : 0 };
 }
 
-/** The list a canon entry or a note holds until #1292 PR 6c/6d: the whole party is a list naming every character. */
+/** The list a canon entry holds until #1292 PR 6d: the whole party is a list naming every character. */
 function shareOfList(visibleTo: readonly string[] | null, partyIds: readonly string[]): PickerShare {
   const list = visibleTo ?? [];
   return { party: wholeParty(list, partyIds), count: list.length };
@@ -224,7 +223,7 @@ export function buildPickerRows(
     ...[...sources.notes]
       .filter((n) => n.session_id !== null)
       .sort((a, b) => a.title.localeCompare(b.title))
-      .map((n) => make("note", n.id, "chronicle", n.title, shareOfList(n.player_visible_to, partyIds))),
+      .map((n) => make("note", n.id, "chronicle", n.title, shareOfAudience(n))),
   ];
 }
 

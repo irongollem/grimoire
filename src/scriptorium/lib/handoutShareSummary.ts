@@ -1,3 +1,5 @@
+import { audienceLabel, type AudienceMember } from "@/lib/reveal";
+import type { AudienceValue } from "@/types/audience.types";
 import type {
   HandoutRevealed,
   HandoutWithheld,
@@ -68,13 +70,12 @@ export function joinNames(names: readonly string[]): string {
 }
 
 /**
- * Who holds a handout, as the end of a sentence: "Pip and Wren", "the whole
- * party", "no one". A one-person party is named, not "the whole party".
+ * Who holds a handout, from its audience value, as the end of a sentence: "the whole party", or the label
+ * `audienceLabel` gives for named members ("Pip and Wren", "3 of 4"). Callers say "not given yet" for nobody.
  */
-export function describeHolders(names: readonly string[], partySize: number): string {
-  if (names.length === 0) return "no one";
-  if (partySize > 0 && names.length === partySize && names.length > 1) return "the whole party";
-  return joinNames(names);
+export function describeHandoutHolders(value: AudienceValue, party: readonly AudienceMember[]): string {
+  if (value.audience === "party") return "the whole party";
+  return audienceLabel(value.audience, value.audience_members, party);
 }
 
 /**

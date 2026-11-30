@@ -338,6 +338,8 @@ const AOE_SHAPE = [
 const CANON_CREATE_PART = ["premise", "truth", "force", "secret", "question", "lore"] as const;
 const PREMISE_KIND = ["pitch", "theme", "table", "voice", "look", "line", "veil"] as const;
 const KNOWLEDGE_MARK = ["all", "some", "secret"] as const;
+// The audience value (#1292, `public.audience`); the pair with `audience_members` is checked in `validateFields`.
+const AUDIENCE_VALUES = ["nobody", "party", "members"] as const;
 
 // src/types/trap.types.ts
 const TRAP_TYPE = ["Mechanical", "Magical", "Hybrid", "Environmental"] as const;
@@ -1180,10 +1182,15 @@ export const ENTITY_REGISTRY: Record<string, EntityDef> = {
         body: { type: "text", required: true, description: "One short line, max 1000 characters." },
         session_id: { type: "uuid", description: "The session it belongs to. Omitted, it is filed under the running session, or under none when no session is running." },
         party_member_ids: { type: "uuid[]", description: "Who was present." },
-        player_visible_to: {
-          type: "uuid[]",
+        audience: {
+          type: "enum",
+          values: AUDIENCE_VALUES,
           description:
-            "Party members who can read this line on their People page. Omit to keep it DM-only.",
+            "Who can read this line on their People page: nobody (DM-only), party (every character, now and later) or members (only audience_members). Omit to keep it DM-only.",
+        },
+        audience_members: {
+          type: "uuid[]",
+          description: "The party members who can read it. Only with audience members, and then at least one.",
         },
         secret_entity_type: {
           type: "enum",

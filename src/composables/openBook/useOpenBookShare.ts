@@ -46,9 +46,9 @@ export interface ShareTarget {
 }
 
 /**
- * Shows entries to the whole party: a place, NPC, faction, pantheon or deity becomes `audience: 'party'` (the party
- * itself, so a character who joins later reads it too); a canon entry or note, which still hold a list until #1292
- * PR 6c/6d, gets every party member id. An NPC the DM
+ * Shows entries to the whole party: a place, NPC, faction, pantheon, deity or note becomes `audience: 'party'` (the party
+ * itself, so a character who joins later reads it too); a note too (#1292 PR 6c); a canon entry, which still holds a
+ * list until PR 6d, gets every party member id. An NPC the DM
  * has never shared also gets the default field list, exactly as `npcShareUpdate` does for one NPC, or the party
  * would see a name-less shell; `seedNpcFields` names those.
  */
@@ -108,5 +108,5 @@ const WRITERS: Record<Exclude<OpenBookEntityType, "npc">, Write> = {
   pantheon: (ids, _v, party) => supabase.from("pantheons").update(party).in("id", ids),
   deity: (ids, _v, party) => supabase.from("deities").update(party).in("id", ids),
   canon: (ids, v) => supabase.from("canon_entries").update({ player_visible_to: v }).in("id", ids),
-  note: (ids, v) => supabase.from("notes").update({ player_visible_to: v }).in("id", ids),
+  note: (ids, _v, party) => supabase.from("notes").update(party).in("id", ids),
 };

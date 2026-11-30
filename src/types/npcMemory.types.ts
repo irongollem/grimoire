@@ -1,5 +1,6 @@
 import type { NpcMemoryKind, SecretEntityType } from "@edge-shared/npcMemories";
 import type { AiProvenance } from "@/ai/provenance";
+import type { Audience } from "@/types/audience.types";
 
 export { NPC_MEMORY_KINDS } from "@edge-shared/npcMemories";
 export type { NpcMemoryKind, SecretEntityType } from "@edge-shared/npcMemories";
@@ -15,8 +16,9 @@ export interface NpcMemory {
   body: string;
   /** Party members the memory is about. */
   party_member_ids: string[];
-  /** Party members who may read it in the player portal. */
-  player_visible_to: string[];
+  /** Who may read it in the player portal: nobody, the party, or the named members (#1292). */
+  audience: Audience;
+  audience_members: string[];
   ai_provenance: AiProvenance | null;
   /** The [secret] block this line discloses (#1053): all three set, or all null. */
   secret_entity_type: SecretEntityType | null;
@@ -33,7 +35,9 @@ export type NpcMemoryInsert = {
   body: string;
   session_id: string | null;
   party_member_ids: string[];
-  player_visible_to: string[];
+  /** Left out, a memory is shared with nobody (the column default). */
+  audience?: Audience;
+  audience_members?: string[];
   ai_provenance?: AiProvenance | null;
   /** The [secret] block the line discloses (#1053): all three set, or all omitted. */
   secret_entity_type?: SecretEntityType | null;
@@ -58,7 +62,8 @@ export type NpcMemoryUpdate = Partial<
     | "body"
     | "session_id"
     | "party_member_ids"
-    | "player_visible_to"
+    | "audience"
+    | "audience_members"
     | "secret_entity_type"
     | "secret_entity_id"
     | "secret_id"

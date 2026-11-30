@@ -1,4 +1,5 @@
 import type { AiProvenance } from "@/ai/provenance";
+import type { Audience } from "@/types/audience.types";
 
 export interface Note {
   id: string;
@@ -10,7 +11,10 @@ export interface Note {
   /** The session this note records (`campaign_sessions.id`). Null for any other note. */
   session_id: string | null;
   is_pinned: boolean;
-  player_visible_to: string[];
+  /** Who reads the note: nobody, the party, or the characters in `audience_members` (#1292). */
+  audience: Audience;
+  /** The named characters, non-empty exactly when `audience` is `members`. A player's read of the row carries none. */
+  audience_members: string[];
   // Session date fields — only meaningful when the note is linked to a session
   session_start_year: number | null;
   session_start_month: number | null;

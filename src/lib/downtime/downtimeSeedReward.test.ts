@@ -123,7 +123,7 @@ describe("noteInsertFromSeed", () => {
   });
 
   it("mints an unpinned note hidden from players by default", () => {
-    expect(noteInsertFromSeed(note)).toMatchObject({ player_visible_to: [], is_pinned: false });
+    expect(noteInsertFromSeed(note)).toMatchObject({ audience: "nobody", audience_members: [], is_pinned: false });
   });
 });
 

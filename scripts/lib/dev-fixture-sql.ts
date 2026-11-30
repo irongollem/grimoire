@@ -107,14 +107,14 @@ export function buildPlayerContentSql(plan: PlayerContentPlan): string {
       `) x) c where c.n <= ${limit(plan.monsterLimit)};`,
   ];
   if (member !== null) {
-    // A recipe reaches a character through its own `player_visible_to`, the
-    // sharing column every module uses. Only ever added to: the copy carries
-    // the DM's own sharing, which a replace would wipe, and adding the first
-    // recipes by name again on a re-run changes nothing.
+    // A recipe reaches a character through its own audience, the sharing value every module uses. Only ever added
+    // to: the copy carries the DM's own sharing, which a replace would wipe (the party stays the party), and adding
+    // the first recipes by name again on a re-run changes nothing.
     lines.push(
-      `update public.crafting_recipes set player_visible_to = array_append(player_visible_to, '${member}') ` +
+      `update public.crafting_recipes set audience = private.audience_after_adding(audience, audience_members, array['${member}']::uuid[]), ` +
+        `audience_members = private.audience_members_after_adding(audience, audience_members, array['${member}']::uuid[]) ` +
         `where id in (select r.id from public.crafting_recipes r where r.campaign_id = '${campaign}' order by r.name limit ${limit(plan.recipeLimit)}) ` +
-        `and not '${member}' = any(player_visible_to);`,
+        `and not private.in_audience(audience, audience_members, '${member}'::uuid);`,
     );
   }
   lines.push("commit;");

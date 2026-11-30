@@ -488,7 +488,7 @@ describe("buildMarkdownVault — Notes", () => {
       tags: ["recap"],
       session_id: "s3",
       is_pinned: false,
-      player_visible_to: [],
+      audience: "nobody", audience_members: [],
       session_start_year: null,
       session_start_month: null,
       session_start_day: null,

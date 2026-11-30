@@ -278,13 +278,14 @@ describe("buildCopyPlan — puzzle_rooms", () => {
     expect(referencedIds("puzzle_rooms", row)).toEqual({ dungeon_features: ["feat-1"] });
   });
 
-  it("always clears player_visible_to, silently — never in the drop report", () => {
-    const row = {
-      id: "p1",
-      player_visible_to: ["pm-1", "pm-2"],
-    };
+  // Bug caught: a copied puzzle still shown to the source campaign's characters (a named list, or 'party').
+  it.each([
+    ["members", { audience: "members", audience_members: ["pm-1", "pm-2"] }],
+    ["party", { audience: "party", audience_members: [] }],
+  ])("always clears a %s audience to nobody, silently — never in the drop report", (_name, audience) => {
+    const row = { id: "p1", ...audience };
     const { payload, dropped } = buildCopyPlan("puzzle_rooms", row, TARGET_CAMPAIGN, USER_ID, new Map());
-    expect(payload.player_visible_to).toEqual([]);
+    expect(payload).toMatchObject({ audience: "nobody", audience_members: [] });
     expect(dropped).toEqual([]);
   });
 });
@@ -406,12 +407,13 @@ describe("referencedIds", () => {
     expect(referencedIds("species", row)).toEqual({ spells: [SPELL_VISIBLE, SPELL_OTHER_CAMPAIGN] });
   });
 
-  it("puzzle_rooms: location_id + dungeon_feature_id, never player_visible_to", () => {
+  it("puzzle_rooms: location_id + dungeon_feature_id, never the audience", () => {
     expect(
       referencedIds("puzzle_rooms", {
         location_id: "loc-1",
         dungeon_feature_id: "feat-1",
-        player_visible_to: ["pm-1", "pm-2"],
+        audience: "members",
+        audience_members: ["pm-1", "pm-2"],
       }),
     ).toEqual({ locations: ["loc-1"], dungeon_features: ["feat-1"] });
     expect(referencedIds("puzzle_rooms", { location_id: null, dungeon_feature_id: null })).toEqual({});

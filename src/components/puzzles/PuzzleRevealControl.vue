@@ -2,9 +2,8 @@
   <!--
     A puzzle's reveal, in the app's one reveal control.
 
-    A puzzle's audience is `player_visible_to`, so the DM can hand the riddle
-    to the character standing in front of it; shared means that list is not
-    empty.
+    A puzzle's audience is the stored value (`audience` + `audience_members`), so the DM can hand the
+    riddle to the character standing in front of it; shared means the audience is not "nobody".
 
     The "what" is which hints the party has been given. Hints are the puzzle's
     reveal ladder — a DM lets them out one at a time as the table gets stuck —
@@ -42,9 +41,10 @@ import RevealControl from "@/components/common/reveal/RevealControl.vue";
 import RevealOption from "@/components/common/reveal/RevealOption.vue";
 import { useActiveParty } from "@/composables/party/useActiveParty";
 import { useUpdatePuzzle } from "@/composables/dungeon-features/usePuzzles";
-import { arrayRevealAdapter } from "@/lib/reveal";
+import { audienceRevealAdapter } from "@/lib/reveal";
 import type { RevealForm } from "@/lib/reveal";
 import { useCampaignStore } from "@/stores/campaign";
+import type { AudienceValue } from "@/types/audience.types";
 import type { PuzzleRoom, PuzzleUpdate } from "@/types/puzzle.types";
 
 const { puzzle, form = "button" } = defineProps<{
@@ -57,13 +57,13 @@ const { data: partyData } = useActiveParty();
 const campaign = useCampaignStore();
 
 /** Local optimistic state, so a toggle lands without waiting for the refetch. */
-const visibleTo = ref<string[]>([...puzzle.player_visible_to]);
+const audience = ref<AudienceValue>({ audience: puzzle.audience, audience_members: [...puzzle.audience_members] });
 const sharedHints = ref<number[]>([...puzzle.shared_hints]);
 
 watch(
   () => puzzle,
   (next) => {
-    visibleTo.value = [...next.player_visible_to];
+    audience.value = { audience: next.audience, audience_members: [...next.audience_members] };
     sharedHints.value = [...next.shared_hints];
   },
 );
@@ -74,16 +74,16 @@ function save(update: PuzzleUpdate) {
   updatePuzzle({ id: puzzle.id, update });
 }
 
-const adapter = arrayRevealAdapter(
-  visibleTo,
+const adapter = audienceRevealAdapter(
+  audience,
   () => (partyData.value ?? []).map((m) => m.id),
   (next) => {
-    const shared = next.length > 0;
+    const shared = next.audience !== "nobody";
     // Hiding clears the hint ladder: the next group to meet this puzzle should
     // start from the top rather than inherit the last party's progress.
     if (!shared) sharedHints.value = [];
     save({
-      player_visible_to: next,
+      ...next,
       shared_hints: sharedHints.value,
       // Sharing a general puzzle scopes it here, and that is not a side effect
       // to design away: get_player_visible_puzzles finds a puzzle by its

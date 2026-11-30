@@ -46,10 +46,10 @@ insert into public.campaign_members (campaign_id, user_id, role, display_name, p
 on conflict (campaign_id, user_id) do update set role = excluded.role, party_member_id = excluded.party_member_id;
 
 -- Things shared with Tansy, with Hob, and with nobody.
-insert into public.notes (id, user_id, campaign_id, title, player_visible_to) values
-  ('1292c000-0000-4000-8000-000000000106', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'note-A', array['1292c000-0000-4000-8000-000000000102']::uuid[]),
-  ('1292c000-0000-4000-8000-000000000107', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'note-H', array['1292c000-0000-4000-8000-000000000104']::uuid[]),
-  ('1292c000-0000-4000-8000-000000000108', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'note-nobody', '{}'::uuid[]);
+insert into public.notes (id, user_id, campaign_id, title, audience, audience_members) values
+  ('1292c000-0000-4000-8000-000000000106', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'note-A', 'members', array['1292c000-0000-4000-8000-000000000102']::uuid[]),
+  ('1292c000-0000-4000-8000-000000000107', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'note-H', 'members', array['1292c000-0000-4000-8000-000000000104']::uuid[]),
+  ('1292c000-0000-4000-8000-000000000108', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'note-nobody', 'nobody', '{}'::uuid[]);
 insert into public.factions (id, user_id, campaign_id, name, faction_type, audience, audience_members) values
   ('1292c000-0000-4000-8000-000000000109', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'faction-A', 'House', 'members', array['1292c000-0000-4000-8000-000000000102']::uuid[]),
   ('1292c000-0000-4000-8000-00000000010a', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'faction-H', 'Guild', 'members', array['1292c000-0000-4000-8000-000000000104']::uuid[]);
@@ -59,18 +59,18 @@ insert into public.npcs (id, user_id, campaign_id, name, player_visible_fields, 
   ('1292c000-0000-4000-8000-00000000010c', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'npc-A', array['name'], null, 'members', array['1292c000-0000-4000-8000-000000000102']::uuid[]),
   ('1292c000-0000-4000-8000-00000000010d', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'npc-via-place', array['name'], '1292c000-0000-4000-8000-00000000010b', 'nobody', '{}'::uuid[]),
   ('1292c000-0000-4000-8000-00000000010e', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'npc-nobody', array['name'], null, 'nobody', '{}'::uuid[]);
-insert into public.scriptorium_documents (id, user_id, campaign_id, title, player_visible_to) values
-  ('1292c000-0000-4000-8000-00000000010f', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'doc-A', array['1292c000-0000-4000-8000-000000000102']::uuid[]),
-  ('1292c000-0000-4000-8000-000000000110', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'doc-nobody', '{}'::uuid[]);
-insert into public.npc_memories (id, campaign_id, npc_id, kind, body, player_visible_to) values
-  ('1292c000-0000-4000-8000-000000000111', '1292c000-0000-4000-8000-000000000100', '1292c000-0000-4000-8000-00000000010c', 'learned', 'mem-A', array['1292c000-0000-4000-8000-000000000102']::uuid[]),
-  ('1292c000-0000-4000-8000-000000000112', '1292c000-0000-4000-8000-000000000100', '1292c000-0000-4000-8000-00000000010c', 'learned', 'mem-nobody', '{}'::uuid[]);
+insert into public.scriptorium_documents (id, user_id, campaign_id, title, audience, audience_members) values
+  ('1292c000-0000-4000-8000-00000000010f', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'doc-A', 'members', array['1292c000-0000-4000-8000-000000000102']::uuid[]),
+  ('1292c000-0000-4000-8000-000000000110', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'doc-nobody', 'nobody', '{}'::uuid[]);
+insert into public.npc_memories (id, campaign_id, npc_id, kind, body, audience, audience_members) values
+  ('1292c000-0000-4000-8000-000000000111', '1292c000-0000-4000-8000-000000000100', '1292c000-0000-4000-8000-00000000010c', 'learned', 'mem-A', 'members', array['1292c000-0000-4000-8000-000000000102']::uuid[]),
+  ('1292c000-0000-4000-8000-000000000112', '1292c000-0000-4000-8000-000000000100', '1292c000-0000-4000-8000-00000000010c', 'learned', 'mem-nobody', 'nobody', '{}'::uuid[]);
 insert into public.canon_entries (id, campaign_id, user_id, part, knowledge, title) values
   ('1292c000-0000-4000-8000-000000000113', '1292c000-0000-4000-8000-000000000100', '1292c000-0000-4000-8000-00000000f001', 'truth', 'all', 'truth-all');
 insert into public.quests (id, user_id, campaign_id, title, status) values ('1292c000-0000-4000-8000-000000000114', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'quest-null', 'active');
 insert into public.quest_beats (id, quest_id, campaign_id, title, visibility, audience, audience_members) values
   ('1292c000-0000-4000-8000-000000000115', '1292c000-0000-4000-8000-000000000114', '1292c000-0000-4000-8000-000000000100', 'beat-null', 'revealed', 'party', '{}');
-insert into public.puzzle_rooms (id, user_id, campaign_id, name, player_visible_to) values ('1292c000-0000-4000-8000-000000000116', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'puzzle-A', array['1292c000-0000-4000-8000-000000000102']::uuid[]);
+insert into public.puzzle_rooms (id, user_id, campaign_id, name, audience, audience_members) values ('1292c000-0000-4000-8000-000000000116', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'puzzle-A', 'members', array['1292c000-0000-4000-8000-000000000102']::uuid[]);
 -- A party-wide discovery: audience 'party' means every character.
 insert into public.monsters (id, user_id, name) values ('1292c000-0000-4000-8000-000000000117', '1292c000-0000-4000-8000-00000000f001', 'monster-null');
 insert into public.discovered_monsters (id, campaign_id, monster_id, audience, audience_members) values ('1292c000-0000-4000-8000-000000000118', '1292c000-0000-4000-8000-000000000100', '1292c000-0000-4000-8000-000000000117', 'party', '{}');

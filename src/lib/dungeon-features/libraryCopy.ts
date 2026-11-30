@@ -7,6 +7,7 @@
 // safe because `deleteUnreferencedByPublicUrl` sees the library column.
 
 import type { DungeonFeatureInsert, LibraryDungeonFeature } from "@/types/dungeonFeature.types";
+import { nobodyAudience } from "@/lib/reveal";
 import type { LibraryTrap, TrapInsert } from "@/types/trap.types";
 import type { LibraryPuzzle, PuzzleInsert } from "@/types/puzzle.types";
 import type { LibraryRollTable, RollTableEntry, RollTableInsert } from "@/types/rollTable.types";
@@ -37,7 +38,7 @@ export function libraryPuzzleToInsert(puzzle: LibraryPuzzle, campaignId: string)
     ...content,
     campaign_id: campaignId,
     shared_hints: [],
-    player_visible_to: [],
+    ...nobodyAudience(),
     location_id: null,
     dungeon_feature_id: null,
     library_dungeon_feature_id: null,

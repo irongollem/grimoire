@@ -40,7 +40,8 @@ const handout = {
   id: "d1",
   title: "The Tithe Ledger",
   campaign_id: "c1",
-  player_visible_to: [] as string[],
+  audience: "nobody" as "nobody" | "party" | "members",
+  audience_members: [] as string[],
   updated_at: "2026-10-04T10:00:00Z",
   theme: "letter" as const,
 };
@@ -114,7 +115,7 @@ describe("HandoutShareDialog", () => {
 
   it("says who is new and who already has it", async () => {
     mocks.preview.mockResolvedValue({ ...result, added: ["p3"] });
-    mountDialog({ handout: { ...handout, player_visible_to: ["p1", "p2"] }, initialRecipients: null });
+    mountDialog({ handout: { ...handout, audience: "members" as const, audience_members: ["p1", "p2"] }, initialRecipients: null });
     await flushPromises();
     boxes()[2].click();
     await flushPromises();
@@ -126,9 +127,17 @@ describe("HandoutShareDialog", () => {
     await flushPromises();
     expect(checked()).toEqual([true, true, false]);
     document.body.innerHTML = "";
-    mountDialog({ initialRecipients: ["p1"], handout: { ...handout, player_visible_to: ["p2"] } });
+    mountDialog({ initialRecipients: ["p1"], handout: { ...handout, audience: "members" as const, audience_members: ["p2"] } });
     await flushPromises();
     expect(checked()).toEqual([false, true, false]);
+  });
+
+  // Bug caught: a party-audience handout names no one in audience_members, so the dialog opened with nobody ticked
+  // and "take it back" never offered.
+  it("starts on every character when the handout is given to the party", async () => {
+    mountDialog({ initialRecipients: null, handout: { ...handout, audience: "party" as const, audience_members: [] } });
+    await flushPromises();
+    expect(checked()).toEqual([true, true, true]);
   });
 
   it("Whole party ticks everyone and, once everyone is ticked, clears them again", async () => {
@@ -153,7 +162,7 @@ describe("HandoutShareDialog", () => {
 
   it("offers to take a given handout back when everyone is unticked", async () => {
     mocks.takeBack.mockResolvedValue(true);
-    const wrapper = mountDialog({ handout: { ...handout, player_visible_to: ["p1"] } });
+    const wrapper = mountDialog({ handout: { ...handout, audience: "members" as const, audience_members: ["p1"] } });
     await flushPromises();
     expect(button("Take it back")).toBeUndefined();
     boxes()[0].click();
@@ -167,7 +176,7 @@ describe("HandoutShareDialog", () => {
 
   it("keeps the dialog open when taking the handout back is declined or fails", async () => {
     mocks.takeBack.mockResolvedValue(false);
-    const wrapper = mountDialog({ handout: { ...handout, player_visible_to: ["p1"] } });
+    const wrapper = mountDialog({ handout: { ...handout, audience: "members" as const, audience_members: ["p1"] } });
     await flushPromises();
     boxes()[0].click();
     await flushPromises();
@@ -178,7 +187,7 @@ describe("HandoutShareDialog", () => {
 
   it("says nothing would change when the dry run is empty, and gives nothing", async () => {
     mocks.preview.mockResolvedValue({ revealed: [], withheld: [], added: [], removed: [] });
-    mountDialog({ handout: { ...handout, player_visible_to: ["p1"] } });
+    mountDialog({ handout: { ...handout, audience: "members" as const, audience_members: ["p1"] } });
     await flushPromises();
     expect(bodyText()).toContain("Nothing would change.");
     expect(button("Reveal")?.hasAttribute("disabled")).toBe(true);
@@ -186,7 +195,7 @@ describe("HandoutShareDialog", () => {
 
   it("lets the DM reveal linked content when the holders are unchanged, and calls it Reveal", async () => {
     mocks.preview.mockResolvedValue({ ...result, added: [], removed: [] });
-    mountDialog({ handout: { ...handout, player_visible_to: ["p1"] } });
+    mountDialog({ handout: { ...handout, audience: "members" as const, audience_members: ["p1"] } });
     await flushPromises();
     expect(button("Reveal")?.hasAttribute("disabled")).toBe(false);
   });

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   describeAudienceChange,
   describeHiddenFromHolders,
-  describeHolders,
+  describeHandoutHolders,
   describeRevealed,
   describeWithheld,
 } from "./handoutShareSummary";
@@ -63,27 +63,22 @@ describe("describeRevealed deity and faction", () => {
   });
 });
 
-describe("describeHolders", () => {
-  it("lists names naturally", () => {
-    expect(describeHolders(["Mira"], 4)).toBe("Mira");
-    expect(describeHolders(["Mira", "Tor"], 4)).toBe("Mira and Tor");
-    expect(describeHolders(["Mira", "Tor", "Ash"], 4)).toBe("Mira, Tor and Ash");
+describe("describeHandoutHolders", () => {
+  const party = [
+    { id: "p1", name: "Mira" },
+    { id: "p2", name: "Tor" },
+    { id: "p3", name: "Ash" },
+  ];
+
+  // Bug caught: a party audience names no one in audience_members, so reading the list said "0 of 3".
+  it("says the whole party for a party audience, whatever the list holds", () => {
+    expect(describeHandoutHolders({ audience: "party", audience_members: [] }, party)).toBe("the whole party");
   });
 
-  it("says the whole party when everyone is in", () => {
-    expect(describeHolders(["Mira", "Tor"], 2)).toBe("the whole party");
-  });
-
-  it("a one-person party is named, not 'the whole party'", () => {
-    expect(describeHolders(["Mira"], 1)).toBe("Mira");
-  });
-
-  it("with an unknown party size, two names are just listed", () => {
-    expect(describeHolders(["Mira", "Tor"], 0)).toBe("Mira and Tor");
-  });
-
-  it("says no one for an empty list", () => {
-    expect(describeHolders([], 3)).toBe("no one");
+  it("names one or two members and counts more", () => {
+    expect(describeHandoutHolders({ audience: "members", audience_members: ["p1"] }, party)).toBe("Mira");
+    expect(describeHandoutHolders({ audience: "members", audience_members: ["p1", "p2"] }, party)).toBe("Mira and Tor");
+    expect(describeHandoutHolders({ audience: "members", audience_members: ["p1", "p2", "p3"] }, party)).toBe("3 of 3");
   });
 });
 

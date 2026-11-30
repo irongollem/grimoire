@@ -29,30 +29,31 @@ Invite links can be configured with roles (`player`), labels, expiry dates, and 
 
 Every reveal says who it was shared with. The eight world tables (NPCs, places, factions and their two membership tables,
 deities, pantheons, world links) hold the audience as a value, `audience` (`nobody` | `party` | `members`) plus
-`audience_members` (#1292 PR 6b; until then they held `player_visible_to` and the `shared_with_party` latch described
-below, and so do the seven that remain: notes, recipes, puzzles, handouts, canon entries and passages, NPC memories, until
-PR 6c/6d). A replacement character used to start with none of what the party knew. The latch tables' array now means the
+`audience_members` (#1292 PR 6b), and so do notes, puzzles, recipes, handouts (`scriptorium_documents`) and NPC memories
+(PR 6c; until then they held `player_visible_to` and the `shared_with_party` latch described below, and the two canon
+tables still do, until PR 6d). A replacement character used to start with none of what the party knew. The latch tables' array now means the
 whole party when the DM meant the whole party (`20261125222311_shared_with_party.sql`):
 
-- **`shared_with_party`** on each of those seven tables is derived on every write by `private.stamp_shared_with_party`:
+- **`shared_with_party`** on `canon_entries` and `canon_lore_passages` is derived on every write by `private.stamp_shared_with_party`:
   true when the row lists every character at the table. Clients never set it, and the stamp overrides a client that tries.
 - **The party at the table** is `private.active_party(campaign)`: party members without a memorial in effect, the same
   rule as `activeMembers` on the client. A fallen character stays a party member but is not someone to share with, so
   the reveal controls (`RevealControl`, `AudienceRevealControl`, `AudienceValueRevealControl`, the place, puzzle, NPC and
   monster ones) list `useActiveParty()`, and the Open Book's whole-party rule uses the same function.
 - **When the party changes** (a character made or attached, one falling or coming back), `private.reconcile_party_shares`
-  adds the newcomer to every latch-table row shared with the whole party, and marks a row that now lists everyone at the
+  adds the newcomer to every canon row shared with the whole party, and marks a row that now lists everyone at the
   table. A row that holds the audience value needs no write: `party` reads as every character the campaign has.
   An explicit audience stays explicit: a secret kept from one character is not widened to the next who joins. The
   widening is the server's write, not an edit: it keeps `updated_at`, and `guard_player_passage` lets it through though
   it runs inside the joining player's transaction (the transaction-local `grimoire.party_join` setting).
-- **The eight world tables, a discovered monster and a quest beat** hold the audience as a value, `audience` (`nobody` | `party` | `members`) plus
+- **The eight world tables, notes, puzzles, recipes, handouts, NPC memories, a discovered monster and a quest beat** hold the audience as a value, `audience` (`nobody` | `party` | `members`) plus
   `audience_members` (#1292 PR 6a for beats and monsters, where `visible_to` null was the party; PR 6b for the world
-  tables, where the latch and `player_visible_to` were dropped with the 16 stamp triggers on them). "Whole party", and a
+  tables and 6c for the five table tables, where the latch and `player_visible_to` were dropped with the stamp triggers on them;
+  `scriptorium_documents`' old text `audience` ('dm' | 'players', who a drawn book is for) is `drawn_for`). "Whole party", and a
   tick that reaches everyone at the table, store `party` (`useMonsterVisibility`, `AudienceValueRevealControl`), so a
-  character who joins later reads it with no write. The player projections of the world tables return `audience` and an
+  character who joins later reads it with no write. The player projections (the world tables, `get_player_visible_notes`, `get_player_visible_puzzles`, `get_player_recipes`) return `audience` and an
   empty `audience_members`: a player learns whether a row is theirs, never who else it is shown to.
-  `private.in_audience(audience, members, member)` is the rule (the boolean overload stays for the seven latch tables until PR 6d),
+  `private.in_audience(audience, members, member)` is the rule (the boolean overload stays for the two canon latch tables until PR 6d),
   and `audienceLabel` in `src/lib/reveal.ts` words it for the DM's screens.
 
 Rows shared before the change were read from the evidence once, in the migration: a row lists at least two characters
@@ -496,7 +497,7 @@ lightbox shows another character's passages told to the viewer (`PartyMemberStor
 
 Tab: `/play/journal?tab=handouts` (`PlayerJournalHandoutsTab.vue`) → `/play/handouts/:id` (`PlayerHandoutView.vue`, route `play-handout`).
 
-A handout is a `scriptorium_documents` row whose `player_visible_to` holds the player's `campaign_members.party_member_id`. Players can never write that column; the DM shares through `share_handout`. Both reads (`usePlayerHandouts`, `usePlayerHandout`) filter on `campaign_id` and `player_visible_to` in the query itself, take the error, and sit under the `player-handouts` query-key root that campaign live sync invalidates when a shared document changes (no polling). The list fetches summary columns only; the reader fetches the full row, and a withdrawn handout resolves to null and renders "Handout not available".
+A handout is a `scriptorium_documents` row whose `audience` / `audience_members` admit the player's character (`private.in_audience`; the party is stored as itself, #1292 PR 6c). Players can never write those columns; the DM shares through `share_handout`, which stores the party when every character at the table is ticked. Both reads (`usePlayerHandouts`, `usePlayerHandout`) go through the `get_player_handouts` / `get_player_handout` projections, take the error, and sit under the `player-handouts` query-key root that campaign live sync invalidates when a shared document changes (no polling). The list fetches summary columns only; the reader fetches the full row, and a withdrawn handout resolves to null and renders "Handout not available".
 
 - **Cards** show title, doc-type label, last-updated date and an `EntityNewDot`. New is membership in the `get_my_unread` set, so a DM edit does not relight the dot.
 - **Reader** is `ScriptoriumReader` with `audience="player"` (linked entities render from player projections only), `back-to="/play/journal?tab=handouts"`, constrained to a single readable column at `md` and up. Opening it marks the handout read, and a change while open re-marks it. `PlayerLayout` does not read `meta.fullscreenMobile`, so the view cancels the layout padding itself on phones.

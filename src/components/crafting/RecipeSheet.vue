@@ -6,9 +6,10 @@
         Was a read-only "Shared with players" pill further down — it stated the
         answer without letting the DM change it.
       -->
-      <AudienceRevealControl
+      <AudienceValueRevealControl
         :name="recipe.name"
-        :visible-to="recipe.player_visible_to"
+        :audience="recipe.audience"
+        :audience-members="recipe.audience_members"
         @change="reveal"
       />
       <AppButton variant="destructive" size="md" :icon="IconDelete" label="Delete" @click="handleDelete" />
@@ -143,7 +144,7 @@ import { IconDelete, IconEdit } from '@/lib/icons';
 import { useRoute, useRouter } from "vue-router";
 import { useConfirm } from "@/composables/useConfirm";
 import { useDeleteRecipe, useRecipeIngredients, useRecipeOutputs, useRecipeModifiers, useUpdateRecipe } from "@/composables/crafting/useCrafting";
-import AudienceRevealControl from "@/components/common/reveal/AudienceRevealControl.vue";
+import AudienceValueRevealControl from "@/components/common/reveal/AudienceValueRevealControl.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { useStoredItemRefs } from "@/composables/items/useStoredItemRefs";
 import { inventoryItemRef } from "@/lib/itemRef";
@@ -154,6 +155,7 @@ import FocalImage from "@/components/common/media/FocalImage.vue";
 import { resolveRecipeArt } from "@/lib/crafting/recipeArt";
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
 import { craftingTimeText } from "@/lib/crafting/craftingTime";
+import type { AudienceValue } from "@/types/audience.types";
 import type { CraftingRecipe } from "@/types/crafting.types";
 
 const props = defineProps<{ recipe: CraftingRecipe }>();
@@ -165,8 +167,8 @@ const { confirm } = useConfirm();
 const deleteMut = useDeleteRecipe();
 const { mutate: updateRecipe } = useUpdateRecipe();
 
-function reveal(playerVisibleTo: string[]) {
-  updateRecipe({ id: props.recipe.id, update: { player_visible_to: playerVisibleTo } });
+function reveal(next: AudienceValue) {
+  updateRecipe({ id: props.recipe.id, update: next });
 }
 
 const discipline = computed(() => getDiscipline(props.recipe.discipline));

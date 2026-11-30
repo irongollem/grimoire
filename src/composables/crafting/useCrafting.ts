@@ -23,6 +23,7 @@ import type { StarterRecipeDef } from "@/data/starterRecipes";
 import { WORKSHOP_LIBRARY_EQUIVALENTS } from "@/data/workshopLibraryEquivalents";
 import { gameSystemEdition } from "@/systems/registry";
 import { queueEmbeddingsInBackground } from "@/lib/queueEmbeddings";
+import { nobodyAudience, wholePartyAudience } from "@/lib/reveal";
 import { deleteUnreferencedByPublicUrl } from "@/lib/storage/deleteUnreferenced";
 
 const RECIPES_KEY    = "crafting-recipes";
@@ -386,10 +387,10 @@ export function useRevealAllRecipes() {
   const queryClient = useQueryClient();
   const campaign = useCampaignStore();
   return useMutation({
-    mutationFn: async (partyMemberIds: string[]) => {
+    mutationFn: async () => {
       const { error } = await supabase
         .from("crafting_recipes")
-        .update({ player_visible_to: partyMemberIds })
+        .update(wholePartyAudience())
         .eq("campaign_id", campaign.activeCampaignId!);
       if (error) throw error;
     },
@@ -873,7 +874,7 @@ export function useImportStarterRecipes() {
           requires_proficiency: def.requires_proficiency,
           requires_tools: def.requires_tools,
           discoverable: false,
-          player_visible_to: [],
+          ...nobodyAudience(),
         })))
         .select("id, name");
       if (rErr) throw rErr;

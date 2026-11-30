@@ -106,7 +106,8 @@ describe("npc memories", () => {
       body: "Will keep the key safe",
       session_id: null,
       party_member_ids: [],
-      player_visible_to: [],
+      audience: "members" as const,
+      audience_members: ["pm-1"],
     };
     await result().mutateAsync({ memory, npcLabel: "Mira" });
     const [saved] = fake.rows("npc_memories");

@@ -1,8 +1,8 @@
 <template>
   <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-body" data-testid="audience-line">
     <span>
-      <template v-if="holderNames.length">
-        <span class="font-semibold text-foreground">With {{ describeHolders(holderNames, party.length) }}</span>
+      <template v-if="handout.audience !== 'nobody'">
+        <span class="font-semibold text-foreground">With {{ holders }}</span>
       </template>
       <span v-else class="text-muted-foreground">Not given yet</span>
     </span>
@@ -26,15 +26,13 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import HandoutShareDialog from "@/scriptorium/components/HandoutShareDialog.vue";
 import { useParty } from "@/composables/party/useParty";
 import { usePendingHandoutReveals, type ShareableHandout } from "@/scriptorium/composables/useHandoutShare";
-import { describeHiddenFromHolders, describeHolders } from "@/scriptorium/lib/handoutShareSummary";
+import { describeHandoutHolders, describeHiddenFromHolders } from "@/scriptorium/lib/handoutShareSummary";
 
 const { handout } = defineProps<{ handout: ShareableHandout }>();
 
 const { data: partyData } = useParty();
 const party = computed(() => partyData.value ?? []);
-const holderNames = computed(() =>
-  party.value.filter((m) => handout.player_visible_to.includes(m.id)).map((m) => m.name),
-);
+const holders = computed(() => describeHandoutHolders(handout, party.value));
 
 const { hiddenNames } = usePendingHandoutReveals(computed(() => handout));
 const hiddenText = computed(() => describeHiddenFromHolders(hiddenNames.value));

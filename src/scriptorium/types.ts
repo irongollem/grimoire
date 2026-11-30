@@ -2,6 +2,7 @@ import type { JSONContent } from "@tiptap/core";
 import type { AiProvenance } from "@/ai/provenance";
 import type { PaperId } from "@/scriptorium/papers/papers";
 import type { Dressing } from "@/scriptorium/dressing/dressing";
+import type { Audience } from "@/types/audience.types";
 
 export type ScriptoriumDocType =
   | "custom"
@@ -92,10 +93,12 @@ export interface ScriptoriumDocument {
    *  never sets `demo_source` — that column exists only for the demo copy's
    *  quota exemption and is not part of this type. */
   campaign_id: string | null;
-  /** Party member ids holding this document as a handout (#970). Empty unless
-   *  the document belongs to a campaign; written only through `share_handout`,
-   *  which also applies what the handout's linked entries reveal. */
-  player_visible_to: string[];
+  /** Who holds this document as a handout (#970, #1292): nobody, the party or named members. Nobody unless the
+   *  document belongs to a campaign; written only through `share_handout`, which also applies what the handout's
+   *  linked entries reveal. */
+  audience: Audience;
+  /** The characters named when `audience` is `members`; empty otherwise. */
+  audience_members: string[];
   tags: string[];
   is_published: boolean;
   is_two_column: boolean;
@@ -110,8 +113,8 @@ export interface ScriptoriumDocument {
   /** The paper the pages are printed on, for books and handouts; null is the look's own. */
   paper_tone: ScriptoriumPaperTone | null;
   footer_style: ScriptoriumFooterStyle;
-  /** `scriptorium_documents.audience`, default `dm`. */
-  audience: ScriptoriumBookAudience;
+  /** `scriptorium_documents.drawn_for`, default `dm`: who an authored book is drawn for, not who holds it. */
+  drawn_for: ScriptoriumBookAudience;
   /** Where the document came from: `canon` for a book drawn from the campaign's canon, null for one the DM made (#1279). */
   drawn_from: "canon" | null;
   page_number_start: number;
@@ -184,11 +187,12 @@ export type ScriptoriumDocumentSummary = Pick<
   | "theme"
   | "tags"
   | "is_published"
-  | "player_visible_to"
+  | "audience"
+  | "audience_members"
   | "word_count"
   | "created_at"
   | "updated_at"
-  | "audience"
+  | "drawn_for"
   | "drawn_from"
 > & {
   /** PostgREST's embedded `scriptorium_chapters(count)`: always one row. */
@@ -198,9 +202,19 @@ export type ScriptoriumDocumentSummary = Pick<
 /** `paper_tone` and `footer_style` are left to the columns' defaults (the look's own paper, a plain footer) on insert. */
 export type ScriptoriumDocInsert = Omit<
   ScriptoriumDocument,
-  "id" | "user_id" | "created_at" | "updated_at" | "player_visible_to" | "word_count" | "paper_tone" | "footer_style" | "audience" | "drawn_from"
+  | "id"
+  | "user_id"
+  | "created_at"
+  | "updated_at"
+  | "audience"
+  | "audience_members"
+  | "word_count"
+  | "paper_tone"
+  | "footer_style"
+  | "drawn_for"
+  | "drawn_from"
 > &
-  Partial<Pick<ScriptoriumDocument, "paper_tone" | "footer_style" | "audience" | "drawn_from">>;
+  Partial<Pick<ScriptoriumDocument, "paper_tone" | "footer_style" | "drawn_for" | "drawn_from">>;
 export type ScriptoriumDocUpdate = Partial<ScriptoriumDocInsert>;
 
 /** One linked entry the handout would reveal, as `share_handout` reports it. */

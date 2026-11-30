@@ -7,20 +7,22 @@ import CraftingView from "./CraftingView.vue";
 import { useLowArt } from "@/composables/useLowArt";
 import { useListLayout } from "@/composables/useListLayout";
 
+const updateRecipe = vi.hoisted(() => vi.fn());
+
 useVirtualGridViewport({ viewportPx: 1000000, itemPx: 200 });
 
 const recipes = [
   {
     id: "r1", name: "Salve of Mending", discipline: "alchemy", dc: 12, crafting_time: 1,
     crafting_time_unit: "hours", requires_proficiency: true, requires_tools: false, discoverable: false,
-    player_visible_to: [], image_url: "https://x/salve.webp", image_focal_point: null,
+    audience: "nobody", audience_members: [], image_url: "https://x/salve.webp", image_focal_point: null,
   },
 ];
 
 vi.mock("@/composables/crafting/useCrafting", () => ({
   useCraftingRecipes: () => ({ data: ref(recipes), isLoading: ref(false) }),
   useDeleteRecipe: () => ({ mutateAsync: vi.fn() }),
-  useUpdateRecipe: () => ({ mutateAsync: vi.fn() }),
+  useUpdateRecipe: () => ({ mutateAsync: updateRecipe }),
   useImportStarterRecipes: () => ({ isPending: ref(false), mutateAsync: vi.fn() }),
   useRevealAllRecipes: () => ({ mutateAsync: vi.fn(), isPending: ref(false) }),
 }));
@@ -44,7 +46,7 @@ const stubs = {
   ListPageLayout: { template: "<div><slot /></div>" },
   InventionApprovalQueue: true,
   ManualHelpLink: true,
-  AudienceRevealControl: true,
+  AudienceValueRevealControl: true,
 };
 
 async function mountView() {
@@ -89,5 +91,16 @@ describe("CraftingView low art", () => {
     const w = await mountView();
     expect(w.find("[data-art-free]").exists()).toBe(false);
     expect(w.find("img").exists()).toBe(true);
+  });
+});
+
+describe("CraftingView sharing", () => {
+  beforeEach(() => setActivePinia(createPinia()));
+
+  // Bug: a row's reveal control still wrote `player_visible_to`, a column recipes no longer have.
+  it("saves a row's reveal as the audience pair, on that recipe", async () => {
+    const w = await mountView();
+    w.findComponent({ name: "AudienceValueRevealControl" }).vm.$emit("change", { audience: "party", audience_members: [] });
+    expect(updateRecipe).toHaveBeenCalledWith({ id: "r1", update: { audience: "party", audience_members: [] } });
   });
 });

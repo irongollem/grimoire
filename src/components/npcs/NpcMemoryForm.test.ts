@@ -61,7 +61,8 @@ describe("NpcMemoryForm secret picker", () => {
       body: "Let slip the bell",
       session_id: null,
       party_member_ids: [],
-      player_visible_to: [],
+      audience: "nobody",
+      audience_members: [],
       secret_entity_type: "location",
       secret_entity_id: "loc1",
       secret_id: "sec1",
@@ -122,7 +123,8 @@ describe("NpcMemoryForm saving", () => {
       body: "old",
       session_id: null,
       party_member_ids: [],
-      player_visible_to: [],
+      audience: "nobody",
+      audience_members: [],
       secret_entity_type: null,
       secret_entity_id: null,
       secret_id: null,
@@ -155,7 +157,7 @@ describe("NpcMemoryForm saving", () => {
     const w = mountForm(save);
     await chip(w, "Aria")?.trigger("click");
     await submit(w, "private");
-    expect(save.mock.calls[0][0].player_visible_to).toEqual([]);
+    expect(save.mock.calls[0][0]).toMatchObject({ audience: "nobody", audience_members: [] });
     expect(save.mock.calls[0][0].party_member_ids).toEqual(["m1"]);
   });
 
@@ -164,10 +166,10 @@ describe("NpcMemoryForm saving", () => {
     const w = mountForm(save);
     await sharedBox(w).setValue(true);
     await submit(w, "to all");
-    expect(save.mock.calls[0][0].player_visible_to).toEqual(["m1", "m2"]);
+    expect(save.mock.calls[0][0]).toMatchObject({ audience: "party", audience_members: [] });
     await chip(w, "Brom")?.trigger("click");
     await submit(w, "to Brom");
-    expect(save.mock.calls[1][0].player_visible_to).toEqual(["m2"]);
+    expect(save.mock.calls[1][0]).toMatchObject({ audience: "members", audience_members: ["m2"] });
   });
 
   it("unmarking a present member removes them from the line", async () => {
@@ -186,16 +188,17 @@ describe("NpcMemoryForm saving", () => {
       body: "typo",
       session_id: null,
       party_member_ids: ["m1", "m2"],
-      player_visible_to: ["m1"],
+      audience: "members",
+      audience_members: ["m1"],
       secret_entity_type: null,
       secret_entity_id: null,
       secret_id: null,
     } as unknown as NpcMemory;
     const w = mountForm(save, { initial });
     await submit(w, "fixed");
-    expect(save.mock.calls[0][0].player_visible_to).toEqual(["m1"]);
+    expect(save.mock.calls[0][0]).toMatchObject({ audience: "members", audience_members: ["m1"] });
     await chip(w, "Aria")?.trigger("click");
     await submit(w, "fixed again");
-    expect(save.mock.calls[1][0].player_visible_to).toEqual(["m2"]);
+    expect(save.mock.calls[1][0]).toMatchObject({ audience: "members", audience_members: ["m2"] });
   });
 });

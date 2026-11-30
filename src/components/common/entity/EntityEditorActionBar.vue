@@ -18,11 +18,12 @@
       <slot name="controls" />
 
       <!-- Reveal to players (if the entity has an audience) -->
-      <AudienceRevealControl
-        v-if="visibleTo !== undefined"
+      <AudienceValueRevealControl
+        v-if="audience !== undefined && audienceMembers !== undefined"
         :name="title"
-        :visible-to="visibleTo"
-        @change="emit('update:visibleTo', $event)"
+        :audience="audience"
+        :audience-members="audienceMembers"
+        @change="emit('update:audience', $event)"
       />
 
       <!-- Caller-defined extra buttons before Save (e.g. Generate, Send to Scriptorium) -->
@@ -72,11 +73,12 @@
 
 <script setup lang="ts">
 import { IconSave, IconDelete } from "@/lib/icons";
-import AudienceRevealControl from "@/components/common/reveal/AudienceRevealControl.vue";
+import AudienceValueRevealControl from "@/components/common/reveal/AudienceValueRevealControl.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import AutosaveStatus from "@/components/common/feedback/AutosaveStatus.vue";
 import type { AutosaveStatus as AutosaveState } from "@/composables/useAutosave";
+import type { Audience, AudienceValue } from "@/types/audience.types";
 
 defineProps<{
   title: string;
@@ -90,7 +92,9 @@ defineProps<{
   hideCancel?: boolean;
   createLabel?: string;
   error?: string | null;
-  visibleTo?: string[];
+  /** The entity's stored audience (#1292); both are given for the reveal control to show. */
+  audience?: Audience;
+  audienceMembers?: string[];
   /**
    * Opt-in for editors that save themselves (#958). Replaces Save with the shared
    * status line and relabels Cancel as Done; `canSave`/`saving` are then unused.
@@ -101,7 +105,7 @@ defineProps<{
 
 const emit = defineEmits<{
   (e: "update:title", value: string): void;
-  (e: "update:visibleTo", value: string[]): void;
+  (e: "update:audience", value: AudienceValue): void;
   (e: "save"): void;
   (e: "cancel"): void;
   (e: "delete"): void;

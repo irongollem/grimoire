@@ -7,9 +7,10 @@ const party = new Map([
   ["p2", "Wren"],
   ["p3", "Bramble"],
 ]);
-const base: Pick<ScriptoriumDocumentSummary, "theme" | "player_visible_to" | "word_count" | "scriptorium_chapters"> = {
+const base: Pick<ScriptoriumDocumentSummary, "theme" | "audience" | "audience_members" | "word_count" | "scriptorium_chapters"> = {
   theme: "letter",
-  player_visible_to: [],
+  audience: "nobody",
+  audience_members: [],
   word_count: 212,
   scriptorium_chapters: [{ count: 1 }],
 };
@@ -19,15 +20,15 @@ describe("documentMeta", () => {
     expect(documentMeta({ ...base, kind: "handout", theme: "notice" }, party)).toBe("Notice · not given yet");
   });
 
-  it("names the holders, and says the whole party when everyone has it", () => {
-    expect(documentMeta({ ...base, kind: "handout", player_visible_to: ["p1", "p2"] }, party)).toBe("Letter · with Pip and Wren");
-    expect(documentMeta({ ...base, kind: "handout", theme: "plain", player_visible_to: ["p1", "p2", "p3"] }, party)).toBe(
+  it("names the holders, and says the whole party for a party audience (even one that names no one, and not by counting ids)", () => {
+    expect(documentMeta({ ...base, kind: "handout", audience: "members", audience_members: ["p1", "p2"] }, party)).toBe("Letter · with Pip and Wren");
+    expect(documentMeta({ ...base, kind: "handout", theme: "plain", audience: "party", audience_members: [] }, party)).toBe(
       "Plain page · with the whole party",
     );
   });
 
   it("counts holders the active party cannot name instead of naming a stranger", () => {
-    expect(documentMeta({ ...base, kind: "handout", player_visible_to: ["p1", "gone"] }, party)).toBe("Letter · with 2 players");
+    expect(documentMeta({ ...base, kind: "handout", audience: "members", audience_members: ["p1", "gone"] }, party)).toBe("Letter · with 2 of 3");
   });
 
   it("sizes a book by chapters and words, singular for one chapter", () => {

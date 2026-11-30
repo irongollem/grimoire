@@ -7,8 +7,8 @@
 import type { Audience } from "@/types/audience.types";
 
 /**
- * The whole-party test for the tables that hold a `player_visible_to` list (canon entries and notes, until #1292
- * PR 6c/6d): true when `visibleTo` holds every party member and the party is not empty.
+ * The whole-party test for the tables that hold a `player_visible_to` list (canon entries, until #1292
+ * PR 6d): true when `visibleTo` holds every party member and the party is not empty.
  */
 export function wholeParty(
   visibleTo: readonly string[] | null | undefined,

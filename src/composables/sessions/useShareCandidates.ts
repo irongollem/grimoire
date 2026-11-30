@@ -75,7 +75,7 @@ export function useShareCandidates(kind: Ref<ShareKind>) {
         return places.value ?? [];
       case "handout":
         return (documents.value ?? [])
-          .filter((d) => d.campaign_id === campaign.activeCampaignId && d.player_visible_to.length === 0)
+          .filter((d) => d.campaign_id === campaign.activeCampaignId && d.audience === "nobody")
           .map((d) => ({ id: d.id, name: d.title }));
       case "creature":
         return (monsterIndex.value ?? [])

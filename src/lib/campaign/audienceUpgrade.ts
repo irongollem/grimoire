@@ -1,10 +1,11 @@
-import { audienceFromLatch } from "@/lib/reveal";
+import { audienceFromLatch, nobodyAudience } from "@/lib/reveal";
 import type { AudienceValue } from "@/types/audience.types";
 
 /**
- * The audience of a row of one of the eight world tables (NPCs, places, factions, their two membership tables,
- * deities, pantheons, world links) read from a backup or a `.grimoire` bundle, as the pair the tables hold now
- * (#1292 PR 6b). A file written before that held `player_visible_to` and the `shared_with_party` latch; those are
+ * The audience of a row of one of the tables that hold the pair (the eight world tables of #1292 PR 6b: NPCs,
+ * places, factions, their two membership tables, deities, pantheons, world links; and notes, puzzle rooms, crafting
+ * recipes, scriptorium documents and NPC memories of PR 6c) read from a backup or a `.grimoire` bundle, as the pair
+ * the tables hold now. A file written before that held `player_visible_to` and the `shared_with_party` latch; those are
  * translated the way the migration translated the stored rows (`audienceFromLatch`) and both old keys are dropped,
  * so nothing downstream ever sees them. A row that already carries the pair keeps it. This is old data in
  * someone's hands being upgraded on the way in, not a second path through the app.
@@ -33,4 +34,27 @@ export function clearedAudience<T extends Record<string, unknown>>(
 ): Omit<T, "player_visible_to" | "shared_with_party" | "audience" | "audience_members"> & AudienceValue {
   const { player_visible_to: _visibleTo, shared_with_party: _latch, audience: _audience, audience_members: _members, ...rest } = row;
   return { ...rest, audience: "nobody", audience_members: [] } as never;
+}
+
+/**
+ * `upgradedAudience` for a `scriptorium_documents` row, whose old text column `audience` ('dm' | 'players': who an
+ * authored book is drawn for) was renamed `drawn_for` when the enum `audience` arrived (#1292 PR 6c). The two sets of
+ * values are disjoint, so the value decides which shape the row has: `dm` / `players` is an older file (the text
+ * moves to `drawn_for`, the enum comes from the latch), and `nobody` / `party` / `members` is the pair already.
+ */
+export function upgradedDocumentAudience<T extends Record<string, unknown>>(
+  row: T,
+  mapIds: (ids: string[]) => string[] = (ids) => ids,
+): Omit<T, "player_visible_to" | "shared_with_party" | "audience" | "audience_members" | "drawn_for"> & AudienceValue & { drawn_for?: unknown } {
+  const { drawn_for: drawnFor, ...rest } = row;
+  const oldText = rest.audience === "dm" || rest.audience === "players" ? rest.audience : undefined;
+  const kept = drawnFor ?? oldText;
+  return { ...upgradedAudience(rest, mapIds), ...(kept === undefined ? {} : { drawn_for: kept }) } as never;
+}
+
+/** `clearedAudience` for a `scriptorium_documents` row: the same move of an older file's text `audience` to `drawn_for`. */
+export function clearedDocumentAudience<T extends Record<string, unknown>>(
+  row: T,
+): Omit<T, "player_visible_to" | "shared_with_party" | "audience" | "audience_members" | "drawn_for"> & AudienceValue & { drawn_for?: unknown } {
+  return { ...upgradedDocumentAudience(row), ...nobodyAudience() } as never;
 }

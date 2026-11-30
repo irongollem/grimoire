@@ -44,7 +44,7 @@ select is_empty(
   'no stamp trigger remains on the eight world tables');
 select is(
   (select count(*)::int from pg_trigger where not tgisinternal and tgfoid = 'private.stamp_shared_with_party'::regproc),
-  14, 'the seven tables not yet moved keep both stamp triggers');
+  4, 'only canon_entries and canon_lore_passages keep both stamp triggers (#1292 6d moves them)');
 select throws_ok(
   $$ insert into public.pantheons (user_id, campaign_id, name, audience, audience_members) values (gen_random_uuid(), gen_random_uuid(), 'x', 'members', '{}') $$,
   '23514', null, 'a members audience with no members is refused by the check, before any other constraint can');

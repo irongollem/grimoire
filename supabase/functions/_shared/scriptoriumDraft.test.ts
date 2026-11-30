@@ -40,7 +40,7 @@ const loc = (shared: boolean): DraftLocation => ({
 });
 const note = (id: string, shared: boolean, title = id): DraftNote => ({
   id, title, content: `content of ${id}`, session_id: "s1", session: { number: 3 }, session_real_date: "2026-09-01",
-  player_visible_to: shared ? ["p1"] : [],
+  ...(shared ? { audience: "members" as const, audience_members: ["p1"] } : { audience: "nobody" as const, audience_members: [] }),
 });
 
 describe("validateDraftRequest", () => {
@@ -181,6 +181,12 @@ describe("context blocks", () => {
     expect(text).toContain("- controls Saltgate");
     expect(text).not.toContain("owes them money");
     expect(text).not.toContain("tunnels under the quay");
+  });
+
+  // Bug caught: a note given to the whole party names no one in audience_members, so reading the list called it private.
+  it("counts a note shared with the whole party as shared with players", () => {
+    const party: DraftNote = { ...note("p", false), audience: "party", audience_members: [] };
+    expect(sessionNoteAllowed(party, "players")).toBe(true);
   });
 
   it("does not repeat the subject note when it also appears among its siblings", () => {

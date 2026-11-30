@@ -260,10 +260,22 @@ describe("npc_memory", () => {
     expect(CREATABLE_TYPES).toContain("npc_memory");
     const out = validateFields(
       memory,
-      { npc_id: id, kind: "promise", body: " Owes Wren a favour. ", session_id: id, party_member_ids: [id], player_visible_to: [id] },
+      { npc_id: id, kind: "promise", body: " Owes Wren a favour. ", session_id: id, party_member_ids: [id], audience: "members", audience_members: [id] },
       { partial: false },
     );
-    expect(out).toEqual({ npc_id: id, kind: "promise", body: "Owes Wren a favour.", session_id: id, party_member_ids: [id], player_visible_to: [id] });
+    expect(out).toEqual({ npc_id: id, kind: "promise", body: "Owes Wren a favour.", session_id: id, party_member_ids: [id], audience: "members", audience_members: [id] });
+  });
+
+  // Bug caught: a shared line written with a half-pair, which the database's check refuses as a raw constraint error.
+  it("holds audience_members non-empty exactly when the audience is members", () => {
+    const base = { npc_id: id, kind: "event", body: "x" };
+    expect(validateFields(memory, { ...base, audience: "party" }, { partial: false })).toMatchObject({ audience: "party", audience_members: [] });
+    expect(validateFields(memory, { ...base, audience: "nobody", audience_members: [] }, { partial: true })).toMatchObject({ audience: "nobody", audience_members: [] });
+    expect(() => validateFields(memory, { ...base, audience: "members" }, { partial: false })).toThrow(/at least one party member/);
+    expect(() => validateFields(memory, { ...base, audience: "party", audience_members: [id] }, { partial: false })).toThrow(/only goes with/);
+    expect(() => validateFields(memory, { ...base, audience_members: [id] }, { partial: false })).toThrow(/needs `audience`/);
+    expect(() => validateFields(memory, { ...base, audience: "everyone" }, { partial: false })).toThrow(/must be one of/i);
+    expect(() => validateFields(memory, { ...base, player_visible_to: [id] }, { partial: false })).toThrow(/Unknown field/);
   });
 
   it("accepts the secret block it discloses", () => {

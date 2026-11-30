@@ -33,8 +33,8 @@ const sources: PickerSources = {
   pantheons: [{ id: "p1", name: "Drowned Choir", audience: "party", audience_members: [] }],
   deities: [{ id: "d1", name: "Orla of the Light", pantheon: { name: "Drowned Choir" }, audience: "members", audience_members: ["a"] }],
   notes: [
-    { id: "no1", title: "Session 1", session_id: "s1", player_visible_to: ["a", "b"] },
-    { id: "no2", title: "The Flood", session_id: null, player_visible_to: ["a", "b"] },
+    { id: "no1", title: "Session 1", session_id: "s1", audience: "party", audience_members: [] },
+    { id: "no2", title: "The Flood", session_id: null, audience: "party", audience_members: [] },
   ],
   canon: [
     { id: "c-fall", title: "The Fall of the Guild", part: "lore", knowledge: null, player_visible_to: ["a", "b"] },
@@ -97,6 +97,9 @@ describe("buildPickerRows", () => {
     const list = rows(true);
     expect(byId(list, "no1").chapter).toBe("chronicle");
     expect(byId(list, "no1").detail).toBeNull();
+    // A note stored as the party is the whole party's, and one that names members is not (it fails if the note arm reads a list).
+    expect(byId(list, "no1").audience).toBe("party");
+    expect(byId(list, "no1").eligible).toBe(true);
     // A note with no session is the DM's own: Lore and Legend is the canon.
     expect(list.some((r) => r.id === "no2")).toBe(false);
   });
@@ -204,13 +207,13 @@ describe("buildPickerRows", () => {
     expect(new Set(list.map((r) => r.key)).size).toBe(2);
   });
 
-  it("with no party loaded, a row stored as the party is still eligible, and a canon list is not", () => {
+  it("with no party loaded, a row stored as the party (a note too) is still eligible, and a canon list is not", () => {
     const list = buildPickerRows(sources, [], { includeShared: true }, []);
-    // The database reads `audience = 'party'` whoever is in the party today; canon and notes still hold a list,
+    // The database reads `audience = 'party'` whoever is in the party today; canon still holds a list,
     // which names the whole party only when it names every character, so with no party nothing of theirs qualifies
     // (a truth known to all needs no party to be read by).
     expect(list.filter((r) => r.eligible).map((r) => r.id).sort()).toEqual(
-      ["c-all", "f1", "l-coast", "l-far", "n-orla", "p1"].sort(),
+      ["c-all", "f1", "l-coast", "l-far", "n-orla", "no1", "p1"].sort(),
     );
   });
 });

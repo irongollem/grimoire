@@ -734,7 +734,7 @@ owner_user_id = auth.uid() or (owner_user_id is null and user_id = auth.uid())
 - `crafting_recipe_grants_select` asked for the creator alone, so the owner of
   a DM-made character could not read the recipes granted to their own character. (The table
   itself was later dropped as unread, `20261008233451`: recipes reach a character
-  through `crafting_recipes.player_visible_to`.)
+  through `crafting_recipes.audience` / `audience_members`.)
 
 #### Look after my character (#1059, migration `20261014214947`)
 

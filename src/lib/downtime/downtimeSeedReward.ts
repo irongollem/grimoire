@@ -6,6 +6,7 @@ import type {
   DowntimeSeedNote,
   DowntimeSeedNpc,
 } from "@/types/downtime.types";
+import { nobodyAudience } from "@/lib/reveal";
 import { markdownToTiptapJson } from "@/lib/tiptap/markdownToTiptap";
 
 /**
@@ -102,7 +103,7 @@ export function noteInsertFromSeed(note: DowntimeSeedNote): Omit<NoteInsert, "ca
     tags: [...note.tags],
     session_id: null,
     is_pinned: false,
-    player_visible_to: [],
+    ...nobodyAudience(),
     session_start_year: null,
     session_start_month: null,
     session_start_day: null,

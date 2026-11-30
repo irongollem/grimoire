@@ -393,7 +393,7 @@ const html = useBookChapterHtml({
   // The layout runs whenever the book is open, so every body is always wanted.
   enabled: ref(true),
   // A players' book is laid out from what the whole party may read, never from the DM's tables (#1226).
-  audience: computed(() => doc.audience),
+  audience: computed(() => doc.drawn_for),
   campaignId: computed(() => settings.draft.campaignId),
   worldDate: (year, month, day) => calendar.adapter.formatDate(year, month, day, null),
 });
@@ -402,7 +402,7 @@ const html = useBookChapterHtml({
  * The campaign the export may bundle data from. A players' book never offers "Attach the campaign data": the bundle
  * carries the DM's own rows of everything the book links, which is exactly what a players' book must not hand out.
  */
-const exportCampaignId = computed(() => (doc.audience === "players" ? null : settings.draft.campaignId));
+const exportCampaignId = computed(() => (doc.drawn_for === "players" ? null : settings.draft.campaignId));
 
 function onEdit(json: JSONContent) {
   live.value = { id: currentId.value, json };

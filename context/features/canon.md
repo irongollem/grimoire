@@ -909,7 +909,7 @@ Since the 24 Nov rebuild the Chronicle is no longer a Canon chapter, and since t
 `useCanonUiStore`), each with the note linked to it (`chronicleItems` in `canonChronicle.ts`; its newest when several are
 linked; a note with no session is never shown). An entry (`ChronicleEntry`) carries the session number and title, the day
 it was played, its date **in the world** (the note's `session_start_year/month/day` through
-`useCalendarStore().adapter.formatDate`), who the note is shared with (`audienceLabel` of `player_visible_to`, "Not shared
+`useCalendarStore().adapter.formatDate`), who the note is shared with (`audienceLabel` of the note's `audience` pair, "Not shared
 yet" when nobody), the note's title as a link, the first picture in it and an excerpt, and "What the party learned" as
 one list (below). A session with no note offers
 **Write the chronicle** and **Draft with the Chronicler**, both `sessionNoteRoute()` into the note editor. Entries show ten

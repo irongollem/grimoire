@@ -45,7 +45,7 @@ describe("useGeneratePuzzle", () => {
   it("saves the puzzle private to the active campaign", async () => {
     const outcome = await useGeneratePuzzle().generateAndCreatePuzzle("A crypt", { generateImage: true });
     expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({
-      name: "Flooded Crypt", campaign_id: "c1", description: "doc:d", image_url: "p.webp",
+      name: "Flooded Crypt", campaign_id: "c1", description: "doc:d", image_url: "p.webp", audience: "nobody", audience_members: [],
     }));
     expect(outcome).toMatchObject({ id: "r1", name: "Flooded Crypt", picture: "saved" });
   });

@@ -9,7 +9,7 @@
 
     <template #actions>
       <ListActionButton
-        v-if="auth.isDM && playerIds.length"
+        v-if="auth.isDM && hasPlayers"
         :icon="IconReveal"
         :loading="revealAllPending"
         label="Reveal All"
@@ -104,9 +104,10 @@
             </template>
             <template #actions-end="{ artFree }">
               <div @click.prevent.stop>
-                <AudienceRevealControl
+                <AudienceValueRevealControl
                   :name="recipe.name"
-                  :visible-to="recipe.player_visible_to"
+                  :audience="recipe.audience"
+                  :audience-members="recipe.audience_members"
                   :form="artFree ? 'inline' : 'overlay'"
                   @change="onVisibilityChange(recipe, $event)"
                 />
@@ -150,9 +151,10 @@
           >
             <template #actions>
               <div class="flex items-center gap-1">
-                <AudienceRevealControl
+                <AudienceValueRevealControl
                   :name="recipe.name"
-                  :visible-to="recipe.player_visible_to"
+                  :audience="recipe.audience"
+                  :audience-members="recipe.audience_members"
                   @change="onVisibilityChange(recipe, $event)"
                 />
                 <AppButton
@@ -186,7 +188,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import InventionApprovalQueue from "@/components/crafting/invention/InventionApprovalQueue.vue";
 import ManualHelpLink from "@/components/common/ManualHelpLink.vue";
 import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
-import AudienceRevealControl from "@/components/common/reveal/AudienceRevealControl.vue";
+import AudienceValueRevealControl from "@/components/common/reveal/AudienceValueRevealControl.vue";
 import { CRAFTING_DISCIPLINES, getDiscipline } from "@/lib/crafting/disciplines";
 import { craftingTimeText } from "@/lib/crafting/craftingTime";
 import { useCraftingRecipes, useDeleteRecipe, useImportStarterRecipes, useUpdateRecipe, useRevealAllRecipes } from "@/composables/crafting/useCrafting";
@@ -209,6 +211,7 @@ import { useOpenGenerator } from "@/composables/ask/useOpenGenerator";
 import { useGameSystem } from "@/composables/rules/useGameSystem";
 import { useCampaignStore } from "@/stores/campaign";
 import { useAuthStore } from "@/stores/auth";
+import type { AudienceValue } from "@/types/audience.types";
 import type { CraftingRecipe } from "@/types/crafting.types";
 
 const craftingUi = useCraftingUiStore();
@@ -233,24 +236,22 @@ const { mutateAsync: updateRecipe } = useUpdateRecipe();
 const { confirm } = useConfirm();
 const { data: members } = useCampaignMembers();
 
-const playerIds = computed(() =>
-  (members.value ?? [])
-    .filter((m) => m.role === "player" && m.party_member_id !== null)
-    .map((m) => m.party_member_id as string),
+const hasPlayers = computed(() =>
+  (members.value ?? []).some((m) => m.role === "player" && m.party_member_id !== null),
 );
 
 const { mutateAsync: revealAll, isPending: revealAllPending } = useRevealAllRecipes();
 
 async function revealAllRecipes() {
-  if (!playerIds.value.length) return;
-  await revealAll(playerIds.value);
+  if (!hasPlayers.value) return;
+  await revealAll();
 }
 
 // Persist a visibility change from the list row. The toggle is wrapped in
 // `@click.stop` above so clicking inside the popover doesn't navigate to
 // the editor.
-async function onVisibilityChange(recipe: CraftingRecipe, visibleTo: string[]) {
-  await updateRecipe({ id: recipe.id, update: { player_visible_to: visibleTo } });
+async function onVisibilityChange(recipe: CraftingRecipe, next: AudienceValue) {
+  await updateRecipe({ id: recipe.id, update: next });
 }
 
 const importMutation = useImportStarterRecipes();

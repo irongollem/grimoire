@@ -73,7 +73,7 @@ export interface UsePuzzlesOptions {
  *  belongs to. Sharing sets it (a puzzle cannot be shown to players without a
  *  campaign to show it in) and the Scope control sets it directly — so a
  *  shared puzzle is a scoped puzzle, and stops appearing in the DM's other
- *  campaigns. Whether its players can see it is `player_visible_to`. */
+ *  campaigns. Whether its players can see it is `audience`. */
 export function usePuzzles(getOptions?: () => UsePuzzlesOptions) {
   const query = useQuery({ queryKey: [QUERY_KEY], queryFn: fetchPuzzles });
   const { activeCampaignId } = storeToRefs(useCampaignStore());

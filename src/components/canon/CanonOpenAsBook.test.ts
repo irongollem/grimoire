@@ -23,7 +23,7 @@ const book = (over: Record<string, unknown>) => ({
   campaign_id: "c1",
   kind: "book",
   doc_type: "custom",
-  audience: "dm",
+  drawn_for: "dm",
   drawn_from: "canon",
   title: "Kind Country: the DM's book",
   created_at: "2026-11-01T00:00:00Z",
@@ -50,7 +50,7 @@ describe("CanonOpenAsBook", () => {
       book({ id: "old" }),
       book({ id: "new", created_at: "2026-11-20T00:00:00Z" }),
       book({ id: "other-campaign", campaign_id: "c2", created_at: "2026-11-23T00:00:00Z" }),
-      book({ id: "players", title: "Kind Country: the players' book", audience: "players", created_at: "2026-11-23T00:00:00Z" }),
+      book({ id: "players", title: "Kind Country: the players' book", drawn_for: "players", created_at: "2026-11-23T00:00:00Z" }),
     ];
     await click();
     expect(mocks.start).not.toHaveBeenCalled();

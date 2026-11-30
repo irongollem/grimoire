@@ -21,12 +21,12 @@ insert into public.campaign_members (campaign_id, user_id, role, display_name, p
 on conflict (campaign_id, user_id) do update set role = excluded.role, party_member_id = excluded.party_member_id;
 
 -- Shared now: the writers log each reveal.
-insert into public.notes (id, user_id, campaign_id, title, player_visible_to) values
+insert into public.notes (id, user_id, campaign_id, title, audience, audience_members) values
   ('12930000-0000-4000-8000-000000000030', '12930000-0000-4000-8000-000000000001', '12930000-0000-4000-8000-000000000010',
-   'The ferryman''s debt', array['12930000-0000-4000-8000-000000000020']::uuid[]);
-insert into public.puzzle_rooms (id, user_id, campaign_id, name, player_visible_to) values
+   'The ferryman''s debt', 'members', array['12930000-0000-4000-8000-000000000020']::uuid[]);
+insert into public.puzzle_rooms (id, user_id, campaign_id, name, audience, audience_members) values
   ('12930000-0000-4000-8000-000000000040', '12930000-0000-4000-8000-000000000001', '12930000-0000-4000-8000-000000000010',
-   'The singing door', array['12930000-0000-4000-8000-000000000020']::uuid[]);
+   'The singing door', 'members', array['12930000-0000-4000-8000-000000000020']::uuid[]);
 insert into public.quests (id, user_id, campaign_id, title, status) values
   ('12930000-0000-4000-8000-000000000050', '12930000-0000-4000-8000-000000000001', '12930000-0000-4000-8000-000000000010',
    'The lost bell', 'active');

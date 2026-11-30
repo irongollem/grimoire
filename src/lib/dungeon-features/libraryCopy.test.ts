@@ -126,7 +126,8 @@ describe("libraryPuzzleToInsert", () => {
     expect(insert.image_focal_point).toEqual({ x: 0.5, y: 0.5 });
     expect(insert.campaign_id).toBe("camp-1");
     expect(insert.shared_hints).toEqual([]);
-    expect(insert.player_visible_to).toEqual([]);
+    expect(insert.audience).toBe("nobody");
+    expect(insert.audience_members).toEqual([]);
     expect(insert.location_id).toBeNull();
     expect(insert.dungeon_feature_id).toBeNull();
     expect(insert.library_dungeon_feature_id).toBeNull();

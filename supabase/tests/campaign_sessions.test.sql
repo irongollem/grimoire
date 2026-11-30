@@ -104,7 +104,7 @@ update public.locations set audience = 'members', audience_members = array['9850
 select is((select session_id::text from public.reveals where location_id = '98500000-0000-4000-8000-000000000070'),
   current_setting('grimoire.s15'), 'a place shared during play is recorded, in the open session');
 
-update public.scriptorium_documents set player_visible_to = array['98500000-0000-4000-8000-000000000030']::uuid[]
+update public.scriptorium_documents set audience = 'members', audience_members = array['98500000-0000-4000-8000-000000000030']::uuid[]
  where id = '98500000-0000-4000-8000-000000000080';
 select is((select session_id::text from public.reveals where document_id = '98500000-0000-4000-8000-000000000080'),
   current_setting('grimoire.s15'), 'a handout shared during play is recorded, in the open session');

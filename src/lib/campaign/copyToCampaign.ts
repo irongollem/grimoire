@@ -233,8 +233,8 @@ const SOURCE_IDENTITY_TABLES = new Set<BulkScopeTable>(["items", "spells", "mons
  * row. Keyed by referenced table name so the caller can batch one `.in()`
  * lookup per target table across a whole selection.
  *
- * `puzzle_rooms.player_visible_to` and the `audience_members` of `npcs` and
- * `factions` are all deliberately absent — each names the *source* campaign's
+ * The audience (`audience_members`) of `puzzle_rooms`, `npcs` and
+ * `factions` is deliberately absent — each names the *source* campaign's
  * party members (or, for `audience: 'party'`, its party), a categorical clear
  * rather than a dangling-reference case (see `buildCopyPlan`), so none of them
  * is ever looked up.
@@ -444,11 +444,12 @@ export function buildCopyPlan(
     case "puzzle_rooms": {
       clearScalarRef(payload, "location_id", targetCampaignId, referenced, "Location", dropped);
       clearScalarRef(payload, "dungeon_feature_id", targetCampaignId, referenced, "Dungeon feature", dropped);
-      // Categorical, not a dangling-reference case: player_visible_to names the
-      // SOURCE campaign's party members, who are not members of the target
-      // campaign at all — there is nothing here for the DM to be told they
-      // lost, so it is cleared silently and never appears in `dropped`.
-      payload.player_visible_to = [];
+      // Categorical, not a dangling-reference case: the audience names the
+      // SOURCE campaign's party (or its members), who are not members of the
+      // target campaign at all — there is nothing here for the DM to be told
+      // they lost, so it is cleared to `nobody` silently and never appears
+      // in `dropped`.
+      Object.assign(payload, nobodyAudience());
       break;
     }
     case "loot_tables": {

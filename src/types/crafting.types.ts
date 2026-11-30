@@ -1,4 +1,5 @@
 import type { AiProvenance } from "@/ai/provenance";
+import type { Audience } from "@/types/audience.types";
 import type { InventionBenchEntry, InventionDraft, InventionMode, InventionStatus } from "@edge-shared/invention/types.ts";
 
 export type CraftingDiscipline =
@@ -32,7 +33,9 @@ export interface CraftingRecipe {
   requires_tools: boolean;
   /** A player can find this recipe by experimenting (craft_experiment, #1103). Off keeps it secret. */
   discoverable: boolean;
-  player_visible_to: string[];
+  /** Who the recipe is shown to: nobody, the party or the named characters (#1292 6c). Players read it with `audience_members` empty. */
+  audience: Audience;
+  audience_members: string[];
   /** The DM's own picture. Null shows the primary output's art instead
    *  (`resolveRecipeArt`, src/lib/crafting/recipeArt.ts). */
   image_url: string | null;

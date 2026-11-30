@@ -266,12 +266,12 @@ describe("executeImport scriptorium document audience", () => {
     fake.reset();
   });
 
-  it("remaps player_visible_to onto the restored party, exactly as notes do", async () => {
+  it("remaps audience_members onto the restored party, exactly as notes do", async () => {
     const backup = backupWith({
       party_members: [member],
-      notes: [{ id: "note-1", player_visible_to: ["pm-1", "pm-gone"] }],
+      notes: [{ id: "note-1", audience: "members", audience_members: ["pm-1", "pm-gone"] }],
       scriptorium_documents: [
-        { id: "doc-1", title: "Handout", player_visible_to: ["pm-1", "pm-gone"] },
+        { id: "doc-1", title: "Handout", audience: "members", audience_members: ["pm-1", "pm-gone"], drawn_for: "players" },
       ],
     });
     await executeImport(backup, "Restored");
@@ -279,9 +279,10 @@ describe("executeImport scriptorium document audience", () => {
     const doc = inserted.find((i) => i.table === "scriptorium_documents")!.rows[0];
     const note = inserted.find((i) => i.table === "notes")!.rows[0];
     expect(pm.id).not.toBe("pm-1");
-    expect((doc.player_visible_to as string[])[0]).toBe(pm.id);
+    expect((doc.audience_members as string[])[0]).toBe(pm.id);
     // An id the backup cannot map is handled the same way as on notes.
-    expect(doc.player_visible_to).toEqual(note.player_visible_to);
+    expect(doc.audience_members).toEqual(note.audience_members);
+    expect(doc).toMatchObject({ audience: "members", drawn_for: "players" });
   });
 });
 
@@ -296,7 +297,7 @@ describe("executeImport scriptorium chapters", () => {
 
   it("restores the chapters under the restored book's new id, books before chapters", async () => {
     const backup = backupWith({
-      scriptorium_documents: [{ id: "doc-1", title: "Handbook", kind: "book", player_visible_to: [] }],
+      scriptorium_documents: [{ id: "doc-1", title: "Handbook", kind: "book", audience: "nobody", audience_members: [] }],
       scriptorium_chapters: [
         { id: "ch-1", document_id: "doc-1", position: 0, title: "", word_count: 0, content: bodyWith({ type: "paragraph" }) },
         { id: "ch-2", document_id: "doc-1", position: 1, title: "", word_count: 0, content: bodyWith({ type: "paragraph" }) },
@@ -315,7 +316,7 @@ describe("executeImport scriptorium chapters", () => {
   it("points a restored chapter's mention at the restored NPC, not the old campaign's", async () => {
     const backup = backupWith({
       npcs: [{ id: "npc-1", name: "Mira" }],
-      scriptorium_documents: [{ id: "doc-1", title: "Handout", player_visible_to: [] }],
+      scriptorium_documents: [{ id: "doc-1", title: "Handout", audience: "nobody", audience_members: [] }],
       scriptorium_chapters: [
         { id: "ch-1", document_id: "doc-1", position: 0, title: "", word_count: 0, content: bodyWith(mention("npc-1")) },
       ],
@@ -339,7 +340,7 @@ describe("executeImport scriptorium chapters", () => {
     const backup = backupWith({
       scriptorium_documents: [
         {
-          id: "doc-1", title: "Handbook", player_visible_to: [],
+          id: "doc-1", title: "Handbook", audience: "nobody", audience_members: [],
           page_furniture: [{ id: "fx", kind: "watermark", anchor: { type: "page", chapterId: "ch-2", page: 1 }, x: 0, y: 0, width: 30, z: "under", props: {} }],
         },
       ],
@@ -359,7 +360,7 @@ describe("executeImport scriptorium chapters", () => {
     const backup = backupWith({
       npcs: [{ id: "npc-1", name: "Mira" }],
       scriptorium_documents: [
-        { id: "doc-old", title: "Old", player_visible_to: [], content: JSON.stringify(bodyWith(mention("npc-1"))) },
+        { id: "doc-old", title: "Old", audience: "nobody", audience_members: [], content: JSON.stringify(bodyWith(mention("npc-1"))) },
       ],
     });
     await executeImport(backup, "Restored");
@@ -519,10 +520,11 @@ describe("executeImport NPC memories (#1019)", () => {
     kind: "promise",
     body: "Swore to keep the ferry open.",
     party_member_ids: ["pm-1", "pm-gone"],
-    player_visible_to: ["pm-1"],
+    audience: "members",
+    audience_members: ["pm-1"],
   };
 
-  it("remaps the NPC, session and both audience arrays onto the restored rows", async () => {
+  it("remaps the NPC, session, the people present and the audience onto the restored rows", async () => {
     const backup = backupWith({
       party_members: [member],
       npcs: [{ id: "npc-1", name: "Bram" }],
@@ -543,7 +545,7 @@ describe("executeImport NPC memories (#1019)", () => {
     expect(row.npc_id).toBe(npc.id);
     expect(row.session_id).toBe(session.id);
     expect((row.party_member_ids as string[])[0]).toBe(pm.id);
-    expect(row.player_visible_to).toEqual([pm.id]);
+    expect(row).toMatchObject({ audience: "members", audience_members: [pm.id] });
   });
 
   it("remaps the secret's entity and keeps the block id", async () => {
@@ -959,5 +961,67 @@ describe("parseBackupFile versions", () => {
     const old = new File([JSON.stringify({ version: "3", file_type: "backup", campaign: { id: "c", ruleset: "2024" }, quest_consequences: [], party_members: [], character_classes: [], custom_classes: [], custom_subclasses: [] })], "b.grimoire-backup");
     const backup = await parseBackupFile(old);
     expect(backup.campaign).toEqual({ id: "c", game_system: "dnd5e-2024" });
+  });
+});
+
+describe("executeImport upgrades the audience of a backup taken before #1292 6c", () => {
+  beforeEach(() => {
+    inserted.length = 0;
+    fake.reset();
+  });
+  const rowsOf = (table: string) => inserted.find((i) => i.table === table)!.rows;
+  const latched = { player_visible_to: ["pm-1", "pm-2"], shared_with_party: true };
+  const listed = { player_visible_to: ["pm-1"], shared_with_party: false };
+  const empty = { player_visible_to: [], shared_with_party: false };
+
+  // Bug caught: a latched note, puzzle, recipe or memory restored private, or with the dropped columns still on the insert.
+  it("reads the latch as the party, a list as its members and an empty list as nobody, on notes, puzzles, recipes and memories", async () => {
+    const backup = backupWith({
+      party_members: [member, { id: "pm-2", name: "Edda", ruleset: "2024" }],
+      npcs: [{ id: "npc-1", name: "Bram" }],
+      notes: [{ id: "n1", ...latched }, { id: "n2", ...listed }, { id: "n3", ...empty }],
+      puzzle_rooms: [{ id: "pz1", ...latched }, { id: "pz2", ...listed }],
+      crafting_recipes: [{ id: "r1", ...latched }, { id: "r2", ...listed }],
+      npc_memories: [{ id: "m1", npc_id: "npc-1", kind: "promise", body: "x", party_member_ids: [], ...latched }, { id: "m2", npc_id: "npc-1", kind: "promise", body: "y", party_member_ids: [], ...listed }],
+    });
+    await executeImport(backup, "Restored");
+    const pm1 = rowsOf("party_members")[0];
+    for (const table of ["notes", "puzzle_rooms", "crafting_recipes", "npc_memories"]) {
+      const rows = rowsOf(table);
+      expect(rows[0], table).toMatchObject({ audience: "party", audience_members: [] });
+      expect(rows[1], table).toMatchObject({ audience: "members", audience_members: [pm1.id] });
+      for (const row of rows) {
+        expect(row, table).not.toHaveProperty("player_visible_to");
+        expect(row, table).not.toHaveProperty("shared_with_party");
+      }
+    }
+    expect(rowsOf("notes")[2]).toMatchObject({ audience: "nobody", audience_members: [] });
+  });
+
+  // Bug caught: an older book's 'players' text read as the enum (insert error) or dropped (the book draws for the DM).
+  it("moves an older book's text audience to drawn_for and reads its sharing from the latch", async () => {
+    const backup = backupWith({
+      party_members: [member],
+      scriptorium_documents: [
+        { id: "d1", title: "Old latched", audience: "players", ...latched },
+        { id: "d2", title: "Old listed", audience: "dm", ...listed },
+      ],
+    });
+    await executeImport(backup, "Restored");
+    const pm = rowsOf("party_members")[0];
+    const [d1, d2] = rowsOf("scriptorium_documents");
+    expect(d1).toMatchObject({ drawn_for: "players", audience: "party", audience_members: [] });
+    expect(d2).toMatchObject({ drawn_for: "dm", audience: "members", audience_members: [pm.id] });
+    expect(d1).not.toHaveProperty("player_visible_to");
+  });
+
+  // Bug caught: a newer backup's pair read as an older file (its enum thrown away for a latch it does not have).
+  it("keeps a book that already carries the pair", async () => {
+    const backup = backupWith({
+      party_members: [member],
+      scriptorium_documents: [{ id: "d1", title: "New", audience: "party", audience_members: [], drawn_for: "dm" }],
+    });
+    await executeImport(backup, "Restored");
+    expect(rowsOf("scriptorium_documents")[0]).toMatchObject({ drawn_for: "dm", audience: "party", audience_members: [] });
   });
 });

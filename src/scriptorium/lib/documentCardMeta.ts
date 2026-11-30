@@ -3,7 +3,7 @@
  * says how it stands. A handout says its paper and who holds it ("Letter · with
  * Pip and Wren", "Notice · not given yet"); a book says its size.
  */
-import { describeHolders } from "@/scriptorium/lib/handoutShareSummary";
+import { describeHandoutHolders } from "@/scriptorium/lib/handoutShareSummary";
 import { scriptoriumLook } from "@/scriptorium/lib/looks";
 import type { ScriptoriumDocumentSummary, ScriptoriumKind } from "@/scriptorium/types";
 
@@ -11,19 +11,14 @@ export const KIND_LABELS: Record<ScriptoriumKind, string> = { handout: "Handout"
 
 type CardDoc = Pick<
   ScriptoriumDocumentSummary,
-  "kind" | "theme" | "player_visible_to" | "word_count" | "scriptorium_chapters"
+  "kind" | "theme" | "audience" | "audience_members" | "word_count" | "scriptorium_chapters"
 >;
 
-/** "with Pip and Wren", "with the whole party", "not given yet". Holders the active party cannot name are counted. */
+/** "with Pip and Wren", "with the whole party", "not given yet". Holders the active party cannot name are counted ("2 of 3"). */
 function audience(doc: CardDoc, partyNames: ReadonlyMap<string, string>): string {
-  const ids = doc.player_visible_to;
-  if (ids.length === 0) return "not given yet";
-  const names = ids.flatMap((id) => {
-    const name = partyNames.get(id);
-    return name === undefined ? [] : [name];
-  });
-  if (names.length < ids.length) return `with ${ids.length} ${ids.length === 1 ? "player" : "players"}`;
-  return `with ${describeHolders(names, partyNames.size)}`;
+  if (doc.audience === "nobody") return "not given yet";
+  const party = [...partyNames].map(([id, name]) => ({ id, name }));
+  return `with ${describeHandoutHolders(doc, party)}`;
 }
 
 export function documentMeta(doc: CardDoc, partyNames: ReadonlyMap<string, string>): string {

@@ -14,8 +14,8 @@ import type { Audience, AudienceValue } from "@/types/audience.types";
  * the reveal less useful than the one next to it.
  *
  * Beneath "who" there are two storage models — the audience value (`audience` + `audience_members`) on
- * the world tables, beats and discoveries, and a `player_visible_to[]` column on the seven tables that
- * keep it until #1292 PR 6c/6d. The control must not know which it is talking to, hence this adapter:
+ * almost every shareable table, and a `player_visible_to[]` column on the two canon tables
+ * (canon entries and lore passages) that keep it until #1292 PR 6d. The control must not know which it is talking to, hence this adapter:
  * four operations that both models can implement. `useMonsterVisibility` already exposes exactly these
  * names, so it satisfies the interface as-is.
  */
@@ -71,8 +71,8 @@ export function revealLabel(state: PartyRevealState, sharedCount: number, inBook
 }
 
 /**
- * Adapter over a `player_visible_to: string[]` column, which the seven tables not yet on the audience value keep
- * (notes, puzzles, recipes, handouts, NPC memories, canon entries and lore passages) until #1292 PR 6c/6d.
+ * Adapter over a `player_visible_to: string[]` column, which the two tables not yet on the audience value keep
+ * (canon entries and lore passages) until #1292 PR 6d.
  *
  * `partyIds` is a getter rather than a value because the party can load after
  * the control mounts, and "reveal to the whole party" must mean the party as it

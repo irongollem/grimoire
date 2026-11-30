@@ -105,6 +105,7 @@ import {
 } from "@/scriptorium/composables/useHandoutShare";
 import { previewHandoutShare } from "@/scriptorium/composables/useScriptorium";
 import { IconShare } from "@/lib/icons";
+import { audienceMemberIds } from "@/lib/reveal";
 import {
   describeAudienceChange,
   describeRevealed,
@@ -125,8 +126,9 @@ const toast = useToast();
 const { share, takeBack, isSharing } = useHandoutSharing();
 
 // Seeded once: the dialog mounts this fresh on every open, so a cancelled dialog never leaves a stale choice.
-const existing = handout.player_visible_to;
-const recipients = ref<string[]>([...(existing.length ? existing : (initialRecipients ?? []))]);
+// Who holds it now: every character when it is given to the party, else those named.
+const existing = computed(() => audienceMemberIds(handout, party.value.map((m) => m.id)));
+const recipients = ref<string[]>([...(existing.value.length ? existing.value : (initialRecipients ?? []))]);
 const submitError = ref("");
 
 const allPicked = computed(() => party.value.length > 0 && recipients.value.length === party.value.length);
@@ -165,7 +167,7 @@ const confirmLabel = computed(() =>
 );
 
 // Nobody ticked on a handout somebody holds: the only act left is taking it back.
-const takingBack = computed(() => recipients.value.length === 0 && handout.player_visible_to.length > 0);
+const takingBack = computed(() => recipients.value.length === 0 && existing.value.length > 0);
 const canSubmit = computed(() => recipients.value.length > 0 && !preview.isPlaceholderData.value && hasChange.value);
 
 const footerNote = computed(() => {
@@ -173,7 +175,7 @@ const footerNote = computed(() => {
   const s = summary.value;
   if (!s) return "";
   if (!hasChange.value) return "Nothing would change.";
-  const kept = recipients.value.filter((id) => handout.player_visible_to.includes(id));
+  const kept = recipients.value.filter((id) => existing.value.includes(id));
   return describeAudienceChange({
     added: s.added.map(nameOf),
     kept: kept.map(nameOf),

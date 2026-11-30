@@ -1,4 +1,5 @@
 import type { AiProvenance } from "@/ai/provenance";
+import type { Audience } from "@/types/audience.types";
 
 export const PUZZLE_TYPES = ["Logic", "Physical", "Arcane", "Social", "Environmental"] as const;
 export type PuzzleType = typeof PUZZLE_TYPES[number];
@@ -68,11 +69,12 @@ export interface PuzzleRoom {
   /** Campaign this puzzle belongs to; sharing it with players sets it. */
   campaign_id: string | null;
   /**
-   * Party member ids this puzzle is revealed to; `[]` is nobody. Added by
-   * `20260817230740` so puzzles can name an audience like every other
-   * shareable entity — see `PuzzleRevealControl`.
+   * Who the puzzle is shown to: nobody, the party or the named characters (#1292 6c), so the DM can hand the
+   * riddle to the character standing in front of it. Players read it with `audience_members` empty. See
+   * `PuzzleRevealControl`.
    */
-  player_visible_to: string[];
+  audience: Audience;
+  audience_members: string[];
   /** Hint orders that have been revealed to players (e.g. [1, 2]) */
   shared_hints: number[];
   /** Short spoken text the DM reads aloud when players enter the room */

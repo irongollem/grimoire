@@ -29,7 +29,7 @@ async function open() {
     const list = documents.data.value ?? (await documents.refetch()).data;
     if (!list) throw new Error("Could not look for the campaign's book.");
     const existing = list
-      .filter((d) => d.campaign_id === campaignId && d.kind === "book" && d.doc_type === "custom" && d.audience === "dm" && d.drawn_from === "canon")
+      .filter((d) => d.campaign_id === campaignId && d.kind === "book" && d.doc_type === "custom" && d.drawn_for === "dm" && d.drawn_from === "canon")
       .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
     const id = existing ? existing.id : await startBookFromCampaign("dm");
     await router.push(`/scriptorium/${id}`);
