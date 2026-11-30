@@ -80,6 +80,15 @@ describe("item entry writes", () => {
     expect(fake.rows("item_entries")).toMatchObject([{ item_id: ITEM, user_id: "u1", party_member_id: "pm1" }]);
   });
 
+  // DUNGEON-GRIMOIRE-17: the insert reached Postgres and failed as `22P02` on every click of Add.
+  it("refuses to add writing to a library item instead of sending its text id", async () => {
+    const add = inQueryClient(() => useAddItemEntry());
+    await expect(
+      add.mutateAsync({ item_id: "srd_grimoire_bundled_forged_document", campaign_id: CAMPAIGN, party_member_id: null, content: "{}" }),
+    ).rejects.toThrow("Copy the item to your Vault");
+    expect(fake.calls).toEqual([]);
+  });
+
   it("edits one entry's content and no other", async () => {
     fake.seed("item_entries", [entry({ id: "e1", content: "old" }), entry({ id: "e2", content: "old" })]);
     const edit = inQueryClient(() => useUpdateItemEntry(ref(ITEM), ref(CAMPAIGN)));

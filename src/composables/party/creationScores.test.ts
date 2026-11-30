@@ -46,6 +46,10 @@ describe("classlessStart", () => {
     for (const key of ["class", "subclass", "level_choices", "saving_throw_proficiencies", "class_choices"]) {
       expect(start).not.toHaveProperty(key);
     }
-    expect(start).toMatchObject({ ...scores, speed: 30, proficiency_bonus: 2, initiative_bonus: 0 });
+    expect(start).toMatchObject({ ...scores, speed: 30, initiative_bonus: 0 });
+  });
+
+  it("carries no proficiency_bonus: the column is dropped, so an insert that names it is rejected (PGRST204)", () => {
+    expect(start).not.toHaveProperty("proficiency_bonus");
   });
 });

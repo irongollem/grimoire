@@ -61,7 +61,6 @@ export const CLASSLESS_HP = 8;
 export function classlessStart(input: { scores: Record<AbilityKey, number>; speed: number }) {
   return {
     ...input.scores,
-    proficiency_bonus: 2,
     max_hp: CLASSLESS_HP,
     current_hp: CLASSLESS_HP,
     speed: input.speed,

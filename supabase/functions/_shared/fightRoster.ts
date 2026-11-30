@@ -184,7 +184,7 @@ export async function loadRoster(
   playedMemberId: string | null,
 ): Promise<{ combatants: RunCombatant[]; legendaryCaps: Record<string, number> }> {
   const { campaignId, userId, encounter } = ctx;
-  const partyRes = await admin.from("party_members").select("*, level").eq("campaign_id", campaignId).order("sort_order", { ascending: true });
+  const partyRes = await admin.from("party_members").select("*, level, proficiency_bonus").eq("campaign_id", campaignId).order("sort_order", { ascending: true });
   if (partyRes.error) throw new Error(`party_members: ${partyRes.error.message}`);
   const party = partyRes.data as PartyMember[];
   const memorialRes = await admin.from("character_memorials").select("party_member_id, restored_at").eq("campaign_id", campaignId);

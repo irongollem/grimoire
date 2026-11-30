@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ref } from "vue";
 import { mount } from "@vue/test-utils";
 import { PASSIVE_EFFECT_KINDS } from "@/systems/dnd5e/engine/effects.types";
+import type { FeatureMechanics } from "@/rules/features/mechanics.types";
 import MechanicsEditor from "./MechanicsEditor.vue";
 import { newPassive } from "./passiveKinds";
 
@@ -79,5 +80,22 @@ describe("MechanicsEditor passive effects", () => {
     const w = mount(MechanicsEditor, { props: { mechanics: { passive: [newPassive("ac_bonus")] } } });
     await w.find('button[aria-label="Remove"]').trigger("click");
     expect(w.emitted("update:mechanics")?.at(-1)).toEqual([{}]);
+  });
+
+  // Bug: the toggle and condition names were trimmed on every keystroke, so a two-word name could not be typed.
+  it("keeps the space typed inside a multi-word condition and stores it trimmed", async () => {
+    const w = mount(MechanicsEditor, { props: { mechanics: { passive: [newPassive("ac_bonus")] } } });
+    const input = w.find('input[placeholder="Poisoned"]');
+    await input.setValue("Heavily ");
+    const saved = w.emitted("update:mechanics")?.at(-1) as [FeatureMechanics];
+    expect(saved).toEqual([{ passive: [{ kind: "ac_bonus", add: [{ kind: "flat", value: 1 }], when: { condition: "Heavily" } }] }]);
+    // The owner writes the trimmed value back; the box must still hold the space the DM typed.
+    await w.setProps({ mechanics: saved[0] });
+    expect((w.find('input[placeholder="Poisoned"]').element as HTMLInputElement).value).toBe("Heavily ");
+  });
+
+  // Bug: a critical-hit-against effect offered "Applies to", and the bearer's own rolls made their own attacks critical.
+  it("offers no 'Applies to' for a critical hit against the bearer", () => {
+    expect(mount(MechanicsEditor, { props: { mechanics: { passive: [newPassive("auto_crit_against")] } } }).text()).not.toContain("Applies to");
   });
 });
