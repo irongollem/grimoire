@@ -47,6 +47,9 @@
       </div>
     </div>
 
+    <p v-if="featureRows.isError.value" class="text-destructive text-body">
+      The background's feature could not be read, so it cannot be saved yet. Reload to try again.
+    </p>
     <p v-if="saveError" class="text-destructive text-body">{{ saveError }}</p>
 
     <!-- Description -->
@@ -193,13 +196,14 @@ const loadedFeature = ref<BackgroundFeatureDraft | null>(null);
 const featurePending = computed(() => !!props.background && loadedFor.value !== props.background.id);
 function loadFeatureDraft() {
   const b = props.background;
-  if (!b || loadedFor.value === b.id || featureRows.isPending.value) return;
+  // A failed read is not "no feature": loading nothing would let the save delete the row the background lists.
+  if (!b || loadedFor.value === b.id || featureRows.isPending.value || featureRows.isError.value) return;
   const row = featureRows.featureOf(b);
   form.value.feature = row ? traitDraftOf(row) : null;
   loadedFeature.value = form.value.feature ? JSON.parse(JSON.stringify(form.value.feature)) : null;
   loadedFor.value = b.id;
 }
-watch([() => props.background, featureRows.rowsById, featureRows.isPending], loadFeatureDraft);
+watch([() => props.background, featureRows.rowsById, featureRows.isPending, featureRows.isError], loadFeatureDraft);
 loadFeatureDraft();
 
 // Re-sync form when the parent's background prop changes (e.g. after save → refetch).
@@ -250,11 +254,15 @@ async function save() {
     saveError.value = mechanicsErrors[0]!;
     return;
   }
+  // A nameless feature is not saved as "no feature" (that would delete the row it was loaded from): name it or remove it.
+  if (form.value.feature && !form.value.feature.name.trim()) {
+    saveError.value = "Name the background feature, or remove it.";
+    return;
+  }
   saving.value = true;
   saveError.value = "";
   try {
-    // A feature with no name is not a feature: it is left out (and the row the background listed is deleted).
-    const feature = form.value.feature?.name.trim()
+    const feature = form.value.feature
       ? { ...form.value.feature, name: form.value.feature.name.trim(), mechanics: checkMechanics(form.value.feature.mechanics).mechanics }
       : null;
     const payload: BackgroundInsert = { ...form.value, feature };

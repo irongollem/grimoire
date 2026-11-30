@@ -116,9 +116,11 @@ export const featureRecordKey = (backgroundRecordKey: string) => `${backgroundRe
  * `featureRecordKey`) and returns the background as `library_backgrounds` stores it: the row listed in `features`. A row
  * that exists has its words, book and licence refreshed and its `mechanics` left alone: what a feature does is set on
  * the row (by the migration that made it, by #1305's audit), and a re-seed rebuilds the words only. A row the
- * background had and no longer has a feature for is deleted.
+ * background had and no longer has a feature for is not deleted here: its id goes into `stale`, for
+ * `deleteStaleFeatureRows` to remove once the background row has stopped listing it (a failed upsert in between must not
+ * leave the library row pointing at a deleted feature).
  */
-export async function saveFeatureRow(supabase: SupabaseClient, row: SeededBackground): Promise<LibraryRow> {
+export async function saveFeatureRow(supabase: SupabaseClient, row: SeededBackground, stale: string[] = []): Promise<LibraryRow> {
   const { feature, ...columns } = row;
   const key = featureRecordKey(row.source_record_key);
   const identity = { source_document_key: row.source_document_key, ruleset: row.ruleset };
@@ -134,10 +136,7 @@ export async function saveFeatureRow(supabase: SupabaseClient, row: SeededBackgr
   const existing = stored?.[0]?.id as string | undefined;
 
   if (!feature) {
-    if (existing) {
-      const { error } = await supabase.from("class_features").delete().eq("id", existing);
-      if (error) throw error;
-    }
+    if (existing) stale.push(existing);
     return { ...columns, features: featureMapOf([]) };
   }
   const words = {
@@ -159,6 +158,13 @@ export async function saveFeatureRow(supabase: SupabaseClient, row: SeededBackgr
     .single();
   if (error) throw error;
   return { ...columns, features: featureMapOf([data.id as string]) };
+}
+
+/** Deletes the feature rows `saveFeatureRow` left for after the background rows were written. */
+export async function deleteStaleFeatureRows(supabase: SupabaseClient, ids: readonly string[]): Promise<void> {
+  if (ids.length === 0) return;
+  const { error } = await supabase.from("class_features").delete().in("id", ids as string[]);
+  if (error) throw error;
 }
 
 /** Every official feat, the rows an imported background's origin feat is resolved against. */
@@ -242,8 +248,10 @@ async function main(): Promise<void> {
   const withIds = carryExistingIds(minted, await fetchStoredIdentities(supabase, "library_backgrounds"));
   console.log("Step 2: Upserting to library_backgrounds table…");
   const rows: LibraryRow[] = [];
-  for (const row of withIds) rows.push(await saveFeatureRow(supabase, row));
+  const stale: string[] = [];
+  for (const row of withIds) rows.push(await saveFeatureRow(supabase, row, stale));
   await upsertBatch(supabase, "library_backgrounds", rows, "source_document_key,source_record_key", { insertOnly: parsed.insertOnly });
+  await deleteStaleFeatureRows(supabase, stale);
   console.log(`  Done, ${rows.length} rows upserted.\n`);
   console.log("=== Seeding complete ===");
 }

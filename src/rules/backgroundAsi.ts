@@ -114,13 +114,21 @@ export function resolveOriginFeat(
 }
 
 /**
+ * Whether a feat can be a background's origin feat: an origin-category feat, or one with no category (homebrew). The
+ * same rule the migration resolved the old names by, so a feat it linked can be picked again.
+ */
+function isOriginCategory(f: ClassFeature): boolean {
+  return !f.feat_category || f.feat_category === "origin";
+}
+
+/**
  * The feats a background's editor offers as its origin feat: the origin-category feats of the background's edition (a
  * row of no edition is both's), by name. A General feat, a feature and a feat of the other edition are never offered:
  * a 2014 "Alert" shares a name with the 2024 origin feat but is a different rule.
  */
 export function originFeatOptions(features: readonly ClassFeature[], ruleset: RulesetKey | null): ClassFeature[] {
   return features
-    .filter((f) => f.kind === "feat" && f.feat_category === "origin" && (ruleset === null || !f.ruleset || f.ruleset === ruleset))
+    .filter((f) => f.kind === "feat" && isOriginCategory(f) && (ruleset === null || !f.ruleset || f.ruleset === ruleset))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
@@ -160,6 +168,21 @@ export function withOriginFeat(
 /** The sentence shown when a background's origin feat is not among this table's books. */
 export function unresolvedOriginFeatMessage(): string {
   return "This background's origin feat is not in this table's books.";
+}
+
+/**
+ * Why a 2024 background cannot be taken yet, or null: its grant was cleared and names a feat to pick again
+ * (`origin_feat_unresolved`), or it holds an id no readable feat has. Nothing blocks while the feats load, except a
+ * cleared grant, which needs no feats to be known.
+ */
+export function originFeatBlockMessage(
+  background: { origin_feat: BackgroundOriginFeat | null; origin_feat_unresolved?: string | null } | null | undefined,
+  features: readonly ClassFeature[] | undefined,
+): string | null {
+  if (!background) return null;
+  if (background.origin_feat_unresolved) return clearedOriginFeatMessage(background.origin_feat_unresolved);
+  if (features === undefined) return null;
+  return resolveOriginFeat(background.origin_feat, features)?.feature === null ? unresolvedOriginFeatMessage() : null;
 }
 
 /** The editor's notice for a grant the migration (or an adoption) cleared: the feat it named, to pick again. */

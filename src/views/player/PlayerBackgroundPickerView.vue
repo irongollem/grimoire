@@ -103,8 +103,8 @@
         <p v-if="asiChoiceIncomplete" class="text-caption text-ink-caution  italic mb-2">
           Finish the ability score choice above, or clear it, before confirming.
         </p>
-        <p v-if="originFeatUnresolved && resolvedOriginFeat" class="text-caption text-ink-caution italic mb-2">
-          {{ unresolvedOriginFeatMessage() }} Pick another background.
+        <p v-if="originFeatBlock" class="text-caption text-ink-caution italic mb-2">
+          {{ originFeatBlock }} Pick another background.
         </p>
         <div class="flex gap-3">
           <AppButton variant="subtle" size="md" class="flex-1" label="Cancel" @click="cancel" />
@@ -113,7 +113,7 @@
             size="md"
             class="flex-1"
             :label="saving ? 'Saving…' : 'Confirm & Apply'"
-            :disabled="saving || asiChoiceIncomplete || originFeatUnresolved || originFeatPending"
+            :disabled="saving || asiChoiceIncomplete || !!originFeatBlock || originFeatPending"
             @click="confirm"
           />
         </div>
@@ -153,7 +153,7 @@ import {
 } from "@/rules/backgroundProficiencies";
 import {
   abilityBonusesForChoice, isValidAsiChoice, parseBackgroundAsiChoice,
-  resolveOriginFeat, unresolvedOriginFeatMessage, withOriginFeat,
+  originFeatBlockMessage, resolveOriginFeat, withOriginFeat,
   type BackgroundAsiChoice,
 } from "@/rules/backgroundAsi";
 import { SKILLS } from "@/types/party.types";
@@ -232,8 +232,8 @@ const resolvedOriginFeat = computed(() =>
     ? resolveOriginFeat(pendingBg.value?.origin_feat, allFeatures.value ?? [])
     : null,
 );
-const originFeatUnresolved = computed(() =>
-  resolvedOriginFeat.value !== null && resolvedOriginFeat.value.feature === null && allFeatures.value !== undefined);
+const originFeatBlock = computed(() =>
+  is2024.value ? originFeatBlockMessage(pendingBg.value, allFeatures.value) : null);
 // Until the feats have loaded, an origin feat cannot be resolved; confirming
 // then would store none and drop the character's current one.
 const originFeatPending = computed(() => resolvedOriginFeat.value !== null && allFeatures.value === undefined);
@@ -257,7 +257,7 @@ function cancel() {
 }
 
 async function confirm() {
-  if (!me.value || !pendingBg.value || asiChoiceIncomplete.value || originFeatUnresolved.value || originFeatPending.value) return;
+  if (!me.value || !pendingBg.value || asiChoiceIncomplete.value || originFeatBlock.value || originFeatPending.value) return;
   const memberId = me.value.id;
   const hadReviewFlag = (rulesetReviews.value ?? []).some((r) => r.flag_type === "background");
   saving.value = true;

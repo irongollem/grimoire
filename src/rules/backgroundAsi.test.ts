@@ -3,9 +3,11 @@ import {
   abilityBonusesForChoice,
   isValidAsiChoice,
   parseBackgroundAsiChoice,
+  originFeatBlockMessage,
   originFeatOptions,
   resolveOriginFeat,
   trioToSaveKeys,
+  unresolvedOriginFeatMessage,
   withOriginFeat,
   type BackgroundAsiChoice,
 } from "@/rules/backgroundAsi";
@@ -163,6 +165,36 @@ describe("originFeatOptions", () => {
       { ...base, id: "any", name: "Hedge Lore", ruleset: null },
     ], "2024");
     expect(options.map((f) => f.id)).toEqual(["any", "origin24"]);
+  });
+
+  // Bug caught: the picker asked for category "origin" while the migration also linked feats of no category (homebrew),
+  // so a background's linked homebrew feat could not be picked again.
+  it("offers a feat of no category, as the migration resolves them", () => {
+    const options = originFeatOptions([{ ...base, id: "homebrew", name: "Hedge Lore", feat_category: null }], "2024");
+    expect(options.map((f) => f.id)).toEqual(["homebrew"]);
+  });
+});
+
+describe("originFeatBlockMessage", () => {
+  const feat = { id: "f1", kind: "feat" } as ClassFeature;
+
+  // Bug caught: a cleared grant (origin_feat null, name kept in origin_feat_unresolved) blocked nothing, so a character
+  // was made without the feat its background grants.
+  it("blocks a background whose grant was cleared, naming the feat, even while feats load", () => {
+    const bg = { origin_feat: null, origin_feat_unresolved: "Skilled" };
+    expect(originFeatBlockMessage(bg, [feat])).toContain("Skilled");
+    expect(originFeatBlockMessage(bg, undefined)).toContain("Skilled");
+  });
+
+  it("blocks an id no readable feat has, and waits for the feats to load", () => {
+    const bg = { origin_feat: { feature_id: "gone", variant: null }, origin_feat_unresolved: null };
+    expect(originFeatBlockMessage(bg, [feat])).toBe(unresolvedOriginFeatMessage());
+    expect(originFeatBlockMessage(bg, undefined)).toBeNull();
+  });
+
+  it("does not block a resolved feat or a background that grants none", () => {
+    expect(originFeatBlockMessage({ origin_feat: { feature_id: "f1", variant: null }, origin_feat_unresolved: null }, [feat])).toBeNull();
+    expect(originFeatBlockMessage({ origin_feat: null, origin_feat_unresolved: null }, [feat])).toBeNull();
   });
 });
 

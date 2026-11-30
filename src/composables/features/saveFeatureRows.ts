@@ -15,13 +15,16 @@ export interface FeatureRowScope {
  * Saves the drafts of a species' traits, or a background's feature, as `class_features` rows of `kind` and returns
  * their ids in order, one list per group. A draft whose id the owner already lists (`ownIds`) is updated in place; any
  * other is a new row, so a draft taken from a library row (whose rows are nobody's to edit) becomes the writer's own
- * copy. Rows the owner listed and no draft keeps are deleted.
+ * copy. Rows the owner listed and no draft keeps are deleted, unless `deferDeletes` is set: the caller then deletes
+ * them (`deleteFeatureRows`) once its own row has stopped listing them, so a failed write never leaves a map listing a
+ * deleted id. `created` receives the ids of the rows this call inserted, for a caller to take back if its write fails.
  */
 export async function saveFeatureRows(
   kind: "species_trait" | "background_feature",
   groups: readonly (readonly SpeciesTraitDraft[])[],
   scope: FeatureRowScope,
   ownIds: ReadonlySet<string>,
+  options: { deferDeletes?: boolean; created?: string[] } = {},
 ): Promise<string[][]> {
   const kept = new Set<string>();
   const result: string[][] = [];
@@ -55,14 +58,18 @@ export async function saveFeatureRows(
         .single();
       if (error) throw error;
       ids.push(data.id as string);
+      options.created?.push(data.id as string);
     }
     result.push(ids);
   }
-  const dropped = [...ownIds].filter((id) => !kept.has(id));
-  if (dropped.length > 0) {
-    const { error } = await supabase.from("class_features").delete().in("id", dropped);
-    if (error) throw error;
-  }
+  if (!options.deferDeletes) await deleteFeatureRows([...ownIds].filter((id) => !kept.has(id)));
   return result;
+}
+
+/** Deletes feature rows by id. */
+export async function deleteFeatureRows(ids: readonly string[]): Promise<void> {
+  if (ids.length === 0) return;
+  const { error } = await supabase.from("class_features").delete().in("id", ids as string[]);
+  if (error) throw error;
 }
 
