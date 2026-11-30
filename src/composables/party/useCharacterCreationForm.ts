@@ -29,7 +29,7 @@ import type { PartyMember, SkillProfLevel, SaveKey, SpellSlotEntry } from "@/typ
 import { supabase } from "@/lib/supabase";
 import { useToast } from "@/composables/useToast";
 import { reportHandledError } from "@/lib/observability/sentry";
-import { abilityBonusesForChoice, unresolvedOriginFeatMessage } from "@/rules/backgroundAsi";
+import { abilityBonusesForChoice } from "@/rules/backgroundAsi";
 import { useAllFeatures } from "@/composables/rules/useFeatures";
 import { classlessStart, scoresAfterBonuses } from "@/composables/party/creationScores";
 import { originFeatSpellInserts, originFeatWrites } from "@/composables/party/creationOriginFeat";
@@ -430,14 +430,11 @@ export function useCharacterCreationForm() {
   const { data: allFeatures } = useAllFeatures();
   const {
     bgSkillChoices, bgChosenSkills, bgChoiceLimit, bgFreeSkills,
-    onBackgroundSelect, toggleBgSkillChoice, originFeat, originFeatUnresolved,
+    onBackgroundSelect, toggleBgSkillChoice, originFeat, originFeatBlock,
     backgroundAsiChoice, backgroundAsiIncomplete,
   } = useCharacterBackgroundSelection(f, { allBackgrounds, selectedBg, is2024, ruleset, features: allFeatures, isEditMode });
   /** Why a new character cannot go on: its background grants a feat this table's books lack. */
-  const originFeatMessage = computed(() =>
-    !isEditMode.value && originFeatUnresolved.value && originFeat.value
-      ? unresolvedOriginFeatMessage()
-      : null);
+  const originFeatMessage = computed(() => (isEditMode.value ? null : originFeatBlock.value));
 
   // ── Point buy ────────────────────────────────────────────────────────────────
 

@@ -222,4 +222,22 @@ describe("a 2024 background's origin feat comes with the character, not with a l
     await flushPromises();
     expect(form.originFeatMessage.value).toBe("This background's origin feat is not in this table's books.");
   });
+
+  // Bug caught: the importer and the migration store "no feat found" as origin_feat null + origin_feat_unresolved, which
+  // blocked nothing, so the character was made without its origin feat.
+  it("refuses to go on when the background's grant was cleared, and names the feat", async () => {
+    fake.seed("backgrounds", [{
+      id: "00000000-0000-4000-8000-000000000005", name: "Cleared", ruleset: "2024", user_id: "user-1",
+      origin_feat: null, origin_feat_unresolved: "Skilled", features: {},
+      skill_proficiencies: [], tool_proficiencies: [], languages: [],
+    }]);
+    const form = mountForm();
+    (useAuthStore() as unknown as { user: { id: string } }).user = { id: "user-1" };
+    form.chooseRuleset("2024");
+    form.f.name = "Ayla";
+    await flushPromises();
+    form.onBackgroundSelect("00000000-0000-4000-8000-000000000005");
+    await flushPromises();
+    expect(form.originFeatMessage.value).toContain("Skilled");
+  });
 });

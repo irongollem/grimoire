@@ -13,7 +13,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(31);
+select plan(33);
 
 -- ── The shape ───────────────────────────────────────────────────────────────
 
@@ -190,6 +190,23 @@ select is(
   (select count(*)::int from public.class_features
     where user_id = '98000000-0000-4000-8000-000000000001' and kind = 'feat'),
   1, 'the feat the deleted background granted is a feat of the table, not the background''s: it stays'
+);
+
+-- A feature row two backgrounds list (adopt_content can share one) outlives the first to be deleted.
+insert into public.class_features (id, user_id, name, kind, ruleset, mechanics) values
+  ('98000000-0000-4000-8000-00000000003a', '98000000-0000-4000-8000-000000000003', 'Shared Lamp', 'background_feature', '2024', '{}');
+insert into public.backgrounds (id, user_id, name, ruleset, features) values
+  ('98000000-0000-4000-8000-00000000003b', '98000000-0000-4000-8000-000000000003', 'Sharer One', '2024', '{"1":["98000000-0000-4000-8000-00000000003a"]}'),
+  ('98000000-0000-4000-8000-00000000003c', '98000000-0000-4000-8000-000000000003', 'Sharer Two', '2024', '{"1":["98000000-0000-4000-8000-00000000003a"]}');
+delete from public.backgrounds where id = '98000000-0000-4000-8000-00000000003b';
+select is(
+  (select count(*)::int from public.class_features where id = '98000000-0000-4000-8000-00000000003a'),
+  1, 'a feature row another background still lists stays (bug: the first delete removed it from under the second)'
+);
+delete from public.backgrounds where id = '98000000-0000-4000-8000-00000000003c';
+select is(
+  (select count(*)::int from public.class_features where id = '98000000-0000-4000-8000-00000000003a'),
+  0, 'and goes with the last background that listed it'
 );
 
 select * from finish();

@@ -2,7 +2,7 @@ import { ref, computed, watch, type ComputedRef, type Ref } from "vue";
 import { parseBackgroundSkills } from "@/rules/backgroundSkills";
 import type { SkillKey } from "@/types/party.types";
 import {
-  isValidAsiChoice, parseBackgroundAsiChoice, resolveOriginFeat, withOriginFeat,
+  isValidAsiChoice, originFeatBlockMessage, parseBackgroundAsiChoice, resolveOriginFeat, withOriginFeat,
   type BackgroundAsiChoice,
 } from "@/rules/backgroundAsi";
 import type { ClassFeature } from "@/types/feature.types";
@@ -49,12 +49,12 @@ export function useCharacterBackgroundSelection(
     is2024.value ? resolveOriginFeat(selectedBg.value?.origin_feat, features.value ?? []) : null);
 
   /**
-   * A granted origin feat that is not among this table's books. It blocks the
-   * step: saving only its name would give the sheet a feat it cannot show or
-   * ask the choices of. False while the feats are still loading.
+   * Why the background cannot be taken: its origin feat is not among this table's books, or its grant was cleared and
+   * the feat has to be picked again. Saving only a name would give the sheet a feat it cannot show or ask the choices
+   * of. Null while the feats are still loading (a cleared grant needs no feats).
    */
-  const originFeatUnresolved = computed(() =>
-    features.value !== undefined && originFeat.value !== null && originFeat.value.feature === null);
+  const originFeatBlock = computed(() =>
+    is2024.value ? originFeatBlockMessage(selectedBg.value, features.value) : null);
 
   /**
    * Makes `class_choices` hold the origin feat of `bg` (id, variant, and the
@@ -210,7 +210,7 @@ export function useCharacterBackgroundSelection(
 
   return {
     bgGrantedSkills, bgGrantedTools, bgGrantedLanguages, bgChosenSkills,
-    onBackgroundSelect, originFeat, originFeatUnresolved,
+    onBackgroundSelect, originFeat, originFeatBlock,
     backgroundAsiChoice, backgroundAsiIncomplete,
     bgSkillChoices, bgChoiceLimit, bgFreeSkills, toggleBgSkillChoice,
   };

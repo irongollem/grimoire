@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ImportedBackground } from "@/lib/library/open5eBackgroundImport";
 import type { Open5eDocumentRef } from "@/lib/library/open5eApi";
 import type { ClassFeature } from "@/types/feature.types";
-import { buildSeededBackgroundRow as buildRow, featureRecordKey, isSeedableDocument, saveFeatureRow } from "./seed-library-backgrounds";
+import { buildSeededBackgroundRow as buildRow, featureRecordKey, deleteStaleFeatureRows, isSeedableDocument, saveFeatureRow } from "./seed-library-backgrounds";
 
 const FEATS: ClassFeature[] = [{
   id: "feat-alert", user_id: null, campaign_id: null, name: "Alert", description: null, kind: "feat", feat_category: "origin",
@@ -151,11 +151,17 @@ describe("saveFeatureRow", () => {
     expect(row.features).toEqual({ "1": ["old-row"] });
   });
 
-  it("deletes the row of a background the book no longer gives a feature", async () => {
+  // Bug caught: the official feature row deleted before the library row stopped listing it, so a failed upsert left the
+  // row pointing at a deleted feature.
+  it("leaves the row of a background the book no longer gives a feature for the caller to delete after the upsert", async () => {
     const { client: c, writes } = client({ id: "old-row" });
-    const row = await saveFeatureRow(c, seeded({ feature: null }));
-    expect(writes.map((w) => w.op)).toEqual(["delete"]);
+    const stale: string[] = [];
+    const row = await saveFeatureRow(c, seeded({ feature: null }), stale);
+    expect(writes).toEqual([]);
+    expect(stale).toEqual(["old-row"]);
     expect(row.features).toEqual({});
+    await deleteStaleFeatureRows(c, stale);
+    expect(writes.map((w) => w.op)).toEqual(["delete"]);
   });
 });
 
