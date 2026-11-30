@@ -6,8 +6,8 @@ const mocks = vi.hoisted(() => ({
   query: {} as Record<string, unknown>,
   back: null as unknown,
   linked: "active" as string | null,
-  dmPreview: false,
-  dmPreviewId: null as string | null,
+  playingAs: false,
+  playingAsId: null as string | null,
   lists: {
     party: undefined as unknown,
     mine: undefined as unknown,
@@ -24,10 +24,10 @@ vi.mock("vue-router", () => ({
 vi.mock("@/stores/auth", () => ({
   useAuthStore: () => ({ get linkedPartyMemberId() { return mocks.linked; } }),
 }));
-vi.mock("@/stores/ui/app", () => ({
-  useAppUiStore: () => ({
-    get dmPreviewMode() { return mocks.dmPreview; },
-    get dmPreviewPartyMemberId() { return mocks.dmPreviewId; },
+vi.mock("@/stores/ui/table", () => ({
+  useTableUiStore: () => ({
+    get playingAs() { return mocks.playingAs; },
+    get playingAsMemberId() { return mocks.playingAsId; },
   }),
 }));
 vi.mock("@/composables/party/useParty", () => ({
@@ -41,7 +41,7 @@ vi.mock("@/composables/party/useCharacterPool", () => ({
 import { pickerReturnRoute, resolvePickerTarget, usePickerCharacter, type PickerTargetInput } from "./usePickerCharacter";
 
 const base: PickerTargetInput = {
-  requested: null, dmPreview: false, dmPreviewId: null, activeId: "active", ownedIds: new Set(["active", "benched", "pool"]),
+  requested: null, playingAs: false, playingAsId: null, activeId: "active", ownedIds: new Set(["active", "benched", "pool"]),
 };
 
 describe("resolvePickerTarget", () => {
@@ -61,11 +61,10 @@ describe("resolvePickerTarget", () => {
     expect(resolvePickerTarget({ ...base, requested: "someone-elses" })).toEqual({ id: null, notFound: true });
   });
 
-  it("puts DM preview first", () => {
-    expect(resolvePickerTarget({ ...base, dmPreview: true, dmPreviewId: "preview", requested: "pool" })).toEqual({
+  it("puts playing a character first", () => {
+    expect(resolvePickerTarget({ ...base, playingAs: true, playingAsId: "preview", requested: "pool" })).toEqual({
       id: "preview", notFound: false,
     });
-    expect(resolvePickerTarget({ ...base, dmPreview: true, dmPreviewId: null })).toEqual({ id: null, notFound: false });
   });
 });
 
@@ -100,8 +99,8 @@ describe("usePickerCharacter", () => {
     mocks.query = {};
     mocks.back = null;
     mocks.linked = "active";
-    mocks.dmPreview = false;
-    mocks.dmPreviewId = null;
+    mocks.playingAs = false;
+    mocks.playingAsId = null;
     mocks.lists = { party: [pm("active", "c1")], mine: [pm("active", "c1"), pm("benched", "c1")], pool: [pm("pool")], mineLoading: false, poolLoading: false };
   });
 
@@ -139,9 +138,9 @@ describe("usePickerCharacter", () => {
     expect(usePickerCharacter().notFound.value).toBe(false);
   });
 
-  it("a DM in preview acts on the previewed character and is never 'another' character", () => {
-    mocks.dmPreview = true;
-    mocks.dmPreviewId = "benched";
+  it("a DM in preview acts on the played character and is never 'another' character", () => {
+    mocks.playingAs = true;
+    mocks.playingAsId = "benched";
     mocks.lists.party = [pm("benched", "c1")];
     const picker = usePickerCharacter();
     expect(picker.member.value?.id).toBe("benched");

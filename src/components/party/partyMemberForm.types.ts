@@ -7,7 +7,6 @@ export interface IdentityFormSlice {
   subrace: string;
   species_id: string | null;
   disguise_species_id: string | null;
-  disguise_race: string | null;
   disguise_subrace: string | null;
   background_id: string | null;
   height: string | null;

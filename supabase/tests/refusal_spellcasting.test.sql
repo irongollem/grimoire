@@ -13,7 +13,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(40);
+select plan(43);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
 select ('93610000-0000-4000-8000-00000000000' || n)::uuid, '00000000-0000-0000-0000-000000000000',
@@ -89,7 +89,8 @@ $$;
 -- Definer, so a check reads the row whoever is signed in: the refused caller
 -- cannot see it through RLS, and a check made as them would pass vacuously.
 create function pg_temp.disguise() returns text language sql security definer as $$
-  select disguise_race from public.party_members where id = '93610000-0000-4000-8000-0000000000e1';
+  select s.name from public.party_members pm join public.species s on s.id::text = pm.disguise_species_id
+   where pm.id = '93610000-0000-4000-8000-0000000000e1';
 $$;
 
 set local role authenticated;
@@ -172,6 +173,14 @@ select is(pg_temp.disguise(), 'Refusal Changeling',
 select pg_temp.as_user(2);
 select lives_ok($$ select public.clear_shapeshifter_appearance('93610000-0000-4000-8000-0000000000e1') $$,
   'the owner clears the disguise');
+-- Bug caught: the species parameter typed uuid, so every library species (a text id) failed as a disguise.
+select lives_ok($$ select public.set_shapeshifter_appearance('93610000-0000-4000-8000-0000000000e1', 'grimoire_2024_aasimar') $$,
+  'the owner may take a library species as a disguise');
+select is((select disguise_species_id from public.party_members where id = '93610000-0000-4000-8000-0000000000e1'),
+  'grimoire_2024_aasimar', 'and the disguise is that species');
+-- Bug caught: any string accepted as a species, leaving a disguise no screen can name.
+select throws_ok($$ select public.set_shapeshifter_appearance('93610000-0000-4000-8000-0000000000e1', 'no_such_species') $$,
+  '22023', 'No such species', 'a species that does not exist is refused');
 
 select lives_ok($$ select public.activate_innate_sorcery('93610000-0000-4000-8000-0000000000e1') $$,
   'the owner activates Innate Sorcery');

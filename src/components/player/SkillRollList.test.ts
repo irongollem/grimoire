@@ -122,7 +122,7 @@ describe("SkillRollList rolling", () => {
     expect(w.emitted("roll")![0][0]).toMatchObject({ masked: true });
   });
 
-  it("a DM previewing as a player is always allowed to whisper themselves", async () => {
+  it("a DM playing a character is always allowed to whisper themselves", async () => {
     mocks.whisper = { ids: new Set(), ok: true };
     mocks.auth.user = { id: DM };
     const w = mountList();

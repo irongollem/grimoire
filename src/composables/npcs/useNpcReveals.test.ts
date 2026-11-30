@@ -10,11 +10,11 @@ const { fake } = await vi.hoisted(async () => {
 vi.mock("@/lib/supabase", () => ({ supabase: fake.client }));
 
 const stores = vi.hoisted(() => ({
-  ui: { dmPreviewMode: false, dmPreviewPartyMemberId: null as string | null },
+  ui: { playingAs: false, playingAsMemberId: null as string | null },
   auth: { linkedPartyMemberId: "pm-1" as string | null },
   campaign: { activeCampaignId: "c-1" as string | null },
 }));
-vi.mock("@/stores/ui/app", () => ({ useAppUiStore: () => stores.ui }));
+vi.mock("@/stores/ui/table", () => ({ useTableUiStore: () => stores.ui }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => stores.auth }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => stores.campaign }));
 
@@ -73,8 +73,8 @@ describe("useMyNpcRevealMoments", () => {
 
   beforeEach(() => {
     fake.reset();
-    stores.ui.dmPreviewMode = false;
-    stores.ui.dmPreviewPartyMemberId = null;
+    stores.ui.playingAs = false;
+    stores.ui.playingAsMemberId = null;
     stores.auth.linkedPartyMemberId = "pm-1";
     stores.campaign.activeCampaignId = "c-1";
   });
@@ -114,13 +114,13 @@ describe("useMyNpcRevealMoments", () => {
     expect(query().data.value?.get("n1")?.revealed_at).toBe("2026-10-04T10:00:00Z");
   });
 
-  it("reads as the previewed member in DM preview", async () => {
+  it("reads as the played character when playing a character", async () => {
     fake.seed("reveals", [
       reveal("c-1", "pm-1", "n1", "2026-10-04T10:00:00Z", "s1"),
       reveal("c-1", "pm-7", "n2", "2026-10-06T10:00:00Z", "s3"),
     ]);
-    stores.ui.dmPreviewMode = true;
-    stores.ui.dmPreviewPartyMemberId = "pm-7";
+    stores.ui.playingAs = true;
+    stores.ui.playingAsMemberId = "pm-7";
     const { query } = runMine();
     await flushPromises();
     expect([...query().data.value!.keys()]).toEqual(["n2"]);

@@ -166,7 +166,7 @@ const backgroundSourceOptions = useBackgroundSourceOptions();
 const queryClient = useQueryClient();
 const { mutateAsync: update } = useUpdatePartyMember();
 
-// Resolve the party member: real player uses linkedPartyMemberId; DM preview uses dmPreviewPartyMemberId
+// Resolve the party member: real player uses linkedPartyMemberId; playing a character uses playingAsMemberId
 // Member first, then the scope. Which character this acts on is decided once, for all
 // three pickers (usePickerCharacter): ?memberId= for a benched or pool character,
 // refused when it names nobody the viewer owns, else the active one.

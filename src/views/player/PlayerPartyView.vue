@@ -135,7 +135,7 @@ import { useElementSize } from "@vueuse/core";
 import { useRoute, useRouter } from "vue-router";
 import ImageLightbox from "@/components/common/overlays/ImageLightbox.vue";
 import { useAuthStore } from "@/stores/auth";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { usePlayerUiStore } from "@/stores/ui/player";
 import { useCampaignStore } from "@/stores/campaign";
 import { useActiveParty } from "@/composables/party/useActiveParty";
@@ -168,7 +168,7 @@ import { healthVisibilityOf } from "@/lib/healthVisibility";
 const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
-const appUi = useAppUiStore();
+const tableUi = useTableUiStore();
 const playerUi = usePlayerUiStore();
 const campaign = useCampaignStore();
 const isLg = useAbove("lg");
@@ -177,7 +177,7 @@ const hasParty = computed(() => offers("party"));
 const groupPortraitUrl = computed(() => campaign.activeCampaign?.group_portrait_url ?? null);
 const lightboxSrc = ref<string | null>(null);
 const viewerMemberId = computed(() =>
-  appUi.dmPreviewMode ? appUi.dmPreviewPartyMemberId : auth.linkedPartyMemberId,
+  tableUi.playingAsMemberId ?? auth.linkedPartyMemberId,
 );
 
 const { data: members, isLoading: partyLoading } = useActiveParty();

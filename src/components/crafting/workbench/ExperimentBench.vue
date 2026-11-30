@@ -96,7 +96,7 @@ import { useOutOfCredits } from "@/composables/ai/useOutOfCredits";
 import { INVENTION_COST_KEY, useCraftInventions, useInventionAvailable } from "@/composables/crafting/useCraftInventions";
 import type { PlayerCrafting } from "@/composables/crafting/usePlayerCrafting";
 import { useAbove } from "@/composables/useBreakpoint";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { CRAFTING_DISCIPLINES, getDiscipline } from "@/lib/crafting/disciplines";
 import { EXPERIMENT_MAX_ITEMS, experimentEntries, experimentPack, experimentPackEntries, standingLayout } from "@/lib/crafting/experiment";
 import { benchArtFor } from "@/lib/crafting/workbench/art";
@@ -149,8 +149,8 @@ function onPress(index: number) {
 const { result, experimenting, experimentError, chatNotice, experiment, clearError, dismiss } = useCraftExperiment(() => member);
 // A refusal describes the layout it was given; once the bench changes it no longer applies.
 watch(laidOut, clearError);
-const appUi = useAppUiStore();
-const previewing = computed(() => appUi.dmPreviewMode);
+const tableUi = useTableUiStore();
+const previewing = computed(() => tableUi.playingAs);
 
 // The rows the last experiment laid out, so "what could these make?" asks about exactly that set.
 const lastRowIds = ref<string[]>([]);

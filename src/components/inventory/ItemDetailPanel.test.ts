@@ -34,8 +34,8 @@ vi.mock("pinia", async (importOriginal) => ({
 vi.mock("@/stores/auth", () => ({
   useAuthStore: () => reactive({ isDM: mocks.isDM, linkedPartyMemberId: "pm-1" }),
 }));
-vi.mock("@/stores/ui/app", () => ({
-  useAppUiStore: () => reactive({ dmPreviewMode: false, dmPreviewPartyMemberId: null }),
+vi.mock("@/stores/ui/table", () => ({
+  useTableUiStore: () => reactive({ playingAs: false, playingAsMemberId: null }),
 }));
 vi.mock("@/stores/campaign", () => ({
   useCampaignStore: () => reactive({ activeCampaignId: "campaign-1", activeCampaign: { user_id: "dm-1" } }),

@@ -1,6 +1,7 @@
 import { defineComponent, h, ref } from "vue";
 import { mount, flushPromises } from "@vue/test-utils";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, afterEach } from "vitest";
+import { safeSessionStorage } from "@/lib/safeLocalStorage";
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import { createPinia, setActivePinia } from "pinia";
 import type { MonsterIndexEntry } from "@/types/monster.types";
@@ -28,7 +29,7 @@ vi.mock("@/composables/rules/useRuleset", () => ({ useTableRuleset: () => ({ rul
 
 import { useWildShapeCandidates } from "./useWildShapeCandidates";
 import { wildShapeRules } from "@/rules/wildshape";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { useCampaignStore } from "@/stores/campaign";
 
 const rules = wildShapeRules({ edition: "2024", druidLevel: 4, isCircleOfMoon: false, wisMod: 0 });
@@ -71,6 +72,9 @@ beforeEach(() => {
   ];
 });
 
+// Playing a character is kept for the tab in session storage; a test must not hand it to the next one.
+afterEach(() => safeSessionStorage().clear());
+
 describe("useWildShapeCandidates", () => {
   it("a player gets the library half of the index plus the revealed custom beasts, lowest CR first", async () => {
     const { data } = run(() => {
@@ -102,7 +106,7 @@ describe("useWildShapeCandidates", () => {
 
   it("a DM reads the whole index and never the player projection", async () => {
     const { data } = run(() => {
-      useAppUiStore().dmPreviewMode = true;
+      useTableUiStore().enterTablePlay("m1");
       useCampaignStore().activeCampaignId = "camp-1";
       return useWildShapeCandidates(() => rules, () => ({ enabled: true }));
     });

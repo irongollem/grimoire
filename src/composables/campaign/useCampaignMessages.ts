@@ -5,6 +5,7 @@ import { onCampaignReconcile, onCampaignRing } from "@/lib/campaignLiveSync/ring
 import { useCampaignStore } from "@/stores/campaign";
 import { useAuthStore } from "@/stores/auth";
 import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { useParty } from "@/composables/party/useParty";
 import { useCampaignMembers } from "@/composables/campaign/useCampaignMembers";
 import { useSpeaker } from "@/composables/party/useSpeaker";
@@ -345,19 +346,20 @@ export function useCampaignMessages() {
   const auth = useAuthStore();
   const { formatCoins } = useCurrency();
   const appUi = useAppUiStore();
-  // Both lists are read only to resolve a name or a previewed player (#999), so
-  // they load only when there is one to resolve: a linked or previewed
-  // character for the sender name, preview mode for the whisper filter, or the
+  const tableUi = useTableUiStore();
+  // Both lists are read only to resolve a name or a played character (#999), so
+  // they load only when there is one to resolve: a linked or played
+  // character for the sender name, a played character for the whisper filter, or the
   // chat panel being open. Anything else sends under the account's own name and
   // needs neither. A disabled query still serves a list another surface cached.
   const { data: partyMembers } = useParty(
-    () => appUi.chatOpen || (appUi.dmPreviewMode ? appUi.dmPreviewPartyMemberId : auth.linkedPartyMemberId) != null,
+    () => appUi.chatOpen || (tableUi.playingAsMemberId ?? auth.linkedPartyMemberId) != null,
   );
-  const { data: campaignMembers } = useCampaignMembers(() => appUi.chatOpen || appUi.dmPreviewMode);
+  const { data: campaignMembers } = useCampaignMembers(() => appUi.chatOpen || tableUi.playingAs);
   // Hand-overs (#1059) matter only to a member who has a seat or has the chat
   // open, the same gate as the party list above.
   const speakers = useSpeaker(
-    () => appUi.chatOpen || (!appUi.dmPreviewMode && auth.linkedPartyMemberId != null),
+    () => appUi.chatOpen || (!tableUi.playingAs && auth.linkedPartyMemberId != null),
   );
 
   async function ensureMessage(messageId: string) {
@@ -374,17 +376,17 @@ export function useCampaignMessages() {
     if (data) mergeMessages([data as CampaignMessage]);
   }
 
-  // Name resolution priority: NPC persona → previewed character → linked character → display name.
+  // Name resolution priority: NPC persona → played character → linked character → display name.
   // A linked character handed to this member for the session reads "Tomas, for Mira" (#1059).
   function currentSpeaker(): Speaker {
     if (appUi.dmTalkAsNpcName) return { name: appUi.dmTalkAsNpcName, forPartyMemberId: null };
-    const memberId = appUi.dmPreviewMode
-      ? appUi.dmPreviewPartyMemberId
+    const memberId = tableUi.playingAs
+      ? tableUi.playingAsMemberId
       : auth.linkedPartyMemberId;
     if (memberId && partyMembers.value) {
       const character = partyMembers.value.find(m => m.id === memberId);
       if (character?.name) {
-        return appUi.dmPreviewMode
+        return tableUi.playingAs
           ? { name: character.name, forPartyMemberId: null }
           : speakers.speaker(character);
       }
@@ -405,17 +407,18 @@ export function useCampaignMessages() {
     };
   }
 
-  // In preview mode the DM sees only what the previewed player would see:
+  // While the DM plays a character they see only what that character's player would see:
   // public messages + whispers addressed to that player's user_id.
   const previewedUserId = computed(() => {
-    if (!appUi.dmPreviewMode || !appUi.dmPreviewPartyMemberId) return null;
+    const playedId = tableUi.playingAsMemberId;
+    if (playedId === null) return null;
     return campaignMembers.value?.find(
-      m => m.party_member_id === appUi.dmPreviewPartyMemberId,
+      m => m.party_member_id === playedId,
     )?.user_id ?? null;
   });
 
   const visibleMessages = computed(() => {
-    if (!appUi.dmPreviewMode) return messages.value;
+    if (!tableUi.playingAs) return messages.value;
     const pid = previewedUserId.value;
     return messages.value.filter(
       m => m.recipient_user_id === null || m.recipient_user_id === pid,
@@ -429,7 +432,7 @@ export function useCampaignMessages() {
     for (const m of unreadProbe.value) byId.set(m.id, m);
     for (const m of visibleMessages.value) byId.set(m.id, m);
     const all = [...byId.values()].sort(compareMessages);
-    if (!appUi.dmPreviewMode) return all;
+    if (!tableUi.playingAs) return all;
     const pid = previewedUserId.value;
     return all.filter(m => m.recipient_user_id === null || m.recipient_user_id === pid);
   });

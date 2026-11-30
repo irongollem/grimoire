@@ -7,13 +7,13 @@ import type { PlayerSitePlan, PlayerSitePlanSpace } from "./usePlayerVisibleSite
 
 // Plain top-level `ref()`s: the mock factories below only close over these, they don't read `.value`
 // until a test actually mounts something, by which point these are assigned.
-const dmPreviewMode = ref(false);
-const dmPreviewPartyMemberId = ref<string | null>(null);
+const playingAs = ref(false);
+const playingAsMemberId = ref<string | null>(null);
 
-vi.mock("@/stores/ui/app", () => ({
-  useAppUiStore: () => ({
-    get dmPreviewMode() { return dmPreviewMode.value; },
-    get dmPreviewPartyMemberId() { return dmPreviewPartyMemberId.value; },
+vi.mock("@/stores/ui/table", () => ({
+  useTableUiStore: () => ({
+    get playingAs() { return playingAs.value; },
+    get playingAsMemberId() { return playingAsMemberId.value; },
   }),
 }));
 
@@ -44,7 +44,7 @@ function mountWidget(siteId: string, previewRef?: Ref<string | null>, enabledRef
 }
 
 /**
- * The projection answers by who is looking: only the previewed member has
+ * The projection answers by who is looking: only the played character has
  * explored a room, and only on this site. Anyone else gets the empty plan.
  */
 function exploredBy(memberId: string | null) {
@@ -58,10 +58,13 @@ function exploredBy(memberId: string | null) {
 const roomNames = (q: ReturnType<typeof mountWidget>) => q.data.value?.spaces.map((s) => s.name);
 
 describe("usePlayerVisibleSiteState", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    // Widgets mounted by earlier tests are still alive and refetch when the played character is put back to nobody;
+    // let that settle before the calls are cleared, or it lands in the next test's call list.
+    playingAs.value = false;
+    playingAsMemberId.value = null;
+    await flushPromises();
     fake.reset();
-    dmPreviewMode.value = false;
-    dmPreviewPartyMemberId.value = null;
   });
 
   it("asks as no particular member by default", async () => {
@@ -71,9 +74,9 @@ describe("usePlayerVisibleSiteState", () => {
     expect(roomNames(q)).toEqual(["Flooded Nave"]);
   });
 
-  // The DM-preview hole this closes: a DM's own campaign_members row has a
+  // The played-character hole this closes: a DM's own campaign_members row has a
   // null party_member_id, so without this the RPC would always see "not
-  // this party member" and the previewed journal's plan would show nothing.
+  // this party member" and the played character's plan would show nothing.
   it("asks about the site it was given, not another", async () => {
     exploredBy(null);
     const q = mountWidget("site-2");
@@ -82,28 +85,19 @@ describe("usePlayerVisibleSiteState", () => {
   });
 
   it("falls back to the DM's global preview audience when no explicit ref is given", async () => {
-    dmPreviewMode.value = true;
-    dmPreviewPartyMemberId.value = "member-1";
+    playingAs.value = true;
+    playingAsMemberId.value = "member-1";
     exploredBy("member-1");
     const q = mountWidget("site-1");
     await flushPromises();
     expect(roomNames(q)).toEqual(["Flooded Nave"]);
   });
 
-  it("prefers an explicit preview ref over the global DM preview state", async () => {
-    dmPreviewMode.value = true;
-    dmPreviewPartyMemberId.value = "global-member";
+  it("prefers an explicit preview ref over the played character", async () => {
+    playingAs.value = true;
+    playingAsMemberId.value = "global-member";
     exploredBy("explicit-member");
     const q = mountWidget("site-1", ref("explicit-member"));
-    await flushPromises();
-    expect(roomNames(q)).toEqual(["Flooded Nave"]);
-  });
-
-  it("does not read the global preview state outside of DM preview mode", async () => {
-    dmPreviewMode.value = false;
-    dmPreviewPartyMemberId.value = "stale-member";
-    exploredBy(null);
-    const q = mountWidget("site-1");
     await flushPromises();
     expect(roomNames(q)).toEqual(["Flooded Nave"]);
   });

@@ -375,7 +375,6 @@ export function useCharacterCreationForm() {
     subrace:       m?.subrace ?? "",
     species_id:         m?.species_id ?? null,
     disguise_species_id: null,
-    disguise_race:       null,
     disguise_subrace:    null,
     background_id: m?.background_id ?? null,
     max_hp:        m?.max_hp ?? 10,

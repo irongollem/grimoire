@@ -35,8 +35,8 @@ export function useWorldTies() {
 /**
  * The ties one character knows of (`get_player_world_ties`): a link only when it
  * was revealed to them and both ends are visible to them, a record by the rules
- * its sheet already has. Never the DM's note. A DM previewing a player passes the
- * previewed member through the same key the other player reads use.
+ * its sheet already has. Never the DM's note. A DM playing a player passes the
+ * played character through the same key the other player reads use.
  */
 export function usePlayerWorldTies() {
   const campaign = useCampaignStore();

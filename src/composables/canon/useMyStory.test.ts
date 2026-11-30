@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, afterEach } from "vitest";
+import { safeSessionStorage } from "@/lib/safeLocalStorage";
 import { defineComponent, h, ref } from "vue";
 import { flushPromises, mount } from "@vue/test-utils";
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
@@ -22,7 +23,7 @@ vi.mock("@/composables/party/useParty", () => ({
 }));
 
 import { updateMyPassage, useMyStory, withDmEdits } from "./useMyStory";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { useCampaignStore } from "@/stores/campaign";
 
 function run() {
@@ -36,6 +37,9 @@ function run() {
   mount(Host, { global: { plugins: [[VueQueryPlugin, { queryClient: new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } }) }]] } });
   return result;
 }
+
+// Playing a character is kept for the tab in session storage; a test must not hand it to the next one.
+afterEach(() => safeSessionStorage().clear());
 
 describe("useMyStory: Add to my story", () => {
   beforeEach(() => {
@@ -83,9 +87,9 @@ describe("useMyStory: Add to my story", () => {
     expect(fake.rows("canon_lore_passages")[0]?.sort_order).toBe(5);
   });
 
-  // Bug caught: a DM previewing a player wrote a passage under their own name into the player's story.
-  it("is read-only while a DM previews a player", () => {
-    useAppUiStore().dmPreviewMode = true;
+  // Bug caught: a DM playing a player wrote a passage under their own name into the player's story.
+  it("is read-only while the DM plays a character", () => {
+    useTableUiStore().enterTablePlay("m1");
     expect(run().readOnly.value).toBe(true);
   });
 });

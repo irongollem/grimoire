@@ -77,7 +77,7 @@
                   <template v-if="sitting.placeName">{{ sitting.placeName }} · </template>{{ dayOf(sitting.updated_at) }}
                 </span>
               </div>
-              <AppButton :to="`/play/table/${sitting.id}`" variant="outline" size="md" :label="sitting.left_at === null ? 'Continue' : 'Read'" @click="sitting.party_member_id && appUi.enterTablePlay(sitting.party_member_id, sitting.id)" />
+              <AppButton :to="`/play/table/${sitting.id}`" variant="outline" size="md" :label="sitting.left_at === null ? 'Continue' : 'Read'" @click="sitting.party_member_id && tableUi.enterTablePlay(sitting.party_member_id, sitting.id)" />
               <!-- Only a sitting that was left: one that goes on still holds a session open, and leaving ends that. -->
               <AppButton
                 v-if="sitting.left_at !== null"
@@ -122,12 +122,12 @@ import { useToast } from "@/composables/useToast";
 import { useIntervalFn } from "@vueuse/core";
 import { IconDelete } from "@/lib/icons";
 import { useCampaignStore } from "@/stores/campaign";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 
 const campaign = useCampaignStore();
 // Prep campaign (#1021 row 22): the dialog is opened from the card at the top of this page.
 const prepOpen = ref(false);
-const appUi = useAppUiStore();
+const tableUi = useTableUiStore();
 const router = useRouter();
 
 const party = useActiveParty();
@@ -186,12 +186,12 @@ watch(
   () => {
     const now = resume.value;
     if (now?.kind === "open" && campaign.isAiEnabled) {
-      appUi.enterTablePlay(now.characterId, now.sessionId);
+      tableUi.enterTablePlay(now.characterId, now.sessionId);
       void router.replace(`/play/table/${now.sessionId}`);
     } else if (now !== null) {
       // This is the Dungeon Master's side of the door. Whoever stands here is not playing, so the played
       // character's lens comes off (after "Back to the Dungeon Master's side", or a sitting that was left).
-      appUi.exitTablePlay();
+      tableUi.exitTablePlay();
     }
   },
   { immediate: true },
@@ -216,7 +216,7 @@ const againPlace = computed(() => {
 function sitDownAgain(): void {
   const now = resume.value;
   if (now?.kind !== "again") return;
-  appUi.enterTablePlay(now.characterId);
+  tableUi.enterTablePlay(now.characterId);
   void router.push({ path: "/play/table/new", query: { character: now.characterId, ...(now.placeId !== null ? { place: now.placeId } : {}) } });
 }
 
@@ -227,7 +227,7 @@ const placeId = ref("");
 function sitDown(): void {
   if (!characterId.value) return;
   // Sitting down is becoming a player: the shell goes to the player side as this character.
-  appUi.enterTablePlay(characterId.value);
+  tableUi.enterTablePlay(characterId.value);
   void router.push({ path: "/play/table/new", query: { character: characterId.value, ...(placeId.value ? { place: placeId.value } : {}) } });
 }
 

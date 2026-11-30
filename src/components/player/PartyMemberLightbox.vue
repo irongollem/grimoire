@@ -45,7 +45,7 @@
                     >You</span>
                     <h2 class="text-heading-sm font-bold text-foreground leading-tight">{{ member.name }}</h2>
                     <p class="text-body text-muted-foreground italic">
-                      {{ [getDisplayRace(member, speciesName, viewerMemberId, viewerIsDm), classText].filter(Boolean).join(' ') }}
+                      {{ [displaySpecies?.name, classText].filter(Boolean).join(' ') }}
                       <span v-if="member.level" class="font-cinzel not-italic text-primary ml-1">Lv{{ member.level }}</span>
                     </p>
                     <!-- Low art: the picture column is gone; the portrait waits behind a button (#1179). -->
@@ -217,14 +217,14 @@ import PortraitOnRequest from "@/components/common/media/PortraitOnRequest.vue";
 import { useLowArt } from "@/composables/useLowArt";
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
 import { useAuthStore } from "@/stores/auth";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { useCampaignStore } from "@/stores/campaign";
 import { provideCharacterRuleset } from "@/composables/rules/useRuleset";
-import { useSpecies, useSpeciesByIds } from "@/composables/rules/useSpecies";
+import { useSpecies } from "@/composables/rules/useSpecies";
 import { useArmorClass } from "@/composables/party/useArmorClass";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { classLabel } from "@/lib/party/classLabel";
-import { getDisplayRace, getDisplaySpeciesId, getDisplaySubrace } from "@/lib/partyMemberDisplay";
+import { getDisplaySpeciesId, getDisplaySubrace } from "@/lib/partyMemberDisplay";
 import type { PartyMember } from "@/types/party.types";
 import { healthVisibilityOf } from "@/lib/healthVisibility";
 import type { HealthVisibility } from "@/types/encounter.types";
@@ -248,12 +248,8 @@ const classText = computed(() => classLabel(classRows.value));
 // One character shown: everything below reads its build rules in the character's own edition.
 provideCharacterRuleset(() => props.member);
 const auth = useAuthStore();
-const appUi = useAppUiStore();
+const tableUi = useTableUiStore();
 const campaign = useCampaignStore();
-const { data: speciesById } = useSpeciesByIds(() => [props.member?.species_id]);
-const speciesName = computed(() =>
-  props.member?.species_id ? (speciesById.value.get(props.member.species_id)?.name ?? null) : null,
-);
 
 const speciesModalOpen = ref(false);
 
@@ -272,9 +268,9 @@ const showNumericHp = computed(() =>
 );
 
 const viewerMemberId = computed(() =>
-  appUi.dmPreviewMode ? appUi.dmPreviewPartyMemberId : auth.linkedPartyMemberId ?? null,
+  tableUi.playingAsMemberId ?? auth.linkedPartyMemberId ?? null,
 );
-const viewerIsDm = computed(() => !appUi.dmPreviewMode && auth.isDM);
+const viewerIsDm = computed(() => !tableUi.playingAs && auth.isDM);
 
 const displaySpeciesId = computed(() =>
   props.member ? (getDisplaySpeciesId(props.member, viewerMemberId.value, viewerIsDm.value) ?? "") : "",

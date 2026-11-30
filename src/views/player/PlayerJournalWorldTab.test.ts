@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { safeSessionStorage } from "@/lib/safeLocalStorage";
 import { computed, ref } from "vue";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
@@ -90,6 +91,9 @@ beforeEach(() => {
   state.sessions = [];
   state.noteReads = 0;
 });
+
+// Playing a character is kept for the tab in session storage; a test must not hand it to the next one.
+afterEach(() => safeSessionStorage().clear());
 
 describe("PlayerJournalWorldTab", () => {
   it("sets what only this player knows apart from what the table knows", () => {
@@ -272,10 +276,10 @@ describe("PlayerJournalWorldTab: who knows, found clues and wonders (#1258 items
     expect(state.tell).toHaveBeenCalledWith(expect.objectContaining({ id: "a", title: "The river gives back" }));
   });
 
-  // Bug caught: a DM previewing as a player could tell the party on the player's behalf.
-  it("does not offer Tell the party to a DM previewing as a player", async () => {
-    const { useAppUiStore } = await import("@/stores/ui/app");
-    useAppUiStore().dmPreviewMode = true;
+  // Bug caught: a DM playing a character could tell the party on the player's behalf.
+  it("does not offer Tell the party to a DM playing a character", async () => {
+    const { useTableUiStore } = await import("@/stores/ui/table");
+    useTableUiStore().enterTablePlay("m1");
     state.world = world({ onlyMine: [truth("a", "The river gives back", "some")] });
     expect(mountTab().find("[data-testid=tell-party]").exists()).toBe(false);
   });

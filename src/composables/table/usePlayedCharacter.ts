@@ -3,7 +3,7 @@ import { useParty } from "@/composables/party/useParty";
 import { usePlayerQuestBeats } from "@/composables/quests/useQuestFlow";
 import { usePlayerVisibleQuests } from "@/composables/quests/useQuests";
 import { currentBeatsByQuest } from "@/lib/hearth/currentBeats";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 
 export interface PlayedCharacterDeps {
   /** The character the stored sitting belongs to, once it has been read. */
@@ -15,7 +15,7 @@ export interface PlayedCharacterDeps {
 
 /** The character this sitting plays, and what that character is after. */
 export function usePlayedCharacter(deps: PlayedCharacterDeps) {
-  const appUi = useAppUiStore();
+  const tableUi = useTableUiStore();
   const party = useParty();
   const characterId = computed(() => deps.storedId() ?? deps.newId());
   const member = computed(() => party.data.value?.find((m) => m.id === characterId.value) ?? null);
@@ -25,7 +25,7 @@ export function usePlayedCharacter(deps: PlayedCharacterDeps) {
   watch(
     () => member.value?.id ?? null,
     (id) => {
-      if (id !== null && appUi.tablePlay?.memberId !== id) appUi.enterTablePlay(id, deps.sessionId());
+      if (id !== null && tableUi.tablePlay?.memberId !== id) tableUi.enterTablePlay(id, deps.sessionId());
     },
     { immediate: true },
   );

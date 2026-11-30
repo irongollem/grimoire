@@ -67,7 +67,7 @@ const { question, answers, member, userId, memberNames, isChild, readOnly } = de
   /** Every answer to this question the caller may read. */
   answers: readonly TableQuestionAnswer[];
   member: PartyMember;
-  /** Null in DM preview: nothing is the viewer's own. */
+  /** Null when playing a character: nothing is the viewer's own. */
   userId: string | null;
   /** Character names by party member id, for "Taken by Wren". */
   memberNames: ReadonlyMap<string, string>;
@@ -85,7 +85,7 @@ const isOpen = computed(() => question.closed_at === null);
 const canAnswer = computed(() => isOpen.value && !readOnly);
 const secret = computed(() => question.mode === "vote" && question.hidden && isOpen.value);
 const rolledOption = computed(() => optionById(question, mine.value?.option_id ?? null));
-const closedNoAnswer = computed(() => (readOnly ? "The player answers here." : "This one has closed."));
+const closedNoAnswer = computed(() => (readOnly ? "This character's player answers here." : "This one has closed."));
 
 const hint = computed(() => {
   if (isChild) return null;

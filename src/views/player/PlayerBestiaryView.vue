@@ -87,7 +87,7 @@
       </div>
 
       <!-- DM: share all eligible beasts with this druid -->
-      <div v-if="!is2024 && appUi.dmPreviewMode && isDruid && unsharedEligibleBeasts.length > 0" class="flex items-center justify-between rounded-md border border-primary/20 bg-primary/5 px-3 py-2">
+      <div v-if="!is2024 && tableUi.playingAs && isDruid && unsharedEligibleBeasts.length > 0" class="flex items-center justify-between rounded-md border border-primary/20 bg-primary/5 px-3 py-2">
         <p class="text-caption text-muted-foreground italic">{{ unsharedEligibleBeasts.length }} eligible beast{{ unsharedEligibleBeasts.length === 1 ? '' : 's' }} not yet shared</p>
         <AppButton
           variant="tinted"
@@ -121,9 +121,9 @@
               @click="openLightbox(entry.monster, null)"
             >
               <MonsterFormCard :monster="entry.monster" :name="entry.name" :image-url="entry.imageUrl" :reveal-stats="true" />
-              <!-- DM pin button (preview mode only) -->
+              <!-- DM pin button (playing a character only) -->
               <button
-                v-if="appUi.dmPreviewMode"
+                v-if="tableUi.playingAs"
                 type="button"
                 class="absolute top-1.5 right-1.5 z-10 p-0.5 rounded bg-primary/20 text-primary hover:bg-destructive/20 hover:text-destructive transition-colors"
                 title="Unpin form"
@@ -155,9 +155,9 @@
                 v-if="entry.usesCost > 1"
                 class="absolute bottom-1.5 left-1.5 z-10 px-1.5 py-0.5 rounded bg-card/90 border border-border text-eyebrow text-foreground"
               >{{ entry.usesCost }} uses</span>
-              <!-- DM pin button (preview mode only) -->
+              <!-- DM pin button (playing a character only) -->
               <AppButton
-                v-if="appUi.dmPreviewMode"
+                v-if="tableUi.playingAs"
                 variant="ghost"
                 tone="primary"
                 fill="tone"
@@ -357,7 +357,7 @@ import { usePlayerMonstersByIds } from "@/composables/monsters/usePlayerMonsters
 import { useParty } from "@/composables/party/useParty";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { classLabel } from "@/lib/party/classLabel";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { usePlayerUiStore } from "@/stores/ui/player";
 import { useAuthStore } from "@/stores/auth";
 import { useSpeaker } from "@/composables/party/useSpeaker";
@@ -393,7 +393,7 @@ import { placeholderUrl } from "@/lib/placeholderFocalPoints";
 interface BestiaryEntry { discovery: DiscoveredMonster; monster: PlayerVisibleMonster | null }
 interface FormEntry { monster: PlayerVisibleMonster; name: string; imageUrl: string | null; usesCost: number }
 
-const appUi = useAppUiStore();
+const tableUi = useTableUiStore();
 const playerUi = usePlayerUiStore();
 const auth = useAuthStore();
 const { lowArt } = useLowArt();
@@ -410,7 +410,7 @@ const { data: playerPinnedForms } = usePinnedForms();
 const { mutate: togglePinnedForm } = useTogglePinnedForm();
 
 // Resolve current party member
-const memberId = computed(() => (appUi.dmPreviewMode ? appUi.dmPreviewPartyMemberId : auth.linkedPartyMemberId));
+const memberId = computed(() => (tableUi.playingAsMemberId ?? auth.linkedPartyMemberId));
 const member = computed(() => partyMembers.value?.find((m) => m.id === memberId.value) ?? null);
 // A character handed to this player for the session speaks as "Tomas, for Mira" (#1059).
 const speakerNameOf = (m: { id: string; name: string } | null) => (m ? speakerName(m) : undefined);
@@ -458,10 +458,10 @@ const discoveredMonsterKeys = computed<Set<string>>(() => {
   return s;
 });
 
-// Pinned forms for the current party member (player view or DM preview)
+// Pinned forms for the current party member (player view or playing a character)
 const visiblePins = computed(() => {
   const pins = playerPinnedForms.value ?? [];
-  return appUi.dmPreviewMode ? pins.filter((p) => p.party_member_id === appUi.dmPreviewPartyMemberId) : pins;
+  return tableUi.playingAs ? pins.filter((p) => p.party_member_id === tableUi.playingAsMemberId) : pins;
 });
 const knownIds = computed(() => new Set(knownFormIds(member.value?.class_choices)));
 const heldIds = computed<string[]>(() => [
@@ -473,8 +473,9 @@ const { data: heldMonsters } = usePlayerMonstersByIds(heldIds);
 
 // ── Bestiary tab ─────────────────────────────────────────────────────────────
 function isVisibleToPreviewMember(d: DiscoveredMonster): boolean {
-  if (!appUi.dmPreviewMode || !appUi.dmPreviewPartyMemberId) return true;
-  return d.visible_to === null || d.visible_to.includes(appUi.dmPreviewPartyMemberId);
+  const memberId = tableUi.playingAsMemberId;
+  if (memberId === null) return true;
+  return d.visible_to === null || d.visible_to.includes(memberId);
 }
 
 const resolved = computed<BestiaryEntry[]>(() =>
@@ -506,7 +507,7 @@ const filtered = computed(() => {
 
 // ── Wild Forms tab ───────────────────────────────────────────────────────────
 
-// Pinned forms for the current party member (player view or DM preview)
+// Pinned forms for the current party member (player view or playing a character)
 const pinnedFormMonsters = computed<FormEntry[]>(() => {
   return visiblePins.value.flatMap((pin) => {
     const pinId = pin.library_monster_id ?? pin.monster_id;
@@ -518,12 +519,12 @@ const pinnedFormMonsters = computed<FormEntry[]>(() => {
 
 const pinnedMonsterIds = computed(() => new Set(pinnedFormMonsters.value.map((e) => e.monster.id)));
 
-// DM: eligible beasts not yet shared with the previewed party member
-// The ONE whole-list read on this view: the DM preview's "share all eligible"
+// DM: eligible beasts not yet shared with the played character
+// The ONE whole-list read on this view: the DM's "share all eligible", while playing a character,
 // has to see beasts nobody has met, so there are no ids to ask for. A player
-// never reaches it (enabled only in DM preview of a 2014 druid).
+// never reaches it (enabled only when playing a character of a 2014 druid).
 const { data: legalForms } = useWildShapeCandidates(() => wildshapeRules.value, () => ({
-  enabled: appUi.dmPreviewMode && isDruid.value && !is2024.value,
+  enabled: tableUi.playingAs && isDruid.value && !is2024.value,
 }));
 const unsharedEligibleBeasts = computed(() => {
   if (!isDruid.value) return [];
@@ -534,7 +535,7 @@ const sharingBeasts = ref(false);
 const { mutateAsync: autoDiscover } = useAutoDiscoverMonsters();
 
 async function shareAllEligibleBeasts() {
-  const memberId = appUi.dmPreviewPartyMemberId;
+  const memberId = tableUi.playingAsMemberId;
   if (!memberId || !unsharedEligibleBeasts.value.length) return;
   sharingBeasts.value = true;
   try {
@@ -566,9 +567,9 @@ const pinnedForms  = computed(() => pinnedFormMonsters.value);
 const eligibleForms = computed(() => eligibleBeastForms.value);
 const wildForms    = computed(() => [...pinnedForms.value, ...eligibleForms.value]);
 
-// DM preview: toggle pin
+// playing a character: toggle pin
 function togglePin(monster: PlayerVisibleMonster) {
-  const memberId = appUi.dmPreviewPartyMemberId;
+  const memberId = tableUi.playingAsMemberId;
   if (!memberId) return;
   const existing = (playerPinnedForms.value ?? []).find((p) =>
     monster.is_shared ? p.library_monster_id === monster.id : p.monster_id === monster.id,

@@ -32,7 +32,7 @@ describe("StoryPassage", () => {
     expect(w.find("[data-testid=story-remove]").exists()).toBe(true);
   });
 
-  // Bug caught: a DM previewing the player was handed the player's editor, and wrote under the player's name.
+  // Bug caught: a DM playing the player was handed the player's editor, and wrote under the player's name.
   it("is read-only when not editable, even for the player's own passage", () => {
     const w = mountPassage(passage({}), { editable: false });
     expect(w.findComponent({ name: "AppInput" }).exists()).toBe(false);

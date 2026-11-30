@@ -33,10 +33,10 @@
         class="mt-1"
         role="group"
         aria-label="Can you make it?"
-        :disabled="appUi.dmPreviewMode"
+        :disabled="tableUi.playingAs"
         @update:model-value="answer"
       />
-      <p v-if="appUi.dmPreviewMode" class="text-caption italic text-muted-foreground">The player answers here.</p>
+      <p v-if="tableUi.playingAs" class="text-caption italic text-muted-foreground">This character's player answers here.</p>
       <p v-if="answerFailed" class="text-caption text-destructive" role="alert">
         Your answer did not save. Try again.
       </p>
@@ -62,7 +62,7 @@ import SegmentedControl from "@/components/common/controls/SegmentedControl.vue"
 import { IconClock } from "@/lib/icons";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { useCampaignMembers } from "@/composables/campaign/useCampaignMembers";
 import { useLocalToday } from "@/composables/calendar/useLocalToday";
 import {
@@ -86,7 +86,7 @@ import {
 /**
  * The next real-world session, with the answer to "can you make it?" right on
  * the card. The data is a boolean per player, so there are two answers and no
- * "maybe". In DM preview the answer is the player's to give: the control is
+ * "maybe". While the DM plays a character at the AI table the answer is still its player's to give: the control is
  * disabled, so a DM never RSVPs under their own account. `invite` is the first-visit step: the question leads, and the card
  * says how many are needed rather than how many are coming.
  */
@@ -99,7 +99,7 @@ const RSVP_OPTIONS = [
 ] as const;
 
 const auth = useAuthStore();
-const appUi = useAppUiStore();
+const tableUi = useTableUiStore();
 const campaign = useCampaignStore();
 const today = useLocalToday();
 const { data: proposals, isLoading: proposalsLoading } = useSessionProposals();
@@ -129,13 +129,13 @@ const tally = computed(() => {
 // A regular evening has no "yes": the player is coming unless they have an absence row.
 const mine = computed(() => {
   const s = session.value;
-  if (!s?.proposal || appUi.dmPreviewMode) return null;
+  if (!s?.proposal || tableUi.playingAs) return null;
   return myRsvp(availability.value ?? [], s.proposal.id, auth.user?.id);
 });
 const choice = computed<Choice | "">(() => {
   const s = session.value;
   if (s && !s.proposal) {
-    if (appUi.dmPreviewMode) return "";
+    if (tableUi.playingAs) return "";
     const out = (absences.value ?? []).some((a) => a.user_id === auth.user?.id && a.absent_on === s.date);
     return out ? "out" : "in";
   }
@@ -155,7 +155,7 @@ const countdown = computed(() =>
 function answer(value: Choice | "") {
   const target = session.value;
   const campaignId = campaign.activeCampaignId;
-  if (appUi.dmPreviewMode || !target || !campaignId || value === "") return;
+  if (tableUi.playingAs || !target || !campaignId || value === "") return;
   if (!target.proposal) {
     setAbsence.mutate({ campaignId, date: target.date, absent: value === "out" });
     return;

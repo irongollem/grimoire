@@ -10,7 +10,7 @@ const session = vi.hoisted(() => ({ isDM: true, preview: false }));
 const state = vi.hoisted(() => ({ connections: [] as unknown[], entries: [] as unknown[], ticks: [] as unknown[] }));
 
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ get isDM() { return session.isDM; } }) }));
-vi.mock("@/stores/ui/app", () => ({ useAppUiStore: () => ({ get dmPreviewMode() { return session.preview; } }) }));
+vi.mock("@/stores/ui/table", () => ({ useTableUiStore: () => ({ get playingAs() { return session.preview; } }) }));
 vi.mock("@/composables/connections/useConnections", () => ({
   useConnections: () => { mocks.connections(); return { data: computed(() => state.connections) }; },
   useCreateConnection: () => ({ mutateAsync: mocks.connect }),
@@ -98,10 +98,10 @@ describe("FactionForces", () => {
     expect(w.find("[data-testid=add-a-force]").exists()).toBe(true);
   });
 
-  // Bug caught: the DM-only canon reads running (and the block drawing) for a player, or a DM previewing the player portal.
+  // Bug caught: the DM-only canon reads running (and the block drawing) for a player, or a DM playing a character at the AI table.
   it.each([
     ["a player", { isDM: false, preview: false }],
-    ["a DM previewing the player portal", { isDM: true, preview: true }],
+    ["a DM playing a character at the AI table", { isDM: true, preview: true }],
   ])("mounts nothing and runs no read for %s", (_who, next) => {
     Object.assign(session, next);
     const w = mountIt();

@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { safeSessionStorage } from "@/lib/safeLocalStorage";
 import { createPinia, setActivePinia } from "pinia";
 import { createMemoryHistory, createRouter, type RouteRecordRaw } from "vue-router";
 import type { QueryClient } from "@tanstack/vue-query";
@@ -44,6 +45,7 @@ import { setupRouterGuard } from "./index";
 import { lensRefusal } from "./lens";
 import { useAuthStore } from "@/stores/auth";
 import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { useCampaignStore } from "@/stores/campaign";
 
 const Stub = { template: "<div />" };
@@ -135,6 +137,9 @@ function seedChild(adultOn: string, childUserId = "u1") {
     consented_at: "2020-01-01",
   }]);
 }
+
+// Playing a character is kept for the tab in session storage; a test must not hand it to the next one.
+afterEach(() => safeSessionStorage().clear());
 
 describe("the lens fence", () => {
   it("lets a DM through to a campaign they run", async () => {
@@ -248,11 +253,11 @@ describe("the lens fence", () => {
   });
 
   it("leaves the player portal to the player lens", async () => {
-    // A DM previewing the portal is a deliberate crossing, and the fence must
+    // A DM playing a character on the portal is a deliberate crossing, and the fence must
     // not read the surface's lens as the one being worn.
     const { router, fetchQuery } = makeRouter([{ campaign_id: "c1", role: "dm" }]);
     await signedInDm("c1");
-    useAppUiStore().dmPreviewMode = true;
+    useTableUiStore().enterTablePlay("m1");
 
     await router.push("/play/home");
 
@@ -261,7 +266,7 @@ describe("the lens fence", () => {
   });
 });
 
-/** Signed in, in the player lens — a real player, not a DM previewing. */
+/** Signed in, in the player lens — a real player, not a DM playing. */
 async function signedInPlayer() {
   const auth = useAuthStore();
   await auth.initialize();
@@ -486,17 +491,17 @@ describe("who may be where", () => {
   });
 
   describe("the player portal", () => {
-    it("is closed to a DM, unless previewing it or managing a character from the party page", async () => {
+    it("is closed to a DM, unless playing a character or managing a character from the party page", async () => {
       const closed = makeRouter([]);
       await signedInDm(null);
       await closed.router.push("/play/home");
       expect(closed.router.currentRoute.value.name).toBe("dashboard");
 
-      useAppUiStore().dmPreviewMode = true;
+      useTableUiStore().enterTablePlay("m1");
       await closed.router.push("/play/home");
       expect(closed.router.currentRoute.value.name).toBe("play-home");
 
-      useAppUiStore().dmPreviewMode = false;
+      useTableUiStore().exitTablePlay();
       useAuthStore().membership = { role: "dm" } as CampaignMember;
       await closed.router.push("/dashboard");
       await closed.router.push("/play/home?memberId=pm1");
@@ -755,8 +760,8 @@ describe("the AI table's routes", () => {
     const { router } = makeRouter([{ campaign_id: "c1", role: "dm" }]);
     await signedInDm("c1");
     useCampaignStore().activeCampaign = { id: "c1", user_id: "u1", ai_enabled: true, game_system: "dnd5e-2014" } as never;
-    useAppUiStore().enterTablePlay("m1", "s1");
+    useTableUiStore().enterTablePlay("m1", "s1");
     await router.push("/table");
-    expect(useAppUiStore().tablePlay).toBeNull();
+    expect(useTableUiStore().tablePlay).toBeNull();
   });
 });

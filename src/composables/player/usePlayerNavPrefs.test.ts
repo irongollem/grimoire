@@ -1,8 +1,9 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
+import { safeSessionStorage } from "@/lib/safeLocalStorage";
 import { ref } from "vue";
 import { createPinia, setActivePinia } from "pinia";
 import { ALL_PLAYER_NAV } from "@/lib/playerNav";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import type { CampaignRule } from "@/types/rule.types";
 
 const session = vi.hoisted(() => ({ isPlayer: true }));
@@ -25,6 +26,9 @@ const ids = (order: readonly string[]) => applyNavOrder(ALL_PLAYER_NAV, order).m
 const defaults = ALL_PLAYER_NAV.map((i) => i.id);
 
 beforeEach(() => localStorage.clear());
+
+// Playing a character is kept for the tab in session storage; a test must not hand it to the next one.
+afterEach(() => safeSessionStorage().clear());
 
 describe("loadNavOrder", () => {
   it("is empty for a fresh user, giving defaults", () => {
@@ -106,7 +110,7 @@ describe("usePlayerNavPrefs visible tabs", () => {
 
   it("keeps the full nav in the DM's player preview, since the preview is a seat's view", () => {
     session.isPlayer = false;
-    useAppUiStore().dmPreviewMode = true;
+    useTableUiStore().enterTablePlay("m1");
     expect(usePlayerNavPrefs().sortedNav.value.map((i) => i.id)).toContain("hearth");
   });
 

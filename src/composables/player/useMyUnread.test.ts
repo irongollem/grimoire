@@ -1,4 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { safeSessionStorage } from "@/lib/safeLocalStorage";
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import { createApp, defineComponent, h } from "vue";
 import { createPinia, setActivePinia } from "pinia";
@@ -11,7 +12,7 @@ const { fake } = await vi.hoisted(async () => {
 vi.mock("@/lib/supabase", () => ({ supabase: fake.client }));
 
 import { useCampaignStore } from "@/stores/campaign";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { useMyUnread, unreadIdsOf } from "./useMyUnread";
 
 function mountWith<T>(qc: QueryClient, setup: () => T): T {
@@ -37,6 +38,9 @@ beforeEach(() => {
   setActivePinia(createPinia());
 });
 
+// Playing a character is kept for the tab in session storage; a test must not hand it to the next one.
+afterEach(() => safeSessionStorage().clear());
+
 describe("useMyUnread", () => {
   // Fails if the read is scoped to the wrong campaign, or returns something other than the RPC's rows.
   it("asks for the active campaign and returns the rows", async () => {
@@ -49,10 +53,10 @@ describe("useMyUnread", () => {
     expect(rpcCalls()).toEqual([{ p_campaign_id: "c1", p_preview_member_id: null }]);
   });
 
-  // Fails if a DM previewing a member reads their own (empty) set: the previewed player's dots would never show.
-  it("passes the previewed member's id in DM preview", async () => {
+  // Fails if a DM playing a member reads their own (empty) set: the played character's dots would never show.
+  it("passes the played character's id when playing a character", async () => {
     useCampaignStore().activeCampaignId = "c1";
-    useAppUiStore().enterDmPreview("m7");
+    useTableUiStore().enterTablePlay("m7");
     fake.onRpc("get_my_unread", () => []);
     mountWith(newQc(), () => useMyUnread());
     await flushPromises();
