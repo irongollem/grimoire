@@ -78,7 +78,22 @@ describe("describeHandoutHolders", () => {
   it("names one or two members and counts more", () => {
     expect(describeHandoutHolders({ audience: "members", audience_members: ["p1"] }, party)).toBe("Mira");
     expect(describeHandoutHolders({ audience: "members", audience_members: ["p1", "p2"] }, party)).toBe("Mira and Tor");
-    expect(describeHandoutHolders({ audience: "members", audience_members: ["p1", "p2", "p3"] }, party)).toBe("3 of 3");
+    expect(describeHandoutHolders({ audience: "members", audience_members: ["p1", "p2", "p3"] }, party)).toBe("Mira, Tor and Ash");
+  });
+
+  // Bug caught: with the party still loading a members handout read "1 of 0".
+  it("never counts against an empty party", () => {
+    expect(describeHandoutHolders({ audience: "members", audience_members: ["p1"] }, [])).toBe("1 player");
+    expect(describeHandoutHolders({ audience: "members", audience_members: ["p1", "p2"] }, [])).toBe("2 players");
+  });
+
+  it("counts holders the party cannot name", () => {
+    expect(describeHandoutHolders({ audience: "members", audience_members: ["p1", "gone"] }, party)).toBe("2 of 3");
+  });
+
+  // Bug caught: a one-person party read "the whole party" where the person's name used to show.
+  it("names the person when the party is one", () => {
+    expect(describeHandoutHolders({ audience: "party", audience_members: [] }, [party[0]])).toBe("Mira");
   });
 });
 

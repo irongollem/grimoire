@@ -80,6 +80,20 @@
       </ListEditor>
     </MechSection>
 
+    <MechSection v-if="mechanics.passive" title="Always in effect" hint="What the feature does to a number just by being held: advantage, a bonus, an AC formula, a sense, a resistance." :removable="false">
+      <ListEditor
+        :items="mechanics.passive"
+        item-label="Effect"
+        add-label="Add another effect"
+        @add="set('passive', [...mechanics.passive, newPassive('d20_mode')])"
+        @remove="(i) => set('passive', mechanics.passive?.filter((_, j) => j !== i))"
+      >
+        <template #default="{ item, index }">
+          <PassiveFields :effect="item" @update:effect="(p) => set('passive', mechanics.passive?.map((x, j) => (j === index ? p : x)))" />
+        </template>
+      </ListEditor>
+    </MechSection>
+
     <MechSection v-if="mechanics.grants && hasProficiencies" title="Proficiencies granted" hint="Given outright when the feature is gained, with no choice." @remove="removeProficiencies">
       <GrantsFields :grants="mechanics.grants" @update:grants="set('grants', $event)" />
     </MechSection>
@@ -134,6 +148,8 @@ import EffectFields from "./EffectFields.vue";
 import GrantedSpellsFields from "./GrantedSpellsFields.vue";
 import GrantsFields from "./GrantsFields.vue";
 import ListEditor from "./ListEditor.vue";
+import PassiveFields from "./PassiveFields.vue";
+import { newPassive } from "./passiveKinds";
 import MechField from "./MechField.vue";
 import MechSection from "./MechSection.vue";
 import ReplacesField from "./ReplacesField.vue";
@@ -202,6 +218,7 @@ const addable = computed(() => {
   if (!mechanics.riders) out.push({ label: "Add a damage rider", add: () => set("riders", [newRider()]) });
   if (!mechanics.effect) out.push({ label: "Add a roll", add: () => set("effect", newEffect()) });
   if (!mechanics.actions) out.push({ label: "Add actions it allows", add: () => set("actions", [newSubAction()]) });
+  if (!mechanics.passive) out.push({ label: "Add an effect that is always on", add: () => set("passive", [newPassive("d20_mode")]) });
   if (!mechanics.choices) out.push({ label: "Add a choice", add: () => set("choices", [newChoice()]) });
   if (!hasProficiencies.value) out.push({ label: "Proficiencies granted", add: () => set("grants", { ...mechanics.grants, ...newGrants() }) });
   if (!mechanics.grants?.spells) out.push({ label: "Spells granted", add: () => set("grants", { ...mechanics.grants, spells: [] }) });

@@ -14,7 +14,7 @@ type CardDoc = Pick<
   "kind" | "theme" | "audience" | "audience_members" | "word_count" | "scriptorium_chapters"
 >;
 
-/** "with Pip and Wren", "with the whole party", "not given yet". Holders the active party cannot name are counted ("2 of 3"). */
+/** "with Pip and Wren", "with the whole party", "not given yet". Holders the active party cannot name are counted ("2 of 3", or "2 players" before the party loads). */
 function audience(doc: CardDoc, partyNames: ReadonlyMap<string, string>): string {
   if (doc.audience === "nobody") return "not given yet";
   const party = [...partyNames].map(([id, name]) => ({ id, name }));

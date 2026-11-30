@@ -31,6 +31,11 @@ describe("documentMeta", () => {
     expect(documentMeta({ ...base, kind: "handout", audience: "members", audience_members: ["p1", "gone"] }, party)).toBe("Letter · with 2 of 3");
   });
 
+  // Bug caught: before the party loaded a members handout read "with 2 of 0".
+  it("never counts against a party that has not loaded", () => {
+    expect(documentMeta({ ...base, kind: "handout", audience: "members", audience_members: ["p1", "p2"] }, new Map())).toBe("Letter · with 2 players");
+  });
+
   it("sizes a book by chapters and words, singular for one chapter", () => {
     expect(documentMeta({ ...base, kind: "book", theme: "onednd2024", word_count: 185103, scriptorium_chapters: [{ count: 15 }] }, party)).toBe(
       "15 chapters · 185,103 words",

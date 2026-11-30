@@ -1,0 +1,355 @@
+import { describe, expect, it } from "vitest";
+import type { Amount, PassiveEffect, Sourced } from "./effects.types.ts";
+import { amountValue, atLevel, composeAc, composeAttacks, composeBonus, composeCarrySize, composeCritRange, composeDefenses, composeMode, composeSenses, composeSpeed, dedupeBySource, holds, matchesD20, sumAmounts } from "./compose.ts";
+import { has, resolveAc, resolveAttacksPerAction, resolveAutoCrit, resolveD20, resolveHpMax, resolveSpeed } from "./resolve.ts";
+import type { EngineSubject } from "./subject.types.ts";
+
+const subject = (over: Partial<EngineSubject> = {}): EngineSubject => ({
+  level: 5,
+  proficiencyBonus: 3,
+  abilityScores: { str: 10, dex: 14, con: 14, int: 10, wis: 10, cha: 10 },
+  conditions: [],
+  features: [],
+  armor: "none",
+  shield: false,
+  toggles: [],
+  speeds: { walk: 30 },
+  senses: {},
+  size: "medium",
+  ...over,
+});
+
+const flat = (value: number): Amount => ({ kind: "flat", value });
+const from = (id: string, effect: PassiveEffect, classLevel?: number): Sourced => ({ effect, source: { kind: "feature", id, label: id, ...(classLevel === undefined ? {} : { classLevel }) } });
+const any = { roll: "any" } as const;
+const adv = (id: string) => from(id, { kind: "d20_mode", test: any, mode: "advantage" });
+const dis = (id: string) => from(id, { kind: "d20_mode", test: any, mode: "disadvantage" });
+const features = (passive: PassiveEffect[], classLevel?: number) => [{ feature: { id: "f", name: "Feat" }, ...(classLevel === undefined ? {} : { classLevel }), mechanics: { passive } }];
+
+describe("composeMode", () => {
+  // Bug: folding modes pairwise lets a third source flip a roll that an advantage and a disadvantage had cancelled.
+  it("is a straight roll when any advantage meets any disadvantage, whatever the order or the counts", () => {
+    const sources = [adv("a"), dis("b"), dis("c"), adv("d"), dis("e")];
+    const orders = [sources, [...sources].reverse(), [sources[2]!, sources[0]!, sources[4]!, sources[1]!, sources[3]!]];
+    for (const order of orders) expect(composeMode(order).mode).toBe("normal");
+  });
+
+  it("is the one mode when only one kind is present, and straight when none", () => {
+    expect(composeMode([adv("a"), adv("b")]).mode).toBe("advantage");
+    expect(composeMode([dis("a")]).mode).toBe("disadvantage");
+    expect(composeMode([]).mode).toBe("normal");
+  });
+
+  it("lists every source it counted as a reason", () => {
+    expect(composeMode([adv("a"), dis("b")]).reasons.map((r) => r.source.id)).toEqual(["a", "b"]);
+  });
+});
+
+describe("amounts", () => {
+  const s = subject({ trackers: { rule1: 4 } });
+  const as = (amount: Amount, classLevel?: number, id = "f") => amountValue(amount, s, { kind: "feature", id, label: id, ...(classLevel === undefined ? {} : { classLevel }) });
+
+  // Bug: Jack of All Trades read as the whole bonus, or as 1.5.
+  it("proficiency takes a multiplier and rounds down", () => {
+    expect(as({ kind: "proficiency" })).toBe(3);
+    expect(as({ kind: "proficiency", multiplier: 0.5 })).toBe(1);
+    expect(as({ kind: "proficiency", multiplier: 2 })).toBe(6);
+  });
+
+  // Bug: a class feature scaled by the character's total level, so a multiclass character got the wrong figure.
+  it("a level amount reads the granting class's level or the character's, as asked", () => {
+    expect(as({ kind: "level", of: "class", per: 2 }, 3)).toBe(6);
+    expect(as({ kind: "level", of: "character", per: 2 }, 3)).toBe(10);
+    expect(as({ kind: "level", of: "class" })).toBe(5);
+  });
+
+  it("a table reads the nearest level at or below, and nothing below the first", () => {
+    const table: Amount = { kind: "by_level", values: { "1": 1, "5": 2, "11": 3 } };
+    expect(as(table, 4)).toBe(1);
+    expect(as(table, 5)).toBe(2);
+    expect(as(table, 10)).toBe(2);
+    expect(as(table, 20)).toBe(3);
+    expect(atLevel({ "3": 9 }, 2)).toBeNull();
+    expect(as({ kind: "by_level", values: { "3": 9 } }, 2)).toBe(0);
+  });
+
+  it("a tracker reads the value stored for its own rule, and 0 when there is none", () => {
+    expect(as({ kind: "tracker" }, undefined, "rule1")).toBe(4);
+    expect(as({ kind: "tracker" }, undefined, "other")).toBe(0);
+  });
+
+  it("a list is summed", () => {
+    expect(sumAmounts([flat(8), { kind: "proficiency" }, { kind: "ability", ability: "con" }], s)).toBe(8 + 3 + 2);
+  });
+});
+
+describe("matchesD20", () => {
+  // Bug: a filter on one kind of roll leaking onto another (advantage on Wisdom saves applying to attacks).
+  it("matches only the roll kind it names, and `any` matches every one", () => {
+    expect(matchesD20({ roll: "save" }, { roll: "attack" })).toBe(false);
+    expect(matchesD20({ roll: "attack" }, { roll: "save" })).toBe(false);
+    expect(matchesD20(any, { roll: "death_save" })).toBe(true);
+    expect(matchesD20({ roll: "death_save" }, { roll: "save", ability: "con" })).toBe(false);
+  });
+
+  it("an initiative roll is also a Dex check, a concentration roll a Con save, a death save a save", () => {
+    expect(matchesD20({ roll: "check", abilities: ["dex"] }, { roll: "initiative" })).toBe(true);
+    expect(matchesD20({ roll: "check", abilities: ["wis"] }, { roll: "initiative" })).toBe(false);
+    expect(matchesD20({ roll: "save", abilities: ["con"] }, { roll: "concentration" })).toBe(true);
+    expect(matchesD20({ roll: "save" }, { roll: "death_save" })).toBe(true);
+    expect(matchesD20({ roll: "save", abilities: ["con"] }, { roll: "death_save" })).toBe(false);
+  });
+
+  // Bug: Jack of All Trades applying to a skill the character is proficient in, or to a roll whose proficiency is unknown.
+  it("unproficient_only needs a check known not to be proficient", () => {
+    const jack = { roll: "check", unproficient_only: true } as const;
+    expect(matchesD20(jack, { roll: "check", ability: "str", proficient: false })).toBe(true);
+    expect(matchesD20(jack, { roll: "check", ability: "str", proficient: true })).toBe(false);
+    expect(matchesD20(jack, { roll: "check", ability: "str" })).toBe(false);
+    expect(matchesD20(jack, { roll: "initiative" })).toBe(false);
+  });
+
+  it("a save `against` matches a roll that names what it resists, ignoring case", () => {
+    expect(matchesD20({ roll: "save", against: ["Frightened"] }, { roll: "save", ability: "wis", against: ["frightened"] })).toBe(true);
+    expect(matchesD20({ roll: "save", against: ["frightened"] }, { roll: "save", ability: "wis" })).toBe(false);
+    expect(matchesD20({ roll: "save", against: ["frightened"] }, { roll: "save", ability: "wis", against: ["poison"] })).toBe(false);
+  });
+
+  it("an attack filter reads delivery, what it is made with and the attacker's distance", () => {
+    const roll = { roll: "attack", delivery: "melee", with: "weapon", within_five_feet: true } as const;
+    expect(matchesD20({ roll: "attack", delivery: "ranged" }, roll)).toBe(false);
+    expect(matchesD20({ roll: "attack", with: "spell" }, roll)).toBe(false);
+    expect(matchesD20({ roll: "attack", within_five_feet: false }, roll)).toBe(false);
+    expect(matchesD20({ roll: "attack", delivery: "melee", with: "weapon", within_five_feet: true }, roll)).toBe(true);
+    expect(matchesD20({ roll: "attack", delivery: "melee" }, { roll: "attack" })).toBe(false);
+  });
+
+  it("a check filter on skills and abilities needs the roll to state them", () => {
+    expect(matchesD20({ roll: "check", skills: ["stealth"] }, { roll: "check", skill: "stealth" })).toBe(true);
+    expect(matchesD20({ roll: "check", skills: ["stealth"] }, { roll: "check", ability: "dex" })).toBe(false);
+  });
+});
+
+describe("bonuses", () => {
+  // Bug: a source collected twice (a feature granted by class and by feat) added its bonus twice.
+  it("counts one source once, and still adds two different sources", () => {
+    const bless = from("bless", { kind: "d20_bonus", test: any, add: [], dice: "1d4" });
+    const bonus = from("ring", { kind: "d20_bonus", test: any, add: [flat(1)] });
+    const result = composeBonus([bless, bless, bonus, bonus, from("other", { kind: "d20_bonus", test: any, add: [flat(2)] })], subject());
+    expect(result.bonus).toBe(3);
+    expect(result.dice).toEqual(["1d4"]);
+  });
+
+  it("keeps two distinct effects of one source", () => {
+    expect(dedupeBySource([from("a", { kind: "d20_bonus", test: any, add: [flat(1)] }), from("a", { kind: "d20_bonus", test: any, add: [flat(2)] })])).toHaveLength(2);
+  });
+
+  // The wave-2b case: half proficiency on checks the character is not proficient in, nothing on the others.
+  it("Jack of All Trades: half proficiency on an unproficient check only", () => {
+    const s = subject({ features: features([{ kind: "d20_bonus", test: { roll: "check", unproficient_only: true }, add: [{ kind: "proficiency", multiplier: 0.5 }] }]) });
+    const ctx = { ruleset: "2024" } as const;
+    expect(resolveD20(s, { ...ctx, test: { roll: "check", ability: "str", proficient: false } }).value.bonus).toBe(1);
+    expect(resolveD20(s, { ...ctx, test: { roll: "check", ability: "str", proficient: true } }).value.bonus).toBe(0);
+    expect(resolveD20(s, { ...ctx, test: { roll: "attack" } }).value.bonus).toBe(0);
+  });
+});
+
+describe("composeAc", () => {
+  const unarmored = from("monk", { kind: "ac_base", label: "Unarmored Defense", base: 10, add: [{ kind: "ability", ability: "dex" }, { kind: "ability", ability: "wis" }], allows_shield: false });
+  const barbarian = from("barb", { kind: "ac_base", label: "Unarmored Defense", base: 10, add: [{ kind: "ability", ability: "dex" }, { kind: "ability", ability: "con" }], allows_shield: true });
+
+  // Bug: the first base found won, so a lower formula beat a higher one depending on the order the features were granted.
+  it("takes the highest valid base, whatever the order", () => {
+    const s = subject({ abilityScores: { str: 10, dex: 14, con: 16, int: 10, wis: 10, cha: 10 } });
+    expect(composeAc([unarmored, barbarian], s).value).toBe(10 + 2 + 3);
+    expect(composeAc([barbarian, unarmored], s).value).toBe(10 + 2 + 3);
+  });
+
+  // Bug: Unarmored Defense kept applying with a shield in hand, so a monk with a shield had the monk's AC plus the shield.
+  it("does not use a base that disallows a shield while one is carried, and falls back to 10 + Dex", () => {
+    const s = subject({ shield: true, abilityScores: { str: 10, dex: 14, con: 10, int: 10, wis: 18, cha: 10 } });
+    expect(composeAc([unarmored], s).value).toBe(12);
+    expect(composeAc([unarmored, barbarian], s).value).toBe(10 + 2 + 0);
+    expect(composeAc([barbarian], s).value).toBe(12);
+  });
+
+  it("adds the shield's bonus on a base that allows it, then applies the floors last", () => {
+    const shield = from("shield", { kind: "ac_bonus", add: [flat(2)] });
+    const s = subject({ shield: true });
+    expect(composeAc([barbarian, shield], s).value).toBe(10 + 2 + 2 + 2);
+    // A floor lifts only a total below it; it does not add.
+    expect(composeAc([from("floor", { kind: "ac_floor", value: 20 })], s).value).toBe(20);
+    expect(composeAc([from("floor", { kind: "ac_floor", value: 5 })], s).value).toBe(12);
+  });
+
+  it("starts from the armor's own figure when it is the best base", () => {
+    expect(composeAc([], subject({ armorAc: 16 })).value).toBe(16);
+    expect(composeAc([], subject({ armorAc: 11 })).value).toBe(12);
+  });
+
+  it("only counts an effect whose `when` holds (a toggle that is off adds nothing)", () => {
+    const bonus: PassiveEffect = { kind: "ac_bonus", add: [flat(5)], when: { toggle: "shielded" } };
+    expect(resolveAc(subject({ features: features([bonus]) }), { ruleset: "2024" }).value).toBe(12);
+    expect(resolveAc(subject({ features: features([bonus]), toggles: ["shielded"] }), { ruleset: "2024" }).value).toBe(17);
+  });
+
+  // Bug: "not heavy" read as "none", so a mage in leather lost the effect.
+  it("`when.armor` reads a kind, and not_heavy covers none, light and medium", () => {
+    expect(holds({ armor: "none" }, subject())).toBe(true);
+    expect(holds({ armor: "heavy" }, subject())).toBe(false);
+    for (const armor of ["none", "light", "medium"] as const) expect(holds({ armor: "not_heavy" }, subject({ armor }))).toBe(true);
+    expect(holds({ armor: "not_heavy" }, subject({ armor: "heavy" }))).toBe(false);
+    expect(holds({ ruleset: "2014" }, subject(), "2024")).toBe(false);
+  });
+});
+
+describe("composeSpeed", () => {
+  const speed = (id: string, op: "add" | "multiply" | "cap" | "as_walk", value: number | null, mode: "walk" | "fly" | "all" = "walk") =>
+    from(id, { kind: "speed", mode, op, value: value === null ? [] : [flat(value)] });
+  const speeds = (walk = 30) => subject({ speeds: { walk } });
+
+  it("runs base, as_walk, add, multiply, then the lowest cap, whatever the order", () => {
+    const effects = [speed("cap", "cap", 20, "fly"), speed("mul", "multiply", 0.5, "fly"), speed("add", "add", 10, "fly"), speed("walk", "as_walk", null, "fly")];
+    // fly 0 -> as_walk 30 -> +10 = 40 -> half = 20 -> cap 20
+    expect(composeSpeed(effects, speeds(), "fly").value).toBe(20);
+    expect(composeSpeed([...effects].reverse(), speeds(), "fly").value).toBe(20);
+  });
+
+  // Bug: a cap applied before an add let a bonus lift Speed above a Grappled creature's 0.
+  it("applies the lowest cap after the bonuses (Grappled is cap 0)", () => {
+    expect(composeSpeed([speed("boots", "add", 10), speed("grappled", "cap", 0), speed("slowed", "cap", 15)], speeds(), "walk").value).toBe(0);
+    expect(composeSpeed([speed("a", "cap", 25), speed("b", "cap", 15)], speeds(), "walk").value).toBe(15);
+  });
+
+  // Bug: a Speed penalty larger than the base showed a negative number of feet.
+  it("never goes below 0", () => {
+    expect(composeSpeed([speed("exhaustion", "add", -50)], speeds(), "walk").value).toBe(0);
+  });
+
+  it("rounds a halved odd speed down, and ignores another movement's effects", () => {
+    expect(composeSpeed([speed("half", "multiply", 0.5)], speeds(35), "walk").value).toBe(17);
+    expect(composeSpeed([speed("fly", "add", 10, "fly")], speeds(), "walk").value).toBe(30);
+  });
+
+  it("an effect on `all` movements reaches every one", () => {
+    const s = subject({ speeds: { walk: 30, fly: 60 } });
+    expect(composeSpeed([speed("slow", "add", -10, "all")], s, "fly").value).toBe(50);
+    expect(composeSpeed([speed("slow", "add", -10, "all")], s, "walk").value).toBe(20);
+  });
+
+  it("resolves through the creature's conditions", () => {
+    expect(resolveSpeed(subject({ conditions: [{ name: "Grappled" }] }), { ruleset: "2024" }).value).toBe(0);
+    expect(resolveSpeed(subject(), { ruleset: "2024" }).value).toBe(30);
+  });
+});
+
+describe("best value wins", () => {
+  // Bug: the last source decided, so a weaker darkvision granted later shrank a stronger one.
+  it("senses take the best range per sense, and keep the creature's own when better", () => {
+    const effects = [from("a", { kind: "sense", sense: "darkvision", feet: 120 }), from("b", { kind: "sense", sense: "darkvision", feet: 60 })];
+    expect(composeSenses(effects, {}).value).toEqual({ darkvision: 120 });
+    expect(composeSenses(effects.reverse(), { darkvision: 200, blindsight: 10 }).value).toEqual({ darkvision: 200, blindsight: 10 });
+  });
+
+  it("attacks per action: the most at the class level, never below the base", () => {
+    const table = from("ef", { kind: "attacks_per_action", count: { "5": 2, "11": 3 } }, 11);
+    const other = from("other", { kind: "attacks_per_action", count: { "1": 2 } });
+    expect(composeAttacks([table, other], subject(), 1).value).toBe(3);
+    expect(composeAttacks([from("ef", { kind: "attacks_per_action", count: { "5": 2, "11": 3 } }, 8)], subject(), 1).value).toBe(2);
+    expect(composeAttacks([from("ef", { kind: "attacks_per_action", count: { "5": 2 } }, 4)], subject(), 1).value).toBe(1);
+    expect(composeAttacks([other], subject(), 4).value).toBe(4);
+  });
+
+  // Bug: Thirsting Blade-style extra attacks counted for every weapon.
+  it("an `only` effect counts only for the kind of attack asked about", () => {
+    const features2 = features([{ kind: "attacks_per_action", count: { "1": 2 }, only: "pact_weapon" }]);
+    expect(resolveAttacksPerAction(subject({ features: features2 }), { ruleset: "2024" }).value).toBe(1);
+    expect(resolveAttacksPerAction(subject({ features: features2 }), { ruleset: "2024", attacksWith: "pact_weapon" }).value).toBe(2);
+  });
+
+  it("crit range: the lowest threshold", () => {
+    expect(composeCritRange([from("a", { kind: "crit_range", from: 19 }), from("b", { kind: "crit_range", from: 18 })]).value).toBe(18);
+    expect(composeCritRange([]).value).toBe(20);
+  });
+
+  it("carry size: the biggest step, capped at the largest size", () => {
+    expect(composeCarrySize([from("a", { kind: "size", purpose: "carry", steps: 1 })], "medium").value).toBe("large");
+    expect(composeCarrySize([from("a", { kind: "size", purpose: "carry", steps: 3 })], "huge").value).toBe("gargantuan");
+  });
+});
+
+describe("hit point maximum", () => {
+  it("sums each source once, from the character's figures", () => {
+    const tough = from("tough", { kind: "hp_max", add: [{ kind: "level", of: "character", per: 2 }] });
+    const s = subject({ features: [{ feature: { id: "tough", name: "Tough" }, mechanics: { passive: [tough.effect] } }] });
+    expect(resolveHpMax(s, { ruleset: "2024" }).value).toBe(10);
+  });
+});
+
+describe("composeDefenses", () => {
+  it("unions every source and lists each damage type once", () => {
+    const effects = [
+      from("a", { kind: "defense", level: "resistance", damage_types: ["fire", "cold"] }),
+      from("b", { kind: "defense", level: "resistance", damage_types: ["fire"] }),
+      from("c", { kind: "defense", level: "immunity", damage_types: ["poison"] }),
+      from("d", { kind: "condition_immunity", conditions: ["Poisoned"] }),
+    ];
+    expect(composeDefenses(effects).value).toEqual({ damage: { resistance: ["fire", "cold"], vulnerability: [], immunity: ["poison"] }, conditions: ["Poisoned"] });
+  });
+});
+
+describe("resolveD20 over features and a target", () => {
+  // Bug: a filtered effect applied to every roll (advantage on Wisdom saves leaking onto attacks).
+  it("applies a filtered effect only to the tests it names", () => {
+    const s = subject({ features: features([{ kind: "d20_mode", mode: "advantage", test: { roll: "save", abilities: ["wis"] } }]) });
+    expect(resolveD20(s, { ruleset: "2024", test: { roll: "save", ability: "wis" } }).value.mode).toBe("advantage");
+    expect(resolveD20(s, { ruleset: "2024", test: { roll: "save", ability: "dex" } }).value.mode).toBe("normal");
+    expect(resolveD20(s, { ruleset: "2024", test: { roll: "attack" } }).value.mode).toBe("normal");
+  });
+
+  // Bug: the target's `against` effects were read as the attacker's own, or ignored.
+  it("reads the target's `against` effects only when the target is passed, and never the bearer's own", () => {
+    const target = subject({ conditions: [{ name: "Paralyzed" }] });
+    const attacker = subject({ conditions: [{ name: "Paralyzed" }] });
+    expect(resolveD20(attacker, { ruleset: "2024", test: { roll: "attack" } }).value.mode).toBe("normal");
+    expect(resolveD20(subject(), { ruleset: "2024", test: { roll: "attack" }, target }).value.mode).toBe("advantage");
+    expect(resolveD20(subject(), { ruleset: "2024", test: { roll: "check", ability: "str" }, target }).value.mode).toBe("normal");
+  });
+
+  it("names the condition as the reason", () => {
+    const r = resolveD20(subject({ conditions: [{ name: "Poisoned" }] }), { ruleset: "2024", test: { roll: "attack" } });
+    expect(r.value.mode).toBe("disadvantage");
+    expect(r.reasons.map((x) => x.source.label)).toEqual(["Poisoned"]);
+  });
+
+  it("a floor on the natural roll is the highest one that applies", () => {
+    const s = subject({ features: features([{ kind: "d20_floor", test: { roll: "check" }, min_die: 10 }, { kind: "d20_floor", test: { roll: "check", skills: ["stealth"] }, min_die: 15 }]) });
+    expect(resolveD20(s, { ruleset: "2024", test: { roll: "check", skill: "stealth" } }).value.floor).toBe(15);
+    expect(resolveD20(s, { ruleset: "2024", test: { roll: "check", skill: "arcana" } }).value.floor).toBe(10);
+    expect(resolveD20(s, { ruleset: "2024", test: { roll: "attack" } }).value.floor).toBeNull();
+  });
+});
+
+describe("auto-crit against and unlocks", () => {
+  // Bug: a hit from across the room on a Paralyzed target counted as automatically critical.
+  it("a hit on a Paralyzed target is critical from within 5 ft only", () => {
+    const target = subject({ conditions: [{ name: "Paralyzed" }] });
+    const crit = (within?: boolean) => resolveAutoCrit(subject(), { ruleset: "2024", test: { roll: "attack", within_five_feet: within }, target }).value;
+    expect(crit(true)).toBe(true);
+    expect(crit(false)).toBe(false);
+    expect(crit(undefined)).toBe(false);
+    expect(resolveAutoCrit(subject(), { ruleset: "2024", test: { roll: "attack", within_five_feet: true }, target: subject() }).value).toBe(false);
+    expect(resolveAutoCrit(subject(), { ruleset: "2024", test: { roll: "attack", within_five_feet: true } }).value).toBe(false);
+  });
+
+  it("an `against` auto-crit with no distance applies from anywhere", () => {
+    const target = subject({ features: features([{ kind: "auto_crit_against", side: "against" }]) });
+    expect(resolveAutoCrit(subject(), { ruleset: "2024", test: { roll: "attack", within_five_feet: false }, target }).value).toBe(true);
+  });
+
+  it("has() reads the unlock system and names the holder", () => {
+    const s = subject({ features: features([{ kind: "unlocks", system: "wild_shape" }]) });
+    expect(has("wild_shape", s, { ruleset: "2024" }).value).toBe(true);
+    expect(has("disguise", s, { ruleset: "2024" }).value).toBe(false);
+  });
+});

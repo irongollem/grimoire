@@ -266,6 +266,17 @@ describe("SecretDetail", () => {
     expect(knowers[0][0]).toMatchObject({ subject: { kind: "canon", id: "t7" }, other: { kind: "party_member", id: "pm1", name: "Mira" }, choice: { subjectIsFrom: true } });
   });
 
+  // Bug caught: knowledge derived from a head count, so a secret told to members naming every character became a truth
+  // told to "all", which the database reads as the party, a different thing.
+  it("keeps a truth 'some' when the secret's members list names every character", async () => {
+    mocks.create.mockResolvedValue(canonEntry({ id: "t7", part: "truth" }));
+    mocks.updateAsync.mockResolvedValue(undefined);
+    const w = mountDetail(revealed({ audience: "members", audience_members: ["pm1", "pm2"] }));
+    await w.get("[data-testid=make-truth]").trigger("click");
+    await flushPromises();
+    expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ knowledge: "some" }));
+  });
+
   // Bug caught: the party not having loaded made every secret look partly revealed, or "all" by default.
   it("makes no truth before the party has loaded, since who reads it is not known", async () => {
     party.value = undefined;

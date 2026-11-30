@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   sendNarrativeEvent: vi.fn(),
   reportChatFailure: vi.fn(),
   dmMode: { value: "play" as "play" | "prep" },
+  party: { value: [{ id: "pc-1", name: "Aela" }, { id: "pc-2", name: "Brom" }] as { id: string; name: string }[] },
 }));
 
 vi.mock("@/composables/npcs/useNpcs", () => ({
@@ -20,10 +21,9 @@ vi.mock("@/composables/campaign/chatSendErrors", () => ({
 }));
 vi.mock("@/composables/party/useActiveParty", () => ({
   useActiveParty: () => ({
-    data: ref([
-      { id: "pc-1", name: "Aela" },
-      { id: "pc-2", name: "Brom" },
-    ]),
+    get data() {
+      return ref(mocks.party.value);
+    },
   }),
 }));
 vi.mock("@/stores/ui/app", () => ({
@@ -56,6 +56,16 @@ describe("useNpcReveal", () => {
     mocks.sendNarrativeEvent.mockReset().mockResolvedValue(undefined);
     mocks.reportChatFailure.mockReset();
     mocks.dmMode.value = "play";
+    mocks.party.value = [{ id: "pc-1", name: "Aela" }, { id: "pc-2", name: "Brom" }];
+  });
+
+  // Bug caught (#1292 6b review): unticking one character before the party list loaded saved members:[that id],
+  // narrowing a whole-party NPC to a single player.
+  it("does not narrow a whole-party NPC while the party has not loaded", () => {
+    mocks.party.value = [];
+    const { adapter } = useNpcReveal(() => makeNpc({ audience: "party" }));
+    adapter.toggleMember("pc-1");
+    expect(mocks.updateNpc).not.toHaveBeenCalled();
   });
 
   it("seeds the default fields on a first share and writes the audience and the fields at once", () => {

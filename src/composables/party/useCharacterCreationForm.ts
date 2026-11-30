@@ -22,6 +22,7 @@ import { isRulesetAdmissible, parseRulesetBounce, rulesetRules } from "@/composa
 import { gameSystemEdition, gameSystemLabel } from "@/systems/registry";
 import { campaignToAttachAfterCreate } from "@/composables/party/characterCreationEdition";
 import { DEFAULT_WALK_SPEED, effectiveLanguages, effectiveSpeed } from "@/rules/speciesStats";
+import { proficiencyBonusAt } from "@/rules/proficiencyBonus";
 import type { SpeciesStatsSource } from "@/rules/speciesStats";
 import { deriveEffectiveSpellSlots } from "@/rules/spellSlots";
 import { applySpeciesSpellGrants } from "@/composables/party/useCharacterSpells";
@@ -391,7 +392,6 @@ export function useCharacterCreationForm() {
     int: m?.int ?? 8,
     wis: m?.wis ?? 8,
     cha: m?.cha ?? 8,
-    proficiency_bonus:          m?.proficiency_bonus ?? 2,
     skill_proficiencies:        { ...m?.skill_proficiencies },
     saving_throw_proficiencies: [...(m?.saving_throw_proficiencies ?? [])],
     conditions:  [...(m?.conditions ?? [])],
@@ -669,10 +669,7 @@ export function useCharacterCreationForm() {
 
   function mod(score: number) { return Math.floor((score - 10) / 2); }
 
-  const profBonus = computed(() => {
-    const l = formLevel.value;
-    if (l >= 17) return 6; if (l >= 13) return 5; if (l >= 9) return 4; if (l >= 5) return 3; return 2;
-  });
+  const profBonus = computed(() => proficiencyBonusAt(formLevel.value));
 
   function setSkillProf(key: keyof typeof f.skill_proficiencies, val: SkillProfLevel) {
     f.skill_proficiencies[key] = val;
@@ -836,7 +833,7 @@ export function useCharacterCreationForm() {
     const id = savedMember.value?.id;
     if (!id) return;
     try {
-      const { data, error } = await supabase.from("party_members").select("*, level").eq("id", id).single();
+      const { data, error } = await supabase.from("party_members").select("*, level, proficiency_bonus").eq("id", id).single();
       if (error) throw error;
       savedMember.value = data as PartyMember;
     } catch (e) {

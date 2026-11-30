@@ -12,12 +12,14 @@ vi.mock("@/lib/supabase", () => ({ supabase: fake.client }));
 
 import { useShareWithParty } from "@/composables/openBook/useOpenBookShare";
 
-function shareWithParty(targets: Parameters<ReturnType<typeof useShareWithParty>["mutateAsync"]>[0]["targets"]) {
+function shareWithParty(
+  targets: Parameters<ReturnType<typeof useShareWithParty>["mutateAsync"]>[0]["targets"],
+) {
   let mutation!: ReturnType<typeof useShareWithParty>;
   mount(defineComponent({ setup() { mutation = useShareWithParty(); return () => null; } }), {
     global: { plugins: [[VueQueryPlugin, { queryClient: new QueryClient() }]] },
   });
-  return mutation.mutateAsync({ partyIds: ["pc-1", "pc-2"], targets, seedNpcFields: new Set(["n-new"]) }).then(() => flushPromises());
+  return mutation.mutateAsync({ targets, seedNpcFields: new Set(["n-new"]) }).then(() => flushPromises());
 }
 
 describe("useShareWithParty (#1292)", () => {

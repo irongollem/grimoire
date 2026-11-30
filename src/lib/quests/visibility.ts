@@ -66,6 +66,8 @@ export function questAudienceOf(beats: ReadonlyArray<Pick<QuestBeat, "visibility
   if (shown.length === 0) return { kind: "hidden" };
   if (shown.some((beat) => beat.audience === "party")) return { kind: "party" };
   const ids = new Set(shown.flatMap((beat) => beat.audience_members));
+  // Shown beats that are all for nobody reach no player: the quest is hidden from them, not "shown to 0 of N".
+  if (ids.size === 0) return { kind: "hidden" };
   return { kind: "members", memberIds: [...ids] };
 }
 
