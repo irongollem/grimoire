@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import "fake-indexeddb/auto";
 import { QueryClient, QueryObserver } from "@tanstack/vue-query";
-import { createQueryPersistence } from "./persistence";
+import { createQueryPersistence, ROW_SHAPE } from "./persistence";
 import type { PersistClass, QueryPersistence } from "./persistence";
 import { openQueryStore } from "./store";
 import type { PersistedQuery } from "./store";
@@ -25,7 +25,7 @@ async function withStore<T>(fn: (s: Awaited<ReturnType<typeof openQueryStore>>) 
 const readRecord = (hash = HASH) => withStore((s) => s.get(hash));
 const seed = (over: Partial<PersistedQuery> = {}) =>
   withStore((s) =>
-    s.put({ hash: HASH, key: LISTED, data: "stored", userId: "u1", buildId: BUILD, savedAt: NOW - HOUR, ...over }),
+    s.put({ hash: HASH, key: LISTED, data: "stored", userId: "u1", buildId: BUILD, rowShape: ROW_SHAPE, savedAt: NOW - HOUR, ...over }),
   );
 /** Lets fire-and-forget writes and the 0ms refresh timer settle. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
@@ -122,6 +122,19 @@ describe("createQueryPersistence", () => {
     await expect(client.fetchQuery({ queryKey: [...LISTED], queryFn })).resolves.toBe("net");
     await settle();
     expect(await readRecord()).toMatchObject({ data: "net", userId: "u1" });
+  });
+
+  // Bug caught: rows saved before a release that requires a new field painted once by the new code, which crashed on them.
+  it.each([
+    ["another row shape", { rowShape: ROW_SHAPE - 1 }],
+    ["before there was a row shape", { rowShape: undefined }],
+  ])("a record of %s is never shown", async (_name, over) => {
+    await seed(over);
+    const { client } = session();
+    const queryFn = vi.fn(() => Promise.resolve("net"));
+    await expect(client.fetchQuery({ queryKey: [...LISTED], queryFn })).resolves.toBe("net");
+    await settle();
+    expect(await readRecord()).toMatchObject({ data: "net", rowShape: ROW_SHAPE });
   });
 
   it.each([
@@ -260,7 +273,7 @@ describe("createQueryPersistence", () => {
   it("prune deletes other users' records and expired ones, keeping the rest", async () => {
     const { persistence } = session();
     const put = (hash: string, over: Partial<PersistedQuery>) =>
-      withStore((s) => s.put({ hash, key: [hash], data: 1, userId: "u1", buildId: BUILD, savedAt: NOW - HOUR, ...over }));
+      withStore((s) => s.put({ hash, key: [hash], data: 1, userId: "u1", buildId: BUILD, rowShape: ROW_SHAPE, savedAt: NOW - HOUR, ...over }));
     await put("keep", {});
     await put("other", { userId: "u2" });
     await put("expired", { savedAt: NOW - 8 * 24 * HOUR });
@@ -287,7 +300,7 @@ describe("createQueryPersistence", () => {
   describe("live class (#999)", () => {
     const seedLive = (over: Partial<PersistedQuery> = {}) =>
       withStore((st) =>
-        st.put({ hash: LIVE_HASH, key: LIVE, data: "stored", userId: "u1", buildId: BUILD, savedAt: NOW - 1000, ...over }),
+        st.put({ hash: LIVE_HASH, key: LIVE, data: "stored", userId: "u1", buildId: BUILD, rowShape: ROW_SHAPE, savedAt: NOW - 1000, ...over }),
       );
 
     it("returns a fresh same-build hit at once, then always revalidates it", async () => {

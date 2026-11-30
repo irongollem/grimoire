@@ -56,6 +56,14 @@ const MAX_AGE_MS = 7 * 24 * HOUR_MS;
 /** Older than this: returned, then refetched in the background. */
 const REFRESH_AFTER_MS = 24 * HOUR_MS;
 
+/**
+ * The shape of the rows the app stores. Raise it in the change that makes the code REQUIRE a field older rows lack (or
+ * gives a field another meaning): a record of another shape is a miss, never shown. A record of another build is shown and
+ * refetched, so without this the first paint after such a release runs the new code on the old rows.
+ * 1: items carry `armor` and `mechanics`, species and backgrounds a `features` map (#911).
+ */
+export const ROW_SHAPE = 1;
+
 /** How a persisted key is trusted when it comes back from disk. See the header. */
 export type PersistClass = "static" | "live";
 
@@ -127,7 +135,7 @@ export function createQueryPersistence(options: QueryPersistenceOptions): QueryP
       const store = await getStore();
       if (!store) return null;
       const record = await store.get(hash);
-      if (!record || record.userId !== userId) return null;
+      if (!record || record.userId !== userId || record.rowShape !== ROW_SHAPE) return null;
       const age = now() - record.savedAt;
       if (age > MAX_AGE_MS) return null;
       const stale = persistClass === "live" || record.buildId !== options.buildId || age > REFRESH_AFTER_MS;
@@ -147,7 +155,7 @@ export function createQueryPersistence(options: QueryPersistenceOptions): QueryP
     try {
       const store = await getStore();
       if (!store) return;
-      await store.put({ hash, key, data, userId, buildId: options.buildId, savedAt: now() });
+      await store.put({ hash, key, data, userId, buildId: options.buildId, rowShape: ROW_SHAPE, savedAt: now() });
     } catch (error) {
       // A clone failure lands here too; the query keeps its data either way.
       report(error);
