@@ -126,6 +126,12 @@ describe("saveTraitRows (a species' traits are feature rows, #911 wave 3a)", () 
       // A trait the book has since dropped, and a row of another species whose key merely starts alike.
       { id: "f-gone", ...official, source_record_key: "toh_erina_gone", name: "Gone", description: "x", mechanics: {} },
       { id: "f-other", ...official, source_record_key: "toh_erinaceous_bite", name: "Bite", description: "x", mechanics: {} },
+      // Another species whose key extends this one's with a subrace-looking word, and the row it lists.
+      { id: "f-long", ...official, source_record_key: "toh_erina_long_bite", name: "Long bite", description: "x", mechanics: {} },
+    ]);
+    fake.seed("library_species", [
+      { id: "ls-erina", source_document_key: "toh", source_record_key: "toh_erina", ruleset: "2014", features: { "1": ["f-spines", "f-curl", "f-gone"] }, subraces: null },
+      { id: "ls-long", source_document_key: "toh", source_record_key: "toh_erina_long", ruleset: "2014", features: { "1": ["f-long"] }, subraces: null },
     ]);
     return fake;
   }
@@ -155,5 +161,12 @@ describe("saveTraitRows (a species' traits are feature rows, #911 wave 3a)", () 
     const ids = fake.rows("class_features").map((r) => r.id);
     expect(ids).not.toContain("f-gone");
     expect(ids).toContain("f-other");
+  });
+
+  // Bug caught: the sweep matched record keys by the prefix "<species key>_", so re-seeding x_elf deleted x_elf_high's rows.
+  it("never deletes a row another species lists, though its key begins with this species' key", async () => {
+    const fake = setup();
+    await saveTraitRows(fake.client as unknown as SupabaseClient, row());
+    expect(fake.rows("class_features").map((r) => r.id)).toContain("f-long");
   });
 });

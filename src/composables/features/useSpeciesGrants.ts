@@ -56,6 +56,8 @@ export function useSpeciesTraits(species: MaybeRefOrGetter<readonly Pick<Species
     rowsById,
     rowsOf: (map: Species["features"] | null | undefined) => traitRowsOf(map, rowsById.value),
     isPending: computed(() => ids.value.length > 0 && query.isPending.value),
+    /** The read failed. `isPending` is false then too, so a caller that must not act on a half answer checks both. */
+    isError: query.isError,
   };
 }
 

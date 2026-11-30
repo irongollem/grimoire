@@ -127,7 +127,7 @@ function sanitizeTraits(raw: unknown, max: number): SpeciesTraitDraft[] {
     const name = text(item.name);
     const description = text(item.description);
     if (!name || !description) continue;
-    out.push({ name, description: toTiptapJson(description), mechanics: withStatedSenses({}, description) });
+    out.push({ name, description: toTiptapJson(description), mechanics: withStatedSenses({}, description, name) });
     if (out.length >= max) break;
   }
   return out;

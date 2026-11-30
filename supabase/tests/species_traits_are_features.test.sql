@@ -10,7 +10,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(35);
+select plan(36);
 
 -- ── The shape ───────────────────────────────────────────────────────────────
 
@@ -107,11 +107,21 @@ select is(
       and not coalesce(cf.mechanics -> 'passive' @> '[{"kind":"sense","sense":"darkvision"}]', false)),
   0, 'no library trait that states a darkvision range was left without the effect'
 );
+-- A trait named for the sense states its range without saying the word in the 2014 SRD ("You can see in dim light within 60
+-- feet..."); the migration reads the range from the prose under the trait's name, so no such library trait lost its sense.
+select is(
+  (select count(*)::int
+     from public.class_features cf
+    where cf.kind = 'species_trait' and cf.user_id is null and cf.name ~* '^(superior )?darkvision$'
+      and cf.description ~* '[0-9]+[ -]*(feet|foot|ft)'
+      and not coalesce(cf.mechanics -> 'passive' @> '[{"kind":"sense","sense":"darkvision"}]', false)),
+  0, 'no library trait named Darkvision that states a range was left without the effect, whether or not its words say the sense'
+);
 select is(
   (select count(*)::int from public.class_features cf
     where cf.kind = 'species_trait' and cf.user_id is null and cf.mechanics <> '{}'::jsonb
       and not (cf.mechanics -> 'passive' @> '[{"kind":"size"}]' or cf.mechanics -> 'passive' @> '[{"kind":"ac_base"}]'
-               or (cf.mechanics -> 'passive' @> '[{"kind":"sense"}]' and cf.description ~* '(darkvision|blindsight|tremorsense|truesight)'))),
+               or (cf.mechanics -> 'passive' @> '[{"kind":"sense"}]' and (cf.description ~* '(darkvision|blindsight|tremorsense|truesight)' or cf.name ~* '(darkvision|blindsight|tremorsense|truesight)')))),
   0, 'no library trait gained an effect its own words do not state'
 );
 

@@ -208,6 +208,7 @@ import AppInput from "@/components/common/controls/AppInput.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import type { Species, SpeciesSize, SpeciesTraitDraft } from "@/types/species.types";
 import { useSpeciesTraits } from "@/composables/features/useSpeciesGrants";
+import { speciesTraitIds } from "@/rules/speciesTraits";
 import { useRuleset } from "@/composables/rules/useRuleset";
 import { checkMechanics } from "@/components/features/featureDraft";
 import type { ClassFeature } from "@/types/feature.types";
@@ -333,6 +334,12 @@ const traitsPending = computed(() => !!props.species && loadedFor.value !== prop
 function loadTraitDrafts() {
   const s = props.species;
   if (!s || loadedFor.value === s.id || traitRows.isPending.value) return;
+  // A save deletes every trait row the drafts do not keep, so drafts built from a failed or short read must never count as
+  // loaded: Save stays off until every row the species lists has arrived.
+  if (traitRows.isError.value || speciesTraitIds(s).some((id) => !traitRows.rowsById.value.has(id))) {
+    if (traitRows.isError.value) saveError.value = "This species' traits could not be loaded, so it cannot be saved. Reload and try again.";
+    return;
+  }
   form.traits = traitRows.rowsOf(s.features).map(draftOf);
   (s.subraces ?? []).forEach((sr, i) => {
     if (form.subraces[i]) form.subraces[i].traits = traitRows.rowsOf(sr.features).map(draftOf);
