@@ -198,6 +198,10 @@ $$;
 
 drop table conv_stats;
 drop table conv_unresolved;
+-- Its helpers go too, so no later migration on the same connection meets them (pg_temp lives for the session).
+drop function pg_temp.convert_background(jsonb, boolean);
+drop function pg_temp.bump(text);
+drop function pg_temp.slug(text);
 
 -- What the rows replace.
 alter table public.library_backgrounds drop column feature_name;
