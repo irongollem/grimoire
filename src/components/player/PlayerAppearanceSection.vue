@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import type { PartyMember } from "@/types/party.types";
-import { useCampaignSpecies } from "@/composables/rules/useSpecies";
+import { useCampaignSpecies, useSpecies } from "@/composables/rules/useSpecies";
 import { useSetShapeshifterAppearance, useClearShapeshifterAppearance } from "@/composables/party/useParty";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
@@ -9,9 +9,10 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 const props = defineProps<{ member: PartyMember }>();
 
 // A disguise is still a species pick — the campaign blocklist applies (#566).
-// The current disguise renders from `member.disguise_race` above, so a species
-// disabled after the fact stays readable even once it leaves this list.
+// The current disguise is read by its id, not from this list, so a species
+// disabled after the fact stays readable even once it leaves the list.
 const { data: speciesOptions } = useCampaignSpecies();
+const { data: disguiseSpecies } = useSpecies(computed(() => props.member.disguise_species_id ?? ""));
 
 const { mutate: setAppearance, isPending: setting } = useSetShapeshifterAppearance();
 const { mutate: clearAppearance, isPending: clearing } = useClearShapeshifterAppearance();
@@ -50,7 +51,7 @@ function onAppearanceSelected(id: string) {
     </p>
     <p v-else class="text-body text-muted-foreground italic">
       Appearing as
-      <span class="text-foreground not-italic font-semibold">{{ member.disguise_race }}</span>
+      <span class="text-foreground not-italic font-semibold">{{ disguiseSpecies?.name ?? '…' }}</span>
       <span v-if="setting" class="text-muted-foreground/60"> (saving…)</span>
     </p>
     <EntityCombobox
