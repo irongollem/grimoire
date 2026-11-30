@@ -1,0 +1,166 @@
+import { describe, expect, it } from "vitest";
+import { PASSIVE_EFFECT_KINDS, type PassiveEffect } from "@/systems/dnd5e/engine/effects.types";
+import { parseMechanics } from "@/rules/features/mechanics";
+import { tidyMechanics } from "./mechanicsDraft";
+import { summarizeMechanics } from "./mechanicsSummary";
+import {
+  amountOfKind,
+  AMOUNT_KIND_OPTIONS,
+  describePassive,
+  namesFromText,
+  newPassive,
+  PASSIVE_KIND_OPTIONS,
+  PASSIVE_KIND_SPECS,
+  passiveOfKind,
+  ROLL_OPTIONS,
+  testOfRoll,
+  toggleInList,
+  withPassiveField,
+  wholeNumberOrUndefined,
+  withTestPart,
+  withWhen,
+} from "./passiveKinds";
+
+/** Kinds whose blank has text the DM must fill in, so the blank alone is reported, not accepted. */
+const NEEDS_TEXT = new Set(["defense", "condition_immunity", "condition", "note"]);
+
+describe("the registry", () => {
+  // Bug: a kind added to the vocabulary with no editor entry would be unauthorable, or crash the editor.
+  it("has one entry per kind in the vocabulary, each offered in the kind picker", () => {
+    expect(Object.keys(PASSIVE_KIND_SPECS).sort()).toEqual([...PASSIVE_EFFECT_KINDS].sort());
+    expect(PASSIVE_KIND_OPTIONS.map((o) => o.value).sort()).toEqual([...PASSIVE_EFFECT_KINDS].sort());
+  });
+
+  // Bug: a blank the parser rejects for a reason the DM cannot see ("Add effect" producing an error on an untouched form).
+  it.each(PASSIVE_EFFECT_KINDS)("a new %s effect is something the parser accepts once its text is filled in", (kind) => {
+    const blank = newPassive(kind);
+    expect(blank.kind).toBe(kind);
+    const { errors } = parseMechanics({ passive: [blank] });
+    expect(errors.length > 0).toBe(NEEDS_TEXT.has(kind));
+  });
+
+  it.each(PASSIVE_EFFECT_KINDS)("a %s effect reads as one line once its text is filled in", (kind) => {
+    const filled: PassiveEffect = NEEDS_TEXT.has(kind)
+      ? ({ ...newPassive(kind), text: "x", name: "Poisoned", damage_types: ["fire"], conditions: ["Poisoned"] } as unknown as PassiveEffect)
+      : newPassive(kind);
+    expect(PASSIVE_KIND_SPECS[kind].describe(filled).length).toBeGreaterThan(0);
+  });
+
+  // Bug: a blank text effect printed an empty bullet in the summary.
+  it("the summary names a kind whose text is still blank rather than printing an empty line", () => {
+    expect(summarizeMechanics({ passive: [newPassive("note")] })[0]?.lines).toEqual(["A reminder"]);
+  });
+
+  it("every amount kind and every roll kind offered starts as something the parser accepts", () => {
+    for (const { value } of AMOUNT_KIND_OPTIONS) {
+      const effect: PassiveEffect = { kind: "ac_bonus", add: [amountOfKind(value as never)] };
+      expect(parseMechanics({ passive: [effect] }).errors, value).toEqual([]);
+    }
+    for (const { value } of ROLL_OPTIONS) {
+      const effect: PassiveEffect = { kind: "d20_mode", mode: "advantage", test: testOfRoll(value as never) };
+      expect(parseMechanics({ passive: [effect] }).errors, value).toEqual([]);
+    }
+  });
+});
+
+describe("editing helpers", () => {
+  it("changing kind keeps `when`, and keeps `side` only where the new kind has one", () => {
+    const from = { ...newPassive("d20_mode"), side: "against" as const, when: { toggle: "raging" } };
+    expect(passiveOfKind("d20_bonus", from)).toMatchObject({ kind: "d20_bonus", side: "against", when: { toggle: "raging" } });
+    expect(passiveOfKind("ac_bonus", from)).not.toHaveProperty("side");
+    expect(passiveOfKind("ac_bonus", from)).toHaveProperty("when");
+  });
+
+  it("clearing the last part of `when` removes it, so the stored effect stays minimal", () => {
+    const e = withWhen(newPassive("ac_bonus"), "shield", true);
+    expect(e.when).toEqual({ shield: true });
+    expect(withWhen(e, "shield", undefined)).not.toHaveProperty("when");
+    expect(withWhen(e, "toggle", "")).toMatchObject({ when: { shield: true } });
+    expect(withWhen(e, "armor", "not_heavy")).toMatchObject({ when: { shield: true, armor: "not_heavy" } });
+  });
+
+  it("changing the roll kind keeps the abilities a check and a save share, and drops the rest", () => {
+    expect(testOfRoll("save", { roll: "check", abilities: ["wis"], unproficient_only: true })).toEqual({ roll: "save", abilities: ["wis"] });
+    expect(testOfRoll("attack", { roll: "check", abilities: ["wis"] })).toEqual({ roll: "attack" });
+  });
+
+  it("an emptied list part of a test is removed", () => {
+    expect(withTestPart({ roll: "save", abilities: ["dex"] }, "abilities", undefined)).toEqual({ roll: "save" });
+    expect(withTestPart({ roll: "save" }, "against", [])).toEqual({ roll: "save" });
+    expect(withTestPart({ roll: "save" }, "against", ["poison"])).toEqual({ roll: "save", against: ["poison"] });
+  });
+
+  it("a ticked list keeps the sheet's order and an emptied list is none", () => {
+    expect(toggleInList(["wis"], "str", true, ["str", "dex", "con", "int", "wis", "cha"])).toEqual(["str", "wis"]);
+    expect(toggleInList(["wis"], "wis", false, ["str", "wis"])).toBeUndefined();
+  });
+
+  it("names are split on commas and blanks are dropped", () => {
+    expect(namesFromText("fire, cold ,, ")).toEqual(["fire", "cold"]);
+  });
+
+  it("withPassiveField removes a key set to undefined", () => {
+    expect(withPassiveField(newPassive("sense"), "feet", 30)).toHaveProperty("feet", 30);
+    expect(withPassiveField(newPassive("auto_crit_against"), "within_feet", undefined)).not.toHaveProperty("within_feet");
+  });
+});
+
+describe("round trip through the draft", () => {
+  // Bug: an effect lost a field between the form, tidyMechanics and the parser (a `when` or a test dropped on save).
+  it("every kind survives tidyMechanics and parseMechanics unchanged", () => {
+    for (const kind of PASSIVE_EFFECT_KINDS) {
+      if (NEEDS_TEXT.has(kind)) continue;
+      const effect = withWhen(newPassive(kind), "shield", false);
+      const { mechanics, errors } = parseMechanics(tidyMechanics({ passive: [effect] }));
+      expect(errors, kind).toEqual([]);
+      expect(mechanics.passive, kind).toEqual([effect]);
+    }
+  });
+
+  it("an emptied passive list leaves the mechanics without the part", () => {
+    expect(tidyMechanics({ passive: [], activation: "action" })).toEqual({ activation: "action" });
+  });
+});
+
+describe("the summary", () => {
+  it("lists each effect as a line, noting `against` and a `when`", () => {
+    const groups = summarizeMechanics({
+      passive: [
+        { kind: "ac_base", label: "Unarmored Defense", base: 10, add: [{ kind: "ability", ability: "dex" }, { kind: "ability", ability: "con" }], allows_shield: true, when: { armor: "none" } },
+        { kind: "d20_mode", mode: "disadvantage", side: "against", test: { roll: "attack" } },
+        { kind: "d20_bonus", test: { roll: "check", unproficient_only: true }, add: [{ kind: "proficiency", multiplier: 0.5 }] },
+      ],
+    });
+    expect(groups).toEqual([
+      {
+        heading: "Always in effect",
+        lines: [
+          "AC 10 + DEX modifier + CON modifier, shield allowed (armor: no armor)",
+          "Disadvantage on attack rolls, against the bearer",
+          "half proficiency bonus to ability checks you are not proficient in",
+        ],
+      },
+    ]);
+  });
+
+  it("reads a prompted save with its failure effects", () => {
+    expect(describePassive({ ...newPassive("prompt_save"), on_fail: [{ kind: "condition", name: "Poisoned" }] } as PassiveEffect)).toBe(
+      "CON save, DC 8 + proficiency bonus + CON modifier, at long rest; on a failure: Poisoned",
+    );
+  });
+});
+
+describe("number and side fields", () => {
+  // Bug: a decimal in a whole-number field was kept and the effect then failed to parse.
+  it("reads a count as a whole number, and blank or a fraction as unset", () => {
+    expect(wholeNumberOrUndefined("3")).toBe(3);
+    expect(wholeNumberOrUndefined("2.5")).toBeUndefined();
+    expect(wholeNumberOrUndefined("")).toBeUndefined();
+  });
+
+  // Bug: "Applies to" was offered for auto_crit_against, and the bearer's own rolls made the bearer's attacks critical.
+  it("does not offer a side for a critical-hit-against effect", () => {
+    expect(PASSIVE_KIND_SPECS.auto_crit_against.side).toBeFalsy();
+    expect(passiveOfKind("auto_crit_against", { ...newPassive("d20_mode"), side: "by" as const })).toMatchObject({ side: "against" });
+  });
+});
