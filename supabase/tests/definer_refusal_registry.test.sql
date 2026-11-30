@@ -94,6 +94,11 @@ insert into definer_registry (name, kind, reason) values
   ('get_player_npc_memories', 'refuses', null),
   ('get_my_unread', 'refuses', null),
   ('get_player_notice_boards', 'refuses', null),
+  -- #1292 PR 2d: audience reads for a character; proof in player_audience_reads.test.sql.
+  ('get_player_deities', 'refuses', null),
+  ('get_player_discoveries', 'refuses', null),
+  ('get_player_recipes', 'refuses', null),
+  ('get_player_store_items', 'refuses', null),
   ('get_player_session_state', 'refuses', null),
   ('get_player_sessions', 'refuses', null),
   ('get_player_visible_factions', 'refuses', null),

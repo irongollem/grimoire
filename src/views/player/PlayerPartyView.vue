@@ -188,14 +188,11 @@ const { data: unreadRows, isError: unreadError } = useMyUnread();
 const { isNew: isNpcNew, readAt: readMap, isError: readMapError } = useReadItems("npc");
 const { mutate: markNpcRead } = useMarkRead();
 
-// If no character is linked yet the player has not been seated at a party member,
-// so they see no NPC visibility lists.
+// `useSharedNpcs` reads `get_player_visible_npcs` as this character (play-as for a DM at the AI table), so the rows are
+// already exactly the people they meet, including those met through a place's shared NPCs. Nothing is re-tested here.
+// A member with no character gets an empty projection from the server.
 const npcs = computed(() => {
-  const memberId = viewerMemberId.value;
-  if (!memberId) return [];
-  const visible = (allSharedNpcs.value ?? []).filter(
-    (npc) => Array.isArray(npc.player_visible_to) && npc.player_visible_to.includes(memberId),
-  );
+  const visible = allSharedNpcs.value ?? [];
   const moments = revealMoments.value;
   return moments ? withRevealMoments(visible, moments) : visible;
 });

@@ -75,7 +75,10 @@ The one place that decides which character is `private.reader_of(campaign, play_
   "playing as". Anyone else naming a character, a player's own included, is refused (42501); a character of another
   campaign is refused (22023). The reads: NPCs, factions, kin, notes, canon, lore passages, common beliefs, world ties,
   connections, roads, unread, quests, quest beats, puzzles, site state, places, bestiary, items, notice boards, book
-  nook, minis, the handout list, one handout and NPC memories.
+  nook, minis, the handout list, one handout and NPC memories. Four more were policy reads that a DM at the table read whole, and are projections since #1292 PR 2d:
+  `get_player_discoveries` (the Bestiary, Wild Shape), `get_player_deities` (the Codex, the character sheet's lore tab, handout
+  embeds; each deity carries its pantheon when the pantheon is shown too), `get_player_recipes` (crafting) and
+  `get_player_store_items` (a shop's wares). A player screen renders what they return and tests no audience itself.
 - **A DM with no seat who plays no one reads as nobody**, so a player read gives them nothing. The DM's own screens
   (the Atlas, the Scriptorium, the Bestiary) read the tables under their own policies.
 - **A member with no seat reads nothing that needs a character**: canon, quests, notes, places, and the party-wide

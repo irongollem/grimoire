@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { computed, type Ref } from "vue";
 import { supabase, getCurrentUser } from "@/lib/supabase";
 import { useCampaignStore } from "@/stores/campaign";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { loadSettingContent } from "@/settings/content";
 import { matchSettingRowIds, stampSettingSource } from "@/lib/populateSetting/settingContent";
 import type {
@@ -112,6 +113,30 @@ export function useAllDeities(enabled: () => boolean = () => true) {
         .order("name", { ascending: true });
       if (error) throw error;
       return data as (Deity & { pantheon: Pick<Pantheon, "id" | "name"> | null })[];
+    },
+    enabled: computed(() => !!campaignId.value && enabled()),
+  });
+}
+
+/**
+ * The deities a PLAYER reads: `get_player_deities`, answering for the character they play (or, for a DM at the AI
+ * table, the one they named), each with its pantheon's id and name when that pantheon is shown to them. The server
+ * decides which rows; a screen renders them as they come and tests nobody's membership itself.
+ */
+export function usePlayerDeities(enabled: () => boolean = () => true) {
+  const campaign = useCampaignStore();
+  const tableUi = useTableUiStore();
+  const campaignId = computed(() => campaign.activeCampaignId);
+  return useQuery({
+    queryKey: computed(() => ["deities", campaignId.value, "player", tableUi.playingAsMemberId] as const),
+    queryFn: async ({ queryKey: [, cid, , playAs] }) => {
+      if (cid === null) throw new Error("usePlayerDeities fetched without a campaign");
+      const { data, error } = await supabase.rpc("get_player_deities", {
+        p_campaign_id: cid,
+        p_play_as_member_id: playAs,
+      });
+      if (error) throw error;
+      return (data ?? []) as unknown as (Deity & { pantheon: Pick<Pantheon, "id" | "name"> | null })[];
     },
     enabled: computed(() => !!campaignId.value && enabled()),
   });

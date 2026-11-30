@@ -296,7 +296,7 @@ import { RouterLink } from "vue-router";
 import { useSourceTitles } from "@/composables/library/useSourceTitles";
 import { backgroundSourceKey, useBackground } from "@/composables/rules/useBackgrounds";
 import { useUpdatePartyMember } from "@/composables/party/useParty";
-import { useAllDeities } from "@/composables/deities/useDeities";
+import { usePlayerDeities } from "@/composables/deities/useDeities";
 import { draftValueEqual, useRecordDraft } from "@/composables/useRecordDraft";
 import DraftConflictNotice from "@/components/common/feedback/DraftConflictNotice.vue";
 import TapToEditRichText from "@/components/common/richtext/TapToEditRichText.vue";
@@ -450,7 +450,7 @@ function scheduleAutoSave() {
 }
 
 // ── Deity suggestions ────────────────────────────────────────────────────────
-const { data: allDeities } = useAllDeities();
+const { data: allDeities } = usePlayerDeities();
 const showDeityDropdown = ref(false);
 
 const deityHints = computed(() => {
