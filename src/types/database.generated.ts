@@ -18012,6 +18012,10 @@ export type Database = {
         Args: { p_party_member_id: string; p_timing: string }
         Returns: undefined
       }
+      origin_grants: {
+        Args: { p_row: Database["public"]["Tables"]["party_members"]["Row"] }
+        Returns: Json
+      }
       perform_quest_consequence: {
         Args: {
           p_day: number

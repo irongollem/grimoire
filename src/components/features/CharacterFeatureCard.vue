@@ -74,7 +74,7 @@
 
     <!-- What it does, for a feature with no rules text of its own (an extra feature, a fighting style) -->
     <ul v-if="effectLines.length > 0" class="space-y-0.5">
-      <li v-for="line in effectLines" :key="line" class="text-caption text-muted-foreground">{{ line }}</li>
+      <li v-for="(line, i) in effectLines" :key="`${i}:${line}`" class="text-caption text-muted-foreground">{{ line }}</li>
     </ul>
 
     <div v-if="canExpand && expanded" class="rounded-md bg-muted/30 border border-border/60 px-3 py-2">
@@ -136,7 +136,7 @@ const CATEGORY_LABEL: Record<FeatCategory, string> = {
 const feature = computed(() => granted.feature);
 const description = computed(() => feature.value.description);
 
-/** One line per effect, for a feature given to this character or one with no words of its own: its effects are all it says. */
+/** One line per effect (two that read alike both show: they stack, so the list is keyed by position as well as text), for a feature given to this character or one with no words of its own: its effects are all it says. */
 const effectLines = computed(() =>
   granted.grant.kind === "granted" || description.value === null || description.value === ""
     ? (granted.mechanics.passive ?? []).map(describePassive)

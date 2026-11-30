@@ -216,6 +216,7 @@ const acBreakdown = computed(() =>
     id: props.member.id,
     ruleset: props.member.ruleset,
     level: props.member.level,
+    unspent_levels: props.member.unspent_levels,
     proficiency_bonus: props.member.proficiency_bonus,
     str: form.str,
     dex: form.dex,
@@ -225,9 +226,7 @@ const acBreakdown = computed(() =>
     cha: form.cha,
     class_choices: props.member.class_choices,
     level_choices: props.member.level_choices,
-    species_id: props.member.species_id,
-    subrace: props.member.subrace,
-    background_id: props.member.background_id,
+    origin_grants: props.member.origin_grants,
     conditions: props.member.conditions,
   }),
 );

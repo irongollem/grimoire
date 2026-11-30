@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   calculateAc as calculateAcWith,
   describeAc,
+  rosterArmorClass,
   gearEffects,
   wearingOf,
   wornArmorOf,
@@ -58,7 +59,7 @@ function worn(it: Item, slot: InventorySlot | null, attuned = false, over: Parti
 }
 
 function member(over: Partial<AcMember> = {}): AcMember {
-  return { id: "pm-1", ruleset: "2014", level: 5, proficiency_bonus: 3, class_choices: {}, str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10, ...over };
+  return { id: "pm-1", ruleset: "2014", level: 5, unspent_levels: 0, proficiency_bonus: 3, class_choices: {}, str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10, ...over };
 }
 
 /** A feature that holds one effect, as the engine reads a granted feature. */
@@ -475,5 +476,14 @@ describe("wearingOf and the d20 rolls (`when.armor` / `when.shield` true to life
 
   it("a creature with no `wearing` (a monster) is judged as before: nothing worn", () => {
     expect(save({ conditions: [], features: [noArmour] }).bonus).toBe(1);
+  });
+});
+
+describe("rosterArmorClass", () => {
+  // Bug caught: a roster baked the boons in with the AC, so `attackedArmorClass` (which adds them from the live conditions) counted Shield of Faith twice.
+  it("keeps a Mage Armor base but leaves a spell's boon out", () => {
+    const conditions: EngineCondition[] = [MAGE_ARMOR, { name: "Shield of Faith", grants: { ac: 2 } }];
+    expect(calculateAc(member({ dex: 14 }), [], [], conditions).total).toBe(15 + 2);
+    expect(rosterArmorClass(member({ dex: 14 }), [], [], conditions)).toBe(15);
   });
 });

@@ -98,6 +98,20 @@ describe("useRunnerCombatant displayAc", () => {
   });
 });
 
+describe("useRunnerCombatant displayAc with a boon on a printed AC", () => {
+  const boon = { name: "Shield of Faith", grants: { ac: 2 } };
+  // Bug caught: a monster's (or a Wild Shape form's) printed AC showed without the +2 its attacks are rolled against.
+  it("shows the AC attacks use when a boon applies to a printed AC", () => {
+    const goblin = { ...monster("goblin"), ac: "15 (leather armor)", conditions: [boon] } as unknown as RunCombatant;
+    expect(setup(goblin).api.displayAc.value).toBe("17");
+  });
+
+  it("keeps the printed text when no boon applies", () => {
+    const goblin = { ...monster("goblin"), ac: "15 (leather armor)" } as unknown as RunCombatant;
+    expect(setup(goblin).api.displayAc.value).toBe("15 (leather armor)");
+  });
+});
+
 describe("useRunnerCombatant: revealing a monster", () => {
   // Bug caught: discovery was skipped while the party had no active members, though the 'party' audience also
   // covers a character who joins later.

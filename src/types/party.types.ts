@@ -136,6 +136,17 @@ export type CustomAttack = {
  */
 export type AwarenessRoll = Tables<"awareness_rolls">;
 
+/** A character's species, subrace and background as they grant features: each one's name and its feature ids by level. */
+export type OriginGrants = {
+  species: {
+    name: string;
+    features: Record<string, string[]> | null;
+    /** Null for no subrace, or one the species does not list. */
+    subrace: { name: string; features: Record<string, string[]> | null } | null;
+  } | null;
+  background: { name: string; features: Record<string, string[]> | null } | null;
+};
+
 /** Columns whose jsonb (or text) shape this file narrows; everything else is read straight from the generated row. */
 type PartyMemberNarrowed =
   | "ruleset"
@@ -225,6 +236,11 @@ export type PartyMember = Omit<PartyMemberRow, PartyMemberNarrowed | PartyMember
      * `level`), so a query must select it by name; `*` does not include it. Never written.
      */
     proficiency_bonus: number;
+    /**
+     * What the species, subrace and background grant (`public.origin_grants`, a computed field like `level`), so a query must
+     * select it by name; `*` does not include it. Never written.
+     */
+    origin_grants: OriginGrants;
     /** Generated paper doll (jsonb, shape in @edge-shared/paperDoll/types.ts); never trust it, read with parseDollSheets. */
     doll?: unknown;
     portrait_focal_point?: { x: number; y: number } | null;
@@ -260,7 +276,7 @@ export type ConcentrationState = {
  * `level` is derived (the class rows plus `unspent_levels`), so it is never written; a character's classes are its
  * `character_classes` rows. `unspent_levels` defaults to 0 and is set only for a character created without a class.
  */
-export type PartyMemberInsert = Omit<PartyMember, "id" | "user_id" | "owner_user_id" | "is_dm_managed" | "assumed_from_id" | "created_at" | "updated_at" | "level_choices" | "ruleset" | "level" | "proficiency_bonus" | "unspent_levels" | "days_without_food" | "doll"> & {
+export type PartyMemberInsert = Omit<PartyMember, "id" | "user_id" | "owner_user_id" | "is_dm_managed" | "assumed_from_id" | "created_at" | "updated_at" | "level_choices" | "ruleset" | "level" | "proficiency_bonus" | "origin_grants" | "unspent_levels" | "days_without_food" | "doll"> & {
   unspent_levels?: number;
   owner_user_id?: string | null;
   /** The column's default (0) for a new character: nobody starts out hungry. */

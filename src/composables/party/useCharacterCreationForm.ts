@@ -818,7 +818,7 @@ export function useCharacterCreationForm() {
     const id = savedMember.value?.id;
     if (!id) return;
     try {
-      const { data, error } = await supabase.from("party_members").select("*, level, proficiency_bonus").eq("id", id).single().overrideTypes<PartyMember, { merge: false }>();
+      const { data, error } = await supabase.from("party_members").select("*, level, proficiency_bonus, origin_grants").eq("id", id).single().overrideTypes<PartyMember, { merge: false }>();
       if (error) throw error;
       savedMember.value = data;
     } catch (e) {

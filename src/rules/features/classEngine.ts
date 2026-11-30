@@ -1,4 +1,5 @@
 import type { EngineFeature, EngineSubject } from "../../systems/dnd5e/engine/subject.types.ts";
+import type { OriginGrants } from "../../types/party.types.ts";
 import type { SpeciesFeatureMap, SpeciesSubrace } from "../../types/species.types.ts";
 import { isClassGrant, type GrantedBackgroundInput, type GrantedClassInput, type GrantedFeature, type GrantedSpeciesInput } from "./characterFeatures.ts";
 
@@ -167,4 +168,18 @@ export function wildShapeRowsOf(rows: readonly ClassRowLevels[], granted: readon
     levels: row.levels,
     features: engineFeaturesOf(granted.filter((g) => isClassGrant(g.grant) && g.grant.className === row.class_name)),
   }));
+}
+
+/** The grantor inputs for a character's species and background, from the computed field its row carries. */
+export function originInputsOf(origin: OriginGrants): { species: GrantedSpeciesInput | null; background: GrantedBackgroundInput | null } {
+  const { species, background } = origin;
+  return {
+    species: species === null ? null : {
+      speciesName: species.name,
+      subraceName: species.subrace === null ? null : species.subrace.name,
+      speciesMap: species.features,
+      subraceMap: species.subrace === null ? null : species.subrace.features,
+    },
+    background: backgroundInputOf(background),
+  };
 }

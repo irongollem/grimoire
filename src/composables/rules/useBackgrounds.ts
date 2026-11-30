@@ -288,6 +288,8 @@ export function useUpdateBackground() {
       queryClient.invalidateQueries({ queryKey: [QUERY_KEY] });
       queryClient.invalidateQueries({ queryKey: [QUERY_KEY, id] });
       queryClient.invalidateQueries({ queryKey: [BY_IDS_KEY] });
+      // A character's row carries what its background grants (`origin_grants`).
+      queryClient.invalidateQueries({ queryKey: ["party"] });
       queryClient.invalidateQueries({ queryKey: ["class_features"] });
     },
   });
@@ -300,6 +302,8 @@ export function useDeleteBackground() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [QUERY_KEY] });
       queryClient.invalidateQueries({ queryKey: [BY_IDS_KEY] });
+      // A character's row carries what its background grants (`origin_grants`).
+      queryClient.invalidateQueries({ queryKey: ["party"] });
       queryClient.invalidateQueries({ queryKey: ["class_features"] });
     },
   });

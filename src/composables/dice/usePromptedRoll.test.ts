@@ -150,11 +150,53 @@ describe("promptRoll", () => {
     const second = promptRoll({ counts: { 20: 1 }, modifier: 0, label: "two", offers: [{ id: "a", label: "A" }] });
     expect(await first).toBeNull();
     expect(pending.value?.label).toBe("two");
-    // The pick the first took went back for the next roll, not lost with it.
-    expect(nextRollMode.value).toBe("advantage");
+    // The pick the first took went back, and the second roll (which replaced it) took it in turn.
+    expect(nextRollMode.value).toBe("normal");
     answerRollPrompt({ accepted: [] });
-    queue(0.5);
-    expect((await second)?.breakdown).toHaveLength(1);
+    queue(0.5, 0.5);
+    expect((await second)?.breakdown).toHaveLength(2);
+  });
+
+  // Bug caught: the new roll took the player's pick before cancelling the open prompt, whose cancel then restored the
+  // OLD pick over it, so the pick the second roll used came back for a later roll.
+  it("cancels the open prompt before taking the pick, so a pick is used once", async () => {
+    setNextRollMode("advantage");
+    const { promptRoll, answerRollPrompt } = usePromptedRoll();
+    const first = promptRoll({ counts: { 20: 1 }, modifier: 0, label: "one", offers: [{ id: "a", label: "A" }] });
+    const second = promptRoll({ counts: { 20: 1 }, modifier: 0, label: "two", offers: [{ id: "a", label: "A" }] });
+    expect(await first).toBeNull();
+    expect(nextRollMode.value).toBe("normal");
+    queue(0, 0.99);
+    answerRollPrompt({ accepted: [] });
+    expect((await second)?.breakdown).toHaveLength(2);
+    expect(nextRollMode.value).toBe("normal");
+  });
+
+  // Bug caught: the dice mode was judged by a value read apart from the prompt, so changing the preference while a
+  // prompt was open could throw ("answered without faces") and lose the pick.
+  it("judges the roll by the mode its prompt was shown with when the preference changes meanwhile", async () => {
+    setNextRollMode("advantage");
+    const { promptRoll, pending, answerRollPrompt } = usePromptedRoll();
+    const promise = promptRoll({ counts: { 20: 1 }, modifier: 0, label: "x", offers: [{ id: "a", label: "A" }] });
+    expect(pending.value?.physical).toBe(false);
+    useDicePrefs().setDiceMode("physical");
+    queue(0, 0.99);
+    answerRollPrompt({ accepted: [] });
+    const r = await promise;
+    expect(r?.manual).toBeUndefined();
+    expect(r?.breakdown).toHaveLength(2);
+    expect(nextRollMode.value).toBe("normal");
+  });
+
+  // Bug caught: a roll that failed after taking the pick kept it, so the player's Advantage vanished with nothing rolled.
+  it("gives the pick back when the roll throws", async () => {
+    setNextRollMode("advantage");
+    useDicePrefs().setDiceMode("physical");
+    const { promptRoll, answerRollPrompt } = usePromptedRoll();
+    const promise = promptRoll({ counts: { 20: 1 }, modifier: 0, label: "x" });
+    answerRollPrompt({ accepted: [] });
+    await expect(promise).rejects.toThrow("without faces");
+    expect(nextRollMode.value).toBe("advantage");
   });
 
   it("adds the flat part of a bonus term to the modifier", async () => {

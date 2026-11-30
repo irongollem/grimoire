@@ -20,16 +20,12 @@ import { useMemberGrants } from "@/composables/features/useGrantedClassFeatures"
 import { useMemberArmorClass } from "./useArmorClass";
 
 const member = {
-  id: "m1", ruleset: "2014" as const, level: 3, proficiency_bonus: 2, str: 10, dex: 14, con: 12, int: 10, wis: 10, cha: 10,
-  class_choices: {}, level_choices: {}, species_id: null, subrace: null, background_id: "srd_hermit", conditions: [],
+  id: "m1", ruleset: "2014" as const, level: 3, unspent_levels: 0, proficiency_bonus: 2, str: 10, dex: 14, con: 12, int: 10, wis: 10, cha: 10,
+  class_choices: {}, level_choices: {}, origin_grants: { species: null, background: { name: "Hermit", features: { "1": ["bf-shell"] } } }, conditions: [],
 };
 
 beforeEach(() => {
   fake.reset();
-  fake.seed("library_species", []);
-  fake.seed("species", []);
-  fake.seed("library_backgrounds", [{ id: "srd_hermit", name: "Hermit", features: { "1": ["bf-shell"] }, origin_feat: null }]);
-  fake.seed("backgrounds", []);
   fake.seed("class_features", [
     { id: "bf-shell", name: "Shell", kind: "background_feature", user_id: null, ruleset: "2014", mechanics: { passive: [{ kind: "ac_base", label: "Natural Armor", base: 17, add: [], allows_shield: true }] } },
   ]);
@@ -63,7 +59,7 @@ describe("a single character's armour class", () => {
   it("counts the features a caller already holds, and reads no grants for them", async () => {
     const client = new QueryClient();
     const shell = { feature: { id: "s", name: "Shell" }, mechanics: { passive: [{ kind: "ac_base", label: "Natural Armor", base: 15, add: [], allows_shield: true }] } };
-    const armor = mountWith(client, () => useMemberArmorClass({ ...member, id: "", background_id: null }, { features: () => [shell as never] }));
+    const armor = mountWith(client, () => useMemberArmorClass({ ...member, id: "", origin_grants: { species: null, background: null } }, { features: () => [shell as never] }));
     await flushPromises();
     expect(fake.calls).toEqual([]);
     expect(armor.ac.value).toBe(15);

@@ -5,7 +5,8 @@ import { wholePartyAudience } from "@/lib/reveal";
 import { useAutoDiscoverMonsters } from "@/composables/encounters/useDiscoveredMonsters";
 import { useConcentration } from "@/composables/party/useConcentration";
 import { useArmorClass } from "@/composables/party/useArmorClass";
-import { effectiveArmorClass } from "@/rules/fight/targeting";
+import { boonArmorClass } from "@/rules/fight/boons";
+import { attackedArmorClass, effectiveArmorClass } from "@/rules/fight/targeting";
 import { applyDamage, displayTempHp as calcDisplayTempHp, formHpPools } from "@/rules/hitPoints";
 import { describeDamageOutcome } from "@/rules/dying";
 import { useToast } from "@/composables/useToast";
@@ -66,7 +67,13 @@ export function useRunnerCombatant(getCombatant: MaybeRefOrGetter<RunCombatant>)
   const displayAc = computed((): string => {
     const c = combatant.value;
     const m = c.type === "player" ? partyMap.value.get(c.party_member_id ?? "") : undefined;
-    return effectiveArmorClass(c, m ? { ac: acFor(m, c.conditions), beastAc: m.wildshape_state?.beast_ac ?? null } : undefined);
+    const sheet = m ? { ac: acFor(m, c.conditions), beastAc: m.wildshape_state?.beast_ac ?? null } : undefined;
+    // A printed AC (a monster's, a Wild Shape form's) takes a boon on top: show the number attacks are rolled against, else the printed text as it reads.
+    if (boonArmorClass(c.conditions) !== 0) {
+      const attacked = attackedArmorClass(c, sheet);
+      if (attacked !== null) return String(attacked);
+    }
+    return effectiveArmorClass(c, sheet);
   });
 
   function combatantInitials(): string {

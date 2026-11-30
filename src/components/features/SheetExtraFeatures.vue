@@ -23,7 +23,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
@@ -106,11 +106,17 @@ async function apply(featureId: string, change: "add" | "remove") {
   }
 }
 
-// An ability the editor just made for this character (handed over in memory, once): give it to them.
-onMounted(async () => {
-  const id = takeNewFeature(member.id);
-  if (id !== null && canWrite) await apply(id, "add");
-});
+// An ability the editor just made for this character (handed over in memory, once): give it to them. It is taken only once the sheet
+// can write, so a sheet that cannot yet (its role still loading) keeps it for the moment it can, rather than losing it.
+watch(
+  () => canWrite,
+  async (writable) => {
+    if (!writable) return;
+    const id = takeNewFeature(member.id);
+    if (id !== null) await apply(id, "add");
+  },
+  { immediate: true },
+);
 
 /** The ability editor, which comes back here once the feature is made; it is then offered in the list. */
 function startNew() {

@@ -1,6 +1,7 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { mount } from "@vue/test-utils";
 import CharacterFeatureCard from "@/components/features/CharacterFeatureCard.vue";
+import type { PassiveEffect } from "@/systems/dnd5e/engine/effects.types";
 import type { GrantedFeature, ResourcePool } from "@/rules/features/characterFeatures";
 import type { ClassFeature } from "@/types/feature.types";
 import type { FeatureMechanics } from "@/rules/features/mechanics.types";
@@ -125,5 +126,22 @@ describe("CharacterFeatureCard effects", () => {
     expect(bare.text()).toContain("Can't use heavy armor");
     const worded = mountCard({ feature: feature("Shell", shell, "words"), mechanics: shell, grant: classGrant([1]), scalingValue: null });
     expect(worded.text()).not.toContain("Can't use heavy armor");
+  });
+
+  // Bug caught: two effects that describe the same way gave duplicate v-for keys.
+  it("lists two effects that read alike without a duplicate key", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const ac = (value: number): PassiveEffect => ({ kind: "ac_bonus", add: [{ kind: "flat", value }] });
+    const grantOf = (passive: FeatureMechanics["passive"]) => {
+      const mechanics: FeatureMechanics = { passive };
+      return { feature: feature("Charm", mechanics), mechanics, grant: { kind: "granted" } as GrantedFeature["grant"], scalingValue: null } as GrantedFeature;
+    };
+    const w = mountCard(grantOf([ac(3), ac(1), ac(1), ac(4)]));
+    expect(w.findAll("li").length).toBe(4);
+    // Vue checks keys when a list changes around its repeats, not on the first draw.
+    await w.setProps({ granted: grantOf([ac(3), ac(5), ac(1), ac(1), ac(6), ac(4)]) });
+    expect(w.findAll("li").length).toBe(6);
+    expect(warn.mock.calls.filter((c) => String(c[0]).includes("Duplicate keys"))).toEqual([]);
+    warn.mockRestore();
   });
 });

@@ -42,7 +42,8 @@
 import { computed } from "vue";
 import { isInternalChoiceKey } from "@/lib/player/classChoices";
 import { useAllFeatures } from "@/composables/rules/useFeatures";
-import { fightingStyleName } from "@/components/features/featurePicks";import type { SaveKey } from "@/types/party.types";
+import { fightingStyleName } from "@/components/features/featurePicks";
+import type { SaveKey } from "@/types/party.types";
 
 const { classChoices, backgroundAsiBonuses, excludeKeys = [] } = defineProps<{
   classChoices: Record<string, unknown>;

@@ -19,7 +19,7 @@ vi.mock("@/composables/party/useWornGear", async () => {
 
 import { useCombatantExtras } from "./useCombatantExtras";
 
-const pm = { id: "pm", class_choices: {}, level: 5, proficiency_bonus: 3, str: 8, dex: 14, con: 12, int: 10, wis: 10, cha: 10 } as PartyMember;
+const pm = { id: "pm", class_choices: {}, level: 5, unspent_levels: 0, proficiency_bonus: 3, str: 8, dex: 14, con: 12, int: 10, wis: 10, cha: 10 } as PartyMember;
 const pc = (over: Partial<RunCombatant> = {}) => ({ instance_id: "pc", type: "player", party_member_id: "pm", conditions: [], ...over }) as RunCombatant;
 
 describe("useCombatantExtras", () => {

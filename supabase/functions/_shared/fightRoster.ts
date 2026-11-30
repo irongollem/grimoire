@@ -9,7 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { isUuid } from "../../../src/lib/library/contentIdentity.ts";
 import { ART_COLUMNS, mergeLibraryMonsterArtLayers, withLibraryArtAll, type LibraryArtRow } from "../../../src/lib/library/monsterArtLayers.ts";
 import { activeMembers } from "../../../src/lib/party/activeMembers.ts";
-import { calculateAc, wornGearByMember, type WornGear } from "../../../src/rules/armorClass.ts";
+import { rosterArmorClass, wornGearByMember, type WornGear } from "../../../src/rules/armorClass.ts";
 import type { GrantedFeature } from "../../../src/rules/features/characterFeatures.ts";
 import { engineFeaturesOf } from "../../../src/rules/features/classEngine.ts";
 import { jackOfAllTrades } from "../../../src/rules/skillCheck.ts";
@@ -74,8 +74,8 @@ export function assembleRoster(rows: RosterRows, playedMemberId: string | null):
     npcs: rows.npcs,
     species: rows.species,
     // Wild Shape is deliberately not applied: the form's AC rides on `RunCombatant.wildshape`, as it did from `useArmorClass().acFor`.
-    // The AC is the engine's over the member's gear, the features they hold and their conditions, as the sheet shows it.
-    acFor: (member) => calculateAc(member, rows.wornGear[member.id] ?? [], engineFeaturesOf(rows.granted[member.id] ?? []), member.conditions).total,
+    // The AC is the engine's over the member's gear, the features they hold and their conditions, as the sheet shows it, but without the conditions' boons (Shield of Faith): an attack adds those from the live conditions.
+    acFor: (member) => rosterArmorClass(member, rows.wornGear[member.id] ?? [], engineFeaturesOf(rows.granted[member.id] ?? []), member.conditions),
     jackFor: (member) => jackOfAllTrades(engineFeaturesOf(rows.granted[member.id] ?? []), member.ruleset),
   });
   // Only the AI table seats the characters who are in the room: a DM's own run adds whom they choose.
@@ -109,7 +109,7 @@ export async function loadRoster(
   playedMemberId: string | null,
 ): Promise<{ combatants: RunCombatant[]; legendaryCaps: Record<string, number> }> {
   const { campaignId, userId, encounter } = ctx;
-  const partyRes = await admin.from("party_members").select("*, level, proficiency_bonus").eq("campaign_id", campaignId).order("sort_order", { ascending: true });
+  const partyRes = await admin.from("party_members").select("*, level, proficiency_bonus, origin_grants").eq("campaign_id", campaignId).order("sort_order", { ascending: true });
   if (partyRes.error) throw new Error(`party_members: ${partyRes.error.message}`);
   const party = partyRes.data as PartyMember[];
   const memorialRes = await admin.from("character_memorials").select("party_member_id, restored_at").eq("campaign_id", campaignId);

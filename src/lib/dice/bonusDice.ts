@@ -58,7 +58,16 @@ function readTerm(term: string): { dice: BonusDie[]; flat: number; unrolled: str
   let s = term.trim();
   const paren = /\(([^)]+)\)/.exec(s);
   if (paren) s = paren[1].trim();
-  s = s.replace(LABEL_WORD, "").replace(/\s+/g, "");
+  // A label only trails the notation it names ("2d6 fire", "2d6 force + 1d6 fire"). Words that leave two numbers
+  // side by side, or a number with nothing before it but a word ("advantage on 20 rolls"), are prose, not dice:
+  // stripping them would fuse "1d4 or 20" into "1d420" or read "+2 to hit on 5" as 25.
+  const pieces = s.split(LABEL_WORD);
+  for (let i = 0; i < pieces.length; i++) {
+    const piece = pieces[i].trim();
+    if (/\d\s+\d/.test(piece)) return null;
+    if (i > 0 && piece !== "" && !/^[+-]/.test(piece)) return null;
+  }
+  s = pieces.join("").replace(/\s+/g, "");
   const outer: 1 | -1 = s.startsWith("-") ? -1 : 1;
   s = s.replace(/^[+-]/, "");
   if (!s) return null;

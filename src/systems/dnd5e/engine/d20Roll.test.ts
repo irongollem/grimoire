@@ -45,6 +45,27 @@ describe("situation: the facts of one roll compose with everything else, once", 
   });
 });
 
+describe("one source counts once however many ways it arrives", () => {
+  const bless: PassiveEffect = { kind: "d20_mode", test: { roll: "save" }, mode: "advantage" };
+  const bonus = (n: number): PassiveEffect => ({ kind: "d20_bonus", test: { roll: "save" }, add: [{ kind: "flat", value: n }] });
+
+  // Bug caught: situation effects and accepted offers were concatenated without de-duplication, so a source present in
+  // both (or accepted twice) was listed, and counted, twice.
+  it("an effect in the situation and also accepted is one reason", () => {
+    const s = subject();
+    const effect: Sourced = { effect: bless, source: { kind: "condition", id: "bless", label: "Bless" } };
+    const answer = withOffers(s, { ...ctx, test: { roll: "save", ability: "wis" }, situation: [effect] }, [effect, effect]);
+    expect(answer.reasons.filter((r) => r.source.id === "bless")).toHaveLength(1);
+  });
+
+  it("two different effects of one source both count", () => {
+    const from = { kind: "condition", id: "buff", label: "Buff" } as const;
+    const answer = askD20(subject(), { ...ctx, test: { roll: "save", ability: "wis" }, situation: [{ effect: bless, source: from }, { effect: bonus(2), source: from }, { effect: bonus(3), source: from }] });
+    expect(answer.mode).toBe("advantage");
+    expect(answer.bonus).toBe(5);
+  });
+});
+
 describe("offers: apply when known, offer otherwise", () => {
   const vsFear: PassiveEffect = { kind: "d20_mode", test: { roll: "save", against: ["frightened"] }, mode: "advantage" };
 

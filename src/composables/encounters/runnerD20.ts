@@ -19,6 +19,7 @@ import { reasonLabels } from "@/systems/dnd5e/engine/reasons";
 import { askD20, type D20Answer } from "@/systems/dnd5e/engine/resolve";
 import { pickedModes } from "@/systems/dnd5e/engine/situation";
 import type { RulesetKey } from "@/types/ruleset.types";
+import { levelsSpentOf } from "@/rules/levelsSpent";
 
 /**
  * The d20 rolls the runner makes for a creature (#911 wave 4): a panel says WHAT is rolled (the test, the number the
@@ -149,14 +150,14 @@ export function wornForm(combatant: Pick<RunCombatant, "wildshape">, monsters: r
  * else. A Wild Shape form wears nothing, so the gear is left out while one is worn. `gear` is required so no caller forgets it: what the member has on, and whether the inventory has loaded (until then an effect that asks what is worn is offered, not applied).
  */
 export function memberD20Extras(
-  member: Pick<PartyMember, "level" | "proficiency_bonus" | "str" | "dex" | "con" | "int" | "wis" | "cha" | "class_choices">,
+  member: Pick<PartyMember, "level" | "unspent_levels" | "proficiency_bonus" | "str" | "dex" | "con" | "int" | "wis" | "cha" | "class_choices">,
   granted: readonly GrantedFeature[] | undefined,
   form: Pick<AbilityScores, "str" | "dex" | "con"> | null,
   gear: { worn: readonly WornGear[]; ready: boolean },
 ): D20Extras {
   return {
     features: granted === undefined ? [] : engineFeaturesOf(granted),
-    level: member.level,
+    level: levelsSpentOf(member),
     proficiencyBonus: member.proficiency_bonus,
     // The toggles the character has switched on (Rage, Draw In): an effect whose `when.toggle` names one applies only while it is on.
     toggles: [...activeToggles(member.class_choices)],

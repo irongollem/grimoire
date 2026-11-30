@@ -24,6 +24,8 @@ function invalidateSpecies(queryClient: ReturnType<typeof useQueryClient>, id?: 
   queryClient.invalidateQueries({ queryKey: [QUERY_KEY] });
   if (id) queryClient.invalidateQueries({ queryKey: [QUERY_KEY, id] });
   queryClient.invalidateQueries({ queryKey: ["species-by-ids"] });
+  // A character's row carries what its species grants (`origin_grants`).
+  queryClient.invalidateQueries({ queryKey: ["party"] });
   queryClient.invalidateQueries({ queryKey: ["class_features"] });
 }
 const LIBRARY_QUERY_KEY = "library-species";

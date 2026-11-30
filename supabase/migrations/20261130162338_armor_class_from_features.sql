@@ -14,11 +14,11 @@
 --   * Official rows gain their effect, found by source record key, never by name.
 --   * The library's Shellfolk, Lizardfolk and Loxodon traits get the rule their text states (a tortle's shell cannot be
 --     combined with armour, a hide applies only without it), replacing wave 3a's plain base.
---   * A natural armour "base" below 10 can never win against 10 + Dex: it was a bonus (Bisque's Glazed Skin, +1 while not
+--   * A natural armour "base" below 10 with nothing added can never win against 10 + Dex: it was a bonus (Bisque's Glazed Skin, +1 while not
 --     wearing armour), so it becomes one.
 --   * 2014 fighting styles are stored by key, not by display name.
 --   * `mage_armor` becomes the Mage Armor condition; any other formula becomes a feature of its own, unless the
---     character's species already gives exactly that.
+--     character's species or class already gives exactly that.
 
 -- ── 1. Official feature rows ─────────────────────────────────────────────────────────────────────────────────────────
 do $$
@@ -94,7 +94,7 @@ do $$ begin raise notice 'baked-in armour written on: %', current_setting('grimo
 update public.class_features cf
    set mechanics = jsonb_set(cf.mechanics, '{passive}', (
      select jsonb_agg(
-              case when e.effect ->> 'kind' = 'ac_base' and (e.effect ->> 'base') ~ '^\d$'
+              case when e.effect ->> 'kind' = 'ac_base' and (e.effect ->> 'base') ~ '^\d$' and coalesce(e.effect -> 'add', '[]'::jsonb) = '[]'::jsonb
                    then jsonb_build_object('kind', 'ac_bonus', 'when', '{"armor":"none"}'::jsonb,
                           'add', jsonb_build_array(jsonb_build_object('kind', 'flat', 'value', (e.effect ->> 'base')::integer)))
                    else e.effect end
@@ -104,7 +104,7 @@ update public.class_features cf
    and jsonb_typeof(cf.mechanics -> 'passive') = 'array'
    and exists (
      select 1 from jsonb_array_elements(cf.mechanics -> 'passive') as e(effect)
-      where e.effect ->> 'kind' = 'ac_base' and (e.effect ->> 'base') ~ '^\d$');
+      where e.effect ->> 'kind' = 'ac_base' and (e.effect ->> 'base') ~ '^\d$' and coalesce(e.effect -> 'add', '[]'::jsonb) = '[]'::jsonb);
 
 -- ── 4. Fighting styles by key ───────────────────────────────────────────────────────────────────────────────────────
 create function pg_temp.style_keys(p_value jsonb) returns jsonb
@@ -211,6 +211,24 @@ begin
       continue;
     end if;
 
+    -- Or a class the character has levels in gives it (a Barbarian's Unarmored Defense, whatever edition the row is of).
+    if exists (
+      select 1
+        from public.character_classes cc
+        cross join lateral (values (public.class_feature_map(cc)), (public.subclass_feature_map(cc))) as maps(features)
+        cross join lateral jsonb_each(case when jsonb_typeof(maps.features) = 'object' then maps.features else '{}'::jsonb end) as lvl(level, ids)
+        cross join lateral jsonb_array_elements_text(case when jsonb_typeof(lvl.ids) = 'array' then lvl.ids else '[]'::jsonb end) as m(id)
+        join public.class_features cf on cf.id::text = m.id
+        cross join lateral jsonb_array_elements(coalesce(cf.mechanics -> 'passive', '[]'::jsonb)) as e(effect)
+       where cc.party_member_id = v_pm.id
+         and lvl.level ~ '^\d+$' and lvl.level::integer <= cc.levels
+         and e.effect ->> 'kind' = 'ac_base'
+         and e.effect -> 'base' = v_effect -> 'base'
+         and e.effect -> 'add' = v_effect -> 'add') then
+      v_covered := v_covered + 1;
+      continue;
+    end if;
+
     -- Owned by the table's DM, whose content the whole table reads; by the character's owner where it has no table.
     insert into public.class_features (user_id, campaign_id, name, description, kind, ruleset, mechanics)
     values (
@@ -226,7 +244,7 @@ begin
      where id = v_pm.id;
     v_made := v_made + 1;
   end loop;
-  raise notice 'ac_formula: % became a feature, % already given by the species', v_made, v_covered;
+  raise notice 'ac_formula: % became a feature, % already given by the species or a class', v_made, v_covered;
 end;
 $$;
 

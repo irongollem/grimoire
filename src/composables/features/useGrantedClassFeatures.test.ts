@@ -1,6 +1,6 @@
 import { defineComponent, h } from "vue";
-import { mount, flushPromises } from "@vue/test-utils";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { enableAutoUnmount, mount, flushPromises } from "@vue/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import { createPinia, setActivePinia } from "pinia";
 import { JACK_OF_ALL_TRADES_EFFECT } from "@/rules/features/catalogue/passives";
@@ -15,6 +15,9 @@ import { useCampaignGrants, useMemberGrants } from "@/composables/features/useGr
 import { useCampaignStore } from "@/stores/campaign";
 import { engineFeaturesOf } from "@/rules/features/classEngine";
 
+// `useCampaignGrants` is shared while anyone holds it: each test lets go, so the next asks anew.
+enableAutoUnmount(afterEach);
+
 function run<T>(setup: () => T): T {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   let out!: T;
@@ -25,9 +28,10 @@ function run<T>(setup: () => T): T {
   return out;
 }
 
-const DEFINITION_TABLES = ["system_classes", "custom_classes", "custom_subclasses"];
+const DEFINITION_TABLES = ["system_classes", "custom_classes", "custom_subclasses", "species", "library_species", "backgrounds", "library_backgrounds"];
+const NO_ORIGIN = { species: null, background: null };
 
-const member = { id: "m1", campaign_id: "c1", class_choices: {}, level_choices: {} };
+const member = { id: "m1", campaign_id: "c1", class_choices: {}, level_choices: {}, origin_grants: NO_ORIGIN };
 const bardRow = {
   id: "r1",
   party_member_id: "m1",
@@ -84,38 +88,47 @@ describe("class grants come from the class rows alone", () => {
   });
 });
 
-describe("a character's background grants its feature row to the engine (#911 wave 3b)", () => {
-  const feature = (id: string, kind: string, passive: unknown[]) => ({ id, name: id, kind, user_id: null, ruleset: "2014", mechanics: { passive } });
-  const classless = (background_id: string | null) => ({ id: "m2", class_choices: {}, level_choices: {}, species_id: null, subrace: null, background_id }) as never;
+describe("a character's species, subrace and background grant their feature rows to the engine (#911 waves 3a, 3b)", () => {
+  const feature = (id: string, kind: string) => ({ id, name: id, kind, user_id: null, ruleset: "2014", mechanics: { passive: [{ kind: "sense", sense: "darkvision", feet: 30 }] } });
+  const classless = (origin_grants: unknown) => ({ id: "m2", class_choices: {}, level_choices: {}, origin_grants }) as never;
 
   beforeEach(() => {
+    fake.reset();
     fake.seed("character_classes", []);
-    fake.seed("library_species", []);
-    fake.seed("species", []);
-    fake.seed("library_backgrounds", [
-      { id: "srd_hermit", name: "Hermit", features: { "1": ["bf-eyes"] }, origin_feat: null },
-      { id: "srd_plain", name: "Plain", features: {}, origin_feat: null },
-    ]);
-    fake.seed("backgrounds", []);
-    fake.seed("class_features", [feature("bf-eyes", "background_feature", [{ kind: "sense", sense: "darkvision", feet: 30 }])]);
+    fake.seed("class_features", [feature("bf-eyes", "background_feature"), feature("sp-heft", "species_trait"), feature("sr-eyes", "species_trait")]);
   });
 
-  // Bug caught: the background resolved by id but its feature row never read, so a passive effect on it reached nothing.
-  it("grants the feature the background lists, with the passive effect it carries, to a character with no class", async () => {
-    const grants = run(() => useMemberGrants(classless("srd_hermit")));
+  // Bug caught: the row's origin read but its feature rows never asked for, so a passive effect on a trait reached nothing.
+  it("grants what the row says each gives, to a character with no class, and reads no species or background", async () => {
+    const grants = run(() => useMemberGrants(classless({
+      species: { name: "Elf", features: { "1": ["sp-heft"] }, subrace: { name: "Deep", features: { "1": ["sr-eyes"] } } },
+      background: { name: "Hermit", features: { "1": ["bf-eyes"] } },
+    })));
     await grants.settled();
     await flushPromises();
     const granted = grants.granted.value!;
-    expect(granted.map((g) => [g.feature.id, g.grant.kind])).toEqual([["bf-eyes", "background"]]);
+    expect(granted.map((g) => [g.feature.id, g.grant.kind])).toEqual([["sp-heft", "species"], ["sr-eyes", "subrace"], ["bf-eyes", "background"]]);
     expect(engineFeaturesOf(granted)[0]!.mechanics.passive).toEqual([{ kind: "sense", sense: "darkvision", feet: 30 }]);
+    expect(fake.calls.filter((c) => DEFINITION_TABLES.includes(c.target))).toEqual([]);
   });
 
-  it("grants nothing for a background that lists no feature, or a character with none", async () => {
-    const plain = run(() => useMemberGrants(classless("srd_plain")));
+  it("grants nothing for a background that lists no feature, or a character with none of them", async () => {
+    const plain = run(() => useMemberGrants(classless({ species: null, background: { name: "Plain", features: {} } })));
     await plain.settled();
     expect(plain.granted.value).toEqual([]);
-    const bare = run(() => useMemberGrants(classless(null)));
+    const bare = run(() => useMemberGrants(classless(NO_ORIGIN)));
     await bare.settled();
     expect(bare.granted.value).toEqual([]);
+  });
+
+  // Bug: a campaign-wide read that kept asking for each member's species (the performance budget caught it).
+  it("grants every member's origin in the campaign read, with no species read", async () => {
+    fake.seed("party_members", [{ ...member, origin_grants: { species: { name: "Elf", features: { "1": ["sp-heft"] }, subrace: null }, background: null } }]);
+    const grants = run(() => useCampaignGrants());
+    await grants.settled();
+    await flushPromises();
+    const row = fake.rows("party_members")[0] as never;
+    expect(grants.grantedFor(row).map((g) => g.feature.id)).toContain("sp-heft");
+    expect(fake.calls.filter((c) => DEFINITION_TABLES.includes(c.target))).toEqual([]);
   });
 });

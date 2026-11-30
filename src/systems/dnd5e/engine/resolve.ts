@@ -105,11 +105,12 @@ export function resolveD20(subject: EngineSubject, ctx: EngineContext & { test: 
   const candidates = [...own(subject, ctx), ...against].filter(isD20);
   const accepted = (ctx.accepted === undefined ? [] : ctx.accepted).filter(isD20);
   const taken = new Set(accepted.map(sourceKey));
-  const applies = [
+  // One source's effect counts once however many ways it arrived (own, situation, accepted twice); two different effects of one source both count.
+  const applies = dedupeBySource([
     ...candidates.filter((s) => matchesD20(s.effect.test, test)),
     ...(ctx.situation === undefined ? [] : ctx.situation).filter((s) => isD20(s) && matchesD20(s.effect.test, test)),
     ...accepted,
-  ];
+  ]);
   // An effect that waits on worn gear nobody has stated is offered whenever it would otherwise cover the roll (wildcard match).
   const waiting = awaitingWorn(subject, ctx).filter(isD20).filter((s) => matchesD20(s.effect.test, test, "wildcard"));
   const offers = dedupeBySource([...candidates.filter((s) => !matchesD20(s.effect.test, test) && matchesD20(s.effect.test, test, "wildcard")), ...waiting].filter((s) => !taken.has(sourceKey(s))));

@@ -46,6 +46,7 @@ import { revealToCharacter, sharePlace } from "./revealIo.ts";
 import { revealRoom, seatParty, setPartyPlace } from "./partyMoveIo.ts";
 import { makeHandsStore } from "./handsIo.ts";
 import { abandonFight, finishFight, layFightLoot, loadFights, setFight, setPursuit, startFight, statlessFighters } from "./fightIo.ts";
+import { loadPlayerSheets } from "../_shared/fightPlayerSheets.ts";
 import type { Prologue } from "../_shared/agent/prologue.ts";
 import { loadAgentCalibration, loadModelPrice, resolveAgentProvider } from "../_shared/agent/providerIo.ts";
 import { applyQuestMove, loadQuests } from "./questIo.ts";
@@ -371,6 +372,7 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
     },
 
     loadCharacter: (campaignId, characterId) => loadPartyMember(admin, campaignId, characterId),
+    loadPlayerSheets: (campaignId, memberIds) => loadPlayerSheets(admin, campaignId, memberIds),
 
     async loadCompanions(campaignId, playedId) {
       const { data, error } = await admin.from("party_members").select("id, ai_speaks").eq("campaign_id", campaignId).order("sort_order", { ascending: true }).limit(COMPANIONS_MAX + 1);

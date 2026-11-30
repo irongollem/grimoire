@@ -190,6 +190,8 @@ export function useUpdateCustomClass() {
     onSuccess: (_data, { id }) => {
       queryClient.invalidateQueries({ queryKey: [QUERY_KEY] });
       queryClient.invalidateQueries({ queryKey: [QUERY_KEY, id] });
+      // A class row carries what its definition grants (`class_feature_map`, `subclass_feature_map`).
+      queryClient.invalidateQueries({ queryKey: ["character_classes"] });
     },
   });
 }

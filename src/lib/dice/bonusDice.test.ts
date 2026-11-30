@@ -42,6 +42,14 @@ describe("parseBonusDice", () => {
   });
 });
 
+describe("parseBonusDice prose", () => {
+  // Bug caught: stripping label words from prose left a stray number behind, so "advantage on 20 rolls" became a flat +20
+  // and "1d4 or 20" fused into "1d420".
+  it.each(["d20 advantage", "advantage on 20 rolls", "1d4 or 20", "+2 to hit on 5", "advantage 20", "1d4 20"])("leaves %s unreadable", (term) => {
+    expect(parseBonusDice([term])).toEqual({ dice: [], flat: 0, unreadable: [term] });
+  });
+});
+
 describe("scoreBonusDice", () => {
   it("subtracts a negative die and keeps its sign in the breakdown", () => {
     const { sum, breakdown } = scoreBonusDice(parseBonusDice(["1d4", "-1d4"]).dice, [2, 3]);

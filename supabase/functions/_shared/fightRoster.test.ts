@@ -7,7 +7,8 @@ import type { Item } from "@/types/item.types";
 import type { Monster } from "@/types/monster.types";
 import type { NpcListRow } from "@/types/npc.types";
 import type { PartyMember } from "@/types/party.types";
-import type { WildshapeState } from "@/types/encounter.types";
+import type { RunCombatant, WildshapeState } from "@/types/encounter.types";
+import { attackedArmorClass } from "@/rules/fight/targeting";
 import { emptyDefenses } from "@/types/statBlock.types";
 import { assembleRoster, loadRoster, type RosterEncounter, type RosterRows } from "./fightRoster";
 
@@ -15,7 +16,7 @@ const member = (id: string, over: Partial<PartyMember> = {}): PartyMember =>
   ({
     id, campaign_id: "c1", name: id, ruleset: "2014", current_hp: 10, max_hp: 10, temp_hp: 0, conditions: [], curses: [],
     death_save_successes: 0, death_save_failures: 0, str: 10, dex: 14, con: 12, int: 10, wis: 10, cha: 10, portrait_url: null, portrait_focal_point: null,
-    wildshape_state: null, species_id: null, subrace: null, initiative_bonus: 0, proficiency_bonus: 2, level: 5, class_choices: {}, level_choices: {}, sort_order: 0,
+    wildshape_state: null, species_id: null, subrace: null, initiative_bonus: 0, proficiency_bonus: 2, level: 5, unspent_levels: 0, class_choices: {}, level_choices: {}, sort_order: 0,
     ai_speaks: false, ...over,
   }) as unknown as PartyMember;
 
@@ -347,5 +348,18 @@ describe("loadRoster: every read stays in this campaign", () => {
   it("throws a failed read", async () => {
     fake.failNext("party_members", { message: "down" });
     await expect(load(null, goblinEncounter())).rejects.toThrow(/party_members/);
+  });
+});
+
+describe("assembleRoster: boons are not baked into the armour class", () => {
+  const boon = { name: "Shield of Faith", grants: { ac: 2 } };
+  // Bug caught: the roster baked Shield of Faith's +2 into `ac` and `attackedArmorClass` added the boon again from the live conditions,
+  // so the shielded hero was attacked at +4, and kept +2 after the spell ended.
+  it("leaves a Shield of Faith out of the baked armour class, which an attack adds once from the live conditions", () => {
+    const r = assembleRoster(rows({ encounter: encounter({ party_member_ids: ["nessa"] }), party: [member("nessa", { conditions: [boon] as PartyMember["conditions"] })] }), null);
+    const c = r.combatants[0]!;
+    expect(c.ac).toBe("12");
+    expect(attackedArmorClass({ ...c, conditions: [boon] as RunCombatant["conditions"] })).toBe(14);
+    expect(attackedArmorClass({ ...c, conditions: [] })).toBe(12);
   });
 });
