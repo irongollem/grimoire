@@ -9,6 +9,10 @@ export type { NpcMemoryKind, SecretEntityType } from "@edge-shared/npcMemories";
  * A row of `npc_memories` (#1019): one thing an NPC and the party have told each other. `party_member_ids` are the
  * party members the memory is about; `audience` is who may read it in the player portal (#1292); the secret columns
  * name the [secret] block the memory discloses (#1053): all three set, or all null.
+ *
+ * What the columns mean beyond their type:
+ * - `audience`: Who may read it in the player portal: nobody, the party, or the named members (#1292).
+ * - `secret_entity_type`: The [secret] block this line discloses (#1053): all three set, or all null.
  */
 export type NpcMemory = Omit<Tables<"npc_memories">, "kind" | "ai_provenance" | "secret_entity_type"> & {
   kind: NpcMemoryKind;

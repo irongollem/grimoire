@@ -7,6 +7,9 @@ import type { Tables } from "./database.generated.ts";
  * A `world_links` row (#1084): one typed link between two things in a campaign. `note` is the DM's own, never shown
  * to a player; `told` is what someone who knows of the link reads. `from_id` and `to_id` are generated columns:
  * whichever `from_*_id` / `to_*_id` is set, so they are never null on a stored link.
+ *
+ * What the columns mean beyond their type:
+ * - `audience`: Who the link is shown to.
  */
 export type WorldLink = Omit<
   Tables<"world_links">,

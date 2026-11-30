@@ -692,10 +692,6 @@ export interface NamedRecord {
   name: string;
 }
 
-export interface HabitatSpeciesCandidate extends NamedRecord {
-  livesAs: string | null;
-}
-
 export interface SpeciesLinkSuggestion {
   kind: SuggestedLinkKind;
   /** An existing species of the field guide, or null (only for shelters and carries, or when `toName` is set). */

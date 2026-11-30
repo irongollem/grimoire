@@ -162,6 +162,10 @@ export type DarknessLevel = "daylight" | "dim" | "dark";
  * - `notes`: Tiptap JSON.
  * - `rev`: bumped by a DB trigger whenever `layers` or `metadata` change
  *   (#868). `locations.map_published_rev` records which rev a site last got.
+ *
+ * What the columns mean beyond their type:
+ * - `campaign_id`: NULL = available in every campaign; set = only visible when that campaign is active. The DM picks,
+ *   per map (#789) — existing rows stay null.
  */
 export type DungeonMap = Omit<Tables<"dungeon_maps">, "layers" | "metadata" | "darkness"> & {
   layers: DungeonMapLayers;

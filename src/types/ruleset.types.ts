@@ -41,6 +41,10 @@ export const RULESET_OPTIONS: ReadonlyArray<{
  */
 export type RulesetReviewFlagType = "class" | "subclass" | "spell" | "background";
 
+/**
+ * What the columns mean beyond their type:
+ * - `character_spell_id`: Set for flag_type 'spell'; null otherwise.
+ */
 export type RulesetReview = Omit<Tables<"ruleset_reviews">, "flag_type"> & {
   /** `character_class_id` is set for flag_type 'class'/'subclass'; `character_spell_id` for 'spell'. */
   flag_type: RulesetReviewFlagType;

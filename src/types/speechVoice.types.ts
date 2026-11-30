@@ -17,6 +17,13 @@ export type VoiceOrigin = "stock" | "designed" | "library" | "imported";
  */
 export type VoiceBinding = "narrator-man-elevenlabs" | "narrator-man-inworld" | "narrator-woman-inworld" | "narrator-woman-elevenlabs" | "familiar";
 
+/**
+ * What the columns mean beyond their type:
+ * - `description`: Who this voice fits, in words: what casting matches a character's record against.
+ * - `service`: Null together with `voice_id` while the slot is only planned.
+ * - `library_voice_id`: For a Voice Library voice: its id in the library, which the account's copy need not share.
+ * - `binding`: Null for a character's voice.
+ */
 export type SpeechVoice = Omit<
   Tables<"speech_voices">,
   "sex" | "age" | "kind" | "origin" | "service" | "binding"
@@ -29,6 +36,7 @@ export type SpeechVoice = Omit<
   binding: VoiceBinding | null;
 };
 
+/** The fields of a slot the admin writes. */
 export type SpeechVoiceFields = Pick<SpeechVoice, "name" | "description" | "design_prompt" | "preview_text" | "sex" | "age" | "kind">;
 
 export const VOICE_SEX_OPTIONS: ReadonlyArray<{ value: VoiceSex; label: string }> = [

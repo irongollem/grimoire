@@ -19,6 +19,13 @@ export type ItemQuality = "ruined" | "poor" | "standard" | "fine" | "masterwork"
  * `is_equipped` is legacy, derived from location='equipped'; `current_charges` null = full (use Item.charges as max);
  * `is_identified` false = players see only mundane_description; `quality` ("ruined" rows can never be spent) replaced
  * the ruined flag (#1102); `curse_revealed` is DM-toggled.
+ *
+ * What the columns mean beyond their type:
+ * - `item_id`: the owner's own items row (uuid)
+ * - `library_item_id`: shared library content (text id) — #815.
+ * - `carried_by`: party_member id; null = party stash.
+ * - `current_charges`: remaining charges; null = full (use Item.charges as max)
+ * - `curse_revealed`: DM-toggled: players only see curse_description when true.
  */
 export type PartyInventoryItem = Omit<Tables<"party_inventory">, "location" | "quality"> & {
   location: InventoryLocation;

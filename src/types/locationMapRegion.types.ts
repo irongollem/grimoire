@@ -120,6 +120,10 @@ export type LocationMapRegion = Omit<
   vertices: GridPoint[] | null;
 };
 
+/**
+ * What the columns mean beyond their type:
+ * - `region_role`: Omit for a space. A zone must also carry `zone_kind`.
+ */
 export type LocationMapRegionInsert = Omit<
   TablesInsert<"location_map_regions">,
   "id" | "user_id" | "created_at" | "updated_at" | "cells" | "region_role" | "zone_kind" | "zone_payload" | "derived_from" | "vertices"

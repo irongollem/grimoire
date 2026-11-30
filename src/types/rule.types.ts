@@ -105,6 +105,10 @@ export type RuleUpdate = Partial<RuleInsert>;
 
 // ── Per-character tracker state ───────────────────────────────────────────────
 
+/**
+ * What the columns mean beyond their type:
+ * - `rule_key`: set for built-in rules.
+ */
 export type TrackerState = Tables<"party_member_tracker_state">;
 
 // ── Built-in optional rule toggle (campaign_rules table) ──────────────────────

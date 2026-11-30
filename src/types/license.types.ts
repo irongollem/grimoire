@@ -16,6 +16,14 @@ import type { Database } from "./database.generated.ts";
 // A table-returning function's generated type marks every column non-null, which it cannot know; the four nullable
 // columns are restated here as nullable and everything else is the function's own.
 type ContentLicenseRow = Database["public"]["Functions"]["get_content_licenses"]["Returns"][number];
+/**
+ * What the columns mean beyond their type:
+ * - `open5e_key`: the Open5e v2 document key; equals `key` for Open5e books, null for our own.
+ * - `title`: e.g. "Tome of Beasts 3"
+ * - `publisher`: e.g. "Kobold Press"
+ * - `license_keys`: e.g. ["ogl-10a"] or ["cc-by-40", "ogl-10a"]; [] means no third-party license.
+ * - `product_url`: publisher's own page for the product.
+ */
 export type ContentLicenseSource = Omit<
   ContentLicenseRow,
   "open5e_key" | "copyright_notice" | "product_url" | "gamesystem"
@@ -37,6 +45,12 @@ export type ContentLicenseSource = Omit<
 // `license` is e.g. "CC-BY 3.0" or "CC0"; `source` e.g. "OpenGameArt"; `requires_credit` is false for CC0, which is
 // not the same as no credit being available; `attributions` is null (never []) when the license requires no credit.
 type AudioLicenseRow = Database["public"]["Functions"]["get_audio_licenses"]["Returns"][number];
+/**
+ * What the columns mean beyond their type:
+ * - `license`: e.g. "CC-BY 3.0", "CC0"
+ * - `source`: e.g. "OpenGameArt", "Wikimedia Commons"
+ * - `requires_credit`: false for CC0 — no credit is required, which is not the same as none being available.
+ */
 export type AudioLicenseGroup = Omit<AudioLicenseRow, "license_url" | "attributions"> & {
   license_url: string | null;
   attributions: string[] | null;

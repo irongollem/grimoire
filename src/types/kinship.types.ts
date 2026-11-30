@@ -34,6 +34,9 @@ export type ParentRole = "father" | "mother";
 /**
  * A `kin_links` row. `kind` and `parent_role` are text columns under check constraints, so the unions narrow them
  * here once; the provenance is the jsonb column read into its documented shape.
+ *
+ * What the columns mean beyond their type:
+ * - `needs_sorting`: An old "Family" link nobody has sorted out yet (always kind `relative`).
  */
 export type KinLink = Omit<Tables<"kin_links">, "kind" | "parent_role" | "ai_provenance"> & {
   kind: KinKind;

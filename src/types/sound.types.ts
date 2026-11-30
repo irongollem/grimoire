@@ -53,6 +53,9 @@ export type LaunchMode = "trigger" | "toggle" | "gate" | "repeat";
  * takes; `name` overrides the sound's or playlist's own name on the pad; `volume` is 0 to 1; `vary` nudges pitch and
  * loudness a little on each press; `velocity` is louder the harder a controller pad is hit; `repeat_ms` is Repeat
  * mode's beat, 100 to 5000 ms.
+ *
+ * What the columns mean beyond their type:
+ * - `vary`: Nudge pitch and loudness a little on each press.
  */
 export type SoundboardPad = Omit<Tables<"soundboard_pads">, "launch_mode"> & { launch_mode: LaunchMode | null };
 
@@ -79,6 +82,13 @@ export type SoundboardPadUpdate = Partial<Pick<SoundboardPad,
  * with the row. `attribution` is only set when the licence requires it; `thumbnail_url` is optional cover art for
  * Media Session; `artist` defaults to "Dungeon Grimoire"; `gain_trim` is a loudness-normalisation multiplier applied
  * ahead of user volume, 1.0 = unmodified.
+ *
+ * What the columns mean beyond their type:
+ * - `file_url`: public URL (Supabase storage), external URL, or Spotify URL.
+ * - `attribution`: e.g. "Sound by FreesoundUser (CC-BY)" — only set when license requires it.
+ * - `attribution_url`: link back to the source page.
+ * - `thumbnail_url`: optional cover art — used by Media Session (CarPlay, lock screen, etc.)
+ * - `artist`: e.g. "Vindsvept" — shown in Media Session; defaults to "Dungeon Grimoire"
  */
 export type Sound = Omit<Tables<"sounds">, "category" | "source_type" | "demo_source"> & {
   category: SoundCategory;
@@ -126,6 +136,10 @@ export type PlaylistType = "music" | "ambient";
  * `library_scene_slug` is the curated starter scene it came from (`tavern`), null for every playlist a DM built
  * themselves; set means shipped content, which exempts it from the free tier's playlist cap. `players_can_listen`
  * lets every member of the campaign play a music playlist on `/songs` (`get_player_songs`).
+ *
+ * What the columns mean beyond their type:
+ * - `players_can_listen`: A music playlist every member of the campaign may play on `/songs`, the big-button songs
+ *   page for a player's phone (`get_player_songs`).
  */
 export type SoundboardPlaylist = Omit<Tables<"soundboard_playlists">, "playlist_type" | "demo_source"> & {
   playlist_type: PlaylistType;
@@ -153,6 +167,9 @@ export type SoundboardPlaylistUpdate = Partial<
  * `layer_volume` is this layer's level inside its scene, independent of the sound elsewhere; `is_generator` true
  * fires one-shots at random intervals, false loops continuously; the interval (seconds) and gain (per-firing level
  * multiplier) are each drawn uniformly from [min, max]; `pan_spread` 0 is always centred, 1 anywhere across the field.
+ *
+ * What the columns mean beyond their type:
+ * - `min_interval_s`: Seconds between firings; drawn uniformly from [min, max] each time.
  */
 export type PlaylistTrack = Tables<"soundboard_playlist_tracks">;
 
@@ -194,6 +211,9 @@ export type PlaylistTrackWithSound = PlaylistTrack & {
 /**
  * `is_live` is off by default and per session (most tables are in one room). `started_at` is the wall clock
  * corresponding to position zero of the current track; `paused_at` is where the track froze.
+ *
+ * What the columns mean beyond their type:
+ * - `paused_at`: Where the track froze, so a paused broadcast stops advancing.
  */
 export type SoundboardBroadcast = Tables<"soundboard_broadcast">;
 
@@ -222,6 +242,13 @@ export type SoundboardBroadcastState = Pick<
  * carrying the credit line on the row is what makes CC-BY compliance automatic
  * when a DM adds the sound, rather than something a future change could quietly
  * drop.
+ *
+ * What the columns mean beyond their type:
+ * - `slug`: Stable id from the curation manifest, e.g. `rain/rain-gutter-loop`.
+ * - `collection`: Curator's grouping — how the catalogue is browsed (`rain`, `tavern`).
+ * - `attribution`: Ready-to-display credit line; null when the licence requires none.
+ * - `tags`: Theme labels, so encounter and location triggers work without setup.
+ * - `is_loopable`: True only when the source says so — never inferred from length.
  */
 export type SoundLibraryEntry = Omit<Tables<"sound_library">, "category"> & {
   /** Which mixer bus it lands on when added. */

@@ -53,6 +53,8 @@ export type StatBlock = MonsterStatBlock;
  *   with `audience_members` empty.
  * - `player_visible_fields` is a subset of: portrait | name | status | race | occupation | relationship | location.
  * - `unmasked_at` is when the disguise fell (set by a DB trigger only); null while concealed or never disguised.
+ * - `portrait_url`: tall profile image.
+ * - `size`: The NPC's creature size: sets its token's footprint on the battle map (#1125).
  */
 export type Npc = Omit<
   Tables<"npcs">,
@@ -106,6 +108,10 @@ export type PlayerNpc = Omit<Npc, "name" | "size" | "relevance"> & {
   revealed_session_id?: string | null;
 };
 
+/**
+ * What the columns mean beyond their type:
+ * - `speech_voice_id`: A new character has no voice until the DM picks one or the table casts one (#1272).
+ */
 export type NpcInsert = Omit<
   TablesInsert<"npcs">,
   | "id" | "user_id" | "created_at" | "updated_at" | "unmasked_at" | "demo_source"

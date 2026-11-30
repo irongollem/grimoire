@@ -42,7 +42,11 @@ export const DOOR_STATE_FACTS = ["unlocked", "found"] as const;
 export type DoorStateFact = (typeof DOOR_STATE_FACTS)[number];
 
 /** One row of the append-only log. A location fact has `door_id: null`; a
- *  door fact names the door and logs against its site. */
+ *  door fact names the door and logs against its site. *
+ * What the columns mean beyond their type:
+ * - `value`: What this event asserts. `false` is how a prior `true` is taken back — never a row deletion.
+ * - `note`: "we only got as far as the nave", "the Drowned Bell party had it first".
+ */
 export type LocationStateEvent = Omit<Tables<"location_state_events">, "fact"> & {
   fact: LocationStateFact | DoorStateFact;
 };
@@ -68,6 +72,9 @@ export type LocationStateEventInsert =
  * One row of the `location_state` view — the newest assertion per
  * (location, fact). There is no update path for this shape: a new answer is
  * a new `LocationStateEventInsert`, never a patch to a row of this type.
+ *
+ * What the columns mean beyond their type:
+ * - `door_id`: Null for a location fact; the door for `unlocked` / `found`.
  */
 export type LocationState = {
   [K in "location_id" | "value" | "asserted_by" | "asserted_at"]: NonNullable<Tables<"location_state">[K]>;

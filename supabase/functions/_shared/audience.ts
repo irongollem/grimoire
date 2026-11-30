@@ -17,8 +17,6 @@ export interface AudienceValue {
   audience_members: string[];
 }
 
-export const NOBODY: AudienceValue = { audience: "nobody", audience_members: [] };
-
 /** Reads the pair off a row, whatever the driver returned; anything unreadable is nobody (fail closed). */
 export function audienceOf(row: { audience?: unknown; audience_members?: unknown } | null | undefined): AudienceValue {
   const members = Array.isArray(row?.audience_members) ? row.audience_members.filter((v): v is string => typeof v === "string") : [];

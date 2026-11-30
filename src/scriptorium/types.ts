@@ -84,16 +84,18 @@ export type PageFurnitureItem = {
 };
 
 /**
- * A `scriptorium_documents` row. Client never sets `demo_source`: that column exists only for the demo copy's quota
- * exemption and is not part of this type. `page_furniture` is the page-furniture decorations (Phase D, jsonb,
+ * A `scriptorium_documents` row. Client never sets `demo_source`: that column exists only for the demo copy's
+ * quota exemption and is not part of this type. `page_furniture` is the page-furniture decorations (Phase D, jsonb,
  * defaults to []); `page_dressing` the hand-painted marks every page carries (#1181), null is none, read through
  * `parseDressing`. `ai_provenance` is set when the Scriptorium AI drafted the body (epic #910); `markEdited` on a
- * body save. `audience` is who holds this document as a handout (#970, #1292): nobody unless the document belongs
- * to a campaign, written only through `share_handout`, which also applies what the handout's linked entries reveal;
- * `audience_members` names the characters when it is `members`, empty otherwise. `campaign_id` null is
- * account-wide (#915). `page_furniture` stays optional until the column and the editor wiring land. `footer_title` picks the running title of the right-hand pages (`footer_text` is the
- * "custom" one); `drawn_for` is who an authored book is drawn for, not who holds it; `drawn_from` is `canon` for a
- * book drawn from the campaign's canon, null for one the DM made (#1279); a null `paper_tone` is the look's own.
+ * body save. `audience` is who holds this document as a handout (#970, #1292): nobody unless the document belongs to
+ * a campaign, written only through `share_handout`, which also applies what the handout's linked entries reveal;
+ * `audience_members` names the characters when it is `members`, empty otherwise. `campaign_id` null is account-wide
+ * (#915). `page_furniture` (Phase D page-furniture decorations, jsonb, defaults to []) stays optional until the
+ * column and the editor wiring land. `footer_title` picks the running title of the right-hand pages (`footer_text`
+ * is the "custom" one); `drawn_for` is who an authored book is drawn for, not who holds it; `drawn_from` is `canon`
+ * for a book drawn from the campaign's canon, null for one the DM made (#1279); `paper_tone` is the paper the pages
+ * are printed on, for books and handouts, and null is the look's own.
  */
 export type ScriptoriumDocument = Omit<
   Tables<"scriptorium_documents">,

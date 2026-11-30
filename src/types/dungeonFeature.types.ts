@@ -105,6 +105,16 @@ type DungeonFeatureShapeKey = keyof DungeonFeatureShapes;
  *   feature that is not a breakable object.
  * - `contents_description`: what is inside, or what happens when opened.
  * - `ai_provenance` (#910): flipped to edited by the editor on a content change.
+ *
+ * What the columns mean beyond their type:
+ * - `campaign_id`: NULL = available in every campaign; set = only visible when that campaign is active. The DM picks,
+ *   per feature (#800) — existing rows stay null.
+ * - `perception_dc`: Passive Perception / active Perception DC to notice the feature.
+ * - `investigation_dc`: Investigation DC to understand the mechanism or find hidden compartments.
+ * - `arcana_dc`: Arcana DC — for magically concealed features.
+ * - `break_dc`: Strength check DC to force it open or break it.
+ * - `lock_dc`: DC to pick its lock with thieves' tools.
+ * - `contents_description`: What's inside / what happens when opened.
  */
 export type DungeonFeature = Omit<
   Tables<"dungeon_features">,

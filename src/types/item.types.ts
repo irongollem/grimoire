@@ -265,6 +265,29 @@ type ItemLoose =
 
 type ItemRow = Tables<"items">;
 
+/**
+ * What the columns mean beyond their type:
+ * - `subtype`: e.g. "longsword", "chain mail", "saddle"
+ * - `attunement_requirements`: e.g. "by a spellcaster"
+ * - `armor_class`: e.g. "13 + DEX modifier (max 2)"
+ * - `charges`: max charges (staff/wand/rod) or quantity (ammunition)
+ * - `recharge`: e.g. "Regains 1d6+4 charges daily at dawn"
+ * - `spell_ids`: UUIDs referencing spells in the spells table.
+ * - `weapon_range`: e.g. "80/320 ft." for ranged weapons.
+ * - `versatile_damage`: e.g. "1d10" two-handed damage for versatile weapons.
+ * - `source`: open5e document slug, used for filtering.
+ * - `source_title`: human-readable document title, e.g. "Vault of Magic"
+ * - `source_url`: link to the product page.
+ * - `mundane_description`: shown to players before identification.
+ * - `mundane_image_url`: artwork shown before identification.
+ * - `campaign_id`: NULL = general (visible in all campaigns); set = only visible when that campaign is active.
+ * - `dm_notes`: DM-only rich-text notes never shown to players.
+ * - `content`: In-world written content (Tiptap JSON string) — what the object itself says. NULL = not a document
+ *   item. Distinct from description (meta, about the item).
+ * - `content_player_writable`: When true, campaign members may append item_entries to this item.
+ * - `content_updated_at`: Bumped by trigger when content changes; player unread dots key on this rather than
+ *   updated_at so unrelated item edits do not re-flag.
+ */
 export type Item = Omit<ItemRow, ItemNarrowed | ItemLoose> &
   Partial<Pick<ItemRow, Exclude<ItemLoose, ItemNarrowed>>> &
   VersionedContentMetadata & {

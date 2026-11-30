@@ -127,7 +127,13 @@ export type CustomAttack = {
   damage_type: string | null;
 };
 
-/** A character's secret Perception d20 waiting to be used (optional rule `awareness_rolls`). DM only. */
+/**
+ * A character's secret Perception d20 waiting to be used (optional rule `awareness_rolls`). DM only.
+ *
+ * What the columns mean beyond their type:
+ * - `d20`: The die waiting to be used; the bonus is added from the character as it stands.
+ * - `d20_second`: The second die, read only when the check has disadvantage at the moment it is used.
+ */
 export type AwarenessRoll = Tables<"awareness_rolls">;
 
 /** Columns whose jsonb (or text) shape this file narrows; everything else is read straight from the generated row. */
@@ -182,6 +188,30 @@ type PartyMemberLoose =
 
 type PartyMemberRow = Tables<"party_members">;
 
+/**
+ * What the columns mean beyond their type:
+ * - `assumed_from_id`: The DM-offered character this one was copied from by "Play this character"; null otherwise.
+ * - `unspent_levels`: Levels the character holds and has not given to a class (a classless character's, a removed
+ *   class's).
+ * - `doll_requested_at`: When the player asked the DM to draw their doll (#975); null = no open ask.
+ * - `ac_formula`: An extra AC calculation the character has; see the grammar below.
+ * - `senses`: Senses beyond the species' own ("darkvision 60 ft., blindsight 10 ft."); the battle map reads the
+ *   ranges.
+ * - `curses`: curse names, e.g. ["Mummy Rot", "Bestow Curse"]
+ * - `portrait_url`: tall profile image.
+ * - `ai_speaks`: The player's own word that the AI may speak for this character when someone else plays them (#1021
+ *   row 26).
+ * - `ai_stands_in`: The Dungeon Master's word that the AI plays this character in chat while its player is away, at
+ *   the DM's cost (#1021 row 26). Only the DM may change it.
+ * - `born_year`: Birth date on the campaign's calendar (#1086); the year alone gives an age.
+ * - `player_description`: Player-authored description visible to the whole party.
+ * - `experience_points`: Experience points (optional — campaigns using milestone levelling leave it 0)
+ * - `weapon_masteries`: 2024-only: item ids (matching `Item.id`) of weapons this character has mastery with.
+ *   Empty/unused under 2014.
+ * - `days_without_food`: Days in a row without food on the road; written only where the campaign counts food (rule
+ *   `rations`, #1222).
+ * - `carry_capacity_override`: expression: "*2", "+30", "-10", or bare number for absolute.
+ */
 export type PartyMember = Omit<PartyMemberRow, PartyMemberNarrowed | PartyMemberLoose> &
   Partial<Pick<PartyMemberRow, PartyMemberLoose>> & {
     /** This character's own edition; changes only through `convert_party_member_ruleset`. */
@@ -235,7 +265,12 @@ export type PartyMemberInsert = Omit<PartyMember, "id" | "user_id" | "owner_user
   level_choices?: LevelChoices;
   ruleset: RulesetKey;
 };
-/** `ruleset` is not client-writable: it changes only through `convert_party_member_ruleset`. */
+/**
+ * `ruleset` is not client-writable: it changes only through `convert_party_member_ruleset`.
+ *
+ * What the columns mean beyond their type:
+ * - `ac`: The retired stored AC can only be cleared (the one-time notice's "Got it"), never set.
+ */
 export type PartyMemberUpdate = Partial<Omit<PartyMemberInsert, "ruleset">>;
 
 // ── AC formula ───────────────────────────────────────────────────────────────

@@ -59,6 +59,9 @@ export type CombatantDef = {
  * - `audio_theme`: theme label requested from the soundboard when this
  *   encounter goes live, matched against music playlists tagged with it. Null
  *   leaves audio alone.
+ *
+ * What the columns mean beyond their type:
+ * - `party_member_factions`: memberId/companionId → factionId.
  */
 export type Encounter = Omit<
   Tables<"encounters">,

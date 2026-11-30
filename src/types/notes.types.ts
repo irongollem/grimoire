@@ -8,6 +8,13 @@ import type { Tables, TablesInsert } from "./database.generated.ts";
  * until the user reorders. The `reading_*` columns are the note read aloud (#1021 row 19): set by the server alone
  * once the Dungeon Master has had it spoken, a hash naming which text was spoken, so a note changed after
  * `reading_at` has a reading of an earlier version.
+ *
+ * What the columns mean beyond their type:
+ * - `session_id`: The session this note records (`campaign_sessions.id`). Null for any other note.
+ * - `audience`: Who reads the note: nobody, the party, or the characters in `audience_members` (#1292).
+ * - `audience_members`: The named characters, non-empty exactly when `audience` is `members`. A player's read of the
+ *   row carries none.
+ * - `session_real_date`: real-world date "YYYY-MM-DD"
  */
 export type Note = Omit<Tables<"notes">, "ai_provenance" | "reading_voice"> & {
   ai_provenance: AiProvenance | null;

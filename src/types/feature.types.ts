@@ -30,6 +30,9 @@ type ClassFeatureRow = Tables<"class_features">;
 /**
  * A class feature, subclass feature or feat. `user_id` is null on an official row (#976): everyone reads it, only the
  * admin writes it. `description` is a Tiptap JSON string.
+ *
+ * What the columns mean beyond their type:
+ * - `repeatable`: Feats only: may be taken more than once.
  */
 export type ClassFeature = Omit<
   ClassFeatureRow,

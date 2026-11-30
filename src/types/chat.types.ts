@@ -246,6 +246,9 @@ export type MessageMetadata =
  * A `campaign_messages` row. `recipient_user_id` is null for the group, non-null for a private whisper.
  * `server_rolled` is true for a roll the server made (#1204): only a service-role insert can set it, so it tells a
  * roll Grimoire threw from one a member typed or rolled on a device.
+ *
+ * What the columns mean beyond their type:
+ * - `recipient_user_id`: null = group, non-null = private whisper.
  */
 export type CampaignMessage = Omit<Tables<"campaign_messages">, "type" | "metadata" | "created_at"> & {
   /** The column is nullable but defaults to `now()` and nothing writes null, so a message always has its time. */

@@ -64,6 +64,14 @@ export type CanonClosedAs = (typeof CANON_CLOSED_AS)[number];
  * - `arc_id` is the arc (`canon_arcs`) it belongs to; never set on a premise entry.
  * - `habitat_id` (`campaign_habitats`, the Ecology part) and `species_id` (`campaign_species`, the field guide) are
  *   set only when `part` is `truth`.
+ * - `if_succeeds`: What happens if nobody stops a force (#1258). Set only when `part` is `force`.
+ * - `wants`: What a force wants, in one line. Set only when `part` is `force`.
+ * - `clock_size`: How many ticks fill a force's clock (2 to 12); null is no clock. Set only when `part` is `force`.
+ * - `arc_id`: The arc this entry belongs to (`canon_arcs`); never set on a premise entry.
+ * - `habitat_id`: The habitat this truth belongs to (`campaign_habitats`, the Ecology part); set only when `part` is
+ *   `truth`.
+ * - `species_id`: The species this truth belongs to (`campaign_species`, the field guide); set only when `part` is
+ *   `truth`.
  */
 export type CanonEntry = Omit<
   Tables<"canon_entries">,

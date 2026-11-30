@@ -7,6 +7,9 @@ export type SessionStatus = 'proposed' | 'confirmed' | 'cancelled';
  * `session_id` is the logged session this scheduled evening became (`campaign_sessions.id`); null until it was
  * started. `replaces_date` is the regular evening (from the campaign's cadence) this row stands in for: moved to
  * `proposed_date`, or cancelled; null for an evening added outside the cadence. See `session_cadences` (#1213).
+ *
+ * What the columns mean beyond their type:
+ * - `proposed_date`: ISO date string YYYY-MM-DD.
  */
 export type SessionProposal = Omit<Tables<"session_proposals">, "status"> & { status: SessionStatus };
 

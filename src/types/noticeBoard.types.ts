@@ -49,6 +49,10 @@ export type NoticeBoardUpdate = Partial<Pick<NoticeBoard, "name" | "surface" | "
  * A `notice_board_pins` row. `x` and `y` are a fraction (0..1) of the board's width and height; `headline` is a
  * poster's subject, a letter's addressee or a note's first line; `reward` is a poster's bounty; `image_url` a pinned
  * picture or a wanted poster's portrait (copied from the NPC or monster when picked).
+ *
+ * What the columns mean beyond their type:
+ * - `body`: The hand-written text.
+ * - `x`: Position as a fraction (0..1) of the board's width and height.
  */
 export type NoticeBoardPin = Omit<Tables<"notice_board_pins">, "style" | "seal" | "size" | "status"> & {
   style: NoticePinStyle;

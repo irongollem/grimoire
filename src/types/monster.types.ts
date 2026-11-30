@@ -123,6 +123,12 @@ export type MonsterBrowseRow = {
  * - `is_shared`: true for read-only shared `library_monsters` rows, whatever
  *   the publisher.
  * - `open5e_import`: true when the row was upserted by Open5e sync.
+ *
+ * What the columns mean beyond their type:
+ * - `lair_location_id`: user monsters only — SRD rows are shared content with no location FK.
+ * - `source_title`: Open5e document full title.
+ * - `source_url`: Open5e document URL.
+ * - `image_url`: portrait / profile image (tall)
  */
 export type Monster = Omit<
   Tables<"monsters">,
@@ -156,6 +162,25 @@ export type Monster = Omit<
     is_shared?: boolean;
   };
 
+/**
+ * What a *player* receives, which is not a `Monster` (#842).
+ *
+ * `get_player_visible_monsters` returns `stat_block` as **null** whenever the
+ * DM has not revealed a creature's stats: the gate is `reveal_stats`, and
+ * withholding is the whole point of that column. `monsters.stat_block` is NOT
+ * NULL, so `Monster` is accurate for a row and wrong for a projection.
+ *
+ * That mismatch is not academic: three users hit `null is not an object
+ * (evaluating 'monster.stat_block.challenge_rating')` in production, and
+ * nothing could fail to compile because the type promised a stat block was
+ * always there.
+ *
+ * So player surfaces take this type instead, and the compiler tells their
+ * authors what a DM-surface author never has to think about. The alternative,
+ * optional-chaining `stat_block` at all ~30 call sites, would silence the
+ * distinction rather than express it, and leave the next player surface to
+ * rediscover it the same way.
+ */
 export type PlayerVisibleMonster = Omit<Monster, "stat_block"> & {
   stat_block: MonsterStatBlock | null;
 };
@@ -207,7 +232,23 @@ export interface MonsterIndexEntry {
   user_id: string | null;
 }
 
-/** A monster the party has met, as `discovered_monsters` holds it. `monster_id` is the custom monster's FK; `library_monster_id` a shared monster's stable id, e.g. "srd_aboleth". */
+/**
+ * A monster the party has met, as `discovered_monsters` holds it. `monster_id` is the custom monster's FK;
+ * `library_monster_id` a shared monster's stable id, e.g. "srd_aboleth".
+ *
+ * What the columns mean beyond their type:
+ * - `monster_id`: custom monster FK.
+ * - `audience`: Who the party's discovery is for: nobody, the party (a late joiner too), or `audience_members` (#1292
+ *   PR 6a).
+ * - `reveal_stats`: Whether the party may see this creature's numbers. **False withholds the challenge rating too** —
+ *   `get_player_visible_monsters` nulls the whole `stat_block`, and the CR lives inside it, so the
+ *   bestiary shows "CR ???". An earlier revision of this comment said "false = name/art/CR only",
+ *   which the code has never done. The behaviour was right and the comment was wrong: CR is a
+ *   spoiler, decided 7 Sep 2026 (#842). Pinned by `supabase/tests/monster_stat_reveal.test.sql`, so
+ *   passing "just the CR" through — which that comment invited — now fails rather than leaking. What
+ *   players do get before the reveal is the name and the art: they met the thing, they just have not
+ *   measured it.
+ */
 export type DiscoveredMonster = Tables<"discovered_monsters">;
 
 export type DiscoveredMonsterInsert = Omit<TablesInsert<"discovered_monsters">, "id" | "discovered_at">;

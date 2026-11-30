@@ -29,6 +29,9 @@ import type { Tables, TablesInsert } from "./database.generated.ts";
  * - `source_cell_key`: which cell of the site's plan this was drawn on (`"x,y"`,
  *   the map's own cell space). Null means added from the room sheet; it draws
  *   on the room. The cell wins on position, the room wins on membership (#868).
+ *
+ * What the columns mean beyond their type:
+ * - `library_trap_id`: Library trap / feature (#1060): referenced, not copied. Join the exclusive arc.
  */
 export type LocationPlacement = Omit<Tables<"location_placements">, "source_cell_key"> & {
   source_cell_key: CellKey | null;

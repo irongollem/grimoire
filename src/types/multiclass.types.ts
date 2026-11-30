@@ -4,18 +4,28 @@ import type { Tables } from "./database.generated.ts";
  * Per-character class entry. A party member has one or more of these (one
  * flagged as `is_primary`) representing levels taken in different classes.
  * Single-class characters simply have a single primary row.
+ *
+ * What the columns mean beyond their type:
+ * - `class_definition_id`: Every row is pinned to the definition it plays (the database refuses a row without one).
+ * - `subclass_name`: Set together or both null: a subclass is its definition.
+ * - `subclass_variant`: The option chosen from the subclass's `spell_variants` (a Circle of the Land terrain); null
+ *   until chosen, or when it has none.
+ * - `capabilities`: The class definition's capabilities, stamped by a database trigger (#934); a client cannot set
+ *   it.
  */
 export type CharacterClass = Omit<Tables<"character_classes">, "class_definition_kind"> & {
   class_definition_kind: "system" | "custom";
 };
 
-export type CharacterClassInsert = Omit<CharacterClass, "id" | "created_at" | "updated_at" | "capabilities">;
 export type CharacterClassUpdate = Partial<
   Omit<CharacterClass, "id" | "party_member_id" | "created_at" | "updated_at" | "capabilities">
 >;
 
 /**
  * PHB multiclass prerequisite row. Seeded by migration, read-only for clients.
+ *
+ * What the columns mean beyond their type:
+ * - `gained_proficiencies`: Restricted proficiency list granted when taking this class as a secondary class.
  */
 export type MulticlassPrereq = Omit<Tables<"multiclass_prerequisites">, "require_kind"> & {
   require_kind: "and" | "or";

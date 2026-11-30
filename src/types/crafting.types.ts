@@ -24,6 +24,10 @@ export type CraftingDiscipline =
  * src/lib/crafting/recipeArt.ts). `discoverable`: a player can find this recipe by experimenting (craft_experiment,
  * #1103); off keeps it secret. `audience` / `audience_members`: who it is shown to (#1292 6c). `ai_provenance` is set
  * when the recipe came from the generator; flipped by markEdited on a material edit.
+ *
+ * What the columns mean beyond their type:
+ * - `audience`: Who the recipe is shown to: nobody, the party or the named characters (#1292 6c). Players read it
+ *   with `audience_members` empty.
  */
 export type CraftingRecipe = Omit<
   Tables<"crafting_recipes">,
@@ -45,6 +49,11 @@ export type CraftingRecipeUpdate = Partial<CraftingRecipeInsert>;
  * At most one of `item_id` / `library_item_id` is set (a DB check constraint enforces it); resolve through
  * `src/lib/itemRef.ts`. `position` is the list order, 0 the primary result whose art a recipe shows by default; written
  * by the replace helpers from the list index, never by a caller.
+ *
+ * What the columns mean beyond their type:
+ * - `item_id`: At most one of these is set — a DB check constraint enforces it. Resolve through `src/lib/itemRef.ts`,
+ *   never by reading a column directly. the owner's own items row (uuid)
+ * - `library_item_id`: shared library content (text id) — #819.
  */
 export type CraftingOutput = Tables<"crafting_recipe_outputs">;
 
@@ -54,6 +63,11 @@ export type CraftingOutputInsert = Omit<CraftingOutput, "id" | "position">;
  * Exactly one of `item_id` / `library_item_id` / `tags` must be set (resolve via `src/lib/itemRef.ts`); `tags` is a
  * tag-based ingredient: any item whose tags include ALL values. `position` 0 is the PRIMARY ingredient, ruined on a
  * critical fail; written by the replace helpers from the list index, never by a caller.
+ *
+ * What the columns mean beyond their type:
+ * - `item_id`: Specific item required. Exactly one of item_id / library_item_id / tags must be set — resolve via
+ *   `src/lib/itemRef.ts`.
+ * - `library_item_id`: Shared library content required (text id) — #819.
  */
 export type CraftingIngredient = Tables<"crafting_recipe_ingredients">;
 

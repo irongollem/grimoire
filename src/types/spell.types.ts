@@ -337,6 +337,24 @@ type SpellLoose =
 /**
  * A spell as the app holds it: the `spells` row (a DM's own), or a `library_spells` row, which also carries the
  * structured-mechanics columns (`effects`, `casting_options`, ...) a custom spell has none of.
+ *
+ * What the columns mean beyond their type:
+ * - `campaign_id`: null = universal/library; set = exclusive to that campaign.
+ * - `level`: 0 = cantrip, 1-9.
+ * - `casting_time`: from CASTING_TIME_OPTIONS or custom.
+ * - `range`: from RANGE_OPTIONS or custom.
+ * - `material`: material component description.
+ * - `duration`: from DURATION_OPTIONS or custom.
+ * - `attack_type`: ranged_spell | melee_spell | save | automatic | none.
+ * - `save_effect`: half | negates | special.
+ * - `target_description`: e.g. "one creature you can see within range", "up to three creatures"
+ * - `aoe_size`: e.g. "20 ft. radius"
+ * - `source`: open5e document slug, used for filtering.
+ * - `source_title`: human-readable document title ("Deep Magic 5e")
+ * - `source_url`: link to the product/document page.
+ * - `open5e_import`: internal flag — not shown in UI.
+ * - `mechanics_reviewed`: Structured mechanics stay advisory until this flag is explicitly reviewed.
+ * - `image_url`: optional art for card printing.
  */
 export type Spell = Omit<SpellRow, SpellNarrowed | SpellLoose> &
   Partial<Pick<SpellRow, Exclude<SpellLoose, SpellNarrowed>>> &
@@ -425,6 +443,11 @@ export function cantripDiceMultiplier(totalLevel: number): 1 | 2 | 3 | 4 {
 export type InnateSourceType = 'class' | 'racial' | 'feat' | 'item' | 'other';
 export type InnateResetsOn = 'long_rest' | 'short_rest';
 
+/**
+ * What the columns mean beyond their type:
+ * - `always_prepared`: Granted by a subclass/oath/domain (always prepared). These do NOT count against the
+ *   prepared-spell limit and cannot be unprepared or removed.
+ */
 export type CharacterSpell = Omit<Tables<"character_spells">, "source_type" | "resets_on" | "casting_ability"> & {
   source_type: InnateSourceType;
   resets_on: InnateResetsOn | null;

@@ -210,6 +210,29 @@ export type MapMotion = {
  *   carried (#868); null means never published from the Cartographer.
  * - `is_level`: this place is a floor of its parent site, assigned by the DM
  *   (migration `20260928195128`, guarded by `guard_location_room_parent`).
+ *
+ * What the columns mean beyond their type:
+ * - `terrain`: Null inherits the parent place's terrain, then means none in particular.
+ * - `grid_calibration`: VTT battle map grid calibration for `map_url`. When set, the VTT layer can overlay a 5-ft
+ *   grid and snap tokens. `cells_per_image_width` is the count of 5-ft squares spanning the
+ *   image's natural width; `origin_x_pct` / `origin_y_pct` (0–1) place cell (0,0) on the image.
+ * - `map_scale`: How far apart two points on the Picture are, for a world, region or city map measured in miles or
+ *   kilometres (#932). Null until the DM sets it. Read through `lib/locations/mapScale.ts`: the jsonb is
+ *   untrusted there.
+ * - `map_motion`: The Picture moves (#1125 decision 6): a GIF, animated WebP/APNG, WebM or MP4 that lives only in the
+ *   DM's browser (OPFS, keyed by this place's id) while `map_url` holds a WebP still. Null: the Picture
+ *   is a still. Never readable by players.
+ * - `audio_theme`: Theme label requested from the soundboard when the DM presses Play ambience on this place in the
+ *   Atlas (`useAmbiencePlayback`), or when the party actually arrives here during a session
+ *   (`usePartyAmbience`, #790); resolves against ambient playlists tagged with it. Null = INHERIT
+ *   (#868): walk up `parent_id` to the nearest ancestor with a theme, so a dungeon themed once themes
+ *   every room. The reserved label `SILENCE_THEME` (`lib/audio/audioThemes.ts`) is authorable silence
+ *   — it resolves to nothing and stops the walk. A top-level location with null is still "leave audio
+ *   alone".
+ * - `sort_order`: Manual order among siblings; `null` sorts last ("no order claimed yet"). Written only by the
+ *   `reorder_locations` RPC — ordinary saves never touch it, so rearranging siblings doesn't bump
+ *   `updated_at` or invalidate the embedding source hash. See `lib/locations/tree`'s `compareSiblings`
+ *   for the full sort key (tier, then this, then name).
  */
 export type Location = Omit<
   Tables<"locations">,
@@ -345,6 +368,9 @@ export const DEFAULT_GRID_OPACITY = 0.35;
  * server owns, with the jsonb columns typed as their shapes. Omitted columns
  * take their defaults (null for climate and terrain, so the place inherits
  * its parent's; null for a map layer, scale or motion; false for `is_level`).
+ *
+ * What the columns mean beyond their type:
+ * - `map_published_rev`: Written by Publish to Atlas only.
  */
 export type LocationInsert = Omit<
   TablesInsert<"locations">,

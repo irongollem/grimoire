@@ -58,7 +58,13 @@ export type LootEntry = {
   coins?: Coins;
 };
 
-/** A loot table, as `loot_tables` holds it. */
+/**
+ * A loot table, as `loot_tables` holds it.
+ *
+ * What the columns mean beyond their type:
+ * - `ai_provenance`: Set when the table came out of the AI loot generator (#602); null for hand-authored tables.
+ *   Never removed once written — see context/compliance/provenance-architecture.md.
+ */
 export type LootTable = Omit<Tables<"loot_tables">, "cr_tier" | "entries" | "ai_provenance"> & {
   cr_tier: LootCrTier;
   entries: LootEntry[];
