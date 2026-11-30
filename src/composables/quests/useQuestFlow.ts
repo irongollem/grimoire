@@ -920,7 +920,7 @@ export function usePlayerQuestBeats(questId?: string | Ref<string>, previewParty
       const { data, error } = await supabase.rpc("get_player_visible_quest_beats", {
         p_campaign_id: cid,
         p_quest_id: qid,
-        p_preview_party_member_id: previewMemberId,
+        p_play_as_member_id: previewMemberId,
       });
       if (error) throw error;
       return (data ?? []) as PlayerQuestBeat[];

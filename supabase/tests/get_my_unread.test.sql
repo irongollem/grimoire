@@ -136,7 +136,7 @@ select throws_ok($$ select * from public.get_my_unread('12920000-0000-4000-8000-
   '42501', 'Not authorized', 'a stranger is refused');
 select pg_temp.as_user(2);
 select throws_ok($$ select * from public.get_my_unread('12920000-0000-4000-8000-000000000010', '12920000-0000-4000-8000-000000000021') $$,
-  '42501', 'Not authorized', 'a player cannot preview another character');
+  '42501', 'Only the campaign DM plays a character', 'a player cannot play another character (#1292 2c decision 2: one refusal for every read, with the reason)');
 select lives_ok($$ select * from public.get_my_unread('12920000-0000-4000-8000-000000000010') $$, 'the member''s own read works');
 
 select * from finish();

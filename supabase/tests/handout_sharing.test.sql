@@ -229,8 +229,8 @@ select set_config('request.jwt.claim.sub', '97000000-0000-4000-8000-000000000002
 
 select is(
   (select array_agg(title order by title)
-     from public.get_player_handouts('97000000-0000-4000-8000-000000000010', '97000000-0000-4000-8000-000000000030')),
-  array['Wanted poster'], 'Nessa lists the poster and nothing else of the DM''s');
+     from public.get_player_handouts('97000000-0000-4000-8000-000000000010')),
+  array['Wanted poster'], 'Nessa lists the poster and nothing else of the DM''s (she names no character: a player reads as their seat, #1292 2c decision 3)');
 
 select is_empty(
   $$ select id from public.scriptorium_documents $$,

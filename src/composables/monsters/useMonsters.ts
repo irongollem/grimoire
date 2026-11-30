@@ -99,9 +99,10 @@ export function useLibraryMonsterDescription(id: () => string | null) {
  *  revealed stats, and DM `notes`/`description` are stripped. This is the ONLY
  *  player read path for custom monsters — the base table's player SELECT branch
  *  was dropped (20260711000011) so it can't be mined via devtools. */
-export async function fetchPlayerVisibleMonsters(campaignId: string): Promise<Monster[]> {
+export async function fetchPlayerVisibleMonsters(campaignId: string, playAsMemberId: string | null = null): Promise<Monster[]> {
   const { data, error } = await supabase.rpc("get_player_visible_monsters", {
     p_campaign_id: campaignId,
+    p_play_as_member_id: playAsMemberId,
   });
   if (error) throw error;
   return (data ?? []) as Monster[];

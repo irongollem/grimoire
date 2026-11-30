@@ -31,7 +31,7 @@ export function usePlayerLocationRoads() {
     queryKey: computed(() => [LOCATION_ROADS_KEY, "player", campaignId.value, previewMemberId.value] as const),
     queryFn: async ({ queryKey: [, , cid, previewId] }): Promise<Road[]> => {
       if (cid === null) throw new Error("usePlayerLocationRoads fetched without a campaign");
-      const { data, error } = await supabase.rpc("get_player_roads", { p_campaign_id: cid, p_preview_member_id: previewId });
+      const { data, error } = await supabase.rpc("get_player_roads", { p_campaign_id: cid, p_play_as_member_id: previewId });
       if (error) throw error;
       return (data as PlayerRoadRow[]).map((row) => ({
         id: row.id,

@@ -49,7 +49,7 @@ function mountWidget(siteId: string, previewRef?: Ref<string | null>, enabledRef
  */
 function exploredBy(memberId: string | null) {
   fake.onRpc("get_player_visible_site_state", (args) =>
-    args.p_site_location_id === "site-1" && args.p_preview_party_member_id === memberId
+    args.p_site_location_id === "site-1" && args.p_play_as_member_id === memberId
       ? { ...emptyDoc, spaces: [space({ name: "Flooded Nave" })] }
       : emptyDoc,
   );

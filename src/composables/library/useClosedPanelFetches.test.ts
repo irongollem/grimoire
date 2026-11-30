@@ -10,7 +10,7 @@ const { fake } = await vi.hoisted(async () => {
   const { createSupabaseFake } = await import("@/test/supabaseFake");
   return { fake: createSupabaseFake() };
 });
-const ui = vi.hoisted(() => ({ playingAs: false }));
+const ui = vi.hoisted(() => ({ playingAs: false, playingAsMemberId: null as string | null }));
 
 vi.mock("@/lib/supabase", () => ({ getCurrentUser: () => ({ id: "user-1" }), supabase: fake.client }));
 vi.mock("@/aiTable/public/table", () => ({ useTableUiStore: () => ui }));
@@ -34,6 +34,7 @@ function run<T>(setup: () => T): T {
 beforeEach(() => {
   fake.reset();
   ui.playingAs = false;
+  ui.playingAsMemberId = null;
 });
 
 describe("closed panels fetch nothing (#972)", () => {
@@ -54,13 +55,16 @@ describe("closed panels fetch nothing (#972)", () => {
     expect(fake.calls.map((c) => c.target)).toEqual(["get_player_visible_items"]);
   });
 
-  it("the DM playing a character reads their own items instead, since the projection returns nothing to a non-member", async () => {
+  it("the DM playing a character reads the projection naming that character, never the items table", async () => {
     ui.playingAs = true;
-    fake.onRpc("get_player_visible_items", () => []);
+    ui.playingAsMemberId = "m1";
+    fake.onRpc("get_player_visible_items", () => [{ id: "held", name: "Lantern" }]);
     fake.seed("items", [{ id: "dm-item", name: "Lantern" }]);
     const items = run(() => usePlayerItemProjection());
     await flushPromises();
-    expect(items.data.value?.map((i) => i.id)).toEqual(["dm-item"]);
-    expect(fake.calls.map((c) => c.target)).toEqual(["items"]);
+    // Fails if playing a character reads the DM's own rows again: it reads what that character's player reads.
+    expect(items.data.value?.map((i) => i.id)).toEqual(["held"]);
+    expect(fake.calls.map((c) => c.target)).toEqual(["get_player_visible_items"]);
+    expect(fake.calls[0].payload).toEqual({ p_play_as_member_id: "m1" });
   });
 });

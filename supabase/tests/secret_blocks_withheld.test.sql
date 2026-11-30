@@ -224,9 +224,10 @@ select is_empty(
 select isnt_empty(
   $$ select * from public.get_player_visible_factions('93720000-0000-4000-8000-0000000000c1') $$,
   'a member whose character belongs to the faction sees it through the projection');
-select is_empty(
+select throws_ok(
   $$ select * from public.get_player_visible_notes('93720000-0000-4000-8000-0000000000c1', '93720000-0000-4000-8000-0000000000e1') $$,
-  'naming another character to preview as does not make a player a DM');
+  '42501', 'Only the campaign DM plays a character',
+  'naming another character to play does not make a player a DM (#1292 2c decision 2: refused, was an empty answer)');
 
 select pg_temp.as_user(4);
 select is_empty(
@@ -235,12 +236,14 @@ select is_empty(
 select is_empty(
   $$ select * from public.get_player_visible_factions('93720000-0000-4000-8000-0000000000c1') $$,
   'a stranger naming another table''s campaign sees no faction');
-select is_empty(
+select throws_ok(
   $$ select * from public.get_player_visible_notes('93720000-0000-4000-8000-0000000000c1', '93720000-0000-4000-8000-0000000000e1') $$,
-  'nor does naming a character to preview as make a stranger a DM (notes)');
-select is_empty(
+  '42501', 'Only the campaign DM plays a character',
+  'nor does naming a character to play make a stranger a DM (notes) (#1292 2c decision 2: refused, was an empty answer)');
+select throws_ok(
   $$ select * from public.get_player_visible_factions('93720000-0000-4000-8000-0000000000c1', '93720000-0000-4000-8000-0000000000e1') $$,
-  'nor does naming a character to preview as make a stranger a DM (factions)');
+  '42501', 'Only the campaign DM plays a character',
+  'nor does naming a character to play make a stranger a DM (factions) (#1292 2c decision 2: refused, was an empty answer)');
 
 -- ── The DM: their own row whole, and an honest preview ──────────────────────
 

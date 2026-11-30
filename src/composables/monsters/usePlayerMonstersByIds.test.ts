@@ -93,14 +93,17 @@ describe("usePlayerMonstersByIds", () => {
     expect(rpcNames()).toEqual([]);
   });
 
-  it("reads the owner's rows for a playing a character, skipping the projection", async () => {
-    const { data } = run(() => {
+  it("a DM playing a character reads the projection naming that character, not the owner's rows", async () => {
+    fake.onRpc("get_player_visible_monsters", () => []);
+    run(() => {
       useTableUiStore().enterTablePlay("m1");
       useCampaignStore().activeCampaignId = "camp-1";
       return usePlayerMonstersByIds([UUID_A]);
     });
     await settle();
-    expect(rpcNames()).toEqual([]);
-    expect(data.value.get(UUID_A)?.name).toBe("Homebrew Base");
+    // Fails if playing a character reads the DM's own rows again: it reads what that character's player reads.
+    expect(fake.calls.filter((c) => c.kind === "rpc").map((c) => c.payload)).toEqual([
+      { p_campaign_id: "camp-1", p_play_as_member_id: "m1" },
+    ]);
   });
 });

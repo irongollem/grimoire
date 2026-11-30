@@ -426,7 +426,7 @@ quests where the party meets it, once each). Players never read any of it.
   ending, a secret's state), and a *Link canon…* picker over the five parts. A faction's page shows **What it is moving**
   (`FactionForces`): the forces `about` the faction (the canon connections whose entry is a force), with what each wants
   and its clock or ending, or a quiet *Name a force* link to `/canon`. Both are DM-only: the canon tables are DM-only reads,
-  so in the player lens or a DM's preview of the player portal the gate component mounts nothing and none of the reads run.
+  so in the player lens or a DM playing a character the gate component mounts nothing and none of the reads run.
 
 - **A quest clock can move a force** (#1255 item 20). A quest's clock may be set to *Moves a force* (`quest_clocks.moves_force_id`,
   a force of the same campaign, nulled if the force is deleted; the clock editor's picker offers forces still moving, plus

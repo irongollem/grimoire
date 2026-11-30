@@ -22,7 +22,7 @@ export function usePlayerVisibleKin(
       if (cid === null) throw new Error("usePlayerVisibleKin fetched without a campaign");
       const { data, error } = await supabase.rpc("get_player_visible_kin", {
         p_campaign_id: cid,
-        p_preview_member_id: previewId,
+        p_play_as_member_id: previewId,
       });
       if (error) throw error;
       return data as PlayerVisibleKin;

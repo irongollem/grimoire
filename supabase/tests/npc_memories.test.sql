@@ -119,9 +119,9 @@ $$, '23514', null, 'an empty line is refused');
 
 select set_config('request.jwt.claim.sub', '10190000-0000-4000-8000-000000000002', true);
 select results_eq(
-  $$ select id from public.get_player_npc_memories('10190000-0000-4000-8000-000000000030', '10190000-0000-4000-8000-000000000020') $$,
+  $$ select id from public.get_player_npc_memories('10190000-0000-4000-8000-000000000030') $$,
   $$ values ('10190000-0000-4000-8000-000000000050'::uuid) $$,
-  'Wren reads the line shared with her, and not the DM-only one'
+  'Wren reads the line shared with her, and not the DM-only one (she names no character: a player reads as their seat, #1292 2c decision 3)'
 );
 select is_empty(
   $$ select id from public.npc_memories $$,
@@ -129,7 +129,7 @@ select is_empty(
 );
 select throws_ok(
   $$ select id from public.get_player_npc_memories('10190000-0000-4000-8000-000000000030', '10190000-0000-4000-8000-000000000021') $$,
-  'P0001', 'Not authorized', 'Wren cannot read the lines shared with another character'
+  '42501', 'Only the campaign DM plays a character', 'Wren cannot read the lines shared with another character (#1292 2c decision 3: no player names a character, was P0001)'
 );
 
 select throws_ok($$
@@ -142,13 +142,13 @@ delete from public.npc_memories where id = '10190000-0000-4000-8000-000000000050
 
 select set_config('request.jwt.claim.sub', '10190000-0000-4000-8000-000000000003', true);
 select is_empty(
-  $$ select id from public.get_player_npc_memories('10190000-0000-4000-8000-000000000030', '10190000-0000-4000-8000-000000000021') $$,
+  $$ select id from public.get_player_npc_memories('10190000-0000-4000-8000-000000000030') $$,
   'Tomas, at the same table, reads nothing that was not shared with him'
 );
 
 select set_config('request.jwt.claim.sub', '10190000-0000-4000-8000-000000000005', true);
 select throws_ok(
-  $$ select id from public.get_player_npc_memories('10190000-0000-4000-8000-000000000030', '10190000-0000-4000-8000-000000000020') $$,
+  $$ select id from public.get_player_npc_memories('10190000-0000-4000-8000-000000000030') $$,
   'P0001', 'Not authorized', 'a player seated without a character reads nothing'
 );
 
@@ -201,7 +201,7 @@ select results_eq(
 
 select set_config('request.jwt.claim.sub', '10190000-0000-4000-8000-000000000003', true);
 select results_eq(
-  $$ select id from public.get_player_npc_memories('10190000-0000-4000-8000-000000000030', '10190000-0000-4000-8000-000000000021') $$,
+  $$ select id from public.get_player_npc_memories('10190000-0000-4000-8000-000000000030') $$,
   $$ values ('10190000-0000-4000-8000-000000000051'::uuid) $$,
   'Tomas reads it once it is shared with him'
 );

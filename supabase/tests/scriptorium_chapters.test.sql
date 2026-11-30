@@ -208,9 +208,9 @@ select is_empty(
   'the holder selects no document row either, so a placed picture''s untreated original never reaches them (fails if the select policy admits holders)');
 
 select is(
-  (select array_agg(id::text order by id) from public.get_player_handouts('98300000-0000-4000-8000-000000000010', '98300000-0000-4000-8000-000000000030')),
+  (select array_agg(id::text order by id) from public.get_player_handouts('98300000-0000-4000-8000-000000000010')),
   array['98300000-0000-4000-8000-000000000080', '98300000-0000-4000-8000-000000000083', '98300000-0000-4000-8000-000000000086'],
-  'the holder lists exactly the handouts given to their character (fails if the share filter is dropped)');
+  'the holder lists exactly the handouts given to their character, naming none (fails if the share filter is dropped; #1292 2c decision 3)');
 
 select throws_ok(
   $$ select * from public.get_player_handouts('98300000-0000-4000-8000-000000000010', '98300000-0000-4000-8000-000000000031') $$,
@@ -292,18 +292,19 @@ select is_empty(
 
 select set_config('request.jwt.claim.sub', '98300000-0000-4000-8000-000000000002', true);
 
-select ok(
-  (public.get_player_handout('98300000-0000-4000-8000-000000000081') -> 'chapter' -> 'content')::text like '%draft text%',
-  'a DM of the campaign previews even an unshared book through get_player_handout');
+select throws_ok(
+  $$ select public.get_player_handout('98300000-0000-4000-8000-000000000081') $$,
+  '42501', null,
+  'a DM no longer opens an unshared book through the player read: it reads as a character, and the DM''s own screen reads the table (#1292 2c decision 1; fails if the DM bypass returns)');
 
 select is(
   (select count(*)::integer from public.get_player_handouts('98300000-0000-4000-8000-000000000010', '98300000-0000-4000-8000-000000000030')),
   3, 'a DM of the campaign previews a character''s handout list (positive control for the refusals above)');
 
 select ok(
-  (public.get_player_handout('98300000-0000-4000-8000-000000000080') -> 'chapter' -> 'content')::text not like '%HIDDEN%'
-  and (public.get_player_handout('98300000-0000-4000-8000-000000000080') -> 'chapter' -> 'content')::text not like '%grim%',
-  'and the DM''s preview is the stripped view players get, not the raw text');
+  (public.get_player_handout('98300000-0000-4000-8000-000000000080', null, '98300000-0000-4000-8000-000000000030') -> 'chapter' -> 'content')::text not like '%HIDDEN%'
+  and (public.get_player_handout('98300000-0000-4000-8000-000000000080', null, '98300000-0000-4000-8000-000000000030') -> 'chapter' -> 'content')::text not like '%grim%',
+  'and a DM playing the holder''s character reads the stripped view players get, not the raw text (#1292 2c decision 2)');
 
 select is(
   (select count(*)::integer from public.scriptorium_chapters where document_id = '98300000-0000-4000-8000-000000000080'),

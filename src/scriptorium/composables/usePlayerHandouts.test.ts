@@ -4,10 +4,17 @@ const { fake } = await vi.hoisted(async () => {
   const { createSupabaseFake } = await import("@/test/supabaseFake");
   return { fake: createSupabaseFake() };
 });
-const session = vi.hoisted(() => ({ activeCampaignId: "c1" as string | null, linkedPartyMemberId: "pm1" as string | null }));
+const session = vi.hoisted(() => ({
+  activeCampaignId: "c1" as string | null,
+  linkedPartyMemberId: "pm1" as string | null,
+  playingAsMemberId: null as string | null,
+}));
 vi.mock("@/lib/supabase", () => ({ supabase: fake.client }));
 vi.mock("@/stores/campaign", () => ({
   useCampaignStore: () => ({ get activeCampaignId() { return session.activeCampaignId; } }),
+}));
+vi.mock("@/aiTable/public/table", () => ({
+  useTableUiStore: () => ({ get playingAsMemberId() { return session.playingAsMemberId; } }),
 }));
 vi.mock("@/stores/auth", () => ({
   useAuthStore: () => ({ get linkedPartyMemberId() { return session.linkedPartyMemberId; } }),
@@ -30,6 +37,7 @@ beforeEach(() => {
   fake.reset();
   session.activeCampaignId = "c1";
   session.linkedPartyMemberId = "pm1";
+  session.playingAsMemberId = null;
 });
 
 /** What get_player_handouts answers: the server picks the rows, the client never filters. */
@@ -39,19 +47,27 @@ const listed = [
 ];
 
 describe("fetchHandouts", () => {
-  it("asks get_player_handouts for this campaign and this character, and never reads the documents table", async () => {
+  it("asks get_player_handouts for this campaign, naming no character, and never reads the documents table", async () => {
     fake.onRpc("get_player_handouts", () => listed);
-    const rows = await fetchHandouts("c1", "pm1");
+    const rows = await fetchHandouts("c1");
     expect(rows.map((r) => r.id)).toEqual(["mine-new", "mine-old"]);
     const rpcs = fake.calls.filter((c) => c.kind === "rpc");
-    expect(rpcs.map((c) => c.payload)).toEqual([{ p_campaign_id: "c1", p_party_member_id: "pm1" }]);
+    // Fails if a player's own member id is sent again: the server refuses any non-DM that names a character.
+    expect(rpcs.map((c) => c.payload)).toEqual([{ p_campaign_id: "c1", p_play_as_member_id: null }]);
     // The row carries a placed picture's untreated original; a player's read of it was the leak.
     expect(fake.calls.some((c) => c.kind === "table" && c.target === "scriptorium_documents")).toBe(false);
   });
 
   it("throws the error rather than reporting an empty list", async () => {
     fake.failNext("get_player_handouts", { message: "boom" });
-    await expect(fetchHandouts("c1", "pm1")).rejects.toMatchObject({ message: "boom" });
+    await expect(fetchHandouts("c1")).rejects.toMatchObject({ message: "boom" });
+  });
+
+  it("names the character a DM plays at the table", async () => {
+    fake.onRpc("get_player_handouts", () => listed);
+    await fetchHandouts("c1", "pm9");
+    const rpcs = fake.calls.filter((c) => c.kind === "rpc");
+    expect(rpcs.map((c) => c.payload)).toEqual([{ p_campaign_id: "c1", p_play_as_member_id: "pm9" }]);
   });
 });
 
@@ -63,8 +79,11 @@ describe("fetchHandout", () => {
     expect((await fetchHandout("mine-new", "c1"))?.chapter?.id).toBe("c1");
     await fetchHandout("mine-new", null);
     const rpcs = fake.calls.filter((c) => c.kind === "rpc");
-    expect(rpcs[0].payload).toEqual({ p_document_id: "mine-new", p_chapter_id: "c1" });
-    expect(rpcs[1].payload).toEqual({ p_document_id: "mine-new" });
+    expect(rpcs[0].payload).toEqual({ p_document_id: "mine-new", p_chapter_id: "c1", p_play_as_member_id: null });
+    expect(rpcs[1].payload).toEqual({ p_document_id: "mine-new", p_play_as_member_id: null });
+    await fetchHandout("mine-new", null, "pm9");
+    // A DM playing a character names it; fails if the one-handout read falls back to the DM's own reach.
+    expect(fake.calls.filter((c) => c.kind === "rpc")[2].payload).toEqual({ p_document_id: "mine-new", p_play_as_member_id: "pm9" });
     expect(fake.calls.some((c) => c.kind === "table" && c.target === "scriptorium_chapters")).toBe(false);
   });
 
@@ -106,6 +125,20 @@ describe("the player's handout hooks", () => {
     expect(fake.calls).toEqual([]);
     expect(dm.list.error.value).toBeNull();
     expect(dm.one.error.value).toBeNull();
+  });
+
+  it("sends no character for a player and the played character for a DM at the table", async () => {
+    fake.onRpc("get_player_handouts", () => listed);
+    mountWith(() => usePlayerHandouts());
+    await flushPromises();
+    session.playingAsMemberId = "pm9";
+    mountWith(() => usePlayerHandouts());
+    await flushPromises();
+    const sent = fake.calls.filter((c) => c.kind === "rpc").map((c) => c.payload);
+    expect(sent).toEqual([
+      { p_campaign_id: "c1", p_play_as_member_id: null },
+      { p_campaign_id: "c1", p_play_as_member_id: "pm9" },
+    ]);
   });
 
   it("keeps each chapter of a handout in its own cache entry under the live-sync root", async () => {

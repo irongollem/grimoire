@@ -61,6 +61,33 @@ Shared pieces the player pages are built from, so a new page reaches for them ra
 - **`TabBar`** takes a per-tab `dot` for "something new inside" and fades the edges of a sideways-scrolling row, keeping the selected tab in view.
 - **Touch targets:** controls that mis-tap mid-fight (HP amount and buttons, condition remove, exhaustion and death-save pips, inventory slots) get a 44px target on a phone without changing how they look.
 
+## Who a player read reads as (#1292 PR 2c)
+
+A player read is a function that answers for **a character**, never for "the DM, who sees what is shared with anyone".
+The one place that decides which character is `private.reader_of(campaign, play_as)`:
+
+- **A player reads as their seat**: the character on their `campaign_members` row (a caretaker's player, through a
+  hand-over, reads as the character they mind). A DM seated at a character (a second DM, or one who manages a character no
+  player owns) reads as that seat too.
+- **Playing a character at the AI table is the one way a DM reads as someone else.** Every player read takes
+  `p_play_as_member_id` (default null): the campaign's DM names the character they play and reads exactly what that
+  character's player reads. The client passes `useTableUiStore().playingAsMemberId` and never reads a base table for
+  "playing as". Anyone else naming a character, a player's own included, is refused (42501); a character of another
+  campaign is refused (22023). The reads: NPCs, factions, kin, notes, canon, lore passages, common beliefs, world ties,
+  connections, roads, unread, quests, quest beats, puzzles, site state, places, bestiary, items, notice boards, book
+  nook, minis, the handout list, one handout and NPC memories.
+- **A DM with no seat who plays no one reads as nobody**, so a player read gives them nothing. The DM's own screens
+  (the Atlas, the Scriptorium, the Bestiary) read the tables under their own policies.
+- **A member with no seat reads nothing that needs a character**: canon, quests, notes, places, and the party-wide
+  discoveries too (`visible_to` null means every character, and `private.in_audience` is false for a reader with none).
+  The calendar, notice boards (the boards, not the places on them) and story facts are whole-campaign facts and are unchanged.
+- **A battle map outside the reader's audience** is read by id only while a fight is running on that place or on one of
+  its rooms (`private.place_is_live`), never on `is_map_shared` alone.
+
+The structure is held by `supabase/tests/audience_matrix.test.sql` (who sees what), `audience_decisions.test.sql` (the
+refusals, each beside the call it must still allow) and `audience_single_rule.test.sql` (no function tests an audience
+column itself).
+
 ## Player Navigation
 
 Navigation is a fixed bottom bar with mobile-optimised slot counts: **4 items on mobile**, **7 on tablet**. Items beyond the slot limit are accessible via a "More" bottom sheet. Players can reorder nav items in Settings to promote their most-used sections to the quick bar.
@@ -236,7 +263,7 @@ beat, and a beat's `raise` is what makes it show. Two rules about status:
 
 ### The map fills in
 
-`get_player_visible_site_state(p_site_location_id, p_preview_party_member_id)`
+`get_player_visible_site_state(p_site_location_id, p_play_as_member_id)`
 composes the party's own plan of a site rather than handing back a masked copy
 of the DM's map. #798 returned `setof record`, one row per explored region —
 the right cut for a list. Epic #868 (migration `20260908215645`) rewrote it to
@@ -291,7 +318,8 @@ Three things about it that are still load-bearing:
   could show one campaign's rooms to another's players. Found by exploit during
   the #798 audit, not by review.
 - **`is_map_shared` still gates admission**, even though the plan is no longer
-  a picture. A site with no map shared has nothing to compose a plan from at
+  a picture, and the site must be in the reader's audience (a live fight does not
+  open a site's plan: only `get_player_visible_locations` has that exception). A site with no map shared has nothing to compose a plan from at
   all — the flag decides whether the party gets a plan of this site, not
   whether an image is attached to it.
 

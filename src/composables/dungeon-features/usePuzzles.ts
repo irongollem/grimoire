@@ -150,7 +150,7 @@ export function usePlayerVisiblePuzzles() {
       const { data, error } = await supabase.rpc("get_player_visible_puzzles", {
         p_campaign_id: cid,
         p_puzzle_id: null,
-        p_preview_party_member_id: previewId,
+        p_play_as_member_id: previewId,
       });
       if (error) throw error;
       return ((data ?? []) as PuzzleRoom[]).sort((a, b) => a.name.localeCompare(b.name));
@@ -186,7 +186,7 @@ export function usePlayerVisiblePuzzle(id: string | Ref<string>) {
       const { data, error } = await supabase.rpc("get_player_visible_puzzles", {
         p_campaign_id: cid,
         p_puzzle_id: pid,
-        p_preview_party_member_id: previewId,
+        p_play_as_member_id: previewId,
       });
       if (error) throw error;
       return ((data ?? []) as PuzzleRoom[])[0] ?? null;

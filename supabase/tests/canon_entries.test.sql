@@ -104,9 +104,10 @@ select is(
   1,
   'previewing Bram, the DM sees only the truth known to all');
 
-select is_empty(
+select throws_ok(
   $$ select 1 from public.get_player_canon('12260000-0000-4000-8000-000000000010', '12260000-0000-4000-8000-000000000022') $$,
-  'the DM cannot preview this canon as a character of another campaign');
+  '22023', 'Not a character of this campaign',
+  'the DM cannot play this canon as a character of another campaign (#1292 2c decision 2: refused, was an empty answer)');
 
 -- An AI-written entry is marked edited when its words change, and only then.
 select lives_ok($$
@@ -143,9 +144,10 @@ select set_config('request.jwt.claim.sub', '12260000-0000-4000-8000-000000000002
 
 select is_empty($$ select id from public.canon_entries $$, 'a player reads nothing of the table itself');
 
-select is_empty(
+select throws_ok(
   $$ select 1 from public.get_player_canon('12260000-0000-4000-8000-000000000010', '12260000-0000-4000-8000-000000000020') $$,
-  'a player cannot use the preview to read as a character, even their own');
+  '42501', 'Only the campaign DM plays a character',
+  'a player cannot use the play-as argument to read as a character, even their own (#1292 2c decision 2: refused, was an empty answer)');
 
 select throws_ok($$
   insert into public.canon_entries (user_id, campaign_id, part, knowledge, title) values
@@ -193,9 +195,10 @@ select is_empty(
 
 select set_config('request.jwt.claim.sub', '12260000-0000-4000-8000-000000000003', true);
 
-select is_empty(
+select throws_ok(
   $$ select 1 from public.get_player_canon('12260000-0000-4000-8000-000000000010', '12260000-0000-4000-8000-000000000020') $$,
-  'another campaign''s DM cannot read this canon, even naming one of its characters to preview');
+  '42501', 'Only the campaign DM plays a character',
+  'another campaign''s DM cannot read this canon, even naming one of its characters to play (#1292 2c decision 2: refused, was an empty answer)');
 
 -- ── The look's pictures (#1252) ────────────────────────────────────────────────
 -- Checks hold for every writer, so they are read as the table's owner.

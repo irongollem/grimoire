@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
+import { useTableUiStore } from "@/aiTable/public/table";
 import type { PlayerHandout, ScriptoriumDocument } from "@/scriptorium/types";
 import { parsePlacedArt } from "@/scriptorium/lib/placedArtInFlow";
 import { PLAYER_HANDOUTS_KEY } from "@/lib/campaignLiveSync/registry";
@@ -19,8 +20,8 @@ import { PLAYER_HANDOUTS_KEY } from "@/lib/campaignLiveSync/registry";
 // A player reads nothing of the documents table itself (20261111070730): a
 // placed picture's untreated original sits on the row, and row security cannot
 // hide a column. The list comes from get_player_handouts, which returns the list
-// columns of this campaign's handouts shared with this character (and refuses
-// anyone who is neither that character's player nor a DM of the campaign); one
+// columns of this campaign's handouts shared with the reader: the caller's own seat, or the character a DM plays
+// at the table, which is the only character a call may name (anyone else naming one is refused); one
 // handout comes from get_player_handout, which strips what players may not see.
 
 export type PlayerHandoutSummary = Pick<
@@ -28,10 +29,11 @@ export type PlayerHandoutSummary = Pick<
   "id" | "title" | "doc_type" | "campaign_id" | "kind" | "theme" | "updated_at" | "created_at"
 >;
 
-export async function fetchHandouts(campaignId: string, partyMemberId: string): Promise<PlayerHandoutSummary[]> {
+/** `playAsMemberId` is the character a DM plays at the table; a player names none and reads as their seat. */
+export async function fetchHandouts(campaignId: string, playAsMemberId: string | null = null): Promise<PlayerHandoutSummary[]> {
   const { data, error } = await supabase.rpc("get_player_handouts", {
     p_campaign_id: campaignId,
-    p_party_member_id: partyMemberId,
+    p_play_as_member_id: playAsMemberId,
   });
   if (error) throw error;
   return data as PlayerHandoutSummary[];
@@ -46,10 +48,15 @@ const NOT_AUTHORIZED = "42501";
  * player's browser (chapters cannot be selected by players at all). Null when
  * the handout is withdrawn or was never theirs, as before.
  */
-export async function fetchHandout(id: string, chapterId: string | null): Promise<PlayerHandout | null> {
+export async function fetchHandout(
+  id: string,
+  chapterId: string | null,
+  playAsMemberId: string | null = null,
+): Promise<PlayerHandout | null> {
   const { data, error } = await supabase.rpc("get_player_handout", {
     p_document_id: id,
     ...(chapterId ? { p_chapter_id: chapterId } : {}),
+    p_play_as_member_id: playAsMemberId,
   });
   if (error) {
     if (error.code === NOT_AUTHORIZED) return null;
@@ -65,16 +72,18 @@ export async function fetchHandout(id: string, chapterId: string | null): Promis
 export function usePlayerHandouts() {
   const campaign = useCampaignStore();
   const auth = useAuthStore();
+  const tableUi = useTableUiStore();
   const campaignId = computed(() => campaign.activeCampaignId);
   const partyMemberId = computed(() => auth.linkedPartyMemberId);
+  const playAsMemberId = computed(() => tableUi.playingAsMemberId);
 
   return useQuery({
-    queryKey: computed(() => [PLAYER_HANDOUTS_KEY, "list", campaignId.value, partyMemberId.value] as const),
-    queryFn: ({ queryKey: [, , cid, pid] }) => {
-      if (!cid || !pid) throw new Error("usePlayerHandouts fetched without a campaign and party member; enabled guarantees both");
-      return fetchHandouts(cid, pid);
+    queryKey: computed(() => [PLAYER_HANDOUTS_KEY, "list", campaignId.value, partyMemberId.value, playAsMemberId.value] as const),
+    queryFn: ({ queryKey: [, , cid, pid, playAs] }) => {
+      if (!cid || !(playAs ?? pid)) throw new Error("usePlayerHandouts fetched without a campaign and a reader; enabled guarantees both");
+      return fetchHandouts(cid, playAs);
     },
-    enabled: () => !!campaignId.value && !!partyMemberId.value,
+    enabled: () => !!campaignId.value && !!(playAsMemberId.value ?? partyMemberId.value),
   });
 }
 
@@ -85,10 +94,11 @@ export function usePlayerHandout(
 ) {
   const campaign = useCampaignStore();
   const auth = useAuthStore();
+  const tableUi = useTableUiStore();
 
   return useQuery({
-    queryKey: () => [PLAYER_HANDOUTS_KEY, "one", toValue(id), toValue(chapterId) ?? "first"] as const,
-    queryFn: () => fetchHandout(toValue(id), toValue(chapterId) ?? null),
-    enabled: () => !!campaign.activeCampaignId && !!auth.linkedPartyMemberId,
+    queryKey: () => [PLAYER_HANDOUTS_KEY, "one", toValue(id), toValue(chapterId) ?? "first", tableUi.playingAsMemberId] as const,
+    queryFn: () => fetchHandout(toValue(id), toValue(chapterId) ?? null, tableUi.playingAsMemberId),
+    enabled: () => !!campaign.activeCampaignId && !!(tableUi.playingAsMemberId ?? auth.linkedPartyMemberId),
   });
 }

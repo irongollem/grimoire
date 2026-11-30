@@ -8,6 +8,7 @@ const { fake } = await vi.hoisted(async () => {
   return { fake: createSupabaseFake() };
 });
 vi.mock("@/lib/supabase", () => ({ supabase: fake.client }));
+vi.mock("@/aiTable/public/table", () => ({ useTableUiStore: () => ({ playingAsMemberId: null }) }));
 
 import { fetchPlayerBookNook, usePlayerBookNook } from "./usePlayerBookNook";
 
@@ -17,6 +18,16 @@ describe("fetchPlayerBookNook", () => {
   it("asks for the place by id and returns the nook", async () => {
     fake.onRpc("get_player_book_nook", (args) => (args.p_location_id === "p1" ? [{ id: "n1" }] : []));
     expect(await fetchPlayerBookNook("p1")).toMatchObject({ id: "n1" });
+  });
+
+  it("names the character a DM plays, and none for a player", async () => {
+    fake.onRpc("get_player_book_nook", () => []);
+    await fetchPlayerBookNook("p1");
+    await fetchPlayerBookNook("p1", "m9");
+    expect(fake.calls.filter((c) => c.kind === "rpc").map((c) => c.payload)).toEqual([
+      { p_location_id: "p1", p_play_as_member_id: null },
+      { p_location_id: "p1", p_play_as_member_id: "m9" },
+    ]);
   });
 
   it("is null for a place that shows no nook", async () => {
