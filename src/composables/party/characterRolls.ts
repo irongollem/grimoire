@@ -13,6 +13,7 @@ import { situational } from "@/systems/dnd5e/engine/situation";
 import { askD20, type D20Answer } from "@/systems/dnd5e/engine/resolve";
 import type { EngineFeature } from "@/systems/dnd5e/engine/subject.types";
 import type { AbilityScores } from "@/types/multiclass.types";
+import type { D20Gear } from "@/composables/party/d20Gear";
 import type { PartyMember, SkillKey } from "@/types/party.types";
 import type { RulesetKey } from "@/types/ruleset.types";
 import type { SaveAbility } from "@/types/statBlock.types";
@@ -70,6 +71,12 @@ export interface CharacterRollsSource {
   scores: () => AbilityScores;
   /** The table's edition: conditions and Exhaustion follow it. */
   ruleset: () => RulesetKey;
+  /**
+   * What the character's worn gear does and what it wears (`d20GearOf`): a Ring of Protection's bonus on a save, noisy armour's
+   * Stealth disadvantage. Handed to every d20 exactly once, so the number a sheet shows is the number it rolls. Absent where the
+   * caller knows no gear.
+   */
+  gear?: () => D20Gear;
   settled: () => Promise<void>;
 }
 
@@ -84,6 +91,7 @@ export function characterRolls(src: CharacterRollsSource): CharacterRolls {
       proficiencyBonus: member ? member.proficiency_bonus : 0,
       toggles: member ? [...activeToggles(member.class_choices)] : [],
       abilityScores: src.scores(),
+      ...(src.gear === undefined ? {} : src.gear()),
     };
   }
   const jack = () => jackOfAllTrades(src.features(), src.ruleset());
@@ -102,6 +110,7 @@ export function characterRolls(src: CharacterRollsSource): CharacterRolls {
         overrideScores: src.scores(),
         conditions: member ? member.conditions : [],
         level: src.level(),
+        ...(src.gear === undefined ? {} : { gear: src.gear() }),
       });
     },
     toolCheck(ability, proficient) {
@@ -139,7 +148,7 @@ export function characterRolls(src: CharacterRollsSource): CharacterRolls {
     initiative() {
       const member = src.member();
       if (!member) throw new Error("Initiative asked for a character that is not loaded");
-      return initiativeRoll({ ...characterInitiativeSource(member, jack()), conditions: member.conditions }, src.ruleset());
+      return initiativeRoll({ ...characterInitiativeSource(member, jack()), conditions: member.conditions, ...(src.gear === undefined ? {} : src.gear()) }, src.ruleset());
     },
     settled: () => src.settled(),
     args(answer, base, override = null) {

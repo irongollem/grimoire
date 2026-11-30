@@ -1,5 +1,5 @@
-import type { AbilityKey } from "../systems/dnd5e/engine/effects.types.ts";
-import type { EngineFeature, EngineSubject } from "../systems/dnd5e/engine/subject.types.ts";
+import type { AbilityKey, Sourced } from "../systems/dnd5e/engine/effects.types.ts";
+import type { EngineFeature, EngineSubject, Wearing } from "../systems/dnd5e/engine/subject.types.ts";
 import type { AppliedCondition } from "../types/condition.types.ts";
 import { subjectOf } from "./features/classEngine.ts";
 
@@ -17,6 +17,17 @@ export interface D20Creature {
   abilityScores?: Record<AbilityKey, number>;
   /** The toggles switched on (`activeToggles(class_choices)`, keyed by the granting feature's `toggle.key`): an effect whose `when.toggle` names one applies. */
   toggles?: readonly string[];
+  /**
+   * What its worn gear does (`gearEffects(gear).effects`): the Ring of Protection's save bonus, the Stealth disadvantage of
+   * noisy armour. Already decided as the gear stands (equipped, attuned), so the engine collects them as they are. A save
+   * takes an item's bonus from here and nowhere else.
+   */
+  items?: readonly Sourced[];
+  /**
+   * What it wears (`wearingOf(gear)`), so an effect's `when.armor` or `when.shield` is judged true to life. "unknown": its gear is
+   * not read, so such an effect is offered, not applied. Absent: nothing worn, as for a monster.
+   */
+  wearing?: Wearing | "unknown";
 }
 
 /**
@@ -38,6 +49,8 @@ export function d20Subject(creature: D20Creature): EngineSubject {
   return {
     ...subjectOf(creature.features === undefined ? [] : creature.features, creature.proficiencyBonus === undefined ? 0 : creature.proficiencyBonus, creature.level, base),
     conditions: creature.conditions,
+    ...(creature.items === undefined ? {} : { extra: creature.items }),
+    ...(creature.wearing === undefined ? {} : creature.wearing === "unknown" ? { wornUnknown: true } : creature.wearing),
   };
 }
 

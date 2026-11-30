@@ -5,6 +5,7 @@ import { useTableRuleset } from "@/composables/rules/useRuleset";
 import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
 import { attackedArmorClass, combatantDefenses } from "@/rules/fight/targeting";
 import { useParty } from "@/composables/party/useParty";
+import { gearSettled } from "@/composables/party/d20Gear";
 import { useArmorClass } from "@/composables/party/useArmorClass";
 import { useCampaignGrants } from "@/composables/features/useGrantedClassFeatures";
 import { memberD20Extras, wornForm } from "@/composables/encounters/runnerD20";
@@ -44,8 +45,14 @@ export function useActionResolution(options: { companions?: MaybeRefOrGetter<Com
   const { promptRoll } = usePromptedRoll();
   const { ruleset } = useTableRuleset();
   const { data: partyList } = useParty();
-  const { acFor } = useArmorClass();
+  const { acFor, wornGearFor, gearReady } = useArmorClass();
   const grants = useCampaignGrants();
+
+  /** What an action roll waits for: the features and the worn gear it is scored with. */
+  async function rollReady(): Promise<void> {
+    await grants.settled();
+    await gearSettled(gearReady);
+  }
 
   /**
    * The AC to roll against: the live combatant's (`attackedArmorClass`). A party member's is its sheet's AC worked out with that
@@ -86,12 +93,12 @@ export function useActionResolution(options: { companions?: MaybeRefOrGetter<Com
 
   /**
    * What the rules know of a character besides its conditions (#911 wave 4): the features its classes grant. Only party members
-   * have any (a combatant that is not one finds no member); nothing until the grants have loaded, which an action roll waits for (`settled`).
+   * have any (a combatant that is not one finds no member); nothing until the grants have loaded, which an action roll waits for (`rollReady`).
    */
   function creatureFor(c: RunCombatant): D20Extras {
     if (!grants.ready.value) return {};
     const m = partyList.value?.find((p) => p.id === c.party_member_id);
-    return m ? memberD20Extras(m, grants.grantedFor(m), wornForm(c, store.availableMonsters)) : {};
+    return m ? memberD20Extras(m, grants.grantedFor(m), wornForm(c, store.availableMonsters), { worn: wornGearFor(m.id), ready: gearReady.value }) : {};
   }
 
   /** The live copy of a combatant: the store replaces objects on every change, so a held reference goes stale. */
@@ -171,7 +178,7 @@ export function useActionResolution(options: { companions?: MaybeRefOrGetter<Com
       accepted?: readonly Sourced[];
     } & RollOptions,
   ): Promise<AttackOutcome | null> {
-    return grants.settled().then(() => rollToHit(context(), input));
+    return rollReady().then(() => rollToHit(context(), input));
   }
 
   /**
@@ -207,7 +214,7 @@ export function useActionResolution(options: { companions?: MaybeRefOrGetter<Com
    * the stat block's; a combatant with none is refused here: the UI rolls those at the table.
    */
   function rollConcentration(input: { target: RunCombatant; damage: number } & RollOptions): Promise<ConcentrationCheck | null> {
-    return grants.settled().then(() => rollConcentrationCheck(context(), input));
+    return rollReady().then(() => rollConcentrationCheck(context(), input));
   }
 
   /**
@@ -219,7 +226,7 @@ export function useActionResolution(options: { companions?: MaybeRefOrGetter<Com
   function rollConditionSave(
     input: { target: RunCombatant; ability: SaveAbility; dc: number; label: string } & RollOptions,
   ): Promise<ConditionSaveRoll | null> {
-    return grants.settled().then(() => rollConditionSaveFor(context(), input));
+    return rollReady().then(() => rollConditionSaveFor(context(), input));
   }
 
   /**
@@ -228,7 +235,7 @@ export function useActionResolution(options: { companions?: MaybeRefOrGetter<Com
    * with `bonus: null`; auto-fails come back failed without a die.
    */
   function resolveSaves(input: { entry: StatBlockEntry; targets: RunCombatant[] } & RollOptions): Promise<SaveTargetResult[]> {
-    return grants.settled().then(() => rollSaves(context(), input));
+    return rollReady().then(() => rollSaves(context(), input));
   }
 
   /**

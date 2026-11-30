@@ -140,13 +140,13 @@ export const ARMOR_OPTIONS: Option[] = [
   { value: "medium", label: "Medium armor" },
   { value: "heavy", label: "Heavy armor" },
   { value: "not_heavy", label: "Any but heavy armor" },
-  { value: "any", label: "Any armour" },
+  { value: "any", label: "Any armor" },
 ];
 
 /** What an `armor_restriction` can forbid, as the editor words it. */
 export const RESTRICTED_GEAR_OPTIONS: Option[] = RESTRICTED_GEAR.map((value) => ({
   value,
-  label: value === "shield" ? "Shields" : `${titleCase(value)} armour`,
+  label: value === "shield" ? "Shields" : `${titleCase(value)} armor`,
 }));
 
 export function describeWhen(when: When | undefined): string {
@@ -157,8 +157,9 @@ export function describeWhen(when: When | undefined): string {
   if (when.toggle) parts.push(`while ${when.toggle} is on`);
   if (when.condition) parts.push(`while ${when.condition}`);
   if (when.ruleset) parts.push(`${when.ruleset} rules`);
-  if (when.equipped) parts.push("equipped");
-  if (when.attuned) parts.push("attuned");
+  if (when.equipped === true) parts.push("equipped");
+  if (when.equipped === false) parts.push("works without being worn");
+  if (when.attuned) parts.push("needs attunement");
   return parts.length > 0 ? ` (${parts.join(", ")})` : "";
 }
 
@@ -171,6 +172,15 @@ const against = (e: PassiveEffect): string => (e.side === "against" ? ", against
 const added = (amounts: readonly Amount[]): string => {
   const [only] = amounts;
   return amounts.length === 1 && only?.kind === "flat" ? signed(only.value) : `+ ${describeAmounts(amounts)}`;
+};
+/** A roll bonus in words: "+1", "+1d4", "+2 + 1d4", "half proficiency bonus". */
+const bonusText = (add: readonly Amount[], dice: string | undefined): string => {
+  if (add.length > 0) {
+    const [only] = add;
+    const numbers = add.length === 1 && only?.kind === "flat" ? signed(only.value) : describeAmounts(add);
+    return dice === undefined ? numbers : `${numbers} + ${dice}`;
+  }
+  return dice === undefined ? "+0" : dice.startsWith("-") ? dice : `+${dice}`;
 };
 
 const SPECS: Record<PassiveEffectKind, Omit<PassiveKindSpec, "kind">> = {
@@ -197,7 +207,7 @@ const SPECS: Record<PassiveEffectKind, Omit<PassiveKindSpec, "kind">> = {
     blank: () => ({ kind: "d20_bonus", test: { roll: "any" }, add: [flat(1)] }),
     describe: (e) =>
       e.kind === "d20_bonus"
-        ? `${[e.add.length > 0 ? describeAmounts(e.add) : null, e.dice ?? null].filter((p) => p !== null).join(" + ")} to ${describeTest(e.test)}${against(e)}`
+        ? `${bonusText(e.add, e.dice)} to ${describeTest(e.test)}${against(e)}`
         : "",
   },
   d20_floor: {
@@ -238,8 +248,8 @@ const SPECS: Record<PassiveEffectKind, Omit<PassiveKindSpec, "kind">> = {
     describe: (e) => (e.kind === "ac_floor" ? `AC at least ${e.value}` : ""),
   },
   armor_restriction: {
-    label: "Can't use armour",
-    hint: "Worn gear of these kinds adds nothing to armour class, like a tortle's shell.",
+    label: "Can't use armor",
+    hint: "Worn gear of these kinds adds nothing to armor class, like a tortle's shell.",
     fields: [{ key: "forbids", label: "Gear that adds nothing", type: "checks", options: RESTRICTED_GEAR_OPTIONS }],
     blank: () => ({ kind: "armor_restriction", forbids: ["heavy"] }),
     describe: (e) =>

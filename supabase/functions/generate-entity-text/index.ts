@@ -33,6 +33,8 @@ import {
 import { generationRefusal } from "../_shared/accountGate.ts";
 import type { AiProvenance } from "../_shared/provenance/types.ts";
 import { vetGeneratedSpell } from "../_shared/spellGeneration.ts";
+import { vetGeneratedItem } from "../_shared/itemGeneration.ts";
+import { ITEM_RULES_PROMPT } from "../../../src/ai/itemRulesPrompt.ts";
 import { SPELL_CONDITION_EFFECT_PROMPT } from "../../../src/lib/spells/spellConditionPrompt.ts";
 import { MONSTER_SPELLCASTING_PROMPT } from "../../../src/ai/monsterSpellcastingPrompt.ts";
 import { callText, NO_TEXT_PROVIDER_MESSAGE, resolveTextProvider, type TextOutputFormat, type TextResult } from "../_shared/textGen.ts";
@@ -75,7 +77,7 @@ const GENERATORS = {
   // #1253, a key with no row, so the server always charged the 1-credit fallback whatever the admin set.
   // A Familiar request can carry the complete supplied stat block, so allow the long concept limit.
   monster:         { promptKey: "monster",         reason: "monster_stat_block", fiveE: true, promptLimit: AI_PROMPT_LIMIT_LONG, extraInstructions: MONSTER_SPELLCASTING_PROMPT },
-  item:            { promptKey: "item",            reason: "item_generation", fiveE: true },
+  item:            { promptKey: "item",            reason: "item_generation", fiveE: true, extraInstructions: ITEM_RULES_PROMPT },
   faction:         { promptKey: "faction",         reason: "faction_generation" },
   feature:         { promptKey: "feature",         reason: "feature_generation", fiveE: true },
   deity:           { promptKey: "deity",           reason: "deity_generation" },
@@ -243,7 +245,10 @@ serve(serveUser(async ({ user, req, report }) => {
 
     // A generated spell's condition is vetted against its own text before it reaches the client (#1021). A safety
     // step: if it throws, the hold writes the charge as a free line and the user is not charged for the error.
-    const answer = generator === "spell" ? vetGeneratedSpell(data as Record<string, unknown>) : data;
+    // An item's armour and effects are kept only if they parse (#911 wave 5b); a bad effect is dropped and logged, never fatal.
+    const answer = generator === "spell" ? vetGeneratedSpell(data as Record<string, unknown>)
+      : generator === "item" ? vetGeneratedItem(data as Record<string, unknown>)
+      : data;
 
     return json({ ...answer, ai_provenance });
   });

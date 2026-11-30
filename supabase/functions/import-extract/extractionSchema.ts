@@ -259,7 +259,10 @@ const ITEM_DATA = obj({
   weight: NULLABLE_NUMBER,
   cost: NULLABLE_STRING,
   description: NULLABLE_STRING,
-  armor_class: NULLABLE_STRING,
+  armor_text: {
+    ...NULLABLE_STRING,
+    description: "Armour or shield only: the armour class exactly as printed, copied and never worked out or reworded (\"18\", \"11 + Dex modifier\", \"14 + Dex modifier (max 2)\", \"+1 (12 + Dex modifier)\", a shield's \"+2\"). Null for anything else.",
+  },
   properties: NULLABLE_STRING_ARRAY,
   charges: NULLABLE_INTEGER,
   weapon_range: NULLABLE_STRING,

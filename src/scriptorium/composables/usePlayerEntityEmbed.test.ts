@@ -76,7 +76,7 @@ describe("usePlayerEntityEmbed", () => {
   it("resolves an item by id, through the projection and by-id read, never a catalogue (#972)", () => {
     mocks.items.mockReturnValue({ data: ref([]), isLoading: ref(false) });
     mocks.storedRefs.mockReturnValue({
-      find: (id: string) => (id === "srd_rope" ? { id, name: "Hempen Rope", description: "", rarity: "mundane", item_type: "gear", properties: [], damage_rolls: null, armor_class: null, tags: [] } : undefined),
+      find: (id: string) => (id === "srd_rope" ? { id, name: "Hempen Rope", description: "", rarity: "mundane", item_type: "gear", properties: [], damage_rolls: null, armor: null, tags: [] } : undefined),
       isLoading: ref(false),
     });
     const { html } = usePlayerEntityEmbed("item", "srd_rope", "camp-1", theme);

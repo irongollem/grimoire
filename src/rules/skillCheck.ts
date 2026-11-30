@@ -4,7 +4,7 @@ import type { AbilityScores } from "../types/multiclass.types.ts";
 import type { RulesetKey } from "../types/ruleset.types.ts";
 import type { MonsterStatBlock } from "../types/monster.types.ts";
 import { abilityMod } from "./abilityScore.ts";
-import { d20Subject } from "./d20.ts";
+import { d20Subject, type D20Creature } from "./d20.ts";
 import { activeToggles } from "./features/characterFeatures.ts";
 import { subjectOf } from "./features/classEngine.ts";
 import type { RollMode } from "../systems/dnd5e/dice/rollMode.ts";
@@ -107,6 +107,8 @@ export function checkAnswer(input: {
   /** Facts of this roll as effects (`situational`), composed with everything else. */
   situation?: readonly Sourced[];
   accepted?: readonly Sourced[];
+  /** What the worn gear does and what it wears (`d20GearOf`): noisy armour's Stealth disadvantage, and the armour an effect's `when` asks about. */
+  gear?: Pick<D20Creature, "items" | "wearing">;
 }): CheckAnswer {
   const { source, jack, ability, skill } = input;
   const level = skill === undefined ? "none" : source.skill_proficiencies?.[skill] ?? "none";
@@ -122,6 +124,7 @@ export function checkAnswer(input: {
       level: input.level,
       toggles: input.toggles !== undefined ? input.toggles : source.class_choices === undefined ? [] : [...activeToggles(source.class_choices)],
       abilityScores: { str: scores.str, dex: scores.dex, con: scores.con, int: scores.int, wis: scores.wis, cha: scores.cha },
+      ...input.gear,
     }),
     {
       ruleset: jack.ruleset,

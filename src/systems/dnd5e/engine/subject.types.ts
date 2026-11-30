@@ -41,6 +41,13 @@ export interface WornShield {
   bonus: number;
 }
 
+/** What a creature has on, as a d20 question reads it: the body armour kind and the armour itself, and the shield. */
+export interface Wearing {
+  armor: ArmorWorn;
+  wornArmor: WornArmor | null;
+  shield: WornShield | null;
+}
+
 export interface EngineSubject {
   level: number;
   proficiencyBonus: number;
@@ -56,6 +63,11 @@ export interface EngineSubject {
   wornArmor?: WornArmor | null;
   /** The shield carried, or null: its bonus joins any base that allows a shield, and `when.shield` asks whether it is there. */
   shield: WornShield | null;
+  /**
+   * True when what the creature wears is not known (a roll asked before its gear is read): `armor` and `shield` are then not
+   * a statement, so an effect with a `when.armor` or `when.shield` is not applied but offered (`D20Result.offers`).
+   */
+  wornUnknown?: boolean;
   /** The current value of each custom rule tracker, by the rule's id (a `tracker` amount reads its source's). */
   trackers?: Readonly<Record<string, number>>;
   /** Keys of the toggles that are switched on. */

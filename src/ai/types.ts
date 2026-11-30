@@ -6,6 +6,8 @@ import type { SpellSchool } from "@/types/spell.types";
 import type { DamageRoll } from "@/systems/dnd5e/dice/damageExpression";
 import type { TrapType, TrapTrigger, TrapResetType, TrapSaveType, DamageEntry } from "@/types/trap.types";
 import type { AiProvenance } from "@/ai/provenance";
+import type { ItemArmor } from "@/types/itemRules.types";
+import type { PassiveEffect } from "@/systems/dnd5e/engine/effects.types";
 
 export interface NpcAiResult {
   name: string;
@@ -94,7 +96,10 @@ export interface ItemAiResult {
   weight: string | null;
   cost: string | null;
   damage_rolls: DamageRoll[] | null;
-  armor_class: string | null;
+  /** The mundane armour or shield, as data; vetted by `generate-entity-text`. A magic bonus is an effect. */
+  armor: ItemArmor | null;
+  /** What the item does while held: the passive effects that survived `vetGeneratedItemRules`. */
+  effects: PassiveEffect[];
   properties: string[];
   /** 2024 PHB Weapon Mastery property (weapons only) — normalized via normalizeAiItemMastery before use */
   mastery?: string | null;

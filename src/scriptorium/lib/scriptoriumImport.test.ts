@@ -418,7 +418,8 @@ describe("item entries in a book (#917)", () => {
     cost: null,
     weight: 2,
     damage_rolls: [],
-    armor_class: null,
+    armor: null,
+    mechanics: {},
     properties: [],
     requires_attunement: false,
     attunement_requirements: null,
@@ -439,6 +440,13 @@ describe("item entries in a book (#917)", () => {
     expect(entry?.querySelector(".sc-item-entry-type")?.textContent).toContain("Uncommon");
     expect(entry?.querySelector('img[data-art-kind="picture"]')?.getAttribute("alt")).toBe('The "Master\'s" Recipe Book');
     expect([...(entry?.querySelectorAll("p") ?? [])].map((p) => p.textContent)).toContain("One recipe works as a keepsake.");
+  });
+
+  it("prints an armour's armor class from its structured armor, and a plain item gets no Armor Class row", () => {
+    // Bug caught: the printed row still reading the dropped `armor_class` text, so every armour printed without its AC.
+    const chain = { ...item, item_type: "armor", armor: { kind: "body", category: "medium", base: 14, dex: 2 } } as unknown as Item;
+    expect(formatEntityEmbedBodyHtml({ type: "item", item: chain, spells: [] })).toContain("<strong>Armor Class</strong> 14 + Dex (max 2)");
+    expect(formatEntityEmbedBodyHtml({ type: "item", item, spells: [] })).not.toContain("Armor Class");
   });
 
   it("leaves the art out when the item has none", () => {
@@ -692,7 +700,8 @@ describe("formatItemForScriptorium — rows", () => {
       cost: null,
       weight: null,
       damage_rolls: [],
-      armor_class: null,
+      armor: null,
+    mechanics: {},
       properties: [],
       requires_attunement: false,
       attunement_requirements: null,

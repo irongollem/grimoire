@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchOpen5eItems, magicArmorClass, mapOpen5eV2Armor, mapOpen5eV2Weapon, mapOpen5eV2MagicItem } from "@/lib/library/open5eImport";
+import { fetchOpen5eItems, magicArmorMechanics, mapOpen5eV2Armor, mapOpen5eV2Weapon, mapOpen5eV2MagicItem } from "@/lib/library/open5eImport";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -92,6 +92,7 @@ describe("shield, ammunition and magic armor classification (#956)", () => {
   // What /v2/armor/ really returns for the 2024 Shield: category "heavy".
   const shield2024 = {
     key: "srd-2024_shield", name: "Shield", document: srd2024Document, ac_display: "2", category: "heavy",
+    ac_base: 2, ac_add_dexmod: false, ac_cap_dexmod: null, grants_stealth_disadvantage: false, strength_score_required: null,
   };
   const magic = (over: Partial<Parameters<typeof mapOpen5eV2MagicItem>[0]>) => ({
     key: "k", name: "n", desc: "", category: { name: "Wondrous Item", key: "wondrous-item" },
@@ -119,7 +120,9 @@ describe("shield, ammunition and magic armor classification (#956)", () => {
       new Map(),
     );
     expect(linked.item_type).toBe("shield");
-    expect(linked.armor_class).toBe("3");
+    // The bonus is on top of the shield: a +1 effect, not a rewritten base.
+    expect(linked.armor).toEqual({ kind: "shield", bonus: 2 });
+    expect(linked.mechanics).toEqual({ passive: [{ kind: "ac_bonus", add: [{ kind: "flat", value: 1 }] }] });
   });
 
   it("keeps a wondrous item whose name only contains the word as a prefix", () => {
@@ -134,11 +137,10 @@ describe("shield, ammunition and magic armor classification (#956)", () => {
     expect(item.item_type).toBe("ammunition");
   });
 
-  it("adds a magic armor's bonus to its base armor class", () => {
-    expect(magicArmorClass("14 + Dex modifier (max 2)", "Breastplate (+2)")).toBe("16 + Dex modifier (max 2)");
-    expect(magicArmorClass("16", "Chain Mail (+1)")).toBe("17");
-    expect(magicArmorClass("16", "Chain Mail")).toBe("16");
-    expect(magicArmorClass(null, "Armor (+1)")).toBeNull();
+  it("writes a magic armor's bonus as an effect on top of its base armour", () => {
+    expect(magicArmorMechanics("Breastplate (+2)")).toEqual({ passive: [{ kind: "ac_bonus", add: [{ kind: "flat", value: 2 }] }] });
+    expect(magicArmorMechanics("Chain Mail (+1)")).toEqual({ passive: [{ kind: "ac_bonus", add: [{ kind: "flat", value: 1 }] }] });
+    expect(magicArmorMechanics("Chain Mail")).toEqual({});
   });
 });
 
@@ -208,7 +210,8 @@ describe("item fields the mappers derive", () => {
     range: 0, long_range: 0, is_simple: false, is_improvised: false, ...over,
   });
   const armor = (over: Partial<Armor> = {}): Armor => ({
-    key: "srd-2024_plate", name: "Plate Armor", document: srd2024Document, ac_display: "18", category: "heavy", ...over,
+    key: "srd-2024_plate", name: "Plate Armor", document: srd2024Document, ac_display: "18", category: "heavy",
+    ac_base: 18, ac_add_dexmod: false, ac_cap_dexmod: null, grants_stealth_disadvantage: true, strength_score_required: 15, ...over,
   });
   const magic = (over: Partial<Magic> = {}): Magic => ({
     key: "k", name: "Thing", desc: "text", category: { name: "Wondrous Item", key: "wondrous-item" },
@@ -235,9 +238,31 @@ describe("item fields the mappers derive", () => {
     expect(mapOpen5eV2Armor(armor({ name: "Shieldwall Plate" })).item_type).toBe("armor");
   });
 
-  it("files armor whose Open5e category is Shield as a shield whatever its name, and an empty AC as none", () => {
-    expect(mapOpen5eV2Armor(armor({ name: "Buckler", category: "Shield" })).item_type).toBe("shield");
-    expect(mapOpen5eV2Armor(armor({ ac_display: "" })).armor_class).toBeNull();
+  it("files armor whose Open5e category is Shield as a shield whatever its name, and armour with no base as none", () => {
+    expect(mapOpen5eV2Armor(armor({ name: "Buckler", category: "Shield", ac_base: 1 })).item_type).toBe("shield");
+    expect(mapOpen5eV2Armor(armor({ name: "Buckler", category: "Shield", ac_base: 1 })).armor).toEqual({ kind: "shield", bonus: 1 });
+    expect(mapOpen5eV2Armor(armor({ ac_base: null })).armor).toBeNull();
+  });
+
+  // Bug caught: the armour was read from the `ac_display` prose, which has no Strength, no Stealth and no category, so a heavy armour lost its
+  // 15 Strength and its Stealth disadvantage, and Dex was guessed from the word "Dex".
+  it("reads the armour from Open5e's structured fields, not from the prose", () => {
+    expect(mapOpen5eV2Armor(armor()).armor).toEqual({ kind: "body", category: "heavy", base: 18, dex: "none", strength: 15, stealth_disadvantage: true });
+    const breastplate = armor({ name: "Breastplate", ac_display: "whatever the prose says", category: "medium", ac_base: 14, ac_add_dexmod: true, ac_cap_dexmod: 2, grants_stealth_disadvantage: false, strength_score_required: null });
+    expect(mapOpen5eV2Armor(breastplate).armor).toEqual({ kind: "body", category: "medium", base: 14, dex: 2 });
+    const leather = armor({ name: "Leather", category: "light", ac_base: 11, ac_add_dexmod: true, ac_cap_dexmod: null, grants_stealth_disadvantage: false, strength_score_required: null });
+    expect(mapOpen5eV2Armor(leather).armor).toEqual({ kind: "body", category: "light", base: 11, dex: "full" });
+    expect(mapOpen5eV2Armor(armor({ category: "exotic" })).armor).toBeNull();
+  });
+
+  it("a magic armour is its embedded base armour with a bonus effect, and a +1 item with no armour to add to gets none", () => {
+    const wrapped = magic({ name: "Plate Armor (+1)", category: { name: "Armor", key: "armor" }, armor: armor() });
+    const item = mapOpen5eV2MagicItem(wrapped, new Map());
+    expect(item.armor).toMatchObject({ kind: "body", base: 18 });
+    expect(item.mechanics).toEqual({ passive: [{ kind: "ac_bonus", add: [{ kind: "flat", value: 1 }] }] });
+    const bare = mapOpen5eV2MagicItem(magic({ name: "Armor (+1)", category: { name: "Armor", key: "armor" } }), new Map());
+    expect(bare.armor).toBeNull();
+    expect(bare.mechanics).toEqual({});
   });
 
   it("reads versatile damage from the property detail, and null when the weapon has none", () => {
@@ -289,8 +314,8 @@ describe("item fields the mappers derive", () => {
   it("carries the source identity a re-import matches on, for every kind of item", () => {
     const identity = { ruleset: "2024", source: "srd-2024", source_document_key: "srd-2024", source_revision: "System Reference Document 5.2" };
     expect(mapOpen5eV2Weapon(weapon())).toMatchObject({ ...identity, source_record_key: "srd-2024_battleaxe" });
-    expect(mapOpen5eV2Armor(armor({ ac_display: "14 + Dex modifier (max 2)" }))).toMatchObject({
-      ...identity, source_record_key: "srd-2024_plate", armor_class: "14 + Dex modifier (max 2)",
+    expect(mapOpen5eV2Armor(armor())).toMatchObject({
+      ...identity, source_record_key: "srd-2024_plate", armor: { kind: "body", category: "heavy", base: 18, dex: "none", strength: 15, stealth_disadvantage: true },
     });
     expect(mapOpen5eV2MagicItem(magic({ key: "srd-2024_ring" }), new Map())).toMatchObject({ ...identity, source_record_key: "srd-2024_ring" });
   });

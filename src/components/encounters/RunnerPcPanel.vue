@@ -24,7 +24,7 @@
       :saves="playerSaves"
       :check-bonus="abilityCheckBonus"
       @roll-ability="(key, label, mod) => emit('roll-d20', abilityCheckAsk(key, label, mod, { proficient: false }))"
-      @roll-save="(key, label, bonus) => emit('roll-d20', abilitySaveAsk(key, label, bonus))"
+      @roll-save="(key, label) => emit('roll-d20', abilitySaveAsk(key, label, saveBonus(key as SaveKey)))"
     />
     <!-- Skills -->
     <div class="detail-divider" />
@@ -108,7 +108,8 @@ import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
 import AbilityScoreTable from "@/components/common/statblock/AbilityScoreTable.vue";
 import FeatureActionsCard from "@/components/features/FeatureActionsCard.vue";
 import type { RollResult } from "@/lib/dice/dice";
-import type { SaveEntry } from "@/rules/characterChecks";
+import { savingThrowShown, type SaveEntry } from "@/rules/characterChecks";
+import { saveRollMode } from "@/rules/combat/savingThrow";
 import RunnerPcAttacks from "@/components/encounters/RunnerPcAttacks.vue";
 import RunnerPcConditions from "@/components/encounters/RunnerPcConditions.vue";
 import RunnerPcWildshape from "@/components/encounters/RunnerPcWildshape.vue";
@@ -124,7 +125,9 @@ import { useCharacterSpellsWithDetails } from "@/composables/party/useCharacterS
 import { useClassDefinitionsByIds } from "@/composables/rules/useClassDefinitionsByIds";
 import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
 import { jackOfAllTradesBonus, skillCheckBonus } from "@/rules/skillCheck";
-import { abilityCheckAsk, abilitySaveAsk, characterSkillAsk, type RunnerD20Ask } from "@/composables/encounters/runnerD20";
+import { abilityCheckAsk, abilitySaveAsk, characterSkillAsk, memberD20Extras, wornForm, type RunnerD20Ask } from "@/composables/encounters/runnerD20";
+import { useMemberGrants } from "@/composables/features/useGrantedClassFeatures";
+import { useWornGear } from "@/composables/party/useWornGear";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { classLabel } from "@/lib/party/classLabel";
 import { useArmorClass } from "@/composables/party/useArmorClass";
@@ -211,18 +214,22 @@ const playerScores = computed(() => ({
 
 function saveBonus(key: SaveKey): number {
   const base = abilityMod(member[key]);
-  const profs: string[] = member.saving_throw_proficiencies ?? [];
-  return profs.includes(key) ? base + profBonus.value : base;
+  return member.saving_throw_proficiencies.includes(key) ? base + profBonus.value : base;
 }
 
-const playerSaves = computed<Record<string, SaveEntry>>(() =>
-  Object.fromEntries(
-    ABILITY_KEYS.map((s) => [
-      s.key,
-      { bonus: saveBonus(s.key as SaveKey), proficient: (member.saving_throw_proficiencies ?? []).includes(s.key) },
-    ]),
-  ),
-);
+// What the rules know of the character besides its conditions, as the runner's rolls get it (`memberD20Extras`): the gear's
+// effects are in it once, so the save shown here (entry + the engine's flat bonus) is the one `useRunnerRolls` rolls.
+const grants = useMemberGrants(() => member);
+const { wornGearFor, isReady: gearReady } = useWornGear();
+const playerSaves = computed<Record<string, SaveEntry>>(() => {
+  const creature = { conditions: member.conditions, ...memberD20Extras(member, grants.granted.value, wornForm(combatant, monsters), { worn: wornGearFor(member.id), ready: gearReady.value }) };
+  return Object.fromEntries(
+    ABILITY_KEYS.map((s) => {
+      const entry = { bonus: saveBonus(s.key as SaveKey), proficient: member.saving_throw_proficiencies.includes(s.key as SaveKey) };
+      return [s.key, { ...entry, bonus: savingThrowShown(entry, saveRollMode({ creature, ability: s.key, ruleset: ruleset.value })) }];
+    }),
+  );
+});
 
 function skillProf(key: string) {
   return member.skill_proficiencies?.[key as keyof typeof member.skill_proficiencies] ?? "none";

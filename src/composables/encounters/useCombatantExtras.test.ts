@@ -10,6 +10,13 @@ vi.mock("@/composables/features/useGrantedClassFeatures", () => ({
   useCampaignGrants: () => ({ grantedFor: () => [], settled: () => gate.value }),
 }));
 
+const gear = vi.hoisted(() => ({ ready: undefined as unknown as { value: boolean } }));
+vi.mock("@/composables/party/useWornGear", async () => {
+  const { ref } = await import("vue");
+  gear.ready = ref(true);
+  return { useWornGear: () => ({ wornGearFor: () => [], isReady: gear.ready }) };
+});
+
 import { useCombatantExtras } from "./useCombatantExtras";
 
 const pm = { id: "pm", class_choices: {}, level: 5, proficiency_bonus: 3, str: 8, dex: 14, con: 12, int: 10, wis: 10, cha: 10 } as PartyMember;
@@ -39,6 +46,18 @@ describe("useCombatantExtras", () => {
     expect(done).toBe(false);
     release();
     expect(await pending).toMatchObject({ level: 5, proficiencyBonus: 3 });
+  });
+
+  // Bug caught: initiative rolled before the inventory lands, so an item's bonus is missed.
+  it("waits for the worn gear before it answers", async () => {
+    gear.ready.value = false;
+    const pending = useCombatantExtras(() => [pm]).extrasFor(pc());
+    let done = false;
+    void pending.then(() => { done = true; });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(done).toBe(false);
+    gear.ready.value = true;
+    expect(await pending).toMatchObject({ level: 5 });
   });
 
   // Bug caught: a wild-shaped druid's initiative reading the druid's own Dexterity.

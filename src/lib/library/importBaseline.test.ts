@@ -1,0 +1,79 @@
+import { describe, expect, it } from "vitest";
+import { baselineOf, jsonEqual, mergeImportedItem, mergeImportedItems, mergeOwnedFields } from "@/lib/library/importBaseline";
+
+const PLATE = { kind: "body", category: "heavy", base: 18, dex: "none" };
+const PLATE_NOISY = { ...PLATE, strength: 15, stealth_disadvantage: true };
+const PLUS_1 = { passive: [{ kind: "ac_bonus", add: [{ kind: "flat", value: 1 }] }] };
+
+const incoming = (armor: unknown, mechanics: unknown = {}) => ({ name: "Plate", source_document_key: "srd", source_record_key: "srd_plate", armor, mechanics, provenance: { provider: "open5e-v2" }, description: "from the book" });
+const stored = (armor: unknown, mechanics: unknown, imported?: Record<string, unknown>) => ({
+  source_document_key: "srd", source_record_key: "srd_plate", armor, mechanics, provenance: imported === undefined ? { provider: "open5e-v2" } : { provider: "open5e-v2", imported },
+});
+
+describe("mergeImportedItem", () => {
+  it("a new row is written as it comes, with the baseline of what the import wrote", () => {
+    const { row, kept } = mergeImportedItem(null, incoming(PLATE, {}));
+    expect(row.armor).toEqual(PLATE);
+    expect(row.provenance).toEqual({ provider: "open5e-v2", imported: { armor: PLATE, mechanics: {} } });
+    expect(kept).toEqual([]);
+  });
+
+  it("refreshes a field that still holds what the import last wrote", () => {
+    const { row, kept } = mergeImportedItem(stored(PLATE, {}, { armor: PLATE, mechanics: {} }), incoming(PLATE_NOISY, {}));
+    expect(row.armor).toEqual(PLATE_NOISY);
+    expect(kept).toEqual([]);
+  });
+
+  // Bug caught: a re-import wrote the book's `armor` and `mechanics` over an enhanced row (a +1 effect added by hand, Elven Chain's real AC), undoing the work.
+  it("keeps a field that was edited since the import, and brings the baseline forward for the one that was not", () => {
+    const edited = stored(PLATE, PLUS_1, { armor: PLATE, mechanics: {} });
+    const { row, kept } = mergeImportedItem(edited, incoming(PLATE_NOISY, {}));
+    expect(row.mechanics).toEqual(PLUS_1);
+    expect(row.armor).toEqual(PLATE_NOISY);
+    expect(kept).toEqual(["mechanics"]);
+    expect((row.provenance as unknown as { imported: unknown }).imported).toEqual({ armor: PLATE_NOISY, mechanics: {} });
+  });
+
+  it("with no baseline, keeps what is filled in and fills what is empty", () => {
+    const { row, kept } = mergeImportedItem(stored(PLATE, {}), incoming({ ...PLATE, base: 17 }, PLUS_1));
+    expect(row.armor).toEqual(PLATE);
+    expect(row.mechanics).toEqual(PLUS_1);
+    expect(kept).toEqual(["armor"]);
+  });
+
+  it("keeps the other columns the import writes", () => {
+    expect(mergeImportedItem(stored(PLATE, {}, { armor: PLATE, mechanics: {} }), incoming(PLATE, {})).row.description).toBe("from the book");
+  });
+});
+
+describe("mergeImportedItems", () => {
+  it("matches a stored row by source identity and reports what it kept, by name", () => {
+    const rows = [incoming(PLATE_NOISY), { ...incoming(PLATE), source_record_key: "srd_other", name: "Other" }];
+    const result = mergeImportedItems(rows, [stored(PLATE, PLUS_1, { armor: PLATE, mechanics: {} })]);
+    expect(result.rows[0].mechanics).toEqual(PLUS_1);
+    expect(result.rows[1].mechanics).toEqual({});
+    expect(result.kept).toEqual([{ name: "Plate", fields: ["mechanics"] }]);
+  });
+
+  // Bug caught: a row with no source identity matched a stored row that has none either, so one homebrew item's edits overwrote another's.
+  it("a row with no source identity is written as new, even beside a stored row that has none", () => {
+    const row = { name: "Homebrew", armor: PLATE, mechanics: {}, provenance: {} };
+    const nameless = { source_document_key: null, source_record_key: null, armor: null, mechanics: PLUS_1, provenance: {} } as unknown as Parameters<typeof mergeImportedItems>[1][number];
+    expect(mergeImportedItems([row], [stored(null, PLUS_1), nameless]).rows[0]).toMatchObject({ armor: PLATE, mechanics: {} });
+  });
+});
+
+describe("the shared helpers", () => {
+  it("jsonEqual ignores key order and respects array order", () => {
+    expect(jsonEqual({ a: 1, b: { c: 2 } }, { b: { c: 2 }, a: 1 })).toBe(true);
+    expect(jsonEqual([1, 2], [2, 1])).toBe(false);
+  });
+  it("mergeOwnedFields leaves a field the incoming row has no opinion on alone", () => {
+    const r = mergeOwnedFields(["armor", "mechanics"], { armor: PLATE, mechanics: PLUS_1 }, { armor: PLATE_NOISY });
+    expect(Object.keys(r.update)).toEqual([]);
+    expect(r.kept).toEqual(["armor"]);
+  });
+  it("baselineOf records null for a field the row lacks", () => {
+    expect(baselineOf(["armor"], {})).toEqual({ armor: null });
+  });
+});

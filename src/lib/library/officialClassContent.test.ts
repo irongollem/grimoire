@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   IMPORT_OWNED_FIELDS,
-  jsonEqual,
   mergeImportedFeature,
   officialIdentity,
   planOfficialClassContent,
@@ -9,6 +8,7 @@ import {
   textToTiptap,
   unionFeatureMap,
 } from "@/lib/library/officialClassContent";
+import { jsonEqual } from "@/lib/library/importBaseline";
 import { JACK_OF_ALL_TRADES_2024_EFFECT, JACK_OF_ALL_TRADES_EFFECT } from "@/rules/features/catalogue/passives";
 import { SRD_2014_FEATURES } from "@/rules/features/catalogue/srd2014";
 import { SRD_2024_FEATURES } from "@/rules/features/catalogue/srd2024";

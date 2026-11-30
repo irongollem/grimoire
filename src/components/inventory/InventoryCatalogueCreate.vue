@@ -23,10 +23,6 @@
         <span class="text-caption text-muted-foreground">Weight (lb)</span>
         <AppInput v-model.number="weight" type="number" min="0" step="any" tone="default" size="body" :disabled="busy" />
       </label>
-      <label v-if="isArmorType(itemType)" class="block space-y-1">
-        <span class="text-caption text-muted-foreground">Armor class</span>
-        <AppInput v-model="armorClass" tone="default" size="body" placeholder="e.g. 12 + DEX" :disabled="busy" />
-      </label>
       <template v-if="isWeaponType(itemType)">
         <label class="block space-y-1">
           <span class="text-caption text-muted-foreground">Damage dice</span>
@@ -40,6 +36,7 @@
         </label>
       </template>
     </div>
+    <ItemArmorBlock v-if="mode === 'manual' && isArmorType(itemType)" :item-type="itemType" :armor="armor" :errors="armorErrors" @update:armor="armor = $event" />
     <label v-if="mode === 'ai'" class="block space-y-1">
       <span class="text-caption text-muted-foreground">Describe the item</span>
       <textarea
@@ -78,6 +75,10 @@ import AppInput from "@/components/common/controls/AppInput.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import ToggleSwitch from "@/components/common/controls/ToggleSwitch.vue";
+import ItemArmorBlock from "@/components/items/ItemArmorBlock.vue";
+import { armorOfType } from "@/components/items/itemArmorDraft";
+import { parseItemArmor } from "@/rules/items/itemRules";
+import type { ItemArmor } from "@/types/itemRules.types";
 import RichTextEditor from "@/components/common/richtext/RichTextEditor.vue";
 import { useCreateItem } from "@/composables/items/useItems";
 import { useCampaignStore } from "@/stores/campaign";
@@ -106,7 +107,8 @@ const itemName = ref(props.name);
 const itemType = ref<ItemType>("gear");
 const rarity = ref<ItemRarity>("mundane");
 const weight = ref<number | null>(null);
-const armorClass = ref("");
+const armor = ref<ItemArmor | null>(null);
+const armorErrors = computed(() => parseItemArmor(armorOfType(itemType.value, armor.value)).errors);
 const damageDice = ref("");
 const damageType = ref<DamageType>("bludgeoning");
 const description = ref("");
@@ -134,7 +136,8 @@ function manualPayload(campaignId: string): ItemInsert {
     damage_rolls: isWeaponType(itemType.value) && damageDice.value.trim()
       ? [{ dice: damageDice.value.trim(), type: damageType.value }]
       : null,
-    armor_class: isArmorType(itemType.value) ? armorClass.value.trim() || null : null,
+    armor: armorOfType(itemType.value, armor.value),
+    mechanics: {},
     properties: [],
     charges: null, recharge: null, spell_ids: [], description: description.value,
     source: null, tags: [], image_url: null, is_arcane_focus: false, curse_description: null,
@@ -153,6 +156,7 @@ async function submit() {
   error.value = null;
   try {
     assertCampaign(campaignId);
+    if (props.mode === "manual" && armorErrors.value.length > 0) throw new Error(armorErrors.value[0]);
     if (props.mode === "manual" && isWeaponType(itemType.value) && damageDice.value.trim() && !parseExpression(damageDice.value)) {
       throw new Error("Enter valid damage dice, such as 1d8.");
     }

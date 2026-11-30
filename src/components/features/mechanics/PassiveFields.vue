@@ -71,7 +71,7 @@
       </AppSelect>
     </MechField>
 
-    <PassiveWhenFields :when="effect.when" @update:when="(key, value) => emit('update:effect', withWhen(effect, key, value))" />
+    <PassiveWhenFields :when="effect.when" :item="item" @update:when="(key, value) => emit('update:effect', withWhen(effect, key, value))" />
   </div>
 </template>
 
@@ -97,7 +97,11 @@ import PassiveFields from "./PassiveFields.vue";
  * One passive effect as fields (#911). The fields of a kind come from `PASSIVE_KIND_SPECS`, so this component knows
  * nothing about any one kind: a new kind in the registry shows up here by itself.
  */
-const { effect } = defineProps<{ effect: PassiveEffect }>();
+const { effect, item = false } = defineProps<{
+  effect: PassiveEffect;
+  /** An item effect: its `when` can also ask for attunement and say it works without being worn. */
+  item?: boolean;
+}>();
 const emit = defineEmits<{ "update:effect": [value: PassiveEffect] }>();
 
 type Rec = Record<string, unknown>;

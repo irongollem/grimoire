@@ -56,7 +56,7 @@ create function pg_temp.draft(p_new boolean) returns jsonb language sql as $$
           'rules_text', 'It chirps when a creature enters the room.',
           'description', E'A tiny brass bird.\n\nIt chirps when a creature enters the room.',
           'requires_attunement', false, 'attunement_requirements', null, 'charges', null, 'recharge', null,
-          'damage_rolls', null, 'armor_class', null, 'properties', jsonb_build_array('tiny'), 'tags', jsonb_build_array('clockwork')),
+          'damage_rolls', null, 'armor', null, 'passive', '[]'::jsonb, 'properties', jsonb_build_array('tiny'), 'tags', jsonb_build_array('clockwork')),
         'name', 'Clockwork Sparrow', 'rarity', 'common', 'item_type', 'gear', 'value_cp', 4000)
       else jsonb_build_object(
         'ref', jsonb_build_object('library_item_id', 'srd_a5e_aegis_of_the_eternal_moon'), 'new', null,

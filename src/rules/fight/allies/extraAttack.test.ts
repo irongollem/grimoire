@@ -82,8 +82,8 @@ describe("attacksPerAttackAction: a Warlock's Thirsting Blade", () => {
   });
 });
 
-const LONGSWORD = { id: "ls", name: "Longsword", item_type: "weapon", properties: ["versatile"], tags: [], subtype: null, charges: null, weapon_range: null, damage_rolls: [{ dice: "1d8", type: "slashing" }] } as unknown as Item;
-const SHORTBOW = { id: "bow", name: "Shortbow", item_type: "weapon", properties: ["ammunition", "two-handed"], tags: [], subtype: "Shortbow", charges: null, weapon_range: "80/320", damage_rolls: [{ dice: "1d6", type: "piercing" }] } as unknown as Item;
+const LONGSWORD = { id: "ls", name: "Longsword", item_type: "weapon", armor: null, mechanics: {}, properties: ["versatile"], tags: [], subtype: null, charges: null, weapon_range: null, damage_rolls: [{ dice: "1d8", type: "slashing" }] } as unknown as Item;
+const SHORTBOW = { id: "bow", name: "Shortbow", item_type: "weapon", armor: null, mechanics: {}, properties: ["ammunition", "two-handed"], tags: [], subtype: "Shortbow", charges: null, weapon_range: "80/320", damage_rolls: [{ dice: "1d6", type: "piercing" }] } as unknown as Item;
 const held = (id: string, itemId: string, name: string, slot: string) => ({ id, item_id: itemId, library_item_id: null, name, quantity: 1, carried_by: "pm-1", slot }) as unknown as PartyInventoryItem;
 const arrows = { id: "ar", item_id: null, library_item_id: null, name: "Arrows", quantity: 20, carried_by: "pm-1", slot: null, location: "belt", is_container: false, container_id: null, current_charges: null, quality: "standard" } as unknown as PartyInventoryItem;
 

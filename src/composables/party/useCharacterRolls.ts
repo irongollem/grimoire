@@ -11,8 +11,8 @@ import { useTableRuleset } from "@/composables/rules/useRuleset";
 import type { RollToastResult } from "@/components/common/feedback/RollToast.vue";
 import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
 import type { AbilityKey } from "@/systems/dnd5e/engine/effects.types";
-import { effectiveAbilityScores, savingThrowEntries } from "@/rules/characterChecks";
-import { savingThrowItemBonus } from "@/rules/armorClass";
+import { effectiveAbilityScores, savingThrowEntries, savingThrowShown } from "@/rules/characterChecks";
+import { d20GearOf, gearSettled } from "@/composables/party/d20Gear";
 import { useWornGear } from "@/composables/party/useWornGear";
 import { characterRolls, type CharacterRolls } from "@/composables/party/characterRolls";
 import { jackOfAllTradesBonus } from "@/rules/skillCheck";
@@ -31,6 +31,9 @@ export function useCharacterD20(member: MaybeRefOrGetter<PartyMember | null | un
   const { ruleset } = useTableRuleset();
   const { activeWildshape, beastMonster } = useWildshapeForm(member);
   const { jack, features, level, settled } = useJackOfAllTrades(member);
+  // What worn gear does (a Ring of Protection's +1 to saves, noisy armour's Stealth disadvantage), handed to every d20 once.
+  // Not while a Wild Shape form is worn: the form wears nothing, as for armour class.
+  const { wornGearFor, isReady } = useWornGear();
 
   // Beast's ability scores override STR/DEX/CON; player keeps INT/WIS/CHA.
   const effectiveScores = computed(() =>
@@ -49,7 +52,14 @@ export function useCharacterD20(member: MaybeRefOrGetter<PartyMember | null | un
     level: () => level.value,
     scores: () => effectiveScores.value,
     ruleset: () => ruleset.value,
-    settled,
+    gear: () => {
+      const m = toValue(member);
+      return m ? d20GearOf(wornGearFor(m.id), { ready: isReady.value, shaped: activeWildshape.value !== null }) : {};
+    },
+    settled: async () => {
+      await settled();
+      await gearSettled(isReady);
+    },
   });
   return { rolls, jack, effectiveScores, overrideScores, activeWildshape, beastMonster };
 }
@@ -66,15 +76,15 @@ export function useCharacterRolls(member: MaybeRefOrGetter<PartyMember | null | 
   const { promptRoll } = usePromptedRoll();
   const { rolls, jack, effectiveScores, overrideScores, activeWildshape, beastMonster } = useCharacterD20(member);
 
-  // What worn, attuned items add to every save (a Ring or Cloak of Protection, DMG 2014 ch. 7), by the one rule the
-  // server rolls a save with (`playerSaveBonus`), so the sheet shows the number a fight uses. Not while Wild Shaped:
-  // the form wears nothing, as for armour class.
-  const { wornGearFor } = useWornGear();
-  const itemSaveBonus = computed(() => {
-    const m = toValue(member);
-    return !m || activeWildshape.value !== null ? 0 : savingThrowItemBonus(wornGearFor(m.id));
+  // The save as the sheet shows it is the number a roll adds the die to: the entry (ability modifier, proficiency) plus the
+  // engine's flat bonus for a save (gear, features, Exhaustion), the one `rollSave` rolls with. `against` is unstated here, so
+  // an effect that waits on what the save resists is offered at the roll, not shown.
+  const saveEntries = computed(() => savingThrowEntries(toValue(member), effectiveScores.value));
+  const saves = computed(() => {
+    const entries = saveEntries.value;
+    if (entries === undefined) return undefined;
+    return Object.fromEntries(Object.entries(entries).map(([key, entry]) => [key, { ...entry, bonus: savingThrowShown(entry, rolls.save(key as SaveAbility)) }]));
   });
-  const saves = computed(() => savingThrowEntries(toValue(member), effectiveScores.value, itemSaveBonus.value));
 
   // Roll toast (shared across all rolling children).
   const lastRoll = ref<RollToastResult | null>(null);
@@ -114,10 +124,16 @@ export function useCharacterRolls(member: MaybeRefOrGetter<PartyMember | null | 
     const answer = rolls.check(key as AbilityKey);
     return doRoll(`${label} Check`, answer, answer.base, override);
   }
-  /** A saving throw: `bonus` is the sheet's own number (proficiency, worn gear); the engine adds the rest. What it resists is unstated, so it is offered. */
-  async function rollSave(key: string, label: string, bonus: number, override: RollMode | null = null) {
+  /**
+   * A saving throw: the base is the entry's own number (ability modifier, proficiency) and the engine adds the rest once, gear
+   * included. The `_shown` number the table emits already holds that sum, so adding it to the answer again would count it twice.
+   * What it resists is unstated, so it is offered.
+   */
+  async function rollSave(key: string, label: string, _shown: number, override: RollMode | null = null) {
     await rolls.settled();
-    return doRoll(`${label} Save`, rolls.save(key as SaveAbility), bonus, override);
+    const entry = saveEntries.value?.[key];
+    if (entry === undefined) return null;
+    return doRoll(`${label} Save`, rolls.save(key as SaveAbility), entry.bonus, override);
   }
 
   const { mutateAsync: updateMember } = useUpdatePartyMember();

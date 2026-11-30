@@ -15,8 +15,8 @@ import type { SaveAbility } from "../../types/statBlock.types.ts";
 import type { EngineFeature } from "../../systems/dnd5e/engine/subject.types.ts";
 import type { AppliedCondition } from "../../types/condition.types.ts";
 import { boonArmorClass } from "./boons.ts";
-import { parseArmorClass } from "./targeting.ts";
-import { calculateAc, savingThrowItemBonus, wornGearByMember } from "../armorClass.ts";
+import { monsterArmorClass } from "./targeting.ts";
+import { calculateAc, gearEffects, wearingOf, wornGearByMember } from "../armorClass.ts";
 import { effectiveAbilityScores, savingThrowEntries } from "../characterChecks.ts";
 import { abilityMod } from "../abilityScore.ts";
 import { NO_JACK, skillCheckBonus } from "../skillCheck.ts";
@@ -136,7 +136,7 @@ export function playerArmorClass(sheets: PlayerSheets, memberId: string, conditi
   const member = memberRow(sheets, memberId);
   if (!member) return null;
   if (member.wildshape_state) {
-    const beast = parseArmorClass(member.wildshape_state.beast_ac);
+    const beast = monsterArmorClass(member.wildshape_state.beast_ac);
     return beast === null ? null : beast + boonArmorClass(conditions);
   }
   const gear = wornGearByMember(sheets.inventory, sheets.items)[member.id] ?? [];
@@ -145,10 +145,9 @@ export function playerArmorClass(sheets: PlayerSheets, memberId: string, conditi
 
 /**
  * The bonus on this player's saving throw: the ability modifier from the scores in effect (a Wild Shape form's
- * STR, DEX and CON replace theirs) plus the proficiency bonus when they are proficient, plus what their worn, attuned
- * gear adds to saves (`savingThrowItemBonus`; none while Wild Shaped, where the beast's own statistics are used and the
- * gear does not work, as `playerArmorClass` has it). Class features such as Aura of Protection are not added: neither is
- * the sheet's. Null when the character's row was not read.
+ * STR, DEX and CON replace theirs) plus the proficiency bonus when they are proficient,  and nothing
+ * else: what their gear and features add to the roll reaches it through the engine (`playerD20Extras`, whose `items` hold the
+ * gear's effects), once, so no bonus is counted here as well. Null when the character's row was not read.
  */
 export function playerSaveBonus(sheets: PlayerSheets, memberId: string, ability: SaveAbility): number | null {
   const member = memberRow(sheets, memberId);
@@ -156,8 +155,7 @@ export function playerSaveBonus(sheets: PlayerSheets, memberId: string, ability:
   const form = member.wildshape_state;
   const beast = form ? (sheets.beasts.find((b) => b.id === form.monster_id)?.stat_block ?? null) : null;
   const scores = effectiveAbilityScores(member, { active: form !== null, statBlock: beast });
-  const gear = form ? [] : (wornGearByMember(sheets.inventory, sheets.items)[member.id] ?? []);
-  const entry = savingThrowEntries(member, scores, savingThrowItemBonus(gear))?.[ability];
+  const entry = savingThrowEntries(member, scores)?.[ability];
   return entry ? entry.bonus : null;
 }
 
@@ -199,8 +197,13 @@ export function playerD20Extras(sheets: PlayerSheets, memberId: string): D20Extr
   if (!member) return {};
   const form = member.wildshape_state;
   const beast = form ? (sheets.beasts.find((b) => b.id === form.monster_id)?.stat_block ?? null) : null;
+  // The gear's effects (a Ring of Protection's save bonus, noisy armour's Stealth); none while Wild Shaped, where the form wears nothing, as for armour class.
+  const gear = form ? [] : (wornGearByMember(sheets.inventory, sheets.items)[member.id] ?? []);
   return {
     features: memberFeatures(sheets, memberId),
+    items: gearEffects(gear).effects,
+    // What they wear, so an effect that asks about armour or a shield is judged true to life; nothing while Wild Shaped (the form wears none).
+    ...(form ? {} : { wearing: wearingOf(gear) }),
     level: member.levels_spent,
     proficiencyBonus: member.proficiency_bonus,
     abilityScores: effectiveAbilityScores(member, { active: form !== null, statBlock: beast }),

@@ -241,7 +241,7 @@ describe("computeOptions for an ally", () => {
     { pieces: 1, offered: ["Extra Attack (Handaxe (thrown) + Dagger (thrown))"], notOffered: ["Action Surge (Handaxe (thrown) + Dagger (thrown))"] },
     { pieces: 2, offered: ["Extra Attack (Handaxe (thrown))", "Action Surge (Handaxe (thrown) + Dagger (thrown))"], notOffered: [] },
   ])("lists the mixed sets a Fighter with $pieces of each throwing weapon can make", async ({ pieces, offered, notOffered }) => {
-    const weapon = (id: string, name: string, dice: string) => ({ id, name, item_type: "weapon", properties: ["light", "thrown"], tags: [], subtype: null, charges: null, weapon_range: "20/60", damage_rolls: [{ dice, type: "piercing" }], rarity: "mundane", image_url: null, description: "" });
+    const weapon = (id: string, name: string, dice: string) => ({ id, name, item_type: "weapon", armor: null, mechanics: {}, properties: ["light", "thrown"], tags: [], subtype: null, charges: null, weapon_range: "20/60", damage_rolls: [{ dice, type: "piercing" }], rarity: "mundane", image_url: null, description: "" });
     const stack = (id: string, itemId: string, name: string) => ({ id, item_id: itemId, library_item_id: null, name, quantity: pieces, carried_by: "pm-pc", slot: "main_hand", location: "equipped", quality: "standard" });
     const fighter = { id: "cls-fig", party_member_id: "pm-pc", class_name: "Fighter", class_definition_id: "def-fig", class_definition_kind: "system", subclass_name: null, subclass_definition_id: null, subclass_variant: null, levels: 5, is_primary: true, hit_dice_used: 0, sort_order: 0 } as unknown as CharacterClass;
     const sheets = {

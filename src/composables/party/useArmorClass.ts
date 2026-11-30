@@ -52,7 +52,7 @@ function useArmorClassImpl() {
     await grants.settled();
   }
 
-  return { acFor, acBreakdownFor, wornGearFor: gear.wornGearFor, isReady, settled };
+  return { acFor, acBreakdownFor, wornGearFor: gear.wornGearFor, gearReady: gear.isReady, isReady, settled };
 }
 
 /** Shared across all instances (see composable docstring above). */

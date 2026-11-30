@@ -1,4 +1,4 @@
-import { savingThrowItemBonus } from "@/rules/armorClass";
+import { d20GearOf } from "@/composables/party/d20Gear";
 import { useWornGear } from "@/composables/party/useWornGear";
 import { computed, toValue, type MaybeRefOrGetter } from "vue";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
@@ -13,21 +13,21 @@ import type { PartyMember } from "@/types/party.types";
 
 /**
  * What the played character adds to the roll the table asked for, from the sheet's own rules (`checkBonus`). Null
- * until the character and its class rows have loaded: Jack of All Trades hangs on them, and a bonus shown short for
+ * until the character, its class rows and its worn gear have loaded: Jack of All Trades and a ring hang on them, and a bonus shown short for
  * a moment is a number the player would roll on.
  */
 export function useTableCheck(member: MaybeRefOrGetter<PartyMember | null | undefined>, ask: MaybeRefOrGetter<RollAsk | null>) {
   const { ruleset } = useTableRuleset();
   const { activeWildshape, beastMonster } = useWildshapeForm(member);
   const { jack } = useJackOfAllTrades(member);
-  const { wornGearFor } = useWornGear();
+  const { wornGearFor, isReady: gearReady } = useWornGear();
   const classes = useCharacterClasses(computed(() => toValue(member)?.id ?? null));
 
   return computed<CheckBonus | null>(() => {
     const m = toValue(member);
     const asked = toValue(ask);
-    if (!m || !asked || classes.data.value === undefined) return null;
+    if (!m || !asked || classes.data.value === undefined || !gearReady.value) return null;
     const scores = effectiveAbilityScores(m, { active: activeWildshape.value !== null, statBlock: beastMonster.value?.stat_block });
-    return checkBonus(asked, { member: m, scores, jack: jack.value, level: levelsSpent(classes.data.value), ruleset: ruleset.value, itemSaveBonus: activeWildshape.value ? 0 : savingThrowItemBonus(wornGearFor(m.id)) });
+    return checkBonus(asked, { member: m, scores, jack: jack.value, level: levelsSpent(classes.data.value), ruleset: ruleset.value, gear: d20GearOf(wornGearFor(m.id), { ready: true, shaped: activeWildshape.value !== null }) });
   });
 }

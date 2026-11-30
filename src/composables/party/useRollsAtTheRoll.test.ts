@@ -9,7 +9,14 @@ const g = vi.hoisted(() => ({
   landed: false,
   started: vi.fn(),
   stopped: vi.fn(),
+  gear: [] as unknown[],
+  gearReady: true,
 }));
+
+vi.mock("@/composables/party/useWornGear", async () => {
+  const { computed } = await import("vue");
+  return { useWornGear: () => ({ wornGearFor: () => g.gear, isReady: computed(() => g.gearReady) }) };
+});
 
 vi.mock("@/composables/rules/useRuleset", () => ({ useTableRuleset: () => ({ ruleset: { value: "2014" } }) }));
 vi.mock("@/composables/party/useJackOfAllTrades", async () => {
@@ -43,6 +50,8 @@ beforeEach(() => {
   g.landed = false;
   g.features = [levelBonus];
   g.level = 4;
+  g.gear = [];
+  g.gearReady = true;
 });
 
 describe("useRollsAtTheRoll", () => {
@@ -56,6 +65,27 @@ describe("useRollsAtTheRoll", () => {
     // Bug caught: the roll scored on the stand-in while the rows load (no features, no level), a total the chat keeps.
     const rolls = await host()(member, async (r) => r.attack().bonus);
     expect(rolls).toBe(4);
+  });
+
+  // DMG 2014 ch. 7 "Ring of Protection". Bug caught: a concentration save (rolled where no sheet is mounted) scored without the
+  // character's gear, one short of the sheet's own Constitution save.
+  it("hands the roll the worn ring's save bonus, and not while a Wild Shape form is worn", async () => {
+    g.gear = [{ slot: "ring", attuned: true, equipped: true, identified: true, item: { id: "r", name: "Ring of Protection", item_type: "ring", armor: null, mechanics: { passive: [{ kind: "d20_bonus", test: { roll: "save" }, add: [{ kind: "flat", value: 1 }], when: { attuned: true } }] } } }];
+    expect(await host()(member, async (r) => r.save("con", { kind: "concentration" }).bonus)).toBe(1);
+    expect(await host()({ ...member, wildshape_state: { monster_id: "wolf" } } as unknown as PartyMember, async (r) => r.save("con", { kind: "concentration" }).bonus)).toBe(0);
+  });
+
+  // Bug caught: a gear read that never lands (an error) hanging the roll for ever.
+  it("scores the roll without the gear when it never loads, rather than hang", async () => {
+    vi.useFakeTimers();
+    try {
+      g.gearReady = false;
+      const rolled = host()(member, async (r) => r.save("con").bonus);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(await rolled).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("stops reading when the roll is done, even when it throws", async () => {

@@ -298,7 +298,8 @@ export interface ExtractedItem {
   cost?: string;
   /** Mechanical, uncapped. */
   description?: string;
-  armor_class?: string;
+  /** The armour class as printed ("14 + Dex modifier (max 2)"). Read once by `armorFromImportedText` when the row is built; never stored. */
+  armor_text?: string;
   properties?: string[];
   charges?: number;
   weapon_range?: string;

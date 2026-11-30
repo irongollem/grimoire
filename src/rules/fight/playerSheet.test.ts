@@ -6,16 +6,19 @@ import { describe, expect, it } from "vitest";
 import type { PartyInventoryItem } from "@/types/inventory.types";
 import type { Item } from "@/types/item.types";
 import type { WildshapeState } from "@/types/encounter.types";
+import { saveRollMode } from "@/rules/combat/savingThrow";
+import type { PassiveEffect } from "@/systems/dnd5e/engine/effects.types";
+import type { SaveAbility } from "@/types/statBlock.types";
 import { BARBARIAN_UNARMORED_DEFENSE_EFFECT } from "@/rules/features/catalogue/passives";
 import { sheetsOf } from "../../test/playerSheets";
 import { NO_CASTING, playerArmorClass, playerD20Extras, playerSaveBonus, playerSkillBonus, type PlayerSheetRow, type PlayerSheets } from "./playerSheet";
 
 function item(over: Partial<Item>): Item {
-  return { id: "i1", user_id: "u1", name: "Item", item_type: "armor", rarity: "mundane", armor_class: null, tags: [], description: "", ...over } as Item;
+  return { id: "i1", user_id: "u1", name: "Item", item_type: "armor", rarity: "mundane", armor: null, mechanics: {}, tags: [], description: "", ...over } as Item;
 }
 
-const CHAIN_MAIL = item({ id: "chain", name: "Chain Mail", armor_class: "16", conceptual_key: "chain_mail" });
-const SHIELD = item({ id: "shield", name: "Shield", item_type: "shield", armor_class: "2", conceptual_key: "shield" });
+const CHAIN_MAIL = item({ id: "chain", name: "Chain Mail", armor: { kind: "body", category: "heavy", base: 16, dex: "none" } });
+const SHIELD = item({ id: "shield", name: "Shield", item_type: "shield", armor: { kind: "shield", bonus: 2 } });
 
 function row(over: Partial<PlayerSheetRow> = {}): PlayerSheetRow {
   return {
@@ -26,7 +29,7 @@ function row(over: Partial<PlayerSheetRow> = {}): PlayerSheetRow {
 }
 
 function worn(itemId: string, slot: PartyInventoryItem["slot"], carriedBy = "pm-nessa"): PartyInventoryItem {
-  return { id: `inv-${itemId}-${carriedBy}`, item_id: itemId, library_item_id: null, carried_by: carriedBy, location: "equipped", slot, is_attuned: false, quality: "standard" } as PartyInventoryItem;
+  return { id: `inv-${itemId}-${carriedBy}`, item_id: itemId, library_item_id: null, carried_by: carriedBy, location: "equipped", slot, is_attuned: false, is_identified: true, quality: "standard" } as PartyInventoryItem;
 }
 
 function sheets(over: Partial<PlayerSheets> = {}): PlayerSheets {
@@ -122,20 +125,31 @@ describe("playerSaveBonus", () => {
   });
 
   // DMG 2014 ch. 7 "Ring of Protection": +1 to AC and saving throws while worn and attuned. Con 14 is +2, so +3; every save gets it.
-  // Unattuned it adds nothing (the rule says attunement is required), and a Bracers of Defense never touches saves.
-  it("fails if a worn, attuned Ring of Protection adds nothing to saves, or one that is not attuned does", () => {
-    const ring = item({ id: "ring", name: "Ring of Protection", item_type: "ring", conceptual_key: "ring_of_protection" });
-    const bracers = item({ id: "bracers", name: "Bracers of Defense", item_type: "wondrous_item", conceptual_key: "bracers_of_defense" });
+  // Unattuned it adds nothing (the rule says attunement is required), and a Bracers of Defense never touches saves. The ring's
+  // bonus is an effect of the ring (`d20_bonus` on saves), so it reaches the roll through the engine and `playerSaveBonus` is the sheet alone.
+  // Bug caught: the bonus was added both by the sheet and by the engine's answer (counted twice), or by one of them only on some paths.
+  it("a worn, attuned Ring of Protection adds +1 to a save once, through the engine; unattuned it adds nothing", () => {
+    const ringEffects: PassiveEffect[] = [
+      { kind: "ac_bonus", add: [{ kind: "flat", value: 1 }], when: { attuned: true } },
+      { kind: "d20_bonus", test: { roll: "save" }, add: [{ kind: "flat", value: 1 }], when: { attuned: true } },
+    ];
+    const ring = item({ id: "ring", name: "Ring of Protection", item_type: "ring", mechanics: { passive: ringEffects } });
+    const bracers = item({ id: "bracers", name: "Bracers of Defense", item_type: "wondrous_item", mechanics: { passive: [{ kind: "ac_bonus", add: [{ kind: "flat", value: 2 }], when: { attuned: true } }] } });
     const attuned = (p: PartyInventoryItem): PartyInventoryItem => ({ ...p, is_attuned: true });
+    const serverSave = (s: PlayerSheets, ability: SaveAbility): number | null => {
+      const sheet = playerSaveBonus(s, "pm-nessa", ability);
+      return sheet === null ? null : sheet + saveRollMode({ creature: { conditions: [], ...playerD20Extras(s, "pm-nessa") }, ability, ruleset: "2014" }).bonus;
+    };
     const withRing = sheets({ items: [ring, bracers], inventory: [attuned(worn("ring", "ring")), attuned(worn("bracers", "hands"))] });
-    expect(playerSaveBonus(withRing, "pm-nessa", "con")).toBe(3);
-    expect(playerSaveBonus(withRing, "pm-nessa", "int")).toBe(1); // Int 10 is +0, ring +1; the bracers add nothing
-    expect(playerSaveBonus(sheets({ items: [ring], inventory: [worn("ring", "ring")] }), "pm-nessa", "con")).toBe(2);
+    expect(playerSaveBonus(withRing, "pm-nessa", "con")).toBe(2); // the sheet alone: Con 14
+    expect(serverSave(withRing, "con")).toBe(3);
+    expect(serverSave(withRing, "int")).toBe(1); // Int 10 is +0, ring +1; the bracers add nothing
+    expect(serverSave(sheets({ items: [ring], inventory: [worn("ring", "ring")] }), "con")).toBe(2);
   });
 
   // A Wild Shaped character saves on the beast's statistics and their gear does not work: the ring adds nothing (Con 16 is +3).
   it("fails if a Wild Shaped character still adds a worn ring to a save", () => {
-    const ring = item({ id: "ring", name: "Ring of Protection", item_type: "ring", conceptual_key: "ring_of_protection" });
+    const ring = item({ id: "ring", name: "Ring of Protection", item_type: "ring", mechanics: { passive: [{ kind: "d20_bonus", test: { roll: "save" }, add: [{ kind: "flat", value: 1 }] }] } });
     const s = sheets({
       members: [row({ wildshape_state: form() })],
       items: [ring],
@@ -143,6 +157,14 @@ describe("playerSaveBonus", () => {
       beasts: [{ id: "bear", stat_block: { str: 19, dex: 10, con: 16 } }],
     });
     expect(playerSaveBonus(s, "pm-nessa", "con")).toBe(3);
+    expect(playerD20Extras(s, "pm-nessa").items).toEqual([]);
+  });
+
+  // Bug caught: an unidentified magic ring gave its bonus to the server's rolls, which the player cannot know about.
+  it("an unidentified item adds nothing to the server's rolls", () => {
+    const ring = item({ id: "ring", name: "Ring", item_type: "ring", mechanics: { passive: [{ kind: "d20_bonus", test: { roll: "save" }, add: [{ kind: "flat", value: 1 }] }] } });
+    const s = sheets({ items: [ring], inventory: [{ ...worn("ring", "ring"), is_identified: false }] });
+    expect(playerD20Extras(s, "pm-nessa").items).toEqual([]);
   });
 
   it("fails if a character whose row was not read is given a bonus anyway", () => {
@@ -173,13 +195,15 @@ describe("playerD20Extras", () => {
   // Bug caught: the server judging a player's roll by conditions alone (the wave 4 seam left empty), so a feature's d20 effect never reached it.
   it("hands over the features a member holds with the level, proficiency and scores their rolls read", () => {
     const s = sheets({ members: [row({ levels_spent: 4 })], features: { "pm-nessa": [archery] } });
-    expect(playerD20Extras(s, "pm-nessa")).toEqual({ features: [archery], level: 4, proficiencyBonus: 2, abilityScores: { str: 10, dex: 14, con: 14, int: 10, wis: 10, cha: 10 }, toggles: [] });
+    expect(playerD20Extras(s, "pm-nessa")).toEqual({ features: [archery], items: [], wearing: { armor: "none", wornArmor: null, shield: null }, level: 4, proficiencyBonus: 2, abilityScores: { str: 10, dex: 14, con: 14, int: 10, wis: 10, cha: 10 }, toggles: [] });
   });
 
   // Bug caught: a Wild Shaped character's roll scaled with their own Strength, Dexterity and Constitution instead of the beast's.
   it("reads a Wild Shape form's physical scores", () => {
     const s = sheets({ members: [row({ wildshape_state: form() })], beasts: [{ id: "bear", stat_block: { str: 19, dex: 10, con: 16 } }] });
     expect(playerD20Extras(s, "pm-nessa").abilityScores).toMatchObject({ str: 19, dex: 10, con: 16, wis: 10 });
+    // The form wears nothing: no `wearing` is stated for it.
+    expect(playerD20Extras(s, "pm-nessa").wearing).toBeUndefined();
   });
 
   it("answers nothing for a character whose row was not read, and no features for one that holds none", () => {

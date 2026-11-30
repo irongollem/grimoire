@@ -1,6 +1,6 @@
 import { abilityMod } from "./abilityScore.ts";
 import type { JackOfAllTrades } from "./skillCheck.ts";
-import { d20Subject } from "./d20.ts";
+import { d20Subject, type D20Creature } from "./d20.ts";
 import { activeToggles } from "./features/characterFeatures.ts";
 import type { RollMode } from "../systems/dnd5e/dice/rollMode.ts";
 import type { AbilityKey, Sourced } from "../systems/dnd5e/engine/effects.types.ts";
@@ -64,6 +64,9 @@ export type InitiativeCreature = InitiativeSource & {
   abilityScores?: Record<AbilityKey, number>;
   /** The toggles switched on (`activeToggles`): a feature's initiative bonus or advantage that asks for one applies. */
   toggles?: readonly string[];
+  /** What its worn gear does and what it wears (`d20GearOf`): read when the roll is made, never baked into `initiative_extra`. */
+  items?: D20Creature["items"];
+  wearing?: D20Creature["wearing"];
 };
 
 /**
@@ -73,8 +76,8 @@ export type InitiativeCreature = InitiativeSource & {
  * creature its first turn instead, `losesFirstTurnToSurprise`; the DM's mode; the player's pick), and the dice and the floor the
  * features add. `ruleset` is the edition whose rules apply (the table's).
  *
- * `modifier` is the whole number added to the die: the source's modifier plus what the CONDITIONS add (the 2024 Exhaustion
- * penalty). What a feature adds as a flat bonus (Alert, Jack of All Trades) is already in `initiative_extra`, baked when the
+ * `modifier` is the whole number added to the die: the source's modifier plus what the CONDITIONS (the 2024 Exhaustion penalty)
+ * and the worn GEAR add. What a feature adds as a flat bonus (Alert, Jack of All Trades) is already in `initiative_extra`, baked when the
  * combatant joined (`characterInitiativeExtra`), so it is left out of `modifier` and nothing is added twice. `bonus`, `dice` and
  * `floor` are the full answer's; `dice` and `floor` are for the caller to roll and apply (`rollInitiativeValue`).
  */
@@ -83,9 +86,10 @@ export function initiativeRoll(c: InitiativeCreature, ruleset: RulesetKey, picks
   if (ruleset === "2024" && c.surprised === true) situation.push(situational("surprised", "Surprised", "disadvantage", { roll: "initiative" }));
   situation.push(...pickedModes({ dm: picks.dmMode, player: picks.playerMode }));
   const ctx = { ruleset, test: { roll: "initiative" }, situation } as const;
-  const answer = askD20(d20Subject({ conditions: c.conditions, features: c.features, proficiencyBonus: c.proficiencyBonus, level: c.level, abilityScores: c.abilityScores, toggles: c.toggles }), ctx);
-  const conditionBonus = c.features === undefined || c.features.length === 0 ? answer.bonus : askD20(d20Subject({ conditions: c.conditions }), ctx).bonus;
-  return { ...answer, modifier: initiativeModifier(c) + conditionBonus };
+  const withoutFeatures: D20Creature = { conditions: c.conditions, proficiencyBonus: c.proficiencyBonus, level: c.level, abilityScores: c.abilityScores, toggles: c.toggles, items: c.items, wearing: c.wearing };
+  const answer = askD20(d20Subject({ ...withoutFeatures, features: c.features }), ctx);
+  const unbaked = c.features === undefined || c.features.length === 0 ? answer.bonus : askD20(d20Subject(withoutFeatures), ctx).bonus;
+  return { ...answer, modifier: initiativeModifier(c) + unbaked };
 }
 
 /**

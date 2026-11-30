@@ -47,6 +47,7 @@
  */
 
 import { fetchOpen5eItems } from "@/lib/library/open5eImport";
+import { mergeImportedItems, type StoredItemRules } from "@/lib/library/importBaseline";
 import { withSlotTags } from "@/lib/library/slotTags";
 import { fetchAll, fetchOpen5eDocumentRefs, fetchSupported5eDocumentKeys, rulesetForDocument, slugifyKey, stableSrdId } from "@/lib/library/open5eApi";
 import type { Open5eDocumentRef } from "@/lib/library/open5eApi";
@@ -321,9 +322,17 @@ async function main(): Promise<void> {
   const supabase = createServiceClient(env);
   const rows = carryExistingIds(minted, await fetchStoredIdentities(supabase, "library_items"));
 
+  // A re-import must not undo what an admin or an enhancement pass wrote into `armor` and `mechanics`: each is refreshed
+  // only while the stored row still holds what this import last wrote there (`provenance.imported`).
+  const stored = await fetchAllRows<StoredItemRules>((from, to) =>
+    supabase.from("library_items").select("source_document_key,source_record_key,armor,mechanics,provenance").order("id").range(from, to).returns<StoredItemRules[]>(),
+  );
+  const protectedRows = mergeImportedItems(rows, stored);
+  for (const { name, fields } of protectedRows.kept) console.log(`  Kept ${fields.join(" and ")} of ${name}: edited since the last import.`);
+
   console.log("Step 3: Upserting to library_items table…");
-  await upsertBatch(supabase, "library_items", rows, "source_document_key,source_record_key", { insertOnly: parsed.insertOnly });
-  console.log(`  Done — ${rows.length} rows upserted.\n`);
+  await upsertBatch(supabase, "library_items", protectedRows.rows, "source_document_key,source_record_key", { insertOnly: parsed.insertOnly });
+  console.log(`  Done — ${protectedRows.rows.length} rows upserted.\n`);
 
   console.log("Step 4: Backfilling art from library_art_defaults…");
   await backfillArt(supabase, rows, parsed.insertOnly);

@@ -1,28 +1,35 @@
 import { computed, toValue, type MaybeRefOrGetter } from "vue";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
+import { useWildshapeForm } from "@/composables/party/useWildshapeForm";
+import { useWornGear } from "@/composables/party/useWornGear";
 import { levelsSpent } from "@/lib/party/classLabel";
+import { d20GearOf } from "@/composables/party/d20Gear";
 import type { D20Extras } from "@/rules/d20";
 import { activeToggles } from "@/rules/features/characterFeatures";
 import type { PartyMember } from "@/types/party.types";
 
 /**
  * What the played character brings to a d20 beyond its conditions: the features its classes grant, its level (the levels
- * its class rows spend), proficiency bonus and scores. Null until the grants and the class rows have loaded: a roll
- * composed without them would miss a feature's advantage or an effect that scales with level.
+ * its class rows spend), proficiency bonus and scores. Null until the grants, the class rows and the worn gear have loaded: a roll
+ * composed without them would miss a feature's advantage or an effect that scales with level. What the worn gear does joins as
+ * `items` and `wearing` (none while a Wild Shape form is worn), so a Ring of Protection counts once, in the engine's answer.
  */
 export function useTableD20Extras(member: MaybeRefOrGetter<PartyMember | null | undefined>) {
   const { jack } = useJackOfAllTrades(member);
+  const { activeWildshape } = useWildshapeForm(member);
+  const { wornGearFor, isReady: gearReady } = useWornGear();
   const classes = useCharacterClasses(computed(() => toValue(member)?.id ?? null));
   return computed<D20Extras | null>(() => {
     const m = toValue(member);
-    if (!m || classes.data.value === undefined) return null;
+    if (!m || classes.data.value === undefined || !gearReady.value) return null;
     return {
       features: jack.value.features,
       level: levelsSpent(classes.data.value),
       proficiencyBonus: m.proficiency_bonus,
       toggles: [...activeToggles(m.class_choices)],
       abilityScores: { str: m.str, dex: m.dex, con: m.con, int: m.int, wis: m.wis, cha: m.cha },
+      ...d20GearOf(wornGearFor(m.id), { ready: true, shaped: activeWildshape.value !== null }),
     };
   });
 }

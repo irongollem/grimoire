@@ -32,19 +32,28 @@ export function effectiveAbilityScores(
 }
 
 /**
- * Saving throw bonus and proficiency for each ability, from the scores in effect. `itemBonus` is what the character's
- * worn gear adds to every save (`savingThrowItemBonus`); the sheet and the server both pass it, so they show one number.
+ * Saving throw bonus and proficiency for each ability, from the scores in effect: the ability modifier and the proficiency
+ * bonus, nothing else. What gear and features add to a save comes from the engine's answer for the roll (`saveRollMode`,
+ * with the gear's effects in `D20Creature.items`), once; `savingThrowShown` is the number a sheet displays.
  */
 export function savingThrowEntries(
   member: Pick<PartyMember, "saving_throw_proficiencies" | "proficiency_bonus"> | null | undefined,
   scores: AbilityScores,
-  itemBonus = 0,
 ): Record<string, SaveEntry> | undefined {
   if (!member) return undefined;
   return Object.fromEntries(
     ABILITY_KEYS.map((key) => {
       const proficient = member.saving_throw_proficiencies?.includes(key) ?? false;
-      return [key, { bonus: abilityMod(scores[key]) + (proficient ? member.proficiency_bonus : 0) + itemBonus, proficient }];
+      return [key, { bonus: abilityMod(scores[key]) + (proficient ? member.proficiency_bonus : 0), proficient }];
     }),
   );
+}
+
+/**
+ * The save as a sheet shows it: the entry plus the flat bonus the engine's answer adds (a Ring of Protection, a feature).
+ * The roll adds the same answer to the entry, so a sheet that shows this number and rolls `entry.bonus + answer.bonus`
+ * agrees with itself; adding the answer to this number again would count it twice.
+ */
+export function savingThrowShown(entry: SaveEntry, answer: { bonus: number }): number {
+  return entry.bonus + answer.bonus;
 }

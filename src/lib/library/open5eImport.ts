@@ -7,6 +7,7 @@ import {
   slugifyKey,
 } from "@/lib/library/open5eApi";
 import type { Open5eDocumentRef } from "@/lib/library/open5eApi";
+import type { ItemArmor, ItemMechanics } from "@/types/itemRules.types";
 import type { ItemInsert, ItemType, ItemRarity, WeaponProperty, WeaponMasteryProperty } from "@/types/item.types";
 import { baseGearWeight } from "@/lib/library/baseGearWeights";
 import { WEAPON_PROPERTIES, WEAPON_MASTERY_PROPERTIES } from "@/types/item.types";
@@ -38,6 +39,12 @@ interface Open5eV2Armor {
   document: Open5eDocumentRef;
   ac_display: string;
   category: string;
+  /** The structured armour Open5e serves beside `ac_display`: the base, whether Dex applies, its cap, the Strength it asks and Stealth. */
+  ac_base: number | null;
+  ac_add_dexmod: boolean | null;
+  ac_cap_dexmod: number | null;
+  grants_stealth_disadvantage: boolean;
+  strength_score_required: number | null;
 }
 
 interface Open5eV2MagicItem {
@@ -113,19 +120,35 @@ function magicItemType(category: string, name: string): ItemType {
 }
 
 /**
- * The armor class a magic armor or shield grants, bonus included (#956).
- *
- * Open5e embeds the *base* armor in a "+N" item and gives no bonus field, so
- * "Chain Mail (+1)" arrived as AC 16 and "Shield (+1)" as a +2 shield. The
- * bonus is read from the name, the only place Open5e states it, and added to
- * the leading base integer, which is the form `parseArmorClass` and
- * `parseShieldAcBonus` read ("14 + Dex modifier (max 2)" becomes "15 + ...").
+ * The `armor` an Open5e armour record is, read from its structured fields (`ac_base`, `ac_add_dexmod`, `ac_cap_dexmod`,
+ * `strength_score_required`, `grants_stealth_disadvantage`), never from `ac_display` prose (#911 wave 5b). Null when the
+ * record has no base (Open5e leaves it out for armour it describes only in text): the armour is then entered by hand, and a
+ * re-import leaves what was entered (`mergeImportedItem`). The category is Open5e's own; a shield is a shield by `isShield`.
  */
-export function magicArmorClass(acDisplay: string | null | undefined, name: string): string | null {
-  if (!acDisplay) return null;
+export function armorFromOpen5e(record: Open5eV2Armor, isShield: boolean): ItemArmor | null {
+  if (record.ac_base === null) return null;
+  if (isShield) return { kind: "shield", bonus: record.ac_base };
+  const category = record.category.toLowerCase();
+  if (category !== "light" && category !== "medium" && category !== "heavy") return null;
+  return {
+    kind: "body",
+    category,
+    base: record.ac_base,
+    dex: record.ac_add_dexmod !== true ? "none" : record.ac_cap_dexmod === null ? "full" : record.ac_cap_dexmod,
+    ...(record.strength_score_required === null ? {} : { strength: record.strength_score_required }),
+    ...(record.grants_stealth_disadvantage ? { stealth_disadvantage: true as const } : {}),
+  };
+}
+
+/**
+ * What a "+N" armour or shield does on top of the armour it wraps: Open5e embeds the base armour and gives no bonus
+ * field, so the bonus is read from the name, the only place it is stated (#956), and written as an `ac_bonus` effect that
+ * holds while the item is equipped. Nothing for an item with no `+N`.
+ */
+export function magicArmorMechanics(name: string): ItemMechanics {
   const bonus = name.match(/\+\s*(\d)\b/);
-  if (!bonus) return acDisplay;
-  return acDisplay.replace(/^\s*(\d+)/, (_, base: string) => String(Number(base) + Number(bonus[1])));
+  if (!bonus) return {};
+  return { passive: [{ kind: "ac_bonus", add: [{ kind: "flat", value: Number(bonus[1]) }] }] };
 }
 
 function weaponProperties(record: Open5eV2EmbeddedWeapon): WeaponProperty[] {
@@ -198,7 +221,8 @@ export function mapOpen5eV2Weapon(
     damage_rolls: record.damage_dice && record.damage_type
       ? [{ dice: record.damage_dice, type: record.damage_type.name.toLowerCase() }]
       : null,
-    armor_class: null,
+    armor: null,
+    mechanics: {},
     properties: weaponProperties(record),
     mastery: weaponMastery(record),
     charges: null,
@@ -224,7 +248,8 @@ export function mapOpen5eV2Armor(
     weight: baseGearWeight(record.name),
     cost: null,
     damage_rolls: null,
-    armor_class: record.ac_display || null,
+    armor: armorFromOpen5e(record, record.category.toLowerCase() === "shield" || isShieldName(record.name)),
+    mechanics: {},
     properties: [],
     mastery: null,
     charges: null,
@@ -255,6 +280,7 @@ export function mapOpen5eV2MagicItem(
     : record.armor
       ? (isShieldName(record.armor.name) ? "shield" : "armor")
       : magicItemType(record.category.name, record.name);
+  const armor = record.armor ? armorFromOpen5e(record.armor, itemType === "shield") : null;
   return {
     ...baseItem(record, documentMetadata),
     item_type: itemType,
@@ -267,7 +293,9 @@ export function mapOpen5eV2MagicItem(
     damage_rolls: record.weapon?.damage_dice && record.weapon.damage_type
       ? [{ dice: record.weapon.damage_dice, type: record.weapon.damage_type.name.toLowerCase() }]
       : null,
-    armor_class: magicArmorClass(record.armor?.ac_display, record.name),
+    armor,
+    // The bonus is on top of armour that has data: a "+1" item with no armour to add to gets no effect to hang it on.
+    mechanics: armor === null ? {} : magicArmorMechanics(record.name),
     properties: record.weapon ? weaponProperties(record.weapon) : [],
     mastery: record.weapon ? weaponMastery(record.weapon) : null,
     charges: null,

@@ -37,10 +37,10 @@ const GLAZED_SKIN: PassiveEffect = { kind: "ac_bonus", add: [{ kind: "flat", val
 
 const feature = (name: string, passive: PassiveEffect[]): EngineFeature => ({ feature: { id: name, name }, mechanics: { passive } });
 const member = (over: Partial<AcMember> = {}): AcMember => ({ id: "m", ruleset: "2014", level: 5, proficiency_bonus: 3, class_choices: {}, str: 10, dex: 14, con: 16, int: 10, wis: 10, cha: 10, ...over });
-const item = (over: Partial<Item>): Item => ({ id: "i", user_id: "u", name: "Item", item_type: "armor", rarity: "mundane", armor_class: null, tags: [], description: "", ...over }) as Item;
-const worn = (it: Item, slot: InventorySlot): WornGear => ({ item: it, slot, attuned: false });
-const LEATHER = worn(item({ name: "Leather Armor", armor_class: "11 + Dex modifier" }), "body");
-const SHIELD = worn(item({ id: "s", name: "Shield", item_type: "shield", armor_class: "2" }), "off_hand");
+const item = (over: Partial<Item>): Item => ({ id: "i", user_id: "u", name: "Item", item_type: "armor", rarity: "mundane", armor: null, mechanics: {}, tags: [], description: "", ...over }) as Item;
+const worn = (it: Item, slot: InventorySlot): WornGear => ({ item: it, slot, attuned: false, equipped: true, identified: true });
+const LEATHER = worn(item({ name: "Leather Armor", armor: { kind: "body", category: "light", base: 11, dex: "full" } }), "body");
+const SHIELD = worn(item({ id: "s", name: "Shield", item_type: "shield", armor: { kind: "shield", bonus: 2 } }), "off_hand");
 
 describe("the data parses as written", () => {
   it("every trait below survives parseMechanics unchanged", () => {
@@ -68,7 +68,7 @@ describe("armor_restriction (Shellfolk Carapace)", () => {
   it("a body that forbids armour counts as unarmoured for every `when`, and can forbid a shield instead", () => {
     const glazed = feature("Glazed Skin", [GLAZED_SKIN]);
     const noArmour = feature("Carapace", [{ kind: "armor_restriction", forbids: ["light", "medium", "heavy"] }]);
-    const chain = worn(item({ name: "Chain Mail", armor_class: "16" }), "body");
+    const chain = worn(item({ name: "Chain Mail", armor: { kind: "body", category: "heavy", base: 16, dex: "none" } }), "body");
     expect(calculateAc(member(), [chain], [glazed], []).total).toBe(16);
     // Forbidden, the chain mail is not worn: the plain base 10 + 2 and Glazed Skin's +1 (which asks for no armour) apply.
     expect(calculateAc(member(), [chain], [glazed, noArmour], []).total).toBe(13);
@@ -97,7 +97,7 @@ describe("natural armour: Lizardfolk, Loxodon and the homebrew pair", () => {
 
   // Bug caught: the homebrew Loxodon's plain max (no `when`) behaving like the library one, or armour that is better being replaced by the hide.
   it("a hide with no `when` competes with worn armour by plain max; one with it is replaced", () => {
-    const leatherPlus = worn(item({ name: "Studded Leather", armor_class: "12 + Dex modifier" }), "body");
+    const leatherPlus = worn(item({ name: "Studded Leather", armor: { kind: "body", category: "light", base: 12, dex: "full" } }), "body");
     const con20 = member({ con: 20, dex: 14 }); // hide 12 + 5 = 17; studded 12 + 2 = 14
     expect(calculateAc(con20, [leatherPlus], [feature("Natural Armor", [HOMEBREW_NATURAL])], []).total).toBe(17);
     expect(calculateAc(con20, [leatherPlus], [feature("Thick Hide", [THICK_HIDE])], []).total).toBe(14);

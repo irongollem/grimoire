@@ -45,6 +45,12 @@ describe("initiativeRoll", () => {
 });
 
 describe("initiativeRoll through the engine", () => {
+  // Bug caught: an item's initiative bonus and advantage never reaching the roll (a Sentinel Shield rolled flat).
+  it("adds what worn gear gives, once, beside the bonus baked into initiative_extra", () => {
+    const item = (effect: PassiveEffect) => ({ effect, source: { kind: "item" as const, id: "i#0", label: "Sentinel Shield" } });
+    const creature = { dex_mod: 1, initiative_extra: 2, conditions: [], features: [], items: [item({ kind: "d20_bonus", test: { roll: "initiative" }, add: [{ kind: "flat", value: 3 }] }), item({ kind: "d20_mode", mode: "advantage", test: { roll: "initiative" } })] };
+    expect(initiativeRoll(creature, "2024")).toMatchObject({ modifier: 6, mode: "advantage" });
+  });
   // Bug: the DM's mode and the player's pick had no way into an initiative roll, so a picked advantage was lost.
   it("composes the DM's mode and the player's pick with the conditions", () => {
     const poisoned = { dex_mod: 1, conditions: [{ name: "Poisoned" }] };
@@ -82,6 +88,13 @@ describe("initiative with the character's features", () => {
     expect(initiativeModifier(source)).toBe(8);
     expect(initiativeRoll(source, "2024").modifier).toBe(8);
     expect(initiativeRoll(source, "2024").bonus).toBe(5);
+  });
+
+  // Bug caught: with a feature in hand the roll kept only the conditions' bonus, so the item's +3 was dropped.
+  it("a worn item's bonus lands on top of a baked feature bonus", () => {
+    const alert = held("Alert", { kind: "d20_bonus", test: { roll: "initiative" }, add: [{ kind: "flat", value: 5 }] });
+    const items = [{ effect: { kind: "d20_bonus" as const, test: { roll: "initiative" as const }, add: [{ kind: "flat" as const, value: 3 }] }, source: { kind: "item" as const, id: "i#0", label: "Sentinel Shield" } }];
+    expect(initiativeRoll({ ...characterInitiativeSource(bard, alert), items }, "2024").modifier).toBe(3 + 5 + 3);
   });
 
   it("the conditions' own bonus still lands on top: Alert and 2024 Exhaustion 1 is +3, not +5 and not -2", () => {

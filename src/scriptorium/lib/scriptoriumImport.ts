@@ -21,6 +21,7 @@ import type { Quest, QuestObjective } from "@/types/quest.types";
 import { QUEST_STATUS_LABELS } from "@/types/quest.types";
 import type { ScriptoriumDocInsert, ScriptoriumDocType, ScriptoriumTheme, ScriptoriumPageSize } from "@/scriptorium/types";
 import { escapeHtml } from "@/lib/escapeHtml";
+import { armorText } from "@/lib/items/armorText";
 import type { Defenses } from "@/types/statBlock.types";
 import { formatConditionImmunities, formatDefenseList } from "@/rules/statBlock/parseDefenses";
 import { entityArtFiguresHtml } from "./entityArt";
@@ -975,7 +976,7 @@ const itemFormatter: AssetFormatter<{ item: Item; spells: Spell[] }> = {
       costWeight,
       item.damage_rolls?.length &&
         `<strong>Damage</strong> ${item.damage_rolls.map((r) => (r.type ? `${r.dice} ${r.type}` : r.dice)).join(" + ")}`,
-      item.armor_class && `<strong>Armor Class</strong> ${item.armor_class}`,
+      item.armor && `<strong>Armor Class</strong> ${escapeHtml(armorText(item.armor))}`,
       item.properties.length && `<strong>Properties</strong> ${escapeHtml(item.properties.join(", "))}`,
     ].filter(Boolean) as string[];
 

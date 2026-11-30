@@ -1,29 +1,33 @@
 import { describe, expect, it } from "vitest";
+import { saveRollMode } from "@/rules/combat/savingThrow";
+import type { WornGear } from "@/rules/armorClass";
+import type { Item } from "@/types/item.types";
 import type { Monster } from "@/types/monster.types";
 import { abilityCheckAsk, abilityKeyOf, memberD20Extras, modeLine, statBlockSkillAsk, wornForm } from "./runnerD20";
 
 const member = { class_choices: {}, level: 5, proficiency_bonus: 3, str: 8, dex: 14, con: 12, int: 10, wis: 10, cha: 10 };
+const NO_GEAR = { worn: [], ready: true };
 const bear = { id: "bear", stat_block: { str: 19, dex: 10, con: 14 } } as unknown as Monster;
 
 describe("wornForm and memberD20Extras", () => {
   // Bug caught: a wild-shaped druid's roll scaling with the druid's own STR instead of the beast's.
   it("takes the worn beast's STR, DEX and CON and keeps the character's other scores", () => {
     const form = wornForm({ wildshape: { monster_id: "bear" } as never }, [bear]);
-    expect(memberD20Extras(member, [], form).abilityScores).toEqual({ str: 19, dex: 10, con: 14, int: 10, wis: 10, cha: 10 });
+    expect(memberD20Extras(member, [], form, NO_GEAR).abilityScores).toEqual({ str: 19, dex: 10, con: 14, int: 10, wis: 10, cha: 10 });
   });
 
   it("keeps the character's own scores when no form is worn or its stat block is missing", () => {
     expect(wornForm({ wildshape: undefined }, [bear])).toBeNull();
     expect(wornForm({ wildshape: { monster_id: "gone" } as never }, [bear])).toBeNull();
-    expect(memberD20Extras(member, [], null).abilityScores).toMatchObject({ str: 8, dex: 14 });
+    expect(memberD20Extras(member, [], null, NO_GEAR).abilityScores).toMatchObject({ str: 8, dex: 14 });
   });
 });
 
 describe("memberD20Extras toggles", () => {
   // Bug caught: a runner roll for a character that has Rage or Draw In on ignoring the toggle.
   it("lists the toggles the character has switched on, and none otherwise", () => {
-    expect(memberD20Extras({ ...member, class_choices: { rage_active: true, draw_in_active: false } }, [], null).toggles).toEqual(["rage"]);
-    expect(memberD20Extras(member, [], null).toggles).toEqual([]);
+    expect(memberD20Extras({ ...member, class_choices: { rage_active: true, draw_in_active: false } }, [], null, NO_GEAR).toggles).toEqual(["rage"]);
+    expect(memberD20Extras(member, [], null, NO_GEAR).toggles).toEqual([]);
   });
 });
 
@@ -51,5 +55,40 @@ describe("the asks", () => {
   it("matches a stat block's skill loosely and gives it its ability", () => {
     expect(statBlockSkillAsk("Sleight of Hand", "Sleight of Hand", 5).test).toEqual({ roll: "check", ability: "dex", skill: "sleight_of_hand", proficient: true });
     expect(statBlockSkillAsk("mixology", "Mixology", 2).test).toEqual({ roll: "check", proficient: true });
+  });
+});
+
+describe("memberD20Extras worn gear", () => {
+  const ring: WornGear = {
+    slot: "ring",
+    attuned: true,
+    equipped: true,
+    identified: true,
+    item: {
+      id: "r1",
+      name: "Ring of Protection",
+      item_type: "ring",
+      armor: null,
+      mechanics: { passive: [{ kind: "d20_bonus", test: { roll: "save" }, add: [{ kind: "flat", value: 1 }], when: { attuned: true } }] },
+    } as unknown as Item,
+  };
+  const saveBonusOf = (extras: ReturnType<typeof memberD20Extras>) => saveRollMode({ creature: { conditions: [], ...extras }, ability: "wis", ruleset: "2014" }).bonus;
+
+  // DMG 2014 ch. 7 "Ring of Protection". Bug caught: the runner's save rolled without the character's gear, one short of the sheet.
+  it("adds a worn ring to the runner's save once", () => {
+    expect(saveBonusOf(memberD20Extras(member, [], null, { worn: [ring], ready: true }))).toBe(1);
+    expect(saveBonusOf(memberD20Extras(member, [], null, NO_GEAR))).toBe(0);
+  });
+
+  // Bug caught: a Wild Shaped druid's beast form keeping the ring (the form wears nothing).
+  it("leaves the gear out while a Wild Shape form is worn", () => {
+    const form = wornForm({ wildshape: { monster_id: "bear" } as never }, [bear]);
+    expect(saveBonusOf(memberD20Extras(member, [], form, { worn: [ring], ready: true }))).toBe(0);
+  });
+
+  // Bug caught: an inventory still loading read as "wears nothing", so an effect that asks about armour was judged on an empty wardrobe.
+  it("says the gear is unknown until the inventory has loaded", () => {
+    expect(memberD20Extras(member, [], null, { worn: [], ready: false }).wearing).toBe("unknown");
+    expect(memberD20Extras(member, [], null, { worn: [], ready: true }).wearing).toMatchObject({ armor: "none" });
   });
 });

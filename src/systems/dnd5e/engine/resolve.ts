@@ -13,6 +13,7 @@ import {
   composeSenses,
   composeSpeed,
   composeSpeedStopped,
+  awaitsWorn,
   dedupeBySource,
   holds,
   matchesD20,
@@ -60,6 +61,11 @@ function own(subject: EngineSubject, ctx: EngineContext): Sourced[] {
   return prepared(subject, ctx).effects.filter((s) => s.effect.side !== "against");
 }
 
+/** The creature's own effects that wait on what it wears, which is not known: offered, never applied. */
+function awaitingWorn(subject: EngineSubject, ctx: Pick<EngineContext, "ruleset">): Sourced[] {
+  return collectEffects(subject, ctx).filter((s) => s.effect.side !== "against" && awaitsWorn(s.effect.when, subject, ctx.ruleset));
+}
+
 /** The effects a creature has that apply to rolls made against it. */
 function againstOf(subject: EngineSubject, ctx: Pick<EngineContext, "ruleset">): Sourced[] {
   return prepared(subject, ctx).effects.filter((s) => s.effect.side === "against");
@@ -104,7 +110,9 @@ export function resolveD20(subject: EngineSubject, ctx: EngineContext & { test: 
     ...(ctx.situation === undefined ? [] : ctx.situation).filter((s) => isD20(s) && matchesD20(s.effect.test, test)),
     ...accepted,
   ];
-  const offers = dedupeBySource(candidates.filter((s) => !matchesD20(s.effect.test, test) && matchesD20(s.effect.test, test, "wildcard") && !taken.has(sourceKey(s))));
+  // An effect that waits on worn gear nobody has stated is offered whenever it would otherwise cover the roll (wildcard match).
+  const waiting = awaitingWorn(subject, ctx).filter(isD20).filter((s) => matchesD20(s.effect.test, test, "wildcard"));
+  const offers = dedupeBySource([...candidates.filter((s) => !matchesD20(s.effect.test, test) && matchesD20(s.effect.test, test, "wildcard")), ...waiting].filter((s) => !taken.has(sourceKey(s))));
   const { mode, reasons: modeReasons } = composeMode(applies);
   // An amount is the BEARER's: a bonus the target's `against` effect gives (an ability modifier, its proficiency) is worked out
   // from the target, not from the creature rolling.

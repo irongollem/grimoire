@@ -4,7 +4,7 @@ import {
   attackedArmorClass,
   effectiveArmorClass,
   filterImmuneConditions,
-  parseArmorClass,
+  monsterArmorClass,
   withinFiveFeet,
 } from "./targeting.ts";
 import type { RunCombatant } from "../../types/encounter.types.ts";
@@ -31,14 +31,14 @@ function c(id: string, over: Partial<RunCombatant> = {}): RunCombatant {
   };
 }
 
-describe("parseArmorClass", () => {
+describe("monsterArmorClass", () => {
   it("reads the leading number and tolerates prose", () => {
-    expect(parseArmorClass("15")).toBe(15);
-    expect(parseArmorClass("15 (natural armor)")).toBe(15);
-    expect(parseArmorClass("9")).toBe(9);
-    expect(parseArmorClass("13 (hide armor), 15 with shield")).toBe(13);
-    expect(parseArmorClass("")).toBeNull();
-    expect(parseArmorClass("none")).toBeNull();
+    expect(monsterArmorClass("15")).toBe(15);
+    expect(monsterArmorClass("15 (natural armor)")).toBe(15);
+    expect(monsterArmorClass("9")).toBe(9);
+    expect(monsterArmorClass("13 (hide armor), 15 with shield")).toBe(13);
+    expect(monsterArmorClass("")).toBeNull();
+    expect(monsterArmorClass("none")).toBeNull();
   });
 });
 

@@ -89,8 +89,8 @@ describe("assembleRoster: who is fielded", () => {
 });
 
 describe("assembleRoster: the numbers a combatant carries", () => {
-  const sheet: Item = { id: "mail", user_id: "u", name: "Chain Mail", item_type: "armor", armor_class: "16", conceptual_key: "chain_mail" } as unknown as Item;
-  const gear = { slot: "body" as const, attuned: false, item: sheet };
+  const sheet: Item = { id: "mail", user_id: "u", name: "Chain Mail", item_type: "armor", armor: { kind: "body", category: "heavy", base: 16, dex: "none" }, mechanics: {}, conceptual_key: "chain_mail" } as unknown as Item;
+  const gear = { slot: "body" as const, attuned: false, equipped: true, identified: true, item: sheet };
   const beast: WildshapeState = { monster_id: "bear", beast_name: "Bear", beast_image_url: null, beast_hp: 34, beast_max_hp: 34, beast_ac: "11", beast_dex: 10 };
 
   // Bug: playerArmorClass used in the roster: a Wild Shaped druid's combatant would start with the beast's AC in `ac`, and `wildshape`

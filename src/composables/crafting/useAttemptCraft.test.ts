@@ -18,6 +18,11 @@ vi.mock("@/composables/party/useParty", async () => {
 vi.mock("@/composables/party/useJackOfAllTrades", () => ({
   useJackOfAllTrades: () => ({ features: { value: crew.features }, level: { value: 4 }, settled: () => Promise.resolve() }),
 }));
+// What the crafter wears reads with the inventory; this test is about the craft, so nothing is worn.
+vi.mock("@/composables/party/useWornGear", async () => {
+  const { computed } = await import("vue");
+  return { useWornGear: () => ({ wornGearFor: () => [], isReady: computed(() => true) }) };
+});
 vi.mock("@/composables/rules/useRuleset", () => ({ useRuleset: () => ({}), useTableRuleset: () => ({ ruleset: { value: "2014" } }) }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({}) }));
 

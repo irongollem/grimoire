@@ -15,13 +15,14 @@ vi.mock("@/composables/rules/useRuleset", () => ({ useTableRuleset: () => ({ rul
 const party = ref([{ id: "pm-1", ac: 17, wildshape_state: null as { beast_ac: string } | null, class_choices: {}, level: 4, proficiency_bonus: 2, str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }]);
 vi.mock("@/composables/party/useParty", () => ({ useParty: () => ({ data: party }) }));
 const grantsReady = ref(true);
+const gearReady = ref(true);
 const grantsSettled = { gate: Promise.resolve() as Promise<void> };
 vi.mock("@/composables/features/useGrantedClassFeatures", () => ({
   useCampaignGrants: () => ({ ready: grantsReady, grantedFor: () => [], settled: () => grantsSettled.gate }),
 }));
 // The sheet AC with the conditions it is asked with: a boon's `grants.ac` is in it once, as the engine puts it.
 vi.mock("@/composables/party/useArmorClass", () => ({
-  useArmorClass: () => ({ acFor: (m: { ac: number }, conditions: { grants?: { ac?: number } }[] = []) => m.ac + conditions.reduce((n, c) => n + (c.grants?.ac ?? 0), 0) }),
+  useArmorClass: () => ({ wornGearFor: () => [], gearReady, acFor: (m: { ac: number }, conditions: { grants?: { ac?: number } }[] = []) => m.ac + conditions.reduce((n, c) => n + (c.grants?.ac ?? 0), 0) }),
 }));
 
 import { useActionResolution } from "./useActionResolution";
@@ -564,6 +565,18 @@ describe("useActionResolution armorClassFor", () => {
       await pending;
       expect(promptRoll).toHaveBeenCalled();
       grantsSettled.gate = Promise.resolve();
+    });
+
+    // Bug caught: an action rolled before the inventory lands, scoring the character without its ring.
+    it("waits for the worn gear before it rolls", async () => {
+      gearReady.value = false;
+      promptRoll.mockResolvedValue(d20(10, 5));
+      const pending = useActionResolution().resolveAttack({ attacker: combatant("wolf"), entry: bite, target: combatant("pc", { ac: "15" }), withinFiveFeet: true });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(promptRoll).not.toHaveBeenCalled();
+      gearReady.value = true;
+      await pending;
+      expect(promptRoll).toHaveBeenCalled();
     });
 
     // Bug caught: the decided mode sent beside the sources, so the prompt composed the DM's pick twice.

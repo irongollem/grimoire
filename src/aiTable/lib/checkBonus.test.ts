@@ -15,10 +15,14 @@ function input(over: Partial<CheckBonusInput["member"]> = {}, rest: Partial<Chec
     jack: NO_JACK,
     level: 1,
     ruleset: "2014",
-    itemSaveBonus: 0,
+    gear: {},
     ...rest,
   };
 }
+/** What a worn, attuned Ring of Protection hands a d20 (`d20GearOf`): +1 on a save, nothing on a check. */
+const RING: CheckBonusInput["gear"] = {
+  items: [{ effect: { kind: "d20_bonus", test: { roll: "save" }, add: [{ kind: "flat", value: 1 }] }, source: { kind: "item", id: "ring#0", label: "Ring of Protection" } }],
+};
 const skill = (key: RollAsk["skill"], ability: RollAsk["ability"] = "wis"): RollAsk => ({ label: "x", kind: "check", ability, skill: key });
 const save = (ability: RollAsk["ability"]): RollAsk => ({ label: "x", kind: "save", ability, skill: null });
 const plain = (ability: RollAsk["ability"]): RollAsk => ({ label: "x", kind: "check", ability, skill: null });
@@ -38,11 +42,33 @@ describe("checkBonus", () => {
   it("adds proficiency to a proficient save and not to an unproficient one", () => {
     expect(checkBonus(save("dex"), input({ saving_throw_proficiencies: ["dex"] })).bonus).toBe(5);
     expect(checkBonus(save("dex"), input()).bonus).toBe(2);
-    // DMG 2014 ch. 7 "Ring of Protection": +1 to saves while worn and attuned. Bug caught: the card showing a save
-    // one short of what the server rolls for the same character.
-    expect(checkBonus(save("dex"), input({}, { itemSaveBonus: 1 })).bonus).toBe(3);
-    expect(checkBonus(skill("perception"), input({}, { itemSaveBonus: 1 })).bonus).toBe(checkBonus(skill("perception"), input()).bonus);
+    expect(checkBonus(save("dex"), input({}, { gear: RING })).bonus).toBe(3);
+    expect(checkBonus(skill("perception"), input({}, { gear: RING })).bonus).toBe(checkBonus(skill("perception"), input()).bonus);
     expect(checkBonus(save("dex"), input({ saving_throw_proficiencies: ["wis"] })).bonus).toBe(2);
+  });
+
+  // DMG 2014 ch. 7 "Ring of Protection": +1 to saves while worn and attuned. It counts once: the engine's answer holds it and
+  // the entry does not. Bug caught: the card showing a save one short of what the sheet rolls, or the ring added twice.
+  it("counts a worn Ring of Protection once on a save and leaves a check alone", () => {
+    expect(checkBonus(save("wis"), input({ saving_throw_proficiencies: ["wis"] }, { gear: RING })).bonus).toBe(7);
+  });
+
+  // Bug caught: a feature that asks for heavy armour judged on an empty wardrobe, so a skill check never saw it.
+  it("judges a feature's armour condition on a check by what is worn", () => {
+    const wearing = { armor: "heavy" as const, wornArmor: null, shield: null };
+    const feature = { feature: { id: "f", name: "Plated" }, mechanics: { passive: [{ kind: "d20_bonus" as const, test: { roll: "check" as const }, add: [{ kind: "flat" as const, value: 2 }], when: { armor: "heavy" as const } }] } };
+    const jack = { features: [feature] as never };
+    const bare = checkBonus(skill("stealth", "dex"), input({}, { jack: { ...input().jack, ...jack } })).bonus;
+    expect(checkBonus(skill("stealth", "dex"), input({}, { jack: { ...input().jack, ...jack }, gear: { wearing } })).bonus).toBe(bare + 2);
+  });
+
+  // PHB 2014 "Chain Mail": Stealth disadvantage. Bug caught: the table's skill check built from the member alone, blind to the gear.
+  it("hands a Stealth check the disadvantage worn armour gives", () => {
+    const noisy: CheckBonusInput["gear"] = {
+      items: [{ effect: { kind: "d20_mode", test: { roll: "check", skills: ["stealth"] }, mode: "disadvantage" }, source: { kind: "item", id: "cm#0", label: "Chain Mail" } }],
+    };
+    expect(checkBonus(skill("stealth", "dex"), input({}, { gear: noisy })).modes).toEqual(["disadvantage"]);
+    expect(checkBonus(skill("perception"), input({}, { gear: noisy })).modes).toEqual([]);
   });
 
   // PHB 2014 "Bard: Jack of All Trades": half proficiency, rounded down (1), on a check without proficiency.

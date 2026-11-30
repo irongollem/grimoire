@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({
   features: [] as unknown[],
   settled: vi.fn(() => Promise.resolve()),
   started: vi.fn(),
+  gear: [] as unknown[],
 }));
 
 /** `useConcentration` set up inside a component, as every caller has it. */
@@ -25,6 +26,10 @@ vi.mock("@/composables/party/useSpeaker", () => ({ useSeatedSpeaker: () => ({ sp
 vi.mock("@/composables/campaign/useCampaignMessages", () => ({ useCampaignMessages: () => ({ sendFlavorMessage: vi.fn(() => Promise.resolve()) }) }));
 vi.mock("@/composables/campaign/chatSendErrors", () => ({ useChatSendFailure: () => ({ reportChatFailure: vi.fn() }) }));
 vi.mock("@/composables/rules/useRuleset", () => ({ useTableRuleset: () => ({ ruleset: { value: "2014" } }) }));
+vi.mock("@/composables/party/useWornGear", async () => {
+  const { ref } = await import("vue");
+  return { useWornGear: () => ({ wornGearFor: () => h.gear, isReady: ref(true) }) };
+});
 // One member's grants, read only when a save is rolled: this counts how often the sheet's grants query is started.
 vi.mock("@/composables/party/useJackOfAllTrades", () => ({
   useJackOfAllTrades: () => {
@@ -44,6 +49,7 @@ const caster = (conditions: unknown[] = []) =>
 beforeEach(() => {
   vi.clearAllMocks();
   h.features = [];
+  h.gear = [];
   h.promptRoll.mockResolvedValue({ total: 12 });
 });
 
@@ -66,6 +72,13 @@ describe("rollConcentrationSave", () => {
     h.features = [{ feature: { id: "lv", name: "Scholar" }, mechanics: { passive: [{ kind: "d20_bonus", test: { roll: "concentration" }, add: [{ kind: "level", of: "character" }] }] } }];
     await concentration().rollConcentrationSave({ ...caster(), level: 9 } as PartyMember, 10);
     expect(h.promptRoll.mock.calls[0][0].modifier).toBe(5 + 4);
+  });
+
+  it("adds a worn Ring of Protection to the concentration save once", async () => {
+    // DMG 2014 ch. 7: +1 to saving throws. CON +2, proficient +3, ring +1. Bug caught: the gear never reaching the save rolled away from the sheet.
+    h.gear = [{ slot: "ring", attuned: true, equipped: true, identified: true, item: { id: "r", name: "Ring of Protection", item_type: "ring", armor: null, mechanics: { passive: [{ kind: "d20_bonus", test: { roll: "save" }, add: [{ kind: "flat", value: 1 }], when: { attuned: true } }] } } }];
+    await concentration().rollConcentrationSave(caster(), 10);
+    expect(h.promptRoll.mock.calls[0][0].modifier).toBe(6);
   });
 
   it("waits for the granted features before it rolls", async () => {

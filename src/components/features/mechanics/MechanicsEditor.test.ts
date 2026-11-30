@@ -70,7 +70,7 @@ describe("MechanicsEditor passive effects", () => {
   // Bug: "any armour" (a worn armour of any kind) missing from the editor, so a feature that waits on it could not be authored.
   it("offers Any armour as a thing an effect waits on", async () => {
     const w = mount(MechanicsEditor, { props: { mechanics: { passive: [newPassive("ac_bonus")] } } });
-    const armor = w.findAll("select").find((s) => s.text().includes("Any armour"));
+    const armor = w.findAll("select").find((s) => s.text().includes("Any armor"));
     await armor?.setValue("any");
     expect(w.emitted("update:mechanics")?.at(-1)).toEqual([{ passive: [{ kind: "ac_bonus", add: [{ kind: "flat", value: 1 }], when: { armor: "any" } }] }]);
   });
@@ -79,10 +79,10 @@ describe("MechanicsEditor passive effects", () => {
   it("ticks the gear a restriction forbids, in the book's order, and drops the key when none is ticked", async () => {
     const w = mount(MechanicsEditor, { props: { mechanics: { passive: [newPassive("armor_restriction")] } } });
     const tick = (label: string) => w.findAll('input[type="checkbox"]').find((c) => c.element.closest("label")?.textContent?.includes(label));
-    await tick("Light armour")?.setValue(true);
+    await tick("Light armor")?.setValue(true);
     expect(w.emitted("update:mechanics")?.at(-1)).toEqual([{ passive: [{ kind: "armor_restriction", forbids: ["light", "heavy"] }] }]);
     await w.setProps({ mechanics: { passive: [{ kind: "armor_restriction", forbids: ["light"] }] } });
-    await tick("Light armour")?.setValue(false);
+    await tick("Light armor")?.setValue(false);
     expect(w.emitted("update:mechanics")?.at(-1)).toEqual([{ passive: [{ kind: "armor_restriction" }] }]);
   });
 

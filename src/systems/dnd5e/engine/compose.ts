@@ -51,6 +51,8 @@ export function sumAmounts(amounts: readonly Amount[], subject: EngineSubject, s
 /** Whether every part of a `when` holds for this creature. No `when` always holds. */
 export function holds(when: When | undefined, subject: EngineSubject, ruleset?: "2014" | "2024"): boolean {
   if (!when) return true;
+  // Worn gear that is not known is not "none worn": an effect that asks about it does not hold (`awaitsWorn` offers it).
+  if (subject.wornUnknown === true && (when.armor !== undefined || when.shield !== undefined)) return false;
   if (when.armor !== undefined) {
     const ok =
       when.armor === "not_heavy" ? subject.armor !== "heavy" : when.armor === "any" ? subject.armor !== "none" : when.armor === subject.armor;
@@ -60,8 +62,15 @@ export function holds(when: When | undefined, subject: EngineSubject, ruleset?: 
   if (when.toggle !== undefined && !subject.toggles.includes(when.toggle)) return false;
   if (when.condition !== undefined && !subject.conditions.some((c) => c.name === when.condition)) return false;
   if (when.ruleset !== undefined && when.ruleset !== ruleset) return false;
-  // `equipped` and `attuned` belong to an item source, which the caller already resolves before handing its effects in.
+  // `equipped` and `attuned` belong to an item source: `gearEffects` (rules/armorClass.ts) decides them from the gear and takes them off before handing its effects in, so the engine never reads them.
   return true;
+}
+
+/** Whether an effect would hold if the creature's worn gear were known: it asks about armour or a shield, and nothing else stops it. */
+export function awaitsWorn(when: When | undefined, subject: EngineSubject, ruleset?: "2014" | "2024"): boolean {
+  if (when === undefined || subject.wornUnknown !== true || (when.armor === undefined && when.shield === undefined)) return false;
+  const { armor: _armor, shield: _shield, ...rest } = when;
+  return holds(rest, subject, ruleset);
 }
 
 const includesAny = (wanted: readonly string[], have: readonly string[] | undefined): boolean =>

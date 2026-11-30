@@ -1,5 +1,5 @@
 import { abilityMod } from "@/rules/weaponAttack";
-import { savingThrowEntries } from "@/rules/characterChecks";
+import { savingThrowEntries, savingThrowShown } from "@/rules/characterChecks";
 import { saveRollMode } from "@/rules/combat/savingThrow";
 import type { D20Creature } from "@/rules/d20";
 import { activeToggles } from "@/rules/features/characterFeatures";
@@ -22,8 +22,8 @@ export interface CheckBonusInput {
   jack: JackOfAllTrades;
   /** The table's edition: conditions and exhaustion follow the table, not the character. */
   ruleset: RulesetKey;
-  /** What worn, attuned items add to every save (`savingThrowItemBonus`); 0 while a Wild Shape form is worn. */
-  itemSaveBonus: number;
+  /** What the worn gear does and what it wears (`d20GearOf`): a Ring of Protection's bonus on a save. Nothing while a Wild Shape form is worn. Counted once, in the engine's answer. */
+  gear: Pick<D20Creature, "items" | "wearing">;
 }
 
 /** What the engine answers for the roll the table asked for, as the card takes it. */
@@ -73,12 +73,13 @@ export function checkBonus(ask: RollAsk, input: CheckBonusInput): CheckBonus {
     level: input.level,
     toggles: [...activeToggles(member.class_choices)],
     abilityScores: scores,
+    ...input.gear,
   };
   if (ask.kind === "save") {
     const answer = saveRollMode({ creature, ability: ask.ability, ruleset });
-    const entry = savingThrowEntries(member, scores, input.itemSaveBonus)?.[ask.ability];
-    return cardFromAnswer(answer, (entry === undefined ? abilityMod(scores[ask.ability]) : entry.bonus) + answer.bonus, creature);
+    const entry = savingThrowEntries(member, scores)?.[ask.ability];
+    return cardFromAnswer(answer, entry === undefined ? abilityMod(scores[ask.ability]) + answer.bonus : savingThrowShown(entry, answer), creature);
   }
-  const answer = checkAnswer({ source: member, jack, ability: ask.ability, ...(ask.skill === null ? {} : { skill: ask.skill }), overrideScores: scores, conditions: member.conditions, level: input.level });
+  const answer = checkAnswer({ source: member, jack, ability: ask.ability, ...(ask.skill === null ? {} : { skill: ask.skill }), overrideScores: scores, conditions: member.conditions, level: input.level, gear: input.gear });
   return cardFromAnswer(answer, answer.modifier, creature);
 }

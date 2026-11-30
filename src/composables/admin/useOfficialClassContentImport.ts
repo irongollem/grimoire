@@ -2,7 +2,8 @@ import { useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
 import { fetchOpen5eClasses } from "@/lib/library/open5eClassImport";
 import { fetchOpen5eFeats } from "@/lib/library/open5eFeatImport";
-import { jsonEqual, mergeImportedFeature, officialIdentity, planOfficialClassContent, unionFeatureMap } from "@/lib/library/officialClassContent";
+import { jsonEqual } from "@/lib/library/importBaseline";
+import { mergeImportedFeature, officialIdentity, planOfficialClassContent, unionFeatureMap } from "@/lib/library/officialClassContent";
 import type {
   ContentSourceRef,
   ExistingOfficialRow,

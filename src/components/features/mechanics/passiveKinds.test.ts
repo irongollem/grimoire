@@ -160,6 +160,28 @@ describe("the summary", () => {
 describe("armor_restriction", () => {
   // Bug: the restriction read as a blank bullet in the summary, so a feature's gear rule was invisible on its sheet.
   it("reads as the gear it forbids", () => {
-    expect(describePassive({ kind: "armor_restriction", forbids: ["light", "shield"] })).toBe("Can't use light armour, shields");
+    expect(describePassive({ kind: "armor_restriction", forbids: ["light", "shield"] })).toBe("Can't use light armor, shields");
+  });
+});
+
+describe("an item effect's own conditions in words", () => {
+  const ring: PassiveEffect = { kind: "ac_bonus", add: [{ kind: "flat", value: 1 }] };
+
+  // Bug caught: an Ioun stone's "works without being worn" printed as nothing (or as "equipped", its opposite), and attunement as the bare word.
+  // Bug caught: a ring's save bonus worded "1 to saving throws", without its sign.
+  it("words a roll bonus with its sign, its dice, or both", () => {
+    const bonus = (more: object) => describePassive({ kind: "d20_bonus", test: { roll: "save" }, add: [], ...more } as PassiveEffect);
+    expect(bonus({ add: [{ kind: "flat", value: 1 }] })).toBe("+1 to saving throws");
+    expect(bonus({ add: [{ kind: "flat", value: -2 }] })).toBe("-2 to saving throws");
+    expect(bonus({ dice: "1d4" })).toBe("+1d4 to saving throws");
+    expect(bonus({ dice: "-1d4" })).toBe("-1d4 to saving throws");
+    expect(bonus({ add: [{ kind: "flat", value: 2 }], dice: "1d4" })).toBe("+2 + 1d4 to saving throws");
+  });
+
+  it("says 'needs attunement' and 'works without being worn', and 'equipped' for the usual case", () => {
+    expect(describePassive({ ...ring, when: { attuned: true } })).toContain("needs attunement");
+    expect(describePassive({ ...ring, when: { equipped: false } })).toContain("works without being worn");
+    expect(describePassive({ ...ring, when: { equipped: false } })).not.toMatch(/\bequipped\b/);
+    expect(describePassive({ ...ring, when: { equipped: true } })).toContain("equipped");
   });
 });

@@ -2,6 +2,7 @@ import type { DamageRoll } from "../systems/dnd5e/dice/damageExpression.ts";
 import type { VersionedContentMetadata } from "./content.types.ts";
 import type { AiProvenance } from "../ai/provenance.ts";
 import type { RulesetKey } from "./ruleset.types.ts";
+import type { ItemArmor, ItemMechanics } from "./itemRules.types.ts";
 
 export const ITEM_TYPES = [
   "weapon",
@@ -193,7 +194,7 @@ export interface ItemBrowseRow {
   image_url: string | null;
   image_focal_point: Item["image_focal_point"];
   damage_rolls: DamageRoll[] | null;
-  armor_class: string | null;
+  armor: ItemArmor | null;
   charges: number | null;
   /** An own row with a written document; library rows are always false. */
   has_content: boolean;
@@ -242,7 +243,10 @@ export interface Item extends VersionedContentMetadata {
   weight: number | null;
   cost: string | null; // e.g. "50 gp"
   damage_rolls: DamageRoll[] | null; // for weapons
-  armor_class: string | null; // e.g. "13 + DEX modifier (max 2)"
+  /** The mundane armour or shield this item is, as data (#911 wave 5b); a magic bonus is an effect in `mechanics`. */
+  armor: ItemArmor | null;
+  /** What the item does while held: effects in the engine's vocabulary. `{}` for an item that does nothing mechanical. */
+  mechanics: ItemMechanics;
   properties: string[]; // weapon properties
   mastery?: WeaponMasteryProperty | null; // 2024 PHB weapon mastery property (weapons only)
   charges: number | null; // max charges (staff/wand/rod) or quantity (ammunition)
@@ -346,7 +350,7 @@ export function isWeaponType(t: ItemType): boolean {
   return t === "weapon" || t === "ammunition";
 }
 
-/** True for item types that can have an AC value */
+/** True for item types that can carry `armor` */
 export function isArmorType(t: ItemType): boolean {
   return t === "armor" || t === "shield";
 }

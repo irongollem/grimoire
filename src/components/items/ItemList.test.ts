@@ -81,7 +81,7 @@ function makeItem(overrides: Partial<ItemBrowseRow> = {}): ItemBrowseRow {
     image_url: null,
     image_focal_point: null,
     damage_rolls: null,
-    armor_class: null,
+    armor: null,
     charges: null,
     has_content: false,
     requires_attunement: false,
@@ -249,6 +249,16 @@ describe("ItemList — filters, paging and prefetch (#972)", () => {
     expect((await mountList()).findComponent(IconDocument).exists()).toBe(true);
     mocks.rows = [makeItem({ has_content: false })];
     expect((await mountList()).findComponent(IconDocument).exists()).toBe(false);
+  });
+
+  it("words an armour's armor class from its structured armor, and a shield's as a bonus", async () => {
+    // Bug caught: the card reading the dropped `armor_class` text, so armour showed no AC at all.
+    mocks.rows = [makeItem({ item_type: "armor", armor: { kind: "body", category: "heavy", base: 16, dex: "none" } })];
+    expect((await mountList()).text()).toContain("AC 16");
+    mocks.rows = [makeItem({ item_type: "shield", armor: { kind: "shield", bonus: 2 } })];
+    expect((await mountList()).text()).toContain("AC +2");
+    mocks.rows = [makeItem({ armor: null, charges: 3 })];
+    expect((await mountList()).text()).not.toContain("AC");
   });
 
   it("prefetches the detail on pointer hover", async () => {

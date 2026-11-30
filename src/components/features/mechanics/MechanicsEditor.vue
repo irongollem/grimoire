@@ -81,17 +81,7 @@
     </MechSection>
 
     <MechSection v-if="mechanics.passive" title="Always in effect" hint="What the feature does to a number just by being held: advantage, a bonus, an AC formula, a sense, a resistance." :removable="false">
-      <ListEditor
-        :items="mechanics.passive"
-        item-label="Effect"
-        add-label="Add another effect"
-        @add="set('passive', [...mechanics.passive, newPassive('d20_mode')])"
-        @remove="(i) => set('passive', mechanics.passive?.filter((_, j) => j !== i))"
-      >
-        <template #default="{ item, index }">
-          <PassiveFields :effect="item" @update:effect="(p) => set('passive', mechanics.passive?.map((x, j) => (j === index ? p : x)))" />
-        </template>
-      </ListEditor>
+      <PassiveListEditor :effects="mechanics.passive" @update:effects="set('passive', $event)" />
     </MechSection>
 
     <MechSection v-if="mechanics.grants && hasProficiencies" title="Proficiencies granted" hint="Given outright when the feature is gained, with no choice." @remove="removeProficiencies">
@@ -148,7 +138,7 @@ import EffectFields from "./EffectFields.vue";
 import GrantedSpellsFields from "./GrantedSpellsFields.vue";
 import GrantsFields from "./GrantsFields.vue";
 import ListEditor from "./ListEditor.vue";
-import PassiveFields from "./PassiveFields.vue";
+import PassiveListEditor from "./PassiveListEditor.vue";
 import { newPassive } from "./passiveKinds";
 import MechField from "./MechField.vue";
 import MechSection from "./MechSection.vue";

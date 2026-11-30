@@ -26,6 +26,8 @@ import type { RunCombatant } from "@/types/encounter.types";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import { useMemberGrants } from "@/composables/features/useGrantedClassFeatures";
 import { memberD20Extras, wornForm } from "@/composables/encounters/runnerD20";
+import { gearSettled } from "@/composables/party/d20Gear";
+import { useWornGear } from "@/composables/party/useWornGear";
 
 /**
  * A character's attacks on the Play turn card (#1125 frame 10), one line each with a Roll. It is the full sheet's own attack list, fed through
@@ -40,6 +42,7 @@ provideCharacterRuleset(() => member);
 const { features, profBonus, abilityMod } = useRunnerPcAttacks(() => member);
 const store = useEncounterRunStore();
 const grants = useMemberGrants(() => member);
+const { wornGearFor, isReady: gearReady } = useWornGear();
 const { rollD20, rollActionDamage, onPcDamageRolled } = useRunnerRolls({
   senderName: () => senderName,
   rollMode: ref<CheckMode>("normal"),
@@ -48,7 +51,8 @@ const { rollD20, rollActionDamage, onPcDamageRolled } = useRunnerRolls({
   // The character's features join the roll; it waits for them rather than score on half-loaded grants.
   extras: async () => {
     await grants.settled();
-    return memberD20Extras(member, grants.granted.value, wornForm(combatant, store.availableMonsters));
+    await gearSettled(gearReady);
+    return memberD20Extras(member, grants.granted.value, wornForm(combatant, store.availableMonsters), { worn: wornGearFor(member.id), ready: gearReady.value });
   },
 });
 </script>

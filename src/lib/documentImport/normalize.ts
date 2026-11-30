@@ -91,6 +91,7 @@ import type { MonsterInsert, MonsterSize, MonsterStatBlock, MonsterType } from "
 import { MONSTER_SIZES, MONSTER_TYPES } from "@/types/monster.types";
 import type { NpcInsert } from "@/types/npc.types";
 import type { QuestInsert } from "@/types/quest.types";
+import { armorFromImportedText } from "@/lib/items/armorFromText";
 import { splitQuestSummary } from "@/lib/quests/summary";
 import { toTiptapJson } from "@/lib/tiptap/markdownToTiptap";
 import type { SpellInsert, SpellSchool } from "@/types/spell.types";
@@ -554,9 +555,11 @@ export function mapExtractedItem(
   provenance: AiProvenance,
   sourceTitle: string | null = null,
 ): MappedEntity<"items"> {
+  const itemType = resolveEnum(payload.item_type, ITEM_TYPES, "gear");
+  const printed = armorFromImportedText(payload.armor_text, itemType);
   const row: ItemInsert = {
     name: payload.name,
-    item_type: resolveEnum(payload.item_type, ITEM_TYPES, "gear"),
+    item_type: itemType,
     subtype: payload.subtype ?? null,
     rarity: resolveEnum(payload.rarity, ITEM_RARITIES, "mundane"),
     requires_attunement: payload.requires_attunement ?? false, // schema default
@@ -564,7 +567,8 @@ export function mapExtractedItem(
     weight: payload.weight ?? null,
     cost: payload.cost ?? null,
     damage_rolls: null, // structured damage isn't part of this payload
-    armor_class: payload.armor_class ?? null,
+    armor: printed.armor,
+    mechanics: printed.mechanics,
     properties: payload.properties ?? [], // schema default '{}'
     charges: payload.charges ?? null,
     recharge: null,

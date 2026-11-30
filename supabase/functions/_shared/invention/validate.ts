@@ -17,6 +17,8 @@ import {
 import type { CurrencyConfig } from "../currency.ts";
 import { formatCost, unitValue } from "./price.ts";
 import { scanProse } from "./prose.ts";
+import { inventionPassive } from "./passive.ts";
+import { parseItemArmor } from "../../../../src/rules/items/itemRules.ts";
 import {
   ITEM_RARITIES,
   ITEM_TYPES,
@@ -562,7 +564,13 @@ export function validateInvention(raw: unknown, ctx: InventionContext): Inventio
     const subtype = optionalText(n, "subtype", NAME_MAX, "The subtype", errors);
     const attunementReq = optionalText(n, "attunement_requirements", SHORT_MAX, "The attunement requirement", errors);
     const recharge = optionalText(n, "recharge", SHORT_MAX, "The recharge", errors);
-    const armorClass = optionalText(n, "armor_class", 40, "The armor class", errors);
+    // Armour is data now: the model sends `armor` as an object, never the armour class as text.
+    let armor: InventionNewItem["armor"] = null;
+    if (!absent(n.armor)) {
+      const parsedArmor = parseItemArmor(n.armor);
+      if (parsedArmor.value === null) errors.push(`The armor is not usable: ${parsedArmor.errors.join("; ")}.`);
+      armor = parsedArmor.value;
+    }
     if (!absent(n.weight) && (typeof n.weight !== "number" || !Number.isFinite(n.weight) || n.weight < 0)) errors.push("The weight must be a number of 0 or more.");
     const weight = typeof n.weight === "number" && Number.isFinite(n.weight) && n.weight >= 0 ? n.weight : null;
     if (!absent(n.requires_attunement) && typeof n.requires_attunement !== "boolean") errors.push("requires_attunement must be true or false.");
@@ -577,9 +585,11 @@ export function validateInvention(raw: unknown, ctx: InventionContext): Inventio
     }
     mechanics = parseMechanics(raw.mechanics, errors);
     const damageRolls = parseDamageDice(n.damage_dice, n.damage_type, errors);
-    if (armorClass !== null) {
-      const lead = /^\s*(\d+)/.exec(armorClass);
-      if (lead && Number(lead[1]) > 18) errors.push("The armor class may be at most 18.");
+    if (armor !== null) {
+      if (armor.kind === "body" && armor.base > 18) errors.push("The armor class may be at most 18.");
+      if (type !== null && type !== (armor.kind === "shield" ? "shield" : "armor")) {
+        errors.push(`${armor.kind === "shield" ? "A shield" : "Body armor"} needs the item type ${armor.kind === "shield" ? "shield" : "armor"}.`);
+      }
     }
 
     if (name !== "" && type !== null && rarityIn !== null && valueIn !== null) {
@@ -616,6 +626,9 @@ export function validateInvention(raw: unknown, ctx: InventionContext): Inventio
         finalValue = fit.value;
       }
 
+      const { passive: passiveEffects, unmapped } = inventionPassive(mechanics, { attuned: attune });
+      adjustments.push(...unmapped);
+
       const item: InventionNewItem = {
         name,
         item_type: type,
@@ -632,7 +645,8 @@ export function validateInvention(raw: unknown, ctx: InventionContext): Inventio
         charges,
         recharge: itemRecharge,
         damage_rolls: damageRolls,
-        armor_class: armorClass,
+        armor,
+        passive: passiveEffects,
         properties,
         tags: [],
       };

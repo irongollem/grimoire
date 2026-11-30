@@ -1,16 +1,18 @@
 import { describe, it, expect } from "vitest";
 import {
-  armorAcFor,
-  armorOfItem,
   calculateAc as calculateAcWith,
   describeAc,
-  parseArmorClass,
-  parseShieldAcBonus,
+  gearEffects,
+  wearingOf,
+  wornArmorOf,
   wornGearByMember,
+  wornShieldOf,
   type AcMember,
   type WornGear,
 } from "@/rules/armorClass";
+import { d20Subject } from "@/rules/d20";
 import type { PassiveEffect } from "@/systems/dnd5e/engine/effects.types";
+import { askD20 } from "@/systems/dnd5e/engine/resolve";
 import type { EngineCondition, EngineFeature } from "@/systems/dnd5e/engine/subject.types";
 import {
   BARBARIAN_UNARMORED_DEFENSE_EFFECT,
@@ -24,6 +26,7 @@ import { grantedFeatures } from "@/rules/features/characterFeatures";
 import type { ClassFeature } from "@/types/feature.types";
 import type { InventorySlot, PartyInventoryItem } from "@/types/inventory.types";
 import type { Item } from "@/types/item.types";
+import type { ItemArmor } from "@/types/itemRules.types";
 
 function item(over: Partial<Item>): Item {
   return {
@@ -34,20 +37,24 @@ function item(over: Partial<Item>): Item {
     subtype: null,
     rarity: "mundane",
     requires_attunement: false,
-    armor_class: null,
+    armor: null,
+    mechanics: {},
     tags: [],
     description: "",
     ...over,
   } as Item;
 }
 
-const CHAIN_MAIL = item({ name: "Chain Mail", armor_class: "16", conceptual_key: "chain_mail" });
-const LEATHER = item({ name: "Leather Armor", armor_class: "11 + Dex modifier", conceptual_key: "leather_armor" });
-const HALF_PLATE = item({ name: "Half Plate Armor", armor_class: "15 + Dex modifier (max 2)" });
-const SHIELD = item({ name: "Shield", item_type: "shield", armor_class: "2", conceptual_key: "shield" });
+const body = (category: "light" | "medium" | "heavy", base: number, dex: "full" | "none" | number, more: Partial<Extract<ItemArmor, { kind: "body" }>> = {}): ItemArmor => ({ kind: "body", category, base, dex, ...more });
+const bonus = (value: number, when?: PassiveEffect["when"]): PassiveEffect => ({ kind: "ac_bonus", add: [{ kind: "flat", value }], ...(when === undefined ? {} : { when }) });
 
-function worn(it: Item, slot: InventorySlot | null, attuned = false): WornGear {
-  return { item: it, slot, attuned };
+const CHAIN_MAIL = item({ name: "Chain Mail", armor: body("heavy", 16, "none", { strength: 13, stealth_disadvantage: true }) });
+const LEATHER = item({ name: "Leather Armor", armor: body("light", 11, "full") });
+const HALF_PLATE = item({ name: "Half Plate Armor", armor: body("medium", 15, 2) });
+const SHIELD = item({ name: "Shield", item_type: "shield", armor: { kind: "shield", bonus: 2 } });
+
+function worn(it: Item, slot: InventorySlot | null, attuned = false, over: Partial<WornGear> = {}): WornGear {
+  return { item: it, slot, attuned, equipped: slot !== null, identified: true, ...over };
 }
 
 function member(over: Partial<AcMember> = {}): AcMember {
@@ -65,71 +72,24 @@ const MAGE_ARMOR: EngineCondition = { name: "Mage Armor" };
 const calculateAc = (m: AcMember, gear: WornGear[], features: readonly EngineFeature[] = [], conditions: readonly EngineCondition[] = []) =>
   calculateAcWith(m, gear, features, conditions);
 
-describe("parseArmorClass", () => {
-  it("returns null when there is no readable base", () => {
-    expect(parseArmorClass(null)).toBeNull();
-    expect(parseArmorClass("")).toBeNull();
-    expect(parseArmorClass("special")).toBeNull();
+describe("an item's armour is its data", () => {
+  it("wears as the armour the item's `armor` says, with Dex as its cap says", () => {
+    expect(wornArmorOf(CHAIN_MAIL)).toEqual({ label: "Chain Mail", base: 16, dexCap: "none" });
+    expect(wornArmorOf(LEATHER)).toEqual({ label: "Leather Armor", base: 11, dexCap: null });
+    expect(wornArmorOf(HALF_PLATE)).toEqual({ label: "Half Plate Armor", base: 15, dexCap: 2 });
+    expect(wornShieldOf(SHIELD)).toEqual({ label: "Shield", bonus: 2 });
   });
 
-  it("reads heavy, light and medium armour", () => {
-    expect(parseArmorClass("18")).toEqual({ base: 18, dex: "none", maxDex: null });
-    expect(parseArmorClass("11 + Dex modifier")).toEqual({ base: 11, dex: "full", maxDex: null });
-    expect(parseArmorClass("14 + Dex modifier (max 2)")).toEqual({ base: 14, dex: "capped", maxDex: 2 });
-    expect(parseArmorClass("13 + DEX modifier (max 2)")).toEqual({ base: 13, dex: "capped", maxDex: 2 });
+  // Bug caught: armour was found by the item's name or conceptual key, so a renamed or homebrew piece, or an unnamed "Mithral Armor (Plate)", wore as nothing.
+  it("is not read from the name or the key", () => {
+    const named = item({ name: "Plate", conceptual_key: "plate" });
+    expect(wornArmorOf(named)).toBeNull();
+    expect(wornArmorOf(item({ name: "Wyrmhide Thing", armor: body("heavy", 19, "none") }))?.base).toBe(19);
   });
 
-  it("adds a magic bonus written before the base", () => {
-    expect(parseArmorClass("+1 (12 + Dex modifier)")).toEqual({ base: 13, dex: "full", maxDex: null });
-    expect(parseArmorClass("+2 (16)")).toEqual({ base: 18, dex: "none", maxDex: null });
-  });
-
-  it("reads the totals the library stores for +N armour", () => {
-    expect(parseArmorClass("15 + Dex modifier (max 2)")).toEqual({ base: 15, dex: "capped", maxDex: 2 });
-    expect(parseArmorClass("21")).toEqual({ base: 21, dex: "none", maxDex: null });
-  });
-});
-
-describe("armorAcFor", () => {
-  it("ignores Dex for heavy armour", () => {
-    expect(armorAcFor({ base: 18, dex: "none", maxDex: null }, 8)).toBe(18);
-  });
-  it("applies full Dex to light armour, penalty included", () => {
-    expect(armorAcFor({ base: 11, dex: "full", maxDex: null }, 14)).toBe(13);
-    expect(armorAcFor({ base: 11, dex: "full", maxDex: null }, 8)).toBe(10);
-    // PHB 2014 "Ability Scores and Modifiers": 9 is -1 (the modifier rounds down, not toward zero)
-    expect(armorAcFor({ base: 11, dex: "full", maxDex: null }, 9)).toBe(10);
-  });
-  it("caps Dex for medium armour but keeps the penalty", () => {
-    const hp = { base: 15, dex: "capped", maxDex: 2 } as const;
-    expect(armorAcFor(hp, 20)).toBe(17);
-    expect(armorAcFor(hp, 8)).toBe(14);
-  });
-});
-
-describe("parseShieldAcBonus", () => {
-  it("falls back to +2 when nothing is readable", () => {
-    expect(parseShieldAcBonus(null)).toBe(2);
-    expect(parseShieldAcBonus("n/a")).toBe(2);
-  });
-  it("reads plain and signed integers", () => {
-    expect(parseShieldAcBonus("3")).toBe(3);
-    expect(parseShieldAcBonus("+ 3")).toBe(3);
-  });
-});
-
-describe("armorOfItem", () => {
-  it("falls back to named armour when the library lists no AC", () => {
-    expect(armorOfItem(item({ conceptual_key: "dwarven_plate" }))).toEqual({ base: 20, dex: "none", maxDex: null });
-    expect(armorOfItem(item({ conceptual_key: "glamoured_studded_leather" }))?.base).toBe(13);
-  });
-  it("wears a Mithral or Armor of Resistance item as its base armour", () => {
-    expect(armorOfItem(item({ conceptual_key: "mithral_armor_chain_mail" }))?.base).toBe(16);
-    expect(armorOfItem(item({ conceptual_key: "armor_of_resistance_leather_armor" }))?.base).toBe(11);
-    expect(armorOfItem(item({ conceptual_key: "armor_of_vulnerability_plate_armor" }))?.base).toBe(18);
-  });
-  it("returns null for armour it cannot read", () => {
-    expect(armorOfItem(item({ conceptual_key: "armor_of_invulnerability" }))).toBeNull();
+  it("a shield is not body armour, and body armour is not a shield", () => {
+    expect(wornArmorOf(SHIELD)).toBeNull();
+    expect(wornShieldOf(CHAIN_MAIL)).toBeNull();
   });
 });
 
@@ -166,15 +126,40 @@ describe("calculateAc: the base", () => {
     expect(calculateAc(member(), [worn(SHIELD, "off_hand"), worn(SHIELD, "off_hand")]).total).toBe(12);
   });
 
-  it("a +1 shield is its listed total", () => {
-    const plus1 = item({ name: "Shield (+1)", item_type: "shield", armor_class: "3" });
-    expect(calculateAc(member(), [worn(plus1, "off_hand")]).total).toBe(13);
+  it("a +1 shield is the shield and a bonus effect on top", () => {
+    const plus1 = item({ name: "Shield (+1)", item_type: "shield", armor: { kind: "shield", bonus: 2 }, mechanics: { passive: [bonus(1)] } });
+    const r = calculateAc(member(), [worn(plus1, "off_hand")]);
+    expect(r.total).toBe(13);
+    expect(r.parts.map((p) => p.label)).toEqual(["Base", "Dexterity", "Shield (+1)", "Shield (+1)"]);
   });
 
-  it("body armour with no readable AC adds nothing and says so", () => {
-    const r = calculateAc(member(), [worn(item({ name: "Mystery Mail", armor_class: null }), "body")]);
+  it("body armour with no armour data adds nothing and says so", () => {
+    const r = calculateAc(member(), [worn(item({ name: "Mystery Mail", armor: null }), "body")]);
     expect(r.total).toBe(10);
     expect(r.notes[0]).toMatch(/no armor class listed/);
+  });
+
+  it("a shield with no armour data adds nothing and says so", () => {
+    const r = calculateAc(member(), [worn(item({ name: "Mystery Shield", item_type: "shield", armor: null }), "off_hand")]);
+    expect(r.total).toBe(10);
+    expect(r.notes).toContain("Your shield has no armor class listed, so it adds nothing yet.");
+  });
+
+  // Bug caught: the armour kind a `when.armor` asks about was worked out from the Dex cap, so a light-category armour with a cap (or any piece whose category is its own) read as another kind.
+  it("the category comes from `armor.category`, not from how Dex applies", () => {
+    const studded = item({ name: "Odd Leather", armor: body("light", 12, 2) });
+    const lightBonus = feature("Light Training", bonus(1, { armor: "light" }));
+    const heavyBonus = feature("Heavy Training", bonus(1, { armor: "heavy" }));
+    expect(calculateAc(member(), [worn(studded, "body")], [lightBonus]).total).toBe(13);
+    expect(calculateAc(member(), [worn(studded, "body")], [heavyBonus]).total).toBe(12);
+  });
+
+  // Bug caught: the Strength a heavy armour asks for was ignored, so a weak character wore plate with no word of the speed it costs.
+  it("says when Strength is below what the armour asks, and not otherwise", () => {
+    const plate = item({ name: "Plate", armor: body("heavy", 18, "none", { strength: 15 }) });
+    expect(calculateAc(member({ str: 14 }), [worn(plate, "body")]).notes).toContain("Your strength is below the 15 this armour asks: your speed drops by 10 ft.");
+    expect(calculateAc(member({ str: 15 }), [worn(plate, "body")]).notes.join(" ")).not.toMatch(/strength is below/);
+    expect(calculateAc(member({ str: 3 }), [worn(LEATHER, "body")]).notes.join(" ")).not.toMatch(/strength is below/);
   });
 
   // PHB 2014 "Fighter: Fighting Style" (Defense: +1 AC while wearing armor)
@@ -282,27 +267,38 @@ describe("calculateAc: unarmoured calculations", () => {
   });
 
   it("Robe of the Archmagi needs attunement", () => {
-    const robe = item({ name: "Robe of the Archmagi", item_type: "wondrous_item", conceptual_key: "robe_of_the_archmagi" });
+    const robe = item({
+      name: "Robe of the Archmagi",
+      item_type: "wondrous_item",
+      mechanics: { passive: [{ kind: "ac_base", label: "Robe of the Archmagi", base: 15, add: [{ kind: "ability", ability: "dex" }], allows_shield: true, when: { armor: "none", attuned: true } }] },
+    });
     expect(calculateAc(member({ dex: 14 }), [worn(robe, "clothes", true)]).total).toBe(17);
     expect(calculateAc(member({ dex: 14 }), [worn(robe, "clothes", false)]).total).toBe(12);
   });
 });
 
 describe("calculateAc: magic items", () => {
-  const ring = item({ name: "Ring of Protection", item_type: "ring", conceptual_key: "ring_of_protection", requires_attunement: true });
-  const cloak = item({ name: "Cloak of Protection", item_type: "wondrous_item", conceptual_key: "cloak_of_protection" });
-  const bracers = item({ name: "Bracers of Defense", item_type: "wondrous_item", conceptual_key: "bracers_of_defense" });
-  const ioun = item({ name: "Ioun Stone (Protection)", item_type: "wondrous_item", conceptual_key: "ioun_stone_protection" });
+  const ring = item({ name: "Ring of Protection", item_type: "ring", requires_attunement: true, mechanics: { passive: [bonus(1, { attuned: true })] } });
+  const cloak = item({ name: "Cloak of Protection", item_type: "wondrous_item", mechanics: { passive: [bonus(1, { attuned: true })] } });
+  const bracers = item({ name: "Bracers of Defense", item_type: "wondrous_item", mechanics: { passive: [bonus(2, { attuned: true, armor: "none", shield: false })] } });
+  const ioun = item({ name: "Ioun Stone (Protection)", item_type: "wondrous_item", mechanics: { passive: [bonus(1, { attuned: true, equipped: false })] } });
 
   it("Ring and Cloak of Protection add 1 each, only when worn and attuned", () => {
     expect(calculateAc(member(), [worn(ring, "ring", true), worn(cloak, "shoulders", true)]).total).toBe(12);
     const r = calculateAc(member(), [worn(ring, "ring", false)]);
     expect(r.total).toBe(10);
-    expect(r.notes).toContain("Attune to Ring of Protection to use its +1 AC.");
+    expect(r.notes).toContain("Attune to Ring of Protection to use it.");
   });
 
-  it("a protection item in the wrong slot adds nothing", () => {
-    expect(calculateAc(member(), [worn(ring, "other", true)]).total).toBe(10);
+  // Bug caught: an item effect was collected whether or not the item was on, so a Ring of Protection in the pack gave its bonus.
+  it("an effect of an item that is not equipped does not hold, and an item with no attunement ask needs none", () => {
+    const sling = item({ name: "Ring of Warding", item_type: "ring", mechanics: { passive: [bonus(1)] } });
+    expect(calculateAc(member(), [worn(sling, "ring", false, { equipped: false })]).total).toBe(10);
+    expect(calculateAc(member(), [worn(sling, "ring", false)]).total).toBe(11);
+  });
+
+  it("says nothing about attunement for an item that is not worn", () => {
+    expect(calculateAc(member(), [worn(ring, null, false, { equipped: false })]).notes.join(" ")).not.toMatch(/Attune/);
   });
 
   it("Bracers of Defense need no armour and no shield", () => {
@@ -311,13 +307,39 @@ describe("calculateAc: magic items", () => {
     expect(calculateAc(member(), [worn(bracers, "hands", true), worn(SHIELD, "off_hand")]).total).toBe(12);
   });
 
-  it("an attuned Ioun stone counts without a slot", () => {
-    expect(calculateAc(member(), [worn(ioun, null, true)]).total).toBe(11);
+  // Bug caught: `when.equipped: false` was ignored, so an Ioun stone that orbits the carrier needed a slot like a worn item.
+  it("an attuned Ioun stone counts from the pack (`when.equipped: false`), and not before it is attuned", () => {
+    expect(calculateAc(member(), [worn(ioun, null, true, { equipped: false })]).total).toBe(11);
+    const r = calculateAc(member(), [worn(ioun, null, false, { equipped: false })]);
+    expect(r.total).toBe(10);
+    expect(r.notes).toContain("Attune to Ioun Stone (Protection) to use it.");
+  });
+
+  // Bug caught: a `when.attuned: false` read as "no ask", so an item that works only while NOT attuned worked attuned too.
+  it("`when.attuned: false` holds only while the item is not attuned", () => {
+    const uncommitted = item({ name: "Charm", item_type: "wondrous_item", mechanics: { passive: [bonus(1, { attuned: false })] } });
+    expect(calculateAc(member(), [worn(uncommitted, "neck", false)]).total).toBe(11);
+    expect(calculateAc(member(), [worn(uncommitted, "neck", true)]).total).toBe(10);
+  });
+
+  // Bug caught: an unidentified magic item showed its magic. Armour is known by looking; magic is not.
+  it("an unidentified item gives its armour and none of its mechanics", () => {
+    const plus1 = item({ name: "Chain Mail +1", armor: body("heavy", 16, "none"), mechanics: { passive: [bonus(1)] } });
+    expect(calculateAc(member(), [worn(plus1, "body")]).total).toBe(17);
+    expect(calculateAc(member(), [worn(plus1, "body", false, { identified: false })]).total).toBe(16);
+    expect(calculateAc(member(), [worn(ring, "ring", true, { identified: false })]).total).toBe(10);
+  });
+
+  it("+1 chain mail is the mundane armour with a bonus effect on top", () => {
+    const plus1 = item({ name: "Chain Mail +1", armor: body("heavy", 16, "none"), mechanics: { passive: [bonus(1)] } });
+    const r = calculateAc(member(), [worn(plus1, "body")]);
+    expect(r.parts.map((p) => [p.label, p.value])).toEqual([["Chain Mail +1", 16], ["Chain Mail +1", 1]]);
+    expect(r.total).toBe(17);
   });
 
   // Bug caught: two worn items of one kind dedupe into one source (a bonus counted once), or a boon on the character is lost beside them.
   it("two worn rings each count, and a boon on the character adds beside the gear", () => {
-    const second = item({ id: "i2", name: "Ring of Protection", item_type: "ring", conceptual_key: "ring_of_protection" });
+    const second = item({ id: "i2", name: "Ring of Protection", item_type: "ring", mechanics: { passive: [bonus(1, { attuned: true })] } });
     expect(calculateAc(member(), [worn(ring, "ring", true), worn(second, "ring", true)]).total).toBe(12);
     expect(calculateAc(member(), [worn(ring, "ring", true)], [], [{ name: "Shield of Faith", grants: { ac: 2 } }]).total).toBe(13);
   });
@@ -330,18 +352,59 @@ describe("calculateAc: magic items", () => {
   });
 });
 
+describe("gearEffects", () => {
+  // Bug caught: armour's Stealth disadvantage was a line of text, so no roll ever had it.
+  it("body armour with Stealth disadvantage gives disadvantage on a Stealth check, named for the armour, in both editions", () => {
+    const effects = gearEffects([worn(CHAIN_MAIL, "body")]).effects;
+    for (const ruleset of ["2014", "2024"] as const) {
+      const stealth = askD20(d20Subject({ conditions: [], items: effects }), { ruleset, test: { roll: "check", ability: "dex", skill: "stealth", proficient: true } });
+      expect(stealth.mode).toBe("disadvantage");
+      expect(stealth.reasons.map((r) => r.source.label)).toEqual(["Chain Mail"]);
+      const perception = askD20(d20Subject({ conditions: [], items: effects }), { ruleset, test: { roll: "check", ability: "wis", skill: "perception", proficient: true } });
+      expect(perception.mode).toBe("normal");
+    }
+  });
+
+  it("gives no Stealth disadvantage outside the Body slot, or from armour without it", () => {
+    expect(gearEffects([worn(CHAIN_MAIL, null, false, { equipped: false })]).effects).toEqual([]);
+    expect(gearEffects([worn(LEATHER, "body")]).effects).toEqual([]);
+  });
+
+  it("an unidentified armour is still seen to be noisy", () => {
+    expect(gearEffects([worn(CHAIN_MAIL, "body", false, { identified: false })]).effects).toHaveLength(1);
+  });
+
+  it("hands the engine an effect without its item conditions, keeping the rest of its `when`", () => {
+    const ring = item({ name: "R", item_type: "ring", mechanics: { passive: [bonus(1, { attuned: true, equipped: true, shield: false })] } });
+    expect(gearEffects([worn(ring, "ring", true)]).effects[0].effect).toEqual(bonus(1, { shield: false }));
+  });
+
+  // Bug caught: a ring's save bonus was added by a second table beside the engine, so a save counted it twice or on one path only.
+  it("a Ring of Protection's save bonus reaches a save through the engine, once", () => {
+    const ring = item({
+      name: "Ring of Protection",
+      item_type: "ring",
+      mechanics: { passive: [bonus(1, { attuned: true }), { kind: "d20_bonus", test: { roll: "save" }, add: [{ kind: "flat", value: 1 }], when: { attuned: true } }] },
+    });
+    const effects = gearEffects([worn(ring, "ring", true)]).effects;
+    const save = askD20(d20Subject({ conditions: [], items: effects }), { ruleset: "2014", test: { roll: "save", ability: "wis" } });
+    expect(save.bonus).toBe(1);
+    expect(askD20(d20Subject({ conditions: [], items: gearEffects([worn(ring, "ring", false)]).effects }), { ruleset: "2014", test: { roll: "save", ability: "wis" } }).bonus).toBe(0);
+  });
+});
+
 describe("wornGearByMember", () => {
   function inv(over: Partial<PartyInventoryItem>): PartyInventoryItem {
     return {
       id: "inv-1", item_id: "i1", library_item_id: null, carried_by: "pm-1", location: "equipped", slot: "body",
-      is_attuned: false, quality: "standard", ...over,
+      is_attuned: false, is_identified: true, quality: "standard", ...over,
     } as PartyInventoryItem;
   }
 
-  it("collects equipped gear per carrier with its slot", () => {
-    const got = wornGearByMember([inv({})], [item({ id: "i1" })]);
+  it("collects equipped gear per carrier with its slot, and whether it is identified", () => {
+    const got = wornGearByMember([inv({ is_identified: false })], [item({ id: "i1" })]);
     expect(got["pm-1"]).toHaveLength(1);
-    expect(got["pm-1"][0].slot).toBe("body");
+    expect(got["pm-1"][0]).toMatchObject({ slot: "body", equipped: true, identified: false });
   });
 
   it("skips packed, ruined, uncarried and unresolvable rows", () => {
@@ -357,14 +420,16 @@ describe("wornGearByMember", () => {
     expect(got["pm-1"]).toHaveLength(1);
   });
 
-  it("keeps an attuned Ioun stone from the pack, but not a packed ring", () => {
-    const ioun = item({ id: "i2", conceptual_key: "ioun_stone_protection" });
-    const ring = item({ id: "i3", conceptual_key: "ring_of_protection" });
+  // Bug caught: a packed item whose effect says it needs no equipping (an Ioun stone) was dropped with every other packed item, or every packed item came along.
+  it("keeps a packed item only when one of its effects works without being equipped", () => {
+    const ioun = item({ id: "i2", mechanics: { passive: [bonus(1, { equipped: false })] } });
+    const ring = item({ id: "i3", mechanics: { passive: [bonus(1)] } });
     const got = wornGearByMember(
       [inv({ id: "a", item_id: "i2", location: "backpack", slot: null, is_attuned: true }), inv({ id: "b", item_id: "i3", location: "backpack", slot: null, is_attuned: true })],
       [ioun, ring],
     );
     expect(got["pm-1"]).toHaveLength(1);
+    expect(got["pm-1"][0]).toMatchObject({ slot: null, equipped: false, item: { id: "i2" } });
   });
 });
 
@@ -373,5 +438,42 @@ describe("describeAc", () => {
     const r = calculateAc(member({ dex: 8 }), [worn(CHAIN_MAIL, "body"), worn(SHIELD, "off_hand")]);
     expect(describeAc(r)).toBe("Chain Mail 16, Shield +2");
     expect(describeAc(calculateAc(member({ dex: 8 }), []))).toBe("Base 10, Dexterity −1");
+  });
+});
+
+describe("wearingOf and the d20 rolls (`when.armor` / `when.shield` true to life)", () => {
+  const noArmour = feature("Unarmoured Edge", { kind: "d20_bonus", test: { roll: "save" }, add: [{ kind: "flat", value: 1 }], when: { armor: "none" } });
+  const shielded = feature("Shield Training", { kind: "d20_bonus", test: { roll: "save" }, add: [{ kind: "flat", value: 2 }], when: { shield: true } });
+  const save = (creature: Parameters<typeof d20Subject>[0]) => askD20(d20Subject(creature), { ruleset: "2014", test: { roll: "save", ability: "dex" } });
+
+  it("reads the kind of armour and the shield from the gear", () => {
+    expect(wearingOf([worn(CHAIN_MAIL, "body"), worn(SHIELD, "off_hand")])).toMatchObject({ armor: "heavy", wornArmor: { base: 16 }, shield: { bonus: 2 } });
+    expect(wearingOf([])).toEqual({ armor: "none", wornArmor: null, shield: null });
+  });
+
+  // Bug caught: a save never saw the armour, so an effect "only in no armour" applied to a knight in plate.
+  it("judges a `when.armor` and `when.shield` by what is worn", () => {
+    const f = [noArmour, shielded];
+    expect(save({ conditions: [], features: f, wearing: wearingOf([worn(CHAIN_MAIL, "body")]) }).bonus).toBe(0);
+    expect(save({ conditions: [], features: f, wearing: wearingOf([]) }).bonus).toBe(1);
+    expect(save({ conditions: [], features: f, wearing: wearingOf([worn(SHIELD, "off_hand")]) }).bonus).toBe(3); // no body armour (+1) and a shield (+2)
+  });
+
+  it("an armour a feature forbids does not count as worn", () => {
+    const carapace = feature("Carapace", { kind: "armor_restriction", forbids: ["heavy"] });
+    expect(save({ conditions: [], features: [noArmour, carapace], wearing: wearingOf([worn(CHAIN_MAIL, "body")]) }).bonus).toBe(1);
+  });
+
+  // Bug caught: gear not yet read counted as "nothing worn", so a roll asked early applied an effect that needs bare skin.
+  it("with its gear unknown, offers such an effect instead of applying it, and applies one with no ask", () => {
+    const plain = feature("Plain", { kind: "d20_bonus", test: { roll: "save" }, add: [{ kind: "flat", value: 5 }] });
+    const a = save({ conditions: [], features: [noArmour, plain], wearing: "unknown" });
+    expect(a.bonus).toBe(5);
+    expect(a.offers.map((o) => o.source.label)).toEqual(["Unarmoured Edge"]);
+    expect(save({ conditions: [], features: [noArmour] }).offers).toEqual([]);
+  });
+
+  it("a creature with no `wearing` (a monster) is judged as before: nothing worn", () => {
+    expect(save({ conditions: [], features: [noArmour] }).bonus).toBe(1);
   });
 });

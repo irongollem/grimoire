@@ -42,9 +42,9 @@
           </span>
         </div>
         <!-- Armor class -->
-        <div v-if="item.armor_class" class="flex justify-between gap-2">
+        <div v-if="item.armor" class="flex justify-between gap-2">
           <span class="text-muted-foreground shrink-0">AC</span>
-          <span class="text-foreground text-right">{{ item.armor_class }}</span>
+          <span class="text-foreground text-right">{{ armorText(item.armor) }}</span>
         </div>
         <!-- Range -->
         <div v-if="item.weapon_range" class="flex justify-between gap-2">
@@ -85,6 +85,7 @@
 <script setup lang="ts">
 import BannerLoader from "@/components/brand/BannerLoader.vue";
 import { computed } from "vue";
+import { armorText } from "@/lib/items/armorText";
 import { useItem, useResolvedItem, usePlayerItemProjection } from "@/composables/items/useItems";
 import { isUuid } from "@/lib/library/contentIdentity";
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";

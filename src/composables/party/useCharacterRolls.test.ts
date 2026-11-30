@@ -24,7 +24,8 @@ const h = vi.hoisted(() => ({
   extra: [] as unknown[],
 }));
 
-vi.mock("@/composables/party/useWornGear", () => ({ useWornGear: () => ({ wornGearFor: () => h.gear }) }));
+const gearReady = ref(true);
+vi.mock("@/composables/party/useWornGear", () => ({ useWornGear: () => ({ wornGearFor: () => h.gear, isReady: gearReady }) }));
 
 vi.mock("@/composables/dice/usePromptedRoll", () => ({ usePromptedRoll: () => ({ promptRoll: h.promptRoll }) }));
 vi.mock("@/composables/party/useParty", () => ({ useUpdatePartyMember: () => ({ mutateAsync: h.updateMember }) }));
@@ -191,25 +192,84 @@ describe("rollInitiative", () => {
   });
 });
 
-// DMG 2014 ch. 7 "Ring of Protection": +1 to AC and saving throws while worn and attuned. The sheet must show the
-// number a fight rolls a save with (`playerSaveBonus` on the server uses the same `savingThrowItemBonus`).
+// DMG 2014 ch. 7 "Ring of Protection": +1 to AC and saving throws while worn and attuned. The ring is data on the item
+// (`mechanics.passive`), the engine counts it once, and the sheet shows the number it rolls.
 describe("useCharacterRolls saving throws and worn items", () => {
   const wis12 = { id: "pm-2", str: 10, dex: 10, con: 10, int: 10, wis: 12, cha: 10, proficiency_bonus: 2, saving_throw_proficiencies: ["wis"], conditions: [], class_choices: {} } as unknown as PartyMember;
-  const ring = (attuned: boolean) => ({ slot: "ring", attuned, item: { name: "Ring of Protection", conceptual_key: "ring_of_protection" } });
+  const ring = (attuned: boolean, identified = true) => ({
+    slot: "ring",
+    attuned,
+    equipped: true,
+    identified,
+    item: {
+      id: "ring-1",
+      name: "Ring of Protection",
+      item_type: "ring",
+      armor: null,
+      mechanics: { passive: [{ kind: "d20_bonus", test: { roll: "save" }, add: [{ kind: "flat", value: 1 }], when: { attuned: true } }] },
+    },
+  });
 
   beforeEach(() => {
     h.gear = [];
     h.shaped = false;
+    rolled(12);
   });
 
-  it("adds a worn, attuned Ring of Protection to every save, and nothing for one that is not attuned", () => {
+  it("shows a worn, attuned Ring of Protection on every save, and nothing for one that is not attuned", () => {
     // Wisdom 12 is +1, proficient +2: 3. With the ring: 4. Strength 10, not proficient: 0, with the ring 1.
+    // Bug caught: the ring's bonus missing from the shown save (or kept when the ring is not attuned).
     h.gear = [ring(true)];
     const withRing = useCharacterRolls(() => wis12).saves.value;
     expect(withRing?.wis.bonus).toBe(4);
     expect(withRing?.str.bonus).toBe(1);
     h.gear = [ring(false)];
     expect(useCharacterRolls(() => wis12).saves.value?.wis.bonus).toBe(3);
+  });
+
+  it("rolls the save for exactly the number it shows: the ring counts once", async () => {
+    // Bug caught: the shown number (which holds the ring) handed to the roll as its base while the engine adds the ring again, a +2.
+    h.gear = [ring(true)];
+    const sheet = useCharacterRolls(() => wis12);
+    const shown = sheet.saves.value?.wis.bonus ?? Number.NaN;
+    await sheet.rollSave("wis", "Wisdom", shown);
+    expect(h.promptRoll.mock.calls[0][0].modifier).toBe(shown);
+    expect(shown).toBe(4);
+  });
+
+  it("gives an unidentified ring no bonus: the carrier does not know what it is", () => {
+    // Bug caught: an unidentified item's magic counting before it is identified.
+    h.gear = [ring(true, false)];
+    expect(useCharacterRolls(() => wis12).saves.value?.wis.bonus).toBe(3);
+  });
+
+  it("rolls a Stealth check at disadvantage in armour that says so, and a Perception check straight", () => {
+    // PHB 2014 "Chain Mail": Stealth disadvantage. Bug caught: the check built its own creature and never saw the worn gear.
+    h.gear = [{ slot: "body", attuned: false, equipped: true, identified: true, item: { id: "cm", name: "Chain Mail", item_type: "armor", mechanics: {}, armor: { kind: "body", category: "heavy", base: 16, dex: "none", stealth_disadvantage: true } } }];
+    const { rolls } = useCharacterRolls(() => wis12);
+    expect(rolls.check("dex", "stealth").mode).toBe("disadvantage");
+    expect(rolls.check("wis", "perception").mode).toBe("normal");
+  });
+
+  // Bug caught: initiative rolled on the character alone, so a worn item's bonus never reached it.
+  it("adds a worn item's initiative bonus to the roll", async () => {
+    const charm = { ...ring(true), item: { ...ring(true).item, mechanics: { passive: [{ kind: "d20_bonus", test: { roll: "initiative" }, add: [{ kind: "flat", value: 2 }] }] } } };
+    await useCharacterRolls(() => member).rollInitiative();
+    h.gear = [charm];
+    await useCharacterRolls(() => member).rollInitiative();
+    const [bare, worn] = h.promptRoll.mock.calls.map((c) => c[0].modifier as number);
+    expect(worn).toBe(bare + 2);
+  });
+
+  // Bug caught: a save rolled before the inventory lands, so the ring is missed.
+  it("waits for the worn gear before it rolls", async () => {
+    gearReady.value = false;
+    const pending = useCharacterRolls(() => wis12).rollSave("wis", "Wisdom", 3);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(h.promptRoll).not.toHaveBeenCalled();
+    gearReady.value = true;
+    await pending;
+    expect(h.promptRoll).toHaveBeenCalled();
   });
 
   it("adds nothing while a Wild Shape form is worn: the form wears no ring", () => {

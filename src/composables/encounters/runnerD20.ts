@@ -9,6 +9,8 @@ import type { PartyMember } from "@/types/party.types";
 import type { AbilityScores } from "@/types/multiclass.types";
 import type { Monster } from "@/types/monster.types";
 import type { RunCombatant } from "@/types/encounter.types";
+import { d20GearOf } from "@/composables/party/d20Gear";
+import type { WornGear } from "@/rules/armorClass";
 import { effectiveAbilityScores } from "@/rules/characterChecks";
 import { rollPromptArgs, type RollPromptArgs } from "@/rules/rollPrompt";
 import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
@@ -142,12 +144,15 @@ export function wornForm(combatant: Pick<RunCombatant, "wildshape">, monsters: r
 /**
  * What a character brings to its d20 rolls beyond its conditions: the features its classes grant (none while they have not
  * loaded), its level, proficiency bonus and scores. In a Wild Shape form the beast's STR, DEX and CON replace the character's
- * (`effectiveAbilityScores`), so an effect that scales with an ability reads the score the roll uses.
+ * (`effectiveAbilityScores`), so an effect that scales with an ability reads the score the roll uses. What the worn gear does
+ * (`gearEffects`) joins as `items`, once: a Ring of Protection's bonus reaches the save through the engine's answer and nowhere
+ * else. A Wild Shape form wears nothing, so the gear is left out while one is worn. `gear` is required so no caller forgets it: what the member has on, and whether the inventory has loaded (until then an effect that asks what is worn is offered, not applied).
  */
 export function memberD20Extras(
   member: Pick<PartyMember, "level" | "proficiency_bonus" | "str" | "dex" | "con" | "int" | "wis" | "cha" | "class_choices">,
   granted: readonly GrantedFeature[] | undefined,
-  form: Pick<AbilityScores, "str" | "dex" | "con"> | null = null,
+  form: Pick<AbilityScores, "str" | "dex" | "con"> | null,
+  gear: { worn: readonly WornGear[]; ready: boolean },
 ): D20Extras {
   return {
     features: granted === undefined ? [] : engineFeaturesOf(granted),
@@ -156,5 +161,6 @@ export function memberD20Extras(
     // The toggles the character has switched on (Rage, Draw In): an effect whose `when.toggle` names one applies only while it is on.
     toggles: [...activeToggles(member.class_choices)],
     abilityScores: effectiveAbilityScores(member, { active: form !== null, statBlock: form }),
+    ...d20GearOf(gear.worn, { ready: gear.ready, shaped: form !== null }),
   };
 }

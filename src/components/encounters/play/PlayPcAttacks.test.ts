@@ -18,6 +18,7 @@ vi.mock("@/composables/rules/useRuleset", () => ({
 vi.mock("@/composables/features/useGrantedClassFeatures", () => ({
   useMemberGrants: () => ({ granted: ref([]), settled: () => Promise.resolve() }),
 }));
+vi.mock("@/composables/party/useWornGear", () => ({ useWornGear: () => ({ wornGearFor: () => [], isReady: ref(true) }) }));
 vi.mock("@/composables/encounters/useRunnerPcAttacks", () => ({ useRunnerPcAttacks: () => ({ features: {}, profBonus: 2, abilityMod: () => 0 }) }));
 
 import PlayPcAttacks from "./PlayPcAttacks.vue";

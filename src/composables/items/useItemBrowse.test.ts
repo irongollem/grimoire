@@ -31,7 +31,7 @@ function row(i: number, over: Partial<ItemBrowseRow> = {}): ItemBrowseRow {
     image_url: null,
     image_focal_point: null,
     damage_rolls: null,
-    armor_class: null,
+    armor: null,
     charges: null,
     has_content: false,
     requires_attunement: false,

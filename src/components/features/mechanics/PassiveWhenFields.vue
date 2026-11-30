@@ -29,19 +29,28 @@
         <AppInput :model-value="when?.condition ?? ''" tone="card" size="body" placeholder="Poisoned" @update:model-value="emit('update:when', 'condition', String($event).trim())" />
       </MechField>
     </div>
+    <!-- An item's own conditions: whether the one carrying it must be attuned, and whether it must be worn at all. -->
+    <div v-if="item" class="flex flex-col gap-2">
+      <AppCheckbox :model-value="when?.attuned === true" label="Needs attunement" label-role="caption" @update:model-value="emit('update:when', 'attuned', $event ? true : undefined)" />
+      <AppCheckbox :model-value="when?.equipped === false" label="Works without being worn" label-role="caption" @update:model-value="emit('update:when', 'equipped', $event ? false : undefined)" />
+    </div>
   </fieldset>
 </template>
 
 <script setup lang="ts">
 import { computed } from "vue";
+import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import type { When } from "@/systems/dnd5e/engine/effects.types";
 import MechField from "./MechField.vue";
 import { ARMOR_OPTIONS } from "./passiveKinds";
 
-/** The `when` of an effect: the facts about the bearer under which it holds. */
-const { when } = defineProps<{ when?: When }>();
+/**
+ * The `when` of an effect: the facts about the bearer under which it holds. `item` adds what only an item effect can ask: that
+ * the bearer is attuned to it, and that it works from the pack (an Ioun stone orbits you rather than being worn).
+ */
+const { when, item = false } = defineProps<{ when?: When; item?: boolean }>();
 const emit = defineEmits<{ "update:when": [key: keyof When, value: When[keyof When]] }>();
 
 const shield = computed(() => (when?.shield === undefined ? "" : when.shield ? "yes" : "no"));

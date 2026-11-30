@@ -381,7 +381,7 @@ const showMyInitiative = computed(() => isInLobby.value || myInitiative.value ==
 const { ruleset } = useTableRuleset();
 const { data: partyList } = useParty();
 // What the button shows: the number the conditions leave (the features' flat bonuses are already in `initiative_extra`). The
-// features' own advantage and dice join when the roll is made, once the character's grants are read, so the panel loads none at boot.
+// features' own advantage and dice, and what worn gear adds, join when the roll is made, once the character's grants and gear are read, so the panel loads none at boot.
 const withRolls = useRollsAtTheRoll();
 const myInitiativeRoll = computed(() => (myPlayer.value ? initiativeRoll(myPlayer.value, ruleset.value) : null));
 const rollModifier = computed(() => (myInitiativeRoll.value ? myInitiativeRoll.value.modifier : 0));
@@ -404,8 +404,8 @@ async function rollMyInitiative() {
     // `modifier` is the whole number the engine adds (what a feature adds flat is already in the combatant's `initiative_extra`),
     // so `args` takes the answer's bonus off again before adding it back.
     const result = await withRolls(character, (rolls) => {
-      const { features, level, proficiencyBonus, abilityScores, toggles } = rolls.creature();
-      const answer = initiativeRoll({ ...member, features, level, proficiencyBonus, abilityScores, toggles }, ruleset.value);
+      const { features, level, proficiencyBonus, abilityScores, toggles, items, wearing } = rolls.creature();
+      const answer = initiativeRoll({ ...member, features, level, proficiencyBonus, abilityScores, toggles, items, wearing }, ruleset.value);
       return promptRoll({ counts: { 20: 1 }, label: "Initiative", ...rolls.args(answer, answer.modifier - answer.bonus) });
     });
     if (!result) return; // physical-dice prompt cancelled

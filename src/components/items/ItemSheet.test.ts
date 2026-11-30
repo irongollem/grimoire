@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
 import { ref } from "vue";
 import ItemSheet from "./ItemSheet.vue";
+import type { PassiveEffect } from "@/systems/dnd5e/engine/effects.types";
 import type { Item } from "@/types/item.types";
 import { useLowArt } from "@/composables/useLowArt";
 
@@ -100,5 +101,44 @@ describe("ItemSheet clues (#1258 item 30)", () => {
   // Bug: a shared-library item (a text id, no row to put a clue in) asked the database a uuid question with a text id.
   it("does not ask for a library item, which has no row", () => {
     expect(shown({ item: item({ id: "srd_longsword" }) }).find("[data-testid=canon-here]").exists()).toBe(false);
+  });
+});
+
+describe("ItemSheet armour and effects (#911 wave 5b)", () => {
+  const UUID = "0b1f3c52-6a0e-4f5b-9a55-1c2d3e4f5a6b";
+  const shown = (props: { item: Item; playerView?: boolean }) => mount(ItemSheet, { props, global: { stubs } });
+  const CHAIN = { kind: "body", category: "heavy", base: 16, dex: "none" } as const;
+  const RING: PassiveEffect = { kind: "d20_bonus", test: { roll: "save" }, add: [{ kind: "flat", value: 1 }], when: { attuned: true } };
+
+  // Bug caught: the sheet reading the dropped `armor_class` text, so a typed armour showed no armor class.
+  it("words an armour's armor class from its structured armor", () => {
+    const w = shown({ item: item({ id: UUID, item_type: "armor", armor: CHAIN, mechanics: {} }) });
+    expect(w.text()).toContain("Armor Class");
+    expect(w.text()).toContain("16");
+  });
+
+  // Bug caught: a body armour with no armour showing nothing, so the editor never learned why it adds nothing to AC.
+  it("tells whoever can edit an untyped body armour to choose its armor type, and a library row to pick a typed version", () => {
+    expect(shown({ item: item({ id: UUID, item_type: "armor", armor: null, mechanics: {} }) }).text()).toContain("Choose its armor type.");
+    expect(shown({ item: item({ id: "srd_mithral_armor", item_type: "armor", armor: null, mechanics: {} }) }).text()).toContain("Pick a typed version, or customise it.");
+  });
+
+  // Bug caught: a player told to edit an item they cannot, or an untyped ring (not body armour) told to choose armour.
+  it("says nothing to a player, and nothing for an item that is not body armour", () => {
+    expect(shown({ item: item({ id: UUID, item_type: "armor", armor: null, mechanics: {} }), playerView: true }).text()).not.toContain("Choose its armor type.");
+    expect(shown({ item: item({ id: UUID, item_type: "ring", armor: null, mechanics: {} }) }).text()).not.toContain("Armor Class");
+  });
+
+  // Bug caught: an item's magic stored on it but never listed, so the DM cannot see what a ring does.
+  it("lists the effects an item holds, in words", () => {
+    const w = shown({ item: item({ id: UUID, item_type: "ring", armor: null, mechanics: { passive: [RING] } }) });
+    expect(w.text()).toContain("Effects");
+    expect(w.text()).toContain("needs attunement");
+  });
+
+  // Bug caught: the sheet crashing, or inventing an empty Effects box, for an item whose `mechanics` the projection withheld (unidentified).
+  it("lists no effects for an item whose rules were not given, and for one that has none", () => {
+    expect(shown({ item: item({ id: UUID, item_type: "ring", armor: null, mechanics: {} }), playerView: true }).text()).not.toContain("Effects");
+    expect(shown({ item: item({ id: UUID, item_type: "ring", armor: null, mechanics: undefined as never }), playerView: true }).text()).not.toContain("Effects");
   });
 });

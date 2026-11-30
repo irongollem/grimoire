@@ -10,8 +10,12 @@ import { emptyDefenses, type Defenses, type SrdConditionName } from "../../types
 import { boonArmorClass } from "./boons.ts";
 import { boxesWithinFiveFeet } from "./terrain/sight.ts";
 
-/** The number in a printed AC ("15", "15 (natural armor)", "13 (hide armor), 15 with shield"), or null when there is none. */
-export function parseArmorClass(ac: string): number | null {
+/**
+ * The number in a monster's printed AC ("15", "15 (natural armor)", "13 (hide armor), 15 with shield"), or null when there is
+ * none. A stat block's AC is text until #1305 makes it data; this is the one small reader of it, and it is for monsters:
+ * an item's armour is `Item.armor`, never read from text.
+ */
+export function monsterArmorClass(ac: string): number | null {
   const m = ac.match(/\d+/);
   return m ? Number(m[0]) : null;
 }
@@ -34,7 +38,7 @@ export function effectiveArmorClass(c: RunCombatant, sheet?: { ac: number; beast
  */
 export function attackedArmorClass(c: RunCombatant, sheet?: { ac: number; beastAc: string | null }): number | null {
   if (c.type === "player" && sheet && sheet.beastAc === null) return sheet.ac;
-  const printed = parseArmorClass(effectiveArmorClass(c, sheet));
+  const printed = monsterArmorClass(effectiveArmorClass(c, sheet));
   return printed === null ? null : printed + boonArmorClass(c.conditions);
 }
 

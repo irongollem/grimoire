@@ -1071,8 +1071,8 @@ function monster(id: string, over: Record<string, unknown> = {}): Monster {
   } as unknown as Monster;
 }
 
-const CHAIN_MAIL = { id: "chain", user_id: "u1", name: "Chain Mail", item_type: "armor", rarity: "mundane", armor_class: "16", tags: [], description: "", conceptual_key: "chain_mail" } as unknown as Item;
-const SHIELD = { id: "shield", user_id: "u1", name: "Shield", item_type: "shield", rarity: "mundane", armor_class: "2", tags: [], properties: [], description: "", conceptual_key: "shield" } as unknown as Item;
+const CHAIN_MAIL = { id: "chain", user_id: "u1", name: "Chain Mail", item_type: "armor", rarity: "mundane", armor: { kind: "body", category: "heavy", base: 16, dex: "none" }, mechanics: {}, tags: [], description: "", conceptual_key: "chain_mail" } as unknown as Item;
+const SHIELD = { id: "shield", user_id: "u1", name: "Shield", item_type: "shield", rarity: "mundane", armor: { kind: "shield", bonus: 2 }, mechanics: {}, tags: [], properties: [], description: "", conceptual_key: "shield" } as unknown as Item;
 const wornRow = (itemId: string, slot: string) =>
   ({ id: `inv-${itemId}`, item_id: itemId, library_item_id: null, carried_by: "pm-nessa", location: "equipped", slot, is_attuned: false, quality: "standard" }) as unknown as PartyInventoryItem;
 
@@ -3025,7 +3025,7 @@ describe("the fight's own memory across writers and retries", () => {
 // ── the server plays a party member the AI plays: an ally (#1021) ───────────────────
 
 const LONGSWORD = {
-  id: "sword", name: "Longsword", item_type: "weapon", properties: [], tags: [], subtype: null, charges: null, weapon_range: null,
+  id: "sword", name: "Longsword", item_type: "weapon", armor: null, mechanics: {}, properties: [], tags: [], subtype: null, charges: null, weapon_range: null,
   damage_rolls: [{ dice: "1d8", type: "slashing" }],
 } as unknown as Item;
 const heldSword = { id: "inv-sword", item_id: "sword", library_item_id: null, name: "Longsword", quantity: 1, carried_by: "pm-tam", slot: "main_hand" } as unknown as PartyInventoryItem;
@@ -3035,11 +3035,11 @@ const BEAR_CLAWS: StatBlockEntry = {
   structured: { kind: "attack", source: "manual", attack: { delivery: "melee", bonus: 6, hit: [{ dice: "1d8+4", type: "slashing" }] } },
 };
 const SHORTBOW = {
-  id: "bow", name: "Shortbow", item_type: "weapon", properties: ["ammunition", "two-handed"], tags: [], subtype: "Shortbow", charges: null, weapon_range: "80/320",
+  id: "bow", name: "Shortbow", item_type: "weapon", armor: null, mechanics: {}, properties: ["ammunition", "two-handed"], tags: [], subtype: "Shortbow", charges: null, weapon_range: "80/320",
   damage_rolls: [{ dice: "1d6", type: "piercing" }],
 } as unknown as Item;
 const DAGGER = {
-  id: "dagger", name: "Dagger", item_type: "weapon", properties: ["finesse", "light", "thrown"], tags: [], subtype: null, charges: null, weapon_range: "20/60",
+  id: "dagger", name: "Dagger", item_type: "weapon", armor: null, mechanics: {}, properties: ["finesse", "light", "thrown"], tags: [], subtype: null, charges: null, weapon_range: "20/60",
   damage_rolls: [{ dice: "1d4", type: "piercing" }], rarity: "mundane", image_url: null, description: "A plain dagger.",
 } as unknown as Item;
 const SHORTBOW_HELD = { id: "inv-bow", item_id: "bow", library_item_id: null, name: "Shortbow", quantity: 1, carried_by: "pm-tam", slot: "main_hand", location: "equipped" } as unknown as PartyInventoryItem;
@@ -4488,7 +4488,7 @@ describe("an ally's Rage ends early (#1021)", () => {
 
 describe("take_turn: a Monk's weapons", () => {
   // Tam, a 1st-level Monk: Strength 10 (+0), Dexterity 16 (+3), proficiency +2, Martial Arts die d4, holding `gear`. The ox has AC 13.
-  const weapon = (id: string, name: string, subtype: string, dice: string, properties: string[] = []) => ({ id, name, item_type: "weapon", properties, tags: [], subtype, charges: null, weapon_range: null, damage_rolls: [{ dice, type: "bludgeoning" }] }) as unknown as Item;
+  const weapon = (id: string, name: string, subtype: string, dice: string, properties: string[] = []) => ({ id, name, item_type: "weapon", armor: null, mechanics: {}, properties, tags: [], subtype, charges: null, weapon_range: null, damage_rolls: [{ dice, type: "bludgeoning" }] }) as unknown as Item;
   const held = (id: string, slot: "main_hand" | "off_hand" = "main_hand") => ({ id: `inv-${id}`, item_id: id, library_item_id: null, name: id, quantity: 1, carried_by: "pm-tam", slot, location: "equipped" }) as unknown as PartyInventoryItem;
   const monk = (items: Item[], slots: Array<[string, "main_hand" | "off_hand" | "body"]>, ruleset: "2014" | "2024" = "2014", level = 1) => {
     const gear = slots.map(([id, slot]) => ({ ...held(id), slot })) as PartyInventoryItem[];
@@ -4501,8 +4501,8 @@ describe("take_turn: a Monk's weapons", () => {
   const SCIMITAR = weapon("scimitar", "Scimitar", "Martial Melee Weapons", "1d6", ["finesse", "light"]);
   const SHORTSWORD = weapon("shortsword", "Shortsword", "Martial Melee Weapons", "1d6", ["finesse", "light"]);
   const LONGSWORD_M = weapon("sword", "Longsword", "Martial Melee Weapons", "1d8", ["versatile"]);
-  const CHAIN_MAIL = { id: "mail", name: "Chain Mail", item_type: "armor", properties: [], tags: [], subtype: "Heavy Armor", armor_class: "16" } as unknown as Item;
-  const SHIELD = { id: "shield", name: "Shield", item_type: "shield", properties: [], tags: [], subtype: null, armor_class: "2" } as unknown as Item;
+  const CHAIN_MAIL = { id: "mail", name: "Chain Mail", item_type: "armor", properties: [], tags: [], subtype: "Heavy Armor", armor: { kind: "body", category: "heavy", base: 16, dex: "none" }, mechanics: {} } as unknown as Item;
+  const SHIELD = { id: "shield", name: "Shield", item_type: "shield", properties: [], tags: [], subtype: null, armor: { kind: "shield", bonus: 2 }, mechanics: {} } as unknown as Item;
 
   // PHB 2014 "Monk: Martial Arts": a monk weapon (a simple melee weapon without two-handed or heavy; a quarterstaff) is struck with Dexterity (+3, proficiency +2: d20 8 -> 13 hits AC 13), the
   // Martial Arts die stands in only when it is greater (the staff's d6 stays: 4 + 3 = 7), and the Attack action with it is followed by an unarmed strike as a Bonus Action
@@ -4552,7 +4552,7 @@ describe("take_turn: a Monk's weapons", () => {
 
 describe("take_turn: an ally's Attack action with a mixed set of weapons", () => {
   const HANDAXE = {
-    id: "axe", name: "Handaxe", item_type: "weapon", properties: ["light", "thrown"], tags: [], subtype: null, charges: null, weapon_range: "20/60",
+    id: "axe", name: "Handaxe", item_type: "weapon", armor: null, mechanics: {}, properties: ["light", "thrown"], tags: [], subtype: null, charges: null, weapon_range: "20/60",
     damage_rolls: [{ dice: "1d6", type: "slashing" }], rarity: "mundane", image_url: null, description: "A plain handaxe.",
   } as unknown as Item;
   const handaxes = (quantity: number) => ({ id: "inv-axe", item_id: "axe", library_item_id: null, name: "Handaxe", quantity, carried_by: "pm-tam", slot: "off_hand", location: "equipped", quality: "standard" }) as unknown as PartyInventoryItem;
