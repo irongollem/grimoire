@@ -39,6 +39,7 @@ describe("authSnapshot", () => {
       consent_version: "v1",
       consented_at: "2026-01-01T00:00:00Z",
       created_at: "2026-01-01T00:00:00Z",
+      updated_at: "2026-01-01T00:00:00Z",
     };
     const written: AuthSnapshot = { ...snap(null), childLink, childLinkLoaded: false };
     writeAuthSnapshot(written);

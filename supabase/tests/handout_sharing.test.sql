@@ -132,8 +132,8 @@ select lives_ok(
   'the DM shares the poster with Nessa');
 
 select is(
-  (select player_visible_to from public.scriptorium_documents where id = '97000000-0000-4000-8000-000000000080'),
-  array['97000000-0000-4000-8000-000000000030']::uuid[], 'Nessa holds the handout');
+  (select row(audience, audience_members)::text from public.scriptorium_documents where id = '97000000-0000-4000-8000-000000000080'),
+  row('members'::public.audience, array['97000000-0000-4000-8000-000000000030']::uuid[])::text, 'Nessa holds the handout');
 
 -- ── A lens pair rides on a handout; players are shown only its Bright half ──
 
@@ -281,7 +281,7 @@ select is_empty(
   'an autosave of an unshared draft rings nothing');
 
 update public.scriptorium_documents
-   set player_visible_to = array['97000000-0000-4000-8000-000000000031']::uuid[]
+   set audience = 'members', audience_members = array['97000000-0000-4000-8000-000000000031']::uuid[]
  where id = '97000000-0000-4000-8000-000000000081';
 select ok(
   exists (select 1 from realtime.messages where topic = 'doorbell:97000000-0000-4000-8000-000000000010' and event = 'ring' and extension = 'broadcast' and payload ->> 'table' = 'scriptorium_documents'),
@@ -292,8 +292,8 @@ update public.scriptorium_documents
    set campaign_id = '97000000-0000-4000-8000-000000000011'
  where id = '97000000-0000-4000-8000-000000000081';
 select is(
-  (select player_visible_to from public.scriptorium_documents where id = '97000000-0000-4000-8000-000000000081'),
-  '{}'::uuid[], 'moving a shared document to another campaign withdraws it');
+  (select row(audience, audience_members)::text from public.scriptorium_documents where id = '97000000-0000-4000-8000-000000000081'),
+  row('nobody'::public.audience, '{}'::uuid[])::text, 'moving a shared document to another campaign withdraws it');
 
 select ok(
   exists (select 1 from realtime.messages where topic = 'doorbell:97000000-0000-4000-8000-000000000010' and event = 'ring' and extension = 'broadcast' and payload ->> 'table' = 'scriptorium_documents'),
@@ -301,7 +301,7 @@ select ok(
 
 update public.scriptorium_documents
    set campaign_id = '97000000-0000-4000-8000-000000000010',
-       player_visible_to = array['97000000-0000-4000-8000-000000000031']::uuid[]
+       audience = 'members', audience_members = array['97000000-0000-4000-8000-000000000031']::uuid[]
  where id = '97000000-0000-4000-8000-000000000081';
 -- Monsters do not cascade with their campaign (delete_campaign_with_homebrew
 -- disposes of them first), so clear this fixture's one before the delete.
@@ -311,11 +311,11 @@ select lives_ok(
   'deleting a campaign with a shared document in it still works (set null withdraws the share)');
 
 select is(
-  (select row(campaign_id, player_visible_to)::text from public.scriptorium_documents where id = '97000000-0000-4000-8000-000000000081'),
-  row(null::uuid, '{}'::uuid[])::text, 'the document survives, account-wide and held by nobody');
+  (select row(campaign_id, audience, audience_members)::text from public.scriptorium_documents where id = '97000000-0000-4000-8000-000000000081'),
+  row(null::uuid, 'nobody'::public.audience, '{}'::uuid[])::text, 'the document survives, account-wide and held by nobody');
 
 select throws_ok(
-  $$ update public.scriptorium_documents set player_visible_to = array['97000000-0000-4000-8000-000000000031']::uuid[]
+  $$ update public.scriptorium_documents set audience = 'members', audience_members = array['97000000-0000-4000-8000-000000000031']::uuid[]
       where id = '97000000-0000-4000-8000-000000000082' $$,
   '23514', null, 'an account-wide document cannot hold recipients');
 

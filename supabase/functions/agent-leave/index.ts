@@ -137,7 +137,7 @@ serve(withCors(async (req: Request) => {
       if (error) throw error;
     },
 
-    async writeNote({ campaignId, playSessionId, title, content, provenance, visibleTo }): Promise<string> {
+    async writeNote({ campaignId, playSessionId, title, content, provenance, audience }): Promise<string> {
       const { data, error } = await supabase
         .from("notes")
         .insert({
@@ -148,7 +148,8 @@ serve(withCors(async (req: Request) => {
           category: "session",
           session_id: playSessionId,
           tags: [],
-          player_visible_to: visibleTo,
+          audience: audience.audience,
+          audience_members: audience.audience_members,
           ai_provenance: provenance,
         })
         .select("id")

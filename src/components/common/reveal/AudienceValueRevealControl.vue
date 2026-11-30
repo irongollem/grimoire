@@ -1,8 +1,8 @@
 <template>
   <!--
     The reveal control for a row that stores its audience as a value (`audience` + `audience_members`, #1292): NPCs,
-    places, factions and their memberships, deities, pantheons and world links. `AudienceRevealControl` is the same
-    control over a `player_visible_to[]` column, which the seven tables not yet moved keep until PR 6c/6d.
+    places, factions and their memberships, deities, pantheons, world links, notes, puzzles, recipes, handouts, NPC
+    memories, and (since PR 6d) canon entries and lore passages.
 
     Whether a change persists is decided by the call site, as it is there:
 

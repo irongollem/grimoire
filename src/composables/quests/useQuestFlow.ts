@@ -1,6 +1,7 @@
 import { computed, isRef, ref, type Ref } from "vue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
+import { readJson } from "@/lib/readJson";
 import type { LootDropChoice } from "@/types/chat.types";
 import { LIBRARY_TABLE_FOR_ATTACHMENT, splitAttachmentRefIds, summarizeQuestBeatAttachment } from "@/lib/quests/attachments";
 import { deriveQuestBoardSummaries, type QuestBoardPayload, type QuestBoardSummary } from "@/lib/quests/board";
@@ -218,14 +219,25 @@ export function useLootPlacements(filter: LootPlacementFilter = {}) {
       if (campaignId === null) throw new Error("useLootPlacements fetched without a campaign");
       const { data, error } = await supabase.rpc("get_loot_placements", {
         p_campaign_id: campaignId,
-        p_quest_id: qid,
-        p_location_id: lid,
+        p_quest_id: qid ?? undefined,
+        p_location_id: lid ?? undefined,
       });
       if (error) throw error;
       return (data ?? []) as LootPlacement[];
     },
     enabled: () => !!campaign.activeCampaignId,
   });
+}
+
+/**
+ * An RPC's optional arguments take their default when left out, and the generated types do not accept a null for
+ * them: `null` for "none" is left out here, which the database reads as the same thing (its defaults are null, or
+ * an empty array that the function coalesces a null to).
+ */
+function omitNulls<T extends Record<string, unknown>>(args: T): { [K in keyof T]: null extends T[K] ? Exclude<T[K], null> | undefined : T[K] } {
+  return Object.fromEntries(Object.entries(args).filter(([, value]) => value !== null)) as {
+    [K in keyof T]: null extends T[K] ? Exclude<T[K], null> | undefined : T[K];
+  };
 }
 
 export function useCreateLootPlacement() {
@@ -268,7 +280,7 @@ export function useDispatchLoot() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: { entryIds: string[]; campaignId: string; choice?: LootDropChoice }) => {
-      const { data, error } = await supabase.rpc("dispatch_loot", dispatchLootArgs(input.entryIds, input.choice));
+      const { data, error } = await supabase.rpc("dispatch_loot", omitNulls(dispatchLootArgs(input.entryIds, input.choice)));
       if (error) throw error;
       return data;
     },
@@ -308,7 +320,7 @@ export function useQuestBoardSummaries() {
       if (campaignId === null) throw new Error("useQuestBoardSummaries fetched without a campaign");
       const { data, error } = await supabase.rpc("get_quest_board", { p_campaign_id: campaignId });
       if (error) throw error;
-      return deriveQuestBoardSummaries(data as QuestBoardPayload);
+      return deriveQuestBoardSummaries(readJson<QuestBoardPayload>(data));
     },
     enabled: () => !!campaign.activeCampaignId,
   });
@@ -405,7 +417,7 @@ export async function createQuestBeatWithRoute(input: CreateQuestBeatWithRouteIn
     p_kind: input.kind,
     p_canvas_x: input.canvasX,
     p_canvas_y: input.canvasY,
-    p_source_beat_id: input.sourceBeatId ?? null,
+    p_source_beat_id: input.sourceBeatId ?? undefined,
   });
   if (error) throw error;
   return data as QuestBeat;
@@ -468,11 +480,11 @@ export function useUpdateQuestBeat() {
   });
 }
 
-export interface QuestBeatPosition {
+export type QuestBeatPosition = {
   id: string;
   x: number;
   y: number;
-}
+};
 
 /** Writes every position of one drag in a single statement. The RPC is scoped to
  * the quest and checks the caller is its DM; it returns how many beats moved. */
@@ -654,15 +666,9 @@ export function useSetQuestRouteGate() {
 
 /** A thread's own runtime context (#853) — the current beat, its outgoing
  *  routes, and every other thread this quest holds (`context.threads`), all
- *  scoped to one thread.
- *
- *  An empty `threadId` is "the quest's default thread": the server resolves it
- *  (oldest live or waiting, the same rule as `defaultThreadId`) and names the
- *  choice in `context.thread`, so a view no longer waits on the thread list
- *  just to learn which id to ask for. `null` data means the quest has no open
- *  thread at all (the server answers `thread: null`); there is no context to
- *  show until one exists. */
-/** `threadId` null asks for the quest's primary live thread. */
+ *  scoped to one thread. `null` data means the quest has no open thread to
+ *  show: with no `threadId` there is nothing to ask the server for (it answers
+ *  `thread: null` for an id it does not know), so no request is sent. */
 export function useQuestRuntimeContext(questId: string | Ref<string>, threadId: string | null | Ref<string | null>) {
   const campaign = useCampaignStore();
   const campaignId = computed(() => campaign.activeCampaignId);
@@ -672,13 +678,14 @@ export function useQuestRuntimeContext(questId: string | Ref<string>, threadId: 
     queryKey: computed(() => [RUNTIME_CONTEXT_KEY, campaignId.value, id.value, thread.value] as const),
     queryFn: async ({ queryKey: [, cid, qid, tid] }): Promise<QuestRuntimeContext | null> => {
       if (cid === null) throw new Error("useQuestRuntimeContext fetched without a campaign");
+      if (tid === null) return null;
       const { data, error } = await supabase.rpc("get_quest_runtime_context", {
         p_campaign_id: cid,
         p_quest_id: qid,
         p_thread_id: tid,
       });
       if (error) throw error;
-      const context = data as QuestRuntimeContext | { thread: null };
+      const context = readJson<QuestRuntimeContext | { thread: null }>(data);
       return context.thread === null ? null : (context as QuestRuntimeContext);
     },
     enabled: () => !!campaignId.value && !!id.value,
@@ -706,9 +713,9 @@ export function useQuestRuntimeCommand() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (input: QuestRuntimeCommandInput): Promise<QuestRuntimeContext> => {
-      const { data, error } = await supabase.rpc("transition_quest_runtime", toQuestRuntimeRpcArgs(input));
+      const { data, error } = await supabase.rpc("transition_quest_runtime", omitNulls(toQuestRuntimeRpcArgs(input)));
       if (error) throw error;
-      return data as QuestRuntimeContext;
+      return readJson<QuestRuntimeContext>(data);
     },
     onSuccess: (context, input) => {
       queryClient.setQueryData([RUNTIME_CONTEXT_KEY, input.campaignId, input.questId, input.threadId], context);
@@ -772,16 +779,16 @@ export function useMarkQuestMove() {
         p_quest_id: input.questId,
         p_thread_id: input.threadId,
         p_kind: input.kind,
-        p_edge_id: route ? input.edgeId : null,
-        p_beat_id: route ? null : input.beatId,
-        p_session_id: input.sessionId ?? null,
+        p_edge_id: route ? input.edgeId : undefined,
+        p_beat_id: route ? undefined : input.beatId ?? undefined,
+        p_session_id: input.sessionId ?? undefined,
         p_place_party: route ? input.placeParty : false,
         p_dispatch_loot_ids: route ? input.dispatchLootIds : [],
-        p_move_party_to: route ? input.movePartyTo ?? null : null,
+        p_move_party_to: route ? input.movePartyTo ?? undefined : undefined,
         ...(input.via ? { p_via: input.via } : {}),
       });
       if (error) throw error;
-      return data as QuestMoveResult;
+      return readJson<QuestMoveResult>(data);
     },
     onSettled: () => invalidateAfterMove(queryClient),
   });
@@ -804,7 +811,7 @@ export function useUndoQuestMove() {
         p_thread_id: input.threadId,
       });
       if (error) throw error;
-      return data as QuestUndoMoveResult;
+      return readJson<QuestUndoMoveResult>(data);
     },
     onSettled: () => invalidateAfterMove(queryClient),
   });
@@ -840,14 +847,14 @@ export function useQuestRuntimeImprovise() {
         p_expected_version: input.expectedVersion,
         p_title: input.title,
         p_kind: input.kind,
-        p_dm_lead: input.dmLead || null,
-        p_reveal_text: improvisedRevealText(input.revealText),
+        p_dm_lead: input.dmLead || undefined,
+        p_reveal_text: improvisedRevealText(input.revealText) ?? undefined,
         p_reason: input.reason,
         p_push_return: input.pushReturn,
         p_keep_edge: input.keepEdge,
       });
       if (error) throw error;
-      return data as { context: QuestRuntimeContext; beat: QuestBeat };
+      return readJson<{ context: QuestRuntimeContext; beat: QuestBeat }>(data);
     },
     onSuccess: ({ context }, input) => {
       queryClient.setQueryData([RUNTIME_CONTEXT_KEY, input.campaignId, input.questId, input.threadId], context);
@@ -919,11 +926,11 @@ export function usePlayerQuestBeats(questId?: string | Ref<string>, previewParty
       if (cid === null) throw new Error("usePlayerQuestBeats fetched without a campaign");
       const { data, error } = await supabase.rpc("get_player_visible_quest_beats", {
         p_campaign_id: cid,
-        p_quest_id: qid,
-        p_play_as_member_id: previewMemberId,
-      });
+        p_quest_id: qid ?? undefined,
+        p_play_as_member_id: previewMemberId ?? undefined,
+      }).overrideTypes<PlayerQuestBeat[], { merge: false }>();
       if (error) throw error;
-      return (data ?? []) as PlayerQuestBeat[];
+      return data ?? [];
     },
     enabled: () => !!campaignId.value,
   });

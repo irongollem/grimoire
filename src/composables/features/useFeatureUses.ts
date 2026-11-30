@@ -1,6 +1,10 @@
 import { computed, ref, watch, type Ref } from "vue";
 import { useUpdatePartyMember } from "@/composables/party/useParty";
 import type { PartyMember } from "@/types/party.types";
+import type { Json } from "@/types/database.generated";
+
+/** `party_members.class_choices`: a jsonb record the rules read by key. */
+type ClassChoices = Record<string, Json | undefined>;
 import { useWildshapeDruid } from "@/composables/player/useWildshapeDruid";
 import { WILD_SHAPE_KEY, type UsesCost } from "@/rules/features/mechanics.types";
 import { wildShapeLeft, wildShapePool } from "@/rules/features/wildShapePool";
@@ -33,7 +37,7 @@ export function useFeatureUses(member: Ref<PartyMember>, pools: Ref<readonly Res
   watch(() => member.value.wildshapes_used, next => { wildUsed.value = next ?? 0; });
 
   const resources = ref<StoredClassResources>(member.value.class_resources);
-  const choices = ref<Record<string, unknown>>(member.value.class_choices);
+  const choices = ref<ClassChoices>(member.value.class_choices);
   watch(() => member.value.class_resources, next => { resources.value = next; });
   watch(() => member.value.class_choices, next => { choices.value = next; });
 
@@ -51,7 +55,7 @@ export function useFeatureUses(member: Ref<PartyMember>, pools: Ref<readonly Res
     }
   }
 
-  async function writeChoicesAndResources(nextChoices: Record<string, unknown>, nextResources: StoredClassResources) {
+  async function writeChoicesAndResources(nextChoices: ClassChoices, nextResources: StoredClassResources) {
     const previousChoices = choices.value;
     const previousResources = resources.value;
     choices.value = nextChoices;

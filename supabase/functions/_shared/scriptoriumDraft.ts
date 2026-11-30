@@ -110,13 +110,12 @@ function present(lines: (string | null)[]): string[] {
   return lines.filter((l): l is string => l !== null);
 }
 
-/** The audience pair a world row is read with: shown to someone but the DM. Notes still hold the older list. */
+/** The audience pair a row is read with: shown to someone but the DM. */
 interface Audienced {
   audience: AudienceValue["audience"];
   audience_members: readonly string[];
 }
 const reachesPlayers = (row: Audienced): boolean => audienceReachesPlayers(audienceOf(row));
-const sharedWithPlayers = (ids: string[] | null | undefined): boolean => (ids?.length ?? 0) > 0;
 
 export interface DraftNpc {
   id: string;
@@ -164,7 +163,8 @@ export interface DraftNote {
   /** The linked session (notes.session_id), embedded; its number is a DM label and may be null. */
   session: { number: number | null } | null;
   session_real_date: string | null;
-  player_visible_to: string[] | null;
+  audience: AudienceValue["audience"];
+  audience_members: string[];
 }
 
 export interface FactionMember {
@@ -347,7 +347,7 @@ export function buildFactionBlock(
  * dropped to an empty packet.
  */
 export function sessionNoteAllowed(note: DraftNote, audience: DraftAudience): boolean {
-  return audience === "dm" || sharedWithPlayers(note.player_visible_to);
+  return audience === "dm" || reachesPlayers(note);
 }
 
 export function buildSessionBlock(subject: DraftNote, siblings: DraftNote[], audience: DraftAudience): string {

@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { computed, type Ref } from "vue";
 import { supabase, getCurrentUser } from "@/lib/supabase";
+import type { TablesInsert } from "@/types/database.generated";
 import { wholePartyAudience } from "@/lib/reveal";
 import { useCampaignStore } from "@/stores/campaign";
 import { useAuthStore } from "@/stores/auth";
@@ -136,7 +137,7 @@ export function usePlayerDeities(enabled: () => boolean = () => true, viewAs: ()
       if (cid === null) throw new Error("usePlayerDeities fetched without a campaign");
       const { data, error } = await supabase.rpc("get_player_deities", {
         p_campaign_id: cid,
-        p_play_as_member_id: playAs,
+        p_play_as_member_id: playAs ?? undefined,
       });
       if (error) throw error;
       return (data ?? []) as unknown as (Deity & { pantheon: Pick<Pantheon, "id" | "name"> | null })[];
@@ -336,7 +337,7 @@ export function usePopulateDeities() {
         calendarId,
       );
 
-      const deitiesToInsert: object[] = [];
+      const deitiesToInsert: TablesInsert<"deities">[] = [];
       const deitiesToPatch: { id: string; pantheon_id: string | null; alternate_names: string[] }[] = [];
 
       for (const d of setting.deities ?? []) {

@@ -1,6 +1,7 @@
 import { computed } from "vue";
 import { storeToRefs } from "pinia";
 import { supabase } from "@/lib/supabase";
+import { readJson } from "@/lib/readJson";
 import { useCatalogueBrowse, useSettledSearch } from "@/composables/library/useCatalogueBrowse";
 import { useLibrarySourceSlugs } from "@/composables/library/useEnabledSources";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
@@ -29,9 +30,9 @@ interface BrowseArgs {
   offset: number;
 }
 
-/** An empty filter is "no filter" to the server, which takes null for it. */
-function orNull(value: string): string | null {
-  return value === "" ? null : value;
+/** An empty filter is "no filter" to the server, which reads an omitted argument as null. */
+function orNull(value: string): string | undefined {
+  return value === "" ? undefined : value;
 }
 
 async function fetchItemBrowsePage(args: BrowseArgs): Promise<ItemBrowsePage> {
@@ -39,7 +40,7 @@ async function fetchItemBrowsePage(args: BrowseArgs): Promise<ItemBrowsePage> {
   const { data, error } = await supabase.rpc("browse_items", {
     p_slugs: args.slugs,
     p_ruleset: args.ruleset,
-    p_campaign_id: args.campaignId,
+    p_campaign_id: args.campaignId ?? undefined,
     p_search: orNull(filters.search),
     p_type: orNull(filters.type),
     p_rarity: orNull(filters.rarity),
@@ -49,7 +50,7 @@ async function fetchItemBrowsePage(args: BrowseArgs): Promise<ItemBrowsePage> {
     p_offset: args.offset,
   });
   if (error) throw error;
-  return data as ItemBrowsePage;
+  return readJson<ItemBrowsePage>(data);
 }
 
 /**

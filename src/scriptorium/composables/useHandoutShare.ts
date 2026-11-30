@@ -3,13 +3,15 @@ import { refDebounced } from "@vueuse/core";
 import { useQuery } from "@tanstack/vue-query";
 import { useConfirm } from "@/composables/useConfirm";
 import { useToast } from "@/composables/useToast";
+import { useParty } from "@/composables/party/useParty";
+import { audienceMemberIds } from "@/lib/reveal";
 import { previewHandoutShare, useShareHandout } from "@/scriptorium/composables/useScriptorium";
 import type { HandoutShareResult, ScriptoriumDocument } from "@/scriptorium/types";
 
 /** What the share flow needs to know about a document. */
 export type ShareableHandout = Pick<
   ScriptoriumDocument,
-  "id" | "title" | "campaign_id" | "player_visible_to" | "updated_at" | "theme"
+  "id" | "title" | "campaign_id" | "audience" | "audience_members" | "updated_at" | "theme"
 >;
 
 /** PostgREST errors are plain objects with a message, not `Error` instances. */
@@ -68,7 +70,11 @@ export function usePendingHandoutReveals(doc: Ref<ShareableHandout | null | unde
     computed(() => doc.value?.updated_at ?? ""),
     800,
   );
-  const recipients = computed(() => doc.value?.player_visible_to ?? []);
+  const { data: partyData } = useParty();
+  // The characters holding it now: the whole party when the audience is the party, else those named.
+  const recipients = computed(() =>
+    doc.value ? audienceMemberIds(doc.value, (partyData.value ?? []).map((m) => m.id)) : [],
+  );
   const query = useQuery({
     queryKey: computed(
       () =>
@@ -83,7 +89,7 @@ export function usePendingHandoutReveals(doc: Ref<ShareableHandout | null | unde
     queryFn: () => {
       const current = doc.value;
       if (!current) throw new Error("No handout to check");
-      return previewHandoutShare(current.id, current.player_visible_to);
+      return previewHandoutShare(current.id, recipients.value);
     },
     enabled: () => !!doc.value && !!doc.value.campaign_id && recipients.value.length > 0,
   });

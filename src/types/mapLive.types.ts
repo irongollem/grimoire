@@ -8,7 +8,7 @@ import type { SwayMotion } from "../cartographer/packSchema.ts";
 import type { DarknessLevel } from "./dungeonMap.types.ts";
 
 /** One animated overlay: a seamless transparent image tiled over a cell group, drifting and breathing. */
-export interface MotionOverlay {
+export type MotionOverlay = {
   /** Absolute URL in a snapshot; relative to the pack folder in a pack manifest. */
   url: string;
   /** The image repeats every `cells` cells (its drawn size, square). */
@@ -19,25 +19,25 @@ export interface MotionOverlay {
   alpha: number;
   /** alpha *= 1 + amount * sin(speed * t + phase), clamped 0..1; speed in rad/s. */
   breathe?: { amount: number; speed: number; phase: number };
-}
+};
 
 /** Cells that share a motion: a pack's painted water, or the open mass outside the map. Keys are `"x,y"`. */
-export interface MapLiveGroup {
+export type MapLiveGroup = {
   kind: "water" | "outer";
   cells: string[];
   overlays: MotionOverlay[];
   /** Vector water follows its shoreline; higher material shapes hide the water underneath them. Image cells. */
   clip?: MapLiveGroundClip;
-}
+};
 
-export interface MapLiveGroundClip {
+export type MapLiveGroundClip = {
   outline: [number, number][][];
   /** Each entry is one higher shape, including that shape's holes. */
   occluded: [number, number][][][];
-}
+};
 
 /** A light in image cells (centre of the source). */
-export interface MapLiveLight {
+export type MapLiveLight = {
   x: number;
   y: number;
   color: string;
@@ -49,13 +49,13 @@ export interface MapLiveLight {
   pulse?: number;
   /** Radians, from the light's position, so neighbouring fires never flicker in lockstep. */
   phase: number;
-}
+};
 
 /**
  * A standing thing that sways (a tree, a mushroom): the live layer draws it from `url` instead of the standing
  * bake, which leaves it out. Centre and size are in image cells, `rotation` is the placement's own turn in degrees.
  */
-export interface MapLiveSprite {
+export type MapLiveSprite = {
   url: string;
   /** Centre, fractional image cells. */
   x: number;
@@ -66,7 +66,7 @@ export interface MapLiveSprite {
   rotation: number;
   /** `amount` degrees at most, `speed` rad/s, `phase` radians from the position. */
   sway: SwayMotion & { phase: number };
-}
+};
 
 /**
  * The snapshot's shape. 3 since walls and doors are segments between two points (#1125 decision 5) instead of grid
@@ -76,13 +76,13 @@ export interface MapLiveSprite {
 export const MAP_LIVE_VERSION = 3;
 
 /** A wall, or the line of a door, in image cells. A wall on a grid line has its edge key (`"x,y:N"`, `"x,y:W"`) as id. */
-export interface MapLiveWall {
+export type MapLiveWall = {
   id: string;
   a: [number, number];
   b: [number, number];
-}
+};
 
-export interface MapLive {
+export type MapLive = {
   version: typeof MAP_LIVE_VERSION;
   /** The map's ambient light at publish time: the battle map's darkness veil reads it. */
   darkness: DarknessLevel;
@@ -98,13 +98,13 @@ export interface MapLive {
   /** Door segments with their drawn state; a door blocks while not open. Kept apart so play can override `open`. */
   doors: MapLiveDoor[];
   solid: string[];
-}
+};
 
 /** A door's open or shut state: as drawn in the snapshot, or as the DM set it during a fight. `id` is its segment's. */
-export interface MapLiveDoorState {
+export type MapLiveDoorState = {
   id: string;
   open: boolean;
-}
+};
 
 /**
  * How the live layer draws a door's leaf at either state: the leaf tile as the bake draws it (`drawEdgeSeg`), closed
@@ -113,16 +113,16 @@ export interface MapLiveDoorState {
  * is never drawn twice. Null when the leaf's art has no lasting url (a DM's own pack): the leaf then stays in the bake
  * at its drawn state, and toggling that door changes light and sight but not the picture.
  */
-export interface MapLiveDoorLeaf {
+export type MapLiveDoorLeaf = {
   url: string;
   hingeX: number;
   hingeY: number;
   openDegrees: number;
-}
+};
 
-export interface MapLiveDoor extends MapLiveDoorState {
+export type MapLiveDoor = MapLiveDoorState & {
   /** The doorway's line in image cells; the leaf spans it, hinged as `leaf` says. */
   a: [number, number];
   b: [number, number];
   leaf: MapLiveDoorLeaf | null;
-}
+};

@@ -197,8 +197,9 @@ select is((select visibility from public.quest_beats where id = '10640000-0000-4
   'taking the notice rumors the quest''s entry beat, which is what shows the quest to the whole party (fails if reveal_quest leaves it hidden)');
 select is((select audience::text from public.quest_beats where id = '10640000-0000-4000-8000-000000000032'), 'party',
   'for the whole party, not named members (fails if a notice pin narrows the reveal)');
-select is((select player_visible_to @> array['10640000-0000-4000-8000-000000000020', '10640000-0000-4000-8000-000000000021']::uuid[]
-             from public.scriptorium_documents where id = '10640000-0000-4000-8000-000000000040'), true, 'the whole party has the handout');
+select is((select audience::text || ' ' || (audience_members @> array['10640000-0000-4000-8000-000000000020', '10640000-0000-4000-8000-000000000021']::uuid[])::text
+             from public.scriptorium_documents where id = '10640000-0000-4000-8000-000000000040'),
+  'members true', 'the whole party has the handout (audience_after_adding stores both characters as named members, not the party value)');
 select is((select taken_session_number from public.notice_board_pins where id = '10640000-0000-4000-8000-000000000080'), 12,
   'the stub remembers it was session 12');
 select is((select count(*)::int from public.campaign_messages

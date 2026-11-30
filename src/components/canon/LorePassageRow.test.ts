@@ -21,7 +21,7 @@ vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: mocks
 import LorePassageRow from "./LorePassageRow.vue";
 
 const passage = (over: Partial<CanonLorePassage> = {}): CanonLorePassage => ({
-  id: "g1", user_id: "u", campaign_id: "c", entry_id: "l1", title: "What was lost", body: null, sort_order: 1, player_visible_to: [], told_at: null,
+  id: "g1", user_id: "u", campaign_id: "c", entry_id: "l1", title: "What was lost", body: null, sort_order: 1, audience: "nobody", audience_members: [], told_at: null,
   told_session_id: null, location_id: null, npc_id: null, quest_beat_id: null, author_id: "u", dm_edited_at: null, body_before_dm_edit: null, ai_provenance: null, created_at: "", updated_at: "", ...over,
 });
 
@@ -53,7 +53,7 @@ describe("LorePassageRow", () => {
   });
 
   it("names who a told passage went to, and offers Take back instead of Tell", () => {
-    const w = mountRow(passage({ told_at: "2026-11-02T10:00:00Z", player_visible_to: ["m1", "m2"] }));
+    const w = mountRow(passage({ told_at: "2026-11-02T10:00:00Z", audience: "party", audience_members: [] }));
     expect(w.find("[data-testid=passage-state]").text()).toContain("to the whole party");
     expect(w.find("[data-testid=tell]").exists()).toBe(false);
     expect(w.find("[data-testid=take-back]").exists()).toBe(true);
@@ -61,7 +61,7 @@ describe("LorePassageRow", () => {
 
   it("asks before taking a passage back, and takes nothing back when the DM says no", async () => {
     mocks.confirm.mockResolvedValue(false);
-    const w = mountRow(passage({ told_at: "2026-11-02T10:00:00Z", player_visible_to: ["m1"] }));
+    const w = mountRow(passage({ told_at: "2026-11-02T10:00:00Z", audience: "members", audience_members: ["m1"] }));
     await w.find("[data-testid=take-back]").trigger("click");
     await flushPromises();
     expect(mocks.confirm).toHaveBeenCalledTimes(1);
@@ -69,7 +69,7 @@ describe("LorePassageRow", () => {
   });
 
   it("takes it back once confirmed", async () => {
-    const w = mountRow(passage({ told_at: "2026-11-02T10:00:00Z", player_visible_to: ["m1"] }));
+    const w = mountRow(passage({ told_at: "2026-11-02T10:00:00Z", audience: "members", audience_members: ["m1"] }));
     await w.find("[data-testid=take-back]").trigger("click");
     await flushPromises();
     expect(mocks.takeBack).toHaveBeenCalledWith(expect.objectContaining({ id: "g1" }));
@@ -101,34 +101,34 @@ describe("LorePassageRow", () => {
       await w.find("[data-testid=tell-some]").trigger("click");
       await tick(w, "m2");
       await w.find("[data-testid=tell-some-confirm]").trigger("click");
-      expect(mocks.tell).toHaveBeenCalledWith(expect.objectContaining({ id: "g1" }), ["m2"]);
+      expect(mocks.tell).toHaveBeenCalledWith(expect.objectContaining({ id: "g1" }), { audience: "members", audience_members: ["m2"] });
       expect(mocks.update).not.toHaveBeenCalled();
     });
 
     // Bug caught: widening went through Tell, which stamps a new told_at, so the people who already had the passage were re-told today.
     it("widens a partly told passage without re-stamping it and keeps who already had it", async () => {
-      const w = mountRow(passage({ told_at: "2026-11-02T10:00:00Z", player_visible_to: ["m1"] }));
+      const w = mountRow(passage({ told_at: "2026-11-02T10:00:00Z", audience: "members", audience_members: ["m1"] }));
       await w.find("[data-testid=tell-more]").trigger("click");
       expect(w.find("input[data-testid=tell-some-m1]").element).toHaveProperty("checked", true);
       await tick(w, "m2");
       await w.find("[data-testid=tell-some-confirm]").trigger("click");
       expect(mocks.tell).not.toHaveBeenCalled();
-      expect(mocks.update).toHaveBeenCalledWith({ id: "g1", patch: { player_visible_to: ["m1", "m2"] } });
+      expect(mocks.update).toHaveBeenCalledWith({ id: "g1", patch: { audience: "party", audience_members: [] } });
     });
 
     // Bug caught: unticking someone in "Tell more" took the passage away from a player who already had it; taking back is Take back's job.
     it("never removes a player who already has it", async () => {
-      const w = mountRow(passage({ told_at: "2026-11-02T10:00:00Z", player_visible_to: ["m1"] }));
+      const w = mountRow(passage({ told_at: "2026-11-02T10:00:00Z", audience: "members", audience_members: ["m1"] }));
       await w.find("[data-testid=tell-more]").trigger("click");
       await w.find("input[data-testid=tell-some-m1]").setValue(false);
       await tick(w, "m2");
       await w.find("[data-testid=tell-some-confirm]").trigger("click");
-      expect(mocks.update).toHaveBeenCalledWith({ id: "g1", patch: { player_visible_to: ["m1", "m2"] } });
+      expect(mocks.update).toHaveBeenCalledWith({ id: "g1", patch: { audience: "party", audience_members: [] } });
     });
 
     // Bug caught: Tell more was offered on a passage the whole party already has, where it can add no one.
     it("offers Tell more only while someone is missing it", () => {
-      expect(mountRow(passage({ told_at: "2026-11-02T10:00:00Z", player_visible_to: ["m1", "m2"] })).find("[data-testid=tell-more]").exists()).toBe(false);
+      expect(mountRow(passage({ told_at: "2026-11-02T10:00:00Z", audience: "party", audience_members: [] })).find("[data-testid=tell-more]").exists()).toBe(false);
     });
   });
 
@@ -140,7 +140,7 @@ describe("LorePassageRow", () => {
       const w = mountRow(passage(), false, { tellTarget: target });
       expect(w.find("[data-testid=tell]").text()).toBe("Tell Tansy");
       await w.find("[data-testid=tell]").trigger("click");
-      expect(mocks.tell).toHaveBeenLastCalledWith(expect.objectContaining({ id: "g1" }), ["m1"]);
+      expect(mocks.tell).toHaveBeenLastCalledWith(expect.objectContaining({ id: "g1" }), { audience: "members", audience_members: ["m1"] });
       await w.find("[data-testid=tell-party]").trigger("click");
       expect(mocks.tell).toHaveBeenLastCalledWith(expect.objectContaining({ id: "g1" }));
       expect(mocks.tell.mock.lastCall).toHaveLength(1);
@@ -148,7 +148,7 @@ describe("LorePassageRow", () => {
 
     // Bug caught: the DM was offered Tell on a player's own passage, which is told when written, so a "Tell" there is a button that does nothing or re-tells it.
     it("offers a player's own passage no Tell, no Take back and no place, only the DM's edit and remove", () => {
-      const w = mountRow(passage({ told_at: "2026-11-02T10:00:00Z", player_visible_to: ["m1"] }), false, { playersOwn: true, tellTarget: target });
+      const w = mountRow(passage({ told_at: "2026-11-02T10:00:00Z", audience: "members", audience_members: ["m1"] }), false, { playersOwn: true, tellTarget: target });
       expect(w.find("[data-testid=tell]").exists()).toBe(false);
       expect(w.find("[data-testid=take-back]").exists()).toBe(false);
       expect(w.find("[data-testid=passage-nowhere]").exists()).toBe(false);

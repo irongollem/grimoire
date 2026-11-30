@@ -22,9 +22,10 @@ async function fetchDungeonFeatures(): Promise<DungeonFeature[]> {
   const { data, error } = await supabase
     .from("dungeon_features")
     .select("*")
-    .order("name", { ascending: true });
+    .order("name", { ascending: true })
+    .overrideTypes<DungeonFeature[], { merge: false }>();
   if (error) throw error;
-  return data as DungeonFeature[];
+  return data;
 }
 
 async function fetchDungeonFeature(id: string): Promise<DungeonFeature | null> {
@@ -32,9 +33,10 @@ async function fetchDungeonFeature(id: string): Promise<DungeonFeature | null> {
     .from("dungeon_features")
     .select("*")
     .eq("id", id)
-    .maybeSingle();
+    .maybeSingle()
+    .overrideTypes<DungeonFeature, { merge: false }>();
   if (error) throw error;
-  return data as DungeonFeature | null;
+  return data;
 }
 
 export interface UseDungeonFeaturesOptions {
@@ -57,9 +59,10 @@ async function createDungeonFeature(feature: DungeonFeatureInsert): Promise<Dung
     .from("dungeon_features")
     .insert({ ...feature, user_id: user!.id })
     .select()
-    .single();
+    .single()
+    .overrideTypes<DungeonFeature, { merge: false }>();
   if (error) throw error;
-  return data as DungeonFeature;
+  return data;
 }
 
 async function updateDungeonFeature(id: string, update: DungeonFeatureUpdate): Promise<DungeonFeature> {
@@ -68,9 +71,10 @@ async function updateDungeonFeature(id: string, update: DungeonFeatureUpdate): P
     .update(update)
     .eq("id", id)
     .select()
-    .single();
+    .single()
+    .overrideTypes<DungeonFeature, { merge: false }>();
   if (error) throw error;
-  return data as DungeonFeature;
+  return data;
 }
 
 async function deleteDungeonFeature(feature: DungeonFeature): Promise<void> {
@@ -160,9 +164,10 @@ async function fetchLibraryDungeonFeaturesByIds(ids: readonly string[]): Promise
 }
 
 async function fetchLibraryDungeonFeature(id: string): Promise<LibraryDungeonFeature | null> {
-  const { data, error } = await supabase.from("library_dungeon_features").select("*").eq("id", id).maybeSingle();
+  const { data, error } = await supabase.from("library_dungeon_features").select("*").eq("id", id).maybeSingle()
+    .overrideTypes<LibraryDungeonFeature, { merge: false }>();
   if (error) throw error;
-  return data as LibraryDungeonFeature | null;
+  return data;
 }
 
 async function fetchLibraryDungeonFeaturesFrom(slugs: string[]): Promise<LibraryDungeonFeature[]> {
@@ -170,9 +175,10 @@ async function fetchLibraryDungeonFeaturesFrom(slugs: string[]): Promise<Library
     .from("library_dungeon_features")
     .select("*")
     .in("source", slugs)
-    .order("name", { ascending: true });
+    .order("name", { ascending: true })
+    .overrideTypes<LibraryDungeonFeature[], { merge: false }>();
   if (error) throw error;
-  return data as LibraryDungeonFeature[];
+  return data;
 }
 
 /** The library features of the sources this scope has enabled: what a list or picker

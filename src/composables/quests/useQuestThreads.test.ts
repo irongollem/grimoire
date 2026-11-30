@@ -58,8 +58,8 @@ describe("fetchQuestThreads", () => {
 describe("openQuestThread", () => {
   it.each([
     ["trims the reason", "  Party split at the fork  ", "Party split at the fork"],
-    ["sends null for a blank reason", "   ", null],
-    ["sends null for an absent reason", undefined, null],
+    ["sends no reason for a blank one", "   ", undefined],
+    ["sends no reason for an absent one", undefined, undefined],
   ])("%s", async (_label, reason, sent) => {
     const rpc = capture("open_quest_thread");
     await openQuestThread({ campaignId: "c1", questId: "q1", beatId: "b1", label: "The lost heir", reason });
@@ -82,12 +82,12 @@ describe("openQuestThread", () => {
 });
 
 describe("closeQuestThread", () => {
-  it("trims the reason and sends null for a blank one", async () => {
+  it("trims the reason and sends none for a blank one", async () => {
     const rpc = capture("close_quest_thread", null);
     await closeQuestThread({ campaignId: "c1", questId: "q1", threadId: "t1", reason: " Merged back " });
     expect(rpc.args().p_reason).toBe("Merged back");
     await closeQuestThread({ campaignId: "c1", questId: "q1", threadId: "t1", reason: "  " });
-    expect(rpc.args().p_reason).toBeNull();
+    expect(rpc.args().p_reason).toBeUndefined();
   });
 });
 

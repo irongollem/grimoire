@@ -18,7 +18,7 @@ import {
  * equals `id` throughout — but `v-for` keys on `key`, not `id`, so that stays
  * true when a multi-instance widget arrives.
  */
-export interface DashboardLayoutEntry {
+export type DashboardLayoutEntry = {
   key: string;
   id: DashboardWidgetId;
   width: WidgetWidth;
@@ -36,9 +36,9 @@ export interface DashboardLayoutEntry {
    * `mergeDashboardLayout` (see `savedLayout.ts`) already round-trip it.
    */
   settings?: Record<string, unknown>;
-}
+};
 
-export interface DashboardLayout {
+export type DashboardLayout = {
   widgets: DashboardLayoutEntry[];
   /**
    * Whether this surface packs its grid densely (#768).
@@ -70,7 +70,7 @@ export interface DashboardLayout {
    * and every gap is taken for a deliberate removal.
    */
   known?: DashboardWidgetId[];
-}
+};
 
 /**
  * Heights are resolved here rather than left absent, so every entry the view

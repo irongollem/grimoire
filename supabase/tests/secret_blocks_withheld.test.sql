@@ -136,9 +136,9 @@ select '93720000-0000-4000-8000-000000000051', '93720000-0000-4000-8000-00000000
        'Duke''s manor', 'building', true, body, 'members', array['93720000-0000-4000-8000-0000000000e1']::uuid[]
   from secret_doc;
 
-insert into public.notes (id, user_id, campaign_id, title, content, player_visible_to)
+insert into public.notes (id, user_id, campaign_id, title, content, audience, audience_members)
 select '93720000-0000-4000-8000-000000000061', '93720000-0000-4000-8000-000000000001', '93720000-0000-4000-8000-0000000000c1',
-       'Rumours', body, array['93720000-0000-4000-8000-0000000000e1']::uuid[]
+       'Rumours', body, 'members', array['93720000-0000-4000-8000-0000000000e1']::uuid[]
   from secret_doc;
 
 insert into public.factions (id, user_id, campaign_id, name, description, audience, audience_members)
@@ -149,9 +149,9 @@ select '93720000-0000-4000-8000-000000000071', '93720000-0000-4000-8000-00000000
 insert into public.faction_party_members (faction_id, party_member_id, user_id) values
   ('93720000-0000-4000-8000-000000000071', '93720000-0000-4000-8000-0000000000e2', '93720000-0000-4000-8000-000000000001');
 
-insert into public.puzzle_rooms (id, user_id, campaign_id, name, description, player_visible_to)
+insert into public.puzzle_rooms (id, user_id, campaign_id, name, description, audience, audience_members)
 select '93720000-0000-4000-8000-000000000081', '93720000-0000-4000-8000-000000000001', '93720000-0000-4000-8000-0000000000c1',
-       'The mirror door', body, array['93720000-0000-4000-8000-0000000000e1']::uuid[]
+       'The mirror door', body, 'members', array['93720000-0000-4000-8000-0000000000e1']::uuid[]
   from secret_doc;
 
 insert into public.items (id, user_id, campaign_id, name, description, content)

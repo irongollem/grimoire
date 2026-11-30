@@ -1,6 +1,7 @@
 import { computed, type Ref } from "vue";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
+import { readJson } from "@/lib/readJson";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
 import { useTableUiStore } from "@/aiTable/public/table";
@@ -15,17 +16,17 @@ import type { PlayerNoticeBoard, TakeNoticeResult } from "@/types/noticeBoard.ty
 export async function fetchPlayerNoticeBoards(campaignId: string, playAsMemberId: string | null = null): Promise<PlayerNoticeBoard[]> {
   const { data, error } = await supabase.rpc("get_player_notice_boards", {
     p_campaign_id: campaignId,
-    p_play_as_member_id: playAsMemberId,
+    p_play_as_member_id: playAsMemberId ?? undefined,
   });
   if (error) throw error;
-  return data as PlayerNoticeBoard[];
+  return readJson<PlayerNoticeBoard[]>(data);
 }
 
 /** "already_taken" is a normal answer (the handout opens all the same), so only a real failure throws. */
 export async function takeNoticeBoardPin(pinId: string): Promise<TakeNoticeResult> {
   const { data, error } = await supabase.rpc("take_notice_board_pin", { p_pin_id: pinId });
   if (error) throw error;
-  return data as TakeNoticeResult;
+  return readJson<TakeNoticeResult>(data);
 }
 
 /** The revealed boards of the active campaign, for the signed-in player. */

@@ -58,18 +58,19 @@ select set_config('request.jwt.claim.sub', '10190000-0000-4000-8000-000000000001
 -- Shared with Wren, with the other campaign's character smuggled into both
 -- arrays and the other campaign named outright.
 select lives_ok($$
-  insert into public.npc_memories (id, npc_id, campaign_id, kind, body, party_member_ids, player_visible_to)
+  insert into public.npc_memories (id, npc_id, campaign_id, kind, body, party_member_ids, audience, audience_members)
   values ('10190000-0000-4000-8000-000000000050', '10190000-0000-4000-8000-000000000030',
           '10190000-0000-4000-8000-000000000011', 'revealed', '  Bram admitted he sold the map.  ',
           array['10190000-0000-4000-8000-000000000020', '10190000-0000-4000-8000-000000000022']::uuid[],
-          array['10190000-0000-4000-8000-000000000020', '10190000-0000-4000-8000-000000000022']::uuid[])
+          'members', array['10190000-0000-4000-8000-000000000020', '10190000-0000-4000-8000-000000000022']::uuid[])
 $$, 'the DM records a memory');
 
 select results_eq(
-  $$ select campaign_id, body, party_member_ids, player_visible_to, session_id, user_id
+  $$ select campaign_id, body, party_member_ids, audience, audience_members, session_id, user_id
        from public.npc_memories where id = '10190000-0000-4000-8000-000000000050' $$,
   $$ values ('10190000-0000-4000-8000-000000000010'::uuid, 'Bram admitted he sold the map.',
              array['10190000-0000-4000-8000-000000000020']::uuid[],
+             'members'::public.audience,
              array['10190000-0000-4000-8000-000000000020']::uuid[],
              null::uuid,
              '10190000-0000-4000-8000-000000000001'::uuid) $$,
@@ -188,14 +189,14 @@ select is(
 
 select lives_ok($$
   update public.npc_memories
-     set player_visible_to = array['10190000-0000-4000-8000-000000000020', '10190000-0000-4000-8000-000000000021', '10190000-0000-4000-8000-000000000022']::uuid[],
+     set audience = 'members', audience_members = array['10190000-0000-4000-8000-000000000020', '10190000-0000-4000-8000-000000000021', '10190000-0000-4000-8000-000000000022']::uuid[],
          session_id = null
    where id = '10190000-0000-4000-8000-000000000051'
 $$, 'the DM shares a line later and takes it out of the session');
 
 select results_eq(
-  $$ select player_visible_to, session_id from public.npc_memories where id = '10190000-0000-4000-8000-000000000051' $$,
-  $$ values (array['10190000-0000-4000-8000-000000000020', '10190000-0000-4000-8000-000000000021']::uuid[], null::uuid) $$,
+  $$ select audience, audience_members, session_id from public.npc_memories where id = '10190000-0000-4000-8000-000000000051' $$,
+  $$ values ('members'::public.audience, array['10190000-0000-4000-8000-000000000020', '10190000-0000-4000-8000-000000000021']::uuid[], null::uuid) $$,
   'an update keeps only the campaign''s own members, and the session stays unset'
 );
 

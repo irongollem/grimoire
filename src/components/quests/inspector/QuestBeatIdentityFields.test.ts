@@ -9,7 +9,7 @@ function beat(overrides: Partial<QuestBeat> = {}): QuestBeat {
     dm_content: null, secret: false, canon_secret_id: null, audience: "party", audience_members: [], read_aloud: null, how_it_plays: null, converge_mode: "any",
     rumor_text: null, reveal_text: null, visibility: "rumored", kind: "social",
     presentation_hint: null, staged_at_location_id: null, canvas_x: 0, canvas_y: 0, is_improvised: false,
-    improv_reviewed_at: null, created_by: "dm", created_at: "now", updated_at: "version-1",
+    improv_reviewed_at: null, what_happened: null, ai_provenance: null, created_by: "dm", created_at: "now", updated_at: "version-1",
     ...overrides,
   };
 }

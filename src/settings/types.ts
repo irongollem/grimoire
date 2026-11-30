@@ -17,19 +17,19 @@ import type { NpcStatus, NpcRelationship } from "../types/npc.types.ts";
 
 // ── Calendar ────────────────────────────────────────────────────────────────
 
-export interface SettingMonthDef {
+export type SettingMonthDef = {
   name: string;
   alias?: string;
   days: number;
-}
+};
 
-export interface SettingIntercalaryDef {
+export type SettingIntercalaryDef = {
   name: string;
   /** Inserted after this 1-based month number. */
   afterMonth: number;
   description: string;
   isLeapOnly?: boolean;
-}
+};
 
 export type LeapYearRule =
   | "none"         // no leap years
@@ -41,7 +41,7 @@ export type WeekStyle =
   | "weekly"          // 7-day weeks, no calendar-grid offset (months start at col 0)
   | "weekly-offset";  // 7-day weeks, offset derived from JS Date (Gregorian real weekdays)
 
-export interface SettingCalendarDef {
+export type SettingCalendarDef = {
   /** Display name for the calendar picker — distinct from the setting label.
    *  e.g. "Faerûn (Calendar of Harptos)" */
   name: string;
@@ -60,7 +60,7 @@ export interface SettingCalendarDef {
    *  `calendarDefToAdapter` reads an absent list as empty. */
   moons?: CalendarMoon[];
   seasons?: CalendarSeason[];
-}
+};
 
 // ── Atlas locations ─────────────────────────────────────────────────────────
 

@@ -18,7 +18,7 @@ vi.mock("@/composables/useGridColumns", () => ({ useBreakpointColumns: () => ref
 import NotesList from "./NotesList.vue";
 
 const note = (id: string, session_id: string | null) => ({
-  id, title: id, session_id, tags: [], is_pinned: false, player_visible_to: [], content: null,
+  id, title: id, session_id, tags: [], is_pinned: false, audience: "nobody", audience_members: [], content: null,
   created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z", sort_order: null,
 });
 

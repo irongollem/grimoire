@@ -91,7 +91,7 @@
  *
  * Renders a body and a footer as siblings: the dialog gives it its column.
  */
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { keepPreviousData, useQuery } from "@tanstack/vue-query";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
@@ -105,6 +105,7 @@ import {
 } from "@/scriptorium/composables/useHandoutShare";
 import { previewHandoutShare } from "@/scriptorium/composables/useScriptorium";
 import { IconShare } from "@/lib/icons";
+import { audienceMemberIds } from "@/lib/reveal";
 import {
   describeAudienceChange,
   describeRevealed,
@@ -125,8 +126,20 @@ const toast = useToast();
 const { share, takeBack, isSharing } = useHandoutSharing();
 
 // Seeded once: the dialog mounts this fresh on every open, so a cancelled dialog never leaves a stale choice.
-const existing = handout.player_visible_to;
-const recipients = ref<string[]>([...(existing.length ? existing : (initialRecipients ?? []))]);
+// Who holds it now: every character when it is given to the party, else those named. A party handout has no
+// names until the party has loaded, so the seed waits for it (a seed taken earlier would show no ticks and no "Take back").
+const existing = computed(() => audienceMemberIds(handout, party.value.map((m) => m.id)));
+const recipients = ref<string[]>([]);
+let seeded = false;
+watch(
+  partyData,
+  (loaded) => {
+    if (seeded || (handout.audience === "party" && loaded === undefined)) return;
+    seeded = true;
+    recipients.value = [...(existing.value.length ? existing.value : (initialRecipients ?? []))];
+  },
+  { immediate: true },
+);
 const submitError = ref("");
 
 const allPicked = computed(() => party.value.length > 0 && recipients.value.length === party.value.length);
@@ -165,7 +178,7 @@ const confirmLabel = computed(() =>
 );
 
 // Nobody ticked on a handout somebody holds: the only act left is taking it back.
-const takingBack = computed(() => recipients.value.length === 0 && handout.player_visible_to.length > 0);
+const takingBack = computed(() => recipients.value.length === 0 && existing.value.length > 0);
 const canSubmit = computed(() => recipients.value.length > 0 && !preview.isPlaceholderData.value && hasChange.value);
 
 const footerNote = computed(() => {
@@ -173,7 +186,7 @@ const footerNote = computed(() => {
   const s = summary.value;
   if (!s) return "";
   if (!hasChange.value) return "Nothing would change.";
-  const kept = recipients.value.filter((id) => handout.player_visible_to.includes(id));
+  const kept = recipients.value.filter((id) => existing.value.includes(id));
   return describeAudienceChange({
     added: s.added.map(nameOf),
     kept: kept.map(nameOf),

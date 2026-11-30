@@ -1,4 +1,5 @@
 import type { AiProvenance } from "../ai/provenance.ts";
+import type { Tables, TablesInsert } from "./database.generated.ts";
 
 export type CalendarEventType =
   | "campaign"
@@ -15,33 +16,11 @@ export type CalendarEventType =
   | "encounter"
   | "location";
 
-export interface CalendarEvent {
-  id: string;
-  user_id: string;
-  campaign_id: string | null;
-  title: string;
-  description: string | null;
+/** A `calendar_events` row; `ai_provenance` is set when the event was drafted with AI, and `edited` flips on a material change. */
+export type CalendarEvent = Omit<Tables<"calendar_events">, "event_type" | "ai_provenance"> & {
   event_type: CalendarEventType;
-  year: number;
-  month: number | null;
-  day: number | null;
-  festival_day: string | null;
-  is_multi_day: boolean;
-  end_year: number | null;
-  end_month: number | null;
-  end_day: number | null;
-  color: string;
-  linked_quest_id: string | null;
-  linked_encounter_id: string | null;
-  linked_location_id: string | null;
-  linked_note_id: string | null;
-  travel_party_member_ids: string[];
-  player_visible: boolean;
-  /** Set when the event was drafted with AI; `edited` flips on a material change. */
   ai_provenance?: AiProvenance | null;
-  created_at: string;
-  updated_at: string;
-}
+};
 
 export type LinkedEntityType = "quest" | "encounter" | "location";
 
@@ -79,26 +58,48 @@ export function eventColor(event: Pick<CalendarEvent, "event_type">): string {
 }
 
 export type CalendarEventInsert = Omit<
-  CalendarEvent,
-  "id" | "user_id" | "created_at" | "updated_at" | "linked_note_id"
-> & { linked_note_id?: string | null };
+  TablesInsert<"calendar_events">,
+  "id" | "user_id" | "created_at" | "updated_at" | "event_type" | "ai_provenance"
+> & { event_type: CalendarEventType; ai_provenance?: AiProvenance | null };
 export type CalendarEventUpdate = Partial<CalendarEventInsert>;
+
+/** The editor's working copy: every column the form binds is present, so it reads without undefined checks. */
+export type CalendarEventForm = CalendarEventInsert &
+  Required<
+    Pick<
+      CalendarEventInsert,
+      | "description"
+      | "month"
+      | "day"
+      | "festival_day"
+      | "is_multi_day"
+      | "end_year"
+      | "end_month"
+      | "end_day"
+      | "linked_quest_id"
+      | "linked_encounter_id"
+      | "linked_location_id"
+      | "linked_note_id"
+      | "travel_party_member_ids"
+      | "player_visible"
+    >
+  >;
 
 // ── Adapter pattern types ──────────────────────────────────────────────────
 
-export interface CalendarMonth {
+export type CalendarMonth = {
   num: number;
   name: string;
   alias?: string;
   days: number;
-}
+};
 
-export interface IntercalaryDay {
+export type IntercalaryDay = {
   name: string;
   afterMonth: number; // inserted after this month number
   description: string;
   isLeapOnly?: boolean; // true for Shieldmeet
-}
+};
 
 /**
  * A day a moon is full: a dated day, or a festival (an intercalary day has a
@@ -116,7 +117,7 @@ export type MoonAnchor =
  * counted from there in whole in-world days (`daysBetween`, so intercalary
  * days and leap days elapse like any other).
  */
-export interface CalendarMoon {
+export type CalendarMoon = {
   name: string;
   /** Days from one full moon to the next. May be fractional (Selûne: 30.4375). */
   cycleDays: number;
@@ -124,20 +125,20 @@ export interface CalendarMoon {
   fullOn: MoonAnchor;
   /** A CSS colour for the moon's lit face. Omitted means the default moon tone. */
   color?: string;
-}
+};
 
 /**
  * A season of a calendar's year (#1086). It begins on `startsOn` and lasts
  * until the next season in the list begins, wrapping round the year end, so a
  * calendar's seasons always cover every day, festivals included.
  */
-export interface CalendarSeason {
+export type CalendarSeason = {
   name: string;
   startsOn: { month: number; day: number };
   /** What the weather does in this season (#1086). Omitted reads as "spring":
    *  middling, neither the year's warmest nor its coldest. */
   kind?: SeasonKind;
-}
+};
 
 /** The four temperate seasons, which is all the weather tables need to know
  *  about a season whatever the calendar calls it (Athas's "High Sun" is a summer). */

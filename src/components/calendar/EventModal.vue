@@ -220,6 +220,7 @@ import {
 import { linkedEntityType, linkedEntityId, EVENT_TYPE_COLORS, eventColor } from "@/types/calendar.types";
 import type {
   CalendarEvent,
+  CalendarEventForm,
   CalendarEventInsert,
 } from "@/types/calendar.types";
 import { useCampaignStore } from "@/stores/campaign";
@@ -287,7 +288,7 @@ type DateType = "regular" | "festival";
  * beside it) so the row builder below can read it from its argument, and the
  * colour is not here at all: it is derived from the type (`eventColor`).
  */
-type EventDraft = Omit<CalendarEventInsert, "campaign_id" | "color"> & {
+type EventDraft = Omit<CalendarEventForm, "campaign_id" | "color"> & {
   date_type: DateType;
 };
 
@@ -339,7 +340,7 @@ function toDraft(row: CalendarEvent | null): EventDraft {
 }
 
 /** The columns a draft saves. Pure: `changes()` also runs it over the server copy. */
-function buildRow(d: EventDraft): Omit<CalendarEventInsert, "campaign_id"> {
+function buildRow(d: EventDraft): Omit<CalendarEventForm, "campaign_id"> {
   const { date_type, ...rest } = d;
   return {
     ...rest,

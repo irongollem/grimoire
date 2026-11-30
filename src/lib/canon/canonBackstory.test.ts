@@ -53,11 +53,9 @@ describe("whose passage", () => {
 
 describe("sharedWith", () => {
   // Bug caught: the toggle off still told the whole party, which is the one thing a private passage must not do.
-  it("is the character alone when not shared, and always includes them when shared, once", () => {
-    expect(sharedWith("m1", ["m1", "m2", "m3"], false)).toEqual(["m1"]);
-    expect(sharedWith("m1", ["m1", "m2", "m3"], true)).toEqual(["m1", "m2", "m3"]);
-    // A party list that has not loaded yet must not drop the writer's own character.
-    expect(sharedWith("m1", [], true)).toEqual(["m1"]);
+  it("is the character alone when not shared, and the party itself when shared", () => {
+    expect(sharedWith("m1", false)).toEqual({ audience: "members", audience_members: ["m1"] });
+    expect(sharedWith("m1", true)).toEqual({ audience: "party", audience_members: [] });
   });
 });
 

@@ -7,7 +7,7 @@ const { fake } = await vi.hoisted(async () => {
   const { createSupabaseFake } = await import("@/test/supabaseFake");
   return { fake: createSupabaseFake() };
 });
-const mocks = vi.hoisted(() => ({ updateNpc: vi.fn(), updateLocation: vi.fn(), npcs: [] as Record<string, unknown>[] }));
+const mocks = vi.hoisted(() => ({ updateNpc: vi.fn(), updateLocation: vi.fn(), npcs: [] as Record<string, unknown>[], documents: [] as Record<string, unknown>[] }));
 
 vi.mock("@/lib/supabase", () => ({ supabase: fake.client }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: "c1" }) }));
@@ -23,7 +23,7 @@ vi.mock("@/composables/encounters/useDiscoveredMonsters", () => ({
 }));
 vi.mock("@/composables/monsters/useMonsterIndex", () => ({ useMonsterIndex: () => ({ data: ref([]) }) }));
 vi.mock("@/scriptorium/composables/useHandoutShare", () => ({ useHandoutSharing: () => ({ share: vi.fn() }) }));
-vi.mock("@/scriptorium/composables/useScriptorium", () => ({ useScriptoriumDocuments: () => ({ data: ref([]) }) }));
+vi.mock("@/scriptorium/composables/useScriptorium", () => ({ useScriptoriumDocuments: () => ({ data: ref(mocks.documents) }) }));
 
 import { useShareCandidates, type ShareKind } from "@/composables/sessions/useShareCandidates";
 
@@ -61,6 +61,17 @@ describe("useShareCandidates on the audience value (#1292 PR 6b)", () => {
     const { options } = mountCandidates("place");
     await flushPromises();
     expect(options.value.map((o) => o.id)).toEqual(["l-hidden"]);
+  });
+
+  // Bug caught: a handout already shown to the party or to some characters offered again as "forgot to share".
+  it("offers only the handouts stored as nobody (#1292 PR 6c)", () => {
+    mocks.documents = [
+      { id: "h-hidden", title: "Map scrap", campaign_id: "c1", audience: "nobody", audience_members: [] },
+      { id: "h-party", title: "Notice", campaign_id: "c1", audience: "party", audience_members: [] },
+      { id: "h-some", title: "Letter", campaign_id: "c1", audience: "members", audience_members: ["pc-1"] },
+    ];
+    const { options } = mountCandidates("handout");
+    expect(options.value.map((o) => o.id)).toEqual(["h-hidden"]);
   });
 
   it("shares a person with everyone ticked as the party itself, and with some as those members", async () => {

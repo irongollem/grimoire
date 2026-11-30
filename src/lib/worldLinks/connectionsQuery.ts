@@ -19,7 +19,7 @@ export function connectionsQueryKey(kind: ConnectionKind, id: string, campaignId
 
 /** Every tie of one thing, links and records, from its own side (`get_connections`). */
 export async function fetchConnections(kind: LinkKind, id: string, campaignId: string | null): Promise<Connection[]> {
-  const { data, error } = await supabase.rpc("get_connections", { p_kind: kind, p_id: id, p_campaign_id: campaignId });
+  const { data, error } = await supabase.rpc("get_connections", { p_kind: kind, p_id: id, p_campaign_id: campaignId ?? undefined });
   if (error) throw error;
   return data as Connection[];
 }

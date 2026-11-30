@@ -1,9 +1,10 @@
 import { stripRetiredQuestColumns } from "@/lib/quests/retiredQuestColumns";
 import { audienceFromBackupRow, audienceFromVisibleTo } from "@/lib/reveal";
-import { upgradedAudience } from "@/lib/campaign/audienceUpgrade";
+import { upgradedAudience, upgradedDocumentAudience } from "@/lib/campaign/audienceUpgrade";
 import { ref } from "vue";
 import { useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
+import { fromDynamicTable } from "@/lib/supabaseDynamic";
 import type { Campaign } from "@/types/campaign.types";
 import {
   sortByHierarchy,
@@ -136,7 +137,7 @@ export interface BackupPreview {
 // ── Query helpers ────────────────────────────────────────────────────────────
 
 async function qByCampaign(table: string, campaignId: string): Promise<Row[]> {
-  const { data, error } = await (supabase.from(table as never) as ReturnType<typeof supabase.from>)
+  const { data, error } = await fromDynamicTable(table)
     .select("*")
     .eq("campaign_id", campaignId);
   if (error) throw error;
@@ -145,7 +146,7 @@ async function qByCampaign(table: string, campaignId: string): Promise<Row[]> {
 
 async function qByIds(table: string, field: string, ids: string[]): Promise<Row[]> {
   if (ids.length === 0) return [];
-  const { data, error } = await (supabase.from(table as never) as ReturnType<typeof supabase.from>)
+  const { data, error } = await fromDynamicTable(table)
     .select("*")
     .in(field, ids);
   if (error) throw error;
@@ -499,7 +500,7 @@ async function batchInsert(table: string, rows: Row[], omit: string[] = []): Pro
       for (const f of omit) delete copy[f];
       return copy;
     });
-    const { error } = await (supabase.from(table as never) as ReturnType<typeof supabase.from>).insert(batch as never);
+    const { error } = await fromDynamicTable(table).insert(batch);
     if (error) throw new Error(`Insert into ${table} failed: ${error.message}`);
   }
 }
@@ -668,12 +669,11 @@ export async function executeImport(
     await batchInsert(
       "scriptorium_documents",
       books.documents.map((doc) => ({
-        ...doc,
+        // Party-member ids, remapped like notes and NPCs; the restored campaign has its party, so the audience
+        // carries over. A book from an older file moves its text `audience` to `drawn_for` (upgradedDocumentAudience).
+        ...upgradedDocumentAudience(doc, (ids) => rArr(ids, idMap)),
         campaign_id: newCampaignId,
         user_id: userId,
-        // Party-member ids, remapped like notes and NPCs; the restored
-        // campaign has its party, so the audience carries over.
-        player_visible_to: rArr(doc.player_visible_to, idMap),
       })),
     );
     await batchInsert("scriptorium_chapters", books.chapters);
@@ -775,12 +775,11 @@ export async function executeImport(
     await batchInsert(
       "notes",
       restored.notes.map((n) => ({
-        ...n,
+        ...upgradedAudience(n, (ids) => rArr(ids, idMap)),
         id: r(n.id, idMap),
         campaign_id: newCampaignId,
         user_id: userId,
         linked_calendar_event_id: r(n.linked_calendar_event_id, idMap),
-        player_visible_to: rArr(n.player_visible_to, idMap),
         content: rMention(n.content, idMap),
       })),
     );
@@ -843,11 +842,10 @@ export async function executeImport(
     await batchInsert(
       "crafting_recipes",
       backup.crafting_recipes.map((rec) => ({
-        ...rec,
+        ...upgradedAudience(rec, (ids) => rArr(ids, idMap)),
         id: r(rec.id, idMap),
         campaign_id: newCampaignId,
         user_id: userId,
-        player_visible_to: rArr(rec.player_visible_to, idMap),
         description: rMention(rec.description, idMap),
       })),
     );
@@ -877,11 +875,10 @@ export async function executeImport(
     await batchInsert(
       "puzzle_rooms",
       backup.puzzle_rooms.map((pz) => ({
-        ...pz,
+        ...upgradedAudience(pz, (ids) => rArr(ids, idMap)),
         id: r(pz.id, idMap),
         campaign_id: newCampaignId,
         user_id: userId,
-        player_visible_to: rArr(pz.player_visible_to, idMap),
         // library_dungeon_feature_id rides along from the spread: a slug is
         // global, so it is never remapped.
         description: rMention(pz.description, idMap),
@@ -999,19 +996,18 @@ export async function executeImport(
       ),
     );
     // NPC memories (#1019): after the NPCs, the party and the session log they
-    // point at. The audience arrays are remapped onto the restored party; the
+    // point at. The audience is remapped onto the restored party; the
     // database trigger drops any id that is not a member of the new campaign.
     await batchInsert(
       "npc_memories",
       (backup.npc_memories ?? []).map((memory) => ({
-        ...memory,
+        ...upgradedAudience(memory, (ids) => rArr(ids, idMap)),
         id: r(memory.id, idMap),
         campaign_id: newCampaignId,
         user_id: userId,
         npc_id: r(memory.npc_id, idMap),
         session_id: r(memory.session_id, idMap),
         party_member_ids: rArr(memory.party_member_ids, idMap),
-        player_visible_to: rArr(memory.player_visible_to, idMap),
         // secret_id is a block id inside the copied entity text, which keeps it; only the entity is remapped.
         // An entity the backup does not carry (items are not exported) keeps its old id otherwise, and the
         // database refuses a secret from another campaign, aborting the restore: drop the whole reference.

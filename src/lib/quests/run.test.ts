@@ -128,12 +128,12 @@ describe("lootHeldByTheRun (#1164)", () => {
   const loot = (id: string, beat_id: string, delivery_state: LootPlacement["delivery_state"] = "held"): LootPlacement => ({
     id, beat_id, quest_id: "q1", location_id: null, campaign_id: "c1", kind: "item", item_id: null, library_item_id: null,
     quantity: 1, label: id, payload: {}, source_type: "prepared", source_id: null, sort_order: 0,
-    dispatch_message_id: null, dispatched_at: null, delivery_state, quantity_remaining: 1, claimed_by_names: [], handed_out_this_session: false,
+    dispatch_message_id: null, dispatched_at: null, delivery_state, quantity_remaining: 1, claimed_by_names: [], handed_out_this_session: false, created_by: null, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
   });
   const arrive = (to_beat_id: string, transition_kind: QuestBeatTransition["transition_kind"] = "enter", to_quest_id = "q1"): QuestBeatTransition => ({
     id: `t-${to_beat_id}-${transition_kind}`, campaign_id: "c1", from_quest_id: null, from_beat_id: null, to_quest_id, to_beat_id,
     transition_kind, reason: null, runtime_version: 1, from_quest_title: null, from_beat_title: null, to_quest_title: null,
-    to_beat_title: null, provenance: {}, created_by: null, created_at: "2026-11-08T00:00:00Z", thread_id: "th1", outcome: null,
+    to_beat_title: null, provenance: {}, created_by: null, created_at: "2026-11-08T00:00:00Z", thread_id: "th1", outcome: null, seq: 1, session_id: null, visibility_changes: [],
   });
   const ids = (rows: LootPlacement[]) => rows.map((row) => row.id);
 

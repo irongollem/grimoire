@@ -11,7 +11,7 @@ async function fetchMiniForSource(
   playAsMemberId: string | null,
 ): Promise<PlayerVisibleMini | null> {
   const { data, error } = await supabase
-    .rpc("get_player_visible_mini", { p_source_table: table, p_source_id: id, p_play_as_member_id: playAsMemberId })
+    .rpc("get_player_visible_mini", { p_source_table: table, p_source_id: id, p_play_as_member_id: playAsMemberId ?? undefined })
     .maybeSingle();
   if (error) throw error;
   return data as PlayerVisibleMini | null;

@@ -10,6 +10,7 @@ import type { StoredTurn } from "../_shared/agent/transcript.ts";
 import type { AiProvenance } from "../_shared/provenance/types.ts";
 import { noteDocument } from "./note.ts";
 import { UUID_RE } from "../_shared/agent/parse.ts";
+import { audienceFromMembers, type AudienceValue } from "../_shared/audience.ts";
 
 export interface LeaveRefusal {
   status: number;
@@ -63,10 +64,10 @@ export interface AgentLeaveDeps {
     content: string;
     provenance: AiProvenance;
     /**
-     * The party members the note is shared with: the played character, so the sitting lands in their journal. The
-     * note holds only facts the party knows, which is what makes it theirs to read. Empty when nobody was played.
+     * Who the note is shown to: the played character, so the sitting lands in their journal. The note holds only
+     * facts the party knows, which is what makes it theirs to read. Nobody when nobody was played.
      */
-    visibleTo: string[];
+    audience: AudienceValue;
   }): Promise<string>;
 }
 
@@ -159,7 +160,7 @@ export async function leaveTable(input: {
         playSessionId: session.campaign_session_id,
         title: name === null ? "At the AI table" : `At the AI table: ${name}`,
         content: noteDocument(facts),
-        visibleTo: session.party_member_id === null ? [] : [session.party_member_id],
+        audience: audienceFromMembers(session.party_member_id === null ? [] : [session.party_member_id]),
         // The facts were filed by the AI narrator, so the note carries the mark every AI-made note carries.
         provenance: {
           generatorType: "agent_table_record",

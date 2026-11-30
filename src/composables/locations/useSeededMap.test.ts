@@ -1,4 +1,4 @@
-import { nextTick, ref } from "vue";
+import { nextTick, ref, shallowRef } from "vue";
 import { describe, expect, it } from "vitest";
 import { useSeededMap } from "./useSeededMap";
 import type { DungeonMap } from "@/types/dungeonMap.types";
@@ -6,7 +6,8 @@ import type { DungeonMap } from "@/types/dungeonMap.types";
 const map = (id: string, rev = 1) => ({ id, rev, name: id }) as unknown as DungeonMap;
 
 function setup(initial?: DungeonMap) {
-  const source = ref<DungeonMap | null | undefined>(initial);
+  // shallowRef: the map row type is deep enough that `ref` unwrapping it exceeds the compiler's instantiation depth.
+  const source = shallowRef<DungeonMap | null | undefined>(initial);
   const scope = ref("place-1");
   const created = ref<string | null>(null);
   const seed = useSeededMap({ source: () => source.value, scope: () => scope.value, skipId: () => created.value });

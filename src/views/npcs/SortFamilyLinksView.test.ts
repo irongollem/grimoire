@@ -40,6 +40,7 @@ const old = (id: string, from: string, to: string): KinLink => ({
   adoptive: false,
   note: "",
   needs_sorting: true,
+  ai_provenance: null,
   created_at: "",
   updated_at: "",
 });

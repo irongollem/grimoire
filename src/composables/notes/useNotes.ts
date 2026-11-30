@@ -86,7 +86,7 @@ export function usePlayerVisibleNotes() {
       if (!cid) throw new Error("usePlayerVisibleNotes fetched without a campaign");
       const { data, error } = await supabase.rpc("get_player_visible_notes", {
         p_campaign_id: cid,
-        p_play_as_member_id: previewId,
+        p_play_as_member_id: previewId ?? undefined,
       });
       if (error) throw error;
       return (data as Note[]).sort((a, b) => b.updated_at.localeCompare(a.updated_at));

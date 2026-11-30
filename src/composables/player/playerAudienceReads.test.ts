@@ -65,7 +65,10 @@ describe("player reads that answer for a character", () => {
     fake.onRpc("get_player_deities", () => []);
     run(() => usePlayerDeities());
     await flushPromises();
-    expect(fake.calls.find((c) => c.target === "get_player_deities")?.payload).toEqual({ p_campaign_id: "camp-1", p_play_as_member_id: null });
+    // No character is left out of the call, which is how the server reads as the caller's own seat.
+    const payload = fake.calls.find((c) => c.target === "get_player_deities")?.payload as Record<string, unknown>;
+    expect(payload).toEqual({ p_campaign_id: "camp-1" });
+    expect(payload.p_play_as_member_id).toBeUndefined();
   });
 
   // Bug caught: a DM reading one druid's sheet (no play-as) read discoveries and deity hints as nobody, so the sheet
@@ -93,7 +96,8 @@ describe("player reads that answer for a character", () => {
     run(() => usePlayerDeities(undefined, () => "pm-own"));
     await flushPromises();
     for (const rpc of ["get_player_discoveries", "get_player_deities"]) {
-      expect(fake.calls.find((c) => c.target === rpc)?.payload).toEqual({ p_campaign_id: "camp-1", p_play_as_member_id: null });
+      // Named by nobody: the argument is left out and the database defaults it to null (#1328).
+      expect(fake.calls.find((c) => c.target === rpc)?.payload as Record<string, unknown>).toEqual({ p_campaign_id: "camp-1" });
     }
   });
 });

@@ -23,9 +23,10 @@ export function useCampaignDiscoveries() {
         .from("discovered_monsters")
         .select("*")
         .eq("campaign_id", cid)
-        .order("discovered_at", { ascending: false });
+        .order("discovered_at", { ascending: false })
+    .overrideTypes<DiscoveredMonster[], { merge: false }>();
       if (error) throw error;
-      return data as DiscoveredMonster[];
+      return data;
     },
     enabled: () => !!campaignId.value,
   });
@@ -71,9 +72,10 @@ export function useToggleMonsterDiscovery() {
           library_monster_id:    monster.is_shared ? monster.id : null,
           ...audience,
         };
-        const { data, error } = await supabase.from("discovered_monsters").insert(insert).select().single();
+        const { data, error } = await supabase.from("discovered_monsters").insert(insert).select().single()
+    .overrideTypes<DiscoveredMonster, { merge: false }>();
         if (error) throw error;
-        return data as DiscoveredMonster;
+        return data;
       }
     },
     onMutate: async ({ monster, currentDiscovery, audience = wholePartyAudience() }) => {
@@ -92,6 +94,7 @@ export function useToggleMonsterDiscovery() {
           library_monster_id: monster.is_shared ? monster.id : null,
           ...audience,
           reveal_stats: false,
+          session_id: null,
           discovered_at: new Date().toISOString(),
         };
         queryClient.setQueryData(queryKey, (old: DiscoveredMonster[] | undefined) =>
@@ -220,9 +223,10 @@ export function useAutoDiscoverMonsters() {
       const { data, error } = await supabase
         .from("discovered_monsters")
         .insert(toInsert)
-        .select();
+        .select()
+    .overrideTypes<DiscoveredMonster[], { merge: false }>();
       if (error) throw error;
-      return data as DiscoveredMonster[];
+      return data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [QUERY_KEY, campaign.activeCampaignId] });
@@ -248,10 +252,11 @@ export function usePlayerDiscoveries(viewAs: () => string | null = () => null) {
       if (cid === null) throw new Error("usePlayerDiscoveries fetched without a campaign");
       const { data, error } = await supabase.rpc("get_player_discoveries", {
         p_campaign_id: cid,
-        p_play_as_member_id: playAs,
-      });
+        p_play_as_member_id: playAs ?? undefined,
+      })
+    .overrideTypes<DiscoveredMonster[], { merge: false }>();
       if (error) throw error;
-      return (data ?? []) as DiscoveredMonster[];
+      return data ?? [];
     },
     enabled: () => !!campaignId.value,
   });

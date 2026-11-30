@@ -1,3 +1,4 @@
+import type { Tables } from "@/types/database.generated";
 import { STOCK_GRAIN_PATHS } from "@/scriptorium/papers/papers";
 import type { BrushBlend, BrushPreset, DynamicControl, Grain, TipSettings } from "../engine/types";
 import { STOCK_TIP_PATHS } from "./stockBrushes";
@@ -10,18 +11,7 @@ import { STOCK_TIP_PATHS } from "./stockBrushes";
 
 export type BrushSource = "made" | "photo" | "picture" | "described" | "abr" | "procreate";
 
-export interface PaintBrushRow {
-  id: string;
-  user_id: string;
-  name: string;
-  preset: unknown;
-  tip_url: string | null;
-  grain_url: string | null;
-  source: BrushSource;
-  set_name: string | null;
-  created_at: string;
-  updated_at: string;
-}
+export type PaintBrushRow = Omit<Tables<"paint_brushes">, "source"> & { source: BrushSource };
 
 /** A brush the painter owns: the preset the engine paints with, plus what the library shows around it. */
 export interface UserBrush {

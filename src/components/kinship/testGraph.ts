@@ -37,6 +37,7 @@ export function sourceOf(people: KinPersonView[], edges: KinEdgeInput[]): KinGra
       needs_sorting: false,
       created_at: "",
       updated_at: "",
+      ai_provenance: null,
     }),
   );
   return {

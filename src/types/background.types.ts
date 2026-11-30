@@ -1,4 +1,6 @@
-import type { AiProvenance } from "@/ai/provenance";
+import type { Tables } from "./database.generated.ts";
+import type { VersionedContentMetadata } from "./content.types.ts";
+import type { AiProvenance } from "../ai/provenance.ts";
 /** The six ability scores, spelled out — matches how Open5e ships its `ability_score` benefit text. */
 export const ABILITY_SCORE_KEYS = [
   "strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma",
@@ -12,63 +14,61 @@ export type AbilityScoreKey = (typeof ABILITY_SCORE_KEYS)[number];
  * Initiate, etc.) — kept separate from `name` so `name` alone matches a feat's
  * `conceptual_key` for lookup against imported `class_features` rows.
  */
-export interface BackgroundOriginFeat {
+export type BackgroundOriginFeat = {
   name: string;
   variant: string | null;
-}
+};
 
 /**
  * Player character backgrounds (Acolyte, Outlander, Urchin …). Modelled on
  * the Open5e `/v1/backgrounds/` schema plus Grimoire-specific fields
  * (tags, custom image, Tiptap JSON description).
+ *
+ * What the columns mean beyond their type:
+ * - `description` is Tiptap JSON or plain prose: what the background is narratively.
+ * - `equipment` is a free-text starting-equipment list; Open5e ships it as prose.
+ * - `feat_grant_name` (2024 PHB: every background grants a feat at 1st level) is a free-text name, so any ruleset
+ *   or homebrew feat can be referenced; `feat_grant_description` is an optional summary of what the feat does, for
+ *   in-app display.
+ * - `suggested_characteristics` is a block of personality trait / ideal / bond / flaw suggestions.
+ * - `source_document_key` is the book a library row (or a copy of one) belongs to: the key to label it by.
  */
-export interface Background extends VersionedContentMetadata {
-  id: string;
-  user_id: string;
-  name: string;
-  /** Tiptap JSON or plain prose — what the background is narratively. */
-  description: string | null;
-  skill_proficiencies: string[];
-  tool_proficiencies: string[];
-  languages: string[];
-  /** Free-text starting-equipment list — Open5e ships this as prose. */
-  equipment: string | null;
-  feature_name: string | null;
-  feature_description: string | null;
-  /**
-   * 2024 PHB: every background grants a feat at 1st level.
-   * Stored as a free-text name so any ruleset / homebrew feat can be referenced.
-   */
-  feat_grant_name: string | null;
-  /** Optional description / summary of what the feat does, for in-app display. */
-  feat_grant_description: string | null;
-  /**
-   * 2024 PHB: the three abilities a player chooses among for the background's
-   * ability score increase (+2/+1 split or +1 to all three). Order follows the
-   * source text; null for 2014 backgrounds and homebrew that grant no ASI.
-   */
-  asi_ability_trio: AbilityScoreKey[] | null;
-  /**
-   * 2024 PHB: structured form of `feat_grant_name`, parsed for lookup against
-   * imported `class_features` rows. Null when the background grants no feat.
-   */
-  origin_feat: BackgroundOriginFeat | null;
-  /** Block of personality traits / ideals / bonds / flaws suggestions. */
-  suggested_characteristics: string | null;
-  tags: string[];
-  source: string | null;
-  source_title?: string | null;
-  /** The book a library row (or a copy of one) belongs to: the key to label it by. */
-  source_document_key?: string | null;
-  source_url?: string | null;
-  open5e_import?: boolean;
-  image_url: string | null;
-  focal_point: { x: number; y: number } | null;
-  ai_provenance?: AiProvenance | null;
-  created_at: string;
-  updated_at: string;
-}
+type BackgroundRow = Tables<"backgrounds">;
+
+/** Columns a hand-built `Background` may leave out; the database always returns them. */
+type BackgroundLoose =
+  | "source_title"
+  | "source_document_key"
+  | "source_url"
+  | "open5e_import"
+  | "ai_provenance"
+  | "ruleset"
+  | "conceptual_key"
+  | "source_record_key"
+  | "source_revision"
+  | "source_license"
+  | "provenance";
+
+export type Background = Omit<
+  BackgroundRow,
+  BackgroundLoose | "asi_ability_trio" | "origin_feat" | "focal_point"
+> &
+  Partial<Pick<BackgroundRow, "source_title" | "source_url" | "open5e_import">> &
+  VersionedContentMetadata & {
+    /**
+     * 2024 PHB: the three abilities a player chooses among for the background's
+     * ability score increase (+2/+1 split or +1 to all three). Order follows the
+     * source text; null for 2014 backgrounds and homebrew that grant no ASI.
+     */
+    asi_ability_trio: AbilityScoreKey[] | null;
+    /**
+     * 2024 PHB: structured form of `feat_grant_name`, parsed for lookup against
+     * imported `class_features` rows. Null when the background grants no feat.
+     */
+    origin_feat: BackgroundOriginFeat | null;
+    focal_point: { x: number; y: number } | null;
+    ai_provenance?: AiProvenance | null;
+  };
 
 export type BackgroundInsert = Omit<Background, "id" | "user_id" | "created_at" | "updated_at">;
 export type BackgroundUpdate = Partial<BackgroundInsert>;
-import type { VersionedContentMetadata } from "@/types/content.types";

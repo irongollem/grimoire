@@ -6,6 +6,7 @@ import type {
   DowntimeSeedNote,
   DowntimeSeedNpc,
 } from "@/types/downtime.types";
+import { nobodyAudience } from "@/lib/reveal";
 import { markdownToTiptapJson } from "@/lib/tiptap/markdownToTiptap";
 
 /**
@@ -47,7 +48,7 @@ export function npcInsertFromSeed(npc: DowntimeSeedNpc): Omit<NpcInsert, "campai
     disguise_name: null,
     disguise_portrait_url: null,
     is_revealed: true,
-    tags: [...npc.tags],
+    tags: npc.tags ? [...npc.tags] : [],
     stat_block: null,
     scriptorium_doc_id: null,
     audience: "nobody",
@@ -102,7 +103,7 @@ export function noteInsertFromSeed(note: DowntimeSeedNote): Omit<NoteInsert, "ca
     tags: [...note.tags],
     session_id: null,
     is_pinned: false,
-    player_visible_to: [],
+    ...nobodyAudience(),
     session_start_year: null,
     session_start_month: null,
     session_start_day: null,

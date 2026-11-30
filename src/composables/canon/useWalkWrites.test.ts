@@ -107,7 +107,9 @@ describe("writeWalk", () => {
     const back = entry({ id: "ba", part: "backstory", party_member_id: "a" });
     await writeWalk(ctx({ entries: [back] }), stop("backstories", { memberId: "a", memberName: "Ada" }), "Left the salt works");
     const [row] = fake.rows("canon_lore_passages");
-    expect(row).toMatchObject({ entry_id: "ba", title: "Notes", user_id: "dm-1", campaign_id: "c1", player_visible_to: [] });
+    expect(row).toMatchObject({ entry_id: "ba", title: "Notes", user_id: "dm-1", campaign_id: "c1" });
+    // Written with no audience at all, so the table's default (nobody) holds: the player reads none of it until it is told.
+    expect(row).not.toHaveProperty("audience");
     expect(row?.told_at ?? null).toBeNull();
     expect(String(row?.body)).toContain("Left the salt works");
     expect(openBackstory).not.toHaveBeenCalled();

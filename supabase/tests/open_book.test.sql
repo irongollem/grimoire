@@ -64,16 +64,21 @@ insert into public.locations (id, user_id, campaign_id, parent_id, name, audienc
 
 -- Lore (#1226: the canon's, no longer notes) whose mention has no attrs (an import's shape): it must not stop the book
 -- from being built.
-insert into public.canon_entries (id, user_id, campaign_id, title, part, body, player_visible_to) values
+insert into public.canon_entries (id, user_id, campaign_id, title, part, body, audience) values
   ('10850000-0000-4000-8000-000000000071', '10850000-0000-4000-8000-000000000001', '10850000-0000-4000-8000-000000000010', 'Odd shape', 'lore',
    '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"entityMention"},{"type":"entityMention","attrs":{"id":7}}]}]}',
-   array['10850000-0000-4000-8000-000000000020', '10850000-0000-4000-8000-000000000021']::uuid[]);
+   'party');
 
 -- Lore that mentions the disguised man by id, as the editor stores a mention.
-insert into public.canon_entries (id, user_id, campaign_id, title, part, body, player_visible_to) values
+insert into public.canon_entries (id, user_id, campaign_id, title, part, body, audience) values
   ('10850000-0000-4000-8000-000000000070', '10850000-0000-4000-8000-000000000001', '10850000-0000-4000-8000-000000000010', 'The pilgrim', 'lore',
    '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"entityMention","attrs":{"id":"10850000-0000-4000-8000-000000000032","entityType":"npc"}},{"type":"text","text":" walked in at dusk."}]}]}',
-   array['10850000-0000-4000-8000-000000000020', '10850000-0000-4000-8000-000000000021']::uuid[]);
+   'party');
+
+-- Lore told to both characters by name is not the party itself: the book takes the party, as for every other table.
+insert into public.canon_entries (id, user_id, campaign_id, title, part, audience, audience_members) values
+  ('10850000-0000-4000-8000-000000000074', '10850000-0000-4000-8000-000000000001', '10850000-0000-4000-8000-000000000010', 'OB-LORE-NAMED', 'lore',
+   'members', array['10850000-0000-4000-8000-000000000020', '10850000-0000-4000-8000-000000000021']::uuid[]);
 
 -- A truth known to all goes in the book; a secret truth never does.
 insert into public.canon_entries (id, user_id, campaign_id, title, part, knowledge) values
@@ -192,7 +197,7 @@ select is(
   array['The tide takes the bold.'],
   'the book prints the truths known to all, and no secret truth');
 select ok(
-  public.preview_open_book('10850000-0000-4000-8000-000000000010')::text !~ '(OB-SECRET-BACKSTORY|OB-True-Name|OB-SECRET-BLOCK|OB-DM-LOCATION-NOTE|OB-DEITY-SECRET|OB-HIDDEN-EVENT|OB-Only-Ada-Knows|OB-Taken-Out|OB-Taken-Place|OB-TIE-DM-NOTE|OB-TIE-ADA-ONLY|OB-TIE-UNSEEN-END|OB-CANON-SECRET)',
+  public.preview_open_book('10850000-0000-4000-8000-000000000010')::text !~ '(OB-SECRET-BACKSTORY|OB-True-Name|OB-SECRET-BLOCK|OB-DM-LOCATION-NOTE|OB-DEITY-SECRET|OB-HIDDEN-EVENT|OB-Only-Ada-Knows|OB-Taken-Out|OB-Taken-Place|OB-TIE-DM-NOTE|OB-TIE-ADA-ONLY|OB-TIE-UNSEEN-END|OB-CANON-SECRET|OB-LORE-NAMED)',
   'nothing the table cannot read appears anywhere in the snapshot');
 select results_eq(
   $$ select t->>'type' || ':' || (t->>'told') from jsonb_array_elements(public.preview_open_book('10850000-0000-4000-8000-000000000010')->'ties') t

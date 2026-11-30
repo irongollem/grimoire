@@ -77,7 +77,7 @@ const NPC_COLUMNS =
   "id, name, race, occupation, appearance, personality, backstory, audience, audience_members, player_visible_fields, disguise_name, disguise_portrait_url, is_revealed, location_id";
 const FACTION_COLUMNS = "id, name, faction_type, alignment, description, audience, audience_members";
 const LOCATION_COLUMNS = "id, name, location_type, description, is_description_shared, audience, audience_members, parent_id";
-const NOTE_COLUMNS = "id, title, content, session_id, session_real_date, player_visible_to, session:campaign_sessions(number)";
+const NOTE_COLUMNS = "id, title, content, session_id, session_real_date, audience, audience_members, session:campaign_sessions(number)";
 
 class DraftError extends Error {
   constructor(public status: number, message: string) {

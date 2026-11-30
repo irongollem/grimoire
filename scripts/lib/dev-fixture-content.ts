@@ -25,7 +25,7 @@
  * for looking at anything. Each set leaves a slot or two spare so the fixture
  * can still create one by hand. Items are not quota'd.
  *
- * **Every set spreads the audience (`player_visible_to` on notes, the audience value on the world tables) across all three reveal states.** With
+ * **Every set spreads the audience value across all three reveal states.** With
  * every row in one state you cannot see whether the states are distinguishable
  * from each other — and that was the actual defect behind the reveal-control
  * fix, where the "shared" chip rendered as an unreadable smear on a light theme
@@ -50,8 +50,7 @@ export function ensureFixtureContent(dbUrl: string, ownerId: string): FixtureCon
   )
     .split("\n")
     .filter(Boolean);
-  // Notes still hold a `player_visible_to` list; the world tables hold the audience value (#1292 PR 6b).
-  const [hidden, some, all] = revealSpread(partyIds);
+  // Every table that is shared holds the audience value (#1292).
   const [hiddenAudience, someAudience, allAudience] = audienceSpread(partyIds);
 
   const seed = (table: string, statement: string) =>
@@ -80,26 +79,26 @@ export function ensureFixtureContent(dbUrl: string, ownerId: string): FixtureCon
     notes: seed(
       "notes",
       `insert into public.notes
-         (user_id, campaign_id, title, content, tags, session_id, player_visible_to)
+         (user_id, campaign_id, title, content, tags, session_id, audience, audience_members)
        values
          (${owner}, ${campaign}, 'A Crack in the Candy-Glass',
           ${prose("The party reached the market wanting warmth and answers, and got a cracked pane and a missing spoon instead.")},
-          '{mystery,market}', ${sessionOf(3)}, ${all}),
+          '{mystery,market}', ${sessionOf(3)}, ${allAudience}),
          (${owner}, ${campaign}, 'The Sticky Pursuit of Crumbkin',
           ${prose("Footprints in spilled treacle led out past the last lamp. Whatever made them was not walking on two legs the whole way.")},
-          '{chase}', ${sessionOf(4)}, ${some}),
+          '{chase}', ${sessionOf(4)}, ${someAudience}),
          (${owner}, ${campaign}, 'What the Syrup-Warden Would Not Say',
           ${prose("She answered every question put to her, and not one that mattered.")},
-          '{politics}', ${sessionOf(5)}, ${hidden}),
+          '{politics}', ${sessionOf(5)}, ${hiddenAudience}),
          (${owner}, ${campaign}, 'The Marmalade Tide and Who Profits By It',
           ${prose("Someone is selling jar lids at four times last season's price, and it is not a Guild warden.")},
-          '{economy,marmalade}', null, ${some}),
+          '{economy,marmalade}', null, ${someAudience}),
          (${owner}, ${campaign}, 'Burnt Sugar, and What It Does to People',
           ${prose("Dark glaze that takes a spell and gives it back bitter. The drifters will not carry it uncooled.")},
-          '{glaze}', null, ${all}),
+          '{glaze}', null, ${allAudience}),
          (${owner}, ${campaign}, 'The Sugar Moth: DM only',
           ${prose("The Sugar Moth is not the villain of this campaign. The people deciding who gets the last jar are.")},
-          '{spoilers}', null, ${hidden});`,
+          '{spoilers}', null, ${hiddenAudience});`,
     ),
 
     factions: seed(
@@ -354,25 +353,11 @@ function seedIfEmpty(
 }
 
 /**
- * The three `player_visible_to` literals a note set cycles through: nobody, one
- * player, the whole party.
+ * The three states a fixture row cycles through, as the SQL for the `audience, audience_members` pair: nobody, one
+ * named player, the party itself (stored as `party`, never as a list of today's party).
  *
- * Degrades to all-hidden when the campaign has no party, which cannot happen
- * after `ensureFixtureParty` but keeps this honest if called on its own.
- */
-function revealSpread(partyIds: readonly string[]): [string, string, string] {
-  const none = "'{}'::uuid[]";
-  if (!partyIds.length) return [none, none, none];
-  return [
-    none,
-    `array[${quote(partyIds[0])}]::uuid[]`,
-    `array[${partyIds.map(quote).join(",")}]::uuid[]`,
-  ];
-}
-
-/**
- * The same three states as the audience value the world tables hold, as the SQL for the `audience, audience_members`
- * pair: nobody, one named player, the party itself (stored as `party`, never as a list of today's party).
+ * Degrades to all-hidden when the campaign has no party, which cannot happen after `ensureFixtureParty` but keeps
+ * this honest if called on its own.
  */
 function audienceSpread(partyIds: readonly string[]): [string, string, string] {
   const nobody = "'nobody', '{}'::uuid[]";

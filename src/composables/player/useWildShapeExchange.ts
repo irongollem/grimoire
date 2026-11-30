@@ -35,7 +35,7 @@ export function useWildShapeExchange() {
         p_slot_level: slotLevel,
         p_slot_pool: slotPool,
         p_slot_template: slotTemplate,
-        p_healing: healing,
+        p_healing: healing ?? undefined,
       });
       if (error) throw error;
       return data;

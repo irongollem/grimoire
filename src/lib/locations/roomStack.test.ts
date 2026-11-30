@@ -171,7 +171,7 @@ function loot(over: Partial<LootPlacement> = {}): LootPlacement {
     delivery_state: "held",
     quantity_remaining: 1,
     claimed_by_names: [],
-    handed_out_this_session: false,
+    handed_out_this_session: false, created_by: null, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
     ...over,
   };
 }

@@ -120,9 +120,9 @@ select is(
     where location_id = '94400000-0000-4000-8000-000000000041' and npc_id is null and document_id is null),
   1, 'and the row names the place and nothing else');
 
-insert into public.scriptorium_documents (id, user_id, campaign_id, title, player_visible_to) values
+insert into public.scriptorium_documents (id, user_id, campaign_id, title, audience, audience_members) values
   ('94400000-0000-4000-8000-000000000050', '94400000-0000-4000-8000-000000000001', '94400000-0000-4000-8000-000000000010',
-   'A letter', array['94400000-0000-4000-8000-000000000030', '94400000-0000-4000-8000-000000000032']::uuid[]);
+   'A letter', 'members', array['94400000-0000-4000-8000-000000000030', '94400000-0000-4000-8000-000000000032']::uuid[]);
 
 select is(
   (select array_agg(party_member_id) from public.reveals where document_id = '94400000-0000-4000-8000-000000000050'),
@@ -140,8 +140,8 @@ update public.reveals set revealed_at = '2020-02-02T00:00:00Z'
 update public.locations set audience = 'nobody', audience_members = '{}'::uuid[] where id = '94400000-0000-4000-8000-000000000041';
 update public.locations set audience = 'members', audience_members = array['94400000-0000-4000-8000-000000000030']::uuid[]
  where id = '94400000-0000-4000-8000-000000000041';
-update public.scriptorium_documents set player_visible_to = '{}'::uuid[] where id = '94400000-0000-4000-8000-000000000050';
-update public.scriptorium_documents set player_visible_to = array['94400000-0000-4000-8000-000000000030']::uuid[]
+update public.scriptorium_documents set audience = 'nobody', audience_members = '{}'::uuid[] where id = '94400000-0000-4000-8000-000000000050';
+update public.scriptorium_documents set audience = 'members', audience_members = array['94400000-0000-4000-8000-000000000030']::uuid[]
  where id = '94400000-0000-4000-8000-000000000050';
 
 select is(
@@ -188,9 +188,9 @@ insert into public.npcs (id, user_id, campaign_id, name, audience, audience_memb
 insert into public.locations (id, user_id, campaign_id, name, audience, audience_members) values
   ('94400000-0000-4000-8000-000000000042', '94400000-0000-4000-8000-000000000001', '94400000-0000-4000-8000-000000000010',
    'The Quay', 'members', array['94400000-0000-4000-8000-000000000033', '94400000-0000-4000-8000-000000000034']::uuid[]);
-insert into public.scriptorium_documents (id, user_id, campaign_id, title, player_visible_to) values
+insert into public.scriptorium_documents (id, user_id, campaign_id, title, audience, audience_members) values
   ('94400000-0000-4000-8000-000000000051', '94400000-0000-4000-8000-000000000001', '94400000-0000-4000-8000-000000000010',
-   'A map', array['94400000-0000-4000-8000-000000000033', '94400000-0000-4000-8000-000000000034']::uuid[]);
+   'A map', 'members', array['94400000-0000-4000-8000-000000000033', '94400000-0000-4000-8000-000000000034']::uuid[]);
 
 delete from public.party_members where id = '94400000-0000-4000-8000-000000000034';
 select is(

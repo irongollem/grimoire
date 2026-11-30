@@ -5,6 +5,7 @@ import type { Ref } from "vue";
 import { computed } from "vue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
+import { fromDynamicTable } from "@/lib/supabaseDynamic";
 import { queueEmbeddingsInBackground } from "@/lib/queueEmbeddings";
 import type { Campaign } from "@/types/campaign.types";
 import { defaultCurrencyFor, isGameSystemKey, type GameSystemKey } from "@/systems/registry";
@@ -16,7 +17,7 @@ import { legacyTiesToLinks, linkEnd, remapLinkEnds } from "@/lib/campaign/worldL
 import { membersLosingTheirClass, withoutDroppedLevel } from "@/lib/campaign/legacyClassMirror";
 import { upgradeEncounterCoins, upgradePartyMemberCoins } from "@/lib/campaign/legacyCoins";
 import { upgradeLegacyGameSystem } from "@/lib/campaign/legacyGameSystem";
-import { clearedAudience } from "@/lib/campaign/audienceUpgrade";
+import { clearedAudience, clearedDocumentAudience } from "@/lib/campaign/audienceUpgrade";
 import type { LinkKind } from "@edge-shared/worldLinkCatalogue.ts";
 import {
   sortByHierarchy,
@@ -136,7 +137,7 @@ export interface BundlePreview {
 
 async function qByIds(table: string, field: string, ids: string[]): Promise<Row[]> {
   if (ids.length === 0) return [];
-  const { data, error } = await (supabase.from(table as never) as ReturnType<typeof supabase.from>)
+  const { data, error } = await fromDynamicTable(table)
     .select("*")
     .in(field, ids);
   if (error) throw error;
@@ -165,12 +166,10 @@ export function useEntityPickerItems(
 
       if (def.scope === "campaign") {
         if (!campaignIdRef.value) return [];
-        const { data, error } = await (
-          supabase.from(def.key as never) as ReturnType<typeof supabase.from>
-        )
+        const { data, error } = await fromDynamicTable(def.key)
           .select(`id, ${nameField}`)
           .eq("campaign_id", campaignIdRef.value)
-          .order(nameField as never);
+          .order(nameField);
         if (error) throw error;
         return (data ?? []).map((row) => ({
           id: (row as Row).id as string,
@@ -178,11 +177,9 @@ export function useEntityPickerItems(
         }));
       } else {
         // Library scope — RLS handles user filter
-        const { data, error } = await (
-          supabase.from(def.key as never) as ReturnType<typeof supabase.from>
-        )
+        const { data, error } = await fromDynamicTable(def.key)
           .select(`id, ${nameField}`)
-          .order(nameField as never);
+          .order(nameField);
         if (error) throw error;
         return (data ?? []).map((row) => ({
           id: (row as Row).id as string,
@@ -205,13 +202,12 @@ const LIBRARY_STRIP = ["user_id", "campaign_id", "created_at", "updated_at"];
 function stripCampaignRow(row: Row): Row {
   const copy = { ...row };
   for (const f of CAMPAIGN_STRIP) delete copy[f];
-  // A row of the tables that hold the audience value (#1292 PR 6b) leaves as `nobody`; the seven that still hold a
-  // list leave with it emptied. The exporter's party does not exist in the importer's account.
+  // A row that holds an audience (#1292) leaves as `nobody`: the exporter's party does not exist in the importer's
+  // account.
   if ("audience" in copy) {
     copy.audience = "nobody";
     copy.audience_members = [];
   }
-  if (Array.isArray(copy.player_visible_to)) copy.player_visible_to = [];
   return copy;
 }
 
@@ -280,15 +276,6 @@ function stripLibraryRow(row: Row): Row {
   const copy = { ...row };
   for (const f of LIBRARY_STRIP) delete copy[f];
   return copy;
-}
-
-/**
- * A document's `player_visible_to` names the exporter's party members, who do
- * not exist in the importer's account. Bundle rows also lose `campaign_id`, and
- * the database refuses a campaign-less document with an audience.
- */
-function clearDocumentAudience(row: Row): Row {
-  return { ...row, player_visible_to: [] };
 }
 
 /** Party members additionally drop owner_user_id — imported characters land
@@ -466,7 +453,8 @@ export async function buildBundle(opts: BuildBundleOptions): Promise<GrimoireBun
     selection.has("scriptorium_documents") && (async () => {
       const ids = selection.get("scriptorium_documents")!;
       const docs = await fetchByIds("scriptorium_documents", ids);
-      bundle.scriptorium_documents = docs.map(stripLibraryRow).map(clearDocumentAudience);
+      // Bundle rows lose `campaign_id`, and the exporter's party does not exist here: the audience leaves as nobody.
+      bundle.scriptorium_documents = docs.map(stripLibraryRow).map(clearedDocumentAudience);
       entityCounts.scriptorium_documents = docs.length;
       bundle.scriptorium_chapters = (await qByIds("scriptorium_chapters", "document_id", ids))
         .map((chapter) => {
@@ -805,10 +793,10 @@ export function remapScriptoriumBooksForImport(
   });
   return {
     documents: documents.map((doc) => ({
-      ...doc,
+      // Cleared again here for bundles exported before the export did it; an older file's text `audience` becomes
+      // `drawn_for` (clearedDocumentAudience).
+      ...clearedDocumentAudience(doc),
       user_id: userId,
-      // Cleared again here for bundles exported before the export did it.
-      player_visible_to: [],
     })),
     chapters,
   };
@@ -818,8 +806,8 @@ async function batchInsert(table: string, rows: Row[]): Promise<void> {
   if (rows.length === 0) return;
   const BATCH = 100;
   for (let i = 0; i < rows.length; i += BATCH) {
-    const { error } = await (supabase.from(table as never) as ReturnType<typeof supabase.from>)
-      .insert(rows.slice(i, i + BATCH) as never);
+    const { error } = await fromDynamicTable(table)
+      .insert(rows.slice(i, i + BATCH));
     if (error) throw new Error(`Insert into ${table} failed: ${error.message}`);
   }
 }
@@ -899,14 +887,12 @@ export async function executeImport(opts: ImportBundleOptions): Promise<ImportRe
   // Match-by-name: if the importer already has a species with the same name,
   // reuse that id (avoids duplicate species on repeat imports of the same bundle).
   if (bundle.species?.length && (includeTypes.has("species") || includeTypes.has("party_members"))) {
-    const { data: existingSpeciesData } = await (
-      supabase.from("species") as ReturnType<typeof supabase.from>
-    )
+    const { data: existingSpeciesData, error: speciesError } = await supabase
+      .from("species")
       .select("id, name")
       .eq("user_id", userId);
-    const existingByName = new Map(
-      ((existingSpeciesData ?? []) as Row[]).map((s) => [s.name as string, s.id as string]),
-    );
+    if (speciesError) throw new Error(`Reading existing species failed: ${speciesError.message}`);
+    const existingByName = new Map((existingSpeciesData ?? []).map((s) => [s.name, s.id]));
     const speciesToInsert: Row[] = [];
     for (const sp of bundle.species) {
       const existingId = existingByName.get(sp.name as string);
@@ -1064,12 +1050,11 @@ export async function executeImport(opts: ImportBundleOptions): Promise<ImportRe
 
   if (includeTypes.has("notes") && bundle.notes?.length) {
     await batchInsert("notes", bundle.notes.map((n) => ({
-      ...n,
+      ...clearedAudience(n),
       id: idMap.get(n.id as string) ?? crypto.randomUUID(),
       campaign_id: campaignId,
       user_id: userId,
       linked_calendar_event_id: rCamp(n.linked_calendar_event_id, idMap),
-      player_visible_to: [],
     })));
   }
 

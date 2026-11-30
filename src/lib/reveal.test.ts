@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { ref } from "vue";
-import { arrayRevealAdapter, audienceRevealAdapter, audienceFromBackupRow, audienceFromMembers, audienceFromVisibleTo, audienceIncludes, audienceLabel, audienceMemberIds, revealLabel, revealState } from "./reveal";
+import type { AudienceValue } from "@/types/audience.types";
+import { audienceRevealAdapter, audienceFromBackupRow, audienceFromMembers, audienceFromVisibleTo, audienceIncludes, audienceLabel, audienceMemberIds, audienceWidened, revealLabel, revealState } from "./reveal";
 
 const PARTY = ["a", "b", "c"];
 
@@ -38,78 +39,96 @@ describe("revealLabel", () => {
   });
 });
 
-describe("arrayRevealAdapter", () => {
-  it("adds and removes a member", () => {
-    const visibleTo = ref<string[]>([]);
-    const adapter = arrayRevealAdapter(visibleTo, () => PARTY);
+const none = (): AudienceValue => ({ audience: "nobody", audience_members: [] });
+
+describe("audienceRevealAdapter", () => {
+  // Bug caught: a toggle that rewrites the whole list, or leaves `party` as a list of ids that goes stale.
+  it("adds and removes a member, and a member list that names everyone is the party", () => {
+    const value = ref<AudienceValue>(none());
+    const adapter = audienceRevealAdapter(value, () => PARTY);
 
     adapter.toggleMember("b");
-    expect(visibleTo.value).toEqual(["b"]);
+    expect(value.value).toEqual({ audience: "members", audience_members: ["b"] });
     expect(adapter.isMemberVisible("b")).toBe(true);
 
+    adapter.toggleMember("a");
+    adapter.toggleMember("c");
+    expect(value.value).toEqual({ audience: "party", audience_members: [] });
+
     adapter.toggleMember("b");
-    expect(visibleTo.value).toEqual([]);
+    expect(value.value).toEqual({ audience: "members", audience_members: ["a", "c"] });
+    adapter.toggleMember("a");
+    adapter.toggleMember("c");
+    expect(value.value).toEqual(none());
     expect(adapter.isMemberVisible("b")).toBe(false);
   });
 
-  it("reveals to the whole party and hides from everyone", () => {
-    const visibleTo = ref<string[]>(["a"]);
-    const adapter = arrayRevealAdapter(visibleTo, () => PARTY);
+  it("reveals to the whole party as the party itself and hides from everyone", () => {
+    const value = ref<AudienceValue>({ audience: "members", audience_members: ["a"] });
+    const adapter = audienceRevealAdapter(value, () => PARTY);
 
     adapter.setWholeParty();
-    expect(visibleTo.value).toEqual(PARTY);
+    expect(value.value).toEqual({ audience: "party", audience_members: [] });
 
     adapter.unshare();
-    expect(visibleTo.value).toEqual([]);
+    expect(value.value).toEqual(none());
   });
 
+  // Bug caught: capturing the roster at construction, so a party that loads later reads as empty and ticking the last
+  // character stores a members list instead of the party.
   it("reads the party at click time, not at construction", () => {
-    // The party query resolves after the control mounts; capturing the list up
-    // front would reveal to whoever had loaded so far.
     let party: string[] = [];
-    const visibleTo = ref<string[]>([]);
-    const adapter = arrayRevealAdapter(visibleTo, () => party);
+    const value = ref<AudienceValue>({ audience: "members", audience_members: ["a", "b"] });
+    const adapter = audienceRevealAdapter(value, () => party);
 
     party = PARTY;
-    adapter.setWholeParty();
-    expect(visibleTo.value).toEqual(PARTY);
+    adapter.toggleMember("c");
+    expect(value.value).toEqual({ audience: "party", audience_members: [] });
   });
 
+  // Bug caught: persisting in a watcher on the ref. The save refetched, the refetch pushed a fresh object back in, and
+  // the changed identity read as another edit: an endless write loop with an embedding call behind each one. Saving
+  // is a callback, and it must fire per action, not per assignment.
   it("reports each change exactly once, so a saver cannot loop", () => {
-    // Persisting used to live in a watcher on the ref. The save refetched, the
-    // refetch pushed a fresh array back in, and the changed identity read as
-    // another edit — an endless write loop with an embedding call behind each
-    // one. Saving is a callback now, and it must fire per action, not per
-    // assignment.
-    const seen: string[][] = [];
-    const visibleTo = ref<string[]>([]);
-    const adapter = arrayRevealAdapter(visibleTo, () => PARTY, (next) => seen.push(next));
+    const seen: AudienceValue[] = [];
+    const value = ref<AudienceValue>(none());
+    const adapter = audienceRevealAdapter(value, () => PARTY, (next) => seen.push(next));
 
     adapter.toggleMember("a");
     adapter.setWholeParty();
     adapter.unshare();
-    expect(seen).toEqual([["a"], PARTY, []]);
+    expect(seen).toEqual([{ audience: "members", audience_members: ["a"] }, { audience: "party", audience_members: [] }, none()]);
 
-    // An outside write (a refetch syncing the row back in) is not an edit.
-    visibleTo.value = ["b"];
+    value.value = { audience: "members", audience_members: ["b"] };
     expect(seen).toHaveLength(3);
   });
 
   it("works without a saver, for editors that own their own Save", () => {
-    const visibleTo = ref<string[]>([]);
-    const adapter = arrayRevealAdapter(visibleTo, () => PARTY);
-    adapter.toggleMember("a");
-    expect(visibleTo.value).toEqual(["a"]);
+    const value = ref<AudienceValue>(none());
+    audienceRevealAdapter(value, () => PARTY).toggleMember("a");
+    expect(value.value).toEqual({ audience: "members", audience_members: ["a"] });
   });
+});
 
-  it("replaces the array rather than mutating it, so watchers fire", () => {
-    const original: string[] = [];
-    const visibleTo = ref<string[]>(original);
-    const adapter = arrayRevealAdapter(visibleTo, () => PARTY);
-
-    adapter.toggleMember("a");
-    expect(visibleTo.value).not.toBe(original);
-    expect(original).toEqual([]);
+describe("audienceWidened", () => {
+  // Bug caught: "Reveal to more" naming someone already told, which rewrote the row and relit nothing.
+  it("is null when nobody new is named", () => {
+    expect(audienceWidened({ audience: "members", audience_members: ["a"] }, ["a"], PARTY)).toBeNull();
+    expect(audienceWidened({ audience: "members", audience_members: ["a"] }, [], PARTY)).toBeNull();
+  });
+  // Bug caught: widening the party into a members list, which takes a later joiner back out of it.
+  it("never narrows the party", () => {
+    expect(audienceWidened({ audience: "party", audience_members: [] }, ["a"], PARTY)).toBeNull();
+    // Bug caught: with the roster not loaded yet, the party "has no one in it" and widening it wrote a list of one.
+    expect(audienceWidened({ audience: "party", audience_members: [] }, ["a"], [])).toBeNull();
+  });
+  it("adds to those already told, and to no one", () => {
+    expect(audienceWidened({ audience: "members", audience_members: ["a"] }, ["b"], PARTY)).toEqual({ audience: "members", audience_members: ["a", "b"] });
+    expect(audienceWidened(none(), ["b"], PARTY)).toEqual({ audience: "members", audience_members: ["b"] });
+  });
+  // Bug caught: naming the last character storing a list that happens to be everyone, so a later joiner never reads it.
+  it("is the party once everyone is named", () => {
+    expect(audienceWidened({ audience: "members", audience_members: ["a", "b"] }, ["c"], PARTY)).toEqual({ audience: "party", audience_members: [] });
   });
 });
 

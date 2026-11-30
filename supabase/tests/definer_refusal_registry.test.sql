@@ -93,6 +93,9 @@ insert into definer_registry (name, kind, reason) values
   ('get_player_encounter_state', 'refuses', null),
   ('get_player_npc_memories', 'refuses', null),
   ('get_my_unread', 'refuses', null),
+  -- #1292 6e: the newcomer prompt; proof in newcomer_gaps.test.sql.
+  ('get_newcomer_gaps', 'refuses', null),
+  ('share_with_newcomer', 'refuses', null),
   ('get_player_notice_boards', 'refuses', null),
   -- #1292 PR 2d: audience reads for a character; proof in player_audience_reads.test.sql.
   ('get_player_deities', 'refuses', null),

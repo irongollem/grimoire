@@ -131,9 +131,8 @@ export function useUserBrushes(assets: PaintAssetStore, files: BrushFileDeps = b
         source: p.item.source,
         set_name: p.item.setName,
       }));
-      const { data, error } = await supabase.from("paint_brushes").insert(newRows).select();
+      const { data: inserted, error } = await supabase.from("paint_brushes").insert(newRows).select().overrideTypes<PaintBrushRow[], { merge: false }>();
       if (error) throw error;
-      const inserted = data as PaintBrushRow[];
       const out: BrushPreset[] = [];
       for (const row of inserted) {
         const preset = presetFromRow(row);
@@ -167,9 +166,10 @@ export function useUserBrushes(assets: PaintAssetStore, files: BrushFileDeps = b
         .update({ preset: stored.preset })
         .eq("id", id)
         .eq("user_id", owner)
-        .select();
+        .select()
+        .overrideTypes<PaintBrushRow[], { merge: false }>();
       if (error) throw error;
-      const [row] = data as PaintBrushRow[];
+      const [row] = data;
       if (row) patchRows((old) => old.map((r) => (r.id === id ? row : r)));
     },
   });

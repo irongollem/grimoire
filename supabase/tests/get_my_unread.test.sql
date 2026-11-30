@@ -36,11 +36,11 @@ insert into public.npcs (id, user_id, campaign_id, name, audience, audience_memb
 insert into public.locations (id, user_id, campaign_id, name, audience, audience_members) values
   ('12920000-0000-4000-8000-000000000040', '12920000-0000-4000-8000-000000000001', '12920000-0000-4000-8000-000000000010', 'The Ferry Steps',
    'members', array['12920000-0000-4000-8000-000000000020']::uuid[]);
-insert into public.scriptorium_documents (id, user_id, campaign_id, title, player_visible_to) values
+insert into public.scriptorium_documents (id, user_id, campaign_id, title, audience, audience_members) values
   ('12920000-0000-4000-8000-000000000050', '12920000-0000-4000-8000-000000000001', '12920000-0000-4000-8000-000000000010', 'A letter',
-   array['12920000-0000-4000-8000-000000000020']::uuid[]),
+   'members', array['12920000-0000-4000-8000-000000000020']::uuid[]),
   ('12920000-0000-4000-8000-000000000051', '12920000-0000-4000-8000-000000000001', '12920000-0000-4000-8000-000000000010', 'An old map',
-   array['12920000-0000-4000-8000-000000000020']::uuid[]);
+   'members', array['12920000-0000-4000-8000-000000000020']::uuid[]);
 -- The sharing triggers logged reveals at now(); move them into the past, and mark the old map inherited.
 update public.reveals set revealed_at = '2026-11-01T10:00:00Z' where campaign_id = '12920000-0000-4000-8000-000000000010';
 update public.reveals set approximate = true where document_id = '12920000-0000-4000-8000-000000000051';

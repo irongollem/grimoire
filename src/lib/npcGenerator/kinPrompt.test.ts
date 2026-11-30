@@ -8,7 +8,7 @@ function spouse(a: string, b: string): KinLink {
   return {
     id: `l-${a}-${b}`, user_id: "u", campaign_id: "c", from_npc_id: a, from_party_member_id: null,
     to_npc_id: b, to_party_member_id: null, kind: "spouse", parent_role: null, adoptive: false,
-    note: "", needs_sorting: false, created_at: "", updated_at: "",
+    note: "", needs_sorting: false, created_at: "", updated_at: "", ai_provenance: null,
   };
 }
 

@@ -38,7 +38,7 @@ export function usePlayerConnections(kind: MaybeRefOrGetter<LinkKind | null>, id
         p_campaign_id: cid,
         p_kind: k,
         p_id: i,
-        p_play_as_member_id: previewId,
+        p_play_as_member_id: previewId ?? undefined,
       });
       if (error) throw error;
       return data as Connection[];

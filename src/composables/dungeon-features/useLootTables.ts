@@ -12,15 +12,17 @@ async function fetchLootTables(campaignId: string | null, ownerId: string | null
   const user = getCurrentUser();
   if (!user) throw new Error("loot tables read without a signed-in user");
   q = q.or(campaignScopeFilter(campaignId, user.id, ownerId));
-  const { data, error } = await q;
+  const { data, error } = await q
+    .overrideTypes<LootTable[], { merge: false }>();
   if (error) throw error;
-  return (data ?? []) as LootTable[];
+  return data ?? [];
 }
 
 async function fetchLootTable(id: string): Promise<LootTable> {
-  const { data, error } = await supabase.from("loot_tables").select("*").eq("id", id).single();
+  const { data, error } = await supabase.from("loot_tables").select("*").eq("id", id).single()
+    .overrideTypes<LootTable, { merge: false }>();
   if (error) throw error;
-  return data as LootTable;
+  return data;
 }
 
 async function createLootTable(table: LootTableInsert): Promise<LootTable> {
@@ -29,9 +31,10 @@ async function createLootTable(table: LootTableInsert): Promise<LootTable> {
     .from("loot_tables")
     .insert({ ...table, user_id: user!.id })
     .select()
-    .single();
+    .single()
+    .overrideTypes<LootTable, { merge: false }>();
   if (error) throw error;
-  return data as LootTable;
+  return data;
 }
 
 async function updateLootTable(id: string, update: LootTableUpdate): Promise<LootTable> {
@@ -40,9 +43,10 @@ async function updateLootTable(id: string, update: LootTableUpdate): Promise<Loo
     .update(update)
     .eq("id", id)
     .select()
-    .single();
+    .single()
+    .overrideTypes<LootTable, { merge: false }>();
   if (error) throw error;
-  return data as LootTable;
+  return data;
 }
 
 async function deleteLootTable(id: string): Promise<void> {

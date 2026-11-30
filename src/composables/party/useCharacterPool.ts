@@ -36,9 +36,10 @@ async function fetchMyCharacters(userId: string): Promise<PartyMember[]> {
       `owner_user_id.eq.${userId},` +
       `and(owner_user_id.is.null,user_id.eq.${userId},campaign_id.is.null)`,
     )
-    .order("created_at", { ascending: true });
+    .order("created_at", { ascending: true })
+    .overrideTypes<PartyMember[], { merge: false }>();
   if (error) throw error;
-  return data as PartyMember[];
+  return data;
 }
 
 export function useCharacterPool() {

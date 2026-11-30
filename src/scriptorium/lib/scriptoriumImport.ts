@@ -1312,7 +1312,7 @@ function speciesEntryHtml(species: Species): string {
     lines: [
       ["Size", size],
       ["Speed", formatSpeciesSpeed(species.speed)],
-      ["Languages", species.languages.join(", ")],
+      ["Languages", (species.languages ?? []).join(", ")],
       ["Ability Score Increases", asi],
     ],
     body,

@@ -77,7 +77,8 @@ describe("npc memories", () => {
     const { result } = run(() => useMyNpcMemories("npc-1"));
     await flushPromises();
     // A player names no character (the server refuses a non-DM that does): the read is their seat.
-    expect(rpcArgs()).toEqual([{ p_npc_id: "npc-1", p_play_as_member_id: null }]);
+    expect(rpcArgs()).toEqual([{ p_npc_id: "npc-1" }]);
+    expect((rpcArgs()[0] as Record<string, unknown>).p_play_as_member_id).toBeUndefined();
     expect(fake.calls.some((c) => c.kind === "table")).toBe(false);
     expect(result().data.value).toEqual([{ id: "m1" }]);
   });
@@ -98,7 +99,7 @@ describe("npc memories", () => {
     expect(rpcArgs()).toEqual([{ p_npc_id: "npc-1", p_play_as_member_id: "pm-9" }]);
   });
 
-  it("inserts without campaign_id or user_id and touches the NPC", async () => {
+  it("inserts with the active campaign (the trigger overwrites it), no user_id, and touches the NPC", async () => {
     const { result } = run(() => useCreateNpcMemory());
     const memory = {
       npc_id: "npc-1",
@@ -106,12 +107,13 @@ describe("npc memories", () => {
       body: "Will keep the key safe",
       session_id: null,
       party_member_ids: [],
-      player_visible_to: [],
+      audience: "members" as const,
+      audience_members: ["pm-1"],
     };
     await result().mutateAsync({ memory, npcLabel: "Mira" });
     const [saved] = fake.rows("npc_memories");
     expect(saved).toMatchObject(memory);
-    expect(saved).not.toHaveProperty("campaign_id");
+    expect(saved).toHaveProperty("campaign_id", "c-1");
     expect(saved).not.toHaveProperty("user_id");
     expect(mocks.touch).toHaveBeenCalledWith(
       expect.anything(),

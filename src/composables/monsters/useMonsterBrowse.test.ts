@@ -75,11 +75,11 @@ describe("useMonsterBrowse", () => {
     });
   });
 
-  it("sends null for no search and for the all-types choice", async () => {
+  it("sends no search and no type for an empty search and the all-types choice", async () => {
     serve(page(["a"], 1));
     mountBrowse();
     await flushPromises();
-    expect(requests()[0]).toMatchObject({ p_search: null, p_type: null });
+    expect(requests()[0]).toMatchObject({ p_search: undefined, p_type: undefined });
   });
 
   // app convention: a monster quota's overage locks the newest rows; an unlimited plan, a

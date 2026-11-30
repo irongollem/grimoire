@@ -16,9 +16,10 @@ import { libraryMonsterRow } from "@/lib/library/libraryMonsterRow";
 const QUERY_KEY = "monsters";
 
 async function fetchMonster(id: string): Promise<Monster> {
-  const { data, error } = await supabase.from("monsters").select("*").eq("id", id).single();
+  const { data, error } = await supabase.from("monsters").select("*").eq("id", id).single()
+    .overrideTypes<Monster, { merge: false }>();
   if (error) throw error;
-  return data as Monster;
+  return data;
 }
 
 async function createMonster(monster: MonsterInsert): Promise<Monster> {
@@ -27,9 +28,10 @@ async function createMonster(monster: MonsterInsert): Promise<Monster> {
     .from("monsters")
     .insert({ ...monster, user_id: user!.id })
     .select()
-    .single();
+    .single()
+    .overrideTypes<Monster, { merge: false }>();
   if (error) throw error;
-  return data as Monster;
+  return data;
 }
 
 async function updateMonster(id: string, update: MonsterUpdate): Promise<Monster> {
@@ -38,9 +40,10 @@ async function updateMonster(id: string, update: MonsterUpdate): Promise<Monster
     .update(update)
     .eq("id", id)
     .select()
-    .single();
+    .single()
+    .overrideTypes<Monster, { merge: false }>();
   if (error) throw error;
-  return data as Monster;
+  return data;
 }
 
 async function deleteMonster(monster: Monster): Promise<void> {
@@ -102,10 +105,11 @@ export function useLibraryMonsterDescription(id: () => string | null) {
 export async function fetchPlayerVisibleMonsters(campaignId: string, playAsMemberId: string | null = null): Promise<Monster[]> {
   const { data, error } = await supabase.rpc("get_player_visible_monsters", {
     p_campaign_id: campaignId,
-    p_play_as_member_id: playAsMemberId,
-  });
+    p_play_as_member_id: playAsMemberId ?? undefined,
+  })
+    .overrideTypes<Monster[], { merge: false }>();
   if (error) throw error;
-  return (data ?? []) as Monster[];
+  return data ?? [];
 }
 
 /** Looks up a single monster from the shared library_monsters table by its slug ID. */

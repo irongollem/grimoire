@@ -148,7 +148,6 @@ const rows = computed<PickerRow[]>(() =>
     },
     entries.value ?? [],
     { includeShared: book.value?.include_shared ?? true },
-    partyIds.value,
   ),
 );
 
@@ -237,7 +236,6 @@ async function shareAndAdd() {
   try {
     const seedNpcFields = new Set((npcs.value ?? []).filter((n) => n.player_visible_fields.length === 0).map((n) => n.id));
     await share.mutateAsync({
-      partyIds: partyIds.value,
       targets: [...idsByType(picked)].map(([type, ids]) => ({ type, ids })),
       seedNpcFields,
     });

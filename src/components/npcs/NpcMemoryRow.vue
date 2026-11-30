@@ -78,7 +78,7 @@ const reference = computed<SecretRef | null>(() =>
 // Only a line that names a secret reads the list; it is DM-only and shared by every row.
 const { data: secretList, isSuccess: secretsLoaded } = useCampaignSecrets(() => reference.value !== null);
 const secrets = computed(() => secretList.value ?? []);
-const shared = computed(() => memory.player_visible_to.length > 0);
+const shared = computed(() => memory.audience !== "nobody");
 
 async function saveEdit(draft: NpcMemoryDraft): Promise<boolean> {
   try {

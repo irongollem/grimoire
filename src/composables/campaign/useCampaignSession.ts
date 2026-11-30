@@ -129,9 +129,9 @@ export function useCampaignSession() {
         ? await supabase.rpc("resume_campaign_session", { p_session_id: options.continueId })
         : await supabase.rpc("start_campaign_session", {
             p_campaign_id: campaignId,
-            p_number: options.number ?? null,
-            p_title: options.title?.trim() || null,
-            p_proposal_id: options.proposalId ?? null,
+            p_number: options.number ?? undefined,
+            p_title: options.title?.trim() || undefined,
+            p_proposal_id: options.proposalId ?? undefined,
           });
       if (error) throw error;
       const row = data as CampaignSession;

@@ -20,6 +20,8 @@ import {
   CONNECTIONS_KEY,
   THREADS_KEY,
   REVEALS_KEY,
+  NEWCOMER_GAPS_KEY,
+  NEWCOMER_GAP_SIGNALS,
 } from "@/lib/campaignLiveSync/registry";
 
 /**
@@ -164,20 +166,29 @@ describe("live sync registries", () => {
     // A co-DM's or a second device's edit rings `<table>_player`; this tab must
     // refresh its own `npcs` root as well as the players' projection.
     expect(SIGNAL_KEYS.get("npcs_player")).toEqual(["npcs", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, REVEALS_KEY]);
-    expect(SIGNAL_KEYS.get("npcs")).toEqual(["npcs", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, CONNECTIONS_KEY]);
-    expect(SIGNAL_KEYS.get("factions")).toEqual(["factions", PLAYER_FACTIONS_KEY, CAMPAIGN_SECRETS_KEY, CONNECTIONS_KEY]);
-    expect(SIGNAL_KEYS.get("notes")).toEqual(["notes", PLAYER_NOTES_KEY, CAMPAIGN_SECRETS_KEY]);
+    expect(SIGNAL_KEYS.get("npcs")).toEqual(["npcs", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, CONNECTIONS_KEY, NEWCOMER_GAPS_KEY]);
+    expect(SIGNAL_KEYS.get("factions")).toEqual(["factions", PLAYER_FACTIONS_KEY, CAMPAIGN_SECRETS_KEY, CONNECTIONS_KEY, NEWCOMER_GAPS_KEY]);
+    expect(SIGNAL_KEYS.get("notes")).toEqual(["notes", PLAYER_NOTES_KEY, CAMPAIGN_SECRETS_KEY, NEWCOMER_GAPS_KEY]);
     // Bug caught (#1292 4d): a discovery shared or withdrawn leaving the Bestiary's dot stale.
-    expect(SIGNAL_KEYS.get("discovered_monsters")).toEqual(["discovered-monsters", REVEALS_KEY]);
+    expect(SIGNAL_KEYS.get("discovered_monsters")).toEqual(["discovered-monsters", REVEALS_KEY, NEWCOMER_GAPS_KEY]);
     for (const signal of ["locations", "items", "puzzle_rooms"]) {
       expect(SIGNAL_KEYS.get(signal)).toContain(CAMPAIGN_SECRETS_KEY);
     }
     // An item or a deity is a node of the web (#1084): a rename reaches every sheet that names it.
     expect(SIGNAL_KEYS.get("items")).toEqual(["items", CAMPAIGN_SECRETS_KEY, "craftable-output-items", CONNECTIONS_KEY]);
-    expect(SIGNAL_KEYS.get("deities")).toEqual(["deities", CONNECTIONS_KEY]);
+    expect(SIGNAL_KEYS.get("deities")).toEqual(["deities", CONNECTIONS_KEY, NEWCOMER_GAPS_KEY]);
     // Bug caught (#1292 4e): an unshared truth, lore entry or told passage, or a faction left, keeping a dot in the Journal until a reload.
     for (const signal of ["canon_entries", "canon_lore_passages", "world_links", "faction_party_members"]) {
       expect(SIGNAL_KEYS.get(signal), signal).toContain(REVEALS_KEY);
+    }
+  });
+
+  // Bug caught (#1292 6e): a share, unshare or delete on a table `get_newcomer_gaps` reads leaving the DM's
+  // "does not know" notice stale until a reload.
+  it("refreshes the newcomer gaps from every table the function reads", () => {
+    expect(NEWCOMER_GAP_SIGNALS).toHaveLength(17);
+    for (const signal of NEWCOMER_GAP_SIGNALS) {
+      expect(SIGNAL_KEYS.get(signal), signal).toContain(NEWCOMER_GAPS_KEY);
     }
   });
 
@@ -188,7 +199,7 @@ describe("live sync registries", () => {
     expect(SIGNAL_KEYS.get("locations_player")).toEqual(["locations", PLAYER_NPCS_KEY, PLAYER_KIN_KEY, REVEALS_KEY]);
     // A level milestone shows each quest and objective it waits on as done or not (#1021 row 27).
     expect(SIGNAL_KEYS.get("quests_player")).toEqual(["quests", LEVEL_MILESTONES_KEY, REVEALS_KEY]);
-    expect(SIGNAL_KEYS.get("quest_beats_player")).toEqual([BEATS_KEY, REVEALS_KEY]);
+    expect(SIGNAL_KEYS.get("quest_beats_player")).toEqual([BEATS_KEY, REVEALS_KEY, NEWCOMER_GAPS_KEY]);
     expect(SIGNAL_KEYS.get("quest_objectives_player")).toEqual(["quest_objectives", LEVEL_MILESTONES_KEY]);
   });
 

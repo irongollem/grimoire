@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { sortFailureMessage, sortNote, SortStepError, suggestedKind, type SortChoice, type SortWrites } from "./noteSorting";
 import type { Note } from "@/types/notes.types";
 
-const note = { id: "n1", title: "The Flood", content: "{}", player_visible_to: ["pm1"], ai_provenance: null } as Note;
+const note = { id: "n1", title: "The Flood", content: "{}", audience: "members", audience_members: ["pm1"], ai_provenance: null } as Note;
 
 function writes(log: string[], failing: keyof SortWrites | null = null): SortWrites {
   const make = (name: keyof SortWrites) =>
@@ -66,7 +66,7 @@ describe("sortNote", () => {
     // Fails if a lore note is made visible to nobody (or everybody) instead of the people it was shared with.
     const w = writes([]);
     await sortNote(note, { kind: "lore" }, w);
-    expect(w.createLoreEntry).toHaveBeenCalledWith(expect.objectContaining({ title: "The Flood", content: "{}", player_visible_to: ["pm1"] }));
+    expect(w.createLoreEntry).toHaveBeenCalledWith(expect.objectContaining({ title: "The Flood", content: "{}", audience: "members", audience_members: ["pm1"] }));
   });
 });
 

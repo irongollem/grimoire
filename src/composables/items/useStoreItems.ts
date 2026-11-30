@@ -91,10 +91,10 @@ async function fetchStoreItemRows(
 ): Promise<Omit<StoreItem, "item">[]> {
   const { data, error } = await supabase.rpc("get_player_store_items", {
     p_campaign_id: campaignId,
-    p_play_as_member_id: playAs,
-  });
+    p_play_as_member_id: playAs ?? undefined,
+  }).overrideTypes<Omit<StoreItem, "item">[], { merge: false }>();
   if (error) throw error;
-  return (data as Omit<StoreItem, "item">[]).filter((row) => row.location_id === locationId);
+  return data.filter((row) => row.location_id === locationId);
 }
 
 async function addStoreItem(insert: StoreItemInsert): Promise<StoreItem> {

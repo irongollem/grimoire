@@ -1,6 +1,7 @@
 import { computed, toValue, type MaybeRefOrGetter } from "vue";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
+import { fromDynamicTable } from "@/lib/supabaseDynamic";
 import { track } from "@/lib/analytics";
 import { sendCampaignAnnouncement } from "@/composables/campaign/useCampaignBroadcast";
 import type { Campaign, CampaignInsert, CampaignRole, CampaignUpdate, ExploreParty } from "@/types/campaign.types";
@@ -136,8 +137,7 @@ async function countScopedHomebrew(campaignId: string): Promise<HomebrewCounts> 
   const kinds = Object.keys(HOMEBREW_TABLES) as HomebrewKind[];
   const results = await Promise.all(
     kinds.map((kind) =>
-      supabase
-        .from(HOMEBREW_TABLES[kind])
+      fromDynamicTable(HOMEBREW_TABLES[kind])
         .select("id", { count: "exact", head: true })
         .eq("campaign_id", campaignId),
     ),

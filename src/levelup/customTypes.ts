@@ -16,7 +16,7 @@ export type CustomFeatures = Record<string, string[]>;
  * shape a class carries its own: every table is indexed by CLASS level - 1 and
  * has 20 rows. The server reads the same jsonb (`private.subclass_casting`).
  */
-export interface SubclassSpellcasting {
+export type SubclassSpellcasting = {
   /** The casting ability: spell save DC, spell attack, and the prepared count of a prepared caster. */
   ability: PreparedAbility;
   /** The class spell list the spells come from, as spells name it in `classes` ("Wizard"). */
@@ -27,7 +27,7 @@ export interface SubclassSpellcasting {
   /** Levelled spells known at each class level (a known caster). */
   spells_known: number[];
   cantrips_known: number[];
-}
+};
 
 export interface CustomSubclass extends VersionedContentMetadata {
   id: string;

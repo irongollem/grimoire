@@ -734,7 +734,7 @@ owner_user_id = auth.uid() or (owner_user_id is null and user_id = auth.uid())
 - `crafting_recipe_grants_select` asked for the creator alone, so the owner of
   a DM-made character could not read the recipes granted to their own character. (The table
   itself was later dropped as unread, `20261008233451`: recipes reach a character
-  through `crafting_recipes.player_visible_to`.)
+  through `crafting_recipes.audience` / `audience_members`.)
 
 #### Look after my character (#1059, migration `20261014214947`)
 
@@ -747,7 +747,7 @@ player-side counterpart of co-DM (collaboration.md).
 **Minding is a seat.** Everything a player does as their character keys on the
 seat, `campaign_members.party_member_id`: the play RPCs, loot claims, the
 `party_members` update policy, every read of what a character has been shown
-(`audience` / `player_visible_to`, the reveal tables, the projection RPCs), and the client's
+(`audience` + `audience_members`, the reveal tables, the projection RPCs), and the client's
 `auth.linkedPartyMemberId`. So a caretaker gets no parallel set of checks:
 while a hand-over is active their seat may point at the minded character,
 beside the owner's seat, which never moves, and switching between their own
@@ -953,6 +953,21 @@ written under its button and a view of homebrew before approving. Both read
 `useCharacterContentReviews.ts`, which also holds the sentences, so the two
 sides cannot describe one flag differently. `character_content_reviews` is a
 subscribed live-sync table.
+
+**What a newcomer does not know (#1292 6e).** A share kept from one character is
+not handed to their replacement. Instead `NewcomerGapsNotice` (DM only, on the
+Party page under the approval queue, renders nothing when empty) says per
+character "Brakka doesn't know 3 things the rest of the party does". It opens
+to the rows (each tagged by kind and linked to its page where it has one, see
+`lib/party/newcomerGaps.ts`), each with Share and Keep, and Share all / Keep
+all. The list is `get_newcomer_gaps`, computed on demand, and Share calls
+`share_with_newcomer`, which makes the row the party's (so later joiners see it
+too). Nothing is stored for the prompt itself (decision 1 of #1292): **Keep is
+remembered on this device only**, in `usePartyUiStore().newcomerKept` (a
+`useStorage` set of `kind:id` per campaign and character), and a gap that was
+not kept brings the character back, which is why Keep is not a database flag.
+The 17 tables the function reads ring `NEWCOMER_GAPS_KEY` through
+`NEWCOMER_GAP_SIGNALS` in the live-sync registry.
 
 One thing is known and left: a DM may write a seated character's choices, so a
 DM who knows the id of one of that player's private rows can point the

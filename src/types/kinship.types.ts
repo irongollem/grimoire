@@ -1,4 +1,5 @@
 import type { AiProvenance } from "@/ai/provenance";
+import type { Tables } from "./database.generated.ts";
 
 /**
  * Family trees (#1083). Kin is its own record, `kin_links` (migration
@@ -30,24 +31,18 @@ export type KinRelation = (typeof KIN_RELATIONS)[number];
 /** Which parent a child is reckoned through, for a House that descends through one line. Empty: either. */
 export type ParentRole = "father" | "mother";
 
-export interface KinLink {
-  id: string;
-  user_id: string;
-  campaign_id: string;
-  from_npc_id: string | null;
-  from_party_member_id: string | null;
-  to_npc_id: string | null;
-  to_party_member_id: string | null;
+/**
+ * A `kin_links` row. `kind` and `parent_role` are text columns under check constraints, so the unions narrow them
+ * here once; the provenance is the jsonb column read into its documented shape.
+ *
+ * What the columns mean beyond their type:
+ * - `needs_sorting`: An old "Family" link nobody has sorted out yet (always kind `relative`).
+ */
+export type KinLink = Omit<Tables<"kin_links">, "kind" | "parent_role" | "ai_provenance"> & {
   kind: KinKind;
   parent_role: ParentRole | null;
-  adoptive: boolean;
-  note: string;
-  /** An old "Family" link nobody has sorted out yet (always kind `relative`). */
-  needs_sorting: boolean;
-  ai_provenance?: AiProvenance | null;
-  created_at: string;
-  updated_at: string;
-}
+  ai_provenance: AiProvenance | null;
+};
 
 /** A new link: the ends, the kind and its details. The campaign is stamped by the mutation. */
 export type KinLinkInsert = Pick<

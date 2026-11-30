@@ -25,7 +25,7 @@ describe("fetchPlayerBookNook", () => {
     await fetchPlayerBookNook("p1");
     await fetchPlayerBookNook("p1", "m9");
     expect(fake.calls.filter((c) => c.kind === "rpc").map((c) => c.payload)).toEqual([
-      { p_location_id: "p1", p_play_as_member_id: null },
+      { p_location_id: "p1", p_play_as_member_id: undefined },
       { p_location_id: "p1", p_play_as_member_id: "m9" },
     ]);
   });

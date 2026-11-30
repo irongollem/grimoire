@@ -1,43 +1,31 @@
 import type { AiProvenance } from "@/ai/provenance";
+import type { Tables, TablesInsert } from "./database.generated.ts";
 
-export interface Note {
-  id: string;
-  user_id: string;
-  campaign_id: string | null;
-  title: string;
-  content: string | null; // Tiptap JSON string
-  tags: string[];
-  /** The session this note records (`campaign_sessions.id`). Null for any other note. */
-  session_id: string | null;
-  is_pinned: boolean;
-  player_visible_to: string[];
-  // Session date fields — only meaningful when the note is linked to a session
-  session_start_year: number | null;
-  session_start_month: number | null;
-  session_start_day: number | null;
-  session_end_year: number | null;
-  session_end_month: number | null;
-  session_end_day: number | null;
-  session_real_date: string | null; // real-world date "YYYY-MM-DD"
-  linked_calendar_event_id: string | null;
-  sort_order: number | null; // manual drag order; null until the user reorders
-  ai_provenance?: AiProvenance | null;
-  /**
-   * The note read aloud (#1021 row 19): set by the server alone once the Dungeon Master has had it spoken. A hash
-   * names which text was spoken; a note changed after `reading_at` has a reading of an earlier version.
-   */
-  reading_hash?: string | null;
-  reading_voice?: "male" | "female" | null;
-  reading_chars?: number | null;
-  reading_at?: string | null;
-  created_at: string;
-  updated_at: string;
-}
+/**
+ * A `notes` row. `content` is a Tiptap JSON string; `audience` is who reads the note (#1292), and `audience_members`
+ * is non-empty exactly when it is `members` (a player's read of the row carries none). The session date columns are
+ * only meaningful when the note is linked to a session (`session_id`); `sort_order` is the manual drag order, null
+ * until the user reorders. The `reading_*` columns are the note read aloud (#1021 row 19): set by the server alone
+ * once the Dungeon Master has had it spoken, a hash naming which text was spoken, so a note changed after
+ * `reading_at` has a reading of an earlier version.
+ *
+ * What the columns mean beyond their type:
+ * - `session_id`: The session this note records (`campaign_sessions.id`). Null for any other note.
+ * - `audience`: Who reads the note: nobody, the party, or the characters in `audience_members` (#1292).
+ * - `audience_members`: The named characters, non-empty exactly when `audience` is `members`. A player's read of the
+ *   row carries none.
+ * - `session_real_date`: real-world date "YYYY-MM-DD"
+ */
+export type Note = Omit<Tables<"notes">, "ai_provenance" | "reading_voice"> & {
+  ai_provenance: AiProvenance | null;
+  reading_voice: "male" | "female" | null;
+};
 
 export type NoteInsert = Omit<
-  Note,
-  "id" | "user_id" | "created_at" | "updated_at" | "sort_order"
->;
+  TablesInsert<"notes">,
+  | "id" | "user_id" | "created_at" | "updated_at" | "sort_order" | "demo_source" | "ai_provenance"
+  | "reading_hash" | "reading_voice" | "reading_chars" | "reading_at"
+> & { ai_provenance?: AiProvenance | null };
 export type NoteUpdate = Partial<NoteInsert>;
 
 /** The seven session-date columns of a `Note`, grouped for NoteSessionDatesPanel's v-model. */

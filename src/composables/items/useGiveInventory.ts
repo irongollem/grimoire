@@ -27,8 +27,8 @@ export function useGiveInventoryItem() {
     mutationFn: async ({ itemId, toMemberId, quantity }: GiveItemArgs): Promise<string> => {
       const { data, error } = await supabase.rpc("give_inventory_item", {
         p_item_id: itemId,
-        p_to_member_id: toMemberId,
-        p_quantity: quantity ?? null,
+        p_to_member_id: toMemberId ?? undefined,
+        p_quantity: quantity,
       });
       if (error) throw error;
       return data as string;

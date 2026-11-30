@@ -78,9 +78,9 @@ insert into public.discovered_monsters (campaign_id, monster_id, audience, audie
 insert into public.npcs (id, user_id, campaign_id, name, player_visible_fields, audience, audience_members) values
   ('93640000-0000-4000-8000-000000000062', '93640000-0000-4000-8000-000000000001', '93640000-0000-4000-8000-0000000000c1',
    'Mara', array['name']::text[], 'members', array['93640000-0000-4000-8000-0000000000e1']::uuid[]);
-insert into public.puzzle_rooms (id, user_id, campaign_id, name, player_visible_to) values
+insert into public.puzzle_rooms (id, user_id, campaign_id, name, audience, audience_members) values
   ('93640000-0000-4000-8000-000000000063', '93640000-0000-4000-8000-000000000001', '93640000-0000-4000-8000-0000000000c1',
-   'The riddle door', array['93640000-0000-4000-8000-0000000000e1']::uuid[]);
+   'The riddle door', 'members', array['93640000-0000-4000-8000-0000000000e1']::uuid[]);
 insert into public.quests (id, user_id, campaign_id) values
   ('93640000-0000-4000-8000-000000000064', '93640000-0000-4000-8000-000000000001', '93640000-0000-4000-8000-0000000000c1');
 insert into public.quest_beats (quest_id, campaign_id, title, visibility) values

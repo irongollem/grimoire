@@ -4,7 +4,7 @@ import { defineComponent, h, ref } from "vue";
 import { mount } from "@vue/test-utils";
 import type { Note } from "@/types/notes.types";
 
-const mocks = vi.hoisted(() => ({ open: vi.fn(), insertPending: vi.fn(), insertChronicle: vi.fn() }));
+const mocks = vi.hoisted(() => ({ open: vi.fn(), insertPending: vi.fn(), insertChronicle: vi.fn(), update: vi.fn(), create: vi.fn() }));
 const state = vi.hoisted(() => ({ aiEnabled: true }));
 
 vi.mock("vue-router", () => ({ useRoute: () => ({ query: {} }), useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
@@ -16,7 +16,7 @@ vi.mock("@/stores/campaign", () => ({
 }));
 vi.mock("@/composables/ai/useCampaignProviders", () => ({ useCampaignProviders: () => ({ textProvider: ref("openai"), imageProvider: ref("openai") }) }));
 vi.mock("@/composables/notes/useNotes", () => ({
-  useCreateNote: () => ({ mutateAsync: vi.fn() }), useUpdateNote: () => ({ mutateAsync: vi.fn() }), useDeleteNote: () => ({ mutateAsync: vi.fn() }),
+  useCreateNote: () => ({ mutateAsync: mocks.create }), useUpdateNote: () => ({ mutateAsync: mocks.update }), useDeleteNote: () => ({ mutateAsync: vi.fn() }),
 }));
 vi.mock("@/composables/notes/useEntityMentionItems", () => ({ useEntityMentionItems: () => ({ mentionItems: ref([]) }) }));
 vi.mock("@/composables/sessions/useCampaignSessions", () => ({ useCampaignSessions: () => ({ data: ref([{ id: "s4", number: 4 }]) }) }));
@@ -39,7 +39,7 @@ const RichTextEditorStub = defineComponent({
 });
 
 const note = (over: Partial<Note> = {}): Note => ({
-  id: "n1", title: "The Heist", content: null, session_id: "s4", is_pinned: false, player_visible_to: [], tags: ["heist"], ai_provenance: null, linked_calendar_event_id: null,
+  id: "n1", title: "The Heist", content: null, session_id: "s4", is_pinned: false, audience: "nobody", audience_members: [], tags: ["heist"], ai_provenance: null, linked_calendar_event_id: null,
   session_start_year: null, session_start_month: null, session_start_day: null, session_end_year: null, session_end_month: null, session_end_day: null, session_real_date: null,
   ...over,
 }) as Note;
@@ -50,7 +50,7 @@ function mountEditor(n: Note | null) {
     global: {
       stubs: {
         RichTextEditor: RichTextEditorStub, InlineCalendarEventModal: true, ChroniclerLibraryPicker: true, NoteSessionDatesPanel: true, NoteSessionPicker: true,
-        AudienceRevealControl: true, TagInput: true, PaywallModal: true, DraftConflictNotice: true,
+        AudienceValueRevealControl: true, TagInput: true, PaywallModal: true, DraftConflictNotice: true,
       },
     },
   });
@@ -63,7 +63,30 @@ describe("NoteEditor and the Familiar's cards (#1270)", () => {
     mocks.open.mockReset();
     mocks.insertPending.mockReset();
     mocks.insertChronicle.mockReset();
+    mocks.update.mockReset();
+    mocks.create.mockReset();
     state.aiEnabled = true;
+  });
+
+  // Bug caught (#1292 PR 6c): the reveal control's value dropped on save (or written to the dropped player_visible_to list),
+  // so a note shared in the editor stayed private.
+  it("saves the audience pair the reveal control picked, and nothing of the old list", async () => {
+    const wrapper = mountEditor(note());
+    await wrapper.getComponent({ name: "AudienceValueRevealControl" }).vm.$emit("change", { audience: "members", audience_members: ["pc-1"] });
+    await press(wrapper, "Save")?.trigger("click");
+    await vi.waitFor(() => expect(mocks.update).toHaveBeenCalled());
+    const { update } = mocks.update.mock.calls[0][0];
+    expect(update).toMatchObject({ audience: "members", audience_members: ["pc-1"] });
+    expect(update).not.toHaveProperty("player_visible_to");
+  });
+
+  // Bug caught: a new note created with no audience columns, so a typed insert failed or the row read as shared.
+  it("creates a new note as nobody until the DM picks someone", async () => {
+    const wrapper = mountEditor(null);
+    await wrapper.get("input").setValue("Fresh");
+    await press(wrapper, "Create")?.trigger("click");
+    await vi.waitFor(() => expect(mocks.create).toHaveBeenCalled());
+    expect(mocks.create.mock.calls[0][0]).toMatchObject({ audience: "nobody", audience_members: [] });
   });
 
   // Bug caught: the toolbar's Write Chronicle opening a card with no note to write into.

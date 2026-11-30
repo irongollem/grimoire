@@ -5,7 +5,6 @@ import { supabase } from "@/lib/supabase";
 import { useCampaignStore } from "@/stores/campaign";
 import type {
   CharacterClass,
-  CharacterClassInsert,
   CharacterClassUpdate,
   MulticlassPrereq,
 } from "@/types/multiclass.types";
@@ -132,26 +131,6 @@ export function useMulticlassPrereqs() {
     queryKey: [PREREQS_KEY],
     queryFn: fetchPrereqs,
     staleTime: Infinity,
-  });
-}
-
-export function useAddCharacterClass() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (row: CharacterClassInsert) => {
-      const { data, error } = await supabase
-        .from("character_classes")
-        .insert(row)
-        .select()
-        .single();
-      if (error) throw error;
-      return data as CharacterClass;
-    },
-    onSuccess: (row) => {
-      void queryClient.invalidateQueries({ queryKey: [QUERY_KEY, row.party_member_id] });
-      void queryClient.invalidateQueries({ queryKey: [QUERY_KEY, "by-campaign"] });
-      void queryClient.invalidateQueries({ queryKey: BY_MEMBERS_KEY });
-    },
   });
 }
 

@@ -40,11 +40,11 @@ select is_empty(
        where not tgisinternal
          and tgrelid in ('public.npcs'::regclass, 'public.locations'::regclass, 'public.factions'::regclass, 'public.faction_npcs'::regclass,
                          'public.faction_party_members'::regclass, 'public.deities'::regclass, 'public.pantheons'::regclass, 'public.world_links'::regclass)
-         and tgfoid = 'private.stamp_shared_with_party'::regproc $q$,
+         and tgname like 'zzz\_shared\_with\_party\_%' $q$,
   'no stamp trigger remains on the eight world tables');
 select is(
-  (select count(*)::int from pg_trigger where not tgisinternal and tgfoid = 'private.stamp_shared_with_party'::regproc),
-  14, 'the seven tables not yet moved keep both stamp triggers');
+  (select count(*)::int from pg_trigger where not tgisinternal and tgname like 'zzz\_shared\_with\_party\_%'),
+  0, 'no table keeps a stamp trigger: the last two, on canon, went with the latch (#1292 6d)');
 select throws_ok(
   $$ insert into public.pantheons (user_id, campaign_id, name, audience, audience_members) values (gen_random_uuid(), gen_random_uuid(), 'x', 'members', '{}') $$,
   '23514', null, 'a members audience with no members is refused by the check, before any other constraint can');
@@ -99,6 +99,7 @@ insert into public.deities (id, user_id, campaign_id, name, audience, audience_m
    array['1292c000-0000-4000-8000-0000000000b2', '1292c000-0000-4000-8000-0000000000b3']::uuid[]);
 insert into public.pantheons (id, user_id, campaign_id, name, audience, audience_members) values
   ('1292c000-0000-4000-8000-000000000051', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000001', 'pantheon-party', 'party', '{}');
+update public.deities set pantheon_id = '1292c000-0000-4000-8000-000000000051' where id = '1292c000-0000-4000-8000-000000000041';
 
 create function pg_temp.as_user(p_user uuid) returns void language sql as $$
   select set_config('request.jwt.claims', format('{"sub":"%s","role":"authenticated"}', p_user), true);
@@ -120,11 +121,11 @@ select is(pg_temp.seen($q$select name from public.get_player_visible_npcs('1292c
   'a late joiner reads an NPC shared with the party after they joined, with no write (#1292 6b)');
 select is(pg_temp.seen($q$select name from public.get_player_visible_locations('1292c000-0000-4000-8000-000000000001')$q$), 'loc-party', 'a late joiner reads a place shared with the party');
 select is(pg_temp.seen($q$select name from public.get_player_visible_factions('1292c000-0000-4000-8000-000000000001')$q$), 'faction-party', 'a late joiner reads a faction shared with the party');
-select is(pg_temp.seen($q$select name from public.deities where campaign_id = '1292c000-0000-4000-8000-000000000001'$q$), 'deity-party', 'a late joiner selects a deity shared with the party');
+select is(pg_temp.seen($q$select d->>'name' from public.get_player_deities('1292c000-0000-4000-8000-000000000001') d$q$), 'deity-party', 'a late joiner reads a deity shared with the party (through get_player_deities, #1292 6d)');
 select pg_temp.as_user('1292c000-0000-4000-8000-00000000f003');
 select is(pg_temp.seen($q$select name from public.get_player_visible_npcs('1292c000-0000-4000-8000-000000000001') n where n.name is not null$q$), 'npc-Ada-Fen,npc-party',
   'a fallen character''s player keeps reading what was shared with the party, and what named them (#1292 6b, decision 2)');
-select is(pg_temp.seen($q$select name from public.pantheons where campaign_id = '1292c000-0000-4000-8000-000000000001'$q$), 'pantheon-party', 'a fallen character''s player selects a pantheon shared with the party after the fall');
+select is(pg_temp.seen($q$select d->'pantheon'->>'name' from public.get_player_deities('1292c000-0000-4000-8000-000000000001') d where d->>'name' = 'deity-party'$q$), 'pantheon-party', 'a fallen character''s player still reads the pantheon of a deity shared with the party after the fall (embedded by get_player_deities; a player selects no pantheon, #1292 6d)');
 
 -- A player is told whether a row is theirs, never who else it is shown to.
 select pg_temp.as_user('1292c000-0000-4000-8000-00000000f002');

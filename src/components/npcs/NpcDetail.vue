@@ -260,8 +260,8 @@ import NpcSidebar from '@/components/npcs/NpcSidebar.vue'
 import type { NpcArtTab } from '@/components/npcs/npcArtTabs'
 import { buildEntityContext, toPlainText } from '@/ai/utils'
 import NpcEditMobile from '@/components/npcs/NpcEditMobile.vue'
-import type { Npc, NpcInsert, StatBlock } from '@/types/npc.types'
-import type { Monster, MonsterSize } from '@/types/monster.types'
+import type { Npc, NpcForm, NpcInsert, StatBlock } from '@/types/npc.types'
+import type { Monster } from '@/types/monster.types'
 import { useCampaignStore } from '@/stores/campaign'
 import EntityCombobox from '@/components/common/controls/EntityCombobox.vue'
 import PlayerNotesWidget from '@/components/player/PlayerNotesWidget.vue'
@@ -496,7 +496,7 @@ function applyMonster(m: Monster) {
 // The stat block and its "include" toggle live in the draft beside the NPC's
 // own columns, so the row builder below is a pure function of the draft and
 // useRecordDraft can tell which columns the DM actually touched (#946).
-type NpcDraft = Omit<NpcInsert, 'notes' | 'size'> & { size: MonsterSize; statBlock: StatBlock; hasStatBlock: boolean }
+type NpcDraft = NpcForm & { statBlock: StatBlock; hasStatBlock: boolean }
 
 function toStatBlockDraft(sb: StatBlock | null | undefined): StatBlock {
   return {

@@ -8,7 +8,7 @@
  */
 import { computed, type ComputedRef, type Ref } from "vue";
 import { useQuery } from "@tanstack/vue-query";
-import { supabase } from "@/lib/supabase";
+import { fromDynamicTable } from "@/lib/supabaseDynamic";
 import { CANON_KEY } from "@/lib/campaignLiveSync/registry";
 import { useCalendarStore } from "@/stores/calendar";
 import { canonEmbedHtml, type CanonEmbedInput } from "@/scriptorium/lib/canonEmbedHtml";
@@ -23,7 +23,7 @@ async function readIn<T>(
   select = "*",
 ): Promise<T[]> {
   if (ids.length === 0) return [];
-  const { data, error } = await supabase.from(table).select(select).in(column, [...ids]);
+  const { data, error } = await fromDynamicTable(table).select(select).in(column, [...ids]);
   if (error) throw error;
   return data as T[];
 }

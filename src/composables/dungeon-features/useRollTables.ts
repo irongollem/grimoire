@@ -15,15 +15,17 @@ async function fetchRollTables(campaignId: string | null, ownerId: string | null
   const user = getCurrentUser();
   if (!user) throw new Error("roll tables read without a signed-in user");
   q = q.or(campaignScopeFilter(campaignId, user.id, ownerId));
-  const { data, error } = await q;
+  const { data, error } = await q
+    .overrideTypes<RollTable[], { merge: false }>();
   if (error) throw error;
-  return (data ?? []) as RollTable[];
+  return data ?? [];
 }
 
 async function fetchRollTable(id: string): Promise<RollTable> {
-  const { data, error } = await supabase.from("roll_tables").select("*").eq("id", id).single();
+  const { data, error } = await supabase.from("roll_tables").select("*").eq("id", id).single()
+    .overrideTypes<RollTable, { merge: false }>();
   if (error) throw error;
-  return data as RollTable;
+  return data;
 }
 
 async function createRollTable(table: RollTableInsert): Promise<RollTable> {
@@ -32,9 +34,10 @@ async function createRollTable(table: RollTableInsert): Promise<RollTable> {
     .from("roll_tables")
     .insert({ ...table, user_id: user!.id })
     .select()
-    .single();
+    .single()
+    .overrideTypes<RollTable, { merge: false }>();
   if (error) throw error;
-  return data as RollTable;
+  return data;
 }
 
 async function updateRollTable(id: string, update: RollTableUpdate): Promise<RollTable> {
@@ -43,9 +46,10 @@ async function updateRollTable(id: string, update: RollTableUpdate): Promise<Rol
     .update(update)
     .eq("id", id)
     .select()
-    .single();
+    .single()
+    .overrideTypes<RollTable, { merge: false }>();
   if (error) throw error;
-  return data as RollTable;
+  return data;
 }
 
 async function deleteRollTable(id: string): Promise<void> {
@@ -131,9 +135,10 @@ const LIBRARY_KEY = "library-roll-tables";
 const LIBRARY_STALE_MS = 60 * 60 * 1000;
 
 async function fetchLibraryRollTable(id: string): Promise<LibraryRollTable | null> {
-  const { data, error } = await supabase.from("library_roll_tables").select("*").eq("id", id).maybeSingle();
+  const { data, error } = await supabase.from("library_roll_tables").select("*").eq("id", id).maybeSingle()
+    .overrideTypes<LibraryRollTable, { merge: false }>();
   if (error) throw error;
-  return data as LibraryRollTable | null;
+  return data;
 }
 
 /** The library roll tables of the sources this scope has enabled. Tables are copied
@@ -147,9 +152,10 @@ export function useLibraryRollTables() {
         .from("library_roll_tables")
         .select("*")
         .in("source", slugs.value!)
-        .order("name", { ascending: true });
+        .order("name", { ascending: true })
+    .overrideTypes<LibraryRollTable[], { merge: false }>();
       if (error) throw error;
-      return data as LibraryRollTable[];
+      return data;
     },
     enabled: () => slugs.value !== null,
     staleTime: LIBRARY_STALE_MS,

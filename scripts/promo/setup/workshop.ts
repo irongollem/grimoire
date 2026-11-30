@@ -135,7 +135,8 @@ export function setupWorkshopPlayer(): void {
     `begin;
      ${packSql(s, owner)}
      update public.crafting_recipes
-        set player_visible_to = array_append(array_remove(player_visible_to, ${quote(s.character.id)}::uuid), ${quote(s.character.id)}::uuid)
+        set audience = private.audience_after_adding(audience, audience_members, array[${quote(s.character.id)}::uuid]),
+            audience_members = private.audience_members_after_adding(audience, audience_members, array[${quote(s.character.id)}::uuid])
       where id = ${quote(s.recipeId)};
      commit;`,
   );
@@ -149,7 +150,7 @@ export function setupWorkshopDm(): void {
     db,
     `begin;
      ${clearInventionSql(s)}
-     update public.crafting_recipes set player_visible_to = '{}' where id = ${quote(s.recipeId)};
+     update public.crafting_recipes set audience = 'nobody', audience_members = '{}' where id = ${quote(s.recipeId)};
      insert into public.crafting_inventions (campaign_id, party_member_id, user_id, discipline, mode, wish, bench, draft, status, ai_provenance)
      values (${quote(s.campaignId)}, ${quote(s.character.id)},
              (select id from auth.users where email = ${quote(PLAYER_EMAIL)}),

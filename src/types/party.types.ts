@@ -1,3 +1,4 @@
+import type { Json, Tables } from "./database.generated.ts";
 import type { AppliedCondition } from "./condition.types.ts";
 import type { LevelChoiceRecord } from "../rules/features/levelUpChoices.ts";
 import type { RulesetKey } from "./ruleset.types.ts";
@@ -7,7 +8,7 @@ import type { Coins } from "../lib/currency/currency.ts";
 export type SkillProfLevel = "none" | "proficient" | "expertise";
 export type SaveKey = "str" | "dex" | "con" | "int" | "wis" | "cha";
 
-export interface SkillProficiencies {
+export type SkillProficiencies = {
   acrobatics?: SkillProfLevel;
   animal_handling?: SkillProfLevel;
   arcana?: SkillProfLevel;
@@ -26,7 +27,7 @@ export interface SkillProficiencies {
   sleight_of_hand?: SkillProfLevel;
   stealth?: SkillProfLevel;
   survival?: SkillProfLevel;
-}
+};
 
 export type SkillKey = keyof SkillProficiencies;
 
@@ -51,7 +52,7 @@ export const SKILLS: Array<{ key: keyof SkillProficiencies; label: string; abili
   { key: "survival", label: "Survival", ability: "wis" },
 ];
 
-export interface SpellSlotEntry {
+export type SpellSlotEntry = {
   level: number; // 1–9
   max: number;
   used: number;
@@ -59,20 +60,20 @@ export interface SpellSlotEntry {
   pool?: "spellcasting" | "pact" | "temporary" | "feature";
   /** Explicit recovery cadence for nonstandard pools. */
   recovery?: "short" | "long" | "none";
-}
+};
 
 /** What one skill's proficiency was before a level changed it; `null` when the skill had no entry. */
-export interface LevelSkillChange {
+export type LevelSkillChange = {
   from: SkillProfLevel | null;
   to: SkillProfLevel;
-}
+};
 
 /**
  * Everything one level-up chose, held so a de-level can take it back exactly
  * (#976). `record` carries the class_choices, feats, swaps and ability increases
  * (the increases are already capped, so reverting subtracts exactly them).
  */
-export interface LevelChoiceEntry {
+export type LevelChoiceEntry = {
   class_name: string;
   /** The class definition the level was taken in; a de-level finds the class row by it. */
   class_definition_id: string;
@@ -107,9 +108,9 @@ export interface LevelChoiceEntry {
   skills: Record<string, LevelSkillChange>;
   /** Item ids added to and removed from `weapon_masteries`. */
   masteries: { added: string[]; removed: string[] };
-}
+};
 
-export type LevelChoices = Record<number, LevelChoiceEntry>;
+export type LevelChoices = Record<string, LevelChoiceEntry>;
 
 /**
  * A player-defined attack button (#568) — for attacks not derived from
@@ -118,159 +119,150 @@ export type LevelChoices = Record<number, LevelChoiceEntry>;
  * `attack_bonus: null` means no to-hit roll (auto-hit / save-based) — only
  * the damage button renders.
  */
-export interface CustomAttack {
+export type CustomAttack = {
   id: string;
   name: string;
   attack_bonus: number | null;
   damage: string;
   damage_type: string | null;
-}
+};
 
-/** A character's secret Perception d20 waiting to be used (optional rule `awareness_rolls`). DM only. */
-export interface AwarenessRoll {
-  id: string;
-  party_member_id: string;
-  campaign_id: string;
-  /** The die waiting to be used; the bonus is added from the character as it stands. */
-  d20: number;
-  /** The second die, read only when the check has disadvantage at the moment it is used. */
-  d20_second: number;
-  last_used_d20: number | null;
-  last_used_d20_second: number | null;
-  last_used_at: string | null;
-  rolled_at: string;
-  created_at: string;
-  updated_at: string;
-}
+/**
+ * A character's secret Perception d20 waiting to be used (optional rule `awareness_rolls`). DM only.
+ *
+ * What the columns mean beyond their type:
+ * - `d20`: The die waiting to be used; the bonus is added from the character as it stands.
+ * - `d20_second`: The second die, read only when the check has disadvantage at the moment it is used.
+ */
+export type AwarenessRoll = Tables<"awareness_rolls">;
 
-export interface PartyMember {
-  id: string;
-  user_id: string;
-  owner_user_id: string | null;
-  is_dm_managed: boolean;
-  /** The DM-offered character this one was copied from by "Play this character"; null otherwise. */
-  assumed_from_id?: string | null;
-  campaign_id: string | null;
-  /** This character's own edition; changes only through `convert_party_member_ruleset`. */
-  ruleset: RulesetKey;
-  name: string;
-  player_name: string | null;
-  /**
-   * The character's level: its class rows plus `unspent_levels`. Derived by the database (`public.level`, a computed
-   * field), so a query must select it by name (`select("*, level")`); `*` does not include it. Never written.
-   * Rules that follow levels the character has spent (proficiency, hit dice, spells) read the class rows instead.
-   */
-  level: number;
-  /** Levels the character holds and has not given to a class (a classless character's, a removed class's). */
-  unspent_levels: number;
-  subrace: string | null;
-  species_id: string | null;
-  /** Generated paper doll (jsonb, shape in @edge-shared/paperDoll/types.ts); never trust it, read with parseDollSheets. */
-  doll?: unknown;
-  /** When the player asked the DM to draw their doll (#975); null = no open ask. */
-  doll_requested_at?: string | null;
-  disguise_species_id: string | null;
-  disguise_subrace: string | null;
-  background_id: string | null;
-  max_hp: number;
-  current_hp: number;
-  temp_hp: number;
-  /** An extra AC calculation the character has; see the grammar below. */
-  ac_formula?: string | null;
-  speed: number;
-  /** Senses beyond the species' own ("darkvision 60 ft., blindsight 10 ft."); the battle map reads the ranges. */
-  senses?: string | null;
-  initiative_bonus: number;
-  current_initiative: number | null;
-  str: number;
-  dex: number;
-  con: number;
-  int: number;
-  wis: number;
-  cha: number;
-  /**
-   * Derived by the database from the levels spent on classes (`public.proficiency_bonus`, a computed field like
-   * `level`), so a query must select it by name; `*` does not include it. Never written.
-   */
-  proficiency_bonus: number;
-  skill_proficiencies: SkillProficiencies;
-  saving_throw_proficiencies: SaveKey[];
-  conditions: AppliedCondition[];
-  curses: string[];       // curse names, e.g. ["Mummy Rot", "Bestow Curse"]
-  inspiration: boolean;
-  death_save_successes: number;
-  death_save_failures: number;
-  portrait_url: string | null;  // tall profile image
-  portrait_focal_point?: { x: number; y: number } | null;
-  notes: string | null;
-  sort_order: number;
-  // Roleplay / identity (all optional — new fields, may be absent on legacy rows)
-  alignment?: string | null;
-  personality_traits?: string | null;
-  ideals?: string | null;
-  bonds?: string | null;
-  flaws?: string | null;
-  /** The player's own word that the AI may speak for this character when someone else plays them (#1021 row 26). */
-  ai_speaks?: boolean;
-  /** The Dungeon Master's word that the AI plays this character in chat while its player is away, at the DM's cost (#1021 row 26). Only the DM may change it. */
-  ai_stands_in?: boolean;
-  deity?: string | null;
-  deity_id?: string | null;
-  // Identity extras (optional — wizard collects these on the Identity step)
-  age?: string | null;
-  /** Birth date on the campaign's calendar (#1086); the year alone gives an age. */
-  born_year?: number | null;
-  born_month?: number | null;
-  born_day?: number | null;
-  gender?: string | null;
-  pronouns?: string | null;
-  height?: string | null;
-  physical_description?: string | null;
-  // Player-authored description visible to the whole party
-  player_description?: string | null;
-  // Experience points (optional — campaigns using milestone levelling leave it 0)
-  experience_points?: number;
-  /** The purse, in the campaign's own denominations (#934). */
-  coins: Coins;
-  // Proficiencies & languages
-  tool_proficiencies: string[];
-  languages: string[];
-  /** 2024-only: item ids (matching `Item.id`) of weapons this character has mastery with. Empty/unused under 2014. */
-  weapon_masteries: string[];
-  spell_slots: SpellSlotEntry[];
-  current_location_id: string | null;
-  /** Days in a row without food on the road; written only where the campaign counts food (rule `rations`, #1222). */
-  days_without_food: number;
-  carry_capacity_override: string | null; // expression: "*2", "+30", "-10", or bare number for absolute
-  hit_dice_remaining?: number | null;
-  /** Keyed by `FeatureUses.key`. `short_rest_regain` is what a short rest returns to a long-rest pool. */
-  class_resources: Record<string, { current: number; max: number; rest: "short" | "long" | "none"; short_rest_regain?: number }>;
-  class_choices: Record<string, unknown>;
-  active_infusions: { name: string; inv_item_id: string | null }[];
-  /** Player-defined attack buttons not derived from equipment (companion attacks, etc. — #568). */
-  custom_attacks: CustomAttack[];
-  level_choices: LevelChoices;
-  concentration?: ConcentrationState | null;
-  wildshape_state?: WildshapeState | null;
-  wildshapes_used?: number;
-  wildshape_reset?: string | null;
-  created_at: string;
-  updated_at: string;
-}
+/** Columns whose jsonb (or text) shape this file narrows; everything else is read straight from the generated row. */
+type PartyMemberNarrowed =
+  | "ruleset"
+  | "skill_proficiencies"
+  | "saving_throw_proficiencies"
+  | "conditions"
+  | "coins"
+  | "spell_slots"
+  | "class_resources"
+  | "class_choices"
+  | "active_infusions"
+  | "custom_attacks"
+  | "level_choices"
+  | "concentration"
+  | "wildshape_state"
+  | "portrait_focal_point"
+  | "doll";
 
-export interface ConcentrationState {
+/**
+ * Columns a hand-built `PartyMember` (a test fixture, a draft) may leave out. The database always returns them
+ * (`null` or a default), so a row read from it carries every one.
+ */
+type PartyMemberLoose =
+  | "assumed_from_id"
+  | "doll_requested_at"
+  | "ac_formula"
+  | "senses"
+  | "alignment"
+  | "personality_traits"
+  | "ideals"
+  | "bonds"
+  | "flaws"
+  | "ai_speaks"
+  | "ai_stands_in"
+  | "deity"
+  | "deity_id"
+  | "age"
+  | "born_year"
+  | "born_month"
+  | "born_day"
+  | "gender"
+  | "pronouns"
+  | "height"
+  | "physical_description"
+  | "player_description"
+  | "experience_points"
+  | "hit_dice_remaining"
+  | "wildshapes_used"
+  | "wildshape_reset";
+
+type PartyMemberRow = Tables<"party_members">;
+
+/**
+ * What the columns mean beyond their type:
+ * - `assumed_from_id`: The DM-offered character this one was copied from by "Play this character"; null otherwise.
+ * - `unspent_levels`: Levels the character holds and has not given to a class (a classless character's, a removed
+ *   class's).
+ * - `doll_requested_at`: When the player asked the DM to draw their doll (#975); null = no open ask.
+ * - `ac_formula`: An extra AC calculation the character has; see the grammar below.
+ * - `senses`: Senses beyond the species' own ("darkvision 60 ft., blindsight 10 ft."); the battle map reads the
+ *   ranges.
+ * - `curses`: curse names, e.g. ["Mummy Rot", "Bestow Curse"]
+ * - `portrait_url`: tall profile image.
+ * - `ai_speaks`: The player's own word that the AI may speak for this character when someone else plays them (#1021
+ *   row 26).
+ * - `ai_stands_in`: The Dungeon Master's word that the AI plays this character in chat while its player is away, at
+ *   the DM's cost (#1021 row 26). Only the DM may change it.
+ * - `born_year`: Birth date on the campaign's calendar (#1086); the year alone gives an age.
+ * - `player_description`: Player-authored description visible to the whole party.
+ * - `experience_points`: Experience points (optional — campaigns using milestone levelling leave it 0)
+ * - `weapon_masteries`: 2024-only: item ids (matching `Item.id`) of weapons this character has mastery with.
+ *   Empty/unused under 2014.
+ * - `days_without_food`: Days in a row without food on the road; written only where the campaign counts food (rule
+ *   `rations`, #1222).
+ * - `carry_capacity_override`: expression: "*2", "+30", "-10", or bare number for absolute.
+ */
+export type PartyMember = Omit<PartyMemberRow, PartyMemberNarrowed | PartyMemberLoose> &
+  Partial<Pick<PartyMemberRow, PartyMemberLoose>> & {
+    /** This character's own edition; changes only through `convert_party_member_ruleset`. */
+    ruleset: RulesetKey;
+    /**
+     * The character's level: its class rows plus `unspent_levels`. Derived by the database (`public.level`, a computed
+     * field), so a query must select it by name (`select("*, level")`); `*` does not include it. Never written.
+     * Rules that follow levels the character has spent (proficiency, hit dice, spells) read the class rows instead.
+     */
+    level: number;
+    /**
+     * Derived by the database from the levels spent on classes (`public.proficiency_bonus`, a computed field like
+     * `level`), so a query must select it by name; `*` does not include it. Never written.
+     */
+    proficiency_bonus: number;
+    /** Generated paper doll (jsonb, shape in @edge-shared/paperDoll/types.ts); never trust it, read with parseDollSheets. */
+    doll?: unknown;
+    portrait_focal_point?: { x: number; y: number } | null;
+    skill_proficiencies: SkillProficiencies;
+    saving_throw_proficiencies: SaveKey[];
+    conditions: AppliedCondition[];
+    /** The purse, in the campaign's own denominations (#934). */
+    coins: Coins;
+    spell_slots: SpellSlotEntry[];
+    /** Keyed by `FeatureUses.key`. `short_rest_regain` is what a short rest returns to a long-rest pool. */
+    class_resources: Record<
+      string,
+      { current: number; max: number; rest: "short" | "long" | "none"; short_rest_regain?: number }
+    >;
+    class_choices: Record<string, Json | undefined>;
+    active_infusions: { name: string; inv_item_id: string | null }[];
+    /** Player-defined attack buttons not derived from equipment (companion attacks, etc. — #568). */
+    custom_attacks: CustomAttack[];
+    level_choices: LevelChoices;
+    concentration?: ConcentrationState | null;
+    wildshape_state?: WildshapeState | null;
+  };
+
+export type ConcentrationState = {
   spellId: string | null;
   spellName: string;
   castAtLevel: number;
   startedRound: number | null;
   appliedEffectIds: string[];
-}
+};
 
 /**
  * `level` is derived (the class rows plus `unspent_levels`), so it is never written; a character's classes are its
  * `character_classes` rows. `unspent_levels` defaults to 0 and is set only for a character created without a class.
  */
-export type PartyMemberInsert = Omit<PartyMember, "id" | "user_id" | "owner_user_id" | "is_dm_managed" | "assumed_from_id" | "ac" | "created_at" | "updated_at" | "level_choices" | "ruleset" | "level" | "proficiency_bonus" | "unspent_levels" | "days_without_food"> & {
+export type PartyMemberInsert = Omit<PartyMember, "id" | "user_id" | "owner_user_id" | "is_dm_managed" | "assumed_from_id" | "created_at" | "updated_at" | "level_choices" | "ruleset" | "level" | "proficiency_bonus" | "unspent_levels" | "days_without_food" | "doll"> & {
   unspent_levels?: number;
   owner_user_id?: string | null;
   /** The column's default (0) for a new character: nobody starts out hungry. */
@@ -278,11 +270,13 @@ export type PartyMemberInsert = Omit<PartyMember, "id" | "user_id" | "owner_user
   level_choices?: LevelChoices;
   ruleset: RulesetKey;
 };
-/** `ruleset` is not client-writable: it changes only through `convert_party_member_ruleset`. */
-export type PartyMemberUpdate = Partial<Omit<PartyMemberInsert, "ruleset">> & {
-  /** The retired stored AC can only be cleared (the one-time notice's "Got it"), never set. */
-  ac?: null;
-};
+/**
+ * `ruleset` is not client-writable: it changes only through `convert_party_member_ruleset`.
+ *
+ * What the columns mean beyond their type:
+ * - `ac`: The retired stored AC can only be cleared (the one-time notice's "Got it"), never set.
+ */
+export type PartyMemberUpdate = Partial<Omit<PartyMemberInsert, "ruleset">>;
 
 // ── AC formula ───────────────────────────────────────────────────────────────
 // Armour Class is calculated from the character and their gear (`@/rules/armorClass`),

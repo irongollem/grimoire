@@ -7,7 +7,7 @@ const beat = (id: string, x: number, y: number): QuestBeat => ({
   id, quest_id: "quest", campaign_id: "campaign", title: id, dm_content: null, secret: false, canon_secret_id: null, audience: "party", audience_members: [],
   read_aloud: null, how_it_plays: null, converge_mode: "any",
   rumor_text: null, reveal_text: null, visibility: "hidden", kind: "neutral",
-  presentation_hint: null, canvas_x: x, canvas_y: y, is_improvised: false, staged_at_location_id: null, improv_reviewed_at: null,
+  presentation_hint: null, canvas_x: x, canvas_y: y, is_improvised: false, staged_at_location_id: null, improv_reviewed_at: null, what_happened: null, ai_provenance: null,
   created_by: "dm", created_at: "now", updated_at: "now",
 });
 

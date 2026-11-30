@@ -110,7 +110,7 @@ async function fetchPlayerSitePlan(
 ): Promise<PlayerSitePlan> {
   const { data, error } = await supabase.rpc("get_player_visible_site_state", {
     p_site_location_id: siteLocationId,
-    p_play_as_member_id: previewPartyMemberId,
+    p_play_as_member_id: previewPartyMemberId ?? undefined,
   });
   if (error) throw error;
   return parsePlayerSitePlan(data);

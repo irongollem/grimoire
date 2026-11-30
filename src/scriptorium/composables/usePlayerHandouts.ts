@@ -33,7 +33,7 @@ export type PlayerHandoutSummary = Pick<
 export async function fetchHandouts(campaignId: string, playAsMemberId: string | null = null): Promise<PlayerHandoutSummary[]> {
   const { data, error } = await supabase.rpc("get_player_handouts", {
     p_campaign_id: campaignId,
-    p_play_as_member_id: playAsMemberId,
+    p_play_as_member_id: playAsMemberId ?? undefined,
   });
   if (error) throw error;
   return data as PlayerHandoutSummary[];
@@ -56,7 +56,7 @@ export async function fetchHandout(
   const { data, error } = await supabase.rpc("get_player_handout", {
     p_document_id: id,
     ...(chapterId ? { p_chapter_id: chapterId } : {}),
-    p_play_as_member_id: playAsMemberId,
+    p_play_as_member_id: playAsMemberId ?? undefined,
   });
   if (error) {
     if (error.code === NOT_AUTHORIZED) return null;

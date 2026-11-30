@@ -242,7 +242,7 @@ describe("executeImport into a new campaign", () => {
 
 describe("scriptorium books in a bundle", () => {
   const doc = (over: Record<string, unknown> = {}) => ({
-    id: "doc-1", title: "Session 1 Recap", kind: "book", word_count: 9, player_visible_to: ["pm-source"], page_furniture: [], ...over,
+    id: "doc-1", title: "Session 1 Recap", kind: "book", word_count: 9, audience: "members", audience_members: ["pm-source"], drawn_for: "players", page_furniture: [], ...over,
   });
   const chapter = (id: string, over: Record<string, unknown> = {}) => ({
     id, document_id: "doc-1", position: 0, title: "", word_count: 0,
@@ -292,9 +292,19 @@ describe("scriptorium books in a bundle", () => {
 
   it("imports with an empty audience, the owner set to the importer, and no word_count of its own", async () => {
     const { books } = await importBooks(emptyBundle({ scriptorium_documents: [doc()], scriptorium_chapters: [chapter("ch-1")] }));
-    expect(books[0].player_visible_to).toEqual([]);
+    expect(books[0]).toMatchObject({ audience: "nobody", audience_members: [], drawn_for: "players" });
     expect(books[0].user_id).toBe("importer");
     expect(books[0]).not.toHaveProperty("word_count");
+  });
+
+  // Bug caught: an older file's text audience ('players') inserted into the enum column (the whole import fails) or lost
+  // (the book is then drawn for the DM), and its latch left on the insert.
+  it("an older file's book keeps what it was drawn for and imports as nobody", async () => {
+    const old = doc({ audience: "dm", player_visible_to: ["pm-source"], shared_with_party: true, drawn_for: undefined });
+    const { books } = await importBooks(emptyBundle({ scriptorium_documents: [old], scriptorium_chapters: [chapter("ch-1")] }));
+    expect(books[0]).toMatchObject({ audience: "nobody", audience_members: [], drawn_for: "dm" });
+    expect(books[0]).not.toHaveProperty("player_visible_to");
+    expect(books[0]).not.toHaveProperty("shared_with_party");
   });
 
   it("an old bundle with document content imports as one chapter", async () => {
@@ -740,13 +750,14 @@ describe("a bundle written before #1292 6b imports with nobody told (#1292 PR 6b
       faction_npcs: [{ id: "fn1", faction_id: "f1", npc_id: "n1", ...old }],
       pantheons: [{ id: "p1", name: "The Hearth", ...old }],
       deities: [{ id: "d1", name: "The Kettle Witch", pantheon_id: "p1", ...old }],
+      notes: [{ id: "no1", title: "Rumour", ...old }],
     });
     await executeImport({
       bundle,
-      includeTypes: new Set(["npcs", "locations", "factions", "pantheons", "deities"]),
+      includeTypes: new Set(["npcs", "locations", "factions", "pantheons", "deities", "notes"]),
       campaignId: "camp-new",
     });
-    for (const table of ["npcs", "locations", "factions", "faction_npcs", "pantheons", "deities"]) {
+    for (const table of ["npcs", "locations", "factions", "faction_npcs", "pantheons", "deities", "notes"]) {
       const [row] = fake.rows(table);
       expect(row, table).toMatchObject({ audience: "nobody", audience_members: [] });
       expect(row, table).not.toHaveProperty("player_visible_to");

@@ -17,8 +17,11 @@
  * There is exactly one shape for all three uses on purpose: a second shape
  * for e.g. the DB column would drift from what the badge or the XMP packet
  * expects, and drift here is a compliance gap, not just a bug.
+ *
+ * A `type`, not an `interface`: it is written to a jsonb column, and only a type alias is assignable to the
+ * generated `Json` (an interface has no index signature).
  */
-export interface AiProvenance {
+export type AiProvenance = {
   /** Which generator produced this, e.g. "npc", "monster-portrait", "chronicle-recap" — free-form, one value per generator surface. */
   generatorType: string;
   /** AI provider, e.g. "openai", "google", "anthropic". */
@@ -34,4 +37,4 @@ export interface AiProvenance {
    * history (architecture doc §3).
    */
   edited: boolean;
-}
+};

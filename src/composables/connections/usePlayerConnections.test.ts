@@ -50,7 +50,7 @@ describe("usePlayerConnections", () => {
   // nobody-in-particular for a real player (null).
   function knownTo(memberId: string | null) {
     fake.onRpc("get_player_connections", (args) =>
-      args.p_play_as_member_id === memberId && args.p_campaign_id === "c1" ? [row({})] : [],
+      (args.p_play_as_member_id ?? null) === memberId && args.p_campaign_id === "c1" ? [row({})] : [],
     );
   }
 
@@ -97,7 +97,7 @@ describe("useViewerMemberId", () => {
     const auth = useAuthStore();
     const seat: CampaignMember = {
       id: "m1", campaign_id: "c1", user_id: "u1", role: "player", party_member_id: "pm-seat",
-      display_name: null, joined_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
+      display_name: null, held_chair: false, seated_at: null, joined_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
     };
     auth.membership = seat;
     const viewer = useViewerMemberId();

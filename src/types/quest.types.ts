@@ -1,14 +1,11 @@
+import type { Enums, Tables, TablesInsert } from "./database.generated.ts";
 import type { Audience } from "./audience.types.ts";
 import type { Coins } from "../lib/currency/currency.ts";
 import type { LocationType } from "./location.types.ts";
 import type { AiProvenance } from "../ai/provenance.ts";
 import { LOCATION_STATE_FACT_LABELS, type LocationStateFact } from "./locationState.types.ts";
 
-export type QuestStatus =
-  | "undiscovered"
-  | "active"
-  | "completed"
-  | "failed";
+export type QuestStatus = Enums<"quest_status_enum">;
 
 export const QUEST_STATUSES: QuestStatus[] = [
   "undiscovered",
@@ -31,51 +28,31 @@ export const QUEST_STATUS_COLORS: Record<QuestStatus, string> = {
   failed: "#dc2626",
 };
 
-export interface Quest {
-  id: string;
-  user_id: string;
-  campaign_id: string | null;
-  parent_quest_id: string | null;
-  /** The canon arc the quest belongs to (#1258). */
-  arc_id: string | null;
-  title: string;
-  /**
-   * The blurb that lets you tell what a quest is without opening it. One
-   * line, by CHECK (`quests_summary_is_one_line`, migration `20260906160921`)
-   * — not prose, which belongs on a beat. Shown on the DM quest card, the
-   * kanban board, the player quest log and the player quest page, and matched
-   * by quest search. Player-facing: never put a DM secret here (#799). See
-   * `QUEST_SUMMARY_MAX` (`src/lib/quests/summary.ts`) for the enforced cap.
-   */
-  summary: string | null;
-  /** The quest's own DM notes: rich-text JSON, the same encoding as `quest_beats.dm_content`. */
-  dm_content: string | null;
-  status: QuestStatus;
-  giver_npc_id: string | null;
-  location_id: string | null;
-  tags: string[];
-  started_at: string | null;
-  resolved_at: string | null;
-  ai_provenance?: AiProvenance | null;
-  /**
-   * The beat the story begins at — the cockpit's start default and the
-   * overview's "Opens at". Database-defaulted to the first beat and
-   * reassigned on archive/delete by `private.settle_quest_entry_beat()`
-   * (migration `20260909194207`); null only while the quest has no beats.
-   */
-  entry_beat_id: string | null;
-  /**
-   * What completing the quest is worth in XP, shared by the party, in a campaign with the Experience Points rule
-   * (#1021 row 27, `20261119192723`); null for none. Given once, by the database, when the quest is completed.
-   */
-  xp_reward: number | null;
-  /** When the quest's XP was given; set by the database only. */
-  xp_awarded_at: string | null;
-  created_at: string;
-  updated_at: string;
-}
+/**
+ * A `quests` row.
+ *
+ * Column notes:
+ * - `arc_id`: The canon arc the quest belongs to (#1258).
+ * - `summary`: The blurb that lets you tell what a quest is without opening it. One line, by CHECK
+ *   (`quests_summary_is_one_line`, migration `20260906160921`) — not prose, which belongs on a beat. Shown on the DM
+ *   quest card, the kanban board, the player quest log and the player quest page, and matched by quest search.
+ *   Player-facing: never put a DM secret here (#799). See `QUEST_SUMMARY_MAX` (`src/lib/quests/summary.ts`) for the
+ *   enforced cap.
+ * - `dm_content`: The quest's own DM notes: rich-text JSON, the same encoding as `quest_beats.dm_content`.
+ * - `entry_beat_id`: The beat the story begins at — the cockpit's start default and the overview's "Opens at".
+ *   Database-defaulted to the first beat and reassigned on archive/delete by `private.settle_quest_entry_beat()`
+ *   (migration `20260909194207`); null only while the quest has no beats.
+ * - `xp_reward`: What completing the quest is worth in XP, shared by the party, in a campaign with the Experience
+ *   Points rule (#1021 row 27, `20261119192723`); null for none. Given once, by the database, when the quest is
+ *   completed.
+ * - `xp_awarded_at`: When the quest's XP was given; set by the database only.
+ */
+export type Quest = Omit<Tables<"quests">, "ai_provenance"> & {
+  ai_provenance: AiProvenance | null;
+};
 
-export type QuestInsert = Omit<Quest, "id" | "user_id" | "created_at" | "updated_at" | "entry_beat_id" | "dm_content" | "xp_reward" | "xp_awarded_at" | "arc_id"> & {
+export type QuestInsert = Omit<Quest, "id" | "user_id" | "created_at" | "updated_at" | "entry_beat_id" | "dm_content" | "xp_reward" | "xp_awarded_at" | "arc_id" | "ai_provenance" | "demo_source"> & {
+  ai_provenance?: AiProvenance | null;
   /** Omit to take the column default of null. */
   dm_content?: string | null;
   arc_id?: string | null;
@@ -93,26 +70,21 @@ export type QuestUpdate = Partial<QuestInsert> & { entry_beat_id?: string | null
  */
 export type QuestObjectiveStatus = "dormant" | "pending" | "complete" | "failed";
 
-export interface QuestObjective {
-  id: string;
-  quest_id: string;
-  description: string;
+/**
+ * A `quest_objectives` row.
+ *
+ * Column notes:
+ * - `due_year`: An in-world due date (#1011, migration `20261007214426`): all three set or all three null. When the
+ *   campaign's date moves past it, a still-pending objective of an active quest fails and its rules cascade.
+ *   Inclusive: due on the 14th fails when the date becomes the 15th.
+ */
+export type QuestObjective = Omit<Tables<"quest_objectives">, "status"> & {
   /**
    * Replaces the old `is_done` boolean, which could not say that an objective
    * *failed* — the one outcome a branching story exists to produce.
    */
   status: QuestObjectiveStatus;
-  sort_order: number;
-  /**
-   * An in-world due date (#1011, migration `20261007214426`): all three set or
-   * all three null. When the campaign's date moves past it, a still-pending
-   * objective of an active quest fails and its rules cascade. Inclusive: due
-   * on the 14th fails when the date becomes the 15th.
-   */
-  due_year: number | null;
-  due_month: number | null;
-  due_day: number | null;
-}
+};
 
 /**
  * A progress clock (#1011, `quest_clocks`): N segments the DM ticks in the run
@@ -120,21 +92,12 @@ export interface QuestObjective {
  * it (`on_clock_id`). It never ticks by itself; a calendar deadline is an
  * objective's `due_*`, not a clock. `filled` moves only through
  * `tick_quest_clock` or a rule, so the client cannot write it.
+ *
+ * Column notes:
+ * - `moves_force_id`: The canon force this clock moves (#1255): ticking the clock ticks the force the same way, in
+ *   the database.
  */
-export interface QuestClock {
-  id: string;
-  campaign_id: string;
-  quest_id: string;
-  label: string;
-  segments: number;
-  filled: number;
-  sort_order: number;
-  created_by: string | null;
-  /** The canon force this clock moves (#1255): ticking the clock ticks the force the same way, in the database. */
-  moves_force_id: string | null;
-  created_at: string;
-  updated_at: string;
-}
+export type QuestClock = Tables<"quest_clocks">;
 
 export type QuestClockInsert = Pick<QuestClock, "campaign_id" | "quest_id" | "label" | "segments"> & {
   id?: string;
@@ -231,15 +194,15 @@ export const QUEST_CONSEQUENCE_OBJECTIVE_STATUSES: readonly QuestConsequenceObje
 export const QUEST_CONSEQUENCE_LOCATION_FACTS: readonly LocationStateFact[] = ["explored", "cleared", "looted"];
 export const QUEST_CONSEQUENCE_LOCATION_FACT_LABELS: Record<LocationStateFact, string> = LOCATION_STATE_FACT_LABELS;
 
-export interface CalendarEventConsequencePayload {
+export type CalendarEventConsequencePayload = {
   title: string;
   event_type: string;
   description?: string;
-}
+};
 
-export interface BroadcastConsequencePayload {
+export type BroadcastConsequencePayload = {
   message: string;
-}
+};
 
 /**
  * How far along the ladder to move, signed (#831). Relative rather than
@@ -266,24 +229,24 @@ export type NpcStance = (typeof NPC_RELATIONSHIP_LADDER)[number];
  * (`player_journal_entries` / `npc_favors` / `party_milestones`), not what a
  * DM types.
  */
-export interface KnowledgeConsequencePayload {
+export type KnowledgeConsequencePayload = {
   text: string;
-}
+};
 
 /** `owe_favor` also requires `target_npc_id` (`quest_consequences_npc_pair`,
  *  alongside `shift_npc_relationship`) — the favour is pinned to that NPC's page. */
-export interface FavorConsequencePayload {
+export type FavorConsequencePayload = {
   text: string;
-}
+};
 
-export interface MilestoneConsequencePayload {
+export type MilestoneConsequencePayload = {
   text: string;
-}
+};
 
 /** `tick_clock` (#1011): segments to add, signed; clamped by the database. */
-export interface ClockTickConsequencePayload {
+export type ClockTickConsequencePayload = {
   step: number;
-}
+};
 
 export type QuestConsequenceActionPayload =
   | ClockTickConsequencePayload
@@ -306,77 +269,53 @@ export type QuestConsequenceActionPayload =
  * Replaces `quest_objective_effects` (event → state) and `quest_triggers`
  * (state → world action), which were two ends of the same sentence and never
  * composed (#794). See `supabase/migrations/20260905215424_one_consequence_mechanism.sql`.
+ *
+ * Column notes:
+ * - `on_location_id`: A place's durable fact (#869,
+ *   `supabase/migrations/20260909140236_a_quest_rule_can_watch_a_place.sql`). Fires when `on_location_id` gains a
+ *   **true** `on_location_fact` assertion in `location_state_events` — taking a fact back never un-fires a rule, same
+ *   as every other consequence undoing only via the DM's own act. Only a location fact fires; a door fact (unlocked,
+ *   found) is play state of a way out, not of a place, and can never populate this pair.
+ * - `on_clock_id`: A clock filling up (#1011).
+ * - `after_days`: In-world days between the condition firing and the action performing. Zero performs inside the same
+ *   transaction as the condition. Honoured for the two world actions; a ledger verb applies immediately regardless —
+ *   see `private.apply_quest_consequences`.
+ * - `target_objective_id`: Required for a ledger verb, forbidden for a world action — the other objective a ledger
+ *   verb moves. Never the same objective named by `on_objective_id` (no self-reference).
+ * - `target_npc_id`: The NPC a `shift_npc_relationship` rule moves (#831). Set exactly when the action is that one,
+ *   enforced by `quest_consequences_npc_pair`.
+ * - `target_quest_id`: The quest an `unlock_quest` rule promotes out of `undiscovered` (#836). Deliberately **not**
+ *   `parent_quest_id`: "unlocked by" and "child of" are different relations. One trigger can legitimately open both a
+ *   sequel and something unrelated, so belonging stays an authoring choice made separately.
+ * - `target_document_id`: The Scriptorium document a `give_handout` rule hands to the whole party (migration
+ *   `20261004110516`). Set exactly when the action is that one, and always a document of the quest's own campaign.
+ * - `target_clock_id`: The clock a `tick_clock` rule ticks (#1011).
+ * - `target_location_id`: Where a `move_npc` rule moves `target_npc_id` (#1011).
+ * - `target_faction_id`: The faction whose party standing a `shift_faction_standing` rule moves (#1011).
+ * - `entry_beat_id`: unlock_quest only: the beat of `target_quest_id` the party comes in at through this bridge
+ *   (migration `20260909194207`). Composite FK onto the target quest's own beats — a bridge can only name a beat of
+ *   the quest it unlocks. Null means "the target's own `entry_beat_id`".
  */
-export interface QuestConsequence {
-  id: string;
-  quest_id: string;
-  on_beat_id: string | null;
-  on_edge_id: string | null;
-  on_objective_id: string | null;
+export type QuestConsequence = Omit<Tables<"quest_consequences">, "on_objective_status" | "on_location_fact" | "on_beat_outcome" | "action" | "action_payload"> & {
   on_objective_status: QuestConsequenceObjectiveStatus | null;
-  on_quest_settled: boolean;
-  /**
-   * A place's durable fact (#869, `supabase/migrations/20260909140236_a_quest_rule_can_watch_a_place.sql`).
-   * Fires when `on_location_id` gains a **true** `on_location_fact` assertion
-   * in `location_state_events` — taking a fact back never un-fires a rule,
-   * same as every other consequence undoing only via the DM's own act. Only a
-   * location fact fires; a door fact (unlocked, found) is play state of a way
-   * out, not of a place, and can never populate this pair.
-   */
-  on_location_id: string | null;
   on_location_fact: LocationStateFact | null;
-  /** A clock filling up (#1011). */
-  on_clock_id: string | null;
   /** Which outcome of arriving at `on_beat_id` fires the rule: `arrived`
    *  (the default) or `failed` ("if it goes wrong"). */
   on_beat_outcome: "arrived" | "failed";
-  /** In-world days between the condition firing and the action performing.
-   *  Zero performs inside the same transaction as the condition. Honoured for
-   *  the two world actions; a ledger verb applies immediately regardless —
-   *  see `private.apply_quest_consequences`. */
-  after_days: number;
   action: QuestConsequenceAction;
-  /** Required for a ledger verb, forbidden for a world action — the other
-   *  objective a ledger verb moves. Never the same objective named by
-   *  `on_objective_id` (no self-reference). */
-  target_objective_id: string | null;
-  /** The NPC a `shift_npc_relationship` rule moves (#831). Set exactly when
-   *  the action is that one, enforced by `quest_consequences_npc_pair`. */
-  target_npc_id: string | null;
-  /**
-   * The quest an `unlock_quest` rule promotes out of `undiscovered` (#836).
-   *
-   * Deliberately **not** `parent_quest_id`: "unlocked by" and "child of" are
-   * different relations. One trigger can legitimately open both a sequel and
-   * something unrelated, so belonging stays an authoring choice made separately.
-   */
-  target_quest_id: string | null;
-  /** The Scriptorium document a `give_handout` rule hands to the whole party
-   *  (migration `20261004110516`). Set exactly when the action is that one,
-   *  and always a document of the quest's own campaign. */
-  target_document_id: string | null;
-  /** The clock a `tick_clock` rule ticks (#1011). */
-  target_clock_id: string | null;
-  /** Where a `move_npc` rule moves `target_npc_id` (#1011). */
-  target_location_id: string | null;
-  /** The faction whose party standing a `shift_faction_standing` rule moves (#1011). */
-  target_faction_id: string | null;
-  /**
-   * unlock_quest only: the beat of `target_quest_id` the party comes in at
-   * through this bridge (migration `20260909194207`). Composite FK onto the
-   * target quest's own beats — a bridge can only name a beat of the quest it
-   * unlocks. Null means "the target's own `entry_beat_id`".
-   */
-  entry_beat_id: string | null;
   action_payload: QuestConsequenceActionPayload;
-  created_at: string;
-  updated_at: string;
-}
+};
 
-export type QuestConsequenceInsert = Omit<QuestConsequence, "id" | "created_at" | "updated_at" | "entry_beat_id" | "on_beat_outcome"> & {
-  entry_beat_id?: string | null;
+export type QuestConsequenceInsert = Omit<
+  TablesInsert<"quest_consequences">,
+  "id" | "created_at" | "updated_at" | "on_objective_status" | "on_location_fact" | "on_beat_outcome" | "action" | "action_payload"
+> & {
+  on_objective_status?: QuestConsequenceObjectiveStatus | null;
+  on_location_fact?: LocationStateFact | null;
   /** Omitted means `arrived`, the column default. */
   on_beat_outcome?: QuestConsequence["on_beat_outcome"];
+  action: QuestConsequenceAction;
+  action_payload: QuestConsequenceActionPayload;
 };
 
 /**
@@ -386,18 +325,7 @@ export type QuestConsequenceInsert = Omit<QuestConsequence, "id" | "created_at" 
  * Lives here rather than in `npc.types.ts`: this is quest payoff pinned to an
  * NPC, so it lives here and not on the NPC.
  */
-export interface NpcFavor {
-  id: string;
-  campaign_id: string;
-  npc_id: string;
-  quest_id: string | null;
-  text: string;
-  source_event_id: string | null;
-  settled_at: string | null;
-  created_by: string | null;
-  created_at: string;
-  updated_at: string;
-}
+export type NpcFavor = Tables<"npc_favors">;
 
 export type NpcFavorInsert = Omit<NpcFavor, "id" | "created_at" | "updated_at" | "settled_at" | "created_by"> & {
   created_by?: string | null;
@@ -409,16 +337,7 @@ export type NpcFavorInsert = Omit<NpcFavor, "id" | "created_at" | "updated_at" |
  * by hand on the party screen. Lives here rather than in `party.types.ts` for
  * the same reason `NpcFavor` lives here: it is quest payoff, not party state.
  */
-export interface PartyMilestone {
-  id: string;
-  campaign_id: string;
-  quest_id: string | null;
-  text: string;
-  source_event_id: string | null;
-  created_by: string | null;
-  created_at: string;
-  updated_at: string;
-}
+export type PartyMilestone = Tables<"party_milestones">;
 
 export type PartyMilestoneInsert = Omit<PartyMilestone, "id" | "created_at" | "updated_at" | "created_by"> & {
   created_by?: string | null;
@@ -458,69 +377,46 @@ export const QUEST_BEAT_KIND_LABELS: Record<(typeof QUEST_BEAT_KINDS)[number], s
  */
 export type QuestConvergeMode = "any" | "all";
 
-export interface QuestBeat {
-  id: string;
-  quest_id: string;
-  campaign_id: string;
-  title: string;
-  dm_content: string | null;
-  /** A secret beat is never rumored on a move: it stays hidden until revealed by hand or arrived at. */
-  secret: boolean;
-  /** The canon secret this beat's secret is (#1255); the beat shows its words. DM only, never in a player projection. */
-  canon_secret_id: string | null;
-  read_aloud: string | null;
-  /**
-   * `outcomes`/`consequences` are gone (migration `20260908210320`): a beat's
-   * prose columns for "what usually happens" and "what changes later" folded
-   * into this field as trailing paragraphs, and the three world verbs
-   * (`grant_knowledge`/`owe_favor`/`award_milestone`) replace the part that
-   * was actually a mechanism rather than guidance.
-   */
-  how_it_plays: string | null;
-  /**
-   * What the table actually did at this beat, in the DM's words (#1021, migration `20261119121059`). The other
-   * prose fields are the plan; this is the outcome. Optional on the type because nothing requires it at create
-   * time and most beats never get one. DM-side only: the player projection does not carry it.
-   */
-  what_happened?: string | null;
-  rumor_text: string | null;
-  reveal_text: string | null;
+/**
+ * A `quest_beats` row.
+ *
+ * Column notes:
+ * - `secret`: A secret beat is never rumored on a move: it stays hidden until revealed by hand or arrived at.
+ * - `canon_secret_id`: The canon secret this beat's secret is (#1255); the beat shows its words. DM only, never in a
+ *   player projection.
+ * - `how_it_plays`: `outcomes`/`consequences` are gone (migration `20260908210320`): a beat's prose columns for "what
+ *   usually happens" and "what changes later" folded into this field as trailing paragraphs, and the three world
+ *   verbs (`grant_knowledge`/`owe_favor`/`award_milestone`) replace the part that was actually a mechanism rather
+ *   than guidance.
+ * - `what_happened`: What the table actually did at this beat, in the DM's words (#1021, migration `20261119121059`).
+ *   The other prose fields are the plan; this is the outcome. Optional on the type because nothing requires it at
+ *   create time and most beats never get one. DM-side only: the player projection does not carry it.
+ * - `audience`: Who sees this beat once it is shown: the party (any character, a late joiner too), the named
+ *   `audience_members`, or nobody (#1292 PR 6a). A quest follows its beats, so a members-only beat is a members-only
+ *   quest for everyone else.
+ * - `staged_at_location_id`: Where this beat happens. Singular: a beat is one event in one place; a scene spanning
+ *   two places is two beats. Any location qualifies — being a *site* with a floor plan is what unlocks the run
+ *   cockpit's room surface, not a precondition for naming the place (`isSiteType`, `lib/locations/tiers.ts`).
+ *   Replaces the `location_set` attachment and its unenforceable `metadata.room_ids` list (#797, migration
+ *   `20260906113143`).
+ */
+export type QuestBeat = Omit<Tables<"quest_beats">, "visibility" | "kind" | "converge_mode" | "ai_provenance"> & {
   visibility: QuestBeatVisibility;
-  /**
-   * Who sees this beat once it is shown: the party (any character, a late joiner too), the named `audience_members`,
-   * or nobody (#1292 PR 6a). A quest follows its beats, so a members-only beat is a members-only quest for everyone else.
-   */
-  audience: Audience;
-  audience_members: string[];
   kind: QuestBeatKind;
-  presentation_hint: string | null;
   /**
    * `any`: every arriving thread proceeds on its own. `all`: the beat holds
    * each arriving thread until every incoming route has been walked, then
    * merges them into one cursor (#853's converge beat).
    */
   converge_mode: QuestConvergeMode;
-  /**
-   * Where this beat happens. Singular: a beat is one event in one place; a
-   * scene spanning two places is two beats. Any location qualifies — being a
-   * *site* with a floor plan is what unlocks the run cockpit's room surface,
-   * not a precondition for naming the place (`isSiteType`, `lib/locations/tiers.ts`).
-   * Replaces the `location_set` attachment and its unenforceable
-   * `metadata.room_ids` list (#797, migration `20260906113143`).
-   */
-  staged_at_location_id: string | null;
-  canvas_x: number;
-  canvas_y: number;
-  is_improvised: boolean;
-  improv_reviewed_at: string | null;
   /** Set by "Fill with AI" on the beat page; flipped to `edited` once the DM changes the filled text. */
-  ai_provenance?: AiProvenance | null;
-  created_by: string | null;
-  created_at: string;
-  updated_at: string;
-}
+  ai_provenance: AiProvenance | null;
+};
 
-export type QuestBeatInsert = Omit<QuestBeat, "id" | "created_by" | "created_at" | "updated_at" | "staged_at_location_id" | "secret" | "audience" | "audience_members" | "canon_secret_id"> & {
+export type QuestBeatInsert = Omit<QuestBeat, "id" | "created_by" | "created_at" | "updated_at" | "staged_at_location_id" | "secret" | "audience" | "audience_members" | "canon_secret_id" | "ai_provenance" | "what_happened"> & {
+  ai_provenance?: AiProvenance | null;
+  /** Nothing requires it at create time and most beats never get one. */
+  what_happened?: string | null;
   id?: string;
   /** Omit to take the column defaults: the party, no named members. */
   audience?: Audience;
@@ -538,20 +434,15 @@ export type QuestBeatUpdate = Partial<Omit<QuestBeatInsert, "quest_id" | "campai
  *  spawns a thread and leaves the current cursor alone. Gates apply to both. */
 export type QuestRouteKind = "choice" | "parallel";
 
-export interface QuestBeatEdge {
-  id: string;
-  quest_id: string;
-  campaign_id: string;
-  source_beat_id: string;
-  target_beat_id: string;
-  created_by: string | null;
-  created_at: string;
+/**
+ * A `quest_beat_edges` row.
+ *
+ * Column notes:
+ * - `label`: What the party does to take this route. On a `parallel` route it also names the thread the route opens.
+ * - `note`: The DM's note on this route.
+ */
+export type QuestBeatEdge = Omit<Tables<"quest_beat_edges">, "route_kind" | "gate_mode"> & {
   route_kind: QuestRouteKind;
-  /** What the party does to take this route. On a `parallel` route it also
-   *  names the thread the route opens. */
-  label: string | null;
-  /** The DM's note on this route. */
-  note: string | null;
   /** How the route's gate conditions combine (#1011): `all` must each hold,
    *  `any` needs one. Meaningless with fewer than two conditions. */
   gate_mode: QuestGateMode;
@@ -565,7 +456,7 @@ export interface QuestBeatEdge {
    * coerced default.
    */
   gate?: QuestRouteGate | null;
-}
+};
 
 export type QuestBeatEdgeInsert = Omit<QuestBeatEdge, "id" | "created_by" | "created_at" | "gate" | "gate_mode" | "note"> & {
   gate_mode?: QuestGateMode;
@@ -585,16 +476,9 @@ export type QuestGateMode = "all" | "any";
  * it has failed" is `["dormant", "pending", "complete"]`; at most three of
  * the four, since all four would be no condition at all.
  */
-export interface QuestBeatEdgeGate {
-  id: string;
-  edge_id: string;
-  quest_id: string;
-  campaign_id: string;
-  objective_id: string;
+export type QuestBeatEdgeGate = Omit<Tables<"quest_beat_edge_gates">, "statuses"> & {
   statuses: QuestObjectiveStatus[];
-  created_at: string;
-  updated_at: string;
-}
+};
 
 /** One condition as read for display, with whether it holds right now. */
 export interface QuestRouteGateCondition {
@@ -641,23 +525,14 @@ export type QuestThreadStatus = "live" | "waiting" | "closed" | "merged";
  * One live cursor of a quest (#853, `quest_threads`). A quest holds as many as
  * the story has open at once; a parallel route spawns one, a converge-all beat
  * merges them. Every quest that predates threads has exactly one, named "Main".
+ *
+ * Column notes:
+ * - `opened_by_edge_id`: The parallel route that opened this thread, when one did. Null for a thread opened by hand
+ *   or for the Main thread.
  */
-export interface QuestThread {
-  id: string;
-  campaign_id: string;
-  quest_id: string;
-  label: string;
+export type QuestThread = Omit<Tables<"quest_threads">, "status"> & {
   status: QuestThreadStatus;
-  /** The parallel route that opened this thread, when one did. Null for a
-   *  thread opened by hand or for the Main thread. */
-  opened_by_edge_id: string | null;
-  parent_thread_id: string | null;
-  merged_into_thread_id: string | null;
-  created_by: string | null;
-  created_at: string;
-  closed_at: string | null;
-  updated_at: string;
-}
+};
 
 /**
  * One quest's live cursor. Keyed `(campaign_id, quest_id, thread_id)`: a party
@@ -666,20 +541,11 @@ export interface QuestThread {
  * single quest running several threads at once (#853) — so "where the party
  * is" is a set of positions, not one, and not even one per quest.
  */
-export interface QuestRuntimeState {
-  campaign_id: string;
-  quest_id: string;
-  thread_id: string;
-  current_beat_id: string | null;
+export type QuestRuntimeState = Omit<Tables<"quest_runtime_state">, "return_stack" | "visit_stack" | "status"> & {
   return_stack: QuestRuntimePosition[];
   visit_stack: QuestRuntimePosition[];
-  visit_index: number;
   status: QuestRuntimeStatus;
-  version: number;
-  updated_by: string | null;
-  created_at: string;
-  updated_at: string;
-}
+};
 
 /** `waiting`: parked at a converge-all beat. The story stopped it, not the DM,
  *  and it resumes on its own when the last thread arrives (#853). There is no
@@ -843,29 +709,19 @@ export interface QuestRuntimeContext {
   held: QuestHeldPayoff[];
 }
 
-export interface QuestBeatTransition {
-  id: string;
-  campaign_id: string;
-  from_quest_id: string | null;
-  from_beat_id: string | null;
-  to_quest_id: string | null;
-  to_beat_id: string | null;
+/**
+ * A `quest_beat_transitions` row.
+ *
+ * Column notes:
+ * - `thread_id`: The thread that walked this transition. Null for an `assert` row, which carries no cursor at all,
+ *   and for a row logged before threads existed.
+ */
+export type QuestBeatTransition = Omit<Tables<"quest_beat_transitions">, "transition_kind" | "provenance" | "outcome"> & {
   transition_kind: QuestTransitionKind;
-  reason: string | null;
-  runtime_version: number;
-  from_quest_title: string | null;
-  from_beat_title: string | null;
-  to_quest_title: string | null;
-  to_beat_title: string | null;
   provenance: Record<string, unknown>;
-  created_by: string | null;
-  created_at: string;
-  /** The thread that walked this transition. Null for an `assert` row, which
-   *  carries no cursor at all, and for a row logged before threads existed. */
-  thread_id: string | null;
   /** `'failed'` on a move that marked its beat as gone wrong; null otherwise. */
   outcome: "failed" | null;
-}
+};
 
 export interface PlayerQuestBeat {
   id: string;
@@ -978,32 +834,25 @@ export type QuestBeatAttachmentType =
  * carries its own data instead of pointing at one, so there is nothing to look
  * up and nothing that can go missing (#850 story K).
  */
-export interface QuestCheckAttachmentMetadata {
+export type QuestCheckAttachmentMetadata = {
   skill: string;
   dc: number;
   contested_by?: string | null;
   note?: string | null;
-}
+};
 
-export interface QuestBeatAttachment {
-  id: string;
-  beat_id: string;
-  quest_id: string;
-  campaign_id: string;
+/**
+ * A `quest_beat_attachments` row.
+ */
+export type QuestBeatAttachment = Omit<Tables<"quest_beat_attachments">, "attachment_type" | "metadata"> & {
   attachment_type: QuestBeatAttachmentType;
-  ref_id: string;
-  role: string;
-  is_required: boolean;
   metadata: Record<string, unknown>;
-  sort_order: number;
-  created_by: string | null;
-  created_at: string;
-}
+};
 
 export type QuestBeatAttachmentInsert = Omit<
-  QuestBeatAttachment,
-  "id" | "created_by" | "created_at" | "role" | "is_required" | "metadata" | "sort_order"
-> & Partial<Pick<QuestBeatAttachment, "role" | "is_required" | "metadata" | "sort_order">>;
+  TablesInsert<"quest_beat_attachments">,
+  "id" | "created_by" | "created_at" | "attachment_type"
+> & { attachment_type: QuestBeatAttachmentType };
 
 export interface QuestBeatAttachmentSummary extends QuestBeatAttachment {
   label: string;
@@ -1024,54 +873,42 @@ export type LootPlacementDeliveryState = "held" | "chat" | "partially_claimed" |
  * `location_id` alone (`loot_placements_one_home`,
  * `loot_placements_beat_pair` in the database). Never assume a beat home; a
  * `location_id` row deliberately carries `beat_id`/`quest_id` as `null`.
+ *
+ * Column notes:
+ * - `location_id`: The room that holds this loot, exclusive with `beat_id` (#830). A DM standing in a room drops it
+ *   directly; no quest cursor is involved.
+ * - `library_item_id`: Shared-library item (text id), exclusive with `item_id`; a library pick is referenced, never
+ *   cloned into the DM's own vault.
  */
-export interface LootPlacement {
-  id: string;
-  beat_id: string | null;
-  quest_id: string | null;
-  /** The room that holds this loot, exclusive with `beat_id` (#830). A DM
-   *  standing in a room drops it directly; no quest cursor is involved. */
-  location_id: string | null;
-  campaign_id: string;
+export type LootPlacement = Omit<Tables<"loot_placements">, "kind" | "payload" | "source_type"> & {
   kind: LootPlacementKind;
-  item_id: string | null;
-  /** Shared-library item (text id), exclusive with `item_id`; a library pick is
-   *  referenced, never cloned into the DM's own vault. */
-  library_item_id: string | null;
-  quantity: number;
-  label: string;
   payload: Record<string, unknown>;
   source_type: LootPlacementSource;
-  source_id: string | null;
-  sort_order: number;
-  dispatch_message_id: string | null;
-  dispatched_at: string | null;
   delivery_state: LootPlacementDeliveryState;
   quantity_remaining: number;
   claimed_by_names: string[];
   handed_out_this_session: boolean;
-}
+};
 
 export type LootPlacementInsert = Omit<
-  LootPlacement,
-  "id" | "dispatch_message_id" | "dispatched_at" | "delivery_state" | "quantity_remaining" | "claimed_by_names" | "handed_out_this_session" | "location_id"
-> & Partial<Pick<LootPlacement, "quantity" | "label" | "payload" | "source_type" | "source_id" | "sort_order" | "location_id">>;
+  TablesInsert<"loot_placements">,
+  "id" | "created_by" | "created_at" | "updated_at" | "dispatch_message_id" | "dispatched_at" | "kind" | "source_type"
+> & { kind: LootPlacementKind; source_type?: LootPlacementSource };
 
-export interface RewardCurrencyPool {
+export type RewardCurrencyPool = {
   id: string;
   label: string;
   coins: Coins;
-}
+};
 
 export type QuestRefType = "npc" | "location" | "monster" | "item" | "encounter" | "faction";
 
-export interface QuestRef {
-  id: string;
-  quest_id: string;
+/**
+ * A `quest_refs` row.
+ */
+export type QuestRef = Omit<Tables<"quest_refs">, "ref_type"> & {
   ref_type: QuestRefType;
-  ref_id: string;
-  is_player_visible: boolean;
-}
+};
 
 export type QuestRefInsert = Omit<QuestRef, "id" | "is_player_visible"> & {
   is_player_visible?: boolean;

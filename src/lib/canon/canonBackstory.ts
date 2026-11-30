@@ -1,6 +1,8 @@
 import type { CampaignSession } from "@/types/session.types";
 import type { CanonLorePassage } from "@/types/canon.types";
 import type { PartyMember } from "@/types/party.types";
+import type { AudienceValue } from "@/types/audience.types";
+import { audienceFromMembers, wholePartyAudience } from "@/lib/reveal";
 
 /**
  * Backstories written together (#1226 story 10, frame 14). Pure helpers: whose words a passage is, and when in the
@@ -46,9 +48,10 @@ export function inWrittenOrder<T extends { written_at: string; sort_order: numbe
 }
 
 /**
- * Who a player's new passage is told to: their own character always, and the whole party when they chose to share it
- * (a backstory is party-visible on the sheet today, so sharing is the default). Never a duplicate.
+ * Who a player's new passage is told to: the party itself when they chose to share it (a backstory is party-visible on
+ * the sheet today, so sharing is the default), otherwise their own character alone. Never today's list of the party:
+ * a character who joins later reads what the party was told.
  */
-export function sharedWith(ownMemberId: string, partyIds: readonly string[], shareWithParty: boolean): string[] {
-  return [...new Set([ownMemberId, ...(shareWithParty ? partyIds : [])])];
+export function sharedWith(ownMemberId: string, shareWithParty: boolean): AudienceValue {
+  return shareWithParty ? wholePartyAudience() : audienceFromMembers([ownMemberId], []);
 }

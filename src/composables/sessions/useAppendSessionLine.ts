@@ -1,4 +1,5 @@
 import { useCreateNote, useNotes, useUpdateNote } from "@/composables/notes/useNotes";
+import { nobodyAudience } from "@/lib/reveal";
 import { appendParagraph } from "@/lib/sessions/sessionLog";
 import { sessionLabel } from "@/lib/sessions/sessionLabel";
 import type { CampaignSession } from "@/types/session.types";
@@ -36,7 +37,7 @@ export function useAppendSessionLine() {
       tags: [],
       session_id: session.id,
       is_pinned: false,
-      player_visible_to: [],
+      ...nobodyAudience(),
       session_start_year: null,
       session_start_month: null,
       session_start_day: null,

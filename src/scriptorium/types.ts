@@ -2,6 +2,7 @@ import type { JSONContent } from "@tiptap/core";
 import type { AiProvenance } from "@/ai/provenance";
 import type { PaperId } from "@/scriptorium/papers/papers";
 import type { Dressing } from "@/scriptorium/dressing/dressing";
+import type { Tables } from "@/types/database.generated";
 
 export type ScriptoriumDocType =
   | "custom"
@@ -61,7 +62,7 @@ export type FurnitureAnchor =
 /** A page corner a picture can be pinned to, flush against both paper edges. */
 export type FurnitureCorner = "top-left" | "top-right" | "bottom-left" | "bottom-right";
 
-export interface PageFurnitureItem {
+export type PageFurnitureItem = {
   id: string;
   kind: FurnitureKind;
   anchor: FurnitureAnchor;
@@ -80,51 +81,51 @@ export interface PageFurnitureItem {
   z: "under" | "over";
   /** Kind-specific data: variant, color, opacity, text, rotation, src, position… */
   props: Record<string, string | number>;
-}
+};
 
-export interface ScriptoriumDocument {
-  id: string;
-  user_id: string;
-  title: string;
+/**
+ * A `scriptorium_documents` row. Client never sets `demo_source`: that column exists only for the demo copy's
+ * quota exemption and is not part of this type. `page_furniture` is the page-furniture decorations (Phase D, jsonb,
+ * defaults to []); `page_dressing` the hand-painted marks every page carries (#1181), null is none, read through
+ * `parseDressing`. `ai_provenance` is set when the Scriptorium AI drafted the body (epic #910); `markEdited` on a
+ * body save. `audience` is who holds this document as a handout (#970, #1292): nobody unless the document belongs to
+ * a campaign, written only through `share_handout`, which also applies what the handout's linked entries reveal;
+ * `audience_members` names the characters when it is `members`, empty otherwise. `campaign_id` null is account-wide
+ * (#915). `page_furniture` (Phase D page-furniture decorations, jsonb, defaults to []) stays optional until the
+ * column and the editor wiring land. `footer_title` picks the running title of the right-hand pages (`footer_text`
+ * is the "custom" one); `drawn_for` is who an authored book is drawn for, not who holds it; `drawn_from` is `canon`
+ * for a book drawn from the campaign's canon, null for one the DM made (#1279); `paper_tone` is the paper the pages
+ * are printed on, for books and handouts, and null is the look's own.
+ */
+export type ScriptoriumDocument = Omit<
+  Tables<"scriptorium_documents">,
+  | "kind"
+  | "doc_type"
+  | "theme"
+  | "page_size"
+  | "footer_title"
+  | "paper_tone"
+  | "footer_style"
+  | "drawn_for"
+  | "drawn_from"
+  | "page_furniture"
+  | "page_dressing"
+  | "ai_provenance"
+  | "demo_source"
+> & {
   kind: ScriptoriumKind;
   doc_type: ScriptoriumDocType;
-  /** Campaign this document belongs to; null = account-wide (#915). Client
-   *  never sets `demo_source` — that column exists only for the demo copy's
-   *  quota exemption and is not part of this type. */
-  campaign_id: string | null;
-  /** Party member ids holding this document as a handout (#970). Empty unless
-   *  the document belongs to a campaign; written only through `share_handout`,
-   *  which also applies what the handout's linked entries reveal. */
-  player_visible_to: string[];
-  tags: string[];
-  is_published: boolean;
-  is_two_column: boolean;
   theme: ScriptoriumTheme;
   page_size: ScriptoriumPageSize;
-  ink_friendly: boolean;
-  word_count: number;
-  show_page_numbers: boolean;
-  footer_text: string;
-  /** Which running title the right-hand pages carry; `footer_text` is the "custom" one. */
   footer_title: ScriptoriumFooterTitle;
-  /** The paper the pages are printed on, for books and handouts; null is the look's own. */
   paper_tone: ScriptoriumPaperTone | null;
   footer_style: ScriptoriumFooterStyle;
-  /** `scriptorium_documents.audience`, default `dm`. */
-  audience: ScriptoriumBookAudience;
-  /** Where the document came from: `canon` for a book drawn from the campaign's canon, null for one the DM made (#1279). */
+  drawn_for: ScriptoriumBookAudience;
   drawn_from: "canon" | null;
-  page_number_start: number;
-  /** Page-furniture decorations (Phase D). JSONB column, defaults to [].
-   * Optional until the column + editor wiring land (foundation-only for now). */
   page_furniture?: PageFurnitureItem[];
-  /** The hand-painted marks every page carries (#1181); null is none. Read it through `parseDressing`: it is jsonb. */
   page_dressing?: Dressing | null;
-  /** Set when the Scriptorium AI drafted the body (epic #910); `markEdited` on a body save. */
   ai_provenance?: AiProvenance | null;
-  created_at: string;
-  updated_at: string;
-}
+};
 
 /** What the read-only renderers need of a book; its chapters travel beside it.
  *  A player's handout carries exactly these columns (#970): the DM's tags, AI
@@ -184,11 +185,12 @@ export type ScriptoriumDocumentSummary = Pick<
   | "theme"
   | "tags"
   | "is_published"
-  | "player_visible_to"
+  | "audience"
+  | "audience_members"
   | "word_count"
   | "created_at"
   | "updated_at"
-  | "audience"
+  | "drawn_for"
   | "drawn_from"
 > & {
   /** PostgREST's embedded `scriptorium_chapters(count)`: always one row. */
@@ -198,9 +200,19 @@ export type ScriptoriumDocumentSummary = Pick<
 /** `paper_tone` and `footer_style` are left to the columns' defaults (the look's own paper, a plain footer) on insert. */
 export type ScriptoriumDocInsert = Omit<
   ScriptoriumDocument,
-  "id" | "user_id" | "created_at" | "updated_at" | "player_visible_to" | "word_count" | "paper_tone" | "footer_style" | "audience" | "drawn_from"
+  | "id"
+  | "user_id"
+  | "created_at"
+  | "updated_at"
+  | "audience"
+  | "audience_members"
+  | "word_count"
+  | "paper_tone"
+  | "footer_style"
+  | "drawn_for"
+  | "drawn_from"
 > &
-  Partial<Pick<ScriptoriumDocument, "paper_tone" | "footer_style" | "audience" | "drawn_from">>;
+  Partial<Pick<ScriptoriumDocument, "paper_tone" | "footer_style" | "drawn_for" | "drawn_from">>;
 export type ScriptoriumDocUpdate = Partial<ScriptoriumDocInsert>;
 
 /** One linked entry the handout would reveal, as `share_handout` reports it. */

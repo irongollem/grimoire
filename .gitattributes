@@ -1,0 +1,3 @@
+# Generated files: reviews collapse them (#1328). Regenerate with `npm run db:types`.
+src/types/database.generated.ts linguist-generated=true
+supabase/schema/** linguist-generated=true

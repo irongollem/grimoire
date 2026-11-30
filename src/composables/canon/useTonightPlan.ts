@@ -16,15 +16,6 @@ export type PinTarget = { clue_id: string } | { passage_id: string } | { step_id
 
 export const PLAN_LINE_MAX = 500;
 
-/** The column and id a target names, for matching a pin to the row it was made from. */
-export function pinTargetOf(pin: Pick<CanonTonightPin, "clue_id" | "passage_id" | "step_id" | "entry_id">): PinTarget | null {
-  if (pin.clue_id !== null) return { clue_id: pin.clue_id };
-  if (pin.passage_id !== null) return { passage_id: pin.passage_id };
-  if (pin.step_id !== null) return { step_id: pin.step_id };
-  if (pin.entry_id !== null) return { entry_id: pin.entry_id };
-  return null;
-}
-
 /** The pin that names this target, if any. */
 export function pinFor(pins: readonly CanonTonightPin[], target: PinTarget): CanonTonightPin | undefined {
   const [[column, id]] = Object.entries(target);

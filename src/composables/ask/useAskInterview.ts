@@ -38,8 +38,6 @@ export function useAskInterview(deps: AskInterviewDeps) {
   return { active, story, told, start, leave };
 }
 
-export type AskInterview = ReturnType<typeof useAskInterview>;
-
 /** Leaves the told story for the import's paste step and returns where it is: the button and the screen both end here. */
 export function offerToldStory(text: string): string {
   useAskPrefillStore().offer(IMPORT_SCREEN_ID, text, { ownWriting: "true", displayName: TOLD_STORY_NAME });

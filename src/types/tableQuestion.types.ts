@@ -7,6 +7,7 @@
 // migration 20261116200111_table_questions.sql.
 
 import type { RollTableDie } from "@/types/rollTable.types";
+import type { Tables, TablesInsert } from "./database.generated.ts";
 
 export const TABLE_QUESTION_MODES = ["pick", "vote", "roll"] as const;
 /** pick: each chooses for their own character. vote: the table votes. roll: each rolls. */
@@ -21,13 +22,13 @@ export type EntryRefKind = (typeof ENTRY_REF_KINDS)[number];
  * are either a campaign row's uuid or a library text id (the #597 split, as
  * `useMonstersByIds` / `useItemsByIds` resolve them); an NPC id is a uuid.
  */
-export interface EntryRef {
+export type EntryRef = {
   kind: EntryRefKind;
   id: string;
-}
+};
 
 /** One option of a sent question: a snapshot of a roll table entry, read by players. */
-export interface TableQuestionOption {
+export type TableQuestionOption = {
   /** The roll table entry's id. */
   id: string;
   label: string;
@@ -45,57 +46,40 @@ export interface TableQuestionOption {
   /** The entry's range, read by a roll question. */
   min: number;
   max: number;
-}
+};
 
-export interface TableQuestion {
-  id: string;
-  campaign_id: string;
-  user_id: string;
-  roll_table_id: string | null;
-  prompt: string;
+/**
+ * A `table_questions` row.
+ *
+ * Column notes:
+ * - `exclusive`: A pick: only one of each option at this table.
+ * - `hidden`: A vote: the players do not see each other's votes until it closes.
+ * - `gift`: A pick: what each player picks is theirs, granted by the database with the answer. Final.
+ * - `outcome_option_id`: A closed vote's result: the DM's call.
+ */
+export type TableQuestion = Omit<Tables<"table_questions">, "mode" | "dice" | "options"> & {
   mode: TableQuestionMode;
   /** Set for a roll question only. */
   dice: RollTableDie | null;
-  /** A pick: only one of each option at this table. */
-  exclusive: boolean;
-  /** A vote: the players do not see each other's votes until it closes. */
-  hidden: boolean;
-  /** A pick: what each player picks is theirs, granted by the database with the answer. Final. */
-  gift: boolean;
   options: TableQuestionOption[];
-  closed_at: string | null;
-  /** A closed vote's result: the DM's call. */
-  outcome_option_id: string | null;
-  created_at: string;
-  updated_at: string;
-}
+};
 
-export interface TableQuestionInsert {
-  campaign_id: string;
-  roll_table_id: string | null;
-  prompt: string;
+export type TableQuestionInsert = Omit<
+  TablesInsert<"table_questions">,
+  "id" | "user_id" | "created_at" | "updated_at" | "closed_at" | "outcome_option_id" | "mode" | "dice" | "options"
+> & {
   mode: TableQuestionMode;
   dice: RollTableDie | null;
-  exclusive: boolean;
-  hidden: boolean;
-  gift: boolean;
   options: TableQuestionOption[];
-}
+};
 
-export interface TableQuestionAnswer {
-  id: string;
-  question_id: string;
-  campaign_id: string;
-  user_id: string;
-  party_member_id: string | null;
-  /** Null only for a roll that landed in a gap of the table. */
-  option_id: string | null;
-  /** The die the server rolled; null for a pick or a vote. */
-  rolled: number | null;
-  /** What a gift gave: the companion a creature or NPC became. Written by the database only. */
-  companion_id: string | null;
-  /** What a gift gave: the item put in the pack. Written by the database only. */
-  inventory_item_id: string | null;
-  created_at: string;
-  updated_at: string;
-}
+/**
+ * A `table_question_answers` row.
+ *
+ * Column notes:
+ * - `option_id`: Null only for a roll that landed in a gap of the table.
+ * - `rolled`: The die the server rolled; null for a pick or a vote.
+ * - `companion_id`: What a gift gave: the companion a creature or NPC became. Written by the database only.
+ * - `inventory_item_id`: What a gift gave: the item put in the pack. Written by the database only.
+ */
+export type TableQuestionAnswer = Tables<"table_question_answers">;

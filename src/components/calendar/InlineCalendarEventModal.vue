@@ -116,7 +116,7 @@ import { useCreateCalendarEvent } from "@/composables/calendar/useCalendarEvents
 import { useCampaignStore } from "@/stores/campaign";
 import { daysInMonth } from "@/lib/calendar/dayMath";
 import { EVENT_TYPE_COLORS, eventColor } from "@/types/calendar.types";
-import type { CalendarEvent, CalendarEventInsert } from "@/types/calendar.types";
+import type { CalendarEvent, CalendarEventForm, CalendarEventInsert } from "@/types/calendar.types";
 
 const open = defineModel<boolean>({ required: true });
 const emit = defineEmits<{
@@ -142,7 +142,7 @@ const DATE_TYPE_OPTIONS = [
   { value: "festival", label: "Festival Day" },
 ] as const satisfies ReadonlyArray<{ value: DateType; label: string }>;
 
-function defaultForm(): CalendarEventInsert {
+function defaultForm(): CalendarEventForm {
   return {
     campaign_id: campaign.activeCampaignId,
     title: "",
@@ -166,7 +166,7 @@ function defaultForm(): CalendarEventInsert {
   };
 }
 
-const form = ref<CalendarEventInsert>(defaultForm());
+const form = ref<CalendarEventForm>(defaultForm());
 
 watch(open, (isOpen) => {
   if (isOpen) {

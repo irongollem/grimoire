@@ -1,9 +1,9 @@
 import { DAMAGE_TYPES } from "../../../types/damage.types.ts";
 
-export interface DamageRoll {
+export type DamageRoll = {
   dice: string; // e.g. "2d6", "1d8+4", "5"
   type: string; // e.g. "fire", "" for untyped
-}
+};
 
 /**
  * Parses a compound expression like "2d6 fire + 1d6 slashing + 5" into

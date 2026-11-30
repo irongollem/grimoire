@@ -45,11 +45,11 @@ insert into public.npcs (id, user_id, campaign_id, name, audience, audience_memb
    'The widow', 'nobody', '{}'::uuid[], '{}'::text[]);
 
 -- Nessa already holds the letter, given by hand; Bram does not.
-insert into public.scriptorium_documents (id, user_id, campaign_id, title, player_visible_to) values
+insert into public.scriptorium_documents (id, user_id, campaign_id, title, audience, audience_members) values
   ('97100000-0000-4000-8000-000000000080', '97100000-0000-4000-8000-000000000001', '97100000-0000-4000-8000-000000000010', 'The widow''s letter',
-   array['97100000-0000-4000-8000-000000000030']::uuid[]),
-  ('97100000-0000-4000-8000-000000000081', '97100000-0000-4000-8000-000000000001', '97100000-0000-4000-8000-000000000011', 'Another table''s note', '{}'::uuid[]),
-  ('97100000-0000-4000-8000-000000000082', '97100000-0000-4000-8000-000000000004', '97100000-0000-4000-8000-000000000010', 'Co-DM''s private draft', '{}'::uuid[]);
+   'members', array['97100000-0000-4000-8000-000000000030']::uuid[]),
+  ('97100000-0000-4000-8000-000000000081', '97100000-0000-4000-8000-000000000001', '97100000-0000-4000-8000-000000000011', 'Another table''s note', 'nobody', '{}'::uuid[]),
+  ('97100000-0000-4000-8000-000000000082', '97100000-0000-4000-8000-000000000004', '97100000-0000-4000-8000-000000000010', 'Co-DM''s private draft', 'nobody', '{}'::uuid[]);
 
 insert into public.scriptorium_chapters (document_id, position, content) values
   ('97100000-0000-4000-8000-000000000080', 0,
@@ -119,9 +119,9 @@ select lives_ok($$
 $$, 'and advances along the edge that gives the letter');
 
 select is(
-  (select array(select x from unnest(player_visible_to) x order by x)
+  (select row(audience, array(select x from unnest(audience_members) x order by x))::text
      from public.scriptorium_documents where id = '97100000-0000-4000-8000-000000000080'),
-  array['97100000-0000-4000-8000-000000000030', '97100000-0000-4000-8000-000000000031']::uuid[],
+  row('members'::public.audience, array['97100000-0000-4000-8000-000000000030', '97100000-0000-4000-8000-000000000031']::uuid[])::text,
   'the whole party now holds the letter');
 
 select is(
@@ -145,8 +145,8 @@ select lives_ok($$
 $$, 'stepping back undoes the arrival');
 
 select is(
-  (select player_visible_to from public.scriptorium_documents where id = '97100000-0000-4000-8000-000000000080'),
-  array['97100000-0000-4000-8000-000000000030']::uuid[],
+  (select row(audience, audience_members)::text from public.scriptorium_documents where id = '97100000-0000-4000-8000-000000000080'),
+  row('members'::public.audience, array['97100000-0000-4000-8000-000000000030']::uuid[])::text,
   'undo takes the letter back from Bram and leaves Nessa''s hand-given copy');
 
 select is(
@@ -169,8 +169,8 @@ select lives_ok($$
 $$, 'a rule whose handout left the campaign does not block the Advance');
 
 select is(
-  (select player_visible_to from public.scriptorium_documents where id = '97100000-0000-4000-8000-000000000080'),
-  '{}'::uuid[],
+  (select row(audience, audience_members)::text from public.scriptorium_documents where id = '97100000-0000-4000-8000-000000000080'),
+  row('nobody'::public.audience, '{}'::uuid[])::text,
   'and the moved handout reaches nobody');
 
 select is(

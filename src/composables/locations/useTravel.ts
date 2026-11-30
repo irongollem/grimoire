@@ -102,7 +102,7 @@ export function useSaveTerrain() {
 /** Saves a way of travelling by key: an override of a preset, or one of the campaign's own. */
 export function useSaveWay() {
   return useTravelWrite<WayRow>(async (campaignId, row) => {
-    const { error } = await supabase.from("travel_ways").upsert({ ...row, campaign_id: campaignId, user_id: userId() }, { onConflict: "campaign_id,key" });
+    const { error } = await supabase.from("travel_ways").upsert({ ...row, at_home: [...row.at_home], campaign_id: campaignId, user_id: userId() }, { onConflict: "campaign_id,key" });
     if (error) throw error;
   });
 }

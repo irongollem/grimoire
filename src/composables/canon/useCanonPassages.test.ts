@@ -16,7 +16,7 @@ import { TAKE_BACK_PATCH, tellPatch, updateCanonPassage } from "./useCanonPassag
 import type { CanonLorePassage } from "@/types/canon.types";
 
 const row = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
-  id: "g1", user_id: "dm-1", campaign_id: "c1", entry_id: "l1", title: "t", body: null, sort_order: 0, player_visible_to: [], told_at: null,
+  id: "g1", user_id: "dm-1", campaign_id: "c1", entry_id: "l1", title: "t", body: null, sort_order: 0, audience: "nobody", audience_members: [], told_at: null,
   told_session_id: null, location_id: null, npc_id: null, quest_beat_id: null, ai_provenance: null,
   created_at: "2026-11-19T10:00:00Z", updated_at: "2026-11-19T10:00:00Z", ...over,
 });
@@ -109,9 +109,11 @@ describe("passage helpers", () => {
     expect(() => wherePatch({ kind: "item", id: "i1" })).toThrow("cannot come out at item");
   });
 
-  it("tells with the time, the running session and every party member, and takes back all three", () => {
+  // Bug caught: the party told as today's list of characters, so one who joins later never hears the passage.
+  it("tells with the time, the running session and the party itself, and takes back all of it", () => {
     const now = new Date("2026-11-20T10:00:00Z");
-    expect(tellPatch(["m1", "m2"], "s1", now)).toEqual({ told_at: "2026-11-20T10:00:00.000Z", told_session_id: "s1", player_visible_to: ["m1", "m2"] });
-    expect(TAKE_BACK_PATCH).toEqual({ told_at: null, told_session_id: null, player_visible_to: [] });
+    expect(tellPatch(undefined, "s1", now)).toEqual({ told_at: "2026-11-20T10:00:00.000Z", told_session_id: "s1", audience: "party", audience_members: [] });
+    expect(tellPatch({ audience: "members", audience_members: ["m1"] }, null, now)).toMatchObject({ audience: "members", audience_members: ["m1"] });
+    expect(TAKE_BACK_PATCH).toEqual({ told_at: null, told_session_id: null, audience: "nobody", audience_members: [] });
   });
 });

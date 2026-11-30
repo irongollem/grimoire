@@ -51,13 +51,32 @@ export async function fetchHabitatPlaces(campaignId: string): Promise<HabitatPla
 
 /** What is on every habitat's roll, by form; a stat block this reader may not read keeps its row and a placeholder name. */
 
-/** The place after the last row of a table's list (within one habitat when `habitatId` is given). */
-export async function nextSortOrder(table: "campaign_habitats" | "campaign_habitat_life" | "campaign_peoples" | "campaign_species" | "campaign_clades" | "campaign_habitat_species", campaignId: string, habitatId?: string): Promise<number> {
-  let query = supabase.from(table).select("sort_order").eq("campaign_id", campaignId);
-  if (habitatId !== undefined) query = query.eq("habitat_id", habitatId);
-  const last = await query.order("sort_order", { ascending: false }).limit(1);
+type SortedTable = "campaign_habitats" | "campaign_peoples" | "campaign_species" | "campaign_clades";
+type HabitatSortedTable = "campaign_habitat_life" | "campaign_habitat_species";
+
+function placeAfter(last: { data: { sort_order: number }[] | null; error: Error | null }): number {
   if (last.error) throw last.error;
-  return last.data.length > 0 ? (last.data[0] as { sort_order: number }).sort_order + 1 : 0;
+  return last.data !== null && last.data.length > 0 ? last.data[0].sort_order + 1 : 0;
+}
+
+/** The place after the last row of a table's list. */
+export async function nextSortOrder(table: SortedTable, campaignId: string): Promise<number> {
+  return placeAfter(
+    await supabase.from(table).select("sort_order").eq("campaign_id", campaignId).order("sort_order", { ascending: false }).limit(1),
+  );
+}
+
+/** The place after the last row of a habitat's own list. */
+export async function nextHabitatSortOrder(table: HabitatSortedTable, campaignId: string, habitatId: string): Promise<number> {
+  return placeAfter(
+    await supabase
+      .from(table)
+      .select("sort_order")
+      .eq("campaign_id", campaignId)
+      .eq("habitat_id", habitatId)
+      .order("sort_order", { ascending: false })
+      .limit(1),
+  );
 }
 
 /** Adds a habitat after the last one and returns it, so the editor can open on it. */
@@ -120,7 +139,7 @@ export async function putFormOnRolls(campaignId: string, formId: string): Promis
   const already = new Set((rolled.data as { habitat_id: string }[]).map((r) => r.habitat_id));
   for (const { habitat_id: habitatId } of lives.data as { habitat_id: string }[]) {
     if (already.has(habitatId)) continue;
-    const sortOrder = await nextSortOrder("campaign_habitat_life", campaignId, habitatId);
+    const sortOrder = await nextHabitatSortOrder("campaign_habitat_life", campaignId, habitatId);
     const { error } = await supabase.from("campaign_habitat_life").insert({ campaign_id: campaignId, habitat_id: habitatId, species_id: speciesId, form_id: formId, percent: null, sort_order: sortOrder });
     if (error) throw error;
   }
@@ -131,14 +150,14 @@ export async function putFormOnRolls(campaignId: string, formId: string): Promis
  * breed (a household cat is not met in the wild), each with no share of its own: the code works one out.
  */
 export async function insertHabitatSpecies(campaignId: string, habitatId: string, speciesId: string, abundance: Abundance | null = null): Promise<void> {
-  const sortOrder = await nextSortOrder("campaign_habitat_species", campaignId, habitatId);
+  const sortOrder = await nextHabitatSortOrder("campaign_habitat_species", campaignId, habitatId);
   const forms = await fetchFormsOfSpecies(campaignId, speciesId);
   const { error } = await supabase.from("campaign_habitat_species").insert({ campaign_id: campaignId, habitat_id: habitatId, species_id: speciesId, abundance, sort_order: sortOrder });
   if (error) throw error;
   const onRoll = forms.filter(goesOnRoll);
   if (onRoll.length === 0) return;
   try {
-    let next = await nextSortOrder("campaign_habitat_life", campaignId, habitatId);
+    let next = await nextHabitatSortOrder("campaign_habitat_life", campaignId, habitatId);
     const { error: lifeError } = await supabase.from("campaign_habitat_life").insert(
       onRoll.map((f) => ({ campaign_id: campaignId, habitat_id: habitatId, species_id: speciesId, form_id: f.id, percent: null, sort_order: next++ })),
     );
@@ -166,7 +185,7 @@ export async function deleteHabitatSpecies(id: string): Promise<void> {
 
 /** Puts one form on a habitat's roll, with no share of its own. The habitat must already hold the species. */
 export async function insertFormOnRoll(campaignId: string, habitatId: string, speciesId: string, formId: string): Promise<void> {
-  const sortOrder = await nextSortOrder("campaign_habitat_life", campaignId, habitatId);
+  const sortOrder = await nextHabitatSortOrder("campaign_habitat_life", campaignId, habitatId);
   const { error } = await supabase
     .from("campaign_habitat_life")
     .insert({ campaign_id: campaignId, habitat_id: habitatId, species_id: speciesId, form_id: formId, percent: null, sort_order: sortOrder });

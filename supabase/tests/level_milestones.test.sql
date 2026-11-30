@@ -98,12 +98,8 @@ select is((select party_level from public.campaigns where id = '10280000-0000-40
 -- count before dropping the done item would count it on the way and reach a milestone the DM never set.
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"10280000-0000-4000-8000-000000000001","role":"authenticated"}', true);
-select set_config('lm.id', public.save_level_milestone(
-  '10280000-0000-4000-8000-000000000010', null, 8::smallint, 2::smallint, ' ',
-  array['10280000-0000-4000-8000-000000000024', '10280000-0000-4000-8000-000000000025']::uuid[], null)::text, true);
-select public.save_level_milestone(
-  '10280000-0000-4000-8000-000000000010', current_setting('lm.id')::uuid, 8::smallint, 1::smallint, null,
-  array['10280000-0000-4000-8000-000000000025']::uuid[], null);
+select set_config('lm.id', public.save_level_milestone('10280000-0000-4000-8000-000000000010', 8::smallint, 2::smallint, ' ', array['10280000-0000-4000-8000-000000000024', '10280000-0000-4000-8000-000000000025']::uuid[], null, null)::text, true);
+select public.save_level_milestone('10280000-0000-4000-8000-000000000010', 8::smallint, 1::smallint, null, array['10280000-0000-4000-8000-000000000025']::uuid[], null, current_setting('lm.id')::uuid);
 select is(
   (select reached_at from public.level_milestones where id = current_setting('lm.id')::uuid), null,
   'an edit that drops a done item while lowering the count reaches nothing on the way'
@@ -113,15 +109,12 @@ select is(
   'the dropped item is gone and the kept one stays'
 );
 select throws_ok(
-  $$ select public.save_level_milestone('10280000-0000-4000-8000-000000000010', null, 9::smallint, 3::smallint, null,
-       array['10280000-0000-4000-8000-000000000025']::uuid[], null) $$,
+  $$ select public.save_level_milestone('10280000-0000-4000-8000-000000000010', 9::smallint, 3::smallint, null, array['10280000-0000-4000-8000-000000000025']::uuid[], null, null) $$,
   '22023', null, 'a milestone cannot need more items than it lists'
 );
 -- The reached level-3 milestone, edited to "level 7 when both of these" (both done): an edit is counted again, so
 -- it is reached at once at its new level. Kept as reached, it would never be looked at again.
-select public.save_level_milestone(
-  '10280000-0000-4000-8000-000000000010', '10280000-0000-4000-8000-000000000040', 7::smallint, 2::smallint, null,
-  array['10280000-0000-4000-8000-000000000020', '10280000-0000-4000-8000-000000000021']::uuid[], null);
+select public.save_level_milestone('10280000-0000-4000-8000-000000000010', 7::smallint, 2::smallint, null, array['10280000-0000-4000-8000-000000000020', '10280000-0000-4000-8000-000000000021']::uuid[], null, '10280000-0000-4000-8000-000000000040');
 select is((select party_level from public.campaigns where id = '10280000-0000-4000-8000-000000000010'), 7::smallint, 'an edited milestone already met is reached at its new level');
 select isnt((select reached_at from public.level_milestones where id = '10280000-0000-4000-8000-000000000040'), null, 'and is marked reached again');
 reset role;

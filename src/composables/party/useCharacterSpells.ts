@@ -122,10 +122,10 @@ export function useChangePreparedSpell() {
         p_party_member_id: partyMemberId,
         p_source_class_id: sourceClassId,
         p_new_spell_id: newSpellId,
-        p_old_character_spell_id: oldCharacterSpellId,
-      });
+        p_old_character_spell_id: oldCharacterSpellId ?? undefined,
+      }).overrideTypes<CharacterSpell, { merge: false }>();
       if (error) throw error;
-      return data as CharacterSpell;
+      return data;
     },
     onSuccess: (_, { partyMemberId }) => {
       qc.invalidateQueries({ queryKey: ["characterSpells", partyMemberId] });
@@ -168,7 +168,7 @@ export function useRemoveCharacterSpell() {
         // Contract with the server: null means "match only source_class_id IS
         // NULL rows" (a legacy pre-multiclass grant) — never a wildcard across
         // all source classes. Passing a specific id removes only that class's grant.
-        p_source_class_id: sourceClassId ?? null,
+        p_source_class_id: sourceClassId ?? undefined,
         p_source_type: "class",
       });
       if (error) throw error;

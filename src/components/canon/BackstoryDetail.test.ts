@@ -36,7 +36,7 @@ import BackstoryDetail from "./BackstoryDetail.vue";
 
 const member = { id: "m1", name: "Tansy", player_name: "Lotte", owner_user_id: "lotte", player_description: null } as unknown as PartyMember;
 const passage = (over: Partial<CanonLorePassage>): CanonLorePassage => ({
-  id: "g", user_id: "dm", campaign_id: "c1", entry_id: "b1", title: "t", body: null, sort_order: 0, player_visible_to: [], told_at: null, told_session_id: null,
+  id: "g", user_id: "dm", campaign_id: "c1", entry_id: "b1", title: "t", body: null, sort_order: 0, audience: "nobody", audience_members: [], told_at: null, told_session_id: null,
   location_id: null, npc_id: null, quest_beat_id: null, author_id: "dm", dm_edited_at: null, body_before_dm_edit: null, ai_provenance: null, created_at: "2026-10-10T09:00:00Z", updated_at: "", ...over,
 });
 
@@ -50,7 +50,7 @@ const EntryStoryLinksStub = { name: "EntryStoryLinks", props: ["entry"], templat
 const mountDetail = () =>
   mount(BackstoryDetail, {
     props: { member },
-    global: { stubs: { LorePassageRow: RowStub, BackstoryBeforePlay: true, ConnectionsSection: SectionStub, AudienceRevealControl: true, CanonSuggest: true, ListSkeleton: true, EntryQuests: true, EntryStoryLinks: EntryStoryLinksStub, RouterLink: { props: ["to"], template: "<a><slot /></a>" } } },
+    global: { stubs: { LorePassageRow: RowStub, BackstoryBeforePlay: true, ConnectionsSection: SectionStub, AudienceValueRevealControl: true, CanonSuggest: true, ListSkeleton: true, EntryQuests: true, EntryStoryLinks: EntryStoryLinksStub, RouterLink: { props: ["to"], template: "<a><slot /></a>" } } },
   });
 
 describe("BackstoryDetail", () => {

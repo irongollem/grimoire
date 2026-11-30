@@ -19,7 +19,7 @@
         :key="entry.revealed_at === null ? 'first' : 'more'"
         class="basis-full"
         :members="party ?? []"
-        :told="entry.revealed_at === null ? [] : entry.player_visible_to"
+        :told="entry.revealed_at === null ? [] : audienceMemberIds(entry, partyIds)"
         :tell-label="entry.revealed_at === null ? 'Reveal' : 'Reveal to them'"
         @tell="revealChosen"
         @cancel="choosingWho = false"
@@ -127,7 +127,8 @@ import { useRevealSecret } from "@/composables/canon/useRevealSecret";
 import { useParty } from "@/composables/party/useParty";
 import { useConfirm } from "@/composables/useConfirm";
 import { IconAdd } from "@/lib/icons";
-import { audienceLabel } from "@/lib/sessions/learned";
+import { audienceIncludes, audienceMemberIds } from "@/lib/reveal";
+import { joinNames } from "@/lib/sessions/learned";
 import { toast } from "@/lib/toast";
 import type { CanonClue, CanonEntry } from "@/types/canon.types";
 import type { Connection, WorldRef } from "@/types/connections.types";
@@ -186,12 +187,15 @@ const choosingWho = ref(false);
 watch(() => entry.id, () => { adding.value = false; choosingWho.value = false; });
 const { data: party } = useParty();
 
-// Who reads a revealed secret: the party members in `player_visible_to` (a member no longer in the party is not named).
-const wholeParty = computed(() => party.value !== undefined && party.value.length > 0 && party.value.every((m) => entry.player_visible_to.includes(m.id)));
+// Who reads a revealed secret: its audience. The party is the party itself, so one who joins later reads it too.
+const partyIds = computed(() => (party.value ?? []).map((m) => m.id));
+const wholeParty = computed(() => entry.audience === "party");
 const revealedTo = computed(() => {
-  const label = audienceLabel(entry.player_visible_to, party.value ?? []);
-  if (label === "") return "Revealed, but nobody in the party has it";
-  return `Revealed to ${wholeParty.value ? "the whole party" : label}`;
+  if (entry.audience === "nobody") return "Revealed, but nobody in the party has it";
+  if (entry.audience === "party") return "Revealed to the whole party";
+  // A member no longer in the party is not named.
+  const names = (party.value ?? []).filter((m) => entry.audience_members.includes(m.id)).map((m) => m.name);
+  return names.length === 0 ? "Revealed, but nobody in the party has it" : `Revealed to ${joinNames(names)}`;
 });
 // The story links (led to, carries) are EntryStoryLinks' block, so the Connections block does not list them twice.
 const isShownAbove = (c: Connection): boolean => c.source === "link" && (c.type === "led_to" || c.type === "carries");
@@ -235,7 +239,7 @@ async function reveal() {
 function revealChosen(ids: string[]) {
   choosingWho.value = false;
   if (entry.revealed_at === null) revealSecret(entry.id, ids);
-  else widenReveal(entry.id, entry.player_visible_to, ids);
+  else widenReveal(entry.id, entry, ids);
 }
 
 const making = ref(false);
@@ -248,8 +252,10 @@ const making = ref(false);
 async function makeTruth() {
   const members = party.value;
   if (entry.revealed_at === null || making.value || members === undefined) return;
-  const readers = members.filter((m) => entry.player_visible_to.includes(m.id));
-  const knowledge = readers.length === members.length ? "all" : "some";
+  const readers = members.filter((m) => audienceIncludes(entry, m.id));
+  // "The party" is the audience value, not a head count: a members list naming every character is not the party (the
+  // database reads it the same way), so it stays "some".
+  const knowledge = entry.audience === "party" ? "all" : "some";
   making.value = true;
   try {
     let truth: CanonEntry;
