@@ -1,5 +1,6 @@
 import type { ClassFeature } from "../types/feature.types.ts";
-import type { SpeciesFeatureMap, SpeciesSubrace } from "../types/species.types.ts";
+import type { SpeciesFeatureMap, SpeciesSubrace, SpeciesTraitDraft } from "../types/species.types.ts";
+import { parseMechanics } from "./features/mechanics.ts";
 
 /**
  * A species' traits are `class_features` rows listed by id in its `features` map (#911 wave 3a). These helpers read
@@ -39,4 +40,17 @@ export function speciesTraitIds(species: { features?: SpeciesFeatureMap | null; 
 /** A `features` map listing these ids at level 1, the one level a species' traits are granted at; empty for none. */
 export function featureMapOf(ids: readonly string[]): SpeciesFeatureMap {
   return ids.length === 0 ? {} : { "1": [...ids] };
+}
+
+/**
+ * A dedicated feature row (a species' trait, a background's feature) as the editor holds it: a draft keeping the row's
+ * id, so a save updates it in place. The mechanics are parsed and copied, never trusted as stored.
+ */
+export function traitDraftOf(row: ClassFeature): SpeciesTraitDraft {
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description ?? "",
+    mechanics: JSON.parse(JSON.stringify(parseMechanics(row.mechanics).mechanics)),
+  };
 }

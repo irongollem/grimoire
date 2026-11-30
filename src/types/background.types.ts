@@ -1,4 +1,5 @@
-import type { AiProvenance } from "@/ai/provenance";
+import type { AiProvenance } from "../ai/provenance.ts";
+import type { SpeciesFeatureMap, SpeciesTraitDraft } from "./species.types.ts";
 /** The six ability scores, spelled out — matches how Open5e ships its `ability_score` benefit text. */
 export const ABILITY_SCORE_KEYS = [
   "strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma",
@@ -6,16 +7,20 @@ export const ABILITY_SCORE_KEYS = [
 export type AbilityScoreKey = (typeof ABILITY_SCORE_KEYS)[number];
 
 /**
- * 2024 PHB: a background's Origin feat grant, parsed from Open5e's `feat` benefit
- * (e.g. "Magic Initiate (Cleric)" → { name: "Magic Initiate", variant: "Cleric" }).
- * The variant is the specific choice baked into the background (a class for Magic
- * Initiate, etc.) — kept separate from `name` so `name` alone matches a feat's
- * `conceptual_key` for lookup against imported `class_features` rows.
+ * 2024 PHB: the Origin feat a background grants, as the row it points at (#911 wave 3b): the id of a `class_features`
+ * row of kind `feat`, and the variant baked into the background (a class for Magic Initiate, etc.). The feat's name and
+ * text are the row's; nothing here is a spelling to look up.
  */
 export interface BackgroundOriginFeat {
-  name: string;
+  feature_id: string;
   variant: string | null;
 }
+
+/**
+ * A background's feature as the editor and the writers hold it: the same draft a species' trait is, since both are
+ * `class_features` rows carrying words and rules (`kind` is set by the writer).
+ */
+export type BackgroundFeatureDraft = SpeciesTraitDraft;
 
 /**
  * Player character backgrounds (Acolyte, Outlander, Urchin …). Modelled on
@@ -33,26 +38,24 @@ export interface Background extends VersionedContentMetadata {
   languages: string[];
   /** Free-text starting-equipment list — Open5e ships this as prose. */
   equipment: string | null;
-  feature_name: string | null;
-  feature_description: string | null;
   /**
-   * 2024 PHB: every background grants a feat at 1st level.
-   * Stored as a free-text name so any ruleset / homebrew feat can be referenced.
+   * The background's feature rows by character level (a `class_features` row of kind `background_feature`, at level 1),
+   * the shape a class's `features` has. Read the rows through `useBackgroundFeatures`.
    */
-  feat_grant_name: string | null;
-  /** Optional description / summary of what the feat does, for in-app display. */
-  feat_grant_description: string | null;
+  features: SpeciesFeatureMap;
   /**
    * 2024 PHB: the three abilities a player chooses among for the background's
    * ability score increase (+2/+1 split or +1 to all three). Order follows the
    * source text; null for 2014 backgrounds and homebrew that grant no ASI.
    */
   asi_ability_trio: AbilityScoreKey[] | null;
-  /**
-   * 2024 PHB: structured form of `feat_grant_name`, parsed for lookup against
-   * imported `class_features` rows. Null when the background grants no feat.
-   */
+  /** 2024 PHB: the origin feat the background grants, by feat row id. Null when it grants none. */
   origin_feat: BackgroundOriginFeat | null;
+  /**
+   * The origin feat this background granted before #911 wave 3b, when it named a feat no readable row matched: the
+   * grant was cleared and the old name kept here so the editor can say "pick the feat again". Cleared by a pick.
+   */
+  origin_feat_unresolved: string | null;
   /** Block of personality traits / ideals / bonds / flaws suggestions. */
   suggested_characteristics: string | null;
   tags: string[];
@@ -69,6 +72,12 @@ export interface Background extends VersionedContentMetadata {
   updated_at: string;
 }
 
-export type BackgroundInsert = Omit<Background, "id" | "user_id" | "created_at" | "updated_at">;
+/**
+ * A background as it is written. `features` is the writer's business: it saves the draft `feature` as a feature row
+ * and lists its id (`useBackgrounds`); `origin_feat_unresolved` is set only by the migration and the adoption, and a
+ * write that picks a feat clears it.
+ */
+export type BackgroundInsert = Omit<Background, "id" | "user_id" | "created_at" | "updated_at" | "features" | "origin_feat_unresolved">
+  & { feature: BackgroundFeatureDraft | null; origin_feat_unresolved?: string | null };
 export type BackgroundUpdate = Partial<BackgroundInsert>;
-import type { VersionedContentMetadata } from "@/types/content.types";
+import type { VersionedContentMetadata } from "./content.types.ts";

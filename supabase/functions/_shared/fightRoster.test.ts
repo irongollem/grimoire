@@ -196,6 +196,8 @@ describe("loadRoster: every read stays in this campaign", () => {
     fake.seed("class_features", []);
     fake.seed("species", []);
     fake.seed("library_species", []);
+    fake.seed("backgrounds", []);
+    fake.seed("library_backgrounds", []);
   });
 
   const goblinEncounter = (over: Partial<RosterEncounter> = {}) =>
@@ -269,6 +271,43 @@ describe("loadRoster: every read stays in this campaign", () => {
     it("ignores a trait row that belongs to another campaign's author", async () => {
       withSpecies({ id: "srd_kin", size: "medium", features: { "1": ["t-theirs"] }, subraces: null });
       fake.seed("class_features", [trait("t-theirs", { user_id: "stranger", campaign_id: "c2" })]);
+      expect(await initiativeExtra()).toBe(0);
+    });
+  });
+
+  // Bug (#911 wave 3b): a background's feature row read in the browser but never at the edge, so what it carries (here the
+  // same Jack of All Trades effect, an initiative bonus) applied on the sheet and not in the fight.
+  describe("a background's feature row reaches the fight as a class's features do", () => {
+    const feature = (id: string, owner: Record<string, unknown>) => ({ id, name: "Hand of Many Trades", kind: "background_feature", conceptual_key: null, mechanics: { passive: [JACK_OF_ALL_TRADES_EFFECT] }, ...owner });
+    const BG_ID = "33333333-3333-4333-8333-333333333333";
+    const withBackground = (backgroundId: string) =>
+      fake.seed("party_members", [
+        { ...member("nessa"), campaign_id: "c1" },
+        { ...member("tam", { background_id: backgroundId } as Partial<PartyMember>), campaign_id: "c1" },
+      ]);
+    const initiativeExtra = async () => (await load(null, goblinEncounter({ party_member_ids: ["tam"] }))).combatants.find((c) => c.party_member_id === "tam")!.initiative_extra;
+
+    it("adds the effect a library background's feature carries", async () => {
+      withBackground("srd_hermit");
+      fake.seed("library_backgrounds", [{ id: "srd_hermit", name: "Hermit", features: { "1": ["bf"] } }]);
+      fake.seed("class_features", [feature("bf", { user_id: null, campaign_id: null })]);
+      expect(await initiativeExtra()).toBe(1);
+    });
+
+    it("adds the effect of a background a DM of this campaign owns", async () => {
+      withBackground(BG_ID);
+      fake.seed("backgrounds", [{ id: BG_ID, user_id: "dm1", name: "Hermit", features: { "1": ["bf"] } }]);
+      fake.seed("class_features", [feature("bf", { user_id: "dm1", campaign_id: null })]);
+      expect(await initiativeExtra()).toBe(1);
+    });
+
+    it("ignores a background that belongs to another account, and a feature row of another campaign's author", async () => {
+      withBackground(BG_ID);
+      fake.seed("backgrounds", [{ id: BG_ID, user_id: "stranger", name: "Theirs", features: { "1": ["bf"] } }]);
+      fake.seed("class_features", [feature("bf", { user_id: "dm1", campaign_id: null })]);
+      expect(await initiativeExtra()).toBe(0);
+      fake.seed("backgrounds", [{ id: BG_ID, user_id: "dm1", name: "Mine", features: { "1": ["bf2"] } }]);
+      fake.seed("class_features", [feature("bf2", { user_id: "stranger", campaign_id: "c2" })]);
       expect(await initiativeExtra()).toBe(0);
     });
   });

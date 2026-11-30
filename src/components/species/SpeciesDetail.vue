@@ -210,10 +210,9 @@ import type { Species, SpeciesSize, SpeciesTraitDraft } from "@/types/species.ty
 import { useSpeciesTraits } from "@/composables/features/useSpeciesGrants";
 import { useRuleset } from "@/composables/rules/useRuleset";
 import { checkMechanics } from "@/components/features/featureDraft";
-import type { ClassFeature } from "@/types/feature.types";
 import { markEdited } from "@/ai/provenance";
 import { deepEqual } from "@/lib/utils";
-import { parseMechanics } from "@/rules/features/mechanics";
+import { traitDraftOf } from "@/rules/speciesTraits";
 import { asiToString, DEFAULT_WALK_SPEED, setSpeedMode, speciesHasWalkSpeed, walkSpeedFromSubrace } from "@/rules/speciesStats";
 
 const props = defineProps<{ species?: Species | null }>();
@@ -314,16 +313,6 @@ const aiContext = computed(() =>
   buildEntityContext([form.name, toPlainText(form.description)]),
 );
 
-/** The trait rows as the editor holds them: a draft per row, each keeping its id so a save updates it in place. */
-function draftOf(row: ClassFeature): SpeciesTraitDraft {
-  return {
-    id: row.id,
-    name: row.name,
-    description: row.description ?? "",
-    mechanics: JSON.parse(JSON.stringify(parseMechanics(row.mechanics).mechanics)),
-  };
-}
-
 // The species lists its traits by id, so the drafts wait for the rows. `loaded` holds what they were when they arrived,
 // which a save compares against to see whether the content changed (#606).
 const traitRows = useSpeciesTraits(() => (props.species ? [props.species] : []));
@@ -333,9 +322,9 @@ const traitsPending = computed(() => !!props.species && loadedFor.value !== prop
 function loadTraitDrafts() {
   const s = props.species;
   if (!s || loadedFor.value === s.id || traitRows.isPending.value) return;
-  form.traits = traitRows.rowsOf(s.features).map(draftOf);
+  form.traits = traitRows.rowsOf(s.features).map(traitDraftOf);
   (s.subraces ?? []).forEach((sr, i) => {
-    if (form.subraces[i]) form.subraces[i].traits = traitRows.rowsOf(sr.features).map(draftOf);
+    if (form.subraces[i]) form.subraces[i].traits = traitRows.rowsOf(sr.features).map(traitDraftOf);
   });
   loaded.value = JSON.parse(JSON.stringify({ traits: form.traits, subraces: form.subraces.map((sr) => sr.traits) }));
   loadedFor.value = s.id;

@@ -2,7 +2,7 @@ import { ref, computed, watch, type ComputedRef, type Ref } from "vue";
 import { parseBackgroundSkills } from "@/rules/backgroundSkills";
 import type { SkillKey } from "@/types/party.types";
 import {
-  isValidAsiChoice, originFeatOf, parseBackgroundAsiChoice, resolveOriginFeat, withOriginFeat,
+  isValidAsiChoice, parseBackgroundAsiChoice, resolveOriginFeat, withOriginFeat,
   type BackgroundAsiChoice,
 } from "@/rules/backgroundAsi";
 import type { ClassFeature } from "@/types/feature.types";
@@ -46,7 +46,7 @@ export function useCharacterBackgroundSelection(
 
   /** The origin feat the selected background grants (2024 only), looked up in this edition's feats. */
   const originFeat = computed(() =>
-    is2024.value ? resolveOriginFeat(originFeatOf(selectedBg.value), features.value ?? [], ruleset.value) : null);
+    is2024.value ? resolveOriginFeat(selectedBg.value?.origin_feat, features.value ?? []) : null);
 
   /**
    * A granted origin feat that is not among this table's books. It blocks the
@@ -63,7 +63,7 @@ export function useCharacterBackgroundSelection(
    */
   function syncOriginFeat(bg: Background | null) {
     if (features.value === undefined) return;
-    const resolved = is2024.value ? resolveOriginFeat(originFeatOf(bg), features.value, ruleset.value) : null;
+    const resolved = is2024.value ? resolveOriginFeat(bg?.origin_feat, features.value) : null;
     const next = resolved?.feature ? { featId: resolved.feature.id, variant: resolved.originFeat.variant } : null;
     const choices = f.class_choices as Record<string, unknown>;
     const storedId = typeof choices.origin_feat_id === "string" ? choices.origin_feat_id : null;

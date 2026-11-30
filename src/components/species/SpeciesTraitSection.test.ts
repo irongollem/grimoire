@@ -36,4 +36,14 @@ describe("SpeciesTraitSection", () => {
     const editor = mountRows([half]).findComponent({ name: "MechanicsEditor" });
     expect((editor.props("errors") as string[]).length).toBeGreaterThan(0);
   });
+
+  // Bug caught: a background (one feature) offered a second one, which its single-row map could not hold.
+  it("stops offering to add a row once it holds `max`", () => {
+    const add = (rows: SpeciesTraitDraft[], max?: number) =>
+      mount(SpeciesTraitSection, { props: { label: "Feature", modelValue: rows, ruleset: "2014", max }, global: { stubs: { ...stubs, AppButton: false } } })
+        .findAll("button").some((b) => b.text().includes("+ Add"));
+    expect(add([heft], 1)).toBe(false);
+    expect(add([], 1)).toBe(true);
+    expect(add([heft])).toBe(true);
+  });
 });

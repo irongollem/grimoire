@@ -97,15 +97,18 @@ describe("contentRows", () => {
     });
   });
 
-  it("shows a background's proficiencies and what its feature does", () => {
+  it("shows a background's proficiencies, the feature row it lists and the feat it grants", () => {
     const rows = contentRows("background", {
       skill_proficiencies: ["Insight", "Religion"],
-      feature_name: "Shelter of the Faithful",
-      feature_description: "Free healing at a temple.",
+      nested_features: [
+        { level: "1", name: "Shelter of the Faithful", description: "Free healing at a temple." },
+        { level: "1", name: "Alert", description: "Add your proficiency bonus to initiative." },
+      ],
     });
     expect(row(rows, "Skills")).toEqual({ label: "Skills", kind: "list", entries: ["Insight", "Religion"] });
-    expect(text(rows, "Feature")).toBe("Shelter of the Faithful");
-    expect(text(rows, "What the feature does")).toBe("Free healing at a temple.");
+    const features = row(rows, "Feature and feat");
+    expect(features).toMatchObject({ kind: "traits" });
+    expect((features as { traits: { name: string }[] }).traits.map((t) => t.name)).toEqual(["Level 1: Shelter of the Faithful", "Level 1: Alert"]);
   });
 
   it("shows a class with its hit die and the features an approval copies, by level", () => {

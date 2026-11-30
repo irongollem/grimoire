@@ -60,8 +60,8 @@ export function choicesDue(input: ChoicesDueInput): DueChoice[] {
     const choices = g.mechanics.choices;
     if (!choices) continue;
     const grant = g.grant;
-    // A species' trait has no level-up of its own: its choices are not asked at a class level.
-    if (grant.kind === "species" || grant.kind === "subrace") continue;
+    // A species' trait and a background's feature have no level-up of their own: their choices are not asked at a class level.
+    if (grant.kind === "species" || grant.kind === "subrace" || grant.kind === "background") continue;
     let range: { levelsGranted: number[]; fromLevel: number; toLevel: number };
     if (grant.kind === "feat") {
       // A feat's own choice (2024 Skilled) is asked the level the feat is taken, or at creation for the origin feat.

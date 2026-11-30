@@ -13,6 +13,13 @@ import type { CharacterCreationForm } from "@/composables/party/useCharacterCrea
   and background art goes and each option's name and summary carry the card.
 */
 vi.mock("@/composables/library/useSourceTitles", () => ({ useSourceTitles: () => ({ labelFor: () => null }) }));
+vi.mock("@/composables/rules/useBackgrounds", async (orig) => ({
+  ...(await orig<typeof import("@/composables/rules/useBackgrounds")>()),
+  useBackgroundFeatures: () => ({
+    featureOf: () => null,
+    originFeatOf: (bg: { origin_feat: unknown }) => (bg.origin_feat ? { id: "feat-mi", name: "Magic Initiate" } : null),
+  }),
+}));
 vi.mock("@/composables/rules/useRuleset", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/composables/rules/useRuleset")>()),
   useRuleset: () => ({ is2024: ref(false) }),
@@ -73,7 +80,7 @@ describe("character creation steps in low art", () => {
     const form = formOf({
       f: selected,
       allBackgrounds: ref([
-        { id: "b1", name: "Sage", image_url: "https://cdn.test/sage.webp", focal_point: null, feat_grant_name: "Magic Initiate", skill_proficiencies: [] },
+        { id: "b1", name: "Sage", image_url: "https://cdn.test/sage.webp", focal_point: null, origin_feat: { feature_id: "feat-mi", variant: null }, features: {}, skill_proficiencies: [] },
       ]),
     });
     const wrapper = mountStep(CharacterCreateBackgroundStep, form);

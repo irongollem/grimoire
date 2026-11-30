@@ -6,7 +6,8 @@ import { useAllCustomSubclasses } from "@/composables/rules/useCustomSubclasses"
 import { useFeaturesByIds } from "@/composables/rules/useFeatures";
 import { levelsSpent as levelsSpentOn } from "@/lib/party/classLabel";
 import { featureIdsNeeded, grantedFeatures, type GrantedFeature } from "@/rules/features/characterFeatures";
-import { classInputsFor, speciesInputOf, type ClassDefinitionSet } from "@/rules/features/classEngine";
+import { backgroundInputOf, classInputsFor, speciesInputOf, type ClassDefinitionSet } from "@/rules/features/classEngine";
+import { useBackgroundsByIds } from "@/composables/rules/useBackgrounds";
 import { useSpeciesByIds } from "@/composables/rules/useSpecies";
 import type { CharacterClass } from "@/types/multiclass.types";
 import type { PartyMember } from "@/types/party.types";
@@ -16,7 +17,7 @@ import type { PartyMember } from "@/types/party.types";
  * Shape), not the whole sheet's pools and actions (`useCharacterFeatures`). `undefined` until every row, definition
  * and feature has loaded: a roll or a tab must not be judged on a half-loaded answer.
  */
-export type MemberChoices = Pick<PartyMember, "id" | "class_choices" | "level_choices" | "species_id" | "subrace">;
+export type MemberChoices = Pick<PartyMember, "id" | "class_choices" | "level_choices" | "species_id" | "subrace" | "background_id">;
 
 function useClassDefinitions() {
   const system = useAllSystemClasses();
@@ -47,17 +48,23 @@ export function useMemberGrants(member: MaybeRefOrGetter<MemberChoices | null | 
     const m = toValue(member);
     return speciesInputOf(m?.species_id ? speciesById.value.get(m.species_id) : null, m?.subrace);
   });
-  const featureIds = computed(() => featureIdsNeeded(inputs.value, toValue(member)?.class_choices ?? {}, speciesInput.value));
+  const { data: backgroundById, isLoading: backgroundLoading, settled: backgroundSettled } = useBackgroundsByIds(() => [toValue(member)?.background_id]);
+  const backgroundInput = computed(() => {
+    const id = toValue(member)?.background_id;
+    return backgroundInputOf(id ? backgroundById.value.get(id) : null);
+  });
+  const featureIds = computed(() => featureIdsNeeded(inputs.value, toValue(member)?.class_choices ?? {}, speciesInput.value, backgroundInput.value));
   const featuresQuery = useFeaturesByIds(featureIds);
 
   const granted = computed<GrantedFeature[] | undefined>(() => {
     const m = toValue(member);
     const rows = classRows.value;
-    if (!m || rows === undefined || !defs.loaded.value || speciesLoading.value) return undefined;
+    if (!m || rows === undefined || !defs.loaded.value || speciesLoading.value || backgroundLoading.value) return undefined;
     if (featureIds.value.length > 0 && featuresQuery.data.value === undefined) return undefined;
     return grantedFeatures({
       classes: inputs.value,
       species: speciesInput.value,
+      background: backgroundInput.value,
       featuresById: new Map((featuresQuery.data.value ?? []).map((f) => [f.id, f])),
       classChoices: m.class_choices,
       levelChoices: m.level_choices,
@@ -71,6 +78,7 @@ export function useMemberGrants(member: MaybeRefOrGetter<MemberChoices | null | 
     if (classesQuery.data.value === undefined) await classesQuery.suspense();
     await defs.settled();
     await speciesSettled();
+    await backgroundSettled();
     if (featureIds.value.length > 0 && featuresQuery.data.value === undefined) await featuresQuery.suspense();
   }
 
@@ -100,6 +108,11 @@ export function useCampaignGrants() {
   );
   const speciesInputFor = (m: MemberChoices) =>
     speciesInputOf(m.species_id ? speciesById.value.get(m.species_id) : null, m.subrace);
+  const { data: backgroundById, isLoading: backgroundLoading, settled: backgroundSettled } = useBackgroundsByIds(() =>
+    (partyQuery.data.value ?? []).map((m) => m.background_id),
+  );
+  const backgroundInputFor = (m: MemberChoices) =>
+    backgroundInputOf(m.background_id ? backgroundById.value.get(m.background_id) : null);
 
   const featureIds = computed(() => {
     const byMember = rowsByMember.value;
@@ -107,7 +120,7 @@ export function useCampaignGrants() {
     if (byMember === null) return [];
     for (const m of partyQuery.data.value ?? []) {
       const inputs = classInputsFor(byMember.get(m.id) ?? [], defs.definitions.value);
-      for (const id of featureIdsNeeded(inputs, m.class_choices, speciesInputFor(m))) ids.add(id);
+      for (const id of featureIdsNeeded(inputs, m.class_choices, speciesInputFor(m), backgroundInputFor(m))) ids.add(id);
     }
     return [...ids];
   });
@@ -119,6 +132,7 @@ export function useCampaignGrants() {
       partyQuery.data.value !== undefined &&
       defs.loaded.value &&
       !speciesLoading.value &&
+      !backgroundLoading.value &&
       (featureIds.value.length === 0 || featuresQuery.data.value !== undefined),
   );
 
@@ -130,6 +144,7 @@ export function useCampaignGrants() {
     return grantedFeatures({
       classes: classInputsFor(rows, defs.definitions.value),
       species: speciesInputFor(member),
+      background: backgroundInputFor(member),
       featuresById: new Map((featuresQuery.data.value ?? []).map((f) => [f.id, f])),
       classChoices: member.class_choices,
       levelChoices: member.level_choices,
@@ -142,6 +157,7 @@ export function useCampaignGrants() {
     if (partyQuery.data.value === undefined) await partyQuery.suspense();
     await defs.settled();
     await speciesSettled();
+    await backgroundSettled();
     if (featureIds.value.length > 0 && featuresQuery.data.value === undefined) await featuresQuery.suspense();
   }
 

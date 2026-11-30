@@ -11,7 +11,7 @@ import { ART_COLUMNS, mergeLibraryMonsterArtLayers, withLibraryArtAll, type Libr
 import { activeMembers } from "../../../src/lib/party/activeMembers.ts";
 import { calculateAc, wornGearByMember, type AcClassRow, type WornGear } from "../../../src/rules/armorClass.ts";
 import { grantedFeatures, featureIdsNeeded, type GrantedFeature } from "../../../src/rules/features/characterFeatures.ts";
-import { classInputsFor, engineFeaturesOf, speciesInputOf, type ClassRowRef, type FeatureMapDefinition } from "../../../src/rules/features/classEngine.ts";
+import { backgroundInputOf, classInputsFor, engineFeaturesOf, speciesInputOf, type ClassRowRef, type FeatureMapDefinition } from "../../../src/rules/features/classEngine.ts";
 import { jackOfAllTrades } from "../../../src/rules/skillCheck.ts";
 import { levelsSpent } from "../../../src/lib/party/classLabel.ts";
 import type { ClassFeature } from "../../../src/types/feature.types.ts";
@@ -24,9 +24,10 @@ import type { Monster } from "../../../src/types/monster.types.ts";
 import type { NpcListRow } from "../../../src/types/npc.types.ts";
 import type { PartyMember } from "../../../src/types/party.types.ts";
 import type { Species } from "../../../src/types/species.types.ts";
+import type { Background } from "../../../src/types/background.types.ts";
 import { FightCommandError } from "../encounter-command/commandError.ts";
 import { loadInventoryAndItems } from "./fightPlayerSheets.ts";
-import { customContentScope, loadMonsters, loadNpcs } from "./fightStatBlocks.ts";
+import { campaignDmIds, customContentScope, loadMonsters, loadNpcs } from "./fightStatBlocks.ts";
 
 /** What the encounter says about who is in it. */
 export type RosterEncounter = Pick<Encounter, "party_member_ids" | "companion_ids" | "party_member_factions" | "combatants" | "location_id">;
@@ -94,9 +95,9 @@ export function assembleRoster(rows: RosterRows, playedMemberId: string | null):
 }
 
 /**
- * What each member's classes, species and subrace grant: the definitions' feature maps and the feature rows they name,
- * read for these members only. A species' traits are feature rows like a class's, so Powerful Build or a sense reaches the
- * fight the same way a class feature does (#911 wave 3a).
+ * What each member's classes, species, subrace and background grant: the definitions' feature maps and the feature rows
+ * they name, read for these members only. A species' traits and a background's feature are feature rows like a class's, so
+ * Powerful Build or a sense reaches the fight the same way a class feature does (#911 waves 3a and 3b).
  */
 async function loadGranted(
   admin: SupabaseClient,
@@ -104,6 +105,7 @@ async function loadGranted(
   party: readonly PartyMember[],
   classRows: readonly ClassRowRead[],
   species: readonly Pick<Species, "id" | "name" | "features" | "subraces">[],
+  backgrounds: readonly Pick<Background, "id" | "name" | "features">[],
 ): Promise<Record<string, GrantedFeature[]>> {
   const scope = await customContentScope(admin, campaignId);
   const shared = `${scope},and(user_id.is.null,campaign_id.is.null)`;
@@ -131,7 +133,8 @@ async function loadGranted(
   const defs = { system, custom, subclasses };
   const inputsOf = (memberId: string) => classInputsFor(classRows.filter((c) => c.party_member_id === memberId), defs);
   const speciesOf = (m: PartyMember) => speciesInputOf(species.find((s) => s.id === m.species_id), m.subrace);
-  const featureIds = [...new Set(party.flatMap((m) => featureIdsNeeded(inputsOf(m.id), m.class_choices, speciesOf(m))))];
+  const backgroundOf = (m: PartyMember) => backgroundInputOf(backgrounds.find((b) => b.id === m.background_id));
+  const featureIds = [...new Set(party.flatMap((m) => featureIdsNeeded(inputsOf(m.id), m.class_choices, speciesOf(m), backgroundOf(m))))];
   const features: ClassFeature[] = [];
   if (featureIds.length > 0) {
     // Official features carry no owner; a custom one is read only when its campaign's author owns it, as the classes are.
@@ -145,6 +148,7 @@ async function loadGranted(
     out[m.id] = grantedFeatures({
       classes: inputsOf(m.id),
       species: speciesOf(m),
+      background: backgroundOf(m),
       featuresById,
       classChoices: m.class_choices,
       levelChoices: m.level_choices,
@@ -182,6 +186,28 @@ async function loadSpecies(admin: SupabaseClient, campaignId: string, ids: strin
     const { data, error } = await admin.from("species").select("*").in("id", customIds).or(await customContentScope(admin, campaignId));
     if (error) throw new Error(`species: ${error.message}`);
     found.push(...(data as Species[]));
+  }
+  return found;
+}
+
+/**
+ * Backgrounds by id: library ids (text) from `library_backgrounds`, custom ids (uuid) from `backgrounds`. A custom background
+ * belongs to its owner and has no campaign, so it is kept to those this campaign's Dungeon Masters own (an adopted copy is).
+ */
+async function loadBackgrounds(admin: SupabaseClient, campaignId: string, ids: string[]): Promise<Pick<Background, "id" | "name" | "features">[]> {
+  const found: Pick<Background, "id" | "name" | "features">[] = [];
+  const libraryIds = ids.filter((id) => !isUuid(id));
+  const customIds = ids.filter(isUuid);
+  if (libraryIds.length > 0) {
+    const { data, error } = await admin.from("library_backgrounds").select("id, name, features").in("id", libraryIds);
+    if (error) throw new Error(`library_backgrounds: ${error.message}`);
+    found.push(...(data as Pick<Background, "id" | "name" | "features">[]));
+  }
+  if (customIds.length > 0) {
+    const dmIds = await campaignDmIds(admin, campaignId);
+    const { data, error } = await admin.from("backgrounds").select("id, name, features").in("id", customIds).in("user_id", dmIds);
+    if (error) throw new Error(`backgrounds: ${error.message}`);
+    found.push(...(data as Pick<Background, "id" | "name" | "features">[]));
   }
   return found;
 }
@@ -230,6 +256,7 @@ export async function loadRoster(
 
   const memberIds = fielded.map((m) => m.id);
   const species = await loadSpecies(admin, campaignId, [...new Set(fielded.flatMap((m) => m.species_id ?? []))]);
+  const backgrounds = await loadBackgrounds(admin, campaignId, [...new Set(fielded.flatMap((m) => m.background_id ?? []))]);
   let wornGear: Record<string, WornGear[]> = {};
   let classRows: ClassRowRead[] = [];
   let granted: Record<string, GrantedFeature[]> = {};
@@ -240,7 +267,7 @@ export async function loadRoster(
     const { data, error } = await admin.from("character_classes").select("party_member_id, class_name, subclass_name, levels, class_definition_id, class_definition_kind, subclass_definition_id").in("party_member_id", memberIds);
     if (error) throw new Error(`character_classes: ${error.message}`);
     classRows = data as ClassRowRead[];
-    granted = await loadGranted(admin, campaignId, party.filter((m) => memberIds.includes(m.id)), classRows, species);
+    granted = await loadGranted(admin, campaignId, party.filter((m) => memberIds.includes(m.id)), classRows, species, backgrounds);
   }
 
   return assembleRoster({ encounter, party, memorials, companions, monsters, npcs, species, wornGear, classRows, granted }, playedMemberId);

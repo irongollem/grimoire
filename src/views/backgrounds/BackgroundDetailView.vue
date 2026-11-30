@@ -16,7 +16,7 @@
 <script setup lang="ts">
 import { ref, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { backgroundSourceKey, isLibraryBackground, useBackground } from "@/composables/rules/useBackgrounds";
+import { backgroundSourceKey, isLibraryBackground, useBackground, useBackgroundFeatures } from "@/composables/rules/useBackgrounds";
 import { useSourceTitles } from "@/composables/library/useSourceTitles";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import PageHeader from "@/components/common/list/PageHeader.vue";
@@ -39,6 +39,7 @@ const isEditing = computed(
 const id = computed(() => (isNew.value ? "" : (route.params.id as string)));
 
 const { data: background, isLoading } = useBackground(id);
+const featureRows = useBackgroundFeatures(() => (background.value ? [background.value] : []));
 const loading = computed(() => !isNew.value && isLoading.value);
 
 const pageTitle = computed(() => {
@@ -49,7 +50,7 @@ const pageTitle = computed(() => {
 const pageDescription = computed(() => {
   const b = background.value;
   if (!b) return "";
-  return b.feature_name ?? labelFor(backgroundSourceKey(b), b.source_title) ?? "";
+  return featureRows.featureOf(b)?.name ?? labelFor(backgroundSourceKey(b), b.source_title) ?? "";
 });
 
 function onCancel() {

@@ -45,10 +45,9 @@ const FIELDS: Record<ContentKind, FieldSpec[]> = {
     { key: "tool_proficiencies", label: "Tools", format: "list" },
     { key: "languages", label: "Languages", format: "list" },
     { key: "equipment", label: "Equipment", format: "rich" },
-    { key: "feature_name", label: "Feature", format: "text" },
-    { key: "feature_description", label: "What the feature does", format: "rich" },
-    { key: "feat_grant_name", label: "Feat granted", format: "text" },
-    { key: "feat_grant_description", label: "What the feat does", format: "rich" },
+    // A background's feature is a feature row it lists, and the origin feat it grants is a feat row it points at: the
+    // server reads both beside a class's (`nested_features`, the feat at level 1), so their words are here.
+    { key: "nested_features", label: "Feature and feat", format: "features" },
   ],
   class: [
     { key: "description", label: "Description", format: "rich" },

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ClassFeature } from "@/types/feature.types";
 import { featureIdsNeeded, grantedFeatures } from "./characterFeatures";
-import { classInputsFor, engineFeaturesOf, speciesInputOf, wildShapeRowsOf, type SpeciesFeatureSource } from "./classEngine";
+import { backgroundInputOf, classInputsFor, engineFeaturesOf, speciesInputOf, wildShapeRowsOf, type SpeciesFeatureSource } from "./classEngine";
 import { JACK_OF_ALL_TRADES_EFFECT } from "./catalogue/passives";
 import { jackOfAllTrades, skillCheckBonus, type SkillCheckSource } from "@/rules/skillCheck";
 import { druidProfile } from "@/rules/wildshape";
@@ -126,5 +126,33 @@ describe("a species' and a subrace's trait rows are granted beside the classes' 
     expect(featureIdsNeeded([], {}, speciesInputOf(species, "Deep")).sort()).toEqual(["eyes", "heft"]);
     expect(featureIdsNeeded([], {}, speciesInputOf(species, null))).toEqual(["heft"]);
     expect(featureIdsNeeded([], {}, speciesInputOf(null, "Deep"))).toEqual([]);
+  });
+});
+
+describe("a background's feature row is granted beside the species' traits and the classes' features (#911 wave 3b)", () => {
+  const eyes = { id: "bf", name: "Lamplit Eyes", kind: "background_feature", mechanics: { passive: [{ kind: "sense", sense: "darkvision", feet: 30 }] } } as unknown as ClassFeature;
+  const rows = new Map([[eyes.id, eyes]]);
+  const grant = (background: Parameters<typeof backgroundInputOf>[0], characterLevel = 0) =>
+    grantedFeatures({ classes: [], background: backgroundInputOf(background), featuresById: rows, classChoices: {}, levelChoices: {}, characterLevel });
+
+  // Bug caught: a feature held as prose on the background, so a passive effect on it never reached the engine.
+  it("gives the engine the passive effect the row carries, to a character with no class levels yet", () => {
+    const engine = engineFeaturesOf(grant({ name: "Hermit", features: { "1": ["bf"] } }));
+    expect(engine.map((f) => f.feature.id)).toEqual(["bf"]);
+    expect(engine[0]!.classLevel).toBeUndefined();
+    expect(engine[0]!.mechanics.passive).toEqual([{ kind: "sense", sense: "darkvision", feet: 30 }]);
+  });
+
+  it("marks it as the background's, so a class reading does not mistake it for a class feature", () => {
+    const granted = grant({ name: "Hermit", features: { "1": ["bf"] } });
+    expect(granted.map((g) => g.grant)).toEqual([{ kind: "background", backgroundName: "Hermit" }]);
+    expect(wildShapeRowsOf([{ class_name: "Druid", subclass_name: null, levels: 2 }], granted)[0]!.features).toEqual([]);
+  });
+
+  it("grants nothing for no background, or one that lists no feature, and asks only for the row it lists", () => {
+    expect(grant(null)).toEqual([]);
+    expect(grant({ name: "Plain", features: {} })).toEqual([]);
+    expect(featureIdsNeeded([], {}, null, backgroundInputOf({ name: "Hermit", features: { "1": ["bf"] } }))).toEqual(["bf"]);
+    expect(featureIdsNeeded([], {}, null, backgroundInputOf(null))).toEqual([]);
   });
 });

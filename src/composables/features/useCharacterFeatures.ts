@@ -13,7 +13,8 @@ import {
   resourcePools,
   type GrantedClassInput,
 } from "@/rules/features/characterFeatures";
-import { classInputsFor, speciesInputOf } from "@/rules/features/classEngine";
+import { backgroundInputOf, classInputsFor, speciesInputOf } from "@/rules/features/classEngine";
+import { useBackgroundsByIds } from "@/composables/rules/useBackgrounds";
 import { useSpeciesByIds } from "@/composables/rules/useSpecies";
 import type { AttackShape } from "@/rules/features/resolve";
 import { computeSpellcastingByClass } from "@/rules/spellcastingByClass";
@@ -49,7 +50,13 @@ export function useCharacterFeatures(member: Ref<PartyMember>) {
     speciesInputOf(member.value.species_id ? speciesById.value.get(member.value.species_id) : null, member.value.subrace),
   );
 
-  const featureIds = computed(() => featureIdsNeeded(classInputs.value, member.value.class_choices, speciesInput.value));
+  // ...and so does the background its feature row (#911 wave 3b).
+  const { data: backgroundById, isLoading: backgroundLoading } = useBackgroundsByIds(() => [member.value.background_id]);
+  const backgroundInput = computed(() =>
+    backgroundInputOf(member.value.background_id ? backgroundById.value.get(member.value.background_id) : null),
+  );
+
+  const featureIds = computed(() => featureIdsNeeded(classInputs.value, member.value.class_choices, speciesInput.value, backgroundInput.value));
   const featuresQuery = useFeaturesByIds(featureIds);
   const featuresById = computed(() => new Map((featuresQuery.data.value ?? []).map((f) => [f.id, f])));
 
@@ -57,6 +64,7 @@ export function useCharacterFeatures(member: Ref<PartyMember>) {
     grantedFeatures({
       classes: classInputs.value,
       species: speciesInput.value,
+      background: backgroundInput.value,
       featuresById: featuresById.value,
       classChoices: member.value.class_choices,
       levelChoices: member.value.level_choices,
@@ -123,7 +131,7 @@ export function useCharacterFeatures(member: Ref<PartyMember>) {
       return (subclassQuery.data.value ?? []).some((d) => d.id === cc.subclass_definition_id);
     });
     const featuresSettled = featureIds.value.length === 0 || (!featuresQuery.isPending.value && !featuresQuery.isError.value);
-    return resolved && featuresSettled && !speciesLoading.value;
+    return resolved && featuresSettled && !speciesLoading.value && !backgroundLoading.value;
   });
 
   return { levelsSpent, granted, pools, actions, spellcasting, activeToggles, riders, isPending, complete, error };

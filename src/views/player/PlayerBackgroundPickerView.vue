@@ -27,7 +27,7 @@
     <AppModal :open="!!pendingBg" size="md" align="sheet" @close="cancel">
       <ModalHeader
         :title="pendingBg?.name ?? ''"
-        :subtitle="pendingBg?.feature_name ?? undefined"
+        :subtitle="pendingFeature?.name ?? undefined"
       />
 
       <!-- Scrolls because the shell caps the panel at the viewport, where the old
@@ -104,7 +104,7 @@
           Finish the ability score choice above, or clear it, before confirming.
         </p>
         <p v-if="originFeatUnresolved && resolvedOriginFeat" class="text-caption text-ink-caution italic mb-2">
-          {{ unresolvedOriginFeatMessage(resolvedOriginFeat.originFeat.name) }} Pick another background.
+          {{ unresolvedOriginFeatMessage() }} Pick another background.
         </p>
         <div class="flex gap-3">
           <AppButton variant="subtle" size="md" class="flex-1" label="Cancel" @click="cancel" />
@@ -130,7 +130,7 @@ import { useRouter } from "vue-router";
 import { useQueryClient } from "@tanstack/vue-query";
 import { useCodexUiStore } from "@/stores/ui/codex";
 import { useUpdatePartyMember } from "@/composables/party/useParty";
-import { useBackground } from "@/composables/rules/useBackgrounds";
+import { useBackground, useBackgroundFeatures } from "@/composables/rules/useBackgrounds";
 import { useBackgroundSourceOptions } from "@/composables/rules/useBackgroundSourceOptions";
 import { usePickerCharacter } from "@/composables/party/usePickerCharacter";
 import { useAllFeatures } from "@/composables/rules/useFeatures";
@@ -152,7 +152,7 @@ import {
   type BgRemovalState,
 } from "@/rules/backgroundProficiencies";
 import {
-  abilityBonusesForChoice, isValidAsiChoice, originFeatOf, parseBackgroundAsiChoice,
+  abilityBonusesForChoice, isValidAsiChoice, parseBackgroundAsiChoice,
   resolveOriginFeat, unresolvedOriginFeatMessage, withOriginFeat,
   type BackgroundAsiChoice,
 } from "@/rules/backgroundAsi";
@@ -173,7 +173,7 @@ const { mutateAsync: update } = useUpdatePartyMember();
 const { resolvedMemberId, member: me, notFound, isOtherCharacter, afterChangeRoute } = usePickerCharacter();
 // Backgrounds are build rules: the list shown is the character's edition (useRuleset.ts).
 provideCharacterRuleset(() => me.value);
-const { is2024, ruleset } = useRuleset();
+const { is2024 } = useRuleset();
 const { data: rulesetReviews } = useRulesetReviews(resolvedMemberId);
 const { mutateAsync: acknowledgeRulesetReviews } = useAcknowledgeRulesetReviews();
 
@@ -186,6 +186,8 @@ const currentBg = computed(() => currentBgRow.value ?? null);
 // ── Confirmation panel state ──────────────────────────────────────────────────
 
 const pendingBg = ref<Background | null>(null);
+const pendingRows = useBackgroundFeatures(() => (pendingBg.value ? [pendingBg.value] : []));
+const pendingFeature = computed(() => pendingRows.featureOf(pendingBg.value));
 const pendingRemovals = ref<BgRemovalState | null>(null);
 const removeOld = ref(false);
 const saving = ref(false);
@@ -227,7 +229,7 @@ const asiChoiceIncomplete = computed(() => {
 const { data: allFeatures } = useAllFeatures();
 const resolvedOriginFeat = computed(() =>
   is2024.value
-    ? resolveOriginFeat(originFeatOf(pendingBg.value), allFeatures.value ?? [], ruleset.value)
+    ? resolveOriginFeat(pendingBg.value?.origin_feat, allFeatures.value ?? [])
     : null,
 );
 const originFeatUnresolved = computed(() =>

@@ -3,7 +3,7 @@ import {
   abilityBonusesForChoice,
   isValidAsiChoice,
   parseBackgroundAsiChoice,
-  parseOriginFeatText,
+  originFeatOptions,
   resolveOriginFeat,
   trioToSaveKeys,
   withOriginFeat,
@@ -107,23 +107,6 @@ describe("parseBackgroundAsiChoice", () => {
   });
 });
 
-describe("parseOriginFeatText", () => {
-  it("splits a name + parenthetical variant", () => {
-    expect(parseOriginFeatText("Magic Initiate (Cleric)")).toEqual({ name: "Magic Initiate", variant: "Cleric" });
-  });
-
-  it("returns a bare name with no variant when there are no parens", () => {
-    expect(parseOriginFeatText("Alert")).toEqual({ name: "Alert", variant: null });
-  });
-
-  it("returns null for empty/whitespace input", () => {
-    expect(parseOriginFeatText("")).toBeNull();
-    expect(parseOriginFeatText("   ")).toBeNull();
-    expect(parseOriginFeatText(null)).toBeNull();
-    expect(parseOriginFeatText(undefined)).toBeNull();
-  });
-});
-
 describe("resolveOriginFeat", () => {
   const magicInitiate: ClassFeature = {
     id: "feat-1", user_id: null, campaign_id: null,
@@ -134,38 +117,52 @@ describe("resolveOriginFeat", () => {
     created_at: "", updated_at: "", conceptual_key: "magic_initiate",
   };
 
-  it("finds the matching feat by conceptual_key", () => {
-    const resolved = resolveOriginFeat({ name: "Magic Initiate", variant: "Cleric" }, [magicInitiate], "2024");
+  it("finds the feat row by the id the background holds and keeps the variant", () => {
+    const resolved = resolveOriginFeat({ feature_id: "feat-1", variant: "Cleric" }, [magicInitiate]);
     expect(resolved?.feature).toBe(magicInitiate);
     expect(resolved?.originFeat.variant).toBe("Cleric");
   });
 
-  it("returns feature: null (not the whole result) when the feat is not in the books", () => {
-    const resolved = resolveOriginFeat({ name: "Alert", variant: null }, [magicInitiate], "2024");
+  // Bug caught: a lookup by spelling. A homebrew feat renamed to something unlike its key is still the grant.
+  it("finds a renamed feat: the id is the link, the name plays no part", () => {
+    const renamed: ClassFeature = { ...magicInitiate, id: "h1", name: "Hedge-Witch's Primer", conceptual_key: "something_else", user_id: "u1" };
+    expect(resolveOriginFeat({ feature_id: "h1", variant: null }, [magicInitiate, renamed])?.feature).toBe(renamed);
+  });
+
+  it("returns feature: null (not the whole result) when no readable row has the id", () => {
+    const resolved = resolveOriginFeat({ feature_id: "gone", variant: null }, [magicInitiate]);
     expect(resolved).not.toBeNull();
     expect(resolved?.feature).toBeNull();
   });
 
   it("returns null only when there is no origin feat at all", () => {
-    expect(resolveOriginFeat(null, [magicInitiate], "2024")).toBeNull();
+    expect(resolveOriginFeat(null, [magicInitiate])).toBeNull();
   });
 
-  it("skips a row of another edition", () => {
-    const alert2014: ClassFeature = { ...magicInitiate, id: "a14", name: "Alert", conceptual_key: "alert", ruleset: "2014", feat_category: null };
-    const alert2024: ClassFeature = { ...alert2014, id: "a24", ruleset: "2024", feat_category: "origin" };
-    expect(resolveOriginFeat({ name: "Alert", variant: null }, [alert2014, alert2024], "2024")?.feature?.id).toBe("a24");
-    expect(resolveOriginFeat({ name: "Alert", variant: null }, [alert2014], "2024")?.feature).toBeNull();
+  it("does not take a row that is not a feat, even under the id", () => {
+    const feature: ClassFeature = { ...magicInitiate, kind: "feature" };
+    expect(resolveOriginFeat({ feature_id: "feat-1", variant: null }, [feature])?.feature).toBeNull();
   });
+});
 
-  it("skips an official feat of another category and a feature that is not a feat", () => {
-    const general: ClassFeature = { ...magicInitiate, id: "g", feat_category: "general" };
-    const feature: ClassFeature = { ...magicInitiate, id: "f", kind: "feature" };
-    expect(resolveOriginFeat({ name: "Magic Initiate", variant: null }, [general, feature], "2024")?.feature).toBeNull();
-  });
+describe("originFeatOptions", () => {
+  const base: ClassFeature = {
+    id: "x", user_id: null, campaign_id: null, name: "Alert", description: null,
+    kind: "feat", feat_category: "origin", prerequisites: null, repeatable: false,
+    ability_increase: null, mechanics: {}, source: null, prerequisite: null, tags: [], open5e_import: false,
+    created_at: "", updated_at: "", ruleset: "2024",
+  };
 
-  it("accepts a homebrew feat with no category", () => {
-    const homebrew: ClassFeature = { ...magicInitiate, id: "h", feat_category: null, ruleset: null };
-    expect(resolveOriginFeat({ name: "Magic Initiate", variant: null }, [homebrew], "2024")?.feature?.id).toBe("h");
+  // Bug caught: a picker over every feat, offering a General feat or the 2014 feat of the same name as an origin feat.
+  it("offers only origin feats of the edition", () => {
+    const options = originFeatOptions([
+      { ...base, id: "origin24", name: "Skilled" },
+      { ...base, id: "general24", name: "Grappler", feat_category: "general" },
+      { ...base, id: "origin14", name: "Alert", ruleset: "2014" },
+      { ...base, id: "feature24", name: "Rage", kind: "feature" },
+      { ...base, id: "any", name: "Hedge Lore", ruleset: null },
+    ], "2024");
+    expect(options.map((f) => f.id)).toEqual(["any", "origin24"]);
   });
 });
 

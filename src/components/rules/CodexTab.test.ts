@@ -6,7 +6,11 @@ import { useLowArt } from "@/composables/useLowArt";
 
 const species = { id: "s1", name: "Aarakocra", image_url: "/bird.webp", focal_point: null, size: "Medium", description: "Bird folk", speed: { walk: 30 }, subraces: [] };
 vi.mock("@/composables/rules/useSpecies", () => ({ useAllSpecies: () => ({ data: ref([species]) }) }));
-vi.mock("@/composables/rules/useBackgrounds", () => ({ backgroundSourceKey: () => "k", useBackgrounds: () => ({ data: ref([]) }) }));
+vi.mock("@/composables/rules/useBackgrounds", () => ({
+  backgroundSourceKey: () => "k",
+  useBackgrounds: () => ({ data: ref([]) }),
+  useBackgroundFeatures: () => ({ featureOf: () => null, originFeatOf: () => null }),
+}));
 vi.mock("@/composables/rules/useCustomClasses", () => ({
   useAllSystemClasses: () => ({ data: ref([]) }),
   useAllCustomClasses: () => ({ data: ref([]) }),

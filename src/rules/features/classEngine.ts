@@ -1,6 +1,6 @@
 import type { EngineFeature, EngineSubject } from "../../systems/dnd5e/engine/subject.types.ts";
 import type { SpeciesFeatureMap, SpeciesSubrace } from "../../types/species.types.ts";
-import { isClassGrant, type GrantedClassInput, type GrantedFeature, type GrantedSpeciesInput } from "./characterFeatures.ts";
+import { isClassGrant, type GrantedBackgroundInput, type GrantedClassInput, type GrantedFeature, type GrantedSpeciesInput } from "./characterFeatures.ts";
 
 /**
  * The bridge from a character's class rows to the rule engine (#911 wave 2b). A class's special abilities (Jack of
@@ -69,6 +69,13 @@ export function speciesInputOf(
     speciesMap: species.features,
     subraceMap: subrace ? subrace.features ?? null : null,
   };
+}
+
+/** The grantor input for a character's background; null for no background. */
+export function backgroundInputOf(
+  background: { name: string; features: Record<string, string[]> | null } | null | undefined,
+): GrantedBackgroundInput | null {
+  return background ? { backgroundName: background.name, map: background.features } : null;
 }
 
 /** What the engine reads of a list of granted features. */

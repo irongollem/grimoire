@@ -27,7 +27,9 @@ export type FeatureGrant =
   | { kind: "feat"; via: "level" | "origin"; atLevel: number | null }
   /** A trait of the character's species or chosen subrace (#911 wave 3a): granted by what the character is, not by a class. */
   | { kind: "species"; speciesName: string; subraceName: string | null }
-  | { kind: "subrace"; speciesName: string; subraceName: string | null };
+  | { kind: "subrace"; speciesName: string; subraceName: string | null }
+  /** The feature of the character's background (#911 wave 3b): granted by where the character comes from. */
+  | { kind: "background"; backgroundName: string };
 
 /** The grant of a feature a class or subclass gives, narrowed; false for a feat and for a species trait. */
 export function isClassGrant(grant: FeatureGrant): grant is Extract<FeatureGrant, { kind: "class" | "subclass" }> {
@@ -57,10 +59,18 @@ export interface GrantedSpeciesInput {
   subraceMap: Record<string, string[]> | null;
 }
 
+/** The part of a background that grants features: its name and its per-level id map. */
+export interface GrantedBackgroundInput {
+  backgroundName: string;
+  map: Record<string, string[]> | null;
+}
+
 export interface GrantedFeaturesInput {
   classes: GrantedClassInput[];
   /** The character's species and subrace, whose trait rows are granted beside the classes' features. Absent: none. */
   species?: GrantedSpeciesInput | null;
+  /** The character's background, whose feature row is granted beside the species' traits. Absent: none. */
+  background?: GrantedBackgroundInput | null;
   /** Must also hold the replacement rows named in `class_choices.feature_swaps` (see `featureIdsNeeded`). */
   featuresById: ReadonlyMap<string, ClassFeature>;
   classChoices: Record<string, unknown>;
@@ -101,9 +111,10 @@ export function featureIdsNeeded(
   classes: GrantedClassInput[],
   classChoices: Record<string, unknown>,
   species?: GrantedSpeciesInput | null,
+  background?: GrantedBackgroundInput | null,
 ): string[] {
   const ids = new Set<string>();
-  for (const map of [species?.speciesMap, species?.subraceMap]) {
+  for (const map of [species?.speciesMap, species?.subraceMap, background?.map]) {
     if (!map) continue;
     for (const list of Object.values(map)) for (const id of list) ids.add(id);
   }
@@ -226,6 +237,24 @@ export function grantedFeatures(input: GrantedFeaturesInput): GrantedFeature[] {
           scalingValue: scalingFor(mechanics, input.characterLevel),
         });
       }
+    }
+  }
+
+  // The background's feature, at the levels its map lists it (level 1, like a species' traits).
+  if (input.background) {
+    const reached = Math.max(input.characterLevel, 1);
+    const emitted = new Set<string>();
+    for (const [id] of gainedLevels(input.background.map, reached)) {
+      const feature = input.featuresById.get(id);
+      if (!feature || emitted.has(id)) continue;
+      emitted.add(id);
+      const { mechanics } = parseMechanics(feature.mechanics);
+      out.push({
+        feature,
+        mechanics,
+        grant: { kind: "background", backgroundName: input.background.backgroundName },
+        scalingValue: scalingFor(mechanics, input.characterLevel),
+      });
     }
   }
 

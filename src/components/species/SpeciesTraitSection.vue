@@ -43,7 +43,7 @@
         />
       </div>
     </div>
-    <AppButton variant="link" size="inline" :label="`+ Add ${label}`" @click="add" />
+    <AppButton v-if="max === undefined || model.length < max" variant="link" size="inline" :label="`+ Add ${label}`" @click="add" />
   </div>
 </template>
 
@@ -60,6 +60,8 @@ import type { SpeciesTraitDraft } from "@/types/species.types";
 
 defineProps<{
   label: string;
+  /** How many rows the list may hold: a species has many traits, a background one feature. Absent: no limit. */
+  max?: number;
   /** The edition the species belongs to, for the mechanics fields that differ between them. */
   ruleset?: RulesetKey;
 }>();

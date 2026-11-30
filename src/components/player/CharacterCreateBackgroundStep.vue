@@ -32,9 +32,9 @@
               <IconCheck class="size-3 text-primary-foreground" />
             </div>
             <!-- Feat badge -->
-            <div v-if="bg.feat_grant_name"
+            <div v-if="originFeatOf(bg)"
               class="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/60 text-label text-gold-300 leading-none">
-              ✦ {{ bg.feat_grant_name }}
+              ✦ {{ originFeatOf(bg)!.name }}
             </div>
           </div>
 
@@ -44,7 +44,7 @@
               <!-- Low art: the picture block that carried the selected mark is gone (#1179). -->
               <IconCheck v-if="lowArt && f.background_id === bg.id" class="size-4 shrink-0 text-primary" aria-label="Selected" />
             </div>
-            <p v-if="lowArt && bg.feat_grant_name" class="mt-0.5 text-label text-primary">✦ {{ bg.feat_grant_name }}</p>
+            <p v-if="lowArt && originFeatOf(bg)" class="mt-0.5 text-label text-primary">✦ {{ originFeatOf(bg)!.name }}</p>
             <!-- Proficiencies summary -->
             <div class="mt-1.5 flex flex-wrap gap-1">
               <span v-for="sk in bg.skill_proficiencies" :key="sk"
@@ -58,8 +58,8 @@
                 {{ bg.languages.length === 1 ? bg.languages[0] : `${bg.languages.length} languages` }}
               </TagChip>
             </div>
-            <p v-if="bg.feature_name" class="text-caption text-muted-foreground mt-1.5 italic line-clamp-1">
-              {{ bg.feature_name }}
+            <p v-if="featureOf(bg)" class="text-caption text-muted-foreground mt-1.5 italic line-clamp-1">
+              {{ featureOf(bg)!.name }}
             </p>
             <p v-if="bgSourceLabel(bg)" class="text-caption-sm text-muted-foreground/50 mt-1">
               {{ bgSourceLabel(bg) }}
@@ -79,12 +79,7 @@
       <BackgroundOriginFeatBadge
         v-if="is2024 && originFeat"
         :origin-feat="originFeat.originFeat"
-      >
-        <p v-if="selectedBg?.feat_grant_description && typeof selectedBg.feat_grant_description === 'string' && !selectedBg.feat_grant_description.startsWith('{')"
-          class="text-body text-foreground/80">
-          {{ selectedBg.feat_grant_description }}
-        </p>
-      </BackgroundOriginFeatBadge>
+      />
 
       <!-- The origin feat's own choices (Skilled's skills, Magic Initiate's spells), asked as a level-up asks a feat's -->
       <template v-if="is2024 && originFeat">
@@ -247,7 +242,7 @@
 import TagChip from "@/components/common/TagChip.vue";
 import { ref, computed } from "vue";
 import { useSourceTitles } from "@/composables/library/useSourceTitles";
-import { backgroundSourceKey } from "@/composables/rules/useBackgrounds";
+import { backgroundSourceKey, useBackgroundFeatures } from "@/composables/rules/useBackgrounds";
 import type { Background } from "@/types/background.types";
 import CalendarDateInput from "@/components/common/controls/CalendarDateInput.vue";
 import RichTextEditor from "@/components/common/richtext/RichTextEditor.vue";
@@ -270,6 +265,8 @@ const { lowArt } = useLowArt();
 
 const { f, allBackgrounds, selectedBg, onBackgroundSelect, backgroundAsiChoice, originFeat, originFeatChoices } = form;
 const { is2024 } = useRuleset();
+// A background's feature and its origin feat are rows it points at: one read for the whole list.
+const { featureOf, originFeatOf } = useBackgroundFeatures(() => allBackgrounds.value ?? []);
 const { labelFor } = useSourceTitles();
 function bgSourceLabel(bg: Background): string | null {
   return labelFor(backgroundSourceKey(bg), bg.source_title);

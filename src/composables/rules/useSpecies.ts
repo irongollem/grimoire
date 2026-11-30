@@ -4,6 +4,7 @@ import { supabase, getCurrentUser } from "@/lib/supabase";
 import { deleteUnreferencedByPublicUrl } from "@/lib/storage";
 import type { Species, SpeciesInsert, SpeciesSubrace, SpeciesSubraceDraft, SpeciesTraitDraft, SpeciesUpdate } from "@/types/species.types";
 import { featureMapOf, speciesTraitIds, traitIdsOf, traitRowsOf } from "@/rules/speciesTraits";
+import { saveFeatureRows, type FeatureRowScope } from "@/composables/features/saveFeatureRows";
 import { fetchFeaturesByIds } from "@/composables/rules/useFeatures";
 import { useLibrarySourceSlugs } from "@/composables/library/useEnabledSources";
 import { isUuid } from "@/lib/library/contentIdentity";
@@ -41,76 +42,14 @@ async function fetchSpecies(id: string): Promise<Species> {
   return data as Species;
 }
 
-/** Who the trait rows of a species belong to: the species' own owner, campaign, edition and book. */
-interface TraitScope {
-  userId: string;
-  campaignId: string | null;
-  ruleset: string | null;
-  source: string | null;
-  aiProvenance: unknown;
-}
-
-/**
- * Saves a species' trait drafts as feature rows and returns their ids in order. A draft whose id the species already
- * lists (`ownIds`) is updated in place; any other is a new row, so a draft taken from a library species (whose rows
- * are nobody's to edit) becomes the writer's own copy. Rows the species listed and no draft keeps are deleted.
- */
-async function saveTraitRows(
-  groups: readonly (readonly SpeciesTraitDraft[])[],
-  scope: TraitScope,
-  ownIds: ReadonlySet<string>,
-): Promise<string[][]> {
-  const kept = new Set<string>();
-  const result: string[][] = [];
-  for (const drafts of groups) {
-    const ids: string[] = [];
-    for (const draft of drafts) {
-      if (draft.id && ownIds.has(draft.id)) {
-        const { error } = await supabase
-          .from("class_features")
-          .update({ name: draft.name, description: draft.description, mechanics: draft.mechanics })
-          .eq("id", draft.id);
-        if (error) throw error;
-        kept.add(draft.id);
-        ids.push(draft.id);
-        continue;
-      }
-      const { data, error } = await supabase
-        .from("class_features")
-        .insert({
-          user_id: scope.userId,
-          campaign_id: scope.campaignId,
-          name: draft.name,
-          description: draft.description,
-          kind: "species_trait",
-          ruleset: scope.ruleset,
-          source: scope.source,
-          mechanics: draft.mechanics,
-          ai_provenance: scope.aiProvenance ?? null,
-        })
-        .select("id")
-        .single();
-      if (error) throw error;
-      ids.push(data.id as string);
-    }
-    result.push(ids);
-  }
-  const dropped = [...ownIds].filter((id) => !kept.has(id));
-  if (dropped.length > 0) {
-    const { error } = await supabase.from("class_features").delete().in("id", dropped);
-    if (error) throw error;
-  }
-  return result;
-}
-
 /** The species' own drafts, then each subrace's, saved; the `features` maps they come to. */
 async function saveSpeciesTraits(
   traits: readonly SpeciesTraitDraft[],
   subraces: readonly SpeciesSubraceDraft[] | null | undefined,
-  scope: TraitScope,
+  scope: FeatureRowScope,
   ownIds: ReadonlySet<string>,
 ): Promise<{ features: Species["features"]; subraces: SpeciesSubrace[] | null }> {
-  const [own, ...perSubrace] = await saveTraitRows([traits, ...(subraces ?? []).map((sub) => sub.traits)], scope, ownIds);
+  const [own, ...perSubrace] = await saveFeatureRows("species_trait", [traits, ...(subraces ?? []).map((sub) => sub.traits)], scope, ownIds);
   return {
     features: featureMapOf(own),
     subraces: subraces

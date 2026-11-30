@@ -12,6 +12,7 @@ vi.mock("@/composables/library/useSourceTitles", () => ({ useSourceTitles: () =>
 vi.mock("@/composables/rules/useBackgrounds", async (orig) => ({
   ...(await orig<typeof import("@/composables/rules/useBackgrounds")>()),
   useDeleteBackground: () => ({ mutateAsync: vi.fn() }),
+  useBackgroundFeatures: () => ({ featureOf: () => null, originFeatOf: () => null }),
 }));
 vi.mock("@/composables/party/useParty", () => ({ useParty: () => ({ data: ref([]) }) }));
 vi.mock("@/composables/items/usePartyInventory", () => ({ useAddInventoryItem: () => ({ mutateAsync: vi.fn() }) }));
@@ -21,7 +22,7 @@ function background(overrides: Partial<Background> = {}): Background {
   return {
     id: "srd_acolyte", user_id: "u1", name: "Acolyte", description: null,
     skill_proficiencies: [], tool_proficiencies: [], languages: [], equipment: null,
-    feature_name: null, feature_description: null, tags: [], source: null,
+    features: {}, tags: [], source: null,
     image_url: "/acolyte.webp", focal_point: null,
     ...overrides,
   } as unknown as Background;

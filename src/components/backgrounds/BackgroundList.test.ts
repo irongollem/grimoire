@@ -12,6 +12,7 @@ const backgrounds = ref<Background[]>([]);
 vi.mock("@/composables/rules/useBackgrounds", async (orig) => ({
   ...(await orig<typeof import("@/composables/rules/useBackgrounds")>()),
   useBackgrounds: () => ({ data: backgrounds, isLoading: ref(false) }),
+  useBackgroundFeatures: () => ({ featureOf: () => ({ name: "Shelter of the Faithful" }), originFeatOf: () => null }),
 }));
 vi.mock("@/composables/library/useSourceTitles", () => ({
   useSourceTitles: () => ({ labelFor: (s: string | null | undefined, t?: string | null) => t ?? s ?? null }),
@@ -36,7 +37,7 @@ beforeEach(() => {
     {
       id: "11111111-1111-4111-8111-000000000001", user_id: "u1", name: "Acolyte", description: null,
       skill_proficiencies: ["Insight"], tool_proficiencies: [], languages: [], equipment: null,
-      feature_name: "Shelter of the Faithful", feature_description: null, tags: [], source: "Homebrew Book",
+      features: { "1": ["f1"] }, tags: [], source: "Homebrew Book",
       image_url: "/acolyte.webp", focal_point: null,
     } as unknown as Background,
   ];

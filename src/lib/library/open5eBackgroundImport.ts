@@ -1,8 +1,9 @@
 import { fetchAll, fetchAllFromDocuments, rulesetForDocument, slugifyKey } from "@/lib/library/open5eApi";
 import type { Open5eDocumentRef } from "@/lib/library/open5eApi";
-import type { AbilityScoreKey, BackgroundInsert } from "@/types/background.types";
+import type { AbilityScoreKey, BackgroundInsert, BackgroundOriginFeat } from "@/types/background.types";
 import { ABILITY_SCORE_KEYS } from "@/types/background.types";
-import { parseOriginFeatText } from "@/rules/backgroundAsi";
+import { originFeatByName, parseOriginFeatText, type OriginFeatName } from "@/lib/library/originFeatByName";
+import type { ClassFeature } from "@/types/feature.types";
 import { canonicalToolName } from "@/rules/toolProficiency";
 
 interface Open5eV2Document extends Open5eDocumentRef {
@@ -76,10 +77,41 @@ function parseAbilityTrio(desc: string | null | undefined): AbilityScoreKey[] | 
   return trio.length === 3 ? trio : null;
 }
 
+/**
+ * A background as the book words it: the origin feat is still a name and a variant. What is stored is the feat row's id,
+ * which only the caller that can read the feats can resolve (`resolveOriginFeatAtImport`, the seed script), so the
+ * mapping stays pure.
+ */
+export type ImportedBackground = Omit<BackgroundInsert, "origin_feat"> & { origin_feat: OriginFeatName | null };
+
+/** The book's feature as a feature row's words; a feature the book gives no name takes the generic one. */
+function featureDraft(feature: Open5eBenefit | undefined): BackgroundInsert["feature"] {
+  const name = feature?.name?.trim();
+  const description = feature?.desc?.trim();
+  if (!name && !description) return null;
+  return { name: name || "Feature", description: description ?? "", mechanics: {} };
+}
+
+/**
+ * The origin feat of an imported background as the reference a background stores, resolved once, here: the feat row
+ * `originFeatByName` finds among `feats`. A feat no row matches is not stored as a name: the grant is left empty and the
+ * name goes to `origin_feat_unresolved`, which the editor shows as "pick the feat again".
+ */
+export function resolveOriginFeatAtImport(
+  row: ImportedBackground,
+  feats: readonly ClassFeature[],
+): { origin_feat: BackgroundOriginFeat | null; origin_feat_unresolved: string | null } {
+  if (!row.origin_feat) return { origin_feat: null, origin_feat_unresolved: null };
+  const resolved = originFeatByName(row.origin_feat, feats, row.ruleset ?? null);
+  if (resolved) return { origin_feat: resolved, origin_feat_unresolved: null };
+  const { name, variant } = row.origin_feat;
+  return { origin_feat: null, origin_feat_unresolved: variant ? `${name} (${variant})` : name };
+}
+
 function mapBackground(
   background: Open5eV2Background,
   documents: Map<string, Open5eV2Document>,
-): BackgroundInsert {
+): ImportedBackground {
   const documentMetadata = documents.get(background.document.key);
   const document: Open5eDocumentRef = documentMetadata ?? background.document;
   const feature = benefit(background, "feature")
@@ -97,10 +129,7 @@ function mapBackground(
     tool_proficiencies: splitToolProficiencies(benefit(background, "tool_proficiency")?.desc),
     languages: splitProficiencies(benefit(background, "language")?.desc),
     equipment: benefit(background, "equipment")?.desc?.trim() || null,
-    feature_name: feature?.name?.trim() || null,
-    feature_description: feature?.desc?.trim() || null,
-    feat_grant_name: feat?.desc?.trim() || null,
-    feat_grant_description: null,
+    feature: featureDraft(feature),
     asi_ability_trio: parseAbilityTrio(benefit(background, "ability_score")?.desc),
     origin_feat: parseOriginFeatText(feat?.desc),
     suggested_characteristics: benefit(background, "suggested_characteristics")?.desc?.trim() || null,
@@ -139,7 +168,7 @@ function mapBackground(
  * `mapBackground`. Fetching once and deriving both from the same rows avoids
  * the duplicate round trip.
  */
-export async function fetchBackgrounds(sourceKeys?: string[]): Promise<BackgroundInsert[]> {
+export async function fetchBackgrounds(sourceKeys?: string[]): Promise<ImportedBackground[]> {
   const documentRows = await fetchAll<Open5eV2Document>(DOCUMENTS_URL);
   const documentKeys = sourceKeys?.length
     ? sourceKeys

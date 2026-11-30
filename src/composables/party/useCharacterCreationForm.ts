@@ -436,7 +436,7 @@ export function useCharacterCreationForm() {
   /** Why a new character cannot go on: its background grants a feat this table's books lack. */
   const originFeatMessage = computed(() =>
     !isEditMode.value && originFeatUnresolved.value && originFeat.value
-      ? unresolvedOriginFeatMessage(originFeat.value.originFeat.name)
+      ? unresolvedOriginFeatMessage()
       : null);
 
   // ── Point buy ────────────────────────────────────────────────────────────────
