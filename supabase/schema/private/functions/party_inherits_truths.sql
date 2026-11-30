@@ -10,15 +10,16 @@ CREATE FUNCTION private.party_inherits_truths() RETURNS trigger
     AS $$
 declare
   v_campaign uuid;
+  v_joined uuid[];
 begin
   if tg_op = 'UPDATE' then
     -- Attached to one campaign, detached from another (`attach_party_member_to_campaign` and its siblings).
-    perform private.inherit_party_truths(new.campaign_id);
+    perform private.inherit_party_truths(new.campaign_id, array[new.id]);
     return null;
   end if;
   -- Statement-level for inserts, so a campaign copy inserting a party is handled once per campaign.
-  for v_campaign in select distinct campaign_id from changed where campaign_id is not null loop
-    perform private.inherit_party_truths(v_campaign);
+  for v_campaign, v_joined in select c.campaign_id, array_agg(c.id) from changed c where c.campaign_id is not null group by c.campaign_id loop
+    perform private.inherit_party_truths(v_campaign, v_joined);
   end loop;
   return null;
 end;

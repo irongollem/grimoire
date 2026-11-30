@@ -21,9 +21,9 @@ CREATE FUNCTION private.canon_entry_seen(p_entry_id uuid, p_member uuid) RETURNS
       when 'premise' then e.premise_kind not in ('voice', 'look') and private.in_audience(e.audience, e.audience_members, p_member)
       when 'lore' then private.in_audience(e.audience, e.audience_members, p_member)
       when 'secret' then e.revealed_at is not null and private.in_audience(e.audience, e.audience_members, p_member)
-      -- A backstory is its own character's, and whoever else the DM or its player told.
-      -- or a member told any of its passages (a player shares their own passages with the party; each passage still
-      -- reaches only whom it was told to, get_player_lore_passages).
+      -- A backstory is its own character's, and whoever else the DM or its player told, or a member told any of its
+      -- passages (a player shares their own passages with the party; each passage still reaches only whom it was told
+      -- to, get_player_lore_passages).
       when 'backstory' then p_member = e.party_member_id or private.in_audience(e.audience, e.audience_members, p_member)
         or exists (select 1 from public.canon_lore_passages bp
                     where bp.entry_id = e.id and private.in_audience(bp.audience, bp.audience_members, p_member))

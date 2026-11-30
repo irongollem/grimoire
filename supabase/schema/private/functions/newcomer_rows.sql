@@ -2,77 +2,93 @@
 -- Read-only: never edit, never apply. Change the schema with a migration, then regenerate.
 
 --
--- Name: newcomer_rows(uuid); Type: FUNCTION; Schema: private; Owner: -
+-- Name: newcomer_rows(uuid, uuid[], uuid); Type: FUNCTION; Schema: private; Owner: -
 --
-CREATE FUNCTION private.newcomer_rows(p_campaign_id uuid) RETURNS TABLE(kind text, id uuid, label text, parent_kind text, parent_id uuid, audience public.audience, audience_members uuid[])
+CREATE FUNCTION private.newcomer_rows(p_campaign_id uuid, p_others uuid[], p_member uuid) RETURNS TABLE(kind text, id uuid, label text, parent_kind text, parent_id uuid)
     LANGUAGE sql STABLE
     SET search_path TO ''
     AS $$
-  select 'canon_entries', e.id, coalesce(nullif(e.title, ''), 'Untitled'), null::text, null::uuid, e.audience, e.audience_members
+  select 'canon_entries', e.id, coalesce(nullif(e.title, ''), 'Untitled'), null::text, null::uuid
     from public.canon_entries e where e.campaign_id = p_campaign_id
+     and private.is_newcomer_gap(e.audience, e.audience_members, p_others, p_member)
   union all
   select 'canon_lore_passages', p.id,
          coalesce(nullif(e.title, ''), 'Untitled') || ': ' || private.newcomer_excerpt(p.body),
-         'canon_entries', p.entry_id, p.audience, p.audience_members
+         'canon_entries', p.entry_id
     from public.canon_lore_passages p
     join public.canon_entries e on e.id = p.entry_id
    where p.campaign_id = p_campaign_id
+     and private.is_newcomer_gap(p.audience, p.audience_members, p_others, p_member)
   union all
-  select 'crafting_recipes', r.id, coalesce(nullif(r.name, ''), 'Untitled'), null, null, r.audience, r.audience_members
+  select 'crafting_recipes', r.id, coalesce(nullif(r.name, ''), 'Untitled'), null, null
     from public.crafting_recipes r where r.campaign_id = p_campaign_id
+     and private.is_newcomer_gap(r.audience, r.audience_members, p_others, p_member)
   union all
-  select 'deities', d.id, coalesce(nullif(d.name, ''), 'Untitled'), null, null, d.audience, d.audience_members
+  select 'deities', d.id, coalesce(nullif(d.name, ''), 'Untitled'), null, null
     from public.deities d where d.campaign_id = p_campaign_id
+     and private.is_newcomer_gap(d.audience, d.audience_members, p_others, p_member)
   union all
   select 'discovered_monsters', dm.id,
-         coalesce(nullif(m.name, ''), nullif(lm.name, ''), 'Unknown creature'), null, null, dm.audience, dm.audience_members
+         coalesce(nullif(m.name, ''), nullif(lm.name, ''), 'Unknown creature'), null, null
     from public.discovered_monsters dm
     left join public.monsters m on m.id = dm.monster_id
     left join public.library_monsters lm on lm.id = dm.library_monster_id
    where dm.campaign_id = p_campaign_id
+     and private.is_newcomer_gap(dm.audience, dm.audience_members, p_others, p_member)
   union all
   select 'faction_npcs', fn.id, private.newcomer_entity_name(fn.npc_id) || ' in ' || coalesce(nullif(f.name, ''), 'Untitled'),
-         'factions', fn.faction_id, fn.audience, fn.audience_members
+         'factions', fn.faction_id
     from public.faction_npcs fn
     join public.factions f on f.id = fn.faction_id
    where f.campaign_id = p_campaign_id
+     and private.is_newcomer_gap(fn.audience, fn.audience_members, p_others, p_member)
   union all
   select 'faction_party_members', fp.id, private.newcomer_entity_name(fp.party_member_id) || ' in ' || coalesce(nullif(f.name, ''), 'Untitled'),
-         'factions', fp.faction_id, fp.audience, fp.audience_members
+         'factions', fp.faction_id
     from public.faction_party_members fp
     join public.factions f on f.id = fp.faction_id
    where f.campaign_id = p_campaign_id
+     and private.is_newcomer_gap(fp.audience, fp.audience_members, p_others, p_member)
   union all
-  select 'factions', f.id, coalesce(nullif(f.name, ''), 'Untitled'), null, null, f.audience, f.audience_members
+  select 'factions', f.id, coalesce(nullif(f.name, ''), 'Untitled'), null, null
     from public.factions f where f.campaign_id = p_campaign_id
+     and private.is_newcomer_gap(f.audience, f.audience_members, p_others, p_member)
   union all
-  select 'locations', l.id, coalesce(nullif(l.name, ''), 'Untitled'), null, null, l.audience, l.audience_members
+  select 'locations', l.id, coalesce(nullif(l.name, ''), 'Untitled'), null, null
     from public.locations l where l.campaign_id = p_campaign_id
+     and private.is_newcomer_gap(l.audience, l.audience_members, p_others, p_member)
   union all
-  select 'notes', n.id, coalesce(nullif(n.title, ''), 'Untitled'), null, null, n.audience, n.audience_members
+  select 'notes', n.id, coalesce(nullif(n.title, ''), 'Untitled'), null, null
     from public.notes n where n.campaign_id = p_campaign_id
+     and private.is_newcomer_gap(n.audience, n.audience_members, p_others, p_member)
   union all
   select 'npc_memories', nm.id,
          coalesce(nullif(n.name, ''), 'Untitled') || ': ' || private.newcomer_excerpt(nm.body),
-         'npcs', nm.npc_id, nm.audience, nm.audience_members
+         'npcs', nm.npc_id
     from public.npc_memories nm
     join public.npcs n on n.id = nm.npc_id
    where nm.campaign_id = p_campaign_id
+     and private.is_newcomer_gap(nm.audience, nm.audience_members, p_others, p_member)
   union all
-  select 'npcs', n.id, coalesce(nullif(n.name, ''), 'Untitled'), null, null, n.audience, n.audience_members
+  select 'npcs', n.id, coalesce(nullif(n.name, ''), 'Untitled'), null, null
     from public.npcs n where n.campaign_id = p_campaign_id
+     and private.is_newcomer_gap(n.audience, n.audience_members, p_others, p_member)
   union all
-  select 'pantheons', pa.id, coalesce(nullif(pa.name, ''), 'Untitled'), null, null, pa.audience, pa.audience_members
+  select 'pantheons', pa.id, coalesce(nullif(pa.name, ''), 'Untitled'), null, null
     from public.pantheons pa where pa.campaign_id = p_campaign_id
+     and private.is_newcomer_gap(pa.audience, pa.audience_members, p_others, p_member)
   union all
-  select 'puzzle_rooms', pz.id, coalesce(nullif(pz.name, ''), 'Untitled'), null, null, pz.audience, pz.audience_members
+  select 'puzzle_rooms', pz.id, coalesce(nullif(pz.name, ''), 'Untitled'), null, null
     from public.puzzle_rooms pz where pz.campaign_id = p_campaign_id
+     and private.is_newcomer_gap(pz.audience, pz.audience_members, p_others, p_member)
   union all
-  select 'quest_beats', b.id, coalesce(nullif(b.title, ''), 'Untitled'), 'quests', b.quest_id, b.audience, b.audience_members
+  select 'quest_beats', b.id, coalesce(nullif(b.title, ''), 'Untitled'), 'quests', b.quest_id
     from public.quest_beats b where b.campaign_id = p_campaign_id
+     and private.is_newcomer_gap(b.audience, b.audience_members, p_others, p_member)
   union all
-  select 'scriptorium_documents', sd.id, coalesce(nullif(sd.title, ''), 'Untitled'), null, null, sd.audience, sd.audience_members
+  select 'scriptorium_documents', sd.id, coalesce(nullif(sd.title, ''), 'Untitled'), null, null
     from public.scriptorium_documents sd where sd.campaign_id = p_campaign_id
+     and private.is_newcomer_gap(sd.audience, sd.audience_members, p_others, p_member)
   union all
   select 'world_links', w.id,
          private.newcomer_entity_name(w.from_id) || ' → ' || private.newcomer_entity_name(w.to_id),
@@ -80,6 +96,7 @@ CREATE FUNCTION private.newcomer_rows(p_campaign_id uuid) RETURNS TABLE(kind tex
            when 'npc' then 'npcs' when 'party_member' then 'party_members' when 'faction' then 'factions'
            when 'location' then 'locations' when 'deity' then 'deities' when 'item' then 'items'
            when 'canon' then 'canon_entries' end,
-         w.from_id, w.audience, w.audience_members
-    from public.world_links w where w.campaign_id = p_campaign_id;
+         w.from_id
+    from public.world_links w where w.campaign_id = p_campaign_id
+     and private.is_newcomer_gap(w.audience, w.audience_members, p_others, p_member);
 $$;

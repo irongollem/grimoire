@@ -21,7 +21,6 @@ CREATE TABLE public.party_members (
     "int" integer DEFAULT 10 NOT NULL,
     wis integer DEFAULT 10 NOT NULL,
     cha integer DEFAULT 10 NOT NULL,
-    proficiency_bonus integer DEFAULT 2 NOT NULL,
     skill_proficiencies jsonb DEFAULT '{}'::jsonb NOT NULL,
     saving_throw_proficiencies text[] DEFAULT '{}'::text[] NOT NULL,
     conditions jsonb DEFAULT '[]'::jsonb NOT NULL,

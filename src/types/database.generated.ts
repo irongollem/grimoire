@@ -10788,7 +10788,6 @@ export type Database = {
           player_name: string | null
           portrait_focal_point: Json | null
           portrait_url: string | null
-          proficiency_bonus: number
           pronouns: string | null
           ruleset: string
           saving_throw_proficiencies: string[]
@@ -10872,7 +10871,6 @@ export type Database = {
           player_name?: string | null
           portrait_focal_point?: Json | null
           portrait_url?: string | null
-          proficiency_bonus?: number
           pronouns?: string | null
           ruleset: string
           saving_throw_proficiencies?: string[]
@@ -10956,7 +10954,6 @@ export type Database = {
           player_name?: string | null
           portrait_focal_point?: Json | null
           portrait_url?: string | null
-          proficiency_bonus?: number
           pronouns?: string | null
           ruleset?: string
           saving_throw_proficiencies?: string[]
@@ -18042,6 +18039,10 @@ export type Database = {
         Returns: undefined
       }
       preview_open_book: { Args: { p_campaign_id: string }; Returns: Json }
+      proficiency_bonus: {
+        Args: { p: Database["public"]["Tables"]["party_members"]["Row"] }
+        Returns: number
+      }
       publish_demo_version: { Args: { p_campaign_id: string }; Returns: string }
       record_inactivity_notice: {
         Args: { p_sent: boolean; p_user_id: string }
