@@ -128,7 +128,9 @@ import { isBlankNote } from "@/composables/notes/useMyEntityNote";
 import { useAutosave } from "@/composables/useAutosave";
 import { IconClose } from "@/lib/icons";
 import { placeholderUrl } from "@/lib/placeholderFocalPoints";
+import { audienceIncludes, wholePartyAudience } from "@/lib/reveal";
 import { typeChoices, type TypeChoice } from "@/lib/worldLinks/connections";
+import type { AudienceValue } from "@/types/audience.types";
 import type { Connection } from "@/types/connections.types";
 import type { NpcListRow } from "@/types/npc.types";
 import type { PartyMember } from "@/types/party.types";
@@ -204,11 +206,15 @@ const selectedChoice = computed(() =>
   connection ? choiceValue({ key: connection.type, subjectIsFrom: connection.outward }) : "",
 );
 
-/** Whoever the link is revealed to, plus this character: writing to or typing a link tells its player. */
-const revealedTo = (row: Connection | null): string[] => {
-  const known = row?.player_visible_to ?? [];
-  return known.includes(member.id) ? known : [...known, member.id];
+/** The link's audience plus this character: writing to or typing a link tells its player. The party already includes them. */
+const revealedTo = (row: Connection | null): AudienceValue => {
+  if (row?.audience === "party") return wholePartyAudience();
+  const known = row?.audience === "members" ? (row.audience_members ?? []) : [];
+  return { audience: "members", audience_members: known.includes(member.id) ? [...known] : [...known, member.id] };
 };
+
+const knowsMember = (row: Connection): boolean =>
+  row.audience !== null && audienceIncludes({ audience: row.audience, audience_members: row.audience_members ?? [] }, member.id);
 
 async function choose(value: string) {
   if (value === "" || value === selectedChoice.value) return;
@@ -219,13 +225,13 @@ async function choose(value: string) {
       other: other.value,
       choice,
       told: told(draft.told),
-      playerVisibleTo: [member.id],
+      audience: { audience: "members", audience_members: [member.id] },
     });
     return;
   }
   await retype.mutateAsync({ connection, subject: subject.value, choice });
-  if (connection.player_visible_to?.includes(member.id) !== true) {
-    await update.mutateAsync({ id: connection.row_id, playerVisibleTo: revealedTo(connection) });
+  if (!knowsMember(connection)) {
+    await update.mutateAsync({ id: connection.row_id, audience: revealedTo(connection) });
   }
 }
 
@@ -255,12 +261,12 @@ async function save(snapshot: ToldDraft) {
       other: other.value,
       choice: choiceOf(choiceValue({ key: DEFAULT_TYPE, subjectIsFrom: true })),
       told: line,
-      playerVisibleTo: [member.id],
+      audience: { audience: "members", audience_members: [member.id] },
     });
     return;
   }
   // Clearing the line keeps the link; removing it is the menu's job.
-  await update.mutateAsync({ id: connection.row_id, told: line, playerVisibleTo: revealedTo(connection) });
+  await update.mutateAsync({ id: connection.row_id, told: line, audience: revealedTo(connection) });
 }
 
 const autosave = useAutosave({

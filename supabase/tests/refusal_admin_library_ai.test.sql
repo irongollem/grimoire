@@ -59,9 +59,9 @@ insert into public.items (id, user_id, campaign_id, name) values
    '93660000-0000-4000-8000-0000000000c1', 'Zorblax Secret Dust'),
   ('93660000-0000-4000-8000-0000000000b5', '93660000-0000-4000-8000-000000000001',
    '93660000-0000-4000-8000-0000000000c1', 'Zorblax Kettle');
-insert into public.crafting_recipes (id, user_id, campaign_id, player_visible_to)
+insert into public.crafting_recipes (id, user_id, campaign_id, audience, audience_members)
 values ('93660000-0000-4000-8000-0000000000d2', '93660000-0000-4000-8000-000000000001',
-        '93660000-0000-4000-8000-0000000000c1', array['93660000-0000-4000-8000-0000000000e3'::uuid]);
+        '93660000-0000-4000-8000-0000000000c1', 'members', array['93660000-0000-4000-8000-0000000000e3'::uuid]);
 insert into public.crafting_recipe_outputs (recipe_id, item_id)
 values ('93660000-0000-4000-8000-0000000000d2', '93660000-0000-4000-8000-0000000000b5');
 insert into public.crafting_recipe_ingredients (recipe_id, item_id) values

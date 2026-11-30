@@ -30,10 +30,10 @@ export interface BuildDeLevelInput {
 }
 
 /** The `p_caches` argument of `apply_de_level`. `class_resources` is left out when the pools do not change. */
-export interface DeLevelCaches {
+export type DeLevelCaches = {
   spell_slots: SpellSlotEntry[];
   class_resources?: StoredClassResources;
-}
+};
 
 export function buildDeLevelCaches(input: BuildDeLevelInput): DeLevelCaches {
   const { member, entry, classRow, characterClasses } = input;

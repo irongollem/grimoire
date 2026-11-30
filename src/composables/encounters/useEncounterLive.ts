@@ -24,12 +24,13 @@ export function useRunningEncounters() {
       .from("encounter_state")
       .select("encounter_id, is_running, current_round, active_combatant_index, combatants_live")
       .eq("campaign_id", campaignId)
-      .eq("is_running", true);
+      .eq("is_running", true)
+      .overrideTypes<RunningEncounterState[], { merge: false }>();
     // A failed read keeps the list as it was: clearing it would hide a live
     // fight from the banner and rail over a transient error.
     if (error) throw error;
     if (campaign.activeCampaignId === campaignId) {
-      runningStates.value = data as RunningEncounterState[];
+      runningStates.value = data;
       runningLoaded.value = true;
     }
   }
@@ -207,14 +208,15 @@ function follow(encounterId: string, campaignId: string): () => void {
       .from("encounter_state")
       .select("*")
       .eq("encounter_id", encounterId)
-      .maybeSingle();
+      .maybeSingle()
+      .overrideTypes<EncounterState, { merge: false }>();
     if (error) throw error;
     if (!followers.has(encounterId)) return;
     if (generation !== writeGeneration || writesPending()) {
       rereadAfterWrites = reread;
       return;
     }
-    liveState.value = (data as EncounterState | null) ?? null;
+    liveState.value = data ?? null;
     liveRevision.value++;
   };
   const reread = async () => {
@@ -287,10 +289,12 @@ export function useEncounterLive(
 
   async function pushMap(columns: MapPatch) {
     if (!liveState.value) return;
+    const id = toValue(encounterId);
+    if (!id) return;
     const { error } = await supabase
       .from("encounter_state")
       .update(columns)
-      .eq("encounter_id", toValue(encounterId));
+      .eq("encounter_id", id);
     if (error) throw error;
     if (liveState.value) liveState.value = { ...liveState.value, ...columns };
   }
@@ -337,7 +341,8 @@ export function useEncounterLive(
       .from("encounter_state")
       .select("*")
       .eq("encounter_id", id)
-      .maybeSingle();
+      .maybeSingle()
+      .overrideTypes<EncounterState, { merge: false }>();
     // Reported from a timer: this runs from a watcher, where a throw does not reliably reach Sentry.
     if (error) {
       setTimeout(() => { throw error; });
@@ -349,7 +354,7 @@ export function useEncounterLive(
     // the slower response wins and installs the wrong encounter's state.
     if (toValue(encounterId) !== id) return;
 
-    liveState.value = (data as EncounterState | null) ?? null;
+    liveState.value = data ?? null;
     liveStateLoaded.value = true;
   }
 
@@ -387,7 +392,7 @@ export function usePlayerEncounterLive(campaignId: MaybeRefOrGetter<string | nul
   async function fetchRunning(id: string) {
     const { data, error } = await supabase.rpc("get_player_encounter_state", {
       p_campaign_id: id,
-    });
+    }).overrideTypes<EncounterState[], { merge: false }>();
     // A failed read keeps the fight on screen: clearing it would end the
     // player's combat view over a transient error.
     if (error) throw error;
@@ -399,7 +404,7 @@ export function usePlayerEncounterLive(campaignId: MaybeRefOrGetter<string | nul
     // projection answers "no fight" on every ring, and writing that over the followed row sent the board back to
     // stale squares: a token just moved shot home. While a follower holds the row, it is the follower's.
     if (followers.size > 0) return;
-    liveState.value = (data as EncounterState[])[0] ?? null;
+    liveState.value = (data ?? [])[0] ?? null;
     liveStateLoaded.value = true;
   }
 

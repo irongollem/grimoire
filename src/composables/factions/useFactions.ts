@@ -14,6 +14,7 @@ import type {
   FactionNpc,
   FactionPartyMember,
 } from "@/types/faction.types";
+import type { AudienceValue } from "@/types/audience.types";
 import type { Npc } from "@/types/npc.types";
 import type { PartyMember } from "@/types/party.types";
 import { queueEmbeddingsInBackground } from "@/lib/queueEmbeddings";
@@ -86,7 +87,7 @@ export function usePlayerVisibleFactions() {
       if (cid === null) throw new Error("usePlayerVisibleFactions fetched without a campaign");
       const { data, error } = await supabase.rpc("get_player_visible_factions", {
         p_campaign_id: cid,
-        p_preview_member_id: previewId,
+        p_play_as_member_id: previewId ?? undefined,
       });
       if (error) throw error;
       return (data as Faction[]).sort((a, b) => a.name.localeCompare(b.name));
@@ -212,12 +213,12 @@ export function usePlayerFactionPartyMembers(factionId: Ref<string>, enabled: Re
     queryFn: async ({ queryKey: [, fid] }) => {
       const { data, error } = await supabase
         .from("faction_party_members")
-        .select("*, party_member:party_members(id, name, species_id, level, portrait_url, portrait_focal_point, ruleset, campaign_id)")
+        .select("*, party_member:party_members(id, name, species_id, portrait_url, portrait_focal_point, ruleset, campaign_id)")
         .eq("faction_id", fid)
         .order("created_at", { ascending: true });
       if (error) throw error;
       return data as (FactionPartyMember & {
-        party_member: Pick<PartyMember, "id" | "name" | "species_id" | "level" | "portrait_url" | "portrait_focal_point" | "ruleset" | "campaign_id">;
+        party_member: Pick<PartyMember, "id" | "name" | "species_id" | "portrait_url" | "portrait_focal_point" | "ruleset" | "campaign_id">;
       })[];
     },
     enabled: computed(() => !!factionId.value && enabled.value),
@@ -368,7 +369,7 @@ export function useRemoveFactionNpc() {
 // ── Faction Party Members ──────────────────────────────────────────────────────
 
 export interface FactionPartyMemberWithMember extends FactionPartyMember {
-  party_member: Pick<PartyMember, "id" | "name" | "species_id" | "level" | "portrait_url" | "portrait_focal_point" | "ruleset" | "campaign_id">;
+  party_member: Pick<PartyMember, "id" | "name" | "species_id" | "portrait_url" | "portrait_focal_point" | "ruleset" | "campaign_id" | "level">;
 }
 
 export function useFactionPartyMembers(factionId: MaybeRefOrGetter<string | null>) {
@@ -378,11 +379,13 @@ export function useFactionPartyMembers(factionId: MaybeRefOrGetter<string | null
       if (id === null) throw new Error("No faction to read the roster of");
       const { data, error } = await supabase
         .from("faction_party_members")
-        .select("*, party_member:party_members(id, name, species_id, level, portrait_url, portrait_focal_point, ruleset, campaign_id)")
+        // `level` is a computed field the generated types cannot see; `overrideTypes` states the shape returned.
+        .select("*, party_member:party_members(id, name, species_id, portrait_url, portrait_focal_point, ruleset, campaign_id, level)")
         .eq("faction_id", id)
-        .order("created_at", { ascending: true });
+        .order("created_at", { ascending: true })
+        .overrideTypes<FactionPartyMemberWithMember[], { merge: false }>();
       if (error) throw error;
-      return data as FactionPartyMemberWithMember[];
+      return data;
     },
     enabled: computed(() => !!toValue(factionId)),
   });
@@ -422,12 +425,12 @@ export function useAddFactionPartyMember() {
   });
 }
 
-/** Who is told that this NPC belongs to the faction (party_members ids). */
+/** Who is told that this NPC belongs to the faction: the stored audience value (#1292 PR 6b). */
 export function useUpdateFactionNpcAudience() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, playerVisibleTo }: { id: string; playerVisibleTo: string[]; faction_id: string; npc_id: string }) => {
-      const { error } = await supabase.from("faction_npcs").update({ player_visible_to: playerVisibleTo }).eq("id", id);
+    mutationFn: async ({ id, audience }: { id: string; audience: AudienceValue; faction_id: string; npc_id: string }) => {
+      const { error } = await supabase.from("faction_npcs").update(audience).eq("id", id);
       if (error) throw error;
     },
     onSuccess: (_d, vars) => {
@@ -437,12 +440,12 @@ export function useUpdateFactionNpcAudience() {
   });
 }
 
-/** Who is told that this character belongs to the faction (party_members ids). */
+/** Who is told that this character belongs to the faction: the stored audience value (#1292 PR 6b). */
 export function useUpdateFactionPartyMemberAudience() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, playerVisibleTo }: { id: string; playerVisibleTo: string[]; faction_id: string; party_member_id: string }) => {
-      const { error } = await supabase.from("faction_party_members").update({ player_visible_to: playerVisibleTo }).eq("id", id);
+    mutationFn: async ({ id, audience }: { id: string; audience: AudienceValue; faction_id: string; party_member_id: string }) => {
+      const { error } = await supabase.from("faction_party_members").update(audience).eq("id", id);
       if (error) throw error;
     },
     onSuccess: (_d, vars) => {
@@ -557,7 +560,8 @@ export function usePopulateFactions() {
           alignment: f.alignment,
           tags: f.tags,
           emblem_url: null,
-          player_visible_to: [],
+          audience: "nobody" as const,
+          audience_members: [] as string[],
           setting_source: calendarId,
           user_id: user!.id,
           campaign_id: campaignId,

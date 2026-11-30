@@ -18,7 +18,8 @@ const note = (over: Partial<Note> = {}): Note =>
   ({
     id: "n1",
     content: JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "The party followed the lanterns." }] }] }),
-    player_visible_to: [],
+    audience: "nobody",
+    audience_members: [],
     session_start_year: 512,
     session_start_month: 3,
     session_start_day: 3,
@@ -32,10 +33,16 @@ describe("SessionChronicleLine", () => {
 
   // Bug caught: the chronicle paragraph or its sharing state lost when the Chronicle list was folded into the log.
   it("shows the excerpt, the date in the world and who it is shared with", () => {
-    const w = mount(SessionChronicleLine, { props: { session, note: note({ player_visible_to: ["m1", "m2"] }) } });
+    const w = mount(SessionChronicleLine, { props: { session, note: note({ audience: "members", audience_members: ["m1", "m2"] }) } });
     expect(w.get("[data-testid=chronicle-excerpt]").text()).toBe("The party followed the lanterns.");
     expect(w.get("[data-testid=chronicle-world-date]").text()).toContain("year 512");
-    expect(w.get("[data-testid=chronicle-shared]").text()).not.toBe("Not shared yet");
+    expect(w.get("[data-testid=chronicle-shared]").text()).toBe("Wren and Brakka");
+  });
+
+  // Bug caught: a note stored as the party (no list of ids) reading "Not shared yet" because only a list was looked at.
+  it("says Whole party for a note stored as the party", () => {
+    const w = mount(SessionChronicleLine, { props: { session, note: note({ audience: "party" }) } });
+    expect(w.get("[data-testid=chronicle-shared]").text()).toBe("Whole party");
   });
 
   // Bug caught: a note nobody can read yet looking shared.

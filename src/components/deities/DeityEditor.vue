@@ -98,11 +98,12 @@
       <!-- Visibility -->
       <div class="space-y-1.5">
         <label class="text-eyebrow font-semibold text-muted-foreground">Visible to Players</label>
-        <AudienceRevealControl
+        <AudienceValueRevealControl
           :name="form.name"
-          :visible-to="form.player_visible_to"
+          :audience="form.audience"
+          :audience-members="form.audience_members"
           :book-entry="deity ? { type: 'deity', id: deity.id } : undefined"
-          @change="form.player_visible_to = $event"
+          @change="(next) => Object.assign(form, next)"
         />
       </div>
 
@@ -210,8 +211,9 @@ import TagInput from "@/components/common/controls/TagInput.vue";
 import RichTextEditor from "@/components/common/richtext/RichTextEditor.vue";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
 import EntityImageBlock from "@/components/common/entity/EntityImageBlock.vue";
-import AudienceRevealControl from "@/components/common/reveal/AudienceRevealControl.vue";
+import AudienceValueRevealControl from "@/components/common/reveal/AudienceValueRevealControl.vue";
 import PaywallModal from "@/components/common/overlays/PaywallModal.vue";
+import type { Audience } from "@/types/audience.types";
 
 const { deity, isNew } = defineProps<{ deity: Deity | null; isNew: boolean }>();
 
@@ -253,7 +255,8 @@ const form = ref({
   portrait_focal_point: null as { x: number; y: number } | null,
   portfolio: null as string | null,
   description: null as string | null,
-  player_visible_to: [] as string[],
+  audience: "nobody" as Audience,
+  audience_members: [] as string[],
   ai_provenance: null as AiProvenance | null,
 });
 
@@ -286,7 +289,8 @@ watch(
     form.value.portrait_focal_point = d.portrait_focal_point;
     form.value.portfolio = d.portfolio;
     form.value.description = d.description;
-    form.value.player_visible_to = d.player_visible_to ?? [];
+    form.value.audience = d.audience;
+    form.value.audience_members = [...d.audience_members];
     form.value.ai_provenance = d.ai_provenance ?? null;
     tags.value = [...d.tags];
     alternateNames.value = [...d.alternate_names];
@@ -335,7 +339,8 @@ async function handleSave() {
       domains: selectedDomains.value,
       portfolio: form.value.portfolio || null,
       description: form.value.description,
-      player_visible_to: form.value.player_visible_to,
+      audience: form.value.audience,
+      audience_members: form.value.audience_members,
       tags: tags.value,
       ai_provenance: form.value.ai_provenance,
     };

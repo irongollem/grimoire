@@ -88,7 +88,7 @@ function loot(overrides: Partial<LootPlacement> & { id: string }): LootPlacement
     beat_id: "beat-fork", quest_id: "quest-1", location_id: null, campaign_id: "campaign-1", kind: "item",
     item_id: null, library_item_id: null, quantity: 1, label: "Tally-stick of the widow", payload: {}, source_type: "prepared",
     source_id: null, sort_order: 0, dispatch_message_id: null, dispatched_at: null, delivery_state: "held",
-    quantity_remaining: 1, claimed_by_names: [], handed_out_this_session: false,
+    quantity_remaining: 1, claimed_by_names: [], handed_out_this_session: false, created_by: null, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
     ...overrides,
   };
 }

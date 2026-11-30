@@ -51,14 +51,15 @@ describe("buildPlayerContentSql", () => {
 
   it("shares recipes by adding the character, never replacing the DM's own sharing", () => {
     const text = buildPlayerContentSql(plan);
-    expect(text).toContain(`array_append(player_visible_to, '${MEMBER}')`);
-    expect(text).toContain(`not '${MEMBER}' = any(player_visible_to)`);
+    expect(text).toContain(`private.audience_after_adding(audience, audience_members, array['${MEMBER}']::uuid[])`);
+    expect(text).toContain(`not private.in_audience(audience, audience_members, '${MEMBER}'::uuid)`);
+    expect(text).not.toContain("player_visible_to");
   });
 
   it("shares nothing with nobody when no character was claimed", () => {
     const text = buildPlayerContentSql({ ...plan, partyMemberId: null });
     expect(text).not.toContain("crafting_recipes");
-    expect(text).toContain("null::uuid[]");
+    expect(text).toContain("'party'::public.audience, '{}'::uuid[]");
   });
 
   it("refuses an id that is not a uuid, so nothing can ride in on one", () => {

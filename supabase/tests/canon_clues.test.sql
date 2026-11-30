@@ -81,7 +81,7 @@ select ok(
   'an unrevealed secret never reaches the player');
 
 select set_config('request.jwt.claim.sub', '12260000-0000-4000-8000-000000000201', true);
-update public.canon_entries set player_visible_to = array['12260000-0000-4000-8000-000000000220']::uuid[]
+update public.canon_entries set audience = 'members', audience_members = array['12260000-0000-4000-8000-000000000220']::uuid[]
  where id = '12260000-0000-4000-8000-000000000230';
 select set_config('request.jwt.claim.sub', '12260000-0000-4000-8000-000000000202', true);
 select ok(

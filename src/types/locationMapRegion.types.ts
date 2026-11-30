@@ -25,6 +25,7 @@
 // the DM as a toast instead, same as `LocationDoor`'s endpoint guard.
 
 import type { CellKey } from "./dungeonMap.types.ts";
+import type { Tables, TablesInsert } from "./database.generated.ts";
 import type { LocationType } from "./location.types.ts";
 
 // ── A region has a role (#868) ───────────────────────────────────────────────
@@ -70,7 +71,7 @@ export type RegionProvenance = (typeof REGION_PROVENANCES)[number];
  *  a difficult-terrain zone *reads* as difficult terrain, it halves nobody's
  *  speed. Ids here are hints too (a trap's glyph to draw, a beat to prompt
  *  for), which is why they live in jsonb rather than as FK columns. */
-export interface ZonePayload {
+export type ZonePayload = {
   /** Movement cost multiplier for terrain: 2 = difficult terrain. */
   movement_cost?: number;
   /** Water/rubble depth, for the read-aloud. */
@@ -87,55 +88,53 @@ export interface ZonePayload {
   party_arrives?: boolean;
   /** Zones are DM ink by default. */
   visible_to_players?: boolean;
-}
+};
 
 /** A grid point of a pen-traced ring, in the map's own cell space. Halves
  *  are allowed — a 45° wall needs them. */
 export type GridPoint = [x: number, y: number];
 
-export interface LocationMapRegion {
-  id: string;
-  user_id: string;
-  site_location_id: string;
-  /** Null = traced but not yet bound to a space (for a `space`), or — always —
-   *  for a `zone`, which binds nothing by rule. */
-  space_location_id: string | null;
-  /** Cell keys from the Cartographer's own coordinate space (`cellKey` in
-   *  `types/dungeonMap.types.ts`). Derived from `vertices` when that is set. */
+/**
+ * A traced region, as `location_map_regions` holds it. Column notes:
+ *
+ * - `space_location_id`: null is traced but not yet bound to a space (for a
+ *   `space`), or always for a `zone`, which binds nothing by rule.
+ * - `cells`: cell keys from the Cartographer's own coordinate space (`cellKey`
+ *   in `types/dungeonMap.types.ts`). Derived from `vertices` when that is set.
+ * - `label`: only meaningful while unbound, a bound region takes its name from
+ *   its space. A zone's name, always.
+ * - `zone_kind`: non-null exactly when `region_role === "zone"` (DB
+ *   biconditional).
+ * - `cell_signature`: stable hash of the derived cell set, written by the
+ *   publish. Null for every hand-traced region, forever.
+ */
+export type LocationMapRegion = Omit<
+  Tables<"location_map_regions">,
+  "cells" | "region_role" | "zone_kind" | "zone_payload" | "derived_from" | "vertices"
+> & {
   cells: CellKey[];
-  /** Only meaningful while unbound — a bound region takes its name from its
-   *  space. A zone's name, always. */
-  label: string | null;
-  sort_order: number | null;
   region_role: RegionRole;
-  /** Non-null exactly when `region_role === "zone"` (DB biconditional). */
   zone_kind: ZoneKind | null;
   zone_payload: ZonePayload;
   derived_from: RegionProvenance;
-  /** Stable hash of the derived cell set, written by the publish. Null for
-   *  every hand-traced region, forever. */
-  cell_signature: string | null;
   vertices: GridPoint[] | null;
-  created_at: string;
-  updated_at: string;
-}
+};
 
-export interface LocationMapRegionInsert {
-  site_location_id: string;
-  /** Omit to take the column default of null — create unbound, bind later. */
-  space_location_id?: string | null;
-  /** Omit to take the column default of `[]` — trace cells in afterward. */
+/**
+ * What the columns mean beyond their type:
+ * - `region_role`: Omit for a space. A zone must also carry `zone_kind`.
+ */
+export type LocationMapRegionInsert = Omit<
+  TablesInsert<"location_map_regions">,
+  "id" | "user_id" | "created_at" | "updated_at" | "cells" | "region_role" | "zone_kind" | "zone_payload" | "derived_from" | "vertices"
+> & {
   cells?: CellKey[];
-  label?: string | null;
-  sort_order?: number | null;
-  /** Omit for a space. A zone must also carry `zone_kind`. */
   region_role?: RegionRole;
   zone_kind?: ZoneKind | null;
   zone_payload?: ZonePayload;
   derived_from?: RegionProvenance;
-  cell_signature?: string | null;
   vertices?: GridPoint[] | null;
-}
+};
 
 export type LocationMapRegionUpdate = Partial<
   Pick<

@@ -1,6 +1,7 @@
 import { computed } from "vue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
+import type { TablesInsert } from "@/types/database.generated";
 import { toast } from "@/lib/toast";
 import { CANON_KEY } from "@/lib/campaignLiveSync/registry";
 import { useCampaignStore } from "@/stores/campaign";
@@ -27,10 +28,14 @@ export interface NewPeople {
 }
 
 
-/** Which of the table's four columns a record goes in; exactly one is ever set. */
-export function peopleColumn(kind: People["kind"], fromLibrary: boolean): "species_id" | "library_species_id" | "monster_id" | "library_monster_id" {
-  if (kind === "species") return fromLibrary ? "library_species_id" : "species_id";
-  return fromLibrary ? "library_monster_id" : "monster_id";
+/** The one record column a people is set on, as an insert fragment. */
+function peopleRecord(
+  kind: People["kind"],
+  fromLibrary: boolean,
+  recordId: string,
+): Pick<TablesInsert<"campaign_peoples">, "species_id" | "library_species_id" | "monster_id" | "library_monster_id"> {
+  if (kind === "species") return fromLibrary ? { library_species_id: recordId } : { species_id: recordId };
+  return fromLibrary ? { library_monster_id: recordId } : { monster_id: recordId };
 }
 
 /** Adds a people after the last one, and answers its id (an accept's undo removes exactly that row). */
@@ -38,7 +43,7 @@ export async function insertPeople(campaignId: string, people: NewPeople): Promi
   const sortOrder = await nextSortOrder("campaign_peoples", campaignId);
   const { data, error } = await supabase.from("campaign_peoples").insert({
     campaign_id: campaignId,
-    [peopleColumn(people.kind, people.fromLibrary)]: people.recordId,
+    ...peopleRecord(people.kind, people.fromLibrary, people.recordId),
     percent: people.percent,
     name: people.name?.trim() || null,
     sort_order: sortOrder,

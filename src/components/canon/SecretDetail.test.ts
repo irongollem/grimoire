@@ -112,14 +112,15 @@ describe("SecretDetail", () => {
     expect(mocks.update).not.toHaveBeenCalled();
   });
 
-  it("reveals to every party member and stamps the time once the DM confirms", async () => {
+  // Bug caught: the secret revealed to the characters at the table today, so one who joins later never reads it.
+  it("reveals to the party itself and stamps the time once the DM confirms", async () => {
     mocks.confirm.mockResolvedValue(true);
     const w = mountDetail(secret());
     await w.find("[data-testid=reveal]").trigger("click");
     await flushPromises();
     const call = mocks.update.mock.calls[0][0];
     expect(call.id).toBe("s1");
-    expect(call.patch.player_visible_to).toEqual(["pm1", "pm2"]);
+    expect(call.patch).toMatchObject({ audience: "party", audience_members: [] });
     expect(Number.isNaN(Date.parse(call.patch.revealed_at))).toBe(false);
     // Bug caught (#1258 item 23): a revealed secret never said which session it came out in.
     expect(call.patch.revealed_session_id).toBe("sess1");
@@ -137,7 +138,7 @@ describe("SecretDetail", () => {
     expect(mocks.update).toHaveBeenCalledTimes(1);
     const { id, patch } = mocks.update.mock.calls[0][0];
     expect(id).toBe("s1");
-    expect(patch.player_visible_to).toEqual(["pm2"]);
+    expect(patch).toMatchObject({ audience: "members", audience_members: ["pm2"] });
     expect(patch.revealed_session_id).toBe("sess1");
     expect(Number.isNaN(Date.parse(patch.revealed_at))).toBe(false);
   });
@@ -243,7 +244,7 @@ describe("SecretDetail", () => {
   it("makes a truth known to all with the secret's words and notes, then points the secret at it", async () => {
     mocks.create.mockResolvedValue(canonEntry({ id: "t7", part: "truth" }));
     mocks.updateAsync.mockResolvedValue(undefined);
-    const w = mountDetail(revealed({ player_visible_to: ["pm1", "pm2"] }));
+    const w = mountDetail(revealed({ audience: "party" }));
     await w.get("[data-testid=make-truth]").trigger("click");
     await flushPromises();
     expect(mocks.create).toHaveBeenCalledWith({ part: "truth", knowledge: "all", title: "Sift is the guild master's daughter.", body: "{\"type\":\"doc\"}" });
@@ -256,7 +257,7 @@ describe("SecretDetail", () => {
   it("makes a truth known to some, with a known_to link per reader, when the secret is revealed to only some", async () => {
     mocks.create.mockResolvedValue(canonEntry({ id: "t7", part: "truth" }));
     mocks.updateAsync.mockResolvedValue(undefined);
-    const w = mountDetail(revealed({ player_visible_to: ["pm1"] }));
+    const w = mountDetail(revealed({ audience: "members", audience_members: ["pm1"] }));
     await w.get("[data-testid=make-truth]").trigger("click");
     await flushPromises();
     expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ part: "truth", knowledge: "some" }));
@@ -265,10 +266,21 @@ describe("SecretDetail", () => {
     expect(knowers[0][0]).toMatchObject({ subject: { kind: "canon", id: "t7" }, other: { kind: "party_member", id: "pm1", name: "Mira" }, choice: { subjectIsFrom: true } });
   });
 
+  // Bug caught: knowledge derived from a head count, so a secret told to members naming every character became a truth
+  // told to "all", which the database reads as the party, a different thing.
+  it("keeps a truth 'some' when the secret's members list names every character", async () => {
+    mocks.create.mockResolvedValue(canonEntry({ id: "t7", part: "truth" }));
+    mocks.updateAsync.mockResolvedValue(undefined);
+    const w = mountDetail(revealed({ audience: "members", audience_members: ["pm1", "pm2"] }));
+    await w.get("[data-testid=make-truth]").trigger("click");
+    await flushPromises();
+    expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ knowledge: "some" }));
+  });
+
   // Bug caught: the party not having loaded made every secret look partly revealed, or "all" by default.
   it("makes no truth before the party has loaded, since who reads it is not known", async () => {
     party.value = undefined;
-    const w = mountDetail(revealed({ player_visible_to: ["pm1"] }));
+    const w = mountDetail(revealed({ audience: "members", audience_members: ["pm1"] }));
     await w.get("[data-testid=make-truth]").trigger("click");
     await flushPromises();
     expect(mocks.create).not.toHaveBeenCalled();
@@ -276,34 +288,34 @@ describe("SecretDetail", () => {
 
   // Bug caught (#1279 item 4): the help line said "The party can read this secret" whoever it was revealed to.
   it("says who a revealed secret is revealed to", () => {
-    expect(mountDetail(revealed({ player_visible_to: ["pm1", "pm2"] })).get("[data-testid=revealed-to]").text()).toBe("Revealed to the whole party");
-    expect(mountDetail(revealed({ player_visible_to: ["pm1"] })).get("[data-testid=revealed-to]").text()).toBe("Revealed to Mira");
+    expect(mountDetail(revealed({ audience: "party" })).get("[data-testid=revealed-to]").text()).toBe("Revealed to the whole party");
+    expect(mountDetail(revealed({ audience: "members", audience_members: ["pm1"] })).get("[data-testid=revealed-to]").text()).toBe("Revealed to Mira");
     party.value = [{ id: "pm1", name: "Mira" }, { id: "pm2", name: "Bram" }, { id: "pm3", name: "Cole" }];
-    expect(mountDetail(revealed({ player_visible_to: ["pm1", "pm2"] })).get("[data-testid=revealed-to]").text()).toBe("Revealed to Mira and Bram");
+    expect(mountDetail(revealed({ audience: "members", audience_members: ["pm1", "pm2"] })).get("[data-testid=revealed-to]").text()).toBe("Revealed to Mira and Bram");
   });
 
   // Bug caught (#1279 item 4): a partly revealed secret offered no way to widen it, and a whole-party one offered a pointless one.
   it("offers Reveal to more… only on a secret not yet revealed to the whole party", () => {
-    expect(mountDetail(revealed({ player_visible_to: ["pm1"] })).find("[data-testid=reveal-more]").exists()).toBe(true);
-    expect(mountDetail(revealed({ player_visible_to: ["pm1", "pm2"] })).find("[data-testid=reveal-more]").exists()).toBe(false);
+    expect(mountDetail(revealed({ audience: "members", audience_members: ["pm1"] })).find("[data-testid=reveal-more]").exists()).toBe(true);
+    expect(mountDetail(revealed({ audience: "party" })).find("[data-testid=reveal-more]").exists()).toBe(false);
     expect(mountDetail(secret()).find("[data-testid=reveal-more]").exists()).toBe(false);
   });
 
   // Bug caught (#1279 item 4): widening restamped the reveal time and session, or replaced who had it instead of adding to it.
   it("adds the members ticked under Reveal to more…, keeping those who have it and the time it came out", async () => {
-    const w = mountDetail(revealed({ player_visible_to: ["pm1"], revealed_session_id: "sess0" }));
+    const w = mountDetail(revealed({ audience: "members", audience_members: ["pm1"], revealed_session_id: "sess0" }));
     await w.get("[data-testid=reveal-more]").trigger("click");
     expect((w.get("[data-testid=tell-some-pm1]").element as HTMLInputElement).checked).toBe(true);
     await w.get("[data-testid=tell-some-pm2]").setValue(true);
     await w.get("[data-testid=tell-some-confirm]").trigger("click");
     await flushPromises();
     expect(mocks.update).toHaveBeenCalledTimes(1);
-    expect(mocks.update).toHaveBeenCalledWith({ id: "s1", patch: { player_visible_to: ["pm1", "pm2"] } });
+    expect(mocks.update).toHaveBeenCalledWith({ id: "s1", patch: { audience: "party", audience_members: [] } });
   });
 
   // Bug caught: confirming the picker with nobody new ticked wrote anyway.
   it("writes nothing when Reveal to more… adds no one", async () => {
-    const w = mountDetail(revealed({ player_visible_to: ["pm1"] }));
+    const w = mountDetail(revealed({ audience: "members", audience_members: ["pm1"] }));
     await w.get("[data-testid=reveal-more]").trigger("click");
     await w.get("[data-testid=tell-some-confirm]").trigger("click");
     expect(mocks.update).not.toHaveBeenCalled();
@@ -313,7 +325,7 @@ describe("SecretDetail", () => {
   it("keeps led_to and carries ties out of its Connections block, and nothing else", () => {
     const conn = (over: Partial<Connection>): Connection => ({
       source: "link", row_id: "r", type: "about", outward: true, other_kind: "npc", other_id: "n1", other_name: "Sift",
-      other_image: null, note: null, told: null, player_visible_to: null, ai_provenance: null, role: null, status: null, ...over,
+      other_image: null, note: null, told: null, audience: null, audience_members: null, ai_provenance: null, role: null, status: null, ...over,
     });
     connRows.value = [conn({ type: "about", row_id: "x" })];
     const hide = mountDetail(secret()).getComponent(ConnectionsSection).props("hide") as (c: Connection) => boolean;

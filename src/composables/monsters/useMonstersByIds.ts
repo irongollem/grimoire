@@ -33,9 +33,10 @@ const libraryBatcher = createIdBatcher<Monster>({
 
 const customBatcher = createIdBatcher<Monster>({
   fetchMany: async (ids) => {
-    const { data, error } = await supabase.from("monsters").select("*").in("id", ids);
+    const { data, error } = await supabase.from("monsters").select("*").in("id", ids)
+    .overrideTypes<Monster[], { merge: false }>();
     if (error) throw error;
-    return data as Monster[];
+    return data;
   },
   idOf: (monster) => monster.id,
 });

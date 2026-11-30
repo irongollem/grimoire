@@ -451,7 +451,7 @@ const activeTab = ref<"bestiary" | "forms">("bestiary");
 // Build a set of discovered monster keys visible to the current (preview) player
 const discoveredMonsterKeys = computed<Set<string>>(() => {
   const s = new Set<string>();
-  for (const d of (discoveries.value ?? []).filter(isVisibleToPreviewMember)) {
+  for (const d of (discoveries.value ?? [])) {
     if (d.monster_id) s.add(d.monster_id);
     if (d.library_monster_id)   s.add(d.library_monster_id);
   }
@@ -472,14 +472,9 @@ const heldIds = computed<string[]>(() => [
 const { data: heldMonsters } = usePlayerMonstersByIds(heldIds);
 
 // ── Bestiary tab ─────────────────────────────────────────────────────────────
-function isVisibleToPreviewMember(d: DiscoveredMonster): boolean {
-  const memberId = tableUi.playingAsMemberId;
-  if (memberId === null) return true;
-  return d.visible_to === null || d.visible_to.includes(memberId);
-}
-
+// `discoveries` is `get_player_discoveries` for this character, so every row is one they know; nothing re-tests it.
 const resolved = computed<BestiaryEntry[]>(() =>
-  (discoveries.value ?? []).filter(isVisibleToPreviewMember).map((d) => {
+  (discoveries.value ?? []).map((d) => {
     const id = d.library_monster_id ?? d.monster_id;
     const monster: PlayerVisibleMonster | null = id ? (heldMonsters.value.get(id) ?? null) : null;
     return { discovery: d, monster };
@@ -539,7 +534,7 @@ async function shareAllEligibleBeasts() {
   if (!memberId || !unsharedEligibleBeasts.value.length) return;
   sharingBeasts.value = true;
   try {
-    await autoDiscover({ monsters: unsharedEligibleBeasts.value, partyMemberIds: [memberId] });
+    await autoDiscover({ monsters: unsharedEligibleBeasts.value, audience: { audience: "members", audience_members: [memberId] } });
   } finally {
     sharingBeasts.value = false;
   }

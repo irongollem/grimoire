@@ -6,6 +6,7 @@ import { fetchAllRows } from "@/lib/fetchAllRows";
 import { REVEALS_KEY } from "@/lib/campaignLiveSync/registry";
 import { useParty } from "@/composables/party/useParty";
 import { useCampaignStore } from "@/stores/campaign";
+import type { Audience } from "@/types/audience.types";
 import {
   SESSION_LEARNED_KEY,
   shapeLearned,
@@ -84,7 +85,8 @@ interface CreatureDbRow {
   id: string;
   monster_id: string | null;
   library_monster_id: string | null;
-  visible_to: string[] | null;
+  audience: Audience;
+  audience_members: string[];
   discovered_at: string;
   session_id: string | null;
   monsters: unknown;
@@ -94,7 +96,7 @@ async function fetchCreatures(campaignId: string, sessionId: string | null): Pro
   const rows = await fetchAllRows<CreatureDbRow>((from, to) => {
     const base = supabase
       .from("discovered_monsters")
-      .select("id, monster_id, library_monster_id, visible_to, discovered_at, session_id, monsters(name)")
+      .select("id, monster_id, library_monster_id, audience, audience_members, discovered_at, session_id, monsters(name)")
       .eq("campaign_id", campaignId);
     return (sessionId === null ? base.is("session_id", null) : base.eq("session_id", sessionId))
       .order("id")
@@ -117,7 +119,8 @@ async function fetchCreatures(campaignId: string, sessionId: string | null): Pro
       id: r.id,
       entityId,
       name: name ?? "A creature",
-      visibleTo: r.visible_to,
+      audience: r.audience,
+      audienceMembers: r.audience_members,
       discoveredAt: r.discovered_at,
       sessionId: r.session_id,
     }];

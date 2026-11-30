@@ -27,6 +27,9 @@
     <!-- What is waiting on the DM before a character can play (#943). Renders nothing when empty. -->
     <CharacterApprovalQueue v-if="auth.isDM" class="mb-6" />
 
+    <!-- What a character does not know that the rest of the party does (#1292 6e). The DM's alone; renders nothing when empty. -->
+    <NewcomerGapsNotice v-if="auth.isDM" class="mb-6" />
+
     <PartyTracker ref="tracker" />
 
     <!-- What the next level waits on, in a campaign that levels by milestone (#1021 row 27). The DM's alone. -->
@@ -114,6 +117,7 @@ import ListCreateButton from "@/components/common/list/ListCreateButton.vue";
 import ManualHelpLink from "@/components/common/ManualHelpLink.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import CharacterApprovalQueue from "@/components/campaign/CharacterApprovalQueue.vue";
+import NewcomerGapsNotice from "@/components/party/NewcomerGapsNotice.vue";
 import PartyTracker from "@/components/party/PartyTracker.vue";
 import PartyDeedsPanel from "@/components/party/PartyDeedsPanel.vue";
 import LevelMilestonesPanel from "@/components/party/LevelMilestonesPanel.vue";

@@ -184,19 +184,19 @@ select is((select sort_order from public.party_inventory where id = '93650000-00
 -- lock the draw, and is told it does not exist.
 select pg_temp.as_user(3);
 select throws_ok(
-  $$ select public.resolve_downtime_draw('93650000-0000-4000-8000-0000000000d1', 'Fine', 'A vignette', null, null, '[]'::jsonb, null) $$,
+  $$ select public.resolve_downtime_draw('93650000-0000-4000-8000-0000000000d1', 'Fine', '[]'::jsonb, 'A vignette', null, null, null) $$,
   'P0002', 'Draw not found',
   'resolve_downtime_draw: another campaign''s DM cannot resolve c1''s draw');
 
 select pg_temp.as_user(2);
 select throws_ok(
-  $$ select public.resolve_downtime_draw('93650000-0000-4000-8000-0000000000d1', 'Fine', 'A vignette', null, null, '[]'::jsonb, null) $$,
+  $$ select public.resolve_downtime_draw('93650000-0000-4000-8000-0000000000d1', 'Fine', '[]'::jsonb, 'A vignette', null, null, null) $$,
   'P0002', 'Draw not found',
   'resolve_downtime_draw: the player who spent the draw cannot resolve their own outcome');
 
 select pg_temp.as_user(1);
 select is(
-  (public.resolve_downtime_draw('93650000-0000-4000-8000-0000000000d1', 'Fine', 'A vignette', null, null, '[]'::jsonb, null)).title,
+  (public.resolve_downtime_draw('93650000-0000-4000-8000-0000000000d1', 'Fine', '[]'::jsonb, 'A vignette', null, null, null)).title,
   'Fine',
   'resolve_downtime_draw: the DM of c1 can (positive control)');
 select is((select status from public.downtime_draws where id = '93650000-0000-4000-8000-0000000000d1'), 'resolved',

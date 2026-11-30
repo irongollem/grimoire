@@ -15,7 +15,7 @@ select plan(13);
 -- at `campaign_id = activeCampaignId` — for a player, the DM's campaign.
 --
 -- The injected rows were not merely litter: `npcs_player_select` keys on
--- `player_visible_to`, a column the inserting user controls, and
+-- `audience_members`, a column the inserting user controls, and
 -- `calendar_events_player_select` on `player_visible`/`event_type = 'session'`.
 -- So a player could publish content to the rest of the party.
 

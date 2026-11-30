@@ -163,11 +163,11 @@ select is(
 
 select pg_temp.as_user(2);
 select throws_ok($$
-  select public.resolve_downtime_draw('95400000-0000-4000-8000-0000000000d1', 'Found', 'A vignette', 'item', 'libref_test_item', '[]'::jsonb, null)
+  select public.resolve_downtime_draw('95400000-0000-4000-8000-0000000000d1', 'Found', '[]'::jsonb, 'A vignette', 'item', 'libref_test_item', null)
 $$, 'P0002', 'Draw not found', 'a player cannot resolve a draw with a library reward');
 select pg_temp.as_user(1);
 select is(
-  (public.resolve_downtime_draw('95400000-0000-4000-8000-0000000000d1', 'Found', 'A vignette', 'item', 'libref_test_item', '[]'::jsonb, null)).reward_id,
+  (public.resolve_downtime_draw('95400000-0000-4000-8000-0000000000d1', 'Found', '[]'::jsonb, 'A vignette', 'item', 'libref_test_item', null)).reward_id,
   'libref_test_item', 'the DM resolves a draw with a text library reward id');
 
 select * from finish();

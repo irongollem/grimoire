@@ -233,7 +233,8 @@ describe("mapExtractedNpc", () => {
     expect(row.is_revealed).toBe(false);
     expect(row.tags).toEqual([]);
     expect(row.stat_block).toBeNull();
-    expect(row.player_visible_to).toEqual([]);
+    expect(row).toMatchObject({ audience: "nobody", audience_members: [] });
+    expect(row).not.toHaveProperty("player_visible_to");
     expect(row.player_visible_fields).toEqual([]);
     expect(links).toEqual({});
   });
@@ -289,7 +290,8 @@ describe("mapExtractedLocation", () => {
 
     expect(row.player_summary).toBeNull();
     expect(row.is_description_shared).toBe(false);
-    expect(row.player_visible_to).toEqual([]);
+    expect(row).toMatchObject({ audience: "nobody", audience_members: [] });
+    expect(row).not.toHaveProperty("player_visible_to");
     expect(row.description).toBe("An underground river flows through the far side.");
   });
 
@@ -346,7 +348,8 @@ describe("mapExtractedLocation", () => {
     expect(row.is_inventory_shared).toBe(false);
     expect(row.is_battle_map).toBe(false);
     expect(row.related_location_ids).toEqual([]);
-    expect(row.player_visible_to).toEqual([]);
+    expect(row).toMatchObject({ audience: "nobody", audience_members: [] });
+    expect(row).not.toHaveProperty("player_visible_to");
     expect(row.grid_calibration).toBeNull();
     expect(row.era_start).toBeNull();
     expect(row.era_end).toBeNull();
@@ -771,7 +774,8 @@ describe("mapExtractedFaction", () => {
     expect(row.description).toBeNull();
     expect(row.emblem_url).toBeNull();
     expect(row.alignment).toBeNull();
-    expect(row.player_visible_to).toEqual([]);
+    expect(row).toMatchObject({ audience: "nobody", audience_members: [] });
+    expect(row).not.toHaveProperty("player_visible_to");
     expect(row.tags).toEqual([]);
     expect(links).toEqual({});
   });

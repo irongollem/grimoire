@@ -8,9 +8,8 @@
 // Thin on purpose: no test harness here, the rule is tested where it lives.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { audienceOf } from "../_shared/audience.ts";
 import { planPlaceShare, planReveals, type PlaceShown, type Shown } from "../_shared/agent/reveals.ts";
-
-const list = (raw: unknown): string[] => (Array.isArray(raw) ? raw.filter((x): x is string => typeof x === "string") : []);
 
 export async function revealToCharacter(
   client: SupabaseClient,
@@ -22,34 +21,34 @@ export async function revealToCharacter(
   if (input.locationId !== null) {
     const found = await client
       .from("locations")
-      .select("id, player_visible_to, is_description_shared")
+      .select("id, audience, audience_members, is_description_shared")
       .eq("id", input.locationId)
       .eq("campaign_id", campaignId)
       .maybeSingle();
     if (found.error) throw found.error;
     if (found.data) {
-      place = { id: found.data.id as string, visibleTo: list(found.data.player_visible_to), descriptionShared: found.data.is_description_shared === true };
+      place = { id: found.data.id as string, audience: audienceOf(found.data), descriptionShared: found.data.is_description_shared === true };
     }
   }
 
   let characters: Shown[] = [];
   if (input.characterIds.length > 0) {
-    const found = await client.from("npcs").select("id, player_visible_to").eq("campaign_id", campaignId).in("id", [...input.characterIds]);
+    const found = await client.from("npcs").select("id, audience, audience_members").eq("campaign_id", campaignId).in("id", [...input.characterIds]);
     if (found.error) throw found.error;
-    characters = (found.data ?? []).map((row) => ({ id: row.id as string, visibleTo: list(row.player_visible_to) }));
+    characters = (found.data ?? []).map((row) => ({ id: row.id as string, audience: audienceOf(row) }));
   }
 
   const plan = planReveals({ memberId, place, characters });
   if (plan.place !== null) {
     const { error } = await client
       .from("locations")
-      .update({ player_visible_to: plan.place.visibleTo, is_description_shared: plan.place.shareDescription })
+      .update({ audience: plan.place.audience.audience, audience_members: plan.place.audience.audience_members, is_description_shared: plan.place.shareDescription })
       .eq("id", plan.place.id)
       .eq("campaign_id", campaignId);
     if (error) throw error;
   }
   for (const character of plan.characters) {
-    const { error } = await client.from("npcs").update({ player_visible_to: character.visibleTo }).eq("id", character.id).eq("campaign_id", campaignId);
+    const { error } = await client.from("npcs").update({ audience: character.audience.audience, audience_members: character.audience.audience_members }).eq("id", character.id).eq("campaign_id", campaignId);
     if (error) throw error;
   }
 }
@@ -58,7 +57,7 @@ export async function revealToCharacter(
 export async function sharePlace(client: SupabaseClient, input: { campaignId: string; memberId: string; placeId: string; withMap: boolean }): Promise<void> {
   const found = await client
     .from("locations")
-    .select("id, player_visible_to, is_description_shared, is_map_shared")
+    .select("id, audience, audience_members, is_description_shared, is_map_shared")
     .eq("id", input.placeId)
     .eq("campaign_id", input.campaignId)
     .maybeSingle();
@@ -66,7 +65,7 @@ export async function sharePlace(client: SupabaseClient, input: { campaignId: st
   if (!found.data) throw new Error("the place is no longer in this campaign");
   const plan = planPlaceShare({
     memberId: input.memberId,
-    place: { id: input.placeId, visibleTo: list(found.data.player_visible_to), descriptionShared: found.data.is_description_shared === true, mapShared: found.data.is_map_shared === true },
+    place: { id: input.placeId, audience: audienceOf(found.data), descriptionShared: found.data.is_description_shared === true, mapShared: found.data.is_map_shared === true },
     withMap: input.withMap,
   });
   if (plan === null) return;

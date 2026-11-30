@@ -18,6 +18,7 @@
  */
 import { useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
+import { fromDynamicTable } from "@/lib/supabaseDynamic";
 import { useCampaignStore } from "@/stores/campaign";
 import { getEntityKindEntry } from "@/lib/documentImport/entityKinds";
 import { isLocationType } from "@/lib/locations/tiers";
@@ -96,7 +97,7 @@ function buildDeps(
   return {
     insertRow: async (kind, row) => {
       const table = getEntityKindEntry(kind).table;
-      const { data, error } = await supabase.from(table).insert({ ...row, user_id: userId }).select("id").single();
+      const { data, error } = await fromDynamicTable(table).insert({ ...row, user_id: userId }).select("id").single();
       if (error) {
         if (isQuotaExceeded(error)) return { status: "quota_exceeded" };
         return { status: "failed", message: error.message };
@@ -142,8 +143,8 @@ function buildDeps(
       // template-literal column inference still applies to each.
       let query =
         targetKind === "locations"
-          ? supabase.from(targetEntry.table).select(`id, ${targetEntry.displayField}, location_type`)
-          : supabase.from(targetEntry.table).select(`id, ${targetEntry.displayField}`);
+          ? fromDynamicTable(targetEntry.table).select(`id, ${targetEntry.displayField}, location_type`)
+          : fromDynamicTable(targetEntry.table).select(`id, ${targetEntry.displayField}`);
       // A DM's own global rows (null campaign_id) are exactly what their
       // list views for this kind already show alongside this campaign's
       // rows, so a link target search that skipped them would miss
@@ -184,7 +185,7 @@ function buildDeps(
         if (apply.kind === "fk_update") {
           // Every row gets its own value, so these stay one update per row:
           // sent together rather than one after another.
-          fkUpdates.push(Promise.resolve(supabase.from(apply.table).update({ [apply.column]: targetId }).eq("id", sourceId)));
+          fkUpdates.push(Promise.resolve(fromDynamicTable(apply.table).update({ [apply.column]: targetId }).eq("id", sourceId)));
           continue;
         }
         let group = joinRowsByTable.get(apply.table);
@@ -197,7 +198,7 @@ function buildDeps(
       await Promise.allSettled([
         ...fkUpdates,
         ...[...joinRowsByTable].map(([table, { onConflict, rows }]) =>
-          supabase.from(table).upsert(rows, { onConflict, ignoreDuplicates: true }),
+          fromDynamicTable(table).upsert(rows, { onConflict, ignoreDuplicates: true }),
         ),
       ]);
     },
@@ -275,7 +276,7 @@ function buildDeps(
 
     // A canon entry's children, one table per write. Rows carry campaign_id; user_id is the column default.
     insertCanonRows: async (table, rows) => {
-      const { error } = await supabase.from(table).insert(rows);
+      const { error } = await fromDynamicTable(table).insert(rows);
       if (error) throw error;
       // A lore entry's vector folds its passages in, so passages written after the entry change what it says.
       if (table === "canon_lore_passages") {

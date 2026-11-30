@@ -1,44 +1,36 @@
 import type { NpcMemoryKind, SecretEntityType } from "@edge-shared/npcMemories";
 import type { AiProvenance } from "@/ai/provenance";
+import type { Tables, TablesInsert } from "./database.generated.ts";
 
 export { NPC_MEMORY_KINDS } from "@edge-shared/npcMemories";
 export type { NpcMemoryKind, SecretEntityType } from "@edge-shared/npcMemories";
 
-/** A row of `npc_memories` (#1019): one thing an NPC and the party have told each other. */
-export interface NpcMemory {
-  id: string;
-  campaign_id: string;
-  npc_id: string;
-  user_id: string | null;
-  session_id: string | null;
+/**
+ * A row of `npc_memories` (#1019): one thing an NPC and the party have told each other. `party_member_ids` are the
+ * party members the memory is about; `audience` is who may read it in the player portal (#1292); the secret columns
+ * name the [secret] block the memory discloses (#1053): all three set, or all null.
+ *
+ * What the columns mean beyond their type:
+ * - `audience`: Who may read it in the player portal: nobody, the party, or the named members (#1292).
+ * - `secret_entity_type`: The [secret] block this line discloses (#1053): all three set, or all null.
+ */
+export type NpcMemory = Omit<Tables<"npc_memories">, "kind" | "ai_provenance" | "secret_entity_type"> & {
   kind: NpcMemoryKind;
-  body: string;
-  /** Party members the memory is about. */
-  party_member_ids: string[];
-  /** Party members who may read it in the player portal. */
-  player_visible_to: string[];
   ai_provenance: AiProvenance | null;
-  /** The [secret] block this line discloses (#1053): all three set, or all null. */
   secret_entity_type: SecretEntityType | null;
-  secret_entity_id: string | null;
-  secret_id: string | null;
-  created_at: string;
-  updated_at: string;
-}
+};
 
-/** campaign_id and user_id are never sent: a trigger and a column default supply them. */
-export type NpcMemoryInsert = {
-  npc_id: string;
+/**
+ * campaign_id and user_id are never sent: a trigger and a column default supply them. Left out, `audience` is
+ * nobody (the column default); the three secret columns are all set or all omitted.
+ */
+export type NpcMemoryInsert = Omit<
+  TablesInsert<"npc_memories">,
+  "id" | "campaign_id" | "user_id" | "created_at" | "updated_at" | "kind" | "ai_provenance" | "secret_entity_type"
+> & {
   kind: NpcMemoryKind;
-  body: string;
-  session_id: string | null;
-  party_member_ids: string[];
-  player_visible_to: string[];
   ai_provenance?: AiProvenance | null;
-  /** The [secret] block the line discloses (#1053): all three set, or all omitted. */
   secret_entity_type?: SecretEntityType | null;
-  secret_entity_id?: string | null;
-  secret_id?: string | null;
 };
 
 /** A row of `list_campaign_secrets` (DM only): one [secret] block in the campaign's text. */
@@ -58,7 +50,8 @@ export type NpcMemoryUpdate = Partial<
     | "body"
     | "session_id"
     | "party_member_ids"
-    | "player_visible_to"
+    | "audience"
+    | "audience_members"
     | "secret_entity_type"
     | "secret_entity_id"
     | "secret_id"

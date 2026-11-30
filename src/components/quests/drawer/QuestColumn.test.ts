@@ -6,7 +6,7 @@ import type { Quest } from "@/types/quest.types";
 
 const mocks = vi.hoisted(() => ({
   updateQuest: vi.fn(),
-  beats: [] as Array<{ id: string; visibility: string; visible_to: string[] | null }>,
+  beats: [] as Array<{ id: string; visibility: string; audience: string; audience_members: string[] }>,
 }));
 
 vi.mock("@/composables/quests/useQuests", () => ({ useUpdateQuest: () => ({ mutateAsync: mocks.updateQuest }) }));
@@ -21,7 +21,7 @@ function quest(overrides: Partial<Quest> = {}): Quest {
   return {
     id: "quest-1", user_id: "u1", campaign_id: "campaign-1", parent_quest_id: null, arc_id: null, title: "The Unseen",
     summary: "A rumor at the mill.", dm_content: null, status: "active", giver_npc_id: null, location_id: null,
-    tags: [], started_at: null, resolved_at: null, entry_beat_id: null, xp_reward: null, xp_awarded_at: null,
+    tags: [], started_at: null, resolved_at: null, entry_beat_id: null, xp_reward: null, xp_awarded_at: null, demo_source: null, ai_provenance: null,
     created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z", ...overrides,
   };
 }
@@ -53,15 +53,15 @@ describe("QuestColumn", () => {
   it("says where the quest stands and who the shown beats reach", () => {
     mocks.beats = [];
     expect(mountColumn().text()).toContain("Active · Hidden from players");
-    mocks.beats = [{ id: "b1", visibility: "hidden", visible_to: null }, { id: "b2", visibility: "hidden", visible_to: ["m1"] }];
+    mocks.beats = [{ id: "b1", visibility: "hidden", audience: "party", audience_members: [] }, { id: "b2", visibility: "hidden", audience: "members", audience_members: ["m1"] }];
     expect(mountColumn().text()).toContain("Active · Hidden from players");
-    mocks.beats = [{ id: "b1", visibility: "hidden", visible_to: null }, { id: "b2", visibility: "rumored", visible_to: null }];
+    mocks.beats = [{ id: "b1", visibility: "hidden", audience: "party", audience_members: [] }, { id: "b2", visibility: "rumored", audience: "party", audience_members: [] }];
     expect(mountColumn().text()).toContain("Active · Shown to the whole party");
-    mocks.beats = [{ id: "b1", visibility: "revealed", visible_to: ["m1"] }, { id: "b2", visibility: "rumored", visible_to: null }];
+    mocks.beats = [{ id: "b1", visibility: "revealed", audience: "members", audience_members: ["m1"] }, { id: "b2", visibility: "rumored", audience: "party", audience_members: [] }];
     expect(mountColumn({ status: "completed" }).text()).toContain("Completed · Shown to the whole party");
-    mocks.beats = [{ id: "b1", visibility: "revealed", visible_to: ["m1"] }, { id: "b2", visibility: "hidden", visible_to: ["m2"] }];
+    mocks.beats = [{ id: "b1", visibility: "revealed", audience: "members", audience_members: ["m1"] }, { id: "b2", visibility: "hidden", audience: "members", audience_members: ["m2"] }];
     expect(mountColumn().text()).toContain("Active · Shown to Brannigan");
-    mocks.beats = [{ id: "b1", visibility: "revealed", visible_to: ["m1"] }, { id: "b2", visibility: "revealed", visible_to: ["m2"] }];
+    mocks.beats = [{ id: "b1", visibility: "revealed", audience: "members", audience_members: ["m1"] }, { id: "b2", visibility: "revealed", audience: "members", audience_members: ["m2"] }];
     expect(mountColumn().text()).toContain("Active · Shown to Brannigan and Edda");
   });
 

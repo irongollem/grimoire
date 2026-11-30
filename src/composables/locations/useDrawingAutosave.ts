@@ -96,7 +96,7 @@ export function useDrawingAutosave(options: {
         default_pack_id: wb.getCurrentPackId(),
         darkness: wb.getDarkness(),
         tags: tags(),
-        notes: null as unknown,
+        notes: null,
         campaign_id: wb.getCampaignId(),
       };
       const mapId = target.value.mapId ?? createdMapId.value;

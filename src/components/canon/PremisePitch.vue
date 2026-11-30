@@ -61,10 +61,10 @@ const worldLabel = computed(() => (meta.value && startText.value !== null ? meta
 
 function startFromWorld() {
   if (startText.value === null) return;
-  create({ part: "premise", premise_kind: "pitch", body: plainTextToTiptap(startText.value), player_visible_to: [] });
+  create({ part: "premise", premise_kind: "pitch", body: plainTextToTiptap(startText.value) });
 }
 
 function writeBlank() {
-  create({ part: "premise", premise_kind: "pitch", body: null, player_visible_to: [] });
+  create({ part: "premise", premise_kind: "pitch", body: null });
 }
 </script>

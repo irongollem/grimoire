@@ -244,14 +244,14 @@ describe("leaving the table", () => {
     const h = harness({ party_member_id: BRAM });
     h.facts = [{ body: "Bram found the key.", known_to_player: true }];
     await leave(h);
-    expect(h.notes[0].visibleTo).toEqual([BRAM]);
+    expect(h.notes[0].audience).toEqual({ audience: "members", audience_members: [BRAM] });
   });
 
   it("shares the note with nobody when no character was played", async () => {
     const h = harness();
     h.facts = [{ body: "The key was found.", known_to_player: true }];
     await leave(h);
-    expect(h.notes[0].visibleTo).toEqual([]);
+    expect(h.notes[0].audience).toEqual({ audience: "nobody", audience_members: [] });
   });
 });
 

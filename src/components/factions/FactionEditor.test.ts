@@ -29,7 +29,8 @@ function faction(overrides: Partial<Faction> = {}): Faction {
     description: null,
     emblem_url: null,
     alignment: null,
-    player_visible_to: [],
+    audience: "nobody",
+    audience_members: [],
     tags: [],
     setting_source: null,
     created_at: new Date().toISOString(),
@@ -103,7 +104,7 @@ function mountEditor(factionProp: Faction | null, isNew = false) {
     global: {
       stubs: {
         EntityCombobox: true,
-        AudienceRevealControl: true,
+        AudienceValueRevealControl: true,
         TagInput: true,
         RichTextEditor: true,
         FocalImage: true,

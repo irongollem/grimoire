@@ -44,6 +44,7 @@
  */
 
 import { supabase } from "@/lib/supabase";
+import { fromDynamicTable } from "@/lib/supabaseDynamic";
 import { IMAGE_REFERENCES } from "@/lib/storage/deleteUnreferenced";
 import { IMPORT_DOCUMENTS_BUCKET } from "@/lib/documentImport/limits";
 import { edgeErrorMessage } from "@edge-shared/edgeError.ts";
@@ -83,8 +84,7 @@ async function ownDeletableCampaign(campaignId: string, userId: string): Promise
 }
 
 async function readUrls(table: string, columns: readonly string[], campaignId: string, userId: string): Promise<string[]> {
-  const { data, error } = await supabase
-    .from(table)
+  const { data, error } = await fromDynamicTable(table)
     .select(columns.join(","))
     .eq("campaign_id", campaignId)
     .eq("user_id", userId);

@@ -66,9 +66,10 @@ export function useSaveStyledSitePicture() {
         p_calibration: calibration,
         p_map_live: play.mapLive,
         p_drawing: dungeonMapInsertPayload(play.drawing),
-      });
+      })
+    .overrideTypes<Location, { merge: false }>();
       if (error) throw error;
-      return data as Location;
+      return data;
     },
     onSuccess: (_data, { id }) => {
       queryClient.invalidateQueries({ queryKey: [LOCATIONS_QUERY_KEY] });

@@ -130,7 +130,7 @@ const places = computed(() => {
   return (locations.value ?? []).flatMap((l) => {
     const seen = shown.get(l.id);
     return seen
-      ? [{ id: l.id, parent_id: l.parent_id, name: l.name, player_visible_to: seen.player_visible_to, is_npcs_shared: seen.is_npcs_shared }]
+      ? [{ id: l.id, parent_id: l.parent_id, name: l.name, audience: seen.audience, audience_members: seen.audience_members, is_npcs_shared: seen.is_npcs_shared }]
       : [];
   });
 });
@@ -148,7 +148,6 @@ const rows = computed<PickerRow[]>(() =>
     },
     entries.value ?? [],
     { includeShared: book.value?.include_shared ?? true },
-    partyIds.value,
   ),
 );
 
@@ -237,7 +236,6 @@ async function shareAndAdd() {
   try {
     const seedNpcFields = new Set((npcs.value ?? []).filter((n) => n.player_visible_fields.length === 0).map((n) => n.id));
     await share.mutateAsync({
-      partyIds: partyIds.value,
       targets: [...idsByType(picked)].map(([type, ids]) => ({ type, ids })),
       seedNpcFields,
     });

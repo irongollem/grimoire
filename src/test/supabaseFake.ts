@@ -466,6 +466,11 @@ class FakeQuery implements PromiseLike<FakeResult> {
     return this;
   }
 
+  /** Type-level only in supabase-js (it re-reads `data` as the caller's shape, e.g. jsonb columns); a no-op here. */
+  overrideTypes(): this {
+    return this;
+  }
+
   // Thenable on purpose: supabase-js query builders are awaited directly, and so is this fake.
   // oxlint-disable-next-line unicorn/no-thenable
   then<A = FakeResult, B = never>(
@@ -595,7 +600,8 @@ export interface SupabaseFake {
   /** Stand in for `supabase` in `vi.mock("@/lib/supabase", ...)`. */
   client: {
     from(table: string): FakeQuery;
-    rpc(name: string, args?: Record<string, unknown>): Promise<FakeResult>;
+    /** Like supabase-js, the call can be re-typed with `overrideTypes()` (type-level only here). */
+    rpc(name: string, args?: Record<string, unknown>): Promise<FakeResult> & { overrideTypes(): Promise<FakeResult> };
   };
   /** Add rows to a table (copied, so later edits to your objects do not leak in). */
   seed(table: string, rows: readonly FakeRow[]): void;
@@ -618,19 +624,24 @@ export interface SupabaseFake {
 export function createSupabaseFake(): SupabaseFake {
   const state: FakeState = { tables: new Map(), handlers: new Map(), failures: new Map(), calls: [] };
 
+  const callRpc = async (name: string, args: Record<string, unknown>): Promise<FakeResult> => {
+    state.calls.push({ kind: "rpc", target: name, op: "rpc", columns: null, filters: [], options: null, payload: clone(args) });
+    const failure = takeFailure(state, name);
+    if (failure) return { data: null, error: failure };
+    const handler = state.handlers.get(name);
+    if (!handler) {
+      return { data: null, error: new FakeError(`No fake registered for rpc "${name}"`, "PGRST202") };
+    }
+    const data = await handler(args);
+    return { data: data === undefined ? null : data, error: null };
+  };
+
   return {
     client: {
       from: (table) => new FakeQuery(state, table),
-      rpc: async (name, args = {}) => {
-        state.calls.push({ kind: "rpc", target: name, op: "rpc", columns: null, filters: [], options: null, payload: clone(args) });
-        const failure = takeFailure(state, name);
-        if (failure) return { data: null, error: failure };
-        const handler = state.handlers.get(name);
-        if (!handler) {
-          return { data: null, error: new FakeError(`No fake registered for rpc "${name}"`, "PGRST202") };
-        }
-        const data = await handler(args);
-        return { data: data === undefined ? null : data, error: null };
+      rpc: (name, args = {}) => {
+        const result = callRpc(name, args);
+        return Object.assign(result, { overrideTypes: () => result });
       },
     },
     seed(table, rows) {

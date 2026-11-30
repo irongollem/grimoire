@@ -1,6 +1,7 @@
 import { computed, isRef, ref, type Ref } from "vue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
+import { readJson } from "@/lib/readJson";
 import { CLOCKS_KEY, OBJECTIVES_KEY, QUEST_RUNTIME_QUERY_KEYS } from "@/lib/campaignLiveSync/registry";
 import type { QuestClock, QuestClockInsert, QuestClockUpdate } from "@/types/quest.types";
 
@@ -123,10 +124,10 @@ export function useTickQuestClock() {
       const { data, error } = await supabase.rpc("tick_quest_clock", {
         p_clock_id: clockId,
         p_step: step,
-        p_reason: reason ?? null,
+        p_reason: reason ?? undefined,
       });
       if (error) throw error;
-      return data as QuestClockTickResult;
+      return readJson<QuestClockTickResult>(data);
     },
     onSuccess: (result, { questId }) => {
       queryClient.invalidateQueries({ queryKey: [CLOCKS_KEY, questId] });

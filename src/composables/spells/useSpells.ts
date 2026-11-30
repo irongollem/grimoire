@@ -2,7 +2,7 @@ import { computed } from "vue";
 import type { Ref } from "vue";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
-import type { Spell, SpellInsert, SpellUpdate } from "@/types/spell.types";
+import type { Spell, CustomSpellInsert, SpellUpdate } from "@/types/spell.types";
 import { deleteUnreferencedByPublicUrl } from "@/lib/storage";
 import { useToast } from "@/composables/useToast";
 import { isUuid } from "@/lib/library/contentIdentity";
@@ -17,7 +17,7 @@ async function fetchSpell(id: string): Promise<Spell> {
   return data as Spell;
 }
 
-async function createSpell(spell: SpellInsert): Promise<Spell> {
+async function createSpell(spell: CustomSpellInsert): Promise<Spell> {
   const user = getCurrentUser();
   const { data, error } = await supabase
     .from("spells")

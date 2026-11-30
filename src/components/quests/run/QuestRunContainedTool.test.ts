@@ -278,7 +278,7 @@ describe("QuestRunContainedTool", () => {
   });
 
   it("renders the first chapter of an attached Scriptorium handout, and says when a book has more", () => {
-    mocks.handout.value = { title: "The prophecy", doc_type: "handout", word_count: 42, is_published: false, player_visible_to: [] };
+    mocks.handout.value = { title: "The prophecy", doc_type: "handout", word_count: 42, is_published: false, audience: "nobody", audience_members: [] };
     mocks.handoutChapter.value = { id: "ch-1", content: { type: "doc", content: [] } };
     mocks.handoutChapters.value = [{ id: "ch-1" }, { id: "ch-2" }];
     const wrapper = shallowMount(QuestRunContainedTool, {
@@ -297,7 +297,7 @@ describe("QuestRunContainedTool", () => {
   });
 
   it("offers Give to players through the shared share control, starting on the whole party", () => {
-    mocks.handout.value = { title: "The prophecy", doc_type: "handout", word_count: 42, is_published: false, player_visible_to: [] };
+    mocks.handout.value = { title: "The prophecy", doc_type: "handout", word_count: 42, is_published: false, audience: "nobody", audience_members: [] };
     const wrapper = shallowMount(QuestRunContainedTool, {
       props: { attachment: attachment("handout", { ref_id: "handout-1" }), returnTo: "/quests/q1?view=run&beat=b1", beatTitle: "The ambush" },
       global,
@@ -305,6 +305,19 @@ describe("QuestRunContainedTool", () => {
     const control = wrapper.findComponent({ name: "HandoutShareControl" });
     expect(control.props("handout")).toEqual(mocks.handout.value);
     expect(control.props("initialRecipients")).toEqual(["pm-1", "pm-2"]);
+  });
+
+  // Bug caught: the note read the old list, which a handout given to the whole party never fills.
+  it("says players already have a handout given to the party, and says nothing for one given to no one", () => {
+    const mountIt = () =>
+      shallowMount(QuestRunContainedTool, {
+        props: { attachment: attachment("handout", { ref_id: "handout-1" }), returnTo: "/quests/q1?view=run&beat=b1", beatTitle: "The ambush" },
+        global,
+      });
+    mocks.handout.value = { title: "The prophecy", doc_type: "handout", word_count: 42, is_published: false, audience: "party", audience_members: [] };
+    expect(mountIt().text()).toContain("Players already have this.");
+    mocks.handout.value = { title: "The prophecy", doc_type: "handout", word_count: 42, is_published: false, audience: "nobody", audience_members: [] };
+    expect(mountIt().text()).not.toContain("Players already have this.");
   });
 
   it("a playlist with no tracks asks for no cue", async () => {

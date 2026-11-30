@@ -205,6 +205,20 @@ export function validateFields(def: EntityDef, input: unknown, opts: { partial: 
     out[key] = coerceField(key, fdef, raw);
   }
 
+  // An entity that holds the audience value (#1292): the database holds `audience_members` non-empty exactly when
+  // `audience` is members, so the pair is checked here, in words the agent can act on, rather than as a raw check error.
+  if ("audience" in create.fields) {
+    const members = Array.isArray(out.audience_members) ? out.audience_members : [];
+    if (out.audience === undefined) {
+      if (members.length > 0) throw new Error('`audience_members` needs `audience` set to "members" in the same call.');
+    } else if (out.audience === "members") {
+      if (members.length === 0) throw new Error('`audience` "members" needs at least one party member in `audience_members`.');
+    } else {
+      if (members.length > 0) throw new Error(`\`audience_members\` only goes with \`audience\` "members", not "${out.audience}".`);
+      out.audience_members = [];
+    }
+  }
+
   if (opts.partial) {
     if (Object.keys(out).length === 0) throw new Error("`fields` must contain at least one field to update.");
   } else {

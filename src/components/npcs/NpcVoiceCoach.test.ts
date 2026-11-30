@@ -39,7 +39,7 @@ function npc(overrides: Partial<Npc> = {}): Npc {
     stat_block: null,
     linked_monster_id: null,
     scriptorium_doc_id: null,
-    player_visible_to: [],
+    audience: "nobody", audience_members: [],
     player_visible_fields: [],
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),

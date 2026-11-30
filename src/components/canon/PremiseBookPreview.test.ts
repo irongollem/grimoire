@@ -4,13 +4,13 @@ import { canonEntry } from "@/test/canonEntry";
 import type { CanonEntry } from "@/types/canon.types";
 import PremiseBookPreview from "./PremiseBookPreview.vue";
 
-const e = (over: Partial<CanonEntry>): CanonEntry => canonEntry({ id: "x", campaign_id: "c1", part: "premise", premise_kind: "theme", player_visible_to: ["m1"], ...over });
+const e = (over: Partial<CanonEntry>): CanonEntry => canonEntry({ id: "x", campaign_id: "c1", part: "premise", premise_kind: "theme", audience: "members", audience_members: ["m1"], ...over });
 const show = (entries: CanonEntry[]) => mount(PremiseBookPreview, { props: { entries } });
 
 describe("PremiseBookPreview", () => {
   // Bug caught: an unshared theme or table note printed in the players' book.
   it("lists only what is shared with some party member", () => {
-    const w = show([e({ id: "1", title: "Sweet spoils" }), e({ id: "2", title: "Secret theme", player_visible_to: [] }), e({ id: "3", premise_kind: "table", title: "Talk over fights" })]);
+    const w = show([e({ id: "1", title: "Sweet spoils" }), e({ id: "2", title: "Secret theme", audience: "nobody", audience_members: [] }), e({ id: "3", premise_kind: "table", title: "Talk over fights" })]);
     expect(w.text()).toContain("Sweet spoils");
     expect(w.text()).toContain("Talk over fights");
     expect(w.text()).not.toContain("Secret theme");

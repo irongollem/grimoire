@@ -9,6 +9,7 @@ import {
   parseDashboardLayout,
 } from "@/lib/dashboard/savedLayout";
 import type { DashboardLayout, DashboardLayoutEntry } from "@/lib/dashboard/defaultLayouts";
+import type { Json } from "@/types/database.generated";
 import { widgetById, widgetOffered, type DashboardSurface, type DashboardWidgetId } from "@/lib/dashboard/widgetCatalog";
 import { useGameSystem } from "@/composables/rules/useGameSystem";
 
@@ -129,7 +130,8 @@ export function useDashboardLayout(surface: MaybeRefOrGetter<DashboardSurface>):
             user_id: user.id,
             campaign_id: campaignId,
             surface: toValue(surface),
-            layout: stamp(widgets, dense),
+            // Widget `settings` are whatever the widget's editor wrote, plain JSON values: the jsonb column's own shape.
+            layout: stamp(widgets, dense) as Json,
           },
           { onConflict: "user_id,campaign_id,surface" },
         )

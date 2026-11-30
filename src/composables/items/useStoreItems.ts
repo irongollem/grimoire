@@ -1,6 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { computed, watch } from "vue";
 import type { Ref } from "vue";
+import { useCampaignStore } from "@/stores/campaign";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { supabase, getCurrentUser } from "@/lib/supabase";
 import type { Item } from "@/types/item.types";
 import { usePlayerItemProjection } from "@/composables/items/useItems";
@@ -78,17 +80,21 @@ async function fetchStoreItems(locationId: string): Promise<StoreItem[]> {
   return (data as unknown as RawStoreItemRow[]).map(resolveStoreItemRow);
 }
 
-/** Row-only fetch, no `item:items(*)` embed — the embed is dead weight for a
- *  player (RLS blocks the joined `items` read, so it always comes back null;
- *  see the projection note on {@link useSharedStoreItems}). */
-async function fetchStoreItemRows(locationId: string): Promise<Omit<StoreItem, "item">[]> {
-  const { data, error } = await supabase
-    .from("store_items")
-    .select("*")
-    .eq("location_id", locationId)
-    .order("sort_order", { ascending: true });
+/** The wares of one store this character may see, no `item:items(*)` embed: the embed is dead weight for a player
+ *  (RLS blocks the joined `items` read, so it always comes back null; see the projection note on
+ *  {@link useSharedStoreItems}). `get_player_store_items` answers for the character (a DM at the AI table names theirs)
+ *  across the campaign's stores; this picks the one store. */
+async function fetchStoreItemRows(
+  campaignId: string,
+  locationId: string,
+  playAs: string | null,
+): Promise<Omit<StoreItem, "item">[]> {
+  const { data, error } = await supabase.rpc("get_player_store_items", {
+    p_campaign_id: campaignId,
+    p_play_as_member_id: playAs ?? undefined,
+  }).overrideTypes<Omit<StoreItem, "item">[], { merge: false }>();
   if (error) throw error;
-  return data as Omit<StoreItem, "item">[];
+  return data.filter((row) => row.location_id === locationId);
 }
 
 async function addStoreItem(insert: StoreItemInsert): Promise<StoreItem> {
@@ -169,8 +175,8 @@ export function useStoreItems(locationId: Ref<string | undefined>) {
 }
 
 /**
- * Player-facing store wares. `store_items` itself has member RLS (players can
- * select rows for a shared, visible location), but the embedded `items`
+ * Player-facing store wares. The rows come from `get_player_store_items`, which
+ * answers for the character (a DM at the AI table names theirs); the embedded `items`
  * resource used by {@link useStoreItems} is RLS-blocked for players — the
  * join comes back null (migration 20260711000014 dropped the player select
  * policies on `items`). So this fetches the bare rows and resolves each
@@ -198,13 +204,16 @@ export function useStoreItems(locationId: Ref<string | undefined>) {
  * is to go and get it. The placeholder stays for the moment in flight.
  */
 export function useSharedStoreItems(locationId: Ref<string | undefined>) {
+  const campaign = useCampaignStore();
+  const tableUi = useTableUiStore();
   const rowsQuery = useQuery({
-    queryKey: computed(() => [QUERY_KEY, locationId.value, "shared"] as const),
-    queryFn: ({ queryKey: [, id] }) => {
+    queryKey: computed(() => [QUERY_KEY, locationId.value, "shared", campaign.activeCampaignId, tableUi.playingAsMemberId] as const),
+    queryFn: ({ queryKey: [, id, , cid, playAs] }) => {
       if (id === undefined) throw new Error("useSharedStoreItems fetched without a location");
-      return fetchStoreItemRows(id);
+      if (cid === null) throw new Error("useSharedStoreItems fetched without a campaign");
+      return fetchStoreItemRows(cid, id, playAs);
     },
-    enabled: () => !!locationId.value,
+    enabled: () => !!locationId.value && !!campaign.activeCampaignId,
   });
   const { data: projection, isLoading: projectionLoading, refetch: refetchVisibleItems } =
     usePlayerItemProjection();

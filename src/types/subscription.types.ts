@@ -28,12 +28,12 @@ export interface CurrencyOption {
   tax_behavior?: TaxBehavior | null
 }
 
-export interface PlanPrice {
+export type PlanPrice = {
   monthly: number
   yearly: number
-}
+};
 
-export interface Plan {
+export type Plan = {
   id: PlanId
   name: string
   stripe_price_id: string | null
@@ -48,7 +48,7 @@ export interface Plan {
   quotas: Partial<Record<QuotaResource, number>> & Record<string, number | undefined>
   /** Monthly included AI credits granted each billing period (use-it-or-lose-it). 0 = none. */
   monthly_credits: number
-}
+};
 
 // Keys are Postgres table names (check_quota counts rows by table name), except `paint_canvases`, which
 // check_quota counts as the paint steps in the user's books (#1181: canvases have no table).

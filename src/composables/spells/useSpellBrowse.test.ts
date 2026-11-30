@@ -56,7 +56,7 @@ describe("useSpellBrowse", () => {
     expect(mocks.rpc).toHaveBeenCalledWith("browse_spells", {
       p_slugs: ["srd-2014"], p_ruleset: "2014", p_campaign_id: "camp-1",
       p_search: "fire", p_level: 0, p_school: "evocation", p_class: "Wizard",
-      p_source: "all", p_limit: 48, p_offset: 0, p_extra_ids: null,
+      p_source: "all", p_limit: 48, p_offset: 0, p_extra_ids: undefined,
     });
     expect(get().rows.value).toHaveLength(2);
     expect(get().total.value).toBe(3);
@@ -72,12 +72,12 @@ describe("useSpellBrowse", () => {
     expect(get().hasNextPage.value).toBe(false);
   });
 
-  it("sends blank filters as nulls, and level 0 (cantrips) as the number 0", async () => {
+  it("sends blank filters as left out, and level 0 (cantrips) as the number 0", async () => {
     mocks.rpc.mockResolvedValue({ data: { rows: [], total: 0, selectable_ids: [] }, error: null });
     setup({ ...base, search: "   ", source: "" });
     await flushPromises();
     expect(mocks.rpc.mock.calls[0][1]).toMatchObject({
-      p_search: null, p_level: null, p_school: null, p_class: null, p_source: "all", p_extra_ids: null,
+      p_search: undefined, p_level: undefined, p_school: undefined, p_class: undefined, p_source: "all", p_extra_ids: undefined,
     });
 
     mocks.rpc.mockClear();
@@ -90,7 +90,7 @@ describe("useSpellBrowse", () => {
     mocks.rpc.mockResolvedValue({ data: { rows: [], total: 0, selectable_ids: [] }, error: null });
     setup({ ...base, class: "Wizard", extraIds: [] });
     await flushPromises();
-    expect(mocks.rpc.mock.calls[0][1].p_extra_ids).toBeNull();
+    expect(mocks.rpc.mock.calls[0][1].p_extra_ids).toBeUndefined();
   });
 
   it("passes a subclass's expanded list as extra ids for the class filter", async () => {

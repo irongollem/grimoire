@@ -82,7 +82,8 @@ describe("useCanonReviewAccept", () => {
     expect(m.openBackstory).toHaveBeenCalledWith("pm1");
     const written = m.createPassage.mock.calls[0]![0];
     expect(written).toMatchObject({ entry_id: "e1", title: "The fire", sort_order: 5, ai_provenance: { generatorType: "canon_arc_suggestion" } });
-    expect(written).not.toHaveProperty("player_visible_to");
+    // Bug caught: an AI-suggested passage arriving already told: it is written with no audience, so it is shown to nobody.
+    expect(written).not.toHaveProperty("audience");
     expect(m.openBackstory.mock.invocationCallOrder[0]).toBeLessThan(m.createPassage.mock.invocationCallOrder[0]!);
   });
 

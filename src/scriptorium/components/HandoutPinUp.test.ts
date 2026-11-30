@@ -23,7 +23,8 @@ const handout = {
   id: "h1",
   title: "A Letter from the Bell-Mother",
   campaign_id: "c1",
-  player_visible_to: [] as string[],
+  audience: "nobody" as "nobody" | "party" | "members",
+  audience_members: [] as string[],
   updated_at: "2026-10-04T10:00:00Z",
   theme: "letter" as const,
 };

@@ -131,27 +131,27 @@ insert into secret_doc values (
 );
 grant select on secret_doc to authenticated;
 
-insert into public.locations (id, user_id, campaign_id, name, location_type, is_description_shared, description, player_visible_to)
+insert into public.locations (id, user_id, campaign_id, name, location_type, is_description_shared, description, audience, audience_members)
 select '93720000-0000-4000-8000-000000000051', '93720000-0000-4000-8000-000000000001', '93720000-0000-4000-8000-0000000000c1',
-       'Duke''s manor', 'building', true, body, array['93720000-0000-4000-8000-0000000000e1']::uuid[]
+       'Duke''s manor', 'building', true, body, 'members', array['93720000-0000-4000-8000-0000000000e1']::uuid[]
   from secret_doc;
 
-insert into public.notes (id, user_id, campaign_id, title, content, player_visible_to)
+insert into public.notes (id, user_id, campaign_id, title, content, audience, audience_members)
 select '93720000-0000-4000-8000-000000000061', '93720000-0000-4000-8000-000000000001', '93720000-0000-4000-8000-0000000000c1',
-       'Rumours', body, array['93720000-0000-4000-8000-0000000000e1']::uuid[]
+       'Rumours', body, 'members', array['93720000-0000-4000-8000-0000000000e1']::uuid[]
   from secret_doc;
 
-insert into public.factions (id, user_id, campaign_id, name, description, player_visible_to)
+insert into public.factions (id, user_id, campaign_id, name, description, audience, audience_members)
 select '93720000-0000-4000-8000-000000000071', '93720000-0000-4000-8000-000000000001', '93720000-0000-4000-8000-0000000000c1',
-       'The Lantern Guild', body, array['93720000-0000-4000-8000-0000000000e1']::uuid[]
+       'The Lantern Guild', body, 'members', array['93720000-0000-4000-8000-0000000000e1']::uuid[]
   from secret_doc;
 -- Bo is not shown the faction, but his character belongs to it.
 insert into public.faction_party_members (faction_id, party_member_id, user_id) values
   ('93720000-0000-4000-8000-000000000071', '93720000-0000-4000-8000-0000000000e2', '93720000-0000-4000-8000-000000000001');
 
-insert into public.puzzle_rooms (id, user_id, campaign_id, name, description, player_visible_to)
+insert into public.puzzle_rooms (id, user_id, campaign_id, name, description, audience, audience_members)
 select '93720000-0000-4000-8000-000000000081', '93720000-0000-4000-8000-000000000001', '93720000-0000-4000-8000-0000000000c1',
-       'The mirror door', body, array['93720000-0000-4000-8000-0000000000e1']::uuid[]
+       'The mirror door', body, 'members', array['93720000-0000-4000-8000-0000000000e1']::uuid[]
   from secret_doc;
 
 insert into public.items (id, user_id, campaign_id, name, description, content)
@@ -224,9 +224,10 @@ select is_empty(
 select isnt_empty(
   $$ select * from public.get_player_visible_factions('93720000-0000-4000-8000-0000000000c1') $$,
   'a member whose character belongs to the faction sees it through the projection');
-select is_empty(
+select throws_ok(
   $$ select * from public.get_player_visible_notes('93720000-0000-4000-8000-0000000000c1', '93720000-0000-4000-8000-0000000000e1') $$,
-  'naming another character to preview as does not make a player a DM');
+  '42501', 'Only the campaign DM plays a character',
+  'naming another character to play does not make a player a DM (#1292 2c decision 2: refused, was an empty answer)');
 
 select pg_temp.as_user(4);
 select is_empty(
@@ -235,12 +236,14 @@ select is_empty(
 select is_empty(
   $$ select * from public.get_player_visible_factions('93720000-0000-4000-8000-0000000000c1') $$,
   'a stranger naming another table''s campaign sees no faction');
-select is_empty(
+select throws_ok(
   $$ select * from public.get_player_visible_notes('93720000-0000-4000-8000-0000000000c1', '93720000-0000-4000-8000-0000000000e1') $$,
-  'nor does naming a character to preview as make a stranger a DM (notes)');
-select is_empty(
+  '42501', 'Only the campaign DM plays a character',
+  'nor does naming a character to play make a stranger a DM (notes) (#1292 2c decision 2: refused, was an empty answer)');
+select throws_ok(
   $$ select * from public.get_player_visible_factions('93720000-0000-4000-8000-0000000000c1', '93720000-0000-4000-8000-0000000000e1') $$,
-  'nor does naming a character to preview as make a stranger a DM (factions)');
+  '42501', 'Only the campaign DM plays a character',
+  'nor does naming a character to play make a stranger a DM (factions) (#1292 2c decision 2: refused, was an empty answer)');
 
 -- ── The DM: their own row whole, and an honest preview ──────────────────────
 
@@ -269,12 +272,12 @@ select isnt_empty(
 -- ── A faction's deity reaches the player who knows both, once revealed (World Web, #1084) ─
 
 reset role;
-insert into public.deities (id, user_id, campaign_id, name, player_visible_to) values
+insert into public.deities (id, user_id, campaign_id, name, audience, audience_members) values
   ('93720000-0000-4000-8000-0000000000a1', '93720000-0000-4000-8000-000000000001', '93720000-0000-4000-8000-0000000000c1', 'The Lantern',
-   array['93720000-0000-4000-8000-0000000000e2']::uuid[]);
-insert into public.world_links (user_id, campaign_id, from_kind, from_faction_id, to_kind, to_deity_id, type, player_visible_to) values
+   'members', array['93720000-0000-4000-8000-0000000000e2']::uuid[]);
+insert into public.world_links (user_id, campaign_id, from_kind, from_faction_id, to_kind, to_deity_id, type, audience, audience_members) values
   ('93720000-0000-4000-8000-000000000001', '93720000-0000-4000-8000-0000000000c1', 'faction', '93720000-0000-4000-8000-000000000071',
-   'deity', '93720000-0000-4000-8000-0000000000a1', 'worships', array['93720000-0000-4000-8000-0000000000e2']::uuid[]);
+   'deity', '93720000-0000-4000-8000-0000000000a1', 'worships', 'members', array['93720000-0000-4000-8000-0000000000e2']::uuid[]);
 set local role authenticated;
 
 select pg_temp.as_user(3);

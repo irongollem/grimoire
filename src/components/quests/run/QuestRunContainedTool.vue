@@ -108,7 +108,7 @@
               </p>
               <div class="mt-3 flex flex-wrap items-center gap-2">
                 <HandoutShareControl :handout="handoutRecord" :initial-recipients="wholeParty" />
-                <p v-if="handoutRecord.player_visible_to.length" class="text-caption text-muted-foreground">
+                <p v-if="handoutRecord.audience !== 'nobody'" class="text-caption text-muted-foreground">
                   Players already have this. Give it again to change who does.
                 </p>
               </div>

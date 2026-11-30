@@ -1,6 +1,13 @@
+import type { Tables } from "./database.generated.ts";
+
 export const RULESET_KEYS = ["2014", "2024"] as const;
 
 export type RulesetKey = (typeof RULESET_KEYS)[number];
+
+/** Narrows a `ruleset` text column (a check constraint holds it to these two) to its union. */
+export function isRulesetKey(value: string): value is RulesetKey {
+  return (RULESET_KEYS as readonly string[]).includes(value);
+}
 
 /** The edition of the default game system (`DEFAULT_GAME_SYSTEM` in the registry). */
 export const DEFAULT_RULESET: RulesetKey = "2024";
@@ -34,14 +41,11 @@ export const RULESET_OPTIONS: ReadonlyArray<{
  */
 export type RulesetReviewFlagType = "class" | "subclass" | "spell" | "background";
 
-export interface RulesetReview {
-  id: string;
-  party_member_id: string;
+/**
+ * What the columns mean beyond their type:
+ * - `character_spell_id`: Set for flag_type 'spell'; null otherwise.
+ */
+export type RulesetReview = Omit<Tables<"ruleset_reviews">, "flag_type"> & {
+  /** `character_class_id` is set for flag_type 'class'/'subclass'; `character_spell_id` for 'spell'. */
   flag_type: RulesetReviewFlagType;
-  /** Set for flag_type 'class'/'subclass'; null for 'spell'/'background'. */
-  character_class_id: string | null;
-  /** Set for flag_type 'spell'; null otherwise. */
-  character_spell_id: string | null;
-  created_at: string;
-  updated_at: string;
-}
+};

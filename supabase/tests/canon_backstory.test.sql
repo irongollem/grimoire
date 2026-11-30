@@ -45,10 +45,10 @@ select is(public.open_backstory('12260000-0000-4000-8000-000000000520'),
           'opening it twice gives the one backstory');
 
 select lives_ok($$
-  insert into public.canon_lore_passages (user_id, campaign_id, entry_id, title, author_id, player_visible_to)
+  insert into public.canon_lore_passages (user_id, campaign_id, entry_id, title, author_id, audience, audience_members)
   select '12260000-0000-4000-8000-000000000502', '12260000-0000-4000-8000-000000000510',
          public.open_backstory('12260000-0000-4000-8000-000000000520'), 'After the Mere',
-         '12260000-0000-4000-8000-000000000502', array['12260000-0000-4000-8000-000000000520']::uuid[]
+         '12260000-0000-4000-8000-000000000502', 'members', array['12260000-0000-4000-8000-000000000520']::uuid[]
 $$, 'a player adds a passage to their own backstory');
 
 select throws_ok($$
@@ -58,7 +58,7 @@ $$, '42501', null, 'writing their backstory gives a player no other canon to wri
 
 select throws_ok($$
   update public.canon_lore_passages set location_id = null, npc_id = null,
-    player_visible_to = array['12260000-0000-4000-8000-000000000599']::uuid[]
+    audience = 'members', audience_members = array['12260000-0000-4000-8000-000000000599']::uuid[]
    where title = 'After the Mere'
 $$, '42501', null, 'a player cannot tell their passage to someone outside their party');
 
@@ -99,7 +99,7 @@ select ok(not exists (select 1 from public.get_player_canon('12260000-0000-4000-
 -- ── Lotte shares a passage with the party; Bram now reads it ─────────────────
 select set_config('request.jwt.claim.sub', '12260000-0000-4000-8000-000000000502', true);
 update public.canon_lore_passages
-   set player_visible_to = array['12260000-0000-4000-8000-000000000520', '12260000-0000-4000-8000-000000000521']::uuid[]
+   set audience = 'party', audience_members = '{}'
  where title = 'After the Mere, edited';
 select set_config('request.jwt.claim.sub', '12260000-0000-4000-8000-000000000503', true);
 select is(

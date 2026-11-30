@@ -143,22 +143,19 @@ export function canonStore(input: {
 
   /**
    * The passages that may be offered to the Narrator to bring out. A lore entry's first passage is told with the entry
-   * and is never offered on its own; a lore passage of an entry not shared with the whole party would reach nobody when
+   * and is never offered on its own; a lore passage of an entry not shared with the party would reach nobody when
    * told; a backstory passage is offered on the place/person tie alone (it is told only to its own character).
    */
   async function offerablePassages(campaignId: string, candidates: Row[]): Promise<Row[]> {
     if (candidates.length === 0) return [];
     const entryIds = [...new Set(candidates.map((r) => str(r.entry_id)).filter((v) => v !== ""))];
-    const [entries, party, siblings] = await Promise.all([
-      supabase.from("canon_entries").select("id, part, player_visible_to").eq("campaign_id", campaignId).in("id", entryIds),
-      supabase.from("party_members").select("id").eq("campaign_id", campaignId),
+    const [entries, siblings] = await Promise.all([
+      supabase.from("canon_entries").select("id, part, audience").eq("campaign_id", campaignId).in("id", entryIds),
       supabase.from("canon_lore_passages").select("id, entry_id, sort_order, created_at").eq("campaign_id", campaignId).in("entry_id", entryIds),
     ]);
     if (entries.error) throw entries.error;
-    if (party.error) throw party.error;
     if (siblings.error) throw siblings.error;
     const entry = new Map(((entries.data ?? []) as Row[]).map((r) => [str(r.id), r]));
-    const partyIds = ((party.data ?? []) as Row[]).map((r) => str(r.id));
     const first = new Map<string, Row>();
     for (const p of (siblings.data ?? []) as Row[]) {
       const key = str(p.entry_id);
@@ -174,8 +171,7 @@ export function canonStore(input: {
       if (owner.part === "backstory") return true;
       if (owner.part !== "lore") return false;
       if (first.get(str(c.entry_id))?.id === c.id) return false;
-      const shared = Array.isArray(owner.player_visible_to) ? owner.player_visible_to.filter((v): v is string => typeof v === "string") : [];
-      return partyIds.length > 0 && partyIds.every((id) => shared.includes(id));
+      return owner.audience === "party";
     });
   }
 
@@ -386,22 +382,20 @@ export function canonStore(input: {
       if (owner.error) throw owner.error;
       if (owner.data === null) throw new Error("That passage has no entry.");
       const ownerRow = owner.data as Row;
-      let told: string[];
+      let told: { audience: "party" | "members"; audience_members: string[] };
       if (ownerRow.part === "backstory") {
         const character = str(ownerRow.party_member_id);
         if (character === "") throw new Error("That backstory has no character to tell it to.");
-        told = [character];
+        told = { audience: "members", audience_members: [character] };
       } else {
-        const party = await supabase.from("party_members").select("id").eq("campaign_id", ctx.campaignId);
-        if (party.error) throw party.error;
-        told = ((party.data ?? []) as Row[]).map((r) => str(r.id));
+        told = { audience: "party", audience_members: [] };
       }
       const { error } = await supabase
         .from("canon_lore_passages")
         .update({
           told_at: now,
           told_session_id: ctx.campaignSessionId,
-          player_visible_to: told,
+          ...told,
         })
         .eq("id", brought.id)
         .eq("campaign_id", ctx.campaignId)

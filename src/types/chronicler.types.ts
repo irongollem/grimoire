@@ -1,16 +1,22 @@
 import type { AiProvenance } from "@/ai/provenance";
+import type { Tables } from "./database.generated.ts";
 
-export interface ChroniclerImage {
+/**
+ * A `chronicler_images` row. The table is a view, so the generated type marks every column nullable; the columns the
+ * underlying table declares not null are put back here, once.
+ */
+export type ChroniclerImage = Omit<
+  Tables<"chronicler_images">,
+  "id" | "campaign_id" | "user_id" | "prompt" | "size" | "created_at" | "status"
+> & {
   id: string;
   campaign_id: string;
   user_id: string;
-  image_url: string | null;
   prompt: string;
   size: string;
   created_at: string;
   status: "pending" | "ready" | "failed";
-  error: string | null;
-}
+};
 
 export type ChroniclerSize = "1024x1024" | "1536x1024" | "1024x1536";
 

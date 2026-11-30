@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import HandoutShareControl from "./HandoutShareControl.vue";
 import { useCampaignStore } from "@/stores/campaign";
 
-const handout = { id: "d1", title: "T", campaign_id: "c1", player_visible_to: [] as string[], updated_at: "x", theme: "letter" as const };
+const handout = { id: "d1", title: "T", campaign_id: "c1", audience: "nobody" as const, audience_members: [] as string[], updated_at: "x", theme: "letter" as const };
 const dialog = { props: ["open", "handout"], template: '<i data-testid="dialog" :data-open="open" />' };
 
 function mountControl(props: Record<string, unknown> = {}, campaignId: string | null = "c1") {

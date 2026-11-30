@@ -1,4 +1,5 @@
 import type { Edge, Node } from "@vue-flow/core";
+import type { Audience } from "@/types/audience.types";
 import type { QuestBeat, QuestBeatEdge, QuestRouteGate, QuestRouteKind } from "@/types/quest.types";
 import type { QuestBeatPresentation } from "./presentation";
 
@@ -9,8 +10,9 @@ export interface QuestFlowNodeData {
   visibility: string;
   /** A secret beat is never rumored by a move: the node says so beside the dots. */
   secret: boolean;
-  /** Null is the whole party; else only these party members see the beat (the node chips it). */
-  visibleTo: string[] | null;
+  /** The party, or only `audienceMembers` see the beat once shown (the node chips a members-only one). */
+  audience: Audience;
+  audienceMembers: string[];
   presentation?: QuestBeatPresentation;
   /** True when at least one incoming route is currently closed by a gate —
    *  drawn as a dashed muted border, independent of the wire itself (a beat
@@ -72,7 +74,8 @@ export function toQuestFlowGraph(
       kind: beat.kind,
       visibility: beat.visibility,
       secret: beat.secret,
-      visibleTo: beat.visible_to,
+      audience: beat.audience,
+      audienceMembers: beat.audience_members,
       presentation: presentations[beat.id],
       isGated: gatedClosedTargetIds.has(beat.id),
       isEntry: beat.id === entryBeatId,

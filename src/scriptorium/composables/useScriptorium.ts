@@ -17,7 +17,7 @@ const QUERY_KEY = "scriptorium";
 /** Columns the list view renders — see ScriptoriumDocumentSummary. Selecting
  *  `*` here shipped every document's full Tiptap body just to draw its card. */
 const SUMMARY_COLUMNS =
-  "id, title, doc_type, campaign_id, kind, theme, tags, is_published, player_visible_to, word_count, created_at, updated_at, audience, drawn_from, scriptorium_chapters(count)";
+  "id, title, doc_type, campaign_id, kind, theme, tags, is_published, audience, audience_members, word_count, created_at, updated_at, drawn_for, drawn_from, scriptorium_chapters(count)";
 
 /** The caller's own id, for scoping reads to their own documents. Since #970 a
  *  player may also SELECT a handout shared with them, so RLS alone would mix
@@ -45,9 +45,10 @@ async function fetchDocument(id: string): Promise<ScriptoriumDocument> {
     .select("*")
     .eq("id", id)
     .eq("user_id", ownerId())
-    .single();
+    .single()
+    .overrideTypes<ScriptoriumDocument, { merge: false }>();
   if (error) throw error;
-  return data as ScriptoriumDocument;
+  return data;
 }
 
 /** What a new book opens with: one empty chapter, so the editor is never bodiless. */
@@ -65,9 +66,10 @@ async function createBook(input: {
     .from("scriptorium_documents")
     .insert({ ...input.book, user_id: ownerId() })
     .select()
-    .single();
+    .single()
+    .overrideTypes<ScriptoriumDocument, { merge: false }>();
   if (error) throw error;
-  const created = data as ScriptoriumDocument;
+  const created = data;
 
   const sources = input.chapters?.length ? input.chapters : [{ content: emptyChapterContent() }];
   const { error: chapterError } = await supabase.from("scriptorium_chapters").insert(
@@ -98,9 +100,10 @@ async function updateDocument(
     .update(update)
     .eq("id", id)
     .select()
-    .single();
+    .single()
+    .overrideTypes<ScriptoriumDocument, { merge: false }>();
   if (error) throw error;
-  return data as ScriptoriumDocument;
+  return data;
 }
 
 async function deleteDocument(id: string): Promise<void> {

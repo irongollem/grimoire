@@ -13,19 +13,19 @@ import type { ArchivePage, ArchivePageKind, ArchiveSource } from "./types";
 
 export const ARCHIVE_MANIFEST_VERSION = 1;
 
-export interface ArchiveManifestPage {
+export type ArchiveManifestPage = {
   ref: string;
   title: string;
   kind: ArchivePageKind;
-}
+};
 
-export interface ArchiveManifest {
+export type ArchiveManifest = {
   archive: {
     version: typeof ARCHIVE_MANIFEST_VERSION;
     source: ArchiveSource;
     pages: ArchiveManifestPage[];
   };
-}
+};
 
 const KINDS: readonly ArchivePageKind[] = ["npc", "location", "faction", "quest", "item", "note", "skip"];
 const SOURCES: readonly ArchiveSource[] = ["grimoire", "obsidian", "legendkeeper", "worldanvil", "unknown"];

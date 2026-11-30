@@ -25,11 +25,12 @@
       </div>
       <!-- Icons only, so the controls keep to a narrow column: who sees the line is named in the reveal's tooltip. -->
       <span class="flex shrink-0 items-center gap-0.5 pt-0.5">
-        <AudienceRevealControl
+        <AudienceValueRevealControl
           form="inline"
-          :visible-to="entry.player_visible_to"
+          :audience="entry.audience"
+          :audience-members="entry.audience_members"
           :name="entry.title"
-          @change="(next) => update({ id: entry.id, patch: { player_visible_to: next } })"
+          @change="(next) => update({ id: entry.id, patch: next })"
         />
         <CanonMoveButtons v-if="move" :label="entry.title" :first="move.first" :last="move.last" @move="(d) => emit('move', d)" />
         <AppButton variant="ghost" size="icon-sm" :icon="IconDelete" aria-label="Delete this entry" @click="remove" />
@@ -50,7 +51,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import CanonMoveButtons from "./CanonMoveButtons.vue";
 import ThemeCarriedBy from "./ThemeCarriedBy.vue";
-import AudienceRevealControl from "@/components/common/reveal/AudienceRevealControl.vue";
+import AudienceValueRevealControl from "@/components/common/reveal/AudienceValueRevealControl.vue";
 import { useTrashCanonEntry, useUpdateCanonEntry } from "@/composables/canon/useCanonEntries";
 import { useCommittedText } from "@/composables/canon/useCommittedText";
 import { useConfirm } from "@/composables/useConfirm";

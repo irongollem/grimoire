@@ -1,5 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/oxc-project/oxc/main/npm/oxlint/configuration_schema.json",
+  "ignorePatterns": ["src/types/database.generated.ts"],
   "plugins": ["vue", "typescript", "unicorn"],
   "rules": {
     "no-unused-vars": "warn",

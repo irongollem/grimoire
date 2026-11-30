@@ -272,21 +272,21 @@ export async function layFightLoot(admin: SupabaseClient, campaignId: string, en
 /** The monsters of a fight go into the played character's bestiary: met, not yet studied (no stats revealed). */
 async function discover(client: SupabaseClient, campaignId: string, memberId: string, playSessionId: string | null, monsterIds: string[]): Promise<void> {
   if (monsterIds.length === 0) return;
-  const known = await client.from("discovered_monsters").select("id, monster_id, visible_to").eq("campaign_id", campaignId).in("monster_id", monsterIds);
+  const known = await client.from("discovered_monsters").select("id, monster_id, audience, audience_members").eq("campaign_id", campaignId).in("monster_id", monsterIds);
   if (known.error) throw known.error;
   const byMonster = new Map((known.data ?? []).map((r) => [r.monster_id as string, r]));
   for (const monsterId of monsterIds) {
     const row = byMonster.get(monsterId);
     if (!row) {
-      const { error } = await client.from("discovered_monsters").insert({ campaign_id: campaignId, monster_id: monsterId, visible_to: [memberId], session_id: playSessionId });
+      const { error } = await client.from("discovered_monsters").insert({ campaign_id: campaignId, monster_id: monsterId, audience: "members", audience_members: [memberId], session_id: playSessionId });
       if (error) throw error;
       continue;
     }
-    // A null list means the whole party already knows it; a list is who does.
-    if (row.visible_to === null) continue;
-    const seen = strings(row.visible_to);
+    // The party already knows it; a members row names who does, and nobody's row gains this character.
+    if (row.audience === "party") continue;
+    const seen = row.audience === "members" ? strings(row.audience_members) : [];
     if (seen.includes(memberId)) continue;
-    const { error } = await client.from("discovered_monsters").update({ visible_to: [...seen, memberId] }).eq("id", row.id as string).eq("campaign_id", campaignId);
+    const { error } = await client.from("discovered_monsters").update({ audience: "members", audience_members: [...seen, memberId] }).eq("id", row.id as string).eq("campaign_id", campaignId);
     if (error) throw error;
   }
 }

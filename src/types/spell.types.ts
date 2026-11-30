@@ -1,3 +1,4 @@
+import type { Json, Tables } from "./database.generated.ts";
 import type { RulesetKey } from "./ruleset.types.ts";
 import type { AiProvenance } from "../ai/provenance.ts";
 import { ordinal } from "../lib/ordinal.ts";
@@ -12,7 +13,7 @@ export type ConditionName = (typeof CONDITION_NAMES)[number];
 export const ABILITIES = ["STR", "DEX", "CON", "INT", "WIS", "CHA"] as const;
 export type Ability = (typeof ABILITIES)[number];
 
-export interface CuratedSpellCondition {
+export type CuratedSpellCondition = {
   /**
    * `condition`: the spell imposes one or more named conditions in a way the fields below say completely.
    * `no_condition`: it imposes none of the named conditions.
@@ -75,7 +76,7 @@ export interface CuratedSpellCondition {
   must_flee?: boolean;
   /** One sentence copied word for word from the spell's description: the one that says the condition is imposed. */
   evidence: string;
-}
+};
 
 export const SPELL_SCHOOLS = [
   "abjuration",
@@ -187,16 +188,16 @@ export const RANGE_OPTIONS = [
   { value: "Special", label: "Special" },
 ];
 
-export interface HigherLevelDamage {
+export type HigherLevelDamage = {
   /** Dice added per slot level above the spell's base level, e.g. "1d6". */
   dice_per_level: string;
   /** Damage type, or null to inherit from the base damage roll. */
   type: string | null;
-}
+};
 
 export type SpellOutcome = "automatic" | "hit" | "critical_hit" | "miss" | "failed_save" | "successful_save" | "careful_save";
 
-export interface StructuredSpellEffect {
+export type StructuredSpellEffect = {
   id: string;
   phase: "cast" | "impact" | "turn_start" | "turn_end" | "repeat";
   outcome: SpellOutcome;
@@ -248,7 +249,7 @@ export interface StructuredSpellEffect {
    * within `rangeFeet` casts a leveled spell, never by the spell's name or prose. Carried on a `text` effect. Null or absent: not one.
    */
   counters?: { rangeFeet: number } | null;
-}
+};
 
 export interface SpellGrants {
   attack?: string;
@@ -303,71 +304,87 @@ export interface SpellBrowseRow {
   is_own: boolean;
 }
 
-export interface Spell {
-  id: string;
-  user_id: string;
-  campaign_id: string | null; // null = universal/library; set = exclusive to that campaign
-  name: string;
-  level: number; // 0 = cantrip, 1-9
-  school: SpellSchool;
-  casting_time: string; // from CASTING_TIME_OPTIONS or custom
-  casting_time_custom: string | null;
-  range: string; // from RANGE_OPTIONS or custom
-  range_custom: string | null;
-  components: string[]; // ['V', 'S', 'M'] subset
-  material: string | null; // material component description
-  duration: string; // from DURATION_OPTIONS or custom
-  duration_custom: string | null;
-  concentration: boolean;
-  ritual: boolean;
-  // Mechanics (stored for display, filtering, and advisor pre-fill)
-  attack_type: string | null; // ranged_spell | melee_spell | save | automatic | none
-  save_attribute: string | null; // STR | DEX | CON | INT | WIS | CHA
-  save_effect: string | null; // half | negates | special
-  damage_rolls: import("../systems/dnd5e/dice/damageExpression.ts").DamageRoll[] | null; // e.g. [{dice:"8d6",type:"fire"}]
-  healing_dice: string | null; // e.g. "1d8"
-  target_description: string | null; // e.g. "one creature you can see within range", "up to three creatures"
-  aoe_shape: string | null; // sphere | cone | line | cylinder | cube | emanation
-  aoe_size: string | null; // e.g. "20 ft. radius"
-  description: string;
-  higher_levels: string | null;
-  /** Machine-readable damage scaling: dice added per slot level above base. */
-  higher_level_damage: HigherLevelDamage | null;
-  /** Healing dice added per slot level above base, e.g. "1d8". */
-  higher_level_healing: string | null;
-  classes: string[];
-  tags: string[];
-  source: string | null;       // open5e document slug, used for filtering
-  source_title: string | null; // human-readable document title ("Deep Magic 5e")
-  source_url: string | null;   // link to the product/document page
-  open5e_import: boolean;      // internal flag — not shown in UI
-  /** Edition-independent identity for matching equivalent content across rulesets. */
-  conceptual_key?: string | null;
-  ruleset?: "2014" | "2024" | null;
-  source_document_key?: string | null;
-  source_record_key?: string | null;
-  source_revision?: string | null;
-  source_license?: string | null;
-  provenance?: Record<string, unknown>;
-  casting_options?: Array<Record<string, unknown>> | null;
-  effect_schema_version?: number;
-  effects?: StructuredSpellEffect[] | null;
-  /** Structured mechanics stay advisory until this flag is explicitly reviewed. */
-  mechanics_reviewed?: boolean;
-  /** What the spell does to a creature besides damage (#1021 step C); null or absent: nobody has read it for this. */
-  condition_effect?: SpellConditionEffect | null;
-  image_url: string | null; // optional art for card printing
-  image_focal_point?: { x: number; y: number } | null;
-  ai_provenance?: AiProvenance | null;
-  created_at: string;
-  updated_at: string;
-}
+type SpellRow = Tables<"spells">;
+type LibrarySpellRow = Tables<"library_spells">;
+
+/** Columns this file narrows (a check-constrained text column into its union, a jsonb column into its shape). */
+type SpellNarrowed =
+  | "school"
+  | "damage_rolls"
+  | "higher_level_damage"
+  | "condition_effect"
+  | "image_focal_point"
+  | "ai_provenance"
+  | "ruleset"
+  | "provenance"
+  | "conceptual_key"
+  | "source_document_key"
+  | "source_record_key";
+
+/** Columns a hand-built `Spell` may leave out; the database returns them as `null` or a default. */
+type SpellLoose =
+  | "conceptual_key"
+  | "source_document_key"
+  | "source_record_key"
+  | "source_revision"
+  | "source_license"
+  | "image_focal_point"
+  | "ai_provenance"
+  | "ruleset"
+  | "provenance"
+  | "condition_effect";
+
+/**
+ * A spell as the app holds it: the `spells` row (a DM's own), or a `library_spells` row, which also carries the
+ * structured-mechanics columns (`effects`, `casting_options`, ...) a custom spell has none of.
+ *
+ * What the columns mean beyond their type:
+ * - `campaign_id`: null = universal/library; set = exclusive to that campaign.
+ * - `level`: 0 = cantrip, 1-9.
+ * - `casting_time`: from CASTING_TIME_OPTIONS or custom.
+ * - `range`: from RANGE_OPTIONS or custom.
+ * - `material`: material component description.
+ * - `duration`: from DURATION_OPTIONS or custom.
+ * - `attack_type`: ranged_spell | melee_spell | save | automatic | none.
+ * - `save_effect`: half | negates | special.
+ * - `target_description`: e.g. "one creature you can see within range", "up to three creatures"
+ * - `aoe_size`: e.g. "20 ft. radius"
+ * - `source`: open5e document slug, used for filtering.
+ * - `source_title`: human-readable document title ("Deep Magic 5e")
+ * - `source_url`: link to the product/document page.
+ * - `open5e_import`: internal flag — not shown in UI.
+ * - `mechanics_reviewed`: Structured mechanics stay advisory until this flag is explicitly reviewed.
+ * - `image_url`: optional art for card printing.
+ */
+export type Spell = Omit<SpellRow, SpellNarrowed | SpellLoose> &
+  Partial<Pick<SpellRow, Exclude<SpellLoose, SpellNarrowed>>> &
+  Partial<Pick<LibrarySpellRow, "effect_schema_version" | "mechanics_reviewed">> & {
+    school: SpellSchool;
+    /** e.g. [{dice:"8d6",type:"fire"}] */
+    damage_rolls: import("../systems/dnd5e/dice/damageExpression.ts").DamageRoll[] | null;
+    /** Machine-readable damage scaling: dice added per slot level above base. */
+    higher_level_damage: HigherLevelDamage | null;
+    /** Edition-independent identity for matching equivalent content across rulesets. */
+    conceptual_key?: string | null;
+    ruleset?: "2014" | "2024" | null;
+    source_document_key?: string | null;
+    source_record_key?: string | null;
+    provenance?: Record<string, Json | undefined>;
+    casting_options?: Array<Record<string, unknown>> | null;
+    effects?: StructuredSpellEffect[] | null;
+    /** What the spell does to a creature besides damage (#1021 step C); null or absent: nobody has read it for this. */
+    condition_effect?: SpellConditionEffect | null;
+    image_focal_point?: { x: number; y: number } | null;
+    ai_provenance?: AiProvenance | null;
+  };
 
 /** A condition reading as stored: the entry without the sentence that proved it. */
 export type SpellConditionEffect = Omit<CuratedSpellCondition, "evidence">;
 
 export type SpellInsert = Omit<Spell, "id" | "user_id" | "created_at" | "updated_at" | "campaign_id"> & { campaign_id?: string | null };
-export type SpellUpdate = Partial<SpellInsert>;
+/** A DM's own spell: the structured-mechanics columns belong to `library_spells`; `spells` has none of them. */
+export type CustomSpellInsert = Omit<SpellInsert, "effect_schema_version" | "mechanics_reviewed" | "casting_options" | "effects">;
+export type SpellUpdate = Partial<CustomSpellInsert>;
 
 // ── Max prepared spells ───────────────────────────────────────────────────────
 /**
@@ -426,31 +443,20 @@ export function cantripDiceMultiplier(totalLevel: number): 1 | 2 | 3 | 4 {
 export type InnateSourceType = 'class' | 'racial' | 'feat' | 'item' | 'other';
 export type InnateResetsOn = 'long_rest' | 'short_rest';
 
-export interface CharacterSpell {
-  id: string;
-  party_member_id: string;
-  spell_id: string;
-  is_known: boolean;
-  is_prepared: boolean;
-  /**
-   * Granted by a subclass/oath/domain (always prepared). These do NOT count
-   * against the prepared-spell limit and cannot be unprepared or removed.
-   */
-  always_prepared: boolean;
+/**
+ * What the columns mean beyond their type:
+ * - `always_prepared`: Granted by a subclass/oath/domain (always prepared). These do NOT count against the
+ *   prepared-spell limit and cannot be unprepared or removed.
+ */
+export type CharacterSpell = Omit<Tables<"character_spells">, "source_type" | "resets_on" | "casting_ability"> & {
   source_type: InnateSourceType;
-  uses_per_day: number | null;
-  uses_remaining: number | null;
   resets_on: InnateResetsOn | null;
-  source_label: string | null;
-  source_class_id?: string | null;
   casting_ability?: "int" | "wis" | "cha" | null;
-  created_at: string;
-  updated_at: string;
-}
+};
 
-export interface CharacterSpellEntry extends CharacterSpell {
+export type CharacterSpellEntry = CharacterSpell & {
   spell: Spell;
-}
+};
 
 // Convenience helpers
 /** "Cantrip", "1st", "3rd", "9th": a slot already labelled "Level", and a card's badge. */

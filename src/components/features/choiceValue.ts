@@ -54,12 +54,6 @@ export function featIncrease(feat: ClassFeature | undefined): FeatAbilityIncreas
   return feat === undefined ? null : parseFeatAbilityIncrease(feat.ability_increase);
 }
 
-/** The feat an entry's picks name, whichever way the entry takes a feat. */
-export function pickedFeatId(due: DueChoice, value: ChoiceValue): string | null {
-  const takesFeat = due.choice.pick.kind === "feat" || (value.asi !== null && value.asi.mode === "feat");
-  return takesFeat && value.picks.length > 0 ? value.picks[0] : null;
-}
-
 /**
  * True once the entry holds everything it owes. A replacement is optional but,
  * once started, must name both ends.

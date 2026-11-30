@@ -89,7 +89,8 @@ export function useGenerateFaction() {
       alignment: result.alignment || null,
       description: toTiptapJson(result.description),
       emblem_url: result.image_url,
-      player_visible_to: [],
+      audience: "nobody",
+      audience_members: [],
       tags: result.tags,
       ai_provenance: result.ai_provenance ?? null,
     });
@@ -110,7 +111,11 @@ export function useGenerateFaction() {
     if (leader.status === "rejected") linkErrors.push(`The leader could not be added: ${reason(leader.reason)}`);
     if (headquarters.status === "rejected") linkErrors.push(`The headquarters could not be set: ${reason(headquarters.reason)}`);
     const otherLinks = links.filter((link) => !repeatsOwnField(link, leaderNpcId, headquartersLocationId));
-    linkErrors.push(...await applyGeneratorLinks({ kind: "faction", id: faction.id }, otherLinks, faction.campaign_id));
+    if (faction.campaign_id !== null) {
+      linkErrors.push(...await applyGeneratorLinks({ kind: "faction", id: faction.id }, otherLinks, faction.campaign_id));
+    } else if (otherLinks.length > 0) {
+      linkErrors.push("The links could not be saved: the new faction belongs to no campaign");
+    }
 
     const asked = generationOptions.generateImage !== false;
     return {

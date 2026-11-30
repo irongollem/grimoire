@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
+import { fromDynamicTable } from "@/lib/supabaseDynamic";
 import { useInvalidateQuota } from "@/composables/billing/useQuota";
 import { queueEmbeddings, type EmbedManyEntity } from "@/lib/queueEmbeddings";
 import { chunkArray } from "@/lib/utils";
@@ -149,7 +150,7 @@ async function fetchRows(
   const rows: Record<string, unknown>[] = [];
   for (const chunk of chunkArray(ids, CHUNK_SIZE)) {
     if (!chunk.length) continue;
-    const { data, error } = await supabase.from(table).select(columns).in(idColumn, chunk);
+    const { data, error } = await fromDynamicTable(table).select(columns).in(idColumn, chunk);
     if (error) throw error;
     // `table` and `columns` are both runtime strings (one of the ten
     // bulk-scope tables, one of the tables they reference, or a join table),
@@ -383,7 +384,7 @@ async function copyToCampaign(input: CopyToCampaignInput): Promise<CopyToCampaig
     // A quota_exceeded error from the enforce_quota trigger (monsters,
     // puzzle_rooms, npcs, factions) rejects here uncaught — the caller turns
     // it into the paywall, this mutation does not own that decision.
-    const { data, error } = await supabase.from(table).insert(chunk).select("id");
+    const { data, error } = await fromDynamicTable(table).insert(chunk).select("id");
     if (error) throw error;
     const chunkIds = (data ?? []).map((r) => r.id as string);
     insertedIds.push(...chunkIds);
@@ -416,7 +417,7 @@ async function copyToCampaign(input: CopyToCampaignInput): Promise<CopyToCampaig
     if (!rows.length) continue;
     for (const chunk of chunkArray(rows, CHUNK_SIZE)) {
       if (!chunk.length) continue;
-      const { data, error } = await supabase.from(joinTable).insert(chunk).select("id");
+      const { data, error } = await fromDynamicTable(joinTable).insert(chunk).select("id");
       if (error) throw error;
       linked += (data ?? []).length;
     }

@@ -135,12 +135,15 @@ the scripted walk above, **Just tell you** starts the interview (`useAskIntervie
   asking with choices are relaxed for it. The section carries the canon digest (`loadCanonDigest`, shared with
   `suggest-canon`). The system text is untouched, so the prompt cache holds. Interview turns are ordinary answers: five
   free a day, then credits.
-- **Turn this into my canon** (the interview line under the header, or the model's `import_story` proposal, a
-  `screen` generator) composes the told story (`composeStory`: the DM's words verbatim, each after the question it
-  answered) and opens the document import's paste step filled with it, own writing ticked (`offerToldStory`, the
-  `document_import` prefill). The DM ticks the rights, sees the price and presses Start; the import's own review files it
-  into canon parts, people, places, factions and quests. One converter, two ways to feed it. The screen adapter reads the
-  story from `useAskUiStore().interviewStory`, because a proposal carries only the model's concept.
+- **Turn this into my canon** (the interview line under the header) sends that as one more interview turn, and the
+  model answers with its `import_story` proposal (a `screen` generator), which it may also offer by itself. The
+  proposal's concept is the whole story, written up from the DM's notes: finished prose, every fact kept, none added
+  (the maintainer, 30 Nov 2026: "I can just drop some details and let the ai make it a nice story to read back later").
+  It may be 16,000 characters (`STORY_CONCEPT_MAX`) and an interview turn may write 4,000 tokens, so it is not cut. The
+  card shows it and opens the document import's paste step filled with it, own writing ticked so the import keeps its
+  wording (`offerToldStory`, the `document_import` prefill). The DM ticks the rights, sees the price and presses Start;
+  the import's own review files it into canon parts, people, places, factions and quests. A turn that ends in a
+  proposal is routing, so it uses no free question.
 - A screen card's button says its generator's action ("Turn this into my canon", "Design quest"), not "Open" and a noun.
 
 ## Not built yet

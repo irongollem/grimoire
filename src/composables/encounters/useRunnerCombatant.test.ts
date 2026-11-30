@@ -3,18 +3,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { effectScope, nextTick, ref } from "vue";
 import type { RunCombatant } from "@/types/encounter.types";
 
-const store = vi.hoisted(() => ({ adjustHp: vi.fn(), setHp: vi.fn(), setMaxHp: vi.fn(), factions: [] }));
+const discover = vi.hoisted(() => vi.fn());
+const store = vi.hoisted(() => ({
+  adjustHp: vi.fn(),
+  setHp: vi.fn(),
+  setMaxHp: vi.fn(),
+  factions: [],
+  cycleRevealState: vi.fn(),
+  sortedCombatants: [] as unknown[],
+  availableMonsters: [] as unknown[],
+}));
 
 vi.mock("@/stores/encounterRun", () => ({ useEncounterRunStore: () => store }));
 vi.mock("@/composables/party/useParty", async () => {
   const { ref: r } = await import("vue");
   return { useParty: () => ({ data: r([]) }) };
 });
-vi.mock("@/composables/party/useActiveParty", async () => {
-  const { ref: r } = await import("vue");
-  return { useActiveParty: () => ({ data: r([]) }) };
-});
-vi.mock("@/composables/encounters/useDiscoveredMonsters", () => ({ useAutoDiscoverMonsters: () => ({ mutateAsync: vi.fn() }) }));
+vi.mock("@/composables/encounters/useDiscoveredMonsters", () => ({ useAutoDiscoverMonsters: () => ({ mutateAsync: discover }) }));
 vi.mock("@/composables/party/useConcentration", () => ({
   useConcentration: () => ({ rollConcentrationSave: vi.fn(), endConcentration: vi.fn() }),
 }));
@@ -81,5 +86,19 @@ describe("useRunnerCombatant: the HP field", () => {
     const { api } = setup(monster("goblin"));
     api.handleSetHp("0");
     expect(store.setHp).toHaveBeenCalledWith("goblin", 0);
+  });
+});
+
+describe("useRunnerCombatant: revealing a monster", () => {
+  // Bug caught: discovery was skipped while the party had no active members, though the 'party' audience also
+  // covers a character who joins later.
+  it("discovers a revealed monster for the whole party even when no member is active yet", async () => {
+    const revealed = { ...monster("goblin"), monster_id: "m1", reveal_state: "revealed" };
+    store.sortedCombatants = [revealed];
+    store.availableMonsters = [{ id: "m1" }];
+    discover.mockClear();
+    const { api } = setup(revealed as unknown as RunCombatant);
+    await api.handleCycleReveal();
+    expect(discover).toHaveBeenCalledWith({ monsters: [{ id: "m1" }], audience: { audience: "party", audience_members: [] } });
   });
 });

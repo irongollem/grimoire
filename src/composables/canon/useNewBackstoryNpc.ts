@@ -73,7 +73,8 @@ export function useNewBackstoryNpc() {
         stat_block: null,
         scriptorium_doc_id: null,
         // Hidden until the DM shares them: no player is on the list, and no field is shown.
-        player_visible_to: [],
+        audience: "nobody",
+        audience_members: [],
         player_visible_fields: [],
       });
       const npc = { ...createdNpc, campaignId };

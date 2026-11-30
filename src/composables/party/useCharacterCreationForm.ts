@@ -822,9 +822,9 @@ export function useCharacterCreationForm() {
     const id = savedMember.value?.id;
     if (!id) return;
     try {
-      const { data, error } = await supabase.from("party_members").select("*, level, proficiency_bonus").eq("id", id).single();
+      const { data, error } = await supabase.from("party_members").select("*, level, proficiency_bonus").eq("id", id).single().overrideTypes<PartyMember, { merge: false }>();
       if (error) throw error;
-      savedMember.value = data as PartyMember;
+      savedMember.value = data;
     } catch (e) {
       reportHandledError(e, "createCharacter.readBack", { characterId: id });
       const toast = useToast();

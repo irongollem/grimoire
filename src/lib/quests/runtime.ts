@@ -1,3 +1,4 @@
+import type { Json } from "@/types/database.generated";
 import type { QuestRuntimeCommand } from "@/types/quest.types";
 
 /**
@@ -21,7 +22,7 @@ export interface QuestRuntimeCommandInput {
   edgeId?: string;
   reason?: string;
   pushReturn?: boolean;
-  provenance?: Record<string, unknown>;
+  provenance?: Record<string, Json>;
   /** Parallel routes to also take in the same transaction as this command —
    *  each spawns its own thread rather than moving this one. */
   spawnEdgeIds?: string[];

@@ -16,14 +16,17 @@ export function useChroniclerImages() {
     queryKey: computed(() => queryKey(activeCampaignId.value)),
     enabled: computed(() => !!activeCampaignId.value),
     queryFn: async (): Promise<ChroniclerImage[]> => {
+      const campaignId = activeCampaignId.value;
+      if (campaignId === null) throw new Error("useChroniclerImages fetched without a campaign");
       const { data, error } = await supabase
         .from("chronicler_images")
         .select("*")
-        .eq("campaign_id", activeCampaignId.value!)
+        .eq("campaign_id", campaignId)
         .eq("status", "ready")
         .order("created_at", { ascending: false });
       if (error) throw error;
-      return data ?? [];
+      // A view marks every column nullable; `ChroniclerImage` puts back the ones the table declares not null.
+      return (data ?? []) as ChroniclerImage[];
     },
   });
 }

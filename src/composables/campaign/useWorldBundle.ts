@@ -5,6 +5,7 @@ import type { Ref } from "vue";
 import { computed } from "vue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
+import { fromDynamicTable } from "@/lib/supabaseDynamic";
 import { queueEmbeddingsInBackground } from "@/lib/queueEmbeddings";
 import type { Campaign } from "@/types/campaign.types";
 import { defaultCurrencyFor, isGameSystemKey, type GameSystemKey } from "@/systems/registry";
@@ -16,6 +17,7 @@ import { legacyTiesToLinks, linkEnd, remapLinkEnds } from "@/lib/campaign/worldL
 import { membersLosingTheirClass, withoutDroppedLevel } from "@/lib/campaign/legacyClassMirror";
 import { upgradeEncounterCoins, upgradePartyMemberCoins } from "@/lib/campaign/legacyCoins";
 import { upgradeLegacyGameSystem } from "@/lib/campaign/legacyGameSystem";
+import { clearedAudience, clearedDocumentAudience } from "@/lib/campaign/audienceUpgrade";
 import type { LinkKind } from "@edge-shared/worldLinkCatalogue.ts";
 import {
   sortByHierarchy,
@@ -135,7 +137,7 @@ export interface BundlePreview {
 
 async function qByIds(table: string, field: string, ids: string[]): Promise<Row[]> {
   if (ids.length === 0) return [];
-  const { data, error } = await (supabase.from(table as never) as ReturnType<typeof supabase.from>)
+  const { data, error } = await fromDynamicTable(table)
     .select("*")
     .in(field, ids);
   if (error) throw error;
@@ -164,12 +166,10 @@ export function useEntityPickerItems(
 
       if (def.scope === "campaign") {
         if (!campaignIdRef.value) return [];
-        const { data, error } = await (
-          supabase.from(def.key as never) as ReturnType<typeof supabase.from>
-        )
+        const { data, error } = await fromDynamicTable(def.key)
           .select(`id, ${nameField}`)
           .eq("campaign_id", campaignIdRef.value)
-          .order(nameField as never);
+          .order(nameField);
         if (error) throw error;
         return (data ?? []).map((row) => ({
           id: (row as Row).id as string,
@@ -177,11 +177,9 @@ export function useEntityPickerItems(
         }));
       } else {
         // Library scope — RLS handles user filter
-        const { data, error } = await (
-          supabase.from(def.key as never) as ReturnType<typeof supabase.from>
-        )
+        const { data, error } = await fromDynamicTable(def.key)
           .select(`id, ${nameField}`)
-          .order(nameField as never);
+          .order(nameField);
         if (error) throw error;
         return (data ?? []).map((row) => ({
           id: (row as Row).id as string,
@@ -204,7 +202,12 @@ const LIBRARY_STRIP = ["user_id", "campaign_id", "created_at", "updated_at"];
 function stripCampaignRow(row: Row): Row {
   const copy = { ...row };
   for (const f of CAMPAIGN_STRIP) delete copy[f];
-  if (Array.isArray(copy.player_visible_to)) copy.player_visible_to = [];
+  // A row that holds an audience (#1292) leaves as `nobody`: the exporter's party does not exist in the importer's
+  // account.
+  if ("audience" in copy) {
+    copy.audience = "nobody";
+    copy.audience_members = [];
+  }
   return copy;
 }
 
@@ -235,7 +238,7 @@ export function bundledLinks(found: Row[], bundled: (kind: LinkKind, id: string)
  * A bundle's links as rows for the importer's campaign: both ends remapped onto the rows this import created,
  * and a link whose end was not imported (its type left out of `imported`, or not in the file) dropped, since a
  * link cannot point outside its campaign. A bundle from before the World Web has its old tie tables turned into
- * links first. The audience is empty: the exporter's party does not exist here.
+ * links first. The audience is `nobody`: the exporter's party does not exist here.
  */
 export function bundleLinkRows(bundle: GrimoireBundle, idMap: IdMap, imported: ReadonlySet<LinkKind>, campaignId: string, userId: string): Row[] {
   // `family` / `sibling` bonds are kin (written as kin links elsewhere), not world links.
@@ -261,7 +264,8 @@ export function bundleLinkRows(bundle: GrimoireBundle, idMap: IdMap, imported: R
       type: link.type,
       note: link.note,
       told: link.told,
-      player_visible_to: [],
+      audience: "nobody",
+      audience_members: [],
       ai_provenance: link.ai_provenance,
     });
   }
@@ -272,15 +276,6 @@ function stripLibraryRow(row: Row): Row {
   const copy = { ...row };
   for (const f of LIBRARY_STRIP) delete copy[f];
   return copy;
-}
-
-/**
- * A document's `player_visible_to` names the exporter's party members, who do
- * not exist in the importer's account. Bundle rows also lose `campaign_id`, and
- * the database refuses a campaign-less document with an audience.
- */
-function clearDocumentAudience(row: Row): Row {
-  return { ...row, player_visible_to: [] };
 }
 
 /** Party members additionally drop owner_user_id — imported characters land
@@ -458,7 +453,8 @@ export async function buildBundle(opts: BuildBundleOptions): Promise<GrimoireBun
     selection.has("scriptorium_documents") && (async () => {
       const ids = selection.get("scriptorium_documents")!;
       const docs = await fetchByIds("scriptorium_documents", ids);
-      bundle.scriptorium_documents = docs.map(stripLibraryRow).map(clearDocumentAudience);
+      // Bundle rows lose `campaign_id`, and the exporter's party does not exist here: the audience leaves as nobody.
+      bundle.scriptorium_documents = docs.map(stripLibraryRow).map(clearedDocumentAudience);
       entityCounts.scriptorium_documents = docs.length;
       bundle.scriptorium_chapters = (await qByIds("scriptorium_chapters", "document_id", ids))
         .map((chapter) => {
@@ -724,9 +720,9 @@ export function remapPartyMemberForImport(pm: Row, ctx: ImportRemapCtx, classRow
   };
 }
 
-/** Pantheons and deities are campaign rows: fresh id, the importer's campaign, an empty audience. */
+/** Pantheons and deities are campaign rows: fresh id, the importer's campaign, an audience of `nobody`. */
 export function remapPantheonForImport(row: Row, ctx: ImportRemapCtx): Row {
-  return { ...row, id: freshId(row.id, ctx.idMap), campaign_id: ctx.campaignId, user_id: ctx.userId, player_visible_to: [] };
+  return { ...clearedAudience(row), id: freshId(row.id, ctx.idMap), campaign_id: ctx.campaignId, user_id: ctx.userId };
 }
 
 export function remapDeityForImport(row: Row, ctx: ImportRemapCtx): Row {
@@ -797,10 +793,10 @@ export function remapScriptoriumBooksForImport(
   });
   return {
     documents: documents.map((doc) => ({
-      ...doc,
+      // Cleared again here for bundles exported before the export did it; an older file's text `audience` becomes
+      // `drawn_for` (clearedDocumentAudience).
+      ...clearedDocumentAudience(doc),
       user_id: userId,
-      // Cleared again here for bundles exported before the export did it.
-      player_visible_to: [],
     })),
     chapters,
   };
@@ -810,8 +806,8 @@ async function batchInsert(table: string, rows: Row[]): Promise<void> {
   if (rows.length === 0) return;
   const BATCH = 100;
   for (let i = 0; i < rows.length; i += BATCH) {
-    const { error } = await (supabase.from(table as never) as ReturnType<typeof supabase.from>)
-      .insert(rows.slice(i, i + BATCH) as never);
+    const { error } = await fromDynamicTable(table)
+      .insert(rows.slice(i, i + BATCH));
     if (error) throw new Error(`Insert into ${table} failed: ${error.message}`);
   }
 }
@@ -865,13 +861,12 @@ export async function executeImport(opts: ImportBundleOptions): Promise<ImportRe
   if (includeTypes.has("locations") && bundle.locations?.length) {
     const sorted = sortByHierarchy(bundle.locations, "parent_id");
     await batchInsert("locations", sorted.map((loc) => ({
-      ...loc,
+      ...clearedAudience(loc),
       id: idMap.get(loc.id as string) ?? crypto.randomUUID(),
       campaign_id: campaignId,
       user_id: userId,
       parent_id: rCamp(loc.parent_id, idMap),
       npc_owner_id: rCamp(loc.npc_owner_id, idMap),
-      player_visible_to: [],
       map_pins: [],
     })));
     if (bundle.store_items?.length) {
@@ -892,14 +887,12 @@ export async function executeImport(opts: ImportBundleOptions): Promise<ImportRe
   // Match-by-name: if the importer already has a species with the same name,
   // reuse that id (avoids duplicate species on repeat imports of the same bundle).
   if (bundle.species?.length && (includeTypes.has("species") || includeTypes.has("party_members"))) {
-    const { data: existingSpeciesData } = await (
-      supabase.from("species") as ReturnType<typeof supabase.from>
-    )
+    const { data: existingSpeciesData, error: speciesError } = await supabase
+      .from("species")
       .select("id, name")
       .eq("user_id", userId);
-    const existingByName = new Map(
-      ((existingSpeciesData ?? []) as Row[]).map((s) => [s.name as string, s.id as string]),
-    );
+    if (speciesError) throw new Error(`Reading existing species failed: ${speciesError.message}`);
+    const existingByName = new Map((existingSpeciesData ?? []).map((s) => [s.name, s.id]));
     const speciesToInsert: Row[] = [];
     for (const sp of bundle.species) {
       const existingId = existingByName.get(sp.name as string);
@@ -977,12 +970,11 @@ export async function executeImport(opts: ImportBundleOptions): Promise<ImportRe
 
   if (includeTypes.has("npcs") && bundle.npcs?.length) {
     await batchInsert("npcs", bundle.npcs.map((npc) => ({
-      ...npc,
+      ...clearedAudience(npc),
       id: idMap.get(npc.id as string) ?? crypto.randomUUID(),
       campaign_id: campaignId,
       user_id: userId,
       location_id: rCamp(npc.location_id, idMap),
-      player_visible_to: [],
       linked_monster_id: rLib(npc.linked_monster_id, idMap),
     })));
     // A bundle from before family trees keeps kin as `family` / `sibling` bonds, which are kin now.
@@ -1002,15 +994,14 @@ export async function executeImport(opts: ImportBundleOptions): Promise<ImportRe
 
   if (includeTypes.has("factions") && bundle.factions?.length) {
     await batchInsert("factions", bundle.factions.map((f) => ({
-      ...f,
+      ...clearedAudience(f),
       id: idMap.get(f.id as string) ?? crypto.randomUUID(),
       campaign_id: campaignId,
       user_id: userId,
-      player_visible_to: [],
     })));
     if (bundle.faction_npcs?.length) {
       await batchInsert("faction_npcs", bundle.faction_npcs.map((fn) => ({
-        ...fn, id: idMap.get(fn.id as string) ?? crypto.randomUUID(), user_id: userId,
+        ...clearedAudience(fn), id: idMap.get(fn.id as string) ?? crypto.randomUUID(), user_id: userId,
         faction_id: rCamp(fn.faction_id, idMap), npc_id: rCamp(fn.npc_id, idMap),
       })));
     }
@@ -1059,12 +1050,11 @@ export async function executeImport(opts: ImportBundleOptions): Promise<ImportRe
 
   if (includeTypes.has("notes") && bundle.notes?.length) {
     await batchInsert("notes", bundle.notes.map((n) => ({
-      ...n,
+      ...clearedAudience(n),
       id: idMap.get(n.id as string) ?? crypto.randomUUID(),
       campaign_id: campaignId,
       user_id: userId,
       linked_calendar_event_id: rCamp(n.linked_calendar_event_id, idMap),
-      player_visible_to: [],
     })));
   }
 

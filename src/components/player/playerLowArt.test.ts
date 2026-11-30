@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
 import { defineComponent } from "vue";
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
+import { createPinia } from "pinia";
 import { useLowArt } from "@/composables/useLowArt";
 import PlayerNpcCard from "./PlayerNpcCard.vue";
 import CharacterPoolCard from "./CharacterPoolCard.vue";
@@ -86,7 +87,7 @@ describe("player NPC surfaces in low art", () => {
     setLowArt(true);
     const wrapper = mount(PlayerNpcCard, {
       props: { npc },
-      global: { plugins: [queryPlugin()], stubs: { NpcRatingStars: true } },
+      global: { plugins: [queryPlugin(), createPinia()], stubs: { NpcRatingStars: true } },
     });
     const overlay = wrapper.findComponent({ name: "MiniPortraitOverlay" });
     expect(overlay.exists()).toBe(true);

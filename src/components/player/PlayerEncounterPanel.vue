@@ -443,8 +443,8 @@ const selectedMember = computed(() => {
 });
 
 // NPC lightbox — the player-visible projection, NOT the raw `npcs` table. The
-// raw query is DM-only: RLS gates it on the NPC listing this player in
-// `player_visible_to`, so an enemy the DM only revealed inside the encounter
+// raw query is DM-only: RLS gates it on the NPC's audience including this
+// player, so an enemy the DM only revealed inside the encounter
 // came back empty and the tap did nothing at all (#tap-to-enlarge).
 const { data: sharedNpcs } = useSharedNpcs();
 

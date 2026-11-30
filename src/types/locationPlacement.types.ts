@@ -13,56 +13,41 @@
 // no `kind` column in the database; `placementKind` below derives it for
 // display so the two shapes can never drift apart.
 
-import type { CellKey } from "@/types/dungeonMap.types";
+import type { CellKey } from "./dungeonMap.types.ts";
+import type { Tables, TablesInsert } from "./database.generated.ts";
 
-export interface LocationPlacement {
-  id: string;
-  user_id: string;
-  location_id: string;
-  trap_id: string | null;
-  dungeon_feature_id: string | null;
-  roll_table_id: string | null;
-  loot_table_id: string | null;
-  /** Library trap / feature (#1060): referenced, not copied. Join the exclusive arc. */
-  library_trap_id: string | null;
-  library_dungeon_feature_id: string | null;
-  /** A notice board hanging at this place (#1064). A board belongs to one campaign and the policy only allows a place in that campaign. */
-  notice_board_id: string | null;
-  /** DM note on what this entry is doing in this room, e.g. "triggers the
-   *  portcullis at the far end" — the catalogue entry says what it is, this
-   *  says what it's for here. */
-  note: string | null;
-  sort_order: number | null;
-  /** Which cell of the site's plan this was drawn on (`"x,y"`, the map's own
-   *  cell space). Null = added from the room sheet; draws on the room. The
-   *  cell wins on position, the room wins on membership (#868). */
+/**
+ * A placement, as `location_placements` holds it. Column notes:
+ *
+ * - `library_trap_id` / `library_dungeon_feature_id`: library trap or feature
+ *   (#1060), referenced and not copied. They join the exclusive arc.
+ * - `notice_board_id`: a notice board hanging at this place (#1064). A board
+ *   belongs to one campaign and the policy only allows a place in that
+ *   campaign.
+ * - `note`: DM note on what this entry is doing in this room, e.g. "triggers
+ *   the portcullis at the far end".
+ * - `source_cell_key`: which cell of the site's plan this was drawn on (`"x,y"`,
+ *   the map's own cell space). Null means added from the room sheet; it draws
+ *   on the room. The cell wins on position, the room wins on membership (#868).
+ *
+ * What the columns mean beyond their type:
+ * - `library_trap_id`: Library trap / feature (#1060): referenced, not copied. Join the exclusive arc.
+ */
+export type LocationPlacement = Omit<Tables<"location_placements">, "source_cell_key"> & {
   source_cell_key: CellKey | null;
-  created_at: string;
-  updated_at: string;
-}
+};
 
-export interface LocationPlacementInsert {
-  location_id: string;
-  trap_id?: string | null;
-  dungeon_feature_id?: string | null;
-  roll_table_id?: string | null;
-  loot_table_id?: string | null;
-  library_trap_id?: string | null;
-  library_dungeon_feature_id?: string | null;
-  notice_board_id?: string | null;
-  note?: string | null;
-  sort_order?: number | null;
+export type LocationPlacementInsert = Omit<
+  TablesInsert<"location_placements">,
+  "id" | "user_id" | "created_at" | "updated_at" | "source_cell_key"
+> & {
   source_cell_key?: CellKey | null;
-}
+};
 
-export interface LocationPlacementUpdate {
-  note?: string | null;
-  sort_order?: number | null;
-  source_cell_key?: CellKey | null;
-  /** A re-anchor (#868 Publish to Atlas) moves a placement to the room that
-   *  now holds its cell — the only path that ever changes this after insert. */
-  location_id?: string;
-}
+/** A re-anchor (#868 Publish to Atlas) moves a placement to the room that now holds its cell: the only path that ever changes `location_id` after insert. */
+export type LocationPlacementUpdate = Partial<
+  Pick<LocationPlacementInsert, "note" | "sort_order" | "source_cell_key" | "location_id">
+>;
 
 export const LOCATION_PLACEMENT_KINDS = [
   "trap",

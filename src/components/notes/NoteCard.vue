@@ -41,12 +41,13 @@
           {{ sessionShortLabel(session) }}
         </span>
         <div class="relative z-10 shrink-0 -my-1 ml-auto" @click.prevent.stop>
-          <AudienceRevealControl
+          <AudienceValueRevealControl
             :name="note.title"
-            :visible-to="note.player_visible_to"
+            :audience="note.audience"
+            :audience-members="note.audience_members"
             :book-entry="{ type: 'note', id: note.id }"
             form="inline"
-            @change="reveal"
+            @change="(next) => updateNote({ id: note.id, update: next })"
           />
         </div>
       </div>
@@ -71,7 +72,7 @@
 <script setup lang="ts">
 import TagChips from "@/components/common/TagChips.vue";
 import { computed } from "vue";
-import AudienceRevealControl from "@/components/common/reveal/AudienceRevealControl.vue";
+import AudienceValueRevealControl from "@/components/common/reveal/AudienceValueRevealControl.vue";
 import { useUpdateNote } from "@/composables/notes/useNotes";
 import { IconDrag, IconLock, IconPin } from "@/lib/icons";
 import { timeAgo, extractTiptapText } from "@/lib/utils";
@@ -88,10 +89,6 @@ const { note, locked = false, showHandle = false } = defineProps<{
 const session = useNoteSession(() => note.session_id);
 
 const { mutate: updateNote } = useUpdateNote();
-
-function reveal(playerVisibleTo: string[]) {
-  updateNote({ id: note.id, update: { player_visible_to: playerVisibleTo } });
-}
 
 const preview = computed(() => extractTiptapText(note.content));
 </script>

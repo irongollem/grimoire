@@ -126,7 +126,8 @@ describe("libraryPuzzleToInsert", () => {
     expect(insert.image_focal_point).toEqual({ x: 0.5, y: 0.5 });
     expect(insert.campaign_id).toBe("camp-1");
     expect(insert.shared_hints).toEqual([]);
-    expect(insert.player_visible_to).toEqual([]);
+    expect(insert.audience).toBe("nobody");
+    expect(insert.audience_members).toEqual([]);
     expect(insert.location_id).toBeNull();
     expect(insert.dungeon_feature_id).toBeNull();
     expect(insert.library_dungeon_feature_id).toBeNull();
@@ -159,11 +160,12 @@ describe("libraryRollTableToInsert", () => {
     const insert = libraryRollTableToInsert(rollTable, "camp-3");
     expect(insert.campaign_id).toBe("camp-3");
     expect(insert.dice).toBe("1d6");
-    expect(insert.entries.map((e) => [e.min, e.max, e.label, e.notes, e.encounter_id])).toEqual([
+    const entries = insert.entries ?? [];
+    expect(entries.map((e) => [e.min, e.max, e.label, e.notes, e.encounter_id])).toEqual([
       [1, 3, "Wolves", null, null],
       [4, 6, "Quiet", "Nothing.", null],
     ]);
-    const ids = insert.entries.map((e) => e.id);
+    const ids = entries.map((e) => e.id);
     expect(new Set(ids).size).toBe(2);
     for (const id of ids) expect(id).toMatch(/^[0-9a-f-]{36}$/);
     for (const key of ["id", "source", "created_at", "updated_at"]) expect(insert).not.toHaveProperty(key);

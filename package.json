@@ -28,6 +28,8 @@
     "migrations:rebase": "node scripts/migration-rebase/cli.mjs --write",
     "hooks:install": "git config core.hooksPath .githooks",
     "db:start": "node scripts/heavy-lock.mjs \"supabase start\" -- 'supabase start'",
+    "db:types": "node scripts/heavy-lock.mjs \"db types\" -- 'node scripts/schema/generate.mjs'",
+    "db:types:check": "node scripts/heavy-lock.mjs \"db types check\" -- 'node scripts/schema/generate.mjs --check'",
     "db:stop": "supabase stop",
     "db:status": "supabase status",
     "db:reset": "node scripts/heavy-lock.mjs \"db reset\" -- 'npm run db:anonymize:check && supabase db reset'",

@@ -27,27 +27,49 @@ Invite links can be configured with roles (`player`), labels, expiry dates, and 
 
 ### A character who joins later (#1259)
 
-Every reveal stores the party member ids it was shared with in `player_visible_to` (fifteen tables: notes, NPCs, places,
-factions and their memberships, deities, pantheons, recipes, puzzles, handouts, canon entries and passages, NPC memories,
-world links), and every reader checks `member = any (player_visible_to)`. A replacement character used to start with
-none of what the party knew. The array now means the whole party when the DM meant the whole party
-(`20261125222311_shared_with_party.sql`):
+Every reveal says who it was shared with, and every shareable table holds that as a value, `audience` (`nobody` |
+`party` | `members`) plus `audience_members`: the eight world tables (NPCs, places, factions and their two membership
+tables, deities, pantheons, world links) in #1292 PR 6b, notes, puzzles, recipes, handouts (`scriptorium_documents`)
+and NPC memories in PR 6c, and the last two, `canon_entries` and `canon_lore_passages`, in PR 6d. Until then the
+tables held `player_visible_to` and a `shared_with_party` latch (`20261125222311_shared_with_party.sql`) that
+`stamp_shared_with_party` derived from the list and `reconcile_party_shares` widened on every party change; both are
+gone, with the stamp triggers on them. A replacement character used to start with none of what the party knew.
 
-- **`shared_with_party`** on each of those tables is derived on every write by `private.stamp_shared_with_party`: true
-  when the row lists every character at the table. Clients never set it, and the stamp overrides a client that tries.
 - **The party at the table** is `private.active_party(campaign)`: party members without a memorial in effect, the same
   rule as `activeMembers` on the client. A fallen character stays a party member but is not someone to share with, so
-  the reveal controls (`RevealControl`, `AudienceRevealControl`, the place, puzzle, NPC and monster ones) list
-  `useActiveParty()`, and the Open Book's whole-party rule uses the same function.
-- **When the party changes** (a character made or attached, one falling or coming back), `private.reconcile_party_shares`
-  adds the newcomer to every row shared with the whole party, and marks a row that now lists everyone at the table.
-  An explicit audience stays explicit: a secret kept from one character is not widened to the next who joins. The
-  widening is the server's write, not an edit: it keeps `updated_at`, and `guard_player_passage` lets it through though
-  it runs inside the joining player's transaction (the transaction-local `grimoire.party_join` setting).
-- **A discovered monster** already had a word for this: `visible_to is null`. Its "Whole party", and a tick that reaches
-  everyone at the table, now store `null` (`useMonsterVisibility`).
+  the reveal controls (`RevealControl`, `AudienceValueRevealControl`, the place, puzzle, NPC and monster ones) list
+  `useActiveParty()`, and the Open Book's whole-party rule is `audience = 'party'`.
+- **When the party changes** (a character made or attached, one falling or coming back) nothing is written to a row:
+  `party` reads as every character the campaign has, now or later, and a fallen character's player keeps reading what
+  the party was told (decision 2). An explicit audience stays explicit: a secret kept from one character is not widened
+  to the next who joins. The one thing a join still does is log what the newcomer inherits: a truth told to all gets an
+  approximate reveal for them (`private.inherit_party_truths`, from a trigger on `party_members`), so a later edit of
+  that truth does not light it as news.
+- **Every shareable row, a discovered monster and a quest beat** hold the audience as a value, `audience` (`nobody` | `party` | `members`) plus
+  `audience_members` (#1292 PR 6a for beats and monsters, where `visible_to` null was the party; PR 6b for the world
+  tables, 6c for the five table tables and 6d for canon, where the latch and `player_visible_to` were dropped with the
+  stamp triggers on them; `scriptorium_documents`' old text `audience` ('dm' | 'players', who a drawn book is for) is
+  `drawn_for`). "Whole party", and a tick that reaches everyone at the table, store `party` (`useMonsterVisibility`,
+  `AudienceValueRevealControl`), so a character who joins later reads it with no write. The player projections (the
+  world tables, `get_player_visible_notes`, `get_player_visible_puzzles`, `get_player_recipes`) return `audience` and an
+  empty `audience_members`, and the canon reads (`get_player_canon`, `get_player_lore_passages`) return neither: a
+  player learns whether a row is theirs, never who else it is shown to.
+  `private.in_audience(audience, members, member)` is the rule (its old boolean overload went with the latch),
+  and `audienceLabel` in `src/lib/reveal.ts` words it for the DM's screens.
 
-Rows shared before the change were read from the evidence once, in the migration: a row lists at least two characters
+- **A newcomer's gaps are offered to the DM, never copied (#1292 6e).** A share kept from one character is not handed
+  to their replacement, so when a character joins the DM is asked about it instead. `get_newcomer_gaps(member)` returns,
+  on demand and storing nothing, every row of the campaign (any table with `audience_members`, listed once in
+  `private.newcomer_kinds()`; a test fails when a table gains the column and is not listed) that is `members`-shared,
+  names every OTHER active character and not this one (`private.is_newcomer_gap`, the one rule; at least one other
+  active character is required). Each row is `kind` (the table name), `id`, a `label` the DM reads (a passage is its
+  entry's title and an excerpt, a memory its NPC and an excerpt, a link "A → B" or "Name in Faction") and, for a row with
+  no page of its own, the `parent_kind` / `parent_id` it lives on. A fallen character is offered nothing. The reply to
+  "share" is `share_with_newcomer(member, [{kind, id}])`: each item still a gap is stored as `party` (the newcomer
+  completes "everyone") after logging an inherited, approximate reveal first, so a late joiner's share is not news; it
+  returns how many rows changed and ignores items that are no longer gaps. Both are DM-only definers (42501 otherwise).
+
+History: rows shared before #1259's change were read from the evidence once, in that migration: a row lists at least two characters
 at the table and every character at the table who existed when it was shared (the later of the row's creation and its
 newest listed character's). Nothing shared with one character, or kept from someone already there, was widened.
 
@@ -60,6 +82,36 @@ Shared pieces the player pages are built from, so a new page reaches for them ra
 - **`RichTextEditor toolbar="focus"`** shows a field's toolbar only while it has focus, as one sideways-scrolling row; the default stays the full toolbar for every other caller. The Lore tab uses it.
 - **`TabBar`** takes a per-tab `dot` for "something new inside" and fades the edges of a sideways-scrolling row, keeping the selected tab in view.
 - **Touch targets:** controls that mis-tap mid-fight (HP amount and buttons, condition remove, exhaustion and death-save pips, inventory slots) get a 44px target on a phone without changing how they look.
+
+## Who a player read reads as (#1292 PR 2c)
+
+A player read is a function that answers for **a character**, never for "the DM, who sees what is shared with anyone".
+The one place that decides which character is `private.reader_of(campaign, play_as)`:
+
+- **A player reads as their seat**: the character on their `campaign_members` row (a caretaker's player, through a
+  hand-over, reads as the character they mind). A DM seated at a character (a second DM, or one who manages a character no
+  player owns) reads as that seat too.
+- **Playing a character at the AI table is the one way a DM reads as someone else.** Every player read takes
+  `p_play_as_member_id` (default null): the campaign's DM names the character they play and reads exactly what that
+  character's player reads. The client passes `useTableUiStore().playingAsMemberId` and never reads a base table for
+  "playing as". Anyone else naming a character, a player's own included, is refused (42501); a character of another
+  campaign is refused (22023). The reads: NPCs, factions, kin, notes, canon, lore passages, common beliefs, world ties,
+  connections, roads, unread, quests, quest beats, puzzles, site state, places, bestiary, items, notice boards, book
+  nook, minis, the handout list, one handout and NPC memories. Four more were policy reads that a DM at the table read whole, and are projections since #1292 PR 2d:
+  `get_player_discoveries` (the Bestiary, Wild Shape), `get_player_deities` (the Codex, the character sheet's lore tab, handout
+  embeds; each deity carries its pantheon when the pantheon is shown too), `get_player_recipes` (crafting) and
+  `get_player_store_items` (a shop's wares). A player screen renders what they return and tests no audience itself.
+- **A DM with no seat who plays no one reads as nobody**, so a player read gives them nothing. The DM's own screens
+  (the Atlas, the Scriptorium, the Bestiary) read the tables under their own policies.
+- **A member with no seat reads nothing that needs a character**: canon, quests, notes, places, and the party-wide
+  discoveries too (a `party` audience means every character, and `private.in_audience` is false for a reader with none).
+  The calendar, notice boards (the boards, not the places on them) and story facts are whole-campaign facts and are unchanged.
+- **A battle map outside the reader's audience** is read by id only while a fight is running on that place or on one of
+  its rooms (`private.place_is_live`), never on `is_map_shared` alone.
+
+The structure is held by `supabase/tests/audience_matrix.test.sql` (who sees what), `audience_decisions.test.sql` (the
+refusals, each beside the call it must still allow) and `audience_single_rule.test.sql` (no function tests an audience
+column itself).
 
 ## Player Navigation
 
@@ -236,7 +288,7 @@ beat, and a beat's `raise` is what makes it show. Two rules about status:
 
 ### The map fills in
 
-`get_player_visible_site_state(p_site_location_id, p_preview_party_member_id)`
+`get_player_visible_site_state(p_site_location_id, p_play_as_member_id)`
 composes the party's own plan of a site rather than handing back a masked copy
 of the DM's map. #798 returned `setof record`, one row per explored region —
 the right cut for a list. Epic #868 (migration `20260908215645`) rewrote it to
@@ -291,7 +343,8 @@ Three things about it that are still load-bearing:
   could show one campaign's rooms to another's players. Found by exploit during
   the #798 audit, not by review.
 - **`is_map_shared` still gates admission**, even though the plan is no longer
-  a picture. A site with no map shared has nothing to compose a plan from at
+  a picture, and the site must be in the reader's audience (a live fight does not
+  open a site's plan: only `get_player_visible_locations` has that exception). A site with no map shared has nothing to compose a plan from at
   all — the flag decides whether the party gets a plan of this site, not
   whether an image is attached to it.
 
@@ -448,8 +501,8 @@ editable and removable (`StoryPassage`: heading and text autosave through `updat
 tell a refusal from a save, and never queues an embedding, which is the DM's); the DM's are marked **Told by the DM** and
 offer nothing to change. A passage the DM has not told is never here and nothing says it exists (the client also drops a
 backstory passage with no told time). **Add to my story** opens the backstory (`open_backstory`) and then inserts a passage
-with `author_id` the player and `player_visible_to` their own character plus, when **Share with the party** is on (the
-default: a backstory is party-visible on the sheet), every party member (`sharedWith`). A DM playing a character reads, and
+with `author_id` the player and an audience of their own character alone, or, when **Share with the party** is on (the
+default: a backstory is party-visible on the sheet), the party itself (`sharedWith`). A DM playing a character reads, and
 cannot write. Unread is a `canon_backstory` row in `get_my_unread` (the member's own backstory, a passage the DM told them; their own writing and another character's shared backstory never make one): the newest DM-told passage is marked New when the tab opens with a row, against the row's `read_at` (the last visit), and `usePlayerUnread` carries it as the `story` section (the tab dot, the nav dot) and a `story` item in the Hearth's "new for you". The party member
 lightbox shows another character's passages told to the viewer (`PartyMemberStory`); it shows their public About (`player_description`), never their Before play, which is private.
 
@@ -457,7 +510,7 @@ lightbox shows another character's passages told to the viewer (`PartyMemberStor
 
 Tab: `/play/journal?tab=handouts` (`PlayerJournalHandoutsTab.vue`) → `/play/handouts/:id` (`PlayerHandoutView.vue`, route `play-handout`).
 
-A handout is a `scriptorium_documents` row whose `player_visible_to` holds the player's `campaign_members.party_member_id`. Players can never write that column; the DM shares through `share_handout`. Both reads (`usePlayerHandouts`, `usePlayerHandout`) filter on `campaign_id` and `player_visible_to` in the query itself, take the error, and sit under the `player-handouts` query-key root that campaign live sync invalidates when a shared document changes (no polling). The list fetches summary columns only; the reader fetches the full row, and a withdrawn handout resolves to null and renders "Handout not available".
+A handout is a `scriptorium_documents` row whose `audience` / `audience_members` admit the player's character (`private.in_audience`; the party is stored as itself, #1292 PR 6c). Players can never write those columns; the DM shares through `share_handout`, which stores the party when every character at the table is ticked. Both reads (`usePlayerHandouts`, `usePlayerHandout`) go through the `get_player_handouts` / `get_player_handout` projections, take the error, and sit under the `player-handouts` query-key root that campaign live sync invalidates when a shared document changes (no polling). The list fetches summary columns only; the reader fetches the full row, and a withdrawn handout resolves to null and renders "Handout not available".
 
 - **Cards** show title, doc-type label, last-updated date and an `EntityNewDot`. New is membership in the `get_my_unread` set, so a DM edit does not relight the dot.
 - **Reader** is `ScriptoriumReader` with `audience="player"` (linked entities render from player projections only), `back-to="/play/journal?tab=handouts"`, constrained to a single readable column at `md` and up. Opening it marks the handout read, and a change while open re-marks it. `PlayerLayout` does not read `meta.fullscreenMobile`, so the view cancels the layout padding itself on phones.
@@ -652,11 +705,11 @@ The DM opens `/locations/:id/table` in a second window for a screen built into t
 
 3. **Live encounter participation** — Players see the initiative order and get notified when their turn starts (toast + audio cue). The encounter panel slides in automatically; players never have to navigate away from their character sheet on tablet.
 
-4. **Role-appropriate information** — Everything players see has been explicitly shared by the DM. NPCs are filtered to `player_visible_to` lists. Location descriptions, NPC details, quest visibility, monster stat reveals — all DM-gated. No accidental spoilers.
+4. **Role-appropriate information** — Everything players see has been explicitly shared by the DM. NPCs are filtered to those whose `audience` includes the reader. Location descriptions, NPC details, quest visibility, monster stat reveals — all DM-gated. No accidental spoilers.
 
 5. **Full character ownership** — Players can create and edit their own character sheets, level up step-by-step with guided feature selection, manage their entire inventory, and track all spell slots. They don't need the DM to manage their character for them.
 
-6. **Playing a character at the AI table** — a DM who sits down to play a character there enters the player side as that character (`useTableUiStore().playingAs`, #1021; the DM's former "player view" lens was removed in #1292), including shapeshifter disguise states, NPC visibility lists, and encounter panels. The played character's perspective governs all data filtering (every player read passes its id to the database). The layout banner reads "Playing <name>" and leads back to the story or to the DM's side.
+6. **Playing a character at the AI table** — a DM who sits down to play a character there enters the player side as that character (`useTableUiStore().playingAs`, #1021; the DM's former "player view" lens was removed in #1292), including shapeshifter disguise states, NPC visibility lists, and encounter panels. The played character's perspective governs all data filtering (every player read passes its id to the database). The layout banner reads "Playing `<name>`" and leads back to the story or to the DM's side.
 
 7. **Private + shared journal** — Players write their own journal entries and can selectively share entries with the party, building a collective adventure log without the DM seeing any of it.
 

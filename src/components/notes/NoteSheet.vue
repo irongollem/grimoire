@@ -7,11 +7,12 @@
         it stated the answer without letting the DM change it, so revealing a
         note meant opening the editor.
       -->
-      <AudienceRevealControl
+      <AudienceValueRevealControl
         :name="note.title"
-        :visible-to="note.player_visible_to"
+        :audience="note.audience"
+        :audience-members="note.audience_members"
         :book-entry="{ type: 'note', id: note.id }"
-        @change="reveal"
+        @change="(next) => updateNote({ id: note.id, update: next })"
       />
       <button
         type="button"
@@ -73,7 +74,7 @@ import { useRoute, useRouter } from "vue-router";
 import { useConfirm } from "@/composables/useConfirm";
 import { useDeleteNote, useUpdateNote } from "@/composables/notes/useNotes";
 import { removeRichTextImages } from "@/composables/useImageUpload";
-import AudienceRevealControl from "@/components/common/reveal/AudienceRevealControl.vue";
+import AudienceValueRevealControl from "@/components/common/reveal/AudienceValueRevealControl.vue";
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
 import type { Note } from "@/types/notes.types";
 import { useNoteSession } from "@/composables/notes/useNoteSession";
@@ -90,10 +91,6 @@ const router = useRouter();
 const { confirm } = useConfirm();
 const deleteMut = useDeleteNote();
 const { mutate: updateNote } = useUpdateNote();
-
-function reveal(playerVisibleTo: string[]) {
-  updateNote({ id: props.note.id, update: { player_visible_to: playerVisibleTo } });
-}
 
 function hasContent(content: string | null | undefined): boolean {
   if (!content) return false;

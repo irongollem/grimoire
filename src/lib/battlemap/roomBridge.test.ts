@@ -39,7 +39,7 @@ function makeLocation(overrides: Partial<Location> = {}): Location {
     map_url: null,
     map_pins: [],
     is_map_shared: false,
-    player_visible_to: [],
+    audience: "nobody", audience_members: [],
     player_summary: null,
     is_description_shared: false,
     is_npcs_shared: false,

@@ -2,9 +2,9 @@
   <!--
     A monster's reveal, in the app's one reveal control.
 
-    Monsters are the second storage model: there is no `player_visible_to`
-    column, but a discovery row whose absence means "not discovered" and whose
-    `visible_to === null` means "everyone". `useMonsterVisibility` already
+    Monsters are the second storage model: there is no `audience` column on
+    the monster, but a discovery row whose absence means "not discovered" and whose
+    `audience` (party, members or nobody) says who. `useMonsterVisibility` already
     exposes exactly the four `RevealAdapter` operations, so the control never
     learns which model it is talking to.
 

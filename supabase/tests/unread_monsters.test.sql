@@ -23,10 +23,10 @@ insert into public.campaign_members (campaign_id, user_id, role, display_name, p
 on conflict (campaign_id, user_id) do update set role = excluded.role, party_member_id = excluded.party_member_id;
 
 -- An owlbear the whole party saw, and a wraith only Tansy saw.
-insert into public.discovered_monsters (id, campaign_id, library_monster_id, visible_to) values
-  ('12950000-0000-4000-8000-000000000030', '12950000-0000-4000-8000-000000000010', 'srd_owlbear', null),
+insert into public.discovered_monsters (id, campaign_id, library_monster_id, audience, audience_members) values
+  ('12950000-0000-4000-8000-000000000030', '12950000-0000-4000-8000-000000000010', 'srd_owlbear', 'party', '{}'),
   ('12950000-0000-4000-8000-000000000031', '12950000-0000-4000-8000-000000000010', 'srd_wraith',
-   array['12950000-0000-4000-8000-000000000020']::uuid[]);
+   'members', array['12950000-0000-4000-8000-000000000020']::uuid[]);
 -- Bug caught: a discovery reaching the wrong characters, or none.
 select is((select count(*)::int from public.reveals where campaign_id = '12950000-0000-4000-8000-000000000010'), 3,
   'the owlbear reaches both characters, the wraith only Tansy');
@@ -45,7 +45,7 @@ select set_config('request.jwt.claims', '{"sub":"12950000-0000-4000-8000-0000000
 select is(pg_temp.unread(), 1, 'Bram has only the owlbear');
 
 reset role;
-update public.discovered_monsters set visible_to = array['12950000-0000-4000-8000-000000000020']::uuid[]
+update public.discovered_monsters set audience = 'members', audience_members = array['12950000-0000-4000-8000-000000000020']::uuid[]
  where id = '12950000-0000-4000-8000-000000000030';
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"12950000-0000-4000-8000-000000000003","role":"authenticated"}', true);

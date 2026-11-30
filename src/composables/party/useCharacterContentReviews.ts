@@ -286,8 +286,8 @@ export function useApproveCharacterContent() {
       const { data, error } = await supabase.rpc("approve_character_content", {
         p_review_id: input.reviewId,
         p_scope: input.scope,
-        // The RPC reads null as "approved without looking".
-        p_seen_updated_at: input.seenUpdatedAt === undefined ? null : input.seenUpdatedAt,
+        // Left out, the RPC reads it as null: "approved without looking".
+        p_seen_updated_at: input.seenUpdatedAt,
       });
       if (error) throw error;
       if (typeof data !== "number") throw new Error("The approval came back without a count.");

@@ -47,9 +47,9 @@ values (
   '{"challenge_rating": "13", "armor_class": 17, "hit_points": "180", "tactics": {"role": "lurker", "note": "Turns on the party at the altar"}}'::jsonb
 );
 
--- `visible_to` null = discovered by the whole party.
-insert into public.discovered_monsters (id, campaign_id, monster_id, visible_to, reveal_stats)
-values ('84200000-0000-4000-8000-000000000040', '84200000-0000-4000-8000-000000000010', '84200000-0000-4000-8000-000000000030', null, false);
+-- audience 'party' = discovered by the whole party.
+insert into public.discovered_monsters (id, campaign_id, monster_id, audience, audience_members, reveal_stats)
+values ('84200000-0000-4000-8000-000000000040', '84200000-0000-4000-8000-000000000010', '84200000-0000-4000-8000-000000000030', 'party', '{}', false);
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '84200000-0000-4000-8000-000000000002', true);

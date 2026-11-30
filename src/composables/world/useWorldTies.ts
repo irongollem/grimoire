@@ -48,7 +48,7 @@ export function usePlayerWorldTies() {
       if (cid === null) throw new Error("usePlayerWorldTies fetched without a campaign");
       const { data, error } = await supabase.rpc("get_player_world_ties", {
         p_campaign_id: cid,
-        p_preview_member_id: previewId,
+        p_play_as_member_id: previewId ?? undefined,
       });
       if (error) throw error;
       return data as WorldTie[];

@@ -70,9 +70,10 @@ async function fetchOutcomes(campaignId: string): Promise<DowntimeOutcome[]> {
     .from("downtime_outcomes")
     .select("*")
     .eq("campaign_id", campaignId)
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .overrideTypes<DowntimeOutcome[], { merge: false }>();
   if (error) throw error;
-  return data as DowntimeOutcome[];
+  return data;
 }
 
 /** DM-only by RLS — the prepped pile is hidden prep, never visible to players. */
@@ -176,11 +177,13 @@ export function useGrantDowntime() {
   return useMutation({
     mutationFn: async (grant: DowntimeGrantInsert): Promise<DowntimeGrant> => {
       const user = getCurrentUser();
+      const campaignId = campaign.activeCampaignId;
+      if (!campaignId) throw new Error("A downtime grant needs an active campaign.");
       const { data, error } = await supabase
         .from("downtime_grants")
         .insert({
           ...grant,
-          campaign_id: campaign.activeCampaignId,
+          campaign_id: campaignId,
           granted_by: user?.id ?? null,
         })
         .select()
@@ -202,12 +205,14 @@ export function useSpendDraw() {
   const invalidate = useInvalidateDowntime();
   return useMutation({
     mutationFn: async (activityKey: string): Promise<DowntimeDraw> => {
+      const campaignId = campaign.activeCampaignId;
+      if (!campaignId) throw new Error("Spending a draw needs an active campaign.");
       const { data, error } = await supabase.rpc("spend_downtime_draw", {
-        p_campaign_id: campaign.activeCampaignId,
+        p_campaign_id: campaignId,
         p_activity_key: activityKey,
-      });
+      }).overrideTypes<DowntimeDraw, { merge: false }>();
       if (error) throw error;
-      return data as DowntimeDraw;
+      return data;
     },
     onSuccess: invalidate,
   });
@@ -309,15 +314,15 @@ export function useResolveDraw() {
       const { data, error } = await supabase.rpc("resolve_downtime_draw", {
         p_draw_id: draw.id,
         p_title: title,
-        p_vignette: vignette,
-        p_reward_type: rewardType,
-        p_reward_id: rewardId,
+        p_vignette: vignette ?? undefined,
+        p_reward_type: rewardType ?? undefined,
+        p_reward_id: rewardId ?? undefined,
         p_effects: effects,
-        p_back_id: backId,
-        p_ai_provenance: ai_provenance ?? null,
-      });
+        p_back_id: backId ?? undefined,
+        p_ai_provenance: ai_provenance ?? undefined,
+      }).overrideTypes<DowntimeOutcome, { merge: false }>();
       if (error) throw error;
-      return data as DowntimeOutcome;
+      return data;
     },
     onSuccess: () => {
       invalidate();
@@ -365,14 +370,11 @@ export function useApplyEffects() {
         .from("party_members")
         .select("current_hp, max_hp, conditions")
         .eq("id", args.partyMemberId)
-        .single();
+        .single()
+        .overrideTypes<{ current_hp: number; max_hp: number; conditions: AppliedCondition[] }, { merge: false }>();
       if (readError) throw readError;
 
-      const row = member as {
-        current_hp: number;
-        max_hp: number;
-        conditions: AppliedCondition[];
-      };
+      const row = member;
 
       // One statement carries the lot: the server adds the gain, pays the cost with
       // change (refusing an unaffordable price, "Insufficient funds", before anything
@@ -398,9 +400,11 @@ export function useCreateDeckBack() {
   const invalidate = useInvalidateDowntime();
   return useMutation({
     mutationFn: async (back: DowntimeDeckBackInsert): Promise<DowntimeDeckBack> => {
+      const campaignId = campaign.activeCampaignId;
+      if (!campaignId) throw new Error("A prepped back needs an active campaign.");
       const { data, error } = await supabase
         .from("downtime_deck_backs")
-        .insert({ ...back, campaign_id: campaign.activeCampaignId })
+        .insert({ ...back, campaign_id: campaignId })
         .select()
         .single();
       if (error) throw error;

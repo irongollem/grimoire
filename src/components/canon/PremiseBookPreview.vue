@@ -40,8 +40,8 @@
 <script setup lang="ts">
 /**
  * What of the premise the players would read, in book order: the shared pitch, the shared themes under "What this
- * campaign is about", and the shared table notes, lines and veils under "At our table". An entry is shared when any
- * party member may see it. The voice and the look are never in it: they are written for the AI.
+ * campaign is about", and the shared table notes, lines and veils under "At our table". An entry is shared when its
+ * audience is anyone at all. The voice and the look are never in it: they are written for the AI.
  */
 import { computed } from "vue";
 import { tiptapToPlainText } from "@/lib/tiptap/tiptapText";
@@ -50,7 +50,7 @@ import type { CanonEntry, PremiseKind } from "@/types/canon.types";
 const { entries } = defineProps<{ /** The campaign's premise entries. */ entries: readonly CanonEntry[] }>();
 
 function shared(kind: PremiseKind): CanonEntry[] {
-  return entries.filter((e) => e.premise_kind === kind && e.player_visible_to.length > 0);
+  return entries.filter((e) => e.premise_kind === kind && e.audience !== "nobody");
 }
 
 const pitch = computed(() => shared("pitch").map((e) => tiptapToPlainText(e.body).trim()).filter((t) => t !== "").join("\n\n"));

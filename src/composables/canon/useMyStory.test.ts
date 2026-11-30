@@ -68,15 +68,15 @@ describe("useMyStory: Add to my story", () => {
   });
 
   // Bug caught: the toggle off still told the whole party, or the toggle on left the writer's own character out.
-  it("tells the whole party when shared, and only their own character when not", async () => {
+  it("tells the party itself when shared, and only their own character when not", async () => {
     const story = run();
     story.add.mutate({ shareWithParty: true });
     await flushPromises();
     story.add.mutate({ shareWithParty: false });
     await flushPromises();
     const [shared, privateOne] = fake.rows("canon_lore_passages");
-    expect(shared?.player_visible_to).toEqual(["m1", "m2", "m3"]);
-    expect(privateOne?.player_visible_to).toEqual(["m1"]);
+    expect(shared).toMatchObject({ audience: "party", audience_members: [] });
+    expect(privateOne).toMatchObject({ audience: "members", audience_members: ["m1"] });
   });
 
   it("puts the new passage after the ones the player already reads", async () => {

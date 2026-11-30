@@ -80,12 +80,13 @@
           header button of its own, which is how an NPC ended up with four reveal
           UIs and three alter-ego toggles.
         -->
-        <AudienceRevealControl
+        <AudienceValueRevealControl
           v-if="npc?.id"
           :name="npcDetail.form.name"
-          :visible-to="npcDetail.form.player_visible_to"
+          :audience="npcDetail.form.audience ?? 'nobody'"
+          :audience-members="npcDetail.form.audience_members ?? []"
           :book-entry="{ type: 'npc', id: npc.id }"
-          @change="npcDetail.form.player_visible_to = $event"
+          @change="Object.assign(npcDetail.form, $event)"
         >
           <template
             v-if="npcDetail.form.disguise_name || npcDetail.form.disguise_portrait_url"
@@ -106,7 +107,7 @@
               @update:model-value="npcDetail.form.player_visible_fields = $event"
             />
           </template>
-        </AudienceRevealControl>
+        </AudienceValueRevealControl>
         <!-- form= attribute submits the NpcDetail form from outside it -->
         <PageHeaderAction
           type="submit"
@@ -152,7 +153,7 @@ import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
 import type NpcDetailComponent from "@/components/npcs/NpcDetail.vue";
 import NpcDetailModal from "@/components/npcs/NpcDetailModal.vue";
 import NpcDetailMobile from "@/components/npcs/NpcDetailMobile.vue";
-import AudienceRevealControl from "@/components/common/reveal/AudienceRevealControl.vue";
+import AudienceValueRevealControl from "@/components/common/reveal/AudienceValueRevealControl.vue";
 import EntitySendMenu from "@/components/common/entity/EntitySendMenu.vue";
 import NpcAlterEgoControl from "@/components/npcs/NpcAlterEgoControl.vue";
 import RevealedFieldsPanel from "@/components/common/reveal/RevealedFieldsPanel.vue";

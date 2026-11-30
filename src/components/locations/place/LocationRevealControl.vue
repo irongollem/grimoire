@@ -37,10 +37,11 @@ import RevealControl from "@/components/common/reveal/RevealControl.vue";
 import RevealOption from "@/components/common/reveal/RevealOption.vue";
 import { useActiveParty } from "@/composables/party/useActiveParty";
 import { useUpdateLocation } from "@/composables/locations/useLocations";
-import { arrayRevealAdapter } from "@/lib/reveal";
+import { audienceRevealAdapter } from "@/lib/reveal";
 import type { RevealForm } from "@/lib/reveal";
 import { hasAnyMapLayer } from "@/lib/locations/mapStack";
 import { STORE_LOCATION_TYPES } from "@/types/location.types";
+import type { AudienceValue } from "@/types/audience.types";
 import type { Location } from "@/types/location.types";
 
 const { location, form = "button" } = defineProps<{
@@ -58,7 +59,7 @@ const { data: partyData } = useActiveParty();
  * the control does not wait for a refetch to redraw. Same pattern as
  * ItemDetailPanel.
  */
-const visibleTo = ref<string[]>([...location.player_visible_to]);
+const audience = ref<AudienceValue>({ audience: location.audience, audience_members: [...location.audience_members] });
 const draft = ref<Record<ShareKey, boolean>>({
   is_description_shared: location.is_description_shared,
   is_npcs_shared: location.is_npcs_shared,
@@ -69,7 +70,7 @@ const draft = ref<Record<ShareKey, boolean>>({
 watch(
   () => location,
   (next) => {
-    visibleTo.value = [...next.player_visible_to];
+    audience.value = { audience: next.audience, audience_members: [...next.audience_members] };
     draft.value = {
       is_description_shared: next.is_description_shared,
       is_npcs_shared: next.is_npcs_shared,
@@ -79,14 +80,14 @@ watch(
   },
 );
 
-// Saving is passed to the adapter rather than done in a watcher on `visibleTo`:
+// Saving is passed to the adapter rather than done in a watcher on `audience`:
 // the save refetches, the refetch pushes a new array into the ref, and a
 // watcher would treat that changed identity as another edit — writing forever,
 // with an embedding call behind every write.
-const adapter = arrayRevealAdapter(
-  visibleTo,
+const adapter = audienceRevealAdapter(
+  audience,
   () => (partyData.value ?? []).map((m) => m.id),
-  (next) => updateLocation({ id: location.id, update: { player_visible_to: next } }),
+  (next) => updateLocation({ id: location.id, update: next }),
 );
 
 /** Stock only means something where a location can hold any. */

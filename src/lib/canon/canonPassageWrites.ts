@@ -17,8 +17,6 @@ export type NewCanonPassage = {
   sort_order?: number;
   /** Set when the passage came from an accepted AI suggestion. */
   ai_provenance?: AiProvenance | null;
-  /** Who it is told to once told (a backstory passage the DM tells to its character only). */
-  player_visible_to?: string[];
 } & (
   | { location_id?: string; npc_id?: never; quest_beat_id?: never }
   | { npc_id?: string; location_id?: never; quest_beat_id?: never }

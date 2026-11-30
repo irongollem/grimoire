@@ -135,7 +135,7 @@ export function useSaveLevelMilestone() {
     mutationFn: async (input: LevelMilestoneSave): Promise<string> => {
       const { data, error } = await supabase.rpc("save_level_milestone", {
         p_campaign_id: input.campaignId,
-        p_milestone_id: input.id,
+        p_milestone_id: input.id ?? undefined,
         p_level: input.level,
         p_needs: input.needs,
         p_note: input.note,

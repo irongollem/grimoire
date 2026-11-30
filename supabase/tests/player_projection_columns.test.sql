@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(12);
 
 -- The player projections of puzzles and notes restate the table's columns by position (RETURNS SETOF <table>). A
 -- dropped or added column shifts every later one, and a text column landing on a text column type-checks: the DM's
@@ -22,14 +22,14 @@ insert into public.campaign_members (campaign_id, user_id, role, display_name, p
 on conflict (campaign_id, user_id) do update set role = excluded.role, party_member_id = excluded.party_member_id;
 
 insert into public.puzzle_rooms (id, user_id, campaign_id, name, description, solution, success_outcome,
-                                 failure_consequence, notes, read_aloud, player_visible_to)
+                                 failure_consequence, notes, read_aloud, audience, audience_members)
 values ('13100000-0000-4000-8000-000000000030', '13100000-0000-4000-8000-000000000001', '13100000-0000-4000-8000-000000000010',
         'The singing door', 'A door hums a tune.', 'SOLUTION: sing it back', 'SUCCESS: it opens',
         'FAILURE: it bites', 'DM NOTE: the bard knows', 'You hear a melody.',
-        array['13100000-0000-4000-8000-000000000020']::uuid[]);
-insert into public.notes (id, user_id, campaign_id, title, content, player_visible_to)
+        'members', array['13100000-0000-4000-8000-000000000020']::uuid[]);
+insert into public.notes (id, user_id, campaign_id, title, content, audience, audience_members)
 values ('13100000-0000-4000-8000-000000000040', '13100000-0000-4000-8000-000000000001', '13100000-0000-4000-8000-000000000010',
-        'The ferryman''s debt', 'He owes the river three coins.', array['13100000-0000-4000-8000-000000000020']::uuid[]);
+        'The ferryman''s debt', 'He owes the river three coins.', 'members', array['13100000-0000-4000-8000-000000000020']::uuid[]);
 
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"13100000-0000-4000-8000-000000000002","role":"authenticated"}', true);
@@ -54,6 +54,11 @@ select ok((select not (row(s.*)::text ~ '(SOLUTION|SUCCESS|FAILURE|DM NOTE)') fr
 select is((select title || ' / ' || content from seen_note), 'The ferryman''s debt / He owes the river three coins.',
   'a note''s title and text arrive under their own names');
 select is((select demo_source from seen_note), null, 'a note''s quota marker is withheld');
+-- Bug caught: a projection that returns the member list tells a player who else holds the row.
+select is((select row(audience, audience_members)::text from seen_note), row('members'::public.audience, '{}'::uuid[])::text,
+  'a note comes back with its audience and an EMPTY audience_members');
+select is((select row(audience, audience_members)::text from seen_puzzle), row('members'::public.audience, '{}'::uuid[])::text,
+  'a puzzle comes back with its audience and an EMPTY audience_members');
 
 select * from finish();
 rollback;

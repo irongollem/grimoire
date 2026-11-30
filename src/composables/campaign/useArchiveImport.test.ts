@@ -29,10 +29,14 @@ function builder(table: string) {
       },
     }),
     select: () => chain,
-    single: async () =>
-      mocks.insertError && (mocks.insertErrorTables === null || mocks.insertErrorTables.includes(table))
-        ? { data: null, error: mocks.insertError }
-        : { data: { id: `${table}-${++mocks.nextId}` }, error: null },
+    // `overrideTypes` is type-level only, so it answers with the same result.
+    single: () => {
+      const result =
+        mocks.insertError && (mocks.insertErrorTables === null || mocks.insertErrorTables.includes(table))
+          ? { data: null, error: mocks.insertError }
+          : { data: { id: `${table}-${++mocks.nextId}` }, error: null };
+      return Object.assign(Promise.resolve(result), { overrideTypes: () => Promise.resolve(result) });
+    },
   };
   return chain;
 }

@@ -2,6 +2,7 @@ import { computed, toValue, type MaybeRefOrGetter, type Ref } from "vue";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
 import { useCampaignStore } from "@/stores/campaign";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { campaignScopeFilter } from "@/composables/campaign/campaignLibraryScope";
 import type {
   CraftingRecipe,
@@ -22,6 +23,7 @@ import type { StarterRecipeDef } from "@/data/starterRecipes";
 import { WORKSHOP_LIBRARY_EQUIVALENTS } from "@/data/workshopLibraryEquivalents";
 import { gameSystemEdition } from "@/systems/registry";
 import { queueEmbeddingsInBackground } from "@/lib/queueEmbeddings";
+import { nobodyAudience, wholePartyAudience } from "@/lib/reveal";
 import { deleteUnreferencedByPublicUrl } from "@/lib/storage/deleteUnreferenced";
 
 const RECIPES_KEY    = "crafting-recipes";
@@ -197,9 +199,24 @@ export function useCraftingRecipes() {
   });
 }
 
-/** Player-facing: only recipes the player can see (RLS handles the filter) */
+/** Player-facing: the recipes this character knows, as `get_player_recipes` answers for them (a DM at the AI table passes theirs). */
 export function usePlayerCraftingRecipes() {
-  return useCraftingRecipes();
+  const campaign = useCampaignStore();
+  const tableUi = useTableUiStore();
+  const campaignId = computed(() => campaign.activeCampaignId);
+  return useQuery({
+    queryKey: computed(() => [RECIPES_KEY, campaignId.value, "player", tableUi.playingAsMemberId] as const),
+    queryFn: async ({ queryKey: [, cid, , playAs] }) => {
+      if (cid === null) throw new Error("usePlayerCraftingRecipes fetched without a campaign");
+      const { data, error } = await supabase.rpc("get_player_recipes", {
+        p_campaign_id: cid,
+        p_play_as_member_id: playAs ?? undefined,
+      }).overrideTypes<CraftingRecipe[], { merge: false }>();
+      if (error) throw error;
+      return data ?? [];
+    },
+    enabled: () => !!campaignId.value,
+  });
 }
 
 /**
@@ -370,10 +387,10 @@ export function useRevealAllRecipes() {
   const queryClient = useQueryClient();
   const campaign = useCampaignStore();
   return useMutation({
-    mutationFn: async (partyMemberIds: string[]) => {
+    mutationFn: async () => {
       const { error } = await supabase
         .from("crafting_recipes")
-        .update({ player_visible_to: partyMemberIds })
+        .update(wholePartyAudience())
         .eq("campaign_id", campaign.activeCampaignId!);
       if (error) throw error;
     },
@@ -857,7 +874,7 @@ export function useImportStarterRecipes() {
           requires_proficiency: def.requires_proficiency,
           requires_tools: def.requires_tools,
           discoverable: false,
-          player_visible_to: [],
+          ...nobodyAudience(),
         })))
         .select("id, name");
       if (rErr) throw rErr;

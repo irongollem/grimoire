@@ -176,7 +176,8 @@ describe("LocationEditor autosave", () => {
     player_summary: null,
     tags: [],
     ai_provenance: { source: "ai", edited: false },
-    player_visible_to: ["p1"],
+    audience: "members",
+    audience_members: ["p1"],
     is_map_shared: true,
     map_url: "m.png",
     map_pins: [{ child_location_id: "x" }],
@@ -209,7 +210,7 @@ describe("LocationEditor autosave", () => {
     const sent = mocks.update.mock.calls[0]![0].update as Record<string, unknown>;
     expect(sent.tags).toEqual(["ruin"]);
     for (const key of [
-      "player_visible_to", "is_map_shared", "map_url", "map_pins", "is_battle_map",
+      "audience", "audience_members", "is_map_shared", "map_url", "map_pins", "is_battle_map",
       "is_description_shared", "is_npcs_shared", "is_inventory_shared",
       "source_map_id", "grid_calibration", "notes",
     ]) expect(sent, key).not.toHaveProperty(key);

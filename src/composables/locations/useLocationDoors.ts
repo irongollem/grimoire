@@ -33,9 +33,10 @@ async function fetchRoomDoors(roomId: string): Promise<LocationDoorWithRooms[]> 
     // not a way out of it, so it's excluded here rather than filtered later.
     .or(`from_location_id.eq.${roomId},and(to_location_id.eq.${roomId},is_one_way.eq.false)`)
     .order("sort_order", { ascending: true, nullsFirst: false })
-    .order("created_at", { ascending: true });
+    .order("created_at", { ascending: true })
+    .overrideTypes<LocationDoorWithRooms[], { merge: false }>();
   if (error) throw error;
-  return data as LocationDoorWithRooms[];
+  return data;
 }
 
 /** Accepts `door_kind` and `dungeon_feature_id` (#868) through `LocationDoorInsert`
@@ -48,9 +49,10 @@ async function createLocationDoor(insert: LocationDoorInsert): Promise<LocationD
     .from("location_doors")
     .insert({ ...insert, user_id: user!.id })
     .select()
-    .single();
+    .single()
+    .overrideTypes<LocationDoor, { merge: false }>();
   if (error) throw error;
-  return data as LocationDoor;
+  return data;
 }
 
 /** Many doors in ONE request (#972); see `insertLocationMapRegions` for why
@@ -72,7 +74,7 @@ export async function updateLocationDoors(
   updates: readonly { id: string; update: LocationDoorUpdate }[],
 ): Promise<void> {
   if (!updates.length) return;
-  const { error } = await supabase.rpc("update_location_doors", { p_updates: updates });
+  const { error } = await supabase.rpc("update_location_doors", { p_updates: [...updates] });
   if (error) throw error;
 }
 
@@ -82,9 +84,10 @@ async function updateLocationDoor(id: string, update: LocationDoorUpdate): Promi
     .update(update)
     .eq("id", id)
     .select()
-    .single();
+    .single()
+    .overrideTypes<LocationDoor, { merge: false }>();
   if (error) throw error;
-  return data as LocationDoor;
+  return data;
 }
 
 async function deleteLocationDoor(id: string): Promise<void> {

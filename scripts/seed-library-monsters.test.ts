@@ -39,7 +39,7 @@ describe("seedRow", () => {
     notes: null,
     image_url: null,
     cutout_url: null,
-    is_shared: true,
+    is_shared: true as const,
     open5e_import: true,
   };
 

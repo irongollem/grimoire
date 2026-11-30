@@ -287,7 +287,7 @@ import {
   validateEntryRanges,
   type RollTableDie,
   type RollTableEntry,
-  type RollTableInsert,
+  type RollTableForm,
 } from "@/types/rollTable.types";
 import { rollOnTable, type RollTableRollResult } from "@/lib/dungeon-features/rollTableRoll";
 import RollTableResult from "@/components/dungeon-features/RollTableResult.vue";
@@ -346,7 +346,7 @@ const loading    = computed(() => !isNew.value && tableQuery.isLoading.value);
 // to be chosen rather than falling out by default. No active campaign is a
 // genuine "nothing to scope to yet" case.
 const { activeCampaignId } = storeToRefs(useCampaignStore());
-const form = ref<Omit<RollTableInsert, "notes">>({
+const form = ref<RollTableForm>({
   campaign_id: activeCampaignId.value ?? null,
   name: "",
   description: null,

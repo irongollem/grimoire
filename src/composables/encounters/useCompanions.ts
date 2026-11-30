@@ -12,9 +12,10 @@ async function fetchCompanions(campaignId: string): Promise<Companion[]> {
     .from("companions")
     .select("*")
     .eq("campaign_id", campaignId)
-    .order("sort_order", { ascending: true });
+    .order("sort_order", { ascending: true })
+    .overrideTypes<Companion[], { merge: false }>();
   if (error) throw error;
-  return data as Companion[];
+  return data;
 }
 
 async function createCompanion(companion: CompanionInsert): Promise<Companion> {
@@ -23,9 +24,10 @@ async function createCompanion(companion: CompanionInsert): Promise<Companion> {
     .from("companions")
     .insert({ ...companion, user_id: user!.id })
     .select()
-    .single();
+    .single()
+    .overrideTypes<Companion, { merge: false }>();
   if (error) throw error;
-  return data as Companion;
+  return data;
 }
 
 async function updateCompanion(id: string, update: CompanionUpdate): Promise<Companion> {
@@ -34,9 +36,10 @@ async function updateCompanion(id: string, update: CompanionUpdate): Promise<Com
     .update(update)
     .eq("id", id)
     .select()
-    .single();
+    .single()
+    .overrideTypes<Companion, { merge: false }>();
   if (error) throw error;
-  return data as Companion;
+  return data;
 }
 
 async function deleteCompanion(companion: Companion): Promise<void> {

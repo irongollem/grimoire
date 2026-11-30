@@ -178,7 +178,7 @@ export interface AssetSlot {
  * through the dim ring; the glows of neighbours mix. `intensity` is the glow's alpha in the bright light,
  * `0 < i <= 1`; absent, `DEFAULT_LIGHT_INTENSITY`. Feet turn into cells at `FEET_PER_CELL`.
  */
-export interface TileLight {
+export type TileLight = {
   /** `#rrggbb`. */
   color: string;
   /** Radius of bright light in feet, 0..`MAX_LIGHT_FEET`. */
@@ -193,16 +193,16 @@ export interface TileLight {
    */
   flicker?: number;
   pulse?: number;
-}
+};
 
 /**
  * Epic #1073: how a standing thing sways in the live battle map (a forest's trees, mushrooms, reeds). `amount` is
  * the furthest it leans from upright in degrees, `0 < a <= 8`; `speed` is the rate of the sway in rad/s, `0 < s <= 4`.
  */
-export interface SwayMotion {
+export type SwayMotion = {
   amount: number;
   speed: number;
-}
+};
 
 export const DEFAULT_LIGHT_INTENSITY = 0.35;
 

@@ -35,7 +35,7 @@
             :kind="slotProps.data.kind"
             :visibility="slotProps.data.visibility"
             :secret="slotProps.data.secret"
-            :audience="audienceOf(slotProps.data.visibleTo)"
+            :audience="audienceOf(slotProps.data.audience, slotProps.data.audienceMembers)"
             :selected="slotProps.id === selectedBeatId"
             :current="slotProps.id === currentBeatId"
             :presentation="slotProps.data.presentation"
@@ -93,7 +93,9 @@ import { openingBeatId, QUEST_FLOW_MIN_ZOOM, QUEST_FLOW_READABLE_ZOOM, viewportS
 import type { QuestBeatPresentation } from "@/lib/quests/presentation";
 import { deriveSwimlanes, type SwimlaneRuntimeCursor, type SwimlaneTransition } from "@/lib/quests/swimlanes";
 import type { ThreadLike } from "@/lib/quests/threads";
-import { audienceNames, type AudienceMember } from "@/lib/quests/visibility";
+import type { AudienceMember } from "@/lib/reveal";
+import { audienceNames } from "@/lib/quests/visibility";
+import type { Audience } from "@/types/audience.types";
 import type { QuestBeat, QuestBeatEdge, QuestRouteGate } from "@/types/quest.types";
 
 // A beat card is 15rem (240px) wide; it has no fixed height (its content
@@ -105,10 +107,11 @@ const SWIMLANE_NODE_SIZE = { width: 240, height: 150 };
 const { graphId, beats, edges, presentations = {}, visitedEdgeIds = new Set<string>(), edgeGates = {}, threads = [], runtime = [], transitions = [], selectedBeatId = null, selectedEdgeId = null, currentBeatId = null, entryBeatId = null, frameOnOpen = true, initialViewport = null, editable = true, party = [] } = defineProps<{ graphId: string; beats: QuestBeat[]; edges: QuestBeatEdge[]; presentations?: Record<string, QuestBeatPresentation>; visitedEdgeIds?: ReadonlySet<string>; edgeGates?: Record<string, QuestRouteGate>; threads?: ThreadLike[]; runtime?: SwimlaneRuntimeCursor[]; transitions?: SwimlaneTransition[]; selectedBeatId?: string | null; selectedEdgeId?: string | null; currentBeatId?: string | null; entryBeatId?: string | null; frameOnOpen?: boolean; initialViewport?: ViewportTransform | null; editable?: boolean; party?: AudienceMember[] }>();
 
 /** The chip a members-only beat carries on its node ("2 of 4"); the whole party has none. */
-function audienceOf(visibleTo: string[] | null): { label: string; names: string } | null {
+function audienceOf(audience: Audience, members: string[]): { label: string; names: string } | null {
   // No chip for the whole party, and none until the party has loaded (a count of 0 would read wrong).
-  if (!visibleTo || party.length === 0) return null;
-  return { label: `${visibleTo.length} of ${party.length}`, names: audienceNames(visibleTo, party) };
+  if (audience === "party" || party.length === 0) return null;
+  if (audience === "nobody") return { label: "No one", names: "" };
+  return { label: `${members.length} of ${party.length}`, names: audienceNames(members, party) };
 }
 const emit = defineEmits<{ command: [command: QuestGraphCommand]; "viewport-change": [viewport: ViewportTransform] }>();
 const flow = useVueFlow(graphId);

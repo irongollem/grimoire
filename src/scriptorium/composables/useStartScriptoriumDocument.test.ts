@@ -49,13 +49,13 @@ describe("useStartScriptoriumDocument", () => {
     expect(chapters).toHaveLength(2);
   });
 
-  it("draws a DM's book from the DM's reads, titled for the campaign, and leaves the audience to its default", async () => {
+  it("draws a DM's book from the DM's reads, titled for the campaign, and leaves drawn_for to its default", async () => {
     expect(await useStartScriptoriumDocument().startBookFromCampaign("dm")).toBe("new-id");
     const { book, chapters } = mocks.mutateAsync.mock.calls[0][0];
     expect(mocks.dmSource).toHaveBeenCalledWith("camp-1");
     expect(mocks.playersSource).not.toHaveBeenCalled();
     expect(book).toMatchObject({ kind: "book", campaign_id: "camp-1", title: "Saltmere: the DM's book" });
-    expect(book).not.toHaveProperty("audience");
+    expect(book).not.toHaveProperty("drawn_for");
     // Bug caught (#1279 item 23): no record of where the book came from, so a renamed one could not be found again.
     expect(book.drawn_from).toBe("canon");
     expect(chapters.length).toBeGreaterThan(0);
@@ -66,7 +66,9 @@ describe("useStartScriptoriumDocument", () => {
     const { book, chapters } = mocks.mutateAsync.mock.calls[0][0];
     expect(mocks.playersSource).toHaveBeenCalledWith("camp-1");
     expect(mocks.dmSource).not.toHaveBeenCalled();
-    expect(book.audience).toBe("players");
+    // Bug caught: written as `audience`, which is now who holds the row (the enum), not who the book is drawn for.
+    expect(book.drawn_for).toBe("players");
+    expect(book).not.toHaveProperty("audience");
     // The source held a force; a players' book has no chapter for it.
     expect(JSON.stringify(chapters)).not.toContain("f1");
   });

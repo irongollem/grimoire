@@ -30,7 +30,7 @@ vi.mock("@/composables/spells/useSpells", () => ({
   resolvedSpellKey: (id: string) => ["resolved-spell", id],
 }));
 vi.mock("@/composables/factions/useFactions", () => ({ usePlayerVisibleFactions: mocks.factions }));
-vi.mock("@/composables/deities/useDeities", () => ({ useAllDeities: mocks.deities }));
+vi.mock("@/composables/deities/useDeities", () => ({ usePlayerDeities: mocks.deities }));
 vi.mock("@/composables/rules/useSpecies", () => ({ useSpecies: vi.fn() }));
 vi.mock("@/composables/rules/useCustomSubclasses", () => ({ useCustomSubclass: vi.fn() }));
 vi.mock("@/composables/rules/useFeatures", () => ({ useFeaturesByIds: vi.fn() }));

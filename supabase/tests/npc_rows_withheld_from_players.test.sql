@@ -36,15 +36,15 @@ on conflict (campaign_id, user_id) do update set role = excluded.role, party_mem
 
 -- Three NPCs shared with Nessa: one disguised, one whose name is not shared,
 -- one plainly known. A fourth is not shared at all.
-insert into public.npcs (id, user_id, campaign_id, name, disguise_name, is_revealed, player_visible_to, player_visible_fields, backstory, notes) values
+insert into public.npcs (id, user_id, campaign_id, name, disguise_name, is_revealed, audience, audience_members, player_visible_fields, backstory, notes) values
   ('93300000-0000-4000-8000-000000000020', '93300000-0000-4000-8000-000000000001', '93300000-0000-4000-8000-000000000010',
-   'Vesper the Lich', 'Mara the Innkeeper', false, array['93300000-0000-4000-8000-000000000030']::uuid[], array['name', 'portrait'], 'Secret backstory', 'DM notes'),
+   'Vesper the Lich', 'Mara the Innkeeper', false, 'members', array['93300000-0000-4000-8000-000000000030']::uuid[], array['name', 'portrait'], 'Secret backstory', 'DM notes'),
   ('93300000-0000-4000-8000-000000000021', '93300000-0000-4000-8000-000000000001', '93300000-0000-4000-8000-000000000010',
-   'The Hooded Man', null, true, array['93300000-0000-4000-8000-000000000030']::uuid[], array['portrait'], null, null),
+   'The Hooded Man', null, true, 'members', array['93300000-0000-4000-8000-000000000030']::uuid[], array['portrait'], null, null),
   ('93300000-0000-4000-8000-000000000022', '93300000-0000-4000-8000-000000000001', '93300000-0000-4000-8000-000000000010',
-   'Froya', null, true, array['93300000-0000-4000-8000-000000000030']::uuid[], array['name'], null, null),
+   'Froya', null, true, 'members', array['93300000-0000-4000-8000-000000000030']::uuid[], array['name'], null, null),
   ('93300000-0000-4000-8000-000000000023', '93300000-0000-4000-8000-000000000001', '93300000-0000-4000-8000-000000000010',
-   'Unmet stranger', null, true, '{}'::uuid[], array['name'], null, null);
+   'Unmet stranger', null, true, 'nobody', '{}'::uuid[], array['name'], null, null);
 
 -- How the disguised one talks, and which voice reads them aloud (#1021): both the DM's.
 update public.npcs set voice = 'Dry, clipped, never laughs.',

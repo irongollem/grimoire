@@ -14,7 +14,8 @@
  */
 import { computed } from "vue";
 import { useQuery } from "@tanstack/vue-query";
-import { supabase, getCurrentUser } from "@/lib/supabase";
+import { getCurrentUser } from "@/lib/supabase";
+import { fromDynamicTable } from "@/lib/supabaseDynamic";
 import { useCampaignStore } from "@/stores/campaign";
 import { pickDefaultSourceTitle, rankSourceOptions, type SourceTitleRow } from "@/lib/documentImport/sourceTitle";
 
@@ -25,7 +26,7 @@ const SOURCED_TABLES = [
 ] as const;
 
 async function fetchOwnSourceRows(userId: string, table: string, hasOpen5eColumn: boolean): Promise<SourceTitleRow[]> {
-  let query = supabase.from(table).select("source, campaign_id").eq("user_id", userId).not("source", "is", null).is("source_document_key", null);
+  let query = fromDynamicTable(table).select("source, campaign_id").eq("user_id", userId).not("source", "is", null).is("source_document_key", null);
   if (hasOpen5eColumn) query = query.eq("open5e_import", false);
   const { data, error } = await query;
   // A failed read must say so: read as "no history", the wizard would offer

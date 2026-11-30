@@ -28,7 +28,8 @@ describe("mapExtractedDeity", () => {
       portfolio: "bells and silence",
       alternate_names: ["Old Chime"],
       pantheon_id: null,
-      player_visible_to: [],
+      audience: "nobody",
+      audience_members: [],
       ai_provenance: PROVENANCE,
     });
     expect(JSON.parse(row.description!).type).toBe("doc");

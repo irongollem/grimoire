@@ -194,8 +194,7 @@ export function usePlayerVisibleQuests(previewPartyMemberId?: Ref<string | null>
       if (cid === null) throw new Error("usePlayerVisibleQuests fetched without a campaign");
       const { data, error } = await supabase.rpc("get_player_visible_quests", {
         p_campaign_id: cid,
-        p_quest_id: null,
-        p_preview_party_member_id: previewMemberId,
+        p_play_as_member_id: previewMemberId ?? undefined,
       });
       if (error) throw error;
       return ((data ?? []) as Quest[]).sort(
@@ -219,9 +218,8 @@ export function usePlayerVisibleQuest(id: string | Ref<string>) {
     queryKey: computed(() => [QUESTS_KEY, "player-one", idRef.value, previewId.value] as const),
     queryFn: async ({ queryKey: [, , qid, previewMemberId] }) => {
       const { data, error } = await supabase.rpc("get_player_visible_quests", {
-        p_campaign_id: null,
         p_quest_id: qid,
-        p_preview_party_member_id: previewMemberId,
+        p_play_as_member_id: previewMemberId ?? undefined,
       });
       if (error) throw error;
       return ((data ?? []) as Quest[])[0] ?? null;
@@ -336,7 +334,7 @@ export function useAssertQuestObjectiveStatus() {
       const { data, error } = await supabase.rpc("assert_quest_objective_status", {
         p_objective_id: input.objectiveId,
         p_status: input.status,
-        p_reason: input.reason ?? null,
+        p_reason: input.reason ?? undefined,
       });
       if (error) throw error;
       return data as { changed: boolean; status: QuestObjectiveStatus; transition_id?: string };
@@ -453,7 +451,8 @@ async function fetchQuestsForEncounter(encounterId: string): Promise<{ id: strin
     .eq("ref_type", "encounter")
     .eq("ref_id", encounterId);
   if (error) throw error;
-  return (data ?? []).map((row: { quest: { id: string; title: string }[] | null }) => row.quest?.[0] ?? null).filter(Boolean) as { id: string; title: string }[];
+  // `quest_refs.quest_id` is many-to-one, so the embed is the one quest, not a list.
+  return (data ?? []).flatMap((row) => (row.quest ? [row.quest] : []));
 }
 
 export function useQuestsForEncounter(encounterId: string | Ref<string>) {

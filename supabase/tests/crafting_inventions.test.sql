@@ -244,10 +244,10 @@ select is((select status from public.crafting_inventions where id = '11030000-00
 select isnt((select recipe_id from public.crafting_inventions where id = '11030000-0000-4000-8000-0000000000f1'), null, 'the row names its recipe');
 select is((select dm_note from public.crafting_inventions where id = '11030000-0000-4000-8000-0000000000f1'), null, 'approval clears the DM''s note');
 select is(
-  (select row(r.name, r.dc, r.crafting_time, r.crafting_time_unit, r.discipline, r.discoverable, r.requires_proficiency, r.player_visible_to, r.user_id, r.ai_provenance is not null)::text
+  (select row(r.name, r.dc, r.crafting_time, r.crafting_time_unit, r.discipline, r.discoverable, r.requires_proficiency, r.audience, r.audience_members, r.user_id, r.ai_provenance is not null)::text
      from public.crafting_recipes r join public.crafting_inventions i on i.recipe_id = r.id
     where i.id = '11030000-0000-4000-8000-0000000000f1'),
-  row('Moonlit Aegis', 21, 125, 'days', 'smithing', false, true, '{11030000-0000-4000-8000-0000000000e2}'::uuid[], '11030000-0000-4000-8000-000000000001'::uuid, true)::text,
+  row('Moonlit Aegis', 21, 125, 'days', 'smithing', false, true, 'members'::public.audience, '{11030000-0000-4000-8000-0000000000e2}'::uuid[], '11030000-0000-4000-8000-000000000001'::uuid, true)::text,
   'the recipe carries the draft''s name, dc and time, is requires proficiency (as drafted), is shared with the character only, and is owned by the campaign owner with provenance');
 select is(
   (select o.library_item_id || '|' || o.quantity from public.crafting_recipe_outputs o join public.crafting_inventions i on i.recipe_id = o.recipe_id where i.id = '11030000-0000-4000-8000-0000000000f1'),

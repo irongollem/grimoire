@@ -11,11 +11,12 @@
     <div class="-mt-1 flex min-h-8 items-center gap-0.5">
       <AutosaveStatus :status="status" :error="saveError" />
       <span class="flex-1" />
-      <AudienceRevealControl
+      <AudienceValueRevealControl
         form="inline"
-        :visible-to="entry.player_visible_to"
+        :audience="entry.audience"
+        :audience-members="entry.audience_members"
         name="The pitch"
-        @change="(next) => update({ id: entry.id, patch: { player_visible_to: next } })"
+        @change="(next) => update({ id: entry.id, patch: next })"
       />
       <AppButton variant="ghost" size="icon-sm" :icon="IconDelete" aria-label="Delete the pitch" @click="remove" />
     </div>
@@ -27,7 +28,7 @@
 import { reactive, watch } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AutosaveStatus from "@/components/common/feedback/AutosaveStatus.vue";
-import AudienceRevealControl from "@/components/common/reveal/AudienceRevealControl.vue";
+import AudienceValueRevealControl from "@/components/common/reveal/AudienceValueRevealControl.vue";
 import RichTextEditor from "@/components/common/richtext/RichTextEditor.vue";
 import { useTrashCanonEntry, useUpdateCanonEntry, updateCanonEntry } from "@/composables/canon/useCanonEntries";
 import { useEntityMentionItems } from "@/composables/notes/useEntityMentionItems";

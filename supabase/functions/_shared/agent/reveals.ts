@@ -2,7 +2,7 @@
 // and people should slowly fill with details" (maintainer, 17 Nov 2026).
 //
 // The AI table writes no reveal store of its own. The campaign already records what a character has been shown:
-// a place or a person is shown to the party members in its `player_visible_to`, and the place's own description
+// a place or a person is shown to the party members in its audience (`audience` + `audience_members`), and the place's own description
 // reaches them once `is_description_shared` is set (the player view strips the DM's secret blocks from it). Those are
 // the switches a DM flips by hand; here play flips them, for the character being played and nobody else:
 //
@@ -19,24 +19,23 @@
 //
 // Pure: no I/O.
 
+import { audienceWithMember, type AudienceValue } from "../audience.ts";
+
 /** A place or a person as the campaign holds it: who it is already shown to. */
 export interface Shown {
   id: string;
-  visibleTo: readonly string[];
+  audience: AudienceValue;
 }
 
 export interface PlaceShown extends Shown {
   descriptionShared: boolean;
 }
 
-/** The writes a kept turn makes: each one a row to update with its whole new list. Empty when nothing is new. */
+/** The writes a kept turn makes: each one a row to update with its whole new audience. Empty when nothing is new. */
 export interface RevealPlan {
-  place: { id: string; visibleTo: string[]; shareDescription: boolean } | null;
-  characters: { id: string; visibleTo: string[] }[];
+  place: { id: string; audience: AudienceValue; shareDescription: boolean } | null;
+  characters: { id: string; audience: AudienceValue }[];
 }
-
-const withMember = (list: readonly string[], memberId: string): string[] | null =>
-  list.includes(memberId) ? null : [...list, memberId];
 
 /**
  * What to write so the played character has seen the place they stand in and the people who spoke to them.
@@ -46,17 +45,24 @@ export function planReveals(input: { memberId: string; place: PlaceShown | null;
   const { memberId, place } = input;
   let placeWrite: RevealPlan["place"] = null;
   if (place !== null) {
-    const added = withMember(place.visibleTo, memberId);
+    const added = audienceWithMember(place.audience, memberId);
     if (added !== null || !place.descriptionShared) {
-      placeWrite = { id: place.id, visibleTo: added ?? [...place.visibleTo], shareDescription: true };
+      placeWrite = { id: place.id, audience: added ?? place.audience, shareDescription: true };
     }
   }
   const characters: RevealPlan["characters"] = [];
   for (const c of input.characters) {
-    const added = withMember(c.visibleTo, memberId);
-    if (added !== null) characters.push({ id: c.id, visibleTo: added });
+    const added = audienceWithMember(c.audience, memberId);
+    if (added !== null) characters.push({ id: c.id, audience: added });
   }
   return { place: placeWrite, characters };
+}
+
+export interface PlaceSharePatch {
+  audience?: AudienceValue["audience"];
+  audience_members?: string[];
+  is_description_shared?: true;
+  is_map_shared?: true;
 }
 
 /**
@@ -65,12 +71,13 @@ export function planReveals(input: { memberId: string; place: PlaceShown | null;
  * more: a map the DM already shares stays shared, and without `withMap` the map is left as the DM set it.
  * Null when the place already is all of that.
  */
-export function planPlaceShare(input: { memberId: string; place: PlaceShown & { mapShared: boolean }; withMap: boolean }): { id: string; patch: { player_visible_to?: string[]; is_description_shared?: true; is_map_shared?: true } } | null {
+export function planPlaceShare(input: { memberId: string; place: PlaceShown & { mapShared: boolean }; withMap: boolean }): { id: string; patch: PlaceSharePatch } | null {
   const { place, memberId } = input;
   const reveal = planReveals({ memberId, place, characters: [] }).place;
-  const patch: { player_visible_to?: string[]; is_description_shared?: true; is_map_shared?: true } = {};
+  const patch: PlaceSharePatch = {};
   if (reveal !== null) {
-    patch.player_visible_to = reveal.visibleTo;
+    patch.audience = reveal.audience.audience;
+    patch.audience_members = reveal.audience.audience_members;
     patch.is_description_shared = true;
   }
   if (input.withMap && !place.mapShared) patch.is_map_shared = true;

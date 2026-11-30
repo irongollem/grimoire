@@ -24,7 +24,7 @@ import { isAnyAiGenerating } from "./aiGeneratorRegistry";
 import type { AiProvenance } from "./provenance";
 import { useCampaignStore } from "@/stores/campaign";
 
-export type { ArcSuggestion, BackstorySuggestion, ClueSuggestion, ForceSuggestion, HabitatSuggestion, LoreSuggestion, PeopleSuggestion, PremiseSuggestion, QuestionSuggestion, ReadFinding, SecretSuggestion, SpeciesSuggestion, SuggestedPremiseKind, TruthSuggestion };
+export type { ArcSuggestion, BackstorySuggestion, ClueSuggestion, ForceSuggestion, HabitatSuggestion, LoreSuggestion, PeopleSuggestion, PremiseSuggestion, QuestionSuggestion, ReadFinding, SecretSuggestion, SpeciesSuggestion, TruthSuggestion };
 
 export type CanonSuggestionMode = "premise" | "truths" | "clues" | "questions" | "forces" | "lore" | "secrets" | "read" | "arcs" | "peoples" | "backstory" | "species" | "habitats";
 

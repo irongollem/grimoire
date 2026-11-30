@@ -52,12 +52,13 @@
     </AppSelect>
 
     <!-- Who knows this one belongs (a character in the faction always does). -->
-    <AudienceRevealControl
-      v-if="visibleTo"
+    <AudienceValueRevealControl
+      v-if="audience"
       form="inline"
-      :visible-to="visibleTo"
+      :audience="audience"
+      :audience-members="audienceMembers ?? []"
       :name="`${memberName} in the faction`"
-      @change="(next) => emit('update:visibleTo', next)"
+      @change="(next) => emit('update:audience', next)"
     />
 
     <AppButton
@@ -76,15 +77,16 @@ import FocalImage from "@/components/common/media/FocalImage.vue";
 import { useLowArt } from "@/composables/useLowArt";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
-import AudienceRevealControl from "@/components/common/reveal/AudienceRevealControl.vue";
+import AudienceValueRevealControl from "@/components/common/reveal/AudienceValueRevealControl.vue";
 import {
   NPC_FACTION_ROLES,
   NPC_FACTION_STATUSES,
   NPC_FACTION_STATUS_COLORS,
   type NpcFactionStatus,
 } from "@/types/faction.types";
+import type { Audience, AudienceValue } from "@/types/audience.types";
 
-const { readonlyRole = false, former = false, role, status, visibleTo, memberName = "Member" } = defineProps<{
+const { readonlyRole = false, former = false, role, status, audience, audienceMembers, memberName = "Member" } = defineProps<{
   portraitUrl: string | null;
   portraitFocalPoint?: { x: number; y: number } | null;
   fallbackIcon: Component;
@@ -94,8 +96,9 @@ const { readonlyRole = false, former = false, role, status, visibleTo, memberNam
   former?: boolean;
   /** When true, the role is shown as read-only text instead of a select. */
   readonlyRole?: boolean;
-  /** party_members ids the membership is revealed to; absent hides the control. */
-  visibleTo?: string[];
+  /** Who the membership is shown to (stored value); absent hides the control. */
+  audience?: Audience;
+  audienceMembers?: string[];
   /** The member's name, for the reveal control's title. */
   memberName?: string;
 }>();
@@ -105,7 +108,7 @@ const { lowArt } = useLowArt();
 const emit = defineEmits<{
   (e: "update:role", value: string): void;
   (e: "update:status", value: string): void;
-  (e: "update:visibleTo", value: string[]): void;
+  (e: "update:audience", value: AudienceValue): void;
   (e: "remove"): void;
 }>();
 

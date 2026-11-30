@@ -454,7 +454,7 @@ select is((select status::text from public.quests where id = '11940000-0000-4000
   'positive control: an undiscovered quest becomes active');
 select is((select visibility from public.quest_beats where id = '11940000-0000-4000-8000-0000001400b1'), 'rumored',
   'and its entry beat is rumored, which shows the quest');
-select is((select visible_to from public.quest_beats where id = '11940000-0000-4000-8000-0000001400b1'), null,
+select is((select audience::text from public.quest_beats where id = '11940000-0000-4000-8000-0000001400b1'), 'party',
   'to the whole party when no members are named (a notice pin)');
 select is((select visibility from public.quest_beats where id = '11940000-0000-4000-8000-0000001400b2'), 'hidden',
   'and nothing else of it');
@@ -470,10 +470,10 @@ select is((select visibility from public.quest_beats where id = '11940000-0000-4
 
 insert into public.quests (id, user_id, campaign_id, title) values
   ('11940000-0000-4000-8000-000000150001', '11940000-0000-4000-8000-000000000001', '11940000-0000-4000-8000-000000000010', 'Quest P');
-insert into public.quest_beats (id, quest_id, campaign_id, title, visibility, visible_to) values
+insert into public.quest_beats (id, quest_id, campaign_id, title, visibility, audience, audience_members) values
   ('11940000-0000-4000-8000-0000001500b1', '11940000-0000-4000-8000-000000150001', '11940000-0000-4000-8000-000000000010', 'P for Hero 1', 'revealed',
-   array['11940000-0000-4000-8000-000000000020']::uuid[]),
-  ('11940000-0000-4000-8000-0000001500b2', '11940000-0000-4000-8000-000000150001', '11940000-0000-4000-8000-000000000010', 'P hidden', 'hidden', null);
+   'members', array['11940000-0000-4000-8000-000000000020']::uuid[]),
+  ('11940000-0000-4000-8000-0000001500b2', '11940000-0000-4000-8000-000000150001', '11940000-0000-4000-8000-000000000010', 'P hidden', 'hidden', 'party', '{}');
 insert into public.quest_objectives (id, quest_id, description, status, sort_order) values
   ('11940000-0000-4000-8000-000000150021', '11940000-0000-4000-8000-000000150001', 'Only Hero 1 knows', 'pending', 1);
 
@@ -539,18 +539,18 @@ insert into public.quest_beats (id, quest_id, campaign_id, title) values
 update public.quests set entry_beat_id = '11940000-0000-4000-8000-0000001600b1' where id = '11940000-0000-4000-8000-000000160001';
 select private.reveal_quest('11940000-0000-4000-8000-000000000010', '11940000-0000-4000-8000-000000160001',
   array['11940000-0000-4000-8000-000000000020']::uuid[]);
-select is((select visible_to from public.quest_beats where id = '11940000-0000-4000-8000-0000001600b1'),
+select is((select audience_members from public.quest_beats where id = '11940000-0000-4000-8000-0000001600b1'),
   array['11940000-0000-4000-8000-000000000020']::uuid[], 'revealing to Hero 1 rumors the entry for Hero 1 only');
 select is(private.quest_shown_to('11940000-0000-4000-8000-000000160001', '11940000-0000-4000-8000-000000000021'), false,
   'so Hero 2 does not see the quest');
 select is(pg_temp.shared_messages('11940000-0000-4000-8000-000000160001'), 0, 'and nothing is announced');
 select private.reveal_quest('11940000-0000-4000-8000-000000000010', '11940000-0000-4000-8000-000000160001',
   array['11940000-0000-4000-8000-000000000021']::uuid[]);
-select is((select array(select unnest(visible_to) order by 1) from public.quest_beats where id = '11940000-0000-4000-8000-0000001600b1'),
+select is((select array(select unnest(audience_members) order by 1) from public.quest_beats where id = '11940000-0000-4000-8000-0000001600b1'),
   array['11940000-0000-4000-8000-000000000020', '11940000-0000-4000-8000-000000000021']::uuid[],
   'a later reveal to Hero 2 adds them without dropping Hero 1');
 select private.reveal_quest('11940000-0000-4000-8000-000000000010', '11940000-0000-4000-8000-000000160001', null);
-select is((select visible_to from public.quest_beats where id = '11940000-0000-4000-8000-0000001600b1'), null,
+select is((select audience::text || ':' || cardinality(audience_members) from public.quest_beats where id = '11940000-0000-4000-8000-0000001600b1'), 'party:0',
   'a reveal to everyone widens the entry beat to the whole party');
 
 -- ════════════════════════════════════════════════════════════════════════════
@@ -580,10 +580,10 @@ select is(pg_temp.shared_messages('11940000-0000-4000-8000-000000170001'), 0,
 -- only to Hero 1 raises an objective.
 insert into public.quests (id, user_id, campaign_id, title) values
   ('11940000-0000-4000-8000-000000180001', '11940000-0000-4000-8000-000000000001', '11940000-0000-4000-8000-000000000010', 'Quest U');
-insert into public.quest_beats (id, quest_id, campaign_id, title, visibility, visible_to) values
-  ('11940000-0000-4000-8000-0000001800b1', '11940000-0000-4000-8000-000000180001', '11940000-0000-4000-8000-000000000010', 'U for all', 'rumored', null),
+insert into public.quest_beats (id, quest_id, campaign_id, title, visibility, audience, audience_members) values
+  ('11940000-0000-4000-8000-0000001800b1', '11940000-0000-4000-8000-000000180001', '11940000-0000-4000-8000-000000000010', 'U for all', 'rumored', 'party', '{}'),
   ('11940000-0000-4000-8000-0000001800b2', '11940000-0000-4000-8000-000000180001', '11940000-0000-4000-8000-000000000010', 'U for Hero 1', 'revealed',
-   array['11940000-0000-4000-8000-000000000020']::uuid[]);
+   'members', array['11940000-0000-4000-8000-000000000020']::uuid[]);
 insert into public.quest_objectives (id, quest_id, description, status, sort_order) values
   ('11940000-0000-4000-8000-000000180021', '11940000-0000-4000-8000-000000180001', 'Raised by the Hero 1 beat', 'pending', 1),
   ('11940000-0000-4000-8000-000000180022', '11940000-0000-4000-8000-000000180001', 'Raised by nothing', 'pending', 2),

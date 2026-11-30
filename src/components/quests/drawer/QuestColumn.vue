@@ -60,7 +60,8 @@ import { useQuestBeats } from "@/composables/quests/useQuestFlow";
 import { useUpdateQuest } from "@/composables/quests/useQuests";
 import { useAutosave } from "@/composables/useAutosave";
 import { hasBeatText } from "@/lib/quests/beatText";
-import { audienceLabel, questAudienceOf } from "@/lib/quests/visibility";
+import { audienceLabel } from "@/lib/reveal";
+import { questAudienceOf } from "@/lib/quests/visibility";
 import { QUEST_SUMMARY_MAX } from "@/lib/quests/summary";
 import { QUEST_STATUS_LABELS, type Quest } from "@/types/quest.types";
 import QuestColumnFrame from "./QuestColumnFrame.vue";
@@ -79,7 +80,7 @@ const { data: party } = useParty();
 const standing = computed(() => {
   const audience = questAudienceOf(beats.value ?? []);
   const members = (party.value ?? []).map((member) => ({ id: member.id, name: member.name }));
-  const who = audience.kind === "hidden" ? "Hidden from players" : audience.kind === "party" ? "Shown to the whole party" : `Shown to ${audienceLabel(audience.memberIds, members)}`;
+  const who = audience.kind === "hidden" ? "Hidden from players" : audience.kind === "party" ? "Shown to the whole party" : `Shown to ${audienceLabel("members", audience.memberIds, members)}`;
   return `${QUEST_STATUS_LABELS[quest.status]} · ${who}`;
 });
 

@@ -171,13 +171,15 @@ describe("useBulkCampaignScope", () => {
     unmount();
   });
 
-  it("deletes every world link of an entity moved to the general scope, which holds none", async () => {
+  it("refuses a general move of factions before writing anything, so their world links are not lost", async () => {
+    // Bug: a general move used to delete every world link of the factions it moved, though the UI never offers it.
     fake.seed("factions", [{ id: "fac-1", campaign_id: "camp-old" }, { id: "fac-2", campaign_id: "camp-old" }]);
     fake.seed("world_links", [worldLink("pair", { kind: "faction", id: "fac-1" }, { kind: "faction", id: "fac-2" })]);
     const { result, unmount } = withQueryClient(() => useBulkCampaignScope());
-    await result.mutateAsync({ table: "factions", ids: ["fac-1", "fac-2"], campaignId: null });
+    await expect(result.mutateAsync({ table: "factions", ids: ["fac-1", "fac-2"], campaignId: null })).rejects.toThrow(/general scope/);
 
-    expect(fake.rows("world_links")).toEqual([]);
+    expect(campaignOf("factions")).toEqual({ "fac-1": "camp-old", "fac-2": "camp-old" });
+    expect(fake.rows("world_links")).toHaveLength(1);
     unmount();
   });
 
@@ -207,13 +209,15 @@ describe("useBulkCampaignScope", () => {
     unmount();
   });
 
-  it("deletes every kin link of an NPC moved to the general scope, which holds none", async () => {
+  it("refuses a general move of NPCs before writing anything, rather than move them and strand their inventory", async () => {
+    // Bug: the refusal used to come after the NPC rows had moved, leaving their inventory and links behind.
     fake.seed("npcs", [{ id: "npc-1", campaign_id: "camp-old" }, { id: "npc-2", campaign_id: "camp-old" }]);
     fake.seed("kin_links", [{ id: "both", campaign_id: "camp-old", from_npc_id: "npc-1", to_npc_id: "npc-2" }]);
     const { result, unmount } = withQueryClient(() => useBulkCampaignScope());
-    await result.mutateAsync({ table: "npcs", ids: ["npc-1", "npc-2"], campaignId: null });
+    await expect(result.mutateAsync({ table: "npcs", ids: ["npc-1", "npc-2"], campaignId: null })).rejects.toThrow(/general scope/);
 
-    expect(fake.rows("kin_links")).toEqual([]);
+    expect(campaignOf("npcs")).toEqual({ "npc-1": "camp-old", "npc-2": "camp-old" });
+    expect(campaignOf("kin_links")).toEqual({ both: "camp-old" });
     unmount();
   });
 

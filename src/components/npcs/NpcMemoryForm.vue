@@ -61,6 +61,8 @@ import type { SecretRef } from "@/lib/npcs/secretEntityRoute";
 import LearnedSessionSelect from "@/components/sessions/LearnedSessionSelect.vue";
 import { useCampaignSession } from "@/composables/campaign/useCampaignSession";
 import { useCampaignSessions } from "@/composables/sessions/useCampaignSessions";
+import { audienceFromMembers, nobodyAudience, wholePartyAudience } from "@/lib/reveal";
+import type { Audience, AudienceValue } from "@/types/audience.types";
 import { defaultMemorySessionId, NPC_MEMORY_KIND_HINTS, NPC_MEMORY_KIND_LABELS } from "@/lib/npcs/npcMemories";
 import { NPC_MEMORY_KINDS, type NpcMemory, type NpcMemoryKind, type SecretEntityType } from "@/types/npcMemory.types";
 
@@ -70,7 +72,8 @@ export interface NpcMemoryDraft {
   body: string;
   session_id: string | null;
   party_member_ids: string[];
-  player_visible_to: string[];
+  audience: Audience;
+  audience_members: string[];
   /** The [secret] block this line discloses (#1053): all three set, or all null. */
   secret_entity_type: SecretEntityType | null;
   secret_entity_id: string | null;
@@ -99,7 +102,7 @@ const KIND_OPTIONS = NPC_MEMORY_KINDS.map((value) => ({ value, label: NPC_MEMORY
 const kind = ref<NpcMemoryKind>(initial?.kind ?? "revealed");
 const body = ref(initial?.body ?? "");
 const present = ref<string[]>(initial ? [...initial.party_member_ids] : []);
-const shared = ref(initial ? initial.player_visible_to.length > 0 : false);
+const shared = ref(initial ? initial.audience !== "nobody" : false);
 const saving = ref(false);
 // A disclosure belongs to one line, so adding clears it with the body.
 const secret = ref<SecretRef | null>(
@@ -142,10 +145,12 @@ function togglePresent(id: string) {
 }
 
 /** Marked-present members only, or the whole party when nobody is marked. */
-function audienceFor(): string[] {
-  if (initial && !audienceTouched.value) return initial.player_visible_to;
-  if (!shared.value) return [];
-  return present.value.length ? present.value : members.map((m) => m.id);
+function audienceFor(): AudienceValue {
+  if (initial && !audienceTouched.value) return { audience: initial.audience, audience_members: initial.audience_members };
+  if (!shared.value) return nobodyAudience();
+  return present.value.length
+    ? audienceFromMembers(present.value, members.map((m) => m.id))
+    : wholePartyAudience();
 }
 
 async function submit() {
@@ -157,7 +162,7 @@ async function submit() {
       body: body.value.trim(),
       session_id: sessionModel.value,
       party_member_ids: present.value,
-      player_visible_to: audienceFor(),
+      ...audienceFor(),
       secret_entity_type: secret.value ? secret.value.secret_entity_type : null,
       secret_entity_id: secret.value ? secret.value.secret_entity_id : null,
       secret_id: secret.value ? secret.value.secret_id : null,

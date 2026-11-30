@@ -1,3 +1,5 @@
+import type { Tables } from "./database.generated.ts";
+
 export const MINI_FORMATS = ["print", "vtt"] as const;
 export type MiniFormat = (typeof MINI_FORMATS)[number];
 
@@ -28,7 +30,7 @@ export const MINI_STATUS_LABELS: Record<MiniStatus, string> = {
 export type MiniSourceTable = "npcs" | "monsters" | "party_members";
 
 // Optional formats fetched alongside glb/stl (which get their own columns).
-export interface MiniExtraPaths {
+export type MiniExtraPaths = {
   usdz?: string;
   "3mf"?: string;
   obj?: string;
@@ -37,44 +39,43 @@ export interface MiniExtraPaths {
   // scale without re-running Meshy (Phase 4.5, #542).
   raw_glb?: string;
   raw_stl?: string;
-}
+};
 
-export interface Mini {
-  id: string;
-  user_id: string;
-  campaign_id: string | null;
-  // Snapshot of the source entity's name at forge time (gallery display).
-  label: string | null;
+/**
+ * A mini, as `minis` holds it, without the poller's own bookkeeping
+ * (`download_started_at`, `sculpt_started_at`, `poll_lease_*`,
+ * `poll_last_error`). Column notes:
+ *
+ * - `label`: snapshot of the source entity's name at forge time (gallery
+ *   display).
+ * - `stylize_job_id`: durable link to the in-flight style render, if any.
+ * - `base_id`: which curated base (`mini-bases.ts` registry) the model is
+ *   composited onto, with its real-world tabletop scale `scale_mm` (Phase 4.5,
+ *   #542). Null means not yet composed (or composition fell back to
+ *   raw-as-model on failure).
+ * - `polled_at`: last time poll-meshy-jobs claimed this mini. Written only by
+ *   the poller; `private.sweep_stranded_minis()` reads its staleness as "no
+ *   poller is running" (#771) and never writes it. Null until first claimed.
+ */
+export type Mini = Omit<
+  Tables<"minis">,
+  | "source_table"
+  | "format"
+  | "status"
+  | "extra_paths"
+  | "reservation_ids"
+  | "download_started_at"
+  | "sculpt_started_at"
+  | "poll_lease_id"
+  | "poll_lease_until"
+  | "poll_last_error"
+> & {
   source_table: MiniSourceTable;
-  source_id: string;
   format: MiniFormat;
   status: MiniStatus;
-  stylized_image_url: string | null;
-  /** Durable link to the in-flight style render, if any. */
-  stylize_job_id: string | null;
-  meshy_task_id: string | null;
-  provider: string;
-  glb_path: string | null;
-  stl_path: string | null;
   extra_paths: MiniExtraPaths;
-  // Which curated base (mini-bases.ts registry) the model is composited onto,
-  // and its real-world tabletop scale (Phase 4.5, #542). null base_id means
-  // not yet composed (or composition fell back to raw-as-model on failure).
-  base_id: string | null;
-  scale_mm: number;
-  thumbnail_url: string | null;
-  polycount: number | null;
-  sculpt_count: number;
-  credits_spent: number;
   reservation_ids: string[] | null;
-  error: string | null;
-  // Last time poll-meshy-jobs claimed this mini. Written only by the poller;
-  // private.sweep_stranded_minis() reads its staleness as "no poller is
-  // running" (#771) and never writes it. null until first claimed.
-  polled_at: string | null;
-  created_at: string;
-  updated_at: string;
-}
+};
 
 /**
  * What a player is allowed to see of someone else's mini — the shape returned
@@ -105,18 +106,9 @@ export type PlayerVisibleMini = Pick<
 export const SIMULACRUM_MODES = ["hidden", "teaser", "live"] as const;
 export type SimulacrumMode = (typeof SIMULACRUM_MODES)[number];
 
-export interface SimulacrumConfig {
-  id: number;
-  mode: SimulacrumMode;
-  updated_at: string;
-}
+export type SimulacrumConfig = Omit<Tables<"simulacrum_config">, "mode"> & { mode: SimulacrumMode };
 
-export interface FeatureInterest {
-  id: string;
-  user_id: string;
-  feature: string;
-  created_at: string;
-}
+export type FeatureInterest = Tables<"feature_interest">;
 
 // 1 initial sculpt + 2 free re-sculpts, per mini_sculpt's 500-credit bundle.
 export const MAX_SCULPTS = 3;

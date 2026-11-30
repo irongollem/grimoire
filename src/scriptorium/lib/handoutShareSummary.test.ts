@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   describeAudienceChange,
   describeHiddenFromHolders,
-  describeHolders,
+  describeHandoutHolders,
   describeRevealed,
   describeWithheld,
 } from "./handoutShareSummary";
@@ -63,27 +63,37 @@ describe("describeRevealed deity and faction", () => {
   });
 });
 
-describe("describeHolders", () => {
-  it("lists names naturally", () => {
-    expect(describeHolders(["Mira"], 4)).toBe("Mira");
-    expect(describeHolders(["Mira", "Tor"], 4)).toBe("Mira and Tor");
-    expect(describeHolders(["Mira", "Tor", "Ash"], 4)).toBe("Mira, Tor and Ash");
+describe("describeHandoutHolders", () => {
+  const party = [
+    { id: "p1", name: "Mira" },
+    { id: "p2", name: "Tor" },
+    { id: "p3", name: "Ash" },
+  ];
+
+  // Bug caught: a party audience names no one in audience_members, so reading the list said "0 of 3".
+  it("says the whole party for a party audience, whatever the list holds", () => {
+    expect(describeHandoutHolders({ audience: "party", audience_members: [] }, party)).toBe("the whole party");
   });
 
-  it("says the whole party when everyone is in", () => {
-    expect(describeHolders(["Mira", "Tor"], 2)).toBe("the whole party");
+  it("names one or two members and counts more", () => {
+    expect(describeHandoutHolders({ audience: "members", audience_members: ["p1"] }, party)).toBe("Mira");
+    expect(describeHandoutHolders({ audience: "members", audience_members: ["p1", "p2"] }, party)).toBe("Mira and Tor");
+    expect(describeHandoutHolders({ audience: "members", audience_members: ["p1", "p2", "p3"] }, party)).toBe("Mira, Tor and Ash");
   });
 
-  it("a one-person party is named, not 'the whole party'", () => {
-    expect(describeHolders(["Mira"], 1)).toBe("Mira");
+  // Bug caught: with the party still loading a members handout read "1 of 0".
+  it("never counts against an empty party", () => {
+    expect(describeHandoutHolders({ audience: "members", audience_members: ["p1"] }, [])).toBe("1 player");
+    expect(describeHandoutHolders({ audience: "members", audience_members: ["p1", "p2"] }, [])).toBe("2 players");
   });
 
-  it("with an unknown party size, two names are just listed", () => {
-    expect(describeHolders(["Mira", "Tor"], 0)).toBe("Mira and Tor");
+  it("counts holders the party cannot name", () => {
+    expect(describeHandoutHolders({ audience: "members", audience_members: ["p1", "gone"] }, party)).toBe("2 of 3");
   });
 
-  it("says no one for an empty list", () => {
-    expect(describeHolders([], 3)).toBe("no one");
+  // Bug caught: a one-person party read "the whole party" where the person's name used to show.
+  it("names the person when the party is one", () => {
+    expect(describeHandoutHolders({ audience: "party", audience_members: [] }, [party[0]])).toBe("Mira");
   });
 });
 
