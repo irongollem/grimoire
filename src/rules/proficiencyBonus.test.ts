@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { proficiencyBonusAt, proficiencyBonusOf } from "./proficiencyBonus";
 
@@ -21,5 +22,16 @@ describe("proficiencyBonusOf", () => {
   it("throws for a member row fetched without the computed field, rather than guessing 2", () => {
     expect(() => proficiencyBonusOf({})).toThrow(/select it by name/);
     expect(() => proficiencyBonusOf({ proficiency_bonus: null })).toThrow(/select it by name/);
+  });
+});
+
+describe("proficiencyBonusAt and public.proficiency_bonus", () => {
+  it("are one rule: the migration's formula is 2 + (spent - 1) / 4 and the TypeScript table agrees at levels 1 to 20", () => {
+    const sql = readFileSync("supabase/migrations/20261130010359_proficiency_bonus_is_derived.sql", "utf8");
+    // Integer division on the sum of character_classes.levels, floored at 1 spent level.
+    expect(sql).toMatch(/select 2 \+ \(greatest\(coalesce\(\(select sum\(cc\.levels\)[^;]*, 0\), 1\)::integer - 1\) \/ 4;/);
+    for (let spent = 1; spent <= 20; spent++) {
+      expect(proficiencyBonusAt(spent), `level ${spent}`).toBe(2 + Math.trunc((spent - 1) / 4));
+    }
   });
 });
