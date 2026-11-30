@@ -373,7 +373,7 @@ async function addCondition(cond: string) {
 
 const memberIdRef = computed(() => props.member.id);
 const { data: characterClasses } = useCharacterClasses(memberIdRef);
-const { hitDieOf } = useClassHitDice();
+const { hitDieOf } = useClassHitDice(characterClasses);
 
 /**
  * Hit dice composition by die size. For a single-class character this is

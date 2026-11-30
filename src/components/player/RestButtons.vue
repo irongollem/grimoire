@@ -45,8 +45,7 @@ import RestDialog from "@/components/player/RestDialog.vue";
 import { useTakeSpellcastingRest, useUpdatePartyMember } from "@/composables/party/useParty";
 import { deriveEffectiveSpellSlots } from "@/rules/spellSlots";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
-import { useAllSystemClasses, useAllCustomClasses } from "@/composables/rules/useCustomClasses";
-import { useAllCustomSubclasses } from "@/composables/rules/useCustomSubclasses";
+import { useClassDefinitionsByIds } from "@/composables/rules/useClassDefinitionsByIds";
 import type { SpellSlotEntry, PartyMember, PartyMemberUpdate } from "@/types/party.types";
 import { useRuleset } from "@/composables/rules/useRuleset";
 
@@ -59,18 +58,19 @@ const restDialog = ref<"short" | "long" | null>(null);
 
 const { ruleset } = useRuleset();
 const { data: characterClasses } = useCharacterClasses(computed(() => props.member.id));
-const { data: systemClasses } = useAllSystemClasses();
-const { data: customClasses } = useAllCustomClasses();
-const { data: customSubclasses } = useAllCustomSubclasses();
+// The character's own definitions by id, not an edition-filtered list.
+const { definitions, loaded: definitionsLoaded } = useClassDefinitionsByIds(characterClasses);
 
 // Stored slots first, since they carry what is spent. Without any, derive the
 // maximums from the class rows (none for a classless or non-casting character).
 const effectiveSpellSlots = computed<SpellSlotEntry[]>(() => {
   if (props.member.spell_slots?.length) return props.member.spell_slots;
+  // Slots derived from half-loaded definitions would be a guess.
+  if (!definitionsLoaded.value) return [];
   return deriveEffectiveSpellSlots(props.member, characterClasses.value ?? [], ruleset.value, (row) => {
-    const definitions = row.class_definition_kind === "custom" ? customClasses.value : systemClasses.value;
-    return definitions?.find((c) => c.id === row.class_definition_id);
-  }, (row) => (customSubclasses.value ?? []).find((s) => s.id === row.subclass_definition_id));
+    const pool = row.class_definition_kind === "custom" ? definitions.value.custom : definitions.value.system;
+    return pool.find((c) => c.id === row.class_definition_id);
+  }, (row) => definitions.value.subclasses.find((s) => s.id === row.subclass_definition_id));
 });
 
 async function onRestConfirm(update: PartyMemberUpdate) {

@@ -1,7 +1,6 @@
 import { computed, type Ref } from "vue";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
-import { useAllSystemClasses, useAllCustomClasses } from "@/composables/rules/useCustomClasses";
-import { useAllCustomSubclasses } from "@/composables/rules/useCustomSubclasses";
+import { useClassDefinitionsByIds } from "@/composables/rules/useClassDefinitionsByIds";
 import type { CharacterClass } from "@/types/multiclass.types";
 import type { PartyMember } from "@/types/party.types";
 
@@ -13,17 +12,16 @@ import type { PartyMember } from "@/types/party.types";
 export function useClassDefinitionLookup(member: Ref<PartyMember>) {
   const memberId = computed(() => member.value.id);
   const { data: characterClasses } = useCharacterClasses(memberId);
-  const { data: systemClasses } = useAllSystemClasses();
-  const { data: customClasses } = useAllCustomClasses();
-  const { data: customSubclasses } = useAllCustomSubclasses();
+  // By the rows' own ids, never an edition-filtered list: a class of another edition than the table's still resolves.
+  const { definitions } = useClassDefinitionsByIds(characterClasses);
 
   function classDefinitionFor(entry: CharacterClass) {
-    const definitions = entry.class_definition_kind === "custom" ? customClasses.value : systemClasses.value;
-    return (definitions ?? []).find(definition => definition.id === entry.class_definition_id) ?? null;
+    const pool = entry.class_definition_kind === "custom" ? definitions.value.custom : definitions.value.system;
+    return pool.find(definition => definition.id === entry.class_definition_id) ?? null;
   }
 
   function subclassDefinitionFor(entry: CharacterClass) {
-    return (customSubclasses.value ?? []).find(definition => definition.id === entry.subclass_definition_id) ?? null;
+    return definitions.value.subclasses.find(definition => definition.id === entry.subclass_definition_id) ?? null;
   }
 
   return { characterClasses, classDefinitionFor, subclassDefinitionFor };

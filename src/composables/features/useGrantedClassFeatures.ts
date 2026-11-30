@@ -1,12 +1,11 @@
 import { computed, toValue, type MaybeRefOrGetter } from "vue";
 import { useAllCampaignCharacterClasses, useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { useParty } from "@/composables/party/useParty";
-import { useAllCustomClasses, useAllSystemClasses } from "@/composables/rules/useCustomClasses";
-import { useAllCustomSubclasses } from "@/composables/rules/useCustomSubclasses";
+import { useClassDefinitionsByIds } from "@/composables/rules/useClassDefinitionsByIds";
 import { useFeaturesByIds } from "@/composables/rules/useFeatures";
 import { levelsSpent as levelsSpentOn } from "@/lib/party/classLabel";
 import { featureIdsNeeded, grantedFeatures, type GrantedFeature } from "@/rules/features/characterFeatures";
-import { backgroundInputOf, classInputsFor, speciesInputOf, type ClassDefinitionSet } from "@/rules/features/classEngine";
+import { backgroundInputOf, classInputsFor, speciesInputOf } from "@/rules/features/classEngine";
 import { useBackgroundsByIds } from "@/composables/rules/useBackgrounds";
 import { useSpeciesByIds } from "@/composables/rules/useSpecies";
 import type { CharacterClass } from "@/types/multiclass.types";
@@ -19,28 +18,12 @@ import type { PartyMember } from "@/types/party.types";
  */
 export type MemberChoices = Pick<PartyMember, "id" | "class_choices" | "level_choices" | "species_id" | "subrace" | "background_id">;
 
-function useClassDefinitions() {
-  const system = useAllSystemClasses();
-  const custom = useAllCustomClasses();
-  const subclasses = useAllCustomSubclasses();
-  const definitions = computed<ClassDefinitionSet>(() => ({
-    system: system.data.value ?? [],
-    custom: custom.data.value ?? [],
-    subclasses: subclasses.data.value ?? [],
-  }));
-  const loaded = computed(() => system.data.value !== undefined && custom.data.value !== undefined && subclasses.data.value !== undefined);
-  async function settled() {
-    for (const q of [system, custom, subclasses]) if (q.data.value === undefined) await q.suspense();
-  }
-  return { definitions, loaded, settled };
-}
-
 /** One character's granted features and the class rows they came from. */
 export function useMemberGrants(member: MaybeRefOrGetter<MemberChoices | null | undefined>) {
   const memberId = computed(() => toValue(member)?.id);
   const classesQuery = useCharacterClasses(memberId);
-  const defs = useClassDefinitions();
   const classRows = computed<CharacterClass[] | undefined>(() => classesQuery.data.value);
+  const defs = useClassDefinitionsByIds(classRows);
 
   const inputs = computed(() => classInputsFor(classRows.value ?? [], defs.definitions.value));
   const { data: speciesById, isLoading: speciesLoading, settled: speciesSettled } = useSpeciesByIds(() => [toValue(member)?.species_id]);
@@ -89,7 +72,7 @@ export function useMemberGrants(member: MaybeRefOrGetter<MemberChoices | null | 
 export function useCampaignGrants() {
   const classesQuery = useAllCampaignCharacterClasses();
   const partyQuery = useParty();
-  const defs = useClassDefinitions();
+  const defs = useClassDefinitionsByIds(() => classesQuery.data.value);
 
   const rowsByMember = computed(() => {
     const rows = classesQuery.data.value;

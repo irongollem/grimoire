@@ -23,7 +23,7 @@ import { computed } from "vue";
 import { useQueryClient } from "@tanstack/vue-query";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import { useCharacterClasses, useUpdateCharacterClass } from "@/composables/party/useCharacterClasses";
-import { useAllCustomSubclasses } from "@/composables/rules/useCustomSubclasses";
+import { useClassDefinitionsByIds } from "@/composables/rules/useClassDefinitionsByIds";
 import { useToast } from "@/composables/useToast";
 import { subclassVariantLabel, subclassVariantOptions } from "@/levelup/subclassSpells";
 
@@ -39,12 +39,13 @@ const props = defineProps<{ memberId: string }>();
 const toast = useToast();
 const queryClient = useQueryClient();
 const { data: classes } = useCharacterClasses(computed(() => props.memberId));
-const { data: subclasses } = useAllCustomSubclasses();
+// The subclasses the rows name, by id: another edition's subclass still shows its variant.
+const { definitions } = useClassDefinitionsByIds(classes);
 const { mutateAsync: updateClass, isPending } = useUpdateCharacterClass();
 
 const rows = computed(() =>
   (classes.value ?? []).flatMap((row) => {
-    const subclass = (subclasses.value ?? []).find((s) => s.id === row.subclass_definition_id);
+    const subclass = definitions.value.subclasses.find((s) => s.id === row.subclass_definition_id);
     const options = subclassVariantOptions(subclass);
     if (!subclass || options.length === 0) return [];
     return [{

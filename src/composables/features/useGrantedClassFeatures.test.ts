@@ -10,11 +10,9 @@ const { fake } = await vi.hoisted(async () => {
 });
 vi.mock("@/lib/supabase", () => ({ supabase: fake.client, getCurrentUser: () => ({ id: "u1" }) }));
 
-// The class side is not what is under test: a character with no class rows and no class definitions.
+// The class side is not what is under test: a character with no class rows, so no definitions are read.
 const { none } = vi.hoisted(() => ({ none: () => ({ data: { value: [] as unknown[] }, suspense: async () => undefined }) }));
 vi.mock("@/composables/party/useCharacterClasses", () => ({ useCharacterClasses: none, useAllCampaignCharacterClasses: none }));
-vi.mock("@/composables/rules/useCustomClasses", () => ({ useAllSystemClasses: none, useAllCustomClasses: none }));
-vi.mock("@/composables/rules/useCustomSubclasses", () => ({ useAllCustomSubclasses: none }));
 
 import { useMemberGrants } from "./useGrantedClassFeatures";
 import { engineFeaturesOf } from "@/rules/features/classEngine";

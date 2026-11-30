@@ -1,8 +1,7 @@
 import { computed, type Ref } from "vue";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { levelsSpent as levelsSpentOn } from "@/lib/party/classLabel";
-import { useAllSystemClasses, useAllCustomClasses } from "@/composables/rules/useCustomClasses";
-import { useAllCustomSubclasses } from "@/composables/rules/useCustomSubclasses";
+import { useClassDefinitionsByIds } from "@/composables/rules/useClassDefinitionsByIds";
 import { useFeaturesByIds } from "@/composables/rules/useFeatures";
 import {
   actionsByActivation,
@@ -29,19 +28,13 @@ import type { PartyMember } from "@/types/party.types";
 export function useCharacterFeatures(member: Ref<PartyMember>) {
   const memberId = computed(() => member.value.id);
   const classesQuery = useCharacterClasses(memberId);
-  const systemQuery = useAllSystemClasses();
-  const customQuery = useAllCustomClasses();
-  const subclassQuery = useAllCustomSubclasses();
+  const defs = useClassDefinitionsByIds(() => classesQuery.data.value);
 
   // What the character's rules follow: the levels given to classes, not `member.level` (which also counts unspent ones).
   const levelsSpent = computed(() => levelsSpentOn(classesQuery.data.value));
 
   const classInputs = computed<GrantedClassInput[]>(() =>
-    classInputsFor(classesQuery.data.value ?? [], {
-      system: systemQuery.data.value ?? [],
-      custom: customQuery.data.value ?? [],
-      subclasses: subclassQuery.data.value ?? [],
-    }),
+    classInputsFor(classesQuery.data.value ?? [], defs.definitions.value),
   );
 
   // The character's species and subrace grant their trait rows beside the classes' features (#911 wave 3a).
@@ -92,7 +85,7 @@ export function useCharacterFeatures(member: Ref<PartyMember>) {
     computeSpellcastingByClass(
       member.value,
       classesQuery.data.value ?? [],
-      { system: systemQuery.data.value ?? [], custom: customQuery.data.value ?? [], subclasses: subclassQuery.data.value ?? [] },
+      defs.definitions.value,
       member.value.ruleset,
     ),
   );
@@ -107,15 +100,12 @@ export function useCharacterFeatures(member: Ref<PartyMember>) {
   const error = computed(
     () =>
       classesQuery.error.value ??
-      systemQuery.error.value ??
-      customQuery.error.value ??
-      subclassQuery.error.value ??
+      defs.error.value ??
       featuresQuery.error.value ??
       null,
   );
   const isPending = computed(
-    () => classesQuery.isPending.value || systemQuery.isPending.value || customQuery.isPending.value ||
-      subclassQuery.isPending.value || (featureIds.value.length > 0 && featuresQuery.isPending.value),
+    () => classesQuery.isPending.value || defs.isPending.value || (featureIds.value.length > 0 && featuresQuery.isPending.value),
   );
 
   // Pools are derived from definitions, so a derivation is only trustworthy once
@@ -124,11 +114,12 @@ export function useCharacterFeatures(member: Ref<PartyMember>) {
   const complete = computed(() => {
     const rows = classesQuery.data.value;
     if (!rows) return false;
-    const resolved = rows.every((cc) => {
-      const definitions = cc.class_definition_kind === "custom" ? customQuery.data.value : systemQuery.data.value;
-      if (!(definitions ?? []).some((d) => d.id === cc.class_definition_id)) return false;
+    const { system, custom, subclasses } = defs.definitions.value;
+    const resolved = defs.loaded.value && rows.every((cc) => {
+      const definitions = cc.class_definition_kind === "custom" ? custom : system;
+      if (!definitions.some((d) => d.id === cc.class_definition_id)) return false;
       if (!cc.subclass_definition_id) return true;
-      return (subclassQuery.data.value ?? []).some((d) => d.id === cc.subclass_definition_id);
+      return subclasses.some((d) => d.id === cc.subclass_definition_id);
     });
     const featuresSettled = featureIds.value.length === 0 || (!featuresQuery.isPending.value && !featuresQuery.isError.value);
     return resolved && featuresSettled && !speciesLoading.value && !backgroundLoading.value;

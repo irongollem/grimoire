@@ -121,7 +121,7 @@ import type { Spell } from "@/types/spell.types";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import { useSpeciesByIds } from "@/composables/rules/useSpecies";
 import { useCharacterSpellsWithDetails } from "@/composables/party/useCharacterSpells";
-import { useAllCustomClasses, useAllSystemClasses } from "@/composables/rules/useCustomClasses";
+import { useClassDefinitionsByIds } from "@/composables/rules/useClassDefinitionsByIds";
 import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
 import { jackOfAllTradesBonus, skillCheckBonus, type JackOfAllTrades } from "@/rules/skillCheck";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
@@ -136,7 +136,6 @@ import { fetchLibraryMonsterArtEntry } from "@/composables/library/useLibraryMon
 import { withLibraryArt } from "@/lib/library/monsterArtLayers";
 import { pickSpellcastingStats } from "@/types/multiclass.types";
 import { computeSpellcastingByClass } from "@/rules/spellcastingByClass";
-import { useAllCustomSubclasses } from "@/composables/rules/useCustomSubclasses";
 
 const { combatant, member, monsters, chatSilent = false } = defineProps<{
   combatant: RunCombatant;
@@ -178,14 +177,13 @@ const { data: playerSpells } = useCharacterSpellsWithDetails(memberId);
 const { data: characterClasses } = useCharacterClasses(memberId);
 const className = computed(() => classLabel(characterClasses.value));
 const { jack, settledJack } = useJackOfAllTrades(() => member);
-const { data: allSystemClasses } = useAllSystemClasses();
-const { data: allCustomClasses } = useAllCustomClasses();
-const { data: allSubclasses } = useAllCustomSubclasses();
+// The character's own definitions by id, not an edition-filtered list.
+const { definitions: classDefinitions } = useClassDefinitionsByIds(characterClasses);
 
 const spellcastingByClass = computed(() => computeSpellcastingByClass(
   member,
   characterClasses.value ?? [],
-  { system: allSystemClasses.value ?? [], custom: allCustomClasses.value ?? [], subclasses: allSubclasses.value ?? [] },
+  classDefinitions.value,
   ruleset.value,
 ));
 

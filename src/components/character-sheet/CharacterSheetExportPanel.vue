@@ -116,7 +116,7 @@ import CharacterSheetRenderer from "@/components/character-sheet/CharacterSheetR
 import IllustratedSheetDocument from "@/components/character-sheet/illustrated/IllustratedSheetDocument.vue";
 import type { PartyMember } from "@/types/party.types";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
-import { useAllCustomClasses, useAllSystemClasses } from "@/composables/rules/useCustomClasses";
+import { useClassDefinitionsByIds } from "@/composables/rules/useClassDefinitionsByIds";
 import type { SheetClassInput } from "@/rules/sheetClassData";
 import type { PartyInventoryItem } from "@/types/inventory.types";
 import type { Item } from "@/types/item.types";
@@ -130,7 +130,6 @@ import {
   type SheetMode,
   type IllustratedTheme,
 } from "@/composables/party/useCharacterSheetPdf";
-import { useAllCustomSubclasses } from "@/composables/rules/useCustomSubclasses";
 import type { SheetPageSize, SheetTheme } from "@/components/character-sheet/illustrated/sheetTypes";
 
 const { member, inventory, storageKey, speciesName = null, sensesText = null, backgroundName = null, items = [] } = defineProps<{
@@ -159,12 +158,11 @@ const { jack, settledJack } = useJackOfAllTrades(() => member);
 // than print a guess; a classless character is a loaded, empty row list.
 const memberId = computed(() => member.id);
 const { data: classRows } = useCharacterClasses(memberId);
-const { data: systemClasses } = useAllSystemClasses();
-const { data: customClasses } = useAllCustomClasses();
-const { data: customSubclasses } = useAllCustomSubclasses();
+// By the rows' own ids, never an edition-filtered list: `loaded` is for the rows' current ids.
+const classDefinitions = useClassDefinitionsByIds(classRows);
 const classInput = computed<SheetClassInput | null>(() =>
-  classRows.value && systemClasses.value && customClasses.value && customSubclasses.value
-    ? { rows: classRows.value, definitions: { system: systemClasses.value, custom: customClasses.value, subclasses: customSubclasses.value } }
+  classRows.value && classDefinitions.loaded.value
+    ? { rows: classRows.value, definitions: classDefinitions.definitions.value }
     : null,
 );
 
