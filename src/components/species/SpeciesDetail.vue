@@ -212,7 +212,7 @@ import { useRuleset } from "@/composables/rules/useRuleset";
 import { checkMechanics } from "@/components/features/featureDraft";
 import { markEdited } from "@/ai/provenance";
 import { deepEqual } from "@/lib/utils";
-import { traitDraftOf } from "@/rules/speciesTraits";
+import { speciesTraitIds, traitDraftOf } from "@/rules/speciesTraits";
 import { asiToString, DEFAULT_WALK_SPEED, setSpeedMode, speciesHasWalkSpeed, walkSpeedFromSubrace } from "@/rules/speciesStats";
 
 const props = defineProps<{ species?: Species | null }>();
@@ -322,6 +322,12 @@ const traitsPending = computed(() => !!props.species && loadedFor.value !== prop
 function loadTraitDrafts() {
   const s = props.species;
   if (!s || loadedFor.value === s.id || traitRows.isPending.value) return;
+  // A save deletes every trait row the drafts do not keep, so drafts built from a failed or short read must never count as
+  // loaded: Save stays off until every row the species lists has arrived.
+  if (traitRows.isError.value || speciesTraitIds(s).some((id) => !traitRows.rowsById.value.has(id))) {
+    if (traitRows.isError.value) saveError.value = "This species' traits could not be loaded, so it cannot be saved. Reload and try again.";
+    return;
+  }
   form.traits = traitRows.rowsOf(s.features).map(traitDraftOf);
   (s.subraces ?? []).forEach((sr, i) => {
     if (form.subraces[i]) form.subraces[i].traits = traitRows.rowsOf(sr.features).map(traitDraftOf);

@@ -666,3 +666,33 @@ describe("resolveUnenabledSources — unenabled library sources", () => {
     expect(mocks.eqCalls).toEqual([]);
   });
 });
+
+// A copied species lists trait rows of its own, never the source's: deleting either species deletes the rows its map lists.
+describe("copying a species copies its trait rows", () => {
+  const species = {
+    id: "sp1",
+    user_id: "user-1",
+    name: "Stoutfolk",
+    campaign_id: "camp-a",
+    granted_spells: [],
+    features: { "1": ["t1", "official"] },
+    subraces: [{ name: "Deep", features: { "1": ["t2"] } }],
+  };
+  const trait = (id: string, user_id: string | null) => ({ id, user_id, campaign_id: user_id ? "camp-a" : null, kind: "species_trait", name: id });
+
+  // Bug caught: the copy's `features` map kept the source's ids, so both species shared (and deleting one deleted) the rows.
+  it("gives the copy its own rows in the target campaign, remaps species and subrace maps, and shares an official row", async () => {
+    queueSelect("species", [species]);
+    queueSelect("class_features", [trait("t1", "user-1"), trait("t2", "user-1"), trait("official", null)]);
+    const sources = await loadCopySources({ table: "species", ids: ["sp1"] });
+    const plan = planCopyFor(sources, "camp-b");
+
+    expect(plan.featurePayloads).toHaveLength(2);
+    expect(plan.featurePayloads.every((r) => r.campaign_id === "camp-b" && r.user_id === "user-1")).toBe(true);
+    const [copy] = plan.payloads as [typeof species];
+    const [t1Copy, t2Copy] = plan.featurePayloads.map((r) => r.id);
+    expect(copy.features["1"]).toEqual([t1Copy, "official"]);
+    expect(copy.subraces[0]!.features["1"]).toEqual([t2Copy]);
+    expect(t1Copy).not.toBe("t1");
+  });
+});

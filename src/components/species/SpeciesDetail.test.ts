@@ -31,13 +31,14 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn().mockResolvedValue({ id: "existing-species" }),
 }));
 // A species lists its traits by id; the rows are read apart. Held still here, so a test says which rows exist and when they arrive.
-const traits = vi.hoisted(() => ({ rows: new Map<string, unknown>(), pending: { value: false } }));
+const traits = vi.hoisted(() => ({ rows: new Map<string, unknown>(), pending: { value: false }, error: { value: false } }));
 vi.mock("@/composables/features/useSpeciesGrants", () => ({
   useSpeciesTraits: () => ({
     rowsById: ref(traits.rows),
     rowsOf: (map: Record<string, string[]> | null | undefined) =>
       Object.values(map ?? {}).flat().flatMap((id) => (traits.rows.has(id) ? [traits.rows.get(id)] : [])),
     isPending: computed(() => traits.pending.value),
+    isError: computed(() => traits.error.value),
   }),
 }));
 vi.mock("@/composables/rules/useRuleset", () => ({ useRuleset: () => ({ ruleset: ref("2024") }) }));
@@ -69,6 +70,7 @@ describe("SpeciesDetail scope default", () => {
     activeCampaignId.value = "campaign-1";
     traits.rows = new Map();
     traits.pending.value = false;
+    traits.error.value = false;
     mocks.create.mockClear();
     mocks.update.mockClear();
   });
@@ -168,6 +170,22 @@ describe("SpeciesDetail scope default", () => {
     await (wrapper.vm as unknown as { save: () => Promise<void> }).save();
     expect(mocks.update).not.toHaveBeenCalled();
     expect((wrapper.vm as unknown as { canSave: boolean }).canSave).toBe(false);
+  });
+
+  // Bug caught: drafts built from a failed or short trait read were marked loaded, and Save deleted every row the drafts lacked.
+  it("does not save while the trait read failed or returned fewer rows than the species lists", async () => {
+    traits.error.value = true;
+    const failed = mountDetail({ id: "s1", campaign_id: null, name: "Down", speed: { walk: 30 }, features: { "1": ["t1"] } } as unknown as Species);
+    await (failed.vm as unknown as { save: () => Promise<void> }).save();
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect((failed.vm as unknown as { canSave: boolean }).canSave).toBe(false);
+
+    traits.error.value = false;
+    traits.rows = new Map([["t1", { id: "t1", name: "Only", description: "", mechanics: {} }]]);
+    const short = mountDetail({ id: "s2", campaign_id: null, name: "Short", speed: { walk: 30 }, features: { "1": ["t1", "t2"] } } as unknown as Species);
+    await (short.vm as unknown as { save: () => Promise<void> }).save();
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect((short.vm as unknown as { canSave: boolean }).canSave).toBe(false);
   });
 
   // Bug caught: a half-filled effect saved as whatever the parser could read, so a DM who meant a darkvision range saved a

@@ -8,6 +8,8 @@ import { CONNECTIONS_KEY } from "@/lib/campaignLiveSync/registry";
 import { BULK_SCOPE_QUERY_KEY, type BulkScopeTable } from "@/composables/campaign/useBulkCampaignScope";
 import {
   buildCopyPlan,
+  copySpeciesTraits,
+  speciesTraitIds,
   buildCopySetPlan,
   JOIN_TABLES_FOR_ENTITY,
   joinRowReferencedIds,
@@ -81,6 +83,8 @@ export interface CopySources {
   /** Join-table rows riding along with the batch — always empty for the
    *  eight tables that never produce one. See `JOIN_TABLES_FOR_ENTITY`. */
   joinRows: CopySetJoinRow[];
+  /** The `class_features` rows a species' `features` map lists, to be copied with it; always empty for other tables. */
+  traitRows: Record<string, unknown>[];
   referenced: ReadonlyMap<string, ReferencedRow>;
   userId: string;
 }
@@ -90,6 +94,8 @@ export interface CopyPlanForTarget {
   /** Join-table insert payloads, keyed by table — always `{}` for the eight
    *  tables that never produce one. See `buildCopySetPlan`. */
   linkPayloads: Partial<Record<CopyJoinTable, Record<string, unknown>[]>>;
+  /** The species' own trait rows, inserted before the species they belong to; empty for every other table. */
+  featurePayloads: Record<string, unknown>[];
   dropped: DroppedReference[];
 }
 
@@ -116,6 +122,8 @@ export interface CopyToCampaignInput {
   /** Already-planned join-row insert payloads, from `planCopyFor` — always
    *  `{}` for the eight tables that never produce one. */
   linkPayloads: Partial<Record<CopyJoinTable, Record<string, unknown>[]>>;
+  /** The plan's trait rows for a species copy, from `planCopyFor`; omitted for every other table. */
+  featurePayloads?: Record<string, unknown>[];
   /** The plan's own drop report, carried straight through to the result — the
    *  write does not change what was dropped, only whether it happened. */
   dropped: DroppedReference[];
@@ -271,13 +279,15 @@ export async function loadCopySources({ table, ids }: LoadCopySourcesInput): Pro
     JOIN_ENTITY_TABLES.has(table) ? fetchJoinRowsForBatch(table as "npcs" | "factions", ids) : Promise.resolve([]),
   ]);
   const referenced = await resolveReferencedRows(table, sourceRows, joinRows);
+  const traitIds = table === "species" ? [...new Set(sourceRows.flatMap(speciesTraitIds))] : [];
+  const traitRows = traitIds.length ? await fetchRows("class_features", traitIds, "*") : [];
   // The copy is owned by whoever is copying (see buildCopyPlan). No session
   // means no owner to give it, and RLS would reject the insert anyway — say
   // so here rather than letting a non-null assertion throw a TypeError two
   // frames later with nothing in it a reader can act on.
   const user = getCurrentUser();
   if (!user) throw new Error("Sign in again to copy content to another campaign.");
-  return { table, sourceRows, joinRows, referenced, userId: user.id };
+  return { table, sourceRows, joinRows, traitRows, referenced, userId: user.id };
 }
 
 /**
@@ -301,18 +311,26 @@ export function planCopyFor(sources: CopySources, targetCampaignId: string | nul
     return {
       payloads: setPlan.payloads.map((p) => p.payload),
       linkPayloads: setPlan.linkPayloads,
+      featurePayloads: [],
       dropped: setPlan.dropped,
     };
   }
 
   const payloads: Record<string, unknown>[] = [];
+  const featurePayloads: Record<string, unknown>[] = [];
   const dropped: DroppedReference[] = [];
   for (const row of sources.sourceRows) {
     const plan = buildCopyPlan(sources.table, row, targetCampaignId, sources.userId, sources.referenced);
-    payloads.push(plan.payload);
+    if (sources.table === "species") {
+      const own = copySpeciesTraits(plan.payload, sources.traitRows, targetCampaignId, sources.userId);
+      payloads.push(own.payload);
+      featurePayloads.push(...own.rows);
+    } else {
+      payloads.push(plan.payload);
+    }
     dropped.push(...plan.dropped);
   }
-  return { payloads, linkPayloads: {}, dropped: mergeDropped(dropped) };
+  return { payloads, linkPayloads: {}, featurePayloads, dropped: mergeDropped(dropped) };
 }
 
 /**
@@ -370,8 +388,24 @@ const EMBED_ENTITY_FOR_TABLE: Partial<Record<BulkScopeTable, EmbedManyEntity>> =
   monsters: "monster",
 };
 
+async function removeFeatureRows(ids: readonly string[]) {
+  if (ids.length) await supabase.from("class_features").delete().in("id", ids);
+}
+
 async function copyToCampaign(input: CopyToCampaignInput): Promise<CopyToCampaignResult> {
   const { table, payloads, linkPayloads, dropped, needsSources } = input;
+
+  // A species' own trait rows go in first: the species' `features` map names them, so they must exist before it does.
+  // Rows nothing lists would be orphans, so a failed species insert takes them away again.
+  const featureIds: string[] = [];
+  for (const chunk of chunkArray(input.featurePayloads ?? [], CHUNK_SIZE)) {
+    const { data, error } = await fromDynamicTable("class_features").insert(chunk).select("id");
+    if (error) {
+      await removeFeatureRows(featureIds);
+      throw error;
+    }
+    featureIds.push(...(data ?? []).map((r) => r.id as string));
+  }
 
   const insertedIds: string[] = [];
   // One background chain for the whole copy, so the in-flight bound holds
@@ -385,7 +419,10 @@ async function copyToCampaign(input: CopyToCampaignInput): Promise<CopyToCampaig
     // puzzle_rooms, npcs, factions) rejects here uncaught — the caller turns
     // it into the paywall, this mutation does not own that decision.
     const { data, error } = await fromDynamicTable(table).insert(chunk).select("id");
-    if (error) throw error;
+    if (error) {
+      if (!insertedIds.length) await removeFeatureRows(featureIds);
+      throw error;
+    }
     const chunkIds = (data ?? []).map((r) => r.id as string);
     insertedIds.push(...chunkIds);
 

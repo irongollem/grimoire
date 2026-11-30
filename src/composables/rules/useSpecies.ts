@@ -6,7 +6,7 @@ import type { Tables } from "@/types/database.generated";
 import { deleteUnreferencedByPublicUrl } from "@/lib/storage";
 import type { Species, SpeciesInsert, SpeciesSubrace, SpeciesSubraceDraft, SpeciesTraitDraft, SpeciesUpdate } from "@/types/species.types";
 import { featureMapOf, speciesTraitIds, traitIdsOf, traitRowsOf } from "@/rules/speciesTraits";
-import { saveFeatureRows, type FeatureRowScope } from "@/composables/features/saveFeatureRows";
+import { deleteFeatureRows, saveFeatureRows, type FeatureRowScope } from "@/composables/features/saveFeatureRows";
 import { fetchFeaturesByIds } from "@/composables/rules/useFeatures";
 import { useLibrarySourceSlugs } from "@/composables/library/useEnabledSources";
 import { isUuid } from "@/lib/library/contentIdentity";
@@ -71,9 +71,15 @@ async function saveSpeciesTraits(
   subraces: readonly SpeciesSubraceDraft[] | null | undefined,
   scope: FeatureRowScope,
   ownIds: ReadonlySet<string>,
-): Promise<{ features: Species["features"]; subraces: SpeciesSubrace[] | null }> {
-  const [own, ...perSubrace] = await saveFeatureRows("species_trait", [traits, ...(subraces ?? []).map((sub) => sub.traits)], scope, ownIds);
+): Promise<{ features: Species["features"]; subraces: SpeciesSubrace[] | null; dropped: string[] }> {
+  const groups = [traits, ...(subraces ?? []).map((sub) => sub.traits)];
+  // The rows no draft kept are deleted by the caller once the species no longer lists them: a failed species write must
+  // not leave a map naming rows that are gone.
+  const [own, ...perSubrace] = await saveFeatureRows("species_trait", groups, scope, ownIds, { deferDeletes: true });
+  const keptIds = new Set([own, ...perSubrace].flat());
+  const dropped = [...ownIds].filter((id) => !keptIds.has(id));
   return {
+    dropped,
     features: featureMapOf(own),
     subraces: subraces
       ? subraces.map(({ traits: _drafts, ...sub }, i) => ({ ...sub, features: featureMapOf(perSubrace[i]) }))
@@ -110,7 +116,7 @@ async function updateSpecies(id: string, update: SpeciesUpdate): Promise<Species
   if (subraces !== undefined && traits === undefined) {
     throw new Error("A species' subraces are written with its traits: their trait rows are saved together");
   }
-  let features: { features: Species["features"]; subraces: SpeciesSubrace[] | null } | null = null;
+  let features: Awaited<ReturnType<typeof saveSpeciesTraits>> | null = null;
   if (traits !== undefined) {
     const before = await fetchSpecies(id);
     // Without subraces in the update, only the species' own rows are the draft's to keep or drop.
@@ -138,6 +144,7 @@ async function updateSpecies(id: string, update: SpeciesUpdate): Promise<Species
     .select()
     .single();
   if (error) throw error;
+  if (features) await deleteFeatureRows(features.dropped);
   return data as Species;
 }
 

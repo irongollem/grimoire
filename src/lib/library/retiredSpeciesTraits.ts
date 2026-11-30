@@ -57,7 +57,7 @@ function oldTraits(value: unknown): OldTrait[] {
 
 function mechanicsOf(trait: OldTrait, armor: PassiveEffect | null): FeatureMechanics {
   const passive: PassiveEffect[] = [...(trait.carries_as_larger ? [CARRY_EFFECT] : []), ...(armor ? [armor] : [])];
-  return withStatedSenses(passive.length > 0 ? { passive } : {}, trait.description);
+  return withStatedSenses(passive.length > 0 ? { passive } : {}, trait.description, trait.name);
 }
 
 function traitRow(trait: OldTrait, mechanics: FeatureMechanics, species: Row): Row {
