@@ -7,7 +7,7 @@ import { TABLE_SESSIONS_KEY } from "@/composables/table/useTableSessions";
 import { useToast } from "@/composables/useToast";
 import { endedByPause, offersNewSitting, type NotNow } from "@/lib/table/solo/sittingLength";
 import type { TurnFailure } from "@/lib/table/solo/turnRefusal";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 
 /** What the sitting's lifecycle reads from the page, as getters so none of it is read before it exists. */
 export interface SittingLifecycleDeps {
@@ -36,7 +36,7 @@ export function useSittingLifecycle(deps: SittingLifecycleDeps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const toast = useToast();
-  const appUi = useAppUiStore();
+  const tableUi = useTableUiStore();
   const leaveTable = useLeaveTable();
 
   // How long this sitting is and how long it has stood idle (`sittingLength.ts`). A reopened sitting brings both
@@ -124,7 +124,7 @@ export function useSittingLifecycle(deps: SittingLifecycleDeps) {
     }
     deps.stopVoice();
     // Getting up from the table is going back to being the Dungeon Master.
-    appUi.exitTablePlay();
+    tableUi.exitTablePlay();
     await router.push("/table");
   }
 

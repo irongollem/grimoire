@@ -1,4 +1,5 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import { safeSessionStorage } from "@/lib/safeLocalStorage";
 import { defineComponent, h } from "vue";
 import { mount, flushPromises } from "@vue/test-utils";
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
@@ -7,7 +8,7 @@ import { findMyConnection, usePlayerConnections, useViewerMemberId } from "./use
 import { useAuthStore } from "@/stores/auth";
 import type { CampaignMember } from "@/types/campaign.types";
 import { useCampaignStore } from "@/stores/campaign";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import type { Connection } from "@/types/connections.types";
 
 const { fake } = await vi.hoisted(async () => {
@@ -36,13 +37,16 @@ function run() {
   return result;
 }
 
+// Playing a character is kept for the tab in session storage; a test must not hand it to the next one.
+afterEach(() => safeSessionStorage().clear());
+
 describe("usePlayerConnections", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     fake.reset();
   });
 
-  // The server answers by who is looking: the previewed character for a DM,
+  // The server answers by who is looking: the played character for a DM,
   // nobody-in-particular for a real player (null).
   function knownTo(memberId: string | null) {
     fake.onRpc("get_player_connections", (args) =>
@@ -50,18 +54,17 @@ describe("usePlayerConnections", () => {
     );
   }
 
-  it("a DM previewing a character reads what that character knows", async () => {
+  it("a DM playing a character reads what that character knows", async () => {
     useCampaignStore().activeCampaignId = "c1";
-    const app = useAppUiStore();
-    app.dmPreviewMode = true;
-    app.dmPreviewPartyMemberId = "pm-9";
+    const app = useTableUiStore();
+    app.enterTablePlay("pm-9");
     knownTo("pm-9");
     const q = run();
     await flushPromises();
     expect(q.data.value).toHaveLength(1);
   });
 
-  it("a real player reads as themself, not as a previewed character", async () => {
+  it("a real player reads as themself, not as a played character", async () => {
     useCampaignStore().activeCampaignId = "c1";
     knownTo(null);
     const q = run();
@@ -100,9 +103,8 @@ describe("useViewerMemberId", () => {
     const viewer = useViewerMemberId();
     expect(viewer.value).toBe("pm-seat");
 
-    const app = useAppUiStore();
-    app.dmPreviewMode = true;
-    app.dmPreviewPartyMemberId = "pm-preview";
+    const app = useTableUiStore();
+    app.enterTablePlay("pm-preview");
     expect(viewer.value).toBe("pm-preview");
   });
 

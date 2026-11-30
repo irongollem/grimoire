@@ -4,7 +4,7 @@ import type { Ref } from "vue";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
 import { useCampaignStore } from "@/stores/campaign";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { useToast } from "@/composables/useToast";
 import { loadSettingContent } from "@/settings/content";
 import { NPC_LIST_COLUMNS } from "@/types/npc.types";
@@ -323,11 +323,11 @@ export function useDeleteNpc() {
 /** `enabled` lets a caller that only sometimes needs the list (the Hearth naming a new person) skip the read. */
 export function useSharedNpcs(enabled?: () => boolean) {
   const campaign = useCampaignStore();
-  const appUi = useAppUiStore();
+  const tableUi = useTableUiStore();
   const campaignId = computed(() => campaign.activeCampaignId);
-  // In DM preview the caller is the DM (party_member_id null), so the projection
-  // needs the previewed member id to know whose view to render.
-  const previewMemberId = computed(() => (appUi.dmPreviewMode ? appUi.dmPreviewPartyMemberId : null));
+  // While the DM plays a character the caller is the DM (party_member_id null), so the projection
+  // needs the played character id to know whose view to render.
+  const previewMemberId = computed(() => tableUi.playingAsMemberId);
   return useQuery({
     queryKey: computed(() => [PLAYER_NPCS_KEY, campaignId.value, previewMemberId.value] as const),
     queryFn: async ({ queryKey: [, cid, previewId] }) => {
@@ -350,8 +350,8 @@ export function useSharedNpcs(enabled?: () => boolean) {
 
 /** Fetch player-visible NPCs at specific location IDs (for player atlas). */
 export function useSharedNpcsByLocations(locationIds: Ref<string[]>) {
-  const appUi = useAppUiStore();
-  const previewMemberId = computed(() => (appUi.dmPreviewMode ? appUi.dmPreviewPartyMemberId : null));
+  const tableUi = useTableUiStore();
+  const previewMemberId = computed(() => tableUi.playingAsMemberId);
   return useQuery({
     queryKey: computed(() => [PLAYER_NPCS_KEY, "by-locations", locationIds.value, previewMemberId.value] as const),
     queryFn: async ({ queryKey: [, , ids, previewId] }) => {

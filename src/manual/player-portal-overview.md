@@ -16,7 +16,6 @@ The Player Portal is a completely separate interface from the app you use as DM:
 | **Player** | An account that has joined a campaign in the player role. |
 | **Linked character** | The party member row a player's account currently controls. A player can own several (see Champions), but only one is active at a time. |
 | **Share** | The unit of control you have: almost nothing is visible in the portal until you explicitly mark it shared, per entity. |
-| **DM Preview Mode** | You browsing the portal as a specific player, without a second account. Covered in full on [Previewing as a Player](#previewing-as-a-player). |
 
 ## How players join
 
@@ -103,6 +102,5 @@ Each of those controls lives on the owning feature's own manual page (NPCs, Ques
 ## Related
 
 - [Inviting Players](#inviting-players): generating and managing invite links.
-- [Previewing as a Player](#previewing-as-a-player): seeing the portal through a specific character's eyes.
 - [Character, Inventory & Spells](#character-inventory-spells): the character sheet, inventory, and spell management surfaces.
 - [Journal, Party & Live Play](#journal-party-live-play): journal, party view, Reliquary, and the live encounter panel.

@@ -18,7 +18,7 @@ function shouldSeeDisguise(
   viewerIsDm = false,
 ): boolean {
   if (!isInDisguise(member)) return false;
-  // DM (not in preview mode) and the shapeshifter themselves see the true form.
+  // DM (not when playing a character) and the shapeshifter themselves see the true form.
   if (viewerIsDm) return false;
   if (viewerMemberId === member.id) return false;
   return true;

@@ -8,7 +8,7 @@ import { normaliseIds } from "@/composables/useRowsByIds";
 import { isUuid } from "@/lib/library/contentIdentity";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import type { PlayerVisibleMonster } from "@/types/monster.types";
 
 /** Same keys the by-ids readers use, so an edit's prefix invalidation reaches them. */
@@ -26,7 +26,7 @@ const ART_ENTRIES_KEY = ["library-monster-art", "entries"] as const;
  *    projection, which is small (discovered or pinned rows only) and nulls
  *    `stat_block` unless the DM revealed it, hence `PlayerVisibleMonster`. A
  *    player cannot read the `monsters` table, so no by-id read is attempted.
- *  - A DM, or DM preview, owns the rows: it delegates to `useMonstersByIds`.
+ *  - A DM, or playing a character, owns the rows: it delegates to `useMonstersByIds`.
  *
  *  No source, ruleset or campaign filter on held ids: a creature the party has
  *  met must not vanish because the source was later switched off. Ids that match
@@ -34,10 +34,10 @@ const ART_ENTRIES_KEY = ["library-monster-art", "entries"] as const;
 export function usePlayerMonstersByIds(
   ids: MaybeRefOrGetter<readonly (string | null | undefined)[]>,
 ): { data: ComputedRef<Map<string, PlayerVisibleMonster>>; isLoading: ComputedRef<boolean> } {
-  const appUi = useAppUiStore();
+  const tableUi = useTableUiStore();
   const auth = useAuthStore();
   const campaign = useCampaignStore();
-  const viewerIsDm = () => appUi.dmPreviewMode || auth.isDM;
+  const viewerIsDm = () => tableUi.playingAs || auth.isDM;
 
   const unique = computed(() => normaliseIds(toValue(ids)));
   const dmIds = computed(() => (viewerIsDm() ? unique.value : []));

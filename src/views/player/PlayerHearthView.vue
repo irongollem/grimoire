@@ -6,17 +6,9 @@
       <h1 class="hearth-title text-heading-lg leading-tight md:text-display">{{ campaignName }}</h1>
     </header>
 
-    <!-- DM preview with nobody picked: the same note the character sheet gives. -->
-    <p
-      v-if="!member && appUi.dmPreviewMode"
-      class="py-12 text-center text-body italic text-muted-foreground"
-    >
-      Select a character above to preview their Hearth.
-    </p>
-
     <!-- Not settled yet: a returning player must not see the welcome page flash
          before their own Hearth, nor the between-sessions page before the table. -->
-    <BannerLoader v-else-if="isSettling" class="mx-auto my-12 h-8" />
+    <BannerLoader v-if="isSettling" class="mx-auto my-12 h-8" />
 
     <p
       v-else-if="memberId && partyFailed"
@@ -110,7 +102,7 @@ import { usePlayerSessionState } from "@/composables/campaign/useCampaignSession
 import { useActiveParty } from "@/composables/party/useActiveParty";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import type { PartyMember } from "@/types/party.types";
 
 /**
@@ -123,15 +115,15 @@ import type { PartyMember } from "@/types/party.types";
  * on screen, which an `order`-based reshuffle would break.
  */
 const auth = useAuthStore();
-const appUi = useAppUiStore();
+const tableUi = useTableUiStore();
 const campaign = useCampaignStore();
 
 const campaignName = computed(() => campaign.activeCampaign?.name ?? "Hearth");
 
-// Resolved exactly as the character sheet does, so preview mode shows the
-// previewed player's Hearth.
+// Resolved exactly as the character sheet does, so a DM playing a character sees
+// that character's Hearth.
 const { data: party, isError: partyFailed } = useActiveParty();
-const memberId = computed(() => (appUi.dmPreviewMode ? appUi.dmPreviewPartyMemberId : auth.linkedPartyMemberId));
+const memberId = computed(() => (tableUi.playingAsMemberId ?? auth.linkedPartyMemberId));
 const member = computed<PartyMember | null>(() =>
   memberId.value && party.value ? (party.value.find((m) => m.id === memberId.value) ?? null) : null,
 );
@@ -166,9 +158,9 @@ usePlayerCalendarEventsRange(
   computed(() => campaign.todayYear),
   computed(() => campaign.todayYear + 1),
 );
-// The Hearth does not mount the notes list in DM preview (they are the
+// The Hearth does not mount the notes list when playing a character (they are the
 // player's private notes), so neither may this read.
-useMyRecentNotes(3, () => !appUi.dmPreviewMode);
+useMyRecentNotes(3, () => !tableUi.playingAs);
 const isRunning = computed(() => session.value?.isRunning === true);
 const startedAt = computed(() => session.value?.startedAt ?? null);
 </script>

@@ -1,6 +1,6 @@
 <template>
   <HearthSection v-if="shown.length > 0" title="Your DM asks…">
-    <p v-if="appUi.dmPreviewMode" class="text-caption italic text-muted-foreground">The player answers here.</p>
+    <p v-if="tableUi.playingAs" class="text-caption italic text-muted-foreground">This character's player answers here.</p>
     <div class="flex flex-col gap-6">
       <PlayerTableQuestion
         v-for="q in shown"
@@ -11,7 +11,7 @@
         :user-id="userId"
         :member-names="memberNames"
         :is-child="isChild"
-        :read-only="appUi.dmPreviewMode"
+        :read-only="tableUi.playingAs"
       />
     </div>
   </HearthSection>
@@ -26,7 +26,7 @@ import { useActiveParty } from "@/composables/party/useActiveParty";
 import { useTableQuestionAnswers, useTableQuestions } from "@/composables/tableQuestions/useTableQuestions";
 import { questionsToShow } from "@/lib/tableQuestions/hearthQuestions";
 import { useAuthStore } from "@/stores/auth";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import type { PartyMember } from "@/types/party.types";
 import type { TableQuestionAnswer } from "@/types/tableQuestion.types";
 
@@ -39,15 +39,15 @@ import type { TableQuestionAnswer } from "@/types/tableQuestion.types";
 const { member } = defineProps<{ member: PartyMember }>();
 
 const auth = useAuthStore();
-const appUi = useAppUiStore();
+const tableUi = useTableUiStore();
 const { isChild } = useChildAccount();
 const { data: questions } = useTableQuestions();
 const { data: party } = useActiveParty();
 const ids = computed(() => (questions.value ?? []).map((q) => q.id));
 const { data: answers } = useTableQuestionAnswers(ids);
 
-// In DM preview the viewer is the DM, so nothing is "theirs": show open ones and outcomes only.
-const userId = computed(() => (appUi.dmPreviewMode ? null : (auth.user?.id ?? null)));
+// While the DM plays a character the viewer is the DM, so nothing is "theirs": show open ones and outcomes only.
+const userId = computed(() => (tableUi.playingAs ? null : (auth.user?.id ?? null)));
 // Settled means the answers have arrived too: shown earlier, every open question
 // reads as unanswered for a moment and a returning player sees their pick vanish.
 const settled = computed(() => questions.value !== undefined && (ids.value.length === 0 || answers.value !== undefined));

@@ -19,7 +19,7 @@
     </template>
   </EmptyState>
 
-  <InventorNotebook v-else :key="discipline.id" :discipline-id="discipline.id" :member="member" :previewing="appUi.dmPreviewMode" />
+  <InventorNotebook v-else :key="discipline.id" :discipline-id="discipline.id" :member="member" :previewing="tableUi.playingAs" />
 </template>
 
 <script setup lang="ts">
@@ -31,11 +31,11 @@ import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
 import InventorNotebook from "@/components/crafting/invention/InventorNotebook.vue";
 import { usePlayerCrafting } from "@/composables/crafting/usePlayerCrafting";
 import { CRAFTING_DISCIPLINES } from "@/lib/crafting/disciplines";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 
 /** A craft's inventor's notebook (#1103): finds the character and the craft, then hands over. */
 const route = useRoute();
-const appUi = useAppUiStore();
+const tableUi = useTableUiStore();
 
 // The notebook reads no recipe, so an empty id list keeps the detail reads idle.
 const { member, loading } = usePlayerCrafting({ recipeIds: () => [] });

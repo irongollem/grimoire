@@ -1,5 +1,6 @@
 import { createPinia, setActivePinia } from "pinia";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, afterEach } from "vitest";
+import { safeSessionStorage } from "@/lib/safeLocalStorage";
 import { ref } from "vue";
 import { canonEntry } from "@/test/canonEntry";
 
@@ -25,7 +26,7 @@ vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => h.campaign }));
 vi.mock("@/composables/canon/useCanonForces", () => ({ fetchCanonForceData: vi.fn() }));
 
 import { useCanonOnCalendar } from "./useCanonOnCalendar";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { useCalendarUiStore } from "@/stores/ui/calendar";
 
 beforeEach(() => {
@@ -36,6 +37,9 @@ beforeEach(() => {
   h.steps = [];
 });
 
+// Playing a character is kept for the tab in session storage; a test must not hand it to the next one.
+afterEach(() => safeSessionStorage().clear());
+
 describe("useCanonOnCalendar", () => {
   // Bug caught: the DM-only canon reads firing on a player's Calendar, and canon items reaching a player's timeline.
   it("neither enables the reads nor offers items for a player", () => {
@@ -45,9 +49,9 @@ describe("useCanonOnCalendar", () => {
     expect(items.value).toEqual([]);
   });
 
-  // Bug caught: a DM previewing the player portal still shown (and querying) the canon.
-  it("is off while the DM previews the player portal", () => {
-    useAppUiStore().dmPreviewMode = true;
+  // Bug caught: a DM playing a character at the AI table still shown (and querying) the canon.
+  it("is off while the DM plays a character at the AI table", () => {
+    useTableUiStore().enterTablePlay("m1");
     const { items } = useCanonOnCalendar();
     expect(h.options.map((o) => o.enabled.value)).toEqual([false, false]);
     expect(items.value).toEqual([]);

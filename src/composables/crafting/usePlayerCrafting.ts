@@ -15,7 +15,7 @@ import { resolveRecipeArt, type RecipeArt } from "@/lib/crafting/recipeArt";
 import { inventoryItemRef } from "@/lib/itemRef";
 import { canonicalToolName, hasToolProficiency } from "@/rules/toolProficiency";
 import { useAuthStore } from "@/stores/auth";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import type { CraftingIngredient, CraftingModifier, CraftingOutput, CraftingRecipe } from "@/types/crafting.types";
 
 /**
@@ -28,16 +28,16 @@ import type { CraftingIngredient, CraftingModifier, CraftingOutput, CraftingReci
  */
 export function usePlayerCrafting(options: { recipeIds?: MaybeRefOrGetter<string[]> } = {}) {
   const auth = useAuthStore();
-  const appUi = useAppUiStore();
+  const tableUi = useTableUiStore();
   const { data: recipes, isLoading: recipesLoading } = usePlayerCraftingRecipes();
   const { data: projection } = usePlayerItemProjection();
   const { map: recipeItemNames, items: craftableItems } = useCraftableOutputItems();
   const { data: partyMembers, isLoading: partyLoading } = useParty();
   const { data: inventory, isLoading: inventoryLoading } = usePartyInventory();
 
-  // The DM previewing a player sees that player's bench, else the linked character's.
+  // The DM playing a player sees that player's bench, else the linked character's.
   const member = computed(() => {
-    const memberId = appUi.dmPreviewMode ? appUi.dmPreviewPartyMemberId : auth.linkedPartyMemberId;
+    const memberId = tableUi.playingAsMemberId ?? auth.linkedPartyMemberId;
     return partyMembers.value?.find((m) => m.id === memberId) ?? null;
   });
 

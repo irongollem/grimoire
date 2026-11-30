@@ -217,7 +217,7 @@ import PortraitOnRequest from "@/components/common/media/PortraitOnRequest.vue";
 import { useLowArt } from "@/composables/useLowArt";
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
 import { useAuthStore } from "@/stores/auth";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { useCampaignStore } from "@/stores/campaign";
 import { provideCharacterRuleset } from "@/composables/rules/useRuleset";
 import { useSpecies, useSpeciesByIds } from "@/composables/rules/useSpecies";
@@ -248,7 +248,7 @@ const classText = computed(() => classLabel(classRows.value));
 // One character shown: everything below reads its build rules in the character's own edition.
 provideCharacterRuleset(() => props.member);
 const auth = useAuthStore();
-const appUi = useAppUiStore();
+const tableUi = useTableUiStore();
 const campaign = useCampaignStore();
 const { data: speciesById } = useSpeciesByIds(() => [props.member?.species_id]);
 const speciesName = computed(() =>
@@ -272,9 +272,9 @@ const showNumericHp = computed(() =>
 );
 
 const viewerMemberId = computed(() =>
-  appUi.dmPreviewMode ? appUi.dmPreviewPartyMemberId : auth.linkedPartyMemberId ?? null,
+  tableUi.playingAsMemberId ?? auth.linkedPartyMemberId ?? null,
 );
-const viewerIsDm = computed(() => !appUi.dmPreviewMode && auth.isDM);
+const viewerIsDm = computed(() => !tableUi.playingAs && auth.isDM);
 
 const displaySpeciesId = computed(() =>
   props.member ? (getDisplaySpeciesId(props.member, viewerMemberId.value, viewerIsDm.value) ?? "") : "",

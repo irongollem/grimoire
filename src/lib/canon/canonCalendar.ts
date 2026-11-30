@@ -60,6 +60,6 @@ export function canonCalendarItems(input: { lore: readonly CanonEntry[]; forces:
  * Whether the Calendar may read the canon at all. The canon tables are DM-only reads, so for a player (or the DM
  * previewing the player portal) the reads must not even run; the DM's toggle also stops them when it is off.
  */
-export function canonOnCalendarEnabled(input: { isDM: boolean; dmPreview: boolean; show: boolean; campaignId: string | null }): boolean {
-  return input.isDM && !input.dmPreview && input.show && input.campaignId !== null;
+export function canonOnCalendarEnabled(input: { isDM: boolean; playingAs: boolean; show: boolean; campaignId: string | null }): boolean {
+  return input.isDM && !input.playingAs && input.show && input.campaignId !== null;
 }

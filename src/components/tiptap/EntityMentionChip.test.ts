@@ -10,8 +10,8 @@ vi.mock("vue-router", () => ({
   useRouter: () => ({ push }),
   useRoute: () => route,
 }));
-vi.mock("@/stores/ui/app", () => ({
-  useAppUiStore: () => ({ dmPreviewMode: false }),
+vi.mock("@/stores/ui/table", () => ({
+  useTableUiStore: () => ({ playingAs: false }),
 }));
 const openLocation = vi.fn();
 vi.mock("@/stores/ui/player", () => ({

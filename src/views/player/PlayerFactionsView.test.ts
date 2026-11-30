@@ -2,8 +2,9 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { defineComponent, h, reactive, ref, toRef } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { safeSessionStorage } from "@/lib/safeLocalStorage";
 import PlayerFactionsView from "./PlayerFactionsView.vue";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { useLowArt } from "@/composables/useLowArt";
 
 type Row = Record<string, unknown>;
@@ -66,6 +67,9 @@ const stubs = {
   // The detail overlay teleports to <body>; render it in place so the wrapper can read it.
   teleport: true,
 };
+
+// Playing a character is kept for the tab in session storage; a test must not hand it to the next one.
+afterEach(() => safeSessionStorage().clear());
 
 describe("PlayerFactionsView", () => {
   beforeEach(() => {
@@ -195,14 +199,13 @@ describe("PlayerFactionsView", () => {
       expect(w.text()).not.toContain("Visible One");
     });
   });
-  it("reads memberships as the previewed character while a DM previews, and as the linked character otherwise", () => {
+  it("reads memberships as the played character while the DM plays it, and as the linked character otherwise", () => {
     mocks.membershipFor.mockReset();
     mount(PlayerFactionsView, { global: { stubs } });
     expect(mocks.membershipFor.mock.calls[0][0].value).toBe("pm-real");
 
-    const appUi = useAppUiStore();
-    appUi.dmPreviewMode = true;
-    appUi.dmPreviewPartyMemberId = "pm-preview";
+    const appUi = useTableUiStore();
+    appUi.enterTablePlay("pm-preview");
     mocks.membershipFor.mockReset();
     mount(PlayerFactionsView, { global: { stubs } });
     expect(mocks.membershipFor.mock.calls[0][0].value).toBe("pm-preview");

@@ -1,6 +1,7 @@
 import { useRouter } from "vue-router";
 import { useQueryClient } from "@tanstack/vue-query";
 import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { useCampaignStore } from "@/stores/campaign";
 import { useAuthStore } from "@/stores/auth";
 import {
@@ -28,6 +29,7 @@ import {
  */
 export function useModeSwitch() {
   const appUi = useAppUiStore();
+  const tableUi = useTableUiStore();
   const campaignStore = useCampaignStore();
   const auth = useAuthStore();
   const router = useRouter();
@@ -54,7 +56,7 @@ export function useModeSwitch() {
     });
     auth.clearMembership();
     appUi.userMode = target;
-    appUi.exitDmPreview();
+    tableUi.exitTablePlay();
 
     await queryClient.invalidateQueries();
     if (options.navigate ?? true) {

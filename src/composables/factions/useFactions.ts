@@ -3,7 +3,7 @@ import { computed, toValue, type Ref, type MaybeRefOrGetter } from "vue";
 import { supabase, getCurrentUser } from "@/lib/supabase";
 import { reportHandledError } from "@/lib/observability/sentry";
 import { useCampaignStore } from "@/stores/campaign";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { PLAYER_FACTIONS_KEY } from "@/lib/campaignLiveSync/registry";
 import { loadSettingContent } from "@/settings/content";
 import { matchSettingRowIds, stampSettingSource } from "@/lib/populateSetting/settingContent";
@@ -71,15 +71,15 @@ export function useFaction(id: MaybeRefOrGetter<string>) {
  * The factions a player may read, as the server projects them (a faction shared
  * with their character, or one their character belongs to) with DM-only secret
  * blocks stripped from the description (`get_player_visible_factions`, #932).
- * Players cannot select `factions` any more. With a DM previewing as a party
+ * Players cannot select `factions` any more. With a DM playing as a party
  * member the RPC returns exactly that member's view, so callers do not filter.
  * Refreshed by the `factions_player` doorbell.
  */
 export function usePlayerVisibleFactions() {
   const campaign = useCampaignStore();
-  const appUi = useAppUiStore();
+  const tableUi = useTableUiStore();
   const campaignId = computed(() => campaign.activeCampaignId);
-  const previewMemberId = computed(() => (appUi.dmPreviewMode ? appUi.dmPreviewPartyMemberId : null));
+  const previewMemberId = computed(() => tableUi.playingAsMemberId);
   return useQuery({
     queryKey: computed(() => [PLAYER_FACTIONS_KEY, campaignId.value, previewMemberId.value] as const),
     queryFn: async ({ queryKey: [, cid, previewId] }) => {

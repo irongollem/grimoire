@@ -84,7 +84,7 @@ Spell slots, attack bonus, and save DC are computed correctly per class for mult
 > If a player reports an empty spell picker anywhere (Spellbook or Level-Up), the near-universal cause is a disabled spell source: check **Reliquary → Sources** for this campaign before assuming it's a data problem with their character.
 
 - **Wild Shape forms are gated by the edition's rule.** Under 2014 rules a druid can only take a beast the party has discovered (or that you pinned), even if it's in the Bestiary. Under 2024 rules they take their Known Forms, which they choose themselves from any beast their level allows. Pinned forms are always available.
-- **A shapeshifter's disguise only fools other players**: see it as your true self any time you're not in [Preview Mode](#previewing-as-a-player).
+- **A shapeshifter's disguise only fools other players**: you see it as your true self any time you're not playing a character at the table.
 
 ## Related
 

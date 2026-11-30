@@ -71,7 +71,7 @@ localStorage `grimoire:user-mode`). It is a *lens, never a grant* —
 the mode only decides which home the user lands on (`/dashboard` vs
 `/play/home`) and which of their campaigns are in view. The router guard
 (`src/router/index.ts`) fences the `/play` area to player mode and everything
-else to DM mode (DM preview and `?memberId=` management excepted), infers the
+else to DM mode (playing a character at the AI table and `?memberId=` management excepted), infers the
 mode once from the loaded membership for accounts that predate it, and sends a
 fresh account with no mode and no membership to `/welcome` — the first-run
 "What are you?" choice (`WelcomeView.vue`), which also arms the skippable
@@ -193,7 +193,7 @@ what differs.
 
 - Full read/write access to all campaign data: notes, NPCs, monsters, encounters, party members, settings, calendar events, factions, locations, quests, scriptorium documents.
 - Manages the member list and invite links.
-- Can preview the full player portal in DM Preview Mode (`ui.dmPreviewMode` flag) to see what players see.
+- Can play a character at the AI table, which puts them on the player side as that character (`useTableUiStore().playingAs`).
 - Can navigate to any player's character sheet via a `?memberId=<id>` query parameter on player-portal routes.
 - Blocked from player portal routes under normal circumstances (redirected to `/dashboard`).
 
@@ -435,7 +435,7 @@ Every dice button in the app rolls on the device (`src/lib/dice/roller.ts`) and 
 - **Character linking**: each player account is linked to exactly one party member. The DM controls the assignment from the Settings UI; the player cannot claim a different character.
 - **Live encounter participation**: players see the encounter as it runs in real time via the `PlayerEncounterView` — same data, role-appropriate view.
 - **Presence awareness**: the DM can see at a glance which players are currently connected.
-- **DM preview mode**: the DM can browse the full player portal to verify what players see, without creating a second account.
+- **Playing a character at the AI table**: the DM enters the player portal as that character, without creating a second account.
 
 ## Security Model
 

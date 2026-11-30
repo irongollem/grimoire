@@ -998,7 +998,7 @@ Both are provided the shared `useCharacterCreationForm` composable via `provide(
 
 ### Character Sheet (`/play` — `PlayerCharacterView.vue`)
 
-The primary player-facing character sheet. Also used by the DM via `PartyMemberView` (with `hide-player-actions` prop) and in DM preview mode.
+The primary player-facing character sheet. Also used by the DM via `PartyMemberView` (with `hide-player-actions` prop) and when playing a character at the AI table.
 
 **Header section** (`PlayerCharacterHeader`):
 
@@ -1031,7 +1031,7 @@ The primary player-facing character sheet. Also used by the DM via `PartyMemberV
 **Custom Trackers** (`PlayerTracksSection`):
 
 - Campaign-specific rule-based trackers (from `useRules`) rendered as progress pips or counters
-- DM preview sees all rules; players see only `player_visible` rules
+- A DM playing a character at the AI table sees all rules; players see only `player_visible` rules
 
 **Shapeshifter appearance controls** (`PlayerAppearanceSection`):
 
@@ -1252,7 +1252,7 @@ The player can toggle their own disguise on/off using DB functions `set_shapeshi
 `shouldSeeDisguise(member, viewerMemberId, viewerIsDm)`:
 
 - Returns `false` (show true form) if:
-  - `viewerIsDm = true` (DM not in preview mode)
+  - `viewerIsDm = true` (DM not playing a character)
   - `viewerMemberId === member.id` (the shapeshifter viewing themselves)
 - Returns `true` (show disguise) in all other cases when `disguise_species_id` is set
 
@@ -1264,10 +1264,10 @@ The player can toggle their own disguise on/off using DB functions `set_shapeshi
 
 | Viewer                                        | Species shown                 | Portrait                   |
 | --------------------------------------------- | ----------------------------- | -------------------------- |
-| DM (not in preview)                           | True species                  | True portrait              |
+| DM (not playing a character)                           | True species                  | True portrait              |
 | The shapeshifter themselves                   | True species                  | True portrait              |
 | Other players                                 | Disguise species + race label | Disguise portrait (if set) |
-| DM in preview mode (acting as another player) | Disguise species              | Disguise portrait          |
+| DM when playing a character (acting as another player) | Disguise species              | Disguise portrait          |
 
 **DM Party Tracker badge:** The `◈ disguised` label (amber) appears under the member's name when `disguise_species_id` is non-null.
 

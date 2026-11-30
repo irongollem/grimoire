@@ -8,12 +8,12 @@
 import { computed } from "vue";
 import CharacterInventory from "@/components/inventory/CharacterInventory.vue";
 import { useAuthStore } from "@/stores/auth";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 
 // The DM reaches another character's pack from the Inventory tab on /party/:id, not here.
 const auth = useAuthStore();
-const appUi = useAppUiStore();
+const tableUi = useTableUiStore();
 const memberId = computed(() =>
-  appUi.dmPreviewMode ? appUi.dmPreviewPartyMemberId : auth.linkedPartyMemberId,
+  tableUi.playingAsMemberId ?? auth.linkedPartyMemberId,
 );
 </script>

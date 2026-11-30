@@ -1,11 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, afterEach } from "vitest";
+import { safeSessionStorage } from "@/lib/safeLocalStorage";
 import { defineComponent, h } from "vue";
 import { flushPromises, mount } from "@vue/test-utils";
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import { createPinia, setActivePinia } from "pinia";
 import { peopleEntities, usePlayerWorldTies, useWorldTies } from "./useWorldTies";
 import { useCampaignStore } from "@/stores/campaign";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import type { NpcListRow } from "@/types/npc.types";
 import type { PartyMember } from "@/types/party.types";
 
@@ -27,6 +28,9 @@ function run<T>(use: () => T) {
   mount(Host, { global: { plugins: [[VueQueryPlugin, { queryClient }]] } });
   return { result, queryClient };
 }
+
+// Playing a character is kept for the tab in session storage; a test must not hand it to the next one.
+afterEach(() => safeSessionStorage().clear());
 
 describe("World ties reads", () => {
   beforeEach(() => {
@@ -61,11 +65,10 @@ describe("World ties reads", () => {
     expect(fake.calls).toEqual([]);
   });
 
-  it("a DM previewing a player reads what that character knows, under a key of their own", async () => {
+  it("a DM playing a player reads what that character knows, under a key of their own", async () => {
     useCampaignStore().activeCampaignId = "c1";
-    const app = useAppUiStore();
-    app.dmPreviewMode = true;
-    app.dmPreviewPartyMemberId = "pm-9";
+    const app = useTableUiStore();
+    app.enterTablePlay("pm-9");
     fake.onRpc("get_player_world_ties", (args) => [tieIn(String(args.p_campaign_id), String(args.p_preview_member_id))]);
     const { result, queryClient } = run(() => usePlayerWorldTies());
     await flushPromises();
@@ -73,7 +76,7 @@ describe("World ties reads", () => {
     expect(queryClient.getQueryCache().getAll()[0]?.queryKey).toEqual(["connections", "world-player", "c1", "pm-9"]);
   });
 
-  it("a real player reads as themself, with no previewed character", async () => {
+  it("a real player reads as themself, with no played character", async () => {
     useCampaignStore().activeCampaignId = "c1";
     fake.onRpc("get_player_world_ties", (args) => [tieIn(String(args.p_campaign_id), String(args.p_preview_member_id))]);
     const { result } = run(() => usePlayerWorldTies());

@@ -144,37 +144,14 @@
     <!-- At the AI table (#1021): the account is a DM's, the seat is a player's. Not on the sitting itself, which
          has its own bar; on every other player page it is the way back to the story and to the DM's side. -->
     <div
-      v-if="appUi.tablePlay && route.name !== 'table-session'"
+      v-if="tableUi.tablePlay && route.name !== 'table-session'"
       class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border bg-card px-4 py-2"
       data-testid="table-play-banner"
     >
       <span class="text-label-lg font-semibold text-foreground">Playing {{ tablePlayName }}</span>
       <span class="flex-1" />
-      <AppButton :to="`/play/table/${appUi.tablePlay.sessionId ?? 'new'}`" variant="outline" size="md" label="Back to the story" />
+      <AppButton :to="`/play/table/${tableUi.tablePlay.sessionId ?? 'new'}`" variant="outline" size="md" label="Back to the story" />
       <AppButton variant="ghost" size="md" label="The Dungeon Master's side" @click="exitTablePlay" />
-    </div>
-
-    <!-- DM preview banner -->
-    <div
-      v-else-if="appUi.dmPreviewMode && !appUi.tablePlay"
-      class="bg-tone-caution px-4 py-2 flex items-center gap-3 shrink-0"
-    >
-      <IconReveal class="h-3.5 w-3.5 text-on-caution/70 shrink-0" />
-      <span class="text-label-lg text-on-caution font-semibold shrink-0">Previewing as:</span>
-      <select
-        :value="appUi.dmPreviewPartyMemberId ?? ''"
-        class="flex-1 min-w-0 max-w-48 bg-on-caution/10 border border-on-caution/20 rounded px-2 py-0.5 text-caption text-on-caution focus:outline-none focus:ring-1 focus:ring-on-caution/30"
-        @change="appUi.dmPreviewPartyMemberId = ($event.target as HTMLSelectElement).value || null"
-      >
-        <option value="">Pick a character</option>
-        <option v-for="m in partyMembers" :key="m.id" :value="m.id">{{ m.name }}</option>
-      </select>
-      <button
-        class="text-label md:text-xs text-on-caution font-semibold border border-on-caution/30 hover:bg-on-caution/10 px-2 py-0.5 rounded transition-colors shrink-0"
-        @click="exitPreview"
-      >
-        Exit Preview
-      </button>
     </div>
 
     <!-- Encounter live toast -->
@@ -385,7 +362,7 @@ import BrandLogo from "@/components/brand/BrandLogo.vue";
 import { ref, computed, watch, defineAsyncComponent, useTemplateRef } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useIsMobile } from "@/composables/useBreakpoint";
-import { IconBug, IconCalendarDays, IconChevronLeft, IconClose, IconEncounter, IconLogOut, IconMenu, IconMessage, IconReveal, IconSettingsAlt } from '@/lib/icons';
+import { IconBug, IconCalendarDays, IconChevronLeft, IconClose, IconEncounter, IconLogOut, IconMenu, IconMessage, IconSettingsAlt } from '@/lib/icons';
 import { useCalendarStore } from "@/stores/calendar";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import RouteSkeleton from "@/components/common/feedback/RouteSkeleton.vue";
@@ -399,6 +376,7 @@ import { usePlayerSessionState, formatSessionElapsed } from "@/composables/campa
 import { prefersReducedMotion } from "@/lib/motion";
 import { useAuthStore } from "@/stores/auth";
 import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { usePlayerUiStore } from "@/stores/ui/player";
 import { useCampaignStore } from "@/stores/campaign";
 import { useCampaignById } from "@/composables/campaign/useCampaigns";
@@ -423,6 +401,7 @@ import { darkChromeStyle } from "@/lib/memorials/hallGround";
 
 const auth = useAuthStore();
 const appUi = useAppUiStore();
+const tableUi = useTableUiStore();
 const playerUi = usePlayerUiStore();
 const campaign = useCampaignStore();
 // Players are where child accounts live, so this menu is the one the
@@ -472,16 +451,6 @@ watch(campaignData, (c) => {
 
 const router = useRouter();
 const { data: partyMembers } = useParty();
-
-watch(
-  [() => appUi.dmPreviewMode, partyMembers],
-  ([previewMode, members]) => {
-    if (previewMode && !appUi.dmPreviewPartyMemberId && members?.length) {
-      appUi.dmPreviewPartyMemberId = members[0].id;
-    }
-  },
-  { immediate: true },
-);
 
 useCampaignPresence();
 useCampaignLiveSync();
@@ -601,14 +570,9 @@ watch(
 );
 
 // Stepping out of the seat without getting up: the sitting stays open and is picked up again from the Table entry.
-const tablePlayName = computed(() => partyMembers.value?.find((m) => m.id === appUi.tablePlay?.memberId)?.name ?? "your character");
+const tablePlayName = computed(() => partyMembers.value?.find((m) => m.id === tableUi.tablePlay?.memberId)?.name ?? "your character");
 function exitTablePlay() {
-  appUi.exitTablePlay();
-  router.push({ name: "dashboard" });
-}
-
-function exitPreview() {
-  appUi.exitDmPreview();
+  tableUi.exitTablePlay();
   router.push({ name: "dashboard" });
 }
 

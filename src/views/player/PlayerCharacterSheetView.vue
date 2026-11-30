@@ -17,7 +17,7 @@
 
     <template v-else>
       <!-- Keyed on the member so the panel reloads its per-character prefs when DM
-           preview mode switches to a different party member (PlayerLayout.vue's
+           playing a character switches to a different party member (PlayerLayout.vue's
            preview-member picker changes this without a route navigation). -->
       <CharacterSheetExportPanel
         :key="member.id"
@@ -44,7 +44,7 @@
 import { computed } from "vue";
 import { RouterLink } from "vue-router";
 import { useAuthStore } from "@/stores/auth";
-import { useAppUiStore } from "@/stores/ui/app";
+import { useTableUiStore } from "@/stores/ui/table";
 import { useParty } from "@/composables/party/useParty";
 import { provideCharacterRuleset } from "@/composables/rules/useRuleset";
 import { usePartyInventory } from "@/composables/items/usePartyInventory";
@@ -58,13 +58,13 @@ import CharacterSheetExportPanel from "@/components/character-sheet/CharacterShe
 import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
 
 const auth = useAuthStore();
-const appUi = useAppUiStore();
+const tableUi = useTableUiStore();
 
 // Derive the member ID from auth — never trust URL params for this
 // (issue #419: players can only export their own sheet).
-// DM preview mode uses dmPreviewPartyMemberId so DMs can see the player view.
+// A DM playing a character at the AI table reads playingAsMemberId, so the sheet is that character's.
 const linkedMemberId = computed(() =>
-  appUi.dmPreviewMode ? appUi.dmPreviewPartyMemberId : auth.linkedPartyMemberId,
+  tableUi.playingAsMemberId ?? auth.linkedPartyMemberId,
 );
 
 const { data: partyMembers, isLoading } = useParty();
