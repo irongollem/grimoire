@@ -596,5 +596,3 @@ drop function pg_temp.senses_of(text);
 drop function pg_temp.bump(text);
 drop function pg_temp.convert_traits(jsonb, jsonb, boolean, text, integer);
 drop function pg_temp.convert_species(jsonb, boolean);
-drop table pg_temp.conv_stats;
-drop table pg_temp.conv_senses;

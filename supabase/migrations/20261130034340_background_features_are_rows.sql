@@ -467,5 +467,3 @@ $function$;
 drop function pg_temp.slug(text);
 drop function pg_temp.bump(text);
 drop function pg_temp.convert_background(jsonb, boolean);
-drop table pg_temp.conv_stats;
-drop table pg_temp.conv_unresolved;
