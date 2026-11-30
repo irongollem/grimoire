@@ -325,7 +325,7 @@ export function useSharedNpcs(enabled?: () => boolean) {
   const campaign = useCampaignStore();
   const tableUi = useTableUiStore();
   const campaignId = computed(() => campaign.activeCampaignId);
-  // In playing a character the caller is the DM (party_member_id null), so the projection
+  // While the DM plays a character the caller is the DM (party_member_id null), so the projection
   // needs the played character id to know whose view to render.
   const previewMemberId = computed(() => tableUi.playingAsMemberId);
   return useQuery({

@@ -36,7 +36,7 @@
         :disabled="tableUi.playingAs"
         @update:model-value="answer"
       />
-      <p v-if="tableUi.playingAs" class="text-caption italic text-muted-foreground">The player answers here.</p>
+      <p v-if="tableUi.playingAs" class="text-caption italic text-muted-foreground">This character's player answers here.</p>
       <p v-if="answerFailed" class="text-caption text-destructive" role="alert">
         Your answer did not save. Try again.
       </p>
@@ -86,7 +86,7 @@ import {
 /**
  * The next real-world session, with the answer to "can you make it?" right on
  * the card. The data is a boolean per player, so there are two answers and no
- * "maybe". In playing a character the answer is the player's to give: the control is
+ * "maybe". While the DM plays a character at the AI table the answer is still its player's to give: the control is
  * disabled, so a DM never RSVPs under their own account. `invite` is the first-visit step: the question leads, and the card
  * says how many are needed rather than how many are coming.
  */

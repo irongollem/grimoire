@@ -352,7 +352,7 @@ const { confirm } = useConfirm();
 // NPC source — role-gated. DMs browse the raw `npcs` table (full stat blocks,
 // true identities); players get the player-visible projection only, so a
 // disguised NPC's real name/stat block never reaches the client (#569).
-// DM-preview counts as player (WYSIWYG); captured at setup — the role can't
+// A DM playing a character at the AI table counts as a player; captured at setup — the role can't
 // change while the form is open.
 const auth = useAuthStore();
 const viewerIsDm = !useTableUiStore().playingAs && auth.isDM;

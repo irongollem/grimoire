@@ -492,7 +492,7 @@ export function useUpdateLocation() {
  * shared, and secret `map_pins` (visible_to_players=false) never reach the
  * client. Players have no direct base-table read path (RLS is owner-only).
  *
- * In DM-playing a character the DM owns the rows, so it reads the base table directly
+ * While the DM plays a character the DM owns the rows, so it reads the base table directly
  * (the projection would return nothing — the DM isn't a campaign_member).
  */
 export function useSharedLocations(enabled?: () => boolean) {
