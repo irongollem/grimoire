@@ -1350,7 +1350,7 @@ Fonts: the illustrated themes need EB Garamond + Shippori Mincho (added to the `
 | `speed`                         | int    | Speed in feet                                          |
 | `senses`                        | text   | Senses beyond the species', max 200 chars, nullable; effective senses are `characterSenses` in `src/rules/characterSenses.ts` |
 | `initiative_bonus`              | int    | Custom initiative modifier                             |
-| `proficiency_bonus`             | int    | Computed from level                                    |
+| ~~`proficiency_bonus`~~         | (none) | No column since #911 (20261130010359): the computed field `public.proficiency_bonus(party_members)`, 2 + (levels spent - 1) / 4; select it by name beside `level`. One TS table, `proficiencyBonusAt` in `src/rules/proficiencyBonus.ts` |
 | `saving_throw_proficiencies`    | text[] | Ability keys (`["str","con"]`), never names such as "Wisdom" |
 | `skill_proficiencies`           | jsonb  | `Record<skill, "none"\|"proficient"\|"expertise">`     |
 | `conditions`                    | jsonb  | `AppliedCondition[]` records (#1018): name, Exhaustion `level`, source, what ends it, ongoing damage |

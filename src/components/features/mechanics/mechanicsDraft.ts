@@ -147,6 +147,7 @@ export function tidyMechanics(mechanics: FeatureMechanics): FeatureMechanics {
   if (next.riders && next.riders.length === 0) delete next.riders;
   if (next.actions && next.actions.length === 0) delete next.actions;
   if (next.choices && next.choices.length === 0) delete next.choices;
+  if (next.passive && next.passive.length === 0) delete next.passive;
   if (next.grants) {
     const grants = { ...next.grants };
     if (grants.skills && grants.skills.length === 0) delete grants.skills;

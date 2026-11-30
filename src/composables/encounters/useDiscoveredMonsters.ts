@@ -2,6 +2,7 @@ import { computed } from "vue";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
 import { useCampaignStore } from "@/stores/campaign";
+import { useAuthStore } from "@/stores/auth";
 import { useTableUiStore } from "@/aiTable/public/table";
 import { wholePartyAudience } from "@/lib/reveal";
 import type { AudienceValue } from "@/types/audience.types";
@@ -235,13 +236,18 @@ export function useAutoDiscoverMonsters() {
 
 // ── Player: monsters visible to this player ────────────────────────────────
 
-/** What this character has discovered: `get_player_discoveries` names the character (a DM at the AI table passes theirs). */
-export function usePlayerDiscoveries() {
+/**
+ * What this character has discovered: `get_player_discoveries` names the character. A DM reading one character's sheet
+ * passes that character as `viewAs`; otherwise a DM at the AI table passes the one they play. A player names nobody: the
+ * server refuses a non-DM who names a character (reader_of, 42501) and reads a player as their own seat.
+ */
+export function usePlayerDiscoveries(viewAs: () => string | null = () => null) {
   const campaign = useCampaignStore();
   const tableUi = useTableUiStore();
+  const auth = useAuthStore();
   const campaignId = computed(() => campaign.activeCampaignId);
   return useQuery({
-    queryKey: computed(() => [QUERY_KEY, "player", campaignId.value, tableUi.playingAsMemberId] as const),
+    queryKey: computed(() => [QUERY_KEY, "player", campaignId.value, (auth.isDM ? viewAs() : null) ?? tableUi.playingAsMemberId] as const),
     queryFn: async ({ queryKey: [, , cid, playAs] }) => {
       if (cid === null) throw new Error("usePlayerDiscoveries fetched without a campaign");
       const { data, error } = await supabase.rpc("get_player_discoveries", {

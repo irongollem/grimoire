@@ -7,10 +7,11 @@ const { fake } = await vi.hoisted(async () => {
   const { createSupabaseFake } = await import("@/test/supabaseFake");
   return { fake: createSupabaseFake() };
 });
-const as = vi.hoisted(() => ({ memberId: null as string | null }));
+const as = vi.hoisted(() => ({ memberId: null as string | null, isDM: true }));
 
 vi.mock("@/lib/supabase", () => ({ supabase: fake.client, getCurrentUser: () => ({ id: "u1" }) }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: "camp-1" }) }));
+vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ isDM: as.isDM }) }));
 vi.mock("@/aiTable/public/table", () => ({ useTableUiStore: () => ({ playingAsMemberId: as.memberId }) }));
 
 const { usePlayerDiscoveries } = await import("@/composables/encounters/useDiscoveredMonsters");
@@ -42,6 +43,7 @@ describe("player reads that answer for a character", () => {
   beforeEach(() => {
     fake.reset();
     as.memberId = "pm-played";
+    as.isDM = true;
   });
 
   // Bug caught: a screen read the base table, which a DM reads whole, so a DM playing a character saw every row (or,
@@ -67,5 +69,34 @@ describe("player reads that answer for a character", () => {
     const payload = fake.calls.find((c) => c.target === "get_player_deities")?.payload as Record<string, unknown>;
     expect(payload).toEqual({ p_campaign_id: "camp-1" });
     expect(payload.p_play_as_member_id).toBeUndefined();
+  });
+
+  // Bug caught: a DM reading one druid's sheet (no play-as) read discoveries and deity hints as nobody, so the sheet
+  // lost what that druid knows. A sheet names its own character, and that beats the character the DM plays.
+  it("a sheet's own character is named, ahead of the one the DM plays", async () => {
+    fake.onRpc("get_player_discoveries", () => []);
+    fake.onRpc("get_player_deities", () => []);
+    as.memberId = null;
+    run(() => usePlayerDiscoveries(() => "pm-sheet"));
+    run(() => usePlayerDeities(undefined, () => "pm-sheet"));
+    await flushPromises();
+    for (const rpc of ["get_player_discoveries", "get_player_deities"]) {
+      expect(fake.calls.find((c) => c.target === rpc)?.payload).toEqual({ p_campaign_id: "camp-1", p_play_as_member_id: "pm-sheet" });
+    }
+  });
+
+  // Bug caught: a player opening their own sheet named their character too, and the server refuses a non-DM who names
+  // one (reader_of, 42501), so their Wild Shape forms and deity hints failed to load.
+  it("a player's own sheet names no character, so the server reads them as their seat", async () => {
+    fake.onRpc("get_player_discoveries", () => []);
+    fake.onRpc("get_player_deities", () => []);
+    as.memberId = null;
+    as.isDM = false;
+    run(() => usePlayerDiscoveries(() => "pm-own"));
+    run(() => usePlayerDeities(undefined, () => "pm-own"));
+    await flushPromises();
+    for (const rpc of ["get_player_discoveries", "get_player_deities"]) {
+      expect(fake.calls.find((c) => c.target === rpc)?.payload).toEqual({ p_campaign_id: "camp-1", p_play_as_member_id: null });
+    }
   });
 });

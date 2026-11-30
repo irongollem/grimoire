@@ -19,6 +19,19 @@ describe("pinnedCliVersion", () => {
     expect(pinnedCliVersion(step("2.1.0") + step("2.1.0"))).toBe("2.1.0");
   });
 
+  it("throws on a setup-cli step whose version it cannot read, instead of dropping it from the agreement check", () => {
+    const ok = "      - uses: supabase/setup-cli@abc\n        with:\n          version: 2.1.0\n";
+    expect(() => pinnedCliVersion(ok + "      - uses: supabase/setup-cli@abc\n        with:\n          version: latest\n")).toThrow(/readable pinned version/);
+    expect(() => pinnedCliVersion(ok + "      - uses: supabase/setup-cli@abc\n")).toThrow(/readable pinned version/);
+  });
+
+  it("reads a quoted version and a version after another with: key, and still compares it", () => {
+    const quoted = '      - uses: supabase/setup-cli@abc\n        with:\n          version: "2.1.0"\n';
+    const second = "      - uses: supabase/setup-cli@abc\n        with:\n          other: x\n          version: 2.2.0 # pin\n";
+    expect(pinnedCliVersion(quoted)).toBe("2.1.0");
+    expect(() => pinnedCliVersion(quoted + second)).toThrow(/different/);
+  });
+
   it("refuses a workflow with no pin rather than falling back to whatever CLI is installed", () => {
     expect(() => pinnedCliVersion("steps: []")).toThrow(/no supabase\/setup-cli/);
   });
@@ -33,6 +46,14 @@ describe("throwawayConfig", () => {
     expect(out).not.toContain('project_id = "grimoire"');
     expect(out).toMatch(/\[db\.seed\]\nenabled = false/);
     expect(out).toContain("port = 2");
+  });
+
+  it("turns the seed off when sql_paths comes before enabled, and throws when it cannot, so seed.sql never replays real data", () => {
+    const reordered = `project_id = "g"\n\n[db.seed]\nsql_paths = [\n  "./seed*.sql",\n]\nenabled = true\n\n[analytics]\nenabled = true\n`;
+    const out = throwawayConfig(reordered, "p", { api: 1, db: 2, shadow: 3 });
+    expect(out).toMatch(/\[db\.seed\][\s\S]*enabled = false[\s\S]*\[analytics\]\nenabled = true/);
+    expect(() => throwawayConfig(`project_id = "g"\n`, "p", { api: 1, db: 2, shadow: 3 })).toThrow(/db\.seed/);
+    expect(() => throwawayConfig(`project_id = "g"\n[db.seed]\nsql_paths = []\n`, "p", { api: 1, db: 2, shadow: 3 })).toThrow(/seed/);
   });
 
   it("throws when the config starts declaring ports itself, instead of writing a duplicate table TOML rejects", () => {
@@ -92,6 +113,18 @@ describe("splitDump", () => {
 
   it("keeps schema-level entries instead of dropping them", () => {
     expect(splitDump(dump(schemaAcl)).get("_schema_level.sql")).toContain("GRANT USAGE ON SCHEMA public");
+  });
+
+  it("throws on a grant it cannot place instead of filing it under _schema_level.sql", () => {
+    const orphan = block("TABLE ghost", "ACL", "public", "GRANT SELECT ON TABLE public.ghost TO authenticated;");
+    expect(() => splitDump(dump(table, orphan))).toThrow(/Could not place/);
+  });
+
+  it("drops the SET lines pg_dump puts between blocks, so they do not stick to the previous object", () => {
+    const sets = block("f()", "FUNCTION", "public", "CREATE FUNCTION public.f() RETURNS void LANGUAGE sql AS $$ select 1 $$;\n\n\nSET default_tablespace = '';\n\nSET default_table_access_method = heap;");
+    const out = splitDump(dump(sets)).get("public/functions/f.sql");
+    expect(out).not.toContain("SET default_");
+    expect(out).toContain("select 1");
   });
 
   it("is the same whatever order the dump lists things in, and carries no session token", () => {

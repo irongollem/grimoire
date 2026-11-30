@@ -362,11 +362,6 @@ begin
 end;
 $_$;
 
-
-SET default_tablespace = '';
-
-SET default_table_access_method = heap;
-
 --
 -- Name: FUNCTION cast_character_spell_v4(p_party_member_id uuid, p_slot_level integer, p_slot_pool text, p_slot_template jsonb, p_concentration_state jsonb, p_metamagic_names text[], p_character_spell_id uuid, p_metamagic_choices jsonb, p_parent_cast_id uuid); Type: ACL; Schema: public; Owner: -
 --

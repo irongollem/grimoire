@@ -5,8 +5,11 @@
     demand, so nothing is stored: "Keep" is remembered on this device only (`usePartyUiStore().keepGaps`), and a gap
     that was not kept brings the character back. Sibling of CharacterApprovalQueue: both say what is waiting on the DM.
   -->
+  <p v-if="gapsQuery.isError.value" class="mb-0 text-caption text-destructive" role="alert" data-testid="newcomer-error">
+    Couldn't check what the newer characters don't know yet. Reload to try again.
+  </p>
   <section
-    v-if="groups.length > 0"
+    v-else-if="groups.length > 0"
     class="rounded-lg border border-border bg-card p-4 space-y-3"
     aria-labelledby="newcomer-gaps-title"
   >
@@ -92,7 +95,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { useActiveParty } from "@/composables/party/useActiveParty";
 import { useNewcomerGaps, useShareWithNewcomer } from "@/composables/party/useNewcomerGaps";
@@ -140,6 +143,17 @@ const groups = computed<Group[]>(() => {
   return result;
 });
 
+// Keep only what is still a gap, so the device's list of kept items does not grow for ever. Only a loaded answer
+// prunes: a failed or pending read has no data and must not clear the choices.
+watch(
+  () => gapsQuery.data.value,
+  (data) => {
+    if (!data) return;
+    partyUi.pruneKeptGaps(campaign.activeCampaignId, new Map([...data].map(([id, gaps]) => [id, gaps.map(gapKey)])));
+  },
+  { immediate: true },
+);
+
 const openIds = ref(new Set<string>());
 const isOpen = (id: string) => openIds.value.has(id);
 function toggle(id: string) {
@@ -155,15 +169,18 @@ async function share(group: Group, gaps: readonly NewcomerGap[], key: string) {
   if (busyKey.value !== null) return;
   busyKey.value = key;
   try {
-    await sharing.mutateAsync({
+    // The server says how many it actually changed: a row shared or deleted since the list loaded is not counted.
+    const changed = await sharing.mutateAsync({
       partyMemberId: group.id,
       items: gaps.map(({ kind, id }) => ({ kind, id })),
     });
-    toast.success(
-      gaps.length === 1
-        ? `${gaps[0]!.label} is now shared with ${group.name} and the rest of the party.`
-        : `${gaps.length} things are now shared with ${group.name} and the rest of the party.`,
-    );
+    if (changed === 0) toast.success(`Nothing was left to share with ${group.name}.`);
+    else
+      toast.success(
+        gaps.length === 1 && changed === 1
+          ? `${gaps[0]!.label} is now shared with ${group.name} and the rest of the party.`
+          : `${changed} ${changed === 1 ? "thing is" : "things are"} now shared with ${group.name} and the rest of the party.`,
+      );
   } catch (error) {
     toast.error(toast.fromError(error));
   } finally {

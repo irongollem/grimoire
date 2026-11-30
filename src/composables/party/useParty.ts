@@ -15,7 +15,7 @@ const QUERY_KEY = "party";
 async function fetchParty(campaignId: string): Promise<PartyMember[]> {
   const { data, error } = await supabase
     .from("party_members")
-    .select("*, level")
+    .select("*, level, proficiency_bonus")
     .eq("campaign_id", campaignId)
     .order("sort_order", { ascending: true })
     .overrideTypes<PartyMember[], { merge: false }>();
@@ -29,7 +29,7 @@ async function createPartyMember(member: PartyMemberInsert): Promise<PartyMember
     .from("party_members")
     .insert({ ...member, user_id: user!.id })
     // `level` is a computed field, so the returned row carries it only when asked.
-    .select("*, level")
+    .select("*, level, proficiency_bonus")
     .single()
     .overrideTypes<PartyMember, { merge: false }>();
   if (error) throw error;
@@ -41,7 +41,7 @@ async function updatePartyMember(id: string, update: PartyMemberUpdate): Promise
     .from("party_members")
     .update(update)
     .eq("id", id)
-    .select("*, level")
+    .select("*, level, proficiency_bonus")
     .single()
     .overrideTypes<PartyMember, { merge: false }>();
   if (error) throw error;
@@ -242,7 +242,7 @@ async function fetchMyCharacters(
 
   const { data, error } = await supabase
     .from("party_members")
-    .select("*, level")
+    .select("*, level, proficiency_bonus")
     .eq("campaign_id", campaignId)
     .or(orParts.join(","))
     .order("created_at", { ascending: true })
@@ -325,7 +325,7 @@ const OFFERED_KEY = "offered-characters";
 async function fetchOfferedCharacters(campaignId: string): Promise<PartyMember[]> {
   const { data, error } = await supabase
     .from("party_members")
-    .select("*, level")
+    .select("*, level, proficiency_bonus")
     .eq("campaign_id", campaignId)
     .eq("is_dm_managed", true)
     .is("owner_user_id", null)

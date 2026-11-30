@@ -222,6 +222,11 @@ export type PartyMember = Omit<PartyMemberRow, PartyMemberNarrowed | PartyMember
      * Rules that follow levels the character has spent (proficiency, hit dice, spells) read the class rows instead.
      */
     level: number;
+    /**
+     * Derived by the database from the levels spent on classes (`public.proficiency_bonus`, a computed field like
+     * `level`), so a query must select it by name; `*` does not include it. Never written.
+     */
+    proficiency_bonus: number;
     /** Generated paper doll (jsonb, shape in @edge-shared/paperDoll/types.ts); never trust it, read with parseDollSheets. */
     doll?: unknown;
     portrait_focal_point?: { x: number; y: number } | null;
@@ -257,7 +262,7 @@ export type ConcentrationState = {
  * `level` is derived (the class rows plus `unspent_levels`), so it is never written; a character's classes are its
  * `character_classes` rows. `unspent_levels` defaults to 0 and is set only for a character created without a class.
  */
-export type PartyMemberInsert = Omit<PartyMember, "id" | "user_id" | "owner_user_id" | "is_dm_managed" | "assumed_from_id" | "created_at" | "updated_at" | "level_choices" | "ruleset" | "level" | "unspent_levels" | "days_without_food" | "doll"> & {
+export type PartyMemberInsert = Omit<PartyMember, "id" | "user_id" | "owner_user_id" | "is_dm_managed" | "assumed_from_id" | "created_at" | "updated_at" | "level_choices" | "ruleset" | "level" | "proficiency_bonus" | "unspent_levels" | "days_without_food" | "doll"> & {
   unspent_levels?: number;
   owner_user_id?: string | null;
   /** The column's default (0) for a new character: nobody starts out hungry. */

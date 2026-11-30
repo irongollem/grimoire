@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(26);
+select plan(27);
 
 -- #1292 PR 6d part A: canon_entries and canon_lore_passages hold one audience value, and the party latch is gone.
 -- The matrix (audience_matrix.test.sql) pins who reads which canon row; this file pins what 6d changed: the data
@@ -158,6 +158,13 @@ select set_config('grimoire.pm_campaign_transition', 'off', true);
 -- Bug caught: only an insert inheriting, so a character attached from elsewhere reads the truth as news on its next edit.
 select is((select approximate from public.reveals where canon_entry_id = '1292e000-0000-4000-8000-000000000204' and party_member_id = '1292e000-0000-4000-8000-0000000000b5'),
   true, 'a character attached to the campaign inherits a truth told to all, logged approximate');
+
+-- Bug caught: a join re-logging the truth for the whole party (truths x members calls) instead of the joiner only.
+delete from public.reveals where canon_entry_id = '1292e000-0000-4000-8000-000000000204' and party_member_id = '1292e000-0000-4000-8000-0000000000b4';
+insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset) values
+  ('1292e000-0000-4000-8000-0000000000b6', '1292e000-0000-4000-8000-00000000f001', '1292e000-0000-4000-8000-00000000f001', '1292e000-0000-4000-8000-000000000001', 'Third', '2014');
+select is((select count(*) from public.reveals where canon_entry_id = '1292e000-0000-4000-8000-000000000204' and party_member_id = '1292e000-0000-4000-8000-0000000000b4'),
+  0::bigint, 'a later join logs the truth for the joiner only, not again for the members already seated');
 
 -- Widening a passage later logs the newcomer as a normal, new reveal.
 update public.canon_lore_passages set audience = 'party', audience_members = '{}' where id = '1292e000-0000-4000-8000-000000000213';

@@ -1,5 +1,6 @@
 import type { AbilityKey } from "../characterCreation.ts";
 import type { SkillKey } from "../../types/party.types.ts";
+import type { PassiveEffect } from "../../systems/dnd5e/engine/effects.types.ts";
 
 /**
  * What a feature does, as data (#976). One shape serves an official feature,
@@ -309,6 +310,8 @@ export type FeatureMechanics = {
   effect?: FeatureEffect;
   choices?: FeatureChoice[];
   grants?: FeatureGrants;
+  /** What the feature does to a number by simply being held: advantage, a bonus, an AC formula, a sense, a resistance (#911). Applied by the engine (`systems/dnd5e/engine`). */
+  passive?: PassiveEffect[];
   /**
    * An optional feature that may be taken instead of another of the same
    * class (Tasha's swaps), named by that feature's `conceptual_key`. Offered

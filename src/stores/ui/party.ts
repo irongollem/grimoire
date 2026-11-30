@@ -40,5 +40,26 @@ export const usePartyUiStore = defineStore("ui:party", () => {
     newcomerKept.value = { ...newcomerKept.value, [key]: [...new Set([...(newcomerKept.value[key] ?? []), ...gapKeys])] };
   }
 
-  return { newcomerKept, keptGapKeys, keepGaps, packsSearch, packsAttuned, packsMagic, packsCursed, packsHasActiveFilters, resetPacksFilters };
+  /**
+   * Forgets kept keys that are no longer gaps (the row was shared, deleted or the character left), so the list does
+   * not grow for ever. `current` is every character's gap keys as the server just returned them, for the campaign.
+   */
+  function pruneKeptGaps(campaignId: string | null, current: ReadonlyMap<string, readonly string[]>) {
+    const prefix = `${campaignId ?? ""}:`;
+    const next: Record<string, string[]> = {};
+    let changed = false;
+    for (const [key, kept] of Object.entries(newcomerKept.value)) {
+      if (!key.startsWith(prefix)) {
+        next[key] = kept;
+        continue;
+      }
+      const live = new Set(current.get(key.slice(prefix.length)) ?? []);
+      const still = kept.filter((gapKey) => live.has(gapKey));
+      if (still.length !== kept.length) changed = true;
+      if (still.length > 0) next[key] = still;
+    }
+    if (changed) newcomerKept.value = next;
+  }
+
+  return { newcomerKept, keptGapKeys, keepGaps, pruneKeptGaps, packsSearch, packsAttuned, packsMagic, packsCursed, packsHasActiveFilters, resetPacksFilters };
 });

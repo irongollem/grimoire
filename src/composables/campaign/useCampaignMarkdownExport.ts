@@ -30,8 +30,8 @@ async function fetchCampaignRows(campaignId: string) {
     supabase.from("locations").select("*").eq("campaign_id", campaignId).overrideTypes<Location[], { merge: false }>(),
     supabase.from("factions").select("*").eq("campaign_id", campaignId),
     supabase.from("quests").select("*").eq("campaign_id", campaignId),
-    // `level` is a computed field the generated types cannot see, so the row shape is stated.
-    supabase.from("party_members").select("*, level").eq("campaign_id", campaignId).overrideTypes<PartyMember[], { merge: false }>(),
+    // `level` and `proficiency_bonus` are computed fields the generated types cannot see, so the row shape is stated.
+    supabase.from("party_members").select("*, level, proficiency_bonus").eq("campaign_id", campaignId).overrideTypes<PartyMember[], { merge: false }>(),
     supabase.from("notes").select("*").eq("campaign_id", campaignId),
     supabase.from("campaign_sessions").select("*").eq("campaign_id", campaignId),
   ]);

@@ -644,8 +644,11 @@ export default defineConfig(({ mode }) => {
   }
 
   // Sentry pairs an event with the right source maps by debug id, so this is
-  // only the human-readable label on the release. Empty off-Vercel.
-  const release = process.env.VERCEL_GIT_COMMIT_SHA ?? "";
+  // the release's name, and what lets "resolved in the next release" ignore a
+  // tab still running an older build (DUNGEON-GRIMOIRE-18). Production is built
+  // in Actions (`vercel build`), where Vercel's own variable is absent or empty
+  // and GITHUB_SHA is the commit. Empty on a laptop.
+  const release = process.env.VERCEL_GIT_COMMIT_SHA || process.env.GITHUB_SHA || "";
 
   // Root .env.local intentionally contains hosted credentials and Vite loads
   // it after .env.<mode>. Isolate localdb mode in its own env directory so
@@ -675,7 +678,7 @@ export default defineConfig(({ mode }) => {
       // wrote it: restored entries from another build are shown but refetched.
       // Off CI it is the constant "dev", so locally restored library content is
       // trusted for its 24 hours instead of being invalidated on every rebuild.
-      __BUILD_ID__: JSON.stringify(process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA ?? "dev"),
+      __BUILD_ID__: JSON.stringify(release || "dev"),
       __SENTRY_RELEASE__: JSON.stringify(release),
       __SENTRY_ENVIRONMENT__: JSON.stringify(process.env.VERCEL_ENV ?? "development"),
       // Sentry's own tree-shaking flags. We run errors-only (no tracing, and

@@ -1,4 +1,4 @@
-import { audienceLabel, type AudienceMember } from "@/lib/reveal";
+import type { AudienceMember } from "@/lib/reveal";
 import type { AudienceValue } from "@/types/audience.types";
 import type {
   HandoutRevealed,
@@ -70,12 +70,16 @@ export function joinNames(names: readonly string[]): string {
 }
 
 /**
- * Who holds a handout, from its audience value, as the end of a sentence: "the whole party", or the label
- * `audienceLabel` gives for named members ("Pip and Wren", "3 of 4"). Callers say "not given yet" for nobody.
+ * Who holds a handout, from its audience value, as the end of a sentence: "the whole party", or the holders by name
+ * ("Pip, Wren and Sam"). Holders the party cannot name (a fallen character, a party still loading) are counted:
+ * "2 of 4", or "2 players" when there is no party to count against. Callers say "not given yet" for nobody.
  */
 export function describeHandoutHolders(value: AudienceValue, party: readonly AudienceMember[]): string {
-  if (value.audience === "party") return "the whole party";
-  return audienceLabel(value.audience, value.audience_members, party);
+  if (value.audience === "party") return party.length === 1 ? party[0].name : "the whole party";
+  const names = value.audience_members.flatMap((id) => party.find((member) => member.id === id)?.name ?? []);
+  if (names.length === value.audience_members.length) return joinNames(names);
+  const count = value.audience_members.length;
+  return party.length > 0 ? `${count} of ${party.length}` : `${count} ${count === 1 ? "player" : "players"}`;
 }
 
 /**

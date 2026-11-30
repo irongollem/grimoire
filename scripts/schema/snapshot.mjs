@@ -9,14 +9,40 @@ export const GENERATED_BY = "npm run db:types (scripts/schema/generate.mjs)";
  * must agree; a disagreement means the pin is no longer one fact, and it throws.
  */
 export function pinnedCliVersion(workflowText) {
-  const versions = [
-    ...workflowText.matchAll(/uses:\s*supabase\/setup-cli@[^\n]*\n\s*with:\s*\n\s*version:\s*([0-9][0-9A-Za-z.-]*)/g),
-  ].map((m) => m[1]);
+  const lines = workflowText.split("\n");
+  const isStepStart = (line) => /^\s*-\s/.test(line);
+  const versions = [];
+  lines.forEach((line, i) => {
+    if (!/\buses:\s*supabase\/setup-cli@/.test(line)) return;
+    let from = i;
+    while (from > 0 && !isStepStart(lines[from])) from--;
+    let to = i + 1;
+    while (to < lines.length && !isStepStart(lines[to])) to++;
+    const version = lines.slice(from, to).join("\n").match(/^\s*version:\s*["']?([^\s"'#]+)["']?/m)?.[1];
+    if (!version || !/^\d+\.\d+\.\d+/.test(version)) {
+      throw new Error(`release.yml line ${i + 1}: a supabase/setup-cli step has no readable pinned version (got ${version ?? "none"})`);
+    }
+    versions.push(version);
+  });
   if (versions.length === 0) throw new Error("release.yml has no supabase/setup-cli step with a pinned version");
   if (new Set(versions).size > 1) {
     throw new Error(`release.yml pins different Supabase CLI versions: ${[...new Set(versions)].join(", ")}`);
   }
   return versions[0];
+}
+
+/** Turns `[db.seed] enabled` off, and throws unless it is off afterwards: a seed that still runs replays real data. */
+function disableSeed(text) {
+  const header = text.match(/^\[db\.seed\][ \t]*$/m);
+  if (!header) throw new Error("config.toml has no [db.seed] section: seed.sql would run into the throwaway stack");
+  const start = header.index + header[0].length;
+  const next = text.slice(start).search(/^\[[A-Za-z_.-]+\][ \t]*$/m);
+  const end = next === -1 ? text.length : start + next;
+  const body = text.slice(start, end).replace(/^(\s*)enabled\s*=\s*true\b/m, "$1enabled = false");
+  if (!/^\s*enabled\s*=\s*false\b/m.test(body)) {
+    throw new Error("could not turn [db.seed] enabled off in config.toml: seed.sql would run into the throwaway stack");
+  }
+  return text.slice(0, start) + body + text.slice(end);
 }
 
 /**
@@ -26,7 +52,7 @@ export function pinnedCliVersion(workflowText) {
 export function throwawayConfig(configText, projectId, ports) {
   let text = configText.replace(/^project_id\s*=.*$/m, `project_id = "${projectId}"`);
   if (!/^project_id\s*=/m.test(text)) throw new Error("config.toml has no project_id line to rewrite");
-  text = text.replace(/(\[db\.seed\][^[]*?)enabled\s*=\s*true/, "$1enabled = false");
+  text = disableSeed(text);
   if (/^\[(api|db|studio|inbucket|db\.pooler)\]/m.test(text)) {
     throw new Error("config.toml now declares a port section; throwawayConfig must override it instead of appending");
   }
@@ -130,7 +156,7 @@ function fileSafe(text) {
 /**
  * Splits the text of `pg_dump --schema-only --no-owner` for schemas `public` and `private` into one file per table
  * (with its constraints, indexes, triggers, policies, comments and grants), view, function, type and sequence.
- * Returns Map<relative path, file text>. Schema-level entries (schema comment and grants, default privileges) and anything it cannot place go to `_schema_level.sql`, never lost.
+ * Returns Map<relative path, file text>. Schema-level entries (schema comment and grants, default privileges) go to `_schema_level.sql`; anything else it cannot place throws.
  * Output depends only on the dump's content: no timestamps, no version lines, no pg_dump session tokens.
  */
 export function splitDump(dumpText, generatedBy = GENERATED_BY) {
@@ -141,6 +167,7 @@ export function splitDump(dumpText, generatedBy = GENERATED_BY) {
       .slice(m.index + m[0].length, end)
       .replace(/^\\(?:un)?restrict .*$/gm, "") // pg_dump 17.6+ prints a random token here on every run
       .replace(/--\n-- PostgreSQL database dump complete\n--\n?/g, "")
+      .replace(/^SET default_(?:tablespace|table_access_method) = [^\n]*;$/gm, "") // session state pg_dump emits between blocks
       .trim();
     return { index: i, name: m[1], type: m[2], schema: m[3], text: m[0] + sql, sql };
   });
@@ -200,6 +227,9 @@ export function splitDump(dumpText, generatedBy = GENERATED_BY) {
     let path = null;
     if (t?.kind === "rel") path = relPath.get(key(t.schema, t.name)) ?? null;
     if (t?.kind === "fn") path = fnPaths.get(key(t.schema, t.name))?.find((f) => sameSignature(f.args, t.args))?.path ?? null;
+    if (!path && b.schema !== "-" && b.type !== "DEFAULT ACL") {
+      throw new Error(`Could not place "${b.name}" (${b.type}, schema ${b.schema}) with the object it belongs to; extend targetOf instead of letting it fall into _schema_level.sql`);
+    }
     place(path ?? "_schema_level.sql", b);
   }
 

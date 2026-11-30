@@ -116,7 +116,7 @@ describe("the picks of a level", () => {
 
   function input(picks: BuildLevelUpPayloadInput["picks"]): BuildLevelUpPayloadInput {
     return {
-      member: before, nextLevel: 4, newProfBonus: 2, hpGain: 7, newHitDiceCount: 4, postLevelupSpellSlots: [],
+      member: before, nextLevel: 4, hpGain: 7, newHitDiceCount: 4, postLevelupSpellSlots: [],
       needsSubclassChoice: false, isAddingNewClass: false, newClassProficiencyGrants: [], memberClass: "Fighter",
       chosenExistingEntry: { id: "cc1", levels: 3, class_definition_id: "fighter-def", is_primary: true },
       existingClassOptions: [{ id: "cc1", class_name: "Fighter", levels: 3, is_primary: true }],

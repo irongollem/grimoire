@@ -43,15 +43,22 @@ function run(cmd, cmdArgs, options = {}) {
   return result.stdout;
 }
 
-function freePort() {
-  return new Promise((resolvePort, reject) => {
-    const server = createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const { port } = server.address();
-      server.close(() => resolvePort(port));
-    });
-  });
+/** n distinct free ports. Every server stays open until all n are known, so none can be handed out twice. */
+async function freePorts(n) {
+  const servers = [];
+  try {
+    for (let i = 0; i < n; i++) {
+      const server = createServer();
+      await new Promise((resolveListen, reject) => {
+        server.once("error", reject);
+        server.listen(0, "127.0.0.1", resolveListen);
+      });
+      servers.push(server);
+    }
+    return servers.map((server) => server.address().port);
+  } finally {
+    await Promise.all(servers.map((server) => new Promise((done) => server.close(done))));
+  }
 }
 
 function listFiles(dir) {
@@ -141,7 +148,8 @@ async function main() {
     try {
       mkdirSync(join(tmp, "supabase"));
       cpSync(join(ROOT, "supabase/migrations"), join(tmp, "supabase/migrations"), { recursive: true });
-      const ports = { api: await freePort(), db: await freePort(), shadow: await freePort() };
+      const [api, db, shadow] = await freePorts(3);
+      const ports = { api, db, shadow };
       writeFileSync(join(tmp, "supabase/config.toml"), throwawayConfig(readFileSync(join(ROOT, "supabase/config.toml"), "utf8"), projectId, ports));
       console.log(`Starting a throwaway database (supabase@${pin}, project ${projectId}, port ${ports.db})...`);
       run(cli[0], [...cli.slice(1), "db", "start", "--workdir", tmp]);

@@ -253,7 +253,9 @@ async function makeTruth() {
   const members = party.value;
   if (entry.revealed_at === null || making.value || members === undefined) return;
   const readers = members.filter((m) => audienceIncludes(entry, m.id));
-  const knowledge = readers.length === members.length ? "all" : "some";
+  // "The party" is the audience value, not a head count: a members list naming every character is not the party (the
+  // database reads it the same way), so it stays "some".
+  const knowledge = entry.audience === "party" ? "all" : "some";
   making.value = true;
   try {
     let truth: CanonEntry;
