@@ -179,6 +179,12 @@ export type EffectAdd =
   /** Level in the granting class. */
   | { kind: "class_level" };
 
+/** The ability this character raised when it took this feat (Telekinetic: "the score increased by this feat"). */
+export const FEAT_ABILITY = "feat_ability_increase" as const;
+
+/** What an effect's attack bonus or save DC reads: an ability, the granting class's spellcasting, or (a feat only) the ability the feat raised. */
+export type EffectSource = AbilityKey | "spell" | typeof FEAT_ABILITY;
+
 /**
  * A roll the feature (or one of its sub-actions) makes. Numbers come from the
  * character at roll time, never from the row: the row says "Constitution save,
@@ -188,9 +194,9 @@ export type EffectAdd =
 export interface FeatureEffect {
   kind: EffectKind;
   /** kind "attack": to-hit = proficiency + the ability's modifier, or the granting class's spell attack. */
-  attack?: { delivery: "melee" | "ranged"; ability: AbilityKey | "spell"; range?: string };
+  attack?: { delivery: "melee" | "ranged"; ability: EffectSource; range?: string };
   /** kind "save" (or an attack whose hit forces one): DC = 8 + proficiency + modifier of dc_ability, or the granting class's spell save DC. */
-  save?: { ability: AbilityKey; dc_ability: AbilityKey | "spell"; success: "half" | "none" };
+  save?: { ability: AbilityKey; dc_ability: EffectSource; success: "half" | "none" };
   /** Damage (or healing, or temporary hit point) dice by level in the granting class: { "3": "1d6", "10": "2d6" }. A flat value ("5") is allowed. Absent for a save that only imposes something, and for a flat amount, which is all `add` ("fire damage equal to your proficiency bonus"). */
   dice?: ByLevel<string>;
   /** One of `DAMAGE_TYPES`; absent for healing and for typeless damage. */
@@ -281,7 +287,7 @@ export interface FeatureChoice {
 export interface FeatureSpellGrant {
   spell_id: string;
   /** For feats such as Telekinetic, use the ability the character chose to increase for this feat. */
-  casting_ability?: "int" | "wis" | "cha" | "feat_ability_increase";
+  casting_ability?: "int" | "wis" | "cha" | typeof FEAT_ABILITY;
   /** A limited free cast tracked on the character's innate spell list. */
   free_cast?: { uses: number; resets_on: "short_rest" | "long_rest" };
 }

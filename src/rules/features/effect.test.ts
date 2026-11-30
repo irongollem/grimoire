@@ -7,6 +7,7 @@ const ctx = (over: Partial<EffectContext> = {}): EffectContext => ({
   proficiencyBonus: 4,
   abilityMods: { str: 0, dex: 2, con: 1, int: 3, wis: 0, cha: 4 },
   spell: { dc: 15, attack: 7 },
+  featAbility: null,
   ...over,
 });
 
@@ -147,5 +148,25 @@ describe("temporary hit points and floors", () => {
 
   it("has no floor by default", () => {
     expect(resolved({ kind: "heal", dice: { "1": "1d4" } }, ctx()).damage).toMatchObject({ min: null, modifier: 0 });
+  });
+
+  // Telekinetic (2014): "DC 8 + your proficiency bonus + the ability modifier of the score increased by this feat"
+  describe("the ability a feat raised", () => {
+    const shove: FeatureEffect = { kind: "save", save: { ability: "str", dc_ability: "feat_ability_increase", success: "none" } };
+
+    it("reads the DC from the ability this character chose, not a fixed one", () => {
+      expect(resolved(shove, ctx({ featAbility: "int" })).save?.dc).toBe(15);
+      expect(resolved(shove, ctx({ featAbility: "wis" })).save?.dc).toBe(12);
+    });
+
+    it("gives no DC while no ability is recorded, and says what to do", () => {
+      expect(resolveEffect(shove, ctx())).toEqual({ ok: false, reason: "Choose the ability for this feat" });
+    });
+
+    it("reads an attack bonus from it the same way", () => {
+      const hit: FeatureEffect = { kind: "attack", attack: { delivery: "ranged", ability: "feat_ability_increase" } };
+      expect(resolved(hit, ctx({ featAbility: "cha" })).toHit).toBe(8);
+      expect(resolveEffect(hit, ctx())).toEqual({ ok: false, reason: "Choose the ability for this feat" });
+    });
   });
 });

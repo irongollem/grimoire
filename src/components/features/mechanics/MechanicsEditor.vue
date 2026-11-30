@@ -49,7 +49,7 @@
     </MechSection>
 
     <MechSection v-if="mechanics.effect" title="Rolls" hint="What the sheet rolls when the feature is used: an attack, a saving throw it forces, damage or healing." @remove="set('effect', undefined)">
-      <EffectFields :effect="mechanics.effect" @update:effect="set('effect', $event)" />
+      <EffectFields :effect="mechanics.effect" :feat="feat" @update:effect="set('effect', $event)" />
     </MechSection>
 
     <MechSection v-if="mechanics.actions" title="Things it lets you do" hint="Each is listed under the action it takes, like Cunning Action's Dash." :removable="false">
@@ -61,7 +61,7 @@
         @remove="(i) => set('actions', mechanics.actions?.filter((_, j) => j !== i))"
       >
         <template #default="{ item, index }">
-          <SubActionFields :action="item" @update:action="(a) => set('actions', mechanics.actions?.map((x, j) => (j === index ? a : x)))" />
+          <SubActionFields :action="item" :feat="feat" @update:action="(a) => set('actions', mechanics.actions?.map((x, j) => (j === index ? a : x)))" />
         </template>
       </ListEditor>
     </MechSection>
@@ -164,8 +164,9 @@ import UsesEditor from "./UsesEditor.vue";
  * added, so a plain passive feature is one select and a row of "Add…" buttons.
  * `errors` are `parseMechanics`' messages, computed by the owner of the draft.
  * `canReplace` is false for a feat: only a class feature can be an optional swap (#1286).
+ * `feat` offers a roll the ability the feat raised, which only a feat has.
  */
-const { mechanics, ruleset, errors = [], canReplace = true } = defineProps<{ mechanics: FeatureMechanics; ruleset?: RulesetKey; errors?: readonly string[]; canReplace?: boolean }>();
+const { mechanics, ruleset, errors = [], canReplace = true, feat = false } = defineProps<{ mechanics: FeatureMechanics; ruleset?: RulesetKey; errors?: readonly string[]; canReplace?: boolean; feat?: boolean }>();
 const emit = defineEmits<{ "update:mechanics": [value: FeatureMechanics] }>();
 
 const hasProficiencies = computed(() => {

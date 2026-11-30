@@ -15,7 +15,7 @@
       </MechField>
       <MechField label="Attack bonus from" hint="Proficiency plus this modifier.">
         <AppSelect :model-value="effect.attack.ability" tone="card" size="body" weight="normal" block @update:model-value="setAttack({ ability: $event })">
-          <option v-for="o in SOURCE_OPTIONS" :key="o.value" :value="o.value">{{ o.label }}</option>
+          <option v-for="o in sourceOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
         </AppSelect>
       </MechField>
       <MechField label="Range">
@@ -38,7 +38,7 @@
       </MechField>
       <MechField label="DC from" hint="8 + proficiency + this modifier, or the class's spell save DC.">
         <AppSelect :model-value="effect.save.dc_ability" tone="card" size="body" weight="normal" block @update:model-value="setSave({ dc_ability: $event })">
-          <option v-for="o in SOURCE_OPTIONS" :key="o.value" :value="o.value">{{ o.label }}</option>
+          <option v-for="o in sourceOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
         </AppSelect>
       </MechField>
       <MechField label="On a success">
@@ -114,7 +114,7 @@ import { computed } from "vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
-import type { FeatureEffect } from "@/rules/features/mechanics.types";
+import { FEAT_ABILITY, type FeatureEffect } from "@/rules/features/mechanics.types";
 import { ABILITY_KEYS, ABILITY_LABELS } from "@/types/card.types";
 import { DAMAGE_TYPES } from "@/types/damage.types";
 import ByLevelTable from "./ByLevelTable.vue";
@@ -127,7 +127,7 @@ import MechField from "./MechField.vue";
  * which differ only in where the effect is stored. The numbers (DC, to-hit,
  * dice at the character's level) are worked out on the sheet, never typed here.
  */
-const { effect } = defineProps<{ effect: FeatureEffect }>();
+const { effect, feat = false } = defineProps<{ effect: FeatureEffect; feat?: boolean }>();
 const emit = defineEmits<{ "update:effect": [value: FeatureEffect] }>();
 
 const LEVEL_LABEL: Record<FeatureEffect["kind"], string> = {
@@ -142,6 +142,9 @@ const SOURCE_OPTIONS = [
   ...ABILITY_KEYS.map((a) => ({ value: a, label: ABILITY_LABELS[a] })),
   { value: "spell", label: "Spellcasting" },
 ] as const;
+
+/** Only a feat records an ability it raised, so only a feat is offered it. */
+const sourceOptions = computed(() => (feat ? [...SOURCE_OPTIONS, { value: FEAT_ABILITY, label: "The ability this feat raised" }] : SOURCE_OPTIONS));
 
 /** Heal, temporary hit points and damage can be a fixed amount instead of dice. */
 const alwaysAmount = computed(() => !optionalDamage.value);

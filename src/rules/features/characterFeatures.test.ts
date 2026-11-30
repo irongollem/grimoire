@@ -5,6 +5,7 @@ import { DEFENSE_EFFECT } from "./catalogue/passives";
 import {
   poolLabel,
   actionsByActivation,
+  chosenFeatAbility,
   activeToggles,
   classResourcesChanged,
   classResourcesFor,
@@ -102,6 +103,56 @@ describe("grantedFeatures", () => {
     const level = out.slice(1).map((g) => g.grant);
     expect(level).toContainEqual({ kind: "feat", via: "level", atLevel: 4 });
     expect(level).toContainEqual({ kind: "feat", via: "level", atLevel: 8 });
+  });
+
+  // Telekinetic: each time the feat is taken, its level's record says which ability it raised
+  it("gives a feat the ability its own level's record names, so a feat taken twice keeps both", () => {
+    const out = grantedFeatures({
+      classes: [],
+      featuresById: byId(tough),
+      classChoices: { feats: ["tough", "tough"] },
+      levelChoices: {
+        "4": { record: { feats: ["tough"], featAbilityChoices: { tough: "int" } } },
+        "8": { record: { feats: ["tough"], featAbilityChoices: { tough: "cha" } } },
+      },
+      characterLevel: 8,
+    });
+    expect(out.map((g) => g.featAbility)).toEqual(["int", "cha"]);
+  });
+
+  it("leaves a feat without an ability when its level has none recorded, or an origin feat", () => {
+    const out = grantedFeatures({
+      classes: [],
+      featuresById: byId(tough, grappler),
+      classChoices: { feats: ["tough", "grappler"], origin_feat_id: "tough" },
+      levelChoices: { "4": { record: { featAbilityChoices: { tough: "int" }, feats: ["grappler"] } } },
+      characterLevel: 4,
+    });
+    expect(out[0].featAbility).toBeUndefined();
+    expect(out[1].featAbility).toBeUndefined();
+  });
+
+  it("ignores a stored ability that is not one", () => {
+    expect(chosenFeatAbility({ featAbilityChoices: { tough: "luck" } }, "tough")).toBeNull();
+    expect(chosenFeatAbility({ featAbilityChoices: "int" }, "tough")).toBeNull();
+    expect(chosenFeatAbility(null, "tough")).toBeNull();
+    // A level whose feat has no ability recorded (an older level, or one where the score was not asked for).
+    expect(chosenFeatAbility({ feats: ["tough"] }, "tough")).toBeNull();
+    expect(chosenFeatAbility({ featAbilityChoices: { tough: "wis" } }, "tough")).toBe("wis");
+  });
+
+  it("carries the ability onto the feat's action entries", () => {
+    const shove = feature("shove", "Telekinetic", { activation: "bonus_action", effect: { kind: "save", save: { ability: "str", dc_ability: "feat_ability_increase", success: "none" } } }, "feat");
+    const granted = grantedFeatures({
+      classes: [],
+      featuresById: byId(shove),
+      classChoices: { feats: ["shove"] },
+      levelChoices: { "4": { record: { feats: ["shove"], featAbilityChoices: { shove: "wis" } } } },
+      characterLevel: 4,
+    });
+    const entry = actionsByActivation(granted, 4).bonus_action[0];
+    expect(entry.featAbility).toBe("wis");
+    expect(actionsByActivation(grantedFeatures({ classes: [], featuresById: byId(shove), classChoices: { feats: ["shove"] }, levelChoices: {}, characterLevel: 4 }), 4).bonus_action[0].featAbility).toBeNull();
   });
 
   it("ignores a feats value that is not a string array", () => {

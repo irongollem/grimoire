@@ -11,7 +11,7 @@ import { testRolls } from "@/test/characterRolls";
 
 const entry = (over: Partial<ActionEntry>): ActionEntry => ({
   featureId: "f", featureName: "Feature", name: "Feature", activation: "action",
-  spends: null, toggleKey: null, isSubAction: false, effect: null, effectLevel: 10, className: null, ...over,
+  spends: null, toggleKey: null, isSubAction: false, effect: null, effectLevel: 10, className: null, featAbility: null, ...over,
 });
 
 const actions = ref({
@@ -153,6 +153,16 @@ describe("FeatureActionsCard", () => {
 
     afterAll(() => {
       actions.value = { ...actions.value, ...original };
+    });
+
+    // Telekinetic: the DC is the modifier of the score the character raised, so a card that dropped it showed the wrong DC
+    it("shows a feat's DC from the ability it raised, and asks for the choice while there is none", () => {
+      const shove: FeatureEffect = { kind: "save", save: { ability: "str", dc_ability: "feat_ability_increase", success: "none" } };
+      const feat = (featAbility: ActionEntry["featAbility"]) =>
+        mountWith([entry({ featureId: "tk", featureName: "Telekinetic", name: "Telekinetic", activation: "special", effect: shove, featAbility })]);
+      // Charisma 18 (+4) against 10 elsewhere: 8 + 4 + 4.
+      expect(feat("cha").text()).toContain("DC 16 Str save");
+      expect(feat(null).text()).toContain("Choose the ability for this feat");
     });
 
     it("shows the DC and damage for this character, and rolls it labelled with the DC", async () => {

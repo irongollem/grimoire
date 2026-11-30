@@ -407,6 +407,16 @@ describe("parseMechanics effect", () => {
     expect(mechanics.effect?.save?.ability).toBe("wis");
   });
 
+  // Telekinetic: the save DC reads the score the feat increased
+  it("accepts the ability a feat raised as the source of a save DC or an attack bonus", () => {
+    const save = parseMechanics({ effect: { kind: "save", save: { ability: "str", dc_ability: "feat_ability_increase", success: "none" } } });
+    expect(save.errors).toEqual([]);
+    expect(save.mechanics.effect?.save?.dc_ability).toBe("feat_ability_increase");
+    const attack = parseMechanics({ effect: { kind: "attack", attack: { delivery: "ranged", ability: "feat_ability_increase" } } });
+    expect(attack.errors).toEqual([]);
+    expect(attack.mechanics.effect?.attack?.ability).toBe("feat_ability_increase");
+  });
+
   it("allows a flat value and a save with no dice", () => {
     expect(parseMechanics({ effect: { kind: "heal", dice: { "1": "5" } } }).errors).toEqual([]);
     expect(parseMechanics({ effect: { kind: "save", save: { ability: "wis", dc_ability: "cha", success: "none" } } }).errors).toEqual([]);

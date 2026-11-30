@@ -7,6 +7,7 @@ import { wildShapeRowsOf } from "@/rules/features/classEngine";
 import type { AbilityKey } from "@/rules/characterCreation";
 import {
   classResourcesFor,
+  chosenFeatAbility,
   featIdsOf,
   featureIdsNeeded,
   grantedFeatures,
@@ -275,7 +276,7 @@ export function useLevelUpFeatures(input: LevelUpFeaturesInput) {
       sourceType: g.grant.kind === "feat" ? "feat" : "other",
       spells: g.mechanics.grants?.spells ?? [],
       featAbilityChoice: g.grant.kind === "feat" && g.grant.via === "level"
-        ? resolved.value.record.featAbilityChoices?.[g.feature.id]
+        ? (chosenFeatAbility(resolved.value.record, g.feature.id) ?? undefined)
         : undefined,
     })),
     due: due.value,

@@ -65,6 +65,17 @@ describe("spell picks and grants", () => {
 });
 
 describe("describeEffect", () => {
+  // Bug: a feat's DC from the ability it raised read "undefined modifier" in the editor's summary.
+  it("names the ability a feat raised as the source of a DC and an attack bonus", () => {
+    const groups = summarizeMechanics({
+      effect: { kind: "attack", attack: { delivery: "ranged", ability: "feat_ability_increase" }, save: { ability: "str", dc_ability: "feat_ability_increase", success: "none" } },
+    });
+    expect(groups[0].lines).toEqual([
+      "Ranged attack, proficiency + the modifier of the ability this feat raised",
+      "STR saving throw against 8 + proficiency + the modifier of the ability this feat raised, no damage on a success",
+    ]);
+  });
+
   it("summarises a save with damage by level", () => {
     const groups = summarizeMechanics({
       effect: {

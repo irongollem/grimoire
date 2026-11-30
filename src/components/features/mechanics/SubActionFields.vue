@@ -12,7 +12,7 @@
     </div>
     <UsesCostFields :cost="action.spends" @update:cost="setSpends($event)" />
     <MechSection v-if="action.effect" title="Rolls" hint="What the sheet rolls when this is used." @remove="setEffect(undefined)">
-      <EffectFields :effect="action.effect" @update:effect="setEffect($event)" />
+      <EffectFields :effect="action.effect" :feat="feat" @update:effect="setEffect($event)" />
     </MechSection>
     <div v-else>
       <AppButton variant="outline" size="sm" :icon="IconAdd" icon-size="xs" label="Add a roll" @click="setEffect(newEffect())" />
@@ -33,7 +33,7 @@ import MechField from "./MechField.vue";
 import MechSection from "./MechSection.vue";
 import UsesCostFields from "./UsesCostFields.vue";
 
-const { action } = defineProps<{ action: SubAction }>();
+const { action, feat = false } = defineProps<{ action: SubAction; feat?: boolean }>();
 const emit = defineEmits<{ "update:action": [value: SubAction] }>();
 
 function setSpends(cost: UsesCost | undefined) {

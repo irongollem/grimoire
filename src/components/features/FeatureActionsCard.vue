@@ -261,6 +261,7 @@ const resolutions = computed(() => {
         proficiencyBonus: member.proficiency_bonus,
         abilityMods,
         spell: stats ? { dc: stats.dc, attack: stats.attack } : null,
+        featAbility: entry.featAbility,
       }));
     }
   }

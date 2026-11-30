@@ -4,6 +4,7 @@ import type { ClassFeature } from "../../types/feature.types.ts";
 import type { PartyMember } from "../../types/party.types.ts";
 import type { Activation, DamageRider, FeatureEffect, FeatureMechanics, Recharge, UsesCost } from "./mechanics.types.ts";
 import { parseMechanics } from "./mechanics.ts";
+import { ABILITY_KEYS, isMember, isRecord } from "./parsePrimitives.ts";
 import { ridersFor, riderDice, scalingAt, usesMaxAt, rechargeAt, type AttackShape } from "./resolve.ts";
 
 /**
@@ -47,6 +48,28 @@ export interface GrantedFeature {
   mechanics: FeatureMechanics;
   grant: FeatureGrant;
   scalingValue: string | null;
+  /**
+   * A feat taken at a level: the ability this character raised with it, from that level's record
+   * (`chosenFeatAbility`). Absent for everything else, and for a feat with none recorded (an origin feat).
+   */
+  featAbility?: AbilityKey;
+}
+
+/**
+ * The ability a level's record says was raised for a feat (`LevelChoiceRecord.featAbilityChoices`). The one reader of
+ * that field, shared by the spell grant at level-up and the effect numbers on the sheet. Untrusted jsonb: anything
+ * that is not an ability is none.
+ */
+export function chosenFeatAbility(record: unknown, featId: string): AbilityKey | null {
+  if (!isRecord(record) || !isRecord(record.featAbilityChoices)) return null;
+  const chosen = record.featAbilityChoices[featId];
+  return isMember(ABILITY_KEYS, chosen) ? chosen : null;
+}
+
+/** The record of the level a feat was taken at, read out of `level_choices`; null when the level has no record. */
+function levelRecord(levelChoices: Record<string, unknown>, level: number): unknown {
+  const entry = levelChoices[String(level)];
+  return isRecord(entry) ? entry.record : null;
 }
 
 export interface GrantedClassInput {
@@ -302,12 +325,15 @@ export function grantedFeatures(input: GrantedFeaturesInput): GrantedFeature[] {
       const levels = levelsMentioning(input.levelChoices, id);
       atLevel = nth < levels.length ? levels[nth] : null;
     }
+    // Taken twice, each grant reads its own level's record.
+    const featAbility = atLevel === null ? null : chosenFeatAbility(levelRecord(input.levelChoices, atLevel), id);
     feats.push({
       granted: {
         feature,
         mechanics,
         grant: { kind: "feat", via: isOrigin ? "origin" : "level", atLevel },
         scalingValue: scalingFor(mechanics, input.characterLevel),
+        ...(featAbility === null ? {} : { featAbility }),
       },
       sortLevel: atLevel === null ? 0 : atLevel,
     });
@@ -532,6 +558,8 @@ export interface ActionEntry {
   effectLevel: number;
   /** The granting class, whose spell save DC and attack a "spell" effect uses; null for a feat. */
   className: string | null;
+  /** The ability the character raised with the feat behind the entry, or null (not a feat, or none recorded). */
+  featAbility: AbilityKey | null;
 }
 
 /** `characterLevel` is the level a feat's effect reads; a class feature reads its granting class's. */
@@ -557,6 +585,7 @@ export function actionsByActivation(granted: GrantedFeature[], characterLevel: n
     const onlyGroups = (m.actions?.length ?? 0) > 0 && !spends && !m.toggle && !m.effect;
     const effectLevel = levelOf(g, characterLevel);
     const className = isClassGrant(g.grant) ? g.grant.className : null;
+    const featAbility = g.featAbility === undefined ? null : g.featAbility;
     // A feature that rolls or switches something but names no action is still something to do: "special".
     const activation = m.activation ?? (m.effect || m.toggle ? "special" : undefined);
     if (activation && !onlyGroups) {
@@ -571,6 +600,7 @@ export function actionsByActivation(granted: GrantedFeature[], characterLevel: n
         effect: m.effect ?? null,
         effectLevel,
         className,
+        featAbility,
       });
     }
     for (const sub of m.actions ?? []) {
@@ -585,6 +615,7 @@ export function actionsByActivation(granted: GrantedFeature[], characterLevel: n
         effect: sub.effect ?? null,
         effectLevel,
         className,
+        featAbility,
       });
     }
   }
