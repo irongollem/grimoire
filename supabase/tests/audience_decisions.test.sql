@@ -226,7 +226,7 @@ select pg_temp.as_user('1292c000-0000-4000-8000-00000000f004');
 select is(pg_temp.seen($q$select title from public.get_player_handouts('1292c000-0000-4000-8000-000000000100')$q$), 'ERR 42501',
   'a member with no seat, naming no one, is refused a handout list');
 select pg_temp.as_user('1292c000-0000-4000-8000-00000000f005');
-select is(pg_temp.seen($q$select body from public.get_player_npc_memories('1292c000-0000-4000-8000-00000000010c')$q$), 'ERR 42501',
+select is(pg_temp.seen($q$select body from public.get_player_npc_memories('1292c000-0000-4000-8000-00000000010c')$q$), 'ERR P0001',
   'a stranger is refused NPC memories with the one message that also covers a missing NPC');
 select pg_temp.as_user('1292c000-0000-4000-8000-00000000f001');
 select is(pg_temp.seen($q$select title from public.get_player_handouts('1292c000-0000-4000-8000-000000000100', '1292c000-0000-4000-8000-000000000102')$q$), 'doc-A',
