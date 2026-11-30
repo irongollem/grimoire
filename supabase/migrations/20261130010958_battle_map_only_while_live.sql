@@ -6,8 +6,8 @@
 -- live-encounter reads: a player's battle map has to open on a place the DM never listed for them. The exception now
 -- says that: a place outside the reader's audience is returned only while it is live (`private.place_is_live`).
 --
--- "Live" is the one signal the app keeps for it: a running encounter whose anchor is that place, or a room of it (an
--- interior space with no map of its own plays on its site's plan, so the site is the map read). `encounter_state.is_running`
+-- "Live" is the one signal the app keeps for it: a running encounter whose anchor is that place or anywhere inside it (an
+-- interior space with no map of its own plays on its floor's or site's plan, so every ancestor of the anchor is a map read). `encounter_state.is_running`
 -- is set by start_combat and cleared, with `ended_at`, by end_combat, and the Table screen follows exactly that fight
 -- (`/locations/:id/table` switches to the fight while one is live). The Table screen in its exploring state has no
 -- signal of its own on the server (`campaigns.explore_party` names the last site explored and is never cleared), so
@@ -29,8 +29,16 @@ as $$
       join public.encounters e on e.id = s.encounter_id
      where l.id = p_location_id
        and e.location_id is not null
-       and (e.location_id = l.id
-            or exists (select 1 from public.locations r where r.id = e.location_id and r.parent_id = l.id))
+       and l.id in (
+         -- the fight's anchor and every ancestor of it: a room plays on its floor's plan, a floor on its site's, so a fight
+         -- in a room of a floor makes the floor and the site live. The depth bound is only a guard against a parent cycle.
+         with recursive chain(id, parent_id, depth) as (
+           select a.id, a.parent_id, 0 from public.locations a where a.id = e.location_id
+           union all
+           select p.id, p.parent_id, c.depth + 1 from public.locations p join chain c on p.id = c.parent_id where c.depth < 16
+         )
+         select id from chain
+       )
   ), false)
 $$;
 
@@ -119,8 +127,8 @@ begin
     )
     and (
       private.in_audience(false, l.player_visible_to, coalesce(v_play_as, private.reader_of(l.campaign_id)))
-      -- A battle map the audience does not list is readable by id only while a fight (or the party exploring it on the
-      -- Table screen) is on that place, never on the map flag alone.
+      -- A battle map the audience does not list is readable by id only while a fight is on that place (or inside it),
+      -- never on the map flag alone.
       or (p_location_id is not null and l.is_map_shared = true and private.place_is_live(l.id))
     );
 end;

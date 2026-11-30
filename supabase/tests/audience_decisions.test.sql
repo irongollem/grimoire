@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(151);
+select plan(154);
 
 -- #1292 PR 2c: the refusals and positive controls of the six decisions that resolved the readers' disagreements.
 -- audience_matrix.test.sql pins who sees what; this file pins what each decision refuses, with the call it must still
@@ -226,7 +226,7 @@ select pg_temp.as_user('1292c000-0000-4000-8000-00000000f004');
 select is(pg_temp.seen($q$select title from public.get_player_handouts('1292c000-0000-4000-8000-000000000100')$q$), 'ERR 42501',
   'a member with no seat, naming no one, is refused a handout list');
 select pg_temp.as_user('1292c000-0000-4000-8000-00000000f005');
-select is(pg_temp.seen($q$select body from public.get_player_npc_memories('1292c000-0000-4000-8000-00000000010c')$q$), 'ERR P0001',
+select is(pg_temp.seen($q$select body from public.get_player_npc_memories('1292c000-0000-4000-8000-00000000010c')$q$), 'ERR 42501',
   'a stranger is refused NPC memories with the one message that also covers a missing NPC');
 select pg_temp.as_user('1292c000-0000-4000-8000-00000000f001');
 select is(pg_temp.seen($q$select title from public.get_player_handouts('1292c000-0000-4000-8000-000000000100', '1292c000-0000-4000-8000-000000000102')$q$), 'doc-A',
@@ -235,6 +235,10 @@ select is(pg_temp.seen($q$select title from public.get_player_handouts('1292c000
   'the DM playing no one lists no handout');
 select is(pg_temp.seen($q$select body from public.get_player_npc_memories('1292c000-0000-4000-8000-00000000010c', '1292c000-0000-4000-8000-000000000102')$q$), 'mem-A',
   'positive control: the DM playing Tansy reads what the NPC told her');
+select is(pg_temp.raises($q$select * from public.get_player_book_nook('1292c000-0000-4000-8000-0000000fffff', '1292c000-0000-4000-8000-000000000102')$q$), 'ok',
+  'a DM playing a character asks for the nook of a place that does not exist and gets nothing, not a refusal (fails if reader_of runs against a null campaign)');
+select is(pg_temp.raises($q$select public.get_player_visible_site_state('1292c000-0000-4000-8000-0000000fffff', '1292c000-0000-4000-8000-000000000102')$q$), 'ok',
+  'and the same for the plan state of a place that does not exist');
 
 -- ── Decision 4: the place path ──────────────────────────────────────────────────────────────────────────────────
 select pg_temp.as_user('1292c000-0000-4000-8000-00000000f002');
@@ -284,6 +288,13 @@ select is(pg_temp.seen($q$select name from public.get_player_visible_locations('
 reset role;
 insert into public.encounter_state (encounter_id, campaign_id, user_id, is_running) values ('1292c000-0000-4000-8000-00000000011e', '1292c000-0000-4000-8000-000000000100', '1292c000-0000-4000-8000-00000000f001', true);
 select is(private.place_is_live('1292c000-0000-4000-8000-00000000011a'), true, 'a fight in a room makes its site live: the room plays on the site''s plan');
+insert into public.locations (id, user_id, campaign_id, name, location_type, parent_id) values
+  ('1292c000-0000-4000-8000-0000000001a1', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'floor-of-quiet', 'dungeon', '1292c000-0000-4000-8000-00000000011b');
+insert into public.locations (id, user_id, campaign_id, name, location_type, parent_id) values
+  ('1292c000-0000-4000-8000-0000000001a2', '1292c000-0000-4000-8000-00000000f001', '1292c000-0000-4000-8000-000000000100', 'room-of-floor', 'room', '1292c000-0000-4000-8000-0000000001a1');
+insert into public.encounters (id, user_id, name, campaign_id, location_id) values ('1292c000-0000-4000-8000-0000000001a3', '1292c000-0000-4000-8000-00000000f001', 'The Deep Room', '1292c000-0000-4000-8000-000000000100', '1292c000-0000-4000-8000-0000000001a2');
+insert into public.encounter_state (encounter_id, campaign_id, user_id, is_running) values ('1292c000-0000-4000-8000-0000000001a3', '1292c000-0000-4000-8000-000000000100', '1292c000-0000-4000-8000-00000000f001', true);
+select is(private.place_is_live('1292c000-0000-4000-8000-00000000011b'), true, 'a fight in a room of a floor makes the site live two levels up (fails if only the anchor''s direct parent counts)');
 set local role authenticated;
 select pg_temp.as_user('1292c000-0000-4000-8000-00000000f002');
 select is(pg_temp.seen($q$select name from public.get_player_visible_locations('1292c000-0000-4000-8000-000000000100', '1292c000-0000-4000-8000-00000000011a')$q$), 'site-mapshared',

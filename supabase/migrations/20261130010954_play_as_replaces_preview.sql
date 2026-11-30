@@ -1082,12 +1082,15 @@ CREATE FUNCTION public.get_player_visible_site_state(p_site_location_id uuid, p_
 AS $function$
 declare
   v_reader uuid;
+  v_campaign uuid;
 begin
   -- Resolved once, for the campaign of the place asked about: reader_of refuses a non-DM that names a character, and a
   -- character of another campaign, whatever the place holds.
-  v_reader := private.reader_of(
-    (select l.campaign_id from public.locations l where l.id = p_site_location_id),
-    p_play_as_member_id);
+  v_campaign := (select l.campaign_id from public.locations l where l.id = p_site_location_id);
+  if v_campaign is null then
+    return null;  -- an unknown place has no state; reader_of would refuse a named character against no campaign
+  end if;
+  v_reader := private.reader_of(v_campaign, p_play_as_member_id);
   return (
   with target as (
     -- A beat may now be staged at a ROOM (#868 S12: "Opens at"), and the
@@ -1515,7 +1518,7 @@ begin
   -- A DM plays one character, in that character's campaign; reader_of refuses a non-DM that names one, and a character
   -- of another campaign. Anyone else reads as their own seat, row by row.
   if p_play_as_member_id is not null then
-    v_play_campaign := coalesce(null::uuid, (select pm.campaign_id from public.party_members pm where pm.id = p_play_as_member_id));
+    v_play_campaign := (select pm.campaign_id from public.party_members pm where pm.id = p_play_as_member_id);
     v_play_as := private.reader_of(v_play_campaign, p_play_as_member_id);
   end if;
   return query
@@ -1527,6 +1530,7 @@ begin
     join campaign_members cm on cm.campaign_id = pi.campaign_id
     where cm.user_id = (select auth.uid())
       and pi.item_id is not null
+      and (v_play_campaign is null or pi.campaign_id = v_play_campaign)
     group by pi.item_id
   )
   select
@@ -1682,9 +1686,14 @@ AS $function$
 
 declare
   v_reader uuid;
+  v_campaign uuid;
 begin
   -- The seat, or the character a DM plays, in the campaign of the place asked about.
-  v_reader := private.reader_of((select pl.campaign_id from public.locations pl where pl.id = p_location_id), p_play_as_member_id);
+  v_campaign := (select pl.campaign_id from public.locations pl where pl.id = p_location_id);
+  if v_campaign is null then
+    return;  -- an unknown place shows no nook; reader_of would refuse a named character against no campaign
+  end if;
+  v_reader := private.reader_of(v_campaign, p_play_as_member_id);
   return query
   select n.*
     from public.locations l
