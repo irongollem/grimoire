@@ -4,7 +4,7 @@
 --
 -- Name: write_last_words(uuid, text); Type: FUNCTION; Schema: public; Owner: -
 --
-CREATE FUNCTION public.write_last_words(p_party_member_id uuid, p_last_words text) RETURNS void
+CREATE FUNCTION public.write_last_words(p_party_member_id uuid, p_last_words text DEFAULT NULL::text) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$

@@ -2,9 +2,9 @@
 -- Read-only: never edit, never apply. Change the schema with a migration, then regenerate.
 
 --
--- Name: save_level_milestone(uuid, uuid, smallint, smallint, text, uuid[], uuid[]); Type: FUNCTION; Schema: public; Owner: -
+-- Name: save_level_milestone(uuid, smallint, smallint, text, uuid[], uuid[], uuid); Type: FUNCTION; Schema: public; Owner: -
 --
-CREATE FUNCTION public.save_level_milestone(p_campaign_id uuid, p_milestone_id uuid, p_level smallint, p_needs smallint, p_note text, p_quest_ids uuid[], p_objective_ids uuid[]) RETURNS uuid
+CREATE FUNCTION public.save_level_milestone(p_campaign_id uuid, p_level smallint, p_needs smallint, p_note text, p_quest_ids uuid[], p_objective_ids uuid[], p_milestone_id uuid DEFAULT NULL::uuid) RETURNS uuid
     LANGUAGE plpgsql
     SET search_path TO ''
     AS $$
@@ -48,8 +48,8 @@ end;
 $$;
 
 --
--- Name: FUNCTION save_level_milestone(p_campaign_id uuid, p_milestone_id uuid, p_level smallint, p_needs smallint, p_note text, p_quest_ids uuid[], p_objective_ids uuid[]); Type: ACL; Schema: public; Owner: -
+-- Name: FUNCTION save_level_milestone(p_campaign_id uuid, p_level smallint, p_needs smallint, p_note text, p_quest_ids uuid[], p_objective_ids uuid[], p_milestone_id uuid); Type: ACL; Schema: public; Owner: -
 --
-REVOKE ALL ON FUNCTION public.save_level_milestone(p_campaign_id uuid, p_milestone_id uuid, p_level smallint, p_needs smallint, p_note text, p_quest_ids uuid[], p_objective_ids uuid[]) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.save_level_milestone(p_campaign_id uuid, p_milestone_id uuid, p_level smallint, p_needs smallint, p_note text, p_quest_ids uuid[], p_objective_ids uuid[]) TO authenticated;
-GRANT ALL ON FUNCTION public.save_level_milestone(p_campaign_id uuid, p_milestone_id uuid, p_level smallint, p_needs smallint, p_note text, p_quest_ids uuid[], p_objective_ids uuid[]) TO service_role;
+REVOKE ALL ON FUNCTION public.save_level_milestone(p_campaign_id uuid, p_level smallint, p_needs smallint, p_note text, p_quest_ids uuid[], p_objective_ids uuid[], p_milestone_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.save_level_milestone(p_campaign_id uuid, p_level smallint, p_needs smallint, p_note text, p_quest_ids uuid[], p_objective_ids uuid[], p_milestone_id uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.save_level_milestone(p_campaign_id uuid, p_level smallint, p_needs smallint, p_note text, p_quest_ids uuid[], p_objective_ids uuid[], p_milestone_id uuid) TO service_role;

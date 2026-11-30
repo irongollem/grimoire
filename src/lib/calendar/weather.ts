@@ -18,12 +18,12 @@ export type Temperature = (typeof TEMPERATURES)[number];
 export type Precipitation = "none" | "drizzle" | "rain" | "downpour" | "snow" | "blizzard" | "dust";
 export type Wind = "calm" | "breeze" | "strong" | "gale";
 
-export interface Weather {
+export type Weather = {
   temperature: Temperature;
   precipitation: Precipitation;
   wind: Wind;
   fog: boolean;
-}
+};
 
 export const TEMPERATURE_LABELS: Record<Temperature, string> = {
   freezing: "Freezing",

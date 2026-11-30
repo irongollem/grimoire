@@ -135,8 +135,7 @@ export function useSaveLevelMilestone() {
     mutationFn: async (input: LevelMilestoneSave): Promise<string> => {
       const { data, error } = await supabase.rpc("save_level_milestone", {
         p_campaign_id: input.campaignId,
-        // The function reads null as "make a new one", which its generated `string` argument cannot say.
-        p_milestone_id: input.id as string,
+        p_milestone_id: input.id ?? undefined,
         p_level: input.level,
         p_needs: input.needs,
         p_note: input.note,

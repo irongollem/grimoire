@@ -5,6 +5,7 @@
  * same way. Pure on purpose: the public Open Book reader imports it, so the
  * database read lives in `connectionsQuery.ts`.
  */
+import type { TablesInsert } from "@/types/database.generated";
 import {
   typeChoices,
   typeDefFor,
@@ -86,7 +87,17 @@ export function connectionFamily(row: Pick<Connection, "source" | "type" | "outw
   return def && "family" in def ? def.family : "bond";
 }
 
-const END_COLUMN: Record<LinkKind, string> = {
+/** The id columns a `world_links` end can use, by the kind it points at. */
+type LinkEndId = "npc_id" | "party_member_id" | "faction_id" | "location_id" | "deity_id" | "item_id" | "canon_entry_id";
+
+/** A real `world_links` end column (`from_npc_id`, `to_canon_entry_id`); the generated insert type checks it exists. */
+export type LinkEndColumn = `${"from" | "to"}_${LinkEndId}` & keyof TablesInsert<"world_links">;
+
+/** The insert payload for a link's two ends and its type, before the campaign and provenance are added. */
+export type WorldLinkEnds = Pick<WorldLink, "from_kind" | "to_kind" | "type"> &
+  Partial<Pick<TablesInsert<"world_links">, LinkEndColumn>>;
+
+const END_COLUMN: Record<LinkKind, LinkEndId> = {
   npc: "npc_id",
   party_member: "party_member_id",
   faction: "faction_id",
@@ -97,22 +108,18 @@ const END_COLUMN: Record<LinkKind, string> = {
 };
 
 /** The `world_links` column that holds a kind's id on one side: `from_npc_id`, `to_canon_entry_id`. */
-export function linkEndColumn(side: "from" | "to", kind: LinkKind): string {
+export function linkEndColumn(side: "from" | "to", kind: LinkKind): LinkEndColumn {
   return `${side}_${END_COLUMN[kind]}`;
 }
 
 /** The insert payload for a link between two things, in the direction the choice stores it. */
-export function linkInsert(subject: WorldRef, other: WorldRef, choice: Pick<TypeChoice, "key" | "subjectIsFrom">):
-  Pick<WorldLink, "from_kind" | "to_kind" | "type"> & Record<string, string> {
+export function linkInsert(subject: WorldRef, other: WorldRef, choice: Pick<TypeChoice, "key" | "subjectIsFrom">): WorldLinkEnds {
   const from = choice.subjectIsFrom ? subject : other;
   const to = choice.subjectIsFrom ? other : subject;
-  return {
-    from_kind: from.kind,
-    to_kind: to.kind,
-    type: choice.key,
-    [linkEndColumn("from", from.kind)]: from.id,
-    [linkEndColumn("to", to.kind)]: to.id,
-  };
+  const row: WorldLinkEnds = { from_kind: from.kind, to_kind: to.kind, type: choice.key };
+  row[linkEndColumn("from", from.kind)] = from.id;
+  row[linkEndColumn("to", to.kind)] = to.id;
+  return row;
 }
 
 /** The far end of a link from one of its ends. */

@@ -159,7 +159,7 @@ export function bulkScopeAllowsGeneral(table: BulkScopeTable): boolean {
  * PC, who stays) would now span two campaigns, which the database refuses, so it is deleted. That is the
  * same trade `bulkScopeAllowsGeneral` makes for inventory: a family belongs to one campaign.
  */
-async function moveKinLinks(ownerIds: readonly string[], campaignId: string | null): Promise<number> {
+async function moveKinLinks(ownerIds: readonly string[], campaignId: string): Promise<number> {
   const moved = new Set(ownerIds);
   const links = new Map<string, { id: string; from: string | null; to: string | null }>();
   for (const column of ["from_npc_id", "to_npc_id"] as const) {
@@ -176,19 +176,16 @@ async function moveKinLinks(ownerIds: readonly string[], campaignId: string | nu
   const drop: string[] = [];
   for (const link of links.values()) {
     const together = link.from !== null && link.to !== null && moved.has(link.from) && moved.has(link.to);
-    (together && campaignId !== null ? keep : drop).push(link.id);
+    (together ? keep : drop).push(link.id);
   }
   // Delete first: a stray cross-campaign link must be gone before the survivors are re-stamped.
   for (const chunk of chunkArray(drop, CHUNK_SIZE)) {
     const { error } = await supabase.from("kin_links").delete().in("id", [...chunk]).select("id");
     if (error) throw error;
   }
-  // `keep` is only filled for a campaign (see above); a link holds one, so there is nothing to re-stamp without it.
-  if (campaignId !== null) {
-    for (const chunk of chunkArray(keep, CHUNK_SIZE)) {
-      const { error } = await supabase.from("kin_links").update({ campaign_id: campaignId }).in("id", [...chunk]).select("id");
-      if (error) throw error;
-    }
+  for (const chunk of chunkArray(keep, CHUNK_SIZE)) {
+    const { error } = await supabase.from("kin_links").update({ campaign_id: campaignId }).in("id", [...chunk]).select("id");
+    if (error) throw error;
   }
   return drop.length;
 }
@@ -209,9 +206,9 @@ type EndKind = keyof typeof END_TABLE;
  * to the target campaign) when every end that did not move can live there: it is general (`campaign_id` null, an
  * item, deity or place available everywhere) or already in the target campaign. An end that belongs to the old
  * campaign and stays behind would make the link span two campaigns, which the database refuses, so that link is
- * deleted; moving to the general scope keeps none, since a link holds a campaign. Returns how many were deleted.
+ * deleted. Returns how many were deleted.
  */
-async function moveWorldLinks(table: BulkScopeTable, ownerIds: readonly string[], campaignId: string | null): Promise<number> {
+async function moveWorldLinks(table: BulkScopeTable, ownerIds: readonly string[], campaignId: string): Promise<number> {
   const endColumns = LINK_END_COLUMNS[table];
   if (!endColumns) return 0;
   const moved = new Set(ownerIds);
@@ -257,7 +254,7 @@ async function moveWorldLinks(table: BulkScopeTable, ownerIds: readonly string[]
   const keep: string[] = [];
   const drop: string[] = [];
   for (const link of links.values()) {
-    const fits = campaignId !== null && canLiveInTarget(link.from) && canLiveInTarget(link.to);
+    const fits = canLiveInTarget(link.from) && canLiveInTarget(link.to);
     (fits ? keep : drop).push(link.id);
   }
   // Delete first: a stray cross-campaign link must be gone before the survivors are re-stamped.
@@ -265,11 +262,9 @@ async function moveWorldLinks(table: BulkScopeTable, ownerIds: readonly string[]
     const { error } = await supabase.from("world_links").delete().in("id", [...chunk]).select("id");
     if (error) throw error;
   }
-  if (campaignId !== null) {
-    for (const chunk of chunkArray(keep, CHUNK_SIZE)) {
-      const { error } = await supabase.from("world_links").update({ campaign_id: campaignId }).in("id", [...chunk]).select("id");
-      if (error) throw error;
-    }
+  for (const chunk of chunkArray(keep, CHUNK_SIZE)) {
+    const { error } = await supabase.from("world_links").update({ campaign_id: campaignId }).in("id", [...chunk]).select("id");
+    if (error) throw error;
   }
   return drop.length;
 }
@@ -280,15 +275,13 @@ async function moveWorldLinks(table: BulkScopeTable, ownerIds: readonly string[]
 async function moveChildRows(
   table: BulkScopeTable,
   ownerIds: readonly string[],
-  campaignId: string | null,
+  campaignId: string,
 ): Promise<{ familyLinksRemoved: number; worldLinksRemoved: number }> {
   if (!ownerIds.length) return { familyLinksRemoved: 0, worldLinksRemoved: 0 };
   // The links removed (see moveKinLinks, moveWorldLinks), so the move can say so rather than lose them quietly.
   const familyLinksRemoved = table === "npcs" ? await moveKinLinks(ownerIds, campaignId) : 0;
   const worldLinksRemoved = await moveWorldLinks(table, ownerIds, campaignId);
   for (const child of CHILD_TABLES[table] ?? []) {
-    // These rows carry a NOT NULL `campaign_id`, which is why `bulkScopeAllowsGeneral` never offers the general scope.
-    if (campaignId === null) throw new Error(`Rows of ${child.table} belong to one campaign; they cannot move to the general scope.`);
     for (const chunk of chunkArray(ownerIds, CHUNK_SIZE)) {
       const { error } = await fromDynamicTable(child.table)
         .update({ campaign_id: campaignId })
@@ -309,6 +302,12 @@ export interface BulkScopeResult {
 }
 
 async function bulkUpdateCampaignScope({ table, ids, campaignId }: BulkScopeInput): Promise<BulkScopeResult> {
+  // A table whose rows own links or campaign-bound children cannot move to the general scope (see
+  // `bulkScopeAllowsGeneral`, which is why the UI never offers it). Refused before any write, so a caller that asks
+  // anyway gets nothing moved rather than entities moved and their children stranded.
+  if (campaignId === null && !bulkScopeAllowsGeneral(table)) {
+    throw new Error(`${table} cannot move to the general scope: their links and inventory belong to one campaign.`);
+  }
   // Ids Postgres actually reported back as updated — not necessarily every id
   // requested, since RLS silently drops any id that is not the caller's own
   // (see the module docstring). Children are moved for exactly this set, so a
@@ -333,7 +332,8 @@ async function bulkUpdateCampaignScope({ table, ids, campaignId }: BulkScopeInpu
 
   let removed = { familyLinksRemoved: 0, worldLinksRemoved: 0 };
   try {
-    removed = await moveChildRows(table, movedIds, campaignId);
+    // A general move reaches here only for a table with no links or children (refused above otherwise).
+    if (campaignId !== null) removed = await moveChildRows(table, movedIds, campaignId);
   } catch (error) {
     // Every entity row already moved by this point (the loop above only
     // exits without throwing once every chunk has landed) — see "Children

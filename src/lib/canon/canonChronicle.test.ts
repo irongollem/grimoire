@@ -14,6 +14,7 @@ const note = (id: string, over: Partial<Note> = {}): Note => ({
   id, user_id: "u", campaign_id: "c1", title: `Note ${id}`, content: null, tags: [], session_id: null, is_pinned: false, audience: "nobody", audience_members: [],
   session_start_year: null, session_start_month: null, session_start_day: null, session_end_year: null, session_end_month: null,
   session_end_day: null, session_real_date: null, linked_calendar_event_id: null, sort_order: null,
+  demo_source: null, ai_provenance: null, reading_at: null, reading_chars: null, reading_hash: null, reading_voice: null,
   created_at: "2026-11-01T10:00:00Z", updated_at: "2026-11-01T10:00:00Z", ...over,
 });
 const tick = (id: string, over: Partial<CanonForceTick> = {}): CanonForceTick => ({

@@ -14,19 +14,19 @@ export const NPC_RELATIONSHIP_LABELS: Record<NpcRelationship, string> = {
   unknown:      "Unknown",
 };
 
-export interface SpellcastingEntry {
+export type SpellcastingEntry = {
   frequency: string; // e.g. "at will", "3/day each", "1st level (4 slots)"
   spell_ids: string[];
-}
+};
 
 export type SpellcastingAbility = "INT" | "WIS" | "CHA";
 
-export interface SpellcastingBlock {
+export type SpellcastingBlock = {
   ability?: SpellcastingAbility;
   save_dc?: number;
   attack_bonus?: number;
   entries: SpellcastingEntry[];
-}
+};
 
 /**
  * An NPC's combat stat block. The same shape as a monster's: one type, so the
@@ -120,6 +120,24 @@ export type NpcInsert = Omit<
   disguise_portrait_focal_point?: { x: number; y: number } | null;
 };
 export type NpcUpdate = Partial<NpcInsert>;
+
+/** The editor's working copy: every column the form binds is present, so it reads without undefined checks. */
+export type NpcForm = Omit<NpcInsert, "notes" | "size"> & { size: MonsterSize } & Required<
+    Pick<
+      NpcInsert,
+      | "status"
+      | "relationship"
+      | "tags"
+      | "is_revealed"
+      | "disguise_name"
+      | "disguise_portrait_url"
+      | "player_visible_fields"
+      | "audience"
+      | "audience_members"
+      | "ai_provenance"
+      | "campaign_id"
+    >
+  >;
 
 // ── Hall of Heroes ─────────────────────────────────────────────────────────────
 

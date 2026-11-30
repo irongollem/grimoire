@@ -40,8 +40,7 @@ async function fetchItemBrowsePage(args: BrowseArgs): Promise<ItemBrowsePage> {
   const { data, error } = await supabase.rpc("browse_items", {
     p_slugs: args.slugs,
     p_ruleset: args.ruleset,
-    // The function reads null as "no campaign" (a table-less character), which its generated `string` argument cannot say.
-    p_campaign_id: args.campaignId as string,
+    p_campaign_id: args.campaignId ?? undefined,
     p_search: orNull(filters.search),
     p_type: orNull(filters.type),
     p_rarity: orNull(filters.rarity),

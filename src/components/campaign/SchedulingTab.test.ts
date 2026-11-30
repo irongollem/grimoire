@@ -88,6 +88,7 @@ function proposal(over: Partial<SessionProposal>): SessionProposal {
     min_attendance: 1,
     duration_minutes: 240,
     replaces_date: null,
+    session_id: null,
     created_at: "",
     updated_at: "",
     ...over,

@@ -2,9 +2,9 @@
 -- Read-only: never edit, never apply. Change the schema with a migration, then regenerate.
 
 --
--- Name: resolve_downtime_draw(uuid, text, text, text, text, jsonb, uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+-- Name: resolve_downtime_draw(uuid, text, jsonb, text, text, text, uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
 --
-CREATE FUNCTION public.resolve_downtime_draw(p_draw_id uuid, p_title text, p_vignette text, p_reward_type text, p_reward_id text, p_effects jsonb, p_back_id uuid, p_ai_provenance jsonb DEFAULT NULL::jsonb) RETURNS public.downtime_outcomes
+CREATE FUNCTION public.resolve_downtime_draw(p_draw_id uuid, p_title text, p_effects jsonb, p_vignette text DEFAULT NULL::text, p_reward_type text DEFAULT NULL::text, p_reward_id text DEFAULT NULL::text, p_back_id uuid DEFAULT NULL::uuid, p_ai_provenance jsonb DEFAULT NULL::jsonb) RETURNS public.downtime_outcomes
     LANGUAGE plpgsql
     SET search_path TO 'public', 'pg_temp'
     AS $$
@@ -56,8 +56,8 @@ end;
 $$;
 
 --
--- Name: FUNCTION resolve_downtime_draw(p_draw_id uuid, p_title text, p_vignette text, p_reward_type text, p_reward_id text, p_effects jsonb, p_back_id uuid, p_ai_provenance jsonb); Type: ACL; Schema: public; Owner: -
+-- Name: FUNCTION resolve_downtime_draw(p_draw_id uuid, p_title text, p_effects jsonb, p_vignette text, p_reward_type text, p_reward_id text, p_back_id uuid, p_ai_provenance jsonb); Type: ACL; Schema: public; Owner: -
 --
-REVOKE ALL ON FUNCTION public.resolve_downtime_draw(p_draw_id uuid, p_title text, p_vignette text, p_reward_type text, p_reward_id text, p_effects jsonb, p_back_id uuid, p_ai_provenance jsonb) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.resolve_downtime_draw(p_draw_id uuid, p_title text, p_vignette text, p_reward_type text, p_reward_id text, p_effects jsonb, p_back_id uuid, p_ai_provenance jsonb) TO authenticated;
-GRANT ALL ON FUNCTION public.resolve_downtime_draw(p_draw_id uuid, p_title text, p_vignette text, p_reward_type text, p_reward_id text, p_effects jsonb, p_back_id uuid, p_ai_provenance jsonb) TO service_role;
+REVOKE ALL ON FUNCTION public.resolve_downtime_draw(p_draw_id uuid, p_title text, p_effects jsonb, p_vignette text, p_reward_type text, p_reward_id text, p_back_id uuid, p_ai_provenance jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.resolve_downtime_draw(p_draw_id uuid, p_title text, p_effects jsonb, p_vignette text, p_reward_type text, p_reward_id text, p_back_id uuid, p_ai_provenance jsonb) TO authenticated;
+GRANT ALL ON FUNCTION public.resolve_downtime_draw(p_draw_id uuid, p_title text, p_effects jsonb, p_vignette text, p_reward_type text, p_reward_id text, p_back_id uuid, p_ai_provenance jsonb) TO service_role;

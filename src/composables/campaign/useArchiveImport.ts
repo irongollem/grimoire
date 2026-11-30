@@ -79,7 +79,8 @@ export function useCreateArchiveImport() {
           user_id: user.id,
         })
         .select()
-        .single();
+        .single()
+        .overrideTypes<ArchiveDocumentImport, { merge: false }>();
       if (error) {
         // `document_imports_insert` raises a raw 42501 when the caller is not the campaign's DM.
         if ((error as { code?: unknown }).code === "42501") {
@@ -87,7 +88,7 @@ export function useCreateArchiveImport() {
         }
         throw error;
       }
-      return data as ArchiveDocumentImport;
+      return data;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: activeImportKey(campaign.activeCampaignId) }),
   });

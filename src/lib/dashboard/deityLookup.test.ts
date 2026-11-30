@@ -21,6 +21,8 @@ const deity = (overrides: Partial<DeityWithPantheon> & { id: string; name: strin
   tags: [],
   audience: "nobody", audience_members: [],
   setting_source: null,
+  demo_source: null,
+  ai_provenance: null,
   created_at: "2026-01-01T00:00:00Z",
   updated_at: "2026-01-01T00:00:00Z",
   pantheon: null,

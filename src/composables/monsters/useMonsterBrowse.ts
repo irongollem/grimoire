@@ -49,7 +49,7 @@ async function fetchPage(
   const { data, error } = await supabase.rpc("browse_monsters", {
     p_slugs: slugs,
     p_ruleset: ruleset,
-    p_campaign_id: campaignId,
+    p_campaign_id: campaignId ?? undefined,
     p_search: search === "" ? undefined : search,
     p_source: f.source,
     p_type: f.type === "all" ? undefined : f.type,

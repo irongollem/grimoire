@@ -40,9 +40,11 @@ function makeBuilder(table: string) {
       const rows = mocks.objectivesByQuest[filters.quest_id] ?? [];
       return Promise.resolve({ data: rows, error: null });
     },
+    // `overrideTypes` is type-level only, so it answers with the same result.
     single: () => {
       const row = mocks.tables[table]?.[filters.id];
-      return Promise.resolve(row ? { data: row, error: null } : { data: null, error: new Error("not found") });
+      const result = row ? { data: row, error: null } : { data: null, error: new Error("not found") };
+      return Object.assign(Promise.resolve(result), { overrideTypes: () => Promise.resolve(result) });
     },
     maybeSingle: () => {
       const row = mocks.tables[table]?.[filters.id] ?? null;

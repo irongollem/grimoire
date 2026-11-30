@@ -1,8 +1,8 @@
 import { computed, reactive, ref, toValue, watch, type ComputedRef, type MaybeRefOrGetter } from "vue";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/vue-query";
 import { useAutosave, type AutosaveStatus } from "@/composables/useAutosave";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
+import { fromDynamicTable } from "@/lib/supabaseDynamic";
 import { dmNoteEntry, type DmNoteEntityType } from "@/lib/dmNotes/registry";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
@@ -10,11 +10,6 @@ import type { DmNoteSubject } from "@/types/dmNote.types";
 import { useEntityNotes } from "./useEntityNotes";
 import { isBlankNote, useMyEntityNote } from "./useMyEntityNote";
 
-/**
- * The tables a DM note's column lives on are registry data (`store.table`, nine of them, two column names), so those
- * calls name the table at run time and the schema-typed client cannot check them.
- */
-const byName: SupabaseClient = supabase;
 
 interface ColumnDraft {
   content: string | null;
@@ -70,7 +65,7 @@ export async function recordDmNoteTouch(
 export async function fetchDmNoteColumn(type: DmNoteEntityType, id: string): Promise<string | null> {
   const store = dmNoteEntry(type).store;
   if (store.kind !== "column") return null;
-  const { data, error } = await byName.from(store.table).select(store.column).eq("id", id).maybeSingle();
+  const { data, error } = await fromDynamicTable(store.table).select(store.column).eq("id", id).maybeSingle();
   if (error) throw error;
   const value = (data as Record<string, unknown> | null)?.[store.column];
   return typeof value === "string" ? value : null;
@@ -158,8 +153,7 @@ export function useDmNote(subject: MaybeRefOrGetter<DmNoteSubject | null>) {
     // Ask for the row back: a note on a personal-library row another DM
     // authored matches nothing under RLS and raises no error, which would
     // otherwise read as "Saved".
-    const { data, error } = await byName
-      .from(store.table)
+    const { data, error } = await fromDynamicTable(store.table)
       .update({ [store.column]: value })
       .eq("id", snapshot.id)
       .select("id");
@@ -208,8 +202,7 @@ export function useDmNote(subject: MaybeRefOrGetter<DmNoteSubject | null>) {
   async function entityCampaign(type: DmNoteEntityType, id: string): Promise<string | null> {
     const store = dmNoteEntry(type).store;
     if (store.kind !== "entity_note" || store.campaignTable === null) return null;
-    const { data, error } = await byName
-      .from(store.campaignTable)
+    const { data, error } = await fromDynamicTable(store.campaignTable)
       .select("campaign_id")
       .eq("id", id)
       .maybeSingle();

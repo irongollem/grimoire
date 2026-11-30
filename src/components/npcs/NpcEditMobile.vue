@@ -321,8 +321,8 @@ import { useGameSystem } from "@/composables/rules/useGameSystem";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import DmNoteBox from "@/components/notes/DmNoteBox.vue";
 import { buildEntityContext, toPlainText } from "@/ai/utils";
-import type { Npc, NpcInsert, NpcStatus, StatBlock } from "@/types/npc.types";
-import type { MonsterIndexEntry, MonsterSize } from "@/types/monster.types";
+import type { Npc, NpcForm, NpcStatus, StatBlock } from "@/types/npc.types";
+import type { MonsterIndexEntry } from "@/types/monster.types";
 import type { LocationSummary } from "@/types/location.types";
 import { NPC_TEMPLATES, NPC_TEMPLATE_CATEGORIES } from "@/data/npcTemplates";
 import AppButton from "@/components/common/controls/AppButton.vue";
@@ -359,7 +359,7 @@ const {
   isAiEnabled = false,
   loreEditorRevision = 0,
 } = defineProps<{
-  form: Omit<NpcInsert, "notes" | "size"> & { size: MonsterSize };
+  form: NpcForm;
   statBlock: StatBlock;
   hasStatBlock: boolean;
   artTab: NpcArtTab;

@@ -4,7 +4,7 @@
 --
 -- Name: edit_memorial_account(uuid, text, date, text, text); Type: FUNCTION; Schema: public; Owner: -
 --
-CREATE FUNCTION public.edit_memorial_account(p_party_member_id uuid, p_game_date text, p_real_date date, p_account text, p_last_blow text) RETURNS void
+CREATE FUNCTION public.edit_memorial_account(p_party_member_id uuid, p_game_date text DEFAULT NULL::text, p_real_date date DEFAULT NULL::date, p_account text DEFAULT NULL::text, p_last_blow text DEFAULT NULL::text) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$

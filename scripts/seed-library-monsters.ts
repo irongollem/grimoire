@@ -25,9 +25,9 @@
  *   SUPABASE_SERVICE_ROLE_KEY — service-role key (bypasses RLS)
  */
 
-import { fetchOpen5eDocuments, fetchOpen5eMonsters } from "@/lib/library/open5eMonsterImport";
+import { fetchOpen5eDocuments, fetchOpen5eMonsters, type Open5eMonsterRow } from "@/lib/library/open5eMonsterImport";
 import { structureStatBlock } from "@/rules/statBlock/structureStatBlock";
-import type { MonsterInsert, MonsterStatBlock } from "@/types/monster.types";
+import type { MonsterStatBlock } from "@/types/monster.types";
 import type { ActionStructure, StatBlockEntry } from "@/types/statBlock.types";
 import type { RulesetKey } from "@/types/ruleset.types";
 import { fetchOpen5eDocumentRefs, fetchSupported5eDocumentKeys, stableSrdId } from "@/lib/library/open5eApi";
@@ -73,7 +73,7 @@ export function libraryMonsterId(sourceRecordKey: string): string {
  */
 // `campaign_id` is excluded because library_monsters has no such column — see
 // mapOpen5eV2Monster. The library-owned fields are excluded by seedRow below.
-type MappedMonster = Omit<MonsterInsert, "ruleset" | "campaign_id"> & { ruleset: RulesetKey };
+type MappedMonster = Omit<Open5eMonsterRow, "ruleset"> & { ruleset: RulesetKey };
 type SeededMonster = Omit<MappedMonster, "habitat" | "tags" | "notes" | "image_url" | "cutout_url"> & { id: string };
 
 /**

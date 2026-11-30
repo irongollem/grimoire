@@ -151,19 +151,22 @@ function displayResistance(monster: Open5eV2Monster, key: string): string | unde
   return typeof value === "string" && value ? value : undefined;
 }
 
+/** A mapped creature: a `monsters`-shaped insert for a shared `library_monsters` row. */
+export type Open5eMonsterRow = Omit<MonsterInsert, "campaign_id"> & { is_shared: true; stat_block: MonsterStatBlock };
+
 /** Maps one Open5e v2 creature to a `library_monsters` row.
  *
  *  `campaign_id` is omitted, not nulled: these rows are seeded into
  *  `library_monsters`, which has no such column — the campaign scope #597 added
  *  belongs to the DM's own `monsters` table. Shared reference material is global
  *  by construction, so there is nothing to express here. Spreading a stray
- *  `campaign_id` into the seed upsert fails the whole batch with PGRST204, and
- *  `MonsterInsert` is hand-written rather than generated, so only this Omit
- *  keeps the typechecker on the hook for it. */
+ *  `campaign_id` into the seed upsert fails the whole batch with PGRST204, so
+ *  the `campaign_id` Omit keeps the typechecker on the hook for it.
+ *  `is_shared` is the one `library_monsters` column `monsters` lacks. */
 export function mapOpen5eV2Monster(
   monster: Open5eV2Monster,
   documentMetadata?: ReadonlyMap<string, Open5eDocumentRef>,
-): Omit<MonsterInsert, "campaign_id"> {
+): Open5eMonsterRow {
   const traits = monster.traits?.map(trait => ({ name: trait.name, description: trait.desc }));
   const legendaryResistance = monster.traits?.find(trait => /legendary resistance/i.test(trait.name));
   const count = legendaryResistance?.name.match(/\((\d+)\s*\/\s*day/i)?.[1];
@@ -259,7 +262,7 @@ export async function fetchOpen5eDocuments(): Promise<Open5eDocumentListing[]> {
 /** V2 native keys preserve equal-name creatures across books and editions. */
 export async function fetchOpen5eMonsters(
   sourceKeys?: string[],
-): Promise<Array<Omit<MonsterInsert, "campaign_id">>> {
+): Promise<Open5eMonsterRow[]> {
   const documentKeys = sourceKeys?.length ? sourceKeys : await fetchSupported5eDocumentKeys();
   // The embedded `monster.document` ref on a /v2/creatures/ record never
   // carries `licenses` (verified against the live API) — only the full

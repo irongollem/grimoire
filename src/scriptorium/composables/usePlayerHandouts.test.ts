@@ -53,7 +53,7 @@ describe("fetchHandouts", () => {
     expect(rows.map((r) => r.id)).toEqual(["mine-new", "mine-old"]);
     const rpcs = fake.calls.filter((c) => c.kind === "rpc");
     // Fails if a player's own member id is sent again: the server refuses any non-DM that names a character.
-    expect(rpcs.map((c) => c.payload)).toEqual([{ p_campaign_id: "c1", p_play_as_member_id: null }]);
+    expect(rpcs.map((c) => c.payload)).toEqual([{ p_campaign_id: "c1" }]);
     // The row carries a placed picture's untreated original; a player's read of it was the leak.
     expect(fake.calls.some((c) => c.kind === "table" && c.target === "scriptorium_documents")).toBe(false);
   });
@@ -79,8 +79,8 @@ describe("fetchHandout", () => {
     expect((await fetchHandout("mine-new", "c1"))?.chapter?.id).toBe("c1");
     await fetchHandout("mine-new", null);
     const rpcs = fake.calls.filter((c) => c.kind === "rpc");
-    expect(rpcs[0].payload).toEqual({ p_document_id: "mine-new", p_chapter_id: "c1", p_play_as_member_id: null });
-    expect(rpcs[1].payload).toEqual({ p_document_id: "mine-new", p_play_as_member_id: null });
+    expect(rpcs[0].payload).toEqual({ p_document_id: "mine-new", p_chapter_id: "c1" });
+    expect(rpcs[1].payload).toEqual({ p_document_id: "mine-new" });
     await fetchHandout("mine-new", null, "pm9");
     // A DM playing a character names it; fails if the one-handout read falls back to the DM's own reach.
     expect(fake.calls.filter((c) => c.kind === "rpc")[2].payload).toEqual({ p_document_id: "mine-new", p_play_as_member_id: "pm9" });
@@ -136,7 +136,7 @@ describe("the player's handout hooks", () => {
     await flushPromises();
     const sent = fake.calls.filter((c) => c.kind === "rpc").map((c) => c.payload);
     expect(sent).toEqual([
-      { p_campaign_id: "c1", p_play_as_member_id: null },
+      { p_campaign_id: "c1" },
       { p_campaign_id: "c1", p_play_as_member_id: "pm9" },
     ]);
   });

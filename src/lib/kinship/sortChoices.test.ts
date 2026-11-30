@@ -30,6 +30,7 @@ function link(over: Partial<KinLink> = {}): KinLink {
     needs_sorting: true,
     created_at: "",
     updated_at: "",
+    ai_provenance: null,
     ...over,
   };
 }

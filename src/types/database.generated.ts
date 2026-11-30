@@ -16239,7 +16239,7 @@ export type Database = {
       }
       browse_items: {
         Args: {
-          p_campaign_id: string
+          p_campaign_id?: string
           p_limit?: number
           p_offset?: number
           p_rarity?: string
@@ -16254,7 +16254,7 @@ export type Database = {
       }
       browse_monsters: {
         Args: {
-          p_campaign_id: string
+          p_campaign_id?: string
           p_limit?: number
           p_lock_count?: number
           p_offset?: number
@@ -16268,7 +16268,7 @@ export type Database = {
       }
       browse_spells: {
         Args: {
-          p_campaign_id: string
+          p_campaign_id?: string
           p_class?: string
           p_extra_ids?: string[]
           p_level?: number
@@ -16363,7 +16363,7 @@ export type Database = {
         Args: {
           p_claimer_name: string
           p_message_id: string
-          p_party_member_id: string
+          p_party_member_id?: string
         }
         Returns: Json
       }
@@ -16371,8 +16371,8 @@ export type Database = {
         Args: {
           p_claimer_name: string
           p_message_id: string
-          p_npc_id: string
-          p_party_member_id: string
+          p_npc_id?: string
+          p_party_member_id?: string
         }
         Returns: Json
       }
@@ -16388,14 +16388,14 @@ export type Database = {
         Args: {
           p_buyer_name: string
           p_message_id: string
-          p_party_member_id: string
+          p_party_member_id?: string
         }
         Returns: Json
       }
       claim_vendor_offer: {
         Args: {
           p_message_id: string
-          p_party_member_id: string
+          p_party_member_id?: string
           p_payer_name: string
         }
         Returns: Json
@@ -16565,11 +16565,11 @@ export type Database = {
       }
       edit_memorial_account: {
         Args: {
-          p_account: string
-          p_game_date: string
-          p_last_blow: string
+          p_account?: string
+          p_game_date?: string
+          p_last_blow?: string
           p_party_member_id: string
-          p_real_date: string
+          p_real_date?: string
         }
         Returns: undefined
       }
@@ -17657,7 +17657,11 @@ export type Database = {
         Returns: undefined
       }
       give_inventory_item: {
-        Args: { p_item_id: string; p_quantity?: number; p_to_member_id: string }
+        Args: {
+          p_item_id: string
+          p_quantity?: number
+          p_to_member_id?: string
+        }
         Returns: string
       }
       give_item_drop: {
@@ -17692,7 +17696,7 @@ export type Database = {
           p_claimer_name: string
           p_claimer_user_id: string
           p_message_id: string
-          p_party_member_id: string
+          p_party_member_id?: string
           p_qty: number
         }
         Returns: Json
@@ -18165,13 +18169,13 @@ export type Database = {
       resolve_downtime_draw: {
         Args: {
           p_ai_provenance?: Json
-          p_back_id: string
+          p_back_id?: string
           p_draw_id: string
           p_effects: Json
-          p_reward_id: string
-          p_reward_type: string
+          p_reward_id?: string
+          p_reward_type?: string
           p_title: string
-          p_vignette: string
+          p_vignette?: string
         }
         Returns: {
           ai_provenance: Json | null
@@ -18258,7 +18262,7 @@ export type Database = {
         Args: {
           p_campaign_id: string
           p_level: number
-          p_milestone_id: string
+          p_milestone_id?: string
           p_needs: number
           p_note: string
           p_objective_ids: string[]
@@ -18287,13 +18291,13 @@ export type Database = {
       }
       set_character_down: {
         Args: {
-          p_account: string
-          p_game_date: string
+          p_account?: string
+          p_game_date?: string
           p_kind: string
-          p_last_blow: string
-          p_last_words: string
+          p_last_blow?: string
+          p_last_words?: string
           p_party_member_id: string
-          p_real_date: string
+          p_real_date?: string
         }
         Returns: undefined
       }
@@ -18594,7 +18598,7 @@ export type Database = {
       }
       validate_app_invite: { Args: { p_token: string }; Returns: boolean }
       write_last_words: {
-        Args: { p_last_words: string; p_party_member_id: string }
+        Args: { p_last_words?: string; p_party_member_id: string }
         Returns: undefined
       }
     }

@@ -1,5 +1,5 @@
 import type { AiProvenance } from "@/ai/provenance";
-import { linkInsert } from "@/lib/worldLinks/connections";
+import { linkInsert, type WorldLinkEnds } from "@/lib/worldLinks/connections";
 import { linkTypeFor, type LinkKind } from "@edge-shared/worldLinkCatalogue.ts";
 import type { ExtractedBondType, ExtractedStance } from "@/types/documentImport.types";
 import { normalizeEntityName } from "./entityName";
@@ -7,15 +7,7 @@ import type { NameLookupRow } from "./importPlan";
 import type { EntityWorldLinks } from "./normalize";
 
 /** A `world_links` row ready to insert: the ends `linkInsert` builds, plus the campaign and provenance. */
-export interface WorldLinkWrite {
-  campaign_id: string;
-  from_kind: LinkKind;
-  to_kind: LinkKind;
-  type: string;
-  ai_provenance: AiProvenance;
-  /** The `from_*_id` / `to_*_id` end columns. */
-  [column: string]: string | AiProvenance;
-}
+export type WorldLinkWrite = WorldLinkEnds & { campaign_id: string; ai_provenance: AiProvenance };
 
 /** A name that matched nothing, or a type the catalogue does not hold for the pair. */
 export interface UnresolvedWorldLink {

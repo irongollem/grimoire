@@ -23,6 +23,7 @@ function sessionNote(over: Partial<Note>): Note {
     session_start_year: null, session_start_month: null, session_start_day: null,
     session_end_year: null, session_end_month: null, session_end_day: null,
     session_real_date: null, linked_calendar_event_id: null, sort_order: null,
+    demo_source: null, ai_provenance: null, reading_at: null, reading_chars: null, reading_hash: null, reading_voice: null,
     created_at: "", updated_at: "", ...over,
   };
 }

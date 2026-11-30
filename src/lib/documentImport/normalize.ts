@@ -102,7 +102,8 @@ import { cleanRoads } from "./importSweepRoads";
 
 /** Kind → the Insert type its mapper produces. */
 export interface ImportRowMap {
-  monsters: MonsterInsert;
+  /** The mapper always builds the stat block, so a reader of the mapped row never sees it absent. */
+  monsters: MonsterInsert & { stat_block: MonsterStatBlock };
   npcs: NpcInsert;
   locations: LocationInsert;
   items: ItemInsert;
@@ -111,7 +112,8 @@ export interface ImportRowMap {
   factions: FactionInsert;
   deities: DeityInsert;
   canon: CanonImportRow;
-  encounters: EncounterInsert;
+  /** The mapper always builds the combatants and the faction set, so a reader of the mapped row never sees them absent. */
+  encounters: EncounterInsert & { combatants: CombatantDef[]; factions: NonNullable<EncounterInsert["factions"]> };
 }
 
 /**
@@ -396,7 +398,7 @@ export function mapExtractedMonster(
   provenance: AiProvenance,
   sourceTitle: string | null = null,
 ): MappedEntity<"monsters"> {
-  const row: MonsterInsert = {
+  const row: ImportRowMap["monsters"] = {
     campaign_id: campaignId,
     name: payload.name,
     monster_type: resolveEnum<MonsterType>(payload.monster_type, MONSTER_TYPES, "humanoid"),
@@ -939,7 +941,7 @@ export function mapExtractedEncounter(
     custom_name: combatant.name.trim().length > 0 ? combatant.name.trim() : null,
   }));
 
-  const row: EncounterInsert = {
+  const row: ImportRowMap["encounters"] = {
     campaign_id: campaignId,
     name: payload.name,
     description: capProse(payload.description),

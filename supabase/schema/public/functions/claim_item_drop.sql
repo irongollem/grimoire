@@ -4,7 +4,7 @@
 --
 -- Name: claim_item_drop(uuid, text, uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
-CREATE FUNCTION public.claim_item_drop(p_message_id uuid, p_claimer_name text, p_party_member_id uuid, p_npc_id uuid) RETURNS jsonb
+CREATE FUNCTION public.claim_item_drop(p_message_id uuid, p_claimer_name text, p_party_member_id uuid DEFAULT NULL::uuid, p_npc_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$

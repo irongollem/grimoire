@@ -67,6 +67,10 @@ export type RollTableInsert = Omit<
 };
 export type RollTableUpdate = Partial<RollTableInsert>;
 
+/** The editor's working copy: every column the form binds is present, so it reads without undefined checks. */
+export type RollTableForm = Omit<RollTableInsert, "notes"> &
+  Required<Pick<RollTableInsert, "campaign_id" | "description" | "entries" | "tags" | "ai_provenance">>;
+
 /** A library entry (#1060): no `id` and no `encounter_id`, both minted/wired
  *  when a DM copies the table into a campaign. */
 export type LibraryRollTableEntry = {

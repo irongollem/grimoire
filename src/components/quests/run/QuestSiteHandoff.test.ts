@@ -96,7 +96,7 @@ function beat(overrides: Partial<QuestBeat> = {}): QuestBeat {
     canvas_x: 0,
     canvas_y: 0,
     is_improvised: false,
-    improv_reviewed_at: null,
+    improv_reviewed_at: null, what_happened: null, ai_provenance: null,
     created_by: null,
     created_at: "2024-01-01",
     updated_at: "2024-01-01",

@@ -4,7 +4,7 @@
 --
 -- Name: browse_items(text[], text, uuid, text, text, text, text, text, integer, integer); Type: FUNCTION; Schema: public; Owner: -
 --
-CREATE FUNCTION public.browse_items(p_slugs text[], p_ruleset text, p_campaign_id uuid, p_search text DEFAULT NULL::text, p_type text DEFAULT NULL::text, p_rarity text DEFAULT NULL::text, p_source text DEFAULT NULL::text, p_scope text DEFAULT NULL::text, p_limit integer DEFAULT 48, p_offset integer DEFAULT 0) RETURNS jsonb
+CREATE FUNCTION public.browse_items(p_slugs text[], p_ruleset text, p_campaign_id uuid DEFAULT NULL::uuid, p_search text DEFAULT NULL::text, p_type text DEFAULT NULL::text, p_rarity text DEFAULT NULL::text, p_source text DEFAULT NULL::text, p_scope text DEFAULT NULL::text, p_limit integer DEFAULT 48, p_offset integer DEFAULT 0) RETURNS jsonb
     LANGUAGE sql STABLE
     SET search_path TO ''
     AS $$

@@ -105,11 +105,11 @@ export function useSetCharacterDown() {
       const { error } = await supabase.rpc("set_character_down", {
         p_party_member_id: i.partyMemberId,
         p_kind: i.kind,
-        p_game_date: i.gameDate,
-        p_real_date: i.realDate,
-        p_account: i.account,
-        p_last_blow: i.lastBlow,
-        p_last_words: i.lastWords,
+        p_game_date: i.gameDate ?? undefined,
+        p_real_date: i.realDate ?? undefined,
+        p_account: i.account ?? undefined,
+        p_last_blow: i.lastBlow ?? undefined,
+        p_last_words: i.lastWords ?? undefined,
       });
       if (error) throw error;
     },
@@ -142,10 +142,10 @@ export function useEditMemorialAccount() {
     mutationFn: async (i: EditMemorialAccountInput) => {
       const { error } = await supabase.rpc("edit_memorial_account", {
         p_party_member_id: i.partyMemberId,
-        p_game_date: i.gameDate,
-        p_real_date: i.realDate,
-        p_account: i.account,
-        p_last_blow: i.lastBlow,
+        p_game_date: i.gameDate ?? undefined,
+        p_real_date: i.realDate ?? undefined,
+        p_account: i.account ?? undefined,
+        p_last_blow: i.lastBlow ?? undefined,
       });
       if (error) throw error;
     },
@@ -159,7 +159,7 @@ export function useWriteLastWords() {
     mutationFn: async (i: { partyMemberId: string; lastWords: string | null }) => {
       const { error } = await supabase.rpc("write_last_words", {
         p_party_member_id: i.partyMemberId,
-        p_last_words: i.lastWords,
+        p_last_words: i.lastWords ?? undefined,
       });
       if (error) throw error;
     },

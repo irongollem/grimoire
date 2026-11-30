@@ -63,6 +63,28 @@ export type CalendarEventInsert = Omit<
 > & { event_type: CalendarEventType; ai_provenance?: AiProvenance | null };
 export type CalendarEventUpdate = Partial<CalendarEventInsert>;
 
+/** The editor's working copy: every column the form binds is present, so it reads without undefined checks. */
+export type CalendarEventForm = CalendarEventInsert &
+  Required<
+    Pick<
+      CalendarEventInsert,
+      | "description"
+      | "month"
+      | "day"
+      | "festival_day"
+      | "is_multi_day"
+      | "end_year"
+      | "end_month"
+      | "end_day"
+      | "linked_quest_id"
+      | "linked_encounter_id"
+      | "linked_location_id"
+      | "linked_note_id"
+      | "travel_party_member_ids"
+      | "player_visible"
+    >
+  >;
+
 // ── Adapter pattern types ──────────────────────────────────────────────────
 
 export type CalendarMonth = {

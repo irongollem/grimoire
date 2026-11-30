@@ -51,7 +51,7 @@ export type Quest = Omit<Tables<"quests">, "ai_provenance"> & {
   ai_provenance: AiProvenance | null;
 };
 
-export type QuestInsert = Omit<Quest, "id" | "user_id" | "created_at" | "updated_at" | "entry_beat_id" | "dm_content" | "xp_reward" | "xp_awarded_at" | "arc_id" | "ai_provenance"> & {
+export type QuestInsert = Omit<Quest, "id" | "user_id" | "created_at" | "updated_at" | "entry_beat_id" | "dm_content" | "xp_reward" | "xp_awarded_at" | "arc_id" | "ai_provenance" | "demo_source"> & {
   ai_provenance?: AiProvenance | null;
   /** Omit to take the column default of null. */
   dm_content?: string | null;
@@ -895,11 +895,11 @@ export type LootPlacementInsert = Omit<
   "id" | "created_by" | "created_at" | "updated_at" | "dispatch_message_id" | "dispatched_at" | "kind" | "source_type"
 > & { kind: LootPlacementKind; source_type?: LootPlacementSource };
 
-export interface RewardCurrencyPool {
+export type RewardCurrencyPool = {
   id: string;
   label: string;
   coins: Coins;
-}
+};
 
 export type QuestRefType = "npc" | "location" | "monster" | "item" | "encounter" | "faction";
 

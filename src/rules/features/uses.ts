@@ -74,6 +74,6 @@ export function restoreUses(
 }
 
 /** The class choices with a toggle switched. The rest RPC switches every `<key>_active` off. */
-export function withToggle(classChoices: Record<string, unknown>, key: string, on: boolean): Record<string, unknown> {
+export function withToggle<T extends Record<string, unknown>>(classChoices: T, key: string, on: boolean): T & Record<string, boolean> {
   return { ...classChoices, [`${key}_active`]: on };
 }

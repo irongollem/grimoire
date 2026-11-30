@@ -4,7 +4,7 @@
 --
 -- Name: browse_spells(text[], text, uuid, text, integer, text, text, text, integer, integer, text[]); Type: FUNCTION; Schema: public; Owner: -
 --
-CREATE FUNCTION public.browse_spells(p_slugs text[], p_ruleset text, p_campaign_id uuid, p_search text DEFAULT NULL::text, p_level integer DEFAULT NULL::integer, p_school text DEFAULT NULL::text, p_class text DEFAULT NULL::text, p_source text DEFAULT 'all'::text, p_limit integer DEFAULT 48, p_offset integer DEFAULT 0, p_extra_ids text[] DEFAULT NULL::text[]) RETURNS jsonb
+CREATE FUNCTION public.browse_spells(p_slugs text[], p_ruleset text, p_campaign_id uuid DEFAULT NULL::uuid, p_search text DEFAULT NULL::text, p_level integer DEFAULT NULL::integer, p_school text DEFAULT NULL::text, p_class text DEFAULT NULL::text, p_source text DEFAULT 'all'::text, p_limit integer DEFAULT 48, p_offset integer DEFAULT 0, p_extra_ids text[] DEFAULT NULL::text[]) RETURNS jsonb
     LANGUAGE sql STABLE
     SET search_path TO ''
     AS $$

@@ -39,7 +39,7 @@ function buildContext(): QuestRuntimeContext {
       id: "beat-current", quest_id: "quest-1", campaign_id: "campaign-1", title: "Confront Ser Vallis",
       dm_content: null, secret: false, canon_secret_id: null, audience: "party", audience_members: [], read_aloud: null, how_it_plays: null, rumor_text: null, reveal_text: null,
       visibility: "revealed", kind: "social", presentation_hint: null, converge_mode: "any",
-      staged_at_location_id: null, canvas_x: 0, canvas_y: 0, is_improvised: false, improv_reviewed_at: null,
+      staged_at_location_id: null, canvas_x: 0, canvas_y: 0, is_improvised: false, improv_reviewed_at: null, what_happened: null, ai_provenance: null,
       created_by: null, created_at: "2026-09-01T00:00:00Z", updated_at: "2026-09-01T00:00:00Z",
     },
     previous: null,

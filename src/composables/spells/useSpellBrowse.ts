@@ -43,8 +43,7 @@ async function fetchPage(
   const { data, error } = await supabase.rpc("browse_spells", {
     p_slugs: slugs,
     p_ruleset: ruleset,
-    // The function reads null as "no campaign" (a table-less character), which its generated `string` argument cannot say.
-    p_campaign_id: campaignId as string,
+    p_campaign_id: campaignId ?? undefined,
     p_search: search === "" ? undefined : search,
     p_level: f.level === "" ? undefined : parseInt(f.level, 10),
     p_school: f.school === "" ? undefined : f.school,

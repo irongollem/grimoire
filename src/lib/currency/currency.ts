@@ -3,7 +3,7 @@
  * every coin-bearing place stores a `Coins` map keyed by denomination.
  */
 
-export interface Denomination {
+export type Denomination = {
   key: string;
   name: string;
   abbr: string;
@@ -13,13 +13,13 @@ export interface Denomination {
   color: string;
   /** False for a coin never handed out as change (5e electrum). */
   makes_change: boolean;
-}
+};
 
 /** Denominations are ordered highest value first. */
-export interface CurrencyConfig {
+export type CurrencyConfig = {
   default_key: string;
   denominations: Denomination[];
-}
+};
 
 /** Whole, non-negative counts per denomination key; an absent key is 0. */
 export type Coins = Record<string, number>;

@@ -75,6 +75,10 @@ export type LootTableInsert = Omit<
 };
 export type LootTableUpdate = Partial<LootTableInsert>;
 
+/** The editor's working copy: every column the form binds is present, so it reads without undefined checks. */
+export type LootTableForm = LootTableInsert &
+  Required<Pick<LootTableInsert, "campaign_id" | "description" | "entries" | "tags" | "monster_ids" | "cr_tier">>;
+
 // ── Validation ───────────────────────────────────────────────────────────────
 
 /**

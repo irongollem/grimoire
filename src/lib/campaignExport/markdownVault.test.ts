@@ -47,6 +47,11 @@ function npc(over: Partial<Npc> = {}): Npc {
   return {
     id: "npc-1",
     user_id: "u1",
+    demo_source: null,
+    relevance: 0,
+    ai_provenance: null,
+    portrait_focal_point: null,
+    disguise_portrait_focal_point: null,
     campaign_id: "c1",
     name: "Elminster",
     race: "Human",
@@ -195,6 +200,9 @@ function faction(over: Partial<Faction> = {}): Faction {
   return {
     id: "fac-1",
     user_id: "u1",
+    demo_source: null,
+    setting_source: null,
+    ai_provenance: null,
     campaign_id: "c1",
     name: "The Harpers",
     faction_type: "Secret Society",
@@ -402,6 +410,8 @@ describe("buildMarkdownVault — Quests", () => {
     return {
       id: "q-1",
       user_id: "u1",
+      demo_source: null,
+      ai_provenance: null,
       campaign_id: "c1",
       parent_quest_id: null,
       arc_id: null,
@@ -482,6 +492,12 @@ describe("buildMarkdownVault — Notes", () => {
     return {
       id: "note-1",
       user_id: "u1",
+      demo_source: null,
+      ai_provenance: null,
+      reading_at: null,
+      reading_chars: null,
+      reading_hash: null,
+      reading_voice: null,
       campaign_id: "c1",
       title: "Session 3 recap",
       content: tiptapDoc("The party arrived at the vale."),

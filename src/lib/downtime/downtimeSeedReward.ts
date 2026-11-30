@@ -48,7 +48,7 @@ export function npcInsertFromSeed(npc: DowntimeSeedNpc): Omit<NpcInsert, "campai
     disguise_name: null,
     disguise_portrait_url: null,
     is_revealed: true,
-    tags: [...npc.tags],
+    tags: npc.tags?.slice(),
     stat_block: null,
     scriptorium_doc_id: null,
     audience: "nobody",

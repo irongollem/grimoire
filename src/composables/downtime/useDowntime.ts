@@ -314,12 +314,11 @@ export function useResolveDraw() {
       const { data, error } = await supabase.rpc("resolve_downtime_draw", {
         p_draw_id: draw.id,
         p_title: title,
-        // The function reads null as "none" for these four, which its generated `string` arguments cannot say.
-        p_vignette: vignette as string,
-        p_reward_type: rewardType as string,
-        p_reward_id: rewardId as string,
+        p_vignette: vignette ?? undefined,
+        p_reward_type: rewardType ?? undefined,
+        p_reward_id: rewardId ?? undefined,
         p_effects: effects,
-        p_back_id: backId as string,
+        p_back_id: backId ?? undefined,
         p_ai_provenance: ai_provenance ?? undefined,
       }).overrideTypes<DowntimeOutcome, { merge: false }>();
       if (error) throw error;

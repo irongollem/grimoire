@@ -369,7 +369,7 @@ export function useRemoveFactionNpc() {
 // ── Faction Party Members ──────────────────────────────────────────────────────
 
 export interface FactionPartyMemberWithMember extends FactionPartyMember {
-  party_member: Pick<PartyMember, "id" | "name" | "species_id" | "portrait_url" | "portrait_focal_point" | "ruleset" | "campaign_id">;
+  party_member: Pick<PartyMember, "id" | "name" | "species_id" | "portrait_url" | "portrait_focal_point" | "ruleset" | "campaign_id" | "level">;
 }
 
 export function useFactionPartyMembers(factionId: MaybeRefOrGetter<string | null>) {
@@ -379,11 +379,13 @@ export function useFactionPartyMembers(factionId: MaybeRefOrGetter<string | null
       if (id === null) throw new Error("No faction to read the roster of");
       const { data, error } = await supabase
         .from("faction_party_members")
-        .select("*, party_member:party_members(id, name, species_id, portrait_url, portrait_focal_point, ruleset, campaign_id)")
+        // `level` is a computed field the generated types cannot see; `overrideTypes` states the shape returned.
+        .select("*, party_member:party_members(id, name, species_id, portrait_url, portrait_focal_point, ruleset, campaign_id, level)")
         .eq("faction_id", id)
-        .order("created_at", { ascending: true });
+        .order("created_at", { ascending: true })
+        .overrideTypes<FactionPartyMemberWithMember[], { merge: false }>();
       if (error) throw error;
-      return data as FactionPartyMemberWithMember[];
+      return data;
     },
     enabled: computed(() => !!toValue(factionId)),
   });

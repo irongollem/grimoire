@@ -71,10 +71,10 @@ export const HAZARD_GLYPH_LABELS: Record<HazardGlyph, string> = {
   collapsing_floor: "Collapsing Floor",
 };
 
-export interface DamageEntry {
+export type DamageEntry = {
   dice: string;
   type: string;
-}
+};
 
 export const CR_LIST = [
   "0", "1/8", "1/4", "1/2",
@@ -83,7 +83,7 @@ export const CR_LIST = [
   "21", "22", "23", "24", "25", "26", "27", "28", "29", "30",
 ] as const;
 
-export interface Trap {
+export type Trap = {
   id: string;
   user_id: string;
   /** NULL = available in every campaign; set = only visible when that campaign
@@ -115,7 +115,7 @@ export interface Trap {
   ai_provenance?: AiProvenance | null;
   created_at: string;
   updated_at: string;
-}
+};
 
 export type TrapInsert = Omit<Trap, "id" | "user_id" | "created_at" | "updated_at">;
 export type TrapUpdate = Partial<TrapInsert>;

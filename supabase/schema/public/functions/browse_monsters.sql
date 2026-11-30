@@ -4,7 +4,7 @@
 --
 -- Name: browse_monsters(text[], text, uuid, text, text, text, integer, integer, integer); Type: FUNCTION; Schema: public; Owner: -
 --
-CREATE FUNCTION public.browse_monsters(p_slugs text[], p_ruleset text, p_campaign_id uuid, p_search text DEFAULT NULL::text, p_source text DEFAULT 'all'::text, p_type text DEFAULT NULL::text, p_limit integer DEFAULT 48, p_offset integer DEFAULT 0, p_lock_count integer DEFAULT 0) RETURNS jsonb
+CREATE FUNCTION public.browse_monsters(p_slugs text[], p_ruleset text, p_campaign_id uuid DEFAULT NULL::uuid, p_search text DEFAULT NULL::text, p_source text DEFAULT 'all'::text, p_type text DEFAULT NULL::text, p_limit integer DEFAULT 48, p_offset integer DEFAULT 0, p_lock_count integer DEFAULT 0) RETURNS jsonb
     LANGUAGE sql STABLE
     SET search_path TO ''
     AS $$

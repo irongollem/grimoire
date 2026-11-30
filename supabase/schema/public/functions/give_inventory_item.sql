@@ -4,7 +4,7 @@
 --
 -- Name: give_inventory_item(uuid, uuid, integer); Type: FUNCTION; Schema: public; Owner: -
 --
-CREATE FUNCTION public.give_inventory_item(p_item_id uuid, p_to_member_id uuid, p_quantity integer DEFAULT NULL::integer) RETURNS uuid
+CREATE FUNCTION public.give_inventory_item(p_item_id uuid, p_to_member_id uuid DEFAULT NULL::uuid, p_quantity integer DEFAULT NULL::integer) RETURNS uuid
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$

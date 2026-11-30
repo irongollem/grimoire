@@ -222,7 +222,7 @@ export function useGenerateNpc() {
     campaignId: string,
     packs: readonly NpcStarterInventoryPack[],
   ) {
-    const rows: { name: string; item: ItemIndexEntry | null }[] = npcStarterInventory(result.occupation, result.tags ?? [], packs).map((name) => ({ name, item: null }));
+    const rows: { name: string; item: ItemIndexEntry | null }[] = npcStarterInventory(result.occupation ?? null, result.tags ?? [], packs).map((name) => ({ name, item: null }));
     for (const item of inventoryItems) {
       const existing = rows.findIndex((row) => row.name.toLowerCase() === item.name.toLowerCase());
       if (existing >= 0) rows.splice(existing, 1);

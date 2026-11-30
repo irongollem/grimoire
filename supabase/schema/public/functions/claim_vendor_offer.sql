@@ -4,7 +4,7 @@
 --
 -- Name: claim_vendor_offer(uuid, text, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
-CREATE FUNCTION public.claim_vendor_offer(p_message_id uuid, p_payer_name text, p_party_member_id uuid) RETURNS jsonb
+CREATE FUNCTION public.claim_vendor_offer(p_message_id uuid, p_payer_name text, p_party_member_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
