@@ -210,7 +210,7 @@ describe("approving and removing", () => {
   it("approve reads 'approved without looking' as no seen-at, and carries the seen-at when the DM looked", async () => {
     // The server refuses an approval when the player edited the row after `seenUpdatedAt`.
     fake.onRpc("approve_character_content", (args) => {
-      if (args.p_seen_updated_at !== null && args.p_seen_updated_at !== "2026-10-05T00:00:00Z") throw new Error("stale");
+      if (args.p_seen_updated_at !== undefined && args.p_seen_updated_at !== "2026-10-05T00:00:00Z") throw new Error("stale");
       return 1;
     });
     const approve = inApp(() => useApproveCharacterContent());

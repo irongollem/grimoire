@@ -29,7 +29,7 @@ const EditorStub = {
 function mountEditor(body: string | null) {
   return mount(PitchEditor, {
     props: { entry: entry(body) },
-    global: { stubs: { RichTextEditor: EditorStub, AudienceRevealControl: true } },
+    global: { stubs: { RichTextEditor: EditorStub, AudienceValueRevealControl: true } },
   });
 }
 const editorValue = (w: ReturnType<typeof mountEditor>) => (w.find("[data-testid=editor]").element as HTMLInputElement).value;

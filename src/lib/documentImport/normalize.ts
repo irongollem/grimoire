@@ -103,7 +103,8 @@ import { cleanRoads } from "./importSweepRoads";
 
 /** Kind → the Insert type its mapper produces. */
 export interface ImportRowMap {
-  monsters: MonsterInsert;
+  /** The mapper always builds the stat block, so a reader of the mapped row never sees it absent. */
+  monsters: MonsterInsert & { stat_block: MonsterStatBlock };
   npcs: NpcInsert;
   locations: LocationInsert;
   items: ItemInsert;
@@ -112,7 +113,8 @@ export interface ImportRowMap {
   factions: FactionInsert;
   deities: DeityInsert;
   canon: CanonImportRow;
-  encounters: EncounterInsert;
+  /** The mapper always builds the combatants and the faction set, so a reader of the mapped row never sees them absent. */
+  encounters: EncounterInsert & { combatants: CombatantDef[]; factions: NonNullable<EncounterInsert["factions"]> };
 }
 
 /**
@@ -397,7 +399,7 @@ export function mapExtractedMonster(
   provenance: AiProvenance,
   sourceTitle: string | null = null,
 ): MappedEntity<"monsters"> {
-  const row: MonsterInsert = {
+  const row: ImportRowMap["monsters"] = {
     campaign_id: campaignId,
     name: payload.name,
     monster_type: resolveEnum<MonsterType>(payload.monster_type, MONSTER_TYPES, "humanoid"),
@@ -457,7 +459,8 @@ export function mapExtractedNpc(
     tags: [], // schema default '{}'; not extracted
     stat_block: null, // no schema default; NPC statblocks aren't part of this payload
     scriptorium_doc_id: null,
-    player_visible_to: [], // schema default '{}'
+    audience: "nobody", // schema default
+    audience_members: [],
     player_visible_fields: [], // schema default '{}'
     ai_provenance: provenance,
   };
@@ -501,7 +504,8 @@ export function mapExtractedLocation(
     map_url: null,
     map_pins: [], // schema default '[]'
     is_map_shared: false, // schema default
-    player_visible_to: [], // schema default '{}'
+    audience: "nobody", // schema default
+    audience_members: [],
     // Deliberately NOT where a keyed area's boxed text goes (#829), even though
     // "the passage read to players" is close to what this column means.
     //
@@ -760,7 +764,8 @@ export function mapExtractedFaction(
     description: capProse(payload.description),
     emblem_url: null,
     alignment: payload.alignment ?? null,
-    player_visible_to: [], // schema default '{}'
+    audience: "nobody", // schema default
+    audience_members: [],
     tags: [], // schema default '{}'; not extracted
     ai_provenance: provenance,
   };
@@ -815,7 +820,8 @@ export function mapExtractedDeity(
     portfolio: trimmedOrNull(payload.portfolio),
     description: description ? toTiptapJson(description) : null,
     tags: [],
-    player_visible_to: [],
+    audience: "nobody",
+    audience_members: [],
     ai_provenance: provenance,
   };
   return { row, links: {} };
@@ -939,7 +945,7 @@ export function mapExtractedEncounter(
     custom_name: combatant.name.trim().length > 0 ? combatant.name.trim() : null,
   }));
 
-  const row: EncounterInsert = {
+  const row: ImportRowMap["encounters"] = {
     campaign_id: campaignId,
     name: payload.name,
     description: capProse(payload.description),

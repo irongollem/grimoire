@@ -53,10 +53,11 @@
       <template #actions>
         <div class="flex items-center">
           <!-- The eye says who knows. A link or a membership starts with nobody; another record is known as its record already is. -->
-          <AudienceRevealControl
-            v-if="(connection.source === 'link' || connection.source === 'membership') && connection.player_visible_to"
+          <AudienceValueRevealControl
+            v-if="(connection.source === 'link' || connection.source === 'membership') && connection.audience && connection.audience_members"
             form="inline"
-            :visible-to="connection.player_visible_to"
+            :audience="connection.audience"
+            :audience-members="connection.audience_members"
             :name="`${subjectName} and ${otherName}`"
             @change="(next) => setWhoKnows(next)"
           />
@@ -90,7 +91,7 @@ import {
   offeredRoles,
 } from "@/components/connections/connectionRows";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
-import AudienceRevealControl from "@/components/common/reveal/AudienceRevealControl.vue";
+import AudienceValueRevealControl from "@/components/common/reveal/AudienceValueRevealControl.vue";
 import ConnectionSlip, { type ConnectionTag } from "@/components/common/entity/ConnectionSlip.vue";
 import OverflowMenu, { type OverflowMenuEntry } from "@/components/common/overlays/OverflowMenu.vue";
 import { useRemoveConnection, useRetypeConnection, useUpdateTieAudience } from "@/composables/connections/useConnections";
@@ -105,6 +106,7 @@ import { IconNavCanon } from "@/lib/icons";
 import { dmSheetPath } from "@/lib/worldWeb/kinds";
 import { connectionFamily, connectionWord, typeChoices, type TypeChoice } from "@/lib/worldLinks/connections";
 import { NPC_FACTION_STATUS_COLORS, type NpcFactionStatus } from "@/types/faction.types";
+import type { AudienceValue } from "@/types/audience.types";
 import type { Connection, WorldRef } from "@/types/connections.types";
 
 const { connection, subject, subjectName, all } = defineProps<{
@@ -186,9 +188,9 @@ const statusTags = computed<ConnectionTag[]>(() =>
 );
 
 // ── Who knows, the menu ────────────────────────────────────────────────────────
-async function setWhoKnows(next: string[]) {
+async function setWhoKnows(next: AudienceValue) {
   try {
-    await updateAudience.mutateAsync({ connection, subject, playerVisibleTo: next });
+    await updateAudience.mutateAsync({ connection, subject, audience: next });
   } catch (e) {
     toast.error(toast.fromError(e, "Could not change who knows. Please try again."));
   }

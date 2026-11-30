@@ -8,6 +8,7 @@
  * picker (PlayerBackgroundPickerView), and is unit-testable on its own.
  */
 import type { SaveKey } from "@/types/party.types";
+import type { Json } from "@/types/database.generated";
 import type { AbilityScoreKey, BackgroundOriginFeat } from "@/types/background.types";
 import type { ClassFeature } from "@/types/feature.types";
 import type { RulesetKey } from "@/types/ruleset.types";
@@ -15,13 +16,13 @@ import { ABILITY_KEYS } from "@/types/card.types";
 
 export type BackgroundAsiMode = "plus2plus1" | "plus1plus1plus1";
 
-export interface BackgroundAsiChoice {
+export type BackgroundAsiChoice = {
   mode: BackgroundAsiMode;
   /** Ability receiving +2. Only meaningful (and required) in "plus2plus1" mode. */
   primary?: SaveKey;
   /** Ability receiving +1 alongside `primary`. Only meaningful (and required) in "plus2plus1" mode. */
   secondary?: SaveKey;
-}
+};
 
 /** Maps a background's full ability names to the abbreviated SaveKeys stored on PartyMember. */
 export const ABILITY_TO_SAVE_KEY: Record<AbilityScoreKey, SaveKey> = {
@@ -134,10 +135,10 @@ export const ORIGIN_FEAT_KEYS = ["origin_feat_id", "origin_feat_variant"] as con
  * here so the two stay one rule.
  */
 export function withOriginFeat(
-  classChoices: Record<string, unknown>,
+  classChoices: Record<string, Json | undefined>,
   next: { featId: string; variant: string | null } | null,
-): Record<string, unknown> {
-  const out: Record<string, unknown> = { ...classChoices };
+): Record<string, Json | undefined> {
+  const out: Record<string, Json | undefined> = { ...classChoices };
   const feats = Array.isArray(out.feats) ? out.feats.filter((v): v is string => typeof v === "string") : [];
   const previous = typeof out.origin_feat_id === "string" ? out.origin_feat_id : null;
   if (previous !== null) {

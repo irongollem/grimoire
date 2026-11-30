@@ -40,10 +40,12 @@ export async function removeFromSortingList(noteId: string): Promise<void> {
 
 /**
  * A lore entry in Canon from a note: its title, its text, who it was shared with and where it came from. RLS answers
- * a write it refuses with no row and no error, so the row is asked for back and its absence is thrown.
+ * a write it refuses with no row and no error, so the row is asked for back and its absence is thrown. A note and a
+ * canon entry hold their audience as the same value, so it is copied as it stands: a note shown to the party makes an
+ * entry shown to the party, characters who join later included.
  */
 export async function writeLoreEntry(
-  note: Pick<Note, "campaign_id" | "title" | "content" | "player_visible_to" | "ai_provenance">,
+  note: Pick<Note, "campaign_id" | "title" | "content" | "audience" | "audience_members" | "ai_provenance">,
 ): Promise<void> {
   if (!note.campaign_id) throw new Error("This note belongs to no campaign, so it has no canon to join.");
   const user = getCurrentUser();
@@ -55,7 +57,8 @@ export async function writeLoreEntry(
       user_id: user.id,
       part: "lore",
       title: note.title,
-      player_visible_to: note.player_visible_to,
+      audience: note.audience,
+      audience_members: note.audience_members,
       ai_provenance: note.ai_provenance ?? null,
     })
     .select("id");

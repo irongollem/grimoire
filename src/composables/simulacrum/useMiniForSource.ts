@@ -2,11 +2,16 @@ import { computed, isRef, ref } from "vue";
 import type { Ref } from "vue";
 import { useQuery } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
+import { useTableUiStore } from "@/aiTable/public/table";
 import type { PlayerVisibleMini, MiniSourceTable } from "@/types/mini.types";
 
-async function fetchMiniForSource(table: MiniSourceTable, id: string): Promise<PlayerVisibleMini | null> {
+async function fetchMiniForSource(
+  table: MiniSourceTable,
+  id: string,
+  playAsMemberId: string | null,
+): Promise<PlayerVisibleMini | null> {
   const { data, error } = await supabase
-    .rpc("get_player_visible_mini", { p_source_table: table, p_source_id: id })
+    .rpc("get_player_visible_mini", { p_source_table: table, p_source_id: id, p_play_as_member_id: playAsMemberId ?? undefined })
     .maybeSingle();
   if (error) throw error;
   return data as PlayerVisibleMini | null;
@@ -28,9 +33,10 @@ async function fetchMiniForSource(table: MiniSourceTable, id: string): Promise<P
 export function useMiniForSource(table: MiniSourceTable | Ref<MiniSourceTable>, id: string | Ref<string>) {
   const tableRef = isRef(table) ? table : ref(table);
   const idRef = isRef(id) ? id : ref(id);
+  const tableUi = useTableUiStore();
   return useQuery({
-    queryKey: computed(() => ["minis", "for", tableRef.value, idRef.value] as const),
-    queryFn: ({ queryKey: [, , table, id] }) => fetchMiniForSource(table, id),
+    queryKey: computed(() => ["minis", "for", tableRef.value, idRef.value, tableUi.playingAsMemberId] as const),
+    queryFn: ({ queryKey: [, , table, id, playAs] }) => fetchMiniForSource(table, id, playAs),
     enabled: () => !!idRef.value,
     staleTime: 60_000,
   });

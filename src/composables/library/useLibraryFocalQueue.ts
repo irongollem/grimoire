@@ -1,6 +1,7 @@
 import { computed, toValue, type MaybeRefOrGetter } from "vue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
+import { fromDynamicTable } from "@/lib/supabaseDynamic";
 import { uploadWithVariants } from "@/lib/storage/upload";
 import { toWebP } from "@/lib/mediaConvert";
 import type { BucketKey } from "@/lib/storage/buckets";
@@ -91,8 +92,10 @@ const NAMED_CONFIG: Record<NamedFocalKind, NamedConfig> = {
   class: { table: "system_classes", nameColumn: "class_name", bucket: "classImages" },
 };
 
+// The table is picked by `kind` at run time, so the generated types cannot follow it: the three tables share every
+// column this file touches.
 function namedTable(kind: NamedFocalKind) {
-  return supabase.from(NAMED_CONFIG[kind].table);
+  return fromDynamicTable(NAMED_CONFIG[kind].table);
 }
 
 /** `name` is aliased from `class_name` for system_classes, so all three read alike. */
@@ -107,11 +110,11 @@ interface NamedRow {
 async function loadNamedQueue(kind: NamedFocalKind): Promise<FocalQueueEntry[]> {
   const { table, nameColumn } = NAMED_CONFIG[kind];
   const rows = await fetchAll<NamedRow>((from, to) =>
-    supabase
-      .from(table)
+    fromDynamicTable(table)
       .select(`id, name:${nameColumn}, image_url, focal_point, focal_point_checked_at`)
       .order("id")
-      .range(from, to),
+      .range(from, to)
+      .overrideTypes<NamedRow[], { merge: false }>(),
   );
   return buildNamedFocalQueue(
     kind,
@@ -139,10 +142,12 @@ async function loadQueue(kind: FocalKind): Promise<FocalQueueEntry[]> {
           .select("content_name, image_url, image_focal_point, focal_point_checked_at")
           .eq("content_type", "item")
           .order("content_name")
-          .range(from, to),
+          .range(from, to)
+          .overrideTypes<DefaultsRow[], { merge: false }>(),
       ),
       fetchAll<ImageFocalRow>((from, to) =>
-        supabase.from("library_items").select("id, name, image_url, image_focal_point").order("id").range(from, to),
+        supabase.from("library_items").select("id, name, image_url, image_focal_point").order("id").range(from, to)
+          .overrideTypes<ImageFocalRow[], { merge: false }>(),
       ),
     ]);
     return buildFocalQueue(
@@ -164,10 +169,12 @@ async function loadQueue(kind: FocalKind): Promise<FocalQueueEntry[]> {
           .from("library_spell_art_canonical")
           .select("entry_id, image_url, portrait_focal_point, focal_point_checked_at")
           .order("entry_id")
-          .range(from, to),
+          .range(from, to)
+          .overrideTypes<CanonicalRow[], { merge: false }>(),
       ),
       fetchAll<ImageFocalRow>((from, to) =>
-        supabase.from("library_spells").select("id, name, image_url, image_focal_point").order("id").range(from, to),
+        supabase.from("library_spells").select("id, name, image_url, image_focal_point").order("id").range(from, to)
+          .overrideTypes<ImageFocalRow[], { merge: false }>(),
       ),
     ]);
     return buildFocalQueue(
@@ -183,10 +190,12 @@ async function loadQueue(kind: FocalKind): Promise<FocalQueueEntry[]> {
         .from("library_monster_art_canonical")
         .select("entry_id, image_url, portrait_focal_point, focal_point_checked_at")
         .order("entry_id")
-        .range(from, to),
+        .range(from, to)
+        .overrideTypes<CanonicalRow[], { merge: false }>(),
     ),
     fetchAll<MonsterRow>((from, to) =>
-      supabase.from("library_monsters").select("id, name, image_url, portrait_focal_point").order("id").range(from, to),
+      supabase.from("library_monsters").select("id, name, image_url, portrait_focal_point").order("id").range(from, to)
+        .overrideTypes<MonsterRow[], { merge: false }>(),
     ),
   ]);
   return buildFocalQueue(
@@ -237,8 +246,7 @@ async function stampChecked(entry: FocalQueueEntry): Promise<void> {
     return;
   }
   const imageUrl = pictureOf(entry);
-  const base = supabase
-    .from(STAMP_TABLE[kind])
+  const base = fromDynamicTable(STAMP_TABLE[kind])
     .update({ focal_point_checked_at: new Date().toISOString() })
     .eq("image_url", imageUrl);
   const { error } = await (kind === "item" ? base.eq("content_type", "item") : base);

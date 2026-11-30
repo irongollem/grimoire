@@ -20,6 +20,7 @@ import { useRecipeGeneration, type RecipeGenerationOptions } from "@/ai/useRecip
 import { toTiptapJson } from "@/ai/useNpcGeneration";
 import { isAnyAiGenerating } from "@/ai/aiGeneratorRegistry";
 import { isUuid } from "@/lib/library/contentIdentity";
+import { nobodyAudience } from "@/lib/reveal";
 import {
   resolveRecipeOutput,
   type NamedItem,
@@ -121,7 +122,7 @@ export function useGenerateRecipe() {
       requires_proficiency: recipe.requires_proficiency,
       requires_tools: recipe.requires_tools,
       discoverable: false,
-      player_visible_to: [],
+      ...nobodyAudience(),
       // No picture of its own: the card shows the output's art.
       image_url: null,
       image_focal_point: null,

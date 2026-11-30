@@ -9,7 +9,7 @@ type Row = Record<string, unknown>;
  * A species as an older world bundle carries it: `traits` as prose (a trait's `carries_as_larger` flag inside it), the
  * `natural_armor_ac` column, and each subrace's own `traits`. #911 wave 3a made every trait a feature row, so those
  * columns are gone from the table, and an old file is not an error but older than the schema. This turns them into the
- * current shape on the way in, the way the migration did for the stored rows (`20261130024837`): a row per trait carrying
+ * current shape on the way in, the way the migration did for the stored rows (`20261130153456`): a row per trait carrying
  * its carry effect, the natural armour on the trait whose words state it (else a "Natural Armor" trait), and the senses its
  * words state (`withStatedSenses`), with the species and each subrace listing the rows in `features`. A bundle with
  * several import paths would need one upgrade; only the world bundle carries species (a campaign backup does not).

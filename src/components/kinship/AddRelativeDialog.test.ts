@@ -331,7 +331,7 @@ describe("AddRelativeDialog", () => {
     await flushPromises();
     buttonWith("+ New NPC")!.click();
     await flushPromises();
-    expect(mocks.createNpc).toHaveBeenCalledWith(expect.objectContaining({ name: "Zed", is_revealed: false, player_visible_to: [] }));
+    expect(mocks.createNpc).toHaveBeenCalledWith(expect.objectContaining({ name: "Zed", is_revealed: false, audience: "nobody", audience_members: [] }));
     await save("Add sibling");
     expect(mocks.created[0]).toMatchObject({ kind: "sibling", from_npc_id: "me", to_npc_id: "zed" });
   });

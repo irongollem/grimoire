@@ -253,7 +253,9 @@ export const useAuthStore = defineStore("auth", () => {
       }
       return false;
     }
-    membership.value = data ?? null;
+    // `role` is a text column under a check constraint: dm or player.
+    const row = data as CampaignMember | null;
+    membership.value = row;
 
     // Backfill display_name on first login, from the display name supplied at
     // signup or the profile handle — never the email (#635).
@@ -263,7 +265,7 @@ export const useAuthStore = defineStore("auth", () => {
     // only the two SQL ones; fixing those and leaving this would have let the
     // address back in on the next login of any member whose row has no display
     // name, which is exactly the row this branch exists to catch.
-    if (data && !data.display_name) {
+    if (row && !row.display_name) {
       const u = user.value ?? session.value?.user;
       const metaName = (
         u?.user_metadata?.display_name as string | undefined
@@ -277,8 +279,8 @@ export const useAuthStore = defineStore("auth", () => {
       await supabase
         .from("campaign_members")
         .update({ display_name: fallback })
-        .eq("id", data.id);
-      membership.value = { ...data, display_name: fallback };
+        .eq("id", row.id);
+      membership.value = { ...row, display_name: fallback };
     }
     return true;
   }

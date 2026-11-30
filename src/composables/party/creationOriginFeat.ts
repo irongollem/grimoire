@@ -5,6 +5,7 @@ import type { FeatureGrants } from "@/rules/features/mechanics.types";
 import { applyMasteryChanges, applySkillChanges, type ResolvedPicks } from "@/levelup/levelPicks";
 import { applyFeatureGrants, featureSpellRows, mergeSkillChanges, type FeatureSpellInput } from "@/levelup/featureGrants";
 import type { SpellRow } from "@/levelup/buildLevelUpPayload";
+import type { Json } from "@/types/database.generated";
 import type { SkillProficiencies } from "@/types/party.types";
 
 /**
@@ -13,7 +14,7 @@ import type { SkillProficiencies } from "@/types/party.types";
  * undoing levels never takes it back.
  */
 export interface OriginFeatInput {
-  classChoices: Record<string, unknown>;
+  classChoices: Record<string, Json | undefined>;
   skills: SkillProficiencies;
   masteries: readonly string[];
   tools: readonly string[];
@@ -28,7 +29,7 @@ export interface OriginFeatInput {
 }
 
 export interface OriginFeatWrites {
-  class_choices: Record<string, unknown>;
+  class_choices: Record<string, Json | undefined>;
   skill_proficiencies: SkillProficiencies;
   tool_proficiencies: string[];
   languages: string[];

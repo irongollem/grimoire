@@ -278,13 +278,14 @@ describe("buildCopyPlan — puzzle_rooms", () => {
     expect(referencedIds("puzzle_rooms", row)).toEqual({ dungeon_features: ["feat-1"] });
   });
 
-  it("always clears player_visible_to, silently — never in the drop report", () => {
-    const row = {
-      id: "p1",
-      player_visible_to: ["pm-1", "pm-2"],
-    };
+  // Bug caught: a copied puzzle still shown to the source campaign's characters (a named list, or 'party').
+  it.each([
+    ["members", { audience: "members", audience_members: ["pm-1", "pm-2"] }],
+    ["party", { audience: "party", audience_members: [] }],
+  ])("always clears a %s audience to nobody, silently — never in the drop report", (_name, audience) => {
+    const row = { id: "p1", ...audience };
     const { payload, dropped } = buildCopyPlan("puzzle_rooms", row, TARGET_CAMPAIGN, USER_ID, new Map());
-    expect(payload.player_visible_to).toEqual([]);
+    expect(payload).toMatchObject({ audience: "nobody", audience_members: [] });
     expect(dropped).toEqual([]);
   });
 });
@@ -406,12 +407,13 @@ describe("referencedIds", () => {
     expect(referencedIds("species", row)).toEqual({ spells: [SPELL_VISIBLE, SPELL_OTHER_CAMPAIGN] });
   });
 
-  it("puzzle_rooms: location_id + dungeon_feature_id, never player_visible_to", () => {
+  it("puzzle_rooms: location_id + dungeon_feature_id, never the audience", () => {
     expect(
       referencedIds("puzzle_rooms", {
         location_id: "loc-1",
         dungeon_feature_id: "feat-1",
-        player_visible_to: ["pm-1", "pm-2"],
+        audience: "members",
+        audience_members: ["pm-1", "pm-2"],
       }),
     ).toEqual({ locations: ["loc-1"], dungeon_features: ["feat-1"] });
     expect(referencedIds("puzzle_rooms", { location_id: null, dungeon_feature_id: null })).toEqual({});
@@ -530,25 +532,26 @@ describe("buildCopyPlan — npcs and factions (single row, no batch)", () => {
   });
 
   it("factions carry nothing else to filter — the row passes through untouched", () => {
-    const row = { id: "f1", name: "The Iron Circle", faction_type: "Guild", player_visible_to: [] };
+    const row = { id: "f1", name: "The Iron Circle", faction_type: "Guild", audience: "nobody", audience_members: [] };
     const { payload, dropped } = buildCopyPlan("factions", row, TARGET_CAMPAIGN, USER_ID, new Map());
     expect(payload.name).toBe("The Iron Circle");
     expect(dropped).toEqual([]);
   });
 
-  // #885 defect 1: player_visible_to (and, for npcs, is_revealed) name the
+  // #885 defect 1: the audience (and, for npcs, is_revealed) name the
   // SOURCE campaign's party members / reveal state — nothing a DM in the
   // target campaign was ever asked about. Categorical, like puzzle_rooms
   // above: cleared silently, never reported in `dropped`.
   it("an npc copy arrives unrevealed to nobody, with player_visible_fields intact", () => {
     const row = {
       id: "n1",
-      player_visible_to: ["pm-1", "pm-2"],
+      audience: "party",
+      audience_members: [],
       is_revealed: true,
       player_visible_fields: ["portrait", "name"],
     };
     const { payload, dropped } = buildCopyPlan("npcs", row, TARGET_CAMPAIGN, USER_ID, new Map());
-    expect(payload.player_visible_to).toEqual([]);
+    expect(payload).toMatchObject({ audience: "nobody", audience_members: [] });
     expect(payload.is_revealed).toBe(false);
     // The DM's authored choice of *which* fields a reveal would show is not
     // an audience — it travels with the copy untouched.
@@ -569,9 +572,9 @@ describe("buildCopyPlan — npcs and factions (single row, no batch)", () => {
   });
 
   it("a faction copy arrives visible to nobody", () => {
-    const row = { id: "f1", name: "The Iron Circle", player_visible_to: ["pm-1"] };
+    const row = { id: "f1", name: "The Iron Circle", audience: "members", audience_members: ["pm-1"] };
     const { payload, dropped } = buildCopyPlan("factions", row, TARGET_CAMPAIGN, USER_ID, new Map());
-    expect(payload.player_visible_to).toEqual([]);
+    expect(payload).toMatchObject({ audience: "nobody", audience_members: [] });
     expect(dropped).toEqual([]);
   });
 });
@@ -626,7 +629,8 @@ function linkRow(ends: { from: LinkEndSpec; to: LinkEndSpec }, extra: Record<str
     type: "rival",
     note: "private",
     told: "told",
-    player_visible_to: ["pc-1"],
+    audience: "members",
+    audience_members: ["pc-1"],
     ai_provenance: null,
     created_at: "2020-01-01",
     updated_at: "2020-01-01",
@@ -705,7 +709,7 @@ describe("buildCopySetPlan", () => {
     expect(link.from_id).toBeUndefined(); // generated columns are never sent
     expect(link.to_id).toBeUndefined();
     expect(link.user_id).toBe(USER_ID);
-    expect(link.player_visible_to).toEqual([]); // names the source campaign's party members
+    expect(link).toMatchObject({ audience: "nobody", audience_members: [] }); // names the source campaign's party
   });
 
   it("kin_links between two copied NPCs are rewritten to minted ids and keep their details", () => {
@@ -794,6 +798,18 @@ describe("buildCopySetPlan", () => {
     const plan = buildCopySetPlan(entities, joinRows, TARGET_CAMPAIGN, USER_ID, referenced);
     expect(plan.linkPayloads.world_links).toBeUndefined();
     expect(plan.dropped[0].names).toEqual(["Aldric and a player character"]);
+  });
+
+  it("a copied faction membership starts unshared: its audience named the source campaign's party", () => {
+    const entities = [factionRow("fac-a", "The Iron Circle"), npcRow("npc-a", "Aldric")];
+    const joinRows: CopySetJoinRow[] = [
+      {
+        table: "faction_npcs",
+        row: { id: "fn-1", faction_id: "fac-a", npc_id: "npc-a", role: "Member", audience: "party", audience_members: [] },
+      },
+    ];
+    const plan = buildCopySetPlan(entities, joinRows, TARGET_CAMPAIGN, USER_ID, new Map());
+    expect(plan.linkPayloads.faction_npcs?.[0]).toMatchObject({ role: "Member", audience: "nobody", audience_members: [] });
   });
 
   it("a join row with one endpoint unresolvable is dropped and named", () => {

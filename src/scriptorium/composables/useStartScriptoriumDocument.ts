@@ -93,7 +93,7 @@ export function useStartScriptoriumDocument() {
       footer_text: "",
       footer_title: footerTitleFor(""),
       // Written only for a players' book: every other book leaves the column to its default.
-      ...(audience === "players" ? { audience } : {}),
+      ...(audience === "players" ? { drawn_for: audience } : {}),
     };
     return (await mutateAsync({ book, chapters: drawn.chapters })).id;
   }

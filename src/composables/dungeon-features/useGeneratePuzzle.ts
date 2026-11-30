@@ -11,6 +11,7 @@ import { usePuzzleGeneration, type PuzzleGenerationOptions } from "@/ai/usePuzzl
 import { isAnyAiGenerating } from "@/ai/aiGeneratorRegistry";
 import { toTiptapJson } from "@/ai/useNpcGeneration";
 import type { PuzzleAiGenerated } from "@/ai/types";
+import { nobodyAudience } from "@/lib/reveal";
 import { PUZZLE_TYPES, PUZZLE_DIFFICULTIES, type PuzzleRoom } from "@/types/puzzle.types";
 
 export interface GeneratePuzzleOutcome {
@@ -53,7 +54,7 @@ export function useGeneratePuzzle() {
       dungeon_feature_id:  null,
       library_dungeon_feature_id: null,
       shared_hints:        [],
-      player_visible_to:   [],
+      ...nobodyAudience(),
       read_aloud:          null,
       ai_provenance:       result.ai_provenance ?? null,
     });

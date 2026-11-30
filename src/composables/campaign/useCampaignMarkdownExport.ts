@@ -27,10 +27,11 @@ async function fetchCampaignRows(campaignId: string) {
   const [campaign, npcs, locations, factions, quests, partyMembers, notes, sessions] = await Promise.all([
     supabase.from("campaigns").select("name").eq("id", campaignId).single(),
     supabase.from("npcs").select("*").eq("campaign_id", campaignId),
-    supabase.from("locations").select("*").eq("campaign_id", campaignId),
+    supabase.from("locations").select("*").eq("campaign_id", campaignId).overrideTypes<Location[], { merge: false }>(),
     supabase.from("factions").select("*").eq("campaign_id", campaignId),
     supabase.from("quests").select("*").eq("campaign_id", campaignId),
-    supabase.from("party_members").select("*, level").eq("campaign_id", campaignId),
+    // `level` and `proficiency_bonus` are computed fields the generated types cannot see, so the row shape is stated.
+    supabase.from("party_members").select("*, level, proficiency_bonus").eq("campaign_id", campaignId).overrideTypes<PartyMember[], { merge: false }>(),
     supabase.from("notes").select("*").eq("campaign_id", campaignId),
     supabase.from("campaign_sessions").select("*").eq("campaign_id", campaignId),
   ]);
@@ -49,10 +50,10 @@ async function fetchCampaignRows(campaignId: string) {
     campaignName: campaign.data.name,
     classRows: (classRows.data ?? []) as CharacterClass[],
     npcs: npcs.data as Npc[],
-    locations: locations.data as Location[],
+    locations: locations.data ?? [],
     factions: factions.data as Faction[],
     quests: quests.data as Quest[],
-    partyMembers: partyMembers.data as PartyMember[],
+    partyMembers: partyMembers.data ?? [],
     notes: notes.data as Note[],
     sessions: sessions.data as CampaignSession[],
   };

@@ -1,4 +1,5 @@
 import type { AiProvenance } from "@/ai/provenance";
+import type { Tables, TablesInsert } from "./database.generated.ts";
 
 export const CLERIC_DOMAINS = [
   "Arcana",
@@ -58,59 +59,32 @@ export function alignmentAbbreviation(alignment: string | null | undefined): str
 
 // ── Pantheons ─────────────────────────────────────────────────────────────────
 
-export interface Pantheon {
-  id: string;
-  user_id: string;
-  campaign_id: string;
-  name: string;
-  description: string | null; // Tiptap JSON
-  emblem_url: string | null;
-  tags: string[];
-  player_visible_to: string[];
-  /**
-   * Setting key that seeded this row via Populate Setting; null when the user
-   * made it. Content we ship does not count against free-tier quotas — see
-   * `check_quota` and `lib/settingContent`.
-   */
-  setting_source?: string | null;
-  created_at: string;
-  updated_at: string;
-}
+/**
+ * A `pantheons` row. `description` is Tiptap JSON. `setting_source` is the key that seeded the row via Populate
+ * Setting, null when the user made it; content we ship does not count against free-tier quotas (see `check_quota`
+ * and `lib/settingContent`).
+ */
+export type Pantheon = Tables<"pantheons">;
 
-export type PantheonInsert = Omit<Pantheon, "id" | "user_id" | "created_at" | "updated_at">;
+export type PantheonInsert = Omit<TablesInsert<"pantheons">, "id" | "user_id" | "created_at" | "updated_at" | "demo_source">;
 export type PantheonUpdate = Partial<PantheonInsert>;
 
 // ── Deities ───────────────────────────────────────────────────────────────────
 
-export interface Deity {
-  id: string;
-  user_id: string;
-  campaign_id: string;
-  name: string;
-  titles: string | null;
-  alternate_names: string[];
-  pantheon_id: string | null;
-  alignment: string | null;
-  symbol: string | null;
-  symbol_image_url: string | null;
-  portrait_url: string | null;
+/**
+ * A `deities` row. `description` is Tiptap JSON. `ai_provenance` is set when the deity was AI-generated (`edited`
+ * flips on a material edit). `setting_source` is the Populate Setting key, as on a pantheon.
+ */
+export type Deity = Omit<Tables<"deities">, "ai_provenance" | "portrait_focal_point"> & {
+  ai_provenance: AiProvenance | null;
   portrait_focal_point: { x: number; y: number } | null;
-  domains: string[];
-  portfolio: string | null;
-  description: string | null; // Tiptap JSON
-  tags: string[];
-  player_visible_to: string[];
-  /** Set when the deity was AI-generated; `edited` flips on a material edit. */
-  ai_provenance?: AiProvenance | null;
-  /**
-   * Setting key that seeded this row via Populate Setting; null when the user
-   * made it. Content we ship does not count against free-tier quotas — see
-   * `check_quota` and `lib/settingContent`.
-   */
-  setting_source?: string | null;
-  created_at: string;
-  updated_at: string;
-}
+};
 
-export type DeityInsert = Omit<Deity, "id" | "user_id" | "created_at" | "updated_at">;
+export type DeityInsert = Omit<
+  TablesInsert<"deities">,
+  "id" | "user_id" | "created_at" | "updated_at" | "demo_source" | "ai_provenance" | "portrait_focal_point"
+> & {
+  ai_provenance?: AiProvenance | null;
+  portrait_focal_point?: { x: number; y: number } | null;
+};
 export type DeityUpdate = Partial<DeityInsert>;

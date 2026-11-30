@@ -105,7 +105,7 @@ async function removeTake(takeId: string): Promise<void> {
 
 async function reorderTakes(padId: string, takeIds: readonly string[]): Promise<void> {
   // One statement on the server; ids that are not on this pad are ignored there.
-  const { error } = await supabase.rpc("reorder_soundboard_pad_takes", { p_pad_id: padId, p_take_ids: takeIds });
+  const { error } = await supabase.rpc("reorder_soundboard_pad_takes", { p_pad_id: padId, p_take_ids: [...takeIds] });
   if (error) throw error;
 }
 

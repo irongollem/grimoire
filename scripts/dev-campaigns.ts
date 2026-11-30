@@ -325,7 +325,7 @@ function seedPlayerSide(dbUrl: string, campaignId: string) {
     journal: count("player_journal_entries", `campaign_id = ${quote(campaignId)} and user_id = ${quote(seat.playerId)}`),
     monsters: count("discovered_monsters", `campaign_id = ${quote(campaignId)}`),
     recipes: seat.characterId
-      ? count("crafting_recipes", `campaign_id = ${quote(campaignId)} and ${quote(seat.characterId)} = any(player_visible_to)`)
+      ? count("crafting_recipes", `campaign_id = ${quote(campaignId)} and private.in_audience(audience, audience_members, ${quote(seat.characterId)}::uuid)`)
       : 0,
   };
 }

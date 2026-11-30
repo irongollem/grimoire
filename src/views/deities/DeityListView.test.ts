@@ -25,7 +25,10 @@ function deity(overrides: Partial<Deity> = {}): Deity & { pantheon: Pick<Pantheo
     portfolio: null,
     description: null,
     tags: [],
-    player_visible_to: [],
+    audience: "nobody", audience_members: [],
+    setting_source: null,
+    demo_source: null,
+    ai_provenance: null,
     created_at: "",
     updated_at: "",
     pantheon: { id: "p1", name: "Faerunian" },
@@ -62,7 +65,7 @@ vi.mock("@/composables/useScrollRestore", () => ({ useScrollRestore: () => ({}) 
 
 useVirtualGridViewport();
 
-const stubs = { RouterLink: true, PaywallModal: true, AudienceRevealControl: true };
+const stubs = { RouterLink: true, PaywallModal: true, AudienceValueRevealControl: true };
 
 describe("DeityListView in low art (#1179)", () => {
   beforeEach(() => {

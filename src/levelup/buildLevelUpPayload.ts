@@ -25,12 +25,13 @@ import type {
   LevelChoices,
 } from "@/types/party.types";
 import type { CharacterSpell } from "@/types/spell.types";
+import type { Json } from "@/types/database.generated";
 import { applyFeatureGrants, mergeSkillChanges, type FeatureSpellInput, featureSpellRows } from "./featureGrants";
 import { firstClassSaves, skillPickChanges } from "./firstClass";
 import { applyMasteryChanges, applySkillChanges, type ResolvedPicks } from "./levelPicks";
 
 /** One character_spells row to insert (matches apply_level_up's p_spell_rows). */
-export interface SpellRow {
+export type SpellRow = {
   spell_id: string;
   is_prepared?: boolean;
   always_prepared?: boolean;
@@ -40,7 +41,7 @@ export interface SpellRow {
   uses_per_day?: number | null;
   uses_remaining?: number | null;
   resets_on?: string | null;
-}
+};
 
 /** character_classes operation: add a new class entry or bump the leveled one. */
 export type ClassOp =
@@ -67,7 +68,7 @@ export type ClassOp =
 
 export interface LevelUpPayload {
   /** party_members column updates (only present keys are applied by the RPC). */
-  memberUpdate: Record<string, unknown>;
+  memberUpdate: Record<string, Json | undefined>;
   /** character_classes op, or null when neither adding nor bumping a class. */
   classOp: ClassOp | null;
   /** character_spells rows to insert (deduped by the RPC's unique index). */
@@ -86,11 +87,10 @@ export interface BuildLevelUpPayloadInput {
   member: PartyMember;
   /**
    * The spent ordinal this pass reaches: levels spent on classes before it, plus one. It keys `level_choices` and
-   * sets the proficiency bonus, hit dice and retroactive CON hit points. The character's own level is never sent:
+   * sets hit dice and retroactive CON hit points. The character's own level is never sent:
    * the database derives it, and a spend of an unspent level leaves it where it was.
    */
   nextLevel: number;
-  newProfBonus: number;
   hpGain: number;
   newHitDiceCount: number;
   postLevelupSpellSlots: SpellSlotEntry[];
@@ -138,7 +138,7 @@ function isEmptyRecord(record: LevelChoiceRecord): boolean {
 
 export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPayload {
   const {
-    member, nextLevel, newProfBonus, hpGain, newHitDiceCount,
+    member, nextLevel, hpGain, newHitDiceCount,
     postLevelupSpellSlots, needsSubclassChoice,
     isAddingNewClass, newClassProficiencyGrants, memberClass,
     chosenExistingEntry, existingClassOptions, picks, classResources,
@@ -148,8 +148,7 @@ export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPay
     subclassVariant, existingSpellIds, featureGrants, featureSpells, firstClass,
   } = input;
 
-  const update: Record<string, unknown> = {
-    proficiency_bonus: newProfBonus,
+  const update: Record<string, Json | undefined> = {
     max_hp: member.max_hp + hpGain,
     // A first class sets max HP to the hit die's maximum, which can be below a classless character's 8.
     current_hp: Math.max(0, member.current_hp + hpGain),

@@ -95,6 +95,7 @@ beforeEach(() => {
   safeSessionStorage().clear();
   screen.width = 30;
   fake.reset();
+  fake.onRpc("get_player_visible_items", () => []);
   fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
   fake.seed("party_members", [{ ...MEMBER }]);
@@ -321,6 +322,7 @@ describe("TableView: a sitting has an end", () => {
     expect(wrapper.find("textarea").exists()).toBe(true);
     wrapper.unmount();
     fake.reset();
+    fake.onRpc("get_player_visible_items", () => []);
     fake.seed("party_members", [{ ...MEMBER }]);
     fake.seed("character_classes", []);
     fake.seed("agent_sessions", [sitting({ created_at: ago(1), updated_at: ago(0.1) })]);
@@ -350,6 +352,7 @@ describe("TableView: when the roll is yours", () => {
     setUp("u1");
     useTableDisclosure().accept();
     fake.reset();
+    fake.onRpc("get_player_visible_items", () => []);
     fake.seed("party_members", [{ ...MEMBER }]);
     fake.seed("character_classes", []);
   });
@@ -414,6 +417,7 @@ describe("TableView: the sheet", () => {
     setUp("u1");
     useTableDisclosure().accept();
     fake.reset();
+    fake.onRpc("get_player_visible_items", () => []);
     fake.seed("party_members", [{ ...MEMBER }]);
     fake.seed("character_classes", []);
     fake.seed("agent_sessions", [sitting("s1"), sitting("s2", { left_at: "2026-11-17T00:00:00Z" }), sitting("s3", { party_member_id: "gone" })]);
@@ -514,6 +518,7 @@ describe("TableView: the sheet", () => {
     await tabButton(wrapper, "Sheet")!.trigger("click");
     fake.seed("party_members", []);
     fake.reset();
+    fake.onRpc("get_player_visible_items", () => []);
     fake.seed("agent_sessions", [sitting("s1")]);
     await queryClient.invalidateQueries();
     await flushPromises();
@@ -532,6 +537,7 @@ describe("TableView: the sheet", () => {
     expect(sheetColumn(plain.wrapper).text()).not.toContain("Spell slots");
     plain.wrapper.unmount();
     fake.reset();
+    fake.onRpc("get_player_visible_items", () => []);
     fake.seed("party_members", [{ ...MEMBER, spell_slots: [{ level: 1, max: 2, used: 1 }] }]);
     fake.seed("character_classes", []);
     fake.seed("agent_sessions", [sitting("s1")]);
@@ -551,11 +557,12 @@ describe("TableView: what you are after", () => {
     setUp("u1");
     useTableDisclosure().accept();
     fake.reset();
+    fake.onRpc("get_player_visible_items", () => []);
     fake.seed("party_members", [{ ...MEMBER }]);
     fake.seed("character_classes", []);
     // What the character may see, and what only a wider view (the DM's own, or nobody's) would return.
     fake.onRpc("get_player_visible_quests", (args) =>
-      args?.p_preview_party_member_id === "m1" ? [quest("q1", "KNOWN-QUEST")] : [quest("q2", "UNSEEN-QUEST")],
+      args?.p_play_as_member_id === "m1" ? [quest("q1", "KNOWN-QUEST")] : [quest("q2", "UNSEEN-QUEST")],
     );
     fake.onRpc("get_player_visible_quest_beats", () => []);
   });
@@ -589,6 +596,7 @@ describe("TableView: the story turns into a fight", () => {
     setUp("u1");
     useTableDisclosure().accept();
     fake.reset();
+    fake.onRpc("get_player_visible_items", () => []);
     fake.seed("party_members", [{ ...MEMBER }]);
     fake.seed("character_classes", []);
     fake.seed("encounters", [
@@ -644,6 +652,7 @@ describe("TableView: the characters' voices", () => {
     setUp("u1");
     useTableDisclosure().accept();
     fake.reset();
+    fake.onRpc("get_player_visible_items", () => []);
     fake.seed("party_members", [{ ...MEMBER }]);
     fake.seed("character_classes", []);
     fake.seed("agent_sessions", [session("s1")]);

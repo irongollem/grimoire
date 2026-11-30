@@ -179,6 +179,7 @@ import { classLabel } from "@/lib/party/classLabel";
 import { useMemberArmorClass } from "@/composables/party/useArmorClass";
 import AcBreakdownField from "@/components/party/AcBreakdownField.vue";
 import type { PartyMember } from "@/types/party.types";
+import { proficiencyBonusAt } from "@/rules/proficiencyBonus";
 import { darkvisionFeet } from "@/rules/speciesStats";
 import { DEFAULT_RULESET } from "@/types/ruleset.types";
 import { useSpeciesGrants } from "@/composables/features/useSpeciesGrants";
@@ -248,7 +249,8 @@ const { breakdown: acBreakdown } = useMemberArmorClass(
       id: saved?.id ?? "",
       ruleset: saved?.ruleset ?? chosenRuleset.value,
       level: displayLevel.value ?? 1,
-      proficiency_bonus: f.proficiency_bonus,
+      // One not created yet has spent the levels it starts with.
+      proficiency_bonus: saved ? saved.proficiency_bonus : proficiencyBonusAt(displayLevel.value ?? 1),
       str: f.str,
       dex: f.dex,
       con: f.con,

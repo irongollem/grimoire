@@ -234,7 +234,7 @@ async function addCheck() {
       campaign_id: props.beat.campaign_id,
       attachment_type: "check",
       ref_id: "check",
-      metadata: metadata as unknown as Record<string, unknown>,
+      metadata,
     });
     checkSkill.value = SKILL_OPTIONS[0] ?? "";
     checkDc.value = null;

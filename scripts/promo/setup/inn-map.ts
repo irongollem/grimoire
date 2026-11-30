@@ -160,13 +160,9 @@ async function createDrawing(ctx: Context, admin: SupabaseClient): Promise<void>
   });
   if (error) throw error;
 
-  const partyIds = sql(
-    ctx.stack.DB_URL,
-    `select id from public.party_members where campaign_id = ${quote(ctx.campaignId)} order by sort_order nulls last, created_at`,
-  ).split("\n").filter(Boolean);
   const { error: siteError } = await admin
     .from("locations")
-    .update({ source_map_id: MAP_ID, is_map_shared: true, player_visible_to: partyIds })
+    .update({ source_map_id: MAP_ID, is_map_shared: true, audience: "party", audience_members: [] })
     .eq("id", ctx.innId);
   if (siteError) throw siteError;
 }

@@ -13,6 +13,7 @@ import { useChildAccount } from "@/composables/account/useChildAccount";
 import { useLibrarySourceSlugs } from "@/composables/library/useEnabledSources";
 import { useRuleset, useTableRuleset } from "@/composables/rules/useRuleset";
 import type { RulesetKey } from "@/types/ruleset.types";
+import type { Json } from "@/types/database.generated";
 import { isUuid } from "@/lib/library/contentIdentity";
 import { fetchLibraryMonsterArtEntries } from "@/composables/library/useLibraryMonsterArt";
 import { withLibraryArtAll } from "@/lib/library/monsterArtLayers";
@@ -59,6 +60,13 @@ export interface SearchThumbnail {
 }
 export type SearchThumbnails = Record<string, SearchThumbnail>;
 
+/** A `portrait_focal_point` jsonb read as the point it holds; anything else is no focal point. */
+function focalPointOf(value: Json | undefined): { x: number; y: number } | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const { x, y } = value;
+  return typeof x === "number" && typeof y === "number" ? { x, y } : null;
+}
+
 /**
  * Portraits for the NPC and monster rows on screen, read from the ids the
  * search already returned (both tiers), so neither the keyword fan-out nor the
@@ -87,20 +95,20 @@ async function fetchThumbnails(campaignId: string, npcIds: string[], monsterIds:
   const out: SearchThumbnails = {};
   if (npcs?.data) {
     for (const row of npcs.data) {
-      if (row.portrait_url) out[row.id] = { src: row.portrait_url, focalPoint: row.portrait_focal_point };
+      if (row.portrait_url) out[row.id] = { src: row.portrait_url, focalPoint: focalPointOf(row.portrait_focal_point) };
     }
   }
   if (custom?.data) {
     for (const row of custom.data) {
-      if (row.image_url) out[row.id] = { src: row.image_url, focalPoint: row.portrait_focal_point };
+      if (row.image_url) out[row.id] = { src: row.image_url, focalPoint: focalPointOf(row.portrait_focal_point) };
     }
   }
   if (library?.data && library.data.length > 0) {
     const art = await fetchLibraryMonsterArtEntries(libraryIds);
     // `library_monsters` has no cutout column; the merge only needs the key.
-    const merged = withLibraryArtAll(library.data.map((row) => ({ ...row, cutout_url: null })), art);
+    const merged = withLibraryArtAll(library.data.map((row) => ({ ...row, cutout_url: null, portrait_focal_point: focalPointOf(row.portrait_focal_point) })), art);
     for (const row of merged) {
-      if (row.image_url) out[row.id] = { src: row.image_url, focalPoint: row.portrait_focal_point };
+      if (row.image_url) out[row.id] = { src: row.image_url, focalPoint: row.portrait_focal_point ?? null };
     }
   }
   return out;

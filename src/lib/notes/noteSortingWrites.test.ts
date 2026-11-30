@@ -33,20 +33,27 @@ describe("writeLoreEntry", () => {
   });
 
   it("files the note as a lore entry that keeps its audience and its provenance", async () => {
-    // Fails if the entry is made for nobody (or everybody) instead of the party members the note was shared with.
+    // Fails if the entry is made for nobody (or everybody) instead of the audience the note was shared with.
     await writeLoreEntry({
-      campaign_id: "c1", title: "The Flood", content: doc("water"), player_visible_to: ["pm1"],
+      campaign_id: "c1", title: "The Flood", content: doc("water"), audience: "members", audience_members: ["pm1"],
       ai_provenance: { model: "m" } as never,
     });
     expect(fake.rows("canon_entries")).toEqual([
-      expect.objectContaining({ campaign_id: "c1", user_id: "dm", part: "lore", title: "The Flood", player_visible_to: ["pm1"], ai_provenance: { model: "m" } }),
+      expect.objectContaining({ campaign_id: "c1", user_id: "dm", part: "lore", title: "The Flood", audience: "members", audience_members: ["pm1"], ai_provenance: { model: "m" } }),
     ]);
+  });
+
+  // Bug caught: a note shown to the party filed as an entry shown to the characters at the table today, so one who joins
+  // later reads the note and not the entry.
+  it("carries a note stored as the party over as the party itself", async () => {
+    await writeLoreEntry({ campaign_id: "c1", title: "The Flood", content: null, audience: "party", audience_members: [], ai_provenance: null });
+    expect(fake.rows("canon_entries")[0]).toMatchObject({ audience: "party", audience_members: [] });
   });
 
   // Bug caught (#1279 item 2): the note's text written to the entry's `body`, which the lore editor has no field for, so the DM
   // could not see text that the player's World tab showed.
   it("writes the note's text as the entry's first passage and leaves the entry's body empty", async () => {
-    await writeLoreEntry({ campaign_id: "c1", title: "The Flood", content: doc("water"), player_visible_to: [], ai_provenance: null });
+    await writeLoreEntry({ campaign_id: "c1", title: "The Flood", content: doc("water"), audience: "nobody", audience_members: [], ai_provenance: null });
     const [entry] = fake.rows("canon_entries");
     expect(entry.body ?? null).toBeNull();
     expect(fake.rows("canon_lore_passages")).toEqual([
@@ -56,26 +63,26 @@ describe("writeLoreEntry", () => {
 
   // Bug caught: a note with no text still leaving an empty first passage behind.
   it("makes no passage for a note with no text", async () => {
-    await writeLoreEntry({ campaign_id: "c1", title: "Empty", content: null, player_visible_to: [], ai_provenance: null });
+    await writeLoreEntry({ campaign_id: "c1", title: "Empty", content: null, audience: "nobody", audience_members: [], ai_provenance: null });
     expect(fake.rows("canon_lore_passages")).toEqual([]);
   });
 
   // Bug caught: a refused passage leaving a text-less entry behind, which the retried sort then duplicates.
   it("takes the entry back when its passage is refused", async () => {
     fake.failNext("canon_lore_passages", { message: "denied" });
-    await expect(writeLoreEntry({ campaign_id: "c1", title: "x", content: doc("w"), player_visible_to: [], ai_provenance: null })).rejects.toThrow();
+    await expect(writeLoreEntry({ campaign_id: "c1", title: "x", content: doc("w"), audience: "nobody", audience_members: [], ai_provenance: null })).rejects.toThrow();
     expect(fake.rows("canon_entries")).toEqual([]);
   });
 
   // Bug caught: a sorted lore note was never queued for its embedding, so the Narrator's lookup could not find it by meaning.
   it("queues the new entry's embedding", async () => {
-    await writeLoreEntry({ campaign_id: "c1", title: "The Flood", content: doc("water"), player_visible_to: [], ai_provenance: null });
+    await writeLoreEntry({ campaign_id: "c1", title: "The Flood", content: doc("water"), audience: "nobody", audience_members: [], ai_provenance: null });
     expect(queue).toHaveBeenCalledWith(fake.rows("canon_entries")[0].id);
   });
 
   it("throws when the database refuses the entry, so the note is not deleted after it", async () => {
     fake.failNext("canon_entries", { message: "denied" });
-    await expect(writeLoreEntry({ campaign_id: "c1", title: "x", content: null, player_visible_to: [], ai_provenance: null })).rejects.toThrow();
+    await expect(writeLoreEntry({ campaign_id: "c1", title: "x", content: null, audience: "nobody", audience_members: [], ai_provenance: null })).rejects.toThrow();
   });
 });
 

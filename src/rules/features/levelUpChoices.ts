@@ -1,6 +1,7 @@
 import type { AbilityKey } from "../characterCreation.ts";
 import type { ClassFeature } from "../../types/feature.types.ts";
 import type { SkillProfLevel } from "../../types/party.types.ts";
+import type { Json } from "../../types/database.generated.ts";
 import type { RulesetKey } from "../../types/ruleset.types.ts";
 import { SKILLS } from "../../types/party.types.ts";
 import type { SkillKey } from "../../types/party.types.ts";
@@ -184,12 +185,12 @@ export interface SwapClassTable {
 }
 
 /** A swap the character has taken; the names fall back to generic words when a row cannot be read, so it can still be undone. */
-export interface TakenSwap {
+export type TakenSwap = {
   /** The `feature_swaps` key. */
   replacedKey: string;
   replacedFeatureName: string;
   replacementName: string;
-}
+};
 
 const UNREADABLE_REPLACED = "the original feature";
 const UNREADABLE_REPLACEMENT = "An optional feature";
@@ -239,7 +240,7 @@ export function swapsTakenOnSheet(input: {
 }
 
 /** `class_choices` with one swap set (`replacementId`) or removed (`null`); every other key is left as it was. */
-export function withSwap(classChoices: Record<string, unknown>, replacedKey: string, replacementId: string | null): Record<string, unknown> {
+export function withSwap(classChoices: Record<string, Json | undefined>, replacedKey: string, replacementId: string | null): Record<string, Json | undefined> {
   const swaps = { ...swapsOf(classChoices) };
   if (replacementId === null) delete swaps[replacedKey];
   else swaps[replacedKey] = replacementId;
@@ -250,7 +251,7 @@ export function withSwap(classChoices: Record<string, unknown>, replacedKey: str
 
 export type ChoiceDelta = Record<string, { added: string[]; removed: string[] }>;
 
-export interface LevelChoiceRecord {
+export type LevelChoiceRecord = {
   choices: ChoiceDelta;
   /** Already capped by the feat's maximum, so reverting subtracts exactly this. */
   abilityIncreases: Partial<Record<AbilityKey, number>>;
@@ -260,7 +261,7 @@ export interface LevelChoiceRecord {
   featAbilityChoices?: Record<string, AbilityKey>;
   /** Replaced conceptual key -> replacement feature id. */
   swaps: Record<string, string>;
-}
+};
 
 function removeOne(list: string[], value: string, fromEnd = false): void {
   const i = fromEnd ? list.lastIndexOf(value) : list.indexOf(value);
@@ -284,10 +285,10 @@ function transform(list: string[], from: string[], to: string[], surplusFromEnd:
 }
 
 export function applyLevelChoices(
-  classChoices: Record<string, unknown>,
+  classChoices: Record<string, Json | undefined>,
   record: LevelChoiceRecord,
-): Record<string, unknown> {
-  const next: Record<string, unknown> = { ...classChoices };
+): Record<string, Json | undefined> {
+  const next: Record<string, Json | undefined> = { ...classChoices };
   for (const [key, delta] of Object.entries(record.choices)) {
     const list = storedPicks(next, key);
     transform(list, delta.removed, delta.added, false);
@@ -299,10 +300,10 @@ export function applyLevelChoices(
 }
 
 export function revertLevelChoices(
-  classChoices: Record<string, unknown>,
+  classChoices: Record<string, Json | undefined>,
   record: LevelChoiceRecord,
-): Record<string, unknown> {
-  const next: Record<string, unknown> = { ...classChoices };
+): Record<string, Json | undefined> {
+  const next: Record<string, Json | undefined> = { ...classChoices };
   for (const [key, delta] of Object.entries(record.choices)) {
     const list = storedPicks(next, key);
     // Additions were appended, so surplus ones come off the end.

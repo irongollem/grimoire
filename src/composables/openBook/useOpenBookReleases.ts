@@ -1,10 +1,11 @@
 import { computed, toValue, type MaybeRefOrGetter } from "vue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
+import { readJson } from "@/lib/readJson";
 import { OPEN_BOOK_KEY, OPEN_BOOK_RELEASES_KEY } from "@/lib/campaignLiveSync/registry";
 import { deleteByPublicUrl } from "@/lib/storage/remove";
 import { reportHandledError } from "@/lib/observability/sentry";
-import type { OpenBookPreview, OpenBookRelease, OpenBookSnapshot } from "@/types/openBook.types";
+import type { OpenBookPreview, OpenBookRelease, OpenBookSnapshot, OpenBookStats } from "@/types/openBook.types";
 
 /** Every column but `snapshot`, which is the bulk of a row and is read only when one release is opened. */
 export const RELEASE_LIST_COLUMNS = "id, campaign_id, created_by, number, note, stats, pdf_url, created_at, updated_at";
@@ -47,10 +48,10 @@ export function useReleaseOpenBook() {
     mutationFn: async ({ campaignId, note }: { campaignId: string; note?: string | null }) => {
       const { data, error } = await supabase.rpc("release_open_book", {
         p_campaign_id: campaignId,
-        p_note: note ?? null,
+        p_note: note ?? undefined,
       });
       if (error) throw error;
-      return data as OpenBookRelease;
+      return { ...data, stats: readJson<OpenBookStats>(data.stats) } satisfies OpenBookRelease;
     },
     onSuccess: async () => {
       await Promise.all([

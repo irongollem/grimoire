@@ -50,18 +50,18 @@ export const SRD_CONDITION_NAMES = [
 export type SrdConditionName = (typeof SRD_CONDITION_NAMES)[number];
 
 /** One part of a damage roll, e.g. the "2d6 + 3 piercing" of a bite. */
-export interface DamagePart {
+export type DamagePart = {
   /** Dice expression as printed, normalised without spaces: "2d6+3", "1d8", or a flat "1". */
   dice: string;
   /** Null only when the prose names no type ("takes 1 damage"). */
   type: DamageType | null;
-}
+};
 
 /** What an attack is made with, for the effects that ask (Archery: ranged weapon attacks). */
 export const ATTACK_WITH = ["weapon", "spell", "unarmed"] as const;
 export type AttackWith = (typeof ATTACK_WITH)[number];
 
-export interface AttackStructure {
+export type AttackStructure = {
   delivery: "melee" | "ranged" | "melee_or_ranged";
   /** What it is made with, where the entry's author or builder knows it (a PC's weapon row, a cast spell). Absent: the rules read the prose line ("Melee Weapon Attack"), else the roll leaves it unstated. */
   with?: AttackWith;
@@ -72,9 +72,9 @@ export interface AttackStructure {
   range?: { normal: number; long?: number };
   /** Damage on a hit. The first part is the main hit; later parts are riders ("plus 7 (2d6) poison"). */
   hit: DamagePart[];
-}
+};
 
-export interface SaveStructure {
+export type SaveStructure = {
   ability: SaveAbility;
   dc: number;
   /** Damage on a failed save. Empty when the save only imposes an effect. */
@@ -83,7 +83,7 @@ export interface SaveStructure {
   success: "half" | "none";
   /** Conditions a failed save imposes outright, each with what ends it. */
   conditions: SaveCondition[];
-}
+};
 
 /**
  * One condition a failed save imposes, and what ends it (#1055). Each condition
@@ -92,7 +92,7 @@ export interface SaveStructure {
  * on itself on a success" ends Restrained on a repeat save and leaves Frightened
  * on its minute. One `ends` for the whole save could only say one of those.
  */
-export interface SaveCondition {
+export type SaveCondition = {
   name: SrdConditionName;
   /** Absent: it lasts until removed. */
   ends?: SaveEnds;
@@ -113,7 +113,7 @@ export interface SaveCondition {
    * flees from is the source creature.
    */
   mustFlee?: boolean;
-}
+};
 
 /** The skills a spell's text names for breaking free (2024 Black Tentacles: Strength (Athletics)). */
 export type BreakFreeSkill = "athletics" | "acrobatics";
@@ -136,24 +136,24 @@ export type SaveEnds =
   | (Pick<Extract<ConditionEnds, { kind: "save" }>, "kind" | "at"> &
       Partial<Pick<Extract<ConditionEnds, { kind: "save" }>, "ability" | "dc" | "remaining">>);
 
-export interface MultiattackStep {
+export type MultiattackStep = {
   /** The name of another entry in the same stat block, as printed ("Bite", "Claw"). */
   action: string;
   count: number;
-}
+};
 
 /**
  * One choice of an "options" entry ("The dragon uses one of the following breath
  * weapons."). Each option is a complete attack or save; recharge, uses and
  * legendary cost belong to the entry that holds the options.
  */
-export interface ActionOption {
+export type ActionOption = {
   /** As printed ("Fire Breath", "Sleep Breath"). */
   name: string;
   kind: "attack" | "save";
   attack?: AttackStructure;
   save?: SaveStructure;
-}
+};
 
 export type ActionKind = "attack" | "save" | "multiattack" | "options" | "other";
 
@@ -165,7 +165,7 @@ export type ActionKind = "attack" | "save" | "multiattack" | "options" | "other"
  */
 export type ActionStructureSource = "parsed" | "extracted" | "manual";
 
-export interface ActionStructure {
+export type ActionStructure = {
   kind: ActionKind;
   /** Present when `kind` is "attack". */
   attack?: AttackStructure;
@@ -190,15 +190,15 @@ export interface ActionStructure {
    * so the runner offers no roll for it until a DM sets it by hand.
    */
   review?: string;
-}
+};
 
 /** One trait, action, reaction, legendary or lair entry of a stat block. */
-export interface StatBlockEntry {
+export type StatBlockEntry = {
   name: string;
   /** Plain text, or a stored Tiptap JSON string. The display truth. */
   description: string;
   structured: ActionStructure;
-}
+};
 
 /** What lets a damage defense be bypassed: "nonmagical" resistance is bypassed by magical damage. */
 export const DEFENSE_BYPASSES = ["magical", "silvered", "adamantine"] as const;
@@ -209,23 +209,23 @@ export type DefenseBypass = (typeof DEFENSE_BYPASSES)[number];
  * from nonmagical attacks that aren't silvered" is
  * `{ types: [bludgeoning, piercing, slashing], unless: ["magical", "silvered"] }`.
  */
-export interface DamageDefense {
+export type DamageDefense = {
   types: DamageType[];
   /** The defense does not apply to damage with any of these properties. */
   unless?: DefenseBypass[];
   /** A qualifier that is not a bypass ("while in dim light"), kept for the DM to judge. */
   note?: string;
-}
+};
 
 /** A stat block's resistances, immunities, vulnerabilities and condition immunities, typed. */
-export interface Defenses {
+export type Defenses = {
   resistances: DamageDefense[];
   immunities: DamageDefense[];
   vulnerabilities: DamageDefense[];
   condition_immunities: SrdConditionName[];
   /** Source text that named no damage type or SRD condition ("damage from spells"), kept so nothing is lost. */
   notes?: string;
-}
+};
 
 /** A fresh empty `Defenses`; a function so no caller can share (and mutate) another's arrays. */
 export function emptyDefenses(): Defenses {

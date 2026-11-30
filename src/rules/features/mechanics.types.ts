@@ -48,7 +48,7 @@ export type UsesAmount =
   /** Unlimited from this level on (2014 Barbarian Rage at 20). Combined with another amount below it. */
   | { kind: "unlimited_from"; level: number; below: Exclude<UsesAmount, { kind: "unlimited_from" }> };
 
-export interface FeatureUses {
+export type FeatureUses = {
   /**
    * The key the character's `class_resources` entry is stored under. Stable
    * across editions for the same idea (`rage`, `channel_divinity`, `ki`), so a
@@ -68,7 +68,7 @@ export interface FeatureUses {
   short_rest_regain?: number;
   /** Spent in chosen amounts rather than one at a time (Lay on Hands, Ki/Focus, Sorcery Points). */
   pool: boolean;
-}
+};
 
 /**
  * The reserved pool key for a druid's Wild Shape uses. It is not a feature
@@ -88,16 +88,16 @@ export const WILD_SHAPE_KEY = "wild_shape";
  * has no pool for makes the thing unusable, never free. `wild_shape` is the one
  * reserved key (see `WILD_SHAPE_KEY`).
  */
-export interface UsesCost {
+export type UsesCost = {
   key: string;
   amount: number;
-}
+};
 
 /** A labelled value from the class table (Sneak Attack "3d6", Rage Damage "+2", Martial Arts "d8"). */
-export interface FeatureScaling {
+export type FeatureScaling = {
   label: string;
   values: ByLevel<string>;
-}
+};
 
 /** What a damage rider may be added to. */
 export const RIDER_TARGETS = [
@@ -137,7 +137,7 @@ export type RiderDice =
  * a fiend) is still a rider: the player knows the target, the app does not.
  * A flat value from `scaling` ("+2") is added as a modifier, not rolled.
  */
-export interface DamageRider {
+export type DamageRider = {
   /** Shown on the damage roll's checkbox ("Sneak Attack", "Rage"). */
   label: string;
   dice: RiderDice;
@@ -153,17 +153,17 @@ export interface DamageRider {
   requires_toggle?: string;
   /** What adding it spends. Absent means free. */
   cost?: ({ kind: "uses" } & UsesCost) | { kind: "spell_slot" };
-}
+};
 
 /** A state the player switches on and that ends by itself (Rage). */
-export interface FeatureToggle {
+export type FeatureToggle = {
   key: string;
   label: string;
   /** What switching it on spends. */
   spends?: UsesCost;
   /** When it ends by itself, besides being switched off. */
   ends_on: "short_rest" | "long_rest";
-}
+};
 
 export const EFFECT_KINDS = ["attack", "save", "heal", "temp_hp", "damage"] as const;
 /**
@@ -191,7 +191,7 @@ export type EffectSource = AbilityKey | "spell" | typeof FEAT_ABILITY;
  * DC from Charisma, 1d6 thunder, 2d6 from 10th level" and the sheet works out
  * the DC and the dice for this character.
  */
-export interface FeatureEffect {
+export type FeatureEffect = {
   kind: EffectKind;
   /** kind "attack": to-hit = proficiency + the ability's modifier, or the granting class's spell attack. */
   attack?: { delivery: "melee" | "ranged"; ability: EffectSource; range?: string };
@@ -207,17 +207,17 @@ export interface FeatureEffect {
   min?: number;
   /** Shown beside the roll: "15-ft cone", "30 ft". */
   area?: string;
-}
+};
 
 /** A named thing the feature lets you do, listed under its activation (Cunning Action's Dash). */
-export interface SubAction {
+export type SubAction = {
   name: string;
   activation: Activation;
   /** What doing it spends. Absent means free: a sub-action never inherits the feature's own use, since it is often a follow-up. */
   spends?: UsesCost;
   /** What rolling it does (Eldritch Cannon: Flamethrower). */
   effect?: FeatureEffect;
-}
+};
 
 /** The 2024 feat categories. 2014 feats have none. */
 export const FEAT_CATEGORIES = ["origin", "general", "fighting_style", "epic_boon"] as const;
@@ -269,7 +269,7 @@ export type ChoiceCount =
   /** The total known at a level; level-up asks for the difference (Eldritch Invocations, Metamagic, Weapon Mastery). */
   | { kind: "known"; values: ByLevel<number> };
 
-export interface FeatureChoice {
+export type FeatureChoice = {
   /**
    * Where the picks are stored on the character, `class_choices[key]`. Stable
    * for the same idea across editions (`eldritch_invocations`, `fighting_style`).
@@ -281,18 +281,18 @@ export interface FeatureChoice {
   count: ChoiceCount;
   /** At a level that grants this choice, one earlier pick may be swapped for another (invocations, maneuvers, 2024 Weapon Mastery). */
   replace_on_level_up: boolean;
-}
+};
 
 /** A spell a feature grants outright, rather than asking the player to choose from a list. */
-export interface FeatureSpellGrant {
+export type FeatureSpellGrant = {
   spell_id: string;
   /** For feats such as Telekinetic, use the ability the character chose to increase for this feat. */
   casting_ability?: "int" | "wis" | "cha" | typeof FEAT_ABILITY;
   /** A limited free cast tracked on the character's innate spell list. */
   free_cast?: { uses: number; resets_on: "short_rest" | "long_rest" };
-}
+};
 
-export interface FeatureGrants {
+export type FeatureGrants = {
   /** Proficiencies the feature gives outright, with no choice (2014 Arcana Domain's Arcane Initiate: Arcana). */
   skills?: SkillKey[];
   /** Tool names as the sheet stores them in `tool_proficiencies`. */
@@ -301,9 +301,9 @@ export interface FeatureGrants {
   languages?: string[];
   /** Fixed spell ids granted when this feature or feat is gained. */
   spells?: FeatureSpellGrant[];
-}
+};
 
-export interface FeatureMechanics {
+export type FeatureMechanics = {
   activation?: Activation;
   /** What using the feature itself spends (Cutting Words: one Bardic Inspiration). Absent on a feature with its own non-pool uses and no sub-actions means one of those uses. */
   spends?: UsesCost;
@@ -326,7 +326,7 @@ export interface FeatureMechanics {
   replaces?: string;
   /** The class whose feature `replaces` names: the same key exists on several classes (`fighting-style`). Set together with `replaces`. */
   replaces_class?: string;
-}
+};
 
 /**
  * The kinds of row in `class_features`. A feature a class grants and a feat a character chooses are offered where
@@ -338,7 +338,7 @@ export const FEATURE_KINDS = ["feature", "feat", "species_trait", "background_fe
 export type FeatureKind = (typeof FEATURE_KINDS)[number];
 
 /** A prerequisite a character must meet to take a feat. Every listed condition must hold. */
-export interface FeatPrerequisites {
+export type FeatPrerequisites = {
   /** Character level at least this. */
   level?: number;
   /** At least one of these abilities at or above its score (2014 Grappler: Str 13; 2024 lists "Str or Dex 13"). */
@@ -349,14 +349,14 @@ export interface FeatPrerequisites {
   armor?: "light" | "medium" | "heavy" | "shield";
   /** The character has the Fighting Style feature (2024 Fighting Style feats). */
   fighting_style_feature?: boolean;
-}
+};
 
 /** The ability increase a feat grants: `amount` to one of `abilities` (or split as the ASI allows). */
-export interface FeatAbilityIncrease {
+export type FeatAbilityIncrease = {
   abilities: AbilityKey[];
   amount: number;
   /** The ASI: +2 to one, or +1 to two. */
   split: boolean;
   /** Not above this score (20 normally; 30 for an Epic Boon). */
   max: number;
-}
+};

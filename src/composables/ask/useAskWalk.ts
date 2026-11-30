@@ -376,5 +376,3 @@ export function useAskWalk(deps: AskWalkDeps) {
 
   return { spent, active, awaiting, awaitingId: computed(() => awaitingId.value), current, progress, draftedBlock, start, answer, youDecide, justIdeas, done, writeMyself, enhance, again, skip, next, jump, leave };
 }
-
-export type AskWalk = ReturnType<typeof useAskWalk>;

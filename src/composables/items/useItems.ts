@@ -14,24 +14,6 @@ import { normalizeLibraryItem } from "@/lib/items/normalizeLibraryItem";
 const QUERY_KEY = "items";
 const UNIQUE_VIOLATION = "23505";
 
-async function fetchItems(): Promise<Item[]> {
-  const all: Item[] = [];
-  const PAGE = 1000;
-  let offset = 0;
-  while (true) {
-    const { data, error } = await supabase
-      .from("items")
-      .select("*")
-      .order("name", { ascending: true })
-      .range(offset, offset + PAGE - 1);
-    if (error) throw error;
-    all.push(...(data as Item[]));
-    if ((data ?? []).length < PAGE) break;
-    offset += PAGE;
-  }
-  return all;
-}
-
 /**
  * One chat drop per row, each asking for its own item: batched so a screen of
  * twenty drops sends one `.in("id", ids)` request. The per-id query keys are
@@ -86,37 +68,29 @@ async function deleteItem(item: Item): Promise<void> {
  *  get_player_visible_items SECURITY DEFINER projection (migration
  *  20260711000014), with `dm_notes` nulled. Players have no direct base-table
  *  read path (RLS is owner-only). A small list: it holds no library rows. */
-async function fetchPlayerVisibleItems(): Promise<Item[]> {
-  const { data, error } = await supabase.rpc("get_player_visible_items");
+async function fetchPlayerVisibleItems(playAsMemberId: string | null): Promise<Item[]> {
+  const { data, error } = await supabase.rpc("get_player_visible_items", { p_play_as_member_id: playAsMemberId ?? undefined })
+    .overrideTypes<Item[], { merge: false }>();
   if (error) throw error;
-  return (data ?? []) as Item[];
+  return data ?? [];
 }
 
 export function usePlayerItemProjection(getOptions?: () => { enabled?: boolean }) {
   const tableUi = useTableUiStore();
   const isEnabled = () => getOptions?.().enabled !== false;
 
-  // Real player → gated projection. playing a character → the DM's own rows (the DM
-  // isn't a campaign_member, so the projection returns nothing; the DM owns the
-  // rows and needs them to resolve inventory item details). Never the library: a held library id is
-  // read by id through `useStoredItemRefs`, and a picker reads `useItemIndex` (#972).
+  // Always the gated projection: a DM playing a character names that character (`p_play_as_member_id`) and reads
+  // exactly what that character's player reads. Never the library: a held library id is read by id through
+  // `useStoredItemRefs`, and a picker reads `useItemIndex` (#972).
   const projectionQuery = useQuery({
-    queryKey: [QUERY_KEY, "player-visible"],
-    queryFn: fetchPlayerVisibleItems,
-    enabled: () => isEnabled() && !tableUi.playingAs,
-    staleTime: Infinity,
-  });
-  const baseQuery = useQuery({
-    queryKey: [QUERY_KEY],
-    queryFn: fetchItems,
-    enabled: () => isEnabled() && tableUi.playingAs,
+    queryKey: computed(() => [QUERY_KEY, "player-visible", tableUi.playingAsMemberId] as const),
+    queryFn: ({ queryKey: [, , playAs] }) => fetchPlayerVisibleItems(playAs),
+    enabled: () => isEnabled(),
     staleTime: Infinity,
   });
   /** The player's custom items; the source to resolve held ids in. */
-  const data = computed(() => (tableUi.playingAs ? baseQuery.data.value : projectionQuery.data.value));
-  const isLoading = computed(() =>
-    tableUi.playingAs ? baseQuery.isLoading.value : projectionQuery.isLoading.value,
-  );
+  const data = computed(() => projectionQuery.data.value);
+  const isLoading = computed(() => projectionQuery.isLoading.value);
 
   /**
    * Re-run the projection now, ignoring `staleTime: Infinity`.
@@ -130,7 +104,7 @@ export function usePlayerItemProjection(getOptions?: () => { enabled?: boolean }
    * here. See `useSharedStoreItems`.
    */
   async function refetch(): Promise<void> {
-    await (tableUi.playingAs ? baseQuery.refetch() : projectionQuery.refetch());
+    await projectionQuery.refetch();
   }
 
   return { data, isLoading, refetch };

@@ -43,7 +43,7 @@ const loot = (overrides: Partial<LootPlacement> = {}): LootPlacement => ({
   kind: "currency", item_id: null, library_item_id: null, quantity: 1, label: "Chest by the door", payload: { coins: { gp: 12 } },
   source_type: "loot_table", source_id: "table-1", sort_order: 0, dispatch_message_id: null,
   dispatched_at: null, delivery_state: "held", quantity_remaining: 1, claimed_by_names: [],
-  handed_out_this_session: false,
+  handed_out_this_session: false, created_by: null, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
   ...overrides,
 });
 

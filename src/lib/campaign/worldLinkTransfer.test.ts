@@ -75,7 +75,7 @@ describe("legacyTiesToLinks", () => {
     expect(links.find((l) => l.to_kind === "npc")?.note).toBe("same");
     const toPc = links.find((l) => l.to_kind === "party_member");
     expect(toPc?.told).toBe("second");
-    expect(toPc?.player_visible_to).toEqual(["pc1"]);
+    expect(toPc).toMatchObject({ audience: "members", audience_members: ["pc1"] });
   });
 
   it("makes an NPC-to-PC note the line that PC reads, revealed to that PC", () => {
@@ -89,7 +89,8 @@ describe("legacyTiesToLinks", () => {
       type: "mentor_of",
       told: "your student",
       note: "",
-      player_visible_to: ["pc"],
+      audience: "members",
+      audience_members: ["pc"],
     });
   });
 

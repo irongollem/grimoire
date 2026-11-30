@@ -52,7 +52,7 @@
             >{{ pill }}</span>
           </div>
           <p v-if="asiText" class="text-body text-muted-foreground">{{ asiText }}</p>
-          <div v-if="species.languages.length" class="flex flex-wrap gap-1 mt-0.5">
+          <div v-if="species.languages?.length" class="flex flex-wrap gap-1 mt-0.5">
             <span class="text-label text-muted-foreground self-center">Lang:</span>
             <span
               v-for="lang in species.languages"
@@ -63,7 +63,7 @@
         </div>
       </div>
       <!-- Tags row -->
-      <div v-if="species.tags.length" class="px-4 pb-3 flex flex-wrap gap-1">
+      <div v-if="species.tags?.length" class="px-4 pb-3 flex flex-wrap gap-1">
         <span
           v-for="tag in species.tags"
           :key="tag"

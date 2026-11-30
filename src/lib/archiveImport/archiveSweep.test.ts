@@ -176,6 +176,8 @@ describe("runArchiveSweep: columns", () => {
     );
     for (const call of inserts) {
       expect(call.row).not.toHaveProperty("player_visible_to");
+      expect(call.row).not.toHaveProperty("audience");
+      expect(call.row).not.toHaveProperty("shared_with_party");
       expect(call.row).not.toHaveProperty("ai_provenance");
       expect(call.row.campaign_id).toBe(CAMPAIGN);
     }

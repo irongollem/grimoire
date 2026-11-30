@@ -255,7 +255,7 @@ import BackgroundAsiPicker from "@/components/backgrounds/BackgroundAsiPicker.vu
 import LevelUpChoices from "@/components/features/LevelUpChoices.vue";
 import BackgroundOriginFeatBadge from "@/components/backgrounds/BackgroundOriginFeatBadge.vue";
 import { IconCheck } from "@/lib/icons";
-import { useAllDeities } from "@/composables/deities/useDeities";
+import { usePlayerDeities } from "@/composables/deities/useDeities";
 import { useRuleset } from "@/composables/rules/useRuleset";
 import type { CharacterCreationForm } from "@/composables/party/useCharacterCreationForm";
 import { placeholderUrl } from "@/lib/placeholderFocalPoints";
@@ -276,7 +276,8 @@ const showIdentity    = ref(false);
 const showPersonality = ref(false);
 
 // ── Deity suggestions ────────────────────────────────────────────────────────
-const { data: allDeities } = useAllDeities();
+// A player never selects `deities` (its policy is the DM's): the server answers which ones the party knows.
+const { data: allDeities } = usePlayerDeities();
 const showDeityDropdown = ref(false);
 
 const deityHints = computed(() => {

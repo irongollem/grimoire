@@ -337,7 +337,7 @@ export function useSharedNpcs(enabled?: () => boolean) {
       // migration 20260613000001 (get_player_visible_npcs).
       const { data, error } = await supabase.rpc("get_player_visible_npcs", {
         p_campaign_id: cid,
-        p_preview_member_id: previewId,
+        p_play_as_member_id: previewId ?? undefined,
       });
       if (error) throw error;
       return ((data ?? []) as PlayerNpc[]).sort((a, b) =>
@@ -359,7 +359,7 @@ export function useSharedNpcsByLocations(locationIds: Ref<string[]>) {
       // Same projection RPC as useSharedNpcs, filtered by location.
       const { data, error } = await supabase.rpc("get_player_visible_npcs", {
         p_location_ids: ids,
-        p_preview_member_id: previewId,
+        p_play_as_member_id: previewId ?? undefined,
       });
       if (error) throw error;
       return ((data ?? []) as PlayerNpc[]).sort((a, b) =>
@@ -466,7 +466,8 @@ export function usePopulateSettingNpcs() {
           tags: h.tags,
           stat_block: null,
           scriptorium_doc_id: null,
-          player_visible_to: [],
+          audience: "nobody",
+          audience_members: [],
           player_visible_fields: [],
         }));
 

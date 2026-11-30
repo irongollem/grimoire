@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
+import { fromDynamicTable } from "@/lib/supabaseDynamic";
 import { fetchOpen5eClasses } from "@/lib/library/open5eClassImport";
 import { fetchOpen5eFeats } from "@/lib/library/open5eFeatImport";
 import { jsonEqual } from "@/lib/library/importBaseline";
@@ -62,7 +63,14 @@ const FEATURE_COLUMNS =
 
 async function readOfficialFeatures(): Promise<ExistingFeatureRow[]> {
   return readAll<ExistingFeatureRow>((from, to) =>
-    supabase.from("class_features").select(FEATURE_COLUMNS).is("user_id", null).order("id").range(from, to),
+    supabase
+      .from("class_features")
+      .select(FEATURE_COLUMNS)
+      .is("user_id", null)
+      .order("id")
+      .range(from, to)
+      // `ruleset` is a text column under a check constraint: a ruleset key.
+      .overrideTypes<ExistingFeatureRow[], { merge: false }>(),
   );
 }
 
@@ -74,7 +82,8 @@ async function readOfficialDefinitions(table: "custom_classes" | "custom_subclas
       .select("id, source_document_key, source_record_key, ruleset, features")
       .is("user_id", null)
       .order("id")
-      .range(from, to),
+      .range(from, to)
+      .overrideTypes<ExistingWithMap[], { merge: false }>(),
   );
 }
 
@@ -124,7 +133,12 @@ export function useOfficialClassContentImport() {
           readAll<ContentSourceRef>((from, to) =>
             supabase.from("content_sources").select("key, is_redistributable").order("key").range(from, to)),
           readAll<SystemClassRef & { features: FeatureMap | null }>((from, to) =>
-            supabase.from("system_classes").select("id, ruleset, class_name, features").order("id").range(from, to)),
+            supabase
+              .from("system_classes")
+              .select("id, ruleset, class_name, features")
+              .order("id")
+              .range(from, to)
+              .overrideTypes<(SystemClassRef & { features: FeatureMap | null })[], { merge: false }>()),
           readOfficialFeatures(),
           readOfficialDefinitions("custom_subclasses"),
           readOfficialDefinitions("custom_classes"),
@@ -200,13 +214,12 @@ export function useOfficialClassContentImport() {
             user_id: null,
             campaign_id: null,
           }));
-          const { error } = await supabase.from(table).insert(rows);
+          const { error } = await fromDynamicTable(table).insert(rows);
           if (error) throw error;
         }
         const existing = planned.filter(p => p.existingId);
         await inChunks(existing, async p => {
-          const { data, error } = await supabase
-            .from(table)
+          const { data, error } = await fromDynamicTable(table)
             .update({
               ...p.update,
               features: unionFeatureMap(currentMaps.get(p.existingId!) ?? null, resolveMap(p.featureMap, featureIds)),

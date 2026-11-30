@@ -314,7 +314,10 @@ function parseBody(kind: string, v: Rec, path: string, errors: string[]): Passiv
       const dc = parseAmounts(v.dc, `${path}.dc`, errors);
       if (!dc) return null;
       if (!Array.isArray(v.on_fail)) return bad("on_fail: expected a list");
-      return { kind, trigger: v.trigger, ability: v.ability, dc, on_fail: parsePassive(v.on_fail, errors, `${path}.on_fail`) ?? [] };
+      const on_fail = parsePassive(v.on_fail, errors, `${path}.on_fail`) ?? [];
+      // A save whose every consequence was unreadable would prompt and do nothing: it is dropped like any other bad body.
+      if (on_fail.length === 0 && v.on_fail.length > 0) return bad("on_fail: expected at least one readable effect");
+      return { kind, trigger: v.trigger, ability: v.ability, dc, on_fail };
     }
     case "unlocks":
       return isMember(UNLOCK_SYSTEMS, v.system) ? { kind, system: v.system } : bad(`system: unknown system '${String(v.system)}'`);

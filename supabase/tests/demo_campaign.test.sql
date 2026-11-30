@@ -289,7 +289,7 @@ insert into public.character_spells (party_member_id, spell_id, source_type, sou
 
 -- The template's Open Book (#1085): open, released, with two per-entry choices and one about a row the template
 -- does not hold. The copy must carry the settings and the choices, never the release or the address.
-update public.npcs set player_visible_to = array['91200000-0000-4000-8000-000000000080']::uuid[], player_visible_fields = array['name']
+update public.npcs set audience = 'party', audience_members = '{}'::uuid[], player_visible_fields = array['name']
  where id = '91200000-0000-4000-8000-000000000030';
 insert into public.open_book_releases (id, campaign_id, created_by, number, snapshot) values
   ('91200000-0000-4000-8000-0000000000b1', '91200000-0000-4000-8000-000000000010',

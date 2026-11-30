@@ -215,3 +215,16 @@ describe("the notes generators (#1270 story 7)", () => {
     expect(await checkProposal({ generator: "picture_description", concept: "a keep" }, five)).toMatchObject({ ok: false });
   });
 });
+
+describe("a told story's length", () => {
+  // Bug caught: a long interview's story cut at an ordinary concept's length, or every other concept let past its cap.
+  it("keeps a whole story and still caps other concepts", async () => {
+    const ctx = { fiveE: true, loadTarget: async () => null };
+    const length = async (generator: string) => {
+      const out = await checkProposal({ generator, concept: "x".repeat(20_000) }, ctx);
+      return out.ok ? out.proposal.concept.length : null;
+    };
+    expect(await length("import_story")).toBe(16_000);
+    expect(await length("npc")).toBe(2000);
+  });
+});

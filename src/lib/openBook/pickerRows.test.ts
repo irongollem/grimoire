@@ -15,38 +15,37 @@ import {
   type PickerSources,
 } from "./pickerRows";
 
-const PARTY = ["a", "b"];
 const empty: PickerSources = { locations: [], npcs: [], factions: [], pantheons: [], deities: [], notes: [], canon: [] };
 
 const sources: PickerSources = {
   locations: [
-    { id: "l-coast", parent_id: null, name: "Sunken Coast", player_visible_to: ["a", "b"], is_npcs_shared: false },
-    { id: "l-vault", parent_id: "l-coast", name: "Drowned Vault", player_visible_to: [], is_npcs_shared: false },
-    { id: "l-bell", parent_id: "l-coast", name: "Bell Tower", player_visible_to: ["a"], is_npcs_shared: false },
-    { id: "l-far", parent_id: null, name: "Far Reach", player_visible_to: ["a", "b"], is_npcs_shared: false },
+    { id: "l-coast", parent_id: null, name: "Sunken Coast", audience: "party", audience_members: [], is_npcs_shared: false },
+    { id: "l-vault", parent_id: "l-coast", name: "Drowned Vault", audience: "nobody", audience_members: [], is_npcs_shared: false },
+    { id: "l-bell", parent_id: "l-coast", name: "Bell Tower", audience: "members", audience_members: ["a"], is_npcs_shared: false },
+    { id: "l-far", parent_id: null, name: "Far Reach", audience: "party", audience_members: [], is_npcs_shared: false },
   ],
   npcs: [
-    { id: "n-orla", name: "Orla", location_id: "l-bell", player_visible_to: ["a", "b"], player_visible_fields: ["name"] },
-    { id: "n-nobody", name: "Nobody", location_id: null, player_visible_to: null, player_visible_fields: [] },
+    { id: "n-orla", name: "Orla", location_id: "l-bell", audience: "party", audience_members: [], player_visible_fields: ["name"] },
+    { id: "n-nobody", name: "Nobody", location_id: null, audience: "nobody", audience_members: [], player_visible_fields: [] },
   ],
-  factions: [{ id: "f1", name: "Tide Guild", player_visible_to: ["a", "b"] }],
-  pantheons: [{ id: "p1", name: "Drowned Choir", player_visible_to: ["a", "b"] }],
-  deities: [{ id: "d1", name: "Orla of the Light", pantheon: { name: "Drowned Choir" }, player_visible_to: ["a"] }],
+  factions: [{ id: "f1", name: "Tide Guild", audience: "party", audience_members: [] }],
+  pantheons: [{ id: "p1", name: "Drowned Choir", audience: "party", audience_members: [] }],
+  deities: [{ id: "d1", name: "Orla of the Light", pantheon: { name: "Drowned Choir" }, audience: "members", audience_members: ["a"] }],
   notes: [
-    { id: "no1", title: "Session 1", session_id: "s1", player_visible_to: ["a", "b"] },
-    { id: "no2", title: "The Flood", session_id: null, player_visible_to: ["a", "b"] },
+    { id: "no1", title: "Session 1", session_id: "s1", audience: "party", audience_members: [] },
+    { id: "no2", title: "The Flood", session_id: null, audience: "party", audience_members: [] },
   ],
   canon: [
-    { id: "c-fall", title: "The Fall of the Guild", part: "lore", knowledge: null, player_visible_to: ["a", "b"] },
-    { id: "c-roads", title: "Why the Roads are Spun", part: "lore", knowledge: null, player_visible_to: ["a"] },
-    { id: "c-all", title: "Magic leaves a taste", part: "truth", knowledge: "all", player_visible_to: [] },
-    { id: "c-some", title: "The river gives back", part: "truth", knowledge: "some", player_visible_to: [] },
-    { id: "c-secret", title: "The Stain", part: "secret", knowledge: null, player_visible_to: ["a", "b"] },
+    { id: "c-fall", title: "The Fall of the Guild", part: "lore", knowledge: null, audience: "party", audience_members: [] },
+    { id: "c-roads", title: "Why the Roads are Spun", part: "lore", knowledge: null, audience: "members", audience_members: ["a", "b"] },
+    { id: "c-all", title: "Magic leaves a taste", part: "truth", knowledge: "all", audience: "nobody", audience_members: [] },
+    { id: "c-some", title: "The river gives back", part: "truth", knowledge: "some", audience: "nobody", audience_members: [] },
+    { id: "c-secret", title: "The Stain", part: "secret", knowledge: null, audience: "party", audience_members: [] },
   ],
 };
 
 const rows = (includeShared: boolean, entries: Parameters<typeof buildPickerRows>[1] = []) =>
-  buildPickerRows(sources, entries, { includeShared }, PARTY);
+  buildPickerRows(sources, entries, { includeShared });
 const byId = (list: PickerRow[], id: string) => list.find((r) => r.id === id)!;
 
 describe("buildPickerRows", () => {
@@ -65,14 +64,13 @@ describe("buildPickerRows", () => {
       {
         ...empty,
         locations: [
-          { id: "x", parent_id: "gone", name: "X", player_visible_to: [], is_npcs_shared: false },
-          { id: "c1", parent_id: "c2", name: "C1", player_visible_to: [], is_npcs_shared: false },
-          { id: "c2", parent_id: "c1", name: "C2", player_visible_to: [], is_npcs_shared: false },
+          { id: "x", parent_id: "gone", name: "X", audience: "nobody", audience_members: [], is_npcs_shared: false },
+          { id: "c1", parent_id: "c2", name: "C1", audience: "nobody", audience_members: [], is_npcs_shared: false },
+          { id: "c2", parent_id: "c1", name: "C2", audience: "nobody", audience_members: [], is_npcs_shared: false },
         ],
       },
       [],
       { includeShared: true },
-      PARTY,
     );
     expect(list.map((r) => r.id).sort()).toEqual(["c1", "c2", "x"]);
   });
@@ -82,13 +80,12 @@ describe("buildPickerRows", () => {
       {
         ...empty,
         locations: [
-          { id: "b", parent_id: null, name: "Bravo", player_visible_to: [], is_npcs_shared: false },
-          { id: "a", parent_id: "gone", name: "Alpha", player_visible_to: [], is_npcs_shared: false },
+          { id: "b", parent_id: null, name: "Bravo", audience: "nobody", audience_members: [], is_npcs_shared: false },
+          { id: "a", parent_id: "gone", name: "Alpha", audience: "nobody", audience_members: [], is_npcs_shared: false },
         ],
       },
       [],
       { includeShared: true },
-      PARTY,
     );
     expect(list.map((r) => [r.id, r.depth])).toEqual([["a", 0], ["b", 0]]);
   });
@@ -97,6 +94,9 @@ describe("buildPickerRows", () => {
     const list = rows(true);
     expect(byId(list, "no1").chapter).toBe("chronicle");
     expect(byId(list, "no1").detail).toBeNull();
+    // A note stored as the party is the whole party's, and one that names members is not (it fails if the note arm reads a list).
+    expect(byId(list, "no1").audience).toBe("party");
+    expect(byId(list, "no1").eligible).toBe(true);
     // A note with no session is the DM's own: Lore and Legend is the canon.
     expect(list.some((r) => r.id === "no2")).toBe(false);
   });
@@ -110,7 +110,8 @@ describe("buildPickerRows", () => {
     ]);
   });
 
-  it("holds a truth known to all eligible whatever the party, and lore only once the whole party can read it", () => {
+  // Bug caught: lore told to both characters by name read as the party and went in the book (the snapshot takes only the party itself).
+  it("holds a truth known to all eligible whatever the party, and lore only once it is stored as the party", () => {
     const list = rows(true);
     expect(byId(list, "c-all").eligible).toBe(true);
     expect(byId(list, "c-fall").eligible).toBe(true);
@@ -129,7 +130,23 @@ describe("buildPickerRows", () => {
     const list = rows(true);
     expect(byId(list, "l-coast")).toMatchObject({ audience: "party", eligible: true });
     expect(byId(list, "l-bell")).toMatchObject({ audience: "some", eligible: false });
-    expect(byId(list, "n-nobody")).toMatchObject({ audience: "me", eligible: false, visibleTo: [] });
+    expect(byId(list, "n-nobody")).toMatchObject({ audience: "me", eligible: false, sharedCount: 0 });
+  });
+
+  it("reads 'the party' from the stored value, never from a list that names every character", () => {
+    const list = buildPickerRows(
+      {
+        ...empty,
+        factions: [
+          { id: "f-party", name: "Whole", audience: "party", audience_members: [] },
+          { id: "f-all-named", name: "Named", audience: "members", audience_members: ["a", "b"] },
+        ],
+      },
+      [],
+      { includeShared: true },
+    );
+    expect(byId(list, "f-party")).toMatchObject({ audience: "party", eligible: true });
+    expect(byId(list, "f-all-named")).toMatchObject({ audience: "some", eligible: false, sharedCount: 2 });
   });
 
   it("holds NPCs to the database rule: a shared name, and the party directly or through a sharing place", () => {
@@ -137,20 +154,19 @@ describe("buildPickerRows", () => {
       {
         ...empty,
         locations: [
-          { id: "inn", parent_id: null, name: "Inn", player_visible_to: ["a", "b"], is_npcs_shared: true },
-          { id: "cellar", parent_id: null, name: "Cellar", player_visible_to: ["a", "b"], is_npcs_shared: false },
+          { id: "inn", parent_id: null, name: "Inn", audience: "party", audience_members: [], is_npcs_shared: true },
+          { id: "cellar", parent_id: null, name: "Cellar", audience: "party", audience_members: [], is_npcs_shared: false },
         ],
         npcs: [
-          { id: "n-direct", name: "Direct", location_id: null, player_visible_to: ["a", "b"], player_visible_fields: ["name"] },
-          { id: "n-nameless", name: "Nameless", location_id: null, player_visible_to: ["a", "b"], player_visible_fields: ["portrait"] },
-          { id: "n-resident", name: "Resident", location_id: "inn", player_visible_to: [], player_visible_fields: ["name"] },
-          { id: "n-cellar", name: "Cellared", location_id: "cellar", player_visible_to: [], player_visible_fields: ["name"] },
-          { id: "n-resident-nameless", name: "Shy", location_id: "inn", player_visible_to: [], player_visible_fields: [] },
+          { id: "n-direct", name: "Direct", location_id: null, audience: "party", audience_members: [], player_visible_fields: ["name"] },
+          { id: "n-nameless", name: "Nameless", location_id: null, audience: "party", audience_members: [], player_visible_fields: ["portrait"] },
+          { id: "n-resident", name: "Resident", location_id: "inn", audience: "nobody", audience_members: [], player_visible_fields: ["name"] },
+          { id: "n-cellar", name: "Cellared", location_id: "cellar", audience: "nobody", audience_members: [], player_visible_fields: ["name"] },
+          { id: "n-resident-nameless", name: "Shy", location_id: "inn", audience: "nobody", audience_members: [], player_visible_fields: [] },
         ],
       },
       [],
       { includeShared: true },
-      PARTY,
     );
     expect(byId(list, "n-direct")).toMatchObject({ eligible: true, inBook: true, nameHidden: false });
     expect(byId(list, "n-nameless")).toMatchObject({ eligible: false, inBook: false, nameHidden: true, audience: "party" });
@@ -179,18 +195,11 @@ describe("buildPickerRows", () => {
 
   it("keys by type so one uuid under two types stays two rows", () => {
     const list = buildPickerRows(
-      { ...empty, factions: [{ id: "same", name: "F", player_visible_to: [] }], pantheons: [{ id: "same", name: "P", player_visible_to: [] }] },
+      { ...empty, factions: [{ id: "same", name: "F", audience: "nobody", audience_members: [] }], pantheons: [{ id: "same", name: "P", audience: "nobody", audience_members: [] }] },
       [],
       { includeShared: true },
-      PARTY,
     );
     expect(new Set(list.map((r) => r.key)).size).toBe(2);
-  });
-
-  it("makes nothing eligible for a campaign with no party", () => {
-    const list = buildPickerRows(sources, [], { includeShared: true }, []);
-    // A truth known to all needs no party to be read by; everything else does.
-    expect(list.filter((r) => r.eligible).map((r) => r.id)).toEqual(["c-all"]);
   });
 });
 

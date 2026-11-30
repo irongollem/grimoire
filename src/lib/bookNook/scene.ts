@@ -17,17 +17,17 @@ import { pathSampler } from "./pathMotion.ts";
  * a motion's period is rounded to a whole number of cycles per loop.
  */
 
-export interface Point {
+export type Point = {
   x: number;
   y: number;
-}
+};
 
-export interface Rect {
+export type Rect = {
   x: number;
   y: number;
   w: number;
   h: number;
-}
+};
 
 /** How far the world shifts when the viewer looks to the edge (tilt of 1), as a fraction of the window. */
 export const TILT_REACH = { x: 0.035, y: 0.02 };
@@ -36,13 +36,13 @@ export const TILT_REACH = { x: 0.035, y: 0.02 };
  * What a screen looks through: a window onto the room, cover-fitted to the whole canvas. `tilt` (each -1..1)
  * is the viewer looking round the room; `breathe` (0..1) scales the camera's own drift and push.
  */
-export interface View {
+export type View = {
   window: Rect;
   tilt?: Point;
   breathe?: number;
-}
+};
 
-export interface Scene {
+export type Scene = {
   id: string;
   /** What the series calls it, and the intro card's title. */
   title: string;
@@ -102,11 +102,11 @@ export interface Scene {
   grade: Grade;
   /** Seed for every pseudo-random choice (flicker, steam, motes), so a take renders the same twice. */
   seed: number;
-}
+};
 
 export type Item = Layer | Effect;
 
-export interface Layer {
+export type Layer = {
   kind: "layer";
   id: string;
   /** What the studio calls it, when the maker renamed it; the promo scenes leave it out. */
@@ -143,7 +143,7 @@ export interface Layer {
   cast?: { light: string; depth: number; opacity: number; blur?: number };
   /** A soft dark ellipse under the anchor, so a part stands on the surface rather than floating over it. */
   shadow?: { rx: number; ry: number; opacity: number; dx?: number; dy?: number };
-}
+};
 
 /** Periods are seconds, rounded to a whole number of cycles per loop. */
 export type Motion =
@@ -235,12 +235,12 @@ export type Effect =
     };
 
 /** One colour grade over the whole frame, so the parts and the plate read as one painting. */
-export interface Grade {
+export type Grade = {
   /** A colour laid over everything in soft-light, and how strongly. */
   tint: { color: [number, number, number]; amount: number };
   /** Darkening toward the corners, 0..1. */
   vignette: number;
-}
+};
 
 /** The painted layers of a scene, back to front. */
 export function layersOf(scene: Scene): Layer[] {
@@ -248,7 +248,7 @@ export function layersOf(scene: Scene): Layer[] {
 }
 
 /** Where a layer is drawn at a moment, before the camera. */
-export interface Pose {
+export type Pose = {
   dx: number;
   dy: number;
   /** Radians about the anchor. */
@@ -259,16 +259,16 @@ export interface Pose {
   alpha: number;
   /** A cloth's motion, or none: see `billowOffset`. */
   billow: { amount: number; phase: number; waves: number } | null;
-}
+};
 
-export interface Camera {
+export type Camera = {
   dx: number;
   dy: number;
   /** Scale about the frame's centre for a layer at depth 1. */
   scale: number;
   /** The depth that does not move (the scene camera's `focus`); 0 when absent. */
   focus?: number;
-}
+};
 
 const TAU = Math.PI * 2;
 
@@ -465,12 +465,12 @@ export function lightAt(scene: Scene, light: Extract<Effect, { kind: "light" }>,
   return light.intensity * (1 + 0.18 * flickerOf(scene, light.follows, index)(t));
 }
 
-export interface Wisp {
+export type Wisp = {
   x: number;
   y: number;
   radius: number;
   alpha: number;
-}
+};
 
 /**
  * The wisps of a steam effect alive at `t`. Wisp i is born at a seeded moment in the loop and lives `life`
@@ -504,12 +504,12 @@ export function steamAt(scene: Scene, steam: Extract<Effect, { kind: "steam" }>,
   return wisps;
 }
 
-export interface Mote {
+export type Mote = {
   x: number;
   y: number;
   radius: number;
   alpha: number;
-}
+};
 
 /** Dust in the light: each mote drifts on its own slow closed path inside the area and twinkles as it turns. */
 export function motesAt(scene: Scene, motes: Extract<Effect, { kind: "motes" }>, t: number, index = 0): Mote[] {

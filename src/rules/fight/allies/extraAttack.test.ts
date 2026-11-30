@@ -3,6 +3,7 @@ import type { Item } from "@/types/item.types";
 import type { PartyInventoryItem } from "@/types/inventory.types";
 import type { CharacterClass } from "@/types/multiclass.types";
 import type { RulesetKey } from "@/types/ruleset.types";
+import type { Json } from "@/types/database.generated";
 import { NO_CASTING, type PlayerSheets } from "../playerSheet";
 import { sheetsOf } from "@/test/playerSheets";
 import { attacksPerAttackAction } from "./features";
@@ -87,7 +88,7 @@ const SHORTBOW = { id: "bow", name: "Shortbow", item_type: "weapon", armor: null
 const held = (id: string, itemId: string, name: string, slot: string) => ({ id, item_id: itemId, library_item_id: null, name, quantity: 1, carried_by: "pm-1", slot }) as unknown as PartyInventoryItem;
 const arrows = { id: "ar", item_id: null, library_item_id: null, name: "Arrows", quantity: 20, carried_by: "pm-1", slot: null, location: "belt", is_container: false, container_id: null, current_charges: null, quality: "standard" } as unknown as PartyInventoryItem;
 
-function warlockSheets(choices: Record<string, unknown>, levels = 5): PlayerSheets {
+function warlockSheets(choices: Record<string, Json | undefined>, levels = 5): PlayerSheets {
   return sheetsOf({
     members: [{
       id: "pm-1", ruleset: "2014", class_choices: choices,

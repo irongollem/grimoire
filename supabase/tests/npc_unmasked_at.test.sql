@@ -25,11 +25,11 @@ on conflict (campaign_id, user_id) do update set role = excluded.role, party_mem
 
 -- Mara is Seraphine in disguise, name shared. Hood is disguised too, but the
 -- name field is not shared with the party.
-insert into public.npcs (id, user_id, campaign_id, name, disguise_name, is_revealed, player_visible_to, player_visible_fields) values
+insert into public.npcs (id, user_id, campaign_id, name, disguise_name, is_revealed, audience, audience_members, player_visible_fields) values
   ('95500000-0000-4000-8000-000000000020', '95500000-0000-4000-8000-000000000001', '95500000-0000-4000-8000-000000000010',
-   'Seraphine Vael', 'Mara Hollowell', false, array['95500000-0000-4000-8000-000000000030']::uuid[], array['name', 'portrait']),
+   'Seraphine Vael', 'Mara Hollowell', false, 'members', array['95500000-0000-4000-8000-000000000030']::uuid[], array['name', 'portrait']),
   ('95500000-0000-4000-8000-000000000021', '95500000-0000-4000-8000-000000000001', '95500000-0000-4000-8000-000000000010',
-   'The Duke', 'A hooded man', false, array['95500000-0000-4000-8000-000000000030']::uuid[], array['portrait']);
+   'The Duke', 'A hooded man', false, 'members', array['95500000-0000-4000-8000-000000000030']::uuid[], array['portrait']);
 
 create function pg_temp.seen(p_id uuid) returns public.npcs language sql as $$
   select p from public.get_player_visible_npcs('95500000-0000-4000-8000-000000000010') p where p.id = p_id

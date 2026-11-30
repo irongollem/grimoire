@@ -5,6 +5,7 @@
  * function decides what a visitor may read; nothing on the client widens it. Rich-text fields arrive as the
  * stored string (Tiptap JSON, or plain text on old rows) with secret blocks already removed server-side.
  */
+import type { Tables } from "./database.generated.ts";
 
 export const OPEN_BOOK_CHAPTERS = ["atlas", "folk", "factions", "pantheon", "lore", "chronicle"] as const;
 export type OpenBookChapter = (typeof OPEN_BOOK_CHAPTERS)[number];
@@ -20,33 +21,14 @@ export const OPEN_BOOK_ENTITY_TYPES = ["location", "npc", "faction", "pantheon",
 export type OpenBookEntityType = (typeof OPEN_BOOK_ENTITY_TYPES)[number];
 
 /** A row of `open_books`: the owner's settings for the campaign's book. */
-export interface OpenBook {
-  campaign_id: string;
-  slug: string;
-  title: string;
-  subtitle: string | null;
+export type OpenBook = Omit<Tables<"open_books">, "cover_art" | "leather" | "chapters"> & {
   cover_art: OpenBookCoverArt;
-  cover_image_url: string | null;
   leather: OpenBookLeather;
   chapters: OpenBookChapter[];
-  include_shared: boolean;
-  allow_pdf: boolean;
-  indexable: boolean;
-  is_open: boolean;
-  live_release_id: string | null;
-  created_at: string;
-  updated_at: string;
-}
+};
 
 /** A row of `open_book_entries`: one entry the DM put in or took out by hand. */
-export interface OpenBookEntry {
-  campaign_id: string;
-  entity_type: OpenBookEntityType;
-  entity_id: string;
-  included: boolean;
-  created_at: string;
-  updated_at: string;
-}
+export type OpenBookEntry = Omit<Tables<"open_book_entries">, "entity_type"> & { entity_type: OpenBookEntityType };
 
 export interface OpenBookStats {
   places: number;
@@ -61,17 +43,7 @@ export interface OpenBookStats {
 }
 
 /** A row of `open_book_releases`. `snapshot` is omitted from list reads; fetch it only when needed. */
-export interface OpenBookRelease {
-  id: string;
-  campaign_id: string;
-  created_by: string | null;
-  number: number;
-  note: string | null;
-  stats: OpenBookStats;
-  pdf_url: string | null;
-  created_at: string;
-  updated_at: string;
-}
+export type OpenBookRelease = Omit<Tables<"open_book_releases">, "snapshot" | "stats"> & { stats: OpenBookStats };
 
 export interface OpenBookFocalPoint {
   x: number;

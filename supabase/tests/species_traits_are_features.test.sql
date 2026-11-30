@@ -1,5 +1,5 @@
 -- #911 wave 3a: a species' traits are feature rows carrying their rules; `traits`, `carries_as_larger` and
--- `natural_armor_ac` are gone (migration 20261130024837).
+-- `natural_armor_ac` are gone (migration 20261130153456).
 --
 -- The migration's data step (a row per trait, Powerful Build's flag and the natural armour column as effects, a
 -- homebrew species' rows owned like the species) ran once, against whatever the database held; it was exercised on

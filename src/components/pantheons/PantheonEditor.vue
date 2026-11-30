@@ -50,11 +50,12 @@
       <!-- Visibility -->
       <div class="space-y-1.5">
         <label class="text-eyebrow font-semibold text-muted-foreground">Visible to Players</label>
-        <AudienceRevealControl
+        <AudienceValueRevealControl
           :name="form.name"
-          :visible-to="form.player_visible_to"
+          :audience="form.audience"
+          :audience-members="form.audience_members"
           :book-entry="pantheon ? { type: 'pantheon', id: pantheon.id } : undefined"
-          @change="form.player_visible_to = $event"
+          @change="(next) => Object.assign(form, next)"
         />
       </div>
 
@@ -109,9 +110,10 @@ import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import TagInput from "@/components/common/controls/TagInput.vue";
 import RichTextEditor from "@/components/common/richtext/RichTextEditor.vue";
-import AudienceRevealControl from "@/components/common/reveal/AudienceRevealControl.vue";
+import AudienceValueRevealControl from "@/components/common/reveal/AudienceValueRevealControl.vue";
 import FocalImage from "@/components/common/media/FocalImage.vue";
 import PaywallModal from "@/components/common/overlays/PaywallModal.vue";
+import type { Audience } from "@/types/audience.types";
 
 const { pantheon, isNew } = defineProps<{ pantheon: Pantheon | null; isNew: boolean }>();
 
@@ -132,7 +134,8 @@ const form = ref({
   name: "",
   description: null as string | null,
   emblem_url: "" as string,
-  player_visible_to: [] as string[],
+  audience: "nobody" as Audience,
+  audience_members: [] as string[],
 });
 
 watch(
@@ -142,7 +145,8 @@ watch(
     form.value.name = p.name;
     form.value.description = p.description;
     form.value.emblem_url = p.emblem_url ?? "";
-    form.value.player_visible_to = p.player_visible_to ?? [];
+    form.value.audience = p.audience;
+    form.value.audience_members = [...p.audience_members];
     tags.value = [...p.tags];
   },
   { immediate: true },
@@ -156,7 +160,8 @@ async function handleSave() {
       name: form.value.name.trim(),
       description: form.value.description,
       emblem_url: form.value.emblem_url || null,
-      player_visible_to: form.value.player_visible_to,
+      audience: form.value.audience,
+      audience_members: form.value.audience_members,
       tags: tags.value,
     };
     if (isNew) {

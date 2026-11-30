@@ -59,8 +59,11 @@ export type D20Roll =
 export const WHEN_ARMORS = ["none", "light", "medium", "heavy", "not_heavy", "any"] as const;
 export type WhenArmor = (typeof WHEN_ARMORS)[number];
 
-/** The conditions under which an effect holds. Every part given must hold. */
-export interface When {
+/**
+ * The conditions under which an effect holds. Every part given must hold. A type alias rather than an interface: it is
+ * stored inside `class_features.mechanics` (jsonb), and only an alias is assignable to the generated `Json` type.
+ */
+export type When = {
   armor?: WhenArmor;
   /** Whether a shield is carried. */
   shield?: boolean;
@@ -73,7 +76,7 @@ export interface When {
   attuned?: boolean;
   /** The edition the effect belongs to, for a rule that differs between 2014 and 2024. */
   ruleset?: "2014" | "2024";
-}
+};
 
 export const MOVEMENTS = ["walk", "fly", "swim", "climb", "burrow"] as const;
 export type Movement = (typeof MOVEMENTS)[number];

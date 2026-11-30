@@ -82,7 +82,7 @@
                 </div>
               </div>
               <p class="text-caption text-muted-foreground italic">{{ speciesSubtitle(s) }}</p>
-              <TagChips :tags="s.tags" :max="3" class="mt-auto pt-1" />
+              <TagChips :tags="s.tags ?? []" :max="3" class="mt-auto pt-1" />
             </template>
           </OptionGridCard>
         </BulkSelectableCard>
@@ -185,7 +185,8 @@ const LEDGER = [
 /** A row's tags, the book it comes from first. */
 function rowTags(s: Species): string[] {
   const label = labelFor(s.source);
-  return label ? [label, ...s.tags] : s.tags;
+  const tags = s.tags ?? [];
+  return label ? [label, ...tags] : tags;
 }
 const { activeCampaign, activeCampaignId } = storeToRefs(useCampaignStore());
 // Picking (select mode) obeys the campaign's blocklist; browsing the codex does
@@ -216,7 +217,7 @@ const filtered = computed(() => {
       (s) =>
         s.name.toLowerCase().includes(q) ||
         s.source?.toLowerCase().includes(q) ||
-        s.tags.some((t) => t.toLowerCase().includes(q)),
+        s.tags?.some((t) => t.toLowerCase().includes(q)),
     );
   }
 

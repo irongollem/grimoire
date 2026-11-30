@@ -41,9 +41,10 @@ async function fetchLibraryPacks(): Promise<LibraryTilePack[]> {
   // the client would mean the admin panel and the Cartographer needed two
   // different queries to ask the same question, and one of them would drift.
   const { data, error } = await supabase.from("library_tile_packs")
-    .select("*").order("sort_order").order("name");
+    .select("*").order("sort_order").order("name")
+    .overrideTypes<LibraryTilePack[], { merge: false }>();
   if (error) throw error;
-  return (data ?? []) as LibraryTilePack[];
+  return data ?? [];
 }
 
 /**

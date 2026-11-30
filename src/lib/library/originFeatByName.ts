@@ -6,7 +6,7 @@ import { slugifyKey } from "@/lib/library/open5eApi";
 /**
  * A background's origin feat as a book or a model words it: a name and a variant. Only the boundaries that bring
  * content in (the Open5e importer, the background AI) hold this; what is stored is `BackgroundOriginFeat`, the id of the
- * feat row, resolved here once (#911 wave 3b). The migration `20261130034340` applied the same rule to stored rows.
+ * feat row, resolved here once (#911 wave 3b). The migration `20261130153457` applied the same rule to stored rows.
  */
 export interface OriginFeatName {
   name: string;

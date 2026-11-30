@@ -1,3 +1,5 @@
+import type { Json } from "../../types/database.generated.ts";
+
 /**
  * Protecting what an admin (or a later enhancement pass) wrote over an imported row. A re-import refreshes an owned field
  * only while the row still holds what the import last wrote there, which the row remembers in `provenance.imported`.
@@ -30,9 +32,10 @@ export function asRecord(value: unknown): Record<string, unknown> {
 }
 
 /** The owned fields of an incoming row: what the import records as "last written". */
-export function baselineOf(fields: readonly string[], row: Readonly<Record<string, unknown>>): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const field of fields) out[field] = row[field] ?? null;
+export function baselineOf(fields: readonly string[], row: Readonly<Record<string, unknown>>): Record<string, Json> {
+  const out: Record<string, Json> = {};
+  // The owned fields are text and jsonb columns of the row, so what they hold is `Json` already.
+  for (const field of fields) out[field] = (row[field] ?? null) as Json;
   return out;
 }
 

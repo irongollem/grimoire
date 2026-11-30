@@ -29,7 +29,7 @@ describe("useNewBackstoryNpc", () => {
   it("makes the person named, hidden from every player and tied to the character only, and hands them back without navigating", async () => {
     const made = await useNewBackstoryNpc().start("Tansy", "pc-1", maren);
     expect(made).toEqual({ id: "npc-1", name: "Maren" });
-    expect(mocks.createNpc).toHaveBeenCalledWith(expect.objectContaining({ campaign_id: "campaign-1", player_visible_to: [], player_visible_fields: [], name: "Maren" }));
+    expect(mocks.createNpc).toHaveBeenCalledWith(expect.objectContaining({ campaign_id: "campaign-1", audience: "nobody", audience_members: [], player_visible_fields: [], name: "Maren" }));
     expect(mocks.connect).toHaveBeenCalledTimes(1);
     expect(mocks.connect).toHaveBeenCalledWith({
       input: { subject: { kind: "npc", id: "npc-1" }, other: { kind: "party_member", id: "pc-1", name: "Tansy" }, choice: personTie },

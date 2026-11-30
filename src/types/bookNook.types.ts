@@ -1,34 +1,23 @@
 import type { Scene } from "@/lib/bookNook/scene";
+import type { Tables, TablesInsert } from "./database.generated.ts";
 
 /** What the Table screen shows while no fight runs (`campaigns.table_shows`). */
 export type TableShows = "map" | "picture";
 
-/** A Book Nook: a layered painting moved a little by code (#1142). */
-export interface BookNook {
-  id: string;
-  user_id: string;
-  campaign_id: string;
-  title: string;
-  scene: Scene;
-  /** The first frame, every cut-out in place; written to the place's picture. */
-  still_url: string | null;
-  /** Bumped by every save; a stale tab's save matches no row. */
-  rev: number;
-  created_at: string;
-  updated_at: string;
-}
+/**
+ * A Book Nook: a layered painting moved a little by code (#1142). `still_url`
+ * is the first frame, every cut-out in place, written to the place's picture;
+ * `rev` is bumped by every save, so a stale tab's save matches no row.
+ */
+export type BookNook = Omit<Tables<"book_nooks">, "scene"> & { scene: Scene };
 
-export interface BookNookInsert {
-  title: string;
-  scene: Scene;
-  still_url?: string | null;
-}
+/** The campaign is stated by the caller where the row is inserted. */
+export type BookNookInsert = Omit<
+  TablesInsert<"book_nooks">,
+  "id" | "user_id" | "campaign_id" | "rev" | "created_at" | "updated_at" | "scene"
+> & { scene: Scene };
 
-export interface BookNookUpdate {
-  title?: string;
-  scene?: Scene;
-  still_url?: string | null;
-}
+export type BookNookUpdate = Partial<Pick<BookNookInsert, "title" | "scene" | "still_url">>;
 
 export type NookPartGroup = "fire" | "cloth" | "creatures" | "air" | "frames";
 
@@ -45,16 +34,9 @@ export interface FramePreset {
   fit?: FrameFit;
 }
 
-interface LibraryNookPartBase {
-  id: string;
+type LibraryNookPartBase = Omit<Tables<"library_nook_parts">, "group_key" | "kind" | "preset"> & {
   group_key: NookPartGroup;
-  name: string;
-  image_url: string | null;
-  sort_order: number;
-  source: string;
-  created_at: string;
-  updated_at: string;
-}
+};
 
 export type LibraryNookPart =
   | (LibraryNookPartBase & { kind: "cutout"; preset: CutoutPreset })

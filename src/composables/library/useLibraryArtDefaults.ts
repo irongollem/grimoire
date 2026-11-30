@@ -1,6 +1,7 @@
 import { toValue, type MaybeRefOrGetter } from "vue";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
+import { readJson } from "@/lib/readJson";
 
 const QUERY_KEY = "library-art-defaults";
 const STALE_TIME = 1000 * 60 * 30; // 30 minutes — art changes rarely
@@ -23,7 +24,7 @@ async function fetchLibraryArtDefaults(): Promise<ArtDefaultsMap> {
   for (const row of data) {
     map[`${row.content_type}:${row.content_name}`] = {
       image_url: row.image_url,
-      image_focal_point: row.image_focal_point ?? null,
+      image_focal_point: readJson<ArtDefaultEntry["image_focal_point"]>(row.image_focal_point) ?? null,
     };
   }
   return map;

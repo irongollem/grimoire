@@ -7,47 +7,49 @@
  * see it. `open_book_entries` only ever holds exceptions to the book's default, so putting an entry in clears its
  * row when the default already includes it, and writes `included: true` only when it does not (and the reverse).
  */
-import { isInBook, npcBookBlock, npcSharingPlaceIds, wholeParty } from "@/lib/openBook/eligibility";
+import { isInBook, isPartyAudience, npcBookBlock, npcSharingPlaceIds } from "@/lib/openBook/eligibility";
+import type { Audience } from "@/types/audience.types";
 import type { OpenBookChapter, OpenBookEntityType, OpenBookEntry } from "@/types/openBook.types";
 
-export interface PickerPlace {
+/** A row of the tables that store their audience (#1292): places, NPCs, factions, pantheons, deities, notes and canon entries. */
+export interface PickerAudienceFields {
+  audience: Audience;
+  audience_members: readonly string[];
+}
+
+export interface PickerPlace extends PickerAudienceFields {
   id: string;
   parent_id: string | null;
   name: string;
-  player_visible_to: readonly string[] | null;
   /** The place lets the party see its residents, which can put them in the book without being told directly. */
   is_npcs_shared: boolean;
 }
-export interface PickerNpc {
+export interface PickerNpc extends PickerAudienceFields {
   id: string;
   name: string;
   location_id: string | null;
-  player_visible_to: readonly string[] | null;
   player_visible_fields: readonly string[];
 }
-export interface PickerNamed {
+export interface PickerNamed extends PickerAudienceFields {
   id: string;
   name: string;
-  player_visible_to: readonly string[] | null;
 }
 export interface PickerDeity extends PickerNamed {
   pantheon?: { name: string } | null;
 }
-export interface PickerNote {
+export interface PickerNote extends PickerAudienceFields {
   id: string;
   title: string;
   /** A note linked to a session is that session's chronicle entry (#1226 story 6); the book prints only those. */
   session_id: string | null;
-  player_visible_to: readonly string[] | null;
 }
 
 /** A canon entry (#1226): lore, or a truth. Only lore and the truths known to all can be in the book. */
-export interface PickerCanon {
+export interface PickerCanon extends PickerAudienceFields {
   id: string;
   title: string;
   part: string;
   knowledge: string | null;
-  player_visible_to: readonly string[] | null;
 }
 
 export interface PickerSources {
@@ -76,7 +78,8 @@ export interface PickerRow {
   depth: number;
   /** The place this entry sits in or is: a place's own id, an NPC's home. Null for the rest. */
   placeId: string | null;
-  visibleTo: readonly string[];
+  /** How many named characters it is shown to; the label "N players" for a row that names some. */
+  sharedCount: number;
   audience: PickerAudience;
   /** It may go in the book: the whole party can see it (an NPC also needs a shared name; see `npcBookBlock`). */
   eligible: boolean;
@@ -91,9 +94,20 @@ export function rowKey(type: OpenBookEntityType, id: string): string {
   return `${type}:${id}`;
 }
 
-export function audienceOf(visibleTo: readonly string[], partyIds: readonly string[]): PickerAudience {
-  if (wholeParty(visibleTo, partyIds)) return "party";
-  return visibleTo.length > 0 ? "some" : "me";
+/** What a row says about who it is shown to, read off its stored audience. */
+interface PickerShare {
+  party: boolean;
+  count: number;
+}
+
+/** The stored audience of a row: "party" is the party itself, never a list that names everyone. */
+export function shareOfAudience(row: PickerAudienceFields): PickerShare {
+  return { party: isPartyAudience(row.audience), count: row.audience === "members" ? row.audience_members.length : 0 };
+}
+
+export function audienceOf(share: PickerShare): PickerAudience {
+  if (share.party) return "party";
+  return share.count > 0 ? "some" : "me";
 }
 
 export interface PickerBook {
@@ -137,9 +151,8 @@ export function buildPickerRows(
   sources: PickerSources,
   entries: readonly Pick<OpenBookEntry, "entity_type" | "entity_id" | "included">[],
   book: PickerBook,
-  partyIds: readonly string[],
 ): PickerRow[] {
-  const sharingPlaces = npcSharingPlaceIds(sources.locations, partyIds);
+  const sharingPlaces = npcSharingPlaceIds(sources.locations);
   const choices = new Map(entries.map((e) => [rowKey(e.entity_type, e.entity_id), e.included]));
 
   const make = (
@@ -147,12 +160,11 @@ export function buildPickerRows(
     id: string,
     chapter: OpenBookChapter,
     name: string,
-    visible: readonly string[] | null,
+    share: PickerShare,
     extra: { detail?: string | null; depth?: number; placeId?: string | null; npc?: PickerNpc; alwaysEligible?: boolean } = {},
   ): PickerRow => {
-    const visibleTo = visible ?? [];
-    const block = extra.npc ? npcBookBlock(extra.npc, partyIds, sharingPlaces) : null;
-    const eligible = extra.alwaysEligible === true || (extra.npc ? block === null : wholeParty(visibleTo, partyIds));
+    const block = extra.npc ? npcBookBlock(extra.npc, sharingPlaces) : null;
+    const eligible = extra.alwaysEligible === true || (extra.npc ? block === null : share.party);
     const key = rowKey(type, id);
     const choice = choices.get(key);
     return {
@@ -164,9 +176,9 @@ export function buildPickerRows(
       detail: extra.detail ?? null,
       depth: extra.depth ?? 0,
       placeId: extra.placeId ?? null,
-      visibleTo,
+      sharedCount: share.count,
       // An NPC seen through the place they live in reads as the whole party's, as at the table.
-      audience: (extra.npc || extra.alwaysEligible) && eligible ? "party" : audienceOf(visibleTo, partyIds),
+      audience: (extra.npc || extra.alwaysEligible) && eligible ? "party" : audienceOf(share),
       eligible,
       nameHidden: block === "name",
       choice,
@@ -179,15 +191,15 @@ export function buildPickerRows(
 
   return [
     ...placeOrder(sources.locations).map(({ place, depth }) =>
-      make("location", place.id, "atlas", place.name, place.player_visible_to, { depth, placeId: place.id }),
+      make("location", place.id, "atlas", place.name, shareOfAudience(place), { depth, placeId: place.id }),
     ),
     ...byName(sources.npcs).map((n) =>
-      make("npc", n.id, "folk", n.name, n.player_visible_to, { placeId: n.location_id, npc: n }),
+      make("npc", n.id, "folk", n.name, shareOfAudience(n), { placeId: n.location_id, npc: n }),
     ),
-    ...byName(sources.factions).map((f) => make("faction", f.id, "factions", f.name, f.player_visible_to)),
-    ...byName(sources.pantheons).map((p) => make("pantheon", p.id, "pantheon", p.name, p.player_visible_to)),
+    ...byName(sources.factions).map((f) => make("faction", f.id, "factions", f.name, shareOfAudience(f))),
+    ...byName(sources.pantheons).map((p) => make("pantheon", p.id, "pantheon", p.name, shareOfAudience(p))),
     ...byName(sources.deities).map((d) =>
-      make("deity", d.id, "pantheon", d.name, d.player_visible_to, { detail: d.pantheon?.name ?? null }),
+      make("deity", d.id, "pantheon", d.name, shareOfAudience(d), { detail: d.pantheon?.name ?? null }),
     ),
     // Lore and Legend is the canon: the truths known to all (always eligible, as the snapshot takes them) first, then
     // lore the whole party can read. Notes are in the book only as session reports, under the Chronicle.
@@ -195,7 +207,7 @@ export function buildPickerRows(
       .filter((c) => c.part === "lore" || (c.part === "truth" && c.knowledge === "all"))
       .sort((a, b) => (a.part === b.part ? a.title.localeCompare(b.title) : a.part === "truth" ? -1 : 1))
       .map((c) =>
-        make("canon", c.id, "lore", c.title, c.player_visible_to, {
+        make("canon", c.id, "lore", c.title, shareOfAudience(c), {
           detail: c.part === "truth" ? "Truth" : "Lore",
           alwaysEligible: c.part === "truth",
         }),
@@ -203,7 +215,7 @@ export function buildPickerRows(
     ...[...sources.notes]
       .filter((n) => n.session_id !== null)
       .sort((a, b) => a.title.localeCompare(b.title))
-      .map((n) => make("note", n.id, "chronicle", n.title, n.player_visible_to)),
+      .map((n) => make("note", n.id, "chronicle", n.title, shareOfAudience(n))),
   ];
 }
 

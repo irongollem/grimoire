@@ -24,7 +24,7 @@ export function useNpcBookRule() {
   const { data: book } = useOpenBook(ownerCampaignId);
   const { data: places } = useLocationVisibility(() => (book.value ? ownerCampaignId() : null));
   const partyIds = computed(() => (partyData.value ?? []).map((m) => m.id));
-  const sharedPlaceIds = computed(() => npcSharingPlaceIds(places.value ?? [], partyIds.value));
-  const blockFor = (npc: NpcSharing): NpcBookBlock => npcBookBlock(npc, partyIds.value, sharedPlaceIds.value);
+  const sharedPlaceIds = computed(() => npcSharingPlaceIds(places.value ?? []));
+  const blockFor = (npc: NpcSharing): NpcBookBlock => npcBookBlock(npc, sharedPlaceIds.value);
   return { partyIds, sharedPlaceIds, blockFor };
 }

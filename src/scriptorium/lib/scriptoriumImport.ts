@@ -1316,7 +1316,7 @@ function speciesEntryHtml(species: Species, traitRows: ReadonlyMap<string, Speci
     lines: [
       ["Size", size],
       ["Speed", formatSpeciesSpeed(species.speed)],
-      ["Languages", species.languages.join(", ")],
+      ["Languages", (species.languages ?? []).join(", ")],
       ["Ability Score Increases", asi],
     ],
     body,

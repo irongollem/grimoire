@@ -1,4 +1,4 @@
-import { supabase } from "@/lib/supabase";
+import { fromDynamicTable } from "@/lib/supabaseDynamic";
 
 /**
  * Generic "wait for a row to settle" machine: polls the row `${table}` (id=${id})
@@ -64,8 +64,7 @@ export function waitForRow<Row>(opts: {
       if (reading || settled) return;
       reading = true;
       try {
-        const { data, error } = await supabase
-          .from(table)
+        const { data, error } = await fromDynamicTable(table)
           .select(select)
           .eq("id", id)
           .maybeSingle();

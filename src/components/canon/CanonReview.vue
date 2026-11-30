@@ -337,7 +337,7 @@ async function acceptPremise(s: PremiseSuggestion): Promise<Accepted> {
     if (!ok) return null;
   }
   const count = entries.filter((e) => e.part === "premise" && e.premise_kind === s.kind).length;
-  const created = await createEntry({ part: "premise", premise_kind: s.kind, ...field, player_visible_to: [], sort_order: count, ...stamp() });
+  const created = await createEntry({ part: "premise", premise_kind: s.kind, ...field, sort_order: count, ...stamp() });
   return { undo: () => trashEntry(created.id) };
 }
 

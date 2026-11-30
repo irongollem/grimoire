@@ -44,6 +44,20 @@ export const OPEN_BOOK_ENTRIES_KEY = "open-book-entries";
 /** The songs page (/songs): tracks of playlists shared with players, refreshed by the playlist, track and sound rings. */
 export const PLAYER_SONGS_KEY = "player-songs";
 export const BEATS_KEY = "quest_beats";
+/** What a character does not know that the rest of the party does (#1292 6e); computed on demand by `get_newcomer_gaps`. */
+export const NEWCOMER_GAPS_KEY = "newcomer-gaps";
+
+/**
+ * The signals of the 17 tables `get_newcomer_gaps` reads (#1292 6e): a share, an unshare or a delete on any of
+ * them changes what a character is missing, so each also refreshes `NEWCOMER_GAPS_KEY`. Beats ring only through
+ * their players' projection (see `QUEST_RUNTIME_SYNC_KEYS`). Appended in `buildSignalKeys` (below) rather than at each
+ * entry, so the list of what the function reads stays in one place.
+ */
+export const NEWCOMER_GAP_SIGNALS = [
+  "canon_entries", "canon_lore_passages", "crafting_recipes", "deities", "discovered_monsters", "faction_npcs",
+  "faction_party_members", "factions", "locations", "notes", "npc_memories", "npcs", "pantheons", "puzzle_rooms",
+  "quest_beats_player", "scriptorium_documents", "world_links",
+] as const;
 export const THREADS_KEY = "quest_threads";
 /** A quest's progress clocks (#1011). */
 export const CLOCKS_KEY = "quest_clocks";
@@ -455,6 +469,11 @@ function buildSignalKeys(): Map<string, readonly string[]> {
   for (const [signal, keys] of SIGNAL_SOURCE_ENTRIES) {
     if (map.has(signal)) throw new Error(`live sync signal "${signal}" is defined twice`);
     map.set(signal, keys);
+  }
+  for (const signal of NEWCOMER_GAP_SIGNALS) {
+    const keys = map.get(signal);
+    if (!keys) throw new Error(`newcomer gap signal "${signal}" is not a live sync signal`);
+    map.set(signal, [...keys, NEWCOMER_GAPS_KEY]);
   }
   return map;
 }

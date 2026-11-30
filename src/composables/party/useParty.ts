@@ -3,20 +3,24 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
 import { useCampaignStore } from "@/stores/campaign";
 import { useAuthStore } from "@/stores/auth";
+import type { Json } from "@/types/database.generated";
 import type { PartyMember, PartyMemberInsert, PartyMemberUpdate, SpellSlotEntry } from "@/types/party.types";
 import { deleteUnreferencedByPublicUrl } from "@/lib/storage";
 import { useToast } from "@/composables/useToast";
 
 const QUERY_KEY = "party";
 
+// `level` is a computed field the generated types cannot see (its argument is named `p`, not unnamed, so the select
+// parser reports "column 'level' does not exist"); `overrideTypes` states the row shape the database really returns.
 async function fetchParty(campaignId: string): Promise<PartyMember[]> {
   const { data, error } = await supabase
     .from("party_members")
-    .select("*, level")
+    .select("*, level, proficiency_bonus")
     .eq("campaign_id", campaignId)
-    .order("sort_order", { ascending: true });
+    .order("sort_order", { ascending: true })
+    .overrideTypes<PartyMember[], { merge: false }>();
   if (error) throw error;
-  return data as PartyMember[];
+  return data;
 }
 
 async function createPartyMember(member: PartyMemberInsert): Promise<PartyMember> {
@@ -25,10 +29,11 @@ async function createPartyMember(member: PartyMemberInsert): Promise<PartyMember
     .from("party_members")
     .insert({ ...member, user_id: user!.id })
     // `level` is a computed field, so the returned row carries it only when asked.
-    .select("*, level")
-    .single();
+    .select("*, level, proficiency_bonus")
+    .single()
+    .overrideTypes<PartyMember, { merge: false }>();
   if (error) throw error;
-  return data as PartyMember;
+  return data;
 }
 
 async function updatePartyMember(id: string, update: PartyMemberUpdate): Promise<PartyMember> {
@@ -36,10 +41,11 @@ async function updatePartyMember(id: string, update: PartyMemberUpdate): Promise
     .from("party_members")
     .update(update)
     .eq("id", id)
-    .select("*, level")
-    .single();
+    .select("*, level, proficiency_bonus")
+    .single()
+    .overrideTypes<PartyMember, { merge: false }>();
   if (error) throw error;
-  return data as PartyMember;
+  return data;
 }
 
 async function deletePartyMember(member: PartyMember): Promise<void> {
@@ -122,7 +128,7 @@ export function useCastCharacterSpell() {
       concentrationState?: PartyMember["concentration"];
       metamagicName?: string | null;
       metamagicNames?: string[];
-      metamagicChoices?: Record<string, unknown>;
+      metamagicChoices?: Record<string, Json | undefined>;
       characterSpellId?: string | null;
       parentCastId?: string | null;
     }) => {
@@ -131,11 +137,11 @@ export function useCastCharacterSpell() {
         p_slot_level: slotLevel,
         p_slot_pool: pool,
         p_slot_template: slotTemplate,
-        p_concentration_state: concentrationState,
+        p_concentration_state: concentrationState ?? undefined,
         p_metamagic_names: metamagicNames ?? (metamagicName ? [metamagicName] : []),
-        p_character_spell_id: characterSpellId,
+        p_character_spell_id: characterSpellId ?? undefined,
         p_metamagic_choices: metamagicChoices,
-        p_parent_cast_id: parentCastId,
+        p_parent_cast_id: parentCastId ?? undefined,
       });
       if (error) throw error;
       return data;
@@ -201,12 +207,12 @@ export function useConvertSorceryPoints() {
         p_direction: direction,
         p_slot_level: slotLevel,
         p_slot_pool: pool,
-      });
+      }).overrideTypes<
+        { spell_slots: SpellSlotEntry[]; class_resources: PartyMember["class_resources"] },
+        { merge: false }
+      >();
       if (error) throw error;
-      return data as {
-        spell_slots: SpellSlotEntry[];
-        class_resources: PartyMember["class_resources"];
-      };
+      return data;
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [QUERY_KEY] }),
   });
@@ -236,12 +242,13 @@ async function fetchMyCharacters(
 
   const { data, error } = await supabase
     .from("party_members")
-    .select("*, level")
+    .select("*, level, proficiency_bonus")
     .eq("campaign_id", campaignId)
     .or(orParts.join(","))
-    .order("created_at", { ascending: true });
+    .order("created_at", { ascending: true })
+    .overrideTypes<PartyMember[], { merge: false }>();
   if (error) throw error;
-  return data as PartyMember[];
+  return data;
 }
 
 /** All characters owned by the current user in the active campaign (bench + active). */
@@ -318,13 +325,14 @@ const OFFERED_KEY = "offered-characters";
 async function fetchOfferedCharacters(campaignId: string): Promise<PartyMember[]> {
   const { data, error } = await supabase
     .from("party_members")
-    .select("*, level")
+    .select("*, level, proficiency_bonus")
     .eq("campaign_id", campaignId)
     .eq("is_dm_managed", true)
     .is("owner_user_id", null)
-    .order("created_at", { ascending: true });
+    .order("created_at", { ascending: true })
+    .overrideTypes<PartyMember[], { merge: false }>();
   if (error) throw error;
-  return data as PartyMember[];
+  return data;
 }
 
 /** Characters created by the DM and offered to any player in the campaign. */

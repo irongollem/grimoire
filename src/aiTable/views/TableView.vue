@@ -180,6 +180,7 @@ import { useHotkeys } from "@/composables/useHotkeys";
 import { IconMaximize, IconMinimize } from "@/lib/icons";
 import type { BoardLine } from "@/aiTable/lib/fight/boardLines";
 import { placeSummaryFor } from "@/aiTable/lib/placeKnown";
+import { useSharedLocations } from "@/composables/locations/useLocations";
 import type { PlayMode, RollAsk, TablePressure } from "@/aiTable/lib/soloTypes";
 import { useCampaignStore } from "@/stores/campaign";
 import { useTableUiStore } from "@/aiTable/public/table";
@@ -353,12 +354,14 @@ watch(
 const { story, recorded, turns, colours, portraits } = useTableStory(() => conversation.data.value?.items, () => turn.live.value, campaignId);
 const meterCredits = computed(() => Math.floor((conversation.data.value?.sitting.credits_spent ?? 0) + turn.credits.value));
 
-const { member, characterName, playedId, after } = usePlayedCharacter({
+const { member, characterName, after } = usePlayedCharacter({
   storedId: () => conversation.data.value?.sitting.party_member_id,
   newId: () => newCharacterId.value,
   sessionId: () => turn.sessionId.value,
 });
-const placeSummary = computed(() => placeSummaryFor(scene.place.data.value, playedId.value));
+// What the played character knows of the place is what the player projection returns for them (play-as names them).
+const knownPlaces = useSharedLocations();
+const placeSummary = computed(() => placeSummaryFor(knownPlaces.data.value, sceneId.value));
 const check = useTableCheck(member, asked);
 
 const { tab, view, tabOptions } = useTableTabs({ showAll, wide, hasSheet: () => member.value !== null, asking: () => asked.value !== null });

@@ -24,6 +24,13 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/supabase", () => ({ supabase: fake.client, getCurrentUser: () => ({ id: "player-1" }) }));
+vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: "camp-1" }) }));
+vi.mock("@/aiTable/public/table", () => ({ useTableUiStore: () => ({ playingAsMemberId: null }) }));
+
+/** `get_player_store_items` answers with the stock of the campaign's stores the reader may see (the server's rule). */
+function serveStores(): void {
+  fake.onRpc("get_player_store_items", () => fake.rows("store_items").sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0)));
+}
 
 vi.mock("@/composables/items/useItems", () => {
   const projection = shallowRef<ProjectedItem[]>([]);
@@ -82,6 +89,7 @@ function mountPanel() {
 describe("useSharedStoreItems", () => {
   beforeEach(() => {
     fake.reset();
+    serveStores();
     fake.seed("store_items", [
       { id: "row-owned", location_id: "loc-1", item_id: OWNED, sort_order: 0 },
       { id: "row-ware", location_id: "loc-1", item_id: WARE, sort_order: 1 },
@@ -150,6 +158,7 @@ describe("useSharedStoreItems", () => {
 describe("useSharedStoreItems refetch rules", () => {
   beforeEach(() => {
     fake.reset();
+    serveStores();
     mocks.projection!.value = [{ id: OWNED, name: "Tanned Leather" }];
     mocks.loading!.value = false;
     mocks.refetches = 0;

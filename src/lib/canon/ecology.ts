@@ -5,16 +5,13 @@
  */
 import type { SeasonKind } from "@/types/calendar.types";
 import {
-  ABUNDANCE_WEIGHT,
-  DEFAULT_OTHER_PERCENT,
-  LIVES_AS_FACTOR,
   speciesShare,
   workedOutShares,
 } from "@edge-shared/ecologyShares.ts";
 import type { Abundance, Activity, Clade, Kingdom, LinkKind, LivesAs, Species, SpeciesForm, SpeciesLink, TimeOfDay } from "./ecologyTypes";
 
-export { ABUNDANCE_WEIGHT, DEFAULT_OTHER_PERCENT, LIVES_AS_FACTOR, speciesShare, workedOutShares };
-export type { WorkedOut, WorkedShare } from "@edge-shared/ecologyShares.ts";
+export { speciesShare, workedOutShares };
+export type { WorkedOut } from "@edge-shared/ecologyShares.ts";
 
 export const LIVES_AS_LABEL: Record<LivesAs, string> = {
   alone: "Alone",
@@ -41,8 +38,6 @@ export const ABUNDANCE_LABEL: Record<Abundance, string> = {
 };
 
 export const KINGDOM_LABEL: Record<Kingdom, string> = { animal: "Animal", plant: "Plant", fungus: "Fungus", other: "Other" };
-
-export const TIME_OF_DAY_LABEL: Record<TimeOfDay, string> = { dawn: "Dawn", day: "Day", dusk: "Dusk", night: "Night" };
 
 /** A link read from its source species: "eats", "lives on". */
 export const LINK_KIND_LABEL: Record<LinkKind, string> = {

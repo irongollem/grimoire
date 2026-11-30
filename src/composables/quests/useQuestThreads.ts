@@ -1,6 +1,7 @@
 import { computed, isRef, ref, type Ref } from "vue";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
+import { readJson } from "@/lib/readJson";
 import { useCampaignStore } from "@/stores/campaign";
 import { QUEST_RUNTIME_QUERY_KEYS } from "@/lib/campaignLiveSync/registry";
 import type { QuestRuntimeContext, QuestThread } from "@/types/quest.types";
@@ -89,10 +90,10 @@ export async function openQuestThread(input: OpenQuestThreadInput): Promise<Ques
     p_quest_id: input.questId,
     p_beat_id: input.beatId,
     p_label: input.label,
-    p_reason: input.reason?.trim() || null,
+    p_reason: input.reason?.trim() || undefined,
   });
   if (error) throw error;
-  return data as QuestRuntimeContext;
+  return readJson<QuestRuntimeContext>(data);
 }
 
 /** Opens a thread by hand (the thread bar), rather than as a side effect of
@@ -119,7 +120,7 @@ export async function closeQuestThread(input: CloseQuestThreadInput): Promise<vo
     p_campaign_id: input.campaignId,
     p_quest_id: input.questId,
     p_thread_id: input.threadId,
-    p_reason: input.reason?.trim() || null,
+    p_reason: input.reason?.trim() || undefined,
   });
   if (error) throw error;
 }

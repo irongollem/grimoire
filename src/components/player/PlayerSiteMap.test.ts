@@ -34,7 +34,7 @@ function site(overrides: Partial<Location> = {}): Location {
     map_url: "https://example.test/map.webp",
     map_pins: [],
     is_map_shared: true,
-    player_visible_to: [],
+    audience: "nobody", audience_members: [],
     player_summary: null,
     is_description_shared: false,
     is_npcs_shared: false,

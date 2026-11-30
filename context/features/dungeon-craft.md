@@ -265,7 +265,7 @@ The generator produces a complete puzzle pre-filled into the editor. The text ca
 
 #### Reveal (DM view)
 
-A puzzle names its audience in `player_visible_to`, so a DM can hand the riddle to the character standing in front of it.
+A puzzle names its audience in `audience` / `audience_members` (nobody, the party or named members), so a DM can hand the riddle to the character standing in front of it.
 
 In view mode the header carries `PuzzleRevealControl`:
 
@@ -286,7 +286,7 @@ A puzzle is shared exactly when its audience is not empty; the player projection
 
 ### Player View
 
-Players access shared puzzles at `/play/puzzles` (list) and `/play/puzzles/:id` (detail). These routes live in the player portal (`/play/*`) and only show puzzles whose `player_visible_to` includes the reader's party member, in their active campaign — enforced by `private.is_puzzle_player_visible` inside the `get_player_visible_puzzles` projection, not client-side.
+Players access shared puzzles at `/play/puzzles` (list) and `/play/puzzles/:id` (detail). These routes live in the player portal (`/play/*`) and only show puzzles whose audience admits the reader's character (`private.in_audience`), in their active campaign — enforced by `private.is_puzzle_player_visible` inside the `get_player_visible_puzzles` projection, not client-side.
 
 #### Player puzzle list (`/play/puzzles`)
 
@@ -415,7 +415,7 @@ Loot tables define probabilistic hoards — each entry has its own independent d
 
 Loot tables are stored with an optional `campaign_id`; `useLootTables()` shows tables belonging to the active campaign plus global tables (`campaign_id = null`) together, same as Roll Tables above. The editor (`LootTableDetailView`) carries a `CampaignScopeField` (#596) alongside Tags — before this it had no scope control at all, and a new table's `campaign_id` was hardcoded to `null`. A new table now defaults to the active campaign instead; editing an existing one, including an already-global one, keeps whatever scope it already has.
 
-**Copying to another campaign (#598).** Re-scoping *moves* the row; copying makes a second, independent one in a campaign the account DMs, reachable from the Select surface's bar and from the detail editor's own actions. The rules — which cross-entity references travel, which are dropped and named, which are reported rather than dropped, and why the copy neither suffixes its name nor navigates afterwards — are written once in `items-spells-crafting.md` ("Copying to another campaign"). All four Dungeon Craft tabs share one implementation of it, in `DungeonCraftEntityGrid` — the tabs pass only their table and their noun. The per-type specifics: a loot entry whose item the target cannot see is removed whole (an item entry with no `item_id` fails `validateEntries`), a roll-table entry keeps its label and loses only its `encounter_id`, a puzzle's `location_id`, `dungeon_feature_id` and `player_visible_to` all clear (party members are never members of another campaign), and `puzzle_rooms` is one of only two of the eight tables carrying `enforce_quota`, so it is the only tab that ever needs a paywall.
+**Copying to another campaign (#598).** Re-scoping *moves* the row; copying makes a second, independent one in a campaign the account DMs, reachable from the Select surface's bar and from the detail editor's own actions. The rules — which cross-entity references travel, which are dropped and named, which are reported rather than dropped, and why the copy neither suffixes its name nor navigates afterwards — are written once in `items-spells-crafting.md` ("Copying to another campaign"). All four Dungeon Craft tabs share one implementation of it, in `DungeonCraftEntityGrid` — the tabs pass only their table and their noun. The per-type specifics: a loot entry whose item the target cannot see is removed whole (an item entry with no `item_id` fails `validateEntries`), a roll-table entry keeps its label and loses only its `encounter_id`, a puzzle's `location_id`, `dungeon_feature_id` and audience (back to `nobody`) all clear (party members are never members of another campaign), and `puzzle_rooms` is one of only two of the eight tables carrying `enforce_quota`, so it is the only tab that ever needs a paywall.
 
 **Moving to another campaign** shares the same one-implementation shape: `DungeonCraftEntityGrid`'s move handler now calls `useMoveToCampaignFlow` (see "Re-scoping in bulk" in `items-spells-crafting.md`), which fixed a latent bug — the grid used to report "Moved N entries." unconditionally, even when the destination was "all campaigns" rather than a named one, because it never branched on the campaign id the way the other four bulk-move surfaces did.
 
@@ -619,7 +619,7 @@ A board can hang at a place (`<EntityPlacements kind="notice_board" />`, "Hangs 
 | `success_outcome`     | Tiptap JSON\|null  |                                                                                          |
 | `failure_consequence` | Tiptap JSON\|null  |                                                                                          |
 | `campaign_id`         | string\|null       | NULL = every campaign, set = only that campaign; Scope control or sharing sets it (#597) |
-| `player_visible_to`   | string[]           | Party member ids the puzzle is revealed to; `[]` is nobody (#741, `20260817230740`)      |
+| `audience`, `audience_members` | `nobody` \| `party` \| `members`, uuid[] | Who the puzzle is revealed to; members only for `members` (#1292 PR 6c; `player_visible_to` until then) |
 | `shared_hints`        | number[]           | Orders of revealed hints                                                                 |
 | `read_aloud`          | string\|null       | Scripted narration for players                                                           |
 | `image_url`           | string\|null       |                                                                                          |

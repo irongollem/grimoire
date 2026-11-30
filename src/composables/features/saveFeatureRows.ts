@@ -1,3 +1,4 @@
+import type { AiProvenance } from "@/ai/provenance";
 import { supabase } from "@/lib/supabase";
 import type { SpeciesTraitDraft } from "@/types/species.types";
 
@@ -7,7 +8,7 @@ export interface FeatureRowScope {
   campaignId: string | null;
   ruleset: string | null;
   source: string | null;
-  aiProvenance: unknown;
+  aiProvenance: AiProvenance | null | undefined;
 }
 
 /**

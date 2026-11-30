@@ -8,9 +8,6 @@ import type { CanonForceStep } from "@/types/canon.types";
  * is found however either is renamed or moved, and the Calendar draws the event instead of the step's own "A step due".
  */
 
-/** Whether a step has a world date to put on the Calendar. */
-export const stepHasDate = (step: Pick<CanonForceStep, "due_year">): boolean => step.due_year !== null;
-
 /** Whether the step is on the Calendar: it points at the event it became. */
 export const stepOnCalendar = (step: Pick<CanonForceStep, "calendar_event_id">): boolean => step.calendar_event_id !== null;
 

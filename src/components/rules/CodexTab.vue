@@ -452,8 +452,7 @@ import { useAllCustomSubclasses } from "@/composables/rules/useCustomSubclasses"
 import { useAllFeatures } from "@/composables/rules/useFeatures";
 import { useSpeciesTraits } from "@/composables/features/useSpeciesGrants";
 import type { CustomFeatures } from "@/levelup/customTypes";
-import { useAllDeities } from "@/composables/deities/useDeities";
-import { useAuthStore } from "@/stores/auth";
+import { usePlayerDeities } from "@/composables/deities/useDeities";
 import type { Deity, Pantheon } from "@/types/deity.types";
 
 const CODEX_SECTIONS = [
@@ -535,17 +534,12 @@ function sortedLevels(features: CustomFeatures): number[] {
 }
 
 // ── Deities ──
-const auth = useAuthStore();
-const { data: allDeities, isLoading: deitiesLoading } = useAllDeities();
+// The server returns the deities this character knows (`get_player_deities`), so the tab filters none of them.
+const { data: allDeities, isLoading: deitiesLoading } = usePlayerDeities();
 const deitySearch = ref("");
 const selectedDeity = ref<(Deity & { pantheon: Pick<Pantheon, "id" | "name"> | null }) | null>(null);
 const deityHeadingId = useId();
-const myMemberId = computed(() => auth.linkedPartyMemberId ?? "");
-const visibleDeities = computed(() =>
-  (allDeities.value ?? []).filter((d) =>
-    !!myMemberId.value && (d.player_visible_to ?? []).includes(myMemberId.value),
-  ),
-);
+const visibleDeities = computed(() => allDeities.value ?? []);
 const filteredDeities = computed(() => {
   const q = deitySearch.value.trim().toLowerCase();
   if (!q) return visibleDeities.value;

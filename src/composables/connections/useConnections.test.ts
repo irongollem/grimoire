@@ -53,7 +53,8 @@ const conn = (over: Partial<Connection>): Connection => ({
   other_image: null,
   note: null,
   told: null,
-  player_visible_to: null,
+  audience: null,
+  audience_members: null,
   ai_provenance: null,
   role: null,
   status: null,
@@ -69,7 +70,8 @@ const npcLink = (over: Record<string, unknown> = {}) => ({
   to_npc_id: "n2",
   type: "friend",
   note: "",
-  player_visible_to: [],
+  audience: "nobody",
+  audience_members: [],
   ...over,
 });
 
@@ -117,19 +119,24 @@ describe("useCampaignLinkEnds", () => {
 });
 
 describe("useUpdateTieAudience", () => {
-  const audienceOf = (table: string, id: string) => fake.rows(table).find((r) => r.id === id)?.player_visible_to;
+  const audienceOf = (table: string, id: string) => {
+    const row = fake.rows(table).find((r) => r.id === id);
+    return { audience: row?.audience, audience_members: row?.audience_members };
+  };
+  const members = (ids: string[]) => ({ audience: "members" as const, audience_members: ids });
+  const nobody = { audience: "nobody" as const, audience_members: [] };
 
   beforeEach(() => {
     fake.seed("world_links", [npcLink({ id: "row-1" }), npcLink({ id: "row-2" })]);
-    fake.seed("faction_npcs", [{ id: "m-1", player_visible_to: [] }, { id: "m-2", player_visible_to: [] }]);
-    fake.seed("faction_party_members", [{ id: "m-1", player_visible_to: [] }]);
+    fake.seed("faction_npcs", [{ id: "m-1", ...nobody }, { id: "m-2", ...nobody }]);
+    fake.seed("faction_party_members", [{ id: "m-1", ...nobody }]);
   });
 
   it("writes a link's audience to that link only", async () => {
     const { result, unmount } = withQueryClient(() => api.useUpdateTieAudience());
-    await result.mutateAsync({ connection: conn({}), subject: npc, playerVisibleTo: ["pc1"] });
-    expect(audienceOf("world_links", "row-1")).toEqual(["pc1"]);
-    expect(audienceOf("world_links", "row-2")).toEqual([]);
+    await result.mutateAsync({ connection: conn({}), subject: npc, audience: members(["pc1"]) });
+    expect(audienceOf("world_links", "row-1")).toEqual(members(["pc1"]));
+    expect(audienceOf("world_links", "row-2")).toEqual(nobody);
     unmount();
   });
 
@@ -138,28 +145,44 @@ describe("useUpdateTieAudience", () => {
     await result.mutateAsync({
       connection: conn({ source: "membership", row_id: "m-1", other_kind: "faction", other_id: "f1" }),
       subject: npc,
-      playerVisibleTo: ["pc1"],
+      audience: members(["pc1"]),
     });
     await result.mutateAsync({
       connection: conn({ source: "membership", row_id: "m-2", other_kind: "npc", other_id: "n9" }),
       subject: { kind: "faction", id: "f1" },
-      playerVisibleTo: ["pc2"],
+      audience: members(["pc2"]),
     });
     await result.mutateAsync({
       connection: conn({ source: "membership", row_id: "m-1", other_kind: "party_member", other_id: "p9" }),
       subject: { kind: "faction", id: "f1" },
-      playerVisibleTo: ["pc3"],
+      audience: members(["pc3"]),
     });
-    expect(audienceOf("faction_npcs", "m-1")).toEqual(["pc1"]);
-    expect(audienceOf("faction_npcs", "m-2")).toEqual(["pc2"]);
-    expect(audienceOf("faction_party_members", "m-1")).toEqual(["pc3"]);
+    expect(audienceOf("faction_npcs", "m-1")).toEqual(members(["pc1"]));
+    expect(audienceOf("faction_npcs", "m-2")).toEqual(members(["pc2"]));
+    expect(audienceOf("faction_party_members", "m-1")).toEqual(members(["pc3"]));
+    unmount();
+  });
+
+  // Bug caught: "reveal to everyone" wrote today's party as a list, so a character who joined later never saw the tie.
+  it("stores the whole party as the party, with no member list, and unsharing as nobody", async () => {
+    const { result, unmount } = withQueryClient(() => api.useUpdateTieAudience());
+    await result.mutateAsync({ connection: conn({}), subject: npc, audience: { audience: "party", audience_members: [] } });
+    await result.mutateAsync({
+      connection: conn({ source: "membership", row_id: "m-1", other_kind: "faction", other_id: "f1" }),
+      subject: npc,
+      audience: { audience: "party", audience_members: [] },
+    });
+    expect(audienceOf("world_links", "row-1")).toEqual({ audience: "party", audience_members: [] });
+    expect(audienceOf("faction_npcs", "m-1")).toEqual({ audience: "party", audience_members: [] });
+    await result.mutateAsync({ connection: conn({}), subject: npc, audience: nobody });
+    expect(audienceOf("world_links", "row-1")).toEqual(nobody);
     unmount();
   });
 
   it("refuses a tie whose record has no audience of its own", async () => {
     const { result, unmount } = withQueryClient(() => api.useUpdateTieAudience());
     await expect(
-      result.mutateAsync({ connection: conn({ source: "kin" }), subject: npc, playerVisibleTo: [] }),
+      result.mutateAsync({ connection: conn({ source: "kin" }), subject: npc, audience: { audience: "nobody", audience_members: [] } }),
     ).rejects.toThrow();
     unmount();
   });
@@ -216,7 +239,7 @@ describe("useCreateConnection", () => {
       choice: choice({ key: "works_at" }),
       note: "secret",
       told: "known",
-      playerVisibleTo: ["pc1"],
+      audience: { audience: "members", audience_members: ["pc1"] },
     });
     expect(fake.rows("world_links")).toMatchObject([
       {
@@ -227,7 +250,8 @@ describe("useCreateConnection", () => {
         type: "works_at",
         note: "secret",
         told: "known",
-        player_visible_to: ["pc1"],
+        audience: "members",
+        audience_members: ["pc1"],
         campaign_id: "camp-1",
         user_id: "user-1",
       },
@@ -244,7 +268,8 @@ describe("useCreateConnection", () => {
     const [row] = fake.rows("world_links");
     expect(row).not.toHaveProperty("note");
     expect(row).not.toHaveProperty("told");
-    expect(row).not.toHaveProperty("player_visible_to");
+    expect(row).not.toHaveProperty("audience");
+    expect(row).not.toHaveProperty("audience_members");
     unmount();
   });
 
@@ -352,9 +377,9 @@ describe("useUpdateLink", () => {
   it("patches only what it is given, on that link only", async () => {
     fake.seed("world_links", [npcLink({ id: "lk1", note: "dm only" }), npcLink({ id: "lk2" })]);
     const { result, unmount } = withQueryClient(() => api.useUpdateLink());
-    await result.mutateAsync({ id: "lk1", told: "now known", playerVisibleTo: [] });
+    await result.mutateAsync({ id: "lk1", told: "now known", audience: { audience: "party", audience_members: [] } });
     expect(fake.rows("world_links")).toMatchObject([
-      { id: "lk1", note: "dm only", told: "now known", player_visible_to: [] },
+      { id: "lk1", note: "dm only", told: "now known", audience: "party", audience_members: [] },
       { id: "lk2", note: "" },
     ]);
     expect(fake.rows("world_links")[1]).not.toHaveProperty("told");

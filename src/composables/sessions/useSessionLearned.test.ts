@@ -55,9 +55,9 @@ describe("useSessionLearned", () => {
       npcReveal("n-other-campaign", "m1", { campaign_id: "c-2", npcs: { name: "Elsewhere" } }),
     ]);
     fake.seed("discovered_monsters", [
-      { id: "d1", campaign_id: "c-1", monster_id: null, library_monster_id: "srd_owlbear", visible_to: null, discovered_at: "2026-10-04T20:00:00Z", session_id: "s1", monsters: null },
-      { id: "d3", campaign_id: "c-2", monster_id: null, library_monster_id: "srd_ogre", visible_to: null, discovered_at: "2026-10-04T20:00:00Z", session_id: "s1", monsters: null },
-      { id: "d2", campaign_id: "c-1", monster_id: null, library_monster_id: "srd_ogre", visible_to: null, discovered_at: "2026-10-04T20:00:00Z", session_id: "s2", monsters: null },
+      { id: "d1", campaign_id: "c-1", monster_id: null, library_monster_id: "srd_owlbear", audience: "party", audience_members: [], discovered_at: "2026-10-04T20:00:00Z", session_id: "s1", monsters: null },
+      { id: "d3", campaign_id: "c-2", monster_id: null, library_monster_id: "srd_ogre", audience: "party", audience_members: [], discovered_at: "2026-10-04T20:00:00Z", session_id: "s1", monsters: null },
+      { id: "d2", campaign_id: "c-1", monster_id: null, library_monster_id: "srd_ogre", audience: "party", audience_members: [], discovered_at: "2026-10-04T20:00:00Z", session_id: "s2", monsters: null },
     ]);
     fake.seed("library_monsters", [{ id: "srd_owlbear", name: "Owlbear" }, { id: "srd_ogre", name: "Ogre" }]);
     fake.seed("quest_beat_transitions", [
@@ -110,7 +110,7 @@ describe("useSessionLearned", () => {
 
   it("reports a failed creature-name lookup instead of naming them all 'A creature'", async () => {
     fake.seed("discovered_monsters", [
-      { id: "d1", campaign_id: "c-1", monster_id: null, library_monster_id: "srd_owlbear", visible_to: null, discovered_at: "2026-10-04T20:00:00Z", session_id: "s1", monsters: null },
+      { id: "d1", campaign_id: "c-1", monster_id: null, library_monster_id: "srd_owlbear", audience: "party", audience_members: [], discovered_at: "2026-10-04T20:00:00Z", session_id: "s1", monsters: null },
     ]);
     fake.failNext("library_monsters", { message: "denied" });
     const { value } = mountWith(() => useSessionLearned("s1"));

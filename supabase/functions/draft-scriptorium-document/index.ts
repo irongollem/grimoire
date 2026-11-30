@@ -1,5 +1,6 @@
 import { serve } from "std/http/server.ts";
 import { createClient } from "@supabase/supabase-js";
+import { audienceOf, audienceReachesPlayers } from "../_shared/audience.ts";
 import { fetchPlatformKeys } from "../_shared/platform-keys.ts";
 import { fetchProviderConfigs, applyMultiplier } from "../_shared/provider-config.ts";
 import { rulesetContextKey } from "../_shared/gameSystem.ts";
@@ -73,10 +74,10 @@ interface DraftCampaign extends BaseCampaign {
 const MAX_TOKENS = 4000;
 
 const NPC_COLUMNS =
-  "id, name, race, occupation, appearance, personality, backstory, player_visible_to, player_visible_fields, disguise_name, disguise_portrait_url, is_revealed, location_id";
-const FACTION_COLUMNS = "id, name, faction_type, alignment, description, player_visible_to";
-const LOCATION_COLUMNS = "id, name, location_type, description, is_description_shared, player_visible_to, parent_id";
-const NOTE_COLUMNS = "id, title, content, session_id, session_real_date, player_visible_to, session:campaign_sessions(number)";
+  "id, name, race, occupation, appearance, personality, backstory, audience, audience_members, player_visible_fields, disguise_name, disguise_portrait_url, is_revealed, location_id";
+const FACTION_COLUMNS = "id, name, faction_type, alignment, description, audience, audience_members";
+const LOCATION_COLUMNS = "id, name, location_type, description, is_description_shared, audience, audience_members, parent_id";
+const NOTE_COLUMNS = "id, title, content, session_id, session_real_date, audience, audience_members, session:campaign_sessions(number)";
 
 class DraftError extends Error {
   constructor(public status: number, message: string) {
@@ -92,12 +93,12 @@ class DraftError extends Error {
 async function npcSharingLocationIds(campaignId: string, npcs: DraftNpc[]): Promise<Set<string>> {
   const ids = [...new Set(npcs.map((n) => n.location_id).filter((id): id is string => !!id))];
   if (!ids.length) return new Set();
-  const { data, error } = await admin.from("locations").select("id, is_npcs_shared, player_visible_to")
+  const { data, error } = await admin.from("locations").select("id, is_npcs_shared, audience, audience_members")
     .in("id", ids).eq("campaign_id", campaignId);
   if (error) throw new Error(error.message);
   return new Set(
     (data ?? [])
-      .filter((l) => l.is_npcs_shared === true && ((l.player_visible_to as string[] | null)?.length ?? 0) > 0)
+      .filter((l) => l.is_npcs_shared === true && audienceReachesPlayers(audienceOf(l)))
       .map((l) => l.id as string),
   );
 }
@@ -135,11 +136,11 @@ async function gatherContext(req: DraftRequest): Promise<string> {
     if (locRefusal) throw new DraftError(422, locRefusal);
     let parentName: string | null = null;
     if (loc.parent_id) {
-      const { data: parent, error: parentErr } = await admin.from("locations").select("name, player_visible_to")
+      const { data: parent, error: parentErr } = await admin.from("locations").select("name, audience, audience_members")
         .eq("id", loc.parent_id).eq("campaign_id", campaignId).maybeSingle();
       if (parentErr) throw new Error(parentErr.message);
       // A players draft names the parent only when the parent is shared too.
-      parentName = parent && (audience === "dm" || ((parent.player_visible_to as string[] | null)?.length ?? 0) > 0)
+      parentName = parent && (audience === "dm" || audienceReachesPlayers(audienceOf(parent)))
         ? parent.name
         : null;
     }

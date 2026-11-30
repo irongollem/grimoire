@@ -378,6 +378,7 @@ import { useCopyEntityToCampaign } from "@/composables/campaign/useCopyEntityToC
 import { markEdited, type AiProvenance } from "@/ai/provenance";
 import { cn, deepEqual } from "@/lib/utils";
 import { isQuotaExceeded } from "@/lib/quotaError";
+import { nobodyAudience } from "@/lib/reveal";
 import { useToast } from "@/composables/useToast";
 import { fieldVariants } from "@/components/common/controls/fieldVariants";
 import { PUZZLE_TYPES, PUZZLE_DIFFICULTIES } from "@/types/puzzle.types";
@@ -503,7 +504,7 @@ watch(puzzle, (p) => {
 //
 // The audience and the "share this at all" toggle used to live here, in a
 // `shareState` object mirrored back to the row. Both are now the reveal control
-// in the header, which owns `player_visible_to` and `campaign_id`
+// in the header, which owns `audience` and `campaign_id`
 // together — one writer, so they cannot drift apart. What is left is the prose
 // and the hint ladder, which the page still edits in place.
 
@@ -630,7 +631,7 @@ async function save() {
       // still set is a puzzle the DM believes is on the table and no player can
       // see. Narrowing the state beats leaving that lie in the row.
       ...(form.campaign_id === null
-        ? { shared_hints: [], player_visible_to: [] }
+        ? { shared_hints: [], ...nobodyAudience() }
         : {}),
     };
     if (isNew.value) {
@@ -638,7 +639,7 @@ async function save() {
         ...payload,
         notes: null,
         shared_hints: [],
-        player_visible_to: [],
+        ...nobodyAudience(),
         read_aloud: null,
       });
       router.push({ path: "/dungeon-craft", query: { tab: "puzzles" } });

@@ -247,6 +247,7 @@ import { useConfirm } from "@/composables/useConfirm";
 import { useEncounterSite } from "@/composables/locations/useEncounterSite";
 import { afterFightRoute } from "@/lib/locations/explore";
 import { takesPartInCombat } from "@/lib/encounters/companionCombat";
+import { wholePartyAudience } from "@/lib/reveal";
 const { confirm } = useConfirm();
 import { ref, computed, watch, onUnmounted, provide } from "vue";
 import { useRouter, useRoute } from "vue-router";
@@ -551,8 +552,7 @@ async function handleGoLive() {
     );
     if (monsterIds.size > 0) {
       const monstersToDiscover = store.availableMonsters.filter((m) => monsterIds.has(m.id));
-      const partyMemberIds = (partyMembers.value ?? []).map((m) => m.id);
-      await autoDiscover({ monsters: monstersToDiscover, partyMemberIds });
+      await autoDiscover({ monsters: monstersToDiscover, audience: wholePartyAudience() });
     }
   } catch (error) {
     toast.error(toast.fromError(error, "Couldn't go live."));

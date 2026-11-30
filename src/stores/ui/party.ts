@@ -1,6 +1,8 @@
 // Party page filters: the Packs section's search and chips.
 import { defineStore } from "pinia";
 import { ref, computed } from "vue";
+import { useStorage } from "@vueuse/core";
+import { safeLocalStorage } from "@/lib/safeLocalStorage";
 
 export const usePartyUiStore = defineStore("ui:party", () => {
   const packsSearch = ref("");
@@ -19,5 +21,45 @@ export const usePartyUiStore = defineStore("ui:party", () => {
     packsCursed.value = false;
   }
 
-  return { packsSearch, packsAttuned, packsMagic, packsCursed, packsHasActiveFilters, resetPacksFilters };
+  // What the DM chose to keep from a character (#1292 6e), per campaign and character, on this device only: the
+  // notice that a newcomer does not know what the party knows is computed on demand and nothing is stored in the
+  // database, so "keep" is not a fact about the story. Not a filter over a list: persisted so a reload does not
+  // ask again. The value is the set of gap keys (`kind:id`); a gap not in it brings the character back.
+  const newcomerKept = useStorage<Record<string, string[]>>("grimoire:newcomer-kept", {}, safeLocalStorage());
+
+  function newcomerKeptKey(campaignId: string | null, memberId: string): string {
+    return `${campaignId ?? ""}:${memberId}`;
+  }
+
+  function keptGapKeys(campaignId: string | null, memberId: string): ReadonlySet<string> {
+    return new Set(newcomerKept.value[newcomerKeptKey(campaignId, memberId)] ?? []);
+  }
+
+  function keepGaps(campaignId: string | null, memberId: string, gapKeys: readonly string[]) {
+    const key = newcomerKeptKey(campaignId, memberId);
+    newcomerKept.value = { ...newcomerKept.value, [key]: [...new Set([...(newcomerKept.value[key] ?? []), ...gapKeys])] };
+  }
+
+  /**
+   * Forgets kept keys that are no longer gaps (the row was shared, deleted or the character left), so the list does
+   * not grow for ever. `current` is every character's gap keys as the server just returned them, for the campaign.
+   */
+  function pruneKeptGaps(campaignId: string | null, current: ReadonlyMap<string, readonly string[]>) {
+    const prefix = `${campaignId ?? ""}:`;
+    const next: Record<string, string[]> = {};
+    let changed = false;
+    for (const [key, kept] of Object.entries(newcomerKept.value)) {
+      if (!key.startsWith(prefix)) {
+        next[key] = kept;
+        continue;
+      }
+      const live = new Set(current.get(key.slice(prefix.length)) ?? []);
+      const still = kept.filter((gapKey) => live.has(gapKey));
+      if (still.length !== kept.length) changed = true;
+      if (still.length > 0) next[key] = still;
+    }
+    if (changed) newcomerKept.value = next;
+  }
+
+  return { newcomerKept, keptGapKeys, keepGaps, pruneKeptGaps, packsSearch, packsAttuned, packsMagic, packsCursed, packsHasActiveFilters, resetPacksFilters };
 });

@@ -8,20 +8,20 @@
  */
 import { createRng } from "@/scriptorium/illuminator/paint/engine/rng";
 
-export interface DressingPart {
+export type DressingPart = {
   on: boolean;
   /** 0..1: how dark the part prints (its marks' opacity). */
   strength: number;
-}
+};
 
-export interface Dressing {
+export type Dressing = {
   v: 1;
   /** An integer that moves every mark when it changes (Shuffle) and nothing else. */
   seed: number;
   stain: DressingPart;
   wash: DressingPart;
   corners: DressingPart;
-}
+};
 
 export const DRESSING_PARTS = ["stain", "wash", "corners"] as const;
 export type DressingPartId = (typeof DRESSING_PARTS)[number];

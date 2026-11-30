@@ -65,7 +65,7 @@ export function useCharacterBackgroundSelection(
     if (features.value === undefined) return;
     const resolved = is2024.value ? resolveOriginFeat(bg?.origin_feat, features.value) : null;
     const next = resolved?.feature ? { featId: resolved.feature.id, variant: resolved.originFeat.variant } : null;
-    const choices = f.class_choices as Record<string, unknown>;
+    const choices = f.class_choices;
     const storedId = typeof choices.origin_feat_id === "string" ? choices.origin_feat_id : null;
     const storedVariant = typeof choices.origin_feat_variant === "string" ? choices.origin_feat_variant : null;
     if ((next?.featId ?? null) === storedId && (next?.variant ?? null) === storedVariant) return;
@@ -104,7 +104,7 @@ export function useCharacterBackgroundSelection(
     // scoped to the previous background's ability trio and may not even apply
     // to the new one's.
     {
-      const { background_asi: _asi, ...rest } = f.class_choices as Record<string, unknown>;
+      const { background_asi: _asi, ...rest } = f.class_choices;
       void _asi;
       f.class_choices = rest;
     }
@@ -150,7 +150,7 @@ export function useCharacterBackgroundSelection(
         f.class_choices = { ...f.class_choices, background_asi: choice };
         return;
       }
-      const { background_asi: _asi, ...rest } = f.class_choices as Record<string, unknown>;
+      const { background_asi: _asi, ...rest } = f.class_choices;
       void _asi;
       f.class_choices = rest;
     },

@@ -36,12 +36,12 @@ import PremiseChapter from "./PremiseChapter.vue";
 
 const entry = (over: Partial<CanonEntry>): CanonEntry => canonEntry({ id: "e", campaign_id: "c1", part: "premise", premise_kind: "theme", ...over });
 
-const RevealStub = { name: "AudienceRevealControl", template: "<i data-testid='reveal' />" };
+const RevealStub = { name: "AudienceValueRevealControl", template: "<i data-testid='reveal' />" };
 
 function mountChapter(entries: CanonEntry[], table_violence: Campaign["table_violence"] = "standard") {
   return mount(PremiseChapter, {
     props: { campaign: { id: "c1", setting: "Eberron", calendar_id: null, table_violence } as Campaign, entries },
-    global: { stubs: { CanonReview: true, RouterLink: { props: ["to"], template: "<a :href='to'><slot /></a>" }, AudienceRevealControl: RevealStub, ThemeCarriedBy: true, PremiseWorld: true, PremisePitch: true, CanonSuggest: { name: "CanonSuggest", props: ["request"], template: "<i data-testid='suggest' />" } } },
+    global: { stubs: { CanonReview: true, RouterLink: { props: ["to"], template: "<a :href='to'><slot /></a>" }, AudienceValueRevealControl: RevealStub, ThemeCarriedBy: true, PremiseWorld: true, PremisePitch: true, CanonSuggest: { name: "CanonSuggest", props: ["request"], template: "<i data-testid='suggest' />" } } },
   });
 }
 

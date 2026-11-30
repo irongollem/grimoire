@@ -58,6 +58,7 @@ describe("useGenerateRecipe", () => {
     const saved = await useGenerateRecipe().saveRecipe(draft);
     expect(mocks.createItem).toHaveBeenCalledWith(expect.objectContaining({ name: "Fire Draught", source: "Grimoire:AI", campaign_id: "c1" }));
     expect(mocks.outputs).toHaveBeenCalledWith({ recipeId: "r1", outputs: [{ item_id: "item1", library_item_id: null, quantity: 1 }] });
+    expect(mocks.createRecipe).toHaveBeenCalledWith(expect.objectContaining({ audience: "nobody", audience_members: [] }));
     expect(saved).toMatchObject({ id: "r1", name: "Dragonbreath Draught", partsFailure: null });
   });
 

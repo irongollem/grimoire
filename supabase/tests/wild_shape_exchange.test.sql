@@ -25,12 +25,12 @@ insert into public.campaigns (id, user_id, name, game_system) values
   ('95900000-0000-4000-8000-0000000000c2', '95900000-0000-4000-8000-000000000003', 'Sam''s table', 'dnd5e-2014');
 
 insert into public.party_members (
-  id, user_id, owner_user_id, campaign_id, name, ruleset, wis, proficiency_bonus,
+  id, user_id, owner_user_id, campaign_id, name, ruleset, wis,
   spell_slots, wildshapes_used, wildshape_state, class_choices
 ) values
   ('95900000-0000-4000-8000-0000000000e1', '95900000-0000-4000-8000-000000000002',
    '95900000-0000-4000-8000-000000000002', '95900000-0000-4000-8000-0000000000c1',
-   'Briar', '2014', 16, 3,
+   'Briar', '2014', 16,
    '[{"level":1,"max":4,"used":2,"pool":"spellcasting","recovery":"long"},
      {"level":2,"max":3,"used":0,"pool":"spellcasting","recovery":"long"}]'::jsonb,
    2,
@@ -38,10 +38,10 @@ insert into public.party_members (
    '{}'::jsonb),
   ('95900000-0000-4000-8000-0000000000e2', '95900000-0000-4000-8000-000000000002',
    '95900000-0000-4000-8000-000000000002', '95900000-0000-4000-8000-0000000000c1',
-   'Wren', '2014', 10, 3, '[]'::jsonb, 0, null, '{}'::jsonb),
+   'Wren', '2014', 10, '[]'::jsonb, 0, null, '{}'::jsonb),
   ('95900000-0000-4000-8000-0000000000e3', '95900000-0000-4000-8000-000000000002',
    '95900000-0000-4000-8000-000000000002', '95900000-0000-4000-8000-0000000000c1',
-   'Moss', '2014', 14, 2,
+   'Moss', '2014', 14,
    '[{"level":1,"max":4,"used":0,"pool":"spellcasting","recovery":"long"}]'::jsonb,
    1,
    '{"monster_id":"srd_wolf","beast_name":"Wolf","beast_image_url":null,"beast_ac":"13"}'::jsonb,

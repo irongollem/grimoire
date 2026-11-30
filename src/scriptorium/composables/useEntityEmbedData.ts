@@ -79,9 +79,14 @@ async function fetchItemRow(id: string): Promise<Item | null> {
 }
 
 async function fetchLocationRow(id: string): Promise<Location> {
-  const { data, error } = await supabase.from("locations").select("*").eq("id", id).single();
+  const { data, error } = await supabase
+    .from("locations")
+    .select("*")
+    .eq("id", id)
+    .single()
+    .overrideTypes<Location, { merge: false }>();
   if (error) throw error;
-  return data as Location;
+  return data;
 }
 
 async function fetchQuestRow(id: string): Promise<Quest> {

@@ -12,12 +12,13 @@
       <p class="mt-1 line-clamp-1 text-caption text-muted-foreground italic">{{ preview }}</p>
     </template>
     <template #actions>
-      <AudienceRevealControl
+      <AudienceValueRevealControl
         :name="note.title"
-        :visible-to="note.player_visible_to"
+        :audience="note.audience"
+        :audience-members="note.audience_members"
         :book-entry="{ type: 'note', id: note.id }"
         form="inline"
-        @change="reveal"
+        @change="(next) => updateNote({ id: note.id, update: next })"
       />
       <!-- Manual sort, unpinned only; the list's VueDraggable grabs this. -->
       <span
@@ -34,7 +35,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import EntityListRow from "@/components/common/entity/EntityListRow.vue";
-import AudienceRevealControl from "@/components/common/reveal/AudienceRevealControl.vue";
+import AudienceValueRevealControl from "@/components/common/reveal/AudienceValueRevealControl.vue";
 import { useUpdateNote } from "@/composables/notes/useNotes";
 import { useNoteSession } from "@/composables/notes/useNoteSession";
 import { IconDrag, IconNavNotes, IconPin } from "@/lib/icons";
@@ -51,10 +52,6 @@ const { note, locked = false, showHandle = false } = defineProps<{
 
 const session = useNoteSession(() => note.session_id);
 const { mutate: updateNote } = useUpdateNote();
-
-function reveal(playerVisibleTo: string[]) {
-  updateNote({ id: note.id, update: { player_visible_to: playerVisibleTo } });
-}
 
 const subtitle = computed(() =>
   session.value

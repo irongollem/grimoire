@@ -52,6 +52,8 @@
 // `location_map_regions` shape, so a re-publish can hold back a door the DM
 // placed by hand on the Atlas plan directly.
 
+import type { Tables, TablesInsert } from "./database.generated.ts";
+
 export const DOOR_KINDS = ["door", "arch", "stair", "shaft", "portal"] as const;
 export type DoorKind = (typeof DOOR_KINDS)[number];
 
@@ -92,74 +94,49 @@ export type SourceEdgeKey = `${number},${number}:${"N" | "W"}`;
 export const DOOR_PROVENANCES = ["dm", "publish"] as const;
 export type DoorProvenance = (typeof DOOR_PROVENANCES)[number];
 
-export interface LocationDoor {
-  id: string;
-  user_id: string;
-  from_location_id: string;
-  /** Null means this way leads to untraced space — the edge it sits on has a
-   *  region on only one side. Resolves itself once the far side is traced;
-   *  see `resolveDoorEndpoints`. */
-  to_location_id: string | null;
-  /** "iron grille", "collapsed stair" — free text, read aloud rather than
-   *  branched on. */
-  label: string;
-  /** false: passable both ways. true: from -> to only (a one-way chute, a
-   *  door barred from the far side). */
-  is_one_way: boolean;
-  starts_locked: boolean;
-  /** What opens it — "the brass key", "DC 15 thieves' tools". */
-  lock_note: string | null;
-  /** A door the party cannot see until they find it. */
-  is_secret: boolean;
-  /** Manual order among a room's ways out; `null` sorts last. No reordering
-   *  UI ships with #785 — the column exists so #787 (or a later story) can
-   *  add one without another migration. */
-  sort_order: number | null;
+/**
+ * A door, as `location_doors` holds it. Column notes:
+ *
+ * - `to_location_id`: null means this way leads to untraced space, the edge it
+ *   sits on has a region on only one side. Resolves itself once the far side
+ *   is traced; see `resolveDoorEndpoints`.
+ * - `label`: "iron grille", "collapsed stair", free text read aloud rather
+ *   than branched on.
+ * - `is_one_way`: false is passable both ways; true is from -> to only (a
+ *   one-way chute, a door barred from the far side).
+ * - `lock_note`: what opens it, "the brass key", "DC 15 thieves' tools".
+ * - `is_secret`: a door the party cannot see until they find it.
+ * - `sort_order`: manual order among a room's ways out; null sorts last. No
+ *   reordering UI ships with #785.
+ * - `edge_key`: where this door sits on the site's plan, a grid edge
+ *   (`SourceEdgeKey`) or the uuid of an angled or curved wall (then `segment`
+ *   is set). Null for a door that has never been placed. Test with
+ *   `isGridEdgeKey` before treating it as an edge.
+ * - `segment`: the line a uuid-keyed door covers. Null for a grid-edge door
+ *   (the key implies it) and for an unplaced one; never null for a uuid key.
+ * - `dungeon_feature_id`: the Secret Door / Hidden Passage / Moving Wall that
+ *   governs this way out.
+ * - `library_dungeon_feature_id`: the same anchor when it is a library
+ *   feature (#1060); at most one of the two is set.
+ */
+export type LocationDoor = Omit<
+  Tables<"location_doors">,
+  "door_kind" | "segment" | "derived_from"
+> & {
   door_kind: DoorKind;
-  /** Where this door sits on the site's plan: a grid edge (`SourceEdgeKey`),
-   *  or the uuid of an angled or curved wall (then `segment` is set). Null for
-   *  a door that has never been placed — a hand-made row from before #884, or
-   *  one added from a form since without using the plan's door tool. See
-   *  `SiteWaysOutPanel`'s "Place it" affordance for turning one of those into
-   *  a placed door. Test with `isGridEdgeKey` before treating it as an edge. */
-  edge_key: string | null;
-  /** The line a uuid-keyed door covers. Null for a grid-edge door (the key
-   *  implies it) and for an unplaced one; never null for a uuid key. */
   segment: DoorSegment | null;
   derived_from: DoorProvenance;
-  /** The Secret Door / Hidden Passage / Moving Wall that governs this way out. */
-  dungeon_feature_id: string | null;
-  /** The same anchor when it is a library feature (#1060); at most one of the two is set. */
-  library_dungeon_feature_id: string | null;
-  created_at: string;
-  updated_at: string;
-}
+};
 
-export interface LocationDoorInsert {
-  from_location_id: string;
-  /** Nullable per `LocationDoor.to_location_id` — a door placed on an edge
-   *  with a region on only one side. */
-  to_location_id: string | null;
-  /** Omit to take the column default of `''`. */
-  label?: string;
-  /** Omit to take the column default of `false`. */
-  is_one_way?: boolean;
-  /** Omit to take the column default of `false`. */
-  starts_locked?: boolean;
-  lock_note?: string | null;
-  /** Omit to take the column default of `false`. */
-  is_secret?: boolean;
-  sort_order?: number | null;
-  /** Omit to take the column default of `'door'`. */
+/** Omitted columns take their defaults: `label` `''`, `is_one_way`, `starts_locked` and `is_secret` false, `door_kind` `'door'`, `derived_from` `'dm'`. `segment` must be set exactly when `edge_key` is a wall uuid. */
+export type LocationDoorInsert = Omit<
+  TablesInsert<"location_doors">,
+  "id" | "user_id" | "created_at" | "updated_at" | "door_kind" | "segment" | "derived_from"
+> & {
   door_kind?: DoorKind;
-  edge_key?: string | null;
-  /** Must be set exactly when `edge_key` is a wall uuid. */
   segment?: DoorSegment | null;
-  /** Omit to take the column default of `'dm'`. */
   derived_from?: DoorProvenance;
-  dungeon_feature_id?: string | null;
-  library_dungeon_feature_id?: string | null;
-}
+};
 
 /** Both endpoints join `edge_key` as editable together (#884): placing a
  *  door on an edge, or moving an already-placed one to a different edge,

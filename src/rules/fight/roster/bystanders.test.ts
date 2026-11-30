@@ -7,7 +7,7 @@ type Source = Parameters<typeof bystandersOf>[0][number];
 function npc(id: string, over: Partial<Source> = {}): Source {
   return {
     id, name: `Name ${id}`, stat_block: null, portrait_url: `${id}.png`, portrait_focal_point: null, cutout_url: null,
-    size: "medium" as Npc["size"], location_id: "room", disguise_name: null, disguise_portrait_url: null,
+    size: "medium" as Npc["size"], location_id: "room", disguise_name: null, disguise_portrait_url: null, disguise_portrait_focal_point: null,
     is_revealed: false, unmasked_at: null, ...over,
   };
 }

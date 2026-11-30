@@ -238,15 +238,18 @@ describe("shapeLearned", () => {
         place: [],
         handout: [],
         creatures: [
-          { id: "d1", entityId: "srd_owlbear", name: "Owlbear", visibleTo: null, discoveredAt: "2026-10-02T19:00:00Z", sessionId: null },
-          { id: "d2", entityId: "m9", name: "Gloom Hound", visibleTo: ["m2"], discoveredAt: "2026-10-02T20:00:00Z", sessionId: null },
+          { id: "d1", entityId: "srd_owlbear", name: "Owlbear", audience: "party", audienceMembers: [], discoveredAt: "2026-10-02T19:00:00Z", sessionId: null },
+          { id: "d3", entityId: "m8", name: "Shadow", audience: "nobody", audienceMembers: [], discoveredAt: "2026-10-02T18:00:00Z", sessionId: null },
+          { id: "d2", entityId: "m9", name: "Gloom Hound", audience: "members", audienceMembers: ["m2"], discoveredAt: "2026-10-02T20:00:00Z", sessionId: null },
         ],
         quests: [],
         combat: [{ id: "e1", encounterId: "enc1", name: "Bridge ambush", whenIso: "2026-10-03T19:00:00Z", sessionId: null }],
       },
       party,
     );
-    expect(entries.map((e) => e.name)).toEqual(["Bridge ambush", "Gloom Hound", "Owlbear", "Old Marta"]);
+    expect(entries.map((e) => e.name)).toEqual(["Bridge ambush", "Gloom Hound", "Owlbear", "Shadow", "Old Marta"]);
+    // Bug caught: a creature kept for nobody read with a blank detail line.
+    expect(entries.find((e) => e.name === "Shadow")?.detail).toBe("No one");
     expect(entries.find((e) => e.name === "Owlbear")?.detail).toBe("The whole party");
     expect(entries.find((e) => e.name === "Gloom Hound")?.detail).toBe("Brakka");
     expect(entries.find((e) => e.kind === "combat")?.recordRefs).toEqual([]);

@@ -110,7 +110,7 @@ export async function writeWalk(ctx: WalkWriteContext, stop: WalkStopRef, text: 
       const memberId = stop.memberId;
       const entryId = entries.find((e) => e.part === "backstory" && e.party_member_id === memberId)?.id ?? (await ctx.openBackstory(memberId));
       // The DM's own passage, untold: it is told afterwards like any lore, by hand or at a place.
-      await createCanonPassage(campaignId, { entry_id: entryId, title: "Notes", body: plainTextToTiptap(body), player_visible_to: [] });
+      await createCanonPassage(campaignId, { entry_id: entryId, title: "Notes", body: plainTextToTiptap(body) });
       return;
     }
     case "species":

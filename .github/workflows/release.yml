@@ -191,6 +191,13 @@ jobs:
       # with the CLI's default registry (22 Oct 2026). It sets the registry.
       - name: Replay every migration into a fresh database
         run: scripts/supabase-start-retry.sh
+      # The generated database types (src/types/database.generated.ts) and the schema snapshot (supabase/schema/)
+      # are what this stack holds, so a migration whose outputs were not regenerated and committed cannot merge
+      # (#1328). It uses the stack just started rather than starting another, and the CLI the setup step pinned,
+      # which is also the one `npm run db:types` runs on a laptop: generated output differs between CLI versions.
+      # Bare `node`, as the migration-version check above: the tool has no dependencies.
+      - name: Generated types and schema snapshot match the migrations
+        run: node scripts/schema/generate.mjs --check --running
       - name: Database tests (pgTAP — RLS, RPCs, triggers)
         run: supabase test db
       # Asks a real PostgREST to resolve every embed the app ships. Nothing else

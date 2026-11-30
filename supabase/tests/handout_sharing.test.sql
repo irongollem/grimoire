@@ -41,11 +41,11 @@ on conflict (campaign_id, user_id) do update set role = excluded.role, party_mem
 -- What the poster links to: a disguised NPC drawn wrong (art off), an NPC from
 -- another campaign, a quest nobody has heard of, a monster, a location set not
 -- to reveal, and an item.
-insert into public.npcs (id, user_id, campaign_id, name, disguise_name, is_revealed, player_visible_to, player_visible_fields) values
+insert into public.npcs (id, user_id, campaign_id, name, disguise_name, is_revealed, audience, audience_members, player_visible_fields) values
   ('97000000-0000-4000-8000-000000000020', '97000000-0000-4000-8000-000000000001', '97000000-0000-4000-8000-000000000010',
-   'Ser Vallis', 'The Almoner', false, '{}'::uuid[], '{}'::text[]),
+   'Ser Vallis', 'The Almoner', false, 'nobody', '{}'::uuid[], '{}'::text[]),
   ('97000000-0000-4000-8000-000000000021', '97000000-0000-4000-8000-000000000001', '97000000-0000-4000-8000-000000000011',
-   'Elsewhere NPC', null, true, '{}'::uuid[], '{}'::text[]);
+   'Elsewhere NPC', null, true, 'nobody', '{}'::uuid[], '{}'::text[]);
 
 insert into public.quests (id, user_id, campaign_id, title, status) values
   ('97000000-0000-4000-8000-000000000040', '97000000-0000-4000-8000-000000000001', '97000000-0000-4000-8000-000000000010', 'The Bounty', 'undiscovered');
@@ -116,8 +116,8 @@ select is(
   'and withholds the other campaign''s NPC, the location set not to reveal, and the item');
 
 select is(
-  (select player_visible_to from public.npcs where id = '97000000-0000-4000-8000-000000000020'),
-  '{}'::uuid[], 'a dry run writes nothing');
+  (select row(audience, audience_members)::text from public.npcs where id = '97000000-0000-4000-8000-000000000020'),
+  row('nobody'::public.audience, '{}'::uuid[])::text, 'a dry run writes nothing');
 
 select is(
   (select jsonb_build_array(jsonb_array_length(r -> 'revealed'), jsonb_array_length(r -> 'withheld'))
@@ -132,8 +132,8 @@ select lives_ok(
   'the DM shares the poster with Nessa');
 
 select is(
-  (select player_visible_to from public.scriptorium_documents where id = '97000000-0000-4000-8000-000000000080'),
-  array['97000000-0000-4000-8000-000000000030']::uuid[], 'Nessa holds the handout');
+  (select row(audience, audience_members)::text from public.scriptorium_documents where id = '97000000-0000-4000-8000-000000000080'),
+  row('members'::public.audience, array['97000000-0000-4000-8000-000000000030']::uuid[])::text, 'Nessa holds the handout');
 
 -- ── A lens pair rides on a handout; players are shown only its Bright half ──
 
@@ -165,13 +165,13 @@ select lives_ok(
   'a private draft holding a lens pair saves as usual');
 
 select is(
-  (select row(player_visible_to, player_visible_fields)::text from public.npcs where id = '97000000-0000-4000-8000-000000000020'),
-  row(array['97000000-0000-4000-8000-000000000030']::uuid[], array['name']::text[])::text,
+  (select row(audience, audience_members, player_visible_fields)::text from public.npcs where id = '97000000-0000-4000-8000-000000000020'),
+  row('members'::public.audience, array['97000000-0000-4000-8000-000000000030']::uuid[], array['name']::text[])::text,
   'the NPC is now known to Nessa by name, and the real portrait stays withheld');
 
 select is(
-  (select player_visible_to from public.npcs where id = '97000000-0000-4000-8000-000000000021'),
-  '{}'::uuid[], 'an NPC from another campaign is never revealed, whatever the embed says');
+  (select row(audience, audience_members)::text from public.npcs where id = '97000000-0000-4000-8000-000000000021'),
+  row('nobody'::public.audience, '{}'::uuid[])::text, 'an NPC from another campaign is never revealed, whatever the embed says');
 
 select is(
   (select status::text from public.quests where id = '97000000-0000-4000-8000-000000000040'),
@@ -183,19 +183,19 @@ select is(
   'rumored', 'its entry beat becomes the rumour');
 
 select is(
-  (select visible_to from public.quest_beats where id = '97000000-0000-4000-8000-000000000041'),
+  (select audience_members from public.quest_beats where id = '97000000-0000-4000-8000-000000000041'),
   array['97000000-0000-4000-8000-000000000030']::uuid[],
   'and only for the member the handout was given to (fails if a handout shows the quest to the whole party)');
 
 select is(
-  (select row(visible_to, reveal_stats)::text from public.discovered_monsters
+  (select row(audience, audience_members, reveal_stats)::text from public.discovered_monsters
     where campaign_id = '97000000-0000-4000-8000-000000000010' and monster_id = '97000000-0000-4000-8000-000000000050'),
-  row(array['97000000-0000-4000-8000-000000000030']::uuid[], false)::text,
+  row('members'::public.audience, array['97000000-0000-4000-8000-000000000030']::uuid[], false)::text,
   'the monster is discovered by Nessa, stats still hidden');
 
 select is(
-  (select player_visible_to from public.locations where id = '97000000-0000-4000-8000-000000000060'),
-  '{}'::uuid[], 'a location set not to reveal stays unshared');
+  (select row(audience, audience_members)::text from public.locations where id = '97000000-0000-4000-8000-000000000060'),
+  row('nobody'::public.audience, '{}'::uuid[])::text, 'a location set not to reveal stays unshared');
 
 select is(
   (select jsonb_array_length(public.share_handout('97000000-0000-4000-8000-000000000080',
@@ -229,8 +229,8 @@ select set_config('request.jwt.claim.sub', '97000000-0000-4000-8000-000000000002
 
 select is(
   (select array_agg(title order by title)
-     from public.get_player_handouts('97000000-0000-4000-8000-000000000010', '97000000-0000-4000-8000-000000000030')),
-  array['Wanted poster'], 'Nessa lists the poster and nothing else of the DM''s');
+     from public.get_player_handouts('97000000-0000-4000-8000-000000000010')),
+  array['Wanted poster'], 'Nessa lists the poster and nothing else of the DM''s (she names no character: a player reads as their seat, #1292 2c decision 3)');
 
 select is_empty(
   $$ select id from public.scriptorium_documents $$,
@@ -268,8 +268,8 @@ select lives_ok(
   'the DM takes the poster back');
 
 select is(
-  (select player_visible_to from public.npcs where id = '97000000-0000-4000-8000-000000000020'),
-  array['97000000-0000-4000-8000-000000000030']::uuid[],
+  (select row(audience, audience_members)::text from public.npcs where id = '97000000-0000-4000-8000-000000000020'),
+  row('members'::public.audience, array['97000000-0000-4000-8000-000000000030']::uuid[])::text,
   'what it revealed stays revealed: knowledge is not taken back with the paper');
 
 reset role;
@@ -281,7 +281,7 @@ select is_empty(
   'an autosave of an unshared draft rings nothing');
 
 update public.scriptorium_documents
-   set player_visible_to = array['97000000-0000-4000-8000-000000000031']::uuid[]
+   set audience = 'members', audience_members = array['97000000-0000-4000-8000-000000000031']::uuid[]
  where id = '97000000-0000-4000-8000-000000000081';
 select ok(
   exists (select 1 from realtime.messages where topic = 'doorbell:97000000-0000-4000-8000-000000000010' and event = 'ring' and extension = 'broadcast' and payload ->> 'table' = 'scriptorium_documents'),
@@ -292,8 +292,8 @@ update public.scriptorium_documents
    set campaign_id = '97000000-0000-4000-8000-000000000011'
  where id = '97000000-0000-4000-8000-000000000081';
 select is(
-  (select player_visible_to from public.scriptorium_documents where id = '97000000-0000-4000-8000-000000000081'),
-  '{}'::uuid[], 'moving a shared document to another campaign withdraws it');
+  (select row(audience, audience_members)::text from public.scriptorium_documents where id = '97000000-0000-4000-8000-000000000081'),
+  row('nobody'::public.audience, '{}'::uuid[])::text, 'moving a shared document to another campaign withdraws it');
 
 select ok(
   exists (select 1 from realtime.messages where topic = 'doorbell:97000000-0000-4000-8000-000000000010' and event = 'ring' and extension = 'broadcast' and payload ->> 'table' = 'scriptorium_documents'),
@@ -301,7 +301,7 @@ select ok(
 
 update public.scriptorium_documents
    set campaign_id = '97000000-0000-4000-8000-000000000010',
-       player_visible_to = array['97000000-0000-4000-8000-000000000031']::uuid[]
+       audience = 'members', audience_members = array['97000000-0000-4000-8000-000000000031']::uuid[]
  where id = '97000000-0000-4000-8000-000000000081';
 -- Monsters do not cascade with their campaign (delete_campaign_with_homebrew
 -- disposes of them first), so clear this fixture's one before the delete.
@@ -311,11 +311,11 @@ select lives_ok(
   'deleting a campaign with a shared document in it still works (set null withdraws the share)');
 
 select is(
-  (select row(campaign_id, player_visible_to)::text from public.scriptorium_documents where id = '97000000-0000-4000-8000-000000000081'),
-  row(null::uuid, '{}'::uuid[])::text, 'the document survives, account-wide and held by nobody');
+  (select row(campaign_id, audience, audience_members)::text from public.scriptorium_documents where id = '97000000-0000-4000-8000-000000000081'),
+  row(null::uuid, 'nobody'::public.audience, '{}'::uuid[])::text, 'the document survives, account-wide and held by nobody');
 
 select throws_ok(
-  $$ update public.scriptorium_documents set player_visible_to = array['97000000-0000-4000-8000-000000000031']::uuid[]
+  $$ update public.scriptorium_documents set audience = 'members', audience_members = array['97000000-0000-4000-8000-000000000031']::uuid[]
       where id = '97000000-0000-4000-8000-000000000082' $$,
   '23514', null, 'an account-wide document cannot hold recipients');
 

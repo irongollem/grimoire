@@ -7,7 +7,7 @@ import { useLowArt } from "@/composables/useLowArt";
 import { useListLayout } from "@/composables/useListLayout";
 
 const pantheons = ref([
-  { id: "p1", name: "Faerunian", emblem_url: "https://cdn.test/e.webp", tags: [], player_visible_to: [] },
+  { id: "p1", name: "Faerunian", emblem_url: "https://cdn.test/e.webp", tags: [], audience: "nobody", audience_members: [] },
 ]);
 vi.mock("@/composables/deities/useDeities", () => ({
   useAllPantheons: () => ({ data: pantheons, isLoading: ref(false) }),
@@ -35,7 +35,7 @@ describe("PantheonListView in low art (#1179)", () => {
   // Bug: the pantheon list still downloads each emblem although art is off.
   it.each(["rows", "grid"] as const)("draws a %s entry with its deity count and no emblem", async (layout) => {
     useListLayout("pantheons", "rows").value = layout;
-    const wrapper = mount(PantheonListView, { global: { stubs: { RouterLink: true, AiImageBadge: true, PaywallModal: true, AudienceRevealControl: true } } });
+    const wrapper = mount(PantheonListView, { global: { stubs: { RouterLink: true, AiImageBadge: true, PaywallModal: true, AudienceValueRevealControl: true } } });
     await Promise.resolve();
     await Promise.resolve();
     expect(wrapper.text()).toContain("Faerunian");

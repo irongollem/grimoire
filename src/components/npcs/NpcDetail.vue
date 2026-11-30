@@ -43,7 +43,7 @@
       rich-text editor does not belong inside a popover.
     -->
     <div
-      v-if="npc?.id && form.player_visible_to.length"
+      v-if="npc?.id && form.audience !== 'nobody'"
       class="mb-4 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3"
     >
       <p class="text-label font-semibold text-muted-foreground mb-2">PARTY NOTES</p>
@@ -260,8 +260,8 @@ import NpcSidebar from '@/components/npcs/NpcSidebar.vue'
 import type { NpcArtTab } from '@/components/npcs/npcArtTabs'
 import { buildEntityContext, toPlainText } from '@/ai/utils'
 import NpcEditMobile from '@/components/npcs/NpcEditMobile.vue'
-import type { Npc, NpcInsert, StatBlock } from '@/types/npc.types'
-import type { Monster, MonsterSize } from '@/types/monster.types'
+import type { Npc, NpcForm, NpcInsert, StatBlock } from '@/types/npc.types'
+import type { Monster } from '@/types/monster.types'
 import { useCampaignStore } from '@/stores/campaign'
 import EntityCombobox from '@/components/common/controls/EntityCombobox.vue'
 import PlayerNotesWidget from '@/components/player/PlayerNotesWidget.vue'
@@ -496,7 +496,7 @@ function applyMonster(m: Monster) {
 // The stat block and its "include" toggle live in the draft beside the NPC's
 // own columns, so the row builder below is a pure function of the draft and
 // useRecordDraft can tell which columns the DM actually touched (#946).
-type NpcDraft = Omit<NpcInsert, 'notes' | 'size'> & { size: MonsterSize; statBlock: StatBlock; hasStatBlock: boolean }
+type NpcDraft = NpcForm & { statBlock: StatBlock; hasStatBlock: boolean }
 
 function toStatBlockDraft(sb: StatBlock | null | undefined): StatBlock {
   return {
@@ -564,7 +564,8 @@ function toNpcDraft(npc: Npc | null): NpcDraft {
     campaign_id: campaign.activeCampaignId,
     portrait_focal_point: cloneDraftValue(npc?.portrait_focal_point ?? null),
     player_visible_fields: [...(npc?.player_visible_fields ?? [])],
-    player_visible_to: [...(npc?.player_visible_to ?? [])],
+    audience: npc?.audience ?? 'nobody',
+    audience_members: [...(npc?.audience_members ?? [])],
     ai_provenance: cloneDraftValue(npc?.ai_provenance ?? null),
     statBlock: toStatBlockDraft(npc?.stat_block),
     hasStatBlock: !!npc?.stat_block,
@@ -586,7 +587,7 @@ const CONFLICT_LABELS: Partial<Record<keyof NpcDraft, string>> = {
   backstory: 'Backstory', status: 'Status', relationship: 'Relationship',
   portrait_url: 'Portrait', cutout_url: 'Cutout', disguise_name: 'Alter ego name',
   disguise_portrait_url: 'Alter ego portrait', tags: 'Tags', linked_monster_id: 'Linked monster',
-  player_visible_to: 'Revealed to', player_visible_fields: 'Revealed fields',
+  audience: 'Revealed to', audience_members: 'Revealed to', player_visible_fields: 'Revealed fields',
   statBlock: 'Stat block', hasStatBlock: 'Stat block',
 }
 const conflictLabels = computed(() => [
@@ -680,7 +681,6 @@ function buildPayload(d: NpcDraft): Omit<NpcInsert, 'notes'> {
     cutout_url: d.cutout_url || null,
     disguise_portrait_url: d.disguise_portrait_url || null,
     stat_block: buildStatBlock(d),
-    player_visible_to: d.player_visible_to,
   }
 }
 
@@ -718,8 +718,8 @@ async function save() {
     // Transition rule: old count 0 → new count ≥ 1 triggers; adding more
     // players to an already-visible NPC is silent (they already know it
     // exists).
-    const wasHidden = (props.npc?.player_visible_to?.length ?? 0) === 0;
-    const isNowVisible = form.player_visible_to.length > 0;
+    const wasHidden = (props.npc?.audience ?? 'nobody') === 'nobody';
+    const isNowVisible = form.audience !== 'nobody';
     const becameVisible = wasHidden && isNowVisible;
 
     let savedNpcId = props.npc?.id ?? null;

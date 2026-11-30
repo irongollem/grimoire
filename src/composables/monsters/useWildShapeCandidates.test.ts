@@ -104,16 +104,17 @@ describe("useWildShapeCandidates", () => {
     expect(data.value.map((c) => c.id).filter((id) => id.startsWith("u-")).sort()).toEqual(["u-2024", "u-none"]);
   });
 
-  it("a DM reads the whole index and never the player projection", async () => {
+  it("a DM playing a character reads what that character's player reads: the library half and the projection", async () => {
     const { data } = run(() => {
       useTableUiStore().enterTablePlay("m1");
       useCampaignStore().activeCampaignId = "camp-1";
       return useWildShapeCandidates(() => rules, () => ({ enabled: true }));
     });
     await flushPromises();
-    expect(mocks.indexOptions.at(-1)).toEqual({ enabled: true, sides: "both" });
-    expect(mocks.projectionCalls).toBe(0);
-    expect(data.value.map((c) => c.id)).toEqual(["srd_wolf"]);
+    // Fails if playing a character reads the DM's whole index again.
+    expect(mocks.indexOptions.at(-1)).toEqual({ enabled: true, sides: "library" });
+    expect(mocks.projectionCalls).toBe(1);
+    expect(data.value.map((c) => c.name)).toEqual(["Homebrew Cat", "Wolf"]);
   });
 
   it("reads nothing while disabled", async () => {

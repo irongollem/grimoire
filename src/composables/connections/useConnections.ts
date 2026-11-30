@@ -17,6 +17,8 @@ import { connectionsQueryKey, fetchConnections } from "@/lib/worldLinks/connecti
 import { endColumns, kinInsertFor, personKey } from "@/lib/kinship/keys";
 import type { Connection, ConnectionSource, WorldLink, WorldRef } from "@/types/connections.types";
 import type { AiProvenance } from "@/ai/provenance";
+import type { TablesUpdate } from "@/types/database.generated";
+import type { AudienceValue } from "@/types/audience.types";
 import type { KinKind, PersonKey } from "@/types/kinship.types";
 
 export { CONNECTIONS_KEY };
@@ -30,8 +32,8 @@ export interface CreateConnectionInput {
   choice: TypeChoice;
   note?: string;
   told?: string;
-  /** party_members ids the link is revealed to (links only; a record has no reveal of its own). */
-  playerVisibleTo?: string[];
+  /** Who the link is shown to (links only; a record has no reveal of its own). Absent: the table's default, nobody. */
+  audience?: AudienceValue;
   /** A membership's role; "Member" when absent. */
   role?: string;
   /** A kin parent's role, father or mother, when it is known. */
@@ -44,7 +46,7 @@ export interface UpdateLinkInput {
   id: string;
   note?: string;
   told?: string;
-  playerVisibleTo?: string[];
+  audience?: AudienceValue;
 }
 
 export interface RemoveConnectionInput {
@@ -202,7 +204,22 @@ function ends(subject: WorldRef, other: WorldRef, choice: Pick<TypeChoice, "subj
 }
 
 /** Every end column of `world_links`, so a re-aimed link can null the old ones in the same statement. */
-const LINK_END_COLUMNS = ["npc_id", "party_member_id", "faction_id", "location_id", "deity_id", "item_id", "canon_entry_id"] as const;
+const NO_LINK_ENDS = {
+  from_npc_id: null,
+  from_party_member_id: null,
+  from_faction_id: null,
+  from_location_id: null,
+  from_deity_id: null,
+  from_item_id: null,
+  from_canon_entry_id: null,
+  to_npc_id: null,
+  to_party_member_id: null,
+  to_faction_id: null,
+  to_location_id: null,
+  to_deity_id: null,
+  to_item_id: null,
+  to_canon_entry_id: null,
+} satisfies TablesUpdate<"world_links">;
 
 async function itemName(item: WorldRef, other: NamedRef): Promise<string> {
   if (other.kind === "item" && other.id === item.id) return other.name;
@@ -246,7 +263,7 @@ async function writeTie(input: CreateConnectionInput, campaignOverride?: string)
       // Absent fields take the table's defaults: no note, nothing told, nobody knows.
       ...(input.note !== undefined ? { note: input.note } : {}),
       ...(input.told !== undefined ? { told: input.told } : {}),
-      ...(input.playerVisibleTo !== undefined ? { player_visible_to: input.playerVisibleTo } : {}),
+      ...(input.audience !== undefined ? { audience: input.audience.audience, audience_members: input.audience.audience_members } : {}),
       ...(input.aiProvenance !== undefined ? { ai_provenance: input.aiProvenance } : {}),
     });
     if (error) throw error;
@@ -255,11 +272,11 @@ async function writeTie(input: CreateConnectionInput, campaignOverride?: string)
 
   switch (choice.home) {
     case "membership": {
-      const table = from.kind === "npc" ? "faction_npcs" : "faction_party_members";
-      const person = from.kind === "npc" ? { npc_id: from.id } : { party_member_id: from.id };
-      const { error } = await supabase
-        .from(table)
-        .insert({ ...person, faction_id: to.id, role: input.role ?? "Member", user_id: userId });
+      const membership = { faction_id: to.id, role: input.role ?? "Member", user_id: userId };
+      const { error } =
+        from.kind === "npc"
+          ? await supabase.from("faction_npcs").insert({ ...membership, npc_id: from.id })
+          : await supabase.from("faction_party_members").insert({ ...membership, party_member_id: from.id });
       if (error) throw error;
       return;
     }
@@ -274,25 +291,23 @@ async function writeTie(input: CreateConnectionInput, campaignOverride?: string)
       return;
     }
     case "npc_home":
-      return setColumn("npcs", from.id, { location_id: to.id });
+      return throwIfFailed(await supabase.from("npcs").update({ location_id: to.id }).eq("id", from.id));
     case "pc_place":
-      return setColumn("party_members", from.id, { current_location_id: to.id });
+      return throwIfFailed(await supabase.from("party_members").update({ current_location_id: to.id }).eq("id", from.id));
     case "keeper":
       // The venue holds the keeper: `to` is the location, `from` the NPC.
-      return setColumn("locations", to.id, { npc_owner_id: from.id });
+      return throwIfFailed(await supabase.from("locations").update({ npc_owner_id: from.id }).eq("id", to.id));
     case "seat":
-      return setColumn("factions", from.id, { seat_location_id: to.id });
+      return throwIfFailed(await supabase.from("factions").update({ seat_location_id: to.id }).eq("id", from.id));
     case "patron_deity":
-      return setColumn("party_members", from.id, { deity_id: to.id });
+      return throwIfFailed(await supabase.from("party_members").update({ deity_id: to.id }).eq("id", from.id));
     case "inventory": {
       const name = await itemName(to, other);
-      const row =
+      const stack = { item_id: to.id, name, quantity: 1, campaign_id: campaignId, user_id: userId };
+      const { error } =
         from.kind === "npc"
-          ? { table: "npc_inventory" as const, values: { npc_id: from.id } }
-          : { table: "party_inventory" as const, values: { carried_by: from.id } };
-      const { error } = await supabase
-        .from(row.table)
-        .insert({ ...row.values, item_id: to.id, name, quantity: 1, campaign_id: campaignId, user_id: userId });
+          ? await supabase.from("npc_inventory").insert({ ...stack, npc_id: from.id })
+          : await supabase.from("party_inventory").insert({ ...stack, carried_by: from.id });
       if (error) throw error;
       return;
     }
@@ -307,19 +322,7 @@ async function writeTie(input: CreateConnectionInput, campaignOverride?: string)
   }
 }
 
-async function setColumn(table: "npcs" | "party_members" | "locations" | "factions", id: string, values: Record<string, string | null>) {
-  const { error } = await supabase.from(table).update(values).eq("id", id);
-  if (error) throw error;
-}
-
-/** Clear a single-column tie, but only while the column still names the far end (someone else may have re-pointed it). */
-async function clearColumn(
-  table: "npcs" | "party_members" | "locations" | "factions",
-  rowId: string,
-  column: string,
-  expected: string,
-) {
-  const { error } = await supabase.from(table).update({ [column]: null }).eq("id", rowId).eq(column, expected);
+function throwIfFailed({ error }: { error: Error | null }): void {
   if (error) throw error;
 }
 
@@ -347,21 +350,40 @@ async function eraseTie(connection: Connection, subject: WorldRef): Promise<void
       return;
     }
     case "npc_home":
-      return clearColumn("npcs", connection.row_id, "location_id", byKind("location").id);
+      // Cleared only while the column still names the far end (someone else may have re-pointed it).
+      return throwIfFailed(
+        await supabase.from("npcs").update({ location_id: null }).eq("id", connection.row_id).eq("location_id", byKind("location").id),
+      );
     case "pc_place":
-      return clearColumn("party_members", connection.row_id, "current_location_id", byKind("location").id);
+      return throwIfFailed(
+        await supabase
+          .from("party_members")
+          .update({ current_location_id: null })
+          .eq("id", connection.row_id)
+          .eq("current_location_id", byKind("location").id),
+      );
     case "keeper":
-      return clearColumn("locations", connection.row_id, "npc_owner_id", byKind("npc").id);
+      return throwIfFailed(
+        await supabase.from("locations").update({ npc_owner_id: null }).eq("id", connection.row_id).eq("npc_owner_id", byKind("npc").id),
+      );
     case "seat":
-      return clearColumn("factions", connection.row_id, "seat_location_id", byKind("location").id);
+      return throwIfFailed(
+        await supabase
+          .from("factions")
+          .update({ seat_location_id: null })
+          .eq("id", connection.row_id)
+          .eq("seat_location_id", byKind("location").id),
+      );
     case "patron_deity":
-      return clearColumn("party_members", connection.row_id, "deity_id", byKind("deity").id);
+      return throwIfFailed(
+        await supabase.from("party_members").update({ deity_id: null }).eq("id", connection.row_id).eq("deity_id", byKind("deity").id),
+      );
     case "inventory": {
       const person = subject.kind === "item" ? other : subject;
-      const { error } = await supabase
-        .from(person.kind === "npc" ? "npc_inventory" : "party_inventory")
-        .delete()
-        .eq("id", connection.row_id);
+      const { error } =
+        person.kind === "npc"
+          ? await supabase.from("npc_inventory").delete().eq("id", connection.row_id)
+          : await supabase.from("party_inventory").delete().eq("id", connection.row_id);
       if (error) throw error;
       return;
     }
@@ -405,11 +427,11 @@ export function useCreateConnectionInCampaign() {
 export function useUpdateLink() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, note, told, playerVisibleTo }: UpdateLinkInput): Promise<void> => {
+    mutationFn: async ({ id, note, told, audience }: UpdateLinkInput): Promise<void> => {
       const patch = {
         ...(note !== undefined ? { note } : {}),
         ...(told !== undefined ? { told } : {}),
-        ...(playerVisibleTo !== undefined ? { player_visible_to: playerVisibleTo } : {}),
+        ...(audience !== undefined ? { audience: audience.audience, audience_members: audience.audience_members } : {}),
       };
       const { error } = await supabase.from("world_links").update(patch).eq("id", id);
       if (error) throw error;
@@ -421,7 +443,7 @@ export function useUpdateLink() {
 export interface UpdateTieAudienceInput {
   connection: Connection;
   subject: WorldRef;
-  playerVisibleTo: string[];
+  audience: AudienceValue;
 }
 
 /**
@@ -431,16 +453,19 @@ export interface UpdateTieAudienceInput {
 export function useUpdateTieAudience() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ connection, subject, playerVisibleTo }: UpdateTieAudienceInput): Promise<void> => {
+    mutationFn: async ({ connection, subject, audience }: UpdateTieAudienceInput): Promise<void> => {
+      const pair = { audience: audience.audience, audience_members: audience.audience_members };
       if (connection.source === "link") {
-        const { error } = await supabase.from("world_links").update({ player_visible_to: playerVisibleTo }).eq("id", connection.row_id);
+        const { error } = await supabase.from("world_links").update(pair).eq("id", connection.row_id);
         if (error) throw error;
         return;
       }
       if (connection.source === "membership") {
         const personKind = subject.kind === "faction" ? connection.other_kind : subject.kind;
-        const table = personKind === "npc" ? "faction_npcs" : "faction_party_members";
-        const { error } = await supabase.from(table).update({ player_visible_to: playerVisibleTo }).eq("id", connection.row_id);
+        const { error } =
+          personKind === "npc"
+            ? await supabase.from("faction_npcs").update(pair).eq("id", connection.row_id)
+            : await supabase.from("faction_party_members").update(pair).eq("id", connection.row_id);
         if (error) throw error;
         return;
       }
@@ -474,15 +499,11 @@ export function useRetypeConnection() {
       const other: NamedRef = { kind: connection.other_kind as LinkKind, id: connection.other_id, name: connection.other_name };
 
       if (connection.source === "link" && !choice.home) {
-        const patch: Record<string, string | null> = { type: choice.key };
-        if (connection.outward !== choice.subjectIsFrom) {
-          // Re-aimed: null every end column, then set the two the new direction names.
-          for (const col of LINK_END_COLUMNS) {
-            patch[`from_${col}`] = null;
-            patch[`to_${col}`] = null;
-          }
-          Object.assign(patch, linkInsert(subject, other, choice));
-        }
+        // Re-aimed: null every end column, then set the two the new direction names.
+        const patch: TablesUpdate<"world_links"> =
+          connection.outward !== choice.subjectIsFrom
+            ? { ...NO_LINK_ENDS, ...linkInsert(subject, other, choice) }
+            : { type: choice.key };
         const { error } = await supabase.from("world_links").update(patch).eq("id", connection.row_id);
         if (error) throw error;
         return;
@@ -509,7 +530,9 @@ export function useRetypeConnection() {
         choice,
         ...(connection.note !== null ? { note: connection.note } : {}),
         ...(connection.told !== null ? { told: connection.told } : {}),
-        ...(connection.player_visible_to !== null ? { playerVisibleTo: connection.player_visible_to } : {}),
+        ...(connection.audience !== null && connection.audience_members !== null
+          ? { audience: { audience: connection.audience, audience_members: connection.audience_members } }
+          : {}),
         ...(connection.role !== null ? { role: connection.role } : {}),
       });
       await eraseTie(connection, subject);

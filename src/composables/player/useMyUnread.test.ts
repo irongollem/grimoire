@@ -50,7 +50,7 @@ describe("useMyUnread", () => {
     const q = mountWith(newQc(), () => useMyUnread());
     await flushPromises();
     expect(q.data.value).toEqual(rows);
-    expect(rpcCalls()).toEqual([{ p_campaign_id: "c1", p_preview_member_id: null }]);
+    expect(rpcCalls()).toEqual([{ p_campaign_id: "c1" }]);
   });
 
   // Fails if a DM playing a member reads their own (empty) set: the played character's dots would never show.
@@ -60,7 +60,7 @@ describe("useMyUnread", () => {
     fake.onRpc("get_my_unread", () => []);
     mountWith(newQc(), () => useMyUnread());
     await flushPromises();
-    expect(rpcCalls()).toEqual([{ p_campaign_id: "c1", p_preview_member_id: "m7" }]);
+    expect(rpcCalls()).toEqual([{ p_campaign_id: "c1", p_play_as_member_id: "m7" }]);
   });
 
   // Fails if an error is swallowed into "nothing unread" (a dot that silently never lights).

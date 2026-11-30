@@ -6,7 +6,7 @@
     </template>
 
     <template v-if="entry !== null" #who>
-      <AudienceRevealControl :visible-to="entry.player_visible_to" :name="member.name" @change="setAudience" />
+      <AudienceValueRevealControl :audience="entry.audience" :audience-members="entry.audience_members" :name="member.name" @change="setAudience" />
       <EntryArcPicker :entry="entry" />
     </template>
 
@@ -64,7 +64,7 @@
  */
 import AppButton from "@/components/common/controls/AppButton.vue";
 import ListSkeleton from "@/components/common/feedback/ListSkeleton.vue";
-import AudienceRevealControl from "@/components/common/reveal/AudienceRevealControl.vue";
+import AudienceValueRevealControl from "@/components/common/reveal/AudienceValueRevealControl.vue";
 import ConnectionsSection from "@/components/connections/ConnectionsSection.vue";
 import CanonBlock from "./kit/CanonBlock.vue";
 import CanonEntryPane from "./kit/CanonEntryPane.vue";
@@ -82,6 +82,7 @@ import { useEntryQuestLinks } from "@/composables/canon/useEntryQuestLinks";
 import { usePassageList } from "@/composables/canon/usePassageList";
 import { useCampaignSessions } from "@/composables/sessions/useCampaignSessions";
 import { IconAdd } from "@/lib/icons";
+import type { AudienceValue } from "@/types/audience.types";
 import type { PartyMember } from "@/types/party.types";
 
 const { member } = defineProps<{ member: PartyMember }>();
@@ -93,8 +94,8 @@ const { passages, adding, addPassage, move, removePassage } = usePassageList(() 
 const questLinks = useEntryQuestLinks(() => entry.value?.id ?? null);
 const { data: sessions } = useCampaignSessions();
 
-function setAudience(next: string[]) {
-  if (entry.value !== null) update({ id: entry.value.id, patch: { player_visible_to: next } });
+function setAudience(next: AudienceValue) {
+  if (entry.value !== null) update({ id: entry.value.id, patch: next });
 }
 
 </script>

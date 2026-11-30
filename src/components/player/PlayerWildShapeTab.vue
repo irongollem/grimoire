@@ -194,7 +194,7 @@ const { ruleset } = useRuleset();
 // A player cannot read the `monsters` table at all, so a beast the DM made (and
 // pinned or revealed for this druid) comes through the projection; a DM gets
 // their own rows. Neither branch filters by campaign scope.
-const { data: discoveries } = usePlayerDiscoveries();
+const { data: discoveries } = usePlayerDiscoveries(() => member.id);
 const { data: pinnedForms } = usePinnedForms();
 
 const memberId = computed(() => member.id);
@@ -202,12 +202,10 @@ const { isDruid, isCircleOfMoon, rules } = useWildshapeDruid(memberId, () => mem
 
 const activeWildshape = computed<WildshapeState | null>(() => (member.wildshape_state as WildshapeState | null) ?? null);
 
-// Both lists are narrowed to THIS character. A player's own reads already
-// are, by RLS; a DM looking at one sheet reads every member's pins and every
-// discovery, and would otherwise offer this druid another character's forms.
+// Discoveries are `get_player_discoveries` for the character being played, already only theirs. Pins are read for
+// every member (a DM looking at one sheet reads them all), so those are narrowed to THIS druid.
 const discoveredKeys = computed(() => new Set<string>(
   (discoveries.value ?? [])
-    .filter((d) => d.visible_to === null || d.visible_to.includes(member.id))
     .flatMap((d) => [d.monster_id, d.library_monster_id].filter(Boolean) as string[]),
 ));
 const pinnedKeys = computed(() => new Set<string>(

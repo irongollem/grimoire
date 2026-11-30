@@ -135,9 +135,9 @@ select throws_ok(
 -- ── the player projection still works ───────────────────────────────────────
 
 reset role;
-insert into public.puzzle_rooms (id, user_id, campaign_id, name, player_visible_to, library_dungeon_feature_id)
+insert into public.puzzle_rooms (id, user_id, campaign_id, name, audience, audience_members, library_dungeon_feature_id)
 values ('10600000-0000-4000-8000-000000000081', '10600000-0000-4000-8000-000000000002', '10600000-0000-4000-8000-000000000010',
-        'The riddle door', array['10600000-0000-4000-8000-0000000000e1']::uuid[], (select id from public.library_dungeon_features order by id limit 1));
+        'The riddle door', 'members', array['10600000-0000-4000-8000-0000000000e1']::uuid[], (select id from public.library_dungeon_features order by id limit 1));
 set local role authenticated;
 select pg_temp.as_user(3);
 select is(

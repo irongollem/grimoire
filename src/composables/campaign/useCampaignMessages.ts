@@ -693,7 +693,7 @@ export function useCampaignMessages() {
     const { data, error } = await supabase.rpc("claim_vendor_offer", {
       p_message_id: messageId,
       p_payer_name: payerName,
-      p_party_member_id: partyMemberId,
+      p_party_member_id: partyMemberId ?? undefined,
     });
     if (error) throw error;
     const idx = messages.value.findIndex(m => m.id === messageId);
@@ -704,7 +704,7 @@ export function useCampaignMessages() {
     const { data, error } = await supabase.rpc("claim_currency_drop", {
       p_message_id: messageId,
       p_claimer_name: claimerName,
-      p_party_member_id: partyMemberId,
+      p_party_member_id: partyMemberId ?? undefined,
     });
     if (error) throw error;
     const idx = messages.value.findIndex(m => m.id === messageId);
@@ -715,8 +715,8 @@ export function useCampaignMessages() {
     const { data, error } = await supabase.rpc("claim_item_drop", {
       p_message_id: messageId,
       p_claimer_name: claimerName,
-      p_party_member_id: partyMemberId,
-      p_npc_id: npcId ?? null,
+      p_party_member_id: partyMemberId ?? undefined,
+      p_npc_id: npcId ?? undefined,
     });
     if (error) throw error;
     const idx = messages.value.findIndex(m => m.id === messageId);
@@ -760,7 +760,7 @@ export function useCampaignMessages() {
       p_qty:             qty,
       p_claimer_user_id: auth.user!.id,
       p_claimer_name:    claimerName,
-      p_party_member_id: partyMemberId,
+      p_party_member_id: partyMemberId ?? undefined,
     });
     if (error) throw error;
     const result = data as { qty_grabbed: number; quantity_remaining: number };
@@ -892,7 +892,7 @@ export function useCampaignMessages() {
     const { data, error } = await supabase.rpc("claim_player_offer", {
       p_message_id: messageId,
       p_buyer_name: buyerName,
-      p_party_member_id: buyerPartyMemberId,
+      p_party_member_id: buyerPartyMemberId ?? undefined,
     });
     if (error) throw error;
     const idx = messages.value.findIndex(m => m.id === messageId);

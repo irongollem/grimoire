@@ -71,9 +71,9 @@ describe("an ally's spells", () => {
 
   // The sheet row carries the levels spent on classes, never the character's level (which counts unspent ones). A caster
   // with 2 unspent levels and Wizard 3 is a 3rd-level spellcaster with +2 proficiency, so a save DC of 8 + 2 + 3 = 13.
-  // Bug caught: the description and the fallback proficiency read the character's level (5th, +3).
+  // The row's proficiency bonus is the database's, derived from the levels spent. Bug caught: the description read the character's level (5th).
   it("describes and scores the caster by the levels spent", () => {
-    const s = sheets({ spells: [grant("Fireball", 3)], member: { levels_spent: 3, proficiency_bonus: 0 } });
+    const s = sheets({ spells: [grant("Fireball", 3)], member: { levels_spent: 3, proficiency_bonus: 2 } });
     const entry = allySpellcastingEntries(s, "pm-1", undefined)[0];
     expect(entry?.description).toContain("3rd-level spellcaster");
     expect(castable(s)[0].entry.structured).toMatchObject({ save: { dc: 13 } });

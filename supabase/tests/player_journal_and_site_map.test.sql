@@ -50,8 +50,8 @@ insert into public.quest_objectives (id, quest_id, description, status) values
   ('79800000-0000-4000-8000-000000000043', '79800000-0000-4000-8000-000000000030', 'Avenge Sildar',    'dormant');
 
 -- A site with two rooms; one explored, one not.
-insert into public.locations (id, user_id, campaign_id, name, location_type, map_url, is_map_shared, player_visible_to) values
-  ('79800000-0000-4000-8000-000000000050', '79800000-0000-4000-8000-000000000001', '79800000-0000-4000-8000-000000000010', 'Caldron Caves', 'dungeon', 'https://example.invalid/map.webp', true, array['79800000-0000-4000-8000-000000000020']::uuid[]);
+insert into public.locations (id, user_id, campaign_id, name, location_type, map_url, is_map_shared, audience, audience_members) values
+  ('79800000-0000-4000-8000-000000000050', '79800000-0000-4000-8000-000000000001', '79800000-0000-4000-8000-000000000010', 'Caldron Caves', 'dungeon', 'https://example.invalid/map.webp', true, 'members', array['79800000-0000-4000-8000-000000000020']::uuid[]);
 insert into public.locations (id, user_id, campaign_id, name, location_type, parent_id) values
   ('79800000-0000-4000-8000-000000000051', '79800000-0000-4000-8000-000000000001', '79800000-0000-4000-8000-000000000010', 'Sunken courtyard', 'room', '79800000-0000-4000-8000-000000000050'),
   ('79800000-0000-4000-8000-000000000052', '79800000-0000-4000-8000-000000000001', '79800000-0000-4000-8000-000000000010', 'The vault',        'room', '79800000-0000-4000-8000-000000000050');
@@ -186,8 +186,7 @@ select is(
 -- ── DM preview ──────────────────────────────────────────────────────────────
 --
 -- Without this the DM cannot see what the journal shows, because a DM's own
--- campaign_members row has a null party_member_id and matches nothing in
--- player_visible_to — the feature would be unpreviewable by the one person able
+-- campaign_members row has a null party_member_id and -- the audience of any row — the feature would be unpreviewable by the one person able
 -- to change what it reveals.
 
 reset role;
@@ -204,11 +203,11 @@ select is(
 
 select set_config('request.jwt.claims', '{"sub":"79800000-0000-4000-8000-000000000002","role":"authenticated"}', true);
 
-select is(
-  jsonb_array_length((public.get_player_visible_site_state(
-     '79800000-0000-4000-8000-000000000050', '79800000-0000-4000-8000-000000000020'))->'spaces'),
-  0,
-  'a player cannot use the preview argument to read as somebody else'
+select throws_ok(
+  $$ select public.get_player_visible_site_state(
+     '79800000-0000-4000-8000-000000000050', '79800000-0000-4000-8000-000000000020') $$,
+  '42501', 'Only the campaign DM plays a character',
+  'a player cannot use the play-as argument to read as somebody else (#1292 2c decision 2: refused, was an empty answer)'
 );
 
 reset role;

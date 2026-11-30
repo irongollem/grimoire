@@ -8,7 +8,7 @@
  */
 import { computed, toValue, type MaybeRefOrGetter } from "vue";
 import { useQuery } from "@tanstack/vue-query";
-import { supabase } from "@/lib/supabase";
+import { fromDynamicTable } from "@/lib/supabaseDynamic";
 import { isUuid } from "@/lib/library/contentIdentity";
 import { entityRefKey, type EntityRef } from "@/scriptorium/lib/entityEmbeds";
 
@@ -26,7 +26,7 @@ const NAME_SOURCES: Partial<Record<EntityRef["type"], { table: string; column: s
 
 async function readNames(table: string, column: string, ids: string[]): Promise<{ id: string; name: string }[]> {
   if (ids.length === 0) return [];
-  const { data, error } = await supabase.from(table).select(`id, ${column}`).in("id", ids);
+  const { data, error } = await fromDynamicTable(table).select(`id, ${column}`).in("id", ids);
   if (error) throw error;
   const out: { id: string; name: string }[] = [];
   for (const row of (data ?? []) as unknown as Record<string, unknown>[]) {

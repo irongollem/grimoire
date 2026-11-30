@@ -10,6 +10,9 @@ import { MAP_LIVE_VERSION } from "@/types/mapLive.types";
 // database's and are proven in supabase/tests/save_styled_site_picture.test.sql. This file holds the client to
 // sending one call with the right key.
 const mocks = vi.hoisted(() => ({ rpc: vi.fn() }));
+/** What supabase-js hands back: awaited for the answer, and `overrideTypes()` (type-level only) hands back the same call. */
+const answer = (result: { data: unknown; error: Error | null }) =>
+  Object.assign(Promise.resolve(result), { overrideTypes: () => Promise.resolve(result) });
 vi.mock("@/lib/supabase", () => ({ supabase: { rpc: mocks.rpc }, getCurrentUser: () => ({ id: "user-1" }) }));
 
 const { useSaveStyledSitePicture } = await import("@/composables/locations/useSaveStyledSitePicture");
@@ -36,7 +39,7 @@ const makePlay = (): StyledPlay => ({
 });
 
 beforeEach(() => {
-  mocks.rpc.mockReset().mockResolvedValue({ data: { id: "site", source_map_id: "walls-1" }, error: null });
+  mocks.rpc.mockReset().mockImplementation(() => answer({ data: { id: "site", source_map_id: "walls-1" }, error: null }));
 });
 
 describe("useSaveStyledSitePicture", () => {
@@ -58,7 +61,7 @@ describe("useSaveStyledSitePicture", () => {
   it("a second save of the same render sends the same key, so a lost answer cannot make a second map", async () => {
     const play = makePlay();
     const { result, unmount } = withQueryClient(() => useSaveStyledSitePicture());
-    mocks.rpc.mockResolvedValueOnce({ data: null, error: new Error("connection dropped") });
+    mocks.rpc.mockImplementationOnce(() => answer({ data: null, error: new Error("connection dropped") }));
     await expect(result.mutateAsync({ id: "site", mapUrl: "a.png", calibration, play })).rejects.toThrow("connection dropped");
     await result.mutateAsync({ id: "site", mapUrl: "b.png", calibration, play });
     const [first, second] = mocks.rpc.mock.calls.map(([, args]) => args.p_request_id);

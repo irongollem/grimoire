@@ -1,3 +1,4 @@
+import type { Tables, TablesInsert } from "./database.generated.ts";
 import type { SpellcastingBlock } from "./npc.types.ts";
 import type { VersionedContentMetadata } from "./content.types.ts";
 import type { AiProvenance } from "../ai/provenance.ts";
@@ -38,7 +39,7 @@ export type MonsterSize = (typeof MONSTER_SIZES)[number];
  * thinks. Every field is optional, and a filled field wins over the one `tacticalProfile` derives from the stat block.
  * Carried inside the stat block (the database's stat-block guard passes unknown keys through), so it needs no column.
  */
-export interface MonsterTactics {
+export type MonsterTactics = {
   role?: "brute" | "skirmisher" | "artillery" | "controller" | "leader" | "lurker";
   targets?: "nearest" | "most_wounded" | "spellcasters_first" | "lowest_armor";
   /** `breaksAt` is a share of maximum hit points, 0 to 1; 0 means it never breaks. */
@@ -46,9 +47,9 @@ export interface MonsterTactics {
   cover?: "ignores" | "when_cheap" | "fights_from";
   /** The DM's own line about how it fights. Carried through, never interpreted. */
   note?: string;
-}
+};
 
-export interface MonsterStatBlock {
+export type MonsterStatBlock = {
   armor_class: number;
   hit_points: string; // pure dice expr, e.g. "8d8+16"
   speed: string; // e.g. "30 ft."
@@ -79,7 +80,7 @@ export interface MonsterStatBlock {
   spellcasting?: SpellcastingBlock;
   /** How the AI plays this creature (#1203); absent means everything is derived from the numbers above. */
   tactics?: MonsterTactics;
-}
+};
 
 /**
  * One row of `browse_monsters` (#972): just what a bestiary card paints. The
@@ -87,7 +88,7 @@ export interface MonsterStatBlock {
  * they are null when a block lacks one. Never seed a `Monster` cache with this
  * (`useResolvedMonster` reads full rows from those keys).
  */
-export interface MonsterBrowseRow {
+export type MonsterBrowseRow = {
   id: string;
   name: string;
   size: MonsterSize;
@@ -102,46 +103,70 @@ export interface MonsterBrowseRow {
   challenge_rating: string | null;
   armor_class: number | null;
   hit_points: string | null;
-}
+};
 
-export interface Monster extends VersionedContentMetadata {
-  id: string;
-  user_id: string;
-  /** NULL = available in every campaign; set = only visible when that campaign
-   *  is active. Shared library_monsters rows are always null — they are gated
-   *  by the campaign's enabled sources instead. */
-  campaign_id: string | null;
-  name: string;
-  monster_type: MonsterType;
-  size: MonsterSize;
-  alignment: string;
-  habitat: string | null;
-  /** Library rows only: what the creature is good for on the road (`library_monsters.travel`, #1222); read with
-   *  `beastTravelOf`. A campaign's own monsters have none. */
-  travel?: unknown;
-  lair_location_id?: string | null; // user monsters only — SRD rows are shared content with no location FK
-  source: string | null;       // Open5e document slug when imported, or free text
-  source_title?: string | null; // Open5e document full title
-  source_url?: string | null;   // Open5e document URL
-  tags: string[];
-  stat_block: MonsterStatBlock;
-  description?: string | null;
-  notes: string | null;
-  image_url: string | null;    // portrait / profile image (tall)
-  cutout_url: string | null;   // the creature alone on a transparent background — Scriptorium books prefer this over image_url (#917)
-  portrait_focal_point?: { x: number; y: number } | null;
-  ai_provenance?: AiProvenance | null;
-  created_at: string;
-  updated_at: string;
-  is_shared?: boolean;            // true for read-only shared library_monsters rows, whatever the publisher
-  open5e_import?: boolean;     // true when the row was upserted by Open5e sync
-}
+/**
+ * A creature, as `monsters` holds it, and read the same way for a shared
+ * `library_monsters` row. Column notes:
+ *
+ * - `campaign_id`: null is available in every campaign; set is only visible
+ *   when that campaign is active. Shared library rows are always null, they
+ *   are gated by the campaign's enabled sources instead.
+ * - `travel`: library rows only, what the creature is good for on the road
+ *   (`library_monsters.travel`, #1222); read with `beastTravelOf`. A
+ *   campaign's own monsters have none.
+ * - `lair_location_id`: user monsters only, shared rows have no location FK.
+ * - `source`: Open5e document slug when imported, or free text;
+ *   `source_title` / `source_url` are the document's full title and URL.
+ * - `cutout_url`: the creature alone on a transparent background; Scriptorium
+ *   books prefer it over `image_url`, the tall portrait (#917).
+ * - `is_shared`: true for read-only shared `library_monsters` rows, whatever
+ *   the publisher.
+ * - `open5e_import`: true when the row was upserted by Open5e sync.
+ *
+ * What the columns mean beyond their type:
+ * - `lair_location_id`: user monsters only — SRD rows are shared content with no location FK.
+ * - `source_title`: Open5e document full title.
+ * - `source_url`: Open5e document URL.
+ * - `image_url`: portrait / profile image (tall)
+ */
+export type Monster = Omit<
+  Tables<"monsters">,
+  | "monster_type"
+  | "size"
+  | "stat_block"
+  | "portrait_focal_point"
+  | "ai_provenance"
+  | "demo_source"
+  | "ruleset"
+  | "conceptual_key"
+  | "source_document_key"
+  | "source_record_key"
+  | "source_revision"
+  | "source_license"
+  | "provenance"
+  | "lair_location_id"
+  | "source_title"
+  | "source_url"
+  | "description"
+  | "open5e_import"
+> &
+  VersionedContentMetadata &
+  Partial<Pick<Tables<"monsters">, "lair_location_id" | "source_title" | "source_url" | "description" | "open5e_import">> & {
+    monster_type: MonsterType;
+    size: MonsterSize;
+    stat_block: MonsterStatBlock;
+    portrait_focal_point?: { x: number; y: number } | null;
+    ai_provenance?: AiProvenance | null;
+    travel?: unknown;
+    is_shared?: boolean;
+  };
 
 /**
  * What a *player* receives, which is not a `Monster` (#842).
  *
  * `get_player_visible_monsters` returns `stat_block` as **null** whenever the
- * DM has not revealed a creature's stats — the gate is `reveal_stats`, and
+ * DM has not revealed a creature's stats: the gate is `reveal_stats`, and
  * withholding is the whole point of that column. `monsters.stat_block` is NOT
  * NULL, so `Monster` is accurate for a row and wrong for a projection.
  *
@@ -151,8 +176,8 @@ export interface Monster extends VersionedContentMetadata {
  * always there.
  *
  * So player surfaces take this type instead, and the compiler tells their
- * authors what a DM-surface author never has to think about. The alternative —
- * optional-chaining `stat_block` at all ~30 call sites — would silence the
+ * authors what a DM-surface author never has to think about. The alternative,
+ * optional-chaining `stat_block` at all ~30 call sites, would silence the
  * distinction rather than express it, and leave the next player surface to
  * rediscover it the same way.
  */
@@ -161,7 +186,25 @@ export type PlayerVisibleMonster = Omit<Monster, "stat_block"> & {
 };
 
 
-export type MonsterInsert = Omit<Monster, "id" | "user_id" | "created_at" | "updated_at">;
+export type MonsterInsert = Omit<
+  TablesInsert<"monsters">,
+  | "id"
+  | "user_id"
+  | "created_at"
+  | "updated_at"
+  | "demo_source"
+  | "monster_type"
+  | "size"
+  | "stat_block"
+  | "portrait_focal_point"
+  | "ai_provenance"
+> & {
+  monster_type?: MonsterType;
+  size?: MonsterSize;
+  stat_block?: MonsterStatBlock;
+  portrait_focal_point?: { x: number; y: number } | null;
+  ai_provenance?: AiProvenance | null;
+};
 export type MonsterUpdate = Partial<MonsterInsert>;
 
 /** A monster as a picker or a name lookup needs it: no stat block, no
@@ -189,28 +232,23 @@ export interface MonsterIndexEntry {
   user_id: string | null;
 }
 
-export interface DiscoveredMonster {
-  id: string;
-  campaign_id: string;
-  monster_id: string | null;   // custom monster FK
-  library_monster_id: string | null;     // SRD monster stable ID e.g. "srd_aboleth"
-  visible_to: string[] | null; // null = whole party (legacy); array = specific party_member_ids
-  /**
-   * Whether the party may see this creature's numbers. **False withholds the
-   * challenge rating too** — `get_player_visible_monsters` nulls the whole
-   * `stat_block`, and the CR lives inside it, so the bestiary shows "CR ???".
-   *
-   * An earlier revision of this comment said "false = name/art/CR only", which
-   * the code has never done. The behaviour was right and the comment was wrong:
-   * CR is a spoiler, decided 7 Sep 2026 (#842). Pinned by
-   * `supabase/tests/monster_stat_reveal.test.sql`, so passing "just the CR"
-   * through — which that comment invited — now fails rather than leaking.
-   *
-   * What players do get before the reveal is the name and the art: they met the
-   * thing, they just have not measured it.
-   */
-  reveal_stats: boolean;
-  discovered_at: string;
-}
+/**
+ * A monster the party has met, as `discovered_monsters` holds it. `monster_id` is the custom monster's FK;
+ * `library_monster_id` a shared monster's stable id, e.g. "srd_aboleth".
+ *
+ * What the columns mean beyond their type:
+ * - `monster_id`: custom monster FK.
+ * - `audience`: Who the party's discovery is for: nobody, the party (a late joiner too), or `audience_members` (#1292
+ *   PR 6a).
+ * - `reveal_stats`: Whether the party may see this creature's numbers. **False withholds the challenge rating too** —
+ *   `get_player_visible_monsters` nulls the whole `stat_block`, and the CR lives inside it, so the
+ *   bestiary shows "CR ???". An earlier revision of this comment said "false = name/art/CR only",
+ *   which the code has never done. The behaviour was right and the comment was wrong: CR is a
+ *   spoiler, decided 7 Sep 2026 (#842). Pinned by `supabase/tests/monster_stat_reveal.test.sql`, so
+ *   passing "just the CR" through — which that comment invited — now fails rather than leaking. What
+ *   players do get before the reveal is the name and the art: they met the thing, they just have not
+ *   measured it.
+ */
+export type DiscoveredMonster = Tables<"discovered_monsters">;
 
-export type DiscoveredMonsterInsert = Omit<DiscoveredMonster, "id" | "discovered_at" | "reveal_stats"> & { reveal_stats?: boolean };
+export type DiscoveredMonsterInsert = Omit<TablesInsert<"discovered_monsters">, "id" | "discovered_at">;

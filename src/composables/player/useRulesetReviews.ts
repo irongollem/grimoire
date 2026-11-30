@@ -44,7 +44,7 @@ export function useAcknowledgeRulesetReviews() {
     }) => {
       const { error } = await supabase.rpc("acknowledge_ruleset_reviews", {
         p_party_member_id: partyMemberId,
-        p_flag_types: flagTypes,
+        p_flag_types: flagTypes ?? undefined,
       });
       if (error) throw error;
     },

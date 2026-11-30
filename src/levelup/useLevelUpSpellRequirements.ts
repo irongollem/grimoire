@@ -66,22 +66,20 @@ export interface LevelUpSpellRequirements {
   cantripCount: number;
 }
 
-interface RequirementRow {
-  spell_count: number;
-  cantrip_count: number;
-}
-
 async function fetchRequirements(args: LevelUpSpellRequirementArgs): Promise<LevelUpSpellRequirements> {
+  if (!args.memberId || !args.className || args.newClassLevel === null) {
+    throw new Error("level_up_spell_requirements needs a character, a class and a class level; enabled guarantees them");
+  }
   const { data, error } = await supabase.rpc("level_up_spell_requirements", {
     p_member_id: args.memberId,
     p_class_name: args.className,
     p_new_class_level: args.newClassLevel,
-    p_definition_kind: args.definitionKind,
-    p_definition_id: args.definitionId,
-    p_subclass_definition_id: args.subclassDefinitionId,
+    p_definition_kind: args.definitionKind ?? undefined,
+    p_definition_id: args.definitionId ?? undefined,
+    p_subclass_definition_id: args.subclassDefinitionId ?? undefined,
   });
   if (error) throw error;
-  const row = (data as RequirementRow[] | null)?.[0];
+  const row = data?.[0];
   if (!row) throw new Error("level_up_spell_requirements returned no row");
   return { spellCount: row.spell_count, cantripCount: row.cantrip_count };
 }

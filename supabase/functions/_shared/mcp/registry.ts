@@ -346,6 +346,8 @@ const AOE_SHAPE = [
 const CANON_CREATE_PART = ["premise", "truth", "force", "secret", "question", "lore"] as const;
 const PREMISE_KIND = ["pitch", "theme", "table", "voice", "look", "line", "veil"] as const;
 const KNOWLEDGE_MARK = ["all", "some", "secret"] as const;
+// The audience value (#1292, `public.audience`); the pair with `audience_members` is checked in `validateFields`.
+const AUDIENCE_VALUES = ["nobody", "party", "members"] as const;
 
 // src/types/trap.types.ts
 const TRAP_TYPE = ["Mechanical", "Magical", "Hybrid", "Environmental"] as const;
@@ -869,7 +871,16 @@ export const ENTITY_REGISTRY: Record<string, EntityDef> = {
             "Only when part is truth: who knows it. Only truths marked all reach the AI generators.",
         },
         sort_order: { type: "number" },
-        player_visible_to: { type: "uuid[]", description: "Party members who may see it." },
+        audience: {
+          type: "enum",
+          values: AUDIENCE_VALUES,
+          description:
+            "Who may read it: nobody (DM-only), party (every character, now and later) or members (only audience_members). Omit to keep it DM-only.",
+        },
+        audience_members: {
+          type: "uuid[]",
+          description: "The party members who may read it. Only with audience members, and then at least one.",
+        },
         wants: { type: "text", description: "Only when part is force: what it wants, in one line." },
         clock_size: { type: "number", description: "Only when part is force: how many ticks fill its clock, 2 to 12." },
       },
@@ -1097,8 +1108,9 @@ export const ENTITY_REGISTRY: Record<string, EntityDef> = {
     ],
     searchChildren: { table: "character_classes", parentColumn: "party_member_id", fields: ["class_name", "subclass_name"] },
     extraListColumns: ["level"],
-    // A character's level is derived (levels spent on classes + levels it holds unspent), so `*` does not carry it.
-    computedColumns: ["level"],
+    // A character's level and proficiency bonus are derived (from the levels spent on classes + the levels it holds
+    // unspent), so `*` does not carry them.
+    computedColumns: ["level", "proficiency_bonus"],
     campaignScope: "owned",
     imageFields: { portrait: "portrait_url" },
     // A new character is a classless level 1 (`unspent_levels: 1`), as in the web; the player picks the class in the app.
@@ -1138,7 +1150,6 @@ export const ENTITY_REGISTRY: Record<string, EntityDef> = {
         temp_hp: { type: "number" },
         speed: { type: "number", description: "In feet. Defaults to 30." },
         initiative_bonus: { type: "number" },
-        proficiency_bonus: { type: "number", description: "Defaults to 2." },
         str: { type: "number", description: "Ability score, not modifier. Defaults to 10." },
         dex: { type: "number" },
         con: { type: "number" },
@@ -1196,10 +1207,15 @@ export const ENTITY_REGISTRY: Record<string, EntityDef> = {
         body: { type: "text", required: true, description: "One short line, max 1000 characters." },
         session_id: { type: "uuid", description: "The session it belongs to. Omitted, it is filed under the running session, or under none when no session is running." },
         party_member_ids: { type: "uuid[]", description: "Who was present." },
-        player_visible_to: {
-          type: "uuid[]",
+        audience: {
+          type: "enum",
+          values: AUDIENCE_VALUES,
           description:
-            "Party members who can read this line on their People page. Omit to keep it DM-only.",
+            "Who can read this line on their People page: nobody (DM-only), party (every character, now and later) or members (only audience_members). Omit to keep it DM-only.",
+        },
+        audience_members: {
+          type: "uuid[]",
+          description: "The party members who can read it. Only with audience members, and then at least one.",
         },
         secret_entity_type: {
           type: "enum",

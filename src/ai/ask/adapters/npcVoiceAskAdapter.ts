@@ -162,7 +162,6 @@ export function useNpcVoiceAskAdapter(): AskPreviewAdapter {
                 body: held.lines[i].trim().slice(0, MEMORY_BODY_LIMIT),
                 session_id: filingSessionId(),
                 party_member_ids: [],
-                player_visible_to: [],
                 ai_provenance: held.provenance,
               },
               npcLabel: getNpcDisplayName(npc) ?? npc.name,

@@ -43,13 +43,13 @@ insert into public.npcs (id, user_id, campaign_id, name) values
 -- 82: an account-wide book. 83: another shared book (a foreign chapter id comes from here).
 -- 84: a book whose only entity embed is in its SECOND chapter.
 -- 85: a book whose only entity embeds sit in a DM-only secret block and a lens pair's Deep half.
-insert into public.scriptorium_documents (id, user_id, campaign_id, title, player_visible_to) values
-  ('98300000-0000-4000-8000-000000000080', '98300000-0000-4000-8000-000000000001', '98300000-0000-4000-8000-000000000010', 'The Almanac', array['98300000-0000-4000-8000-000000000030']::uuid[]),
-  ('98300000-0000-4000-8000-000000000081', '98300000-0000-4000-8000-000000000001', '98300000-0000-4000-8000-000000000010', 'Draft', '{}'::uuid[]),
-  ('98300000-0000-4000-8000-000000000082', '98300000-0000-4000-8000-000000000001', null, 'Account-wide', '{}'::uuid[]),
-  ('98300000-0000-4000-8000-000000000083', '98300000-0000-4000-8000-000000000001', '98300000-0000-4000-8000-000000000010', 'Other handout', array['98300000-0000-4000-8000-000000000030']::uuid[]),
-  ('98300000-0000-4000-8000-000000000084', '98300000-0000-4000-8000-000000000001', '98300000-0000-4000-8000-000000000010', 'Two chapters', '{}'::uuid[]),
-  ('98300000-0000-4000-8000-000000000085', '98300000-0000-4000-8000-000000000001', '98300000-0000-4000-8000-000000000010', 'Hidden embeds', '{}'::uuid[]);
+insert into public.scriptorium_documents (id, user_id, campaign_id, title, audience, audience_members) values
+  ('98300000-0000-4000-8000-000000000080', '98300000-0000-4000-8000-000000000001', '98300000-0000-4000-8000-000000000010', 'The Almanac', 'members', array['98300000-0000-4000-8000-000000000030']::uuid[]),
+  ('98300000-0000-4000-8000-000000000081', '98300000-0000-4000-8000-000000000001', '98300000-0000-4000-8000-000000000010', 'Draft', 'nobody', '{}'::uuid[]),
+  ('98300000-0000-4000-8000-000000000082', '98300000-0000-4000-8000-000000000001', null, 'Account-wide', 'nobody', '{}'::uuid[]),
+  ('98300000-0000-4000-8000-000000000083', '98300000-0000-4000-8000-000000000001', '98300000-0000-4000-8000-000000000010', 'Other handout', 'members', array['98300000-0000-4000-8000-000000000030']::uuid[]),
+  ('98300000-0000-4000-8000-000000000084', '98300000-0000-4000-8000-000000000001', '98300000-0000-4000-8000-000000000010', 'Two chapters', 'nobody', '{}'::uuid[]),
+  ('98300000-0000-4000-8000-000000000085', '98300000-0000-4000-8000-000000000001', '98300000-0000-4000-8000-000000000010', 'Hidden embeds', 'nobody', '{}'::uuid[]);
 
 -- The Almanac's second chapter is inserted FIRST, so creation order and position disagree.
 insert into public.scriptorium_chapters (id, document_id, position, title, word_count, content) values
@@ -71,8 +71,8 @@ insert into public.scriptorium_chapters (id, document_id, position, title, word_
    '{"type":"doc","content":[{"type":"secretBlock","content":[{"type":"entityEmbed","attrs":{"entityType":"npc","entityId":"98300000-0000-4000-8000-000000000020","showArt":false,"reveal":null}}]},{"type":"lensPair","attrs":{"variant":"boxed"},"content":[{"type":"lensBright","content":[{"type":"paragraph","content":[{"type":"text","text":"kind"}]}]},{"type":"lensDeep","content":[{"type":"entityEmbed","attrs":{"entityType":"npc","entityId":"98300000-0000-4000-8000-000000000020","showArt":false,"reveal":null}}]}]}]}');
 
 -- 86: a shared handout whose furniture places pictures on its blocks (#1175).
-insert into public.scriptorium_documents (id, user_id, campaign_id, title, player_visible_to, page_furniture) values
-  ('98300000-0000-4000-8000-000000000086', '98300000-0000-4000-8000-000000000001', '98300000-0000-4000-8000-000000000010', 'Placed art', array['98300000-0000-4000-8000-000000000030']::uuid[],
+insert into public.scriptorium_documents (id, user_id, campaign_id, title, audience, audience_members, page_furniture) values
+  ('98300000-0000-4000-8000-000000000086', '98300000-0000-4000-8000-000000000001', '98300000-0000-4000-8000-000000000010', 'Placed art', 'members', array['98300000-0000-4000-8000-000000000030']::uuid[],
    '[{"id":"f1","kind":"art","anchor":{"type":"block","blockId":"v1"},"x":10,"y":10,"width":40,"z":"under","props":{"src":"a.webp","original":"UNTREATED-PLACED.webp","illuminate":{"v":1,"steps":[]},"bakedFor":"h1","opacity":60}},
      {"id":"f2","kind":"art","anchor":{"type":"block","blockId":"s1"},"x":10,"y":10,"width":40,"z":"over","props":{"src":"secret.webp"}},
      {"id":"f3","kind":"art","anchor":{"type":"block","blockId":"d1"},"x":10,"y":10,"width":40,"z":"over","props":{"src":"deep.webp"}},
@@ -208,9 +208,9 @@ select is_empty(
   'the holder selects no document row either, so a placed picture''s untreated original never reaches them (fails if the select policy admits holders)');
 
 select is(
-  (select array_agg(id::text order by id) from public.get_player_handouts('98300000-0000-4000-8000-000000000010', '98300000-0000-4000-8000-000000000030')),
+  (select array_agg(id::text order by id) from public.get_player_handouts('98300000-0000-4000-8000-000000000010')),
   array['98300000-0000-4000-8000-000000000080', '98300000-0000-4000-8000-000000000083', '98300000-0000-4000-8000-000000000086'],
-  'the holder lists exactly the handouts given to their character (fails if the share filter is dropped)');
+  'the holder lists exactly the handouts given to their character, naming none (fails if the share filter is dropped; #1292 2c decision 3)');
 
 select throws_ok(
   $$ select * from public.get_player_handouts('98300000-0000-4000-8000-000000000010', '98300000-0000-4000-8000-000000000031') $$,
@@ -292,18 +292,19 @@ select is_empty(
 
 select set_config('request.jwt.claim.sub', '98300000-0000-4000-8000-000000000002', true);
 
-select ok(
-  (public.get_player_handout('98300000-0000-4000-8000-000000000081') -> 'chapter' -> 'content')::text like '%draft text%',
-  'a DM of the campaign previews even an unshared book through get_player_handout');
+select throws_ok(
+  $$ select public.get_player_handout('98300000-0000-4000-8000-000000000081') $$,
+  '42501', null,
+  'a DM no longer opens an unshared book through the player read: it reads as a character, and the DM''s own screen reads the table (#1292 2c decision 1; fails if the DM bypass returns)');
 
 select is(
   (select count(*)::integer from public.get_player_handouts('98300000-0000-4000-8000-000000000010', '98300000-0000-4000-8000-000000000030')),
   3, 'a DM of the campaign previews a character''s handout list (positive control for the refusals above)');
 
 select ok(
-  (public.get_player_handout('98300000-0000-4000-8000-000000000080') -> 'chapter' -> 'content')::text not like '%HIDDEN%'
-  and (public.get_player_handout('98300000-0000-4000-8000-000000000080') -> 'chapter' -> 'content')::text not like '%grim%',
-  'and the DM''s preview is the stripped view players get, not the raw text');
+  (public.get_player_handout('98300000-0000-4000-8000-000000000080', null, '98300000-0000-4000-8000-000000000030') -> 'chapter' -> 'content')::text not like '%HIDDEN%'
+  and (public.get_player_handout('98300000-0000-4000-8000-000000000080', null, '98300000-0000-4000-8000-000000000030') -> 'chapter' -> 'content')::text not like '%grim%',
+  'and a DM playing the holder''s character reads the stripped view players get, not the raw text (#1292 2c decision 2)');
 
 select is(
   (select count(*)::integer from public.scriptorium_chapters where document_id = '98300000-0000-4000-8000-000000000080'),

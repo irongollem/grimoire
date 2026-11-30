@@ -129,9 +129,9 @@ export function useLogDsrRequest() {
       const { data, error } = await supabase.rpc("admin_log_dsr_request", {
         p_request_type: input.requestType,
         p_identity_verification: input.identityVerification,
-        p_user_id: input.userId ?? null,
-        p_subject_email: input.subjectEmail ?? null,
-        p_notes: input.notes ?? null,
+        p_user_id: input.userId ?? undefined,
+        p_subject_email: input.subjectEmail ?? undefined,
+        p_notes: input.notes ?? undefined,
       });
       if (error) throw error;
       return data as string;
@@ -148,7 +148,7 @@ export function useFulfilDsrRequest() {
       const { error } = await supabase.rpc("admin_fulfil_dsr_request", {
         p_id: input.id,
         p_outcome: input.outcome,
-        p_notes: input.notes ?? null,
+        p_notes: input.notes ?? undefined,
       });
       if (error) throw error;
     },

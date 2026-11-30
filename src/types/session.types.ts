@@ -1,3 +1,5 @@
+import type { Tables } from "./database.generated.ts";
+
 /**
  * The campaign session — the stretch of real time in which a DM is running the
  * game for players who are present.
@@ -5,41 +7,29 @@
  * Not to be confused with `session_proposals` (scheduling: which evening the
  * table has agreed on) or with `userMode` (the DM/Player lens). This is the
  * live one: started, running, ended. See `docs/session-mode.md`.
+ *
+ * What the columns mean beyond their type:
+ * - `user_id`: whoever started or logged it. Any DM of the campaign may end it, since the policy is
+ *   campaign-scoped: this is a record, not an ownership claim.
+ * - `number` is the DM's own numbering; null for an unnumbered session (a test, a one-shot).
+ * - `played_on` is the calendar day a session logged after the fact was played.
+ * - `started_at` is null for a past session logged by hand, which was never run in the app.
+ * - `ended_at` is null while it is running.
  */
-export interface CampaignSession {
-  id: string;
-  campaign_id: string;
-  /** Whoever started or logged it. Any DM of the campaign may end it, since
-   *  the policy is campaign-scoped: this is a record, not an ownership claim. */
-  user_id: string;
-  /** The DM's own numbering. Null for an unnumbered session (a test, a one-shot). */
-  number: number | null;
-  title: string | null;
-  /** The calendar day a session logged after the fact was played. */
-  played_on: string | null;
-  /** Null for a past session logged by hand, which was never run in the app. */
-  started_at: string | null;
-  /** Null while it is running. */
-  ended_at: string | null;
-  created_at: string;
-  updated_at: string;
-}
+export type CampaignSession = Tables<"campaign_sessions">;
 
-/** What a player may know of the running session, from `get_player_session_state`. */
-export interface PlayerSessionState {
+/**
+ * What a player may know of the running session, from `get_player_session_state`. The function's generated return
+ * type marks every column non-null, which a table-returning function cannot say; the nullability here is the
+ * table's own.
+ */
+export type PlayerSessionState = Pick<CampaignSession, "started_at" | "number" | "title"> & {
   is_running: boolean;
-  started_at: string | null;
   session_id: string | null;
-  number: number | null;
-  title: string | null;
-}
+};
 
-/** A session as players label it, from `get_player_sessions`. */
-export interface PlayerSessionLabel {
-  id: string;
-  number: number | null;
-  title: string | null;
-  played_on: string | null;
-  started_at: string | null;
-  ended_at: string | null;
-}
+/** A session as players label it, from `get_player_sessions` (nullability as on `campaign_sessions`). */
+export type PlayerSessionLabel = Pick<
+  CampaignSession,
+  "id" | "number" | "title" | "played_on" | "started_at" | "ended_at"
+>;

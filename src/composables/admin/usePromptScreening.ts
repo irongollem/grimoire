@@ -8,7 +8,7 @@ import { supabase } from "@/lib/supabase";
  * threshold, or refused by the renderer after we allowed it). See
  * `supabase/migrations/20260915225357_prompt_screening_log.sql`.
  */
-export interface PromptScreeningRow {
+export type PromptScreeningRow = {
   id: string;
   created_at: string;
   generation_type: string;
@@ -21,10 +21,10 @@ export interface PromptScreeningRow {
   prompt: string;
   /** All 13 omni-moderation-latest categories, not merely the gated ones. */
   scores: Record<string, number>;
-}
+};
 
 /** The distribution for one category in `IMAGE_PROMPT_THRESHOLDS`, over the window. */
-export interface PromptScreeningCategoryHint {
+export type PromptScreeningCategoryHint = {
   category: string;
   threshold: number;
   samples: number;
@@ -39,7 +39,7 @@ export interface PromptScreeningCategoryHint {
   blocked_here: number;
   /** The headline: we allowed it, the image model refused it anyway. */
   refused_after_pass: number;
-}
+};
 
 /**
  * One calling surface's share of the window — always the WHOLE window, never
@@ -47,14 +47,14 @@ export interface PromptScreeningCategoryHint {
  * `refused_after_pass`/`categories`/`rows` are a slice of, so the panel can
  * show "here is everything" beside "here is what you filtered to".
  */
-export interface PromptScreeningTypeBreakdown {
+export type PromptScreeningTypeBreakdown = {
   generation_type: string;
   screenings: number;
   blocked: number;
   refused_after_pass: number;
-}
+};
 
-export interface PromptScreeningHints {
+export type PromptScreeningHints = {
   since: string;
   /** These five are narrowed to `p_generation_type` when one is passed. */
   total: number;
@@ -65,7 +65,7 @@ export interface PromptScreeningHints {
   rows: PromptScreeningRow[];
   /** Ordered by `screenings` desc. Never narrowed — see the type doc above. */
   by_type: PromptScreeningTypeBreakdown[];
-}
+};
 
 /** The day-window choices the panel's picker offers. */
 export const PROMPT_SCREENING_WINDOWS = [7, 14, 30, 90] as const;
@@ -86,7 +86,7 @@ export function usePromptScreening(
     queryFn: async ({ queryKey: [, , d, generationTypeKey] }) => {
       const { data, error } = await supabase.rpc("get_prompt_screening_hints", {
         p_days: d,
-        p_generation_type: generationTypeKey,
+        p_generation_type: generationTypeKey ?? undefined,
       });
       if (error) throw error;
       return data as PromptScreeningHints;
@@ -186,12 +186,12 @@ export function isBulkGenerationType(generationType: string): boolean {
  *  carries a "mostly this surface" caveat. */
 const DOMINANCE_SHARE = 0.5;
 
-export interface DominantSurface {
+export type DominantSurface = {
   generation_type: string;
   /** 0..1 share of the window's total screenings this surface accounts for. */
   share: number;
   bulk: boolean;
-}
+};
 
 /**
  * The surface accounting for at least `DOMINANCE_SHARE` of the window, if

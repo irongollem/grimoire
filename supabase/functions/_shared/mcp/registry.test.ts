@@ -3,6 +3,7 @@ import {
   CREATABLE_TYPES,
   describeCreatableFields,
   ENTITY_REGISTRY,
+  fullColumns,
   IMAGE_WHICH_VALUES,
   IMAGEABLE_TYPES,
 } from "./registry.ts";
@@ -147,5 +148,18 @@ describe("describeCreatableFields", () => {
 
   it("renders the per-field notes, which were previously written and never shown", () => {
     expect(text).toContain("  str — Ability score, not modifier. Defaults to 10.");
+  });
+});
+
+describe("party_member derived fields", () => {
+  const def = ENTITY_REGISTRY.party_member;
+
+  it("reads level and proficiency_bonus by name, since `*` carries neither computed field", () => {
+    expect(fullColumns(def).split(",")).toEqual(expect.arrayContaining(["*", "level", "proficiency_bonus"]));
+  });
+
+  it("offers no writable proficiency_bonus: the column is dropped, so a write is rejected by PostgREST", () => {
+    expect(def.create?.fields ?? {}).not.toHaveProperty("proficiency_bonus");
+    expect(describeCreatableFields()).not.toContain("proficiency_bonus");
   });
 });

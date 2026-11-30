@@ -18,15 +18,17 @@ async function fetchTraps(): Promise<Trap[]> {
   const { data, error } = await supabase
     .from("traps")
     .select("*")
-    .order("name", { ascending: true });
+    .order("name", { ascending: true })
+    .overrideTypes<Trap[], { merge: false }>();
   if (error) throw error;
-  return data as Trap[];
+  return data;
 }
 
 async function fetchTrap(id: string): Promise<Trap | null> {
-  const { data, error } = await supabase.from("traps").select("*").eq("id", id).maybeSingle();
+  const { data, error } = await supabase.from("traps").select("*").eq("id", id).maybeSingle()
+    .overrideTypes<Trap, { merge: false }>();
   if (error) throw error;
-  return data as Trap | null;
+  return data;
 }
 
 async function createTrap(trap: TrapInsert): Promise<Trap> {
@@ -35,15 +37,17 @@ async function createTrap(trap: TrapInsert): Promise<Trap> {
     .from("traps")
     .insert({ ...trap, user_id: user!.id })
     .select()
-    .single();
+    .single()
+    .overrideTypes<Trap, { merge: false }>();
   if (error) throw error;
-  return data as Trap;
+  return data;
 }
 
 async function updateTrap(id: string, update: TrapUpdate): Promise<Trap> {
-  const { data, error } = await supabase.from("traps").update(update).eq("id", id).select().single();
+  const { data, error } = await supabase.from("traps").update(update).eq("id", id).select().single()
+    .overrideTypes<Trap, { merge: false }>();
   if (error) throw error;
-  return data as Trap;
+  return data;
 }
 
 async function deleteTrap(trap: Trap): Promise<void> {
@@ -133,9 +137,10 @@ async function fetchLibraryTrapsByIds(ids: readonly string[]): Promise<Map<strin
 }
 
 async function fetchLibraryTrap(id: string): Promise<LibraryTrap | null> {
-  const { data, error } = await supabase.from("library_traps").select("*").eq("id", id).maybeSingle();
+  const { data, error } = await supabase.from("library_traps").select("*").eq("id", id).maybeSingle()
+    .overrideTypes<LibraryTrap, { merge: false }>();
   if (error) throw error;
-  return data as LibraryTrap | null;
+  return data;
 }
 
 async function fetchLibraryTrapsFrom(slugs: string[]): Promise<LibraryTrap[]> {
@@ -143,9 +148,10 @@ async function fetchLibraryTrapsFrom(slugs: string[]): Promise<LibraryTrap[]> {
     .from("library_traps")
     .select("*")
     .in("source", slugs)
-    .order("name", { ascending: true });
+    .order("name", { ascending: true })
+    .overrideTypes<LibraryTrap[], { merge: false }>();
   if (error) throw error;
-  return data as LibraryTrap[];
+  return data;
 }
 
 /** The library traps of the sources this scope has enabled: what a list or picker

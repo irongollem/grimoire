@@ -36,7 +36,7 @@ export function useMyUnread() {
     queryKey: computed(() => [...MY_UNREAD_KEY, campaign.activeCampaignId, previewMemberId.value] as const),
     queryFn: async ({ queryKey: [, , cid, previewId] }) => {
       if (!cid) throw new Error("useMyUnread fetched without a campaign — enabled guarantees it's set");
-      const { data, error } = await supabase.rpc("get_my_unread", { p_campaign_id: cid, p_preview_member_id: previewId });
+      const { data, error } = await supabase.rpc("get_my_unread", { p_campaign_id: cid, p_play_as_member_id: previewId ?? undefined });
       if (error) throw error;
       return (data ?? []) as UnreadRow[];
     },

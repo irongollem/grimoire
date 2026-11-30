@@ -1,6 +1,6 @@
 import type { AiProvenance } from "@/ai/provenance";
-import type { NpcRelationship } from "@/types/npc.types";
 import type { HouseDescent } from "@/types/kinship.types";
+import type { Tables, TablesInsert } from "./database.generated.ts";
 
 export const FACTION_TYPES = [
   "Guild",
@@ -74,39 +74,20 @@ export const NPC_FACTION_STATUS_COLORS: Record<NpcFactionStatus, string> = {
   Deceased: "#6b7280",
 };
 
-export interface Faction {
-  id: string;
-  user_id: string;
-  campaign_id: string;
-  name: string;
-  faction_type: string | null;
-  description: string | null;
-  emblem_url: string | null;
-  alignment: string | null;
-  player_visible_to: string[];
-  tags: string[];
-  ai_provenance?: AiProvenance | null;
-  /**
-   * Setting key that seeded this row via Populate Setting; null when the user
-   * made it. Content we ship does not count against free-tier quotas — see
-   * `check_quota` and `lib/settingContent`.
-   */
-  setting_source?: string | null;
-  /**
-   * The party's standing with this faction (#1011), on the same ladder as an
-   * NPC's `relationship`: `unknown` until the DM or a `shift_faction_standing`
-   * rule sets it. Players see it, as they see an NPC's relationship.
-   */
-  party_standing: NpcRelationship;
-  /** A House's descent rule (#1083); null on every other type. */
+/**
+ * A `factions` row. Notes on the columns that mean more than their type:
+ * - `setting_source` is the key that seeded the row via Populate Setting; null when the user made it. Content we ship
+ *   does not count against free-tier quotas (see `check_quota` and `lib/settingContent`).
+ * - `party_standing` (#1011) is the party's standing with the faction, on the same ladder as an NPC's `relationship`:
+ *   `unknown` until the DM or a `shift_faction_standing` rule sets it. Players see it.
+ * - `descent` (#1083) is a House's descent rule; null on every other type. `succession_note` is its succession custom
+ *   in the DM's words (shown on the house page and read by the AI, never enforced); `seat_location_id` is the place it
+ *   rules from (a player reads it only when they can already see the place).
+ */
+export type Faction = Omit<Tables<"factions">, "ai_provenance" | "descent"> & {
+  ai_provenance: AiProvenance | null;
   descent: HouseDescent | null;
-  /** A House's succession custom in the DM's words: shown on the house page and read by the AI, never enforced. */
-  succession_note: string;
-  /** A House's seat: the place it rules from. Null on every other type; a player reads it only when they can already see the place. */
-  seat_location_id: string | null;
-  created_at: string;
-  updated_at: string;
-}
+};
 
 /**
  * Matches the `<Entity>Insert` convention every other content type follows
@@ -121,56 +102,22 @@ export interface Faction {
  * campaign it was imported into) needs the field present.
  */
 export type FactionInsert = Omit<
-  Faction,
-  "id" | "user_id" | "created_at" | "updated_at" | "party_standing" | "descent" | "succession_note" | "seat_location_id"
+  TablesInsert<"factions">,
+  "id" | "user_id" | "created_at" | "updated_at" | "ai_provenance" | "descent" | "demo_source"
 > & {
-  party_standing?: NpcRelationship;
+  ai_provenance?: AiProvenance | null;
   descent?: HouseDescent | null;
-  succession_note?: string;
-  seat_location_id?: string | null;
 };
 
-export interface FactionNpc {
-  id: string;
-  faction_id: string;
-  npc_id: string;
-  role: string | null;
-  status: string;
-  user_id: string;
-  /** Place in a House's line of succession (#1083): 1 is the heir; null is not in the line. */
-  succession_rank: number | null;
-  /** party_members ids this membership is revealed to; a character in the faction reads it regardless. */
-  player_visible_to: string[];
-}
+/** A `faction_npcs` row. `succession_rank` is the place in a House's line of succession (#1083): 1 is the heir; null is not in the line. `audience` is who the membership is shown to; a character in the faction reads it regardless. */
+export type FactionNpc = Tables<"faction_npcs">;
 
-export interface FactionPartyMember {
-  id: string;
-  faction_id: string;
-  party_member_id: string;
-  role: string | null;
-  status: string;
-  user_id: string;
-  /** Place in a House's line of succession (#1083): 1 is the heir; null is not in the line. */
-  succession_rank: number | null;
-  /** party_members ids this membership is revealed to; the character in it reads it regardless. */
-  player_visible_to: string[];
-  created_at: string;
-  updated_at: string;
-}
+/** A `faction_party_members` row; `audience` is who the membership is shown to (the character in it reads it regardless). */
+export type FactionPartyMember = Tables<"faction_party_members">;
 
-export interface EntityNote {
-  id: string;
-  user_id: string;
-  campaign_id: string | null;
-  entity_type: string;
-  entity_id: string;
-  content: string | null;
-  is_private: boolean;
-  shared_with_dm: boolean;
-  /** A DM note: written privately as a DM of its campaign (#590). Stamped by
-   *  the server for campaign notes and never changed, so a seat that rotates
-   *  between DM and player keeps its two kinds of note apart. */
-  written_as_dm: boolean;
-  created_at: string;
-  updated_at: string;
-}
+/**
+ * An `entity_notes` row. `written_as_dm` is a DM note: written privately as a DM of its campaign (#590), stamped by
+ * the server for campaign notes and never changed, so a seat that rotates between DM and player keeps its two kinds
+ * of note apart.
+ */
+export type EntityNote = Tables<"entity_notes">;

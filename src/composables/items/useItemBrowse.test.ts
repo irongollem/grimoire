@@ -52,8 +52,9 @@ function row(i: number, over: Partial<ItemBrowseRow> = {}): ItemBrowseRow {
 function serve(catalogue: ItemBrowseRow[]) {
   fake.onRpc("browse_items", (args) => {
     const campaign = args.p_campaign_id as string | null;
-    const type = args.p_type as string | null;
-    const search = args.p_search as string | null;
+    // An empty filter is left out of the call, which the server reads as null.
+    const type = (args.p_type ?? null) as string | null;
+    const search = (args.p_search ?? null) as string | null;
     const matching = catalogue.filter(
       (r) =>
         (r.campaign_id === null || r.campaign_id === campaign) &&

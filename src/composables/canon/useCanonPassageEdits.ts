@@ -1,11 +1,11 @@
 import { useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
-import { useCampaignStore } from "@/stores/campaign";
 import { toast } from "@/lib/toast";
 import { queueCanonEmbedding } from "@/lib/canon/queueCanonEmbedding";
 import { CANON_KEY } from "@/lib/campaignLiveSync/registry";
 import { useCampaignSession } from "@/composables/campaign/useCampaignSession";
-import { partyListQuery } from "@/composables/party/useParty";
+import { nobodyAudience, wholePartyAudience } from "@/lib/reveal";
+import type { AudienceValue } from "@/types/audience.types";
 import type { CanonLorePassage } from "@/types/canon.types";
 
 /**
@@ -17,7 +17,7 @@ import type { CanonLorePassage } from "@/types/canon.types";
 
 /** A passage's own columns the DM changes. `ai_provenance` is never sent by an edit: the database marks it edited. */
 export type CanonPassagePatch = Partial<
-  Pick<CanonLorePassage, "title" | "body" | "sort_order" | "player_visible_to" | "told_at" | "told_session_id" | "location_id" | "npc_id" | "quest_beat_id">
+  Pick<CanonLorePassage, "title" | "body" | "sort_order" | "audience" | "audience_members" | "told_at" | "told_session_id" | "location_id" | "npc_id" | "quest_beat_id">
 >;
 
 export async function updateCanonPassage(id: string, patch: CanonPassagePatch): Promise<void> {
@@ -40,33 +40,30 @@ export function useUpdateCanonPassage() {
 
 /**
  * The patch Tell the party writes: the time, the session that is running (none when the DM has not started one) and
- * every party member. Taking it back clears all three, because a told session with no told time is refused.
+ * the audience: the party itself, or the `to` value (a backstory passage is told to its character). Taking it back
+ * clears all of it, because a told session with no told time is refused.
  */
-export function tellPatch(memberIds: readonly string[], sessionId: string | null, now: Date = new Date()): Pick<CanonLorePassage, "told_at" | "told_session_id" | "player_visible_to"> {
-  return { told_at: now.toISOString(), told_session_id: sessionId, player_visible_to: [...memberIds] };
+export function tellPatch(to: AudienceValue | undefined, sessionId: string | null, now: Date = new Date()): Pick<CanonLorePassage, "told_at" | "told_session_id" | "audience" | "audience_members"> {
+  return { told_at: now.toISOString(), told_session_id: sessionId, ...(to ?? wholePartyAudience()) };
 }
 
-export const TAKE_BACK_PATCH: Pick<CanonLorePassage, "told_at" | "told_session_id" | "player_visible_to"> = {
+export const TAKE_BACK_PATCH: Pick<CanonLorePassage, "told_at" | "told_session_id" | "audience" | "audience_members"> = {
   told_at: null,
   told_session_id: null,
-  player_visible_to: [],
+  ...nobodyAudience(),
 };
 
 /**
- * Tell the party and Take back, shared by the passage in the lore entry and every "here" block at the table. Tell waits for the
- * party to load (reading it then if nothing has): telling it before would share the passage with nobody, silently.
+ * Tell the party and Take back, shared by the passage in the lore entry and every "here" block at the table. Telling the
+ * party writes the party itself, so it needs no roster and a character who joins later hears it too.
  */
 export function useTellPassage() {
   const { session } = useCampaignSession();
-  const qc = useQueryClient();
-  const campaign = useCampaignStore();
   const { mutate } = useUpdateCanonPassage();
   return {
-    // The roster is read when the DM tells, not when the block mounts: a page that only lists passages asks for no party.
-    // `to` names who hears it (a backstory passage is told to its character); without it the whole party does.
-    async tell(passage: Pick<CanonLorePassage, "id">, to?: readonly string[]) {
-      const ids = to ?? (await qc.fetchQuery(partyListQuery(campaign.activeCampaignId))).map((m) => m.id);
-      mutate({ id: passage.id, patch: tellPatch(ids, session.value?.id ?? null) });
+    // `to` names who hears it (a backstory passage is told to its character); without it the party does.
+    tell(passage: Pick<CanonLorePassage, "id">, to?: AudienceValue) {
+      mutate({ id: passage.id, patch: tellPatch(to, session.value?.id ?? null) });
     },
     takeBack(passage: Pick<CanonLorePassage, "id">) {
       mutate({ id: passage.id, patch: TAKE_BACK_PATCH });

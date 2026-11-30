@@ -151,21 +151,30 @@ export function speciesWriteMessage(e: unknown, onUnique: string, onCheck: strin
   return toast.fromError(e);
 }
 
+type RowsOf = PromiseLike<{ data: { id: string }[] | null; error: Error | null }>;
+
 /** Drops the keys a patch leaves out, so an update never writes `undefined` over a column. */
-function defined(row: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(row).filter(([, v]) => v !== undefined));
+function defined<T extends object>(row: T): T {
+  return Object.fromEntries(Object.entries(row).filter(([, v]) => v !== undefined)) as T;
 }
 
-async function writeOne(table: string, id: string, patch: Record<string, unknown>, gone: string): Promise<void> {
-  // RLS answers a write it refuses with no error and no row; asking for the row back is how that is told from a save.
-  const { data, error } = await supabase.from(table).update(patch).eq("id", id).select("id");
+/** An update that asked for its row back: RLS answers a write it refuses with no error and no row, and that is how it is told from a save. */
+async function confirmWrite(query: RowsOf, gone: string): Promise<void> {
+  const { data, error } = await query;
   if (error) throw error;
-  if (data.length === 0) throw new Error(gone);
+  if (data === null || data.length === 0) throw new Error(gone);
 }
 
-async function removeOne(table: string, id: string): Promise<void> {
-  const { error } = await supabase.from(table).delete().eq("id", id);
+async function confirmDelete(query: PromiseLike<{ error: Error | null }>): Promise<void> {
+  const { error } = await query;
   if (error) throw error;
+}
+
+async function insertedId(query: PromiseLike<{ data: { id: string } | null; error: Error | null }>): Promise<string> {
+  const { data, error } = await query;
+  if (error) throw error;
+  if (data === null) throw new Error("The insert returned no row.");
+  return data.id;
 }
 
 /** The field guide's writes. Each resolves (a failure is already a toast and resolves to null or undefined) and the screen re-reads what the server has. */
@@ -188,21 +197,12 @@ export function useSpeciesEditing(wanted: () => boolean = () => true) {
     });
     return (arg: A): Promise<R | null> => m.mutateAsync(arg).catch(() => null);
   }
-  async function insertReturningId(table: string, row: Record<string, unknown>): Promise<string> {
-    const { data, error } = await supabase.from(table).insert(row).select("id").single();
-    if (error) throw error;
-    return (data as { id: string }).id;
-  }
-
   const addSpecies = write(async (name: string) => {
     const cid = campaignId();
-    return insertReturningId("campaign_species", { campaign_id: cid, name, sort_order: await nextSortOrder("campaign_species", cid) });
+    return insertedId(supabase.from("campaign_species").insert({ campaign_id: cid, name, sort_order: await nextSortOrder("campaign_species", cid) }).select("id").single());
   });
   const updateSpecies = write(({ id, patch }: { id: string; patch: SpeciesPatch }) =>
-    writeOne(
-      "campaign_species",
-      id,
-      defined({
+    confirmWrite(supabase.from("campaign_species").update(defined({
         name: patch.name,
         scientific_name: patch.scientificName,
         clade_id: patch.cladeId,
@@ -211,34 +211,32 @@ export function useSpeciesEditing(wanted: () => boolean = () => true) {
         activity: patch.activity,
         seasons: patch.seasons,
         description: patch.description,
-      }),
-      "That species is gone, or you may not change it.",
-    ),
+      })).eq("id", id).select("id"), "That species is gone, or you may not change it."),
   );
-  const removeSpecies = write((id: string) => removeOne("campaign_species", id));
+  const removeSpecies = write((id: string) => confirmDelete(supabase.from("campaign_species").delete().eq("id", id)));
   const reorderSpecies = write(async (ids: string[]) => {
     // Written as the position, not swapped with a neighbour: two species sharing a sort_order still move.
-    for (const [index, id] of ids.entries()) await writeOne("campaign_species", id, { sort_order: index }, "That species is gone, or you may not change it.");
+    for (const [index, id] of ids.entries()) await confirmWrite(supabase.from("campaign_species").update({ sort_order: index }).eq("id", id).select("id"), "That species is gone, or you may not change it.");
   });
 
   const addClade = write(async ({ name, parentId }: { name: string; parentId: string | null }) => {
     const cid = campaignId();
-    return insertReturningId("campaign_clades", { campaign_id: cid, name, parent_id: parentId, sort_order: await nextSortOrder("campaign_clades", cid) });
+    return insertedId(supabase.from("campaign_clades").insert({ campaign_id: cid, name, parent_id: parentId, sort_order: await nextSortOrder("campaign_clades", cid) }).select("id").single());
   }, "That is already there.", "A clade cannot be inside itself.");
   const updateClade = write(
     ({ id, patch }: { id: string; patch: CladePatch }) =>
-      writeOne("campaign_clades", id, defined({ name: patch.name, rank: patch.rank, parent_id: patch.parentId, description: patch.description }), "That clade is gone, or you may not change it."),
+      confirmWrite(supabase.from("campaign_clades").update(defined({ name: patch.name, rank: patch.rank, parent_id: patch.parentId, description: patch.description })).eq("id", id).select("id"), "That clade is gone, or you may not change it."),
     "That is already there.",
     "A clade cannot be inside itself.",
   );
-  const removeClade = write((id: string) => removeOne("campaign_clades", id));
+  const removeClade = write((id: string) => confirmDelete(supabase.from("campaign_clades").delete().eq("id", id)));
 
   const addForm = write(async ({ speciesId, form }: { speciesId: string; form: NewForm }) => {
     const cid = campaignId();
     const last = await supabase.from("campaign_species_forms").select("stage_order").eq("campaign_id", cid).eq("species_id", speciesId).order("stage_order", { ascending: false }).limit(1);
     if (last.error) throw last.error;
     const stageOrder = last.data.length > 0 ? (last.data[0] as { stage_order: number }).stage_order + 1 : 0;
-    const id = await insertReturningId("campaign_species_forms", {
+    const id = await insertedId(supabase.from("campaign_species_forms").insert({
       campaign_id: cid,
       species_id: speciesId,
       label: form.label,
@@ -246,23 +244,23 @@ export function useSpeciesEditing(wanted: () => boolean = () => true) {
       domesticated: form.domesticated ?? false,
       monster_id: form.monsterId ?? null,
       library_monster_id: form.libraryMonsterId ?? null,
-    });
+    }).select("id").single());
     // A form with a stat block is met in every habitat its species already lives in.
     if ((form.monsterId ?? null) !== null || (form.libraryMonsterId ?? null) !== null) await putFormOnRolls(cid, id);
     return id;
   }, "That stat block is already a form of another species.");
   const updateForm = write(
     async ({ id, patch }: { id: string; patch: FormPatch }) => {
-      await writeOne("campaign_species_forms", id, defined({ label: patch.label, domesticated: patch.domesticated, monster_id: patch.monsterId, library_monster_id: patch.libraryMonsterId }), "That form is gone, or you may not change it.");
+      await confirmWrite(supabase.from("campaign_species_forms").update(defined({ label: patch.label, domesticated: patch.domesticated, monster_id: patch.monsterId, library_monster_id: patch.libraryMonsterId })).eq("id", id).select("id"), "That form is gone, or you may not change it.");
       // Given a stat block, or no longer a kept breed: it can now be met where its species lives.
       if ((patch.monsterId ?? null) !== null || (patch.libraryMonsterId ?? null) !== null || patch.domesticated === false) await putFormOnRolls(campaignId(), id);
     },
     "That stat block is already a form of another species.",
   );
-  const removeForm = write((id: string) => removeOne("campaign_species_forms", id));
+  const removeForm = write((id: string) => confirmDelete(supabase.from("campaign_species_forms").delete().eq("id", id)));
 
   const addLink = write(async (link: NewLink) => {
-    await insertReturningId("campaign_species_links", {
+    await insertedId(supabase.from("campaign_species_links").insert({
       campaign_id: campaignId(),
       from_species_id: link.fromSpeciesId,
       kind: link.kind,
@@ -271,33 +269,28 @@ export function useSpeciesEditing(wanted: () => boolean = () => true) {
       to_form_id: link.toFormId ?? null,
       habitat_id: link.habitatId ?? null,
       note: link.note ?? null,
-    });
+    }).select("id").single());
   });
   const updateLink = write(({ id, patch }: { id: string; patch: LinkPatch }) =>
-    writeOne(
-      "campaign_species_links",
-      id,
-      defined({ kind: patch.kind, to_species_id: patch.toSpeciesId, from_form_id: patch.fromFormId, to_form_id: patch.toFormId, habitat_id: patch.habitatId, note: patch.note }),
-      "That link is gone, or you may not change it.",
-    ),
+    confirmWrite(supabase.from("campaign_species_links").update(defined({ kind: patch.kind, to_species_id: patch.toSpeciesId, from_form_id: patch.fromFormId, to_form_id: patch.toFormId, habitat_id: patch.habitatId, note: patch.note })).eq("id", id).select("id"), "That link is gone, or you may not change it."),
   );
-  const removeLink = write((id: string) => removeOne("campaign_species_links", id));
+  const removeLink = write((id: string) => confirmDelete(supabase.from("campaign_species_links").delete().eq("id", id)));
 
   const addYield = write(
     async ({ speciesId, item }: { speciesId: string; item: NewYield }) => {
       const cid = campaignId();
-      await insertReturningId("campaign_species_yields", {
+      await insertedId(supabase.from("campaign_species_yields").insert({
         campaign_id: cid,
         species_id: speciesId,
         item_id: item.itemId ?? null,
         library_item_id: item.libraryItemId ?? null,
         note: item.note ?? null,
         sort_order: await nextYieldOrder(cid, speciesId),
-      });
+      }).select("id").single());
     },
     "That species already yields that.",
   );
-  const removeYield = write((id: string) => removeOne("campaign_species_yields", id));
+  const removeYield = write((id: string) => confirmDelete(supabase.from("campaign_species_yields").delete().eq("id", id)));
 
   return {
     ...reads,

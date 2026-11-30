@@ -31,7 +31,7 @@ export function suggestedKind(was: NoteWas): SortKind {
 
 /** What each write step does; the composable wires these to the database, a test to spies. */
 export interface SortWrites {
-  createLoreEntry(entry: Pick<Note, "title" | "content" | "player_visible_to" | "ai_provenance">): Promise<void>;
+  createLoreEntry(entry: Pick<Note, "campaign_id" | "title" | "content" | "audience" | "audience_members" | "ai_provenance">): Promise<void>;
   linkToSession(noteId: string, sessionId: string): Promise<void>;
   appendBackstory(partyMemberId: string, content: string | null): Promise<void>;
   appendDmNote(partyMemberId: string, content: string | null): Promise<void>;

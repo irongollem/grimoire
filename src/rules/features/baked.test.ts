@@ -172,7 +172,7 @@ describe("a switched-on toggle on a check and on initiative", () => {
   // An initiative roll is also a Dexterity check, so the check bonus (3) and the initiative bonus (2) both apply: 5.
   // Bug caught: the initiative bonus baked when a combatant joins ignoring what is switched on, and a roll made under a toggle ignoring it.
   it("reaches the initiative a character carries and the initiative it rolls", () => {
-    const member = (class_choices: Record<string, unknown>) => ({ ...scores, initiative_bonus: 0, proficiency_bonus: 2, wildshape_state: null, conditions: [], class_choices });
+    const member = (class_choices: Record<string, boolean>) => ({ ...scores, initiative_bonus: 0, proficiency_bonus: 2, wildshape_state: null, conditions: [], class_choices });
     expect(characterInitiativeExtra(member({ focus_active: true }), jack)).toBe(5);
     expect(characterInitiativeExtra(member({}), jack)).toBe(0);
     expect(characterInitiativeSource(member({ focus_active: true }), jack).toggles).toEqual(["focus"]);

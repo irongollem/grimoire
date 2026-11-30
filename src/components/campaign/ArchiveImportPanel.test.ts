@@ -43,6 +43,7 @@ function interruptedRow(): ArchiveDocumentImport {
     campaign_id: "c",
     source_kind: "archive",
     source_paths: [],
+    source_text: null,
     display_name: "My vault",
     page_count: 2,
     status: "review",

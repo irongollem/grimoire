@@ -9,9 +9,10 @@
       :saving="saving"
       :error="saveError"
       :autosave="autosaveBar"
-      :visible-to="form.player_visible_to"
+      :audience="form.audience"
+      :audience-members="form.audience_members"
       @update:title="form.name = $event"
-      @update:visible-to="form.player_visible_to = $event"
+      @update:audience="Object.assign(form, $event)"
       @save="save"
       @cancel="onDone"
     >
@@ -272,6 +273,7 @@ import { useAutosave } from "@/composables/useAutosave";
 import { useConfirm } from "@/composables/useConfirm";
 import RecipePictureField from "@/components/crafting/RecipePictureField.vue";
 import type { RecipeArt } from "@/lib/crafting/recipeArt";
+import type { Audience } from "@/types/audience.types";
 import { useCraftingUiStore } from "@/stores/ui/crafting";
 import { markEdited } from "@/ai/provenance";
 import { useItemIndex } from "@/composables/items/useItemIndex";
@@ -348,7 +350,8 @@ interface RecipeDraft {
   requires_proficiency: boolean;
   requires_tools: boolean;
   discoverable: boolean;
-  player_visible_to: string[];
+  audience: Audience;
+  audience_members: string[];
   image_url: string | null;
   image_focal_point: { x: number; y: number } | null;
   ingredients: IngredientRow[];
@@ -375,7 +378,8 @@ function toDraft(r: RecipeSource | null): RecipeDraft {
       requires_proficiency: false,
       requires_tools: false,
       discoverable: false,
-      player_visible_to: [],
+      audience: "nobody",
+      audience_members: [],
       image_url: null,
       image_focal_point: null,
       ingredients: [],
@@ -393,7 +397,8 @@ function toDraft(r: RecipeSource | null): RecipeDraft {
     requires_proficiency: r.recipe.requires_proficiency,
     requires_tools: r.recipe.requires_tools,
     discoverable: r.recipe.discoverable,
-    player_visible_to: [...r.recipe.player_visible_to],
+    audience: r.recipe.audience,
+    audience_members: [...r.recipe.audience_members],
     image_url: r.recipe.image_url,
     image_focal_point: r.recipe.image_focal_point ? { ...r.recipe.image_focal_point } : null,
     ingredients: r.ingredients.map((i) => ({ item_id: i.item_id, library_item_id: i.library_item_id, tags: i.tags ? [...i.tags] : null, quantity: i.quantity })),
@@ -436,7 +441,8 @@ function buildRecipe(d: RecipeDraft) {
     requires_proficiency: d.requires_proficiency,
     requires_tools: d.requires_tools,
     discoverable: d.discoverable,
-    player_visible_to: [...d.player_visible_to],
+    audience: d.audience,
+    audience_members: [...d.audience_members],
     image_url: d.image_url,
     image_focal_point: d.image_focal_point,
   };
@@ -456,7 +462,8 @@ const CONFLICT_LABELS: Record<keyof RecipeDraft, string> = {
   requires_proficiency: "Requires proficiency",
   requires_tools: "Requires tools",
   discoverable: "Discoverable",
-  player_visible_to: "Visible to",
+  audience: "Visible to",
+  audience_members: "Visible to",
   image_url: "Picture",
   image_focal_point: "Picture",
   ingredients: "Ingredients",
@@ -585,7 +592,7 @@ async function saveExisting(snapshot: RecipeDraft) {
   const outputsChanged = cloneDraftValue(changes((d) => ({ rows: d.outputs })).rows);
   // Material edit (#606): visibility alone is not a content change.
   const contentChanged =
-    Object.keys(recipeColumns).some((key) => key !== "player_visible_to") || !!ingredientsChanged || !!modifiersChanged || !!outputsChanged;
+    Object.keys(recipeColumns).some((key) => key !== "audience" && key !== "audience_members") || !!ingredientsChanged || !!modifiersChanged || !!outputsChanged;
   const update =
     contentChanged && recipe.ai_provenance
       ? { ...recipeColumns, ai_provenance: markEdited(recipe.ai_provenance) }

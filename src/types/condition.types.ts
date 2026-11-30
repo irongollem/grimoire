@@ -39,7 +39,7 @@ export interface Condition {
  * creature is. The label is derived from `source.id` at render time, against
  * whatever list of combatants the viewer is allowed to see.
  */
-export interface AppliedCondition {
+export type AppliedCondition = {
   name: string;
   /** Exhaustion only: 1 to 6. */
   level?: number;
@@ -69,23 +69,23 @@ export interface AppliedCondition {
    * "Hide [Action]"); in 2014 a search must beat it. Absent on a Hidden put on by hand.
    */
   stealth?: number;
-}
+};
 
 /**
  * A boon's numbers. `attack` and `save` are dice added to each of the bearer's attack rolls and saving throws ("1d4" for Bless;
  * a leading "-" takes away, as Bane would), rolled apart from the d20 so the natural die is still read as it fell. `ac` is added
  * to the bearer's armour class.
  */
-export interface ConditionGrants {
+export type ConditionGrants = {
   attack?: string;
   save?: string;
   ac?: number;
-}
+};
 
 /** The start or the end of a turn. */
 export type TurnEdge = "start" | "end";
 
-export interface ConditionSource {
+export type ConditionSource = {
   /** `instance_id` of the combatant that applied it. Only meaningful inside the encounter it was applied in. */
   id: string;
   /** The spell or ability that applied it, when known ("Hold Person", "Trip Attack"). */
@@ -96,7 +96,7 @@ export interface ConditionSource {
   endsWhenHarmed?: "source_side" | "anyone";
   /** The bearer must spend its turns getting away from this source (`SaveCondition.mustFlee`; *RULE flee-by-spell*). */
   mustFlee?: boolean;
-}
+};
 
 export type ConditionEnds =
   /**
@@ -119,9 +119,9 @@ export type ConditionEnds =
    */
   | { kind: "save"; ability: SaveAbility; dc: number; at: TurnEdge; remaining?: number };
 
-export interface OngoingDamage {
+export type OngoingDamage = {
   /** A dice expression, "2d6" or "1d4+2". */
   dice: string;
   type: DamageType | null;
   at: TurnEdge;
-}
+};

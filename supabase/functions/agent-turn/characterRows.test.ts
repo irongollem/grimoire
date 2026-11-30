@@ -66,9 +66,9 @@ describe("character writes", () => {
   const intro = { name: "N", occupation: null, about: "a", here: true, known: true };
   const ctx = { userId: "u", campaignId: "c", locationId: "L", memberId: "m" };
   it("a new character is placed here only when here, and shown to the player's character only when known", () => {
-    expect(characterInsert(ctx, intro, provenance)).toMatchObject({ location_id: "L", player_visible_to: ["m"] });
-    expect(characterInsert(ctx, { ...intro, here: false, known: false }, provenance)).toMatchObject({ location_id: null, player_visible_to: [] });
-    expect(characterInsert({ ...ctx, memberId: null }, intro, provenance).player_visible_to).toEqual([]);
+    expect(characterInsert(ctx, intro, provenance)).toMatchObject({ location_id: "L", audience: "members", audience_members: ["m"] });
+    expect(characterInsert(ctx, { ...intro, here: false, known: false }, provenance)).toMatchObject({ location_id: null, audience: "nobody", audience_members: [] });
+    expect(characterInsert({ ...ctx, memberId: null }, intro, provenance)).toMatchObject({ audience: "nobody", audience_members: [] });
   });
 });
 

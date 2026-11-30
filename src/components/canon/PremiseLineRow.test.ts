@@ -15,7 +15,7 @@ import PremiseLineRow from "./PremiseLineRow.vue";
 const entry: CanonEntry = canonEntry({ id: "e1", part: "premise", premise_kind: "theme", title: "What is sweet can spoil." });
 
 function mountRow() {
-  return mount(PremiseLineRow, { props: { entry, label: "Theme" }, global: { stubs: { AudienceRevealControl: true, ThemeCarriedBy: true } } });
+  return mount(PremiseLineRow, { props: { entry, label: "Theme" }, global: { stubs: { AudienceValueRevealControl: true, ThemeCarriedBy: true } } });
 }
 
 describe("PremiseLineRow", () => {
@@ -24,7 +24,7 @@ describe("PremiseLineRow", () => {
   // Bug caught (#1258 item 17): "Carried by" drawn under a line or a veil, which nothing can carry.
   it("shows what carries a theme, and only under a theme", () => {
     expect(mountRow().findComponent({ name: "ThemeCarriedBy" }).exists()).toBe(true);
-    const line = mount(PremiseLineRow, { props: { entry: canonEntry({ id: "l1", part: "premise", premise_kind: "line", title: "No harm to children" }), label: "Line" }, global: { stubs: { AudienceRevealControl: true, ThemeCarriedBy: true } } });
+    const line = mount(PremiseLineRow, { props: { entry: canonEntry({ id: "l1", part: "premise", premise_kind: "line", title: "No harm to children" }), label: "Line" }, global: { stubs: { AudienceValueRevealControl: true, ThemeCarriedBy: true } } });
     expect(line.findComponent({ name: "ThemeCarriedBy" }).exists()).toBe(false);
   });
 

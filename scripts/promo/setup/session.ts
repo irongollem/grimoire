@@ -74,7 +74,7 @@ function leftoverTakeStartSql(campaign: string): string {
 
 /** The NPC the player episode reveals on camera goes back to hidden, with its reveal rows. */
 function hideRevealedNpcSql(campaign: string): string {
-  return `update public.npcs set player_visible_to = '{}', player_visible_fields = '{}'
+  return `update public.npcs set audience = 'nobody', audience_members = '{}', player_visible_fields = '{}'
            where campaign_id = ${campaign} and name = 'Sister Ribbon';
           delete from public.reveals where campaign_id = ${campaign} and npc_id is not null;`;
 }

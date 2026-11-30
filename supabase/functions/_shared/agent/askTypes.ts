@@ -16,6 +16,8 @@ import type { RulesKind, RulesRead } from "./askRules.ts";
 export const ASK_MAX_STEPS = 6;
 /** A reply or a proposal is far below this; it stops one runaway answer. */
 export const ASK_MAX_OUTPUT_TOKENS = 1500;
+/** An interview turn may write the told story up in one proposal (about 1,500 words), and a cut one is lost whole. */
+export const ASK_INTERVIEW_MAX_OUTPUT_TOKENS = 4000;
 /** What a turn may spend in full-rate tokens (cache reads at a tenth, `budgetTokens`). Ask's reads are cheaper than a table turn's. */
 export const ASK_TOKEN_BUDGET = 40_000;
 /** The longest message Ask takes. */

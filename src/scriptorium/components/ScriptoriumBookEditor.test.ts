@@ -380,7 +380,7 @@ describe("ScriptoriumBookEditor", () => {
   describe("the campaign an export may attach", () => {
     const exportCampaign = async (audience: "dm" | "players") => {
       mocks.campaignId = "camp-1";
-      const wrapper = open({ ...doc, audience } as ScriptoriumDocument);
+      const wrapper = open({ ...doc, drawn_for: audience } as ScriptoriumDocument);
       await flushPromises();
       await wrapper.find("[data-testid=export]").trigger("click");
       return wrapper.findComponent(ScriptoriumExportDialog).props("campaignId");

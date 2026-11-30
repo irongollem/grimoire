@@ -23,10 +23,10 @@
         </AppSelect>
       </MechField>
       <MechField label="A toggle is on" hint="The toggle's key.">
-        <AppInput :model-value="when?.toggle ?? ''" tone="card" size="body" placeholder="raging" @update:model-value="emit('update:when', 'toggle', String($event).trim())" />
+        <AppInput :model-value="toggleDraft" tone="card" size="body" placeholder="raging" @update:model-value="onName('toggle', String($event))" />
       </MechField>
       <MechField label="The bearer is">
-        <AppInput :model-value="when?.condition ?? ''" tone="card" size="body" placeholder="Poisoned" @update:model-value="emit('update:when', 'condition', String($event).trim())" />
+        <AppInput :model-value="conditionDraft" tone="card" size="body" placeholder="Poisoned" @update:model-value="onName('condition', String($event))" />
       </MechField>
     </div>
     <!-- An item's own conditions: whether the one carrying it must be attuned, and whether it must be worn at all. -->
@@ -38,13 +38,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import type { When } from "@/systems/dnd5e/engine/effects.types";
 import MechField from "./MechField.vue";
-import { ARMOR_OPTIONS } from "./passiveKinds";
+import { ARMOR_OPTIONS, blankToUndefined } from "./passiveKinds";
 
 /**
  * The `when` of an effect: the facts about the bearer under which it holds. `item` adds what only an item effect can ask: that
@@ -54,5 +54,19 @@ const { when, item = false } = defineProps<{ when?: When; item?: boolean }>();
 const emit = defineEmits<{ "update:when": [key: keyof When, value: When[keyof When]] }>();
 
 const shield = computed(() => (when?.shield === undefined ? "" : when.shield ? "yes" : "no"));
-const blank = (value: unknown): string | undefined => (value === "" ? undefined : String(value));
+const blank = blankToUndefined;
+
+/**
+ * The names are kept here as typed, so the space in "Heavily Encumbered" is not trimmed away before the next word;
+ * the effect gets the trimmed text, and the draft is replaced only when the stored value changes from outside.
+ */
+const toggleDraft = ref(when?.toggle ?? "");
+const conditionDraft = ref(when?.condition ?? "");
+watch(() => when?.toggle, (next) => { if ((next ?? "") !== toggleDraft.value.trim()) toggleDraft.value = next ?? ""; });
+watch(() => when?.condition, (next) => { if ((next ?? "") !== conditionDraft.value.trim()) conditionDraft.value = next ?? ""; });
+
+function onName(key: "toggle" | "condition", text: string) {
+  (key === "toggle" ? toggleDraft : conditionDraft).value = text;
+  emit("update:when", key, text.trim());
+}
 </script>

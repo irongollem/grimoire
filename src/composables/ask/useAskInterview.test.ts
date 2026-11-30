@@ -9,7 +9,7 @@ describe("offerToldStory", () => {
   // Bug caught: the story offered to the wrong screen, or without "own writing" and a name (the DM would paste a
   // told story as if it were a published book, and its scenes would be put in other words).
   it("leaves the story for the document import with own writing and a name, and says where it is", () => {
-    expect(offerToldStory("I said: hi")).toBe("/canon/import");
-    expect(useAskPrefillStore().takeOffer("document_import")).toEqual({ text: "I said: hi", inputs: { ownWriting: "true", displayName: "Told to the Familiar" } });
+    expect(offerToldStory("The dead row.")).toBe("/canon/import");
+    expect(useAskPrefillStore().takeOffer("document_import")).toEqual({ text: "The dead row.", inputs: { ownWriting: "true", displayName: "Told to the Familiar" } });
   });
 });

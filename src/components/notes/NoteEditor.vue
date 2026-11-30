@@ -30,11 +30,12 @@
       />
 
       <!-- Reveal to players -->
-      <AudienceRevealControl
+      <AudienceValueRevealControl
         :name="draft.title"
-        :visible-to="draft.playerVisibleTo"
+        :audience="draft.audience"
+        :audience-members="draft.audienceMembers"
         :book-entry="note ? { type: 'note', id: note.id } : undefined"
-        @change="draft.playerVisibleTo = $event"
+        @change="(next) => Object.assign(draft, { audience: next.audience, audienceMembers: next.audience_members })"
       />
 
       <AppButton
@@ -155,7 +156,7 @@ import { IconDelete, IconGenerate, IconImages, IconNote, IconPin, IconSave } fro
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import TagInput from "@/components/common/controls/TagInput.vue";
-import AudienceRevealControl from "@/components/common/reveal/AudienceRevealControl.vue";
+import AudienceValueRevealControl from "@/components/common/reveal/AudienceValueRevealControl.vue";
 import {
   useCreateNote,
   useUpdateNote,
@@ -173,6 +174,7 @@ import {
   removeRichTextImages,
   cleanupRemovedRichTextImages,
 } from "@/composables/useImageUpload";
+import type { Audience } from "@/types/audience.types";
 import type { Note, NoteSessionDates } from "@/types/notes.types";
 import type { ChronicleInsert } from "@/types/chronicler.types";
 import type { CalendarEvent } from "@/types/calendar.types";
@@ -204,7 +206,8 @@ interface NoteDraft {
   /** The session this note records (`campaign_sessions.id`); a note with one is that session's chronicle entry. */
   sessionId: string | null;
   isPinned: boolean;
-  playerVisibleTo: string[];
+  audience: Audience;
+  audienceMembers: string[];
   tags: string[];
   // Set when a Chronicle write is inserted (see onChroniclerWrite below);
   // preserved across unrelated edits so re-saving a note doesn't erase a prior
@@ -224,7 +227,8 @@ function toDraft(note: Note | null): NoteDraft {
     body: note?.content ?? null,
     sessionId: note ? note.session_id : queryString("session"),
     isPinned: note?.is_pinned ?? false,
-    playerVisibleTo: [...(note?.player_visible_to ?? [])],
+    audience: note?.audience ?? "nobody",
+    audienceMembers: [...(note?.audience_members ?? [])],
     tags: [...(note?.tags ?? [])],
     aiProvenance: note?.ai_provenance ?? null,
     sessionDates: {
@@ -251,13 +255,14 @@ const CONFLICT_LABELS: Record<keyof NoteDraft, string> = {
   body: "Note text",
   sessionId: "Session",
   isPinned: "Pinned",
-  playerVisibleTo: "Shared with",
+  audience: "Shared with",
+  audienceMembers: "Shared with",
   tags: "Tags",
   aiProvenance: "AI provenance",
   sessionDates: "Session dates",
   linkedCalendarEventId: "Calendar event",
 };
-const conflictLabels = computed(() => conflicts.value.map((key) => CONFLICT_LABELS[key]));
+const conflictLabels = computed(() => [...new Set(conflicts.value.map((key) => CONFLICT_LABELS[key]))]);
 
 // The body as of the last Chronicle insert this session. Null until one happens:
 // accepting an AI draft isn't itself a human edit, so save() diffs the body
@@ -407,7 +412,8 @@ function buildPayload(d: NoteDraft) {
     title: d.title.trim() || "Untitled Note",
     session_id: d.sessionId,
     is_pinned: d.isPinned,
-    player_visible_to: d.playerVisibleTo,
+    audience: d.audience,
+    audience_members: d.audienceMembers,
     tags: d.tags,
     content: d.body ?? null,
     ai_provenance: d.aiProvenance,
@@ -469,8 +475,8 @@ async function save() {
   if (!draft.title.trim() && !draft.body) return;
   saving.value = true;
   saveError.value = "";
-  const wasShared = (props.note?.player_visible_to?.length ?? 0) > 0;
-  const nowShared = draft.playerVisibleTo.length > 0;
+  const wasShared = props.note !== null && props.note.audience !== "nobody";
+  const nowShared = draft.audience !== "nobody";
   const justShared = nowShared && !wasShared;
   try {
     if (props.note) {

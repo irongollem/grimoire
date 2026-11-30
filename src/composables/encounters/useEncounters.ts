@@ -15,15 +15,17 @@ async function fetchEncounters(campaignId: string): Promise<EncounterListRow[]> 
     .from("encounters")
     .select(ENCOUNTER_LIST_COLUMNS.join(", "))
     .eq("campaign_id", campaignId)
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .overrideTypes<EncounterListRow[], { merge: false }>();
   if (error) throw error;
-  return data as unknown as EncounterListRow[];
+  return data;
 }
 
 async function fetchEncounter(id: string): Promise<Encounter | null> {
-  const { data, error } = await supabase.from("encounters").select("*").eq("id", id).maybeSingle();
+  const { data, error } = await supabase.from("encounters").select("*").eq("id", id).maybeSingle()
+    .overrideTypes<Encounter, { merge: false }>();
   if (error) throw error;
-  return data as Encounter | null;
+  return data;
 }
 
 async function createEncounter(encounter: EncounterInsert): Promise<Encounter> {
@@ -32,9 +34,10 @@ async function createEncounter(encounter: EncounterInsert): Promise<Encounter> {
     .from("encounters")
     .insert({ ...encounter, user_id: user!.id })
     .select()
-    .single();
+    .single()
+    .overrideTypes<Encounter, { merge: false }>();
   if (error) throw error;
-  return data as Encounter;
+  return data;
 }
 
 async function updateEncounter(id: string, update: EncounterUpdate): Promise<Encounter> {
@@ -43,9 +46,10 @@ async function updateEncounter(id: string, update: EncounterUpdate): Promise<Enc
     .update(update)
     .eq("id", id)
     .select()
-    .single();
+    .single()
+    .overrideTypes<Encounter, { merge: false }>();
   if (error) throw error;
-  return data as Encounter;
+  return data;
 }
 
 async function deleteEncounter(id: string): Promise<void> {
@@ -89,9 +93,10 @@ export function useEncountersByLocation(locationId: string | Ref<string>) {
         .from("encounters")
         .select("id, name, is_finished")
         .eq("location_id", lid)
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false })
+    .overrideTypes<{ id: string; name: string; is_finished: boolean }[], { merge: false }>();
       if (error) throw error;
-      return data as { id: string; name: string; is_finished: boolean }[];
+      return data;
     },
     enabled: () => !!idRef.value,
   });
@@ -118,9 +123,10 @@ export function useEncountersByLocations(locationIds: Ref<string[]>) {
         .from("encounters")
         .select(LOCATION_SUMMARY_COLUMNS)
         .in("location_id", ids)
-        .order("name", { ascending: true });
+        .order("name", { ascending: true })
+    .overrideTypes<EncounterLocationSummary[], { merge: false }>();
       if (error) throw error;
-      return data as EncounterLocationSummary[];
+      return data;
     },
     enabled: () => locationIds.value.length > 0,
   });

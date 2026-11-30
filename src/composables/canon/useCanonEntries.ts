@@ -25,7 +25,6 @@ export type NewCanonEntry =
       premise_kind: PremiseKind;
       title?: string;
       body?: string | null;
-      player_visible_to?: string[];
       sort_order?: number;
       /** Pictures of the look (look entry only, at most four). */
       reference_images?: string[];
@@ -57,7 +56,7 @@ export type NewCanonEntry =
  * DM never sends it, and the database marks an AI-written entry edited when its words change
  * (`private.canon_entries_mark_edited`).
  */
-export type CanonEntryPatch = Partial<Pick<CanonEntry, "title" | "body" | "knowledge" | "player_visible_to" | "sort_order" | "ai_provenance" | "revealed_at" | "revealed_session_id" | "wants" | "if_succeeds" | "clock_size" | "image_url" | "reference_images" | "lore_kind" | "world_year" | "world_month" | "world_day" | "closed_as" | "closed_at" | "closed_note" | "became_entry_id" | "arc_id" | "cover_story">>;
+export type CanonEntryPatch = Partial<Pick<CanonEntry, "title" | "body" | "knowledge" | "audience" | "audience_members" | "sort_order" | "ai_provenance" | "revealed_at" | "revealed_session_id" | "wants" | "if_succeeds" | "clock_size" | "image_url" | "reference_images" | "lore_kind" | "world_year" | "world_month" | "world_day" | "closed_as" | "closed_at" | "closed_note" | "became_entry_id" | "arc_id" | "cover_story">>;
 
 export async function createCanonEntry(campaignId: string, input: NewCanonEntry): Promise<CanonEntry> {
   const user = getCurrentUser();

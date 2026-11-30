@@ -37,7 +37,8 @@ export function usePlayerMonstersByIds(
   const tableUi = useTableUiStore();
   const auth = useAuthStore();
   const campaign = useCampaignStore();
-  const viewerIsDm = () => tableUi.playingAs || auth.isDM;
+  // A DM playing a character reads what that character's player reads (the projection, naming the character).
+  const viewerIsDm = () => auth.isDM && !tableUi.playingAs;
 
   const unique = computed(() => normaliseIds(toValue(ids)));
   const dmIds = computed(() => (viewerIsDm() ? unique.value : []));
@@ -59,10 +60,10 @@ export function usePlayerMonstersByIds(
     staleTime: 1000 * 60 * 30,
   });
   const projectionQuery = useQuery({
-    queryKey: computed(() => [...PLAYER_PROJECTION_KEY, campaign.activeCampaignId] as const),
-    queryFn: ({ queryKey: [, , campaignId] }) => {
+    queryKey: computed(() => [...PLAYER_PROJECTION_KEY, campaign.activeCampaignId, tableUi.playingAsMemberId] as const),
+    queryFn: ({ queryKey: [, , campaignId, playAs] }) => {
       if (campaignId === null) throw new Error("usePlayerMonstersByIds fetched without a campaign");
-      return fetchPlayerVisibleMonsters(campaignId);
+      return fetchPlayerVisibleMonsters(campaignId, playAs);
     },
     enabled: () => customIds.value.length > 0 && !!campaign.activeCampaignId,
     staleTime: Infinity,

@@ -1,6 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { computed, type MaybeRefOrGetter, toValue, type Ref } from "vue";
 import { supabase, getCurrentUser } from "@/lib/supabase";
+import { readJson } from "@/lib/readJson";
+import type { Tables } from "@/types/database.generated";
 import { deleteUnreferencedByPublicUrl } from "@/lib/storage";
 import type { Species, SpeciesInsert, SpeciesSubrace, SpeciesSubraceDraft, SpeciesTraitDraft, SpeciesUpdate } from "@/types/species.types";
 import { featureMapOf, speciesTraitIds, traitIdsOf, traitRowsOf } from "@/rules/speciesTraits";
@@ -25,6 +27,27 @@ function invalidateSpecies(queryClient: ReturnType<typeof useQueryClient>, id?: 
   queryClient.invalidateQueries({ queryKey: ["class_features"] });
 }
 const LIBRARY_QUERY_KEY = "library-species";
+
+/**
+ * A `library_species` row as a `Species`: no owner and no campaign, and its jsonb columns read as the shapes
+ * `species.types.ts` documents.
+ */
+function speciesFromLibraryRow(row: Tables<"library_species">): Species {
+  return {
+    ...row,
+    user_id: "",
+    campaign_id: null,
+    ruleset: readJson<Species["ruleset"]>(row.ruleset),
+    size: readJson<Species["size"]>(row.size),
+    speed: readJson<Species["speed"]>(row.speed),
+    ability_score_increases: readJson<Species["ability_score_increases"]>(row.ability_score_increases),
+    features: readJson<Species["features"]>(row.features),
+    subraces: readJson<Species["subraces"]>(row.subraces),
+    focal_point: readJson<Species["focal_point"]>(row.focal_point),
+    granted_spells: readJson<Species["granted_spells"]>(row.granted_spells),
+    provenance: readJson<Species["provenance"]>(row.provenance),
+  };
+}
 
 async function fetchAllSpecies(ruleset: RulesetKey): Promise<Species[]> {
   const { data, error } = await supabase
@@ -133,11 +156,7 @@ async function fetchLibrarySpecies(enabledSlugs: string[], ruleset: RulesetKey):
     .eq("ruleset", ruleset)
     .order("name", { ascending: true });
   if (error) throw error;
-  return (data ?? []).map((row) => ({
-    ...row,
-    user_id: "",
-    campaign_id: null,
-  })) as Species[];
+  return (data ?? []).map(speciesFromLibraryRow);
 }
 
 
@@ -205,7 +224,7 @@ async function fetchSpeciesByIds(libraryIds: string[], customIds: string[]): Pro
           .in("id", libraryIds)
           .then(({ data, error }) => {
             if (error) throw error;
-            return (data ?? []).map((row) => ({ ...row, user_id: "", campaign_id: null })) as Species[];
+            return (data ?? []).map(speciesFromLibraryRow);
           }),
     customIds.length === 0
       ? Promise.resolve<Species[]>([])
@@ -266,7 +285,7 @@ export async function fetchResolvedSpecies(id: string): Promise<Species> {
       .eq("id", id)
       .single();
     if (error) throw error;
-    return { ...data, user_id: "", campaign_id: null } as Species;
+    return speciesFromLibraryRow(data);
   }
   return fetchSpecies(id);
 }

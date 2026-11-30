@@ -222,7 +222,7 @@ export function useGenerateNpc() {
     campaignId: string,
     packs: readonly NpcStarterInventoryPack[],
   ) {
-    const rows: { name: string; item: ItemIndexEntry | null }[] = npcStarterInventory(result.occupation, result.tags ?? [], packs).map((name) => ({ name, item: null }));
+    const rows: { name: string; item: ItemIndexEntry | null }[] = npcStarterInventory(result.occupation ?? null, result.tags ?? [], packs).map((name) => ({ name, item: null }));
     for (const item of inventoryItems) {
       const existing = rows.findIndex((row) => row.name.toLowerCase() === item.name.toLowerCase());
       if (existing >= 0) rows.splice(existing, 1);
@@ -374,7 +374,8 @@ export function useGenerateNpc() {
       stat_block: tpl?.stat_block ?? null,
       location_id: request.locationId,
       scriptorium_doc_id: null,
-      player_visible_to: [],
+      audience: "nobody",
+      audience_members: [],
       player_visible_fields: [],
       ai_provenance: result.ai_provenance ?? null,
     };

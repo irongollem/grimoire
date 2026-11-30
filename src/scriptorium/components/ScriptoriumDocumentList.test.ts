@@ -19,9 +19,9 @@ const base = {
   scriptorium_chapters: [{ count: 1 }],
 };
 const docs = [
-  { ...base, id: "h1", title: "A Letter from the Bell-Mother", kind: "handout", theme: "letter", player_visible_to: ["p1", "p2"] },
-  { ...base, id: "b1", title: "Sothery", kind: "book", theme: "onednd2024", player_visible_to: [], word_count: 185103, scriptorium_chapters: [{ count: 15 }] },
-  { ...base, id: "h2", title: "Wanted: the Smudge Eel", kind: "handout", theme: "notice", player_visible_to: [] },
+  { ...base, id: "h1", title: "A Letter from the Bell-Mother", kind: "handout", theme: "letter", audience: "members", audience_members: ["p1", "p2"] },
+  { ...base, id: "b1", title: "Sothery", kind: "book", theme: "onednd2024", audience: "nobody", audience_members: [], word_count: 185103, scriptorium_chapters: [{ count: 15 }] },
+  { ...base, id: "h2", title: "Wanted: the Smudge Eel", kind: "handout", theme: "notice", audience: "nobody", audience_members: [] },
 ];
 
 const mocks = vi.hoisted(() => ({ docs: { value: [] as unknown[] } }));

@@ -48,9 +48,10 @@ async function convertStoredArea(row: DungeonMap): Promise<DungeonMap> {
     .update({ layers: converted.layers })
     .eq("id", row.id)
     .select()
-    .single();
+    .single()
+    .overrideTypes<DungeonMap, { merge: false }>();
   if (error) throw error;
-  return data as DungeonMap;
+  return data;
 }
 
 function readDungeonMaps(rows: DungeonMap[]): DungeonMap[] {
@@ -65,9 +66,10 @@ async function fetchDungeonMaps(): Promise<DungeonMap[]> {
   const { data, error } = await supabase
     .from("dungeon_maps")
     .select("*")
-    .order("updated_at", { ascending: false });
+    .order("updated_at", { ascending: false })
+    .overrideTypes<DungeonMap[], { merge: false }>();
   if (error) throw error;
-  return Promise.all((data as DungeonMap[]).map(convertStoredArea));
+  return Promise.all(data.map(convertStoredArea));
 }
 
 async function fetchDungeonMap(id: string): Promise<DungeonMap | null> {
@@ -75,9 +77,10 @@ async function fetchDungeonMap(id: string): Promise<DungeonMap | null> {
     .from("dungeon_maps")
     .select("*")
     .eq("id", id)
-    .maybeSingle();
+    .maybeSingle()
+    .overrideTypes<DungeonMap, { merge: false }>();
   if (error) throw error;
-  return data ? convertStoredArea(data as DungeonMap) : null;
+  return data ? convertStoredArea(data) : null;
 }
 
 /**
@@ -108,9 +111,10 @@ async function createDungeonMap(map: Partial<DungeonMapInsert> & { name: string 
     .from("dungeon_maps")
     .insert(payload)
     .select()
-    .single();
+    .single()
+    .overrideTypes<DungeonMap, { merge: false }>();
   if (error) throw error;
-  return readDungeonMap(data as DungeonMap);
+  return readDungeonMap(data);
 }
 
 async function updateDungeonMap(id: string, update: DungeonMapUpdate): Promise<DungeonMap> {
@@ -119,9 +123,10 @@ async function updateDungeonMap(id: string, update: DungeonMapUpdate): Promise<D
     .update(update)
     .eq("id", id)
     .select()
-    .single();
+    .single()
+    .overrideTypes<DungeonMap, { merge: false }>();
   if (error) throw error;
-  return readDungeonMap(data as DungeonMap);
+  return readDungeonMap(data);
 }
 
 async function deleteDungeonMap(id: string): Promise<void> {

@@ -147,7 +147,7 @@ describe("CanonTonightView", () => {
     await tells[0]!.trigger("click");
     expect(mocks.tell).toHaveBeenLastCalledWith({ id: "p2" }, undefined);
     await tells[1]!.trigger("click");
-    expect(mocks.tell).toHaveBeenLastCalledWith({ id: "b2" }, ["m1"]);
+    expect(mocks.tell).toHaveBeenLastCalledWith({ id: "b2" }, { audience: "members", audience_members: ["m1"] });
   });
 
   // Bug caught: Tick ticking the campaign id as the force, or ticking a full clock past its size.

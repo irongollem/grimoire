@@ -13,10 +13,11 @@
         :role="m.role ?? null"
         :status="m.status ?? null"
         @update:role="updateRole(m, $event)"
-        :visible-to="m.player_visible_to"
+        :audience="m.audience"
+        :audience-members="m.audience_members"
         :member-name="m.party_member.name"
         @update:status="updateStatus(m, $event)"
-        @update:visible-to="updateAudience(m, $event)"
+        @update:audience="updateAudience(m, $event)"
         @remove="removeMember(m)"
       >
         <template #name>
@@ -57,10 +58,11 @@
           :fallback-icon="IconSword"
           :role="m.role ?? null"
           :status="m.status ?? null"
-          :visible-to="m.player_visible_to"
+          :audience="m.audience"
+          :audience-members="m.audience_members"
           :member-name="m.party_member.name"
           @update:status="updateStatus(m, $event)"
-          @update:visible-to="updateAudience(m, $event)"
+          @update:audience="updateAudience(m, $event)"
           @remove="removeMember(m)"
         >
           <template #name>
@@ -116,6 +118,7 @@ import { useMemberClassLabels } from "@/composables/party/useMemberClassLabels";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
 import FactionMemberRow from "@/components/factions/FactionMemberRow.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import type { AudienceValue } from "@/types/audience.types";
 
 const props = defineProps<{ factionId: string }>();
 
@@ -160,8 +163,8 @@ async function updateStatus(m: FactionPartyMemberWithMember, status: string) {
   await updateStatusMut.mutateAsync({ id: m.id, status, faction_id: m.faction_id, party_member_id: m.party_member_id });
 }
 
-async function updateAudience(m: FactionPartyMemberWithMember, playerVisibleTo: string[]) {
-  await audienceMut.mutateAsync({ id: m.id, playerVisibleTo, faction_id: m.faction_id, party_member_id: m.party_member_id });
+async function updateAudience(m: FactionPartyMemberWithMember, audience: AudienceValue) {
+  await audienceMut.mutateAsync({ id: m.id, audience, faction_id: m.faction_id, party_member_id: m.party_member_id });
 }
 
 async function removeMember(m: FactionPartyMemberWithMember) {

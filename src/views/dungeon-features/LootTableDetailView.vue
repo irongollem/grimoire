@@ -268,7 +268,7 @@ import {
   type LootCrTier,
   type LootEntryType,
   type LootTable,
-  type LootTableInsert,
+  type LootTableForm,
 } from "@/types/lootTable.types";
 import {
   ITEM_TYPE_LABELS,
@@ -308,7 +308,7 @@ const loading   = computed(() => !isNew.value && tableQuery.isLoading.value);
 // to be chosen rather than falling out by default. No active campaign is a
 // genuine "nothing to scope to yet" case.
 const { activeCampaignId } = storeToRefs(useCampaignStore());
-const form = ref<Omit<LootTableInsert, "notes">>({
+const form = ref<LootTableForm>({
   campaign_id: activeCampaignId.value ?? null,
   name: "",
   description: null,

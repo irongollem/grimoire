@@ -28,19 +28,19 @@ insert into public.campaign_members (campaign_id, user_id, role, display_name, p
 on conflict (campaign_id, user_id) do update set role = excluded.role, party_member_id = excluded.party_member_id;
 
 -- The keep is shared with Ann only; a place in another campaign.
-insert into public.locations (id, user_id, campaign_id, name, player_visible_to) values
+insert into public.locations (id, user_id, campaign_id, name, audience, audience_members) values
   ('10240000-0000-4000-8000-000000000030', '10240000-0000-4000-8000-000000000001', '10240000-0000-4000-8000-000000000010', 'Thornmere Keep',
-   array['10240000-0000-4000-8000-000000000020']::uuid[]),
-  ('10240000-0000-4000-8000-000000000031', '10240000-0000-4000-8000-000000000001', '10240000-0000-4000-8000-000000000011', 'Far tower', '{}');
+   'members', array['10240000-0000-4000-8000-000000000020']::uuid[]),
+  ('10240000-0000-4000-8000-000000000031', '10240000-0000-4000-8000-000000000001', '10240000-0000-4000-8000-000000000011', 'Far tower', 'nobody', '{}'::uuid[]);
 
 -- The house is known to both players.
-insert into public.factions (id, user_id, campaign_id, name, faction_type, descent, player_visible_to, seat_location_id) values
+insert into public.factions (id, user_id, campaign_id, name, faction_type, descent, audience, audience_members, seat_location_id) values
   ('10240000-0000-4000-8000-000000000040', '10240000-0000-4000-8000-000000000001', '10240000-0000-4000-8000-000000000010', 'House Thane', 'House', 'either',
-   array['10240000-0000-4000-8000-000000000020', '10240000-0000-4000-8000-000000000021']::uuid[], '10240000-0000-4000-8000-000000000030');
+   'members', array['10240000-0000-4000-8000-000000000020', '10240000-0000-4000-8000-000000000021']::uuid[], '10240000-0000-4000-8000-000000000030');
 
-insert into public.npcs (id, user_id, campaign_id, name, status, born_year, died_year, player_visible_to, player_visible_fields) values
+insert into public.npcs (id, user_id, campaign_id, name, status, born_year, died_year, audience, audience_members, player_visible_fields) values
   ('10240000-0000-4000-8000-000000000050', '10240000-0000-4000-8000-000000000001', '10240000-0000-4000-8000-000000000010', 'Old Bren',
-   'dead', 1428, 1491, array['10240000-0000-4000-8000-000000000020']::uuid[], array['name']);
+   'dead', 1428, 1491, 'members', array['10240000-0000-4000-8000-000000000020']::uuid[], array['name']);
 
 -- ── Death dates ────────────────────────────────────────────────────────────────
 

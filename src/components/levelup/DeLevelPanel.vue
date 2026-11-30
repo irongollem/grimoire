@@ -77,7 +77,8 @@ import { SKILLS } from "@/types/party.types";
 import type { PartyMember } from "@/types/party.types";
 import type { CharacterClass } from "@/types/multiclass.types";
 import { provideCharacterRuleset } from "@/composables/rules/useRuleset";
-import { buildDeLevelCaches, proficiencyBonusAt } from "@/levelup/deLevelCaches";
+import { buildDeLevelCaches } from "@/levelup/deLevelCaches";
+import { proficiencyBonusAt } from "@/rules/proficiencyBonus";
 import { useDeLevel } from "@/levelup/useDeLevel";
 import { fightingStyleName } from "@/components/features/featurePicks";
 const props = defineProps<{

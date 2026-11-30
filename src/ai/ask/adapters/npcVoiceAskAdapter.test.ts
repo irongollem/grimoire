@@ -161,11 +161,15 @@ describe("useNpcVoiceAskAdapter", () => {
     expect(mocks.createMemory).toHaveBeenCalledTimes(1);
     expect(mocks.createMemory).toHaveBeenCalledWith({
       memory: expect.objectContaining({
-        npc_id: ID, kind: "revealed", body: "Move along.", session_id: "run-1", party_member_ids: [], player_visible_to: [],
+        npc_id: ID, kind: "revealed", body: "Move along.", session_id: "run-1", party_member_ids: [],
         ai_provenance: expect.objectContaining({ generatorType: "npc_voice" }),
       }),
       npcLabel: "Johnny Reed",
     });
+    // DM-only: the filed line names no audience, so the column default (nobody) holds.
+    const filed = mocks.createMemory.mock.calls[0][0].memory;
+    expect(filed.audience ?? "nobody").toBe("nobody");
+    expect(filed.audience_members ?? []).toEqual([]);
     expect(await preview.create()).toMatchObject({ record: { type: "npc", id: ID }, route: `/npcs/${ID}`, parts: [{ ok: true, label: "1 line kept in their Memory tab" }] });
   });
 

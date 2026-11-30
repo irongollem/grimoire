@@ -39,11 +39,12 @@ export interface Clade {
   sortOrder: number;
 }
 
-export interface SpeciesSeason {
+/** A `type`, not an interface: it is written into the `seasons` jsonb column, which only a type alias is assignable to. */
+export type SpeciesSeason = {
   /** Gone, asleep or migrated: off the roll that season. */
   away: boolean;
   note: string | null;
-}
+};
 
 export interface Species {
   id: string;

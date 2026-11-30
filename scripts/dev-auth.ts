@@ -247,8 +247,9 @@ async function main() {
  *
  * Dropped rather than copied: per-campaign API keys (they are secrets, and a
  * fixture has no business holding them), `npc_owner_id` and `source_map_id`
- * (their targets are not cloned), and `player_visible_to` (an inherited share
- * list names party members from another campaign, so it is worse than empty).
+ * (their targets are not cloned), and the audience (an inherited `members` list
+ * names party members from another campaign, and an inherited `party` is another
+ * campaign's party, so a clone starts at `nobody`).
  *
  * A party is added separately by `ensureFixtureParty`.
  */
@@ -326,7 +327,7 @@ function cloneRichestCampaign(dbUrl: string, ownerId: string): number {
 
     insert into public.locations (
       id, user_id, campaign_id, parent_id, name, location_type, description, notes,
-      tags, image_url, map_url, map_pins, is_map_shared, player_visible_to,
+      tags, image_url, map_url, map_pins, is_map_shared,
       player_summary, is_description_shared, is_npcs_shared, is_inventory_shared,
       npc_owner_id, related_location_ids, source_map_id, is_battle_map,
       grid_calibration, era_start, era_end, audio_theme
@@ -347,7 +348,6 @@ function cloneRichestCampaign(dbUrl: string, ownerId: string): number {
           left join _id_map pin_map on pin_map.old_id::text = pin->>'child_location_id'
       ), '[]'::jsonb),
       l.is_map_shared,
-      '{}',
       l.player_summary, l.is_description_shared, l.is_npcs_shared,
       l.is_inventory_shared,
       null,
@@ -390,7 +390,10 @@ function cloneRichestCampaign(dbUrl: string, ownerId: string): number {
       location_id = (select m.new_id from _id_map m where m.old_id = c.location_id),
       -- Point at rows this clone does not own; dangling FKs would fail the insert.
       linked_monster_id = null,
-      scriptorium_doc_id = null;
+      scriptorium_doc_id = null,
+      -- The audience of the source campaign names its party, not this one's.
+      audience = 'nobody',
+      audience_members = '{}';
 
     delete from _npc_clone where location_id is null;
     insert into public.npcs select * from _npc_clone;

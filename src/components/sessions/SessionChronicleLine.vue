@@ -21,7 +21,7 @@ import { useSessionCanon } from "@/composables/canon/useSessionCanon";
 import { useSessionLearned } from "@/composables/sessions/useSessionLearned";
 import { chronicleExcerpt, sessionWorldDate } from "@/lib/canon/canonChronicle";
 import { worldDateLabel } from "@/lib/canon/canonLore";
-import { audienceLabel } from "@/lib/sessions/learned";
+import { audienceLabel } from "@/lib/reveal";
 import { useCalendarStore } from "@/stores/calendar";
 import type { Note } from "@/types/notes.types";
 import type { CampaignSession } from "@/types/session.types";
@@ -38,6 +38,6 @@ const canon = computed(() => canonBySession.value(session));
 const excerpt = computed(() => chronicleExcerpt(note?.content ?? null));
 const worldDate = computed(() => worldDateLabel(sessionWorldDate(note), (y, m, d, f) => calendar.adapter.formatDate(y, m, d, f)));
 // Null when nobody is named, which the template words as "Not shared yet".
-const shared = computed(() => (note ? audienceLabel(note.player_visible_to, party.value ?? []) || null : null));
+const shared = computed(() => (note && note.audience !== "nobody" ? audienceLabel(note.audience, note.audience_members, party.value ?? []) : null));
 const hasAny = computed(() => note !== null || learned.value.length > 0 || canon.value.total > 0);
 </script>

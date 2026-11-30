@@ -4,37 +4,36 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { MAX_HANDOUTS_SHOWN, pictureUrl, type HandoutOffer, type PictureOf, type PlaceCard } from "../_shared/agent/show.ts";
 import { UUID_RE } from "../_shared/agent/parse.ts";
-
-
-const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : []);
+import { audienceIncludes, audienceOf, audienceWithMember } from "../_shared/audience.ts";
 
 /** The campaign's handouts the played character does not hold yet, by title. One more than is shown, so "and more" can be said. */
 export async function loadHandouts(client: SupabaseClient, campaignId: string, memberId: string): Promise<HandoutOffer[]> {
   const { data, error } = await client
     .from("scriptorium_documents")
-    .select("id, title, player_visible_to")
+    .select("id, title, audience, audience_members")
     .eq("campaign_id", campaignId)
     .eq("kind", "handout")
     .order("title", { ascending: true })
     .limit(200);
   if (error) throw error;
   return (data ?? [])
-    .filter((row) => !strings(row.player_visible_to).includes(memberId))
+    .filter((row) => !audienceIncludes(audienceOf(row), memberId))
     .slice(0, MAX_HANDOUTS_SHOWN + 1)
     .map((row) => ({ id: row.id as string, title: typeof row.title === "string" && row.title.trim() !== "" ? row.title.trim() : "An untitled handout" }));
 }
 
 /**
  * Hands a handout to the played character. `share_handout` sets who holds it, so the character is added to those
- * who already do: handing one over at the table never takes it from another player.
+ * who already do: handing one over at the table never takes it from another player. A handout given to the party
+ * is already held by every character, so nothing is written; one given to no one goes to this character alone.
  */
 export async function giveHandout(client: SupabaseClient, campaignId: string, handoutId: string, memberId: string): Promise<void> {
-  const found = await client.from("scriptorium_documents").select("player_visible_to").eq("id", handoutId).eq("campaign_id", campaignId).eq("kind", "handout").maybeSingle();
+  const found = await client.from("scriptorium_documents").select("audience, audience_members").eq("id", handoutId).eq("campaign_id", campaignId).eq("kind", "handout").maybeSingle();
   if (found.error) throw found.error;
   if (!found.data) throw new Error("the handout is no longer in this campaign");
-  const holders = strings(found.data.player_visible_to);
-  if (holders.includes(memberId)) return;
-  const { error } = await client.rpc("share_handout", { p_document_id: handoutId, p_party_member_ids: [...holders, memberId] });
+  const after = audienceWithMember(audienceOf(found.data), memberId);
+  if (after === null) return;
+  const { error } = await client.rpc("share_handout", { p_document_id: handoutId, p_party_member_ids: after.audience_members });
   if (error) throw error;
 }
 

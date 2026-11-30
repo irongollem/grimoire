@@ -73,10 +73,11 @@
               </div>
               <div>
                 <span class="field-label">Who knows</span>
-                <AudienceRevealControl
-                  :visible-to="visibleTo"
+                <AudienceValueRevealControl
+                  :audience="whoKnows.audience"
+                  :audience-members="whoKnows.audience_members"
                   :name="`${subjectName} and ${other.name}`"
-                  @change="(next) => (visibleTo = next)"
+                  @change="(next) => (whoKnows = next)"
                 />
                 <p class="mt-1 text-caption italic text-muted-foreground">Nobody, to begin with.</p>
               </div>
@@ -131,7 +132,7 @@ import AppInput from "@/components/common/controls/AppInput.vue";
 import AppModal from "@/components/common/overlays/AppModal.vue";
 import ModalHeader from "@/components/common/overlays/ModalHeader.vue";
 import WorldEntityPicker from "@/components/common/entity/WorldEntityPicker.vue";
-import AudienceRevealControl from "@/components/common/reveal/AudienceRevealControl.vue";
+import AudienceValueRevealControl from "@/components/common/reveal/AudienceValueRevealControl.vue";
 import TypeChoiceChips from "@/components/connections/TypeChoiceChips.vue";
 import AddConnectionKinNote from "@/components/connections/AddConnectionKinNote.vue";
 import AddRelativeDialog from "@/components/kinship/AddRelativeDialog.vue";
@@ -145,9 +146,11 @@ import { useCreateConnection, type NamedRef } from "@/composables/connections/us
 import { useFactionHeaded } from "@/composables/factions/useFactions";
 import { useToast } from "@/composables/useToast";
 import { kindNoun } from "@/lib/worldWeb/kinds";
+import { nobodyAudience } from "@/lib/reveal";
 import { IconNetwork } from "@/lib/icons";
 import { personKey } from "@/lib/kinship/keys";
 import { connectionWord, typeChoices, type TypeChoice } from "@/lib/worldLinks/connections";
+import type { AudienceValue } from "@/types/audience.types";
 import type { Connection, WorldRef } from "@/types/connections.types";
 import type { KinRelation } from "@/types/kinship.types";
 
@@ -170,7 +173,7 @@ const other = ref<NamedRef | null>(null);
 const choice = ref<TypeChoice | null>(null);
 const note = ref("");
 const told = ref("");
-const visibleTo = ref<string[]>([]);
+const whoKnows = ref<AudienceValue>(nobodyAudience());
 const role = ref("Member");
 const relativeOpen = ref(false);
 const relation = ref<KinRelation>("relative");
@@ -180,7 +183,7 @@ function reset() {
   choice.value = null;
   note.value = "";
   told.value = "";
-  visibleTo.value = [];
+  whoKnows.value = nobodyAudience();
   role.value = "Member";
 }
 watch(() => open, (now) => { if (now) reset(); });
@@ -252,7 +255,7 @@ async function add() {
       ...(c.home === "membership" ? { role: role.value } : {}),
       ...(!c.home && note.value.trim() !== "" ? { note: note.value.trim() } : {}),
       ...(!c.home && told.value.trim() !== "" ? { told: told.value.trim() } : {}),
-      ...(!c.home && visibleTo.value.length > 0 ? { playerVisibleTo: visibleTo.value } : {}),
+      ...(!c.home && whoKnows.value.audience !== "nobody" ? { audience: whoKnows.value } : {}),
     });
     emit("close");
   } catch (e) {

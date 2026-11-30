@@ -113,3 +113,13 @@ describe("mechanics.passive", () => {
     expect(errors.join()).toContain("99");
   });
 });
+
+describe("prompt_save failure list", () => {
+  // Bug: a prompted save whose every failure effect was unreadable loaded as a save with no consequence.
+  it("drops a prompted save whose failure effects are all unreadable, and keeps one that has none by design", () => {
+    const bad = parseMechanics({ passive: [{ ...SAMPLES.prompt_save, on_fail: [{ kind: "levitate" }] }] });
+    expect(bad.mechanics.passive).toBeUndefined();
+    expect(bad.errors.join()).toContain("on_fail");
+    expect(parseMechanics({ passive: [{ ...SAMPLES.prompt_save, on_fail: [] }] }).mechanics.passive?.[0]).toMatchObject({ kind: "prompt_save", on_fail: [] });
+  });
+});

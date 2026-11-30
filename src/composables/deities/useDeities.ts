@@ -1,7 +1,11 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { computed, type Ref } from "vue";
 import { supabase, getCurrentUser } from "@/lib/supabase";
+import type { TablesInsert } from "@/types/database.generated";
+import { wholePartyAudience } from "@/lib/reveal";
 import { useCampaignStore } from "@/stores/campaign";
+import { useAuthStore } from "@/stores/auth";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { loadSettingContent } from "@/settings/content";
 import { matchSettingRowIds, stampSettingSource } from "@/lib/populateSetting/settingContent";
 import type {
@@ -117,6 +121,31 @@ export function useAllDeities(enabled: () => boolean = () => true) {
   });
 }
 
+/**
+ * The deities a PLAYER reads: `get_player_deities`, answering for the character they play (or, for a DM at the AI
+ * table, the one they named; a DM reading one character's sheet passes `viewAs`; a player names nobody, since the server refuses a non-DM who names a character), each with its pantheon's id and name when that pantheon is shown to them. The server
+ * decides which rows; a screen renders them as they come and tests nobody's membership itself.
+ */
+export function usePlayerDeities(enabled: () => boolean = () => true, viewAs: () => string | null = () => null) {
+  const campaign = useCampaignStore();
+  const tableUi = useTableUiStore();
+  const auth = useAuthStore();
+  const campaignId = computed(() => campaign.activeCampaignId);
+  return useQuery({
+    queryKey: computed(() => ["deities", campaignId.value, "player", (auth.isDM ? viewAs() : null) ?? tableUi.playingAsMemberId] as const),
+    queryFn: async ({ queryKey: [, cid, , playAs] }) => {
+      if (cid === null) throw new Error("usePlayerDeities fetched without a campaign");
+      const { data, error } = await supabase.rpc("get_player_deities", {
+        p_campaign_id: cid,
+        p_play_as_member_id: playAs ?? undefined,
+      });
+      if (error) throw error;
+      return (data ?? []) as unknown as (Deity & { pantheon: Pick<Pantheon, "id" | "name"> | null })[];
+    },
+    enabled: computed(() => !!campaignId.value && enabled()),
+  });
+}
+
 export function useDeity(id: Ref<string>) {
   return useQuery({
     queryKey: computed(() => ["deities", id.value] as const),
@@ -187,7 +216,7 @@ function toRichText(text: string): string {
   });
 }
 
-/** Reveal all deities and pantheons to all party members in one shot. */
+/** Reveal all deities and pantheons to the whole party in one shot: the party itself, so a character who joins later reads them too. */
 export function useRevealAllDeities() {
   const qc = useQueryClient();
   const campaign = useCampaignStore();
@@ -196,18 +225,10 @@ export function useRevealAllDeities() {
       const campaignId = campaign.activeCampaignId;
       if (!campaignId) throw new Error("No active campaign");
 
-      const { data: members, error: mErr } = await supabase
-        .from("party_members")
-        .select("id")
-        .eq("campaign_id", campaignId);
-      if (mErr) throw mErr;
-
-      const allIds = (members ?? []).map((m: { id: string }) => m.id);
-      if (!allIds.length) return;
-
+      const party = wholePartyAudience();
       const [{ error: dErr }, { error: pErr }] = await Promise.all([
-        supabase.from("deities").update({ player_visible_to: allIds }).eq("campaign_id", campaignId),
-        supabase.from("pantheons").update({ player_visible_to: allIds }).eq("campaign_id", campaignId),
+        supabase.from("deities").update(party).eq("campaign_id", campaignId),
+        supabase.from("pantheons").update(party).eq("campaign_id", campaignId),
       ]);
       if (dErr) throw dErr;
       if (pErr) throw pErr;
@@ -271,7 +292,8 @@ export function usePopulateDeities() {
           description: p.description ? toRichText(p.description) : null,
           tags: p.tags,
           emblem_url: null,
-          player_visible_to: [],
+          audience: "nobody" as const,
+          audience_members: [] as string[],
           setting_source: calendarId,
           user_id: user!.id,
           campaign_id: campaignId,
@@ -315,7 +337,7 @@ export function usePopulateDeities() {
         calendarId,
       );
 
-      const deitiesToInsert: object[] = [];
+      const deitiesToInsert: TablesInsert<"deities">[] = [];
       const deitiesToPatch: { id: string; pantheon_id: string | null; alternate_names: string[] }[] = [];
 
       for (const d of setting.deities ?? []) {
@@ -337,7 +359,8 @@ export function usePopulateDeities() {
             portfolio: d.portfolio ?? null,
             description: d.description ? toRichText(d.description) : null,
             tags: d.tags,
-            player_visible_to: [],
+            audience: "nobody" as const,
+            audience_members: [] as string[],
             setting_source: calendarId,
             user_id: user!.id,
             campaign_id: campaignId,

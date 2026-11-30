@@ -35,7 +35,7 @@ describe("EntityEditorActionBar autosave mode", () => {
 });
 
 describe("EntityEditorActionBar manual save mode", () => {
-  const stubs = { AudienceRevealControl: true };
+  const stubs = { AudienceValueRevealControl: true };
   const button = (wrapper: ReturnType<typeof mount>, label: string) =>
     wrapper.findAllComponents({ name: "AppButton" }).find((b) => b.props("label") === label)!;
 
@@ -86,8 +86,17 @@ describe("EntityEditorActionBar manual save mode", () => {
   });
 
   it("shows the audience control only for a record that has an audience, even an empty one", () => {
-    expect(mount(EntityEditorActionBar, { props: base, global: { stubs } }).findComponent({ name: "AudienceRevealControl" }).exists()).toBe(false);
-    expect(mount(EntityEditorActionBar, { props: { ...base, visibleTo: [] }, global: { stubs } }).findComponent({ name: "AudienceRevealControl" }).exists()).toBe(true);
+    expect(mount(EntityEditorActionBar, { props: base, global: { stubs } }).findComponent({ name: "AudienceValueRevealControl" }).exists()).toBe(false);
+    expect(mount(EntityEditorActionBar, { props: { ...base, audience: "nobody", audienceMembers: [] }, global: { stubs } }).findComponent({ name: "AudienceValueRevealControl" }).exists()).toBe(true);
+  });
+
+  // Bug: the bar swallowed the control's change, so an editor's form never learned who the DM picked.
+  it("passes the stored audience down and emits the chosen one up as one value", () => {
+    const wrapper = mount(EntityEditorActionBar, { props: { ...base, audience: "members", audienceMembers: ["p1"] }, global: { stubs } });
+    const control = wrapper.findComponent({ name: "AudienceValueRevealControl" });
+    expect(control.props()).toMatchObject({ audience: "members", audienceMembers: ["p1"] });
+    control.vm.$emit("change", { audience: "party", audience_members: [] });
+    expect(wrapper.emitted("update:audience")).toEqual([[{ audience: "party", audience_members: [] }]]);
   });
 
   it("shows an error under the bar", () => {

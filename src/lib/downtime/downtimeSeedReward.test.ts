@@ -62,12 +62,19 @@ describe("npcInsertFromSeed", () => {
   });
 
   it("mints a living contact hidden from players until the DM shares it", () => {
-    expect(npcInsertFromSeed(npc)).toMatchObject({ status: "alive", is_revealed: true, player_visible_to: [], player_visible_fields: [], stat_block: null });
+    expect(npcInsertFromSeed(npc)).toMatchObject({ status: "alive", is_revealed: true, audience: "nobody", audience_members: [], player_visible_fields: [], stat_block: null });
   });
 
   it("copies tags rather than aliasing the seed array", () => {
     const out = npcInsertFromSeed(npc);
     expect(out.tags).not.toBe(npc.tags);
+  });
+
+  it("gives a seed with no tags an empty list, not undefined", () => {
+    // Bug: `npc.tags?.slice()` handed a tagless seed `undefined`, so the insert left the column to its default
+    // instead of stating the empty list the builder always sent.
+    const { tags: _omitted, ...tagless } = npc;
+    expect(npcInsertFromSeed(tagless).tags).toEqual([]);
   });
 });
 
@@ -124,7 +131,7 @@ describe("noteInsertFromSeed", () => {
   });
 
   it("mints an unpinned note hidden from players by default", () => {
-    expect(noteInsertFromSeed(note)).toMatchObject({ player_visible_to: [], is_pinned: false });
+    expect(noteInsertFromSeed(note)).toMatchObject({ audience: "nobody", audience_members: [], is_pinned: false });
   });
 });
 
