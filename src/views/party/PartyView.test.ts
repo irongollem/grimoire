@@ -30,6 +30,7 @@ const mountView = () =>
         PartyDeedsPanel: true,
         LevelMilestonesPanel: true,
         CharacterApprovalQueue: true,
+        NewcomerGapsNotice: true,
         ManualHelpLink: true,
         GenerationCostBadge: true,
         AiImageBadge: true,

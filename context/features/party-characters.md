@@ -954,6 +954,21 @@ written under its button and a view of homebrew before approving. Both read
 sides cannot describe one flag differently. `character_content_reviews` is a
 subscribed live-sync table.
 
+**What a newcomer does not know (#1292 6e).** A share kept from one character is
+not handed to their replacement. Instead `NewcomerGapsNotice` (DM only, on the
+Party page under the approval queue, renders nothing when empty) says per
+character "Brakka doesn't know 3 things the rest of the party does". It opens
+to the rows (each tagged by kind and linked to its page where it has one, see
+`lib/party/newcomerGaps.ts`), each with Share and Keep, and Share all / Keep
+all. The list is `get_newcomer_gaps`, computed on demand, and Share calls
+`share_with_newcomer`, which makes the row the party's (so later joiners see it
+too). Nothing is stored for the prompt itself (decision 1 of #1292): **Keep is
+remembered on this device only**, in `usePartyUiStore().newcomerKept` (a
+`useStorage` set of `kind:id` per campaign and character), and a gap that was
+not kept brings the character back, which is why Keep is not a database flag.
+The 17 tables the function reads ring `NEWCOMER_GAPS_KEY` through
+`NEWCOMER_GAP_SIGNALS` in the live-sync registry.
+
 One thing is known and left: a DM may write a seated character's choices, so a
 DM who knows the id of one of that player's private rows can point the
 character at it and read it through the flag. Nothing in the app discloses such

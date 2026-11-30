@@ -57,6 +57,18 @@ gone, with the stamp triggers on them. A replacement character used to start wit
   `private.in_audience(audience, members, member)` is the rule (its old boolean overload went with the latch),
   and `audienceLabel` in `src/lib/reveal.ts` words it for the DM's screens.
 
+- **A newcomer's gaps are offered to the DM, never copied (#1292 6e).** A share kept from one character is not handed
+  to their replacement, so when a character joins the DM is asked about it instead. `get_newcomer_gaps(member)` returns,
+  on demand and storing nothing, every row of the campaign (any table with `audience_members`, listed once in
+  `private.newcomer_kinds()`; a test fails when a table gains the column and is not listed) that is `members`-shared,
+  names every OTHER active character and not this one (`private.is_newcomer_gap`, the one rule; at least one other
+  active character is required). Each row is `kind` (the table name), `id`, a `label` the DM reads (a passage is its
+  entry's title and an excerpt, a memory its NPC and an excerpt, a link "A → B" or "Name in Faction") and, for a row with
+  no page of its own, the `parent_kind` / `parent_id` it lives on. A fallen character is offered nothing. The reply to
+  "share" is `share_with_newcomer(member, [{kind, id}])`: each item still a gap is stored as `party` (the newcomer
+  completes "everyone") after logging an inherited, approximate reveal first, so a late joiner's share is not news; it
+  returns how many rows changed and ignores items that are no longer gaps. Both are DM-only definers (42501 otherwise).
+
 History: rows shared before #1259's change were read from the evidence once, in that migration: a row lists at least two characters
 at the table and every character at the table who existed when it was shared (the later of the row's creation and its
 newest listed character's). Nothing shared with one character, or kept from someone already there, was widened.
@@ -697,7 +709,7 @@ The DM opens `/locations/:id/table` in a second window for a screen built into t
 
 5. **Full character ownership** — Players can create and edit their own character sheets, level up step-by-step with guided feature selection, manage their entire inventory, and track all spell slots. They don't need the DM to manage their character for them.
 
-6. **Playing a character at the AI table** — a DM who sits down to play a character there enters the player side as that character (`useTableUiStore().playingAs`, #1021; the DM's former "player view" lens was removed in #1292), including shapeshifter disguise states, NPC visibility lists, and encounter panels. The played character's perspective governs all data filtering (every player read passes its id to the database). The layout banner reads "Playing <name>" and leads back to the story or to the DM's side.
+6. **Playing a character at the AI table** — a DM who sits down to play a character there enters the player side as that character (`useTableUiStore().playingAs`, #1021; the DM's former "player view" lens was removed in #1292), including shapeshifter disguise states, NPC visibility lists, and encounter panels. The played character's perspective governs all data filtering (every player read passes its id to the database). The layout banner reads "Playing `<name>`" and leads back to the story or to the DM's side.
 
 7. **Private + shared journal** — Players write their own journal entries and can selectively share entries with the party, building a collective adventure log without the DM seeing any of it.
 
