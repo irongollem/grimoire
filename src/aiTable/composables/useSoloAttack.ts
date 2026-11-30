@@ -6,7 +6,8 @@ import type { PcAttackRow } from "@/types/pcAttack.types";
 import { rollDie, type DieSize } from "@/lib/dice/dice";
 import { NORMAL_ROLL, rollWithRules } from "@/lib/dice/diceRules";
 import { dnd5eDiceRules } from "@/systems/dnd5e/dice/rules";
-import { attackedArmorClass, combatantDefenses, withinFiveFeet } from "@/rules/fight/targeting";
+import { attackedArmorClass, withinFiveFeet, type DefenseLookup } from "@/rules/fight/targeting";
+import { combatantDefenses } from "@/rules/fight/resolution/combatantDefenses";
 import { attackLines, damageLine, type DamageMath } from "@/aiTable/lib/fight/pcAttack";
 import { attackEntryOf, d20FromFaces, damageDicePlan, damageFromFaces, facesFit } from "@/rules/fight/pcAttacks/entry";
 import type { BoardLine } from "@/aiTable/lib/fight/boardLines";
@@ -87,12 +88,18 @@ export function useSoloAttack(options: SoloAttackOptions) {
    * Left to the rules' defaults: cover (`coverFor` is absent, so none), and the save bonus (an attack rolls no save).
    */
   function context(dice: (ask: DiceAsk) => ReturnType<ResolutionContext["dice"]>): ResolutionContext {
-    return {
+    const lookup: DefenseLookup = {
+      monsters: store.availableMonsters,
+      npcs: store.availableNpcs,
+      companions: [],
+      form: (id) => store.availableMonsters.find((m) => m.id === id)?.stat_block ?? null,
+    };
+    const ctx: ResolutionContext = {
       ruleset: options.ruleset(),
       dice,
       armorClassFor,
-      defensesFor: (c) =>
-        combatantDefenses(c, { monsters: store.availableMonsters, npcs: store.availableNpcs, companions: [] }),
+      // The stat block's defenses and what the rules find on the creature, as the runner and the server answer them (#911 wave 6).
+      defensesFor: (c) => combatantDefenses(ctx, c, lookup),
       saveBonusFor: () => null,
       // The played character's features join its d20 rolls; nobody else in a solo fight has any.
       creatureFor: (c) => (c.instance_id === options.attackerId() ? (options.extras() ?? {}) : {}),
@@ -116,6 +123,7 @@ export function useSoloAttack(options: SoloAttackOptions) {
         return outcome ? [{ type: "dying_outcome", instanceId: command.instanceId, outcome }] : [];
       },
     };
+    return ctx;
   }
 
   // What the attack under way is paid with: the Action on the character's own turn, the Reaction for an

@@ -18,6 +18,7 @@
       <div class="detail-stat"><span>Speed</span><strong>{{ member.speed }} ft.</strong></div>
       <div class="detail-stat"><span>Prof</span><strong>+{{ profBonus }}</strong></div>
     </div>
+    <CharacterDefenses :grants="defenseGrants" class="mt-2" />
     <div class="detail-divider" />
     <AbilityScoreTable
       :scores="playerScores"
@@ -106,6 +107,9 @@ import { useRunnerPcAttacks } from "@/composables/encounters/useRunnerPcAttacks"
 import RunnerPortrait from "@/components/encounters/RunnerPortrait.vue";
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
 import AbilityScoreTable from "@/components/common/statblock/AbilityScoreTable.vue";
+import CharacterDefenses from "@/components/common/statblock/CharacterDefenses.vue";
+import { creatureDefenses } from "@/rules/fight/creatureDefenses";
+import { defenseBlockOf } from "@/rules/fight/targeting";
 import FeatureActionsCard from "@/components/features/FeatureActionsCard.vue";
 import type { RollResult } from "@/lib/dice/dice";
 import { savingThrowShown, type SaveEntry } from "@/rules/characterChecks";
@@ -230,6 +234,17 @@ const playerSaves = computed<Record<string, SaveEntry>>(() => {
     }),
   );
 });
+
+// What the character resists and is immune to, as a damage roll asks it (`creatureDefenses`): its features, gear and conditions, and the
+// Wild Shape form's own while shaped. The same creature the saves above are judged by.
+const defenseGrants = computed(() =>
+  creatureDefenses({
+    block: defenseBlockOf(combatant, { monsters, npcs: [], companions: [], form: (id) => monsters.find((m) => m.id === id)?.stat_block ?? null }),
+    blockLabel: "Wild Shape form",
+    creature: { conditions: combatant.conditions, ...memberD20Extras(member, grants.granted.value, wornForm(combatant, monsters), { worn: wornGearFor(member.id), ready: gearReady.value }) },
+    ruleset: ruleset.value,
+  }).grants,
+);
 
 function skillProf(key: string) {
   return member.skill_proficiencies?.[key as keyof typeof member.skill_proficiencies] ?? "none";

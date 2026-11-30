@@ -115,6 +115,11 @@ select is(
                or (cf.mechanics ? 'toggle' and not exists (
                      select 1 from jsonb_array_elements(cf.mechanics -> 'passive') as e(effect)
                       where e.effect #>> '{when,toggle}' is distinct from cf.mechanics #>> '{toggle,key}'))
+               -- A defense the trait states (#911 wave 6a): the words name every damage type it resists.
+               or (cf.mechanics -> 'passive' @> '[{"kind":"defense"}]' and not exists (
+                     select 1 from jsonb_array_elements(cf.mechanics -> 'passive') as e(effect),
+                                   jsonb_array_elements_text(e.effect -> 'damage_types') as t(type)
+                      where e.effect ->> 'kind' = 'defense' and cf.description !~* ('resistance[^.]*' || t.type)))
                or (cf.mechanics -> 'passive' @> '[{"kind":"sense"}]' and cf.description ~* '(darkvision|blindsight|tremorsense|truesight)'))),
   0, 'no library trait gained an effect its own words do not state'
 );

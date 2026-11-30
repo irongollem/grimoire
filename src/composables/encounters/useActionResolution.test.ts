@@ -567,6 +567,20 @@ describe("useActionResolution armorClassFor", () => {
       grantsSettled.gate = Promise.resolve();
     });
 
+    // Bug caught: ongoing damage (a burning character) was rolled and applied on half-loaded grants, so a resistance its features give was missed.
+    it("waits for the grants before it rolls damage that will be applied through the target's defenses", async () => {
+      let release: () => void = () => {};
+      grantsSettled.gate = new Promise<void>((resolve) => { release = resolve; });
+      promptRoll.mockResolvedValue(dmg(5));
+      const pending = useActionResolution().rollDamage({ parts: [{ dice: "1d6", type: "fire" }], critical: false, label: "Burning" });
+      await Promise.resolve();
+      expect(promptRoll).not.toHaveBeenCalled();
+      release();
+      await pending;
+      expect(promptRoll).toHaveBeenCalled();
+      grantsSettled.gate = Promise.resolve();
+    });
+
     // Bug caught: an action rolled before the inventory lands, scoring the character without its ring.
     it("waits for the worn gear before it rolls", async () => {
       gearReady.value = false;
@@ -587,5 +601,49 @@ describe("useActionResolution armorClassFor", () => {
       expect([...args.modes].sort()).toEqual(["advantage", "disadvantage"]);
       expect(args.mode).toBeUndefined();
     });
+  });
+});
+
+describe("useActionResolution defensesFor (#911 wave 6)", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    ruleset.value = "2024";
+  });
+
+  // Bug caught: Rage's resistance was added on the server only, so the browser runner dealt a raging barbarian's full damage.
+  it("a Raging combatant resists bludgeoning, piercing and slashing in the browser too, and a combatant that is not Raging does not", () => {
+    const store = useEncounterRunStore();
+    const raging = combatant("tam", { conditions: [{ name: "Raging" }] });
+    store.combatants = [raging, combatant("calm")];
+    const { defensesFor } = useActionResolution();
+    expect(defensesFor(raging).resistances).toEqual([{ types: ["bludgeoning", "piercing", "slashing"] }]);
+    expect(defensesFor(combatant("calm")).resistances).toEqual([]);
+  });
+
+  // Bug caught: a held, stale reference to a combatant was asked, so a Rage put on it this round was missed until the list was rebuilt.
+  it("reads the combatant as the fight holds it now", () => {
+    const store = useEncounterRunStore();
+    const stale = combatant("tam");
+    store.combatants = [{ ...stale, conditions: [{ name: "Raging" }] }];
+    expect(useActionResolution().defensesFor(stale).resistances).toHaveLength(1);
+  });
+
+  // Bug caught: Petrified was a table of d20 modes only, so a petrified creature took full damage and could be poisoned.
+  it("a Petrified combatant resists all damage and cannot be Poisoned", () => {
+    const store = useEncounterRunStore();
+    const stone = combatant("stone", { conditions: [{ name: "Petrified" }] });
+    store.combatants = [stone];
+    const defenses = useActionResolution().defensesFor(stone);
+    expect(defenses.resistances[0]?.types).toHaveLength(13);
+    expect(defenses.condition_immunities).toEqual(["Poisoned"]);
+  });
+
+  // Bug caught: a Wild Shape form's own resistances were read from nowhere, so a druid in a polar bear's shape took cold damage in full.
+  it("a character in a Wild Shape form takes the form's printed defenses on top of its own", () => {
+    const store = useEncounterRunStore();
+    store.availableMonsters.push(monsterSource("m-bear", { defenses: { ...emptyDefenses(), resistances: [{ types: ["cold"] }] } }));
+    const druid = combatant("druid", { type: "player", party_member_id: "pm-1", wildshape: { monster_id: "m-bear", beast_name: "Bear", beast_image_url: null, beast_hp: 20, beast_max_hp: 20, beast_ac: "12", beast_dex: 10 } });
+    store.combatants = [druid];
+    expect(useActionResolution().defensesFor(druid).resistances).toEqual([{ types: ["cold"] }]);
   });
 });

@@ -18,6 +18,7 @@ vi.mock("@/composables/party/useCharacterClasses", () => ({ useCharacterClasses:
 vi.mock("@/composables/party/useClassHitDice", () => ({ useClassHitDice: () => ({ hitDieOf: () => null }) }));
 vi.mock("@/composables/party/useConcentration", () => ({ useConcentration: () => ({ endConcentration: vi.fn() }) }));
 vi.mock("@/composables/party/useFormPortraits", () => ({ useFormPortraits: () => () => null }));
+vi.mock("@/composables/monsters/useMonstersByIds", () => ({ useMonstersByIds: () => ({ data: ref(new Map()) }) }));
 vi.mock("@/composables/party/useLevelUp", () => ({ useLevelUp: () => ({}) }));
 vi.mock("@/composables/party/useArmorClass", () => ({
   useMemberArmorClass: () => ({ ac: ref(10), breakdown: ref({ total: 10, parts: [], notes: [] }) }),
@@ -60,5 +61,22 @@ describe("PlayerCharacterHeader condition picker", () => {
   it("does not let Mage Armor be added twice", async () => {
     await openPicker({ ...member, conditions: [{ name: "Mage Armor" }] } as PartyMember);
     expect(chip("Mage Armor")?.hasAttribute("disabled")).toBe(true);
+  });
+});
+
+describe("PlayerCharacterHeader defenses", () => {
+  const mountWith = (m: PartyMember) =>
+    mount(PlayerCharacterHeader, {
+      props: { member: m, rolls: testRolls(m) },
+      global: { stubs: { RestButtons: true, PlayerHpControls: true, AcBreakdownPopover: true, SubclassVariantControl: true, MiniPortraitOverlay: true, FocalImage: true, PlayerConditions: true } },
+    });
+
+  // Bug caught: the sheet said nothing of what the rules now count, so a player could not see why damage was halved.
+  it("names what a condition on the character resists, and draws nothing for a character with no defenses", () => {
+    wrapper = mountWith({ ...member, conditions: [{ name: "Petrified" }] } as PartyMember);
+    expect(wrapper.find("[data-defenses]").text()).toContain("all damage");
+    wrapper.unmount();
+    wrapper = mountWith(member);
+    expect(wrapper.find("[data-defenses]").exists()).toBe(false);
   });
 });

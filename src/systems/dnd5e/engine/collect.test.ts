@@ -61,7 +61,7 @@ describe("resolvers over features", () => {
     expect(resolveSenses(s, ctx).value).toEqual({ darkvision: 60 });
     expect(resolveAttacksPerAction(s, ctx).value).toBe(2);
     expect(resolveCritRange(s, ctx).value).toBe(19);
-    expect(resolveDefenses(s, ctx).value.damage.resistance).toEqual(["poison"]);
+    expect(resolveDefenses(s, ctx).value.damage.map((g) => [g.level, g.damage_types])).toEqual([["resistance", ["poison"]]]);
   });
 
   // Bug: the disguise stayed tied to a species name; it is a thing a feature, spell or item switches on.

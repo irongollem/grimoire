@@ -123,3 +123,35 @@ describe("prompt_save failure list", () => {
     expect(parseMechanics({ passive: [{ ...SAMPLES.prompt_save, on_fail: [] }] }).mechanics.passive?.[0]).toMatchObject({ kind: "prompt_save", on_fail: [] });
   });
 });
+
+describe("defense and condition_immunity vocabulary (#911 wave 6)", () => {
+  const parse = (effect: unknown) => parseMechanics({ passive: [effect] });
+  const defense = (over: Record<string, unknown>) => ({ kind: "defense", level: "resistance", damage_types: ["fire"], ...over });
+
+  // Bug caught: `unless` and `except` were dropped on read, so a "nonmagical" or "all but psychic" resistance loaded as a plain one.
+  it("reads `unless` and `except`, and keeps them", () => {
+    const nonmagical = defense({ damage_types: ["bludgeoning", "piercing", "slashing"], unless: ["magical", "silvered"] });
+    const allButPsychic = defense({ damage_types: ["all"], except: ["psychic"] });
+    for (const effect of [nonmagical, allButPsychic]) {
+      const parsed = parse(effect);
+      expect(parsed.errors).toEqual([]);
+      expect(parsed.mechanics.passive).toEqual([effect]);
+    }
+  });
+
+  // Bug caught: free text was accepted as a damage type ("nonmagical", "Fire "), so the effect loaded and matched nothing at the table.
+  it.each([
+    ["an unknown damage type", defense({ damage_types: ["nonmagical"] }), "damage_types"],
+    ["an unknown bypass", defense({ unless: ["blessed"] }), "unless"],
+    ["`except` without all", defense({ except: ["psychic"] }), "except"],
+    ["an unknown excepted type", defense({ damage_types: ["all"], except: ["sonic"] }), "except"],
+    ["all beside another type", defense({ damage_types: ["all", "fire"] }), "all"],
+    ["an empty `unless`", defense({ unless: [] }), "unless"],
+    ["an unknown condition", { kind: "condition_immunity", conditions: ["Dazed"] }, "conditions"],
+    ["a condition spelled in lower case", { kind: "condition_immunity", conditions: ["frightened"] }, "conditions"],
+  ])("refuses %s", (_what, effect, field) => {
+    const parsed = parse(effect);
+    expect(parsed.mechanics.passive).toBeUndefined();
+    expect(parsed.errors.join()).toContain(field);
+  });
+});

@@ -356,14 +356,27 @@ describe("hit point maximum", () => {
 });
 
 describe("composeDefenses", () => {
-  it("unions every source and lists each damage type once", () => {
+  // Bug caught: the flat union ("fire" once) threw away which source gave it and what it was "unless", so a nonmagical resistance read as a plain one.
+  it("keeps one grant per source with its qualifiers, never merged", () => {
     const effects = [
       from("a", { kind: "defense", level: "resistance", damage_types: ["fire", "cold"] }),
-      from("b", { kind: "defense", level: "resistance", damage_types: ["fire"] }),
-      from("c", { kind: "defense", level: "immunity", damage_types: ["poison"] }),
+      from("b", { kind: "defense", level: "resistance", damage_types: ["bludgeoning"], unless: ["magical"] }),
+      from("c", { kind: "defense", level: "resistance", damage_types: ["all"], except: ["psychic"] }),
       from("d", { kind: "condition_immunity", conditions: ["Poisoned"] }),
     ];
-    expect(composeDefenses(effects).value).toEqual({ damage: { resistance: ["fire", "cold"], vulnerability: [], immunity: ["poison"] }, conditions: ["Poisoned"] });
+    const { damage, conditions } = composeDefenses(effects).value;
+    expect(damage.map((g) => [g.source.id, g.damage_types, g.unless, g.except])).toEqual([
+      ["a", ["fire", "cold"], undefined, undefined],
+      ["b", ["bludgeoning"], ["magical"], undefined],
+      ["c", ["all"], undefined, ["psychic"]],
+    ]);
+    expect(conditions.map((c) => [c.name, c.source.id])).toEqual([["Poisoned", "d"]]);
+  });
+
+  // Bug caught: one source collected twice (a feature and the same feature granted again) counted twice in the list a screen shows.
+  it("lists a source's same effect once", () => {
+    const e = from("a", { kind: "defense", level: "immunity", damage_types: ["poison"] });
+    expect(composeDefenses([e, e]).value.damage).toHaveLength(1);
   });
 });
 

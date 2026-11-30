@@ -201,3 +201,25 @@ describe("number and side fields", () => {
     expect(passiveOfKind("auto_crit_against", { ...newPassive("d20_mode"), side: "by" as const })).toMatchObject({ side: "against" });
   });
 });
+
+describe("the defense editor (#911 wave 6)", () => {
+  const read = (effect: PassiveEffect) => PASSIVE_KIND_SPECS.defense.describe(effect);
+  // Bug caught: a nonmagical resistance read "Resistance to bludgeoning, piercing, slashing damage", which says it holds against a magic sword too.
+  it("words a defense the way a stat block does, qualifiers included", () => {
+    expect(read({ kind: "defense", level: "resistance", damage_types: ["fire"] })).toBe("Resistance to fire damage");
+    expect(read({ kind: "defense", level: "resistance", damage_types: ["bludgeoning", "piercing", "slashing"], unless: ["magical"] })).toBe(
+      "Resistance to bludgeoning, piercing, and slashing from nonmagical attacks",
+    );
+    expect(read({ kind: "defense", level: "resistance", damage_types: ["all"], except: ["psychic"] })).toBe("Resistance to all damage except psychic");
+    expect(read({ kind: "defense", level: "vulnerability", damage_types: ["all"] })).toBe("Vulnerability to all damage");
+  });
+
+  // Bug caught: the Except choices showed under a list of single types, where the parser refuses them.
+  it("offers Except only for All damage, and the qualifiers it authors parse", () => {
+    const except = PASSIVE_KIND_SPECS.defense.fields.find((f) => f.key === "except");
+    expect(except?.showIf?.({ damage_types: ["fire"] })).toBe(false);
+    expect(except?.showIf?.({ damage_types: ["all"] })).toBe(true);
+    const effect = withPassiveField({ kind: "defense", level: "resistance", damage_types: ["all"] }, "except", ["psychic"]);
+    expect(parseMechanics({ passive: [effect] }).errors).toEqual([]);
+  });
+});

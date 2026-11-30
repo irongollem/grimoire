@@ -1,4 +1,5 @@
 import {
+  ALL_DAMAGE,
   DEFENSE_LEVELS,
   MOVEMENTS,
   PROMPT_TRIGGERS,
@@ -14,6 +15,9 @@ import {
   type When,
 } from "@/systems/dnd5e/engine/effects.types";
 import { ABILITY_KEYS, ABILITY_LABELS } from "@/types/card.types";
+import { formatDefenseList } from "@/rules/statBlock/parseDefenses";
+import { DAMAGE_TYPES, type DamageType } from "@/types/damage.types";
+import { DEFENSE_BYPASSES, SRD_CONDITION_NAMES } from "@/types/statBlock.types";
 
 /**
  * The passive effects the mechanics editor can author (#911), as a registry: one entry per kind, with its label, its
@@ -142,6 +146,29 @@ export const ARMOR_OPTIONS: Option[] = [
   { value: "not_heavy", label: "Any but heavy armor" },
   { value: "any", label: "Any armor" },
 ];
+
+const DEFENSE_DAMAGE_OPTIONS: Option[] = [{ value: ALL_DAMAGE, label: "All damage" }, ...options(DAMAGE_TYPES)];
+const BYPASS_LABELS: Record<(typeof DEFENSE_BYPASSES)[number], string> = {
+  magical: "Magical attacks",
+  silvered: "Silvered weapons",
+  adamantine: "Adamantine weapons",
+};
+const DEFENSE_BYPASS_OPTIONS: Option[] = DEFENSE_BYPASSES.map((value) => ({ value, label: BYPASS_LABELS[value] }));
+const isDamageType = (value: string): value is DamageType => (DAMAGE_TYPES as readonly string[]).includes(value);
+
+/** "Resistance to fire damage", "Resistance to all damage except psychic", "Resistance to bludgeoning, piercing, and slashing from nonmagical attacks". */
+function describeDefense(e: Extract<PassiveEffect, { kind: "defense" }>): string {
+  if (e.damage_types.length === 0) return "";
+  const head = titleCase(e.level);
+  if (e.damage_types.includes(ALL_DAMAGE)) {
+    const left = e.except === undefined ? [] : e.except;
+    const bypass = e.unless === undefined ? "" : formatDefenseList([{ types: [], unless: e.unless }]).trim();
+    return `${head} to all damage${left.length > 0 ? ` except ${left.join(", ")}` : ""}${bypass === "" ? "" : ` ${bypass}`}`;
+  }
+  const types = e.damage_types.filter(isDamageType);
+  if (e.unless === undefined || e.unless.length === 0) return `${head} to ${types.join(", ")} damage`;
+  return `${head} to ${formatDefenseList([{ types, unless: e.unless }])}`;
+}
 
 /** What an `armor_restriction` can forbid, as the editor words it. */
 export const RESTRICTED_GEAR_OPTIONS: Option[] = RESTRICTED_GEAR.map((value) => ({
@@ -296,18 +323,20 @@ const SPECS: Record<PassiveEffectKind, Omit<PassiveKindSpec, "kind">> = {
   },
   defense: {
     label: "Resistance, vulnerability or immunity",
-    hint: "To damage types, separated by commas.",
+    hint: "To damage types. Tick All damage for every type, then untick the ones it leaves out under Except. Tick a way past it for a defense that magic or a silvered weapon gets through.",
     fields: [
       { key: "level", label: "Is", type: "select", options: options(DEFENSE_LEVELS) },
-      { key: "damage_types", label: "Damage types", type: "strings", placeholder: "fire, cold" },
+      { key: "damage_types", label: "Damage", type: "checks", options: DEFENSE_DAMAGE_OPTIONS },
+      { key: "except", label: "Except", type: "checks", options: options(DAMAGE_TYPES), showIf: (e) => Array.isArray(e.damage_types) && e.damage_types.includes(ALL_DAMAGE) },
+      { key: "unless", label: "Does not count against", type: "checks", options: DEFENSE_BYPASS_OPTIONS },
     ],
     blank: () => ({ kind: "defense", level: "resistance", damage_types: [] }),
-    describe: (e) => (e.kind === "defense" && e.damage_types.length > 0 ? `${titleCase(e.level)} to ${e.damage_types.join(", ")} damage` : ""),
+    describe: (e) => (e.kind === "defense" ? describeDefense(e) : ""),
   },
   condition_immunity: {
     label: "Immune to a condition",
-    hint: "Conditions like Poisoned or Frightened, separated by commas.",
-    fields: [{ key: "conditions", label: "Conditions", type: "strings", placeholder: "Poisoned" }],
+    hint: "A condition a save or an attack could impose.",
+    fields: [{ key: "conditions", label: "Conditions", type: "checks", options: options(SRD_CONDITION_NAMES, (n) => n) }],
     blank: () => ({ kind: "condition_immunity", conditions: [] }),
     describe: (e) => (e.kind === "condition_immunity" && e.conditions.length > 0 ? `Immune to ${e.conditions.join(", ")}` : ""),
   },

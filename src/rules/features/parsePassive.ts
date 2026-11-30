@@ -1,4 +1,5 @@
 import {
+  ALL_DAMAGE,
   DEFENSE_LEVELS,
   MOVEMENTS,
   PROMPT_TRIGGERS,
@@ -14,7 +15,9 @@ import {
   type Side,
   type When,
 } from "../../systems/dnd5e/engine/effects.types.ts";
+import { DAMAGE_TYPES } from "../../types/damage.types.ts";
 import { SKILLS } from "../../types/party.types.ts";
+import { DEFENSE_BYPASSES, SRD_CONDITION_NAMES, type DefenseBypass } from "../../types/statBlock.types.ts";
 import { ABILITY_KEYS, isCount, isDice, isMember, isNonEmptyString, isRecord, parseByLevel, type Rec } from "./parsePrimitives.ts";
 
 /**
@@ -133,6 +136,11 @@ function listOf<T extends string>(value: unknown, valid: (v: unknown) => v is T,
 }
 
 const isText = (value: unknown): value is string => isNonEmptyString(value);
+const isDamageType = (value: unknown): value is string => isMember(DAMAGE_TYPES, value);
+const isDefenseDamage = (value: unknown): value is string => value === ALL_DAMAGE || isDamageType(value);
+const isBypass = (value: unknown): value is DefenseBypass => isMember(DEFENSE_BYPASSES, value);
+/** The condition names the rules know to be immune to (`SRD_CONDITION_NAMES`, as the engine's condition table spells them): a stat block's condition immunities are the same closed list. */
+const isSrdCondition = (value: unknown): value is string => isMember(SRD_CONDITION_NAMES, value);
 
 function parseTest(value: unknown, path: string, errors: string[]): D20Test | null {
   if (!isRecord(value)) {
@@ -279,11 +287,27 @@ function parseBody(kind: string, v: Rec, path: string, errors: string[]): Passiv
       return isCount(v.feet) && v.feet > 0 ? { kind, sense: v.sense, feet: v.feet } : bad("feet: expected feet above 0");
     case "defense": {
       if (!isMember(DEFENSE_LEVELS, v.level)) return bad(`level: unknown level '${String(v.level)}'`);
-      const damage_types = listOf(v.damage_types, isText, `${path}.damage_types`, "damage types", errors);
-      return damage_types ? { kind, level: v.level, damage_types } : null;
+      const damage_types = listOf(v.damage_types, isDefenseDamage, `${path}.damage_types`, `damage types (${DAMAGE_TYPES.join(", ")}) or "${ALL_DAMAGE}"`, errors);
+      if (!damage_types) return null;
+      // "all" stands alone: it already covers every type, so a list that adds to it says nothing and hides a mistake.
+      if (damage_types.includes(ALL_DAMAGE) && damage_types.length > 1) return bad(`damage_types: "${ALL_DAMAGE}" cannot be listed with other types`);
+      let except: string[] | undefined;
+      if (v.except !== undefined) {
+        if (!damage_types.includes(ALL_DAMAGE)) return bad(`except: only a defense to "${ALL_DAMAGE}" damage can leave types out`);
+        const left = listOf(v.except, isDamageType, `${path}.except`, "damage types", errors);
+        if (!left) return null;
+        except = left;
+      }
+      let unless: DefenseBypass[] | undefined;
+      if (v.unless !== undefined) {
+        const bypasses = listOf(v.unless, isBypass, `${path}.unless`, `bypasses (${DEFENSE_BYPASSES.join(", ")})`, errors);
+        if (!bypasses) return null;
+        unless = bypasses;
+      }
+      return { kind, level: v.level, damage_types, ...(unless === undefined ? {} : { unless }), ...(except === undefined ? {} : { except }) };
     }
     case "condition_immunity": {
-      const conditions = listOf(v.conditions, isText, `${path}.conditions`, "condition names", errors);
+      const conditions = listOf(v.conditions, isSrdCondition, `${path}.conditions`, `SRD condition names (${SRD_CONDITION_NAMES.join(", ")})`, errors);
       return conditions ? { kind, conditions } : null;
     }
     case "hp_max": {

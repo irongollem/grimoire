@@ -8,6 +8,7 @@
 
 import type { PassiveEffect } from "../../../../src/systems/dnd5e/engine/effects.types.ts";
 import type { ItemArmor } from "../../../../src/types/itemRules.types.ts";
+import type { DefenseBypass } from "../../../../src/types/statBlock.types.ts";
 
 export const ITEM_RARITIES = [
   "mundane",
@@ -80,7 +81,8 @@ export type InventionMechanic =
   | { kind: "healing"; dice: string }
   | { kind: "spell"; name: string; level: number } // level 0 = cantrip
   | { kind: "charges"; max: number; recharge: string | null }
-  | { kind: "resistance"; damage_type: string }
+  /** `unless`: the resistance does not count against damage with that property (nonmagical resistance is `["magical"]`). */
+  | { kind: "resistance"; damage_type: string; unless?: DefenseBypass[] }
   | { kind: "advantage"; on: string };
 
 export type InventionItemRef = { item_id: string } | { library_item_id: string };

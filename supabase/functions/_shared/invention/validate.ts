@@ -15,6 +15,8 @@ import {
   toMinutes,
 } from "./budget.ts";
 import type { CurrencyConfig } from "../currency.ts";
+import { DAMAGE_TYPES } from "../../../../src/types/damage.types.ts";
+import { DEFENSE_BYPASSES, type DefenseBypass } from "../../../../src/types/statBlock.types.ts";
 import { formatCost, unitValue } from "./price.ts";
 import { scanProse } from "./prose.ts";
 import { inventionPassive } from "./passive.ts";
@@ -202,7 +204,19 @@ function parseMechanics(raw: unknown, errors: string[]): InventionMechanic[] {
       }
       case "resistance": {
         const t = text("damage_type");
-        if (t !== null) out.push({ kind: "resistance", damage_type: t });
+        if (t === null) break;
+        if (!(DAMAGE_TYPES as readonly string[]).includes(t.toLowerCase())) {
+          errors.push(`${at} (resistance) has damage_type "${clip(t, 40)}", which is not a damage type; use one of ${DAMAGE_TYPES.join(", ")}.`);
+          break;
+        }
+        const unless = entry.unless;
+        if (unless === undefined || unless === null) {
+          out.push({ kind: "resistance", damage_type: t });
+        } else if (Array.isArray(unless) && unless.length > 0 && unless.every((b): b is DefenseBypass => (DEFENSE_BYPASSES as readonly unknown[]).includes(b))) {
+          out.push({ kind: "resistance", damage_type: t, unless });
+        } else {
+          errors.push(`${at} (resistance) has an unless that is not a list of ${DEFENSE_BYPASSES.join(", ")}.`);
+        }
         break;
       }
       case "advantage": {

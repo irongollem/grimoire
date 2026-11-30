@@ -13,7 +13,10 @@ import { encounterLootRows, type LootHeld } from "../_shared/agent/encounterLoot
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fightStateOf, MAX_PREPARED, type Fighter, type FightPlan, type FightsInView, type FightState, type PreparedFight } from "../_shared/agent/fight.ts";
 import { loadStatBlocks, statBlockIdsOf, statBlockOf } from "../_shared/fightStatBlocks.ts";
+import { creatureDefenses } from "../../../src/rules/fight/creatureDefenses.ts";
 import { temperLine, temperOf } from "../../../src/rules/fight/tactics/temper.ts";
+import { DEFAULT_RULESET } from "../../../src/types/ruleset.types.ts";
+import { gameSystemEdition } from "../_shared/gameSystem.ts";
 import type { RunCombatant } from "../../../src/types/encounter.types.ts";
 
 type Row = Record<string, unknown>;
@@ -83,13 +86,18 @@ async function fightOf(client: SupabaseClient, campaignId: string, fightEncounte
     try {
       const roster = Array.isArray(live.data?.combatants_live) ? (live.data.combatants_live as RunCombatant[]) : [];
       const sources = await loadStatBlocks(client, campaignId, statBlockIdsOf(roster));
+      const campaign = await client.from("campaigns").select("game_system").eq("id", campaignId).maybeSingle();
+      if (campaign.error) throw campaign.error;
+      const ruleset = gameSystemEdition(campaign.data?.game_system) ?? DEFAULT_RULESET;
       const natures = new Map<string, NonNullable<Fighter["nature"]>>();
       for (const c of roster) {
         const block = statBlockOf(c, sources);
         if (block === null || c.type === "player") continue;
         const kind = c.monster_id ? (sources.monsters.find((m) => m.id === c.monster_id)?.monster_type ?? null) : null;
-        const temper = temperOf(block, kind);
-        natures.set(c.name, { line: temperLine(temper), yields: temper.yields, pursuit: temper.pursuit, immune: [...(block.defenses?.condition_immunities ?? [])] });
+        // What it cannot be made to feel is what the rules answer for it (its block, and a condition on it), as the fight resolves it.
+        const { defenses } = creatureDefenses({ block, creature: { conditions: c.conditions }, ruleset });
+        const temper = temperOf(block, kind, defenses);
+        natures.set(c.name, { line: temperLine(temper), yields: temper.yields, pursuit: temper.pursuit, immune: [...defenses.condition_immunities] });
       }
       fight = { ...fight, fighters: fight.fighters.map((f) => (f.side === "party" || !natures.has(f.name) ? f : { ...f, nature: natures.get(f.name) })) };
     } catch (error) {

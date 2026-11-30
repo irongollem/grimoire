@@ -258,6 +258,7 @@
     <p v-if="sensesText" class="basis-full text-caption text-muted-foreground @3xl:basis-auto @3xl:max-w-48 @3xl:pt-1">
       <span class="font-semibold">Senses:</span> {{ sensesText }}
     </p>
+    <CharacterDefenses :grants="defenseGrants" class="basis-full" />
   </div>
   </div>
 </template>
@@ -302,6 +303,9 @@ import { useIsRuleEnabled } from "@/composables/rules/useOptionalRules";
 import FocalImage from "@/components/common/media/FocalImage.vue";
 import { useLowArt } from "@/composables/useLowArt";
 import AcBreakdownPopover from "@/components/player/AcBreakdownPopover.vue";
+import CharacterDefenses from "@/components/common/statblock/CharacterDefenses.vue";
+import { creatureDefenses } from "@/rules/fight/creatureDefenses";
+import { useMonstersByIds } from "@/composables/monsters/useMonstersByIds";
 import SubclassVariantControl from "@/components/player/SubclassVariantControl.vue";
 import RestButtons from "@/components/player/RestButtons.vue";
 import MiniPortraitOverlay from "@/components/simulacrum/MiniPortraitOverlay.vue";
@@ -516,6 +520,18 @@ const hpBarColor = computed(() => {
 });
 
 const { ruleset } = useTableRuleset();
+
+// What the character resists, is immune to and is vulnerable to: the rules' own answer for the creature the rolls are judged by, so
+// the sheet says what the fight does. While Wild Shaped the form's own defenses come with it.
+const { data: forms } = useMonstersByIds(() => (props.wildshape ? [props.wildshape.monster_id] : []));
+const defenseGrants = computed(() =>
+  creatureDefenses({
+    block: props.wildshape ? (forms.value.get(props.wildshape.monster_id)?.stat_block ?? null) : null,
+    blockLabel: "Wild Shape form",
+    creature: props.rolls.creature(),
+    ruleset: ruleset.value,
+  }).grants,
+);
 // What the character's conditions and features add to a d20 (the 2024 Exhaustion penalty, a feature's bonus), asked of
 // the engine as an attack roll: the number is the same on every kind of roll the Exhaustion rule covers.
 const d20Bonus = computed(() => {

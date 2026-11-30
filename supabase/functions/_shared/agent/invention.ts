@@ -60,7 +60,7 @@ function mechanicText(m: InventionMechanic): string {
     case "healing": return `heals ${m.dice}`;
     case "spell": return m.level === 0 ? `the cantrip ${m.name}` : `the level ${m.level} spell ${m.name}`;
     case "charges": return m.recharge === null ? `${m.max} charges` : `${m.max} charges, ${m.recharge}`;
-    case "resistance": return `resistance to ${m.damage_type}`;
+    case "resistance": return `resistance to ${m.damage_type}${m.unless !== undefined && m.unless.includes("magical") ? " from nonmagical attacks" : ""}`;
     case "advantage": return `advantage on ${m.on}`;
   }
 }

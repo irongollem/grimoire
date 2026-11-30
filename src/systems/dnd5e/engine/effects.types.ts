@@ -10,6 +10,7 @@
  */
 import type { ByLevel } from "../../../rules/features/mechanics.types.ts";
 import type { SkillKey } from "../../../types/party.types.ts";
+import type { DefenseBypass } from "../../../types/statBlock.types.ts";
 
 /** The six abilities (the same union as `AbilityKey` in rules/characterCreation.ts). */
 export type AbilityKey = "str" | "dex" | "con" | "int" | "wis" | "cha";
@@ -86,6 +87,8 @@ export const SENSES = ["darkvision", "blindsight", "tremorsense", "truesight", "
 export type SenseKind = (typeof SENSES)[number];
 export const DEFENSE_LEVELS = ["resistance", "immunity", "vulnerability"] as const;
 export type DefenseLevel = (typeof DEFENSE_LEVELS)[number];
+/** The word a `defense` uses for every damage type at once ("resistance to all damage"); `except` then names the types it leaves out. */
+export const ALL_DAMAGE = "all";
 export const PROMPT_TRIGGERS = ["turn_start", "turn_end", "short_rest", "long_rest"] as const;
 export type PromptTrigger = (typeof PROMPT_TRIGGERS)[number];
 /** What a feature, spell or item can switch on for its bearer. */
@@ -118,7 +121,13 @@ export type PassiveEffect = { when?: When; side?: Side } & (
   /** Counts as this many size categories larger for carrying (Powerful Build: 1). */
   | { kind: "size"; purpose: "carry"; steps: number }
   | { kind: "sense"; sense: SenseKind; feet: number }
-  | { kind: "defense"; level: DefenseLevel; damage_types: string[] }
+  /**
+   * `damage_types` are damage types, or `["all"]` for every one except those in `except` (Petrified: resistance to all damage;
+   * Rage-like "all damage except psychic"). `unless`: the defense does not count against damage with that property
+   * ("nonmagical attacks" is `unless: ["magical"]`, as a stat block's printed defenses say it).
+   */
+  | { kind: "defense"; level: DefenseLevel; damage_types: string[]; unless?: DefenseBypass[]; except?: string[] }
+  /** SRD condition names ("Poisoned"): the bearer cannot be given them by a save-imposed effect. */
   | { kind: "condition_immunity"; conditions: string[] }
   | { kind: "hp_max"; add: Amount[] }
   /** The count at the nearest level at or below the granting class level; `only` limits it to one kind of attack. */

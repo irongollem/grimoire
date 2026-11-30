@@ -1,4 +1,5 @@
 import type { RollMode } from "../dice/rollMode.ts";
+import type { DefenseBypass } from "../../../types/statBlock.types.ts";
 import type { AbilityKey, Amount, D20Roll, D20Test, DefenseLevel, EffectSource, Movement, SenseKind, Sourced, When } from "./effects.types.ts";
 import { SIZE_CATEGORIES, type EngineSubject, type SizeCategory } from "./subject.types.ts";
 
@@ -415,24 +416,45 @@ export function composeHpMax(effects: readonly Sourced[], subject: EngineSubject
 
 // ── Union ─────────────────────────────────────────────────────────────────────
 
+/** One damage defense a source gives, qualifiers kept: `damage_types` may be `["all"]`, `except` and `unless` as the effect says them. */
+export type DamageDefenseGrant = {
+  level: DefenseLevel;
+  damage_types: string[];
+  unless?: DefenseBypass[];
+  except?: string[];
+  source: EffectSource;
+};
+
+/** One condition a source makes the bearer immune to. */
+export type ConditionImmunityGrant = { name: string; source: EffectSource };
+
+/**
+ * Every defense any source gives, one grant per source and effect, never merged: the qualifiers differ ("nonmagical" or not) and a
+ * screen names the source of each. Several sources of one resistance still count once, which is `applyDefenses`' business.
+ */
 export interface Defenses {
-  damage: Record<DefenseLevel, string[]>;
-  conditions: string[];
+  damage: DamageDefenseGrant[];
+  conditions: ConditionImmunityGrant[];
 }
 
-/** Every resistance, vulnerability, immunity and condition immunity any source gives, each once. */
+/** Every resistance, vulnerability, immunity and condition immunity any source gives, a source's same effect once. */
 export function composeDefenses(effects: readonly Sourced[]): { value: Defenses; reasons: Sourced[] } {
-  const value: Defenses = { damage: { resistance: [], vulnerability: [], immunity: [] }, conditions: [] };
-  const reasons: Sourced[] = [];
-  for (const s of effects) {
-    const e = s.effect;
-    if (e.kind === "defense") {
-      for (const type of e.damage_types) if (!value.damage[e.level].includes(type)) value.damage[e.level].push(type);
-      reasons.push(s);
-    } else if (e.kind === "condition_immunity") {
-      for (const name of e.conditions) if (!value.conditions.includes(name)) value.conditions.push(name);
-      reasons.push(s);
+  const value: Defenses = { damage: [], conditions: [] };
+  const reasons = dedupeBySource(effects.filter((s) => s.effect.kind === "defense" || s.effect.kind === "condition_immunity"));
+  for (const { effect, source } of reasons) {
+    if (effect.kind === "defense") {
+      value.damage.push({
+        level: effect.level,
+        damage_types: [...effect.damage_types],
+        ...(effect.unless === undefined ? {} : { unless: [...effect.unless] }),
+        ...(effect.except === undefined ? {} : { except: [...effect.except] }),
+        source,
+      });
+    } else if (effect.kind === "condition_immunity") {
+      for (const name of effect.conditions) if (!value.conditions.some((c) => c.name === name && sameSource(c.source, source))) value.conditions.push({ name, source });
     }
   }
   return { value, reasons };
 }
+
+const sameSource = (a: EffectSource, b: EffectSource): boolean => a.kind === b.kind && a.id === b.id;

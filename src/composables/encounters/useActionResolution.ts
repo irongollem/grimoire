@@ -3,7 +3,9 @@ import { useEncounterRunStore } from "@/stores/encounterRun";
 import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
 import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
-import { attackedArmorClass, combatantDefenses } from "@/rules/fight/targeting";
+import { attackedArmorClass, type DefenseLookup } from "@/rules/fight/targeting";
+import { combatantDefenses, combatantDefensesWithSources } from "@/rules/fight/resolution/combatantDefenses";
+import type { CreatureDefenses } from "@/rules/fight/creatureDefenses";
 import { useParty } from "@/composables/party/useParty";
 import { gearSettled } from "@/composables/party/d20Gear";
 import { useArmorClass } from "@/composables/party/useArmorClass";
@@ -64,17 +66,27 @@ export function useActionResolution(options: { companions?: MaybeRefOrGetter<Com
     return attackedArmorClass(now, m ? { ac: acFor(m, now.conditions), beastAc: m.wildshape_state?.beast_ac ?? null } : undefined);
   }
 
-  function lookup() {
+  function lookup(): DefenseLookup {
     return {
       monsters: store.availableMonsters,
       npcs: store.availableNpcs,
       companions: options.companions ? toValue(options.companions) : [],
+      form: (id) => store.availableMonsters.find((m) => m.id === id)?.stat_block ?? null,
     };
   }
 
-  /** A combatant's typed defenses, read from the stat block it came from. */
+  /**
+   * A combatant's typed defenses (#911 wave 6): its stat block's, plus what the rule engine finds on it (a character's species trait,
+   * class feature, worn item, boon, a condition such as Rage). Reads what `creatureFor` reads, so a screen that calls it in a
+   * computed updates when the features and gear arrive; a roll waits for them first (`rollReady`).
+   */
   function defensesFor(c: RunCombatant): Defenses {
-    return combatantDefenses(c, lookup());
+    return combatantDefenses(context(), c, lookup());
+  }
+
+  /** The same, with where each defense came from, for a line on a screen. */
+  function defenseGrantsFor(c: RunCombatant): CreatureDefenses {
+    return combatantDefensesWithSources(context(), c, lookup());
   }
 
   /** The stat block behind a combatant, or null for a party member or a missing source. */
@@ -189,7 +201,8 @@ export function useActionResolution(options: { companions?: MaybeRefOrGetter<Com
   function rollDamage(
     input: { parts: DamagePart[]; critical: boolean; label: string; senderName?: string } & RollOptions,
   ): Promise<DamageAmount[] | null> {
-    return rollDamageParts(context(), input);
+    // The damage is applied through the target's defenses, which read its features and gear: wait for them as a roll does.
+    return rollReady().then(() => rollDamageParts(context(), input));
   }
 
   /**
@@ -259,6 +272,7 @@ export function useActionResolution(options: { companions?: MaybeRefOrGetter<Com
   return {
     armorClassFor,
     defensesFor,
+    defenseGrantsFor,
     saveBonusFor,
     creatureFor,
     resolveAttack,

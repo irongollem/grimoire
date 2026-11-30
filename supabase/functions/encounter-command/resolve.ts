@@ -25,9 +25,10 @@ import { attackRollMode } from "../../../src/rules/combat/attackRoll.ts";
 import { allyInnateSpend, allySlotSpend, settleInnateSpend, settleSlotSpend, slotPoolFor } from "../../../src/rules/fight/allies/spells.ts";
 import { enemyBesideTarget, sneakUseKey } from "../../../src/rules/fight/allies/sneak.ts";
 import { allyAttackShape, allySneakAttack } from "../../../src/rules/fight/allies/statBlock.ts";
-import { RAGE_RESISTANCES, RAGING, divineSmiteFor, featureSpend, improvedSmiteFor, rageDamageFor, settleFeatureSpend } from "../../../src/rules/fight/allies/features.ts";
+import { RAGING, divineSmiteFor, featureSpend, improvedSmiteFor, rageDamageFor, settleFeatureSpend } from "../../../src/rules/fight/allies/features.ts";
 import type { D20Extras } from "../../../src/rules/d20.ts";
-import { attackedArmorClass, combatantDefenses, withinFiveFeet } from "../../../src/rules/fight/targeting.ts";
+import { attackedArmorClass, withinFiveFeet, type DefenseLookup } from "../../../src/rules/fight/targeting.ts";
+import { combatantDefenses } from "../../../src/rules/fight/resolution/combatantDefenses.ts";
 import { applyFightCommand } from "../../../src/rules/fight/fightCommands.ts";
 import type { FightDeps, FightResult } from "../../../src/rules/fight/fightEvents.ts";
 import type { FightEffect, FightState, ResolvedAction } from "../../../src/rules/fight/fightState.ts";
@@ -537,10 +538,9 @@ function dueCondition(c: RunCombatant, name: string, what: "save" | "damage") {
   return found as NonNullable<typeof found>;
 }
 
-/** RULE rage (PHB 2014 and 2024 "Rage"): a raging creature resists bludgeoning, piercing and slashing damage. */
-function ragingDefenses(c: RunCombatant, defenses: ReturnType<typeof combatantDefenses>): ReturnType<typeof combatantDefenses> {
-  if (!c.conditions.some((x) => x.name === RAGING)) return defenses;
-  return { ...defenses, resistances: [...defenses.resistances, { types: [...RAGE_RESISTANCES] }] };
+/** The stat blocks a combatant's defenses are read from: its source's, or a Wild Shape form's (read with the character's sheet). */
+export function defenseLookup(env: Pick<ResolveEnv, "sources" | "players">): DefenseLookup {
+  return { monsters: env.sources.monsters, npcs: env.sources.npcs, companions: env.sources.companions, form: (id) => env.players.beasts.find((b) => b.id === id)?.stat_block ?? null };
 }
 
 /**
@@ -570,7 +570,8 @@ export async function applyResolvingCommand(state: FightState, command: Resolvin
     ruleset: state.ruleset,
     dice: makeDice(env.rollDie, supplyFor(command), env.posted),
     armorClassFor: (c) => armorClassOf(c, env.players),
-    defensesFor: (c) => ragingDefenses(c, combatantDefenses(c, env.sources)),
+    // The stat block's defenses and what the rules find on the creature (Rage is the Raging condition's, a species trait or a worn item the sheet's), as the browser answers them (#911 wave 6).
+    defensesFor: (c) => combatantDefenses(ctx, c, defenseLookup(env)),
     saveBonusFor: (c, ability) => saveBonusOf(c, ability, env),
     // What a player's features do to their d20 rolls (#911 wave 5a): the sheets carry each member's granted features, as the browser's table has them.
     creatureFor: (c) => creatureExtrasOf(c, env.players),
