@@ -12,7 +12,7 @@ export interface NookPlace {
 
 /**
  * The nook a place shows to the viewer, or null. A player reads it through `get_player_book_nook`, which answers
- * only for a place the party may see. The DM playing the player portal is not a campaign member, so that rpc
+ * only for a place the party may see. A DM playing a character at the AI table is not a campaign member, so that rpc
  * answers nothing for them; they read the nook they own by id (as `usePlayerVisibleLocation` reads the place).
  * A place with no `book_nook_id` asks nothing at all.
  */

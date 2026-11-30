@@ -102,7 +102,6 @@ function partyMember(over: Partial<PartyMember> = {}): PartyMember {
     subrace: null,
     species_id: null,
     disguise_species_id: null,
-    disguise_race: null,
     disguise_subrace: null,
     background_id: null,
     max_hp: 40,

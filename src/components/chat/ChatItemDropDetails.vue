@@ -101,8 +101,8 @@ const props = defineProps<{ itemId: string }>();
 // player) combined with the player-visible projection (resolves once the
 // drop lands in party_inventory or a shared, visible store — see
 // get_player_visible_items, migration 20260711000014). No role branch is
-// needed: exactly one side ever has data for a given viewer, and DM-preview
-// is already handled inside usePlayerItemProjection.
+// needed: exactly one side ever has data for a given viewer, and a DM playing a
+// character at the AI table is already handled inside usePlayerItemProjection.
 // A shared library id is a text slug and cannot be asked of the uuid `items`
 // table, so each lookup is switched off ("" disables the query) for the other
 // id shape. library_items is public read, so a player resolves it directly.

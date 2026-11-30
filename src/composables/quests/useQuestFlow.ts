@@ -43,7 +43,7 @@ const CONSEQUENCE_EVENTS_KEY = "quest_consequence_events";
 
 /** Player projections are audience-keyed. An authored beat change can alter
  * every audience's safe DTO, so invalidating only the authored quest key leaves
- * previously previewed players showing different snapshots for up to a minute. */
+ * other audiences showing different snapshots for up to a minute. */
 export function invalidatePlayerQuestBeatProjections(queryClient: ReturnType<typeof useQueryClient>) {
   return queryClient.invalidateQueries({ queryKey: [BEATS_KEY, "player"] });
 }

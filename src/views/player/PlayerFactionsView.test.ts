@@ -199,7 +199,7 @@ describe("PlayerFactionsView", () => {
       expect(w.text()).not.toContain("Visible One");
     });
   });
-  it("reads memberships as the played character while a DM previews, and as the linked character otherwise", () => {
+  it("reads memberships as the played character while the DM plays it, and as the linked character otherwise", () => {
     mocks.membershipFor.mockReset();
     mount(PlayerFactionsView, { global: { stubs } });
     expect(mocks.membershipFor.mock.calls[0][0].value).toBe("pm-real");

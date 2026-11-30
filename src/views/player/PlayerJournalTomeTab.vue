@@ -16,7 +16,7 @@
  * label above already names the item.
  *
  * This is a pure player surface: unlike ItemDetailPanel (which also serves
- * the DM's own real inventory access), PlayerJournalView has no DM-preview
+ * the DM's own real inventory access), PlayerJournalView has no played-character
  * branch anywhere else in the file, so props here are the player-only half
  * of ItemSheet.vue's split — no isRealDm check, canModerate always false.
  */

@@ -44,7 +44,7 @@ describe("canonOnCalendarEnabled", () => {
   const dm = { isDM: true, playingAs: false, show: true, campaignId: "c1" };
 
   // Bug caught: the DM-only canon reads running for a player's Calendar (the read is refused, and the page would error).
-  it("reads for the DM, and not for a player, a DM playing the player portal, or with the toggle off", () => {
+  it("reads for the DM, and not for a player, a DM playing a character, or with the toggle off", () => {
     expect(canonOnCalendarEnabled(dm)).toBe(true);
     expect(canonOnCalendarEnabled({ ...dm, isDM: false })).toBe(false);
     expect(canonOnCalendarEnabled({ ...dm, playingAs: true })).toBe(false);

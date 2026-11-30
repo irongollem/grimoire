@@ -120,8 +120,8 @@ const campaign = useCampaignStore();
 
 const campaignName = computed(() => campaign.activeCampaign?.name ?? "Hearth");
 
-// Resolved exactly as the character sheet does, so playing a character shows the
-// previewed player's Hearth.
+// Resolved exactly as the character sheet does, so a DM playing a character sees
+// that character's Hearth.
 const { data: party, isError: partyFailed } = useActiveParty();
 const memberId = computed(() => (tableUi.playingAsMemberId ?? auth.linkedPartyMemberId));
 const member = computed<PartyMember | null>(() =>
