@@ -169,7 +169,7 @@
 <script setup lang="ts">
 import { ref, computed, nextTick, watch } from "vue";
 import { useAuthStore } from "@/stores/auth";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { useParty } from "@/composables/party/useParty";
 import { useActiveParty } from "@/composables/party/useActiveParty";
 import { provideCharacterRuleset } from "@/composables/rules/useRuleset";

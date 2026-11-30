@@ -11,7 +11,7 @@ vi.mock("@/lib/canon/queueCanonEmbedding", () => ({ queueCanonEmbedding: vi.fn()
 import { useCampaignStore } from "@/stores/campaign";
 import { makeFactATruth, reviewFact } from "./useTableFacts";
 import { keepPatch, strikePatch, undoStrikePatch } from "@/lib/canon/canonTableFacts";
-import type { StoryFact } from "@/lib/table/solo/storyRecord";
+import type { StoryFact } from "@/aiTable/public/storyRecord";
 
 const row = (id: string, over: Record<string, unknown> = {}) => ({
   id, campaign_id: "c1", session_id: null, body: "The ferry takes a sentence", known_to_player: true, supersedes_id: null, source: "table",

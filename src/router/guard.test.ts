@@ -45,7 +45,7 @@ import { setupRouterGuard } from "./index";
 import { lensRefusal } from "./lens";
 import { useAuthStore } from "@/stores/auth";
 import { useAppUiStore } from "@/stores/ui/app";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { useCampaignStore } from "@/stores/campaign";
 
 const Stub = { template: "<div />" };

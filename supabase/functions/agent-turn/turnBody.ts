@@ -230,7 +230,7 @@ export function helperTurnText(name: string): string {
   );
 }
 
-/** The moments a foe speaks at, as the page names them (`src/lib/table/solo/fight/foeLine.ts`, held equal by a test). */
+/** The moments a foe speaks at, as the page names them (`src/aiTable/public/foeLine.ts`, held equal by a test). */
 export const FOE_MOMENTS = ["dropped_you", "hit_hard", "ally_fell", "badly_hurt", "learned"] as const;
 export type FoeMoment = (typeof FOE_MOMENTS)[number];
 

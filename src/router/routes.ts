@@ -983,14 +983,14 @@ export const routes: RouteRecordRaw[] = [
   {
     path: "/table",
     name: "ai-table",
-    component: () => import("@/views/table/TableStartView.vue"),
+    component: () => import("@/aiTable/views/TableStartView.vue"),
     meta: { requiresAuth: true, title: "The table" },
   },
   {
     // The record the table keeps (#1021), as the DM reads it: everything, hidden facts included, with Reveal.
     path: "/table/story",
     name: "table-story",
-    component: () => import("@/views/table/TableStoryView.vue"),
+    component: () => import("@/aiTable/views/TableStoryView.vue"),
     meta: { requiresAuth: true, title: "The story so far" },
   },
   // A sitting is played on the player side (below): an old address goes to the door, which picks the story up.
@@ -999,7 +999,7 @@ export const routes: RouteRecordRaw[] = [
     // The same record as the played character may read it: what the party knows, and nothing hidden.
     path: "/play/table/story",
     name: "play-table-story",
-    component: () => import("@/views/table/TableStoryView.vue"),
+    component: () => import("@/aiTable/views/TableStoryView.vue"),
     meta: { requiresAuth: true, requiresPlayer: true, layout: "player", title: "The story so far" },
   },
   {
@@ -1009,7 +1009,7 @@ export const routes: RouteRecordRaw[] = [
     // fullscreenMobile: below md the screen draws its own bar and Story / Sheet / Scene tabs (Solo Table, frame 09).
     path: "/play/table/:sessionId",
     name: "table-session",
-    component: () => import("@/views/table/TableView.vue"),
+    component: () => import("@/aiTable/views/TableView.vue"),
     // fillsMain: the story, the sheet and the scene are three columns that fill the page and scroll on their own.
     meta: { requiresAuth: true, requiresPlayer: true, layout: "player", title: "The table", fullscreenMobile: true, fillsMain: true },
   },

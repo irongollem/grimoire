@@ -5,7 +5,7 @@ import { onCampaignReconcile, onCampaignRing } from "@/lib/campaignLiveSync/ring
 import { useCampaignStore } from "@/stores/campaign";
 import { useAuthStore } from "@/stores/auth";
 import { useAppUiStore } from "@/stores/ui/app";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { useParty } from "@/composables/party/useParty";
 import { useCampaignMembers } from "@/composables/campaign/useCampaignMembers";
 import { useSpeaker } from "@/composables/party/useSpeaker";

@@ -31,7 +31,7 @@ import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
 import InventorNotebook from "@/components/crafting/invention/InventorNotebook.vue";
 import { usePlayerCrafting } from "@/composables/crafting/usePlayerCrafting";
 import { CRAFTING_DISCIPLINES } from "@/lib/crafting/disciplines";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 
 /** A craft's inventor's notebook (#1103): finds the character and the craft, then hands over. */
 const route = useRoute();

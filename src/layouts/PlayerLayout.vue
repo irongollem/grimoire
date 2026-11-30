@@ -376,7 +376,7 @@ import { usePlayerSessionState, formatSessionElapsed } from "@/composables/campa
 import { prefersReducedMotion } from "@/lib/motion";
 import { useAuthStore } from "@/stores/auth";
 import { useAppUiStore } from "@/stores/ui/app";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { usePlayerUiStore } from "@/stores/ui/player";
 import { useCampaignStore } from "@/stores/campaign";
 import { useCampaignById } from "@/composables/campaign/useCampaigns";

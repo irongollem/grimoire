@@ -192,7 +192,7 @@ import type { Note } from "@/types/notes.types";
 import { usePlayerCanon, filterPlayerWorld, isPassageNew, knownWithLabel, type PlayerCanonEntry, type PlayerLore } from "@/composables/canon/usePlayerCanon";
 import { usePlayerFoundClues } from "@/composables/canon/usePlayerFoundClues";
 import { useTellParty } from "@/composables/canon/useTellParty";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { useNotesUiStore } from "@/stores/ui/notes";
 import { usePlayerBeliefs } from "@/composables/canon/usePlayerBeliefs";
 import { entryDate, worldDateLabel } from "@/lib/canon/canonLore";

@@ -34,7 +34,7 @@ vi.mock("pinia", async (importOriginal) => ({
 vi.mock("@/stores/auth", () => ({
   useAuthStore: () => reactive({ isDM: mocks.isDM, linkedPartyMemberId: "pm-1" }),
 }));
-vi.mock("@/stores/ui/table", () => ({
+vi.mock("@/aiTable/public/table", () => ({
   useTableUiStore: () => reactive({ playingAs: false, playingAsMemberId: null }),
 }));
 vi.mock("@/stores/campaign", () => ({

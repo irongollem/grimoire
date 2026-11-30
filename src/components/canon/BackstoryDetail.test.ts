@@ -23,7 +23,7 @@ vi.mock("@/composables/canon/useCanonEntries", () => ({
   useCanonEntries: () => ({ data: computed(() => threadData.entries) }),
 }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ isDM: true }) }));
-vi.mock("@/stores/ui/table", () => ({ useTableUiStore: () => ({ playingAs: false }) }));
+vi.mock("@/aiTable/public/table", () => ({ useTableUiStore: () => ({ playingAs: false }) }));
 vi.mock("@/composables/canon/usePassageList", () => ({
   usePassageList: () => ({ passages: computed(() => state.passages), adding: ref(false), addPassage: vi.fn(), move: vi.fn(), removePassage: vi.fn() }),
 }));

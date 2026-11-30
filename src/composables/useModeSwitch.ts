@@ -1,7 +1,7 @@
 import { useRouter } from "vue-router";
 import { useQueryClient } from "@tanstack/vue-query";
 import { useAppUiStore } from "@/stores/ui/app";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { useCampaignStore } from "@/stores/campaign";
 import { useAuthStore } from "@/stores/auth";
 import {

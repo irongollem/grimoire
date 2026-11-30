@@ -17,7 +17,7 @@ import type { CaptchaSource } from "@/lib/auth/captcha";
 import type { CampaignMember, CampaignRole } from "@/types/campaign.types";
 import type { ChildAccountLink } from "@/types/childAccount.types";
 import { safeLocalStorage } from "@/lib/safeLocalStorage";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 
 /**
  * How long a boot waits on a token refresh before it starts on the stored

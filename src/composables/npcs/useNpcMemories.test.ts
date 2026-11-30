@@ -16,7 +16,7 @@ const stores = vi.hoisted(() => ({
   auth: { linkedPartyMemberId: "pm-1" as string | null, user: { id: "u-1" } },
   campaign: { activeCampaignId: "c-1" as string | null },
 }));
-vi.mock("@/stores/ui/table", () => ({ useTableUiStore: () => stores.ui }));
+vi.mock("@/aiTable/public/table", () => ({ useTableUiStore: () => stores.ui }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => stores.auth }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => stores.campaign }));
 

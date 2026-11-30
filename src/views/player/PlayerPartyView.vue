@@ -135,7 +135,7 @@ import { useElementSize } from "@vueuse/core";
 import { useRoute, useRouter } from "vue-router";
 import ImageLightbox from "@/components/common/overlays/ImageLightbox.vue";
 import { useAuthStore } from "@/stores/auth";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { usePlayerUiStore } from "@/stores/ui/player";
 import { useCampaignStore } from "@/stores/campaign";
 import { useActiveParty } from "@/composables/party/useActiveParty";

@@ -10,7 +10,7 @@ const session = vi.hoisted(() => ({ isDM: true, preview: false }));
 const state = vi.hoisted(() => ({ connections: [] as unknown[], entries: [] as unknown[], ticks: [] as unknown[] }));
 
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ get isDM() { return session.isDM; } }) }));
-vi.mock("@/stores/ui/table", () => ({ useTableUiStore: () => ({ get playingAs() { return session.preview; } }) }));
+vi.mock("@/aiTable/public/table", () => ({ useTableUiStore: () => ({ get playingAs() { return session.preview; } }) }));
 vi.mock("@/composables/connections/useConnections", () => ({
   useConnections: () => { mocks.connections(); return { data: computed(() => state.connections) }; },
   useCreateConnection: () => ({ mutateAsync: mocks.connect }),

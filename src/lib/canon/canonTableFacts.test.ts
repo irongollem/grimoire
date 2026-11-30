@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { factReview, isAlreadyATruth, keepPatch, strikePatch, tableGroups, truthByFact, truthFromFact, undoStrikePatch, unreviewedCount } from "./canonTableFacts";
-import type { SittingInfo, StoryFact } from "@/lib/table/solo/storyRecord";
+import type { SittingInfo, StoryFact } from "@/aiTable/public/storyRecord";
 
 let clock = 0;
 const fact = (id: string, over: Partial<StoryFact> = {}): StoryFact => ({

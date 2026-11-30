@@ -10,7 +10,7 @@ import { useAdjustPurse, useSetPurseCoin } from "@/composables/items/usePurseWri
 import { useGiveCoins } from "@/composables/items/useGiveInventory";
 import { coinGiveBlocked, giveCoinsLabel, leavesLine } from "@/lib/inventory/coinGive";
 import { useAuthStore } from "@/stores/auth";
-import { useTableUiStore } from "@/stores/ui/table";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { useSpeciesByIds } from "@/composables/rules/useSpecies";
 import { useCampaignMessages } from "@/composables/campaign/useCampaignMessages";
 import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";

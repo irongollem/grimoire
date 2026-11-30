@@ -2,7 +2,7 @@ import { computed, ref, watch } from "vue";
 import { useStorage } from "@vueuse/core";
 import { safeLocalStorage } from "@/lib/safeLocalStorage";
 import { useAuthStore } from "@/stores/auth";
-import { sendToTableVoice, type VoiceTransport } from "@/composables/table/useTableVoice";
+import { sendToTableVoice, type VoiceTransport } from "@/composables/voices/useTableVoice";
 import { useClipQueue, type VoicePlayer } from "@/composables/voices/useClipQueue";
 import { primeAudioMeter } from "@/composables/voices/audioMeter";
 
