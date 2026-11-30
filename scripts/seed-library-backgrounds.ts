@@ -30,7 +30,7 @@
  *   SUPABASE_SERVICE_ROLE_KEY — service-role key (bypasses RLS)
  */
 
-import { fetchBackgrounds } from "@/lib/library/open5eBackgroundImport";
+import { fetchBackgrounds, resolveOriginFeatAtImport, type ImportedBackground } from "@/lib/library/open5eBackgroundImport";
 import { fetchOpen5eDocuments } from "@/lib/library/open5eMonsterImport";
 import {
   fetchOpen5eDocumentRefs,
@@ -39,8 +39,12 @@ import {
   stableSrdId,
 } from "@/lib/library/open5eApi";
 import type { Open5eDocumentRef } from "@/lib/library/open5eApi";
-import type { BackgroundInsert } from "@/types/background.types";
+import type { BackgroundOriginFeat } from "@/types/background.types";
+import type { ClassFeature } from "@/types/feature.types";
+import type { SpeciesFeatureMap } from "@/types/species.types";
 import type { RulesetKey } from "@/types/ruleset.types";
+import { featureMapOf } from "@/rules/speciesTraits";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   requireEnv,
   installOpen5eUserAgent,
@@ -64,9 +68,12 @@ import { pathToFileURL } from "node:url";
  * column is NOT NULL with a ('2014'|'2024') check.
  */
 export type SeededBackground = Omit<
-  BackgroundInsert,
-  "ruleset" | "open5e_import" | "ai_provenance" | "image_url" | "focal_point"
+  ImportedBackground,
+  "ruleset" | "open5e_import" | "ai_provenance" | "image_url" | "focal_point" | "origin_feat" | "origin_feat_unresolved"
 > & {
+  /** The feat row the book names, resolved at import (`resolveOriginFeatAtImport`); null, with the name below, when none matches. */
+  origin_feat: BackgroundOriginFeat | null;
+  origin_feat_unresolved: string | null;
   id: string;
   ruleset: RulesetKey;
   source: string;
@@ -77,15 +84,17 @@ export type SeededBackground = Omit<
 
 /**
  * Maps one mapped Open5e background into a `library_backgrounds` row, or `null`
- * when its document is neither 5e-2014 nor 5e-2024 (no ruleset to file it under; A5E is frozen).
+ * when its document is neither 5e-2014 nor 5e-2024 (no ruleset to file it under; A5E is frozen). The origin feat is
+ * resolved here, against the official feats: the library row stores the feat row's id, never the name.
  */
-export function buildSeededBackgroundRow(row: BackgroundInsert): SeededBackground | null {
+export function buildSeededBackgroundRow(row: ImportedBackground, feats: readonly ClassFeature[]): SeededBackground | null {
   const ruleset = row.ruleset;
   if (!ruleset || !row.source_document_key || !row.source_record_key) return null;
   const { open5e_import: _import, ai_provenance: _ai, image_url: _image, focal_point: _focal, ...fields } = row;
   const book = row.source_document_key;
   return {
     ...fields,
+    ...resolveOriginFeatAtImport(row, feats),
     id: stableSrdId(row.source_record_key),
     ruleset,
     source: book,
@@ -93,6 +102,76 @@ export function buildSeededBackgroundRow(row: BackgroundInsert): SeededBackgroun
     source_document_key: book,
     source_record_key: row.source_record_key,
   };
+}
+
+// ── feature rows ──────────────────────────────────────────────────────────────
+
+type LibraryRow = Omit<SeededBackground, "feature"> & { features: SpeciesFeatureMap };
+
+/** The record key of a library background's feature row: its own record key and `_feature` (the migration named it so). */
+export const featureRecordKey = (backgroundRecordKey: string) => `${backgroundRecordKey}_feature`;
+
+/**
+ * Writes a background's feature as an official `class_features` row (kind background_feature, no owner, identified by
+ * `featureRecordKey`) and returns the background as `library_backgrounds` stores it: the row listed in `features`. A row
+ * that exists has its words, book and licence refreshed and its `mechanics` left alone: what a feature does is set on
+ * the row (by the migration that made it, by #1305's audit), and a re-seed rebuilds the words only. A row the
+ * background had and no longer has a feature for is not deleted here: its id goes into `stale`, for
+ * `deleteStaleFeatureRows` to remove once the background row has stopped listing it (a failed upsert in between must not
+ * leave the library row pointing at a deleted feature).
+ */
+export async function saveFeatureRow(supabase: SupabaseClient, row: SeededBackground, stale: string[] = []): Promise<LibraryRow> {
+  const { feature, ...columns } = row;
+  const key = featureRecordKey(row.source_record_key);
+  const identity = { source_document_key: row.source_document_key, ruleset: row.ruleset };
+  const { data: stored, error: storedError } = await supabase
+    .from("class_features")
+    .select("id")
+    .is("user_id", null)
+    .eq("kind", "background_feature")
+    .eq("source_document_key", identity.source_document_key)
+    .eq("ruleset", identity.ruleset)
+    .eq("source_record_key", key);
+  if (storedError) throw storedError;
+  const existing = stored?.[0]?.id as string | undefined;
+
+  if (!feature) {
+    if (existing) stale.push(existing);
+    return { ...columns, features: featureMapOf([]) };
+  }
+  const words = {
+    name: feature.name,
+    description: feature.description,
+    source: row.source,
+    source_revision: row.source_revision,
+    source_license: row.source_license,
+  };
+  if (existing) {
+    const { error } = await supabase.from("class_features").update(words).eq("id", existing);
+    if (error) throw error;
+    return { ...columns, features: featureMapOf([existing]) };
+  }
+  const { data, error } = await supabase
+    .from("class_features")
+    .insert({ ...words, user_id: null, kind: "background_feature", ...identity, source_record_key: key, mechanics: feature.mechanics })
+    .select("id")
+    .single();
+  if (error) throw error;
+  return { ...columns, features: featureMapOf([data.id as string]) };
+}
+
+/** Deletes the feature rows `saveFeatureRow` left for after the background rows were written. */
+export async function deleteStaleFeatureRows(supabase: SupabaseClient, ids: readonly string[]): Promise<void> {
+  if (ids.length === 0) return;
+  const { error } = await supabase.from("class_features").delete().in("id", ids as string[]);
+  if (error) throw error;
+}
+
+/** Every official feat, the rows an imported background's origin feat is resolved against. */
+async function fetchOfficialFeats(supabase: SupabaseClient): Promise<ClassFeature[]> {
+  const { data, error } = await supabase.from("class_features").select("*").is("user_id", null).eq("kind", "feat");
+  if (error) throw error;
+  return (data ?? []) as ClassFeature[];
 }
 
 /** Whether a document is one the library can hold backgrounds from: redistributable, and a 5e edition. */
@@ -149,22 +228,30 @@ async function main(): Promise<void> {
 
   console.log("Step 1: Fetching + mapping backgrounds from Open5e v2…");
   const fetched = await fetchBackgrounds(documentKeys);
-  const mapped = fetched.map(buildSeededBackgroundRow);
+  const supabase = parsed.dryRun ? null : createServiceClient(requireEnv());
+  // A dry run reads no database, so it resolves no origin feat: every one reads as unresolved in its summary.
+  const feats = supabase ? await fetchOfficialFeats(supabase) : [];
+  const mapped = fetched.map((row) => buildSeededBackgroundRow(row, feats));
   const minted = mapped.filter((row): row is SeededBackground => row !== null);
   if (minted.length < mapped.length) {
     console.log(`  Skipped ${mapped.length - minted.length} background(s) from a document with no supported ruleset.`);
   }
   console.log(`  Mapped ${minted.length} backgrounds.\n`);
 
-  if (parsed.dryRun) {
+  if (parsed.dryRun || !supabase) {
     printDryRunSummary(minted);
     return;
   }
 
-  const supabase = createServiceClient(requireEnv());
-  const rows = carryExistingIds(minted, await fetchStoredIdentities(supabase, "library_backgrounds"));
+  const unresolved = minted.filter((row) => row.origin_feat_unresolved !== null);
+  for (const row of unresolved) console.log(`  ${row.name} (${row.ruleset}): no feat matches "${row.origin_feat_unresolved}"; its origin feat is left empty.`);
+  const withIds = carryExistingIds(minted, await fetchStoredIdentities(supabase, "library_backgrounds"));
   console.log("Step 2: Upserting to library_backgrounds table…");
+  const rows: LibraryRow[] = [];
+  const stale: string[] = [];
+  for (const row of withIds) rows.push(await saveFeatureRow(supabase, row, stale));
   await upsertBatch(supabase, "library_backgrounds", rows, "source_document_key,source_record_key", { insertOnly: parsed.insertOnly });
+  await deleteStaleFeatureRows(supabase, stale);
   console.log(`  Done, ${rows.length} rows upserted.\n`);
   console.log("=== Seeding complete ===");
 }

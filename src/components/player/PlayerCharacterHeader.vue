@@ -133,7 +133,7 @@
           </div>
         </div>
         <PlayerHpControls :member="member" :wildshape="wildshape" />
-        <span v-if="exhaustionD20Penalty !== 0" class="text-label text-ink-caution px-1.5 py-0.5 rounded bg-tone-caution/10 border border-tone-caution/20" title="Exhaustion penalty on every d20 Test (attack rolls, ability checks, saving throws)">{{ exhaustionD20Penalty }} d20</span>
+        <span v-if="d20Bonus.bonus !== 0" class="text-label text-ink-caution px-1.5 py-0.5 rounded bg-tone-caution/10 border border-tone-caution/20" :title="d20Bonus.title">{{ signedNum(d20Bonus.bonus) }} d20</span>
         <AppButton
           v-if="member.concentration"
           variant="tinted"
@@ -194,6 +194,23 @@
                   :tooltip="getConditionDescription(cond, ruleset)"
                   @click="addCondition(cond)"
                 />
+                <template v-if="filteredSpellEffects.length > 0">
+                  <p class="px-3 pt-2 pb-1 text-eyebrow text-muted-foreground">Spell effects</p>
+                  <AppButton
+                    v-for="cond in filteredSpellEffects"
+                    :key="cond"
+                    variant="menu"
+                    block
+                    size="sm"
+                    class="max-md:min-h-11"
+                    :tone="hasCondition(cond) ? 'danger' : 'arcane'"
+                    :fill="hasCondition(cond) ? 'none' : 'tone'"
+                    :disabled="hasCondition(cond)"
+                    :label="cond"
+                    :tooltip="getConditionDescription(cond, ruleset)"
+                    @click="addCondition(cond)"
+                  />
+                </template>
               </div>
             </div>
           </template>
@@ -247,6 +264,7 @@
 
 <script setup lang="ts">
 import { characterSenses, formatSenses } from "@/rules/characterSenses";
+import { useMemberSpeciesGrants } from "@/composables/features/useSpeciesGrants";
 import { ref, computed, nextTick, type ComponentPublicInstance } from "vue";
 import { IconAdd, IconStar } from '@/lib/icons';
 import { useCampaignStore } from "@/stores/campaign";
@@ -254,7 +272,7 @@ import { useCalendarStore } from "@/stores/calendar";
 import { useUpdatePartyMember } from "@/composables/party/useParty";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { levelsSpent } from "@/lib/party/classLabel";
-import { useArmorClass } from "@/composables/party/useArmorClass";
+import { useMemberArmorClass } from "@/composables/party/useArmorClass";
 import { characterSummary } from "@/lib/partyMemberDisplay";
 import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
 import { characterInitiativeSource, initiativeModifier } from "@/rules/initiative";
@@ -263,13 +281,15 @@ import { useConcentration } from "@/composables/party/useConcentration";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
 import {
   CONDITIONS,
+  SPELL_EFFECT_CONDITIONS,
   getConditionDescription,
   getExhaustionLevel,
   setExhaustionLevel,
-  getExhaustionD20Penalty,
   hasCondition as hasConditionRecord,
   withCondition,
 } from "@/rules/conditions";
+import { rollHint, type CharacterRolls } from "@/composables/party/characterRolls";
+import { signedNum } from "@/rules/weaponAttack";
 import type { PartyMember } from "@/types/party.types";
 import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
 import { xpForNextLevel, xpForLevel } from "@/types/party.types";
@@ -297,6 +317,8 @@ const props = defineProps<{
   /** The beast's speed string while wild-shaped; its walking speed replaces the character's. */
   beastSpeed?: string | null;
   hidePlayerActions?: boolean;
+  /** The character's d20 answers: what conditions and features add to every roll is read from them. */
+  rolls: CharacterRolls;
 }>();
 const { lowArt } = useLowArt();
 const { jack } = useJackOfAllTrades(() => props.member);
@@ -313,10 +335,10 @@ const speciesName = computed(() =>
 );
 
 // Species darkvision and the character's own senses field, the better of each (what the map reads too).
-const sensesText = computed(() => {
-  const species = (allSpecies.value ?? []).find((s) => s.id === props.member.species_id);
-  return formatSenses(characterSenses({ species, subrace: props.member.subrace, senses: props.member.senses }));
-});
+const { features: speciesFeatures } = useMemberSpeciesGrants(() => props.member);
+const sensesText = computed(() =>
+  formatSenses(characterSenses({ features: speciesFeatures.value, ruleset: props.member.ruleset, senses: props.member.senses })),
+);
 
 const campaignStore = useCampaignStore();
 const calendarStore = useCalendarStore();
@@ -357,6 +379,11 @@ const filteredConditions = computed(() => {
     return true;
   });
 });
+/** The spell effects the table works out (Mage Armor), found by the same search, under their own heading. */
+const filteredSpellEffects = computed(() => {
+  const q = conditionSearch.value.toLowerCase();
+  return SPELL_EFFECT_CONDITIONS.filter((c) => c.toLowerCase().includes(q));
+});
 function hasCondition(cond: string) {
   if (cond === "Exhaustion") return getExhaustionLevel(props.member.conditions) > 0;
   return hasConditionRecord(props.member.conditions, cond);
@@ -372,7 +399,7 @@ async function addCondition(cond: string) {
 
 const memberIdRef = computed(() => props.member.id);
 const { data: characterClasses } = useCharacterClasses(memberIdRef);
-const { hitDieOf } = useClassHitDice();
+const { hitDieOf } = useClassHitDice(characterClasses);
 
 /**
  * Hit dice composition by die size. For a single-class character this is
@@ -427,12 +454,11 @@ const hitDiceRemaining = computed(() =>
 // When wildshaped, display beast AC/HP; otherwise real member stats.
 // Armor Class is worked out from gear (tap the shield to see how); a beast form
 // replaces it.
-const { acFor, acBreakdownFor } = useArmorClass();
+const { ac: memberAc, breakdown: acBreakdown } = useMemberArmorClass(() => props.member);
 
 const displayHp    = computed(() => props.wildshape?.beast_hp    ?? props.member.current_hp);
 const displayMaxHp = computed(() => props.wildshape?.beast_max_hp ?? props.member.max_hp);
-const acBreakdown  = computed(() => acBreakdownFor(props.member));
-const displayAc    = computed(() => props.wildshape?.beast_ac     ?? acFor(props.member));
+const displayAc    = computed(() => props.wildshape?.beast_ac     ?? memberAc.value);
 
 // The one initiative rule (#1149): the form's DEX while shaped, plus bonus and Jack of All Trades.
 const initiativeDisplay = computed(() => {
@@ -490,7 +516,12 @@ const hpBarColor = computed(() => {
 });
 
 const { ruleset } = useTableRuleset();
-const exhaustionD20Penalty = computed(() => getExhaustionD20Penalty(props.member.conditions, ruleset.value));
+// What the character's conditions and features add to a d20 (the 2024 Exhaustion penalty, a feature's bonus), asked of
+// the engine as an attack roll: the number is the same on every kind of roll the Exhaustion rule covers.
+const d20Bonus = computed(() => {
+  const answer = props.rolls.attack();
+  return { bonus: answer.bonus, title: rollHint(answer).title };
+});
 
 async function clearTempHp() {
   await updateMember({ id: props.member.id, update: { temp_hp: 0 } });

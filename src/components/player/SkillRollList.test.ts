@@ -4,6 +4,10 @@ import { flushPromises } from "@vue/test-utils";
 import { ref } from "vue";
 import SkillRollList from "./SkillRollList.vue";
 import type { PartyMember } from "@/types/party.types";
+import { jackByMode } from "@/test/jackOfAllTrades";
+import { testRolls } from "@/test/characterRolls";
+import type { RulesetKey } from "@/types/ruleset.types";
+import type { AppliedCondition } from "@/types/condition.types";
 
 const mocks = vi.hoisted(() => ({
   flavor: vi.fn(),
@@ -13,7 +17,6 @@ const mocks = vi.hoisted(() => ({
   jack: "none" as "none" | "any_check" | "skill_check",
   whisper: { ids: new Set<string>(), ok: true },
 }));
-vi.mock("@/composables/party/useJackOfAllTrades", () => ({ useJackOfAllTrades: () => ({ jack: { get value() { return mocks.jack; } }, settledJack: () => Promise.resolve(mocks.jack) }) }));
 vi.mock("@/composables/campaign/useCampaignMessages", () => ({ useCampaignMessages: () => ({ sendFlavorMessage: mocks.flavor }) }));
 vi.mock("@/composables/campaign/chatSendErrors", () => ({ useChatSendFailure: () => ({ reportChatFailure: vi.fn() }) }));
 vi.mock("@/composables/dice/usePromptedRoll", () => ({ usePromptedRoll: () => ({ promptRoll: mocks.prompt }) }));
@@ -30,9 +33,12 @@ const member = {
   skill_proficiencies: { stealth: "expertise", perception: "proficient" },
 } as unknown as PartyMember;
 
-function mountList(density?: "list" | "compact", extra: { checkDisadvantage?: boolean; checkPenalty?: number } = {}) {
+/** The list for the member under conditions, with Jack of All Trades as `mocks.jack` says; the engine answers every skill. */
+function mountList(density?: "list" | "compact", extra: { conditions?: AppliedCondition[]; ruleset?: RulesetKey; settled?: () => Promise<void> } = {}) {
+  const jack = jackByMode(mocks.jack);
+  const rolls = testRolls({ ...member, conditions: extra.conditions ?? [] }, { features: jack.features, ruleset: extra.ruleset ?? "2014", settled: extra.settled });
   return mount(SkillRollList, {
-    props: { member, checkDisadvantage: false, checkPenalty: 0, density, ...extra },
+    props: { member, rolls, density },
     global: { directives: { "roll-mode": {} } },
   });
 }
@@ -137,18 +143,49 @@ describe("SkillRollList rolling", () => {
     expect(mocks.flavor).not.toHaveBeenCalled();
   });
 
-  it("adds the exhaustion penalty to the bonus, and an exhausted check is labelled disadvantage", async () => {
-    mocks.campaign.activeCampaign = { user_id: DM, immersive_rolls: false };
-    const w = mountList("list", { checkDisadvantage: true, checkPenalty: -2 });
+  it("a Poisoned character's check rolls with disadvantage the engine named, tagged once", async () => {
+    // PHB 2014 "Poisoned": disadvantage on ability checks. Bug caught: the condition read from a prop pair, or tagged twice.
+    mocks.campaign.activeCampaign = null;
+    const w = mountList("list", { conditions: [{ name: "Poisoned" }] });
     await roll(w, "Athletics");
-    expect(mocks.prompt).toHaveBeenCalledWith(expect.objectContaining({ counts: { 20: 1 }, modifier: 0 + -2, mode: "disadvantage", label: "Athletics Check (Dis)" }));
+    const args = mocks.prompt.mock.calls[0][0];
+    expect(args).toMatchObject({ counts: { 20: 1 }, modifier: 0, label: "Athletics Check" });
+    expect(args.modes).toEqual(["disadvantage"]);
+    expect(args.reasons).toContain("Disadvantage: Poisoned");
   });
 
-  it("advantage picked on the row cancels exhaustion's disadvantage to a straight roll", async () => {
+  it("the 2024 Exhaustion penalty is counted once, with Jack of All Trades counted once", async () => {
+    // SRD 5.2 "Exhaustion": -2 per level to every d20 Test. A 2014 Jack (any check) adds half proficiency (2 -> +1).
+    // Bug caught: the penalty added by the list and again by the answer, or the Jack bonus added on top of the answer's.
     mocks.campaign.activeCampaign = null;
-    const w = mountList("list", { checkDisadvantage: true });
+    mocks.jack = "any_check";
+    const w = mountList("list", { ruleset: "2024", conditions: [{ name: "Exhaustion", level: 2 } as AppliedCondition] });
+    await roll(w, "Athletics");
+    // STR 10 (+0), not proficient: +1 from Jack, -4 from Exhaustion 2.
+    expect(mocks.prompt.mock.calls[0][0].modifier).toBe(-3);
+  });
+
+  it("an advantage source, a disadvantage source and the player's own advantage reach the prompt undecided, so they cancel straight", async () => {
+    // 5e: any advantage with any disadvantage is a straight roll, however many of each. Bug caught: the player's pick
+    // folded into a mode that was already decided by the conditions (advantage over Poisoned read as advantage).
+    mocks.campaign.activeCampaign = null;
+    const w = mountList("list", { conditions: [{ name: "Poisoned" }] });
     await roll(w, "Athletics", "advantage");
-    expect(mocks.prompt).toHaveBeenCalledWith(expect.objectContaining({ mode: "normal", label: "Athletics Check" }));
+    expect(mocks.prompt.mock.calls[0][0].modes).toEqual(["disadvantage", "advantage"]);
+  });
+
+  it("waits for the granted features before it scores a roll", async () => {
+    // Bug caught: a roll made while the class rows load is scored without Jack of All Trades, and the chat total is never corrected.
+    mocks.campaign.activeCampaign = null;
+    let land!: () => void;
+    const settled = vi.fn(() => new Promise<void>((r) => { land = r; }));
+    const w = mountList("list", { settled });
+    const pending = roll(w, "Athletics");
+    await flushPromises();
+    expect(mocks.prompt).not.toHaveBeenCalled();
+    land();
+    await pending;
+    expect(mocks.prompt).toHaveBeenCalled();
   });
 
   it("emits no masked result when a physical-dice prompt for an immersive check is cancelled", async () => {

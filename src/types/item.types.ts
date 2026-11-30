@@ -3,6 +3,7 @@ import type { DamageRoll } from "../systems/dnd5e/dice/damageExpression.ts";
 import type { VersionedContentMetadata } from "./content.types.ts";
 import type { AiProvenance } from "../ai/provenance.ts";
 import type { RulesetKey } from "./ruleset.types.ts";
+import type { ItemArmor, ItemMechanics } from "./itemRules.types.ts";
 
 export const ITEM_TYPES = [
   "weapon",
@@ -194,7 +195,7 @@ export interface ItemBrowseRow {
   image_url: string | null;
   image_focal_point: Item["image_focal_point"];
   damage_rolls: DamageRoll[] | null;
-  armor_class: string | null;
+  armor: ItemArmor | null;
   charges: number | null;
   /** An own row with a written document; library rows are always false. */
   has_content: boolean;
@@ -236,6 +237,8 @@ type ItemNarrowed =
   | "item_type"
   | "rarity"
   | "damage_rolls"
+  | "armor"
+  | "mechanics"
   | "mastery"
   | "bundle_items"
   | "image_focal_point"
@@ -269,7 +272,8 @@ type ItemRow = Tables<"items">;
  * What the columns mean beyond their type:
  * - `subtype`: e.g. "longsword", "chain mail", "saddle"
  * - `attunement_requirements`: e.g. "by a spellcaster"
- * - `armor_class`: e.g. "13 + DEX modifier (max 2)"
+ * - `armor`: the mundane armour or shield this item is, as data (#911 wave 5b); a magic bonus is an effect in `mechanics`.
+ * - `mechanics`: what the item does while held, in the engine's vocabulary; `{}` for one that does nothing mechanical.
  * - `charges`: max charges (staff/wand/rod) or quantity (ammunition)
  * - `recharge`: e.g. "Regains 1d6+4 charges daily at dawn"
  * - `spell_ids`: UUIDs referencing spells in the spells table.
@@ -295,6 +299,8 @@ export type Item = Omit<ItemRow, ItemNarrowed | ItemLoose> &
     rarity: ItemRarity;
     /** For weapons. */
     damage_rolls: DamageRoll[] | null;
+    armor: ItemArmor | null;
+    mechanics: ItemMechanics;
     /** 2024 PHB weapon mastery property (weapons only). */
     mastery?: WeaponMasteryProperty | null;
     bundle_items?: BundleItemEntry[] | null;
@@ -361,7 +367,7 @@ export function isWeaponType(t: ItemType): boolean {
   return t === "weapon" || t === "ammunition";
 }
 
-/** True for item types that can have an AC value */
+/** True for item types that can carry `armor` */
 export function isArmorType(t: ItemType): boolean {
   return t === "armor" || t === "shield";
 }

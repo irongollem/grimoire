@@ -47,6 +47,9 @@
       </div>
     </div>
 
+    <p v-if="featureRows.isError.value" class="text-destructive text-body">
+      The background's feature could not be read, so it cannot be saved yet. Reload to try again.
+    </p>
     <p v-if="saveError" class="text-destructive text-body">{{ saveError }}</p>
 
     <!-- Description -->
@@ -69,40 +72,17 @@
       />
     </div>
 
-    <!-- Feature -->
+    <!-- Feature: a feature row with the mechanics editor, like a species' trait; what it does in play is its effects. -->
     <div class="flex flex-col gap-2 rounded-lg border border-border bg-card/50 px-4 py-3">
-      <span class="text-label-lg font-semibold text-muted-foreground">Background feature</span>
-      <AppInput
-        v-model="form.feature_name"
-        size="lg"
-        class="font-bold"
-        placeholder="Feature name (e.g. Shelter of the Faithful)"
-      />
-      <RichTextEditor
-        v-model="form.feature_description"
-        placeholder="Describe what the feature does mechanically and in play."
-        size="md"
-      />
+      <SpeciesTraitSection v-model="featureList" label="Background feature" :max="1" :ruleset="featureRuleset" />
     </div>
 
-    <!-- Feat grant (2024 PHB) -->
-    <div class="flex flex-col gap-2 rounded-lg border border-border bg-card/50 px-4 py-3">
-      <span class="text-label-lg font-semibold text-muted-foreground">Feat grant <span class="font-normal text-muted-foreground/60">(2024 PHB: optional)</span></span>
-      <AppInput
-        v-model="form.feat_grant_name"
-        size="lg"
-        class="font-bold"
-        placeholder="Feat name, e.g. Magic Initiate (Wizard)"
-      />
-      <RichTextEditor
-        v-model="form.feat_grant_description"
-        placeholder="Brief summary of what the feat grants (passive bonuses, spells, proficiencies…)"
-        size="sm"
-      />
-      <p v-if="form.feat_grant_name" class="text-caption text-muted-foreground italic">
-        Linked to the Origin feat "{{ originFeatPreview?.name }}"<template v-if="originFeatPreview?.variant"> ({{ originFeatPreview.variant }})</template>, matched by name against imported feats when a character picks this background.
-      </p>
-    </div>
+    <!-- Origin feat (2024 PHB): a feat row, picked from the edition's origin feats. -->
+    <OriginFeatPicker
+      v-model="form.origin_feat"
+      :ruleset="featureRuleset"
+      :unresolved="background?.origin_feat_unresolved ?? null"
+    />
 
     <!-- Ability score increase trio (2024 PHB) -->
     <div class="flex flex-col gap-2 rounded-lg border border-border bg-card/50 px-4 py-3">
@@ -152,16 +132,21 @@ import AppInput from "@/components/common/controls/AppInput.vue";
 import TagInput from "@/components/common/controls/TagInput.vue";
 import TagPickerInput from "@/components/common/controls/TagPickerInput.vue";
 import RichTextEditor from "@/components/common/richtext/RichTextEditor.vue";
+import SpeciesTraitSection from "@/components/species/SpeciesTraitSection.vue";
+import OriginFeatPicker from "@/components/backgrounds/OriginFeatPicker.vue";
 import { TOOL_PROFICIENCY_GROUPS, LANGUAGE_GROUPS } from "@/lib/proficiency-lists";
 import { useConfirm } from "@/composables/useConfirm";
 import {
   useCreateBackground,
   useUpdateBackground,
   useDeleteBackground,
+  useBackgroundFeatures,
 } from "@/composables/rules/useBackgrounds";
-import type { AbilityScoreKey, Background, BackgroundInsert } from "@/types/background.types";
+import { useRuleset } from "@/composables/rules/useRuleset";
+import { checkMechanics } from "@/components/features/featureDraft";
+import { traitDraftOf } from "@/rules/speciesTraits";
+import type { AbilityScoreKey, Background, BackgroundFeatureDraft, BackgroundInsert } from "@/types/background.types";
 import { ABILITY_SCORE_KEYS } from "@/types/background.types";
-import { parseOriginFeatText } from "@/rules/backgroundAsi";
 import { markEdited } from "@/ai/provenance";
 import { deepEqual } from "@/lib/utils";
 
@@ -180,10 +165,7 @@ function blankForm(): BackgroundInsert {
     tool_proficiencies: [],
     languages: [],
     equipment: null,
-    feature_name: null,
-    feature_description: null,
-    feat_grant_name: null,
-    feat_grant_description: null,
+    feature: null,
     asi_ability_trio: null,
     origin_feat: null,
     suggested_characteristics: null,
@@ -197,19 +179,51 @@ function blankForm(): BackgroundInsert {
   };
 }
 
+/** The feature row loads by id (`loadFeatureDraft`); a new background starts with none. */
 function fromBackground(b: Background): BackgroundInsert {
-  const { id, user_id, created_at, updated_at, ...rest } = b;
-  void id; void user_id; void created_at; void updated_at;
-  return { ...rest };
+  const { id, user_id, created_at, updated_at, features, ...rest } = b;
+  void id; void user_id; void created_at; void updated_at; void features;
+  return { ...rest, feature: null };
 }
 
 const form = ref<BackgroundInsert>(props.background ? fromBackground(props.background) : blankForm());
 
+// The background lists its feature by id, so the draft waits for the row. `loadedFeature` holds what it was when it
+// arrived, which a save compares against to see whether the content changed (#606).
+const featureRows = useBackgroundFeatures(() => (props.background ? [props.background] : []));
+const loadedFor = ref<string | null>(null);
+const loadedFeature = ref<BackgroundFeatureDraft | null>(null);
+const featurePending = computed(() => !!props.background && loadedFor.value !== props.background.id);
+function loadFeatureDraft() {
+  const b = props.background;
+  // A failed read is not "no feature": loading nothing would let the save delete the row the background lists.
+  if (!b || loadedFor.value === b.id || featureRows.isPending.value || featureRows.isError.value) return;
+  const row = featureRows.featureOf(b);
+  form.value.feature = row ? traitDraftOf(row) : null;
+  loadedFeature.value = form.value.feature ? JSON.parse(JSON.stringify(form.value.feature)) : null;
+  loadedFor.value = b.id;
+}
+watch([() => props.background, featureRows.rowsById, featureRows.isPending, featureRows.isError], loadFeatureDraft);
+loadFeatureDraft();
+
 // Re-sync form when the parent's background prop changes (e.g. after save → refetch).
 watch(
   () => props.background,
-  (b) => { form.value = b ? fromBackground(b) : blankForm(); },
+  (b) => {
+    loadedFor.value = null;
+    loadedFeature.value = null;
+    form.value = b ? fromBackground(b) : blankForm();
+    loadFeatureDraft();
+  },
 );
+
+const { ruleset: tableRuleset } = useRuleset();
+const featureRuleset = computed(() => props.background?.ruleset ?? tableRuleset.value);
+/** The section edits a list; a background has one feature, so the list holds zero or one draft. */
+const featureList = computed<BackgroundFeatureDraft[]>({
+  get: () => (form.value.feature ? [form.value.feature] : []),
+  set: (list) => { form.value.feature = list[0] ?? null; },
+});
 
 const { mutateAsync: createBg } = useCreateBackground();
 const { mutateAsync: updateBg } = useUpdateBackground();
@@ -232,23 +246,30 @@ function toggleAsiTrioAbility(key: AbilityScoreKey) {
   form.value.asi_ability_trio = next.size > 0 ? [...next] : null;
 }
 
-// Preview of the structured Origin feat parsed live from feat_grant_name, so the
-// DM can see how "Magic Initiate (Cleric)" will be split before saving.
-const originFeatPreview = computed(() => parseOriginFeatText(form.value.feat_grant_name));
-
 async function save() {
-  if (!form.value.name.trim() || isAsiTrioInvalid.value) return;
+  if (!form.value.name.trim() || isAsiTrioInvalid.value || featurePending.value) return;
+  // A feature with a half-filled effect would be stored as the parser could read it; the editor shows what is wrong.
+  const mechanicsErrors = form.value.feature ? checkMechanics(form.value.feature.mechanics).errors : [];
+  if (mechanicsErrors.length > 0) {
+    saveError.value = mechanicsErrors[0]!;
+    return;
+  }
+  // A nameless feature is not saved as "no feature" (that would delete the row it was loaded from): name it or remove it.
+  if (form.value.feature && !form.value.feature.name.trim()) {
+    saveError.value = "Name the background feature, or remove it.";
+    return;
+  }
   saving.value = true;
   saveError.value = "";
   try {
-    // Keep the structured origin_feat in sync with the free-text feat_grant_name
-    // field on every save — the text field stays the single source of truth for
-    // custom/homebrew backgrounds, origin_feat is derived for feat lookup.
-    form.value.origin_feat = parseOriginFeatText(form.value.feat_grant_name);
+    const feature = form.value.feature
+      ? { ...form.value.feature, name: form.value.feature.name.trim(), mechanics: checkMechanics(form.value.feature.mechanics).mechanics }
+      : null;
+    const payload: BackgroundInsert = { ...form.value, feature };
     // Material edit detection (#606): tags, art and source are carve-outs.
     const prior = props.background;
     if (prior?.ai_provenance) {
-      const f = form.value;
+      const f = payload;
       const contentChanged =
         f.name !== prior.name ||
         !deepEqual(f.description, prior.description) ||
@@ -256,18 +277,16 @@ async function save() {
         !deepEqual(f.tool_proficiencies, prior.tool_proficiencies) ||
         !deepEqual(f.languages, prior.languages) ||
         !deepEqual(f.equipment, prior.equipment) ||
-        f.feature_name !== prior.feature_name ||
-        !deepEqual(f.feature_description, prior.feature_description) ||
-        f.feat_grant_name !== prior.feat_grant_name ||
-        !deepEqual(f.feat_grant_description, prior.feat_grant_description) ||
+        !deepEqual(f.feature, loadedFeature.value) ||
+        !deepEqual(f.origin_feat, prior.origin_feat) ||
         !deepEqual(f.asi_ability_trio, prior.asi_ability_trio) ||
         !deepEqual(f.suggested_characteristics, prior.suggested_characteristics);
       if (contentChanged) f.ai_provenance = markEdited(prior.ai_provenance);
     }
     if (props.background) {
-      await updateBg({ id: props.background.id, update: form.value });
+      await updateBg({ id: props.background.id, update: payload });
     } else {
-      await createBg(form.value);
+      await createBg(payload);
     }
     router.push("/codex/backgrounds");
   } catch (e: unknown) {
@@ -287,7 +306,7 @@ async function remove() {
 
 defineExpose({
   saving,
-  canSave: computed(() => !saving.value && !!form.value.name.trim() && !isAsiTrioInvalid.value),
+  canSave: computed(() => !saving.value && !featurePending.value && !!form.value.name.trim() && !isAsiTrioInvalid.value),
   save,
   remove,
 })

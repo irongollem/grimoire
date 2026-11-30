@@ -137,3 +137,23 @@ describe("SRD 2024 catalogue", () => {
     expect(feature("barbarian_rage").toggle?.spends).toEqual({ key: "rage_uses", amount: 1 });
   });
 });
+
+describe("SRD 2024 AC features", () => {
+  const passive = (key: string) => parseMechanics(feature(key)).mechanics.passive;
+  const dexAnd = (a: "con" | "wis" | "cha") => [{ kind: "ability", ability: "dex" }, { kind: "ability", ability: a }];
+
+  // SRD 5.2: Barbarian 10 + Dex + Con with a shield allowed, Monk 10 + Dex + Wis with none, Draconic Resilience 10 + Dex + Cha. Bug caught: a row with
+  // empty mechanics (the 2024 Sorcerer took the 2014 13 + Dex from a class-name branch), or the wrong ability or shield rule on the row.
+  it("Unarmored Defense and Draconic Resilience carry their AC as effects", () => {
+    expect(passive("barbarian_unarmored-defense")).toEqual([{ kind: "ac_base", label: "Unarmored Defense", base: 10, add: dexAnd("con"), allows_shield: true, when: { armor: "none" } }]);
+    expect(passive("monk_unarmored-defense")).toEqual([{ kind: "ac_base", label: "Unarmored Defense", base: 10, add: dexAnd("wis"), allows_shield: false, when: { armor: "none" } }]);
+    expect(passive("sorcerer_draconic-sorcery_draconic-resilience")).toEqual([{ kind: "ac_base", label: "Draconic Resilience", base: 10, add: dexAnd("cha"), allows_shield: true, when: { armor: "none" } }]);
+  });
+
+  // SRD 5.2 feat "Defense": +1 AC while wearing armor. Bug caught: the feat's mechanics empty, so taking it changed nothing.
+  it("the Defense feat is +1 AC while any armor is worn", () => {
+    const entry = SRD_2024_FEATS["srd-2024_defense"]!;
+    expect(parseMechanics(entry.mechanics).mechanics.passive).toEqual([{ kind: "ac_bonus", add: [{ kind: "flat", value: 1 }], when: { armor: "any" } }]);
+    expect(entry.category).toBe("fighting_style");
+  });
+});

@@ -4,6 +4,8 @@ import { parseCr } from "@/lib/utils";
 import { abilityMod } from "./abilityScore";
 import { hitPointsToMax } from "@/lib/dice/dice";
 import type { RulesetKey } from "@/types/ruleset.types";
+import { subjectOf, type WildShapeClassRow } from "./features/classEngine";
+import { has } from "@/systems/dnd5e/engine/resolve";
 
 // Shared wild shape eligibility rules. These live here (not inlined per-view) so the
 // DM encounter runner, the player character sheet and the player bestiary all agree
@@ -93,7 +95,7 @@ export function wildShapeRulesFor(
   classRows: readonly WildShapeClassRow[],
   edition: RulesetKey,
 ): WildShapeRules {
-  const profile = druidProfile(classRows);
+  const profile = druidProfile(classRows, edition);
   const wis = member?.wis;
   return wildShapeRules({
     edition,
@@ -103,17 +105,7 @@ export function wildShapeRulesFor(
   });
 }
 
-/**
- * The part of a class row Wild Shape reads. `capabilities` is the class
- * definition's list, stamped onto the row by the database (#934). `class_name`
- * decides only for a row that has no `capabilities` at all (see druidProfile).
- */
-export interface WildShapeClassRow {
-  class_name: string;
-  capabilities: readonly string[];
-  subclass_name: string | null;
-  levels: number;
-}
+export type { WildShapeClassRow };
 
 /** What Wild Shape needs to know about a character's druid class. */
 export interface DruidProfile {
@@ -126,9 +118,7 @@ export interface DruidProfile {
 /**
  * Derive druid-ness, druid class level and circle from the `character_classes`
  * rows, the only record of a character's classes (#943). A character with no
- * rows has no class, so it is not a druid. Druid-ness is the `wild_shape`
- * capability of the row's class definition, never its name (#934), so a custom
- * "Skinchanger" can Wild Shape and a homebrew class named "Druid" need not.
+ * rows has no class, so it is not a druid.
  *
  * Reading `member.class` and `member.level` is the bug this replaces: that text
  * mirrors the primary class only, so Druid taken as a second class was not
@@ -136,20 +126,15 @@ export interface DruidProfile {
  * Fighter 6 / Druid 2 was offered CR 1½ forms instead of ¼. One function, so
  * the sheet, the bestiary and the encounter runner cannot disagree about it.
  */
-function canWildShape(row: WildShapeClassRow): boolean {
-  // A class row restored from the persisted query cache of a build before #934
-  // has no `capabilities` and is refetched at once (queryPersistence/persistence.ts;
-  // such a record is dropped after a week). For that beat it is read the way that
-  // build read it, by name, so a druid's Wild Shape tab never blinks out while
-  // the fresh row loads. A row that has the field is decided by it alone.
-  if (!Array.isArray(row.capabilities)) return row.class_name.toLowerCase().includes("druid");
-  return row.capabilities.includes("wild_shape");
+function canWildShape(row: WildShapeClassRow, edition: RulesetKey): boolean {
+  return has("wild_shape", subjectOf(row.features, 0), { ruleset: edition }).value;
 }
 
 export function druidProfile(
   classRows: readonly WildShapeClassRow[],
+  edition: RulesetKey,
 ): DruidProfile {
-  const druidRow = classRows.find(canWildShape);
+  const druidRow = classRows.find((row) => canWildShape(row, edition));
   return {
     isDruid: !!druidRow,
     druidLevel: druidRow?.levels ?? 0,

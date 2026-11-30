@@ -190,3 +190,10 @@ describe("changeOffer", () => {
     }
   });
 });
+
+describe("changeOffer for a given feature", () => {
+  // Bug caught: "Level down to change" offered for a feature that was never taken at a level.
+  it("offers a note, not a level-down", () => {
+    expect(changeOffer("feat", 5, "granted")).toMatchObject({ type: "note" });
+  });
+});

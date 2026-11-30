@@ -125,8 +125,10 @@
         <!-- Armor stats -->
         <ItemArmorBlock
           v-if="isArmor && !isArtObject"
-          :armor-class="armorClass"
-          @update:armor-class="armorClass = $event"
+          :item-type="itemType"
+          :armor="armor"
+          :errors="armorErrors"
+          @update:armor="armor = $event"
         />
 
         <!-- Attunement (shown for non-mundane) -->
@@ -146,6 +148,14 @@
             size="body"
           />
         </div>
+
+        <!-- What it does while held -->
+        <ItemEffectsBlock
+          v-if="!isArtObject"
+          :mechanics="mechanics"
+          :errors="mechanicsErrors"
+          @update:mechanics="mechanics = $event"
+        />
 
         <!-- Charges / Quantity (independent of spells — any item can have charges) -->
         <div v-if="!isArtObject" class="rounded-lg border border-border bg-card/50 p-4 flex flex-col gap-3">
@@ -375,6 +385,10 @@ import DiceExprInput from "@/components/common/dice/DiceExprInput.vue";
 import EntityImageBlock from "@/components/common/entity/EntityImageBlock.vue";
 import ItemWeaponBlock from "@/components/items/ItemWeaponBlock.vue";
 import ItemArmorBlock from "@/components/items/ItemArmorBlock.vue";
+import ItemEffectsBlock from "@/components/items/ItemEffectsBlock.vue";
+import { armorOfType } from "@/components/items/itemArmorDraft";
+import { parseItemArmor, parseItemMechanics } from "@/rules/items/itemRules";
+import type { ItemArmor, ItemMechanics } from "@/types/itemRules.types";
 import ItemEditorCard from "@/components/items/ItemEditorCard.vue";
 import ItemWrittenContentsCard from "@/components/items/ItemWrittenContentsCard.vue";
 import { useCreateItem, useUpdateItem, useDeleteItem } from "@/composables/items/useItems";
@@ -468,7 +482,8 @@ function toDraft(item: Item | null) {
     weaponRange: item?.weapon_range ?? "",
     versatileDamage: item?.versatile_damage ?? "",
     mastery: (item?.mastery ?? null) as WeaponMasteryProperty | null,
-    armorClass: item?.armor_class ?? "",
+    armor: cloneDraftValue(item?.armor ?? null) as ItemArmor | null,
+    mechanics: cloneDraftValue(item?.mechanics ?? {}) as ItemMechanics,
     isArcaneFocus: item?.is_arcane_focus ?? false,
     bundleItems: (item?.bundle_items ?? []).map((e) => ({ name: e.name, quantity: e.quantity ?? 1 })),
     isCursed: !!item?.curse_description,
@@ -497,7 +512,7 @@ const {
   contentPlayerWritable, hasWrittenContent, mundaneDescription, source,
   imageUrl, imageFocalPoint, mundaneImageUrl, mundaneImageFocalPoint, tags,
   aiProvenance, damageRolls, properties, weaponRange, versatileDamage, mastery,
-  armorClass, isArcaneFocus, bundleItems, isCursed, curseDescription,
+  armor, mechanics, isArcaneFocus, bundleItems, isCursed, curseDescription,
   campaignId, requiresAttunement, attunementRequirements, charges,
   rechargeRoll, rechargeWhen, spellIds,
 } = toRefs(draft);
@@ -527,7 +542,8 @@ const CONFLICT_LABELS: Record<keyof ItemDraft, string> = {
   weaponRange: "Range",
   versatileDamage: "Versatile damage",
   mastery: "Mastery",
-  armorClass: "Armor class",
+  armor: "Armor",
+  mechanics: "Effects",
   isArcaneFocus: "Arcane focus",
   bundleItems: "Bundle Contents",
   isCursed: "Curse",
@@ -613,6 +629,10 @@ const selectedSpells = computed(() =>
 const isWeapon = computed(() => isWeaponType(itemType.value));
 const isArmor = computed(() => isArmorType(itemType.value));
 const isMagic = computed(() => rarity.value !== "mundane");
+// The armour and effects as the rules would read them: a draft that does not parse is not saved (parseItemArmor / parseItemMechanics).
+const heldArmor = computed(() => (isArmor.value ? armorOfType(itemType.value, armor.value) : null));
+const armorErrors = computed(() => parseItemArmor(heldArmor.value).errors);
+const mechanicsErrors = computed(() => parseItemMechanics(mechanics.value).errors);
 
 const { currency } = useCurrency();
 const defaultAbbr = computed(
@@ -662,7 +682,8 @@ function buildPayload(d: ItemDraft) {
     weight: d.weight,
     cost: d.cost.trim() || null,
     damage_rolls: isWeapon && d.damageRolls.length ? d.damageRolls : null,
-    armor_class: isArmor ? d.armorClass.trim() || null : null,
+    armor: isArmor ? armorOfType(d.itemType, d.armor) : null,
+    mechanics: d.itemType === "art_object" ? {} : d.mechanics,
     properties: isWeapon ? d.properties : [],
     mastery: isWeapon ? d.mastery : null,
     weapon_range: isWeapon ? d.weaponRange.trim() || null : null,
@@ -693,7 +714,7 @@ function buildPayload(d: ItemDraft) {
 }
 
 async function save() {
-  if (!name.value.trim()) return;
+  if (!name.value.trim() || armorErrors.value.length > 0 || mechanicsErrors.value.length > 0) return;
   isSaving.value = true;
   saveError.value = "";
   try {
@@ -714,7 +735,8 @@ async function save() {
         weight.value !== props.item.weight ||
         (cost.value.trim() || null) !== props.item.cost ||
         !deepEqual(isWeapon.value && damageRolls.value.length ? damageRolls.value : null, props.item.damage_rolls) ||
-        (isArmor.value ? armorClass.value.trim() || null : null) !== props.item.armor_class ||
+        !deepEqual(heldArmor.value, props.item.armor) ||
+        !deepEqual(isArtObject.value ? {} : mechanics.value, props.item.mechanics) ||
         !deepEqual(isWeapon.value ? properties.value : [], props.item.properties) ||
         (isWeapon.value ? weaponRange.value.trim() || null : null) !== props.item.weapon_range ||
         (isWeapon.value ? versatileDamage.value.trim() || null : null) !== props.item.versatile_damage ||
@@ -825,7 +847,7 @@ defineExpose({
   isDeleting,
   isCloning,
   isSendingToScriptorium,
-  canSave: computed(() => !!name.value.trim()),
+  canSave: computed(() => !!name.value.trim() && armorErrors.value.length === 0 && mechanicsErrors.value.length === 0),
   save,
   confirmDelete,
   cloneItem,

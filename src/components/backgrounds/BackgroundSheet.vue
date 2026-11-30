@@ -99,20 +99,8 @@
       </div>
     </div>
 
-    <!-- Feat grant card (2024 PHB) — resolved link when the feat is imported -->
-    <BackgroundOriginFeatBadge v-if="background.origin_feat" :origin-feat="background.origin_feat">
-      <RichTextViewer v-if="background.feat_grant_description" :content="background.feat_grant_description" />
-    </BackgroundOriginFeatBadge>
-    <div v-else-if="background.feat_grant_name" class="rounded-lg border border-primary/30 bg-primary/5 overflow-hidden">
-      <div class="px-3 py-2 border-b border-primary/20 bg-primary/10 flex items-center gap-2">
-        <span class="text-label-lg font-semibold text-primary">Feat Grant</span>
-        <span class="text-eyebrow text-primary/60">2024 PHB</span>
-      </div>
-      <div class="p-4 flex flex-col gap-2">
-        <p class="text-heading-sm font-bold text-foreground">{{ background.feat_grant_name }}</p>
-        <RichTextViewer v-if="background.feat_grant_description" :content="background.feat_grant_description" />
-      </div>
-    </div>
+    <!-- Origin feat card (2024 PHB): the feat row the background points at -->
+    <BackgroundOriginFeatBadge v-if="background.origin_feat || background.origin_feat_unresolved" :origin-feat="background.origin_feat" :unresolved="background.origin_feat_unresolved" />
 
     <!-- Tags card -->
     <div v-if="background.tags.length" class="rounded-lg border border-border bg-card overflow-hidden">
@@ -230,13 +218,13 @@
     </div>
 
     <!-- Background feature card -->
-    <div v-if="background.feature_name" class="rounded-lg border border-border bg-card overflow-hidden">
+    <div v-if="feature" class="rounded-lg border border-border bg-card overflow-hidden">
       <div class="px-3 py-2 border-b border-border bg-muted/20">
         <span class="text-label-lg font-semibold text-muted-foreground">Feature</span>
       </div>
       <div class="p-4 flex flex-col gap-2">
-        <p class="text-heading-sm font-bold text-foreground">{{ background.feature_name }}</p>
-        <RichTextViewer v-if="background.feature_description" :content="background.feature_description" />
+        <p class="text-heading-sm font-bold text-foreground">{{ feature.name }}</p>
+        <RichTextViewer v-if="feature.description" :content="feature.description" />
       </div>
     </div>
 
@@ -259,7 +247,7 @@ import { useRoute, useRouter } from "vue-router";
 import { IconAddItem, IconClose, IconDelete, IconEdit } from '@/lib/icons';
 import { useConfirm } from "@/composables/useConfirm";
 import SourceBadge from "@/components/common/entity/SourceBadge.vue";
-import { backgroundSourceKey, isLibraryBackground, useDeleteBackground } from "@/composables/rules/useBackgrounds";
+import { backgroundSourceKey, isLibraryBackground, useBackgroundFeatures, useDeleteBackground } from "@/composables/rules/useBackgrounds";
 import { useParty } from "@/composables/party/useParty";
 import { useAddInventoryItem } from "@/composables/items/usePartyInventory";
 import { useCampaignStore } from "@/stores/campaign";
@@ -274,6 +262,8 @@ import BackgroundOriginFeatBadge from "@/components/backgrounds/BackgroundOrigin
 import { placeholderUrl } from "@/lib/placeholderFocalPoints";
 
 const props = defineProps<{ background: Background }>();
+const { featureOf } = useBackgroundFeatures(() => [props.background]);
+const feature = computed(() => featureOf(props.background));
 const { lowArt } = useLowArt();
 const route = useRoute();
 const router = useRouter();

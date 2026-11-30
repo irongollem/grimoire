@@ -330,6 +330,67 @@ const SECRET_TEXT_COLUMNS: Partial<Record<BulkScopeTable, readonly string[]>> = 
   factions: ["description"],
 };
 
+// ── A species' own trait rows ────────────────────────────────────────────────
+
+/** Every feature id a species row lists, on the species and on its subraces. */
+export function speciesTraitIds(row: Record<string, unknown>): string[] {
+  const ids = new Set<string>();
+  const collect = (map: unknown) => {
+    if (!map || typeof map !== "object") return;
+    for (const level of Object.values(map as Record<string, unknown>)) for (const id of stringArray(level)) ids.add(id);
+  };
+  collect(row.features);
+  for (const subrace of unknownArray(row.subraces)) {
+    if (subrace && typeof subrace === "object") collect((subrace as Record<string, unknown>).features);
+  }
+  return [...ids];
+}
+
+/**
+ * A copied species gets trait rows of its own. Its `features` map names `class_features` rows by id; copied as it stands the
+ * copy would list the source's rows, and deleting either species deletes the rows the other lists. Each row the account
+ * owns is copied under a new id into the target campaign and the species' maps (its subraces' too) are remapped to the
+ * copies; an official row (no owner) is shared by every species and keeps its id.
+ */
+export function copySpeciesTraits(
+  payload: Record<string, unknown>,
+  traitRows: readonly Record<string, unknown>[],
+  targetCampaignId: string | null,
+  userId: string,
+): { payload: Record<string, unknown>; rows: Record<string, unknown>[] } {
+  const wanted = new Set(speciesTraitIds(payload));
+  const minted = new Map<string, string>();
+  const rows: Record<string, unknown>[] = [];
+  for (const source of traitRows) {
+    if (!isNonEmptyString(source.id) || !wanted.has(source.id) || !isNonEmptyString(source.user_id)) continue;
+    const id = crypto.randomUUID();
+    minted.set(source.id, id);
+    const row: Record<string, unknown> = { ...source, id, campaign_id: targetCampaignId, user_id: userId };
+    delete row.created_at;
+    delete row.updated_at;
+    delete row.source_document_key;
+    delete row.source_record_key;
+    delete row.source_revision;
+    rows.push(row);
+  }
+  const remap = (map: unknown) =>
+    map && typeof map === "object"
+      ? Object.fromEntries(
+          Object.entries(map as Record<string, unknown>).map(([level, ids]) => [
+            level,
+            stringArray(ids).map((id) => minted.get(id) ?? id),
+          ]),
+        )
+      : map;
+  const next: Record<string, unknown> = { ...payload, features: remap(payload.features) };
+  if (Array.isArray(payload.subraces)) {
+    next.subraces = payload.subraces.map((sub) =>
+      sub && typeof sub === "object" ? { ...sub, features: remap((sub as Record<string, unknown>).features) } : sub,
+    );
+  }
+  return { payload: next, rows };
+}
+
 // ── buildCopyPlan ────────────────────────────────────────────────────────────
 
 export function buildCopyPlan(

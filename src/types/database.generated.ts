@@ -901,10 +901,7 @@ export type Database = {
           created_at: string
           description: string | null
           equipment: string | null
-          feat_grant_description: string | null
-          feat_grant_name: string | null
-          feature_description: string | null
-          feature_name: string | null
+          features: Json
           focal_point: Json | null
           id: string
           image_url: string | null
@@ -912,6 +909,7 @@ export type Database = {
           name: string
           open5e_import: boolean
           origin_feat: Json | null
+          origin_feat_unresolved: string | null
           provenance: Json
           ruleset: string | null
           skill_proficiencies: string[]
@@ -935,10 +933,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           equipment?: string | null
-          feat_grant_description?: string | null
-          feat_grant_name?: string | null
-          feature_description?: string | null
-          feature_name?: string | null
+          features?: Json
           focal_point?: Json | null
           id?: string
           image_url?: string | null
@@ -946,6 +941,7 @@ export type Database = {
           name: string
           open5e_import?: boolean
           origin_feat?: Json | null
+          origin_feat_unresolved?: string | null
           provenance?: Json
           ruleset?: string | null
           skill_proficiencies?: string[]
@@ -969,10 +965,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           equipment?: string | null
-          feat_grant_description?: string | null
-          feat_grant_name?: string | null
-          feature_description?: string | null
-          feature_name?: string | null
+          features?: Json
           focal_point?: Json | null
           id?: string
           image_url?: string | null
@@ -980,6 +973,7 @@ export type Database = {
           name?: string
           open5e_import?: boolean
           origin_feat?: Json | null
+          origin_feat_unresolved?: string | null
           provenance?: Json
           ruleset?: string | null
           skill_proficiencies?: string[]
@@ -3576,7 +3570,6 @@ export type Database = {
       }
       character_classes: {
         Row: {
-          capabilities: string[]
           class_definition_id: string
           class_definition_kind: string
           class_name: string
@@ -3593,7 +3586,6 @@ export type Database = {
           updated_at: string
         }
         Insert: {
-          capabilities?: string[]
           class_definition_id: string
           class_definition_kind: string
           class_name: string
@@ -3610,7 +3602,6 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          capabilities?: string[]
           class_definition_id?: string
           class_definition_kind?: string
           class_name?: string
@@ -4677,7 +4668,6 @@ export type Database = {
           armor_proficiencies: string[]
           campaign_id: string | null
           cantrips_known: number[] | null
-          capabilities: string[]
           caster_type: string
           class_name: string
           conceptual_key: string | null
@@ -4713,7 +4703,6 @@ export type Database = {
           armor_proficiencies?: string[]
           campaign_id?: string | null
           cantrips_known?: number[] | null
-          capabilities?: string[]
           caster_type?: string
           class_name: string
           conceptual_key?: string | null
@@ -4749,7 +4738,6 @@ export type Database = {
           armor_proficiencies?: string[]
           campaign_id?: string | null
           cantrips_known?: number[] | null
-          capabilities?: string[]
           caster_type?: string
           class_name?: string
           conceptual_key?: string | null
@@ -6439,7 +6427,7 @@ export type Database = {
       items: {
         Row: {
           ai_provenance: Json | null
-          armor_class: string | null
+          armor: Json | null
           attunement_requirements: string | null
           bundle_items: Json | null
           campaign_id: string | null
@@ -6460,6 +6448,7 @@ export type Database = {
           is_arcane_focus: boolean
           item_type: string
           mastery: string | null
+          mechanics: Json
           mundane_description: string | null
           mundane_image_focal_point: Json | null
           mundane_image_url: string | null
@@ -6488,7 +6477,7 @@ export type Database = {
         }
         Insert: {
           ai_provenance?: Json | null
-          armor_class?: string | null
+          armor?: Json | null
           attunement_requirements?: string | null
           bundle_items?: Json | null
           campaign_id?: string | null
@@ -6509,6 +6498,7 @@ export type Database = {
           is_arcane_focus?: boolean
           item_type?: string
           mastery?: string | null
+          mechanics?: Json
           mundane_description?: string | null
           mundane_image_focal_point?: Json | null
           mundane_image_url?: string | null
@@ -6537,7 +6527,7 @@ export type Database = {
         }
         Update: {
           ai_provenance?: Json | null
-          armor_class?: string | null
+          armor?: Json | null
           attunement_requirements?: string | null
           bundle_items?: Json | null
           campaign_id?: string | null
@@ -6558,6 +6548,7 @@ export type Database = {
           is_arcane_focus?: boolean
           item_type?: string
           mastery?: string | null
+          mechanics?: Json
           mundane_description?: string | null
           mundane_image_focal_point?: Json | null
           mundane_image_url?: string | null
@@ -6851,10 +6842,7 @@ export type Database = {
           created_at: string
           description: string | null
           equipment: string | null
-          feat_grant_description: string | null
-          feat_grant_name: string | null
-          feature_description: string | null
-          feature_name: string | null
+          features: Json
           focal_point: Json | null
           focal_point_checked_at: string | null
           id: string
@@ -6862,6 +6850,7 @@ export type Database = {
           languages: string[]
           name: string
           origin_feat: Json | null
+          origin_feat_unresolved: string | null
           provenance: Json
           ruleset: string
           skill_proficiencies: string[]
@@ -6883,10 +6872,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           equipment?: string | null
-          feat_grant_description?: string | null
-          feat_grant_name?: string | null
-          feature_description?: string | null
-          feature_name?: string | null
+          features?: Json
           focal_point?: Json | null
           focal_point_checked_at?: string | null
           id: string
@@ -6894,6 +6880,7 @@ export type Database = {
           languages?: string[]
           name: string
           origin_feat?: Json | null
+          origin_feat_unresolved?: string | null
           provenance?: Json
           ruleset: string
           skill_proficiencies?: string[]
@@ -6915,10 +6902,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           equipment?: string | null
-          feat_grant_description?: string | null
-          feat_grant_name?: string | null
-          feature_description?: string | null
-          feature_name?: string | null
+          features?: Json
           focal_point?: Json | null
           focal_point_checked_at?: string | null
           id?: string
@@ -6926,6 +6910,7 @@ export type Database = {
           languages?: string[]
           name?: string
           origin_feat?: Json | null
+          origin_feat_unresolved?: string | null
           provenance?: Json
           ruleset?: string
           skill_proficiencies?: string[]
@@ -7128,7 +7113,7 @@ export type Database = {
       }
       library_items: {
         Row: {
-          armor_class: string | null
+          armor: Json | null
           attunement_requirements: string | null
           bundle_items: Json | null
           charges: number | null
@@ -7144,6 +7129,7 @@ export type Database = {
           is_arcane_focus: boolean
           item_type: string
           mastery: string | null
+          mechanics: Json
           mundane_description: string | null
           mundane_image_focal_point: Json | null
           mundane_image_url: string | null
@@ -7169,7 +7155,7 @@ export type Database = {
           weight: number | null
         }
         Insert: {
-          armor_class?: string | null
+          armor?: Json | null
           attunement_requirements?: string | null
           bundle_items?: Json | null
           charges?: number | null
@@ -7185,6 +7171,7 @@ export type Database = {
           is_arcane_focus?: boolean
           item_type?: string
           mastery?: string | null
+          mechanics?: Json
           mundane_description?: string | null
           mundane_image_focal_point?: Json | null
           mundane_image_url?: string | null
@@ -7210,7 +7197,7 @@ export type Database = {
           weight?: number | null
         }
         Update: {
-          armor_class?: string | null
+          armor?: Json | null
           attunement_requirements?: string | null
           bundle_items?: Json | null
           charges?: number | null
@@ -7226,6 +7213,7 @@ export type Database = {
           is_arcane_focus?: boolean
           item_type?: string
           mastery?: string | null
+          mechanics?: Json
           mundane_description?: string | null
           mundane_image_focal_point?: Json | null
           mundane_image_url?: string | null
@@ -7662,6 +7650,7 @@ export type Database = {
           created_at: string
           description: string | null
           doll: Json | null
+          features: Json
           focal_point: Json | null
           focal_point_checked_at: string | null
           granted_spells: Json
@@ -7670,7 +7659,6 @@ export type Database = {
           is_shapeshifter: boolean
           languages: string[] | null
           name: string
-          natural_armor_ac: number | null
           provenance: Json
           ruleset: string
           size: string | null
@@ -7683,7 +7671,6 @@ export type Database = {
           speed: Json | null
           subraces: Json | null
           tags: string[] | null
-          traits: Json | null
           updated_at: string
         }
         Insert: {
@@ -7694,6 +7681,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           doll?: Json | null
+          features?: Json
           focal_point?: Json | null
           focal_point_checked_at?: string | null
           granted_spells?: Json
@@ -7702,7 +7690,6 @@ export type Database = {
           is_shapeshifter?: boolean
           languages?: string[] | null
           name: string
-          natural_armor_ac?: number | null
           provenance?: Json
           ruleset: string
           size?: string | null
@@ -7715,7 +7702,6 @@ export type Database = {
           speed?: Json | null
           subraces?: Json | null
           tags?: string[] | null
-          traits?: Json | null
           updated_at?: string
         }
         Update: {
@@ -7726,6 +7712,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           doll?: Json | null
+          features?: Json
           focal_point?: Json | null
           focal_point_checked_at?: string | null
           granted_spells?: Json
@@ -7734,7 +7721,6 @@ export type Database = {
           is_shapeshifter?: boolean
           languages?: string[] | null
           name?: string
-          natural_armor_ac?: number | null
           provenance?: Json
           ruleset?: string
           size?: string | null
@@ -7747,7 +7733,6 @@ export type Database = {
           speed?: Json | null
           subraces?: Json | null
           tags?: string[] | null
-          traits?: Json | null
           updated_at?: string
         }
         Relationships: []
@@ -10728,7 +10713,6 @@ export type Database = {
       }
       party_members: {
         Row: {
-          ac_formula: string | null
           active_infusions: Json
           age: string | null
           ai_speaks: boolean
@@ -10811,7 +10795,6 @@ export type Database = {
           wis: number
         }
         Insert: {
-          ac_formula?: string | null
           active_infusions?: Json
           age?: string | null
           ai_speaks?: boolean
@@ -10894,7 +10877,6 @@ export type Database = {
           wis?: number
         }
         Update: {
-          ac_formula?: string | null
           active_infusions?: Json
           age?: string | null
           ai_speaks?: boolean
@@ -14229,6 +14211,7 @@ export type Database = {
           conceptual_key: string | null
           created_at: string
           description: string | null
+          features: Json
           focal_point: Json | null
           granted_spells: Json
           id: string
@@ -14236,7 +14219,6 @@ export type Database = {
           is_shapeshifter: boolean
           languages: string[] | null
           name: string
-          natural_armor_ac: number | null
           provenance: Json
           ruleset: string | null
           size: string | null
@@ -14248,7 +14230,6 @@ export type Database = {
           speed: Json | null
           subraces: Json | null
           tags: string[] | null
-          traits: Json | null
           updated_at: string
           user_id: string
         }
@@ -14261,6 +14242,7 @@ export type Database = {
           conceptual_key?: string | null
           created_at?: string
           description?: string | null
+          features?: Json
           focal_point?: Json | null
           granted_spells?: Json
           id?: string
@@ -14268,7 +14250,6 @@ export type Database = {
           is_shapeshifter?: boolean
           languages?: string[] | null
           name: string
-          natural_armor_ac?: number | null
           provenance?: Json
           ruleset?: string | null
           size?: string | null
@@ -14280,7 +14261,6 @@ export type Database = {
           speed?: Json | null
           subraces?: Json | null
           tags?: string[] | null
-          traits?: Json | null
           updated_at?: string
           user_id: string
         }
@@ -14293,6 +14273,7 @@ export type Database = {
           conceptual_key?: string | null
           created_at?: string
           description?: string | null
+          features?: Json
           focal_point?: Json | null
           granted_spells?: Json
           id?: string
@@ -14300,7 +14281,6 @@ export type Database = {
           is_shapeshifter?: boolean
           languages?: string[] | null
           name?: string
-          natural_armor_ac?: number | null
           provenance?: Json
           ruleset?: string | null
           size?: string | null
@@ -14312,7 +14292,6 @@ export type Database = {
           speed?: Json | null
           subraces?: Json | null
           tags?: string[] | null
-          traits?: Json | null
           updated_at?: string
           user_id?: string
         }
@@ -14950,7 +14929,6 @@ export type Database = {
         Row: {
           armor_proficiencies: string[]
           cantrips_known: number[] | null
-          capabilities: string[]
           caster_type: string
           class_name: string
           conceptual_key: string
@@ -14983,7 +14961,6 @@ export type Database = {
         Insert: {
           armor_proficiencies?: string[]
           cantrips_known?: number[] | null
-          capabilities?: string[]
           caster_type?: string
           class_name: string
           conceptual_key: string
@@ -15016,7 +14993,6 @@ export type Database = {
         Update: {
           armor_proficiencies?: string[]
           cantrips_known?: number[] | null
-          capabilities?: string[]
           caster_type?: string
           class_name?: string
           conceptual_key?: string
@@ -16397,6 +16373,12 @@ export type Database = {
         }
         Returns: Json
       }
+      class_feature_map: {
+        Args: {
+          p_row: Database["public"]["Tables"]["character_classes"]["Row"]
+        }
+        Returns: Json
+      }
       clawback_pack_credits: {
         Args: {
           p_amount?: number
@@ -17183,7 +17165,7 @@ export type Database = {
         Args: { p_play_as_member_id?: string }
         Returns: {
           ai_provenance: Json | null
-          armor_class: string | null
+          armor: Json | null
           attunement_requirements: string | null
           bundle_items: Json | null
           campaign_id: string | null
@@ -17204,6 +17186,7 @@ export type Database = {
           is_arcane_focus: boolean
           item_type: string
           mastery: string | null
+          mechanics: Json
           mundane_description: string | null
           mundane_image_focal_point: Json | null
           mundane_image_url: string | null
@@ -18029,6 +18012,10 @@ export type Database = {
         Args: { p_party_member_id: string; p_timing: string }
         Returns: undefined
       }
+      origin_grants: {
+        Args: { p_row: Database["public"]["Tables"]["party_members"]["Row"] }
+        Returns: Json
+      }
       perform_quest_consequence: {
         Args: {
           p_day: number
@@ -18483,6 +18470,12 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      subclass_feature_map: {
+        Args: {
+          p_row: Database["public"]["Tables"]["character_classes"]["Row"]
+        }
+        Returns: Json
       }
       submit_crafting_invention: {
         Args: { p_invention_id: string }

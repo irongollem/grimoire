@@ -28,6 +28,18 @@
 
       <AppCheckbox v-else-if="f.type === 'boolean'" :model-value="rec[f.key] === true" :label="f.label" label-role="caption" @update:model-value="setField(f.key, $event)" />
 
+      <fieldset v-else-if="f.type === 'checks'" class="flex flex-col gap-2">
+        <legend class="block text-eyebrow text-muted-foreground mb-1.5">{{ f.label }}</legend>
+        <AppCheckbox
+          v-for="o in f.options"
+          :key="o.value"
+          :model-value="list(f.key).includes(o.value)"
+          :label="o.label"
+          label-role="caption"
+          @update:model-value="setField(f.key, toggleInList(list(f.key), o.value, $event, f.options.map((x) => x.value)))"
+        />
+      </fieldset>
+
       <fieldset v-else-if="f.type === 'amounts'" class="flex flex-col gap-2">
         <legend class="block text-eyebrow text-muted-foreground mb-1.5">{{ f.label }}</legend>
         <PassiveAmounts :amounts="amounts(f.key)" @update:amounts="setField(f.key, $event)" />
@@ -59,7 +71,7 @@
       </AppSelect>
     </MechField>
 
-    <PassiveWhenFields :when="effect.when" @update:when="(key, value) => emit('update:effect', withWhen(effect, key, value))" />
+    <PassiveWhenFields :when="effect.when" :item="item" @update:when="(key, value) => emit('update:effect', withWhen(effect, key, value))" />
   </div>
 </template>
 
@@ -77,7 +89,7 @@ import PassiveAmounts from "./PassiveAmounts.vue";
 import PassiveStrings from "./PassiveStrings.vue";
 import PassiveTestFields from "./PassiveTestFields.vue";
 import PassiveWhenFields from "./PassiveWhenFields.vue";
-import { blankToUndefined, newPassive, PASSIVE_KIND_OPTIONS, PASSIVE_KIND_SPECS, passiveOfKind, SIDE_OPTIONS, wholeNumberOrUndefined, withPassiveField, withWhen } from "./passiveKinds";
+import { blankToUndefined, newPassive, PASSIVE_KIND_OPTIONS, PASSIVE_KIND_SPECS, passiveOfKind, SIDE_OPTIONS, toggleInList, wholeNumberOrUndefined, withPassiveField, withWhen } from "./passiveKinds";
 // Recursive: a prompted save holds the effects of a failure. Imported explicitly although Vue would resolve the
 // self-reference, because crossArtifactInvariants.test.ts holds every component in a template to a real import.
 import PassiveFields from "./PassiveFields.vue";
@@ -86,7 +98,11 @@ import PassiveFields from "./PassiveFields.vue";
  * One passive effect as fields (#911). The fields of a kind come from `PASSIVE_KIND_SPECS`, so this component knows
  * nothing about any one kind: a new kind in the registry shows up here by itself.
  */
-const { effect } = defineProps<{ effect: PassiveEffect }>();
+const { effect, item = false } = defineProps<{
+  effect: PassiveEffect;
+  /** An item effect: its `when` can also ask for attunement and say it works without being worn. */
+  item?: boolean;
+}>();
 const emit = defineEmits<{ "update:effect": [value: PassiveEffect] }>();
 
 type Rec = Record<string, unknown>;

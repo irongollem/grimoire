@@ -6,8 +6,9 @@ import type { RolledFaces } from "@/lib/dice/diceRules";
 import { dnd5eDiceRules } from "@/systems/dnd5e/dice/rules";
 import type { RunCombatant } from "@/types/encounter.types";
 import { emptyDefenses, type Defenses, type StatBlockEntry } from "@/types/statBlock.types";
+import type { D20Extras } from "@/rules/d20";
 import type { DiceAsk, DiceSource, ResolutionContext } from "./context";
-import { effectiveArmorClass, parseArmorClass } from "../targeting";
+import { attackedArmorClass } from "../targeting";
 import { applyFightCommand } from "../fightCommands";
 import { combatant, deps, fight } from "../fightTestKit";
 import type { Cover } from "../terrain/sight";
@@ -41,6 +42,8 @@ export interface Setup {
   ruleset?: "2014" | "2024";
   /** The cover each target (by instance id) has against whoever acts; supplying this installs the context's `coverFor` hook, like the server does. A target not listed is unknown (null). */
   cover?: Record<string, Cover>;
+  /** What the rules know of a combatant besides its conditions (its features ...), by instance id; supplying this installs the context's `creatureFor` hook. */
+  creature?: Record<string, D20Extras>;
   /** "unknown" leaves out the context's `factionOf`, as a context that cannot tell sides does. */
   sides?: "unknown";
 }
@@ -52,9 +55,10 @@ export function table(combatants: RunCombatant[], setup: Setup) {
   const ctx: ResolutionContext = {
     ruleset,
     dice: setup.dice,
-    armorClassFor: (c) => parseArmorClass(effectiveArmorClass(c)),
+    armorClassFor: (c) => attackedArmorClass(c),
     defensesFor: (c) => setup.defenses?.[c.instance_id] ?? emptyDefenses(),
     saveBonusFor: (c) => setup.bonus?.[c.instance_id] ?? null,
+    creatureFor: setup.creature ? (c) => setup.creature?.[c.instance_id] ?? {} : undefined,
     live: (c) => current.combatants.find((x) => x.instance_id === c.instance_id) ?? c,
     factionOf: setup.sides === "unknown" ? undefined : (id) => current.combatants.find((x) => x.instance_id === id)?.faction_id ?? null,
     coverFor: setup.cover

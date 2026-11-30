@@ -1,11 +1,15 @@
 import type { RollMode } from "../../systems/dnd5e/dice/rollMode.ts";
+import type { D20Roll, Sourced } from "../../systems/dnd5e/engine/effects.types.ts";
+import { askD20, type D20Answer } from "../../systems/dnd5e/engine/resolve.ts";
+import { pickedModes, situational } from "../../systems/dnd5e/engine/situation.ts";
 import { abilityMod } from "../abilityScore.ts";
-import { hasCondition, hasSaveDisadvantage, isIncapacitated } from "../conditions.ts";
+import { d20Subject, flooredDie, type D20Creature } from "../d20.ts";
+import { isIncapacitated } from "../conditions.ts";
 import { isDodging } from "../fight/stances.ts";
 import { speedIsZero } from "../fight/terrain/movementBudget.ts";
 import type { AppliedCondition } from "../../types/condition.types.ts";
 import type { RulesetKey } from "../../types/ruleset.types.ts";
-import type { SaveAbility } from "../../types/statBlock.types.ts";
+import type { SaveAbility, SaveStructure } from "../../types/statBlock.types.ts";
 
 /** These conditions make the creature automatically fail Strength and Dexterity saves (SRD). */
 export const AUTO_FAIL_STR_DEX_CONDITIONS = new Set<string>(["Paralyzed", "Stunned", "Petrified", "Unconscious"]);
@@ -15,34 +19,56 @@ export function autoFailsSave(conditions: readonly AppliedCondition[], ability: 
   return conditions.some((c) => AUTO_FAIL_STR_DEX_CONDITIONS.has(c.name));
 }
 
-export function saveRollMode(input: {
-  conditions: readonly AppliedCondition[];
+/**
+ * What a save resists, for the effects that say "advantage on saves against being frightened" or "against poison" or "against
+ * magic": the conditions a failure imposes, the damage types it deals, and "magic" when the caller says the effect is magical.
+ */
+export function savesAgainst(save: SaveStructure, magical: boolean | undefined): string[] {
+  const types = save.fail.flatMap((part) => (part.type === null ? [] : [part.type]));
+  return [...new Set([...save.conditions.map((c) => c.name), ...types, ...(magical === true ? ["magic"] : [])])];
+}
+
+export interface SaveRollModeInput {
+  /** Who rolls: its conditions, and the features that give it advantage or a bonus where the caller knows them. */
+  creature: D20Creature;
   ability: SaveAbility;
   ruleset: RulesetKey;
+  /**
+   * What the save resists: the conditions a failure imposes, the damage types, "magic". Unstated, an effect that waits on
+   * it (advantage against being frightened) is offered rather than applied; stated (even as none), it is known.
+   */
+  against?: readonly string[];
+  /** A concentration save (a Constitution save to keep a spell) or a death save, which the rules name apart from a plain one. */
+  kind?: "save" | "concentration" | "death_save";
   dmMode?: RollMode;
-}): { mode: RollMode; reasons: string[] } {
-  const { conditions, ability, ruleset, dmMode } = input;
-  // Decide once over every source (any advantage with any disadvantage is a straight roll).
-  let hasAdvantage = dmMode === "advantage";
-  let hasDisadvantage = dmMode === "disadvantage";
-  const reasons: string[] = [];
-  if (hasSaveDisadvantage(conditions, ability, ruleset)) {
-    hasDisadvantage = true;
-    reasons.push(
-      ability === "dex" && hasCondition(conditions, "Restrained")
-        ? "Restrained on a Dexterity save"
-        : "Exhaustion imposes disadvantage on saves",
-    );
-  }
+  playerMode?: RollMode;
+  /** Offers the person accepted from an earlier answer (`withOffers`). */
+  accepted?: readonly Sourced[];
+}
+
+/**
+ * Advantage or disadvantage on a saving throw, the bonus it adds (the 2024 Exhaustion penalty comes out of it), and the
+ * reason for each. Every source is one effect to the engine, which composes them once (any advantage with any disadvantage
+ * is a straight roll).
+ */
+export function saveRollMode(input: SaveRollModeInput): D20Answer {
+  const { creature, ability, ruleset } = input;
+  const kind = input.kind === undefined ? "save" : input.kind;
+  const situation: Sourced[] = [];
   // Dodge (PHB 2014 "Dodge", SRD 5.2 "Dodge [Action]"): advantage on Dexterity saves, lost when Incapacitated or when
-  // the Speed drops to 0.
-  if (ability === "dex" && isDodging(conditions) && !isIncapacitated(conditions) && !speedIsZero(conditions, ruleset)) {
-    hasAdvantage = true;
-    reasons.push("Dodging on a Dexterity save");
+  // the Speed drops to 0. Not an effect of a condition on the bearer (a stance record, read with the speed), so it is
+  // handed in as a fact of the roll.
+  if (kind === "save" && ability === "dex" && isDodging(creature.conditions) && !isIncapacitated(creature.conditions) && !speedIsZero(creature.conditions, ruleset)) {
+    situation.push(situational("dodging", "Dodging on a Dexterity save", "advantage", { roll: "save", abilities: ["dex"] }));
   }
-  if (dmMode && dmMode !== "normal") reasons.push(`DM sets ${dmMode}`);
-  const mode: RollMode = hasAdvantage === hasDisadvantage ? "normal" : hasAdvantage ? "advantage" : "disadvantage";
-  return { mode, reasons };
+  situation.push(...pickedModes({ dm: input.dmMode, player: input.playerMode }));
+  const test: D20Roll =
+    kind === "concentration"
+      ? { roll: "concentration" }
+      : kind === "death_save"
+        ? { roll: "death_save" }
+        : { roll: "save", ability, ...(input.against === undefined ? {} : { against: [...input.against] }) };
+  return askD20(d20Subject(creature), { ruleset, test, situation, ...(input.accepted === undefined ? {} : { accepted: input.accepted }) });
 }
 
 /**
@@ -53,10 +79,12 @@ export function resolveSave(input: {
   d20: number;
   bonus: number;
   dc: number;
-  penalty?: number;
+  d20Bonus?: number;
+  /** A floor on the natural roll (Reliable Talent's kind): the total uses the die raised to it. */
+  floor?: number | null;
   autoFail?: boolean;
 }): { total: number; success: boolean } {
-  const total = input.d20 + input.bonus + (input.penalty ?? 0);
+  const total = flooredDie(input.d20, input.floor) + input.bonus + (input.d20Bonus ?? 0);
   return { total, success: !input.autoFail && total >= input.dc };
 }
 

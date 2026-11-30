@@ -7,6 +7,11 @@ describe("conditionForm", () => {
     expect(buildCondition({ ...conditionToForm(null), name: " Cursed " })).toEqual({ name: "Cursed" });
   });
 
+  // Bug caught: a custom "mage armor" kept as typed, so the engine (which matches by exact name) never gave it 13 + Dex.
+  it("spells a typed spell effect the canonical way too", () => {
+    expect(buildCondition({ ...conditionToForm(null), name: " mage armor " })).toEqual({ name: "Mage Armor" });
+  });
+
   it("spells a typed game condition the canonical way, and gives a typed Exhaustion a level", () => {
     expect(buildCondition({ ...conditionToForm(null), name: "prone" })).toEqual({ name: "Prone" });
     expect(buildCondition({ ...conditionToForm(null), name: "exhaustion" })).toEqual({ name: "Exhaustion", level: 1 });

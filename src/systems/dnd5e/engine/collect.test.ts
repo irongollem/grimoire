@@ -11,7 +11,7 @@ const withFeatures = (passives: Array<[string, PassiveEffect[]]>, over: Partial<
   conditions: [],
   features: passives.map(([id, passive]) => ({ feature: { id, name: `Feature ${id}` }, mechanics: { passive } })),
   armor: "none",
-  shield: false,
+  shield: null,
   toggles: [],
   speeds: { walk: 30 },
   senses: {},

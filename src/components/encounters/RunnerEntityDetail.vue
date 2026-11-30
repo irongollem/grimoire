@@ -24,7 +24,7 @@
       v-if="selectedCombatant.type === 'monster' && selectedMonster"
       :combatant="selectedCombatant"
       :monster="selectedMonster"
-      @roll-check="performCheck"
+      @roll-d20="rollD20"
       @spend-legendary="store.spendLegendaryActions(selectedCombatant!.instance_id, $event)"
     />
 
@@ -33,7 +33,7 @@
       v-else-if="selectedCombatant.type === 'monster' && selectedNpc"
       :combatant="selectedCombatant"
       :npc="selectedNpc"
-      @roll-check="performCheck"
+      @roll-d20="rollD20"
     />
 
     <!-- Companion -->
@@ -41,7 +41,7 @@
       v-else-if="selectedCombatant.type === 'player' && selectedCompanion"
       :combatant="selectedCombatant"
       :companion="selectedCompanion"
-      @roll-check="performCheck"
+      @roll-d20="rollD20"
     />
 
     <!-- Player -->
@@ -50,8 +50,7 @@
       :combatant="selectedCombatant"
       :member="selectedMember"
       :monsters="props.monsters"
-      @roll-check="performCheck"
-      @roll-attack="rollAttack"
+      @roll-d20="rollD20"
       :chat-silent="chatMode === 'silent'"
       @roll-damage="rollActionDamage"
       @damage-rolled="onPcDamageRolled"
@@ -105,7 +104,7 @@
             v-if="selectedTrap.detection_dc"
             type="button"
             class="detail-check-btn"
-            @click="performCheck(0, 'Perception (Detection)')"
+            @click="rollTrapD20(0, 'Perception (Detection)')"
           >
             <span>Detect</span>
             <em>DC {{ selectedTrap.detection_dc }}</em>
@@ -114,7 +113,7 @@
             v-if="selectedTrap.disarm_dc"
             type="button"
             class="detail-check-btn"
-            @click="performCheck(0, 'Thieves\' Tools (Disarm)')"
+            @click="rollTrapD20(0, 'Thieves\' Tools (Disarm)')"
           >
             <span>Disarm</span>
             <em>DC {{ selectedTrap.disarm_dc }}</em>
@@ -123,7 +122,7 @@
             v-if="selectedTrap.attack_bonus != null"
             type="button"
             class="detail-check-btn trait-atk-btn"
-            @click="rollAttack(selectedTrap.attack_bonus!, 'Trap Attack')"
+            @click="rollTrapD20(selectedTrap.attack_bonus!, 'Trap Attack')"
           >
             <span>Attack</span>
             <em>{{ selectedTrap.attack_bonus! >= 0 ? '+' : '' }}{{ selectedTrap.attack_bonus }}</em>
@@ -132,7 +131,7 @@
             v-if="selectedTrap.save_dc && selectedTrap.save_type"
             type="button"
             class="detail-check-btn"
-            @click="performCheck(0, selectedTrap.save_type + ' Save (Trap)')"
+            @click="rollTrapD20(0, selectedTrap.save_type + ' Save (Trap)')"
           >
             <span>{{ selectedTrap.save_type }} Save</span>
             <em>DC {{ selectedTrap.save_dc }}</em>
@@ -198,6 +197,11 @@ import { useCampaignMessages } from "@/composables/campaign/useCampaignMessages"
 import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
 import { parseExpression } from "@/lib/dice/dice";
 import { actionDiceLabel, hasRollableDice, parsedTermsToCounts, useRunnerRolls } from "@/composables/encounters/useRunnerRolls";
+import { useMemberGrants } from "@/composables/features/useGrantedClassFeatures";
+import type { D20Extras } from "@/rules/d20";
+import { memberD20Extras, wornForm } from "@/composables/encounters/runnerD20";
+import { gearSettled } from "@/composables/party/d20Gear";
+import { useWornGear } from "@/composables/party/useWornGear";
 import { rollParsed } from "@/lib/dice/roller";
 import type { RollResult } from "@/lib/dice/roller";
 import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
@@ -235,10 +239,12 @@ const rollMode = ref<CheckMode>("normal");
 provide(RUNNER_ROLL_CONTEXT, { rollMode, silent: computed(() => chatMode.value === "silent") });
 
 const { promptRoll } = usePromptedRoll();
-const { lastCheck, performCheck, rollAttack, rollActionDamage, onPcDamageRolled } = useRunnerRolls({
+const { lastCheck, rollD20, rollTrapD20, rollActionDamage, onPcDamageRolled } = useRunnerRolls({
   senderName: () => selectedCombatant.value?.name ?? "Encounter",
   rollMode,
   silent: () => chatMode.value === "silent",
+  combatant: () => selectedCombatant.value,
+  extras: selectedExtras,
 });
 
 async function postRollToChat(result: RollResult, senderName: string) {
@@ -317,6 +323,18 @@ const selectedMember = computed(() => {
   if (!selectedCombatant.value?.party_member_id) return null;
   return props.partyMembers.find((m) => m.id === selectedCombatant.value!.party_member_id) ?? null;
 });
+
+// A character's features join its d20 rolls (Jack of All Trades, a feature's advantage or bonus). The roll waits for the grants
+// to settle rather than score on a half-loaded answer; a monster, NPC or companion holds none.
+const grants = useMemberGrants(() => (selectedCombatant.value?.type === "player" ? selectedMember.value : null));
+const { wornGearFor, isReady: gearReady } = useWornGear();
+async function selectedExtras(): Promise<D20Extras> {
+  const m = selectedCombatant.value?.type === "player" ? selectedMember.value : null;
+  if (!m) return {};
+  await grants.settled();
+  await gearSettled(gearReady);
+  return memberD20Extras(m, grants.granted.value, wornForm(selectedCombatant.value!, props.monsters), { worn: wornGearFor(m.id), ready: gearReady.value });
+}
 
 const selectedCompanion = computed(() => {
   const cid = selectedCombatant.value?.companion_id;

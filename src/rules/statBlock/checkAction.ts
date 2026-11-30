@@ -5,7 +5,7 @@
  * button, an accepted wrong one costs a wrong roll.
  */
 import type { ActionOption, ActionStructure, AttackStructure, DamagePart, SaveStructure } from "../../types/statBlock.types.ts";
-import { SRD_CONDITION_NAMES } from "../../types/statBlock.types.ts";
+import { ATTACK_WITH, SRD_CONDITION_NAMES } from "../../types/statBlock.types.ts";
 import { endsInProse } from "./parseEnds.ts";
 import { entryMatchText, normalizeForMatch } from "./proseText.ts";
 import { ABILITY_NAMES, CONDITION_STEMS } from "./vocab.ts";
@@ -45,6 +45,7 @@ function checkRolls(
   // Dice are compared with the spaces around "+" and "-" closed up: "2d6 + 3" is "2d6+3".
   const squashed = text.replace(/\s*([+-])\s*/g, "$1");
   if (attack) {
+    if (attack.with !== undefined && !(ATTACK_WITH as readonly string[]).includes(attack.with)) return `attack made with ${String(attack.with)} is not weapon, spell or unarmed`;
     const sign = attack.bonus < 0 ? "-" : "+";
     if (!new RegExp(`(?<![\\w])${escapeRe(sign)}\\s?${Math.abs(attack.bonus)}(?!\\d)`).test(body)) {
       return `attack bonus ${sign}${Math.abs(attack.bonus)} not in the prose`;

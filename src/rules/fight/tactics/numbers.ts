@@ -41,9 +41,10 @@ import type { AttackStructure, DamagePart, SaveAbility, SaveCondition, SaveStruc
 import { attackRollMode } from "../../combat/attackRoll.ts";
 import { enemyBesideTarget } from "../allies/sneak.ts";
 import type { FactionSides } from "../sides.ts";
-import { autoFailsSave, saveRollMode } from "../../combat/savingThrow.ts";
-import { getExhaustionD20Penalty } from "../../conditions.ts";
-import { boonArmorClass, boonMean } from "../boons.ts";
+import { autoFailsSave, saveRollMode, savesAgainst } from "../../combat/savingThrow.ts";
+import type { D20Answer } from "../../../systems/dnd5e/engine/resolve.ts";
+import type { D20Creature, D20Extras } from "../../d20.ts";
+import { boonDie, boonMean } from "../boons.ts";
 import { coverBonus, DEFAULT_REACH_FEET } from "../terrain/sight.ts";
 import { ASSUMED_ROUNDS, conditionWorth, expectedRounds, type StopsCasting } from "./conditionWorth.ts";
 import { shownDefenseMultiplier } from "./shownDefenses.ts";
@@ -55,11 +56,16 @@ export interface NumbersContext {
   attacks: readonly UsableAttack[];
   combatants: readonly RunCombatant[];
   moverId: string;
-  /** A target's armor class, or null when it is not known: both numbers of its options stay null. */
+  /** A target's armor class with its boons (Shield of Faith) already in it, as `ResolutionContext.armorClassFor` answers, or null when it is not known: both numbers of its options stay null. */
   armorClassOf: (target: RunCombatant) => number | null;
   ruleset: RulesetKey;
   /** The mover's castable spells: where a spell option's entry is found. Left out for a creature that casts none. */
   spells?: readonly CastNow[];
+  /**
+   * What the rules know of a combatant besides its conditions (the features it holds ...), for the d20 answers: the same lookup the
+   * resolution's context has (`ResolutionContext.creatureFor`). Left out, a roll is weighed by the conditions alone.
+   */
+  creatureFor?: (c: RunCombatant) => D20Extras;
   /** A target's bonus on a save of this ability, or null when it is not known (the chance to fail is then `UNKNOWN_SAVE_FAIL_CHANCE`). */
   saveBonusOf?: (target: RunCombatant, ability: SaveAbility) => number | null;
   /**
@@ -79,19 +85,33 @@ export const UNKNOWN_SAVE_FAIL_CHANCE = 0.5;
  * natural 20 is no automatic success and a 1 no automatic failure (PHB 2014 ch. 7 "Saving Throws"). Need 14 with +0:
  * faces 14 to 20 are 7 of 20 saving, so it fails 65% of the time.
  */
-export function chanceToFail(bonus: number, dc: number, mode: RollMode): number {
-  return 1 - withMode(interpolated(bonus, (b) => Math.min(20, Math.max(0, 21 - (dc - b))) / 20), mode);
+export function chanceToFail(bonus: number, dc: number, mode: RollMode, floor: number | null = null): number {
+  return 1 - withMode(interpolated(bonus, (b) => faces((face) => raised(face, floor) + b >= dc) / 20), mode);
 }
 
 /**
  * The chance one d20 attack hits: the faces that reach `ac` with `bonus`, a natural 20 always, a natural 1 never
- * (PHB 2014 ch. 9 "Rolling 1 or 20"). Need 9 on the die: faces 9 to 19 are 11, plus the 20 is 12 of 20.
+ * (PHB 2014 ch. 9 "Rolling 1 or 20"). Need 9 on the die: faces 9 to 19 are 11, plus the 20 is 12 of 20. A floor on the natural
+ * roll raises the die the total uses, never the natural 1 and 20: a floor of 10 with +2 against AC 12 hits on every face but the 1
+ * (2 to 9 count as 10), 19 of 20.
  */
-export function chanceToHit(bonus: number, ac: number, mode: RollMode): number {
+export function chanceToHit(bonus: number, ac: number, mode: RollMode, floor: number | null = null): number {
   return withMode(
-    interpolated(bonus, (b) => (Math.max(0, 20 - Math.max(ac - b, 2)) + 1) / 20),
+    interpolated(bonus, (b) => faces((face) => face === 20 || (face !== 1 && raised(face, floor) + b >= ac)) / 20),
     mode,
   );
+}
+
+/** The die a total uses: the face, raised to a floor on the natural roll. */
+function raised(face: number, floor: number | null): number {
+  return floor === null ? face : Math.max(face, floor);
+}
+
+/** How many of the 20 faces satisfy `reaches`. */
+function faces(reaches: (face: number) => boolean): number {
+  let count = 0;
+  for (let face = 1; face <= 20; face++) if (reaches(face)) count++;
+  return count;
 }
 
 /**
@@ -140,8 +160,23 @@ function averageOf(parts: readonly DamagePart[], target: RunCombatant, propertie
   return { all, diceOnly };
 }
 
-/** The mode of one attack from one square, by the one attack rule (`attackRollMode`). */
-function modeOf(attack: AttackStructure, facts: TurnOptionAttack, mover: RunCombatant, target: RunCombatant, ruleset: RulesetKey): RollMode {
+/** A combatant as the d20 rules see it. */
+function creatureOf(c: RunCombatant, ctx: Pick<NumbersContext, "creatureFor">): D20Creature {
+  return { ...(ctx.creatureFor === undefined ? {} : ctx.creatureFor(c)), conditions: c.conditions };
+}
+
+/** What a d20 answer's added dice average (Bless's d4 is 2.5), signed. */
+function diceMean(answer: Pick<D20Answer, "dice">): number {
+  let mean = 0;
+  for (const expression of answer.dice) {
+    const die = boonDie("", expression);
+    if (die !== null) mean += die.mean;
+  }
+  return mean;
+}
+
+/** The answer for one attack from one square, by the one attack rule (`attackRollMode`): mode, bonus and the dice it adds. */
+function answerOf(attack: AttackStructure, facts: TurnOptionAttack, mover: RunCombatant, target: RunCombatant, ctx: NumbersContext): D20Answer {
   const distance = facts.distanceFeet;
   const near = distance !== null && distance <= DEFAULT_REACH_FEET;
   // A melee-or-ranged attack is thrown when the target is beyond the reach it would swing at.
@@ -149,27 +184,30 @@ function modeOf(attack: AttackStructure, facts: TurnOptionAttack, mover: RunComb
   const thrown = attack.delivery === "melee_or_ranged" && distance !== null && distance > reach;
   const delivery = attack.delivery === "ranged" || thrown ? "ranged" : "melee";
   return attackRollMode({
-    attackerConditions: mover.conditions,
-    targetConditions: target.conditions,
+    attacker: creatureOf(mover, ctx),
+    target: creatureOf(target, ctx),
     delivery,
+    // What the structure says it is made with (a character's weapon, a cast spell); a monster's prose line is not read here.
+    ...(attack.with === undefined ? {} : { with: attack.with }),
     // Prone asks whether the attacker is within 5 ft of the target; a ranged attack's close combat and long range are
     // their own facts (`attackFrom` worked them out for this square).
     withinFiveFeet: near,
     hostileWithinFiveFeetOfAttacker: facts.closeCombat === true,
     longRange: facts.longRange === true,
-    ruleset,
-  }).mode;
+    ruleset: ctx.ruleset,
+  });
 }
 
 /** One attack's hit chance and the damage it adds (null when a damage part cannot be read). */
-function oneAttack(attack: AttackStructure, facts: TurnOptionAttack, mover: RunCombatant, target: RunCombatant, ac: number, ruleset: RulesetKey, properties: readonly string[] = []): { hit: number; damage: number | null } {
+function oneAttack(attack: AttackStructure, facts: TurnOptionAttack, mover: RunCombatant, target: RunCombatant, ac: number, ctx: NumbersContext, properties: readonly string[] = []): { hit: number; damage: number | null } {
   // Total cover cannot be targeted at all; no attack option is ever made from such a square, so this is only a guard.
   if (facts.cover === "total") return { hit: 0, damage: 0 };
-  const mode = modeOf(attack, facts, mover, target, ruleset);
-  // Cover adds to the target's AC (PHB 2014 ch. 9 "Cover"); the 2024 exhaustion penalty lowers the roll.
-  // A boon (Bless) adds its mean to the roll; the target's boon (Shield of Faith) adds to its AC. Both weapon and spell attacks come through here.
-  const bonus = attack.bonus + getExhaustionD20Penalty(mover.conditions, ruleset) + boonMean(mover.conditions, "attack");
-  const hit = chanceToHit(bonus, ac + boonArmorClass(target.conditions) + coverBonus(facts.cover === null ? "none" : facts.cover).ac, mode);
+  const answer = answerOf(attack, facts, mover, target, ctx);
+  const { mode } = answer;
+  // Cover adds to the target's AC (PHB 2014 ch. 9 "Cover"); the d20 answer's bonus (the 2024 exhaustion penalty, a feature's bonus) and the mean of its dice move the roll.
+  // A boon (Bless) adds its mean to the roll; the target's boon (Shield of Faith) is in `ac` already (`armorClassOf`). Both weapon and spell attacks come through here.
+  const bonus = attack.bonus + answer.bonus + diceMean(answer) + boonMean(mover.conditions, "attack");
+  const hit = chanceToHit(bonus, ac + coverBonus(facts.cover === null ? "none" : facts.cover).ac, mode, answer.floor);
   const avg = averageOf(attack.hit, target, properties);
   // A critical hit rolls the dice twice: the extra roll is the dice alone, on a natural 20 (ch. 9 "Critical Hits").
   const damage = avg === null ? null : hit * avg.all + chanceOfNatural20(mode) * avg.diceOnly;
@@ -189,15 +227,15 @@ function numbersFor(attack: TurnOptionAttack, mover: RunCombatant, target: RunCo
   for (const step of steps) {
     const structure = named(step.action);
     if (structure === undefined) return null;
-    const one = oneAttack(structure, attack, mover, target, ac, ctx.ruleset);
+    const one = oneAttack(structure, attack, mover, target, ac, ctx);
     swings += step.count;
     hits += one.hit * step.count;
     damage = damage === null || one.damage === null ? null : damage + one.damage * step.count;
     const dice = ctx.sneakDiceOf === undefined ? null : ctx.sneakDiceOf(step.action);
-    const mode = dice === null ? "normal" : modeOf(structure, attack, mover, target, ctx.ruleset);
+    const mode = dice === null ? "normal" : answerOf(structure, attack, mover, target, ctx).mode;
     if (dice !== null && (mode === "advantage" || (mode === "normal" && beside))) {
       const type = structure.hit[0] === undefined ? null : structure.hit[0].type;
-      const extra = oneAttack({ ...structure, hit: [{ dice, type }] }, attack, mover, target, ac, ctx.ruleset);
+      const extra = oneAttack({ ...structure, hit: [{ dice, type }] }, attack, mover, target, ac, ctx);
       for (let i = 0; i < step.count; i++) {
         sneak = sneak === null || extra.damage === null ? null : sneak + nothingYet * extra.damage;
         nothingYet *= 1 - one.hit;
@@ -222,12 +260,14 @@ interface SpellFound {
 }
 
 /** The chance `target` fails a save of `ability` against `dc`: auto-fail, else the roll, else `UNKNOWN_SAVE_FAIL_CHANCE` when its bonus is not known. */
-function failChanceOf(target: RunCombatant, ability: SaveAbility, dc: number, ctx: NumbersContext): number {
+function failChanceOf(target: RunCombatant, ability: SaveAbility, dc: number, ctx: NumbersContext, against?: readonly string[]): number {
   if (autoFailsSave(target.conditions, ability)) return 1;
   const bonus = ctx.saveBonusOf === undefined ? null : ctx.saveBonusOf(target, ability);
   if (bonus === null) return UNKNOWN_SAVE_FAIL_CHANCE;
-  // Only a known bonus can take a boon's mean (Bless): an unknown one stays a coin flip above.
-  return chanceToFail(bonus + boonMean(target.conditions, "save"), dc, saveRollMode({ conditions: target.conditions, ability, ruleset: ctx.ruleset }).mode);
+  // Only a known bonus can take the d20 answer's bonus (the 2024 Exhaustion penalty, which the target's save pays like any roll)
+  // and the mean of the dice added (Bless): an unknown one stays a coin flip above.
+  const answer = saveRollMode({ creature: creatureOf(target, ctx), ability, ruleset: ctx.ruleset, against });
+  return chanceToFail(bonus + answer.bonus + diceMean(answer) + boonMean(target.conditions, "save"), dc, answer.mode, answer.floor);
 }
 
 /** A spell option's numbers, or null when a target's armor class or the damage cannot be read (the option stays unnumbered). */
@@ -248,7 +288,7 @@ function spellNumbers(spell: TurnOptionSpell, mover: RunCombatant, ctx: NumbersC
     for (const target of targets) {
       const ac = ctx.armorClassOf(target);
       if (ac === null) return null;
-      const one = oneAttack(attack, facts, mover, target, ac, ctx.ruleset, SPELL_DAMAGE);
+      const one = oneAttack(attack, facts, mover, target, ac, ctx, SPELL_DAMAGE);
       chance += one.hit;
       fails.push(0);
       damage = damage === null || one.damage === null ? null : damage + one.damage;
@@ -256,7 +296,7 @@ function spellNumbers(spell: TurnOptionSpell, mover: RunCombatant, ctx: NumbersC
   } else if (cast.kind === "save" && save !== undefined) {
     for (const target of targets) {
       const avg = averageOf(save.fail, target, SPELL_DAMAGE);
-      const fail = failChanceOf(target, save.ability, save.dc, ctx);
+      const fail = failChanceOf(target, save.ability, save.dc, ctx, savesAgainst(save, true));
       chance += fail;
       fails.push(fail);
       damage = damage === null || avg === null ? null : damage + fail * avg.all + (1 - fail) * (save.success === "half" ? avg.all / 2 : 0);
@@ -283,7 +323,7 @@ function spellWorth(found: SpellFound, fallbackPerTurn: number, ctx: NumbersCont
       if (target.conditions.some((c) => c.name === condition.name)) continue;
       const ends = condition.ends;
       // A repeat save is made against the save's own DC, by the ability the prose names or else the spell's own.
-      const repeatFails = ends !== undefined && ends.kind === "save" ? failChanceOf(target, ends.ability === undefined ? save.ability : ends.ability, ends.dc === undefined ? save.dc : ends.dc, ctx) : 0;
+      const repeatFails = ends !== undefined && ends.kind === "save" ? failChanceOf(target, ends.ability === undefined ? save.ability : ends.ability, ends.dc === undefined ? save.dc : ends.dc, ctx, [condition.name]) : 0;
       const rounds = expectedRounds(ends, repeatFails);
       longest = Math.max(longest, rounds);
       best = Math.max(best, conditionWorth({ conditions: [condition.name], stopsCasting: null, rounds, target, fallbackPerTurn }));

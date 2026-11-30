@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { buildSeededSpeciesRow, splitForReseed } from "./seed-library-species";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { createSupabaseFake } from "@/test/supabaseFake";
+import { buildSeededSpeciesRow, saveTraitRows, splitForReseed } from "./seed-library-species";
 
 function seeded(key: string) {
   const row = buildSeededSpeciesRow({
@@ -102,5 +104,69 @@ describe("buildSeededSpeciesRow walk speed", () => {
       document: { key: "toh", name: "Tome of Heroes", display_name: "Tome of Heroes", gamesystem: { name: "5th Edition 2014", key: "5e-2014" } },
     });
     expect(row?.speed).toEqual({ walk: 30 });
+  });
+});
+
+
+describe("saveTraitRows (a species' traits are feature rows, #911 wave 3a)", () => {
+  const book = { key: "toh", name: "Tome of Heroes", display_name: "Tome of Heroes", gamesystem: { name: "5th Edition 2014", key: "5e-2014" } };
+  const race = {
+    key: "toh_erina", name: "Erina", desc: "", is_subspecies: false, subspecies_of: null, document: book,
+    traits: [{ name: "Spines", desc: "Sharp.", type: null }, { name: "Curl", desc: "Roll up.", type: null }],
+  };
+  const row = () => buildSeededSpeciesRow(race)!;
+
+  function setup() {
+    const fake = createSupabaseFake();
+    const official = { user_id: null, kind: "species_trait", source_document_key: "toh", ruleset: "2014" };
+    fake.seed("class_features", [
+      // The rows the migration (or an earlier seed) made, one with an effect set on it.
+      { id: "f-spines", ...official, source_record_key: "toh_erina_spines", name: "Spines", description: "old", mechanics: { passive: [{ kind: "size", purpose: "carry", steps: 1 }] } },
+      { id: "f-curl", ...official, source_record_key: "toh_erina_curl", name: "Curl", description: "old", mechanics: {} },
+      // A trait the book has since dropped, and a row of another species whose key merely starts alike.
+      { id: "f-gone", ...official, source_record_key: "toh_erina_gone", name: "Gone", description: "x", mechanics: {} },
+      { id: "f-other", ...official, source_record_key: "toh_erinaceous_bite", name: "Bite", description: "x", mechanics: {} },
+      // Another species whose key extends this one's with a subrace-looking word, and the row it lists.
+      { id: "f-long", ...official, source_record_key: "toh_erina_long_bite", name: "Long bite", description: "x", mechanics: {} },
+    ]);
+    fake.seed("library_species", [
+      { id: "ls-erina", source_document_key: "toh", source_record_key: "toh_erina", ruleset: "2014", features: { "1": ["f-spines", "f-curl", "f-gone"] }, subraces: null },
+      { id: "ls-long", source_document_key: "toh", source_record_key: "toh_erina_long", ruleset: "2014", features: { "1": ["f-long"] }, subraces: null },
+    ]);
+    return fake;
+  }
+
+  // Bug caught: a re-seed that overwrote a row whole would wipe the effect the migration (or #1305's audit) set on it, so
+  // Powerful Build would stop working every time the library was refreshed.
+  it("refreshes a row's words and leaves its mechanics alone", async () => {
+    const fake = setup();
+    await saveTraitRows(fake.client as unknown as SupabaseClient, row());
+    const spines = fake.rows("class_features").find((r) => r.id === "f-spines")!;
+    expect(spines).toMatchObject({ description: expect.any(String) });
+    expect(spines.description).not.toBe("old");
+    expect(spines.mechanics).toEqual({ passive: [{ kind: "size", purpose: "carry", steps: 1 }] });
+  });
+
+  it("lists the rows it found, in the book's order, and files them under the species", async () => {
+    const saved = await saveTraitRows(setup().client as unknown as SupabaseClient, row());
+    expect(saved.features).toEqual({ "1": ["f-spines", "f-curl"] });
+    expect(saved).not.toHaveProperty("traits");
+  });
+
+  // Bug caught: a trait the book dropped staying behind as an official row no species lists; and the delete reaching a row
+  // of another species whose record key merely starts with this one's.
+  it("deletes the species' own row the book no longer lists, and never another species'", async () => {
+    const fake = setup();
+    await saveTraitRows(fake.client as unknown as SupabaseClient, row());
+    const ids = fake.rows("class_features").map((r) => r.id);
+    expect(ids).not.toContain("f-gone");
+    expect(ids).toContain("f-other");
+  });
+
+  // Bug caught: the sweep matched record keys by the prefix "<species key>_", so re-seeding x_elf deleted x_elf_high's rows.
+  it("never deletes a row another species lists, though its key begins with this species' key", async () => {
+    const fake = setup();
+    await saveTraitRows(fake.client as unknown as SupabaseClient, row());
+    expect(fake.rows("class_features").map((r) => r.id)).toContain("f-long");
   });
 });

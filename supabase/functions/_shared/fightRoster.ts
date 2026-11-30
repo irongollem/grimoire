@@ -9,8 +9,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { isUuid } from "../../../src/lib/library/contentIdentity.ts";
 import { ART_COLUMNS, mergeLibraryMonsterArtLayers, withLibraryArtAll, type LibraryArtRow } from "../../../src/lib/library/monsterArtLayers.ts";
 import { activeMembers } from "../../../src/lib/party/activeMembers.ts";
-import { calculateAc, wornGearByMember, type AcClassRow, type WornGear } from "../../../src/rules/armorClass.ts";
-import { jackOfAllTrades, type JackOfAllTradesClassRow } from "../../../src/rules/skillCheck.ts";
+import { rosterArmorClass, wornGearByMember, type WornGear } from "../../../src/rules/armorClass.ts";
+import type { GrantedFeature } from "../../../src/rules/features/characterFeatures.ts";
+import { engineFeaturesOf } from "../../../src/rules/features/classEngine.ts";
+import { jackOfAllTrades } from "../../../src/rules/skillCheck.ts";
 import { buildRunCombatants, legendaryActionCaps } from "../../../src/rules/fight/roster/buildRoster.ts";
 import { bystandersOf } from "../../../src/rules/fight/roster/bystanders.ts";
 import { foughtEncounter } from "../../../src/rules/fight/roster/foughtEncounter.ts";
@@ -21,18 +23,15 @@ import type { NpcListRow } from "../../../src/types/npc.types.ts";
 import type { PartyMember } from "../../../src/types/party.types.ts";
 import type { Species } from "../../../src/types/species.types.ts";
 import { FightCommandError } from "../encounter-command/commandError.ts";
+import { loadBackgrounds, loadGranted, loadSpecies, type GrantedClassRow } from "./fightGranted.ts";
 import { loadInventoryAndItems } from "./fightPlayerSheets.ts";
-import { customContentScope, loadMonsters, loadNpcs } from "./fightStatBlocks.ts";
+import { loadMonsters, loadNpcs } from "./fightStatBlocks.ts";
 
 /** What the encounter says about who is in it. */
 export type RosterEncounter = Pick<Encounter, "party_member_ids" | "companion_ids" | "party_member_factions" | "combatants" | "location_id">;
 
 /** The columns of the encounter row a roster reads; the caller adds them to the select that loads the encounter. */
 export const ROSTER_ENCOUNTER_COLUMNS = "party_member_ids, companion_ids, party_member_factions, combatants, location_id";
-
-export interface ClassRowOf extends JackOfAllTradesClassRow, AcClassRow {
-  party_member_id: string;
-}
 
 export interface RosterRows {
   encounter: RosterEncounter;
@@ -44,7 +43,8 @@ export interface RosterRows {
   npcs: NpcListRow[];
   species: Pick<Species, "id" | "size" | "subraces">[];
   wornGear: Record<string, WornGear[]>;
-  classRows: ClassRowOf[];
+  /** The features each member's classes grant (and feats), by member id; Jack of All Trades is an effect on one of them. */
+  granted: Record<string, GrantedFeature[]>;
 }
 
 /**
@@ -74,9 +74,9 @@ export function assembleRoster(rows: RosterRows, playedMemberId: string | null):
     npcs: rows.npcs,
     species: rows.species,
     // Wild Shape is deliberately not applied: the form's AC rides on `RunCombatant.wildshape`, as it did from `useArmorClass().acFor`.
-    acFor: (member) => calculateAc(member, rows.wornGear[member.id] ?? [], rows.classRows.filter((c) => c.party_member_id === member.id)).total,
-    jackFor: (member) =>
-      jackOfAllTrades(rows.classRows.filter((c) => c.party_member_id === member.id), member.ruleset),
+    // The AC is the engine's over the member's gear, the features they hold and their conditions, as the sheet shows it, but without the conditions' boons (Shield of Faith): an attack adds those from the live conditions.
+    acFor: (member) => rosterArmorClass(member, rows.wornGear[member.id] ?? [], engineFeaturesOf(rows.granted[member.id] ?? []), member.conditions),
+    jackFor: (member) => jackOfAllTrades(engineFeaturesOf(rows.granted[member.id] ?? []), member.ruleset),
   });
   // Only the AI table seats the characters who are in the room: a DM's own run adds whom they choose.
   const inTheRoom = playedMemberId !== null ? bystandersOf(rows.npcs, rows.encounter.location_id, built) : [];
@@ -99,23 +99,6 @@ async function loadMonstersWithArt(admin: SupabaseClient, campaignId: string, us
   return withLibraryArtAll(monsters, art);
 }
 
-async function loadSpecies(admin: SupabaseClient, campaignId: string, ids: string[]): Promise<Species[]> {
-  const found: Species[] = [];
-  const libraryIds = ids.filter((id) => !isUuid(id));
-  const customIds = ids.filter(isUuid);
-  if (libraryIds.length > 0) {
-    const { data, error } = await admin.from("library_species").select("*").in("id", libraryIds);
-    if (error) throw new Error(`library_species: ${error.message}`);
-    found.push(...(data as unknown as Species[]));
-  }
-  if (customIds.length > 0) {
-    const { data, error } = await admin.from("species").select("*").in("id", customIds).or(await customContentScope(admin, campaignId));
-    if (error) throw new Error(`species: ${error.message}`);
-    found.push(...(data as Species[]));
-  }
-  return found;
-}
-
 /**
  * Reads what the roster needs and builds it. `encounter` is the row `loadEncounterAsDm` returned (with `ROSTER_ENCOUNTER_COLUMNS`),
  * so it is this campaign's. A resume never calls this: it costs reads, and only a fresh fight needs them.
@@ -126,7 +109,7 @@ export async function loadRoster(
   playedMemberId: string | null,
 ): Promise<{ combatants: RunCombatant[]; legendaryCaps: Record<string, number> }> {
   const { campaignId, userId, encounter } = ctx;
-  const partyRes = await admin.from("party_members").select("*, level, proficiency_bonus").eq("campaign_id", campaignId).order("sort_order", { ascending: true });
+  const partyRes = await admin.from("party_members").select("*, level, proficiency_bonus, origin_grants").eq("campaign_id", campaignId).order("sort_order", { ascending: true });
   if (partyRes.error) throw new Error(`party_members: ${partyRes.error.message}`);
   const party = partyRes.data as PartyMember[];
   const memorialRes = await admin.from("character_memorials").select("party_member_id, restored_at").eq("campaign_id", campaignId);
@@ -160,16 +143,19 @@ export async function loadRoster(
 
   const memberIds = fielded.map((m) => m.id);
   const species = await loadSpecies(admin, campaignId, [...new Set(fielded.flatMap((m) => m.species_id ?? []))]);
+  const backgrounds = await loadBackgrounds(admin, campaignId, [...new Set(fielded.flatMap((m) => m.background_id ?? []))]);
   let wornGear: Record<string, WornGear[]> = {};
-  let classRows: ClassRowOf[] = [];
+  let classRows: GrantedClassRow[] = [];
+  let granted: Record<string, GrantedFeature[]> = {};
   if (memberIds.length > 0) {
     const { rows, items } = await loadInventoryAndItems(admin, campaignId, memberIds);
     wornGear = wornGearByMember(rows, items);
     // Keyed by members this campaign's own read returned.
-    const { data, error } = await admin.from("character_classes").select("party_member_id, class_name, subclass_name, capabilities, levels").in("party_member_id", memberIds);
+    const { data, error } = await admin.from("character_classes").select("party_member_id, class_name, subclass_name, levels, class_feature_map, subclass_feature_map").in("party_member_id", memberIds);
     if (error) throw new Error(`character_classes: ${error.message}`);
-    classRows = data as ClassRowOf[];
+    classRows = data as GrantedClassRow[];
+    granted = await loadGranted(admin, campaignId, party.filter((m) => memberIds.includes(m.id)), classRows, species, backgrounds);
   }
 
-  return assembleRoster({ encounter, party, memorials, companions, monsters, npcs, species, wornGear, classRows }, playedMemberId);
+  return assembleRoster({ encounter, party, memorials, companions, monsters, npcs, species, wornGear, granted }, playedMemberId);
 }

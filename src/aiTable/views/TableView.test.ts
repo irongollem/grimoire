@@ -44,7 +44,7 @@ const sse = (...events: object[]) =>
 const MEMBER = {
   id: "m1", campaign_id: "c1", name: "Inkling", class: "Rogue", level: 3, current_hp: 24, max_hp: 27, temp_hp: 0, speed: 30,
   str: 10, dex: 14, con: 12, int: 10, wis: 14, cha: 10, proficiency_bonus: 2, skill_proficiencies: { perception: "proficient" },
-  saving_throw_proficiencies: [], conditions: [], spell_slots: [], wildshape_state: null, ruleset: "2014", initiative_bonus: 0,
+  saving_throw_proficiencies: [], conditions: [], spell_slots: [], wildshape_state: null, ruleset: "2014", initiative_bonus: 0, class_choices: {}, level_choices: {}, origin_grants: { species: null, background: null },
 };
 
 const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
@@ -95,6 +95,7 @@ beforeEach(() => {
   safeSessionStorage().clear();
   screen.width = 30;
   fake.reset();
+  fake.onRpc("get_player_visible_items", () => []);
   fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
   fake.seed("party_members", [{ ...MEMBER }]);
@@ -321,6 +322,7 @@ describe("TableView: a sitting has an end", () => {
     expect(wrapper.find("textarea").exists()).toBe(true);
     wrapper.unmount();
     fake.reset();
+    fake.onRpc("get_player_visible_items", () => []);
     fake.seed("party_members", [{ ...MEMBER }]);
     fake.seed("character_classes", []);
     fake.seed("agent_sessions", [sitting({ created_at: ago(1), updated_at: ago(0.1) })]);
@@ -350,6 +352,7 @@ describe("TableView: when the roll is yours", () => {
     setUp("u1");
     useTableDisclosure().accept();
     fake.reset();
+    fake.onRpc("get_player_visible_items", () => []);
     fake.seed("party_members", [{ ...MEMBER }]);
     fake.seed("character_classes", []);
   });
@@ -414,6 +417,7 @@ describe("TableView: the sheet", () => {
     setUp("u1");
     useTableDisclosure().accept();
     fake.reset();
+    fake.onRpc("get_player_visible_items", () => []);
     fake.seed("party_members", [{ ...MEMBER }]);
     fake.seed("character_classes", []);
     fake.seed("agent_sessions", [sitting("s1"), sitting("s2", { left_at: "2026-11-17T00:00:00Z" }), sitting("s3", { party_member_id: "gone" })]);
@@ -514,6 +518,7 @@ describe("TableView: the sheet", () => {
     await tabButton(wrapper, "Sheet")!.trigger("click");
     fake.seed("party_members", []);
     fake.reset();
+    fake.onRpc("get_player_visible_items", () => []);
     fake.seed("agent_sessions", [sitting("s1")]);
     await queryClient.invalidateQueries();
     await flushPromises();
@@ -532,6 +537,7 @@ describe("TableView: the sheet", () => {
     expect(sheetColumn(plain.wrapper).text()).not.toContain("Spell slots");
     plain.wrapper.unmount();
     fake.reset();
+    fake.onRpc("get_player_visible_items", () => []);
     fake.seed("party_members", [{ ...MEMBER, spell_slots: [{ level: 1, max: 2, used: 1 }] }]);
     fake.seed("character_classes", []);
     fake.seed("agent_sessions", [sitting("s1")]);
@@ -551,6 +557,7 @@ describe("TableView: what you are after", () => {
     setUp("u1");
     useTableDisclosure().accept();
     fake.reset();
+    fake.onRpc("get_player_visible_items", () => []);
     fake.seed("party_members", [{ ...MEMBER }]);
     fake.seed("character_classes", []);
     // What the character may see, and what only a wider view (the DM's own, or nobody's) would return.
@@ -589,6 +596,7 @@ describe("TableView: the story turns into a fight", () => {
     setUp("u1");
     useTableDisclosure().accept();
     fake.reset();
+    fake.onRpc("get_player_visible_items", () => []);
     fake.seed("party_members", [{ ...MEMBER }]);
     fake.seed("character_classes", []);
     fake.seed("encounters", [
@@ -644,6 +652,7 @@ describe("TableView: the characters' voices", () => {
     setUp("u1");
     useTableDisclosure().accept();
     fake.reset();
+    fake.onRpc("get_player_visible_items", () => []);
     fake.seed("party_members", [{ ...MEMBER }]);
     fake.seed("character_classes", []);
     fake.seed("agent_sessions", [session("s1")]);

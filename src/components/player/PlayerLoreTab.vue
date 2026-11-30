@@ -236,9 +236,9 @@
         <RichTextViewer v-if="background.description" :content="background.description" />
 
         <!-- Feature -->
-        <div v-if="background.feature_name" class="border-t border-border pt-3 space-y-1">
-          <p class="text-heading-xs font-semibold text-foreground">{{ background.feature_name }}</p>
-          <RichTextViewer v-if="background.feature_description" :content="background.feature_description" />
+        <div v-if="backgroundFeature" class="border-t border-border pt-3 space-y-1">
+          <p class="text-heading-xs font-semibold text-foreground">{{ backgroundFeature.name }}</p>
+          <RichTextViewer v-if="backgroundFeature.description" :content="backgroundFeature.description" />
         </div>
 
         <!-- Proficiencies -->
@@ -294,7 +294,7 @@ import { ref, computed } from "vue";
 import { useLowArt } from "@/composables/useLowArt";
 import { RouterLink } from "vue-router";
 import { useSourceTitles } from "@/composables/library/useSourceTitles";
-import { backgroundSourceKey, useBackground } from "@/composables/rules/useBackgrounds";
+import { backgroundSourceKey, useBackground, useBackgroundFeatures } from "@/composables/rules/useBackgrounds";
 import { useUpdatePartyMember } from "@/composables/party/useParty";
 import { usePlayerDeities } from "@/composables/deities/useDeities";
 import { draftValueEqual, useRecordDraft } from "@/composables/useRecordDraft";
@@ -329,6 +329,8 @@ const ALIGNMENT_OPTIONS = [
 
 const backgroundId = computed(() => member.background_id ?? "");
 const { data: background } = useBackground(backgroundId);
+const backgroundRows = useBackgroundFeatures(() => (background.value ? [background.value] : []));
+const backgroundFeature = computed(() => backgroundRows.featureOf(background.value));
 const { labelFor } = useSourceTitles();
 const bgSourceLabel = computed(() =>
   background.value ? labelFor(backgroundSourceKey(background.value), background.value.source_title) : null,

@@ -1,6 +1,8 @@
 import { computed, ref, type Ref } from "vue";
 import type { PartyMember } from "@/types/party.types";
-import { carryCapacity, carrySizeFactor, carryTrait } from "@/rules/carryCapacity";
+import { carryCapacity, carrySizeFactor, carryTraitName as carryTraitNameOf } from "@/rules/carryCapacity";
+import { effectiveSize } from "@/rules/speciesStats";
+import { useMemberSpeciesGrants } from "@/composables/features/useSpeciesGrants";
 import { ENCUMBERED_AT, HEAVY_AT, burdenLevel as burdenOf, carryColorClass } from "@/lib/inventory/pack";
 import { useUpdatePartyMember } from "@/composables/party/useParty";
 import { useActiveParty } from "@/composables/party/useActiveParty";
@@ -11,7 +13,6 @@ import { useGiveCoins } from "@/composables/items/useGiveInventory";
 import { coinGiveBlocked, giveCoinsLabel, leavesLine } from "@/lib/inventory/coinGive";
 import { useAuthStore } from "@/stores/auth";
 import { useTableUiStore } from "@/aiTable/public/table";
-import { useSpeciesByIds } from "@/composables/rules/useSpecies";
 import { useCampaignMessages } from "@/composables/campaign/useCampaignMessages";
 import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
 import { useToast } from "@/composables/useToast";
@@ -31,15 +32,18 @@ export function useCharacterPurse(member: Ref<PartyMember | null>, totalCarriedW
   const { data: activeParty } = useActiveParty();
   const { mutateAsync: giveCoins } = useGiveCoins();
   const { reportChatFailure } = useChatSendFailure();
-  const { data: speciesById } = useSpeciesByIds(() => [member.value?.species_id]);
+  const { species: memberSpecies, features: speciesFeatures } = useMemberSpeciesGrants(member);
 
   // ── Carry capacity ───────────────────────────────────────────────────────────
-  const memberSpecies = computed(() =>
-    member.value?.species_id ? (speciesById.value.get(member.value.species_id) ?? null) : null,
+  const baseSize = computed(() => (memberSpecies.value ? effectiveSize(memberSpecies.value, member.value?.subrace) : null));
+  // The feature that counts the character as one size larger (Powerful Build and its kin) says so as an effect; the
+  // line that explains the capacity names it by its own label.
+  const carryTraitName = computed(() =>
+    member.value ? carryTraitNameOf(baseSize.value, speciesFeatures.value, member.value.ruleset) : null,
   );
-  // The trait that counts the character as one size larger (Powerful Build and its kin), by its own name.
-  const carryTraitName = computed(() => carryTrait(memberSpecies.value, member.value?.subrace)?.name ?? null);
-  const carryFactor = computed(() => carrySizeFactor(memberSpecies.value, member.value?.subrace));
+  const carryFactor = computed(() =>
+    member.value ? carrySizeFactor(baseSize.value, speciesFeatures.value, member.value.ruleset) : 1,
+  );
   const effectiveCapacity = computed(() =>
     carryCapacity(member.value?.str ?? 10, carryFactor.value, member.value?.carry_capacity_override ?? null),
   );

@@ -15,7 +15,6 @@ CREATE TABLE public.library_items (
     weight numeric,
     cost text,
     damage_rolls jsonb,
-    armor_class text,
     properties text[] DEFAULT '{}'::text[] NOT NULL,
     mastery text,
     charges integer,
@@ -44,6 +43,10 @@ CREATE TABLE public.library_items (
     provenance jsonb DEFAULT '{}'::jsonb NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    armor jsonb,
+    mechanics jsonb DEFAULT '{}'::jsonb NOT NULL,
+    CONSTRAINT library_items_armor_object CHECK (((armor IS NULL) OR (jsonb_typeof(armor) = 'object'::text))),
+    CONSTRAINT library_items_mechanics_object CHECK ((jsonb_typeof(mechanics) = 'object'::text)),
     CONSTRAINT library_items_ruleset_check CHECK (((ruleset IS NULL) OR (ruleset = ANY (ARRAY['2014'::text, '2024'::text]))))
 );
 
@@ -92,6 +95,16 @@ CREATE POLICY library_items_select ON public.library_items FOR SELECT USING (tru
 -- Name: library_items library_items_update; Type: POLICY; Schema: public; Owner: -
 --
 CREATE POLICY library_items_update ON public.library_items FOR UPDATE USING (private.is_app_admin());
+
+--
+-- Name: COLUMN library_items.armor; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.library_items.armor IS 'See items.armor.';
+
+--
+-- Name: COLUMN library_items.mechanics; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.library_items.mechanics IS 'See items.mechanics.';
 
 --
 -- Name: TABLE library_items; Type: ACL; Schema: public; Owner: -

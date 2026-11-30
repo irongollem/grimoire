@@ -1,0 +1,35 @@
+// Leaf-level check for an item's `armor` and `mechanics` written over MCP (#911 wave 5b).
+//
+// An item wears and works from these two fields and nothing else: the armour class text is gone, so an agent that sends
+// the old `armor_class` string is refused by name (the registry has no such field) and one that sends a key or value the
+// app does not know is refused here, with the sentence the agent can act on. Strict by design: an item that wears as
+// something other than what was written would give a wrong AC with nothing to say so, which is what `parseItemArmor`
+// and `parseItemMechanics` refuse. The parsers are strict (no unknown key survives), so the checked value is the stored one.
+
+import { parseItemArmor, parseItemMechanics } from "../../../../src/rules/items/itemRules.ts";
+
+const FIRST_PROBLEMS = 3;
+
+function sentence(errors: string[]): string {
+  const shown = errors.slice(0, FIRST_PROBLEMS).join("; ");
+  return errors.length > FIRST_PROBLEMS ? `${shown}; and ${errors.length - FIRST_PROBLEMS} more.` : `${shown}.`;
+}
+
+export const ITEM_ARMOR_SHAPE = '{kind:"body",category:"light|medium|heavy",base#,dex:"full|none|#",strength#?,stealth_disadvantage:true?} or {kind:"shield",bonus#}';
+export const ITEM_MECHANICS_SHAPE = '{passive:[effect,…]}';
+
+export const ITEM_ARMOR_DESCRIPTION =
+  'The mundane armour or shield the item is, as data, never text. Body armour: {"kind":"body","category":"light"|"medium"|"heavy","base":14,"dex":"full"|"none"|2} where base is the AC before Dexterity and dex is "full" (light), "none" (heavy) or the cap (medium: 2); optional "strength" (the Strength score it asks for) and "stealth_disadvantage": true. A shield: {"kind":"shield","bonus":2}. A magic bonus (+1) is NOT part of armor: it is an ac_bonus effect in `mechanics`. Unknown keys are refused. Leave it out for an item that is not armour.';
+
+export const ITEM_MECHANICS_DESCRIPTION =
+  'What the item does while held, as {"passive":[effects]} in the rule engine\'s vocabulary, for example +1 armour: {"passive":[{"kind":"ac_bonus","add":[{"kind":"flat","value":1}]}]}. Effect kinds include ac_bonus, d20_bonus, d20_mode, defense, condition_immunity, sense, speed (each with "kind" plus its own keys); add "when":{"attuned":true} for an effect that needs attunement. Unknown keys, kinds and values are refused. On update it REPLACES the whole object.';
+
+export function itemArmorProblem(value: object): string | null {
+  const parsed = parseItemArmor(value);
+  return parsed.value === null ? sentence(parsed.errors) : null;
+}
+
+export function itemMechanicsProblem(value: object): string | null {
+  const parsed = parseItemMechanics(value);
+  return parsed.errors.length > 0 ? sentence(parsed.errors) : null;
+}

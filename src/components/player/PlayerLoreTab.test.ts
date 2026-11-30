@@ -16,6 +16,7 @@ vi.mock("@/composables/party/useParty", () => ({ useUpdatePartyMember: () => ({ 
 vi.mock("@/composables/rules/useBackgrounds", () => ({
   backgroundSourceKey: () => "k",
   useBackground: () => ({ data: ref(bgRow.value) }),
+  useBackgroundFeatures: () => ({ featureOf: () => null, originFeatOf: () => null }),
 }));
 // The AI-play section reads its own data and has its own tests; here it is only a child that is present.
 vi.mock("@/components/party/CharacterAiPlay.vue", () => ({ default: { name: "CharacterAiPlay", props: ["canSet"], template: "<div />" } }));

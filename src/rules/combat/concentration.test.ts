@@ -20,7 +20,7 @@ describe("resolveConcentration", () => {
     expect(resolveConcentration({ damage: 30, d20: 5, conSaveBonus: 5, ruleset: "2014" }).maintained).toBe(false);
   });
   it("penalty counts", () => {
-    expect(resolveConcentration({ damage: 10, d20: 10, conSaveBonus: 2, ruleset: "2024", penalty: -4 }).maintained).toBe(false);
+    expect(resolveConcentration({ damage: 10, d20: 10, conSaveBonus: 2, ruleset: "2024", d20Bonus: -4 }).maintained).toBe(false);
   });
 });
 

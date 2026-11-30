@@ -11,6 +11,7 @@
           <span v-if="lastCheck.dropped !== undefined" class="roll-die roll-die-drop">{{ lastCheck.dropped }}</span>
           <span v-if="lastCheck.modifier !== 0" class="roll-mod">{{ lastCheck.modifier >= 0 ? '+' : '' }}{{ lastCheck.modifier }}</span>
         </span>
+        <span v-if="lastCheck.note" class="roll-result-note" data-testid="roll-note">{{ lastCheck.note }}</span>
       </div>
     </div>
   </Transition>
@@ -28,6 +29,8 @@ export interface RunnerCheckResult {
   dropped?: number;
   isCrit: boolean;
   isFumble: boolean;
+  /** Why the d20 is as it is ("Disadvantage · Poisoned"), from the rule engine; absent for a roll nothing touched. */
+  note?: string | null;
 }
 
 const { lastCheck } = defineProps<{
@@ -58,6 +61,9 @@ const rollResultClass = computed(() => {
 }
 .roll-result-label {
   @apply text-eyebrow font-bold text-muted-foreground;
+}
+.roll-result-note {
+  @apply text-caption text-muted-foreground;
 }
 .roll-result-breakdown {
   @apply flex items-center gap-1 flex-wrap;

@@ -12,11 +12,7 @@ CREATE TABLE public.library_backgrounds (
     tool_proficiencies text[] DEFAULT '{}'::text[] NOT NULL,
     languages text[] DEFAULT '{}'::text[] NOT NULL,
     equipment text,
-    feature_name text,
-    feature_description text,
     suggested_characteristics text,
-    feat_grant_name text,
-    feat_grant_description text,
     asi_ability_trio text[],
     origin_feat jsonb,
     tags text[] DEFAULT '{}'::text[] NOT NULL,
@@ -35,7 +31,12 @@ CREATE TABLE public.library_backgrounds (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     focal_point_checked_at timestamp with time zone,
+    features jsonb DEFAULT '{}'::jsonb NOT NULL,
+    origin_feat_unresolved text,
     CONSTRAINT library_backgrounds_asi_ability_trio_check CHECK (((asi_ability_trio IS NULL) OR ((array_length(asi_ability_trio, 1) = 3) AND (asi_ability_trio <@ ARRAY['strength'::text, 'dexterity'::text, 'constitution'::text, 'intelligence'::text, 'wisdom'::text, 'charisma'::text])))),
+    CONSTRAINT library_backgrounds_features_object CHECK ((jsonb_typeof(features) = 'object'::text)),
+    CONSTRAINT library_backgrounds_origin_feat_by_id CHECK (((origin_feat IS NULL) OR ((jsonb_typeof(origin_feat) = 'object'::text) AND (origin_feat ? 'feature_id'::text) AND (NOT (origin_feat ? 'name'::text))))),
+    CONSTRAINT library_backgrounds_origin_feat_notice CHECK (((origin_feat IS NULL) OR (origin_feat_unresolved IS NULL))),
     CONSTRAINT library_backgrounds_ruleset_check CHECK ((ruleset = ANY (ARRAY['2014'::text, '2024'::text])))
 );
 
@@ -89,6 +90,16 @@ CREATE POLICY library_backgrounds_select ON public.library_backgrounds FOR SELEC
 -- Name: library_backgrounds library_backgrounds_update; Type: POLICY; Schema: public; Owner: -
 --
 CREATE POLICY library_backgrounds_update ON public.library_backgrounds FOR UPDATE USING (private.is_app_admin());
+
+--
+-- Name: COLUMN library_backgrounds.features; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.library_backgrounds.features IS 'Character level -> ids of the class_features rows (kind background_feature) the background grants, the shape system_classes.features has.';
+
+--
+-- Name: COLUMN library_backgrounds.origin_feat_unresolved; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.library_backgrounds.origin_feat_unresolved IS 'The origin feat this background granted before #911 wave 3b, when it named a feat no readable row matched: origin_feat was cleared and the name is kept here until a feat is picked.';
 
 --
 -- Name: TABLE library_backgrounds; Type: ACL; Schema: public; Owner: -

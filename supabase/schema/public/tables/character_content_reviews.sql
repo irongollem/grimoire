@@ -20,7 +20,7 @@ CREATE TABLE public.character_content_reviews (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT character_content_reviews_kind_check CHECK ((kind = ANY (ARRAY['species'::text, 'background'::text, 'class'::text, 'subclass'::text, 'spell'::text, 'feat'::text]))),
-    CONSTRAINT character_content_reviews_reason_check CHECK ((reason = ANY (ARRAY['source'::text, 'blocked'::text, 'homebrew'::text, 'foreign'::text, 'missing'::text]))),
+    CONSTRAINT character_content_reviews_reason_check CHECK ((reason = ANY (ARRAY['source'::text, 'blocked'::text, 'homebrew'::text, 'foreign'::text, 'missing'::text, 'granted'::text]))),
     CONSTRAINT character_content_reviews_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text])))
 );
 

@@ -1,3 +1,5 @@
+import { BARBARIAN_UNARMORED_DEFENSE_EFFECT, JACK_OF_ALL_TRADES_EFFECT } from "../../../src/rules/features/catalogue/passives.ts";
+import type { GrantedFeature } from "../../../src/rules/features/characterFeatures.ts";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createSupabaseFake, type SupabaseFake } from "@/test/supabaseFake";
@@ -5,7 +7,8 @@ import type { Item } from "@/types/item.types";
 import type { Monster } from "@/types/monster.types";
 import type { NpcListRow } from "@/types/npc.types";
 import type { PartyMember } from "@/types/party.types";
-import type { WildshapeState } from "@/types/encounter.types";
+import type { RunCombatant, WildshapeState } from "@/types/encounter.types";
+import { attackedArmorClass } from "@/rules/fight/targeting";
 import { emptyDefenses } from "@/types/statBlock.types";
 import { assembleRoster, loadRoster, type RosterEncounter, type RosterRows } from "./fightRoster";
 
@@ -13,7 +16,7 @@ const member = (id: string, over: Partial<PartyMember> = {}): PartyMember =>
   ({
     id, campaign_id: "c1", name: id, ruleset: "2014", current_hp: 10, max_hp: 10, temp_hp: 0, conditions: [], curses: [],
     death_save_successes: 0, death_save_failures: 0, str: 10, dex: 14, con: 12, int: 10, wis: 10, cha: 10, portrait_url: null, portrait_focal_point: null,
-    wildshape_state: null, species_id: null, subrace: null, initiative_bonus: 0, proficiency_bonus: 2, ac_formula: null, class_choices: null, sort_order: 0,
+    wildshape_state: null, species_id: null, subrace: null, initiative_bonus: 0, proficiency_bonus: 2, level: 5, unspent_levels: 0, class_choices: {}, level_choices: {}, sort_order: 0,
     ai_speaks: false, ...over,
   }) as unknown as PartyMember;
 
@@ -44,7 +47,7 @@ const rows = (over: Partial<RosterRows> = {}): RosterRows => ({
   npcs: [],
   species: [],
   wornGear: {},
-  classRows: [],
+  granted: {},
   ...over,
 });
 
@@ -87,8 +90,8 @@ describe("assembleRoster: who is fielded", () => {
 });
 
 describe("assembleRoster: the numbers a combatant carries", () => {
-  const sheet: Item = { id: "mail", user_id: "u", name: "Chain Mail", item_type: "armor", armor_class: "16", conceptual_key: "chain_mail" } as unknown as Item;
-  const gear = { slot: "body" as const, attuned: false, item: sheet };
+  const sheet: Item = { id: "mail", user_id: "u", name: "Chain Mail", item_type: "armor", armor: { kind: "body", category: "heavy", base: 16, dex: "none" }, mechanics: {}, conceptual_key: "chain_mail" } as unknown as Item;
+  const gear = { slot: "body" as const, attuned: false, equipped: true, identified: true, item: sheet };
   const beast: WildshapeState = { monster_id: "bear", beast_name: "Bear", beast_image_url: null, beast_hp: 34, beast_max_hp: 34, beast_ac: "11", beast_dex: 10 };
 
   // Bug: playerArmorClass used in the roster: a Wild Shaped druid's combatant would start with the beast's AC in `ac`, and `wildshape`
@@ -108,27 +111,41 @@ describe("assembleRoster: the numbers a combatant carries", () => {
     expect(r.combatants.filter((c) => c.party_member_id).map((c) => c.ac)).toEqual(["16", "12"]);
   });
 
-  // Bug: Jack of All Trades not read from the class rows: initiative is an ability check, so a 2014 Bard at proficiency 4 adds half of it, 2.
-  // #1284: AC read the primary class only, so a Fighter 3 / Barbarian 2 lost Unarmored Defense (10 + Dex + Con).
-  it("gives a character the Unarmored Defense of a class that is not their primary", () => {
+  // #1284: AC read the primary class only, so a Fighter 3 / Barbarian 2 lost Unarmored Defense (10 + Dex + Con). The AC now reads the features
+  // the member holds, so what gives it is the feature and not the class's name; a member without it is the plain 10 + Dex.
+  it("gives a character the Unarmored Defense they hold, whichever class granted it", () => {
+    const ud = {
+      feature: { id: "ud", name: "Unarmored Defense" },
+      mechanics: { passive: [BARBARIAN_UNARMORED_DEFENSE_EFFECT] },
+      grant: { kind: "class", className: "Barbarian", subclassName: null, classLevel: 2, levelsGained: [1] },
+      scalingValue: null,
+    } as unknown as GrantedFeature;
     const r = assembleRoster(rows({
       party: [{ ...member("nessa"), dex: 14, con: 16 }, { ...member("tam"), dex: 14, con: 16 }],
-      classRows: [
-        { party_member_id: "nessa", class_name: "Fighter", subclass_name: null, capabilities: [], levels: 3 },
-        { party_member_id: "nessa", class_name: "Barbarian", subclass_name: null, capabilities: [], levels: 2 },
-        { party_member_id: "tam", class_name: "Fighter", subclass_name: null, capabilities: [], levels: 5 },
-      ],
+      granted: { nessa: [ud], tam: [] },
     }), null);
     expect(r.combatants.filter((c) => c.party_member_id).map((c) => c.ac)).toEqual(["15", "12"]);
   });
 
-  it("adds Jack of All Trades to a Bard's initiative, and only to the Bard", () => {
+  // Bug caught: the roster's AC worked out without the member's conditions, so a character who started the fight under Mage Armor was snapshotted at 10 + Dex.
+  it("counts a spell on the character: Mage Armor makes 13 + Dex", () => {
     const r = assembleRoster(rows({
+      encounter: encounter({ party_member_ids: ["nessa"] }),
+      party: [member("nessa", { conditions: [{ name: "Mage Armor" }] })],
+    }), null);
+    expect(r.combatants[0]).toMatchObject({ ac: "15" });
+  });
+
+  it("adds Jack of All Trades to a Bard's initiative, and only to the Bard", () => {
+    const joat = {
+      feature: { id: "joat", name: "Jack of All Trades" },
+      mechanics: { passive: [JACK_OF_ALL_TRADES_EFFECT] },
+      grant: { kind: "class", className: "Bard", subclassName: null, classLevel: 2, levelsGained: [2] },
+      scalingValue: null,
+    } as unknown as GrantedFeature;
+    const r = assembleRoster(rows({
+      granted: { nessa: [joat], tam: [] },
       party: [member("nessa", { proficiency_bonus: 4 }), member("tam", { proficiency_bonus: 4 })],
-      classRows: [
-        { party_member_id: "nessa", class_name: "Bard", subclass_name: null, capabilities: ["jack_of_all_trades"], levels: 2 },
-        { party_member_id: "tam", class_name: "Fighter", subclass_name: null, capabilities: [], levels: 5 },
-      ],
     }), null);
     expect(r.combatants.filter((c) => c.party_member_id).map((c) => c.initiative_extra)).toEqual([2, 0]);
   });
@@ -180,8 +197,14 @@ describe("loadRoster: every read stays in this campaign", () => {
     fake.seed("companions", []);
     fake.seed("party_inventory", []);
     fake.seed("character_classes", []);
+    fake.seed("system_classes", []);
+    fake.seed("custom_classes", []);
+    fake.seed("custom_subclasses", []);
+    fake.seed("class_features", []);
     fake.seed("species", []);
     fake.seed("library_species", []);
+    fake.seed("backgrounds", []);
+    fake.seed("library_backgrounds", []);
   });
 
   const goblinEncounter = (over: Partial<RosterEncounter> = {}) =>
@@ -206,6 +229,109 @@ describe("loadRoster: every read stays in this campaign", () => {
     expect(r.combatants.some((c) => c.party_member_id === "nessa")).toBe(false);
   });
 
+  // Bug: Jack of All Trades read from a flag on the class row, or from a feature row of another campaign's author.
+  describe("Jack of All Trades from the granted feature rows", () => {
+    const bardRow = (map: Record<string, string[]>) => ({ party_member_id: "tam", class_name: "Bard", subclass_name: null, levels: 2, class_feature_map: map, subclass_feature_map: null });
+    const joat = (id: string, owner: object) => ({ id, name: "Jack of All Trades", kind: "feature", conceptual_key: id, mechanics: { passive: [JACK_OF_ALL_TRADES_EFFECT] }, ...owner });
+    const initiativeExtra = async () => (await load(null, goblinEncounter({ party_member_ids: ["tam"] }))).combatants.find((c) => c.party_member_id === "tam")!.initiative_extra;
+
+    it("adds half the proficiency bonus when the Bard's class grants the effect", async () => {
+      fake.seed("character_classes", [bardRow({ "2": ["f-joat"] })]);
+      fake.seed("class_features", [joat("f-joat", { user_id: null, campaign_id: null })]);
+      expect(await initiativeExtra()).toBe(1);
+    });
+
+    it("ignores a feature row that belongs to another campaign's author", async () => {
+      fake.seed("character_classes", [bardRow({ "2": ["f-theirs"] })]);
+      fake.seed("class_features", [joat("f-theirs", { user_id: "stranger", campaign_id: "c2" })]);
+      expect(await initiativeExtra()).toBe(0);
+    });
+
+    // Bug: the loader read every class definition table again beside the rows that already carry the maps.
+    it("reads no class definition table: the class rows carry their feature maps", async () => {
+      fake.seed("character_classes", [bardRow({ "2": ["f-joat"] })]);
+      fake.seed("class_features", [joat("f-joat", { user_id: null, campaign_id: null })]);
+      await initiativeExtra();
+      const read = fake.calls.map((c) => c.target);
+      expect(read).toContain("character_classes");
+      // The fake returns whole rows whatever is asked, so the request itself is the property: both maps are named.
+      const columns = fake.calls.find((c) => c.target === "character_classes")?.columns;
+      const named = (columns ?? "").split(",").map((c) => c.trim());
+      expect(named).toContain("class_feature_map");
+      expect(named).toContain("subclass_feature_map");
+      expect(read.filter((t) => ["system_classes", "custom_classes", "custom_subclasses"].includes(t))).toEqual([]);
+    });
+  });
+
+  // Bug (#911 wave 3a): a species' trait rows read in the browser but never at the edge, so what a trait carries (here the
+  // same Jack of All Trades effect, which the roster turns into an initiative bonus) applied on the sheet and not in the fight.
+  describe("a species' trait rows reach the fight as a class's features do", () => {
+    const trait = (id: string, owner: Record<string, unknown>) => ({ id, name: "Hand of Many Trades", kind: "species_trait", conceptual_key: null, mechanics: { passive: [JACK_OF_ALL_TRADES_EFFECT] }, ...owner });
+    const withSpecies = (speciesRow: Record<string, unknown>) => {
+      fake.seed("party_members", [
+        { ...member("nessa"), campaign_id: "c1" },
+        { ...member("tam", { species_id: "srd_kin", subrace: "Deep" }), campaign_id: "c1" },
+      ]);
+      fake.seed("library_species", [speciesRow]);
+    };
+    const initiativeExtra = async () => (await load(null, goblinEncounter({ party_member_ids: ["tam"] }))).combatants.find((c) => c.party_member_id === "tam")!.initiative_extra;
+
+    it("adds the effect a species or chosen subrace trait carries", async () => {
+      withSpecies({ id: "srd_kin", size: "medium", features: {}, subraces: [{ name: "Deep", features: { "1": ["t-deep"] } }] });
+      fake.seed("class_features", [trait("t-deep", { user_id: null, campaign_id: null })]);
+      expect(await initiativeExtra()).toBe(1);
+    });
+
+    it("grants nothing from a subrace the character did not choose", async () => {
+      withSpecies({ id: "srd_kin", size: "medium", features: {}, subraces: [{ name: "Shallow", features: { "1": ["t-deep"] } }] });
+      fake.seed("class_features", [trait("t-deep", { user_id: null, campaign_id: null })]);
+      expect(await initiativeExtra()).toBe(0);
+    });
+
+    it("ignores a trait row that belongs to another campaign's author", async () => {
+      withSpecies({ id: "srd_kin", size: "medium", features: { "1": ["t-theirs"] }, subraces: null });
+      fake.seed("class_features", [trait("t-theirs", { user_id: "stranger", campaign_id: "c2" })]);
+      expect(await initiativeExtra()).toBe(0);
+    });
+  });
+
+  // Bug (#911 wave 3b): a background's feature row read in the browser but never at the edge, so what it carries (here the
+  // same Jack of All Trades effect, an initiative bonus) applied on the sheet and not in the fight.
+  describe("a background's feature row reaches the fight as a class's features do", () => {
+    const feature = (id: string, owner: Record<string, unknown>) => ({ id, name: "Hand of Many Trades", kind: "background_feature", conceptual_key: null, mechanics: { passive: [JACK_OF_ALL_TRADES_EFFECT] }, ...owner });
+    const BG_ID = "33333333-3333-4333-8333-333333333333";
+    const withBackground = (backgroundId: string) =>
+      fake.seed("party_members", [
+        { ...member("nessa"), campaign_id: "c1" },
+        { ...member("tam", { background_id: backgroundId } as Partial<PartyMember>), campaign_id: "c1" },
+      ]);
+    const initiativeExtra = async () => (await load(null, goblinEncounter({ party_member_ids: ["tam"] }))).combatants.find((c) => c.party_member_id === "tam")!.initiative_extra;
+
+    it("adds the effect a library background's feature carries", async () => {
+      withBackground("srd_hermit");
+      fake.seed("library_backgrounds", [{ id: "srd_hermit", name: "Hermit", features: { "1": ["bf"] } }]);
+      fake.seed("class_features", [feature("bf", { user_id: null, campaign_id: null })]);
+      expect(await initiativeExtra()).toBe(1);
+    });
+
+    it("adds the effect of a background a DM of this campaign owns", async () => {
+      withBackground(BG_ID);
+      fake.seed("backgrounds", [{ id: BG_ID, user_id: "dm1", name: "Hermit", features: { "1": ["bf"] } }]);
+      fake.seed("class_features", [feature("bf", { user_id: "dm1", campaign_id: null })]);
+      expect(await initiativeExtra()).toBe(1);
+    });
+
+    it("ignores a background that belongs to another account, and a feature row of another campaign's author", async () => {
+      withBackground(BG_ID);
+      fake.seed("backgrounds", [{ id: BG_ID, user_id: "stranger", name: "Theirs", features: { "1": ["bf"] } }]);
+      fake.seed("class_features", [feature("bf", { user_id: "dm1", campaign_id: null })]);
+      expect(await initiativeExtra()).toBe(0);
+      fake.seed("backgrounds", [{ id: BG_ID, user_id: "dm1", name: "Mine", features: { "1": ["bf2"] } }]);
+      fake.seed("class_features", [feature("bf2", { user_id: "stranger", campaign_id: "c2" })]);
+      expect(await initiativeExtra()).toBe(0);
+    });
+  });
+
   // Bug: the room's NPCs read without the campaign: another campaign's character in the same-named room joins the party's side.
   it("seats the room's characters of this campaign only", async () => {
     const r = await load("tam", goblinEncounter({ party_member_ids: ["tam"] }));
@@ -222,5 +348,18 @@ describe("loadRoster: every read stays in this campaign", () => {
   it("throws a failed read", async () => {
     fake.failNext("party_members", { message: "down" });
     await expect(load(null, goblinEncounter())).rejects.toThrow(/party_members/);
+  });
+});
+
+describe("assembleRoster: boons are not baked into the armour class", () => {
+  const boon = { name: "Shield of Faith", grants: { ac: 2 } };
+  // Bug caught: the roster baked Shield of Faith's +2 into `ac` and `attackedArmorClass` added the boon again from the live conditions,
+  // so the shielded hero was attacked at +4, and kept +2 after the spell ended.
+  it("leaves a Shield of Faith out of the baked armour class, which an attack adds once from the live conditions", () => {
+    const r = assembleRoster(rows({ encounter: encounter({ party_member_ids: ["nessa"] }), party: [member("nessa", { conditions: [boon] as PartyMember["conditions"] })] }), null);
+    const c = r.combatants[0]!;
+    expect(c.ac).toBe("12");
+    expect(attackedArmorClass({ ...c, conditions: [boon] as RunCombatant["conditions"] })).toBe(14);
+    expect(attackedArmorClass({ ...c, conditions: [] })).toBe(12);
   });
 });

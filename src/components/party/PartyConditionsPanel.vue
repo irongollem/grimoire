@@ -86,6 +86,19 @@
           :label="cond"
           @click="addCondition(cond)"
         />
+        <template v-if="availableSpellEffects.length > 0">
+          <p class="px-2 pt-2 pb-1 text-eyebrow text-muted-foreground">Spell effects</p>
+          <AppButton
+            v-for="cond in availableSpellEffects"
+            :key="cond"
+            variant="menu"
+            size="xs"
+            block
+            :tooltip="getConditionDescription(cond, ruleset)"
+            :label="cond"
+            @click="addCondition(cond)"
+          />
+        </template>
         <div class="border-t border-border mt-1 pt-1">
           <AppButton variant="menu" tone="arcane" size="xs" block label="Cursed…" @click="openCurseInput" />
         </div>
@@ -105,6 +118,7 @@ import { useAnchoredPopover } from "@/composables/useAnchoredPopover";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
 import {
   CONDITIONS,
+  SPELL_EFFECT_CONDITIONS,
   getConditionDescription,
   getExhaustionLevel,
   setExhaustionLevel,
@@ -142,6 +156,9 @@ const availableConditions = computed(() => {
     return !hasCondition(member.conditions, c);
   });
 });
+
+/** The spell effects the table works out (Mage Armor), offered under their own heading while the character does not have them. */
+const availableSpellEffects = computed(() => SPELL_EFFECT_CONDITIONS.filter((c) => !hasCondition(member.conditions, c)));
 
 async function addCondition(condition: string) {
   conditionOpen.value = false;

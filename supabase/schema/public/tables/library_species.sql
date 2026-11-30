@@ -11,7 +11,6 @@ CREATE TABLE public.library_species (
     size text,
     speed jsonb,
     ability_score_increases jsonb,
-    traits jsonb,
     languages text[],
     tags text[],
     source text,
@@ -21,7 +20,6 @@ CREATE TABLE public.library_species (
     focal_point jsonb,
     is_shapeshifter boolean DEFAULT false NOT NULL,
     granted_spells jsonb DEFAULT '[]'::jsonb NOT NULL,
-    natural_armor_ac integer,
     avg_height text,
     avg_weight text,
     ruleset text NOT NULL,
@@ -35,7 +33,9 @@ CREATE TABLE public.library_species (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     doll jsonb,
     focal_point_checked_at timestamp with time zone,
+    features jsonb DEFAULT '{}'::jsonb NOT NULL,
     CONSTRAINT library_species_doll_is_object CHECK (((doll IS NULL) OR (jsonb_typeof(doll) = 'object'::text))),
+    CONSTRAINT library_species_features_object CHECK ((jsonb_typeof(features) = 'object'::text)),
     CONSTRAINT library_species_ruleset_check CHECK ((ruleset = ANY (ARRAY['2014'::text, '2024'::text]))),
     CONSTRAINT library_species_walk_speed_present CHECK (COALESCE(((jsonb_typeof((speed -> 'walk'::text)) = 'number'::text) OR ((jsonb_typeof(subraces) = 'array'::text) AND jsonb_path_exists(subraces, '$[0]'::jsonpath) AND (NOT jsonb_path_exists(subraces, '$[*]?(!(exists (@."speed"."walk"?(@.type() == "number"))))'::jsonpath)))), false))
 );
@@ -90,6 +90,11 @@ CREATE POLICY library_species_update ON public.library_species FOR UPDATE USING 
 -- Name: COLUMN library_species.doll; Type: COMMENT; Schema: public; Owner: -
 --
 COMMENT ON COLUMN public.library_species.doll IS 'Canonical paper doll for this species (#975), DollSheets in _shared/paperDoll/types.ts.';
+
+--
+-- Name: COLUMN library_species.features; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.library_species.features IS 'Character level -> ids of the class_features rows (kind species_trait) the species grants, the shape system_classes.features has. A subrace holds its own `features` the same way.';
 
 --
 -- Name: TABLE library_species; Type: ACL; Schema: public; Owner: -

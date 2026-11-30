@@ -418,7 +418,8 @@ describe("item entries in a book (#917)", () => {
     cost: null,
     weight: 2,
     damage_rolls: [],
-    armor_class: null,
+    armor: null,
+    mechanics: {},
     properties: [],
     requires_attunement: false,
     attunement_requirements: null,
@@ -439,6 +440,13 @@ describe("item entries in a book (#917)", () => {
     expect(entry?.querySelector(".sc-item-entry-type")?.textContent).toContain("Uncommon");
     expect(entry?.querySelector('img[data-art-kind="picture"]')?.getAttribute("alt")).toBe('The "Master\'s" Recipe Book');
     expect([...(entry?.querySelectorAll("p") ?? [])].map((p) => p.textContent)).toContain("One recipe works as a keepsake.");
+  });
+
+  it("prints an armour's armor class from its structured armor, and a plain item gets no Armor Class row", () => {
+    // Bug caught: the printed row still reading the dropped `armor_class` text, so every armour printed without its AC.
+    const chain = { ...item, item_type: "armor", armor: { kind: "body", category: "medium", base: 14, dex: 2 } } as unknown as Item;
+    expect(formatEntityEmbedBodyHtml({ type: "item", item: chain, spells: [] })).toContain("<strong>Armor Class</strong> 14 + Dex (max 2)");
+    expect(formatEntityEmbedBodyHtml({ type: "item", item, spells: [] })).not.toContain("Armor Class");
   });
 
   it("leaves the art out when the item has none", () => {
@@ -692,7 +700,8 @@ describe("formatItemForScriptorium — rows", () => {
       cost: null,
       weight: null,
       damage_rolls: [],
-      armor_class: null,
+      armor: null,
+    mechanics: {},
       properties: [],
       requires_attunement: false,
       attunement_requirements: null,
@@ -892,9 +901,9 @@ describe("codex entry embeds (#1115)", () => {
   it("a species with no traits prints no Traits heading; with traits and a subrace it prints both", () => {
     const base = {
       name: "Emberkin", description: null, size: "medium", avg_height: "6 ft", speed: { walk: 30, fly: 20 },
-      ability_score_increases: null, traits: [], languages: ["Common"], subraces: null, image_url: null,
+      ability_score_increases: null, features: {}, languages: ["Common"], subraces: null, image_url: null,
     };
-    const plain = formatEntityEmbedBodyHtml({ type: "species", species: base as never });
+    const plain = formatEntityEmbedBodyHtml({ type: "species", species: base as never, traits: new Map() });
     expect(plain).not.toContain("Traits");
     expect(plain).not.toContain("Ability Score Increases");
     expect(plain).toContain("<strong>Size</strong> Medium (6 ft)");
@@ -905,9 +914,14 @@ describe("codex entry embeds (#1115)", () => {
       species: {
         ...base,
         ability_score_increases: { str: 2, dex: "1" },
-        traits: [{ name: "Fire Sight", description: "See <warm> things." }],
-        subraces: [{ name: "Ashen", description: "Grey.", traits: [{ name: "Cinder", description: "Burn." }] }],
+        features: { "1": ["t-fire"] },
+        subraces: [{ name: "Ashen", description: "Grey.", features: { "1": ["t-cinder"] } }],
       } as never,
+      // The species lists its traits by id; the rows are read apart and handed in by id.
+      traits: new Map([
+        ["t-fire", { id: "t-fire", name: "Fire Sight", description: "See <warm> things." }],
+        ["t-cinder", { id: "t-cinder", name: "Cinder", description: "Burn." }],
+      ]) as never,
     });
     const root = render(full);
     expect(full).toContain("<strong>Ability Score Increases</strong> Str +2, Dex 1");

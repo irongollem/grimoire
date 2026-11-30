@@ -33,7 +33,7 @@
           <div class="min-w-0">
             <p class="text-body text-foreground">
               <span class="text-caption text-muted-foreground uppercase tracking-wide mr-1.5">{{
-                contentKindLabel(review.kind)
+                reviewKindLabel(review)
               }}</span>
               <span class="font-semibold">{{ review.label }}</span>
             </p>
@@ -43,12 +43,12 @@
           <div class="flex flex-wrap items-start gap-x-4 gap-y-2">
             <!--
               View only where there is something to read: another table's content
-              is never shown, and a missing choice has none. First in the row, so
+              is never shown, and a missing choice has none. A given feature is official, so the DM can read it. First in the row, so
               looking comes before approving: an approval made from the dialog
               is the one that is refused if the player edits the row meanwhile.
             -->
             <AppButton
-              v-if="review.reason === 'homebrew'"
+              v-if="review.reason === 'homebrew' || review.reason === 'granted'"
               variant="subtle"
               size="sm"
               label="View"
@@ -105,7 +105,7 @@ import CharacterContentItemDialog from "@/components/campaign/CharacterContentIt
 import {
   CONTENT_REVIEWS_KEY,
   approvalOptions,
-  contentKindLabel,
+  reviewKindLabel,
   isChangedSinceSeen,
   isRemovalOnly,
   reviewReasonText,

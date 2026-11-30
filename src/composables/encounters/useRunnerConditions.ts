@@ -71,7 +71,7 @@ export function useRunnerConditions(getCombatant: MaybeRefOrGetter<RunCombatant>
     store.removeCondition(combatant.value.instance_id, name);
   }
 
-  async function onConditionPickerPick(name: ConditionName) {
+  async function onConditionPickerPick(name: string) {
     if (name === "Exhaustion") {
       onExhaustionChange(getExhaustionLevel(displayConditions.value) > 0 ? 0 : 1);
     } else if (hasCondition(displayConditions.value, name)) {

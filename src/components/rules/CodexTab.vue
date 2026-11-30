@@ -68,10 +68,10 @@
                         <span v-for="(val, key) in selectedSpecies.ability_score_increases" :key="key" class="px-2 py-0.5 rounded bg-primary/10 border border-primary/20 text-label-lg text-primary uppercase">{{ typeof val === "number" ? `${key} +${val}` : val }}</span>
                       </div>
                     </div>
-                    <div v-if="selectedSpecies.traits?.length">
+                    <div v-if="selectedTraits.length">
                       <p class="text-eyebrow font-semibold text-muted-foreground mb-1.5">TRAITS</p>
                       <div class="flex flex-col gap-1">
-                        <div v-for="trait in selectedSpecies.traits" :key="trait.name" class="rounded-md border border-border overflow-hidden">
+                        <div v-for="trait in selectedTraits" :key="trait.id" class="rounded-md border border-border overflow-hidden">
                           <AppButton
                             variant="menu"
                             size="md"
@@ -111,8 +111,8 @@
                               <RichTextViewer v-if="isRichText(sub.description)" :content="sub.description" />
                               <p v-else class="italic">{{ sub.description }}</p>
                             </div>
-                            <div v-if="sub.traits?.length" class="flex flex-col gap-1">
-                              <div v-for="trait in sub.traits" :key="trait.name" class="rounded border border-border/60 overflow-hidden">
+                            <div v-if="speciesTraitRows.rowsOf(sub.features).length" class="flex flex-col gap-1">
+                              <div v-for="trait in speciesTraitRows.rowsOf(sub.features)" :key="trait.id" class="rounded border border-border/60 overflow-hidden">
                                 <AppButton
                                   variant="menu"
                                   size="sm"
@@ -194,19 +194,8 @@
                       </div>
                     </div>
 
-                    <!-- Feat grant (2024 PHB) -->
-                    <BackgroundOriginFeatBadge v-if="selectedBackground.origin_feat" :origin-feat="selectedBackground.origin_feat">
-                      <RichTextViewer v-if="selectedBackground.feat_grant_description" :content="selectedBackground.feat_grant_description" />
-                    </BackgroundOriginFeatBadge>
-                    <div v-else-if="selectedBackground.feat_grant_name"
-                      class="rounded-lg border border-tone-caution/30 bg-tone-caution/5 p-3 space-y-1">
-                      <div class="flex items-center gap-2">
-                        <p class="text-eyebrow font-semibold text-ink-caution ">FEAT GRANT</p>
-                        <span class="text-label text-ink-caution/60 ">2024 PHB</span>
-                      </div>
-                      <p class="text-heading-sm font-bold text-foreground">{{ selectedBackground.feat_grant_name }}</p>
-                      <RichTextViewer v-if="selectedBackground.feat_grant_description" :content="selectedBackground.feat_grant_description" />
-                    </div>
+                    <!-- Origin feat (2024 PHB) -->
+                    <BackgroundOriginFeatBadge v-if="selectedBackground.origin_feat || selectedBackground.origin_feat_unresolved" :origin-feat="selectedBackground.origin_feat" :unresolved="selectedBackground.origin_feat_unresolved" />
                     <div v-if="selectedBackground.skill_proficiencies?.length">
                       <p class="text-eyebrow font-semibold text-muted-foreground mb-1.5">SKILL PROFICIENCIES</p>
                       <div class="flex flex-wrap gap-1.5">
@@ -229,10 +218,10 @@
                       <p class="text-eyebrow font-semibold text-muted-foreground mb-1.5">EQUIPMENT</p>
                       <p class="text-body text-muted-foreground">{{ selectedBackground.equipment }}</p>
                     </div>
-                    <div v-if="selectedBackground.feature_name">
+                    <div v-if="selectedBackgroundFeature">
                       <p class="text-eyebrow font-semibold text-muted-foreground mb-1.5">FEATURE</p>
-                      <p class="text-caption font-semibold text-foreground mb-1">{{ selectedBackground.feature_name }}</p>
-                      <p v-if="selectedBackground.feature_description" class="text-body text-muted-foreground">{{ selectedBackground.feature_description }}</p>
+                      <p class="text-caption font-semibold text-foreground mb-1">{{ selectedBackgroundFeature.name }}</p>
+                      <RichTextViewer v-if="selectedBackgroundFeature.description" :content="selectedBackgroundFeature.description" />
                     </div>
                   </div>
                 </div>
@@ -457,10 +446,11 @@ import SegmentedControl, { type SegmentedOption } from "@/components/common/cont
 import CodexCard from "./CodexCard.vue";
 import BackgroundOriginFeatBadge from "@/components/backgrounds/BackgroundOriginFeatBadge.vue";
 import { useAllSpecies } from "@/composables/rules/useSpecies";
-import { backgroundSourceKey, useBackgrounds } from "@/composables/rules/useBackgrounds";
+import { backgroundSourceKey, useBackgroundFeatures, useBackgrounds } from "@/composables/rules/useBackgrounds";
 import { useAllSystemClasses, useAllCustomClasses } from "@/composables/rules/useCustomClasses";
 import { useAllCustomSubclasses } from "@/composables/rules/useCustomSubclasses";
 import { useAllFeatures } from "@/composables/rules/useFeatures";
+import { useSpeciesTraits } from "@/composables/features/useSpeciesGrants";
 import type { CustomFeatures } from "@/levelup/customTypes";
 import { usePlayerDeities } from "@/composables/deities/useDeities";
 import type { Deity, Pantheon } from "@/types/deity.types";
@@ -482,12 +472,16 @@ function bgSourceLabel(bg: Background): string | null {
 }
 const { data: allSpecies } = useAllSpecies();
 const selectedSpecies = ref<Species | null>(null);
+const speciesTraitRows = useSpeciesTraits(() => (selectedSpecies.value ? [selectedSpecies.value] : []));
+const selectedTraits = computed(() => speciesTraitRows.rowsOf(selectedSpecies.value?.features));
 const speciesHeadingId = useId();
 
 // ── Backgrounds ──
 const { data: allBackgrounds } = useBackgrounds();
 type BackgroundItem = NonNullable<typeof allBackgrounds.value>[number];
 const selectedBackground = ref<BackgroundItem | null>(null);
+const backgroundRows = useBackgroundFeatures(() => (selectedBackground.value ? [selectedBackground.value] : []));
+const selectedBackgroundFeature = computed(() => backgroundRows.featureOf(selectedBackground.value));
 const backgroundHeadingId = useId();
 
 // ── Classes ──

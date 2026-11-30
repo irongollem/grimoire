@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FeatureMechanics } from "@/rules/features/mechanics.types";
-import { grantsPick, pickIdsOf, picksFor, spellPickIdsOf } from "./featurePicks";
+import { fightingStyleName, grantsPick, pickIdsOf, picksFor, spellPickIdsOf } from "./featurePicks";
 
 const UUID = "11111111-2222-3333-4444-555555555555";
 const spellChoice = { key: "mi_spell", label: "Spell", pick: { kind: "spell" as const, lists: ["Wizard"], level: 1, free_cast: true }, count: { kind: "per_grant" as const, amount: 1 }, replace_on_level_up: false };
@@ -26,6 +26,21 @@ describe("picksFor", () => {
 
   it("leaves out a value that has not resolved", () => {
     expect(picksFor(mechanics, { mi_spell: ["unknown_spell"] }, names)).toEqual([]);
+  });
+});
+
+describe("fighting styles", () => {
+  const styleChoice = { key: "fighting_style", label: "Fighting Style", pick: { kind: "option" as const, set: "fighting_style" as const }, count: { kind: "per_grant" as const, amount: 1 }, replace_on_level_up: false };
+  const styleMechanics = { choices: [styleChoice] } as unknown as FeatureMechanics;
+
+  // Bug caught: a picked style listed on the Fighting Style card and again as the feature it grants, or shown as its stored key.
+  it("leaves the stored style out of the picks, because the style is a feature of its own", () => {
+    expect(picksFor(styleMechanics, { fighting_style: ["archery"] }, names)).toEqual([]);
+  });
+
+  it("names a stored key by the option a class offers, and shows an unknown one as stored", () => {
+    expect(fightingStyleName("great-weapon-fighting")).toBe("Great Weapon Fighting");
+    expect(fightingStyleName("homebrew-style")).toBe("homebrew-style");
   });
 });
 

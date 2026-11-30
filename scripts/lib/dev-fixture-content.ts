@@ -282,12 +282,12 @@ export function ensureFixtureContent(dbUrl: string, ownerId: string): FixtureCon
     items: seed(
       "items",
       `insert into public.items
-         (user_id, campaign_id, name, item_type, rarity, tags, damage_rolls, armor_class, charges)
+         (user_id, campaign_id, name, item_type, rarity, tags, damage_rolls, armor, charges)
        values
          (${owner}, ${campaign}, 'Peppermint Scimitar', 'weapon', 'legendary', '{scimitar,mint}',
           '[{"dice":"1d6","type":"slashing"}]'::jsonb, null, null),
          (${owner}, ${campaign}, 'Gingerbread Plate', 'armor', 'very_rare', '{heavy,spiced}',
-          null, 18, null),
+          null, '{"kind":"body","category":"heavy","base":18,"dex":"none","strength":15,"stealth_disadvantage":true}'::jsonb, null),
          (${owner}, ${campaign}, 'Wand of Spun Sugar', 'wand', 'very_rare', '{arcane,sticky}',
           null, null, 7),
          (${owner}, ${campaign}, 'Burnt-Sugar Shard', 'crafting_material', 'rare', '{glaze,cursed}',

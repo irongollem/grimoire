@@ -23,12 +23,11 @@ Click **New Species**. A new species opens as a form with **Create** at the top;
 - **Size**: Tiny, Small, Medium or Large, or None.
 - **Source**: attribution (e.g. "PHB 2024", "Homebrew").
 - **Avg. Height** / **Avg. Weight**: free text (e.g. "5 ft 9 in (175 cm)").
-- **Natural Armor AC**: a fixed AC for species with an innate armor trait (Tortle, Lizardfolk); leave blank otherwise.
 - **Speed**: walk / fly / swim / climb / burrow, each in feet.
 - **Ability Score Increases**: free text (e.g. "+2 STR, +1 to any ability score of your choice").
 - **Languages**: tag list.
 - **Description**: rich text.
-- **Traits**: a list of named racial traits, each with a rich-text description. These appear on the player's **Features** tab.
+- **Traits**: a list of named racial traits, each with a rich-text description. These appear on the player's **Features** tab. What a trait does is set on the trait itself, in its **Always in effect** section, the same fields a class feature has: counting as one size larger for carrying (Powerful Build), a darkvision range, a natural armor formula (Tortle, Lizardfolk), a resistance, and so on. A trait with nothing set there is words only. An import, and the AI generator, set a darkvision (or blindsight, tremorsense, truesight) range there themselves when the trait's text states one.
 - **Subraces / Lineages**: sub-options (e.g. High Elf, Wood Elf for "Elf"), each with its own name, ability bonus text, description, and traits.
 - **Spell Grants**: spells a character of this species knows automatically. Either pick a specific spell (optionally scoped to one subrace), or check **Player chooses spell** for a free pick (e.g. a High Elf's bonus cantrip). Each grant can be limited to a minimum character level and a uses-per-day allowance that resets on a short or long rest, leave uses per day blank for an at-will spell.
 - **DM notes**: not a field on this form. Your own species has a **DM notes** box on its page, private to you and saved as you type; see [DM Notes and the Scratchpad](#dm-notes-and-the-scratchpad).
@@ -66,8 +65,8 @@ Click **New Background**. Fields:
 - **Tags**: freeform.
 - **Description**: rich text, the narrative hook.
 - **Starting equipment**: rich text, items plus any starting coin.
-- **Background feature**: a name and a rich-text description of the signature feature (e.g. "Shelter of the Faithful").
-- **Feat grant** *(2024 PHB, optional)*: a feat name and a summary of what it grants. Grimoire tries to match the name against an official feat (see the [Feats Compendium](#feats-compendium)) so a character taking this background can resolve the full text automatically; an unresolved name still saves, it just won't link to a feature entry yet.
+- **Background feature**: a name and a rich-text description of the signature feature (e.g. "Shelter of the Faithful"), with the same effects editor a class feature has, so what the feature does at the table can be set on it.
+- **Origin feat** *(2024 PHB, optional)*: pick the feat from the origin feats of the background's edition (see the [Feats Compendium](#feats-compendium)), and a variant if the feat has one (a class for Magic Initiate). The feat's name and text are the feat's own. If an older background named a feat Grimoire could not find, the grant is empty and the editor says which feat it named: pick the feat again.
 - **Ability score trio** *(2024 PHB, optional)*: click exactly three of the six abilities. This is the set a 2024-ruleset character can spend their background ASI on; leave it empty for a background that grants no 2024 ASI. Picking one or two and leaving it there is an invalid half-state: pick a third or clear back to zero.
 - **Suggested characteristics**: rich text: personality traits, ideals, bonds, and flaws to inspire players.
 

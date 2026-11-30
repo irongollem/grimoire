@@ -68,7 +68,7 @@ describe("CharacterContentItemDialog", () => {
       description: "A small light.",
       size: "Small",
       speed: { walk: 30, fly: 20, swim: 0 },
-      traits: [{ name: "Glow", description: "Sheds light." }],
+      nested_features: [{ level: "1", name: "Glow", description: "Sheds light." }],
       languages: ["Common"],
       notes: "DM only",
       avg_height: "",
@@ -85,11 +85,11 @@ describe("CharacterContentItemDialog", () => {
     expect(wrapper.text()).toContain("A small light.");
   });
 
-  it("shows what a species changes on the sheet: bonuses, natural armor, innate spells and variants", () => {
+  it("shows what a species changes on the sheet: bonuses, its trait rows, innate spells and variants", () => {
     setQuery({
       name: "Mossling",
       ability_score_increases: { description: "+2 WIS, +1 CON" },
-      natural_armor_ac: 13,
+      nested_features: [{ level: "1", name: "Scaled Hide", description: "Your AC is 13 plus Dex." }],
       granted_spells: [
         { spell_id: "x", spell_name: "Druidcraft", uses_per_day: null, min_level: 1, subrace: null },
         { spell_id: "y", spell_name: "Entangle", uses_per_day: 1, min_level: 3, subrace: "Fenborn" },
@@ -100,19 +100,17 @@ describe("CharacterContentItemDialog", () => {
           name: "Fenborn",
           description: "Raised in standing water.",
           ability_score_increases: { str: 1, dex: 0 },
-          traits: [{ name: "Hold Breath", description: "Fifteen minutes." }],
         },
       ],
     });
     const text = mountDialog(review({ label: "Mossling" })).text();
     expect(text).toContain("+2 WIS, +1 CON");
-    expect(text).toContain("13");
+    expect(text).toContain("Level 1: Scaled Hide");
+    expect(text).toContain("Your AC is 13 plus Dex.");
     expect(text).toContain("Druidcraft (at will)");
     expect(text).toContain("Entangle (1/day, from level 3), Fenborn only");
     expect(text).toContain("Fenborn (STR +1)");
     expect(text).not.toContain("DEX");
-    expect(text).toContain("Fenborn: Hold Breath");
-    expect(text).toContain("Fifteen minutes.");
   });
 
   it("shows a class with the features an approval would copy, by level", () => {

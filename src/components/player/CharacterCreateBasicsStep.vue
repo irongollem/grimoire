@@ -43,8 +43,8 @@
           <div class="px-3 py-2 flex items-start gap-2">
             <div class="flex-1 min-w-0">
               <p class="text-heading-sm font-bold text-foreground">{{ sp.name }}</p>
-              <p v-if="sp.traits?.length" class="text-caption text-muted-foreground mt-0.5 line-clamp-1">
-                {{ sp.traits.slice(0, 3).map((t) => t.name).join(' · ') }}
+              <p v-if="traitPreview(sp)" class="text-caption text-muted-foreground mt-0.5 line-clamp-1">
+                {{ traitPreview(sp) }}
               </p>
             </div>
             <div class="flex flex-col items-end gap-1 shrink-0">
@@ -98,12 +98,23 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import type { Species } from "@/types/species.types";
 import { effectiveSize, effectiveSpeed, walkSpeedFromSubrace } from "@/rules/speciesStats";
+import { featureMapOf, traitIdsOf } from "@/rules/speciesTraits";
+import { useSpeciesTraits } from "@/composables/features/useSpeciesGrants";
 import type { CharacterCreationForm } from "@/composables/party/useCharacterCreationForm";
 
 const { form } = defineProps<{ form: CharacterCreationForm }>();
 const { lowArt } = useLowArt();
 
 const { f, auth, portraitUrl, focalPoint, speciesChoices, selectedSpecies, subraceOptions, onSpeciesSelect, onSubraceSelect } = form;
+
+// A card names the first three traits, so only those rows are read, not every trait of every species in the list.
+const PREVIEWED = 3;
+const previewed = useSpeciesTraits(() =>
+  (speciesChoices.value ?? []).map((sp) => ({ features: featureMapOf(traitIdsOf(sp.features).slice(0, PREVIEWED)), subraces: null })),
+);
+function traitPreview(sp: Species): string {
+  return previewed.rowsOf(featureMapOf(traitIdsOf(sp.features).slice(0, PREVIEWED))).map((t) => t.name).join(" · ");
+}
 
 // The chosen species' card shows the chosen variant's size and speed.
 function shownSize(sp: Species) {

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { disadvantageNote } from "@/rules/rollModeNotes";
+import type { PassiveEffect } from "@/systems/dnd5e/engine/effects.types";
+import type { EngineFeature } from "@/systems/dnd5e/engine/subject.types";
 
 const ATTACKS_AND_CHECKS = ["attack rolls", "ability checks"] as const;
 
@@ -46,5 +48,28 @@ describe("disadvantageNote", () => {
       "Exhaustion 3: disadvantage on attack rolls and ability checks.",
     );
     expect(disadvantageNote([{ name: "Exhaustion", level: 3 }], "2024", ATTACKS_AND_CHECKS)).toBe("");
+  });
+});
+
+describe("disadvantageNote from the engine's effects", () => {
+  const held = (id: string, name: string, effect: PassiveEffect): EngineFeature[] => [{ feature: { id, name }, mechanics: { passive: [effect] } }];
+  const sunlight = held("ss", "Sunlight Sensitivity", { kind: "d20_mode", test: { roll: "attack" }, mode: "disadvantage" });
+
+  // Bug: a feature that imposes disadvantage was invisible to the note, because only a hard-coded list of conditions was read.
+  it("names a feature that imposes disadvantage beside the conditions that do", () => {
+    expect(disadvantageNote({ conditions: [{ name: "Poisoned" }], features: sunlight }, "2024", ATTACKS_AND_CHECKS)).toBe(
+      "Sunlight Sensitivity: disadvantage on attack rolls. Poisoned: disadvantage on attack rolls and ability checks.",
+    );
+  });
+
+  // Bug: an effect narrower than a kind of roll (Perception checks only) was worded as all ability checks.
+  it("leaves out an effect narrower than a kind of roll, and one that points at attackers", () => {
+    const narrow = held("n", "Dim Eyes", { kind: "d20_mode", test: { roll: "check", skills: ["perception"] }, mode: "disadvantage" });
+    expect(disadvantageNote({ conditions: [], features: narrow }, "2024", ATTACKS_AND_CHECKS)).toBe("");
+    expect(disadvantageNote([{ name: "Stunned" }], "2024", ATTACKS_AND_CHECKS)).toBe("");
+  });
+
+  it("still takes a bare list of conditions", () => {
+    expect(disadvantageNote([{ name: "Frightened" }], "2014", ["ability checks"])).toBe("Frightened: disadvantage on ability checks.");
   });
 });

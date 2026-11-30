@@ -1,6 +1,12 @@
 import { abilityMod } from "./abilityScore.ts";
-import { jackOfAllTradesBonus, type JackOfAllTrades } from "./skillCheck.ts";
-import { getExhaustionD20Penalty, hasCheckDisadvantage } from "./conditions.ts";
+import type { JackOfAllTrades } from "./skillCheck.ts";
+import { d20Subject, type D20Creature } from "./d20.ts";
+import { activeToggles } from "./features/characterFeatures.ts";
+import type { RollMode } from "../systems/dnd5e/dice/rollMode.ts";
+import type { AbilityKey, Sourced } from "../systems/dnd5e/engine/effects.types.ts";
+import type { EngineFeature } from "../systems/dnd5e/engine/subject.types.ts";
+import { askD20, type D20Answer } from "../systems/dnd5e/engine/resolve.ts";
+import { pickedModes, situational } from "../systems/dnd5e/engine/situation.ts";
 import type { RulesetKey } from "../types/ruleset.types.ts";
 import type { AppliedCondition } from "../types/condition.types.ts";
 import type { WildshapeState } from "../types/encounter.types.ts";
@@ -44,24 +50,46 @@ export function initiativeModifier(c: InitiativeSource): number {
   return c.initiative_extra === undefined ? dexMod : dexMod + c.initiative_extra;
 }
 
+/** What an initiative roll knows of a creature beyond its source numbers: conditions, and where the caller has them, features. */
+export type InitiativeCreature = InitiativeSource & {
+  conditions: readonly AppliedCondition[];
+  surprised?: boolean;
+  /**
+   * The features the creature holds (`characterInitiativeSource` carries a character's). Their advantage, dice and floor reach the
+   * roll. A `RunCombatant` has none: a fight's initiative is judged by conditions only until the combatant carries them (#911 wave 8).
+   */
+  features?: readonly EngineFeature[];
+  proficiencyBonus?: number;
+  level?: number;
+  abilityScores?: Record<AbilityKey, number>;
+  /** The toggles switched on (`activeToggles`): a feature's initiative bonus or advantage that asks for one applies. */
+  toggles?: readonly string[];
+  /** What its worn gear does and what it wears (`d20GearOf`): read when the roll is made, never baked into `initiative_extra`. */
+  items?: D20Creature["items"];
+  wearing?: D20Creature["wearing"];
+};
+
 /**
- * An initiative roll: the modifier plus the 2024 Exhaustion penalty, and
- * disadvantage where a condition imposes it on ability checks (Poisoned,
- * Frightened, 2014 Exhaustion) or where a 2024 creature is surprised
- * (SRD 5.2 "Surprise": "Disadvantage on the Initiative roll"; the 2014 rules
- * cost a surprised creature its first turn instead, `losesFirstTurnToSurprise`).
- * `ruleset` is the edition whose rules apply (the table's). Initiative has no
- * advantage source in this app, so disadvantage here is a plain yes or no: two
- * sources of it are still one disadvantage, and nothing is left to cancel.
+ * An initiative roll, as the engine answers it for a Dexterity check without proficiency: the mode (disadvantage where a
+ * condition imposes it on ability checks: Poisoned, Frightened, 2014 Exhaustion; a feature's advantage, Feral Instinct; a 2024
+ * creature that is surprised, SRD 5.2 "Surprise": "Disadvantage on the Initiative roll", where the 2014 rules cost a surprised
+ * creature its first turn instead, `losesFirstTurnToSurprise`; the DM's mode; the player's pick), and the dice and the floor the
+ * features add. `ruleset` is the edition whose rules apply (the table's).
+ *
+ * `modifier` is the whole number added to the die: the source's modifier plus what the CONDITIONS (the 2024 Exhaustion penalty)
+ * and the worn GEAR add. What a feature adds as a flat bonus (Alert, Jack of All Trades) is already in `initiative_extra`, baked when the
+ * combatant joined (`characterInitiativeExtra`), so it is left out of `modifier` and nothing is added twice. `bonus`, `dice` and
+ * `floor` are the full answer's; `dice` and `floor` are for the caller to roll and apply (`rollInitiativeValue`).
  */
-export function initiativeRoll(
-  c: InitiativeSource & { conditions: readonly AppliedCondition[]; surprised?: boolean },
-  ruleset: RulesetKey,
-): { modifier: number; disadvantage: boolean } {
-  return {
-    modifier: initiativeModifier(c) + getExhaustionD20Penalty(c.conditions, ruleset),
-    disadvantage: hasCheckDisadvantage(c.conditions, ruleset) || (ruleset === "2024" && c.surprised === true),
-  };
+export function initiativeRoll(c: InitiativeCreature, ruleset: RulesetKey, picks: { dmMode?: RollMode; playerMode?: RollMode } = {}): D20Answer & { modifier: number } {
+  const situation: Sourced[] = [];
+  if (ruleset === "2024" && c.surprised === true) situation.push(situational("surprised", "Surprised", "disadvantage", { roll: "initiative" }));
+  situation.push(...pickedModes({ dm: picks.dmMode, player: picks.playerMode }));
+  const ctx = { ruleset, test: { roll: "initiative" }, situation } as const;
+  const withoutFeatures: D20Creature = { conditions: c.conditions, proficiencyBonus: c.proficiencyBonus, level: c.level, abilityScores: c.abilityScores, toggles: c.toggles, items: c.items, wearing: c.wearing };
+  const answer = askD20(d20Subject({ ...withoutFeatures, features: c.features }), ctx);
+  const unbaked = c.features === undefined || c.features.length === 0 ? answer.bonus : askD20(d20Subject(withoutFeatures), ctx).bonus;
+  return { ...answer, modifier: initiativeModifier(c) + unbaked };
 }
 
 /**
@@ -74,12 +102,32 @@ export function losesFirstTurnToSurprise(c: { surprised?: boolean }, ruleset: Ru
   return ruleset === "2014" && round === 1 && c.surprised === true;
 }
 
-/** What a character adds to DEX for initiative: `initiative_bonus` (Alert and similar) and Jack of All Trades. */
+/** The six ability scores a character has. */
+type CharacterScores = Pick<PartyMember, "str" | "dex" | "con" | "int" | "wis" | "cha">;
+
+/** The toggles a character has switched on; none for a source that holds no choices. */
+function togglesOf(member: Partial<Pick<PartyMember, "class_choices">>): string[] {
+  return member.class_choices === undefined ? [] : [...activeToggles(member.class_choices)];
+}
+
+/** The scores an effect's ability amount reads: the character's own, with a worn Wild Shape form's DEX in place of theirs (both editions). */
+function scoresWorn(member: CharacterScores, wildshape: Pick<WildshapeState, "beast_dex"> | null | undefined): CharacterScores {
+  return { str: member.str, dex: wildshape ? wildshape.beast_dex : member.dex, con: member.con, int: member.int, wis: member.wis, cha: member.cha };
+}
+
+/**
+ * What a character adds to DEX for initiative: `initiative_bonus` (Alert and similar) and every flat bonus a feature gives an
+ * initiative roll (Jack of All Trades 2014; SRD 5.2's covers a skill check only, so not this; a Gloom Stalker's Wisdom
+ * modifier), asked of the engine as an initiative roll with the character's real scores (a worn Wild Shape form's DEX in place of
+ * theirs). Baked into the combatant when it joins; `initiativeRoll` does not add it again.
+ */
 export function characterInitiativeExtra(
-  member: Pick<PartyMember, "initiative_bonus" | "proficiency_bonus">,
+  member: Pick<PartyMember, "initiative_bonus" | "proficiency_bonus"> & CharacterScores & Partial<Pick<PartyMember, "class_choices">>,
   jack: JackOfAllTrades,
+  wildshape?: Pick<WildshapeState, "beast_dex"> | null,
 ): number {
-  return member.initiative_bonus + jackOfAllTradesBonus(jack, member.proficiency_bonus, "ability");
+  const features = askD20(d20Subject({ conditions: [], features: jack.features, proficiencyBonus: member.proficiency_bonus, abilityScores: scoresWorn(member, wildshape), toggles: togglesOf(member) }), { ruleset: jack.ruleset, test: { roll: "initiative" } });
+  return member.initiative_bonus + features.bonus;
 }
 
 /**
@@ -87,7 +135,7 @@ export function characterInitiativeExtra(
  * what they add to it, with no Wild Shape form and no passing condition.
  */
 export function ownInitiativeModifier(
-  member: Pick<PartyMember, "dex" | "initiative_bonus" | "proficiency_bonus">,
+  member: Pick<PartyMember, "initiative_bonus" | "proficiency_bonus"> & CharacterScores & Partial<Pick<PartyMember, "class_choices">>,
   jack: JackOfAllTrades,
 ): number {
   return initiativeModifier({ dex_mod: abilityMod(member.dex), initiative_extra: characterInitiativeExtra(member, jack) });
@@ -99,14 +147,18 @@ export function ownInitiativeModifier(
  * builds for them carries the same fields (`buildRunCombatants`).
  */
 export function characterInitiativeSource(
-  member: Pick<PartyMember, "dex" | "initiative_bonus" | "proficiency_bonus" | "wildshape_state" | "conditions">,
+  member: Pick<PartyMember, "initiative_bonus" | "proficiency_bonus" | "wildshape_state" | "conditions"> & CharacterScores & Partial<Pick<PartyMember, "class_choices">>,
   jack: JackOfAllTrades,
-): InitiativeSource & { conditions: readonly AppliedCondition[] } {
+): InitiativeCreature & { conditions: readonly AppliedCondition[] } {
   return {
     dex_mod: abilityMod(member.dex),
-    initiative_extra: characterInitiativeExtra(member, jack),
+    initiative_extra: characterInitiativeExtra(member, jack, member.wildshape_state),
     wildshape: member.wildshape_state,
     conditions: member.conditions,
+    features: jack.features,
+    proficiencyBonus: member.proficiency_bonus,
+    abilityScores: scoresWorn(member, member.wildshape_state),
+    toggles: togglesOf(member),
   };
 }
 

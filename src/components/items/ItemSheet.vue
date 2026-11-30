@@ -156,7 +156,7 @@
 
         <!-- Armor -->
         <div
-          v-if="item.armor_class"
+          v-if="item.armor || armorNote"
           class="rounded-lg border border-border bg-card/50 p-3 flex flex-col gap-1"
         >
           <h3
@@ -164,7 +164,22 @@
           >
             Armor Class
           </h3>
-          <p class="font-stat text-base">{{ item.armor_class }}</p>
+          <p v-if="item.armor" class="font-stat text-base">{{ armorText(item.armor) }}</p>
+          <p v-else class="text-body text-muted-foreground italic">{{ armorNote }}</p>
+          <p v-for="line in armorDemands(item.armor)" :key="line" class="text-body text-foreground">{{ line }}</p>
+        </div>
+
+        <!-- What it does while held. A player is given these only for an item they have identified, so nothing here is withheld by this view. -->
+        <div
+          v-if="effectLines.length > 0"
+          class="rounded-lg border border-border bg-card/50 p-3 flex flex-col gap-1"
+        >
+          <h3 class="text-eyebrow font-bold text-muted-foreground">
+            Effects
+          </h3>
+          <ul class="flex flex-col gap-0.5 text-body text-foreground">
+            <li v-for="(line, i) in effectLines" :key="`${i}:${line}`">{{ line }}</li>
+          </ul>
         </div>
 
         <!-- Charges / Quantity -->
@@ -298,6 +313,8 @@ import {
   RARITY_TEXT,
 } from "@/types/item.types";
 import { useSourceTitles } from "@/composables/library/useSourceTitles";
+import { armorDemands, armorText } from "@/lib/items/armorText";
+import { itemEffectLines, missingArmorNote } from "@/components/items/itemRulesText";
 import { placeholderUrl } from "@/lib/placeholderFocalPoints";
 import type { Item } from "@/types/item.types";
 
@@ -312,6 +329,9 @@ const { labelFor } = useSourceTitles();
 const sourceLabel = computed(() =>
   labelFor(props.item.source_document_key ?? props.item.source, props.item.source_title),
 );
+
+const effectLines = computed(() => itemEffectLines(props.item));
+const armorNote = computed(() => missingArmorNote(props.item, !props.playerView));
 
 const containedIn = useLootTablesByItem(computed(() => props.item.id));
 const { data: allCampaigns } = useDmCampaigns();

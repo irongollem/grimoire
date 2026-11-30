@@ -8,7 +8,6 @@ import {
   createDestination,
   buildCharacterPayload,
   changedEditColumns,
-  formJackOfAllTrades,
   type CharacterEditDraft,
 } from "./useCharacterCreationForm";
 import { useAutosave, type UseAutosaveHandle } from "@/composables/useAutosave";
@@ -294,18 +293,5 @@ describe("languages the player removed by hand", () => {
   it("treats a species with null languages as granting none", () => {
     const bare = { size: null, speed: { walk: 30 }, languages: null, subraces: null } as unknown as typeof elf;
     expect(swapSpeciesLanguages(["Common"], { species: bare, subrace: "" }, bare)).toEqual(["Common"]);
-  });
-});
-
-describe("formJackOfAllTrades", () => {
-  const bard = (levels: number) => ({ capabilities: ["jack_of_all_trades"], levels });
-
-  it("gives a new character nothing: it has no class until the level-up wizard gives it one", () => {
-    expect(formJackOfAllTrades(null)).toBe("none");
-  });
-
-  it("reads a saved character's class rows, and gives nothing while they load", () => {
-    expect(formJackOfAllTrades({ ruleset: "2014", rows: [bard(3)] })).toBe("any_check");
-    expect(formJackOfAllTrades({ ruleset: "2014", rows: null })).toBe("none");
   });
 });

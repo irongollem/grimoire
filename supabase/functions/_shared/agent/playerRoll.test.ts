@@ -136,6 +136,47 @@ describe("parseRollAnswer", () => {
   });
 });
 
+describe("a floor on the die (Reliable Talent)", () => {
+  // Bug caught: a floor outside 1..20 (0, 21, a fraction, text) accepted, letting a tampered page set any die.
+  it.each([0, 21, 10.5, "10", null])("refuses the floor %s", (floor) => {
+    expect(parseRollAnswer({ ...answer(), floor })).toBeNull();
+  });
+
+  it("takes a floor and an answer without one", () => {
+    expect(parseRollAnswer(answer({ floor: 10 }))).toEqual(answer({ floor: 10 }));
+    expect(parseRollAnswer(answer())).not.toHaveProperty("floor");
+  });
+
+  // Bug caught: the floor ignored (3 + 4 = 7), or applied to the face kept instead of the total (a rolled 3 shown as 10).
+  it("raises the die in the total and leaves the face rolled as it was", () => {
+    const { rolled } = scoreRoll(pending({ dc: 14 }), answer({ faces: [3], floor: 10 }));
+    expect(rolled).toMatchObject({ kept: 3, faces: [3], total: 14, floor: 10 });
+  });
+
+  // Bug caught: a floor lowering a high roll, or advantage's two faces floored before the higher is kept.
+  it("never lowers a die above the floor, and floors the kept die of two", () => {
+    expect(scoreRoll(pending(), answer({ faces: [17], floor: 10 })).rolled.total).toBe(21);
+    expect(scoreRoll(pending(), answer({ mode: "disadvantage", faces: [2, 17], floor: 10 })).rolled).toMatchObject({ kept: 2, total: 14 });
+  });
+
+  // Bug caught: the natural 1 hidden because the floor lifted the number, so a fumble reads as an ordinary 10.
+  it("still tells the narrator the die showed a natural 1", () => {
+    const scored = scoreRoll(pending({ dc: 12 }), answer({ faces: [1], floor: 10 }));
+    expect(rollText(pending({ dc: 12 }), scored)).toContain("counted as 10");
+    expect(rollText(pending({ dc: 12 }), scored)).toContain("natural 1");
+  });
+
+  // Bug caught: a stored roll that kept its floor failing to read back (total is not kept + bonus), or a stored one
+  // whose total ignores the floor passing.
+  it("reads a stored floored roll back, and refuses one whose total ignores the floor", () => {
+    const stored = { label: "x", faces: [3], kept: 3, bonus: 4, total: 14, floor: 10, mode: "normal", atTable: false };
+    expect(parseRolled(stored)).toEqual(stored);
+    expect(parseRolled({ ...stored, total: 7 })).toBeNull();
+    // A tampered row whose total agrees with its out-of-range floor: only the range check refuses it.
+    expect(parseRolled({ ...stored, floor: 21, total: 25 })).toBeNull();
+  });
+});
+
 describe("scoreRoll", () => {
   it("succeeds when the total equals the DC and fails one under", () => {
     // SRD 5.1 "Ability Checks": "If the total equals or exceeds the DC, the ability check is a success."

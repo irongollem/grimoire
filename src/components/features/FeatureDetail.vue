@@ -69,7 +69,7 @@
           What the app does with it: the character sheet, rolls and level-up read these fields. The description stays the rules text.
         </p>
       </div>
-      <MechanicsEditor :mechanics="draft.mechanics" :ruleset="ruleset" :can-replace="!isFeat" :errors="check.mechanicsErrors" @update:mechanics="draft.mechanics = $event" />
+      <MechanicsEditor :mechanics="draft.mechanics" :ruleset="ruleset" :can-replace="!isFeat" :feat="isFeat" :errors="check.mechanicsErrors" @update:mechanics="draft.mechanics = $event" />
     </section>
   </div>
 </template>
@@ -95,6 +95,9 @@ import type { FeatureKind } from "@/rules/features/mechanics.types";
 import type { ClassFeature } from "@/types/feature.types";
 import { markEdited } from "@/ai/provenance";
 import { deepEqual } from "@/lib/utils";
+import { returnPathOf } from "./extraFeatures";
+import { abandonNewFeature, deliverNewFeature } from "./featureHandoff";
+import { RULESET_KEYS } from "@/types/ruleset.types";
 import { checkDraft, contentChanged, contentColumns, draftFromFeature, emptyDraft, type FeatureDraft } from "./featureDraft";
 
 /**
@@ -122,7 +125,11 @@ const { mutateAsync: del } = useDeleteFeature();
 const kind = computed<FeatureKind>(() => feature?.kind ?? newKind);
 const isFeat = computed(() => kind.value === "feat");
 const isOfficial = computed(() => !!feature && feature.user_id === null);
-const ruleset = computed(() => feature?.ruleset ?? activeRuleset.value);
+/** A new ability is made for the edition the page that sent here asked for (`?ruleset=`), else the table's. */
+const requestedRuleset = computed(() => RULESET_KEYS.find((k) => k === route.query.ruleset) ?? null);
+const ruleset = computed(() => feature?.ruleset ?? requestedRuleset.value ?? activeRuleset.value);
+/** Where a page that sent here wants to be brought back to (`?returnTo=`): a path of this app, never another address. */
+const returnTo = computed(() => returnPathOf(route.query.returnTo));
 const listPath = computed(() => (isFeat.value ? "/codex/feats" : "/codex/abilities"));
 
 // Same default flip as CustomClassEditorView (#596): a new one defaults to the
@@ -195,7 +202,7 @@ async function create() {
   saving.value = true;
   saveError.value = "";
   try {
-    await createFeature({
+    const made = await createFeature({
       ...contentColumns(draft, check.value, kind.value),
       tags: draft.tags,
       ruleset: ruleset.value,
@@ -203,7 +210,9 @@ async function create() {
       open5e_import: false,
       ai_provenance: null,
     });
-    void router.push(listPath.value);
+    // Back to the page that asked for it; a sheet that is waiting for this ability is handed it, in memory.
+    if (returnTo.value !== null) deliverNewFeature(returnTo.value, made.id);
+    void router.push(returnTo.value === null ? listPath.value : returnTo.value);
   } catch (e) {
     saveError.value = e instanceof Error ? e.message : "Failed to save.";
   } finally {
@@ -213,6 +222,12 @@ async function create() {
 
 /** Done: leave the editor for the read view once nothing is waiting to be written. */
 async function done() {
+  // A new ability that was never made: back to the page that asked for it.
+  if (!feature && returnTo.value !== null) {
+    abandonNewFeature();
+    void router.push(returnTo.value);
+    return;
+  }
   await autosave?.saveNow();
   if (autosave?.dirty.value) {
     saveError.value = "Some changes are not saved yet. Fix the problems shown, or they will be lost.";

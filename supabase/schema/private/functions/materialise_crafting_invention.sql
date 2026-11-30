@@ -30,14 +30,14 @@ begin
   if v_new is not null and jsonb_typeof(v_new) = 'object' then
     insert into items (
       user_id, campaign_id, name, item_type, subtype, rarity, requires_attunement,
-      attunement_requirements, weight, cost, damage_rolls, armor_class, properties,
+      attunement_requirements, weight, cost, damage_rolls, armor, mechanics, properties,
       charges, recharge, description, tags, ai_provenance)
     values (
       v_owner, v_row.campaign_id, v_new ->> 'name', v_new ->> 'item_type', v_new ->> 'subtype',
       v_new ->> 'rarity', coalesce((v_new ->> 'requires_attunement')::boolean, false),
       v_new ->> 'attunement_requirements', (v_new ->> 'weight')::numeric, v_new ->> 'cost',
       case when jsonb_typeof(v_new -> 'damage_rolls') = 'array' then v_new -> 'damage_rolls' end,
-      v_new ->> 'armor_class',
+      case when jsonb_typeof(v_new -> 'armor') = 'object' then v_new -> 'armor' end, case when jsonb_typeof(v_new -> 'passive') = 'array' and jsonb_array_length(v_new -> 'passive') > 0 then jsonb_build_object('passive', v_new -> 'passive') else '{}'::jsonb end,
       coalesce(array(select jsonb_array_elements_text(coalesce(v_new -> 'properties', '[]'::jsonb))), '{}'::text[]),
       (v_new ->> 'charges')::int, v_new ->> 'recharge', coalesce(v_new ->> 'description', ''),
       coalesce(array(select jsonb_array_elements_text(coalesce(v_new -> 'tags', '[]'::jsonb))), '{}'::text[]),

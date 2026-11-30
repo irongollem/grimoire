@@ -7,7 +7,7 @@
     </p>
     <div class="detail-divider" />
     <div class="detail-stats">
-      <div class="detail-stat"><span>AC</span><strong>{{ acFor(member) }}</strong></div>
+      <div class="detail-stat"><span>AC</span><strong>{{ acFor(member, combatant.conditions) }}</strong></div>
       <div class="detail-stat">
         <span>HP</span>
         <strong>
@@ -23,8 +23,8 @@
       :scores="playerScores"
       :saves="playerSaves"
       :check-bonus="abilityCheckBonus"
-      @roll-ability="(_, label, mod) => rollAbilityCheck(mod, label)"
-      @roll-save="(_, label, bonus) => emit('roll-check', bonus, label + ' Save')"
+      @roll-ability="(key, label, mod) => emit('roll-d20', abilityCheckAsk(key, label, mod, { proficient: false }))"
+      @roll-save="(key, label) => emit('roll-d20', abilitySaveAsk(key, label, saveBonus(key as SaveKey)))"
     />
     <!-- Skills -->
     <div class="detail-divider" />
@@ -55,7 +55,7 @@
       :ability-mod="abilityMod"
       :sender-name="combatant.name"
       :silent="chatSilent"
-      @roll-attack="(bonus, name, onResolved) => emit('roll-attack', bonus, name, onResolved)"
+      @roll-d20="(ask) => emit('roll-d20', ask)"
       @roll-damage="(desc, name) => emit('roll-damage', desc, name)"
       @damage-rolled="(result) => emit('damage-rolled', result)"
     />
@@ -73,7 +73,7 @@
       :combatant="combatant"
       :member="member"
       :monsters="monsters"
-      @roll-check="(mod, label) => emit('roll-check', mod, label)"
+      @roll-d20="(ask) => emit('roll-d20', ask)"
       @revert-wildshape="store.revertWildshape(combatant.instance_id)"
       @enter-wildshape="handleWildshape"
     />
@@ -94,7 +94,7 @@
       :spell-attack-bonus="spellAttackBonus"
       :spellcasting-by-class="spellcastingByClass"
       @roll-spell="(spell) => emit('roll-spell', spell)"
-      @roll-attack="(bonus, name) => emit('roll-attack', bonus, name)"
+      @roll-d20="(ask) => emit('roll-d20', ask)"
       @roll-spell-save="(spell, dc) => emit('roll-spell-save', spell, dc)"
     />
   </div>
@@ -108,7 +108,8 @@ import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
 import AbilityScoreTable from "@/components/common/statblock/AbilityScoreTable.vue";
 import FeatureActionsCard from "@/components/features/FeatureActionsCard.vue";
 import type { RollResult } from "@/lib/dice/dice";
-import type { SaveEntry } from "@/rules/characterChecks";
+import { savingThrowShown, type SaveEntry } from "@/rules/characterChecks";
+import { saveRollMode } from "@/rules/combat/savingThrow";
 import RunnerPcAttacks from "@/components/encounters/RunnerPcAttacks.vue";
 import RunnerPcConditions from "@/components/encounters/RunnerPcConditions.vue";
 import RunnerPcWildshape from "@/components/encounters/RunnerPcWildshape.vue";
@@ -121,9 +122,12 @@ import type { Spell } from "@/types/spell.types";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import { useSpeciesByIds } from "@/composables/rules/useSpecies";
 import { useCharacterSpellsWithDetails } from "@/composables/party/useCharacterSpells";
-import { useAllCustomClasses, useAllSystemClasses } from "@/composables/rules/useCustomClasses";
+import { useClassDefinitionsByIds } from "@/composables/rules/useClassDefinitionsByIds";
 import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
-import { jackOfAllTradesBonus, skillCheckBonus, type JackOfAllTrades } from "@/rules/skillCheck";
+import { jackOfAllTradesBonus, skillCheckBonus } from "@/rules/skillCheck";
+import { abilityCheckAsk, abilitySaveAsk, characterSkillAsk, memberD20Extras, wornForm, type RunnerD20Ask } from "@/composables/encounters/runnerD20";
+import { useMemberGrants } from "@/composables/features/useGrantedClassFeatures";
+import { useWornGear } from "@/composables/party/useWornGear";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { classLabel } from "@/lib/party/classLabel";
 import { useArmorClass } from "@/composables/party/useArmorClass";
@@ -136,7 +140,6 @@ import { fetchLibraryMonsterArtEntry } from "@/composables/library/useLibraryMon
 import { withLibraryArt } from "@/lib/library/monsterArtLayers";
 import { pickSpellcastingStats } from "@/types/multiclass.types";
 import { computeSpellcastingByClass } from "@/rules/spellcastingByClass";
-import { useAllCustomSubclasses } from "@/composables/rules/useCustomSubclasses";
 
 const { combatant, member, monsters, chatSilent = false } = defineProps<{
   combatant: RunCombatant;
@@ -153,8 +156,7 @@ const portraitOf = useFormPortraits(() => [combatant.wildshape]);
 const portrait = computed(() => portraitOf(combatant, combatant.wildshape));
 
 const emit = defineEmits<{
-  "roll-check": [modifier: number, label: string];
-  "roll-attack": [bonus: number, name: string, onResolved?: (rolled: boolean, crit?: boolean) => void];
+  "roll-d20": [ask: RunnerD20Ask];
   "roll-damage": [desc: string, name: string];
   "damage-rolled": [result: RollResult];
   "roll-spell": [spell: Spell];
@@ -177,15 +179,14 @@ const memberId = computed(() => member.id);
 const { data: playerSpells } = useCharacterSpellsWithDetails(memberId);
 const { data: characterClasses } = useCharacterClasses(memberId);
 const className = computed(() => classLabel(characterClasses.value));
-const { jack, settledJack } = useJackOfAllTrades(() => member);
-const { data: allSystemClasses } = useAllSystemClasses();
-const { data: allCustomClasses } = useAllCustomClasses();
-const { data: allSubclasses } = useAllCustomSubclasses();
+const { jack } = useJackOfAllTrades(() => member);
+// The character's own definitions by id, not an edition-filtered list.
+const { definitions: classDefinitions } = useClassDefinitionsByIds(characterClasses);
 
 const spellcastingByClass = computed(() => computeSpellcastingByClass(
   member,
   characterClasses.value ?? [],
-  { system: allSystemClasses.value ?? [], custom: allCustomClasses.value ?? [], subclasses: allSubclasses.value ?? [] },
+  classDefinitions.value,
   ruleset.value,
 ));
 
@@ -213,18 +214,22 @@ const playerScores = computed(() => ({
 
 function saveBonus(key: SaveKey): number {
   const base = abilityMod(member[key]);
-  const profs: string[] = member.saving_throw_proficiencies ?? [];
-  return profs.includes(key) ? base + profBonus.value : base;
+  return member.saving_throw_proficiencies.includes(key) ? base + profBonus.value : base;
 }
 
-const playerSaves = computed<Record<string, SaveEntry>>(() =>
-  Object.fromEntries(
-    ABILITY_KEYS.map((s) => [
-      s.key,
-      { bonus: saveBonus(s.key as SaveKey), proficient: (member.saving_throw_proficiencies ?? []).includes(s.key) },
-    ]),
-  ),
-);
+// What the rules know of the character besides its conditions, as the runner's rolls get it (`memberD20Extras`): the gear's
+// effects are in it once, so the save shown here (entry + the engine's flat bonus) is the one `useRunnerRolls` rolls.
+const grants = useMemberGrants(() => member);
+const { wornGearFor, isReady: gearReady } = useWornGear();
+const playerSaves = computed<Record<string, SaveEntry>>(() => {
+  const creature = { conditions: member.conditions, ...memberD20Extras(member, grants.granted.value, wornForm(combatant, monsters), { worn: wornGearFor(member.id), ready: gearReady.value }) };
+  return Object.fromEntries(
+    ABILITY_KEYS.map((s) => {
+      const entry = { bonus: saveBonus(s.key as SaveKey), proficient: member.saving_throw_proficiencies.includes(s.key as SaveKey) };
+      return [s.key, { ...entry, bonus: savingThrowShown(entry, saveRollMode({ creature, ability: s.key, ruleset: ruleset.value })) }];
+    }),
+  );
+});
 
 function skillProf(key: string) {
   return member.skill_proficiencies?.[key as keyof typeof member.skill_proficiencies] ?? "none";
@@ -236,22 +241,21 @@ const skillSource = computed(() => ({
   skill_proficiencies: member.skill_proficiencies,
 }));
 
-function skillBonus(key: keyof SkillProficiencies, jackOfAllTrades: JackOfAllTrades = jack.value): number {
-  return skillCheckBonus(skillSource.value, key, jackOfAllTrades);
+function skillBonus(key: keyof SkillProficiencies): number {
+  return skillCheckBonus(skillSource.value, key, jack.value);
 }
 
 // Jack of All Trades on a plain check, shown on the ability table's buttons.
 const abilityCheckBonus = computed(() => {
-  const amount = jackOfAllTradesBonus(jack.value, profBonus.value, "ability");
+  const amount = jackOfAllTradesBonus(jack.value, profBonus.value, "ability", playerScores.value);
   return amount === 0 ? null : { amount, source: "Jack of All Trades" };
 });
 
-// A roll waits for the class rows that decide Jack of All Trades rather than score short.
-async function rollAbilityCheck(mod: number, label: string) {
-  emit("roll-check", mod + jackOfAllTradesBonus(await settledJack(), profBonus.value, "ability"), label + " Check");
-}
-async function rollSkillCheck(key: keyof SkillProficiencies, label: string) {
-  emit("roll-check", skillBonus(key, await settledJack()), label);
+// The roll waits for the character's grants (Jack of All Trades among them) in `useRunnerRolls`, and the engine adds them there:
+// the ask carries the sheet's own number, so Jack of All Trades is counted once.
+function rollSkillCheck(key: keyof SkillProficiencies, label: string) {
+  const ask = characterSkillAsk(skillSource.value, key, label);
+  if (ask !== null) emit("roll-d20", ask);
 }
 
 // ── Spells ────────────────────────────────────────────────────────────────────

@@ -204,20 +204,29 @@ describe("parseTags", () => {
   });
 });
 
-describe("the carrying flag survives an import (#1288)", () => {
+describe("an imported trait is a draft of a feature row", () => {
   const heft = { name: "Giant's Heft", desc: "You count as one size larger when determining your carrying capacity and the weight you can push, drag, or lift.", type: null };
-  const plain = { name: "Keen Senses", desc: "You have proficiency in the Perception skill.", type: null };
 
-  // Bug caught: a refresh rebuilt each trait as { name, description } and dropped the flag, so the species carried 150 lb again.
-  it("flags a species trait from its own words, and no other trait", () => {
-    const traits = buildImportedFields(race({ traits: [heft, plain] })).traits;
-    expect(traits.find((t) => t.name === "Giant's Heft")?.carries_as_larger).toBe(true);
-    expect(traits.find((t) => t.name === "Keen Senses")).not.toHaveProperty("carries_as_larger");
+  // Bug caught: reading rules out of the publisher's words on import (the old name-and-text match for Powerful Build)
+  // made a rule depend on how a book phrased it. The row starts with no mechanics; #1305 sets them one trait at a time.
+  it("carries the publisher's words and no mechanics, even for words about carrying", () => {
+    const [trait] = buildImportedFields(race({ traits: [heft] })).traits;
+    expect(trait).toMatchObject({ name: "Giant's Heft", mechanics: {} });
+    expect(trait).not.toHaveProperty("carries_as_larger");
   });
 
-  it("flags a subrace's trait the same way", () => {
-    const traits = buildSubrace(race({ traits: [heft] })).traits;
-    expect(traits[0]?.carries_as_larger).toBe(true);
+  // Bug caught (#911 wave 3a): an import writing a darkvision trait with no effect, so the species saw nothing in the dark.
+  it("turns a range the words state into a sense effect, under any trait name, and a mention with no range into nothing", () => {
+    const eyes = { name: "Moonlit Eyes", desc: "You have Darkvision with a range of 120 feet.", type: null };
+    const vague = { name: "Darkvision", desc: "You can see in the dark.", type: null };
+    const [a, b] = buildImportedFields(race({ traits: [eyes, vague] })).traits;
+    expect(a!.mechanics).toEqual({ passive: [{ kind: "sense", sense: "darkvision", feet: 120 }] });
+    expect(b!.mechanics).toEqual({});
+    expect(buildSubrace(race({ traits: [eyes] })).traits[0]!.mechanics.passive).toHaveLength(1);
+  });
+
+  it("does the same for a subrace's trait", () => {
+    expect(buildSubrace(race({ traits: [heft] })).traits[0]).toMatchObject({ name: "Giant's Heft", mechanics: {} });
   });
 });
 

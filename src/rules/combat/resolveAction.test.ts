@@ -16,7 +16,7 @@ describe("halveDamage", () => {
 });
 
 describe("resolveAttackAction", () => {
-  const input = { attack, targetAc: 15, targetConditions: [], withinFiveFeet: true };
+  const input = { attack, targetAc: 15, target: { conditions: [] as AppliedCondition[] }, withinFiveFeet: true, ruleset: "2014" as const };
   it("miss returns no damage", () => {
     const r = resolveAttackAction({ ...input, d20: 5 });
     expect(r.roll.hit).toBe(false);
@@ -35,12 +35,12 @@ describe("resolveAttackAction", () => {
   });
   // SRD 5.2 "Paralyzed": an attack that hits from within 5 feet is a critical hit
   it("hit on a Paralyzed adjacent target auto-crits", () => {
-    const r = resolveAttackAction({ ...input, d20: 12, targetConditions: [{ name: "Paralyzed" }] });
+    const r = resolveAttackAction({ ...input, d20: 12, target: { conditions: [{ name: "Paralyzed" }] } });
     expect(r.roll.critical).toBe(true);
     expect(r.damageToRoll?.[0].parsed.terms[0].count).toBe(2);
   });
   it("no auto-crit at range", () => {
-    expect(resolveAttackAction({ ...input, d20: 12, targetConditions: [{ name: "Paralyzed" }], withinFiveFeet: false }).roll.critical).toBe(false);
+    expect(resolveAttackAction({ ...input, d20: 12, target: { conditions: [{ name: "Paralyzed" }] }, withinFiveFeet: false }).roll.critical).toBe(false);
   });
 });
 

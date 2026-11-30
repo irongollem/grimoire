@@ -18,9 +18,7 @@
         <SkillRollList
           density="compact"
           :member="member"
-          :override-scores="overrideScores"
-          :check-disadvantage="checkDisadvantage"
-          :check-penalty="exhaustionD20Penalty"
+          :rolls="rolls"
           @roll="onChildRoll"
         />
       </div>
@@ -48,10 +46,8 @@ const { member } = defineProps<{ member: PartyMember }>();
 
 const {
   effectiveScores,
-  overrideScores,
+  rolls,
   saves,
-  checkDisadvantage,
-  exhaustionD20Penalty,
   abilityCheckBonus,
   lastRoll,
   onChildRoll,

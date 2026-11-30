@@ -2,6 +2,8 @@ import type { ParsedExpression } from "../../lib/dice/dice.ts";
 import type { AppliedCondition, ConditionEnds, ConditionSource } from "../../types/condition.types.ts";
 import type { DamageType } from "../../types/damage.types.ts";
 import type { AttackStructure, DamagePart, SaveCondition, SaveStructure } from "../../types/statBlock.types.ts";
+import type { RulesetKey } from "../../types/ruleset.types.ts";
+import type { D20Creature } from "../d20.ts";
 import { autoCritOnHit, resolveAttack } from "./attackRoll.ts";
 import { autoFailsSave, resolveSave } from "./savingThrow.ts";
 import { damageRollsFor } from "./typedDamage.ts";
@@ -36,16 +38,19 @@ export function resolveAttackAction(input: {
   attack: AttackStructure;
   d20: number;
   targetAc: number;
-  targetConditions: readonly AppliedCondition[];
+  target: D20Creature;
   withinFiveFeet: boolean;
-  penalty?: number;
+  ruleset: RulesetKey;
+  d20Bonus?: number;
+  floor?: number | null;
 }): { roll: ReturnType<typeof resolveAttack>; damageToRoll: Array<{ part: DamagePart; parsed: ParsedExpression }> | null } {
   const roll = resolveAttack({
     d20: input.d20,
     bonus: input.attack.bonus,
     targetAc: input.targetAc,
-    penalty: input.penalty,
-    autoCrit: autoCritOnHit(input.targetConditions, input.withinFiveFeet),
+    d20Bonus: input.d20Bonus,
+    floor: input.floor,
+    autoCrit: autoCritOnHit(input.target, input.withinFiveFeet, input.ruleset),
   });
   return { roll, damageToRoll: roll.hit ? damageRollsFor(input.attack.hit, roll.critical) : null };
 }
@@ -55,14 +60,16 @@ export function resolveSaveAction(input: {
   d20: number;
   saveBonus: number;
   targetConditions: readonly AppliedCondition[];
-  penalty?: number;
+  d20Bonus?: number;
+  floor?: number | null;
 }): { roll: ReturnType<typeof resolveSave>; damageMultiplier: 1 | 0.5 | 0; conditionsImposed: SaveCondition[] } {
   const { save } = input;
   const roll = resolveSave({
     d20: input.d20,
     bonus: input.saveBonus,
     dc: save.dc,
-    penalty: input.penalty,
+    d20Bonus: input.d20Bonus,
+    floor: input.floor,
     autoFail: autoFailsSave(input.targetConditions, save.ability),
   });
   if (!roll.success) return { roll, damageMultiplier: 1, conditionsImposed: save.conditions.map((c) => ({ ...c })) };

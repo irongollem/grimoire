@@ -2,6 +2,10 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { computed, toValue, type MaybeRefOrGetter, type Ref } from "vue";
 import { supabase, getCurrentUser } from "@/lib/supabase";
 import type { Background, BackgroundInsert, BackgroundUpdate } from "@/types/background.types";
+import { deleteFeatureRows, saveFeatureRows } from "@/composables/features/saveFeatureRows";
+import { useFeaturesByIds } from "@/composables/rules/useFeatures";
+import { featureMapOf, traitIdsOf } from "@/rules/speciesTraits";
+import { backgroundFeatureOf, backgroundOriginFeatRow, backgroundRowIds } from "@/rules/backgroundFeatures";
 import { deleteUnreferencedByPublicUrl } from "@/lib/storage";
 import { useRuleset } from "@/composables/rules/useRuleset";
 import { useLibrarySourceSlugs } from "@/composables/library/useEnabledSources";
@@ -72,26 +76,87 @@ async function fetchBackground(id: string): Promise<Background> {
   return backgroundFromLibraryRow(data as Omit<Background, "user_id">);
 }
 
+/**
+ * A background write turns the draft `feature` into its feature row (updating the one the background lists, creating
+ * one for a new feature, deleting one the draft no longer has), and a pick of an origin feat clears the notice that the
+ * old one could not be found (a check holds the two apart).
+ */
 async function createBackground(bg: BackgroundInsert): Promise<Background> {
   const user = getCurrentUser();
   if (!user) throw new Error("Not authenticated");
+  const { feature, ...columns } = bg;
+  const created: string[] = [];
+  const [ids] = await saveFeatureRows(
+    "background_feature",
+    [feature ? [feature] : []],
+    {
+      userId: user.id,
+      campaignId: null,
+      ruleset: columns.ruleset ?? null,
+      source: columns.source ?? null,
+      aiProvenance: columns.ai_provenance,
+    },
+    new Set(),
+    { created },
+  );
   const { data, error } = await supabase
     .from("backgrounds")
-    .insert({ ...bg, user_id: user.id })
+    .insert({
+      ...columns,
+      features: featureMapOf(ids!),
+      origin_feat_unresolved: columns.origin_feat ? null : (columns.origin_feat_unresolved ?? null),
+      user_id: user.id,
+    })
     .select()
     .single();
-  if (error) throw error;
+  if (error) {
+    // The feature row is nobody's without its background: take it back rather than leave it behind.
+    await deleteFeatureRows(created).catch(() => undefined);
+    throw error;
+  }
   return data as Background;
 }
 
 async function updateBackground(id: string, update: BackgroundUpdate): Promise<Background> {
+  const { feature, ...columns } = update;
+  let features: Background["features"] | null = null;
+  const created: string[] = [];
+  let dropped: string[] = [];
+  if (feature !== undefined) {
+    const before = await fetchBackground(id);
+    const ownIds = traitIdsOf(before.features);
+    const [ids] = await saveFeatureRows(
+      "background_feature",
+      [feature ? [feature] : []],
+      {
+        userId: before.user_id,
+        campaignId: null,
+        ruleset: before.ruleset ?? null,
+        source: columns.source === undefined ? before.source : columns.source,
+        aiProvenance: columns.ai_provenance === undefined ? before.ai_provenance : columns.ai_provenance,
+      },
+      new Set(ownIds),
+      // The old rows go only once the background no longer lists them.
+      { deferDeletes: true, created },
+    );
+    features = featureMapOf(ids!);
+    dropped = ownIds.filter((rowId) => !ids!.includes(rowId));
+  }
   const { data, error } = await supabase
     .from("backgrounds")
-    .update(update)
+    .update({
+      ...columns,
+      ...(features ? { features } : {}),
+      ...(columns.origin_feat ? { origin_feat_unresolved: null } : {}),
+    })
     .eq("id", id)
     .select()
     .single();
-  if (error) throw error;
+  if (error) {
+    await deleteFeatureRows(created).catch(() => undefined);
+    throw error;
+  }
+  await deleteFeatureRows(dropped);
   return data as Background;
 }
 
@@ -176,7 +241,12 @@ export function useBackgroundsByIds(ids: MaybeRefOrGetter<readonly (string | nul
     staleTime: Infinity,
   });
   const data = computed(() => indexById(query.data.value ?? []));
-  return { data, isLoading: query.isLoading };
+  const wanted = () => split.value.libraryIds.length + split.value.customIds.length > 0;
+  /** Resolves once the background rows have loaded; at once when there are none to load. */
+  async function settled(): Promise<void> {
+    if (wanted() && query.data.value === undefined) await query.suspense();
+  }
+  return { data, isLoading: query.isLoading, settled };
 }
 
 /** Returns a Map<background_id, background_name> for the given characters' backgrounds. */
@@ -202,7 +272,10 @@ export function useCreateBackground() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: createBackground,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [QUERY_KEY] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [QUERY_KEY] });
+      queryClient.invalidateQueries({ queryKey: ["class_features"] });
+    },
   });
 }
 
@@ -215,6 +288,9 @@ export function useUpdateBackground() {
       queryClient.invalidateQueries({ queryKey: [QUERY_KEY] });
       queryClient.invalidateQueries({ queryKey: [QUERY_KEY, id] });
       queryClient.invalidateQueries({ queryKey: [BY_IDS_KEY] });
+      // A character's row carries what its background grants (`origin_grants`).
+      queryClient.invalidateQueries({ queryKey: ["party"] });
+      queryClient.invalidateQueries({ queryKey: ["class_features"] });
     },
   });
 }
@@ -226,6 +302,27 @@ export function useDeleteBackground() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [QUERY_KEY] });
       queryClient.invalidateQueries({ queryKey: [BY_IDS_KEY] });
+      // A character's row carries what its background grants (`origin_grants`).
+      queryClient.invalidateQueries({ queryKey: ["party"] });
+      queryClient.invalidateQueries({ queryKey: ["class_features"] });
     },
   });
+}
+
+/**
+ * The rows backgrounds are made of, from one read: the feature each lists and the feat each grants. Rows are read by id
+ * with no edition filter, as a character's own are. `featureOf` and `originFeatOf` answer for one background, null until
+ * the rows have loaded (and for a background with none).
+ */
+export function useBackgroundFeatures(backgrounds: MaybeRefOrGetter<readonly Pick<Background, "features" | "origin_feat">[]>) {
+  const ids = computed(() => [...new Set(toValue(backgrounds).flatMap((b) => backgroundRowIds(b)))]);
+  const query = useFeaturesByIds(ids);
+  const rowsById = computed(() => new Map((query.data.value ?? []).map((f) => [f.id, f])));
+  return {
+    rowsById,
+    featureOf: (background: Pick<Background, "features"> | null | undefined) => backgroundFeatureOf(background, rowsById.value),
+    originFeatOf: (background: Pick<Background, "origin_feat"> | null | undefined) => backgroundOriginFeatRow(background, rowsById.value),
+    isPending: computed(() => ids.value.length > 0 && query.isPending.value),
+    isError: computed(() => query.isError.value),
+  };
 }

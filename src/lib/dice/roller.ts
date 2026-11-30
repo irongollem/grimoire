@@ -14,7 +14,7 @@
 import { rollDie as _rollDie, rollDice as _rollDice } from "@/lib/dice/dice";
 import { playDiceRollSound } from "@/lib/dice/diceAudio";
 import type { DieSize, RollResult, ParsedExpression } from "@/lib/dice/dice";
-import { rollWithRules, type DiceRules, type RollModeKey } from "@/lib/dice/diceRules";
+import { rollWithRules, type DiceRules, type RollExtras, type RollModeKey } from "@/lib/dice/diceRules";
 
 export type { DieSize, RollResult } from "@/lib/dice/dice";
 
@@ -40,9 +40,9 @@ export function rollDiceWithRules(
   counts: Partial<Record<DieSize, number>>,
   modifier: number,
   mode: RollModeKey,
-  options?: { mute?: boolean },
+  options?: { mute?: boolean } & Pick<RollExtras, "bonus" | "floor">,
 ): RollResult {
-  const result = rollWithRules(rules, counts, modifier, mode);
+  const result = rollWithRules(rules, counts, modifier, mode, undefined, { bonus: options?.bonus, floor: options?.floor });
   if (!options?.mute) playDiceRollSound(result.isCrit, result.isFumble);
   return result;
 }

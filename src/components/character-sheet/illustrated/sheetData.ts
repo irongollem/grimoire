@@ -9,7 +9,7 @@
 
 import { SKILLS, type PartyMember } from "@/types/party.types";
 import type { PartyInventoryItem } from "@/types/inventory.types";
-import { jackOfAllTrades, skillCheckBonus } from "@/rules/skillCheck";
+import { skillCheckBonus, type JackOfAllTrades } from "@/rules/skillCheck";
 import { ownInitiativeModifier } from "@/rules/initiative";
 import { formatHitDicePool, sheetCastingAbility, sheetHitDice, type SheetClassInput } from "@/rules/sheetClassData";
 import type { CharacterClass } from "@/types/multiclass.types";
@@ -81,6 +81,8 @@ export function toFront(
   // The calculated AC (`useArmorClass().acFor`), handed in because this module is
   // pure and also runs in a bare createApp for PDF export, with no query client.
   ac: number,
+  // Jack of All Trades (`useJackOfAllTrades`), handed in for the same reason as `ac`.
+  jack: JackOfAllTrades,
   // Vault items backing equipped weapons, for real atk-bonus/damage math (see
   // `attacks` below). Optional + trailing so existing callers (IllustratedSheet.vue,
   // SheetCalibrationView.vue) keep compiling unchanged; when omitted every
@@ -90,7 +92,6 @@ export function toFront(
   const pb = m.proficiency_bonus;
   const skillLevel = (k: string) =>
     (m.skill_proficiencies?.[k as keyof typeof m.skill_proficiencies] ?? "none") as FrontData["skills"][number]["level"];
-  const jack = jackOfAllTrades(classInput.rows, m.ruleset);
   const skillBonus = (sk: (typeof SKILLS)[number]) => skillCheckBonus(m, sk.key, jack);
 
   // Casting stats — same derivation as the clean renderer.

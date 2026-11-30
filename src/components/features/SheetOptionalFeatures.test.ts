@@ -15,9 +15,11 @@ vi.mock("@/composables/party/useParty", () => ({ useUpdatePartyMember: () => ({ 
 vi.mock("@/lib/supabase", () => ({
   supabase: { from: () => ({ select: () => ({ eq: (...a: unknown[]) => { eq(...a); return { single: () => fresh() }; } }) }) },
 }));
-vi.mock("@/composables/rules/useCustomClasses", () => ({
-  useAllSystemClasses: () => ({ data: ref([{ class_name: "Ranger", ruleset: "2014", features: { "3": ["prim"] } }]) }),
-  useAllCustomClasses: () => ({ data: ref([]) }),
+vi.mock("@/composables/party/useCharacterClasses", () => ({ useCharacterClasses: () => ({ data: ref([]) }) }));
+vi.mock("@/composables/rules/useClassDefinitionsByIds", () => ({
+  useClassDefinitionsByIds: () => ({
+    definitions: ref({ system: [{ class_name: "Ranger", ruleset: "2014", features: { "3": ["prim"] } }], custom: [], subclasses: [] }),
+  }),
 }));
 vi.mock("@/composables/rules/useOptionalRules", () => ({ useIsRuleEnabled: () => ruleOn }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: vi.fn(), fromError: vi.fn() }) }));

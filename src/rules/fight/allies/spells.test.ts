@@ -8,13 +8,14 @@ import { spellcastingOf } from "../../statBlock/spellcastingProse";
 import { castableNow, listedSpellNames } from "../spells/castNow";
 import { fireball, fireBolt } from "../spells/spellTestKit";
 import { NO_CASTING, type AllySpellRow, type PlayerSheetRow, type PlayerSheets } from "../playerSheet";
+import { sheetsOf } from "@/test/playerSheets";
 import { allyInnateSpend, allySlotSpend, allySpellcastingEntries, settleInnateSpend, settleSlotSpend, slotPoolFor, slotsLeftAt } from "./spells";
 import { allyStatBlock } from "./statBlock";
 
 const slot = (level: number, max: number, used = 0, over: Partial<SpellSlotEntry> = {}): SpellSlotEntry => ({ level, max, used, ...over });
 
 const classRow = (id: string, name: string, definitionId: string): CharacterClass =>
-  ({ id, party_member_id: "pm-1", class_name: name, class_definition_id: definitionId, class_definition_kind: "system", subclass_name: null, subclass_definition_id: null, subclass_variant: null, levels: 5, is_primary: true, hit_dice_used: 0, sort_order: 0, capabilities: [] }) as unknown as CharacterClass;
+  ({ id, party_member_id: "pm-1", class_name: name, class_definition_id: definitionId, class_definition_kind: "system", subclass_name: null, subclass_definition_id: null, subclass_variant: null, levels: 5, is_primary: true, hit_dice_used: 0, sort_order: 0 }) as unknown as CharacterClass;
 
 const WIZARD = classRow("cls-wiz", "Wizard", "def-wiz");
 const SORCERER = classRow("cls-sor", "Sorcerer", "def-sor");
@@ -37,15 +38,15 @@ const grant = (name: string, level: number, over: Partial<AllySpellRow> = {}): A
 
 /** Mira: level 5, proficiency +3, Intelligence 16 (+3), Wisdom 14 (+2), Charisma 18 (+4): Wizard DC 14 / +6, Cleric DC 13 / +5, Sorcerer DC 15 / +7. */
 function sheets(over: { spells?: AllySpellRow[]; classes?: CharacterClass[]; slots?: SpellSlotEntry[]; member?: Partial<PlayerSheetRow> } = {}): PlayerSheets {
-  return {
+  return sheetsOf({
     members: [{
-      id: "pm-1", ruleset: "2014", ac_formula: null, class_choices: {},
+      id: "pm-1", ruleset: "2014", class_choices: {},
       str: 8, dex: 14, con: 12, int: 16, wis: 14, cha: 18, proficiency_bonus: 3, saving_throw_proficiencies: [], speed: 30, levels_spent: 5, custom_attacks: [],
       spell_slots: over.slots ?? [slot(1, 4), slot(2, 3), slot(3, 2)], wildshape_state: null, ...over.member,
     }],
     inventory: [], items: [], beasts: [],
     casting: { spells: over.spells ?? [], classes: over.classes ?? [WIZARD], definitions: DEFINITIONS },
-  };
+  });
 }
 
 const mira = (over: Partial<RunCombatant> = {}): RunCombatant => ({

@@ -26,17 +26,18 @@ import { allyInnateSpend, allySlotSpend, settleInnateSpend, settleSlotSpend, slo
 import { enemyBesideTarget, sneakUseKey } from "../../../src/rules/fight/allies/sneak.ts";
 import { allyAttackShape, allySneakAttack } from "../../../src/rules/fight/allies/statBlock.ts";
 import { RAGE_RESISTANCES, RAGING, divineSmiteFor, featureSpend, improvedSmiteFor, rageDamageFor, settleFeatureSpend } from "../../../src/rules/fight/allies/features.ts";
-import { combatantDefenses, effectiveArmorClass, parseArmorClass, withinFiveFeet } from "../../../src/rules/fight/targeting.ts";
+import type { D20Extras } from "../../../src/rules/d20.ts";
+import { attackedArmorClass, combatantDefenses, withinFiveFeet } from "../../../src/rules/fight/targeting.ts";
 import { applyFightCommand } from "../../../src/rules/fight/fightCommands.ts";
 import type { FightDeps, FightResult } from "../../../src/rules/fight/fightEvents.ts";
 import type { FightEffect, FightState, ResolvedAction } from "../../../src/rules/fight/fightState.ts";
-import { ActionRefused, type DiceAsk, type DiceSource, type ResolutionContext } from "../../../src/rules/fight/resolution/context.ts";
+import { ActionRefused, d20CreatureOf, type DiceAsk, type DiceSource, type ResolutionContext } from "../../../src/rules/fight/resolution/context.ts";
 import { resolveAttackOn } from "../../../src/rules/fight/resolution/attack.ts";
 import { breakFreeModifier, resolveBreakFreeOn } from "../../../src/rules/fight/resolution/breakFree.ts";
 import { resolveConcentrationOn, resolveConditionSaveOn } from "../../../src/rules/fight/resolution/conditionSaves.ts";
 import { resolveOngoingDamageOn } from "../../../src/rules/fight/resolution/ongoingDamage.ts";
 import { resolveSaveOn, saveBonusFromBlock } from "../../../src/rules/fight/resolution/saves.ts";
-import { playerAbilityModifier, playerArmorClass, playerSaveBonus, type PlayerSheets } from "../../../src/rules/fight/playerSheet.ts";
+import { playerAbilityModifier, playerArmorClass, playerD20Extras, playerSaveBonus, type PlayerSheets } from "../../../src/rules/fight/playerSheet.ts";
 import { castableBy, slotLimitAt } from "../../../src/rules/fight/spells/castLimit.ts";
 import { pickSpellRecord, type SpellRecord } from "../../../src/rules/fight/spells/spellChoice.ts";
 import { creatureKindOf, kindAllowed, kindLimitOf, kindPhrase } from "../../../src/rules/fight/spells/creatureKind.ts";
@@ -47,7 +48,6 @@ import { reactionCastPlan, reactionTurnsHit, reactsByRules, type ReactionCast, t
 import { counterEntryFor } from "../../../src/rules/fight/spells/counterEntry.ts";
 import { isHostileTo } from "../../../src/rules/fight/sides.ts";
 import { saveRollMode } from "../../../src/rules/combat/savingThrow.ts";
-import { getExhaustionD20Penalty } from "../../../src/rules/conditions.ts";
 import { cannotReactWhileSurprised } from "../../../src/rules/initiative.ts";
 import { HIDDEN, isHidden, isIncapacitated } from "../../../src/rules/fight/stances.ts";
 import { castSlotOf, healEntryFor, isHealingSpell, type HealPlan } from "../../../src/rules/fight/spells/healEntry.ts";
@@ -384,12 +384,24 @@ function playerMemberId(c: RunCombatant): string {
   return c.party_member_id;
 }
 
-/** The AC the runner shows: a player's is worked out from their sheet and gear, anyone else's is the printed one (the beast's in Wild Shape). */
+/**
+ * The AC an attack on this combatant rolls against, its boons already in it: a player's is worked out from their sheet, gear, features and
+ * conditions, anyone else's is the printed one (the beast's in Wild Shape) with its boons on top (`attackedArmorClass`).
+ */
 function armorClassOf(c: RunCombatant, players: PlayerSheets): number | null {
-  if (c.type !== "player") return parseArmorClass(effectiveArmorClass(c));
-  const ac = playerArmorClass(players, playerMemberId(c));
+  if (c.type !== "player") return attackedArmorClass(c);
+  const ac = playerArmorClass(players, playerMemberId(c), c.conditions);
   if (ac === null) throw new ActionRefused(`${c.name}'s character could not be read in this campaign, so there is no armour class to roll against.`);
   return ac;
+}
+
+/**
+ * What a combatant's features do to its d20 rolls: a player's from their sheet (features, level, proficiency, scores, toggles), nothing for anyone
+ * else. The one answer the resolution (`ResolutionContext.creatureFor`) and the tactics' estimates (`NumbersContext.creatureFor`) both ask, so an
+ * estimate weighs a roll as the roll is made, for the AI-run allies and the DM's stand-ins alike.
+ */
+export function creatureExtrasOf(c: RunCombatant, players: PlayerSheets): D20Extras {
+  return c.party_member_id === undefined ? {} : playerD20Extras(players, c.party_member_id);
 }
 
 /**
@@ -560,6 +572,8 @@ export async function applyResolvingCommand(state: FightState, command: Resolvin
     armorClassFor: (c) => armorClassOf(c, env.players),
     defensesFor: (c) => ragingDefenses(c, combatantDefenses(c, env.sources)),
     saveBonusFor: (c, ability) => saveBonusOf(c, ability, env),
+    // What a player's features do to their d20 rolls (#911 wave 5a): the sheets carry each member's granted features, as the browser's table has them.
+    creatureFor: (c) => creatureExtrasOf(c, env.players),
     live: (c) => holder.state.combatants.find((x) => x.instance_id === c.instance_id) ?? c,
     factionOf: (id) => holder.state.combatants.find((x) => x.instance_id === id)?.faction_id ?? null,
     // Positions are read from the fight as it stands now: an earlier command in the batch may have moved a creature.
@@ -754,9 +768,10 @@ export async function applyResolvingCommand(state: FightState, command: Resolvin
         return { counterId: c.instance_id, counterSpell: chosen.record.name, check: { total, dc: check.dc }, stopped: total >= check.dc };
       }
       if (saveDc !== null && casterBonus !== null) {
-        const { mode } = saveRollMode({ conditions: caster.conditions, ability: "con", ruleset: state.ruleset });
-        const penalty = getExhaustionD20Penalty(caster.conditions, state.ruleset);
-        const rolled = await ctx.dice({ counts: { 20: 1 }, modifier: casterBonus + penalty, label: `Counterspell: CON save (DC ${saveDc})`, mode, senderName: caster.name });
+        // The caster's Constitution save, through the engine like any other: its conditions (the 2024 Exhaustion penalty is in `bonus`)
+        // and, once `ctx.creatureFor` is supplied, its features. The spell being countered is magic, which the save states.
+        const d20 = saveRollMode({ creature: d20CreatureOf(ctx, caster), ability: "con", ruleset: state.ruleset, against: ["magic"] });
+        const rolled = await ctx.dice({ counts: { 20: 1 }, modifier: casterBonus + d20.bonus, label: `Counterspell: CON save (DC ${saveDc})`, mode: d20.mode, senderName: caster.name });
         if (rolled === null) return { counterId: c.instance_id, counterSpell: chosen.record.name, stopped: false };
         const total = rolled.result.total;
         return { counterId: c.instance_id, counterSpell: chosen.record.name, save: { total, dc: saveDc }, stopped: total < saveDc };
@@ -837,7 +852,7 @@ export async function applyResolvingCommand(state: FightState, command: Resolvin
     if (!limitAvailability(attacker, useKey, { per_day: 1 }).available) return null;
     const delivery = attack.delivery === "melee_or_ranged" ? (near ? "melee" : "ranged") : attack.delivery;
     const { mode } = attackRollMode({
-      attackerConditions: attacker.conditions, targetConditions: target.conditions, delivery, withinFiveFeet: near,
+      attacker: d20CreatureOf(ctx, attacker), target: d20CreatureOf(ctx, target), delivery, withinFiveFeet: near,
       hostileWithinFiveFeetOfAttacker: facts.hostileWithinFiveFeetOfAttacker, longRange: facts.longRange, ruleset: holder.state.ruleset,
     });
     const flanked = enemyBesideTarget(holder.state.combatants, attacker.instance_id, target, env.factions);
@@ -1084,7 +1099,7 @@ export async function applyResolvingCommand(state: FightState, command: Resolvin
         const near = cast.withinFiveFeet ?? withinFiveFeet(live(), target);
         if (near === null) refuse(`Say whether ${caster.name} is within five feet of ${target.name}: one of them has no place on the map.`);
         const perTarget: ResolutionContext = { ...ctx, dice: makeDice(env.rollDie, attackSupply(cast.faces?.attacks?.[index] ?? undefined), env.posted) };
-        const done = await resolveAttackOn(perTarget, { attacker: live(), entry: entry.entry, target, withinFiveFeet: near as boolean, magical: true, ...rangedFacts(live(), target, entry.entry, near as boolean) });
+        const done = await resolveAttackOn(perTarget, { attacker: live(), entry: entry.entry, target, withinFiveFeet: near as boolean, with: "spell", magical: true, ...rangedFacts(live(), target, entry.entry, near as boolean) });
         collected.push({ type: "resolved", resolved: done.summary });
       }
       if (targets.length > 0) giveAwayLocation(caster.instance_id);

@@ -66,13 +66,7 @@
         @update:model-value="(v) => patch({ temp_hp: Number(v) })"
       />
     </label>
-    <AcFormField
-      class="col-span-2 sm:col-span-3"
-      :breakdown="acBreakdown"
-      :natural-seed="naturalSeed"
-      :model-value="form.ac_formula"
-      @update:model-value="(v) => patch({ ac_formula: v })"
-    />
+    <AcBreakdownField class="col-span-2 sm:col-span-3" :breakdown="acBreakdown" />
     <label class="block">
       <span class="field-label">Speed (ft)</span>
       <AppInput
@@ -185,7 +179,7 @@ import type { AbilitiesFormSlice } from "./partyMemberForm.types";
 import type { SkillProficiencies } from "@/types/party.types";
 import { passiveScore, type JackOfAllTrades } from "@/rules/skillCheck";
 import type { AcBreakdown } from "@/rules/armorClass";
-import AcFormField from "./AcFormField.vue";
+import AcBreakdownField from "./AcBreakdownField.vue";
 import { ordinal } from "@/lib/ordinal";
 
 const ABILITY_STATS = [
@@ -197,12 +191,10 @@ const ABILITY_STATS = [
   { key: "cha" as const, label: "CHA" },
 ];
 
-const { form, spellSlotMaxes, skillProficiencies, profBonus, jack, acBreakdown, naturalSeed = null, speciesDarkvisionFeet = 0 } = defineProps<{
+const { form, spellSlotMaxes, skillProficiencies, profBonus, jack, acBreakdown, speciesDarkvisionFeet = 0 } = defineProps<{
   form: AbilitiesFormSlice;
   /** The AC as the character is right now, from `useArmorClass().acBreakdownFor`. */
   acBreakdown: AcBreakdown;
-  /** The species' natural armor AC, to seed the natural armor option. */
-  naturalSeed?: number | null;
   /** What the species already grants, shown so nobody types it again (0 for none). */
   speciesDarkvisionFeet?: number;
   spellSlotMaxes: number[];

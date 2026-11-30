@@ -1,0 +1,74 @@
+// What an invention's declared mechanics do to the person who holds the item, as passive effects (#911 wave 5b).
+//
+// The draft keeps `mechanics` as the model declared them, for the DM to read and for the budget check. The item the DM
+// approves also needs them as data in the rule engine's vocabulary, so the draft carries the same list a second time as
+// `passive`, worked out here once, when the draft is built (never at run time), and the approve function copies it into
+// `items.mechanics`. An effect holds while the item is equipped, and only while attuned when the item asks for attunement.
+//
+// Not mapped, on purpose: `attack_bonus` (a weapon's bonus belongs to that weapon, and a held-item effect would bonus
+// every attack), `extra_damage`, `healing`, `spell` and `charges` (not passive), `minor` (prose). An `advantage` whose
+// target the engine cannot name stays in the item's text and is reported back in `unmapped`.
+
+import type { PassiveEffect } from "../../../../src/systems/dnd5e/engine/effects.types.ts";
+import type { InventionMechanic } from "./types.ts";
+
+const ABILITIES: Record<string, "str" | "dex" | "con" | "int" | "wis" | "cha"> = {
+  strength: "str", str: "str", dexterity: "dex", dex: "dex", constitution: "con", con: "con",
+  intelligence: "int", int: "int", wisdom: "wis", wis: "wis", charisma: "cha", cha: "cha",
+};
+
+const SKILL_KEYS = [
+  "acrobatics", "animal_handling", "arcana", "athletics", "deception", "history", "insight", "intimidation", "investigation",
+  "medicine", "nature", "perception", "performance", "persuasion", "religion", "sleight_of_hand", "stealth", "survival",
+] as const;
+
+type Test = Extract<PassiveEffect, { kind: "d20_mode" }>["test"];
+
+/** The d20 Test an advantage names, when it names one the engine has; null for anything else (it stays prose). */
+function testFor(on: string): Test | null {
+  const text = on.toLowerCase().replace(/[()]/g, " ").replace(/\s+/g, " ").trim();
+  if (text === "initiative" || text === "initiative rolls") return { roll: "initiative" };
+  if (text === "death saving throws" || text === "death saves") return { roll: "death_save" };
+  if (text === "saving throws" || text === "all saving throws" || text === "saves") return { roll: "save" };
+  const save = /^(\w+) (?:saving throws?|saves?)$/.exec(text);
+  if (save?.[1] !== undefined && ABILITIES[save[1]] !== undefined) return { roll: "save", abilities: [ABILITIES[save[1]]] };
+  const check = /^(\w+) (?:checks?|ability checks?)$/.exec(text);
+  if (check?.[1] !== undefined && ABILITIES[check[1]] !== undefined) return { roll: "check", abilities: [ABILITIES[check[1]]] };
+  const skill = SKILL_KEYS.find((key) => text === key.replace(/_/g, " ") || text === `${key.replace(/_/g, " ")} checks`);
+  if (skill !== undefined) return { roll: "check", skills: [skill] };
+  return null;
+}
+
+export interface InventionPassive {
+  passive: PassiveEffect[];
+  /** The advantage targets that stayed prose, one sentence each, for the draft's adjustments. */
+  unmapped: string[];
+}
+
+export function inventionPassive(mechanics: InventionMechanic[], opts: { attuned: boolean }): InventionPassive {
+  const when = opts.attuned ? { when: { attuned: true } } : {};
+  const passive: PassiveEffect[] = [];
+  const unmapped: string[] = [];
+  for (const m of mechanics) {
+    switch (m.kind) {
+      case "ac_bonus":
+        passive.push({ kind: "ac_bonus", add: [{ kind: "flat", value: m.value }], ...when });
+        break;
+      case "save_bonus":
+        passive.push({ kind: "d20_bonus", test: { roll: "save" }, add: [{ kind: "flat", value: m.value }], ...when });
+        break;
+      case "resistance":
+        passive.push({ kind: "defense", level: "resistance", damage_types: [m.damage_type.toLowerCase()], ...when });
+        break;
+      case "advantage": {
+        const test = testFor(m.on);
+        if (test === null) unmapped.push(`Advantage on ${m.on} is in the item's text only, not applied automatically.`);
+        else passive.push({ kind: "d20_mode", test, mode: "advantage", ...when });
+        break;
+      }
+      default:
+        break;
+    }
+  }
+  return { passive, unmapped };
+}

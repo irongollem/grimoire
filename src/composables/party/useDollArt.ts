@@ -1,6 +1,6 @@
 import { toValue, type MaybeRefOrGetter } from "vue";
 import { templateSizeFor, type DollOutfit } from "@edge-shared/paperDoll/types.ts";
-import { useArmorClass } from "@/composables/party/useArmorClass";
+import { useWornGear } from "@/composables/party/useWornGear";
 import { useSpeciesByIds } from "@/composables/rules/useSpecies";
 import { outfitPicture, pickDollArt, type DollArt, type DollPicture } from "@/lib/paperDoll/dollStack";
 import { dollOutfitFor } from "@/lib/paperDoll/outfit";
@@ -21,7 +21,7 @@ export interface MemberDoll {
  */
 export function useDollArt(members: MaybeRefOrGetter<PartyMember[]>) {
   const { data: speciesById } = useSpeciesByIds(() => toValue(members).map((m) => m.species_id));
-  const { wornGearFor } = useArmorClass();
+  const { wornGearFor } = useWornGear();
 
   /** Resolve the member's art and worn outfit from the currently loaded species and gear. */
   function dollFor(member: PartyMember): MemberDoll {

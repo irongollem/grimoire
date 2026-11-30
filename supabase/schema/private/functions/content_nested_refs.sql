@@ -10,7 +10,7 @@ CREATE FUNCTION private.content_nested_refs(p_kind text, p_id uuid) RETURNS TABL
     AS $_$
 declare
   v_table text := case p_kind
-    when 'species' then 'species' when 'class' then 'custom_classes'
+    when 'species' then 'species' when 'background' then 'backgrounds' when 'class' then 'custom_classes'
     when 'subclass' then 'custom_subclasses' end;
   v_row jsonb;
 begin
@@ -21,10 +21,22 @@ begin
   if v_row is null then
     return;
   end if;
-  if p_kind in ('class', 'subclass') and jsonb_typeof(v_row -> 'features') = 'object' then
+  if p_kind in ('class', 'subclass', 'species', 'background') and jsonb_typeof(v_row -> 'features') = 'object' then
     return query
       select 'feat'::text, private.try_uuid(f.ref), m.lvl
         from jsonb_each(v_row -> 'features') as m(lvl, ids),
+             jsonb_array_elements_text(
+               case when jsonb_typeof(m.ids) = 'array' then m.ids else '[]'::jsonb end) as f(ref)
+       where private.try_uuid(f.ref) is not null;
+  end if;
+  if p_kind = 'background' and private.try_uuid(v_row -> 'origin_feat' ->> 'feature_id') is not null then
+    return query select 'feat'::text, private.try_uuid(v_row -> 'origin_feat' ->> 'feature_id'), '1'::text;
+  end if;
+  if p_kind = 'species' and jsonb_typeof(v_row -> 'subraces') = 'array' then
+    return query
+      select 'feat'::text, private.try_uuid(f.ref), m.lvl
+        from jsonb_array_elements(v_row -> 'subraces') as sub(entry),
+             jsonb_each(case when jsonb_typeof(sub.entry -> 'features') = 'object' then sub.entry -> 'features' else '{}'::jsonb end) as m(lvl, ids),
              jsonb_array_elements_text(
                case when jsonb_typeof(m.ids) = 'array' then m.ids else '[]'::jsonb end) as f(ref)
        where private.try_uuid(f.ref) is not null;

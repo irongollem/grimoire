@@ -115,8 +115,20 @@ const ctx = (over: Partial<OptionContext> = {}): OptionContext => ({
 describe("optionsFor", () => {
   // SRD 5.1 "Paladin" Fighting Style: Defense, Dueling, Great Weapon Fighting, Protection (no Archery)
   it("a Paladin's 2014 fighting styles exclude Archery", () => {
-    const names = optionsFor({ kind: "option", set: "fighting_style" }, ctx({ ruleset: "2014", className: "Paladin" })).map((o) => o.value);
-    expect(names).toEqual(["Defense", "Dueling", "Great Weapon Fighting", "Protection"]);
+    const options = optionsFor({ kind: "option", set: "fighting_style" }, ctx({ ruleset: "2014", className: "Paladin" }));
+    // What is stored is the key; the label is the display name.
+    expect(options.map((o) => o.value)).toEqual(["defense", "dueling", "great-weapon-fighting", "protection"]);
+    expect(options.map((o) => o.label)).toEqual(["Defense", "Dueling", "Great Weapon Fighting", "Protection"]);
+  });
+
+  // Bug caught: a species' trait offered where a feat is picked (a "dedicated" row treated as free), so a player could take
+  // Powerful Build at level 4. The kind is the marker; a dedicated row is never a feat option, whatever it is called.
+  it("never offers a species trait or a background feature as a feat, even one that looks like a feat", () => {
+    const trait = feat("t", "Tough", { kind: "species_trait" as never, feat_category: null });
+    const background = feat("b", "Alert", { kind: "background_feature" as never, feat_category: "origin" });
+    const real = feat("f", "Lucky");
+    const offered = optionsFor({ kind: "feat", categories: null }, ctx({ feats: [trait, background, real] })).map((o) => o.value);
+    expect(offered).toEqual(["f"]);
   });
 
   it("Grappler 2024 is unavailable at Str 12 Dex 12 with the book's wording", () => {

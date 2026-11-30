@@ -2,6 +2,7 @@ import {
   DEFENSE_LEVELS,
   MOVEMENTS,
   PROMPT_TRIGGERS,
+  RESTRICTED_GEAR,
   ROLL_KINDS,
   SENSES,
   SPEED_OPS,
@@ -37,6 +38,8 @@ export type FieldSpec = { key: string; label: string; hint?: string; showIf?: (e
   | { type: "text"; placeholder?: string; optional?: boolean }
   | { type: "strings"; placeholder?: string }
   | { type: "boolean" }
+  /** A few ticks: the key holds the ticked options, in the order listed, and is left off when none are ticked. */
+  | { type: "checks"; options: Option[] }
   | { type: "amounts" }
   | { type: "by_level" }
   | { type: "test" }
@@ -123,6 +126,7 @@ export function describeTest(test: D20Test): string {
   }
   if ((test.roll === "check" || test.roll === "save") && test.abilities) parts.push(test.abilities.map(ability).join("/"));
   if (test.roll === "check" && test.skills) parts.push(test.skills.map((s) => s.replace(/_/g, " ")).join(", "));
+  if (test.roll === "check" && test.skill_only) parts.push("made with a skill");
   if (test.roll === "check" && test.unproficient_only) parts.push("you are not proficient in");
   if (test.roll === "save" && test.against) parts.push(`against ${test.against.join(", ")}`);
   return parts.join(" ");
@@ -136,7 +140,14 @@ export const ARMOR_OPTIONS: Option[] = [
   { value: "medium", label: "Medium armor" },
   { value: "heavy", label: "Heavy armor" },
   { value: "not_heavy", label: "Any but heavy armor" },
+  { value: "any", label: "Any armor" },
 ];
+
+/** What an `armor_restriction` can forbid, as the editor words it. */
+export const RESTRICTED_GEAR_OPTIONS: Option[] = RESTRICTED_GEAR.map((value) => ({
+  value,
+  label: value === "shield" ? "Shields" : `${titleCase(value)} armor`,
+}));
 
 export function describeWhen(when: When | undefined): string {
   if (!when) return "";
@@ -146,8 +157,9 @@ export function describeWhen(when: When | undefined): string {
   if (when.toggle) parts.push(`while ${when.toggle} is on`);
   if (when.condition) parts.push(`while ${when.condition}`);
   if (when.ruleset) parts.push(`${when.ruleset} rules`);
-  if (when.equipped) parts.push("equipped");
-  if (when.attuned) parts.push("attuned");
+  if (when.equipped === true) parts.push("equipped");
+  if (when.equipped === false) parts.push("works without being worn");
+  if (when.attuned) parts.push("needs attunement");
   return parts.length > 0 ? ` (${parts.join(", ")})` : "";
 }
 
@@ -160,6 +172,15 @@ const against = (e: PassiveEffect): string => (e.side === "against" ? ", against
 const added = (amounts: readonly Amount[]): string => {
   const [only] = amounts;
   return amounts.length === 1 && only?.kind === "flat" ? signed(only.value) : `+ ${describeAmounts(amounts)}`;
+};
+/** A roll bonus in words: "+1", "+1d4", "+2 + 1d4", "half proficiency bonus". */
+const bonusText = (add: readonly Amount[], dice: string | undefined): string => {
+  if (add.length > 0) {
+    const [only] = add;
+    const numbers = add.length === 1 && only?.kind === "flat" ? signed(only.value) : describeAmounts(add);
+    return dice === undefined ? numbers : `${numbers} + ${dice}`;
+  }
+  return dice === undefined ? "+0" : dice.startsWith("-") ? dice : `+${dice}`;
 };
 
 const SPECS: Record<PassiveEffectKind, Omit<PassiveKindSpec, "kind">> = {
@@ -186,7 +207,7 @@ const SPECS: Record<PassiveEffectKind, Omit<PassiveKindSpec, "kind">> = {
     blank: () => ({ kind: "d20_bonus", test: { roll: "any" }, add: [flat(1)] }),
     describe: (e) =>
       e.kind === "d20_bonus"
-        ? `${[e.add.length > 0 ? describeAmounts(e.add) : null, e.dice ?? null].filter((p) => p !== null).join(" + ")} to ${describeTest(e.test)}${against(e)}`
+        ? `${bonusText(e.add, e.dice)} to ${describeTest(e.test)}${against(e)}`
         : "",
   },
   d20_floor: {
@@ -225,6 +246,16 @@ const SPECS: Record<PassiveEffectKind, Omit<PassiveKindSpec, "kind">> = {
     fields: [{ key: "value", label: "At least", type: "number", min: 0 }],
     blank: () => ({ kind: "ac_floor", value: 10 }),
     describe: (e) => (e.kind === "ac_floor" ? `AC at least ${e.value}` : ""),
+  },
+  armor_restriction: {
+    label: "Can't use armor",
+    hint: "Worn gear of these kinds adds nothing to armor class, like a tortle's shell.",
+    fields: [{ key: "forbids", label: "Gear that adds nothing", type: "checks", options: RESTRICTED_GEAR_OPTIONS }],
+    blank: () => ({ kind: "armor_restriction", forbids: ["heavy"] }),
+    describe: (e) =>
+      e.kind === "armor_restriction" && e.forbids.length > 0
+        ? `Can't use ${RESTRICTED_GEAR_OPTIONS.filter((o) => e.forbids.some((g) => g === o.value)).map((o) => o.label.toLowerCase()).join(", ")}`
+        : "",
   },
   speed: {
     label: "Speed",

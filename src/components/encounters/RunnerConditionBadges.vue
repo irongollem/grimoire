@@ -63,7 +63,7 @@
     @click.stop="store.toggleReaction(combatant.instance_id)"
   />
 
-  <ConditionPicker :conditions="displayConditions" @pick="onConditionPickerPick" @custom="openNewEditor" />
+  <ConditionPicker :conditions="displayConditions" :spell-effects="combatant.type === 'player'" @pick="onConditionPickerPick" @custom="openNewEditor" />
 
   <ConditionEditor
     :open="editor !== null"

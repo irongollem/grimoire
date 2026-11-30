@@ -72,6 +72,11 @@
       </div>
     </dl>
 
+    <!-- What it does, for a feature with no rules text of its own (an extra feature, a fighting style) -->
+    <ul v-if="effectLines.length > 0" class="space-y-0.5">
+      <li v-for="(line, i) in effectLines" :key="`${i}:${line}`" class="text-caption text-muted-foreground">{{ line }}</li>
+    </ul>
+
     <div v-if="canExpand && expanded" class="rounded-md bg-muted/30 border border-border/60 px-3 py-2">
       <RichTextViewer :content="description!" />
     </div>
@@ -85,8 +90,9 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
 import FeatureUsesControl from "@/components/features/FeatureUsesControl.vue";
 import type { FeaturePick } from "@/components/features/featurePicks";
+import { describePassive } from "@/components/features/mechanics/passiveKinds";
 import type { GrantedFeature, ResourcePool } from "@/rules/features/characterFeatures";
-import { poolLabel } from "@/rules/features/characterFeatures";
+import { isClassGrant, poolLabel } from "@/rules/features/characterFeatures";
 import { costsOf } from "@/rules/features/resolve";
 import type { Activation, FeatCategory, Recharge } from "@/rules/features/mechanics.types";
 import type { Remaining } from "@/rules/features/uses";
@@ -130,6 +136,13 @@ const CATEGORY_LABEL: Record<FeatCategory, string> = {
 const feature = computed(() => granted.feature);
 const description = computed(() => feature.value.description);
 
+/** One line per effect (two that read alike both show: they stack, so the list is keyed by position as well as text), for a feature given to this character or one with no words of its own: its effects are all it says. */
+const effectLines = computed(() =>
+  granted.grant.kind === "granted" || description.value === null || description.value === ""
+    ? (granted.mechanics.passive ?? []).map(describePassive)
+    : [],
+);
+
 const title = computed(() => {
   const name = variant === null ? feature.value.name : `${feature.value.name} (${variant})`;
   return granted.scalingValue === null ? name : `${name} · ${granted.scalingValue}`;
@@ -154,6 +167,7 @@ const levelText = computed(() => {
     if (grant.via === "origin") return "Origin feat";
     return grant.atLevel === null ? null : `Level ${grant.atLevel}`;
   }
+  if (!isClassGrant(grant)) return null;
   if (grant.levelsGained.length === 0) return null;
   return grant.levelsGained.length === 1
     ? `Level ${grant.levelsGained[0]}`
@@ -189,7 +203,7 @@ const usesView = computed(() => {
 });
 
 const isSpellcasting = computed(() => {
-  if (granted.grant.kind === "feat") return false;
+  if (!isClassGrant(granted.grant)) return false;
   const name = feature.value.name.toLowerCase();
   return name.includes("spellcasting") || name === "pact magic";
 });

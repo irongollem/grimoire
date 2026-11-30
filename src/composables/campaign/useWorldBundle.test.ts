@@ -25,6 +25,8 @@ import {
   remapCustomSubclassForImport,
   remapPartyMemberForImport,
   remapSpeciesForImport,
+  remapSpeciesTraitForImport,
+  upgradeBundleSpecies,
   remapSpellForImport,
   stripPartyMemberRow,
   upgradeBundleCoins,
@@ -33,6 +35,8 @@ import {
 } from "./useWorldBundle";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+type Row = Record<string, unknown>;
 
 function emptyBundle(over: Partial<GrimoireBundle> = {}): GrimoireBundle {
   return {
@@ -181,7 +185,63 @@ describe("remapSpeciesForImport", () => {
   it("drops the DM note a bundle from before #983 still carries, since the column is gone", () => {
     const ctx: ImportRemapCtx = { idMap: new Map([["sp-1", "sp-new"]]), campaignId: "camp-new", userId: "dm-importer" };
     const row = remapSpeciesForImport({ id: "sp-1", name: "Kenku", notes: "the exporter's secret", campaign_id: "camp-old", user_id: "dm-old" }, ctx);
-    expect(row).toEqual({ id: "sp-new", name: "Kenku", speed: { walk: 30 }, campaign_id: "camp-new", user_id: "dm-importer" });
+    expect(row).toEqual({ id: "sp-new", name: "Kenku", speed: { walk: 30 }, features: {}, campaign_id: "camp-new", user_id: "dm-importer" });
+  });
+
+  // Bug caught: an old bundle's species arriving with its traits dropped (or its old columns inserted as they came, which fails
+  // the whole import). The upgrade runs at parse; the traits arrive as rows, their effects with them.
+  it("brings an old bundle's species in with its traits as rows, and its darkvision and carry as effects", () => {
+    const old = emptyBundle({
+      species: [{
+        id: "sp-old", name: "Owlkin", speed: { walk: 30 }, source: null, ruleset: "2014",
+        traits: [
+          { name: "Moonlit Eyes", description: "You have Darkvision with a range of 120 feet." },
+          { name: "Broad Frame", description: "x", carries_as_larger: true },
+          { name: "Feathers", description: "Your Armor Class is 13 plus your Dexterity modifier." },
+        ],
+        natural_armor_ac: 13,
+        subraces: [{ name: "Far", description: "", traits: [{ name: "Keen", description: "Blindsight 10 ft." }] }],
+      }],
+    });
+    const up = upgradeBundleSpecies(old);
+    const species = up.species![0]!;
+    expect(species).not.toHaveProperty("traits");
+    expect(species).not.toHaveProperty("natural_armor_ac");
+    const byId = new Map((up.species_traits ?? []).map((t) => [t.id as string, t]));
+    const named = (ids: string[]) => ids.map((id) => byId.get(id)!);
+    const own = named((species.features as Record<string, string[]>)["1"]!);
+    expect(own.map((t) => [t.name, t.kind])).toEqual([["Moonlit Eyes", "species_trait"], ["Broad Frame", "species_trait"], ["Feathers", "species_trait"]]);
+    expect(own[0]!.mechanics).toEqual({ passive: [{ kind: "sense", sense: "darkvision", feet: 120 }] });
+    expect(own[1]!.mechanics).toEqual({ passive: [{ kind: "size", purpose: "carry", steps: 1 }] });
+    expect(own[2]!.mechanics).toEqual({ passive: [{ kind: "ac_base", label: "Natural Armor", base: 13, add: [{ kind: "ability", ability: "dex" }], allows_shield: true }] });
+    const sub = (species.subraces as Row[])[0]!;
+    expect(sub).not.toHaveProperty("traits");
+    expect(named((sub.features as Record<string, string[]>)["1"]!)[0]!.mechanics).toEqual({ passive: [{ kind: "sense", sense: "blindsight", feet: 10 }] });
+    // The rows take the importer's own ids through the same id map as the species.
+    const idMap = buildIdMap(up);
+    expect(own.every((t) => idMap.has(t.id as string))).toBe(true);
+  });
+
+  it("gives a natural armour base no trait states a trait of its own, and leaves a current species alone", () => {
+    const up = upgradeBundleSpecies(emptyBundle({ species: [{ id: "a", speed: { walk: 30 }, traits: [], natural_armor_ac: 15 }] }));
+    expect(up.species_traits).toHaveLength(1);
+    expect(up.species_traits![0]).toMatchObject({ name: "Natural Armor", mechanics: { passive: [{ kind: "ac_base", base: 15, add: [], allows_shield: true }] } });
+    const current = emptyBundle({ species: [{ id: "b", speed: { walk: 30 }, features: { "1": ["t"] } }] });
+    expect(upgradeBundleSpecies(current)).toBe(current);
+  });
+
+  // Bug caught: the species arriving with the exporter's trait ids, which name rows the importer cannot read, so every trait
+  // of an imported species would vanish. Each id becomes the importer's own copy of the row that travelled with it.
+  it("points a species and its subraces at the importer's own copies of their trait rows", () => {
+    const ctx: ImportRemapCtx = { idMap: new Map([["t-old", "t-new"], ["s-old", "s-new"]]), campaignId: "camp-new", userId: "dm-importer" };
+    const row = remapSpeciesForImport(
+      { id: "sp-1", speed: { walk: 30 }, features: { "1": ["t-old"] }, subraces: [{ name: "A", description: "", features: { "1": ["s-old"] } }] },
+      ctx,
+    );
+    expect(row.features).toEqual({ "1": ["t-new"] });
+    expect(row.subraces).toEqual([{ name: "A", description: "", features: { "1": ["s-new"] } }]);
+    expect(remapSpeciesTraitForImport({ id: "t-old", name: "Heft", kind: "species_trait", campaign_id: "camp-old", user_id: "dm-old" }, ctx))
+      .toEqual({ id: "t-new", name: "Heft", kind: "species_trait", campaign_id: "camp-new", user_id: "dm-importer" });
   });
 
   it("keeps a bundled species' own speed, or one its subraces all carry", () => {

@@ -1,8 +1,10 @@
 import type { AbilityKey } from "../characterCreation.ts";
+import { fightingStyleOption, type FightingStyleOption } from "../../data/fightingStyles.ts";
 import type { ClassFeature } from "../../types/feature.types.ts";
 import type { PartyMember } from "../../types/party.types.ts";
 import type { Activation, DamageRider, FeatureEffect, FeatureMechanics, Recharge, UsesCost } from "./mechanics.types.ts";
 import { parseMechanics } from "./mechanics.ts";
+import { ABILITY_KEYS, isMember, isRecord } from "./parsePrimitives.ts";
 import { ridersFor, riderDice, scalingAt, usesMaxAt, rechargeAt, type AttackShape } from "./resolve.ts";
 
 /**
@@ -24,13 +26,50 @@ export type FeatureGrant =
       /** Every class level (<= classLevel) at which the table lists the feature. */
       levelsGained: number[];
     }
-  | { kind: "feat"; via: "level" | "origin"; atLevel: number | null };
+  | { kind: "feat"; via: "level" | "origin"; atLevel: number | null }
+  /** A trait of the character's species or chosen subrace (#911 wave 3a): granted by what the character is, not by a class. */
+  | { kind: "species"; speciesName: string; subraceName: string | null }
+  | { kind: "subrace"; speciesName: string; subraceName: string | null }
+  /** The feature of the character's background (#911 wave 3b): granted by where the character comes from. */
+  | { kind: "background"; backgroundName: string }
+  /**
+   * A feature given to this one character, outside its classes, by the DM or the player (`class_choices.granted_features`, #911):
+   * the home of a bespoke number. It is not a feat, so it is never counted as one and has no level.
+   */
+  | { kind: "granted"; atLevel: null };
+
+/** The grant of a feature a class or subclass gives, narrowed; false for a feat and for a species trait. */
+export function isClassGrant(grant: FeatureGrant): grant is Extract<FeatureGrant, { kind: "class" | "subclass" }> {
+  return grant.kind === "class" || grant.kind === "subclass";
+}
 
 export interface GrantedFeature {
   feature: ClassFeature;
   mechanics: FeatureMechanics;
   grant: FeatureGrant;
   scalingValue: string | null;
+  /**
+   * A feat taken at a level: the ability this character raised with it, from that level's record
+   * (`chosenFeatAbility`). Absent for everything else, and for a feat with none recorded (an origin feat).
+   */
+  featAbility?: AbilityKey;
+}
+
+/**
+ * The ability a level's record says was raised for a feat (`LevelChoiceRecord.featAbilityChoices`). The one reader of
+ * that field, shared by the spell grant at level-up and the effect numbers on the sheet. Untrusted jsonb: anything
+ * that is not an ability is none.
+ */
+export function chosenFeatAbility(record: unknown, featId: string): AbilityKey | null {
+  if (!isRecord(record) || !isRecord(record.featAbilityChoices)) return null;
+  const chosen = record.featAbilityChoices[featId];
+  return isMember(ABILITY_KEYS, chosen) ? chosen : null;
+}
+
+/** The record of the level a feat was taken at, read out of `level_choices`; null when the level has no record. */
+function levelRecord(levelChoices: Record<string, unknown>, level: number): unknown {
+  const entry = levelChoices[String(level)];
+  return isRecord(entry) ? entry.record : null;
 }
 
 export interface GrantedClassInput {
@@ -41,8 +80,26 @@ export interface GrantedClassInput {
   subclassMap: Record<string, string[]> | null;
 }
 
+/** The part of a species (and its chosen subrace) that grants features: its per-level id maps. */
+export interface GrantedSpeciesInput {
+  speciesName: string;
+  subraceName: string | null;
+  speciesMap: Record<string, string[]> | null;
+  subraceMap: Record<string, string[]> | null;
+}
+
+/** The part of a background that grants features: its name and its per-level id map. */
+export interface GrantedBackgroundInput {
+  backgroundName: string;
+  map: Record<string, string[]> | null;
+}
+
 export interface GrantedFeaturesInput {
   classes: GrantedClassInput[];
+  /** The character's species and subrace, whose trait rows are granted beside the classes' features. Absent: none. */
+  species?: GrantedSpeciesInput | null;
+  /** The character's background, whose feature row is granted beside the species' traits. Absent: none. */
+  background?: GrantedBackgroundInput | null;
   /** Must also hold the replacement rows named in `class_choices.feature_swaps` (see `featureIdsNeeded`). */
   featuresById: ReadonlyMap<string, ClassFeature>;
   classChoices: Record<string, unknown>;
@@ -55,9 +112,26 @@ function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((v) => typeof v === "string");
 }
 
+/** Stored picks as a list; a legacy single string counts as one pick, anything else as none. */
+export function storedPicks(classChoices: Record<string, unknown>, key: string): string[] {
+  if (!Object.hasOwn(classChoices, key)) return [];
+  const value = classChoices[key];
+  if (typeof value === "string") return [value];
+  if (Array.isArray(value)) return value.filter((v): v is string => typeof v === "string");
+  return [];
+}
+
 /** Ids of the feats on the character; anything but a string array is ignored (untrusted jsonb). */
 export function featIdsOf(classChoices: Record<string, unknown>): string[] {
   return isStringArray(classChoices.feats) ? classChoices.feats : [];
+}
+
+/**
+ * Ids of the features given to this one character outside its classes (`class_choices.granted_features`); anything but a
+ * string array is ignored (untrusted jsonb). Not feats: `featIdsOf` never lists them.
+ */
+export function grantedFeatureIdsOf(classChoices: Record<string, unknown>): string[] {
+  return isStringArray(classChoices.granted_features) ? classChoices.granted_features : [];
 }
 
 /**
@@ -82,8 +156,14 @@ export function swapsOf(classChoices: Record<string, unknown>): Record<string, s
 export function featureIdsNeeded(
   classes: GrantedClassInput[],
   classChoices: Record<string, unknown>,
+  species?: GrantedSpeciesInput | null,
+  background?: GrantedBackgroundInput | null,
 ): string[] {
   const ids = new Set<string>();
+  for (const map of [species?.speciesMap, species?.subraceMap, background?.map]) {
+    if (!map) continue;
+    for (const list of Object.values(map)) for (const id of list) ids.add(id);
+  }
   for (const cls of classes) {
     for (const map of [cls.classMap, cls.subclassMap]) {
       if (!map) continue;
@@ -91,6 +171,7 @@ export function featureIdsNeeded(
     }
   }
   for (const id of featIdsOf(classChoices)) ids.add(id);
+  for (const id of grantedFeatureIdsOf(classChoices)) ids.add(id);
   // A Tasha's replacement sits in no class map, so its id is only known from the swap record.
   for (const id of Object.values(swapsOf(classChoices))) ids.add(id);
   return [...ids];
@@ -181,6 +262,51 @@ export function grantedFeatures(input: GrantedFeaturesInput): GrantedFeature[] {
     }
   }
 
+  out.push(...fightingStyleGrants(input.classes, input.classChoices));
+
+  // The species' traits and the subrace's, at the levels their maps list them. A trait is the character's from the
+  // level its map says; level 1 is always reached, even for a character with no class levels yet.
+  if (input.species) {
+    const reached = Math.max(input.characterLevel, 1);
+    const sources = [
+      { kind: "species" as const, map: input.species.speciesMap },
+      { kind: "subrace" as const, map: input.species.subraceMap },
+    ];
+    for (const source of sources) {
+      const emitted = new Set<string>();
+      for (const [id] of gainedLevels(source.map, reached)) {
+        const feature = input.featuresById.get(id);
+        if (!feature || emitted.has(id)) continue;
+        emitted.add(id);
+        const { mechanics } = parseMechanics(feature.mechanics);
+        out.push({
+          feature,
+          mechanics,
+          grant: { kind: source.kind, speciesName: input.species.speciesName, subraceName: input.species.subraceName },
+          scalingValue: scalingFor(mechanics, input.characterLevel),
+        });
+      }
+    }
+  }
+
+  // The background's feature, at the levels its map lists it (level 1, like a species' traits).
+  if (input.background) {
+    const reached = Math.max(input.characterLevel, 1);
+    const emitted = new Set<string>();
+    for (const [id] of gainedLevels(input.background.map, reached)) {
+      const feature = input.featuresById.get(id);
+      if (!feature || emitted.has(id)) continue;
+      emitted.add(id);
+      const { mechanics } = parseMechanics(feature.mechanics);
+      out.push({
+        feature,
+        mechanics,
+        grant: { kind: "background", backgroundName: input.background.backgroundName },
+        scalingValue: scalingFor(mechanics, input.characterLevel),
+      });
+    }
+  }
+
   const originId = typeof input.classChoices.origin_feat_id === "string" ? input.classChoices.origin_feat_id : null;
   const feats: { granted: GrantedFeature; sortLevel: number }[] = [];
   let originUsed = false;
@@ -199,24 +325,93 @@ export function grantedFeatures(input: GrantedFeaturesInput): GrantedFeature[] {
       const levels = levelsMentioning(input.levelChoices, id);
       atLevel = nth < levels.length ? levels[nth] : null;
     }
+    // Taken twice, each grant reads its own level's record.
+    const featAbility = atLevel === null ? null : chosenFeatAbility(levelRecord(input.levelChoices, atLevel), id);
     feats.push({
       granted: {
         feature,
         mechanics,
         grant: { kind: "feat", via: isOrigin ? "origin" : "level", atLevel },
         scalingValue: scalingFor(mechanics, input.characterLevel),
+        ...(featAbility === null ? {} : { featAbility }),
       },
       sortLevel: atLevel === null ? 0 : atLevel,
     });
   });
   feats.sort((a, b) => a.sortLevel - b.sortLevel);
   for (const f of feats) out.push(f.granted);
+
+  // What was given to this one character: its own list, read like a feat's row but counted as none.
+  const given = new Set<string>();
+  for (const id of grantedFeatureIdsOf(input.classChoices)) {
+    const feature = input.featuresById.get(id);
+    if (!feature || given.has(id)) continue;
+    given.add(id);
+    const { mechanics } = parseMechanics(feature.mechanics);
+    out.push({ feature, mechanics, grant: { kind: "granted", atLevel: null }, scalingValue: scalingFor(mechanics, input.characterLevel) });
+  }
   return out;
 }
 
-/** The level a feature's numbers read: the granting class's, or the character's for a feat. */
+/** The id a fighting style option is granted under: it has no row, so its id is made from the set and its key. */
+export function fightingStyleFeatureId(key: string): string {
+  return `option:fighting_style:${key}`;
+}
+
+/** A fighting style option as the feature it grants: a name and its effects, with no row behind it. */
+function fightingStyleFeature(option: FightingStyleOption): ClassFeature {
+  return {
+    id: fightingStyleFeatureId(option.key),
+    user_id: null,
+    campaign_id: null,
+    name: option.name,
+    description: null,
+    kind: "feature",
+    feat_category: null,
+    prerequisites: null,
+    repeatable: false,
+    ability_increase: null,
+    mechanics: option.passive === undefined ? {} : { passive: [...option.passive] },
+    source: null,
+    prerequisite: null,
+    tags: [],
+    open5e_import: false,
+    created_at: "",
+    updated_at: "",
+  };
+}
+
+/**
+ * The 2014 fighting styles the character has picked (`class_choices.fighting_style`, a list of option keys),
+ * each as a feature granted by the class that offers it, so what a style does reaches every resolver like any other effect. A
+ * style no class of the character offers grants nothing.
+ */
+function fightingStyleGrants(classes: readonly GrantedClassInput[], classChoices: Record<string, unknown>): GrantedFeature[] {
+  const out: GrantedFeature[] = [];
+  const seen = new Set<string>();
+  const picks = isStringArray(classChoices.fighting_style) ? classChoices.fighting_style : [];
+  for (const picked of picks) {
+    for (const cls of classes) {
+      const option = fightingStyleOption(cls.className, picked);
+      if (option === null) continue;
+      const feature = fightingStyleFeature(option);
+      if (seen.has(feature.id)) break;
+      seen.add(feature.id);
+      out.push({
+        feature,
+        mechanics: feature.mechanics,
+        grant: { kind: "class", className: cls.className, subclassName: cls.subclassName, classLevel: cls.levels, levelsGained: [] },
+        scalingValue: null,
+      });
+      break;
+    }
+  }
+  return out;
+}
+
+/** The level a feature's numbers read: the granting class's, or the character's for a feat or a species trait. */
 function levelOf(granted: GrantedFeature, characterLevel: number): number {
-  return granted.grant.kind === "feat" ? characterLevel : granted.grant.classLevel;
+  return isClassGrant(granted.grant) ? granted.grant.classLevel : characterLevel;
 }
 
 /** The Monk's Martial Arts die ("d6", "1d8") among a character's granted features, or null. */
@@ -363,6 +558,8 @@ export interface ActionEntry {
   effectLevel: number;
   /** The granting class, whose spell save DC and attack a "spell" effect uses; null for a feat. */
   className: string | null;
+  /** The ability the character raised with the feat behind the entry, or null (not a feat, or none recorded). */
+  featAbility: AbilityKey | null;
 }
 
 /** `characterLevel` is the level a feat's effect reads; a class feature reads its granting class's. */
@@ -387,9 +584,10 @@ export function actionsByActivation(granted: GrantedFeature[], characterLevel: n
     // says the same thing twice. One that spends or switches something is.
     const onlyGroups = (m.actions?.length ?? 0) > 0 && !spends && !m.toggle && !m.effect;
     const effectLevel = levelOf(g, characterLevel);
-    const className = g.grant.kind === "feat" ? null : g.grant.className;
-    // A feature that rolls something but names no action is still something to do: "special".
-    const activation = m.activation ?? (m.effect ? "special" : undefined);
+    const className = isClassGrant(g.grant) ? g.grant.className : null;
+    const featAbility = g.featAbility === undefined ? null : g.featAbility;
+    // A feature that rolls or switches something but names no action is still something to do: "special".
+    const activation = m.activation ?? (m.effect || m.toggle ? "special" : undefined);
     if (activation && !onlyGroups) {
       result[activation].push({
         featureId: g.feature.id,
@@ -402,6 +600,7 @@ export function actionsByActivation(granted: GrantedFeature[], characterLevel: n
         effect: m.effect ?? null,
         effectLevel,
         className,
+        featAbility,
       });
     }
     for (const sub of m.actions ?? []) {
@@ -416,6 +615,7 @@ export function actionsByActivation(granted: GrantedFeature[], characterLevel: n
         effect: sub.effect ?? null,
         effectLevel,
         className,
+        featAbility,
       });
     }
   }
@@ -458,7 +658,7 @@ export function damageRidersFor(
         featureId: g.feature.id,
         rider,
         dice: riderDice(rider, { scalingValue: g.scalingValue, slotLevel }),
-        classLevel: g.grant.kind === "feat" ? null : g.grant.classLevel,
+        classLevel: isClassGrant(g.grant) ? g.grant.classLevel : null,
       });
     }
   }

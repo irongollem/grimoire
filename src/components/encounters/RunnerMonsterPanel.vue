@@ -20,8 +20,8 @@
     <AbilityScoreTable
       :scores="monsterScores"
       :saves="monsterSaves"
-      @roll-ability="(_, label, mod) => emit('roll-check', mod, label + ' Check')"
-      @roll-save="(_, label, bonus) => emit('roll-check', bonus, label + ' Save')"
+      @roll-ability="(key, label, mod) => emit('roll-d20', abilityCheckAsk(key, label, mod))"
+      @roll-save="(key, label, bonus) => emit('roll-d20', abilitySaveAsk(key, label, bonus))"
     />
     <!-- Monster skills -->
     <template v-if="skillEntries.length">
@@ -33,7 +33,7 @@
           :key="sk.label"
           type="button"
           class="detail-check-btn"
-          @click="emit('roll-check', sk.bonus, sk.label)"
+          @click="emit('roll-d20', statBlockSkillAsk(sk.key, sk.label, sk.bonus))"
         >
           <span>{{ sk.label }}</span>
           <em>{{ sk.bonus >= 0 ? '+' : '' }}{{ sk.bonus }}</em>
@@ -81,6 +81,7 @@ import { listedSaveBonus, saveBonusFromStatBlock } from "@/rules/combat/savingTh
 import { formatConditionImmunities, formatDefenseList } from "@/rules/statBlock/parseDefenses";
 import RunnerLegendaryActions from "@/components/encounters/RunnerLegendaryActions.vue";
 import type { Monster } from "@/types/monster.types";
+import { abilityCheckAsk, abilitySaveAsk, statBlockSkillAsk, type RunnerD20Ask } from "@/composables/encounters/runnerD20";
 import type { RunCombatant } from "@/types/encounter.types";
 import { useFormPortraits } from "@/composables/party/useFormPortraits";
 
@@ -93,7 +94,7 @@ const portraitOf = useFormPortraits(() => [combatant.wildshape]);
 const portrait = computed(() => portraitOf(combatant, combatant.wildshape));
 
 const emit = defineEmits<{
-  "roll-check": [modifier: number, label: string];
+  "roll-d20": [ask: RunnerD20Ask];
   "spend-legendary": [count: number];
 }>();
 
@@ -134,6 +135,7 @@ const skillEntries = computed(() => {
   const sb = monster.stat_block;
   if (!sb?.skills) return [];
   return Object.entries(sb.skills).map(([key, val]) => ({
+    key,
     label: key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
     bonus: Number(val),
   }));

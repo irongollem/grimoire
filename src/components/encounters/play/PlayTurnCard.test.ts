@@ -47,7 +47,7 @@ function setup(extra: Partial<RunCombatant> = {}, partyMembers: PartyMember[] = 
   store.round = 1;
   store.activeIndex = 0;
   const provide = { [RUNNER_TAKE_TURN as symbol]: createRunnerTakeTurn(async () => ({ turn: null, outcomes: [], provokedPlayer: [], reactionOffered: null, reactionOfferId: null }), String) };
-  const w = mount(PlayTurnCard, { props: { partyMembers }, global: { provide, stubs: { PlayPcAttacks: { props: ["member", "senderName"], template: "<div data-testid='pc-attacks'>{{ member.id }} {{ senderName }}</div>" }, RunnerActionList: { props: ["sections"], template: "<div data-testid='actions'>{{ sections.map(s => s.label).join() }}</div>" } } } });
+  const w = mount(PlayTurnCard, { props: { partyMembers }, global: { provide, stubs: { PlayPcAttacks: { props: ["member", "senderName", "combatant"], template: "<div data-testid='pc-attacks'>{{ member.id }} {{ senderName }}</div><i data-testid='pc-attacks-conditions'>{{ combatant.conditions.map((x) => x.name).join() }}</i>" }, RunnerActionList: { props: ["sections"], template: "<div data-testid='actions'>{{ sections.map(s => s.label).join() }}</div>" } } } });
   return { store, w };
 }
 
@@ -118,6 +118,13 @@ describe("PlayTurnCard", () => {
     const { w } = setup({ type: "player", party_member_id: "pm", monster_id: undefined }, [pm]);
     expect(w.get("[data-testid=pc-attacks]").text()).toBe("pm Ogre");
     expect(w.text()).not.toContain("on the full sheet");
+  });
+
+  // Bug caught: the card's attacks rolled without the combatant, so a poisoned character attacked at no disadvantage.
+  it("hands the character's attacks the combatant, so its conditions bear on the roll", () => {
+    const pm = { id: "pm", level: 5, speed: 30 } as PartyMember;
+    const { w } = setup({ type: "player", party_member_id: "pm", monster_id: undefined, conditions: [{ name: "Poisoned" }] }, [pm]);
+    expect(w.get("[data-testid=pc-attacks-conditions]").text()).toBe("Poisoned");
   });
 
   it("describes a character by every class they hold, not the primary alone (#1284)", () => {

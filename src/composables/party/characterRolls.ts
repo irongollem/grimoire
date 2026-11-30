@@ -1,0 +1,203 @@
+import type { PromptedRollArgs } from "@/composables/dice/usePromptedRoll";
+import { checkAnswer, jackOfAllTrades, type CheckAnswer } from "@/rules/skillCheck";
+import { activeToggles } from "@/rules/features/characterFeatures";
+import { attackRollMode } from "@/rules/combat/attackRoll";
+import { saveRollMode } from "@/rules/combat/savingThrow";
+import { characterInitiativeSource, initiativeRoll } from "@/rules/initiative";
+import { rollPromptArgs } from "@/rules/rollPrompt";
+import { d20Subject, type D20Creature } from "@/rules/d20";
+import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
+import type { AbilityKey, Sourced } from "@/systems/dnd5e/engine/effects.types";
+import { reasonLines } from "@/systems/dnd5e/engine/reasons";
+import { situational } from "@/systems/dnd5e/engine/situation";
+import { askD20, type D20Answer } from "@/systems/dnd5e/engine/resolve";
+import type { EngineFeature } from "@/systems/dnd5e/engine/subject.types";
+import type { AbilityScores } from "@/types/multiclass.types";
+import type { D20Gear } from "@/composables/party/d20Gear";
+import type { PartyMember, SkillKey } from "@/types/party.types";
+import type { RulesetKey } from "@/types/ruleset.types";
+import type { SaveAbility } from "@/types/statBlock.types";
+
+/** What a d20 roll hands to `promptRoll`, besides its counts, label and the rest: everything the answer decided, undecided. */
+export type RollArgs = Pick<PromptedRollArgs, "modifier" | "modes" | "reasons" | "offers" | "bonusDice" | "floor">;
+
+/**
+ * Every d20 a character rolls, answered by the one rule engine (#911 wave 4). Built once per character by
+ * `useCharacterD20`, then handed to the sheet's tabs as one `rolls` prop, so no component derives a disadvantage flag
+ * or an Exhaustion penalty of its own. An answer is for display (the badge on a button) and, after `settled()`, for
+ * rolling: it reads the features granted so far, so a roll that skipped `settled()` could be scored on half-loaded ones.
+ */
+export interface CharacterRolls {
+  /** The creature the engine judges these rolls by: the character's conditions, features, level and effective scores. */
+  creature(): D20Creature;
+  /** An ability check, or a skill check when `skill` is given. `modifier` is everything added to the die. */
+  check(ability: AbilityKey, skill?: SkillKey): CheckAnswer;
+  /**
+   * A check that is neither a skill nor a plain ability check: a tool's (a craft). `ability` unstated is offered, not applied. `proficient` says whether the
+   * character adds its proficiency bonus, so Jack of All Trades is left out when it does. The caller scores its own base.
+   */
+  toolCheck(ability: AbilityKey | undefined, proficient: boolean): D20Answer;
+  /** A saving throw. `against` is stated only when known: unstated, an effect that waits on it is offered. */
+  save(ability: SaveAbility, opts?: { against?: readonly string[]; kind?: "save" | "concentration" | "death_save" }): D20Answer;
+  /**
+   * An attack roll. The target is unknown from a player's sheet, so what depends on it is offered, and what the
+   * attack is made with stays unstated unless given.
+   */
+  attack(opts?: {
+    delivery?: "melee" | "ranged";
+    with?: "weapon" | "spell" | "unarmed";
+    /** Facts of this roll the character's own rows do not carry (Innate Sorcery's advantage on a spell attack), composed with the rest. */
+    situation?: readonly Sourced[];
+  }): D20Answer;
+  /** The initiative roll: `modifier` is the whole number added. */
+  initiative(): D20Answer & { modifier: number };
+  /** Resolves once the features that decide these answers have loaded. A roll awaits it first. */
+  settled(): Promise<void>;
+  /**
+   * The arguments a roll spreads into `promptRoll`: `base` (the number the sheet adds before any effect) plus the
+   * answer's bonus, and every mode undecided so the player's picks and the source cancel once, in the dice rules.
+   * `override` is the explicit long-press pick.
+   */
+  args(answer: D20Answer, base: number, override?: RollMode | null): RollArgs;
+}
+
+export interface CharacterRollsSource {
+  member: () => PartyMember | null | undefined;
+  /** The features the character's classes, species and background grant; empty until they load. */
+  features: () => readonly EngineFeature[];
+  /** The character's level, when known. */
+  level: () => number | undefined;
+  /** The scores in effect: a Wild Shape form's STR, DEX and CON replace the character's own. */
+  scores: () => AbilityScores;
+  /** The table's edition: conditions and Exhaustion follow it. */
+  ruleset: () => RulesetKey;
+  /**
+   * What the character's worn gear does and what it wears (`d20GearOf`): a Ring of Protection's bonus on a save, noisy armour's
+   * Stealth disadvantage. Handed to every d20 exactly once, so the number a sheet shows is the number it rolls. Absent where the
+   * caller knows no gear.
+   */
+  gear?: () => D20Gear;
+  settled: () => Promise<void>;
+}
+
+/** The pure core of `useCharacterD20`: getters in, answers out. Component tests build it without any query. */
+export function characterRolls(src: CharacterRollsSource): CharacterRolls {
+  function creature(): D20Creature {
+    const member = src.member();
+    return {
+      conditions: member ? member.conditions : [],
+      features: src.features(),
+      level: src.level(),
+      proficiencyBonus: member ? member.proficiency_bonus : 0,
+      toggles: member ? [...activeToggles(member.class_choices)] : [],
+      abilityScores: src.scores(),
+      ...(src.gear === undefined ? {} : src.gear()),
+    };
+  }
+  const jack = () => jackOfAllTrades(src.features(), src.ruleset());
+
+  return {
+    creature,
+    check(ability, skill) {
+      const member = src.member();
+      // A character that is not loaded has nothing to score a check by: a flat sheet, which no roll is made from.
+      const source = member ?? { ...src.scores(), proficiency_bonus: 0 };
+      return checkAnswer({
+        source,
+        jack: jack(),
+        ability,
+        ...(skill === undefined ? {} : { skill }),
+        overrideScores: src.scores(),
+        conditions: member ? member.conditions : [],
+        level: src.level(),
+        ...(src.gear === undefined ? {} : { gear: src.gear() }),
+      });
+    },
+    toolCheck(ability, proficient) {
+      return askD20(d20Subject(creature()), { ruleset: src.ruleset(), test: { roll: "check", ...(ability === undefined ? {} : { ability }), proficient } });
+    },
+    save(ability, opts = {}) {
+      return saveRollMode({
+        creature: creature(),
+        ability,
+        ruleset: src.ruleset(),
+        ...(opts.against === undefined ? {} : { against: opts.against }),
+        ...(opts.kind === undefined ? {} : { kind: opts.kind }),
+      });
+    },
+    attack(opts = {}) {
+      if (opts.situation !== undefined) {
+        return askD20(d20Subject(creature()), {
+          ruleset: src.ruleset(),
+          test: {
+            roll: "attack",
+            ...(opts.delivery === undefined ? {} : { delivery: opts.delivery }),
+            ...(opts.with === undefined ? {} : { with: opts.with }),
+          },
+          situation: opts.situation,
+        });
+      }
+      return attackRollMode({
+        attacker: creature(),
+        target: { conditions: [] },
+        ruleset: src.ruleset(),
+        ...(opts.delivery === undefined ? {} : { delivery: opts.delivery }),
+        ...(opts.with === undefined ? {} : { with: opts.with }),
+      });
+    },
+    initiative() {
+      const member = src.member();
+      if (!member) throw new Error("Initiative asked for a character that is not loaded");
+      return initiativeRoll({ ...characterInitiativeSource(member, jack()), conditions: member.conditions, ...(src.gear === undefined ? {} : src.gear()) }, src.ruleset());
+    },
+    settled: () => src.settled(),
+    args(answer, base, override = null) {
+      const prompt = rollPromptArgs(answer, creature());
+      return {
+        modifier: base + answer.bonus,
+        ...prompt,
+        modes: override === null ? prompt.modes : [...prompt.modes, override],
+      };
+    },
+  };
+}
+
+/** What a roll button shows of its answer: "Adv" or "Dis" when the die is not straight, and why, as the DM reads it. */
+export function rollHint(answer: D20Answer): { badge: "Adv" | "Dis" | null; title: string | undefined } {
+  const why = reasonLines(answer.reasons).join(", ");
+  return {
+    badge: answer.mode === "advantage" ? "Adv" : answer.mode === "disadvantage" ? "Dis" : null,
+    title: why === "" ? undefined : why,
+  };
+}
+
+/**
+ * A spell attack's roll arguments: the caster's own answer for a spell attack, with Innate Sorcery's advantage (when active for
+ * this spell) as a fact of the roll beside the character's rows and the player's pick.
+ */
+export function spellAttackArgs(rolls: CharacterRolls, bonus: number, override: RollMode | null, innateAdvantage: boolean): RollArgs {
+  return rolls.args(
+    rolls.attack({
+      with: "spell",
+      ...(innateAdvantage ? { situation: [situational("innate-sorcery", "Innate Sorcery", "advantage", { roll: "attack", with: "spell" })] } : {}),
+    }),
+    bonus,
+    override,
+  );
+}
+
+/** What an attack is, as the engine's filters read it. Unstated parts are offered, not applied. */
+export type AttackFacts = { delivery?: "melee" | "ranged"; with?: "weapon" | "spell" | "unarmed" };
+export const UNARMED_ATTACK: AttackFacts = { delivery: "melee", with: "unarmed" };
+/** An improvised weapon is a melee weapon attack. */
+export const IMPROVISED_ATTACK: AttackFacts = { delivery: "melee", with: "weapon" };
+export const THROWN_ATTACK: AttackFacts = { delivery: "ranged", with: "weapon" };
+/** A weapon attack: ranged for a ranged weapon, else melee; a custom weapon with no vault row is an improvised melee one. */
+export function weaponAttackFacts(ranged: boolean): AttackFacts {
+  return { delivery: ranged ? "ranged" : "melee", with: "weapon" };
+}
+
+/** A spell attack's arguments for a caster the party list does not hold: no conditions or features to judge, so only Innate Sorcery and the player's pick are modes. */
+export function spellAttackArgsWithoutCaster(bonus: number, override: RollMode | null, innateAdvantage: boolean): Pick<RollArgs, "modifier" | "modes"> {
+  return { modifier: bonus, modes: [...(innateAdvantage ? (["advantage"] as const) : []), ...(override === null ? [] : [override])] };
+}

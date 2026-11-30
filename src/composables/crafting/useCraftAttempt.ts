@@ -150,6 +150,7 @@ export function useCraftAttempt(inputs: CraftAttemptInputs) {
           : null,
         modifierBonuses: modifierBonuses.value,
         abilityMod: abilityMod.value,
+        ability: discipline.value.ability,
         profBonus: effectiveProfBonus.value,
         hasTools: toValue(inputs.hasTools),
         partyMemberId: member.id,

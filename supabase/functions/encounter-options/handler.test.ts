@@ -11,6 +11,8 @@ import type { PartyIngestRow } from "../../../src/rules/fight/partyIngest";
 import type { RunCombatant } from "../../../src/types/encounter.types";
 import type { CharacterClass } from "../../../src/types/multiclass.types";
 import { NO_CASTING, type PlayerSheets } from "../../../src/rules/fight/playerSheet";
+import { NO_SHEETS } from "../../../src/rules/fight/playerSheet";
+import { sheetsOf } from "../../../src/test/playerSheets";
 import { emptyDefenses, type StatBlockEntry } from "../../../src/types/statBlock.types";
 import { meleeReachFeet } from "../_shared/turnOptionsFor";
 import { computeOptions, OptionsError, validateOptionsRequest, type OptionsDeps, type OptionsFight } from "./handler";
@@ -63,7 +65,7 @@ function deps(s: Setup): OptionsDeps {
     loadPartyRows: async () => structuredClone(s.party ?? []),
     loadStatBlocks: async () => ({ monsters: s.monsters ?? [monster("m-wolf", [attack("Bite")])], npcs: [], companions: [] }),
     loadMemberSpeeds: async () => s.speeds ?? [],
-    loadPlayerSheets: async () => structuredClone(s.sheets ?? { members: [], inventory: [], items: [], beasts: [], casting: NO_CASTING }),
+    loadPlayerSheets: async () => structuredClone(s.sheets ?? NO_SHEETS),
     loadMapInput: async () => (s.map === undefined ? OPEN_GROUND : s.map),
     loadSpellsListed: async (names) => {
       s.spellReads?.push(names);
@@ -198,14 +200,14 @@ describe("meleeReachFeet", () => {
 
 // An ally is listed the way `take_turn` plays them (#1021). Dex 16 is +3 and proficiency +2: Unarmed Strike is +5 for 1 + Str modifier
 // (Str 10, so 1) damage. The sheet holds no weapon.
-const SAM: PlayerSheets = {
+const SAM: PlayerSheets = sheetsOf({
   members: [{
-    id: "pm-pc", ruleset: "2014", ac_formula: null, class_choices: {},
+    id: "pm-pc", ruleset: "2014", class_choices: {},
     str: 10, dex: 16, con: 12, int: 10, wis: 10, cha: 10, proficiency_bonus: 2, saving_throw_proficiencies: [], speed: 25, levels_spent: 1, custom_attacks: [], spell_slots: [],
     wildshape_state: null,
   }],
-  inventory: [], items: [], beasts: [], casting: NO_CASTING,
-};
+  inventory: [], items: [], beasts: [], casting: NO_CASTING, features: {},
+});
 
 describe("computeOptions for an ally", () => {
   // Bug caught: a party member the server plays listed with no attack (no stat block), so the DM's list disagreed with take_turn.
@@ -217,7 +219,7 @@ describe("computeOptions for an ally", () => {
   // Bug caught: the DM's list for a caster ally leaving out its spells, or counting a cast the fight already tallied twice. Level 5 Wizard
   // (Int 16, proficiency 3): Fireball is DC 14. One of two 3rd-level slots is spent on the sheet and tallied by the fight: one is left.
   it("fails if a caster ally's list leaves out a spell it has a slot for, or counts a tallied cast twice", async () => {
-    const wizard = { id: "cls-wiz", party_member_id: "pm-pc", class_name: "Wizard", class_definition_id: "def-wiz", class_definition_kind: "system", subclass_name: null, subclass_definition_id: null, subclass_variant: null, levels: 5, is_primary: true, hit_dice_used: 0, sort_order: 0, capabilities: [] } as unknown as CharacterClass;
+    const wizard = { id: "cls-wiz", party_member_id: "pm-pc", class_name: "Wizard", class_definition_id: "def-wiz", class_definition_kind: "system", subclass_name: null, subclass_definition_id: null, subclass_variant: null, levels: 5, is_primary: true, hit_dice_used: 0, sort_order: 0 } as unknown as CharacterClass;
     const sheets: PlayerSheets = {
       ...SAM,
       members: [{ ...SAM.members[0], int: 16, levels_spent: 5, proficiency_bonus: 3, spell_slots: [{ level: 3, max: 2, used: 1 }] }],
@@ -239,9 +241,9 @@ describe("computeOptions for an ally", () => {
     { pieces: 1, offered: ["Extra Attack (Handaxe (thrown) + Dagger (thrown))"], notOffered: ["Action Surge (Handaxe (thrown) + Dagger (thrown))"] },
     { pieces: 2, offered: ["Extra Attack (Handaxe (thrown))", "Action Surge (Handaxe (thrown) + Dagger (thrown))"], notOffered: [] },
   ])("lists the mixed sets a Fighter with $pieces of each throwing weapon can make", async ({ pieces, offered, notOffered }) => {
-    const weapon = (id: string, name: string, dice: string) => ({ id, name, item_type: "weapon", properties: ["light", "thrown"], tags: [], subtype: null, charges: null, weapon_range: "20/60", damage_rolls: [{ dice, type: "piercing" }], rarity: "mundane", image_url: null, description: "" });
+    const weapon = (id: string, name: string, dice: string) => ({ id, name, item_type: "weapon", armor: null, mechanics: {}, properties: ["light", "thrown"], tags: [], subtype: null, charges: null, weapon_range: "20/60", damage_rolls: [{ dice, type: "piercing" }], rarity: "mundane", image_url: null, description: "" });
     const stack = (id: string, itemId: string, name: string) => ({ id, item_id: itemId, library_item_id: null, name, quantity: pieces, carried_by: "pm-pc", slot: "main_hand", location: "equipped", quality: "standard" });
-    const fighter = { id: "cls-fig", party_member_id: "pm-pc", class_name: "Fighter", class_definition_id: "def-fig", class_definition_kind: "system", subclass_name: null, subclass_definition_id: null, subclass_variant: null, levels: 5, is_primary: true, hit_dice_used: 0, sort_order: 0, capabilities: [] } as unknown as CharacterClass;
+    const fighter = { id: "cls-fig", party_member_id: "pm-pc", class_name: "Fighter", class_definition_id: "def-fig", class_definition_kind: "system", subclass_name: null, subclass_definition_id: null, subclass_variant: null, levels: 5, is_primary: true, hit_dice_used: 0, sort_order: 0 } as unknown as CharacterClass;
     const sheets = {
       ...SAM,
       members: [{ ...SAM.members[0], str: 16, level: 5 }],

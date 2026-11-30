@@ -621,31 +621,27 @@ function rollEntryAttack(entry: { name: string; attackBonus: number | null }, mo
 }
 
 async function rollAttack(attackBonus: number, actionName: string, override: RollMode | null = null) {
-  const mode: RollMode = override ?? "normal";
-  const modeTag = mode === "advantage" ? " (Adv)" : mode === "disadvantage" ? " (Dis)" : "";
-  const label = `${actionName} Attack${modeTag}`;
+  // A reference roll of a creature in the bestiary has no condition or feature of its own to judge; only the player's pick is a mode.
+  // `promptRoll` tags the label with the mode it settled on.
   const result = await promptRoll({
     counts: { 20: 1 },
     modifier: attackBonus,
-    label,
-    mode,
+    label: `${actionName} Attack`,
+    mode: override ?? "normal",
     senderName: speakerNameOf(member.value),
   });
-  if (result) lastRoll.value = { label, total: result.total };
+  if (result) lastRoll.value = { label: result.label, total: result.total };
 }
 
 async function rollCheck(modifier: number, label: string, override: RollMode | null = null) {
-  const mode: RollMode = override ?? "normal";
-  const modeTag = mode === "advantage" ? " (Adv)" : mode === "disadvantage" ? " (Dis)" : "";
-  const fullLabel = `${lightbox.value?.name ?? "Monster"} ${label}${modeTag}`;
   const result = await promptRoll({
     counts: { 20: 1 },
     modifier,
-    label: fullLabel,
-    mode,
+    label: `${lightbox.value?.name ?? "Monster"} ${label}`,
+    mode: override ?? "normal",
     senderName: speakerNameOf(member.value),
   });
-  if (result) lastRoll.value = { label: fullLabel, total: result.total };
+  if (result) lastRoll.value = { label: result.label, total: result.total };
 }
 
 async function rollActionDamage(structure: ActionStructure, actionName: string) {

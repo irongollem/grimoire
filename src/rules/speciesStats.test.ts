@@ -15,14 +15,16 @@ import {
   walkSpeedFromSubrace,
 } from "@/rules/speciesStats";
 import type { SpeciesStatsSource } from "@/rules/speciesStats";
+import type { PassiveEffect } from "@/systems/dnd5e/engine/effects.types";
+import type { EngineFeature } from "@/systems/dnd5e/engine/subject.types";
 
 const darakhul: SpeciesStatsSource = {
   size: null,
   speed: null,
   languages: ["Common", "Darakhul"],
   subraces: [
-    { name: "Dwarf Heritage", description: "", traits: [], size: "medium", speed: { walk: 25 }, languages: ["Dwarvish"] },
-    { name: "Halfling Heritage", description: "", traits: [], size: "small", speed: { walk: 25 }, languages: ["Halfling"] },
+    { name: "Dwarf Heritage", size: "medium", speed: { walk: 25 }, languages: ["Dwarvish"] },
+    { name: "Halfling Heritage", size: "small", speed: { walk: 25 }, languages: ["Halfling"] },
   ],
 };
 
@@ -31,8 +33,8 @@ const minotaur: SpeciesStatsSource = {
   speed: { walk: 30 },
   languages: ["Common", "Minotaur"],
   subraces: [
-    { name: "Bhain Kwai", description: "", traits: [], speed: { swim: 25 } },
-    { name: "Boghaid", description: "", traits: [] },
+    { name: "Bhain Kwai", speed: { swim: 25 } },
+    { name: "Boghaid" },
   ],
 };
 
@@ -63,7 +65,7 @@ describe("effective stats", () => {
 
   it("adds a subrace's languages after the parent's, each once", () => {
     expect(effectiveLanguages(darakhul, "Dwarf Heritage")).toEqual(["Common", "Darakhul", "Dwarvish"]);
-    expect(effectiveLanguages({ ...minotaur, subraces: [{ name: "X", description: "", traits: [], languages: ["Common"] }] }, "X")).toEqual([
+    expect(effectiveLanguages({ ...minotaur, subraces: [{ name: "X", languages: ["Common"] }] }, "X")).toEqual([
       "Common",
       "Minotaur",
     ]);
@@ -82,7 +84,7 @@ describe("speciesHasWalkSpeed", () => {
   });
 
   it("fails when one subrace leaves it unstated, or there are no subraces", () => {
-    const gap = { ...darakhul, subraces: [...(darakhul.subraces ?? []), { name: "Ravenfolk", description: "", traits: [] }] };
+    const gap = { ...darakhul, subraces: [...(darakhul.subraces ?? []), { name: "Ravenfolk" }] };
     expect(speciesHasWalkSpeed(gap)).toBe(false);
     expect(speciesHasWalkSpeed({ speed: null, subraces: [] })).toBe(false);
     expect(speciesHasWalkSpeed({ speed: { fly: 30 }, subraces: null })).toBe(false);
@@ -93,12 +95,12 @@ describe("a species with null languages", () => {
   it("grants none of its own, and still adds its subrace's", () => {
     const noLanguages: SpeciesStatsSource = { ...minotaur, languages: null };
     expect(effectiveLanguages(noLanguages, "")).toEqual([]);
-    expect(effectiveLanguages({ ...noLanguages, subraces: [{ name: "S", description: "", traits: [], languages: ["Elvish"] }] }, "S")).toEqual(["Elvish"]);
+    expect(effectiveLanguages({ ...noLanguages, subraces: [{ name: "S", languages: ["Elvish"] }] }, "S")).toEqual(["Elvish"]);
   });
 });
 
 describe("withWalkSpeed", () => {
-  const walking = { name: "A", description: "", traits: [], ability_score_increases: null, speed: { walk: 30 } };
+  const walking = { name: "A", ability_score_increases: null, speed: { walk: 30 } };
   const swimming = { ...walking, speed: { swim: 20 } };
 
   it("leaves a species with a walking speed alone", () => {
@@ -129,9 +131,9 @@ describe("subrace display helpers", () => {
   });
 
   it("lists a subrace's size (capitalised), speeds and languages", () => {
-    expect(subraceStatPills({ name: "H", description: "", traits: [], size: "small", speed: { walk: 25, fly: 0 }, languages: ["Halfling"] }))
+    expect(subraceStatPills({ name: "H", size: "small", speed: { walk: 25, fly: 0 }, languages: ["Halfling"] }))
       .toEqual(["Small", "Walk 25ft", "Lang: Halfling"]);
-    expect(subraceStatPills({ name: "B", description: "", traits: [] })).toEqual([]);
+    expect(subraceStatPills({ name: "B" })).toEqual([]);
   });
 });
 
@@ -153,59 +155,30 @@ describe("setSpeedMode", () => {
   });
 });
 
-describe("darkvisionFeet", () => {
-  const trait = (name: string, description: string) => ({ name, description });
-  const tiptap = JSON.stringify({
-    type: "doc",
-    content: [{ type: "paragraph", content: [{ type: "text", text: "You have Darkvision with a range of 60 feet." }] }],
+describe("darkvisionFeet reads the species' trait rows (#911 wave 3a)", () => {
+  /** What the engine reads of a species whose trait rows carry these effects. */
+  function featuresOf(...traits: Array<{ name: string; passive: PassiveEffect[] }>): EngineFeature[] {
+    return traits.map((t, i) => ({ feature: { id: `t${i}`, name: t.name }, mechanics: { passive: t.passive } }));
+  }
+  const sense = (feet: number): PassiveEffect => ({ kind: "sense", sense: "darkvision", feet });
+
+  // Bug caught: reading the range out of the trait's prose by its name, which gave a homebrew "Night Eyes" nothing and an
+  // official trait whose text said "120 feet" in a Tiptap mark the wrong number.
+  it("is the range of the sense effect, whatever the trait is called", () => {
+    expect(darkvisionFeet(featuresOf({ name: "Night Eyes", passive: [sense(90)] }), "2014")).toBe(90);
   });
 
-  it("reads the range from the 2014 phrasing", () => {
-    const species = {
-      subraces: null,
-      traits: [trait("Darkvision", "You can see in dim light within 60 feet of you as if it were bright light, and in darkness as if it were dim light.")],
-    };
-    expect(darkvisionFeet(species)).toBe(60);
+  it("is zero for a trait named Darkvision that carries no effect: the name is not read", () => {
+    expect(darkvisionFeet(featuresOf({ name: "Darkvision", passive: [] }), "2014")).toBe(0);
   });
 
-  it("reads the range from the 2024 phrasing and from a Tiptap document string", () => {
-    expect(darkvisionFeet({ subraces: null, traits: [trait("Darkvision", "You have Darkvision with a range of 120 feet.")] })).toBe(120);
-    expect(darkvisionFeet({ subraces: null, traits: [trait("Darkvision", tiptap)] })).toBe(60);
+  it("takes the better range when the species and its subrace both grant one, never the sum", () => {
+    expect(darkvisionFeet(featuresOf({ name: "Darkvision", passive: [sense(60)] }, { name: "Superior Darkvision", passive: [sense(120)] }), "2014")).toBe(120);
   });
 
-  it("reads a range whose number carries a mark of its own", () => {
-    const bold = JSON.stringify({
-      type: "doc",
-      content: [
-        {
-          type: "paragraph",
-          content: [
-            { type: "text", text: "You can see within " },
-            { type: "text", text: "60", marks: [{ type: "bold" }] },
-            { type: "text", text: " feet of you." },
-          ],
-        },
-      ],
-    });
-    expect(darkvisionFeet({ subraces: null, traits: [trait("Darkvision", bold)] })).toBe(60);
-  });
-
-  it("lets a subrace's darkvision replace its parent's", () => {
-    const species = {
-      traits: [trait("Darkvision", "within 60 feet")],
-      subraces: [
-        { name: "Drow", description: "", traits: [trait("Superior Darkvision", "Your darkvision has a radius of 120 feet.")] },
-        { name: "Plain", description: "", traits: [] },
-      ],
-    };
-    expect(darkvisionFeet(species, "Drow")).toBe(120);
-    expect(darkvisionFeet(species, "Plain")).toBe(60);
-    expect(darkvisionFeet(species, null)).toBe(60);
-  });
-
-  it("is zero without a darkvision trait", () => {
-    expect(darkvisionFeet({ subraces: null, traits: [trait("Lucky", "reroll a 1")] })).toBe(0);
-    expect(darkvisionFeet({ subraces: null, traits: null })).toBe(0);
+  it("is zero without any sense effect", () => {
+    expect(darkvisionFeet(featuresOf({ name: "Lucky", passive: [] }), "2014")).toBe(0);
+    expect(darkvisionFeet([], "2014")).toBe(0);
   });
 });
 

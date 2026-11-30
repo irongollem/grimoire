@@ -9,7 +9,7 @@
       >
         <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
-          <p class="font-semibold">{{ contentKindLabel(review.kind) }}: {{ review.label }}</p>
+          <p class="font-semibold">{{ reviewKindLabel(review) }}: {{ review.label }}</p>
           <p class="text-caption">{{ reviewReasonText(review) }}</p>
         </div>
         <template v-if="canChange">
@@ -70,6 +70,7 @@ export type ChangeOffer =
  */
 export function changeOffer(kind: ContentKind, levelsSpentOnClasses: number, reason: ContentReviewReason): ChangeOffer {
   if (reason === "missing") return { type: "remove" };
+  if (reason === "granted") return { type: "note", text: "Your DM decides. Until then you can take it off the character under Extra features on the Features tab." };
   switch (kind) {
     case "species":
     case "background":
@@ -120,7 +121,7 @@ import { computed, ref } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import CautionNotice from "@/components/common/feedback/CautionNotice.vue";
 import {
-  contentKindLabel,
+  reviewKindLabel,
   pendingReviews,
   reviewReasonText,
   useCharacterContentReviews,

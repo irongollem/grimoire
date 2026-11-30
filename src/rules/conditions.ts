@@ -3,8 +3,23 @@ import { SRD_CONDITIONS_2024 } from "../data/srdConditions2024.ts";
 import { CONDITION_PATCHES } from "../data/conditionPatches.ts";
 import type { AppliedCondition, Condition } from "../types/condition.types.ts";
 import type { RulesetKey } from "../types/ruleset.types.ts";
+import { SPELL_EFFECT_CONDITIONS, type SpellEffectCondition } from "../systems/dnd5e/engine/conditionEffects.ts";
 
 export type { Condition };
+
+/**
+ * Spell effects the table knows by name and works out itself (Mage Armor: base AC 13 + Dex), put on a creature as a
+ * condition record of that name. Not SRD conditions: they are offered beside the list above, never in it.
+ */
+export { SPELL_EFFECT_CONDITIONS };
+
+/** What the chip of a spell-effect condition says, in the words of the spell. */
+const SPELL_EFFECT_DESCRIPTIONS: Readonly<Record<SpellEffectCondition, string>> = {
+  "Mage Armor":
+    "A protective magical force surrounds the creature. Its base Armor Class is 13 plus its Dexterity modifier while it is not wearing armor, and it may still carry a shield. The spell ends if the creature dons armor.",
+};
+
+const isSpellEffect = (name: string): name is SpellEffectCondition => SPELL_EFFECT_CONDITIONS.some((n) => n === name);
 
 /**
  * Pickable conditions surfaced in the "+ Condition" dropdown. The canonical 15
@@ -129,7 +144,7 @@ export function getExhaustionLevel(list: readonly AppliedCondition[]): number {
  * An existing record keeps its position and its other fields (source, ends);
  * otherwise `{ name: "Exhaustion", level }` is appended. The level range (max 6)
  * is identical between editions; only what each level *means* differs, which
- * is handled by the ruleset-aware effect helpers below.
+ * is the engine's table (`systems/dnd5e/engine/conditionEffects.ts`).
  */
 export function setExhaustionLevel(
   list: readonly AppliedCondition[],
@@ -201,6 +216,7 @@ export function getConditionDescription(
   ruleset: RulesetKey,
   level?: number,
 ): string {
+  if (isSpellEffect(name)) return SPELL_EFFECT_DESCRIPTIONS[name];
   const cond = getCondition(name, ruleset);
   if (!cond) return name;
   if (cond.name === EXHAUSTION && level !== undefined) {
@@ -228,93 +244,4 @@ export function getConditionShort(name: string, ruleset: RulesetKey, level?: num
     return match ?? cond.effects[0] ?? cond.description;
   }
   return cond.effects[0] ?? cond.description;
-}
-
-// ── Mechanical effects (ruleset-aware) ──────────────────────────────────────────
-
-/** Conditions that impose disadvantage on attack rolls for the sufferer (unchanged between editions). */
-export const ATTACK_DIS_CONDITIONS = new Set<string>([
-  "Blinded",
-  "Frightened",
-  "Poisoned",
-  "Prone",
-  "Restrained",
-]);
-
-/**
- * Check-disadvantage raw name set — only non-exhaustion entries (unchanged
- * between editions). Callers should use `hasCheckDisadvantage()` which also
- * accounts for exhaustion under the 2014 rules.
- */
-export const CHECK_DIS_CONDITIONS = new Set<string>([
-  "Frightened",
-  "Poisoned",
-]);
-
-/**
- * Whether any of the given conditions impose disadvantage on attack rolls.
- * Under 2014, Exhaustion level 3+ also imposes disadvantage on attack rolls
- * (SRD 5.1: "Level 3 — Disadvantage on attack rolls and saving throws").
- * Under 2024, Exhaustion never causes disadvantage — it's a flat −2×level
- * penalty on every d20 Test instead (see `getExhaustionD20Penalty`).
- */
-export function hasAttackDisadvantage(conditions: readonly AppliedCondition[], ruleset: RulesetKey): boolean {
-  if (conditions.some((c) => ATTACK_DIS_CONDITIONS.has(c.name))) return true;
-  if (ruleset === "2014" && getExhaustionLevel(conditions) >= 3) return true;
-  return false;
-}
-
-/**
- * Whether any of the given conditions impose disadvantage on ability
- * checks. Under 2014, any Exhaustion level ≥ 1 gives disadvantage on
- * ability checks. Under 2024, Exhaustion contributes a numeric penalty
- * instead (see `getExhaustionD20Penalty`), never disadvantage.
- */
-export function hasCheckDisadvantage(conditions: readonly AppliedCondition[], ruleset: RulesetKey): boolean {
-  if (conditions.some((c) => CHECK_DIS_CONDITIONS.has(c.name))) return true;
-  if (ruleset === "2014" && getExhaustionLevel(conditions) >= 1) return true;
-  return false;
-}
-
-/**
- * Whether the given conditions impose disadvantage on a saving throw for the
- * given ability. Restrained → disadvantage on DEX saves (unchanged between
- * editions). Under 2014, Exhaustion level ≥ 3 → disadvantage on ALL saves;
- * under 2024, Exhaustion never causes disadvantage on saves (numeric
- * penalty instead — see `getExhaustionD20Penalty`).
- */
-export function hasSaveDisadvantage(
-  conditions: readonly AppliedCondition[],
-  ability: string,
-  ruleset: RulesetKey,
-): boolean {
-  if (ruleset === "2014" && getExhaustionLevel(conditions) >= 3) return true;
-  if (ability.toLowerCase() === "dex" && hasCondition(conditions, "Restrained")) return true;
-  return false;
-}
-
-/**
- * 2024-only: the flat penalty Exhaustion applies to every d20 Test (ability
- * checks, attack rolls, and saving throws) — SRD 5.2's replacement for the
- * 2014 per-level disadvantage table. Returns 0 under the 2014 ruleset
- * (which models exhaustion via `hasAttackDisadvantage` / `hasCheckDisadvantage`
- * / `hasSaveDisadvantage` instead) or when there's no active exhaustion.
- * Always ≤ 0 — add it directly to a roll modifier.
- */
-export function getExhaustionD20Penalty(conditions: readonly AppliedCondition[], ruleset: RulesetKey): number {
-  if (ruleset !== "2024") return 0;
-  const level = getExhaustionLevel(conditions);
-  return level > 0 ? level * -2 : 0;
-}
-
-/**
- * 2024-only: feet of Speed lost to Exhaustion (flat −5 ft per level). 2014
- * uses tiered speed effects instead (halved at level 2, 0 at level 5),
- * which aren't currently wired into a numeric speed field anywhere in the
- * app — the SRD text alone documents them for 2014. Returns 0 under 2014 or
- * when there's no active exhaustion.
- */
-export function getExhaustionSpeedPenaltyFt(conditions: readonly AppliedCondition[], ruleset: RulesetKey): number {
-  if (ruleset !== "2024") return 0;
-  return getExhaustionLevel(conditions) * 5;
 }

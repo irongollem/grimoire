@@ -1,13 +1,18 @@
 import { describe, it, expect } from "vitest";
 import {
+  checkAnswer,
   jackOfAllTrades,
   jackOfAllTradesBonus,
+  skillCheckAnswer,
   passiveScore,
   skillCheckBonus,
   statBlockPassive,
   statBlockSkillBonus,
   type SkillCheckSource,
 } from "@/rules/skillCheck";
+import { ANY_CHECK, NO_JACK, SKILL_CHECK } from "@/test/jackOfAllTrades";
+
+const TENS = { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
 
 function source(over: Partial<SkillCheckSource> = {}): SkillCheckSource {
   return {
@@ -27,31 +32,31 @@ describe("skillCheckBonus", () => {
   // PHB 2014 "Skill proficiency" / "Expertise": proficiency bonus, doubled by expertise.
   it("returns the raw ability modifier when not proficient", () => {
     // Stealth keys off DEX (16 → +3), no proficiency.
-    expect(skillCheckBonus(source(), "stealth", "none")).toBe(3);
+    expect(skillCheckBonus(source(), "stealth", NO_JACK)).toBe(3);
   });
 
   it("adds the proficiency bonus when proficient", () => {
-    expect(skillCheckBonus(source({ skill_proficiencies: { stealth: "proficient" } }), "stealth", "none")).toBe(6);
+    expect(skillCheckBonus(source({ skill_proficiencies: { stealth: "proficient" } }), "stealth", NO_JACK)).toBe(6);
   });
 
   it("doubles the proficiency bonus for expertise", () => {
-    expect(skillCheckBonus(source({ skill_proficiencies: { stealth: "expertise" } }), "stealth", "none")).toBe(9);
+    expect(skillCheckBonus(source({ skill_proficiencies: { stealth: "expertise" } }), "stealth", NO_JACK)).toBe(9);
   });
 
   it("keys off the skill's own ability (Athletics → STR)", () => {
     // STR 10 → +0, proficient (+3).
-    expect(skillCheckBonus(source({ skill_proficiencies: { athletics: "proficient" } }), "athletics", "none")).toBe(3);
+    expect(skillCheckBonus(source({ skill_proficiencies: { athletics: "proficient" } }), "athletics", NO_JACK)).toBe(3);
   });
 
   it("uses override scores while keeping the member's proficiency", () => {
     // Beast DEX 20 → +5, plus proficiency +3.
     const s = source({ skill_proficiencies: { stealth: "proficient" } });
     const beast = { str: 12, dex: 20, con: 14, int: 3, wis: 12, cha: 6 };
-    expect(skillCheckBonus(s, "stealth", "none", beast)).toBe(8);
+    expect(skillCheckBonus(s, "stealth", NO_JACK, beast)).toBe(8);
   });
 
   it("treats a missing proficiency map as no proficiency", () => {
-    expect(skillCheckBonus(source({ skill_proficiencies: null }), "stealth", "none")).toBe(3);
+    expect(skillCheckBonus(source({ skill_proficiencies: null }), "stealth", NO_JACK)).toBe(3);
   });
 });
 
@@ -59,52 +64,17 @@ describe("passiveScore", () => {
   // PHB 2014 "Passive Checks": 10 + all modifiers that normally apply to the check.
   it("is 10 plus the check bonus", () => {
     // WIS 14 → +2, proficient (+3).
-    expect(passiveScore(source({ skill_proficiencies: { perception: "proficient" } }), "perception", "none")).toBe(15);
+    expect(passiveScore(source({ skill_proficiencies: { perception: "proficient" } }), "perception", NO_JACK)).toBe(15);
   });
 
   it("takes Jack of All Trades, so a 2014 Bard 2 unproficient in Perception sees 10 + 2 + 1", () => {
     // PHB 2014 "Passive Checks": every modifier that applies to the check applies; WIS +2, half of PB 3 is 1.
-    expect(passiveScore(source(), "perception", "any_check")).toBe(13);
+    expect(passiveScore(source(), "perception", ANY_CHECK)).toBe(13);
   });
 
   it("honours override scores", () => {
     const beast = { str: 12, dex: 12, con: 12, int: 3, wis: 6, cha: 6 }; // WIS 6 → -2
-    expect(passiveScore(source(), "perception", "none", beast)).toBe(8);
-  });
-});
-
-describe("jackOfAllTrades", () => {
-  const bard = (levels: number) => ({ capabilities: ["jack_of_all_trades"], levels });
-
-  // PHB 2014 / SRD 5.2 "Bard": Jack of All Trades is a 2nd-level feature.
-  it("is not granted at level 1 in the class", () => {
-    expect(jackOfAllTrades([bard(1)], "2014")).toBe("none");
-  });
-
-  it("is granted from level 2 in the class", () => {
-    expect(jackOfAllTrades([bard(2)], "2014")).toBe("any_check");
-  });
-
-  it("reads the level in the granting class, not the character's total level", () => {
-    // Fighter 5 / Bard 1 is level 6 but has only one Bard level.
-    expect(jackOfAllTrades([{ capabilities: [], levels: 5 }, bard(1)], "2014")).toBe("none");
-    expect(jackOfAllTrades([{ capabilities: [], levels: 5 }, bard(2)], "2014")).toBe("any_check");
-  });
-
-  it("is the capability of the class definition, not any class's levels", () => {
-    // #934: a class grants a feature through its definition's capabilities.
-    expect(jackOfAllTrades([{ capabilities: ["wild_shape"], levels: 6 }], "2014")).toBe("none");
-  });
-
-  it("reaches only skill checks under 2024", () => {
-    // SRD 5.2 "Bard": "any ability check you make that uses a skill proficiency you lack".
-    expect(jackOfAllTrades([bard(2)], "2024")).toBe("skill_check");
-  });
-
-  it("grants nothing for a cached row that predates capabilities", () => {
-    // app convention: a pre-#934 persisted row has no `capabilities` array and must not throw.
-    const old = { levels: 6 } as unknown as { capabilities: string[]; levels: number };
-    expect(jackOfAllTrades([old], "2014")).toBe("none");
+    expect(passiveScore(source(), "perception", NO_JACK, beast)).toBe(8);
   });
 });
 
@@ -112,35 +82,38 @@ describe("Jack of All Trades on a check", () => {
   // PHB 2014 "Bard": half the proficiency bonus, rounded down, on a check that does not already include it.
   it("adds half the proficiency bonus to an unproficient skill", () => {
     // DEX +3, half of PB 4 is 2.
-    expect(skillCheckBonus(source({ proficiency_bonus: 4 }), "stealth", "any_check")).toBe(5);
+    expect(skillCheckBonus(source({ proficiency_bonus: 4 }), "stealth", ANY_CHECK)).toBe(5);
   });
 
   it("rounds an odd proficiency bonus down", () => {
     // DEX +3, half of PB 3 is 1.5, rounded down to 1.
-    expect(skillCheckBonus(source(), "stealth", "any_check")).toBe(4);
+    expect(skillCheckBonus(source(), "stealth", ANY_CHECK)).toBe(4);
   });
 
   it("adds nothing to a proficient skill", () => {
-    expect(skillCheckBonus(source({ skill_proficiencies: { stealth: "proficient" } }), "stealth", "any_check")).toBe(6);
+    expect(skillCheckBonus(source({ skill_proficiencies: { stealth: "proficient" } }), "stealth", ANY_CHECK)).toBe(6);
   });
 
   it("adds nothing to an expertise skill", () => {
-    expect(skillCheckBonus(source({ skill_proficiencies: { stealth: "expertise" } }), "stealth", "any_check")).toBe(9);
+    expect(skillCheckBonus(source({ skill_proficiencies: { stealth: "expertise" } }), "stealth", ANY_CHECK)).toBe(9);
   });
 
   it("applies to a 2024 skill check the character lacks proficiency in", () => {
     // SRD 5.2 "Bard": Strength (Athletics) without Athletics proficiency gets the half.
-    expect(skillCheckBonus(source({ proficiency_bonus: 4 }), "athletics", "skill_check")).toBe(2);
+    expect(skillCheckBonus(source({ proficiency_bonus: 4 }), "athletics", SKILL_CHECK)).toBe(2);
   });
 
-  it("reaches a plain ability check under 2014 but not 2024", () => {
+  // Bug: ignoring `skill_only` in matching gave a 2024 Bard half proficiency on a plain Strength check (and initiative).
+  it("a 2024 Bard gets nothing on a plain ability check and the half on an unproficient skill; a 2014 Bard gets both", () => {
     // PHB 2014: "any ability check"; SRD 5.2: only a check that uses a skill.
-    expect(jackOfAllTradesBonus("any_check", 4, "ability")).toBe(2);
-    expect(jackOfAllTradesBonus("skill_check", 4, "ability")).toBe(0);
+    expect(jackOfAllTradesBonus(SKILL_CHECK, 4, "ability", TENS)).toBe(0);
+    expect(jackOfAllTradesBonus(SKILL_CHECK, 4, "athletics", TENS)).toBe(2);
+    expect(jackOfAllTradesBonus(ANY_CHECK, 4, "ability", TENS)).toBe(2);
+    expect(jackOfAllTradesBonus(ANY_CHECK, 4, "athletics", TENS)).toBe(2);
   });
 
   it("adds nothing for a character without the feature", () => {
-    expect(jackOfAllTradesBonus("none", 4, "skill")).toBe(0);
+    expect(jackOfAllTradesBonus(NO_JACK, 4, "athletics", TENS)).toBe(0);
   });
 });
 
@@ -176,5 +149,66 @@ describe("statBlockSkillBonus", () => {
     expect(statBlockSkillBonus(block, "stealth")).toBe(2);
     // Wis 12 is +1.
     expect(statBlockSkillBonus(block, "perception")).toBe(1);
+  });
+});
+
+describe("skillCheckAnswer: the whole check, conditions and features together", () => {
+  const reliable = jackOfAllTrades([{ feature: { id: "rt", name: "Reliable Talent" }, mechanics: { passive: [{ kind: "d20_floor", test: { roll: "check", skills: ["stealth"] }, min_die: 10 }] } }], "2014");
+  const mark = jackOfAllTrades([{ feature: { id: "sm", name: "Shadow Mark" }, mechanics: { passive: [{ kind: "d20_bonus", test: { roll: "check", skills: ["stealth"] }, add: [{ kind: "flat", value: 2 }] }] } }], "2014");
+
+  // Bug: Jack of All Trades added by the caller AND by the resolver, or not at all once conditions entered the same call.
+  it("counts Jack of All Trades once on an unproficient check, and says the check is not proficient", () => {
+    const answer = skillCheckAnswer(source(), "stealth", ANY_CHECK);
+    expect(answer).toMatchObject({ proficient: false, base: 3, bonus: 1, modifier: 4 });
+  });
+
+  // Bug: a feature's bonus counted only on checks without proficiency, so Expertise-adjacent features did nothing.
+  it("counts a feature's bonus on a proficient check, which the static bonus counts too", () => {
+    const proficient = source({ skill_proficiencies: { stealth: "proficient" } });
+    expect(skillCheckAnswer(proficient, "stealth", mark)).toMatchObject({ proficient: true, base: 6, bonus: 2, modifier: 8 });
+    expect(skillCheckBonus(proficient, "stealth", mark)).toBe(8);
+    expect(skillCheckBonus(source(), "stealth", mark)).toBe(5);
+  });
+
+  // Bug: the static number (a sheet, a passive score) included a passing condition, so a poisoned character's sheet changed.
+  it("a static bonus never reads conditions, a rolled answer does", () => {
+    const tired = [{ name: "Exhaustion", level: 2 }];
+    expect(skillCheckBonus(source(), "stealth", { features: [], ruleset: "2024" })).toBe(3);
+    expect(skillCheckAnswer(source(), "stealth", { features: [], ruleset: "2024" }, { conditions: tired })).toMatchObject({ bonus: -4, modifier: -1 });
+  });
+
+  it("gives the mode of the character's conditions and says why", () => {
+    const answer = skillCheckAnswer(source(), "stealth", NO_JACK, { conditions: [{ name: "Poisoned" }] });
+    expect(answer?.mode).toBe("disadvantage");
+    expect(answer?.reasons.map((r) => r.source.label)).toEqual(["Poisoned"]);
+  });
+
+  it("carries a floor on the natural roll for the caller to raise the die with", () => {
+    expect(skillCheckAnswer(source({ skill_proficiencies: { stealth: "proficient" } }), "stealth", reliable)?.floor).toBe(10);
+    expect(skillCheckAnswer(source({ skill_proficiencies: { stealth: "proficient" } }), "perception", reliable)?.floor).toBeNull();
+  });
+
+  it("is null for a key that is no skill, and a plain ability check is never proficient", () => {
+    expect(skillCheckAnswer(source(), "nonsense" as never, NO_JACK)).toBeNull();
+    expect(checkAnswer({ source: source({ skill_proficiencies: { athletics: "expertise" } }), jack: ANY_CHECK, ability: "str" })).toMatchObject({ proficient: false, base: 0, modifier: 1 });
+  });
+
+  it("the beast's scores replace the character's while the proficiency stays", () => {
+    const beast = { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
+    expect(skillCheckAnswer(source({ skill_proficiencies: { stealth: "proficient" } }), "stealth", NO_JACK, { overrideScores: beast })?.modifier).toBe(3);
+  });
+});
+
+describe("an ability amount on a check bonus reads the real score", () => {
+  const stalker = jackOfAllTrades([{ feature: { id: "s", name: "Sage" }, mechanics: { passive: [{ kind: "d20_bonus", test: { roll: "check" }, add: [{ kind: "ability", ability: "wis" }] }] } }], "2014");
+  // Bug caught: the amount read a neutral 10, so a feature adding the Wisdom modifier to checks added nothing.
+  it("checkAnswer and skillCheckBonus use the character's Wisdom (14 is +2), and a beast's scores where given", () => {
+    expect(checkAnswer({ source: source(), jack: stalker, ability: "str" }).bonus).toBe(2);
+    expect(skillCheckBonus(source(), "stealth", stalker)).toBe(3 + 2);
+    expect(skillCheckBonus(source(), "stealth", stalker, { str: 10, dex: 10, con: 10, int: 10, wis: 18, cha: 10 })).toBe(0 + 4);
+  });
+  it("jackOfAllTradesBonus takes the scores for an effect that scales with them", () => {
+    expect(jackOfAllTradesBonus(stalker, 3, "ability", { str: 10, dex: 10, con: 10, int: 10, wis: 18, cha: 10 })).toBe(4);
+    expect(jackOfAllTradesBonus(stalker, 3, "ability", { str: 10, dex: 10, con: 10, int: 10, wis: 8, cha: 10 })).toBe(-1);
   });
 });

@@ -35,6 +35,7 @@ function member(overrides: Partial<PartyMember> = {}): PartyMember {
     wis: 10,
     cha: 10,
     proficiency_bonus: 3,
+    origin_grants: { species: null, background: null },
     skill_proficiencies: {},
     saving_throw_proficiencies: [],
     conditions: [],

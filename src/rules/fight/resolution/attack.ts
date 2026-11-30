@@ -3,13 +3,14 @@ import type { RollResult } from "../../../lib/dice/dice.ts";
 import type { RollMode } from "../../../systems/dnd5e/dice/rollMode.ts";
 import type { RunCombatant } from "../../../types/encounter.types.ts";
 import type { DamagePart, StatBlockEntry } from "../../../types/statBlock.types.ts";
-import { attackRollMode, autoCritOnHit, resolveAttack as resolveAttackRoll } from "../../combat/attackRoll.ts";
-import { getExhaustionD20Penalty } from "../../conditions.ts";
+import type { Sourced } from "../../../systems/dnd5e/engine/effects.types.ts";
+import { reasonLabels } from "../../../systems/dnd5e/engine/reasons.ts";
+import { attackRollMode, entryWith, autoCritOnHit, resolveAttack as resolveAttackRoll } from "../../combat/attackRoll.ts";
+import { flooredDie } from "../../d20.ts";
 import type { ResolvedAction } from "../fightState.ts";
 import { coverBonus, type Cover } from "../terrain/sight.ts";
-import { boonArmorClass } from "../boons.ts";
 import { rollBoons } from "./boonRolls.ts";
-import { ActionRefused, keptD20, rollD20, tracked, type ResolutionCommand, type ResolutionContext, type RollOptions } from "./context.ts";
+import { ActionRefused, d20CreatureOf, keptD20, rollD20, tracked, type ResolutionCommand, type ResolutionContext, type RollOptions } from "./context.ts";
 import { appliedDamage, applyDamage, rollDamageParts, type DamageAmount, type DamageApplied } from "./damage.ts";
 import { resolveSaveOn, type SaveResolved } from "./saves.ts";
 
@@ -19,11 +20,13 @@ export interface AttackOutcome {
   entry: StatBlockEntry;
   delivery: "melee" | "ranged";
   mode: RollMode;
-  /** Why the mode is not normal, one reason per source. */
+  /** Why the roll is what it is, one sentence per source (`reasonLabels`): the mode's sources and what the d20 answer adds. */
   reasons: string[];
+  /** Effects that would apply if a part of the roll the fight does not state were known (`D20Result.offers`), for the DM to accept. */
+  offers: Sourced[];
   /** The kept d20. */
   natural: number;
-  /** d20 + attack bonus + 2024 exhaustion penalty. */
+  /** d20 (raised to a floor on the natural roll, if one applies) + attack bonus + what the d20 answer adds (2024 Exhaustion ...) + dice rolled after it. */
   total: number;
   /** The AC the roll was compared against: the target's own plus `coverAc`; null when its printed AC has none, so the DM rules. */
   targetAc: number | null;
@@ -56,7 +59,11 @@ export interface AttackInput extends RollOptions {
   /** The target is beyond the normal range (`rangedAttackFacts`): a ranged attack then has disadvantage. */
   longRange?: boolean;
   delivery?: "melee" | "ranged";
-  /** A further penalty on the roll to hit, 0 or less, added to the exhaustion penalty (app convention: the caller's own, e.g. a called shot). */
+  /** Offers the DM accepted from this roll's `offers` (`AttackOutcome.offers`): they join the one composition when it is rolled again. */
+  accepted?: readonly Sourced[];
+  /** What the attack is made with, where the caller knows it (a spell attack); else read from the entry's printed attack line (`attackWith`). Unstated, an effect that waits on it is offered. */
+  with?: "weapon" | "spell" | "unarmed";
+  /** A further penalty on the roll to hit, 0 or less, added to what the d20 answer adds (app convention: the caller's own, e.g. a called shot). */
   extraPenalty?: number;
 }
 
@@ -72,40 +79,46 @@ export async function rollToHit(ctx: ResolutionContext, input: AttackInput): Pro
   const delivery =
     attack.delivery === "melee_or_ranged" ? (input.delivery ?? (input.withinFiveFeet ? "melee" : "ranged")) : attack.delivery;
 
-  const { mode, reasons } = attackRollMode({
-    attackerConditions: attacker.conditions,
-    targetConditions: target.conditions,
+  const d20 = attackRollMode({
+    attacker: d20CreatureOf(ctx, attacker),
+    target: d20CreatureOf(ctx, target),
     delivery,
+    with: input.with === undefined ? entryWith(entry) : input.with,
+    ...(input.accepted === undefined ? {} : { accepted: input.accepted }),
     withinFiveFeet: input.withinFiveFeet,
     hostileWithinFiveFeetOfAttacker: input.hostileWithinFiveFeetOfAttacker,
     longRange: input.longRange,
     ruleset: ctx.ruleset,
     dmMode: input.dmMode,
   });
-  const penalty = getExhaustionD20Penalty(attacker.conditions, ctx.ruleset) + (input.extraPenalty ?? 0);
+  const { mode } = d20;
+  const reasons = reasonLabels(d20.reasons, mode);
+  const d20Bonus = d20.bonus + (input.extraPenalty ?? 0);
   // Looked up before the die is thrown: a lookup that refuses (the server cannot know a player's sheet AC) should not cost a roll.
-  const printedAc = ctx.armorClassFor(target);
+  // The AC already carries the target's boons (`armorClassFor`), read from the combatant as the fight holds it now: a boon that just ended is gone.
+  const armorClass = ctx.armorClassFor(ctx.live(target));
   // Cover likewise: PHB 2014 ch. 9, a target with total cover cannot be targeted directly by an attack.
   const cover = ctx.coverFor ? ctx.coverFor(attacker, target) : null;
   if (cover === "total") throw new ActionRefused(`${target.name} has total cover from ${attacker.name}, so it cannot be targeted by "${entry.name}".`);
   const coverAc = cover === null ? 0 : coverBonus(cover).ac;
-  // RULE shield-of-faith (PHB "Shield of Faith"): +2 AC, on top of the armour and of cover. Read live: a boon that just ended is gone.
-  let targetAc = printedAc === null ? null : printedAc + coverAc + boonArmorClass(ctx.live(target).conditions);
-  const roll = await rollD20(ctx, `${entry.name} attack vs ${target.name}`, attack.bonus + penalty, mode, attacker, input);
+  // RULE shield-of-faith (PHB "Shield of Faith"): +2 AC, on top of the armour and of cover; it is in `armorClass` already, so it is counted once.
+  let targetAc = armorClass === null ? null : armorClass + coverAc;
+  const roll = await rollD20(ctx, `${entry.name} attack vs ${target.name}`, attack.bonus + d20Bonus, d20, attacker, input);
   if (!roll) return null;
   // An attack made is an attack seen, hit or miss, and of the delivery it was made with (#1021).
   ctx.apply({ type: "show_deed", instanceId: attacker.instance_id, deed: delivery === "ranged" ? { ranged: 1 } : { melee: 1 } });
 
   const natural = keptD20(roll);
-  const autoCrit = autoCritOnHit(target.conditions, input.withinFiveFeet);
+  const autoCrit = autoCritOnHit(d20CreatureOf(ctx, target), input.withinFiveFeet, ctx.ruleset);
   const fumble = natural === 1;
   // RULE bless (PHB "Bless"): the d4 is added to the attack roll after the d20, so the natural 1 and 20 are still read on the d20 alone.
-  const boons = await rollBoons(ctx, attacker, "attack", input);
+  // A floor on the natural roll raises the die the total uses and nothing else: the natural 1 and 20 stay as they fell.
+  const boons = await rollBoons(ctx, attacker, "attack", input, d20);
   const bonus = attack.bonus + boons.total;
-  const total = natural + bonus + penalty;
+  const total = flooredDie(natural, d20.floor) + bonus + d20Bonus;
   // The rules decide whenever there is an AC to compare against. An unreadable
   // AC leaves everything but a natural 1 or 20 to the DM.
-  let ruled = targetAc === null ? null : resolveAttackRoll({ d20: natural, bonus, targetAc, penalty, autoCrit });
+  let ruled = targetAc === null ? null : resolveAttackRoll({ d20: natural, bonus, targetAc, d20Bonus, floor: d20.floor, autoCrit });
   // RULE shield (PHB "Shield": a Reaction taken when you are hit by an attack, +5 AC "including against the triggering attack"): the hit
   // is asked about only once the rules said "hit", and the roll is decided again against the armour class the reaction raised.
   let reaction: { by: string; spell: string } | undefined;
@@ -114,7 +127,7 @@ export async function rollToHit(ctx: ResolutionContext, input: AttackInput): Pro
     if (answer !== null) {
       reaction = { by: target.instance_id, spell: answer.spell };
       targetAc = answer.armorClass;
-      ruled = resolveAttackRoll({ d20: natural, bonus, targetAc, penalty, autoCrit });
+      ruled = resolveAttackRoll({ d20: natural, bonus, targetAc, d20Bonus, floor: d20.floor, autoCrit });
     }
   }
   const hit = ruled ? ruled.hit : fumble ? false : natural === 20 ? true : null;
@@ -126,6 +139,7 @@ export async function rollToHit(ctx: ResolutionContext, input: AttackInput): Pro
     delivery,
     mode,
     reasons,
+    offers: d20.offers,
     natural,
     total,
     targetAc,

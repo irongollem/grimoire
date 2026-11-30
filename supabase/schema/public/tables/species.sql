@@ -12,7 +12,6 @@ CREATE TABLE public.species (
     size text,
     speed jsonb DEFAULT '{"walk": 30}'::jsonb,
     ability_score_increases jsonb,
-    traits jsonb,
     languages text[],
     tags text[],
     source text,
@@ -23,7 +22,6 @@ CREATE TABLE public.species (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     is_shapeshifter boolean DEFAULT false NOT NULL,
     granted_spells jsonb DEFAULT '[]'::jsonb NOT NULL,
-    natural_armor_ac integer,
     avg_height text,
     avg_weight text,
     campaign_id uuid,
@@ -35,6 +33,8 @@ CREATE TABLE public.species (
     source_license text,
     provenance jsonb DEFAULT '{}'::jsonb NOT NULL,
     ai_provenance jsonb,
+    features jsonb DEFAULT '{}'::jsonb NOT NULL,
+    CONSTRAINT species_features_object CHECK ((jsonb_typeof(features) = 'object'::text)),
     CONSTRAINT species_ruleset_check CHECK (((ruleset IS NULL) OR (ruleset = ANY (ARRAY['2014'::text, '2024'::text])))),
     CONSTRAINT species_walk_speed_present CHECK (COALESCE(((jsonb_typeof((speed -> 'walk'::text)) = 'number'::text) OR ((jsonb_typeof(subraces) = 'array'::text) AND jsonb_path_exists(subraces, '$[0]'::jsonpath) AND (NOT jsonb_path_exists(subraces, '$[*]?(!(exists (@."speed"."walk"?(@.type() == "number"))))'::jsonpath)))), false))
 );
@@ -131,6 +131,11 @@ CREATE POLICY species_select ON public.species FOR SELECT USING (((( SELECT auth
 -- Name: species species_update; Type: POLICY; Schema: public; Owner: -
 --
 CREATE POLICY species_update ON public.species FOR UPDATE USING (((( SELECT auth.uid() AS uid) = user_id) OR ((campaign_id IS NOT NULL) AND private.is_campaign_dm(campaign_id)))) WITH CHECK ((((( SELECT auth.uid() AS uid) = user_id) AND ((campaign_id IS NULL) OR private.is_campaign_dm(campaign_id))) OR ((campaign_id IS NOT NULL) AND private.is_campaign_dm(campaign_id))));
+
+--
+-- Name: COLUMN species.features; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.species.features IS 'Character level -> ids of the class_features rows (kind species_trait) the species grants, the shape system_classes.features has. A subrace holds its own `features` the same way.';
 
 --
 -- Name: TABLE species; Type: ACL; Schema: public; Owner: -

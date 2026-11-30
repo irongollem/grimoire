@@ -97,12 +97,7 @@
         <label class="block"><span class="field-label">Max HP</span><AppInput v-model.number="f.max_hp" type="number" min="1" tone="filled" size="body" /></label>
         <label class="block"><span class="field-label">Current HP</span><AppInput v-model.number="f.current_hp" type="number" tone="filled" size="body" /></label>
         <label class="block"><span class="field-label">Temp HP</span><AppInput v-model.number="f.temp_hp" type="number" min="0" tone="filled" size="body" /></label>
-        <AcFormField
-          v-model="f.ac_formula"
-          class="col-span-2 sm:col-span-3"
-          :breakdown="acBreakdown"
-          :natural-seed="naturalSeed"
-        />
+        <AcBreakdownField class="col-span-2 sm:col-span-3" :breakdown="acBreakdown" />
         <label class="block"><span class="field-label">Speed (ft)</span><AppInput v-model.number="f.speed" type="number" min="0" step="5" tone="filled" size="body" /></label>
         <label class="block"><span class="field-label">Initiative Bonus</span><AppInput v-model.number="f.initiative_bonus" type="number" tone="filled" size="body" placeholder="extra on top of DEX (e.g. Alert +5)" /></label>
         <label class="block"><span class="field-label">Carry Capacity Override</span><AppInput v-model="f.carry_capacity_override" type="text" tone="filled" size="body" placeholder="*2, +30, 150" /></label>
@@ -181,10 +176,13 @@ import { onBeforeRouteLeave } from "vue-router";
 import { CHARACTER_FORM_KEY } from "@/composables/party/useCharacterCreationForm";
 import { rulesetLabel } from "@/composables/party/useCharacterRuleset";
 import { classLabel } from "@/lib/party/classLabel";
-import { useArmorClass } from "@/composables/party/useArmorClass";
-import AcFormField from "@/components/party/AcFormField.vue";
+import { useMemberArmorClass } from "@/composables/party/useArmorClass";
+import AcBreakdownField from "@/components/party/AcBreakdownField.vue";
 import type { PartyMember } from "@/types/party.types";
+import { proficiencyBonusAt } from "@/rules/proficiencyBonus";
 import { darkvisionFeet } from "@/rules/speciesStats";
+import { DEFAULT_RULESET } from "@/types/ruleset.types";
+import { useSpeciesGrants } from "@/composables/features/useSpeciesGrants";
 import { EDIT_TABS, ABILITY_STATS, SAVE_STATS, PROF_LEVELS } from "@/rules/characterCreation";
 import { ordinal } from "@/lib/ordinal";
 import { SKILLS } from "@/types/party.types";
@@ -213,7 +211,10 @@ const {
 } = form;
 // What the character is, read from its class rows ("Fighter (Champion)", or "Fighter 4 / Wizard 3" for several).
 const classText = computed(() => classLabel(memberClassRows.value, { subclass: true }));
-const speciesDarkvision = computed(() => (selectedSpecies.value ? darkvisionFeet(selectedSpecies.value, f.subrace) : 0));
+const { features: speciesFeatures } = useSpeciesGrants(selectedSpecies, () => f.subrace);
+// A character not yet created has no edition until one is chosen; the table's default reads its species meanwhile.
+const speciesRuleset = computed(() => chosenRuleset.value ?? DEFAULT_RULESET);
+const speciesDarkvision = computed(() => darkvisionFeet(speciesFeatures.value, speciesRuleset.value));
 
 // Leaving by any route (a picker link, the tab bar, back) writes what is pending
 // first, so an edit made a moment ago is never lost to the debounce.
@@ -239,21 +240,34 @@ const currentBgName = computed(
 // Worked out from the form's own scores and the character's gear, so the editor
 // shows what the sheets will. Gear is keyed by the saved member id: a character
 // that does not exist yet has none.
-const { acBreakdownFor } = useArmorClass();
-const naturalSeed = computed(
-  () => (selectedSpecies.value as { natural_armor_ac?: number | null } | null)?.natural_armor_ac ?? null,
-);
-const acBreakdown = computed(() =>
-  acBreakdownFor({
-    id: (existingMember.value as PartyMember | null)?.id ?? "",
-    ruleset: (existingMember.value as PartyMember | null)?.ruleset ?? chosenRuleset.value,
-    class_choices: f.class_choices,
-    dex: f.dex,
-    con: f.con,
-    wis: f.wis,
-    cha: f.cha,
-    ac_formula: f.ac_formula,
-  }),
+// A saved character's features are its own grants (the reads its sheet already makes). One not created yet has no grants, so
+// the species it has picked counts, from the traits this form has already loaded for its Senses line (no extra read).
+const { breakdown: acBreakdown } = useMemberArmorClass(
+  () => {
+    const saved = existingMember.value as PartyMember | null;
+    return {
+      id: saved?.id ?? "",
+      ruleset: saved?.ruleset ?? chosenRuleset.value,
+      level: displayLevel.value ?? 1,
+      // One not created yet holds no level unspent: its form spends the level it starts with.
+      unspent_levels: saved ? saved.unspent_levels : 0,
+      // One not created yet has spent the levels it starts with.
+      proficiency_bonus: saved ? saved.proficiency_bonus : proficiencyBonusAt(displayLevel.value ?? 1),
+      str: f.str,
+      dex: f.dex,
+      con: f.con,
+      int: f.int,
+      wis: f.wis,
+      cha: f.cha,
+      class_choices: f.class_choices,
+      // A character not created yet has taken no levels.
+      level_choices: saved ? saved.level_choices : {},
+      // A character not created yet has no row to say: its species' traits come in as `features` below.
+      origin_grants: saved ? saved.origin_grants : { species: null, background: null },
+      conditions: f.conditions,
+    };
+  },
+  { features: () => (existingMember.value ? undefined : speciesFeatures.value) },
 );
 </script>
 

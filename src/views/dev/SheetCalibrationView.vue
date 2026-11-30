@@ -318,7 +318,6 @@ const sampleMember: PartyMember = {
   max_hp: 88,
   current_hp: 61,
   temp_hp: 12,
-  ac_formula: null,
   speed: 30,
   initiative_bonus: 2,
   current_initiative: null,
@@ -329,6 +328,7 @@ const sampleMember: PartyMember = {
   wis: 12,
   cha: 10,
   proficiency_bonus: 4,
+  origin_grants: { species: null, background: null },
   skill_proficiencies: {
     arcana: "expertise",
     history: "proficient",
@@ -409,9 +409,10 @@ const sampleClassRow: CharacterClass = {
   is_primary: true,
   hit_dice_used: 0,
   sort_order: 0,
-  capabilities: [],
   created_at: nowIso,
   updated_at: nowIso,
+  class_feature_map: null,
+  subclass_feature_map: null,
 };
 
 const sampleClassInput: SheetClassInput = {

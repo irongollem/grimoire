@@ -2,7 +2,7 @@ import { ref, computed, watch, type ComputedRef, type Ref } from "vue";
 import { parseBackgroundSkills } from "@/rules/backgroundSkills";
 import type { SkillKey } from "@/types/party.types";
 import {
-  isValidAsiChoice, originFeatOf, parseBackgroundAsiChoice, resolveOriginFeat, withOriginFeat,
+  isValidAsiChoice, originFeatBlockMessage, parseBackgroundAsiChoice, resolveOriginFeat, withOriginFeat,
   type BackgroundAsiChoice,
 } from "@/rules/backgroundAsi";
 import type { ClassFeature } from "@/types/feature.types";
@@ -46,15 +46,15 @@ export function useCharacterBackgroundSelection(
 
   /** The origin feat the selected background grants (2024 only), looked up in this edition's feats. */
   const originFeat = computed(() =>
-    is2024.value ? resolveOriginFeat(originFeatOf(selectedBg.value), features.value ?? [], ruleset.value) : null);
+    is2024.value ? resolveOriginFeat(selectedBg.value?.origin_feat, features.value ?? []) : null);
 
   /**
-   * A granted origin feat that is not among this table's books. It blocks the
-   * step: saving only its name would give the sheet a feat it cannot show or
-   * ask the choices of. False while the feats are still loading.
+   * Why the background cannot be taken: its origin feat is not among this table's books, or its grant was cleared and
+   * the feat has to be picked again. Saving only a name would give the sheet a feat it cannot show or ask the choices
+   * of. Null while the feats are still loading (a cleared grant needs no feats).
    */
-  const originFeatUnresolved = computed(() =>
-    features.value !== undefined && originFeat.value !== null && originFeat.value.feature === null);
+  const originFeatBlock = computed(() =>
+    is2024.value ? originFeatBlockMessage(selectedBg.value, features.value) : null);
 
   /**
    * Makes `class_choices` hold the origin feat of `bg` (id, variant, and the
@@ -63,7 +63,7 @@ export function useCharacterBackgroundSelection(
    */
   function syncOriginFeat(bg: Background | null) {
     if (features.value === undefined) return;
-    const resolved = is2024.value ? resolveOriginFeat(originFeatOf(bg), features.value, ruleset.value) : null;
+    const resolved = is2024.value ? resolveOriginFeat(bg?.origin_feat, features.value) : null;
     const next = resolved?.feature ? { featId: resolved.feature.id, variant: resolved.originFeat.variant } : null;
     const choices = f.class_choices;
     const storedId = typeof choices.origin_feat_id === "string" ? choices.origin_feat_id : null;
@@ -210,7 +210,7 @@ export function useCharacterBackgroundSelection(
 
   return {
     bgGrantedSkills, bgGrantedTools, bgGrantedLanguages, bgChosenSkills,
-    onBackgroundSelect, originFeat, originFeatUnresolved,
+    onBackgroundSelect, originFeat, originFeatBlock,
     backgroundAsiChoice, backgroundAsiIncomplete,
     bgSkillChoices, bgChoiceLimit, bgFreeSkills, toggleBgSkillChoice,
   };

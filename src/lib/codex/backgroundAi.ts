@@ -1,6 +1,7 @@
 import { toTiptapJson } from "@/lib/tiptap/markdownToTiptap";
 import { LANGUAGE_GROUPS, TOOL_PROFICIENCY_GROUPS, type ProficiencyGroup } from "@/lib/proficiency-lists";
-import { parseOriginFeatText } from "@/rules/backgroundAsi";
+import { originFeatByName, parseOriginFeatText } from "@/lib/library/originFeatByName";
+import type { ClassFeature } from "@/types/feature.types";
 import { ABILITY_SCORE_KEYS, type AbilityScoreKey, type BackgroundInsert } from "@/types/background.types";
 import { SKILLS } from "@/types/party.types";
 import type { AiProvenance } from "@/ai/provenance";
@@ -17,7 +18,6 @@ export interface BackgroundAiResult {
   feature_name?: unknown;
   feature_description?: unknown;
   feat_grant_name?: unknown;
-  feat_grant_description?: unknown;
   asi_ability_trio?: unknown;
   suggested_characteristics?: unknown;
   tags?: unknown;
@@ -94,7 +94,11 @@ function tags(raw: unknown): string[] {
  */
 export function backgroundInsertFromAi(
   ai: BackgroundAiResult,
-  ctx: { ruleset: RulesetKey },
+  ctx: {
+    ruleset: RulesetKey;
+    /** The feats the origin feat is resolved against, at this boundary: the row's id is stored, never the model's spelling. */
+    feats: readonly ClassFeature[];
+  },
 ): BackgroundInsert {
   const is2024 = ctx.ruleset === "2024";
   // 2014: two proficiencies beyond the skills, from tools and languages combined
@@ -104,6 +108,8 @@ export function backgroundInsertFromAi(
   const languages = is2024 ? [] : pick(ai.languages, LANGUAGE_NAMES, 2 - tools.length);
   const featName = is2024 ? text(ai.feat_grant_name) || null : null;
   const featureName = is2024 ? null : text(ai.feature_name) || null;
+  const named = parseOriginFeatText(featName);
+  const originFeat = originFeatByName(named, ctx.feats, ctx.ruleset);
 
   return {
     name: text(ai.name),
@@ -112,12 +118,12 @@ export function backgroundInsertFromAi(
     tool_proficiencies: tools,
     languages,
     equipment: richOrNull(ai.equipment),
-    feature_name: featureName,
-    feature_description: featureName ? richOrNull(ai.feature_description) : null,
-    feat_grant_name: featName,
-    feat_grant_description: featName ? richOrNull(ai.feat_grant_description) : null,
+    // The model's feature is words only: its rules are the DM's to set in the editor.
+    feature: featureName ? { name: featureName, description: richOrNull(ai.feature_description) ?? "", mechanics: {} } : null,
     asi_ability_trio: is2024 ? sanitizeAbilityTrio(ai.asi_ability_trio) : null,
-    origin_feat: parseOriginFeatText(featName),
+    origin_feat: originFeat,
+    // A feat the books do not have is not stored as a name: the grant is left empty and the DM is told to pick again.
+    origin_feat_unresolved: named && !originFeat ? featName : null,
     suggested_characteristics: richOrNull(ai.suggested_characteristics),
     tags: tags(ai.tags),
     source: "Grimoire:AI",

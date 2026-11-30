@@ -31,17 +31,17 @@ CREATE FUNCTION private.party_member_content_refs(p_party_member_id uuid) RETURN
     from public.character_spells cs
    where cs.party_member_id = p_party_member_id
   union
-  -- Every feat the character holds is in this list: level-up, creation and the
-  -- origin feat all append to it (#976).
-  select 'feat', feat.id
-    from public.party_members pm,
-         jsonb_array_elements_text(
-           case when jsonb_typeof(pm.class_choices -> 'feats') = 'array'
-                then pm.class_choices -> 'feats' else '[]'::jsonb end) as feat(id)
+  -- Every feat the character holds is in `feats` (level-up, creation and the origin feat all append to it, #976), and
+  -- every feature given to this one character is in `granted_features` (#911 wave 5a).
+  select 'feat', pick.id
+    from public.party_members pm
+    cross join lateral (values (pm.class_choices -> 'feats'), (pm.class_choices -> 'granted_features')) as list(ids)
+    cross join lateral jsonb_array_elements_text(
+           case when jsonb_typeof(list.ids) = 'array' then list.ids else '[]'::jsonb end) as pick(id)
    -- A JSON null in the list is not a choice. Left in, it came out as a NULL
    -- ref, which made every comparison in the review's final delete NULL and so
    -- kept approvals for choices the character no longer had.
-   where pm.id = p_party_member_id and feat.id is not null;
+   where pm.id = p_party_member_id and pick.id is not null;
 $$;
 
 --

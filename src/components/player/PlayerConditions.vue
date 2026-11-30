@@ -100,6 +100,7 @@ import { useUpdatePartyMember } from "@/composables/party/useParty";
 import { useCampaignMessages } from "@/composables/campaign/useCampaignMessages";
 import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
 import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
+import { useRollsAtTheRoll } from "@/composables/party/useRollsAtTheRoll";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
 import {
   getConditionDescription,
@@ -123,6 +124,9 @@ const { sendRoll } = useCampaignMessages();
 const { reportChatFailure } = useChatSendFailure();
 const { promptRoll } = usePromptedRoll();
 const { ruleset } = useTableRuleset();
+// A death save is a saving throw of its own kind, judged by the character's conditions and features. Mounted on the player
+// home too, so the grants are read when the save is rolled, not when the sheet appears.
+const withRolls = useRollsAtTheRoll();
 
 const status = computed(() =>
   dyingStatus(props.member.current_hp, {
@@ -155,13 +159,19 @@ async function toggleDeathSave(type: "success" | "failure", pip: number) {
 }
 
 async function rollDeathSave() {
-  const r = await promptRoll({ counts: { 20: 1 }, modifier: 0, label: "Death Save", silent: true });
+  // The features decide the roll (advantage, a save bonus); it waits for them rather than score on half of them.
+  const r = await withRolls(props.member, (rolls) =>
+    promptRoll({ counts: { 20: 1 }, label: "Death Save", silent: true, ...rolls.args(rolls.save("con", { kind: "death_save" }), 0) }),
+  );
   if (!r) return;
   const d = r.breakdown.find(b => !b.dropped)!.val;
+  // A floor on the roll raises the kept die, so a natural 1 or 20 is read from the roll's own flags, which see the natural die.
+  const natural = r.isCrit ? 20 : r.isFumble ? 1 : d;
   // PHB "Bless": a death save is a saving throw, so each boon the sheet carries adds its die, which the player rolls as they rolled the
   // d20. A natural 1 or 20 decides on the d20 alone, so then nothing more is asked.
-  let bonus = 0;
-  if (d !== 1 && d !== 20) {
+  // What the answer added to the die (the 2024 Exhaustion penalty, a feature's bonus and dice) counts toward the 10.
+  let bonus = r.total - d;
+  if (natural !== 1 && natural !== 20) {
     for (const die of boonDice(props.member.conditions, "save")) {
       const extra = await promptRoll({ counts: die.counts, modifier: 0, label: `${die.name} (death save)`, silent: true });
       if (extra) bonus += die.sign * extra.total + die.flat;
@@ -170,7 +180,7 @@ async function rollDeathSave() {
   const rolled = deathSaveRollOutcome(
     { successes: props.member.death_save_successes, failures: props.member.death_save_failures },
     props.member.conditions,
-    d,
+    natural,
     bonus,
   );
   const outcome = rolled.label;
@@ -187,7 +197,7 @@ async function rollDeathSave() {
   await updateMember({ id: props.member.id, update });
   // No name: the chat line already names the roller, which read "Ada rolled Ada · …".
   const label = `Death Save (${outcome})`;
-  emit("roll", { label, dice: d, modifier: 0, total: d });
+  emit("roll", { label, dice: d, modifier: r.modifier, total: r.total });
   await sendRoll({ ...r, label }).catch((e) => reportChatFailure(e, "post the death save to the chat"));
 }
 </script>

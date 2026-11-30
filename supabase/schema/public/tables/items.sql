@@ -16,7 +16,6 @@ CREATE TABLE public.items (
     weight numeric,
     cost text,
     damage_rolls jsonb,
-    armor_class text,
     properties text[] DEFAULT '{}'::text[] NOT NULL,
     charges integer,
     recharge text,
@@ -52,6 +51,10 @@ CREATE TABLE public.items (
     content text,
     content_player_writable boolean DEFAULT false NOT NULL,
     content_updated_at timestamp with time zone,
+    armor jsonb,
+    mechanics jsonb DEFAULT '{}'::jsonb NOT NULL,
+    CONSTRAINT items_armor_object CHECK (((armor IS NULL) OR (jsonb_typeof(armor) = 'object'::text))),
+    CONSTRAINT items_mechanics_object CHECK ((jsonb_typeof(mechanics) = 'object'::text)),
     CONSTRAINT items_ruleset_check CHECK (((ruleset IS NULL) OR (ruleset = ANY (ARRAY['2014'::text, '2024'::text]))))
 );
 
@@ -159,6 +162,11 @@ CREATE POLICY items_update ON public.items FOR UPDATE USING (((( SELECT auth.uid
 COMMENT ON COLUMN public.items.ai_provenance IS '{ generatorType, provider, model, generatedAt, edited } when this row (or its image) came from an AI generator. Null = no known AI involvement -- not backfilled for pre-existing rows (unknowable; see #606).';
 
 --
+-- Name: COLUMN items.armor; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.items.armor IS 'The mundane armour or shield this is: {kind: body, category, base, dex, strength?, stealth_disadvantage?} or {kind: shield, bonus} (src/types/itemRules.types.ts). Magic is in mechanics.';
+
+--
 -- Name: COLUMN items.content; Type: COMMENT; Schema: public; Owner: -
 --
 COMMENT ON COLUMN public.items.content IS 'In-world written content (Tiptap JSON string) — what the object itself says. NULL = not a document item. Distinct from description (meta, about the item).';
@@ -172,6 +180,11 @@ COMMENT ON COLUMN public.items.content_player_writable IS 'When true, campaign m
 -- Name: COLUMN items.content_updated_at; Type: COMMENT; Schema: public; Owner: -
 --
 COMMENT ON COLUMN public.items.content_updated_at IS 'Bumped by trigger when content changes; player unread dots key on this rather than updated_at so unrelated item edits do not re-flag.';
+
+--
+-- Name: COLUMN items.mechanics; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.items.mechanics IS '{passive: [...]}: what it does while worn (and attuned, where an effect asks it), in the engine''s vocabulary. A player''s vault read leaves it out until every copy they carry is identified; that keeps the sheet honest and is no secret for a copy of a library item, whose row everyone may read.';
 
 --
 -- Name: TABLE items; Type: ACL; Schema: public; Owner: -

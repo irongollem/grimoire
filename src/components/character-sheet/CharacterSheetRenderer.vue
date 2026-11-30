@@ -306,7 +306,7 @@ import { sheetClassLine } from "@/components/character-sheet/illustrated/sheetDa
 import { useCurrency } from "@/composables/currency/useCurrency";
 import { SKILLS, type PartyMember, type SkillProficiencies } from "@/types/party.types";
 import type { PartyInventoryItem } from "@/types/inventory.types";
-import { jackOfAllTrades, passiveScore, skillCheckBonus } from "@/rules/skillCheck";
+import { passiveScore, skillCheckBonus, type JackOfAllTrades } from "@/rules/skillCheck";
 import { ownInitiativeModifier } from "@/rules/initiative";
 import { formatHitDicePool, sheetCastingAbility, sheetHitDice, type SheetClassInput } from "@/rules/sheetClassData";
 import { tiptapToPlainText } from "@/lib/tiptap/tiptapText";
@@ -317,7 +317,7 @@ import { ordinal } from "@/lib/ordinal";
 // mounted via a bare createApp for PDF export, where query composables
 // have no QueryClient to attach to. The same goes for `classInput`: the class
 // rows and their pinned definitions are loaded by the caller and handed in.
-const { member, inventory, classInput, theme = "default", speciesName = null, backgroundName = null, ac, sensesText = null } = defineProps<{
+const { member, inventory, classInput, theme = "default", speciesName = null, backgroundName = null, ac, jack, sensesText = null } = defineProps<{
   member: PartyMember;
   inventory: PartyInventoryItem[];
   classInput: SheetClassInput;
@@ -329,6 +329,8 @@ const { member, inventory, classInput, theme = "default", speciesName = null, ba
   backgroundName?: string | null;
   /** The calculated Armour Class, from `useArmorClass().acFor`. */
   ac: number;
+  /** Jack of All Trades (`useJackOfAllTrades`), handed in like `ac`. */
+  jack: JackOfAllTrades;
 }>();
 
 const ABILITIES = [
@@ -345,7 +347,7 @@ const { currency } = useCurrency();
 // ── Data resolution ────────────────────────────────────────────────────────────
 
 const sensesLine = computed(
-  () => sensesText ?? formatSenses(characterSenses({ species: null, senses: member.senses })),
+  () => sensesText ?? formatSenses(characterSenses({ ruleset: member.ruleset, senses: member.senses })),
 );
 
 /** Resolved display name: subrace takes priority, then speciesName prop, else em dash */
@@ -380,13 +382,12 @@ function skillLevel(key: keyof SkillProficiencies): string {
 }
 
 const classLine = computed(() => sheetClassLine(classInput.rows));
-const jack = computed(() => jackOfAllTrades(classInput.rows, member.ruleset));
 
 function computedSkillBonus(sk: typeof SKILLS[number]): number {
-  return skillCheckBonus(member, sk.key, jack.value);
+  return skillCheckBonus(member, sk.key, jack);
 }
 
-const passivePerception = computed(() => passiveScore(member, "perception", jack.value));
+const passivePerception = computed(() => passiveScore(member, "perception", jack));
 
 const castingAbility = computed(() => sheetCastingAbility(member, classInput, member.ruleset));
 const castingMod = computed(() =>

@@ -19,6 +19,7 @@ import {
   isChangedSinceSeen,
   isRemovalOnly,
   pendingReviews,
+  reviewKindLabel,
   reviewReasonText,
   useApproveCharacterContent,
   useCampaignPendingContentReviews,
@@ -251,5 +252,21 @@ describe("pendingCountByCharacter", () => {
     expect(counts.get("pm1")).toBe(2);
     expect(counts.has("pm2")).toBe(false);
     expect(counts.get("pm3")).toBe(1);
+  });
+});
+
+describe("a feature given to a character", () => {
+  const granted = () => ({ ...review({ reason: "granted", kind: "feat", label: "Tortle Shell" }) });
+  // Bug caught: the reason falling through the switches (no text, or a table-wide option that the database refuses).
+  it("says why, allows it for this character only, and is not removal-only", () => {
+    expect(reviewReasonText(granted())).toBe("Given to this character. Allow it here?");
+    expect(approvalOptions(granted()).map((o) => o.scope)).toEqual(["character"]);
+    expect(isRemovalOnly(granted())).toBe(false);
+  });
+
+  // Bug caught: a given feature labelled "Feat", which it is not.
+  it("is called a Feature, and a real feat stays a Feat", () => {
+    expect(reviewKindLabel(granted())).toBe("Feature");
+    expect(reviewKindLabel(review({ reason: "source", kind: "feat" }))).toBe("Feat");
   });
 });

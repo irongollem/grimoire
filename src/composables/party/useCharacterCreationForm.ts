@@ -30,13 +30,13 @@ import type { PartyMember, SkillProfLevel, SaveKey, SpellSlotEntry } from "@/typ
 import { supabase } from "@/lib/supabase";
 import { useToast } from "@/composables/useToast";
 import { reportHandledError } from "@/lib/observability/sentry";
-import { abilityBonusesForChoice, unresolvedOriginFeatMessage } from "@/rules/backgroundAsi";
+import { abilityBonusesForChoice } from "@/rules/backgroundAsi";
 import { useAllFeatures } from "@/composables/rules/useFeatures";
 import { classlessStart, scoresAfterBonuses } from "@/composables/party/creationScores";
 import { originFeatSpellInserts, originFeatWrites } from "@/composables/party/creationOriginFeat";
 import { useCreationOriginFeat } from "@/composables/party/useCreationOriginFeat";
-import { jackOfAllTrades, passiveScore, skillCheckBonus, type JackOfAllTrades, type JackOfAllTradesClassRow, type SkillCheckSource } from "@/rules/skillCheck";
-import type { RulesetKey } from "@/types/ruleset.types";
+import { passiveScore, skillCheckBonus, type SkillCheckSource } from "@/rules/skillCheck";
+import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
 import {
   ABILITY_STATS, POINT_BUY_COSTS, POINT_BUY_TOTAL, WIZARD_STEPS,
   type CharacterFormState, type AbilityKey, type AsiMode, type ScoreMode,
@@ -189,16 +189,6 @@ export type CreateDestination =
   | { name: "play-home" }
   | { name: "play-champions" }
   | { path: string };
-
-/**
- * Jack of All Trades for the form's scores. Editing reads the member's class
- * rows (null while they load: none until they land). A new character has no
- * class yet, so none.
- */
-export function formJackOfAllTrades(existing: { ruleset: RulesetKey; rows: readonly JackOfAllTradesClassRow[] | null } | null): JackOfAllTrades {
-  if (!existing || !existing.rows) return "none";
-  return jackOfAllTrades(existing.rows, existing.ruleset);
-}
 
 /** Where a finished create lands. A benched character goes where its notice is. */
 export function createDestination(input: {
@@ -381,7 +371,6 @@ export function useCharacterCreationForm() {
     max_hp:        m?.max_hp ?? 10,
     current_hp:    m?.current_hp ?? 10,
     temp_hp:       m?.temp_hp ?? 0,
-    ac_formula:    (m?.ac_formula ?? null) as string | null,
     speed:         m?.speed ?? DEFAULT_WALK_SPEED,
     senses:        (m?.senses ?? null) as string | null,
     initiative_bonus:   m?.initiative_bonus ?? 0,
@@ -440,14 +429,11 @@ export function useCharacterCreationForm() {
   const { data: allFeatures } = useAllFeatures();
   const {
     bgSkillChoices, bgChosenSkills, bgChoiceLimit, bgFreeSkills,
-    onBackgroundSelect, toggleBgSkillChoice, originFeat, originFeatUnresolved,
+    onBackgroundSelect, toggleBgSkillChoice, originFeat, originFeatBlock,
     backgroundAsiChoice, backgroundAsiIncomplete,
   } = useCharacterBackgroundSelection(f, { allBackgrounds, selectedBg, is2024, ruleset, features: allFeatures, isEditMode });
   /** Why a new character cannot go on: its background grants a feat this table's books lack. */
-  const originFeatMessage = computed(() =>
-    !isEditMode.value && originFeatUnresolved.value && originFeat.value
-      ? unresolvedOriginFeatMessage(originFeat.value.originFeat.name)
-      : null);
+  const originFeatMessage = computed(() => (isEditMode.value ? null : originFeatBlock.value));
 
   // ── Point buy ────────────────────────────────────────────────────────────────
 
@@ -688,9 +674,8 @@ export function useCharacterCreationForm() {
     return (bonus >= 0 ? "+" : "") + bonus;
   }
 
-  const jack = computed(() => formJackOfAllTrades(
-    existingMember.value ? { ruleset: existingMember.value.ruleset, rows: memberClassRows.value ?? null } : null,
-  ));
+  // Editing scores Jack of All Trades from the member's granted features; a new character has no class yet, so none.
+  const { jack } = useJackOfAllTrades(() => existingMember.value);
 
   // The form scores like a member: same rules module as the sheet and the DM's tracker.
   const skillSource = computed<SkillCheckSource>(() => ({
@@ -833,7 +818,7 @@ export function useCharacterCreationForm() {
     const id = savedMember.value?.id;
     if (!id) return;
     try {
-      const { data, error } = await supabase.from("party_members").select("*, level, proficiency_bonus").eq("id", id).single().overrideTypes<PartyMember, { merge: false }>();
+      const { data, error } = await supabase.from("party_members").select("*, level, proficiency_bonus, origin_grants").eq("id", id).single().overrideTypes<PartyMember, { merge: false }>();
       if (error) throw error;
       savedMember.value = data;
     } catch (e) {

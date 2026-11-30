@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { autoFailsSave, listedSaveBonus, resolveSave, saveBonusFromStatBlock, saveRollMode } from "./savingThrow.ts";
+import type { AppliedCondition } from "../../types/condition.types.ts";
+import type { PassiveEffect } from "../../systems/dnd5e/engine/effects.types.ts";
+import { reasonLabels } from "../../systems/dnd5e/engine/reasons.ts";
+import { autoFailsSave, listedSaveBonus, resolveSave, saveBonusFromStatBlock, saveRollMode as saveAnswer, savesAgainst } from "./savingThrow.ts";
+
+/** The answer for a creature known by its conditions; `reasons` in words, as the fight shows them. */
+function saveRollMode(input: Omit<Parameters<typeof saveAnswer>[0], "creature"> & { conditions: readonly AppliedCondition[] }) {
+  const { conditions, ...rest } = input;
+  const answer = saveAnswer({ ...rest, creature: { conditions } });
+  return { ...answer, reasons: reasonLabels(answer.reasons, answer.mode) };
+}
 
 describe("autoFailsSave", () => {
   // SRD 5.2 "Paralyzed" / "Stunned" / "Petrified" / "Unconscious": automatically fail Strength and Dexterity saves
@@ -90,7 +100,7 @@ describe("resolveSave", () => {
   it("no nat-20 rule", () => expect(resolveSave({ d20: 20, bonus: -10, dc: 15 }).success).toBe(false));
   it("no nat-1 rule", () => expect(resolveSave({ d20: 1, bonus: 20, dc: 15 }).success).toBe(true));
   it("auto fail wins", () => expect(resolveSave({ d20: 20, bonus: 20, dc: 5, autoFail: true }).success).toBe(false));
-  it("penalty", () => expect(resolveSave({ d20: 10, bonus: 3, dc: 13, penalty: -2 }).success).toBe(false));
+  it("d20Bonus", () => expect(resolveSave({ d20: 10, bonus: 3, dc: 13, d20Bonus: -2 }).success).toBe(false));
 });
 
 describe("saveBonusFromStatBlock", () => {
@@ -114,5 +124,61 @@ describe("listedSaveBonus", () => {
   it("is null for an ability the stat block does not list", () => {
     expect(listedSaveBonus({ saving_throws: "Con +2" }, "dex")).toBeNull();
     expect(listedSaveBonus({}, "dex")).toBeNull();
+  });
+});
+
+describe("saveRollMode through the engine", () => {
+  const feature = (passive: PassiveEffect[]) => [{ feature: { id: "ff", name: "Fey Ancestry" }, mechanics: { passive } }];
+  const vsCharm: PassiveEffect = { kind: "d20_mode", test: { roll: "save", against: ["charmed"] }, mode: "advantage" };
+
+  // Bug: a save that resists a condition ignored the creature's "advantage against being charmed" because it was never told what it resisted.
+  it("applies an effect against a condition when the save says it resists it, and offers it when the save does not say", () => {
+    const creature = { conditions: [], features: feature([vsCharm]) };
+    expect(saveAnswer({ creature, ability: "wis", ruleset: "2024", against: ["Charmed"] }).mode).toBe("advantage");
+    const unstated = saveAnswer({ creature, ability: "wis", ruleset: "2024" });
+    expect(unstated.mode).toBe("normal");
+    expect(unstated.offers).toHaveLength(1);
+    expect(saveAnswer({ creature, ability: "wis", ruleset: "2024", against: [] }).offers).toEqual([]);
+  });
+
+  // Bug: the 2024 Exhaustion penalty was left off the target's save chance and off death saves, because each caller added it by hand.
+  it("2024 Exhaustion is in the bonus of a save, a concentration save and a death save", () => {
+    const tired = { conditions: [{ name: "Exhaustion", level: 2 }] };
+    for (const kind of ["save", "concentration", "death_save"] as const) expect(saveAnswer({ creature: tired, ability: "con", ruleset: "2024", kind }).bonus, kind).toBe(-4);
+    expect(saveAnswer({ creature: tired, ability: "con", ruleset: "2014" }).bonus).toBe(0);
+  });
+
+  it("a concentration save reads as a Constitution save: a feature's Constitution advantage reaches it, a Dexterity one does not", () => {
+    const con = { conditions: [], features: feature([{ kind: "d20_mode", test: { roll: "save", abilities: ["con"] }, mode: "advantage" }]) };
+    const dex = { conditions: [], features: feature([{ kind: "d20_mode", test: { roll: "save", abilities: ["dex"] }, mode: "advantage" }]) };
+    expect(saveAnswer({ creature: con, ability: "con", kind: "concentration", ruleset: "2024" }).mode).toBe("advantage");
+    expect(saveAnswer({ creature: dex, ability: "con", kind: "concentration", ruleset: "2024" }).mode).toBe("normal");
+  });
+
+  it("a bonus on every save counts on a death save too, a Dexterity-only one does not", () => {
+    const blessed = { conditions: [], features: feature([{ kind: "d20_bonus", test: { roll: "save" }, add: [{ kind: "flat", value: 1 }] }]) };
+    expect(saveAnswer({ creature: blessed, ability: "wis", kind: "death_save", ruleset: "2024" }).bonus).toBe(1);
+  });
+
+  it("the DM's mode and the player's pick are sources: a Restrained Dexterity save picked at advantage is straight", () => {
+    const answer = saveAnswer({ creature: { conditions: [{ name: "Restrained" }] }, ability: "dex", ruleset: "2024", playerMode: "advantage" });
+    expect(answer.mode).toBe("normal");
+    expect(reasonLabels(answer.reasons, answer.mode)).toEqual(["Player picks advantage (advantage)", "Restrained (disadvantage)"]);
+  });
+});
+
+describe("savesAgainst", () => {
+  it("names the conditions a failure imposes, the damage types it deals and magic when the caller says so", () => {
+    const save = { ability: "wis", dc: 14, fail: [{ dice: "2d8", type: "psychic" }, { dice: "1d6", type: null }], success: "none", conditions: [{ name: "Frightened" }] } as const;
+    expect(savesAgainst({ ...save, fail: [...save.fail], conditions: [...save.conditions] }, true)).toEqual(["Frightened", "psychic", "magic"]);
+    expect(savesAgainst({ ...save, fail: [...save.fail], conditions: [...save.conditions] }, undefined)).toEqual(["Frightened", "psychic"]);
+  });
+});
+
+describe("resolveSave with a floor", () => {
+  // Bug: a floor on the natural roll was ignored on a save, so Reliable-Talent-like effects did nothing.
+  it("raises the die the total uses", () => {
+    expect(resolveSave({ d20: 3, bonus: 2, dc: 12, floor: 10 })).toEqual({ total: 12, success: true });
+    expect(resolveSave({ d20: 3, bonus: 2, dc: 12 })).toEqual({ total: 5, success: false });
   });
 });

@@ -1,6 +1,5 @@
 import { computed, type Ref } from "vue";
-import { useAllSystemClasses, useAllCustomClasses } from "@/composables/rules/useCustomClasses";
-import { useAllCustomSubclasses } from "@/composables/rules/useCustomSubclasses";
+import { useClassDefinitionsByIds } from "@/composables/rules/useClassDefinitionsByIds";
 import { useFeaturesByIds } from "@/composables/rules/useFeatures";
 import { useRuleset } from "@/composables/rules/useRuleset";
 import { levelsSpent } from "@/lib/party/classLabel";
@@ -26,9 +25,11 @@ import { lowerClasses, type ClassRowInfo } from "./levelUpProjection";
  */
 export function useDeLevel(member: () => PartyMember, characterClasses: Ref<CharacterClass[]>) {
   const { ruleset } = useRuleset();
-  const { data: systemClasses, isPending: systemPending } = useAllSystemClasses();
-  const { data: customClasses, isPending: customPending } = useAllCustomClasses();
-  const { data: subclasses, isPending: subclassPending } = useAllCustomSubclasses();
+  // The character's own definitions by id, whatever edition the table plays (a list would drop another edition's).
+  const defs = useClassDefinitionsByIds(characterClasses);
+  const systemClasses = computed(() => defs.definitions.value.system);
+  const customClasses = computed(() => defs.definitions.value.custom);
+  const subclasses = computed(() => defs.definitions.value.subclasses);
 
   const recorded = computed<LevelChoiceEntry | null>(() => {
     const m = member();
@@ -61,7 +62,6 @@ export function useDeLevel(member: () => PartyMember, characterClasses: Ref<Char
         classFeatures: def ? def.features : null,
         subclassFeatures: sub ? sub.features : null,
         armorProficiencies: def ? def.armor_proficiencies : [],
-        capabilities: row.capabilities,
       };
     }),
   );
@@ -98,12 +98,12 @@ export function useDeLevel(member: () => PartyMember, characterClasses: Ref<Char
 
   // A de-level writes class_resources computed from definitions, so one that has
   // not loaded (or whose row names a definition we cannot find) must hold it back.
-  const definitionsPending = computed(() => systemPending.value || customPending.value || subclassPending.value);
+  const definitionsPending = computed(() => defs.isPending.value);
   const definitionsResolved = computed(() =>
-    characterClasses.value.every((row) => {
-      const defs = row.class_definition_kind === "system" ? systemClasses.value : customClasses.value;
-      if (!(defs ?? []).some((d) => d.id === row.class_definition_id)) return false;
-      return !row.subclass_definition_id || (subclasses.value ?? []).some((d) => d.id === row.subclass_definition_id);
+    defs.loaded.value && characterClasses.value.every((row) => {
+      const pool = row.class_definition_kind === "system" ? systemClasses.value : customClasses.value;
+      if (!pool.some((d) => d.id === row.class_definition_id)) return false;
+      return !row.subclass_definition_id || subclasses.value.some((d) => d.id === row.subclass_definition_id);
     }),
   );
   const featuresPending = computed(() => idsNeeded.value.length > 0 && isPending.value);

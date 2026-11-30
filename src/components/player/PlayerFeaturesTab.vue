@@ -48,6 +48,8 @@
 
     <SheetOptionalFeatures :member="member" :granted="granted" :can-write="canWrite" />
 
+    <SheetExtraFeatures :member="member" :granted="granted" :can-write="canWrite" />
+
     <!-- ── Spell choices ─────────────────────────────────────────────────── -->
 
     <!-- ── Racial / Subrace traits ───────────────────────────────────────────── -->
@@ -132,8 +134,10 @@ import type { ExpandableItem } from "./PlayerExpandableList.vue";
 import PlayerProficienciesCard from "./PlayerProficienciesCard.vue";
 import PlayerChoicesCard from "./PlayerChoicesCard.vue";
 import SheetOptionalFeatures from "@/components/features/SheetOptionalFeatures.vue";
+import SheetExtraFeatures from "@/components/features/SheetExtraFeatures.vue";
 import CharacterFeaturesPanel from "@/components/features/CharacterFeaturesPanel.vue";
 import { useMetamagicOptions } from "@/composables/party/useMetamagic";
+import { useSpeciesTraits } from "@/composables/features/useSpeciesGrants";
 import type { MetamagicOption } from "@/rules/metamagic";
 import { ELDRITCH_INVOCATIONS_MAP } from "@/data/eldritchInvocations";
 import type { EldritchInvocation } from "@/data/eldritchInvocations";
@@ -184,6 +188,7 @@ const linkedSubrace = computed(() =>
     ? (linkedSpecies.value.subraces.find(sr => sr.name === props.member.subrace) ?? null)
     : null,
 );
+const speciesTraitRows = useSpeciesTraits(() => (linkedSpecies.value ? [linkedSpecies.value] : []));
 
 // ── Features, pools and uses ──────────────────────────────────────────────────
 
@@ -299,11 +304,13 @@ const knownInvocations = computed(() => {
 
 const racialTraitGroups = computed<TraitGroup[]>(() => {
   const groups: TraitGroup[] = [];
-  if (linkedSpecies.value?.traits?.length) {
-    groups.push({ heading: "Racial Traits", subheading: linkedSpecies.value.name, traits: linkedSpecies.value.traits });
+  const speciesTraits = linkedSpecies.value ? speciesTraitRows.rowsOf(linkedSpecies.value.features) : [];
+  if (linkedSpecies.value && speciesTraits.length) {
+    groups.push({ heading: "Racial Traits", subheading: linkedSpecies.value.name, traits: speciesTraits });
   }
-  if (linkedSubrace.value?.traits?.length) {
-    groups.push({ heading: "Variant Traits", subheading: linkedSubrace.value.name, traits: linkedSubrace.value.traits });
+  const subraceTraits = linkedSubrace.value ? speciesTraitRows.rowsOf(linkedSubrace.value.features) : [];
+  if (linkedSubrace.value && subraceTraits.length) {
+    groups.push({ heading: "Variant Traits", subheading: linkedSubrace.value.name, traits: subraceTraits });
   }
   return groups;
 });

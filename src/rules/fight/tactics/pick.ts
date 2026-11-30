@@ -8,7 +8,6 @@
 // Pure and edge-importable (relative `.ts` imports only).
 
 import type { RunCombatant } from "../../../types/encounter.types.ts";
-import { boonArmorClass } from "../boons.ts";
 import { compareExposure } from "../terrain/options/scene.ts";
 import { fleeSourceOf } from "../terrain/options/flee.ts";
 import { wayOffPhrase } from "../terrain/options/phrases.ts";
@@ -25,7 +24,7 @@ export interface PickContext {
   moverId: string;
   /** The fight's current round: a boon is cast only early (`boonChoice.ts`); left out, none is. */
   round?: number;
-  /** A target's armor class, or null when it is not known (the `lowest_armor` rule ranks it last). */
+  /** A target's armor class with its boons (Shield of Faith) already in it, as `ResolutionContext.armorClassFor` answers, or null when it is not known (the `lowest_armor` rule ranks it last). */
   armorClassOf: (target: RunCombatant) => number | null;
 }
 
@@ -162,12 +161,6 @@ const woundedShare = (c: RunCombatant) => (c.max_hp > 0 ? c.hp / c.max_hp : 1);
 /** Compares numbers that may be unknown: unknown is last. */
 const lastIfNull = (a: number | null, b: number | null) => (a === b ? 0 : a === null ? 1 : b === null ? -1 : a - b);
 
-/** A target's armor class with its boons (Shield of Faith) on top; null stays null. */
-function armorOf(target: RunCombatant, ctx: PickContext): number | null {
-  const printed = ctx.armorClassOf(target);
-  return printed === null ? null : printed + boonArmorClass(target.conditions);
-}
-
 /**
  * RULE target: the `targets` setting chooses among the targets that have an option. `nearest` is the smallest distance;
  * `most_wounded` the lowest share of hit points; `spellcasters_first` a target holding a concentration spell, else
@@ -188,7 +181,7 @@ function chooseTarget(groups: readonly Group[], profile: TacticalProfile, ctx: P
         return huntRank(a.target) - huntRank(b.target) || woundedShare(a.target) - woundedShare(b.target);
       }
       case "lowest_armor":
-        return lastIfNull(armorOf(a.target, ctx), armorOf(b.target, ctx));
+        return lastIfNull(ctx.armorClassOf(a.target), ctx.armorClassOf(b.target));
     }
   };
   const group = [...groups].sort((a, b) => byRule(a, b) || a.order - b.order)[0];

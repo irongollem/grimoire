@@ -180,7 +180,7 @@ a heading never appears over an empty grid.
 - **NPC Generator** — quick-create (faction + associate auto-wired); AI generation with optional alter-ego portrait (2× credits); setting population bulk-import
 - **Party Tracker** — initiative tracker; HP tracking (temp HP absorbs first); conditions, exhaustion, named curses; death saves; companions; inline party inventory with Vault combobox
 - **Character Sheet** — full D&D 5e stats; Wild Shape (CR filtering, stat block override, Circle of Moon); health visibility modes (strategic numeric vs. immersive prose); level-up wizard; 2024 background ASI (+2/+1 or +1/+1/+1) + Origin feat
-- **Character Codex** — Species (traits, shapeshifter flag, Open5e import); Backgrounds; custom Classes (full 20×9 spell slot grid); Archetypes (Open5e import); Abilities/Features
+- **Character Codex** — Species (traits as feature rows carrying their rules, shapeshifter flag, Open5e import); Backgrounds; custom Classes (full 20×9 spell slot grid); Archetypes (Open5e import); Abilities/Features
 - **Hall of Heroes** — reusable iconic characters importable into any campaign; supports bench characters and campaign guests
 - **Shapeshifter Disguise** — player-controlled via server RPC; DM sees true form + badge; others see full fake species profile
 
@@ -193,7 +193,7 @@ a heading never appears over an empty grid.
 ### Items, Spells & Crafting
 
 - **Item Vault** — dual-image identification system (mundane vs. identified portrait with focal point); weapon/armor stats; 2024 weapon mastery properties; magic properties (attunement, charges, recharge, arcane focus); container flag; bundle/pack auto-expansion; linked spells; shared dual-edition `library_items` table with per-user shadowing + clone-to-customize (#303)
-- **Player Inventory** — paper doll with 11 anatomical slots; attunement 3-pip tracker; carry weight bar with 4-tier burden portraits; size-based capacity with the `carries_as_larger` trait; extradimensional weight exclusion; drag-and-drop reordering; coin purse with chat drop; real-time sync
+- **Player Inventory** — paper doll with 11 anatomical slots; attunement 3-pip tracker; carry weight bar with 4-tier burden portraits; size-based capacity from a trait row's carry `size` effect; extradimensional weight exclusion; drag-and-drop reordering; coin purse with chat drop; real-time sync
 - **Spellbook** — custom + Open5e import; Spell Level Advisor wizard; player view adapts to caster type (spellbook/prepared/known/none); multiclass-accurate slot computation
 - **Workshop** — crafting recipes with discipline, DC, time, tool proficiency check, critical fail ruins ingredient; per-player visibility; roll posts to campaign chat; cooking food variant
 

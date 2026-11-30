@@ -1,5 +1,5 @@
 import { DAMAGE_TYPES } from "../../types/damage.types.ts";
-import { EFFECT_KINDS, type EffectAdd, type FeatureEffect } from "./mechanics.types.ts";
+import { EFFECT_KINDS, FEAT_ABILITY, type EffectAdd, type FeatureEffect } from "./mechanics.types.ts";
 import { ABILITY_KEYS, isCount, isDice, isMember, isNonEmptyString, isRecord, parseByLevel } from "./parsePrimitives.ts";
 
 /**
@@ -67,8 +67,8 @@ export function parseEffect(value: unknown, path: string, errors: string[]): Fea
       errors.push(`${path}.attack: expected { delivery: melee or ranged, ability }`);
       return null;
     }
-    if (a.ability !== "spell" && !isMember(ABILITY_KEYS, a.ability)) {
-      errors.push(`${path}.attack.ability: expected an ability or 'spell'`);
+    if (a.ability !== "spell" && a.ability !== FEAT_ABILITY && !isMember(ABILITY_KEYS, a.ability)) {
+      errors.push(`${path}.attack.ability: expected an ability, 'spell' or '${FEAT_ABILITY}'`);
       return null;
     }
     effect.attack = { delivery: a.delivery, ability: a.ability };
@@ -83,8 +83,8 @@ export function parseEffect(value: unknown, path: string, errors: string[]): Fea
       errors.push(`${path}.save: expected { ability, dc_ability, success }`);
       return null;
     }
-    if (s.dc_ability !== "spell" && !isMember(ABILITY_KEYS, s.dc_ability)) {
-      errors.push(`${path}.save.dc_ability: expected an ability or 'spell'`);
+    if (s.dc_ability !== "spell" && s.dc_ability !== FEAT_ABILITY && !isMember(ABILITY_KEYS, s.dc_ability)) {
+      errors.push(`${path}.save.dc_ability: expected an ability, 'spell' or '${FEAT_ABILITY}'`);
       return null;
     }
     if (s.success !== "half" && s.success !== "none") {

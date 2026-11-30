@@ -17,6 +17,10 @@ vi.mock("@/composables/library/useSourceTitles", async () => {
 });
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: mocks.confirm }) }));
 vi.mock("@/composables/rules/useSpecies", () => ({ useDeleteSpecies: () => ({ mutate: vi.fn(), mutateAsync: mocks.del }) }));
+// The trait rows are read by id from the database; these tests are about the subrace stats beside them.
+vi.mock("@/composables/features/useSpeciesGrants", () => ({
+  useSpeciesTraits: () => ({ rowsById: { value: new Map() }, rowsOf: () => [], isPending: { value: false } }),
+}));
 
 const stubs = { FocalImage: true, RichTextViewer: true, AppButton: true };
 
@@ -24,7 +28,7 @@ function species(overrides: Partial<Species>): Species {
   return {
     id: "s1", user_id: "u1", campaign_id: null, name: "Darakhul", description: null,
     size: null, avg_height: null, avg_weight: null, speed: null,
-    ability_score_increases: null, traits: [], languages: ["Common"], tags: [], source: null,
+    ability_score_increases: null, features: {}, languages: ["Common"], tags: [], source: null,
     subraces: null, image_url: null, focal_point: null, is_shapeshifter: false,
     granted_spells: [], created_at: "", updated_at: "",
     ...overrides,
@@ -33,8 +37,8 @@ function species(overrides: Partial<Species>): Species {
 
 const darakhul = species({
   subraces: [
-    { name: "Dwarf Heritage", description: "", traits: [], size: "medium", speed: { walk: 25 }, languages: ["Dwarvish"] },
-    { name: "Plain Heritage", description: "", traits: [], speed: { walk: 30 } },
+    { name: "Dwarf Heritage", description: "", features: {}, size: "medium", speed: { walk: 25 }, languages: ["Dwarvish"] },
+    { name: "Plain Heritage", description: "", features: {}, speed: { walk: 30 } },
   ],
 });
 
@@ -53,7 +57,7 @@ describe("SpeciesSheet subrace stats", () => {
   });
 
   it("shows no by-subrace note when the species states its own size and speed", () => {
-    const own = species({ size: "medium", speed: { walk: 30 }, subraces: [{ name: "A", description: "", traits: [] }] });
+    const own = species({ size: "medium", speed: { walk: 30 }, subraces: [{ name: "A", description: "", features: {} }] });
     const text = shallowMount(SpeciesSheet, { props: { species: own }, global: { stubs } }).text();
     expect(text).not.toContain("by subrace");
     expect(text).toContain("Walk 30ft");

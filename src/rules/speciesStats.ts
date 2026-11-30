@@ -1,5 +1,8 @@
-import type { SpeciesSize, SpeciesSpeed, SpeciesSubrace, SpeciesTrait } from "../types/species.types.ts";
-import { tiptapToPlainText } from "../lib/tiptap/tiptapText.ts";
+import type { SpeciesSize, SpeciesSpeed, SpeciesSubrace } from "../types/species.types.ts";
+import type { RulesetKey } from "../types/ruleset.types.ts";
+import type { EngineFeature } from "../systems/dnd5e/engine/subject.types.ts";
+import { resolveSenses } from "../systems/dnd5e/engine/resolve.ts";
+import { subjectOf } from "./features/classEngine.ts";
 
 /**
  * What a character of a species (and, optionally, one of its subraces) is:
@@ -8,18 +11,21 @@ import { tiptapToPlainText } from "../lib/tiptap/tiptapText.ts";
  * Some species leave a value wholly to the subrace ("Your size is determined by
  * your Heritage Subrace"), so reading the parent alone is wrong for them.
  */
+/** What a subrace changes about its parent: the part of a subrace, or of one being written, these helpers read. */
+export type SpeciesSubraceStats = Pick<SpeciesSubrace, "name" | "size" | "speed" | "languages">;
+
 export interface SpeciesStatsSource {
   size: SpeciesSize | null;
   speed: SpeciesSpeed | null;
   /** A library row's `languages` is a nullable text[]: null grants none. */
   languages: string[] | null;
-  subraces: SpeciesSubrace[] | null;
+  subraces: readonly SpeciesSubraceStats[] | null;
 }
 
 /** Walking speed when nothing states one: a custom species' starting value, and the 5e baseline. */
 export const DEFAULT_WALK_SPEED = 30;
 
-export function findSubrace(species: Pick<SpeciesStatsSource, "subraces">, subraceName: string | null | undefined): SpeciesSubrace | null {
+export function findSubrace<S extends SpeciesSubraceStats>(species: { subraces: readonly S[] | null }, subraceName: string | null | undefined): S | null {
   if (!subraceName) return null;
   return species.subraces?.find((subrace) => subrace.name === subraceName) ?? null;
 }
@@ -58,7 +64,7 @@ export function walkSpeedFromSubrace(species: Pick<SpeciesStatsSource, "speed" |
 /** The 5e baseline walk when neither the species nor every subrace states one (mirrors `*_walk_speed_present`). */
 export function withWalkSpeed<T extends { speed: SpeciesSpeed | null }>(
   fields: T,
-  subraces: readonly SpeciesSubrace[] | null,
+  subraces: readonly SpeciesSubraceStats[] | null,
 ): T {
   if (speciesHasWalkSpeed({ speed: fields.speed, subraces: subraces ? [...subraces] : null })) return fields;
   return { ...fields, speed: { ...fields.speed, walk: DEFAULT_WALK_SPEED } };
@@ -90,7 +96,7 @@ function capitalize(text: string): string {
 }
 
 /** What a subrace changes about its parent: size, speeds and extra languages, as pills. */
-export function subraceStatPills(subrace: SpeciesSubrace): string[] {
+export function subraceStatPills(subrace: SpeciesSubraceStats): string[] {
   return [
     ...(subrace.size ? [capitalize(subrace.size)] : []),
     ...speedLabels(subrace.speed),
@@ -115,25 +121,13 @@ export function setSpeedMode(
 }
 
 /**
- * How far a character of this species sees by darkvision, in feet (0 when it has none). A subrace's own darkvision
- * trait replaces its parent's ("Superior Darkvision" 120 over 60). The range lives only in the trait's prose, which
- * is often a stringified Tiptap document, so it is the first number before "feet", "foot" or "ft" in the document's
- * text. The text is read through the document rather than out of the JSON, because a mark on the number (a bold "60")
- * puts the number and its unit in separate text nodes.
+ * How far a character sees by darkvision, in feet (0 when it has none): the engine's senses over the features its species
+ * and subrace grant. A trait says so as a `sense` effect with its range in its own `mechanics.passive`; neither the
+ * trait's name nor its prose is read. A subrace that grants "Superior Darkvision" 120 beside the species' 60 takes the
+ * better one, as the engine does for every sense.
  */
-export function darkvisionFeet(
-  species: Pick<SpeciesStatsSource, "subraces"> & { traits: SpeciesTrait[] | null },
-  subraceName?: string | null,
-): number {
-  const subraceTrait = findSubrace(species, subraceName)?.traits.find(isDarkvisionTrait);
-  const trait = subraceTrait ?? species.traits?.find(isDarkvisionTrait);
-  if (!trait) return 0;
-  const match = /(\d+)[\s-]*(?:feet|foot|ft)\b/i.exec(tiptapToPlainText(trait.description));
-  return match ? Number(match[1]) : 0;
-}
-
-function isDarkvisionTrait(trait: SpeciesTrait): boolean {
-  return trait.name.toLowerCase().includes("darkvision");
+export function darkvisionFeet(features: readonly EngineFeature[], ruleset: RulesetKey): number {
+  return resolveSenses(subjectOf(features, 0), { ruleset }).value.darkvision ?? 0;
 }
 
 /**

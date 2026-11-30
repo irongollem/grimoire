@@ -1,3 +1,4 @@
+import type { BonusDie } from "./bonusDice.ts";
 import { ALL_DICE, rollDie } from "./dice.ts";
 import type { DieSize, RollResult } from "./dice.ts";
 
@@ -17,6 +18,36 @@ export type RollModeKey = string;
 
 /** Faces per die size, as rolled or as typed in from a physical roll. */
 export type RolledFaces = Partial<Record<DieSize, number[]>>;
+
+/**
+ * What a roll carries beside its pool: dice added after it, and a floor under
+ * the natural die (5e Reliable Talent: a d20 below 10 counts as 10). Neutral
+ * on purpose: a floor is a concept any system can have; what it applies to is
+ * the system's `score`.
+ */
+export interface RollExtras {
+  bonus?: readonly BonusDie[];
+  /** One face per bonus die, in the same order. */
+  bonusFaces?: readonly number[];
+  floor?: number | null;
+}
+
+/**
+ * A thing a roll may take if the player says it applies ("apply when known,
+ * offer otherwise", #911): shown as a tick before the roll, and folded in when
+ * ticked. Only what it changes is set.
+ */
+export interface RollOffer {
+  id: string;
+  /** What it is and what it does: "Brave: advantage against being frightened". */
+  label: string;
+  /** A roll option it adds, as one more source for the system to combine. */
+  mode?: RollModeKey;
+  modifier?: number;
+  /** One bonus die term: "1d4", "-1d4". */
+  dice?: string;
+  floor?: number;
+}
 
 export interface RollOption {
   key: RollModeKey;
@@ -38,9 +69,15 @@ export interface DiceRules {
   /** How many faces a pool needs rolled or typed in (5e: a lone d20 with advantage takes two). */
   facesNeeded(sides: DieSize, count: number, mode: RollModeKey): number;
   /** Scores faces already rolled: total, breakdown, label, and the system's crit and fumble. */
-  score(counts: Partial<Record<DieSize, number>>, modifier: number, mode: RollModeKey, faces: RolledFaces): RollResult;
-  /** Merges two options picked from different sources into the one that applies. */
-  combine(a: RollModeKey, b: RollModeKey): RollModeKey;
+  score(
+    counts: Partial<Record<DieSize, number>>,
+    modifier: number,
+    mode: RollModeKey,
+    faces: RolledFaces,
+    extras?: RollExtras,
+  ): RollResult;
+  /** Merges the options every source asked for, none decided yet, into the one that applies (5e: any of each cancels). */
+  combine(modes: readonly RollModeKey[]): RollModeKey;
   /** Swaps a label's option tag for the option actually rolled, untagged where the option does nothing to this pool. */
   tagLabel(label: string, mode: RollModeKey, counts: Partial<Record<DieSize, number>>): string;
 }
@@ -53,13 +90,15 @@ export function rollWithRules(
   mode: RollModeKey,
   /** The die source. Defaults to the browser's `Math.random`; the server passes a CSPRNG die (#1204). */
   roll: (sides: number) => number = rollDie,
+  extras: Pick<RollExtras, "bonus" | "floor"> = {},
 ): RollResult {
   const faces: RolledFaces = {};
   for (const sides of ALL_DICE) {
     const n = counts[sides] ?? 0;
     if (n > 0) faces[sides] = Array.from({ length: rules.facesNeeded(sides, n, mode) }, () => roll(sides));
   }
-  return rules.score(counts, modifier, mode, faces);
+  const bonusFaces = (extras.bonus ?? []).map((die) => roll(die.sides));
+  return rules.score(counts, modifier, mode, faces, { ...extras, bonusFaces });
 }
 
 /** A choice in a roll-option control: one of the system's options, or Normal (`tone: null`). */

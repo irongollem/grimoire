@@ -16,8 +16,8 @@ import type { ContentKind } from "@/composables/party/useCharacterContentReviews
  * `rich` fields hold Tiptap JSON or prose and go through the shared viewer.
  */
 type FieldFormat =
-  | "rich" | "text" | "list" | "traits" | "speed" | "dice" | "level"
-  | "abilities" | "number" | "grants" | "variants" | "features" | "nestedSpells";
+  | "rich" | "text" | "list" | "speed" | "dice" | "level"
+  | "abilities" | "grants" | "variants" | "features" | "nestedSpells";
 interface FieldSpec {
   key: string;
   label: string;
@@ -32,8 +32,9 @@ const FIELDS: Record<ContentKind, FieldSpec[]> = {
     // What a species changes on the sheet comes before its prose: these are
     // the lines a DM is approving.
     { key: "ability_score_increases", label: "Ability scores", format: "abilities" },
-    { key: "natural_armor_ac", label: "Natural armor AC", format: "number" },
-    { key: "traits", label: "Traits", format: "traits" },
+    // A trait is a feature row the species lists (`nested_features`, read by the server beside the class's): its words
+    // are here, and its effects (natural armour, a sense, carrying) are the row's mechanics.
+    { key: "nested_features", label: "Traits", format: "features" },
     { key: "granted_spells", label: "Spells it grants", format: "grants" },
     { key: "subraces", label: "Variants", format: "variants" },
     { key: "languages", label: "Languages", format: "list" },
@@ -44,10 +45,9 @@ const FIELDS: Record<ContentKind, FieldSpec[]> = {
     { key: "tool_proficiencies", label: "Tools", format: "list" },
     { key: "languages", label: "Languages", format: "list" },
     { key: "equipment", label: "Equipment", format: "rich" },
-    { key: "feature_name", label: "Feature", format: "text" },
-    { key: "feature_description", label: "What the feature does", format: "rich" },
-    { key: "feat_grant_name", label: "Feat granted", format: "text" },
-    { key: "feat_grant_description", label: "What the feat does", format: "rich" },
+    // A background's feature is a feature row it lists, and the origin feat it grants is a feat row it points at: the
+    // server reads both beside a class's (`nested_features`, the feat at level 1), so their words are here.
+    { key: "nested_features", label: "Feature and feat", format: "features" },
   ],
   class: [
     { key: "description", label: "Description", format: "rich" },
@@ -100,17 +100,6 @@ function stringList(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string" && entry !== "") : [];
 }
 
-function traitList(value: unknown): ContentTrait[] {
-  if (!Array.isArray(value)) return [];
-  const traits: ContentTrait[] = [];
-  for (const entry of value) {
-    if (typeof entry !== "object" || entry === null) continue;
-    const name = nonEmptyString((entry as Record<string, unknown>).name);
-    if (name) traits.push({ name, description: nonEmptyString((entry as Record<string, unknown>).description) });
-  }
-  return traits;
-}
-
 function speedText(value: unknown): string | null {
   if (typeof value === "number") return `${value} ft.`;
   if (typeof value !== "object" || value === null) return null;
@@ -149,7 +138,7 @@ function grantList(value: unknown): string[] {
   return lines;
 }
 
-/** A variant and its own traits, flattened into the trait list's shape so they read the same way. */
+/** A variant, flattened into the trait list's shape so it reads the same way. Its traits are in `nested_features`. */
 function variantList(value: unknown): ContentTrait[] {
   if (!Array.isArray(value)) return [];
   const rows: ContentTrait[] = [];
@@ -160,7 +149,6 @@ function variantList(value: unknown): ContentTrait[] {
     if (!name) continue;
     const bonuses = abilitiesText(variant.ability_score_increases);
     rows.push({ name: bonuses ? `${name} (${bonuses})` : name, description: nonEmptyString(variant.description) });
-    for (const trait of traitList(variant.traits)) rows.push({ name: `${name}: ${trait.name}`, description: trait.description });
   }
   return rows;
 }
@@ -200,18 +188,12 @@ function rowFor(spec: FieldSpec, value: unknown): ContentRow | null {
       const entries = stringList(value);
       return entries.length > 0 ? { label, kind: "list", entries } : null;
     }
-    case "traits": {
-      const traits = traitList(value);
-      return traits.length > 0 ? { label, kind: "traits", traits } : null;
-    }
     case "speed": {
       const text = speedText(value);
       return text ? { label, kind: "text", text } : null;
     }
     case "dice":
       return typeof value === "number" ? { label, kind: "text", text: `d${value}` } : null;
-    case "number":
-      return typeof value === "number" ? { label, kind: "text", text: String(value) } : null;
     case "abilities": {
       const text = abilitiesText(value);
       return text ? { label, kind: "text", text } : null;

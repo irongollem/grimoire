@@ -18,7 +18,8 @@
 import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { useUpdatePartyMember } from "@/composables/party/useParty";
-import { useAllCustomClasses, useAllSystemClasses } from "@/composables/rules/useCustomClasses";
+import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
+import { useClassDefinitionsByIds } from "@/composables/rules/useClassDefinitionsByIds";
 import { supabase } from "@/lib/supabase";
 import { useIsRuleEnabled } from "@/composables/rules/useOptionalRules";
 import { useAllFeatures } from "@/composables/rules/useFeatures";
@@ -44,9 +45,10 @@ const toast = useToast();
 const ruleOn = useIsRuleEnabled("tashas_optional_features");
 const { data: allFeatures } = useAllFeatures();
 const { mutateAsync: updateMember, isPending: pending } = useUpdatePartyMember();
-const { data: systemClasses } = useAllSystemClasses();
-const { data: customClasses } = useAllCustomClasses();
-const classes = computed(() => [...(systemClasses.value ?? []), ...(customClasses.value ?? [])]);
+// The classes the character has, by id: a swap on a class of another edition than the table's still reads its name.
+const { data: characterClasses } = useCharacterClasses(computed(() => member.id));
+const { definitions } = useClassDefinitionsByIds(characterClasses);
+const classes = computed(() => [...definitions.value.system, ...definitions.value.custom]);
 
 const features = computed(() => allFeatures.value ?? []);
 const candidates = computed(() =>

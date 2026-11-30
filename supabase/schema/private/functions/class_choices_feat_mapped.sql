@@ -19,6 +19,9 @@ CREATE FUNCTION private.class_choices_feat_mapped(p_class_choices jsonb, p_old t
     ) || case when jsonb_typeof(p_class_choices -> 'feats') = 'array'
               then jsonb_build_object('feats', private.text_array_mapped(p_class_choices -> 'feats', p_old, p_new))
               else '{}'::jsonb end
+      || case when jsonb_typeof(p_class_choices -> 'granted_features') = 'array'
+              then jsonb_build_object('granted_features', private.text_array_mapped(p_class_choices -> 'granted_features', p_old, p_new))
+              else '{}'::jsonb end
   end;
 $$;
 

@@ -49,7 +49,7 @@
     </MechSection>
 
     <MechSection v-if="mechanics.effect" title="Rolls" hint="What the sheet rolls when the feature is used: an attack, a saving throw it forces, damage or healing." @remove="set('effect', undefined)">
-      <EffectFields :effect="mechanics.effect" @update:effect="set('effect', $event)" />
+      <EffectFields :effect="mechanics.effect" :feat="feat" @update:effect="set('effect', $event)" />
     </MechSection>
 
     <MechSection v-if="mechanics.actions" title="Things it lets you do" hint="Each is listed under the action it takes, like Cunning Action's Dash." :removable="false">
@@ -61,7 +61,7 @@
         @remove="(i) => set('actions', mechanics.actions?.filter((_, j) => j !== i))"
       >
         <template #default="{ item, index }">
-          <SubActionFields :action="item" @update:action="(a) => set('actions', mechanics.actions?.map((x, j) => (j === index ? a : x)))" />
+          <SubActionFields :action="item" :feat="feat" @update:action="(a) => set('actions', mechanics.actions?.map((x, j) => (j === index ? a : x)))" />
         </template>
       </ListEditor>
     </MechSection>
@@ -81,17 +81,7 @@
     </MechSection>
 
     <MechSection v-if="mechanics.passive" title="Always in effect" hint="What the feature does to a number just by being held: advantage, a bonus, an AC formula, a sense, a resistance." :removable="false">
-      <ListEditor
-        :items="mechanics.passive"
-        item-label="Effect"
-        add-label="Add another effect"
-        @add="set('passive', [...mechanics.passive, newPassive('d20_mode')])"
-        @remove="(i) => set('passive', mechanics.passive?.filter((_, j) => j !== i))"
-      >
-        <template #default="{ item, index }">
-          <PassiveFields :effect="item" @update:effect="(p) => set('passive', mechanics.passive?.map((x, j) => (j === index ? p : x)))" />
-        </template>
-      </ListEditor>
+      <PassiveListEditor :effects="mechanics.passive" @update:effects="set('passive', $event)" />
     </MechSection>
 
     <MechSection v-if="mechanics.grants && hasProficiencies" title="Proficiencies granted" hint="Given outright when the feature is gained, with no choice." @remove="removeProficiencies">
@@ -148,7 +138,7 @@ import EffectFields from "./EffectFields.vue";
 import GrantedSpellsFields from "./GrantedSpellsFields.vue";
 import GrantsFields from "./GrantsFields.vue";
 import ListEditor from "./ListEditor.vue";
-import PassiveFields from "./PassiveFields.vue";
+import PassiveListEditor from "./PassiveListEditor.vue";
 import { newPassive } from "./passiveKinds";
 import MechField from "./MechField.vue";
 import MechSection from "./MechSection.vue";
@@ -164,8 +154,9 @@ import UsesEditor from "./UsesEditor.vue";
  * added, so a plain passive feature is one select and a row of "Add…" buttons.
  * `errors` are `parseMechanics`' messages, computed by the owner of the draft.
  * `canReplace` is false for a feat: only a class feature can be an optional swap (#1286).
+ * `feat` offers a roll the ability the feat raised, which only a feat has.
  */
-const { mechanics, ruleset, errors = [], canReplace = true } = defineProps<{ mechanics: FeatureMechanics; ruleset?: RulesetKey; errors?: readonly string[]; canReplace?: boolean }>();
+const { mechanics, ruleset, errors = [], canReplace = true, feat = false } = defineProps<{ mechanics: FeatureMechanics; ruleset?: RulesetKey; errors?: readonly string[]; canReplace?: boolean; feat?: boolean }>();
 const emit = defineEmits<{ "update:mechanics": [value: FeatureMechanics] }>();
 
 const hasProficiencies = computed(() => {

@@ -1,5 +1,6 @@
 import { generateEntityText } from "./entityTextGeneration";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
+import { useAllFeats } from "@/composables/rules/useFeatures";
 import {
   createAiGenerationState,
   startAiQuotes,
@@ -29,6 +30,7 @@ export interface BackgroundGenerationOptions {
 
 export function useBackgroundGeneration() {
   const { ruleset } = useTableRuleset();
+  const featsQuery = useAllFeats();
 
   /** Returns a background row ready to insert (edition-shaped), or null on failure. */
   async function generate(
@@ -61,7 +63,9 @@ export function useBackgroundGeneration() {
         constraints,
       });
 
-      return backgroundInsertFromAi(result, { ruleset: ruleset.value });
+      // The origin feat is resolved to its feat row here, so the feats must be in hand first.
+      const feats = featsQuery.data.value ?? (await featsQuery.refetch()).data ?? [];
+      return backgroundInsertFromAi(result, { ruleset: ruleset.value, feats });
     } catch (e) {
       _state.error.value = e instanceof Error ? e.message : "Generation failed";
       return null;

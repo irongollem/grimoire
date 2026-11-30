@@ -2,13 +2,19 @@ import type {
   FeatureChoice,
   FeatureMechanics,
 } from "../mechanics.types.ts";
+import {
+  BARBARIAN_UNARMORED_DEFENSE_EFFECT,
+  DRACONIC_RESILIENCE_2014_EFFECT,
+  JACK_OF_ALL_TRADES_EFFECT,
+  MONK_UNARMORED_DEFENSE_EFFECT,
+} from "./passives.ts";
 import type { FeatCatalogue, FeatureCatalogue } from "./types.ts";
 
 /**
  * SRD 5.1 (2014): mechanics of the class and subclass features, by Open5e
  * record key. Mechanics only; the rules wording lives on the row. Levels are
  * levels in the granting class. Features that are purely passive (Evasion,
- * Unarmored Defense, Extra Attack) are absent on purpose.
+ * Unarmored Defense, Extra Attack) are absent on purpose, except where an effect is data (Jack of All Trades, Wild Shape).
  *
  * Not encoded, because the contract cannot say it: Magical Secrets and Mystic
  * Arcanum (spell choices, handled elsewhere), and Colossus Slayer's "only when
@@ -153,6 +159,8 @@ export const SRD_2014_FEATURES: FeatureCatalogue = {
     },
   },
   srd_bard_countercharm: { activation: "action" },
+  // Half the proficiency bonus, rounded down, on any check without it (PHB 2014 / SRD 5.1).
+  "srd_bard_jack-of-all-trades": { passive: [JACK_OF_ALL_TRADES_EFFECT] },
   srd_bard_expertise: expertise(false),
   "srd_bard_song-of-rest": {
     scaling: {
@@ -230,7 +238,7 @@ export const SRD_2014_FEATURES: FeatureCatalogue = {
   // Druid
   "srd_druid_ability-score-improvement": asiFeature,
   // Wild Shape uses are tracked in the druid's own columns, so no uses here.
-  "srd_druid_wild-shape": { activation: "action" },
+  "srd_druid_wild-shape": { activation: "action", passive: [{ kind: "unlocks", system: "wild_shape" }] },
   "srd_circle-of-the-land_natural-recovery": {
     activation: "special",
     uses: {
@@ -299,6 +307,9 @@ export const SRD_2014_FEATURES: FeatureCatalogue = {
       values: { "1": "d4", "5": "d6", "11": "d8", "17": "d10" },
     },
   },
+  "srd_monk_unarmored-defense": { passive: [MONK_UNARMORED_DEFENSE_EFFECT] },
+  "srd_barbarian_unarmored-defense": { passive: [BARBARIAN_UNARMORED_DEFENSE_EFFECT] },
+  "srd_draconic-bloodline_draconic-resilience": { passive: [DRACONIC_RESILIENCE_2014_EFFECT] },
   "srd_monk_unarmored-movement": {
     scaling: {
       label: "Unarmored Movement",

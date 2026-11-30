@@ -11,6 +11,7 @@ import { tableClosed } from "../_shared/agent/conduct.ts";
 import type { CreditCalibration, ModelPrice } from "../_shared/agent/metering.ts";
 import { admitConversation } from "../_shared/agent/conversation/gates.ts";
 import { scoreRoll, type PendingRoll } from "../_shared/agent/playerRoll.ts";
+import { trustedFloor } from "../_shared/agent/rollFloor.ts";
 import type { AgentProvider } from "../_shared/agent/providerIo.ts";
 import type { CallModel } from "../_shared/agent/types.ts";
 import { parseBody, type AgentTurnBody } from "./turnBody.ts";
@@ -67,7 +68,12 @@ export async function admitTurn(input: { userId: string; body: unknown; deps: Ag
       // narrator as if it had been asked for.
       asked.pendingRoll = existing === null ? null : existing.pending_roll;
       if (body.roll !== undefined && asked.pendingRoll === null) return refuse(400, MESSAGES.noRoll);
-      asked.scored = body.roll !== undefined && asked.pendingRoll !== null ? scoreRoll(asked.pendingRoll, body.roll) : null;
+      if (body.roll !== undefined && asked.pendingRoll !== null) {
+        // The page's `floor` only says one applies: the character's own features decide the highest it can be.
+        const { floor: claimed, ...rest } = body.roll;
+        const floor = await trustedFloor((ids) => deps.loadPlayerSheets(campaign.id, ids), existing === null ? null : existing.party_member_id, asked.pendingRoll, claimed);
+        asked.scored = scoreRoll(asked.pendingRoll, { ...rest, ...(floor === undefined ? {} : { floor }) });
+      }
 
       // Before anything is charged or streamed: a place of another campaign, or one that does not exist, is "not
       // found" either way. The id comes from the browser, so it is checked against the conversation's campaign here.

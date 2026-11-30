@@ -1,6 +1,6 @@
 import type { DiceRules } from "../../../lib/dice/diceRules.ts";
 import { facesNeeded, modeTakesEffect, scoreRoll } from "./d20Roll.ts";
-import { advantageAppliesTo, combineModes, withModeTag } from "./rollMode.ts";
+import { advantageAppliesTo, decideMode, withModeTag } from "./rollMode.ts";
 
 /** D&D 5e's dice rules, as the neutral dice surfaces see them through `@/systems/registry`. */
 export const dnd5eDiceRules: DiceRules = {
@@ -11,6 +11,6 @@ export const dnd5eDiceRules: DiceRules = {
   optionAppliesTo: advantageAppliesTo,
   facesNeeded,
   score: scoreRoll,
-  combine: combineModes,
+  combine: decideMode,
   tagLabel: (label, mode, counts) => withModeTag(label, modeTakesEffect(counts) ? mode : "normal"),
 };

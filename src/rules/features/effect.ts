@@ -1,7 +1,7 @@
 import type { AbilityKey } from "@/rules/characterCreation";
 import { assembleDamage, type AssembledDamage } from "./damageRoll";
 import { sumAdds, valueAtLevel } from "./resolve";
-import type { EffectKind, FeatureEffect } from "./mechanics.types";
+import { FEAT_ABILITY, type EffectKind, type EffectSource, type FeatureEffect } from "./mechanics.types";
 
 /**
  * Turning a feature's rollable effect into this character's numbers (#976).
@@ -21,6 +21,11 @@ export interface EffectContext {
    * feature has no spellcasting class behind it (a feat, or a class that casts nothing).
    */
   spell: { dc: number; attack: number } | null;
+  /**
+   * The ability this character raised when it took the feat behind the effect (`chosenFeatAbility`), or null when
+   * it is not known: not a feat, or no ability recorded for it. The number is never guessed from the feat's options.
+   */
+  featAbility: AbilityKey | null;
 }
 
 export interface ResolvedDamage {
@@ -51,6 +56,12 @@ export interface ResolvedEffect {
 export type EffectResolution = { ok: true; effect: ResolvedEffect } | { ok: false; reason: string };
 
 const NEEDS_SPELLCASTING = "Needs a spellcasting class";
+const NEEDS_FEAT_ABILITY = "Choose the ability for this feat";
+
+/** The ability an effect's bonus or DC reads, or why it cannot be named. "spell" is not an ability and is handled by the caller. */
+function abilityOf(source: Exclude<EffectSource, "spell">, ctx: EffectContext): AbilityKey | null {
+  return source === FEAT_ABILITY ? ctx.featAbility : source;
+}
 
 /** The lowest level that lists a value, for "available from level N". */
 function firstLevel(values: Record<string, unknown>): number {
@@ -64,7 +75,9 @@ export function resolveEffect(effect: FeatureEffect, ctx: EffectContext): Effect
       if (!ctx.spell) return { ok: false, reason: NEEDS_SPELLCASTING };
       toHit = ctx.spell.attack;
     } else {
-      toHit = ctx.proficiencyBonus + ctx.abilityMods[effect.attack.ability];
+      const ability = abilityOf(effect.attack.ability, ctx);
+      if (ability === null) return { ok: false, reason: NEEDS_FEAT_ABILITY };
+      toHit = ctx.proficiencyBonus + ctx.abilityMods[ability];
     }
   }
 
@@ -74,9 +87,11 @@ export function resolveEffect(effect: FeatureEffect, ctx: EffectContext): Effect
       if (!ctx.spell) return { ok: false, reason: NEEDS_SPELLCASTING };
       save = { ability: effect.save.ability, dc: ctx.spell.dc, success: effect.save.success };
     } else {
+      const ability = abilityOf(effect.save.dc_ability, ctx);
+      if (ability === null) return { ok: false, reason: NEEDS_FEAT_ABILITY };
       save = {
         ability: effect.save.ability,
-        dc: 8 + ctx.proficiencyBonus + ctx.abilityMods[effect.save.dc_ability],
+        dc: 8 + ctx.proficiencyBonus + ctx.abilityMods[ability],
         success: effect.save.success,
       };
     }

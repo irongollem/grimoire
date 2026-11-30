@@ -1,6 +1,7 @@
 <template>
+  <RollOffersPrompt />
   <AppModal
-    :open="pending !== null"
+    :open="open"
     size="md"
     labelled-by="manual-roll-title"
     :backdrop-dismiss="false"
@@ -18,6 +19,13 @@
           totalDice > 1 ? "s" : ""
         }}.
       </p>
+      <RollPromptNotes
+        v-if="pending && (pending.reasons.length > 0 || pending.offers.length > 0)"
+        v-model:accepted="accepted"
+        class="mt-3"
+        :reasons="pending.reasons"
+        :offers="pending.offers"
+      />
     </div>
 
     <!-- Scrolls: a big damage roll is one row per die size, each wrapping to as
@@ -26,13 +34,13 @@
     <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-3 space-y-3">
       <div
         v-for="row in rows"
-        :key="row.sides"
+        :key="row.key"
         class="flex items-center gap-2"
       >
         <span
           class="w-14 shrink-0 text-label-lg font-semibold uppercase text-muted-foreground"
         >
-          d{{ row.sides }}
+          {{ rowName(row) }}
         </span>
         <div class="flex flex-wrap gap-1.5">
           <AppInput
@@ -50,16 +58,16 @@
           />
         </div>
         <span
-          v-if="row.advLabel"
+          v-if="row.hint"
           class="ml-1 text-eyebrow text-muted-foreground"
         >
-          {{ row.advLabel }}
+          {{ row.hint }}
         </span>
       </div>
 
-      <div v-if="pending && pending.modifier !== 0" class="pt-1 text-caption text-muted-foreground">
+      <div v-if="modifier !== 0" class="pt-1 text-caption text-muted-foreground">
         Modifier: <span class="font-semibold text-foreground">{{
-          pending.modifier > 0 ? `+${pending.modifier}` : pending.modifier
+          modifier > 0 ? `+${modifier}` : modifier
         }}</span>
       </div>
       <div class="text-caption text-muted-foreground">
@@ -88,88 +96,73 @@
  * app is *waiting* on this roll, so a stray click beside the panel should not
  * silently abandon whatever asked for it. Escape still cancels — resolving
  * null, which every caller already handles as "no roll".
+ *
+ * Offers are ticked here too: the faces asked for follow the plan the ticks
+ * make (a ticked advantage turns the d20 into two, a ticked die adds a row),
+ * and typed faces survive a tick. The digital roll's own prompt, which has
+ * ticks but no faces, is mounted beside this one so one mount point serves both.
  */
 import { computed, ref, watch } from "vue";
-import type { DieSize } from "@/lib/dice/dice";
-import type { RolledFaces } from "@/lib/dice/diceRules";
-import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
+import { planPending, usePromptedRoll } from "@/composables/dice/usePromptedRoll";
+import { buildPromptRows, rowsComplete, rowsToFaces, type PromptRow } from "@/lib/dice/promptRows";
 import { activeDiceRules } from "@/systems/registry";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppModal from "@/components/common/overlays/AppModal.vue";
+import RollOffersPrompt from "./RollOffersPrompt.vue";
+import RollPromptNotes from "./RollPromptNotes.vue";
 
-const { pending, _resolveManual } = usePromptedRoll();
+const { pending, answerRollPrompt } = usePromptedRoll();
 const rules = activeDiceRules();
 
-interface Row {
-  sides: DieSize;
-  inputs: (number | null)[];
-  advLabel: string;
-}
+const open = computed(() => pending.value !== null && pending.value.physical);
+const accepted = ref<string[]>([]);
+const rows = ref<PromptRow[]>([]);
 
-const rows = ref<Row[]>([]);
+const plan = computed(() => (pending.value ? planPending(pending.value, accepted.value) : null));
+
+// A new roll starts clean; a tick keeps what was typed (rows are rebuilt from the plan).
+watch(pending, () => {
+  accepted.value = [];
+  rows.value = [];
+});
 
 watch(
-  pending,
-  (p) => {
-    if (!p) {
+  [pending, plan],
+  ([p, pl]) => {
+    if (!p || !pl || !p.physical) {
       rows.value = [];
       return;
     }
-    const next: Row[] = [];
-    for (const sides of [4, 6, 8, 10, 12, 20, 100] as DieSize[]) {
-      const n = p.counts[sides] ?? 0;
-      if (n === 0) continue;
-      const needed = rules.facesNeeded(sides, n, p.mode);
-      const option = needed > n ? rules.options.find((o) => o.key === p.mode) : undefined;
-      next.push({
-        sides,
-        inputs: Array.from({ length: needed }, () => null),
-        advLabel: option ? `${option.label} (${option.hint})` : "",
-      });
-    }
-    rows.value = next;
+    rows.value = buildPromptRows(rules, p.counts, pl, rows.value);
   },
   { immediate: true },
 );
 
-const totalDice = computed(() =>
-  rows.value.reduce((s, r) => s + r.inputs.length, 0),
-);
+const totalDice = computed(() => rows.value.reduce((s, r) => s + r.inputs.length, 0));
+const allFilled = computed(() => rowsComplete(rows.value));
+const modifier = computed(() => plan.value?.modifier ?? 0);
 
-function clamp(sides: DieSize, val: number | null): number | null {
-  if (val === null || val === undefined || Number.isNaN(val)) return null;
-  if (val < 1 || val > sides) return null;
-  return Math.floor(val);
+function rowName(row: PromptRow): string {
+  if (row.bonus === null) return `d${row.sides}`;
+  return `${row.bonus === 1 ? "+" : "-"}d${row.sides}`;
 }
-
-const allFilled = computed(() =>
-  rows.value.every((r) =>
-    r.inputs.every((v) => clamp(r.sides, v) !== null),
-  ),
-);
 
 const runningTotal = computed(() => {
   const p = pending.value;
-  if (!p) return 0;
-  const faces: RolledFaces = {};
-  for (const r of rows.value) {
-    faces[r.sides] = r.inputs.map((v) => clamp(r.sides, v)).filter((v): v is number => v !== null);
-  }
-  return rules.score(p.counts, p.modifier, p.mode, faces).total;
+  const pl = plan.value;
+  if (!p || !pl) return 0;
+  const { faces, bonus, bonusFaces } = rowsToFaces(rows.value);
+  return rules.score(p.counts, pl.modifier, pl.mode, faces, { bonus, bonusFaces, floor: pl.floor }).total;
 });
 
 function submit() {
   if (!allFilled.value) return;
-  const values: Partial<Record<DieSize, number[]>> = {};
-  for (const r of rows.value) {
-    values[r.sides] = r.inputs.map((v) => clamp(r.sides, v) as number);
-  }
-  _resolveManual(values as Record<DieSize, number[]>);
+  const { faces, bonusFaces } = rowsToFaces(rows.value);
+  answerRollPrompt({ accepted: [...accepted.value], faces, bonusFaces });
 }
 
 function cancel() {
-  _resolveManual(null);
+  answerRollPrompt(null);
 }
 </script>
-

@@ -1,3 +1,4 @@
+import { formatBonusDice, scoreBonusDice } from "./bonusDice.ts";
 import { ALL_DICE, formatCounts } from "./dice.ts";
 import type { DieResult } from "./dice.ts";
 import { NORMAL_ROLL, type DiceRules } from "./diceRules.ts";
@@ -11,7 +12,7 @@ export const plainDiceRules: DiceRules = {
   options: [],
   optionAppliesTo: () => false,
   facesNeeded: (_sides, count) => count,
-  score(counts, modifier, _mode, faces) {
+  score(counts, modifier, _mode, faces, extras = {}) {
     const breakdown: DieResult[] = [];
     let sum = 0;
     for (const sides of ALL_DICE) {
@@ -21,7 +22,16 @@ export const plainDiceRules: DiceRules = {
         sum += val;
       }
     }
-    return { total: sum + modifier, label: formatCounts(counts, modifier), modifier, breakdown, isCrit: false, isFumble: false };
+    const bonus = extras.bonus ?? [];
+    const scored = scoreBonusDice(bonus, extras.bonusFaces ?? []);
+    return {
+      total: sum + modifier + scored.sum,
+      label: formatCounts(counts, modifier) + formatBonusDice(bonus),
+      modifier,
+      breakdown: [...breakdown, ...scored.breakdown],
+      isCrit: false,
+      isFumble: false,
+    };
   },
   combine: () => NORMAL_ROLL,
   tagLabel: (label) => label,

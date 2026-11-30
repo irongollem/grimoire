@@ -172,9 +172,9 @@
             <RichTextViewer v-if="displaySpecies.description" :content="displaySpecies.description" />
 
             <!-- Traits -->
-            <div v-if="displaySpecies.traits?.length" class="space-y-2">
+            <div v-if="displayTraits.length" class="space-y-2">
               <p class="text-label font-semibold text-muted-foreground">RACIAL TRAITS</p>
-              <div v-for="trait in displaySpecies.traits" :key="trait.name">
+              <div v-for="trait in displayTraits" :key="trait.id">
                 <span class="inline-block text-label font-semibold bg-primary/10 text-primary rounded px-2 py-0.5 mb-1">{{ trait.name }}</span>
                 <RichTextViewer :content="trait.description" />
               </div>
@@ -186,8 +186,8 @@
               <div v-for="sub in displaySpecies.subraces" :key="sub.name" class="space-y-1">
                 <h4 class="text-heading-sm font-bold text-foreground">{{ sub.name }}</h4>
                 <RichTextViewer v-if="sub.description" :content="sub.description" />
-                <div v-if="sub.traits?.length" class="pl-3 border-l border-border space-y-1.5 mt-1">
-                  <div v-for="trait in sub.traits" :key="trait.name">
+                <div v-if="rowsOf(sub.features).length" class="pl-3 border-l border-border space-y-1.5 mt-1">
+                  <div v-for="trait in rowsOf(sub.features)" :key="trait.id">
                     <span class="inline-block text-label font-semibold bg-muted/40 text-muted-foreground rounded px-2 py-0.5 mb-0.5">{{ trait.name }}</span>
                     <RichTextViewer :content="trait.description" />
                   </div>
@@ -221,7 +221,7 @@ import { useTableUiStore } from "@/aiTable/public/table";
 import { useCampaignStore } from "@/stores/campaign";
 import { provideCharacterRuleset } from "@/composables/rules/useRuleset";
 import { useSpecies } from "@/composables/rules/useSpecies";
-import { useArmorClass } from "@/composables/party/useArmorClass";
+import { useOptionalMemberArmorClass } from "@/composables/party/useArmorClass";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { classLabel } from "@/lib/party/classLabel";
 import { getDisplaySpeciesId, getDisplaySubrace } from "@/lib/partyMemberDisplay";
@@ -229,6 +229,7 @@ import type { PartyMember } from "@/types/party.types";
 import { healthVisibilityOf } from "@/lib/healthVisibility";
 import type { HealthVisibility } from "@/types/encounter.types";
 import type { Species } from "@/types/species.types";
+import { useSpeciesTraits } from "@/composables/features/useSpeciesGrants";
 import { asiToString, effectiveLanguages, effectiveSize, effectiveSpeed } from "@/rules/speciesStats";
 
 // The notes widget holds the rich text editor. This lightbox is reachable from the
@@ -253,10 +254,10 @@ const campaign = useCampaignStore();
 
 const speciesModalOpen = ref(false);
 
-const { acFor } = useArmorClass();
+const { ac: memberAc } = useOptionalMemberArmorClass(() => props.member);
 const displayAc = computed(() => {
-  if (!props.member) return 0;
-  return props.member.wildshape_state?.beast_ac ?? acFor(props.member);
+  if (!props.member || memberAc.value === null) return 0;
+  return props.member.wildshape_state?.beast_ac ?? memberAc.value;
 });
 
 const healthVis = computed<HealthVisibility>(
@@ -276,6 +277,8 @@ const displaySpeciesId = computed(() =>
   props.member ? (getDisplaySpeciesId(props.member, viewerMemberId.value, viewerIsDm.value) ?? "") : "",
 );
 const { data: displaySpecies } = useSpecies(displaySpeciesId);
+const { rowsOf } = useSpeciesTraits(() => (displaySpecies.value ? [displaySpecies.value] : []));
+const displayTraits = computed(() => rowsOf(displaySpecies.value?.features));
 const displaySubrace = computed(() =>
   props.member ? getDisplaySubrace(props.member, viewerMemberId.value, viewerIsDm.value) : null,
 );

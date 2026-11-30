@@ -9,10 +9,10 @@ import { ARTIFICER_INFUSIONS } from "../../data/artificerInfusions.ts";
 import { BATTLE_MASTER_MANEUVER_NAMES } from "../../data/battleMasterManeuvers.ts";
 import { ELDRITCH_INVOCATIONS } from "../../data/eldritchInvocations.ts";
 import { FAVORED_ENEMIES_2014, FAVORED_TERRAINS_2014 } from "../../data/favoredEnemies.ts";
-import { FIGHTING_STYLES_2014 } from "../../data/fightingStyles.ts";
+import { FIGHTING_STYLES_2014, type FightingStyleOption } from "../../data/fightingStyles.ts";
 import { PACT_BOONS_2014 } from "../../data/pactBoons.ts";
 import type { GrantedFeature } from "./characterFeatures.ts";
-import { swapKey, swapsOf } from "./characterFeatures.ts";
+import { isClassGrant, storedPicks, swapKey, swapsOf } from "./characterFeatures.ts";
 import { parseFeatAbilityIncrease, parseFeatPrerequisites } from "./mechanics.ts";
 import type { ChoicePick, FeatureChoice, OptionSet } from "./mechanics.types.ts";
 import { applyAbilityIncrease, featPrerequisitesMet, type PrerequisiteCharacter } from "./prerequisites.ts";
@@ -43,15 +43,6 @@ export interface ChoicesDueInput {
   classChoices: Record<string, unknown>;
 }
 
-/** Stored picks as a list; a legacy single string counts as one pick, anything else as none. */
-export function storedPicks(classChoices: Record<string, unknown>, key: string): string[] {
-  if (!Object.hasOwn(classChoices, key)) return [];
-  const value = classChoices[key];
-  if (typeof value === "string") return [value];
-  if (Array.isArray(value)) return value.filter((v): v is string => typeof v === "string");
-  return [];
-}
-
 export function choicesDue(input: ChoicesDueInput): DueChoice[] {
   const out: DueChoice[] = [];
   const seen = new Set<string>();
@@ -61,6 +52,8 @@ export function choicesDue(input: ChoicesDueInput): DueChoice[] {
     const choices = g.mechanics.choices;
     if (!choices) continue;
     const grant = g.grant;
+    // A species' trait, a background's feature and a feature given to this one character have no level-up of their own: their choices are not asked at a class level.
+    if (grant.kind === "species" || grant.kind === "subrace" || grant.kind === "background" || grant.kind === "granted") continue;
     let range: { levelsGranted: number[]; fromLevel: number; toLevel: number };
     if (grant.kind === "feat") {
       // A feat's own choice (2024 Skilled) is asked the level the feat is taken, or at creation for the origin feat.
@@ -129,7 +122,7 @@ export function swapsOffered(input: SwapsOfferedInput): SwapOffer[] {
     if (Object.hasOwn(taken, key)) continue;
     const target = input.granted.find(
       (g) =>
-        g.grant.kind !== "feat" &&
+        isClassGrant(g.grant) &&
         g.grant.className === input.className &&
         g.feature.conceptual_key === replaces &&
         g.grant.levelsGained.some((l) => l > input.fromLevel && l <= input.toLevel),
@@ -170,7 +163,7 @@ export function swapsAvailableOnSheet(input: SwapsOnSheetInput): SwapOffer[] {
     const key = swapKey(className, replaces);
     if (Object.hasOwn(taken, key)) continue;
     const target = input.granted.find(
-      (g) => g.grant.kind !== "feat" && g.grant.className === className && g.feature.conceptual_key === replaces,
+      (g) => isClassGrant(g.grant) && g.grant.className === className && g.feature.conceptual_key === replaces,
     );
     if (!target) continue;
     offers.push({
@@ -456,10 +449,10 @@ function setOptions(set: OptionSet, ctx: OptionContext): ChoiceOption[] {
     case "fighting_style": {
       // 2024 fighting styles are feats and are picked through a feat choice.
       if (ctx.ruleset !== "2014") return [];
-      const names: readonly string[] = Object.hasOwn(FIGHTING_STYLES_2014, ctx.className)
+      const options: readonly FightingStyleOption[] = Object.hasOwn(FIGHTING_STYLES_2014, ctx.className)
         ? FIGHTING_STYLES_2014[ctx.className as keyof typeof FIGHTING_STYLES_2014]
         : FIGHTING_STYLES_2014.Fighter;
-      return names.map((n) => opt(n));
+      return options.map((o) => opt(o.key, o.name));
     }
     case "eldritch_invocation":
       return ELDRITCH_INVOCATIONS.map((i) =>

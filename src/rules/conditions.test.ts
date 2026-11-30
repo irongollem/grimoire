@@ -1,13 +1,10 @@
 import { describe, it, expect } from "vitest";
 import {
+  CONDITIONS,
+  SPELL_EFFECT_CONDITIONS,
   getCondition,
   getConditionDescription,
   getConditionShort,
-  hasAttackDisadvantage,
-  hasCheckDisadvantage,
-  hasSaveDisadvantage,
-  getExhaustionD20Penalty,
-  getExhaustionSpeedPenaltyFt,
   getExhaustionLevel,
   setExhaustionLevel,
   isExhaustion,
@@ -20,99 +17,8 @@ import {
   sameConditions,
 } from "@/rules/conditions";
 
-describe("hasSaveDisadvantage", () => {
-  it("gives no disadvantage with no relevant conditions", () => {
-    expect(hasSaveDisadvantage([], "dex", "2014")).toBe(false);
-    expect(hasSaveDisadvantage([{ name: "Poisoned" }], "con", "2014")).toBe(false);
-  });
-
-  // SRD 5.1 "Restrained"
-  it("Restrained → disadvantage on DEX saves only (both editions)", () => {
-    expect(hasSaveDisadvantage([{ name: "Restrained" }], "dex", "2014")).toBe(true);
-    expect(hasSaveDisadvantage([{ name: "Restrained" }], "str", "2014")).toBe(false);
-    expect(hasSaveDisadvantage([{ name: "Restrained" }], "con", "2014")).toBe(false);
-    expect(hasSaveDisadvantage([{ name: "Restrained" }], "dex", "2024")).toBe(true);
-  });
-
-  // SRD 5.1 "Exhaustion" (level 3: disadvantage on attack rolls and saving throws)
-  it("2014 (default): Exhaustion 3+ → disadvantage on ALL saves", () => {
-    expect(hasSaveDisadvantage([{ name: "Exhaustion", level: 3 }], "wis", "2014")).toBe(true);
-    expect(hasSaveDisadvantage([{ name: "Exhaustion", level: 5 }], "dex", "2014")).toBe(true);
-  });
-
-  it("2014: Exhaustion below 3 → no save disadvantage", () => {
-    expect(hasSaveDisadvantage([{ name: "Exhaustion", level: 2 }], "wis", "2014")).toBe(false);
-  });
-
-  it("2024: Exhaustion never causes save disadvantage (numeric penalty instead)", () => {
-    expect(hasSaveDisadvantage([{ name: "Exhaustion", level: 3 }], "wis", "2024")).toBe(false);
-    expect(hasSaveDisadvantage([{ name: "Exhaustion", level: 6 }], "con", "2024")).toBe(false);
-  });
-
-  it("is case-insensitive on the ability key", () => {
-    expect(hasSaveDisadvantage([{ name: "Restrained" }], "DEX", "2014")).toBe(true);
-  });
-});
-
-describe("hasAttackDisadvantage", () => {
-  it("base condition set applies under both editions", () => {
-    expect(hasAttackDisadvantage([{ name: "Blinded" }], "2014")).toBe(true);
-    expect(hasAttackDisadvantage([{ name: "Blinded" }], "2024")).toBe(true);
-    expect(hasAttackDisadvantage([], "2014")).toBe(false);
-  });
-
-  it("2014 (default): Exhaustion 3+ also imposes attack disadvantage", () => {
-    expect(hasAttackDisadvantage([{ name: "Exhaustion", level: 3 }], "2014")).toBe(true);
-    expect(hasAttackDisadvantage([{ name: "Exhaustion", level: 1 }], "2014")).toBe(false);
-  });
-
-  it("2024: Exhaustion never causes attack disadvantage", () => {
-    expect(hasAttackDisadvantage([{ name: "Exhaustion", level: 3 }], "2024")).toBe(false);
-    expect(hasAttackDisadvantage([{ name: "Exhaustion", level: 6 }], "2024")).toBe(false);
-  });
-});
-
-describe("hasCheckDisadvantage", () => {
-  it("base condition set applies under both editions", () => {
-    expect(hasCheckDisadvantage([{ name: "Frightened" }], "2014")).toBe(true);
-    expect(hasCheckDisadvantage([{ name: "Frightened" }], "2024")).toBe(true);
-  });
-
-  it("2014 (default): any Exhaustion level gives check disadvantage", () => {
-    expect(hasCheckDisadvantage([{ name: "Exhaustion", level: 1 }], "2014")).toBe(true);
-    expect(hasCheckDisadvantage([], "2014")).toBe(false);
-  });
-
-  it("2024: Exhaustion never causes check disadvantage", () => {
-    expect(hasCheckDisadvantage([{ name: "Exhaustion", level: 1 }], "2024")).toBe(false);
-    expect(hasCheckDisadvantage([{ name: "Exhaustion", level: 6 }], "2024")).toBe(false);
-  });
-});
-
-describe("exhaustion models — 2014 (disadvantage tiers) vs 2024 (flat penalty)", () => {
-  it("2014: getExhaustionD20Penalty and getExhaustionSpeedPenaltyFt are always 0 (that edition uses disadvantage flags instead)", () => {
-    for (const level of [1, 3, 6]) {
-      const conditions = [{ name: "Exhaustion", level }];
-      expect(getExhaustionD20Penalty(conditions, "2014")).toBe(0);
-      expect(getExhaustionSpeedPenaltyFt(conditions, "2014")).toBe(0);
-    }
-  });
-
-  // SRD 5.2 "Exhaustion" (D20 Tests reduced by 2 x level)
-  it("2024: getExhaustionD20Penalty is a flat −2 per level", () => {
-    expect(getExhaustionD20Penalty([{ name: "Exhaustion", level: 1 }], "2024")).toBe(-2);
-    expect(getExhaustionD20Penalty([{ name: "Exhaustion", level: 3 }], "2024")).toBe(-6);
-    expect(getExhaustionD20Penalty([{ name: "Exhaustion", level: 6 }], "2024")).toBe(-12);
-    expect(getExhaustionD20Penalty([], "2024")).toBe(0);
-  });
-
-  // SRD 5.2 "Exhaustion" (Speed reduced by 5 ft x level)
-  it("2024: getExhaustionSpeedPenaltyFt is a flat −5 ft per level", () => {
-    expect(getExhaustionSpeedPenaltyFt([{ name: "Exhaustion", level: 1 }], "2024")).toBe(5);
-    expect(getExhaustionSpeedPenaltyFt([{ name: "Exhaustion", level: 3 }], "2024")).toBe(15);
-    expect(getExhaustionSpeedPenaltyFt([{ name: "Exhaustion", level: 6 }], "2024")).toBe(30);
-  });
-
+// What each Exhaustion level does to a roll or to the speed is the engine's table (`conditionEffects.test.ts`).
+describe("exhaustion level storage", () => {
   it("exhaustion level storage/parsing is edition-agnostic", () => {
     expect(isExhaustion({ name: "Exhaustion", level: 3 })).toBe(true);
     expect(isExhaustion({ name: "Poisoned" })).toBe(false);
@@ -228,5 +134,17 @@ describe("condition record helpers", () => {
       { name: "Prone" },
       { name: "Exhaustion", level: 1 },
     ]);
+  });
+});
+
+describe("spell-effect conditions", () => {
+  // Bug caught: Mage Armor offered with no words on its chip (its name echoed back), or listed among the SRD conditions.
+  it("Mage Armor has its own description in both editions and is not an SRD condition", () => {
+    expect(SPELL_EFFECT_CONDITIONS).toEqual(["Mage Armor"]);
+    for (const ruleset of ["2014", "2024"] as const) {
+      expect(getConditionDescription("Mage Armor", ruleset)).toMatch(/13 plus its Dexterity modifier/);
+      expect(getCondition("Mage Armor", ruleset)).toBeUndefined();
+    }
+    expect((CONDITIONS as readonly string[]).includes("Mage Armor")).toBe(false);
   });
 });

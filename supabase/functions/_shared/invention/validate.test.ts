@@ -22,8 +22,9 @@ function cand(key: string, name: string, rarity: ItemRarity, over: Partial<Inven
   return { key, ref: { item_id: `id-${key}` }, name, rarity, item_type: "gear", cost: "10 gp", requires_attunement: false, charges: null, spell_count: 0, ...over };
 }
 function newItem(over: Record<string, unknown> = {}) {
-  return { name: "Singing Bird", item_type: "gear", subtype: null, rarity: "common", value_cp: 8000, weight: 1, flavor: "A clockwork bird.", rules_text: "It sings when someone enters.", requires_attunement: false, attunement_requirements: null, charges: null, recharge: null, damage_dice: null, damage_type: null, armor_class: null, properties: [], ...over };
+  return { name: "Singing Bird", item_type: "gear", subtype: null, rarity: "common", value_cp: 8000, weight: 1, flavor: "A clockwork bird.", rules_text: "It sings when someone enters.", requires_attunement: false, attunement_requirements: null, charges: null, recharge: null, damage_dice: null, damage_type: null, armor: null, properties: [], ...over };
 }
+const heavy = (base: number) => ({ kind: "body", category: "heavy", base, dex: "none" });
 function raw(over: Record<string, unknown> = {}, item: Record<string, unknown> = {}) {
   return {
     output: { new: newItem(item) },
@@ -122,7 +123,7 @@ describe("rarity, budget and adjustments", () => {
   it("checks base stats of a new item", () => {
     const c = ctx({ discipline: "smithing" });
     expect(errors(raw({ mechanics: [] }, { item_type: "weapon", damage_dice: "2d8", damage_type: "slashing" }), c).join(" ")).toContain("at most 12");
-    expect(errors(raw({ mechanics: [] }, { item_type: "armor", armor_class: "19" }), c).join(" ")).toContain("at most 18");
+    expect(errors(raw({ mechanics: [] }, { item_type: "armor", armor: heavy(19) }), c).join(" ")).toContain("at most 18");
     const ok = draft(raw({ mechanics: [] }, { item_type: "weapon", damage_dice: "1d8", damage_type: "slashing" }), c);
     expect(ok.item.new?.damage_rolls).toEqual([{ dice: "1d8", type: "slashing" }]);
   });
@@ -273,10 +274,25 @@ describe("limits are inclusive: what the table allows is accepted, one more is n
     expect(errors(raw({ mechanics: [] }, { item_type: "weapon", damage_dice: "2d8", damage_type: "slashing" }), smith).join(" ")).toContain("at most 12");
   });
 
-  it("accepts armor class 18 and refuses 19", () => {
+  // Bug caught: the cap of 18 read off armor.base failing, either letting 19 through or refusing 18.
+  it("accepts armor base 18 and refuses 19", () => {
     const smith = ctx({ discipline: "smithing" });
-    expect(draft(raw({ mechanics: [] }, { item_type: "armor", armor_class: "18" }), smith).item.new?.armor_class).toBe("18");
-    expect(errors(raw({ mechanics: [] }, { item_type: "armor", armor_class: "19" }), smith).join(" ")).toContain("at most 18");
+    expect(draft(raw({ mechanics: [] }, { item_type: "armor", armor: heavy(18) }), smith).item.new?.armor).toEqual(heavy(18));
+    expect(errors(raw({ mechanics: [] }, { item_type: "armor", armor: heavy(19) }), smith).join(" ")).toContain("at most 18");
+  });
+
+  // Bug caught: armour of an unreadable shape stored as given, or the retired armor_class text read instead.
+  it("refuses an armor object the rules cannot read and ignores the retired armor_class text", () => {
+    const smith = ctx({ discipline: "smithing" });
+    expect(errors(raw({ mechanics: [] }, { item_type: "armor", armor: { ...heavy(16), ac: 2 } }), smith).join(" ")).toContain("armor.ac: unknown key");
+    expect(draft(raw({ mechanics: [] }, { item_type: "armor", armor_class: "19" }), smith).item.new?.armor).toBeNull();
+  });
+
+  // Bug caught: shield data on a gear row or body armour on a shield row, which would wear as something it is not.
+  it("needs the item type to match the armour kind", () => {
+    const smith = ctx({ discipline: "smithing" });
+    expect(errors(raw({ mechanics: [] }, { item_type: "gear", armor: heavy(16) }), smith).join(" ")).toContain("needs the item type armor");
+    expect(errors(raw({ mechanics: [] }, { item_type: "armor", armor: { kind: "shield", bonus: 2 } }), smith).join(" ")).toContain("needs the item type shield");
   });
 
   it("accepts a weight of nothing and refuses a negative one", () => {
@@ -342,5 +358,22 @@ describe("a campaign with its own coins", () => {
   it("treats an unpriced material as worth nothing outside the 5e coins", () => {
     const e = errors(raw(), ctx({ currency: DOLLARS, bench: [row("common", null, 2)] }));
     expect(e.join(" ")).toContain("not worth enough");
+  });
+});
+
+describe("validateInvention passive effects", () => {
+  // Bug caught: declared mechanics staying in the draft's list only, so approving the item dropped them.
+  it("carries the declared mechanics onto the new item as passive effects", () => {
+    const smith = ctx({ discipline: "smithing", bench: [row("rare", "500 gp", 3)] });
+    const d = draft(raw({ mechanics: [{ kind: "ac_bonus", value: 1 }] }, { item_type: "shield", rarity: "uncommon", value_cp: 100000, armor: { kind: "shield", bonus: 2 } }), smith);
+    expect(d.item.new?.passive).toEqual([{ kind: "ac_bonus", add: [{ kind: "flat", value: 1 }] }]);
+    expect(d.item.new?.armor).toEqual({ kind: "shield", bonus: 2 });
+  });
+
+  // Bug caught: an advantage the engine cannot name vanishing from the draft without a word to the DM.
+  it("says when a declared advantage stays in the text only", () => {
+    const d = draft(raw({ mechanics: [{ kind: "advantage", on: "attacks against goblins" }] }, { rarity: "uncommon", value_cp: 50000 }), ctx({ bench: [row("uncommon", "500 gp", 3)] }));
+    expect(d.item.new?.passive).toEqual([]);
+    expect(d.adjustments.join(" ")).toContain("Advantage on attacks against goblins is in the item's text only");
   });
 });

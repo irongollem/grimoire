@@ -2,6 +2,11 @@ import { ref, type Ref } from "vue";
 import type { RunnerCheckResult } from "@/components/encounters/RunnerRollBanner.vue";
 import type { CheckMode } from "@/components/encounters/RunnerRollModeToggle.vue";
 import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
+import { composeD20, modeLine, type RunnerD20Ask } from "@/composables/encounters/runnerD20";
+import { useTableRuleset } from "@/composables/rules/useRuleset";
+import { useEncounterRunStore } from "@/stores/encounterRun";
+import type { D20Creature, D20Extras } from "@/rules/d20";
+import type { RunCombatant } from "@/types/encounter.types";
 import { parseExpression } from "@/lib/dice/dice";
 import type { DieSize, RollResult } from "@/lib/dice/roller";
 
@@ -33,21 +38,27 @@ export function parsedTermsToCounts(terms: { count: number; sides: number }[]): 
 /**
  * The runner's check, attack and damage rolls, shared by the full sheet (`RunnerEntityDetail`) and the Play
  * turn card, so a roll from either goes through one pipeline: the prompted roll, the chat post and the banner.
+ *
+ * A d20 the creature rolls (`rollD20`) is asked of the rule engine once (#911 wave 4): the creature's conditions as the fight
+ * holds them now, the features it holds (`extras`, for a character; awaited, so a roll never scores on half-loaded grants) and
+ * the DM's mode are composed into one answer, and the prompt takes every source undecided. A roll with no creature behind it
+ * (a trap's) keeps the DM's mode alone (`rollTrapD20`).
  */
-export function useRunnerRolls(opts: { senderName: () => string; rollMode: Ref<CheckMode>; silent: () => boolean }) {
+export function useRunnerRolls(opts: {
+  senderName: () => string;
+  rollMode: Ref<CheckMode>;
+  silent: () => boolean;
+  /** Who is rolling: their conditions are read from the run store at the moment of the roll. Absent, the roll is judged by the DM's mode alone. */
+  combatant?: () => RunCombatant | null;
+  /** What the rules know of the roller besides its conditions (a character's features, level, proficiency bonus, scores); resolves once they have loaded. */
+  extras?: () => Promise<D20Extras>;
+}) {
   const { promptRoll } = usePromptedRoll();
+  const { ruleset } = useTableRuleset();
+  const store = useEncounterRunStore();
   const lastCheck = ref<RunnerCheckResult | null>(null);
 
-  async function performCheck(modifier: number, label: string): Promise<RollResult | null> {
-    const r = await promptRoll({
-      counts: { 20: 1 },
-      modifier,
-      label,
-      mode: opts.rollMode.value,
-      senderName: opts.senderName(),
-      silent: opts.silent(),
-    });
-    if (!r) return null;
+  function show(r: RollResult, label: string, modifier: number, note: string | null) {
     const kept = r.breakdown.find((d) => !d.dropped)!;
     const dropped = r.breakdown.find((d) => d.dropped);
     lastCheck.value = {
@@ -58,12 +69,42 @@ export function useRunnerRolls(opts: { senderName: () => string; rollMode: Ref<C
       dropped: dropped?.val,
       isCrit: r.isCrit,
       isFumble: r.isFumble,
+      note,
     };
+  }
+
+  /** A d20 the selected creature rolls. Null when the prompt is cancelled. */
+  async function rollD20(ask: RunnerD20Ask): Promise<RollResult | null> {
+    const extras = opts.extras === undefined ? {} : await opts.extras();
+    const selected = opts.combatant === undefined ? null : opts.combatant();
+    const live = selected === null ? null : (store.combatants.find((c) => c.instance_id === selected.instance_id) ?? selected);
+    const creature: D20Creature = { ...extras, conditions: live === null ? [] : live.conditions };
+    const composed = composeD20({ ask, creature, ruleset: ruleset.value, dmMode: opts.rollMode.value });
+    const r = await promptRoll({
+      counts: { 20: 1 },
+      modifier: composed.modifier,
+      label: ask.label,
+      senderName: opts.senderName(),
+      silent: opts.silent(),
+      ...composed.prompt,
+    });
+    if (r) show(r, ask.label, composed.modifier, modeLine(composed.mode, composed.reasons));
+    ask.onResolved?.(r !== null, r?.isCrit);
     return r;
   }
 
-  function rollAttack(attackBonus: number, actionName: string, onResolved?: (rolled: boolean, crit?: boolean) => void) {
-    void performCheck(attackBonus, actionName + " Attack").then((r) => onResolved?.(!!r, r?.isCrit));
+  /** A d20 with no creature behind it (a trap's detection, disarm, save or attack): the DM's mode is the only thing that bears on it. */
+  async function rollTrapD20(modifier: number, label: string): Promise<RollResult | null> {
+    const r = await promptRoll({
+      counts: { 20: 1 },
+      modifier,
+      label,
+      mode: opts.rollMode.value,
+      senderName: opts.senderName(),
+      silent: opts.silent(),
+    });
+    if (r) show(r, label, modifier, null);
+    return r;
   }
 
   async function rollActionDamage(desc: string, actionName: string) {
@@ -86,5 +127,5 @@ export function useRunnerRolls(opts: { senderName: () => string; rollMode: Ref<C
     lastCheck.value = { total: r.total, label: r.label, modifier: r.modifier, d20: r.breakdown[0]?.val ?? r.total, isCrit: false, isFumble: false };
   }
 
-  return { lastCheck, performCheck, rollAttack, rollActionDamage, onPcDamageRolled };
+  return { lastCheck, rollD20, rollTrapD20, rollActionDamage, onPcDamageRolled };
 }

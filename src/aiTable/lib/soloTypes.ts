@@ -42,6 +42,18 @@ export interface RollAnswer {
   mode: RollMode;
   bonus: number;
   atTable: boolean;
+  /** A natural roll below this counts as this (Reliable Talent): the total is `max(kept, floor) + bonus`. Absent when nothing raises the die. */
+  floor?: number;
+}
+
+/**
+ * What the player decided on a roll card, beside the answer the server takes: their own advantage or disadvantage pick,
+ * undecided against the sheet's sources, and the offers they ticked. Never sent: a roll the page scores itself (the
+ * attack) composes them again with the rest of the fight.
+ */
+export interface RollPick {
+  chosen: RollMode;
+  accepted: string[];
 }
 
 /** A roll as the server worked it out. No success or failure: the narration says how it went. */

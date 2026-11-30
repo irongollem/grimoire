@@ -2,10 +2,12 @@ import {
   DEFENSE_LEVELS,
   MOVEMENTS,
   PROMPT_TRIGGERS,
+  RESTRICTED_GEAR,
   ROLL_KINDS,
   SENSES,
   SPEED_OPS,
   UNLOCK_SYSTEMS,
+  WHEN_ARMORS,
   type Amount,
   type D20Test,
   type PassiveEffect,
@@ -25,7 +27,6 @@ const isFiniteNumber = (value: unknown): value is number => typeof value === "nu
 const isAbility = (value: unknown): value is (typeof ABILITY_KEYS)[number] => isMember(ABILITY_KEYS, value);
 const SKILL_KEYS: readonly string[] = SKILLS.map((s) => s.key);
 const isSkill = (value: unknown): value is string => typeof value === "string" && SKILL_KEYS.includes(value);
-const ARMORS = ["none", "light", "medium", "heavy", "not_heavy"] as const;
 
 function parseAmount(value: unknown, path: string, errors: string[]): Amount | null {
   if (!isRecord(value)) {
@@ -91,8 +92,8 @@ function parseWhen(value: unknown, path: string, errors: string[]): When | null 
   }
   const out: When = {};
   if (value.armor !== undefined) {
-    if (!isMember(ARMORS, value.armor)) {
-      errors.push(`${path}.armor: expected none, light, medium, heavy or not_heavy`);
+    if (!isMember(WHEN_ARMORS, value.armor)) {
+      errors.push(`${path}.armor: expected none, light, medium, heavy, not_heavy or any`);
       return null;
     }
     out.armor = value.armor;
@@ -191,6 +192,13 @@ function parseTest(value: unknown, path: string, errors: string[]): D20Test | nu
           return null;
         }
         out.unproficient_only = value.unproficient_only;
+      }
+      if (value.skill_only !== undefined) {
+        if (value.skill_only !== true) {
+          errors.push(`${path}.skill_only: expected true`);
+          return null;
+        }
+        out.skill_only = true;
       }
       return out;
     }
@@ -291,6 +299,10 @@ function parseBody(kind: string, v: Rec, path: string, errors: string[]): Passiv
     }
     case "crit_range":
       return isCount(v.from) && v.from >= 2 && v.from <= 20 ? { kind, from: v.from } : bad("from: expected a number from 2 to 20");
+    case "armor_restriction": {
+      if (!Array.isArray(v.forbids) || v.forbids.length === 0 || !v.forbids.every((g) => isMember(RESTRICTED_GEAR, g))) return bad("forbids: expected a list of light, medium, heavy or shield");
+      return { kind, forbids: v.forbids.filter((g) => isMember(RESTRICTED_GEAR, g)) };
+    }
     case "condition": {
       if (!isNonEmptyString(v.name)) return bad("name: expected a condition name");
       if (v.level !== undefined && (!isCount(v.level) || v.level < 1 || v.level > 6)) return bad("level: expected 1 to 6");

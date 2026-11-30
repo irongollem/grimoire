@@ -7,6 +7,9 @@ import { damageRollsFor } from "../../combat/typedDamage.ts";
 import { DAMAGE_TYPES, type DamageType } from "../../../types/damage.types.ts";
 import type { DamagePart, StatBlockEntry } from "../../../types/statBlock.types.ts";
 
+/** The key of a character's unarmed strike row. */
+export const UNARMED_KEY = "unarmed";
+
 function damageTypeOf(raw: string | null): DamageType | null {
   // The rows carry a placeholder ("damage") for a weapon with no type of its own; that is not a type.
   return DAMAGE_TYPES.find((t) => t === raw) ?? null;
@@ -51,6 +54,8 @@ export function attackEntryOf(row: PcAttackRow): StatBlockEntry | null {
       source: "manual",
       attack: {
         delivery: row.kind === "melee" ? "melee" : "ranged",
+        // A custom attack is whatever the player wrote down (a weapon, a cantrip), so what it is made with stays unstated.
+        ...(isCustom(row) ? {} : { with: row.key === UNARMED_KEY ? ("unarmed" as const) : ("weapon" as const) }),
         bonus: row.attackBonus,
         hit,
         // Long range can only be judged from a range the weapon names.

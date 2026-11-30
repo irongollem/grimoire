@@ -94,7 +94,8 @@ import {
   useSessionProposals,
 } from "@/composables/calendar/useScheduling";
 import { useMyRecentNotes } from "@/composables/notes/useMyRecentNotes";
-import { useArmorClass } from "@/composables/party/useArmorClass";
+import { useMemberGrants } from "@/composables/features/useGrantedClassFeatures";
+import { useWornGear } from "@/composables/party/useWornGear";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { usePlayerQuestBeats } from "@/composables/quests/useQuestFlow";
 import { usePlayerVisibleQuests } from "@/composables/quests/useQuests";
@@ -146,7 +147,9 @@ const isSettling = computed(
 // responses (species by id, the wild-shape beast, stored item refs resolved
 // from the inventory, unread markers over the quests) stay in their sections.
 useCharacterClasses(memberId);
-useArmorClass();
+// What the character's armour class is worked out from: the gear, and this character's own features (the reads the header's Jack of All Trades makes), never the campaign's.
+useWornGear();
+useMemberGrants(member);
 usePlayerVisibleQuests();
 usePlayerQuestBeats();
 useSessionProposals();

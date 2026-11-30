@@ -63,10 +63,10 @@
               </div>
             </div>
             <p
-              v-if="b.feature_name"
+              v-if="featureOf(b)"
               class="line-clamp-1 text-caption italic text-muted-foreground"
-              :title="b.feature_name"
-            >{{ b.feature_name }}</p>
+              :title="featureOf(b)!.name"
+            >{{ featureOf(b)!.name }}</p>
             <!-- Skills, tools and languages in one line; the full lists live on the detail page. -->
             <p v-if="profsSummary(b)" class="line-clamp-2 text-caption text-foreground/70">{{ profsSummary(b) }}</p>
             <TagChips :tags="b.tags" :max="3" class="mt-auto" />
@@ -112,7 +112,7 @@ import TagChips from "@/components/common/TagChips.vue";
 import { computed } from "vue";
 import { IconBookUser, IconEdit } from '@/lib/icons';
 import { useCodexUiStore } from "@/stores/ui/codex";
-import { backgroundBookKey, backgroundSourceKey, isLibraryBackground, useBackgrounds } from "@/composables/rules/useBackgrounds";
+import { backgroundBookKey, backgroundSourceKey, isLibraryBackground, useBackgroundFeatures, useBackgrounds } from "@/composables/rules/useBackgrounds";
 import { useScrollRestore } from "@/composables/useScrollRestore";
 import { useBreakpointColumns } from "@/composables/useGridColumns";
 import { useListLayout } from "@/composables/useListLayout";
@@ -133,6 +133,8 @@ const emit = defineEmits<{ select: [bg: Background] }>();
 
 const codexUi = useCodexUiStore();
 const { data: backgrounds, isLoading } = useBackgrounds();
+// A background's feature is a row it lists: one read for the whole list.
+const { featureOf } = useBackgroundFeatures(() => backgrounds.value ?? []);
 const { labelFor } = useSourceTitles();
 const { lowArt } = useLowArt();
 
@@ -173,7 +175,7 @@ const filtered = computed(() => {
     list = list.filter((b) => {
       if (b.name.toLowerCase().includes(q)) return true;
       if (b.source?.toLowerCase().includes(q)) return true;
-      if (b.feature_name?.toLowerCase().includes(q)) return true;
+      if (featureOf(b)?.name.toLowerCase().includes(q)) return true;
       if (b.tags.some((t) => t.toLowerCase().includes(q))) return true;
       if (b.skill_proficiencies.some((s) => s.toLowerCase().includes(q))) return true;
       return false;
@@ -203,7 +205,7 @@ const skeletonVariant = computed(() => {
 
 // The row's one line under the name: the feature it grants, else what it trains.
 function backgroundSubtitle(b: Background): string | null {
-  return b.feature_name ?? (profsSummary(b) || null);
+  return featureOf(b)?.name ?? (profsSummary(b) || null);
 }
 
 // Grid card height before it is measured (px). It decides where a restored

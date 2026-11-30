@@ -5,6 +5,7 @@ import { liveState } from "@/composables/encounters/useEncounterLive";
 import type { EncounterState, RunCombatant } from "@/types/encounter.types";
 import type { PartyMember } from "@/types/party.types";
 import { setExhaustionLevel } from "@/rules/conditions";
+import { jackByMode } from "@/test/jackOfAllTrades";
 
 const h = vi.hoisted(() => ({
   promptRoll: vi.fn(),
@@ -17,9 +18,14 @@ const h = vi.hoisted(() => ({
   gear: [] as unknown[],
   /** Whether a Wild Shape form is worn. */
   shaped: false,
+  /** Whether the grants have landed: `settled()` flips it, as the class rows arriving would. */
+  landed: false,
+  /** Features a test adds on top of Jack of All Trades, as the sheet's other rows grant them. */
+  extra: [] as unknown[],
 }));
 
-vi.mock("@/composables/party/useArmorClass", () => ({ useArmorClass: () => ({ wornGearFor: () => h.gear }) }));
+const gearReady = ref(true);
+vi.mock("@/composables/party/useWornGear", () => ({ useWornGear: () => ({ wornGearFor: () => h.gear, isReady: gearReady }) }));
 
 vi.mock("@/composables/dice/usePromptedRoll", () => ({ usePromptedRoll: () => ({ promptRoll: h.promptRoll }) }));
 vi.mock("@/composables/party/useParty", () => ({ useUpdatePartyMember: () => ({ mutateAsync: h.updateMember }) }));
@@ -28,7 +34,13 @@ vi.mock("@/composables/useToast", () => ({
 }));
 vi.mock("@/composables/rules/useRuleset", () => ({ useTableRuleset: () => ({ ruleset: ref("2024") }) }));
 vi.mock("@/composables/party/useJackOfAllTrades", () => ({
-  useJackOfAllTrades: () => ({ jack: { get value() { return h.jack; } }, settledJack: () => Promise.resolve(h.settledJack) }),
+  useJackOfAllTrades: () => ({
+    jack: { get value() { return jackByMode(h.jack); } },
+    // What the answers read: the loading stand-in until `settled()` runs, then what the rows settled to.
+    features: { get value() { return [...jackByMode(h.landed ? h.settledJack : h.jack).features, ...h.extra]; } },
+    level: { value: 3 },
+    settled: () => { h.landed = true; return Promise.resolve(); },
+  }),
 }));
 vi.mock("@/composables/party/useWildshapeForm", () => ({
   useWildshapeForm: () => ({ activeWildshape: { get value() { return h.shaped ? { beast_name: "Wolf" } : null; } }, beastMonster: ref(null) }),
@@ -41,7 +53,7 @@ vi.mock("@/composables/encounters/useEncounterLive", async () => {
 vi.mock("vue", async (orig) => ({ ...(await orig<typeof import("vue")>()), onBeforeUnmount: () => {} }));
 
 // DEX 14 (+2) and Alert-style initiative_bonus 5: an initiative of +7.
-const member = { id: "pm-1", dex: 14, initiative_bonus: 5, conditions: [] } as unknown as PartyMember;
+const member = { id: "pm-1", class_choices: {}, dex: 14, initiative_bonus: 5, conditions: [] } as unknown as PartyMember;
 
 function encounterWith(combatants: Partial<RunCombatant>[]) {
   liveState.value = { combatants_live: combatants, current_round: 1 } as unknown as EncounterState;
@@ -57,6 +69,8 @@ beforeEach(() => {
   h.updateMember.mockResolvedValue(undefined);
   h.jack = "none";
   h.settledJack = "none";
+  h.landed = false;
+  h.extra = [];
 });
 
 describe("rollAbility", () => {
@@ -129,7 +143,7 @@ describe("rollInitiative", () => {
     rolled(10);
     const poisoned = { ...member, conditions: [{ name: "Poisoned" }] } as unknown as PartyMember;
     await useCharacterRolls(() => poisoned).rollInitiative();
-    expect(h.promptRoll.mock.calls[0][0].mode).toBe("disadvantage");
+    expect(h.promptRoll.mock.calls[0][0].modes).toEqual(["disadvantage"]);
   });
 
   it("takes the 2024 Exhaustion penalty, as every d20 Test does", async () => {
@@ -178,19 +192,33 @@ describe("rollInitiative", () => {
   });
 });
 
-// DMG 2014 ch. 7 "Ring of Protection": +1 to AC and saving throws while worn and attuned. The sheet must show the
-// number a fight rolls a save with (`playerSaveBonus` on the server uses the same `savingThrowItemBonus`).
+// DMG 2014 ch. 7 "Ring of Protection": +1 to AC and saving throws while worn and attuned. The ring is data on the item
+// (`mechanics.passive`), the engine counts it once, and the sheet shows the number it rolls.
 describe("useCharacterRolls saving throws and worn items", () => {
-  const wis12 = { id: "pm-2", str: 10, dex: 10, con: 10, int: 10, wis: 12, cha: 10, proficiency_bonus: 2, saving_throw_proficiencies: ["wis"], conditions: [] } as unknown as PartyMember;
-  const ring = (attuned: boolean) => ({ slot: "ring", attuned, item: { name: "Ring of Protection", conceptual_key: "ring_of_protection" } });
+  const wis12 = { id: "pm-2", str: 10, dex: 10, con: 10, int: 10, wis: 12, cha: 10, proficiency_bonus: 2, saving_throw_proficiencies: ["wis"], conditions: [], class_choices: {} } as unknown as PartyMember;
+  const ring = (attuned: boolean, identified = true) => ({
+    slot: "ring",
+    attuned,
+    equipped: true,
+    identified,
+    item: {
+      id: "ring-1",
+      name: "Ring of Protection",
+      item_type: "ring",
+      armor: null,
+      mechanics: { passive: [{ kind: "d20_bonus", test: { roll: "save" }, add: [{ kind: "flat", value: 1 }], when: { attuned: true } }] },
+    },
+  });
 
   beforeEach(() => {
     h.gear = [];
     h.shaped = false;
+    rolled(12);
   });
 
-  it("adds a worn, attuned Ring of Protection to every save, and nothing for one that is not attuned", () => {
+  it("shows a worn, attuned Ring of Protection on every save, and nothing for one that is not attuned", () => {
     // Wisdom 12 is +1, proficient +2: 3. With the ring: 4. Strength 10, not proficient: 0, with the ring 1.
+    // Bug caught: the ring's bonus missing from the shown save (or kept when the ring is not attuned).
     h.gear = [ring(true)];
     const withRing = useCharacterRolls(() => wis12).saves.value;
     expect(withRing?.wis.bonus).toBe(4);
@@ -199,9 +227,131 @@ describe("useCharacterRolls saving throws and worn items", () => {
     expect(useCharacterRolls(() => wis12).saves.value?.wis.bonus).toBe(3);
   });
 
+  it("rolls the save for exactly the number it shows: the ring counts once", async () => {
+    // Bug caught: the shown number (which holds the ring) handed to the roll as its base while the engine adds the ring again, a +2.
+    h.gear = [ring(true)];
+    const sheet = useCharacterRolls(() => wis12);
+    const shown = sheet.saves.value?.wis.bonus ?? Number.NaN;
+    await sheet.rollSave("wis", "Wisdom", shown);
+    expect(h.promptRoll.mock.calls[0][0].modifier).toBe(shown);
+    expect(shown).toBe(4);
+  });
+
+  it("gives an unidentified ring no bonus: the carrier does not know what it is", () => {
+    // Bug caught: an unidentified item's magic counting before it is identified.
+    h.gear = [ring(true, false)];
+    expect(useCharacterRolls(() => wis12).saves.value?.wis.bonus).toBe(3);
+  });
+
+  it("rolls a Stealth check at disadvantage in armour that says so, and a Perception check straight", () => {
+    // PHB 2014 "Chain Mail": Stealth disadvantage. Bug caught: the check built its own creature and never saw the worn gear.
+    h.gear = [{ slot: "body", attuned: false, equipped: true, identified: true, item: { id: "cm", name: "Chain Mail", item_type: "armor", mechanics: {}, armor: { kind: "body", category: "heavy", base: 16, dex: "none", stealth_disadvantage: true } } }];
+    const { rolls } = useCharacterRolls(() => wis12);
+    expect(rolls.check("dex", "stealth").mode).toBe("disadvantage");
+    expect(rolls.check("wis", "perception").mode).toBe("normal");
+  });
+
+  // Bug caught: initiative rolled on the character alone, so a worn item's bonus never reached it.
+  it("adds a worn item's initiative bonus to the roll", async () => {
+    const charm = { ...ring(true), item: { ...ring(true).item, mechanics: { passive: [{ kind: "d20_bonus", test: { roll: "initiative" }, add: [{ kind: "flat", value: 2 }] }] } } };
+    await useCharacterRolls(() => member).rollInitiative();
+    h.gear = [charm];
+    await useCharacterRolls(() => member).rollInitiative();
+    const [bare, worn] = h.promptRoll.mock.calls.map((c) => c[0].modifier as number);
+    expect(worn).toBe(bare + 2);
+  });
+
+  // Bug caught: a save rolled before the inventory lands, so the ring is missed.
+  it("waits for the worn gear before it rolls", async () => {
+    gearReady.value = false;
+    const pending = useCharacterRolls(() => wis12).rollSave("wis", "Wisdom", 3);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(h.promptRoll).not.toHaveBeenCalled();
+    gearReady.value = true;
+    await pending;
+    expect(h.promptRoll).toHaveBeenCalled();
+  });
+
   it("adds nothing while a Wild Shape form is worn: the form wears no ring", () => {
     h.gear = [ring(true)];
     h.shaped = true;
     expect(useCharacterRolls(() => wis12).saves.value?.wis.bonus).toBe(3);
+  });
+});
+
+describe("useCharacterRolls: every d20 asks the engine", () => {
+  const sheet = { ...member, id: "pm-3", str: 10, con: 10, proficiency_bonus: 4, saving_throw_proficiencies: [] } as unknown as PartyMember;
+  const fear = (mode: "advantage" | "disadvantage") => ({
+    feature: { id: "f", name: "Brave" },
+    mechanics: { passive: [{ kind: "d20_mode", mode, test: { roll: "save" } }] },
+  });
+
+  beforeEach(() => {
+    h.gear = [];
+    h.shaped = false;
+    rolled(12);
+  });
+
+  it("a poisoned character's ability check rolls with the disadvantage Poisoned gives, as an undecided mode", async () => {
+    // PHB 2014 "Poisoned". Bug caught: the check never asked the engine about the character's conditions.
+    const poisoned = { ...sheet, conditions: [{ name: "Poisoned" }] } as unknown as PartyMember;
+    await useCharacterRolls(() => poisoned).rollAbility("str", "Strength", 0);
+    expect(h.promptRoll.mock.calls[0][0].modes).toEqual(["disadvantage"]);
+    expect(h.promptRoll.mock.calls[0][0].reasons).toContain("Disadvantage: Poisoned");
+  });
+
+  it("a poisoned character's attack answer carries the disadvantage, and a healthy one's does not", () => {
+    // Bug caught: attack answers ignoring conditions (the prop pair they replace).
+    const poisoned = { ...sheet, conditions: [{ name: "Poisoned" }] } as unknown as PartyMember;
+    expect(useCharacterRolls(() => poisoned).rolls.attack({ delivery: "melee", with: "weapon" }).mode).toBe("disadvantage");
+    expect(useCharacterRolls(() => sheet).rolls.attack({ delivery: "melee", with: "weapon" }).mode).toBe("normal");
+  });
+
+  it("a feature's advantage on a save reaches the prompt's modes", async () => {
+    // Bug caught: saves rolled from a bare bonus, so a feature's advantage (and Poisoned alike) never reached promptRoll.
+    h.extra = [fear("advantage")];
+    await useCharacterRolls(() => sheet).rollSave("wis", "Wisdom", 3);
+    expect(h.promptRoll.mock.calls[0][0].modes).toEqual(["advantage"]);
+  });
+
+  it("an advantage source, a disadvantage source and the player's own advantage all reach the prompt undecided", async () => {
+    // 5e: any advantage with any disadvantage is straight. Bug caught: the player's pick folded into a decided mode.
+    h.extra = [fear("advantage"), { ...fear("disadvantage"), feature: { id: "g", name: "Cursed" } }];
+    await useCharacterRolls(() => sheet).rollSave("wis", "Wisdom", 3, "advantage");
+    const { modes } = h.promptRoll.mock.calls[0][0];
+    expect([...modes].sort()).toEqual(["advantage", "advantage", "disadvantage"]);
+  });
+
+  it("2024 Exhaustion is counted once on a check, with Jack of All Trades counted once", async () => {
+    // SRD 5.2: Exhaustion 2 is -4 on every d20 Test. 2014 Jack at PB 4 is +2. STR 10 is +0: -2 in all.
+    // Bug caught: either added by the caller as well as by the answer.
+    h.settledJack = "any_check";
+    const tired = { ...sheet, conditions: setExhaustionLevel([], 2) } as unknown as PartyMember;
+    await useCharacterRolls(() => tired).rollAbility("str", "Strength", 0);
+    expect(h.promptRoll.mock.calls[0][0].modifier).toBe(-2);
+  });
+
+  it("asks the grants to settle before a save is rolled", async () => {
+    // Bug caught: a save rolled without waiting, so features that land afterwards are missing from a total the chat keeps.
+    await useCharacterRolls(() => sheet).rollSave("wis", "Wisdom", 0);
+    expect(h.landed).toBe(true);
+  });
+
+  it("waits for the grants before initiative: a 2014 Bard's Jack of All Trades is in it", async () => {
+    // Bug caught: initiative scored on the stand-in. DEX 14 is +2, PB 4 gives Jack +2.
+    h.settledJack = "any_check";
+    const bard = { ...sheet, initiative_bonus: 0 } as unknown as PartyMember;
+    await useCharacterRolls(() => bard).rollInitiative();
+    expect(h.landed).toBe(true);
+    expect(h.promptRoll.mock.calls[0][0].modifier).toBe(4);
+  });
+
+  it("waits for the granted features: a save is not scored on the stand-in while they load", async () => {
+    // Bug caught: the answer read before `settled()` runs, so a feature that lands afterwards is missing from a roll the chat keeps.
+    h.settledJack = "any_check";
+    h.jack = "none";
+    const bard = { ...sheet, saving_throw_proficiencies: [] } as unknown as PartyMember;
+    await useCharacterRolls(() => bard).rollAbility("str", "Strength", 0);
+    expect(h.promptRoll.mock.calls[0][0].modifier).toBe(2);
   });
 });

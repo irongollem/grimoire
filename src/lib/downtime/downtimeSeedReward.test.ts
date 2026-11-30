@@ -97,7 +97,8 @@ describe("itemInsertFromSeed", () => {
   it("defaults everything the seed does not supply to mundane", () => {
     expect(itemInsertFromSeed(item)).toMatchObject({
       damage_rolls: null,
-      armor_class: null,
+      armor: null,
+      mechanics: {},
       properties: [],
       charges: null,
       spell_ids: [],

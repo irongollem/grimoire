@@ -55,6 +55,7 @@ import type { CustomSubclass } from "@/levelup/customTypes";
 import type { ScriptoriumTheme } from "@/scriptorium/types";
 import { fetchResolvedMonster, RESOLVED_MONSTER_QUERY_KEY } from "@/composables/monsters/useMonsters";
 import { fetchResolvedSpecies } from "@/composables/rules/useSpecies";
+import { speciesTraitIds } from "@/rules/speciesTraits";
 import { useCanonEmbedData } from "@/scriptorium/composables/useCanonEmbedData";
 
 // ── Minimal unscoped row fetchers ────────────────────────────────────────────
@@ -263,6 +264,15 @@ export function useEntityEmbedData(
         };
       }),
   });
+  // A species' trait rows (its own and each subrace's), in one read for every embedded species.
+  const speciesList = () => [...species.byId.value.values()];
+  const speciesTraitIdList = computed(() => uniqueIds(speciesList().flatMap((sp) => speciesTraitIds(sp))).sort());
+  const speciesTraits = useQuery({
+    queryKey: computed(() => ["class_features", "by-ids", speciesTraitIdList.value] as const),
+    queryFn: ({ queryKey: [, , ids] }) => fetchFeaturesByIds(ids),
+    enabled: () => speciesTraitIdList.value.length > 0,
+    staleTime: Infinity,
+  });
   // The names of every spell any embedded subclass grants, in one read.
   const grantedSpellIds = computed(() => uniqueIds(subclassList().flatMap((sub) => levelIds(sub.granted_spells))).sort());
   const grantedSpellNames = useQuery({
@@ -347,7 +357,11 @@ export function useEntityEmbedData(
       }
       case "species": {
         const row = species.byId.value.get(ref.id);
-        return row ? formatEntityEmbedBodyHtml({ type: "species", species: row }) : undefined;
+        if (!row) return undefined;
+        // Never a species without its traits: wait for them.
+        if (speciesTraitIdList.value.length > 0 && !speciesTraits.data.value) return undefined;
+        const traits = new Map((speciesTraits.data.value ?? []).map((f) => [f.id, f]));
+        return formatEntityEmbedBodyHtml({ type: "species", species: row, traits });
       }
       case "subclass": {
         const subclass = subclasses.byId.value.get(ref.id);

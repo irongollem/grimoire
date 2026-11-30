@@ -18,7 +18,7 @@ describe("contentRows", () => {
       languages: ["Common"],
       notes: "DM only",
       avg_height: "",
-      traits: [],
+      nested_features: [],
     });
     expect(rows.map((r) => r.label)).toEqual(["Description", "Size", "Languages"]);
   });
@@ -31,7 +31,7 @@ describe("contentRows", () => {
   });
 
   it("skips a field of the wrong type rather than printing it", () => {
-    expect(contentRows("species", { size: 3, languages: "Common", traits: "many", speed: "fast" })).toEqual([]);
+    expect(contentRows("species", { size: 3, languages: "Common", nested_features: "many", speed: "fast" })).toEqual([]);
   });
 
   it("reads a speed stored as a number or per mode, dropping modes of zero", () => {
@@ -49,9 +49,10 @@ describe("contentRows", () => {
     expect(row(contentRows("species", { ability_score_increases: {} }), "Ability scores")).toBeUndefined();
   });
 
-  it("shows natural armor, including an AC of ten", () => {
-    expect(text(contentRows("species", { natural_armor_ac: 13 }), "Natural armor AC")).toBe("13");
-    expect(row(contentRows("species", { natural_armor_ac: null }), "Natural armor AC")).toBeUndefined();
+  it("lists the trait rows a species brings, by the level its map gives them", () => {
+    expect(
+      row(contentRows("species", { nested_features: [{ level: "1", name: "Scaled Hide", description: "AC 13." }] }), "Traits"),
+    ).toEqual({ label: "Traits", kind: "traits", traits: [{ name: "Level 1: Scaled Hide", description: "AC 13." }] });
   });
 
   it("says how often an innate spell can be cast, from which level, and for which variant", () => {
@@ -73,7 +74,7 @@ describe("contentRows", () => {
     });
   });
 
-  it("flattens a variant and its own traits into one readable list", () => {
+  it("flattens a variant into one readable list; its traits are listed with the species'", () => {
     const variants = row(
       contentRows("species", {
         subraces: [
@@ -81,7 +82,6 @@ describe("contentRows", () => {
             name: "Fenborn",
             description: "Raised in standing water.",
             ability_score_increases: { str: 1 },
-            traits: [{ name: "Hold Breath", description: "Fifteen minutes." }],
           },
           { description: "A variant with no name is skipped." },
         ],
@@ -93,20 +93,22 @@ describe("contentRows", () => {
       kind: "traits",
       traits: [
         { name: "Fenborn (STR +1)", description: "Raised in standing water." },
-        { name: "Fenborn: Hold Breath", description: "Fifteen minutes." },
       ],
     });
   });
 
-  it("shows a background's proficiencies and what its feature does", () => {
+  it("shows a background's proficiencies, the feature row it lists and the feat it grants", () => {
     const rows = contentRows("background", {
       skill_proficiencies: ["Insight", "Religion"],
-      feature_name: "Shelter of the Faithful",
-      feature_description: "Free healing at a temple.",
+      nested_features: [
+        { level: "1", name: "Shelter of the Faithful", description: "Free healing at a temple." },
+        { level: "1", name: "Alert", description: "Add your proficiency bonus to initiative." },
+      ],
     });
     expect(row(rows, "Skills")).toEqual({ label: "Skills", kind: "list", entries: ["Insight", "Religion"] });
-    expect(text(rows, "Feature")).toBe("Shelter of the Faithful");
-    expect(text(rows, "What the feature does")).toBe("Free healing at a temple.");
+    const features = row(rows, "Feature and feat");
+    expect(features).toMatchObject({ kind: "traits" });
+    expect((features as { traits: { name: string }[] }).traits.map((t) => t.name)).toEqual(["Level 1: Shelter of the Faithful", "Level 1: Alert"]);
   });
 
   it("shows a class with its hit die and the features an approval copies, by level", () => {

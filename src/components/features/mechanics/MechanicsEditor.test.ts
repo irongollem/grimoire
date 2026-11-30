@@ -68,6 +68,25 @@ describe("MechanicsEditor passive effects", () => {
     expect(w.emitted("update:mechanics")?.at(-1)).toEqual([{ passive: [{ kind: "d20_mode", test: { roll: "any" }, mode: "advantage", when: { armor: "not_heavy" } }] }]);
   });
 
+  // Bug: "any armour" (a worn armour of any kind) missing from the editor, so a feature that waits on it could not be authored.
+  it("offers Any armour as a thing an effect waits on", async () => {
+    const w = mount(MechanicsEditor, { props: { mechanics: { passive: [newPassive("ac_bonus")] } } });
+    const armor = w.findAll("select").find((s) => s.text().includes("Any armor"));
+    await armor?.setValue("any");
+    expect(w.emitted("update:mechanics")?.at(-1)).toEqual([{ passive: [{ kind: "ac_bonus", add: [{ kind: "flat", value: 1 }], when: { armor: "any" } }] }]);
+  });
+
+  // Bug: a restriction that could be added but not edited (ticks that did nothing), or one ticked down to nothing saved as an empty list.
+  it("ticks the gear a restriction forbids, in the book's order, and drops the key when none is ticked", async () => {
+    const w = mount(MechanicsEditor, { props: { mechanics: { passive: [newPassive("armor_restriction")] } } });
+    const tick = (label: string) => w.findAll('input[type="checkbox"]').find((c) => c.element.closest("label")?.textContent?.includes(label));
+    await tick("Light armor")?.setValue(true);
+    expect(w.emitted("update:mechanics")?.at(-1)).toEqual([{ passive: [{ kind: "armor_restriction", forbids: ["light", "heavy"] }] }]);
+    await w.setProps({ mechanics: { passive: [{ kind: "armor_restriction", forbids: ["light"] }] } });
+    await tick("Light armor")?.setValue(false);
+    expect(w.emitted("update:mechanics")?.at(-1)).toEqual([{ passive: [{ kind: "armor_restriction" }] }]);
+  });
+
   it("adds an effect to a prompted save's failure list", async () => {
     const w = mount(MechanicsEditor, { props: { mechanics: { passive: [newPassive("prompt_save")] } } });
     const add = w.findAll("button").filter((b) => b.text().includes("Add an effect")).at(-1);
@@ -97,5 +116,24 @@ describe("MechanicsEditor passive effects", () => {
   // Bug: a critical-hit-against effect offered "Applies to", and the bearer's own rolls made their own attacks critical.
   it("offers no 'Applies to' for a critical hit against the bearer", () => {
     expect(mount(MechanicsEditor, { props: { mechanics: { passive: [newPassive("auto_crit_against")] } } }).text()).not.toContain("Applies to");
+  });
+});
+
+describe("MechanicsEditor roll sources", () => {
+  const save = { effect: { kind: "save", save: { ability: "str", dc_ability: "spell", success: "none" } } } as const;
+  const offered = (props: Record<string, unknown>) =>
+    mount(MechanicsEditor, { props: { mechanics: save, ...props } }).text().includes("The ability this feat raised");
+
+  // Bug: a class feature was offered an ability only a feat records, and could then never resolve a DC.
+  it("offers the ability a feat raised only for a feat", () => {
+    expect(offered({ feat: true })).toBe(true);
+    expect(offered({})).toBe(false);
+  });
+
+  it("offers it in a feat's sub-action rolls too", () => {
+    const actions = { actions: [{ name: "Shove", activation: "bonus_action" as const, effect: save.effect }] };
+    const text = (feat: boolean) => mount(MechanicsEditor, { props: { mechanics: actions, feat } }).text();
+    expect(text(true)).toContain("The ability this feat raised");
+    expect(text(false)).not.toContain("The ability this feat raised");
   });
 });

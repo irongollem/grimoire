@@ -6,6 +6,9 @@
 // src/, so they are copies of src/types/item.types.ts, src/types/crafting.types.ts and
 // src/lib/dice/dice.ts, held equal by src/types/inventionEnumMirror.test.ts.
 
+import type { PassiveEffect } from "../../../../src/systems/dnd5e/engine/effects.types.ts";
+import type { ItemArmor } from "../../../../src/types/itemRules.types.ts";
+
 export const ITEM_RARITIES = [
   "mundane",
   "common",
@@ -103,7 +106,10 @@ export interface InventionNewItem {
   charges: number | null;
   recharge: string | null;
   damage_rolls: DamageRoll[] | null;
-  armor_class: string | null;
+  /** The mundane armour or shield, validated by `parseItemArmor`; a magic bonus is in `passive`, never here. */
+  armor: ItemArmor | null;
+  /** `mechanics` as passive effects, worked out once when the draft is built (`inventionPassive`); approve copies it to `items.mechanics.passive`. */
+  passive: PassiveEffect[];
   properties: string[];
   tags: string[];
 }

@@ -1,7 +1,7 @@
 /**
  * 2024 PHB background mechanics: the ability-score-increase choice a player
  * makes from a background's fixed ability trio (+2/+1 split or +1/+1/+1), and
- * lookup of the background's Origin feat grant against imported class_features.
+ * the background's Origin feat, found by the id the background holds (#911 wave 3b).
  *
  * Pure logic — no Vue, no Supabase — so it's usable from both the character
  * creation wizard (useCharacterCreationForm) and the standalone background
@@ -13,7 +13,6 @@ import type { AbilityScoreKey, BackgroundOriginFeat } from "@/types/background.t
 import type { ClassFeature } from "@/types/feature.types";
 import type { RulesetKey } from "@/types/ruleset.types";
 import { ABILITY_KEYS } from "@/types/card.types";
-import { slugifyKey } from "@/lib/library/open5eApi";
 
 export type BackgroundAsiMode = "plus2plus1" | "plus1plus1plus1";
 
@@ -93,60 +92,44 @@ export function parseBackgroundAsiChoice(raw: unknown): BackgroundAsiChoice | nu
   return { mode: obj.mode, primary: asSaveKey(obj.primary), secondary: asSaveKey(obj.secondary) };
 }
 
-/**
- * Parses a free-text feat grant like "Magic Initiate (Cleric)" into a name +
- * variant pair. Shared by the Open5e importer and the background editor (so a
- * DM typing a variant into the plain-text `feat_grant_name` field also
- * populates the structured `origin_feat` used for lookup).
- */
-export function parseOriginFeatText(text: string | null | undefined): BackgroundOriginFeat | null {
-  const trimmed = text?.trim();
-  if (!trimmed) return null;
-  const match = trimmed.match(/^(.+?)\s*\(([^)]+)\)\s*$/);
-  if (match) return { name: match[1].trim(), variant: match[2].trim() };
-  return { name: trimmed, variant: null };
-}
-
-/** The origin feat a background grants: its structured field, else the free-text grant parsed. */
-export function originFeatOf(
-  background: { origin_feat: BackgroundOriginFeat | null; feat_grant_name: string | null } | null | undefined,
-): BackgroundOriginFeat | null {
-  if (!background) return null;
-  return background.origin_feat ?? parseOriginFeatText(background.feat_grant_name);
-}
-
 export interface ResolvedOriginFeat {
   originFeat: BackgroundOriginFeat;
-  /** The origin feat of the character's edition, or null when this table's books do not have it. */
+  /** The feat row the background points at, or null when no readable row has that id. */
   feature: ClassFeature | null;
 }
 
 /**
- * Looks up a background's Origin feat grant among the readable feats (official
- * rows ship with the app; a table's own homebrew feats sit beside them). Matches
- * by conceptual_key so renames and re-imports stay linked, and only accepts a
- * feat row of the character's edition: a 2014 "Alert" shares its key with the
- * 2024 origin feat but is a different rule. Returns null only when the
- * background grants no feat at all; an unresolved feat still returns a result
- * with `feature: null` so callers can refuse to save a bare name.
- *
- * A homebrew feat has no category, so a null category passes; an official
- * non-origin feat (a General feat that happens to share the name) does not.
+ * Finds a background's Origin feat among the readable feats by the id the background holds. Returns null only when the
+ * background grants no feat at all; an id with no readable row (a feat deleted, or not among this table's books) still
+ * returns a result with `feature: null` so callers can refuse to save a feat the sheet cannot show. Nothing here reads
+ * a name: the migration (and the importer, at import) resolved the name to an id once.
  */
 export function resolveOriginFeat(
   originFeat: BackgroundOriginFeat | null | undefined,
   features: readonly ClassFeature[],
-  ruleset: RulesetKey | null,
 ): ResolvedOriginFeat | null {
   if (!originFeat) return null;
-  const key = slugifyKey(originFeat.name);
-  const feature = features.find(f =>
-    f.conceptual_key === key
-    && f.kind === "feat"
-    && (f.feat_category === "origin" || f.feat_category === null)
-    && (ruleset === null || f.ruleset === null || f.ruleset === undefined || f.ruleset === ruleset),
-  ) ?? null;
+  const feature = features.find((f) => f.id === originFeat.feature_id && f.kind === "feat") ?? null;
   return { originFeat, feature };
+}
+
+/**
+ * Whether a feat can be a background's origin feat: an origin-category feat, or one with no category (homebrew). The
+ * same rule the migration resolved the old names by, so a feat it linked can be picked again.
+ */
+function isOriginCategory(f: ClassFeature): boolean {
+  return !f.feat_category || f.feat_category === "origin";
+}
+
+/**
+ * The feats a background's editor offers as its origin feat: the origin-category feats of the background's edition (a
+ * row of no edition is both's), by name. A General feat, a feature and a feat of the other edition are never offered:
+ * a 2014 "Alert" shares a name with the 2024 origin feat but is a different rule.
+ */
+export function originFeatOptions(features: readonly ClassFeature[], ruleset: RulesetKey | null): ClassFeature[] {
+  return features
+    .filter((f) => f.kind === "feat" && isOriginCategory(f) && (ruleset === null || !f.ruleset || f.ruleset === ruleset))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** The `class_choices` keys that record a background's origin feat. */
@@ -183,6 +166,26 @@ export function withOriginFeat(
 }
 
 /** The sentence shown when a background's origin feat is not among this table's books. */
-export function unresolvedOriginFeatMessage(featName: string): string {
-  return `This background's origin feat, ${featName}, is not in this table's books.`;
+export function unresolvedOriginFeatMessage(): string {
+  return "This background's origin feat is not in this table's books.";
+}
+
+/**
+ * Why a 2024 background cannot be taken yet, or null: its grant was cleared and names a feat to pick again
+ * (`origin_feat_unresolved`), or it holds an id no readable feat has. Nothing blocks while the feats load, except a
+ * cleared grant, which needs no feats to be known.
+ */
+export function originFeatBlockMessage(
+  background: { origin_feat: BackgroundOriginFeat | null; origin_feat_unresolved?: string | null } | null | undefined,
+  features: readonly ClassFeature[] | undefined,
+): string | null {
+  if (!background) return null;
+  if (background.origin_feat_unresolved) return clearedOriginFeatMessage(background.origin_feat_unresolved);
+  if (features === undefined) return null;
+  return resolveOriginFeat(background.origin_feat, features)?.feature === null ? unresolvedOriginFeatMessage() : null;
+}
+
+/** The editor's notice for a grant the migration (or an adoption) cleared: the feat it named, to pick again. */
+export function clearedOriginFeatMessage(featName: string): string {
+  return `This background used to grant ${featName}, which no feat here matched. Pick the feat again.`;
 }

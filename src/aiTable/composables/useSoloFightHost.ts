@@ -1,3 +1,4 @@
+import type { D20Extras } from "@/rules/d20";
 import type { RunCombatant } from "@/types/encounter.types";
 import { afterFoeSpoke, foeMoment, FOE_NEVER_SEEN, NO_FOE_TALK, type FoeMoment, type FoeSeen, type FoeTalk } from "@/aiTable/public/foeLine";
 import { computed, ref, watch, type Ref } from "vue";
@@ -14,6 +15,7 @@ import { turnBudgetOf } from "@/aiTable/lib/fight/turnBudget";
 import type { FightChange } from "@/aiTable/lib/fight/fightChange";
 import type { ReactionAnswer, ReactionOffer } from "@/rules/fight/reactionOffer";
 import { initiativeRoll } from "@/rules/initiative";
+import { cardFromAnswer, type CheckBonus } from "@/aiTable/lib/checkBonus";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
 import { isRetryable } from "@/lib/encounters/fightWire";
 
@@ -96,6 +98,8 @@ export function useSoloFightHost(options: {
   encounterId: Ref<string>;
   /** The party member the player plays. */
   memberId: () => string;
+  /** What the played character brings to a d20 beyond its conditions (features, toggles switched on, level, scores), for its initiative; null until loaded. */
+  extras?: () => D20Extras | null;
   /** What happened on the board, as story lines, the moment it happened. */
   onLines: (lines: BoardLine[]) => void;
   /** The fight ended by itself and has been closed; the story takes over. */
@@ -153,7 +157,14 @@ export function useSoloFightHost(options: {
   );
 
   // ── Initiative: the player's roll, then everyone else's, then the fight ───────────────────────────────────────
-  const initiative = computed(() => (played.value ? initiativeRoll(played.value, ruleset.value) : null));
+  // A Dexterity check, answered by the engine: the modifier, and every source of the mode with its reason.
+  const initiative = computed<CheckBonus | null>(() => {
+    const me = played.value;
+    if (!me) return null;
+    const extras = options.extras === undefined ? null : options.extras();
+    const answer = initiativeRoll(extras === null ? me : { ...me, ...extras }, ruleset.value);
+    return cardFromAnswer(answer, answer.modifier, { ...extras, conditions: me.conditions });
+  });
   const asksInitiative = computed(() => mine.value && !store.started && played.value !== null && played.value.initiative === null);
 
   function rollInitiative(total: number): void {

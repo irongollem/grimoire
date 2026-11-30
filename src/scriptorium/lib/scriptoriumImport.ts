@@ -21,12 +21,14 @@ import type { Quest, QuestObjective } from "@/types/quest.types";
 import { QUEST_STATUS_LABELS } from "@/types/quest.types";
 import type { ScriptoriumDocInsert, ScriptoriumDocType, ScriptoriumTheme, ScriptoriumPageSize } from "@/scriptorium/types";
 import { escapeHtml } from "@/lib/escapeHtml";
+import { armorText } from "@/lib/items/armorText";
 import type { Defenses } from "@/types/statBlock.types";
 import { formatConditionImmunities, formatDefenseList } from "@/rules/statBlock/parseDefenses";
 import { entityArtFiguresHtml } from "./entityArt";
 import { footerTitleFor } from "@/scriptorium/lib/footerTitle";
 import type { Deity } from "@/types/deity.types";
 import type { Species, SpeciesTrait } from "@/types/species.types";
+import { traitRowsOf } from "@/rules/speciesTraits";
 import type { Faction } from "@/types/faction.types";
 import type { CustomSubclass } from "@/levelup/customTypes";
 import type { ClassFeature } from "@/types/feature.types";
@@ -974,7 +976,7 @@ const itemFormatter: AssetFormatter<{ item: Item; spells: Spell[] }> = {
       costWeight,
       item.damage_rolls?.length &&
         `<strong>Damage</strong> ${item.damage_rolls.map((r) => (r.type ? `${r.dice} ${r.type}` : r.dice)).join(" + ")}`,
-      item.armor_class && `<strong>Armor Class</strong> ${item.armor_class}`,
+      item.armor && `<strong>Armor Class</strong> ${escapeHtml(armorText(item.armor))}`,
       item.properties.length && `<strong>Properties</strong> ${escapeHtml(item.properties.join(", "))}`,
     ].filter(Boolean) as string[];
 
@@ -1235,10 +1237,11 @@ function sectionHeading(text: string): string {
 
 function traitHtml(trait: SpeciesTrait): string {
   const name = `<strong><em>${escapeHtml(trait.name)}.</em></strong>`;
-  if (trait.description.trimStart().startsWith("{")) {
-    return `<p>${name}</p>\n${richTextOrPlain(trait.description)}`;
+  const description = trait.description ?? "";
+  if (description.trimStart().startsWith("{")) {
+    return `<p>${name}</p>\n${richTextOrPlain(description)}`;
   }
-  return `<p>${name} ${escapeHtml(trait.description)}</p>\n`;
+  return `<p>${name} ${escapeHtml(description)}</p>\n`;
 }
 
 function formatAbilityIncreases(asi: Record<string, number | string> | null): string {
@@ -1291,20 +1294,21 @@ function factionEntryHtml(faction: Faction): string {
   });
 }
 
-function speciesEntryHtml(species: Species): string {
+function speciesEntryHtml(species: Species, traitRows: ReadonlyMap<string, SpeciesTrait>): string {
+  const traits = traitRowsOf(species.features, traitRows);
   const size = species.size
     ? `${capitalize(species.size)}${species.avg_height ? ` (${species.avg_height})` : ""}`
     : "";
   const asi = formatAbilityIncreases(species.ability_score_increases);
   let body = richTextOrPlain(species.description);
-  if (species.traits?.length) {
+  if (traits.length) {
     body += sectionHeading(`${species.name} Traits`);
-    body += species.traits.map(traitHtml).join("");
+    body += traits.map(traitHtml).join("");
   }
   for (const sub of species.subraces ?? []) {
     body += sectionHeading(sub.name);
     body += richTextOrPlain(sub.description);
-    body += sub.traits.map(traitHtml).join("");
+    body += traitRowsOf(sub.features, traitRows).map(traitHtml).join("");
   }
   return codexEntryHtml("species", {
     name: species.name,
@@ -1379,7 +1383,8 @@ export type EntityEmbedInput =
       locationName?: string | null;
     }
   | { type: "deity"; deity: Deity }
-  | { type: "species"; species: Species }
+  /** `traits` are the rows the species and its subraces list (`speciesTraitIds`), by id. */
+  | { type: "species"; species: Species; traits: ReadonlyMap<string, SpeciesTrait> }
   | { type: "faction"; faction: Faction }
   | { type: "subclass"; subclass: CustomSubclass; features: ClassFeature[]; spellNames: Record<string, string> };
 
@@ -1408,7 +1413,7 @@ export function formatEntityEmbedBodyHtml(
     case "deity":
       return deityEntryHtml(input.deity);
     case "species":
-      return speciesEntryHtml(input.species);
+      return speciesEntryHtml(input.species, input.traits);
     case "faction":
       return factionEntryHtml(input.faction);
     case "subclass":

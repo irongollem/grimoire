@@ -29,9 +29,9 @@
       <span>{{ item.cost }}</span>
     </div>
     <!-- Armor class -->
-    <div v-if="item?.armor_class" class="flex justify-between">
+    <div v-if="item?.armor" class="flex justify-between">
       <span class="text-muted-foreground">Armor Class</span>
-      <span class="font-bold">{{ item.armor_class }}</span>
+      <span class="font-bold">{{ armorText(item.armor) }}</span>
     </div>
     <!-- Weapon damage -->
     <template v-if="item?.damage_rolls?.length">
@@ -68,6 +68,7 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
+import { armorText } from "@/lib/items/armorText";
 import {
   ITEM_RARITY_LABELS,
   RARITY_SURFACE_VAR,

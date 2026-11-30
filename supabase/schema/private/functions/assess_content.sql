@@ -117,6 +117,11 @@ begin
   -- Official: approved when the table has the book. Grimoire's own chassis
   -- rows belong to no book a table can switch off.
   if v_owner is null and p_kind in ('class', 'subclass', 'feat') then
+    if p_kind = 'feat' and not exists (select 1 from public.class_features f where f.id = v_uuid and f.kind = 'feat') then
+      approved := false;
+      reason := 'granted';
+      return;
+    end if;
     if v_source in ('grimoire-system', 'grimoire-2024-compatibility') then
       return;
     end if;

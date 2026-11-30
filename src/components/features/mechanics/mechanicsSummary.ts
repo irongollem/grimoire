@@ -14,6 +14,7 @@ import type {
   RiderDice,
   UsesAmount,
 } from "@/rules/features/mechanics.types";
+import { FEAT_ABILITY } from "@/rules/features/mechanics.types";
 import { ABILITY_LABELS } from "@/types/card.types";
 import { ordinal } from "@/lib/ordinal";
 import { ACTIVATION_LABELS } from "@/types/feature.types";
@@ -119,7 +120,7 @@ function describeChoice(choice: FeatureChoice): string {
 
 function describeSpellGrant(grant: FeatureSpellGrant, spellName: string): string {
   const parts = [spellName];
-  if (grant.casting_ability === "feat_ability_increase") parts.push("uses the ability increased by this feat");
+  if (grant.casting_ability === FEAT_ABILITY) parts.push("uses the ability increased by this feat");
   else if (grant.casting_ability) parts.push(ability(grant.casting_ability));
   if (grant.free_cast) {
     const { uses, resets_on } = grant.free_cast;
@@ -142,11 +143,15 @@ export function describeEffect(effect: FeatureEffect): string[] {
   const lines: string[] = [];
   if (effect.attack) {
     const range = effect.attack.range ? ` (${effect.attack.range})` : "";
-    const bonus = effect.attack.ability === "spell" ? "the class's spell attack bonus" : `proficiency + ${ability(effect.attack.ability)} modifier`;
+    const bonus = effect.attack.ability === "spell"
+      ? "the class's spell attack bonus"
+      : `proficiency + ${effect.attack.ability === FEAT_ABILITY ? "the modifier of the ability this feat raised" : `${ability(effect.attack.ability)} modifier`}`;
     lines.push(`${effect.attack.delivery === "melee" ? "Melee" : "Ranged"} attack${range}, ${bonus}`);
   }
   if (effect.save) {
-    const dc = effect.save.dc_ability === "spell" ? "the class's spell save DC" : `8 + proficiency + ${ability(effect.save.dc_ability)} modifier`;
+    const dc = effect.save.dc_ability === "spell"
+      ? "the class's spell save DC"
+      : `8 + proficiency + ${effect.save.dc_ability === FEAT_ABILITY ? "the modifier of the ability this feat raised" : `${ability(effect.save.dc_ability)} modifier`}`;
     lines.push(`${ability(effect.save.ability)} saving throw against ${dc}, ${effect.save.success === "half" ? "half damage on a success" : "no damage on a success"}`);
   }
   if (effect.dice) {

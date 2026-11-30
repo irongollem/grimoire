@@ -5,10 +5,9 @@ import type { RunCombatant } from "../../../types/encounter.types.ts";
 import type { SaveAbility } from "../../../types/statBlock.types.ts";
 import { resolveConcentration } from "../../combat/concentration.ts";
 import { autoFailsSave, resolveSave, saveRollMode } from "../../combat/savingThrow.ts";
-import { getExhaustionD20Penalty } from "../../conditions.ts";
 import type { ResolvedAction } from "../fightState.ts";
 import { rollBoons } from "./boonRolls.ts";
-import { ActionRefused, keptD20, rollD20, tracked, type ResolutionCommand, type ResolutionContext, type RollOptions } from "./context.ts";
+import { ActionRefused, d20CreatureOf, keptD20, rollD20, tracked, type ResolutionCommand, type ResolutionContext, type RollOptions } from "./context.ts";
 
 export interface ConcentrationCheck {
   dc: number;
@@ -38,14 +37,15 @@ export async function rollConcentrationCheck(
 ): Promise<ConcentrationCheck | null> {
   const bonus = ctx.saveBonusFor(input.target, "con");
   if (bonus === null) throw new ActionRefused(`${input.target.name} has no stat block; roll their concentration save at the table`);
-  const { mode } = saveRollMode({ conditions: input.target.conditions, ability: "con", ruleset: ctx.ruleset });
-  const penalty = getExhaustionD20Penalty(input.target.conditions, ctx.ruleset);
-  const roll = await rollD20(ctx, `${input.target.name} concentration`, bonus + penalty, mode, input.target, input);
+  // A concentration check is a Constitution save (the engine reads it as one), so a save's advantage and bonus reach it.
+  const d20 = saveRollMode({ creature: d20CreatureOf(ctx, input.target), ability: "con", kind: "concentration", ruleset: ctx.ruleset });
+  const d20Bonus = d20.bonus;
+  const roll = await rollD20(ctx, `${input.target.name} concentration`, bonus + d20Bonus, d20, input.target, input);
   if (!roll) return null;
   const natural = keptD20(roll);
   // RULE bless (PHB "Bless"): a concentration check is a saving throw, so the d4 is added to it.
-  const boons = await rollBoons(ctx, input.target, "save", input);
-  const check = resolveConcentration({ damage: input.damage, d20: natural, conSaveBonus: bonus + boons.total, ruleset: ctx.ruleset, penalty });
+  const boons = await rollBoons(ctx, input.target, "save", input, d20);
+  const check = resolveConcentration({ damage: input.damage, d20: natural, conSaveBonus: bonus + boons.total, ruleset: ctx.ruleset, d20Bonus, floor: d20.floor });
   return { ...check, natural, roll };
 }
 
@@ -56,18 +56,18 @@ export async function rollConcentrationCheck(
  */
 export async function rollConditionSaveFor(
   ctx: ResolutionContext,
-  input: { target: RunCombatant; ability: SaveAbility; dc: number; label: string } & RollOptions,
+  input: { target: RunCombatant; ability: SaveAbility; dc: number; label: string; /** What the save resists: the condition it ends ("Frightened"), for an effect that gives advantage against it. */ against?: readonly string[] } & RollOptions,
 ): Promise<ConditionSaveRoll | null> {
   const target = ctx.live(input.target);
   const bonus = ctx.saveBonusFor(target, input.ability);
   if (bonus === null) return null;
   if (autoFailsSave(target.conditions, input.ability)) return { total: null, success: false };
-  const { mode } = saveRollMode({ conditions: target.conditions, ability: input.ability, ruleset: ctx.ruleset });
-  const penalty = getExhaustionD20Penalty(target.conditions, ctx.ruleset);
-  const roll = await rollD20(ctx, input.label, bonus + penalty, mode, target, input);
+  const d20 = saveRollMode({ creature: d20CreatureOf(ctx, target), ability: input.ability, ruleset: ctx.ruleset, against: input.against });
+  const d20Bonus = d20.bonus;
+  const roll = await rollD20(ctx, input.label, bonus + d20Bonus, d20, target, input);
   if (!roll) return null;
-  const boons = await rollBoons(ctx, target, "save", input);
-  return resolveSave({ d20: keptD20(roll), bonus: bonus + boons.total, dc: input.dc, penalty });
+  const boons = await rollBoons(ctx, target, "save", input, d20);
+  return resolveSave({ d20: keptD20(roll), bonus: bonus + boons.total, dc: input.dc, d20Bonus, floor: d20.floor });
 }
 
 export interface ConcentrationResolved {
@@ -112,6 +112,7 @@ export async function resolveConditionSaveOn(
     ability: ends.ability,
     dc: ends.dc,
     label: `${condition.name}: ${ends.ability.toUpperCase()} save (DC ${ends.dc})`,
+    against: [condition.name],
     silent: input.silent,
   });
   if (!roll) throw new ActionRefused(`${target.name} has no stat block to make a ${ends.ability.toUpperCase()} save from; their player rolls it at the table.`);

@@ -445,6 +445,30 @@ describe("mapExtractedItem", () => {
     expect(row.damage_rolls).toBeNull();
   });
 
+  // Bug caught: the printed armour class stored as text, or a magic armour losing its bonus, so the imported item wore wrong.
+  it("reads the printed armour class once into armor and mechanics", () => {
+    const { row } = mapExtractedItem(
+      { name: "Elven Chain", item_type: "armor", armor_text: "+1 (13 + Dex modifier (max 2))" },
+      CAMPAIGN_ID,
+      PROVENANCE,
+    );
+    expect(row.armor).toEqual({ kind: "body", category: "medium", base: 13, dex: 2 });
+    expect(row.mechanics).toEqual({ passive: [{ kind: "ac_bonus", add: [{ kind: "flat", value: 1 }] }] });
+    expect(row).not.toHaveProperty("armor_class");
+  });
+
+  // Bug caught: a shield read as body armour because the item type was not consulted.
+  it("reads a shield's printed bonus as a shield", () => {
+    const { row } = mapExtractedItem({ name: "Shield", item_type: "shield", armor_text: "+2" }, CAMPAIGN_ID, PROVENANCE);
+    expect(row.armor).toEqual({ kind: "shield", bonus: 2 });
+  });
+
+  it("gives a payload with no armour text no armour and no effects", () => {
+    const { row } = mapExtractedItem({ name: "Rope" }, CAMPAIGN_ID, PROVENANCE);
+    expect(row.armor).toBeNull();
+    expect(row.mechanics).toEqual({});
+  });
+
   it("never caps the mechanical description field, however long", () => {
     const longMechanicalText = "Hit: 7 (1d8 + 3) piercing damage. ".repeat(30);
     expect(longMechanicalText.length).toBeGreaterThan(PROSE_FIELD_LIMIT);

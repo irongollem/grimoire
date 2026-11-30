@@ -1,6 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h } from "vue";
 import PartyConditionsPanel from "./PartyConditionsPanel.vue";
 import { provideCharacterRuleset, useRuleset } from "@/composables/rules/useRuleset";
@@ -154,5 +154,40 @@ describe("PartyConditionsPanel edits", () => {
     const tired = panel({ conditions: [{ name: "Exhaustion", level: 2 }] } as unknown as Partial<PartyMember>);
     await tired.find("[aria-haspopup=dialog]").trigger("click");
     expect(menuLabels()).not.toContain("Exhaustion");
+  });
+});
+
+describe("PartyConditionsPanel spell effects", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    update.mockReset();
+    // An earlier test's teleported menu may still be in the page.
+    document.body.innerHTML = "";
+  });
+  afterEach(() => { document.body.innerHTML = ""; });
+
+  async function open(m: PartyMember) {
+    const wrapper = mount(PartyConditionsPanel, { props: { member: m }, attachTo: document.body, global: { stubs: { ExhaustionChip: true } } });
+    await wrapper.find('button[aria-haspopup="dialog"]').trigger("click");
+    await flushPromises();
+    return wrapper;
+  }
+  const mageArmor = () => Array.from(document.body.querySelectorAll("button")).find((b) => b.textContent?.trim() === "Mage Armor");
+
+  // Bug caught: Mage Armor missing from the DM's party picker, or put on as something other than its own record.
+  it("offers Mage Armor under Spell effects and adds it by name", async () => {
+    const wrapper = await open({ id: "m1", ruleset: "2014", campaign_id: null, conditions: [], curses: [] } as unknown as PartyMember);
+    expect(document.body.textContent).toContain("Spell effects");
+    mageArmor()?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await flushPromises();
+    expect(update).toHaveBeenCalledWith({ id: "m1", update: { conditions: [{ name: "Mage Armor" }] } });
+    wrapper.unmount();
+  });
+
+  // Bug caught: Mage Armor still offered while it is on.
+  it("stops offering it while the character has it", async () => {
+    const wrapper = await open({ id: "m1", ruleset: "2014", campaign_id: null, conditions: [{ name: "Mage Armor" }], curses: [] } as unknown as PartyMember);
+    expect(mageArmor()).toBeUndefined();
+    wrapper.unmount();
   });
 });

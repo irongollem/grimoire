@@ -1,3 +1,4 @@
+import type { FeatureMap } from "../rules/features/classEngine.ts";
 import type { Tables } from "./database.generated.ts";
 
 /**
@@ -10,15 +11,19 @@ import type { Tables } from "./database.generated.ts";
  * - `subclass_name`: Set together or both null: a subclass is its definition.
  * - `subclass_variant`: The option chosen from the subclass's `spell_variants` (a Circle of the Land terrain); null
  *   until chosen, or when it has none.
- * - `capabilities`: The class definition's capabilities, stamped by a database trigger (#934); a client cannot set
- *   it.
+ * - `class_feature_map`, `subclass_feature_map`: Computed fields (`public.class_feature_map(character_classes)`,
+ *   #911 wave 2b): the row's definition's and custom subclass's per-level feature ids, so a reader finds what a class
+ *   grants without reading every definition. PostgREST leaves computed fields out of `*`, so a query must select them
+ *   by name; a row read without them has both undefined, which the engine reads as a class that grants nothing.
  */
 export type CharacterClass = Omit<Tables<"character_classes">, "class_definition_kind"> & {
   class_definition_kind: "system" | "custom";
+  class_feature_map: FeatureMap | null;
+  subclass_feature_map: FeatureMap | null;
 };
 
 export type CharacterClassUpdate = Partial<
-  Omit<CharacterClass, "id" | "party_member_id" | "created_at" | "updated_at" | "capabilities">
+  Omit<CharacterClass, "id" | "party_member_id" | "created_at" | "updated_at" | "capabilities" | "class_feature_map" | "subclass_feature_map">
 >;
 
 /**

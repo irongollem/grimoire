@@ -10,8 +10,9 @@ import type { PcCustomAttackRow, PcMeleeAttackRow, PcRangedAttackRow, PcThrownAt
 import { emptyDefenses, type StatBlockEntry } from "../../../types/statBlock.types.ts";
 import { proficiencyBonusOf } from "../../proficiencyBonus.ts";
 import { abilityMod } from "../../abilityScore.ts";
-import { attackEntryOf } from "../pcAttacks/entry.ts";
+import { attackEntryOf, UNARMED_KEY } from "../pcAttacks/entry.ts";
 import { pcAttackRowsOf } from "../pcAttacks/rows.ts";
+import type { AppliedCondition } from "../../../types/condition.types.ts";
 import { playerArmorClass, type PlayerSheets } from "../playerSheet.ts";
 import { allySpellcastingEntries, type CastTally } from "./spells.ts";
 import { availableAmmoFor, carriedGearOf, rangedAttackAvailable, rangedSpend, remainingOf, thrownAttackAvailable, thrownSpend, weaponChargesLeft, type AllySpend, type CarriedGear } from "../pcAttacks/gear.ts";
@@ -23,8 +24,6 @@ import { farthestFeet } from "../terrain/options/attacks.ts";
 
 /** The row the sheet lists for a stick picked up off the floor: never a weapon the character holds, so never one a turn swings. */
 const IMPROVISED_KEY = "improvised";
-
-const UNARMED_KEY = "unarmed";
 
 /**
  * RULE martial-arts (PHB 2014 "Monk: Martial Arts"; PHB 2024 "Martial Arts"): a Monk's Unarmed Strike and monk weapons use Dexterity or Strength, whichever is better, for
@@ -263,12 +262,12 @@ export function allyAttackSpend(sheets: PlayerSheets, memberId: string, action: 
  *
  * A Wild Shaped member fights as the form (`formStatBlock`). Otherwise the block holds the attacks of `allyAttacks` and, for a
  * member with spells ready, a Spellcasting entry per source. `tally` is the member's own combatant's `action_uses` (the casts the
- * fight already counts), which the slot counts of the entry are worked out against.
+ * fight already counts), which the slot counts of the entry are worked out against. `conditions` are the member's own, which its AC reads (Mage Armor, a boon).
  */
-export function allyStatBlock(sheets: PlayerSheets, memberId: string, tally?: CastTally, raging = false): MonsterStatBlock | null {
+export function allyStatBlock(sheets: PlayerSheets, memberId: string, tally?: CastTally, raging = false, conditions: readonly AppliedCondition[] = []): MonsterStatBlock | null {
   const member = sheets.members.find((m) => m.id === memberId);
   if (member === undefined) return null;
-  const armorClass = playerArmorClass(sheets, memberId);
+  const armorClass = playerArmorClass(sheets, memberId, conditions);
   if (armorClass === null) return null;
   const form = member.wildshape_state;
   if (form !== null) {

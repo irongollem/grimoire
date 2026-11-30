@@ -83,12 +83,12 @@
     </div>
 
     <!-- Traits card -->
-    <div v-if="species.traits?.length" class="rounded-lg border border-border bg-card overflow-hidden">
+    <div v-if="speciesTraits.length" class="rounded-lg border border-border bg-card overflow-hidden">
       <div class="px-3 py-2 border-b border-border bg-muted/20">
         <span class="text-label-lg font-semibold text-muted-foreground">Racial Traits</span>
       </div>
       <div class="p-4 flex flex-col gap-3">
-        <div v-for="trait in species.traits" :key="trait.name">
+        <div v-for="trait in speciesTraits" :key="trait.id">
           <span class="inline-block text-label font-semibold bg-primary/10 text-primary rounded px-2 py-0.5 mb-1">
             {{ trait.name }}
           </span>
@@ -116,8 +116,8 @@
             >{{ pill }}</span>
           </div>
           <RichTextViewer v-if="sub.description" :content="sub.description" class="mb-2" />
-          <div v-if="sub.traits?.length" class="flex flex-col gap-2 pl-3 border-l border-border">
-            <div v-for="trait in sub.traits" :key="trait.name">
+          <div v-if="rowsOf(sub.features).length" class="flex flex-col gap-2 pl-3 border-l border-border">
+            <div v-for="trait in rowsOf(sub.features)" :key="trait.id">
               <span class="inline-block text-label font-semibold bg-muted/40 text-muted-foreground rounded px-2 py-0.5 mb-0.5">
                 {{ trait.name }}
               </span>
@@ -137,6 +137,7 @@ import { useRoute, useRouter } from "vue-router";
 import { IconDelete, IconEdit } from '@/lib/icons';
 import { useConfirm } from "@/composables/useConfirm";
 import { useDeleteSpecies } from "@/composables/rules/useSpecies";
+import { useSpeciesTraits } from "@/composables/features/useSpeciesGrants";
 import type { Species } from "@/types/species.types";
 import { asiToString, speciesSizeFromSubrace, speedLabels, subraceStatPills, walkSpeedFromSubrace } from "@/rules/speciesStats";
 import PortraitOnRequest from "@/components/common/media/PortraitOnRequest.vue";
@@ -148,6 +149,9 @@ import { useSourceTitles } from "@/composables/library/useSourceTitles";
 import { placeholderUrl } from "@/lib/placeholderFocalPoints";
 
 const props = defineProps<{ species: Species; isShared?: boolean }>();
+
+const { rowsOf } = useSpeciesTraits(() => [props.species]);
+const speciesTraits = computed(() => rowsOf(props.species.features));
 
 const { labelFor } = useSourceTitles();
 const { lowArt } = useLowArt();

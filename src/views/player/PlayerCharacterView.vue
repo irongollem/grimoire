@@ -37,6 +37,7 @@
           :wildshape="activeWildshape ?? undefined"
           :beast-speed="beastMonster?.stat_block?.speed"
           :hide-player-actions="hidePlayerActions || isMindingThis"
+          :rolls="rolls"
           @level-up="emit('level-up')"
           @roll-initiative="rollInitiative"
         >
@@ -102,8 +103,7 @@
         v-if="activeTab === 'skills'"
         :member="member"
         :override-scores="overrideScores"
-        :check-disadvantage="checkDisadvantage"
-        :check-penalty="exhaustionD20Penalty"
+        :rolls="rolls"
         @roll="onChildRoll"
       />
 
@@ -121,10 +121,7 @@
         v-else-if="activeTab === 'combat'"
         :member="member"
         :wildshape-monster="beastMonster ?? undefined"
-        :attack-disadvantage="attackDisadvantage"
-        :attack-penalty="exhaustionD20Penalty"
-        :check-disadvantage="checkDisadvantage"
-        :check-penalty="exhaustionD20Penalty"
+        :rolls="rolls"
         @roll="onChildRoll"
       />
 
@@ -260,14 +257,12 @@ const customTrackers = computed(() => {
 // Ability checks, saves, the Wild Shape form's scores, conditions and the roll
 // toast are shared with Hearth: see useCharacterRolls.
 const {
+  rolls,
   activeWildshape,
   beastMonster,
   effectiveScores,
   overrideScores,
   saves,
-  attackDisadvantage,
-  checkDisadvantage,
-  exhaustionD20Penalty,
   abilityCheckBonus,
   lastRoll,
   onChildRoll,

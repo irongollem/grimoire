@@ -162,7 +162,7 @@ export function spellEntryFor(record: SpellRecord, castLevel: number, caster: Sp
         description: "",
         structured: {
           kind: "attack",
-          attack: { delivery: kind === "melee_spell" ? "melee" : "ranged", bonus: caster.attackBonus, hit: dealt.parts },
+          attack: { delivery: kind === "melee_spell" ? "melee" : "ranged", with: "spell", bonus: caster.attackBonus, hit: dealt.parts },
           source: "manual",
         },
       },

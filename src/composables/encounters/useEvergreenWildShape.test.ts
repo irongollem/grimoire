@@ -19,7 +19,19 @@ vi.mock("@/composables/party/useParty", () => ({
 }));
 vi.mock("@/composables/party/useCharacterClasses", () => ({
   useAllCampaignCharacterClasses: () => ({
-    data: ref([{ party_member_id: "pm-oak", class_name: "Druid", capabilities: ["wild_shape"], subclass_name: null, levels: 20 }]),
+    data: ref([{ party_member_id: "pm-oak", class_name: "Druid", subclass_name: null, levels: 20 }]),
+  }),
+}));
+// What the Druid's class grants: the Wild Shape feature row, whose effect is what makes this character a druid.
+vi.mock("@/composables/features/useGrantedClassFeatures", () => ({
+  useCampaignGrants: () => ({
+    ready: ref(true),
+    grantedFor: () => [{
+      feature: { id: "ws", name: "Wild Shape" },
+      mechanics: { passive: [{ kind: "unlocks", system: "wild_shape" }] },
+      grant: { kind: "class", className: "Druid", subclassName: null, classLevel: 20, levelsGained: [2] },
+      scalingValue: null,
+    }],
   }),
 }));
 vi.mock("@/composables/rules/useRuleset", () => ({ useRuleset: () => ({ ruleset: ref("2024") }) }));

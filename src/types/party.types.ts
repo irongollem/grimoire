@@ -136,6 +136,17 @@ export type CustomAttack = {
  */
 export type AwarenessRoll = Tables<"awareness_rolls">;
 
+/** A character's species, subrace and background as they grant features: each one's name and its feature ids by level. */
+export type OriginGrants = {
+  species: {
+    name: string;
+    features: Record<string, string[]> | null;
+    /** Null for no subrace, or one the species does not list. */
+    subrace: { name: string; features: Record<string, string[]> | null } | null;
+  } | null;
+  background: { name: string; features: Record<string, string[]> | null } | null;
+};
+
 /** Columns whose jsonb (or text) shape this file narrows; everything else is read straight from the generated row. */
 type PartyMemberNarrowed =
   | "ruleset"
@@ -161,7 +172,6 @@ type PartyMemberNarrowed =
 type PartyMemberLoose =
   | "assumed_from_id"
   | "doll_requested_at"
-  | "ac_formula"
   | "senses"
   | "alignment"
   | "personality_traits"
@@ -194,7 +204,6 @@ type PartyMemberRow = Tables<"party_members">;
  * - `unspent_levels`: Levels the character holds and has not given to a class (a classless character's, a removed
  *   class's).
  * - `doll_requested_at`: When the player asked the DM to draw their doll (#975); null = no open ask.
- * - `ac_formula`: An extra AC calculation the character has; see the grammar below.
  * - `senses`: Senses beyond the species' own ("darkvision 60 ft., blindsight 10 ft."); the battle map reads the
  *   ranges.
  * - `curses`: curse names, e.g. ["Mummy Rot", "Bestow Curse"]
@@ -227,6 +236,11 @@ export type PartyMember = Omit<PartyMemberRow, PartyMemberNarrowed | PartyMember
      * `level`), so a query must select it by name; `*` does not include it. Never written.
      */
     proficiency_bonus: number;
+    /**
+     * What the species, subrace and background grant (`public.origin_grants`, a computed field like `level`), so a query must
+     * select it by name; `*` does not include it. Never written.
+     */
+    origin_grants: OriginGrants;
     /** Generated paper doll (jsonb, shape in @edge-shared/paperDoll/types.ts); never trust it, read with parseDollSheets. */
     doll?: unknown;
     portrait_focal_point?: { x: number; y: number } | null;
@@ -262,7 +276,7 @@ export type ConcentrationState = {
  * `level` is derived (the class rows plus `unspent_levels`), so it is never written; a character's classes are its
  * `character_classes` rows. `unspent_levels` defaults to 0 and is set only for a character created without a class.
  */
-export type PartyMemberInsert = Omit<PartyMember, "id" | "user_id" | "owner_user_id" | "is_dm_managed" | "assumed_from_id" | "created_at" | "updated_at" | "level_choices" | "ruleset" | "level" | "proficiency_bonus" | "unspent_levels" | "days_without_food" | "doll"> & {
+export type PartyMemberInsert = Omit<PartyMember, "id" | "user_id" | "owner_user_id" | "is_dm_managed" | "assumed_from_id" | "created_at" | "updated_at" | "level_choices" | "ruleset" | "level" | "proficiency_bonus" | "origin_grants" | "unspent_levels" | "days_without_food" | "doll"> & {
   unspent_levels?: number;
   owner_user_id?: string | null;
   /** The column's default (0) for a new character: nobody starts out hungry. */
@@ -278,21 +292,10 @@ export type PartyMemberInsert = Omit<PartyMember, "id" | "user_id" | "owner_user
  */
 export type PartyMemberUpdate = Partial<Omit<PartyMemberInsert, "ruleset">>;
 
-// ── AC formula ───────────────────────────────────────────────────────────────
-// Armour Class is calculated from the character and their gear (`@/rules/armorClass`),
-// never stored. `party_members.ac_formula` names an extra calculation the character
-// has on top of what their class gives automatically (Barbarian and Monk Unarmored
-// Defense, Draconic Resilience); the highest calculation they qualify for wins.
-// null                → none beyond the class's own.
-// "unarmored:dex+con" → Barbarian Unarmored Defense: 10 + DEX mod + CON mod (multiclass)
-// "unarmored:dex+wis" → Monk Unarmored Defense:      10 + DEX mod + WIS mod (multiclass, no shield)
-// "mage_armor"        → Mage Armor spell:             13 + DEX mod
-// "natural:<N>"       → Natural Armor:                fixed base AC N (e.g. "natural:15")
-// "natural:<N>+dex"   → Natural Armor + Dex:           base N + DEX mod (e.g. Lizardfolk
-//                       "natural:13+dex")
-// "natural:<N>+con"   → Natural Armor + Con:           base N + CON mod (e.g. Loxodon
-//                       "natural:12+con")
-// Worn armour, a shield in the off hand and magic items are read from the inventory.
+// ── Armour Class ─────────────────────────────────────────────────────────────
+// Armour Class is calculated from the character, their gear, the features they hold and their conditions
+// (`@/rules/armorClass`), never stored. Unarmored Defense, Draconic Resilience, a species' natural armour and the
+// Mage Armor spell are effects of those features and conditions; the highest calculation they qualify for wins.
 
 // ── XP-per-level table (D&D 5e PHB) ──────────────────────────────────────────
 // Total XP required to reach each level. Index 0 → Lv 1, index 19 → Lv 20.

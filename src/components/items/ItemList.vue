@@ -178,7 +178,7 @@
 
             <!-- Damage / AC quick stat -->
             <div
-              v-if="item.damage_rolls?.length || item.armor_class || item.charges"
+              v-if="item.damage_rolls?.length || item.armor || item.charges"
               class="mt-auto flex items-center gap-3 pt-1"
             >
               <span v-if="item.damage_rolls?.length" class="text-caption text-muted-foreground">
@@ -189,8 +189,8 @@
                     .join(" + ")
                 }}
               </span>
-              <span v-if="item.armor_class" class="text-caption text-muted-foreground">
-                🛡 AC {{ item.armor_class }}
+              <span v-if="item.armor" class="text-caption text-muted-foreground">
+                🛡 AC {{ armorText(item.armor) }}
               </span>
               <span v-if="item.charges" class="text-caption text-muted-foreground">
                 ✦ {{ item.charges }} charges
@@ -218,6 +218,7 @@
 
 <script setup lang="ts">
 import TagChips from "@/components/common/TagChips.vue";
+import { armorText } from "@/lib/items/armorText";
 import { computed, ref, type Component as VueComponent } from "vue";
 import { useQueryClient } from "@tanstack/vue-query";
 import { IconCaravan, IconCircle, IconCoins, IconComponent, IconDocument, IconEdit, IconFood, IconGem, IconGenerate, IconInventory, IconInvite, IconLightning, IconNavItemVault, IconPackage, IconPotion, IconScrollText, IconShield, IconSword, IconTool, IconWand } from '@/lib/icons';

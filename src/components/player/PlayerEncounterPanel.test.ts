@@ -9,7 +9,19 @@ const h = vi.hoisted(() => ({
   live: null as unknown,
   memberId: null as string | null,
   promptRoll: vi.fn(),
+  /** Features the seated character holds, as the sheet's grants would load them. */
+  features: [] as unknown[],
+  grantsRead: vi.fn(),
 }));
+vi.mock("@/composables/party/useRollsAtTheRoll", async () => {
+  const { testRolls } = await import("@/test/characterRolls");
+  return {
+    useRollsAtTheRoll: () => async (_m: unknown, roll: (r: unknown) => Promise<unknown>) => {
+      h.grantsRead();
+      return roll(testRolls({ id: "pm-1" }, { features: h.features as never }));
+    },
+  };
+});
 
 vi.mock("@/composables/encounters/useEncounterLive", async () => {
   const { ref } = await import("vue");
@@ -25,7 +37,7 @@ vi.mock("@/lib/locations/mapStack", () => ({ primaryImage: () => h.image }));
 vi.mock("@/composables/dice/usePromptedRoll", () => ({ usePromptedRoll: () => ({ promptRoll: h.promptRoll }) }));
 vi.mock("@/composables/party/useParty", async () => {
   const { ref } = await import("vue");
-  return { useParty: () => ({ data: ref([]) }), useUpdatePartyMember: () => ({ mutateAsync: vi.fn() }) };
+  return { useParty: () => ({ data: ref([{ id: "pm-1" }]) }), useUpdatePartyMember: () => ({ mutateAsync: vi.fn() }) };
 });
 vi.mock("@/composables/encounters/useCompanions", async () => {
   const { ref } = await import("vue");
@@ -76,6 +88,8 @@ const calibrated = { url: "map.png", calibration: { cells_per_image_width: 20, o
 beforeEach(() => {
   h.memberId = null;
   h.promptRoll.mockReset();
+  h.features = [];
+  h.grantsRead.mockClear();
   h.location = { id: "loc-1", is_battle_map: false };
   h.image = calibrated;
 });
@@ -125,7 +139,8 @@ describe("the player's own initiative roll (#1149)", () => {
     const w = mountPanel();
     expect(w.text()).toContain("d20 +7 for Toddy");
     await w.findAll("a").find((a) => a.text() === "Roll initiative")?.trigger("click");
-    expect(h.promptRoll).toHaveBeenCalledWith(expect.objectContaining({ modifier: 7, mode: "normal" }));
+    expect(h.promptRoll).toHaveBeenCalledWith(expect.objectContaining({ modifier: 7, modes: [] }));
+    expect(h.grantsRead).toHaveBeenCalledTimes(1);
   });
 
   it("rolls at disadvantage while Poisoned: a check made with a condition that imposes it (PHB 2014 Poisoned)", async () => {
@@ -133,6 +148,23 @@ describe("the player's own initiative roll (#1149)", () => {
     h.promptRoll.mockResolvedValue(null);
     const w = mountPanel();
     await w.findAll("a").find((a) => a.text() === "Roll initiative")?.trigger("click");
-    expect(h.promptRoll).toHaveBeenCalledWith(expect.objectContaining({ modifier: 2, mode: "disadvantage" }));
+    expect(h.promptRoll).toHaveBeenCalledWith(expect.objectContaining({ modifier: 2, modes: ["disadvantage"] }));
+  });
+
+  it("reads the character's grants when the roll is made, not when the panel opens", () => {
+    // Bug caught: the panel, mounted from the layout, started the grants read for the seated character at boot.
+    seat({ initiative_extra: 5 });
+    mountPanel();
+    expect(h.grantsRead).not.toHaveBeenCalled();
+  });
+
+  it("a feature's advantage on initiative reaches the prompt beside the conditions' disadvantage", async () => {
+    // Bug caught: the player's own initiative was judged by conditions alone, so Feral Instinct and the like never rolled.
+    h.features = [{ feature: { id: "fi", name: "Feral Instinct" }, mechanics: { passive: [{ kind: "d20_mode", mode: "advantage", test: { roll: "initiative" } }] } }];
+    seat({ conditions: [{ name: "Poisoned" }] });
+    h.promptRoll.mockResolvedValue(null);
+    const w = mountPanel();
+    await w.findAll("a").find((a) => a.text() === "Roll initiative")?.trigger("click");
+    expect([...h.promptRoll.mock.calls[0][0].modes].sort()).toEqual(["advantage", "disadvantage"]);
   });
 });

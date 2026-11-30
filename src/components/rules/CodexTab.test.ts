@@ -6,13 +6,21 @@ import { useLowArt } from "@/composables/useLowArt";
 
 const species = { id: "s1", name: "Aarakocra", image_url: "/bird.webp", focal_point: null, size: "Medium", description: "Bird folk", speed: { walk: 30 }, subraces: [] };
 vi.mock("@/composables/rules/useSpecies", () => ({ useAllSpecies: () => ({ data: ref([species]) }) }));
-vi.mock("@/composables/rules/useBackgrounds", () => ({ backgroundSourceKey: () => "k", useBackgrounds: () => ({ data: ref([]) }) }));
+vi.mock("@/composables/rules/useBackgrounds", () => ({
+  backgroundSourceKey: () => "k",
+  useBackgrounds: () => ({ data: ref([]) }),
+  useBackgroundFeatures: () => ({ featureOf: () => null, originFeatOf: () => null }),
+}));
 vi.mock("@/composables/rules/useCustomClasses", () => ({
   useAllSystemClasses: () => ({ data: ref([]) }),
   useAllCustomClasses: () => ({ data: ref([]) }),
 }));
 vi.mock("@/composables/rules/useCustomSubclasses", () => ({ useAllCustomSubclasses: () => ({ data: ref([]) }) }));
 vi.mock("@/composables/rules/useFeatures", () => ({ useAllFeatures: () => ({ data: ref([]) }) }));
+// A species lists its traits by id; these tests are about the picture and the text beside them.
+vi.mock("@/composables/features/useSpeciesGrants", () => ({
+  useSpeciesTraits: () => ({ rowsById: ref(new Map()), rowsOf: () => [], isPending: ref(false) }),
+}));
 const deities = vi.hoisted(() => ({ rows: [] as { id: string; name: string; audience: string; audience_members: string[]; pantheon: null }[] }));
 vi.mock("@/composables/deities/useDeities", () => ({ usePlayerDeities: () => ({ data: ref(deities.rows), isLoading: ref(false) }) }));
 vi.mock("@/composables/library/useSourceTitles", () => ({ useSourceTitles: () => ({ labelFor: () => null }) }));

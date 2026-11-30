@@ -12,6 +12,22 @@ begin
   update party_members
   set background_id = null
   where background_id = old.id::text;
+
+  delete from class_features f
+   where f.kind = 'background_feature'
+     and f.user_id = old.user_id
+     and f.id::text in (
+       select m.feature_id
+         from jsonb_each(case when jsonb_typeof(old.features) = 'object' then old.features else '{}'::jsonb end) as lvl(level, ids)
+        cross join lateral jsonb_array_elements_text(case when jsonb_typeof(lvl.ids) = 'array' then lvl.ids else '[]'::jsonb end) as m(feature_id))
+     and not exists (
+       select 1
+         from public.backgrounds b
+        cross join lateral jsonb_each(case when jsonb_typeof(b.features) = 'object' then b.features else '{}'::jsonb end) as lvl2(level, ids)
+        cross join lateral jsonb_array_elements_text(case when jsonb_typeof(lvl2.ids) = 'array' then lvl2.ids else '[]'::jsonb end) as m2(feature_id)
+        where b.id <> old.id
+          and m2.feature_id = f.id::text);
+
   return old;
 end;
 $$;

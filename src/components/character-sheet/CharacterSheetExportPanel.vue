@@ -28,6 +28,7 @@
             :species-name="speciesName"
             :background-name="backgroundName"
             :ac="ac"
+            :jack="jack"
             :items="items"
             :backstory-opening="backstoryOpening ?? null"
             :debug="showBoxes"
@@ -43,6 +44,7 @@
             :senses-text="sensesText"
             :background-name="backgroundName"
             :ac="ac"
+            :jack="jack"
           />
         </div>
       </div>
@@ -114,12 +116,13 @@ import CharacterSheetRenderer from "@/components/character-sheet/CharacterSheetR
 import IllustratedSheetDocument from "@/components/character-sheet/illustrated/IllustratedSheetDocument.vue";
 import type { PartyMember } from "@/types/party.types";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
-import { useAllCustomClasses, useAllSystemClasses } from "@/composables/rules/useCustomClasses";
+import { useClassDefinitionsByIds } from "@/composables/rules/useClassDefinitionsByIds";
 import type { SheetClassInput } from "@/rules/sheetClassData";
 import type { PartyInventoryItem } from "@/types/inventory.types";
 import type { Item } from "@/types/item.types";
 import { useBackstoryOpening } from "@/composables/party/usePartyMemberBackstory";
-import { useArmorClass } from "@/composables/party/useArmorClass";
+import { useMemberArmorClass } from "@/composables/party/useArmorClass";
+import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
 import {
   useCharacterSheetPdf,
   SHEET_THEMES,
@@ -127,7 +130,6 @@ import {
   type SheetMode,
   type IllustratedTheme,
 } from "@/composables/party/useCharacterSheetPdf";
-import { useAllCustomSubclasses } from "@/composables/rules/useCustomSubclasses";
 import type { SheetPageSize, SheetTheme } from "@/components/character-sheet/illustrated/sheetTypes";
 
 const { member, inventory, storageKey, speciesName = null, sensesText = null, backgroundName = null, items = [] } = defineProps<{
@@ -146,20 +148,20 @@ const { member, inventory, storageKey, speciesName = null, sensesText = null, ba
 
 // The calculated AC, printed in both preview modes and the exported PDF so the
 // sheet matches the live party tracker.
-const { acFor } = useArmorClass();
-const ac = computed(() => acFor(member));
+const { ac, settled: settledAc } = useMemberArmorClass(() => member);
+// Jack of All Trades, from the features the character's classes grant; the export waits for it (`settledJack`).
+const { jack, settledJack } = useJackOfAllTrades(() => member);
 
 // The sheet's hit dice and casting ability come from the class rows and the
 // definitions they are pinned to. The sheet waits for all four to load rather
 // than print a guess; a classless character is a loaded, empty row list.
 const memberId = computed(() => member.id);
 const { data: classRows } = useCharacterClasses(memberId);
-const { data: systemClasses } = useAllSystemClasses();
-const { data: customClasses } = useAllCustomClasses();
-const { data: customSubclasses } = useAllCustomSubclasses();
+// By the rows' own ids, never an edition-filtered list: `loaded` is for the rows' current ids.
+const classDefinitions = useClassDefinitionsByIds(classRows);
 const classInput = computed<SheetClassInput | null>(() =>
-  classRows.value && systemClasses.value && customClasses.value && customSubclasses.value
-    ? { rows: classRows.value, definitions: { system: systemClasses.value, custom: customClasses.value, subclasses: customSubclasses.value } }
+  classRows.value && classDefinitions.loaded.value
+    ? { rows: classRows.value, definitions: classDefinitions.definitions.value }
     : null,
 );
 
@@ -184,6 +186,9 @@ const { data: backstoryOpening } = useBackstoryOpening(() => member.id);
 
 async function doExport() {
   if (!classInput.value) return;
+  // The printed AC is final: wait for the features it is worked out from, so it is not the unarmoured number.
+  await settledAc();
+  const settled = await settledJack();
   await exportPdf(member, inventory, classInput.value, {
     pageSize: pageSize.value,
     mode: mode.value,
@@ -193,6 +198,7 @@ async function doExport() {
     sensesText,
     backgroundName,
     ac: ac.value,
+    jack: settled,
     items,
   });
 }

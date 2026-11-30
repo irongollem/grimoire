@@ -47,15 +47,24 @@ export function statBlockOf(c: RunCombatant, sources: StatBlockSources): Monster
  * unscoped under RLS). Another account's private row is out. App convention.
  */
 export async function customContentScope(admin: SupabaseClient, campaignId: string): Promise<string> {
+  const dmIds = await campaignDmIds(admin, campaignId);
+  const clauses = [`campaign_id.eq.${campaignId}`];
+  if (dmIds.length > 0) clauses.push(`user_id.in.(${dmIds.join(",")})`);
+  return clauses.join(",");
+}
+
+/**
+ * The accounts that are this campaign's Dungeon Masters: its owner and every member with the dm role. For custom content
+ * with no `campaign_id` of its own (a background belongs to its owner), whose scope is the DMs alone.
+ */
+export async function campaignDmIds(admin: SupabaseClient, campaignId: string): Promise<string[]> {
   const { data: campaign, error: campaignError } = await admin.from("campaigns").select("user_id").eq("id", campaignId).maybeSingle();
   if (campaignError) throw new Error(`campaigns: ${campaignError.message}`);
   const { data: members, error: memberError } = await admin.from("campaign_members").select("user_id").eq("campaign_id", campaignId).eq("role", "dm");
   if (memberError) throw new Error(`campaign_members: ${memberError.message}`);
   const dmIds = new Set<string>((members as { user_id: string }[]).map((m) => m.user_id));
   if (campaign) dmIds.add((campaign as { user_id: string }).user_id);
-  const clauses = [`campaign_id.eq.${campaignId}`];
-  if (dmIds.size > 0) clauses.push(`user_id.in.(${[...dmIds].join(",")})`);
-  return clauses.join(",");
+  return [...dmIds];
 }
 
 /** Monsters by id: library ids (text) from `library_monsters`, custom ids (uuid) from `monsters`, kept to this campaign's DMs. */

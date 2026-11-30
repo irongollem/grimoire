@@ -25,6 +25,8 @@ export interface PersistedQuery {
   data: unknown;
   userId: string;
   buildId: string;
+  /** The row shape the data was stored in (`ROW_SHAPE`). Absent on a record from before there was one. */
+  rowShape?: number;
   savedAt: number;
 }
 

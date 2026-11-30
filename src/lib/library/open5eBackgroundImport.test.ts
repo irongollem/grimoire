@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchBackgrounds } from "@/lib/library/open5eBackgroundImport";
+import { fetchBackgrounds, resolveOriginFeatAtImport } from "@/lib/library/open5eBackgroundImport";
+import type { ClassFeature } from "@/types/feature.types";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -51,7 +52,6 @@ describe("Open5e V2 background identity", () => {
       "srd_acolyte", "srd-2024_acolyte",
     ]);
     expect(backgrounds[1]).toMatchObject({
-      feat_grant_name: "Magic Initiate (Cleric)",
       skill_proficiencies: ["Insight", "Religion"],
       source_license: "cc-by-40",
       origin_feat: { name: "Magic Initiate", variant: "Cleric" },
@@ -125,13 +125,13 @@ describe("Open5e V2 background fields", () => {
 
   it("takes the feature from the feature benefit, else adventures and advancement, else an unclassified benefit, never the feat", async () => {
     const both = await load([benefit("adventures_and_advancement", "A", "Advance"), benefit("feature", "F", "Shelter")]);
-    expect(both.background?.feature_name).toBe("Shelter");
+    expect(both.background?.feature?.name).toBe("Shelter");
     const advance = await load([benefit("special", "S", "Odd Gift"), benefit("adventures_and_advancement", "A", "Advance")]);
-    expect(advance.background?.feature_name).toBe("Advance");
+    expect(advance.background?.feature?.name).toBe("Advance");
     const other = await load([benefit("special", "S", "Odd Gift")]);
-    expect(other.background?.feature_name).toBe("Odd Gift");
+    expect(other.background?.feature?.name).toBe("Odd Gift");
     const featOnly = await load([benefit("feat", "Alert", "Feat")]);
-    expect(featOnly.background?.feature_name).toBeNull();
+    expect(featOnly.background?.feature).toBeNull();
   });
 
   it("trims the description and turns a blank one into null", async () => {
@@ -153,5 +153,34 @@ describe("Open5e V2 background fields", () => {
     const url = decodeURIComponent(all.urls.find((u) => u.includes("/backgrounds/")) ?? "");
     expect(url).toContain("document__key__in=srd-2014");
     expect(url).not.toContain("a5e-ag");
+  });
+});
+
+describe("resolving the origin feat at import", () => {
+  const alert: ClassFeature = {
+    id: "feat-alert", user_id: null, campaign_id: null, name: "Alert", description: null,
+    kind: "feat", feat_category: "origin", prerequisites: null, repeatable: false, ability_increase: null, mechanics: {},
+    source: "srd-2024", prerequisite: null, tags: [], open5e_import: true, created_at: "", updated_at: "",
+    conceptual_key: "alert", ruleset: "2024",
+  };
+  const imported = (name: string, variant: string | null) =>
+    ({ ruleset: "2024", origin_feat: { name, variant } }) as Parameters<typeof resolveOriginFeatAtImport>[0];
+
+  // Bug caught: the book's spelling stored as the reference, to be matched again by name on every read.
+  it("stores the feat row's id and the variant, never the name", () => {
+    expect(resolveOriginFeatAtImport(imported("Alert", "Wizard"), [alert])).toEqual({
+      origin_feat: { feature_id: "feat-alert", variant: "Wizard" },
+      origin_feat_unresolved: null,
+    });
+  });
+
+  it("leaves a feat no row matches empty and records the book's wording so the DM can pick again", () => {
+    expect(resolveOriginFeatAtImport(imported("Skilled", null), [alert])).toEqual({ origin_feat: null, origin_feat_unresolved: "Skilled" });
+    expect(resolveOriginFeatAtImport(imported("Magic Initiate", "Cleric"), [alert]).origin_feat_unresolved).toBe("Magic Initiate (Cleric)");
+  });
+
+  it("a background that names no feat has nothing to resolve", () => {
+    expect(resolveOriginFeatAtImport({ ruleset: "2014", origin_feat: null } as Parameters<typeof resolveOriginFeatAtImport>[0], [alert]))
+      .toEqual({ origin_feat: null, origin_feat_unresolved: null });
   });
 });

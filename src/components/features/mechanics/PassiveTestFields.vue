@@ -60,6 +60,7 @@
         </div>
       </fieldset>
       <AppCheckbox :model-value="test.unproficient_only === true" label="Only when the character is not proficient (Jack of All Trades)" label-role="caption" @update:model-value="setPart('unproficient_only', $event ? true : undefined)" />
+      <AppCheckbox :model-value="test.skill_only === true" label="Only a check made with a skill (not a plain ability check or initiative)" label-role="caption" @update:model-value="setPart('skill_only', $event ? true : undefined)" />
     </template>
 
     <MechField v-if="test.roll === 'save'" label="Saves against" hint="Names separated by commas, like frightened, poison, magic. Blank means any.">

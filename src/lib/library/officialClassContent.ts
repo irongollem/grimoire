@@ -1,6 +1,6 @@
 import { formatLicenseKeys, licenseKeysFor, rulesetForDocument, slugifyKey } from "@/lib/library/open5eApi";
-import { JACK_OF_ALL_TRADES } from "@/rules/skillCheck";
 import type { Open5eDocumentRef } from "@/lib/library/open5eApi";
+import { asRecord, baselineOf, jsonEqual, mergeOwnedFields } from "@/lib/library/importBaseline";
 import type { Open5eV2Class, Open5eV2ClassFeature } from "@/lib/library/open5eClassImport";
 import type { Open5eV2Feat } from "@/lib/library/open5eFeatImport";
 import { OPEN5E_2014_FEATURES } from "@/rules/features/catalogue/open5e2014";
@@ -187,13 +187,6 @@ function provenanceFor(document: Open5eDocumentRef): Record<string, Json | undef
   };
 }
 
-/** What a book class can do beyond its tables, by its concept key (#934, #1147). */
-function conceptCapabilities(conceptKey: string): string[] {
-  if (conceptKey === "druid") return ["wild_shape"];
-  if (conceptKey === "bard") return [JACK_OF_ALL_TRADES];
-  return [];
-}
-
 function parseHitDie(hitDice: string): HitDie {
   const n = parseInt(hitDice.replace(/[Dd]/g, ""), 10);
   return n === 6 || n === 8 || n === 10 || n === 12 ? n : 8;
@@ -224,36 +217,9 @@ export const IMPORT_OWNED_FIELDS = [
   "ability_increase",
 ] as const;
 
-/** Structural equality for jsonb values: key order never matters, array order does. */
-export function jsonEqual(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
-  if (Array.isArray(a) !== Array.isArray(b)) return false;
-  if (Array.isArray(a) && Array.isArray(b)) {
-    return a.length === b.length && a.every((v, i) => jsonEqual(v, b[i]));
-  }
-  const ao = a as Record<string, unknown>;
-  const bo = b as Record<string, unknown>;
-  const keys = Object.keys(ao);
-  return keys.length === Object.keys(bo).length && keys.every(k => k in bo && jsonEqual(ao[k], bo[k]));
-}
-
-/** A value nobody has filled in: the column default of an unedited field. */
-function isEmptyValue(value: unknown): boolean {
-  if (value === null || value === undefined || value === false) return true;
-  return typeof value === "object" && !Array.isArray(value) && Object.keys(value).length === 0;
-}
-
-function asRecord(value: unknown): Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
-}
-
 /** The owned fields of an incoming row: what the import records as "last written". */
 export function importedBaseline(row: Readonly<Record<string, unknown>>): Record<string, Json> {
-  const out: Record<string, Json> = {};
-  // The owned fields are text and jsonb columns of the row, so what they hold is `Json` already.
-  for (const field of IMPORT_OWNED_FIELDS) out[field] = (row[field] ?? null) as Json;
-  return out;
+  return baselineOf(IMPORT_OWNED_FIELDS, row);
 }
 
 /**
@@ -268,26 +234,7 @@ export function mergeImportedFeature(
   incoming: Readonly<Record<string, unknown>>,
 ): { update: Record<string, unknown>; kept: string[] } {
   const currentProvenance = asRecord(current.provenance);
-  const baseline = { ...asRecord(currentProvenance.imported) };
-  const update: Record<string, unknown> = {};
-  const kept: string[] = [];
-
-  for (const field of IMPORT_OWNED_FIELDS) {
-    // A field the plan has no opinion on (no catalogue entry for its mechanics)
-    // is left exactly as it is, baseline included.
-    if (!(field in incoming)) continue;
-    const have = current[field];
-    const want = incoming[field] ?? null;
-    const hasBaseline = field in baseline;
-    if (jsonEqual(have, want)) {
-      baseline[field] = want;
-    } else if (hasBaseline ? jsonEqual(have, baseline[field]) : isEmptyValue(have)) {
-      update[field] = want;
-      baseline[field] = want;
-    } else {
-      kept.push(field);
-    }
-  }
+  const { update, kept, baseline } = mergeOwnedFields(IMPORT_OWNED_FIELDS, current, incoming);
 
   // Columns the import owns outright (book, edition, keys) are refreshed as before.
   for (const [column, value] of Object.entries(incoming)) {
@@ -566,10 +513,6 @@ export function planOfficialClassContent(input: OfficialClassContentInput): Offi
       prepared_divisor: null,
       image_url: null,
       focal_point: null,
-      // A druid by concept can Wild Shape (#934) and a bard has Jack of All
-      // Trades (#1147). Insert only: the update below never writes
-      // capabilities, so a re-import cannot clear what an admin set.
-      capabilities: conceptCapabilities(conceptKey),
     };
     // Open5e exposes none of a class's mechanical progression, so everything
     // past the shell is filled in by hand and a re-import must not reset it.

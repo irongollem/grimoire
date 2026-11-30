@@ -5,11 +5,12 @@ import type { CharacterClass } from "@/types/multiclass.types";
 import type { RulesetKey } from "@/types/ruleset.types";
 import type { Json } from "@/types/database.generated";
 import { NO_CASTING, type PlayerSheets } from "../playerSheet";
+import { sheetsOf } from "@/test/playerSheets";
 import { attacksPerAttackAction } from "./features";
 import { allyStatBlock } from "./statBlock";
 
 const row = (name: string, levels: number, subclass: string | null = null, over: Partial<CharacterClass> = {}): CharacterClass =>
-  ({ id: `cls-${name}`, party_member_id: "pm-1", class_name: name, class_definition_id: `def-${name}`, class_definition_kind: "system", subclass_name: subclass, subclass_definition_id: null, subclass_variant: null, levels, is_primary: true, hit_dice_used: 0, sort_order: 0, capabilities: [], ...over }) as unknown as CharacterClass;
+  ({ id: `cls-${name}`, party_member_id: "pm-1", class_name: name, class_definition_id: `def-${name}`, class_definition_kind: "system", subclass_name: subclass, subclass_definition_id: null, subclass_variant: null, levels, is_primary: true, hit_dice_used: 0, sort_order: 0, ...over }) as unknown as CharacterClass;
 
 const melee = { pactWeapon: true };
 const times = (classes: CharacterClass[], ruleset: RulesetKey = "2014", choices: Record<string, unknown> = {}, attack = melee) =>
@@ -82,22 +83,22 @@ describe("attacksPerAttackAction: a Warlock's Thirsting Blade", () => {
   });
 });
 
-const LONGSWORD = { id: "ls", name: "Longsword", item_type: "weapon", properties: ["versatile"], tags: [], subtype: null, charges: null, weapon_range: null, damage_rolls: [{ dice: "1d8", type: "slashing" }] } as unknown as Item;
-const SHORTBOW = { id: "bow", name: "Shortbow", item_type: "weapon", properties: ["ammunition", "two-handed"], tags: [], subtype: "Shortbow", charges: null, weapon_range: "80/320", damage_rolls: [{ dice: "1d6", type: "piercing" }] } as unknown as Item;
+const LONGSWORD = { id: "ls", name: "Longsword", item_type: "weapon", armor: null, mechanics: {}, properties: ["versatile"], tags: [], subtype: null, charges: null, weapon_range: null, damage_rolls: [{ dice: "1d8", type: "slashing" }] } as unknown as Item;
+const SHORTBOW = { id: "bow", name: "Shortbow", item_type: "weapon", armor: null, mechanics: {}, properties: ["ammunition", "two-handed"], tags: [], subtype: "Shortbow", charges: null, weapon_range: "80/320", damage_rolls: [{ dice: "1d6", type: "piercing" }] } as unknown as Item;
 const held = (id: string, itemId: string, name: string, slot: string) => ({ id, item_id: itemId, library_item_id: null, name, quantity: 1, carried_by: "pm-1", slot }) as unknown as PartyInventoryItem;
 const arrows = { id: "ar", item_id: null, library_item_id: null, name: "Arrows", quantity: 20, carried_by: "pm-1", slot: null, location: "belt", is_container: false, container_id: null, current_charges: null, quality: "standard" } as unknown as PartyInventoryItem;
 
 function warlockSheets(choices: Record<string, Json | undefined>, levels = 5): PlayerSheets {
-  return {
+  return sheetsOf({
     members: [{
-      id: "pm-1", ruleset: "2014", ac_formula: null, class_choices: choices,
+      id: "pm-1", ruleset: "2014", class_choices: choices,
       str: 14, dex: 14, con: 12, int: 10, wis: 10, cha: 16, proficiency_bonus: 3, saving_throw_proficiencies: [], speed: 30, levels_spent: levels, custom_attacks: [], spell_slots: [],
       wildshape_state: null,
     }],
     inventory: [held("inv-sword", "ls", "Longsword", "main_hand"), held("inv-bow", "bow", "Shortbow", "off_hand"), arrows],
     items: [LONGSWORD, SHORTBOW], beasts: [],
     casting: { ...NO_CASTING, classes: [row("Warlock", levels)] },
-  };
+  });
 }
 
 describe("allyStatBlock: Thirsting Blade on the block", () => {

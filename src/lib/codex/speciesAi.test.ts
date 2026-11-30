@@ -31,10 +31,11 @@ describe("speciesInsertFromAi", () => {
     expect(s.ability_score_increases).toEqual({ dex: 2, con: 1 });
     expect(s.subraces).toHaveLength(1);
     expect(s.subraces?.[0].ability_score_increases).toEqual({ int: 1 });
-    expect(s.traits).toHaveLength(1);
+    // The one trait the model wrote, and the Natural Armor trait its `natural_armor_ac` becomes.
+    expect(s.traits.map((t) => t.name)).toEqual(["Ember Sight", "Natural Armor"]);
+    expect(s.traits[0]?.mechanics).toEqual({});
     expect(s.languages).toEqual(["Common", "Ignan"]);
     expect(s.tags).toEqual(["fire", "planar"]);
-    expect(s.natural_armor_ac).toBe(13);
     expect(s.is_shapeshifter).toBe(true);
     expect(s.source).toBe("Grimoire:AI");
     expect(s.ruleset).toBe("2014");
@@ -47,16 +48,20 @@ describe("speciesInsertFromAi", () => {
     expect(s.ability_score_increases).toBeNull();
     expect(s.subraces).toBeNull();
     expect(s.ruleset).toBe("2024");
-    expect(s.traits).toHaveLength(1);
+    expect(s.traits.map((t) => t.name)).toEqual(["Ember Sight", "Natural Armor"]);
   });
 
   it("defaults unknown enums and junk to null", () => {
     const s = speciesInsertFromAi({ name: "X", size: "gargantuan", speed: "fast", natural_armor_ac: 99 }, ctx);
     expect(s.size).toBeNull();
     expect(s.speed).toEqual({ walk: 30 });
-    expect(s.natural_armor_ac).toBeNull();
     expect(s.description).toBeNull();
-    expect(s.traits).toBeNull();
+    expect(s.traits).toEqual([]);
+  });
+
+  it("gives a trait whose words state a darkvision range a sense effect", () => {
+    const s = speciesInsertFromAi({ name: "X", traits: [{ name: "Cat Eyes", description: "You have darkvision out to 60 feet." }] }, ctx);
+    expect(s.traits[0]!.mechanics).toEqual({ passive: [{ kind: "sense", sense: "darkvision", feet: 60 }] });
   });
 
   it("keeps a subrace's own size, speed and languages, sanitized", () => {
@@ -109,8 +114,11 @@ describe("speciesInsertFromAi", () => {
     [10, 10],
     [20, 20],
     [21, null],
-  ])("keeps a natural armor AC only from 10 to 20 (%i -> %s)", (ac, expected) => {
-    expect(speciesInsertFromAi({ name: "X", natural_armor_ac: ac }, ctx).natural_armor_ac).toBe(expected);
+  ])("makes a natural armor AC from 10 to 20 an ac_base effect on a trait, and nothing outside it (%i -> %s)", (ac, expected) => {
+    const passive = speciesInsertFromAi({ name: "X", natural_armor_ac: ac }, ctx).traits.flatMap((t) => t.mechanics.passive ?? []);
+    expect(passive).toEqual(
+      expected === null ? [] : [{ kind: "ac_base", label: "Natural Armor", base: expected, add: [], allows_shield: true }],
+    );
   });
 
   it("is a shapeshifter only when the model says true, not a truthy word", () => {

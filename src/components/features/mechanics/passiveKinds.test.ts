@@ -82,6 +82,8 @@ describe("editing helpers", () => {
   it("changing the roll kind keeps the abilities a check and a save share, and drops the rest", () => {
     expect(testOfRoll("save", { roll: "check", abilities: ["wis"], unproficient_only: true })).toEqual({ roll: "save", abilities: ["wis"] });
     expect(testOfRoll("attack", { roll: "check", abilities: ["wis"] })).toEqual({ roll: "attack" });
+    // Bug guard: a stale skill_only left on a check that was switched to a save and back would still limit Jack of All Trades.
+    expect(testOfRoll("check", testOfRoll("save", { roll: "check", skill_only: true }))).toEqual({ roll: "check" });
   });
 
   it("an emptied list part of a test is removed", () => {
@@ -123,6 +125,14 @@ describe("round trip through the draft", () => {
 });
 
 describe("the summary", () => {
+  // Bug: the 2024 Jack of All Trades read the same as the 2014 one, so an author could not tell the two apart.
+  it("says a check is limited to one made with a skill", () => {
+    const groups = summarizeMechanics({
+      passive: [{ kind: "d20_bonus", test: { roll: "check", unproficient_only: true, skill_only: true }, add: [{ kind: "proficiency", multiplier: 0.5 }] }],
+    });
+    expect(groups[0].lines[0]).toContain("made with a skill");
+  });
+
   it("lists each effect as a line, noting `against` and a `when`", () => {
     const groups = summarizeMechanics({
       passive: [
@@ -147,6 +157,35 @@ describe("the summary", () => {
     expect(describePassive({ ...newPassive("prompt_save"), on_fail: [{ kind: "condition", name: "Poisoned" }] } as PassiveEffect)).toBe(
       "CON save, DC 8 + proficiency bonus + CON modifier, at long rest; on a failure: Poisoned",
     );
+  });
+});
+
+describe("armor_restriction", () => {
+  // Bug: the restriction read as a blank bullet in the summary, so a feature's gear rule was invisible on its sheet.
+  it("reads as the gear it forbids", () => {
+    expect(describePassive({ kind: "armor_restriction", forbids: ["light", "shield"] })).toBe("Can't use light armor, shields");
+  });
+});
+
+describe("an item effect's own conditions in words", () => {
+  const ring: PassiveEffect = { kind: "ac_bonus", add: [{ kind: "flat", value: 1 }] };
+
+  // Bug caught: an Ioun stone's "works without being worn" printed as nothing (or as "equipped", its opposite), and attunement as the bare word.
+  // Bug caught: a ring's save bonus worded "1 to saving throws", without its sign.
+  it("words a roll bonus with its sign, its dice, or both", () => {
+    const bonus = (more: object) => describePassive({ kind: "d20_bonus", test: { roll: "save" }, add: [], ...more } as PassiveEffect);
+    expect(bonus({ add: [{ kind: "flat", value: 1 }] })).toBe("+1 to saving throws");
+    expect(bonus({ add: [{ kind: "flat", value: -2 }] })).toBe("-2 to saving throws");
+    expect(bonus({ dice: "1d4" })).toBe("+1d4 to saving throws");
+    expect(bonus({ dice: "-1d4" })).toBe("-1d4 to saving throws");
+    expect(bonus({ add: [{ kind: "flat", value: 2 }], dice: "1d4" })).toBe("+2 + 1d4 to saving throws");
+  });
+
+  it("says 'needs attunement' and 'works without being worn', and 'equipped' for the usual case", () => {
+    expect(describePassive({ ...ring, when: { attuned: true } })).toContain("needs attunement");
+    expect(describePassive({ ...ring, when: { equipped: false } })).toContain("works without being worn");
+    expect(describePassive({ ...ring, when: { equipped: false } })).not.toMatch(/\bequipped\b/);
+    expect(describePassive({ ...ring, when: { equipped: true } })).toContain("equipped");
   });
 });
 

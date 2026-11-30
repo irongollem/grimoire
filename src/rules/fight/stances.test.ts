@@ -1,12 +1,25 @@
 import { describe, expect, it } from "vitest";
 import { hiddenFromPlayers } from "./stances.ts";
 import { reduceEncounterTurn, type EncounterTurnState } from "../encounterTurn.ts";
-import { attackRollMode } from "../combat/attackRoll.ts";
-import { saveRollMode } from "../combat/savingThrow.ts";
+import { attackRollMode as attackAnswer } from "../combat/attackRoll.ts";
+import { saveRollMode as saveAnswer } from "../combat/savingThrow.ts";
+import { reasonLabels } from "../../systems/dnd5e/engine/reasons.ts";
+import type { AppliedCondition } from "../../types/condition.types.ts";
 import type { RunCombatant } from "../../types/encounter.types.ts";
 import { disengagedCondition, dodgingCondition, hiddenCondition, isDisengaged, isDodging, isHidden, isIncapacitated } from "./stances.ts";
 
-const base = { delivery: "melee" as const, withinFiveFeet: true, ruleset: "2014" as const, attackerConditions: [] };
+const base = { delivery: "melee" as const, withinFiveFeet: true, ruleset: "2014" as const, attackerConditions: [] as AppliedCondition[] };
+
+/** The answers for creatures known by their conditions; `reasons` in words, as the fight shows them. */
+function attackRollMode(input: Omit<Parameters<typeof attackAnswer>[0], "attacker" | "target"> & { attackerConditions: readonly AppliedCondition[]; targetConditions: readonly AppliedCondition[] }) {
+  const { attackerConditions, targetConditions, ...rest } = input;
+  const answer = attackAnswer({ ...rest, attacker: { conditions: attackerConditions }, target: { conditions: targetConditions } });
+  return { ...answer, reasons: reasonLabels(answer.reasons, answer.mode) };
+}
+function saveRollMode(input: Omit<Parameters<typeof saveAnswer>[0], "creature"> & { conditions: readonly AppliedCondition[] }) {
+  const { conditions, ...rest } = input;
+  return saveAnswer({ ...rest, creature: { conditions } });
+}
 const dodging = [dodgingCondition()];
 
 describe("Dodge against attacks", () => {

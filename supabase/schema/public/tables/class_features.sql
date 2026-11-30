@@ -32,7 +32,7 @@ CREATE TABLE public.class_features (
     mechanics jsonb DEFAULT '{}'::jsonb NOT NULL,
     CONSTRAINT class_features_feat_category_check CHECK (((feat_category IS NULL) OR (feat_category = ANY (ARRAY['origin'::text, 'general'::text, 'fighting_style'::text, 'epic_boon'::text])))),
     CONSTRAINT class_features_feat_only_columns CHECK (((kind = 'feat'::text) OR ((feat_category IS NULL) AND (prerequisites IS NULL) AND (ability_increase IS NULL) AND (NOT repeatable)))),
-    CONSTRAINT class_features_kind_check CHECK ((kind = ANY (ARRAY['feature'::text, 'feat'::text]))),
+    CONSTRAINT class_features_kind_check CHECK ((kind = ANY (ARRAY['feature'::text, 'feat'::text, 'species_trait'::text, 'background_feature'::text]))),
     CONSTRAINT class_features_mechanics_object CHECK ((jsonb_typeof(mechanics) = 'object'::text)),
     CONSTRAINT class_features_ruleset_check CHECK (((ruleset IS NULL) OR (ruleset = ANY (ARRAY['2014'::text, '2024'::text]))))
 );

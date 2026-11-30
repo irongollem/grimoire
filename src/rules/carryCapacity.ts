@@ -1,50 +1,44 @@
-import type { Species, SpeciesTrait } from "../types/species.types.ts";
-import { findSubrace } from "./speciesStats.ts";
+import type { RulesetKey } from "../types/ruleset.types.ts";
+import type { SpeciesSize } from "../types/species.types.ts";
+import type { EngineFeature, SizeCategory } from "../systems/dnd5e/engine/subject.types.ts";
+import { resolveCarrySize } from "../systems/dnd5e/engine/resolve.ts";
+import { subjectOf } from "./features/classEngine.ts";
 
 /**
- * Carrying capacity (5e: STR x 15, doubled for each size above Medium, halved
- * for Tiny). A trait flagged `carries_as_larger` (Powerful Build and its kin,
- * #1288) counts the character as one size larger for this purpose only. The
- * trait is read, never the species' name: the library names it "Broad Frame",
- * "Giant's Heft" and so on, so no name list can be right.
+ * Carrying capacity (5e: STR x 15, doubled for each size above Medium, halved for Tiny). A feature that counts the
+ * character as larger for carrying (Powerful Build and its kin, #1288) says so as a `size` effect with purpose carry
+ * in its `mechanics.passive`, and the engine's `resolveCarrySize` raises the size. Nothing here reads a trait's name or
+ * words: the library names it "Broad Frame", "Giant's Heft" and so on, and a homebrew species names it whatever it likes.
  */
 
-type CarrySpecies = Pick<Species, "size" | "traits" | "subraces">;
+/** The capacity factor of each size: one doubling per category above Medium, a half for Tiny. */
+const SIZE_FACTORS: Record<SizeCategory, number> = { tiny: 0.5, small: 1, medium: 1, large: 2, huge: 4, gargantuan: 8 };
 
-/**
- * Whether a trait's own words say it: named "Powerful Build", or its text says the character counts as one size
- * larger for its carrying capacity. The rule migration 20261128234010 flagged existing traits by, kept here for
- * content that arrives as text (an Open5e import rebuilds every trait from the publisher's words, so a flag set
- * on the stored row would be lost on the next refresh). A DM sets or clears the flag by hand in the species editor.
- */
-export function traitTextCarriesAsLarger(name: string, text: string): boolean {
-  return name.trim().toLowerCase() === "powerful build"
-    || (/one size larger/i.test(text) && /carrying capacity/i.test(text));
-}
-
-/** Sizes in order, with the capacity factor of each. Huge is only reachable through the trait. */
-const SIZE_FACTORS = [0.5, 1, 1, 2, 4] as const;
-const SIZE_STEP: Record<string, number> = { tiny: 0, small: 1, medium: 2, large: 3 };
-const MEDIUM_STEP = 2;
-
-/** The trait that makes the character count as one size larger, from the species or its chosen subrace. */
-export function carryTrait(species: CarrySpecies | null | undefined, subraceName: string | null | undefined): SpeciesTrait | null {
-  if (!species) return null;
-  const traits = [...(species.traits ?? []), ...(findSubrace(species, subraceName)?.traits ?? [])];
-  return traits.find((t) => t.carries_as_larger === true) ?? null;
-}
-
-export function carriesAsLarger(species: CarrySpecies | null | undefined, subraceName: string | null | undefined): boolean {
-  return carryTrait(species, subraceName) !== null;
+/** The size a character counts as for carrying: its own, raised by every `size` effect its features carry. */
+export function carrySize(
+  baseSize: SpeciesSize | null | undefined,
+  features: readonly EngineFeature[],
+  ruleset: RulesetKey,
+) {
+  return resolveCarrySize(subjectOf(features, 0, 1, { size: baseSize ?? "medium" }), { ruleset });
 }
 
 /** 1 for Small and Medium, 2 for Large, 4 for a Large that counts as larger, 1/2 for Tiny. */
-export function carrySizeFactor(species: CarrySpecies | null | undefined, subraceName: string | null | undefined): number {
-  if (!species) return 1;
-  const size = findSubrace(species, subraceName)?.size ?? species.size;
-  const step = (size ? SIZE_STEP[size] : undefined) ?? MEDIUM_STEP;
-  const raised = carriesAsLarger(species, subraceName) ? step + 1 : step;
-  return SIZE_FACTORS[raised] ?? 1;
+export function carrySizeFactor(
+  baseSize: SpeciesSize | null | undefined,
+  features: readonly EngineFeature[],
+  ruleset: RulesetKey,
+): number {
+  return SIZE_FACTORS[carrySize(baseSize, features, ruleset).value];
+}
+
+/** The name of the feature that raises the size ("Powerful Build"), for the line that explains the capacity; null when none does. */
+export function carryTraitName(
+  baseSize: SpeciesSize | null | undefined,
+  features: readonly EngineFeature[],
+  ruleset: RulesetKey,
+): string | null {
+  return carrySize(baseSize, features, ruleset).reasons[0]?.source.label ?? null;
 }
 
 /**

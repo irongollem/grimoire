@@ -85,6 +85,11 @@ export interface RollAnswer {
   mode: RollMode;
   bonus: number;
   atTable: boolean;
+  /**
+   * A natural roll below this counts as this (Reliable Talent: 10), the page's own rule like the bonus. Absent when no
+   * effect raises the die. The total is `max(kept, floor) + bonus`; `kept` stays the face rolled.
+   */
+  floor?: number;
 }
 
 /** A roll as it is shown and stored: the arithmetic, and nothing of how it went. */
@@ -168,25 +173,32 @@ export function parsePendingRoll(raw: unknown): PendingRoll | null {
  */
 export function parseRollAnswer(raw: unknown): RollAnswer | null {
   if (!isRecord(raw)) return null;
-  const { faces, mode, bonus, atTable } = raw;
+  const { faces, mode, bonus, atTable, floor } = raw;
   if (mode !== "normal" && mode !== "advantage" && mode !== "disadvantage") return null;
   if (typeof atTable !== "boolean" || !isWhole(bonus, BONUS_MIN, BONUS_MAX)) return null;
+  if (floor !== undefined && !isWhole(floor, 1, 20)) return null;
   if (!Array.isArray(faces) || !faces.every((f) => isWhole(f, 1, 20))) return null;
   const wanted = mode === "normal" || atTable ? 1 : 2;
   if (faces.length !== wanted) return null;
-  return { faces: [...faces], mode, bonus, atTable };
+  return { faces: [...faces], mode, bonus, atTable, ...(floor === undefined ? {} : { floor }) };
+}
+
+/** The die a total uses: the face kept, raised to the floor where one applies. */
+function counted(kept: number, floor: number | undefined): number {
+  return floor === undefined ? kept : Math.max(kept, floor);
 }
 
 /** A stored roll read back from a turn's block, or null when it is not one this code wrote. */
 export function parseRolled(raw: unknown): Rolled | null {
   if (!isRecord(raw)) return null;
-  const { label, faces, kept, bonus, total, mode, atTable } = raw;
+  const { label, faces, kept, bonus, total, mode, atTable, floor } = raw;
   if (typeof label !== "string" || label === "" || typeof atTable !== "boolean") return null;
   if (mode !== "normal" && mode !== "advantage" && mode !== "disadvantage") return null;
   if (!Array.isArray(faces) || faces.length < 1 || faces.length > 2 || !faces.every((f) => isWhole(f, 1, 20))) return null;
   if (!isWhole(kept, 1, 20) || !faces.includes(kept) || !isWhole(bonus, BONUS_MIN, BONUS_MAX)) return null;
-  if (total !== kept + bonus) return null;
-  return { label, faces: [...faces], kept, bonus, total, mode, atTable };
+  if (floor !== undefined && !isWhole(floor, 1, 20)) return null;
+  if (total !== counted(kept, floor) + bonus) return null;
+  return { label, faces: [...faces], kept, bonus, total, mode, atTable, ...(floor === undefined ? {} : { floor }) };
 }
 
 // --- scoring ----------------------------------------------------------------------------------------------------
@@ -198,9 +210,9 @@ export function parseRolled(raw: unknown): Rolled | null {
  */
 export function scoreRoll(pending: PendingRoll, answer: RollAnswer): { rolled: Rolled; success: boolean } {
   const kept = answer.mode === "disadvantage" ? Math.min(...answer.faces) : Math.max(...answer.faces);
-  const total = kept + answer.bonus;
+  const total = counted(kept, answer.floor) + answer.bonus;
   return {
-    rolled: { label: pending.label, faces: answer.faces, kept, bonus: answer.bonus, total, mode: answer.mode, atTable: answer.atTable },
+    rolled: { label: pending.label, faces: answer.faces, kept, bonus: answer.bonus, total, mode: answer.mode, atTable: answer.atTable, ...(answer.floor === undefined ? {} : { floor: answer.floor }) },
     success: total >= pending.dc,
   };
 }
@@ -212,7 +224,7 @@ export function rollText(pending: PendingRoll, scored: { rolled: Rolled; success
   const r = scored.rolled;
   const how = r.mode === "normal" ? "" : `, with ${r.mode}`;
   return (
-    `The player made the roll you asked for, ${pending.label}${how}: d20 (${r.faces.join(", ")}) ${signed(r.bonus)} = ` +
+    `The player made the roll you asked for, ${pending.label}${how}: d20 (${r.faces.join(", ")})${r.floor !== undefined && r.floor > r.kept ? `, counted as ${r.floor}` : ""} ${signed(r.bonus)} = ` +
     `${r.total} against DC ${pending.dc}. It ${scored.success ? "succeeds" : "fails"}.${naturalText(r.kept, scored.success)} Narrate what comes of it now. ` +
     "Never tell the player the DC, and do not ask for this roll again."
   );

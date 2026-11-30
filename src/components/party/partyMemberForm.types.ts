@@ -24,7 +24,6 @@ export interface AbilitiesFormSlice {
   max_hp: number;
   current_hp: number;
   temp_hp: number;
-  ac_formula: string | null;
   speed: number;
   /** Senses beyond the species' own, free text read by the battle map. */
   senses: string | null;

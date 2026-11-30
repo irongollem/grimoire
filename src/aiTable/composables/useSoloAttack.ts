@@ -6,7 +6,7 @@ import type { PcAttackRow } from "@/types/pcAttack.types";
 import { rollDie, type DieSize } from "@/lib/dice/dice";
 import { NORMAL_ROLL, rollWithRules } from "@/lib/dice/diceRules";
 import { dnd5eDiceRules } from "@/systems/dnd5e/dice/rules";
-import { combatantDefenses, effectiveArmorClass, parseArmorClass, withinFiveFeet } from "@/rules/fight/targeting";
+import { attackedArmorClass, combatantDefenses, withinFiveFeet } from "@/rules/fight/targeting";
 import { attackLines, damageLine, type DamageMath } from "@/aiTable/lib/fight/pcAttack";
 import { attackEntryOf, d20FromFaces, damageDicePlan, damageFromFaces, facesFit } from "@/rules/fight/pcAttacks/entry";
 import type { BoardLine } from "@/aiTable/lib/fight/boardLines";
@@ -14,6 +14,11 @@ import { ActionRefused, type DiceAsk, type ResolutionContext } from "@/rules/fig
 import { applyDamage, rollDamageParts } from "@/rules/fight/resolution/damage";
 import { rollToHit } from "@/rules/fight/resolution/attack";
 import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
+import { attackRollMode } from "@/rules/combat/attackRoll";
+import type { D20Extras } from "@/rules/d20";
+import { rollPromptArgs } from "@/rules/rollPrompt";
+import { sourceKey } from "@/systems/dnd5e/engine/compose";
+import type { RollOffer } from "@/lib/dice/diceRules";
 import type { RunCombatant } from "@/types/encounter.types";
 import type { StatBlockEntry } from "@/types/statBlock.types";
 import type { RulesetKey } from "@/types/ruleset.types";
@@ -38,8 +43,10 @@ export interface ToHitAnswer {
   /** One face, or two for advantage or disadvantage; a typed roll gives the one face kept. */
   faces: number[];
   atTable: boolean;
-  /** What the player chose; conditions in the fight can still add to it. */
+  /** What the player picked, and only that: the engine composes it with every other source once, as the card did to count the dice. */
   mode: RollMode;
+  /** The ids of the offers the player ticked on the card (`toHitCard.offers`): they join the engine's one composition. */
+  accepted?: readonly string[];
 }
 
 export type DamageAnswer = { faces: number[]; atTable: boolean } | { roll: true };
@@ -49,6 +56,11 @@ export interface SoloAttackOptions {
   attackerId: () => string;
   /** The table's edition, for conditions and exhaustion. */
   ruleset: () => RulesetKey;
+  /**
+   * What the played character brings to a d20 beyond its conditions (features, level, proficiency bonus, scores); null
+   * until they have loaded, when nothing can be rolled (`toHitCard` is null).
+   */
+  extras: () => D20Extras | null;
 }
 
 export function useSoloAttack(options: SoloAttackOptions) {
@@ -63,7 +75,8 @@ export function useSoloAttack(options: SoloAttackOptions) {
 
   /** The AC to roll against; a creature with none to read cannot be attacked this way, and the player is never asked for a roll first. */
   function armorClassFor(c: RunCombatant): number | null {
-    const ac = parseArmorClass(effectiveArmorClass(c));
+    // The live copy, boons included once (Shield of Faith on a foe): what the server's attack is rolled against as well.
+    const ac = attackedArmorClass(store.combatants.find((x) => x.instance_id === c.instance_id) ?? c);
     if (ac === null) throw new ActionRefused(`${c.name} has no armour class to roll against`);
     return ac;
   }
@@ -81,6 +94,8 @@ export function useSoloAttack(options: SoloAttackOptions) {
       defensesFor: (c) =>
         combatantDefenses(c, { monsters: store.availableMonsters, npcs: store.availableNpcs, companions: [] }),
       saveBonusFor: () => null,
+      // The played character's features join its d20 rolls; nobody else in a solo fight has any.
+      creatureFor: (c) => (c.instance_id === options.attackerId() ? (options.extras() ?? {}) : {}),
       live: (c) => store.combatants.find((x) => x.instance_id === c.instance_id) ?? c,
       factionOf: (id) => store.combatants.find((x) => x.instance_id === id)?.faction_id ?? null,
       apply(command) {
@@ -150,19 +165,59 @@ export function useSoloAttack(options: SoloAttackOptions) {
     });
   }
 
-  /** Why the coming roll to hit has disadvantage from the map, or null. Shown before the dice are thrown. */
-  const toHitDisadvantage = computed<string | null>(() => {
+  /** The attack as the rules will take it: the same facts `rollToHit` is handed, worked out once, so the card and the engine decide from the same sources. */
+  function attackFacts(row: PcAttackRow, targetId: string) {
+    const entry = attackEntryOf(row);
+    const attacker = store.combatants.find((c) => c.instance_id === options.attackerId());
+    const target = store.combatants.find((c) => c.instance_id === targetId);
+    const attack = entry?.structured.attack;
+    if (!entry || !attack || !attacker || !target) return null;
+    // Without a map the distance is unknown: a melee attack is taken as made from next to the foe, a ranged one as not.
+    const near = withinFiveFeet(attacker, target) ?? row.kind === "melee";
+    const ranged = rangedFor(attacker, target, entry);
+    const delivery = attack.delivery === "melee_or_ranged" ? (near ? "melee" : "ranged") : attack.delivery;
+    return { entry, attack, attacker, target, near, ranged, delivery };
+  }
+
+  /**
+   * What the coming roll to hit already is, before the player's own pick: the bonus, every source of advantage or
+   * disadvantage undecided (the map's ranged facts, the foe's conditions, the character's features), and why. The card
+   * decides once with the pick; `rollToHit` gets only the pick, so the dice on screen are the dice the engine needs.
+   * Null while the character's features have not loaded.
+   */
+  /** The engine's answer for the coming attack before the player's pick, and the attacker it was asked of. Null until the facts are there. */
+  function attackAnswer(row: PcAttackRow, targetId: string) {
+    const extras = options.extras();
+    const facts = extras === null ? null : attackFacts(row, targetId);
+    if (extras === null || facts === null) return null;
+    const attacker = { ...extras, conditions: facts.attacker.conditions };
+    const answer = attackRollMode({
+      attacker,
+      target: { conditions: facts.target.conditions },
+      delivery: facts.delivery,
+      withinFiveFeet: facts.near,
+      hostileWithinFiveFeetOfAttacker: facts.ranged.hostileWithinFiveFeetOfAttacker,
+      longRange: facts.ranged.longRange,
+      ruleset: options.ruleset(),
+    });
+    return { answer, attacker, bonus: facts.attack.bonus };
+  }
+
+  const toHitCard = computed<{ bonus: number; modes: RollMode[]; reasons: string[]; offers: RollOffer[] } | null>(() => {
     const current = state.value;
     if (current.step !== "to_hit") return null;
-    const entry = attackEntryOf(current.row);
-    const attacker = store.combatants.find((c) => c.instance_id === options.attackerId());
-    const target = store.combatants.find((c) => c.instance_id === current.targetId);
-    if (!entry || !attacker || !target) return null;
-    const facts = rangedFor(attacker, target, entry);
-    if (facts.hostileWithinFiveFeetOfAttacker) return "Disadvantage: a foe is within 5 feet of you";
-    if (facts.longRange) return "Disadvantage: long range";
-    return null;
+    const asked = attackAnswer(current.row, current.targetId);
+    if (!asked) return null;
+    const args = rollPromptArgs(asked.answer, asked.attacker);
+    return { bonus: asked.bonus + asked.answer.bonus, modes: args.modes, reasons: args.reasons, offers: args.offers };
   });
+
+  /** The engine's own offers the player ticked, mapped back from the card's ids. A tick for an offer that is no longer there is dropped. */
+  function acceptedOffers(row: PcAttackRow, targetId: string, ids: readonly string[] | undefined) {
+    if (ids === undefined || ids.length === 0) return [];
+    const asked = attackAnswer(row, targetId);
+    return asked === null ? [] : asked.answer.offers.filter((o) => ids.includes(sourceKey(o)));
+  }
 
   /** Roll to hit with the player's faces. A hit moves on to damage; a miss spends the Action and ends the attack. */
   async function rollToHitWith(answer: ToHitAnswer): Promise<BoardLine[]> {
@@ -180,9 +235,8 @@ export function useSoloAttack(options: SoloAttackOptions) {
         ask.counts[20] === undefined
           ? { result: rollWithRules(dnd5eDiceRules, ask.counts, ask.modifier, NORMAL_ROLL, rollDie), byPerson: false }
           : { result: d20FromFaces(answer.faces, ask.mode ?? "normal", ask.modifier, ask.label), byPerson: answer.atTable });
-      // Without a map the distance is unknown: a melee attack is taken as made from next to the foe, a ranged one as not.
       const near = withinFiveFeet(attacker, target) ?? before.row.kind === "melee";
-      const outcome = await rollToHit(ctx, { attacker, entry, target, withinFiveFeet: near, ...rangedFor(attacker, target, entry), dmMode: answer.mode, silent: true });
+      const outcome = await rollToHit(ctx, { attacker, entry, target, withinFiveFeet: near, ...rangedFor(attacker, target, entry), dmMode: answer.mode, accepted: acceptedOffers(before.row, before.targetId, answer.accepted), silent: true });
       if (!outcome) throw new Error("The roll to hit came back empty");
       // PHB 2014 "Unseen Attackers and Targets": an attack gives the hider's place away, whether it hits or misses.
       // The roll above was made while still hidden, so it had the advantage.
@@ -258,5 +312,5 @@ export function useSoloAttack(options: SoloAttackOptions) {
     }
   }
 
-  return { state: readonly(state), toHitDisadvantage, aim, strike, cancel, pickTarget, rollToHit: rollToHitWith, rollDamage: rollDamageWith };
+  return { state: readonly(state), toHitCard, aim, strike, cancel, pickTarget, rollToHit: rollToHitWith, rollDamage: rollDamageWith };
 }

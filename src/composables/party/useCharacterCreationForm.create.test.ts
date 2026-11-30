@@ -147,7 +147,7 @@ describe("a 2024 background's origin feat comes with the character, not with a l
     fake.seed("class_features", [skilled]);
     fake.seed("backgrounds", [{
       id: "00000000-0000-4000-8000-000000000001", name: "Sage", ruleset: "2024", user_id: "user-1",
-      origin_feat: { name: "Skilled", variant: null }, feat_grant_name: "Skilled",
+      origin_feat: { feature_id: "feat-skilled", variant: null }, features: {},
       skill_proficiencies: [], tool_proficiencies: [], languages: [],
     }]);
     const form = mountForm();
@@ -181,5 +181,63 @@ describe("a 2024 background's origin feat comes with the character, not with a l
     expect(row?.class_choices).toMatchObject({ origin_feat_id: "feat-skilled", feats: ["feat-skilled"], skilled_skills: ["arcana"] });
     expect(row?.skill_proficiencies).toMatchObject({ arcana: "proficient" });
     expect(row).not.toHaveProperty("level_choices");
+  });
+
+  // Bug caught: finding the feat by its name's slug. A homebrew origin feat with an unusual name and key is granted by id.
+  it("grants a feat whose name matches nothing the book calls it, by the id the background holds", async () => {
+    fake.seed("class_features", [
+      skilled,
+      {
+        id: "feat-odd", name: "Hedge-Witch's Primer", conceptual_key: "hedge_witch_s_primer", kind: "feat", feat_category: "origin",
+        ruleset: "2024", user_id: "user-1", mechanics: {},
+      },
+    ]);
+    fake.seed("backgrounds", [{
+      id: "00000000-0000-4000-8000-000000000003", name: "Hedge Witch", ruleset: "2024", user_id: "user-1",
+      origin_feat: { feature_id: "feat-odd", variant: null }, features: {},
+      skill_proficiencies: [], tool_proficiencies: [], languages: [],
+    }]);
+    const form = mountForm();
+    (useAuthStore() as unknown as { user: { id: string } }).user = { id: "user-1" };
+    form.chooseRuleset("2024");
+    form.f.name = "Mora";
+    await flushPromises();
+    form.onBackgroundSelect("00000000-0000-4000-8000-000000000003");
+    await flushPromises();
+    expect(form.f.class_choices).toMatchObject({ origin_feat_id: "feat-odd", feats: ["feat-odd"] });
+  });
+
+  it("refuses to go on when the id names a feat this table cannot read", async () => {
+    fake.seed("backgrounds", [{
+      id: "00000000-0000-4000-8000-000000000004", name: "Lost", ruleset: "2024", user_id: "user-1",
+      origin_feat: { feature_id: "feat-gone", variant: null }, features: {},
+      skill_proficiencies: [], tool_proficiencies: [], languages: [],
+    }]);
+    const form = mountForm();
+    (useAuthStore() as unknown as { user: { id: string } }).user = { id: "user-1" };
+    form.chooseRuleset("2024");
+    form.f.name = "Ayla";
+    await flushPromises();
+    form.onBackgroundSelect("00000000-0000-4000-8000-000000000004");
+    await flushPromises();
+    expect(form.originFeatMessage.value).toBe("This background's origin feat is not in this table's books.");
+  });
+
+  // Bug caught: the importer and the migration store "no feat found" as origin_feat null + origin_feat_unresolved, which
+  // blocked nothing, so the character was made without its origin feat.
+  it("refuses to go on when the background's grant was cleared, and names the feat", async () => {
+    fake.seed("backgrounds", [{
+      id: "00000000-0000-4000-8000-000000000005", name: "Cleared", ruleset: "2024", user_id: "user-1",
+      origin_feat: null, origin_feat_unresolved: "Skilled", features: {},
+      skill_proficiencies: [], tool_proficiencies: [], languages: [],
+    }]);
+    const form = mountForm();
+    (useAuthStore() as unknown as { user: { id: string } }).user = { id: "user-1" };
+    form.chooseRuleset("2024");
+    form.f.name = "Ayla";
+    await flushPromises();
+    form.onBackgroundSelect("00000000-0000-4000-8000-000000000005");
+    await flushPromises();
+    expect(form.originFeatMessage.value).toContain("Skilled");
   });
 });

@@ -5,13 +5,15 @@ import type { RunCombatant } from "../../../types/encounter.types.ts";
 import type { MonsterStatBlock } from "../../../types/monster.types.ts";
 import type { SaveAbility, SaveCondition, SaveStructure, SrdConditionName, StatBlockEntry } from "../../../types/statBlock.types.ts";
 import { halveParts, imposedCondition, resolveSaveAction } from "../../combat/resolveAction.ts";
-import { autoFailsSave, saveBonusFromStatBlock, saveRollMode } from "../../combat/savingThrow.ts";
-import { getExhaustionD20Penalty, getExhaustionLevel, hasCondition, setExhaustionLevel } from "../../conditions.ts";
+import { autoFailsSave, saveBonusFromStatBlock, saveRollMode, savesAgainst } from "../../combat/savingThrow.ts";
+import { getExhaustionLevel, hasCondition, setExhaustionLevel } from "../../conditions.ts";
+import type { Sourced } from "../../../systems/dnd5e/engine/effects.types.ts";
+import { reasonLabels } from "../../../systems/dnd5e/engine/reasons.ts";
 import type { ResolvedAction, ResolvedSave } from "../fightState.ts";
 import { filterImmuneConditions } from "../targeting.ts";
 import { coverBonus } from "../terrain/sight.ts";
 import { rollBoons } from "./boonRolls.ts";
-import { ActionRefused, keptD20, rollD20, tracked, type ResolutionCommand, type ResolutionContext, type RollOptions } from "./context.ts";
+import { ActionRefused, d20CreatureOf, keptD20, rollD20, tracked, type ResolutionCommand, type ResolutionContext, type RollOptions } from "./context.ts";
 import { appliedDamage, applyDamage, rollDamageParts, type DamageAmount, type DamageApplied } from "./damage.ts";
 
 export interface SaveTargetResult {
@@ -21,7 +23,10 @@ export interface SaveTargetResult {
   /** Null for a combatant with no stat block (a party member): the UI asks the player's roll total. */
   bonus: number | null;
   mode: RollMode;
+  /** Why the roll is what it is, one sentence per source (`reasonLabels`). */
   reasons: string[];
+  /** Effects that would apply if a part of the save the fight does not state were known (`D20Result.offers`), for the DM to accept. */
+  offers: Sourced[];
   /** What cover added to this save: +2 or +5 on a Dexterity save against the acting creature, else 0. Included in `total`, not in `bonus`. */
   coverBonus: 0 | 2 | 5;
   /** Paralyzed, Stunned, Petrified or Unconscious on a Strength or Dexterity save: no roll is made. */
@@ -57,21 +62,23 @@ export function saveBonusFromBlock(block: MonsterStatBlock | null, ability: Save
  */
 export async function rollSaves(
   ctx: ResolutionContext,
-  input: { entry: StatBlockEntry; targets: RunCombatant[]; attacker?: RunCombatant } & RollOptions,
+  input: { entry: StatBlockEntry; targets: RunCombatant[]; attacker?: RunCombatant; magical?: boolean; /** Offers the DM accepted, by the target's instance id (`SaveTargetResult.offers`): they join that target's save when it is rolled again. */ accepted?: Readonly<Record<string, readonly Sourced[]>> } & RollOptions,
 ): Promise<SaveTargetResult[]> {
   const save = input.entry.structured.save;
   if (!save) throw new ActionRefused(`"${input.entry.name}" has no structured saving throw`);
   const results: SaveTargetResult[] = [];
   for (const target of input.targets) {
     const bonus = ctx.saveBonusFor(target, save.ability);
-    const { mode, reasons } = saveRollMode({ conditions: target.conditions, ability: save.ability, ruleset: ctx.ruleset });
+    const d20 = saveRollMode({ creature: d20CreatureOf(ctx, target), ability: save.ability, ruleset: ctx.ruleset, against: savesAgainst(save, input.magical), ...(input.accepted?.[target.instance_id] === undefined ? {} : { accepted: input.accepted[target.instance_id] }) });
+    const { mode } = d20;
+    const reasons = reasonLabels(d20.reasons, mode);
     // PHB 2014 ch. 9 "Cover": +2 or +5 on Dexterity saves. App convention: the effect starts at the creature using
     // it (an area with another origin is not modelled), and a target at total cover gets the three-quarters bonus
     // rather than a refusal, since an area can reach round a corner in ways this does not model.
     const cover = save.ability === "dex" && input.attacker && ctx.coverFor ? ctx.coverFor(input.attacker, target) : null;
     const coverSave = cover === null ? 0 : coverBonus(cover === "total" ? "three_quarters" : cover).dexSave;
-    const base = { target, ability: save.ability, dc: save.dc, bonus, coverBonus: coverSave, mode, reasons };
-    const penalty = getExhaustionD20Penalty(target.conditions, ctx.ruleset);
+    const base = { target, ability: save.ability, dc: save.dc, bonus, coverBonus: coverSave, mode, reasons, offers: d20.offers };
+    const d20Bonus = d20.bonus;
     const autoFail = autoFailsSave(target.conditions, save.ability);
     if (autoFail) {
       results.push({ ...base, autoFail: true, natural: null, total: null, success: false, roll: null });
@@ -84,8 +91,8 @@ export async function rollSaves(
     const roll = await rollD20(
       ctx,
       `${input.entry.name}: ${save.ability.toUpperCase()} save (DC ${save.dc})`,
-      bonus + penalty + coverSave,
-      mode,
+      bonus + d20Bonus + coverSave,
+      d20,
       target,
       input,
     );
@@ -95,8 +102,8 @@ export async function rollSaves(
     }
     const natural = keptD20(roll);
     // RULE bless (PHB "Bless"): the d4 is added to the saving throw, after the d20.
-    const boons = await rollBoons(ctx, target, "save", input);
-    const resolved = resolveSaveAction({ save, d20: natural, saveBonus: bonus + coverSave + boons.total, targetConditions: target.conditions, penalty });
+    const boons = await rollBoons(ctx, target, "save", input, d20);
+    const resolved = resolveSaveAction({ save, d20: natural, saveBonus: bonus + coverSave + boons.total, targetConditions: target.conditions, d20Bonus, floor: d20.floor });
     results.push({ ...base, autoFail: false, natural, total: resolved.roll.total, success: resolved.roll.success, roll });
   }
   return results;
@@ -203,7 +210,7 @@ export interface SaveResolved {
  */
 export async function resolveSaveOn(
   base: ResolutionContext,
-  input: { attacker: RunCombatant; entry: StatBlockEntry; targets: RunCombatant[]; magical?: boolean; concentration?: boolean } & RollOptions,
+  input: { attacker: RunCombatant; entry: StatBlockEntry; targets: RunCombatant[]; magical?: boolean; concentration?: boolean; accepted?: Readonly<Record<string, readonly Sourced[]>> } & RollOptions,
 ): Promise<SaveResolved> {
   const { ctx, issued } = tracked(base);
   const { attacker, entry } = input;

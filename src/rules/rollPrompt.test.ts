@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+import type { PassiveEffect } from "../systems/dnd5e/engine/effects.types.ts";
+import { askD20 } from "../systems/dnd5e/engine/resolve.ts";
+import { pickedModes } from "../systems/dnd5e/engine/situation.ts";
+import { d20Subject, type D20Creature } from "./d20.ts";
+import { rollPromptArgs } from "./rollPrompt.ts";
+
+const creature = (passive: PassiveEffect[], conditions: string[] = []): D20Creature => ({
+  conditions: conditions.map((name) => ({ name })),
+  features: [{ feature: { id: "f1", name: "Brave" }, mechanics: { passive } }],
+  proficiencyBonus: 3,
+});
+
+describe("rollPromptArgs", () => {
+  // Bug caught: a decided mode handed on, so a roll already cancelled to straight was tipped over by the player's pick.
+  it("hands every advantage and disadvantage on undecided", () => {
+    const c = creature([], ["Poisoned"]);
+    const answer = askD20(d20Subject(c), { ruleset: "2014", test: { roll: "attack" }, situation: pickedModes({ dm: "advantage" }) });
+    expect(answer.mode).toBe("normal");
+    expect(rollPromptArgs(answer, c).modes.sort()).toEqual(["advantage", "disadvantage"]);
+  });
+
+  // Bug caught: a bare "Poisoned" in the prompt, which does not say what it does to the roll.
+  it("names a source by what it gives", () => {
+    const c = creature([], ["Poisoned"]);
+    expect(rollPromptArgs(askD20(d20Subject(c), { ruleset: "2014", test: { roll: "attack" } }), c).reasons).toEqual(["Disadvantage: Poisoned"]);
+  });
+
+  // Bug caught: an effect the app cannot judge applied by itself, or was never shown to the player.
+  it("offers what the roll could not answer, worded with what it waits on", () => {
+    const c = creature([{ kind: "d20_mode", test: { roll: "save", against: ["frightened"] }, mode: "advantage" }]);
+    const args = rollPromptArgs(askD20(d20Subject(c), { ruleset: "2014", test: { roll: "save", ability: "wis" } }), c);
+    expect(args.modes).toEqual([]);
+    expect(args.offers).toEqual([expect.objectContaining({ label: "Brave: advantage against frightened", mode: "advantage" })]);
+  });
+
+  // Bug caught: an offered bonus that scales with the creature priced at the neutral 0.
+  it("prices an offered bonus for this creature, and leaves out one that adds nothing", () => {
+    const test = { roll: "save", against: ["poison"] } as const;
+    const c = creature([
+      { kind: "d20_bonus", test: { ...test, against: ["poison"] }, add: [{ kind: "proficiency" }], dice: "1d4" },
+      { kind: "d20_bonus", test: { ...test, against: ["poison"] }, add: [{ kind: "flat", value: 0 }] },
+    ]);
+    const args = rollPromptArgs(askD20(d20Subject(c), { ruleset: "2014", test: { roll: "save", ability: "con" } }), c);
+    expect(args.offers).toEqual([expect.objectContaining({ label: "Brave: +3 +1d4 against poison", modifier: 3, dice: "1d4" })]);
+  });
+
+  it("carries the floor and the dice of effects that apply", () => {
+    const c = creature([
+      { kind: "d20_floor", test: { roll: "check" }, min_die: 10 },
+      { kind: "d20_bonus", test: { roll: "check" }, add: [], dice: "1d4" },
+    ]);
+    const args = rollPromptArgs(askD20(d20Subject(c), { ruleset: "2014", test: { roll: "check", ability: "dex" } }), c);
+    expect(args).toMatchObject({ floor: 10, bonusDice: ["1d4"], offers: [] });
+  });
+});

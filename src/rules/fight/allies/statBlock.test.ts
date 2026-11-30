@@ -2,18 +2,19 @@ import { describe, expect, it } from "vitest";
 import type { Item } from "@/types/item.types";
 import type { PartyInventoryItem } from "@/types/inventory.types";
 import { NO_CASTING, type PlayerSheetRow, type PlayerSheets } from "../playerSheet";
+import { sheetsOf } from "@/test/playerSheets";
 import { allyAttackSpend, allySneakAttack, allyStatBlock } from "./statBlock";
 import type { CharacterClass } from "@/types/multiclass.types";
 import { settleSpend } from "../pcAttacks/gear";
 import type { StatBlockEntry } from "@/types/statBlock.types";
 
 const DAGGER = {
-  id: "dagger", name: "Dagger", item_type: "weapon", properties: ["finesse", "light", "thrown"], tags: [], subtype: null, charges: null,
+  id: "dagger", name: "Dagger", item_type: "weapon", armor: null, mechanics: {}, properties: ["finesse", "light", "thrown"], tags: [], subtype: null, charges: null,
   weapon_range: "20/60", damage_rolls: [{ dice: "1d4", type: "piercing" }],
 } as unknown as Item;
 
 const SHORTBOW = {
-  id: "bow", name: "Shortbow", item_type: "weapon", properties: ["ammunition", "two-handed"], tags: [], subtype: "Shortbow", charges: null, weapon_range: "80/320",
+  id: "bow", name: "Shortbow", item_type: "weapon", armor: null, mechanics: {}, properties: ["ammunition", "two-handed"], tags: [], subtype: "Shortbow", charges: null, weapon_range: "80/320",
   damage_rolls: [{ dice: "1d6", type: "piercing" }],
 } as unknown as Item;
 const CLAWS: StatBlockEntry = { name: "Claws", description: "", structured: { kind: "attack", source: "manual", attack: { delivery: "melee", bonus: 6, hit: [{ dice: "1d8+4", type: "slashing" }] } } };
@@ -28,16 +29,16 @@ const held = (id: string, itemId: string, name: string, over: Partial<PartyInven
   ({ id, item_id: itemId, library_item_id: null, name, quantity: 1, carried_by: "pm-1", slot: "main_hand", ...over }) as unknown as PartyInventoryItem;
 
 function sheets(over: { member?: Partial<PlayerSheetRow>; inventory?: PartyInventoryItem[]; items?: Item[] } = {}): PlayerSheets {
-  return {
+  return sheetsOf({
     members: [{
-      id: "pm-1", ruleset: "2014", ac_formula: null, class_choices: {},
+      id: "pm-1", ruleset: "2014", class_choices: {},
       str: 8, dex: 16, con: 12, int: 14, wis: 10, cha: 10, proficiency_bonus: 2, saving_throw_proficiencies: [], speed: 25, levels_spent: 1, custom_attacks: [], spell_slots: [],
       wildshape_state: null, ...over.member,
     }],
     inventory: over.inventory ?? [],
     items: over.items ?? [],
     beasts: [], casting: NO_CASTING,
-  };
+  });
 }
 
 const namesOf = (block: ReturnType<typeof allyStatBlock>) => (block?.actions ?? []).map((a) => a.name);
@@ -145,7 +146,7 @@ describe("allyStatBlock", () => {
 
   // A weapon with an internal magazine uses its charges (app rule, `useAmmoConsumption`). Bug caught: a spent magazine still offered.
   it("offers a charged ranged weapon only while it has charges", () => {
-    const gun = { id: "gun", name: "Laser Rifle", item_type: "weapon", properties: ["ammunition"], tags: [], subtype: "ranged", charges: 4, weapon_range: "100/300", damage_rolls: [{ dice: "1d8", type: "radiant" }] } as unknown as Item;
+    const gun = { id: "gun", name: "Laser Rifle", item_type: "weapon", armor: null, mechanics: {}, properties: ["ammunition"], tags: [], subtype: "ranged", charges: 4, weapon_range: "100/300", damage_rolls: [{ dice: "1d8", type: "radiant" }] } as unknown as Item;
     const spent = allyStatBlock(sheets({ inventory: [held("g1", "gun", "Laser Rifle", { current_charges: 0 })], items: [gun] }), "pm-1");
     const loaded = allyStatBlock(sheets({ inventory: [held("g1", "gun", "Laser Rifle", { current_charges: 1 })], items: [gun] }), "pm-1");
     expect(namesOf(spent)).toEqual(["Unarmed Strike"]);
@@ -177,7 +178,7 @@ describe("allyAttackSpend", () => {
 
   // Bug caught: a charged ammunition stack losing a unit of quantity instead of a charge.
   it("takes a charge from a charged stack", () => {
-    const cell = { id: "cell", name: "Energy Arrow", item_type: "ammunition", properties: [], tags: ["arrow"], subtype: null, charges: 6 } as unknown as Item;
+    const cell = { id: "cell", name: "Energy Arrow", item_type: "ammunition", armor: null, mechanics: {}, properties: [], tags: ["arrow"], subtype: null, charges: 6 } as unknown as Item;
     const row = stack("c1", "Energy Arrow", 1, "belt", { item_id: "cell", current_charges: 3 });
     const spend = allyAttackSpend(sheets({ inventory: [held("b1", "bow", "Shortbow"), row], items: [SHORTBOW, cell] }), "pm-1", "Shortbow");
     expect(spend?.writes).toEqual([{ kind: "charges", inventoryId: "c1", charges: 2 }]);

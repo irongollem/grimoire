@@ -19,7 +19,7 @@
         type="button"
         class="trait-roll-btn trait-atk-btn"
         title="Roll spell attack (d20 + attack bonus)"
-        @click.stop="emit('roll-attack', attackBonusFor(entry)!, entry.spell.name)"
+        @click.stop="emit('roll-d20', attackAsk(entry.spell.name, attackBonusFor(entry)!, { delivery: entry.spell.attack_type === 'melee_spell' ? 'melee' : 'ranged', with: 'spell' }))"
       >🎲 Atk {{ signedNum(attackBonusFor(entry)!) }}</button>
       <button
         v-if="entry.spell.damage_rolls?.length && entry.spell.mechanics_reviewed !== false"
@@ -64,6 +64,7 @@ import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
 import { useToast } from "@/composables/useToast";
 import { ROLL_BY_HAND_HINT, ROLL_BY_HAND_NOTICE } from "@/rules/spellcastingPolicy";
 import SpellEffectResolver from "@/components/spells/SpellEffectResolver.vue";
+import { attackAsk, type RunnerD20Ask } from "@/composables/encounters/runnerD20";
 
 const props = defineProps<{
   member: PartyMember;
@@ -173,7 +174,7 @@ async function cast(entry: CharacterSpellEntry) {
 
 const emit = defineEmits<{
   "roll-spell": [spell: Spell];
-  "roll-attack": [bonus: number, name: string];
+  "roll-d20": [ask: RunnerD20Ask];
   "roll-spell-save": [spell: Spell, dc: number];
 }>();
 </script>

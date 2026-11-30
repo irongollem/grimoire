@@ -20,7 +20,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(47);
+select plan(48);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
 select ('97600000-0000-4000-8000-00000000000' || n)::uuid, '00000000-0000-0000-0000-000000000000',
@@ -205,7 +205,11 @@ select is(pg_temp.assess('feat', 'f3'), 'true:-:-', 'an official feat of Grimoir
 delete from public.campaign_enabled_sources
  where campaign_id = '97600000-0000-4000-8000-0000000000c1' and source_slug = 'srd-2024';
 select is(pg_temp.assess('subclass', 'b1'), 'false:source:srd-2024', 'without the book the official subclass is flagged as source');
+update public.class_features set kind = 'feat', feat_category = 'general' where id = '97600000-0000-4000-8000-0000000000f1';
 select is(pg_temp.assess('feat', 'f1'), 'false:source:srd-2024', 'and so is an official feat of that book');
+-- #911 wave 5a: an official feature that is not a feat was only given to the character, so the DM is asked whatever the book.
+update public.class_features set kind = 'feature', feat_category = null where id = '97600000-0000-4000-8000-0000000000f1';
+select is(pg_temp.assess('feat', 'f1'), 'false:granted:-', 'an official feature that is not a feat waits for the DM');
 select is(pg_temp.assess('feat', 'f3'), 'true:-:-', 'but the chassis feat is approved with no sources at all');
 
 select is(pg_temp.assess('subclass', 'b2', 1), 'false:foreign:-',

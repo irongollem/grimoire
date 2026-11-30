@@ -200,7 +200,7 @@ import { usePickerCharacter } from "@/composables/party/usePickerCharacter";
 import { useAssignCharacterSpellSource, useCharacterSpells, useCharacterSpellsWithDetails } from "@/composables/party/useCharacterSpells";
 import { countPreparedAgainstLimit } from "@/rules/preparedSpellCount";
 import SpellList from "@/components/spells/SpellList.vue";
-import { useAllCustomSubclasses } from "@/composables/rules/useCustomSubclasses";
+import { useClassDefinitionsByIds } from "@/composables/rules/useClassDefinitionsByIds";
 import { subclassExpandedSpellIds } from "@/levelup/subclassSpells";
 import PlayerMySpells from "@/components/spells/PlayerMySpells.vue";
 import PlayerInnateSpells from "@/components/spells/PlayerInnateSpells.vue";
@@ -217,7 +217,6 @@ import type { CharacterClass } from "@/types/multiclass.types";
 import { SPELL_SCHOOLS, computeMaxPrepared } from "@/types/spell.types";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { levelsSpent } from "@/lib/party/classLabel";
-import { useAllCustomClasses, useAllSystemClasses } from "@/composables/rules/useCustomClasses";
 import { computeSpellcastingByClass } from "@/rules/spellcastingByClass";
 import { castingFor, castingListName, limitAtClassLevel, subclassPreparedLimit } from "@/rules/subclassCasting";
 import { provideCharacterRuleset, useRuleset } from "@/composables/rules/useRuleset";
@@ -296,20 +295,19 @@ async function acknowledgeRulesetReview() {
     acknowledgingRulesetReview.value = false;
   }
 }
-const { data: allSystemClasses } = useAllSystemClasses();
-const { data: allCustomClasses } = useAllCustomClasses();
+// The character's own definitions by id, not an edition-filtered list.
+const { definitions: classDefinitions } = useClassDefinitionsByIds(characterClasses);
 function definitionFor(entry: CharacterClass | null | undefined) {
   if (entry?.class_definition_kind === "system" && entry.class_definition_id) {
-    return (allSystemClasses.value ?? []).find(definition => definition.id === entry.class_definition_id) ?? null;
+    return classDefinitions.value.system.find(definition => definition.id === entry.class_definition_id) ?? null;
   }
   if (entry?.class_definition_kind === "custom" && entry.class_definition_id) {
-    return (allCustomClasses.value ?? []).find(definition => definition.id === entry.class_definition_id) ?? null;
+    return classDefinitions.value.custom.find(definition => definition.id === entry.class_definition_id) ?? null;
   }
   return null;
 }
-const { data: allSubclasses } = useAllCustomSubclasses();
 const subclassOfEntry = (entry: CharacterClass | null | undefined) =>
-  (allSubclasses.value ?? []).find((s) => s.id === entry?.subclass_definition_id) ?? null;
+  classDefinitions.value.subclasses.find((s) => s.id === entry?.subclass_definition_id) ?? null;
 const classData = computed(() => definitionFor(memberClassEntry.value));
 // A row casts from its class, or from its subclass when the class does not (an Eldritch Knight).
 const memberCasting = computed(() => castingFor(classData.value, subclassOfEntry(memberClassEntry.value)));
@@ -402,7 +400,7 @@ const spellcastingByClass = computed(() => {
   return computeSpellcastingByClass(
     m,
     list,
-    { system: allSystemClasses.value ?? [], custom: allCustomClasses.value ?? [], subclasses: allSubclasses.value ?? [] },
+    classDefinitions.value,
     ruleset.value,
   );
 });

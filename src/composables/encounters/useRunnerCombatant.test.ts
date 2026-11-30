@@ -17,13 +17,14 @@ const store = vi.hoisted(() => ({
 vi.mock("@/stores/encounterRun", () => ({ useEncounterRunStore: () => store }));
 vi.mock("@/composables/party/useParty", async () => {
   const { ref: r } = await import("vue");
-  return { useParty: () => ({ data: r([]) }) };
+  return { useParty: () => ({ data: r([{ id: "pm", wildshape_state: null }]) }) };
 });
 vi.mock("@/composables/encounters/useDiscoveredMonsters", () => ({ useAutoDiscoverMonsters: () => ({ mutateAsync: discover }) }));
 vi.mock("@/composables/party/useConcentration", () => ({
   useConcentration: () => ({ rollConcentrationSave: vi.fn(), endConcentration: vi.fn() }),
 }));
-vi.mock("@/composables/party/useArmorClass", () => ({ useArmorClass: () => ({ acFor: () => 10 }) }));
+// The sheet AC with the conditions it is asked with: one more for each condition on the combatant.
+vi.mock("@/composables/party/useArmorClass", () => ({ useArmorClass: () => ({ acFor: (_m: unknown, conditions: unknown[] = []) => 10 + conditions.length }) }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({}) }));
 
 import { useRunnerCombatant } from "./useRunnerCombatant";
@@ -86,6 +87,28 @@ describe("useRunnerCombatant: the HP field", () => {
     const { api } = setup(monster("goblin"));
     api.handleSetHp("0");
     expect(store.setHp).toHaveBeenCalledWith("goblin", 0);
+  });
+});
+
+describe("useRunnerCombatant displayAc", () => {
+  // Bug caught: a party member's AC shown without the combatant's own conditions (a Shield of Faith put on it in the fight).
+  it("shows a party member's sheet AC worked out with the combatant's conditions", () => {
+    const pc = { instance_id: "p", type: "player", party_member_id: "pm", ac: "12", conditions: [{ name: "Shield of Faith" }] } as unknown as RunCombatant;
+    expect(setup(pc).api.displayAc.value).toBe("11");
+  });
+});
+
+describe("useRunnerCombatant displayAc with a boon on a printed AC", () => {
+  const boon = { name: "Shield of Faith", grants: { ac: 2 } };
+  // Bug caught: a monster's (or a Wild Shape form's) printed AC showed without the +2 its attacks are rolled against.
+  it("shows the AC attacks use when a boon applies to a printed AC", () => {
+    const goblin = { ...monster("goblin"), ac: "15 (leather armor)", conditions: [boon] } as unknown as RunCombatant;
+    expect(setup(goblin).api.displayAc.value).toBe("17");
+  });
+
+  it("keeps the printed text when no boon applies", () => {
+    const goblin = { ...monster("goblin"), ac: "15 (leather armor)" } as unknown as RunCombatant;
+    expect(setup(goblin).api.displayAc.value).toBe("15 (leather armor)");
   });
 });
 

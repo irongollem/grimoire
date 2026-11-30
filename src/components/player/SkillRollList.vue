@@ -10,7 +10,9 @@
           density="list"
           :label="skill.label"
           :ability="skill.ability"
-          :bonus="skillBonusValue(skill)"
+          :bonus="answerFor(skill).modifier"
+          :badge="hintFor(skill).badge"
+          :reason="hintFor(skill).title"
           :level="profLevel(skill.key)"
           @roll="(mode) => rollSkill(skill, mode)"
         />
@@ -24,7 +26,9 @@
       density="compact"
       :label="skill.label"
       :ability="skill.ability"
-      :bonus="skillBonusValue(skill)"
+      :bonus="answerFor(skill).modifier"
+      :badge="hintFor(skill).badge"
+      :reason="hintFor(skill).title"
       :level="profLevel(skill.key)"
       @roll="(mode) => rollSkill(skill, mode)"
     />
@@ -35,7 +39,6 @@
 import { computed } from "vue";
 import SkillRollRow from "@/components/player/SkillRollRow.vue";
 import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
-import { combineModes } from "@/systems/dnd5e/dice/rollMode";
 import { useSpeaker } from "@/composables/party/useSpeaker";
 import { useCampaignMessages } from "@/composables/campaign/useCampaignMessages";
 import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
@@ -43,28 +46,24 @@ import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
 import { useCampaignStore } from "@/stores/campaign";
 import { useAuthStore } from "@/stores/auth";
 import { useWhisperRecipients } from "@/composables/campaign/useWhisperRecipients";
-import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
-import { skillCheckBonus, type JackOfAllTrades } from "@/rules/skillCheck";
+import { rollHint, type CharacterRolls } from "@/composables/party/characterRolls";
 import { SKILLS } from "@/types/party.types";
 import type { PartyMember, SkillProficiencies } from "@/types/party.types";
 
 /**
  * The eighteen skills, one roll each: the Skills tab's list and Hearth's compact
  * grid are this one component, so the immersive whisper, the young-player
- * exception, roll modes and the Exhaustion penalty live here once.
+ * exception and the roll live here once. What a skill adds and the mode it rolls
+ * at are the engine's answer (`rolls.check`): conditions, Jack of All Trades,
+ * Exhaustion and Wild Shape scores are all in it.
  */
-const { member, checkDisadvantage, checkPenalty, overrideScores, density = "list" } = defineProps<{
+const { member, rolls, density = "list" } = defineProps<{
   member: PartyMember;
-  checkDisadvantage: boolean;
-  /** 2024-only flat Exhaustion penalty to every ability check (0 under 2014, see `checkDisadvantage`). */
-  checkPenalty: number;
-  /** Beast ability scores override STR/DEX/CON when wildshaped */
-  overrideScores?: { str: number; dex: number; con: number; int: number; wis: number; cha: number };
+  rolls: CharacterRolls;
   density?: "list" | "compact";
 }>();
 const emit = defineEmits<{ roll: [result: { label: string; dice: number; modifier: number; total: number; masked?: boolean }] }>();
 
-const { jack, settledJack } = useJackOfAllTrades(() => member);
 const halves = [SKILLS.slice(0, 9), SKILLS.slice(9)];
 
 const { sendFlavorMessage } = useCampaignMessages();
@@ -96,10 +95,11 @@ const canWhisperDm = computed(() => {
 function profLevel(key: keyof SkillProficiencies) {
   return member.skill_proficiencies?.[key] ?? "none";
 }
-function skillBonusValue(skill: (typeof SKILLS)[number], jackOfAllTrades: JackOfAllTrades = jack.value) {
-  // When wildshaped, use beast STR/DEX/CON; player keeps INT/WIS/CHA proficiency
-  // bonuses. Shared with the Hide action's Stealth roll via `@/rules/skillCheck`.
-  return skillCheckBonus(member, skill.key, jackOfAllTrades, overrideScores);
+function answerFor(skill: (typeof SKILLS)[number]) {
+  return rolls.check(skill.ability, skill.key);
+}
+function hintFor(skill: (typeof SKILLS)[number]) {
+  return rollHint(answerFor(skill));
 }
 
 const IMMERSIVE_SKILL_KEYS = new Set([
@@ -126,18 +126,14 @@ function immersiveFlavor(label: string): string {
   return `makes a check`;
 }
 
-function modeTag(mode: RollMode) {
-  return mode === "advantage" ? " (Adv)" : mode === "disadvantage" ? " (Dis)" : "";
-}
-
 async function rollSkill(skill: (typeof SKILLS)[number], override: RollMode | null = null) {
   const isImmersive =
     campaignStore.activeCampaign?.immersive_rolls && IMMERSIVE_SKILL_KEYS.has(skill.key) && canWhisperDm.value;
-  // Player-picked mode (long-press/right-click) combined with any
-  // condition-imposed disadvantage: opposing sources cancel to normal (5e RAW).
-  const mode: RollMode = combineModes(override ?? "normal", checkDisadvantage ? "disadvantage" : "normal");
-  // The class rows decide Jack of All Trades; a roll waits for them rather than score short.
-  const modifier = skillBonusValue(skill, await settledJack()) + checkPenalty;
+  // The features decide the roll (Jack of All Trades, Reliable Talent); it waits for them rather than score short.
+  await rolls.settled();
+  const answer = rolls.check(skill.ability, skill.key);
+  // Every source of advantage or disadvantage, and the player's pick, go in undecided: the dice rules combine them once.
+  const args = rolls.args(answer, answer.base, override);
   const name = speakerName(member);
 
   if (isImmersive) {
@@ -145,21 +141,19 @@ async function rollSkill(skill: (typeof SKILLS)[number], override: RollMode | nu
     await sendFlavorMessage(immersiveFlavor(label), skill.label).catch((e) => reportChatFailure(e, "announce the check in the chat"));
     const result = await promptRoll({
       counts: { 20: 1 },
-      modifier,
       label,
-      mode,
+      ...args,
       recipientUserId: dmUserId.value,
       senderName: name,
     });
-    if (result) emit("roll", { label, dice: 0, modifier, total: 0, masked: true });
+    if (result) emit("roll", { label, dice: 0, modifier: args.modifier, total: 0, masked: true });
     return;
   }
 
-  const fullLabel = `${skill.label} Check` + modeTag(mode);
-  const result = await promptRoll({ counts: { 20: 1 }, modifier, label: fullLabel, mode });
+  const result = await promptRoll({ counts: { 20: 1 }, label: `${skill.label} Check`, ...args });
   if (!result) return;
   const kept = result.breakdown.find((d) => !d.dropped)!;
-  // The label as rolled: it carries a mode picked on the sheet's control.
-  emit("roll", { label: result.label, dice: kept.val, modifier, total: result.total });
+  // The label as rolled: it carries the mode the prompt settled on.
+  emit("roll", { label: result.label, dice: kept.val, modifier: result.modifier, total: result.total });
 }
 </script>

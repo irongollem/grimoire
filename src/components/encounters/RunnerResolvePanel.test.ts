@@ -33,6 +33,7 @@ const aria = fighter("p1", "Aria", "party", { type: "player", initiative: 5 });
 const mocks = vi.hoisted(() => ({
   res: {
     armorClassFor: vi.fn(() => 14),
+    creatureFor: vi.fn(() => ({})),
     defensesFor: vi.fn(),
     saveBonusFor: vi.fn(),
     resolveAttack: vi.fn(),

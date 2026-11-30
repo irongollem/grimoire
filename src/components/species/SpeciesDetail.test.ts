@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { shallowMount } from "@vue/test-utils";
-import { reactive, ref } from "vue";
+import { computed, reactive, ref } from "vue";
 import SpeciesDetail from "./SpeciesDetail.vue";
 import type { Species } from "@/types/species.types";
 
@@ -30,6 +30,18 @@ const mocks = vi.hoisted(() => ({
   create: vi.fn().mockResolvedValue({ id: "new-species" }),
   update: vi.fn().mockResolvedValue({ id: "existing-species" }),
 }));
+// A species lists its traits by id; the rows are read apart. Held still here, so a test says which rows exist and when they arrive.
+const traits = vi.hoisted(() => ({ rows: new Map<string, unknown>(), pending: { value: false }, error: { value: false } }));
+vi.mock("@/composables/features/useSpeciesGrants", () => ({
+  useSpeciesTraits: () => ({
+    rowsById: ref(traits.rows),
+    rowsOf: (map: Record<string, string[]> | null | undefined) =>
+      Object.values(map ?? {}).flat().flatMap((id) => (traits.rows.has(id) ? [traits.rows.get(id)] : [])),
+    isPending: computed(() => traits.pending.value),
+    isError: computed(() => traits.error.value),
+  }),
+}));
+vi.mock("@/composables/rules/useRuleset", () => ({ useRuleset: () => ({ ruleset: ref("2024") }) }));
 vi.mock("@/composables/rules/useSpecies", () => ({
   useCreateSpecies: () => ({ mutateAsync: mocks.create }),
   useUpdateSpecies: () => ({ mutateAsync: mocks.update }),
@@ -41,7 +53,7 @@ const stubs = {
   AppCheckbox: true,
   CampaignScopeField: true,
   TagInput: true,
-  TraitSection: true,
+  SpeciesTraitSection: true,
   SpeciesSpellGrants: true,
   AppButton: true,
   AppInput: true,
@@ -56,6 +68,9 @@ function mountDetail(species: Species | null = null) {
 describe("SpeciesDetail scope default", () => {
   beforeEach(() => {
     activeCampaignId.value = "campaign-1";
+    traits.rows = new Map();
+    traits.pending.value = false;
+    traits.error.value = false;
     mocks.create.mockClear();
     mocks.update.mockClear();
   });
@@ -108,8 +123,8 @@ describe("SpeciesDetail scope default", () => {
       name: "Gnome",
       speed: { walk: 30 },
       subraces: [
-        { name: "Deep", description: "", traits: [], size: "small", speed: { walk: 25, swim: 20 }, languages: ["Undercommon"] },
-        { name: "Rock", description: "", traits: [] },
+        { name: "Deep", description: "", features: {}, size: "small", speed: { walk: 25, swim: 20 }, languages: ["Undercommon"] },
+        { name: "Rock", description: "", features: {} },
       ],
     } as unknown as Species);
     await (wrapper.vm as unknown as { save: () => Promise<void> }).save();
@@ -120,20 +135,69 @@ describe("SpeciesDetail scope default", () => {
     expect(subraces[1]).not.toHaveProperty("languages");
   });
 
-  it("saves a trait's carries_as_larger flag on the species and on a subrace (#1288: it was lost between load and save)", async () => {
+  // Bug caught (#1288 in its new form): the editor held a trait as words only, so a save wrote back a row without the effect
+  // that makes it Powerful Build, or as a new row (losing the old one's id), and the species stopped carrying double.
+  it("saves each loaded trait row back with its id and its effects, on the species and on a subrace", async () => {
+    traits.rows = new Map([
+      ["t1", { id: "t1", name: "Heft", description: "", mechanics: { passive: [{ kind: "size", purpose: "carry", steps: 1 }] } }],
+      ["t2", { id: "t2", name: "Eyes", description: "", mechanics: {} }],
+      ["t3", { id: "t3", name: "Big Heft", description: "", mechanics: { passive: [{ kind: "size", purpose: "carry", steps: 1 }] } }],
+    ]);
     const wrapper = mountDetail({
       id: "s1",
       campaign_id: null,
       name: "Stoutfolk",
       speed: { walk: 30 },
-      traits: [{ name: "Heft", description: "", carries_as_larger: true }, { name: "Eyes", description: "" }],
-      subraces: [{ name: "Big", description: "", traits: [{ name: "Heft", description: "", carries_as_larger: true }] }],
+      features: { "1": ["t1", "t2"] },
+      subraces: [{ name: "Big", description: "", features: { "1": ["t3"] } }],
     } as unknown as Species);
     await (wrapper.vm as unknown as { save: () => Promise<void> }).save();
     const update = mocks.update.mock.calls[0][0].update;
-    expect(update.traits[0].carries_as_larger).toBe(true);
-    expect(update.traits[1].carries_as_larger).not.toBe(true);
-    expect(update.subraces[0].traits[0].carries_as_larger).toBe(true);
+    expect(update.traits).toEqual([
+      { id: "t1", name: "Heft", description: "", mechanics: { passive: [{ kind: "size", purpose: "carry", steps: 1 }] } },
+      { id: "t2", name: "Eyes", description: "", mechanics: {} },
+    ]);
+    expect(update.subraces[0].traits).toEqual([
+      { id: "t3", name: "Big Heft", description: "", mechanics: { passive: [{ kind: "size", purpose: "carry", steps: 1 }] } },
+    ]);
+    expect(update.subraces[0]).not.toHaveProperty("features");
+  });
+
+  // Bug caught: saving before the trait rows arrived wrote an empty trait list over the species' traits.
+  it("does not save an existing species until its trait rows have loaded", async () => {
+    traits.pending.value = true;
+    const wrapper = mountDetail({ id: "s1", campaign_id: null, name: "Slow", speed: { walk: 30 }, features: { "1": ["t1"] } } as unknown as Species);
+    await (wrapper.vm as unknown as { save: () => Promise<void> }).save();
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect((wrapper.vm as unknown as { canSave: boolean }).canSave).toBe(false);
+  });
+
+  // Bug caught: drafts built from a failed or short trait read were marked loaded, and Save deleted every row the drafts lacked.
+  it("does not save while the trait read failed or returned fewer rows than the species lists", async () => {
+    traits.error.value = true;
+    const failed = mountDetail({ id: "s1", campaign_id: null, name: "Down", speed: { walk: 30 }, features: { "1": ["t1"] } } as unknown as Species);
+    await (failed.vm as unknown as { save: () => Promise<void> }).save();
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect((failed.vm as unknown as { canSave: boolean }).canSave).toBe(false);
+
+    traits.error.value = false;
+    traits.rows = new Map([["t1", { id: "t1", name: "Only", description: "", mechanics: {} }]]);
+    const short = mountDetail({ id: "s2", campaign_id: null, name: "Short", speed: { walk: 30 }, features: { "1": ["t1", "t2"] } } as unknown as Species);
+    await (short.vm as unknown as { save: () => Promise<void> }).save();
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect((short.vm as unknown as { canSave: boolean }).canSave).toBe(false);
+  });
+
+  // Bug caught: a half-filled effect saved as whatever the parser could read, so a DM who meant a darkvision range saved a
+  // trait with no effect and no word about it. (The editor's own draft is what can be incomplete: rows load parsed.)
+  it("refuses to save a trait whose effect was left half filled in, and says what is wrong", async () => {
+    traits.rows = new Map([["t1", { id: "t1", name: "Odd", description: "", mechanics: {} }]]);
+    const wrapper = mountDetail({ id: "s1", campaign_id: null, name: "Odd", speed: { walk: 30 }, features: { "1": ["t1"] } } as unknown as Species);
+    const vm = wrapper.vm as unknown as { save: () => Promise<void>; form: { traits: { mechanics: unknown }[] } };
+    vm.form.traits[0]!.mechanics = { passive: [{ kind: "sense" }] };
+    await vm.save();
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect(wrapper.text()).toMatch(/incomplete|fill in|invalid|sense/i);
   });
 
   it("blocks the save and says why when nothing gives a walking speed", async () => {
@@ -143,8 +207,8 @@ describe("SpeciesDetail scope default", () => {
       name: "Wisp",
       speed: { fly: 30 },
       subraces: [
-        { name: "A", description: "", traits: [], speed: { walk: 25 } },
-        { name: "B", description: "", traits: [] },
+        { name: "A", description: "", features: {}, speed: { walk: 25 } },
+        { name: "B", description: "", features: {} },
       ],
     } as unknown as Species);
     await (wrapper.vm as unknown as { save: () => Promise<void> }).save();
@@ -160,8 +224,8 @@ describe("SpeciesDetail scope default", () => {
       name: "Heritage",
       speed: null,
       subraces: [
-        { name: "A", description: "", traits: [], speed: { walk: 25 } },
-        { name: "B", description: "", traits: [], speed: { walk: 30 } },
+        { name: "A", description: "", features: {}, speed: { walk: 25 } },
+        { name: "B", description: "", features: {}, speed: { walk: 30 } },
       ],
     } as unknown as Species);
     await (wrapper.vm as unknown as { save: () => Promise<void> }).save();
@@ -204,7 +268,7 @@ describe("SpeciesDetail scope default", () => {
     });
 
     it("leaves the AI mark alone when only tags change, and marks the entry edited when its content does", async () => {
-      const ai = { ...base, ai_provenance: { model: "gpt", edited: false }, tags: [], traits: null, languages: [], subraces: null, granted_spells: [], description: null, size: null, ability_score_increases: null } as unknown as Species;
+      const ai = { ...base, ai_provenance: { model: "gpt", edited: false }, tags: [], features: {}, languages: [], subraces: null, granted_spells: [], description: null, size: null, ability_score_increases: null } as unknown as Species;
       expect((await saved(ai, (f) => { f.tags = ["owls"]; })).ai_provenance).toEqual({ model: "gpt", edited: false });
       expect((await saved(ai, (f) => { f.name = "Owlkin"; })).ai_provenance).toEqual({ model: "gpt", edited: true });
       expect((await saved(ai, (f) => { f.languages = ["Elvish"]; })).ai_provenance).toEqual({ model: "gpt", edited: true });

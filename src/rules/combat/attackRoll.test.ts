@@ -1,7 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { attackRollMode, autoCritOnHit, resolveAttack } from "./attackRoll.ts";
+import type { AppliedCondition } from "../../types/condition.types.ts";
+import type { RollMode } from "../../systems/dnd5e/dice/rollMode.ts";
+import type { PassiveEffect } from "../../systems/dnd5e/engine/effects.types.ts";
+import { reasonLabels } from "../../systems/dnd5e/engine/reasons.ts";
+import { attackRollMode as attackAnswer, attackWith, autoCritOnHit, entryWith, resolveAttack } from "./attackRoll.ts";
 
-const base = { attackerConditions: [], targetConditions: [], delivery: "melee" as const, withinFiveFeet: true, ruleset: "2014" as const };
+const base = { attackerConditions: [] as AppliedCondition[], targetConditions: [] as AppliedCondition[], delivery: "melee" as const, withinFiveFeet: true, ruleset: "2014" as const };
+
+/** The answer for two creatures known by their conditions; `reasons` in words, as the fight shows them. */
+function attackRollMode(input: Omit<Parameters<typeof attackAnswer>[0], "attacker" | "target"> & { attackerConditions: readonly AppliedCondition[]; targetConditions: readonly AppliedCondition[] }) {
+  const { attackerConditions, targetConditions, ...rest } = input;
+  const answer = attackAnswer({ ...rest, attacker: { conditions: attackerConditions }, target: { conditions: targetConditions } });
+  return { ...answer, reasons: reasonLabels(answer.reasons, answer.mode) };
+}
+const feature = (passive: PassiveEffect[]) => [{ feature: { id: "f", name: "Hunter's Eye" }, mechanics: { passive } }];
 
 describe("attackRollMode", () => {
   // SRD 5.2 "Conditions" (Poisoned, Invisible, Stunned, Prone), "Ranged Attacks in Close Combat"; PHB 2014 Exhaustion level 3 = disadvantage on attack rolls, 2024 uses a flat penalty instead
@@ -58,7 +70,7 @@ describe("attackRollMode", () => {
   it("a hostile next to the attacker, not the target, gives a ranged attack on a far target disadvantage (PHB 2014 ch. 9 \"Ranged Attacks in Close Combat\")", () => {
     const r = attackRollMode({ ...base, delivery: "ranged", withinFiveFeet: false, hostileWithinFiveFeetOfAttacker: true });
     expect(r.mode).toBe("disadvantage");
-    expect(r.reasons).toEqual(["ranged attack with an enemy within 5 ft of the attacker"]);
+    expect(r.reasons).toEqual(["Ranged attack with an enemy within 5 ft"]);
   });
   it("close combat and long range together are still one disadvantage, not two that cancel anything", () => {
     const r = attackRollMode({ ...base, delivery: "ranged", withinFiveFeet: false, hostileWithinFiveFeetOfAttacker: true, longRange: true });
@@ -100,7 +112,7 @@ describe("autoCritOnHit", () => {
     [[{ name: "Paralyzed" }], false, false],
     [[{ name: "Stunned" }], true, false],
     [[], true, false],
-  ])("%j within5=%s", (c, w, e) => expect(autoCritOnHit(c, w)).toBe(e));
+  ])("%j within5=%s", (c, w, e) => expect(autoCritOnHit({ conditions: c }, w, "2014")).toBe(e));
 });
 
 describe("resolveAttack", () => {
@@ -122,6 +134,84 @@ describe("resolveAttack", () => {
     expect(resolveAttack({ d20: 5, bonus: 0, targetAc: 10, autoCrit: true }).critical).toBe(false);
   });
   it("applies the exhaustion penalty", () => {
-    expect(resolveAttack({ d20: 12, bonus: 4, targetAc: 16, penalty: -2 }).hit).toBe(false);
+    expect(resolveAttack({ d20: 12, bonus: 4, targetAc: 16, d20Bonus: -2 }).hit).toBe(false);
+  });
+  // Bug: a floor on the natural roll (Reliable Talent's kind) was ignored on an attack, or it moved the natural 1 and 20 too.
+  it("a floor raises the die the total uses but never the natural 1 that always misses", () => {
+    expect(resolveAttack({ d20: 4, bonus: 5, targetAc: 15, floor: 10 })).toMatchObject({ total: 15, hit: true });
+    expect(resolveAttack({ d20: 1, bonus: 20, targetAc: 5, floor: 10 })).toMatchObject({ natural: 1, fumble: true, hit: false });
+  });
+});
+
+describe("one composition: features, facts and picks are sources like the conditions", () => {
+  // Bug: the attacker's own features never reached the roll, so a feature's advantage was lost in a fight.
+  it("an attacker's feature gives advantage that cancels a condition's disadvantage", () => {
+    const features = feature([{ kind: "d20_mode", test: { roll: "attack", delivery: "ranged" }, mode: "advantage" }]);
+    const poisoned = { conditions: [{ name: "Poisoned" }], features };
+    expect(attackAnswer({ attacker: poisoned, target: { conditions: [] }, delivery: "ranged", withinFiveFeet: false, ruleset: "2024" }).mode).toBe("normal");
+    expect(attackAnswer({ attacker: poisoned, target: { conditions: [] }, delivery: "melee", withinFiveFeet: true, ruleset: "2024" }).mode).toBe("disadvantage");
+  });
+
+  // Bug: the 2024 Exhaustion penalty was added by each caller, and the one that forgot (the tactics' save chance) was wrong.
+  it("the 2024 Exhaustion penalty comes out of the answer's bonus, and 2014 has none", () => {
+    const tired = [{ name: "Exhaustion", level: 3 }];
+    expect(attackAnswer({ attacker: { conditions: tired }, target: { conditions: [] }, delivery: "melee", withinFiveFeet: true, ruleset: "2024" }).bonus).toBe(-6);
+    expect(attackAnswer({ attacker: { conditions: tired }, target: { conditions: [] }, delivery: "melee", withinFiveFeet: true, ruleset: "2014" }).bonus).toBe(0);
+  });
+
+  // Bug: the DM's mode and the player's pick were combined pairwise outside the roll, so a third source could flip them.
+  it("the DM's mode and the player's pick are sources: either one cancels a condition's disadvantage into a straight roll", () => {
+    const r = (dm: RollMode | undefined, player: RollMode | undefined) =>
+      attackAnswer({ attacker: { conditions: [{ name: "Poisoned" }] }, target: { conditions: [] }, delivery: "melee", withinFiveFeet: true, ruleset: "2024", dmMode: dm, playerMode: player });
+    expect(r("advantage", undefined).mode).toBe("normal");
+    expect(r(undefined, "advantage").mode).toBe("normal");
+    expect(r("advantage", "advantage").mode).toBe("normal");
+    expect(reasonLabels(r("advantage", undefined).reasons, "normal")).toEqual(["DM sets advantage (advantage)", "Poisoned (disadvantage)"]);
+  });
+
+  it("says whose effect it is: the target's condition reads \"target ...\", the attacker's by its name", () => {
+    const answer = attackAnswer({ attacker: { conditions: [{ name: "Poisoned" }] }, target: { conditions: [{ name: "Stunned" }] }, delivery: "melee", withinFiveFeet: true, ruleset: "2024" });
+    expect(reasonLabels(answer.reasons)).toEqual(["target Stunned", "Poisoned"]);
+  });
+
+  it("states Dodging as the target's", () => {
+    expect(attackRollMode({ ...base, targetConditions: [{ name: "Dodging" }] }).reasons).toEqual(["target is Dodging"]);
+  });
+
+  it("an attack that does not say whether the attacker is near offers Prone's advantage and disadvantage instead of picking one", () => {
+    const answer = attackAnswer({ attacker: { conditions: [] }, target: { conditions: [{ name: "Prone" }] }, ruleset: "2014" });
+    expect(answer.mode).toBe("normal");
+    expect(answer.offers).toHaveLength(2);
+  });
+
+  // Bug: Dodging read the attacker's Invisible only on the attacker, never offered itself as a fact of the roll.
+  it("Dodging is a fact of the roll: it cancels a feature's advantage like any source", () => {
+    const features = feature([{ kind: "d20_mode", test: { roll: "attack" }, mode: "advantage" }]);
+    expect(attackAnswer({ attacker: { conditions: [], features }, target: { conditions: [{ name: "Dodging" }] }, delivery: "melee", withinFiveFeet: true, ruleset: "2024" }).mode).toBe("normal");
+  });
+});
+
+describe("attackWith", () => {
+  // Bug caught: a spell attack read as a weapon attack (or the reverse), so weapon-only and spell-only effects swapped places.
+  it.each([
+    ["Melee Weapon Attack: +4 to hit, reach 5 ft.", "weapon"],
+    ["Ranged Spell Attack: +6 to hit", "spell"],
+    ["<em>Melee or Ranged Weapon Attack:</em> +5", "weapon"],
+    ["melee spell attack", "spell"],
+  ] as const)("%s is a %s attack", (description, expected) => expect(attackWith({ description })).toBe(expected));
+  it("is left unstated when the prose does not say (a 2024 block's roll, or no prose), never guessed", () => {
+    expect(attackWith({ description: "Melee Attack Roll: +5, reach 5 ft." })).toBeUndefined();
+    expect(attackWith({ description: "" })).toBeUndefined();
+  });
+});
+
+describe("entryWith", () => {
+  // Bug caught: the prose line read before the structure (or the structure ignored), so a character's weapon or a cast spell was left unstated.
+  it("reads the structure first, then the printed attack line, else says nothing", () => {
+    const structured = (made?: "weapon" | "spell" | "unarmed") => ({ attack: { delivery: "melee" as const, bonus: 1, hit: [], ...(made === undefined ? {} : { with: made }) } });
+    expect(entryWith({ description: "", structured: structured("unarmed") })).toBe("unarmed");
+    expect(entryWith({ description: "Melee Weapon Attack: +4", structured: structured("spell") })).toBe("spell");
+    expect(entryWith({ description: "Melee Weapon Attack: +4", structured: structured() })).toBe("weapon");
+    expect(entryWith({ description: "", structured: structured() })).toBeUndefined();
   });
 });

@@ -92,6 +92,8 @@ import type { AiProvenance } from "../supabase/functions/_shared/provenance/type
 import { headObject, putObject } from "../supabase/functions/_shared/r2/client.ts";
 import { IMMUTABLE_CACHE_CONTROL, r2ConfigFrom, r2ObjectKey, type R2Config } from "../supabase/functions/_shared/r2/config.ts";
 import { isOpenAiReasoningModel } from "../supabase/functions/_shared/platformModels.ts";
+import { traitIdsOf } from "../src/rules/speciesTraits.ts";
+import type { SpeciesFeatureMap } from "../src/types/species.types.ts";
 
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -919,12 +921,27 @@ async function loadMonster(client: SupabaseClient, id: string): Promise<MonsterF
 async function loadBackground(client: SupabaseClient, id: string): Promise<BackgroundFacts> {
   const { data, error } = await client
     .from("library_backgrounds")
-    .select("id, name, description, feature_name, feature_description, skill_proficiencies")
+    .select("id, name, description, features, skill_proficiencies")
     .eq("id", id)
     .maybeSingle();
   if (error) throw new Error(`Could not read library_backgrounds ${id}: ${error.message}`);
   if (!data) throw new Error(`No library background with id "${id}".`);
-  return data as BackgroundFacts;
+  // The feature is a row the background lists (#911 wave 3b); its words are the context the subject writer reads.
+  const featureId = traitIdsOf(data.features as SpeciesFeatureMap)[0];
+  let feature: { name: string; description: string | null } | null = null;
+  if (featureId) {
+    const row = await client.from("class_features").select("name, description").eq("id", featureId).maybeSingle();
+    if (row.error) throw new Error(`Could not read the feature of library_backgrounds ${id}: ${row.error.message}`);
+    feature = row.data;
+  }
+  return {
+    id: data.id as string,
+    name: data.name as string,
+    description: data.description as string | null,
+    feature_name: feature?.name ?? null,
+    feature_description: feature?.description ?? null,
+    skill_proficiencies: data.skill_proficiencies as string[] | null,
+  };
 }
 
 interface GenerationSettings {

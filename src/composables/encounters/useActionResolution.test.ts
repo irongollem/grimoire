@@ -12,9 +12,18 @@ const ruleset = ref<"2014" | "2024">("2024");
 vi.mock("@/composables/dice/usePromptedRoll", () => ({ usePromptedRoll: () => ({ promptRoll }) }));
 vi.mock("@/composables/rules/useRuleset", () => ({ useTableRuleset: () => ({ ruleset }) }));
 // A party member whose sheet AC (17) differs from the stale copy on the combatant.
-const party = ref([{ id: "pm-1", ac: 17, wildshape_state: null as { beast_ac: string } | null }]);
+const party = ref([{ id: "pm-1", ac: 17, wildshape_state: null as { beast_ac: string } | null, class_choices: {}, level: 4, unspent_levels: 0, proficiency_bonus: 2, str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }]);
 vi.mock("@/composables/party/useParty", () => ({ useParty: () => ({ data: party }) }));
-vi.mock("@/composables/party/useArmorClass", () => ({ useArmorClass: () => ({ acFor: (m: { ac: number }) => m.ac }) }));
+const grantsReady = ref(true);
+const gearReady = ref(true);
+const grantsSettled = { gate: Promise.resolve() as Promise<void> };
+vi.mock("@/composables/features/useGrantedClassFeatures", () => ({
+  useCampaignGrants: () => ({ ready: grantsReady, grantedFor: () => [], settled: () => grantsSettled.gate }),
+}));
+// The sheet AC with the conditions it is asked with: a boon's `grants.ac` is in it once, as the engine puts it.
+vi.mock("@/composables/party/useArmorClass", () => ({
+  useArmorClass: () => ({ wornGearFor: () => [], gearReady, acFor: (m: { ac: number }, conditions: { grants?: { ac?: number } }[] = []) => m.ac + conditions.reduce((n, c) => n + (c.grants?.ac ?? 0), 0) }),
+}));
 
 import { useActionResolution } from "./useActionResolution";
 
@@ -110,7 +119,7 @@ describe("useActionResolution", () => {
         target: combatant("pc", { ac: "15" }),
         withinFiveFeet: true,
       });
-      expect(promptRoll).toHaveBeenCalledWith(expect.objectContaining({ counts: { 20: 1 }, modifier: 5, mode: "normal" }));
+      expect(promptRoll).toHaveBeenCalledWith(expect.objectContaining({ counts: { 20: 1 }, modifier: 5, modes: [] }));
       expect(out).toMatchObject({ natural: 10, total: 15, targetAc: 15, hit: true, critical: false, delivery: "melee" });
       expect(out?.damageParts).toHaveLength(2);
     });
@@ -131,7 +140,7 @@ describe("useActionResolution", () => {
         target: combatant("pc", { ac: "10", conditions: [{ name: "Paralyzed" }] }),
         withinFiveFeet: true,
       });
-      expect(promptRoll).toHaveBeenCalledWith(expect.objectContaining({ mode: "advantage" }));
+      expect(promptRoll).toHaveBeenCalledWith(expect.objectContaining({ modes: ["advantage"] }));
       expect(out).toMatchObject({ natural: 7, hit: true, critical: true, autoCrit: true });
     });
 
@@ -315,15 +324,15 @@ describe("useActionResolution", () => {
         targets: [combatant("g", { monster_id: "m-goblin", conditions: [{ name: "Restrained" }] }), combatant("o", { monster_id: "m-goblin" })],
         ...leaked,
       });
-      expect(promptRoll).toHaveBeenNthCalledWith(1, expect.objectContaining({ mode: "disadvantage" }));
-      expect(promptRoll).toHaveBeenNthCalledWith(2, expect.objectContaining({ mode: "normal" }));
+      expect(promptRoll).toHaveBeenNthCalledWith(1, expect.objectContaining({ modes: ["disadvantage"] }));
+      expect(promptRoll).toHaveBeenNthCalledWith(2, expect.objectContaining({ modes: [] }));
     });
 
     it("halves the rolled damage once on a successful half save", () => {
       const store = sources();
       const saver = combatant("b", { monster_id: "m-goblin" });
       store.combatants = [saver];
-      const base = { dc: 13, ability: "dex" as const, bonus: 0, coverBonus: 0 as const, mode: "normal" as const, reasons: [], autoFail: false, natural: null, total: null, roll: null };
+      const base = { dc: 13, ability: "dex" as const, bonus: 0, coverBonus: 0 as const, mode: "normal" as const, reasons: [], offers: [], autoFail: false, natural: null, total: null, roll: null };
       const [applied] = useActionResolution().applySaveOutcome({
         attacker: combatant("x"),
         entry: breath,
@@ -340,7 +349,7 @@ describe("useActionResolution", () => {
         entry: breath,
         targets: [combatant("g", { monster_id: "m-goblin", conditions: [{ name: "Restrained" }] })],
       });
-      expect(promptRoll).toHaveBeenCalledWith(expect.objectContaining({ mode: "disadvantage" }));
+      expect(promptRoll).toHaveBeenCalledWith(expect.objectContaining({ modes: ["disadvantage"] }));
       expect(r.success).toBeNull();
     });
 
@@ -355,7 +364,7 @@ describe("useActionResolution", () => {
       const pending = combatant("d", { monster_id: "m-goblin" });
       store.combatants = [failer, saver, undead, pending];
       const { applySaveOutcome } = useActionResolution();
-      const base = { dc: 13, ability: "dex" as const, bonus: 0, coverBonus: 0 as const, mode: "normal" as const, reasons: [], autoFail: false, natural: null, total: null, roll: null };
+      const base = { dc: 13, ability: "dex" as const, bonus: 0, coverBonus: 0 as const, mode: "normal" as const, reasons: [], offers: [], autoFail: false, natural: null, total: null, roll: null };
       const applied = applySaveOutcome({
         attacker: combatant("x"),
         entry: breath,
@@ -388,7 +397,7 @@ describe("useActionResolution", () => {
       const store = sources();
       const prone = combatant("p", { monster_id: "m-goblin", conditions: [{ name: "Prone" }] });
       store.combatants = [prone];
-      const base = { dc: 13, ability: "dex" as const, bonus: 0, coverBonus: 0 as const, mode: "normal" as const, reasons: [], autoFail: false, natural: null, total: null, roll: null };
+      const base = { dc: 13, ability: "dex" as const, bonus: 0, coverBonus: 0 as const, mode: "normal" as const, reasons: [], offers: [], autoFail: false, natural: null, total: null, roll: null };
       const web: StatBlockEntry = {
         ...breath,
         structured: { ...breath.structured, save: { ability: "dex", dc: 13, fail: [], success: "none", conditions: [{ name: "Prone" }] } },
@@ -404,7 +413,7 @@ describe("useActionResolution", () => {
       const store = sources();
       const target = combatant("t", { monster_id: "m-goblin" });
       store.combatants = [target];
-      const base = { dc: 10, ability: "con" as const, bonus: 0, coverBonus: 0 as const, mode: "normal" as const, reasons: [], autoFail: false, natural: null, total: null, roll: null };
+      const base = { dc: 10, ability: "con" as const, bonus: 0, coverBonus: 0 as const, mode: "normal" as const, reasons: [], offers: [], autoFail: false, natural: null, total: null, roll: null };
       const claws: StatBlockEntry = {
         ...breath,
         name: "Claws",
@@ -496,7 +505,7 @@ describe("useActionResolution condition saves (#1018)", () => {
 
 describe("useActionResolution armorClassFor", () => {
   beforeEach(() => setActivePinia(createPinia()));
-  const pc = { instance_id: "p-1", type: "player", party_member_id: "pm-1", ac: "12" } as RunCombatant;
+  const pc = { instance_id: "p-1", type: "player", party_member_id: "pm-1", ac: "12", conditions: [] } as unknown as RunCombatant;
 
   it("rolls against a party member's live sheet AC, not the combatant's stale copy", () => {
     party.value[0].wildshape_state = null;
@@ -509,8 +518,74 @@ describe("useActionResolution armorClassFor", () => {
     party.value[0].wildshape_state = null;
   });
 
+  const shieldOfFaith = { name: "Shield of Faith", grants: { ac: 2 } };
+
+  // Bug caught: the combatant's Shield of Faith missing from a character's AC (asked without its conditions), or added twice (sheet AC and again on top).
+  it("counts a party member's Shield of Faith once", () => {
+    expect(useActionResolution().armorClassFor({ ...pc, conditions: [shieldOfFaith] } as RunCombatant)).toBe(19);
+  });
+
+  it("counts a Wild Shaped member's Shield of Faith on the beast's AC, once", () => {
+    party.value[0].wildshape_state = { beast_ac: "13" };
+    expect(useActionResolution().armorClassFor({ ...pc, conditions: [shieldOfFaith] } as RunCombatant)).toBe(15);
+    party.value[0].wildshape_state = null;
+  });
+
+  // Bug caught: a monster's printed AC rolled against without the boon its target carries.
+  it("adds a monster's Shield of Faith on top of its printed AC", () => {
+    const goblin = { instance_id: "m-1", type: "monster", ac: "15 (leather armor)", conditions: [shieldOfFaith] } as unknown as RunCombatant;
+    expect(useActionResolution().armorClassFor(goblin)).toBe(17);
+  });
+
   it("reads a monster's printed AC", () => {
-    const goblin = { instance_id: "m-1", type: "monster", ac: "15 (leather armor)" } as RunCombatant;
+    const goblin = { instance_id: "m-1", type: "monster", ac: "15 (leather armor)", conditions: [] } as unknown as RunCombatant;
     expect(useActionResolution().armorClassFor(goblin)).toBe(15);
+  });
+
+  describe("the features of a character in the fight (#911 wave 4)", () => {
+    // Bug caught: a PC attacker judged by conditions alone, so its features never reached an action roll.
+    it("tells the rules a party member's level and proficiency once the grants have loaded, and nothing before", () => {
+      const pc = combatant("pc", { type: "player", party_member_id: "pm-1" });
+      grantsReady.value = false;
+      expect(useActionResolution().creatureFor(pc)).toEqual({});
+      grantsReady.value = true;
+      expect(useActionResolution().creatureFor(pc)).toMatchObject({ level: 4, proficiencyBonus: 2 });
+      expect(useActionResolution().creatureFor(combatant("wolf"))).toEqual({});
+    });
+
+    // Bug caught: an action rolled on half-loaded grants, scoring the character without its features.
+    it("waits for the grants before it rolls", async () => {
+      let release: () => void = () => {};
+      grantsSettled.gate = new Promise<void>((resolve) => { release = resolve; });
+      promptRoll.mockResolvedValue(d20(10, 5));
+      const pending = useActionResolution().resolveAttack({ attacker: combatant("wolf"), entry: bite, target: combatant("pc", { ac: "15" }), withinFiveFeet: true });
+      await Promise.resolve();
+      expect(promptRoll).not.toHaveBeenCalled();
+      release();
+      await pending;
+      expect(promptRoll).toHaveBeenCalled();
+      grantsSettled.gate = Promise.resolve();
+    });
+
+    // Bug caught: an action rolled before the inventory lands, scoring the character without its ring.
+    it("waits for the worn gear before it rolls", async () => {
+      gearReady.value = false;
+      promptRoll.mockResolvedValue(d20(10, 5));
+      const pending = useActionResolution().resolveAttack({ attacker: combatant("wolf"), entry: bite, target: combatant("pc", { ac: "15" }), withinFiveFeet: true });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(promptRoll).not.toHaveBeenCalled();
+      gearReady.value = true;
+      await pending;
+      expect(promptRoll).toHaveBeenCalled();
+    });
+
+    // Bug caught: the decided mode sent beside the sources, so the prompt composed the DM's pick twice.
+    it("hands the prompt the sources and not the mode they decided", async () => {
+      promptRoll.mockResolvedValue(d20(10, 5));
+      await useActionResolution().resolveAttack({ attacker: combatant("wolf", { conditions: [{ name: "Poisoned" }] }), entry: bite, target: combatant("pc", { ac: "15" }), withinFiveFeet: true, dmMode: "advantage" });
+      const args = promptRoll.mock.calls[0][0];
+      expect([...args.modes].sort()).toEqual(["advantage", "disadvantage"]);
+      expect(args.mode).toBeUndefined();
+    });
   });
 });

@@ -19,8 +19,8 @@
           wis: companion.stat_block.wis ?? 10,
           cha: companion.stat_block.cha ?? 10,
         }"
-        @roll-ability="(_, label, mod) => emit('roll-check', mod, label + ' Check')"
-        @roll-save="(_, label, bonus) => emit('roll-check', bonus, label + ' Save')"
+        @roll-ability="(key, label, mod) => emit('roll-d20', abilityCheckAsk(key, label, mod))"
+        @roll-save="(key, label, bonus) => emit('roll-d20', abilitySaveAsk(key, label, bonus))"
       />
     </template>
     <RunnerActionList :combatant="combatant" :sections="actionSections" />
@@ -35,6 +35,7 @@ import AbilityScoreTable from "@/components/common/statblock/AbilityScoreTable.v
 import RunnerActionList from "@/components/encounters/RunnerActionList.vue";
 import { COMPANION_TYPE_LABELS, type Companion } from "@/types/companion.types";
 import type { RunCombatant } from "@/types/encounter.types";
+import { abilityCheckAsk, abilitySaveAsk, type RunnerD20Ask } from "@/composables/encounters/runnerD20";
 
 const { combatant, companion } = defineProps<{
   combatant: RunCombatant;
@@ -45,7 +46,7 @@ const portraitOf = useFormPortraits(() => [combatant.wildshape]);
 const portrait = computed(() => portraitOf(combatant, combatant.wildshape));
 
 const emit = defineEmits<{
-  "roll-check": [modifier: number, label: string];
+  "roll-d20": [ask: RunnerD20Ask];
 }>();
 
 const actionSections = computed(() => {

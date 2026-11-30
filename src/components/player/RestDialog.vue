@@ -198,7 +198,7 @@ const { data: characterClasses, error: classesError } = useCharacterClasses(comp
 // The hit dice total is the levels spent on the class rows, so it is unknown
 // until they arrive: a rest confirmed before then would write 0 hit dice.
 const classesReady = computed(() => characterClasses.value !== undefined);
-const { hitDieOf } = useClassHitDice();
+const { hitDieOf } = useClassHitDice(characterClasses);
 
 // ── Hit dice ──────────────────────────────────────────────────────────────────
 

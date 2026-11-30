@@ -21,6 +21,19 @@ begin
   set disabled_species_ids = array_remove(disabled_species_ids, old.id::text)
   where old.id::text = any(disabled_species_ids);
 
+  -- The species' own trait rows, and its subraces', only the ones it owns.
+  delete from class_features f
+   where f.kind = 'species_trait'
+     and f.user_id = old.user_id
+     and f.id::text in (
+       select m.feature_id
+         from (select old.features as map
+               union all
+               select s.entry -> 'features'
+                 from jsonb_array_elements(case when jsonb_typeof(old.subraces) = 'array' then old.subraces else '[]'::jsonb end) as s(entry)) maps
+        cross join lateral jsonb_each(case when jsonb_typeof(maps.map) = 'object' then maps.map else '{}'::jsonb end) as lvl(level, ids)
+        cross join lateral jsonb_array_elements_text(case when jsonb_typeof(lvl.ids) = 'array' then lvl.ids else '[]'::jsonb end) as m(feature_id));
+
   return old;
 end;
 $$;

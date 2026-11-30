@@ -60,7 +60,8 @@ vi.mock("@/composables/calendar/useScheduling", () => ({
 vi.mock("@/composables/notes/useMyRecentNotes", () => ({
   useMyRecentNotes: (_limit: number, enabled: () => boolean) => hoisted.recentNotesEnabled.push(enabled),
 }));
-vi.mock("@/composables/party/useArmorClass", () => ({ useArmorClass: () => ({}) }));
+vi.mock("@/composables/party/useWornGear", () => ({ useWornGear: () => ({}) }));
+vi.mock("@/composables/features/useGrantedClassFeatures", () => ({ useMemberGrants: () => ({}) }));
 vi.mock("@/composables/party/useCharacterClasses", () => ({ useCharacterClasses: () => ({}) }));
 vi.mock("@/composables/quests/useQuestFlow", () => ({ usePlayerQuestBeats: () => ({}) }));
 vi.mock("@/composables/quests/useQuests", () => ({ usePlayerVisibleQuests: () => ({}) }));

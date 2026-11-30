@@ -5,6 +5,7 @@
     block
     class="group rounded-none"
     :class="density === 'list' ? 'gap-3 px-4 py-2.5 max-md:min-h-11' : 'min-h-11 gap-2 px-2 py-1.5'"
+    :tooltip="reason"
     v-roll-mode="(mode: RollMode | null) => emit('roll', mode)"
   >
     <span
@@ -18,6 +19,7 @@
     <span class="text-heading-sm font-bold" :class="bonus >= 0 ? 'text-foreground' : 'text-destructive'">
       {{ bonus >= 0 ? `+${bonus}` : bonus }}
     </span>
+    <span v-if="badge" class="text-label text-ink-caution">{{ badge }}</span>
     <IconChevronRight v-if="density === 'list'" class="h-3 w-3 text-muted-foreground/40 group-hover:text-primary transition-colors" />
   </AppButton>
 </template>
@@ -30,10 +32,15 @@ import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
 import type { SaveKey } from "@/types/party.types";
 
 /** One skill: proficiency marker, name, bonus. Tap rolls; hold picks a mode. */
-const { label, ability, bonus, level, density } = defineProps<{
+const { label, ability, bonus, badge = null, reason, level, density } = defineProps<{
   label: string;
   ability: SaveKey;
+  /** What the roll adds, as the engine answered it. */
   bonus: number;
+  /** "Adv" or "Dis" when the die is not straight. */
+  badge?: "Adv" | "Dis" | null;
+  /** Why, as the DM reads it ("Poisoned, Exhaustion 2"). */
+  reason?: string;
   level: "none" | "proficient" | "expertise";
   density: "list" | "compact";
 }>();

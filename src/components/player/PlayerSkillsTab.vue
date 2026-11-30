@@ -1,6 +1,6 @@
 <template>
   <div class="space-y-3">
-    <PlayerRollModeControl :conditions="member.conditions" :shown="CHECK_TARGETS" />
+    <PlayerRollModeControl :creature="rolls.creature()" :shown="CHECK_TARGETS" />
 
     <!-- Passives -->
     <div class="rounded-lg border border-border bg-card px-4 py-2.5 flex flex-wrap gap-x-6 gap-y-1">
@@ -17,9 +17,7 @@
 
     <SkillRollList
       :member="member"
-      :check-disadvantage="checkDisadvantage"
-      :check-penalty="checkPenalty"
-      :override-scores="overrideScores"
+      :rolls="rolls"
       @roll="emit('roll', $event)"
     />
   </div>
@@ -31,14 +29,14 @@ import PlayerRollModeControl from "@/components/player/PlayerRollModeControl.vue
 import SkillRollList from "@/components/player/SkillRollList.vue";
 import type { DisadvantageTarget } from "@/rules/rollModeNotes";
 import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
+import type { CharacterRolls } from "@/composables/party/characterRolls";
 import { passiveScore } from "@/rules/skillCheck";
 import type { PartyMember, SkillProficiencies } from "@/types/party.types";
 
 const props = defineProps<{
   member: PartyMember;
-  checkDisadvantage: boolean;
-  /** 2024-only flat Exhaustion penalty to every ability check (0 under 2014, see `checkDisadvantage`). */
-  checkPenalty: number;
+  /** The character's d20 answers (`useCharacterD20`): conditions, features and Wild Shape scores are in them. */
+  rolls: CharacterRolls;
   /** Beast ability scores override STR/DEX/CON when wildshaped */
   overrideScores?: { str: number; dex: number; con: number; int: number; wis: number; cha: number };
 }>();

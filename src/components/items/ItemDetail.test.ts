@@ -1,0 +1,116 @@
+// @vitest-environment happy-dom
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import { flushPromises, mount } from "@vue/test-utils";
+import { ref } from "vue";
+import type { PassiveEffect } from "@/systems/dnd5e/engine/effects.types";
+import type { Item } from "@/types/item.types";
+import ItemDetail from "./ItemDetail.vue";
+
+const h = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn(), push: vi.fn(), replace: vi.fn() }));
+
+vi.mock("vue-router", () => ({ useRouter: () => ({ push: h.push, replace: h.replace }), useRoute: () => ({ query: {} }) }));
+vi.mock("@/composables/items/useItems", () => ({
+  useCreateItem: () => ({ mutateAsync: h.create }),
+  useUpdateItem: () => ({ mutateAsync: h.update }),
+  useDeleteItem: () => ({ mutateAsync: vi.fn() }),
+}));
+vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: vi.fn(), notify: vi.fn() }) }));
+vi.mock("@/composables/spells/useSpellIndex", () => ({ useSpellIndex: () => ({ data: ref([]), isLoading: ref(false) }) }));
+vi.mock("@/composables/spells/useSpellsByIds", () => ({ useSpellsByIds: () => ({ data: ref(new Map()) }) }));
+vi.mock("@/composables/library/useSourceTitles", () => ({ useSourceTitles: () => ({ labelFor: () => null }) }));
+vi.mock("@/composables/currency/useCurrency", () => ({ useCurrency: () => ({ currency: ref({ denominations: [], default_key: "gp" }) }) }));
+vi.mock("@/scriptorium/composables/useScriptorium", () => ({ useCreateScriptoriumBook: () => ({ mutateAsync: vi.fn() }) }));
+vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: "campaign-1" }) }));
+vi.mock("pinia", async (orig) => ({ ...(await orig<typeof import("pinia")>()), storeToRefs: () => ({ activeCampaignId: ref("campaign-1") }) }));
+
+const stubs = {
+  EntityImageBlock: true,
+  RichTextEditor: true,
+  CampaignScopeField: true,
+  TagInput: true,
+  WeightInput: true,
+  DiceExprInput: true,
+  ItemWrittenContentsCard: true,
+  DraftConflictNotice: true,
+  PaywallModal: true,
+};
+
+function base(over: Partial<Item> = {}): Item {
+  return {
+    id: "item-1", user_id: "me", name: "Test Item", item_type: "gear", subtype: null, rarity: "mundane",
+    requires_attunement: false, attunement_requirements: null, weight: null, cost: null, damage_rolls: null,
+    armor: null, mechanics: {}, properties: [], charges: null, recharge: null, spell_ids: [], description: "",
+    source: null, tags: [], bundle_items: null, image_url: null, is_arcane_focus: false, mundane_description: null,
+    mundane_image_url: null, curse_description: null, campaign_id: null, dm_notes: null, content: null,
+    content_player_writable: false, content_updated_at: null, created_at: "", updated_at: "", ...over,
+  } as unknown as Item;
+}
+
+const open = (item: Item | null) => mount(ItemDetail, { props: { item }, global: { stubs } });
+const CHAIN = { kind: "body", category: "heavy", base: 16, dex: "none" } as const;
+const RING_EFFECT: PassiveEffect = { kind: "d20_bonus", test: { roll: "save" }, add: [{ kind: "flat", value: 1 }], when: { attuned: true } };
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  h.update.mockResolvedValue(undefined);
+  h.create.mockResolvedValue({ id: "new" });
+});
+
+describe("ItemDetail armour and effects (#911 wave 5b)", () => {
+  // Bug caught: the editor still binding the dropped `armor_class` text, so a chosen armour was never saved.
+  it("saves the armour a preset filled, and only the armour", async () => {
+    const w = open(base({ item_type: "armor" }));
+    await w.findAll("select").find((s) => s.text().includes("Chain mail"))?.setValue("chain_mail");
+    await (w.vm as unknown as { save: () => Promise<void> }).save();
+    await flushPromises();
+    expect(h.update.mock.calls[0][0].update).toEqual({ armor: { kind: "body", category: "heavy", base: 16, dex: "none", strength: 13, stealth_disadvantage: true } });
+  });
+
+  // Bug caught: a ring changed from an armor keeping the armour's numbers, so it saved with chain mail's AC.
+  it("drops armour that does not fit the type it is saved as", async () => {
+    const w = open(base({ item_type: "armor", armor: CHAIN }));
+    const type = w.findAll("select").find((s) => s.text().includes("Wondrous"));
+    await type?.setValue("ring");
+    await (w.vm as unknown as { save: () => Promise<void> }).save();
+    await flushPromises();
+    expect(h.update.mock.calls[0][0].update).toMatchObject({ item_type: "ring", armor: null });
+  });
+
+  // Bug caught: an item's effects edited and lost, because the draft never carried `mechanics`.
+  it("saves an effect added in the Effects section", async () => {
+    const w = open(base({ item_type: "ring" }));
+    await w.findAll("button").find((b) => b.text() === "Add an effect")?.trigger("click");
+    await (w.vm as unknown as { save: () => Promise<void> }).save();
+    await flushPromises();
+    expect(h.update.mock.calls[0][0].update.mechanics).toEqual({ passive: [{ kind: "d20_mode", test: { roll: "any" }, mode: "advantage" }] });
+  });
+
+  // Bug caught: an item whose armour or effects do not parse being saved anyway: it would wear as something other than what was written.
+  it("refuses to save armour or effects the rules would refuse, and says why", async () => {
+    const bad = open(base({ item_type: "armor", armor: { ...CHAIN, base: 99 } as never }));
+    const api = bad.vm as unknown as { save: () => Promise<void>; canSave: boolean };
+    expect(api.canSave).toBe(false);
+    expect(bad.text()).toContain("armor.base");
+    await bad.find('input[placeholder="Item name…"]').setValue("Renamed");
+    await api.save();
+    expect(h.update).not.toHaveBeenCalled();
+    const effects = open(base({ item_type: "ring", mechanics: { passive: [{ kind: "ac_bonus", add: [{ kind: "flat", value: 1 }] }, { kind: "ac_bonus", add: [{ kind: "flat", value: 1 }], when: { armor: "sideways" } } as never] } }));
+    expect((effects.vm as unknown as { canSave: boolean }).canSave).toBe(false);
+  });
+
+  it("is saveable with valid armour and effects", () => {
+    const ok = open(base({ item_type: "ring", mechanics: { passive: [RING_EFFECT] } }));
+    expect((ok.vm as unknown as { canSave: boolean }).canSave).toBe(true);
+  });
+
+  // Bug caught: a new item created without `armor`/`mechanics`, rows the database refuses (not null) or that wear as nothing.
+  it("creates a new item with its armour and effects", async () => {
+    const w = open(null);
+    await w.find('input[placeholder="Item name…"]').setValue("Plain Shield");
+    await w.findAll("select").find((s) => s.text().includes("Wondrous"))?.setValue("shield");
+    await w.find('input[min="-10"]').setValue("2");
+    await (w.vm as unknown as { save: () => Promise<void> }).save();
+    await flushPromises();
+    expect(h.create.mock.calls[0][0]).toMatchObject({ item_type: "shield", armor: { kind: "shield", bonus: 2 }, mechanics: {} });
+  });
+});

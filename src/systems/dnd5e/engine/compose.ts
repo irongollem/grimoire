@@ -51,49 +51,66 @@ export function sumAmounts(amounts: readonly Amount[], subject: EngineSubject, s
 /** Whether every part of a `when` holds for this creature. No `when` always holds. */
 export function holds(when: When | undefined, subject: EngineSubject, ruleset?: "2014" | "2024"): boolean {
   if (!when) return true;
+  // Worn gear that is not known is not "none worn": an effect that asks about it does not hold (`awaitsWorn` offers it).
+  if (subject.wornUnknown === true && (when.armor !== undefined || when.shield !== undefined)) return false;
   if (when.armor !== undefined) {
-    const ok = when.armor === "not_heavy" ? subject.armor !== "heavy" : when.armor === subject.armor;
+    const ok =
+      when.armor === "not_heavy" ? subject.armor !== "heavy" : when.armor === "any" ? subject.armor !== "none" : when.armor === subject.armor;
     if (!ok) return false;
   }
-  if (when.shield !== undefined && when.shield !== subject.shield) return false;
+  if (when.shield !== undefined && when.shield !== (subject.shield !== null)) return false;
   if (when.toggle !== undefined && !subject.toggles.includes(when.toggle)) return false;
   if (when.condition !== undefined && !subject.conditions.some((c) => c.name === when.condition)) return false;
   if (when.ruleset !== undefined && when.ruleset !== ruleset) return false;
-  // `equipped` and `attuned` belong to an item source, which the caller already resolves before handing its effects in.
+  // `equipped` and `attuned` belong to an item source: `gearEffects` (rules/armorClass.ts) decides them from the gear and takes them off before handing its effects in, so the engine never reads them.
   return true;
+}
+
+/** Whether an effect would hold if the creature's worn gear were known: it asks about armour or a shield, and nothing else stops it. */
+export function awaitsWorn(when: When | undefined, subject: EngineSubject, ruleset?: "2014" | "2024"): boolean {
+  if (when === undefined || subject.wornUnknown !== true || (when.armor === undefined && when.shield === undefined)) return false;
+  const { armor: _armor, shield: _shield, ...rest } = when;
+  return holds(rest, subject, ruleset);
 }
 
 const includesAny = (wanted: readonly string[], have: readonly string[] | undefined): boolean =>
   have !== undefined && have.some((h) => wanted.some((w) => w.toLowerCase() === h.toLowerCase()));
 
 /**
- * Whether a filter covers a roll. A part the filter names but the roll does not state does not match. An initiative
- * roll also counts as a Dex check, a concentration roll as a Con save and a death save as a save.
+ * Whether a filter covers a roll. A part the filter names but the roll does not state does not match, unless
+ * `unstated` is "wildcard": then it does, which is how an effect that WOULD match once the roll's missing part is known
+ * is found (`resolveD20`'s offers). A part the roll states and the filter contradicts never matches either way.
+ * An initiative roll also counts as a Dex check, made without proficiency (so a Jack of All Trades that covers any
+ * unproficient check covers it, and one that needs a skill does not); a concentration roll counts as a Con save and a
+ * death save as a save. Those three state everything about themselves, so nothing of them is ever unstated.
  */
-export function matchesD20(filter: D20Test, roll: D20Roll): boolean {
+export function matchesD20(filter: D20Test, roll: D20Roll, unstated: "refuse" | "wildcard" = "refuse"): boolean {
+  const open = unstated === "wildcard";
   switch (filter.roll) {
     case "any":
       return true;
     case "attack": {
       if (roll.roll !== "attack") return false;
-      if (filter.delivery !== undefined && filter.delivery !== roll.delivery) return false;
-      if (filter.with !== undefined && filter.with !== roll.with) return false;
-      if (filter.within_five_feet !== undefined && filter.within_five_feet !== roll.within_five_feet) return false;
+      if (filter.delivery !== undefined && filter.delivery !== roll.delivery && !(open && roll.delivery === undefined)) return false;
+      if (filter.with !== undefined && filter.with !== roll.with && !(open && roll.with === undefined)) return false;
+      if (filter.within_five_feet !== undefined && filter.within_five_feet !== roll.within_five_feet && !(open && roll.within_five_feet === undefined)) return false;
       return true;
     }
     case "check": {
       if (roll.roll !== "check" && roll.roll !== "initiative") return false;
       const ability: AbilityKey | undefined = roll.roll === "initiative" ? "dex" : roll.ability;
-      if (filter.abilities && (ability === undefined || !filter.abilities.includes(ability))) return false;
-      if (filter.skills && (roll.roll !== "check" || roll.skill === undefined || !filter.skills.includes(roll.skill))) return false;
-      if (filter.unproficient_only && (roll.roll !== "check" || roll.proficient !== false)) return false;
+      if (filter.abilities && (ability === undefined ? !open : !filter.abilities.includes(ability))) return false;
+      const skill = roll.roll === "check" ? roll.skill : undefined;
+      if (filter.skills && (roll.roll !== "check" || (skill === undefined ? !open : !filter.skills.includes(skill)))) return false;
+      if (filter.skill_only && (roll.roll !== "check" || (skill === undefined && !open))) return false;
+      if (filter.unproficient_only && roll.roll === "check" && (roll.proficient === undefined ? !open : roll.proficient !== false)) return false;
       return true;
     }
     case "save": {
       if (roll.roll !== "save" && roll.roll !== "concentration" && roll.roll !== "death_save") return false;
       const ability: AbilityKey | undefined = roll.roll === "concentration" ? "con" : roll.roll === "save" ? roll.ability : undefined;
-      if (filter.abilities && (ability === undefined || !filter.abilities.includes(ability))) return false;
-      if (filter.against && (roll.roll !== "save" || !includesAny(filter.against, roll.against))) return false;
+      if (filter.abilities && (ability === undefined ? !(open && roll.roll === "save") : !filter.abilities.includes(ability))) return false;
+      if (filter.against && (roll.roll !== "save" || (roll.against === undefined ? !open : !includesAny(filter.against, roll.against)))) return false;
       return true;
     }
     case "initiative":
@@ -103,12 +120,17 @@ export function matchesD20(filter: D20Test, roll: D20Roll): boolean {
   }
 }
 
+/** What makes two sourced effects one: the same source's same effect. */
+export function sourceKey(sourced: Sourced): string {
+  return `${sourced.source.kind}:${sourced.source.id}:${JSON.stringify(sourced.effect)}`;
+}
+
 /** Drops a repeat of the same source's same effect, so one source counts once however many ways it was collected. */
 export function dedupeBySource(effects: readonly Sourced[]): Sourced[] {
   const seen = new Set<string>();
   const out: Sourced[] = [];
   for (const sourced of effects) {
-    const key = `${sourced.source.kind}:${sourced.source.id}:${JSON.stringify(sourced.effect)}`;
+    const key = sourceKey(sourced);
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(sourced);
@@ -164,35 +186,106 @@ export function composeAutoCrit(effects: readonly Sourced[], withinFiveFeet: boo
 
 // ── AC ────────────────────────────────────────────────────────────────────────
 
+/** One line of an AC breakdown. The lines of a result sum to its total. */
+export interface AcPart {
+  label: string;
+  value: number;
+}
+
+export interface AcComposition {
+  value: number;
+  /** The breakdown, in order: the base and what it adds, the shield, each bonus, then what a floor lifted it by. */
+  parts: AcPart[];
+  /** The effects that moved the number: the base when an effect set it, the bonuses and the floors that lifted it. */
+  reasons: Sourced[];
+  /** The base that does not allow a shield, when it won while a shield was carried: the shield then counts for nothing. */
+  shieldIgnoredBy: Sourced | null;
+  /** How many `ac_base` effects were open to the creature, whether or not one won: 0 means the plain base is all it has. */
+  baseEffects: number;
+}
+
+const ABILITY_NAMES: Record<AbilityKey, string> = {
+  str: "Strength",
+  dex: "Dexterity",
+  con: "Constitution",
+  int: "Intelligence",
+  wis: "Wisdom",
+  cha: "Charisma",
+};
+
+/** The line an amount makes in a breakdown: an ability by its name, anything else by `fallback` (the effect's own label). */
+function amountPart(amount: Amount, subject: EngineSubject, source: EffectSource, fallback: string): AcPart {
+  const label = amount.kind === "ability" ? ABILITY_NAMES[amount.ability] : amount.kind === "proficiency" ? "Proficiency bonus" : fallback;
+  return { label, value: amountValue(amount, subject, source) };
+}
+
+interface AcCandidate {
+  parts: AcPart[];
+  allowsShield: boolean;
+  /** The effect that sets it; absent for worn armour and the plain base. */
+  by?: Sourced;
+}
+
+const partsTotal = (parts: readonly AcPart[]): number => parts.reduce((sum, p) => sum + p.value, 0);
+
+/** What worn body armour sets: its base, and the Dex it lets through (a cap limits the bonus, never a penalty). */
+function armorCandidate(subject: EngineSubject, armor: NonNullable<EngineSubject["wornArmor"]>): AcCandidate {
+  const parts: AcPart[] = [{ label: armor.label, value: armor.base }];
+  if (armor.dexCap !== "none") {
+    const mod = abilityMod(subject, "dex");
+    parts.push({ label: ABILITY_NAMES.dex, value: armor.dexCap === null ? mod : Math.min(mod, armor.dexCap) });
+  }
+  return { parts, allowsShield: true };
+}
+
 /**
- * Armor Class by phase: the highest valid base, then the bonuses, then the floors. A base is valid when its `when`
- * holds, and a carried shield rules out a base that does not `allows_shield` (a monk's Unarmored Defense) while the
- * plain 10 + Dex and the armor's own figure stay open. `effects` are the ones whose `when` already holds.
+ * Armor Class by phase: the highest valid base, then the shield, the bonuses and the floors. The bases are worn body
+ * armour (or the plain 10 + Dex when none is worn) and every `ac_base` effect that holds. A shield adds its bonus to a
+ * base that allows one; a base that does not (a monk's Unarmored Defense) is compared without it, against the others with
+ * it, so the highest total wins and the shield counts for nothing when the one that forbids it does. `effects` are the ones
+ * whose `when` already holds.
  */
-export function composeAc(effects: readonly Sourced[], subject: EngineSubject): { value: number; reasons: Sourced[] } {
-  let best = 10 + abilityMod(subject, "dex");
-  let reasons: Sourced[] = [];
-  if (subject.armorAc !== undefined && subject.armorAc > best) best = subject.armorAc;
+export function composeAc(effects: readonly Sourced[], subject: EngineSubject): AcComposition {
+  const candidates: AcCandidate[] = [
+    subject.wornArmor
+      ? armorCandidate(subject, subject.wornArmor)
+      : { parts: [{ label: "Base", value: 10 }, { label: ABILITY_NAMES.dex, value: abilityMod(subject, "dex") }], allowsShield: true },
+  ];
+  let baseEffects = 0;
   for (const s of effects) {
     if (s.effect.kind !== "ac_base") continue;
-    if (subject.shield && !s.effect.allows_shield) continue;
-    const value = s.effect.base + sumAmounts(s.effect.add, subject, s.source);
-    if (value > best) {
-      best = value;
-      reasons = [s];
-    }
+    baseEffects += 1;
+    const { label, base, add, allows_shield } = s.effect;
+    candidates.push({
+      parts: [{ label, value: base }, ...add.map((a) => amountPart(a, subject, s.source, label))],
+      allowsShield: allows_shield,
+      by: s,
+    });
   }
+  const shieldBonus = subject.shield === null ? 0 : subject.shield.bonus;
+  const totalWith = (c: AcCandidate): number => partsTotal(c.parts) + (c.allowsShield ? shieldBonus : 0);
+  let chosen = candidates[0]!;
+  for (const candidate of candidates) if (totalWith(candidate) > totalWith(chosen)) chosen = candidate;
+
+  const parts = [...chosen.parts];
+  const shieldCounts = chosen.allowsShield && subject.shield !== null;
+  if (shieldCounts && subject.shield !== null) parts.push({ label: subject.shield.label, value: subject.shield.bonus });
+  const reasons: Sourced[] = chosen.by ? [chosen.by] : [];
+
   const bonuses = dedupeBySource(effects.filter((s) => s.effect.kind === "ac_bonus"));
-  let value = best;
-  for (const { effect, source } of bonuses) if (effect.kind === "ac_bonus") value += sumAmounts(effect.add, subject, source);
-  const floors: Sourced[] = [];
+  for (const { effect, source } of bonuses) {
+    if (effect.kind === "ac_bonus") for (const a of effect.add) parts.push(amountPart(a, subject, source, source.label));
+  }
+  reasons.push(...bonuses);
+  let value = partsTotal(parts);
   for (const s of effects) {
     if (s.effect.kind === "ac_floor" && s.effect.value > value) {
+      parts.push({ label: s.source.label, value: s.effect.value - value });
       value = s.effect.value;
-      floors.push(s);
+      reasons.push(s);
     }
   }
-  return { value, reasons: [...reasons, ...bonuses, ...floors] };
+  return { value, parts, reasons, shieldIgnoredBy: subject.shield !== null && !chosen.allowsShield && chosen.by ? chosen.by : null, baseEffects };
 }
 
 // ── Speed ─────────────────────────────────────────────────────────────────────
@@ -236,6 +329,18 @@ export function composeSpeed(effects: readonly Sourced[], subject: EngineSubject
     reasons.push(cap.source);
   }
   return { value: Math.max(0, value), reasons };
+}
+
+/**
+ * Whether a speed cap of 0 holds for this movement: a condition that stops it ("Your Speed is 0", "can't move", 2014
+ * Exhaustion 5). The question Dodging asks (it is lost at Speed 0) and the movement budget's first line; answered from the
+ * same effects the speed itself is, so no list of conditions is kept beside them.
+ */
+export function composeSpeedStopped(effects: readonly Sourced[], subject: EngineSubject, movement: Movement): { value: boolean; reasons: Sourced[] } {
+  const reasons = effects.filter(
+    (s) => s.effect.kind === "speed" && s.effect.op === "cap" && (s.effect.mode === movement || s.effect.mode === "all") && sumAmounts(s.effect.value, subject, s.source) <= 0,
+  );
+  return { value: reasons.length > 0, reasons };
 }
 
 // ── Best value wins ───────────────────────────────────────────────────────────

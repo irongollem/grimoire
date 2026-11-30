@@ -17,6 +17,10 @@ import type {
   CraftingAttemptResult,
 } from "@/types/crafting.types";
 import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
+import type { RollArgs } from "@/composables/party/characterRolls";
+import { useParty } from "@/composables/party/useParty";
+import { useRollsAtTheRoll } from "@/composables/party/useRollsAtTheRoll";
+import type { AbilityKey } from "@/systems/dnd5e/engine/effects.types";
 import { isFineResult } from "@/lib/crafting/qualityRules";
 import { inventoryItemRef } from "@/lib/itemRef";
 import type { StarterRecipeDef } from "@/data/starterRecipes";
@@ -476,6 +480,9 @@ export function useReplaceModifiers() {
 export function useAttemptCraft() {
   const queryClient = useQueryClient();
   const { promptRoll } = usePromptedRoll();
+  // The crafter's d20 answers (#911 wave 4): a craft is an ability check of that character, judged by its conditions and features.
+  const { data: party } = useParty();
+  const withRolls = useRollsAtTheRoll();
   return useMutation({
     mutationFn: async (params: {
       recipe: CraftingRecipe;
@@ -502,6 +509,8 @@ export function useAttemptCraft() {
       primaryInventoryItem: { id: string; item_id: string | null; library_item_id: string | null; name: string; carried_by: string | null; campaign_id: string } | null;
       modifierBonuses: number[];
       abilityMod: number;
+      /** The ability the discipline checks with, for an effect that waits on it. Unstated, such an effect is offered. */
+      ability?: AbilityKey;
       profBonus: number;
       /** player has the physical tool in inventory */
       hasTools: boolean;
@@ -524,16 +533,24 @@ export function useAttemptCraft() {
         onRolled,
       } = params;
 
-      // 1. Roll — disadvantage if no physical tool
-      const mode: "normal" | "disadvantage" = hasTools ? "normal" : "disadvantage";
+      // 1. Roll: disadvantage if no physical tool, beside whatever the crafter's conditions and features say.
+      const toolMode = hasTools ? null : "disadvantage";
       const modSum = modifierBonuses.reduce((a, b) => a + b, 0);
-      const totalMod = abilityMod + profBonus + modSum;
+      const base = abilityMod + profBonus + modSum;
+      const crafter = (party.value ?? []).find((m) => m.id === partyMemberId);
+      let rollArgs: RollArgs;
+      if (crafter) {
+        // The crafter's grants are read now, one member's, and the roll waits for them rather than score on half of them.
+        rollArgs = await withRolls(crafter, async (rolls) => rolls.args(rolls.toolCheck(params.ability, profBonus > 0), base, toolMode));
+      } else {
+        // A crafter the party list does not hold has no conditions or features to judge: the tool is the only source.
+        rollArgs = { modifier: base, modes: toolMode === null ? [] : [toolMode], reasons: [], offers: [], bonusDice: [], floor: null };
+      }
       const rollResult = await promptRoll({
         counts: { 20: 1 },
-        modifier: totalMod,
         label: `Crafting Check (DC ${recipe.dc})`,
-        mode,
         silent: true,
+        ...rollArgs,
       });
       if (!rollResult) throw new Error("Roll cancelled");
       onRolled?.();

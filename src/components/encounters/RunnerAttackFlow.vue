@@ -28,6 +28,16 @@
       <AppCheckbox v-model="magical" label="Magical" :disabled="appliedResult !== null || riderApplied" />
     </div>
 
+    <div v-if="!outcome && offers.length > 0" class="flow-offers" data-testid="attack-offers">
+      <AppCheckbox
+        v-for="o in offers"
+        :key="o.id"
+        :model-value="ticked.has(o.id)"
+        :label="o.label"
+        @update:model-value="tick(o.id, $event)"
+      />
+    </div>
+
     <p v-if="modeText" class="flow-mode" :class="modeClass" data-testid="attack-mode">{{ modeText }}</p>
 
     <AppButton
@@ -119,7 +129,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
@@ -147,6 +157,11 @@ import { withinFiveFeet } from "@/rules/fight/targeting";
 import { rangedFactsFor } from "@/composables/encounters/rangedFacts";
 import { describeStructure } from "@/lib/statBlock/describeStructure";
 import { attackRollMode } from "@/rules/combat/attackRoll";
+import { modeLine } from "@/composables/encounters/runnerD20";
+import { rollPromptArgs } from "@/rules/rollPrompt";
+import { sourceKey } from "@/systems/dnd5e/engine/compose";
+import type { Sourced } from "@/systems/dnd5e/engine/effects.types";
+import { reasonLabels } from "@/systems/dnd5e/engine/reasons";
 import { applyDefenses } from "@/rules/combat/typedDamage";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import type { RunCombatant } from "@/types/encounter.types";
@@ -202,19 +217,45 @@ const rangedFacts = computed(() =>
     : null,
 );
 
-const preRoll = computed(() =>
-  target.value
-    ? attackRollMode({
-        attackerConditions: attacker.conditions,
-        targetConditions: target.value.conditions,
-        delivery: effectiveDelivery.value,
-        withinFiveFeet: within.value,
-        ...rangedFacts.value,
-        ruleset: ruleset.value,
-        dmMode,
-      })
-    : null,
-);
+// The attacker as the fight holds it now: a held reference goes stale the moment a condition changes.
+const liveAttacker = computed(() => store.combatants.find((c) => c.instance_id === attacker.instance_id) ?? attacker);
+
+/** The attack's facts as the engine reads them, shared by the question with and without the offers the DM accepted. */
+function attackQuestion(accepted?: readonly Sourced[]) {
+  return {
+    attacker: attackerCreature.value,
+    target: { ...resolution.creatureFor(target.value!), conditions: target.value!.conditions },
+    delivery: effectiveDelivery.value,
+    withinFiveFeet: within.value,
+    ...rangedFacts.value,
+    ruleset: ruleset.value,
+    dmMode,
+    ...(accepted === undefined ? {} : { accepted }),
+  };
+}
+const attackerCreature = computed(() => ({ ...resolution.creatureFor(attacker), conditions: liveAttacker.value.conditions }));
+
+// What the roll would take if the DM says it applies (an effect that waits on a fact the fight does not state), asked before any is
+// accepted, since an accepted offer is no longer an offer.
+const asked = computed(() => (target.value ? attackRollMode(attackQuestion()) : null));
+const offers = computed(() => (asked.value ? rollPromptArgs(asked.value, attackerCreature.value).offers : []));
+const ticked = ref<ReadonlySet<string>>(new Set());
+const accepted = computed(() => (asked.value ? asked.value.offers.filter((o) => ticked.value.has(sourceKey(o))) : []));
+function tick(id: string, on: boolean) {
+  const next = new Set(ticked.value);
+  if (on) next.add(id);
+  else next.delete(id);
+  ticked.value = next;
+}
+// A tick belongs to the target and attack it was made for.
+watch([() => target.value?.instance_id, () => entry.name, effectiveDelivery], () => {
+  ticked.value = new Set();
+});
+
+const preRollAnswer = computed(() => (target.value ? attackRollMode(attackQuestion(accepted.value)) : null));
+
+/** The roll as it stands before it is made, in the words the outcome later uses. */
+const preRoll = computed(() => (preRollAnswer.value ? { mode: preRollAnswer.value.mode, reasons: reasonLabels(preRollAnswer.value.reasons, preRollAnswer.value.mode) } : null));
 
 const outcome = ref<AttackOutcome | null>(null);
 const amounts = ref<EditableAmount[] | null>(null);
@@ -226,8 +267,7 @@ const locked = computed(() => outcome.value !== null);
 const modeText = computed(() => {
   const m = outcome.value ?? preRoll.value;
   if (!m || m.mode === "normal") return null;
-  const label = m.mode === "advantage" ? "Advantage" : "Disadvantage";
-  return [label, ...m.reasons].join(" · ");
+  return modeLine(m.mode, m.reasons);
 });
 const modeClass = computed(() => {
   const mode = (outcome.value ?? preRoll.value)?.mode;
@@ -247,6 +287,7 @@ async function roll() {
       withinFiveFeet: within.value,
       ...rangedFacts.value,
       ...(attack.delivery === "melee_or_ranged" ? { delivery: delivery.value } : {}),
+      accepted: accepted.value,
       silent,
     });
     // A cancelled prompt leaves the panel where it was.
@@ -352,6 +393,10 @@ async function rollConcentration() {
 
 .flow-options {
   @apply flex flex-wrap items-center gap-x-4 gap-y-1;
+}
+
+.flow-offers {
+  @apply flex flex-col gap-1;
 }
 
 .flow-mode {

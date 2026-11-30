@@ -32,7 +32,7 @@ On each character's card:
 1. Enter an amount in the numeric field and click **Damage** or **Heal** to adjust current HP (damage draws from temporary HP first). **Heal** also clears recorded death saves.
 2. Click **+Temp** to grant temporary HP: it takes whichever is higher, the existing amount or the new one, rather than stacking them.
 3. When a character drops to 0 HP, three success pips and three failure pips appear: click them to record death saves. Three successes shows **Stable**. Three failures shows **Dead** with two buttons: **Revive**, and **Mark as fallen…**, which opens the Hall of the Fallen dialog. Nobody is marked fallen on their own: see [Hall of the Fallen](#hall-of-the-fallen). A **Critical hit** checkbox appears beside the HP controls while a character is at 0 HP, so a hit that counts double adds two failures.
-4. Click **Condition** to open the list of conditions not already applied, and add one. Pick **Cursed…** from the bottom of that list to name a custom curse and add it as its own chip.
+4. Click **Condition** to open the list of conditions not already applied, and add one. Under the heading **Spell effects**, the list also offers **Mage Armor**: put it on a character and their Armor Class becomes 13 plus Dexterity while they wear no armor (a shield is fine), and the Armor Class breakdown says so. Taking the chip off ends it. Pick **Cursed…** from the bottom of that list to name a custom curse and add it as its own chip.
 5. Toggle **Inspiration** with the sparkle icon on the card.
 6. Under the character's name, a **with [name]** tag shows when another player is looking after the character for the evening, and the eye icon previews the player's view (see [Inviting Players](#inviting-players)).
 

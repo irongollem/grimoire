@@ -3,9 +3,14 @@ import { useEncounterRunStore } from "@/stores/encounterRun";
 import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
 import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
-import { combatantDefenses, effectiveArmorClass, parseArmorClass } from "@/rules/fight/targeting";
+import { attackedArmorClass, combatantDefenses } from "@/rules/fight/targeting";
 import { useParty } from "@/composables/party/useParty";
+import { gearSettled } from "@/composables/party/d20Gear";
 import { useArmorClass } from "@/composables/party/useArmorClass";
+import { useCampaignGrants } from "@/composables/features/useGrantedClassFeatures";
+import { memberD20Extras, wornForm } from "@/composables/encounters/runnerD20";
+import type { D20Extras } from "@/rules/d20";
+import type { Sourced } from "@/systems/dnd5e/engine/effects.types";
 import { applyDamage as applyDamageTo, rollDamageParts, type DamageAmount, type DamageApplied } from "@/rules/fight/resolution/damage";
 import { applySaveOutcome as applySaveOutcomeTo, rollSaves, saveBonusFromBlock, settleSave, type SaveApplied, type SaveTargetResult } from "@/rules/fight/resolution/saves";
 import { overrideAttack, rollToHit, type AttackOutcome } from "@/rules/fight/resolution/attack";
@@ -40,12 +45,23 @@ export function useActionResolution(options: { companions?: MaybeRefOrGetter<Com
   const { promptRoll } = usePromptedRoll();
   const { ruleset } = useTableRuleset();
   const { data: partyList } = useParty();
-  const { acFor } = useArmorClass();
+  const { acFor, wornGearFor, gearReady } = useArmorClass();
+  const grants = useCampaignGrants();
 
-  /** The AC to roll against, the same one the runner row shows (`effectiveArmorClass`). */
+  /** What an action roll waits for: the features and the worn gear it is scored with. */
+  async function rollReady(): Promise<void> {
+    await grants.settled();
+    await gearSettled(gearReady);
+  }
+
+  /**
+   * The AC to roll against: the live combatant's (`attackedArmorClass`). A party member's is its sheet's AC worked out with that
+   * combatant's own conditions, so a Shield of Faith or Mage Armor put on it in the fight is in it once; a printed AC takes the boons on top.
+   */
   function armorClassFor(c: RunCombatant): number | null {
-    const m = c.type === "player" ? partyList.value?.find((p) => p.id === c.party_member_id) : undefined;
-    return parseArmorClass(effectiveArmorClass(c, m ? { ac: acFor(m), beastAc: m.wildshape_state?.beast_ac ?? null } : undefined));
+    const now = live(c);
+    const m = now.type === "player" ? partyList.value?.find((p) => p.id === now.party_member_id) : undefined;
+    return attackedArmorClass(now, m ? { ac: acFor(m, now.conditions), beastAc: m.wildshape_state?.beast_ac ?? null } : undefined);
   }
 
   function lookup() {
@@ -75,6 +91,16 @@ export function useActionResolution(options: { companions?: MaybeRefOrGetter<Com
     return saveBonusFromBlock(statBlockFor(c), ability);
   }
 
+  /**
+   * What the rules know of a character besides its conditions (#911 wave 4): the features its classes grant. Only party members
+   * have any (a combatant that is not one finds no member); nothing until the grants have loaded, which an action roll waits for (`rollReady`).
+   */
+  function creatureFor(c: RunCombatant): D20Extras {
+    if (!grants.ready.value) return {};
+    const m = partyList.value?.find((p) => p.id === c.party_member_id);
+    return m ? memberD20Extras(m, grants.grantedFor(m), wornForm(c, store.availableMonsters), { worn: wornGearFor(m.id), ready: gearReady.value }) : {};
+  }
+
   /** The live copy of a combatant: the store replaces objects on every change, so a held reference goes stale. */
   function live(c: RunCombatant): RunCombatant {
     return store.combatants.find((x) => x.instance_id === c.instance_id) ?? c;
@@ -86,13 +112,15 @@ export function useActionResolution(options: { companions?: MaybeRefOrGetter<Com
       ruleset: ruleset.value,
       dice: async (ask) => {
         // The roller's id is for a server holding a person's faces per creature; the prompt has no use for it.
-        const { rollerId: _rollerId, ...prompt } = ask;
-        const result = await promptRoll(prompt);
+        // `modes` are every source undecided: the prompt composes them once with the player's pick, so the decided `mode` is left out.
+        const { rollerId: _rollerId, mode, modes, ...prompt } = ask;
+        const result = await promptRoll({ ...prompt, ...(modes === undefined ? (mode === undefined ? {} : { mode }) : { modes }) });
         return result ? { result, byPerson: result.manual === true } : null;
       },
       armorClassFor,
       defensesFor,
       saveBonusFor,
+      creatureFor,
       live,
       factionOf: (id) => store.combatants.find((x) => x.instance_id === id)?.faction_id ?? null,
       apply(command) {
@@ -146,9 +174,11 @@ export function useActionResolution(options: { companions?: MaybeRefOrGetter<Com
       hostileWithinFiveFeetOfAttacker?: boolean;
       longRange?: boolean;
       delivery?: "melee" | "ranged";
+      /** The offers the DM ticked (`AttackOutcome.offers` before the roll), joined to the one composition. */
+      accepted?: readonly Sourced[];
     } & RollOptions,
   ): Promise<AttackOutcome | null> {
-    return rollToHit(context(), input);
+    return rollReady().then(() => rollToHit(context(), input));
   }
 
   /**
@@ -184,7 +214,7 @@ export function useActionResolution(options: { companions?: MaybeRefOrGetter<Com
    * the stat block's; a combatant with none is refused here: the UI rolls those at the table.
    */
   function rollConcentration(input: { target: RunCombatant; damage: number } & RollOptions): Promise<ConcentrationCheck | null> {
-    return rollConcentrationCheck(context(), input);
+    return rollReady().then(() => rollConcentrationCheck(context(), input));
   }
 
   /**
@@ -196,7 +226,7 @@ export function useActionResolution(options: { companions?: MaybeRefOrGetter<Com
   function rollConditionSave(
     input: { target: RunCombatant; ability: SaveAbility; dc: number; label: string } & RollOptions,
   ): Promise<ConditionSaveRoll | null> {
-    return rollConditionSaveFor(context(), input);
+    return rollReady().then(() => rollConditionSaveFor(context(), input));
   }
 
   /**
@@ -205,7 +235,7 @@ export function useActionResolution(options: { companions?: MaybeRefOrGetter<Com
    * with `bonus: null`; auto-fails come back failed without a die.
    */
   function resolveSaves(input: { entry: StatBlockEntry; targets: RunCombatant[] } & RollOptions): Promise<SaveTargetResult[]> {
-    return rollSaves(context(), input);
+    return rollReady().then(() => rollSaves(context(), input));
   }
 
   /**
@@ -230,6 +260,7 @@ export function useActionResolution(options: { companions?: MaybeRefOrGetter<Com
     armorClassFor,
     defensesFor,
     saveBonusFor,
+    creatureFor,
     resolveAttack,
     overrideAttack,
     rollDamage,

@@ -66,7 +66,6 @@ CREATE TABLE public.party_members (
     wildshape_state jsonb,
     wildshapes_used integer DEFAULT 0 NOT NULL,
     wildshape_reset timestamp with time zone,
-    ac_formula text,
     player_description text,
     height text,
     active_infusions jsonb DEFAULT '[]'::jsonb NOT NULL,
@@ -256,7 +255,7 @@ CREATE TRIGGER party_members_review_content_insert AFTER INSERT ON public.party_
 --
 -- Name: party_members party_members_review_content_update; Type: TRIGGER; Schema: public; Owner: -
 --
-CREATE TRIGGER party_members_review_content_update AFTER UPDATE ON public.party_members FOR EACH ROW WHEN (((new.campaign_id IS DISTINCT FROM old.campaign_id) OR (new.owner_user_id IS DISTINCT FROM old.owner_user_id) OR (new.species_id IS DISTINCT FROM old.species_id) OR (new.background_id IS DISTINCT FROM old.background_id) OR ((new.class_choices -> 'feats'::text) IS DISTINCT FROM (old.class_choices -> 'feats'::text)) OR (new.level_choices IS DISTINCT FROM old.level_choices))) EXECUTE FUNCTION public.review_content_of_party_member();
+CREATE TRIGGER party_members_review_content_update AFTER UPDATE ON public.party_members FOR EACH ROW WHEN (((new.campaign_id IS DISTINCT FROM old.campaign_id) OR (new.owner_user_id IS DISTINCT FROM old.owner_user_id) OR (new.species_id IS DISTINCT FROM old.species_id) OR (new.background_id IS DISTINCT FROM old.background_id) OR ((new.class_choices -> 'feats'::text) IS DISTINCT FROM (old.class_choices -> 'feats'::text)) OR ((new.class_choices -> 'granted_features'::text) IS DISTINCT FROM (old.class_choices -> 'granted_features'::text)) OR (new.level_choices IS DISTINCT FROM old.level_choices))) EXECUTE FUNCTION public.review_content_of_party_member();
 
 --
 -- Name: party_members party_members_set_ruleset; Type: TRIGGER; Schema: public; Owner: -

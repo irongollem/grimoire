@@ -13,7 +13,9 @@ import type { AllyCasting, AllySpellRow, BeastScores, PlayerSheetRow, PlayerShee
 import type { SpellcastingClassDefinitionLike, SpellcastingSubclassDefinitionLike } from "../../../src/rules/spellcastingByClass.ts";
 import type { CharacterClass } from "../../../src/types/multiclass.types.ts";
 import type { CharacterSpell } from "../../../src/types/spell.types.ts";
+import { engineFeaturesOf } from "../../../src/rules/features/classEngine.ts";
 import { loadCustomItems } from "./fightItems.ts";
+import { loadBackgrounds, loadGranted, loadSpecies, type GrantedMember } from "./fightGranted.ts";
 import { customContentScope } from "./fightStatBlocks.ts";
 
 /**
@@ -50,12 +52,12 @@ export async function loadPlayerSheets(admin: SupabaseClient, campaignId: string
   // item is read only when it is this campaign's or its Dungeon Masters' own, so a forged id names nothing of another account's.
   const { data: members, error: memberError } = await admin
     .from("party_members")
-    .select("id, ruleset, ac_formula, class_choices, str, dex, con, int, wis, cha, proficiency_bonus, saving_throw_proficiencies, wildshape_state, speed, level, custom_attacks, spell_slots, class_resources, skill_proficiencies")
+    .select("id, ruleset, class_choices, level_choices, species_id, subrace, background_id, str, dex, con, int, wis, cha, proficiency_bonus, saving_throw_proficiencies, wildshape_state, speed, level, custom_attacks, spell_slots, class_resources, skill_proficiencies")
     .eq("campaign_id", campaignId)
     .in("id", memberIds);
   if (memberError) throw new Error(`party_members: ${memberError.message}`);
   // `levels_spent` is worked out below from the class rows, so the read rows do not carry it yet.
-  const readRows = members as unknown as Omit<PlayerSheetRow, "levels_spent">[];
+  const readRows = members as unknown as (Omit<PlayerSheetRow, "levels_spent"> & GrantedMember)[];
   const { rows, items } = await loadInventoryAndItems(admin, campaignId, memberIds);
   // A Wild Shape form's STR, DEX and CON replace the character's own on a save.
   const formIds = [...new Set(readRows.flatMap((m) => m.wildshape_state?.monster_id ?? []))];
@@ -74,13 +76,18 @@ export async function loadPlayerSheets(admin: SupabaseClient, campaignId: string
     beasts.push(...(data as BeastScores[]));
   }
   const casting = await loadAllyCasting(admin, campaignId, readRows.map((m) => m.id));
+  // The features each member holds, which their AC and their d20 rolls are worked out from: the class rows just read name the definitions.
+  const species = await loadSpecies(admin, campaignId, [...new Set(readRows.flatMap((m) => m.species_id ?? []))]);
+  const backgrounds = await loadBackgrounds(admin, campaignId, [...new Set(readRows.flatMap((m) => m.background_id ?? []))]);
+  const granted = await loadGranted(admin, campaignId, readRows, casting.classes, species, backgrounds);
+  const features = Object.fromEntries(Object.entries(granted).map(([id, list]) => [id, engineFeaturesOf(list)]));
   // Proficiency and "Nth-level spellcaster" follow the levels a character has spent on classes, not the level it holds:
   // a character with unspent levels has not yet earned them. `level` stays on the row for display.
   const sheetRows: PlayerSheetRow[] = readRows.map((m) => ({
     ...m,
     levels_spent: casting.classes.filter((c) => c.party_member_id === m.id).reduce((sum, c) => sum + c.levels, 0),
   }));
-  return { members: sheetRows, inventory: rows, items, beasts, casting };
+  return { members: sheetRows, inventory: rows, items, beasts, casting, features };
 }
 
 const CLASS_DEFINITION_COLUMNS = "id, caster_type, spell_slots, spells_known, cantrips_known, slot_recovery, prepared_ability, primary_ability";
@@ -92,7 +99,7 @@ const CLASS_DEFINITION_COLUMNS = "id, caster_type, spell_slots, spells_known, ca
  */
 async function loadAllyCasting(admin: SupabaseClient, campaignId: string, memberIds: string[]): Promise<AllyCasting> {
   if (memberIds.length === 0) return { spells: [], classes: [], definitions: { system: [], custom: [], subclasses: [] } };
-  const { data: classData, error: classError } = await admin.from("character_classes").select("*").in("party_member_id", memberIds);
+  const { data: classData, error: classError } = await admin.from("character_classes").select("*, class_feature_map, subclass_feature_map").in("party_member_id", memberIds);
   if (classError) throw new Error(`character_classes: ${classError.message}`);
   const classes = classData as CharacterClass[];
   const { data: spellData, error: spellError } = await admin.from("character_spells").select("*").in("party_member_id", memberIds);

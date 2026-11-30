@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createSupabaseFake, type SupabaseFake } from "@/test/supabaseFake";
+import { BARBARIAN_UNARMORED_DEFENSE_EFFECT } from "@/rules/features/catalogue/passives";
 import { loadPlayerSheets } from "./fightPlayerSheets";
 
 // What an ally casts from is read with the service role, which bypasses RLS: every scope below is in the query itself.
@@ -27,8 +28,8 @@ beforeEach(() => {
   fake.seed("campaigns", [{ id: "c1", user_id: "owner" }]);
   fake.seed("campaign_members", [{ campaign_id: "c1", user_id: "dm2", role: "dm" }, { campaign_id: "c1", user_id: "p1", role: "player" }]);
   fake.seed("party_members", [
-    { id: "pm1", campaign_id: "c1", spell_slots: [{ level: 1, max: 2, used: 0 }], wildshape_state: null },
-    { id: "pmX", campaign_id: "c2", spell_slots: [{ level: 9, max: 1, used: 0 }], wildshape_state: null },
+    { id: "pm1", campaign_id: "c1", spell_slots: [{ level: 1, max: 2, used: 0 }], wildshape_state: null, class_choices: {}, level_choices: {} },
+    { id: "pmX", campaign_id: "c2", spell_slots: [{ level: 9, max: 1, used: 0 }], wildshape_state: null, class_choices: {}, level_choices: {} },
   ]);
   fake.seed("character_classes", [
     classRow("cls-sys", "pm1", "system", "sys1"),
@@ -63,11 +64,11 @@ describe("loadPlayerSheets: what an ally casts from", () => {
   // classes and spells into this fight.
   it("counts the levels spent on classes, not the level the character holds, for proficiency", async () => {
     // pm1 holds a level of 99 (computed: spent + unspent) but has spent 4 x 5 = 20 on its four class rows.
-    fake.seed("party_members", [{ id: "pm1", campaign_id: "c1", level: 99, spell_slots: [], wildshape_state: null }]);
+    fake.seed("party_members", [{ id: "pm1", campaign_id: "c1", level: 99, spell_slots: [], wildshape_state: null, class_choices: {}, level_choices: {} }]);
     const out = await load(["pm1"]);
     expect(out.members.find((m) => m.id === "pm1")).toMatchObject({ levels_spent: 20 });
     // A member with no class rows has spent nothing, whatever it holds.
-    fake.seed("party_members", [{ id: "pm3", campaign_id: "c1", level: 6, spell_slots: [], wildshape_state: null }]);
+    fake.seed("party_members", [{ id: "pm3", campaign_id: "c1", level: 6, spell_slots: [], wildshape_state: null, class_choices: {}, level_choices: {} }]);
     const classless = await load(["pm3"]);
     expect(classless.members[0]).toMatchObject({ levels_spent: 0 });
   });
@@ -111,5 +112,20 @@ describe("loadPlayerSheets: what an ally casts from", () => {
     const spells = (await load()).casting.spells;
     expect(spells).toHaveLength(2);
     expect(spells.every((s) => s.name !== "")).toBe(true);
+  });
+
+  // Bug caught: the sheets carrying no features, so the server worked a character's AC and d20 rolls from their gear alone (an Unarmored Defense, a
+  // chosen Defense style or a feature given to this one character counted for nothing), or read a feature row another account owns because a sheet names its id.
+  it("reads the features a member holds: their class's, their chosen fighting style, and a given one, and not another account's", async () => {
+    fake.seed("system_classes", [{ id: "sysF", caster_type: "none" }]);
+    fake.seed("class_features", [
+      { id: "f-ud", user_id: null, campaign_id: null, name: "Unarmored Defense", mechanics: { passive: [BARBARIAN_UNARMORED_DEFENSE_EFFECT] } },
+      { id: "f-bespoke", user_id: "owner", campaign_id: null, name: "Bespoke", mechanics: { passive: [{ kind: "ac_bonus", add: [{ kind: "flat", value: 3 }] }] } },
+      { id: "f-stolen", user_id: "stranger", campaign_id: null, name: "Stolen", mechanics: { passive: [{ kind: "ac_bonus", add: [{ kind: "flat", value: 9 }] }] } },
+    ]);
+    fake.seed("character_classes", [{ ...classRow("cls-fighter", "pm1", "system", "sysF"), class_name: "Fighter", class_feature_map: { "1": ["f-ud"] }, subclass_feature_map: null }]);
+    fake.seed("party_members", [{ id: "pm1", campaign_id: "c1", spell_slots: [], wildshape_state: null, level_choices: {}, class_choices: { fighting_style: ["defense"], granted_features: ["f-bespoke", "f-stolen"] } }]);
+    const out = await load(["pm1"]);
+    expect((out.features?.pm1 ?? []).map((f) => f.feature.name).sort()).toEqual(["Bespoke", "Defense", "Unarmored Defense"]);
   });
 });

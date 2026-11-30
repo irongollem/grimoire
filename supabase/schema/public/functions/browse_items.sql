@@ -13,7 +13,7 @@ CREATE FUNCTION public.browse_items(p_slugs text[], p_ruleset text, p_campaign_i
   own as (
     select i.id::text as id, i.name, i.item_type, i.rarity, i.subtype, i.tags, i.source, i.source_title,
            i.source_document_key, i.source_record_key, i.image_url, i.image_focal_point,
-           i.damage_rolls, i.armor_class, i.charges, i.requires_attunement, i.content is not null as has_content,
+           i.damage_rolls, i.armor, i.charges, i.requires_attunement, i.content is not null as has_content,
            i.campaign_id, false as is_shared, 1 as origin
       from public.items i
      -- The caller's own rows (other campaigns' too, for the 'other_campaign'
@@ -29,7 +29,7 @@ CREATE FUNCTION public.browse_items(p_slugs text[], p_ruleset text, p_campaign_i
   lib as (
     select l.id, l.name, l.item_type, l.rarity, l.subtype, l.tags, l.source, l.source_title,
            l.source_document_key, l.source_record_key, l.image_url, l.image_focal_point,
-           l.damage_rolls, l.armor_class, l.charges, l.requires_attunement, false as has_content,
+           l.damage_rolls, l.armor, l.charges, l.requires_attunement, false as has_content,
            null::uuid as campaign_id, true as is_shared, 0 as origin
       from public.library_items l
      where l.source_document_key = any (array['grimoire-bundled'] || p_slugs)
@@ -85,7 +85,7 @@ CREATE FUNCTION public.browse_items(p_slugs text[], p_ruleset text, p_campaign_i
       select jsonb_agg(jsonb_build_object(
                'id', id, 'name', name, 'item_type', item_type, 'rarity', rarity, 'tags', tags,
                'image_url', card_image_url, 'image_focal_point', card_focal_point,
-               'damage_rolls', damage_rolls, 'armor_class', armor_class, 'charges', charges,
+               'damage_rolls', damage_rolls, 'armor', armor, 'charges', charges,
                'requires_attunement', requires_attunement,
                'has_content', has_content, 'campaign_id', campaign_id, 'is_shared', is_shared,
                'source', source, 'source_title', source_title, 'source_document_key', source_document_key)

@@ -88,6 +88,8 @@ import { useGiveInventoryItem } from "@/composables/items/useGiveInventory";
 import { useStoredItemRefs } from "@/composables/items/useStoredItemRefs";
 import { useCurrency } from "@/composables/currency/useCurrency";
 import { useSpeciesByIds } from "@/composables/rules/useSpecies";
+import { useMembersSpeciesFeatures } from "@/composables/features/useSpeciesGrants";
+import { effectiveSize } from "@/rules/speciesStats";
 import { usePartyUiStore } from "@/stores/ui/party";
 import { isCursedItem, isHiddenCurse } from "@/lib/dashboard/cursedItems";
 import { extradimensionalCheck, itemWeightMap, packSections, packSlices, packWeights } from "@/lib/inventory/pack";
@@ -106,6 +108,8 @@ import PacksAnswer from "./PacksAnswer.vue";
 /** Packs that share the width; more than this scroll sideways inside the section. */
 const SHARED_COLUMNS = 6;
 const ATTUNEMENT_SLOTS = 3;
+/** Stands in for a species that has not loaded: no size, no subraces. */
+const EMPTY_SPECIES = { size: null, speed: null, languages: null, subraces: null };
 
 const { party } = defineProps<{ party: PartyMember[] }>();
 
@@ -177,6 +181,7 @@ const search = computed(() => runPackSearch(rows.value, party, filters.value, se
 
 // ── Columns ────────────────────────────────────────────────────────────────────
 const { data: speciesById } = useSpeciesByIds(() => party.map((m) => m.species_id));
+const speciesFeaturesOf = useMembersSpeciesFeatures(() => party);
 const weightMap = computed(() => itemWeightMap(resolved.value));
 const isExtradimensional = computed(() => extradimensionalCheck(resolved.value));
 const things = (list: readonly PartyInventoryItem[]) => list.reduce((n, r) => n + r.quantity, 0);
@@ -185,7 +190,11 @@ function memberSubline(member: PartyMember, slices: ReturnType<typeof packSlices
   const weights = packWeights(slices, (inv) => inventoryItemWeight(inv, weightMap.value), isExtradimensional.value);
   const capacity = carryCapacity(
     member.str,
-    carrySizeFactor(member.species_id ? speciesById.value.get(member.species_id) : null, member.subrace),
+    carrySizeFactor(
+      member.species_id ? effectiveSize(speciesById.value.get(member.species_id) ?? EMPTY_SPECIES, member.subrace) : null,
+      speciesFeaturesOf.value(member),
+      member.ruleset,
+    ),
     member.carry_capacity_override,
   );
   return `${weights.total} / ${capacity} lb · ✦ ${slices.attuned.length}/${ATTUNEMENT_SLOTS} · ${formatCoins(member.coins) || "no coins"}`;

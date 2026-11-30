@@ -1,9 +1,17 @@
 import { describe, expect, it } from "vitest";
-import type { BackgroundInsert } from "@/types/background.types";
+import type { ImportedBackground } from "@/lib/library/open5eBackgroundImport";
 import type { Open5eDocumentRef } from "@/lib/library/open5eApi";
-import { buildSeededBackgroundRow, isSeedableDocument } from "./seed-library-backgrounds";
+import type { ClassFeature } from "@/types/feature.types";
+import { buildSeededBackgroundRow as buildRow, featureRecordKey, deleteStaleFeatureRows, isSeedableDocument, saveFeatureRow } from "./seed-library-backgrounds";
 
-function mapped(overrides: Partial<BackgroundInsert>): BackgroundInsert {
+const FEATS: ClassFeature[] = [{
+  id: "feat-alert", user_id: null, campaign_id: null, name: "Alert", description: null, kind: "feat", feat_category: "origin",
+  prerequisites: null, repeatable: false, ability_increase: null, mechanics: {}, source: "srd-2024", prerequisite: null, tags: [],
+  open5e_import: true, created_at: "", updated_at: "", conceptual_key: "alert", ruleset: "2024",
+}];
+const buildSeededBackgroundRow = (row: ImportedBackground) => buildRow(row, FEATS);
+
+function mapped(overrides: Partial<ImportedBackground>): ImportedBackground {
   return {
     name: "Acolyte",
     description: null,
@@ -11,10 +19,7 @@ function mapped(overrides: Partial<BackgroundInsert>): BackgroundInsert {
     tool_proficiencies: [],
     languages: [],
     equipment: null,
-    feature_name: "Shelter of the Faithful",
-    feature_description: null,
-    feat_grant_name: null,
-    feat_grant_description: null,
+    feature: { name: "Shelter of the Faithful", description: "Shelter.", mechanics: {} },
     asi_ability_trio: null,
     origin_feat: null,
     suggested_characteristics: null,
@@ -66,7 +71,7 @@ describe("buildSeededBackgroundRow", () => {
 
   it("keeps what Open5e supplied, and falls back to the book's slug for a missing title", () => {
     const row = buildSeededBackgroundRow(mapped({ source_title: null }));
-    expect(row).toMatchObject({ name: "Acolyte", skill_proficiencies: ["Insight", "Religion"], feature_name: "Shelter of the Faithful", source_title: "srd-2014" });
+    expect(row).toMatchObject({ name: "Acolyte", skill_proficiencies: ["Insight", "Religion"], feature: { name: "Shelter of the Faithful" }, source_title: "srd-2014" });
     expect(buildSeededBackgroundRow(mapped({}))?.source_title).toBe("System Reference Document 5.1");
   });
 
@@ -79,6 +84,84 @@ describe("buildSeededBackgroundRow", () => {
 
   it("refuses a document with no supported ruleset", () => {
     expect(buildSeededBackgroundRow(mapped({ ruleset: null, provenance: { document: { gamesystem: { key: "pf2e" } } } }))).toBeNull();
+  });
+});
+
+describe("the origin feat is resolved at import", () => {
+  // Bug caught: the book's spelling written to the library row, to be matched again by name on every read.
+  it("stores the feat row's id and variant for a feat the library has", () => {
+    const row = buildSeededBackgroundRow(mapped({ ruleset: "2024", origin_feat: { name: "Alert", variant: null } }));
+    expect(row).toMatchObject({ origin_feat: { feature_id: "feat-alert", variant: null }, origin_feat_unresolved: null });
+  });
+
+  it("leaves a feat no row matches empty and records the wording, never a name in origin_feat", () => {
+    const row = buildSeededBackgroundRow(mapped({ ruleset: "2024", origin_feat: { name: "Skilled", variant: null } }));
+    expect(row).toMatchObject({ origin_feat: null, origin_feat_unresolved: "Skilled" });
+  });
+});
+
+describe("saveFeatureRow", () => {
+  const seeded = (over: Partial<ImportedBackground> = {}) => buildSeededBackgroundRow(mapped(over))!;
+  /** A client whose class_features table already holds `existing` (an official background_feature row), and that records what is written. */
+  function client(existing: { id: string } | null) {
+    const writes: { op: string; payload?: unknown }[] = [];
+    interface Stub extends Promise<{ data: unknown; error: null }> {
+      is: () => Stub;
+      eq: () => Stub;
+      in: () => Stub;
+      select: () => Stub;
+      single: () => Promise<{ data: { id: string }; error: null }>;
+    }
+    const query = (): Stub => {
+      const stub: Stub = Object.assign(Promise.resolve({ data: existing ? [existing] : [], error: null }), {
+        is: () => stub, eq: () => stub, in: () => stub, select: () => stub,
+        single: async () => ({ data: { id: "new-row" }, error: null as null }),
+      });
+      return stub;
+    };
+    const write = (op: string, payload?: unknown): Stub => {
+      writes.push({ op, payload });
+      return query();
+    };
+    return {
+      writes,
+      client: { from: () => ({ select: query, insert: (p: unknown) => write("insert", p), update: (p: unknown) => write("update", p), delete: () => write("delete") }) } as never,
+    };
+  }
+
+  it("names the feature row after its background, so a re-seed and the migration find the same row", () => {
+    expect(featureRecordKey("srd-2014_acolyte")).toBe("srd-2014_acolyte_feature");
+  });
+
+  it("writes the feature as an official background_feature row and lists it at level 1, in place of the draft", async () => {
+    const { client: c, writes } = client(null);
+    const row = await saveFeatureRow(c, seeded());
+    expect(writes[0]).toMatchObject({ op: "insert", payload: { name: "Shelter of the Faithful", user_id: null, kind: "background_feature", source_record_key: "srd-2014_acolyte_feature", ruleset: "2014" } });
+    expect(row.features).toEqual({ "1": ["new-row"] });
+    expect(row).not.toHaveProperty("feature");
+  });
+
+  // Bug caught: a re-seed overwriting what the row does with an empty mechanics, undoing a conversion or an audit.
+  it("refreshes the words of a row that exists and leaves its mechanics alone", async () => {
+    const { client: c, writes } = client({ id: "old-row" });
+    const row = await saveFeatureRow(c, seeded());
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toMatchObject({ op: "update" });
+    expect(writes[0]!.payload).not.toHaveProperty("mechanics");
+    expect(row.features).toEqual({ "1": ["old-row"] });
+  });
+
+  // Bug caught: the official feature row deleted before the library row stopped listing it, so a failed upsert left the
+  // row pointing at a deleted feature.
+  it("leaves the row of a background the book no longer gives a feature for the caller to delete after the upsert", async () => {
+    const { client: c, writes } = client({ id: "old-row" });
+    const stale: string[] = [];
+    const row = await saveFeatureRow(c, seeded({ feature: null }), stale);
+    expect(writes).toEqual([]);
+    expect(stale).toEqual(["old-row"]);
+    expect(row.features).toEqual({});
+    await deleteStaleFeatureRows(c, stale);
+    expect(writes.map((w) => w.op)).toEqual(["delete"]);
   });
 });
 

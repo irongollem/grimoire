@@ -21,6 +21,10 @@ declare
   v_grants jsonb;
   v_grant jsonb;
   v_spell uuid;
+  v_subraces jsonb;
+  v_subrace jsonb;
+  v_origin uuid;
+  v_adopted_origin uuid;
 begin
   if v_table is null then
     raise exception 'Unknown content kind %', p_kind;
@@ -104,6 +108,36 @@ begin
   if p_kind = 'subclass' then
     v_row := v_row || jsonb_build_object(
       'granted_spells', private.adopt_id_map(v_row -> 'granted_spells', 'spell', p_campaign_id, p_owner));
+  end if;
+  -- A species' traits are feature rows, in its map and in each subrace's: they come on the same terms as a class's.
+  if p_kind = 'species' then
+    v_row := v_row || jsonb_build_object(
+      'features', private.adopt_id_map(v_row -> 'features', 'feat', p_campaign_id, p_owner));
+    if jsonb_typeof(v_row -> 'subraces') = 'array' then
+      v_subraces := '[]'::jsonb;
+      for v_subrace in select * from jsonb_array_elements(v_row -> 'subraces') loop
+        v_subrace := v_subrace || jsonb_build_object(
+          'features', private.adopt_id_map(v_subrace -> 'features', 'feat', p_campaign_id, p_owner));
+        v_subraces := v_subraces || jsonb_build_array(v_subrace);
+      end loop;
+      v_row := v_row || jsonb_build_object('subraces', v_subraces);
+    end if;
+  end if;
+  -- A background's feature is a feature row; the feat it grants is a reference to a feat row, adopted the same way.
+  if p_kind = 'background' then
+    v_row := v_row || jsonb_build_object(
+      'features', private.adopt_id_map(v_row -> 'features', 'feat', p_campaign_id, p_owner));
+    v_origin := private.try_uuid(v_row -> 'origin_feat' ->> 'feature_id');
+    if v_origin is not null then
+      v_adopted_origin := private.adopt_content('feat', v_origin, p_campaign_id, p_owner);
+      if v_adopted_origin is null then
+        v_row := (v_row - 'origin_feat') || jsonb_build_object(
+          'origin_feat_unresolved',
+          (select f.name from public.class_features f where f.id = v_origin));
+      else
+        v_row := jsonb_set(v_row, '{origin_feat,feature_id}', to_jsonb(v_adopted_origin::text));
+      end if;
+    end if;
   end if;
   if p_kind = 'species' and jsonb_typeof(v_row -> 'granted_spells') = 'array' then
     v_grants := '[]'::jsonb;

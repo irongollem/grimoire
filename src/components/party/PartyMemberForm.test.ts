@@ -6,6 +6,7 @@ import PartyMemberForm from "./PartyMemberForm.vue";
 import type { CharacterClass } from "@/types/multiclass.types";
 import type { PartyMember } from "@/types/party.types";
 import type { RulesetKey } from "@/types/ruleset.types";
+import { jackByMode } from "@/test/jackOfAllTrades";
 
 const rows = ref<CharacterClass[]>([]);
 const systemDefs = ref<unknown[] | undefined>([]);
@@ -22,6 +23,9 @@ vi.mock("@/composables/memorials/useMemorials", async (importOriginal) => ({
   useCampaignMemorials: () => ({ data: { value: [] } }),
 }));
 vi.mock("@/composables/party/useCharacterClasses", () => ({ useCharacterClasses: () => ({ data: rows }) }));
+vi.mock("@/composables/party/useJackOfAllTrades", () => ({
+  useJackOfAllTrades: () => ({ jack: { value: jackByMode("none") }, settledJack: () => Promise.resolve(jackByMode("none")) }),
+}));
 vi.mock("@/composables/rules/useCustomClasses", () => ({
   useCampaignSystemClasses: () => ({ data: ref([]), all: systemDefs }),
   useCampaignCustomClasses: () => ({ data: ref([]), all: ref([]) }),
@@ -33,6 +37,10 @@ vi.mock("@/composables/rules/useSpecies", () => ({
 vi.mock("@/composables/party/useParty", () => ({
   useUpdatePartyMember: () => ({ mutateAsync: update }),
   useDeletePartyMember: () => ({ mutateAsync: vi.fn() }),
+}));
+// What the species the form has picked grants (its trait rows, read by id); none in these tests.
+vi.mock("@/composables/features/useSpeciesGrants", () => ({
+  useSpeciesGrants: () => ({ granted: ref([]), features: ref([]), isPending: ref(false) }),
 }));
 vi.mock("@/composables/party/useCharacterPool", () => ({ useDetachCharacter: () => ({ mutateAsync: vi.fn() }) }));
 vi.mock("@/composables/party/useArmorClass", () => ({
@@ -46,7 +54,8 @@ function row(name: string, levels: number, primary: boolean): CharacterClass {
   return {
     id: name, party_member_id: "m1", class_name: name, class_definition_id: `def-${name}`,
     class_definition_kind: "system", subclass_name: null, subclass_definition_id: null, subclass_variant: null, levels,
-    is_primary: primary, hit_dice_used: 0, sort_order: primary ? 0 : 1, capabilities: [], created_at: "", updated_at: "",
+    is_primary: primary, hit_dice_used: 0, sort_order: primary ? 0 : 1, created_at: "", updated_at: "",
+    class_feature_map: null, subclass_feature_map: null,
   };
 }
 

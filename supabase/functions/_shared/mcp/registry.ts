@@ -18,6 +18,14 @@
 import { structureStatBlock, type ProseStatBlockFields } from "../../../../src/rules/statBlock/structureStatBlock.ts";
 import { classLabel, type ClassLabelRow } from "../../../../src/lib/party/classLabel.ts";
 import { monsterStatBlockProblem } from "./statBlockShape.ts";
+import {
+  ITEM_ARMOR_DESCRIPTION,
+  ITEM_ARMOR_SHAPE,
+  ITEM_MECHANICS_DESCRIPTION,
+  ITEM_MECHANICS_SHAPE,
+  itemArmorProblem,
+  itemMechanicsProblem,
+} from "./itemRulesShape.ts";
 import { resolveMonsterSpellcasting } from "./monsterSpellcasting.ts";
 import type { ToolContext } from "./tools.ts";
 import { NPC_MEMORY_KINDS, SECRET_ENTITY_TYPES } from "../npcMemories.ts";
@@ -649,9 +657,17 @@ export const ENTITY_REGISTRY: Record<string, EntityDef> = {
           values: WEAPON_MASTERY,
           description: "2024 weapon mastery property (weapons only).",
         },
-        armor_class: {
-          type: "text",
-          description: 'Formula text, e.g. "13 + DEX modifier (max 2)".',
+        armor: {
+          type: "json",
+          shape: ITEM_ARMOR_SHAPE,
+          check: itemArmorProblem,
+          description: ITEM_ARMOR_DESCRIPTION,
+        },
+        mechanics: {
+          type: "json",
+          shape: ITEM_MECHANICS_SHAPE,
+          check: itemMechanicsProblem,
+          description: ITEM_MECHANICS_DESCRIPTION,
         },
         charges: {
           type: "number",

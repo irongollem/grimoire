@@ -1,8 +1,19 @@
 import type { ItemAiGenerated } from "@/ai/types";
 import type { ItemInsert } from "@/types/item.types";
+import { vetGeneratedItemRules } from "@/ai/itemRulesPrompt";
+import type { ItemArmor } from "@/types/itemRules.types";
 import { toTiptapJson } from "@/lib/tiptap/markdownToTiptap";
 
+/** An armour kind goes only on an item of that type: a shield's bonus on a "armor" row, or body armour on a ring, would wear as something it is not. */
+function armorForType(armor: ItemArmor | null, itemType: ItemInsert["item_type"]): ItemArmor | null {
+  if (armor === null) return null;
+  if (armor.kind === "shield") return itemType === "shield" ? armor : null;
+  return itemType === "armor" ? armor : null;
+}
+
 export function generatedItemPayload(result: ItemAiGenerated, campaignId: string | null): ItemInsert {
+  // The server vets already; the same rule runs here because the answer arrives over the wire and `item_type` can be overridden after it.
+  const rules = vetGeneratedItemRules({ armor: result.armor, effects: result.effects });
   return {
     name: result.name,
     item_type: result.item_type,
@@ -13,7 +24,8 @@ export function generatedItemPayload(result: ItemAiGenerated, campaignId: string
     weight: result.weight !== null && result.weight !== undefined ? parseFloat(String(result.weight)) || null : null,
     cost: result.cost ?? null,
     damage_rolls: result.damage_rolls ?? null,
-    armor_class: result.armor_class ?? null,
+    armor: armorForType(rules.armor, result.item_type),
+    mechanics: rules.effects.length > 0 ? { passive: rules.effects } : {},
     properties: result.properties ?? [],
     weapon_range: result.weapon_range ?? null,
     versatile_damage: result.versatile_damage ?? null,

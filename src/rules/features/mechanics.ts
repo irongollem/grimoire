@@ -7,6 +7,7 @@ import {
   RECHARGES,
   RIDER_TARGETS,
   WILD_SHAPE_KEY,
+  FEAT_ABILITY,
   type Activation,
   type ChoiceCount,
   type ChoicePick,
@@ -503,7 +504,7 @@ function parseGrants(value: unknown, errors: string[]): FeatureGrants | null {
         }
         const grant: FeatureSpellGrant = { spell_id: spellId };
         if (raw.casting_ability !== undefined) {
-          if (raw.casting_ability === "feat_ability_increase" || raw.casting_ability === "int" || raw.casting_ability === "wis" || raw.casting_ability === "cha") {
+          if (raw.casting_ability === FEAT_ABILITY || raw.casting_ability === "int" || raw.casting_ability === "wis" || raw.casting_ability === "cha") {
             grant.casting_ability = raw.casting_ability as FeatureSpellGrant["casting_ability"];
           } else errors.push(`${path}.casting_ability: expected an ability or feat_ability_increase`);
         }
