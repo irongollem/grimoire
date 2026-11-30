@@ -1,5 +1,10 @@
 <template>
   <div class="max-w-xl space-y-6">
+    <div v-if="heldStory" class="rounded-md border border-border bg-muted/30 px-4 py-3" role="status" data-testid="held-story">
+      <p class="text-body text-foreground">Your story is waiting. Another import is still open: finish it first, and your story is filled in here next.</p>
+      <p class="mt-1 text-caption text-muted-foreground">If you leave this page, press Turn this into my canon on the Familiar's card again.</p>
+    </div>
+
     <LoadingSpinner v-if="isLoadingActive" />
 
     <!-- ── Review: hand off to the wizard entirely ─────────────────────────── -->
@@ -335,8 +340,7 @@ import {
   useImportCost,
   useAbandonDocumentImport,
 } from "@/composables/campaign/useDocumentImport";
-import { IMPORT_SCREEN_ID } from "@/lib/ask/askInterviewStory";
-import { useAskPrefillStore } from "@/stores/ui/askPrefill";
+import { useHeldStory } from "@/composables/ask/useHeldStory";
 import { countPages, type PageCountResult } from "@/lib/documentImport/pageCount";
 import {
   validateUpload,
@@ -521,15 +525,14 @@ watch(aiEnabled, (on) => {
   if (!on) sourceMode.value = "archive";
 });
 
-// The Familiar's interview (#1282) leaves what the DM told for the paste step: it is shown there, not on the source the
-// DM last used. Before the wiki-export rule below, which an interrupted import's review outranks.
-const askPrefill = useAskPrefillStore();
-watch(
-  () => askPrefill.pending[IMPORT_SCREEN_ID],
-  (offered) => {
-    if (offered && aiEnabled.value) sourceMode.value = "paste";
+// The Familiar's interview (#1282) leaves the written-up story for the paste step: it is shown there, not on the source
+// the DM last used, and held while another import is on screen. Before the wiki-export rule below, which an interrupted
+// import's review outranks.
+const { held: heldStory } = useHeldStory(
+  () => (reviewRow.value ?? archiveRow.value ?? extractingRow.value ?? pendingRow.value ?? failedView.value ?? completeView.value) !== null,
+  () => {
+    if (aiEnabled.value) sourceMode.value = "paste";
   },
-  { immediate: true },
 );
 
 // An interrupted wiki import (a row in review after a reload) is only ever resolved on its own source.

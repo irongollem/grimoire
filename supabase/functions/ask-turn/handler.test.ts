@@ -366,8 +366,6 @@ describe("an answer", () => {
     expect(text).toContain("Interviewing the DM");
     expect(text).toContain("Truth: Salt keeps the dead quiet");
     expect(iv.requests[0].system).not.toContain("Interviewing the DM");
-    // Bug caught: the told story, written up in one proposal, cut off at an ordinary reply's length and so lost.
-    expect(iv.requests[0].maxOutputTokens).toBeGreaterThan(plain.requests[0].maxOutputTokens);
   });
 
   // Bug caught: a failed canon read failing the whole interview turn.
@@ -384,6 +382,70 @@ describe("an answer", () => {
     h.steps.push(call("c1", "search", { query: "harl" }), say("Harl runs it."));
     await ask(h);
     expect(h.events).toContainEqual({ type: "read", records: [{ type: "npc", id: NPC, name: "Harl" }] });
+  });
+});
+
+describe("turning an interview into canon", () => {
+  const proposeStory = call("c1", "propose", { generator: "import_story", concept: "The dark light" });
+  const press = (h: Harness) => ask(h, { body: { campaignId: CAMPAIGN, message: "Turn this into my canon.", mode: "interview" } });
+  const card = (h: Harness) => h.events.find((e) => e.type === "propose");
+
+  // Bug caught: the card carrying the model's one-line label, or a story written without the DM's notes or the canon it may not contradict.
+  it("puts the story, written by its own call from the notes and the canon, on the card, and meters both calls", async () => {
+    const h = harness();
+    h.sessions.set(SESSION, { id: SESSION, user_id: DM, campaign_id: CAMPAIGN, kind: "ask", summary: null, summary_through_seq: 0 });
+    h.turns.push({ session_id: SESSION, seq: 1, role: "user", blocks: [{ type: "text", text: "light went out" }] });
+    h.steps.push(proposeStory, say("Salt hangs over the dark tower.", 300));
+    await ask(h, { body: { campaignId: CAMPAIGN, sessionId: SESSION, message: "Turn this into my canon.", mode: "interview" } });
+    expect(card(h)).toMatchObject({ proposal: { generator: "import_story", concept: "Salt hangs over the dark tower." } });
+    const prompt = (h.requests[1].messages[0].blocks[0] as { text: string }).text;
+    expect(prompt).toContain("Truth: Salt keeps the dead quiet");
+    expect(prompt).toContain("DM: light went out");
+    expect(h.requests[1].tools).toEqual([]);
+    // The story is the card's, never streamed as the Familiar talking.
+    expect(h.events.some((e) => e.type === "text")).toBe(false);
+    expect(h.pending).toMatchObject([{ credits: 0.4 }]);
+  });
+
+  // Bug caught: the notes the rolling summary folded away missing from the story.
+  it("writes from turns older than the rolling summary", async () => {
+    const h = harness();
+    h.sessions.set(SESSION, { id: SESSION, user_id: DM, campaign_id: CAMPAIGN, kind: "ask", summary: "A short record.", summary_through_seq: 2 });
+    h.turns.push(
+      { session_id: SESSION, seq: 1, role: "user", blocks: [{ type: "text", text: "old tam drownd" }] },
+      { session_id: SESSION, seq: 2, role: "assistant", blocks: [{ type: "text", text: "Who saw it?" }] },
+    );
+    h.steps.push(proposeStory, say("Old Tam drowns."));
+    await ask(h, { body: { campaignId: CAMPAIGN, sessionId: SESSION, message: "Turn this into my canon.", mode: "interview" } });
+    expect((h.requests[1].messages[0].blocks[0] as { text: string }).text).toContain("DM: old tam drownd");
+  });
+
+  // Bug caught: half a story offered for import, or a failing writer called over and over in one turn, or its tokens unmetered.
+  it("makes no card from a story cut off half way, and does not write it twice", async () => {
+    const h = harness();
+    h.usage = { day: TODAY, free_used: 5 };
+    h.steps.push(proposeStory, { ...say("Salt hangs over the", 1000), stop: "max_tokens" }, call("c2", "propose", { generator: "import_story", concept: "again" }), say("Press it again.", 0));
+    await press(h);
+    expect(card(h)).toBeUndefined();
+    expect(h.pending).toEqual([]);
+    expect(h.requests).toHaveLength(4);
+    expect(h.ledger.filter((l) => l.kind === "charge")).toHaveLength(1);
+  });
+
+  it("makes no card when the writer fails", async () => {
+    const h = harness();
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const real = h.deps.resolveProvider;
+    h.deps.resolveProvider = async (...args) => {
+      const got = await real(...args);
+      const inner = (got as { callModel: CallModel }).callModel;
+      return { ...got, callModel: async (r: ModelRequest) => { if (r.tools.length === 0) throw new Error("503"); return inner(r); } } as typeof got;
+    };
+    h.steps.push(proposeStory, say("Press it again."));
+    await press(h);
+    quiet.mockRestore();
+    expect(card(h)).toBeUndefined();
+    expect(h.events.some((e) => e.type === "done")).toBe(true);
   });
 });
 

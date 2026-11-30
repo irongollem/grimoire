@@ -254,3 +254,6 @@ export const ASK_REFUSALS = {
  */
 export const ASK_OFF_TOPIC_MESSAGE =
   "Ask helps with this campaign: its people, places, story and table. That one is outside what I can help with.";
+
+/** What the interview's button says for the DM (#1282). The server knows it by heart: the question asked just before it was never answered. */
+export const INTERVIEW_TURN_MESSAGE = "Turn this into my canon.";

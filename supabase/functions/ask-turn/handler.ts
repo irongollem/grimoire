@@ -25,9 +25,9 @@ import { ASK_HEADINGS, askState, askSystem } from "../_shared/agent/askPrompt.ts
 import { answerDraft, draftReportTool, fallbackDraft, reportSystem, whereFrom } from "../_shared/agent/askReport.ts";
 import { createReadLog, seedReadLog } from "../_shared/agent/askReads.ts";
 import { dmWordsOf } from "../_shared/agent/askSettled.ts";
+import { writeStory } from "../_shared/agent/askStory.ts";
 import { makeAskTools } from "../_shared/agent/askTools.ts";
 import {
-  ASK_INTERVIEW_MAX_OUTPUT_TOKENS,
   ASK_MAX_OUTPUT_TOKENS,
   ASK_MAX_STEPS,
   ASK_MESSAGES,
@@ -126,6 +126,17 @@ export async function beginAsk(input: { userId: string; body: unknown; deps: Ask
         // What this conversation has read, so an idea may cite a record an earlier turn opened and nothing else.
         const reads = createReadLog();
         seedReadLog(reads, history);
+        // An interview reads what the canon already holds, so it asks about what is missing. A failed read costs the
+        // digest, never the turn.
+        let digest: string[] = [];
+        if (body.mode === "interview") {
+          try {
+            digest = await deps.loadCanonDigest(campaign);
+          } catch (error) {
+            console.error("ask-turn: reading the canon for the interview failed:", error);
+          }
+        }
+
         const tools = makeAskTools({
           campaign,
           fiveE,
@@ -139,18 +150,9 @@ export async function beginAsk(input: { userId: string; body: unknown; deps: Ask
           reads,
           emit,
           dmMessages: [...dmWordsOf(history), body.message],
+          // From the turns already folded into the rolling summary too: it keeps too little of what the DM told.
+          writeStory: body.mode !== "interview" ? undefined : () => writeStory({ callModel, history: historyFrom(stored, 0), message: body.message, canon: digest, signal }),
         });
-
-        // An interview reads what the canon already holds, so it asks about what is missing. A failed read costs the
-        // digest, never the turn.
-        let digest: string[] = [];
-        if (body.mode === "interview") {
-          try {
-            digest = await deps.loadCanonDigest(campaign);
-          } catch (error) {
-            console.error("ask-turn: reading the canon for the interview failed:", error);
-          }
-        }
 
         const result = await runTurn({
           system: systemWithSummary(askSystem({ campaignName: campaign.name, fiveE }), session.summary),
@@ -161,7 +163,7 @@ export async function beginAsk(input: { userId: string; body: unknown; deps: Ask
           tools: tools.tools,
           callModel: tools.endAware(callModel, { provider: provider.provider, model: provider.model }),
           callTool: tools.callTool,
-          limits: { maxSteps: ASK_MAX_STEPS, maxOutputTokens: body.mode === "interview" ? ASK_INTERVIEW_MAX_OUTPUT_TOKENS : ASK_MAX_OUTPUT_TOKENS, tokenBudget: ASK_TOKEN_BUDGET },
+          limits: { maxSteps: ASK_MAX_STEPS, maxOutputTokens: ASK_MAX_OUTPUT_TOKENS, tokenBudget: ASK_TOKEN_BUDGET },
           signal,
           onEvent: (event) => {
             if (event.type === "text") emit({ type: "text", delta: event.delta });

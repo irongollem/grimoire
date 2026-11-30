@@ -12,8 +12,6 @@ import { UUID_RE } from "../uuid.ts";
 import { LINKS_MAX, choiceForRelation, isLinkKind, linkChoices, relationWord, type AskLink } from "./askLinks.ts";
 
 export const CONCEPT_MAX = 2000;
-/** `import_story`'s concept is the whole story, written up from an interview (#1282). */
-export const STORY_CONCEPT_MAX = 16_000;
 const TEXT_INPUT_MAX = 500;
 
 /**
@@ -167,5 +165,5 @@ export async function checkProposal(
     target = { type, id, name: found.name };
   }
 
-  return { ok: true, proposal: { generator: generator.id, concept: concept.slice(0, generator.id === "import_story" ? STORY_CONCEPT_MAX : CONCEPT_MAX), inputs, ...(target ? { target } : {}) }, dropped };
+  return { ok: true, proposal: { generator: generator.id, concept: concept.slice(0, CONCEPT_MAX), inputs, ...(target ? { target } : {}) }, dropped };
 }

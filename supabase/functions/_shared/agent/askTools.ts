@@ -30,7 +30,7 @@ import { RULES_KINDS, RULES_QUERY_MAX, rulesAnswer, type RulesKind, type RulesRe
 import { MANUAL_PAGES } from "../manual/manualPages.generated.ts";
 import type { ManualPageSource } from "../manual/buildIndex.ts";
 import { searchManual } from "../manual/searchManual.ts";
-import type { AgentTool, CallModel, CallTool, ToolAnswer } from "./types.ts";
+import type { AgentUsage, AgentTool, CallModel, CallTool, ToolAnswer } from "./types.ts";
 
 const QUESTION_MAX = 300;
 const CHOICES_MIN = 2;
@@ -180,7 +180,7 @@ export function askOwnTools(fiveE: boolean): AgentTool[] {
         type: "object",
         properties: {
           generator: { type: "string", enum: generatorsFor(fiveE).map((g) => g.id) },
-          concept: { type: "string", description: "What the DM described, in their words, with every detail they gave. For import_story: the finished story, as the interview's instructions say." },
+          concept: { type: "string", description: "What the DM described, in their words, with every detail they gave. For import_story: one short line naming the story." },
           inputs: {
             type: "object",
             description: `The generator's options, only the keys it lists and only what the DM said or you resolved with the readers. The keys, by generator:\n${generatorInputGuide(generatorsFor(fiveE))}`,
@@ -259,6 +259,8 @@ export interface AskToolsInput {
   manualPages?: readonly ManualPageSource[];
   reads: ReadLog;
   emit(event: AskEvent): void;
+  /** An interview's: the told story written up (`askStory.ts`), which becomes `import_story`'s concept. */
+  writeStory?(): Promise<{ story: string | null; usage: AgentUsage }>;
   /**
    * What the DM wrote in this conversation, this turn's message last. Their own words only, never a tool result or
    * a record: `ask_choice` reads it to refuse a question about a picture they already answered.
@@ -323,6 +325,7 @@ export function makeAskTools(input: AskToolsInput): AskTools {
   const manual = input.manualPages ?? MANUAL_PAGES;
   let manualRead = false;
   let gapLogged = false;
+  let storyFailed = false;
 
   const failure = (content: string): ToolAnswer => ({ content, isError: true });
   const campaignOf = (content: string) => campaignOfAnswer(content, campaign.id);
@@ -407,11 +410,32 @@ export function makeAskTools(input: AskToolsInput): AskTools {
     if (!checked.ok) return failure(checked.error);
     // Calls of one step run together: a question put while the target was being checked ends the turn first.
     if (ended !== null) return alreadyEnded();
-    proposal = { proposalId: input.newId(), ...checked.proposal };
     ended = "propose";
+    let usage: AgentUsage[] = [];
+    let concept = checked.proposal.concept;
+    if (checked.proposal.generator === "import_story" && input.writeStory !== undefined) {
+      if (storyFailed) return unwritten([]);
+      try {
+        const written = await input.writeStory();
+        usage = [written.usage];
+        if (written.story === null) return unwritten(usage);
+        concept = written.story;
+      } catch (error) {
+        console.error("ask-turn: writing the told story failed:", error);
+        return unwritten([]);
+      }
+    }
+    proposal = { proposalId: input.newId(), ...checked.proposal, concept };
     emit({ type: "propose", proposal });
     const dropped = checked.dropped.length > 0 ? ` Options not kept (not this generator's, or not valid): ${checked.dropped.join(", ")}.` : "";
-    return { content: `Proposed ${checked.proposal.generator}. ${STOP_NOW}${dropped}`, isError: false };
+    return { content: `Proposed ${checked.proposal.generator}. ${STOP_NOW}${dropped}`, isError: false, usage };
+  }
+
+  /** The turn is no longer ended, so the model can say so. Trying again is the DM's: the model's next try is refused unwritten. */
+  function unwritten(usage: AgentUsage[]): ToolAnswer {
+    ended = null;
+    storyFailed = true;
+    return { ...failure("The story could not be written just now. Do not propose it again this turn: tell the DM, in one sentence, to press Turn this into my canon once more."), usage };
   }
 
   function askChoice(args: Record<string, unknown>): ToolAnswer {

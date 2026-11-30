@@ -137,13 +137,20 @@ the scripted walk above, **Just tell you** starts the interview (`useAskIntervie
   free a day, then credits.
 - **Turn this into my canon** (the interview line under the header) sends that as one more interview turn, and the
   model answers with its `import_story` proposal (a `screen` generator), which it may also offer by itself. The
-  proposal's concept is the whole story, written up from the DM's notes: finished prose, every fact kept, none added
-  (the maintainer, 30 Nov 2026: "I can just drop some details and let the ai make it a nice story to read back later").
-  It may be 16,000 characters (`STORY_CONCEPT_MAX`) and an interview turn may write 4,000 tokens, so it is not cut. The
+  proposal's concept is the whole story, written up from the DM's notes by a model call of its own (`askStory.ts`): every
+  fact kept, no person, event or motive added, corrections told only as corrected, and atmosphere the DM did not give, as
+  long as it contradicts neither the notes nor the canon (the maintainer, 30 Nov 2026: "I can just drop some details and
+  let the ai make it a nice story to read back later"). It is not written in the `propose` call itself: there the model
+  kept to the Familiar's plain voice and gave a summary, and sometimes ran on into blank space until the cap. It reads
+  every turn, also those folded into the rolling summary. A story that fails or is cut off makes no card: the DM is told
+  to press again. Its tokens are the turn's, so a routed turn covers them. The
   card shows it and opens the document import's paste step filled with it, own writing ticked so the import keeps its
   wording (`offerToldStory`, the `document_import` prefill). The DM ticks the rights, sees the price and presses Start;
   the import's own review files it into canon parts, people, places, factions and quests. A turn that ends in a
   proposal is routing, so it uses no free question.
+- One import is open per campaign, so with another on screen there is no paste step to fill. The import screen then holds
+  the story (`useHeldStory`), says it is waiting, and fills it in when that import is finished. It is held by the page:
+  after leaving it, the card is pressed again.
 - A screen card's button says its generator's action ("Turn this into my canon", "Design quest"), not "Open" and a noun.
 
 ## Not built yet
