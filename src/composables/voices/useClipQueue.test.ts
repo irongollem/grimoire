@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { nextTick, ref } from "vue";
+import { effectScope, nextTick, ref } from "vue";
+import { reloadIsHeld } from "@/lib/reloadHolds";
 import { useClipQueue, type VoicePlayer } from "./useClipQueue";
 
 function manualPlayer() {
@@ -11,6 +12,18 @@ function manualPlayer() {
 const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 describe("useClipQueue", () => {
+  // Bug caught: a deploy's page load cutting the narrator off mid-sentence, and a closed page holding every later build back.
+  it("holds a reload back while a voice reads, and no longer once its page is gone", async () => {
+    const scope = effectScope();
+    const q = scope.run(() => useClipQueue({ owner: ref("a"), player: manualPlayer().player }))!;
+    expect(reloadIsHeld()).toBe(false);
+    q.enqueue([{ clip: Promise.resolve("clip"), voice: "x" }]);
+    await tick();
+    expect(reloadIsHeld()).toBe(true);
+    scope.stop();
+    expect(reloadIsHeld()).toBe(false);
+  });
+
   // Bug caught: one account running out of credits silencing the next account to sign in on the same tab, and the
   // first account's audio playing on after the switch.
   it("forgets the last account's refusals and stops its audio when another account signs in", async () => {

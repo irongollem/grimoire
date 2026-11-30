@@ -1,4 +1,6 @@
+import { tryOnScopeDispose } from "@vueuse/core";
 import { ref, watch, type Ref } from "vue";
+import { holdReloadWhile } from "@/lib/reloadHolds";
 import { meterAudio } from "./audioMeter";
 
 // The one player behind every voice that reads aloud: the AI table's lines and Ooru's replies in Ask. They used to
@@ -188,6 +190,9 @@ export function useClipQueue(options: {
     stop();
     clearRefusals();
   });
+
+  // A page load would cut the voice off mid-sentence and drop what waits.
+  tryOnScopeDispose(holdReloadWhile(() => busy.value));
 
   return { speaking, level, metered, busy, unavailable, spent, broke, refused, fetchClip, enqueue, stop, clearRefusals };
 }

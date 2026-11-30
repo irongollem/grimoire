@@ -15,6 +15,7 @@ vi.mock("@/composables/useToast", () => ({
 vi.mock("@/lib/toast", () => ({ toast: { error: toasts.error, info: vi.fn(), fromError: (_e: unknown, fallback: string) => fallback } }));
 
 import { useEncounterRunStore } from "@/stores/encounterRun";
+import { reloadIsHeld } from "@/lib/reloadHolds";
 import { failedWritesNotice } from "@/stores/encounterRunPump";
 
 function creature(id: string, over: Partial<RunCombatant> = {}): RunCombatant {
@@ -93,8 +94,11 @@ describe("the store's batch pump", () => {
     store.adjustHp("ogre", -4);
     await flushPromises();
     expect(leaveIsStopped()).toBe(true);
+    // A deploy's page load waits for the queue too, and not for a store that is gone.
+    expect(reloadIsHeld()).toBe(true);
     store.$dispose();
     expect(leaveIsStopped()).toBe(false);
+    expect(reloadIsHeld()).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
   });
 
