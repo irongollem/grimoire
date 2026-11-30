@@ -97,7 +97,7 @@ Saving an existing monster returns to the bare `/monsters` list at every width. 
 - **Who** — per-party-member toggles plus a "Whole party" shortcut, and "Hide from all players" to revoke
 - **What** — "Full stat block": off, the player sees name, art and CR only
 
-Monsters are the **second storage model**: there is no `player_visible_to` column but a `discovered_monsters` row, whose absence means "not discovered" and whose `visible_to === null` means "everyone". `useMonsterVisibility` already exposed exactly the four `RevealAdapter` operations, so it satisfies the interface as-is and the control never learns which model it is talking to (see `src/lib/reveal.ts`).
+Monsters are the **second storage model**: there is no `player_visible_to` column but a `discovered_monsters` row, whose absence means "not discovered" and whose `audience` (`nobody` | `party` | `members`, with `audience_members`; #1292 PR 6a, formerly `visible_to`, null for the party) says who. `useMonsterVisibility` already exposed exactly the four `RevealAdapter` operations, so it satisfies the interface as-is and the control never learns which model it is talking to (see `src/lib/reveal.ts`).
 
 This powers the player bestiary (see Player View below).
 

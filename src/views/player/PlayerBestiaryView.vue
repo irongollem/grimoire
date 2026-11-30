@@ -534,7 +534,7 @@ async function shareAllEligibleBeasts() {
   if (!memberId || !unsharedEligibleBeasts.value.length) return;
   sharingBeasts.value = true;
   try {
-    await autoDiscover({ monsters: unsharedEligibleBeasts.value, partyMemberIds: [memberId] });
+    await autoDiscover({ monsters: unsharedEligibleBeasts.value, audience: { audience: "members", audience_members: [memberId] } });
   } finally {
     sharingBeasts.value = false;
   }

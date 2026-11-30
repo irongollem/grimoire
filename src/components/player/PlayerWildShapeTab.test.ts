@@ -5,7 +5,7 @@ import type { PartyMember } from "@/types/party.types";
 import PlayerWildShapeTab from "./PlayerWildShapeTab.vue";
 
 const mocks = vi.hoisted(() => ({
-  discoveries: [] as { monster_id: string | null; library_monster_id: string | null; visible_to: string[] | null }[],
+  discoveries: [] as { monster_id: string | null; library_monster_id: string | null; audience: string; audience_members: string[] }[],
   asked: [] as string[][],
 }));
 
@@ -48,8 +48,8 @@ describe("PlayerWildShapeTab", () => {
   // had already decided this character knows was dropped (or, for a DM at the table, the server's answer was second-guessed).
   it("holds every discovery the server returned, whatever its own audience says", () => {
     mocks.discoveries = [
-      { monster_id: null, library_monster_id: "srd_wolf", visible_to: null },
-      { monster_id: "11111111-1111-4111-8111-111111111111", library_monster_id: null, visible_to: ["someone-else"] },
+      { monster_id: null, library_monster_id: "srd_wolf", audience: "party", audience_members: [] },
+      { monster_id: "11111111-1111-4111-8111-111111111111", library_monster_id: null, audience: "members", audience_members: ["someone-else"] },
     ];
     const member = { id: "druid-1", wildshape_state: null, class_choices: null, wildshapes_used: 0 } as unknown as PartyMember;
     mount(PlayerWildShapeTab, { props: { member, canManage: true }, global: { stubs } });

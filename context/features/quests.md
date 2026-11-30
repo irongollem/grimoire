@@ -994,13 +994,14 @@ taken from a presented notice board (`take_notice_board_pin`) call: an undiscove
 beat is rumored. The campaign is a parameter, not a courtesy: the take runs as a definer, so a quest outside the
 campaign is left alone. Add a third path through this function, never beside it.
 
-**A beat has an audience, and the quest follows it (#1194).** `quest_beats.visible_to uuid[]` is null for the whole
-party, else the party member ids who see the beat once it is rumored or revealed (never an empty array; hidden beats
-keep theirs for when they are shown). A player sees a quest when they can see one of its beats, so a quest reaches
+**A beat has an audience, and the quest follows it (#1194).** `quest_beats.audience` (`public.audience`: `nobody` | `party` | `members`) with
+`audience_members uuid[]` says who sees the beat once it is rumored or revealed: `party` is every character the campaign
+has now or later (a late joiner too), `members` names them, and a check holds the list non-empty exactly for `members`
+(until #1292 PR 6a this was `visible_to uuid[]`, null for the party; hidden beats keep their audience for when they are shown). A player sees a quest when they can see one of its beats, so a quest reaches
 exactly the union of its shown beats' audiences, and any shown whole-party beat makes it whole-party. The "Quest shared"
 announcement is posted only when the beat that shows is a whole-party one. A handout reveals what it names to its
 recipients, and a notice pin reaches everyone. Client: `QuestBeatVisibilityControl` writes it through
-`useSetBeatAudience` (ticking everyone returns to null; the last member cannot be unticked), the flow node chips a
+`useSetBeatAudience` (ticking everyone returns to `party`; the last member cannot be unticked), the flow node chips a
 members-only beat ("2 of 4"), and the quest column's standing line reads `questAudienceOf()` in
 `src/lib/quests/visibility.ts` ("Shown to the whole party", "Shown to Brannigan and Edda", "Hidden from players").
 

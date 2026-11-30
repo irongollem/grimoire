@@ -95,7 +95,7 @@ export function useLibraryMonsterDescription(id: () => string | null) {
 
 /** Custom monsters this player may see in a campaign, via the SECURITY DEFINER
  *  `get_player_visible_monsters` projection: rows are gated on the player's
- *  `discovered_monsters.visible_to`, `stat_block` is nulled unless the discovery
+ *  `discovered_monsters.audience`, `stat_block` is nulled unless the discovery
  *  revealed stats, and DM `notes`/`description` are stripped. This is the ONLY
  *  player read path for custom monsters — the base table's player SELECT branch
  *  was dropped (20260711000011) so it can't be mined via devtools. */

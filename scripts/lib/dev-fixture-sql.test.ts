@@ -58,7 +58,7 @@ describe("buildPlayerContentSql", () => {
   it("shares nothing with nobody when no character was claimed", () => {
     const text = buildPlayerContentSql({ ...plan, partyMemberId: null });
     expect(text).not.toContain("crafting_recipes");
-    expect(text).toContain("null::uuid[]");
+    expect(text).toContain("'party'::public.audience, '{}'::uuid[]");
   });
 
   it("refuses an id that is not a uuid, so nothing can ride in on one", () => {

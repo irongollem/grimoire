@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import PlayerBestiaryView from "./PlayerBestiaryView.vue";
 
 const mocks = vi.hoisted(() => ({
-  discoveries: [] as { id: string; monster_id: string | null; library_monster_id: string | null; visible_to: string[] | null }[],
+  discoveries: [] as { id: string; monster_id: string | null; library_monster_id: string | null; audience: string; audience_members: string[] }[],
   asked: [] as string[][],
 }));
 
@@ -58,8 +58,8 @@ describe("PlayerBestiaryView", () => {
   // only), second-guessing a server that already answered for that reader.
   it("resolves every discovery the server returned, whatever its own audience says", async () => {
     mocks.discoveries = [
-      { id: "d1", monster_id: null, library_monster_id: "srd_wolf", visible_to: null },
-      { id: "d2", monster_id: "11111111-1111-4111-8111-111111111111", library_monster_id: null, visible_to: ["someone-else"] },
+      { id: "d1", monster_id: null, library_monster_id: "srd_wolf", audience: "party", audience_members: [] },
+      { id: "d2", monster_id: "11111111-1111-4111-8111-111111111111", library_monster_id: null, audience: "members", audience_members: ["someone-else"] },
     ];
     const { useTableUiStore } = await import("@/aiTable/public/table");
     useTableUiStore().enterTablePlay("pm1");

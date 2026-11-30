@@ -1,3 +1,4 @@
+import type { Audience } from "./audience.types.ts";
 import type { SpellcastingBlock } from "./npc.types.ts";
 import type { VersionedContentMetadata } from "./content.types.ts";
 import type { AiProvenance } from "../ai/provenance.ts";
@@ -194,7 +195,9 @@ export interface DiscoveredMonster {
   campaign_id: string;
   monster_id: string | null;   // custom monster FK
   library_monster_id: string | null;     // SRD monster stable ID e.g. "srd_aboleth"
-  visible_to: string[] | null; // null = whole party (legacy); array = specific party_member_ids
+  /** Who the party's discovery is for: nobody, the party (a late joiner too), or `audience_members` (#1292 PR 6a). */
+  audience: Audience;
+  audience_members: string[];
   /**
    * Whether the party may see this creature's numbers. **False withholds the
    * challenge rating too** — `get_player_visible_monsters` nulls the whole

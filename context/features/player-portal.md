@@ -44,8 +44,11 @@ none of what the party knew. The array now means the whole party when the DM mea
   An explicit audience stays explicit: a secret kept from one character is not widened to the next who joins. The
   widening is the server's write, not an edit: it keeps `updated_at`, and `guard_player_passage` lets it through though
   it runs inside the joining player's transaction (the transaction-local `grimoire.party_join` setting).
-- **A discovered monster** already had a word for this: `visible_to is null`. Its "Whole party", and a tick that reaches
-  everyone at the table, now store `null` (`useMonsterVisibility`).
+- **A discovered monster and a quest beat** hold the audience as a value, `audience` (`nobody` | `party` | `members`) plus
+  `audience_members` (#1292 PR 6a; before it, `visible_to` null was the party). "Whole party", and a tick that reaches
+  everyone at the table, store `party` (`useMonsterVisibility`), so a character who joins later reads it with no write.
+  `private.in_audience(audience, members, member)` is the rule (the boolean overload stays for the latch tables until PR 6d),
+  and `audienceLabel` in `src/lib/reveal.ts` words it for the DM's screens.
 
 Rows shared before the change were read from the evidence once, in the migration: a row lists at least two characters
 at the table and every character at the table who existed when it was shared (the later of the row's creation and its
@@ -82,7 +85,7 @@ The one place that decides which character is `private.reader_of(campaign, play_
 - **A DM with no seat who plays no one reads as nobody**, so a player read gives them nothing. The DM's own screens
   (the Atlas, the Scriptorium, the Bestiary) read the tables under their own policies.
 - **A member with no seat reads nothing that needs a character**: canon, quests, notes, places, and the party-wide
-  discoveries too (`visible_to` null means every character, and `private.in_audience` is false for a reader with none).
+  discoveries too (a `party` audience means every character, and `private.in_audience` is false for a reader with none).
   The calendar, notice boards (the boards, not the places on them) and story facts are whole-campaign facts and are unchanged.
 - **A battle map outside the reader's audience** is read by id only while a fight is running on that place or on one of
   its rooms (`private.place_is_live`), never on `is_map_shared` alone.

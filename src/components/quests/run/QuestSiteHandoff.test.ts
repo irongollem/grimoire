@@ -83,7 +83,7 @@ function beat(overrides: Partial<QuestBeat> = {}): QuestBeat {
     dm_content: null,
     secret: false,
     canon_secret_id: null,
-    visible_to: null,
+    audience: "party", audience_members: [],
     read_aloud: null,
     how_it_plays: null,
     rumor_text: null,

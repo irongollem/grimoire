@@ -97,8 +97,8 @@ export function buildPlayerContentSql(plan: PlayerContentPlan): string {
     // The campaign's own monsters first, then the library monsters its enabled
     // sources offer: a real table's bestiary is mostly library creatures, and a
     // campaign may hold none of its own (the richest one holds one).
-    "insert into public.discovered_monsters (campaign_id, monster_id, library_monster_id, visible_to, reveal_stats) " +
-      `select '${campaign}', c.monster_id, c.library_monster_id, ${member === null ? "null::uuid[]" : `array['${member}']::uuid[]`}, c.n % 3 = 0 ` +
+    "insert into public.discovered_monsters (campaign_id, monster_id, library_monster_id, audience, audience_members, reveal_stats) " +
+      `select '${campaign}', c.monster_id, c.library_monster_id, ${member === null ? "'party'::public.audience, '{}'::uuid[]" : `'members'::public.audience, array['${member}']::uuid[]`}, c.n % 3 = 0 ` +
       "from (select x.*, row_number() over (order by x.own desc, x.name) as n from (" +
       `select m.id as monster_id, null::text as library_monster_id, m.name, true as own from public.monsters m where m.campaign_id = '${campaign}' ` +
       "union all " +

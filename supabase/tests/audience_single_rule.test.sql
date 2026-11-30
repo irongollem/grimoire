@@ -1,13 +1,15 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(20);
 
 -- #1292 PR 2b: "is this member in this row's audience" is answered by one function, private.in_audience. Body-based,
 -- like the structural assertions in admin_authorization_guards.test.sql, for the same reason: an outcome test only
 -- covers a reader someone remembered to write (audience_matrix.test.sql covers the answers), and what goes wrong
 -- here is a NEW reader that tests the array on its own and drifts from the rule. These fail the moment a function
--- or policy writes `= any (<row>.player_visible_to)`, `= any (<row>.visible_to)`, or `@>` / `<@` on those columns.
+-- or policy writes `= any (<row>.player_visible_to)`, `= any (<row>.audience_members)`, or `@>` / `<@` on those columns
+-- (`visible_to` on discoveries and beats became `audience` + `audience_members` in PR 6a, and is matched too so a stale
+-- reader stays caught).
 --
 -- Comments are stripped first, so a comment may still name the old form.
 --
@@ -35,9 +37,9 @@ select is_empty(
          ('private', 'open_book_whole_party'),
          ('public',  'share_handout')
        )
-       and (   regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~* '=\s*any\s*\(\s*[\w.]*visible_to\s*\)'
-            or regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~* '[\w.]*visible_to\y\s*(@>|<@)'
-            or regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~* '(@>|<@)\s*[\w.]*visible_to\y')
+       and (   regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~* '=\s*any\s*\(\s*[\w.]*(visible_to|audience_members)\s*\)'
+            or regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~* '[\w.]*(visible_to|audience_members)\y\s*(@>|<@)'
+            or regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~* '(@>|<@)\s*[\w.]*(visible_to|audience_members)\y')
   $q$,
   'no function in public or private tests audience membership itself: private.in_audience is the single rule');
 
@@ -46,7 +48,7 @@ select is_empty(
     select polrelid::regclass::text || '.' || polname
       from pg_policy
      where (coalesce(pg_get_expr(polqual, polrelid), '') || ' ' || coalesce(pg_get_expr(polwithcheck, polrelid), ''))
-              ~* '(=\s*any\s*\(\s*[\w.]*visible_to\s*\)|[\w.]*visible_to\y\s*(@>|<@)|(@>|<@)\s*[\w.]*visible_to\y)'
+              ~* '(=\s*any\s*\(\s*[\w.]*visible_to\s*\)|[\w.]*(visible_to|audience_members)\y\s*(@>|<@)|(@>|<@)\s*[\w.]*(visible_to|audience_members)\y)'
   $q$,
   'no RLS policy tests audience membership itself');
 
@@ -64,11 +66,20 @@ select is(
 
 -- The rule is total (CLAUDE.md, "An authorization predicate must be total"): it answers true or false, never NULL,
 -- whatever is absent. A NULL here would read as "no" where it is used affirmatively and as "yes" under a `not`.
-select is(private.in_audience(null, null, null), false, 'in_audience: nothing known is false, not NULL');
+select is(private.in_audience(null::boolean, null, null), false, 'in_audience: nothing known is false, not NULL');
 select is(private.in_audience(false, null, '1292b000-0000-4000-8000-000000000001'), false, 'in_audience: no audience array admits nobody');
 select is(private.in_audience(false, array['1292b000-0000-4000-8000-000000000001'::uuid], null), false, 'in_audience: a reader with no character is in no listed audience');
-select is(private.in_audience(null, array['1292b000-0000-4000-8000-000000000001'::uuid], '1292b000-0000-4000-8000-000000000001'), true, 'in_audience: a listed member is in, even when the everyone flag is unknown');
+select is(private.in_audience(null::boolean, array['1292b000-0000-4000-8000-000000000001'::uuid], '1292b000-0000-4000-8000-000000000001'), true, 'in_audience: a listed member is in, even when the everyone flag is unknown');
 select is(private.in_audience(true, null, null), false, 'in_audience: an audience of everyone still needs a character to read as (#1292 2c decision 6: a member with no character reads nothing that needs one)');
+
+-- The audience-value overload (#1292 6a) is total the same way. Each is a bug a plain `p_member = any (p_members)` has:
+-- NULL members or a NULL member answer NULL, and `not NULL` is NULL.
+select is(private.in_audience('party'::public.audience, null, null), false, 'in_audience (value): the party still needs a character to read as');
+select is(private.in_audience('party'::public.audience, '{}'::uuid[], '1292b000-0000-4000-8000-000000000001'), true, 'in_audience (value): the party admits any character, listed or not');
+select is(private.in_audience('nobody'::public.audience, array['1292b000-0000-4000-8000-000000000001'::uuid], '1292b000-0000-4000-8000-000000000001'), false, 'in_audience (value): nobody admits nobody, even a listed member');
+select is(private.in_audience('members'::public.audience, null, '1292b000-0000-4000-8000-000000000001'), false, 'in_audience (value): members with no list is false, not NULL');
+select is(private.in_audience('members'::public.audience, array['1292b000-0000-4000-8000-000000000001'::uuid], null), false, 'in_audience (value): a listed audience admits no reader without a character');
+select is(private.in_audience(null::public.audience, array['1292b000-0000-4000-8000-000000000001'::uuid], '1292b000-0000-4000-8000-000000000001'), false, 'in_audience (value): an unknown audience is false, not NULL');
 
 -- reader_of: who a read is for. One campaign, its DM, a player seated at a character, and a stranger.
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data) values

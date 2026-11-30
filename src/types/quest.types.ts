@@ -1,3 +1,4 @@
+import type { Audience } from "./audience.types.ts";
 import type { Coins } from "../lib/currency/currency.ts";
 import type { LocationType } from "./location.types.ts";
 import type { AiProvenance } from "../ai/provenance.ts";
@@ -486,11 +487,11 @@ export interface QuestBeat {
   reveal_text: string | null;
   visibility: QuestBeatVisibility;
   /**
-   * Who sees this beat once it is shown: null is the whole party, else only
-   * these party member ids (never an empty array). A quest follows its beats,
-   * so a members-only beat is a members-only quest for everyone else.
+   * Who sees this beat once it is shown: the party (any character, a late joiner too), the named `audience_members`,
+   * or nobody (#1292 PR 6a). A quest follows its beats, so a members-only beat is a members-only quest for everyone else.
    */
-  visible_to: string[] | null;
+  audience: Audience;
+  audience_members: string[];
   kind: QuestBeatKind;
   presentation_hint: string | null;
   /**
@@ -519,10 +520,11 @@ export interface QuestBeat {
   updated_at: string;
 }
 
-export type QuestBeatInsert = Omit<QuestBeat, "id" | "created_by" | "created_at" | "updated_at" | "staged_at_location_id" | "secret" | "visible_to" | "canon_secret_id"> & {
+export type QuestBeatInsert = Omit<QuestBeat, "id" | "created_by" | "created_at" | "updated_at" | "staged_at_location_id" | "secret" | "audience" | "audience_members" | "canon_secret_id"> & {
   id?: string;
-  /** Omit to take the column default of null (the whole party). */
-  visible_to?: string[] | null;
+  /** Omit to take the column defaults: the party, no named members. */
+  audience?: Audience;
+  audience_members?: string[];
   /** Omit to take the column default of false. */
   secret?: boolean;
   /** Omit to take the column default of null — stage it after creation. */

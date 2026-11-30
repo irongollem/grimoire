@@ -1,3 +1,5 @@
+import { audienceFromMembers, audienceMemberIds, type AudienceMember } from "@/lib/reveal";
+import type { AudienceValue } from "@/types/audience.types";
 import type { QuestBeat, QuestBeatEdge, QuestBeatVisibility } from "@/types/quest.types";
 
 /** The three steps of what the players know of a beat, lowest first. */
@@ -43,24 +45,6 @@ export function reachedBeatIdsOf(transitions: ReadonlyArray<{ to_beat_id: string
   return new Set(transitions.map((transition) => transition.to_beat_id).filter((id): id is string => id !== null));
 }
 
-export interface AudienceMember {
-  id: string;
-  name: string;
-}
-
-/**
- * The words for who a beat is shown to. Null is the whole party; otherwise the
- * members' names ("Brannigan", "Brannigan and Edda") and, from three, "3 of 4".
- * Ids that match no current member still count towards the "n of m" form.
- */
-export function audienceLabel(visibleTo: readonly string[] | null, members: readonly AudienceMember[]): string {
-  if (visibleTo === null) return "Whole party";
-  const names = visibleTo.flatMap((id) => members.find((member) => member.id === id)?.name ?? []);
-  if (names.length === visibleTo.length && names.length === 1) return names[0];
-  if (names.length === visibleTo.length && names.length === 2) return `${names[0]} and ${names[1]}`;
-  return `${visibleTo.length} of ${members.length}`;
-}
-
 /** The names behind a members-only audience, for a screen reader. */
 export function audienceNames(visibleTo: readonly string[], members: readonly AudienceMember[]): string {
   return visibleTo.flatMap((id) => members.find((member) => member.id === id)?.name ?? []).join(", ");
@@ -74,14 +58,16 @@ export type QuestAudience =
 
 /**
  * A quest has no audience of its own: it follows its shown beats. Any shown beat
- * with no audience reaches the whole party and wins; otherwise the union of the
- * shown beats' audiences. Hidden beats say nothing until they are shown.
+ * for the party reaches the whole party and wins; otherwise the union of the
+ * shown beats' members. Hidden beats say nothing until they are shown.
  */
-export function questAudienceOf(beats: ReadonlyArray<Pick<QuestBeat, "visibility" | "visible_to">>): QuestAudience {
+export function questAudienceOf(beats: ReadonlyArray<Pick<QuestBeat, "visibility" | "audience" | "audience_members">>): QuestAudience {
   const shown = beats.filter((beat) => beat.visibility !== "hidden");
   if (shown.length === 0) return { kind: "hidden" };
-  if (shown.some((beat) => beat.visible_to === null)) return { kind: "party" };
-  const ids = new Set(shown.flatMap((beat) => beat.visible_to ?? []));
+  if (shown.some((beat) => beat.audience === "party")) return { kind: "party" };
+  const ids = new Set(shown.flatMap((beat) => beat.audience_members));
+  // Shown beats that are all for nobody reach no player: the quest is hidden from them, not "shown to 0 of N".
+  if (ids.size === 0) return { kind: "hidden" };
   return { kind: "members", memberIds: [...ids] };
 }
 
@@ -92,11 +78,10 @@ export function questAudienceOf(beats: ReadonlyArray<Pick<QuestBeat, "visibility
  * cannot be unticked: that would show the beat to no one, so it returns the
  * audience unchanged.
  */
-export function toggleAudienceMember(visibleTo: readonly string[] | null, memberId: string, members: readonly AudienceMember[]): string[] | null {
+export function toggleAudienceMember(current: AudienceValue, memberId: string, members: readonly AudienceMember[]): AudienceValue {
   const allIds = members.map((member) => member.id);
-  const current = visibleTo ?? allIds;
-  const next = current.includes(memberId) ? current.filter((id) => id !== memberId) : [...current, memberId];
-  if (next.length === 0) return visibleTo === null ? null : [...visibleTo];
-  if (allIds.every((id) => next.includes(id))) return null;
-  return next;
+  const ids = audienceMemberIds(current, allIds);
+  const next = ids.includes(memberId) ? ids.filter((id) => id !== memberId) : [...ids, memberId];
+  if (next.length === 0) return current;
+  return audienceFromMembers(next, allIds);
 }

@@ -9,6 +9,8 @@ import { useHandoutSharing } from "@/scriptorium/composables/useHandoutShare";
 import { useScriptoriumDocuments } from "@/scriptorium/composables/useScriptorium";
 import type { FileSharedInput } from "@/composables/sessions/useSessionLearned";
 import { npcShareUpdate } from "@/composables/npcs/useNpcReveal";
+import { useActiveParty } from "@/composables/party/useActiveParty";
+import { audienceFromMembers } from "@/lib/reveal";
 import { useCampaignStore } from "@/stores/campaign";
 
 /** What the "forgot to share" flow can share. Quests are not among them: a quest begins on its own surface. */
@@ -61,6 +63,7 @@ export function useShareCandidates(kind: Ref<ShareKind>) {
   const updateLocation = useUpdateLocation();
   const handouts = useHandoutSharing();
   const discover = useToggleMonsterDiscovery();
+  const { data: party } = useActiveParty();
 
   const options = computed<Option[]>(() => {
     switch (kind.value) {
@@ -104,7 +107,7 @@ export function useShareCandidates(kind: Ref<ShareKind>) {
         const row = await discover.mutateAsync({
           monster: { id: monster.id, is_shared: monster.is_shared },
           currentDiscovery: undefined,
-          visibleTo: memberIds,
+          audience: audienceFromMembers(memberIds, (party.value ?? []).map((member) => member.id)),
         });
         if (!row) throw new Error("The discovery was not saved");
         return { table: "discovered_monsters", id: row.id };

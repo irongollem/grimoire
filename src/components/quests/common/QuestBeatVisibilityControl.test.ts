@@ -12,7 +12,7 @@ vi.mock("@/composables/quests/useSetBeatVisibility", () => ({ useSetBeatVisibili
 vi.mock("./QuestBeatRevealSecret.vue", () => ({ default: { props: ["secretId"], template: "<div data-testid='offer' :data-secret='secretId' />" } }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: mocks.toastError, fromError: String }) }));
 
-const beat = { id: "b1", quest_id: "q1", visibility: "hidden", visible_to: null, canon_secret_id: null, updated_at: "t0" } as QuestBeat;
+const beat = { id: "b1", quest_id: "q1", visibility: "hidden", audience: "party", audience_members: [] as string[], canon_secret_id: null, updated_at: "t0" } as QuestBeat;
 const dot = (wrapper: ReturnType<typeof mount>, step: string) =>
   wrapper.findAll("button").find((b) => b.attributes("aria-label") === step)!;
 
@@ -85,12 +85,12 @@ describe("QuestBeatVisibilityControl", () => {
     expect(mocks.toastError).toHaveBeenCalled();
   });
 
-  // Fails if the who-label stops reading "Whole party" for null or stops naming members.
+  // Fails if the who-label stops reading "Whole party" for the party or stops naming members.
   it("says who the beat is shown to", () => {
     expect(whoButton(mount(QuestBeatVisibilityControl, { props: { beat } })).text()).toBe("Whole party");
-    expect(whoButton(mount(QuestBeatVisibilityControl, { props: { beat: { ...beat, visible_to: ["m1"] } } })).text()).toBe("Brannigan");
-    expect(whoButton(mount(QuestBeatVisibilityControl, { props: { beat: { ...beat, visible_to: ["m1", "m2"] } } })).text()).toBe("Brannigan and Edda");
-    expect(whoButton(mount(QuestBeatVisibilityControl, { props: { beat: { ...beat, visible_to: ["m1", "m2", "m3"] } } })).text()).toBe("3 of 3");
+    expect(whoButton(mount(QuestBeatVisibilityControl, { props: { beat: { ...beat, audience: "members", audience_members: ["m1"] } } })).text()).toBe("Brannigan");
+    expect(whoButton(mount(QuestBeatVisibilityControl, { props: { beat: { ...beat, audience: "members", audience_members: ["m1", "m2"] } } })).text()).toBe("Brannigan and Edda");
+    expect(whoButton(mount(QuestBeatVisibilityControl, { props: { beat: { ...beat, audience: "members", audience_members: ["m1", "m2", "m3"] } } })).text()).toBe("3 of 3");
   });
 
   // Fails if picking one member from the whole party writes anything but exactly the others-excluded list.
@@ -99,23 +99,23 @@ describe("QuestBeatVisibilityControl", () => {
     const wrapper = await openWho({ beat });
     box("Edda").click();
     await Promise.resolve();
-    expect(mocks.setAudience).toHaveBeenCalledWith(expect.objectContaining({ id: "b1" }), ["m1", "m3"]);
+    expect(mocks.setAudience).toHaveBeenCalledWith(expect.objectContaining({ id: "b1" }), { audience: "members", audience_members: ["m1", "m3"] });
     wrapper.unmount();
   });
 
-  // Fails if "Whole party" writes a list instead of null.
-  it("writes null for the whole party", async () => {
+  // Fails if "Whole party" writes a list of the party instead of the party itself.
+  it("writes the party for the whole party", async () => {
     mocks.setAudience.mockResolvedValue(undefined);
-    const wrapper = await openWho({ beat: { ...beat, visible_to: ["m1"] } });
+    const wrapper = await openWho({ beat: { ...beat, audience: "members", audience_members: ["m1"] } });
     box("Whole party").click();
     await Promise.resolve();
-    expect(mocks.setAudience).toHaveBeenCalledWith(expect.objectContaining({ id: "b1" }), null);
+    expect(mocks.setAudience).toHaveBeenCalledWith(expect.objectContaining({ id: "b1" }), { audience: "party", audience_members: [] });
     wrapper.unmount();
   });
 
   // Fails if the last ticked member can be unticked, which would show the beat to no one (an empty array).
   it("never writes an empty audience", async () => {
-    const wrapper = await openWho({ beat: { ...beat, visible_to: ["m1"] } });
+    const wrapper = await openWho({ beat: { ...beat, audience: "members", audience_members: ["m1"] } });
     expect(box("Brannigan").disabled).toBe(true);
     box("Brannigan").click();
     await Promise.resolve();

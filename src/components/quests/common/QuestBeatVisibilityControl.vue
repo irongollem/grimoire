@@ -23,19 +23,19 @@
         :style="floatingStyle"
       >
         <AppCheckbox
-          :model-value="beat.visible_to === null"
-          :disabled="beat.visible_to === null"
+          :model-value="beat.audience === 'party'"
+          :disabled="beat.audience === 'party'"
           label="Whole party"
-          @update:model-value="setAudience(null)"
+          @update:model-value="setAudience(wholePartyAudience())"
         />
         <div class="flex flex-col gap-1.5 border-t border-border pt-2">
           <AppCheckbox
             v-for="member in members"
             :key="member.id"
-            :model-value="beat.visible_to === null || beat.visible_to.includes(member.id)"
-            :disabled="beat.visible_to !== null && beat.visible_to.length === 1 && beat.visible_to[0] === member.id"
+            :model-value="audienceIncludes(beat, member.id)"
+            :disabled="beat.audience === 'members' && beat.audience_members.length === 1 && beat.audience_members[0] === member.id"
             :label="member.name"
-            @update:model-value="setAudience(toggleAudienceMember(beat.visible_to, member.id, members))"
+            @update:model-value="setAudience(toggleAudienceMember(beat, member.id, members))"
           />
         </div>
         <p class="text-caption text-muted-foreground">Hidden beats keep this and use it once shown.</p>
@@ -53,7 +53,9 @@ import { useSetBeatAudience } from "@/composables/quests/useSetBeatAudience";
 import { useSetBeatVisibility } from "@/composables/quests/useSetBeatVisibility";
 import { useAnchoredPopover } from "@/composables/useAnchoredPopover";
 import { useToast } from "@/composables/useToast";
-import { audienceLabel, toggleAudienceMember } from "@/lib/quests/visibility";
+import { audienceIncludes, audienceLabel, wholePartyAudience } from "@/lib/reveal";
+import { toggleAudienceMember } from "@/lib/quests/visibility";
+import type { AudienceValue } from "@/types/audience.types";
 import type { QuestBeat, QuestBeatVisibility } from "@/types/quest.types";
 import QuestBeatRevealSecret from "./QuestBeatRevealSecret.vue";
 import QuestVisibilityTrack from "./QuestVisibilityTrack.vue";
@@ -76,7 +78,7 @@ const setBeatVisibility = useSetBeatVisibility();
 const setBeatAudience = useSetBeatAudience();
 const { data: party } = useParty();
 const members = computed(() => (party.value ?? []).map((member) => ({ id: member.id, name: member.name })));
-const who = computed(() => audienceLabel(beat.visible_to, members.value));
+const who = computed(() => audienceLabel(beat.audience, beat.audience_members, members.value));
 
 const open = ref(false);
 const whoButton = ref<InstanceType<typeof AppButton> | null>(null);
@@ -101,11 +103,11 @@ async function pick(visibility: QuestBeatVisibility) {
   }
 }
 
-async function setAudience(visibleTo: string[] | null) {
-  const same = visibleTo === null ? beat.visible_to === null : beat.visible_to !== null && visibleTo.length === beat.visible_to.length && visibleTo.every((id) => beat.visible_to?.includes(id));
+async function setAudience(next: AudienceValue) {
+  const same = next.audience === beat.audience && next.audience_members.length === beat.audience_members.length && next.audience_members.every((id) => beat.audience_members.includes(id));
   if (same) return;
   try {
-    await setBeatAudience(beat, visibleTo);
+    await setBeatAudience(beat, next);
   } catch (caught) {
     toast.error(toast.fromError(caught));
   }

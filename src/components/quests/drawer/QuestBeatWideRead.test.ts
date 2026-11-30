@@ -11,7 +11,7 @@ vi.mock("@/composables/quests/useQuestFlow", () => ({ useUpdateQuestBeat: () => 
 const doc = (text: string) => JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
 function beat(overrides: Partial<QuestBeat> = {}): QuestBeat {
   return {
-    id: "beat-1", quest_id: "quest-1", campaign_id: "campaign-1", title: "Naerth", secret: false, visible_to: null, visibility: "hidden",
+    id: "beat-1", quest_id: "quest-1", campaign_id: "campaign-1", title: "Naerth", secret: false, audience: "party", audience_members: [], visibility: "hidden",
     rumor_text: doc("The Speaker takes an interest."), reveal_text: doc("Speaker Naerth welcomed us."), updated_at: "v1",
     ...overrides,
   } as QuestBeat;

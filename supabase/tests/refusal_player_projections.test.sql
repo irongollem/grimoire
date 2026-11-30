@@ -72,9 +72,9 @@ insert into public.location_state_events (user_id, location_id, fact, value) val
 -- quest shared with Ada, and a ready mini of Ada's character.
 insert into public.monsters (id, user_id, name) values
   ('93640000-0000-4000-8000-000000000061', '93640000-0000-4000-8000-000000000001', 'Owlbear');
-insert into public.discovered_monsters (campaign_id, monster_id, visible_to, reveal_stats) values
+insert into public.discovered_monsters (campaign_id, monster_id, audience, audience_members, reveal_stats) values
   ('93640000-0000-4000-8000-0000000000c1', '93640000-0000-4000-8000-000000000061',
-   array['93640000-0000-4000-8000-0000000000e1']::uuid[], true);
+   'members', array['93640000-0000-4000-8000-0000000000e1']::uuid[], true);
 insert into public.npcs (id, user_id, campaign_id, name, player_visible_fields, player_visible_to) values
   ('93640000-0000-4000-8000-000000000062', '93640000-0000-4000-8000-000000000001', '93640000-0000-4000-8000-0000000000c1',
    'Mara', array['name']::text[], array['93640000-0000-4000-8000-0000000000e1']::uuid[]);
