@@ -6,7 +6,7 @@ import {
   MONK_UNARMORED_DEFENSE_EFFECT,
 } from "./passives.ts";
 import type { FeatCatalogue, FeatCatalogueEntry, FeatureCatalogue } from "./types.ts";
-import type { FeatureChoice, FeatureMechanics } from "../mechanics.types.ts";
+import type { FeatureChoice, FeatureMechanics, FeatureUses } from "../mechanics.types.ts";
 
 // Mechanics only, never rules text. Keys are Open5e v2 record keys of the
 // srd-2024 document. Levels are levels in the granting class. Not expressible
@@ -74,7 +74,10 @@ const CHANNEL = { key: "channel_divinity", amount: 1 };
 const BARDIC = { key: "bardic_inspiration", amount: 1 };
 
 /** A once-per-long-rest feature with a single use. */
-const oncePerLongRest = (key: string, label: string): FeatureMechanics["uses"] => ({
+/** Extra Attack (SRD 5.2): "You can attack twice, instead of once, whenever you take the Attack action on your turn." Further attacks come from the Fighter's own rows. */
+const extraAttack = (count: Record<string, number> = { "5": 2 }): FeatureMechanics => ({ passive: [{ kind: "attacks_per_action", count }] });
+
+const oncePerLongRest = (key: string, label: string): FeatureUses => ({
   key,
   label,
   amount: { kind: "fixed", value: 1 },
@@ -82,7 +85,7 @@ const oncePerLongRest = (key: string, label: string): FeatureMechanics["uses"] =
   pool: false,
 });
 
-const wisModUses = (key: string, label: string): FeatureMechanics["uses"] => ({
+const wisModUses = (key: string, label: string): FeatureUses => ({
   key,
   label,
   amount: { kind: "ability_mod", ability: "wis", min: 1 },
@@ -106,10 +109,10 @@ export const SRD_2024_FEATURES: FeatureCatalogue = {
     scaling: { label: "Rage Damage", values: { "1": "+2", "9": "+3", "16": "+4" } },
     // 2024 Rage damage applies to a Strength attack with a weapon or an Unarmed Strike, so it rides both.
     riders: [
-      { label: "Rage", dice: { kind: "scaling" }, applies_to: "melee_strength", once_per_turn: false, requires_toggle: "rage" },
-      { label: "Rage", dice: { kind: "scaling" }, applies_to: "unarmed", once_per_turn: false, requires_toggle: "rage" },
+      { label: "Rage", dice: { kind: "scaling" }, applies_to: "melee_strength", once_per_turn: false, auto: true, requires_toggle: "rage" },
+      { label: "Rage", dice: { kind: "scaling" }, applies_to: "unarmed", once_per_turn: false, auto: true, requires_toggle: "rage" },
     ],
-    toggle: { key: "rage", label: "Rage", spends: { key: "rage_uses", amount: 1 }, ends_on: "short_rest" },
+    toggle: { key: "rage", label: "Rage", spends: { key: "rage_uses", amount: 1 }, ends_on: "short_rest", condition: "Raging" },
   },
   "srd-2024_barbarian_weapon-mastery": weaponMastery({ "1": 2, "4": 3, "10": 4 }),
   "srd-2024_barbarian_primal-knowledge": withChoice({
@@ -210,8 +213,17 @@ export const SRD_2024_FEATURES: FeatureCatalogue = {
   // Fighter
   "srd-2024_fighter_fighting-style": withChoice(FIGHTING_STYLE),
   "srd-2024_fighter_weapon-mastery": weaponMastery({ "1": 3, "4": 4, "10": 5, "16": 6 }),
+  "srd-2024_barbarian_extra-attack": extraAttack(),
+  "srd-2024_fighter_extra-attack": extraAttack(),
+  "srd-2024_fighter_two-extra-attacks": extraAttack({ "11": 3 }),
+  "srd-2024_fighter_three-extra-attacks": extraAttack({ "20": 4 }),
+  // Improved Critical (SRD 5.2 Champion): "Your weapon and Unarmed Strike attacks can score a Critical Hit on a roll of 19 or 20"; Superior Critical, 18-20.
+  "srd-2024_fighter_champion_improved-critical": { passive: [{ kind: "crit_range", from: 19, with: ["weapon", "unarmed"] }] },
+  "srd-2024_fighter_champion_superior-critical": { passive: [{ kind: "crit_range", from: 18, with: ["weapon", "unarmed"] }] },
   "srd-2024_fighter_second-wind": {
     activation: "bonus_action",
+    // "Regain hit points equal to 1d10 plus your Fighter level."
+    effect: { kind: "heal", dice: { "1": "1d10" }, add: [{ kind: "class_level" }] },
     uses: {
       key: "second_wind",
       label: "Second Wind",
@@ -223,6 +235,7 @@ export const SRD_2024_FEATURES: FeatureCatalogue = {
   },
   "srd-2024_fighter_action-surge": {
     activation: "special",
+    effect: { kind: "extra_action" },
     uses: {
       key: "action_surge",
       label: "Action Surge",
@@ -246,8 +259,11 @@ export const SRD_2024_FEATURES: FeatureCatalogue = {
 
   // Monk
   "srd-2024_monk_martial-arts": {
-    scaling: { label: "Martial Arts Die", values: { "1": "1d6", "5": "1d8", "11": "1d10", "17": "1d12" } },
+    scaling: { label: "Martial Arts Die", values: { "1": "1d6", "5": "1d8", "11": "1d10", "17": "1d12" }, use: "unarmed_die" },
+    // "When you take the Attack action on your turn and replace one of the attacks with an Unarmed Strike ... you can make one Unarmed Strike as a Bonus Action."
+    actions: [{ name: "Martial Arts", activation: "bonus_action", effect: { kind: "unarmed_strikes", count: { "1": 1 } } }],
   },
+  "srd-2024_monk_extra-attack": extraAttack(),
   "srd-2024_monk_monks-focus": {
     uses: {
       key: "ki_points",
@@ -257,7 +273,7 @@ export const SRD_2024_FEATURES: FeatureCatalogue = {
       pool: true,
     },
     actions: [
-      { name: "Flurry of Blows", activation: "bonus_action", spends: FOCUS },
+      { name: "Flurry of Blows", activation: "bonus_action", spends: FOCUS, effect: { kind: "unarmed_strikes", count: { "2": 2, "10": 3 } } },
       { name: "Patient Defense", activation: "bonus_action" },
       { name: "Patient Defense (Focus)", activation: "bonus_action", spends: FOCUS },
       { name: "Step of the Wind", activation: "bonus_action" },
@@ -288,8 +304,23 @@ export const SRD_2024_FEATURES: FeatureCatalogue = {
   },
   "srd-2024_paladin_fighting-style": withChoice(FIGHTING_STYLE),
   "srd-2024_paladin_weapon-mastery": weaponMastery({ "1": 2 }),
-  // 2024 Divine Smite is a spell, so Paladin's Smite is a free cast per long rest rather than a damage rider.
-  "srd-2024_paladin_paladins-smite": { uses: oncePerLongRest("paladins_smite", "Paladin's Smite") },
+  "srd-2024_paladin_extra-attack": extraAttack(),
+  "srd-2024_ranger_extra-attack": extraAttack(),
+  // The free cast of Divine Smite (SRD 5.2 "Paladin's Smite"), and the smite itself: 2d8 radiant at 1st level, +1d8 for each slot level above, at most 5d8, +1d8 against a Fiend or an Undead.
+  "srd-2024_paladin_paladins-smite": {
+    uses: { ...oncePerLongRest("paladins_smite", "Paladin's Smite"), free_spell: "srd_srd_2024_divine_smite" },
+    riders: [
+      { label: "Divine Smite", dice: { kind: "slot", base: "2d8", base_level: 1, per_level: "1d8", max_dice: 5 }, damage_type: "radiant", applies_to: "melee_weapon", once_per_turn: false, cost: { kind: "spell_slot", spell: "srd_srd_2024_divine_smite" } },
+      { label: "Divine Smite (Fiend or Undead)", dice: { kind: "fixed", expression: "1d8" }, damage_type: "radiant", applies_to: "melee_weapon", once_per_turn: false, with: "Divine Smite", against: ["fiend", "undead"] },
+    ],
+  },
+  // Radiant Strikes (SRD 5.2): every hit with a Melee weapon or an Unarmed Strike adds 1d8 Radiant.
+  "srd-2024_paladin_radiant-strikes": {
+    riders: [
+      { label: "Radiant Strikes", dice: { kind: "fixed", expression: "1d8" }, damage_type: "radiant", applies_to: "melee_weapon", once_per_turn: false, auto: true },
+      { label: "Radiant Strikes", dice: { kind: "fixed", expression: "1d8" }, damage_type: "radiant", applies_to: "unarmed", once_per_turn: false, auto: true },
+    ],
+  },
   // Divine Sense is a Channel Divinity option in 2024, an action that spends one use.
   "srd-2024_paladin_channel-divinity": {
     activation: "action",
@@ -346,7 +377,7 @@ export const SRD_2024_FEATURES: FeatureCatalogue = {
       },
     },
     riders: [
-      { label: "Sneak Attack", dice: { kind: "scaling" }, applies_to: "finesse_or_ranged", once_per_turn: true },
+      { label: "Sneak Attack", dice: { kind: "scaling" }, applies_to: "finesse_or_ranged", once_per_turn: true, auto: true, needs: "advantage_or_adjacent_ally" },
     ],
   },
   "srd-2024_rogue_cunning-action": {

@@ -10,6 +10,7 @@ import { linesOfAttacks, linesOfCreatureTurn, linesOfReaction, type BoardLine } 
 import { canReact } from "@/aiTable/lib/fight/turnBudget";
 import { helperTakesTurn, NEVER_SEEN, type HelperSeen } from "@/aiTable/lib/fight/helperTurn";
 import { fightStanding, hasSomeoneToFight, type FightStanding } from "@/aiTable/lib/fight/fightOver";
+import { combatantHpMax, shownHp } from "@/rules/hpMax";
 import { asThePlayerSees } from "@/aiTable/lib/fight/foeView";
 import { turnBudgetOf } from "@/aiTable/lib/fight/turnBudget";
 import type { FightChange } from "@/aiTable/lib/fight/fightChange";
@@ -246,7 +247,7 @@ export function useSoloFightHost(options: {
             // the answer is in. A creature that left the map is gone from the roster, and its line says so instead.
             feetMoved: mover?.movement_used === undefined ? 0 : mover.movement_used,
             playedInstanceId: me ? me.instance_id : "",
-            playedHp: me ? { hp: me.hp, maxHp: me.max_hp } : null,
+            playedHp: me ? { hp: shownHp(me.hp, combatantHpMax(me, ruleset.value)), maxHp: combatantHpMax(me, ruleset.value) } : null,
           }),
         );
         // It walked out of the played character's reach: the fight waits while they strike or let it go. Only
@@ -273,9 +274,9 @@ export function useSoloFightHost(options: {
                     speaks: turn.speaks === true,
                     round: store.round,
                     hp: after.hp,
-                    maxHp: after.max_hp,
+                    maxHp: combatantHpMax(after, ruleset.value),
                     alliesStanding: allies,
-                    played: me3 === null || before.playedHp === null ? null : { hpBefore: before.playedHp, hpAfter: me3.hp, maxHp: me3.max_hp },
+                    played: me3 === null || before.playedHp === null ? null : { hpBefore: before.playedHp, hpAfter: me3.hp, maxHp: combatantHpMax(me3, ruleset.value) },
                     defencesShown: { before: before.defences, after: defencesShown() },
                   },
                   last === undefined ? FOE_NEVER_SEEN : last,
@@ -326,7 +327,7 @@ export function useSoloFightHost(options: {
   }
 
   // ── What the player sees, and the end ──────────────────────────────────────────────────────────────────────────
-  const seen = computed(() => (played.value ? asThePlayerSees(store.sortedCombatants, played.value.instance_id, store.factions) : []));
+  const seen = computed(() => (played.value ? asThePlayerSees(store.sortedCombatants, played.value.instance_id, store.factions, ruleset.value) : []));
   const standing = computed<FightStanding>(() =>
     played.value && store.started ? fightStanding(store.combatants, store.factions, played.value.instance_id) : "ongoing",
   );
@@ -363,7 +364,7 @@ export function useSoloFightHost(options: {
     const { outcomes } = await fight.provoke(me.instance_id, [...path]);
     const now = played.value;
     if (outcomes.length > 0) {
-      options.onLines(linesOfAttacks(outcomes, { nameOf, playedInstanceId: me.instance_id, playedHp: now ? { hp: now.hp, maxHp: now.max_hp } : null, turnOf: null }));
+      options.onLines(linesOfAttacks(outcomes, { nameOf, playedInstanceId: me.instance_id, playedHp: now ? { hp: shownHp(now.hp, combatantHpMax(now, ruleset.value)), maxHp: combatantHpMax(now, ruleset.value) } : null, turnOf: null }));
     }
     return now !== null && now.hp > 0;
   }

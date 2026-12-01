@@ -45,16 +45,16 @@
             <p class="text-caption text-muted-foreground italic truncate leading-tight">{{ memberSubtitle(member, speciesNameOf(member)) }}</p>
           </div>
           <div class="text-right shrink-0">
-            <span class="text-heading-sm font-bold" :class="hpColor(member.current_hp, member.max_hp)">{{ member.current_hp }}</span>
-            <span class="text-caption text-muted-foreground">/{{ member.max_hp }}</span>
+            <span class="text-heading-sm font-bold" :class="hpColor(hpFor(member).current, hpFor(member).max)">{{ hpFor(member).current }}</span>
+            <span class="text-caption text-muted-foreground" :title="hpFor(member).tip">/{{ hpFor(member).max }}</span>
           </div>
         </div>
         <!-- HP bar -->
         <div class="h-1.5 w-full rounded-full bg-muted overflow-hidden">
           <div
             class="h-full rounded-full transition-all"
-            :class="hpBarColor(member.current_hp, member.max_hp)"
-            :style="{ width: `${Math.max(0, Math.min(100, (member.current_hp / member.max_hp) * 100))}%` }"
+            :class="hpBarColor(hpFor(member).current, hpFor(member).max)"
+            :style="{ width: `${Math.max(0, Math.min(100, (hpFor(member).current / hpFor(member).max) * 100))}%` }"
           />
         </div>
         <!-- Quick stats -->
@@ -100,6 +100,7 @@ import { useActiveParty } from "@/composables/party/useActiveParty";
 import { useTrackerStates } from "@/composables/dashboard/useTrackerState";
 import { useRules } from "@/composables/rules/useRules";
 import { useArmorClass } from "@/composables/party/useArmorClass";
+import { useHpMax } from "@/composables/party/useHpMax";
 import { passiveScore } from "@/rules/skillCheck";
 import { useCampaignJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
 import { useAwarenessRolls, useUseAwarenessRolls } from "@/composables/party/useAwarenessRolls";
@@ -127,6 +128,8 @@ import { useFormPortraits } from "@/composables/party/useFormPortraits";
 const auth = useAuthStore();
 const campaign = useCampaignStore();
 const { acFor, acBreakdownFor } = useArmorClass();
+// The maximum is what its rules make of the stored number, as on the sheet.
+const { hpFor } = useHpMax();
 const { jackFor } = useCampaignJackOfAllTrades();
 /** A wild-shaped member has the beast's AC, as everywhere else. */
 const acOf = (m: PartyMember) => m.wildshape_state?.beast_ac ?? acFor(m);

@@ -49,6 +49,22 @@ describe("ingestPartyRow", () => {
     expect(ingestPartyRow(state, row({ current_hp: 99 }), context(), deps()).state.combatants[0].hp).toBe(20);
   });
 
+  // Bug: a combatant seeded with its composed maximum (features in it) got them again, or lost them to the row's stored number, when a row came back.
+  it("fails if a row read changes the seeded maximum, or clamps to anything but it", () => {
+    const state = fight([hero({ hp: 5, max_hp: 45 })]);
+    const result = ingestPartyRow(state, row({ current_hp: 99 }), context(), deps());
+    expect(result.state.combatants[0].hp).toBe(45);
+    expect(result.state.combatants[0].max_hp).toBe(45);
+  });
+
+  // Bug: a row that still held more hit points than 2014 Exhaustion 4 leaves was adopted whole.
+  it("fails if the hit points adopted pass the maximum the combatant's own conditions leave", () => {
+    const state = fight([hero({ hp: 5, max_hp: 45, conditions: [{ name: "Exhaustion", level: 4 }] })]);
+    const result = ingestPartyRow(state, row({ current_hp: 40, conditions: [{ name: "Exhaustion", level: 4 }] }), context(), deps());
+    expect(result.state.combatants[0].hp).toBe(22);
+    expect(result.state.combatants[0].max_hp).toBe(45);
+  });
+
   // The fight is saved before a hit reaches the character's row. Fight 10, row still 20, and the fight last read 20 from it:
   // the row has not changed since, so the 10 stands. Adopting 20 would undo the hit.
   it("fails if a row that still says what the fight last read puts back the hit points a hit took", () => {

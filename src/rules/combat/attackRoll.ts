@@ -134,7 +134,8 @@ export interface AttackResolution {
 /**
  * Compare an attack roll to AC. `d20` is the kept die after advantage/disadvantage.
  * A natural 20 always hits and a natural 1 always misses whatever the numbers say
- * (SRD "Rolling 1 or 20"), read on the die as it fell. `d20Bonus` is what the d20 answer adds beyond the attack bonus (the
+ * (SRD "Rolling 1 or 20"), read on the die as it fell. `critOn` (Improved Critical: 19) is the lowest die that makes a HIT critical:
+ * it does not make a 19 hit. `d20Bonus` is what the d20 answer adds beyond the attack bonus (the
  * 2024 Exhaustion penalty, <= 0, or a feature's bonus); `floor` raises the die the TOTAL uses (a floor on the natural roll,
  * "treat a roll below 10 as 10"), never the natural 1 and 20.
  */
@@ -150,7 +151,6 @@ export function resolveAttack(input: {
   const { d20, bonus, targetAc, autoCrit = false, critOn = 20 } = input;
   const total = flooredDie(d20, input.floor) + bonus + (input.d20Bonus ?? 0);
   const fumble = d20 === 1;
-  const natCrit = d20 >= critOn;
-  const hit = !fumble && (natCrit || total >= targetAc);
-  return { natural: d20, total, hit, critical: hit && (natCrit || autoCrit), fumble };
+  const hit = !fumble && (d20 === 20 || total >= targetAc);
+  return { natural: d20, total, hit, critical: hit && (d20 >= critOn || autoCrit), fumble };
 }

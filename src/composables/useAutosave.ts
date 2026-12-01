@@ -1,5 +1,6 @@
 import { computed, onBeforeUnmount, ref, watch, type ComputedRef, type Ref } from "vue";
 import { useDebounceFn } from "@vueuse/core";
+import { holdReloadWhile } from "@/lib/reloadHolds";
 
 export type AutosaveStatus = "saved" | "dirty" | "saving" | "error" | "paused";
 
@@ -172,7 +173,11 @@ export function useAutosave<T extends object>(options: UseAutosaveOptions<T>): U
   }
   document.addEventListener("visibilitychange", flushOnHide);
 
+  // A page load kills the request the unmount flush starts; an ordinary navigation does not.
+  const releaseHold = holdReloadWhile(() => dirty.value && !paused.value && !held);
+
   onBeforeUnmount(() => {
+    releaseHold();
     document.removeEventListener("visibilitychange", flushOnHide);
     void saveNow();
   });

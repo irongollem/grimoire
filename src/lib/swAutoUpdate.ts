@@ -32,10 +32,10 @@
  * control: reloading a page the user has just returned to is exactly what
  * people experience as the app being slow (#945).
  *
- * isBusy (an in-flight mutation, which a reload would drop, or live
- * soundboard/Spotify audio, which a reload kills and autoplay policy will not
- * resume without a gesture) blocks the navigation reload and leaves it pending
- * for a later one.
+ * isBusy (an in-flight mutation, which a reload would drop; live audio, which a
+ * reload kills and autoplay policy will not resume without a gesture; anything
+ * in lib/reloadHolds) blocks the navigation reload and leaves it pending for a
+ * later one.
  */
 
 import type { Router } from "vue-router";

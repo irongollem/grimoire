@@ -6435,7 +6435,6 @@ export type Database = {
           conceptual_key: string | null
           content: string | null
           content_player_writable: boolean
-          content_updated_at: string | null
           cost: string | null
           created_at: string
           curse_description: string | null
@@ -6485,7 +6484,6 @@ export type Database = {
           conceptual_key?: string | null
           content?: string | null
           content_player_writable?: boolean
-          content_updated_at?: string | null
           cost?: string | null
           created_at?: string
           curse_description?: string | null
@@ -6535,7 +6533,6 @@ export type Database = {
           conceptual_key?: string | null
           content?: string | null
           content_player_writable?: boolean
-          content_updated_at?: string | null
           cost?: string | null
           created_at?: string
           curse_description?: string | null
@@ -6808,30 +6805,6 @@ export type Database = {
           image_focal_point?: Json | null
           image_url?: string | null
           updated_at?: string
-        }
-        Relationships: []
-      }
-      library_art_staging: {
-        Row: {
-          created_at: string
-          entity_type: string
-          id: string
-          storage_path: string
-          user_id: string
-        }
-        Insert: {
-          created_at?: string
-          entity_type?: string
-          id?: string
-          storage_path: string
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          entity_type?: string
-          id?: string
-          storage_path?: string
-          user_id?: string
         }
         Relationships: []
       }
@@ -17173,7 +17146,6 @@ export type Database = {
           conceptual_key: string | null
           content: string | null
           content_player_writable: boolean
-          content_updated_at: string | null
           cost: string | null
           created_at: string
           curse_description: string | null

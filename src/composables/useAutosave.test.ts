@@ -1,11 +1,15 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, reactive, ref } from "vue";
+import { reloadIsHeld } from "@/lib/reloadHolds";
 import { useAutosave, type UseAutosaveHandle } from "./useAutosave";
 
 interface Form { title: string; tags: string[] }
 
 const equal = (a: Form, b: Form) => a.title === b.title && a.tags.join() === b.tags.join();
+
+// Every form is torn down: a mounted one with an edit still holds a reload back.
+const mounted: Array<{ unmount: () => void }> = [];
 
 function setup(options: { save?: (s: Form) => Promise<void>; canSave?: () => boolean } = {}) {
   const save = vi.fn(options.save ?? (async () => undefined));
@@ -18,6 +22,7 @@ function setup(options: { save?: (s: Form) => Promise<void>; canSave?: () => boo
       return () => null;
     },
   }));
+  mounted.push(wrapper);
   return { draft, save, wrapper, handle, saved };
 }
 
@@ -34,6 +39,7 @@ function setVisibility(state: "hidden" | "visible") {
 describe("useAutosave", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => {
+    mounted.splice(0).forEach((w) => w.unmount());
     vi.useRealTimers();
     setVisibility("visible");
   });
@@ -45,6 +51,25 @@ describe("useAutosave", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(handle.status.value).toBe("dirty");
     expect(save).not.toHaveBeenCalled();
+  });
+
+  // Bug caught: a page load onto a new build inside the debounce, whose flush request the load itself kills.
+  it("holds a reload back while an edit is unsaved", async () => {
+    const { draft } = setup();
+    expect(reloadIsHeld()).toBe(false);
+    draft.title = "Edited";
+    await vi.advanceTimersByTimeAsync(0);
+    expect(reloadIsHeld()).toBe(true);
+    await tick(2000);
+    expect(reloadIsHeld()).toBe(false);
+  });
+
+  // Bug caught: a form that cannot save (a blank title) holding every later build back for as long as it is open.
+  it("does not hold a reload back for a draft that is paused", async () => {
+    const { draft } = setup({ canSave: () => false });
+    draft.title = "Edited";
+    await vi.advanceTimersByTimeAsync(0);
+    expect(reloadIsHeld()).toBe(false);
   });
 
   it("debounces: one save, 2s after the last edit", async () => {

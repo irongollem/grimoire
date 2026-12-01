@@ -38,8 +38,8 @@
       <div class="px-4 pb-3 grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div class="rounded-md bg-muted/40 p-2 text-center">
           <p class="text-label text-muted-foreground">MAX HP</p>
-          <p class="text-heading font-bold text-foreground">{{ savedMember?.max_hp ?? '—' }}</p>
-          <p class="text-caption-sm text-muted-foreground">{{ savedClassName ? 'hit die + CON' : 'no class yet' }}</p>
+          <p class="text-heading font-bold text-foreground">{{ hp.known ? hp.max : '—' }}</p>
+          <p class="text-caption-sm text-muted-foreground">{{ hpSource }}</p>
         </div>
         <div class="rounded-md bg-muted/40 p-2 text-center">
           <p class="text-label text-muted-foreground">ARMOR CLASS</p>
@@ -131,6 +131,7 @@ import { useLowArt } from "@/composables/useLowArt";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { ABILITY_STATS, type AbilityKey } from "@/rules/characterCreation";
 import { ordinal } from "@/lib/ordinal";
+import { useMemberHpMax } from "@/composables/party/useHpMax";
 import type { CharacterCreationForm } from "@/composables/party/useCharacterCreationForm";
 
 const { form } = defineProps<{ form: CharacterCreationForm }>();
@@ -142,6 +143,10 @@ const {
   selectedSpecies, selectedBg,
   mod, finish, originFeatMessage,
 } = form;
+
+// The maximum every other screen shows (what a species trait or a feat adds, in it). This step is drawn only once the character is saved.
+const { hp } = useMemberHpMax(() => savedMember.value!);
+const hpSource = computed(() => [savedClassName.value ? "hit die + CON" : "no class yet", ...hp.value.parts.map((p) => p.label)].join(", "));
 
 /** The slots the character has now: the class level it took set them. */
 const slots = computed(() => (savedMember.value?.spell_slots ?? []).filter((s) => s.max > 0));

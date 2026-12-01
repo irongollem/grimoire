@@ -12,8 +12,8 @@ import {
   type WornGear,
 } from "@/rules/armorClass";
 import { d20Subject } from "@/rules/d20";
-import type { PassiveEffect } from "@/systems/dnd5e/engine/effects.types";
-import { askD20 } from "@/systems/dnd5e/engine/resolve";
+import type { PassiveEffect, Sourced } from "@/systems/dnd5e/engine/effects.types";
+import { askD20, resolveSpeed } from "@/systems/dnd5e/engine/resolve";
 import type { EngineCondition, EngineFeature } from "@/systems/dnd5e/engine/subject.types";
 import {
   BARBARIAN_UNARMORED_DEFENSE_EFFECT,
@@ -371,8 +371,32 @@ describe("gearEffects", () => {
     expect(gearEffects([worn(LEATHER, "body")]).effects).toEqual([]);
   });
 
-  it("an unidentified armour is still seen to be noisy", () => {
-    expect(gearEffects([worn(CHAIN_MAIL, "body", false, { identified: false })]).effects).toHaveLength(1);
+  it("an unidentified armour is still seen to be noisy (and heavy)", () => {
+    expect(gearEffects([worn(CHAIN_MAIL, "body", false, { identified: false })]).effects).toHaveLength(2);
+  });
+
+  // Bug: heavy armor's Strength requirement was only printed, so a weak wearer of chain mail walked at full speed.
+  it("worn body armor that asks for Strength slows the wearer by 10 ft below it, and not at or above it", () => {
+    const effects = gearEffects([worn(CHAIN_MAIL, "body")]).effects;
+    const speedWith = (str: number) => {
+      const creature = { conditions: [], items: effects, abilityScores: { str, dex: 10, con: 10, int: 10, wis: 10, cha: 10 } };
+      return resolveSpeed({ ...d20Subject(creature), speeds: { walk: 30 } }, { ruleset: "2014" });
+    };
+    expect(speedWith(12).value).toBe(20);
+    expect(speedWith(12).reasons.map((r) => r.source.label)).toEqual(["Chain Mail"]);
+    expect(speedWith(13).value).toBe(30);
+  });
+
+  // Bug: a suit in the pack, or armor without a Strength requirement, slowed its carrier.
+  it("gives no speed penalty outside the Body slot or from armor that asks for no Strength", () => {
+    const slows = (e: Sourced) => e.effect.kind === "speed";
+    expect(gearEffects([worn(CHAIN_MAIL, null, false, { equipped: false })]).effects.some(slows)).toBe(false);
+    expect(gearEffects([worn(LEATHER, "body")]).effects.some(slows)).toBe(false);
+  });
+
+  // Bug: unidentified armor is still worn and seen, so it slows like it is noisy (it must not escape the penalty).
+  it("an unidentified suit still slows", () => {
+    expect(gearEffects([worn(CHAIN_MAIL, "body", false, { identified: false })]).effects.filter((e) => e.effect.kind === "speed")).toHaveLength(1);
   });
 
   it("hands the engine an effect without its item conditions, keeping the rest of its `when`", () => {

@@ -8,6 +8,7 @@ import { rollDie } from "../lib/dice/dice.ts";
 import type { PartyMemberUpdate } from "../types/party.types.ts";
 import { sortCombatantsByInitiative } from "./combatantSort.ts";
 import { applyDamage, applyHealing, betterTempHp, formHpPools } from "./hitPoints.ts";
+import { combatantHpMax, ownPools } from "./hpMax.ts";
 import { damageOutcome, healingOutcome, UNCONSCIOUS, type DyingOutcome } from "./dying.ts";
 import { hasCondition, isIncapacitated, sameConditions, withCondition, withoutCondition } from "./conditions.ts";
 import {
@@ -406,8 +407,10 @@ function startTurn(
   return { ...next, activeIndex: step.sortedIndex };
 }
 
-function adjustHp(c: RunCombatant, delta: number, critical: boolean | undefined, events: EncounterTurnEvent[]) {
-  const pools = formHpPools({ current_hp: c.hp, max_hp: c.max_hp, temp_hp: c.temp_hp ?? 0 }, c.wildshape);
+function adjustHp(c: RunCombatant, delta: number, critical: boolean | undefined, ruleset: RulesetKey, events: EncounterTurnEvent[]) {
+  // The maximum is the one the combatant was seeded with, with its own conditions on it (2014 Exhaustion 4 halves it): a heal stops there
+  // and massive damage is measured against it. It is never written back.
+  const pools = formHpPools(ownPools({ current_hp: c.hp, temp_hp: c.temp_hp ?? 0 }, combatantHpMax(c, ruleset)), c.wildshape);
   let outcome: DyingOutcome = null;
   let dyingPatch: PartyMemberUpdate = {};
   if (delta < 0) {
@@ -452,14 +455,14 @@ function adjustHp(c: RunCombatant, delta: number, critical: boolean | undefined,
   events.push({ type: "check_events", reason: "hp" });
 }
 
-function setHp(c: RunCombatant, value: number, events: EncounterTurnEvent[]) {
+function setHp(c: RunCombatant, value: number, ruleset: RulesetKey, events: EncounterTurnEvent[]) {
   const before = c.hp;
   let dyingPatch: PartyMemberUpdate = {};
   if (c.wildshape && c.wildshape.beast_max_hp !== null) {
     c.wildshape.beast_hp = Math.min(c.wildshape.beast_max_hp, Math.max(0, value));
     if (c.wildshape.beast_hp === 0) revertForm(c, events);
   } else {
-    c.hp = Math.min(c.max_hp, Math.max(0, value));
+    c.hp = Math.min(combatantHpMax(c, ruleset), Math.max(0, value));
     // A 2024 form ends when the character themself reaches 0.
     if (c.wildshape && c.hp === 0) revertForm(c, events);
     if (usesDeathSaves(c)) {
@@ -491,10 +494,11 @@ function setMaxHp(c: RunCombatant, value: number, events: EncounterTurnEvent[]) 
     c.wildshape.beast_hp = wasFull ? max : Math.min(c.wildshape.beast_hp, max);
     persist(events, c, { wildshape_state: { ...c.wildshape } });
   } else {
+    // The fight's own number: a character's row keeps the stored hit dice maximum, so only the current hit points are persisted.
     const wasFull = c.hp >= c.max_hp;
     c.max_hp = max;
     c.hp = wasFull ? max : Math.min(c.hp, max);
-    persist(events, c, { current_hp: c.hp, max_hp: max });
+    persist(events, c, { current_hp: c.hp });
   }
   events.push({ type: "check_events", reason: "hp" });
 }
@@ -683,14 +687,14 @@ export function reduceEncounterTurn(
     case "adjust_hp":
       return done(
         concentrationCheckAfterDamage(
-          afterHpEdit(state, editCombatant(state, command.instanceId, (c) => adjustHp(c, command.delta, command.critical, events)), command.instanceId, events),
+          afterHpEdit(state, editCombatant(state, command.instanceId, (c) => adjustHp(c, command.delta, command.critical, state.ruleset, events)), command.instanceId, events),
           command.instanceId,
           command.delta,
           events,
         ),
       );
     case "set_hp":
-      return done(afterHpEdit(state, editCombatant(state, command.instanceId, (c) => setHp(c, command.value, events)), command.instanceId, events));
+      return done(afterHpEdit(state, editCombatant(state, command.instanceId, (c) => setHp(c, command.value, state.ruleset, events)), command.instanceId, events));
     case "set_max_hp":
       return done(editCombatant(state, command.instanceId, (c) => setMaxHp(c, command.value, events)));
     case "set_temp_hp":

@@ -99,7 +99,6 @@ function makeItem(overrides: Partial<Item> = {}): Item {
     dm_notes: null,
     content: null,
     content_player_writable: false,
-    content_updated_at: null,
     created_at: "2026-01-01T00:00:00.000Z",
     updated_at: "2026-01-01T00:00:00.000Z",
     ...overrides,

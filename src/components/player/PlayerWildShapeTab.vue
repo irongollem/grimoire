@@ -163,6 +163,7 @@ import { withLibraryArt } from "@/lib/library/monsterArtLayers";
 import { usePlayerMonstersByIds } from "@/composables/monsters/usePlayerMonstersByIds";
 import { useClassDefinitionLookup } from "@/composables/party/useClassDefinitionLookup";
 import { useUpdatePartyMember } from "@/composables/party/useParty";
+import { useMemberHpMax } from "@/composables/party/useHpMax";
 import { usePinnedForms } from "@/composables/player/usePinnedForms";
 import { useWildShapeExchange } from "@/composables/player/useWildShapeExchange";
 import { useWildshapeDruid } from "@/composables/player/useWildshapeDruid";
@@ -189,6 +190,8 @@ const toast = useToast();
 const { mutateAsync: updateMember } = useUpdatePartyMember();
 const { promptRoll } = usePromptedRoll();
 const { ruleset } = useRuleset();
+// A 2024 form uses the character's own hit points, so its label reads the composed maximum.
+const { hp: ownHp } = useMemberHpMax(() => member);
 // Wildshape resolves stored discovery/pinned-form/wildshape_state monster ids,
 // and asks for those ids only (`usePlayerMonstersByIds`, #972), not the library.
 // A player cannot read the `monsters` table at all, so a beast the DM made (and
@@ -256,7 +259,7 @@ const formHpLabel = computed(() => {
   if (!ws) return "";
   if (ws.beast_hp !== null && ws.beast_max_hp !== null) return `${ws.beast_hp}/${ws.beast_max_hp}`;
   const temp = member.temp_hp ?? 0;
-  return `${member.current_hp}/${member.max_hp}${temp > 0 ? ` +${temp} temp` : ""}`;
+  return `${ownHp.value.current}/${ownHp.value.max}${temp > 0 ? ` +${temp} temp` : ""}`;
 });
 
 const showWildshapePicker = ref(false);

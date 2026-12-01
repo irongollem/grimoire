@@ -167,9 +167,9 @@ const uses = useFeatureUses(memberRef, featurePools);
 // The feature pools plus a virtual Wild Shape pool for a druid ("Expend a use of your Wild Shape").
 const pools = uses.pools;
 
-const BUTTON_LABEL: Record<EffectKind, string> = { attack: "Damage", save: "Damage", damage: "Damage", heal: "Heal", temp_hp: "Temp HP" };
+const BUTTON_LABEL: Record<EffectKind, string> = { attack: "Damage", save: "Damage", damage: "Damage", heal: "Heal", temp_hp: "Temp HP", extra_action: "Damage", unarmed_strikes: "Damage" };
 /** What the roll is called in the chat and in the button's accessible name. */
-const ROLL_NOUN: Record<EffectKind, string> = { attack: "Damage", save: "Damage", damage: "Damage", heal: "Healing", temp_hp: "Temporary hit points" };
+const ROLL_NOUN: Record<EffectKind, string> = { attack: "Damage", save: "Damage", damage: "Damage", heal: "Healing", temp_hp: "Temporary hit points", extra_action: "Damage", unarmed_strikes: "Damage" };
 
 const GROUP_LABELS: { activation: Activation; label: string }[] = [
   { activation: "action", label: "Action" },

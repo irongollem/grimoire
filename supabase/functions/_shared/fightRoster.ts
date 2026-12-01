@@ -10,6 +10,8 @@ import { isUuid } from "../../../src/lib/library/contentIdentity.ts";
 import { ART_COLUMNS, mergeLibraryMonsterArtLayers, withLibraryArtAll, type LibraryArtRow } from "../../../src/lib/library/monsterArtLayers.ts";
 import { activeMembers } from "../../../src/lib/party/activeMembers.ts";
 import { rosterArmorClass, wornGearByMember, type WornGear } from "../../../src/rules/armorClass.ts";
+import { ownHpExtras, rosterHpMax } from "../../../src/rules/hpMax.ts";
+import { levelsSpentOf } from "../../../src/rules/levelsSpent.ts";
 import type { GrantedFeature } from "../../../src/rules/features/characterFeatures.ts";
 import { engineFeaturesOf } from "../../../src/rules/features/classEngine.ts";
 import { jackOfAllTrades } from "../../../src/rules/skillCheck.ts";
@@ -77,6 +79,12 @@ export function assembleRoster(rows: RosterRows, playedMemberId: string | null):
     // The AC is the engine's over the member's gear, the features they hold and their conditions, as the sheet shows it, but without the conditions' boons (Shield of Faith): an attack adds those from the live conditions.
     acFor: (member) => rosterArmorClass(member, rows.wornGear[member.id] ?? [], engineFeaturesOf(rows.granted[member.id] ?? []), member.conditions),
     jackFor: (member) => jackOfAllTrades(engineFeaturesOf(rows.granted[member.id] ?? []), member.ruleset),
+    // The hit point maximum the sheet shows, less its conditions (the fight puts a combatant's own on it): the stored hit dice number plus what the features and worn gear add. A form is not applied: the character's own maximum is the one a form uses (2024), or the pool is its own (2014).
+    maxHpFor: (member) => rosterHpMax({
+      member,
+      creature: ownHpExtras({ member, levelsSpent: levelsSpentOf(member), features: engineFeaturesOf(rows.granted[member.id] ?? []), gear: rows.wornGear[member.id] ?? [] }),
+      ruleset: member.ruleset,
+    }),
   });
   // Only the AI table seats the characters who are in the room: a DM's own run adds whom they choose.
   const inTheRoom = playedMemberId !== null ? bystandersOf(rows.npcs, rows.encounter.location_id, built) : [];

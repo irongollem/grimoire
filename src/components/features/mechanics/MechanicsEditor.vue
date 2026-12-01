@@ -23,6 +23,12 @@
         <AppInput :model-value="mechanics.scaling.label" tone="card" size="body" placeholder="Sneak Attack" @update:model-value="set('scaling', { ...mechanics.scaling, label: String($event) })" />
       </MechField>
       <ByLevelTable :model-value="mechanics.scaling.values" value-label="Value, like 3d6" @update:model-value="set('scaling', { ...mechanics.scaling, values: $event })" />
+      <AppCheckbox
+        :model-value="mechanics.scaling.use === 'unarmed_die'"
+        label="It is the die your bare hands deal (Martial Arts)"
+        label-role="caption"
+        @update:model-value="setUnarmedDie($event)"
+      />
     </MechSection>
 
     <MechSection v-if="mechanics.toggle" title="Switch on and off" hint="A state the player turns on, like Rage." @remove="set('toggle', undefined)">
@@ -116,6 +122,7 @@
 import { computed } from "vue";
 import { IconAdd } from "@/lib/icons";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import type { Activation, FeatureMechanics } from "@/rules/features/mechanics.types";
@@ -176,6 +183,12 @@ function clearReplaces() {
   delete next.replaces;
   delete next.replaces_class;
   emit("update:mechanics", tidyMechanics(next));
+}
+
+function setUnarmedDie(on: boolean) {
+  if (!mechanics.scaling) return;
+  const { use: _use, ...rest } = mechanics.scaling;
+  set("scaling", on ? { ...rest, use: "unarmed_die" } : rest);
 }
 
 function set<K extends keyof FeatureMechanics>(key: K, value: FeatureMechanics[K] | undefined) {

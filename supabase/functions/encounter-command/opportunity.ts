@@ -15,6 +15,7 @@ import { NO_OCCLUDERS } from "../../../src/lib/battlemap/occlusion.ts";
 import { combatantFootprint } from "../../../src/lib/battlemap/tokenFootprint.ts";
 import { actionAvailability, limitAvailability } from "../../../src/rules/encounterTurn.ts";
 import { sneakUseKey } from "../../../src/rules/fight/allies/sneak.ts";
+import { unconditionalOnceDice, weighedSneakDice } from "../../../src/rules/fight/allies/riders.ts";
 import { allySneakAttack } from "../../../src/rules/fight/allies/statBlock.ts";
 import { cannotReactWhileSurprised } from "../../../src/rules/initiative.ts";
 import { applyFightCommand } from "../../../src/rules/fight/fightCommands.ts";
@@ -130,7 +131,12 @@ function chooseStrike(state: FightState, attacker: RunCombatant, mover: RunComba
     ...(attacker.type === "player" && attacker.party_member_id !== undefined ? { sneakDiceOf: (name: string) => {
       if (!limitAvailability(attacker, sneakUseKey(state), { per_day: 1 }).available) return null;
       const sneak = allySneakAttack(env.players, attacker.party_member_id as string, name);
-      return sneak === null ? null : sneak.dice;
+      return sneak === null ? null : weighedSneakDice(sneak);
+    },
+    onceDiceOf: (name: string) => {
+      if (!limitAvailability(attacker, sneakUseKey(state), { per_day: 1 }).available) return null;
+      const sneak = allySneakAttack(env.players, attacker.party_member_id as string, name);
+      return sneak === null ? null : unconditionalOnceDice(sneak);
     } } : {}),
   });
   let best = numbered[0];

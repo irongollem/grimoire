@@ -63,6 +63,7 @@ function describeUses(uses: FeatureUses): string[] {
   if (uses.recharge_from) recharge += `; from level ${uses.recharge_from.level} on ${RECHARGE_TEXT[uses.recharge_from.recharge]}`;
   lines.push(recharge);
   if (uses.pool) lines.push("A pool spent in chosen amounts");
+  if (uses.free_spell) lines.push(`A use casts ${uses.free_spell} without a spell slot`);
   return lines;
 }
 
@@ -80,6 +81,10 @@ function describeRider(rider: DamageRider): string {
   if (rider.damage_type) parts.push(rider.damage_type);
   if (rider.once_per_turn) parts.push("once per turn");
   if (rider.cost) parts.push(rider.cost.kind === "spell_slot" ? "spends a spell slot" : `spends ${rider.cost.amount} ${rider.cost.key}`);
+  if (rider.auto) parts.push("applies by itself in a fight the app runs");
+  if (rider.needs) parts.push("needs advantage or an enemy of the target beside it");
+  if (rider.against) parts.push(`against ${joinNames(rider.against)}`);
+  if (rider.with) parts.push(`added with ${rider.with}`);
   return parts.join(", ");
 }
 
@@ -162,6 +167,8 @@ export function describeEffect(effect: FeatureEffect): string[] {
     const floor = effect.min === undefined ? "" : ` (minimum ${effect.min})`;
     lines.push(`${verb} ${steps.map(([level, dice]) => `${dice} from level ${level}`).join(", ")}${type}${extra}${floor}`);
   }
+  if (effect.kind === "extra_action") lines.push("One more action this turn");
+  if (effect.count) lines.push(`Makes unarmed strikes: ${Object.entries(effect.count).sort((a, b) => Number(a[0]) - Number(b[0])).map(([level, n]) => `${n} from level ${level}`).join(", ")}`);
   if (effect.area) lines.push(`Area: ${effect.area}`);
   return lines;
 }
@@ -174,11 +181,11 @@ export function summarizeMechanics(mechanics: FeatureMechanics, spellNames?: Rea
   if (mechanics.uses) groups.push({ heading: "Uses", lines: describeUses(mechanics.uses) });
   if (mechanics.scaling) {
     const steps = Object.entries(mechanics.scaling.values).sort((a, b) => Number(a[0]) - Number(b[0]));
-    groups.push({ heading: mechanics.scaling.label || "Level table", lines: steps.map(([level, value]) => `Level ${level}: ${value}`) });
+    groups.push({ heading: mechanics.scaling.label || "Level table", lines: [...steps.map(([level, value]) => `Level ${level}: ${value}`), ...(mechanics.scaling.use === "unarmed_die" ? ["The die your bare hands deal"] : [])] });
   }
   if (mechanics.toggle) {
     const spends = mechanics.toggle.spends ? `; spends ${mechanics.toggle.spends.amount} ${mechanics.toggle.spends.key}` : "";
-    groups.push({ heading: "Toggle", lines: [`${mechanics.toggle.label}, ends on a ${mechanics.toggle.ends_on === "short_rest" ? "short" : "long"} rest${spends}`] });
+    groups.push({ heading: "Toggle", lines: [`${mechanics.toggle.label}, ends on a ${mechanics.toggle.ends_on === "short_rest" ? "short" : "long"} rest${spends}${mechanics.toggle.condition ? `; puts ${mechanics.toggle.condition} on you in a fight` : ""}`] });
   }
   if (mechanics.riders) groups.push({ heading: "Extra damage", lines: mechanics.riders.map(describeRider) });
   if (mechanics.actions) {

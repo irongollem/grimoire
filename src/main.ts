@@ -23,6 +23,7 @@ import { installNavigationReload, installSwAutoUpdate } from "./lib/swAutoUpdate
 import { updateAvailable } from "./composables/useAppUpdate";
 import { captureInstallPrompt } from "./composables/usePwaInstall";
 import { pendingBundleFile } from "@/composables/campaign/usePendingBundle";
+import { reloadIsHeld } from "./lib/reloadHolds";
 import { useSoundboardStore } from "./stores/soundboard";
 import { useSpotifyStore } from "./stores/spotify";
 
@@ -282,8 +283,10 @@ if (lq) {
 // page is never reloaded under the user, and never while backgrounded, where
 // iOS freezes the boot mid-refresh (see swAutoUpdate.ts): it adopts the build
 // on its next navigation (the beforeEach guard above) or through the menu
-// action (updateAvailable). A mutation in flight or live soundboard/Spotify
-// audio defers the navigation reload to a later navigation.
+// action (updateAvailable). A mutation in flight, live soundboard/Spotify audio
+// or anything in lib/reloadHolds (a voice reading, the table's shared music, an
+// edit not yet saved, a fight's unsent changes) defers the navigation reload to
+// a later navigation.
 if (import.meta.env.PROD) {
   ({ takeNavigationReload } = installSwAutoUpdate({
     // Both audio stores are imported statically, and must stay that way (#593).
@@ -296,6 +299,7 @@ if (import.meta.env.PROD) {
     // the CarPlay media-session or audio-trigger paths.
     isBusy: () =>
       queryClient.isMutating() > 0 ||
+      reloadIsHeld() ||
       useSoundboardStore(pinia).hasActiveAudio ||
       useSpotifyStore(pinia).isPlaying,
     onDeferred: () => {

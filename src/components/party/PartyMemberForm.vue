@@ -304,7 +304,7 @@ const { draft: form, changes, commit, reset, conflicts } = useRecordDraft({
 });
 
 const CONFLICT_LABELS: Partial<Record<keyof MemberDraft, string>> = {
-  name: "Name", player_name: "Player", max_hp: "Max HP", current_hp: "Current HP", temp_hp: "Temp HP",
+  name: "Name", player_name: "Player", max_hp: "Max HP from hit dice", current_hp: "Current HP", temp_hp: "Temp HP",
   speed: "Speed", senses: "Senses", initiative_bonus: "Initiative", str: "Strength", dex: "Dexterity",
   con: "Constitution", int: "Intelligence", wis: "Wisdom", cha: "Charisma",
   skill_proficiencies: "Skill proficiencies", saving_throw_proficiencies: "Saving throws",

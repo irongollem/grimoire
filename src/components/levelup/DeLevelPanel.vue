@@ -14,7 +14,7 @@
 
         <div class="space-y-1">
           <p class="text-caption text-foreground">
-            HP: <span class="text-destructive">−{{ member.max_hp - newMaxHp }}</span>
+            HP from hit dice: <span class="text-destructive">−{{ member.max_hp - newMaxHp }}</span>
             <span class="text-muted-foreground ml-1">({{ member.max_hp }} → {{ newMaxHp }})</span>
           </p>
           <p v-if="profWillDrop" class="text-caption text-foreground">

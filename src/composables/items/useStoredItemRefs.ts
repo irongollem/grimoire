@@ -66,5 +66,8 @@ export function useStoredItemRefs(
   /** True while a read for a named id is in flight, so a caller can hold its placeholder. */
   const isLoading = computed(() => byIds.isLoading.value || fetched.isLoading.value);
 
-  return { items: resolved, find, isLoading };
+  /** True when a read failed: `isLoading` is false then too, and the rows are missing for a reason other than not existing. */
+  const isError = computed(() => byIds.isError.value || fetched.isError.value);
+
+  return { items: resolved, find, isLoading, isError };
 }

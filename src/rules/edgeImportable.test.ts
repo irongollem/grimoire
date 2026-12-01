@@ -29,6 +29,7 @@ const PENDING_ENTRIES = [
   join(SRC, "rules/fight/pcAttacks/gear.ts"),
   join(SRC, "rules/fight/allies/profile.ts"),
   join(SRC, "rules/fight/allies/features.ts"),
+  join(SRC, "rules/fight/allies/riders.ts"),
   join(SRC, "rules/spellcastingByClass.ts"),
   join(SRC, "rules/fight/terrain/reach.ts"),
   join(SRC, "rules/fight/terrain/sight.ts"),
@@ -38,7 +39,8 @@ const PENDING_ENTRIES = [
   join(SRC, "rules/fight/tactics/numbers.ts"),
   join(SRC, "rules/fight/tactics/pick.ts"),
   join(SRC, "rules/fight/tactics/carryOut.ts"),
-  join(SRC, "lib/encounters/combatantSpeed.ts"),
+  join(SRC, "rules/fight/combatantSpeeds.ts"),
+  join(SRC, "rules/fight/creatureSpeed.ts"),
   // The rule engine (#911): one pure resolver, the same module in the browser and in the fight functions.
   join(SRC, "systems/dnd5e/engine/effects.types.ts"),
   join(SRC, "systems/dnd5e/engine/subject.types.ts"),

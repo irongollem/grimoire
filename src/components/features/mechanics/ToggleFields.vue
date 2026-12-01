@@ -8,6 +8,9 @@
         <AppInput :model-value="toggle.key" tone="card" size="body" placeholder="raging" @update:model-value="emit('update:toggle', { ...toggle, key: String($event) })" />
       </MechField>
     </div>
+    <MechField label="Puts this condition on you in a fight" hint="The condition's name, like Raging. Empty for none.">
+      <AppInput :model-value="toggle.condition ?? ''" tone="card" size="body" placeholder="Raging" @update:model-value="setCondition(String($event))" />
+    </MechField>
     <MechField label="Ends by itself on">
       <AppSelect :model-value="toggle.ends_on" tone="card" size="body" weight="normal" block @update:model-value="emit('update:toggle', { ...toggle, ends_on: $event })">
         <option value="short_rest">A short rest</option>
@@ -35,6 +38,11 @@ function slug(label: string): string {
 function setLabel(label: string) {
   const followed = toggle.key === "" || toggle.key === slug(toggle.label);
   emit("update:toggle", { ...toggle, label, key: followed ? slug(label) : toggle.key });
+}
+
+function setCondition(value: string) {
+  const { condition: _condition, ...rest } = toggle;
+  emit("update:toggle", value.trim() === "" ? rest : { ...rest, condition: value.trim() });
 }
 
 function setSpends(cost: UsesCost | undefined) {

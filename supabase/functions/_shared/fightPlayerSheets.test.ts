@@ -126,6 +126,6 @@ describe("loadPlayerSheets: what an ally casts from", () => {
     fake.seed("character_classes", [{ ...classRow("cls-fighter", "pm1", "system", "sysF"), class_name: "Fighter", class_feature_map: { "1": ["f-ud"] }, subclass_feature_map: null }]);
     fake.seed("party_members", [{ id: "pm1", campaign_id: "c1", spell_slots: [], wildshape_state: null, level_choices: {}, class_choices: { fighting_style: ["defense"], granted_features: ["f-bespoke", "f-stolen"] } }]);
     const out = await load(["pm1"]);
-    expect((out.features?.pm1 ?? []).map((f) => f.feature.name).sort()).toEqual(["Bespoke", "Defense", "Unarmored Defense"]);
+    expect((out.granted.pm1 ?? []).map((f) => f.feature.name).sort()).toEqual(["Bespoke", "Defense", "Unarmored Defense"]);
   });
 });

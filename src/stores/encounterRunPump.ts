@@ -1,3 +1,4 @@
+import { holdReloadWhile } from "@/lib/reloadHolds";
 import { watch, type Ref } from "vue";
 import type { FightEffect } from "@/rules/fight/fightState";
 import type { ConfirmedFight, PendingBatch } from "@/lib/encounters/fightSync";
@@ -203,6 +204,8 @@ export function createBatchPump(host: PumpHost, toast: PumpToast) {
     if (on) window.addEventListener("beforeunload", warnBeforeLeaving);
     else window.removeEventListener("beforeunload", warnBeforeLeaving);
   }
+  // And a page load onto a new build waits for the queue, rather than raising that prompt at a DM mid-fight.
+  const releaseHold = holdReloadWhile(() => host.hasQueued());
   const stopWatching = watch(() => host.unsent.value > 0, setGuard, { immediate: true });
 
   return {
@@ -227,6 +230,7 @@ export function createBatchPump(host: PumpHost, toast: PumpToast) {
     dispose() {
       stopped = true;
       stopWatching();
+      releaseHold();
       setGuard(false);
       endWait?.();
       lostListeners.clear();

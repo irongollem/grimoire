@@ -11,7 +11,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useSharedNpcs } from "@/composables/npcs/useNpcs";
 import { usePlayerItemProjection } from "@/composables/items/useItems";
 import { useStoredItemRefs } from "@/composables/items/useStoredItemRefs";
-import { useReadItems, useMarkRead } from "@/composables/player/useReadItems";
+import { useReadItems, useMarkRead, useReadOnLeave } from "@/composables/player/useReadItems";
 import {
   useDowntimeBalance,
   useDowntimeDraws,
@@ -171,16 +171,8 @@ function onOpenOutcome(outcomeId: string) {
   markRead.mutate({ entityType: "downtime_outcome", entityId: outcomeId });
 }
 
-// The vignette is fully readable without any click affordance, so clear the
-// unread dot when the outcomes come into view (on mount / as they load) rather
-// than only on click — otherwise the dots stick forever.
-watch(myOutcomes, (list) => {
-  for (const entry of list) {
-    if (isNew(entry.outcome.id)) {
-      markRead.mutate({ entityType: "downtime_outcome", entityId: entry.outcome.id });
-    }
-  }
-}, { immediate: true });
+// The vignette is readable without a click, so seeing it is reading it.
+useReadOnLeave("downtime_outcome", () => myOutcomes.value.map((entry) => entry.outcome.id), isNew);
 </script>
 
 <template>
@@ -277,7 +269,7 @@ watch(myOutcomes, (list) => {
               :activity-key="entry.draw.activity_key"
               :reward-name="rewardName(entry.outcome.reward_type, entry.outcome.reward_id)"
               :reward-pending="rewardPending(entry.outcome.reward_type, entry.outcome.reward_id)"
-              :is-new="isNew(entry.outcome.id, entry.outcome.updated_at)"
+              :is-new="isNew(entry.outcome.id)"
             />
           </div>
         </div>

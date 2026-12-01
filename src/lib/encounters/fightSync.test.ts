@@ -240,7 +240,7 @@ describe("a Rage the server keeps, shown before it answers (#1021)", () => {
   // judges it on every command; the screen applies the same rule so it does not keep showing a Rage the server has ended.
   const raging = (): ConfirmedFight => {
     const state = fight([
-      combatant("tam", { type: "player", party_member_id: "pm-tam", initiative: 15, hp: 30, max_hp: 30, conditions: [ragingCondition("tam", "2014")] }),
+      combatant("tam", { type: "player", party_member_id: "pm-tam", initiative: 15, hp: 30, max_hp: 30, conditions: [ragingCondition("tam", "2014", "Rage")] }),
       combatant("ogre", { initiative: 5 }),
     ]);
     return { combatants: state.combatants, round: state.round, activeIndex: state.activeIndex, eventsFired: state.eventsFired, lairFiredRounds: state.lairFiredRounds, version: 1 };

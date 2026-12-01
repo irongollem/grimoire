@@ -1,6 +1,7 @@
 import { ref, computed, onUnmounted, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { supabase } from "@/lib/supabase";
+import { holdReloadWhile } from "@/lib/reloadHolds";
 import { reportAsync } from "@/lib/campaignLiveSync/reportAsync";
 import { onCampaignReconcile, onCampaignRing } from "@/lib/campaignLiveSync/rings";
 import { useCampaignStore } from "@/stores/campaign";
@@ -148,7 +149,11 @@ export function usePlayerAudioStream() {
     { immediate: true },
   );
 
+  // A page load would stop the music, and the browser asks for a new tap before it may start again.
+  const releaseHold = holdReloadWhile(() => joined.value && isOffered.value && broadcast.value?.is_paused === false);
+
   onUnmounted(() => {
+    releaseHold();
     unsubscribe();
     audio.pause();
     audio.src = "";

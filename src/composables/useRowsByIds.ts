@@ -44,5 +44,5 @@ export function useRowsByIds<T>(options: {
     const wanted = new Set(options.idLists().flat());
     return new Map([...rows].filter(([id]) => wanted.has(id)));
   });
-  return { data, isLoading: query.isLoading };
+  return { data, isLoading: query.isLoading, isError: query.isError };
 }

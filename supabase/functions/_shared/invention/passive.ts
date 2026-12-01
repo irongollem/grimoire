@@ -58,7 +58,7 @@ export function inventionPassive(mechanics: InventionMechanic[], opts: { attuned
         passive.push({ kind: "d20_bonus", test: { roll: "save" }, add: [{ kind: "flat", value: m.value }], ...when });
         break;
       case "resistance":
-        passive.push({ kind: "defense", level: "resistance", damage_types: [m.damage_type.toLowerCase()], ...when });
+        passive.push({ kind: "defense", level: "resistance", damage_types: [m.damage_type.toLowerCase()], ...(m.unless === undefined ? {} : { unless: m.unless }), ...when });
         break;
       case "advantage": {
         const test = testFor(m.on);

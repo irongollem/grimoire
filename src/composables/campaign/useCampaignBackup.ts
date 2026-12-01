@@ -1,3 +1,4 @@
+import { onlyExistingColumns } from "@/lib/campaign/existingColumns";
 import { stripRetiredQuestColumns } from "@/lib/quests/retiredQuestColumns";
 import { audienceFromBackupRow, audienceFromVisibleTo } from "@/lib/reveal";
 import { upgradedAudience, upgradedDocumentAudience } from "@/lib/campaign/audienceUpgrade";
@@ -494,8 +495,9 @@ function buildIdMap(backup: GrimoireBackup): IdMap {
 async function batchInsert(table: string, rows: Row[], omit: string[] = []): Promise<void> {
   if (rows.length === 0) return;
   const BATCH = 100;
-  for (let i = 0; i < rows.length; i += BATCH) {
-    const batch = rows.slice(i, i + BATCH).map((r) => {
+  const current = await onlyExistingColumns(table, rows);
+  for (let i = 0; i < current.length; i += BATCH) {
+    const batch = current.slice(i, i + BATCH).map((r) => {
       const copy = { ...r };
       for (const f of omit) delete copy[f];
       return copy;
@@ -584,9 +586,9 @@ export async function executeImport(
     ical_token: crypto.randomUUID(),
     spotify_client_id: null,
   };
-  const { data: createdCampaign, error: campErr } = await supabase
-    .from("campaigns")
-    .insert(campaignInsert)
+  const [campaignRow] = await onlyExistingColumns("campaigns", [campaignInsert]);
+  const { data: createdCampaign, error: campErr } = await fromDynamicTable("campaigns")
+    .insert(campaignRow!)
     .select()
     .single();
   if (campErr) throw new Error(`Campaign insert failed: ${campErr.message}`);

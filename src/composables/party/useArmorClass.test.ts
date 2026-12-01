@@ -10,7 +10,8 @@ vi.mock("@/composables/features/useGrantedClassFeatures", () => ({
 }));
 vi.mock("@/composables/items/usePartyInventory", () => ({ usePartyInventory: () => ({ data: ref([]), isSuccess: ref(true) }) }));
 vi.mock("@/composables/items/useItems", () => ({ usePlayerItemProjection: () => ({ data: ref([]) }) }));
-vi.mock("@/composables/items/useStoredItemRefs", () => ({ useStoredItemRefs: () => ({ items: ref([]), isLoading: ref(false) }) }));
+vi.mock("@/composables/items/useStoredItemRefs", () => ({ useStoredItemRefs: () => ({ items: ref([]), isLoading: ref(false), isError: ref(false) }) }));
+vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: "c1" }) }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ isDM: true }) }));
 
 import { useArmorClass } from "./useArmorClass";

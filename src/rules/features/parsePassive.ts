@@ -1,4 +1,5 @@
 import {
+  ALL_DAMAGE,
   DEFENSE_LEVELS,
   MOVEMENTS,
   PROMPT_TRIGGERS,
@@ -6,6 +7,7 @@ import {
   ROLL_KINDS,
   SENSES,
   SPEED_OPS,
+  ATTACK_WITHS,
   UNLOCK_SYSTEMS,
   WHEN_ARMORS,
   type Amount,
@@ -14,7 +16,9 @@ import {
   type Side,
   type When,
 } from "../../systems/dnd5e/engine/effects.types.ts";
+import { DAMAGE_TYPES } from "../../types/damage.types.ts";
 import { SKILLS } from "../../types/party.types.ts";
+import { DEFENSE_BYPASSES, SRD_CONDITION_NAMES, type DefenseBypass } from "../../types/statBlock.types.ts";
 import { ABILITY_KEYS, isCount, isDice, isMember, isNonEmptyString, isRecord, parseByLevel, type Rec } from "./parsePrimitives.ts";
 
 /**
@@ -93,7 +97,7 @@ function parseWhen(value: unknown, path: string, errors: string[]): When | null 
   const out: When = {};
   if (value.armor !== undefined) {
     if (!isMember(WHEN_ARMORS, value.armor)) {
-      errors.push(`${path}.armor: expected none, light, medium, heavy, not_heavy or any`);
+      errors.push(`${path}.armor: expected none, light, medium, heavy, not_heavy, light_or_none or any`);
       return null;
     }
     out.armor = value.armor;
@@ -114,6 +118,13 @@ function parseWhen(value: unknown, path: string, errors: string[]): When | null 
     }
     out[key] = value[key];
   }
+  if (value.strength_below !== undefined) {
+    if (!isCount(value.strength_below) || value.strength_below < 1) {
+      errors.push(`${path}.strength_below: expected a whole number above 0`);
+      return null;
+    }
+    out.strength_below = value.strength_below;
+  }
   if (value.ruleset !== undefined) {
     if (value.ruleset !== "2014" && value.ruleset !== "2024") {
       errors.push(`${path}.ruleset: expected 2014 or 2024`);
@@ -133,6 +144,11 @@ function listOf<T extends string>(value: unknown, valid: (v: unknown) => v is T,
 }
 
 const isText = (value: unknown): value is string => isNonEmptyString(value);
+const isDamageType = (value: unknown): value is string => isMember(DAMAGE_TYPES, value);
+const isDefenseDamage = (value: unknown): value is string => value === ALL_DAMAGE || isDamageType(value);
+const isBypass = (value: unknown): value is DefenseBypass => isMember(DEFENSE_BYPASSES, value);
+/** The condition names the rules know to be immune to (`SRD_CONDITION_NAMES`, as the engine's condition table spells them): a stat block's condition immunities are the same closed list. */
+const isSrdCondition = (value: unknown): value is string => isMember(SRD_CONDITION_NAMES, value);
 
 function parseTest(value: unknown, path: string, errors: string[]): D20Test | null {
   if (!isRecord(value)) {
@@ -271,6 +287,8 @@ function parseBody(kind: string, v: Rec, path: string, errors: string[]): Passiv
       if (v.op !== "as_walk" && value.length === 0) return bad("value: expected at least one amount");
       return { kind, mode: v.mode as Movement | "all", op: v.op, value };
     }
+    case "armor_speed_exempt":
+      return { kind };
     case "size":
       if (v.purpose !== "carry") return bad("purpose: expected carry");
       return isCount(v.steps) && v.steps > 0 ? { kind, purpose: "carry", steps: v.steps } : bad("steps: expected a whole number above 0");
@@ -279,11 +297,27 @@ function parseBody(kind: string, v: Rec, path: string, errors: string[]): Passiv
       return isCount(v.feet) && v.feet > 0 ? { kind, sense: v.sense, feet: v.feet } : bad("feet: expected feet above 0");
     case "defense": {
       if (!isMember(DEFENSE_LEVELS, v.level)) return bad(`level: unknown level '${String(v.level)}'`);
-      const damage_types = listOf(v.damage_types, isText, `${path}.damage_types`, "damage types", errors);
-      return damage_types ? { kind, level: v.level, damage_types } : null;
+      const damage_types = listOf(v.damage_types, isDefenseDamage, `${path}.damage_types`, `damage types (${DAMAGE_TYPES.join(", ")}) or "${ALL_DAMAGE}"`, errors);
+      if (!damage_types) return null;
+      // "all" stands alone: it already covers every type, so a list that adds to it says nothing and hides a mistake.
+      if (damage_types.includes(ALL_DAMAGE) && damage_types.length > 1) return bad(`damage_types: "${ALL_DAMAGE}" cannot be listed with other types`);
+      let except: string[] | undefined;
+      if (v.except !== undefined) {
+        if (!damage_types.includes(ALL_DAMAGE)) return bad(`except: only a defense to "${ALL_DAMAGE}" damage can leave types out`);
+        const left = listOf(v.except, isDamageType, `${path}.except`, "damage types", errors);
+        if (!left) return null;
+        except = left;
+      }
+      let unless: DefenseBypass[] | undefined;
+      if (v.unless !== undefined) {
+        const bypasses = listOf(v.unless, isBypass, `${path}.unless`, `bypasses (${DEFENSE_BYPASSES.join(", ")})`, errors);
+        if (!bypasses) return null;
+        unless = bypasses;
+      }
+      return { kind, level: v.level, damage_types, ...(unless === undefined ? {} : { unless }), ...(except === undefined ? {} : { except }) };
     }
     case "condition_immunity": {
-      const conditions = listOf(v.conditions, isText, `${path}.conditions`, "condition names", errors);
+      const conditions = listOf(v.conditions, isSrdCondition, `${path}.conditions`, `SRD condition names (${SRD_CONDITION_NAMES.join(", ")})`, errors);
       return conditions ? { kind, conditions } : null;
     }
     case "hp_max": {
@@ -291,14 +325,20 @@ function parseBody(kind: string, v: Rec, path: string, errors: string[]): Passiv
       if (!add) return null;
       return add.length > 0 ? { kind, add } : bad("add: expected at least one amount");
     }
+    case "hp_max_multiply":
+      return isFiniteNumber(v.factor) && v.factor > 0 ? { kind, factor: v.factor } : bad("factor: expected a number above 0");
     case "attacks_per_action": {
       const count = parseByLevel(v.count, `${path}.count`, errors, (n): n is number => isCount(n) && n >= 1, "a whole number from 1");
       if (!count) return null;
       if (v.only !== undefined && v.only !== "pact_weapon") return bad("only: expected pact_weapon");
       return { kind, count, ...(v.only !== undefined ? { only: "pact_weapon" as const } : {}) };
     }
-    case "crit_range":
-      return isCount(v.from) && v.from >= 2 && v.from <= 20 ? { kind, from: v.from } : bad("from: expected a number from 2 to 20");
+    case "crit_range": {
+      if (!isCount(v.from) || v.from < 2 || v.from > 20) return bad("from: expected a number from 2 to 20");
+      if (v.with === undefined) return { kind, from: v.from };
+      if (!Array.isArray(v.with) || v.with.length === 0 || !v.with.every((w) => isMember(ATTACK_WITHS, w))) return bad("with: expected a list of weapon, unarmed or spell");
+      return { kind, from: v.from, with: ATTACK_WITHS.filter((w) => (v.with as unknown[]).includes(w)) };
+    }
     case "armor_restriction": {
       if (!Array.isArray(v.forbids) || v.forbids.length === 0 || !v.forbids.every((g) => isMember(RESTRICTED_GEAR, g))) return bad("forbids: expected a list of light, medium, heavy or shield");
       return { kind, forbids: v.forbids.filter((g) => isMember(RESTRICTED_GEAR, g)) };

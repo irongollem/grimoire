@@ -68,6 +68,11 @@ export type FeatureUses = {
   short_rest_regain?: number;
   /** Spent in chosen amounts rather than one at a time (Lay on Hands, Ki/Focus, Sorcery Points). */
   pool: boolean;
+  /**
+   * The id of a spell the feature lets the character cast once per use without a slot (2024 Paladin's Smite: Divine Smite). A creature the app
+   * plays casts it first while a use is left.
+   */
+  free_spell?: string;
 };
 
 /**
@@ -97,6 +102,8 @@ export type UsesCost = {
 export type FeatureScaling = {
   label: string;
   values: ByLevel<string>;
+  /** What the value is for, where the app acts on it: the die a creature's bare hands deal (Martial Arts). Absent: shown only. */
+  use?: "unarmed_die";
 };
 
 /** What a damage rider may be added to. */
@@ -152,7 +159,25 @@ export type DamageRider = {
    */
   requires_toggle?: string;
   /** What adding it spends. Absent means free. */
-  cost?: ({ kind: "uses" } & UsesCost) | { kind: "spell_slot" };
+  cost?:
+    | ({ kind: "uses" } & UsesCost)
+    /** `spell` is the id of the spell the slot casts (2024's Divine Smite): a feature's free cast of that spell (`FeatureUses.free_spell`) pays for it, and of no other. Absent: no spell, only a slot pays. */
+    | { kind: "spell_slot"; spell?: string };
+  /**
+   * What a creature the app plays for the character (an ally in a fight) must see before it adds the rider. The one condition the app can
+   * check is Sneak Attack's: advantage on the roll, or another enemy of the target within 5 feet of it. Absent: the rider needs nothing.
+   */
+  needs?: "advantage_or_adjacent_ally";
+  /**
+   * Applies by itself whenever what the rider states holds (`applies_to`, `requires_toggle`, `needs`, `against`, `once_per_turn`). Only a rider with `auto`
+   * is added by a creature the app plays; one without a condition the data states in full (Colossus Slayer's wounded target) is left to the browser's picker.
+   * A rider with a `cost` is a choice the ally makes, and one that rides `with` another follows it: neither needs it.
+   */
+  auto?: true;
+  /** Only against a creature of one of these types ("fiend", "undead"), for a rider the app adds by itself. Absent: any creature. */
+  against?: string[];
+  /** The `label` of the rider on this feature that this one rides with: added only where that one is (Divine Smite's extra die). */
+  with?: string;
 };
 
 /** A state the player switches on and that ends by itself (Rage). */
@@ -163,12 +188,15 @@ export type FeatureToggle = {
   spends?: UsesCost;
   /** When it ends by itself, besides being switched off. */
   ends_on: "short_rest" | "long_rest";
+  /** The condition switching it on puts on the creature in a fight (Rage: "Raging"). Absent: none. */
+  condition?: string;
 };
 
-export const EFFECT_KINDS = ["attack", "save", "heal", "temp_hp", "damage"] as const;
+export const EFFECT_KINDS = ["attack", "save", "heal", "temp_hp", "damage", "extra_action", "unarmed_strikes"] as const;
 /**
- * What a rollable effect is: an attack roll, a saving throw it forces, healing,
- * temporary hit points (rolled like healing, but they are not healing), or plain damage.
+ * What an effect is: an attack roll, a saving throw it forces, healing, temporary hit points (rolled like healing, but they
+ * are not healing), plain damage, or one of two that roll nothing: `extra_action` (one more action this turn, Action Surge) and
+ * `unarmed_strikes` (`count` unarmed strikes, Flurry of Blows).
  */
 export type EffectKind = (typeof EFFECT_KINDS)[number];
 
@@ -207,6 +235,8 @@ export type FeatureEffect = {
   min?: number;
   /** Shown beside the roll: "15-ft cone", "30 ft". */
   area?: string;
+  /** kind "unarmed_strikes": how many strikes, by level in the granting class ({ "2": 2 }). */
+  count?: ByLevel<number>;
 };
 
 /** A named thing the feature lets you do, listed under its activation (Cunning Action's Dash). */

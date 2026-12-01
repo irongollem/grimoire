@@ -19,11 +19,10 @@ describe("LIBRARY_TABLES", () => {
     expect(names.indexOf("system_classes")).toBeLessThan(names.indexOf("class_features"));
   });
 
-  it("never mirrors per-account art overrides or the staging queue", () => {
+  it("never mirrors per-account art overrides", () => {
     const names = LIBRARY_TABLES.map((t) => t.table);
     expect(names).not.toContain("library_monster_art");
     expect(names).not.toContain("library_spell_art");
-    expect(names).not.toContain("library_art_staging");
   });
 });
 

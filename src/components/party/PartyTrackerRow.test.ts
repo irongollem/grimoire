@@ -18,12 +18,15 @@ vi.mock("@/composables/party/useAwarenessRolls", () => ({
 vi.mock("@/composables/party/useJackOfAllTrades", () => ({ useCampaignJackOfAllTrades: () => ({ jackFor: () => jackByMode("none"), settled: () => Promise.resolve() }) }));
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 const update = vi.hoisted(() => vi.fn());
+const grantsState = vi.hoisted(() => ({ ready: true }));
 vi.mock("@/composables/party/useParty", () => ({ useUpdatePartyMember: () => ({ mutateAsync: update }) }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ info: vi.fn(), success: vi.fn(), error: vi.fn(), fromError: (_e: unknown, f: string) => f }) }));
 vi.mock("@/composables/party/useArmorClass", () => ({ useArmorClass: () => ({ acFor: () => 10, acBreakdownFor: () => ({ total: 10, parts: [{ label: "Base", value: 10 }], notes: [] }) }) }));
 vi.mock("@/composables/player/useReadItems", () => ({
   useReadItems: () => ({ isUnread: () => false, markRead: vi.fn() }),
 }));
+vi.mock("@/composables/features/useGrantedClassFeatures", async (orig) => ({ ...(await orig<object>()), useCampaignGrants: () => ({ ready: { get value() { return grantsState.ready; } }, grantedFor: () => [], settled: () => Promise.resolve() }) }));
+vi.mock("@/composables/party/useWornGear", () => ({ useWornGear: () => ({ wornGearFor: () => [], isReady: { value: true } }) }));
 const monsters = vi.hoisted(() => ({ byId: new Map<string, unknown>() }));
 vi.mock("@/composables/monsters/useMonstersByIds", () => ({ useMonstersByIds: () => ({ data: { value: monsters.byId } }) }));
 vi.mock("@/composables/npcs/useNpcs", () => ({ useNpcs: () => ({ data: { value: [] } }) }));
@@ -43,6 +46,15 @@ function member(ruleset: RulesetKey, speciesId: string): PartyMember {
     saving_throw_proficiencies: [],
     skill_proficiencies: {},
     proficiency_bonus: 2,
+    level: 3,
+    unspent_levels: 0,
+    class_choices: {},
+    origin_grants: { species: null, background: null },
+    speed: 30,
+    str: 10,
+    dex: 10,
+    con: 10,
+    cha: 10,
     wis: 10,
     int: 10,
     current_hp: 10,
@@ -268,5 +280,59 @@ describe("PartyTrackerRow in low art", () => {
     useLowArt().setLowArt(false);
     const w = mountRow({ ...member("2024", "sp"), portrait_url: "/hero.webp" } as PartyMember, "Elf");
     expect(w.find("focal-image-stub").exists()).toBe(true);
+  });
+});
+
+// The tracker's speed is the rules' answer (`characterSpeeds`), not the stored number.
+describe("PartyTrackerRow speed", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    const store = useCampaignStore();
+    store.activeCampaignId = CAMPAIGN_ID;
+    store.activeCampaign = { id: CAMPAIGN_ID, game_system: "dnd5e-2014" } as Campaign;
+    monsters.byId = new Map();
+  });
+  const speedOf = (m: PartyMember) => mountRow(m, null).findAll("span.flex").find((d) => d.text().startsWith("Speed"))?.text() ?? "";
+
+  // Bug: the row printed `member.speed`, so a Grappled character read as walking and a winged one had no wings.
+  it("counts the species' other movements and the character's conditions", () => {
+    const winged = { ...member("2014", "sp"), origin_grants: { species: { speed: { walk: 30, fly: 50 }, subrace: null }, background: null } } as PartyMember;
+    expect(speedOf(winged)).toContain("30 ft, fly 50 ft");
+    expect(speedOf({ ...winged, conditions: [{ name: "Grappled" }] } as PartyMember)).toContain("0 ft, fly 0 ft");
+  });
+
+  // Bug: a shaped druid read its own walk and its species' wings while wearing the beast.
+  it("a Wild Shape form's speeds replace the member's", () => {
+    monsters.byId = new Map([["wolf", { stat_block: { speed: "40 ft.", str: 12, dex: 15, con: 12 } }]]);
+    const shaped = {
+      ...member("2014", "sp"),
+      origin_grants: { species: { speed: { walk: 30, fly: 50 }, subrace: null }, background: null },
+      wildshape_state: { monster_id: "wolf", beast_name: "Wolf", beast_ac: "13", beast_hp: 9, beast_max_hp: 11, beast_image_url: null, beast_dex: 15 },
+    } as unknown as PartyMember;
+    const text = speedOf(shaped);
+    expect(text).toContain("40 ft");
+    expect(text).not.toContain("fly");
+  });
+});
+
+// Bug: with the features still loading the maximum is only the hit dice part, and a hit or a heal saved current hit points capped to it.
+describe("PartyTrackerRow before the maximum is known", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    update.mockReset();
+  });
+  afterEach(() => {
+    grantsState.ready = true;
+  });
+
+  it.each(["Damage", "Heal"])("writes nothing on %s", async (label) => {
+    grantsState.ready = false;
+    const wrapper = mountRow(member("2014", "sp-2014"), "Human");
+    await wrapper.find('input[type="number"]').setValue("3");
+    const button = wrapper.findAll("button").find((b) => b.text() === label);
+    expect(button).toBeDefined();
+    await button?.trigger("click");
+    await flushPromises();
+    expect(update).not.toHaveBeenCalled();
   });
 });

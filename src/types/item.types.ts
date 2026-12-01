@@ -289,8 +289,6 @@ type ItemRow = Tables<"items">;
  * - `content`: In-world written content (Tiptap JSON string) — what the object itself says. NULL = not a document
  *   item. Distinct from description (meta, about the item).
  * - `content_player_writable`: When true, campaign members may append item_entries to this item.
- * - `content_updated_at`: Bumped by trigger when content changes; player unread dots key on this rather than
- *   updated_at so unrelated item edits do not re-flag.
  */
 export type Item = Omit<ItemRow, ItemNarrowed | ItemLoose> &
   Partial<Pick<ItemRow, Exclude<ItemLoose, ItemNarrowed>>> &
@@ -340,7 +338,7 @@ export interface ItemIndexEntry {
 
 export type ItemInsert = Omit<
   Item,
-  "id" | "user_id" | "created_at" | "updated_at" | "mundane_description" | "mundane_image_url" | "mundane_image_focal_point" | "campaign_id" | "dm_notes" | "content" | "content_player_writable" | "content_updated_at"
+  "id" | "user_id" | "created_at" | "updated_at" | "mundane_description" | "mundane_image_url" | "mundane_image_focal_point" | "campaign_id" | "dm_notes" | "content" | "content_player_writable"
 > & {
   mundane_description?: string | null;
   mundane_image_url?: string | null;

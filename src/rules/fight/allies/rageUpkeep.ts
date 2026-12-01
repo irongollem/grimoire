@@ -60,8 +60,10 @@ export function settleRages(before: FightState, after: FightState, deps: FightDe
     }
     const verdict = rageAfterCommand(previous, c);
     if (verdict !== null && verdict.do === "keep" && !tallied(c, RAGE_KEPT)) commands.push({ type: "use_action", instanceId: c.instance_id, action: RAGE_KEPT, limit: {} });
-    if (verdict !== null && verdict.do === "extend") {
-      commands.push({ type: "remove_condition", instanceId: c.instance_id, name: RAGING }, { type: "apply_condition", instanceId: c.instance_id, condition: ragingCondition(c.instance_id, "2024") });
+    const running = verdict !== null && verdict.do === "extend" ? ragingOf(c) : null;
+    // `ragingOf` only finds a Rage sourced with its toggle's label, which the fresh one keeps.
+    if (running !== null && running.source !== undefined && running.source.spell !== undefined) {
+      commands.push({ type: "remove_condition", instanceId: c.instance_id, name: RAGING }, { type: "apply_condition", instanceId: c.instance_id, condition: ragingCondition(c.instance_id, "2024", running.source.spell) });
     }
     const applied = applyAll(state, commands, deps);
     state = applied.state;

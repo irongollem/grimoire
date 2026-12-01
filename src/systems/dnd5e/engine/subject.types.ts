@@ -99,6 +99,8 @@ export interface EngineContext {
   accepted?: readonly Sourced[];
   /** The kind of attack an `attacks_per_action` effect with `only` is asked about. */
   attacksWith?: "pact_weapon";
+  /** What the attack a `crit_range` is asked about is made with. Absent: not stated, so an effect limited to one kind is not applied. */
+  attackWith?: "weapon" | "unarmed" | "spell";
   /** Which movement `resolveSpeed` answers for. Absent is walking. */
   movement?: Movement;
 }

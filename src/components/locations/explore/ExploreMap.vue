@@ -373,7 +373,7 @@ const moves = usePlayTokenMoves({
   store: noTurns,
   selectedId: () => selectedId,
   groupIds: () => groupIds,
-  partyMembers: () => [],
+  speedOf: () => null,
   canEdit: computed(() => true),
   tool,
   placing: () => false,

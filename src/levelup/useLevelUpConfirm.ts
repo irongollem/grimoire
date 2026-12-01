@@ -52,6 +52,8 @@ export interface ConfirmOptions {
   /** Proficiencies the features gained this level give, and the spell picks to turn into rows (#994). */
   featureGrants: ComputedRef<BuildLevelUpPayloadInput["featureGrants"]>;
   featureSpells: ComputedRef<BuildLevelUpPayloadInput["featureSpells"]>;
+  /** What the level's features raise the hit point maximum by besides the hit dice gain: current hit points rise by it too. */
+  hpMaxRise: ComputedRef<number>;
   /** The first class's saves and skill picks; null when the level does not open the first class. */
   firstClass: ComputedRef<BuildLevelUpPayloadInput["firstClass"]>;
 }
@@ -81,7 +83,7 @@ export function useLevelUpConfirm(opts: ConfirmOptions) {
       subclassInput, subclassDefinitionId,
       selectedSpellIds, selectedCantripIds, newClassName,
       newClassDefinitionId, newClassDefinitionKind,
-      subclassVariant, existingSpellIds, featureGrants, featureSpells, firstClass,
+      subclassVariant, existingSpellIds, featureGrants, featureSpells, hpMaxRise, firstClass,
     } = opts;
 
     // Backstop: a level-up must know which class entry it is bumping, or which
@@ -123,6 +125,7 @@ export function useLevelUpConfirm(opts: ConfirmOptions) {
         existingSpellIds: existingSpellIds.value,
         featureGrants: featureGrants.value,
         featureSpells: featureSpells.value,
+        hpMaxRise: hpMaxRise.value,
         firstClass: firstClass.value,
       });
     } catch (e) {

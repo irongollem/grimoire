@@ -67,8 +67,7 @@ async function fetchPage(
  * filters, counts and the quota lock live in `browse_monsters`; this only asks
  * for the next 48. Keyed under `["monsters"]` so every monster mutation
  * reaches it. The quota lock count comes from `useQuota` here, so every caller
- * shares one key. Never write these slim rows under `library-monsters`, which
- * holds full rows.
+ * shares one key.
  */
 export function useMonsterBrowse(filters: MaybeRefOrGetter<MonsterBrowseFilters>) {
   const campaign = useCampaignStore();

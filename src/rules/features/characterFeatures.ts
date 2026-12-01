@@ -1,5 +1,8 @@
 import type { AbilityKey } from "../characterCreation.ts";
-import { fightingStyleOption, type FightingStyleOption } from "../../data/fightingStyles.ts";
+import { ELDRITCH_INVOCATIONS_MAP } from "../../data/eldritchInvocations.ts";
+import { fightingStyleOption } from "../../data/fightingStyles.ts";
+import { PACT_BOON_OPTIONS_2014 } from "../../data/pactBoons.ts";
+import type { PassiveEffect } from "../../systems/dnd5e/engine/effects.types.ts";
 import type { ClassFeature } from "../../types/feature.types.ts";
 import type { PartyMember } from "../../types/party.types.ts";
 import type { Activation, DamageRider, FeatureEffect, FeatureMechanics, Recharge, UsesCost } from "./mechanics.types.ts";
@@ -263,6 +266,7 @@ export function grantedFeatures(input: GrantedFeaturesInput): GrantedFeature[] {
   }
 
   out.push(...fightingStyleGrants(input.classes, input.classChoices));
+  out.push(...optionGrants(out, input.classChoices));
 
   // The species' traits and the subrace's, at the levels their maps list them. A trait is the character's from the
   // level its map says; level 1 is always reached, even for a character with no class levels yet.
@@ -358,20 +362,20 @@ export function fightingStyleFeatureId(key: string): string {
   return `option:fighting_style:${key}`;
 }
 
-/** A fighting style option as the feature it grants: a name and its effects, with no row behind it. */
-function fightingStyleFeature(option: FightingStyleOption): ClassFeature {
+/** An option as the feature it grants: a name and its effects, with no row behind it. */
+function optionFeature(id: string, name: string, passive: readonly PassiveEffect[] | undefined): ClassFeature {
   return {
-    id: fightingStyleFeatureId(option.key),
+    id,
     user_id: null,
     campaign_id: null,
-    name: option.name,
+    name,
     description: null,
     kind: "feature",
     feat_category: null,
     prerequisites: null,
     repeatable: false,
     ability_increase: null,
-    mechanics: option.passive === undefined ? {} : { passive: [...option.passive] },
+    mechanics: passive === undefined ? {} : { passive: [...passive] },
     source: null,
     prerequisite: null,
     tags: [],
@@ -394,7 +398,7 @@ function fightingStyleGrants(classes: readonly GrantedClassInput[], classChoices
     for (const cls of classes) {
       const option = fightingStyleOption(cls.className, picked);
       if (option === null) continue;
-      const feature = fightingStyleFeature(option);
+      const feature = optionFeature(fightingStyleFeatureId(option.key), option.name, option.passive);
       if (seen.has(feature.id)) break;
       seen.add(feature.id);
       out.push({
@@ -409,14 +413,45 @@ function fightingStyleGrants(classes: readonly GrantedClassInput[], classChoices
   return out;
 }
 
+/**
+ * The warlock-style options a character picked that carry an effect (a Pact Boon, an Eldritch Invocation), each as a feature granted
+ * by the class whose feature offers the pick: the choice that names the option set says where the picks are stored (`class_choices[key]`),
+ * so no class is named here. A pick that carries no effect grants nothing.
+ */
+function optionGrants(granted: readonly GrantedFeature[], classChoices: Record<string, unknown>): GrantedFeature[] {
+  const out: GrantedFeature[] = [];
+  const seen = new Set<string>();
+  for (const offer of granted) {
+    if (!isClassGrant(offer.grant)) continue;
+    for (const choice of offer.mechanics.choices ?? []) {
+      if (choice.pick.kind !== "option") continue;
+      const set = choice.pick.set;
+      if (set !== "eldritch_invocation" && set !== "pact_boon") continue;
+      for (const picked of storedPicks(classChoices, choice.key)) {
+        // A 2024 Pact boon is stored among the invocations, so an invocation name falls back to the pact options.
+        const invocation = set === "eldritch_invocation" ? ELDRITCH_INVOCATIONS_MAP.get(picked) : undefined;
+        const pact = invocation === undefined ? PACT_BOON_OPTIONS_2014.find((o) => o.name === picked) : undefined;
+        const found = invocation !== undefined && invocation.key !== undefined ? { key: invocation.key, passive: invocation.passive } : pact === undefined ? null : { key: pact.key, passive: pact.passive };
+        if (found === null) continue;
+        const id = `option:${set}:${found.key}`;
+        if (seen.has(id)) continue;
+        seen.add(id);
+        const feature = optionFeature(id, picked, found.passive);
+        out.push({ feature, mechanics: feature.mechanics, grant: { ...offer.grant, levelsGained: [] }, scalingValue: null });
+      }
+    }
+  }
+  return out;
+}
+
 /** The level a feature's numbers read: the granting class's, or the character's for a feat or a species trait. */
 function levelOf(granted: GrantedFeature, characterLevel: number): number {
   return isClassGrant(granted.grant) ? granted.grant.classLevel : characterLevel;
 }
 
-/** The Monk's Martial Arts die ("d6", "1d8") among a character's granted features, or null. */
+/** The die a character's bare hands deal ("d6", "1d8") among its granted features (the scaling whose `use` is `unarmed_die`), or null. */
 export function martialArtsDieOf(granted: readonly GrantedFeature[]): string | null {
-  const g = granted.find((f) => f.mechanics.scaling?.label === "Martial Arts Die");
+  const g = granted.find((f) => f.mechanics.scaling?.use === "unarmed_die");
   return g ? g.scalingValue : null;
 }
 

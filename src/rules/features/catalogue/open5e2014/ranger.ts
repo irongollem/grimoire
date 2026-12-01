@@ -245,6 +245,7 @@ export const RANGER_FEATURES: FeatureCatalogue = {
         dice: { kind: "fixed", expression: "1d4" },
         applies_to: "weapon",
         once_per_turn: false,
+        auto: true,
         requires_toggle: "chaotic_strikes",
       },
     ],

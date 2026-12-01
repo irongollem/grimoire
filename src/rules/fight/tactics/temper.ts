@@ -7,6 +7,7 @@
 // morale rule the tactics already use (`profile.ts`). A DM's own morale on the creature overrides the default.
 
 import type { MonsterStatBlock, MonsterType } from "../../../types/monster.types.ts";
+import type { Defenses } from "../../../types/statBlock.types.ts";
 import { tacticalProfile } from "./profile.ts";
 
 export interface Temper {
@@ -53,11 +54,22 @@ function understandsSpeech(languages: string | undefined): boolean {
   return text !== "" && text !== "—" && text !== "-" && text !== "none";
 }
 
-export function temperOf(statBlock: MonsterStatBlock, creatureType: MonsterType | null): Temper {
-  const immune = statBlock.defenses?.condition_immunities ?? [];
+/** Whether the will-less rule holds for a creature, and what reaches it. Nothing here reads its defenses. */
+function reachOf(statBlock: MonsterStatBlock, creatureType: MonsterType | null): { willLess: boolean; reached: Temper["reached"] } {
   const willLess =
     (creatureType !== null && WILL_LESS.includes(creatureType)) || (creatureType === "undead" && statBlock.int <= MINDLESS_UNDEAD_INT);
   const reached: Temper["reached"] = willLess ? "none" : statBlock.int <= ANIMAL_INT || !understandsSpeech(statBlock.languages) ? "handling" : "words";
+  return { willLess, reached };
+}
+
+/**
+ * `defenses` are the creature's own, as `creatureDefenses` answers them (the stat block's and what the rules find on it), so the
+ * "cannot be frightened or charmed" line is true of a creature a feature or a condition makes immune and not only of one whose
+ * printed block says so.
+ */
+export function temperOf(statBlock: MonsterStatBlock, creatureType: MonsterType | null, defenses: Pick<Defenses, "condition_immunities">): Temper {
+  const immune = defenses.condition_immunities;
+  const { willLess, reached } = reachOf(statBlock, creatureType);
   return {
     kind: creatureType,
     reached,
@@ -75,7 +87,7 @@ export function temperOf(statBlock: MonsterStatBlock, creatureType: MonsterType 
  * the will-less and the mindless dead never speak.
  */
 export function speaksInAFight(statBlock: MonsterStatBlock, creatureType: MonsterType | null): boolean {
-  if (temperOf(statBlock, creatureType).reached !== "words") return false;
+  if (reachOf(statBlock, creatureType).reached !== "words") return false;
   const languages = (statBlock.languages ?? "").toLowerCase();
   return !/can(?:'|’)?t speak|cannot speak|(?:doesn(?:'|’)?t|does not) speak/.test(languages);
 }

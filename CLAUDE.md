@@ -176,7 +176,7 @@ Workflow:
 
 1. Invoke `/new-migration <name>`
 2. Write the SQL body into the created file
-3. Run `npm run db:types` and commit the regenerated `src/types/database.generated.ts` and `supabase/schema/` with the migration; CI regenerates both from a fresh database and fails on any difference (#1328)
+3. Run `npm run db:types` and commit the regenerated `src/types/database.generated.ts`, `src/lib/campaign/tableColumns.generated.ts` (what an imported file's rows are cut down to) and `supabase/schema/` with the migration; CI regenerates them from a fresh database and fails on any difference (#1328). Dropping a column that held something a bundle or backup carries needs its translation on import (`src/lib/campaign/legacyItems.ts` is one)
 4. Push to main — **migrations auto-apply from CI**. Do NOT run `supabase db push` by hand: it applies every pending migration in your working tree, including other sessions' unmerged ones.
 
 ## Client Reads — scope to the caller in the query, and read the error
@@ -421,7 +421,7 @@ unanimated.
 
 ## Shared-Content Naming — say `library`, never `srd`
 
-The shared/admin-provided content tables are `library_monsters`, `library_spells`, `library_items`, `library_species`, `library_rules`, plus the art tables `library_monster_art{,_canonical}`, `library_spell_art{,_canonical}`, `library_art_staging` and `library_art_defaults`.
+The shared/admin-provided content tables are `library_monsters`, `library_spells`, `library_items`, `library_species`, `library_rules`, plus the art tables `library_monster_art{,_canonical}`, `library_spell_art{,_canonical}` and `library_art_defaults`.
 
 **Do not call any of this "SRD."** Only ~660 of 3,541 `library_monsters` rows are WotC SRD. The rest is Kobold Press (OGL 1.0a; Black Flag under ORC) and EN Publishing. Labelling another publisher's book "SRD" misdescribes its licence — that is what #567 and #583 fixed. Name new shared-content tables, columns, RPCs, composables and types `library_*` / `Library*`. Per-source truth (title, publisher, licence) lives in `content_sources`, never in a name.
 

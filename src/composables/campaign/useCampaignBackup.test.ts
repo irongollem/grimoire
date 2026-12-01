@@ -136,6 +136,19 @@ describe("executeImport restored campaign", () => {
     fake.reset();
   });
 
+  // Bug: a backup from before a column was dropped (`campaigns.optional_rules`, `party_members.disguise_race`) restored nothing at all.
+  it("leaves out what a table no longer has, on the campaign's own row and on every other", async () => {
+    const backup = backupWith({
+      campaign: { id: "old-camp", name: "Old", game_system: "dnd5e-2024", optional_rules: {} },
+      notes: [{ id: "n1", title: "Kept", is_player_visible: true }],
+    });
+    await executeImport(backup, "Restored");
+    expect(inserted.find((i) => i.table === "campaigns")!.rows[0]).not.toHaveProperty("optional_rules");
+    const note = inserted.find((i) => i.table === "notes")!.rows[0];
+    expect(note).toMatchObject({ title: "Kept" });
+    expect(note).not.toHaveProperty("is_player_visible");
+  });
+
   it("is the restorer's own new campaign: renamed, unarchived, with fresh feed token and none of the old secrets", async () => {
     const backup = backupWith({
       campaign: {

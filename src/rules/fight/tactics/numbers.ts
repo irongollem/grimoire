@@ -73,6 +73,8 @@ export interface NumbersContext {
    * rides, or the turn's one use is already spent. Left out for a creature with no Sneak Attack (every monster).
    */
   sneakDiceOf?: (attackName: string) => string | null;
+  /** The dice of the once-per-turn riders that wait on nothing (an `auto` rider with no `needs`), added to the first hit of the turn whatever the roll: null when none or the turn's use is spent. */
+  onceDiceOf?: (attackName: string) => string | null;
   /** Who fights whom, for the enemy beside the target that makes Sneak Attack apply. Left out, nothing is hostile (a Sneak Attack then needs advantage). */
   factions?: FactionSides;
 }
@@ -231,9 +233,12 @@ function numbersFor(attack: TurnOptionAttack, mover: RunCombatant, target: RunCo
     swings += step.count;
     hits += one.hit * step.count;
     damage = damage === null || one.damage === null ? null : damage + one.damage * step.count;
-    const dice = ctx.sneakDiceOf === undefined ? null : ctx.sneakDiceOf(step.action);
-    const mode = dice === null ? "normal" : answerOf(structure, attack, mover, target, ctx).mode;
-    if (dice !== null && (mode === "advantage" || (mode === "normal" && beside))) {
+    const waiting = ctx.sneakDiceOf === undefined ? null : ctx.sneakDiceOf(step.action);
+    const mode = waiting === null ? "normal" : answerOf(structure, attack, mover, target, ctx).mode;
+    const always = ctx.onceDiceOf === undefined ? null : ctx.onceDiceOf(step.action);
+    const met = waiting !== null && (mode === "advantage" || (mode === "normal" && beside));
+    const dice = [always, met ? waiting : null].filter((d): d is string => d !== null).join("+");
+    if (dice !== "") {
       const type = structure.hit[0] === undefined ? null : structure.hit[0].type;
       const extra = oneAttack({ ...structure, hit: [{ dice, type }] }, attack, mover, target, ac, ctx);
       for (let i = 0; i < step.count; i++) {

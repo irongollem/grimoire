@@ -15,7 +15,7 @@ describe("isStaticContent", () => {
     expect(isStaticContent(["monsters"])).toBe(false);
     expect(isStaticContent(["plans"])).toBe(false);
     expect(isStaticContent(["library-monster-art"])).toBe(false);
-    expect(isStaticContent(["library-monsters", "srd_owlbear"])).toBe(false);
+    expect(isStaticContent(["library-spells", "srd_fireball"])).toBe(false);
   });
 
   it("does not match a root that merely shares a string prefix", () => {
@@ -57,7 +57,7 @@ describe("persistClass", () => {
 
   it("persists nothing else", () => {
     expect(persistClass(["plans"])).toBeNull();
-    expect(persistClass(["library-monsters", "srd_owlbear"])).toBeNull();
+    expect(persistClass(["library-spells", "srd_fireball"])).toBeNull();
     expect(persistClass([])).toBeNull();
     expect(persistClass([["quests"]])).toBeNull();
   });

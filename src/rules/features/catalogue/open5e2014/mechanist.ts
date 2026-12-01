@@ -37,6 +37,7 @@ export const MECHANIST_FEATURES: FeatureCatalogue = {
         damage_type: "force",
         applies_to: "weapon",
         once_per_turn: false,
+        auto: true,
       },
     ],
   },

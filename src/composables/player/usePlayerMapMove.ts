@@ -1,15 +1,17 @@
 // The phone battle map's own turn and move (#1125 decision 14): whose turn it is for the header, the character's speed
 // and feet used, and the tap-a-token-then-a-square plan with its confirm. The view wires the map to it.
 import { computed, ref, type ComputedRef, type Ref } from "vue";
-import { combatantSpeed } from "@/lib/encounters/combatantSpeed";
+import { useCombatantSpeeds } from "@/composables/encounters/useCombatantSpeeds";
 import type { PathLine } from "@/components/encounters/play/PlayMovePath.vue";
 import { actsBefore, moveTo, ownMove, type OwnMove } from "@/components/player/playerMapMove";
 import { liveState, updateCombatantPosition } from "@/composables/encounters/useEncounterLive";
+import { usePlayerMonstersByIds } from "@/composables/monsters/usePlayerMonstersByIds";
 import { useParty } from "@/composables/party/useParty";
 import { useToast } from "@/composables/useToast";
 import type { Cell } from "@/lib/battlemap/movement";
 import { combatantFootprint } from "@/lib/battlemap/tokenFootprint";
 import { sortCombatantsByInitiative } from "@/rules/combatantSort";
+import type { Monster } from "@/types/monster.types";
 
 export function usePlayerMapMove(
   ownInstanceId: ComputedRef<string | null>,
@@ -17,7 +19,6 @@ export function usePlayerMapMove(
 ) {
   const toast = useToast();
   const { data: party } = useParty();
-
   async function onOwnTokenMoved(instanceId: string, position: { x: number; y: number }) {
     if (!liveState.value) return;
     if (instanceId !== ownInstanceId.value) return;
@@ -30,9 +31,13 @@ export function usePlayerMapMove(
 
   // ── Turn and header ─────────────────────────────────────────────────────────
   const ownCombatant = computed(() => liveState.value?.combatants_live?.find((c) => c.instance_id === ownInstanceId.value) ?? null);
+  // Only while shaped: the form's block is the one stat block the phone needs, for the beast's speed. No form, no request.
+  // Read the player's way (`monsters` is the DM's table); a form whose stat block the DM keeps hidden has no known speed.
+  const { data: forms } = usePlayerMonstersByIds(() => (ownCombatant.value?.wildshape ? [ownCombatant.value.wildshape.monster_id] : []));
+  const { walkingFeetOf } = useCombatantSpeeds({ members: () => party.value ?? [], monsters: () => [...forms.value.values()].filter((m): m is Monster => m.stat_block !== null), npcs: () => [] });
   const isMyTurn = computed(() => ownInstanceId.value !== null && activeInstanceId.value === ownInstanceId.value);
   const activeCombatant = computed(() => liveState.value?.combatants_live?.find((c) => c.instance_id === activeInstanceId.value) ?? null);
-  const ownSpeed = computed(() => (ownCombatant.value ? combatantSpeed(ownCombatant.value, { monsters: [], npcs: [], members: party.value ?? [] }) : null));
+  const ownSpeed = computed(() => (ownCombatant.value ? walkingFeetOf(ownCombatant.value) : null));
   const ownUsedFeet = computed(() => (isMyTurn.value ? (ownCombatant.value?.movement_used ?? 0) : 0));
 
   const turnTitle = computed(() => {

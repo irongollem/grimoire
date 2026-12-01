@@ -3,6 +3,9 @@
 // the query, so an id from another campaign is simply not found. No test harness here, like `questIo.ts`: the rules
 // (what is said of them, when a name ends an exchange) are in `_shared/agent/playerCharacter.ts`.
 
+import { loadPlayerSheets } from "../fightPlayerSheets.ts";
+import { playerHpMax } from "../../../../src/rules/fight/playerSheet.ts";
+import type { AppliedCondition } from "../../../../src/types/condition.types.ts";
 import { toPlainText } from "../ai-prompt.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { PlayerCharacter } from "./playerCharacter.ts";
@@ -47,7 +50,7 @@ function aboutOf(row: Record<string, unknown>): string | null {
 export async function loadPartyMember(admin: SupabaseClient, campaignId: string, id: string): Promise<PlayerCharacter | null> {
   const { data, error } = await admin
     .from("party_members")
-    .select("id, name, pronouns, level, experience_points, subrace, species_id, max_hp, current_hp, physical_description, personality_traits, ideals, bonds, flaws, player_description, notes")
+    .select("id, name, pronouns, level, experience_points, subrace, species_id, max_hp, current_hp, conditions, physical_description, personality_traits, ideals, bonds, flaws, player_description, notes")
     .eq("id", id)
     .eq("campaign_id", campaignId)
     .maybeSingle();
@@ -71,7 +74,12 @@ export async function loadPartyMember(admin: SupabaseClient, campaignId: string,
       console.error("agent-turn: reading the character's species failed:", err);
     }
   }
-  const { level, max_hp: max, current_hp: current } = data;
+  const { level, max_hp: stored, current_hp: current } = data;
+  // The maximum the rules give (the stored hit dice number plus what features and worn gear add, halved by 2014 Exhaustion 4), from the
+  // existing sheet loader that the rolls and the fight read; the hit points told never pass it.
+  const sheets = await loadPlayerSheets(admin, campaignId, [id]);
+  const composed = typeof stored === "number" ? playerHpMax(sheets, id, { max_hp: stored, conditions: Array.isArray(data.conditions) ? (data.conditions as AppliedCondition[]) : [] }) : null;
+  const max = composed === null ? stored : composed.max;
   let mayLevelUp: PlayerCharacter["mayLevelUp"] = null;
   if (typeof level === "number" && level > 0) {
     try {
@@ -89,7 +97,7 @@ export async function loadPartyMember(admin: SupabaseClient, campaignId: string,
     className: text(classLabel(classRows)),
     subclass: classRows.length === 1 ? text(classRows[0]!.subclass_name) : null,
     level: typeof level === "number" && level > 0 ? level : null,
-    hitPoints: typeof max === "number" && typeof current === "number" && max > 0 ? { current, max } : null,
+    hitPoints: typeof max === "number" && typeof current === "number" && max > 0 ? { current: Math.min(current, max), max } : null,
     about: aboutOf(data),
     mayLevelUp,
   };

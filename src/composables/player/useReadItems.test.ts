@@ -12,7 +12,7 @@ const session = vi.hoisted(() => ({ user: { id: "u1" } as { id: string } | null 
 vi.mock("@/lib/supabase", () => ({ supabase: fake.client, getCurrentUser: () => session.user }));
 
 import { useCampaignStore } from "@/stores/campaign";
-import { useReadItems, useMarkRead } from "./useReadItems";
+import { useReadItems, useMarkRead, useReadOnLeave } from "./useReadItems";
 import { MY_UNREAD_KEY } from "./useMyUnread";
 
 function mountWith<T>(qc: QueryClient, setup: () => T): T {
@@ -58,10 +58,10 @@ describe("useReadItems", () => {
     await vi.waitFor(() => expect(r.readAt.value).toBeDefined());
     // Keyed by the bare id: the People page looked a bare id up in a `type:id` map once and kept every revealed person face down.
     expect([...(r.readAt.value?.keys() ?? [])]).toEqual(["q1"]);
-    expect(r.isNew("q1", "2026-09-01T00:00:00Z")).toBe(false);
+    expect(r.isNew("q1")).toBe(false);
     const other = mountWith(new QueryClient(), () => useReadItems("puzzle"));
     await vi.waitFor(() => expect(other.readAt.value).toBeDefined());
-    expect(other.isNew("q1", "2026-09-01T00:00:00Z")).toBe(true);
+    expect(other.isNew("q1")).toBe(true);
   });
 
   it("a failed read is an error, not 'nothing is read'", async () => {
@@ -70,20 +70,14 @@ describe("useReadItems", () => {
     await vi.waitFor(() => expect(r.isError.value).toBe(true));
   });
 
-  // The read-state rules: an item is new once it changed after the player last read it.
-  it.each([
-    ["an unread item changed after the feature launched", undefined, "2026-09-01T00:00:00Z", true],
-    ["an unread item last changed before the feature launched", undefined, "2026-04-01T00:00:00Z", false],
-    ["an item read before it was edited", "2026-10-01T00:00:00Z", "2026-10-02T00:00:00Z", true],
-    ["an item edited before it was read", "2026-10-01T00:00:00Z", "2026-09-30T00:00:00Z", false],
-    ["an item edited at the very moment it was read", "2026-10-01T00:00:00Z", "2026-10-01T00:00:00Z", false],
-    ["an unread item with no edit date", undefined, undefined, false],
-    ["a read item with no edit date", "2026-10-01T00:00:00Z", undefined, false],
-  ])("isNew: %s", async (_label, readAt, updatedAt, expected) => {
-    if (readAt) fake.seed("player_read_items", [marker("quest", "q1", { read_at: readAt })]);
+  // Bug: an edit lit a thing again after it was read (#1318).
+  it("a thing is new until it is opened, and an unread set that has not loaded lights nothing", async () => {
+    fake.seed("player_read_items", [marker("quest", "q1", { read_at: "2020-01-01T00:00:00Z" })]);
     const r = mountWith(new QueryClient(), () => useReadItems("quest"));
+    expect(r.isNew("q2")).toBe(false);
     await vi.waitFor(() => expect(r.readAt.value).toBeDefined());
-    expect(r.isNew("q1", updatedAt)).toBe(expected);
+    expect(r.isNew("q1")).toBe(false);
+    expect(r.isNew("q2")).toBe(true);
   });
 });
 
@@ -99,10 +93,10 @@ describe("useMarkRead", () => {
   it("marks an item read for me in this campaign, in the shared entry at once, for its own type only", async () => {
     const { markers, puzzles, mark } = setup();
     await vi.waitFor(() => expect(markers.readAt.value).toBeDefined());
-    expect(markers.isNew("q9", "2026-09-01T00:00:00Z")).toBe(true);
+    expect(markers.isNew("q9")).toBe(true);
     mark.mutate({ entityType: "quest", entityId: "q9" });
-    await vi.waitFor(() => expect(markers.isNew("q9", "2026-09-01T00:00:00Z")).toBe(false));
-    expect(puzzles.isNew("q9", "2026-09-01T00:00:00Z")).toBe(true);
+    await vi.waitFor(() => expect(markers.isNew("q9")).toBe(false));
+    expect(puzzles.isNew("q9")).toBe(true);
     await vi.waitFor(() => expect(fake.rows("player_read_items")).toHaveLength(1));
     expect(fake.rows("player_read_items")[0]).toMatchObject({ user_id: "u1", campaign_id: "c1", entity_type: "quest", entity_id: "q9" });
   });
@@ -176,7 +170,7 @@ describe("useMarkRead", () => {
     fake.failNext("player_read_items", { message: "network" });
     mark.mutate({ entityType: "quest", entityId: "q9" });
     await vi.waitFor(() => expect(mark.isError.value).toBe(true));
-    expect(markers.isNew("q9", "2026-09-01T00:00:00Z")).toBe(true);
+    expect(markers.isNew("q9")).toBe(true);
   });
 
   it("writes nothing when nobody is signed in", async () => {
@@ -186,5 +180,30 @@ describe("useMarkRead", () => {
     mark.mutate({ entityType: "quest", entityId: "q9" });
     await vi.waitFor(() => expect(mark.isSuccess.value).toBe(true));
     expect(fake.rows("player_read_items")).toEqual([]);
+  });
+});
+
+describe("useReadOnLeave", () => {
+  // Bug: downtime outcomes asked "is it new" in a way that always said no, so none was ever marked and the dot stayed for good.
+  it("marks what was new when the page is left, not before, and leaves a read one's marker alone", async () => {
+    fake.seed("player_read_items", [marker("downtime_outcome", "old")]);
+    let out!: ReturnType<typeof useReadItems>;
+    const app = createApp(defineComponent({
+      setup() {
+        out = useReadItems("downtime_outcome");
+        useReadOnLeave("downtime_outcome", () => ["old", "fresh"], out.isNew);
+        return () => h("div");
+      },
+    }));
+    app.use(VueQueryPlugin, { queryClient: new QueryClient() });
+    app.mount(document.createElement("div"));
+    await vi.waitFor(() => expect(out.readAt.value).toBeDefined());
+    const ids = () => fake.rows("player_read_items").map((r) => r.entity_id).sort();
+    expect(ids()).toEqual(["old"]);
+    const from = vi.spyOn(fake.client, "from");
+    app.unmount();
+    await vi.waitFor(() => expect(ids()).toEqual(["fresh", "old"]));
+    expect(from).toHaveBeenCalledTimes(1);
+    from.mockRestore();
   });
 });

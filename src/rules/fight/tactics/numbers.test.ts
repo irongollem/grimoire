@@ -420,12 +420,12 @@ describe("Sneak Attack weighed by the tactics (#1021)", () => {
   const FACTIONS = [{ id: "m", hostile_to: ["p"] }, { id: "p", hostile_to: ["m"] }];
   // The dagger rides Sneak Attack, the longsword (a heavy sword, no finesse) does not.
   const sneakDiceOf = (name: string) => (name === "Dagger" ? "3d6" : null);
-  const weigh = (action: string, over: { mover?: Partial<RunCombatant>; target?: Partial<RunCombatant>; buddy?: Partial<RunCombatant> | null; dice?: (name: string) => string | null; steps?: TurnOptionAttack["steps"] } = {}) => {
+  const weigh = (action: string, over: { mover?: Partial<RunCombatant>; target?: Partial<RunCombatant>; buddy?: Partial<RunCombatant> | null; dice?: (name: string) => string | null; once?: (name: string) => string | null; steps?: TurnOptionAttack["steps"] } = {}) => {
     const mover = creature("ogre", over.mover);
     const ctx: NumbersContext = {
       attacks: [DAGGER, LONGSWORD, attackEntry("Extra Attack (Dagger)", { bonus: 5, hit: [{ dice: "1d4+3", type: "piercing" }] })],
       combatants: [mover, creature("fresco", over.target), ...(over.buddy === null || over.buddy === undefined ? [] : [creature("buddy", { faction_id: "m", ...over.buddy })])],
-      moverId: "ogre", armorClassOf: () => 15, ruleset: "2014", factions: FACTIONS, sneakDiceOf: over.dice === undefined ? sneakDiceOf : over.dice,
+      moverId: "ogre", armorClassOf: () => 15, ruleset: "2014", factions: FACTIONS, sneakDiceOf: over.dice === undefined ? sneakDiceOf : over.dice, ...(over.once === undefined ? {} : { onceDiceOf: over.once }),
     };
     return withNumbers([option({ steps: over.steps === undefined ? null : over.steps }, action)], ctx)[0].attack?.expectedDamage as number;
   };
@@ -469,6 +469,16 @@ describe("Sneak Attack weighed by the tactics (#1021)", () => {
   // Bug caught: dice added for a mover with no Sneak Attack (every monster), or when the turn's one use is spent (`sneakDiceOf` null).
   it("adds nothing when the mover has none, or its use is spent", () => {
     expect(weigh("Dagger", { buddy: {}, dice: () => null })).toBeCloseTo(DAGGER_PLAIN, 10);
+  });
+
+  // A once-per-turn rider that waits on nothing (`auto`, no `needs`) is added to the first hit whatever the roll: no enemy beside the target, no advantage, and still weighed;
+  // the one that waits on a condition is not added alongside it. Bug caught: only riders with a condition weighed.
+  it("weighs a once-per-turn rider that waits on nothing without advantage or a friend beside the target", () => {
+    const sparks = (name: string) => (name === "Dagger" ? "1d4" : null);
+    const spark = 0.6 * 2.5;
+    expect(weigh("Dagger", { dice: () => null, once: sparks })).toBeCloseTo(DAGGER_PLAIN + spark, 10);
+    expect(weigh("Dagger", { once: sparks })).toBeCloseTo(DAGGER_PLAIN + spark, 10);
+    expect(weigh("Dagger", { buddy: {}, once: sparks })).toBeCloseTo(DAGGER_PLAIN + spark + SNEAK_DICE, 10);
   });
 
   // Once per turn: two dagger swings carry one Sneak Attack, not two. The dice go to the first swing that hits: 0.6*10.5 for the first,

@@ -35,8 +35,9 @@
     </div>
 
     <dl class="grid grid-cols-4 gap-2">
-      <div v-for="s in stats" :key="s.label" class="flex flex-col items-center rounded-md border border-border py-1.5">
+      <div v-for="s in stats" :key="s.label" class="flex flex-col items-center rounded-md border border-border py-1.5" :title="s.title">
         <dd class="text-heading-sm font-bold tabular-nums">{{ s.value }}</dd>
+        <span v-if="s.note" class="text-label text-muted-foreground">{{ s.note }}</span>
         <dt class="text-eyebrow text-muted-foreground">{{ s.label }}</dt>
       </div>
     </dl>
@@ -107,9 +108,9 @@ const displayName = computed(() => wildshape.value?.beast_name ?? member.name);
 const portrait = computed(() => formPortrait(member, wildshape.value, beastMonster.value?.image_url));
 
 const signed = (n: number) => (n >= 0 ? `+${n}` : String(n));
-const stats = computed(() => [
+const stats = computed<{ label: string; value: string; note?: string; title?: string }[]>(() => [
   { label: "AC", value: String(armorClass.value) },
-  { label: "Speed", value: `${speed.value} ft` },
+  { label: "Speed", value: speed.value.walk, ...(speed.value.others === null ? {} : { note: speed.value.others }), title: speed.value.tip },
   { label: "Init", value: signed(initiative.value) },
   { label: "Prof", value: signed(member.proficiency_bonus) },
 ]);

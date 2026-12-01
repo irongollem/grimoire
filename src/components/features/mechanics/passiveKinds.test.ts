@@ -160,6 +160,25 @@ describe("the summary", () => {
   });
 });
 
+describe("hp_max_multiply", () => {
+  // Bug: the multiplier read as a blank bullet, and a new one started at 0, which the parser refuses.
+  it("reads in words and starts at half", () => {
+    expect(describePassive({ kind: "hp_max_multiply", factor: 0.5 })).toBe("Hit point maximum x 0.5");
+    expect(newPassive("hp_max_multiply")).toEqual({ kind: "hp_max_multiply", factor: 0.5 });
+  });
+});
+
+describe("armor_speed_exempt and the Strength limit", () => {
+  // Bug: the dwarf's exemption read as a blank bullet, and a Strength-limited effect did not say so.
+  it("reads in words, with the Strength limit and the light-or-none armor in the `when`", () => {
+    expect(describePassive({ kind: "armor_speed_exempt" })).toBe("Speed is not reduced by wearing heavy armor");
+    expect(newPassive("armor_speed_exempt")).toEqual({ kind: "armor_speed_exempt" });
+    expect(describePassive({ kind: "speed", mode: "fly", op: "add", value: [{ kind: "flat", value: -10 }], when: { armor: "light_or_none", strength_below: 15 } })).toBe(
+      "-10 ft fly speed (armor: light armor or none, Strength below 15)",
+    );
+  });
+});
+
 describe("armor_restriction", () => {
   // Bug: the restriction read as a blank bullet in the summary, so a feature's gear rule was invisible on its sheet.
   it("reads as the gear it forbids", () => {
@@ -201,5 +220,27 @@ describe("number and side fields", () => {
   it("does not offer a side for a critical-hit-against effect", () => {
     expect(PASSIVE_KIND_SPECS.auto_crit_against.side).toBeFalsy();
     expect(passiveOfKind("auto_crit_against", { ...newPassive("d20_mode"), side: "by" as const })).toMatchObject({ side: "against" });
+  });
+});
+
+describe("the defense editor (#911 wave 6)", () => {
+  const read = (effect: PassiveEffect) => PASSIVE_KIND_SPECS.defense.describe(effect);
+  // Bug caught: a nonmagical resistance read "Resistance to bludgeoning, piercing, slashing damage", which says it holds against a magic sword too.
+  it("words a defense the way a stat block does, qualifiers included", () => {
+    expect(read({ kind: "defense", level: "resistance", damage_types: ["fire"] })).toBe("Resistance to fire damage");
+    expect(read({ kind: "defense", level: "resistance", damage_types: ["bludgeoning", "piercing", "slashing"], unless: ["magical"] })).toBe(
+      "Resistance to bludgeoning, piercing, and slashing from nonmagical attacks",
+    );
+    expect(read({ kind: "defense", level: "resistance", damage_types: ["all"], except: ["psychic"] })).toBe("Resistance to all damage except psychic");
+    expect(read({ kind: "defense", level: "vulnerability", damage_types: ["all"] })).toBe("Vulnerability to all damage");
+  });
+
+  // Bug caught: the Except choices showed under a list of single types, where the parser refuses them.
+  it("offers Except only for All damage, and the qualifiers it authors parse", () => {
+    const except = PASSIVE_KIND_SPECS.defense.fields.find((f) => f.key === "except");
+    expect(except?.showIf?.({ damage_types: ["fire"] })).toBe(false);
+    expect(except?.showIf?.({ damage_types: ["all"] })).toBe(true);
+    const effect = withPassiveField({ kind: "defense", level: "resistance", damage_types: ["all"] }, "except", ["psychic"]);
+    expect(parseMechanics({ passive: [effect] }).errors).toEqual([]);
   });
 });

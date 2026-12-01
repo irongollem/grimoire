@@ -6,7 +6,8 @@ import type { DamagePart, StatBlockEntry } from "../../../types/statBlock.types.
 import type { Sourced } from "../../../systems/dnd5e/engine/effects.types.ts";
 import { reasonLabels } from "../../../systems/dnd5e/engine/reasons.ts";
 import { attackRollMode, entryWith, autoCritOnHit, resolveAttack as resolveAttackRoll } from "../../combat/attackRoll.ts";
-import { flooredDie } from "../../d20.ts";
+import { d20Subject, flooredDie } from "../../d20.ts";
+import { resolveCritRange } from "../../../systems/dnd5e/engine/resolve.ts";
 import type { ResolvedAction } from "../fightState.ts";
 import { coverBonus, type Cover } from "../terrain/sight.ts";
 import { rollBoons } from "./boonRolls.ts";
@@ -109,6 +110,10 @@ export async function rollToHit(ctx: ResolutionContext, input: AttackInput): Pro
   ctx.apply({ type: "show_deed", instanceId: attacker.instance_id, deed: delivery === "ranged" ? { ranged: 1 } : { melee: 1 } });
 
   const natural = keptD20(roll);
+  // RULE critical-range (PHB 2014 "Champion: Improved Critical": weapon attacks score a critical hit on a 19 or 20): the lowest natural roll that is a
+  // critical hit is the attacker's own, from the crit_range effects of the features it holds, for the kind of attack this one is.
+  const made = input.with === undefined ? entryWith(entry) : input.with;
+  const critOn = resolveCritRange(d20Subject(d20CreatureOf(ctx, attacker)), { ruleset: ctx.ruleset, ...(made === undefined ? {} : { attackWith: made }) }).value;
   const autoCrit = autoCritOnHit(d20CreatureOf(ctx, target), input.withinFiveFeet, ctx.ruleset);
   const fumble = natural === 1;
   // RULE bless (PHB "Bless"): the d4 is added to the attack roll after the d20, so the natural 1 and 20 are still read on the d20 alone.
@@ -118,7 +123,7 @@ export async function rollToHit(ctx: ResolutionContext, input: AttackInput): Pro
   const total = flooredDie(natural, d20.floor) + bonus + d20Bonus;
   // The rules decide whenever there is an AC to compare against. An unreadable
   // AC leaves everything but a natural 1 or 20 to the DM.
-  let ruled = targetAc === null ? null : resolveAttackRoll({ d20: natural, bonus, targetAc, d20Bonus, floor: d20.floor, autoCrit });
+  let ruled = targetAc === null ? null : resolveAttackRoll({ d20: natural, bonus, targetAc, d20Bonus, floor: d20.floor, autoCrit, critOn });
   // RULE shield (PHB "Shield": a Reaction taken when you are hit by an attack, +5 AC "including against the triggering attack"): the hit
   // is asked about only once the rules said "hit", and the roll is decided again against the armour class the reaction raised.
   let reaction: { by: string; spell: string } | undefined;
@@ -127,7 +132,7 @@ export async function rollToHit(ctx: ResolutionContext, input: AttackInput): Pro
     if (answer !== null) {
       reaction = { by: target.instance_id, spell: answer.spell };
       targetAc = answer.armorClass;
-      ruled = resolveAttackRoll({ d20: natural, bonus, targetAc, d20Bonus, floor: d20.floor, autoCrit });
+      ruled = resolveAttackRoll({ d20: natural, bonus, targetAc, d20Bonus, floor: d20.floor, autoCrit, critOn });
     }
   }
   const hit = ruled ? ruled.hit : fumble ? false : natural === 20 ? true : null;

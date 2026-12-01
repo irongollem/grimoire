@@ -39,8 +39,15 @@ function state(partial: Partial<EncounterState> & { combatants_live: RunCombatan
 }
 
 describe("deriveInitiativeMiniState", () => {
+  // Bug caught: the dashboard showed "10/10, healthy" for a creature 2014 Exhaustion 4 had left with 5 hit points.
+  it("reads each maximum with the combatant's own conditions on it", () => {
+    const s = state({ combatants_live: [c({ instance_id: "a", initiative: 5, hp: 10, max_hp: 10, conditions: [{ name: "Exhaustion", level: 4 }] })] });
+    expect(deriveInitiativeMiniState(s, "2014")?.rows[0]).toMatchObject({ hp: 5, maxHp: 5 });
+    expect(deriveInitiativeMiniState(s, "2024")?.rows[0]).toMatchObject({ hp: 10, maxHp: 10 });
+  });
+
   it("returns null when there is no live encounter at all", () => {
-    expect(deriveInitiativeMiniState(null)).toBeNull();
+    expect(deriveInitiativeMiniState(null, "2014")).toBeNull();
   });
 
   it("returns null when the row is not marked running", () => {
@@ -48,12 +55,12 @@ describe("deriveInitiativeMiniState", () => {
       is_running: false,
       combatants_live: [c({ instance_id: "a", initiative: 10 })],
     });
-    expect(deriveInitiativeMiniState(s)).toBeNull();
+    expect(deriveInitiativeMiniState(s, "2014")).toBeNull();
   });
 
   it("returns null when a running encounter has no combatants", () => {
     const s = state({ combatants_live: [] });
-    expect(deriveInitiativeMiniState(s)).toBeNull();
+    expect(deriveInitiativeMiniState(s, "2014")).toBeNull();
   });
 
   it("derives round, ordering, the active row and the next row mid-round", () => {
@@ -67,7 +74,7 @@ describe("deriveInitiativeMiniState", () => {
         c({ instance_id: "c", type: "monster", initiative: 20 }),
       ],
     });
-    const result = deriveInitiativeMiniState(s);
+    const result = deriveInitiativeMiniState(s, "2014");
     expect(result).not.toBeNull();
     expect(result?.round).toBe(3);
     expect(result?.encounterId).toBe("enc-1");
@@ -93,7 +100,7 @@ describe("deriveInitiativeMiniState", () => {
         c({ instance_id: "c", type: "monster", initiative: 20 }),
       ],
     });
-    const result = deriveInitiativeMiniState(s);
+    const result = deriveInitiativeMiniState(s, "2014");
     expect(result?.rows.map((r) => r.instanceId)).toEqual(["c", "b", "a"]);
     expect(result?.rows.find((r) => r.instanceId === "a")?.isActive).toBe(true);
     // Wraps past the end of the round back to the top of the order.
@@ -110,7 +117,7 @@ describe("deriveInitiativeMiniState", () => {
         c({ instance_id: "a", type: "player", initiative: 10 }),
       ],
     });
-    const result = deriveInitiativeMiniState(s);
+    const result = deriveInitiativeMiniState(s, "2014");
     const downed = result?.rows.find((r) => r.instanceId === "b");
     expect(downed?.hpState).toBe("downed");
     // A downed monster no longer acts, so "next" skips straight past it to the player.
@@ -127,7 +134,7 @@ describe("deriveInitiativeMiniState", () => {
         c({ instance_id: "a", type: "player", initiative: 10 }),
       ],
     });
-    const result = deriveInitiativeMiniState(s);
+    const result = deriveInitiativeMiniState(s, "2014");
     const downedPlayer = result?.rows.find((r) => r.instanceId === "b");
     expect(downedPlayer?.hpState).toBe("downed");
     expect(downedPlayer?.isNext).toBe(true);
@@ -142,7 +149,7 @@ describe("deriveInitiativeMiniState", () => {
         c({ instance_id: "hurt", initiative: 8, hp: 9, max_hp: 10 }),
       ],
     });
-    const result = deriveInitiativeMiniState(s);
+    const result = deriveInitiativeMiniState(s, "2014");
     expect(result?.rows.find((r) => r.instanceId === "full")?.hpState).toBe("healthy");
     expect(result?.rows.find((r) => r.instanceId === "half")?.hpState).toBe("bloodied");
     expect(result?.rows.find((r) => r.instanceId === "hurt")?.hpState).toBe("healthy");
@@ -160,7 +167,7 @@ describe("deriveInitiativeMiniState", () => {
         c({ instance_id: "b", initiative: 20 }),
       ],
     });
-    const active = deriveInitiativeMiniState(s)?.rows.filter((r) => r.isActive).map((r) => r.instanceId);
+    const active = deriveInitiativeMiniState(s, "2014")?.rows.filter((r) => r.isActive).map((r) => r.instanceId);
     expect(active).toEqual([expected]);
   });
 
@@ -169,7 +176,7 @@ describe("deriveInitiativeMiniState", () => {
       active_combatant_index: 0,
       combatants_live: [c({ instance_id: "solo", type: "player", initiative: 10 })],
     });
-    const result = deriveInitiativeMiniState(s);
+    const result = deriveInitiativeMiniState(s, "2014");
     expect(result?.rows).toHaveLength(1);
     expect(result?.rows[0]?.isActive).toBe(true);
     expect(result?.rows[0]?.isNext).toBe(false);

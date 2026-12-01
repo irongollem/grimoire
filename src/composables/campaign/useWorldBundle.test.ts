@@ -300,6 +300,21 @@ describe("executeImport into a new campaign", () => {
   });
 });
 
+describe("a bundle written before a column was dropped", () => {
+  // Bug: every bundle with an item in it, exported before 30 Nov 2026, failed whole on `armor_class`.
+  it("imports its items, with their armor as data and no key the table lacks", async () => {
+    auth.user = { id: "importer" };
+    fake.reset();
+    fake.seed("campaigns", [{ id: "camp-new", game_system: "dnd5e-2014" }]);
+    const bundle = emptyBundle({ items: [{ id: "i1", name: "Chain Mail", item_type: "armor", armor_class: "16", some_old_column: 1 }] });
+    await executeImport({ bundle, includeTypes: new Set(["items"]), campaignId: "camp-new" });
+    const [item] = fake.rows("items");
+    expect(item).toMatchObject({ name: "Chain Mail", armor: { kind: "body", category: "heavy", base: 16, dex: "none" }, campaign_id: "camp-new" });
+    expect(item).not.toHaveProperty("armor_class");
+    expect(item).not.toHaveProperty("some_old_column");
+  });
+});
+
 describe("scriptorium books in a bundle", () => {
   const doc = (over: Record<string, unknown> = {}) => ({
     id: "doc-1", title: "Session 1 Recap", kind: "book", word_count: 9, audience: "members", audience_members: ["pm-source"], drawn_for: "players", page_furniture: [], ...over,

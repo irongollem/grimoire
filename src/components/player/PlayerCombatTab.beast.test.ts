@@ -14,7 +14,7 @@ const promptRoll = vi.fn();
 const updateMember = vi.hoisted(() => vi.fn());
 
 const sharedFeatures = vi.hoisted(() => ({
-  granted: { value: [{ mechanics: { scaling: { label: "Martial Arts Die" } }, scalingValue: "d8" }] },
+  granted: { value: [{ mechanics: { scaling: { label: "Martial Arts Die", use: "unarmed_die" } }, scalingValue: "d8" }] },
 }));
 const useCharacterFeatures = vi.hoisted(() => vi.fn(() => sharedFeatures));
 vi.mock("@/composables/features/useCharacterFeatures", () => ({ useCharacterFeatures }));

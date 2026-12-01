@@ -35,9 +35,10 @@
   </p>
   <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
     <label class="block">
-      <span class="field-label">Max HP</span>
+      <span class="field-label">Max HP from hit dice</span>
       <AppInput
         :model-value="form.max_hp"
+        title="The hit dice and Constitution part. What its features and gear add (Dwarven Toughness, Tough) is added on top wherever hit points are shown."
         type="number"
         min="1"
         tone="filled"

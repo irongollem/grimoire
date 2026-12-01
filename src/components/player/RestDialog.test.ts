@@ -5,7 +5,9 @@ import RestDialog from "./RestDialog.vue";
 import type { PartyMember } from "@/types/party.types";
 
 const classes = vi.hoisted(() => ({ rows: undefined as unknown[] | undefined }));
+const hpState = vi.hoisted(() => ({ known: true }));
 
+vi.mock("@/composables/party/useHpMax", async () => { const kit = await import("@/test/hpMaxFake"); return kit.hpMaxFake({ features: [kit.TOUGHNESS], known: () => hpState.known }); });
 vi.mock("@/composables/party/useCharacterClasses", () => ({
   useCharacterClasses: () => ({ data: ref(classes.rows), error: ref(null) }),
 }));
@@ -29,6 +31,7 @@ function sleep() {
 
 beforeEach(() => {
   classes.rows = undefined;
+  hpState.known = true;
 });
 
 // #1291 wave 2: the hit dice total is the levels spent on the class rows, so it is 0 until they load. A long rest
@@ -48,5 +51,41 @@ describe("RestDialog before the class rows load", () => {
     const wrapper = sleep();
     await wrapper.findAll("button").find((b) => b.text() === "Sleep")?.trigger("click");
     expect(wrapper.emitted("confirm")?.[0]?.[0]).toMatchObject({ hit_dice_remaining: 4 });
+  });
+});
+
+// A long rest heals to the maximum the rules give (30 hit dice + 5 Dwarven Toughness), never to the stored 30; and a character at
+// 2014 Exhaustion 4 first falls to level 3, which no longer halves the maximum, so it heals to the whole 35, not to the halved 17.
+describe("RestDialog hit points", () => {
+  async function longRest(conditions: unknown[]) {
+    classes.rows = [{ id: "c1", levels: 4, is_primary: true }];
+    const wrapper = mount(RestDialog, {
+      props: { member: { ...member, conditions } as unknown as PartyMember, mode: "long", effectiveSpellSlots: [] },
+      global: { stubs: { AppModal: { template: "<div><slot /></div>" }, ModalHeader: true } },
+    });
+    await wrapper.findAll("button").find((b) => b.text() === "Sleep")?.trigger("click");
+    return wrapper.emitted("confirm")?.[0]?.[0];
+  }
+
+  it("heals to the composed maximum", async () => {
+    expect(await longRest([])).toMatchObject({ current_hp: 35 });
+  });
+
+  it("heals to the maximum it will have once Exhaustion eases", async () => {
+    expect(await longRest([{ name: "Exhaustion", level: 4 }])).toMatchObject({ current_hp: 35 });
+    expect(await longRest([{ name: "Exhaustion", level: 5 }])).toMatchObject({ current_hp: 17 });
+  });
+});
+
+// A long rest writes the maximum into the current hit points: before the features and gear load that is only the hit dice part.
+describe("RestDialog before the maximum is known", () => {
+  it("does not let a rest be confirmed", async () => {
+    classes.rows = [{ id: "c1", levels: 4, is_primary: true }];
+    hpState.known = false;
+    const wrapper = sleep();
+    const button = wrapper.findAll("button").find((b) => b.text() === "Sleep");
+    expect(button?.attributes("disabled")).toBeDefined();
+    await button?.trigger("click");
+    expect(wrapper.emitted("confirm")).toBeUndefined();
   });
 });

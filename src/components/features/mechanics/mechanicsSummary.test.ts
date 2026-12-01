@@ -160,3 +160,21 @@ describe("wording that depends on the data", () => {
     expect(describeAmount({ kind: "class_level", multiplier: 2 })).toBe("2 x class level");
   });
 });
+
+describe("what a creature the app plays reads (#911 wave 8)", () => {
+  const lines = (m: Parameters<typeof summarizeMechanics>[0], heading: string) => summarizeMechanics(m).find((g) => g.heading === heading)?.lines ?? [];
+
+  // Bug caught: a rule the fight acts on that the editor's summary says nothing about, so a DM cannot see why a creature does it.
+  it("says the condition a toggle gives, the die of bare hands and the free spell", () => {
+    expect(lines({ toggle: { key: "rage", label: "Rage", ends_on: "short_rest", condition: "Raging" } }, "Toggle")[0]).toContain("puts Raging on you in a fight");
+    expect(lines({ scaling: { label: "Hands", values: { "1": "d4" }, use: "unarmed_die" } }, "Hands")).toContain("The die your bare hands deal");
+    expect(lines({ uses: { key: "s", label: "S", amount: { kind: "fixed", value: 1 }, recharge: "long", pool: false, free_spell: "divine_smite" } }, "Uses")).toContain("A use casts divine_smite without a spell slot");
+  });
+
+  it("says what a rider waits on and what a sub-action makes", () => {
+    const rider = { label: "Smite", dice: { kind: "fixed" as const, expression: "1d8" }, applies_to: "melee_weapon" as const, once_per_turn: true, needs: "advantage_or_adjacent_ally" as const, against: ["fiend", "undead"], with: "Divine Smite" };
+    expect(lines({ riders: [rider] }, "Extra damage")[0]).toContain("needs advantage or an enemy of the target beside it, against fiend or undead, added with Divine Smite");
+    expect(lines({ actions: [{ name: "Flurry", activation: "bonus_action", effect: { kind: "unarmed_strikes", count: { "2": 2, "10": 3 } } }] }, "Lets you")).toContain("Flurry: Makes unarmed strikes: 2 from level 2, 3 from level 10");
+    expect(lines({ effect: { kind: "extra_action" } }, "Rolls")).toEqual(["One more action this turn"]);
+  });
+});

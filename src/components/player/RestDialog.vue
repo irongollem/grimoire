@@ -26,7 +26,7 @@
             {{ previewHp }}
             <span
               class="text-caption text-muted-foreground font-normal"
-              >/ {{ member.max_hp }}</span
+              >/ {{ memberHp.max }}</span
             >
           </span>
         </div>
@@ -70,7 +70,7 @@
               size="sm"
               class="flex-1"
               :disabled="
-                remainingAfterSpend <= 0 || previewHp >= member.max_hp
+                remainingAfterSpend <= 0 || previewHp >= memberHp.max
               "
               :label="`Roll d${hitDie} (${abilityModifier(props.member.con)})`"
               @click="rollHitDie"
@@ -154,7 +154,7 @@
         variant="primary"
         size="sm"
         :label="mode === 'short' ? 'Finish Rest' : 'Sleep'"
-        :disabled="!classesReady"
+        :disabled="!canConfirm"
         @click="confirm"
       />
     </div>
@@ -168,6 +168,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import AppModal from "@/components/common/overlays/AppModal.vue";
 import ModalHeader from "@/components/common/overlays/ModalHeader.vue";
 import type { PartyMember, PartyMemberUpdate } from "@/types/party.types";
+import { useMemberHpMax } from "@/composables/party/useHpMax";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { levelsSpent } from "@/lib/party/classLabel";
 import { useClassHitDice } from "@/composables/party/useClassHitDice";
@@ -252,18 +253,29 @@ async function rollHitDie() {
 
 // ── HP preview ────────────────────────────────────────────────────────────────
 
+// The maximum a rest heals up to is the rules' answer, not the stored number. A long rest first lowers Exhaustion, so it heals to the
+// maximum the character will have then (a 2014 level 4 is halved, the level 3 it falls to is not).
+const { hp: ownHp, hpWith } = useMemberHpMax(() => props.member);
+const afterRestConditions = computed(() =>
+  props.mode === "long" && exhaustionLevel.value > 0 ? setExhaustionLevel(props.member.conditions, exhaustionLevel.value - 1) : props.member.conditions,
+);
+const memberHp = computed(() => (props.mode === "long" ? hpWith(afterRestConditions.value) : ownHp.value));
+
+// A rest writes current hit points from the maximum, so it waits for the features and gear that make it, as for the class rows.
+const canConfirm = computed(() => classesReady.value && memberHp.value.known);
+
 const previewHp = computed(() => {
-  if (props.mode === "long") return props.member.max_hp;
+  if (props.mode === "long") return memberHp.value.max;
   return Math.min(
-    props.member.max_hp,
-    props.member.current_hp + totalHealing.value,
+    memberHp.value.max,
+    memberHp.value.current + totalHealing.value,
   );
 });
 
 const previewHpPct = computed(() =>
-  props.member.max_hp === 0
+  memberHp.value.max === 0
     ? 0
-    : Math.min(100, (previewHp.value / props.member.max_hp) * 100),
+    : Math.min(100, (previewHp.value / memberHp.value.max) * 100),
 );
 
 const hpColor = computed(() => {
@@ -300,14 +312,14 @@ const hasSpellSlots = computed(() => props.effectiveSpellSlots.length > 0);
 // ── Confirm ───────────────────────────────────────────────────────────────────
 
 function confirm() {
-  if (!classesReady.value) return;
+  if (!canConfirm.value) return;
   const update: PartyMemberUpdate = {};
   if (props.mode === "short") {
     // HP from hit dice
     if (totalHealing.value > 0) {
       update.current_hp = Math.min(
-        props.member.max_hp,
-        props.member.current_hp + totalHealing.value,
+        memberHp.value.max,
+        memberHp.value.current + totalHealing.value,
       );
     }
     // Hit dice spent
@@ -321,7 +333,7 @@ function confirm() {
     update.wildshapes_used = wildShapeRules.value.shortRestRegain === "all" ? 0 : Math.max(0, used - wildShapeRules.value.shortRestRegain);
   } else {
     // Long rest — restore everything
-    update.current_hp = props.member.max_hp;
+    update.current_hp = memberHp.value.max;
     update.temp_hp = 0;
     update.death_save_successes = 0;
     update.death_save_failures = 0;

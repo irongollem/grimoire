@@ -12,11 +12,12 @@ import type { RunCombatant } from "../../../src/types/encounter.types";
 import type { CharacterClass } from "../../../src/types/multiclass.types";
 import { NO_CASTING, type PlayerSheets } from "../../../src/rules/fight/playerSheet";
 import { NO_SHEETS } from "../../../src/rules/fight/playerSheet";
-import { sheetsOf } from "../../../src/test/playerSheets";
+import { grantedOf, sheetsOf } from "../../../src/test/playerSheets";
+import { grantedFromCatalogue } from "../../../src/test/catalogueGrants";
 import { emptyDefenses, type StatBlockEntry } from "../../../src/types/statBlock.types";
 import { meleeReachFeet } from "../_shared/turnOptionsFor";
 import { computeOptions, OptionsError, validateOptionsRequest, type OptionsDeps, type OptionsFight } from "./handler";
-import { fireBolt, fireball, holdPerson, holdPersonEffect, mageBlock, mageWithHold } from "../../../src/rules/fight/spells/spellTestKit";
+import { clericBlock, cureWounds, fireBolt, fireball, holdPerson, holdPersonEffect, mageBlock, mageWithHold } from "../../../src/rules/fight/spells/spellTestKit";
 import type { SpellRecord } from "../../../src/rules/fight/spells/spellChoice";
 
 // A square picture, 10 across: cells 0 to 9 both ways. Its shape is recorded (`image_height_over_width`), so the map's edge is known.
@@ -107,6 +108,14 @@ describe("computeOptions", () => {
     expect(dash?.distanceFeet).toBe(15);
   });
 
+  // Bug caught: the budget put the conditions on a second time (a speed already halved by Exhaustion halved again), so a creature that could
+  // reach its target was offered a Dash instead. Exhaustion 2 under 2014 halves 30 to 15: the squares beside a hero 4 away are 15 ft off.
+  it("puts a condition on the speed once", async () => {
+    const tired = wolf({ conditions: [{ name: "Exhaustion", level: 2 }] });
+    const r = await ask({ combatants: [tired, hero(4, 0)] });
+    expect(ids(r)).toContain("attack:actions:Bite:pc");
+  });
+
   it("gives a player Dodge and movement only, at the sheet's speed", async () => {
     // The hero (0,3) has speed 25 on the sheet; the wolf is at (3,3). No stat block, so no attack. A Dash (50 ft) reaches the
     // squares beside the wolf at x=2: 2 steps, 10 ft; the top row (2,2). A player is also offered Flee (the farthest square from the wolf).
@@ -162,6 +171,21 @@ describe("computeOptions", () => {
     expect(casts.some(([name]) => name === "Fireball")).toBe(true);
   });
 
+  // Who is hurt, and what a heal can restore, is judged against each creature's maximum with its own conditions (PHB 2014 "Exhaustion" 4: hit point maximum halved). Pip is at 10 of 20:
+  // hurt, so Cure Wounds is offered at Pip (the control); under Exhaustion 4 the maximum is 10, so Pip is at full strength and no heal is offered.
+  // Bug caught: the options read off the seeded maximum (`atTheirMaximum` not applied), healing a creature that is at its own maximum.
+  it("offers no heal at a creature that is at its maximum once its conditions are on it", async () => {
+    const cleric = combatant("cleric", { monster_id: "m-cleric", faction_id: "m", position: { x: 0, y: 0 }, size: "medium" });
+    const pip = (conditions: RunCombatant["conditions"]) => combatant("pip", { monster_id: "m-wolf", faction_id: "m", position: { x: 1, y: 0 }, size: "medium", hp: 10, max_hp: 20, conditions });
+    const setup = (conditions: RunCombatant["conditions"]): Setup => ({
+      combatants: [cleric, pip(conditions), hero(4, 0)],
+      monsters: [{ id: "m-cleric", name: "Cleric", stat_block: clericBlock() } as unknown as Monster, monster("m-wolf", [attack("Bite")])],
+      spells: [cureWounds()],
+    });
+    expect(ids(await ask(setup([]), "cleric"))).toContain("heal:Cure Wounds:1:pip");
+    expect(ids(await ask(setup([{ name: "Exhaustion", level: 4 }]), "cleric"))).not.toContain("heal:Cure Wounds:1:pip");
+  });
+
   // The saved fight says the hero is at 20 hit points, but their own row (a hit that has not reached the fight yet) says 0: the
   // server ingests the row before it plays a turn, so the options must too. A creature at 0 is no living target, so the
   // wolf is offered no attack on the hero; with the row at 20 it is (the control). The fight as loaded is not changed.
@@ -206,7 +230,7 @@ const SAM: PlayerSheets = sheetsOf({
     str: 10, dex: 16, con: 12, int: 10, wis: 10, cha: 10, proficiency_bonus: 2, saving_throw_proficiencies: [], speed: 25, levels_spent: 1, custom_attacks: [], spell_slots: [],
     wildshape_state: null,
   }],
-  inventory: [], items: [], beasts: [], casting: NO_CASTING, features: {},
+  inventory: [], items: [], beasts: [], casting: NO_CASTING, granted: {},
 });
 
 describe("computeOptions for an ally", () => {
@@ -214,6 +238,16 @@ describe("computeOptions for an ally", () => {
   it("fails if an ally with a sheet is not offered the attacks that sheet makes", async () => {
     const r = await ask({ combatants: [hero(0, 3, { faction_id: "m" }), wolf({ faction_id: "p", position: { x: 1, y: 3 } })], sheets: SAM, speeds: [{ id: "pm-pc", speed: 25 }] }, "pc");
     expect(ids(r)).toContain("attack:actions:Unarmed Strike:wolf");
+  });
+
+  // Bug caught: an ally walked at the stored 25 ft, so the speed its Fast Movement makes (35) never reached the options. The wolf stands 8 away:
+  // the squares beside it are 7 steps, 35 ft off.
+  it("works an ally's reach out from the features its sheet holds", async () => {
+    const fast = { feature: { id: "fm", name: "Fast Movement" }, mechanics: { passive: [{ kind: "speed", mode: "walk", op: "add", value: [{ kind: "flat", value: 10 }] }] } };
+    const combatants = [hero(0, 3, { faction_id: "m" }), wolf({ faction_id: "p", position: { x: 8, y: 3 } })];
+    const fastSheets = { ...SAM, granted: { "pm-pc": grantedOf(fast as never) } } as unknown as PlayerSheets;
+    expect(ids(await ask({ combatants, sheets: fastSheets, speeds: [{ id: "pm-pc", speed: 25 }] }, "pc"))).toContain("attack:actions:Unarmed Strike:wolf");
+    expect(ids(await ask({ combatants, sheets: SAM, speeds: [{ id: "pm-pc", speed: 25 }] }, "pc"))).not.toContain("attack:actions:Unarmed Strike:wolf");
   });
 
   // Bug caught: the DM's list for a caster ally leaving out its spells, or counting a cast the fight already tallied twice. Level 5 Wizard
@@ -250,6 +284,7 @@ describe("computeOptions for an ally", () => {
       inventory: [stack("inv-dagger", "dagger", "Dagger"), stack("inv-axe", "axe", "Handaxe")],
       items: [weapon("dagger", "Dagger", "1d4"), weapon("axe", "Handaxe", "1d6")],
       casting: { ...NO_CASTING, classes: [fighter] },
+      granted: { "pm-pc": grantedFromCatalogue("2014", [{ className: "Fighter", levels: 5 }]) },
     } as unknown as PlayerSheets;
     const r = await ask({ combatants: [hero(0, 3, { faction_id: "m" }), wolf({ faction_id: "p", position: { x: 6, y: 3 } })], sheets, speeds: [{ id: "pm-pc", speed: 25 }] }, "pc");
     for (const name of offered) expect(ids(r)).toContain(`attack:actions:${name}:wolf`);
