@@ -1,5 +1,5 @@
 import type { AbilityKey } from "../characterCreation.ts";
-import { ELDRITCH_INVOCATIONS_MAP } from "../../data/eldritchInvocations.ts";
+import { ELDRITCH_INVOCATION_EFFECTS } from "../../data/eldritchInvocationEffects.ts";
 import { fightingStyleOption } from "../../data/fightingStyles.ts";
 import { PACT_BOON_OPTIONS_2014 } from "../../data/pactBoons.ts";
 import type { ClassFeature } from "../../types/feature.types.ts";
@@ -429,9 +429,9 @@ function optionGrants(granted: readonly GrantedFeature[], classChoices: Record<s
       if (set !== "eldritch_invocation" && set !== "pact_boon") continue;
       for (const picked of storedPicks(classChoices, choice.key)) {
         // A 2024 Pact boon is stored among the invocations, so an invocation name falls back to the pact options.
-        const invocation = set === "eldritch_invocation" ? ELDRITCH_INVOCATIONS_MAP.get(picked) : undefined;
+        const invocation = set === "eldritch_invocation" ? ELDRITCH_INVOCATION_EFFECTS.get(picked) : undefined;
         const pact = invocation === undefined ? PACT_BOON_OPTIONS_2014.find((o) => o.name === picked) : undefined;
-        const found = invocation !== undefined && invocation.key !== undefined ? { key: invocation.key, passive: invocation.passive } : pact === undefined ? null : { key: pact.key, passive: pact.passive };
+        const found = invocation !== undefined ? invocation : pact === undefined ? null : { key: pact.key, passive: pact.passive };
         if (found === null) continue;
         const id = `option:${set}:${found.key}`;
         if (seen.has(id)) continue;

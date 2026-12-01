@@ -51,6 +51,17 @@ describe("checkBudgets", () => {
     expect(isFailure(report)).toBe(true);
   });
 
+  it("gates the JavaScript a step downloads, where the step has a size budget", () => {
+    // Bug caught: 55 KB of rules reached every cold start in a week and no check failed, because only files were counted.
+    const run = file([ok("dm-cold", "dm-cold", 41, 5)]);
+    run.journeys[0]!.steps[0]!.median.jsBytes = 900_001;
+    const sized: Budgets = { journeys: { "dm-cold": { "dm-cold": { apiRequests: 41, codeRequests: 41, serialDepth: 5, jsBytes: 900_000 } } } };
+    expect(checkBudgets(run, sized).breaches.map((b) => b.metric)).toEqual(["jsBytes"]);
+    run.journeys[0]!.steps[0]!.median.jsBytes = 893_000;
+    expect(checkBudgets(run, sized).improvements).toEqual([]);
+    expect(checkBudgets(file([ok("dm-cold", "dm-cold", 41, 5)]), { journeys: { "dm-cold": budgets.journeys["dm-cold"]! } }).breaches).toEqual([]);
+  });
+
   it("passes at exactly the budget", () => {
     const report = checkBudgets(file([ok("dm-cold", "dm-cold", 41, 5)]), budgets);
     expect(report.breaches).toEqual([]);
