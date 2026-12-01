@@ -8,7 +8,7 @@
     @close="close"
   >
     <div class="flex items-start justify-between gap-3 px-4 pt-3" data-presented-header>
-      <p class="pt-2 text-eyebrow font-bold uppercase tracking-wider text-primary" data-presented-eyebrow>{{ eyebrow }}</p>
+      <p class="pt-2 text-eyebrow text-primary" data-presented-eyebrow>{{ eyebrow }}</p>
       <AppButton variant="ghost" size="icon-sm" :icon="IconClose" aria-label="Close" data-presented-close @click="close" />
     </div>
     <div class="flex min-h-0 flex-1 flex-col px-4 pb-4 pt-2">
