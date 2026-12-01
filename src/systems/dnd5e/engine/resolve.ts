@@ -174,7 +174,7 @@ export function resolveAttacksPerAction(subject: EngineSubject, ctx: EngineConte
 }
 
 export function resolveCritRange(subject: EngineSubject, ctx: EngineContext): Resolved<number> {
-  return composeCritRange(own(subject, ctx));
+  return composeCritRange(own(subject, ctx), ctx.attackWith);
 }
 
 /** Whether something the creature holds switches this on (a disguise), and what does. */

@@ -410,10 +410,12 @@ export function composeAttacks(effects: readonly Sourced[], subject: EngineSubje
 }
 
 /** The lowest natural roll that is a critical hit: 20, or lower where a source says so. */
-export function composeCritRange(effects: readonly Sourced[]): { value: number; reasons: Sourced[] } {
+export function composeCritRange(effects: readonly Sourced[], attackWith?: "weapon" | "unarmed" | "spell"): { value: number; reasons: Sourced[] } {
   let value = 20;
   let reasons: Sourced[] = [];
   for (const s of effects) {
+    // An effect limited to some kinds of attack covers only an attack stated to be one of them.
+    if (s.effect.kind === "crit_range" && s.effect.with !== undefined && (attackWith === undefined || !s.effect.with.includes(attackWith))) continue;
     if (s.effect.kind === "crit_range" && s.effect.from < value) {
       value = s.effect.from;
       reasons = [s];

@@ -11,7 +11,8 @@ import { emptyDefenses, type StatBlockEntry } from "../../../src/types/statBlock
 import { NO_CASTING, NO_SHEETS, type PlayerSheets } from "../../../src/rules/fight/playerSheet";
 import { FIGHTING_STYLES_2014 } from "../../../src/data/fightingStyles.ts";
 import type { EngineFeature } from "../../../src/systems/dnd5e/engine/subject.types.ts";
-import { sheetsOf } from "../../../src/test/playerSheets";
+import { grantedOf, sheetsOf } from "../../../src/test/playerSheets";
+import { grantedFromCatalogue } from "../../../src/test/catalogueGrants";
 import type { GearWrite, ThrownDrop } from "../../../src/rules/fight/pcAttacks/gear";
 import type { FightMap } from "../../../src/rules/fight/terrain/battleMap";
 import { occluders } from "../../../src/lib/battlemap/occlusion";
@@ -19,6 +20,7 @@ import type { Item } from "../../../src/types/item.types";
 import type { PartyInventoryItem } from "../../../src/types/inventory.types";
 import type { SpellSlotEntry } from "../../../src/types/party.types";
 import type { StoredClassResources } from "../../../src/rules/features/characterFeatures";
+import type { FeatureMechanics } from "../../../src/rules/features/mechanics.types.ts";
 import type { CharacterClass } from "../../../src/types/multiclass.types";
 import type { AllySpellRow } from "../../../src/rules/fight/playerSheet";
 import { broadcastEvent, combatant, GOBLIN, pc } from "../../../src/rules/fight/fightTestKit";
@@ -3278,7 +3280,7 @@ describe("take_turn: an ally's ammunition and thrown weapons", () => {
   it("gives an ally with Archery +2 on a bow, and not on a sword or a spell", async () => {
     const archery: EngineFeature = { feature: { id: "option:fighting_style:archery", name: "Archery" }, classLevel: 3, mechanics: { passive: [...(FIGHTING_STYLES_2014.Fighter[0].passive ?? [])] } };
     const run = async (fight: ReturnType<typeof archerFight>, optionId: string, base: PlayerSheets, dieFaces: number[], spells: ReturnType<typeof fireBolt>[] = []) => {
-      const h = harness(fight, { sources: SOURCES, players: { ...base, features: { "pm-tam": [archery] } }, map: mapOf(), dieFaces, spells });
+      const h = harness(fight, { sources: SOURCES, players: { ...base, granted: { "pm-tam": grantedOf(archery) } }, map: mapOf(), dieFaces, spells });
       await runBatch(batch("b", tamTurn({ optionId })), h.deps);
       return hpOf(stored(h), "victim");
     };
@@ -3933,7 +3935,16 @@ describe("take_turn: an ally heals the character who is down", () => {
 /** One class row of Tam's: a book (system) class unless `custom`. */
 const classRow = (name: string, levels: number, kind: "system" | "custom" = "system"): CharacterClass =>
   ({ id: `cls-${name}`, party_member_id: "pm-tam", class_name: name, class_definition_id: `def-${name}`, class_definition_kind: kind, subclass_name: null, subclass_definition_id: null, subclass_variant: null, levels, is_primary: true, hit_dice_used: 0, sort_order: 0 }) as unknown as CharacterClass;
-const withClasses = (sheets: PlayerSheets, ...classes: CharacterClass[]): PlayerSheets => ({ ...sheets, casting: { ...sheets.casting, classes } });
+/** What Tam holds from the book's classes among the sheet's class rows, granted from the catalogue's own entries in the member's edition (a homebrew class grants none). */
+const grantedForSheet = (sheets: PlayerSheets): PlayerSheets["granted"] => ({
+  ...sheets.granted,
+  "pm-tam": grantedFromCatalogue(sheets.members[0].ruleset, sheets.casting.classes.filter((c) => c.class_definition_kind === "system").map((c) => ({ className: c.class_name, levels: c.levels }))),
+});
+/** The sheet with these class rows, and the features they grant. A test that changes the member's edition afterwards grants again with `grantedForSheet`. */
+const withClasses = (sheets: PlayerSheets, ...classes: CharacterClass[]): PlayerSheets => {
+  const withRows = { ...sheets, casting: { ...sheets.casting, classes } };
+  return { ...withRows, granted: grantedForSheet(withRows) };
+};
 /** What the sheet's `class_resources` hold for one pool: `current` of `max`. */
 const pool = (key: string, current: number, max: number, rest: "short" | "long" = "short") => ({ [key]: { current, max, rest } });
 /** The sheet with the pools it holds (a feature with no pool stored reads full, as on the sheet). */
@@ -4113,6 +4124,7 @@ describe("take_turn: an ally's Sneak Attack", () => {
   it.each(["2014", "2024"] as const)("deals 2d6 of Sneak Attack to a 3rd-level Rogue under the %s rules", async (ruleset) => {
     const sheets = rogueSheets(classRow("Rogue", 3));
     sheets.members = sheets.members.map((m) => ({ ...m, ruleset }));
+    sheets.granted = grantedForSheet(sheets);
     const h = harness(sneakFight({ victim: { conditions: RESTRAINED } }), { sources: SOURCES, players: sheets, map: mapOf(), dieFaces: [8, 3, 2, 4, 5] });
     await runBatch(batch("b", tamTurn({ optionId: STAB })), h.deps);
     expect(hpOf(stored(h), "victim")).toBe(26);
@@ -4125,6 +4137,29 @@ describe("take_turn: an ally's Sneak Attack", () => {
 const hurtFight = (hp: number, over: Partial<RunCombatant> = {}) => allyFight({ hp, ...over });
 /** The written `class_resources` of Tam, the last write. */
 const writtenResources = (h: { resourceWrites: Array<{ memberId: string; resources: StoredClassResources }> }) => h.resourceWrites.at(-1)?.resources;
+
+describe("take_turn: an ally's critical range", () => {
+  const row = (from: number, only: ("weapon" | "unarmed" | "spell")[] | undefined): PlayerSheets["granted"] => ({
+    "pm-tam": [{
+      feature: { id: "hb-keen", name: "Keen Edge" } as never, scalingValue: null,
+      mechanics: { passive: [{ kind: "crit_range", from, ...(only === undefined ? {} : { with: only }) }] },
+      grant: { kind: "class", className: "Wayfarer", subclassName: null, classLevel: 3, levelsGained: [3] },
+    }],
+  });
+  // The Champion's Improved Critical (PHB 2014): a weapon attack that rolls 19 is a critical hit. d20 19 + 5 hits AC 13, the longsword's d8 doubles (4 + 4 + 3 = 11: 40 -> 29).
+  // The same data on a class nobody has heard of does the same; a range limited to spells, or none, leaves the 19 an ordinary hit (4 + 3 = 7: 40 -> 33).
+  // Bug caught: the critical range never reaching the fight's attack roll (a natural 20 was the only critical), or a limit on the kind of attack ignored.
+  it.each([
+    { name: "a range of 19 on weapon attacks", granted: row(19, ["weapon"]), hp: 29 },
+    { name: "a range of 19 on any attack", granted: row(19, undefined), hp: 29 },
+    { name: "a range of 19 on spells only", granted: row(19, ["spell"]), hp: 33 },
+    { name: "no range at all", granted: {}, hp: 33 },
+  ])("treats a natural 19 as $name says", async ({ granted, hp }) => {
+    const h = harness(allyFight(), { sources: SOURCES, players: { ...tamSheets(), granted }, map: mapOf(), dieFaces: [19, 4, 4] });
+    await runBatch(batch("b", tamTurn()), h.deps);
+    expect(hpOf(stored(h), "victim")).toBe(hp);
+  });
+});
 
 describe("take_turn: an ally's Second Wind", () => {
   // PHB 2014 "Fighter: Second Wind": a Bonus Action, regain 1d10 + the Fighter level, once per short rest. Tam is at 8 of 20 (below half), Fighter 1:
@@ -4145,9 +4180,41 @@ describe("take_turn: an ally's Second Wind", () => {
   it("leaves one of the two uses a 2024 Fighter has", async () => {
     const sheets = withClasses(tamSheets(), classRow("Fighter", 1));
     sheets.members = sheets.members.map((m) => ({ ...m, ruleset: "2024" as const }));
+    sheets.granted = grantedForSheet(sheets);
     const h = harness(hurtFight(8), { sources: SOURCES, players: sheets, map: mapOf(), dieFaces: [6, 8, 4] });
     await runBatch(batch("b", tamTurn()), h.deps);
     expect(writtenResources(h)).toEqual({ second_wind: { current: 1, max: 2, rest: "long", short_rest_regain: 1 } });
+  });
+
+  // PHB 2014 "Exhaustion" 4: hit point maximum halved. Tam is at 8 of 20 (below half, so Second Wind, the control above), but with Exhaustion 4 his maximum is 10 and 8 is not below half
+  // of it: no heal, no use spent. Bug caught: the turn judged on the seeded maximum (`atTheirMaximum` not applied), healing a creature that is above half of its real one.
+  it("does not use Second Wind above half of the maximum its conditions leave", async () => {
+    const h = harness(hurtFight(8, { conditions: [{ name: "Exhaustion", level: 4 }] }), { sources: SOURCES, players: withClasses(tamSheets(), classRow("Fighter", 1)), map: mapOf(), dieFaces: [6, 8, 8, 4, 4] });
+    await runBatch(batch("b", tamTurn()), h.deps);
+    expect(combatantOf(stored(h), "tam").hp).toBe(8);
+    expect(h.resourceWrites).toEqual([]);
+  });
+
+  // The heal is the row's own data, not the Fighter's: a class nobody has heard of with a bonus-action heal of 2d6 + Constitution (+1) and one use heals
+  // that (8 -> 8 + 4 + 3 + 1 = 16); the pool is stored under the row's own key. A row NAMED Second Wind with no heal in it does nothing, and the Fighter's name
+  // on a homebrew class grants nothing. Bug caught: Second Wind's 1d10 + Fighter level hardcoded, or the heal found by a name.
+  it("heals from a homebrew row's own effect, and not from a row that only carries the name", async () => {
+    const heal: FeatureMechanics = { activation: "bonus_action", uses: { key: "catch_breath", label: "Catch Breath", amount: { kind: "fixed", value: 1 }, recharge: "short", pool: false }, effect: { kind: "heal", dice: { "1": "2d6" }, add: [{ kind: "ability", ability: "con" }] } };
+    const named: FeatureMechanics = { activation: "bonus_action", uses: { key: "second_wind", label: "Second Wind", amount: { kind: "fixed", value: 1 }, recharge: "short", pool: false } };
+    const held = (name: string, mechanics: FeatureMechanics): PlayerSheets["granted"] => ({
+      "pm-tam": [{ feature: { id: `hb-${name}`, name } as never, mechanics, scalingValue: null, grant: { kind: "class", className: "Wayfarer", subclassName: null, classLevel: 3, levelsGained: [1] } }],
+    });
+    const run = async (granted: PlayerSheets["granted"]) => {
+      const h = harness(hurtFight(8), { sources: SOURCES, players: { ...tamSheets(), granted }, map: mapOf(), dieFaces: [4, 3, 8, 4] });
+      await runBatch(batch("b", tamTurn()), h.deps);
+      return h;
+    };
+    const healed = await run(held("Catch Breath", heal));
+    expect(combatantOf(stored(healed), "tam")).toMatchObject({ hp: 16, bonus_used: true });
+    expect(writtenResources(healed)).toEqual({ catch_breath: { current: 0, max: 1, rest: "short" } });
+    const nothing = await run(held("Second Wind", named));
+    expect(combatantOf(stored(nothing), "tam")).toMatchObject({ hp: 8 });
+    expect(writtenResources(nothing)).toBeUndefined();
   });
 
   // The cases it must NOT apply: not below half (10 of 20 is exactly half, 15 is healthy), no use left, no Fighter levels, Wild Shaped. Only the
@@ -4217,6 +4284,26 @@ describe("take_turn: an ally's Action Surge", () => {
     await runBatch(batch("b", tamTurn()), h.deps);
     expect(hpOf(stored(h), "victim")).toBe(33);
     expect(h.resourceWrites).toEqual([]);
+  });
+
+  // The extra action is the row's data (`effect: extra_action`), not the Fighter's: a homebrew feature under any name takes the same turn, named after itself
+  // (`Second Surge (Longsword)`), and pays its own pool. A row NAMED Action Surge with no such effect, on a class named Fighter, takes no additional action.
+  // Bug caught: the surge found by the feature's name or the Fighter class.
+  it.each([
+    { name: "a homebrew feature with the effect", feature: "Second Surge", effect: { kind: "extra_action" as const }, hp: 27, option: "attack:actions:Second Surge (Longsword):victim", written: { second_surge: { current: 0, max: 1, rest: "short" } } },
+    { name: "a feature named Action Surge with no effect", feature: "Action Surge", effect: undefined, hp: 33, option: undefined, written: undefined },
+  ])("takes the additional action of $name", async ({ feature, effect, hp, option, written }) => {
+    const mechanics: FeatureMechanics = {
+      activation: "special",
+      uses: { key: "second_surge", label: feature, amount: { kind: "fixed", value: 1 }, recharge: "short", pool: false },
+      ...(effect === undefined ? {} : { effect }),
+    };
+    const sheets = { ...tamSheets(), granted: { "pm-tam": [{ feature: { id: "hb-surge", name: feature } as never, mechanics, scalingValue: null, grant: { kind: "class" as const, className: "Fighter", subclassName: null, classLevel: 2, levelsGained: [2] } }] } };
+    const h = harness(allyFight(), { sources: SOURCES, players: sheets, map: mapOf(), dieFaces: [8, 4, 9, 3] });
+    const result = await runBatch(batch("b", tamTurn()), h.deps);
+    if (option !== undefined) expect(result.effects[0]).toMatchObject({ turn: { optionId: option } });
+    expect(hpOf(stored(h), "victim")).toBe(hp);
+    expect(writtenResources(h)).toEqual(written);
   });
 
   // Bug caught: a Wild Shaped Fighter surging with a beast's claws.
@@ -4297,6 +4384,30 @@ describe("take_turn: an ally's Rage", () => {
     expect(combatantOf(stored(h), "tam").bonus_used).not.toBe(true);
   });
 
+  // The toggle is the row's data, not the Barbarian's: a homebrew class whose toggle gives the condition "Frenzied" and whose rider waits on it is frenzied from the
+  // sheet (the flag is `<key>_active`), adds its +2 (d20 8 + 5 hits, 4 + 3 + 2 = 9: 40 -> 31), and puts no Raging on it. With no condition on the toggle the flag starts nothing
+  // (plain 7: 40 -> 33), whatever the feature is called. Bug caught: Rage recognised by its key, name or condition in the fight code.
+  it.each([
+    { name: "a homebrew toggle that gives a condition", condition: "Frenzied" as string | undefined, auto: true, hp: 31, conditions: ["Frenzied"] },
+    { name: "a toggle called Rage that gives none", condition: undefined, auto: true, hp: 33, conditions: [] },
+    // The rider's words may carry a condition the data does not state: without `auto` the toggle starts but the damage is the picker's.
+    { name: "a toggle whose rider does not apply by itself", condition: "Frenzied" as string | undefined, auto: false, hp: 33, conditions: ["Frenzied"] },
+  ])("starts $name from the sheet's flag, by the row's data", async ({ condition, auto, hp, conditions }) => {
+    const mechanics: FeatureMechanics = {
+      activation: "bonus_action",
+      uses: { key: "frenzy_uses", label: "Frenzy", amount: { kind: "fixed", value: 2 }, recharge: "long", pool: false },
+      toggle: { key: "frenzy", label: "Frenzy", spends: { key: "frenzy_uses", amount: 1 }, ends_on: "short_rest", ...(condition === undefined ? {} : { condition }) },
+      riders: [{ label: "Frenzy", dice: { kind: "fixed", expression: "+2" }, applies_to: "melee_strength", once_per_turn: false, requires_toggle: "frenzy", ...(auto ? { auto: true as const } : {}) }],
+    };
+    const sheets = tamSheets();
+    sheets.members = sheets.members.map((m) => ({ ...m, class_choices: { frenzy_active: true } }));
+    sheets.granted = { "pm-tam": [{ feature: { id: "hb-frenzy", name: "Frenzy" } as never, mechanics, scalingValue: null, grant: { kind: "class", className: "Wayfarer", subclassName: null, classLevel: 3, levelsGained: [1] } }] };
+    const h = harness(allyFight(), { sources: SOURCES, players: sheets, map: mapOf(), dieFaces: [8, 4] });
+    await runBatch(batch("b", tamTurn()), h.deps);
+    expect(hpOf(stored(h), "victim")).toBe(hp);
+    expect(combatantOf(stored(h), "tam").conditions.map((c) => c.name)).toEqual(conditions);
+  });
+
   // The sheet's toggle is a Barbarian's: a Fighter whose sheet says rage_active is not raging, and a toggle that is off changes nothing (plain 7: 40 -> 33).
   it.each([
     { name: "a Fighter with the toggle on", sheets: rageOnSheet([classRow("Fighter", 1)], true) },
@@ -4357,7 +4468,7 @@ describe("a character's own defenses count on the server (#911 wave 6)", () => {
   // The wolf's bite is 1d6+2 piercing (a 4 on the d6 = 6). Bug caught: a species trait or class feature resisted in the browser's runner and not in the fight server,
   // so the same bite took 6 here and 3 there.
   it("halves a bite for a character whose feature resists piercing, and not for one without it", async () => {
-    expect(await wolfBitesTam({ ...tamSheets(), features: { "pm-tam": [toughHide] } })).toBe(17);
+    expect(await wolfBitesTam({ ...tamSheets(), granted: { "pm-tam": grantedOf(toughHide) } })).toBe(17);
     expect(await wolfBitesTam(tamSheets())).toBe(14);
   });
 
@@ -4379,6 +4490,7 @@ describe("an ally's Rage ends early (#1021)", () => {
   const barbarian = (ruleset: "2014" | "2024" = "2014") => {
     const sheets = withClasses(tamSheets(), classRow("Barbarian", 1));
     sheets.members = sheets.members.map((m) => ({ ...m, ruleset }));
+    sheets.granted = grantedForSheet(sheets);
     return sheets;
   };
   const fightWith = (conditions: AppliedCondition[], over: Partial<RunCombatant> = {}) => allyFight({ conditions, ...over });
@@ -4518,6 +4630,7 @@ describe("take_turn: a Monk's weapons", () => {
     const gear = slots.map(([id, slot]) => ({ ...held(id), slot })) as PartyInventoryItem[];
     const sheets = withClasses(tamSheets({ gear, items }), classRow("Monk", level));
     sheets.members = sheets.members.map((m) => ({ ...m, str: 10, dex: 16, ruleset }));
+    sheets.granted = grantedForSheet(sheets);
     return sheets;
   };
   const QUARTERSTAFF = weapon("staff", "Quarterstaff", "Simple Melee Weapons", "1d6", ["versatile"]);
@@ -4642,6 +4755,7 @@ describe("take_turn: an ally's Action Surge carries a cast", () => {
     const sheets = wizardTamSheets({ slots: over.slots });
     sheets.casting = { ...sheets.casting, classes: [...sheets.casting.classes, { ...classRow("Fighter", fighter), id: "cls-fig", is_primary: false, sort_order: 1 }] };
     sheets.members = sheets.members.map((m) => ({ ...m, ruleset: over.ruleset ?? "2014" }));
+    sheets.granted = grantedForSheet(sheets);
     return over.resources === undefined ? sheets : withResources(sheets, over.resources);
   };
   // The ox fails each Dexterity save (d20 2 against DC 14) and takes 8 dice of 1, 8 damage a Fireball.
@@ -4710,6 +4824,29 @@ describe("take_turn: an ally Monk's Martial Arts and Flurry of Blows", () => {
     expect(h.log.indexOf("save")).toBeLessThan(h.log.indexOf("resources"));
   });
 
+  // Martial Arts and Flurry of Blows are data on the rows: a homebrew class whose scaling is marked as the die of bare hands (`use: "unarmed_die"`, 1d4) and whose costed Bonus
+  // Action makes two unarmed strikes strikes just like the Monk (the same dice: 40 -> 25, the pool written 1 of 2 under its own key). Rows called Martial Arts and Flurry of Blows
+  // that carry no such data (a label on the scaling, no effect on the action) leave the plain Strength strike: Str 10 is +2 to hit, d20 8 -> 10 misses AC 13 (40 stays), nothing written.
+  // Bug caught: the die found by its label, or Flurry by its name, or the pool key hardcoded.
+  it.each([
+    { name: "rows with the data", marked: true, hp: 25, written: { focus: { current: 1, max: 2, rest: "short" } } },
+    { name: "rows with only the names", marked: false, hp: 40, written: undefined },
+  ])("strikes by the Martial Arts die and Flurry of $name", async ({ marked, hp, written }) => {
+    const grant = (name: string, mechanics: FeatureMechanics, scalingValue: string | null) => ({ feature: { id: `hb-${name}`, name } as never, mechanics, scalingValue, grant: { kind: "class" as const, className: "Wayfarer", subclassName: null, classLevel: 2, levelsGained: [1] } });
+    const arts = grant("Martial Arts", { scaling: { label: "Martial Arts Die", values: { "1": "1d4" }, ...(marked ? { use: "unarmed_die" as const } : {}) } }, "1d4");
+    const flurry = grant("Flurry of Blows", {
+      uses: { key: "focus", label: "Focus", amount: { kind: "class_level", multiplier: 1 }, recharge: "short", pool: true },
+      actions: [{ name: "Flurry of Blows", activation: "bonus_action", spends: { key: "focus", amount: 1 }, ...(marked ? { effect: { kind: "unarmed_strikes" as const, count: { "1": 2 } } } : {}) }],
+    }, null);
+    const sheets = tamSheets({ bare: true });
+    sheets.members = sheets.members.map((m) => ({ ...m, str: 10, dex: 16 }));
+    sheets.granted = { "pm-tam": [arts, flurry] };
+    const h = harness(allyFight(), { sources: SOURCES, players: sheets, map: mapOf(), dieFaces: [8, 2, 9, 1, 10, 3] });
+    await runBatch(batch("b", tamTurn()), h.deps);
+    expect(hpOf(stored(h), "victim")).toBe(hp);
+    expect(writtenResources(h)).toEqual(written);
+  });
+
   // With no Ki left (or before Ki at 1st level) the Bonus Action is Martial Arts alone: one more unarmed strike, no use spent
   // (PHB 2014 "Martial Arts": when you use the Attack action with an unarmed strike, make one unarmed strike as a Bonus Action). 5 + 4 = 9 (40 -> 31).
   it.each([
@@ -4768,6 +4905,7 @@ describe("take_turn: an ally Paladin's Divine Smite", () => {
   const paladinSheets = (level: number, slots: SpellSlotEntry[], ruleset: "2014" | "2024" = "2014", ...more: CharacterClass[]) => {
     const sheets = withClasses(tamSheets(), classRow("Paladin", level), ...more);
     sheets.members = sheets.members.map((m) => ({ ...m, spell_slots: slots, ruleset }));
+    sheets.granted = grantedForSheet(sheets);
     return sheets;
   };
   const SLOT_1 = [{ level: 1, max: 2, used: 0 }];

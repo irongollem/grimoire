@@ -14,13 +14,12 @@ import type { FeatCatalogue, FeatureCatalogue } from "./types.ts";
  * SRD 5.1 (2014): mechanics of the class and subclass features, by Open5e
  * record key. Mechanics only; the rules wording lives on the row. Levels are
  * levels in the granting class. Features that are purely passive (Evasion,
- * Unarmored Defense, Extra Attack) are absent on purpose, except where an effect is data (Jack of All Trades, Wild Shape).
+ * Unarmored Defense) are absent on purpose, except where an effect is data (Jack of All Trades, Wild Shape, Extra Attack, Improved Critical).
  *
  * Not encoded, because the contract cannot say it: Magical Secrets and Mystic
  * Arcanum (spell choices, handled elsewhere), and Colossus Slayer's "only when
  * the target is below its hit point maximum" (the player ticks the rider).
- * Divine Smite's extra die against undead and fiends is a second rider the
- * player ticks alongside it. The Battle Master is not in the SRD, so
+ * Divine Smite's extra die against undead and fiends is a second rider that rides `with` the smite and `against` those types. The Battle Master is not in the SRD, so
  * Superiority Dice and maneuvers are left to the 2014 PHB import.
  */
 
@@ -63,6 +62,9 @@ function expertise(thievesTools: boolean): FeatureMechanics {
 }
 
 const KI = { key: "ki_points", amount: 1 };
+
+/** Extra Attack (PHB 2014): at 5th level the Attack action makes two attacks. The Fighter's table adds a third attack at 11th and a fourth at 20th. */
+const extraAttack = (count: Record<string, number> = { "5": 2 }): FeatureMechanics => ({ passive: [{ kind: "attacks_per_action", count }] });
 
 const DAMAGE_TYPES = [
   "acid",
@@ -119,6 +121,7 @@ export const SRD_2014_FEATURES: FeatureCatalogue = {
       label: "Rage",
       spends: { key: "rage_uses", amount: 1 },
       ends_on: "short_rest",
+      condition: "Raging",
     },
     riders: [
       {
@@ -126,6 +129,7 @@ export const SRD_2014_FEATURES: FeatureCatalogue = {
         dice: { kind: "scaling" },
         applies_to: "melee_strength",
         once_per_turn: false,
+        auto: true,
         requires_toggle: "rage",
       },
     ],
@@ -231,6 +235,7 @@ export const SRD_2014_FEATURES: FeatureCatalogue = {
         damage_type: "radiant",
         applies_to: "weapon",
         once_per_turn: true,
+        auto: true,
       },
     ],
   },
@@ -250,10 +255,17 @@ export const SRD_2014_FEATURES: FeatureCatalogue = {
     },
   },
 
+  "srd_barbarian_extra-attack": extraAttack(),
+
   // Fighter
   "srd_fighter_ability-score-improvement": asiFeature,
+  "srd_fighter_extra-attack": extraAttack({ "5": 2, "11": 3, "20": 4 }),
+  // Improved Critical (PHB 2014 Champion): "Your weapon attacks score a critical hit on a roll of 19 or 20"; Superior Critical, 18-20.
+  "srd_champion_improved-critical": { passive: [{ kind: "crit_range", from: 19, with: ["weapon"] }] },
+  "srd_champion_superior-critical": { passive: [{ kind: "crit_range", from: 18, with: ["weapon"] }] },
   "srd_fighter_action-surge": {
     activation: "special",
+    effect: { kind: "extra_action" },
     uses: {
       key: "action_surge",
       label: "Action Surge",
@@ -275,6 +287,8 @@ export const SRD_2014_FEATURES: FeatureCatalogue = {
   },
   "srd_fighter_second-wind": {
     activation: "bonus_action",
+    // "Regain hit points equal to 1d10 + your fighter level."
+    effect: { kind: "heal", dice: { "1": "1d10" }, add: [{ kind: "class_level" }] },
     uses: {
       key: "second_wind",
       label: "Second Wind",
@@ -296,7 +310,7 @@ export const SRD_2014_FEATURES: FeatureCatalogue = {
       pool: true,
     },
     actions: [
-      { name: "Flurry of Blows", activation: "bonus_action", spends: KI },
+      { name: "Flurry of Blows", activation: "bonus_action", spends: KI, effect: { kind: "unarmed_strikes", count: { "2": 2 } } },
       { name: "Patient Defense", activation: "bonus_action", spends: KI },
       { name: "Step of the Wind", activation: "bonus_action", spends: KI },
     ],
@@ -305,8 +319,12 @@ export const SRD_2014_FEATURES: FeatureCatalogue = {
     scaling: {
       label: "Martial Arts Die",
       values: { "1": "d4", "5": "d6", "11": "d8", "17": "d10" },
+      use: "unarmed_die",
     },
+    // "When you use the Attack action with an unarmed strike or a monk weapon, you can make one unarmed strike as a bonus action."
+    actions: [{ name: "Martial Arts", activation: "bonus_action", effect: { kind: "unarmed_strikes", count: { "1": 1 } } }],
   },
+  "srd_monk_extra-attack": extraAttack(),
   "srd_monk_unarmored-defense": { passive: [MONK_UNARMORED_DEFENSE_EFFECT] },
   "srd_barbarian_unarmored-defense": { passive: [BARBARIAN_UNARMORED_DEFENSE_EFFECT] },
   "srd_draconic-bloodline_draconic-resilience": { passive: [DRACONIC_RESILIENCE_2014_EFFECT] },
@@ -389,9 +407,12 @@ export const SRD_2014_FEATURES: FeatureCatalogue = {
         damage_type: "radiant",
         applies_to: "melee_weapon",
         once_per_turn: false,
+        with: "Divine Smite",
+        against: ["fiend", "undead"],
       },
     ],
   },
+  "srd_paladin_extra-attack": extraAttack(),
   "srd_paladin_fighting-style": fightingStyle(),
   "srd_paladin_improved-divine-smite": {
     riders: [
@@ -401,6 +422,7 @@ export const SRD_2014_FEATURES: FeatureCatalogue = {
         damage_type: "radiant",
         applies_to: "melee_weapon",
         once_per_turn: false,
+        auto: true,
       },
     ],
   },
@@ -451,6 +473,7 @@ export const SRD_2014_FEATURES: FeatureCatalogue = {
       },
     ],
   },
+  "srd_ranger_extra-attack": extraAttack(),
   "srd_ranger_fighting-style": fightingStyle(),
   "srd_ranger_natural-explorer": {
     choices: [
@@ -515,6 +538,8 @@ export const SRD_2014_FEATURES: FeatureCatalogue = {
         dice: { kind: "scaling" },
         applies_to: "finesse_or_ranged",
         once_per_turn: true,
+        auto: true,
+        needs: "advantage_or_adjacent_ally",
       },
     ],
   },

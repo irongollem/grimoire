@@ -114,6 +114,10 @@ export function parseEffect(value: unknown, path: string, errors: string[]): Fea
     if (isNonEmptyString(value.area)) effect.area = value.area;
     else errors.push(`${path}.area: expected a non-empty string`);
   }
+  if (value.count !== undefined) {
+    const count = parseByLevel(value.count, `${path}.count`, errors, (n): n is number => isCount(n) && n >= 1, "a whole number from 1");
+    if (count) effect.count = count;
+  }
 
   // Each kind needs the block that makes it rollable.
   if (effect.kind === "attack" && !effect.attack) {
@@ -126,6 +130,10 @@ export function parseEffect(value: unknown, path: string, errors: string[]): Fea
   }
   if ((effect.kind === "heal" || effect.kind === "temp_hp" || effect.kind === "damage") && !effect.dice && !effect.add) {
     errors.push(`${path}.dice: a ${effect.kind === "temp_hp" ? "temporary hit point" : effect.kind} effect needs dice or something to add`);
+    return null;
+  }
+  if (effect.kind === "unarmed_strikes" && !effect.count) {
+    errors.push(`${path}.count: an unarmed strikes effect needs a count by level`);
     return null;
   }
   return effect;

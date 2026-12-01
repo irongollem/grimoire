@@ -3,6 +3,7 @@ import { applyCampaignFilter, audioRefusal, callTool, listTools, resolveImageCol
 import { emptyDefenses, type Defenses, type StatBlockEntry } from "../../../../src/types/statBlock.types.ts";
 import { CREATABLE_TYPES, ENTITY_REGISTRY, ENTITY_TYPES, fullColumns } from "./registry.ts";
 import { NO_CASTING, type PlayerSheets } from "../../../../src/rules/fight/playerSheet.ts";
+import { grantedOf } from "../../../../src/test/playerSheets";
 import { createSupabaseFake, type SupabaseFake } from "../../../../src/test/supabaseFake.ts";
 
 // The sheet loader is the fight's own (`loadPlayerSheets`), read once for the whole party; here it hands back what the test states.
@@ -13,7 +14,7 @@ vi.mock("../fightPlayerSheets.ts", () => ({
     const toughness = { feature: { id: "dwarven-toughness", name: "Dwarven Toughness" }, mechanics: { passive: [{ kind: "hp_max", add: [{ kind: "level", of: "character", per: 1 }] }] } };
     return {
       members: ids.map((id) => ({ id, ruleset: "2014" as const, class_choices: {}, str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10, proficiency_bonus: 3, saving_throw_proficiencies: [], wildshape_state: null, speed: 30, levels_spent: 5, custom_attacks: [], spell_slots: [] })),
-      inventory: [], items: [], beasts: [], casting: NO_CASTING, features: { m1: [toughness] as never },
+      inventory: [], items: [], beasts: [], casting: NO_CASTING, granted: { m1: grantedOf(toughness as never) },
     };
   },
 }));

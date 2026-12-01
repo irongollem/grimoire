@@ -213,6 +213,8 @@ export const EFFECT_KIND_OPTIONS = [
   { value: "damage", label: "Damage" },
   { value: "heal", label: "Healing" },
   { value: "temp_hp", label: "Temporary hit points" },
+  { value: "extra_action", label: "One more action this turn" },
+  { value: "unarmed_strikes", label: "Unarmed strikes" },
 ] as const satisfies ReadonlyArray<{ value: EffectKind; label: string }>;
 
 /** A new roll of one kind, with the block that kind needs; the dice are blank until the DM types them. */
@@ -224,6 +226,7 @@ export function effectOfKind(kind: EffectKind, from?: FeatureEffect): FeatureEff
   if (from?.min !== undefined) next.min = from.min;
   if (from?.area !== undefined) next.area = from.area;
   if (from?.damage_type !== undefined && kind !== "heal" && kind !== "temp_hp") next.damage_type = from.damage_type;
+  if (kind === "unarmed_strikes") next.count = from?.count ?? { "1": 1 };
   if (kind === "attack") next.attack = from?.attack ?? { delivery: "melee", ability: "str" };
   if (kind === "save") next.save = from?.save ?? { ability: "dex", dc_ability: "spell", success: "half" };
   if (kind === "attack" && from?.kind === "attack" && from.save) next.save = from.save;

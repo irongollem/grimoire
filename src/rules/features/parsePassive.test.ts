@@ -20,7 +20,7 @@ const SAMPLES: Record<(typeof PASSIVE_EFFECT_KINDS)[number], PassiveEffect> = {
   hp_max_multiply: { kind: "hp_max_multiply", factor: 0.5 },
   hp_max: { kind: "hp_max", add: [{ kind: "level", of: "class", per: 2 }] },
   attacks_per_action: { kind: "attacks_per_action", count: { "5": 2, "11": 3 }, only: "pact_weapon" },
-  crit_range: { kind: "crit_range", from: 19 },
+  crit_range: { kind: "crit_range", from: 19, with: ["weapon", "unarmed"] },
   condition: { kind: "condition", name: "Exhaustion", level: 1 },
   prompt_save: {
     kind: "prompt_save",
@@ -101,6 +101,8 @@ describe("mechanics.passive", () => {
     [{ kind: "armor_restriction", forbids: [] }, "forbids"],
     [{ kind: "unlocks", system: "flight" }, "system"],
     [{ kind: "attacks_per_action", count: 2 }, "count"],
+    [{ kind: "crit_range", from: 19, with: ["club"] }, "with"],
+    [{ kind: "crit_range", from: 19, with: [] }, "with"],
     [{ kind: "d20_bonus", test: { roll: "check", skills: ["luck"] }, add: [{ kind: "flat", value: 1 }] }, "skills"],
   ])("rejects %j", (effect, field) => {
     const { mechanics, errors } = parseMechanics({ passive: [effect] });

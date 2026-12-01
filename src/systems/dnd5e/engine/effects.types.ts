@@ -32,6 +32,10 @@ export type Amount =
  * Which d20 Tests an effect covers. A part left out means any. Added: `{ roll: "any" }`, every d20 Test (2024
  * Exhaustion); `within_five_feet` on an attack (Prone: advantage from within 5 ft, disadvantage from farther).
  */
+/** What an attack is made with: a weapon, bare hands or a spell. */
+export const ATTACK_WITHS = ["weapon", "unarmed", "spell"] as const;
+export type AttackWith = (typeof ATTACK_WITHS)[number];
+
 export type D20Test =
   | { roll: "any" }
   | { roll: "attack"; delivery?: "melee" | "ranged"; with?: "weapon" | "spell" | "unarmed"; within_five_feet?: boolean }
@@ -97,7 +101,7 @@ export const ALL_DAMAGE = "all";
 export const PROMPT_TRIGGERS = ["turn_start", "turn_end", "short_rest", "long_rest"] as const;
 export type PromptTrigger = (typeof PROMPT_TRIGGERS)[number];
 /** What a feature, spell or item can switch on for its bearer. */
-export const UNLOCK_SYSTEMS = ["wild_shape", "sorcery", "infusions", "ki", "maneuvers", "favored_foe", "disguise"] as const;
+export const UNLOCK_SYSTEMS = ["wild_shape", "sorcery", "infusions", "ki", "maneuvers", "favored_foe", "disguise", "pact_weapon"] as const;
 export type Unlock = (typeof UNLOCK_SYSTEMS)[number];
 /** What an `armor_restriction` can forbid the bearer to count: a kind of body armour, or a shield. */
 export const RESTRICTED_GEAR = ["light", "medium", "heavy", "shield"] as const;
@@ -141,8 +145,11 @@ export type PassiveEffect = { when?: When; side?: Side } & (
   | { kind: "hp_max_multiply"; factor: number }
   /** The count at the nearest level at or below the granting class level; `only` limits it to one kind of attack. */
   | { kind: "attacks_per_action"; count: ByLevel<number>; only?: "pact_weapon" }
-  /** A natural roll this high or higher is a critical hit (Champion: 19). */
-  | { kind: "crit_range"; from: number }
+  /**
+   * A natural roll this high or higher is a critical hit (Champion: 19). `with` limits it to the attacks made with a weapon, bare
+   * hands or a spell (the books give Improved Critical to weapon attacks); absent, it covers every attack.
+   */
+  | { kind: "crit_range"; from: number; with?: AttackWith[] }
   /** Imposes a real condition on the bearer while active. */
   | { kind: "condition"; name: string; level?: number }
   | { kind: "prompt_save"; trigger: PromptTrigger; ability: AbilityKey; dc: Amount[]; on_fail: PassiveEffect[] }

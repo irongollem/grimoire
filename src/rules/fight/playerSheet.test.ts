@@ -10,7 +10,7 @@ import { saveRollMode } from "@/rules/combat/savingThrow";
 import type { PassiveEffect } from "@/systems/dnd5e/engine/effects.types";
 import type { SaveAbility } from "@/types/statBlock.types";
 import { BARBARIAN_UNARMORED_DEFENSE_EFFECT } from "@/rules/features/catalogue/passives";
-import { sheetsOf } from "../../test/playerSheets";
+import { grantedOf, sheetsOf } from "../../test/playerSheets";
 import { NO_CASTING, playerArmorClass, playerD20Extras, playerHpMax, playerSaveBonus, playerSkillBonus, type PlayerSheetRow, type PlayerSheets } from "./playerSheet";
 
 function item(over: Partial<Item>): Item {
@@ -67,7 +67,7 @@ describe("playerArmorClass", () => {
   it("fails if a feature's Unarmored Defense is ignored, or another character's feature is used", () => {
     const s = sheets({
       members: [row(), row({ id: "pm-fighter" })],
-      features: { "pm-nessa": [{ feature: { id: "ud", name: "Unarmored Defense" }, classLevel: 2, mechanics: { passive: [BARBARIAN_UNARMORED_DEFENSE_EFFECT] } }], "pm-fighter": [] },
+      granted: { "pm-nessa": grantedOf({ feature: { id: "ud", name: "Unarmored Defense" }, classLevel: 2, mechanics: { passive: [BARBARIAN_UNARMORED_DEFENSE_EFFECT] } }), "pm-fighter": [] },
     });
     expect(playerArmorClass(s, "pm-nessa", [])).toBe(14); // 10 + 2 + 2
     expect(playerArmorClass(s, "pm-fighter", [])).toBe(12); // holds no feature: plain 10 + Dex
@@ -194,7 +194,7 @@ describe("playerD20Extras", () => {
 
   // Bug caught: the server judging a player's roll by conditions alone (the wave 4 seam left empty), so a feature's d20 effect never reached it.
   it("hands over the features a member holds with the level, proficiency and scores their rolls read", () => {
-    const s = sheets({ members: [row({ levels_spent: 4 })], features: { "pm-nessa": [archery] } });
+    const s = sheets({ members: [row({ levels_spent: 4 })], granted: { "pm-nessa": grantedOf(archery) } });
     expect(playerD20Extras(s, "pm-nessa")).toEqual({ features: [archery], items: [], wearing: { armor: "none", wornArmor: null, shield: null }, level: 4, proficiencyBonus: 2, abilityScores: { str: 10, dex: 14, con: 14, int: 10, wis: 10, cha: 10 }, toggles: [] });
   });
 
@@ -218,13 +218,13 @@ describe("playerHpMax", () => {
 
   // Bug: the AI turn prompt and the MCP party list told the stored hit dice number, so Dwarven Toughness never reached the narrator.
   it("adds what the character's features give to the stored number, at the levels it has spent", () => {
-    const hp = playerHpMax(sheets({ members: [row({ levels_spent: 5 })], features: { "pm-nessa": [toughness] } }), "pm-nessa", held());
+    const hp = playerHpMax(sheets({ members: [row({ levels_spent: 5 })], granted: { "pm-nessa": grantedOf(toughness) } }), "pm-nessa", held());
     expect(hp?.max).toBe(45);
   });
 
   // Bug: a character with Exhaustion 4 was told its seeded maximum.
   it("halves it after the adds under 2014 Exhaustion 4, and is null for a character whose row was not read", () => {
-    const s = sheets({ members: [row({ levels_spent: 5 })], features: { "pm-nessa": [toughness] } });
+    const s = sheets({ members: [row({ levels_spent: 5 })], granted: { "pm-nessa": grantedOf(toughness) } });
     expect(playerHpMax(s, "pm-nessa", held([{ name: "Exhaustion", level: 4 }]))?.max).toBe(22);
     expect(playerHpMax(s, "pm-nobody", held())).toBeNull();
   });

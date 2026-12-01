@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest";
 import type { Item } from "@/types/item.types";
 import type { PartyInventoryItem } from "@/types/inventory.types";
 import { NO_CASTING, type PlayerSheetRow, type PlayerSheets } from "../playerSheet";
-import { sheetsOf } from "@/test/playerSheets";
+import { grantedOf, sheetsOf } from "@/test/playerSheets";
 import { allyAttackSpend, allySneakAttack, allyStatBlock } from "./statBlock";
-import type { CharacterClass } from "@/types/multiclass.types";
+import type { RulesetKey } from "@/types/ruleset.types";
+import type { GrantedFeature } from "@/rules/features/characterFeatures";
+import type { FeatureMechanics } from "@/rules/features/mechanics.types";
+import { catalogueRow, grantedFromCatalogue } from "@/test/catalogueGrants";
 import { settleSpend } from "../pcAttacks/gear";
 import type { StatBlockEntry } from "@/types/statBlock.types";
 
@@ -55,7 +58,7 @@ describe("allyStatBlock", () => {
   // carried a condition (Grappled) the fight puts on again, so the speed was stopped twice.
   it("states the speed the features and gear make, and leaves conditions to the fight", () => {
     const fast = { feature: { id: "fm", name: "Fast Movement" }, mechanics: { passive: [{ kind: "speed", mode: "walk", op: "add", value: [{ kind: "flat", value: 10 }] }] } };
-    const withFeature = { ...sheets(), features: { "pm-1": [fast] } } as unknown as PlayerSheets;
+    const withFeature = { ...sheets(), granted: { "pm-1": grantedOf(fast as never) } } as unknown as PlayerSheets;
     expect(allyStatBlock(withFeature, "pm-1")?.speed).toBe("35 ft");
     expect(allyStatBlock(withFeature, "pm-1", undefined, false, [{ name: "Grappled" }])?.speed).toBe("35 ft");
   });
@@ -225,16 +228,32 @@ describe("settleSpend", () => {
 });
 
 describe("allySneakAttack", () => {
-  const rogue = (): PlayerSheets => {
+  const withGranted = (granted: GrantedFeature[]): PlayerSheets => {
     const s = sheets({ inventory: [held("i1", "dagger", "Dagger")], items: [DAGGER] });
-    const row = { id: "c1", party_member_id: "pm-1", class_name: "Rogue", class_definition_id: "def-rogue", class_definition_kind: "system", levels: 1 } as unknown as CharacterClass;
-    return { ...s, casting: { ...s.casting, classes: [row] } };
+    return { ...s, granted: { "pm-1": granted } };
   };
+  const rogue = (ruleset: RulesetKey = "2014", levels = 1): PlayerSheets => withGranted(grantedFromCatalogue(ruleset, [{ className: "Rogue", levels }]));
+  const sneakRow = (over: Partial<FeatureMechanics> = {}): FeatureMechanics => ({
+    scaling: { label: "Hidden Knife", values: { "1": "1d4", "3": "2d4" } },
+    riders: [{ label: "Hidden Knife", dice: { kind: "scaling" }, applies_to: "finesse_or_ranged", once_per_turn: true, auto: true, needs: "advantage_or_adjacent_ally" }],
+    ...over,
+  });
+  const homebrew = (mechanics: FeatureMechanics, level = 3): GrantedFeature => ({
+    feature: catalogueRow("hb", "Whatever", mechanics), mechanics, scalingValue: level >= 3 ? "2d4" : "1d4",
+    grant: { kind: "class", className: "Cutpurse", subclassName: null, classLevel: level, levelsGained: [1] },
+  });
 
   // PHB 2014 "Sneak Attack": 1d6 at 1st level on a finesse weapon (the dagger's stab and its throw), not on bare hands (Unarmed Strike is not a weapon attack).
+  // Bug caught: a catalogue row that loses its rider or scaling (the only source), or a rider offered on the fists.
   it("gives a Rogue's dagger 1d6 and not their fists", () => {
-    expect(allySneakAttack(rogue(), "pm-1", "Dagger")).toEqual({ dice: "1d6" });
+    expect(allySneakAttack(rogue(), "pm-1", "Dagger")).toEqual([{ dice: "1d6", type: null, needs: "advantage_or_adjacent_ally" }]);
     expect(allySneakAttack(rogue(), "pm-1", "Unarmed Strike")).toBeNull();
+  });
+
+  // The 2024 row reads the same: 2d6 at 3rd level, from the 2024 catalogue entry. Bug caught: one edition's row emptied.
+  it("grows with the Rogue's level in both editions", () => {
+    expect(allySneakAttack(rogue("2024", 3), "pm-1", "Dagger")?.[0].dice).toBe("2d6");
+    expect(allySneakAttack(rogue("2014", 3), "pm-1", "Dagger")?.[0].dice).toBe("2d6");
   });
 
   // Bug caught: a Wild Shaped Rogue whose form has an attack named like the held dagger sneak attacking with the beast's claws.
@@ -242,5 +261,24 @@ describe("allySneakAttack", () => {
     const s = rogue();
     s.members[0] = { ...s.members[0], wildshape_state: FORM };
     expect(allySneakAttack(s, "pm-1", "Dagger")).toBeNull();
+  });
+
+  // A class nobody has heard of with the same data (a once-per-turn rider with the condition) gets the same thing, with its own dice.
+  // Bug caught: Sneak Attack recognised by the Rogue's name or the feature's.
+  it("gives a homebrew class's once-per-turn rider its own dice", () => {
+    expect(allySneakAttack(withGranted([homebrew(sneakRow())]), "pm-1", "Dagger")).toEqual([{ dice: "2d4", type: null, needs: "advantage_or_adjacent_ally" }]);
+  });
+
+  // The same rider without `auto` is a condition in words the app cannot see: nothing is added. Bug caught: `auto` not required.
+  it("gives nothing for a once-per-turn rider that does not apply by itself", () => {
+    const { auto: _auto, ...plain } = sneakRow().riders![0];
+    expect(allySneakAttack(withGranted([homebrew(sneakRow({ riders: [plain] }))]), "pm-1", "Dagger")).toBeNull();
+  });
+
+  // A feature called Sneak Attack on a class called Rogue, with no rider data, adds nothing; a rider that is not once per turn is not this one either.
+  // Bug caught: the rule found by its name, or any rider taken for the once-per-turn one.
+  it("gives nothing for the name without the data, or for a rider that is not once per turn", () => {
+    expect(allySneakAttack(withGranted([homebrew({ scaling: { label: "Sneak Attack", values: { "1": "1d6" } } })]), "pm-1", "Dagger")).toBeNull();
+    expect(allySneakAttack(withGranted([homebrew(sneakRow({ riders: [{ label: "Sneak Attack", dice: { kind: "scaling" }, applies_to: "finesse_or_ranged", once_per_turn: false }] }))]), "pm-1", "Dagger")).toBeNull();
   });
 });

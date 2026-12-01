@@ -39,6 +39,10 @@
       <AppButton variant="outline" size="sm" :icon="IconAdd" icon-size="xs" label="Recharge changes at a later level" @click="setFrom({ level: 5, recharge: 'short' })" />
     </div>
 
+    <MechField label="A use casts this spell without a slot" hint="The id of a spell a creature the app plays casts for free, once per use (2024 Paladin's Smite). Empty for none.">
+      <AppInput :model-value="uses.free_spell ?? ''" tone="card" size="body" @update:model-value="setFreeSpell(String($event))" />
+    </MechField>
+
     <AppCheckbox
       :model-value="uses.pool"
       label="A pool spent in chosen amounts (Lay on Hands, Ki), not one use at a time"
@@ -86,6 +90,11 @@ function setRecharge(recharge: Recharge) {
 function setRegain(n: number) {
   const { short_rest_regain: _regain, ...rest } = uses;
   emit("update:uses", n > 0 ? { ...uses, short_rest_regain: n } : rest);
+}
+
+function setFreeSpell(value: string) {
+  const { free_spell: _spell, ...rest } = uses;
+  emit("update:uses", value.trim() === "" ? rest : { ...rest, free_spell: value.trim() });
 }
 
 function setFrom(next: { level: number; recharge: Recharge } | undefined) {

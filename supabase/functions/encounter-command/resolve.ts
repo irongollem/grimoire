@@ -26,7 +26,8 @@ import { attackRollMode } from "../../../src/rules/combat/attackRoll.ts";
 import { allyInnateSpend, allySlotSpend, settleInnateSpend, settleSlotSpend, slotPoolFor } from "../../../src/rules/fight/allies/spells.ts";
 import { enemyBesideTarget, sneakUseKey } from "../../../src/rules/fight/allies/sneak.ts";
 import { allyAttackShape, allySneakAttack } from "../../../src/rules/fight/allies/statBlock.ts";
-import { RAGING, divineSmiteFor, featureSpend, improvedSmiteFor, rageDamageFor, settleFeatureSpend } from "../../../src/rules/fight/allies/features.ts";
+import { featureSpend, settleFeatureSpend, type FeatureRef } from "../../../src/rules/fight/allies/features.ts";
+import { alwaysOnRiders, smiteFor } from "../../../src/rules/fight/allies/riders.ts";
 import type { D20Extras } from "../../../src/rules/d20.ts";
 import { attackedArmorClass, withinFiveFeet, type DefenseLookup } from "../../../src/rules/fight/targeting.ts";
 import { combatantDefenses } from "../../../src/rules/fight/resolution/combatantDefenses.ts";
@@ -818,21 +819,6 @@ export async function applyResolvingCommand(state: FightState, command: Resolvin
   };
 
   /**
-   * RULE rage (PHB 2014 "Barbarian: Rage"; PHB 2024 "Rage"): a raging party member's Strength weapon attack adds the Rage Damage to the hit
-   * (`rageDamageFor`: the sheet catalogue's own value and riders). A flat amount, so a critical hit does not double it. The entry as it
-   * is for anyone who is not raging, and for an attack the rider does not ride.
-   */
-  const rageIn = (attacker: RunCombatant, entry: StatBlockEntry): StatBlockEntry => {
-    const attack = entry.structured?.attack;
-    if (attacker.type !== "player" || attacker.party_member_id === undefined || attack === undefined) return entry;
-    if (!attacker.conditions.some((c) => c.name === RAGING)) return entry;
-    const bonus = rageDamageFor(env.players, attacker.party_member_id, allyAttackShape(env.players, attacker.party_member_id, entry.name));
-    if (bonus === null) return entry;
-    const type = attack.hit[0] === undefined ? null : attack.hit[0].type;
-    return { ...entry, structured: { ...entry.structured, attack: { ...attack, hit: [...attack.hit, { dice: String(bonus), type }] } } };
-  };
-
-  /**
    * RULE sneak-attack (PHB 2014 "Rogue: Sneak Attack"; PHB 2024 "Sneak Attack"): once per turn, a hit with a finesse or ranged
    * weapon deals the Rogue's Sneak Attack dice more when the attacker has advantage on the roll, or another enemy of the target
    * stands within 5 feet of it, is not incapacitated, and the attacker has no disadvantage. The mode is worked out here with the
@@ -848,8 +834,8 @@ export async function applyResolvingCommand(state: FightState, command: Resolvin
   ): { entry: StatBlockEntry; useKey: string } | null => {
     const attack = entry.structured?.attack;
     if (attacker.type !== "player" || attacker.party_member_id === undefined || attack === undefined) return null;
-    const sneak = allySneakAttack(env.players, attacker.party_member_id, entry.name);
-    if (sneak === null) return null;
+    const riders = allySneakAttack(env.players, attacker.party_member_id, entry.name);
+    if (riders === null) return null;
     const useKey = sneakUseKey(holder.state);
     if (!limitAvailability(attacker, useKey, { per_day: 1 }).available) return null;
     const delivery = attack.delivery === "melee_or_ranged" ? (near ? "melee" : "ranged") : attack.delivery;
@@ -858,36 +844,42 @@ export async function applyResolvingCommand(state: FightState, command: Resolvin
       hostileWithinFiveFeetOfAttacker: facts.hostileWithinFiveFeetOfAttacker, longRange: facts.longRange, ruleset: holder.state.ruleset,
     });
     const flanked = enemyBesideTarget(holder.state.combatants, attacker.instance_id, target, env.factions);
-    if (mode !== "advantage" && !(mode === "normal" && flanked)) return null;
+    const met = mode === "advantage" || (mode === "normal" && flanked);
+    // A rider that asks for advantage or an adjacent ally waits on it; one that asks nothing is added to the turn's one hit.
+    const added = riders.filter((r) => r.needs === null || met);
+    if (added.length === 0) return null;
     const type = attack.hit[0] === undefined ? null : attack.hit[0].type;
-    return { useKey, entry: { ...entry, structured: { ...entry.structured, attack: { ...attack, hit: [...attack.hit, { dice: sneak.dice, type }] } } } };
+    return { useKey, entry: { ...entry, structured: { ...entry.structured, attack: { ...attack, hit: [...attack.hit, ...added.map((r) => ({ dice: r.dice, type: r.type === null ? type : (r.type as typeof type) }))] } } } };
   };
 
   /**
-   * RULE divine-smite (PHB 2014 "Paladin: Divine Smite"; PHB 2024 "Divine Smite", `divineSmiteFor`): a Paladin's melee weapon hit adds the smite's radiant
-   * dice, doubled on a critical hit like any die, and spends the slot. Once per turn is the ally's tactic and not a rule of the book (2014 allows a smite on every hit): it keeps slots for the next fight. Tallied as `smite/<own turns started>` in
-   * `action_uses`, as Sneak Attack is (that one is the book's rule). In 2024 it is cast only while the Bonus Action is free. Null for anyone who is not an ally Paladin, a swing it does not ride, or one already spent.
+   * RULE smite (PHB 2014 "Paladin: Divine Smite"; PHB 2024 "Divine Smite", `smiteFor`): a melee weapon hit adds the dice of a held rider that costs a spell slot, with the held
+   * riders that ride `with` it (the extra die against a fiend or an undead), doubled on a critical hit like any die, and spends the slot. Once per turn is the ally's tactic and not a rule of the book (2014 allows a smite on every hit): it keeps slots for the next fight. Tallied as `smite/<own turns started>` in
+   * `action_uses`, as Sneak Attack is (that one is the book's rule). In 2024 it is cast only while the Bonus Action is free. Null for anyone who holds no such rider, a swing it does not ride, or one already spent.
    */
-  const smiteIn = (attacker: RunCombatant, target: RunCombatant, entry: StatBlockEntry): { entry: StatBlockEntry; useKey: string; slotLevel: number | null; needsBonusAction: boolean } | null => {
+  const smiteIn = (attacker: RunCombatant, target: RunCombatant, entry: StatBlockEntry): { entry: StatBlockEntry; useKey: string; slotLevel: number | null; needsBonusAction: boolean; free: FeatureRef | null } | null => {
     const attack = entry.structured?.attack;
     if (attacker.type !== "player" || attacker.party_member_id === undefined || attack === undefined) return null;
-    const kind = creatureKindOf(target, env.sources);
-    const smite = divineSmiteFor(env.players, attacker.party_member_id, allyAttackShape(env.players, attacker.party_member_id, entry.name), kind === "fiend" || kind === "undead");
+    const smite = smiteFor(env.players, attacker.party_member_id, allyAttackShape(env.players, attacker.party_member_id, entry.name), creatureKindOf(target, env.sources));
     if (smite === null || (smite.needsBonusAction && attacker.bonus_used === true)) return null;
     const useKey = `smite/${attacker.shown_deeds === undefined ? 0 : attacker.shown_deeds.turns}`;
     if (!limitAvailability(attacker, useKey, { per_day: 1 }).available) return null;
-    return { entry: { ...entry, structured: { ...entry.structured, attack: { ...attack, hit: [...attack.hit, ...smite.dice.map((dice) => ({ dice, type: "radiant" as const }))] } } }, useKey, slotLevel: smite.slotLevel, needsBonusAction: smite.needsBonusAction };
+    const type = attack.hit[0] === undefined ? null : attack.hit[0].type;
+    return { entry: { ...entry, structured: { ...entry.structured, attack: { ...attack, hit: [...attack.hit, ...smite.dice.map((d) => ({ dice: d.dice, type: d.type === null ? type : (d.type as typeof type) }))] } } }, useKey, slotLevel: smite.slotLevel, needsBonusAction: smite.needsBonusAction, free: smite.free };
   };
 
   /**
-   * RULE improved-divine-smite (PHB 2014 "Improved Divine Smite"; PHB 2024 "Radiant Strikes", `improvedSmiteFor`): a Paladin of 11th level adds 1d8 radiant damage to every melee weapon
-   * hit (2024: an Unarmed Strike too), with no slot and no limit of once a turn. The entry as it is for anyone else and for an attack it does not ride.
+   * RULE always-on riders (PHB 2014 "Barbarian: Rage" damage, "Improved Divine Smite"; PHB 2024 "Rage", "Radiant Strikes", `alwaysOnRiders`): every held rider with no cost that is not once per turn is added to
+   * each hit it rides, while the toggle it waits on is on (the creature bears the condition that toggle gives) and against the creature types it names. Rage's flat amount does not double on a critical hit.
+   * The entry as it is for anyone else and for an attack nothing rides.
    */
-  const improvedIn = (attacker: RunCombatant, entry: StatBlockEntry): StatBlockEntry => {
+  const alwaysOnIn = (attacker: RunCombatant, target: RunCombatant, entry: StatBlockEntry): StatBlockEntry => {
     const attack = entry.structured?.attack;
     if (attacker.type !== "player" || attacker.party_member_id === undefined || attack === undefined) return entry;
-    const dice = improvedSmiteFor(env.players, attacker.party_member_id, allyAttackShape(env.players, attacker.party_member_id, entry.name));
-    return dice === null ? entry : { ...entry, structured: { ...entry.structured, attack: { ...attack, hit: [...attack.hit, { dice, type: "radiant" as const }] } } };
+    const riders = alwaysOnRiders(env.players, attacker.party_member_id, allyAttackShape(env.players, attacker.party_member_id, entry.name), attacker.conditions, creatureKindOf(target, env.sources));
+    if (riders.length === 0) return entry;
+    const type = attack.hit[0] === undefined ? null : attack.hit[0].type;
+    return { ...entry, structured: { ...entry.structured, attack: { ...attack, hit: [...attack.hit, ...riders.map((r) => ({ dice: r.dice, type: r.type === null ? type : (r.type as typeof type) }))] } } };
   };
 
   /**
@@ -1123,11 +1115,10 @@ export async function applyResolvingCommand(state: FightState, command: Resolvin
         const near = command.withinFiveFeet ?? withinFiveFeet(attacker, target);
         if (near === null) refuse(`Say whether ${attacker.name} is within five feet of ${target.name}: one of them has no place on the map.`);
         const facts = rangedFacts(attacker, target, entry, near as boolean);
-        const raged = rageIn(attacker, entry);
-        const sneak = sneakAttackIn(attacker, target, raged, near as boolean, facts);
-        const smite = smiteIn(attacker, target, sneak === null ? raged : sneak.entry);
+        const sneak = sneakAttackIn(attacker, target, entry, near as boolean, facts);
+        const smite = smiteIn(attacker, target, sneak === null ? entry : sneak.entry);
         const done = await resolveAttackOn(ctx, {
-          attacker, entry: improvedIn(attacker, smite === null ? (sneak === null ? raged : sneak.entry) : smite.entry), target, withinFiveFeet: near as boolean, extraPenalty: command.penalty, magical: command.magical,
+          attacker, entry: alwaysOnIn(attacker, target, smite === null ? (sneak === null ? entry : sneak.entry) : smite.entry), target, withinFiveFeet: near as boolean, extraPenalty: command.penalty, magical: command.magical,
           ...facts,
         });
         collected.push({ type: "resolved", resolved: done.summary });
@@ -1150,8 +1141,8 @@ export async function applyResolvingCommand(state: FightState, command: Resolvin
           }
           const memberId = attacker.party_member_id as string;
           if (smite.slotLevel === null) {
-            // 2024 Paladin's Smite: the free cast is a use of the sheet's own pool, not a slot.
-            const resources = featureSpend(env.players, memberId, "paladins_smite");
+            // The free cast (2024 Paladin's Smite) is a use of the sheet's own pool, not a slot.
+            const resources = smite.free === null ? null : featureSpend(env.players, memberId, smite.free);
             if (resources !== null) {
               settleFeatureSpend(env.players, memberId, resources);
             }

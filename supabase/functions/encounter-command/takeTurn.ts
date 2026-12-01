@@ -27,10 +27,11 @@ import { dnd5eDiceRules } from "../../../src/systems/dnd5e/dice/rules.ts";
 import { allyProfile } from "../../../src/rules/fight/allies/profile.ts";
 import { settleSpend } from "../../../src/rules/fight/pcAttacks/gear.ts";
 import { limitAvailability } from "../../../src/rules/encounterTurn.ts";
+import { unconditionalOnceDice, weighedSneakDice } from "../../../src/rules/fight/allies/riders.ts";
 import { allyAttackShape, allyAttackSpend, allyEntryFeature, allySneakAttack, allyStatBlock } from "../../../src/rules/fight/allies/statBlock.ts";
-import { RAGING, featureReady, featureSpend, featureUse, monkTraining, rageDamageFor, rageStartedOnSheet, ragingConditionFor, settleFeatureSpend, type AllyFeature } from "../../../src/rules/fight/allies/features.ts";
+import { RAGING, conditionToggle, extraActionFeature, featureReady, featureSpend, featureUse, selfHeal, settleFeatureSpend, strikeActions, toggleCondition, toggleOnSheet, toggleRides, type FeatureRef } from "../../../src/rules/fight/allies/features.ts";
 import { RAGE_STARTED, rageEndsThisTurn, tallied } from "../../../src/rules/fight/allies/rage.ts";
-import { bonusSteps, chooseBonusAction, type BonusFeature } from "../../../src/rules/fight/tactics/bonusAction.ts";
+import { bonusSteps, chooseBonusAction } from "../../../src/rules/fight/tactics/bonusAction.ts";
 import { allyInnateSpend, allySlotSpend, settleInnateSpend, settleSlotSpend, slotPoolFor } from "../../../src/rules/fight/allies/spells.ts";
 import { castableBy } from "../../../src/rules/fight/spells/castLimit.ts";
 import { applyFightCommand, type FightCommand } from "../../../src/rules/fight/fightCommands.ts";
@@ -199,8 +200,9 @@ export async function applyTakeTurn(fightState: FightState, command: TakeTurnCom
   if (!found) return refuse(`No creature "${command.instanceId}" is in this fight.`);
   // A rage the player started by hand on the sheet is a rage in the fight: the mover is Raging, and no use is spent for it again.
   // Once, though: a Rage that ended in this fight (early or run out) is not started again for a sheet that still shows it active (`RAGE_STARTED`).
-  const sheetRage = found.type === "player" && found.party_member_id !== undefined && found.hp > 0 && !found.conditions.some((c) => c.name === RAGING) && !tallied(found, RAGE_STARTED) && rageStartedOnSheet(callEnv.players, found.party_member_id)
-    ? ragingConditionFor(callEnv.players, found.party_member_id as string, found.instance_id)
+  const onSheet = found.type === "player" && found.party_member_id !== undefined && found.hp > 0 ? toggleOnSheet(callEnv.players, found.party_member_id) : null;
+  const sheetRage = onSheet !== null && !found.conditions.some((c) => c.name === onSheet.condition) && !tallied(found, RAGE_STARTED)
+    ? toggleCondition(onSheet, found.instance_id, state.ruleset)
     : null;
   if (sheetRage !== null) {
     const raged = applyFightCommand(state, { type: "apply_condition", instanceId: found.instance_id, condition: sheetRage }, callEnv.fightDeps);
@@ -282,7 +284,12 @@ export async function applyTakeTurn(fightState: FightState, command: TakeTurnCom
       const useKey = sneakUseKey(state);
       if (!limitAvailability(from, useKey, { per_day: 1 }).available) return null;
       const sneak = allySneakAttack(env.players, from.party_member_id as string, name);
-      return sneak === null ? null : sneak.dice;
+      return sneak === null ? null : weighedSneakDice(sneak);
+    },
+    onceDiceOf: (name: string) => {
+      if (!limitAvailability(from, sneakUseKey(state), { per_day: 1 }).available) return null;
+      const sneak = allySneakAttack(env.players, from.party_member_id as string, name);
+      return sneak === null ? null : unconditionalOnceDice(sneak);
     } } : {}),
   });
   const numbered = numbersFor(moverSeen, seen, options, attacks, spells);
@@ -299,7 +306,7 @@ export async function applyTakeTurn(fightState: FightState, command: TakeTurnCom
         combatants: roster, mover: tired, ruleset: state.ruleset, sources: env.sources, members: env.players.members, extras: creatureExtrasOf(mover, env.players), map: env.map, spellRecords, factions: env.factions, round: state.round,
       });
       return numbersFor(tired, roster, later.options, later.attacks, later.spells);
-    })
+    }, (action) => allyEntryFeature(env.players, mover.party_member_id as string, action) !== null)
     : [];
   const gated = [...numbered, ...surgeCasts];
 
@@ -453,43 +460,48 @@ export async function applyTakeTurn(fightState: FightState, command: TakeTurnCom
         break;
       }
       case "feature": {
-        // A feature the sheet pays for: Second Wind heals, Rage starts, Flurry of Blows spends its Ki (#1021).
+        // A feature the sheet pays for, by the role its data gives it: a heal rolls, a toggle puts its condition on, strikes spend their pool (#1021).
         if (!ally) break;
         const memberId = mover.party_member_id as string;
-        const flurryAt = step.targetId === null ? undefined : next.combatants.find((c) => c.instance_id === step.targetId);
-        // A Flurry whose target already dropped is not spent: the strikes after the Attack action have no one to land on.
-        if (step.feature === "flurry" && (flurryAt === undefined || flurryAt.hp <= 0)) break;
-        if (step.feature === "rage_extend") {
+        const strikeAt = step.targetId === null ? undefined : next.combatants.find((c) => c.instance_id === step.targetId);
+        // Strikes whose target already dropped are not spent: the swings after the Attack action have no one to land on.
+        if (step.feature === "strikes" && (strikeAt === undefined || strikeAt.hp <= 0)) break;
+        if (step.feature === "toggle_extend") {
           // RULE rage (PHB 2024 "Rage"): a Bonus Action extends the Rage to the end of the next turn. No use is spent. Taking the condition off and putting it on
           // again makes it a fresh one: the reducer keeps a condition armed that is applied over an armed one.
-          const raging = ragingConditionFor(env.players, memberId, mover.instance_id);
-          if (raging !== null && mover.conditions.some((c) => c.name === RAGING)) {
-            apply({ type: "remove_condition", instanceId: mover.instance_id, name: RAGING });
-            apply({ type: "apply_condition", instanceId: mover.instance_id, condition: raging });
+          const toggle = conditionToggle(env.players, memberId);
+          if (toggle !== null && mover.conditions.some((c) => c.name === toggle.condition)) {
+            apply({ type: "remove_condition", instanceId: mover.instance_id, name: toggle.condition });
+            apply({ type: "apply_condition", instanceId: mover.instance_id, condition: toggleCondition(toggle, mover.instance_id, state.ruleset) });
           }
           break;
         }
-        const use = featureUse(env.players, memberId, step.feature);
+        const use = featureUse(env.players, memberId, step.ref);
         if (!featureReady(use)) break;
-        if (step.feature === "second_wind") {
-          // RULE second-wind (PHB 2014 "Fighter: Second Wind"; PHB 2024 "Second Wind"): regain 1d10 + the Fighter level hit points.
-          const roll = rollWithRules(dnd5eDiceRules, { 10: 1 }, use.classLevel, NORMAL_ROLL, env.rollDie);
-          roll.label = dnd5eDiceRules.tagLabel("Second Wind", NORMAL_ROLL, { 10: 1 });
+        if (step.feature === "heal") {
+          // RULE self-heal (PHB 2014 "Fighter: Second Wind"; PHB 2024 "Second Wind"): the feature's own heal, its dice and what it adds read from its `effect`.
+          const heal = selfHeal(env.players, memberId);
+          if (heal === null) break;
+          const roll = rollWithRules(dnd5eDiceRules, heal.counts, heal.modifier, NORMAL_ROLL, env.rollDie);
+          roll.label = dnd5eDiceRules.tagLabel(heal.name, NORMAL_ROLL, heal.counts);
           env.posted.push({ result: roll, speaker: mover.name, serverRolled: true });
           apply({ type: "adjust_hp", instanceId: mover.instance_id, delta: roll.total });
-        } else if (step.feature === "rage") {
+        } else if (step.feature === "toggle") {
           // RULE rage (PHB 2014 "Rage"; PHB 2024 "Rage"): lasts one minute, ten rounds, which also ends it with the fight.
-          const raging = ragingConditionFor(env.players, memberId, mover.instance_id);
-          if (raging !== null) apply({ type: "apply_condition", instanceId: mover.instance_id, condition: raging });
+          const toggle = conditionToggle(env.players, memberId);
+          if (toggle !== null) apply({ type: "apply_condition", instanceId: mover.instance_id, condition: toggleCondition(toggle, mover.instance_id, state.ruleset) });
           // RULE rage (PHB 2014 and 2024 "Rage"): you can't concentrate on a spell while raging, so starting a Rage ends the concentration held.
           apply({ type: "end_concentration", instanceId: mover.instance_id });
         }
-        paySheet(env, memberId, step.feature);
+        paySheet(env, memberId, step.ref);
         break;
       }
       case "surge":
         // Action Surge's extra action (PHB 2014 "Fighter: Action Surge"): the sheet is charged the use as it begins.
-        if (ally) paySheet(env, mover.party_member_id as string, "action_surge");
+        if (ally) {
+          const surge = extraActionFeature(env.players, mover.party_member_id as string);
+          if (surge !== null) paySheet(env, mover.party_member_id as string, surge.ref);
+        }
         break;
       case "spend":
         apply({ type: "use_action", instanceId: mover.instance_id, action: step.useKey, limit: step.limit });
@@ -540,7 +552,7 @@ export async function applyTakeTurn(fightState: FightState, command: TakeTurnCom
     }
   }
   // Action Surge is an entry of the block like any attack: the sheet is charged for it when that entry was the turn (#1021).
-  const surged = ally && option.attack !== null ? allyEntryFeature(option.attack.action) : null;
+  const surged = ally && option.attack !== null ? allyEntryFeature(env.players, mover.party_member_id as string, option.attack.action) : null;
   if (surged !== null) paySheet(env, mover.party_member_id as string, surged);
   return { state: next, effects };
 }
@@ -552,12 +564,12 @@ export async function applyTakeTurn(fightState: FightState, command: TakeTurnCom
 function allyMayCastWithSurge(env: ResolveEnv, mover: RunCombatant): boolean {
   const id = mover.party_member_id as string;
   const member = env.players.members.find((m) => m.id === id);
-  return member !== undefined && member.ruleset === "2014" && featureReady(featureUse(env.players, id, "action_surge"));
+  return member !== undefined && member.ruleset === "2014" && extraActionFeature(env.players, id) !== null;
 }
 
 /** Charges the sheet one use of a class feature and keeps it in memory, so the next turn of the request finds what this one left; written once the fight is saved. */
-function paySheet(env: ResolveEnv, memberId: string, feature: AllyFeature): void {
-  const resources = featureSpend(env.players, memberId, feature);
+function paySheet(env: ResolveEnv, memberId: string, ref: FeatureRef): void {
+  const resources = featureSpend(env.players, memberId, ref);
   if (resources === null) return;
   settleFeatureSpend(env.players, memberId, resources);
 }
@@ -569,15 +581,23 @@ function paySheet(env: ResolveEnv, memberId: string, feature: AllyFeature): void
 function allyBonusAction(mover: RunCombatant, option: TurnOption, env: ResolveEnv): { steps: TurnStep[]; when: "before" | "after"; reason: string } | null {
   const id = mover.party_member_id as string;
   const action = option.attack === null ? "" : option.attack.steps === null ? option.attack.action : option.attack.steps[0].action;
-  const ready = (f: AllyFeature) => featureReady(featureUse(env.players, id, f));
-  const readyFor: Record<Exclude<BonusFeature, "rage_extend">, boolean> = {
-    second_wind: ready("second_wind"), rage: ready("rage"), flurry: ready("flurry"), martial_arts: monkTraining(env.players, id) !== null,
-  };
+  const heal = selfHeal(env.players, id);
+  const toggle = conditionToggle(env.players, id);
+  const toggleUse = toggle === null ? null : featureUse(env.players, id, toggle.ref);
+  const strikes = strikeActions(env.players, id);
+  const sourceOf = (s: { ref: FeatureRef; count: number } | undefined) => (s === undefined ? null : { ref: s.ref, strikes: s.count });
   const choice = chooseBonusAction({
-    mover, chosen: option, ready: readyFor,
-    raging: mover.conditions.some((c) => c.name === RAGING),
-    rageEndsThisTurn: rageEndsThisTurn(mover),
-    rageRides: option.attack !== null && rageDamageFor(env.players, id, allyAttackShape(env.players, id, action)) !== null,
+    mover, chosen: option,
+    ready: {
+      heal: heal === null ? null : { ref: heal.ref, strikes: 0 },
+      toggle: toggle !== null && featureReady(toggleUse) ? { ref: toggle.ref, strikes: 0 } : null,
+      strikes: sourceOf(strikes.find((s) => s.costed)),
+      free_strikes: sourceOf(strikes.find((s) => !s.costed)),
+    },
+    heldToggle: toggle === null ? null : { ref: toggle.ref, strikes: 0 },
+    toggled: toggle !== null && mover.conditions.some((c) => c.name === toggle.condition),
+    toggleEndsThisTurn: rageEndsThisTurn(mover),
+    toggleRides: toggle !== null && option.attack !== null && toggleRides(env.players, id, toggle, allyAttackShape(env.players, id, action)),
     attackAction: option.attack !== null && option.attack.list === "actions",
     unarmedAction: UNARMED_STRIKE,
   });

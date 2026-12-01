@@ -13,7 +13,6 @@ import type { AllyCasting, AllySpellRow, BeastScores, PlayerSheetRow, PlayerShee
 import type { SpellcastingClassDefinitionLike, SpellcastingSubclassDefinitionLike } from "../../../src/rules/spellcastingByClass.ts";
 import type { CharacterClass } from "../../../src/types/multiclass.types.ts";
 import type { CharacterSpell } from "../../../src/types/spell.types.ts";
-import { engineFeaturesOf } from "../../../src/rules/features/classEngine.ts";
 import { loadCustomItems } from "./fightItems.ts";
 import { loadBackgrounds, loadGranted, loadSpecies, type GrantedMember } from "./fightGranted.ts";
 import { customContentScope } from "./fightStatBlocks.ts";
@@ -80,14 +79,13 @@ export async function loadPlayerSheets(admin: SupabaseClient, campaignId: string
   const species = await loadSpecies(admin, campaignId, [...new Set(readRows.flatMap((m) => m.species_id ?? []))]);
   const backgrounds = await loadBackgrounds(admin, campaignId, [...new Set(readRows.flatMap((m) => m.background_id ?? []))]);
   const granted = await loadGranted(admin, campaignId, readRows, casting.classes, species, backgrounds);
-  const features = Object.fromEntries(Object.entries(granted).map(([id, list]) => [id, engineFeaturesOf(list)]));
   // Proficiency and "Nth-level spellcaster" follow the levels a character has spent on classes, not the level it holds:
   // a character with unspent levels has not yet earned them. `level` stays on the row for display.
   const sheetRows: PlayerSheetRow[] = readRows.map((m) => ({
     ...m,
     levels_spent: casting.classes.filter((c) => c.party_member_id === m.id).reduce((sum, c) => sum + c.levels, 0),
   }));
-  return { members: sheetRows, inventory: rows, items, beasts, casting, features };
+  return { members: sheetRows, inventory: rows, items, beasts, casting, granted };
 }
 
 const CLASS_DEFINITION_COLUMNS = "id, caster_type, spell_slots, spells_known, cantrips_known, slot_recovery, prepared_ability, primary_ability";

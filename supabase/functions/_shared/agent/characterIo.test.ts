@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createSupabaseFake, type SupabaseFake } from "@/test/supabaseFake";
 import { NO_CASTING, type PlayerSheets } from "../../../../src/rules/fight/playerSheet";
+import { grantedOf } from "../../../../src/test/playerSheets";
 import { loadPartyMember } from "./characterIo";
 
 // The sheet loader is the rolls' and the fight's own (`loadPlayerSheets`); here it hands back what the test states of the character.
@@ -9,7 +10,7 @@ const h = vi.hoisted(() => ({ features: [] as unknown[], levels: 5 }));
 vi.mock("../fightPlayerSheets.ts", () => ({
   loadPlayerSheets: async (): Promise<PlayerSheets> => ({
     members: [{ id: "m1", ruleset: "2014", class_choices: {}, str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10, proficiency_bonus: 3, saving_throw_proficiencies: [], wildshape_state: null, speed: 30, levels_spent: h.levels, custom_attacks: [], spell_slots: [] }],
-    inventory: [], items: [], beasts: [], casting: NO_CASTING, features: { m1: h.features as never },
+    inventory: [], items: [], beasts: [], casting: NO_CASTING, granted: { m1: grantedOf(...(h.features as never[])) },
   }),
 }));
 

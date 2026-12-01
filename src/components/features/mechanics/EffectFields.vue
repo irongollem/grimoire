@@ -56,8 +56,11 @@
       label-role="caption"
       @update:model-value="emit('update:effect', withDamage(effect, $event))"
     />
+    <MechField v-if="effect.kind === 'unarmed_strikes'" label="Unarmed strikes by level" hint="How many strikes it makes, by level in the class that grants the feature.">
+      <ByLevelTable :model-value="countRows" numeric value-label="Strikes" @update:model-value="setCount($event)" />
+    </MechField>
     <AppCheckbox
-      v-if="alwaysAmount"
+      v-if="alwaysAmount && rolls"
       :model-value="!rollsDice(effect)"
       label="No dice (a fixed amount)"
       label-role="caption"
@@ -136,6 +139,8 @@ const LEVEL_LABEL: Record<FeatureEffect["kind"], string> = {
   damage: "Damage by level",
   heal: "Healing by level",
   temp_hp: "Temporary hit points by level",
+  extra_action: "Damage by level",
+  unarmed_strikes: "Damage by level",
 };
 
 const SOURCE_OPTIONS = [
@@ -148,6 +153,17 @@ const sourceOptions = computed(() => (feat ? [...SOURCE_OPTIONS, { value: FEAT_A
 
 /** Heal, temporary hit points and damage can be a fixed amount instead of dice. */
 const alwaysAmount = computed(() => !optionalDamage.value);
+
+/** An extra action and a count of unarmed strikes roll nothing, so they ask for no dice. */
+const rolls = computed(() => effect.kind !== "extra_action" && effect.kind !== "unarmed_strikes");
+
+/** The strike counts as the table edits them (text by level) and back to numbers. */
+const countRows = computed(() => Object.fromEntries(Object.entries(effect.count ?? {}).map(([level, n]) => [level, String(n)])));
+function setCount(rows: Record<string, string>) {
+  const count: Record<string, number> = {};
+  for (const [level, n] of Object.entries(rows)) if (/^\d+$/.test(n) && Number(n) >= 1) count[level] = Number(n);
+  emit("update:effect", { ...effect, count });
+}
 
 /** Heal and damage always have dice; an attack or save may only impose something. */
 const optionalDamage = computed(() => effect.kind === "attack" || effect.kind === "save");

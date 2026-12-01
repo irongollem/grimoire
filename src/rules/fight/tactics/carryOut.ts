@@ -20,6 +20,7 @@ import { actionLimit, actionUseKey, type ActionLimit } from "../../encounterTurn
 import { DISENGAGED, DODGING } from "../stances.ts";
 import type { StatBlockListKey } from "../../statBlock/parseAction.ts";
 import type { TurnOption, UsableAttack } from "../terrain/options/types.ts";
+import type { FeatureRef } from "../allies/features.ts";
 
 export type TurnStep =
   /** The Dodge or Disengage action's condition goes on the mover, until its next turn starts. */
@@ -35,11 +36,12 @@ export type TurnStep =
   /** One use of a limited or recharge ability, as the runner records it. */
   | { type: "spend"; useKey: string; limit: ActionLimit }
   /**
-   * A class feature of a party member the AI plays is used (#1021, `bonusAction.ts`): Second Wind heals, Rage starts, Flurry of Blows
-   * spends its Ki. `targetId` is who a Flurry's swings are at (null for the others). What each does, and what the sheet is
+   * A feature of a party member the AI plays is used (#1021, `bonusAction.ts`), by the role its data gives it: a self `heal` (Second Wind), a `toggle` that gives a
+   * condition (Rage) or `toggle_extend`, which puts it on again, or `strikes`, a Bonus Action of unarmed strikes that spends from a pool (Flurry of Blows). `ref` says which held
+   * feature (and sub-action) is paid; `targetId` is who the strikes are at (null for the others). What each does, and what the sheet is
    * charged, is `take_turn`'s to carry out: the step only says which.
    */
-  | { type: "feature"; feature: "second_wind" | "rage" | "rage_extend" | "flurry"; targetId: string | null }
+  | { type: "feature"; feature: "heal" | "toggle" | "toggle_extend" | "strikes"; ref: FeatureRef; targetId: string | null }
   /** Action Surge's extra action begins (#1021, `surgeCast.ts`): the sheet is charged a use of it, and what follows is the extra action. */
   | { type: "surge" }
   /** The Action or the Bonus Action of the turn is used up. */

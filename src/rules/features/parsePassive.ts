@@ -7,6 +7,7 @@ import {
   ROLL_KINDS,
   SENSES,
   SPEED_OPS,
+  ATTACK_WITHS,
   UNLOCK_SYSTEMS,
   WHEN_ARMORS,
   type Amount,
@@ -332,8 +333,12 @@ function parseBody(kind: string, v: Rec, path: string, errors: string[]): Passiv
       if (v.only !== undefined && v.only !== "pact_weapon") return bad("only: expected pact_weapon");
       return { kind, count, ...(v.only !== undefined ? { only: "pact_weapon" as const } : {}) };
     }
-    case "crit_range":
-      return isCount(v.from) && v.from >= 2 && v.from <= 20 ? { kind, from: v.from } : bad("from: expected a number from 2 to 20");
+    case "crit_range": {
+      if (!isCount(v.from) || v.from < 2 || v.from > 20) return bad("from: expected a number from 2 to 20");
+      if (v.with === undefined) return { kind, from: v.from };
+      if (!Array.isArray(v.with) || v.with.length === 0 || !v.with.every((w) => isMember(ATTACK_WITHS, w))) return bad("with: expected a list of weapon, unarmed or spell");
+      return { kind, from: v.from, with: ATTACK_WITHS.filter((w) => (v.with as unknown[]).includes(w)) };
+    }
     case "armor_restriction": {
       if (!Array.isArray(v.forbids) || v.forbids.length === 0 || !v.forbids.every((g) => isMember(RESTRICTED_GEAR, g))) return bad("forbids: expected a list of light, medium, heavy or shield");
       return { kind, forbids: v.forbids.filter((g) => isMember(RESTRICTED_GEAR, g)) };

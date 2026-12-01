@@ -320,7 +320,7 @@ describe("DamageRiderPicker", () => {
     });
 
     it("uses a Monk's Martial Arts die with the better of Strength and Dexterity", async () => {
-      granted.value = [{ mechanics: { scaling: { label: "Martial Arts Die", values: {} } }, scalingValue: "d6" } as unknown as GrantedFeature];
+      granted.value = [{ mechanics: { scaling: { label: "Martial Arts Die", values: {}, use: "unarmed_die" } }, scalingValue: "d6" } as unknown as GrantedFeature];
       const w = mount(DamageRiderPicker, { props: unarmed });
       await rollButton(w).trigger("click");
       await flushPromises();

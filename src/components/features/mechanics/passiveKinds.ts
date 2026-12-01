@@ -1,5 +1,6 @@
 import {
   ALL_DAMAGE,
+  ATTACK_WITHS,
   DEFENSE_LEVELS,
   MOVEMENTS,
   PROMPT_TRIGGERS,
@@ -379,9 +380,12 @@ const SPECS: Record<PassiveEffectKind, Omit<PassiveKindSpec, "kind">> = {
   crit_range: {
     label: "Critical hit range",
     hint: "Champion: 19.",
-    fields: [{ key: "from", label: "A natural roll of at least", type: "number", min: 2, max: 20 }],
-    blank: () => ({ kind: "crit_range", from: 19 }),
-    describe: (e) => (e.kind === "crit_range" ? `Critical hit on ${e.from}-20` : ""),
+    fields: [
+      { key: "from", label: "A natural roll of at least", type: "number", min: 2, max: 20 },
+      { key: "with", label: "Only attacks with", type: "checks", hint: "Leave all unticked for every attack.", options: options(ATTACK_WITHS, (w) => ({ weapon: "A weapon", unarmed: "Bare hands", spell: "A spell" })[w] ?? w) },
+    ],
+    blank: () => ({ kind: "crit_range", from: 19, with: ["weapon"] }),
+    describe: (e) => (e.kind === "crit_range" ? `Critical hit on ${e.from}-20${e.with === undefined ? "" : `, ${e.with.join(" or ")} attacks only`}` : ""),
   },
   condition: {
     label: "Puts a condition on the bearer",
