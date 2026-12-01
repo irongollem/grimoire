@@ -24,6 +24,7 @@ import { NO_JACK, skillCheckBonus } from "../skillCheck.ts";
 import type { D20Extras } from "../d20.ts";
 import { activeToggles, type GrantedFeature } from "../features/characterFeatures.ts";
 import { ruleExtrasOf } from "../ruleEffects.ts";
+import type { BurdenLevel } from "../../lib/inventory/pack.ts";
 import { characterHpMax, ownHpExtras, type HpMax } from "../hpMax.ts";
 
 /**
@@ -52,6 +53,8 @@ export type PlayerSheetRow = Pick<
   resources_used: PartyMember["resources_used"];
   /** The skills the character is proficient in: what a Stealth or Perception check adds (`playerSkillBonus`). Absent reads as none. */
   skill_proficiencies?: PartyMember["skill_proficiencies"];
+  /** The DM's override of the carrying capacity, which the Encumbrance variant's bands follow (`playerBurdens`). */
+  carry_capacity_override?: PartyMember["carry_capacity_override"];
 };
 
 /**
@@ -122,6 +125,11 @@ export interface PlayerSheets {
    * spending feature is where it is known. Absent until something is spent.
    */
   poolMax?: Record<string, Record<string, number>>;
+  /**
+   * How burdened each member is, by id, when the campaign plays with the Encumbrance variant (`playerBurdens`): their d20 rolls and speed
+   * read it. Absent when the rule is off. A member missing from it could not be weighed (its species was not read), and a burden is never guessed.
+   */
+  burdens?: Readonly<Record<string, BurdenLevel>>;
 }
 
 /** No one in the fight (or a read that has no use for sheets). */
@@ -219,6 +227,8 @@ export function playerD20Extras(sheets: PlayerSheets, memberId: string): D20Extr
     features: memberFeatures(sheets, memberId),
     items: gearEffects(gear).effects,
     ...ruleExtrasOf(member.rule_effects),
+    // How burdened they are, under the Encumbrance variant: on the person, so a Wild Shape form keeps it.
+    ...(sheets.burdens === undefined || sheets.burdens[member.id] === undefined ? {} : { burden: sheets.burdens[member.id] }),
     // What they wear, so an effect that asks about armour or a shield is judged true to life; nothing while Wild Shaped (the form wears none).
     ...(form ? {} : { wearing: wearingOf(gear) }),
     level: member.levels_spent,

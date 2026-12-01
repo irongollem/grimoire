@@ -3,7 +3,7 @@ import type { PartyMember } from "@/types/party.types";
 import { carryCapacity, carrySizeFactor, carryTraitName as carryTraitNameOf } from "@/rules/carryCapacity";
 import { effectiveSize } from "@/rules/speciesStats";
 import { useMemberSpeciesGrants } from "@/composables/features/useSpeciesGrants";
-import { ENCUMBERED_AT, HEAVY_AT, burdenLevel as burdenOf, carryColorClass } from "@/lib/inventory/pack";
+import { ENCUMBERED_AT, HEAVY_AT, burdenLevel as burdenOf, carryColorClass, carryPercent as carryPercentOf } from "@/lib/inventory/pack";
 import { useUpdatePartyMember } from "@/composables/party/useParty";
 import { useActiveParty } from "@/composables/party/useActiveParty";
 import { useCurrency } from "@/composables/currency/useCurrency";
@@ -47,9 +47,7 @@ export function useCharacterPurse(member: Ref<PartyMember | null>, totalCarriedW
   const effectiveCapacity = computed(() =>
     carryCapacity(member.value?.str ?? 10, carryFactor.value, member.value?.carry_capacity_override ?? null),
   );
-  const carryPercent = computed(() =>
-    effectiveCapacity.value > 0 ? Math.min(100, (totalCarriedWeight.value / effectiveCapacity.value) * 100) : 0,
-  );
+  const carryPercent = computed(() => carryPercentOf(totalCarriedWeight.value, effectiveCapacity.value));
   const carryColor = computed(() => carryColorClass(carryPercent.value));
   const encumberedThreshold = computed(() =>
     member.value ? member.value.str * 5 * carryFactor.value : 0,

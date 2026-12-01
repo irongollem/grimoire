@@ -286,6 +286,7 @@ import { characterSpeeds, speedLine } from "@/rules/fight/creatureSpeed";
 import { memberD20Extras } from "@/composables/encounters/runnerD20";
 import { useCampaignGrants } from "@/composables/features/useGrantedClassFeatures";
 import { useWornGear } from "@/composables/party/useWornGear";
+import { useCarryBurden } from "@/composables/party/useCarryBurden";
 import DollAskNotice from "./DollAskNotice.vue";
 import CompanionCard from "./CompanionCard.vue";
 import KeyStat from "./KeyStat.vue";
@@ -382,12 +383,13 @@ const portrait = computed(() => {
 // speeds, with its gear left out, as the sheet does.
 const speedGrants = useCampaignGrants();
 const speedGear = useWornGear();
+const { burdenOfGranted } = useCarryBurden();
 const { ruleset: speedRuleset } = useTableRuleset();
 const displaySpeed = computed(() => {
   const form = member.wildshape_state;
   const block = form ? storedMonsters.value.get(form.monster_id)?.stat_block : undefined;
   const extras = speedGrants.ready.value
-    ? memberD20Extras(member, speedGrants.grantedFor(member), block ?? null, { worn: speedGear.wornGearFor(member.id), ready: speedGear.isReady.value })
+    ? memberD20Extras(member, speedGrants.grantedFor(member), block ?? null, { worn: speedGear.wornGearFor(member.id), ready: speedGear.isReady.value, burden: burdenOfGranted(member, speedGrants.grantedFor(member)) })
     : {};
   return speedLine(
     characterSpeeds({

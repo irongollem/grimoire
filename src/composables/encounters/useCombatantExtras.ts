@@ -2,6 +2,8 @@ import { useCampaignGrants } from "@/composables/features/useGrantedClassFeature
 import { memberD20Extras, wornForm } from "@/composables/encounters/runnerD20";
 import { gearSettled } from "@/composables/party/d20Gear";
 import { useWornGear } from "@/composables/party/useWornGear";
+import { useCarryBurden } from "@/composables/party/useCarryBurden";
+import { engineFeaturesOf } from "@/rules/features/classEngine";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import type { D20Extras } from "@/rules/d20";
 import type { RunCombatant } from "@/types/encounter.types";
@@ -17,6 +19,7 @@ export function useCombatantExtras(members: () => readonly PartyMember[] | undef
   const store = useEncounterRunStore();
   const grants = useCampaignGrants();
   const { wornGearFor, isReady: gearReady } = useWornGear();
+  const { burdenFor } = useCarryBurden();
 
   async function extrasFor(c: RunCombatant): Promise<D20Extras> {
     if (!c.party_member_id) return {};
@@ -24,7 +27,8 @@ export function useCombatantExtras(members: () => readonly PartyMember[] | undef
     if (!member) return {};
     await grants.settled();
     await gearSettled(gearReady);
-    return memberD20Extras(member, grants.grantedFor(member), wornForm(c, store.availableMonsters), { worn: wornGearFor(member.id), ready: gearReady.value });
+    const granted = grants.grantedFor(member);
+    return memberD20Extras(member, granted, wornForm(c, store.availableMonsters), { worn: wornGearFor(member.id), ready: gearReady.value, burden: burdenFor(member, granted === undefined ? [] : engineFeaturesOf(granted)) });
   }
 
   return { extrasFor };

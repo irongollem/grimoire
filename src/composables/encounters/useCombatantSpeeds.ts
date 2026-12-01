@@ -1,6 +1,8 @@
 import { useCampaignGrants } from "@/composables/features/useGrantedClassFeatures";
 import { memberD20Extras, wornForm } from "@/composables/encounters/runnerD20";
 import { useWornGear } from "@/composables/party/useWornGear";
+import { useCarryBurden } from "@/composables/party/useCarryBurden";
+import { engineFeaturesOf } from "@/rules/features/classEngine";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
 import { combatantSpeeds } from "@/rules/fight/combatantSpeeds";
 import type { CreatureSpeeds } from "@/rules/fight/creatureSpeed";
@@ -22,16 +24,18 @@ export function useCombatantSpeeds(sources: {
 }) {
   const grants = useCampaignGrants();
   const { wornGearFor, isReady: gearReady } = useWornGear();
+  const { burdenFor } = useCarryBurden();
   const { ruleset } = useTableRuleset();
 
   /** Null when nothing on the board says its speed. */
   function speedsOf(c: RunCombatant): CreatureSpeeds | null {
     const all = sources.members();
     const member = c.party_member_id === undefined ? undefined : all.find((m) => m.id === c.party_member_id);
+    const granted = member === undefined ? undefined : grants.grantedFor(member);
     const extras =
       member === undefined || !grants.ready.value
         ? {}
-        : memberD20Extras(member, grants.grantedFor(member), wornForm(c, sources.monsters()), { worn: wornGearFor(member.id), ready: gearReady.value });
+        : memberD20Extras(member, granted, wornForm(c, sources.monsters()), { worn: wornGearFor(member.id), ready: gearReady.value, burden: burdenFor(member, granted === undefined ? [] : engineFeaturesOf(granted)) });
     return combatantSpeeds(c, { monsters: sources.monsters(), npcs: sources.npcs(), members: all }, { extras, ruleset: ruleset.value });
   }
 

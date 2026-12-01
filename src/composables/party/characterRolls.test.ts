@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { IMPROVISED_ATTACK, spellAttackArgs, spellAttackArgsWithoutCaster, THROWN_ATTACK, UNARMED_ATTACK, weaponAttackFacts, type AttackFacts } from "./characterRolls";
 import { testRolls } from "@/test/characterRolls";
+import { characterRolls } from "./characterRolls";
 
 const poisoned = { conditions: [{ name: "Poisoned" }] };
 
@@ -143,5 +144,44 @@ describe("what the fight's events do to the character, on every roll", () => {
     const rolls = testRolls({ rule_effects: [own] } as never, { fightEffects: held([bonus(2)]) });
     expect(rolls.save("con").bonus).toBe(3);
     expect(testRolls({ rule_effects: [own] } as never).save("con").bonus).toBe(1);
+  });
+});
+
+describe("the optional rules on the sheet's rolls (#911 wave 10b)", () => {
+  const FLAT = { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
+  const rollsWith = (extra: { flanking?: () => "unknown" | undefined; burden?: "encumbered" | "heavily_encumbered" | "over_encumbered" }) =>
+    characterRolls({
+      member: () => ({ ...FLAT, proficiency_bonus: 2, conditions: [], class_choices: {}, skill_proficiencies: {}, id: "pm" }) as never,
+      features: () => [],
+      level: () => 1,
+      scores: () => FLAT,
+      ruleset: () => "2014",
+      settled: () => Promise.resolve(),
+      ...(extra.flanking === undefined ? {} : { flanking: extra.flanking }),
+      ...(extra.burden === undefined ? {} : { gear: () => ({ burden: extra.burden }) }),
+    });
+
+  // Bug caught: the sheet's melee attack in a fight never offering Flanking, so a player on the phone could not claim it.
+  it("offers Flanking on a melee attack while the character is in a live fight at a table that plays with it", () => {
+    const answer = rollsWith({ flanking: () => "unknown" }).attack({ delivery: "melee" });
+    expect(answer.mode).toBe("normal");
+    expect(answer.offers.map((o) => o.source.label)).toEqual(["Flanking"]);
+  });
+
+  it("offers nothing when the rule is off or no fight is live, or for a ranged attack", () => {
+    expect(rollsWith({}).attack({ delivery: "melee" }).offers).toEqual([]);
+    expect(rollsWith({ flanking: () => undefined }).attack({ delivery: "melee" }).offers).toEqual([]);
+    expect(rollsWith({ flanking: () => "unknown" }).attack({ delivery: "ranged" }).offers).toEqual([]);
+  });
+
+  // Bug caught: the burden handed to the sheet's rolls with the gear but dropped before the d20, so a heavy character rolled straight.
+  it("rolls a heavily encumbered character's weapon attack, Strength check and Dexterity save at disadvantage, and its speed down", () => {
+    const heavy = rollsWith({ burden: "heavily_encumbered" });
+    expect(heavy.attack({ delivery: "melee", with: "weapon" }).mode).toBe("disadvantage");
+    expect(heavy.check("str").mode).toBe("disadvantage");
+    expect(heavy.save("dex").mode).toBe("disadvantage");
+    expect(heavy.initiative().mode).toBe("disadvantage");
+    expect(rollsWith({}).attack({ delivery: "melee", with: "weapon" }).mode).toBe("normal");
+    expect(rollsWith({ burden: "encumbered" }).check("str").mode).toBe("normal");
   });
 });

@@ -226,28 +226,32 @@ registerOptionalRule({
 });
 
 // ── Encumbrance ───────────────────────────────────────────────────────────────
+// The effects are the system's own, in code (`systems/dnd5e/optionalRules/encumbranceEffects.ts`); this row only says whether the table plays with it.
 registerOptionalRule({
   key: "encumbrance",
   name: "Encumbrance",
-  summary: "Carrying too much gear slows you down and hampers your abilities.",
+  summary: "A heavy pack slows a character down and hampers their Strength, Dexterity and Constitution rolls.",
   description:
-    "When using this variant rule, the amount of gear you carry affects your speed and capabilities.\n\n" +
-    "**Encumbered** (STR × 5+ lbs): Speed −10 ft.\n" +
-    "**Heavily Encumbered** (STR × 10+ lbs): Speed −20 ft, disadvantage on ability checks, attack rolls, and saving throws using STR, DEX, or CON.\n" +
-    "**Over Encumbered** (STR × 15+ lbs): Speed 0.\n\n" +
-    "The thresholds follow the creature's size: Large creatures use twice them, and a creature with a trait that counts it as one size larger (Powerful Build and the like) moves up one step.",
+    "The variant rule from the Player's Handbook: what a character carries matters. The weight is the one the Inventory screen adds up, and it counts for **characters only**: monsters carry no weight here.\n\n" +
+    "**Encumbered** (more than 5 x Strength): Speed drops by 10 feet.\n" +
+    "**Heavily encumbered** (more than 10 x Strength): Speed drops by 20 feet, and the character has disadvantage on ability checks, attack rolls and saving throws that use Strength, Dexterity or Constitution. A weapon or unarmed attack counts; a spell attack, made with the spellcasting ability, does not.\n" +
+    "**Over capacity** (more than 15 x Strength): Speed 0, on top of the above.\n\n" +
+    "Large creatures use twice those numbers, and a trait that counts a character as one size larger for carrying (Powerful Build and the like) moves them up one step. A capacity the DM has set on the character's pack moves the bands with it.\n\n" +
+    "With the rule on, the effects reach every roll and speed the character has: the sheet, the runner, the AI table and the fight the server plays, each naming the reason (\"Disadvantage: Heavily encumbered\"). The Inventory screen shows the burden's name, picture and bands. With it off, the Inventory shows the weight and the capacity and no burden, and nothing changes in play.",
   dmOnly: false,
 });
 
 // ── Flanking ──────────────────────────────────────────────────────────────────
+// The geometry is in code (`rules/fight/terrain/flanking.ts`); this row only says whether the table plays with it.
 registerOptionalRule({
   key: "flanking",
   name: "Flanking",
   summary:
-    "Two allies threatening the same enemy from opposite sides grant advantage.",
+    "A creature has advantage on melee attacks against an enemy when an ally of its stands opposite, on the other side of that enemy.",
   description:
-    "When a creature and at least one of its allies are adjacent to an enemy and on opposite sides or corners of the enemy's space, they are **flanking** that enemy.\n\n" +
-    "A creature can't flank an enemy that it can't see. A creature also can't flank while it is incapacitated. Large or larger creatures occupy multiple squares; use DM discretion for flanking angles.",
+    "The optional rule from the Dungeon Master's Guide. A creature has **advantage on melee attack rolls** against an enemy when it and an ally of its are each within 5 feet of that enemy and stand on **opposite sides or opposite corners** of its space. The ally must be able to act (not incapacitated) and able to see the enemy.\n\n" +
+    "It works for any creature of any size, monsters and characters alike: for a larger creature the line between the two centres has to cross the enemy's space from one side, or corner, to the opposite one. It is for melee attacks only, and advantage never stacks: with another advantage it counts once, and it cancels against a disadvantage as usual.\n\n" +
+    "**On a map with places,** it applies by itself and the roll says who flanks (\"Flanking: Brenna\"). It applies in the runner, in the fights the server plays and at the AI table, and the AI weighs it: a creature picks a square that flanks when it can. **With no map, or when someone has no place on it,** the roll prompt of a melee attack offers it as a tick, off until the attacker chooses it. A character's own attack from the sheet offers it the same way during a live fight.",
   dmOnly: false,
 });
 

@@ -100,6 +100,7 @@ export function turnOptions(input: TurnOptionsInput): TurnOption[] {
     // A Hidden mover is seen by no one, so no one gets an opportunity attack as it leaves (PHB 2014 ch. 9: "a hostile creature that you can see").
     enemies: isHidden(mover.conditions) ? [] : hostiles.map((h) => ({ id: h.instance_id, box: boxOf(h), reachFeet: input.reachOf(h), reactionUsed: h.reactionUsed === true, cannotReact: cannotReactWhileSurprised(h, input.ruleset), incapacitated: isIncapacitated(h.conditions) })),
     ruleset: input.ruleset,
+    ...(input.flanking === true ? { flanking: input.factions ?? [] } : {}),
     exposureMemo: new Map(),
     exitsByCell: exitsByCellOf(map.exits),
   };

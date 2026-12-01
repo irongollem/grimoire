@@ -96,7 +96,7 @@ A `combat_ready` boolean (default true) toggles per companion via a "With Party"
 
 ### Inventory tab on the member page
 
-`/party/:id` mounts `PlayerCharacterView` with `show-inventory`, which adds an Inventory tab (between Combat and Lore) drawing `CharacterInventory` for that character: paper doll, purse, carry weight, belt, backpack and containers, with the DM's identify and curse-reveal controls. The tab is kept in `?tab=`, so `/party/<id>?tab=inventory` deep-links (the cursed-items widget uses it). The party stash is not repeated there.
+`/party/:id` mounts `PlayerCharacterView` with `show-inventory`, which adds an Inventory tab (between Combat and Lore) drawing `CharacterInventory` for that character: paper doll, purse, carry weight, belt, backpack and containers, with the DM's identify and curse-reveal controls. The tab is kept in `?tab=`, so `/party/<id>?tab=inventory` deep-links (the cursed-items widget uses it). The party stash is not repeated there. The carry-weight card shows the weight and the capacity always; the burden (its name, the paper doll's burden picture, the one-third and two-thirds bands and the colour of the bar) only at a table that plays with the Encumbrance variant (#911 wave 10b), whose effects on speed and rolls are described in combat-encounters.md "Flanking and Encumbrance in a fight".
 
 ### Packs
 

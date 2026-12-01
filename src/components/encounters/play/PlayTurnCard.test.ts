@@ -9,6 +9,8 @@ import type { Monster } from "@/types/monster.types";
 import { RUNNER_TAKE_TURN, createRunnerTakeTurn } from "@/components/encounters/runnerResolve";
 import PlayTurnCard from "./PlayTurnCard.vue";
 
+vi.mock("@/composables/party/useCarryBurden", async () => (await import("@/test/optionalRulesFake")).carryBurdenFake());
+vi.mock("@/composables/encounters/useFlanking", async () => (await import("@/test/optionalRulesFake")).flankingFake());
 const mocks = vi.hoisted(() => ({
   classes: [] as unknown[],
   /** What the card handed `useTurnPrompts`, and what it should answer. */

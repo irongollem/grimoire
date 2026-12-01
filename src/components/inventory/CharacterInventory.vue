@@ -53,6 +53,7 @@
     <!-- ═══ CARRY WEIGHT ═══ -->
     <PlayerCarryWeight
       :has-member="!!member"
+      :show-burden="encumbranceOn"
       :burden-picture="burdenDollPicture"
       :burden-level="burdenLevel"
       :carry-trait-name="carryTraitName"
@@ -192,6 +193,8 @@ import { useCharacterPurse } from "@/composables/items/useCharacterPurse";
 import { inventoryItemRef } from "@/lib/itemRef";
 import { uniqueCatalogueMatch } from "@/lib/items/itemCatalogueNames";
 import { extradimensionalCheck, itemWeightMap, packSlices, packWeights, stashRows } from "@/lib/inventory/pack";
+import { useIsRuleEnabled } from "@/composables/rules/useOptionalRules";
+import { ENCUMBRANCE_RULE } from "@/systems/dnd5e/optionalRules/encumbranceEffects";
 import { equipSlotOptions, type EquipOption } from "@/components/inventory/itemDetailSummary";
 import { inventoryItemWeight, inventoryItemWeightPerUnit } from "@/rules/inventoryWeight";
 import type { InventorySlot, PartyInventoryItem } from "@/types/inventory.types";
@@ -305,6 +308,9 @@ const {
   openCoinGive,
   submitCoinGive,
 } = useCharacterPurse(member, totalCarriedWeight);
+
+// The burden tier (its name, picture, bands and colour) belongs to the Encumbrance variant: the weight and the capacity show either way.
+const encumbranceOn = useIsRuleEnabled(ENCUMBRANCE_RULE);
 
 // ── Paper doll (#975) ──────────────────────────────────────────────────────────
 const campaign = useCampaignStore();

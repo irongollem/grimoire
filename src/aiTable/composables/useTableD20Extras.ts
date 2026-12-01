@@ -3,6 +3,7 @@ import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
 import { useWildshapeForm } from "@/composables/party/useWildshapeForm";
 import { useWornGear } from "@/composables/party/useWornGear";
+import { useCarryBurden } from "@/composables/party/useCarryBurden";
 import { levelsSpent } from "@/lib/party/classLabel";
 import { d20GearOf } from "@/composables/party/d20Gear";
 import { ruleExtrasOf } from "@/rules/ruleEffects";
@@ -20,6 +21,7 @@ export function useTableD20Extras(member: MaybeRefOrGetter<PartyMember | null | 
   const { jack } = useJackOfAllTrades(member);
   const { activeWildshape } = useWildshapeForm(member);
   const { wornGearFor, isReady: gearReady } = useWornGear();
+  const { burdenFor } = useCarryBurden();
   const classes = useCharacterClasses(computed(() => toValue(member)?.id ?? null));
   return computed<D20Extras | null>(() => {
     const m = toValue(member);
@@ -31,7 +33,7 @@ export function useTableD20Extras(member: MaybeRefOrGetter<PartyMember | null | 
       toggles: [...activeToggles(m.class_choices)],
       abilityScores: { str: m.str, dex: m.dex, con: m.con, int: m.int, wis: m.wis, cha: m.cha },
       ...ruleExtrasOf(m.rule_effects),
-      ...d20GearOf(wornGearFor(m.id), { ready: true, shaped: activeWildshape.value !== null }),
+      ...d20GearOf(wornGearFor(m.id), { ready: true, shaped: activeWildshape.value !== null, burden: burdenFor(m, jack.value.features) }),
     };
   });
 }

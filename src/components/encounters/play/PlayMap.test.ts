@@ -6,6 +6,8 @@ import { defineComponent, effectScope, ref } from "vue";
 import { useHotkeys } from "@/composables/useHotkeys";
 import type { RunCombatant } from "@/types/encounter.types";
 
+vi.mock("@/composables/encounters/useFlanking", async () => (await import("@/test/optionalRulesFake")).flankingFake());
+vi.mock("@/composables/party/useCarryBurden", async () => (await import("@/test/optionalRulesFake")).carryBurdenFake());
 const s = vi.hoisted(() => ({
   doorAt: null as string | null,
   paintFog: vi.fn(),

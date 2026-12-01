@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import PlayerEncounterMapView from "./PlayerEncounterMapView.vue";
 
 // A 1000px image of 20 cells is 50px a square at scale 1; the host sits at the page origin in jsdom.
+vi.mock("@/composables/party/useCarryBurden", async () => (await import("@/test/optionalRulesFake")).carryBurdenFake());
+vi.mock("@/composables/encounters/useFlanking", async () => (await import("@/test/optionalRulesFake")).flankingFake());
 const h = vi.hoisted(() => ({
   phone: true,
   isMapLive: false,

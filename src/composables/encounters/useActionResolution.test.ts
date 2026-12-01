@@ -9,6 +9,8 @@ import { useEncounterRunStore } from "@/stores/encounterRun";
 
 const promptRoll = vi.fn();
 const ruleset = ref<"2014" | "2024">("2024");
+vi.mock("@/composables/party/useCarryBurden", async () => (await import("@/test/optionalRulesFake")).carryBurdenFake());
+vi.mock("@/composables/encounters/useFlanking", async () => (await import("@/test/optionalRulesFake")).flankingFake());
 vi.mock("@/composables/dice/usePromptedRoll", () => ({ usePromptedRoll: () => ({ promptRoll }) }));
 vi.mock("@/composables/rules/useRuleset", () => ({ useTableRuleset: () => ({ ruleset }) }));
 // A party member whose sheet AC (17) differs from the stale copy on the combatant.

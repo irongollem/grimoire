@@ -134,6 +134,7 @@ import { useMemberGrants } from "@/composables/features/useGrantedClassFeatures"
 import { combatantSpeeds } from "@/rules/fight/combatantSpeeds";
 import { speedLine } from "@/rules/fight/creatureSpeed";
 import { useWornGear } from "@/composables/party/useWornGear";
+import { useCarryBurden } from "@/composables/party/useCarryBurden";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { classLabel } from "@/lib/party/classLabel";
 import { useArmorClass } from "@/composables/party/useArmorClass";
@@ -231,7 +232,8 @@ function saveBonus(key: SaveKey): number {
 // effects are in it once, so the save shown here (entry + the engine's flat bonus) is the one `useRunnerRolls` rolls.
 const grants = useMemberGrants(() => member);
 const { wornGearFor, isReady: gearReady } = useWornGear();
-const extras = computed(() => memberD20Extras(member, grants.granted.value, wornForm(combatant, monsters), { worn: wornGearFor(member.id), ready: gearReady.value }));
+const { burdenOfGranted } = useCarryBurden();
+const extras = computed(() => memberD20Extras(member, grants.granted.value, wornForm(combatant, monsters), { worn: wornGearFor(member.id), ready: gearReady.value, burden: burdenOfGranted(member, grants.granted.value) }));
 const playerSaves = computed<Record<string, SaveEntry>>(() => {
   const creature = { conditions: member.conditions, ...extras.value };
   return Object.fromEntries(

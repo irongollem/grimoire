@@ -203,6 +203,7 @@ import type { D20Extras } from "@/rules/d20";
 import { memberD20Extras, wornForm } from "@/composables/encounters/runnerD20";
 import { gearSettled } from "@/composables/party/d20Gear";
 import { useWornGear } from "@/composables/party/useWornGear";
+import { useCarryBurden } from "@/composables/party/useCarryBurden";
 import { rollParsed } from "@/lib/dice/roller";
 import type { RollResult } from "@/lib/dice/roller";
 import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
@@ -329,12 +330,13 @@ const selectedMember = computed(() => {
 // to settle rather than score on a half-loaded answer; a monster, NPC or companion holds none.
 const grants = useMemberGrants(() => (selectedCombatant.value?.type === "player" ? selectedMember.value : null));
 const { wornGearFor, isReady: gearReady } = useWornGear();
+const { burdenOfGranted } = useCarryBurden();
 async function selectedExtras(): Promise<D20Extras> {
   const m = selectedCombatant.value?.type === "player" ? selectedMember.value : null;
   if (!m) return {};
   await grants.settled();
   await gearSettled(gearReady);
-  return memberD20Extras(m, grants.granted.value, wornForm(selectedCombatant.value!, props.monsters), { worn: wornGearFor(m.id), ready: gearReady.value });
+  return memberD20Extras(m, grants.granted.value, wornForm(selectedCombatant.value!, props.monsters), { worn: wornGearFor(m.id), ready: gearReady.value, burden: burdenOfGranted(m, grants.granted.value) });
 }
 
 const selectedCompanion = computed(() => {
