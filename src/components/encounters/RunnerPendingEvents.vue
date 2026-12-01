@@ -66,6 +66,7 @@ import { useCompanions } from "@/composables/encounters/useCompanions";
 import { useOwnSaveRoll } from "@/composables/encounters/useEventSaves";
 import { useParty } from "@/composables/party/useParty";
 import { useToast } from "@/composables/useToast";
+import { parsePassive } from "@/rules/features/parsePassive";
 import { SAVE_STATS } from "@/rules/characterCreation";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import type { SaveAbility } from "@/types/statBlock.types";
@@ -109,7 +110,9 @@ function isPlayed(instanceId: string): boolean {
 }
 
 function whatItDoes(event: PendingEvent): string {
-  const rules = event.effects.map(describePassive).join("; ");
+  // Through the engine's parser: an event can come from an imported file, and one rule it cannot read must not take the card down.
+  const parsed = event.effects.flatMap((effect) => parsePassive([effect], []) ?? []);
+  const rules = parsed.length > 0 ? parsed.map(describePassive).join("; ") : "Nothing the rules can read";
   if (event.save === null) return rules;
   const stat = SAVE_STATS.find((s) => s.key === event.save?.ability);
   return `${stat === undefined ? event.save.ability : stat.label} save, DC ${event.save.dc}. On a failure: ${rules}`;

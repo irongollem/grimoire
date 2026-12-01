@@ -8,8 +8,7 @@ CREATE FUNCTION private.tracker_start(p_tracker jsonb) RETURNS integer
     LANGUAGE sql IMMUTABLE
     SET search_path TO ''
     AS $$
-  select greatest(private.json_int(p_tracker -> 'min', 0), least(private.json_int(p_tracker -> 'max', 0),
-           private.json_int(p_tracker -> 'start', private.json_int(p_tracker -> 'min', 0))));
+  select private.tracker_clamp(p_tracker, private.json_int(p_tracker -> 'start', private.json_int(p_tracker -> 'min', 0)));
 $$;
 
 --

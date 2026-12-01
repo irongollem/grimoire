@@ -127,16 +127,20 @@ describe("RestDialog hit points", () => {
       global: { stubs: { AppModal: { template: "<div><slot /></div>" }, ModalHeader: true } },
     });
     await wrapper.findAll("button").find((b) => b.text() === "Sleep")?.trigger("click");
-    return wrapper.emitted("confirm")?.[0]?.[0];
+    return { wrapper, confirmed: wrapper.emitted("confirm")?.[0] };
   }
 
-  it("heals to the composed maximum", async () => {
-    expect(await longRest([])).toMatchObject({ current_hp: 35 });
+  it("shows the composed maximum, and the one it will have once Exhaustion eases", async () => {
+    expect((await longRest([])).wrapper.text()).toMatch(/\/\s*35/);
+    expect((await longRest([{ name: "Exhaustion", level: 4 }])).wrapper.text()).toMatch(/\/\s*35/);
+    expect((await longRest([{ name: "Exhaustion", level: 5 }])).wrapper.text()).toMatch(/\/\s*17/);
   });
 
-  it("heals to the maximum it will have once Exhaustion eases", async () => {
-    expect(await longRest([{ name: "Exhaustion", level: 4 }])).toMatchObject({ current_hp: 35 });
-    expect(await longRest([{ name: "Exhaustion", level: 5 }])).toMatchObject({ current_hp: 17 });
+  // Bug caught: hit points worked out before the rest moved a tracker that changes the maximum.
+  it("asks for full healing and leaves the number to the rest", async () => {
+    const { confirmed } = await longRest([]);
+    expect(confirmed?.[0]).not.toHaveProperty("current_hp");
+    expect(confirmed?.[2]).toBe("full");
   });
 });
 
