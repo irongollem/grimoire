@@ -4,7 +4,7 @@
       <div class="min-w-0">
         <span class="text-label-lg font-semibold text-muted-foreground">Levels</span>
         <p class="mt-0.5 text-caption italic text-muted-foreground">
-          The party gains a level when the story reaches a milestone. Each player then levels up their own character.
+          When the story reaches a milestone the party level rises, and you hand out the level. Each player then spends it on their own character.
         </p>
       </div>
       <label class="flex shrink-0 items-center gap-2 text-label text-muted-foreground">

@@ -85,6 +85,7 @@ async function levelUpEveryone() {
   const ok = await confirm(`Give every character a level? ${count === 1 ? "1 character" : `${count} characters`} will get one.`, {
     title: "Level up everyone",
     confirmLabel: "Give a level",
+    danger: false,
   });
   if (!ok) return;
   try {
