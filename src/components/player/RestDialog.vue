@@ -154,7 +154,7 @@
         variant="primary"
         size="sm"
         :label="mode === 'short' ? 'Finish Rest' : 'Sleep'"
-        :disabled="!classesReady"
+        :disabled="!canConfirm"
         @click="confirm"
       />
     </div>
@@ -261,6 +261,9 @@ const afterRestConditions = computed(() =>
 );
 const memberHp = computed(() => (props.mode === "long" ? hpWith(afterRestConditions.value) : ownHp.value));
 
+// A rest writes current hit points from the maximum, so it waits for the features and gear that make it, as for the class rows.
+const canConfirm = computed(() => classesReady.value && memberHp.value.known);
+
 const previewHp = computed(() => {
   if (props.mode === "long") return memberHp.value.max;
   return Math.min(
@@ -309,7 +312,7 @@ const hasSpellSlots = computed(() => props.effectiveSpellSlots.length > 0);
 // ── Confirm ───────────────────────────────────────────────────────────────────
 
 function confirm() {
-  if (!classesReady.value) return;
+  if (!canConfirm.value) return;
   const update: PartyMemberUpdate = {};
   if (props.mode === "short") {
     // HP from hit dice

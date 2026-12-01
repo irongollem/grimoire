@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
 import { useCampaignStore } from "@/stores/campaign";
 import { useParty } from "@/composables/party/useParty";
-import { useHpMax } from "@/composables/party/useHpMax";
+import { HP_MAX_UNKNOWN, useHpMax } from "@/composables/party/useHpMax";
 import { useCurrency } from "@/composables/currency/useCurrency";
 import { createNpc, queueNpcEmbedding } from "@/composables/npcs/useNpcs";
 import { createItem, queueItemEmbedding } from "@/composables/items/useItems";
@@ -354,7 +354,7 @@ export function useApplyEffects() {
   const { currency } = useCurrency();
   // A bruise or a rest heals up to the maximum the rules give, so the character comes from the party the screen already holds.
   const party = useParty();
-  const { hpMaxFor, settled } = useHpMax();
+  const { hpMaxFor, isKnown: isHpMaxKnown, settled } = useHpMax();
   return useMutation({
     mutationFn: async (args: {
       partyMemberId: string;
@@ -384,6 +384,7 @@ export function useApplyEffects() {
       await settled();
       const character = party.data.value?.find((m) => m.id === args.partyMemberId);
       if (character === undefined) throw new Error("The character is not in the loaded party.");
+      if (!isHpMaxKnown()) throw new Error(HP_MAX_UNKNOWN);
       const maxHp = hpMaxFor(character, row.conditions).max;
 
       // One statement carries the lot: the server adds the gain, pays the cost with

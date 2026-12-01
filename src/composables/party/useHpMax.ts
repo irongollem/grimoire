@@ -19,11 +19,16 @@ export interface MemberHp {
   tip: string;
   /** The maximum's parts. */
   parts: HpMax["parts"];
+  /** Whether the features and the worn gear are both loaded. Until then `max` is only what is loaded: show it, never write against it. */
+  known: boolean;
 }
 
 function hpOf(member: PartyMember, hp: HpMax, known: boolean): MemberHp {
-  return { max: hp.max, current: known ? shownHp(member.current_hp, hp.max) : member.current_hp, tip: hpMaxTip(hp), parts: hp.parts };
+  return { max: hp.max, current: known ? shownHp(member.current_hp, hp.max) : member.current_hp, tip: hpMaxTip(hp), parts: hp.parts, known };
 }
+
+/** What a write says when it cannot know the maximum. */
+export const HP_MAX_UNKNOWN = "This character's features and gear have not loaded, so hit points were not changed. Try again.";
 
 /**
  * The hit point maximum of every party member on a roster (the party page, the dashboard, the explore panel, the runner), as
@@ -35,6 +40,7 @@ export function useHpMax() {
   const grants = useCampaignGrants();
   const gear = useWornGear();
   const { ruleset } = useTableRuleset();
+  const isKnown = (): boolean => grants.ready.value && gear.isReady.value;
 
   function hpMaxFor(member: PartyMember, conditions?: readonly AppliedCondition[]): HpMax {
     const extras = grants.ready.value ? memberD20Extras(member, grants.grantedFor(member), null, { worn: gear.wornGearFor(member.id), ready: gear.isReady.value }) : {};
@@ -43,7 +49,7 @@ export function useHpMax() {
 
   /** The member's maximum and current hit points, as above. */
   function hpFor(member: PartyMember, conditions?: readonly AppliedCondition[]): MemberHp {
-    return hpOf(member, hpMaxFor(member, conditions), grants.ready.value);
+    return hpOf(member, hpMaxFor(member, conditions), isKnown());
   }
 
   async function settled(): Promise<void> {
@@ -51,7 +57,13 @@ export function useHpMax() {
     await gearSettled(gear.isReady);
   }
 
-  return { hpMaxFor, hpFor, isReady: grants.ready, settled };
+  /** `settled`, and whether everything arrived: what a write from a roster asks, as `useMemberHpMax().readyToWrite` does for one. */
+  async function readyToWrite(): Promise<boolean> {
+    await settled();
+    return isKnown();
+  }
+
+  return { hpMaxFor, hpFor, isKnown, isReady: grants.ready, settled, readyToWrite };
 }
 
 /**
@@ -69,7 +81,7 @@ export function useMemberHpMax(member: MaybeRefOrGetter<PartyMember>) {
     const m = toValue(member);
     const granted = grants.granted.value;
     const extras = granted === undefined ? {} : memberD20Extras(m, granted, null, { worn: gear.wornGearFor(m.id), ready: gear.isReady.value });
-    return hpOf(m, characterHpMax({ member: m, creature: { ...extras, conditions: conditions ?? m.conditions ?? [] }, ruleset: ruleset.value }), granted !== undefined);
+    return hpOf(m, characterHpMax({ member: m, creature: { ...extras, conditions: conditions ?? m.conditions ?? [] }, ruleset: ruleset.value }), granted !== undefined && gear.isReady.value);
   }
   const hp = computed<MemberHp>(() => hpWith());
 
@@ -78,7 +90,17 @@ export function useMemberHpMax(member: MaybeRefOrGetter<PartyMember>) {
     await gearSettled(gear.isReady);
   }
 
-  return { hp, hpWith, settled };
+  /**
+   * Waits for the features and the gear and says whether they arrived. Every write that heals or damages asks first: the maximum
+   * known before then can be lower than the real one, and the pools cap the current hit points to it (`ownPools`), so saving
+   * from them would take hit points away for good.
+   */
+  async function readyToWrite(): Promise<boolean> {
+    await settled();
+    return hp.value.known;
+  }
+
+  return { hp, hpWith, settled, readyToWrite };
 }
 
 /**

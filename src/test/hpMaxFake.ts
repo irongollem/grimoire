@@ -19,20 +19,21 @@ export const TOUGHNESS: EngineFeature = {
   mechanics: { passive: [{ kind: "hp_max", add: [{ kind: "level", of: "character", per: 1 }] }] },
 };
 
-export function hpMaxFake(input: { features?: readonly EngineFeature[]; level?: number } = {}) {
-  const { features = [], level = 5 } = input;
+export function hpMaxFake(input: { features?: readonly EngineFeature[]; level?: number; known?: () => boolean } = {}) {
+  const { features = [], level = 5, known = () => true } = input;
   const maxOf = (m: Stored, conditions?: readonly AppliedCondition[]): HpMax =>
     characterHpMax({ member: m, creature: { conditions: conditions ?? m.conditions ?? [], features, level }, ruleset: "2014" });
   const hpOf = (m: Stored, conditions?: readonly AppliedCondition[]) => {
     const hp = maxOf(m, conditions);
-    return { max: hp.max, current: shownHp(m.current_hp, hp.max), tip: hpMaxTip(hp), parts: hp.parts };
+    return { max: hp.max, current: shownHp(m.current_hp, hp.max), tip: hpMaxTip(hp), parts: hp.parts, known: known() };
   };
   return {
-    useHpMax: () => ({ hpFor: hpOf, hpMaxFor: maxOf, isReady: ref(true), settled: async () => {} }),
+    useHpMax: () => ({ hpFor: hpOf, hpMaxFor: maxOf, isReady: ref(true), isKnown: known, settled: async () => {}, readyToWrite: async () => known() }),
     useMemberHpMax: (member: MaybeRefOrGetter<Stored>) => ({
       hp: computed(() => hpOf(toValue(member))),
       hpWith: (conditions?: readonly AppliedCondition[]) => hpOf(toValue(member), conditions),
       settled: async () => {},
+      readyToWrite: async () => known(),
     }),
     useCombatantHpMax: () => ({
       maxOf: (c: { max_hp: number; conditions: readonly AppliedCondition[] }) => characterHpMax({ member: c, creature: { conditions: c.conditions }, ruleset: "2014" }).max,

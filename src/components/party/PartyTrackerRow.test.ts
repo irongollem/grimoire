@@ -18,13 +18,14 @@ vi.mock("@/composables/party/useAwarenessRolls", () => ({
 vi.mock("@/composables/party/useJackOfAllTrades", () => ({ useCampaignJackOfAllTrades: () => ({ jackFor: () => jackByMode("none"), settled: () => Promise.resolve() }) }));
 vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 const update = vi.hoisted(() => vi.fn());
+const grantsState = vi.hoisted(() => ({ ready: true }));
 vi.mock("@/composables/party/useParty", () => ({ useUpdatePartyMember: () => ({ mutateAsync: update }) }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ info: vi.fn(), success: vi.fn(), error: vi.fn(), fromError: (_e: unknown, f: string) => f }) }));
 vi.mock("@/composables/party/useArmorClass", () => ({ useArmorClass: () => ({ acFor: () => 10, acBreakdownFor: () => ({ total: 10, parts: [{ label: "Base", value: 10 }], notes: [] }) }) }));
 vi.mock("@/composables/player/useReadItems", () => ({
   useReadItems: () => ({ isUnread: () => false, markRead: vi.fn() }),
 }));
-vi.mock("@/composables/features/useGrantedClassFeatures", async (orig) => ({ ...(await orig<object>()), useCampaignGrants: () => ({ ready: { value: true }, grantedFor: () => [], settled: () => Promise.resolve() }) }));
+vi.mock("@/composables/features/useGrantedClassFeatures", async (orig) => ({ ...(await orig<object>()), useCampaignGrants: () => ({ ready: { get value() { return grantsState.ready; } }, grantedFor: () => [], settled: () => Promise.resolve() }) }));
 vi.mock("@/composables/party/useWornGear", () => ({ useWornGear: () => ({ wornGearFor: () => [], isReady: { value: true } }) }));
 const monsters = vi.hoisted(() => ({ byId: new Map<string, unknown>() }));
 vi.mock("@/composables/monsters/useMonstersByIds", () => ({ useMonstersByIds: () => ({ data: { value: monsters.byId } }) }));
@@ -311,5 +312,27 @@ describe("PartyTrackerRow speed", () => {
     const text = speedOf(shaped);
     expect(text).toContain("40 ft");
     expect(text).not.toContain("fly");
+  });
+});
+
+// Bug: with the features still loading the maximum is only the hit dice part, and a hit or a heal saved current hit points capped to it.
+describe("PartyTrackerRow before the maximum is known", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    update.mockReset();
+  });
+  afterEach(() => {
+    grantsState.ready = true;
+  });
+
+  it.each(["Damage", "Heal"])("writes nothing on %s", async (label) => {
+    grantsState.ready = false;
+    const wrapper = mountRow(member("2014", "sp-2014"), "Human");
+    await wrapper.find('input[type="number"]').setValue("3");
+    const button = wrapper.findAll("button").find((b) => b.text() === label);
+    expect(button).toBeDefined();
+    await button?.trigger("click");
+    await flushPromises();
+    expect(update).not.toHaveBeenCalled();
   });
 });

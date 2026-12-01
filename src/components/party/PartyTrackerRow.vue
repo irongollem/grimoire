@@ -294,7 +294,7 @@ import PartyConditionsPanel from "./PartyConditionsPanel.vue";
 import PartyDeathSaves from "./PartyDeathSaves.vue";
 import { betterTempHp, formHpPools } from "@/rules/hitPoints";
 import { ownPools } from "@/rules/hpMax";
-import { useHpMax } from "@/composables/party/useHpMax";
+import { HP_MAX_UNKNOWN, useHpMax } from "@/composables/party/useHpMax";
 import type { PartyMember, PartyMemberUpdate } from "@/types/party.types";
 import { passiveScore } from "@/rules/skillCheck";
 import { useCampaignJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
@@ -399,7 +399,7 @@ const displaySpeed = computed(() => {
   );
 });
 // The maximum is the rules' answer (the stored hit dice number plus what its features and gear add, halved by 2014 Exhaustion 4).
-const { hpFor } = useHpMax();
+const { hpFor, readyToWrite } = useHpMax();
 const memberHp = computed(() => hpFor(member));
 const displayHp = computed(() => member.wildshape_state?.beast_hp ?? memberHp.value.current);
 const displayMaxHp = computed(() => member.wildshape_state?.beast_max_hp ?? memberHp.value.max);
@@ -418,13 +418,20 @@ const dyingInput = computed(() => ({
   conditions: member.conditions,
 }));
 
+/** Whether the maximum is known, saying so when it is not: the typed amount stays in the box for another try. */
+async function canWriteHp(): Promise<boolean> {
+  if (await readyToWrite()) return true;
+  toast.error(HP_MAX_UNKNOWN);
+  return false;
+}
+
 /**
  * Applies the typed damage through the dying rules: temp HP first, a beast form's pool, and at
  * 0 HP a failed death save (two on a critical hit) instead of further loss.
  */
 async function dealDamage() {
   const amount = getHpAmount();
-  if (!amount) return;
+  if (!amount || !(await canWriteHp())) return;
   const critical = hitsDyingBody.value && criticalHit.value;
   const out = damageOutcome(dyingInput.value, { amount, critical });
   const update: PartyMemberUpdate = { current_hp: out.current_hp, temp_hp: out.temp_hp };
@@ -445,7 +452,7 @@ async function dealDamage() {
 
 async function heal() {
   const amount = getHpAmount();
-  if (!amount) return;
+  if (!amount || !(await canWriteHp())) return;
   const out = healingOutcome(dyingInput.value, amount);
   if (out.outcome === "healing-refused-dead") {
     toast.info(`${member.name} is dead. Healing cannot bring them back. Use Revive.`);

@@ -32,7 +32,7 @@ import { useConcentration } from "@/composables/party/useConcentration";
 import { sameConditions } from "@/rules/conditions";
 import { betterTempHp, formHpPools } from "@/rules/hitPoints";
 import { ownPools } from "@/rules/hpMax";
-import { useMemberHpMax } from "@/composables/party/useHpMax";
+import { HP_MAX_UNKNOWN, useMemberHpMax } from "@/composables/party/useHpMax";
 import { damageOutcome, describeDamageOutcome, healingOutcome } from "@/rules/dying";
 import { useToast } from "@/composables/useToast";
 import type { PartyMember, PartyMemberUpdate } from "@/types/party.types";
@@ -76,7 +76,7 @@ function takeHpAmount(): number | null {
 }
 
 // The hit point maximum is the rules' answer, not the stored number: a heal stops at it and massive damage is measured against it.
-const { hp: memberHp } = useMemberHpMax(() => member);
+const { hp: memberHp, readyToWrite } = useMemberHpMax(() => member);
 const hpPools = computed(() => formHpPools(ownPools(member, memberHp.value.max), wildshape));
 const criticalHit = ref(false);
 /** The critical-hit choice shows only for a character at 0 HP and not in a beast form. */
@@ -87,8 +87,17 @@ const dyingInput = computed(() => ({
   conditions: member.conditions,
 }));
 
+/** The typed amount once the maximum is known; when it cannot be, the amount goes back in the box and nothing is written. */
+async function takeWritableAmount(): Promise<number | null> {
+  const amount = takeHpAmount();
+  if (amount === null || (await readyToWrite())) return amount;
+  hpInput.value = amount;
+  toast.error(HP_MAX_UNKNOWN);
+  return null;
+}
+
 async function applyDamage() {
-  const dmg = takeHpAmount();
+  const dmg = await takeWritableAmount();
   if (dmg === null) return;
   const critical = hitsDyingBody.value && criticalHit.value;
   criticalHit.value = false;
@@ -121,7 +130,7 @@ async function applyDamage() {
   }
 }
 async function applyHeal() {
-  const val = takeHpAmount();
+  const val = await takeWritableAmount();
   if (val === null) return;
   const out = healingOutcome(dyingInput.value, val);
   if (out.outcome === "healing-refused-dead") {

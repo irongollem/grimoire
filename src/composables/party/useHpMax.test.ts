@@ -3,12 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { GrantedFeature } from "@/rules/features/characterFeatures";
 import type { PartyMember } from "@/types/party.types";
 
-const h = vi.hoisted(() => ({ ready: true, granted: [] as unknown[] }));
+const h = vi.hoisted(() => ({ ready: true, gearReady: true, granted: [] as unknown[] }));
 vi.mock("@/composables/features/useGrantedClassFeatures", () => ({
   useCampaignGrants: () => ({ ready: { get value() { return h.ready; } }, grantedFor: () => (h.ready ? h.granted : []), settled: async () => {} }),
   useMemberGrants: () => ({ granted: { get value() { return h.ready ? h.granted : undefined; } }, settled: async () => {} }),
 }));
-vi.mock("@/composables/party/useWornGear", () => ({ useWornGear: () => ({ wornGearFor: () => [], isReady: ref(true) }) }));
+vi.mock("@/composables/party/useWornGear", () => ({ useWornGear: () => ({ wornGearFor: () => [], isReady: { get value() { return h.gearReady; } } }) }));
 vi.mock("@/composables/rules/useRuleset", () => ({ useTableRuleset: () => ({ ruleset: ref("2014") }) }));
 
 import { useCombatantHpMax, useHpMax, useMemberHpMax } from "./useHpMax";
@@ -30,6 +30,7 @@ const inScope = <T,>(make: () => T): T => effectScope().run(make)!;
 
 beforeEach(() => {
   h.ready = true;
+  h.gearReady = true;
   h.granted = [toughness];
 });
 
@@ -67,6 +68,25 @@ describe("useMemberHpMax", () => {
     const { hp, hpWith } = inScope(() => useMemberHpMax(() => member({ conditions: [{ name: "Exhaustion", level: 4 }] })));
     expect(hp.value).toMatchObject({ max: 22, current: 22 });
     expect(hpWith([{ name: "Exhaustion", level: 3 }]).max).toBe(45);
+  });
+});
+
+// A write made from a half-loaded maximum saved the stored hit dice number over the real hit points. Gear counts too: an
+// Amulet of Health raises the maximum, so features alone do not make it known.
+describe("whether the maximum can be written against", () => {
+  it.each([
+    { features: false, gear: true },
+    { features: true, gear: false },
+  ])("is no while features=$features and gear=$gear", ({ features, gear }) => {
+    h.ready = features;
+    h.gearReady = gear;
+    expect(inScope(() => useMemberHpMax(() => member())).hp.value.known).toBe(false);
+    expect(inScope(useHpMax).hpFor(member()).known).toBe(false);
+  });
+
+  it("is yes once both are loaded", async () => {
+    await expect(inScope(() => useMemberHpMax(() => member())).readyToWrite()).resolves.toBe(true);
+    await expect(inScope(useHpMax).readyToWrite()).resolves.toBe(true);
   });
 });
 
