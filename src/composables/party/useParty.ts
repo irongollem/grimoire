@@ -265,20 +265,26 @@ export function useActivateInnateSorcery() { return useSorcererRpc("activate_inn
 export function useEndInnateSorcery() { return useSorcererRpc("end_innate_sorcery"); }
 export function useRestoreSorceryPoints() { return useSorcererRpc("restore_sorcery_points"); }
 
-/** Atomic slot, class-resource, innate-use, and Sorcerer rest recovery. */
+/**
+ * Atomic slot, class-resource, innate-use, hit dice and Sorcerer rest recovery. A short rest spends `hitDice` (class row id to
+ * the dice rolled) and the server refuses more than a row has left; a long rest returns them by the edition's rule.
+ */
 export function useTakeSpellcastingRest() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ partyMemberId, rest }: { partyMemberId: string; rest: "short" | "long" }) => {
+    mutationFn: async ({ partyMemberId, rest, hitDice = {} }: { partyMemberId: string; rest: "short" | "long"; hitDice?: Record<string, number> }) => {
       const { data, error } = await supabase.rpc("take_spellcasting_rest", {
         p_party_member_id: partyMemberId,
         p_rest: rest,
+        p_hit_dice: hitDice,
       });
       if (error) throw error;
       return data;
     },
     onSuccess: (_data, { partyMemberId }) => {
       queryClient.invalidateQueries({ queryKey: [QUERY_KEY] });
+      // The hit dice left are on the class rows.
+      queryClient.invalidateQueries({ queryKey: ["character_classes"] });
       queryClient.invalidateQueries({ queryKey: ["characterSpells", partyMemberId] });
       queryClient.invalidateQueries({ queryKey: ["characterSpellsDetails", partyMemberId] });
     },

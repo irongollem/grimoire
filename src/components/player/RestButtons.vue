@@ -43,28 +43,31 @@ import { IconMoon, IconSun } from '@/lib/icons';
 import AppButton from "@/components/common/controls/AppButton.vue";
 import RestDialog from "@/components/player/RestDialog.vue";
 import { useTakeSpellcastingRest, useUpdatePartyMember } from "@/composables/party/useParty";
+import { useToast } from "@/composables/useToast";
 import type { PartyMember, PartyMemberUpdate } from "@/types/party.types";
 
 const props = defineProps<{ member: PartyMember }>();
 
 const { mutateAsync: updateMember } = useUpdatePartyMember();
 const { mutateAsync: takeSpellcastingRest } = useTakeSpellcastingRest();
+const toast = useToast();
 const resting = ref(false);
 const restDialog = ref<"short" | "long" | null>(null);
 
-async function onRestConfirm(update: PartyMemberUpdate) {
+async function onRestConfirm(update: PartyMemberUpdate, hitDice: Record<string, number>) {
   const completedRest = restDialog.value;
   restDialog.value = null;
   resting.value = true;
   try {
     if (completedRest) {
-      // spell_slots/resources_used are restored server-side by takeSpellcastingRest,
-      // and RestDialog no longer emits them — update carries only non-spell fields.
-      await updateMember({ id: props.member.id, update });
-      await takeSpellcastingRest({ partyMemberId: props.member.id, rest: completedRest });
-    } else {
-      await updateMember({ id: props.member.id, update });
+      // The rest comes first: it spends the hit dice and refuses what is not there, and the healing they rolled is written only
+      // once it has succeeded (a refused die must not still heal). spell_slots/resources_used are restored server-side too, and
+      // RestDialog does not emit them: `update` carries only non-spell fields.
+      await takeSpellcastingRest({ partyMemberId: props.member.id, rest: completedRest, hitDice });
     }
+    await updateMember({ id: props.member.id, update });
+  } catch (e) {
+    toast.error(toast.fromError(e, "Couldn't finish the rest."));
   } finally {
     resting.value = false;
   }

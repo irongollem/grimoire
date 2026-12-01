@@ -152,7 +152,6 @@ begin
     unspent_levels = greatest(unspent_levels - 1, 0),
     max_hp = case when p_member_update ? 'max_hp' then (p_member_update->>'max_hp')::int else max_hp end,
     current_hp = case when p_member_update ? 'current_hp' then (p_member_update->>'current_hp')::int else current_hp end,
-    hit_dice_remaining = case when p_member_update ? 'hit_dice_remaining' then (p_member_update->>'hit_dice_remaining')::int else hit_dice_remaining end,
     str = case when p_member_update ? 'str' then (p_member_update->>'str')::int else str end,
     dex = case when p_member_update ? 'dex' then (p_member_update->>'dex')::int else dex end,
     con = case when p_member_update ? 'con' then (p_member_update->>'con')::int else con end,
@@ -175,12 +174,12 @@ begin
   if p_class_op->>'op' = 'add' then
     insert into public.character_classes
       (party_member_id, class_name, class_definition_id, class_definition_kind,
-       subclass_name, subclass_definition_id, subclass_variant, levels, is_primary, hit_dice_used, sort_order)
+       subclass_name, subclass_definition_id, subclass_variant, levels, is_primary, sort_order)
     values (p_member_id, v_class_name, v_definition_id, v_definition_kind,
       p_class_op->>'subclass_name', nullif(p_class_op->>'subclass_definition_id', '')::uuid,
       nullif(p_class_op->>'subclass_variant', ''), v_new_class_level,
       coalesce((p_class_op->>'is_primary')::boolean, false),
-      coalesce((p_class_op->>'hit_dice_used')::int, 0), coalesce((p_class_op->>'sort_order')::int, 0))
+      coalesce((p_class_op->>'sort_order')::int, 0))
     returning id into v_source_class_id;
   else
     update public.character_classes set levels = v_new_class_level,

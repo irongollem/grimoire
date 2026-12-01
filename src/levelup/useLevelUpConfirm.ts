@@ -22,7 +22,6 @@ export interface ConfirmOptions {
   /** The character's level once this pass lands: unchanged when it spends a held level. */
   characterLevelAfter: ComputedRef<number>;
   hpGain: ComputedRef<number>;
-  newHitDiceCount: ComputedRef<number>;
   needsSubclassChoice: ComputedRef<boolean>;
   /** What the level's choices resolved to. */
   picks: ComputedRef<ResolvedPicks>;
@@ -72,7 +71,7 @@ export function useLevelUpConfirm(opts: ConfirmOptions) {
     error.value = "";
     const {
       member, targetLevel, backRoute, onDone,
-      nextLevel, characterLevelAfter, hpGain, newHitDiceCount,
+      nextLevel, characterLevelAfter, hpGain,
       needsSubclassChoice, picks,
       isAddingNewClass,
       newClassProficiencyGrants, memberClass, chosenExistingEntry,
@@ -101,7 +100,6 @@ export function useLevelUpConfirm(opts: ConfirmOptions) {
         member,
         nextLevel: nextLevel.value,
         hpGain: hpGain.value,
-        newHitDiceCount: newHitDiceCount.value,
         needsSubclassChoice: needsSubclassChoice.value,
         picks: picks.value,
         isAddingNewClass: isAddingNewClass.value,

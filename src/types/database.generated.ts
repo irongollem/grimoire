@@ -10692,7 +10692,6 @@ export type Database = {
           flaws: string | null
           gender: string | null
           height: string | null
-          hit_dice_remaining: number | null
           id: string
           ideals: string | null
           initiative_bonus: number
@@ -10774,7 +10773,6 @@ export type Database = {
           flaws?: string | null
           gender?: string | null
           height?: string | null
-          hit_dice_remaining?: number | null
           id?: string
           ideals?: string | null
           initiative_bonus?: number
@@ -10856,7 +10854,6 @@ export type Database = {
           flaws?: string | null
           gender?: string | null
           height?: string | null
-          hit_dice_remaining?: number | null
           id?: string
           ideals?: string | null
           initiative_bonus?: number
@@ -18469,7 +18466,7 @@ export type Database = {
       }
       take_notice_board_pin: { Args: { p_pin_id: string }; Returns: Json }
       take_spellcasting_rest: {
-        Args: { p_party_member_id: string; p_rest: string }
+        Args: { p_hit_dice?: Json; p_party_member_id: string; p_rest: string }
         Returns: Json
       }
       tell_party_canon_truth: { Args: { p_entry_id: string }; Returns: number }

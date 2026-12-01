@@ -50,8 +50,15 @@
           >
           <span class="text-label-lg text-foreground">
             <template v-if="classesReady">
-              {{ remainingAfterSpend }} / {{ hitDiceTotal }}
-              <span v-if="hitDie" class="text-muted-foreground">(d{{ hitDie }})</span>
+              <template v-if="pools.length > 1">
+                <span v-for="(pool, i) in pools" :key="pool.rowId">
+                  <template v-if="i > 0">, </template>{{ leftAfter(pool) }} / {{ pool.total }}<template v-if="pool.die"> d{{ pool.die }}</template>
+                </span>
+              </template>
+              <template v-else>
+                {{ remainingAfterSpend }} / {{ hitDiceTotal }}
+                <span v-if="singleDie" class="text-muted-foreground">(d{{ singleDie }})</span>
+              </template>
             </template>
             <template v-else>…</template>
           </span>
@@ -62,18 +69,18 @@
 
         <!-- Short rest: spend dice -->
         <template v-if="mode === 'short'">
-          <div v-if="hitDie" class="flex items-center gap-2">
+          <div v-if="rollable.length" class="flex items-center gap-2">
             <AppButton
+              v-for="pool in rollable"
+              :key="pool.rowId"
               variant="tinted"
               tone="primary"
               emphasis="soft"
               size="sm"
               class="flex-1"
-              :disabled="
-                remainingAfterSpend <= 0 || previewHp >= memberHp.max
-              "
-              :label="`Roll d${hitDie} (${abilityModifier(props.member.con)})`"
-              @click="rollHitDie"
+              :disabled="leftAfter(pool) <= 0 || previewHp >= memberHp.max"
+              :label="rollLabel(pool)"
+              @click="rollHitDie(pool)"
             />
           </div>
 
@@ -83,7 +90,7 @@
               v-for="(roll, i) in rolls"
               :key="i"
               class="text-label px-1.5 py-0.5 rounded bg-elven-green/15 text-elven-green border border-elven-green/30"
-              >+{{ roll }}</span
+              >+{{ roll.value }}</span
             >
             <span
               class="text-label px-1.5 py-0.5 rounded bg-elven-green/10 text-elven-green/80 border border-elven-green/20"
@@ -170,7 +177,7 @@ import ModalHeader from "@/components/common/overlays/ModalHeader.vue";
 import type { PartyMember, PartyMemberUpdate } from "@/types/party.types";
 import { useMemberHpMax } from "@/composables/party/useHpMax";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
-import { levelsSpent } from "@/lib/party/classLabel";
+import { hitDicePools, longRestHitDice, type HitDicePool } from "@/rules/hitDicePools";
 import { useClassHitDice } from "@/composables/party/useClassHitDice";
 import { abilityModifier } from "@/lib/utils";
 import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
@@ -192,7 +199,8 @@ const { rules: wildShapeRules } = useWildshapeDruid(
 
 const emit = defineEmits<{
   close: [];
-  confirm: [update: PartyMemberUpdate];
+  /** What the rest changes on the character, and the hit dice rolled by class row id (a short rest; none on a long one). */
+  confirm: [update: PartyMemberUpdate, hitDice: Record<string, number>];
 }>();
 
 const { data: characterClasses, error: classesError } = useCharacterClasses(computed(() => props.member.id));
@@ -203,52 +211,50 @@ const { hitDieOf } = useClassHitDice(characterClasses);
 
 // ── Hit dice ──────────────────────────────────────────────────────────────────
 
-// The primary class row's pinned definition decides the die. A classless
-// character (no rows) has none, so there is nothing to roll.
-const hitDie = computed(() => {
-  const rows = characterClasses.value ?? [];
-  const row = rows.find((candidate) => candidate.is_primary) ?? rows[0];
-  return row ? hitDieOf(row) : null;
-});
+// Each class row has its own die and its own dice left (`hitDicePools`): a Fighter / Wizard rolls a d10 or a d6, and each spends
+// from its own row. A row whose definition has not loaded has no die to roll, and a classless character has no rows at all.
+const hitDice = computed(() => hitDicePools(characterClasses.value ?? [], hitDieOf));
+const pools = computed(() => hitDice.value.pools);
+const rollable = computed(() => pools.value.filter((pool) => pool.die !== null && pool.total > 0));
+const singleDie = computed(() => (pools.value.length === 1 ? pools.value[0].die : null));
 const conMod = computed(() => Math.floor((props.member.con - 10) / 2));
 // One hit die per level spent on a class, not per character level: an unspent level has no die.
-const hitDiceTotal = computed(() => levelsSpent(characterClasses.value));
-const hitDiceRemaining = computed(
-  () => props.member.hit_dice_remaining ?? hitDiceTotal.value,
-);
-
-// Dice recovered on long rest = floor(level / 2), min 1
-const diceRecovered = computed(() =>
-  Math.min(
-    hitDiceTotal.value - hitDiceRemaining.value, // can't exceed spent dice
-    Math.max(1, Math.floor(hitDiceTotal.value / 2)),
-  ),
-);
+const hitDiceTotal = computed(() => hitDice.value.total);
 
 // ── Short rest roll state ─────────────────────────────────────────────────────
 
-const rolls = ref<number[]>([]);
+const rolls = ref<{ rowId: string; value: number }[]>([]);
 // The dialog stays mounted between rests, so a short rest's rolls were still
 // here when the long rest opened and its hit-dice line counted them again.
 watch(() => props.mode, () => { rolls.value = []; });
 
-const totalHealing = computed(() => rolls.value.reduce((s, r) => s + r, 0));
-const diceSpent = computed(() => rolls.value.length);
-const remainingAfterSpend = computed(
-  () => hitDiceRemaining.value - diceSpent.value,
-);
+const totalHealing = computed(() => rolls.value.reduce((s, r) => s + r.value, 0));
+/** The dice rolled this rest, by class row id: what the rest spends. */
+const spentByRow = computed(() => {
+  const spent: Record<string, number> = {};
+  for (const roll of rolls.value) spent[roll.rowId] = Object.hasOwn(spent, roll.rowId) ? spent[roll.rowId] + 1 : 1;
+  return spent;
+});
+const leftAfter = (pool: HitDicePool) => pool.left - (Object.hasOwn(spentByRow.value, pool.rowId) ? spentByRow.value[pool.rowId] : 0);
+const remainingAfterSpend = computed(() => hitDice.value.left - rolls.value.length);
+
+// A long rest gives back what the character's OWN edition says (2024 all, 2014 half the total), never more than was spent.
+const diceRecovered = computed(() => longRestHitDice(props.member.ruleset, hitDice.value));
 
 const { promptRoll } = usePromptedRoll();
 
-async function rollHitDie() {
-  if (!hitDie.value) return;
+const rollLabel = (pool: HitDicePool) =>
+  `Roll d${pool.die}${pools.value.length > 1 ? ` ${pool.className}` : ""} (${abilityModifier(props.member.con)})`;
+
+async function rollHitDie(pool: HitDicePool) {
+  if (pool.die === null) return;
   const r = await promptRoll({
-    counts: { [hitDie.value as DieSize]: 1 },
+    counts: { [pool.die as DieSize]: 1 },
     modifier: conMod.value,
-    label: `Hit Die (1d${hitDie.value}+${conMod.value})`,
+    label: `Hit Die (1d${pool.die}+${conMod.value})`,
     silent: true,
   });
-  if (r) rolls.value.push(Math.max(1, r.total));
+  if (r) rolls.value.push({ rowId: pool.rowId, value: Math.max(1, r.total) });
 }
 
 // ── HP preview ────────────────────────────────────────────────────────────────
@@ -314,9 +320,6 @@ function confirm() {
         memberHp.value.current + totalHealing.value,
       );
     }
-    // Hit dice spent
-    update.hit_dice_remaining = remainingAfterSpend.value;
-
     // Spell slots and class resources are restored server-side by
     // useTakeSpellcastingRest (RestButtons.onRestConfirm) — not emitted here.
 
@@ -329,10 +332,7 @@ function confirm() {
     update.temp_hp = 0;
     update.death_save_successes = 0;
     update.death_save_failures = 0;
-    update.hit_dice_remaining = Math.min(
-      hitDiceTotal.value,
-      hitDiceRemaining.value + diceRecovered.value,
-    );
+    // The hit dice come back in the database, by the edition's rule.
 
     // All class resources and spell slots are restored server-side by
     // useTakeSpellcastingRest (RestButtons.onRestConfirm) — not emitted here.
@@ -347,6 +347,6 @@ function confirm() {
     }
   }
 
-  emit("confirm", update);
+  emit("confirm", update, props.mode === "short" ? spentByRow.value : {});
 }
 </script>

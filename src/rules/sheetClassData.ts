@@ -24,6 +24,8 @@ export interface SheetHitDie {
   die: number;
   /** Levels taken on this die, summed across every class row that plays it. */
   count: number;
+  /** Of those, the dice not spent (`hit_dice_used` per row), never below none. */
+  left: number;
 }
 
 /**
@@ -33,20 +35,26 @@ export interface SheetHitDie {
  * less rather than a guessed die. Empty for a classless character.
  */
 export function sheetHitDice(input: SheetClassInput): SheetHitDie[] {
-  const byDie = new Map<number, number>();
+  const byDie = new Map<number, SheetHitDie>();
   for (const row of input.rows) {
     const die = hitDieForClassRow(row, input.definitions);
     if (die === null) continue;
-    byDie.set(die, (byDie.get(die) ?? 0) + row.levels);
+    const kind = byDie.get(die) ?? { die, count: 0, left: 0 };
+    kind.count += row.levels;
+    kind.left += Math.max(0, row.levels - row.hit_dice_used);
+    byDie.set(die, kind);
   }
-  return Array.from(byDie.entries())
-    .map(([die, count]) => ({ die, count }))
-    .sort((a, b) => b.die - a.die);
+  return Array.from(byDie.values()).sort((a, b) => b.die - a.die);
 }
 
 /** "3d10+2d6": the compact pool label, compact because the printed box is narrow. */
 export function formatHitDicePool(pool: readonly SheetHitDie[]): string {
   return pool.map((entry) => `${entry.count}d${entry.die}`).join("+");
+}
+
+/** "2d10 + 3d6": the dice left of each kind (the box on the live sheet shows what can still be rolled, not what the character owns). */
+export function formatHitDiceLeft(pool: readonly SheetHitDie[]): string {
+  return pool.map((entry) => `${entry.left}d${entry.die}`).join(" + ");
 }
 
 /**

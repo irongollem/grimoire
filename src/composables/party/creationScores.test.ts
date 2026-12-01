@@ -39,7 +39,7 @@ describe("classlessStart", () => {
   const start = classlessStart({ scores, speed: 30 });
 
   it("holds the one starting level unspent and gives 8 hit points, so the first class can record its change from 8", () => {
-    expect(start).toMatchObject({ unspent_levels: 1, max_hp: 8, current_hp: 8, hit_dice_remaining: 1 });
+    expect(start).toMatchObject({ unspent_levels: 1, max_hp: 8, current_hp: 8 });
   });
 
   it("carries no class, subclass, saving throw or level record: those come from the level that gives the class", () => {

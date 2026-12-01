@@ -2,15 +2,16 @@
 -- Read-only: never edit, never apply. Change the schema with a migration, then regenerate.
 
 --
--- Name: take_spellcasting_rest(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+-- Name: take_spellcasting_rest(uuid, text, jsonb); Type: FUNCTION; Schema: public; Owner: -
 --
-CREATE FUNCTION public.take_spellcasting_rest(p_party_member_id uuid, p_rest text) RETURNS jsonb
+CREATE FUNCTION public.take_spellcasting_rest(p_party_member_id uuid, p_rest text, p_hit_dice jsonb DEFAULT '{}'::jsonb) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
 declare
   v_member public.party_members%rowtype;
   v_resources jsonb := '{}'::jsonb;
+  v_hit_dice integer;
   v_choices jsonb;
   v_ruleset text;
   v_sorcerer_level integer;
@@ -43,8 +44,33 @@ begin
      where r.left_spent > 0;
   end if;
 
-  v_choices := coalesce(v_member.class_choices, '{}'::jsonb);
   v_ruleset := private.party_member_ruleset(v_member.id);
+  if p_rest = 'short' then
+    -- The dice rolled, by class row: {"<class row id>": 2}.
+    if jsonb_typeof(p_hit_dice) is distinct from 'object' or exists (
+      select 1 from jsonb_each(p_hit_dice) d
+       where not exists (select 1 from public.character_classes cc
+                          where cc.party_member_id = p_party_member_id and cc.id::text = d.key
+                            and jsonb_typeof(d.value) = 'number' and (d.value #>> '{}')::numeric between 0 and cc.levels - cc.hit_dice_used)
+    ) then raise exception 'Not that many hit dice left' using errcode = '22023'; end if;
+    update public.character_classes cc set hit_dice_used = cc.hit_dice_used + private.slot_count(p_hit_dice -> cc.id::text)
+     where cc.party_member_id = p_party_member_id and p_hit_dice ? cc.id::text;
+  elsif v_ruleset = '2024' then
+    update public.character_classes set hit_dice_used = 0 where party_member_id = p_party_member_id and hit_dice_used > 0;
+  else
+    -- 2014: half the character's hit dice, at least one, the largest dice first.
+    select greatest(1, sum(cc.levels) / 2)::integer into v_hit_dice from public.character_classes cc where cc.party_member_id = p_party_member_id;
+    update public.character_classes cc set hit_dice_used = cc.hit_dice_used - back.n
+      from (select o.id, least(o.hit_dice_used, greatest(0, v_hit_dice - (sum(o.hit_dice_used) over (order by d.hit_die desc nulls last, o.sort_order, o.id) - o.hit_dice_used))) as n
+              from public.character_classes o
+              left join lateral (select c.hit_die from public.system_classes c where o.class_definition_kind = 'system' and c.id = o.class_definition_id
+                            union all
+                            select c.hit_die from public.custom_classes c where o.class_definition_kind = 'custom' and c.id = o.class_definition_id) d on true
+             where o.party_member_id = p_party_member_id) back
+     where back.id = cc.id and back.n > 0;
+  end if;
+
+  v_choices := coalesce(v_member.class_choices, '{}'::jsonb);
   v_sorcerer_level := public.sorcerer_level(v_member);
   if v_ruleset = '2024' and v_sorcerer_level >= 5 then
     if p_rest = 'short' and coalesce((v_choices ->> 'sorcerous_restoration_used')::boolean, false) is not true then
@@ -92,8 +118,8 @@ end;
 $$;
 
 --
--- Name: FUNCTION take_spellcasting_rest(p_party_member_id uuid, p_rest text); Type: ACL; Schema: public; Owner: -
+-- Name: FUNCTION take_spellcasting_rest(p_party_member_id uuid, p_rest text, p_hit_dice jsonb); Type: ACL; Schema: public; Owner: -
 --
-REVOKE ALL ON FUNCTION public.take_spellcasting_rest(p_party_member_id uuid, p_rest text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.take_spellcasting_rest(p_party_member_id uuid, p_rest text) TO authenticated;
-GRANT ALL ON FUNCTION public.take_spellcasting_rest(p_party_member_id uuid, p_rest text) TO service_role;
+REVOKE ALL ON FUNCTION public.take_spellcasting_rest(p_party_member_id uuid, p_rest text, p_hit_dice jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.take_spellcasting_rest(p_party_member_id uuid, p_rest text, p_hit_dice jsonb) TO authenticated;
+GRANT ALL ON FUNCTION public.take_spellcasting_rest(p_party_member_id uuid, p_rest text, p_hit_dice jsonb) TO service_role;

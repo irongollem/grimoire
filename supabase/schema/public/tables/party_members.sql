@@ -40,7 +40,6 @@ CREATE TABLE public.party_members (
     current_location_id uuid,
     carry_capacity_override text,
     class_choices jsonb DEFAULT '{}'::jsonb NOT NULL,
-    hit_dice_remaining integer,
     subrace text,
     species_id text,
     background_id text,

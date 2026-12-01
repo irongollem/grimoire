@@ -275,12 +275,12 @@ import { useCampaignStore } from "@/stores/campaign";
 import { useCalendarStore } from "@/stores/calendar";
 import { useUpdatePartyMember } from "@/composables/party/useParty";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
-import { levelsSpent } from "@/lib/party/classLabel";
 import { useMemberArmorClass } from "@/composables/party/useArmorClass";
 import { characterSummary } from "@/lib/partyMemberDisplay";
 import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
 import { characterInitiativeSource, initiativeModifier } from "@/rules/initiative";
 import { useClassHitDice } from "@/composables/party/useClassHitDice";
+import { hitDicePools } from "@/rules/hitDicePools";
 import { useConcentration } from "@/composables/party/useConcentration";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
 import {
@@ -409,38 +409,24 @@ const memberIdRef = computed(() => props.member.id);
 const { data: characterClasses } = useCharacterClasses(memberIdRef);
 const { hitDieOf } = useClassHitDice(characterClasses);
 
-/**
- * Hit dice composition by die size. For a single-class character this is
- * `[{ die: 10, count: 5 }]`. A Fighter 5 / Wizard 3 returns
- * `[{ die: 10, count: 5 }, { die: 6, count: 3 }]`.
- */
-const hitDicePool = computed<{ die: number; count: number }[]>(() => {
-  // A classless character has no hit dice to roll.
-  const list = characterClasses.value ?? [];
-  const byDie = new Map<number, number>();
-  for (const c of list) {
-    // Read from the row's pinned definition; unresolved (still loading) adds nothing.
-    const d = hitDieOf(c);
-    if (d === null) continue;
-    byDie.set(d, (byDie.get(d) ?? 0) + c.levels);
-  }
-  return Array.from(byDie.entries())
-    .map(([die, count]) => ({ die, count }))
-    .sort((a, b) => b.die - a.die);
-});
+// The dice by class row: one per level spent on a class, less the row's own spent count (`hitDicePools`). A class whose definition
+// has not loaded has no die yet, so it adds nothing to the label.
+const hitDice = computed(() => hitDicePools(characterClasses.value ?? [], hitDieOf));
 
 /**
- * Compact label for the HD chip. Single-die shows the bare die size ("d10")
- * so the count can be read from the chip value. Heterogeneous multiclass
- * shows the full pool ("5d10+3d6") since one count no longer tells the
- * full story. Spend tracking remains a single counter — proper per-die
- * spend is a follow-up once the rest dialog is multiclass-aware.
+ * Compact label for the HD chip. One kind of die shows the bare die size ("d10") so the count can be read from the chip value; a
+ * multiclass with several kinds shows what is left of each ("2d10+3d6"), since one count cannot say which die is left.
  */
 const hitDicePoolLabel = computed(() => {
-  const pool = hitDicePool.value;
-  if (pool.length === 0) return "";
-  if (pool.length === 1) return `d${pool[0].die}`;
-  return pool.map((p) => `${p.count}d${p.die}`).join("+");
+  const left = new Map<number, number>();
+  for (const pool of hitDice.value.pools) {
+    if (pool.die === null) continue;
+    left.set(pool.die, (left.has(pool.die) ? left.get(pool.die) as number : 0) + pool.left);
+  }
+  const kinds = Array.from(left.entries()).sort((a, b) => b[0] - a[0]);
+  if (kinds.length === 0) return "";
+  if (kinds.length === 1) return `d${kinds[0][0]}`;
+  return kinds.map(([die, n]) => `${n}d${die}`).join("+");
 });
 
 /** Species / class line and total level (class rows summed; a classless character keeps its own level). */
@@ -451,12 +437,6 @@ const summary = computed(() =>
     classes: characterClasses.value,
     level: props.member.level,
   }),
-);
-// Hit dice are one per level spent on a class: a level not yet given to a class has no die to roll.
-const memberTotalLevel = computed(() => levelsSpent(characterClasses.value));
-
-const hitDiceRemaining = computed(() =>
-  Math.min(memberTotalLevel.value, props.member.hit_dice_remaining ?? memberTotalLevel.value),
 );
 
 // When wildshaped, display beast AC/HP; otherwise real member stats.
@@ -494,7 +474,7 @@ const combatStats = computed(() => [
   { label: "Initiative",  short: "Init",     value: initiativeDisplay.value, suffix: "", shield: false, rolls: true },
   { label: "Speed",       short: "Speed",    value: speed.value.walkFeet === null ? speed.value.walk : speed.value.walkFeet, suffix: speed.value.walkFeet === null ? "" : "ft", shield: false, rolls: false, title: speed.value.tip },
   { label: "Proficiency", short: "Prof",     value: `+${props.member.proficiency_bonus}`, suffix: "", shield: false, rolls: false },
-  { label: "Hit Dice",    short: "Hit Dice", value: `${hitDiceRemaining.value}/${memberTotalLevel.value}`, suffix: hitDicePoolLabel.value, shield: false, rolls: false },
+  { label: "Hit Dice",    short: "Hit Dice", value: `${hitDice.value.left}/${hitDice.value.total}`, suffix: hitDicePoolLabel.value, shield: false, rolls: false },
 ]);
 
 const hpPct = computed(() => {

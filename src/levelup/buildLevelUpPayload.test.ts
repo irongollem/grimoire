@@ -39,7 +39,6 @@ function baseInput(overrides: Partial<BuildLevelUpPayloadInput> = {}): BuildLeve
     member: member(),
     nextLevel: 4,
     hpGain: 6,
-    newHitDiceCount: 4,
     needsSubclassChoice: false,
     picks: noPicks,
     isAddingNewClass: false,
@@ -73,7 +72,8 @@ describe("buildLevelUpPayload", () => {
     expect(memberUpdate).not.toHaveProperty("proficiency_bonus");
     expect(memberUpdate.max_hp).toBe(26); // 20 + 6
     expect(memberUpdate.current_hp).toBe(26);
-    expect(memberUpdate.hit_dice_remaining).toBe(4);
+    // The hit dice are the class rows' (levels less hit_dice_used), which the database keeps: neither the member update nor an added class carries them.
+    expect(memberUpdate).not.toHaveProperty("hit_dice_remaining");
     // level_choices is folded into the single atomic update, keyed by new level.
     expect(memberUpdate.level_choices).toMatchObject({
       4: { class_name: "Ranger", is_new_class: false, hp_gained: 6 },
@@ -123,7 +123,6 @@ describe("buildLevelUpPayload", () => {
       subclass_name: null,
       levels: 1,
       is_primary: false,
-      hit_dice_used: 0,
       sort_order: 1,
     });
   });
@@ -262,7 +261,6 @@ describe("buildLevelUpPayload", () => {
       subclass_definition_id: null,
       levels: 1,
       is_primary: true,
-      hit_dice_used: 0,
       sort_order: 0,
     });
     expect(memberUpdate).not.toHaveProperty("level");

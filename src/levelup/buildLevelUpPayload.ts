@@ -53,7 +53,6 @@ export type ClassOp =
       /** Always 1: every new class starts at its first level, a classless character's first class included. */
       levels: 1;
       is_primary: boolean;
-      hit_dice_used: number;
       sort_order: number;
       /** The option picked from the subclass's `spell_variants`; omitted when none was asked. */
       subclass_variant?: string;
@@ -89,7 +88,6 @@ export interface BuildLevelUpPayloadInput {
    */
   nextLevel: number;
   hpGain: number;
-  newHitDiceCount: number;
   needsSubclassChoice: boolean;
   isAddingNewClass: boolean;
   newClassProficiencyGrants: string[];
@@ -137,7 +135,7 @@ function isEmptyRecord(record: LevelChoiceRecord): boolean {
 
 export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPayload {
   const {
-    member, nextLevel, hpGain, newHitDiceCount,
+    member, nextLevel, hpGain,
     needsSubclassChoice,
     isAddingNewClass, newClassProficiencyGrants, memberClass,
     chosenExistingEntry, existingClassOptions, picks,
@@ -151,7 +149,6 @@ export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPay
     max_hp: member.max_hp + hpGain,
     // A first class sets max HP to the hit die's maximum, which can be below a classless character's 8.
     current_hp: Math.max(0, member.current_hp + hpGain + hpMaxRise),
-    hit_dice_remaining: newHitDiceCount,
   };
 
   // Spell slots are never written: the database derives them from the class rows this level-up writes.
@@ -264,7 +261,6 @@ export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPay
       subclass_definition_id: needsSubclassChoice && subclass && subclassDefinitionId ? subclassDefinitionId : null,
       levels: 1,
       is_primary: existingClassOptions.length === 0,
-      hit_dice_used: 0,
       sort_order: existingClassOptions.length,
       ...(subclassVariant ? { subclass_variant: subclassVariant } : {}),
     };

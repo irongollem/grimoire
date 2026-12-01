@@ -154,6 +154,11 @@ CREATE POLICY character_classes_update ON public.character_classes FOR UPDATE US
   WHERE ((pm.id = character_classes.party_member_id) AND ((pm.owner_user_id = ( SELECT auth.uid() AS uid)) OR ((pm.owner_user_id IS NULL) AND (pm.user_id = ( SELECT auth.uid() AS uid))))))));
 
 --
+-- Name: COLUMN character_classes.hit_dice_used; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.character_classes.hit_dice_used IS 'Hit dice of this class spent since they last came back. What is left is levels minus this.';
+
+--
 -- Name: TABLE character_classes; Type: ACL; Schema: public; Owner: -
 --
 GRANT SELECT,INSERT,REFERENCES,DELETE,TRIGGER,UPDATE ON TABLE public.character_classes TO anon;

@@ -7,10 +7,10 @@ vi.mock("@/composables/dice/usePromptedRoll", () => ({ usePromptedRoll: () => ({
 import { useLevelUpHitPoints } from "./useLevelUpHitPoints";
 
 function hp(firstClass: boolean, over: Partial<PartyMember> = {}) {
-  const member = { max_hp: 8, con: 14, hit_dice_remaining: 0, ...over } as PartyMember;
+  const member = { max_hp: 8, con: 14, ...over } as PartyMember;
   return useLevelUpHitPoints({
     member: () => member, hitDie: computed(() => 10), subclassHpBonus: computed(() => 0),
-    nextLevel: computed(() => 1), firstClass: computed(() => firstClass),
+    firstClass: computed(() => firstClass),
   });
 }
 

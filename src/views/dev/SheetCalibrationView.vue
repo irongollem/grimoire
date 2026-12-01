@@ -385,7 +385,6 @@ const sampleMember: PartyMember = {
   current_location_id: null,
   days_without_food: 0,
   carry_capacity_override: null,
-  hit_dice_remaining: 9,
   resources_used: {},
   class_choices: {},
   active_infusions: [],

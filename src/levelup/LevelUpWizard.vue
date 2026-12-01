@@ -267,8 +267,11 @@ const hitDie = computed<number | null>(() => (customClass.value ?? systemClass.v
 const firstClass = computed(() => isAddingNewClass.value && existingClassOptions.value.length === 0 && castingInputsLoaded.value);
 const subclassHpBonus = computed(() => customSubclass.value?.hp_per_level ?? 0);
 const {
-  conMod, hpAverageValue, hpMode, rolledHp, setHpMode, rollHp, hpGain, currentHitDice, newHitDiceCount,
-} = useLevelUpHitPoints({ member: () => props.member, hitDie, subclassHpBonus, nextLevel, firstClass });
+  conMod, hpAverageValue, hpMode, rolledHp, setHpMode, rollHp, hpGain,
+} = useLevelUpHitPoints({ member: () => props.member, hitDie, subclassHpBonus, firstClass });
+// The class's own hit dice: one per level in it, so the level adds one (unspent: a class's dice left are `hit_dice_used` on its row).
+const currentHitDice = computed(() => levelInChosenClass.value - 1);
+const newHitDiceCount = computed(() => levelInChosenClass.value);
 
 // ── The first class's skills ───────────────────────────────────────────────────
 // The rule is the class definition's, read by the definition the level is taken in and never by the class's name.
@@ -495,7 +498,6 @@ const { confirm, error, isPending } = useLevelUpConfirm({
   nextLevel,
   characterLevelAfter: levelAfter,
   hpGain,
-  newHitDiceCount,
   needsSubclassChoice,
   picks: resolved,
   isAddingNewClass,

@@ -197,7 +197,6 @@ type PartyMemberLoose =
   | "physical_description"
   | "player_description"
   | "experience_points"
-  | "hit_dice_remaining"
   | "wildshapes_used";
 
 type PartyMemberRow = Tables<"party_members">;

@@ -66,7 +66,6 @@ export function classlessStart(input: { scores: Record<AbilityKey, number>; spee
     speed: input.speed,
     // The EXTRA on top of the DEX mod (feat or special bonuses), not the total: a fresh character has none.
     initiative_bonus: 0,
-    hit_dice_remaining: 1,
     unspent_levels: 1,
   };
 }
