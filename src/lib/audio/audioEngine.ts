@@ -29,6 +29,9 @@
 
 import { getAudioContext, resumeExistingAudioContext } from "@/lib/audio/audioContext";
 import * as direct from "@/lib/audio/audioDirectOutput";
+import { EFFECT_PARAMS, OPEN_FILTER } from "@/lib/audio/audioEffectPresets";
+import { scheduleLinear } from "@/lib/audio/audioRamp";
+import { createBodyStage, type BodySpec, type BodyStage } from "@/lib/audio/bodyStage";
 import type { AudioEffectPreset } from "@/types/sound.types";
 
 export type AudioBus = "music" | "ambient" | "effects";
@@ -106,35 +109,6 @@ export interface AudioEngine {
 
 // ── Effect presets (ported from soundboard.ts EFFECT_PARAMS) ──────────────
 
-interface FilterTarget {
-  frequency: number; // lowpass cutoff (Hz)
-  Q: number;         // resonance
-  gain: number;       // linear gain multiplier contributed by the effect — < 1 = quieter
-  /**
-   * How much of this signal is fed to the shared reverb, 0–1.
-   *
-   * Occlusion presets (door, wall, distance) are about something being *blocked*,
-   * so they stay dry. Spaces are defined by their reflections, so cave and sewer
-   * send heavily — a lowpass alone makes a cave sound merely muffled, which is
-   * the wrong instinct entirely.
-   */
-  send: number;
-  /** Reverb tail length in seconds, used when this preset drives the shared convolver. */
-  decay: number;
-}
-
-const EFFECT_PARAMS: Record<Exclude<AudioEffectPreset, "none">, FilterTarget> = {
-  through_door: { frequency: 700,  Q: 1.2, gain: 0.50, send: 0.05, decay: 0.6 }, // wood: muffled, slight resonance
-  through_wall: { frequency: 220,  Q: 0.8, gain: 0.25, send: 0.03, decay: 0.5 }, // stone: very muffled, barely there
-  distant:      { frequency: 1800, Q: 0.5, gain: 0.35, send: 0.25, decay: 1.4 }, // air: loses sparkle, some space
-  underwater:   { frequency: 150,  Q: 3.5, gain: 0.40, send: 0.15, decay: 1.0 }, // water: heavy, resonant, damped
-  cave:         { frequency: 900,  Q: 2.5, gain: 0.65, send: 0.55, decay: 3.2 }, // stone: long, diffuse tail
-  sewer:        { frequency: 500,  Q: 2.2, gain: 0.55, send: 0.45, decay: 1.6 }, // wet tunnel: tighter, slappier
-};
-
-// Fully open — passes all frequencies, no gain reduction, fully dry.
-const OPEN_FILTER: FilterTarget = { frequency: 22000, Q: 0.7071, gain: 1.0, send: 0, decay: 1.5 };
-
 const EFFECT_RAMP_MS_DEFAULT = 500;
 
 // Below this, treat a gain value as "silent" for ramp-shape purposes.
@@ -156,7 +130,7 @@ function clamp01(n: number): number {
 // + setValueAtTime at the current value, then ramp) so repeated calls mid-ramp
 // never produce a discontinuity/click:
 //
-// - scheduleLinear: always linear. Used for setEffect's filter frequency/Q/gain,
+// - scheduleLinear (audioRamp.ts): always linear. Used for setEffect's filter frequency/Q/gain,
 //   mirroring the original store implementation exactly (those aren't loudness
 //   fades to/from silence, so there's no zero-target hazard to design around).
 // - scheduleGain: exponential when both endpoints are comfortably non-zero
@@ -165,18 +139,6 @@ function clamp01(n: number): number {
 //   throws if asked to ramp to/from 0 — that's the "classic bug" this avoids,
 //   and it's why fades to silence (fadeOut, etc.) always end up
 //   linear here and reach a true 0 rather than stalling at some epsilon.
-
-function scheduleLinear(param: AudioParam, ctx: AudioContext, target: number, rampMs: number): void {
-  const now = ctx.currentTime;
-  param.cancelScheduledValues(now);
-  param.setValueAtTime(param.value, now);
-  const rampS = Math.max(rampMs, 0) / 1000;
-  if (rampS <= 0) {
-    param.setValueAtTime(target, now);
-    return;
-  }
-  param.linearRampToValueAtTime(target, now + rampS);
-}
 
 function scheduleGain(param: AudioParam, ctx: AudioContext, target: number, rampMs: number): void {
   const now = ctx.currentTime;
@@ -214,6 +176,8 @@ interface SoundChain {
   soundGain: GainNode;
   /** Tap off soundGain into the shared convolver. Silent unless a preset asks for reverb. */
   reverbSend: GainNode;
+  /** Resonant shell and slap echoes between filter and soundGain. Absent until a body preset (kettle) is first chosen, neutral when another is. */
+  body?: BodyStage;
   /** Stereo placement. Null where StereoPannerNode is unavailable. */
   panner: StereoPannerNode | null;
   bus: AudioBus;
@@ -258,6 +222,10 @@ interface BusGraph {
   masterSend: GainNode;
   /** Hush stage between master gain and the destination. */
   hush: GainNode;
+  /** Body stages (kettle) per bus, between the bus filter and the bus gain. Only a bus that has used a body preset has one. */
+  busBodies: Partial<Record<AudioBus, BodyStage>>;
+  /** The master's body stage, between master filter and master gain; the master reverb send is tapped from its output. */
+  masterBody?: BodyStage;
 }
 
 /**
@@ -385,7 +353,7 @@ function ensureGraph(ctx: AudioContext): BusGraph {
   master.connect(hush);
   hush.connect(ctx.destination);
 
-  graph = { ctx, master, masterFilter, buses, busFilters, convolver, reverbReturn, masterSend, hush };
+  graph = { ctx, master, masterFilter, buses, busFilters, convolver, reverbReturn, masterSend, hush, busBodies: {} };
   return graph;
 }
 
@@ -394,6 +362,7 @@ function teardownChain(chain: SoundChain): void {
   // NOT recreated — it stays cached in sourceNodes for a possible re-attach.
   try { chain.source.disconnect(); } catch { /* already disconnected */ }
   try { chain.filter.disconnect(); } catch { /* already disconnected */ }
+  chain.body?.dispose();
   try { chain.soundGain.disconnect(); } catch { /* already disconnected */ }
   try { chain.reverbSend.disconnect(); } catch { /* already disconnected */ }
   if (chain.panner) {
@@ -567,6 +536,29 @@ function setReverbDecay(ctx: AudioContext, busGraph: BusGraph, seconds: number):
 // "through a door" preset without its lowpass would just make the track quiet,
 // which is not the effect and is harder to diagnose than nothing happening.
 // The UI hides these controls in direct mode so the no-op is never a surprise.
+/**
+ * Bring a target's body stage to a preset. The stage is created and wired in, neutral, the first time a preset with a
+ * body is chosen for that target; a target that never chooses one gets no extra nodes. After that it stays and is
+ * ramped to the preset's body, or back to neutral for a preset without one.
+ */
+function shapeBody(
+  ctx: AudioContext,
+  current: BodyStage | undefined,
+  spec: BodySpec | undefined,
+  rampMs: number,
+  level: number,
+  wire: (stage: BodyStage) => void,
+): BodyStage | undefined {
+  let stage = current;
+  if (!stage) {
+    if (!spec) return undefined;
+    stage = createBodyStage(ctx, spec);
+    wire(stage);
+  }
+  stage.apply(spec ?? null, rampMs, level);
+  return stage;
+}
+
 function setEffect(soundId: string, preset: AudioEffectPreset, rampMs = EFFECT_RAMP_MS_DEFAULT): void {
   if (directMode) return;
   const ctx = getAudioContext();
@@ -579,6 +571,13 @@ function setEffect(soundId: string, preset: AudioEffectPreset, rampMs = EFFECT_R
 
   scheduleLinear(chain.filter.frequency, ctx, target.frequency, rampMs);
   scheduleLinear(chain.filter.Q, ctx, target.Q, rampMs);
+
+  // The sound's own gain stage carries the preset's gain, so the body stage adds none of its own.
+  chain.body = shapeBody(ctx, chain.body, target.body, rampMs, 1, (stage) => {
+    chain.filter.disconnect(chain.soundGain);
+    chain.filter.connect(stage.input);
+    stage.output.connect(chain.soundGain);
+  });
 
   chain.effectGain = target.gain;
   scheduleLinear(chain.soundGain.gain, ctx, chainLevel(chain), rampMs);
@@ -596,6 +595,13 @@ function setBusEffect(bus: AudioBus, preset: AudioEffectPreset, rampMs = EFFECT_
 
   scheduleLinear(busGraph.busFilters[bus].frequency, ctx, target.frequency, rampMs);
   scheduleLinear(busGraph.busFilters[bus].Q, ctx, target.Q, rampMs);
+
+  // A bus has no gain stage that follows a preset, so the body stage carries the preset's gain itself.
+  busGraph.busBodies[bus] = shapeBody(ctx, busGraph.busBodies[bus], target.body, rampMs, target.gain, (stage) => {
+    busGraph.busFilters[bus].disconnect(busGraph.buses[bus]);
+    busGraph.busFilters[bus].connect(stage.input);
+    stage.output.connect(busGraph.buses[bus]);
+  });
 }
 
 function setMasterEffect(preset: AudioEffectPreset, rampMs = EFFECT_RAMP_MS_DEFAULT): void {
@@ -607,6 +613,15 @@ function setMasterEffect(preset: AudioEffectPreset, rampMs = EFFECT_RAMP_MS_DEFA
 
   scheduleLinear(busGraph.masterFilter.frequency, ctx, target.frequency, rampMs);
   scheduleLinear(busGraph.masterFilter.Q, ctx, target.Q, rampMs);
+
+  // Same as a bus. The master reverb send moves to the stage's output so the reverb hears the shaped voice.
+  busGraph.masterBody = shapeBody(ctx, busGraph.masterBody, target.body, rampMs, target.gain, (stage) => {
+    busGraph.masterFilter.disconnect(busGraph.master);
+    busGraph.masterFilter.disconnect(busGraph.masterSend);
+    busGraph.masterFilter.connect(stage.input);
+    stage.output.connect(busGraph.master);
+    stage.output.connect(busGraph.masterSend);
+  });
 
   // Master reverb is what makes "we are all in a cave now" land: the whole mix
   // picks up the space, not just whichever track had an effect selected.
