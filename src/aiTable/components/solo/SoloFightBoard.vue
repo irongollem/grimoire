@@ -447,7 +447,7 @@ const provoked = ref<{ moverId: string; name: string; row: PcAttackRow; done: ()
 /** Offers the strike and settles when it has been made or let go. Nothing to strike with, nothing offered. */
 function offerReaction(moverId: string): Promise<void> {
   // PHB 2014 "Opportunity Attacks": one melee attack. The first melee row is the weapon in hand, else the unarmed strike.
-  const row = attackRows.value.find((r) => r.kind === "melee");
+  const row = attackRows.value.find((r) => r.kind === "melee" && r.offHand !== true);
   const mover = store.combatants.find((c) => c.instance_id === moverId);
   if (!row || !mover) return Promise.resolve();
   return new Promise((resolve) => {
