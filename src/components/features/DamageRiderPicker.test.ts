@@ -391,6 +391,13 @@ describe("DamageRiderPicker", () => {
       expect(w.text()).toContain("Only against dragons");
     });
 
+    // Bug: an extra that spares a kind of creature (Sword of Life Stealing) added itself against that kind, with no word of it.
+    it("offers an extra that spares a kind of creature unticked, saying which", () => {
+      const w = mount(DamageRiderPicker, { props: { ...props, natural20: true, extra: [{ label: "Life stealing", dice: "3d6", type: "necrotic", on: "natural_20", not_against: ["undead"] }] } });
+      expect(boxes(w)).toEqual([false, false]);
+      expect(w.text()).toContain("Not against undead");
+    });
+
     // Bug: a weapon's switched-on extra (a command word) fired without the wielder saying so.
     it("offers a choice extra unticked", () => {
       const w = mount(DamageRiderPicker, { props: { ...props, extra: [command] } });

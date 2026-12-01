@@ -1,4 +1,5 @@
 import { onlyExistingColumns } from "@/lib/campaign/existingColumns";
+import { upgradeFoldedItems } from "@/lib/campaign/foldedItems";
 import { upgradeItemArmor } from "@/lib/campaign/legacyItems";
 import { stripRetiredQuestColumns } from "@/lib/quests/retiredQuestColumns";
 import { CHAPTER_EXPORT_STRIP, remapBooksForImport } from "@/scriptorium/lib/bookTransfer";
@@ -1279,7 +1280,7 @@ export async function parseBundleFile(file: File): Promise<GrimoireBundle> {
   if (!hasContent) {
     throw new Error("This bundle appears to be empty.");
   }
-  return json;
+  return upgradeFoldedItems(json);
 }
 
 // ── Composables ──────────────────────────────────────────────────────────────
