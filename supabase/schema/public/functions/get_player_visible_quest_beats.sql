@@ -209,7 +209,7 @@ begin
         select 2, l.dispatched_at, l.id,
           jsonb_build_object(
             'kind', 'loot',
-            'label', coalesce(nullif(l.label, ''), i.name, li.name, l.payload ->> 'loot_table_name', 'Loot'),
+            'label', coalesce(nullif(l.label, ''), private.held_item_name(coalesce(i.name, li.name), coalesce(i.bases, li.bases), l.base_library_item_id), l.payload ->> 'loot_table_name', 'Loot'),
             'state', computed.state,
             'claimed_by', case when computed.state = 'claimed' then computed.claimed_by else null end,
             'message_id', l.dispatch_message_id

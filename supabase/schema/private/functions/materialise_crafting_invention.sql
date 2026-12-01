@@ -67,8 +67,8 @@ begin
     v_row.ai_provenance)
   returning id into v_recipe;
 
-  insert into crafting_recipe_outputs (recipe_id, item_id, library_item_id, quantity, position)
-  values (v_recipe, v_output_item, v_output_library, greatest(coalesce((v_draft ->> 'quantity')::int, 1), 1), 0);
+  insert into crafting_recipe_outputs (recipe_id, item_id, library_item_id, base_library_item_id, quantity, position)
+  values (v_recipe, v_output_item, v_output_library, v_draft -> 'item' -> 'ref' ->> 'base_library_item_id', greatest(coalesce((v_draft ->> 'quantity')::int, 1), 1), 0);
 
   for v_ing in select value from jsonb_array_elements(coalesce(v_draft -> 'ingredients', '[]'::jsonb)) loop
     v_ing_item := null;
@@ -90,8 +90,8 @@ begin
       end if;
     end if;
 
-    insert into crafting_recipe_ingredients (recipe_id, item_id, library_item_id, quantity, position)
-    values (v_recipe, v_ing_item, v_ing_library, greatest(coalesce((v_ing ->> 'quantity')::int, 1), 1), v_pos);
+    insert into crafting_recipe_ingredients (recipe_id, item_id, library_item_id, base_library_item_id, quantity, position)
+    values (v_recipe, v_ing_item, v_ing_library, v_ing -> 'ref' ->> 'base_library_item_id', greatest(coalesce((v_ing ->> 'quantity')::int, 1), 1), v_pos);
     v_pos := v_pos + 1;
   end loop;
 

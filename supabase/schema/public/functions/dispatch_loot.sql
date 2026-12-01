@@ -88,7 +88,7 @@ begin
         if v_lib is null then
           raise exception 'Prepared item % no longer exists', v_entry.library_item_id;
         end if;
-        v_item_name := v_lib.name;
+        v_item_name := private.held_item_name(v_lib.name, v_lib.bases, v_entry.base_library_item_id);
         v_item_rarity := v_lib.rarity;
         v_image_url := case when v_lib.rarity = 'mundane' then v_lib.image_url else v_lib.mundane_image_url end;
         v_tags := v_lib.tags;
@@ -97,7 +97,7 @@ begin
         if v_item is null then
           raise exception 'Prepared item % no longer exists', v_entry.item_id;
         end if;
-        v_item_name := v_item.name;
+        v_item_name := private.held_item_name(v_item.name, v_item.bases, v_entry.base_library_item_id);
         v_item_rarity := v_item.rarity;
         v_image_url := case when v_item.rarity = 'mundane' then v_item.image_url else v_item.mundane_image_url end;
         v_tags := v_item.tags;
@@ -105,6 +105,7 @@ begin
       v_metadata := v_metadata || jsonb_build_object(
         'item_id', v_entry.item_id,
         'library_item_id', v_entry.library_item_id,
+        'base_library_item_id', v_entry.base_library_item_id,
         'item_name', v_item_name,
         'item_rarity', v_item_rarity,
         'quantity', v_entry.quantity,

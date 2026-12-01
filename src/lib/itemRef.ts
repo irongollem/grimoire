@@ -19,12 +19,40 @@ import { isUuid } from "./library/contentIdentity.ts";
  * A database check constraint allows at most one of the two. Both null is
  * legal and common: a row can be free text with no catalogue entry behind it
  * at all, which is how improvised loot ("a bloodied ledger") is recorded.
+ *
+ * An entry may come on several bases ("Flame Tongue" on a longsword, a
+ * greatsword ...; #1359). A row that holds one says which in
+ * `base_library_item_id`, and the reference to it is one string, `entry@base`
+ * (`srd_flame_tongue@srd_longsword`), so whatever passes an item around passes
+ * its base with it. Only this module builds or splits that string. The
+ * composed item is `heldItem` (rules/items/heldItem.ts), under that string as its id.
  */
 
-/** The two reference columns as stored on a `party_inventory` row. */
+/** The reference columns as stored on a row that holds an item. */
 export interface ItemRefColumns {
   item_id: string | null;
   library_item_id: string | null;
+  /** The library item an entry with bases is made from, when one is chosen. */
+  base_library_item_id: string | null;
+}
+
+/** No uuid and no library id holds this, so it can only be the seam between an entry and its base. */
+const BASE_SEAM = "@";
+
+/** The reference to an entry on a base (null: an entry with none). */
+export function itemRefOn(entryId: string, baseId: string | null): string {
+  return baseId === null ? entryId : `${entryId}${BASE_SEAM}${baseId}`;
+}
+
+/** A reference as its entry and its base: what a query by id, a link or an edit needs of it. */
+export function splitItemRef(ref: string): { entryId: string; baseId: string | null } {
+  const seam = ref.indexOf(BASE_SEAM);
+  return seam === -1 ? { entryId: ref, baseId: null } : { entryId: ref.slice(0, seam), baseId: ref.slice(seam + 1) };
+}
+
+/** The entry a reference (or a held item's id) is about, for a link, an edit or a lookup of the entry itself. */
+export function entryIdOf(ref: string): string {
+  return splitItemRef(ref).entryId;
 }
 
 /**
@@ -36,21 +64,23 @@ export interface ItemRefColumns {
  * rather than substituting a placeholder id.
  */
 export function inventoryItemRef(row: ItemRefColumns): string | null {
-  return row.item_id ?? row.library_item_id;
+  const entryId = row.item_id ?? row.library_item_id;
+  return entryId === null ? null : itemRefOn(entryId, row.base_library_item_id);
 }
 
 /**
- * Split a picked id into the column it belongs in, for writes.
+ * Split a picked reference into the columns it belongs in, for writes.
  *
  * The shape of the id is the only signal available at the picker — a uuid is a
  * vault row, anything else is library content — which is why `isUuid` decides
  * rather than a flag threaded down from the UI.
  */
 export function itemRefColumns(pickedId: string | null | undefined): ItemRefColumns {
-  if (!pickedId) return { item_id: null, library_item_id: null };
-  return isUuid(pickedId)
-    ? { item_id: pickedId, library_item_id: null }
-    : { item_id: null, library_item_id: pickedId };
+  if (!pickedId) return { item_id: null, library_item_id: null, base_library_item_id: null };
+  const { entryId, baseId } = splitItemRef(pickedId);
+  return isUuid(entryId)
+    ? { item_id: entryId, library_item_id: null, base_library_item_id: baseId }
+    : { item_id: null, library_item_id: entryId, base_library_item_id: baseId };
 }
 
 /** Ids of the items that are written documents (the feather badge), for a parent to hand its rows. */
@@ -68,7 +98,7 @@ export function holderItemIds(
   );
 }
 
-/** True when two rows reference the same catalogue entry — stack/ingredient matching. */
+/** True when two rows reference the same item, base included: stack matching. A Flame Tongue longsword is not a Flame Tongue greatsword. */
 export function sameItemRef(a: ItemRefColumns, b: ItemRefColumns): boolean {
   const left = inventoryItemRef(a);
   const right = inventoryItemRef(b);

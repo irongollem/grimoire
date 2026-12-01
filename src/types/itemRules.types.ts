@@ -76,3 +76,21 @@ export type ItemMechanics = {
   passive?: PassiveEffect[];
   weapon?: WeaponMagic;
 };
+
+/** One base an entry comes on: the mundane library item it is made from, and the entry's picture on it. */
+export type ItemBase = {
+  /** A `library_items` id. */
+  item: string;
+  image_url?: string;
+  focal_point?: { x: number; y: number };
+};
+
+/**
+ * The bases an item entry comes on (#1359), listed one by one: the data says exactly what it goes on, and nothing matches names
+ * or categories when it is read. An entry with bases has no armour, damage, properties or weight of its own.
+ */
+export type ItemBases = {
+  /** How it is named on a base, with `{base}` for the base's name ("{base} of Wounding"). Absent: "Flame Tongue (Longsword)". */
+  name?: string;
+  items: ItemBase[];
+};

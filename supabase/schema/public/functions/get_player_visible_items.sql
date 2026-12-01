@@ -77,7 +77,8 @@ begin
     case when v.item_id is not null and not v.all_identified then null else private.withhold_secret_blocks(i.content) end,
     i.content_player_writable,
     i.armor,
-    case when v.item_id is not null and not v.all_identified then '{}'::jsonb else i.mechanics end
+    case when v.item_id is not null and not v.all_identified then '{}'::jsonb else i.mechanics end,
+    case when v.item_id is not null and not v.all_identified then null else i.bases end
   from items i
   left join vault v on v.item_id = i.id
   where

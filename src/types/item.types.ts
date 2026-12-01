@@ -3,7 +3,7 @@ import type { DamageRoll } from "../systems/dnd5e/dice/damageExpression.ts";
 import type { VersionedContentMetadata } from "./content.types.ts";
 import type { AiProvenance } from "../ai/provenance.ts";
 import type { RulesetKey } from "./ruleset.types.ts";
-import type { ItemArmor, ItemMechanics } from "./itemRules.types.ts";
+import type { ItemArmor, ItemBases, ItemMechanics } from "./itemRules.types.ts";
 
 export const ITEM_TYPES = [
   "weapon",
@@ -239,6 +239,7 @@ type ItemNarrowed =
   | "damage_rolls"
   | "armor"
   | "mechanics"
+  | "bases"
   | "mastery"
   | "bundle_items"
   | "image_focal_point"
@@ -299,6 +300,8 @@ export type Item = Omit<ItemRow, ItemNarrowed | ItemLoose> &
     damage_rolls: DamageRoll[] | null;
     armor: ItemArmor | null;
     mechanics: ItemMechanics;
+    /** Set for an entry that comes on one of several bases; a held one is composed by `heldItem`. A hand-built item may leave it out. */
+    bases?: ItemBases | null;
     /** 2024 PHB weapon mastery property (weapons only). */
     mastery?: WeaponMasteryProperty | null;
     bundle_items?: BundleItemEntry[] | null;

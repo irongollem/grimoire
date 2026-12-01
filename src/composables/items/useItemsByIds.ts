@@ -4,6 +4,7 @@ import type { QueryClient } from "@tanstack/vue-query";
 import { normaliseIds, useRowsByIds } from "@/composables/useRowsByIds";
 import { supabase } from "@/lib/supabase";
 import { isUuid } from "@/lib/library/contentIdentity";
+import { composeHeld, rowIdsOf } from "@/rules/items/heldItem";
 import { normalizeLibraryItem } from "@/lib/items/normalizeLibraryItem";
 import type { Item } from "@/types/item.types";
 
@@ -26,16 +27,16 @@ async function readInChunks<T>(table: "library_items" | "items", ids: readonly s
   return rows;
 }
 
-/** Splits ids into sorted, deduped library (text) and own (uuid) lists, so the query key ignores order. */
+/** Splits references into sorted, deduped library (text) and own (uuid) row ids, entries and bases alike, so the query key ignores order. */
 export function splitItemIds(ids: readonly (string | null)[]): { libraryIds: string[]; customIds: string[] } {
-  const unique = normaliseIds(ids);
+  const unique = normaliseIds(rowIdsOf(normaliseIds(ids)));
   return { libraryIds: unique.filter((id) => !isUuid(id)), customIds: unique.filter(isUuid) };
 }
 
 /** The rows for these ids from `library_items` and `items`; the query function of `useItemsByIds`, also callable directly. */
 export async function fetchItemsByIds(ids: readonly (string | null)[]): Promise<Item[]> {
   const { libraryIds, customIds } = splitItemIds(ids);
-  return fetchSplitRows(libraryIds, customIds);
+  return composeHeld(normaliseIds(ids), await fetchSplit(libraryIds, customIds));
 }
 
 async function fetchSplit(libraryIds: readonly string[], customIds: readonly string[]): Promise<Map<string, Item>> {
@@ -71,7 +72,7 @@ export async function resolveItemById(
     queryFn: () => fetchSplit(libraryIds, customIds),
     staleTime: Infinity,
   });
-  return rows.get(id);
+  return composeHeld([id], rows)[0];
 }
 
 /**
@@ -89,10 +90,13 @@ export function useItemsByIds(
   getOptions?: () => { enabled?: boolean },
 ) {
   const split = computed(() => splitItemIds(toValue(ids)));
-  return useRowsByIds<Item>({
+  const rows = useRowsByIds<Item>({
     keyRoot: ITEMS_BY_IDS_KEY,
     idLists: () => [split.value.libraryIds, split.value.customIds],
     fetch: ([libraryIds, customIds]) => fetchSplit(libraryIds, customIds),
     enabled: () => getOptions?.().enabled !== false,
   });
+  /** By the reference asked for, which for an entry on a base is the composed item. */
+  const data = computed(() => new Map(composeHeld(normaliseIds(toValue(ids)), rows.data.value).map((item) => [item.id, item])));
+  return { ...rows, data };
 }

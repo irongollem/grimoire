@@ -2190,6 +2190,7 @@ export type Database = {
       }
       campaign_species_yields: {
         Row: {
+          base_library_item_id: string | null
           campaign_id: string
           created_at: string
           id: string
@@ -2202,6 +2203,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          base_library_item_id?: string | null
           campaign_id: string
           created_at?: string
           id?: string
@@ -2214,6 +2216,7 @@ export type Database = {
           user_id?: string
         }
         Update: {
+          base_library_item_id?: string | null
           campaign_id?: string
           created_at?: string
           id?: string
@@ -2226,6 +2229,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "campaign_species_yields_base_library_item_id_fkey"
+            columns: ["base_library_item_id"]
+            isOneToOne: false
+            referencedRelation: "library_items"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "campaign_species_yields_campaign_id_fkey"
             columns: ["campaign_id"]
@@ -4367,6 +4377,7 @@ export type Database = {
       }
       crafting_recipe_ingredients: {
         Row: {
+          base_library_item_id: string | null
           id: string
           item_id: string | null
           library_item_id: string | null
@@ -4376,6 +4387,7 @@ export type Database = {
           tags: string[] | null
         }
         Insert: {
+          base_library_item_id?: string | null
           id?: string
           item_id?: string | null
           library_item_id?: string | null
@@ -4385,6 +4397,7 @@ export type Database = {
           tags?: string[] | null
         }
         Update: {
+          base_library_item_id?: string | null
           id?: string
           item_id?: string | null
           library_item_id?: string | null
@@ -4394,6 +4407,13 @@ export type Database = {
           tags?: string[] | null
         }
         Relationships: [
+          {
+            foreignKeyName: "crafting_recipe_ingredients_base_library_item_id_fkey"
+            columns: ["base_library_item_id"]
+            isOneToOne: false
+            referencedRelation: "library_items"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "crafting_recipe_ingredients_item_id_fkey"
             columns: ["item_id"]
@@ -4448,6 +4468,7 @@ export type Database = {
       }
       crafting_recipe_outputs: {
         Row: {
+          base_library_item_id: string | null
           id: string
           item_id: string | null
           library_item_id: string | null
@@ -4456,6 +4477,7 @@ export type Database = {
           recipe_id: string
         }
         Insert: {
+          base_library_item_id?: string | null
           id?: string
           item_id?: string | null
           library_item_id?: string | null
@@ -4464,6 +4486,7 @@ export type Database = {
           recipe_id: string
         }
         Update: {
+          base_library_item_id?: string | null
           id?: string
           item_id?: string | null
           library_item_id?: string | null
@@ -4472,6 +4495,13 @@ export type Database = {
           recipe_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "crafting_recipe_outputs_base_library_item_id_fkey"
+            columns: ["base_library_item_id"]
+            isOneToOne: false
+            referencedRelation: "library_items"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "crafting_recipe_outputs_item_id_fkey"
             columns: ["item_id"]
@@ -6429,6 +6459,7 @@ export type Database = {
           ai_provenance: Json | null
           armor: Json | null
           attunement_requirements: string | null
+          bases: Json | null
           bundle_items: Json | null
           campaign_id: string | null
           charges: number | null
@@ -6478,6 +6509,7 @@ export type Database = {
           ai_provenance?: Json | null
           armor?: Json | null
           attunement_requirements?: string | null
+          bases?: Json | null
           bundle_items?: Json | null
           campaign_id?: string | null
           charges?: number | null
@@ -6527,6 +6559,7 @@ export type Database = {
           ai_provenance?: Json | null
           armor?: Json | null
           attunement_requirements?: string | null
+          bases?: Json | null
           bundle_items?: Json | null
           campaign_id?: string | null
           charges?: number | null
@@ -7088,6 +7121,7 @@ export type Database = {
         Row: {
           armor: Json | null
           attunement_requirements: string | null
+          bases: Json | null
           bundle_items: Json | null
           charges: number | null
           conceptual_key: string | null
@@ -7130,6 +7164,7 @@ export type Database = {
         Insert: {
           armor?: Json | null
           attunement_requirements?: string | null
+          bases?: Json | null
           bundle_items?: Json | null
           charges?: number | null
           conceptual_key?: string | null
@@ -7172,6 +7207,7 @@ export type Database = {
         Update: {
           armor?: Json | null
           attunement_requirements?: string | null
+          bases?: Json | null
           bundle_items?: Json | null
           charges?: number | null
           conceptual_key?: string | null
@@ -8685,6 +8721,7 @@ export type Database = {
       }
       loot_placements: {
         Row: {
+          base_library_item_id: string | null
           beat_id: string | null
           campaign_id: string
           created_at: string
@@ -8706,6 +8743,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          base_library_item_id?: string | null
           beat_id?: string | null
           campaign_id: string
           created_at?: string
@@ -8727,6 +8765,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          base_library_item_id?: string | null
           beat_id?: string | null
           campaign_id?: string
           created_at?: string
@@ -8748,6 +8787,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "loot_placements_base_library_item_id_fkey"
+            columns: ["base_library_item_id"]
+            isOneToOne: false
+            referencedRelation: "library_items"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "loot_placements_library_item_id_fkey"
             columns: ["library_item_id"]
@@ -9789,6 +9835,7 @@ export type Database = {
       }
       npc_inventory: {
         Row: {
+          base_library_item_id: string | null
           campaign_id: string
           id: string
           item_id: string | null
@@ -9801,6 +9848,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          base_library_item_id?: string | null
           campaign_id: string
           id?: string
           item_id?: string | null
@@ -9813,6 +9861,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          base_library_item_id?: string | null
           campaign_id?: string
           id?: string
           item_id?: string | null
@@ -9825,6 +9874,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "npc_inventory_base_library_item_id_fkey"
+            columns: ["base_library_item_id"]
+            isOneToOne: false
+            referencedRelation: "library_items"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "npc_inventory_campaign_id_fkey"
             columns: ["campaign_id"]
@@ -10433,6 +10489,7 @@ export type Database = {
       }
       party_inventory: {
         Row: {
+          base_library_item_id: string | null
           campaign_id: string
           carried_by: string | null
           container_id: string | null
@@ -10456,6 +10513,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          base_library_item_id?: string | null
           campaign_id: string
           carried_by?: string | null
           container_id?: string | null
@@ -10479,6 +10537,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          base_library_item_id?: string | null
           campaign_id?: string
           carried_by?: string | null
           container_id?: string | null
@@ -10502,6 +10561,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "party_inventory_base_library_item_id_fkey"
+            columns: ["base_library_item_id"]
+            isOneToOne: false
+            referencedRelation: "library_items"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "party_inventory_campaign_id_fkey"
             columns: ["campaign_id"]
@@ -14624,6 +14690,7 @@ export type Database = {
       }
       store_items: {
         Row: {
+          base_library_item_id: string | null
           created_at: string
           id: string
           item_id: string | null
@@ -14636,6 +14703,7 @@ export type Database = {
           visible: boolean
         }
         Insert: {
+          base_library_item_id?: string | null
           created_at?: string
           id?: string
           item_id?: string | null
@@ -14648,6 +14716,7 @@ export type Database = {
           visible?: boolean
         }
         Update: {
+          base_library_item_id?: string | null
           created_at?: string
           id?: string
           item_id?: string | null
@@ -14660,6 +14729,13 @@ export type Database = {
           visible?: boolean
         }
         Relationships: [
+          {
+            foreignKeyName: "store_items_base_library_item_id_fkey"
+            columns: ["base_library_item_id"]
+            isOneToOne: false
+            referencedRelation: "library_items"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "store_items_item_id_fkey"
             columns: ["item_id"]
@@ -16779,6 +16855,7 @@ export type Database = {
           p_quest_id?: string
         }
         Returns: {
+          base_library_item_id: string
           beat_id: string
           campaign_id: string
           claimed_by_names: string[]
@@ -17085,6 +17162,7 @@ export type Database = {
       get_player_store_items: {
         Args: { p_campaign_id: string; p_play_as_member_id?: string }
         Returns: {
+          base_library_item_id: string | null
           created_at: string
           id: string
           item_id: string | null
@@ -17140,6 +17218,7 @@ export type Database = {
           ai_provenance: Json | null
           armor: Json | null
           attunement_requirements: string | null
+          bases: Json | null
           bundle_items: Json | null
           campaign_id: string | null
           charges: number | null

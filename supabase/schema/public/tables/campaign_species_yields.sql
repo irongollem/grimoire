@@ -15,6 +15,7 @@ CREATE TABLE public.campaign_species_yields (
     sort_order integer DEFAULT 0 NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    base_library_item_id text,
     CONSTRAINT campaign_species_yields_note_length CHECK (((note IS NULL) OR (char_length(note) <= 200))),
     CONSTRAINT campaign_species_yields_one_item CHECK ((num_nonnulls(item_id, library_item_id) = 1))
 );
@@ -24,6 +25,11 @@ CREATE TABLE public.campaign_species_yields (
 --
 ALTER TABLE ONLY public.campaign_species_yields
     ADD CONSTRAINT campaign_species_yields_pkey PRIMARY KEY (id);
+
+--
+-- Name: campaign_species_yields_base_library_item_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+CREATE INDEX campaign_species_yields_base_library_item_id_idx ON public.campaign_species_yields USING btree (base_library_item_id) WHERE (base_library_item_id IS NOT NULL);
 
 --
 -- Name: campaign_species_yields_campaign_idx; Type: INDEX; Schema: public; Owner: -
@@ -38,12 +44,12 @@ CREATE INDEX campaign_species_yields_item_idx ON public.campaign_species_yields 
 --
 -- Name: campaign_species_yields_item_once; Type: INDEX; Schema: public; Owner: -
 --
-CREATE UNIQUE INDEX campaign_species_yields_item_once ON public.campaign_species_yields USING btree (species_id, item_id) WHERE (item_id IS NOT NULL);
+CREATE UNIQUE INDEX campaign_species_yields_item_once ON public.campaign_species_yields USING btree (species_id, item_id, base_library_item_id) NULLS NOT DISTINCT WHERE (item_id IS NOT NULL);
 
 --
 -- Name: campaign_species_yields_library_once; Type: INDEX; Schema: public; Owner: -
 --
-CREATE UNIQUE INDEX campaign_species_yields_library_once ON public.campaign_species_yields USING btree (species_id, library_item_id) WHERE (library_item_id IS NOT NULL);
+CREATE UNIQUE INDEX campaign_species_yields_library_once ON public.campaign_species_yields USING btree (species_id, library_item_id, base_library_item_id) NULLS NOT DISTINCT WHERE (library_item_id IS NOT NULL);
 
 --
 -- Name: campaign_species_yields_species_idx; Type: INDEX; Schema: public; Owner: -
@@ -54,6 +60,12 @@ CREATE INDEX campaign_species_yields_species_idx ON public.campaign_species_yiel
 -- Name: campaign_species_yields_user_idx; Type: INDEX; Schema: public; Owner: -
 --
 CREATE INDEX campaign_species_yields_user_idx ON public.campaign_species_yields USING btree (user_id);
+
+--
+-- Name: campaign_species_yields campaign_species_yields_base_library_item_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+ALTER TABLE ONLY public.campaign_species_yields
+    ADD CONSTRAINT campaign_species_yields_base_library_item_id_fkey FOREIGN KEY (base_library_item_id) REFERENCES public.library_items(id) ON DELETE RESTRICT;
 
 --
 -- Name: campaign_species_yields campaign_species_yields_campaign_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -110,6 +122,11 @@ CREATE TRIGGER campaign_species_yields_signal_update AFTER UPDATE ON public.camp
 CREATE TRIGGER campaign_species_yields_updated_at BEFORE UPDATE ON public.campaign_species_yields FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();
 
 --
+-- Name: campaign_species_yields zz_item_base; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER zz_item_base BEFORE INSERT OR UPDATE OF item_id, library_item_id, base_library_item_id ON public.campaign_species_yields FOR EACH ROW EXECUTE FUNCTION private.enforce_item_base();
+
+--
 -- Name: campaign_species_yields zz_same_campaign_refs; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER zz_same_campaign_refs BEFORE INSERT OR UPDATE OF species_id, item_id, campaign_id ON public.campaign_species_yields FOR EACH ROW EXECUTE FUNCTION private.enforce_same_campaign_refs('species_id', 'campaign_species', 'owned', 'item_id', 'items', 'owned');
@@ -138,6 +155,11 @@ CREATE POLICY campaign_species_yields_select ON public.campaign_species_yields F
 -- Name: campaign_species_yields campaign_species_yields_update; Type: POLICY; Schema: public; Owner: -
 --
 CREATE POLICY campaign_species_yields_update ON public.campaign_species_yields FOR UPDATE USING (private.is_campaign_dm(campaign_id)) WITH CHECK (private.is_campaign_dm(campaign_id));
+
+--
+-- Name: COLUMN campaign_species_yields.base_library_item_id; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.campaign_species_yields.base_library_item_id IS 'The base of an entry that has bases (items.bases), chosen from its list. Null for any other item.';
 
 --
 -- Name: TABLE campaign_species_yields; Type: COMMENT; Schema: public; Owner: -

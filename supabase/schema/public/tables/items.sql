@@ -52,7 +52,9 @@ CREATE TABLE public.items (
     content_player_writable boolean DEFAULT false NOT NULL,
     armor jsonb,
     mechanics jsonb DEFAULT '{}'::jsonb NOT NULL,
+    bases jsonb,
     CONSTRAINT items_armor_object CHECK (((armor IS NULL) OR (jsonb_typeof(armor) = 'object'::text))),
+    CONSTRAINT items_bases_shape CHECK (((bases IS NULL) OR ((jsonb_typeof(bases) = 'object'::text) AND (jsonb_typeof((bases -> 'items'::text)) = 'array'::text) AND (jsonb_array_length((bases -> 'items'::text)) > 0)))),
     CONSTRAINT items_mechanics_object CHECK ((jsonb_typeof(mechanics) = 'object'::text)),
     CONSTRAINT items_ruleset_check CHECK (((ruleset IS NULL) OR (ruleset = ANY (ARRAY['2014'::text, '2024'::text]))))
 );
@@ -126,6 +128,11 @@ CREATE TRIGGER items_stamp_secret_ids BEFORE INSERT OR UPDATE OF description, mu
 CREATE TRIGGER items_updated_at BEFORE UPDATE ON public.items FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();
 
 --
+-- Name: items items_validate_bases; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER items_validate_bases BEFORE INSERT OR UPDATE OF bases ON public.items FOR EACH ROW EXECUTE FUNCTION private.validate_item_bases();
+
+--
 -- Name: items; Type: ROW SECURITY; Schema: public; Owner: -
 --
 ALTER TABLE public.items ENABLE ROW LEVEL SECURITY;
@@ -159,6 +166,11 @@ COMMENT ON COLUMN public.items.ai_provenance IS '{ generatorType, provider, mode
 -- Name: COLUMN items.armor; Type: COMMENT; Schema: public; Owner: -
 --
 COMMENT ON COLUMN public.items.armor IS 'The mundane armour or shield this is: {kind: body, category, base, dex, strength?, stealth_disadvantage?} or {kind: shield, bonus} (src/types/itemRules.types.ts). Magic is in mechanics.';
+
+--
+-- Name: COLUMN items.bases; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.items.bases IS 'The library items this entry comes on, {name?, items: [{item, image_url?, focal_point?}]} (src/types/itemRules.types.ts, ItemBases); null for an item that is its own thing. Every row that holds an entry with bases names one in base_library_item_id.';
 
 --
 -- Name: COLUMN items.content; Type: COMMENT; Schema: public; Owner: -
