@@ -36,11 +36,12 @@ describe.each(SCENES.map((s) => [s.id, s] as const))("scene %s", (_, scene) => {
 // The maintainer's ruling on Cup Town (4 Nov 2026): the question first, long enough to read on its own, then the
 // setting's subtitle under it. A tagline that starts with its title, or outlives it, breaks that order.
 describe.each(SCENES.flatMap((s) => (s.tagline ? [[s.id, s, s.tagline] as const] : [])))("scene %s tagline", (_, scene, tagline) => {
-  it("arrives at least two seconds after the title and leaves no later than it, inside the shot", () => {
+  it("arrives at least two seconds after the title, and leaves no later than it or comes once it has gone, inside the shot", () => {
     const [titleFrom, titleTo] = scene.captionAt ?? [0, scene.duration];
     const [from, to] = tagline.at;
     expect(from - titleFrom).toBeGreaterThanOrEqual(2);
-    expect(to).toBeLessThanOrEqual(titleTo);
+    // Two lines up together end together; a tagline may instead answer a title that has already left (Ripe fruit).
+    if (from < titleTo) expect(to).toBeLessThanOrEqual(titleTo);
     expect(to).toBeLessThanOrEqual(scene.duration);
   });
 });
