@@ -120,7 +120,7 @@ end;
 $$;
 
 -- A new character starts with a level, and one that joins a campaign holds levels up to the party's. At commit, so a copy or a restore
--- that brings the character's own levels in the same transaction is not given more.
+-- that brings the character's own levels in the same transaction is not given more, below the party's level or not.
 create function private.settle_arrival_levels() returns trigger
     language plpgsql security definer
     set search_path to ''
@@ -136,6 +136,8 @@ begin
   if v_level = 0 then
     perform private.add_levels(v_member.id, 1, 'start', null);
     v_level := 1;
+  elsif tg_op = 'INSERT' then
+    return null;
   end if;
   select c.party_level into v_party from public.campaigns c where c.id = v_member.campaign_id;
   if v_party > v_level then

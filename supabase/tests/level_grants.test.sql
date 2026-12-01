@@ -18,7 +18,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(107);
+select plan(108);
 
 create function pg_temp.u(p text) returns uuid language sql immutable as $$
   select ('98000000-0000-4000-8000-' || lpad(p, 12, '0'))::uuid;
@@ -153,6 +153,17 @@ select is((select count(*)::int from public.level_grants g where g.party_member_
              and g.id in (select id from public.level_grants where party_member_id = pg_temp.u('b00'))), 0,
   'in rows of its own, not the original''s');
 select is(pg_temp.rows('b00'), 3, 'and the original keeps its three');
+set constraints all deferred;
+
+-- Bug caught: a copy inside a campaign topped up to the party's level, so it is not the character it was copied from.
+select pg_temp.hero('b01', '2', 'c03', 2, 1);
+set constraints all immediate;
+set constraints all deferred;
+create temp table copy_of_b01 on commit drop as select private.copy_party_member(pg_temp.u('b01'), '{}'::jsonb) as id;
+set constraints all immediate;
+select is((select count(*)::int from public.level_grants where party_member_id = (select id from copy_of_b01)), 3,
+  'a copy in a campaign whose party is ahead keeps the level of its original');
+delete from public.party_members where id in (select id from copy_of_b01) or id = pg_temp.u('b01');
 set constraints all deferred;
 
 -- ── The characters the rest of the file acts on ─────────────────────────────

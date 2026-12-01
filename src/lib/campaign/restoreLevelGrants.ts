@@ -4,7 +4,7 @@ import type { RestoredLevelGrant } from "./legacyLevelGrants";
 
 /**
  * Puts each restored character's own levels in place of the ones its arrival gave (`restore_level_grants`). Run once the
- * characters and their class rows are in. `idMap` maps a character's id in the file to the id it was restored under.
+ * characters are in and before their class rows, which the levels arrival gave could push past level 20. `idMap` maps a character's id in the file to the id it was restored under.
  */
 export async function restoreLevelGrants(grants: ReadonlyMap<string, RestoredLevelGrant[]>, idMap: ReadonlyMap<string, string>): Promise<void> {
   for (const [fileId, list] of grants) {
