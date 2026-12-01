@@ -2367,6 +2367,12 @@ export type Database = {
           opening_quest_id: string | null
           party_level: number | null
           player_sight: string
+          presented_at: string | null
+          presented_document_id: string | null
+          presented_location_id: string | null
+          presented_notice_board_id: string | null
+          presented_npc_id: string | null
+          presents_on_table_screen: boolean
           setting: string | null
           spotify_client_id: string | null
           table_shows: string
@@ -2412,6 +2418,12 @@ export type Database = {
           opening_quest_id?: string | null
           party_level?: number | null
           player_sight?: string
+          presented_at?: string | null
+          presented_document_id?: string | null
+          presented_location_id?: string | null
+          presented_notice_board_id?: string | null
+          presented_npc_id?: string | null
+          presents_on_table_screen?: boolean
           setting?: string | null
           spotify_client_id?: string | null
           table_shows?: string
@@ -2457,6 +2469,12 @@ export type Database = {
           opening_quest_id?: string | null
           party_level?: number | null
           player_sight?: string
+          presented_at?: string | null
+          presented_document_id?: string | null
+          presented_location_id?: string | null
+          presented_notice_board_id?: string | null
+          presented_npc_id?: string | null
+          presents_on_table_screen?: boolean
           setting?: string | null
           spotify_client_id?: string | null
           table_shows?: string
@@ -2472,6 +2490,34 @@ export type Database = {
             columns: ["current_location_id"]
             isOneToOne: false
             referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaigns_presented_document_id_fkey"
+            columns: ["presented_document_id"]
+            isOneToOne: false
+            referencedRelation: "scriptorium_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaigns_presented_location_id_fkey"
+            columns: ["presented_location_id"]
+            isOneToOne: false
+            referencedRelation: "locations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaigns_presented_notice_board_id_fkey"
+            columns: ["presented_notice_board_id"]
+            isOneToOne: false
+            referencedRelation: "notice_boards"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "campaigns_presented_npc_id_fkey"
+            columns: ["presented_npc_id"]
+            isOneToOne: false
+            referencedRelation: "npcs"
             referencedColumns: ["id"]
           },
         ]
@@ -9611,7 +9657,6 @@ export type Database = {
           id: string
           is_revealed: boolean
           name: string
-          presented_at: string | null
           scatter: Json
           surface: string
           updated_at: string
@@ -9623,7 +9668,6 @@ export type Database = {
           id?: string
           is_revealed?: boolean
           name: string
-          presented_at?: string | null
           scatter?: Json
           surface?: string
           updated_at?: string
@@ -9635,7 +9679,6 @@ export type Database = {
           id?: string
           is_revealed?: boolean
           name?: string
-          presented_at?: string | null
           scatter?: Json
           surface?: string
           updated_at?: string

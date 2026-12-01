@@ -32,7 +32,8 @@ begin
     raise exception 'Notice not found' using errcode = 'P0002';
   end if;
   select * into v_board from public.notice_boards where id = v_pin.board_id;
-  if not v_board.is_revealed or v_board.presented_at is null then
+  if not v_board.is_revealed or not exists (
+       select 1 from public.campaigns c where c.id = v_campaign and c.presented_notice_board_id = v_board.id) then
     raise exception 'The board is not in front of the party' using errcode = '42501';
   end if;
   if v_pin.quest_id is null and v_pin.handout_id is null then
