@@ -19,7 +19,7 @@ import { NARRATOR_CUE } from "../../supabase/functions/_shared/narratorVoice.ts"
 export const PROMO_VOICES: Record<string, { id: string; cue: string | null }> = {
   narrator: { id: "uT0AExtVkYtYQMNBHqmV", cue: NARRATOR_CUE },
   ooru: { id: "kGl89T0PY344jeMOzVyf", cue: null },
-  // From the table's cast: a husky, sly man, for the prisoner in Turnkey's cell nine.
+  // From the table's cast: the prisoner in Turnkey's cell nine, who sounds as if he is going to cross you (chosen by ear, 1 Dec 2026).
   callum: { id: "N2lVS1w4EtoT3dr4eOWO", cue: null },
 };
 
