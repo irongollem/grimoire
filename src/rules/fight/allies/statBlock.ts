@@ -8,6 +8,7 @@
 import type { MonsterStatBlock } from "../../../types/monster.types.ts";
 import type { PcCustomAttackRow, PcMeleeAttackRow, PcRangedAttackRow, PcThrownAttackRow } from "../../../types/pcAttack.types.ts";
 import { emptyDefenses, type StatBlockEntry } from "../../../types/statBlock.types.ts";
+import { inventoryItemRef } from "../../../lib/itemRef.ts";
 import { proficiencyBonusOf } from "../../proficiencyBonus.ts";
 import { abilityMod } from "../../abilityScore.ts";
 import { attackEntryOf, UNARMED_KEY } from "../pcAttacks/entry.ts";
@@ -77,8 +78,10 @@ function allyAttacks(sheets: PlayerSheets, memberId: string): AllyAttack[] | nul
   // Entries are found by name, so a held dagger that can be stabbed and thrown names its throw apart.
   const named = new Set<string>();
   const attacks: AllyAttack[] = [];
+  // Something held with no item behind it (a lantern in free text) swings as an improvised weapon, which is left out like the Improvised Weapon row.
+  const freeText = new Set(gear.inventory.filter((inv) => inventoryItemRef(inv) === null).map((inv) => inv.id));
   const take = (made: AllyRow, suffix: string) => {
-    if (made.key === IMPROVISED_KEY) return;
+    if (made.key === IMPROVISED_KEY || (made.weaponInvId !== null && freeText.has(made.weaponInvId))) return;
     const row = training !== null && (made.kind === "melee" || made.kind === "thrown") ? martialArtsRow(member, made, training) : made;
     const entry = attackEntryOf(row);
     if (entry === null) return;
