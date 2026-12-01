@@ -71,7 +71,7 @@ export interface LevelMoment {
 export interface LevelsState {
   scope: string | null;
   baselined: boolean;
-  /** What each character held unspent at the last settled answer. */
+  /** The level each character held at the last settled answer. */
   known: ReadonlyMap<string, number>;
   queue: readonly LevelMoment[];
 }
@@ -81,20 +81,21 @@ export function emptyLevels(scope: string | null = null): LevelsState {
 }
 
 /**
- * A level gained is an increase in a known character's unspent levels after the baseline. A decrease is the player
- * spending one (which also withdraws a moment still waiting); a character not seen before is a new character, not a
- * gift. A second level before the first was seen is one moment carrying the newest number.
+ * A level gained is an increase in a known character's level after the baseline, held to spend. Spending one changes no
+ * level and withdraws a moment still waiting, as the DM taking it back does; undoing a spent level gives it back to spend
+ * and is no gift. A character not seen before is a new character. A second level before the first was seen is one moment
+ * carrying the newest number.
  */
 export function trackLevels(state: LevelsState, scope: string, members: readonly LevelMember[] | undefined): LevelsState {
   const base = state.scope === scope ? state : emptyLevels(scope);
   if (members === undefined) return base;
-  const known = new Map(members.map((m) => [m.id, m.unspent_levels]));
+  const known = new Map(members.map((m) => [m.id, m.level]));
   if (!base.baselined) return { scope, baselined: true, known, queue: [] };
 
-  let queue = base.queue.filter((q) => members.some((m) => m.id === q.memberId && m.unspent_levels > 0));
+  let queue = base.queue.filter((q) => members.some((m) => m.id === q.memberId && m.unspent_levels > 0 && m.level >= q.level));
   for (const m of members) {
     const before = base.known.get(m.id);
-    if (before === undefined || m.unspent_levels <= before) continue;
+    if (before === undefined || m.level <= before || m.unspent_levels === 0) continue;
     queue = [...queue.filter((q) => q.memberId !== m.id), { memberId: m.id, name: m.name, level: m.level }];
   }
   return { scope, baselined: true, known, queue };

@@ -6,7 +6,7 @@ import type { EffectPrompt } from "@/rules/effectPrompts";
 import type { RunCombatant } from "@/types/encounter.types";
 import type { PartyMember } from "@/types/party.types";
 
-const h = vi.hoisted(() => ({ prompts: vi.fn(), promptRoll: vi.fn() }));
+const h = vi.hoisted(() => ({ prompts: vi.fn(), promptRoll: vi.fn(), inFight: [] as unknown[] }));
 
 vi.mock("@/composables/encounters/useEncounterLive", () => ({ liveState: { value: null } }));
 vi.mock("@/lib/supabase", () => ({ supabase: { rpc: vi.fn() } }));
@@ -15,8 +15,10 @@ vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: vi.fn(), fr
 vi.mock("@/composables/rules/useRuleset", () => ({ useTableRuleset: () => ({ ruleset: ref("2024") }) }));
 vi.mock("@/composables/dice/usePromptedRoll", () => ({ usePromptedRoll: () => ({ promptRoll: h.promptRoll }) }));
 vi.mock("@/composables/party/useRollsAtTheRoll", () => ({
-  useRollsAtTheRoll: () => async (_m: unknown, roll: (r: unknown) => Promise<unknown>) =>
-    roll({ creature: () => ({ conditions: [], abilityScores: { con: 12 } }), save: () => "normal", args: () => ({ modifier: 1 }) }),
+  useRollsAtTheRoll: () => async (_m: unknown, roll: (r: unknown) => Promise<unknown>, inFight?: unknown) => {
+    h.inFight.push(inFight);
+    return roll({ creature: () => ({ conditions: [], abilityScores: { con: 12 } }), save: () => "normal", args: () => ({ modifier: 1 }) });
+  },
 }));
 vi.mock("@/rules/characterChecks", () => ({ savingThrowEntries: () => ({ con: { bonus: 1 } }) }));
 vi.mock("@/rules/effectPrompts", () => ({ effectPrompts: h.prompts }));
@@ -41,6 +43,7 @@ function harness(active: { value: RunCombatant | null }, turn: { value: string }
 }
 
 beforeEach(() => {
+  h.inFight = [];
   h.prompts.mockReset().mockImplementation((_s: unknown, trigger: string) => (trigger === "turn_start" ? [prompt("a")] : trigger === "turn_end" ? [prompt("b")] : []));
   h.promptRoll.mockReset().mockResolvedValue({ total: 12 });
 });
@@ -85,22 +88,25 @@ describe("useTurnPrompts", () => {
 
   describe("what the fight's events put on the creature", () => {
     const withEffect = { ...heroCombatant, fight_effects: [{ id: "p1", label: "Cave-in", shown: true, effects: [{ kind: "note", text: "Rubble" }] }] } as unknown as RunCombatant;
-    const extraOf = () => (h.prompts.mock.calls[0][0] as { extra?: unknown[] }).extra ?? [];
 
-    // Bug caught: on the DM's screen a character's fight effects were never read, so a save an event put on it never came up.
-    it("reads them off the combatant on the DM's screen", async () => {
+    // Bug caught: on the DM's screen a character's fight effects were never read: a save an event put on it never came up, and one
+    // the DM rolled ignored the event's disadvantage.
+    it("reads and rolls with the combatant on the DM's screen", async () => {
       let api!: ReturnType<typeof useTurnPrompts>;
       mount(defineComponent({ setup() { api = useTurnPrompts({ combatant: () => withEffect, member: () => hero, effectsOnCombatant: true, turnKey: () => "1:0" }); return () => vh("div"); } }));
       await flushPromises();
       expect(api.prompts.value.start).toHaveLength(1);
-      expect(extraOf().length).toBeGreaterThan(0);
+      await api.roll(prompt("a"));
+      expect(h.inFight).toEqual([withEffect, withEffect]);
     });
 
     // Bug caught: a player's phone counted an effect twice, once from the combatant and once from its own held effects, asking for the save twice.
     it("does not read them a second time on a player's own phone", async () => {
-      mount(defineComponent({ setup() { useTurnPrompts({ combatant: () => withEffect, member: () => hero, turnKey: () => "1:0" }); return () => vh("div"); } }));
+      let api!: ReturnType<typeof useTurnPrompts>;
+      mount(defineComponent({ setup() { api = useTurnPrompts({ combatant: () => withEffect, member: () => hero, turnKey: () => "1:0" }); return () => vh("div"); } }));
       await flushPromises();
-      expect(extraOf()).toEqual([]);
+      await api.roll(prompt("a"));
+      expect(h.inFight).toEqual([undefined, undefined]);
     });
   });
 });

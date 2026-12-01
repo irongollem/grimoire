@@ -30,18 +30,29 @@ describe("effectActionOf", () => {
 });
 
 describe("eventEffectsError", () => {
+  const noSave = { saveAbility: "", saveDc: 13 } as const;
+
+  // Bug caught: a cleared DC saved as "", so every player's roll was refused and the DM's own rolls always passed.
+  it("refuses a save whose DC is not a whole number from 1 to 30, and only when a save is asked", () => {
+    for (const saveDc of ["" as unknown as number, 0, 31, 12.5]) {
+      expect(eventEffectsError("Cave-in", { effects: [prone], saveAbility: "dex", saveDc })).toMatch(/DC from 1 to 30/);
+      expect(eventEffectsError("Cave-in", { ...noSave, effects: [prone], saveDc })).toBeNull();
+    }
+    for (const saveDc of [1, 30]) expect(eventEffectsError("Cave-in", { effects: [prone], saveAbility: "dex", saveDc })).toBeNull();
+  });
+
   // Bug caught: an event with no rules saved fine and then did nothing when applied.
   it("refuses an event with nothing on it", () => {
-    expect(eventEffectsError("Cave-in", [])).toMatch(/at least one rule/i);
+    expect(eventEffectsError("Cave-in", { ...noSave, effects: [] })).toMatch(/at least one rule/i);
   });
 
   // Bug caught: a half-filled effect was saved and read back as "left out", so the event silently did nothing.
   it("names the event and what is unfinished, as the strict parser reads it", () => {
     const unfinished = { kind: "condition", name: "" } as PassiveEffect;
-    expect(eventEffectsError("Cave-in", [unfinished])).toMatch(/^"Cave-in" has an effect that is not finished: effects\[0\]/);
+    expect(eventEffectsError("Cave-in", { ...noSave, effects: [unfinished] })).toMatch(/^"Cave-in" has an effect that is not finished: effects\[0\]/);
   });
 
   it("accepts a finished rule", () => {
-    expect(eventEffectsError("Cave-in", [prone])).toBeNull();
+    expect(eventEffectsError("Cave-in", { ...noSave, effects: [prone] })).toBeNull();
   });
 });

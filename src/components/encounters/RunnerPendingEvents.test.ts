@@ -148,6 +148,8 @@ describe("RunnerPendingEvents", () => {
       await w.findAll("button").find((b) => b.text() === "Roll")!.trigger("click");
       await vi.waitFor(() => expect(h.dispatch).toHaveBeenCalled());
       expect(h.dispatch).toHaveBeenCalledWith({ type: "set_event_result", id: "p1", instanceId: "n1", total: 14, passed: true });
+      // Bug caught: the roll ignored what another event already does to the character, which only its combatant says.
+      expect(h.rollOwn.mock.calls[0]?.[2]).toMatchObject({ instance_id: "n1" });
     });
   });
 });

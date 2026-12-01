@@ -406,7 +406,10 @@ export function usePlayerEncounterLive(campaignId: MaybeRefOrGetter<string | nul
     // itself is followed as the Dungeon Master's own row. That fight is never shared with players, so this
     // projection answers "no fight" on every ring, and writing that over the followed row sent the board back to
     // stale squares: a token just moved shot home. While a follower holds the row, it is the follower's.
-    if (followers.size > 0) return;
+    if (followers.size > 0) {
+      fightEffects.clear();
+      return;
+    }
     liveState.value = (data ?? [])[0] ?? null;
     liveStateLoaded.value = true;
     // What an applied event does to the characters this player plays, for their own rolls (#911 wave 7).
@@ -458,6 +461,8 @@ export function usePlayerEncounterLive(campaignId: MaybeRefOrGetter<string | nul
     subscribedCampaignId = null;
     stopPlayerRings?.();
     stopPlayerRings = null;
+    // Nobody reads the fight any more, so nothing would ever end what it does to the characters.
+    fightEffects.clear();
   }
 
   watch(
@@ -467,7 +472,6 @@ export function usePlayerEncounterLive(campaignId: MaybeRefOrGetter<string | nul
       else {
         unsubscribe();
         liveState.value = null;
-        fightEffects.clear();
       }
     },
     { immediate: true },
