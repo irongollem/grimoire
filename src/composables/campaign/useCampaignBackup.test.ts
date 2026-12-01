@@ -215,7 +215,7 @@ describe("executeImport levels as grants (#1298)", () => {
   const grantCalls = () => rpcCalls.filter((c) => c.name === "restore_level_grants");
 
   // Bug caught: arrival gives a restored character a start level beside its class rows; without the restore it held a third level to spend.
-  it("restores a character's own grants under its new id once its class rows are in", async () => {
+  it("restores a character's own grants under its new id before its class rows go in", async () => {
     const grants = [
       { party_member_id: "pm-1", source: "dm", taken_back_at: null, level: 1, record: null },
       { party_member_id: "pm-1", source: "dm", taken_back_at: null, level: 2, record: null },
@@ -226,8 +226,9 @@ describe("executeImport levels as grants (#1298)", () => {
     expect(grantCalls()).toHaveLength(1);
     expect((call!.args as { p_member_id: string }).p_member_id).toBe(restored!.id);
     expect((call!.args as { p_grants: { level: number }[] }).p_grants.map((g) => g.level)).toEqual([1, 2]);
-    // The grants go in after the class rows they name levels of.
-    expect(call!.insertedBefore).toContain("character_classes");
+    // Bug caught: class rows inserted on top of the levels arrival gave, which passes level 20 and aborts the restore.
+    expect(call!.insertedBefore).toContain("party_members");
+    expect(call!.insertedBefore).not.toContain("character_classes");
   });
 
   it("restores a backup from before grants from its characters' columns and class rows", async () => {
