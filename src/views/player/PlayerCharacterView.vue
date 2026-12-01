@@ -204,7 +204,9 @@ import type { OverflowMenuEntry } from "@/components/common/overlays/OverflowMen
 import FamilyBlock from "@/components/kinship/FamilyBlock.vue";
 import { personKey } from "@/lib/kinship/keys";
 import PlayerSkillsTab from "@/components/player/PlayerSkillsTab.vue";
-import { useSpecies } from "@/composables/rules/useSpecies";
+import { useCharacterFeatures } from "@/composables/features/useCharacterFeatures";
+import { engineFeaturesOf } from "@/rules/features/classEngine";
+import { holdsUnlock } from "@/rules/features/unlocks";
 import OverflowMenu from "@/components/common/overlays/OverflowMenu.vue";
 import MemorialBanner from "@/components/memorials/MemorialBanner.vue";
 import { useCampaignMemorials } from "@/composables/memorials/useMemorials";
@@ -322,11 +324,12 @@ function onOwnerMenu(key: string) {
   else if (key === "retire") retireOpen.value = true;
 }
 
-// ── Shapeshifter ───────────────────────────────────────────────────────────────
-const trueSpeciesId = computed(() => member.value?.species_id ?? "");
-const { data: trueSpecies } = useSpecies(trueSpeciesId);
+// ── Disguise ───────────────────────────────────────────────────────────────────
+// Whoever holds a feature that unlocks a disguise may take another species' appearance (#911 wave 9): a species trait, a
+// class feature or a feat, never a flag on the species.
+const { granted: grantedFeatures } = useCharacterFeatures(member);
 const canShapeshift = computed(
-  () => !!trueSpecies.value?.is_shapeshifter,
+  () => member.value !== null && holdsUnlock(engineFeaturesOf(grantedFeatures.value), "disguise", member.value.ruleset),
 );
 
 // ── Tabs ───────────────────────────────────────────────────────────────────────

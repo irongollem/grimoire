@@ -29,7 +29,7 @@ function species(overrides: Partial<Species>): Species {
     id: "s1", user_id: "u1", campaign_id: null, name: "Darakhul", description: null,
     size: null, avg_height: null, avg_weight: null, speed: null,
     ability_score_increases: null, features: {}, languages: ["Common"], tags: [], source: null,
-    subraces: null, image_url: null, focal_point: null, is_shapeshifter: false,
+    subraces: null, image_url: null, focal_point: null,
     granted_spells: [], created_at: "", updated_at: "",
     ...overrides,
   } as Species;

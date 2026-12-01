@@ -242,6 +242,35 @@ describe("remapSpeciesForImport", () => {
     expect(upgradeBundleSpecies(current)).toBe(current);
   });
 
+  // Bug caught: a flagged species of an old file arriving as an ordinary one (its disguise gone) or the dropped column inserted
+  // as it came, which fails the whole import; and a species that already lists the trait getting a second one.
+  it("turns an old file's is_shapeshifter into a trait that unlocks the disguise, and drops the flag", () => {
+    const up = upgradeBundleSpecies(emptyBundle({
+      species: [
+        { id: "flagged", speed: { walk: 30 }, features: { "1": ["t"] }, is_shapeshifter: true },
+        { id: "plain", speed: { walk: 30 }, features: {}, is_shapeshifter: false },
+      ],
+    }));
+    const [flagged, plain] = up.species!;
+    expect(flagged).not.toHaveProperty("is_shapeshifter");
+    expect(plain).not.toHaveProperty("is_shapeshifter");
+    expect(plain!.features).toEqual({});
+    expect(up.species_traits).toHaveLength(1);
+    expect(up.species_traits![0]).toMatchObject({ name: "Shapechanger", kind: "species_trait", mechanics: { passive: [{ kind: "unlocks", system: "disguise" }] } });
+    // The trait is listed after what the species already had, so its other traits are kept.
+    expect((flagged!.features as Record<string, string[]>)["1"]).toEqual(["t", up.species_traits![0]!.id]);
+  });
+
+  it("adds no second trait to a flagged species whose bundled trait already unlocks the disguise", () => {
+    const loom = { id: "t", name: "Face Loom", kind: "species_trait", mechanics: { passive: [{ kind: "unlocks", system: "disguise" }] } };
+    const up = upgradeBundleSpecies(emptyBundle({
+      species: [{ id: "s", speed: { walk: 30 }, features: { "1": ["t"] }, is_shapeshifter: true }],
+      species_traits: [loom],
+    }));
+    expect(up.species_traits).toEqual([loom]);
+    expect(up.species![0]).not.toHaveProperty("is_shapeshifter");
+  });
+
   // Bug caught: the species arriving with the exporter's trait ids, which name rows the importer cannot read, so every trait
   // of an imported species would vanish. Each id becomes the importer's own copy of the row that travelled with it.
   it("points a species and its subraces at the importer's own copies of their trait rows", () => {

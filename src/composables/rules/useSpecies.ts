@@ -355,7 +355,7 @@ export function useCloneLibrarySpecies() {
       const {
         name, description, size, avg_height, avg_weight, speed,
         ability_score_increases, languages, tags, source, subraces,
-        image_url, focal_point, is_shapeshifter, granted_spells,
+        image_url, focal_point, granted_spells,
         ruleset, conceptual_key, source_document_key, source_record_key,
         source_revision, source_license, provenance,
       } = librarySpecies;
@@ -378,7 +378,6 @@ export function useCloneLibrarySpecies() {
         subraces: subraces?.map(({ features, ...sub }) => ({ ...sub, traits: draftsOf(features) })) ?? null,
         image_url,
         focal_point,
-        is_shapeshifter,
         granted_spells,
         ruleset,
         conceptual_key,

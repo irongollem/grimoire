@@ -401,11 +401,11 @@ export function useSetActiveCharacter() {
   });
 }
 
-export function useSetShapeshifterAppearance() {
+export function useSetDisguise() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ memberId, speciesId }: { memberId: string; speciesId: string }) => {
-      const { error } = await supabase.rpc("set_shapeshifter_appearance", {
+      const { error } = await supabase.rpc("set_disguise", {
         member_id: memberId,
         target_species: speciesId,
       });
@@ -415,11 +415,11 @@ export function useSetShapeshifterAppearance() {
   });
 }
 
-export function useClearShapeshifterAppearance() {
+export function useClearDisguise() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (memberId: string) => {
-      const { error } = await supabase.rpc("clear_shapeshifter_appearance", {
+      const { error } = await supabase.rpc("clear_disguise", {
         member_id: memberId,
       });
       if (error) throw error;

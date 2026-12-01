@@ -157,7 +157,7 @@ the DM's own, the people the past brings in) lives on the campaign's backstory e
 - **Portrait** upload with focal-point control (stored in `npc-portraits` bucket)
 - **Player assignment** — links the character to a `campaign_members` row (the player sees this character on their `/play` portal)
 - **Species** — entity combobox sourced from the species compendium; shows **Variant** (subrace) selector if the species has subraces
-- **Disguise** fields (shown only for shapeshifter species) — "Appears as" species + variant
+- **Disguise** fields (shown only while the hero holds a feature that unlocks a disguise: a trait of the species the form has picked, or anything from its classes and feats) — "Appears as" species + variant
 - **Class** — if the character was built using the Level Up wizard, class/subclass/level are shown read-only with a "Level Up →" link; otherwise editable dropdowns/inputs
 - **Level** (editable if no builder data, else derived from `CharacterClasses` table)
 - **Proficiency Bonus** auto-calculated from level
@@ -220,7 +220,7 @@ Filterable by text search and size (Tiny / Small / Medium / Large). Each species
 **Species fields (from `SpeciesDetail` form):**
 
 - Name, size, source attribution
-- `is_shapeshifter` flag — enables the shapeshifter disguise feature for any character of this species
+- The disguise is a trait's effect, not a flag on the species (`species.is_shapeshifter` and `library_species.is_shapeshifter` are gone, #911 wave 9): a trait whose effects include "Unlocks a capability: disguise" lets every character that has it take another species' appearance
 - Subraces (list) — drives the Variant dropdown in character creation
 - Traits — rich-text descriptions
 - **Scope** (`CampaignScopeField`, #596) — "General — all campaigns" (`campaign_id IS NULL`) vs "Campaign — *active campaign name*". New species default to the active campaign; editing an existing species — including one that's already general — never moves it, no matter which campaign happens to be active. Before #596 every new species defaulted to general regardless of the DM's intent, which is what the per-campaign gating in the paragraph below was built to filter down from.
@@ -1073,7 +1073,7 @@ The primary player-facing character sheet. Also used by the DM via `PartyMemberV
 
 **Shapeshifter appearance controls** (`PlayerAppearanceSection`):
 
-- Shown only if the player's true species has `is_shapeshifter = true`
+- Shown only if the character holds a feature that unlocks a disguise (`holdsUnlock(..., "disguise", ...)` over its granted features: a species trait, a class feature or a feat)
 - Lets the player pick a disguise species (see Shapeshifter section)
 
 **Tabs:**
@@ -1099,7 +1099,7 @@ Wild Shape tab is only shown for characters with a class that grants a feature c
 
 **Custom attacks (#568)** — `PlayerCombatTab` also renders a **Custom Attacks** card (between equipped weapons and the always-available melee attacks) for anything not derived from equipment: companion attacks, save-based features, improvised setups. Each entry is a `CustomAttack` (`id`, `name`, `attack_bonus: number | null`, `damage` dice expression, `damage_type`) stored in `party_members.custom_attacks` JSONB; `attack_bonus: null` marks an auto-hit/save-based attack, rendering only the Damage button. Players add/edit/delete entries inline (`src/rules/customAttack.ts`, vitest-covered) with the same local-optimistic persistence pattern as weapon masteries. The DM sees the identical list in the encounter runner — see combat-encounters.md.
 
-**Artificer infusions (licensing-hardened, 2026-07-25)** — `PlayerArtificerInfusions` (rendered by `PlayerFeaturesTab` for Artificer level ≥ 2) drives learn/apply/remove from `useArtificerState`. The Artificer is not in any SRD, so the app ships **mechanics only**: `src/data/artificerInfusions.ts` holds option names + `min_level` gates and must never regain description strings from published books. Effect text is campaign-supplied content in the `class_option_texts` table (`campaign_id`, `class_name`, `choice_key`, `option_name`, `description` Tiptap JSON; member-read/member-write RLS, live-synced via `useCampaignLiveSync`), read/written through `useClassOptionTexts` / `useSaveClassOptionText` — any campaign member transcribes text from their own sourcebook via an inline `RichTextEditor` in the infusion row (empty state: "No effect text yet — add it from your sourcebook."). The table is generic on purpose: any future non-SRD `text_pick` option set (invocations beyond SRD, etc.) reuses it with its own `choice_key`.
+**Artificer infusions (licensing-hardened, 2026-07-25)** — `PlayerArtificerInfusions` (rendered by `PlayerFeaturesTab` for whoever holds the `infusion_slots` pool, at that class's level; its `class_option_texts` rows stay keyed "Artificer", the key the stored texts hang on) drives learn/apply/remove from `useArtificerState`. The Artificer is not in any SRD, so the app ships **mechanics only**: `src/data/artificerInfusions.ts` holds option names + `min_level` gates and must never regain description strings from published books. Effect text is campaign-supplied content in the `class_option_texts` table (`campaign_id`, `class_name`, `choice_key`, `option_name`, `description` Tiptap JSON; member-read/member-write RLS, live-synced via `useCampaignLiveSync`), read/written through `useClassOptionTexts` / `useSaveClassOptionText` — any campaign member transcribes text from their own sourcebook via an inline `RichTextEditor` in the infusion row (empty state: "No effect text yet — add it from your sourcebook."). The table is generic on purpose: any future non-SRD `text_pick` option set (invocations beyond SRD, etc.) reuses it with its own `choice_key`.
 
 **Wild Shape mechanics:**
 
@@ -1275,6 +1275,14 @@ A memorial wall for every champion who fell or retired. A death is a goodbye and
 - **The death notice** ("the tolling"): after the DM marks a fall, each mourner sees it once, full screen, on their next open of the portal (never during a live encounter). The owner is offered to write the last words; the others to light a candle.
 - **Keep or let go**: a player who is no longer in the campaign gets one prompt per card of their own on the wall. Ignoring it keeps the card; letting go hides it from their wall only.
 
+## Rules belong to whoever holds the feature (#911 wave 9)
+
+A rule is gated by a feature the character holds, never by what a class is called. Where the feature row holds a resource pool (`mechanics.uses.key`), holding that pool IS the gate: `sorcery_points` / `innate_sorcery` (the Innate Sorcery card, sorcery points, the spells Innate Sorcery boosts), `ki_points` (the ki list, titled by the pool's own label: "Ki", "Focus Points"), `superiority_dice` (maneuvers) and `infusion_slots` (infusions). The level the rule counts at is `poolLevel(granted, keys)` in `src/rules/features/characterFeatures.ts`: the highest class level among a class's or subclass's grants of such a feature; a feat's grant is no class level, so a feat that carries a few sorcery points makes nobody a sorcerer. A custom class counts like an official one. Where no pool exists, the row says `{kind: "unlocks", system}` (`UNLOCK_SYSTEMS`: `wild_shape`, `disguise`, `pact_weapon`, `spellbook`); `holdsUnlock` (`src/rules/features/unlocks.ts`) asks it of any set of features, and the server's `private.holds_unlock` answers it for RPCs. The old unlock names `sorcery`, `infusions`, `ki`, `maneuvers` and `favored_foe` left the vocabulary: nothing held or read them.
+
+- **Innate Sorcery** boosts the spells of the class row that holds the pool, by `character_classes.id` (`innateSorceryBoosts`, `PlayerMySpells` `sorceryClassId`), so a multiclass character's other spells are not boosted.
+- **A spellbook** is a class whose feature map grants an `unlocks: spellbook` row by the level (the Wizard's Spellcasting row in both editions; `mapsUnlock`). The level-up wizard no longer counts it by the name "Wizard": the picks owed come from `required_level_up_spell_choices` (6 at level 1, 2 a level after), and a spellbook shows no "spells known" total.
+- **Still on a name, on purpose:** `PlayerBestiaryView` `isRanger` (whether the Wild Forms tab also shows for a ranger: no feature says it) and Circle of the Moon (`druidProfile`, a subclass that may be free text).
+
 ## Shapeshifter Disguise Feature
 
 The shapeshifter disguise feature lets one party member appear to be a different species to all other players — while the DM and the shapeshifter themselves always see the true form.
@@ -1283,13 +1291,13 @@ The shapeshifter disguise feature lets one party member appear to be a different
 
 **Setup (DM or player in their character form):**
 
-1. The character's species must have `is_shapeshifter = true` in the Species compendium.
-2. In `PartyMemberForm` (Identity tab), a "Disguise" section appears when a shapeshifter species is selected.
+1. The character must hold a feature that unlocks a disguise: a species trait whose effects include "Unlocks a capability: disguise" (the Changeling's Face Loom, or a trait the DM adds to a homebrew species in the trait editor), a class feature or a feat. The server asks the same question with `private.holds_unlock(member, 'disguise')`.
+2. In `PartyMemberForm` (Identity tab), a "Disguise" section appears when the species the form has picked (or the hero's classes and feats) grants such a feature.
 3. The DM (or player via their edit form) picks a disguise species and optionally a subrace/variant.
 4. This sets `disguise_species_id` and `disguise_subrace` on the `party_members` row. The disguise's name is its species' name; nothing stores a copy of it.
 
 **Player control (`PlayerAppearanceSection`):**
-The player can toggle their own disguise on/off using DB functions `set_shapeshifter_appearance(member_id, target_species)` and `clear_shapeshifter_appearance(member_id)`. They run as the caller (`SECURITY INVOKER` since #936), so `party_members_creator_update` and `party_members_player_update` decide who may write; the functions add their own check on top.
+The player can toggle their own disguise on/off using DB functions `set_disguise(member_id, target_species)` and `clear_disguise(member_id)` (`useSetDisguise` / `useClearDisguise`; formerly `set_shapeshifter_appearance` and `clear_shapeshifter_appearance`). They run as the caller (`SECURITY INVOKER` since #936), so `party_members_creator_update` and `party_members_player_update` decide who may write; the functions add their own check on top.
 
 **Display logic (`src/lib/partyMemberDisplay.ts`):**
 

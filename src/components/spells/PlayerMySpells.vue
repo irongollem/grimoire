@@ -380,7 +380,7 @@ import type { MetamagicOption } from "@/rules/metamagic";
 import { getSpellPreparationPolicy } from "@/rules/spellPreparationPolicy";
 import { grantAttackBonus, grantSaveDc } from "@/rules/spellGrantStats";
 import { useSpellReplacement } from "@/composables/party/useSpellReplacement";
-import { isInnateSorceryActive, metamagicLimit } from "@/rules/sorcererFeatures";
+import { innateSorceryBoosts, isInnateSorceryActive, metamagicLimit } from "@/rules/sorcererFeatures";
 import { isMetamagicEligible, TRANSMUTABLE_DAMAGE_TYPES } from "@/rules/metamagicPolicy";
 import { ordinal } from "@/lib/ordinal";
 
@@ -408,8 +408,10 @@ const props = defineProps<{
   maxPrepared?: number | null;
   /** Total character level (sum of all class levels). Used for cantrip damage scaling. */
   memberLevel?: number;
-  /** Sorcerer class level, distinct from total level for multiclass characters. */
-  sorcererLevel?: number;
+  /** The level of the class that holds the sorcery pool (#911 wave 9), distinct from total level for multiclass characters. */
+  sorceryLevel?: number;
+  /** The `character_classes` row that holds the sorcery pool: its spells are the ones Innate Sorcery boosts. */
+  sorceryClassId?: string | null;
 }>();
 
 const { data: rawEntries, isLoading } = useCharacterSpellsWithDetails(
@@ -464,10 +466,9 @@ function saveDcFor(entry: CharacterSpellEntry): number | null {
   return base === null ? null : base + (innateActive.value && isSorcererSpell(entry) ? 1 : 0);
 }
 
+/** Innate Sorcery boosts the spells of the class row that grants it, by id and not by what the class is called. */
 function isSorcererSpell(entry: CharacterSpellEntry): boolean {
-  const stats = statsFor(entry);
-  if (stats) return stats.className === "Sorcerer" && stats.definitionKind !== "custom";
-  return props.memberClass === "Sorcerer" && (props.sorcererLevel ?? 0) > 0;
+  return innateSorceryBoosts(statsFor(entry)?.classId ?? null, props.sorceryClassId ?? null);
 }
 
 // ── Standalone roll actions (independent of casting / spending a slot) ──────────
@@ -514,7 +515,7 @@ onMounted(() => { innateTimer = setInterval(() => { innateClock.value = Date.now
 onUnmounted(() => { if (innateTimer) clearInterval(innateTimer); });
 const innateActive = computed(() => !!thisMember.value && isInnateSorceryActive(thisMember.value, innateClock.value));
 const canCombineMetamagic = computed(() =>
-  metamagicLimit(ruleset.value, props.sorcererLevel ?? 0, innateActive.value) === 2,
+  metamagicLimit(ruleset.value, props.sorceryLevel ?? 0, innateActive.value) === 2,
 );
 
 const { optionsByName: metamagicByName } = useMetamagicOptions();

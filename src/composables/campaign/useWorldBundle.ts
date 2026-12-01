@@ -1241,7 +1241,7 @@ export function upgradeBundleCoins(bundle: GrimoireBundle): GrimoireBundle {
  */
 export function upgradeBundleSpecies(bundle: GrimoireBundle): GrimoireBundle {
   if (!bundle.species?.some(isRetiredSpecies)) return bundle;
-  const upgraded = upgradeRetiredSpecies(bundle.species);
+  const upgraded = upgradeRetiredSpecies(bundle.species, bundle.species_traits ?? []);
   return { ...bundle, species: upgraded.species, species_traits: [...(bundle.species_traits ?? []), ...upgraded.traits] };
 }
 

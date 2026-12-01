@@ -74,17 +74,58 @@ function traitRow(trait: OldTrait, mechanics: FeatureMechanics, species: Row): R
 
 const levelOne = (ids: string[]): Record<string, string[]> => (ids.length === 0 ? {} : { "1": ids });
 
-/** True for a species row written before traits were feature rows. */
-export function isRetiredSpecies(row: Row): boolean {
+/** True for a species row whose traits are still prose on it. */
+function hasProseTraits(row: Row): boolean {
   return "traits" in row || "natural_armor_ac" in row
     || (Array.isArray(row.subraces) && (row.subraces as Row[]).some((sub) => "traits" in sub));
 }
 
-/** The species with their traits as rows: `species` in the current shape, `traits` the new rows (ids not yet the importer's own). */
-export function upgradeRetiredSpecies(rows: readonly Row[]): { species: Row[]; traits: Row[] } {
+/** True for a species row written before traits were feature rows, or before the disguise was a trait's effect (#911 wave 9). */
+export function isRetiredSpecies(row: Row): boolean {
+  return hasProseTraits(row) || "is_shapeshifter" in row;
+}
+
+const DISGUISE_UNLOCK: PassiveEffect = { kind: "unlocks", system: "disguise" };
+
+function holdsDisguise(row: Row, known: readonly Row[]): boolean {
+  const features = typeof row.features === "object" && row.features !== null ? Object.values(row.features) : [];
+  const ids = new Set(features.flatMap((list) => (Array.isArray(list) ? list : [])));
+  return known.some((trait) => {
+    if (!ids.has(trait.id)) return false;
+    const mechanics = trait.mechanics;
+    const passive = typeof mechanics === "object" && mechanics !== null ? (mechanics as Row).passive : null;
+    return Array.isArray(passive) && passive.some((e) => typeof e === "object" && e !== null && (e as Row).kind === "unlocks" && (e as Row).system === "disguise");
+  });
+}
+
+/**
+ * A species of a file that still carries `is_shapeshifter` (the column is gone, #911 wave 9): when true, the species gains a
+ * "Shapechanger" trait that unlocks the disguise, as migration 20261201202617 did for the stored rows, unless a trait it
+ * already lists does. The flag is never carried on.
+ */
+function withoutShapeshifterFlag(row: Row, known: readonly Row[], traits: Row[]): Row {
+  if (!("is_shapeshifter" in row)) return row;
+  const { is_shapeshifter: flagged, ...rest } = row;
+  if (flagged !== true || holdsDisguise(rest, [...known, ...traits])) return rest;
+  const made = traitRow(
+    { name: "Shapechanger", description: JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "You can change your appearance to that of another species." }] }] }) },
+    { passive: [DISGUISE_UNLOCK] },
+    rest,
+  );
+  traits.push(made);
+  const features = typeof rest.features === "object" && rest.features !== null ? (rest.features as Record<string, unknown>) : {};
+  const levelOneIds = Array.isArray(features["1"]) ? features["1"] : [];
+  return { ...rest, features: { ...features, "1": [...levelOneIds, made.id] } };
+}
+
+/**
+ * The species with their traits as rows: `species` in the current shape, `traits` the new rows (ids not yet the importer's own).
+ * `known` are the trait rows the file already carries beside its species.
+ */
+export function upgradeRetiredSpecies(rows: readonly Row[], known: readonly Row[] = []): { species: Row[]; traits: Row[] } {
   const traits: Row[] = [];
-  const species = rows.map((row) => {
-    if (!isRetiredSpecies(row)) return row;
+  const upgradeProse = (row: Row): Row => {
+    if (!hasProseTraits(row)) return row;
     const { traits: _old, natural_armor_ac: oldArmor, ...rest } = row;
     const own = oldTraits(row.traits);
     const base = typeof oldArmor === "number" ? oldArmor : null;
@@ -118,6 +159,7 @@ export function upgradeRetiredSpecies(rows: readonly Row[]): { species: Row[]; t
         })
       : row.subraces;
     return { ...rest, features: levelOne(ids), subraces };
-  });
+  };
+  const species = rows.map((row) => withoutShapeshifterFlag(upgradeProse(row), known, traits));
   return { species, traits };
 }

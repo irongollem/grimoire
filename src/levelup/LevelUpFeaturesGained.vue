@@ -53,7 +53,9 @@
     </CalloutChip>
 
     <CalloutChip v-if="spellsKnownGain > 0" label="SPELLS">
-      Spells known increases to <strong class="font-cinzel">{{ spellsKnownTotal }}</strong>.
+      <template v-if="spellsKnownTotal !== null">
+        Spells known increases to <strong class="font-cinzel">{{ spellsKnownTotal }}</strong>.
+      </template>
       Pick {{ spellsKnownGain }} new spell{{ spellsKnownGain > 1 ? "s" : "" }} below.
     </CalloutChip>
 
@@ -110,7 +112,7 @@ const {
   cantripsKnownGain: number;
   cantripsKnownTotal: number;
   spellsKnownGain: number;
-  spellsKnownTotal: number;
+  spellsKnownTotal: number | null;
   profBonusBumped: boolean;
   newProfBonus: number;
   spellSlotSummary: string | null;

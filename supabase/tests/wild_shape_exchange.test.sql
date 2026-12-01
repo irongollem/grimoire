@@ -115,7 +115,7 @@ select is((pg_temp.briar()).wildshapes_used, 2, 'the refused arguments changed n
 select throws_ok($$ select public.exchange_wild_shape('95900000-0000-4000-8000-0000000000e1', 'slot_for_healing', 1, 'spellcasting', 9) $$,
   'P0001', 'Healing must be what 1d8 per slot level can roll', 'a level 1 slot cannot heal 9');
 select throws_ok($$ select public.exchange_wild_shape('95900000-0000-4000-8000-0000000000e2', 'slot_for_use', 1) $$,
-  'P0001', 'Wild Shape requires a Druid', 'a character without Wild Shape cannot trade for it');
+  'P0001', 'This character cannot Wild Shape', 'a character without Wild Shape cannot trade for it');
 
 -- Combat Wild Shape: 8 + 6, capped at the beast's 11, for one level 1 slot.
 select lives_ok($$ select public.exchange_wild_shape('95900000-0000-4000-8000-0000000000e1', 'slot_for_healing', 1, 'spellcasting', 6) $$,

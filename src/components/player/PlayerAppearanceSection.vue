@@ -2,7 +2,7 @@
 import { computed, ref, watch } from "vue";
 import type { PartyMember } from "@/types/party.types";
 import { useCampaignSpecies, useSpecies } from "@/composables/rules/useSpecies";
-import { useSetShapeshifterAppearance, useClearShapeshifterAppearance } from "@/composables/party/useParty";
+import { useSetDisguise, useClearDisguise } from "@/composables/party/useParty";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 
@@ -14,8 +14,8 @@ const props = defineProps<{ member: PartyMember }>();
 const { data: speciesOptions } = useCampaignSpecies();
 const { data: disguiseSpecies } = useSpecies(computed(() => props.member.disguise_species_id ?? ""));
 
-const { mutate: setAppearance, isPending: setting } = useSetShapeshifterAppearance();
-const { mutate: clearAppearance, isPending: clearing } = useClearShapeshifterAppearance();
+const { mutate: setAppearance, isPending: setting } = useSetDisguise();
+const { mutate: clearAppearance, isPending: clearing } = useClearDisguise();
 
 const selectedSpeciesId = ref(props.member.disguise_species_id ?? "");
 

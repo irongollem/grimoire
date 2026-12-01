@@ -3,7 +3,7 @@ title: Species and Backgrounds
 section: Characters
 section_order: 11
 order: 2
-summary: Add custom species (with subraces, spells, and shapeshifter disguise) and backgrounds, including 2024 PHB ability scores and origin feats.
+summary: Add custom species (with subraces, spells, and a shapeshifter disguise) and backgrounds, including 2024 PHB ability scores and origin feats.
 keywords: species, race, subrace, lineage, variant, background, proficiency, trait, shapeshifter, disguise, ability score increase, origin feat, tool proficiency, homebrew, sources, library, clone, open5e, spell grants
 ---
 
@@ -18,7 +18,6 @@ Click **New Species**. A new species opens as a form with **Create** at the top;
 - **Name**: the large text field at the top.
 - **Portrait**: with focal-point control.
 - **Tags**: freeform, for filtering.
-- **Shapeshifter (player can polymorph)**: check this to let characters of this species use the disguise system (see below).
 - **Scope**: this campaign, or general/all campaigns.
 - **Size**: Tiny, Small, Medium or Large, or None.
 - **Source**: attribution (e.g. "PHB 2024", "Homebrew").
@@ -42,9 +41,9 @@ The draft follows your campaign's ruleset. A 2014 species carries its own abilit
 
 Click **Import Open5e** in the toolbar and search for a race with **Search races…**, then import the one you want. The importer deduplicates by identity: existing entries are updated, new ones inserted, and your own art and edits on existing species are preserved. For whole books, use the **Species Sources** list instead.
 
-### The Shapeshifter flag
+### Letting a species disguise itself
 
-When a species has **Shapeshifter** checked:
+There is no checkbox for it. Add a trait to the species (for example "Shapechanger") and, in its **Always in effect** section, add the effect **Unlocks a capability** and choose **disguise**. Any character that has that trait, from its species or its subrace, can then disguise itself:
 
 - Characters of that species get a "Disguise" section on their character form (Identity tab) to set an "Appears as" species and variant.
 - On the Player Portal, the player has an appearance toggle to switch between true form and disguise.

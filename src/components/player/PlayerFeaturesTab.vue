@@ -27,9 +27,9 @@
     />
 
     <PlayerSorcererFeatures
-      v-if="ruleset === '2024' && classLevel('Sorcerer', true) > 0"
+      v-if="ruleset === '2024' && innateSorceryLevel > 0"
       :member="member"
-      :level="classLevel('Sorcerer', true)"
+      :level="innateSorceryLevel"
     />
 
     <!-- ── Class features and feats: one card per feature, grouped by class ── -->
@@ -84,24 +84,24 @@
       :items="invocationItems"
     />
 
-    <!-- ── Ki Abilities (Monk) ─────────────────────────────────────────────────── -->
+    <!-- ── Ki Abilities: whoever holds the ki pool, under the pool's own name ──────────────── -->
     <PlayerExpandableList
-      v-if="isMonk && kiItems.length > 0"
-      title="Ki Abilities"
+      v-if="kiLevel > 0 && kiItems.length > 0"
+      :title="`${kiLabel} Abilities`"
       :items="kiItems"
     />
 
-    <!-- ── Battle Master Maneuvers (Fighter) ──────────────────────────────────── -->
+    <!-- ── Maneuvers: whoever holds the superiority dice ──────────────────────────────────── -->
     <PlayerBattleMasterManeuvers
-      v-if="isBattleMaster"
+      v-if="maneuverLevel > 0"
       :known-maneuvers="knownManeuvers"
       :available-to-learn="availableManeuversToLearn"
       @learn-maneuver="learnManeuver"
     />
 
-    <!-- ── Infusions (Artificer) ──────────────────────────────────────────── -->
+    <!-- ── Infusions: whoever holds the infusion slots ──────────────────────────────────── -->
     <PlayerArtificerInfusions
-      v-if="isArtificer && artificerLevel >= 2"
+      v-if="infuserLevel > 0"
       :known-infusions="knownInfusions"
       :available-to-learn="availableInfusionsToLearn"
       :active-infusions="localActiveInfusions"
@@ -145,7 +145,7 @@ import { MONK_KI_ABILITIES } from "@/data/monkKiAbilities";
 import { BATTLE_MASTER_MANEUVERS, BATTLE_MASTER_MANEUVERS_MAP } from "@/data/battleMasterManeuvers";
 import type { BattleManeuver } from "@/data/battleMasterManeuvers";
 import { useArtificerState } from "@/composables/party/useArtificerState";
-import { useClassDefinitionLookup } from "@/composables/party/useClassDefinitionLookup";
+import { poolLevel } from "@/rules/features/characterFeatures";
 import { useCharacterFeatures } from "@/composables/features/useCharacterFeatures";
 import { useFeatureUses } from "@/composables/features/useFeatureUses";
 import { useUpdatePartyMember } from "@/composables/party/useParty";
@@ -191,7 +191,6 @@ const speciesTraitRows = useSpeciesTraits(() => (linkedSpecies.value ? [linkedSp
 
 // ── Features, pools and uses ──────────────────────────────────────────────────
 
-const { characterClasses } = useClassDefinitionLookup(memberRef);
 const { granted, pools, isPending, error } = useCharacterFeatures(memberRef);
 const { remaining, spend, restore } = useFeatureUses(memberRef, pools);
 
@@ -310,34 +309,30 @@ const invocationItems = computed<ExpandableItem[]>(() =>
   })),
 );
 
-// ── Class detection (for the bespoke cards below) ─────────────────────────────
+// ── Who holds what (for the bespoke cards below) ──────────────────────────────
+// A rule belongs to whoever holds the feature (#911 wave 9): the level of the class granting the pool is the gate and the
+// number, so a custom class counts like an official one and a class that is merely called "Monk" does not.
 
-const isMonk = computed(() =>
-  (characterClasses.value ?? []).some(cc => cc.class_name === "Monk"),
-);
+const innateSorceryLevel = computed(() => poolLevel(granted.value, ["sorcery_points", "innate_sorcery"]));
+const kiLevel = computed(() => poolLevel(granted.value, ["ki_points"]));
+const maneuverLevel = computed(() => poolLevel(granted.value, ["superiority_dice"]));
+const infuserLevel = computed(() => poolLevel(granted.value, ["infusion_slots"]));
 
-const isBattleMaster = computed(() => {
-  const subclass = (characterClasses.value ?? []).find(cc => cc.class_name === "Fighter")?.subclass_name;
-  return !!subclass && subclass.toLowerCase().includes("battle master");
-});
+// ── Ki ────────────────────────────────────────────────────────────────────────
 
-function classLevel(className: string, officialOnly = false): number {
-  return (characterClasses.value ?? []).find(cc =>
-    cc.class_name === className && (!officialOnly || cc.class_definition_kind !== "custom"),
-  )?.levels ?? 0;
-}
-
-// ── Monk ki ───────────────────────────────────────────────────────────────────
+/** What the character's own pool calls itself: "Ki", "Focus Points". */
+const kiLabel = computed(() => pools.value.find(p => p.key === "ki_points")?.label ?? "Ki");
 
 const kiItems = computed<ExpandableItem[]>(() => {
-  const lvl = classLevel("Monk");
+  const lvl = kiLevel.value;
+  const unit = kiLabel.value.toLowerCase();
   return MONK_KI_ABILITIES
     .filter(a => a.min_level <= lvl)
     .map(a => ({
       name: a.name,
       description: a.description,
       subtext: a.timing,
-      badges: a.ki_cost > 0 ? [{ label: `${a.ki_cost} ki`, variant: "primary" as const }] : [],
+      badges: a.ki_cost > 0 ? [{ label: `${a.ki_cost} ${unit}`, variant: "primary" as const }] : [],
     }));
 });
 
@@ -350,16 +345,16 @@ const knownManeuvers = computed(() => {
   return names.map(n => BATTLE_MASTER_MANEUVERS_MAP.get(n)).filter((m): m is BattleManeuver => !!m);
 });
 
-// Battle Master maneuvers known scale with Fighter level: 3 at L3, 5 at L7,
+// Maneuvers known scale with the level of the class holding the dice: 3 at L3, 5 at L7,
 // 7 at L10, 9 at L15 (PHB). Without this cap a level-3 BM could learn them all.
-function maneuverKnownCap(fighterLevel: number): number {
-  if (fighterLevel >= 15) return 9;
-  if (fighterLevel >= 10) return 7;
-  if (fighterLevel >= 7) return 5;
-  if (fighterLevel >= 3) return 3;
+function maneuverKnownCap(level: number): number {
+  if (level >= 15) return 9;
+  if (level >= 10) return 7;
+  if (level >= 7) return 5;
+  if (level >= 3) return 3;
   return 0;
 }
-const maneuverCap = computed(() => maneuverKnownCap(classLevel("Fighter")));
+const maneuverCap = computed(() => maneuverKnownCap(maneuverLevel.value));
 
 const availableManeuversToLearn = computed(() => {
   if (knownManeuvers.value.length >= maneuverCap.value) return [];
@@ -377,8 +372,6 @@ function learnManeuver(name: string) {
 // ── Infusions (Artificer) ─────────────────────────────────────────────────────
 
 const {
-  isArtificer,
-  artificerLevel,
   memberInventoryItems,
   knownInfusions,
   localActiveInfusions,
@@ -387,7 +380,7 @@ const {
   applyInfusion,
   removeActiveInfusionByName,
   saveInfusionText,
-} = useArtificerState(memberRef, characterClasses);
+} = useArtificerState(memberRef, infuserLevel);
 
 /** How many infusions can be active: the size of the `infusion_slots` pool the features grant. */
 const infusionSlotsMax = computed(() => {

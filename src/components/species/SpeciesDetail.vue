@@ -38,14 +38,6 @@
           <TagInput v-model="form.tags" placeholder="humanoid, fey, undead…" />
         </div>
 
-        <!-- Shapeshifter flag -->
-        <AppCheckbox
-          v-model="form.is_shapeshifter"
-          label="Shapeshifter (player can polymorph)"
-          label-tone="muted"
-            label-class="italic"
-        />
-
         <!-- Scope -->
         <CampaignScopeField v-model="form.campaign_id" />
       </div>
@@ -197,7 +189,6 @@ import { useConfirm } from "@/composables/useConfirm";
 import { useCampaignStore } from "@/stores/campaign";
 import RichTextEditor from "@/components/common/richtext/RichTextEditor.vue";
 import EntityImageBlock from "@/components/common/entity/EntityImageBlock.vue";
-import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import CampaignScopeField from "@/components/common/entity/CampaignScopeField.vue";
 import TagInput from "@/components/common/controls/TagInput.vue";
 import SpeciesTraitSection from "@/components/species/SpeciesTraitSection.vue";
@@ -288,7 +279,6 @@ function makeForm(s?: Species | null) {
     })),
     image_url: s?.image_url ?? "",
     focal_point: s?.focal_point ?? null,
-    is_shapeshifter: s?.is_shapeshifter ?? false,
     avg_height: s?.avg_height ?? "",
     avg_weight: s?.avg_weight ?? "",
     grantedSpells: (s?.granted_spells ?? []).map((g) => ({ ...g })),
@@ -442,7 +432,6 @@ async function save() {
         : null,
       image_url: form.image_url || null,
       focal_point: form.focal_point,
-      is_shapeshifter: form.is_shapeshifter,
       avg_height: form.avg_height.trim() || null,
       avg_weight: form.avg_weight.trim() || null,
       granted_spells: form.grantedSpells,

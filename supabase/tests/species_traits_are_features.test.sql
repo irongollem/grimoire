@@ -137,6 +137,8 @@ select is(
                         and (cf.description !~* ((e.effect ->> 'mode') || '[a-z]* speed') or cf.description !~* coalesce(e.effect #>> '{when,armor}', ''))))
                or (cf.mechanics -> 'passive' @> '[{"kind":"hp_max"}]' and cf.description ~* 'hit point maximum increases')
                or (cf.mechanics -> 'passive' @> '[{"kind":"armor_speed_exempt"}]' and cf.description ~* 'speed is not reduced by wearing heavy armor')
+               -- A disguise (#911 wave 9): the words say the holder's appearance changes.
+               or (cf.mechanics -> 'passive' @> '[{"kind":"unlocks","system":"disguise"}]' and cf.description ~* '(appearance|look|face|shape)')
                or (cf.mechanics -> 'passive' @> '[{"kind":"sense"}]' and (cf.description ~* '(darkvision|blindsight|tremorsense|truesight)' or cf.name ~* '(darkvision|blindsight|tremorsense|truesight)')))),
   0, 'no library trait gained an effect its own words do not state'
 );

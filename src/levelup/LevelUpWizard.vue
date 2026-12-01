@@ -213,6 +213,7 @@ import { castingListName } from "@/rules/subclassCasting";
 import { useClassScopedReset } from "./useClassScopedReset";
 import { useLevelUpClassSelection } from "./useLevelUpClassSelection";
 import { useLevelUpHitPoints } from "./useLevelUpHitPoints";
+import { mapsUnlock } from "@/rules/features/characterFeatures";
 import { useLevelUpFeatures } from "./useLevelUpFeatures";
 import { classHasSpellcastingProgression } from "./featureGrants";
 import { armorTrainingOf } from "./armorTraining";
@@ -328,6 +329,13 @@ const {
   // definition may claim "custom", so a custom class sharing an official
   // name never borrows the official policy table.
   definitionKind: computed(() => exactClassDefinition.value?.kind ?? "system"),
+  // `featuresById` is read lazily, when the total is shown: it comes from the features call below, which needs this one's `canCastSpells`.
+  spellbook: computed(() => mapsUnlock(
+    [(customClass.value ?? systemClass.value)?.features, customSubclass.value?.features],
+    levelInChosenClass.value,
+    featuresById.value,
+    "spellbook",
+  )),
   // The same arguments `apply_level_up` derives from the payload's class op, so the picks owed
   // here are the ones the server holds the level to (#1287).
   requirementArgs: computed(() => spellRequirementArgsFor({

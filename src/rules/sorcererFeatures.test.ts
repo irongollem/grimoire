@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  innateSorceryBoosts,
   isInnateSorceryActive,
   metamagicLimit,
   sorcerousRestorationAmount,
@@ -64,5 +65,23 @@ describe("sorceryUses", () => {
   // Bug caught: points spent at level 6 read negative after a level was taken back to 4.
   it("shows none, not a negative count, when the level fell below what was spent", () => {
     expect(sorceryUses(spent(0, 6), 4).points).toEqual({ current: 0, max: 4 });
+  });
+});
+
+describe("innateSorceryBoosts", () => {
+  // Bug caught: Innate Sorcery boosted a spell by the class's NAME ("Sorcerer"), so a multiclass character's other class's
+  // spells were boosted too (or a custom class that grants the pool was not).
+  it("boosts the spells of the class row that grants the pool, not another class's", () => {
+    expect(innateSorceryBoosts("row-sorc", "row-sorc")).toBe(true);
+    expect(innateSorceryBoosts("row-wizard", "row-sorc")).toBe(false);
+  });
+
+  it("boosts nothing for a character no class of which holds the pool", () => {
+    expect(innateSorceryBoosts("row-wizard", null)).toBe(false);
+    expect(innateSorceryBoosts(null, null)).toBe(false);
+  });
+
+  it("boosts a spell with no per-class casting to say otherwise, when something holds the pool", () => {
+    expect(innateSorceryBoosts(null, "row-sorc")).toBe(true);
   });
 });

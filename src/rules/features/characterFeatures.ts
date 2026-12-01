@@ -492,6 +492,54 @@ export function poolContextOf(
   };
 }
 
+/**
+ * The class (or subclass) that holds a resource pool a rule hangs on (#911 wave 9): the highest-level grant, among a class's
+ * or subclass's features, of one whose `mechanics.uses.key` is in `keys`. Holding the pool IS the gate, so a class with
+ * another name qualifies and a class that is merely called "Monk" without the pool does not. A feat's or a species' grant is
+ * not a class level, so a feat that carries a few sorcery points makes nobody a sorcerer. Null when nothing holds one.
+ */
+export function poolHolder(granted: readonly GrantedFeature[], keys: readonly string[]): { className: string; level: number } | null {
+  let holder: { className: string; level: number } | null = null;
+  for (const g of granted) {
+    if (!isClassGrant(g.grant)) continue;
+    const key = g.mechanics.uses?.key;
+    if (key === undefined || !keys.includes(key)) continue;
+    if (holder === null || g.grant.classLevel > holder.level) holder = { className: g.grant.className, level: g.grant.classLevel };
+  }
+  return holder;
+}
+
+/** The level a pool-gated rule counts at: the holder's class level, 0 when nothing holds the pool. */
+export function poolLevel(granted: readonly GrantedFeature[], keys: readonly string[]): number {
+  return poolHolder(granted, keys)?.level ?? 0;
+}
+
+/**
+ * Whether a class (and its subclass) grants, by `level`, a feature that unlocks `system` (#911 wave 9): the same question
+ * the server asks with `private.holds_unlock`, put over the per-level id maps a class row is pinned to, for a surface that
+ * has no character yet (the level-up wizard, asking before the level is taken). A map or id that is not found grants nothing.
+ */
+export function mapsUnlock(
+  maps: readonly (Record<string, string[]> | null | undefined)[],
+  level: number,
+  featuresById: ReadonlyMap<string, ClassFeature>,
+  system: string,
+): boolean {
+  for (const map of maps) {
+    if (!map) continue;
+    for (const [at, ids] of Object.entries(map)) {
+      if (!(Number(at) <= level)) continue;
+      for (const id of ids) {
+        const row = featuresById.get(id);
+        if (row === undefined) continue;
+        const passive = parseMechanics(row.mechanics).mechanics.passive;
+        if (passive?.some((e) => e.kind === "unlocks" && e.system === system)) return true;
+      }
+    }
+  }
+  return false;
+}
+
 function biggerMax(a: number | "unlimited", b: number | "unlimited"): boolean {
   if (a === "unlimited") return false;
   if (b === "unlimited") return true;

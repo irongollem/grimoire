@@ -32,7 +32,6 @@ function customSpecies(n: number, overrides: Partial<Species> = {}): Species {
     subraces: null,
     image_url: null,
     focal_point: null,
-    is_shapeshifter: false,
     granted_spells: [],
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),

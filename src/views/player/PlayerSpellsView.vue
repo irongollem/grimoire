@@ -78,7 +78,8 @@
       :spellcasting-by-class="spellcastingByClass"
       :max-prepared="maxPrepared"
       :member-level="memberLevel"
-      :sorcerer-level="sorcererLevel"
+      :sorcery-class-id="sorceryClassId"
+      :sorcery-level="sorceryLevel"
       view-mode="prepared"
     />
 
@@ -94,7 +95,8 @@
       :spell-save-dc="spellSaveDc"
       :spellcasting-by-class="spellcastingByClass"
       :max-prepared="maxPrepared"
-      :sorcerer-level="sorcererLevel"
+      :sorcery-class-id="sorceryClassId"
+      :sorcery-level="sorceryLevel"
       view-mode="spellbook"
     />
 
@@ -215,6 +217,8 @@ import SegmentedControl from "@/components/common/controls/SegmentedControl.vue"
 import type { Spell } from "@/types/spell.types";
 import type { CharacterClass } from "@/types/multiclass.types";
 import { SPELL_SCHOOLS, computeMaxPrepared } from "@/types/spell.types";
+import { useCharacterFeatures } from "@/composables/features/useCharacterFeatures";
+import { poolHolder, poolLevel } from "@/rules/features/characterFeatures";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { levelsSpent } from "@/lib/party/classLabel";
 import { computeSpellcastingByClass } from "@/rules/spellcastingByClass";
@@ -392,12 +396,16 @@ const spellcastingByClass = computed(() => {
   );
 });
 
-const sorcererLevel = computed(() =>
-  (characterClasses.value ?? []).find((entry) =>
-    entry.class_name === "Sorcerer" && entry.class_definition_kind !== "custom",
-  )?.levels
-    ?? 0,
-);
+// Innate Sorcery and Sorcery Points belong to whoever holds the pool (#911 wave 9), by what the class grants and not by
+// its name: the level it counts at, and the class row whose spells it boosts (a spell's `source_class_id`).
+const { granted: grantedFeatures } = useCharacterFeatures(member);
+const sorceryKeys = ["sorcery_points", "innate_sorcery"] as const;
+const sorceryHolder = computed(() => poolHolder(grantedFeatures.value, sorceryKeys));
+const sorceryLevel = computed(() => poolLevel(grantedFeatures.value, sorceryKeys));
+const sorceryClassId = computed(() => {
+  const name = sorceryHolder.value?.className;
+  return (characterClasses.value ?? []).find((entry) => entry.class_name === name)?.id ?? null;
+});
 
 // Character spells — IDs used for button state in browse tab
 const { data: characterSpells }        = useCharacterSpells(resolvedMemberId);
