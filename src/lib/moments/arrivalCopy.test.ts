@@ -2,9 +2,13 @@ import { describe, expect, it } from "vitest";
 import { arrivalSummary, levelSentence, linkLabel, ordinalWord, revealedWhen } from "./arrivalCopy";
 
 describe("linkLabel", () => {
-  // Bug caught: a full name made the link a sentence ("Read about Mira Vance, Ferrywoman").
+  // Bug caught: the first word alone, which made Captain Oda Fenn "Read about Captain".
   it("reads about a person by their first name", () => {
-    expect(linkLabel("npc", "Mira Vance")).toBe("Read about Mira");
+    expect(linkLabel("npc", "Captain Oda Fenn")).toBe("Read about Captain Oda Fenn");
+  });
+  // Bug caught: a person whose name the DM keeps back was "Read about Someone".
+  it("names nobody who has no name yet", () => {
+    expect(linkLabel("npc", null)).toBe("Read more");
   });
   // Bug caught: "The Salt Widow" became "Read about The".
   it("keeps a name that opens with an article whole", () => {

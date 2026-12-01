@@ -184,7 +184,7 @@ watch(
   (c) => {
     if (!c) return;
     if (!campaignStore.activeCampaignId) campaignStore.activeCampaignId = c.id;
-    if (!campaignStore.activeCampaign) campaignStore.switchToCampaign(c);
+    campaignStore.takeCampaignRow(c);
   },
   { immediate: true },
 );

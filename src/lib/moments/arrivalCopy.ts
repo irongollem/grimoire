@@ -31,14 +31,12 @@ export const ARRIVAL_NOUN: Record<UnreadKind, { one: string; many: string }> = {
   canon_backstory: { one: "page of your story", many: "pages of your story" },
 };
 
-const ARTICLE = /^(the|a|an)\s/i;
-
-/** "Read about Mira" for Mira Vance; a name that opens with an article stays whole, so no one is read about as "The". */
-export function linkLabel(kind: UnreadKind, name: string): string {
+/** "Read about Mira Vance": the whole name, since a first word may be a title ("Captain"). Null: they have no name yet. */
+export function linkLabel(kind: UnreadKind, name: string | null): string {
   switch (kind) {
     case "npc": {
-      const first = ARTICLE.test(name) ? name : (name.split(/\s+/)[0] ?? name);
-      return `Read about ${first}`;
+      if (name === null) return "Read more";
+      return `Read about ${name}`;
     }
     case "location":
       return "Open in the Atlas";

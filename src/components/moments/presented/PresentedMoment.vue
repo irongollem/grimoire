@@ -14,7 +14,7 @@
     <div class="flex min-h-0 flex-1 flex-col px-4 pb-4 pt-2">
       <template v-if="held.thing.kind === 'npc' || held.thing.kind === 'location'">
         <PresentedFace :face="held.thing.face" :kind="held.thing.kind" />
-        <AppButton class="mt-3 w-full" variant="subtle" size="md" :label="`Read about ${held.thing.face.name}`" :to="held.thing.to" data-presented-read @click="close" />
+        <AppButton class="mt-3 w-full" variant="subtle" size="md" :label="readLabel" :to="held.thing.to" data-presented-read @click="close" />
       </template>
       <PresentedHandout v-else-if="held.thing.kind === 'handout'" :handout="held.thing.handout" class="min-h-0 flex-1" />
       <PlayerNoticeBoard v-else :board="held.thing.board" class="min-h-0 flex-1" @navigated="close" />
@@ -40,6 +40,7 @@ import PresentedFace from "@/components/moments/presented/PresentedFace.vue";
 import PresentedHandout from "@/components/moments/presented/PresentedHandout.vue";
 import { usePresentedMoment } from "@/components/moments/presented/usePresentedMoment";
 import { IconClose } from "@/lib/icons";
+import { linkLabel } from "@/lib/moments/arrivalCopy";
 // #1138: only needed while a board is presented.
 const PlayerNoticeBoard = defineAsyncComponent(() => import("@/components/player/noticeBoard/PlayerNoticeBoard.vue"));
 
@@ -52,6 +53,12 @@ const covered = computed(
   () => held.value?.thing.kind === "noticeBoard" && route.name === "play-notice-board" && route.params.id === held.value.thing.id,
 );
 const shown = computed(() => open.value && !covered.value);
+// "???" is how the portal shows a name the DM keeps back; nobody is read about by it.
+const readLabel = computed(() => {
+  const thing = held.value?.thing;
+  if (!thing || (thing.kind !== "npc" && thing.kind !== "location")) return "";
+  return linkLabel(thing.kind, thing.face.name === "???" ? null : thing.face.name);
+});
 const wide = computed(() => held.value?.thing.kind === "handout" || held.value?.thing.kind === "noticeBoard");
 const eyebrow = computed(() => (held.value?.ended ? "Your DM has moved on" : "Your DM shows you"));
 const title = computed(() => {

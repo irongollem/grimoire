@@ -79,7 +79,7 @@ describe("describeArrival", () => {
   it("takes the picture and the line only from fields the player may see", () => {
     const npc = { id: "n1", name: "Mira Vance", occupation: "Ferrywoman", portrait_url: "p.webp", portrait_focal_point: null, disguise_portrait_url: null, disguise_name: null, is_revealed: true, player_visible_fields: ["name", "occupation"] };
     const hidden = describeArrival(row("n1"), { ...ctx, npcs: [npc] as never });
-    expect(hidden).toMatchObject({ name: "Mira Vance", line: "Ferrywoman", imageUrl: null, linkLabel: "Read about Mira" });
+    expect(hidden).toMatchObject({ name: "Mira Vance", line: "Ferrywoman", imageUrl: null, linkLabel: "Read about Mira Vance" });
     const shown = describeArrival(row("n1"), { ...ctx, npcs: [{ ...npc, player_visible_fields: ["name", "portrait"] }] as never });
     expect(shown).toMatchObject({ imageUrl: "p.webp", line: null });
   });

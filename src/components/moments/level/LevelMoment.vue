@@ -3,17 +3,19 @@
   <AppModal
     :open="true"
     :size="isMobile ? 'full' : 'sm'"
-    align="sheet"
-    :panel-class="isMobile ? 'h-full rounded-none border-0' : 'rounded-xl'"
+    panel-class="h-[92dvh] md:h-auto"
     label="You've gained a level"
     @close="emit('later')"
   >
-    <div class="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 overflow-y-auto px-6 py-10 text-center" data-testid="level-moment">
-      <h1 class="text-heading-lg font-bold text-foreground">You've gained a level</h1>
-      <p class="text-display leading-none text-primary" data-testid="level-number" aria-hidden="true">{{ moment.level }}</p>
-      <p class="text-heading-sm font-bold text-foreground">{{ moment.name }}</p>
-      <p class="text-body text-foreground">{{ levelSentence(moment.level) }}</p>
-      <div class="mt-6 flex w-full max-w-xs flex-col items-center gap-2">
+    <div class="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-6 pb-6 pt-3 text-center" data-testid="level-moment">
+      <AppButton variant="ghost" size="icon-sm" :icon="IconClose" class="self-end" aria-label="Close" @click="emit('later')" />
+      <p class="text-eyebrow text-primary">You've gained a level</p>
+      <p class="sr-only">Level {{ moment.level }}</p>
+      <LevelInitial :level="moment.level" class="my-4 w-full max-w-64 shrink-0" />
+      <h1 class="text-heading-lg font-bold text-foreground">{{ moment.name }}</h1>
+      <p class="mt-1 text-body italic text-muted-foreground">{{ levelSentence(moment.level) }}</p>
+      <div class="min-h-6 flex-1" />
+      <div class="flex w-full max-w-sm flex-col items-center gap-2">
         <AppButton
           variant="primary"
           size="lg"
@@ -32,8 +34,10 @@
 
 <script setup lang="ts">
 import AppButton from "@/components/common/controls/AppButton.vue";
+import LevelInitial from "@/components/moments/level/LevelInitial.vue";
 import AppModal from "@/components/common/overlays/AppModal.vue";
 import { useIsMobile } from "@/composables/useBreakpoint";
+import { IconClose } from "@/lib/icons";
 import { levelSentence } from "@/lib/moments/arrivalCopy";
 import type { LevelMoment } from "@/lib/moments/arrivals";
 

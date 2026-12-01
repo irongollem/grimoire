@@ -69,9 +69,10 @@ export function describeArrival(row: UnreadRow, ctx: DescribeContext): ArrivalCa
   if (!item) return null;
   if (row.kind === "npc") {
     const npc = ctx.npcs?.find((n) => n.id === row.entity_id);
-    if (!npc) return done(item.title, item.to);
+    if (!npc) return done(item.title, item.to, { linkLabel: linkLabel("npc", null) });
     const visible = (field: string) => npc.player_visible_fields.includes(field);
     return done(npc.name || item.title, item.to, {
+      linkLabel: linkLabel("npc", npc.name || null),
       line: visible("occupation") ? npc.occupation || null : null,
       imageUrl: visible("portrait") ? getNpcDisplayPortrait(npc) : null,
       focalPoint: visible("portrait") ? (getNpcDisplayFocalPoint(npc) ?? null) : null,

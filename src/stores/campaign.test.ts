@@ -413,3 +413,29 @@ describe("retired key storage is swept when the store module loads (#1260)", () 
     Reflect.deleteProperty(globalThis, "indexedDB");
   });
 });
+
+describe("takeCampaignRow", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    setActivePinia(createPinia());
+  });
+  const row = (id: string, over: Partial<Campaign> = {}) => ({ id, theme: "vellum", presented_npc_id: null, ...over }) as Campaign;
+
+  // Bug caught: on a reload the saved row won and the fresh one was ignored, so what the DM presented never showed.
+  it("takes the network's row over the one saved by the last visit", () => {
+    const store = useCampaignStore();
+    store.activeCampaignId = "c1";
+    store.activeCampaign = row("c1");
+    store.takeCampaignRow(row("c1", { presented_npc_id: "mira" }));
+    expect(store.activeCampaign.presented_npc_id).toBe("mira");
+  });
+
+  // Bug caught: a late answer for the campaign just left replaced the one on screen.
+  it("leaves the campaign on screen alone when the row is another's", () => {
+    const store = useCampaignStore();
+    store.activeCampaignId = "c2";
+    store.activeCampaign = row("c2");
+    store.takeCampaignRow(row("c1", { presented_npc_id: "mira" }));
+    expect(store.activeCampaign.id).toBe("c2");
+  });
+});

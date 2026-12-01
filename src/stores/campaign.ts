@@ -125,6 +125,16 @@ export const useCampaignStore = defineStore("campaign", () => {
    */
   const activeRuleset = computed<RulesetKey>(() => gameSystemEdition(activeGameSystem.value) ?? DEFAULT_RULESET);
 
+  /**
+   * The campaign row as the app reads it on boot. The first answer can be the one saved by the last visit; the one the
+   * network sends after it holds what the DM has changed since (what is presented, what the Table screen shows), so it
+   * is taken too. A row of another campaign than the one on screen is not.
+   */
+  function takeCampaignRow(campaign: Campaign) {
+    if (!activeCampaign.value) switchToCampaign(campaign);
+    else if (activeCampaign.value.id === campaign.id) activeCampaign.value = { ...activeCampaign.value, ...campaign };
+  }
+
   function switchToCampaign(campaign: Campaign) {
     activeCampaignId.value = campaign.id;
     activeCampaign.value   = campaign;
@@ -277,6 +287,7 @@ export const useCampaignStore = defineStore("campaign", () => {
     isAiEnabled,
     isOwner,
     switchToCampaign,
+    takeCampaignRow,
     clearActiveCampaign,
     switchUserMode,
     todayYear,
