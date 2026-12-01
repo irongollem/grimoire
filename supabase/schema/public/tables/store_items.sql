@@ -15,6 +15,7 @@ CREATE TABLE public.store_items (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     library_item_id text,
+    base_library_item_id text,
     CONSTRAINT store_items_one_item_ref CHECK ((num_nonnulls(item_id, library_item_id) <= 1))
 );
 
@@ -22,13 +23,18 @@ CREATE TABLE public.store_items (
 -- Name: store_items store_items_location_item_unique; Type: CONSTRAINT; Schema: public; Owner: -
 --
 ALTER TABLE ONLY public.store_items
-    ADD CONSTRAINT store_items_location_item_unique UNIQUE (location_id, item_id);
+    ADD CONSTRAINT store_items_location_item_unique UNIQUE NULLS NOT DISTINCT (location_id, item_id, library_item_id, base_library_item_id);
 
 --
 -- Name: store_items store_items_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 ALTER TABLE ONLY public.store_items
     ADD CONSTRAINT store_items_pkey PRIMARY KEY (id);
+
+--
+-- Name: store_items_base_library_item_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+CREATE INDEX store_items_base_library_item_id_idx ON public.store_items USING btree (base_library_item_id) WHERE (base_library_item_id IS NOT NULL);
 
 --
 -- Name: store_items_item_id_idx; Type: INDEX; Schema: public; Owner: -
@@ -44,6 +50,12 @@ CREATE INDEX store_items_library_item_id_idx ON public.store_items USING btree (
 -- Name: store_items_user_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 CREATE INDEX store_items_user_id_idx ON public.store_items USING btree (user_id);
+
+--
+-- Name: store_items store_items_base_library_item_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+ALTER TABLE ONLY public.store_items
+    ADD CONSTRAINT store_items_base_library_item_id_fkey FOREIGN KEY (base_library_item_id) REFERENCES public.library_items(id) ON DELETE RESTRICT;
 
 --
 -- Name: store_items store_items_item_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -95,6 +107,11 @@ CREATE TRIGGER store_items_signal_update AFTER UPDATE ON public.store_items REFE
 CREATE TRIGGER store_items_updated_at BEFORE UPDATE ON public.store_items FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();
 
 --
+-- Name: store_items zz_item_base; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER zz_item_base BEFORE INSERT OR UPDATE OF item_id, library_item_id, base_library_item_id ON public.store_items FOR EACH ROW EXECUTE FUNCTION private.enforce_item_base();
+
+--
 -- Name: store_items; Type: ROW SECURITY; Schema: public; Owner: -
 --
 ALTER TABLE public.store_items ENABLE ROW LEVEL SECURITY;
@@ -122,6 +139,11 @@ CREATE POLICY store_items_select ON public.store_items FOR SELECT USING (((( SEL
 CREATE POLICY store_items_update ON public.store_items FOR UPDATE USING (((( SELECT auth.uid() AS uid) = user_id) OR private.is_campaign_dm(private.location_campaign_id(location_id)))) WITH CHECK ((((( SELECT auth.uid() AS uid) = user_id) OR private.is_campaign_dm(private.location_campaign_id(location_id))) AND (EXISTS ( SELECT 1
    FROM public.locations l
   WHERE ((l.id = store_items.location_id) AND ((l.user_id = ( SELECT auth.uid() AS uid)) OR ((l.campaign_id IS NOT NULL) AND private.is_campaign_dm(l.campaign_id))))))));
+
+--
+-- Name: COLUMN store_items.base_library_item_id; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.store_items.base_library_item_id IS 'The base of an entry that has bases (items.bases), chosen from its list. Null for any other item.';
 
 --
 -- Name: COLUMN store_items.library_item_id; Type: COMMENT; Schema: public; Owner: -

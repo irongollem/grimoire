@@ -371,8 +371,8 @@ describe("actionsByActivation", () => {
 
 describe("riders and toggles", () => {
   const g = grantedFeatures({ ...base, classes: [klass({ className: "Barbarian", classMap: { "1": ["rage", "sneak"] } })], featuresById: byId(rage, sneak) });
-  const melee = { kind: "weapon", melee: true, finesse: false, ranged: false, usesStrength: true } as const;
-  const bow = { kind: "weapon", melee: false, finesse: false, ranged: true, usesStrength: false } as const;
+  const melee = { kind: "weapon", melee: true, finesse: false, ranged: false, usesStrength: true, hands: 1, otherWeapon: false } as const;
+  const bow = { kind: "weapon", melee: false, finesse: false, ranged: true, usesStrength: false, hands: 1, otherWeapon: false } as const;
 
   it("activeToggles reads <key>_active", () => {
     expect([...activeToggles({ rage_active: true, ki_active: false, other: true })]).toEqual(["rage"]);
@@ -407,7 +407,21 @@ describe("fighting styles and given features", () => {
     expect(got.map((g) => [g.feature.id, g.feature.name])).toEqual([["option:fighting_style:defense", "Defense"], ["option:fighting_style:archery", "Archery"]]);
     expect(got[0]!.grant).toMatchObject({ kind: "class", className: "Fighter", classLevel: 3 });
     expect(got[0]!.mechanics.passive).toEqual([DEFENSE_EFFECT]);
-    expect(got[1]!.mechanics.passive).toEqual([{ kind: "d20_bonus", test: { roll: "attack", delivery: "ranged", with: "weapon" }, add: [{ kind: "flat", value: 2 }] }]);
+    expect(got[1]!.mechanics.passive).toEqual([{ kind: "d20_bonus", test: { roll: "attack", weapon: "ranged", with: "weapon" }, add: [{ kind: "flat", value: 2 }] }]);
+  });
+
+  // RULE Dueling, Great Weapon Fighting, Two-Weapon Fighting (SRD 5.1 "Fighting Style"). Bug caught: the three styles granted as bare names, so a Dueling fighter lost the +2,
+  // a Great Weapon Fighter kept its 1s and the two-weapon fighter never added the modifier to the second attack.
+  it("grants Dueling's rider, Great Weapon Fighting's dice rule and Two-Weapon Fighting's effect", () => {
+    const got = grant({ fighting_style: ["dueling", "great-weapon-fighting", "two-weapon-fighting"] });
+    const [dueling, gwf, twf] = got;
+    expect(dueling!.mechanics.riders).toEqual([{ label: "Dueling", dice: { kind: "fixed", expression: "2" }, applies_to: "one_handed_alone", once_per_turn: false, auto: true }]);
+    expect(gwf!.mechanics.weapon_dice).toEqual([{ applies_to: "melee_two_hands", which: "weapon", reroll_up_to: 2 }]);
+    expect(twf!.mechanics.passive).toEqual([{ kind: "offhand_damage" }]);
+    const sword = { kind: "weapon", melee: true, finesse: false, ranged: false, usesStrength: true } as const;
+    // The +2 is offered with one weapon in one hand and not with a second weapon in the other.
+    expect(damageRidersFor(got, { ...sword, hands: 1, otherWeapon: false }, new Set()).map((r) => r.rider.label)).toEqual(["Dueling"]);
+    expect(damageRidersFor(got, { ...sword, hands: 1, otherWeapon: true }, new Set())).toEqual([]);
   });
 
   // Bug caught: a style the character's classes do not offer (Archery on a Paladin) granted anyway, or a display name or the old single string still read.

@@ -7,7 +7,7 @@ import type { Json } from "@/types/database.generated";
 import { NO_CASTING, type PlayerSheets } from "../playerSheet";
 import { sheetsOf } from "@/test/playerSheets";
 import { catalogueRow, grantedFromCatalogue, type ClassHeld } from "@/test/catalogueGrants";
-import { alwaysOnRiders, oncePerTurnRiders, smiteFor, unconditionalOnceDice, weighedSneakDice } from "./riders";
+import { allyWeaponDice, alwaysOnRiders, oncePerTurnRiders, smiteFor, unconditionalOnceDice, weighedSneakDice } from "./riders";
 
 function sheetOf(granted: readonly GrantedFeature[], over: { ruleset?: RulesetKey; slots?: { level: number; max: number; used: number }[]; resources?: Record<string, Json | undefined> } = {}): PlayerSheets {
   return sheetsOf({
@@ -28,8 +28,8 @@ const homebrew = (name: string, mechanics: FeatureMechanics, scalingValue: strin
   grant: { kind: "class", className: "Wayfarer", subclassName: null, classLevel, levelsGained: [1] },
 });
 const rider = (over: Partial<DamageRider> = {}): DamageRider => ({ label: "Extra", dice: { kind: "fixed", expression: "1d8" }, applies_to: "melee_weapon", once_per_turn: false, auto: true, ...over });
-const melee: AttackShape = { kind: "weapon", melee: true, finesse: false, ranged: false, usesStrength: true };
-const dagger: AttackShape = { kind: "weapon", melee: true, finesse: true, ranged: false, usesStrength: false };
+const melee: AttackShape = { kind: "weapon", melee: true, finesse: false, ranged: false, usesStrength: true, hands: 1, otherWeapon: false };
+const dagger: AttackShape = { kind: "weapon", melee: true, finesse: true, ranged: false, usesStrength: false, hands: 1, otherWeapon: false };
 const raging = [{ name: "Raging" }];
 
 describe("alwaysOnRiders: damage added to every hit", () => {
@@ -171,5 +171,20 @@ describe("smiteFor: a rider that costs a spell slot", () => {
     const hb = homebrew("Searing Blow", { riders: [rider({ label: "Blow", cost: { kind: "spell_slot" }, damage_type: "fire", dice: { kind: "slot", base: "1d6", base_level: 1, per_level: "1d6", max_dice: 4 } })] });
     expect(smiteFor(sheetOf([hb]), "pm-1", melee, null)).toMatchObject({ slotLevel: 1, dice: [{ dice: "1d6", type: "fire" }] });
     expect(smiteFor(sheetOf([homebrew("Divine Smite", {})]), "pm-1", melee, null)).toBeNull();
+  });
+});
+
+describe("allyWeaponDice: what the held features do to the weapon's dice", () => {
+  const twoHands: AttackShape = { ...melee, hands: 2 };
+  const gwf = (which: "weapon" | "all", extra: { reroll_up_to?: number; treat_below_as?: number }) =>
+    sheetOf([homebrew("Great Weapon Fighting", { weapon_dice: [{ applies_to: "melee_two_hands", which, ...extra }] })]);
+
+  // RULE Great Weapon Fighting (SRD 5.1; SRD 5.2): only a two-handed melee attack. Bug caught: the style riding a one-handed swing, or a creature with none getting rules.
+  it("hands the held rules to a two-handed melee attack only", () => {
+    expect(allyWeaponDice(gwf("weapon", { reroll_up_to: 2 }), "pm-1", twoHands)?.weapon.rerollUpTo).toBe(2);
+    expect(allyWeaponDice(gwf("all", { treat_below_as: 3 }), "pm-1", twoHands)?.all.treatBelowAs).toBe(3);
+    expect(allyWeaponDice(gwf("weapon", { reroll_up_to: 2 }), "pm-1", melee)).toBeNull();
+    expect(allyWeaponDice(gwf("weapon", { reroll_up_to: 2 }), "pm-1", null)).toBeNull();
+    expect(allyWeaponDice(sheetOf([]), "pm-1", twoHands)).toBeNull();
   });
 });

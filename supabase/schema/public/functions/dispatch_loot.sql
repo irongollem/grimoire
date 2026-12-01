@@ -15,6 +15,8 @@ declare
   v_item_name text;
   v_item_rarity text;
   v_image_url text;
+  -- Not yet identified, an entry on a base looks like the base.
+  v_base_image text;
   v_tags text[];
   v_message_id uuid;
   v_metadata jsonb;
@@ -83,28 +85,30 @@ begin
     );
 
     if v_entry.kind = 'item' then
+      select l.image_url into v_base_image from public.library_items l where l.id = v_entry.base_library_item_id;
       if v_entry.library_item_id is not null then
         select * into v_lib from public.library_items li where li.id = v_entry.library_item_id;
         if v_lib is null then
           raise exception 'Prepared item % no longer exists', v_entry.library_item_id;
         end if;
-        v_item_name := v_lib.name;
+        v_item_name := private.held_item_name(v_lib.name, v_lib.bases, v_entry.base_library_item_id);
         v_item_rarity := v_lib.rarity;
-        v_image_url := case when v_lib.rarity = 'mundane' then v_lib.image_url else v_lib.mundane_image_url end;
+        v_image_url := case when v_lib.rarity = 'mundane' then v_lib.image_url else coalesce(v_lib.mundane_image_url, v_base_image) end;
         v_tags := v_lib.tags;
       else
         select * into v_item from public.items i where i.id = v_entry.item_id;
         if v_item is null then
           raise exception 'Prepared item % no longer exists', v_entry.item_id;
         end if;
-        v_item_name := v_item.name;
+        v_item_name := private.held_item_name(v_item.name, v_item.bases, v_entry.base_library_item_id);
         v_item_rarity := v_item.rarity;
-        v_image_url := case when v_item.rarity = 'mundane' then v_item.image_url else v_item.mundane_image_url end;
+        v_image_url := case when v_item.rarity = 'mundane' then v_item.image_url else coalesce(v_item.mundane_image_url, v_base_image) end;
         v_tags := v_item.tags;
       end if;
       v_metadata := v_metadata || jsonb_build_object(
         'item_id', v_entry.item_id,
         'library_item_id', v_entry.library_item_id,
+        'base_library_item_id', v_entry.base_library_item_id,
         'item_name', v_item_name,
         'item_rarity', v_item_rarity,
         'quantity', v_entry.quantity,

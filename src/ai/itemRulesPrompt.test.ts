@@ -15,7 +15,7 @@ describe("ITEM_RULES_PROMPT", () => {
 describe("vetGeneratedItemRules", () => {
   it("keeps a valid armour and a valid effect", () => {
     const out = vetGeneratedItemRules({ armor: plate, effects: [plusOne] });
-    expect(out).toEqual({ armor: plate, effects: [plusOne], dropped: [] });
+    expect(out).toEqual({ armor: plate, effects: [plusOne], weapon: null, dropped: [] });
   });
 
   // Bug caught: one bad effect failing the whole item, or being kept and wearing wrong.
@@ -61,6 +61,19 @@ describe("vetGeneratedItemRules", () => {
   });
 
   it("treats missing fields as nothing to vet", () => {
-    expect(vetGeneratedItemRules({})).toEqual({ armor: null, effects: [], dropped: [] });
+    expect(vetGeneratedItemRules({})).toEqual({ armor: null, effects: [], weapon: null, dropped: [] });
+  });
+
+  // Bug caught: a generated +1 sword losing its weapon magic, or a malformed one reaching the row.
+  it("keeps a valid weapon's magic and drops one that does not parse, with the reason", () => {
+    expect(vetGeneratedItemRules({ weapon: { attack: 1, damage: 1, magical: true } }).weapon).toEqual({ attack: 1, damage: 1, magical: true });
+    const bad = vetGeneratedItemRules({ weapon: { attack: 40, extra: [{ label: "x", dice: "banana" }] } });
+    expect(bad.weapon).toBeNull();
+    expect(bad.dropped[0]).toContain("mechanics.weapon.attack");
+  });
+
+  // Bug caught: the model never being told `weapon` exists, so a +1 weapon came back as prose only.
+  it("tells the model about weapon magic", () => {
+    expect(ITEM_RULES_PROMPT).toContain('"weapon"');
   });
 });

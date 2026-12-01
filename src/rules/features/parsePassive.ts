@@ -181,6 +181,13 @@ function parseTest(value: unknown, path: string, errors: string[]): D20Test | nu
         }
         out.with = value.with;
       }
+      if (value.weapon !== undefined) {
+        if (value.weapon !== "melee" && value.weapon !== "ranged") {
+          errors.push(`${path}.weapon: expected melee or ranged`);
+          return null;
+        }
+        out.weapon = value.weapon;
+      }
       if (value.within_five_feet !== undefined) {
         if (typeof value.within_five_feet !== "boolean") {
           errors.push(`${path}.within_five_feet: expected true or false`);
@@ -339,6 +346,8 @@ function parseBody(kind: string, v: Rec, path: string, errors: string[]): Passiv
       if (!Array.isArray(v.with) || v.with.length === 0 || !v.with.every((w) => isMember(ATTACK_WITHS, w))) return bad("with: expected a list of weapon, unarmed or spell");
       return { kind, from: v.from, with: ATTACK_WITHS.filter((w) => (v.with as unknown[]).includes(w)) };
     }
+    case "offhand_damage":
+      return { kind };
     case "armor_restriction": {
       if (!Array.isArray(v.forbids) || v.forbids.length === 0 || !v.forbids.every((g) => isMember(RESTRICTED_GEAR, g))) return bad("forbids: expected a list of light, medium, heavy or shield");
       return { kind, forbids: v.forbids.filter((g) => isMember(RESTRICTED_GEAR, g)) };

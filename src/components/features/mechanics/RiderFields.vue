@@ -6,7 +6,7 @@
       </MechField>
       <MechField label="Added to">
         <AppSelect :model-value="rider.applies_to" tone="card" size="body" weight="normal" block @update:model-value="emit('update:rider', { ...rider, applies_to: $event })">
-          <option v-for="t in RIDER_TARGETS" :key="t" :value="t">{{ TARGET_LABELS[t] }}</option>
+          <option v-for="t in RIDER_TARGETS" :key="t" :value="t">{{ RIDER_TARGET_LABELS[t] }}</option>
         </AppSelect>
       </MechField>
     </div>
@@ -113,9 +113,9 @@ import { computed } from "vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
-import { RIDER_TARGETS, type DamageRider, type EffectAdd, type RiderDice, type RiderTarget, type UsesCost } from "@/rules/features/mechanics.types";
+import { RIDER_TARGETS, type DamageRider, type EffectAdd, type RiderDice, type UsesCost } from "@/rules/features/mechanics.types";
 import { ABILITY_KEYS, ABILITY_LABELS } from "@/types/card.types";
-import { RIDER_DICE_KINDS, riderDiceOfKind, toggleFlatAdd, withFlatMin } from "./mechanicsDraft";
+import { RIDER_DICE_KINDS, RIDER_TARGET_LABELS, riderDiceOfKind, toggleFlatAdd, withFlatMin } from "./mechanicsDraft";
 import MechField from "./MechField.vue";
 import UsesCostFields from "./UsesCostFields.vue";
 
@@ -126,15 +126,6 @@ const { rider, toggleKey = null, toggleLabel = "" } = defineProps<{
   toggleLabel?: string;
 }>();
 const emit = defineEmits<{ "update:rider": [value: DamageRider] }>();
-
-const TARGET_LABELS: Record<RiderTarget, string> = {
-  weapon: "Any weapon attack",
-  melee_weapon: "A melee weapon attack",
-  melee_strength: "A melee attack using Strength",
-  finesse_or_ranged: "A finesse or ranged weapon attack",
-  unarmed: "An unarmed strike",
-  spell: "A spell",
-};
 
 type CostKind = "free" | "uses" | "spell_slot";
 const costKind = computed<CostKind>(() => rider.cost?.kind ?? "free");

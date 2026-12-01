@@ -7,7 +7,7 @@
 
 import type { AppliedCondition } from "../../../types/condition.types.ts";
 import type { DamageRider } from "../../features/mechanics.types.ts";
-import { ridersFor, riderDice, riderFlatValue, type AttackShape } from "../../features/resolve.ts";
+import { ridersFor, riderDice, riderFlatValue, weaponDiceFor, type AttackShape, type WeaponDiceRules } from "../../features/resolve.ts";
 import type { GrantedFeature } from "../../features/characterFeatures.ts";
 import { abilityMod } from "../../abilityScore.ts";
 import { proficiencyBonusOf } from "../../proficiencyBonus.ts";
@@ -97,6 +97,18 @@ export function alwaysOnRiders(sheets: PlayerSheets, memberId: string, shape: At
     }
   }
   return out;
+}
+
+/**
+ * RULE Great Weapon Fighting (SRD 5.1 "Fighting Style"; SRD 5.2 "Great Weapon Fighting"): what the held features' `weapon_dice` do to the damage dice of this attack
+ * (`weaponDiceFor` over the attack's sheet shape): reroll a 1 or 2 on the weapon's dice of a two-handed melee attack, or count a 1 or 2 on any damage die as a 3.
+ * Null for a member with none that rides this attack, or an attack the sheet gave no shape.
+ */
+export function allyWeaponDice(sheets: PlayerSheets, memberId: string, shape: AttackShape | null): WeaponDiceRules | null {
+  if (shape === null) return null;
+  const rules = weaponDiceFor(heldFeatures(sheets, memberId), shape);
+  const none = (r: WeaponDiceRules["weapon"]) => r.rerollUpTo === null && r.treatBelowAs === null;
+  return none(rules.weapon) && none(rules.all) ? null : rules;
 }
 
 /** The keys of the held toggles that are on: the creature bears the condition the toggle gives. */

@@ -22,8 +22,8 @@ import type { PartyMember } from "@/types/party.types";
 
 function slotsOf(quality: PartyInventoryItem["quality"]) {
   return buildIngredientSlots(
-    [{ item_id: null, library_item_id: "iron", tags: null, quantity: 1 }],
-    [{ id: "r1", library_item_id: "iron", item_id: null, quantity: 2, name: "Iron", carried_by: "m", campaign_id: "c", quality } as PartyInventoryItem],
+    [{ item_id: null, library_item_id: "iron", base_library_item_id: null, tags: null, quantity: 1 }],
+    [{ id: "r1", library_item_id: "iron", base_library_item_id: null, item_id: null, quantity: 2, name: "Iron", carried_by: "m", campaign_id: "c", quality } as PartyInventoryItem],
     [],
   );
 }
@@ -207,8 +207,8 @@ describe("useCraftAttempt", () => {
   it("cannot be attempted while an ingredient is short, and does not roll", async () => {
     attemptCraft.mockClear();
     const short = buildIngredientSlots(
-      [{ item_id: null, library_item_id: "iron", tags: null, quantity: 5 }],
-      [{ id: "r1", library_item_id: "iron", item_id: null, quantity: 2, name: "Iron", carried_by: "m", campaign_id: "c", quality: "standard" } as PartyInventoryItem],
+      [{ item_id: null, library_item_id: "iron", base_library_item_id: null, tags: null, quantity: 5 }],
+      [{ id: "r1", library_item_id: "iron", base_library_item_id: null, item_id: null, quantity: 2, name: "Iron", carried_by: "m", campaign_id: "c", quality: "standard" } as PartyInventoryItem],
       [],
     );
     const a = setupWith({ slots: short });
@@ -230,7 +230,7 @@ describe("useCraftAttempt", () => {
   it("leaves an output whose name cannot be resolved out of the payload instead of sending an empty name", async () => {
     attemptCraft.mockResolvedValue({ roll: 10, total: 12, diff: 2, outcome: "success", hasDisadvantage: false });
     sendMessage.mockResolvedValue(undefined);
-    await setupWith({ outputs: [{ item_id: "ghost", library_item_id: null, quantity: 1 } as CraftingOutput] }).attempt();
+    await setupWith({ outputs: [{ item_id: "ghost", library_item_id: null, base_library_item_id: null, quantity: 1 } as CraftingOutput] }).attempt();
     expect(attemptCraft.mock.calls.at(-1)?.[0].outputItemNames).toEqual({});
   });
 

@@ -5,7 +5,7 @@ import type { Item } from "@/types/item.types";
 
 function inv(id: string, over: Partial<PartyInventoryItem> = {}): PartyInventoryItem {
   return {
-    id, campaign_id: "c", user_id: "u", item_id: null, library_item_id: null, name: id, quantity: 1,
+    id, campaign_id: "c", user_id: "u", item_id: null, library_item_id: null, base_library_item_id: null, name: id, quantity: 1,
     carried_by: "m", location: "backpack", slot: null, is_container: false, container_id: null,
     is_attuned: false, is_equipped: false, notes: null, current_charges: null, updated_at: "",
     is_identified: true, quality: "standard", sort_order: 0, curse_revealed: false, ...over,
@@ -29,7 +29,7 @@ describe("ineligibility", () => {
 describe("buildIngredientSlots", () => {
   it("names and counts a specific-item slot, resolving either column", () => {
     const [s] = buildIngredientSlots(
-      [{ item_id: null, library_item_id: "iron", tags: null, quantity: 2 }],
+      [{ item_id: null, library_item_id: "iron", base_library_item_id: null, tags: null, quantity: 2 }],
       [inv("a", { library_item_id: "iron", quantity: 1 }), inv("b", { library_item_id: "iron", quantity: 3 })],
       items,
     );
@@ -41,14 +41,14 @@ describe("buildIngredientSlots", () => {
   });
 
   it("counts a recipe as met when the pack holds exactly what it needs", () => {
-    const req = (quantity: number) => ({ item_id: null, library_item_id: "iron", tags: null, quantity });
+    const req = (quantity: number) => ({ item_id: null, library_item_id: "iron", base_library_item_id: null, tags: null, quantity });
     const rows = [inv("a", { library_item_id: "iron", quantity: 2 })];
     expect(buildIngredientSlots([req(2)], rows, items)[0].met).toBe(true);
     expect(buildIngredientSlots([req(3)], rows, items)[0].met).toBe(false);
   });
 
   it("falls back to the name map, then Unknown item", () => {
-    const req = { item_id: "x", library_item_id: null, tags: null, quantity: 1 };
+    const req = { item_id: "x", library_item_id: null, base_library_item_id: null, tags: null, quantity: 1 };
     expect(buildIngredientSlots([req], [], [], new Map([["x", "Mapped"]]))[0].name).toBe("Mapped");
     expect(buildIngredientSlots([req], [], [])[0].name).toBe("Unknown item");
   });
@@ -57,8 +57,8 @@ describe("buildIngredientSlots", () => {
     const inventory = [inv("a", { library_item_id: "iron" }), inv("b", { library_item_id: "sword" }), inv("c", { library_item_id: "herb" })];
     const [one, two] = buildIngredientSlots(
       [
-        { item_id: null, library_item_id: null, tags: ["metal"], quantity: 1 },
-        { item_id: null, library_item_id: null, tags: ["metal", "weapon"], quantity: 1 },
+        { item_id: null, library_item_id: null, base_library_item_id: null, tags: ["metal"], quantity: 1 },
+        { item_id: null, library_item_id: null, base_library_item_id: null, tags: ["metal", "weapon"], quantity: 1 },
       ],
       inventory,
       items,
@@ -71,7 +71,7 @@ describe("buildIngredientSlots", () => {
 
   it("lists ineligible rows with a reason but leaves them out of available", () => {
     const [s] = buildIngredientSlots(
-      [{ item_id: null, library_item_id: "iron", tags: null, quantity: 2 }],
+      [{ item_id: null, library_item_id: "iron", base_library_item_id: null, tags: null, quantity: 2 }],
       [
         inv("eq", { library_item_id: "iron", quantity: 9, is_equipped: true }),
         inv("ru", { library_item_id: "iron", quantity: 9, quality: "ruined" }),
@@ -88,7 +88,7 @@ describe("buildIngredientSlots", () => {
 });
 
 describe("planConsumption", () => {
-  const req = (quantity: number) => ({ item_id: null, library_item_id: "iron", tags: null, quantity });
+  const req = (quantity: number) => ({ item_id: null, library_item_id: "iron", base_library_item_id: null, tags: null, quantity });
   const stacks = [inv("small", { library_item_id: "iron", quantity: 1 }), inv("big", { library_item_id: "iron", quantity: 5 })];
 
   it("takes only the needed quantity, largest stack first, primary is the first taken", () => {
@@ -140,5 +140,33 @@ describe("planConsumption", () => {
 
   it("has no primary when nothing is required", () => {
     expect(planConsumption([])).toEqual({ consumption: [], primary: null, primaryConsumption: [], short: false });
+  });
+});
+
+describe("an ingredient on a base (#1359)", () => {
+  const flame = (base: string | null) => ({ library_item_id: "flame", base_library_item_id: base });
+  const composed = [
+    { id: "flame@longsword", name: "Flame Tongue (Longsword)", tags: [] },
+    { id: "flame@greatsword", name: "Flame Tongue (Greatsword)", tags: [] },
+    { id: "flame", name: "Flame Tongue", tags: [] },
+  ] as unknown as Item[];
+  const rows = [inv("long", { ...flame("longsword") }), inv("great", { ...flame("greatsword") })];
+  const slot = (base: string | null) => buildIngredientSlots([{ item_id: null, ...flame(base), tags: null, quantity: 1 }], rows, composed)[0];
+
+  // Bug caught: an ingredient naming a base filled by any base of the entry (a greatsword spent where a longsword is asked for).
+  it("needs the base it names", () => {
+    expect(slot("longsword").candidates.map((c) => c.inv.id)).toEqual(["long"]);
+  });
+
+  // Bug caught: an ingredient naming no base failing to match rows held on a base (the same rule as SQL craft_experiment).
+  it("takes any base of its entry when it names none", () => {
+    expect(slot(null).candidates.map((c) => c.inv.id).sort()).toEqual(["great", "long"]);
+    expect(slot(null).available).toBe(2);
+  });
+
+  // Bug caught: the slot for a base-less requirement reading "Unknown item" because only the composed ids are in the list.
+  it("names the requirement from the entry when it names no base", () => {
+    expect(slot(null).name).toBe("Flame Tongue");
+    expect(slot("greatsword").name).toBe("Flame Tongue (Greatsword)");
   });
 });

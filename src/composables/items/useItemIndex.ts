@@ -8,6 +8,7 @@ import { useCampaignStore } from "@/stores/campaign";
 import { campaignScopeFilter, ownerKnownFor } from "@/composables/campaign/campaignLibraryScope";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
 import { mergeLibraryWithCustom } from "@/lib/library/libraryShadow";
+import { hasBases, heldNames } from "@/rules/items/heldItem";
 import type { ItemIndexEntry } from "@/types/item.types";
 import type { RulesetKey } from "@/types/ruleset.types";
 
@@ -15,10 +16,10 @@ import type { RulesetKey } from "@/types/ruleset.types";
 const LIBRARY_INDEX_KEY = "library-item-index";
 /** Shape segment of the persisted library half: an entry written by an older build
  *  lacks the fields added since (#972), so a new shape starts a new key. */
-const INDEX_SHAPE = "v2";
-// `cost` and `subtype` are shown in the store's add list and Card Forge; `tags` are matched by the inventory add box.
+const INDEX_SHAPE = "v3";
+// `bases` tells a picker an entry is chosen with a base (#1359). `cost` and `subtype` are shown in the store's add list and Card Forge; `tags` are matched by the inventory add box.
 const INDEX_COLUMNS =
-  "id, name, item_type, subtype, tags, rarity, cost, source, source_document_key, source_record_key, image_url, ruleset";
+  "id, name, item_type, subtype, tags, rarity, cost, source, source_document_key, source_record_key, image_url, ruleset, bases";
 const CUSTOM_INDEX_COLUMNS = `${INDEX_COLUMNS}, campaign_id, user_id`;
 
 type LibraryIndexRow = Omit<ItemIndexEntry, "is_shared" | "campaign_id" | "user_id">;
@@ -64,8 +65,7 @@ async function fetchCustomIndex(
  * rows the enabled books offer, an own row shadowing its library twin) as
  * slim rows. Pick a row, then read it with `useItemsByIds`.
  *
- * Library art needs no `library_art_defaults` stamp here: `sync_library_item_art()`
- * bakes it into `library_items.image_url` server side.
+ * Library art is on `library_items.image_url` itself; nothing is stamped on here.
  */
 export function useItemIndex(getOptions?: () => { enabled?: boolean }) {
   const isEnabled = () => getOptions?.().enabled !== false;
@@ -102,7 +102,9 @@ export function useItemIndex(getOptions?: () => { enabled?: boolean }) {
   const data = computed<ItemIndexEntry[] | undefined>(() => {
     const custom = customQuery.data.value;
     if (!custom) return undefined;
-    return mergeLibraryWithCustom(libraryQuery.data.value ?? [], custom);
+    const library = libraryQuery.data.value ?? [];
+    const nameOf = new Map(library.map((row) => [row.id, row.name]));
+    return mergeLibraryWithCustom(library, custom).map((row) => (hasBases(row) ? { ...row, match_text: heldNames(row, (id) => nameOf.get(id)) } : row));
   });
   const isLoading = computed(
     () => customQuery.isLoading.value || sourcesLoading.value || libraryQuery.isLoading.value,

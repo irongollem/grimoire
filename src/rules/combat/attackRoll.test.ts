@@ -3,7 +3,7 @@ import type { AppliedCondition } from "../../types/condition.types.ts";
 import type { RollMode } from "../../systems/dnd5e/dice/rollMode.ts";
 import type { PassiveEffect } from "../../systems/dnd5e/engine/effects.types.ts";
 import { reasonLabels } from "../../systems/dnd5e/engine/reasons.ts";
-import { attackRollMode as attackAnswer, attackWith, autoCritOnHit, entryWith, resolveAttack } from "./attackRoll.ts";
+import { attackRollMode as attackAnswer, attackWith, autoCritOnHit, entryWeapon, entryWith, resolveAttack } from "./attackRoll.ts";
 
 const base = { attackerConditions: [] as AppliedCondition[], targetConditions: [] as AppliedCondition[], delivery: "melee" as const, withinFiveFeet: true, ruleset: "2014" as const };
 
@@ -215,5 +215,39 @@ describe("entryWith", () => {
     expect(entryWith({ description: "Melee Weapon Attack: +4", structured: structured("spell") })).toBe("spell");
     expect(entryWith({ description: "Melee Weapon Attack: +4", structured: structured() })).toBe("weapon");
     expect(entryWith({ description: "", structured: structured() })).toBeUndefined();
+  });
+});
+
+describe("Archery: a bonus to attack rolls made with ranged weapons", () => {
+  // SRD 5.1 "Fighting Style: Archery": "+2 bonus to attack rolls you make with ranged weapons". The weapon's kind, not the attack's delivery: a thrown dagger is a melee weapon.
+  const archery = feature([{ kind: "d20_bonus", test: { roll: "attack", weapon: "ranged", with: "weapon" }, add: [{ kind: "flat", value: 2 }] }]);
+  const roll = (facts: { delivery?: "melee" | "ranged"; with?: "weapon" | "spell" | "unarmed"; weapon?: "melee" | "ranged" }) =>
+    attackAnswer({ ...base, attacker: { conditions: [], features: archery }, target: { conditions: [] }, ...facts });
+
+  // Bug caught: Archery on every ranged attack (a thrown dagger, a javelin, a handaxe), which the book does not give, or on none.
+  it("adds to a bow and to a thrown ranged weapon (a dart), and not to a thrown melee weapon", () => {
+    expect(roll({ delivery: "ranged", with: "weapon", weapon: "ranged" }).bonus).toBe(2);
+    expect(roll({ delivery: "ranged", with: "weapon", weapon: "ranged" }).bonus).toBe(2);
+    expect(roll({ delivery: "ranged", with: "weapon", weapon: "melee" }).bonus).toBe(0);
+    expect(roll({ delivery: "melee", with: "weapon", weapon: "melee" }).bonus).toBe(0);
+  });
+  // A bow used within 5 feet is still a ranged weapon attack. Bug caught: the style tied to the delivery, so a bow at melee range lost it.
+  it("keeps the bonus on a ranged weapon used at melee range", () => {
+    expect(roll({ delivery: "melee", with: "weapon", weapon: "ranged" }).bonus).toBe(2);
+  });
+  // Bug caught: the style applied to a spell attack, or guessed for an attack that does not say what it is made with: it is offered, never applied.
+  it("applies to no spell or unarmed attack, and only offers itself when the weapon is not stated", () => {
+    expect(roll({ delivery: "ranged", with: "spell" }).bonus).toBe(0);
+    expect(roll({ delivery: "melee", with: "unarmed" }).bonus).toBe(0);
+    const unstated = roll({ delivery: "ranged", with: "weapon" });
+    expect(unstated.bonus).toBe(0);
+    expect(unstated.offers).toHaveLength(1);
+  });
+  // The weapon kind of an entry comes from its builder: unstated when it did not say.
+  it("reads the weapon's kind from an entry's structure", () => {
+    expect(entryWeapon({ structured: { attack: { weapon: { ranged: true } } } })).toBe("ranged");
+    expect(entryWeapon({ structured: { attack: { weapon: { ranged: false } } } })).toBe("melee");
+    expect(entryWeapon({ structured: { attack: { weapon: {} } } })).toBeUndefined();
+    expect(entryWeapon({ structured: {} })).toBeUndefined();
   });
 });

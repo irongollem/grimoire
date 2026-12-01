@@ -91,6 +91,8 @@ export interface SpeciesYield {
   speciesId: string;
   itemId: string | null;
   libraryItemId: string | null;
+  /** The base of an item entry that comes on bases (#1359). */
+  baseLibraryItemId: string | null;
   note: string | null;
   sortOrder: number;
 }

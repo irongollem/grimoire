@@ -22,6 +22,8 @@ const { mechanics, errors = [] } = defineProps<{ mechanics: ItemMechanics; error
 const emit = defineEmits<{ "update:mechanics": [value: ItemMechanics] }>();
 
 function set(passive: PassiveEffect[]) {
-  emit("update:mechanics", passive.length === 0 ? {} : { passive });
+  // The weapon's own magic is another block's: replacing the whole value here would drop it.
+  const { passive: _replaced, ...rest } = mechanics;
+  emit("update:mechanics", passive.length === 0 ? rest : { ...rest, passive });
 }
 </script>

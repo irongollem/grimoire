@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
+import { NO_WEAPON_BONUSES } from "@/rules/items/weaponMagic";
 import type { PcAttackRow } from "@/types/pcAttack.types";
 import type { PartyMember } from "@/types/party.types";
 
@@ -17,6 +18,7 @@ const attack = (over: Partial<PcAttackRow>): PcAttackRow => ({
   baseDice: null,
   modifier: 4,
   shape: null,
+  magic: NO_WEAPON_BONUSES,
   damageType: "piercing",
   kind: "melee",
   attackBonus: 7,
@@ -80,6 +82,14 @@ describe("SoloTurn", () => {
   it("shows no Carried section when nothing is carried", () => {
     rows.list = [];
     expect(turn().find('[data-testid="solo-carried"]').exists()).toBe(false);
+  });
+
+  // Bug caught: the off-hand attack offered as the Action, without the ability modifier on its damage.
+  it("offers the weapon and not its off-hand attack", () => {
+    rows.list = [attack({}), attack({ key: "dagger:off", name: "Dagger (off hand)", offHand: true, bonusAction: true })];
+    const w = turn();
+    expect(w.text()).toContain("Shortsword");
+    expect(w.text()).not.toContain("off hand");
   });
 
   // Bug caught: Attack offered after the Action is spent, so the server refuses a turn the player was invited to take.

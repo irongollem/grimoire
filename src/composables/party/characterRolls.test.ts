@@ -87,3 +87,29 @@ describe("a toggled feature on a check and on initiative", () => {
     expect(testRolls(dex, { features: [initFeature] as never }).initiative().mode).toBe("normal");
   });
 });
+
+describe("critFrom", () => {
+  const champion = { feature: { id: "c", name: "Improved Critical" }, mechanics: { passive: [{ kind: "crit_range", from: 19, with: ["weapon"] }] } };
+  const rolls = () => testRolls({}, { features: [champion] as never });
+
+  // Bug: the character's own range was never asked, so a Champion's 19 was no critical in the combat tab or the chat.
+  it("gives a Champion's 19 to a weapon attack and a keen blade's range to anyone", () => {
+    expect(rolls().critFrom({ with: "weapon" })).toBe(19);
+    expect(testRolls({}).critFrom({ with: "weapon" })).toBe(20);
+    expect(testRolls({}).critFrom({ with: "weapon" }, 19)).toBe(19);
+  });
+
+  // Bug: the weapon's range replaced the character's instead of the wider of the two, so a keen blade took a Champion's 18 away.
+  it("takes the wider of the character's range and the weapon's", () => {
+    const superior = { feature: { id: "s", name: "Superior Critical" }, mechanics: { passive: [{ kind: "crit_range", from: 18, with: ["weapon"] }] } };
+    expect(testRolls({}, { features: [superior] as never }).critFrom({ with: "weapon" }, 19)).toBe(18);
+    expect(rolls().critFrom({ with: "weapon" }, 20)).toBe(19);
+  });
+
+  // Bug: a custom attack that may be a spell took the weapon range because its kind was not asked.
+  it("gives a weapon-only range to no attack that does not say it is a weapon's", () => {
+    expect(rolls().critFrom({})).toBe(20);
+    expect(rolls().critFrom({ with: "spell" })).toBe(20);
+    expect(rolls().critFrom(UNARMED_ATTACK)).toBe(20);
+  });
+});

@@ -28,6 +28,7 @@ function row(i: number, over: Partial<ItemBrowseRow> = {}): ItemBrowseRow {
     item_type: "gear",
     rarity: "common",
     tags: [],
+    base_count: 0,
     image_url: null,
     image_focal_point: null,
     damage_rolls: null,

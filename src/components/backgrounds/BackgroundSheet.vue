@@ -374,6 +374,7 @@ async function grantEquipment() {
       await addItem({
         item_id: null,
         library_item_id: null,
+        base_library_item_id: null,
         name: item.name,
         quantity: item.quantity,
         carried_by: selectedMemberId.value || null,

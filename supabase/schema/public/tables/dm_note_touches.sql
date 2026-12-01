@@ -10,7 +10,6 @@ CREATE TABLE public.dm_note_touches (
     campaign_id uuid NOT NULL,
     entity_type text NOT NULL,
     entity_id text NOT NULL,
-    entity_label text NOT NULL,
     touched_at timestamp with time zone DEFAULT now() NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL

@@ -51,11 +51,17 @@ function setup(enabled?: () => boolean) {
 
 const session = (over: Partial<CampaignSession>) => ({ id: "s", started_at: null, ended_at: null, ...over });
 
+const NPC = "3f2b8c1e-5a4d-4e6f-9a7b-1c2d3e4f5a6b";
+const QUEST = "4f2b8c1e-5a4d-4e6f-9a7b-1c2d3e4f5a6b";
+const HERO = "5f2b8c1e-5a4d-4e6f-9a7b-1c2d3e4f5a6b";
+const GONE = "6f2b8c1e-5a4d-4e6f-9a7b-1c2d3e4f5a6b";
+
 const touch = (id: string, touched_at: string, over: Record<string, unknown> = {}) => ({
   id,
   user_id: "me",
   campaign_id: "camp-1",
-  entity_label: id,
+  entity_type: "npc",
+  entity_id: NPC,
   touched_at,
   ...over,
 });
@@ -63,6 +69,7 @@ const touch = (id: string, touched_at: string, over: Record<string, unknown> = {
 describe("useDmNoteTouches", () => {
   beforeEach(() => {
     fake.reset();
+    fake.seed("npcs", [{ id: NPC, name: "Durnan" }]);
     setActivePinia(createPinia());
     useAuthStore().user = { id: "me" } as never;
     useCampaignStore().activeCampaignId = "camp-1";
@@ -133,5 +140,26 @@ describe("useDmNoteTouches", () => {
     shown.value = true;
     await flushPromises();
     expect(h.touches.value.map((x) => x.id)).toEqual(["t1"]);
+  });
+
+  // Bug caught: a renamed place listed under the name it had when the note was written, a quest's title not found, or a deleted one still listed and opening onto nothing.
+  it("lists each entity by its name as it is now, and leaves out one that is gone", async () => {
+    fake.seed("dm_note_touches", [
+      touch("t1", "2026-10-06T18:00:03Z", { entity_type: "npc", entity_id: NPC }),
+      touch("t2", "2026-10-06T18:00:02Z", { entity_type: "quest", entity_id: QUEST }),
+      touch("t3", "2026-10-06T18:00:01Z", { entity_type: "npc", entity_id: GONE }),
+      // Not an id of the table: asking for it would fail the whole list.
+      touch("t5", "2026-10-06T18:00:00Z", { entity_type: "npc", entity_id: "srd_owlbear" }),
+      touch("t6", "2026-10-06T18:00:00Z", { entity_type: "species", entity_id: "srd_elf" }),
+      touch("t4", "2026-10-06T18:00:00Z", { entity_type: "hero", entity_id: HERO }),
+    ]);
+    fake.seed("quests", [{ id: QUEST, title: "The Drowned Bell" }]);
+    fake.seed("library_species", [{ id: "srd_elf", name: "Elf" }]);
+    fake.seed("hall_of_heroes", [{ id: HERO, name: "Ser Wyn" }]);
+    mocks.session = session({ started_at: "2026-10-06T18:00:00Z" });
+    mocks.running = true;
+    const h = setup();
+    await flushPromises();
+    expect(h.touches.value.map((x) => x.name)).toEqual(["Durnan", "The Drowned Bell", "Elf", "Ser Wyn"]);
   });
 });

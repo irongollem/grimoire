@@ -23,15 +23,15 @@
       />
       <div class="flex items-baseline gap-2 mb-1">
         <component
-          :is="itemRef ? 'button' : 'span'"
-          :type="itemRef ? 'button' : undefined"
+          :is="detailsRef ? 'button' : 'span'"
+          :type="detailsRef ? 'button' : undefined"
           class="text-body font-semibold text-foreground text-left"
           :class="
-            itemRef
+            detailsRef
               ? 'hover:text-ink-caution transition-colors cursor-pointer'
               : ''
           "
-          @click="itemRef && emit('toggle-details', messageId)"
+          @click="detailsRef && emit('toggle-details', messageId)"
         >
           {{ meta.quantity > 1 ? `${meta.quantity}× ` : "" }}{{ meta.item_name }}
           <span
@@ -58,7 +58,7 @@
       >{{ meta.description }}</p>
       <!-- Expand details toggle (vault items only) -->
       <AppButton
-        v-if="itemRef"
+        v-if="detailsRef"
         variant="ghost"
         size="inline-xs"
         class="mb-1"
@@ -72,7 +72,7 @@
           />
         </template>
       </AppButton>
-      <ChatItemDropDetails v-if="expanded && itemRef" :item-id="itemRef" />
+      <ChatItemDropDetails v-if="expanded && detailsRef" :item-id="detailsRef" />
 
       <ChatLootRollPanel
         v-if="meta.roll"
@@ -227,8 +227,11 @@ const {
 
 const { lowArt } = useLowArt();
 
-/** The catalogue entry behind the drop: a vault uuid or a shared library id. */
-const itemRef = computed(() => inventoryItemRef({ item_id: meta.item_id, library_item_id: meta.library_item_id ?? null }));
+/** The catalogue entry behind the drop, on its base when it has one: a vault uuid or a shared library id. */
+const itemRef = computed(() => inventoryItemRef({ item_id: meta.item_id, library_item_id: meta.library_item_id ?? null, base_library_item_id: meta.base_library_item_id ?? null }));
+
+/** The entry whose details the card opens: none for a player while the drop is unidentified, since the entry says what it is. */
+const detailsRef = computed(() => (isDM || meta.is_identified !== false ? itemRef.value : null));
 
 /** A Need or Greed window is open: grabbing and claiming wait for it. */
 const rollOpen = computed(() => meta.roll !== undefined && meta.roll.resolved_at === null);

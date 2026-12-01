@@ -24,7 +24,10 @@ export function useLootPool(getStoredItemIds: () => string[]) {
     for (const item of storedItems.value) map.set(item.id, item);
     return map;
   });
-  const itemOptions = computed(() => (index.data.value ?? []).map((item) => ({ id: item.id, name: item.name })));
+  const itemOptions = computed(() => (index.data.value ?? []).map((item) => ({ id: item.id, name: item.name, match_text: item.match_text })));
 
-  return { itemsById, itemOptions, isLoading: index.isLoading };
+  /** The slim entries a picker offers, with the bases each comes on (#1359). */
+  const entries = computed(() => index.data.value ?? []);
+
+  return { itemsById, itemOptions, entries, isLoading: index.isLoading };
 }

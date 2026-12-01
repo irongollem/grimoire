@@ -93,6 +93,7 @@ export const IMAGE_COLUMNS: readonly ImageColumn[] = [
   col("monsters", "cutout_url"),
   col("items", "image_url"),
   col("items", "mundane_image_url"),
+  col("items", "bases"),
   col("spells", "image_url"),
   col("locations", "image_url"),
   col("locations", "map_url"),
@@ -112,19 +113,14 @@ export const IMAGE_COLUMNS: readonly ImageColumn[] = [
   col("species", "image_url"),
   col("backgrounds", "image_url"),
   col("minis", "stylized_image_url"),
-  col("library_art_defaults", "image_url", false),
-  col("library_monster_art", "image_url"),
-  col("library_monster_art", "cutout_url"),
-  col("library_monster_art_canonical", "image_url", false, false),
-  col("library_monster_art_canonical", "cutout_url", false, false),
-  col("library_spell_art", "image_url"),
-  col("library_spell_art_canonical", "image_url", false, false),
-  // The shared content tables hold their own copy of the art URL (seeded from
-  // the defaults and canonical tables above, and edited since), so they are
-  // read too rather than assumed equal to their sources.
+  col("library_art_overrides", "image_url"),
+  col("library_art_overrides", "cutout_url"),
+  // The shared content tables hold the one copy of the art URL (#1292), on the row it shows.
+  col("library_monsters", "cutout_url", false),
   col("library_monsters", "image_url", false),
   col("library_spells", "image_url", false),
   col("library_items", "image_url", false),
+  col("library_items", "bases", false),
   col("library_items", "mundane_image_url", false),
   col("library_species", "image_url", false),
   col("library_backgrounds", "image_url", false),
@@ -449,6 +445,13 @@ async function fetchOriginal(target: Target): Promise<FetchOutcome> {
   return lastError ?? { kind: "missing" };
 }
 
+/** The image URLs a column's value holds: the text itself, or the picture per base of an item's `bases` (#1359). */
+export function urlsIn(value: unknown): string[] {
+  if (typeof value === "string") return value === "" ? [] : [value];
+  if (typeof value !== "object" || value === null || !("items" in value) || !Array.isArray(value.items)) return [];
+  return (value.items as { image_url?: unknown }[]).flatMap((base) => (typeof base.image_url === "string" && base.image_url !== "" ? [base.image_url] : []));
+}
+
 async function readImageUrls(client: SupabaseClient): Promise<{ rows: UrlRow[]; missingColumns: string[] }> {
   const rows: UrlRow[] = [];
   const missingColumns: string[] = [];
@@ -470,10 +473,9 @@ async function readImageUrls(client: SupabaseClient): Promise<{ rows: UrlRow[]; 
         }
         throw new Error(`Could not read ${spec.table}.${spec.column}: ${error.message}`);
       }
-      const page = data as unknown as Record<string, string | null>[];
+      const page = data as unknown as ({ user_id: string | null } & Record<string, unknown>)[];
       for (const row of page) {
-        const url = row[spec.column];
-        if (typeof url === "string" && url !== "") {
+        for (const url of urlsIn(row[spec.column])) {
           rows.push({ url, userId: spec.owned ? row.user_id : null, source: `${spec.table}.${spec.column}` });
         }
       }

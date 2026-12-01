@@ -1,3 +1,5 @@
+import { findNamed } from "@/rules/items/namedItem";
+import type { ItemBases } from "@/types/itemRules.types";
 import type { AiProvenance } from "@/ai/provenance";
 import type { CraftingDiscipline } from "@/types/crafting.types";
 import { CRAFTING_DISCIPLINES } from "@/lib/crafting/disciplines";
@@ -70,6 +72,8 @@ export type RecipeOutputResolution =
 export interface NamedItem {
   id: string;
   name: string;
+  /** The bases of an entry that comes on them (#1359). */
+  bases?: ItemBases | null;
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -153,15 +157,10 @@ export function normalizeRecipeAi(
   };
 }
 
-function byName(items: readonly NamedItem[], name: string): NamedItem | undefined {
-  const wanted = name.trim().toLowerCase();
-  return items.find((i) => i.name.trim().toLowerCase() === wanted);
-}
-
 /**
  * Decides what the recipe's output points at: an item the campaign already has
  * wins, then the shared library, otherwise a new item is drafted. Matching is a
- * case-insensitive exact name, so "Healing Potion" never silently adopts
+ * case-insensitive exact name (or what an entry is called on one of its bases), so "Healing Potion" never silently adopts
  * "Greater Healing Potion".
  */
 export function resolveRecipeOutput(
@@ -169,9 +168,9 @@ export function resolveRecipeOutput(
   campaignItems: readonly NamedItem[],
   libraryItems: readonly NamedItem[],
 ): RecipeOutputResolution {
-  const own = byName(campaignItems, output.name);
+  const own = findNamed(campaignItems, output.name);
   if (own) return { kind: "campaign", item_id: own.id, name: own.name };
-  const shared = byName(libraryItems, output.name);
+  const shared = findNamed(libraryItems, output.name);
   if (shared) return { kind: "library", library_item_id: shared.id, name: shared.name };
   return {
     kind: "create",

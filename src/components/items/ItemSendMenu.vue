@@ -22,15 +22,21 @@
 
     <div
       v-if="open"
-      data-slip class="absolute right-0 top-full mt-1.5 w-52 bg-card border border-border rounded-md shadow-lg z-20 py-1 overflow-hidden"
+      data-slip class="absolute right-0 top-full mt-1.5 bg-card border border-border rounded-md shadow-lg z-20 py-1 overflow-hidden"
+      :class="needsBase ? 'w-72' : 'w-52'"
     >
+      <!-- An entry that comes on bases is handed out on one of them (#1359) -->
+      <div v-if="needsBase" class="border-b border-border/50 px-3 py-2">
+        <BasePicker v-model="chosen" :entry-id="entryId" :bases="bases" />
+      </div>
+
       <!-- Party stash -->
       <AppButton
         variant="menu"
         size="sm"
         block
         class="rounded-none"
-        :disabled="isAddingToStash"
+        :disabled="isAddingToStash || !handed"
         :label="isAddingToStash ? 'Adding…' : 'Add to Party Stash'"
         @click="addToStash"
       >
@@ -69,7 +75,7 @@
             size="body"
             block
             class="rounded-none"
-            :disabled="assigningTo === member.id"
+            :disabled="assigningTo === member.id || !handed"
             :label="assigningTo === member.id ? 'Adding…' : member.name"
             @click="assignToPlayer(member)"
           />
@@ -100,7 +106,7 @@
         size="sm"
         block
         class="rounded-none"
-        :disabled="isDroppingInChat"
+        :disabled="isDroppingInChat || !handed"
         :label="isDroppingInChat ? 'Dropping…' : 'Drop in Chat'"
         @click="dropInChat"
       >
@@ -120,9 +126,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { IconArchive, IconChevronDown, IconChevronRight, IconComment, IconHand, IconUser } from '@/lib/icons';
 import AppButton from "@/components/common/controls/AppButton.vue";
+import BasePicker from "@/components/items/BasePicker.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import { ITEM_QUALITIES, QUALITY_LABELS } from "@/lib/items/quality";
 import type { ItemQuality } from "@/types/inventory.types";
@@ -131,6 +138,8 @@ import { useActiveParty } from "@/composables/party/useActiveParty";
 import { useAddInventoryItem } from "@/composables/items/usePartyInventory";
 import { useDropItem } from "@/composables/campaign/useLootDropChoice";
 import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
+import { useBaseChoice } from "@/composables/items/useBaseChoice";
+import { useItemsByIds } from "@/composables/items/useItemsByIds";
 import { itemRefColumns } from "@/lib/itemRef";
 import type { Item } from "@/types/item.types";
 import type { PartyMember } from "@/types/party.types";
@@ -142,6 +151,17 @@ const { data: party } = useActiveParty();
 const { mutateAsync: addInventoryItem } = useAddInventoryItem();
 const { dropItem } = useDropItem();
 const { reportChatFailure } = useChatSendFailure();
+
+// The item as it is handed out: an entry with bases only on the base chosen here (#1359), read composed.
+const { entryId, bases, needsBase, reference, chosen } = useBaseChoice(
+  () => props.item.id,
+  () => [props.item],
+);
+const { data: composed } = useItemsByIds(() => (needsBase.value ? [reference.value] : []));
+const handed = computed<Item | null>(() => {
+  if (!needsBase.value) return props.item;
+  return reference.value === null ? null : (composed.value.get(reference.value) ?? null);
+});
 
 const open = ref(false);
 const showPlayerPicker = ref(false);
@@ -174,11 +194,13 @@ function tiptapToPlainText(content: string): string {
 }
 
 async function addToStash() {
+  const item = handed.value;
+  if (!item) return;
   isAddingToStash.value = true;
   try {
     await addInventoryItem({
-      ...itemRefColumns(props.item.id),
-      name: props.item.name,
+      ...itemRefColumns(item.id),
+      name: item.name,
       quantity: 1,
       carried_by: null,
       location: "backpack",
@@ -189,7 +211,7 @@ async function addToStash() {
       is_equipped: false,
       notes: null,
       quality: quality.value,
-      is_identified: props.item.rarity === 'mundane',
+      is_identified: item.rarity === 'mundane',
     });
     open.value = false;
     showConfirmation("Added to party stash");
@@ -199,11 +221,13 @@ async function addToStash() {
 }
 
 async function assignToPlayer(member: PartyMember) {
+  const item = handed.value;
+  if (!item) return;
   assigningTo.value = member.id;
   try {
     await addInventoryItem({
-      ...itemRefColumns(props.item.id),
-      name: props.item.name,
+      ...itemRefColumns(item.id),
+      name: item.name,
       quantity: 1,
       carried_by: member.id,
       location: "backpack",
@@ -214,7 +238,7 @@ async function assignToPlayer(member: PartyMember) {
       is_equipped: false,
       notes: null,
       quality: quality.value,
-      is_identified: props.item.rarity === 'mundane',
+      is_identified: item.rarity === 'mundane',
     });
     open.value = false;
     showConfirmation(`Assigned to ${member.name}`);
@@ -224,27 +248,29 @@ async function assignToPlayer(member: PartyMember) {
 }
 
 async function dropInChat() {
+  const item = handed.value;
+  if (!item) return;
   isDroppingInChat.value = true;
   try {
     // A non-mundane item arrives unidentified (mirrors `is_identified` above), so
     // the public drop card must show only the mundane appearance — never the
     // identified art/description, which would spoil it in the chat payload.
-    const unidentified = props.item.rarity !== "mundane";
-    const imageUrl = unidentified ? props.item.mundane_image_url : props.item.image_url;
-    const descSource = unidentified ? props.item.mundane_description : props.item.description;
+    const unidentified = item.rarity !== "mundane";
+    const imageUrl = unidentified ? item.mundane_image_url : item.image_url;
+    const descSource = unidentified ? item.mundane_description : item.description;
     const description = descSource
       ? tiptapToPlainText(descSource).slice(0, 200) || null
       : null;
     // False: the DM cancelled the Need or Greed prompt. Nothing was posted, so the menu stays.
     const dropped = await dropItem(
-      props.item.name,
-      props.item.id,
+      item.name,
+      item.id,
       1,
-      props.item.rarity,
+      item.rarity,
       {
         imageUrl,
         description,
-        isContainer: props.item.tags?.includes("container") ?? false,
+        isContainer: item.tags?.includes("container") ?? false,
         quality: quality.value,
       },
     );

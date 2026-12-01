@@ -11,6 +11,8 @@ function inv(overrides: Partial<PartyInventoryItem> & { id: string }): PartyInve
     campaign_id: "campaign-1",
     user_id: "dm-1",
     item_id: overrides.item_id ?? null,
+    library_item_id: null,
+    base_library_item_id: null,
     name: overrides.name ?? overrides.id,
     quantity: 1,
     carried_by: overrides.carried_by ?? null,
@@ -68,6 +70,20 @@ describe("buildCursedItems", () => {
     );
     expect(rows).toHaveLength(1);
     expect(rows[0].invId).toBe("a");
+  });
+
+  // Bug caught: the join reading only `item_id`, so a cursed library item (or a cursed entry on a base, held under its
+  // composed id) was never listed for the DM.
+  it("finds the curse of a library entry and of an entry on a base (#1359)", () => {
+    const rows = buildCursedItems(
+      [
+        inv({ id: "lib", item_id: null, library_item_id: "srd_cursed_ring" }),
+        inv({ id: "base", item_id: null, library_item_id: "srd_cursed_blade", base_library_item_id: "srd_longsword" }),
+      ],
+      [],
+      [item({ id: "srd_cursed_ring", curse_description: "x" }), item({ id: "srd_cursed_blade@srd_longsword", curse_description: "y" })],
+    );
+    expect(rows.map((r) => r.invId).sort()).toEqual(["base", "lib"]);
   });
 
   it("excludes a non-cursed item", () => {

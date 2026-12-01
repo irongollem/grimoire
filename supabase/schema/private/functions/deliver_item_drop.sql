@@ -11,7 +11,9 @@ CREATE FUNCTION private.deliver_item_drop(p_campaign_id uuid, p_user_id uuid, p_
 declare
   v_item_id uuid := nullif(p_meta->>'item_id', '')::uuid;
   v_library_item_id text := nullif(p_meta->>'library_item_id', '');
-  v_identified boolean := coalesce((p_meta->>'item_rarity') = 'mundane', false);
+  v_base text := nullif(p_meta->>'base_library_item_id', '');
+  -- A weapon that left someone's pack says whether they knew it; any other drop is known only when it is mundane.
+  v_identified boolean := coalesce((p_meta->>'is_identified')::boolean, (p_meta->>'item_rarity') = 'mundane', false);
   v_container boolean := coalesce((p_meta->>'is_container')::boolean, false);
   -- An unknown word reads as standard rather than failing; the check constraint would
   -- refuse anything else anyway.
@@ -24,6 +26,7 @@ begin
     where campaign_id = p_campaign_id
       and item_id is not distinct from v_item_id
       and library_item_id is not distinct from v_library_item_id
+      and base_library_item_id is not distinct from v_base
       and carried_by is not distinct from p_party_member_id
       and container_id is null
       and location in ('backpack', 'belt')
@@ -40,10 +43,10 @@ begin
     where id = v_existing;
   else
     insert into public.party_inventory
-      (campaign_id, user_id, item_id, library_item_id, name, quantity, carried_by, location,
+      (campaign_id, user_id, item_id, library_item_id, base_library_item_id, name, quantity, carried_by, location,
        is_container, is_identified, quality)
     values (
-      p_campaign_id, p_user_id, v_item_id, v_library_item_id,
+      p_campaign_id, p_user_id, v_item_id, v_library_item_id, v_base,
       p_meta->>'item_name', p_qty, p_party_member_id, 'backpack',
       v_container, v_identified, v_quality
     );

@@ -45,7 +45,10 @@ CREATE TABLE public.library_items (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     armor jsonb,
     mechanics jsonb DEFAULT '{}'::jsonb NOT NULL,
+    bases jsonb,
+    focal_point_checked_at timestamp with time zone,
     CONSTRAINT library_items_armor_object CHECK (((armor IS NULL) OR (jsonb_typeof(armor) = 'object'::text))),
+    CONSTRAINT library_items_bases_shape CHECK (((bases IS NULL) OR ((jsonb_typeof(bases) = 'object'::text) AND (jsonb_typeof((bases -> 'items'::text)) = 'array'::text) AND (jsonb_array_length((bases -> 'items'::text)) > 0)))),
     CONSTRAINT library_items_mechanics_object CHECK ((jsonb_typeof(mechanics) = 'object'::text)),
     CONSTRAINT library_items_ruleset_check CHECK (((ruleset IS NULL) OR (ruleset = ANY (ARRAY['2014'::text, '2024'::text]))))
 );
@@ -70,6 +73,11 @@ CREATE UNIQUE INDEX library_items_source_identity_unique ON public.library_items
 -- Name: library_items library_items_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER library_items_updated_at BEFORE UPDATE ON public.library_items FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();
+
+--
+-- Name: library_items library_items_validate_bases; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER library_items_validate_bases BEFORE INSERT OR UPDATE OF bases ON public.library_items FOR EACH ROW EXECUTE FUNCTION private.validate_item_bases();
 
 --
 -- Name: library_items; Type: ROW SECURITY; Schema: public; Owner: -
@@ -100,6 +108,16 @@ CREATE POLICY library_items_update ON public.library_items FOR UPDATE USING (pri
 -- Name: COLUMN library_items.armor; Type: COMMENT; Schema: public; Owner: -
 --
 COMMENT ON COLUMN public.library_items.armor IS 'See items.armor.';
+
+--
+-- Name: COLUMN library_items.bases; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.library_items.bases IS 'See items.bases.';
+
+--
+-- Name: COLUMN library_items.focal_point_checked_at; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.library_items.focal_point_checked_at IS 'See library_monsters.focal_point_checked_at.';
 
 --
 -- Name: COLUMN library_items.mechanics; Type: COMMENT; Schema: public; Owner: -

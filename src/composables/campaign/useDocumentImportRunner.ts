@@ -44,7 +44,8 @@ import { activeImportKey } from "./useDocumentImport";
 import type { NameLookupRow } from "@/lib/documentImport/importPlan";
 import type { AiDocumentImport, ImportEntityKind } from "@/types/documentImport.types";
 import type { CombatantDef } from "@/types/encounter.types";
-import { itemRefColumns } from "@/lib/itemRef";
+import { lootPlacementRows } from "@/lib/documentImport/lootPlacementRows";
+import { fetchRefsNamed } from "@/composables/items/useItemsByIds";
 
 export type { ImportSweepInput, ImportSweepProgress, ImportSweepReport } from "@/lib/documentImport/importSweep";
 
@@ -220,23 +221,9 @@ function buildDeps(
     },
 
     insertLootPlacements: async (placements: LootPlacementWrite[]) => {
-      // `LootPlacementWrite.home` is exactly one of the two shapes
-      // `loot_placements_one_home`/`loot_placements_beat_pair` (the database)
-      // allow — a beat's own loot (`beat_id`+`quest_id`) or a room's own loot
-      // (`location_id` alone). Widened into the real row shape here, at the
-      // one place this dep actually talks to Supabase.
-      const rows = placements.map((placement) => ({
-        campaign_id: placement.campaign_id,
-        kind: placement.kind,
-        // A library pick is stored as a reference, never cloned: the picked
-        // id's shape decides which of the two columns carries it.
-        ...itemRefColumns(placement.item_ref),
-        quantity: placement.quantity,
-        label: placement.label,
-        beat_id: "beat_id" in placement.home ? placement.home.beat_id : null,
-        quest_id: "beat_id" in placement.home ? placement.home.quest_id : null,
-        location_id: "location_id" in placement.home ? placement.home.location_id : null,
-      }));
+      // A match is a row, not a base: an entry that comes on bases is placed on the one the page names (#1359).
+      const refs = await fetchRefsNamed(placements.map((p) => ({ id: p.item_ref, name: p.label })));
+      const rows = lootPlacementRows(placements, refs);
       const { error } = await supabase.from("loot_placements").insert(rows);
       if (error) throw error;
     },

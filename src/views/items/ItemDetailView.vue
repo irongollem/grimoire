@@ -115,6 +115,7 @@ import { useRoute, useRouter } from "vue-router";
 import { IconCopy, IconDelete, IconDocument, IconEdit, IconSave } from '@/lib/icons';
 import { useResolvedItem, useCustomizeLibraryItem } from "@/composables/items/useItems";
 import { useToast } from "@/composables/useToast";
+import { entryIdOf } from "@/lib/itemRef";
 import { ITEM_TYPE_LABELS, ITEM_RARITY_LABELS } from "@/types/item.types";
 import PageHeader from "@/components/common/list/PageHeader.vue";
 import PageHeaderAction from "@/components/common/list/PageHeaderAction.vue";
@@ -135,7 +136,8 @@ const router = useRouter();
 const toast = useToast();
 
 const isNewItem = computed(() => route.name === "item-new");
-const id = computed(() => (isNewItem.value ? "" : (route.params.id as string)));
+// A link to a held item (`entry@base`) opens its entry: the page reads and edits the entry, never a composed copy.
+const id = computed(() => (isNewItem.value ? "" : entryIdOf(route.params.id as string)));
 
 const { data: resolvedData, isLoading: itemLoading } = useResolvedItem(id);
 const item = computed(() => resolvedData.value?.item ?? null);

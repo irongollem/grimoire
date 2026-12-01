@@ -51,15 +51,13 @@
  *   npm run library:art -- publish --out art-947 --approve-all
  *   npm run library:art -- publish --out art-947 --approve-all --write --yes-production
  *
- * Spell art goes to `spell-images/srd/` with a `library_spell_art_canonical` row
- * and the namesake rule (a same-named spell without canonical art of its own
- * shows this image); item art goes to `item-images/srd/` with a
- * `library_art_defaults` row (content_type 'item') and every `library_items`
+ * A library picture is stored once, on the row it shows (#1292): this script writes `image_url` and the focal point on the
+ * `library_*` rows and nowhere else. Spell art goes to `spell-images/srd/` and to the spell and each same-named spell that has
+ * no picture of its own (the namesake rule); item art goes to `item-images/srd/` and to every `library_items`
  * row of that name, and to every name given with `--also` (#955: variants of one item,
  * such as "Holy Avenger (Dagger)" beside "Holy Avenger", share one picture rather
- * than each costing a render); monster art goes to `monster-images/srd/` with a
- * `library_monster_art_canonical` row (only its `image_url` is written, never
- * its cutout or focal point) and that one `library_monsters` row, with no
+ * than each costing a render); monster art goes to `monster-images/srd/` and that one `library_monsters` row (only its
+ * `image_url` is written, never its cutout), with no
  * namesake rule unless `--also <id>` names further rows to share it. `--library-owner <uuid>` names the owner recorded for the
  * provenance rows; by default the one admin account. `--cdn-base <url>` is
  * needed when `VITE_ASSET_CDN_URL` is not in the env.
@@ -284,9 +282,9 @@ export const SCENE_IS_FIXED = " The scene is fixed elsewhere: describe the objec
 
 /** The tables a publish writes, per kind, for the dry-run report. */
 const TABLES_FOR_KIND: Record<ArtKind, string> = {
-  spell: "library_spell_art_canonical + library_spells",
-  monster: "library_monster_art_canonical + library_monsters",
-  item: "library_art_defaults + library_items",
+  spell: "library_spells",
+  monster: "library_monsters",
+  item: "library_items",
   species: "library_species",
   background: "library_backgrounds",
   class: "system_classes, or the shared custom_classes rows",
@@ -499,18 +497,21 @@ export function variantSize(original: { width: number; height: number }, width: 
 // ---------------------------------------------------------------------------
 // Pure parts: which rows get the URL
 
-/** The `library_spells` rows a published spell image lands on: the spell itself, and each same-named spell with no canonical row of its own. */
+/**
+ * The `library_spells` rows a published spell image lands on: the spell itself, and each same-named spell that has no picture or shows
+ * the one being replaced. A namesake with a picture of its own keeps it.
+ */
 export function selectSpellRowsToUpdate(
   target: { id: string; name: string },
-  spells: readonly { id: string; name: string }[],
-  idsWithCanonical: ReadonlySet<string>,
+  spells: readonly { id: string; name: string; image_url: string | null }[],
 ): string[] {
   const lowered = target.name.toLowerCase();
+  const replaced = spells.find((spell) => spell.id === target.id)?.image_url;
   const ids = new Set<string>([target.id]);
   for (const spell of spells) {
     if (spell.id === target.id) continue;
     if (spell.name.toLowerCase() !== lowered) continue;
-    if (idsWithCanonical.has(spell.id)) continue;
+    if (spell.image_url !== null && spell.image_url !== replaced) continue;
     ids.add(spell.id);
   }
   return [...ids].sort();
@@ -529,7 +530,7 @@ export function selectItemRowsToUpdate(names: readonly string[], items: readonly
 
 /**
  * The `library_monsters` rows a published monster image lands on: that id and
- * its `--also` ids. `sync_library_monster_art()` matches `entry_id = id` and
+ * its `--also` ids. The picture goes to the row of that id and
  * nothing else, so there is no namesake rule; one creature's editions and
  * publishers share a picture only when they are named (#955).
  */
@@ -1320,13 +1321,10 @@ async function selectRows(client: SupabaseClient, entry: ManifestEntry): Promise
     if (found.error) throw new Error(`Could not read library_spells ${entry.id}: ${found.error.message}`);
     if (!found.data) throw new Error(`${entry.slug}: library spell "${entry.id}" no longer exists.`);
     const spellName = (found.data as { name: string }).name;
-    const same = await client.from("library_spells").select("id, name").ilike("name", escapeLikePattern(spellName));
+    const same = await client.from("library_spells").select("id, name, image_url").ilike("name", escapeLikePattern(spellName));
     if (same.error) throw new Error(`Could not read same-named spells: ${same.error.message}`);
-    const spells = (same.data as { id: string; name: string }[]).filter((s) => s.name.toLowerCase() === spellName.toLowerCase());
-    const canon = await client.from("library_spell_art_canonical").select("entry_id").in("entry_id", spells.map((s) => s.id));
-    if (canon.error) throw new Error(`Could not read library_spell_art_canonical: ${canon.error.message}`);
-    const withCanonical = new Set((canon.data as { entry_id: string }[]).map((r) => r.entry_id));
-    return selectSpellRowsToUpdate({ id: entry.id, name: spellName }, spells, withCanonical);
+    const spells = (same.data as { id: string; name: string; image_url: string | null }[]).filter((s) => s.name.toLowerCase() === spellName.toLowerCase());
+    return selectSpellRowsToUpdate({ id: entry.id, name: spellName }, spells);
   }
   if (entry.kind === "monster") {
     if (entry.id === null) throw new Error(`${entry.slug}: a monster entry needs an id.`);
@@ -1418,25 +1416,13 @@ async function classIds(client: SupabaseClient, table: "system_classes" | "custo
 async function writeRows(client: SupabaseClient, entry: ManifestEntry, ids: string[], url: string): Promise<void> {
   if (entry.kind === "spell") {
     if (entry.id === null) throw new Error(`${entry.slug}: a spell entry needs an id.`);
-    const art = await client.from("library_spell_art_canonical").upsert({ entry_id: entry.id, image_url: url }, { onConflict: "entry_id" });
-    if (art.error) throw new Error(`Could not upsert library_spell_art_canonical: ${art.error.message}`);
     const rows = await client.from("library_spells").update({ image_url: url }).in("id", ids);
     if (rows.error) throw new Error(`Could not update library_spells: ${rows.error.message}`);
     return;
   }
   if (entry.kind === "monster") {
     if (entry.id === null) throw new Error(`${entry.slug}: a monster entry needs an id.`);
-    // The canonical row also carries cutout_url and portrait_focal_point, which an
-    // upsert of {entry_id, image_url} would not null but which are not ours to
-    // touch either: update only image_url when the row exists, insert when not.
-    for (const id of ids) {
-      const existing = await client.from("library_monster_art_canonical").select("entry_id").eq("entry_id", id).maybeSingle();
-      if (existing.error) throw new Error(`Could not read library_monster_art_canonical: ${existing.error.message}`);
-      const art = existing.data
-        ? await client.from("library_monster_art_canonical").update({ image_url: url }).eq("entry_id", id)
-        : await client.from("library_monster_art_canonical").insert({ entry_id: id, image_url: url });
-      if (art.error) throw new Error(`Could not write library_monster_art_canonical: ${art.error.message}`);
-    }
+    // Only image_url: the row also carries cutout_url and portrait_focal_point, which are not ours to touch.
     const rows = await client.from("library_monsters").update({ image_url: url }).in("id", ids);
     if (rows.error) throw new Error(`Could not update library_monsters: ${rows.error.message}`);
     return;
@@ -1480,15 +1466,6 @@ async function writeRows(client: SupabaseClient, entry: ManifestEntry, ids: stri
     if (rows.error) throw new Error(`Could not update library_species: ${rows.error.message}`);
     return;
   }
-  const art = await client
-    .from("library_art_defaults")
-    .upsert(
-      // Names that differ only in case ("Scale Mail", "Scale mail") share one library_art_defaults key; an upsert that
-      // names the same key twice fails ("cannot affect row a second time").
-      [...new Set(itemNames(entry).map((name) => name.toLowerCase()))].map((name) => ({ content_type: "item", content_name: name, image_url: url })),
-      { onConflict: "content_type,content_name" },
-    );
-  if (art.error) throw new Error(`Could not upsert library_art_defaults: ${art.error.message}`);
   const rows = await client.from("library_items").update({ image_url: url }).in("id", ids);
   if (rows.error) throw new Error(`Could not update library_items: ${rows.error.message}`);
 }
@@ -1506,13 +1483,11 @@ async function writeFocalGuess(client: SupabaseClient, entry: ManifestEntry, ids
   };
   if (entry.kind === "spell") {
     if (entry.id === null) throw new Error(`${entry.slug}: a spell entry needs an id.`);
-    check((await client.from("library_spell_art_canonical").update({ portrait_focal_point: focal, focal_point_checked_at: null }).eq("entry_id", entry.id)).error, "library_spell_art_canonical");
-    check((await client.from("library_spells").update({ image_focal_point: focal }).in("id", ids)).error, "library_spells");
+    check((await client.from("library_spells").update({ image_focal_point: focal, focal_point_checked_at: null }).in("id", ids)).error, "library_spells");
     return;
   }
   if (entry.kind === "monster") {
-    check((await client.from("library_monster_art_canonical").update({ portrait_focal_point: focal, focal_point_checked_at: null }).in("entry_id", ids)).error, "library_monster_art_canonical");
-    check((await client.from("library_monsters").update({ portrait_focal_point: focal }).in("id", ids)).error, "library_monsters");
+    check((await client.from("library_monsters").update({ portrait_focal_point: focal, focal_point_checked_at: null }).in("id", ids)).error, "library_monsters");
     return;
   }
   if (entry.kind === "background") {
@@ -1548,9 +1523,7 @@ async function writeFocalGuess(client: SupabaseClient, entry: ManifestEntry, ids
     check((await client.from("library_species").update({ focal_point: focal, focal_point_checked_at: null }).in("id", ids)).error, "library_species");
     return;
   }
-  const names = itemNames(entry).map((name) => name.toLowerCase());
-  check((await client.from("library_art_defaults").update({ image_focal_point: focal, focal_point_checked_at: null }).eq("content_type", "item").in("content_name", names)).error, "library_art_defaults");
-  check((await client.from("library_items").update({ image_focal_point: focal }).in("id", ids)).error, "library_items");
+  check((await client.from("library_items").update({ image_focal_point: focal, focal_point_checked_at: null }).in("id", ids)).error, "library_items");
 }
 
 /** Reads each dressing row's footprint and checks the one picture fits every row it is published to. */

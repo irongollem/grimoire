@@ -10,6 +10,7 @@ import type { FeatureMechanics } from "@/rules/features/mechanics.types";
 import { catalogueRow, grantedFromCatalogue } from "@/test/catalogueGrants";
 import { settleSpend } from "../pcAttacks/gear";
 import type { StatBlockEntry } from "@/types/statBlock.types";
+import { thrownDropOf } from "@/rules/fight/pcAttacks/gear";
 
 const DAGGER = {
   id: "dagger", name: "Dagger", item_type: "weapon", armor: null, mechanics: {}, properties: ["finesse", "light", "thrown"], tags: [], subtype: null, charges: null,
@@ -61,6 +62,14 @@ describe("allyStatBlock", () => {
     const withFeature = { ...sheets(), granted: { "pm-1": grantedOf(fast as never) } } as unknown as PlayerSheets;
     expect(allyStatBlock(withFeature, "pm-1")?.speed).toBe("35 ft");
     expect(allyStatBlock(withFeature, "pm-1", undefined, false, [{ name: "Grappled" }])?.speed).toBe("35 ft");
+  });
+
+  // Bug caught: a lantern carried in hand as free text offered to the AI as a proficient 1d4 weapon.
+  it("never offers something held in free text", () => {
+    const inventory = [held("inv-1", "dagger", "Dagger"), stack("inv-2", "Lantern", 1, "equipped", { slot: "off_hand" })];
+    const names = namesOf(allyStatBlock(sheets({ inventory, items: [DAGGER] }), "pm-1"));
+    expect(names).toContain("Dagger");
+    expect(names).not.toContain("Lantern");
   });
 
   // Bug caught: the Improvised Weapon row (no proficiency, any object) turned into an attack the ally can make.
@@ -280,5 +289,59 @@ describe("allySneakAttack", () => {
   it("gives nothing for the name without the data, or for a rider that is not once per turn", () => {
     expect(allySneakAttack(withGranted([homebrew({ scaling: { label: "Sneak Attack", values: { "1": "1d6" } } })]), "pm-1", "Dagger")).toBeNull();
     expect(allySneakAttack(withGranted([homebrew(sneakRow({ riders: [{ label: "Sneak Attack", dice: { kind: "scaling" }, applies_to: "finesse_or_ranged", once_per_turn: false }] }))]), "pm-1", "Dagger")).toBeNull();
+  });
+});
+
+describe("an ally's weapon carries its own magic (#1359)", () => {
+  const magicItem = (over: Record<string, unknown>) => ({ requires_attunement: false, mechanics: {}, ...over }) as unknown as Item;
+  const knownRow = (id: string, itemId: string, name: string, over: Partial<PartyInventoryItem> = {}) => held(id, itemId, name, { is_identified: true, is_attuned: false, ...over });
+  const attackOf = (block: ReturnType<typeof allyStatBlock>, name: string) => block?.actions?.find((a) => a.name === name)?.structured.attack;
+
+  // PHB 2014 "Monk: Martial Arts": the monk weapon uses the better of Strength and Dexterity; what else the bonus holds (a +1 quarterstaff's) stays.
+  // Str 8 (-1), Dex 16 (+3), proficiency +2: the staff alone is -1 + 2 + 1 = +2 to hit and 1d6 + (-1 + 1); with Martial Arts it is +3 + 2 + 1 = +6 and 1d6+4.
+  // Bug caught: the Martial Arts swap rebuilt the numbers from the abilities and dropped the +1, or lost the entry's magic.
+  it("keeps a monk weapon's bonus and magic when Martial Arts changes the ability", () => {
+    const staff = magicItem({ id: "qs", name: "Quarterstaff +1", item_type: "weapon", properties: ["versatile"], tags: [], subtype: "Simple Melee Weapons", charges: null, weapon_range: null, damage_rolls: [{ dice: "1d6", type: "bludgeoning" }], mechanics: { weapon: { attack: 1, damage: 1, magical: true } } });
+    const base = sheets({ inventory: [knownRow("i1", "qs", "Quarterstaff +1")], items: [staff] });
+    expect(attackOf(allyStatBlock(base, "pm-1"), "Quarterstaff +1")).toMatchObject({ bonus: 2, hit: [{ dice: "1d6+0" }], weapon: { magical: true } });
+    const artsFeature = { feature: catalogueRow("hb-ma", "Martial Arts", { scaling: { label: "Martial Arts Die", values: { "1": "1d4" }, use: "unarmed_die" } }), mechanics: { scaling: { label: "Martial Arts Die", values: { "1": "1d4" }, use: "unarmed_die" } }, scalingValue: "1d4", grant: { kind: "class", className: "Wayfarer", subclassName: null, classLevel: 1, levelsGained: [1] } } as unknown as GrantedFeature;
+    const monk = { ...base, granted: { "pm-1": [artsFeature] } } as unknown as PlayerSheets;
+    expect(attackOf(allyStatBlock(monk, "pm-1"), "Quarterstaff +1")).toMatchObject({ bonus: 6, hit: [{ dice: "1d6+4" }], weapon: { magical: true } });
+  });
+
+  // The stack that gives its magic is the stack the shot is spent from: arrows on the belt before the backpack (`availableAmmoFor`). Dex 16 (+3), proficiency +2, a plain bow:
+  // +5 to hit with the belt's plain arrows and +6 with a +1 arrow stack there, whichever stack the backpack holds. Bug caught: the first +1 stack found read, not the one a shot draws.
+  it("adds the magic of the ammunition stack a shot draws from, and no other", () => {
+    const bow = magicItem({ id: "bow", name: "Shortbow", item_type: "weapon", properties: ["ammunition", "two-handed"], tags: [], subtype: "Shortbow", charges: null, weapon_range: "80/320", damage_rolls: [{ dice: "1d6", type: "piercing" }] });
+    const magicArrow = magicItem({ id: "arrow1", name: "Arrow +1", item_type: "gear", properties: [], tags: ["arrow"], mechanics: { weapon: { attack: 1, damage: 1, magical: true } } });
+    const bowRow = knownRow("i1", "bow", "Shortbow", { location: "equipped" });
+    const plainBelt = stack("a1", "Arrows", 5, "belt");
+    const magicPack = knownRow("a2", "arrow1", "Arrow +1", { slot: null, location: "backpack", quantity: 5, is_container: false, container_id: null, current_charges: null });
+    const magicBelt = knownRow("a3", "arrow1", "Arrow +1", { slot: null, location: "belt", quantity: 5, is_container: false, container_id: null, current_charges: null });
+    const shot = (inventory: PartyInventoryItem[]) => attackOf(allyStatBlock(sheets({ inventory, items: [bow, magicArrow] }), "pm-1"), "Shortbow");
+    expect(shot([bowRow, plainBelt, magicPack])).toMatchObject({ bonus: 5, weapon: { magical: false } });
+    expect(shot([bowRow, magicBelt, magicPack])).toMatchObject({ bonus: 6, hit: [{ dice: "1d6+4" }], weapon: { magical: true } });
+  });
+
+  // Bug caught: only a stack's first ammunition tag read, so "Ammunition +1" (it names no kind) could be fired by a bow and by nothing else.
+  it("fires ammunition that fits several kinds from any weapon that draws one of them", () => {
+    const crossbow = magicItem({ id: "xbow", name: "Light Crossbow", item_type: "weapon", properties: ["ammunition", "two-handed"], tags: [], subtype: "Simple Ranged Weapons", charges: null, weapon_range: "80/320", damage_rolls: [{ dice: "1d8", type: "piercing" }] });
+    const anyAmmo = magicItem({ id: "any1", name: "Ammunition +1", item_type: "ammunition", properties: [], tags: ["arrow", "bolt", "bullet", "needle", "firearm-bullet"], mechanics: { weapon: { attack: 1, damage: 1, magical: true } } });
+    const inventory = [knownRow("i1", "xbow", "Light Crossbow", { location: "equipped" }), knownRow("a1", "any1", "Ammunition +1", { slot: null, location: "belt", quantity: 5, is_container: false, container_id: null, current_charges: null })];
+    expect(attackOf(allyStatBlock(sheets({ inventory, items: [crossbow, anyAmmo] }), "pm-1"), "Light Crossbow")).toMatchObject({ bonus: 6, weapon: { magical: true } });
+  });
+});
+
+describe("thrownDropOf", () => {
+  const dagger = { rarity: "rare", image_url: "/true.webp", description: "It drinks blood." } as unknown as Item;
+  const row = (is_identified: boolean) => ({ name: "Odd Dagger", item_id: null, library_item_id: "lib_dagger", quality: "standard", is_identified }) as unknown as PartyInventoryItem;
+
+  // Bug caught: the DM's runner, which reads the whole item, posting an unidentified weapon's rarity, picture and text to the table's chat.
+  it("says only what the row is called while the weapon is unidentified", () => {
+    expect(thrownDropOf(row(false), dagger)).toMatchObject({ name: "Odd Dagger", rarity: null, imageUrl: null, description: null, identified: false });
+  });
+
+  it("describes a weapon its wielder knows, and says they knew it", () => {
+    expect(thrownDropOf(row(true), dagger)).toMatchObject({ rarity: "rare", imageUrl: "/true.webp", description: "It drinks blood.", identified: true });
   });
 });

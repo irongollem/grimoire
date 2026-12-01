@@ -40,9 +40,9 @@ export function rollDiceWithRules(
   counts: Partial<Record<DieSize, number>>,
   modifier: number,
   mode: RollModeKey,
-  options?: { mute?: boolean } & Pick<RollExtras, "bonus" | "floor">,
+  options?: { mute?: boolean } & Pick<RollExtras, "bonus" | "floor" | "critFrom" | "dieRules">,
 ): RollResult {
-  const result = rollWithRules(rules, counts, modifier, mode, undefined, { bonus: options?.bonus, floor: options?.floor });
+  const result = rollWithRules(rules, counts, modifier, mode, undefined, { bonus: options?.bonus, floor: options?.floor, critFrom: options?.critFrom, dieRules: options?.dieRules });
   if (!options?.mute) playDiceRollSound(result.isCrit, result.isFumble);
   return result;
 }

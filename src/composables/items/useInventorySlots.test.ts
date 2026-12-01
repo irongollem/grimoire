@@ -15,7 +15,7 @@ import { useInventorySlots } from "./useInventorySlots";
 
 function inv(over: Partial<PartyInventoryItem>): PartyInventoryItem {
   return {
-    id: "i1", item_id: "v1", library_item_id: null, name: "Thing", quantity: 1, location: "backpack",
+    id: "i1", item_id: "v1", library_item_id: null, base_library_item_id: null, name: "Thing", quantity: 1, location: "backpack",
     slot: null, is_equipped: false, ...over,
   } as PartyInventoryItem;
 }
@@ -105,6 +105,15 @@ describe("useInventorySlots", () => {
     );
   });
 
+  // Bug caught: the equipped copy of a Flame Tongue greatsword written without its base (the database refuses it, or the
+  // copy becomes a different sword).
+  it("keeps the base on the equipped copy split off a stack (#1359)", async () => {
+    const stack = inv({ id: "blades", item_id: null, library_item_id: "srd_flame_tongue", base_library_item_id: "srd_greatsword", quantity: 2 });
+    const { equipToSlot } = setup([stack], []);
+    await equipToSlot(stack, "other");
+    expect(add).toHaveBeenCalledWith(expect.objectContaining({ library_item_id: "srd_flame_tongue", base_library_item_id: "srd_greatsword", is_equipped: true }));
+  });
+
   it("puts the stack back at full size when the equipped copy cannot be added, and still reports the failure", async () => {
     const stack = inv({ id: "arrows", quantity: 20 });
     add.mockRejectedValue(new Error("insert failed"));
@@ -179,6 +188,7 @@ describe("useInventorySlots", () => {
         is_equipped: true,
         item_id: null,
         library_item_id: "srd_scale_mail",
+        base_library_item_id: null,
       },
     });
   });

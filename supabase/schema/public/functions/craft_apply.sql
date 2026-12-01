@@ -18,20 +18,21 @@ declare
 begin
   if p_outcome = 'success' then
     insert into party_inventory
-      (campaign_id, user_id, item_id, library_item_id, name, quantity, carried_by, location, quality)
+      (campaign_id, user_id, item_id, library_item_id, base_library_item_id, name, quantity, carried_by, location, quality)
     select
-      x.campaign_id, v_uid, x.item_id, x.library_item_id, x.name, x.quantity, x.carried_by, 'backpack',
+      x.campaign_id, v_uid, x.item_id, x.library_item_id, x.base_library_item_id, x.name, x.quantity, x.carried_by, 'backpack',
       case when x.quality = 'fine' then 'fine' else 'standard' end
     from jsonb_to_recordset(coalesce(p_success_rows, '[]'::jsonb))
-      as x(campaign_id uuid, item_id uuid, library_item_id text, name text, quantity integer, carried_by uuid, quality text);
+      as x(campaign_id uuid, item_id uuid, library_item_id text, base_library_item_id text, name text, quantity integer, carried_by uuid, quality text);
 
   elsif p_outcome = 'ruin' and p_ruined_row is not null then
     insert into party_inventory
-      (campaign_id, user_id, item_id, library_item_id, name, quantity, carried_by, location, notes, quality)
+      (campaign_id, user_id, item_id, library_item_id, base_library_item_id, name, quantity, carried_by, location, notes, quality)
     values (
       (p_ruined_row->>'campaign_id')::uuid, v_uid,
       nullif(p_ruined_row->>'item_id', '')::uuid,
       nullif(p_ruined_row->>'library_item_id', ''),
+      nullif(p_ruined_row->>'base_library_item_id', ''),
       p_ruined_row->>'name', 1,
       nullif(p_ruined_row->>'carried_by', '')::uuid,
       'backpack', 'Ruined during a failed crafting attempt.', 'ruined'

@@ -12,8 +12,10 @@ import type {
   FeatureToggle,
   FeatureUses,
   RiderDice,
+  RiderTarget,
   SubAction,
   UsesAmount,
+  WeaponDiceRule,
 } from "@/rules/features/mechanics.types";
 import { ACTIVATIONS } from "@/rules/features/mechanics.types";
 import { ACTIVATION_LABELS } from "@/types/feature.types";
@@ -39,6 +41,22 @@ export function newUses(): FeatureUses {
 export function newRider(): DamageRider {
   return { label: "", dice: { kind: "fixed", expression: "" }, applies_to: "weapon", once_per_turn: false };
 }
+
+export function newWeaponDice(): WeaponDiceRule {
+  return { applies_to: "melee_two_hands", which: "weapon", reroll_up_to: 2 };
+}
+
+/** What each target of a rider or a damage-dice rule is called in the editor. */
+export const RIDER_TARGET_LABELS: Record<RiderTarget, string> = {
+  weapon: "Any weapon attack",
+  melee_weapon: "A melee weapon attack",
+  melee_strength: "A melee attack using Strength",
+  finesse_or_ranged: "A finesse or ranged weapon attack",
+  one_handed_alone: "A melee weapon in one hand, no other weapon held",
+  melee_two_hands: "A two-handed or versatile melee weapon held in two hands",
+  unarmed: "An unarmed strike",
+  spell: "A spell",
+};
 
 export function newToggle(): FeatureToggle {
   return { key: "", label: "", ends_on: "long_rest" };
@@ -145,6 +163,7 @@ export function withPart<K extends keyof FeatureMechanics>(
 export function tidyMechanics(mechanics: FeatureMechanics): FeatureMechanics {
   const next: FeatureMechanics = { ...mechanics };
   if (next.riders && next.riders.length === 0) delete next.riders;
+  if (next.weapon_dice && next.weapon_dice.length === 0) delete next.weapon_dice;
   if (next.actions && next.actions.length === 0) delete next.actions;
   if (next.choices && next.choices.length === 0) delete next.choices;
   if (next.passive && next.passive.length === 0) delete next.passive;

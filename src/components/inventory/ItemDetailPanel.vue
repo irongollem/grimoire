@@ -223,8 +223,8 @@
                  unidentified, so ItemDocumentSection naturally renders nothing
                  extra — no separate identified gate needed here. -->
             <ItemDocumentSection
-              v-if="vaultItem"
-              :item="vaultItem"
+              v-if="documentItem"
+              :item="documentItem"
               :campaign-id="activeCampaignId"
               :can-write-entries="canWriteEntries"
               :author-party-member-id="authorPartyMemberId"
@@ -431,6 +431,7 @@ import { SCHOOL_BG } from "@/types/spell.types";
 import type { Spell } from "@/types/spell.types";
 import type { InventorySlot, ItemQuality, PartyInventoryItem } from "@/types/inventory.types";
 import type { Item } from "@/types/item.types";
+import { entryIdOf } from "@/lib/itemRef";
 
 const props = defineProps<{
   inv: PartyInventoryItem | null;
@@ -466,6 +467,10 @@ const authorPartyMemberId = computed(() =>
 );
 const canWriteEntries = computed(() => isRealDm.value || (props.vaultItem?.content_player_writable ?? false));
 const canModerate = computed(() => isRealDm.value);
+// The written contents and the entries players add belong to the item's entry, whichever base it is held on (#1359): a held item's id is `entry@base`.
+const documentItem = computed(() =>
+  props.vaultItem !== null && props.vaultItem.id !== entryIdOf(props.vaultItem.id) ? { ...props.vaultItem, id: entryIdOf(props.vaultItem.id) } : props.vaultItem,
+);
 
 const { mutate: markRead } = useMarkRead();
 // Mark the tome read whenever the panel opens on an item that has content —
@@ -474,7 +479,7 @@ watch(
   () => props.inv?.id,
   (id) => {
     if (id && props.vaultItem && props.vaultItem.content !== null) {
-      markRead({ entityType: "item_document", entityId: props.vaultItem.id });
+      markRead({ entityType: "item_document", entityId: entryIdOf(props.vaultItem.id) });
     }
   },
 );

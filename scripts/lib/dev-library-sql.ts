@@ -10,13 +10,13 @@ const IDENT = /^[a-z_][a-z0-9_]*$/;
  * The shared library, in the order it goes in: `content_sources` first because
  * every other row names one. All of it is admin-authored and readable by every
  * account, so mirroring it moves nothing private. The per-user art overrides
- * (`library_monster_art`, `library_spell_art`) and the staging queue are left
+ * (`library_art_overrides`) and the staging queue are left
  * out on purpose: those rows belong to accounts. The embeddings are left out
  * too: they are large, derived, and rebuilt by the admin backfill.
  *
  * `prune` marks a table nothing refers to by its key, so local rows production
- * lacks are deleted rather than kept. `library_rules` and `library_art_defaults`
- * are keyed by a uuid each seed mints afresh and are read by edition, slug or
+ * lacks are deleted rather than kept. `library_rules`
+ * is keyed by a uuid each seed mints afresh and is read by edition, slug or
  * name, so without pruning an old dump's rows would sit beside production's as
  * duplicates.
  *
@@ -47,9 +47,6 @@ export const LIBRARY_TABLES = [
   // Dressing (#1062): placed props reference these by slug, so never prune.
   { table: "library_dressing", key: "id", prune: false },
   { table: "library_roll_tables", key: "id", prune: false },
-  { table: "library_monster_art_canonical", key: "entry_id", prune: false },
-  { table: "library_spell_art_canonical", key: "entry_id", prune: false },
-  { table: "library_art_defaults", key: "id", prune: true },
   // Official class content (#943, #976): the rows with no owner. A character
   // names its subclass by id, so without these a demo character cannot load.
   { table: "custom_classes", key: "id", prune: false, filter: "user_id=is.null" },

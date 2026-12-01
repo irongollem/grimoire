@@ -62,6 +62,16 @@ describe("deleteUnreferencedByPublicUrl", () => {
     expect(deleteByPublicUrl).not.toHaveBeenCalled();
   });
 
+  // Bug: a base's picture sits in a jsonb list no column read sees, so deleting a copy of an item deleted the picture its source still showed.
+  it.each(["items", "library_items"])("keeps the picture an entry in %s has for one of its bases, and only that one", async (table) => {
+    fake.seed(table, [
+      { id: "r1", bases: { items: [{ item: "longsword", image_url: url("on-longsword") }, { item: "dagger" }] } },
+      { id: "r2", bases: null },
+    ]);
+    await deleteUnreferencedByPublicUrl({ urls: [url("on-longsword"), url("gone")] });
+    expect(deleteByPublicUrl).toHaveBeenCalledWith(url("gone"));
+  });
+
   it("deletes only the unreferenced URLs out of several, in one call, ignoring nulls and duplicates", async () => {
     fake.seed("locations", [{ id: "l1", map_url: url("kept") }]);
     await deleteUnreferencedByPublicUrl({ urls: [url("kept"), url("gone"), url("gone"), null, undefined] });
@@ -92,7 +102,7 @@ describe("deleteUnreferencedByPublicUrl", () => {
     const deleted = deleteByPublicUrl.mock.calls[0];
     expect(deleted).toHaveLength(120 - held.length);
     for (const i of held) expect(deleted).not.toContain(urls[i]);
-    const asked = fake.calls.filter((c) => c.kind === "table").flatMap((c) => c.filters.map((f) => f.value as string[]));
+    const asked = fake.calls.filter((c) => c.kind === "table").flatMap((c) => c.filters.map((f) => f.value).filter((v): v is string[] => Array.isArray(v)));
     expect(Math.max(...asked.map((values) => values.length))).toBeLessThanOrEqual(50);
   });
 

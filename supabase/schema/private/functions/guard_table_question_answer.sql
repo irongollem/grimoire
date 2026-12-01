@@ -131,12 +131,14 @@ begin
     v_ref_kind := v_option -> 'ref' ->> 'kind';
     v_ref_id := v_option -> 'ref' ->> 'id';
     if v_ref_kind = 'item' then
-      insert into public.party_inventory (campaign_id, user_id, name, quantity, carried_by, location, item_id, library_item_id)
-      values (
-        v_q.campaign_id, new.user_id, v_option ->> 'label', 1, new.party_member_id, 'backpack',
+      -- The reference is an entry, or an entry on a base (`entry@base`, src/lib/itemRef.ts).
+      insert into public.party_inventory (campaign_id, user_id, name, quantity, carried_by, location, item_id, library_item_id, base_library_item_id)
+      select v_q.campaign_id, new.user_id, v_option ->> 'label', 1, new.party_member_id, 'backpack',
         -- A campaign item is a uuid, a library item a text id (the #597 split).
-        case when v_ref_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then v_ref_id::uuid end,
-        case when v_ref_id !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then v_ref_id end)
+        case when entry ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then entry::uuid end,
+        case when entry !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then entry end,
+        nullif(split_part(v_ref_id, '@', 2), '')
+      from (select split_part(v_ref_id, '@', 1) as entry) r
       returning id into new.inventory_item_id;
     elsif v_ref_kind in ('monster', 'npc') then
       -- A creature is a pet and an NPC an ally. The stats are placeholders the DM

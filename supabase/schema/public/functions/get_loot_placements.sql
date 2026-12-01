@@ -4,7 +4,7 @@
 --
 -- Name: get_loot_placements(uuid, uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
-CREATE FUNCTION public.get_loot_placements(p_campaign_id uuid, p_quest_id uuid DEFAULT NULL::uuid, p_location_id uuid DEFAULT NULL::uuid) RETURNS TABLE(id uuid, beat_id uuid, quest_id uuid, location_id uuid, campaign_id uuid, kind text, item_id uuid, library_item_id text, quantity integer, label text, payload jsonb, source_type text, source_id uuid, sort_order integer, dispatch_message_id uuid, dispatched_at timestamp with time zone, delivery_state text, quantity_remaining integer, claimed_by_names text[], handed_out_this_session boolean)
+CREATE FUNCTION public.get_loot_placements(p_campaign_id uuid, p_quest_id uuid DEFAULT NULL::uuid, p_location_id uuid DEFAULT NULL::uuid) RETURNS TABLE(id uuid, beat_id uuid, quest_id uuid, location_id uuid, campaign_id uuid, kind text, item_id uuid, library_item_id text, base_library_item_id text, quantity integer, label text, payload jsonb, source_type text, source_id uuid, sort_order integer, dispatch_message_id uuid, dispatched_at timestamp with time zone, delivery_state text, quantity_remaining integer, claimed_by_names text[], handed_out_this_session boolean)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'public', 'private'
     AS $$
@@ -14,8 +14,8 @@ CREATE FUNCTION public.get_loot_placements(p_campaign_id uuid, p_quest_id uuid D
     where t.campaign_id = p_campaign_id and t.transition_kind = 'enter'
   )
   select
-    l.id, l.beat_id, l.quest_id, l.location_id, l.campaign_id, l.kind, l.item_id, l.library_item_id,
-    l.quantity, coalesce(nullif(l.label, ''), i.name, li.name, l.payload->>'loot_table_name', 'Loot'),
+    l.id, l.beat_id, l.quest_id, l.location_id, l.campaign_id, l.kind, l.item_id, l.library_item_id, l.base_library_item_id,
+    l.quantity, coalesce(nullif(l.label, ''), private.held_item_name(coalesce(i.name, li.name), coalesce(i.bases, li.bases), l.base_library_item_id), l.payload->>'loot_table_name', 'Loot'),
     l.payload, l.source_type, l.source_id, l.sort_order,
     l.dispatch_message_id, l.dispatched_at,
     case

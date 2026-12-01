@@ -3,7 +3,7 @@ import type { DamageRoll } from "../systems/dnd5e/dice/damageExpression.ts";
 import type { VersionedContentMetadata } from "./content.types.ts";
 import type { AiProvenance } from "../ai/provenance.ts";
 import type { RulesetKey } from "./ruleset.types.ts";
-import type { ItemArmor, ItemMechanics } from "./itemRules.types.ts";
+import type { ItemArmor, ItemBases, ItemMechanics } from "./itemRules.types.ts";
 
 export const ITEM_TYPES = [
   "weapon",
@@ -201,6 +201,8 @@ export interface ItemBrowseRow {
   has_content: boolean;
   /** Whether the item must be attuned to; low art's ledger and card show it (#1179). */
   requires_attunement: boolean;
+  /** How many bases the entry comes on; 0 for an item that is its own thing. */
+  base_count: number;
   campaign_id: string | null;
   /** A shared library row rather than one of the DM's own. */
   is_shared: boolean;
@@ -239,6 +241,7 @@ type ItemNarrowed =
   | "damage_rolls"
   | "armor"
   | "mechanics"
+  | "bases"
   | "mastery"
   | "bundle_items"
   | "image_focal_point"
@@ -299,6 +302,8 @@ export type Item = Omit<ItemRow, ItemNarrowed | ItemLoose> &
     damage_rolls: DamageRoll[] | null;
     armor: ItemArmor | null;
     mechanics: ItemMechanics;
+    /** Set for an entry that comes on one of several bases; a held one is composed by `heldItem`. A hand-built item may leave it out. */
+    bases?: ItemBases | null;
     /** 2024 PHB weapon mastery property (weapons only). */
     mastery?: WeaponMasteryProperty | null;
     bundle_items?: BundleItemEntry[] | null;
@@ -326,6 +331,10 @@ export interface ItemIndexEntry {
   source_document_key: string | null;
   source_record_key: string | null;
   image_url: string | null;
+  /** The bases the entry comes on, when it is chosen together with one (#1359). */
+  bases?: ItemBases | null;
+  /** What a search matches when it is more than the name: an entry is found by what it is called on each of its bases. Worked out by `useItemIndex`. */
+  match_text?: string;
   /** True for a `library_items` row, false for one of the DM's own. */
   is_shared: boolean;
   /** Always null for a library row. */

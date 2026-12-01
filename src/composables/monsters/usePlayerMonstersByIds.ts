@@ -1,6 +1,6 @@
 import { computed, toValue, type ComputedRef, type MaybeRefOrGetter } from "vue";
 import { useQuery } from "@tanstack/vue-query";
-import { fetchLibraryMonsterArtEntries } from "@/composables/library/useLibraryMonsterArt";
+import { fetchArtOverrideEntries } from "@/composables/library/useLibraryArtOverrides";
 import { withLibraryArtAll } from "@/lib/library/monsterArtLayers";
 import { fetchPlayerVisibleMonsters } from "@/composables/monsters/useMonsters";
 import { loadLibraryMonstersByIds, useMonstersByIds } from "@/composables/monsters/useMonstersByIds";
@@ -14,7 +14,7 @@ import type { PlayerVisibleMonster } from "@/types/monster.types";
 /** Same keys the by-ids readers use, so an edit's prefix invalidation reaches them. */
 const PLAYER_BY_IDS_KEY = ["monsters", "player-by-ids"] as const;
 const PLAYER_PROJECTION_KEY = ["monsters", "player-visible"] as const;
-const ART_ENTRIES_KEY = ["library-monster-art", "entries"] as const;
+const ART_ENTRIES_KEY = ["library-art-overrides", "monster", "entries"] as const;
 
 /** Resolves the monster ids a player SURFACE already holds (discoveries, pinned
  *  forms, known forms, a quest's attachments, a mention) to monsters, reading
@@ -55,7 +55,7 @@ export function usePlayerMonstersByIds(
   });
   const artQuery = useQuery({
     queryKey: computed(() => [...ART_ENTRIES_KEY, libraryIds.value] as const),
-    queryFn: ({ queryKey: [, , idsKey] }) => fetchLibraryMonsterArtEntries(idsKey),
+    queryFn: ({ queryKey: [, , , idsKey] }) => fetchArtOverrideEntries("monster", idsKey),
     enabled: () => libraryIds.value.length > 0,
     staleTime: 1000 * 60 * 30,
   });

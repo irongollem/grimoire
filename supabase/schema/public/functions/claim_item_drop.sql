@@ -59,11 +59,12 @@ begin
     if not coalesce(private.is_campaign_dm(v_msg.campaign_id), false) then
       raise exception 'Only the DM can give a drop to an NPC';
     end if;
-    insert into public.npc_inventory (campaign_id, user_id, npc_id, item_id, library_item_id, name, quantity, notes)
+    insert into public.npc_inventory (campaign_id, user_id, npc_id, item_id, library_item_id, base_library_item_id, name, quantity, notes)
     values (
       v_msg.campaign_id, auth.uid(), p_npc_id,
       nullif(v_meta->>'item_id', '')::uuid,
       nullif(v_meta->>'library_item_id', ''),
+      nullif(v_meta->>'base_library_item_id', ''),
       v_meta->>'item_name',
       v_qty,
       null
@@ -93,17 +94,18 @@ begin
     end if;
 
     insert into public.party_inventory
-      (campaign_id, user_id, item_id, library_item_id, name, quantity, carried_by, location,
+      (campaign_id, user_id, item_id, library_item_id, base_library_item_id, name, quantity, carried_by, location,
        is_container, is_identified, quality)
     values (
       v_msg.campaign_id, auth.uid(),
       nullif(v_meta->>'item_id', '')::uuid,
       nullif(v_meta->>'library_item_id', ''),
+      nullif(v_meta->>'base_library_item_id', ''),
       v_meta->>'item_name',
       v_qty,
       p_party_member_id, 'backpack',
       coalesce((v_meta->>'is_container')::boolean, false),
-      coalesce((v_meta->>'item_rarity') = 'mundane', false),
+      coalesce((v_meta->>'is_identified')::boolean, (v_meta->>'item_rarity') = 'mundane', false),
       -- The dropped row's quality travels with it (#1102); none, or an unknown word, is standard.
       case when v_meta->>'quality' in ('ruined', 'poor', 'standard', 'fine', 'masterwork')
            then v_meta->>'quality' else 'standard' end

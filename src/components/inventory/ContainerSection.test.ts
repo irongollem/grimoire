@@ -1,13 +1,19 @@
 import { mount } from "@vue/test-utils";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import ContainerSection from "./ContainerSection.vue";
+
+vi.mock("@/composables/items/useItemsByIds", async () => {
+  const { ref } = await import("vue");
+  return { useItemsByIds: () => ({ data: ref(new Map()) }) };
+});
+
 import { VueDraggable } from "vue-draggable-plus";
 import type { PartyInventoryItem } from "@/types/inventory.types";
 import type { Item } from "@/types/item.types";
 
 function inv(over: Partial<PartyInventoryItem>): PartyInventoryItem {
   return {
-    id: "i1", item_id: null, library_item_id: null, name: "Thing", quantity: 1, location: "container",
+    id: "i1", item_id: null, library_item_id: null, base_library_item_id: null, name: "Thing", quantity: 1, location: "container",
     carried_by: "m1", container_id: "bag", is_container: false, slot: null, is_equipped: false, notes: null,
     is_attuned: false, ...over,
   } as PartyInventoryItem;
@@ -115,6 +121,43 @@ describe("ContainerSection moving and adding", () => {
     await wrapper.find("form").trigger("submit");
     expect(wrapper.emitted("add")).toEqual([["Rope", "srd_rope"]]);
     expect(wrapper.find("form").exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  // Bug: an entry with bases was added bare (the database refuses a row with no base) when Enter submitted before a base was chosen.
+  it("adds an entry with bases only once a base is chosen, as the whole reference", async () => {
+    const wrapper = mount(ContainerSection, {
+      props: {
+        label: "Sack", items: [], allContainers: [bag()], allItems: library,
+        catalogue: [{ id: "srd_flame", name: "Flame Tongue", subtype: null, tags: [], bases: { items: [{ item: "srd_sword" }] } }] as never,
+        resolvedMemberId: "m1", location: "container", container: bag(), containerId: "bag", weight: 0,
+      },
+      attachTo: document.body,
+    });
+    await wrapper.findAll("button").find((b) => b.text() === "+ Add")!.trigger("click");
+    wrapper.findComponent({ name: "EntityCombobox" }).vm.$emit("update:modelValue", "srd_flame");
+    await wrapper.vm.$nextTick();
+    await wrapper.find("form").trigger("submit");
+    expect(wrapper.emitted("add")).toBeUndefined();
+    await wrapper.get("[data-testid=base-option]").setValue(true);
+    await wrapper.find("form").trigger("submit");
+    expect(wrapper.emitted("add")).toEqual([["Flame Tongue", "srd_flame@srd_sword"]]);
+    wrapper.unmount();
+  });
+
+  // Bug: the box searched an entry's own name only, so nothing was found by what it is called on a base.
+  it("finds an entry by its name on a base", async () => {
+    const wrapper = mount(ContainerSection, {
+      props: {
+        label: "Sack", items: [], allContainers: [bag()], allItems: library,
+        catalogue: [{ id: "srd_flame", name: "Flame Tongue", match_text: "Flame Tongue\nFlame Tongue Longsword", subtype: null, tags: [] }] as never,
+        resolvedMemberId: "m1", location: "container", container: bag(), containerId: "bag", weight: 0,
+      },
+      attachTo: document.body,
+    });
+    await wrapper.findAll("button").find((b) => b.text() === "+ Add")!.trigger("click");
+    const text = wrapper.findComponent({ name: "EntityCombobox" }).props("matchText") as (o: unknown) => string;
+    expect(text({ name: "Flame Tongue", match_text: "Flame Tongue Longsword", subtype: null, tags: [] })).toContain("Flame Tongue Longsword");
     wrapper.unmount();
   });
 });

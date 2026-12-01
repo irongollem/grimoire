@@ -75,7 +75,25 @@ describe("useRunnerRolls: a d20 the creature rolls asks the rule engine", () => 
     const onResolved = vi.fn();
     await r.rollD20(attackAsk("Scimitar", 4, { delivery: "melee", with: "weapon" }, onResolved));
     expect(promptRoll.mock.calls[0][0]).toMatchObject({ modes: ["disadvantage"], modifier: 4, label: "Scimitar Attack" });
-    expect(onResolved).toHaveBeenCalledWith(true, false);
+    expect(onResolved).toHaveBeenCalledWith(true, false, false);
+  });
+
+  // Bug caught: the runner's attack rolled with the 20-only range, so a keen blade's 19 was no critical, and told the panel nothing of a natural 20.
+  it("rolls an attack with the weapon's critical range and tells the caller whether the d20 fell on 20", async () => {
+    const onResolved = vi.fn();
+    promptRoll.mockResolvedValue({ ...d20(19), isCrit: true });
+    await rolls(goblin()).rollD20(attackAsk("Keen", 4, { with: "weapon" }, onResolved, 19));
+    expect(promptRoll.mock.calls[0][0].critFrom).toBe(19);
+    expect(onResolved).toHaveBeenCalledWith(true, true, false);
+    promptRoll.mockResolvedValue({ ...d20(20), isCrit: true });
+    await rolls(goblin()).rollD20(attackAsk("Keen", 4, { with: "weapon" }, onResolved, 19));
+    expect(onResolved).toHaveBeenLastCalledWith(true, true, true);
+  });
+
+  // Bug caught: a check handed a critical range, so a Champion's 19 critted a skill check.
+  it("hands a check no critical range", async () => {
+    await rolls(goblin()).rollD20(abilityCheckAsk("dex", "DEX", 2));
+    expect(promptRoll.mock.calls[0][0].critFrom).toBeUndefined();
   });
 
   // Bug caught: a cancelled prompt reported as a roll, so ammunition was spent and Hidden cleared for nothing.
@@ -83,7 +101,7 @@ describe("useRunnerRolls: a d20 the creature rolls asks the rule engine", () => 
     promptRoll.mockResolvedValue(null);
     const onResolved = vi.fn();
     await rolls(goblin()).rollD20(attackAsk("Bow", 4, {}, onResolved));
-    expect(onResolved).toHaveBeenCalledWith(false, undefined);
+    expect(onResolved).toHaveBeenCalledWith(false, undefined, undefined);
   });
 
   // Bug caught: 2024 Exhaustion (-2 per level to every d20 test) missing from the runner's checks.

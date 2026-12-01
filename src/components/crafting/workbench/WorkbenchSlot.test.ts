@@ -8,7 +8,7 @@ import type { SlotState } from "@/lib/crafting/workbench/slotMaterial";
 function slot(over: Partial<IngredientSlot> = {}): IngredientSlot {
   return {
     index: 0,
-    requirement: { item_id: "i1", library_item_id: null, tags: null, quantity: 2 },
+    requirement: { item_id: "i1", library_item_id: null, base_library_item_id: null, tags: null, quantity: 2 },
     ref: "i1",
     tags: null,
     name: "Iron Ingot",

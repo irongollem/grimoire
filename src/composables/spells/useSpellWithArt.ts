@@ -1,6 +1,6 @@
 import { computed, type Ref } from "vue";
 import { useResolvedSpell } from "@/composables/spells/useSpells";
-import { useLibrarySpellArtEntry } from "@/composables/library/useLibrarySpellArt";
+import { useLibraryArtOverrideEntry } from "@/composables/library/useLibraryArtOverrides";
 import { isUuid } from "@/lib/library/contentIdentity";
 import type { Spell } from "@/types/spell.types";
 
@@ -10,7 +10,7 @@ export interface SpellArtOverlay {
   portrait_focal_point: { x: number; y: number } | null;
 }
 
-/** A library spell with the user's or canonical art laid over the row's own, where there is any. */
+/** A library spell with the user's own override laid over the row's own, where there is any. */
 export function withSpellArt(spell: Spell, art: SpellArtOverlay | null | undefined): Spell {
   if (!art) return spell;
   return {
@@ -29,7 +29,7 @@ export function withSpellArt(spell: Spell, art: SpellArtOverlay | null | undefin
  * their art on their own row, so only a library id asks for an art entry.
  */
 export function useSpellWithArt(id: Ref<string>) {
-  const { data: art } = useLibrarySpellArtEntry(id, () => !isUuid(id.value));
+  const { data: art } = useLibraryArtOverrideEntry("spell", id, () => !isUuid(id.value));
   const { data, isLoading, isPending, error } = useResolvedSpell(id);
 
   const isLibrarySpell = computed(() => data.value?.isShared === true);

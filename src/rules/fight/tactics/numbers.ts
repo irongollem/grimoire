@@ -39,6 +39,10 @@ import type { RunCombatant } from "../../../types/encounter.types.ts";
 import type { RulesetKey } from "../../../types/ruleset.types.ts";
 import type { AttackStructure, DamagePart, SaveAbility, SaveCondition, SaveStructure } from "../../../types/statBlock.types.ts";
 import { attackRollMode } from "../../combat/attackRoll.ts";
+import { automaticExtra } from "../../items/weaponMagic.ts";
+import { hitPartsFor } from "../resolution/attack.ts";
+import { resolveCritRange } from "../../../systems/dnd5e/engine/resolve.ts";
+import { d20Subject } from "../../d20.ts";
 import { enemyBesideTarget } from "../allies/sneak.ts";
 import type { FactionSides } from "../sides.ts";
 import { autoFailsSave, saveRollMode, savesAgainst } from "../../combat/savingThrow.ts";
@@ -66,6 +70,8 @@ export interface NumbersContext {
    * resolution's context has (`ResolutionContext.creatureFor`). Left out, a roll is weighed by the conditions alone.
    */
   creatureFor?: (c: RunCombatant) => D20Extras;
+  /** The creature kind of a combatant (`creatureKindOf`), or null when not known: damage a weapon adds against a kind counts only when it is. Left out, never known. */
+  kindOf?: (c: RunCombatant) => string | null;
   /** A target's bonus on a save of this ability, or null when it is not known (the chance to fail is then `UNKNOWN_SAVE_FAIL_CHANCE`). */
   saveBonusOf?: (target: RunCombatant, ability: SaveAbility) => number | null;
   /**
@@ -131,6 +137,17 @@ function interpolated(bonus: number, faceChance: (whole: number) => number): num
   return faceChance(low) * (1 - share) + faceChance(low + 1) * share;
 }
 
+/**
+ * The chance one d20 attack is a critical hit: it hits (as `chanceToHit` counts) with a natural roll of `critOn` or more. A 19 that Improved
+ * Critical makes critical still has to hit, so it counts only when its total reaches `ac` (PHB 2014 "Champion: Improved Critical"); a 20 always does.
+ */
+export function chanceToCritical(bonus: number, ac: number, mode: RollMode, critOn: number, floor: number | null = null): number {
+  return withMode(
+    interpolated(bonus, (b) => faces((face) => face >= critOn && (face === 20 || (face !== 1 && raised(face, floor) + b >= ac))) / 20),
+    mode,
+  );
+}
+
 /** The chance a natural 20 shows on the kept die. */
 export function chanceOfNatural20(mode: RollMode): number {
   return withMode(1 / 20, mode);
@@ -191,6 +208,7 @@ function answerOf(attack: AttackStructure, facts: TurnOptionAttack, mover: RunCo
     delivery,
     // What the structure says it is made with (a character's weapon, a cast spell); a monster's prose line is not read here.
     ...(attack.with === undefined ? {} : { with: attack.with }),
+    ...(attack.weapon === undefined || attack.weapon.ranged === undefined ? {} : { weapon: attack.weapon.ranged ? ("ranged" as const) : ("melee" as const) }),
     // Prone asks whether the attacker is within 5 ft of the target; a ranged attack's close combat and long range are
     // their own facts (`attackFrom` worked them out for this square).
     withinFiveFeet: near,
@@ -201,7 +219,7 @@ function answerOf(attack: AttackStructure, facts: TurnOptionAttack, mover: RunCo
 }
 
 /** One attack's hit chance and the damage it adds (null when a damage part cannot be read). */
-function oneAttack(attack: AttackStructure, facts: TurnOptionAttack, mover: RunCombatant, target: RunCombatant, ac: number, ctx: NumbersContext, properties: readonly string[] = []): { hit: number; damage: number | null } {
+function oneAttack(attack: AttackStructure, facts: TurnOptionAttack, mover: RunCombatant, target: RunCombatant, ac: number, ctx: NumbersContext, spellProperties: readonly string[] = []): { hit: number; damage: number | null } {
   // Total cover cannot be targeted at all; no attack option is ever made from such a square, so this is only a guard.
   if (facts.cover === "total") return { hit: 0, damage: 0 };
   const answer = answerOf(attack, facts, mover, target, ctx);
@@ -210,9 +228,21 @@ function oneAttack(attack: AttackStructure, facts: TurnOptionAttack, mover: RunC
   // A boon (Bless) adds its mean to the roll; the target's boon (Shield of Faith) is in `ac` already (`armorClassOf`). Both weapon and spell attacks come through here.
   const bonus = attack.bonus + answer.bonus + diceMean(answer) + boonMean(mover.conditions, "attack");
   const hit = chanceToHit(bonus, ac + coverBonus(facts.cover === null ? "none" : facts.cover).ac, mode, answer.floor);
-  const avg = averageOf(attack.hit, target, properties);
-  // A critical hit rolls the dice twice: the extra roll is the dice alone, on a natural 20 (ch. 9 "Critical Hits").
-  const damage = avg === null ? null : hit * avg.all + chanceOfNatural20(mode) * avg.diceOnly;
+  // A weapon's magic (#1359): its damage is magical (so a shown "nonmagical" resistance does not count), what it adds by itself to a hit on this
+  // kind of creature is in the dice, and it may be critical on a lower roll than a 20.
+  const properties = attack.weapon?.magical === true && !spellProperties.includes("magical") ? [...spellProperties, "magical"] : spellProperties;
+  const avg = averageOf(hitPartsFor(ctx, target, attack, null), target, properties);
+  const own = resolveCritRange(d20Subject(creatureOf(mover, ctx)), { ruleset: ctx.ruleset, ...(attack.with === undefined ? {} : { attackWith: attack.with }) }).value;
+  const critOn = attack.weapon === undefined ? own : Math.min(own, attack.weapon.critFrom);
+  const critical = chanceToCritical(bonus, ac + coverBonus(facts.cover === null ? "none" : facts.cover).ac, mode, critOn, answer.floor);
+  // A critical hit rolls the dice twice: the extra roll is the dice alone (ch. 9 "Critical Hits").
+  let damage = avg === null ? null : hit * avg.all + critical * avg.diceOnly;
+  // Damage added only on a natural 20 (a Vicious Weapon): a natural 20 is always a hit and a critical, so its dice count twice.
+  const onTwenty = attack.weapon === undefined ? [] : automaticExtra(attack.weapon.extra.filter((e) => e.on !== undefined), { targetKind: ctx.kindOf === undefined ? null : ctx.kindOf(target), natural: 20 }, attack.hit[0] === undefined ? null : attack.hit[0].type);
+  if (onTwenty.length > 0 && damage !== null) {
+    const extra = averageOf(onTwenty, target, properties);
+    damage = extra === null ? null : damage + chanceOfNatural20(mode) * (extra.all + extra.diceOnly);
+  }
   return { hit, damage };
 }
 
@@ -240,7 +270,8 @@ function numbersFor(attack: TurnOptionAttack, mover: RunCombatant, target: RunCo
     const dice = [always, met ? waiting : null].filter((d): d is string => d !== null).join("+");
     if (dice !== "") {
       const type = structure.hit[0] === undefined ? null : structure.hit[0].type;
-      const extra = oneAttack({ ...structure, hit: [{ dice, type }] }, attack, mover, target, ac, ctx);
+      // The rider's own dice: the weapon's extras are in the attack's numbers already, so only its magical damage and critical range carry over.
+      const extra = oneAttack({ ...structure, hit: [{ dice, type }], ...(structure.weapon === undefined ? {} : { weapon: { ...structure.weapon, extra: [] } }) }, attack, mover, target, ac, ctx);
       for (let i = 0; i < step.count; i++) {
         sneak = sneak === null || extra.damage === null ? null : sneak + nothingYet * extra.damage;
         nothingYet *= 1 - one.hit;

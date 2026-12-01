@@ -5,11 +5,14 @@
 // `passive`, worked out here once, when the draft is built (never at run time), and the approve function copies it into
 // `items.mechanics`. An effect holds while the item is equipped, and only while attuned when the item asks for attunement.
 //
-// Not mapped, on purpose: `attack_bonus` (a weapon's bonus belongs to that weapon, and a held-item effect would bonus
-// every attack), `extra_damage`, `healing`, `spell` and `charges` (not passive), `minor` (prose). An `advantage` whose
+// Not mapped to a held-item effect, on purpose: `attack_bonus` and `extra_damage` (a weapon's own magic belongs to that
+// weapon, and a held-item effect would bonus every attack; `inventionWeaponMagic` below writes them as `mechanics.weapon`), `healing`, `spell` and `charges` (not passive), `minor` (prose). An `advantage` whose
 // target the engine cannot name stays in the item's text and is reported back in `unmapped`.
 
 import type { PassiveEffect } from "../../../../src/systems/dnd5e/engine/effects.types.ts";
+import { parseItemMechanics } from "../../../../src/rules/items/itemRules.ts";
+import { DAMAGE_TYPES } from "../../../../src/types/damage.types.ts";
+import type { WeaponMagic } from "../../../../src/types/itemRules.types.ts";
 import type { InventionMechanic } from "./types.ts";
 
 const ABILITIES: Record<string, "str" | "dex" | "con" | "int" | "wis" | "cha"> = {
@@ -71,4 +74,33 @@ export function inventionPassive(mechanics: InventionMechanic[], opts: { attuned
     }
   }
   return { passive, unmapped };
+}
+
+/**
+ * A weapon's or ammunition's own magic from what the invention declared (#1359): `attack_bonus` is its bonus to attack and damage
+ * rolls and `extra_damage` damage it adds on a hit, and either makes its damage magical. Null for any other item, whose
+ * `attack_bonus` stays in the text, and for a declaration that does not parse (a damage type the engine has no name for): that
+ * stays in the text too, said in `unmapped`.
+ */
+export function inventionWeaponMagic(mechanics: InventionMechanic[], itemType: string): { weapon: WeaponMagic | null; unmapped: string[] } {
+  const unmapped: string[] = [];
+  if (itemType !== "weapon" && itemType !== "ammunition") return { weapon: null, unmapped };
+  const weapon: WeaponMagic = {};
+  for (const m of mechanics) {
+    // "+N to attack and damage rolls", as the draft reads. The budget allows one such entry.
+    if (m.kind === "attack_bonus") {
+      weapon.attack = m.value;
+      weapon.damage = m.value;
+    }
+    if (m.kind === "extra_damage") {
+      const type = DAMAGE_TYPES.find((t) => t === m.damage_type.toLowerCase());
+      if (type === undefined) unmapped.push(`Extra ${m.damage_type} damage is in the item's text only, not applied automatically.`);
+      else weapon.extra = [...(weapon.extra === undefined ? [] : weapon.extra), { label: "Extra damage", dice: m.dice, type }];
+    }
+  }
+  if (weapon.attack === undefined && weapon.extra === undefined) return { weapon: null, unmapped };
+  weapon.magical = true;
+  const parsed = parseItemMechanics({ weapon });
+  if (parsed.errors.length > 0) return { weapon: null, unmapped: [...unmapped, "The weapon's bonuses are in the item's text only, not applied automatically."] };
+  return { weapon, unmapped };
 }

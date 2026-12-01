@@ -44,7 +44,6 @@ describe("NpcMemoryTab", () => {
         secret_entity_id: null,
         secret_id: null,
       },
-      npcLabel: "Mara",
     });
     expect((input.element as HTMLInputElement).value).toBe("");
   });

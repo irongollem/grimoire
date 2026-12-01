@@ -762,9 +762,9 @@ function harness(script: Script = [step(600)]): Harness {
           currency: { default_key: "gp", denominations: [{ key: "gp", name: "gold", abbr: "gp", value: 100, makes_change: true, color: "#d4af37" }, { key: "cp", name: "copper", abbr: "cp", value: 1, makes_change: true, color: "#b87333" }] },
         };
       },
-      belonging: async (_c, id, thing) => (h.state.npcThings.includes(thing) ? { rowId: "r1", name: thing, quantity: 1, ref: { itemId: null, libraryItemId: null }, owner: id === HONEYCOMB ? "Honeycomb" : "Someone" } : null),
+      belonging: async (_c, id, thing) => (h.state.npcThings.includes(thing) ? { rowId: "r1", name: thing, quantity: 1, ref: { itemId: null, libraryItemId: null, baseLibraryItemId: null }, owner: id === HONEYCOMB ? "Honeycomb" : "Someone" } : null),
       characterName: async () => "Honeycomb",
-      carried: async (_c, _m, thing) => (h.state.packThings.includes(thing) ? { rowId: "r2", name: thing, quantity: 1, ref: { itemId: null, libraryItemId: null } } : null),
+      carried: async (_c, _m, thing) => (h.state.packThings.includes(thing) ? { rowId: "r2", name: thing, quantity: 1, ref: { itemId: null, libraryItemId: null, baseLibraryItemId: null } } : null),
       useUpCarried: async (_c, memberId, thing) => { h.state.usedUp.push({ characterId: `pack of ${memberId}`, thing }); return true; },
       item: async () => null,
       apply: async (_ctx, change) => {

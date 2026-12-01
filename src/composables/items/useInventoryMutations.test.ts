@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   remove: vi.fn(),
   reorder: vi.fn(),
   sendItemDrop: vi.fn(),
+  sendPlayerOffer: vi.fn(),
   reportChatFailure: vi.fn(),
 }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: mocks.confirm }) }));
@@ -20,7 +21,7 @@ vi.mock("@/composables/items/usePartyInventory", () => ({
   useRemoveInventoryItem: () => ({ mutateAsync: mocks.remove }),
   useReorderInventoryItems: () => ({ mutate: mocks.reorder }),
 }));
-vi.mock("@/composables/campaign/useCampaignMessages", () => ({ useCampaignMessages: () => ({ sendPlayerOffer: vi.fn() }) }));
+vi.mock("@/composables/campaign/useCampaignMessages", () => ({ useCampaignMessages: () => ({ sendPlayerOffer: mocks.sendPlayerOffer }) }));
 vi.mock("@/composables/campaign/useLootDropChoice", () => ({ useDropItem: () => ({ dropItem: mocks.sendItemDrop }) }));
 vi.mock("@/composables/campaign/chatSendErrors", () => ({ useChatSendFailure: () => ({ reportChatFailure: mocks.reportChatFailure }) }));
 
@@ -28,7 +29,7 @@ import { useInventoryMutations } from "./useInventoryMutations";
 
 function inv(over: Partial<PartyInventoryItem>): PartyInventoryItem {
   return {
-    id: "i1", item_id: null, library_item_id: null, name: "Thing", quantity: 1, location: "backpack",
+    id: "i1", item_id: null, library_item_id: null, base_library_item_id: null, name: "Thing", quantity: 1, location: "backpack",
     carried_by: "m1", container_id: null, is_container: false, slot: null, is_equipped: false, ...over,
   } as PartyInventoryItem;
 }
@@ -181,6 +182,26 @@ describe("the everyday inventory writes", () => {
     expect(mocks.remove).toHaveBeenCalledWith("gem");
   });
 
+  // Bug caught: the drop posted with the entry alone (the base left on the floor), so the claimer got a Flame Tongue with no base.
+  it("dropping an entry on a base to chat posts the whole reference (#1359)", async () => {
+    mocks.confirm.mockResolvedValue(true);
+    mocks.sendItemDrop.mockResolvedValue(true);
+    const blade = inv({ id: "blade", name: "Flame Tongue", library_item_id: "srd_flame_tongue", base_library_item_id: "srd_greatsword" });
+    await setup([blade]).dropItemToChat(blade);
+    expect(mocks.sendItemDrop.mock.calls[0][1]).toBe("srd_flame_tongue@srd_greatsword");
+  });
+
+  // Bug caught: a sale offer naming the entry only, so the buyer is handed a Flame Tongue with no base.
+  it("selling an entry on a base offers the whole reference (#1359)", async () => {
+    const blade = inv({ id: "blade", name: "Flame Tongue", library_item_id: "srd_flame_tongue", base_library_item_id: "srd_greatsword" });
+    const m = useInventoryMutations({
+      resolvedMemberId: computed(() => "m1"), member: computed(() => ({ id: "m1" }) as PartyMember), myItems: computed(() => [blade]),
+      allItems: computed(() => []), catalogue: computed(() => []), partyMembers: computed(() => []), selectedInv: ref(blade),
+    });
+    await m.handleSell({ gp: 5 });
+    expect(mocks.sendPlayerOffer.mock.calls[0][1]).toBe("srd_flame_tongue@srd_greatsword");
+  });
+
   describe("splitting a stack", () => {
     const stack = inv({ id: "arrows", name: "Arrows", quantity: 10, item_id: "v1", library_item_id: null });
 
@@ -204,6 +225,15 @@ describe("the everyday inventory writes", () => {
       answer("2");
       await setup([library]).splitStack(library);
       expect(mocks.add).toHaveBeenCalledWith(expect.objectContaining({ item_id: null, library_item_id: "srd_torch", quantity: 2 }));
+    });
+
+    // Bug caught: the half split off a Flame Tongue greatsword stack written with the entry alone, so it is an entry with no
+    // base (the database refuses it) or loses which sword it is.
+    it("keeps the base on the half split off (#1359)", async () => {
+      const flame = inv({ id: "flames", name: "Flame Tongue", quantity: 4, item_id: null, library_item_id: "srd_flame_tongue", base_library_item_id: "srd_greatsword" });
+      answer("1");
+      await setup([flame]).splitStack(flame);
+      expect(mocks.add).toHaveBeenCalledWith(expect.objectContaining({ library_item_id: "srd_flame_tongue", base_library_item_id: "srd_greatsword" }));
     });
 
     it.each([["0"], ["10"], ["11"], ["-2"], ["abc"]])("refuses %s, with a message, and writes nothing", async (raw) => {

@@ -24,6 +24,7 @@ CREATE TABLE public.loot_placements (
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     location_id uuid,
     library_item_id text,
+    base_library_item_id text,
     CONSTRAINT loot_placements_beat_pair CHECK (((beat_id IS NULL) = (quest_id IS NULL))),
     CONSTRAINT loot_placements_one_home CHECK ((num_nonnulls(beat_id, location_id) = 1)),
     CONSTRAINT loot_placements_source_type_check CHECK ((source_type = ANY (ARRAY['prepared'::text, 'quest_reward'::text, 'encounter_loot'::text, 'loot_table'::text]))),
@@ -41,6 +42,11 @@ ALTER TABLE ONLY public.loot_placements REPLICA IDENTITY FULL;
 --
 ALTER TABLE ONLY public.loot_placements
     ADD CONSTRAINT loot_placements_pkey PRIMARY KEY (id);
+
+--
+-- Name: loot_placements_base_library_item_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+CREATE INDEX loot_placements_base_library_item_id_idx ON public.loot_placements USING btree (base_library_item_id) WHERE (base_library_item_id IS NOT NULL);
 
 --
 -- Name: loot_placements_beat_id_idx; Type: INDEX; Schema: public; Owner: -
@@ -71,6 +77,12 @@ CREATE INDEX loot_placements_location_idx ON public.loot_placements USING btree 
 -- Name: loot_placements_quest_idx; Type: INDEX; Schema: public; Owner: -
 --
 CREATE INDEX loot_placements_quest_idx ON public.loot_placements USING btree (quest_id, beat_id, sort_order, created_at);
+
+--
+-- Name: loot_placements loot_placements_base_library_item_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+ALTER TABLE ONLY public.loot_placements
+    ADD CONSTRAINT loot_placements_base_library_item_id_fkey FOREIGN KEY (base_library_item_id) REFERENCES public.library_items(id) ON DELETE RESTRICT;
 
 --
 -- Name: loot_placements loot_placements_library_item_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -122,6 +134,11 @@ CREATE TRIGGER set_quest_beat_loot_updated_at BEFORE UPDATE ON public.loot_place
 CREATE TRIGGER validate_loot_placement BEFORE INSERT OR UPDATE ON public.loot_placements FOR EACH ROW EXECUTE FUNCTION private.validate_loot_placement();
 
 --
+-- Name: loot_placements zz_item_base; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER zz_item_base BEFORE INSERT OR UPDATE OF item_id, library_item_id, base_library_item_id ON public.loot_placements FOR EACH ROW EXECUTE FUNCTION private.enforce_item_base();
+
+--
 -- Name: loot_placements; Type: ROW SECURITY; Schema: public; Owner: -
 --
 ALTER TABLE public.loot_placements ENABLE ROW LEVEL SECURITY;
@@ -145,6 +162,11 @@ CREATE POLICY loot_placements_dm_select ON public.loot_placements FOR SELECT USI
 -- Name: loot_placements loot_placements_dm_update; Type: POLICY; Schema: public; Owner: -
 --
 CREATE POLICY loot_placements_dm_update ON public.loot_placements FOR UPDATE USING (private.is_campaign_dm(campaign_id)) WITH CHECK (private.is_campaign_dm(campaign_id));
+
+--
+-- Name: COLUMN loot_placements.base_library_item_id; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.loot_placements.base_library_item_id IS 'The base of an entry that has bases (items.bases), chosen from its list. Null for any other item.';
 
 --
 -- Name: COLUMN loot_placements.dispatch_message_id; Type: COMMENT; Schema: public; Owner: -

@@ -12,20 +12,20 @@ import type { EntityRef } from "@/scriptorium/lib/entityEmbeds";
 const mocks = vi.hoisted(() => ({
   tables: {} as Record<string, Record<string, unknown>>,
   objectivesByQuest: {} as Record<string, unknown[]>,
-  // library_monster_art / library_monster_art_canonical are selected in full
-  // by `.in("entry_id", ids)` (fetchLibraryMonsterArtEntries), unlike every
-  // other table here — a separate row-list store, keyed by table name, matches that shape.
+  // library_art_overrides is selected as a list by `.eq("kind"/"user_id").in("entry_id", ids)`
+  // (fetchArtOverrideEntries), unlike every other table here — a separate row-list store matches that shape.
   artRows: {} as Record<string, unknown[]>,
 }));
 
-const ART_TABLES = ["library_monster_art", "library_monster_art_canonical"];
+const ART_TABLES = ["library_art_overrides"];
 
 function makeBuilder(table: string) {
   if (ART_TABLES.includes(table)) {
-    // The own-override read adds `.eq("user_id", ...)` after the `.in`, and every read ends in `.overrideTypes()`
-    // (type-level only, so it answers with the same result).
-    const result = () => Object.assign(Promise.resolve({ data: mocks.artRows[table] ?? [], error: null }), { overrideTypes: result });
-    return { select: () => ({ in: () => Object.assign(result(), { eq: result }) }) };
+    // The read chains `.eq(kind).eq(user_id).in(entry_id)` and ends in `.overrideTypes()` (type-level only, so it answers
+    // with the same result).
+    const result = (): Promise<unknown> =>
+      Object.assign(Promise.resolve({ data: mocks.artRows[table] ?? [], error: null }), { overrideTypes: result, eq: result, in: result });
+    return { select: result };
   }
   const filters: Record<string, string> = {};
   const builder = {
@@ -58,8 +58,7 @@ vi.mock("@/lib/supabase", () => ({
   supabase: {
     from: (table: string) => makeBuilder(table),
   },
-  // useLibraryMonsterArt.ts imports this too (for its upsert/bulk mutations,
-  // neither of which this composable calls) and by the own-override art read.
+  // useLibraryArtOverrides.ts imports this too (for its upsert, which this composable does not call) and for the own-override read.
   getCurrentUser: () => ({ id: "user-1" }),
 }));
 
@@ -83,10 +82,12 @@ function open(refs: EntityRef[], seed?: (queryClient: QueryClient) => void) {
 }
 
 beforeEach(() => {
-  mocks.tables = { npcs: {}, monsters: {}, library_monsters: {}, spells: {}, items: {}, locations: {} };
+  mocks.tables = { npcs: {}, monsters: {}, library_monsters: {}, spells: {}, items: {}, library_items: {}, locations: {} };
   mocks.objectivesByQuest = {};
-  mocks.artRows = { library_monster_art: [], library_monster_art_canonical: [] };
+  mocks.artRows = { library_art_overrides: [] };
 });
+
+const WAND = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 
 describe("useEntityEmbedData", () => {
   it("resolves an npc ref into formatted body HTML", async () => {
@@ -152,19 +153,19 @@ describe("useEntityEmbedData", () => {
         cha: 7,
       },
     };
-    mocks.artRows.library_monster_art = [
+    mocks.artRows.library_art_overrides = [
       { entry_id: "srd_owlbear", image_url: null, cutout_url: "https://example.test/mine-cut.webp", portrait_focal_point: null },
     ];
     const { api } = open([{ type: "monster", id: "srd_owlbear" }]);
     await flushPromises();
     const html = api().lookup.value["monster:srd_owlbear"];
     expect(html).toContain("https://example.test/mine-cut.webp");
-    // The own row left image_url null, so the canonical picture survives —
+    // The override left image_url null, so the row's picture survives —
     // withLibraryArt merges per field rather than replacing the whole row.
     expect(html).toContain("https://example.test/canonical.webp");
   });
 
-  it("leaves a DM's own (non-shared) monster's art untouched by the library layers", async () => {
+  it("leaves a DM's own (non-shared) monster's art untouched by the library override", async () => {
     const ownId = "11111111-1111-4111-8111-111111111111";
     mocks.tables.monsters[ownId] = {
       id: ownId,
@@ -187,7 +188,7 @@ describe("useEntityEmbedData", () => {
         cha: 6,
       },
     };
-    mocks.artRows.library_monster_art_canonical = [
+    mocks.artRows.library_art_overrides = [
       { entry_id: ownId, image_url: "https://example.test/should-not-apply.webp", cutout_url: null, portrait_focal_point: null },
     ];
     const { api } = open([{ type: "monster", id: ownId }]);
@@ -198,8 +199,8 @@ describe("useEntityEmbedData", () => {
   });
 
   it("resolves an item's granted spells through a secondary fetch", async () => {
-    mocks.tables.items["item-1"] = {
-      id: "item-1",
+    mocks.tables.items[WAND] = {
+      id: WAND,
       name: "Wand of Magic Missile",
       item_type: "wand",
       rarity: "uncommon",
@@ -222,9 +223,37 @@ describe("useEntityEmbedData", () => {
       classes: [],
       components: ["V", "S"],
     };
-    const { api } = open([{ type: "item", id: "item-1" }]);
+    const { api } = open([{ type: "item", id: WAND }]);
     await flushPromises();
-    expect(api().lookup.value["item:item-1"]).toContain("Force Dart");
+    expect(api().lookup.value[`item:${WAND}`]).toContain("Force Dart");
+  });
+
+  describe("an item on bases (#1359)", () => {
+    const ENTRY = "11111111-2222-4333-8444-555555555555";
+    const fullItem = (over: Record<string, unknown>) => ({ item_type: "weapon", rarity: "rare", subtype: null, cost: null, weight: null, damage_rolls: null, armor: null, mechanics: {}, properties: [], requires_attunement: false, spell_ids: [], tags: [], description: "", ...over });
+    beforeEach(() => {
+      mocks.tables.items[ENTRY] = fullItem({ id: ENTRY, name: "Wounding", bases: { name: "{base} of Wounding", items: [{ item: "srd_longsword" }, { item: "srd_greatsword" }] } });
+      mocks.tables.library_items.srd_longsword = fullItem({ id: "srd_longsword", name: "Longsword", rarity: "mundane", weight: 3, properties: ["versatile"], damage_rolls: [{ dice: "1d8", type: "slashing" }] });
+      mocks.tables.library_items.srd_greatsword = fullItem({ id: "srd_greatsword", name: "Greatsword", rarity: "mundane" });
+    });
+
+    // Bug caught: an embedded entry printed as a weapon with no damage and no base, saying nothing of what it goes on.
+    it("an entry prints the bases it comes on", async () => {
+      const { api } = open([{ type: "item", id: ENTRY }]);
+      await flushPromises();
+      expect(api().lookup.value[`item:${ENTRY}`]).toContain("<strong>Comes on</strong> Longsword, Greatsword");
+    });
+
+    // Bug caught: a held reference (`entry@base`) was fetched by that whole string, which is no row id, and printed "no longer available".
+    it("a held reference prints the composed item", async () => {
+      const ref = `${ENTRY}@srd_longsword`;
+      const { api } = open([{ type: "item", id: ref }]);
+      await flushPromises();
+      const html = api().lookup.value[`item:${ref}`];
+      expect(html).toContain("Longsword of Wounding");
+      expect(html).toContain("1d8 slashing");
+      expect(html).not.toContain("Comes on");
+    });
   });
 
   it("resolves a quest's objectives, giver name and location name", async () => {

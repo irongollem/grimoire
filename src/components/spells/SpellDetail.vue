@@ -269,7 +269,7 @@ import { useCopyEntityToCampaign } from "@/composables/campaign/useCopyEntityToC
 import { SPELL_SCHOOLS, spellLevelLabel } from "@/types/spell.types";
 import type { Spell, SpellConditionEffect, SpellSchool } from "@/types/spell.types";
 import { useCreateSpell, useUpdateSpell, useDeleteSpell } from "@/composables/spells/useSpells";
-import { useUpsertLibrarySpellArt } from "@/composables/library/useLibrarySpellArt";
+import { useUpsertLibraryArtOverride } from "@/composables/library/useLibraryArtOverrides";
 import { useCreateScriptoriumBook } from "@/scriptorium/composables/useScriptorium";
 import { bookInsertFromImport, formatSpellForScriptorium } from "@/scriptorium/lib/scriptoriumImport";
 import { buildEntityEmbedDocumentJson } from "@/scriptorium/lib/entityEmbeds";
@@ -293,7 +293,7 @@ const router = useRouter();
 
 const campaignStore = useCampaignStore();
 const { activeCampaignId } = storeToRefs(campaignStore);
-const { mutateAsync: upsertLibraryArt } = useUpsertLibrarySpellArt();
+const { mutateAsync: upsertLibraryArt } = useUpsertLibraryArtOverride("spell");
 const isShared = computed(() => !!props.isShared);
 const { labelFor } = useSourceTitles();
 const sourceLabel = computed(() => labelFor(props.spell?.source, props.spell?.source_title));

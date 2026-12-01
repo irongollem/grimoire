@@ -9,8 +9,9 @@ import {
 import type { Open5eDocumentRef } from "@/lib/library/open5eApi";
 import type { ItemArmor, ItemMechanics } from "@/types/itemRules.types";
 import type { ItemInsert, ItemType, ItemRarity, WeaponProperty, WeaponMasteryProperty } from "@/types/item.types";
-import { baseGearWeight } from "@/lib/library/baseGearWeights";
+import { baseGearCost, baseGearWeight } from "@/lib/library/baseGear";
 import { WEAPON_PROPERTIES, WEAPON_MASTERY_PROPERTIES } from "@/types/item.types";
+import type { AmmoTag } from "@/rules/ammunition";
 
 interface Open5eV2Weapon {
   key: string;
@@ -103,11 +104,29 @@ function isShieldName(name: string): boolean {
   return /\bshield\b/i.test(name);
 }
 
+/** The 2024 SRD files its magic ammunition under a `Weapon` category with no weapon on it, so the name decides. */
+function isAmmunitionName(name: string): boolean {
+  return /\bammunition\b|\bphase arrow\b/i.test(name);
+}
+
+/**
+ * The weapons a piece of ammunition can be loaded into, as the tags a stack is matched by, read from its name once, here.
+ * "Ammunition" names no kind and fits every one. Empty when the name says neither: the tags are then set by hand, which a
+ * re-import keeps (`ITEM_OWNED_FIELDS`).
+ */
+export function ammunitionTags(name: string): AmmoTag[] {
+  if (/\b(arrows?)\b/i.test(name)) return ["arrow"];
+  if (/\b(bolts?)\b/i.test(name)) return ["bolt"];
+  if (/\b(bullets?|sling stones?)\b/i.test(name)) return ["bullet"];
+  if (/\b(needles?)\b/i.test(name)) return ["needle"];
+  return /\bammunition\b/i.test(name) ? ["arrow", "bolt", "bullet", "needle", "firearm-bullet"] : [];
+}
+
 function magicItemType(category: string, name: string): ItemType {
   const value = category.toLowerCase();
   // The 2014 SRD files its magic shields under a `Shield` category of their own.
   if (value.includes("shield") || (value.includes("armor") && isShieldName(name))) return "shield";
-  if (value.includes("ammunition")) return "ammunition";
+  if (value.includes("ammunition") || isAmmunitionName(name)) return "ammunition";
   if (value.includes("armor")) return "armor";
   if (value.includes("weapon")) return "weapon";
   if (value.includes("ring")) return "ring";
@@ -149,6 +168,22 @@ export function magicArmorMechanics(name: string): ItemMechanics {
   const bonus = name.match(/\+\s*(\d)\b/);
   if (!bonus) return {};
   return { passive: [{ kind: "ac_bonus", add: [{ kind: "flat", value: Number(bonus[1]) }] }] };
+}
+
+/**
+ * What a magic weapon's own magic is, read from the name, the only place Open5e states a "+N" (#1359): `+N` to its attacks and
+ * damage, which are magical. A magic weapon with no bonus in its name still deals magical damage. Every other effect of a magic
+ * weapon is prose the importer does not read (a hand-filled `mechanics` is protected on re-import, see importBaseline).
+ */
+export function magicWeaponMechanics(name: string): ItemMechanics {
+  const bonus = name.match(/\+\s*(\d)\b/);
+  return { weapon: bonus ? { attack: Number(bonus[1]), damage: Number(bonus[1]), magical: true } : { magical: true } };
+}
+
+/** A "+N" piece of ammunition: the bonus on the attack it is fired with, and magical damage. Plain magic ammunition states nothing here. */
+export function magicAmmunitionMechanics(name: string): ItemMechanics {
+  const bonus = name.match(/\+\s*(\d)\b/);
+  return bonus ? { weapon: { attack: Number(bonus[1]), damage: Number(bonus[1]), magical: true } } : {};
 }
 
 function weaponProperties(record: Open5eV2EmbeddedWeapon): WeaponProperty[] {
@@ -216,8 +251,8 @@ export function mapOpen5eV2Weapon(
     rarity: "mundane",
     requires_attunement: false,
     attunement_requirements: null,
-    weight: baseGearWeight(record.name),
-    cost: null,
+    weight: baseGearWeight(record.name, rulesetForDocument(record.document)),
+    cost: baseGearCost(record.name),
     damage_rolls: record.damage_dice && record.damage_type
       ? [{ dice: record.damage_dice, type: record.damage_type.name.toLowerCase() }]
       : null,
@@ -245,8 +280,8 @@ export function mapOpen5eV2Armor(
     rarity: "mundane",
     requires_attunement: false,
     attunement_requirements: null,
-    weight: baseGearWeight(record.name),
-    cost: null,
+    weight: baseGearWeight(record.name, rulesetForDocument(record.document)),
+    cost: baseGearCost(record.name),
     damage_rolls: null,
     armor: armorFromOpen5e(record, record.category.toLowerCase() === "shield" || isShieldName(record.name)),
     mechanics: {},
@@ -259,6 +294,12 @@ export function mapOpen5eV2Armor(
     versatile_damage: null,
     description: "",
   };
+}
+
+/** Open5e prices a magic item it has no price for at "0.00", and the rest as a bare number of gold pieces. */
+function magicItemCost(cost: string | null): string | null {
+  const gp = Number(cost);
+  return cost === null || !(gp > 0) ? null : `${gp} gp`;
 }
 
 /**
@@ -289,13 +330,13 @@ export function mapOpen5eV2MagicItem(
     requires_attunement: record.requires_attunement,
     attunement_requirements: record.attunement_detail?.trim() || null,
     weight: record.weight ? Number(record.weight) : null,
-    cost: record.cost || null,
+    cost: magicItemCost(record.cost),
     damage_rolls: record.weapon?.damage_dice && record.weapon.damage_type
       ? [{ dice: record.weapon.damage_dice, type: record.weapon.damage_type.name.toLowerCase() }]
       : null,
     armor,
     // The bonus is on top of armour that has data: a "+1" item with no armour to add to gets no effect to hang it on.
-    mechanics: armor === null ? {} : magicArmorMechanics(record.name),
+    mechanics: armor !== null ? magicArmorMechanics(record.name) : record.weapon ? magicWeaponMechanics(record.name) : itemType === "ammunition" ? magicAmmunitionMechanics(record.name) : {},
     properties: record.weapon ? weaponProperties(record.weapon) : [],
     mastery: record.weapon ? weaponMastery(record.weapon) : null,
     charges: null,
@@ -303,6 +344,7 @@ export function mapOpen5eV2MagicItem(
     spell_ids: [],
     weapon_range: baseWeapon ? weaponRange(baseWeapon) : null,
     versatile_damage: record.weapon ? versatileDamage(record.weapon) : null,
+    tags: itemType === "ammunition" ? ammunitionTags(record.name) : [],
     description: record.desc,
   };
 }

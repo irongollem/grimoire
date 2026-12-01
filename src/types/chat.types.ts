@@ -88,6 +88,8 @@ export type LootDropChoice =
   | { mode: "give"; partyMemberId: string };
 
 export type ItemDropMetadata = {
+  /** Set on a drop that left someone's pack: whether they knew what it was. Absent: its rarity decides (`mundane` is known). */
+  is_identified?: boolean;
   item_id: string | null;
   /**
    * The shared-library half of the reference (#815/#819). `claim_item_drop`
@@ -99,6 +101,8 @@ export type ItemDropMetadata = {
    * key.
    */
   library_item_id?: string | null;
+  /** The base of an entry that has bases (a Flame Tongue on a longsword); `claim_item_drop` carries it onto the new row (#1359). */
+  base_library_item_id?: string | null;
   item_name: string;
   item_rarity: string | null;
   /** The dropped row's quality (#1102); `claim_item_drop` / `grab_item_drop` carry it onto the new row. Absent = standard. */
@@ -142,6 +146,9 @@ export type VendorOfferMetadata = {
   description: string;          // what is being sold / flavor text
   item_name: string | null;     // if set, added to buyer's inventory on payment
   item_id: string | null;       // optional vault item link
+  /** The shared-library half of the reference, and the base of an entry that has bases (#1359). Absent on offers sent before this. */
+  library_item_id?: string | null;
+  base_library_item_id?: string | null;
   price: Coins;
   paid_by_user_id: string | null;
   paid_by_name: string | null;
@@ -151,6 +158,9 @@ export type VendorOfferMetadata = {
 export type PlayerOfferMetadata = {
   item_name: string;
   item_id: string | null;
+  /** The shared-library half of the reference, and the base of an entry that has bases (#1359). Absent on offers sent before this. */
+  library_item_id?: string | null;
+  base_library_item_id?: string | null;
   inventory_item_id: string;        // party_inventory row being sold
   quantity: number;
   price: Coins;

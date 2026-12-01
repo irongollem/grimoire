@@ -123,6 +123,18 @@ describe("useItemIndex (#972)", () => {
     expect(data.value?.find((i) => i.id === "srd_sword")?.campaign_id).toBeNull();
   });
 
+  // Bug caught: a picker that finds "Flame Tongue" but not what it is called on a base (#1359).
+  it("finds an entry by its name on a base, and leaves a plain item its name", async () => {
+    fake.seed("library_items", [
+      entry({ id: "srd_sword", name: "Longsword", source_document_key: "srd-2024" }),
+      entry({ id: "srd_flame", name: "Flame Tongue", source_document_key: "srd-2024", bases: { items: [{ item: "srd_sword" }] } }),
+    ]);
+    const { data } = run(() => useItemIndex());
+    await flushPromises();
+    expect(data.value?.find((i) => i.id === "srd_flame")?.match_text).toContain("Flame Tongue Longsword");
+    expect(data.value?.find((i) => i.id === "srd_sword")?.match_text).toBeUndefined();
+  });
+
   it("sends nothing while disabled", async () => {
     run(() => useItemIndex(() => ({ enabled: false })));
     await flushPromises();

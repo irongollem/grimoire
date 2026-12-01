@@ -71,7 +71,7 @@
   </div>
 </template>
 
-<script setup lang="ts" generic="T extends { id: string; name: string }">
+<script setup lang="ts" generic="T extends { id: string; name: string; match_text?: string }">
 import { ref, computed, watch, nextTick, onUnmounted, useSlots } from "vue";
 import { cn } from "@/lib/utils";
 import { fieldVariants } from "./fieldVariants";
@@ -103,7 +103,8 @@ const { options, placeholder = "Search…", dropdownHeight = "sm", selectedLabel
   /**
    * What a typed query is matched against, when it is more than the name: the
    * container add field also finds an item by its subtype or a tag ("potion",
-   * "ammunition"). Lower-cased here; the name alone when omitted.
+   * "ammunition"). Lower-cased here; when omitted, the option's own
+   * `match_text`, else its name.
    */
   matchText?: (opt: T) => string;
 }>();
@@ -144,8 +145,11 @@ const shownLabel = computed(() => {
 const filtered = computed(() => {
   const q = query.value.toLowerCase().trim();
   if (!q) return options.slice(0, 50);
-  const text = matchText ?? ((o: T) => o.name);
-  return options.filter(o => text(o).toLowerCase().includes(q)).slice(0, 50);
+  const text = matchText ?? ((o: T) => o.match_text ?? o.name);
+  const found = options.filter(o => text(o).toLowerCase().includes(q));
+  // A name that says it comes before one that only comes on it: "longsword" is the sword first, then everything made from one.
+  const named = found.filter(o => o.name.toLowerCase().includes(q));
+  return [...named, ...found.filter(o => !named.includes(o))].slice(0, 50);
 });
 
 

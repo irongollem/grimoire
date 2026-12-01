@@ -31,10 +31,13 @@ export interface ThrownDrop {
   name: string;
   /** The catalogue reference (`inventoryItemRef`) the dropped weapon keeps, or null for free text. */
   itemRef: string | null;
-  rarity: string;
+  /** Null while the wielder does not know what the weapon is. */
+  rarity: string | null;
   imageUrl: string | null;
   description: string | null;
   quality: PartyInventoryItem["quality"];
+  /** Whether the wielder knew what it was: whoever recovers it knows the same. */
+  identified: boolean;
 }
 
 /** What one attack used up: the inventory writes it leads to and, for a thrown weapon, the one that lies on the ground. */
@@ -63,14 +66,18 @@ export function carriedGearOf(sheets: PlayerSheets, memberId: string): CarriedGe
   };
 }
 
-/** An ammunition stack's own kind: the item's tags when it has one, else its name (the tag `weaponAmmoTag` wants to match). */
-function stackTag(inv: PartyInventoryItem, gear: CarriedGear): AmmoTag | null {
+/**
+ * The kinds an ammunition stack can be fired as (the tags `weaponAmmoTag` wants to match): the item's tags when it has one,
+ * which name several for ammunition that fits more than one weapon ("Ammunition +1"), else what its name says.
+ */
+function stackTags(inv: PartyInventoryItem, gear: CarriedGear): readonly AmmoTag[] {
   const item = gear.itemOf(inv);
   if (item !== undefined) {
-    if (item.tags.includes("firearm")) return "firearm-bullet";
-    return AMMO_TAGS.find((t) => item.tags.includes(t)) ?? null;
+    if (item.tags.includes("firearm")) return ["firearm-bullet"];
+    return AMMO_TAGS.filter((t) => item.tags.includes(t));
   }
-  return ammoTagFromName(inv.name);
+  const named = ammoTagFromName(inv.name);
+  return named === null ? [] : [named];
 }
 
 /** Pieces left in a stack: a charged stack counts its charges, a plain one its quantity. */
@@ -85,10 +92,10 @@ export function remainingOf(inv: PartyInventoryItem, gear: CarriedGear): number 
 export function availableAmmoFor(tag: WeaponAmmoTag, gear: CarriedGear): PartyInventoryItem | null {
   const containers = new Set(gear.inventory.filter((i) => i.is_container).map((i) => i.id));
   const candidates = gear.inventory.filter((inv) => {
-    const own = stackTag(inv, gear);
-    if (own === null) return false;
+    const own = stackTags(inv, gear);
+    if (own.length === 0) return false;
     // The generic "any" tag (the weapon needs ammunition, of a kind nobody could tell) matches any recognised stack.
-    if (tag !== ANY_AMMO_TAG && own !== tag) return false;
+    if (tag !== ANY_AMMO_TAG && !own.includes(tag)) return false;
     return remainingOf(inv, gear) > 0;
   });
   const inContainer = candidates.filter((i) => i.location === "container" && containers.has(i.container_id ?? ""));
@@ -165,13 +172,17 @@ export function thrownSpend(memberId: string, action: string, row: PcThrownAttac
 
 /** The weapon of a throw as it lies on the ground: the resolved reference (a library weapon keeps its catalogue link), never the raw column. */
 export function thrownDropOf(inv: PartyInventoryItem, item: Item | null): ThrownDrop {
+  // The DM's runner and the fight server read the whole item, and the drop goes to the table's chat: an unidentified one
+  // says only what its row is called.
+  const known = inv.is_identified ? item : null;
   return {
     name: inv.name,
     itemRef: inventoryItemRef(inv),
-    rarity: item?.rarity ?? "mundane",
-    imageUrl: item?.image_url ?? null,
-    description: item?.description ?? null,
+    rarity: inv.is_identified ? (item?.rarity ?? "mundane") : null,
+    imageUrl: known?.image_url ?? null,
+    description: known?.description ?? null,
     quality: inv.quality,
+    identified: inv.is_identified,
   };
 }
 

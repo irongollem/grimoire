@@ -37,7 +37,9 @@ begin
       v_new ->> 'rarity', coalesce((v_new ->> 'requires_attunement')::boolean, false),
       v_new ->> 'attunement_requirements', (v_new ->> 'weight')::numeric, v_new ->> 'cost',
       case when jsonb_typeof(v_new -> 'damage_rolls') = 'array' then v_new -> 'damage_rolls' end,
-      case when jsonb_typeof(v_new -> 'armor') = 'object' then v_new -> 'armor' end, case when jsonb_typeof(v_new -> 'passive') = 'array' and jsonb_array_length(v_new -> 'passive') > 0 then jsonb_build_object('passive', v_new -> 'passive') else '{}'::jsonb end,
+      case when jsonb_typeof(v_new -> 'armor') = 'object' then v_new -> 'armor' end, 
+      case when jsonb_typeof(v_new -> 'passive') = 'array' and jsonb_array_length(v_new -> 'passive') > 0 then jsonb_build_object('passive', v_new -> 'passive') else '{}'::jsonb end
+        || case when jsonb_typeof(v_new -> 'weapon') = 'object' then jsonb_build_object('weapon', v_new -> 'weapon') else '{}'::jsonb end,
       coalesce(array(select jsonb_array_elements_text(coalesce(v_new -> 'properties', '[]'::jsonb))), '{}'::text[]),
       (v_new ->> 'charges')::int, v_new ->> 'recharge', coalesce(v_new ->> 'description', ''),
       coalesce(array(select jsonb_array_elements_text(coalesce(v_new -> 'tags', '[]'::jsonb))), '{}'::text[]),
@@ -65,8 +67,8 @@ begin
     v_row.ai_provenance)
   returning id into v_recipe;
 
-  insert into crafting_recipe_outputs (recipe_id, item_id, library_item_id, quantity, position)
-  values (v_recipe, v_output_item, v_output_library, greatest(coalesce((v_draft ->> 'quantity')::int, 1), 1), 0);
+  insert into crafting_recipe_outputs (recipe_id, item_id, library_item_id, base_library_item_id, quantity, position)
+  values (v_recipe, v_output_item, v_output_library, v_draft -> 'item' -> 'ref' ->> 'base_library_item_id', greatest(coalesce((v_draft ->> 'quantity')::int, 1), 1), 0);
 
   for v_ing in select value from jsonb_array_elements(coalesce(v_draft -> 'ingredients', '[]'::jsonb)) loop
     v_ing_item := null;
@@ -88,8 +90,8 @@ begin
       end if;
     end if;
 
-    insert into crafting_recipe_ingredients (recipe_id, item_id, library_item_id, quantity, position)
-    values (v_recipe, v_ing_item, v_ing_library, greatest(coalesce((v_ing ->> 'quantity')::int, 1), 1), v_pos);
+    insert into crafting_recipe_ingredients (recipe_id, item_id, library_item_id, base_library_item_id, quantity, position)
+    values (v_recipe, v_ing_item, v_ing_library, v_ing -> 'ref' ->> 'base_library_item_id', greatest(coalesce((v_ing ->> 'quantity')::int, 1), 1), v_pos);
     v_pos := v_pos + 1;
   end loop;
 

@@ -2,7 +2,9 @@ import { computed, toValue } from "vue";
 import type { MaybeRefOrGetter, Ref } from "vue";
 import { useQuery } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
+import { splitItemRef } from "@/lib/itemRef";
 import { isUuid } from "@/lib/library/contentIdentity";
+import { composeHeld, rowIdsOf } from "@/rules/items/heldItem";
 import { normalizeLibraryItem } from "@/lib/items/normalizeLibraryItem";
 import { useItemsByIds } from "@/composables/items/useItemsByIds";
 import type { Item } from "@/types/item.types";
@@ -10,8 +12,8 @@ import type { Item } from "@/types/item.types";
 /** Library ids in `ids` that `known` cannot resolve, sorted so the query key is stable. */
 export function missingLibraryIds(ids: readonly (string | null)[], known: ReadonlySet<string>): string[] {
   const missing = new Set<string>();
-  for (const id of ids) {
-    if (id !== null && !isUuid(id) && !known.has(id)) missing.add(id);
+  for (const id of rowIdsOf(ids.filter((id): id is string => id !== null))) {
+    if (!isUuid(id) && !known.has(id)) missing.add(id);
   }
   return [...missing].sort();
 }
@@ -56,8 +58,15 @@ export function useStoredItemRefs(
     staleTime: Infinity,
   });
 
-  /** Every item the ids can currently be resolved to, own and library alike. */
-  const resolved = computed<Item[]>(() => [...(items.value ?? []), ...(fetched.data.value ?? [])]);
+  /** Every item the ids can currently be resolved to, own and library alike, with each entry on a base composed under its reference. */
+  const resolved = computed<Item[]>(() => {
+    const rows = [...(items.value ?? []), ...(fetched.data.value ?? [])];
+    const onBases = toValue(ids).filter((id): id is string => id !== null && splitItemRef(id).baseId !== null);
+    if (onBases.length === 0) return rows;
+    const byId = new Map(rows.map((i) => [i.id, i]));
+    // Without a source the rows are composed already (`useItemsByIds`), so only references not yet there are added.
+    return [...rows, ...composeHeld([...new Set(onBases)].filter((ref) => !byId.has(ref)), byId)];
+  });
 
   function find(id: string): Item | undefined {
     return resolved.value.find((i) => i.id === id);

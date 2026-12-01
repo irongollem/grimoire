@@ -7,6 +7,11 @@
 // not first read back in this campaign.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { isUuid } from "../../../src/lib/library/contentIdentity.ts";
+import { inventoryItemRef } from "../../../src/lib/itemRef.ts";
+import { normalizeLibraryItem } from "../../../src/lib/items/normalizeLibraryItem.ts";
+import { composeHeld, rowIdsOf } from "../../../src/rules/items/heldItem.ts";
+import type { Item } from "../../../src/types/item.types.ts";
 import { coinValue, formatCoins, loadCampaignCurrency, makeChange, parsePrice, type CurrencyConfig } from "../_shared/currency.ts";
 import {
   MAX_CARRIED_SHOWN,
@@ -49,10 +54,45 @@ export interface HandsStore {
   apply(ctx: { campaignId: string; userId: string; memberId: string; memberName: string }, change: HandsChange): Promise<void>;
 }
 
-const refOf = (row: { item_id: unknown; library_item_id: unknown }): ItemRef => ({
+const refOf = (row: { item_id: unknown; library_item_id: unknown; base_library_item_id: unknown }): ItemRef => ({
   itemId: typeof row.item_id === "string" ? row.item_id : null,
   libraryItemId: typeof row.library_item_id === "string" ? row.library_item_id : null,
+  baseLibraryItemId: typeof row.base_library_item_id === "string" ? row.base_library_item_id : null,
 });
+
+/** The reference columns a row of `party_inventory`, `npc_inventory` or a chat line holds for this reference. */
+const columnsOf = (ref: ItemRef) => ({ item_id: ref.itemId, library_item_id: ref.libraryItemId, base_library_item_id: ref.baseLibraryItemId });
+
+/** The whole reference string (`entry` or `entry@base`) of a reference, null for a plain named thing. */
+const refString = (ref: ItemRef): string | null => inventoryItemRef(columnsOf(ref));
+
+/**
+ * The items these references name, an entry on a base composed (name, price, weight) under its reference: the shop and the
+ * floor are read the way the app reads them. One read per table for the entries and the bases together.
+ */
+async function composedItems(admin: SupabaseClient, refs: readonly string[]): Promise<Map<string, Item>> {
+  const ids = rowIdsOf(refs);
+  const customIds = ids.filter((id) => isUuid(id));
+  const libraryIds = ids.filter((id) => !isUuid(id));
+  const [own, shared] = await Promise.all([
+    customIds.length === 0 ? Promise.resolve({ data: [], error: null }) : admin.from("items").select("*").in("id", customIds),
+    libraryIds.length === 0 ? Promise.resolve({ data: [], error: null }) : admin.from("library_items").select("*").in("id", libraryIds),
+  ]);
+  if (own.error) throw own.error;
+  if (shared.error) throw shared.error;
+  const rows = new Map<string, Item>();
+  for (const row of own.data ?? []) rows.set(row.id as string, row as Item);
+  for (const row of shared.data ?? []) rows.set(row.id as string, normalizeLibraryItem(row));
+  return new Map(composeHeld(refs, rows).map((item) => [item.id, item]));
+}
+
+/** The row an NPC already holds of this item on this base (the pocket a second one joins), if any. */
+async function twinOf(admin: SupabaseClient, campaignId: string, npcId: string, ref: ItemRef): Promise<{ data: { id: unknown; quantity: unknown } | null; error: { message: string } | null }> {
+  let query = admin.from("npc_inventory").select("id, quantity").eq("npc_id", npcId).eq("campaign_id", campaignId);
+  query = ref.itemId !== null ? query.eq("item_id", ref.itemId) : query.eq("library_item_id", ref.libraryItemId as string);
+  query = ref.baseLibraryItemId !== null ? query.eq("base_library_item_id", ref.baseLibraryItemId) : query.is("base_library_item_id", null);
+  return query.limit(1).maybeSingle();
+}
 
 /** A name as an exact, case-blind match: the wildcards a model might type are taken as letters. */
 const exactly = (name: string): string => name.replace(/[%_\\]/g, "\\$&");
@@ -80,8 +120,7 @@ export function makeHandsStore(admin: SupabaseClient): HandsStore {
     const { error } = await admin.from("party_inventory").insert({
       campaign_id: ctx.campaignId,
       user_id: ctx.userId,
-      item_id: thing.ref.itemId,
-      library_item_id: thing.ref.libraryItemId,
+      ...columnsOf(thing.ref),
       name: thing.name,
       quantity: thing.quantity,
       carried_by: ctx.memberId,
@@ -117,7 +156,7 @@ export function makeHandsStore(admin: SupabaseClient): HandsStore {
     async belonging(campaignId, characterId, thing) {
       const [owner, row] = await Promise.all([
         store.characterName(campaignId, characterId),
-        admin.from("npc_inventory").select("id, name, quantity, item_id, library_item_id").eq("npc_id", characterId).eq("campaign_id", campaignId).ilike("name", exactly(thing)).gt("quantity", 0).limit(1).maybeSingle(),
+        admin.from("npc_inventory").select("id, name, quantity, item_id, library_item_id, base_library_item_id").eq("npc_id", characterId).eq("campaign_id", campaignId).ilike("name", exactly(thing)).gt("quantity", 0).limit(1).maybeSingle(),
       ]);
       if (row.error) throw row.error;
       if (owner === null || !row.data) return null;
@@ -133,7 +172,7 @@ export function makeHandsStore(admin: SupabaseClient): HandsStore {
     },
 
     async carried(campaignId, memberId, thing) {
-      const { data, error } = await admin.from("party_inventory").select("id, name, quantity, item_id, library_item_id").eq("carried_by", memberId).eq("campaign_id", campaignId).ilike("name", exactly(thing)).gt("quantity", 0).limit(1).maybeSingle();
+      const { data, error } = await admin.from("party_inventory").select("id, name, quantity, item_id, library_item_id, base_library_item_id").eq("carried_by", memberId).eq("campaign_id", campaignId).ilike("name", exactly(thing)).gt("quantity", 0).limit(1).maybeSingle();
       if (error) throw error;
       return data ? { rowId: data.id as string, name: data.name as string, quantity: data.quantity as number, ref: refOf(data) } : null;
     },
@@ -171,13 +210,14 @@ export function makeHandsStore(admin: SupabaseClient): HandsStore {
           if (held === null) throw new Error("the played character no longer has the thing");
           const quantity = Math.min(change.quantity, held.quantity);
           // One row per item for a character: a second of the same item joins the first.
-          const twin = held.ref.itemId === null
+          // The same item on the same base: a Flame Tongue longsword does not join a Flame Tongue greatsword.
+          const twin = refString(held.ref) === null
             ? null
-            : await admin.from("npc_inventory").select("id, quantity").eq("npc_id", change.to.id).eq("campaign_id", campaignId).eq("item_id", held.ref.itemId).maybeSingle();
+            : await twinOf(admin, campaignId, change.to.id, held.ref);
           if (twin?.error) throw twin.error;
           const write = twin?.data
             ? await admin.from("npc_inventory").update({ quantity: (twin.data.quantity as number) + quantity }).eq("id", twin.data.id as string).eq("campaign_id", campaignId)
-            : await admin.from("npc_inventory").insert({ campaign_id: campaignId, user_id: ctx.userId, npc_id: change.to.id, item_id: held.ref.itemId, library_item_id: held.ref.libraryItemId, name: held.name, quantity });
+            : await admin.from("npc_inventory").insert({ campaign_id: campaignId, user_id: ctx.userId, npc_id: change.to.id, ...columnsOf(held.ref), name: held.name, quantity });
           if (write.error) throw write.error;
           await takeFrom("party_inventory", campaignId, held, quantity);
           return;
@@ -187,7 +227,7 @@ export function makeHandsStore(admin: SupabaseClient): HandsStore {
           return;
         case "loot": {
           // The placement is read again, in this campaign and still untaken: found once, by whoever got there first.
-          const placed = await admin.from("loot_placements").select("id, kind, quest_id, beat_id, source_type, source_id, item_id, library_item_id, quantity, label, payload").eq("id", change.placementId).eq("campaign_id", campaignId).is("dispatched_at", null).maybeSingle();
+          const placed = await admin.from("loot_placements").select("id, kind, quest_id, beat_id, source_type, source_id, item_id, library_item_id, base_library_item_id, quantity, label, payload").eq("id", change.placementId).eq("campaign_id", campaignId).is("dispatched_at", null).maybeSingle();
           if (placed.error) throw placed.error;
           if (!placed.data) throw new Error("the placed thing is no longer there to be found");
           // The campaign keeps its books the way a Dungeon Master handing it out does: a line in the campaign's log
@@ -196,7 +236,7 @@ export function makeHandsStore(admin: SupabaseClient): HandsStore {
           const base = { quest_id: placed.data.quest_id, beat_id: placed.data.beat_id, quest_loot_entry_id: placed.data.id, source_type: placed.data.source_type, source_id: placed.data.source_id, claimed_by_user_id: ctx.userId, claimed_by_name: ctx.memberName, claimed_party_member_id: memberId };
           const metadata = change.coins !== null
             ? { ...base, label: change.thing === "" ? null : change.thing, coins: change.coins }
-            : { ...base, item_id: change.ref.itemId, library_item_id: change.ref.libraryItemId, item_name: change.thing, quantity: change.quantity, quantity_remaining: 0, claims: [{ user_id: ctx.userId, name: ctx.memberName, party_member_id: memberId, quantity: change.quantity }], is_container: false };
+            : { ...base, ...columnsOf(change.ref), item_name: change.thing, quantity: change.quantity, quantity_remaining: 0, claims: [{ user_id: ctx.userId, name: ctx.memberName, party_member_id: memberId, quantity: change.quantity }], is_container: false };
           const logged = await admin.from("campaign_messages").insert({
             campaign_id: campaignId, user_id: ctx.userId, sender_name: "The table",
             message: change.coins !== null ? `${ctx.memberName} found ${formatCoins(change.coins, await loadCampaignCurrency(admin, campaignId))}` : `${ctx.memberName} found ${change.quantity > 1 ? `${change.quantity}x ` : ""}${change.thing}`,
@@ -286,22 +326,14 @@ async function waresAt(admin: SupabaseClient, campaignId: string, placeId: strin
   const place = await admin.from("locations").select("id").eq("id", placeId).eq("campaign_id", campaignId).maybeSingle();
   if (place.error) throw place.error;
   if (!place.data) return [];
-  const stock = await admin.from("store_items").select("item_id, library_item_id, price_override, sort_order").eq("location_id", placeId).eq("visible", true).order("sort_order").limit(60);
+  const stock = await admin.from("store_items").select("item_id, library_item_id, base_library_item_id, price_override, sort_order").eq("location_id", placeId).eq("visible", true).order("sort_order").limit(60);
   if (stock.error) throw stock.error;
   const rows = stock.data ?? [];
-  const ids = rows.flatMap((r) => (typeof r.item_id === "string" ? [r.item_id] : []));
-  const libraryIds = rows.flatMap((r) => (typeof r.library_item_id === "string" ? [r.library_item_id] : []));
-  const [own, shared] = await Promise.all([
-    ids.length === 0 ? Promise.resolve({ data: [], error: null }) : admin.from("items").select("id, name, cost").in("id", ids),
-    libraryIds.length === 0 ? Promise.resolve({ data: [], error: null }) : admin.from("library_items").select("id, name, cost").in("id", libraryIds),
-  ]);
-  if (own.error) throw own.error;
-  if (shared.error) throw shared.error;
-  const known = new Map<string, { name: string; cost: string | null }>();
-  for (const i of [...(own.data ?? []), ...(shared.data ?? [])]) known.set(i.id as string, { name: i.name as string, cost: (i.cost as string | null) ?? null });
+  // An entry on a base is named and priced as the thing held (the base's cost plus the rarity's), not as the bare entry.
+  const known = await composedItems(admin, rows.flatMap((r) => inventoryItemRef(r) ?? []));
   return rows.flatMap((r): Ware[] => {
     const ref = refOf(r);
-    const key = ref.itemId ?? ref.libraryItemId;
+    const key = refString(ref);
     const item = key === null ? undefined : known.get(key);
     if (!item) return [];
     const override = typeof r.price_override === "string" && r.price_override.trim() !== "" ? r.price_override : null;
@@ -321,7 +353,7 @@ async function lootWithin(admin: SupabaseClient, campaignId: string, placeId: st
   const anchors = [placeId === null ? null : `location_id.eq.${placeId}`, beatIds.length === 0 ? null : `beat_id.in.(${beatIds.join(",")})`].filter((a): a is string => a !== null);
   const found = await admin
     .from("loot_placements")
-    .select("id, kind, item_id, library_item_id, quantity, label, payload, beat_id, sort_order, source_type")
+    .select("id, kind, item_id, library_item_id, base_library_item_id, quantity, label, payload, beat_id, sort_order, source_type")
     .eq("campaign_id", campaignId)
     .is("dispatched_at", null)
     .in("kind", ["item", "currency", "loot_chest"])
@@ -330,16 +362,7 @@ async function lootWithin(admin: SupabaseClient, campaignId: string, placeId: st
     .limit(MAX_LOOT_SHOWN + 1);
   if (found.error) throw found.error;
   const rows = found.data ?? [];
-  const ids = rows.flatMap((r) => (typeof r.item_id === "string" ? [r.item_id] : []));
-  const libraryIds = rows.flatMap((r) => (typeof r.library_item_id === "string" ? [r.library_item_id] : []));
-  const [own, shared] = await Promise.all([
-    ids.length === 0 ? Promise.resolve({ data: [], error: null }) : admin.from("items").select("id, name").in("id", ids),
-    libraryIds.length === 0 ? Promise.resolve({ data: [], error: null }) : admin.from("library_items").select("id, name").in("id", libraryIds),
-  ]);
-  if (own.error) throw own.error;
-  if (shared.error) throw shared.error;
-  const names = new Map<string, string>();
-  for (const i of [...(own.data ?? []), ...(shared.data ?? [])]) names.set(i.id as string, i.name as string);
+  const names = new Map([...(await composedItems(admin, rows.flatMap((r) => inventoryItemRef(r) ?? []))).entries()].map(([id, item]) => [id, item.name]));
   const titles = new Map(beats.map((b) => [b.id, b.title]));
   return rows.flatMap((r): Loot[] => {
     const beat = typeof r.beat_id === "string" ? titles.get(r.beat_id) : undefined;
@@ -353,15 +376,15 @@ async function lootWithin(admin: SupabaseClient, campaignId: string, placeId: st
       // A chest nothing can be taken from is not a find.
       if (chest === null) return [];
       const table = (r.payload as { loot_table_name?: unknown } | null)?.loot_table_name;
-      return [{ id: r.id as string, name: typeof table === "string" ? table.trim() : "", quantity: 1, ref: { itemId: null, libraryItemId: null }, coins: null, beat: where, chest }];
+      return [{ id: r.id as string, name: typeof table === "string" ? table.trim() : "", quantity: 1, ref: { itemId: null, libraryItemId: null, baseLibraryItemId: null }, coins: null, beat: where, chest }];
     }
     if (r.kind === "currency") {
       const coins = asCoins((r.payload as { coins?: unknown } | null)?.coins);
       if (Object.keys(coins).length === 0) return [];
-      return [{ id: r.id as string, name: typeof r.label === "string" ? r.label.trim() : "", quantity: 1, ref: { itemId: null, libraryItemId: null }, coins, beat: where, ...held }];
+      return [{ id: r.id as string, name: typeof r.label === "string" ? r.label.trim() : "", quantity: 1, ref: { itemId: null, libraryItemId: null, baseLibraryItemId: null }, coins, beat: where, ...held }];
     }
     const ref = refOf(r);
-    const key = ref.itemId ?? ref.libraryItemId;
+    const key = refString(ref);
     const name = key === null ? undefined : names.get(key);
     // An item that no longer exists cannot be found.
     if (name === undefined) return [];

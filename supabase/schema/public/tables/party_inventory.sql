@@ -26,6 +26,7 @@ CREATE TABLE public.party_inventory (
     curse_revealed boolean DEFAULT false NOT NULL,
     library_item_id text,
     quality text DEFAULT 'standard'::text NOT NULL,
+    base_library_item_id text,
     CONSTRAINT party_inventory_location_check CHECK ((location = ANY (ARRAY['equipped'::text, 'belt'::text, 'backpack'::text, 'container'::text, 'stored'::text]))),
     CONSTRAINT party_inventory_one_item_ref CHECK ((num_nonnulls(item_id, library_item_id) <= 1)),
     CONSTRAINT party_inventory_quality_values CHECK ((quality = ANY (ARRAY['ruined'::text, 'poor'::text, 'standard'::text, 'fine'::text, 'masterwork'::text])))
@@ -36,6 +37,11 @@ CREATE TABLE public.party_inventory (
 --
 ALTER TABLE ONLY public.party_inventory
     ADD CONSTRAINT party_inventory_pkey PRIMARY KEY (id);
+
+--
+-- Name: party_inventory_base_library_item_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+CREATE INDEX party_inventory_base_library_item_id_idx ON public.party_inventory USING btree (base_library_item_id) WHERE (base_library_item_id IS NOT NULL);
 
 --
 -- Name: party_inventory_campaign_idx; Type: INDEX; Schema: public; Owner: -
@@ -66,6 +72,12 @@ CREATE INDEX party_inventory_library_item_id_idx ON public.party_inventory USING
 -- Name: party_inventory_user_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 CREATE INDEX party_inventory_user_id_idx ON public.party_inventory USING btree (user_id);
+
+--
+-- Name: party_inventory party_inventory_base_library_item_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+ALTER TABLE ONLY public.party_inventory
+    ADD CONSTRAINT party_inventory_base_library_item_id_fkey FOREIGN KEY (base_library_item_id) REFERENCES public.library_items(id) ON DELETE RESTRICT;
 
 --
 -- Name: party_inventory party_inventory_campaign_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -139,6 +151,11 @@ CREATE TRIGGER party_inventory_signal_update AFTER UPDATE ON public.party_invent
 CREATE TRIGGER party_inventory_updated_at BEFORE UPDATE ON public.party_inventory FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();
 
 --
+-- Name: party_inventory zz_item_base; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER zz_item_base BEFORE INSERT OR UPDATE OF item_id, library_item_id, base_library_item_id ON public.party_inventory FOR EACH ROW EXECUTE FUNCTION private.enforce_item_base();
+
+--
 -- Name: party_inventory zz_same_campaign_refs; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER zz_same_campaign_refs BEFORE INSERT OR UPDATE OF carried_by, container_id, item_id, campaign_id ON public.party_inventory FOR EACH ROW EXECUTE FUNCTION private.enforce_same_campaign_refs('carried_by', 'party_members', 'owned', 'container_id', 'party_inventory', 'owned', 'item_id', 'items', 'owned');
@@ -172,6 +189,11 @@ CREATE POLICY party_inventory_member_select ON public.party_inventory FOR SELECT
 -- Name: party_inventory party_inventory_member_update; Type: POLICY; Schema: public; Owner: -
 --
 CREATE POLICY party_inventory_member_update ON public.party_inventory FOR UPDATE USING (private.can_write_pack(campaign_id, carried_by)) WITH CHECK (private.can_write_pack(campaign_id, carried_by));
+
+--
+-- Name: COLUMN party_inventory.base_library_item_id; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.party_inventory.base_library_item_id IS 'The base of an entry that has bases (items.bases), chosen from its list. Null for any other item.';
 
 --
 -- Name: COLUMN party_inventory.library_item_id; Type: COMMENT; Schema: public; Owner: -

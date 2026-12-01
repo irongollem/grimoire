@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
+import { urlsIn,
   candidateUrls,
   categorizeUnreadable,
   deadExitCode,
@@ -243,6 +243,14 @@ describe("IMAGE_COLUMNS", () => {
     for (const k of ["library_traps.image_url", "library_dungeon_features.image_url", "library_puzzles.image_url", "library_dressing.image_url"]) expect(keys).toContain(k);
   });
 
+  // Bug: a library picture left unread, so its provenance never registered.
+  it("reads the library pictures on the rows and a person's own override (#1292)", () => {
+    const keys = IMAGE_COLUMNS.map((c) => `${c.table}.${c.column}`);
+    for (const k of ["library_monsters.image_url", "library_monsters.cutout_url", "library_spells.image_url", "library_items.image_url", "library_art_overrides.image_url", "library_art_overrides.cutout_url"]) expect(keys).toContain(k);
+    for (const c of IMAGE_COLUMNS.filter((c) => c.table === "library_art_overrides")) expect(c.owned).toBe(true);
+    for (const c of IMAGE_COLUMNS.filter((c) => ["library_monsters", "library_spells", "library_items"].includes(c.table) && ["image_url", "cutout_url"].includes(c.column))) expect(c.owned).toBe(false);
+  });
+
   it("lists each column once", () => {
     const keys = IMAGE_COLUMNS.map((c) => `${c.table}.${c.column}`);
     expect(new Set(keys).size).toBe(keys.length);
@@ -256,19 +264,19 @@ describe("dead image reporting (#952)", () => {
     originalPaths: [`${USER}/abc.webp`],
     urlPrefix: `${ORIGIN}/item-images/`,
     owner: USER,
-    sources: ["library_art_defaults.image_url"],
+    sources: ["library_items.image_url"],
   };
-  const dead: Unreadable = { bucket: "item-images", stem: `${USER}/abc`, reason: "404", sources: ["library_art_defaults.image_url"], survivor: "none", deadPaths: [] };
+  const dead: Unreadable = { bucket: "item-images", stem: `${USER}/abc`, reason: "404", sources: ["library_items.image_url"], survivor: "none", deadPaths: [] };
   const restorable: Unreadable = { bucket: "item-images", stem: `${USER}/def`, reason: "404", sources: ["library_items.image_url", "items.image_url"], survivor: "variant", deadPaths: [] };
-  const renamed: Unreadable = { bucket: "asset-images", stem: `${USER}/ghi`, reason: "404", sources: ["library_art_defaults.image_url"], survivor: "sibling", deadPaths: [`${USER}/ghi.png`] };
+  const renamed: Unreadable = { bucket: "asset-images", stem: `${USER}/ghi`, reason: "404", sources: ["library_items.image_url"], survivor: "sibling", deadPaths: [`${USER}/ghi.png`] };
 
   it("builds the _w600 variant URL next to the original", () => {
     expect(survivorVariantUrl(target)).toBe(`${ORIGIN}/item-images/${USER}/abc_w600.webp`);
   });
 
   it("keeps the referencing columns on a collected target", () => {
-    const { targets } = collectTargets([{ url: `${ORIGIN}/item-images/${USER}/abc.webp`, userId: null, source: "library_art_defaults.image_url" }]);
-    expect(targets[0].sources).toEqual(["library_art_defaults.image_url"]);
+    const { targets } = collectTargets([{ url: `${ORIGIN}/item-images/${USER}/abc.webp`, userId: null, source: "library_items.image_url" }]);
+    expect(targets[0].sources).toEqual(["library_items.image_url"]);
   });
 
   it("separates the fully dead from the two repairable kinds", () => {
@@ -280,8 +288,8 @@ describe("dead image reporting (#952)", () => {
 
   it("checks every file a row points at, not only the one that read", () => {
     const { targets } = collectTargets([
-      { url: `${ORIGIN}/asset-images/${USER}/ghi.png`, userId: null, source: "library_art_defaults.image_url" },
-      { url: `${ORIGIN}/asset-images/${USER}/ghi.webp`, userId: null, source: "library_art_defaults.image_url" },
+      { url: `${ORIGIN}/asset-images/${USER}/ghi.png`, userId: null, source: "library_items.image_url" },
+      { url: `${ORIGIN}/asset-images/${USER}/ghi.webp`, userId: null, source: "library_items.image_url" },
       { url: `${ORIGIN}/asset-images/${USER}/ghi_w600.webp`, userId: null, source: "items.image_url" },
     ]);
     expect(targets).toHaveLength(1);
@@ -303,7 +311,7 @@ describe("dead image reporting (#952)", () => {
   it("names bucket, stem and columns for every unreadable image", () => {
     const text = deadReportLines([dead, restorable]).join("\n");
     expect(text).toContain(`item-images/${USER}/abc`);
-    expect(text).toContain("library_art_defaults.image_url");
+    expect(text).toContain("library_items.image_url");
     expect(text).toContain(`item-images/${USER}/def`);
     expect(text).toContain("library_items.image_url, items.image_url");
     expect(text).toContain("restorable");
@@ -315,5 +323,15 @@ describe("dead image reporting (#952)", () => {
     expect(deadExitCode(true, [renamed])).toBe(1);
     expect(deadExitCode(true, [])).toBe(0);
     expect(deadExitCode(false, [dead, restorable])).toBe(0);
+  });
+});
+
+describe("urlsIn", () => {
+  // Bug: the pictures an item entry has per base are inside a jsonb list, so the scan never marked an AI-made one.
+  it("reads a text column, and every picture in a list of bases", () => {
+    expect(urlsIn("https://x/a.webp")).toEqual(["https://x/a.webp"]);
+    expect(urlsIn("")).toEqual([]);
+    expect(urlsIn(null)).toEqual([]);
+    expect(urlsIn({ items: [{ item: "a", image_url: "https://x/a.webp" }, { item: "b" }, { item: "c", image_url: "" }] })).toEqual(["https://x/a.webp"]);
   });
 });

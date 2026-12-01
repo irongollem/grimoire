@@ -34,6 +34,7 @@ import type { KinOffer } from "@/lib/npcGenerator/kinOffers";
 import { npcStarterStatTemplate } from "@/lib/npcGenerator/starterStats";
 import { npcStarterInventory, type NpcStarterInventoryPack } from "@/lib/npcGenerator/inventorySets";
 import { itemRefColumns } from "@/lib/itemRef";
+import { randomBaseRef } from "@/rules/items/randomBase";
 import type { TypeChoice } from "@/lib/worldLinks/connections";
 import { linksContextLine, type GeneratorLink } from "@/lib/worldLinks/generatorLinks";
 import type { PersonKey } from "@/types/kinship.types";
@@ -237,7 +238,8 @@ export function useGenerateNpc() {
       await addNpcInventoryItem({
         npc_id: npcId,
         campaign_id: campaignId,
-        ...itemRefColumns(row.item?.id),
+        // No one chose a base for starter gear: an entry that comes on bases is carried on a random one (#1359).
+        ...itemRefColumns(row.item ? randomBaseRef(row.item) : null),
         name: row.name,
         quantity: 1,
         notes: null,

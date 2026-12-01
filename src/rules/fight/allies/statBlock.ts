@@ -8,6 +8,7 @@
 import type { MonsterStatBlock } from "../../../types/monster.types.ts";
 import type { PcCustomAttackRow, PcMeleeAttackRow, PcRangedAttackRow, PcThrownAttackRow } from "../../../types/pcAttack.types.ts";
 import { emptyDefenses, type StatBlockEntry } from "../../../types/statBlock.types.ts";
+import { inventoryItemRef } from "../../../lib/itemRef.ts";
 import { proficiencyBonusOf } from "../../proficiencyBonus.ts";
 import { abilityMod } from "../../abilityScore.ts";
 import { attackEntryOf, UNARMED_KEY } from "../pcAttacks/entry.ts";
@@ -70,14 +71,17 @@ function allyAttacks(sheets: PlayerSheets, memberId: string): AllyAttack[] | nul
   const member = sheets.members.find((m) => m.id === memberId);
   if (member === undefined) return null;
   const gear = carriedGearOf(sheets, memberId);
-  const rows = pcAttackRowsOf({ member, inventory: gear.inventory, itemOf: gear.itemOf });
+  // The stack a shot is drawn from gives its magic (`availableAmmoFor`, the choice `rangedSpend` spends).
+  const rows = pcAttackRowsOf({ member, inventory: gear.inventory, itemOf: gear.itemOf, ammoFor: (tag) => availableAmmoFor(tag, gear) });
   // Under a Monk's Martial Arts (`monkTraining`: no armor or shield, and every weapon held is a monk weapon) each weapon strike is a monk weapon's, as well as the Unarmed Strike.
   const training = monkTraining(sheets, memberId);
   // Entries are found by name, so a held dagger that can be stabbed and thrown names its throw apart.
   const named = new Set<string>();
   const attacks: AllyAttack[] = [];
+  // Something held with no item behind it (a lantern in free text) swings as an improvised weapon, which is left out like the Improvised Weapon row.
+  const freeText = new Set(gear.inventory.filter((inv) => inventoryItemRef(inv) === null).map((inv) => inv.id));
   const take = (made: AllyRow, suffix: string) => {
-    if (made.key === IMPROVISED_KEY) return;
+    if (made.key === IMPROVISED_KEY || (made.weaponInvId !== null && freeText.has(made.weaponInvId))) return;
     const row = training !== null && (made.kind === "melee" || made.kind === "thrown") ? martialArtsRow(member, made, training) : made;
     const entry = attackEntryOf(row);
     if (entry === null) return;
@@ -86,7 +90,9 @@ function allyAttacks(sheets: PlayerSheets, memberId: string): AllyAttack[] | nul
     named.add(name);
     attacks.push({ entry: { ...entry, name }, row });
   };
-  for (const row of rows.melee) take(row, "");
+  // The off-hand attack of two-weapon fighting is a Bonus Action after the Attack action (RULE two-weapon fighting, `pcAttackRowsOf`); the fight models no
+  // Bonus Action attack for a creature it plays, so it is never offered as a main attack (and Nick's, part of the Attack action, is no choice of its own either).
+  for (const row of rows.melee) if (row.offHand !== true) take(row, "");
   for (const row of rows.ranged) if (rangedAttackAvailable(row, gear)) take(row, " (ranged)");
   for (const row of rows.thrown) if (thrownAttackAvailable(row, gear)) take(row, " (thrown)");
   for (const row of rows.custom) take(row, " (custom)");

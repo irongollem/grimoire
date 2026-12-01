@@ -106,3 +106,18 @@ describe("ChatItemDropMessage low art (#1179)", () => {
     expect(w.text()).toContain("Longsword");
   });
 });
+
+describe("ChatItemDropMessage details of an unidentified drop", () => {
+  const thrown = (is_identified: boolean | undefined) => meta({ library_item_id: "lib_dagger", ...(is_identified === undefined ? {} : { is_identified }) });
+
+  // Bug caught: "Show Details" opening the library entry of an unidentified thrown weapon, which names its magic.
+  it("offers a player no details while the drop is unidentified, and the DM still gets them", () => {
+    expect(button(mountCard(thrown(false)), "Show Details")).toBeUndefined();
+    expect(button(mountCard(thrown(false), { isDM: true }), "Show Details")).toBeDefined();
+  });
+
+  it("offers details of an identified drop, and of one that says nothing about it", () => {
+    expect(button(mountCard(thrown(true)), "Show Details")).toBeDefined();
+    expect(button(mountCard(thrown(undefined)), "Show Details")).toBeDefined();
+  });
+});

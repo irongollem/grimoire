@@ -56,6 +56,7 @@ begin
     or new.kind is distinct from old.kind
     or new.item_id is distinct from old.item_id
     or new.library_item_id is distinct from old.library_item_id
+    or new.base_library_item_id is distinct from old.base_library_item_id
     or new.quantity is distinct from old.quantity
     or new.payload is distinct from old.payload
     or new.source_type is distinct from old.source_type

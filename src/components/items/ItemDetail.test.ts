@@ -5,6 +5,7 @@ import { ref } from "vue";
 import type { PassiveEffect } from "@/systems/dnd5e/engine/effects.types";
 import type { Item } from "@/types/item.types";
 import ItemDetail from "./ItemDetail.vue";
+import ItemBasesBlock from "./ItemBasesBlock.vue";
 
 const h = vi.hoisted(() => ({ create: vi.fn(), update: vi.fn(), push: vi.fn(), replace: vi.fn() }));
 
@@ -33,6 +34,7 @@ const stubs = {
   ItemWrittenContentsCard: true,
   DraftConflictNotice: true,
   PaywallModal: true,
+  ItemBasesBlock: true,
 };
 
 function base(over: Partial<Item> = {}): Item {
@@ -85,6 +87,51 @@ describe("ItemDetail armour and effects (#911 wave 5b)", () => {
     expect(h.update.mock.calls[0][0].update.mechanics).toEqual({ passive: [{ kind: "d20_mode", test: { roll: "any" }, mode: "advantage" }] });
   });
 
+  // Bug caught: weapon magic edited and lost, or kept hidden on an item that is no longer a weapon (as armour once was).
+  it("saves a weapon's magic, and drops it when the type is no longer a weapon", async () => {
+    const w = open(base({ item_type: "weapon", rarity: "uncommon", mechanics: { weapon: { attack: 1, damage: 1, magical: true } } }));
+    expect(w.text()).toContain("Weapon magic");
+    await w.findAll("button").find((b) => b.text() === "+2")?.trigger("click");
+    await (w.vm as unknown as { save: () => Promise<void> }).save();
+    await flushPromises();
+    expect(h.update.mock.calls[0][0].update.mechanics).toEqual({ weapon: { attack: 2, damage: 2, magical: true } });
+    vi.clearAllMocks();
+    h.update.mockResolvedValue(undefined);
+    await w.findAll("select").find((s) => s.text().includes("Wondrous"))?.setValue("ring");
+    expect(w.text()).not.toContain("Weapon magic");
+    await (w.vm as unknown as { save: () => Promise<void> }).save();
+    await flushPromises();
+    expect(h.update.mock.calls[0][0].update).toMatchObject({ item_type: "ring", mechanics: {} });
+  });
+
+  // Bug caught: an entry's armour magic lost on save, or kept where it means nothing: on an item with armour of its own, or one that is not armour.
+  it("saves what an armour entry does to its bases, and only there", async () => {
+    const save = async (w: ReturnType<typeof open>) => {
+      vi.clearAllMocks();
+      h.update.mockResolvedValue(undefined);
+      await (w.vm as unknown as { save: () => Promise<void> }).save();
+      await flushPromises();
+      return h.update.mock.calls[0][0].update.mechanics;
+    };
+    const entry = () => open(base({ item_type: "armor", rarity: "uncommon", bases: { items: [{ item: "srd_plate" }] } }));
+    const tick = async (w: ReturnType<typeof open>) => {
+      await w.findAllComponents({ name: "AppCheckbox" }).find((c) => c.text().includes("No Strength requirement"))?.get("input").setValue(true);
+    };
+    const w = entry();
+    await tick(w);
+    expect(await save(w)).toEqual({ armor: { no_strength: true } });
+    await w.findAll("select").find((s) => s.text().includes("Wondrous"))?.setValue("weapon");
+    expect(w.text()).not.toContain("Armor magic");
+    expect(await save(w)).toEqual({});
+    const plain = entry();
+    await tick(plain);
+    await save(plain);
+    plain.findComponent({ name: "ItemBasesBlock" }).vm.$emit("update:bases", null);
+    await flushPromises();
+    expect(plain.text()).not.toContain("Armor magic");
+    expect(await save(plain)).toEqual({});
+  });
+
   // Bug caught: an item whose armour or effects do not parse being saved anyway: it would wear as something other than what was written.
   it("refuses to save armour or effects the rules would refuse, and says why", async () => {
     const bad = open(base({ item_type: "armor", armor: { ...CHAIN, base: 99 } as never }));
@@ -112,5 +159,59 @@ describe("ItemDetail armour and effects (#911 wave 5b)", () => {
     await (w.vm as unknown as { save: () => Promise<void> }).save();
     await flushPromises();
     expect(h.create.mock.calls[0][0]).toMatchObject({ item_type: "shield", armor: { kind: "shield", bonus: 2 }, mechanics: {} });
+  });
+});
+
+describe("ItemDetail on bases (#1359)", () => {
+  const WOUNDING = { name: "{base} of Wounding", items: [{ item: "srd_longsword" }, { item: "srd_greatsword" }] };
+  const save = async (w: ReturnType<typeof open>) => {
+    await (w.vm as unknown as { save: () => Promise<void> }).save();
+    await flushPromises();
+  };
+
+  // Bug caught: an entry with bases still saved its own damage, properties and weight, which the base held would then contradict.
+  it("saves the list and empties the item's own stats when it has bases", async () => {
+    const w = open(base({ item_type: "weapon", rarity: "rare", weight: 3, properties: ["Versatile"], mastery: "sap", weapon_range: "5 ft", damage_rolls: [{ dice: "1d8", type: "slashing" }] as never }));
+    w.findComponent(ItemBasesBlock).vm.$emit("update:bases", WOUNDING);
+    await flushPromises();
+    await save(w);
+    expect(h.update.mock.calls[0][0].update).toMatchObject({ bases: WOUNDING, weight: null, damage_rolls: null, properties: [], mastery: null, weapon_range: null });
+  });
+
+  // Bug caught: the weapon and weight blocks stayed on screen for an entry with bases, inviting numbers that were then thrown away.
+  it("hides the entry's own weapon stats and weight once it has bases", async () => {
+    const w = open(base({ item_type: "weapon", rarity: "rare", bases: WOUNDING as never }));
+    expect(w.text()).not.toContain("Weight");
+    expect(w.text()).not.toContain("Versatile Damage");
+    await w.findComponent(ItemBasesBlock).vm.$emit("update:bases", null);
+    await flushPromises();
+    expect(w.text()).toContain("Weight");
+    expect(w.text()).toContain("Versatile Damage");
+  });
+
+  // Bug caught: removing the last base left the stats blank, so the item became a weapon with no damage and no way to say so.
+  it("an emptied list saves as no bases at all", async () => {
+    const w = open(base({ item_type: "weapon", rarity: "rare", bases: WOUNDING as never }));
+    w.findComponent(ItemBasesBlock).vm.$emit("update:bases", null);
+    await flushPromises();
+    await save(w);
+    expect(h.update.mock.calls[0][0].update).toMatchObject({ bases: null });
+  });
+
+  // Bug caught: a ring changed from a weapon kept its bases and saved them, which the database would then hold on a row that cannot be held on one.
+  it("drops bases when the type cannot come on them", async () => {
+    const w = open(base({ item_type: "weapon", rarity: "rare", bases: WOUNDING as never }));
+    await w.findAll("select").find((s) => s.text().includes("Wondrous"))?.setValue("ring");
+    await save(w);
+    expect(h.update.mock.calls[0][0].update).toMatchObject({ item_type: "ring", bases: null });
+  });
+
+  // Bug caught: a list that does not parse (no placeholder in the name pattern) saved anyway.
+  it("refuses to save bases the rules would refuse", async () => {
+    const w = open(base({ item_type: "weapon", rarity: "rare", bases: { name: "Wounding", items: [{ item: "a" }] } as never }));
+    expect((w.vm as unknown as { canSave: boolean }).canSave).toBe(false);
+    await w.find('input[placeholder="Item name…"]').setValue("Renamed");
+    await save(w);
+    expect(h.update).not.toHaveBeenCalled();
   });
 });

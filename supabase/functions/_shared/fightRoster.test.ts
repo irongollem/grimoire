@@ -202,11 +202,11 @@ describe("loadRoster: every read stays in this campaign", () => {
       { ...member("stranger"), campaign_id: "c2" },
     ]);
     fake.seed("character_memorials", [{ party_member_id: "nessa", campaign_id: "c1", restored_at: null }]);
-    fake.seed("library_monsters", [{ id: "srd_goblin", name: "Goblin", size: "small", stat_block: statBlock() }]);
-    fake.seed("library_monster_art_canonical", [{ entry_id: "srd_goblin", image_url: "canon.png", cutout_url: null, portrait_focal_point: null }]);
-    fake.seed("library_monster_art", [
-      { entry_id: "srd_goblin", user_id: "someone-else", image_url: "theirs.png", cutout_url: null, portrait_focal_point: null },
-      { entry_id: "srd_goblin", user_id: "dm1", image_url: "dm1.png", cutout_url: null, portrait_focal_point: null },
+    fake.seed("library_monsters", [{ id: "srd_goblin", name: "Goblin", size: "small", stat_block: statBlock(), image_url: "library.png", cutout_url: null, portrait_focal_point: null }]);
+    fake.seed("library_art_overrides", [
+      { kind: "monster", entry_id: "srd_goblin", user_id: "someone-else", image_url: "theirs.png", cutout_url: null, portrait_focal_point: null },
+      { kind: "spell", entry_id: "srd_goblin", user_id: "dm1", image_url: "spell.png", cutout_url: null, portrait_focal_point: null },
+      { kind: "monster", entry_id: "srd_goblin", user_id: "dm1", image_url: "dm1.png", cutout_url: null, portrait_focal_point: null },
     ]);
     fake.seed("monsters", [{ ...monster(CAMPAIGN_MONSTER), campaign_id: "c2", user_id: "stranger" }]);
     fake.seed("npcs", [
@@ -234,6 +234,15 @@ describe("loadRoster: every read stays in this campaign", () => {
   it("takes the caller's own art override and never another account's", async () => {
     const r = await load(null, goblinEncounter());
     expect(r.combatants[0].portrait_url).toBe("dm1.png");
+  });
+
+  // Bug: the picture still read from the dropped canonical table, or the library row's own picture lost when the caller has no override:
+  // a DM with no override must see the library row's picture. Also kind: a spell override with a monster's id must not lay over a monster.
+  it("shows the library row's own picture when the caller has no override", async () => {
+    // dm2 has no monster override, only a spell one under the same entry id; dm1's rows must not apply either.
+    fake.seed("library_art_overrides", [{ kind: "spell", entry_id: "srd_goblin", user_id: "dm2", image_url: "spell2.png", cutout_url: null, portrait_focal_point: null }]);
+    const r = await loadRoster(fake.client as unknown as SupabaseClient, { campaignId: "c1", userId: "dm2", encounter: goblinEncounter() }, null);
+    expect(r.combatants[0].portrait_url).toBe("library.png");
   });
 
   // Bug: another campaign's party member named by the encounter turning up in this fight with their sheet.

@@ -425,6 +425,11 @@ describe("referencedIds", () => {
     expect(referencedIds("loot_tables", row)).toEqual({ monsters: ["mon-1"], items: ["item-1", "item-2"] });
   });
 
+  // Bug caught: an entry held on a base looked up as "entry@base", a row that does not exist, so the copy reported it as unreadable and dropped it.
+  it("loot_tables: an entry on a base is looked up by its entry (#1359)", () => {
+    expect(referencedIds("loot_tables", { monster_ids: [], entries: [{ type: "item", item_id: "item-1@srd_longsword" }] })).toEqual({ items: ["item-1"] });
+  });
+
   it("roll_tables: entries' encounter_id only", () => {
     const row = { entries: [{ encounter_id: "enc-1" }, { label: "nothing" }] };
     expect(referencedIds("roll_tables", row)).toEqual({ encounters: ["enc-1"] });
@@ -865,6 +870,27 @@ describe("buildCopySetPlan", () => {
     expect(inv![0].user_id).toBe(USER_ID);
     expect(inv![0].npc_id).toBe(plan.idMap.get("npc-a"));
     expect(inv![0].name).toBe("Rusty Dagger"); // free-text loot survives untouched
+  });
+
+  // Bug caught: a library entry's base dropped (or remapped) when an NPC's inventory is copied, so a Flame Tongue greatsword
+  // arrives as an entry with no base, which the database refuses and loses the whole copy.
+  it("npc_inventory carries a library entry and its base to the target unchanged (#1359)", () => {
+    const entities = [npcRow("npc-a", "Aldric")];
+    const joinRows: CopySetJoinRow[] = [
+      { table: "npc_inventory", row: { id: "inv-1", campaign_id: OTHER_CAMPAIGN, npc_id: "npc-a", item_id: null, library_item_id: "srd_flame_tongue", base_library_item_id: "srd_greatsword", name: "Flame Tongue", quantity: 1 } },
+    ];
+    const plan = buildCopySetPlan(entities, joinRows, TARGET_CAMPAIGN, USER_ID, new Map());
+    expect(plan.linkPayloads.npc_inventory![0]).toMatchObject({ library_item_id: "srd_flame_tongue", base_library_item_id: "srd_greatsword" });
+  });
+
+  // Bug caught: an unreadable own entry cleared while its base stays, a base with no entry for the row to hang it on.
+  it("npc_inventory clears the base together with a dangling entry (#1359)", () => {
+    const entities = [npcRow("npc-a", "Aldric")];
+    const joinRows: CopySetJoinRow[] = [
+      { table: "npc_inventory", row: { id: "inv-1", campaign_id: OTHER_CAMPAIGN, npc_id: "npc-a", item_id: "item-unreadable", library_item_id: null, base_library_item_id: "srd_longsword", name: "Blade", quantity: 1 } },
+    ];
+    const plan = buildCopySetPlan(entities, joinRows, TARGET_CAMPAIGN, USER_ID, new Map());
+    expect(plan.linkPayloads.npc_inventory![0]).toMatchObject({ item_id: null, base_library_item_id: null });
   });
 
   it("npc_inventory clears a dangling item_id but keeps the entry (unlike a hard endpoint)", () => {

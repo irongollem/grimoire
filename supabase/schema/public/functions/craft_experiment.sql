@@ -34,7 +34,7 @@ begin
   placed as (
     -- One row per dish, so a stack laid twice is two dishes. Its tags come from whichever
     -- catalogue the row references. `idx` is the dish's bit (0-7) in the masks below.
-    select pi.item_id, pi.library_item_id, coalesce(i.tags, li.tags) as tags,
+    select pi.item_id, pi.library_item_id, pi.base_library_item_id, coalesce(i.tags, li.tags) as tags,
            (d.ord - 1)::int as idx
     from unnest(p_row_ids) with ordinality as d(id, ord)
     join party_inventory pi on pi.id = d.id
@@ -62,8 +62,8 @@ begin
     from crafting_recipe_ingredients g
     join sized z on z.id = g.recipe_id
     left join placed p on
-      (g.item_id is not null and p.item_id = g.item_id)
-      or (g.library_item_id is not null and p.library_item_id = g.library_item_id)
+      (g.item_id is not null and p.item_id = g.item_id and (g.base_library_item_id is null or p.base_library_item_id = g.base_library_item_id))
+      or (g.library_item_id is not null and p.library_item_id = g.library_item_id and (g.base_library_item_id is null or p.base_library_item_id = g.base_library_item_id))
       or (g.item_id is null and g.library_item_id is null
           and cardinality(g.tags) > 0 and p.tags @> g.tags)
     group by g.recipe_id, g.position, g.id

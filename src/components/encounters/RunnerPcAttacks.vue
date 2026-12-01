@@ -10,7 +10,7 @@
     :attack-bonus="atk.attackBonus"
     :damage-label="atk.damageDice ? actionDiceLabel(atk.damageDice) : atk.shape?.kind === 'unarmed' ? atk.damageFixed : null"
     :description="atk.description"
-    @attack="emit('roll-d20', attackAsk(atk.name, atk.attackBonus, { delivery: 'melee', with: atk.shape?.kind === 'unarmed' ? 'unarmed' : 'weapon' }, resolvedFor(atk.key)))"
+    @attack="emit('roll-d20', attackAsk(atk.name, atk.attackBonus, { delivery: 'melee', with: atk.shape?.kind === 'unarmed' ? 'unarmed' : 'weapon', ...(atk.shape?.kind === 'weapon' ? { weapon: 'melee' as const } : {}) }, resolvedFor(atk), atk.magic.critFrom))"
     @damage="toggleDamage(atk.key)"
   >
     <template #below>
@@ -112,6 +112,7 @@ import { useAmmoConsumption } from "@/composables/encounters/useAmmoConsumption"
 import { useThrownWeapon } from "@/composables/encounters/useThrownWeapon";
 import { useUpdatePartyMember } from "@/composables/party/useParty";
 import { weaponUsesChargesAsAmmo } from "@/rules/ammunition";
+import { inventoryItemRef } from "@/lib/itemRef";
 import { parseExpression } from "@/lib/dice/dice";
 import type { RollResult } from "@/lib/dice/dice";
 import type { AttackShape } from "@/rules/features/resolve";
@@ -153,7 +154,7 @@ const {
   custom: customAttacks,
   memberInventory,
   vaultItemMap,
-} = usePcAttackRows(() => member, { profBonus: () => profBonus, abilityMod: (score) => abilityMod(score) });
+} = usePcAttackRows(() => member, { profBonus: () => profBonus, abilityMod: (score) => abilityMod(score), features });
 
 const {
   availableAmmoFor,
@@ -171,7 +172,7 @@ const { mutateAsync: updateMember } = useUpdatePartyMember();
 // A custom attack with no to-hit bonus (auto-hit or save-based) has nothing to roll: never roll it as +0.
 function rollCustomAttack(atk: { name: string; attackBonus: number | null }) {
   if (atk.attackBonus == null) return;
-  emit("roll-d20", attackAsk(atk.name, atk.attackBonus, { with: "spell" }));
+  emit("roll-d20", attackAsk(atk.name, atk.attackBonus));
 }
 
 // ── Hidden clearing ───────────────────────────────────────────────────────────
@@ -193,32 +194,47 @@ function onAttackResolved(rolled: boolean) {
 // with that weapon was a natural 20.
 const damageOpenFor = ref<string | null>(null);
 const lastCrit = ref<Record<string, boolean>>({});
+/** Whether the last attack's d20 fell on 20, which an extra that waits on a natural 20 (a Flame Tongue's) reads. */
+const lastNatural20 = ref<Record<string, boolean>>({});
+/** The modifier and magic the last attack was made with, until its damage is rolled: the arrow that gave a +1 is already spent by then. */
+const lastMade = ref<Record<string, Pick<PcAttackPickerFields, "modifier" | "magic">>>({});
 
 function toggleDamage(key: string) {
   damageOpenFor.value = damageOpenFor.value === key ? null : key;
 }
 
-/** The attack-roll callback for a row: clears Hidden and remembers a crit. */
-function resolvedFor(key: string) {
-  return (rolled: boolean, crit?: boolean) => {
+/** The attack-roll callback for a row: clears Hidden and remembers a crit and what the attack was made with. */
+function resolvedFor(atk: PcAttackPickerFields) {
+  const { key, modifier, magic } = atk;
+  return (rolled: boolean, crit?: boolean, natural20?: boolean) => {
     onAttackResolved(rolled);
-    if (rolled) lastCrit.value = { ...lastCrit.value, [key]: crit === true };
+    if (!rolled) return;
+    lastCrit.value = { ...lastCrit.value, [key]: crit === true };
+    lastNatural20.value = { ...lastNatural20.value, [key]: natural20 === true };
+    lastMade.value = { ...lastMade.value, [key]: { modifier, magic } };
   };
 }
 
 function pickerProps(atk: PcAttackPickerFields) {
+  const last = lastMade.value[atk.key];
+  const made = last === undefined ? atk : last;
   return {
     member,
     features,
     attack: atk.shape as AttackShape,
     base: atk.shape?.kind === "unarmed" ? undefined : (atk.baseDice ?? "1d4"),
-    modifier: atk.shape?.kind === "unarmed" ? undefined : atk.modifier,
+    modifier: atk.shape?.kind === "unarmed" ? undefined : made.modifier,
     label: `${atk.name} · Damage (${atk.damageType})`,
     defaultCritical: lastCrit.value[atk.key] === true,
+    extra: made.magic.extra,
+    natural20: lastNatural20.value[atk.key] === true,
     senderName,
     silent,
     onRolled: (result: RollResult) => {
       lastCrit.value = { ...lastCrit.value, [atk.key]: false };
+      lastNatural20.value = { ...lastNatural20.value, [atk.key]: false };
+      const { [atk.key]: _rolled, ...others } = lastMade.value;
+      lastMade.value = others;
       damageOpenFor.value = null;
       emit("damage-rolled", result);
     },
@@ -235,18 +251,20 @@ function rangedBlocked(atk: PcRangedAttackRow): string | null {
 }
 
 function fireRangedAttack(atk: PcRangedAttackRow) {
-  const remember = resolvedFor(atk.weaponInvId);
-  emit("roll-d20", attackAsk(atk.name, atk.attackBonus, { delivery: "ranged", with: "weapon" }, (rolled, crit) => {
-    remember(rolled, crit);
+  const remember = resolvedFor(atk);
+  emit("roll-d20", attackAsk(atk.name, atk.attackBonus, { delivery: "ranged", with: "weapon", weapon: "ranged" }, (rolled, crit, natural20) => {
+    remember(rolled, crit, natural20);
     if (!rolled) return; // cancelled physical-dice prompt spends nothing
     if (atk.ammoTag) {
       consumeAmmo(atk.ammoTag);
     } else {
       const inv = memberInventory.value.find((i) => i.id === atk.weaponInvId);
-      const vaultItem = inv?.item_id ? vaultItemMap.value.get(inv.item_id) : undefined;
+      // Through the row's reference, not item_id alone: a library weapon has only library_item_id.
+      const ref = inv === undefined ? null : inventoryItemRef(inv);
+      const vaultItem = ref === null ? undefined : vaultItemMap.value.get(ref);
       if (vaultItem?.charges && weaponUsesChargesAsAmmo(vaultItem)) consumeWeaponCharge(atk.weaponInvId, vaultItem.charges);
     }
-  }));
+  }, atk.magic.critFrom));
 }
 
 // ── Thrown attacks ────────────────────────────────────────────────────────────
@@ -260,15 +278,17 @@ function throwCountFor(weaponInvId: string): number {
 }
 
 function fireThrownAttack(atk: PcThrownAttackRow) {
-  const remember = resolvedFor(atk.weaponInvId);
-  emit("roll-d20", attackAsk(atk.name, atk.attackBonus, { delivery: "ranged", with: "weapon" }, (rolled, crit) => {
-    remember(rolled, crit);
+  const remember = resolvedFor(atk);
+  emit("roll-d20", attackAsk(atk.name, atk.attackBonus, { delivery: "ranged", with: "weapon", weapon: atk.shape?.kind === "weapon" && atk.shape.ranged ? "ranged" : "melee" }, (rolled, crit, natural20) => {
+    remember(rolled, crit, natural20);
     if (!rolled) return; // cancelled physical-dice prompt throws nothing
     const inv = memberInventory.value.find((i) => i.id === atk.weaponInvId);
     if (!inv) return;
-    const item = inv.item_id ? vaultItemMap.value.get(inv.item_id) ?? null : null;
+    // Through the row's reference, not item_id alone: a library weapon drops with its item.
+    const ref = inventoryItemRef(inv);
+    const item = ref === null ? null : vaultItemMap.value.get(ref) ?? null;
     void throwWeapon(inv, item, member.name);
-  }));
+  }, atk.magic.critFrom));
 }
 
 // ── Dice label helper ─────────────────────────────────────────────────────────

@@ -3,8 +3,10 @@ import { computed, ref } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
+import BasePicker from "@/components/items/BasePicker.vue";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
 import { useNpcs } from "@/composables/npcs/useNpcs";
+import { useBaseChoice } from "@/composables/items/useBaseChoice";
 import { useItemIndex } from "@/composables/items/useItemIndex";
 import { useNotes } from "@/composables/notes/useNotes";
 import { useDeckBacks, useCreateDeckBack, useDeleteDeckBack } from "@/composables/downtime/useDowntime";
@@ -41,10 +43,10 @@ const isRecurring = ref(false);
 const errorMessage = ref<string | null>(null);
 
 /** Options for the picker, per selected reward type. Notes key off `title`. */
-const rewardOptions = computed<{ id: string; name: string }[]>(() => {
+const rewardOptions = computed<{ id: string; name: string; match_text?: string }[]>(() => {
   switch (rewardType.value) {
     case "item":
-      return (items.value ?? []).map((i) => ({ id: i.id, name: i.name }));
+      return (items.value ?? []).map((i) => ({ id: i.id, name: i.name, match_text: i.match_text }));
     case "note":
       return (notes.value ?? []).map((n) => ({ id: n.id, name: n.title }));
     case "npc":
@@ -52,6 +54,12 @@ const rewardOptions = computed<{ id: string; name: string }[]>(() => {
       return (npcs.value ?? []).map((n) => ({ id: n.id, name: n.name }));
   }
 });
+
+// reward_id of an item is a whole reference (#1359): the entry on its base.
+const { entryId, bases, needsBase, reference, chosen } = useBaseChoice(
+  rewardId,
+  () => (rewardType.value === "item" ? items.value : []),
+);
 
 const rewardTypeLabel = computed(
   () => PREP_TYPES.find((t) => t.value === rewardType.value)?.label ?? "entity",
@@ -97,19 +105,23 @@ async function addBack() {
     errorMessage.value = `Pick ${rewardTypeLabel.value === "Item" ? "an" : "a"} ${rewardTypeLabel.value} to sit on the back of the card.`;
     return;
   }
+  if (needsBase.value && reference.value === null) {
+    errorMessage.value = "Choose what the item is made of.";
+    return;
+  }
   const nextPosition =
     pile.value.filter((b) => b.activity_key === activityKey.value).length;
   try {
     // reward_id is text: an own item's uuid or a library item's text id, stored
     // as picked. The picked library row is referenced, never cloned.
-    if (rewardType.value === "item" && !items.value?.some((i) => i.id === rewardId.value)) {
+    if (rewardType.value === "item" && !items.value?.some((i) => i.id === entryId.value)) {
       errorMessage.value = "That item is no longer available. Pick another.";
       return;
     }
     await createBack.mutateAsync({
       activity_key: activityKey.value,
       reward_type: rewardType.value,
-      reward_id: rewardId.value,
+      reward_id: reference.value ?? rewardId.value,
       is_recurring: isRecurring.value,
       position: nextPosition,
     });
@@ -180,6 +192,8 @@ async function addBack() {
           :placeholder="`Search ${rewardTypeLabel.toLowerCase()}s…`"
         />
       </div>
+      <!-- An item that comes on bases sits on the card on one of them (#1359) -->
+      <BasePicker v-if="needsBase" v-model="chosen" :entry-id="entryId" :bases="bases" class="basis-full" />
 
       <!-- `py-1.5 leading-5` override AppButton's `xs` size to match the selects'
            box model (py-1.5 + 1.25rem line-height). Without them it is ~8px

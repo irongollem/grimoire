@@ -10,6 +10,7 @@ import { normalizeLibraryItem } from "@/lib/items/normalizeLibraryItem";
 import { useStoredItemRefs } from "@/composables/items/useStoredItemRefs";
 import { isUuid } from "@/lib/library/contentIdentity";
 import { inventoryItemRef } from "@/lib/itemRef";
+import { heldItem } from "@/rules/items/heldItem";
 import type { ItemRefColumns } from "@/lib/itemRef";
 
 export interface StoreItem extends ItemRefColumns {
@@ -54,6 +55,8 @@ export interface RawStoreItemRow extends ItemRefColumns {
   [key: string]: unknown;
   item: Item | null;
   library_item: Record<string, unknown> | null;
+  /** The base the entry is stocked on (#1359); null for an entry with none. */
+  base_item: Record<string, unknown> | null;
 }
 
 /** A joined `items(*)` embed can only ever resolve a vault reference —
@@ -61,14 +64,16 @@ export interface RawStoreItemRow extends ItemRefColumns {
  *  separately (#819). Embedding both and merging here means a shop can stock
  *  library content without a second round-trip per row. Exported for testing. */
 export function resolveStoreItemRow(row: RawStoreItemRow): StoreItem {
-  const { library_item, ...rest } = row;
-  return {
-    ...rest,
-    item: rest.item ?? (library_item ? normalizeLibraryItem(library_item) : null),
-  } as StoreItem;
+  const { library_item, base_item, ...rest } = row;
+  const entry = rest.item ?? (library_item ? normalizeLibraryItem(library_item) : null);
+  // On a base the ware is the composed item (its name, price and weight), under the whole reference as its id.
+  const item = entry && base_item ? heldItem(entry, normalizeLibraryItem(base_item)) : entry;
+  return { ...rest, item } as StoreItem;
 }
 
-const STORE_ITEM_SELECT = "*, item:items(*), library_item:library_items(*)";
+// `store_items` has two foreign keys to `library_items` (the entry and its base), so each embed names its column.
+const STORE_ITEM_SELECT =
+  "*, item:items(*), library_item:library_items!library_item_id(*), base_item:library_items!base_library_item_id(*)";
 
 async function fetchStoreItems(locationId: string): Promise<StoreItem[]> {
   const { data, error } = await supabase
@@ -279,22 +284,17 @@ export function useAddStoreItem() {
 /**
  * Bulk insert in a single request. Quick-fill previously fired one POST per
  * item (up to 99 concurrent), which jammed the connection pool and timed out
- * the store query. Duplicates are silently skipped via the
- * (location_id, item_id) unique constraint so filling against a stale view
- * is harmless.
- *
- * That guard is `item_id`-only (#819 added no equivalent index for
- * library_item_id), so two quick-fills that both pick the same library item
- * insert two rows rather than one being skipped — a known, narrow gap rather
- * than a silent one: still correct, just not deduplicated the way a vault
- * pick already is.
+ * the store query. Duplicates are silently skipped via the unique constraint
+ * on (location_id, item_id, library_item_id, base_library_item_id), which
+ * treats nulls as equal, so filling against a stale view is harmless for a
+ * vault item and a library one alike, and one entry on two bases stocks twice.
  */
 async function addStoreItems(inserts: StoreItemInsert[]): Promise<void> {
   const user = getCurrentUser();
   const rows = inserts.map((i) => ({ ...i, user_id: user!.id }));
   const { error } = await supabase
     .from("store_items")
-    .upsert(rows, { onConflict: "location_id,item_id", ignoreDuplicates: true });
+    .upsert(rows, { onConflict: "location_id,item_id,library_item_id,base_library_item_id", ignoreDuplicates: true });
   if (error) throw error;
 }
 

@@ -7,7 +7,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(32);
+select plan(34);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
 select ('11020000-0000-4000-8000-00000000000' || n)::uuid, '00000000-0000-0000-0000-000000000000',
@@ -67,6 +67,14 @@ select ('11020000-0000-4000-8000-00000000004' || n)::uuid, '11020000-0000-4000-8
        || case when n in (1, 2, 5) then jsonb_build_object('quality', 'fine')
                when n = 4 then jsonb_build_object('quality', 'shiny') else '{}'::jsonb end
 from generate_series(1, 5) as n;
+
+-- Two thrown weapons: a rare one the thrower knew, and one nobody has identified.
+insert into public.campaign_messages (id, campaign_id, user_id, sender_name, message, type, metadata)
+select ('11020000-0000-4000-8000-00000000004' || n)::uuid, '11020000-0000-4000-8000-0000000000c1',
+       '11020000-0000-4000-8000-000000000001', 'Pat', 'dropped Dagger', 'item_drop',
+       jsonb_build_object('item_id', '11020000-0000-4000-8000-0000000000b6', 'item_name', 'Thrown ' || n, 'quantity', 1, 'thrown', true,
+                          'is_identified', n = 6, 'item_rarity', case when n = 6 then 'rare' end)
+from generate_series(6, 7) as n;
 
 create function pg_temp.as_user(p_n int) returns void language sql as $$
   select set_config('request.jwt.claims',
@@ -196,6 +204,14 @@ select results_eq(
 select public.claim_item_drop('11020000-0000-4000-8000-000000000045', 'Pat', '11020000-0000-4000-8000-0000000000e2', null);
 select is((select count(*)::int from public.party_inventory where item_id = '11020000-0000-4000-8000-0000000000b5' and quality = 'fine' and quantity = 1),
   1, 'a claimed fine drop carries its quality onto the new row');
+
+-- Bug caught: an identified magic weapon coming back from its own throw unidentified, so its bonus was gone.
+select public.claim_item_drop('11020000-0000-4000-8000-000000000046', 'Pat', '11020000-0000-4000-8000-0000000000e2', null);
+select is((select is_identified from public.party_inventory where name = 'Thrown 6'), true,
+  'a claimed throw of a weapon its thrower knew comes back identified, whatever its rarity');
+select public.grab_item_drop('11020000-0000-4000-8000-000000000047', -1, null, 'Pat', '11020000-0000-4000-8000-0000000000e2');
+select is((select count(*)::int from public.party_inventory where item_id = '11020000-0000-4000-8000-0000000000b6' and name = 'Thrown 7' and not is_identified), 1,
+  'control: a grabbed throw of an unidentified one stays unidentified');
 
 select * from finish();
 rollback;

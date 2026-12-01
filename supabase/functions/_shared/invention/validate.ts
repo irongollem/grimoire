@@ -19,7 +19,7 @@ import { DAMAGE_TYPES } from "../../../../src/types/damage.types.ts";
 import { DEFENSE_BYPASSES, type DefenseBypass } from "../../../../src/types/statBlock.types.ts";
 import { formatCost, unitValue } from "./price.ts";
 import { scanProse } from "./prose.ts";
-import { inventionPassive } from "./passive.ts";
+import { inventionPassive, inventionWeaponMagic } from "./passive.ts";
 import { parseItemArmor } from "../../../../src/rules/items/itemRules.ts";
 import {
   ITEM_RARITIES,
@@ -244,6 +244,10 @@ function checkMechanicBudget(rarity: ItemRarity, mechanics: readonly InventionMe
   }
   const chargeEntries = mechanics.filter((m) => m.kind === "charges");
   if (chargeEntries.length > 1) errors.push("Declare charges once.");
+  // Bonuses of one kind add up where they apply, so a second entry would pass the rarity's limit one entry at a time.
+  for (const kind of ["attack_bonus", "ac_bonus", "save_bonus"] as const) {
+    if (mechanics.filter((m) => m.kind === kind).length > 1) errors.push(`Declare ${kind} once.`);
+  }
   let damageAvg = 0;
   let healAvg = 0;
   const resisted = new Set<string>();
@@ -413,7 +417,8 @@ function ideaIngredients(
 
 function refKey(r: InventionItemRef | null): string | null {
   if (r === null) return null;
-  return "item_id" in r ? `i:${r.item_id}` : `l:${r.library_item_id}`;
+  const on = r.base_library_item_id === undefined ? "" : `@${r.base_library_item_id}`;
+  return ("item_id" in r ? `i:${r.item_id}` : `l:${r.library_item_id}`) + on;
 }
 function sameIngredient(a: InventionIngredient, b: InventionIngredient): boolean {
   const ka = refKey(a.ref);
@@ -642,6 +647,8 @@ export function validateInvention(raw: unknown, ctx: InventionContext): Inventio
 
       const { passive: passiveEffects, unmapped } = inventionPassive(mechanics, { attuned: attune });
       adjustments.push(...unmapped);
+      const { weapon: weaponMagic, unmapped: weaponUnmapped } = inventionWeaponMagic(mechanics, type);
+      adjustments.push(...weaponUnmapped);
 
       const item: InventionNewItem = {
         name,
@@ -661,6 +668,7 @@ export function validateInvention(raw: unknown, ctx: InventionContext): Inventio
         damage_rolls: damageRolls,
         armor,
         passive: passiveEffects,
+        ...(weaponMagic === null ? {} : { weapon: weaponMagic }),
         properties,
         tags: [],
       };

@@ -32,7 +32,7 @@ export type LootDraftOutcome = { draft: LootDraft; error: null } | { draft: null
 
 /** The catalogue as the resolver reads it: id, name, rarity and type. The page resolves with the same rows. */
 export function toLootPool(items: readonly LootItemPoolRow[]): LootItemPoolRow[] {
-  return items.map((i) => ({ id: i.id, name: i.name, rarity: i.rarity, item_type: i.item_type }));
+  return items.map((i) => ({ id: i.id, name: i.name, rarity: i.rarity, item_type: i.item_type, bases: i.bases }));
 }
 
 /** How long a run waits for the catalogue to load before it gives up rather than resolve against nothing. */
@@ -66,7 +66,7 @@ export function useGenerateLootTable() {
         entries.push({
           id: crypto.randomUUID(),
           type: "item",
-          item_id: resolved.item.id,
+          item_id: resolved.reference,
           drop_chance: resolved.dropChance,
           dice: resolved.dice,
           fixed_qty: resolved.fixedQty,

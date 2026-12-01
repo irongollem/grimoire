@@ -15,6 +15,7 @@ CREATE TABLE public.npc_inventory (
     notes text,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     library_item_id text,
+    base_library_item_id text,
     CONSTRAINT npc_inventory_one_item_ref CHECK ((num_nonnulls(item_id, library_item_id) <= 1))
 );
 
@@ -23,6 +24,11 @@ CREATE TABLE public.npc_inventory (
 --
 ALTER TABLE ONLY public.npc_inventory
     ADD CONSTRAINT npc_inventory_pkey PRIMARY KEY (id);
+
+--
+-- Name: npc_inventory_base_library_item_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+CREATE INDEX npc_inventory_base_library_item_id_idx ON public.npc_inventory USING btree (base_library_item_id) WHERE (base_library_item_id IS NOT NULL);
 
 --
 -- Name: npc_inventory_campaign_id_idx; Type: INDEX; Schema: public; Owner: -
@@ -47,12 +53,18 @@ CREATE INDEX npc_inventory_npc_id_idx ON public.npc_inventory USING btree (npc_i
 --
 -- Name: npc_inventory_npc_item_unique; Type: INDEX; Schema: public; Owner: -
 --
-CREATE UNIQUE INDEX npc_inventory_npc_item_unique ON public.npc_inventory USING btree (npc_id, item_id) WHERE (item_id IS NOT NULL);
+CREATE UNIQUE INDEX npc_inventory_npc_item_unique ON public.npc_inventory USING btree (npc_id, item_id, base_library_item_id) NULLS NOT DISTINCT WHERE (item_id IS NOT NULL);
 
 --
 -- Name: npc_inventory_user_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 CREATE INDEX npc_inventory_user_id_idx ON public.npc_inventory USING btree (user_id);
+
+--
+-- Name: npc_inventory npc_inventory_base_library_item_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+ALTER TABLE ONLY public.npc_inventory
+    ADD CONSTRAINT npc_inventory_base_library_item_id_fkey FOREIGN KEY (base_library_item_id) REFERENCES public.library_items(id) ON DELETE RESTRICT;
 
 --
 -- Name: npc_inventory npc_inventory_campaign_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -110,6 +122,11 @@ CREATE TRIGGER npc_inventory_signal_update AFTER UPDATE ON public.npc_inventory 
 CREATE TRIGGER npc_inventory_updated_at BEFORE UPDATE ON public.npc_inventory FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();
 
 --
+-- Name: npc_inventory zz_item_base; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER zz_item_base BEFORE INSERT OR UPDATE OF item_id, library_item_id, base_library_item_id ON public.npc_inventory FOR EACH ROW EXECUTE FUNCTION private.enforce_item_base();
+
+--
 -- Name: npc_inventory zz_same_campaign_refs; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER zz_same_campaign_refs BEFORE INSERT OR UPDATE OF item_id, npc_id, campaign_id ON public.npc_inventory FOR EACH ROW EXECUTE FUNCTION private.enforce_same_campaign_refs('item_id', 'items', 'owned', 'npc_id', 'npcs', 'owned');
@@ -138,6 +155,11 @@ CREATE POLICY npc_inventory_select ON public.npc_inventory FOR SELECT USING ((((
 -- Name: npc_inventory npc_inventory_update; Type: POLICY; Schema: public; Owner: -
 --
 CREATE POLICY npc_inventory_update ON public.npc_inventory FOR UPDATE USING (((( SELECT auth.uid() AS uid) = user_id) OR ((campaign_id IS NOT NULL) AND private.is_campaign_dm(campaign_id)))) WITH CHECK ((((( SELECT auth.uid() AS uid) = user_id) AND ((campaign_id IS NULL) OR private.is_campaign_dm(campaign_id))) OR ((campaign_id IS NOT NULL) AND private.is_campaign_dm(campaign_id))));
+
+--
+-- Name: COLUMN npc_inventory.base_library_item_id; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.npc_inventory.base_library_item_id IS 'The base of an entry that has bases (items.bases), chosen from its list. Null for any other item.';
 
 --
 -- Name: COLUMN npc_inventory.library_item_id; Type: COMMENT; Schema: public; Owner: -

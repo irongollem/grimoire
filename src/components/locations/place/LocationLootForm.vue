@@ -5,6 +5,7 @@
 
       <template v-if="kind === 'item'">
         <EntityCombobox v-model="itemId" :options="itemOptions" placeholder="Find an Item Vault item…" />
+        <BasePicker v-if="needsBase" v-model="chosen" :entry-id="entryId" :bases="bases" />
         <div class="grid grid-cols-2 gap-2 sm:grid-cols-[7rem_1fr]">
           <label class="text-caption text-muted-foreground">Quantity <AppInput v-model.number="quantity" type="number" min="1" /></label>
           <label class="text-caption text-muted-foreground">Table label <AppInput v-model="label" placeholder="Optional label" /></label>
@@ -21,8 +22,10 @@
         <AppButton label="Roll" size="xs" variant="tinted" :icon="IconDiceRoll" :disabled="!lootTableId" @click="rollChest" />
 
         <div v-if="rolledAtoms.length || rolledUnresolved.length" class="flex flex-col gap-1 rounded-md border border-border bg-muted/40 p-2">
-          <p v-for="atom in rolledAtoms" :key="atom.atom_id" class="text-caption text-foreground truncate">
-            <template v-if="atom.type === 'item'">· {{ atom.item_name }}</template>
+          <p v-for="atom in rolledAtoms" :key="atom.atom_id" class="text-caption text-foreground">
+            <template v-if="atom.type === 'item'">· {{ atom.item_name }}
+              <LootAtomBase v-if="atom.item_id" :reference="atom.item_id" @change="rebase" />
+            </template>
             <template v-else>💰 <CoinAmount :coins="atom.coins ?? {}" size="sm" empty="nothing" /></template>
           </p>
           <p v-for="u in rolledUnresolved" :key="u.entry_id" class="text-caption-sm text-muted-foreground italic">
@@ -67,10 +70,12 @@ import { computed, ref, watch } from "vue";
 import { useCreateLootPlacement } from "@/composables/quests/useQuestFlow";
 import { useLootPool } from "@/composables/dungeon-features/useLootPool";
 import { itemRefColumns } from "@/lib/itemRef";
+import { useBaseChoice } from "@/composables/items/useBaseChoice";
 import { useLootChestAtoms } from "@/composables/dungeon-features/useLootChestAtoms";
 import { useLootTables } from "@/composables/dungeon-features/useLootTables";
 import { useImageUpload } from "@/composables/useImageUpload";
 import {
+  rebaseRolled,
   rollLootTable,
   unresolvedReasonLabel,
   type RolledLootEntry,
@@ -79,6 +84,8 @@ import {
 import { parseExpression, rollExpression } from "@/lib/dice/dice";
 import { hasCoins, type Coins } from "@/lib/currency/currency";
 import { IconClose, IconDiceRoll } from "@/lib/icons";
+import LootAtomBase from "@/components/dungeon-features/LootAtomBase.vue";
+import BasePicker from "@/components/items/BasePicker.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import CoinInput from "@/components/currency/CoinInput.vue";
@@ -122,9 +129,12 @@ const error = ref("");
 
 const lootTableOptions = computed(() => (lootTables.value ?? []).map((table) => ({ id: table.id, name: table.name })));
 const selectedLootTable = computed(() => (lootTables.value ?? []).find((table) => table.id === lootTableId.value) ?? null);
-const { itemsById, itemOptions } = useLootPool(
+const { itemsById, itemOptions, entries } = useLootPool(
   () => (selectedLootTable.value?.entries ?? []).flatMap((e) => (e.item_id ? [e.item_id] : [])),
 );
+
+// An entry with bases is prepared on one of them (#1359).
+const { entryId, bases, needsBase, reference, chosen } = useBaseChoice(itemId, entries);
 
 const { currency } = useCurrency();
 const { atoms: rolledAtoms, isLoading: atomsLoading } = useLootChestAtoms(rolledEntries);
@@ -154,6 +164,11 @@ function rollChest() {
   rolledEntries.value = rollLootTable(selectedLootTable.value, itemsById.value, currency.value);
 }
 
+/** The DM changes the base of a rolled item before the chest is prepared (#1359). */
+function rebase(from: string, to: string) {
+  rolledEntries.value = rebaseRolled(rolledEntries.value, from, to);
+}
+
 const uploadingChestImage = ref(false);
 function onChestFileChange(fileEvent: Event) {
   const file = (fileEvent.target as HTMLInputElement).files?.[0];
@@ -167,7 +182,7 @@ function onChestFileChange(fileEvent: Event) {
 }
 
 const canAdd = computed(() => {
-  if (kind.value === "item") return !!itemId.value && quantity.value > 0;
+  if (kind.value === "item") return reference.value !== null && quantity.value > 0;
   if (kind.value === "currency") return hasCoins(coins.value);
   return !!selectedLootTable.value && !atomsLoading.value && rolledAtoms.value.length > 0 && !!effectiveCap.value;
 });
@@ -216,7 +231,7 @@ async function add() {
         location_id: locationId,
         campaign_id: campaignId,
         kind: kind.value,
-        ...itemRefColumns(kind.value === "item" ? itemId.value : null),
+        ...itemRefColumns(kind.value === "item" ? reference.value : null),
         quantity: kind.value === "item" ? Math.max(1, Math.floor(quantity.value)) : 1,
         label: label.value.trim(),
         payload: kind.value === "currency" ? { coins: coins.value } : {},

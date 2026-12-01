@@ -10,7 +10,7 @@ function cand(id: string, quality: ItemQuality, reason: SlotCandidate["reason"] 
 
 const slot: IngredientSlot = {
   index: 0,
-  requirement: { item_id: "i", library_item_id: null, tags: null, quantity: 2 },
+  requirement: { item_id: "i", library_item_id: null, base_library_item_id: null, tags: null, quantity: 2 },
   ref: "i",
   tags: null,
   name: "Leather",

@@ -8,6 +8,7 @@ function output(position: number, ref: { item_id?: string; library_item_id?: str
     recipe_id: "r1",
     item_id: ref.item_id ?? null,
     library_item_id: ref.library_item_id ?? null,
+    base_library_item_id: null,
     quantity: 1,
     position,
   };

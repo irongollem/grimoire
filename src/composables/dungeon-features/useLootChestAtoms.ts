@@ -30,7 +30,8 @@ export function useLootChestAtoms(rolled: MaybeRefOrGetter<readonly RolledLootEn
             atom_id: crypto.randomUUID(),
             type: "item",
             item_id: entry.item_id,
-            item_name: entry.item_name,
+            // The composed item names it on its base; the roll's own name is the fallback before it is read.
+            item_name: item?.name ?? entry.item_name,
             item_image_url: entry.item_image_url ?? null,
             item_rarity: item?.rarity ?? null,
             item_is_container: item?.tags.includes("container") ?? false,

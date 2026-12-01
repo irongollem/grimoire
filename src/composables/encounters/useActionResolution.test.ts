@@ -184,6 +184,18 @@ describe("useActionResolution", () => {
       expect(hit.damageParts).toHaveLength(2);
       expect(overrideAttack(hit, { hit: false })).toMatchObject({ critical: false, damageParts: null });
     });
+
+    // Bug caught: the DM's override handing the damage of the plain entry back, so a hit made by hand on a dragon lost the weapon's extra against dragons.
+    it("overrideAttack adds a weapon's extra against the kind of the target the store knows", async () => {
+      const store = useEncounterRunStore();
+      store.availableMonsters = [{ ...monsterSource("m-dragon"), monster_type: "dragon" } as Monster];
+      promptRoll.mockResolvedValue(d20(2, 5));
+      const slayer: StatBlockEntry = { ...bite, structured: { ...bite.structured, attack: { ...(bite.structured.attack as NonNullable<typeof bite.structured.attack>), weapon: { magical: true, critFrom: 20, extra: [{ label: "Slayer", dice: "1d6", against: ["dragon"] }] } } } };
+      const { resolveAttack, overrideAttack } = useActionResolution();
+      const missed = await resolveAttack({ attacker: combatant("wolf"), entry: slayer, target: combatant("pc", { monster_id: "m-dragon", ac: "20" }), withinFiveFeet: false });
+      if (!missed) throw new Error("no outcome");
+      expect(overrideAttack(missed, { hit: true }).damageParts).toHaveLength(3);
+    });
   });
 
   // PHB 2014 "Making an Attack": a 1 always misses and a 20 always hits, whatever the AC. With no readable AC

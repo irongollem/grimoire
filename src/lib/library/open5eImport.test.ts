@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetchOpen5eItems, magicArmorMechanics, mapOpen5eV2Armor, mapOpen5eV2Weapon, mapOpen5eV2MagicItem } from "@/lib/library/open5eImport";
+import { fetchOpen5eItems, magicArmorMechanics, magicWeaponMechanics, mapOpen5eV2Armor, mapOpen5eV2Weapon, mapOpen5eV2MagicItem } from "@/lib/library/open5eImport";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -137,6 +137,17 @@ describe("shield, ammunition and magic armor classification (#956)", () => {
     expect(item.item_type).toBe("ammunition");
   });
 
+  // Bug caught: a re-import filing the 2024 SRD's ammunition (category "Weapon", no weapon on it) as weapons with no tags, so no bow could load it.
+  it.each([
+    ["Ammunition (+1)", "Weapon", ["arrow", "bolt", "bullet", "needle", "firearm-bullet"]],
+    ["Phase Arrow", "Weapon", ["arrow"]],
+    ["Sling Stone of Screeching", "Ammunition", ["bullet"]],
+    ["Angry Hornet", "Ammunition", []],
+  ])("files %s as ammunition with the kinds its name says", (name, category, tags) => {
+    const item = mapOpen5eV2MagicItem(magic({ name, category: { name: category, key: category.toLowerCase() } }), new Map());
+    expect({ type: item.item_type, tags: item.tags }).toEqual({ type: "ammunition", tags });
+  });
+
   it("writes a magic armor's bonus as an effect on top of its base armour", () => {
     expect(magicArmorMechanics("Breastplate (+2)")).toEqual({ passive: [{ kind: "ac_bonus", add: [{ kind: "flat", value: 2 }] }] });
     expect(magicArmorMechanics("Chain Mail (+1)")).toEqual({ passive: [{ kind: "ac_bonus", add: [{ kind: "flat", value: 1 }] }] });
@@ -193,6 +204,21 @@ describe("weapon range and category", () => {
   it("mapOpen5eV2MagicItem takes a magic weapon's range from the base weapon it wraps", () => {
     const item = mapOpen5eV2MagicItem(longbowPlusOne, new Map([[longbow.key, longbow]]));
     expect(item.weapon_range).toBe("150/600 ft.");
+  });
+
+  // Bug caught: a "+1" magic weapon importing with no mechanics, so it attacked and hurt exactly like a mundane one (#1359).
+  it("writes a magic weapon's +N as attack, damage and magical, and any other magic weapon as magical", () => {
+    const base = new Map([[longbow.key, longbow]]);
+    expect(mapOpen5eV2MagicItem(longbowPlusOne, base).mechanics).toEqual({ weapon: { attack: 1, damage: 1, magical: true } });
+    expect(mapOpen5eV2MagicItem({ ...longbowPlusOne, name: "Longbow of Warning" }, base).mechanics).toEqual({ weapon: { magical: true } });
+    expect(magicWeaponMechanics("Weapon (+3)")).toEqual({ weapon: { attack: 3, damage: 3, magical: true } });
+  });
+
+  // Bug caught: magic ammunition's +N ignored, or plain magic ammunition given a bonus it does not state.
+  it("writes magic ammunition's +N, and nothing for ammunition that states none", () => {
+    const ammo = (name: string) => mapOpen5eV2MagicItem({ ...longbowPlusOne, name, weapon: null, category: { name: "Ammunition", key: "ammunition" } }, new Map());
+    expect(ammo("Arrow (+2)").mechanics).toEqual({ weapon: { attack: 2, damage: 2, magical: true } });
+    expect(ammo("Arrow of Slaying").mechanics).toEqual({});
   });
 
   it("mapOpen5eV2MagicItem throws when the wrapped base weapon was not fetched", () => {

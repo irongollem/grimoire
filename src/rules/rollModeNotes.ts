@@ -21,7 +21,7 @@ function targetsOf(test: D20Test): DisadvantageTarget[] | null {
     case "any":
       return ["attack rolls", "ability checks", "saving throws"];
     case "attack":
-      return test.delivery === undefined && test.with === undefined && test.within_five_feet === undefined ? ["attack rolls"] : null;
+      return test.delivery === undefined && test.with === undefined && test.weapon === undefined && test.within_five_feet === undefined ? ["attack rolls"] : null;
     case "check":
       return test.abilities === undefined && test.skills === undefined && test.unproficient_only === undefined && test.skill_only === undefined ? ["ability checks"] : null;
     case "save":

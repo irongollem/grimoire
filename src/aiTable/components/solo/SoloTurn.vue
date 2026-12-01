@@ -125,7 +125,9 @@ const emit = defineEmits<{
   draw: [rowId: string];
 }>();
 
-const { all: attacks, carriedWeapons } = usePcAttackRows(() => member);
+const { all: rows, carriedWeapons } = usePcAttackRows(() => member);
+// The off-hand attack is a Bonus Action after the Attack action, which this board does not model: never offered as the Action.
+const attacks = computed(() => rows.value.filter((row) => row.offHand !== true));
 
 const pct = (n: number, of: number) => (of > 0 ? Math.min(100, Math.max(0, (n / of) * 100)) : 0);
 const hpPct = computed(() => pct(hp.hp, hp.maxHp));

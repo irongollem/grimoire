@@ -37,6 +37,7 @@ export function useThrownWeapon() {
         isContainer: false,
         quality: drop.quality,
         thrown: true,
+        isIdentified: drop.identified,
       });
     } catch (e) {
       reportChatFailure(e, "drop the thrown weapon to the chat");

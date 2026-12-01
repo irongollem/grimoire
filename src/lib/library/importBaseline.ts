@@ -3,7 +3,7 @@ import type { Json } from "../../types/database.generated.ts";
 /**
  * Protecting what an admin (or a later enhancement pass) wrote over an imported row. A re-import refreshes an owned field
  * only while the row still holds what the import last wrote there, which the row remembers in `provenance.imported`.
- * One implementation for every importer: the class features' `mechanics` and an item's `armor` and `mechanics` both
+ * One implementation for every importer: the class features' `mechanics` and an item's `armor`, `mechanics` and `bases` both
  * use it, so the rule cannot drift between them. Pure; relative imports only.
  */
 
@@ -24,7 +24,7 @@ export function jsonEqual(a: unknown, b: unknown): boolean {
 /** A value nobody has filled in: the column default of an unedited field. */
 function isEmptyValue(value: unknown): boolean {
   if (value === null || value === undefined || value === false) return true;
-  return typeof value === "object" && !Array.isArray(value) && Object.keys(value).length === 0;
+  return typeof value === "object" && Object.keys(value).length === 0;
 }
 
 export function asRecord(value: unknown): Record<string, unknown> {
@@ -69,11 +69,15 @@ export function mergeOwnedFields(
   return { update, kept, baseline };
 }
 
-/** The `armor` and `mechanics` of a library item that a re-import protects. */
-export const ITEM_OWNED_FIELDS = ["armor", "mechanics"] as const;
+/**
+ * What of a library item a re-import protects: its rules (`bases` are the library's own, #1359: the importer never reads any), the tags the
+ * rules read (which weapons ammunition fits), and the
+ * facts the library has corrected or filled in where the source is empty or wrong.
+ */
+export const ITEM_OWNED_FIELDS = ["armor", "mechanics", "bases", "tags", "cost", "weight", "damage_rolls", "item_type", "requires_attunement"] as const;
 
 /**
- * The row a re-import writes for an item that already exists: the incoming row with `armor` and `mechanics` kept as the
+ * The row a re-import writes for an item that already exists: the incoming row with its owned fields kept as the
  * stored row has them wherever they no longer equal what the import last wrote there, and the baseline brought forward.
  * `kept` names the fields left alone, for the report. A row with no stored twin is written as it comes, with a fresh baseline.
  */
@@ -82,7 +86,7 @@ export function mergeImportedItem<T extends Record<string, unknown>>(
   incoming: T,
 ): { row: T; kept: string[] } {
   if (current === null) {
-    return { row: { ...incoming, provenance: { ...asRecord(incoming.provenance), imported: baselineOf(ITEM_OWNED_FIELDS, incoming) } }, kept: [] };
+    return { row: { ...incoming, provenance: { ...asRecord(incoming.provenance), imported: baselineOf(ITEM_OWNED_FIELDS.filter((f) => f in incoming), incoming) } }, kept: [] };
   }
   const { update, kept, baseline } = mergeOwnedFields(ITEM_OWNED_FIELDS, current, incoming);
   const row: Record<string, unknown> = { ...incoming };
@@ -97,7 +101,32 @@ export interface StoredItemRules {
   source_record_key: string;
   armor: unknown;
   mechanics: unknown;
+  bases: unknown;
+  tags: unknown;
+  cost: unknown;
+  weight: unknown;
+  damage_rolls: unknown;
+  item_type: unknown;
+  requires_attunement: unknown;
   provenance: unknown;
+}
+
+/**
+ * The incoming rows that still have a row of their own (#1359): the library keeps one entry per magic item, so a book's "Flame Tongue
+ * (Longsword)" is one of an entry's bases, whose `provenance.folded` names the records it stands for. Importing one again would bring
+ * the repeated row back.
+ */
+export function withoutFolded<T extends { source_document_key?: string | null; source_record_key?: string | null }>(rows: readonly T[], stored: readonly StoredItemRules[]): T[] {
+  const folded = new Set(
+    stored.flatMap((s) => {
+      const keys = asRecord(s.provenance).folded;
+      return Array.isArray(keys) ? keys.map((key) => `${s.source_document_key}\u0000${String(key)}`) : [];
+    }),
+  );
+  return rows.filter((row) => {
+    const identity = identityOf(row);
+    return identity === null || !folded.has(identity);
+  });
 }
 
 /** A row's source identity, or null for a row that has none and so cannot have a stored twin. */

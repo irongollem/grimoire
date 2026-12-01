@@ -134,7 +134,7 @@ describe("conditionToggle: a toggle that gives a condition", () => {
   // The Rage riders ride a Strength melee attack and, in 2024, an unarmed strike. Bug caught: the rider's toggle key and the toggle's drifting apart.
   it("rides the attacks its riders ride", () => {
     const toggle = conditionToggle(rageSheet(), "pm-1");
-    expect(toggle !== null && toggleRides(rageSheet(), "pm-1", toggle, { kind: "weapon", melee: true, finesse: false, ranged: false, usesStrength: true })).toBe(true);
+    expect(toggle !== null && toggleRides(rageSheet(), "pm-1", toggle, { kind: "weapon", melee: true, finesse: false, ranged: false, usesStrength: true, hands: 1, otherWeapon: false })).toBe(true);
     expect(toggle !== null && toggleRides(rageSheet(), "pm-1", toggle, { kind: "unarmed" })).toBe(false);
     const t24 = conditionToggle(rageSheet("2024"), "pm-1");
     expect(t24 !== null && toggleRides(rageSheet("2024"), "pm-1", t24, { kind: "unarmed" })).toBe(true);

@@ -122,7 +122,7 @@ describe("useDmNote", () => {
     expect(mocks.updates).toEqual([{ table: "npcs", patch: { notes: doc("new") }, id: "n1" }]);
     expect(mocks.upserts).toHaveLength(1);
     expect(mocks.upserts[0].row).toMatchObject({
-      user_id: "me", campaign_id: "camp-1", entity_type: "npc", entity_id: "n1", entity_label: "Brenna",
+      user_id: "me", campaign_id: "camp-1", entity_type: "npc", entity_id: "n1",
     });
     expect(mocks.upserts[0].opts).toEqual({ onConflict: "user_id,campaign_id,entity_type,entity_id" });
   });
@@ -218,7 +218,7 @@ describe("useDmNote", () => {
       entity_type: "deity", entity_id: "d1", is_private: true, shared_with_dm: false, written_as_dm: true, campaign_id: "camp-of-tyr",
     }));
     expect(mocks.updates).toHaveLength(0);
-    expect(mocks.upserts[0].row).toMatchObject({ entity_type: "deity", entity_label: "Tyr" });
+    expect(mocks.upserts[0].row).toMatchObject({ entity_type: "deity" });
   });
 
   it("files a hero's note under no campaign, since a hero is app-wide", async () => {

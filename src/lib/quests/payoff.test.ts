@@ -43,6 +43,7 @@ function loot(overrides: Partial<LootPlacement> & { id: string }): LootPlacement
     kind: "item",
     item_id: null,
     library_item_id: null,
+    base_library_item_id: null,
     quantity: 1,
     label: "Tally-stick of the widow",
     payload: {},

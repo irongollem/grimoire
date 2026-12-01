@@ -114,6 +114,10 @@ export const RIDER_TARGETS = [
   "melee_strength",
   /** A finesse or ranged weapon attack (Sneak Attack). */
   "finesse_or_ranged",
+  /** A melee weapon wielded in one hand with no other weapon held; a shield is fine (Dueling). */
+  "one_handed_alone",
+  /** A melee weapon with the two-handed or versatile property, wielded with two hands (Great Weapon Fighting). */
+  "melee_two_hands",
   "unarmed",
   "spell",
 ] as const;
@@ -178,6 +182,19 @@ export type DamageRider = {
   against?: string[];
   /** The `label` of the rider on this feature that this one rides with: added only where that one is (Divine Smite's extra die). */
   with?: string;
+};
+
+/**
+ * A rule about the weapon's damage dice themselves (Great Weapon Fighting): which attacks it covers (`applies_to`, the
+ * same targets a rider has), whose dice (`which`: the weapon's own, or every damage die of the roll), and what it does to
+ * a die: `reroll_up_to` rolls a die again once when it lands at or below that number and keeps the new face (2014),
+ * `treat_below_as` counts a lower face as that number (2024). Either or both may be given.
+ */
+export type WeaponDiceRule = {
+  applies_to: RiderTarget;
+  which: "weapon" | "all";
+  reroll_up_to?: number;
+  treat_below_as?: number;
 };
 
 /** A state the player switches on and that ends by itself (Rage). */
@@ -340,6 +357,8 @@ export type FeatureMechanics = {
   uses?: FeatureUses;
   scaling?: FeatureScaling;
   riders?: DamageRider[];
+  /** What the feature does to the weapon's own damage dice (Great Weapon Fighting's rerolls). */
+  weapon_dice?: WeaponDiceRule[];
   toggle?: FeatureToggle;
   actions?: SubAction[];
   /** What using the feature itself rolls (a thunder save forced on an attacker). Sub-actions carry their own. */

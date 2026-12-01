@@ -252,7 +252,7 @@ serve(withCors(async (req: Request) => {
           type: "item_drop",
           metadata: {
             ...itemRefColumns(drop.itemRef),
-            item_name: drop.name, item_rarity: drop.rarity, quantity: 1, is_container: false, quality: drop.quality, thrown: true,
+            item_name: drop.name, item_rarity: drop.rarity, quantity: 1, is_container: false, quality: drop.quality, thrown: true, is_identified: drop.identified,
             quantity_remaining: 1, claims: [], image_url: drop.imageUrl, description: drop.description,
             claimed_by_user_id: null, claimed_by_name: null, claimed_party_member_id: null,
             for_party_member_id: memberId,

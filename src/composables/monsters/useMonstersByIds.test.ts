@@ -32,15 +32,11 @@ function run<T>(setup: () => T): T {
 beforeEach(() => {
   fake.reset();
   fake.seed("library_monsters", [
-    { id: "srd_wolf", name: "Wolf", image_url: "lib.webp", portrait_focal_point: null },
-    { id: "srd_bear", name: "Bear", image_url: "bear.webp", portrait_focal_point: null },
+    { id: "srd_wolf", name: "Wolf", image_url: "art.webp", portrait_focal_point: null },
+    { id: "srd_bear", name: "Bear", image_url: "bear-art.webp", portrait_focal_point: null },
   ]);
   // A stored reference outlives the DM's source, ruleset and campaign choices (#597, #961).
   fake.seed("monsters", [{ id: UUID_A, name: "Homebrew", image_url: null, campaign_id: "some-other-campaign", user_id: "someone" }]);
-  fake.seed("library_monster_art_canonical", [
-    { entry_id: "srd_wolf", image_url: "art.webp", cutout_url: null, portrait_focal_point: null },
-    { entry_id: "srd_bear", image_url: "bear-art.webp", cutout_url: null, portrait_focal_point: null },
-  ]);
 });
 
 /** The by-id fetch waits one macrotask to batch ids, so let that window close before the queries resolve. */
@@ -76,16 +72,18 @@ describe("useMonstersByIds", () => {
     expect(fake.calls.map((c) => c.target)).toEqual(["library_monsters"]);
   });
 
-  it("merges the caller's own art over the canonical picture, never another account's", async () => {
-    fake.seed("library_monster_art", [
-      { entry_id: "srd_wolf", user_id: "someone-else", image_url: "theirs.webp", cutout_url: null, portrait_focal_point: null },
+  it("lays the caller's own art over the row's picture, never another account's or another kind's", async () => {
+    // Fails on a read that drops the user filter (another account's picture shows) or the kind filter (a spell sharing the id shows).
+    fake.seed("library_art_overrides", [
+      { kind: "spell", entry_id: "srd_wolf", user_id: "user-1", image_url: "spell-art.webp", cutout_url: null, portrait_focal_point: null },
+      { kind: "monster", entry_id: "srd_wolf", user_id: "someone-else", image_url: "theirs.webp", cutout_url: null, portrait_focal_point: null },
     ]);
     const stranger = run(() => useMonstersByIds(["srd_wolf"], { withArt: true }));
     await settle();
     expect(stranger.data.value.get("srd_wolf")?.image_url).toBe("art.webp");
 
-    fake.seed("library_monster_art", [
-      { entry_id: "srd_bear", user_id: "user-1", image_url: "mine.webp", cutout_url: null, portrait_focal_point: null },
+    fake.seed("library_art_overrides", [
+      { kind: "monster", entry_id: "srd_bear", user_id: "user-1", image_url: "mine.webp", cutout_url: null, portrait_focal_point: null },
     ]);
     const mine = run(() => useMonstersByIds(["srd_bear"], { withArt: true }));
     await settle();

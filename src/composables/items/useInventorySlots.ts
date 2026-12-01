@@ -84,6 +84,7 @@ export function useInventorySlots({
     const references = {
       item_id: item.item_id,
       library_item_id: item.library_item_id,
+      base_library_item_id: item.base_library_item_id,
     };
     const newlyResolvedReferences = !inventoryItemRef(item) && resolvedItem
       ? itemRefColumns(resolvedItem.id)

@@ -45,4 +45,31 @@ describe("item armor and mechanics over MCP", () => {
     expect(item.create?.fields.armor?.description).toContain('"kind":"body"');
     expect(item.create?.fields.mechanics?.description).toContain("ac_bonus");
   });
+
+  // Bug caught: weapon magic undocumented for an agent, or accepted malformed over MCP.
+  it("documents and validates mechanics.weapon", () => {
+    expect(item.create?.fields.mechanics?.description).toContain('"weapon"');
+    expect(() => validateFields(item, { name: "x", mechanics: { weapon: { attack: 1, damage: 1, magical: true } } }, { partial: false })).not.toThrow();
+    expect(() => validateFields(item, { name: "x", mechanics: { weapon: { bonus: 1 } } }, { partial: false })).toThrow(/mechanics\.weapon\.bonus: unknown key/);
+  });
+});
+
+describe("item bases over MCP (#1359)", () => {
+  const bases = { name: "{base} of Wounding", items: [{ item: "srd_longsword" }, { item: "srd_greatsword" }] };
+
+  // Bug caught: `bases` not writable, so an agent could only create one row per base again.
+  it("accepts a list of bases", () => {
+    expect(validateFields(item, { name: "Wounding", item_type: "weapon", bases }, { partial: false }).bases).toEqual(bases);
+  });
+
+  // Bug caught: a base listed twice, or a name pattern that cannot place the base, stored because only the shape of the object was checked.
+  it("refuses a duplicate base and a name without {base}, with the sentence that says why", () => {
+    expect(() => validateFields(item, { name: "x", bases: { items: [{ item: "a" }, { item: "a" }] } }, { partial: false })).toThrow(/listed twice/);
+    expect(() => validateFields(item, { name: "x", bases: { name: "Wounding", items: [{ item: "a" }] } }, { partial: false })).toThrow(/\{base\}/);
+  });
+
+  // Bug caught: an empty list stored, which the database refuses with no reason the agent can act on.
+  it("refuses an empty list", () => {
+    expect(() => validateFields(item, { name: "x", bases: { items: [] } }, { partial: false })).toThrow(/at least one base/);
+  });
 });

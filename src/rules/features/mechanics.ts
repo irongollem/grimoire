@@ -28,6 +28,7 @@ import {
   type SubAction,
   type UsesAmount,
   type UsesCost,
+  type WeaponDiceRule,
 } from "./mechanics.types.ts";
 import { parseAddList, parseEffect } from "./effectParse.ts";
 import { parsePassive } from "./parsePassive.ts";
@@ -330,6 +331,43 @@ function parseRider(value: unknown, path: string, errors: string[]): DamageRider
     } else errors.push(`${path}.cost: expected spell_slot or uses`);
   }
   return rider;
+}
+
+const WEAPON_DICE_KEYS = ["applies_to", "which", "reroll_up_to", "treat_below_as"];
+
+function parseWeaponDice(value: unknown, path: string, errors: string[]): WeaponDiceRule | null {
+  if (!isRecord(value)) {
+    errors.push(`${path}: expected an object`);
+    return null;
+  }
+  const unknown = Object.keys(value).filter((k) => !WEAPON_DICE_KEYS.includes(k));
+  if (unknown.length > 0) {
+    errors.push(`${path}: unknown key '${unknown[0]}'`);
+    return null;
+  }
+  if (!isMember(RIDER_TARGETS, value.applies_to)) {
+    errors.push(`${path}.applies_to: unknown target '${String(value.applies_to)}'`);
+    return null;
+  }
+  if (value.which !== "weapon" && value.which !== "all") {
+    errors.push(`${path}.which: expected weapon or all`);
+    return null;
+  }
+  const rule: WeaponDiceRule = { applies_to: value.applies_to, which: value.which };
+  for (const key of ["reroll_up_to", "treat_below_as"] as const) {
+    const n = value[key];
+    if (n === undefined) continue;
+    if (!isCount(n) || n < 1) {
+      errors.push(`${path}.${key}: expected a whole number of at least 1`);
+      return null;
+    }
+    rule[key] = n;
+  }
+  if (rule.reroll_up_to === undefined && rule.treat_below_as === undefined) {
+    errors.push(`${path}: give reroll_up_to or treat_below_as, or the rule does nothing`);
+    return null;
+  }
+  return rule;
 }
 
 function parseToggle(value: unknown, errors: string[]): FeatureToggle | null {
@@ -655,6 +693,17 @@ export function parseMechanics(value: unknown): { mechanics: FeatureMechanics; e
         if (rider) riders.push(rider);
       });
       if (riders.length > 0) mechanics.riders = riders;
+    }
+  }
+  if (value.weapon_dice !== undefined) {
+    if (!Array.isArray(value.weapon_dice)) errors.push("weapon_dice: expected a list");
+    else {
+      const rules: WeaponDiceRule[] = [];
+      value.weapon_dice.forEach((r, i) => {
+        const rule = parseWeaponDice(r, `weapon_dice[${i}]`, errors);
+        if (rule) rules.push(rule);
+      });
+      if (rules.length > 0) mechanics.weapon_dice = rules;
     }
   }
   if (value.actions !== undefined) {

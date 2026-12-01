@@ -62,7 +62,7 @@ describe("createIdentityChangeGate", () => {
 describe("resetForNewIdentity", () => {
   // A key that names no user but whose answer depends on the caller: the
   // library art entries merge the caller's own overrides over canonical art.
-  const ART = ["library-monster-art", "entries", ["srd_owlbear"]];
+  const ART = ["library-art-overrides", "monster", "entries", ["srd_owlbear"]];
   const SHARED = ["library-species"];
   const isShared = (key: readonly unknown[]) => key[0] === SHARED[0];
 

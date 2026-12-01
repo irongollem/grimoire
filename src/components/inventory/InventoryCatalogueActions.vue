@@ -5,15 +5,16 @@
       <AppButton variant="primary" size="sm" label="Retry link" :disabled="busy" @click="link(pendingLink.id)" />
     </template>
     <template v-else-if="mode === 'link'">
-      <form class="space-y-2" @submit.prevent="link(pickedId)">
+      <form class="space-y-2" @submit.prevent="link(reference)">
         <EntityCombobox v-model="pickedId" :options="catalogue" placeholder="Find an item to link…">
           <template #option="{ opt }">
             <span class="min-w-0 flex-1 truncate">{{ opt.name }}</span>
-            <span class="shrink-0 text-caption-sm capitalize text-muted-foreground">{{ opt.rarity }}</span>
+            <span class="shrink-0 text-caption-sm text-muted-foreground">{{ ITEM_RARITY_LABELS[opt.rarity] }}</span>
           </template>
         </EntityCombobox>
+        <BasePicker v-if="needsBase" v-model="chosen" :entry-id="entryId" :bases="bases" />
         <div class="flex flex-wrap gap-2">
-          <AppButton type="submit" variant="primary" size="sm" label="Link item" :disabled="!pickedId || busy" />
+          <AppButton type="submit" variant="primary" size="sm" label="Link item" :disabled="!reference || busy" />
           <AppButton variant="ghost" size="sm" label="Cancel" :disabled="busy" @click="cancel" />
         </div>
       </form>
@@ -43,11 +44,14 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref, watch } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import BasePicker from "@/components/items/BasePicker.vue";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
+import { useBaseChoice } from "@/composables/items/useBaseChoice";
 import { useLinkInventoryCatalogueItem } from "@/composables/items/usePartyInventory";
 import { useToast } from "@/composables/useToast";
 import { uniqueCatalogueMatch } from "@/lib/items/itemCatalogueNames";
 import type { PartyInventoryItem } from "@/types/inventory.types";
+import { ITEM_RARITY_LABELS } from "@/types/item.types";
 import type { Item, ItemIndexEntry } from "@/types/item.types";
 
 const InventoryCatalogueCreate = defineAsyncComponent(() => import("./InventoryCatalogueCreate.vue"));
@@ -61,6 +65,8 @@ const { mutateAsync: updateLink } = useLinkInventoryCatalogueItem();
 const toast = useToast();
 const mode = ref<"link" | "manual" | "ai" | null>(null);
 const pickedId = ref("");
+// A linked entry with bases is linked on one of them (#1359).
+const { entryId, bases, needsBase, reference, chosen } = useBaseChoice(pickedId, () => catalogue);
 const pendingLink = ref<Item | null>(null);
 const errorMessage = ref<string | null>(null);
 const authoring = ref(false);
@@ -79,7 +85,7 @@ function cancel() {
   mode.value = null;
 }
 
-async function link(catalogueId: string) {
+async function link(catalogueId: string | null) {
   if (!catalogueId || linking.value) return;
   linking.value = true;
   errorMessage.value = null;

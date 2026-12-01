@@ -22,6 +22,13 @@ describe("ItemEffectsBlock", () => {
     expect(empty.emitted("update:mechanics")?.at(-1)).toEqual([{ passive: [newPassive("d20_mode")] }]);
   });
 
+  // Bug caught: editing the effects replacing the whole mechanics, wiping a weapon's own magic.
+  it("keeps the weapon magic when the effects change", async () => {
+    const w = mount(ItemEffectsBlock, { props: { mechanics: { passive: [newPassive("ac_bonus")], weapon: { attack: 1 } } } });
+    await w.find('button[aria-label="Remove"]').trigger("click");
+    expect(w.emitted("update:mechanics")?.at(-1)).toEqual([{ weapon: { attack: 1 } }]);
+  });
+
   it("shows the errors it is given", () => {
     expect(mount(ItemEffectsBlock, { props: { mechanics: {}, errors: ["mechanics.passive[0].kind: unknown"] } }).text()).toContain("mechanics.passive[0]");
   });

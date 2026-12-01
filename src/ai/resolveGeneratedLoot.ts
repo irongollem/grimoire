@@ -2,6 +2,8 @@ import type { LootEntryAiResult } from "./types";
 import { ITEM_RARITIES, ITEM_TYPES, type ItemRarity, type ItemType } from "@/types/item.types";
 import { parseExpression, maxExpression } from "@/lib/dice/dice";
 import type { Coins, CurrencyConfig } from "@/lib/currency/currency";
+import { baseNamed, findNamed, refNamed } from "@/rules/items/namedItem";
+import type { ItemBases } from "@/types/itemRules.types";
 
 /**
  * App-side half of #602: the loot generator returns item *names*, not ids.
@@ -27,6 +29,8 @@ export interface LootItemPoolRow {
   name: string;
   rarity: string;
   item_type: string;
+  /** The bases an entry comes on (#1359): the table gets one of them, chosen at random, which the DM can change. */
+  bases?: ItemBases | null;
 }
 
 export type ResolvedLootEntry =
@@ -34,6 +38,8 @@ export type ResolvedLootEntry =
     kind: "item";
     /** The vault row the model's `item_name` matched. */
     item: LootItemPoolRow;
+    /** The reference the table stores: an entry with bases is on the one the name says, else on a random one. */
+    reference: string;
     /** The name as the model wrote it — may differ in case/whitespace from `item.name`. */
     generatedName: string;
     dropChance: number;
@@ -64,17 +70,6 @@ export type ResolvedLootEntry =
     /** Why it could not become a real entry — shown in the panel. */
     reason: string;
   };
-
-/** Trim + lowercase; first pool row with a given name wins a collision — the
- *  merged catalogue already puts the DM's own shadowing row first. */
-function buildNameIndex(pool: LootItemPoolRow[]): Map<string, LootItemPoolRow> {
-  const index = new Map<string, LootItemPoolRow>();
-  for (const item of pool) {
-    const key = item.name.trim().toLowerCase();
-    if (!index.has(key)) index.set(key, item);
-  }
-  return index;
-}
 
 /** 1–100 integer, clamped rather than rejected: a model that returns 0 or 140
  *  meant "never"/"always", and a whole entry is not worth discarding over a
@@ -147,8 +142,10 @@ function isItemType(value: unknown): value is ItemType {
  */
 function resolveEntry(
   entry: LootEntryAiResult,
-  nameIndex: Map<string, LootItemPoolRow>,
+  pool: LootItemPoolRow[],
+  baseName: (id: string) => string | undefined,
   currency: CurrencyConfig,
+  rng: () => number,
 ): ResolvedLootEntry {
   const dropChance = normalizeDropChance(entry.drop_chance);
   const notes = cleanString(entry.notes);
@@ -194,7 +191,8 @@ function resolveEntry(
     return { kind: "unresolved", generatedName: "(unnamed item)", reason: "the entry named no item" };
   }
 
-  const item = nameIndex.get(generatedName.toLowerCase());
+  // First pool row of that name wins a collision: the merged catalogue already puts the DM's own shadowing row first.
+  const item = findNamed(pool, generatedName);
   if (!item) {
     return {
       kind: "unresolved",
@@ -203,7 +201,7 @@ function resolveEntry(
     };
   }
 
-  return { kind: "item", item, generatedName, dropChance, dice, fixedQty, notes };
+  return { kind: "item", item, reference: refNamed(item, generatedName, baseName, rng), generatedName, dropChance, dice, fixedQty, notes };
 }
 
 /**
@@ -215,26 +213,30 @@ export function resolveGeneratedLoot(
   entries: LootEntryAiResult[],
   pool: LootItemPoolRow[],
   currency: CurrencyConfig,
+  rng: () => number = Math.random,
 ): ResolvedLootEntry[] {
-  const nameIndex = buildNameIndex(pool);
+  const nameOf = new Map(pool.map((row) => [row.id, row.name]));
+  const baseName = (id: string) => nameOf.get(id);
   const seenItemIds = new Set<string>();
 
   return entries.map((entry) => {
-    const resolved = resolveEntry(entry, nameIndex, currency);
+    const resolved = resolveEntry(entry, pool, baseName, currency, rng);
     // A model that lists the same sword twice produces two entries that each
     // roll independently — which reads as a bug in the table, not as variety.
     // The duplicate is surfaced rather than merged: the DM may well have
     // wanted two chances at it, and silently collapsing entries is the kind of
     // edit that gets noticed only mid-session.
     if (resolved.kind === "item") {
-      if (seenItemIds.has(resolved.item.id)) {
+      // Two bases the model named are two items; an entry it left open twice is the same one twice.
+      const key = baseNamed(resolved.item, resolved.generatedName, baseName) === null ? resolved.item.id : resolved.reference;
+      if (seenItemIds.has(key)) {
         return {
           kind: "unresolved" as const,
           generatedName: resolved.generatedName,
           reason: "already listed by an earlier entry",
         };
       }
-      seenItemIds.add(resolved.item.id);
+      seenItemIds.add(key);
     }
     return resolved;
   });

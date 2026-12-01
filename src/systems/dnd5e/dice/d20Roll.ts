@@ -18,6 +18,8 @@ export function modeTakesEffect(counts: Partial<Record<DieSize, number>>): boole
  *   other die, or for several d20s.
  * - Any kept d20 showing 20 is a crit, showing 1 a fumble. With several d20s and
  *   no mode, every d20 counts.
+ * - `extras.critFrom` widens the crit range (a Champion's 19): a kept d20 at or above it is a crit. It is only "critical if it
+ *   hits"; whether the attack hits is the DM's comparison, and a natural 20 is a crit however high the range starts.
  * - The label gets " (Adv)" / " (Dis)" only where the mode takes effect: a lone d20.
  * - A floor (Reliable Talent) raises a lone d20, kept, below it to the floor, in the
  *   total and in the shown die. Crit and fumble still read the natural die: a
@@ -38,10 +40,14 @@ export function scoreRoll(
   const floor = modeTakesEffect(counts) ? (extras.floor ?? null) : null;
   /** A kept d20 raised to the floor; any other die is as rolled. */
   const counted = (sides: DieSize, val: number): number => (sides === 20 && floor !== null && val < floor ? floor : val);
+  // The weapon's or the character's wider critical range; a natural 20 always counts, whatever is asked.
+  const critFrom = extras.critFrom === undefined ? 20 : Math.min(20, extras.critFrom);
   const mode = toRollMode(modeKey);
   const breakdown: DieResult[] = [];
   let sum = 0;
   let isCrit = false;
+  // A natural 20 hits whatever it is rolled against; a lower critical still has to.
+  let sureCrit = false;
   let isFumble = false;
 
   for (const sides of ALL_DICE) {
@@ -52,14 +58,16 @@ export function scoreRoll(
       const [kept, dropped] = keepOne(values, mode === "advantage" ? "highest" : "lowest");
       breakdown.push({ val: counted(20, kept.val), dropped: false }, dropped);
       sum += counted(20, kept.val);
-      if (kept.val === 20) isCrit = true;
+      if (kept.val >= critFrom) isCrit = true;
+      if (kept.val === 20) sureCrit = true;
       if (kept.val === 1) isFumble = true;
       continue;
     }
     for (const val of values) {
       breakdown.push({ val: counted(sides, val), dropped: false });
       sum += counted(sides, val);
-      if (sides === 20 && val === 20) isCrit = true;
+      if (sides === 20 && val >= critFrom) isCrit = true;
+      if (sides === 20 && val === 20) sureCrit = true;
       if (sides === 20 && val === 1) isFumble = true;
     }
   }
@@ -73,6 +81,7 @@ export function scoreRoll(
     modifier,
     breakdown: [...breakdown, ...scored.breakdown],
     isCrit,
+    ...(isCrit && !sureCrit ? { critNeedsHit: true as const } : {}),
     isFumble,
   };
 }
@@ -80,4 +89,14 @@ export function scoreRoll(
 /** How many faces a pool needs: a lone d20 with advantage or disadvantage takes two. */
 export function facesNeeded(sides: DieSize, count: number, mode: RollModeKey): number {
   return sides === 20 && modeTakesEffect({ [sides]: count }) && toRollMode(mode) !== "normal" ? 2 : count;
+}
+
+/**
+ * Whether a d20 roll's kept die fell on 20, read from its breakdown (the pool's kept d20 comes first). The one thing a 20
+ * does beyond a wider critical range: a weapon's "extra damage on a natural 20" waits on it. A floor never raises a die to 20
+ * unless the floor is 20, which no rule asks for, so the shown die is the natural one.
+ */
+export function landedOn20(roll: Pick<RollResult, "breakdown">): boolean {
+  const kept = roll.breakdown.find((d) => !d.dropped);
+  return kept !== undefined && kept.val === 20;
 }

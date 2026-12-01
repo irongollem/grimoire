@@ -4,6 +4,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { inventoryItemRef } from "../../../src/lib/itemRef.ts";
+import { composeHeld, rowIdsOf } from "../../../src/rules/items/heldItem.ts";
 import { isUuid } from "../../../src/lib/library/contentIdentity.ts";
 import { libraryMonsterRow } from "../../../src/lib/library/libraryMonsterRow.ts";
 import { normalizeLibraryItem } from "../../../src/lib/items/normalizeLibraryItem.ts";
@@ -32,8 +33,9 @@ export async function loadInventoryAndItems(
   const rows = inventory as PartyInventoryItem[];
   const refs = [...new Set(rows.flatMap((r) => inventoryItemRef(r) ?? []))];
   const items: Item[] = [];
-  const customIds = refs.filter(isUuid);
-  const libraryIds = refs.filter((id) => !isUuid(id));
+  const ids = rowIdsOf(refs);
+  const customIds = ids.filter(isUuid);
+  const libraryIds = ids.filter((id) => !isUuid(id));
   if (customIds.length > 0) {
     items.push(...(await loadCustomItems(admin, campaignId, customIds)));
   }
@@ -42,7 +44,8 @@ export async function loadInventoryAndItems(
     if (error) throw new Error(`library_items: ${error.message}`);
     items.push(...data.map(normalizeLibraryItem));
   }
-  return { rows, items };
+  // What each row holds, an entry on a base composed under its reference.
+  return { rows, items: composeHeld(refs, new Map(items.map((item) => [item.id, item]))) };
 }
 
 export async function loadPlayerSheets(admin: SupabaseClient, campaignId: string, memberIds: string[]): Promise<PlayerSheets> {

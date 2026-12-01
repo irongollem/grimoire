@@ -11,6 +11,7 @@ CREATE TABLE public.crafting_recipe_outputs (
     quantity integer DEFAULT 1 NOT NULL,
     library_item_id text,
     "position" integer DEFAULT 0 NOT NULL,
+    base_library_item_id text,
     CONSTRAINT crafting_recipe_outputs_one_item_ref CHECK ((num_nonnulls(item_id, library_item_id) <= 1))
 );
 
@@ -19,6 +20,11 @@ CREATE TABLE public.crafting_recipe_outputs (
 --
 ALTER TABLE ONLY public.crafting_recipe_outputs
     ADD CONSTRAINT crafting_recipe_outputs_pkey PRIMARY KEY (id);
+
+--
+-- Name: crafting_recipe_outputs_base_library_item_id_idx; Type: INDEX; Schema: public; Owner: -
+--
+CREATE INDEX crafting_recipe_outputs_base_library_item_id_idx ON public.crafting_recipe_outputs USING btree (base_library_item_id) WHERE (base_library_item_id IS NOT NULL);
 
 --
 -- Name: crafting_recipe_outputs_item_id_idx; Type: INDEX; Schema: public; Owner: -
@@ -34,6 +40,12 @@ CREATE INDEX crafting_recipe_outputs_library_item_id_idx ON public.crafting_reci
 -- Name: crafting_recipe_outputs_recipe_id_idx; Type: INDEX; Schema: public; Owner: -
 --
 CREATE INDEX crafting_recipe_outputs_recipe_id_idx ON public.crafting_recipe_outputs USING btree (recipe_id);
+
+--
+-- Name: crafting_recipe_outputs crafting_recipe_outputs_base_library_item_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+ALTER TABLE ONLY public.crafting_recipe_outputs
+    ADD CONSTRAINT crafting_recipe_outputs_base_library_item_id_fkey FOREIGN KEY (base_library_item_id) REFERENCES public.library_items(id) ON DELETE RESTRICT;
 
 --
 -- Name: crafting_recipe_outputs crafting_recipe_outputs_item_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -69,6 +81,11 @@ CREATE TRIGGER crafting_recipe_outputs_signal_insert AFTER INSERT ON public.craf
 CREATE TRIGGER crafting_recipe_outputs_signal_update AFTER UPDATE ON public.crafting_recipe_outputs REFERENCING OLD TABLE AS left_rows NEW TABLE AS changed FOR EACH STATEMENT EXECUTE FUNCTION public.signal_parent_change('crafting_recipes', 'recipe_id');
 
 --
+-- Name: crafting_recipe_outputs zz_item_base; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER zz_item_base BEFORE INSERT OR UPDATE OF item_id, library_item_id, base_library_item_id ON public.crafting_recipe_outputs FOR EACH ROW EXECUTE FUNCTION private.enforce_item_base();
+
+--
 -- Name: crafting_recipe_outputs; Type: ROW SECURITY; Schema: public; Owner: -
 --
 ALTER TABLE public.crafting_recipe_outputs ENABLE ROW LEVEL SECURITY;
@@ -92,6 +109,11 @@ CREATE POLICY crafting_recipe_outputs_insert ON public.crafting_recipe_outputs F
 --
 CREATE POLICY crafting_recipe_outputs_select ON public.crafting_recipe_outputs FOR SELECT USING (((recipe_id IN ( SELECT crafting_recipes.id
    FROM public.crafting_recipes)) OR private.recipe_shown_to_reader(recipe_id)));
+
+--
+-- Name: COLUMN crafting_recipe_outputs.base_library_item_id; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.crafting_recipe_outputs.base_library_item_id IS 'The base of an entry that has bases (items.bases), chosen from its list. Null for any other item.';
 
 --
 -- Name: COLUMN crafting_recipe_outputs.library_item_id; Type: COMMENT; Schema: public; Owner: -

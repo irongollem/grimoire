@@ -17,12 +17,14 @@
  *      The exception is an entry the SRD covers in one edition only, which
  *      names the other edition itself (see mapBundledRows).
  *
- * Then backfills image_url + image_focal_point from canonical
- * library_art_defaults rows (content_type = 'item').
+ * A picture is stored on the library_items row (#1292), so the upsert never sends one
+ * (`withoutStoredPictures`): the importer's rows carry `image_url: null`, which would blank
+ * every stored picture on a re-import. Afterwards a row with no picture takes the picture of
+ * a same-named row (the other ruleset's copy).
  *
  * This script only adds CLI plumbing, the library_items.id derivation
  * (ItemInsert has no `id`), the bundled-dataset identity derivation, the
- * Supabase upsert, and the SRD art backfill — it does not re-implement the
+ * Supabase upsert, and the same-name art fill — it does not re-implement the
  * Open5e → row field mapping (that lives in src/lib/library/open5eImport.ts).
  *
  * Run (seeds both 2014 + 2024, plus the bundled datasets, by default):
@@ -47,7 +49,7 @@
  */
 
 import { fetchOpen5eItems } from "@/lib/library/open5eImport";
-import { mergeImportedItems, type StoredItemRules } from "@/lib/library/importBaseline";
+import { ITEM_OWNED_FIELDS, mergeImportedItems, withoutFolded, type StoredItemRules } from "@/lib/library/importBaseline";
 import { withSlotTags } from "@/lib/library/slotTags";
 import { fetchAll, fetchOpen5eDocumentRefs, fetchSupported5eDocumentKeys, rulesetForDocument, slugifyKey, stableSrdId } from "@/lib/library/open5eApi";
 import type { Open5eDocumentRef } from "@/lib/library/open5eApi";
@@ -173,20 +175,36 @@ async function loadBundledDatasets(): Promise<SeededItem[]> {
   return mapBundledRows([...GEAR, ...PROVISIONS, ...SERVICES, ...AMMUNITION]);
 }
 
-// ── art backfill from library_art_defaults ───────────────────────────────────────
+// ── pictures: kept on re-import, shared between same-named rows ─────────────────
 
-interface ArtDefaultRow {
-  content_name: string;
+/**
+ * The rows without `image_url` and `image_focal_point`. Every row of one upsert batch must have the same
+ * keys (a missing key is sent as null), so none sends them: a new row starts without a picture, and an existing row keeps
+ * the one stored. Bug it prevents: the importer's `image_url: null` blanking every stored picture on a re-import.
+ */
+export function withoutStoredPictures<T extends object>(rows: readonly T[]): Omit<T, "image_url" | "image_focal_point">[] {
+  return rows.map((row) => {
+    const { image_url: _imageUrl, image_focal_point: _focal, ...rest } = row as T & { image_url?: unknown; image_focal_point?: unknown };
+    return rest;
+  });
+}
+
+export interface ItemArtRow {
+  id: string;
+  name: string;
+  image_url: string | null;
+  image_focal_point: { x: number; y: number } | null;
+}
+
+export interface ResolvedItemArt {
+  id: string;
   image_url: string;
   image_focal_point: { x: number; y: number } | null;
 }
 
 /**
- * Groups library_items row ids by lowercased name. library_art_defaults keys art by
- * lower(name), and a name can match MULTIPLE library_items rows — the same
- * weapon/armor appears once per ruleset (2014 + 2024) — so every matching
- * row must get the art, not just the first one found. Mirrors
- * seed-library-spells.ts's groupIdsByLowerName.
+ * Groups library_items row ids by lowercased name. A name can match MULTIPLE library_items rows (the same
+ * weapon/armor appears once per ruleset, 2014 + 2024), so every matching row gets the picture, not just the first.
  */
 export function groupIdsByLowerName(rows: ReadonlyArray<{ id: string; name: string }>): Map<string, string[]> {
   const map = new Map<string, string[]>();
@@ -200,42 +218,47 @@ export function groupIdsByLowerName(rows: ReadonlyArray<{ id: string; name: stri
 }
 
 /**
- * `onlyMissing` (with --insert-only) fills rows that have no picture yet and
- * leaves every other row's art as it is.
+ * A row with no picture takes the picture and focal point of a same-named row that has one (lowest id when several
+ * do). A row that has a picture is never in the result, in either import mode.
  */
-async function backfillArt(supabase: SupabaseClient, items: ReadonlyArray<{ id: string; name: string }>, onlyMissing: boolean): Promise<void> {
-  const art = await fetchAllRows<ArtDefaultRow>((from, to) =>
-    supabase
-      .from("library_art_defaults")
-      .select("content_name,image_url,image_focal_point")
-      .eq("content_type", "item")
-      .not("image_url", "is", null)
-      .range(from, to)
-      .returns<ArtDefaultRow[]>(),
+export function resolveItemArt(rows: readonly ItemArtRow[]): ResolvedItemArt[] {
+  const donors = new Map<string, ItemArtRow & { image_url: string }>();
+  for (const row of rows) {
+    if (row.image_url === null) continue;
+    const key = row.name.toLowerCase();
+    const held = donors.get(key);
+    if (!held || row.id < held.id) donors.set(key, { ...row, image_url: row.image_url });
+  }
+  const resolved: ResolvedItemArt[] = [];
+  for (const [name, ids] of groupIdsByLowerName(rows.filter((row) => row.image_url === null))) {
+    const donor = donors.get(name);
+    if (!donor) continue;
+    for (const id of ids) resolved.push({ id, image_url: donor.image_url, image_focal_point: donor.image_focal_point });
+  }
+  return resolved;
+}
+
+async function backfillArt(supabase: SupabaseClient): Promise<void> {
+  const stored = await fetchAllRows<ItemArtRow>((from, to) =>
+    supabase.from("library_items").select("id,name,image_url,image_focal_point").order("id").range(from, to).returns<ItemArtRow[]>(),
   );
-  if (!art.length) {
-    console.log("  No canonical item art found — skipping art backfill.");
+  const resolved = resolveItemArt(stored);
+  if (!resolved.length) {
+    console.log("  No item lacks a picture a same-named item has: nothing to fill.");
     return;
   }
-  console.log(`  Found ${art.length} item art rows — backfilling library_items…`);
-
-  const idsByName = groupIdsByLowerName(items);
+  console.log(`  Filling ${resolved.length} library_items from a same-named item…`);
 
   const PATCH_BATCH = 25;
-  let patched = 0;
-  for (let i = 0; i < art.length; i += PATCH_BATCH) {
+  for (let i = 0; i < resolved.length; i += PATCH_BATCH) {
     await Promise.all(
-      art.slice(i, i + PATCH_BATCH).flatMap(({ content_name, image_url, image_focal_point }) => {
-        const ids = idsByName.get(content_name) ?? [];
-        return ids.map(async (id) => {
-          const update = supabase.from("library_items").update({ image_url, image_focal_point }).eq("id", id);
-          const { error } = await (onlyMissing ? update.is("image_url", null) : update);
-          if (error) throw error;
-        });
+      resolved.slice(i, i + PATCH_BATCH).map(async ({ id, image_url, image_focal_point }) => {
+        // `is null` again in the write: a picture set since the read is never replaced.
+        const { error } = await supabase.from("library_items").update({ image_url, image_focal_point }).eq("id", id).is("image_url", null);
+        if (error) throw error;
       }),
     );
-    patched = Math.min(i + PATCH_BATCH, art.length);
-    process.stdout.write(`\r  Art patched ${patched} / ${art.length}`);
+    process.stdout.write(`\r  Art patched ${Math.min(i + PATCH_BATCH, resolved.length)} / ${resolved.length}`);
   }
   console.log();
 }
@@ -320,22 +343,22 @@ async function main(): Promise<void> {
 
   const env = requireEnv();
   const supabase = createServiceClient(env);
-  const rows = carryExistingIds(minted, await fetchStoredIdentities(supabase, "library_items"));
 
-  // A re-import must not undo what an admin or an enhancement pass wrote into `armor` and `mechanics`: each is refreshed
+  // A re-import must not undo what an admin or an enhancement pass wrote into the owned fields: each is refreshed
   // only while the stored row still holds what this import last wrote there (`provenance.imported`).
   const stored = await fetchAllRows<StoredItemRules>((from, to) =>
-    supabase.from("library_items").select("source_document_key,source_record_key,armor,mechanics,provenance").order("id").range(from, to).returns<StoredItemRules[]>(),
+    supabase.from("library_items").select(`source_document_key,source_record_key,${ITEM_OWNED_FIELDS.join(",")},provenance`).order("id").range(from, to).returns<StoredItemRules[]>(),
   );
+  const rows = carryExistingIds(withoutFolded(minted, stored), await fetchStoredIdentities(supabase, "library_items"));
   const protectedRows = mergeImportedItems(rows, stored);
   for (const { name, fields } of protectedRows.kept) console.log(`  Kept ${fields.join(" and ")} of ${name}: edited since the last import.`);
 
   console.log("Step 3: Upserting to library_items table…");
-  await upsertBatch(supabase, "library_items", protectedRows.rows, "source_document_key,source_record_key", { insertOnly: parsed.insertOnly });
+  await upsertBatch(supabase, "library_items", withoutStoredPictures(protectedRows.rows), "source_document_key,source_record_key", { insertOnly: parsed.insertOnly });
   console.log(`  Done — ${protectedRows.rows.length} rows upserted.\n`);
 
-  console.log("Step 4: Backfilling art from library_art_defaults…");
-  await backfillArt(supabase, rows, parsed.insertOnly);
+  console.log("Step 4: Filling pictures from same-named items…");
+  await backfillArt(supabase);
   console.log("  Art backfill complete.\n");
 
   console.log("=== Seeding complete ===");

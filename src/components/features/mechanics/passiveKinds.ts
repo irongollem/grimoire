@@ -127,6 +127,7 @@ export function describeTest(test: D20Test): string {
   if (test.roll === "attack") {
     if (test.delivery) parts.push(`(${test.delivery})`);
     if (test.with) parts.push(`with ${test.with}`);
+    if (test.weapon) parts.push(`(${test.weapon} weapon)`);
     if (test.within_five_feet !== undefined) parts.push(test.within_five_feet ? "from within 5 ft" : "from beyond 5 ft");
   }
   if ((test.roll === "check" || test.roll === "save") && test.abilities) parts.push(test.abilities.map(ability).join("/"));
@@ -386,6 +387,13 @@ const SPECS: Record<PassiveEffectKind, Omit<PassiveKindSpec, "kind">> = {
     ],
     blank: () => ({ kind: "crit_range", from: 19, with: ["weapon"] }),
     describe: (e) => (e.kind === "crit_range" ? `Critical hit on ${e.from}-20${e.with === undefined ? "" : `, ${e.with.join(" or ")} attacks only`}` : ""),
+  },
+  offhand_damage: {
+    label: "Off-hand attack adds its ability modifier",
+    hint: "Two-Weapon Fighting: the bonus-action attack with a second light weapon adds the modifier to its damage.",
+    fields: [],
+    blank: () => ({ kind: "offhand_damage" }),
+    describe: (e) => (e.kind === "offhand_damage" ? "The off-hand attack of two-weapon fighting adds your ability modifier to its damage" : ""),
   },
   condition: {
     label: "Puts a condition on the bearer",

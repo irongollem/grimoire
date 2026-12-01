@@ -1,3 +1,4 @@
+import { entryIdOf } from "@/lib/itemRef";
 import { computed, toValue, type Ref, type MaybeRefOrGetter } from "vue";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
@@ -110,7 +111,7 @@ export function useLootTablesByItem(itemId: MaybeRefOrGetter<string>) {
     const id = toValue(itemId);
     if (!id) return [] as LootTable[];
     return (tables.value ?? []).filter((t) =>
-      t.entries.some((e) => e.item_id === id),
+      t.entries.some((e) => e.item_id !== undefined && e.item_id !== null && entryIdOf(e.item_id) === id),
     );
   });
 }

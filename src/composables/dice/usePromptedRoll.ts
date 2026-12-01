@@ -3,6 +3,7 @@ import { activeDiceRules } from "@/systems/registry";
 import { ALL_DICE } from "@/lib/dice/dice";
 import { NORMAL_ROLL, type RollModeKey, type RollOffer, type RolledFaces } from "@/lib/dice/diceRules";
 import { parseBonusDice } from "@/lib/dice/bonusDice";
+import { applyDieRules, type DieRule } from "@/lib/dice/dieRules";
 import { planRoll, type RollBasis, type RollPlan } from "@/lib/dice/rollPlan";
 import { reportHandledError } from "@/lib/observability/sentry";
 import { rollDiceWithRules } from "@/lib/dice/roller";
@@ -36,8 +37,15 @@ export interface PromptedRollArgs {
   reasons?: readonly string[];
   /** Dice rolled beside the pool and added with their sign: "1d4", "-1d4". */
   bonusDice?: readonly string[];
+  /**
+   * Rules over some of the pool's dice (reroll a low die, count a low die as higher). A digital roll applies them whole. A physical roll applies only the floor to
+   * the faces typed in: there is no die to throw again, so the player rerolls by hand and types what stands (say so in `reasons`).
+   */
+  dieRules?: readonly DieRule[];
   /** A natural d20 below this counts as this (5e Reliable Talent). */
   floor?: number | null;
+  /** The lowest d20 face that is a critical hit when the attack lands (a Champion's 19, a keen blade). Omit for the system's top face; death saves and checks never pass it. */
+  critFrom?: number;
   recipientUserId?: string | null;
   senderName?: string;
   /** Skip posting to chat (e.g. internal mechanics rolls). Default false. */
@@ -169,10 +177,11 @@ export function usePromptedRoll() {
       if (!answer.faces) throw new Error("A physical roll was answered without faces");
       // A physical roll is scored by the same rules as a digital one.
       result = {
-        ...rules.score(args.counts, plan.modifier, plan.mode, answer.faces, {
+        ...rules.score(args.counts, plan.modifier, plan.mode, applyDieRules(answer.faces, args.dieRules ?? [], null).faces, {
           bonus: plan.bonus,
           bonusFaces: answer.bonusFaces,
           floor: plan.floor,
+          ...(args.critFrom === undefined ? {} : { critFrom: args.critFrom }),
         }),
         manual: true,
       };
@@ -184,6 +193,8 @@ export function usePromptedRoll() {
         mute: true,
         bonus: plan.bonus,
         floor: plan.floor,
+        ...(args.critFrom === undefined ? {} : { critFrom: args.critFrom }),
+        ...(args.dieRules === undefined ? {} : { dieRules: args.dieRules }),
       });
       playDiceRollSound(result.isCrit, isHidden ? false : result.isFumble);
     }

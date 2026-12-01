@@ -547,8 +547,8 @@ export function useCampaignMessages() {
   async function sendRoll(result: RollResult, recipientUserId: string | null = null, senderName?: string) {
     const cid = campaign.activeCampaignId;
     if (!cid || !auth.user?.id) return;
-    // Crits are always public — too exciting to hide
-    const effectiveRecipient = result.isCrit ? null : recipientUserId;
+    // Crits are always public — too exciting to hide. One that still has to hit is not yet a crit: a miss must stay whispered.
+    const effectiveRecipient = result.isCrit && result.critNeedsHit !== true ? null : recipientUserId;
     const speaker = senderName === undefined ? currentSpeaker() : speakerForName(senderName);
     const insert: CampaignMessageInsert = {
       campaign_id: cid,
@@ -572,6 +572,8 @@ export function useCampaignMessages() {
     quality?: ItemQuality;
     /** A thrown weapon: the server never opens a Need or Greed roll for it. */
     thrown?: boolean;
+    /** Set for a drop that left someone's pack: whether they knew what it was, which recovering it keeps. */
+    isIdentified?: boolean;
     /** The DM's answer to the Need or Greed prompt; `give` goes through `giveTo` instead. */
     rollMode?: "roll" | "free";
     /** A party member id: the drop is posted already claimed for them (`give_item_drop`). */
@@ -586,7 +588,7 @@ export function useCampaignMessages() {
    * every other write path does.
    */
   async function sendItemDrop(itemName: string, itemId: string | null, quantity: number, rarity: string | null, opts: ItemDropOptions = {}) {
-    const { senderName, imageUrl, description, isContainer, quality, thrown, rollMode, giveTo } = opts;
+    const { senderName, imageUrl, description, isContainer, quality, thrown, isIdentified, rollMode, giveTo } = opts;
     const cid = campaign.activeCampaignId;
     if (!cid || !auth.user?.id) return;
     const speaker = senderName === undefined ? currentSpeaker() : speakerForName(senderName);
@@ -595,6 +597,7 @@ export function useCampaignMessages() {
       is_container: isContainer ?? false,
       ...(quality ? { quality } : {}),
       ...(thrown ? { thrown: true } : {}),
+      ...(isIdentified === undefined ? {} : { is_identified: isIdentified }),
       ...(rollMode ? { roll_mode: rollMode } : {}),
       quantity_remaining: quantity,
       claims: [],
@@ -666,7 +669,7 @@ export function useCampaignMessages() {
     const cleanPrice = wholeCoins(price);
     const priceText = formatCoins(cleanPrice);
     const metadata: VendorOfferMetadata = {
-      description, item_name: itemName, item_id: itemId,
+      description, item_name: itemName, ...itemRefColumns(itemId),
       price: cleanPrice,
       paid_by_user_id: null, paid_by_name: null, paid_party_member_id: null,
     };
@@ -862,7 +865,7 @@ export function useCampaignMessages() {
     const cleanPrice = wholeCoins(price);
     const priceText = formatCoins(cleanPrice);
     const metadata: PlayerOfferMetadata = {
-      item_name: itemName, item_id: itemId, inventory_item_id: inventoryItemId,
+      item_name: itemName, ...itemRefColumns(itemId), inventory_item_id: inventoryItemId,
       quantity, price: cleanPrice,
       seller_party_member_id: sellerPartyMemberId,
       sold_to_user_id: null, sold_to_name: null, sold_to_party_member_id: null,

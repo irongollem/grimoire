@@ -506,7 +506,7 @@ export function useAttemptCraft() {
        * satisfied that with a `!`, so such a recipe crashed on the first
        * dereference instead of crafting.
        */
-      primaryInventoryItem: { id: string; item_id: string | null; library_item_id: string | null; name: string; carried_by: string | null; campaign_id: string } | null;
+      primaryInventoryItem: { id: string; item_id: string | null; library_item_id: string | null; base_library_item_id: string | null; name: string; carried_by: string | null; campaign_id: string } | null;
       modifierBonuses: number[];
       abilityMod: number;
       /** The ability the discipline checks with, for an effect that waits on it. Unstated, such an effect is offered. */
@@ -594,6 +594,7 @@ export function useAttemptCraft() {
                 campaign_id: recipe.campaign_id,
                 item_id: output.item_id,
                 library_item_id: output.library_item_id,
+                base_library_item_id: output.base_library_item_id,
                 name: ref ? (outputItemNames[ref] ?? "") : "",
                 quantity: output.quantity,
                 carried_by: partyMemberId,
@@ -611,6 +612,7 @@ export function useAttemptCraft() {
               campaign_id: primaryInventoryItem.campaign_id,
               item_id: primaryInventoryItem.item_id,
               library_item_id: primaryInventoryItem.library_item_id,
+              base_library_item_id: primaryInventoryItem.base_library_item_id,
               name: primaryInventoryItem.name,
               carried_by: primaryInventoryItem.carried_by,
             }
@@ -641,7 +643,7 @@ export function useAttemptCraft() {
 
 /** A starter-recipe output row, resolved against exactly one of the vault or
  *  the shared library — see {@link buildStarterRecipeChildRows}. */
-type OutputRow = { recipe_id: string; item_id: string | null; library_item_id: string | null; quantity: number; position: number };
+type OutputRow = { recipe_id: string; item_id: string | null; library_item_id: string | null; base_library_item_id: string | null; quantity: number; position: number };
 
 /**
  * Correlates each starter-recipe definition with its freshly-inserted recipe
@@ -678,9 +680,9 @@ export function buildStarterRecipeChildRows(
     def.outputs
       .flatMap((o): Omit<OutputRow, "position">[] => {
         const vaultId = outputItemIdByName.get(o.name);
-        if (vaultId) return [{ recipe_id: recipeIds[i], item_id: vaultId, library_item_id: null, quantity: o.quantity }];
+        if (vaultId) return [{ recipe_id: recipeIds[i], item_id: vaultId, library_item_id: null, base_library_item_id: null, quantity: o.quantity }];
         const libraryId = libraryItemIdByName.get(o.name);
-        if (libraryId) return [{ recipe_id: recipeIds[i], item_id: null, library_item_id: libraryId, quantity: o.quantity }];
+        if (libraryId) return [{ recipe_id: recipeIds[i], item_id: null, library_item_id: libraryId, base_library_item_id: null, quantity: o.quantity }];
         return [];
       })
       // Numbered after the drop, so the first output that resolved is the primary.

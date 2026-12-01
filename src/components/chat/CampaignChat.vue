@@ -131,6 +131,7 @@ import { knownCoins } from "@/lib/dungeon-features/lootTableRoll";
 import { useAdjustPurse } from "@/composables/items/usePurseWrites";
 import { useCurrency } from "@/composables/currency/useCurrency";
 import { itemRefColumns } from "@/lib/itemRef";
+import { offerItemRef } from "@/lib/chat/offerItemRef";
 import type { Item } from "@/types/item.types";
 
 const { hideTab = false } = defineProps<{ hideTab?: boolean }>();
@@ -228,7 +229,7 @@ const { speakerName } = useSpeaker(chatOpen);
 // those items by id, with no source or edition filter (#961), and only while the panel is open.
 const namedItemIds = computed(() =>
   messages.value.flatMap((m) => {
-    if (m.type === "vendor_offer") return [(m.metadata as VendorOfferMetadata).item_id];
+    if (m.type === "vendor_offer") return [offerItemRef(m.metadata as VendorOfferMetadata)];
     if (m.type === "loot_chest") return ((m.metadata as LootChestMetadata).rolled_atoms ?? []).map((a) => a.item_id ?? null);
     return [];
   }),
@@ -451,7 +452,8 @@ async function handlePayVendorOffer({ messageId }: { messageId: string }) {
   // arrives identified, and the reactive map can lag a refetch. A failed read aborts here.
   let vendorVaultItem: Item | undefined;
   try {
-    vendorVaultItem = meta.item_id ? await resolveItemById(queryClient, namedItems.value, meta.item_id) : undefined;
+    const offered = offerItemRef(meta);
+    vendorVaultItem = offered ? await resolveItemById(queryClient, namedItems.value, offered) : undefined;
   } catch (e) {
     reportChatFailure(e, "pay for that");
     return;
@@ -471,7 +473,7 @@ async function handlePayVendorOffer({ messageId }: { messageId: string }) {
   const isService = vendorVaultItem?.item_type === "service";
   if (!meta.item_name || isService) return;
   await addInventoryItem({
-    name: meta.item_name, quantity: 1, ...itemRefColumns(meta.item_id),
+    name: meta.item_name, quantity: 1, ...itemRefColumns(offerItemRef(meta)),
     carried_by: partyMemberId,
     location: 'backpack', slot: null,
     is_container: false, container_id: null,

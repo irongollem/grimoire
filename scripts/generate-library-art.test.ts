@@ -232,21 +232,20 @@ describe("slugs and paths", () => {
 
 describe("row selection", () => {
   const spells = [
-    { id: "srd_fireball", name: "Fireball" },
-    { id: "srd_2024_fireball", name: "Fireball" },
-    { id: "srd_2014_fireball", name: "FIREBALL" },
-    { id: "srd_shield", name: "Shield" },
+    { id: "srd_fireball", name: "Fireball", image_url: "old.webp" },
+    { id: "srd_2024_fireball", name: "Fireball", image_url: null },
+    { id: "srd_2014_fireball", name: "FIREBALL", image_url: "own.webp" },
+    { id: "srd_vom_fireball", name: "Fireball", image_url: "old.webp" },
+    { id: "srd_shield", name: "Shield", image_url: null },
   ];
 
-  it("gives the image to the spell and to namesakes without canonical art of their own", () => {
-    expect(selectSpellRowsToUpdate({ id: "srd_fireball", name: "Fireball" }, spells, new Set(["srd_2014_fireball"]))).toEqual([
-      "srd_2024_fireball",
-      "srd_fireball",
-    ]);
+  // Bug: a namesake that shows the spell's picture (111 of them do) left on the old one when it is made again, or one with a picture of its own losing it.
+  it("gives the image to the spell, and to namesakes without a picture or showing the one replaced", () => {
+    expect(selectSpellRowsToUpdate({ id: "srd_fireball", name: "Fireball" }, spells)).toEqual(["srd_2024_fireball", "srd_fireball", "srd_vom_fireball"]);
   });
 
-  it("always includes the target, even when it already has a canonical row", () => {
-    expect(selectSpellRowsToUpdate({ id: "srd_shield", name: "Shield" }, spells, new Set(["srd_shield"]))).toEqual(["srd_shield"]);
+  it("always includes the target, even when it already has a picture", () => {
+    expect(selectSpellRowsToUpdate({ id: "srd_shield", name: "Shield" }, [{ id: "srd_shield", name: "Shield", image_url: "x.webp" }])).toEqual(["srd_shield"]);
   });
 
   it("lands a monster image on that id only, whatever shares its name", () => {

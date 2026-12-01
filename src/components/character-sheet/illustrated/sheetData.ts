@@ -16,6 +16,10 @@ import { formatHitDicePool, sheetCastingAbility, sheetHitDice, type SheetClassIn
 import type { CharacterClass } from "@/types/multiclass.types";
 import type { Item } from "@/types/item.types";
 import { classLabel, levelsSpent } from "@/lib/party/classLabel";
+import { inventoryItemRef } from "@/lib/itemRef";
+import { weaponMagicFor } from "@/rules/items/carriedWeaponMagic";
+import { availableAmmoFor } from "@/rules/fight/pcAttacks/gear";
+import type { PcCarriedRow } from "@/rules/fight/pcAttacks/rows";
 import {
   weaponAttackMod,
   weaponDamageExpr,
@@ -116,7 +120,13 @@ export function toFront(
   const carried = inv.filter((i) => i.carried_by === m.id);
   // No item_id (or the vault item can't be found) → treated as a custom weapon,
   // same as PlayerCombatTab.vue: improvised 1d4 + better of STR/DEX + proficiency.
-  const findWeaponItem = (itemId: string | null) => (itemId ? items.find((it) => it.id === itemId) ?? null : null);
+  // Through the row's reference, so a weapon from the shared library resolves as a campaign one does.
+  const itemOf = (row: PcCarriedRow): Item | undefined => {
+    const ref = inventoryItemRef(row);
+    return ref === null ? undefined : items.find((it) => it.id === ref);
+  };
+  const findWeaponItem = (row: PartyInventoryItem) => itemOf(row) ?? null;
+  const gear = { inventory: carried, itemOf };
   const weaponScores = { str: m.str, dex: m.dex, proficiencyBonus: pb };
 
   const classLine = sheetClassLine(classInput.rows);
@@ -152,11 +162,13 @@ export function toFront(
     // `bonus` uses this file's en-dash `signed()` convention (not the combat
     // tab's plain-hyphen `signedNum`) to match every other signed field on the plate.
     attacks: weapons.map((w) => {
-      const item = findWeaponItem(w.item_id);
+      const item = findWeaponItem(w);
+      // The weapon's own magic, and the next piece of ammunition's if it fires one: the numbers the combat tab rolls.
+      const { fired: magic } = weaponMagicFor(w, item, (tag) => availableAmmoFor(tag, gear), itemOf);
       return {
         name: w.name,
-        bonus: signed(weaponAttackMod(item, weaponScores)),
-        damage: `${weaponDamageExpr(item, weaponScores)} ${weaponDamageType(item)}`,
+        bonus: signed(weaponAttackMod(item, weaponScores, magic)),
+        damage: `${weaponDamageExpr(item, weaponScores, magic)} ${weaponDamageType(item)}`,
       };
     }),
     spell,

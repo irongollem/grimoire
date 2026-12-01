@@ -138,3 +138,23 @@ describe("RunnerAttackFlow: offers the DM may accept", () => {
     expect(wrapper.get("[data-testid='attack-mode']").text()).toContain("Poisoned");
   });
 });
+
+describe("RunnerAttackFlow: the weapon's own magic (#1359)", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    useEncounterRunStore().combatants = [creature("archer", { position: { x: 0, y: 0 }, initiative: 15 }), creature("hero", { faction_id: "players", type: "player", position: { x: 4, y: 0 } })];
+  });
+  const magicalTicked = (wrapper: ReturnType<typeof mountFlow>["wrapper"]): boolean => {
+    const box = wrapper.findAll("input[type='checkbox']").find((b) => b.element.parentElement?.textContent?.includes("Magical"));
+    if (box === undefined) throw new Error("no Magical checkbox");
+    return (box.element as HTMLInputElement).checked;
+  };
+
+  // PHB 2014 ch. 9 "Damage Resistance": a magic weapon's damage counts as magical. Bug caught: the DM having to tick Magical by hand for every swing of a +1 sword.
+  it("starts Magical ticked for a magical weapon and unticked for a plain one", () => {
+    const magic = mountFlow({ ...bow, weapon: { magical: true, critFrom: 20, extra: [] } }).wrapper;
+    expect(magicalTicked(magic)).toBe(true);
+    const plain = mountFlow({ ...bow, weapon: { magical: false, critFrom: 20, extra: [] } }).wrapper;
+    expect(magicalTicked(plain)).toBe(false);
+  });
+});

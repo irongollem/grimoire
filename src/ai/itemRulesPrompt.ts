@@ -9,9 +9,9 @@
  * Edge-importable: relative `.ts` imports only.
  */
 import { parsePassive } from "../rules/features/parsePassive.ts";
-import { parseItemArmor } from "../rules/items/itemRules.ts";
+import { parseItemArmor, parseItemMechanics } from "../rules/items/itemRules.ts";
 import type { PassiveEffect } from "../systems/dnd5e/engine/effects.types.ts";
-import type { ItemArmor } from "../types/itemRules.types.ts";
+import type { ItemArmor, WeaponMagic } from "../types/itemRules.types.ts";
 
 /** The passive kinds a generated item may carry. The rest of the engine's vocabulary is for features and hand authoring. */
 export const GENERATED_ITEM_EFFECT_KINDS = ["ac_bonus", "d20_bonus", "d20_mode", "defense", "condition_immunity", "sense", "speed"] as const;
@@ -31,11 +31,14 @@ Armour and magic are returned as data, never as prose. This replaces any "armor_
   - { "kind": "condition_immunity", "conditions": ["Frightened"] }  (names exactly as the rules spell them: Blinded, Charmed, Deafened, Exhaustion, Frightened, Grappled, Incapacitated, Invisible, Paralyzed, Petrified, Poisoned, Prone, Restrained, Stunned, Unconscious)
   - { "kind": "sense", "sense": "darkvision"|"blindsight"|"tremorsense"|"truesight", "feet": 60 }
   - { "kind": "speed", "mode": "walk"|"fly"|"swim"|"climb"|"burrow"|"all", "op": "add"|"multiply"|"cap"|"as_walk", "value": [{ "kind": "flat", "value": 10 }] } ("as_walk" takes an empty value list: a flying speed equal to the walking speed)
-  Add "when": { "attuned": true } to an effect that works only while the bearer is attuned to the item. Leave out anything you cannot express in these shapes; it stays in "game_benefits" as prose and is not lost.`;
+  Add "when": { "attuned": true } to an effect that works only while the bearer is attuned to the item. Leave out anything you cannot express in these shapes; it stays in "game_benefits" as prose and is not lost.
+- "weapon": null, or for a weapon or ammunition with its own magic: { "attack": 1, "damage": 1 (whole numbers, a +1 weapon has both), "magical": true (its damage counts as magical), "crit_from": 19 (a critical hit on 19 or 20), "extra": [{ "label": "Flames", "dice": "2d6", "type": "fire" (omit for the weapon's own type), "against": ["dragon"] (lower-case creature types, omit for any), "not_against": ["construct"] (types it does not work on), "on": "natural_20" (only on a natural 20), "choice": true (the wielder switches it on, as a Flame Tongue's command word) }] }. Leave out every key the weapon does not have. Its bonus is NEVER an effect.`;
 
 export interface VettedItemRules {
   armor: ItemArmor | null;
   effects: PassiveEffect[];
+  /** A weapon's or ammunition's own magic, null when none was given or it did not parse. */
+  weapon: WeaponMagic | null;
   /** One line per thing dropped, for the server log. Empty when everything was kept. */
   dropped: string[];
 }
@@ -73,7 +76,7 @@ function vetEffect(raw: unknown, index: number, dropped: string[]): PassiveEffec
 }
 
 /** The `armor` and `effects` of a model's answer, each kept only if it parses; what was dropped is said in `dropped`. */
-export function vetGeneratedItemRules(answer: { armor?: unknown; effects?: unknown }): VettedItemRules {
+export function vetGeneratedItemRules(answer: { armor?: unknown; effects?: unknown; weapon?: unknown }): VettedItemRules {
   const dropped: string[] = [];
   let armor: ItemArmor | null = null;
   if (answer.armor !== undefined && answer.armor !== null) {
@@ -92,5 +95,11 @@ export function vetGeneratedItemRules(answer: { armor?: unknown; effects?: unkno
       });
     }
   }
-  return { armor, effects, dropped };
+  let weapon: WeaponMagic | null = null;
+  if (answer.weapon !== undefined && answer.weapon !== null) {
+    const parsed = parseItemMechanics({ weapon: answer.weapon });
+    if (parsed.errors.length > 0) dropped.push(`weapon: ${parsed.errors.join("; ")}`);
+    else weapon = parsed.value.weapon === undefined ? null : parsed.value.weapon;
+  }
+  return { armor, effects, weapon, dropped };
 }

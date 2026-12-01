@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { collectEffects } from "./collect.ts";
 import type { PassiveEffect, Sourced } from "./effects.types.ts";
-import { has, resolveAc, resolveAttacksPerAction, resolveCarrySize, resolveCritRange, resolveDefenses, resolveSenses } from "./resolve.ts";
+import { has, resolveAc, resolveAttacksPerAction, resolveCarrySize, resolveCritRange, resolveDefenses, resolveOffhandAbilityDamage, resolveSenses } from "./resolve.ts";
 import type { EngineSubject } from "./subject.types.ts";
 
 const withFeatures = (passives: Array<[string, PassiveEffect[]]>, over: Partial<EngineSubject> = {}): EngineSubject => ({
@@ -62,6 +62,14 @@ describe("resolvers over features", () => {
     expect(resolveAttacksPerAction(s, ctx).value).toBe(2);
     expect(resolveCritRange(s, ctx).value).toBe(19);
     expect(resolveDefenses(s, ctx).value.damage.map((g) => [g.level, g.damage_types])).toEqual([["resistance", ["poison"]]]);
+  });
+
+  // RULE Two-Weapon Fighting (SRD 5.1): the style adds the ability modifier to the second attack's damage. Bug caught: the resolver true for a character that holds no such effect,
+  // so every two-weapon fighter added its modifier; or false for one that does, so the style did nothing.
+  it("offhand ability damage is true only while a held feature says so, and names it", () => {
+    const held = withFeatures([["twf", [{ kind: "offhand_damage" }]]]);
+    expect(resolveOffhandAbilityDamage(held, ctx)).toMatchObject({ value: true, reasons: [{ source: { id: "twf" } }] });
+    expect(resolveOffhandAbilityDamage(withFeatures([["other", [{ kind: "crit_range", from: 19 }]]]), ctx).value).toBe(false);
   });
 
   // Bug: the disguise stayed tied to a species name; it is a thing a feature, spell or item switches on.

@@ -1,6 +1,7 @@
 import type { BonusDie } from "./bonusDice.ts";
 import { ALL_DICE, rollDie } from "./dice.ts";
 import type { DieSize, RollResult } from "./dice.ts";
+import { applyDieRules, showRerolls, type DieRule } from "./dieRules.ts";
 
 /**
  * The contract a game system's dice rules fill (#934). The neutral dice
@@ -30,6 +31,13 @@ export interface RollExtras {
   /** One face per bonus die, in the same order. */
   bonusFaces?: readonly number[];
   floor?: number | null;
+  /**
+   * The lowest face of the roll's d20 that counts as a critical (5e: 20, or 19 for a Champion or a keen blade). Omitted: the
+   * system's own top face. A system that has no critical range ignores it.
+   */
+  critFrom?: number;
+  /** Rules over some of the pool's dice (reroll a low die, count a low die as higher): see `DieRule`. A digital roll applies them, rolling again where they say. */
+  dieRules?: readonly DieRule[];
 }
 
 /**
@@ -90,15 +98,17 @@ export function rollWithRules(
   mode: RollModeKey,
   /** The die source. Defaults to the browser's `Math.random`; the server passes a CSPRNG die (#1204). */
   roll: (sides: number) => number = rollDie,
-  extras: Pick<RollExtras, "bonus" | "floor"> = {},
+  extras: Pick<RollExtras, "bonus" | "floor" | "critFrom" | "dieRules"> = {},
 ): RollResult {
-  const faces: RolledFaces = {};
+  const thrown: RolledFaces = {};
   for (const sides of ALL_DICE) {
     const n = counts[sides] ?? 0;
-    if (n > 0) faces[sides] = Array.from({ length: rules.facesNeeded(sides, n, mode) }, () => roll(sides));
+    if (n > 0) thrown[sides] = Array.from({ length: rules.facesNeeded(sides, n, mode) }, () => roll(sides));
   }
+  // A die inside a die rule's count is rolled again where the rule says; the shown dice and the total are scored from the faces that stand.
+  const { faces, rerolled } = applyDieRules(thrown, extras.dieRules ?? [], roll);
   const bonusFaces = (extras.bonus ?? []).map((die) => roll(die.sides));
-  return rules.score(counts, modifier, mode, faces, { ...extras, bonusFaces });
+  return showRerolls(rules.score(counts, modifier, mode, faces, { ...extras, bonusFaces }), faces, rerolled);
 }
 
 /** A choice in a roll-option control: one of the system's options, or Normal (`tone: null`). */

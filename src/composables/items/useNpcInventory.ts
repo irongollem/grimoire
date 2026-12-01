@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
 import { useCampaignStore } from "@/stores/campaign";
-import { inventoryItemRef } from "@/lib/itemRef";
+import { inventoryItemRef, itemRefColumns } from "@/lib/itemRef";
 import type { NpcInventoryItem, NpcInventoryInsert } from "@/types/npc-inventory.types";
 
 const QUERY_KEY = "npc-inventory";
@@ -28,24 +28,28 @@ async function mergeIntoExisting(existingId: string, existingQty: number, qty: n
   return merged as NpcInventoryItem;
 }
 
+/** The stack an NPC already holds of this entry on this base, if any. */
+async function findStack(item: NpcInventoryInsert): Promise<{ id: string; quantity: number } | null> {
+  const columns = itemRefColumns(inventoryItemRef(item));
+  let query = supabase.from("npc_inventory").select("id, quantity").eq("npc_id", item.npc_id);
+  query = columns.item_id ? query.eq("item_id", columns.item_id) : query.eq("library_item_id", columns.library_item_id!);
+  query = columns.base_library_item_id ? query.eq("base_library_item_id", columns.base_library_item_id) : query.is("base_library_item_id", null);
+  const { data, error } = await query.limit(1).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
 async function addItem(item: NpcInventoryInsert): Promise<NpcInventoryItem> {
   const user = getCurrentUser();
   const ref = inventoryItemRef(item);
 
-  // Proactive existing-row check for either reference kind. A DB-level
-  // unique index only covers `(npc_id, item_id) where item_id is not null`
-  // (migration 20260612000002) — there is no equivalent for library_item_id,
-  // so a library-referenced stack can't rely on a 23505 to catch a duplicate
-  // the way the vault-item path below still can.
+  // Proactive existing-row check for either reference kind. The DB-level unique
+  // index only covers `(npc_id, item_id, base_library_item_id) where item_id is not
+  // null`, so a library-referenced stack cannot rely on a 23505 to catch a
+  // duplicate. A stack is the same entry on the same base: a Flame Tongue
+  // longsword is not a Flame Tongue greatsword (#1359).
   if (ref) {
-    const column = item.item_id ? "item_id" : "library_item_id";
-    const { data: existing, error: fetchError } = await supabase
-      .from("npc_inventory")
-      .select("id, quantity")
-      .eq("npc_id", item.npc_id)
-      .eq(column, ref)
-      .maybeSingle();
-    if (fetchError) throw fetchError;
+    const existing = await findStack(item);
     if (existing) return mergeIntoExisting(existing.id, existing.quantity, item.quantity ?? 1);
   }
 
@@ -58,13 +62,8 @@ async function addItem(item: NpcInventoryInsert): Promise<NpcInventoryItem> {
     // Lost a race against a concurrent insert of the same vault item between
     // the check above and this insert — merge now instead of surfacing it.
     if (error.code === "23505" && item.item_id) {
-      const { data: existing, error: fetchError } = await supabase
-        .from("npc_inventory")
-        .select("id, quantity")
-        .eq("npc_id", item.npc_id)
-        .eq("item_id", item.item_id)
-        .single();
-      if (fetchError) throw fetchError;
+      const existing = await findStack(item);
+      if (!existing) throw error;
       return mergeIntoExisting(existing.id, existing.quantity, item.quantity ?? 1);
     }
     throw error;

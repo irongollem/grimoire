@@ -37,7 +37,7 @@ describe("buildStarterRecipeChildRows", () => {
   it("drops outputs whose item wasn't found/created in the vault or the library", () => {
     const defs = [recipe({ outputs: [{ name: "Torch", quantity: 3 }, { name: "Unknown Thing", quantity: 1 }] })];
     const { outputRows } = buildStarterRecipeChildRows(defs, ["recipe-a"], new Map([["Torch", "item-torch"]]));
-    expect(outputRows).toEqual([{ recipe_id: "recipe-a", item_id: "item-torch", library_item_id: null, quantity: 3, position: 0 }]);
+    expect(outputRows).toEqual([{ recipe_id: "recipe-a", item_id: "item-torch", library_item_id: null, base_library_item_id: null, quantity: 3, position: 0 }]);
   });
 
   it("falls back to a shared library reference when the vault map has no match (#819)", () => {
@@ -51,7 +51,7 @@ describe("buildStarterRecipeChildRows", () => {
       new Map([["Leather Barding", "srd_grimoire_bundled_leather_barding"]]),
     );
     expect(outputRows).toEqual([
-      { recipe_id: "recipe-a", item_id: null, library_item_id: "srd_grimoire_bundled_leather_barding", quantity: 1, position: 0 },
+      { recipe_id: "recipe-a", item_id: null, library_item_id: "srd_grimoire_bundled_leather_barding", base_library_item_id: null, quantity: 1, position: 0 },
     ]);
   });
 
@@ -63,7 +63,7 @@ describe("buildStarterRecipeChildRows", () => {
       new Map([["Torch", "item-torch"]]),
       new Map([["Torch", "srd_grimoire_bundled_torch"]]),
     );
-    expect(outputRows).toEqual([{ recipe_id: "recipe-a", item_id: "item-torch", library_item_id: null, quantity: 3, position: 0 }]);
+    expect(outputRows).toEqual([{ recipe_id: "recipe-a", item_id: "item-torch", library_item_id: null, base_library_item_id: null, quantity: 3, position: 0 }]);
   });
 
   it("carries ingredient tags/quantity through untouched with item_id null", () => {

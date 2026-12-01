@@ -88,6 +88,8 @@ import { computed } from "vue";
 import { armorText } from "@/lib/items/armorText";
 import { useItem, useResolvedItem, usePlayerItemProjection } from "@/composables/items/useItems";
 import { isUuid } from "@/lib/library/contentIdentity";
+import { entryIdOf, splitItemRef } from "@/lib/itemRef";
+import { heldItem } from "@/rules/items/heldItem";
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
 import {
   ITEM_TYPE_LABELS,
@@ -107,19 +109,25 @@ const props = defineProps<{ itemId: string }>();
 // A shared library id is a text slug and cannot be asked of the uuid `items`
 // table, so each lookup is switched off ("" disables the query) for the other
 // id shape. library_items is public read, so a player resolves it directly.
-const ownedId = computed(() => (isUuid(props.itemId) ? props.itemId : ""));
-const libraryId = computed(() => (isUuid(props.itemId) ? "" : props.itemId));
+// The prop is the whole reference (`entry` or `entry@base`, #1359): the entry is looked up by its own id, the base is a library item read by id.
+const entryId = computed(() => entryIdOf(props.itemId));
+const baseId = computed(() => splitItemRef(props.itemId).baseId ?? "");
+const ownedId = computed(() => (isUuid(entryId.value) ? entryId.value : ""));
+const libraryId = computed(() => (isUuid(entryId.value) ? "" : entryId.value));
 const { data: baseItem, isPending: baseItemPending } = useItem(ownedId);
 // The projection holds only the player's custom items; a library drop is read by id above (#961, #972).
 const { data: visibleItems, isLoading: visibleItemsLoading } = usePlayerItemProjection();
 const { data: libraryResolved, isPending: libraryPending } = useResolvedItem(libraryId);
-const item = computed(
-  () => libraryResolved.value?.item ?? baseItem.value ?? visibleItems.value?.find((i) => i.id === props.itemId) ?? null,
-);
+const { data: baseResolved, isPending: basePending } = useResolvedItem(baseId);
+const item = computed(() => {
+  const entry = libraryResolved.value?.item ?? baseItem.value ?? visibleItems.value?.find((i) => i.id === entryId.value) ?? null;
+  // On a base the drop is the composed item: its name, weight and damage are the base's, its magic the entry's.
+  return entry && baseResolved.value ? heldItem(entry, baseResolved.value.item) : entry;
+});
 const isPending = computed(() =>
-  isUuid(props.itemId)
+  (isUuid(entryId.value)
     ? baseItemPending.value || visibleItemsLoading.value
-    : libraryPending.value,
+    : libraryPending.value) || (baseId.value !== "" && basePending.value),
 );
 
 /** Border tint from the ramp token. `color-mix` rather than an appended hex

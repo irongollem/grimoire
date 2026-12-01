@@ -52,6 +52,14 @@ describe("EntityCombobox", () => {
     expect(byTag.findAll("li").map((li) => li.text())).toEqual(["Healing draught"]);
   });
 
+  // Bug caught: an option's own match_text ignored, or the plain thing buried under everything made from it.
+  it("matches an option's match_text, with the names that say it first", async () => {
+    const made = [{ id: "f", name: "Flame Tongue", match_text: "Flame Tongue\nFlame Tongue Longsword" }, { id: "l", name: "Longsword" }];
+    const w = mount(EntityCombobox, { props: { modelValue: "", options: made }, global: { stubs: { Teleport: true }, directives: { "no-pwm": {} } } });
+    await w.get("input").setValue("longsword");
+    expect(w.findAll("li").map((li) => li.text())).toEqual(["Longsword", "Flame Tongue"]);
+  });
+
   it("emits open each time the dropdown opens", async () => {
     const w = mountBox({ modelValue: "", options });
     await w.get("input").trigger("focus");

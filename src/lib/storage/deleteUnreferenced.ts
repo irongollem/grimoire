@@ -38,6 +38,7 @@
  * counts as a reference to its own file.
  */
 
+import type { ItemBases } from "@/types/itemRules.types";
 import { supabase } from "@/lib/supabase";
 import { deleteByPublicUrl } from "./remove";
 
@@ -84,7 +85,7 @@ export const IMAGE_REFERENCES = [
   ["sounds", ["file_url", "thumbnail_url"]],
   ["sound_library", ["file_url"]],
   ["soundboard_broadcast", ["track_url", "thumbnail_url"]],
-  ["library_monsters", ["image_url"]],
+  ["library_monsters", ["image_url", "cutout_url"]],
   ["library_items", ["image_url", "mundane_image_url"]],
   ["library_spells", ["image_url"]],
   ["library_species", ["image_url"]],
@@ -95,11 +96,7 @@ export const IMAGE_REFERENCES = [
   ["library_puzzles", ["image_url"]],
   // Dressing (#1062): canonical art under srd/ must never be swept either.
   ["library_dressing", ["image_url"]],
-  ["library_monster_art", ["image_url", "cutout_url"]],
-  ["library_monster_art_canonical", ["image_url", "cutout_url"]],
-  ["library_spell_art", ["image_url"]],
-  ["library_spell_art_canonical", ["image_url"]],
-  ["library_art_defaults", ["image_url"]],
+  ["library_art_overrides", ["image_url", "cutout_url"]],
   // The Gallery's log: AI-generated art stays until its Gallery entry goes.
   ["image_generation_jobs", ["image_url"]],
 ] as const satisfies ReadonlyArray<readonly [string, readonly string[]]>;
@@ -140,6 +137,17 @@ async function referencedUrls(urls: readonly string[]): Promise<Set<string>> {
         const value = row[column];
         if (typeof value === "string") found.add(value);
       }
+    }
+    // Pictures an item entry has per base (#1359) sit inside a jsonb list, so the lists themselves are read; only entries with bases have one.
+    const lists = await Promise.all(
+      (["items", "library_items"] as const).map(async (table) => {
+        const { data, error } = await supabase.from(table).select("bases").not("bases", "is", null);
+        if (error) throw error;
+        return data as { bases: ItemBases }[];
+      }),
+    );
+    for (const { bases } of lists.flat()) {
+      for (const base of bases.items) if (base.image_url !== undefined && chunk.includes(base.image_url)) found.add(base.image_url);
     }
     // Releases: one RPC for the chunk's candidates not already known to be in use.
     const open = chunk.filter((url) => !found.has(url));

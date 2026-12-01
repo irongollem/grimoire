@@ -44,11 +44,8 @@ beforeEach(() => {
     { id: UUID_A, name: "Homebrew", stat_block: null },
     { id: UUID_B, name: "Not held", stat_block: null },
   ]);
-  fake.seed("library_monsters", [{ id: "srd_wolf", name: "Wolf", image_url: "lib.webp", portrait_focal_point: null }]);
+  fake.seed("library_monsters", [{ id: "srd_wolf", name: "Wolf", image_url: "art.webp", portrait_focal_point: null }]);
   fake.seed("monsters", [{ id: UUID_A, name: "Homebrew Base", image_url: null, stat_block: { hit_points: "secret" } }]);
-  fake.seed("library_monster_art_canonical", [
-    { entry_id: "srd_wolf", image_url: "art.webp", cutout_url: null, portrait_focal_point: null },
-  ]);
 });
 
 const rpcNames = () => fake.calls.filter((c) => c.kind === "rpc").map((c) => c.target);

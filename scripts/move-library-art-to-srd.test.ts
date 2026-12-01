@@ -107,11 +107,11 @@ describe("fileStem", () => {
 
 describe("collectJobs and selectJobs", () => {
   const rows = [
-    { url: `${ORIGIN}/asset-images/${ADMIN}/a.png`, kind: "item" as const, source: "library_art_defaults.image_url" },
-    { url: `${ORIGIN}/item-images/${ADMIN}/a.webp`, kind: "item" as const, source: "library_art_defaults.image_url" },
-    { url: `${ORIGIN}/monster-images/${ADMIN}/m.webp`, kind: "monster" as const, source: "library_monster_art_canonical.image_url" },
-    { url: `${ORIGIN}/item-images/srd/done.webp`, kind: "item" as const, source: "library_art_defaults.image_url" },
-    { url: "https://example.com/x.png", kind: "item" as const, source: "library_art_defaults.image_url" },
+    { url: `${ORIGIN}/asset-images/${ADMIN}/a.png`, kind: "item" as const, source: "library_items.image_url" },
+    { url: `${ORIGIN}/item-images/${ADMIN}/a.webp`, kind: "item" as const, source: "library_items.image_url" },
+    { url: `${ORIGIN}/monster-images/${ADMIN}/m.webp`, kind: "monster" as const, source: "library_monsters.image_url" },
+    { url: `${ORIGIN}/item-images/srd/done.webp`, kind: "item" as const, source: "library_items.image_url" },
+    { url: "https://example.com/x.png", kind: "item" as const, source: "library_items.image_url" },
   ];
 
   it("groups old URLs of one stem, counts moved and ignored rows", () => {
@@ -124,11 +124,11 @@ describe("collectJobs and selectJobs", () => {
   });
 
   it("lists a repeated old URL and a repeated source once, and keeps the same stem in two buckets as two jobs", () => {
-    const item = { url: `${ORIGIN}/asset-images/${ADMIN}/a.png`, kind: "item" as const, source: "library_art_defaults.image_url" };
-    const { jobs } = collectJobs([item, item, { url: `${ORIGIN}/monster-images/${ADMIN}/a.png`, kind: "monster" as const, source: "library_monster_art_canonical.image_url" }]);
+    const item = { url: `${ORIGIN}/asset-images/${ADMIN}/a.png`, kind: "item" as const, source: "library_items.image_url" };
+    const { jobs } = collectJobs([item, item, { url: `${ORIGIN}/monster-images/${ADMIN}/a.png`, kind: "monster" as const, source: "library_monsters.image_url" }]);
     expect(jobs).toHaveLength(2);
     expect(jobs[0].oldUrls).toEqual([item.url]);
-    expect(jobs[0].sources).toEqual(["library_art_defaults.image_url"]);
+    expect(jobs[0].sources).toEqual(["library_items.image_url"]);
     expect(jobs.map((j) => j.targetBucket)).toEqual(["item-images", "monster-images"]);
   });
 
@@ -249,9 +249,10 @@ describe("updateOrder", () => {
     }
   });
 
-  it("rewrites the shared copies of item and monster art, and only the library row for a background or species", () => {
-    expect(updateOrder("item").length).toBeGreaterThan(SOURCE_COLUMNS.filter((c) => c.kind === "item").length);
-    expect(updateOrder("monster").length).toBeGreaterThan(SOURCE_COLUMNS.filter((c) => c.kind === "monster").length);
+  // Bug: the item or monster picture still read from a dropped art table, so a job never found the rows that hold it (and the move never ran).
+  it("rewrites the picture on the library row itself (and an item's mundane copy), and only the library row for a background or species", () => {
+    expect(updateOrder("item").map((c) => `${c.table}.${c.column}`)).toEqual(["library_items.mundane_image_url", "library_items.image_url"]);
+    expect(updateOrder("monster").map((c) => `${c.table}.${c.column}`)).toEqual(["library_monsters.image_url", "library_monsters.cutout_url"]);
     expect(updateOrder("background").map((c) => `${c.table}.${c.column}`)).toEqual(["library_backgrounds.image_url"]);
     expect(updateOrder("species").map((c) => `${c.table}.${c.column}`)).toEqual(["library_species.image_url"]);
     expect(updateOrder("trap").map((c) => `${c.table}.${c.column}`)).toEqual(["library_traps.image_url"]);

@@ -67,8 +67,8 @@ describe("outcome text", () => {
   });
   it("output names fall back to item and prefix quantities", () => {
     const outs = [
-      { item_id: "a", library_item_id: null, quantity: 2 },
-      { item_id: "z", library_item_id: null, quantity: 1 },
+      { item_id: "a", library_item_id: null, base_library_item_id: null, quantity: 2 },
+      { item_id: "z", library_item_id: null, base_library_item_id: null, quantity: 1 },
     ] as unknown as Parameters<typeof outputDisplayNames>[0];
     expect(outputDisplayNames(outs, (r) => (r === "a" ? "Ale" : undefined))).toEqual(["2× Ale", "item"]);
   });

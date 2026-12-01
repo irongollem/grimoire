@@ -101,6 +101,7 @@ export function matchesD20(filter: D20Test, roll: D20Roll, unstated: "refuse" | 
       if (roll.roll !== "attack") return false;
       if (filter.delivery !== undefined && filter.delivery !== roll.delivery && !(open && roll.delivery === undefined)) return false;
       if (filter.with !== undefined && filter.with !== roll.with && !(open && roll.with === undefined)) return false;
+      if (filter.weapon !== undefined && filter.weapon !== roll.weapon && !(open && roll.weapon === undefined)) return false;
       if (filter.within_five_feet !== undefined && filter.within_five_feet !== roll.within_five_feet && !(open && roll.within_five_feet === undefined)) return false;
       return true;
     }

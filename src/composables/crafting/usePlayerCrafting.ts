@@ -12,7 +12,7 @@ import { useStoredItemRefs } from "@/composables/items/useStoredItemRefs";
 import { useParty } from "@/composables/party/useParty";
 import { buildIngredientSlots, type IngredientSlot } from "@/lib/crafting/ingredients";
 import { resolveRecipeArt, type RecipeArt } from "@/lib/crafting/recipeArt";
-import { inventoryItemRef } from "@/lib/itemRef";
+import { entryIdOf, inventoryItemRef } from "@/lib/itemRef";
 import { canonicalToolName, hasToolProficiency } from "@/rules/toolProficiency";
 import { useAuthStore } from "@/stores/auth";
 import { useTableUiStore } from "@/aiTable/public/table";
@@ -88,6 +88,8 @@ export function usePlayerCrafting(options: { recipeIds?: MaybeRefOrGetter<string
       // ingredients) before giving up. It only covers vault items; a
       // library-referenced ref already resolved above via allItems.
       recipeItemNames.value.get(ref) ??
+      // An entry on a base the player cannot read the entry of: the base is public, the entry's name is all the projection has (#1359).
+      recipeItemNames.value.get(entryIdOf(ref)) ??
       "Unknown item"
     );
   }
@@ -96,7 +98,7 @@ export function usePlayerCrafting(options: { recipeIds?: MaybeRefOrGetter<string
   // through the craftable-item projection, since a player may not read the vault row.
   function artFor(recipe: CraftingRecipe): RecipeArt | null {
     return resolveRecipeArt(recipe, outputsFor(recipe.id), (ref) =>
-      allItems.value.find((i) => i.id === ref) ?? craftableItems.value.get(ref),
+      allItems.value.find((i) => i.id === ref) ?? craftableItems.value.get(entryIdOf(ref)),
     );
   }
 

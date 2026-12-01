@@ -28,7 +28,7 @@
  * A shared (library) monster's row comes back as-stored, with no DM art
  * override applied — `fetchResolvedMonsterRow` mirrors `useResolvedMonster`,
  * not `useMonsterWithArt`. #917 story 1 closed that gap: the DM's merged art
- * layers (`useLibraryMonsterArt.ts`'s canonical+own merge, `withLibraryArt`)
+ * layers (`useLibraryArtOverrides.ts`'s own override, `withLibraryArt`)
  * are fetched here too, under the exact same query key, and applied onto a
  * shared monster before formatting — a DM's own monster is untouched, since
  * its art already lives on its own row.
@@ -39,13 +39,16 @@ import { useQueries, useQuery } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
 import { isUuid } from "@/lib/library/contentIdentity";
 import { formatEntityEmbedBodyHtml } from "@/scriptorium/lib/scriptoriumImport";
-import { fetchLibraryMonsterArtEntries, LIBRARY_MONSTER_ART_STALE_TIME } from "@/composables/library/useLibraryMonsterArt";
+import { fetchArtOverrideEntries, LIBRARY_ART_STALE_TIME } from "@/composables/library/useLibraryArtOverrides";
 import { withLibraryArt } from "@/lib/library/monsterArtLayers";
 import { entityRefKey, type EntityRef, type EntityEmbedLookup } from "@/scriptorium/lib/entityEmbeds";
 import type { EntityEmbedType } from "@/lib/tiptap/nodeViewTypes";
 import type { Npc } from "@/types/npc.types";
 import type { Spell } from "@/types/spell.types";
 import type { Item } from "@/types/item.types";
+import { fetchItemsByIds } from "@/composables/items/useItemsByIds";
+import { hasBases } from "@/rules/items/heldItem";
+import { entryIdOf } from "@/lib/itemRef";
 import type { Location } from "@/types/location.types";
 import type { Quest, QuestObjective } from "@/types/quest.types";
 import type { Deity, Pantheon } from "@/types/deity.types";
@@ -72,10 +75,9 @@ async function fetchSpellRow(id: string): Promise<Spell> {
   return data as Spell;
 }
 
+/** An embedded item by its reference: an entry, or a held one (`entry@base`) composed on its base (#1359). */
 async function fetchItemRow(id: string): Promise<Item | null> {
-  const { data, error } = await supabase.from("items").select("*").eq("id", id).maybeSingle();
-  if (error) throw error;
-  return data as Item | null;
+  return (await fetchItemsByIds([id]))[0] ?? null;
 }
 
 async function fetchLocationRow(id: string): Promise<Location> {
@@ -221,18 +223,21 @@ export function useEntityEmbedData(
   // one shape whichever side fills it first.
   const monsters = useRowsById(monsterIds, RESOLVED_MONSTER_QUERY_KEY, fetchResolvedMonster);
   // The art of just the embedded library monsters, under the same
-  // `library-monster-art/entries` key the by-id readers use, so an art write's
+  // `library-art-overrides/monster/entries` key the by-id readers use, so an art write's
   // prefix invalidation reaches it. A DM's own monster carries its art on its
   // row, so only library ids (text, not uuid) are asked for. Disabled when
   // there are none.
   const libraryMonsterIds = computed(() => monsterIds().filter((id) => !isUuid(id)).sort());
   const libraryArt = useQuery({
-    queryKey: computed(() => ["library-monster-art", "entries", libraryMonsterIds.value] as const),
-    queryFn: ({ queryKey: [, , ids] }) => fetchLibraryMonsterArtEntries(ids),
-    staleTime: LIBRARY_MONSTER_ART_STALE_TIME,
+    queryKey: computed(() => ["library-art-overrides", "monster", "entries", libraryMonsterIds.value] as const),
+    queryFn: ({ queryKey: [, , , ids] }) => fetchArtOverrideEntries("monster", ids),
+    staleTime: LIBRARY_ART_STALE_TIME,
     enabled: () => libraryMonsterIds.value.length > 0,
   });
   const items = useRowsById(itemIdsFn, "items", fetchItemRow);
+  // The names of the bases an embedded entry comes on, for its "Comes on" line.
+  const baseIds = () => uniqueIds([...items.byId.value.entries()].flatMap(([ref, item]) => (item !== null && ref === entryIdOf(ref) && hasBases(item) ? item.bases!.items.map((b) => b.item) : [])));
+  const bases = useRowsById(baseIds, "items", fetchItemRow);
   const quests = useRowsById(questIdsFn, "quests", fetchQuestRow);
   const objectives = useRowsById(questIdsFn, "quest_objectives", fetchQuestObjectivesRow);
 
@@ -325,7 +330,8 @@ export function useEntityEmbedData(
         const itemSpells = (item.spell_ids ?? [])
           .map((id) => spells.byId.value.get(id))
           .filter((s): s is Spell => !!s);
-        return formatEntityEmbedBodyHtml({ type: "item", item, spells: itemSpells });
+        const baseNames = ref.id === entryIdOf(ref.id) && hasBases(item) ? item.bases!.items.map((b) => bases.byId.value.get(b.item)?.name ?? b.item) : [];
+        return formatEntityEmbedBodyHtml({ type: "item", item, spells: itemSpells, baseNames });
       }
       case "location": {
         const location = locations.byId.value.get(ref.id);
@@ -397,6 +403,7 @@ export function useEntityEmbedData(
       libraryArt.isLoading.value ||
       spells.isLoading.value ||
       items.isLoading.value ||
+      bases.isLoading.value ||
       locations.isLoading.value ||
       quests.isLoading.value ||
       objectives.isLoading.value ||

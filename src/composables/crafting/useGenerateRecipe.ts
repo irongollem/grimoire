@@ -8,6 +8,8 @@
  * ingredients, modifiers) never throws: a failure there is `partsFailure`, so nobody is stranded without the recipe
  * and a retry cannot make a second one.
  */
+import { itemRefColumns, type ItemRefColumns } from "@/lib/itemRef";
+import { fetchRefsNamed } from "@/composables/items/useItemsByIds";
 import { useCampaignStore } from "@/stores/campaign";
 import { useCreateItem } from "@/composables/items/useItems";
 import {
@@ -66,6 +68,12 @@ export function resolveRecipeOutputFor(
   );
 }
 
+/** What the recipe makes, as columns: an entry with bases on the one the recipe names, else a random one, which the DM can change. */
+async function onSomeBase(itemId: string, named: string): Promise<ItemRefColumns> {
+  const refs = await fetchRefsNamed([{ id: itemId, name: named }]);
+  return itemRefColumns(refs[0]);
+}
+
 export function useGenerateRecipe() {
   const campaign = useCampaignStore();
   const { mutateAsync: createItem } = useCreateItem();
@@ -77,7 +85,7 @@ export function useGenerateRecipe() {
 
   /** Throws if the output item or the recipe row cannot be written. */
   async function saveRecipe({ recipe, resolution }: RecipeDraft): Promise<SavedRecipe> {
-    let outputRef: { item_id: string | null; library_item_id: string | null };
+    let outputRef: ItemRefColumns;
     if (resolution.kind === "create") {
       const created = await createItem({
         name: resolution.draft.name,
@@ -105,11 +113,11 @@ export function useGenerateRecipe() {
         ai_provenance: recipe.ai_provenance ?? null,
         campaign_id: campaign.activeCampaignId ?? null,
       });
-      outputRef = { item_id: created.id, library_item_id: null };
+      outputRef = itemRefColumns(created.id);
     } else if (resolution.kind === "campaign") {
-      outputRef = { item_id: resolution.item_id, library_item_id: null };
+      outputRef = await onSomeBase(resolution.item_id, recipe.output.name);
     } else {
-      outputRef = { item_id: null, library_item_id: resolution.library_item_id };
+      outputRef = await onSomeBase(resolution.library_item_id, recipe.output.name);
     }
 
     const created = await createRecipe({
@@ -142,6 +150,7 @@ export function useGenerateRecipe() {
         ingredients: recipe.ingredients.map((i) => ({
           item_id: null,
           library_item_id: null,
+          base_library_item_id: null,
           tags: i.tags,
           quantity: i.quantity,
         })),

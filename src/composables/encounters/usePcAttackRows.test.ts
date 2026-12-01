@@ -9,6 +9,7 @@ const inventory = ref<PartyInventoryItem[]>([]);
 const items = ref<Item[]>([]);
 
 vi.mock("@/composables/items/usePartyInventory", () => ({ usePartyInventory: () => ({ data: inventory }) }));
+vi.mock("@/composables/features/useCharacterFeatures", () => ({ useCharacterFeatures: () => ({ granted: { value: [] } }) }));
 vi.mock("@/composables/items/useStoredItemRefs", () => ({ useStoredItemRefs: () => ({ items }) }));
 
 function member(scores: { str: number; dex: number }, extra: Partial<PartyMember> = {}): PartyMember {
@@ -18,12 +19,12 @@ function member(scores: { str: number; dex: number }, extra: Partial<PartyMember
 function weapon(id: string, name: string, properties: string[], dice: string, extra: Partial<Item> = {}): Item {
   return {
     id, name, item_type: "weapon", properties, tags: [], subtype: null, charges: null, weapon_range: null,
-    damage_rolls: [{ dice, type: "piercing" }], ...extra,
+    damage_rolls: [{ dice, type: "piercing" }], mechanics: {}, requires_attunement: false, ...extra,
   } as unknown as Item;
 }
 
 function hold(id: string, itemId: string | null, name: string, extra: Partial<PartyInventoryItem> = {}): PartyInventoryItem {
-  return { id, item_id: itemId, library_item_id: null, name, quantity: 1, carried_by: "m1", slot: "main_hand", ...extra } as unknown as PartyInventoryItem;
+  return { id, item_id: itemId, library_item_id: null, name, quantity: 1, carried_by: "m1", slot: "main_hand", is_identified: true, is_attuned: false, ...extra } as unknown as PartyInventoryItem;
 }
 
 function setup(m: PartyMember, held: PartyInventoryItem[], defs: Item[]) {

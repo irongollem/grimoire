@@ -10,7 +10,7 @@ import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
 import type { AbilityKey, Sourced } from "@/systems/dnd5e/engine/effects.types";
 import { reasonLines } from "@/systems/dnd5e/engine/reasons";
 import { situational } from "@/systems/dnd5e/engine/situation";
-import { askD20, type D20Answer } from "@/systems/dnd5e/engine/resolve";
+import { askD20, resolveCritRange, type D20Answer } from "@/systems/dnd5e/engine/resolve";
 import type { EngineFeature } from "@/systems/dnd5e/engine/subject.types";
 import type { AbilityScores } from "@/types/multiclass.types";
 import type { D20Gear } from "@/composables/party/d20Gear";
@@ -46,9 +46,17 @@ export interface CharacterRolls {
   attack(opts?: {
     delivery?: "melee" | "ranged";
     with?: "weapon" | "spell" | "unarmed";
+    /** What the weapon is (a thrown dagger is a melee weapon thrown at range), where it is known. */
+    weapon?: "melee" | "ranged";
     /** Facts of this roll the character's own rows do not carry (Innate Sorcery's advantage on a spell attack), composed with the rest. */
     situation?: readonly Sourced[];
   }): D20Answer;
+  /**
+   * The lowest d20 face that is a critical hit for an attack made as `facts` says (a Champion's 19, a keen blade's own range:
+   * `weaponCritFrom`). The character's features limited to some kind of attack count only when the attack is stated to be it,
+   * so a custom attack that may be a spell gets no weapon range unless `with` is given.
+   */
+  critFrom(facts: { with?: "weapon" | "spell" | "unarmed" }, weaponCritFrom?: number): number;
   /** The initiative roll: `modifier` is the whole number added. */
   initiative(): D20Answer & { modifier: number };
   /** Resolves once the features that decide these answers have loaded. A roll awaits it first. */
@@ -133,6 +141,7 @@ export function characterRolls(src: CharacterRollsSource): CharacterRolls {
             roll: "attack",
             ...(opts.delivery === undefined ? {} : { delivery: opts.delivery }),
             ...(opts.with === undefined ? {} : { with: opts.with }),
+            ...(opts.weapon === undefined ? {} : { weapon: opts.weapon }),
           },
           situation: opts.situation,
         });
@@ -143,7 +152,12 @@ export function characterRolls(src: CharacterRollsSource): CharacterRolls {
         ruleset: src.ruleset(),
         ...(opts.delivery === undefined ? {} : { delivery: opts.delivery }),
         ...(opts.with === undefined ? {} : { with: opts.with }),
+        ...(opts.weapon === undefined ? {} : { weapon: opts.weapon }),
       });
+    },
+    critFrom(facts, weaponCritFrom = 20) {
+      const own = resolveCritRange(d20Subject(creature()), { ruleset: src.ruleset(), ...(facts.with === undefined ? {} : { attackWith: facts.with }) }).value;
+      return Math.min(own, weaponCritFrom);
     },
     initiative() {
       const member = src.member();
@@ -187,14 +201,19 @@ export function spellAttackArgs(rolls: CharacterRolls, bonus: number, override: 
 }
 
 /** What an attack is, as the engine's filters read it. Unstated parts are offered, not applied. */
-export type AttackFacts = { delivery?: "melee" | "ranged"; with?: "weapon" | "spell" | "unarmed" };
+export type AttackFacts = { delivery?: "melee" | "ranged"; with?: "weapon" | "spell" | "unarmed"; weapon?: "melee" | "ranged" };
 export const UNARMED_ATTACK: AttackFacts = { delivery: "melee", with: "unarmed" };
 /** An improvised weapon is a melee weapon attack. */
 export const IMPROVISED_ATTACK: AttackFacts = { delivery: "melee", with: "weapon" };
+/** A throw is delivered at range; whether the weapon is a melee one (a dagger, a javelin) or a ranged one (a dart) is `weaponThrown`'s. */
 export const THROWN_ATTACK: AttackFacts = { delivery: "ranged", with: "weapon" };
+/** A thrown weapon's attack: delivered at range, and a melee weapon or a ranged one as the weapon is (PHB: Archery is for "ranged weapons", which a thrown dagger is not). */
+export function weaponThrown(weaponIsRanged: boolean): AttackFacts {
+  return { ...THROWN_ATTACK, weapon: weaponIsRanged ? "ranged" : "melee" };
+}
 /** A weapon attack: ranged for a ranged weapon, else melee; a custom weapon with no vault row is an improvised melee one. */
 export function weaponAttackFacts(ranged: boolean): AttackFacts {
-  return { delivery: ranged ? "ranged" : "melee", with: "weapon" };
+  return { delivery: ranged ? "ranged" : "melee", with: "weapon", weapon: ranged ? "ranged" : "melee" };
 }
 
 /** A spell attack's arguments for a caster the party list does not hold: no conditions or features to judge, so only Innate Sorcery and the player's pick are modes. */

@@ -38,8 +38,8 @@
     <!-- Items — v-show keeps VueDraggable mounted so it's always a valid Sortable drop zone -->
     <div v-show="open">
       <!-- Inline add form -->
-      <form v-if="showAdd" class="px-4 py-2.5 border-b border-border flex items-center gap-2" @submit.prevent="submit">
-        <div ref="addFieldRef" class="flex min-w-0 flex-1">
+      <form v-if="showAdd" class="px-4 py-2.5 border-b border-border flex flex-wrap items-center gap-2" @submit.prevent="submit">
+        <div ref="addFieldRef" class="flex min-w-0 flex-1 basis-40">
           <EntityCombobox v-model="addSelectedId" :options="catalogue" :match-text="catalogueText" placeholder="Search vault…">
             <template #option="{ opt }">
               <span class="truncate">{{ opt.name }}</span>
@@ -57,7 +57,8 @@
             </template>
           </EntityCombobox>
         </div>
-        <AppButton type="submit" variant="primary" size="xs" label="Add" :disabled="!addSelectedId" />
+        <BasePicker v-if="needsBase" v-model="chosen" :entry-id="entryId" :bases="bases" class="order-last basis-full" />
+        <AppButton type="submit" variant="primary" size="xs" label="Add" :disabled="!reference" />
         <AppButton variant="ghost" size="inline-xs" label="✕" @click="showAdd = false" />
       </form>
 
@@ -100,7 +101,10 @@ import { formatWeightLb, parseWeightLb } from "@/lib/utils";
 import ItemRow from "./ItemRow.vue";
 import ItemRowMenu, { type GiveTarget, type MoveTarget } from "./ItemRowMenu.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import BasePicker from "@/components/items/BasePicker.vue";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
+import { useBaseChoice } from "@/composables/items/useBaseChoice";
+import { useHeldName } from "@/composables/items/useHeldName";
 import { inventoryItemRef, contentItemIds, holderItemIds } from "@/lib/itemRef";
 
 const props = defineProps<{
@@ -264,17 +268,20 @@ function onCrossAdd(event: SortEvent) {
 const showAdd = ref(false);
 const addFieldRef = ref<HTMLElement | null>(null);
 const addSelectedId = ref("");
+// An entry with bases is added on one of them (#1359): the whole reference goes where the id went.
+const { entryId, bases, needsBase, reference, chosen } = useBaseChoice(addSelectedId, () => props.catalogue);
+const heldName = useHeldName(reference);
 
 // EntityCombobox owns its input, so reach it through the wrapper to put the cursor there.
 watch(showAdd, (v) => { if (v) void nextTick(() => addFieldRef.value?.querySelector("input")?.focus()); });
 
 // The add box finds an item by its subtype or a tag as well as its name ("potion", "ammunition").
-const catalogueText = (it: ItemIndexEntry) => [it.name, it.subtype ?? "", ...it.tags].join(" ");
+const catalogueText = (it: ItemIndexEntry) => [it.match_text ?? it.name, it.subtype ?? "", ...it.tags].join(" ");
 
 function submit() {
-  const picked = props.catalogue.find((it) => it.id === addSelectedId.value);
-  if (!picked) return;
-  emit('add', picked.name, picked.id);
+  const picked = props.catalogue.find((it) => it.id === entryId.value);
+  if (!picked || reference.value === null) return;
+  emit('add', heldName.value ?? picked.name, reference.value);
   addSelectedId.value = ""; showAdd.value = false;
 }
 

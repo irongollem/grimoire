@@ -53,7 +53,7 @@ function option(over: Partial<TurnOptionAttack> = {}, action = "Greatclub"): Tur
   };
 }
 
-function numbersOf(opt: TurnOption, over: { ac?: number | null; attacks?: UsableAttack[]; mover?: Partial<RunCombatant>; target?: Partial<RunCombatant>; ruleset?: RulesetKey; features?: EngineFeature[] } = {}) {
+function numbersOf(opt: TurnOption, over: { ac?: number | null; attacks?: UsableAttack[]; mover?: Partial<RunCombatant>; target?: Partial<RunCombatant>; ruleset?: RulesetKey; features?: EngineFeature[]; kindOf?: (c: RunCombatant) => string | null } = {}) {
   const ac = over.ac === undefined ? 15 : over.ac;
   const ctx: NumbersContext = {
     attacks: over.attacks ?? [CLUB],
@@ -61,6 +61,7 @@ function numbersOf(opt: TurnOption, over: { ac?: number | null; attacks?: Usable
     moverId: "ogre",
     armorClassOf: () => ac,
     ruleset: over.ruleset ?? "2014",
+    ...(over.kindOf === undefined ? {} : { kindOf: over.kindOf }),
     ...(over.features === undefined ? {} : { creatureFor: (c: RunCombatant) => (c.instance_id === "ogre" ? { features: over.features } : {}) }),
   };
   const out = withNumbers([opt], ctx)[0];
@@ -548,10 +549,14 @@ describe("a floor on the natural roll (#911)", () => {
   // Archery (+2 to attack rolls with ranged weapons): +6 against AC 15 is 0.60, +8 is 0.70. Bug caught: the estimate ignoring what the attack is made
   // with, so a bow was weighed without Archery (offered, never applied), or a ranged spell attack was credited with it.
   it("a ranged-weapon style applies to a ranged weapon attack and not to a spell attack or a melee one", () => {
-    const archery: EngineFeature[] = [{ feature: { id: "a", name: "Archery" }, mechanics: { passive: [{ kind: "d20_bonus", test: { roll: "attack", delivery: "ranged", with: "weapon" }, add: [{ kind: "flat", value: 2 }] }] } }];
-    const made = (delivery: "melee" | "ranged", withWhat?: "weapon" | "spell") => attackEntry("Greatclub", { delivery, ...(withWhat === undefined ? {} : { with: withWhat }) });
+    const archery: EngineFeature[] = [{ feature: { id: "a", name: "Archery" }, mechanics: { passive: [{ kind: "d20_bonus", test: { roll: "attack", weapon: "ranged", with: "weapon" }, add: [{ kind: "flat", value: 2 }] }] } }];
+    const made = (delivery: "melee" | "ranged", withWhat?: "weapon" | "spell", ranged?: boolean) =>
+      attackEntry("Greatclub", { delivery, ...(withWhat === undefined ? {} : { with: withWhat }), ...(ranged === undefined ? {} : { weapon: { magical: false, critFrom: 20, extra: [], ranged } }) });
     const hit = (a: UsableAttack) => numbersOf(option(), { attacks: [a], features: archery }).hit;
-    expect(hit(made("ranged", "weapon"))).toBeCloseTo(0.7, 10);
+    expect(hit(made("ranged", "weapon", true))).toBeCloseTo(0.7, 10);
+    // A thrown dagger is delivered at range but is a melee weapon; a bow used at melee range is still a ranged one.
+    expect(hit(made("ranged", "weapon", false))).toBeCloseTo(0.6, 10);
+    expect(hit(made("melee", "weapon", true))).toBeCloseTo(0.7, 10);
     expect(hit(made("ranged", "spell"))).toBeCloseTo(0.6, 10);
     expect(hit(made("melee", "weapon"))).toBeCloseTo(0.6, 10);
     expect(hit(made("ranged"))).toBeCloseTo(0.6, 10);
@@ -570,5 +575,48 @@ describe("a floor on the natural roll (#911)", () => {
   it("chanceToFail raises every face below the floor, a natural 1 included (saves have no natural 1)", () => {
     expect(chanceToFail(3, 13, "normal")).toBeCloseTo(0.45, 10);
     expect(chanceToFail(3, 13, "normal", 10)).toBe(0);
+  });
+});
+
+describe("a weapon's own magic in the numbers (#1359)", () => {
+  type Weapon = NonNullable<AttackStructure["weapon"]>;
+  const armed = (weapon: Weapon) => [attackEntry("Greatclub", { weapon })];
+  // +6 against AC 15 hits on 9 to 20 (0.6) for 2d8+4 (13); a natural 20 adds the dice once more (9): 0.6 * 13 + 0.05 * 9 = 8.25.
+  const PLAIN = 8.25;
+
+  // PHB 2014 ch. 9 "Damage Resistance": the blow a creature has shown to resist is halved, unless the weapon's damage is magical and the lesson was of a plain one.
+  // Plain: 0.6 * 6.5 + 0.05 * 4.5 = 4.125. Magical: nothing shown applies to it, so 8.25. Bug caught: a magical weapon weighed as halved.
+  it("weighs a magical weapon in full against a defense shown to a nonmagical blow", () => {
+    const target = { shown_defenses: { bludgeoning: "resistant" as const } };
+    expect(numbersOf(option(), { target }).damage).toBeCloseTo(4.125, 10);
+    expect(numbersOf(option(), { target, attacks: armed({ magical: true, critFrom: 20, extra: [] }) }).damage).toBeCloseTo(PLAIN, 10);
+  });
+
+  // A weapon that is critical on a 19 as well: the dice double on 2 faces of 20, not 1: 0.6 * 13 + 0.1 * 9 = 8.7. Bug caught: the critical chance fixed at a natural 20.
+  it("counts a lower critical roll of the weapon", () => {
+    expect(numbersOf(option(), { attacks: armed({ magical: false, critFrom: 19, extra: [] }) }).damage).toBeCloseTo(8.7, 10);
+  });
+
+  // A 19 made critical must still hit: against AC 30 with +6 only the 20 hits, so the 19 is no critical. 0.05 * 13 + 0.05 * 9 = 1.1. Bug caught: every face from critFrom counted critical, hit or not.
+  it("does not make a 19 that misses a critical hit", () => {
+    expect(numbersOf(option(), { ac: 30, attacks: armed({ magical: false, critFrom: 19, extra: [] }) }).damage).toBeCloseTo(1.1, 10);
+  });
+
+  // An extra 1d6 (3.5) against dragons: on a dragon 0.6 * 16.5 + 0.05 * 12.5 = 10.525; on a creature of unknown kind it is not counted: 8.25. Bug caught: the extra counted for every target.
+  it("counts an extra against a kind only on a target the fight knows to be of it", () => {
+    const attacks = armed({ magical: false, critFrom: 20, extra: [{ label: "Slayer", dice: "1d6", against: ["dragon"] }] });
+    expect(numbersOf(option(), { attacks, kindOf: () => "dragon" }).damage).toBeCloseTo(10.525, 10);
+    expect(numbersOf(option(), { attacks, kindOf: () => "beast" }).damage).toBeCloseTo(PLAIN, 10);
+    expect(numbersOf(option(), { attacks }).damage).toBeCloseTo(PLAIN, 10);
+  });
+
+  // A natural 20 extra of 2d6 (7) is added on a 20 only, and a 20 is a critical: its dice count twice, 0.05 * 14 = 0.7. Bug caught: counted on every hit, or not doubled.
+  it("counts a natural 20 extra as the chance of a 20, doubled", () => {
+    expect(numbersOf(option(), { attacks: armed({ magical: false, critFrom: 20, extra: [{ label: "Vicious", dice: "2d6", on: "natural_20" }] }) }).damage).toBeCloseTo(PLAIN + 0.7, 10);
+  });
+
+  // Bug caught: a Flame Tongue's flames, which the wielder chooses, counted in what the tactics expect.
+  it("does not count an extra the wielder chooses", () => {
+    expect(numbersOf(option(), { attacks: armed({ magical: false, critFrom: 20, extra: [{ label: "Flames", dice: "2d6", type: "fire", choice: true }] }) }).damage).toBeCloseTo(PLAIN, 10);
   });
 });

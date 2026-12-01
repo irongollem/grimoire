@@ -4,6 +4,9 @@ import type { QueryClient } from "@tanstack/vue-query";
 import { normaliseIds, useRowsByIds } from "@/composables/useRowsByIds";
 import { supabase } from "@/lib/supabase";
 import { isUuid } from "@/lib/library/contentIdentity";
+import { splitItemRef } from "@/lib/itemRef";
+import { composeHeld, hasBases, rowIdsOf } from "@/rules/items/heldItem";
+import { refNamed } from "@/rules/items/namedItem";
 import { normalizeLibraryItem } from "@/lib/items/normalizeLibraryItem";
 import type { Item } from "@/types/item.types";
 
@@ -26,16 +29,31 @@ async function readInChunks<T>(table: "library_items" | "items", ids: readonly s
   return rows;
 }
 
-/** Splits ids into sorted, deduped library (text) and own (uuid) lists, so the query key ignores order. */
+/** Splits references into sorted, deduped library (text) and own (uuid) row ids, entries and bases alike, so the query key ignores order. */
 export function splitItemIds(ids: readonly (string | null)[]): { libraryIds: string[]; customIds: string[] } {
-  const unique = normaliseIds(ids);
+  const unique = normaliseIds(rowIdsOf(normaliseIds(ids)));
   return { libraryIds: unique.filter((id) => !isUuid(id)), customIds: unique.filter(isUuid) };
 }
 
 /** The rows for these ids from `library_items` and `items`; the query function of `useItemsByIds`, also callable directly. */
 export async function fetchItemsByIds(ids: readonly (string | null)[]): Promise<Item[]> {
   const { libraryIds, customIds } = splitItemIds(ids);
-  return fetchSplitRows(libraryIds, customIds);
+  return composeHeld(normaliseIds(ids), await fetchSplit(libraryIds, customIds));
+}
+
+/**
+ * The reference each named row is written under (#1359): an entry with bases on the base its words name, else on a random one, because
+ * no one chose one. For text that became a row (an import, an AI's recipe); a picked item already says its base.
+ */
+export async function fetchRefsNamed(named: readonly { id: string; name: string }[]): Promise<string[]> {
+  const entries = new Map((await fetchItemsByIds(named.map((n) => n.id))).map((item) => [item.id, item]));
+  const bases = await fetchItemsByIds([...entries.values()].flatMap((entry) => (hasBases(entry) ? (entry.bases?.items ?? []).map((b) => b.item) : [])));
+  const nameOf = new Map(bases.map((base) => [base.id, base.name]));
+  return named.map(({ id, name }) => {
+    const entry = entries.get(id);
+    // A reference that already says its base is kept: composed, it still carries its entry's list.
+    return entry === undefined || splitItemRef(id).baseId !== null ? id : refNamed(entry, name, (base) => nameOf.get(base));
+  });
 }
 
 async function fetchSplit(libraryIds: readonly string[], customIds: readonly string[]): Promise<Map<string, Item>> {
@@ -71,7 +89,7 @@ export async function resolveItemById(
     queryFn: () => fetchSplit(libraryIds, customIds),
     staleTime: Infinity,
   });
-  return rows.get(id);
+  return composeHeld([id], rows)[0];
 }
 
 /**
@@ -81,18 +99,21 @@ export async function resolveItemById(
  * keeps resolving after its book is disabled or the table switches edition (#961).
  * Own rows come from `items` and are scoped by RLS to what the caller may read, so
  * a player gets nothing for a DM-owned uuid; their surfaces resolve through the
- * gated projection instead. Library rows carry their art already
- * (`sync_library_item_art()`), custom rows their own.
+ * gated projection instead. Library rows carry their art on the row, custom rows
+ * their own.
  */
 export function useItemsByIds(
   ids: MaybeRefOrGetter<readonly (string | null)[]>,
   getOptions?: () => { enabled?: boolean },
 ) {
   const split = computed(() => splitItemIds(toValue(ids)));
-  return useRowsByIds<Item>({
+  const rows = useRowsByIds<Item>({
     keyRoot: ITEMS_BY_IDS_KEY,
     idLists: () => [split.value.libraryIds, split.value.customIds],
     fetch: ([libraryIds, customIds]) => fetchSplit(libraryIds, customIds),
     enabled: () => getOptions?.().enabled !== false,
   });
+  /** By the reference asked for, which for an entry on a base is the composed item. */
+  const data = computed(() => new Map(composeHeld(normaliseIds(toValue(ids)), rows.data.value).map((item) => [item.id, item])));
+  return { ...rows, data };
 }

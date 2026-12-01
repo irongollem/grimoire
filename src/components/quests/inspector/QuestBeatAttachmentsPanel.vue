@@ -153,12 +153,12 @@ const { data: playlists } = usePlaylists();
 const { data: notes } = useNotes();
 const { data: documents } = useScriptoriumDocuments();
 
-const options = computed<Array<{ id: string; name: string }>>(() => ({
+const options = computed<Array<{ id: string; name: string; match_text?: string }>>(() => ({
   encounter: (encounters.value ?? []).map((row) => ({ id: row.id, name: row.name })),
   check: [],
   npc: (npcs.value ?? []).map((row) => ({ id: row.id, name: row.name })),
   faction: (factions.value ?? []).map((row) => ({ id: row.id, name: row.name })),
-  item: (items.value ?? []).map((row) => ({ id: row.id, name: row.name })),
+  item: (items.value ?? []).map((row) => ({ id: row.id, name: row.name, match_text: row.match_text })),
   monster: (monsters.value ?? []).map((row) => ({ id: row.id, name: row.name })),
   sound: (sounds.value ?? []).map((row) => ({ id: row.id, name: row.name })),
   audio_scene: (playlists.value ?? []).filter((row) => row.playlist_type === "ambient").map((row) => ({ id: row.id, name: row.name })),

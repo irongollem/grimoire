@@ -9,6 +9,8 @@ import { useLowArt } from "@/composables/useLowArt";
 vi.mock("@/composables/library/useSourceTitles", () => ({
   useSourceTitles: () => ({ labelFor: (source: string | null | undefined) => source ?? null }),
 }));
+const baseRows = vi.hoisted(() => ({ map: new Map<string, unknown>() }));
+vi.mock("@/composables/items/useItemsByIds", () => ({ useItemsByIds: () => ({ data: { get value() { return baseRows.map; } } }) }));
 vi.mock("@/composables/dungeon-features/useLootTables", () => ({ useLootTablesByItem: () => ref([]) }));
 vi.mock("@/composables/campaign/useCampaigns", () => ({ useDmCampaigns: () => ({ data: ref([]) }) }));
 vi.mock("pinia", async (importOriginal) => ({
@@ -123,6 +125,11 @@ describe("ItemSheet armour and effects (#911 wave 5b)", () => {
     expect(shown({ item: item({ id: "srd_mithral_armor", item_type: "armor", armor: null, mechanics: {} }) }).text()).toContain("Pick a typed version, or customise it.");
   });
 
+  // Bug caught: an entry on bases told to "pick a typed version": the base picked is what gives it its armor.
+  it("says nothing of a missing armor to an entry that comes on bases", () => {
+    expect(shown({ item: item({ id: "srd_mithral_armor", item_type: "armor", armor: null, mechanics: {}, bases: { items: [{ item: "srd_plate" }] } }) }).text()).not.toContain("Pick a typed version");
+  });
+
   // Bug caught: a player told to edit an item they cannot, or an untyped ring (not body armour) told to choose armour.
   it("says nothing to a player, and nothing for an item that is not body armour", () => {
     expect(shown({ item: item({ id: UUID, item_type: "armor", armor: null, mechanics: {} }), playerView: true }).text()).not.toContain("Choose its armor type.");
@@ -154,5 +161,40 @@ describe("ItemSheet armour and effects (#911 wave 5b)", () => {
   it("lists no effects for an item whose rules were not given, and for one that has none", () => {
     expect(shown({ item: item({ id: UUID, item_type: "ring", armor: null, mechanics: {} }), playerView: true }).text()).not.toContain("Effects");
     expect(shown({ item: item({ id: UUID, item_type: "ring", armor: null, mechanics: undefined as never }), playerView: true }).text()).not.toContain("Effects");
+  });
+});
+
+describe("ItemSheet on bases (#1359)", () => {
+  const UUID = "11111111-2222-4333-8444-555555555555";
+  const bases = { name: "{base} of Wounding", items: [{ item: "srd_longsword" }, { item: "srd_greatsword", image_url: "https://cdn.test/gs.webp" }] };
+  const row = (id: string, name: string, over: object = {}) => ({ id, name, item_type: "weapon", weight: 3, cost: null, damage_rolls: [{ dice: "1d8", type: "slashing" }], armor: null, properties: ["versatile"], tags: [], mastery: null, weapon_range: null, versatile_damage: null, ...over });
+  const entry = (over: Partial<Item> = {}) => item({ id: UUID, name: "Wounding", rarity: "rare", bases: bases as never, damage_rolls: null, cost: null, ...over });
+  const mountEntry = (over: Partial<Item> = {}) => mount(ItemSheet, { props: { item: entry(over) }, global: { stubs } });
+
+  // Bug caught: an entry with bases listed nothing, so the DM could not see what it comes on.
+  it("an entry lists the bases it comes on, with their names", () => {
+    baseRows.map = new Map([["srd_longsword", row("srd_longsword", "Longsword")], ["srd_greatsword", row("srd_greatsword", "Greatsword")]]);
+    const w = mountEntry();
+    expect(w.findAll("[data-test=comes-on-base]").map((b) => b.text())).toEqual(["Longsword", "Greatsword"]);
+    expect(w.findAll("[data-test=comes-on-base]")).toHaveLength(2);
+  });
+
+  // Bug caught: picking a base changed nothing, or kept showing the entry's empty weapon block.
+  it("picking a base previews the item held on it, and picking it again goes back", async () => {
+    baseRows.map = new Map([["srd_longsword", row("srd_longsword", "Longsword")], ["srd_greatsword", row("srd_greatsword", "Greatsword")]]);
+    const w = mountEntry();
+    expect(w.text()).not.toContain("1d8 slashing");
+    await w.findAll("[data-test=comes-on-base]")[0].trigger("click");
+    expect(w.text()).toContain("1d8 slashing");
+    await w.findAll("[data-test=comes-on-base]")[0].trigger("click");
+    expect(w.text()).not.toContain("1d8 slashing");
+  });
+
+  // Bug caught: a held item (id `entry@base`) was judged "not a vault item" by its id, so its canon clues and connections vanished, or it asked the canon about an id no row has.
+  it("a held item asks the canon and connections about its entry, and shows no picker", () => {
+    const w = mount(ItemSheet, { props: { item: entry({ id: `${UUID}@srd_longsword`, name: "Longsword of Wounding" }) }, global: { stubs: { ...stubs, ConnectionsSection: { props: ["subject"], template: "<div data-testid='conn' :data-id='subject.id' />" } } } });
+    expect(w.get("[data-testid=canon-here]").attributes()["data-id"]).toBe(UUID);
+    expect(w.get("[data-testid=conn]").attributes()["data-id"]).toBe(UUID);
+    expect(w.find("[data-test=comes-on]").exists()).toBe(false);
   });
 });

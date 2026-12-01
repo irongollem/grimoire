@@ -13,12 +13,14 @@ import type {
   Recharge,
   RiderDice,
   UsesAmount,
+  WeaponDiceRule,
 } from "@/rules/features/mechanics.types";
 import { FEAT_ABILITY } from "@/rules/features/mechanics.types";
 import { ABILITY_LABELS } from "@/types/card.types";
 import { ordinal } from "@/lib/ordinal";
 import { ACTIVATION_LABELS } from "@/types/feature.types";
 import { describePassive } from "./passiveKinds";
+import { RIDER_TARGET_LABELS } from "./mechanicsDraft";
 
 /**
  * The read view of mechanics: short labelled lines, never prose. The rules text
@@ -86,6 +88,14 @@ function describeRider(rider: DamageRider): string {
   if (rider.against) parts.push(`against ${joinNames(rider.against)}`);
   if (rider.with) parts.push(`added with ${rider.with}`);
   return parts.join(", ");
+}
+
+function describeWeaponDice(rule: WeaponDiceRule): string {
+  const parts: string[] = [];
+  if (rule.reroll_up_to !== undefined) parts.push(`reroll a ${rule.reroll_up_to === 1 ? "1" : `die of ${rule.reroll_up_to} or less`} once, keeping the new roll`);
+  if (rule.treat_below_as !== undefined) parts.push(`count a die below ${rule.treat_below_as} as ${rule.treat_below_as}`);
+  const whose = rule.which === "weapon" ? "the weapon's own dice" : "every damage die";
+  return `${RIDER_TARGET_LABELS[rule.applies_to]}: ${parts.join(", ")} (${whose})`;
 }
 
 function joinNames(names: readonly string[]): string {
@@ -188,6 +198,7 @@ export function summarizeMechanics(mechanics: FeatureMechanics, spellNames?: Rea
     groups.push({ heading: "Toggle", lines: [`${mechanics.toggle.label}, ends on a ${mechanics.toggle.ends_on === "short_rest" ? "short" : "long"} rest${spends}${mechanics.toggle.condition ? `; puts ${mechanics.toggle.condition} on you in a fight` : ""}`] });
   }
   if (mechanics.riders) groups.push({ heading: "Extra damage", lines: mechanics.riders.map(describeRider) });
+  if (mechanics.weapon_dice) groups.push({ heading: "Weapon damage dice", lines: mechanics.weapon_dice.map(describeWeaponDice) });
   if (mechanics.actions) {
     groups.push({
       heading: "Lets you",

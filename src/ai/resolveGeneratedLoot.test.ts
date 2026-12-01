@@ -25,6 +25,21 @@ function itemEntry(overrides: Partial<LootEntryAiResult> = {}): LootEntryAiResul
   return { type: "item", item_name: "Flame Tongue", drop_chance: 40, dice: null, fixed_qty: 1, ...overrides };
 }
 
+describe("resolveGeneratedLoot — entries on bases (#1359)", () => {
+  const bladed: LootItemPoolRow[] = [
+    { id: "srd_flame", name: "Flame Tongue", rarity: "rare", item_type: "weapon", bases: { items: [{ item: "srd_longsword" }, { item: "srd_greatsword" }] } },
+    { id: "srd_rope", name: "Rope", rarity: "mundane", item_type: "gear" },
+  ];
+
+  it("gives an item with bases one of them at random, and a plain item its own id", () => {
+    // Fails on a table entry saved with the bare entry id (the DM never saw a base, and the stored shape lacks one).
+    const [flame] = resolveGeneratedLoot([itemEntry()], bladed, DND5E_CURRENCY, () => 0.99);
+    expect(flame.kind === "item" && flame.reference).toBe("srd_flame@srd_greatsword");
+    const [rope] = resolveGeneratedLoot([itemEntry({ item_name: "Rope" })], bladed, DND5E_CURRENCY, () => 0.99);
+    expect(rope.kind === "item" && rope.reference).toBe("srd_rope");
+  });
+});
+
 describe("resolveGeneratedLoot — item entries", () => {
   it("resolves a name to its vault row", () => {
     const [entry] = resolveGeneratedLoot([itemEntry()], POOL, DND5E_CURRENCY);
@@ -55,6 +70,18 @@ describe("resolveGeneratedLoot — item entries", () => {
   it("surfaces an item entry with no name at all", () => {
     const [entry] = resolveGeneratedLoot([itemEntry({ item_name: "   " })], POOL, DND5E_CURRENCY);
     expect(entry).toMatchObject({ kind: "unresolved", reason: "the entry named no item" });
+  });
+
+  // Bug caught: "Vicious Battleaxe" matching nothing once its row became an entry on bases (#1359), or two bases of one entry read as the same item twice.
+  it("finds an entry by its name on a base, and takes two bases as two items", () => {
+    const pool: LootItemPoolRow[] = [
+      { id: "srd_axe", name: "Battleaxe", rarity: "mundane", item_type: "weapon" },
+      { id: "srd_sword", name: "Longsword", rarity: "mundane", item_type: "weapon" },
+      { id: "srd_vicious", name: "Vicious Weapon", rarity: "rare", item_type: "weapon", bases: { name: "Vicious {base}", items: [{ item: "srd_axe" }, { item: "srd_sword" }] } },
+    ];
+    const named = (item_name: string) => itemEntry({ item_name });
+    const resolved = resolveGeneratedLoot([named("Vicious Battleaxe"), named("Vicious Longsword"), named("Vicious Battleaxe")], pool, DND5E_CURRENCY);
+    expect(resolved.map((r) => (r.kind === "item" ? r.reference : r.kind))).toEqual(["srd_vicious@srd_axe", "srd_vicious@srd_sword", "unresolved"]);
   });
 
   it("marks a repeated item as unresolved instead of silently merging it", () => {

@@ -24,6 +24,9 @@
  * `attack.ts`, `damage.ts`, `saves.ts`, `conditionSaves.ts`, `breakFree.ts` and `ongoingDamage.ts`.
  */
 import type { DieSize, RollResult } from "../../../lib/dice/dice.ts";
+import type { DieRule } from "../../../lib/dice/dieRules.ts";
+import type { WeaponDiceRules } from "../../features/resolve.ts";
+import type { StatBlockEntry } from "../../../types/statBlock.types.ts";
 import type { RollMode } from "../../../systems/dnd5e/dice/rollMode.ts";
 import type { Sourced } from "../../../systems/dnd5e/engine/effects.types.ts";
 import { sourceModes } from "../../../systems/dnd5e/engine/reasons.ts";
@@ -58,6 +61,8 @@ export interface DiceAsk {
   /** Skip the chat post (the browser's own flag; the server posts every roll it makes). */
   silent?: boolean;
   isDamage?: boolean;
+  /** Rules over some of the pool's dice (Great Weapon Fighting: reroll a low die, count it as higher), applied by whoever throws the dice. Absent on any roll no rule touches. */
+  dieRules?: readonly DieRule[];
 }
 
 /** The faces that came back (`result.breakdown`), and whether a person supplied them (a physical roll) or code rolled them. */
@@ -93,6 +98,13 @@ export interface ResolutionContext {
    * creature, a roll is judged by the conditions alone.
    */
   creatureFor?(c: RunCombatant): D20Extras;
+  /** The creature kind of a combatant (`creatureKindOf`), or null when the fight cannot tell. Absent: never known, so damage limited to a kind is not added. */
+  kindOf?(c: RunCombatant): string | null;
+  /**
+   * What the features the attacker holds do to the dice of this attack's damage (Great Weapon Fighting, `weaponDiceFor` over the attack's sheet shape), or null for
+   * none. Absent: no rule touches the dice (a monster, and the DM's browser, where a player rolls their own damage in the rider picker).
+   */
+  weaponDiceFor?(attacker: RunCombatant, entry: StatBlockEntry): WeaponDiceRules | null;
   /** The combatant as the fight holds it now: a held reference goes stale the moment a command is applied. */
   live(c: RunCombatant): RunCombatant;
   /** Puts a command into the fight and returns what the rules raised (a dying player's outcome, a concentration check owed ...). */

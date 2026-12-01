@@ -38,7 +38,7 @@ export type AttackWith = (typeof ATTACK_WITHS)[number];
 
 export type D20Test =
   | { roll: "any" }
-  | { roll: "attack"; delivery?: "melee" | "ranged"; with?: "weapon" | "spell" | "unarmed"; within_five_feet?: boolean }
+  | { roll: "attack"; delivery?: "melee" | "ranged"; with?: "weapon" | "spell" | "unarmed"; /** What the weapon is, not how the attack is delivered: a thrown dagger is a melee weapon delivered at range, a dart a ranged weapon (Archery). */ weapon?: "melee" | "ranged"; within_five_feet?: boolean }
   | { roll: "check"; abilities?: AbilityKey[]; skills?: SkillKey[]; unproficient_only?: boolean; /** Only an ability check made with a skill (SRD 5.2 Jack of All Trades): a plain ability check and initiative do not match. */ skill_only?: true }
   /** `against`: what the save resists ("frightened", "poison", "magic"). */
   | { roll: "save"; abilities?: AbilityKey[]; against?: string[] }
@@ -53,7 +53,7 @@ export type D20Test =
  * `matchesD20` does not match a filter on it, and `resolveD20` offers the effect instead (`D20Result.offers`).
  */
 export type D20Roll =
-  | { roll: "attack"; delivery?: "melee" | "ranged"; with?: "weapon" | "spell" | "unarmed"; within_five_feet?: boolean }
+  | { roll: "attack"; delivery?: "melee" | "ranged"; with?: "weapon" | "spell" | "unarmed"; /** What the weapon is, not how the attack is delivered: a thrown dagger is a melee weapon delivered at range, a dart a ranged weapon (Archery). */ weapon?: "melee" | "ranged"; within_five_feet?: boolean }
   | { roll: "check"; ability?: AbilityKey; skill?: SkillKey; /** Absent means not known. */ proficient?: boolean }
   | { roll: "save"; ability?: AbilityKey; against?: string[] }
   | { roll: "initiative" }
@@ -150,6 +150,8 @@ export type PassiveEffect = { when?: When; side?: Side } & (
    * hands or a spell (the books give Improved Critical to weapon attacks); absent, it covers every attack.
    */
   | { kind: "crit_range"; from: number; with?: AttackWith[] }
+  /** The damage of the off-hand attack of two-weapon fighting adds the ability modifier even when it is positive (Two-Weapon Fighting). Read by `resolveOffhandAbilityDamage` alone. */
+  | { kind: "offhand_damage" }
   /** Imposes a real condition on the bearer while active. */
   | { kind: "condition"; name: string; level?: number }
   | { kind: "prompt_save"; trigger: PromptTrigger; ability: AbilityKey; dc: Amount[]; on_fail: PassiveEffect[] }
@@ -180,6 +182,7 @@ export const PASSIVE_EFFECT_KINDS = [
   "hp_max_multiply",
   "attacks_per_action",
   "crit_range",
+  "offhand_damage",
   "condition",
   "prompt_save",
   "unlocks",

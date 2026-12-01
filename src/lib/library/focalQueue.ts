@@ -27,9 +27,9 @@ export type FocalPointValue = {
   y: number;
 };
 
-/** A canonical art row (monster/spell) or a library_art_defaults row (item). */
+/** One library entry's picture (a `library_monsters`, `library_spells` or `library_items` row). */
 export interface QueueArtRow {
-  /** entry_id for monsters and spells, content_name for items. */
+  /** The library row's id. */
   key: string;
   imageUrl: string | null;
   focalPoint: FocalPointValue | null;

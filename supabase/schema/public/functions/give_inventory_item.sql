@@ -55,10 +55,10 @@ begin
     end if;
     update public.party_inventory set quantity = quantity - p_quantity where id = v_row.id;
     insert into public.party_inventory (
-      campaign_id, user_id, item_id, library_item_id, name, quantity, carried_by,
+      campaign_id, user_id, item_id, library_item_id, base_library_item_id, name, quantity, carried_by,
       location, notes, current_charges, is_identified, curse_revealed, quality
     ) values (
-      v_row.campaign_id, v_uid, v_row.item_id, v_row.library_item_id, v_row.name, p_quantity, p_to_member_id,
+      v_row.campaign_id, v_uid, v_row.item_id, v_row.library_item_id, v_row.base_library_item_id, v_row.name, p_quantity, p_to_member_id,
       'backpack', v_row.notes, v_row.current_charges, v_row.is_identified, v_row.curse_revealed, v_row.quality
     )
     returning id into v_new_id;

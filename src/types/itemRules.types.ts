@@ -1,4 +1,5 @@
 import type { PassiveEffect } from "../systems/dnd5e/engine/effects.types.ts";
+import type { DamageType } from "./damage.types.ts";
 
 /**
  * What an item is to the rules, as data (#911 wave 5b, #1305): nothing at run time reads an item's text, its name or a
@@ -33,10 +34,77 @@ export type ItemShield = {
 
 export type ItemArmor = ItemBodyArmor | ItemShield;
 
+/** Damage a weapon adds to its own on a hit ("an extra 2d6 fire damage"). */
+export type WeaponExtraDamage = {
+  /** Shown on the damage roll ("Flames"). */
+  label: string;
+  /** Dice ("2d6", doubled on a critical hit) or a number ("14", never doubled). */
+  dice: string;
+  /** A damage type. Absent: the weapon's own. */
+  type?: DamageType;
+  /** Only against creatures of one of these types ("dragon"). Absent: any creature. */
+  against?: string[];
+  /** Not against creatures of these types ("construct"). A creature whose type is not known is not one of them. */
+  not_against?: string[];
+  /** Only when the attack's d20 fell on a 20 (Vicious Weapon), however it was made critical. */
+  on?: "natural_20";
+  /** The wielder decides or switches it on (a Flame Tongue's command word): offered, never added by itself. */
+  choice?: true;
+};
+
 /**
- * What an item does while the person holds it, in the engine's vocabulary. An effect holds only while the item is
+ * What a weapon's magic does to the attacks made with it, and to nothing else the bearer does (#1359). An item that requires
+ * attunement gives it only to someone attuned to it, as its row says (`requires_attunement`); an unidentified one gives none.
+ * A piece of ammunition carries it too, for the attack it is fired with.
+ */
+export type WeaponMagic = {
+  /** Added to the attack roll. */
+  attack?: number;
+  /** Added to the damage roll. */
+  damage?: number;
+  /** Its damage is magical: a resistance to nonmagical attacks does not count. Attunement does not decide this: it is what the weapon is. */
+  magical?: true;
+  /** The lowest natural roll that is a critical hit with it (19). */
+  crit_from?: number;
+  extra?: WeaponExtraDamage[];
+};
+
+/**
+ * What an entry's magic does to the body armour it is made from (#1359): a mithral chain mail has no Strength requirement. Read when
+ * the entry is held on a base (`heldItem`); an item with armour of its own says it in `armor`.
+ */
+export type ArmorMagic = {
+  no_stealth_disadvantage?: true;
+  no_strength?: true;
+  /** Added to the Dexterity the armour lets through: heavy armour's none becomes 1, medium's 2 becomes 3. */
+  dex?: number;
+};
+
+/**
+ * What an item does while the person holds it, in the engine's vocabulary. A passive effect holds only while the item is
  * equipped unless its `when.equipped` is `false` (an Ioun stone orbits you); `when.attuned: true` asks for attunement.
+ * `weapon` is about the attacks made with this item alone, so it is not among the bearer's passive effects.
  */
 export type ItemMechanics = {
   passive?: PassiveEffect[];
+  weapon?: WeaponMagic;
+  armor?: ArmorMagic;
+};
+
+/** One base an entry comes on: the mundane library item it is made from, and the entry's picture on it. */
+export type ItemBase = {
+  /** A `library_items` id. */
+  item: string;
+  image_url?: string;
+  focal_point?: { x: number; y: number };
+};
+
+/**
+ * The bases an item entry comes on (#1359), listed one by one: the data says exactly what it goes on, and nothing matches names
+ * or categories when it is read. An entry with bases has no armour, damage, properties or weight of its own.
+ */
+export type ItemBases = {
+  /** How it is named on a base, with `{base}` for the base's name ("{base} of Wounding"). Absent: "Flame Tongue (Longsword)". */
+  name?: string;
+  items: ItemBase[];
 };

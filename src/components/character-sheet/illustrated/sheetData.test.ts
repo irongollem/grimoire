@@ -82,6 +82,7 @@ function inv(overrides: Partial<PartyInventoryItem> = {}): PartyInventoryItem {
     user_id: "u1",
     item_id: "item-1",
     library_item_id: null,
+    base_library_item_id: null,
     name: "Dagger",
     quantity: 1,
     carried_by: "pm-1",
@@ -392,6 +393,40 @@ describe("toFront — attacks derived from inventory", () => {
     const front = toFront(member(), [vaultWeapon], WIZARD_5, null, null, 12, NUMBERS, NO_JACK, []); // items list doesn't contain it
     expect(front.attacks[0].bonus).toBe("+5"); // +2 DEX + 3 PB
     expect(front.attacks[0].damage).toBe("1d4+2 bludgeoning");
+  });
+
+  // Bug: the paper sheet printed the plain weapon, so a +1 sword read +2 on paper and +3 on the combat tab.
+  it("prints a magic weapon's bonuses in its attack and damage", () => {
+    const blade = item({ id: "item-blade", mechanics: { weapon: { attack: 1, damage: 2 } } });
+    const front = toFront(member(), [inv({ id: "a", item_id: "item-blade", name: "Blade +1", slot: "main_hand" })], WIZARD_5, null, null, 12, NUMBERS, NO_JACK, [blade]);
+    expect(front.attacks[0].bonus).toBe("+3"); // -1 STR + 3 PB + 1
+    expect(front.attacks[0].damage).toBe("1d8+1 slashing"); // -1 STR + 2
+  });
+
+  // Bug: an unidentified magic weapon gave its bonus away on the printed sheet before the bearer knew what it was.
+  it("prints no bonus for a magic weapon that is not identified", () => {
+    const blade = item({ id: "item-blade", mechanics: { weapon: { attack: 1, damage: 2 } } });
+    const front = toFront(member(), [inv({ id: "a", item_id: "item-blade", name: "Odd sword", slot: "main_hand", is_identified: false })], WIZARD_5, null, null, 12, NUMBERS, NO_JACK, [blade]);
+    expect(front.attacks[0].bonus).toBe("+2");
+  });
+
+  // Bug: a weapon from the shared library (library_item_id, no item_id) printed as an improvised 1d4.
+  it("resolves a library weapon through its library reference", () => {
+    const blade = item({ id: "lib_blade", mechanics: { weapon: { attack: 1 } } });
+    const front = toFront(member(), [inv({ id: "a", item_id: null, library_item_id: "lib_blade", name: "Blade", slot: "main_hand" })], WIZARD_5, null, null, 12, NUMBERS, NO_JACK, [blade]);
+    expect(front.attacks[0].damage).toBe("1d8-1 slashing");
+    expect(front.attacks[0].bonus).toBe("+3");
+  });
+
+  // Bug: a +1 arrow in the quiver added nothing to the bow's printed numbers although the combat tab counts it.
+  it("adds the piece of ammunition a bow will fire", () => {
+    const bow = item({ id: "bow", name: "Shortbow", subtype: "shortbow", damage_rolls: [{ dice: "1d6", type: "piercing" }], properties: ["ammunition"] });
+    const arrows = item({ id: "arrows", name: "Arrows +1", item_type: "ammunition", subtype: null, tags: ["arrow"], damage_rolls: null, mechanics: { weapon: { attack: 1, damage: 1 } } });
+    const weapon = inv({ id: "a", item_id: "bow", name: "Shortbow", slot: "main_hand" });
+    const quiver = inv({ id: "q", item_id: "arrows", name: "Arrows +1", slot: null, location: "belt", quantity: 5 });
+    const front = toFront(member({ dex: 14 }), [weapon, quiver], WIZARD_5, null, null, 12, NUMBERS, NO_JACK, [bow, arrows]);
+    expect(front.attacks[0].bonus).toBe("+6"); // +2 DEX + 3 PB + 1
+    expect(front.attacks[0].damage).toBe("1d6+3 piercing");
   });
 
   it("excludes items not equipped in a weapon-hand slot", () => {

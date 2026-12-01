@@ -146,6 +146,25 @@ describe("a line the DM says as an NPC (#1270)", () => {
   });
 });
 
+describe("sendRoll keeps a whisper until the crit is certain", () => {
+  const roll = { total: 22, label: "Attack", modifier: 3, breakdown: [{ val: 19, dropped: false }], isCrit: true, isFumble: false };
+
+  beforeEach(() => {
+    mocks.campaignStore.activeCampaignId = "c1";
+    fake.reset();
+  });
+
+  it.each([
+    ["a 19 that has to hit stays whispered", { critNeedsHit: true as const }, "u2"],
+    ["a natural 20 is public", {}, null],
+  ])("%s", async (_name, extra, recipient) => {
+    const { sendRoll } = useCampaignMessages();
+    await sendRoll({ ...roll, ...extra }, "u2", "Tamsin");
+    const insert = fake.calls.find((c) => c.target === "campaign_messages" && c.op === "insert");
+    expect(insert?.payload).toMatchObject({ recipient_user_id: recipient });
+  });
+});
+
 describe("coin messages carry whole, non-negative coins", () => {
   beforeEach(() => {
     mocks.campaignStore.activeCampaignId = "c1";
@@ -170,6 +189,24 @@ describe("coin messages carry whole, non-negative coins", () => {
     expect(fake.rows("campaign_messages")).toMatchObject([
       { type: "vendor_offer", metadata: { price: { gp: 1, sp: 2 } } },
       { type: "player_offer", metadata: { price: { cp: 7 }, quantity: 1 } },
+    ]);
+  });
+});
+
+describe("offers keep the whole item reference (#1359)", () => {
+  beforeEach(() => {
+    mocks.campaignStore.activeCampaignId = "c1";
+  });
+
+  // Bug caught: a library item sold or offered through chat keeping only `item_id`, so its library half and its base were
+  // lost and the buyer's row was a Flame Tongue with no base (or free text).
+  it("vendor and player offers write the entry, the library item and the base", async () => {
+    const { sendVendorOffer, sendPlayerOffer } = useCampaignMessages();
+    await sendVendorOffer("A sword", "Flame Tongue", "srd_flame_tongue@srd_longsword", { gp: 1 });
+    await sendPlayerOffer("Flame Tongue", "srd_flame_tongue@srd_greatsword", "inv1", 1, "pm1", { gp: 1 });
+    expect(fake.rows("campaign_messages")).toMatchObject([
+      { type: "vendor_offer", metadata: { item_id: null, library_item_id: "srd_flame_tongue", base_library_item_id: "srd_longsword" } },
+      { type: "player_offer", metadata: { item_id: null, library_item_id: "srd_flame_tongue", base_library_item_id: "srd_greatsword" } },
     ]);
   });
 });

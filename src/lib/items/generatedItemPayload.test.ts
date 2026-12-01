@@ -40,4 +40,12 @@ describe("generatedItemPayload", () => {
     const row = generatedItemPayload(result({ effects: [plusOne, hp] as unknown as ItemAiGenerated["effects"] }), null);
     expect(row.mechanics).toEqual({ passive: [plusOne] });
   });
+
+  // Bug caught: a generated +1 weapon's magic not reaching the row, or staying on an item that is not a weapon.
+  it("writes weapon magic into mechanics.weapon for a weapon or ammunition only", () => {
+    const weapon = { attack: 1, damage: 1, magical: true } as const;
+    expect(generatedItemPayload(result({ item_type: "weapon", weapon, effects: [plusOne] }), null).mechanics).toEqual({ passive: [plusOne], weapon });
+    expect(generatedItemPayload(result({ item_type: "ammunition", weapon }), null).mechanics).toEqual({ weapon });
+    expect(generatedItemPayload(result({ item_type: "ring", weapon }), null).mechanics).toEqual({});
+  });
 });

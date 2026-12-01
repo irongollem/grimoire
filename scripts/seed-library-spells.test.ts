@@ -1,71 +1,38 @@
 import { describe, expect, it } from "vitest";
 import { resolveSpellArt } from "./seed-library-spells";
 
-const art = (entry_id: string, image_url: string, portrait_focal_point: { x: number; y: number } | null = null) => ({
-  entry_id,
+const spell = (id: string, name: string, image_url: string | null = null, image_focal_point: { x: number; y: number } | null = null) => ({
+  id,
+  name,
   image_url,
-  portrait_focal_point,
+  image_focal_point,
 });
 
 describe("resolveSpellArt", () => {
-  it("returns nothing for no spells or no art", () => {
-    expect(resolveSpellArt([], [art("a", "u")])).toEqual([]);
-    expect(resolveSpellArt([{ id: "a", name: "Fireball" }], [])).toEqual([]);
+  it("returns nothing for no spells or no picture", () => {
+    expect(resolveSpellArt([])).toEqual([]);
+    expect(resolveSpellArt([spell("a", "Fireball")])).toEqual([]);
   });
 
-  it("gives a spell its own canonical art, focal point included", () => {
-    const resolved = resolveSpellArt(
-      [{ id: "srd_fireball", name: "Fireball" }],
-      [art("srd_fireball", "fire.webp", { x: 1, y: 2 })],
-    );
-    expect(resolved).toEqual([{ id: "srd_fireball", image_url: "fire.webp", image_focal_point: { x: 1, y: 2 } }]);
+  // Bug: a spell that already has its picture being handed a namesake's (the rule only fills rows without one).
+  it("never overwrites a spell's own picture with a namesake's", () => {
+    const resolved = resolveSpellArt([spell("a", "Veil", "veil-a.webp"), spell("b", "Veil", "veil-b.webp")]);
+    expect(resolved).toEqual([]);
   });
 
-  it("gives a spell with no row of its own the art of a same-named spell, case-insensitively", () => {
-    const resolved = resolveSpellArt(
-      [
-        { id: "srd_fireball", name: "Fireball" },
-        { id: "srd_srd_fireball", name: "FIREBALL" },
-      ],
-      [art("srd_fireball", "fire.webp")],
-    );
-    expect(resolved.map((r) => [r.id, r.image_url])).toEqual([
-      ["srd_fireball", "fire.webp"],
-      ["srd_srd_fireball", "fire.webp"],
-    ]);
+  // Bug: the namesake match case-sensitive, so "FIREBALL" stayed without a picture; the focal point must travel with it.
+  it("gives a spell with no picture the picture and focal point of a same-named spell, case-insensitively", () => {
+    const resolved = resolveSpellArt([spell("srd_fireball", "Fireball", "fire.webp", { x: 1, y: 2 }), spell("srd_srd_fireball", "FIREBALL")]);
+    expect(resolved).toEqual([{ id: "srd_srd_fireball", image_url: "fire.webp", image_focal_point: { x: 1, y: 2 } }]);
   });
 
-  it("never overwrites a spell's own art with a namesake's", () => {
-    const resolved = resolveSpellArt(
-      [
-        { id: "a", name: "Veil" },
-        { id: "b", name: "Veil" },
-      ],
-      [art("a", "veil-a.webp"), art("b", "veil-b.webp")],
-    );
-    expect(resolved.map((r) => r.image_url)).toEqual(["veil-a.webp", "veil-b.webp"]);
+  // Bug: row order deciding the donor, so two runs could give different spells different pictures.
+  it("lets the lowest id decide when several namesakes have a picture", () => {
+    const resolved = resolveSpellArt([spell("b", "Orb", "orb-b.webp"), spell("a", "Orb", "orb-a.webp"), spell("c", "Orb")]);
+    expect(resolved).toEqual([{ id: "c", image_url: "orb-a.webp", image_focal_point: null }]);
   });
 
-  it("lets the lowest entry_id decide when several namesakes have art", () => {
-    const resolved = resolveSpellArt(
-      [
-        { id: "b", name: "Orb" },
-        { id: "a", name: "Orb" },
-        { id: "c", name: "Orb" },
-      ],
-      [art("b", "orb-b.webp"), art("a", "orb-a.webp")],
-    );
-    expect(resolved.find((r) => r.id === "c")?.image_url).toBe("orb-a.webp");
-  });
-
-  it("leaves a spell with no art by id or name out of the result", () => {
-    const resolved = resolveSpellArt(
-      [
-        { id: "a", name: "Orb" },
-        { id: "z", name: "Lone" },
-      ],
-      [art("a", "orb.webp")],
-    );
-    expect(resolved.map((r) => r.id)).toEqual(["a"]);
+  it("leaves a spell with no pictured namesake out of the result", () => {
+    expect(resolveSpellArt([spell("a", "Orb", "orb.webp"), spell("z", "Lone")])).toEqual([]);
   });
 });
