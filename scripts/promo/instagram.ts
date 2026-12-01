@@ -158,7 +158,7 @@ export type ReelCover = { atMs: number } | { url: string };
  * labels, and the two can never disagree.
  */
 export function tellsAiVoice(caption: string): boolean {
-  return /\ban AI voice\b/i.test(caption);
+  return /\bAI voices?\b/i.test(caption);
 }
 
 /**
