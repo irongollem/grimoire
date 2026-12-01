@@ -20,6 +20,7 @@ import {
   type Layer,
   type Scene,
 } from "./scene.ts";
+import { glintAt, rippleAt, swellsAt } from "./water.ts";
 
 const layer = (over: Partial<Layer> & { id: string }): Layer => ({
   kind: "layer",
@@ -49,6 +50,7 @@ const ROOM: Scene = {
     { kind: "motes", area: { x: 100, y: 100, w: 400, h: 600 }, depth: 1, count: 10, size: [2, 4], opacity: 0.5, color: [255, 235, 190] },
     { kind: "particles", style: "rain", area: { x: 0, y: 0, w: 1000, h: 800 }, depth: 1.4, count: 20, size: [2, 4], opacity: 0.5, color: [190, 200, 220] },
     { kind: "particles", style: "fireflies", area: { x: 0, y: 1200, w: 1000, h: 400 }, depth: 1, count: 8, size: [3, 5], opacity: 0.9, color: [210, 255, 120] },
+    { kind: "water", area: { x: 0, y: 1000, w: 1000, h: 1000 }, depth: 1, strength: 1, flow: "towards" },
   ],
 };
 
@@ -61,6 +63,7 @@ function stateAt(scene: Scene, t: number) {
       if (item.kind === "steam") return steamAt(scene, item, t, i);
       if (item.kind === "motes") return motesAt(scene, item, t, i);
       if (item.kind === "particles") return particlesAt(scene, item, t, i);
+      if (item.kind === "water") return [swellsAt(scene, item.flow, t), rippleAt(scene, item, 0.7, t), glintAt(scene, 0.7, t)];
       return lightAt(scene, item, t);
     }),
   };

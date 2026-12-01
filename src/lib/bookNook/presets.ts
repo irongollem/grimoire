@@ -153,7 +153,7 @@ export function clampDepth(depth: number): number {
   return Math.max(DEPTH.min, Math.min(DEPTH.max, depth));
 }
 
-export type TouchKind = "glow" | "steam" | "smoke" | "dust" | "embers" | "rain" | "snow" | "fireflies" | "leaves";
+export type TouchKind = "glow" | "steam" | "smoke" | "dust" | "embers" | "rain" | "snow" | "fireflies" | "leaves" | "water";
 
 /**
  * A touch dropped on the room: a point for a glow, steam or smoke, a rectangle for the rest. Sizes scale with
@@ -183,6 +183,7 @@ export function touchPreset(kind: TouchKind, where: Point | Rect, roomWidth: num
     };
   }
   if (!isArea) throw new Error(`${kind} fills an area, not a point.`);
+  if (kind === "water") return { kind: "water", area: where, depth: DEPTH.picture, strength: 1, flow: "still" };
   const style = kind === "dust" ? "motes" : kind;
   if (style === "motes") return { kind: "motes", area: where, depth: DEPTH.picture, count: 28, size: [2 * k, 5 * k], opacity: 0.5, color: [255, 235, 190] };
   const sizes: Record<typeof style, { count: number; size: [number, number]; opacity: number; color: [number, number, number] }> = {

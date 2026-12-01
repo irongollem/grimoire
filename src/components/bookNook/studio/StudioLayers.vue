@@ -132,7 +132,7 @@ const touches = computed(() =>
   scene.stack.flatMap((item, index) => (item.kind === "layer" ? [] : [{ index, effect: item as Effect }])),
 );
 
-const WORDS: Record<Effect["kind"], string> = { light: "Light", steam: "Rising", motes: "Area", particles: "Area" };
+const WORDS: Record<Effect["kind"], string> = { light: "Light", steam: "Rising", motes: "Area", particles: "Area", water: "Area" };
 const touchWord = (effect: Effect) => WORDS[effect.kind];
 
 /** The Add a cut-out dialog is open. */

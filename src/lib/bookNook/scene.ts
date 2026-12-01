@@ -232,6 +232,19 @@ export type Effect =
       size: [number, number];
       opacity: number;
       color: [number, number, number];
+    }
+  /** The water painted in a rectangle, moved (./water.ts). The rectangle's top edge is the far waterline. */
+  | {
+      kind: "water";
+      /** What the studio calls it, when the maker renamed it. */
+      name?: string;
+      area: Rect;
+      /** The picture's own: it is the picture's paint that moves. */
+      depth: number;
+      /** How much it ripples and glints; 1 is the preset. */
+      strength: number;
+      /** Whether the water also comes towards the viewer or goes away. */
+      flow: "still" | "towards" | "away";
     };
 
 /** One colour grade over the whole frame, so the parts and the plate read as one painting. */

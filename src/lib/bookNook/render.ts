@@ -28,6 +28,7 @@ import {
 } from "./scene.ts";
 import { frameCover, frameSlices } from "./frameSlices.ts";
 import { particlesAt, type Particles } from "./particles.ts";
+import { drawWater } from "./drawWater.ts";
 import { castAt } from "./shadows.ts";
 
 export type Images = Map<string, HTMLImageElement>;
@@ -331,6 +332,7 @@ function bendCloth(
 const rgba = (c: [number, number, number], a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
 function drawEffect(ctx: CanvasRenderingContext2D, scene: Scene, effect: Effect, t: number, index: number): void {
+  if (effect.kind === "water") return drawWater(ctx, scene, effect, t);
   // Light adds to what is under it. Steam is pale paint over the wall: added light cannot lift a wall that is
   // already pale enough to show it.
   ctx.globalCompositeOperation = effect.kind === "steam" ? "source-over" : "screen";

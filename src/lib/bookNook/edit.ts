@@ -23,6 +23,7 @@ import {
   type TouchKind,
 } from "./presets.ts";
 import { layersOf, type Effect, type Item, type Layer, type Motion, type Point, type Rect, type Scene } from "./scene.ts";
+import type { WaterFlow } from "./water.ts";
 
 export { PICTURE_ID };
 
@@ -175,7 +176,8 @@ export function setAnchor(scene: Scene, id: string, anchor: Point, aspect: numbe
 function insertionIndex(stack: readonly Item[], depth: number): number {
   let index = 0;
   stack.forEach((item, i) => {
-    if (item.kind === "layer" && item.depth <= depth) index = i + 1;
+    // Water is the picture's own paint, so a part goes above it as it goes above the picture.
+    if ((item.kind === "layer" || item.kind === "water") && item.depth <= depth) index = i + 1;
   });
   return index;
 }
@@ -202,7 +204,7 @@ export function setDepth(scene: Scene, target: Target, depth: number): Scene {
     return withDepth(scene, index, clamped);
   }
   // A touch keeps its place in the stack, so a selection by index stays valid.
-  effectAt(scene, target.index);
+  if (effectAt(scene, target.index).kind === "water") throw new Error("Water stays at the picture's depth.");
   return { ...scene, stack: scene.stack.map((item, i) => (i === target.index ? ({ ...item, depth: clamped } as Item) : item)) };
 }
 
@@ -259,7 +261,10 @@ function freeLightId(scene: Scene, stem: string): string {
   return `${stem}-${n}`;
 }
 
-/** Drops a touch at `at`: a point for a glow, steam or smoke, a box a quarter of the room for the rest. */
+/**
+ * Drops a touch at `at`: a point for a glow, steam or smoke, a box a quarter of the room for the rest. Water is
+ * not dropped at a point: it starts as the lower half of the room, right above the picture whose paint it moves.
+ */
 export function addTouch(scene: Scene, kind: TouchKind, at: Point): Scene {
   return addTouchPlaced(scene, kind, at).scene;
 }
@@ -269,14 +274,31 @@ export function addTouchPlaced(scene: Scene, kind: TouchKind, at: Point): { scen
   const pointKind = kind === "glow" || kind === "steam" || kind === "smoke";
   const w = scene.size.width / 4;
   const h = scene.size.height / 4;
-  const where = pointKind ? at : { x: at.x - w / 2, y: at.y - h / 2, w, h };
+  const where = pointKind
+    ? at
+    : kind === "water"
+      ? { x: 0, y: scene.size.height / 2, w: scene.size.width, h: scene.size.height / 2 }
+      : { x: at.x - w / 2, y: at.y - h / 2, w, h };
   let effect = touchPreset(kind, where, scene.size.width, scene.loop);
   // A light gets an id so a cut-out's cast shadow can name it.
   if (effect.kind === "light") effect = { ...effect, id: freeLightId(scene, "glow") };
   const stack = [...scene.stack];
-  const index = insertionIndex(stack, effect.depth);
+  const index = effect.kind === "water" ? stack.indexOf(pictureOf(scene)) + 1 : insertionIndex(stack, effect.depth);
   stack.splice(index, 0, effect);
   return { scene: { ...scene, stack }, index };
+}
+
+/**
+ * The hidden marks after a touch landed at `index`: a touch is known by its place in the stack, so the ones above
+ * it are each one further on. Water lands under the others, and would otherwise take over the mark of one.
+ */
+export function hiddenAfterInsert(hidden: ReadonlySet<string>, index: number): Set<string> {
+  return new Set(
+    [...hidden].map((key) => {
+      const at = key.startsWith("fx:") ? Number(key.slice(3)) : -1;
+      return at >= index ? effectKey(at + 1) : key;
+    }),
+  );
 }
 
 /**
@@ -350,6 +372,7 @@ export const TOUCHES: readonly { kind: TouchKind; label: string }[] = [
   { kind: "snow", label: "Snow" },
   { kind: "fireflies", label: "Fireflies" },
   { kind: "leaves", label: "Leaves" },
+  { kind: "water", label: "Water" },
 ];
 
 /** What a touch is called in the layer list. */
@@ -362,6 +385,8 @@ export function effectLabel(effect: Effect): string {
       return "Steam";
     case "motes":
       return "Dust";
+    case "water":
+      return "Water";
     case "particles":
       return effect.style.charAt(0).toUpperCase() + effect.style.slice(1);
   }
@@ -399,6 +424,7 @@ export function withHidden(scene: Scene, hidden: ReadonlySet<string>): Scene {
     }
     if (!hidden.has(effectKey(i))) return item;
     if (item.kind === "light") return { ...item, intensity: 0 };
+    if (item.kind === "water") return { ...item, strength: 0 };
     return { ...item, count: 0 };
   });
   return { ...scene, stack };
@@ -568,14 +594,15 @@ function amountBase(effect: Effect): number {
       case "light": return "glow";
       case "steam": return "steam";
       case "motes": return "dust";
+      case "water": return "water";
       case "particles": return effect.style;
     }
   };
   const preset = touchPreset(kind(), kind() === "glow" || kind() === "steam" ? there : area, 1000);
-  return preset.kind === "light" ? preset.intensity : preset.count;
+  return amountValue(preset);
 }
 
-const amountValue = (effect: Effect) => (effect.kind === "light" ? effect.intensity : effect.count);
+const amountValue = (effect: Effect) => (effect.kind === "light" ? effect.intensity : effect.kind === "water" ? effect.strength : effect.count);
 
 /** The amount a touch is at: the nearest of A little, Some and Lots. */
 export function amountOf(effect: Effect): Amount {
@@ -587,8 +614,34 @@ export function amountOf(effect: Effect): Amount {
 export function setTouchAmount(scene: Scene, index: number, amount: Amount): Scene {
   const effect = effectAt(scene, index);
   const value = amountBase(effect) * AMOUNT_FACTOR[amount];
-  const next: Effect = effect.kind === "light" ? { ...effect, intensity: value } : { ...effect, count: Math.round(value) };
+  const next: Effect =
+    effect.kind === "light" ? { ...effect, intensity: value } : effect.kind === "water" ? { ...effect, strength: value } : { ...effect, count: Math.round(value) };
   return { ...scene, stack: scene.stack.map((item, i) => (i === index ? next : item)) };
+}
+
+/** The smallest a touch's box gets, in room pixels, so its edges can always be taken again. */
+const MIN_AREA = 24;
+
+export type AreaEdge = "n" | "e" | "s" | "w";
+
+/** Puts one edge of a touch's box at `to` (a room x for its sides, a y for its top and foot); the others stay. */
+export function setAreaEdge(scene: Scene, index: number, edge: AreaEdge, to: number): Scene {
+  const effect = effectAt(scene, index);
+  if (!("area" in effect)) throw new Error("This touch has no box.");
+  const { x, y, w, h } = effect.area;
+  const left = edge === "w" ? Math.min(to, x + w - MIN_AREA) : x;
+  const right = edge === "e" ? Math.max(to, x + MIN_AREA) : x + w;
+  const top = edge === "n" ? Math.min(to, y + h - MIN_AREA) : y;
+  const foot = edge === "s" ? Math.max(to, y + MIN_AREA) : y + h;
+  const next: Effect = { ...effect, area: { x: left, y: top, w: right - left, h: foot - top } };
+  return { ...scene, stack: scene.stack.map((item, i) => (i === index ? next : item)) };
+}
+
+/** Which way water goes: not at all, towards the viewer, or away. */
+export function setWaterFlow(scene: Scene, index: number, flow: WaterFlow): Scene {
+  const effect = effectAt(scene, index);
+  if (effect.kind !== "water") throw new Error("Only water flows.");
+  return { ...scene, stack: scene.stack.map((item, i) => (i === index ? { ...effect, flow } : item)) };
 }
 
 /** Which flame a glow follows, or none (a steady glow). Only a layer with a flicker can be followed. */
@@ -652,6 +705,8 @@ export type StudioOp =
   | { op: "cast"; id: string; cast: { light: string; surface: Surface } | null }
   | { op: "plane"; id: string; plane: { horizon: number; far: number; across?: number } | null }
   | { op: "touchAmount"; index: number; amount: Amount }
+  | { op: "areaEdge"; index: number; edge: AreaEdge; to: number }
+  | { op: "waterFlow"; index: number; flow: WaterFlow }
   | { op: "glowFollows"; index: number; follows: string | null };
 
 export function applyOp(scene: Scene, op: StudioOp): Scene {
@@ -708,6 +763,10 @@ export function applyOp(scene: Scene, op: StudioOp): Scene {
       return setPlane(scene, op.id, op.plane);
     case "touchAmount":
       return setTouchAmount(scene, op.index, op.amount);
+    case "areaEdge":
+      return setAreaEdge(scene, op.index, op.edge, op.to);
+    case "waterFlow":
+      return setWaterFlow(scene, op.index, op.flow);
     case "glowFollows":
       return setGlowFollows(scene, op.index, op.follows);
   }
