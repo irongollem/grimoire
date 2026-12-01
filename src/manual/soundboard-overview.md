@@ -114,7 +114,7 @@ Sounds from different sources arrive at wildly different levels. **Trim**, in a 
 
 ### The mixer and effects
 
-The **mixer** (in the deck, and as a drawer on the Soundboard page) has a master fader plus one each for Music, Ambience and Effects. Pulling Ambience down quiets every ambient layer at once without touching your music. The button beside the master fader puts the whole mix through a filter: **Off**, **Door**, **Wall**, **Distant**, **Water**, **Cave** or **Sewer**. Each of the Music, Ambience and Effects faders has the same button, so "the music is through a door" while the effects stay clear. To put one pad's sound through a filter instead (a voice behind the door, the rest of the room clear), open the pad's settings in Full: **Effect** sits under the fades, and holds for the rest of the session.
+The **mixer** (in the deck, and as a drawer on the Soundboard page) has a master fader plus one each for Music, Ambience and Effects. Pulling Ambience down quiets every ambient layer at once without touching your music. The button beside the master fader puts the whole mix through a filter: **Off**, **Door**, **Wall**, **Distant**, **Water**, **Cave**, **Sewer** or **Kettle**. Each of the Music, Ambience and Effects faders has the same button, so "the music is through a door" while the effects stay clear. To put one pad's sound through a filter instead (a voice behind the door, the rest of the room clear), open the pad's settings in Full: **Effect** sits under the fades, and holds for the rest of the session. **Kettle** makes a voice sound as if it speaks from inside something hollow and metal, such as a kettle, a helm or a suit of armour.
 
 ### Output, sharing and triggers
 
