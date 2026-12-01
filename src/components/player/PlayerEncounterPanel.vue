@@ -33,6 +33,9 @@
         </div>
 
         <template v-else>
+          <!-- A save the DM asked of your character: it comes before anything else, since the DM is waiting on it. -->
+          <PlayerEventSave />
+
           <!-- Your initiative — players roll their own each encounter (#504). Until
                they have, this is the one thing the panel asks of them, so it sits
                first and carries the only solid button. After the roll it settles
@@ -90,6 +93,14 @@
             <span class="text-heading-sm font-bold text-primary">YOUR TURN!</span>
             <IconEncounter class="h-4 w-4 text-primary shrink-0" />
           </div>
+
+          <TurnSavePrompts
+            v-if="isMyTurn && !isInLobby"
+            :prompts="turnPrompts"
+            :results="turnResults"
+            :rolling="rollingTurnSave"
+            @roll="rollTurnSave"
+          />
 
           <!-- Lobby header -->
           <div
@@ -250,6 +261,9 @@ import { useScreenShake } from "@/composables/useScreenShake";
 import { useSharedNpcs } from "@/composables/npcs/useNpcs";
 import { useParty } from "@/composables/party/useParty";
 import { useTurnTimerConfig } from "@/composables/encounters/useTurnTimerConfig";
+import PlayerEventSave from "@/components/player/PlayerEventSave.vue";
+import TurnSavePrompts from "@/components/player/TurnSavePrompts.vue";
+import { useTurnPrompts } from "@/composables/encounters/useEventSaves";
 import PartyMemberLightbox from "@/components/player/PartyMemberLightbox.vue";
 import EncounterCombatantList from "@/components/player/EncounterCombatantList.vue";
 import PlayerNpcLightbox from "@/components/player/PlayerNpcLightbox.vue";
@@ -427,6 +441,19 @@ async function rollMyInitiative() {
 const isMyTurn = computed(() => {
   if (!myPlayer.value || !liveState.value || isInLobby.value) return false;
   return activeCombatant.value?.instance_id === myPlayer.value.instance_id;
+});
+
+// The saves the character's own effects ask for at the edges of its turn: only on its own turn, only its own.
+const myMember = computed(() => (partyList.value ?? []).find((m) => m.id === myMemberId.value) ?? null);
+const {
+  prompts: turnPrompts,
+  results: turnResults,
+  rolling: rollingTurnSave,
+  roll: rollTurnSave,
+} = useTurnPrompts({
+  combatant: () => (isMyTurn.value ? myPlayer.value : null),
+  member: () => myMember.value,
+  turnKey: () => `${liveState.value?.current_round ?? 0}:${liveState.value?.active_combatant_instance_id ?? ""}`,
 });
 
 watch(isMyTurn, (now, prev) => {

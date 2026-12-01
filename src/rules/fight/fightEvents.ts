@@ -8,6 +8,7 @@ import { evaluateTrigger } from "../encounterCombatLogic.ts";
 import type { EncounterTurnDeps } from "../encounterTurn.ts";
 import type { FightEffect, FightState } from "./fightState.ts";
 import { joinFight, spawnFromDef, type SpawnSources } from "./fightSpawn.ts";
+import { pendingFromAction } from "./fightPending.ts";
 
 /** What a fight needs from outside itself: the dice the reducer may roll, and the sources a spawn is built from. */
 export interface FightDeps extends EncounterTurnDeps, SpawnSources {}
@@ -21,6 +22,7 @@ function executeEvent(state: FightState, event: EncounterEvent, deps: FightDeps)
   const effects: FightEffect[] = [];
   const eventsFired = state.eventsFired.includes(event.id) ? state.eventsFired : [...state.eventsFired, event.id];
   let roster = { combatants: state.combatants as readonly RunCombatant[], activeIndex: state.activeIndex };
+  let pendingEvents = state.pendingEvents;
   for (const action of event.actions) {
     if (action.type === "spawn_combatants") {
       for (const spawn of action.spawns) {
@@ -38,9 +40,14 @@ function executeEvent(state: FightState, event: EncounterEvent, deps: FightDeps)
       // there is no third piece of state to sync, persist or get out of step
       // with the fired list (see activeEnvironmentEffects).
       effects.push({ type: "broadcast", message: `${action.label}: ${action.description}` });
+    } else if (action.type === "effect") {
+      // Changes nothing yet: it waits for the DM (#911 wave 7). Judged against the roster as the earlier actions of this
+      // event left it, so a spawn that comes first is among those it reaches.
+      const waiting = pendingFromAction({ pendingEvents, combatants: [...roster.combatants] }, event, action);
+      if (waiting) pendingEvents = [...pendingEvents, waiting];
     }
   }
-  return { state: { ...state, combatants: [...roster.combatants], activeIndex: roster.activeIndex, eventsFired }, effects };
+  return { state: { ...state, combatants: [...roster.combatants], activeIndex: roster.activeIndex, eventsFired, pendingEvents }, effects };
 }
 
 /**

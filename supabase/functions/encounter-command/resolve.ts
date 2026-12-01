@@ -30,6 +30,7 @@ import { featureSpend, settleFeatureSpend, type FeatureRef } from "../../../src/
 import { allyWeaponDice, alwaysOnRiders, smiteFor } from "../../../src/rules/fight/allies/riders.ts";
 import type { D20Extras } from "../../../src/rules/d20.ts";
 import { attackedArmorClass, withinFiveFeet, type DefenseLookup } from "../../../src/rules/fight/targeting.ts";
+import { armorClassWithEvents } from "../../../src/rules/fight/fightEffects.ts";
 import { combatantDefenses } from "../../../src/rules/fight/resolution/combatantDefenses.ts";
 import { applyFightCommand } from "../../../src/rules/fight/fightCommands.ts";
 import type { FightDeps, FightResult } from "../../../src/rules/fight/fightEvents.ts";
@@ -395,7 +396,7 @@ function armorClassOf(c: RunCombatant, players: PlayerSheets): number | null {
   if (c.type !== "player") return attackedArmorClass(c);
   const ac = playerArmorClass(players, playerMemberId(c), c.conditions);
   if (ac === null) throw new ActionRefused(`${c.name}'s character could not be read in this campaign, so there is no armour class to roll against.`);
-  return ac;
+  return armorClassWithEvents(ac, c);
 }
 
 /**

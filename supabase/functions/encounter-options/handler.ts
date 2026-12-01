@@ -99,6 +99,7 @@ async function withPartyRows(fight: OptionsFight, deps: OptionsDeps): Promise<Ru
     lairFiredRounds: [],
     events: [],
     eventsFired: [],
+    pendingEvents: [],
   };
   const memberIds = partyMemberIdsOf(state);
   if (memberIds.length === 0) return fight.combatants;

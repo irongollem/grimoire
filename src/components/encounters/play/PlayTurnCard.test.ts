@@ -9,7 +9,22 @@ import type { Monster } from "@/types/monster.types";
 import { RUNNER_TAKE_TURN, createRunnerTakeTurn } from "@/components/encounters/runnerResolve";
 import PlayTurnCard from "./PlayTurnCard.vue";
 
-const mocks = vi.hoisted(() => ({ classes: [] as unknown[] }));
+const mocks = vi.hoisted(() => ({
+  classes: [] as unknown[],
+  /** What the card handed `useTurnPrompts`, and what it should answer. */
+  turn: { input: null as null | { combatant: () => RunCombatant | null }, prompts: { start: [] as unknown[], end: [] as unknown[] }, roll: vi.fn() },
+}));
+vi.mock("@/composables/encounters/useCompanions", () => ({ useCompanions: () => ({ data: { value: [] } }) }));
+vi.mock("@/composables/encounters/useActionResolution", () => ({ useActionResolution: () => ({ creatureFor: () => ({}), rollConditionSave: vi.fn() }) }));
+vi.mock("@/composables/encounters/useEventSaves", async () => {
+  const { ref: r } = await import("vue");
+  return {
+    useTurnPrompts: (input: { combatant: () => RunCombatant | null }) => {
+      mocks.turn.input = input;
+      return { prompts: r(mocks.turn.prompts), results: r({}), rolling: r(false), roll: mocks.turn.roll };
+    },
+  };
+});
 vi.mock("@/composables/useRowsByIds", async (orig) => ({
   ...(await orig<typeof import("@/composables/useRowsByIds")>()),
   useRowsByIds: (await import("@/test/classRowsByIds")).classRowsByIds(() => mocks.classes as never[]),
@@ -65,6 +80,8 @@ describe("PlayTurnCard", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     mocks.classes = [];
+    mocks.turn.prompts = { start: [], end: [] };
+    mocks.turn.roll.mockReset();
   });
 
   it("names whose turn it is with their AC, hit points and conditions", () => {
@@ -188,5 +205,21 @@ describe("PlayTurnCard", () => {
   it("fails if a party-side creature with a stat block is offered Run this turn for me", () => {
     const { w } = setup({ type: "player" });
     expect(w.text()).not.toContain("Run this turn for me");
+  });
+
+  // Bug caught: the turn's saves were read for the selected creature, not the one whose turn it is, so they showed on the wrong card.
+  it("reads the turn's saves for the active combatant, not for whoever is selected", () => {
+    const { w } = setup();
+    expect(mocks.turn.input?.combatant()?.instance_id).toBe("Ogre");
+    expect(w.find("[data-testid=turn-save-prompts]").exists()).toBe(false);
+  });
+
+  // Bug caught: a save the active creature owes at the start of its turn never showed up on the DM's card, or could not be rolled from it.
+  it("lists the saves the active creature owes, and rolls the one tapped", async () => {
+    mocks.turn.prompts = { start: [{ key: "a", ability: "con", dc: 13, from: "Cold: Frozen", onFail: [] }], end: [] };
+    const { w } = setup();
+    expect(w.get("[data-testid=turn-start-saves]").text()).toContain("Constitution save, DC 13, from Cold: Frozen");
+    await w.get("[data-testid=turn-start-saves]").findAll("button").find((b) => b.text() === "Roll")!.trigger("click");
+    expect(mocks.turn.roll).toHaveBeenCalledWith(expect.objectContaining({ key: "a" }));
   });
 });

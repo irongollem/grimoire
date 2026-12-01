@@ -13,6 +13,7 @@ import type { ResolvedAction, ResolvedSave } from "../fightState.ts";
 import { filterImmuneConditions } from "../targeting.ts";
 import { coverBonus } from "../terrain/sight.ts";
 import { rollBoons } from "./boonRolls.ts";
+import { effectiveConditions } from "../fightEffects.ts";
 import { ActionRefused, d20CreatureOf, keptD20, rollD20, tracked, type ResolutionCommand, type ResolutionContext, type RollOptions } from "./context.ts";
 import { appliedDamage, applyDamage, rollDamageParts, type DamageAmount, type DamageApplied } from "./damage.ts";
 
@@ -79,7 +80,7 @@ export async function rollSaves(
     const coverSave = cover === null ? 0 : coverBonus(cover === "total" ? "three_quarters" : cover).dexSave;
     const base = { target, ability: save.ability, dc: save.dc, bonus, coverBonus: coverSave, mode, reasons, offers: d20.offers };
     const d20Bonus = d20.bonus;
-    const autoFail = autoFailsSave(target.conditions, save.ability);
+    const autoFail = autoFailsSave(effectiveConditions(target), save.ability);
     if (autoFail) {
       results.push({ ...base, autoFail: true, natural: null, total: null, success: false, roll: null });
       continue;
@@ -103,7 +104,7 @@ export async function rollSaves(
     const natural = keptD20(roll);
     // RULE bless (PHB "Bless"): the d4 is added to the saving throw, after the d20.
     const boons = await rollBoons(ctx, target, "save", input, d20);
-    const resolved = resolveSaveAction({ save, d20: natural, saveBonus: bonus + coverSave + boons.total, targetConditions: target.conditions, d20Bonus, floor: d20.floor });
+    const resolved = resolveSaveAction({ save, d20: natural, saveBonus: bonus + coverSave + boons.total, targetConditions: effectiveConditions(target), d20Bonus, floor: d20.floor });
     results.push({ ...base, autoFail: false, natural, total: resolved.roll.total, success: resolved.roll.success, roll });
   }
   return results;

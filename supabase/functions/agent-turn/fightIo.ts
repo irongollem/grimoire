@@ -14,6 +14,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { fightStateOf, MAX_PREPARED, type Fighter, type FightPlan, type FightsInView, type FightState, type PreparedFight } from "../_shared/agent/fight.ts";
 import { loadStatBlocks, statBlockIdsOf, statBlockOf } from "../_shared/fightStatBlocks.ts";
 import { creatureDefenses } from "../../../src/rules/fight/creatureDefenses.ts";
+import { withFightEffects } from "../../../src/rules/fight/fightEffects.ts";
 import { temperLine, temperOf } from "../../../src/rules/fight/tactics/temper.ts";
 import { DEFAULT_RULESET } from "../../../src/types/ruleset.types.ts";
 import { gameSystemEdition } from "../_shared/gameSystem.ts";
@@ -97,7 +98,7 @@ async function fightOf(client: SupabaseClient, campaignId: string, fightEncounte
         if (block === null || c.type === "player") continue;
         const kind = c.monster_id ? (sources.monsters.find((m) => m.id === c.monster_id)?.monster_type ?? null) : null;
         // What it cannot be made to feel is what the rules answer for it (its block, and a condition on it), as the fight resolves it.
-        const { defenses } = creatureDefenses({ block, creature: { conditions: c.conditions }, ruleset });
+        const { defenses } = creatureDefenses({ block, creature: withFightEffects({ conditions: c.conditions }, c), ruleset });
         const temper = temperOf(block, kind, defenses);
         natures.set(c.name, { line: temperLine(temper), yields: temper.yields, pursuit: temper.pursuit, immune: [...defenses.condition_immunities] });
       }
@@ -207,7 +208,9 @@ async function carryFight(admin: SupabaseClient, campaignId: string, encounterId
     .from("encounter_state")
     .update({
       combatants_live: roster, current_round: 0, active_combatant_index: 0, is_running: false, ended_at: null, started_at: null,
-      events_fired: [], lair_fired_rounds: [], applied_command_ids: [], magical_darkness: [], pending_reaction: null, version: (row.data.version as number) + 1,
+      events_fired: [], lair_fired_rounds: [], applied_command_ids: [],
+      // What was waiting on the DM is the last fight's; what an applied event did to a creature goes with the creature (`fight_effects`).
+      pending_events: [], magical_darkness: [], pending_reaction: null, version: (row.data.version as number) + 1,
       // A cost the last fight still owed a sheet is dropped with it: settled weeks later it would spend from a sheet rested since.
       owed_writes: null,
       // A new fight on the row: its XP is given when it ends, like the first one's (`award_fight_xp`, #1021 row 27).

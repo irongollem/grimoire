@@ -7,6 +7,7 @@ import type { NpcListRow } from "../../types/npc.types.ts";
 import type { PartyMember } from "../../types/party.types.ts";
 import type { RulesetKey } from "../../types/ruleset.types.ts";
 import type { D20Extras } from "../d20.ts";
+import { withFightEffects } from "./fightEffects.ts";
 import { creatureSpeeds, memberBaseSpeeds, printedSpeeds, type BaseSpeeds, type CreatureSpeeds, type OriginSpeeds } from "./creatureSpeed.ts";
 
 /** A party member as the speed reads it. `origin_grants` is absent where the caller did not read it: the species' other movements are then unknown, the walk is still the member's own. */
@@ -39,5 +40,5 @@ function baseOf(c: RunCombatant, sources: SpeedSources): BaseSpeeds | null {
 export function combatantSpeeds(c: RunCombatant, sources: SpeedSources, input: { extras: D20Extras; ruleset: RulesetKey }): CreatureSpeeds | null {
   const base = baseOf(c, sources);
   if (base === null) return null;
-  return creatureSpeeds({ base, creature: { ...input.extras, conditions: c.conditions }, ruleset: input.ruleset });
+  return creatureSpeeds({ base, creature: withFightEffects({ ...input.extras, conditions: c.conditions }, c), ruleset: input.ruleset });
 }

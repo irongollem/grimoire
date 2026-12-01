@@ -46,3 +46,15 @@ describe("initiativePromptArgs toggles", () => {
     expect(initiativePromptArgs(goblin([]), "2014", { features: [quick] as never, toggles: [] }).modes).toEqual([]);
   });
 });
+
+describe("initiativePromptArgs and the fight's applied events", () => {
+  const held = (effects: unknown[]) => ({ dex_mod: 2, conditions: [], fight_effects: [{ id: "fog:0", label: "Dazing fog", shown: true, effects }] }) as never;
+
+  // Bug caught: a creature under an event's disadvantage on initiative rolling it straight, since no sheet and no extras know the event.
+  it("hands an event's disadvantage on initiative over, undecided, with the event's name", () => {
+    const args = initiativePromptArgs(held([{ kind: "d20_mode", test: { roll: "initiative" }, mode: "disadvantage" }]), "2014");
+    expect(args.modes).toEqual(["disadvantage"]);
+    expect(args.reasons.join(" ")).toContain("Dazing fog");
+  });
+});
+

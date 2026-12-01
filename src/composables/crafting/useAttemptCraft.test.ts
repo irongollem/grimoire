@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
 
 const rpc = vi.fn();
 const promptRoll = vi.fn();
@@ -64,6 +65,11 @@ beforeEach(() => {
   crew.party = [crafter()];
   crew.features = [];
   rpc.mockReset().mockResolvedValue({ error: null });
+});
+
+// A roll reads what the fight's events do to the character from a store, which a test of the roll holds empty.
+beforeEach(() => {
+  setActivePinia(createPinia());
 });
 
 describe("useAttemptCraft", () => {

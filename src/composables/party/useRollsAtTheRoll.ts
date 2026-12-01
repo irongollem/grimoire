@@ -1,4 +1,5 @@
 import { effectScope, getCurrentInstance } from "vue";
+import { useFightEffectsStore } from "@/stores/fightEffects";
 import { characterRolls, type CharacterRolls } from "@/composables/party/characterRolls";
 import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
 import { useWornGear } from "@/composables/party/useWornGear";
@@ -17,6 +18,7 @@ export function useRollsAtTheRoll() {
   const app = getCurrentInstance()?.appContext.app;
   if (!app) throw new Error("useRollsAtTheRoll must be called while a component is being set up");
   const { ruleset } = useTableRuleset();
+  const fightEffects = app.runWithContext(() => useFightEffectsStore());
 
   return async function withRolls<T>(member: PartyMember, roll: (rolls: CharacterRolls) => Promise<T>): Promise<T> {
     const scope = effectScope(true);
@@ -33,6 +35,7 @@ export function useRollsAtTheRoll() {
         scores: () => member,
         gear: () => d20GearOf(gear.wornGearFor(member.id), { ready: gear.isReady.value, shaped: member.wildshape_state !== null && member.wildshape_state !== undefined }),
         ruleset: () => ruleset.value,
+        fightEffects: () => fightEffects.forMember(member.id),
         settled: grants.settled,
       });
       return await roll(rolls);

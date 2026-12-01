@@ -28,7 +28,7 @@ function creature(id: string, over: Partial<RunCombatant> = {}): RunCombatant {
 function answer(hp: number, version: number): FightAnswer {
   return {
     applied: true, version, is_running: false, ended_at: null,
-    state: { combatants_live: [creature("ogre", { hp })], current_round: 1, active_combatant_index: 0, events_fired: [], lair_fired_rounds: [] },
+    state: { combatants_live: [creature("ogre", { hp })], current_round: 1, active_combatant_index: 0, events_fired: [], lair_fired_rounds: [], pending_events: [] },
     effects: [], effectFailures: [],
   };
 }
@@ -36,7 +36,7 @@ function answer(hp: number, version: number): FightAnswer {
 function start(store: ReturnType<typeof useEncounterRunStore>, id: string) {
   store.startFight(
     { encounterId: id, encounterName: id, factions: [], events: [], traps: [] },
-    { combatants: [creature("ogre")], round: 1, activeIndex: 0, eventsFired: [], lairFiredRounds: [], version: 1 },
+    { combatants: [creature("ogre")], round: 1, activeIndex: 0, eventsFired: [], lairFiredRounds: [], pendingEvents: [], version: 1 },
   );
 }
 

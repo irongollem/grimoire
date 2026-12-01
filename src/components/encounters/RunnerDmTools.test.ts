@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { mount } from "@vue/test-utils";
-import type { EncounterEvent } from "@/types/encounter.types";
+import type { EncounterEvent, RunCombatant } from "@/types/encounter.types";
 import type { TrapEntry } from "@/types/trap.types";
 import RunnerDmTools from "./RunnerDmTools.vue";
 import { useEncounterRunStore } from "@/stores/encounterRun";
@@ -64,5 +64,25 @@ describe("RunnerDmTools", () => {
     const open = mountTools("t1");
     await open.find("[aria-label=Pit]").trigger("click");
     expect(open.emitted("update:selectedTrapId")).toEqual([[null]]);
+  });
+
+  describe("effects an applied event left on creatures (#911 wave 7)", () => {
+    const hit = (id: string, name: string): RunCombatant => ({
+      instance_id: id, type: "monster", name, faction_id: "f", initiative: 10, hp: 5, max_hp: 5, ac: "10", conditions: [], curses: [],
+      death_saves: { successes: 0, failures: 0 }, dex_mod: 0,
+      fight_effects: [{ id: "p1", label: "Cave-in", shown: true, effects: [] }],
+    });
+
+    // Bug caught: an applied effect had no place to be ended from, so it lasted until the fight did.
+    it("lists each one with who it is on, and End sends the command for that one", () => {
+      const store = useEncounterRunStore();
+      store.combatants = [hit("a", "Goblin A"), hit("b", "Goblin B")];
+      const dispatch = vi.spyOn(store, "dispatch").mockReturnValue([]);
+      const w = mountTools();
+      expect(w.get("[data-testid=runner-fight-effect]").text()).toContain("Cave-in");
+      expect(w.get("[data-testid=runner-fight-effect]").text()).toContain("Goblin A, Goblin B");
+      w.get("[aria-label='End Cave-in']").trigger("click");
+      expect(dispatch).toHaveBeenCalledWith({ type: "end_fight_effect", id: "p1" });
+    });
   });
 });

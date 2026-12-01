@@ -1,3 +1,4 @@
+import type { PassiveEffect } from "@/systems/dnd5e/engine/effects.types";
 import { describe, expect, it } from "vitest";
 import {
   actionAvailability,
@@ -163,6 +164,17 @@ describe("turn order", () => {
     const rolls = [10, 4, 10];
     const at2014 = run(stateOf(list, { activeIndex: 1, randomizeInitiativeEachRound: true, ruleset: "2014" }), { type: "next_turn" }, { rollD20: () => rolls.shift() ?? 1 });
     expect(find(at2014.state, "pc").initiative).toBe(4 + 2 + 5);
+  });
+
+  it("re-rolls a creature with what the fight's events do to it", () => {
+    // #911 wave 7: the round's re-roll read the combatant alone, so an event's bonus to initiative held for the first roll only.
+    const bonus: PassiveEffect[] = [{ kind: "d20_bonus", test: { roll: "initiative" }, add: [{ kind: "flat", value: 3 }] }];
+    const list = [
+      combatant("a", { initiative: 20 }),
+      combatant("b", { initiative: 5, dex_mod: 2, fight_effects: [{ id: "e:0", label: "War drums", shown: true, effects: bonus }] }),
+    ];
+    const { state } = run(stateOf(list, { activeIndex: 1, randomizeInitiativeEachRound: true }), { type: "next_turn" }, { rollD20: () => 10 });
+    expect(find(state, "b").initiative).toBe(15);
   });
 
   it("does not reshuffle mid-round", () => {
