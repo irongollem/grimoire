@@ -56,7 +56,7 @@ describe("water", () => {
     for (const t of times.slice(1)) {
       const now = swellsAt(scene, flow, t);
       now.forEach((swell, i) => {
-        if (Math.abs(swell.d - last[i].d) < 0.4) return;
+        if (Math.abs(swell.d - last[i].d) < 0.2) return;
         restarts++;
         expect(swell.seen).toBeLessThan(0.05);
       });

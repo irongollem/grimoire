@@ -11,16 +11,18 @@ const SOFT_LINE = 0.01;
 interface Pads {
   under: HTMLCanvasElement;
   moved: HTMLCanvasElement;
+  /** Only the bright spots of what is under: multiplied by itself, the rest falls away. */
+  bright: HTMLCanvasElement;
 }
 const pads = new WeakMap<CanvasRenderingContext2D, Pads>();
 
 function padsFor(ctx: CanvasRenderingContext2D, w: number, h: number): Pads {
   let p = pads.get(ctx);
   if (!p) {
-    p = { under: document.createElement("canvas"), moved: document.createElement("canvas") };
+    p = { under: document.createElement("canvas"), moved: document.createElement("canvas"), bright: document.createElement("canvas") };
     pads.set(ctx, p);
   }
-  for (const canvas of [p.under, p.moved]) {
+  for (const canvas of [p.under, p.moved, p.bright]) {
     if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;
   }
@@ -32,6 +34,7 @@ function fresh(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
   if (!c) throw new Error("No 2D canvas");
   c.globalCompositeOperation = "source-over";
   c.globalAlpha = 1;
+  c.imageSmoothingQuality = "high";
   c.clearRect(0, 0, canvas.width, canvas.height);
   return c;
 }
@@ -48,15 +51,19 @@ export function drawWater(ctx: CanvasRenderingContext2D, scene: Scene, water: Wa
   const h = Math.min(ctx.canvas.height, Math.ceil(box.y + box.h)) - y;
   if (w < 2 || h < 2) return;
 
-  const { under, moved } = padsFor(ctx, w, h);
+  const { under, moved, bright } = padsFor(ctx, w, h);
   fresh(under).drawImage(ctx.canvas, x, y, w, h, 0, 0, w, h);
+  const b = fresh(bright);
+  b.drawImage(under, 0, 0);
+  b.globalCompositeOperation = "multiply";
+  b.drawImage(under, 0, 0);
   const c = fresh(moved);
   const rowHeight = Math.max(2, Math.ceil(h / ROWS));
   const swells = swellsAt(scene, water.flow, t);
   const middle = box.x + box.w / 2 - x;
   const top = box.y - y;
 
-  const lay = (row: number, f: number, d: number, dx: number, dy: number) => {
+  const lay = (paint: HTMLCanvasElement, row: number, f: number, d: number, dx: number, dy: number) => {
     const { from: at, scale: nearer } = rowAt(f, d);
     const from = rollAt(scene, water, at, t);
     // A hair wider than it must be, so a row pushed sideways never uncovers the box's edge.
@@ -65,7 +72,7 @@ export function drawWater(ctx: CanvasRenderingContext2D, scene: Scene, water: Wa
     // The point of the still painting that lands at the row's left end.
     const sx = middle - (middle + dx) / scale;
     const sy = Math.min(h - rowHeight, Math.max(0, top + from * box.h + dy - rowHeight / 2));
-    c.drawImage(under, sx, sy, sw, rowHeight / nearer, 0, row, w, rowHeight);
+    c.drawImage(paint, sx, sy, sw, rowHeight / nearer, 0, row, w, rowHeight);
   };
   for (let row = 0; row < h; row += rowHeight) {
     const f = Math.min(1, Math.max(0, (row + rowHeight / 2 - top) / box.h));
@@ -74,14 +81,15 @@ export function drawWater(ctx: CanvasRenderingContext2D, scene: Scene, water: Wa
     c.globalCompositeOperation = "source-over";
     for (const swell of swells) {
       c.globalAlpha = swell.alpha;
-      lay(row, f, swell.d, push, 0);
+      lay(under, row, f, swell.d, push, 0);
     }
-    // The brightest of two places: a highlight slides over the water while the water itself stays.
+    // Laid only where it is brighter than what is there, so a highlight slides over the water and nothing else is
+    // doubled (a whole copy laid over itself blurred the near water).
     c.globalCompositeOperation = "lighten";
     for (const swell of swells) {
       c.globalAlpha = glintAlpha(water) * swell.seen;
       if (c.globalAlpha < 0.02) continue;
-      for (const side of [1, -1]) lay(row, f, swell.d, push + side * glint.dx * box.h, side * glint.dy * box.h);
+      for (const side of [1, -1]) lay(bright, row, f, swell.d, push + side * glint.dx * box.h, side * glint.dy * box.h);
     }
   }
   soften(c, scene, water, { x: box.x - x, y: box.y - y, w: box.w, h: box.h }, w, h);

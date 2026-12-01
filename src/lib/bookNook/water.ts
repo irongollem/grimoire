@@ -26,9 +26,12 @@ const reachOf = (flow: WaterFlow) => (flow === "still" ? REACH.stays : REACH.tra
 const CREST = 9;
 const PERIOD = 3;
 const GLINT_PERIOD = 4.5;
-/** How long one swell takes to come in, and how far it carries the water (1 doubles the foot's size). */
-const FLOW_PERIOD = 14;
-const FLOW_REACH = 0.9;
+/**
+ * How long one swell takes to come in, and how far it carries the water (1 doubles the foot's size). Short and near:
+ * twice as far in twice the time goes as fast and blurs the foot, since paint drawn larger is paint drawn softer.
+ */
+const FLOW_PERIOD = 6;
+const FLOW_REACH = 0.45;
 
 /** One picture of the water: where its row `f` is read from, and how strongly it is laid over the one before. */
 export interface Swell {
