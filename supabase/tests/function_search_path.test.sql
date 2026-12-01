@@ -37,14 +37,13 @@ select is(
   'every function in public and private pins its search_path'
 );
 
--- The four this migration fixed, asserted by name so a future CREATE OR REPLACE
+-- Three of the four that migration fixed (the fourth went with its column, #1318), asserted by name so a future CREATE OR REPLACE
 -- that drops the setting names the culprit instead of just moving the count.
 select is(
   (select count(*)::integer
    from pg_proc p
    join pg_namespace n on n.oid = p.pronamespace
    where (n.nspname, p.proname) in (
-       ('public', 'items_touch_content_updated_at'),
        ('public', 'guard_item_entry_anchors'),
        ('private', 'is_third_party_column'),
        ('private', 'is_withheld_column')
@@ -53,8 +52,8 @@ select is(
        select 1 from unnest(coalesce(p.proconfig, '{}'::text[])) c
        where c like 'search_path=%'
      )),
-  4,
-  'the four functions found with a mutable search_path stay pinned'
+  3,
+  'the three functions found with a mutable search_path stay pinned'
 );
 
 select * from finish();

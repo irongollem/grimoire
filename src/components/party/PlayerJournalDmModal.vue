@@ -31,7 +31,7 @@
         >
           <template #meta>
             <span
-              v-if="isNew(entry.id, entry.updated_at)"
+              v-if="isNew(entry.id)"
               class="h-2 w-2 rounded-full bg-destructive shrink-0"
               title="New"
             />

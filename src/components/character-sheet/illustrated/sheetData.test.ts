@@ -133,7 +133,6 @@ function item(overrides: Partial<Item> = {}): Item {
     dm_notes: null,
     content: null,
     content_player_writable: false,
-    content_updated_at: null,
     created_at: "",
     updated_at: "",
     ...overrides,

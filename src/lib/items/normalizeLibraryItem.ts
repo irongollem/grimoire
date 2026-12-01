@@ -20,6 +20,5 @@ export function normalizeLibraryItem(row: Record<string, unknown>): Item {
     spell_ids: [],
     content: null,
     content_player_writable: false,
-    content_updated_at: null,
   } as unknown as Item;
 }

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Writes src/types/database.generated.ts (`supabase gen types typescript`) and the schema snapshot supabase/schema/
+ * Writes src/types/database.generated.ts (`supabase gen types typescript`), the column list an import reads
+ * (src/lib/campaign/tableColumns.generated.ts) and the schema snapshot supabase/schema/
  * from a FRESH database holding exactly this checkout's migrations (#1328).
  *
  *   npm run db:types          write both (starts a throwaway database of its own, through the heavy lock)
@@ -24,10 +25,11 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { pinnedCliVersion, splitDump, throwawayConfig, wrapTypes } from "./snapshot.mjs";
+import { pinnedCliVersion, splitDump, tableColumnsModule, throwawayConfig, wrapTypes } from "./snapshot.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const TYPES_FILE = "src/types/database.generated.ts";
+const COLUMNS_FILE = "src/lib/campaign/tableColumns.generated.ts";
 const SCHEMA_DIR = "supabase/schema";
 const KEEP = new Set(["README.md"]); // static, hand-written, not part of the comparison
 const args = new Set(process.argv.slice(2));
@@ -76,15 +78,17 @@ function listFiles(dir) {
 function generate(cli, workdir, container) {
   const types = run(cli[0], [...cli.slice(1), "gen", "types", "typescript", "--local", "--workdir", workdir], { stdio: ["ignore", "pipe", "pipe"] });
   const dump = run("docker", ["exec", container, "pg_dump", "-U", "postgres", "-d", "postgres", "--schema-only", "--no-owner", "-n", "public", "-n", "private"]);
-  const files = new Map([[TYPES_FILE, wrapTypes(types)]]);
+  const files = new Map([[TYPES_FILE, wrapTypes(types)], [COLUMNS_FILE, tableColumnsModule(types)]]);
   for (const [path, text] of splitDump(dump)) files.set(`${SCHEMA_DIR}/${path}`, text);
   return files;
 }
 
 function committed() {
   const files = new Map();
-  const types = join(ROOT, TYPES_FILE);
-  if (existsSync(types)) files.set(TYPES_FILE, readFileSync(types, "utf8"));
+  for (const path of [TYPES_FILE, COLUMNS_FILE]) {
+    const full = join(ROOT, path);
+    if (existsSync(full)) files.set(path, readFileSync(full, "utf8"));
+  }
   for (const full of listFiles(join(ROOT, SCHEMA_DIR))) {
     const rel = relative(join(ROOT, SCHEMA_DIR), full);
     if (!KEEP.has(rel)) files.set(`${SCHEMA_DIR}/${rel}`, readFileSync(full, "utf8"));
@@ -170,7 +174,7 @@ async function main() {
     return;
   }
   writeAll(files);
-  console.log(`Wrote ${TYPES_FILE} and ${files.size - 1} files under ${SCHEMA_DIR}/.`);
+  console.log(`Wrote ${TYPES_FILE}, ${COLUMNS_FILE} and ${files.size - 2} files under ${SCHEMA_DIR}/.`);
 }
 
 main().catch((error) => {

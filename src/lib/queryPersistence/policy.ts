@@ -47,9 +47,8 @@ import type { PersistClass } from "./persistence";
  *   record brings that bug back, disk or no disk; use `useRecordDraft`.
  *
  * Deliberately not on either list: `["plans"]` and `["library-art-defaults"]`
- * (admin-editable and cheap to refetch), `["library-monsters"]` and
- * `["library-spells"]` (one full row per key, read by id: not expensive enough
- * to matter, and the art repair panel edits them), `["library-monster-art"]` and
+ * (admin-editable and cheap to refetch), `["library-spells"]` (one full row per
+ * key, read by id: not expensive enough to matter), `["library-monster-art"]` and
  * `["library-spell-art"]` (they mix the caller's own art rows with canonical
  * ones), `["mention-monster-name"]` (it reads the user's own monsters for some
  * ids), and every user-owned query the channel does not carry.

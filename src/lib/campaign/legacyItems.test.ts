@@ -1,0 +1,36 @@
+import { describe, expect, it } from "vitest";
+import { upgradeItemArmor } from "./legacyItems";
+
+const armor = (armor_class: unknown, over: Record<string, unknown> = {}) => upgradeItemArmor({ id: "i", name: "Coat", item_type: "armor", armor_class, ...over });
+
+describe("upgradeItemArmor", () => {
+  // Bug: an older file's armor arriving with no armor value, so its wearer drops to 10 + Dex.
+  it.each([
+    ["18", { kind: "body", category: "heavy", base: 18, dex: "none" }],
+    ["11 + Dex modifier", { kind: "body", category: "light", base: 11, dex: "full" }],
+    ["14 + Dex modifier (max 2)", { kind: "body", category: "medium", base: 14, dex: 2 }],
+  ])("reads %s", (text, expected) => {
+    expect(armor(text)).toEqual({ id: "i", name: "Coat", item_type: "armor", armor: expected, mechanics: {} });
+  });
+
+  // Bug: the bonus counted twice, once in the total the text writes and once as an effect.
+  it("takes a bonus off the total and makes it an effect, whether the text or the name says it", () => {
+    const bonus = { passive: [{ kind: "ac_bonus", add: [{ kind: "flat", value: 1 }] }] };
+    expect(armor("+1 (16)")).toMatchObject({ armor: { base: 16 }, mechanics: bonus });
+    expect(armor("17", { name: "Chain Mail +1" })).toMatchObject({ armor: { base: 16 }, mechanics: bonus });
+  });
+
+  // Bug: "11 + Dex modifier +2" making a shield worth 11 (the report that started wave 5b).
+  it.each([["+2", 2], ["2", 2], ["11 + Dex modifier +2", 2], ["a stout shield", 2]])("a shield written %s is worth %i", (text, bonus) => {
+    expect(armor(text, { item_type: "shield" })).toMatchObject({ armor: { kind: "shield", bonus } });
+  });
+
+  // Bug: a file written since losing its own armor to the old key's reading, or a sword gaining armor.
+  it("keeps an item's own data, gives nothing to what is not armor, and drops the old key either way", () => {
+    expect(armor("18", { armor: { kind: "body", base: 12 } })).toEqual({ id: "i", name: "Coat", item_type: "armor", armor: { kind: "body", base: 12 } });
+    expect(armor("18", { item_type: "weapon" })).toEqual({ id: "i", name: "Coat", item_type: "weapon" });
+    expect(armor(null)).toEqual({ id: "i", name: "Coat", item_type: "armor" });
+    const current = { id: "i", name: "Coat" };
+    expect(upgradeItemArmor(current)).toBe(current);
+  });
+});

@@ -116,12 +116,6 @@ describe("buildCopyPlan — items", () => {
     expect(payload.content).toBeNull();
   });
 
-  it("carries content_updated_at off the payload (trigger-owned)", () => {
-    const row = { id: "i1", content_updated_at: "2026-01-01T00:00:00Z" };
-    const { payload } = buildCopyPlan("items", row, TARGET_CAMPAIGN, USER_ID, new Map());
-    expect(payload.content_updated_at).toBeUndefined();
-  });
-
   it("the visibility rule: target-scoped, general, other-campaign and unreadable spell_ids", () => {
     const row = { id: "i1", spell_ids: [SPELL_VISIBLE, SPELL_GENERAL, SPELL_OTHER_CAMPAIGN, SPELL_UNREADABLE] };
     const { payload, dropped } = buildCopyPlan("items", row, TARGET_CAMPAIGN, USER_ID, REFERENCED);
