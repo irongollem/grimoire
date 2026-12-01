@@ -96,8 +96,10 @@ export function momentAlpha(m: Moment, state: MomentState): number {
 
 /**
  * Where a travelling part is: along its path outward only (`pathSampler` makes the first half of a cycle the
- * outward trip), staying at the end while held and while it fades back.
+ * outward trip), staying at the end while held and while it fades back. Never quite the half: there the sampler is
+ * already on its way home, so a part that turns as it goes faced backwards the moment it arrived.
  */
+const ARRIVED = 1 - 1e-6;
 const samplers = new WeakMap<Point[], ReturnType<typeof pathSampler>>();
 export function travelAt(change: Extract<Moment["change"], { kind: "travel" }>, state: MomentState): { dx: number; dy: number; rotate: number } {
   // A path under two points (one saved mid-drawing) has nowhere to go: the part stays where it is.
@@ -107,7 +109,7 @@ export function travelAt(change: Extract<Moment["change"], { kind: "travel" }>, 
     sampler = pathSampler(change.points, false);
     samplers.set(change.points, sampler);
   }
-  const u = state.phase === "returning" ? 0.5 : state.progress * 0.5;
+  const u = Math.min(ARRIVED, state.phase === "returning" ? 1 : state.progress) * 0.5;
   const at = sampler(u);
   return { dx: at.x, dy: at.y, rotate: change.turn ? at.angle : 0 };
 }

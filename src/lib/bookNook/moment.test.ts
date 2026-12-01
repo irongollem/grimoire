@@ -105,6 +105,9 @@ describe("appear and travel", () => {
   });
   it("turns to face its way only when asked", () => {
     expect(travelAt(change, momentAt(travel, 1)).rotate).toBeCloseTo(0, 5);
+    // Arrived and held, and while it fades back: it used to flip round to face the way it came (The Crossing's map).
+    expect(travelAt(change, momentAt(travel, 3)).rotate).toBeCloseTo(0, 5);
+    expect(travelAt(change, momentAt(travel, 4.5)).rotate).toBeCloseTo(0, 5);
     const down = { ...change, points: [{ x: 0, y: 0 }, { x: 0, y: 100 }] };
     expect(travelAt(down, momentAt(travel, 1)).rotate).toBeCloseTo(Math.PI / 2, 3);
     expect(travelAt({ ...down, turn: false }, momentAt(travel, 1)).rotate).toBe(0);
