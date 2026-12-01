@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
   tables: {} as Record<string, Record<string, unknown>>,
   objectivesByQuest: {} as Record<string, unknown[]>,
   // library_art_overrides is selected as a list by `.eq("kind"/"user_id").in("entry_id", ids)`
-  // (fetchLibraryArtOverrideEntries), unlike every other table here — a separate row-list store matches that shape.
+  // (fetchArtOverrideEntries), unlike every other table here — a separate row-list store matches that shape.
   artRows: {} as Record<string, unknown[]>,
 }));
 

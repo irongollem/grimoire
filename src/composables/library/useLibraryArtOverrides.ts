@@ -23,12 +23,12 @@ export const LIBRARY_ART_STALE_TIME = 1000 * 60 * 30; // 30 minutes: art changes
  * One entry's own override. A detail page reads one row, so it must not download every override. The read names the
  * caller AND the kind explicitly: RLS bounds it, it does not filter it, and a spell can share an id with a monster.
  */
-export async function fetchLibraryArtOverrideEntry(kind: LibraryArtKind, entryId: string): Promise<LibraryArtEntry | null> {
-  return (await fetchLibraryArtOverrideEntries(kind, [entryId]))[entryId] ?? null;
+export async function fetchArtOverrideEntry(kind: LibraryArtKind, entryId: string): Promise<LibraryArtEntry | null> {
+  return (await fetchArtOverrideEntries(kind, [entryId]))[entryId] ?? null;
 }
 
 /** Several entries' own overrides in one round trip, for a screen that shows a handful of stored entries. */
-export async function fetchLibraryArtOverrideEntries(kind: LibraryArtKind, entryIds: readonly string[]): Promise<LibraryArtMap> {
+export async function fetchArtOverrideEntries(kind: LibraryArtKind, entryIds: readonly string[]): Promise<LibraryArtMap> {
   if (entryIds.length === 0) return {};
   const user = getCurrentUser();
   if (!user) return {};
@@ -72,7 +72,7 @@ export function useLibraryArtOverrideEntry(
 ) {
   return useQuery({
     queryKey: computed(() => [LIBRARY_ART_OVERRIDES_KEY, kind, "entry", toValue(entryId)] as const),
-    queryFn: ({ queryKey: [, , , id] }) => fetchLibraryArtOverrideEntry(kind, id),
+    queryFn: ({ queryKey: [, , , id] }) => fetchArtOverrideEntry(kind, id),
     staleTime: LIBRARY_ART_STALE_TIME,
     enabled: () => !!toValue(entryId) && toValue(enabled),
   });

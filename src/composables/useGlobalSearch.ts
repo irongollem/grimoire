@@ -15,7 +15,7 @@ import { useRuleset, useTableRuleset } from "@/composables/rules/useRuleset";
 import type { RulesetKey } from "@/types/ruleset.types";
 import type { Json } from "@/types/database.generated";
 import { isUuid } from "@/lib/library/contentIdentity";
-import { fetchLibraryArtOverrideEntries } from "@/composables/library/useLibraryArtOverrides";
+import { fetchArtOverrideEntries } from "@/composables/library/useLibraryArtOverrides";
 import { withLibraryArtAll } from "@/lib/library/monsterArtLayers";
 import { reportHandledError } from "@/lib/observability/sentry";
 import type { SearchGroup, SearchHit } from "@/lib/search/mergeSearchHits";
@@ -104,7 +104,7 @@ async function fetchThumbnails(campaignId: string, npcIds: string[], monsterIds:
     }
   }
   if (library?.data && library.data.length > 0) {
-    const art = await fetchLibraryArtOverrideEntries("monster", libraryIds);
+    const art = await fetchArtOverrideEntries("monster", libraryIds);
     const merged = withLibraryArtAll(library.data.map((row) => ({ ...row, portrait_focal_point: focalPointOf(row.portrait_focal_point) })), art);
     for (const row of merged) {
       if (row.image_url) out[row.id] = { src: row.image_url, focalPoint: row.portrait_focal_point ?? null };

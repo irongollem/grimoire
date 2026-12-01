@@ -32,7 +32,7 @@ const { fake } = await vi.hoisted(async () => {
 
 vi.mock("@/composables/library/useLibraryArtOverrides", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/composables/library/useLibraryArtOverrides")>()),
-  fetchLibraryArtOverrideEntries: mocks.fetchArt,
+  fetchArtOverrideEntries: mocks.fetchArt,
 }));
 vi.mock("@/lib/observability/sentry", () => ({ reportHandledError: mocks.report }));
 

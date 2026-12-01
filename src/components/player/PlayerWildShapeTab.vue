@@ -158,7 +158,7 @@ import PlayerWildShapeSlotTrade from "@/components/player/PlayerWildShapeSlotTra
 import WildshapePreviewLightbox from "@/components/player/WildshapePreviewLightbox.vue";
 import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
 import { usePlayerDiscoveries } from "@/composables/encounters/useDiscoveredMonsters";
-import { fetchLibraryArtOverrideEntry } from "@/composables/library/useLibraryArtOverrides";
+import { fetchArtOverrideEntry } from "@/composables/library/useLibraryArtOverrides";
 import { withLibraryArt } from "@/lib/library/monsterArtLayers";
 import { usePlayerMonstersByIds } from "@/composables/monsters/usePlayerMonstersByIds";
 import { useClassDefinitionLookup } from "@/composables/party/useClassDefinitionLookup";
@@ -285,7 +285,7 @@ async function handleWildshape(monster: PlayerVisibleMonster) {
   let beast = monster;
   if (monster.is_shared) {
     try {
-      beast = withLibraryArt(monster, (await fetchLibraryArtOverrideEntry("monster", monster.id)) ?? undefined);
+      beast = withLibraryArt(monster, (await fetchArtOverrideEntry("monster", monster.id)) ?? undefined);
     } catch (error) {
       toast.error(toast.fromError(error));
       return;

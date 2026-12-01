@@ -1,7 +1,7 @@
 import { computed, type ComputedRef } from "vue";
 import { keepPreviousData, useQuery } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
-import { fetchLibraryArtOverrideEntries } from "@/composables/library/useLibraryArtOverrides";
+import { fetchArtOverrideEntries } from "@/composables/library/useLibraryArtOverrides";
 import { isUuid } from "@/lib/library/contentIdentity";
 import { mentionedMonsterIds, type SceneMonster } from "@/ai/sceneEntities";
 
@@ -27,7 +27,7 @@ export async function fetchMentionedMonsters(ids: readonly string[]): Promise<Ma
     const chunk = libraryIds.slice(start, start + CHUNK);
     const [rows, art] = await Promise.all([
       supabase.from("library_monsters").select("id, name, description, image_url").in("id", chunk),
-      fetchLibraryArtOverrideEntries("monster", chunk),
+      fetchArtOverrideEntries("monster", chunk),
     ]);
     if (rows.error) throw rows.error;
     for (const row of rows.data) {

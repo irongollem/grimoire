@@ -39,7 +39,7 @@ import { useQueries, useQuery } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
 import { isUuid } from "@/lib/library/contentIdentity";
 import { formatEntityEmbedBodyHtml } from "@/scriptorium/lib/scriptoriumImport";
-import { fetchLibraryArtOverrideEntries, LIBRARY_ART_STALE_TIME } from "@/composables/library/useLibraryArtOverrides";
+import { fetchArtOverrideEntries, LIBRARY_ART_STALE_TIME } from "@/composables/library/useLibraryArtOverrides";
 import { withLibraryArt } from "@/lib/library/monsterArtLayers";
 import { entityRefKey, type EntityRef, type EntityEmbedLookup } from "@/scriptorium/lib/entityEmbeds";
 import type { EntityEmbedType } from "@/lib/tiptap/nodeViewTypes";
@@ -230,7 +230,7 @@ export function useEntityEmbedData(
   const libraryMonsterIds = computed(() => monsterIds().filter((id) => !isUuid(id)).sort());
   const libraryArt = useQuery({
     queryKey: computed(() => ["library-art-overrides", "monster", "entries", libraryMonsterIds.value] as const),
-    queryFn: ({ queryKey: [, , , ids] }) => fetchLibraryArtOverrideEntries("monster", ids),
+    queryFn: ({ queryKey: [, , , ids] }) => fetchArtOverrideEntries("monster", ids),
     staleTime: LIBRARY_ART_STALE_TIME,
     enabled: () => libraryMonsterIds.value.length > 0,
   });

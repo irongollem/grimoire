@@ -16,7 +16,7 @@ vi.mock("./writeCanonicalLibraryArt", async () => {
   return { ...actual, writeCanonicalLibraryArt: async (_config: unknown, entry: unknown) => void session.libraryWrites.push(entry) };
 });
 
-import { fetchLibraryArtOverrideEntries, fetchLibraryArtOverrideEntry, useUpsertLibraryArtOverride } from "./useLibraryArtOverrides";
+import { fetchArtOverrideEntries, fetchArtOverrideEntry, useUpsertLibraryArtOverride } from "./useLibraryArtOverrides";
 
 const override = (kind: string, entry_id: string, user_id: string, over: Record<string, unknown> = {}) => ({
   kind,
@@ -43,24 +43,24 @@ describe("reading my art overrides", () => {
       override("spell", "wolf", "me", { image_url: "my-spell.webp" }),
       override("monster", "wolf", "someone-else", { image_url: "theirs.webp" }),
     ]);
-    expect((await fetchLibraryArtOverrideEntry("monster", "wolf"))?.image_url).toBe("my-wolf.webp");
-    expect((await fetchLibraryArtOverrideEntry("spell", "wolf"))?.image_url).toBe("my-spell.webp");
-    expect((await fetchLibraryArtOverrideEntries("monster", ["wolf"])).wolf?.image_url).toBe("my-wolf.webp");
+    expect((await fetchArtOverrideEntry("monster", "wolf"))?.image_url).toBe("my-wolf.webp");
+    expect((await fetchArtOverrideEntry("spell", "wolf"))?.image_url).toBe("my-spell.webp");
+    expect((await fetchArtOverrideEntries("monster", ["wolf"])).wolf?.image_url).toBe("my-wolf.webp");
   });
 
   it("keeps a null field null, so the library row's value shows through per field", async () => {
     fake.seed("library_art_overrides", [override("monster", "wolf", "me", { cutout_url: "cut.webp" })]);
-    expect(await fetchLibraryArtOverrideEntry("monster", "wolf")).toEqual({ image_url: null, cutout_url: "cut.webp", portrait_focal_point: null });
+    expect(await fetchArtOverrideEntry("monster", "wolf")).toEqual({ image_url: null, cutout_url: "cut.webp", portrait_focal_point: null });
   });
 
   it("asks for nothing when no entry is named or nobody is signed in, and a failed read is an error", async () => {
-    expect(await fetchLibraryArtOverrideEntries("monster", [])).toEqual({});
+    expect(await fetchArtOverrideEntries("monster", [])).toEqual({});
     session.user = null;
-    expect(await fetchLibraryArtOverrideEntries("monster", ["wolf"])).toEqual({});
+    expect(await fetchArtOverrideEntries("monster", ["wolf"])).toEqual({});
     expect(fake.calls).toEqual([]);
     session.user = { id: "me" };
     fake.failNext("library_art_overrides", { message: "denied" });
-    await expect(fetchLibraryArtOverrideEntry("monster", "wolf")).rejects.toMatchObject({ message: "denied" });
+    await expect(fetchArtOverrideEntry("monster", "wolf")).rejects.toMatchObject({ message: "denied" });
   });
 });
 

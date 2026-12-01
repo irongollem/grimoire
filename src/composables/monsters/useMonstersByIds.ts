@@ -1,7 +1,7 @@
 import { computed, toValue, type ComputedRef, type MaybeRefOrGetter } from "vue";
 import { keepPreviousData, useQuery } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
-import { fetchLibraryArtOverrideEntries } from "@/composables/library/useLibraryArtOverrides";
+import { fetchArtOverrideEntries } from "@/composables/library/useLibraryArtOverrides";
 import { withLibraryArtAll } from "@/lib/library/monsterArtLayers";
 import { normaliseIds, useRowsByIds } from "@/composables/useRowsByIds";
 import { createIdBatcher } from "@/lib/batchById";
@@ -92,7 +92,7 @@ export function useMonstersByIds(
 
   const artQuery = useQuery({
     queryKey: computed(() => [...ART_ENTRIES_KEY, split.value.libraryIds] as const),
-    queryFn: ({ queryKey: [, , , libraryIds] }) => fetchLibraryArtOverrideEntries("monster", libraryIds),
+    queryFn: ({ queryKey: [, , , libraryIds] }) => fetchArtOverrideEntries("monster", libraryIds),
     enabled: () => opts?.withArt === true && split.value.libraryIds.length > 0,
     staleTime: 1000 * 60 * 30,
     // So a refetch never briefly yields art-less monsters.

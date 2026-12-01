@@ -1,6 +1,6 @@
 import { computed, toValue, type ComputedRef, type MaybeRefOrGetter } from "vue";
 import { useQuery } from "@tanstack/vue-query";
-import { fetchLibraryArtOverrideEntries } from "@/composables/library/useLibraryArtOverrides";
+import { fetchArtOverrideEntries } from "@/composables/library/useLibraryArtOverrides";
 import { withLibraryArtAll } from "@/lib/library/monsterArtLayers";
 import { fetchPlayerVisibleMonsters } from "@/composables/monsters/useMonsters";
 import { loadLibraryMonstersByIds, useMonstersByIds } from "@/composables/monsters/useMonstersByIds";
@@ -55,7 +55,7 @@ export function usePlayerMonstersByIds(
   });
   const artQuery = useQuery({
     queryKey: computed(() => [...ART_ENTRIES_KEY, libraryIds.value] as const),
-    queryFn: ({ queryKey: [, , , idsKey] }) => fetchLibraryArtOverrideEntries("monster", idsKey),
+    queryFn: ({ queryKey: [, , , idsKey] }) => fetchArtOverrideEntries("monster", idsKey),
     enabled: () => libraryIds.value.length > 0,
     staleTime: 1000 * 60 * 30,
   });
