@@ -13,7 +13,7 @@ vi.mock("@/composables/campaign/useCampaignMessages", () => ({ useCampaignMessag
 vi.mock("@/composables/campaign/chatSendErrors", () => ({ useChatSendFailure: () => ({ reportChatFailure: vi.fn() }) }));
 vi.mock("@/composables/party/useConcentration", () => ({ useConcentration: () => ({ prepareConcentration: vi.fn() }) }));
 vi.mock("@/composables/dice/usePromptedRoll", () => ({ usePromptedRoll: () => ({ promptRoll: vi.fn() }) }));
-vi.mock("@/stores/ui/player", () => ({ usePlayerUiStore: () => ({}) }));
+vi.mock("@/stores/ui/player", () => ({ usePlayerUiStore: () => ({ playerInnateOpenSources: ["Born Salt"] }) }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: vi.fn() }) }));
 vi.mock("@/components/spells/PlayerSpellModal.vue", () => ({ default: { template: "<i />" } }));
 vi.mock("@/components/spells/SpellEffectResolver.vue", () => ({ default: { template: "<i />" } }));
