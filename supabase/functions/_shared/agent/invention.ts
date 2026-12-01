@@ -53,7 +53,7 @@ export interface InventionRuling {
 function mechanicText(m: InventionMechanic): string {
   switch (m.kind) {
     case "minor": return m.text;
-    case "attack_bonus": return `+${m.value} to attack`;
+    case "attack_bonus": return `+${m.value} to attack and damage`;
     case "ac_bonus": return `+${m.value} to AC`;
     case "save_bonus": return `+${m.value} to saves`;
     case "extra_damage": return `extra ${m.dice} ${m.damage_type} damage`;

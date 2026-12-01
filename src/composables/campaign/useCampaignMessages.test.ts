@@ -146,6 +146,25 @@ describe("a line the DM says as an NPC (#1270)", () => {
   });
 });
 
+describe("sendRoll keeps a whisper until the crit is certain", () => {
+  const roll = { total: 22, label: "Attack", modifier: 3, breakdown: [{ val: 19, dropped: false }], isCrit: true, isFumble: false };
+
+  beforeEach(() => {
+    mocks.campaignStore.activeCampaignId = "c1";
+    fake.reset();
+  });
+
+  it.each([
+    ["a 19 that has to hit stays whispered", { critNeedsHit: true as const }, "u2"],
+    ["a natural 20 is public", {}, null],
+  ])("%s", async (_name, extra, recipient) => {
+    const { sendRoll } = useCampaignMessages();
+    await sendRoll({ ...roll, ...extra }, "u2", "Tamsin");
+    const insert = fake.calls.find((c) => c.target === "campaign_messages" && c.op === "insert");
+    expect(insert?.payload).toMatchObject({ recipient_user_id: recipient });
+  });
+});
+
 describe("coin messages carry whole, non-negative coins", () => {
   beforeEach(() => {
     mocks.campaignStore.activeCampaignId = "c1";

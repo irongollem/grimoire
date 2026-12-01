@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(11);
 
 -- #911 wave 5b (20261130162340): an item's armour and magic are data on its row. A player gets the mundane armour of what
 -- they carry and none of its magic until it is identified; neither does the copy an import keeps in `provenance` reach them.
@@ -49,7 +49,17 @@ select is((select mechanics #>> '{passive,0,kind}' from public.get_player_visibl
 insert into public.party_inventory (id, user_id, campaign_id, name, item_id, quantity, is_identified) values
   ('91105b00-0000-4000-8000-0000000000e2', '91105b00-0000-4000-8000-000000000001', '91105b00-0000-4000-8000-0000000000c1', 'Odd mail', '91105b00-0000-4000-8000-0000000000f1', 1, false);
 select is((select mechanics from public.get_player_visible_items() where id = '91105b00-0000-4000-8000-0000000000f1'), '{}'::jsonb,
-  'while one copy is unidentified, none of it');
+  'while one copy is unidentified, none of it, to a player who carries no identified one');
+-- Bug caught: a second copy in the party's loot taking the bonus off the one a player carries and knows.
+select pg_temp.as_dm();
+insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, is_dm_managed, ruleset) values
+  ('91105b00-0000-4000-8000-0000000000a2', '91105b00-0000-4000-8000-000000000002', '91105b00-0000-4000-8000-000000000002', '91105b00-0000-4000-8000-0000000000c1', 'Pia''s knight', false, '2024');
+update public.campaign_members set party_member_id = '91105b00-0000-4000-8000-0000000000a2'
+ where campaign_id = '91105b00-0000-4000-8000-0000000000c1' and user_id = '91105b00-0000-4000-8000-000000000002';
+update public.party_inventory set carried_by = '91105b00-0000-4000-8000-0000000000a2' where id = '91105b00-0000-4000-8000-0000000000e1';
+select pg_temp.as_player();
+select is((select mechanics #>> '{passive,0,kind}' from public.get_player_visible_items() where id = '91105b00-0000-4000-8000-0000000000f1'), 'ac_bonus',
+  'the identified copy a player carries keeps its magic beside an unidentified one');
 
 select throws_ok($$ insert into public.items (user_id, name, item_type, rarity, armor) values ('91105b00-0000-4000-8000-000000000001', 'x', 'armor', 'mundane', '"18"') $$,
   '23514', null, 'armour is an object, never text');

@@ -11,7 +11,8 @@ CREATE FUNCTION private.deliver_item_drop(p_campaign_id uuid, p_user_id uuid, p_
 declare
   v_item_id uuid := nullif(p_meta->>'item_id', '')::uuid;
   v_library_item_id text := nullif(p_meta->>'library_item_id', '');
-  v_identified boolean := coalesce((p_meta->>'item_rarity') = 'mundane', false);
+  -- A weapon that left someone's pack says whether they knew it; any other drop is known only when it is mundane.
+  v_identified boolean := coalesce((p_meta->>'is_identified')::boolean, (p_meta->>'item_rarity') = 'mundane', false);
   v_container boolean := coalesce((p_meta->>'is_container')::boolean, false);
   -- An unknown word reads as standard rather than failing; the check constraint would
   -- refuse anything else anyway.

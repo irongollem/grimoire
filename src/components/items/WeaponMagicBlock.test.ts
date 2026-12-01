@@ -26,6 +26,16 @@ describe("WeaponMagicBlock", () => {
     expect(last(unmagical)).toEqual({});
   });
 
+  // Bug caught: a mis-clicked +1 taken back with "None" leaving a plain sword magical, past resistance to nonmagical attacks.
+  it("takes magical back with the preset that set it, and leaves a tick set by hand", async () => {
+    const preset = open({ weapon: { attack: 1, damage: 1, magical: true } });
+    await segment(preset, "None")?.trigger("click");
+    expect(last(preset)).toEqual({});
+    const byHand = open({ weapon: { magical: true } });
+    await segment(byHand, "None")?.trigger("click");
+    expect(last(byHand) ?? { weapon: { magical: true } }).toEqual({ weapon: { magical: true } });
+  });
+
   // Bug caught: an emptied number field saved as 0 or NaN instead of being left out.
   it("leaves a bonus out when its field is cleared and keeps the other", async () => {
     const w = open({ weapon: { attack: 1, damage: 2 } });

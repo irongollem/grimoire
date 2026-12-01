@@ -103,7 +103,7 @@ begin
       v_qty,
       p_party_member_id, 'backpack',
       coalesce((v_meta->>'is_container')::boolean, false),
-      coalesce((v_meta->>'item_rarity') = 'mundane', false),
+      coalesce((v_meta->>'is_identified')::boolean, (v_meta->>'item_rarity') = 'mundane', false),
       -- The dropped row's quality travels with it (#1102); none, or an unknown word, is standard.
       case when v_meta->>'quality' in ('ruined', 'poor', 'standard', 'fine', 'masterwork')
            then v_meta->>'quality' else 'standard' end

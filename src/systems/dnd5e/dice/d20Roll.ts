@@ -46,6 +46,8 @@ export function scoreRoll(
   const breakdown: DieResult[] = [];
   let sum = 0;
   let isCrit = false;
+  // A natural 20 hits whatever it is rolled against; a lower critical still has to.
+  let sureCrit = false;
   let isFumble = false;
 
   for (const sides of ALL_DICE) {
@@ -57,6 +59,7 @@ export function scoreRoll(
       breakdown.push({ val: counted(20, kept.val), dropped: false }, dropped);
       sum += counted(20, kept.val);
       if (kept.val >= critFrom) isCrit = true;
+      if (kept.val === 20) sureCrit = true;
       if (kept.val === 1) isFumble = true;
       continue;
     }
@@ -64,6 +67,7 @@ export function scoreRoll(
       breakdown.push({ val: counted(sides, val), dropped: false });
       sum += counted(sides, val);
       if (sides === 20 && val >= critFrom) isCrit = true;
+      if (sides === 20 && val === 20) sureCrit = true;
       if (sides === 20 && val === 1) isFumble = true;
     }
   }
@@ -77,6 +81,7 @@ export function scoreRoll(
     modifier,
     breakdown: [...breakdown, ...scored.breakdown],
     isCrit,
+    ...(isCrit && !sureCrit ? { critNeedsHit: true as const } : {}),
     isFumble,
   };
 }

@@ -322,10 +322,10 @@ async function main(): Promise<void> {
   const supabase = createServiceClient(env);
   const rows = carryExistingIds(minted, await fetchStoredIdentities(supabase, "library_items"));
 
-  // A re-import must not undo what an admin or an enhancement pass wrote into `armor` and `mechanics`: each is refreshed
+  // A re-import must not undo what an admin or an enhancement pass wrote into `armor`, `mechanics` and `tags`: each is refreshed
   // only while the stored row still holds what this import last wrote there (`provenance.imported`).
   const stored = await fetchAllRows<StoredItemRules>((from, to) =>
-    supabase.from("library_items").select("source_document_key,source_record_key,armor,mechanics,provenance").order("id").range(from, to).returns<StoredItemRules[]>(),
+    supabase.from("library_items").select("source_document_key,source_record_key,armor,mechanics,tags,provenance").order("id").range(from, to).returns<StoredItemRules[]>(),
   );
   const protectedRows = mergeImportedItems(rows, stored);
   for (const { name, fields } of protectedRows.kept) console.log(`  Kept ${fields.join(" and ")} of ${name}: edited since the last import.`);

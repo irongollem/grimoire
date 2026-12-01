@@ -88,6 +88,8 @@ export type LootDropChoice =
   | { mode: "give"; partyMemberId: string };
 
 export type ItemDropMetadata = {
+  /** Set on a drop that left someone's pack: whether they knew what it was. Absent: its rarity decides (`mundane` is known). */
+  is_identified?: boolean;
   item_id: string | null;
   /**
    * The shared-library half of the reference (#815/#819). `claim_item_drop`

@@ -137,6 +137,17 @@ describe("shield, ammunition and magic armor classification (#956)", () => {
     expect(item.item_type).toBe("ammunition");
   });
 
+  // Bug caught: a re-import filing the 2024 SRD's ammunition (category "Weapon", no weapon on it) as weapons with no tags, so no bow could load it.
+  it.each([
+    ["Ammunition (+1)", "Weapon", ["arrow", "bolt", "bullet", "needle", "firearm-bullet"]],
+    ["Phase Arrow", "Weapon", ["arrow"]],
+    ["Sling Stone of Screeching", "Ammunition", ["bullet"]],
+    ["Angry Hornet", "Ammunition", []],
+  ])("files %s as ammunition with the kinds its name says", (name, category, tags) => {
+    const item = mapOpen5eV2MagicItem(magic({ name, category: { name: category, key: category.toLowerCase() } }), new Map());
+    expect({ type: item.item_type, tags: item.tags }).toEqual({ type: "ammunition", tags });
+  });
+
   it("writes a magic armor's bonus as an effect on top of its base armour", () => {
     expect(magicArmorMechanics("Breastplate (+2)")).toEqual({ passive: [{ kind: "ac_bonus", add: [{ kind: "flat", value: 2 }] }] });
     expect(magicArmorMechanics("Chain Mail (+1)")).toEqual({ passive: [{ kind: "ac_bonus", add: [{ kind: "flat", value: 1 }] }] });
