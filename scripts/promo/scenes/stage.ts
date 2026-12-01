@@ -46,3 +46,14 @@ export const CELLS = [
   { src: `${LIBRARY}/dungeon/water-drip-loop.ogg`, gain: 0.12 },
 ];
 export const sound = (path: string) => `${LIBRARY}/${path}`;
+
+/**
+ * The Crossing's theme, under its whole telling: the ferry's folk lullaby (Lyria 3.5, 25 Nov 2026; on both Kind Country
+ * campaigns' soundboards), from second `from` of the tune for `lasts` seconds, well under a voice.
+ */
+export const FERRY_TUNE = (from: number, lasts: number) => ({
+  src: "https://cdn.dungeongrimoire.com/sounds/fc8ae595-641f-4127-87ad-03588f3710d1/ai/783c2f34-5ac8-4c79-b98f-0ebdfb74a949.mp3",
+  gain: 0.13,
+  clip: [from, from + lasts] as [number, number],
+  at: 0,
+});
