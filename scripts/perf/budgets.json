@@ -4,14 +4,14 @@
     "dm-cold": {
       "dm-cold": {
         "apiRequests": 36,
-        "codeRequests": 83,
+        "codeRequests": 82,
         "serialDepth": 4
       }
     },
     "dm-warm": {
       "dm-warm": {
         "apiRequests": 36,
-        "codeRequests": 83,
+        "codeRequests": 82,
         "serialDepth": 3
       }
     },
