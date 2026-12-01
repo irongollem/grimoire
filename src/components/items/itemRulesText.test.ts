@@ -37,6 +37,26 @@ describe("itemEffectLines: a weapon's magic", () => {
     ]);
   });
 
+  // Bug caught: a choice on a natural 20 read as if it added itself, or the creatures it spares left out.
+  it("says both when a choice needs a natural 20, and whom it spares", () => {
+    const extra = [
+      { label: "It keeps its head", dice: "30", on: "natural_20" as const, choice: true as const },
+      { label: "Life stealing", dice: "15", type: "necrotic" as const, on: "natural_20" as const, not_against: ["construct"] },
+    ];
+    expect(itemEffectLines({ mechanics: { weapon: { extra } } })).toEqual([
+      "It keeps its head: 30 damage on a natural 20 (when you choose)",
+      "Life stealing: 15 necrotic damage on a natural 20, not against constructs",
+    ]);
+  });
+
+  // Bug caught: a mithral armor whose sheet says nothing of what it does.
+  it("says what an entry does to the armor it is made from", () => {
+    expect(itemEffectLines({ mechanics: { armor: { no_stealth_disadvantage: true, no_strength: true, dex: 1 } } })).toEqual([
+      "No disadvantage on Stealth from the armor", "No Strength requirement", "Lets 1 more of your Dexterity modifier count",
+    ]);
+    expect(itemEffectLines({ mechanics: { armor: { no_strength: true } } })).toEqual(["No Strength requirement"]);
+  });
+
   // Bug caught: weapon magic replacing the passive lines instead of joining them.
   it("keeps the passive effects", () => {
     expect(itemEffectLines({ mechanics: { weapon: { magical: true } } })).toEqual(["Magical damage"]);

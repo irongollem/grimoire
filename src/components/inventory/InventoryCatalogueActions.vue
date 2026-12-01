@@ -9,7 +9,7 @@
         <EntityCombobox v-model="pickedId" :options="catalogue" placeholder="Find an item to link…">
           <template #option="{ opt }">
             <span class="min-w-0 flex-1 truncate">{{ opt.name }}</span>
-            <span class="shrink-0 text-caption-sm capitalize text-muted-foreground">{{ opt.rarity }}</span>
+            <span class="shrink-0 text-caption-sm text-muted-foreground">{{ ITEM_RARITY_LABELS[opt.rarity] }}</span>
           </template>
         </EntityCombobox>
         <BasePicker v-if="needsBase" v-model="chosen" :entry-id="entryId" :bases="bases" />
@@ -51,6 +51,7 @@ import { useLinkInventoryCatalogueItem } from "@/composables/items/usePartyInven
 import { useToast } from "@/composables/useToast";
 import { uniqueCatalogueMatch } from "@/lib/items/itemCatalogueNames";
 import type { PartyInventoryItem } from "@/types/inventory.types";
+import { ITEM_RARITY_LABELS } from "@/types/item.types";
 import type { Item, ItemIndexEntry } from "@/types/item.types";
 
 const InventoryCatalogueCreate = defineAsyncComponent(() => import("./InventoryCatalogueCreate.vue"));

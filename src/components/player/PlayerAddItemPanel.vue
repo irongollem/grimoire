@@ -11,7 +11,7 @@
         <template #option="{ opt }">
           <span class="flex w-full items-baseline gap-2">
             <span class="truncate">{{ opt.name }}</span>
-            <span class="text-caption-sm text-muted-foreground shrink-0 capitalize">{{ opt.rarity }}</span>
+            <span class="text-caption-sm text-muted-foreground shrink-0">{{ ITEM_RARITY_LABELS[opt.rarity] }}</span>
           </span>
         </template>
         <template #footer="{ query, close }">
@@ -56,6 +56,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import BasePicker from "@/components/items/BasePicker.vue";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
+import { ITEM_RARITY_LABELS } from "@/types/item.types";
 import type { ItemIndexEntry } from "@/types/item.types";
 
 const { allItems } = defineProps<{

@@ -24,7 +24,7 @@
       >
         <template #option="{ opt }">
           <span class="truncate">{{ opt.name }}</span>
-          <span class="shrink-0 text-caption-sm capitalize text-muted-foreground">{{ opt.rarity }}</span>
+          <span class="shrink-0 text-caption-sm text-muted-foreground">{{ ITEM_RARITY_LABELS[opt.rarity] }}</span>
         </template>
         <template #footer="{ query, close }">
           <AppButton
@@ -93,6 +93,7 @@
 
 <script setup lang="ts">
 /** The Packs section's add form: a vault search or a custom name, and whose pack it goes into. */
+import { ITEM_RARITY_LABELS } from "@/types/item.types";
 import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import AppButton from "@/components/common/controls/AppButton.vue";

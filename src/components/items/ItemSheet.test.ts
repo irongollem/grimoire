@@ -125,6 +125,11 @@ describe("ItemSheet armour and effects (#911 wave 5b)", () => {
     expect(shown({ item: item({ id: "srd_mithral_armor", item_type: "armor", armor: null, mechanics: {} }) }).text()).toContain("Pick a typed version, or customise it.");
   });
 
+  // Bug caught: an entry on bases told to "pick a typed version": the base picked is what gives it its armor.
+  it("says nothing of a missing armor to an entry that comes on bases", () => {
+    expect(shown({ item: item({ id: "srd_mithral_armor", item_type: "armor", armor: null, mechanics: {}, bases: { items: [{ item: "srd_plate" }] } }) }).text()).not.toContain("Pick a typed version");
+  });
+
   // Bug caught: a player told to edit an item they cannot, or an untyped ring (not body armour) told to choose armour.
   it("says nothing to a player, and nothing for an item that is not body armour", () => {
     expect(shown({ item: item({ id: UUID, item_type: "armor", armor: null, mechanics: {} }), playerView: true }).text()).not.toContain("Choose its armor type.");

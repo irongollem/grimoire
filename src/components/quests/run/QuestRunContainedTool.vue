@@ -74,7 +74,7 @@
             <p v-if="factionRecord?.description" class="mt-2 text-caption text-muted-foreground">{{ factionRecord.description }}</p>
           </div>
           <div v-else-if="attachment.attachment_type === 'item'" class="rounded-lg border border-border bg-card p-3">
-            <p class="text-body text-foreground">{{ item?.item_type || "Item" }}<template v-if="item?.rarity"> · {{ item.rarity }}</template></p>
+            <p class="text-body text-foreground">{{ item ? ITEM_TYPE_LABELS[item.item_type] : "Item" }}<template v-if="item"> · {{ ITEM_RARITY_LABELS[item.rarity] }}</template></p>
             <p v-if="item?.description" class="mt-2 line-clamp-4 text-caption text-muted-foreground">{{ item.description }}</p>
           </div>
           <div v-else-if="attachment.attachment_type === 'monster'" class="rounded-lg border border-border bg-card p-3">
@@ -132,6 +132,7 @@
 </template>
 
 <script setup lang="ts">
+import { ITEM_RARITY_LABELS, ITEM_TYPE_LABELS } from "@/types/item.types";
 import { computed, defineAsyncComponent, onUnmounted, ref } from "vue";
 import { useHotkeys } from "@/composables/useHotkeys";
 import { useNpc } from "@/composables/npcs/useNpcs";

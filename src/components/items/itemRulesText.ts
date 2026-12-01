@@ -1,8 +1,9 @@
 import { describePassive } from "@/components/features/mechanics/passiveKinds";
 import { kindsPlural } from "@/rules/fight/spells/creatureKind";
 import { isUuid } from "@/lib/library/contentIdentity";
+import { hasBases } from "@/rules/items/heldItem";
 import type { Item } from "@/types/item.types";
-import type { WeaponMagic } from "@/types/itemRules.types";
+import type { ArmorMagic, WeaponMagic } from "@/types/itemRules.types";
 
 /**
  * What an item sheet says of an item's rules (#911 wave 5b), written from its `armor` and `mechanics` and nothing else: the
@@ -12,7 +13,17 @@ import type { WeaponMagic } from "@/types/itemRules.types";
 /** Each effect the item holds, in words. An item whose `mechanics` the viewer was not given (a player's projection of an unidentified item) has none. */
 export function itemEffectLines(item: Pick<Item, "mechanics">): string[] {
   const passive = item.mechanics?.passive;
-  return [...(passive === undefined ? [] : passive.map(describePassive)), ...weaponMagicLines(item.mechanics?.weapon)];
+  return [...(passive === undefined ? [] : passive.map(describePassive)), ...weaponMagicLines(item.mechanics?.weapon), ...armorMagicLines(item.mechanics?.armor)];
+}
+
+/** What an entry does to the armor it is made from, in words. */
+function armorMagicLines(armor: ArmorMagic | undefined): string[] {
+  if (armor === undefined) return [];
+  const lines: string[] = [];
+  if (armor.no_stealth_disadvantage === true) lines.push("No disadvantage on Stealth from the armor");
+  if (armor.no_strength === true) lines.push("No Strength requirement");
+  if (armor.dex !== undefined) lines.push(`Lets ${armor.dex} more of your Dexterity modifier count`);
+  return lines;
 }
 
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
@@ -35,7 +46,8 @@ function weaponMagicLines(weapon: WeaponMagic | undefined): string[] {
   }
   for (const e of weapon.extra ?? []) {
     const against = e.against === undefined ? "" : ` against ${kindsPlural(e.against)}`;
-    const when = e.on === "natural_20" ? " on a natural 20" : e.choice === true ? " (when you choose)" : "";
+    const spared = e.not_against === undefined ? "" : `, not against ${kindsPlural(e.not_against)}`;
+    const when = `${e.on === "natural_20" ? " on a natural 20" : ""}${spared}${e.choice === true ? " (when you choose)" : ""}`;
     lines.push(`${e.label}: ${e.dice}${e.type === undefined ? "" : ` ${e.type}`} damage${against}${when}`);
   }
   return lines;
@@ -46,7 +58,8 @@ function weaponMagicLines(weapon: WeaponMagic | undefined): string[] {
  * pick a typed version or customise it; an own row, to choose its armour type. Nothing for a viewer who cannot change it
  * (`canEdit` false) and nothing for anything that is not body armour.
  */
-export function missingArmorNote(item: Pick<Item, "id" | "item_type" | "armor">, canEdit: boolean): string | null {
-  if (item.item_type !== "armor" || item.armor !== null || !canEdit) return null;
+export function missingArmorNote(item: Pick<Item, "id" | "item_type" | "armor" | "bases">, canEdit: boolean): string | null {
+  // An entry on bases has no armor of its own: the base picked gives it.
+  if (item.item_type !== "armor" || item.armor !== null || hasBases(item) || !canEdit) return null;
   return isUuid(item.id) ? "Choose its armor type." : "Pick a typed version, or customise it.";
 }
