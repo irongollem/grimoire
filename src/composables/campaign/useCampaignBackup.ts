@@ -1,4 +1,5 @@
 import { onlyExistingColumns } from "@/lib/campaign/existingColumns";
+import { upgradeFoldedItems } from "@/lib/campaign/foldedItems";
 import { stripRetiredQuestColumns } from "@/lib/quests/retiredQuestColumns";
 import { audienceFromBackupRow, audienceFromVisibleTo } from "@/lib/reveal";
 import { upgradedAudience, upgradedDocumentAudience } from "@/lib/campaign/audienceUpgrade";
@@ -1321,7 +1322,7 @@ export function parseBackupFile(file: File): Promise<GrimoireBackup> {
           return;
         }
         assertBackupCarriesCharacterEditions(json);
-        resolve(json);
+        resolve(upgradeFoldedItems(json));
       } catch (err) {
         if (err instanceof RefusedBackupError) {
           reject(err);
