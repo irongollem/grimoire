@@ -251,6 +251,8 @@ const { breakdown: acBreakdown } = useMemberArmorClass(
       level_choices: saved ? saved.level_choices : {},
       // A character not created yet has no row to say: its species' traits come in as `features` below.
       origin_grants: saved ? saved.origin_grants : { species: null, background: null },
+      // Nor do the table's custom rules act on one that does not exist yet.
+      rule_effects: saved ? saved.rule_effects : [],
       conditions: f.conditions,
     };
   },

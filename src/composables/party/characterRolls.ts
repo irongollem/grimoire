@@ -4,6 +4,7 @@ import { activeToggles } from "@/rules/features/characterFeatures";
 import { attackRollMode } from "@/rules/combat/attackRoll";
 import { saveRollMode } from "@/rules/combat/savingThrow";
 import { characterInitiativeSource, initiativeRoll } from "@/rules/initiative";
+import { ruleExtrasOf } from "@/rules/ruleEffects";
 import { rollPromptArgs } from "@/rules/rollPrompt";
 import { d20Subject, type D20Creature } from "@/rules/d20";
 import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
@@ -100,6 +101,7 @@ export function characterRolls(src: CharacterRollsSource): CharacterRolls {
       toggles: member ? [...activeToggles(member.class_choices)] : [],
       abilityScores: src.scores(),
       ...(src.gear === undefined ? {} : src.gear()),
+      ...ruleExtrasOf(member?.rule_effects),
     };
   }
   const jack = () => jackOfAllTrades(src.features(), src.ruleset());
@@ -118,7 +120,7 @@ export function characterRolls(src: CharacterRollsSource): CharacterRolls {
         overrideScores: src.scores(),
         conditions: member ? member.conditions : [],
         level: src.level(),
-        ...(src.gear === undefined ? {} : { gear: src.gear() }),
+        gear: { ...(src.gear === undefined ? {} : src.gear()), ...ruleExtrasOf(member?.rule_effects) },
       });
     },
     toolCheck(ability, proficient) {
@@ -162,7 +164,7 @@ export function characterRolls(src: CharacterRollsSource): CharacterRolls {
     initiative() {
       const member = src.member();
       if (!member) throw new Error("Initiative asked for a character that is not loaded");
-      return initiativeRoll({ ...characterInitiativeSource(member, jack()), conditions: member.conditions, ...(src.gear === undefined ? {} : src.gear()) }, src.ruleset());
+      return initiativeRoll({ ...characterInitiativeSource(member, jack()), conditions: member.conditions, ...(src.gear === undefined ? {} : src.gear()), ...ruleExtrasOf(member.rule_effects) }, src.ruleset());
     },
     settled: () => src.settled(),
     args(answer, base, override = null) {

@@ -10648,8 +10648,7 @@ export type Database = {
           campaign_id: string
           id: string
           party_member_id: string
-          rule_id: string | null
-          rule_key: string | null
+          rule_id: string
           updated_at: string
           value: number
         }
@@ -10657,8 +10656,7 @@ export type Database = {
           campaign_id: string
           id?: string
           party_member_id: string
-          rule_id?: string | null
-          rule_key?: string | null
+          rule_id: string
           updated_at?: string
           value?: number
         }
@@ -10666,8 +10664,7 @@ export type Database = {
           campaign_id?: string
           id?: string
           party_member_id?: string
-          rule_id?: string | null
-          rule_key?: string | null
+          rule_id?: string
           updated_at?: string
           value?: number
         }
@@ -18253,6 +18250,10 @@ export type Database = {
           month: number
           year: number
         }[]
+      }
+      rule_effects: {
+        Args: { p: Database["public"]["Tables"]["party_members"]["Row"] }
+        Returns: Json
       }
       save_level_milestone: {
         Args: {

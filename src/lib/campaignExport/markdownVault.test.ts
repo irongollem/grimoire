@@ -119,6 +119,7 @@ function partyMember(over: Partial<PartyMember> = {}): PartyMember {
     str: 16, dex: 14, con: 14, int: 10, wis: 10, cha: 10,
     proficiency_bonus: 3,
     origin_grants: { species: null, background: null },
+    rule_effects: [],
     skill_proficiencies: {},
     saving_throw_proficiencies: [],
     conditions: [],

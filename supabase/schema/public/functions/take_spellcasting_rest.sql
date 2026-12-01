@@ -107,6 +107,8 @@ begin
   where party_member_id = p_party_member_id and source_type <> 'class' and uses_per_day is not null
     and (resets_on = 'short_rest' or (p_rest = 'long' and resets_on = 'long_rest'));
 
+  perform private.tick_trackers(p_party_member_id, p_rest);
+
   if p_rest = 'long' then
     -- Every rest surface opens the edition-defined preparation window as part
     -- of this transaction; it cannot be skipped by a second client request.

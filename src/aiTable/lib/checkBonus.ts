@@ -3,6 +3,7 @@ import { savingThrowEntries, savingThrowShown } from "@/rules/characterChecks";
 import { saveRollMode } from "@/rules/combat/savingThrow";
 import type { D20Creature } from "@/rules/d20";
 import { activeToggles } from "@/rules/features/characterFeatures";
+import { ruleExtrasOf } from "@/rules/ruleEffects";
 import { rollPromptArgs } from "@/rules/rollPrompt";
 import { checkAnswer, jackOfAllTrades, type JackOfAllTrades, type SkillCheckSource } from "@/rules/skillCheck";
 import type { D20Answer } from "@/systems/dnd5e/engine/resolve";
@@ -13,7 +14,7 @@ import type { RulesetKey } from "@/types/ruleset.types";
 import type { RollAsk, RollMode } from "./soloTypes";
 
 export interface CheckBonusInput {
-  member: SkillCheckSource & Pick<PartyMember, "saving_throw_proficiencies" | "conditions" | "class_choices">;
+  member: SkillCheckSource & Pick<PartyMember, "saving_throw_proficiencies" | "conditions" | "class_choices" | "rule_effects">;
   /** The scores in effect (a Wild Shape form's STR, DEX and CON replace the character's own). */
   scores: AbilityScores;
   /** The character's level (the class rows' levels spent), for an effect that scales with it. */
@@ -24,6 +25,7 @@ export interface CheckBonusInput {
   ruleset: RulesetKey;
   /** What the worn gear does and what it wears (`d20GearOf`): a Ring of Protection's bonus on a save. Nothing while a Wild Shape form is worn. Counted once, in the engine's answer. */
   gear: Pick<D20Creature, "items" | "wearing">;
+  // The member's custom rules (`rule_effects`) are read off the member, so a caller cannot leave them out.
 }
 
 /** What the engine answers for the roll the table asked for, as the card takes it. */
@@ -74,12 +76,13 @@ export function checkBonus(ask: RollAsk, input: CheckBonusInput): CheckBonus {
     toggles: [...activeToggles(member.class_choices)],
     abilityScores: scores,
     ...input.gear,
+    ...ruleExtrasOf(member.rule_effects),
   };
   if (ask.kind === "save") {
     const answer = saveRollMode({ creature, ability: ask.ability, ruleset });
     const entry = savingThrowEntries(member, scores)?.[ask.ability];
     return cardFromAnswer(answer, entry === undefined ? abilityMod(scores[ask.ability]) + answer.bonus : savingThrowShown(entry, answer), creature);
   }
-  const answer = checkAnswer({ source: member, jack, ability: ask.ability, ...(ask.skill === null ? {} : { skill: ask.skill }), overrideScores: scores, conditions: member.conditions, level: input.level, gear: input.gear });
+  const answer = checkAnswer({ source: member, jack, ability: ask.ability, ...(ask.skill === null ? {} : { skill: ask.skill }), overrideScores: scores, conditions: member.conditions, level: input.level, gear: { ...input.gear, ...ruleExtrasOf(member.rule_effects) } });
   return cardFromAnswer(answer, answer.modifier, creature);
 }

@@ -332,6 +332,7 @@ const sampleMember: PartyMember = {
   cha: 10,
   proficiency_bonus: 4,
   origin_grants: { species: null, background: null },
+  rule_effects: [],
   skill_proficiencies: {
     arcana: "expertise",
     history: "proficient",

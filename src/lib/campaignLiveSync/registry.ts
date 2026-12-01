@@ -271,7 +271,8 @@ export const SIGNAL_SOURCE_ENTRIES: ReadonlyArray<readonly [string, readonly str
   ["npc_favors", ["npc_favors"]],
   // REVEALS_KEY: leaving a faction takes the truths it knew off the unread set.
   ["faction_party_members", ["faction-party-members", "party-member-factions", "player-faction-party-members", PLAYER_FACTIONS_KEY, PLAYER_KIN_KEY, CONNECTIONS_KEY, REVEALS_KEY]],
-  ["party_member_tracker_state", ["tracker_state"]],
+  // A tracker's value decides which level applies, and the level's effects are the character's `rule_effects` (#911 wave 7), on the party reads.
+  ["party_member_tracker_state", ["tracker_state", "party", "my-characters"]],
   // A pinned form widens get_player_visible_monsters (Wild Shape candidates).
   ["pinned_forms", ["pinned-forms", "monsters"]],
   // Doors and rooms opened at the table: read through the location_state view,
@@ -299,7 +300,8 @@ export const SIGNAL_SOURCE_ENTRIES: ReadonlyArray<readonly [string, readonly str
   ["custom_classes", ["custom_classes", "character_classes"]],
   ["custom_subclasses", ["custom_subclasses", "character_classes"]],
   ["class_features", ["class_features", "character-content-reviews"]],
-  ["rules", ["rules"]],
+  // A rule's levels are what `rule_effects` carries, so editing one re-reads the characters (#911 wave 7).
+  ["rules", ["rules", "party", "my-characters"]],
   ["traps", ["traps"]],
   ["crafting_recipes", ["crafting-recipes", "craftable-output-items"]],
   ["crafting_inventions", ["crafting-inventions"]],

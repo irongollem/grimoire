@@ -59,7 +59,7 @@ function worn(it: Item, slot: InventorySlot | null, attuned = false, over: Parti
 }
 
 function member(over: Partial<AcMember> = {}): AcMember {
-  return { id: "pm-1", ruleset: "2014", level: 5, unspent_levels: 0, proficiency_bonus: 3, class_choices: {}, str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10, ...over };
+  return { id: "pm-1", ruleset: "2014", level: 5, unspent_levels: 0, proficiency_bonus: 3, class_choices: {}, str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10, rule_effects: [], ...over };
 }
 
 /** A feature that holds one effect, as the engine reads a granted feature. */

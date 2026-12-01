@@ -1,6 +1,7 @@
 import type { Json, Tables } from "./database.generated.ts";
 import type { VersionedContentMetadata } from "./content.types.ts";
 import type { AiProvenance } from "../ai/provenance.ts";
+import type { PassiveEffect } from "../systems/dnd5e/engine/effects.types.ts";
 
 // ── SRD rules (shared, read-only from client) ─────────────────────────────────
 
@@ -28,17 +29,6 @@ export type RuleCategory = (typeof RULE_CATEGORIES)[number];
 
 // ── Tracker bolt-on for custom rules ─────────────────────────────────────────
 
-export type TrackerEffect = {
-  type: "speed" | "disadvantage_checks" | "disadvantage_saves" | "exhaustion" | "note" | "save";
-  value?: number;          // speed penalty value or exhaustion level
-  scope?: string;          // ability check/save scope, e.g. "STR,DEX"
-  label: string;           // human-readable label shown on player sheet
-  // "save" type only
-  ability?: string;        // ability used for the save: CON, DEX, STR, INT, WIS, CHA
-  dcBase?: number;         // fixed DC component
-  dcAddTracker?: boolean;  // if true, DC = dcBase + current tracker value
-};
-
 /** Ability code for ability-relative thresholds, e.g. "CON" = CON modifier. */
 export type AbilityCode = "STR" | "DEX" | "CON" | "INT" | "WIS" | "CHA";
 
@@ -46,19 +36,14 @@ export type TrackerLevel = {
   value: number | AbilityCode;  // fixed number OR ability modifier used as threshold
   label: string;      // "Unaffected", "Chilled", "Frozen", "Hypothermic"
   color?: string;     // tailwind color name, e.g. "blue", "red"
-  effects?: TrackerEffect[];
+  /** What this level does to the character, in the engine's own words (`PassiveEffect`): read off `party_members.rule_effects`, so a level's disadvantage, speed or Exhaustion reaches every roll. */
+  effects?: PassiveEffect[];
 };
 
-export type TrackerItemTag = {
-  tag: string;        // item tag, e.g. "food", "cold_weather_gear"
-  delta: number;      // amount to change tracker; negative = reduce
-  mode: "on_consume" | "suppresses_rest_tick";
-};
-
+/** How a rest moves the tracker: a long rest or a short rest adds this much to a character's value (`take_spellcasting_rest`). */
 export type TrackerTriggers = {
   onLongRest?: number;
   onShortRest?: number;
-  itemTags?: TrackerItemTag[];
 };
 
 export type DmButton = {
@@ -105,10 +90,7 @@ export type RuleUpdate = Partial<RuleInsert>;
 
 // ── Per-character tracker state ───────────────────────────────────────────────
 
-/**
- * What the columns mean beyond their type:
- * - `rule_key`: set for built-in rules.
- */
+/** A character's value on one custom rule's tracker; no row means the tracker's starting value. */
 export type TrackerState = Tables<"party_member_tracker_state">;
 
 // ── Built-in optional rule toggle (campaign_rules table) ──────────────────────
@@ -141,7 +123,6 @@ export interface OptionalRuleDef {
   dmOnly: boolean;
   /** When true, treat the rule as enabled if no campaign_rules row exists (opt-out model). */
   defaultEnabled?: boolean;
-  tracker?: Omit<TrackerDef, "dmButtons">;  // pre-configured tracker; dmButtons fixed per module
   /** Tunable parameters shown when the rule is enabled; persisted to `config`. */
   config?: RuleConfigField[];
 }

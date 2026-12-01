@@ -1094,6 +1094,8 @@ export const ENTITY_REGISTRY: Record<string, EntityDef> = {
         // levels, thresholds, triggers and DM buttons that drives live player
         // state, and it has a purpose-built editor. Nothing about it is
         // transcribable from a source the way the rule text is.
+        // Its levels hold the engine's own effects (`PassiveEffect`s), which change every roll, speed, armor class and hit point
+        // maximum of a character standing at that level (#911 wave 7), so a wrong one is a wrong number at the table, not a typo.
       },
     },
   },

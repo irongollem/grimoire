@@ -10,7 +10,7 @@ const cond = (name: string, extra: Record<string, unknown> = {}) => ({ name, ...
 
 function input(over: Partial<CheckBonusInput["member"]> = {}, rest: Partial<CheckBonusInput> = {}): CheckBonusInput {
   return {
-    member: { ...scores, proficiency_bonus: 3, skill_proficiencies: {}, saving_throw_proficiencies: [], conditions: [], class_choices: {}, ...over },
+    member: { ...scores, proficiency_bonus: 3, skill_proficiencies: {}, saving_throw_proficiencies: [], conditions: [], class_choices: {}, rule_effects: [], ...over },
     scores,
     jack: NO_JACK,
     level: 1,
@@ -195,5 +195,19 @@ describe("a toggled feature on a check", () => {
   it("gives advantage only while the toggle is switched on", () => {
     expect(checkBonus(plain("wis"), input({ class_choices: { keen_active: true } }, { jack })).modes).toEqual(["advantage"]);
     expect(checkBonus(plain("wis"), input({}, { jack })).modes).toEqual([]);
+  });
+});
+
+describe("a custom rule of the table (#911 wave 7)", () => {
+  const rule = (roll: "check" | "save") => [{ rule_id: "r1", label: "Cold: Frozen", value: 2, effects: [{ kind: "d20_mode", mode: "disadvantage", test: { roll } }] }];
+
+  // Bug caught: a check the AI table asked for ignored the rules of the table.
+  it("acts on a check", () => {
+    expect(checkBonus({ kind: "check", ability: "str", skill: null } as unknown as RollAsk, input({ rule_effects: rule("check") })).modes).toEqual(["disadvantage"]);
+  });
+
+  // Bug caught: the card's save was judged by a creature built without the rules, though its check was not.
+  it("acts on a save", () => {
+    expect(checkBonus({ kind: "save", ability: "con" } as unknown as RollAsk, input({ rule_effects: rule("save") })).modes).toEqual(["disadvantage"]);
   });
 });

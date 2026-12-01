@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { PassiveEffect } from "@/systems/dnd5e/engine/effects.types";
 import { normalizeCustomRule, normalizeTracker } from "./customRuleAi";
 
 const base = {
@@ -65,10 +66,13 @@ describe("normalizeTracker", () => {
     const t = normalizeTracker(levelTracker);
     expect(t?.start).toBe(8);
     expect(t?.levels?.[1].color).toBeUndefined();
+    // The model's words are the engine's effects when stored: a save is a prompted one that adds the tracker to its DC, and the label stays as a note.
     expect(t?.levels?.[1].effects).toEqual([
-      { type: "save", label: "Fear", ability: "WIS", dcBase: 12, dcAddTracker: true },
+      { kind: "prompt_save", trigger: "long_rest", ability: "wis", on_fail: [], dc: [{ kind: "flat", value: 12 }, { kind: "tracker" }] },
+      { kind: "note", text: "Fear" },
     ]);
-    expect(t?.triggers).toEqual({ onLongRest: -1, itemTags: [{ tag: "tonic", delta: -2, mode: "on_consume" }] });
+    // Bug caught: an item tag read by nothing was kept on the tracker.
+    expect(t?.triggers).toEqual({ onLongRest: -1 });
     expect(t?.dmButtons).toEqual([{ label: "Reset", mode: "set", delta: 0, setValue: 0, playerVisible: true }]);
   });
 
@@ -94,6 +98,8 @@ describe("normalizeTracker — limits", () => {
     normalizeTracker({ label: "Dread", type: "level", min: 0, max: 10, levels, ...over });
   const effectsOf = (effects: unknown[]) =>
     normalizeTracker({ ...points, type: "level", levels: [{ value: 0, label: "Calm", effects }] })?.levels?.[0].effects;
+  const ofKind = <K extends PassiveEffect["kind"]>(effects: PassiveEffect[] | undefined, kind: K) =>
+    (effects ?? []).filter((e): e is Extract<PassiveEffect, { kind: K }> => e.kind === kind);
 
   it("allows eight levels and no more", () => {
     expect(withLevels(Array.from({ length: 8 }, (_, i) => level(i)))?.levels).toHaveLength(8);
@@ -123,23 +129,24 @@ describe("normalizeTracker — limits", () => {
 
   it("keeps an exhaustion effect from 1 to 6, a save DC from 0 to 30, and a speed only with a whole number", () => {
     const exhaustion = (value: number) => ({ type: "exhaustion", label: "Tired", value });
-    expect(effectsOf([exhaustion(0), exhaustion(1), exhaustion(6), exhaustion(7)])?.map((e) => e.value)).toEqual([1, 6]);
+    expect(ofKind(effectsOf([exhaustion(0), exhaustion(1), exhaustion(6), exhaustion(7)]), "condition").map((e) => e.level)).toEqual([1, 6]);
     const save = (dcBase: number) => ({ type: "save", label: "Fear", ability: "WIS", dcBase });
-    expect(effectsOf([save(-1), save(0), save(30), save(31)])?.map((e) => e.dcBase)).toEqual([0, 30]);
+    expect(ofKind(effectsOf([save(-1), save(0), save(30), save(31)]), "prompt_save").map((e) => e.dc[0])).toEqual([{ kind: "flat", value: 0 }, { kind: "flat", value: 30 }]);
     const speed = (value: unknown) => ({ type: "speed", label: "Slow", value });
-    expect(effectsOf([speed("fast"), speed(1.5), speed(-10)])?.map((e) => e.value)).toEqual([-10]);
+    expect(ofKind(effectsOf([speed("fast"), speed(1.5), speed(-10)]), "speed").map((e) => e.value)).toEqual([[{ kind: "flat", value: -10 }]]);
   });
 
   it("marks a save as adding the tracker only when the model says true", () => {
     const save = { type: "save", label: "Fear", ability: "WIS", dcBase: 10 };
-    expect(effectsOf([save])?.[0]).not.toHaveProperty("dcAddTracker");
-    expect(effectsOf([{ ...save, dcAddTracker: "yes" }])?.[0]).not.toHaveProperty("dcAddTracker");
+    expect(ofKind(effectsOf([save]), "prompt_save")[0].dc).toEqual([{ kind: "flat", value: 10 }]);
+    expect(ofKind(effectsOf([{ ...save, dcAddTracker: "yes" }]), "prompt_save")[0].dc).toEqual([{ kind: "flat", value: 10 }]);
+    expect(ofKind(effectsOf([{ ...save, dcAddTracker: true }]), "prompt_save")[0].dc).toEqual([{ kind: "flat", value: 10 }, { kind: "tracker" }]);
   });
 
   it("keeps only real abilities in a disadvantage scope, and no scope when none is real", () => {
     const dis = (scope: string) => ({ type: "disadvantage_checks", label: "Shaky", scope });
-    expect(effectsOf([dis("str, wis, luck")])?.[0].scope).toBe("STR,WIS");
-    expect(effectsOf([dis("luck")])?.[0]).not.toHaveProperty("scope");
+    expect(ofKind(effectsOf([dis("str, wis, luck")]), "d20_mode")[0].test).toEqual({ roll: "check", abilities: ["str", "wis"] });
+    expect(ofKind(effectsOf([dis("luck")]), "d20_mode")[0].test).toEqual({ roll: "check" });
   });
 
   it("allows six buttons, drops a delta of zero, and makes a button player-visible only when told", () => {
@@ -153,7 +160,7 @@ describe("normalizeTracker — limits", () => {
     expect(setButtons?.map((b) => b.playerVisible)).toEqual([false, false]);
   });
 
-  it("keeps a rest trigger of zero, drops an item tag with no delta, and leaves no triggers when nothing is valid", () => {
+  it("keeps a rest trigger of zero, ignores item tags (read by nothing), and leaves no triggers when nothing is valid", () => {
     expect(normalizeTracker({ ...points, triggers: { onShortRest: 0 } })?.triggers).toEqual({ onShortRest: 0 });
     expect(normalizeTracker({ ...points, triggers: { itemTags: [{ tag: "x", mode: "on_consume" }] } })).not.toHaveProperty("triggers");
     expect(normalizeTracker({ ...points, triggers: {} })).not.toHaveProperty("triggers");

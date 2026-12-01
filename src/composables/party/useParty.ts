@@ -15,7 +15,7 @@ const QUERY_KEY = "party";
 async function fetchParty(campaignId: string): Promise<PartyMember[]> {
   const { data, error } = await supabase
     .from("party_members")
-    .select("*, level, proficiency_bonus, origin_grants, spell_slots, unspent_levels, level_choices")
+    .select("*, level, proficiency_bonus, origin_grants, spell_slots, unspent_levels, level_choices, rule_effects")
     .eq("campaign_id", campaignId)
     .order("sort_order", { ascending: true })
     .overrideTypes<PartyMember[], { merge: false }>();
@@ -29,7 +29,7 @@ async function createPartyMember(member: PartyMemberInsert): Promise<PartyMember
     .from("party_members")
     .insert({ ...member, user_id: user!.id })
     // `level` is a computed field, so the returned row carries it only when asked.
-    .select("*, level, proficiency_bonus, origin_grants, spell_slots, unspent_levels, level_choices")
+    .select("*, level, proficiency_bonus, origin_grants, spell_slots, unspent_levels, level_choices, rule_effects")
     .single()
     .overrideTypes<PartyMember, { merge: false }>();
   if (error) throw error;
@@ -41,7 +41,7 @@ async function updatePartyMember(id: string, update: PartyMemberUpdate): Promise
     .from("party_members")
     .update(update)
     .eq("id", id)
-    .select("*, level, proficiency_bonus, origin_grants, spell_slots, unspent_levels, level_choices")
+    .select("*, level, proficiency_bonus, origin_grants, spell_slots, unspent_levels, level_choices, rule_effects")
     .single()
     .overrideTypes<PartyMember, { merge: false }>();
   if (error) throw error;
@@ -282,11 +282,14 @@ export function useTakeSpellcastingRest() {
       return data;
     },
     onSuccess: (_data, { partyMemberId }) => {
-      queryClient.invalidateQueries({ queryKey: [QUERY_KEY] });
+      // A rest ticks a custom rule's tracker, and what the character's rules do follows it (`rule_effects`): the caller that asks
+      // the character for a rest's saves waits until the party has been read again, so it asks about the character as the rest left it.
+      const reread = Promise.all([queryClient.invalidateQueries({ queryKey: [QUERY_KEY] }), queryClient.invalidateQueries({ queryKey: ["my-characters"] })]);
       // The hit dice left are on the class rows.
       queryClient.invalidateQueries({ queryKey: ["character_classes"] });
       queryClient.invalidateQueries({ queryKey: ["characterSpells", partyMemberId] });
       queryClient.invalidateQueries({ queryKey: ["characterSpellsDetails", partyMemberId] });
+      return reread;
     },
   });
 }
@@ -347,7 +350,7 @@ async function fetchMyCharacters(
 
   const { data, error } = await supabase
     .from("party_members")
-    .select("*, level, proficiency_bonus, origin_grants, spell_slots, unspent_levels, level_choices")
+    .select("*, level, proficiency_bonus, origin_grants, spell_slots, unspent_levels, level_choices, rule_effects")
     .eq("campaign_id", campaignId)
     .or(orParts.join(","))
     .order("created_at", { ascending: true })
@@ -430,7 +433,7 @@ const OFFERED_KEY = "offered-characters";
 async function fetchOfferedCharacters(campaignId: string): Promise<PartyMember[]> {
   const { data, error } = await supabase
     .from("party_members")
-    .select("*, level, proficiency_bonus, origin_grants, spell_slots, unspent_levels, level_choices")
+    .select("*, level, proficiency_bonus, origin_grants, spell_slots, unspent_levels, level_choices, rule_effects")
     .eq("campaign_id", campaignId)
     .eq("is_dm_managed", true)
     .is("owner_user_id", null)

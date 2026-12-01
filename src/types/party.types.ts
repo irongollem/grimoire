@@ -61,6 +61,9 @@ export type SpellSlotEntry = {
   recovery: "short" | "long" | "none";
 };
 
+/** One custom rule's current effects on a character, as `public.rule_effects` answers them. */
+export type RuleEffectsRow = { rule_id: string; label: string | null; value: number | null; effects: unknown };
+
 /** What is spent of one feature pool, and how it comes back: all on a short or long rest, `short_rest_regain` of a long-rest pool on a short one. */
 export type ResourceUse = { used: number; rest: "short" | "long"; short_rest_regain?: number };
 
@@ -241,6 +244,11 @@ export type PartyMember = Omit<PartyMemberRow, PartyMemberNarrowed | PartyMember
      * select it by name; `*` does not include it. Never written.
      */
     origin_grants: OriginGrants;
+    /**
+     * What the custom rules of its table do to the character now (`public.rule_effects`, a computed field like `level`). The effects are
+     * a DM's JSON: read them with `parseRuleEffects`. `label` is null for a rule the DM keeps hidden. Never written.
+     */
+    rule_effects: RuleEffectsRow[];
     /** Generated paper doll (jsonb, shape in @edge-shared/paperDoll/types.ts); never trust it, read with parseDollSheets. */
     doll?: unknown;
     portrait_focal_point?: { x: number; y: number } | null;
@@ -287,7 +295,7 @@ export type ConcentrationState = {
  * `level` is derived (the class rows plus the levels held unspent), so it is never written; a character's classes are its
  * `character_classes` rows and its levels its `level_grants` (the database gives a new character its first).
  */
-export type PartyMemberInsert = Omit<PartyMember, "id" | "user_id" | "owner_user_id" | "is_dm_managed" | "assumed_from_id" | "created_at" | "updated_at" | "level_choices" | "ruleset" | "level" | "proficiency_bonus" | "origin_grants" | "spell_slots" | "spell_slots_used" | "temporary_spell_slots" | "resources_used" | "unspent_levels" | "days_without_food" | "doll"> & {
+export type PartyMemberInsert = Omit<PartyMember, "id" | "user_id" | "owner_user_id" | "is_dm_managed" | "assumed_from_id" | "created_at" | "updated_at" | "level_choices" | "ruleset" | "level" | "proficiency_bonus" | "origin_grants" | "spell_slots" | "spell_slots_used" | "temporary_spell_slots" | "resources_used" | "rule_effects" | "unspent_levels" | "days_without_food" | "doll"> & {
   owner_user_id?: string | null;
   /** The column's default (0) for a new character: nobody starts out hungry. */
   days_without_food?: number;

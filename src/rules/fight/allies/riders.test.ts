@@ -13,7 +13,7 @@ import { allyWeaponDice, alwaysOnRiders, oncePerTurnRiders, smiteFor, unconditio
 function sheetOf(granted: readonly GrantedFeature[], over: { ruleset?: RulesetKey; slots?: SpellSlotEntry[]; resources?: Record<string, Json | undefined> } = {}): PlayerSheets {
   return sheetsOf({
     members: [{
-      id: "pm-1", ruleset: over.ruleset ?? "2014", class_choices: {},
+      id: "pm-1", ruleset: over.ruleset ?? "2014", class_choices: {}, rule_effects: [],
       str: 16, dex: 14, con: 12, int: 10, wis: 10, cha: 14, proficiency_bonus: 4, saving_throw_proficiencies: [], speed: 30, levels_spent: 11, custom_attacks: [],
       spell_slots: over.slots ?? [{ level: 1, max: 4, used: 0, pool: "spellcasting", recovery: "long" }, { level: 2, max: 3, used: 0, pool: "spellcasting", recovery: "long" }],
       wildshape_state: null, resources_used: over.resources === undefined ? {} : over.resources as never,

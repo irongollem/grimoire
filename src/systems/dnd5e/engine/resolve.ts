@@ -49,7 +49,17 @@ function prepared(subject: EngineSubject, ctx: Pick<EngineContext, "ruleset">): 
   for (const s of held) {
     if (s.effect.kind !== "condition" || s.effect.side === "against") continue;
     const { name, level } = s.effect;
-    if (subject.conditions.some((c) => c.name === name)) continue;
+    const stored = subject.conditions.find((c) => c.name === name);
+    if (stored !== undefined) {
+      // The same condition twice is one condition at its higher level (a rule's Exhaustion 3 over a stored Exhaustion 1), so the
+      // question is asked again with it raised. It cannot be raised twice by the same effect, so this ends.
+      if (level !== undefined && (stored.level === undefined ? 1 : stored.level) < level) {
+        return prepared({ ...subject, conditions: subject.conditions.map((c) => (c === stored ? { ...c, level } : c)) }, ctx);
+      }
+      continue;
+    }
+    const already = imposed.get(name);
+    if (already !== undefined && (already.level === undefined || level === undefined || already.level >= level)) continue;
     imposed.set(name, { name, ...(level === undefined ? {} : { level }) });
   }
   const fromImposed = conditionEffects([...imposed.values()], ctx.ruleset).filter((s) => holds(s.effect.when, effective, ctx.ruleset));

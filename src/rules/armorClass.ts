@@ -8,6 +8,8 @@ import type { EffectSource, PassiveEffect, Sourced } from "../systems/dnd5e/engi
 import { resolveAc } from "../systems/dnd5e/engine/resolve.ts";
 import type { EngineCondition, EngineFeature, EngineSubject, Wearing, WornArmor, WornShield } from "../systems/dnd5e/engine/subject.types.ts";
 import { abilityMod } from "./abilityScore.ts";
+import type { RuleEffectsRow } from "../types/party.types.ts";
+import { ruleExtrasOf } from "./ruleEffects.ts";
 import { activeToggles } from "./features/characterFeatures.ts";
 
 // Other folders still import `abilityMod` from here.
@@ -91,6 +93,8 @@ export interface AcMember {
   cha: number;
   /** The toggles a feature switches on (`rage_active`) are read from here. */
   class_choices: Record<string, unknown>;
+  /** What the custom rules of its table do to it now (`party_members.rule_effects`): a rule's AC bonus counts, as a worn ring's does. */
+  rule_effects: readonly RuleEffectsRow[];
 }
 
 export type { AcPart };
@@ -232,6 +236,7 @@ export function calculateAc(
   const strayShield = gear.find((g) => g.item.item_type === "shield" && g.slot !== "off_hand" && g.slot !== null);
 
   const items = gearEffects(gear);
+  const fromRules = ruleExtrasOf(member.rule_effects);
   notes.push(...items.notes);
   const subject: EngineSubject = {
     level: levelsSpentOf(member),
@@ -239,7 +244,8 @@ export function calculateAc(
     abilityScores: { str: member.str, dex: member.dex, con: member.con, int: member.int, wis: member.wis, cha: member.cha },
     conditions,
     features,
-    extra: items.effects,
+    extra: fromRules.rules === undefined ? items.effects : [...items.effects, ...fromRules.rules],
+    ...(fromRules.trackers === undefined ? {} : { trackers: fromRules.trackers }),
     armor: bodyArmor !== null && bodyArmor.kind === "body" ? bodyArmor.category : "none",
     wornArmor: armor,
     shield: shieldGear ? wornShieldOf(shieldGear.item) : null,

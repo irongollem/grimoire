@@ -210,6 +210,7 @@ const acBreakdown = computed(() =>
     class_choices: props.member.class_choices,
     level_choices: props.member.level_choices,
     origin_grants: props.member.origin_grants,
+    rule_effects: props.member.rule_effects,
     conditions: props.member.conditions,
   }),
 );

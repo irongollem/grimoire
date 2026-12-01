@@ -13,7 +13,7 @@ vi.mock("../fightPlayerSheets.ts", () => ({
     sheetRead.calls.push(ids);
     const toughness = { feature: { id: "dwarven-toughness", name: "Dwarven Toughness" }, mechanics: { passive: [{ kind: "hp_max", add: [{ kind: "level", of: "character", per: 1 }] }] } };
     return {
-      members: ids.map((id) => ({ id, ruleset: "2014" as const, class_choices: {}, str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10, proficiency_bonus: 3, saving_throw_proficiencies: [], wildshape_state: null, speed: 30, levels_spent: 5, custom_attacks: [], spell_slots: [], resources_used: {} })),
+      members: ids.map((id) => ({ id, ruleset: "2014" as const, class_choices: {}, rule_effects: [], str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10, proficiency_bonus: 3, saving_throw_proficiencies: [], wildshape_state: null, speed: 30, levels_spent: 5, custom_attacks: [], spell_slots: [], resources_used: {} })),
       inventory: [], items: [], beasts: [], casting: NO_CASTING, granted: { m1: grantedOf(toughness as never) },
     };
   },

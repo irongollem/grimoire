@@ -725,7 +725,7 @@ export function useCharacterCreationForm() {
 
   /** One character as it is now: the computed fields (level, unspent levels, level records) arrive with the read, not with a write. */
   async function fetchMember(id: string): Promise<PartyMember> {
-    const { data, error } = await supabase.from("party_members").select("*, level, proficiency_bonus, origin_grants, spell_slots, unspent_levels, level_choices").eq("id", id).single().overrideTypes<PartyMember, { merge: false }>();
+    const { data, error } = await supabase.from("party_members").select("*, level, proficiency_bonus, origin_grants, spell_slots, unspent_levels, level_choices, rule_effects").eq("id", id).single().overrideTypes<PartyMember, { merge: false }>();
     if (error) throw error;
     return data;
   }

@@ -9,6 +9,7 @@ import type { PartyMember } from "@/types/party.types";
 import type { AbilityScores } from "@/types/multiclass.types";
 import type { Monster } from "@/types/monster.types";
 import type { RunCombatant } from "@/types/encounter.types";
+import { ruleExtrasOf } from "@/rules/ruleEffects";
 import { d20GearOf } from "@/composables/party/d20Gear";
 import type { WornGear } from "@/rules/armorClass";
 import { effectiveAbilityScores } from "@/rules/characterChecks";
@@ -164,7 +165,7 @@ export function wornForm(combatant: Pick<RunCombatant, "wildshape">, monsters: r
  * else. A Wild Shape form wears nothing, so the gear is left out while one is worn. `gear` is required so no caller forgets it: what the member has on, and whether the inventory has loaded (until then an effect that asks what is worn is offered, not applied).
  */
 export function memberD20Extras(
-  member: Pick<PartyMember, "level" | "unspent_levels" | "proficiency_bonus" | "str" | "dex" | "con" | "int" | "wis" | "cha" | "class_choices">,
+  member: Pick<PartyMember, "level" | "unspent_levels" | "proficiency_bonus" | "str" | "dex" | "con" | "int" | "wis" | "cha" | "class_choices" | "rule_effects">,
   granted: readonly GrantedFeature[] | undefined,
   form: Pick<AbilityScores, "str" | "dex" | "con"> | null,
   gear: { worn: readonly WornGear[]; ready: boolean },
@@ -177,5 +178,7 @@ export function memberD20Extras(
     toggles: [...activeToggles(member.class_choices)],
     abilityScores: effectiveAbilityScores(member, { active: form !== null, statBlock: form }),
     ...d20GearOf(gear.worn, { ready: gear.ready, shaped: form !== null }),
+    // A custom rule is on the person, not on what they wear, so a Wild Shape form keeps it.
+    ...ruleExtrasOf(member.rule_effects),
   };
 }

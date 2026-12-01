@@ -18,7 +18,7 @@ import { useArmorClass } from "./useArmorClass";
 
 const member = {
   id: "m", ruleset: "2014" as const, level: 3, unspent_levels: 0, proficiency_bonus: 2, str: 10, dex: 14, con: 12, int: 10, wis: 10, cha: 10,
-  class_choices: {}, level_choices: {}, origin_grants: { species: null, background: null }, conditions: [],
+  class_choices: {}, level_choices: {}, origin_grants: { species: null, background: null }, rule_effects: [], conditions: [],
 };
 
 const shell: GrantedFeature = {

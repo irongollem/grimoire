@@ -24,6 +24,13 @@ export interface D20Creature {
    */
   items?: readonly Sourced[];
   /**
+   * What the custom rules of its table do to it now (`ruleExtrasOf(member.rule_effects)`, #911 wave 7): a tracker's level
+   * is a person's condition, not a worn thing, so a Wild Shaped character keeps them. Joins `items` in the engine's `extra`.
+   */
+  rules?: readonly Sourced[];
+  /** The value of each custom rule's tracker by the rule's id, for an amount that reads one (`ruleExtrasOf`). */
+  trackers?: Readonly<Record<string, number>>;
+  /**
    * What it wears (`wearingOf(gear)`), so an effect's `when.armor` or `when.shield` is judged true to life. "unknown": its gear is
    * not read, so such an effect is offered, not applied. Absent: nothing worn, as for a monster.
    */
@@ -49,7 +56,8 @@ export function d20Subject(creature: D20Creature): EngineSubject {
   return {
     ...subjectOf(creature.features === undefined ? [] : creature.features, creature.proficiencyBonus === undefined ? 0 : creature.proficiencyBonus, creature.level, base),
     conditions: creature.conditions,
-    ...(creature.items === undefined ? {} : { extra: creature.items }),
+    ...(creature.items === undefined && creature.rules === undefined ? {} : { extra: [...(creature.items === undefined ? [] : creature.items), ...(creature.rules === undefined ? [] : creature.rules)] }),
+    ...(creature.trackers === undefined ? {} : { trackers: creature.trackers }),
     ...(creature.wearing === undefined ? {} : creature.wearing === "unknown" ? { wornUnknown: true } : creature.wearing),
   };
 }

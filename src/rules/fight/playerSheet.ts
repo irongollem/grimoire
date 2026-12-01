@@ -23,6 +23,7 @@ import { abilityMod } from "../abilityScore.ts";
 import { NO_JACK, skillCheckBonus } from "../skillCheck.ts";
 import type { D20Extras } from "../d20.ts";
 import { activeToggles, type GrantedFeature } from "../features/characterFeatures.ts";
+import { ruleExtrasOf } from "../ruleEffects.ts";
 import { characterHpMax, ownHpExtras, type HpMax } from "../hpMax.ts";
 
 /**
@@ -38,6 +39,8 @@ export type PlayerSheetRow = Pick<
   | "speed" | "custom_attacks"
   // The slots an ally casts with, spent as they cast (#1021).
   | "spell_slots"
+  // What the custom rules of its table do to the character now; every d20, the speed, the AC and the maximum read it.
+  | "rule_effects"
 > & {
   /** The levels the character has spent on classes: the sum of its `character_classes.levels`. The proficiency bonus falls back on it, and the spellcaster level an ally reads. */
   levels_spent: number;
@@ -215,6 +218,7 @@ export function playerD20Extras(sheets: PlayerSheets, memberId: string): D20Extr
   return {
     features: memberFeatures(sheets, memberId),
     items: gearEffects(gear).effects,
+    ...ruleExtrasOf(member.rule_effects),
     // What they wear, so an effect that asks about armour or a shield is judged true to life; nothing while Wild Shaped (the form wears none).
     ...(form ? {} : { wearing: wearingOf(gear) }),
     level: member.levels_spent,
@@ -232,6 +236,6 @@ export function playerHpMax(sheets: PlayerSheets, memberId: string, stored: { ma
   const member = memberRow(sheets, memberId);
   if (!member) return null;
   const gear = wornGearByMember(sheets.inventory, sheets.items)[member.id] ?? [];
-  const extras = ownHpExtras({ member, levelsSpent: member.levels_spent, features: memberFeatures(sheets, memberId), gear });
+  const extras = ownHpExtras({ member, levelsSpent: member.levels_spent, features: memberFeatures(sheets, memberId), gear, rules: member.rule_effects });
   return characterHpMax({ member: stored, creature: { ...extras, conditions: stored.conditions }, ruleset: member.ruleset });
 }

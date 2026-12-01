@@ -8,11 +8,9 @@ CREATE TABLE public.party_member_tracker_state (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     party_member_id uuid NOT NULL,
     campaign_id uuid NOT NULL,
-    rule_key text,
-    rule_id uuid,
+    rule_id uuid NOT NULL,
     value integer DEFAULT 0 NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT tracker_state_source_check CHECK (((rule_key IS NOT NULL) <> (rule_id IS NOT NULL)))
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 --
@@ -20,12 +18,6 @@ CREATE TABLE public.party_member_tracker_state (
 --
 ALTER TABLE ONLY public.party_member_tracker_state
     ADD CONSTRAINT party_member_tracker_state_party_member_id_rule_id_key UNIQUE (party_member_id, rule_id);
-
---
--- Name: party_member_tracker_state party_member_tracker_state_party_member_id_rule_key_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-ALTER TABLE ONLY public.party_member_tracker_state
-    ADD CONSTRAINT party_member_tracker_state_party_member_id_rule_key_key UNIQUE (party_member_id, rule_key);
 
 --
 -- Name: party_member_tracker_state party_member_tracker_state_pkey; Type: CONSTRAINT; Schema: public; Owner: -

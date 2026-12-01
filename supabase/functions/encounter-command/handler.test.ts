@@ -1081,7 +1081,7 @@ const wornRow = (itemId: string, slot: string) =>
 /** Nessa: a fighter with Dex 14, Con 14 (proficient save), proficiency +2, in chain mail and with a shield. */
 const NESSA_IN_PLATE: PlayerSheets = sheetsOf({
   members: [{
-    id: "pm-nessa", ruleset: "2014", class_choices: {},
+    id: "pm-nessa", ruleset: "2014", class_choices: {}, rule_effects: [],
     str: 10, dex: 14, con: 14, int: 10, wis: 10, cha: 10, proficiency_bonus: 2, saving_throw_proficiencies: ["con"], wildshape_state: null, speed: 30, levels_spent: 1, custom_attacks: [], spell_slots: [], resources_used: {},
   }],
   inventory: [wornRow("chain", "body"), wornRow("shield", "off_hand")],
@@ -3053,7 +3053,7 @@ const daggers = (quantity: number) => ({ id: "inv-dagger", item_id: "dagger", li
 function tamSheets(over: { bare?: boolean; wildshape?: boolean; bear?: boolean; gear?: PartyInventoryItem[]; items?: Item[] } = {}): PlayerSheets {
   return sheetsOf({
     members: [{
-      id: "pm-tam", ruleset: "2014", class_choices: {},
+      id: "pm-tam", ruleset: "2014", class_choices: {}, rule_effects: [],
       str: 16, dex: 10, con: 12, int: 10, wis: 10, cha: 10, proficiency_bonus: 2, saving_throw_proficiencies: [], speed: 30, levels_spent: 1, custom_attacks: [], spell_slots: [], resources_used: {},
       wildshape_state: over.wildshape ? { monster_id: "m-bear", beast_name: "Brown Bear", beast_image_url: null, beast_hp: 34, beast_max_hp: 34, beast_ac: "11", beast_dex: 10 } : null,
     }],

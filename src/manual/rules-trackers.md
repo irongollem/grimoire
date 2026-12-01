@@ -39,7 +39,11 @@ Click **Add Level** for each state. Every level has:
 - **VAL**: a number, or an ability code (STR/DEX/CON/INT/WIS/CHA) if you want the threshold to scale with the character's modifier in that ability.
 - **Level name**.
 - **Colour**: Green, Yellow, Orange, Red, Blue or Purple for the badge shown on the character sheet, or "no color".
-- **Effects** (click **+ add effect**, any combination): **Note** (a reminder label), **Speed penalty** (a number), **Disadv. ability checks** / **Disadv. saving throws** (optionally scoped to specific abilities, blank = all), **Exhaustion level** (1–6), or **Saving throw** (an ability, a base DC, and an optional "+VAL" to add the tracker's current value to the DC).
+- **Effects**: what the level does to the character, built with the same effect editor a feature uses. Press **Add an effect to this level** and pick what it does: advantage or disadvantage on checks, saves or attacks, a bonus or a penalty to a roll, a change to Speed or Armor Class or hit point maximum, a condition such as Exhaustion, a saving throw the character is asked for at a rest, or a **Note** for a reminder the rules cannot act on. A DC can add the tracker's own value (the **tracker** amount), so a save gets harder as the track rises.
+
+### Rests
+
+Under **Rests**, set how much a **long rest** or a **short rest** changes each character's value, for example -1 on a long rest for a Cold track that warms up overnight. Leave a field blank for no change. The value never leaves the min and max.
 
 ## Tracker Buttons
 
@@ -52,11 +56,20 @@ Click **Add Button** to give the tracker one-click adjustments. Each button has:
 
 ## How trackers appear to players
 
-Once you save a rule with a tracker, a **Tracks** widget appears on every player's character sheet. It shows the tracker's label, the current level badge (Level type) or a numeric bar (Points type), and any active level effects as small reminder text underneath. Any button you marked **Players** appears there too, so the player can apply it themselves; buttons you left DM-only don't. You see the same tracker and its full button set on the dashboard, in the party widget and in a **Rule tracker** widget you can add for a single rule.
+Once you save a rule with a tracker, a **Tracks** widget appears on every player's character sheet. It shows the tracker's label, the current level badge (Level type) or a numeric bar (Points type), and what the level does as small lines of text underneath. Any button you marked **Players** appears there too, so the player can apply it themselves; buttons you left DM-only don't. You see the same tracker and its full button set on the dashboard, in the party widget and in a **Rule tracker** widget you can add for a single rule.
 
-## What tracker effects do (and don't do)
+## What tracker effects do
 
-A level's effects (Speed Penalty, Disadvantage, Exhaustion Level, Saving Throw) are shown as **reminder text** on the tracker widget: for example "Speed −10" or "Sneak Attack save DC 13". They are not wired into the game engine: they do not change the displayed Speed stat, do not add disadvantage to the runner's roll buttons, do not move the character's actual Exhaustion condition, and do not pop up a saving throw prompt. Applying them at the table (reducing Speed, rolling with disadvantage, calling for the save) is on the DM and player to do by hand, the same way you'd apply a house rule from a written table. The tracker's job is to make sure everyone at the table can see, at a glance, which effects are currently active.
+A level's effects are real. While a character is at that level, its effects join the rest of what the character holds, so they reach every place the character is judged:
+
+- **Rolls**: disadvantage or a bonus on the sheet's check, save and attack buttons, in the encounter runner, in the AI table and in fights the server plays. The roll prompt names the rule beside the change, as "Disadvantage: Cold: Frozen".
+- **Numbers**: Speed, Armor Class and hit point maximum on the sheet, the party tracker and in fights.
+- **Conditions**: an Exhaustion level a rule gives counts as that level of Exhaustion for the character's rolls, Speed and (2014) hit point maximum. It is not written on the character's condition list, so it goes away when the track falls.
+- **Saves at a rest**: a saving throw effect set to a rest pops up **This rest calls for a save** after the rest. Each save shows its DC (a tracker amount included) and a **Roll** button that rolls it as the character's own save, with its modifiers and any advantage or disadvantage. It tells you if it passed. What a failure does is shown as text and is for you and the player to apply.
+
+A rule you keep hidden from players still applies to their rolls. They see "A rule at this table" as the source, never its name or its notes.
+
+The level a character stands at moves when a button is pressed or a rest changes the value, and every open screen follows within a moment.
 
 ## Combining trackers with rule text
 

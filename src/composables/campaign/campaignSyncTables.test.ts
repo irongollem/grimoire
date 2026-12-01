@@ -116,6 +116,12 @@ describe("live sync registries", () => {
     expect(SIGNAL_KEYS.get("level_grants")).toEqual(["party", "my-characters", LEVEL_GRANTS_KEY]);
   });
 
+  // Bug: a tracker moved by another client changed the character's effects (`rule_effects`, read with the party) but the open sheet kept rolling the old level until a reload.
+  it("re-reads the characters when a tracker value or a custom rule changes", () => {
+    expect(SIGNAL_KEYS.get("party_member_tracker_state")).toEqual(expect.arrayContaining(["tracker_state", "party", "my-characters"]));
+    expect(SIGNAL_KEYS.get("rules")).toEqual(expect.arrayContaining(["rules", "party", "my-characters"]));
+  });
+
   it("tells players to re-read the running session and the session labels", () => {
     expect([...(SIGNAL_KEYS.get("campaign_sessions") ?? [])].sort()).toEqual(["player-session-state", "player-sessions"]);
     expect(SIGNAL_KEYS.has("campaign_session_state")).toBe(false);

@@ -9,7 +9,7 @@ import { loadPartyMember } from "./characterIo";
 const h = vi.hoisted(() => ({ features: [] as unknown[], levels: 5 }));
 vi.mock("../fightPlayerSheets.ts", () => ({
   loadPlayerSheets: async (): Promise<PlayerSheets> => ({
-    members: [{ id: "m1", ruleset: "2014", class_choices: {}, str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10, proficiency_bonus: 3, saving_throw_proficiencies: [], wildshape_state: null, speed: 30, levels_spent: h.levels, custom_attacks: [], spell_slots: [], resources_used: {} }],
+    members: [{ id: "m1", ruleset: "2014", class_choices: {}, rule_effects: [], str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10, proficiency_bonus: 3, saving_throw_proficiencies: [], wildshape_state: null, speed: 30, levels_spent: h.levels, custom_attacks: [], spell_slots: [], resources_used: {} }],
     inventory: [], items: [], beasts: [], casting: NO_CASTING, granted: { m1: grantedOf(...(h.features as never[])) },
   }),
 }));

@@ -13,7 +13,7 @@ import {
 function sheetOf(granted: readonly GrantedFeature[], over: { ruleset?: RulesetKey; levels?: number; resources?: Record<string, Json | undefined>; choices?: Record<string, Json | undefined>; str?: number; dex?: number } = {}): PlayerSheets {
   return sheetsOf({
     members: [{
-      id: "pm-1", ruleset: over.ruleset ?? "2014", class_choices: over.choices ?? {},
+      id: "pm-1", ruleset: over.ruleset ?? "2014", class_choices: over.choices ?? {}, rule_effects: [],
       str: over.str ?? 16, dex: over.dex ?? 14, con: 12, int: 10, wis: 10, cha: 10, proficiency_bonus: 3, saving_throw_proficiencies: [], speed: 30, levels_spent: over.levels ?? 5, custom_attacks: [], spell_slots: [],
       wildshape_state: null, resources_used: over.resources === undefined ? {} : over.resources as never,
     }],

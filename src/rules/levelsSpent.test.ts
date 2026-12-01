@@ -13,7 +13,7 @@ describe("levelsSpentOf", () => {
   });
 
   it("reaches the engine's subject through the AC and the d20 extras", () => {
-    const base = { id: "m", ruleset: "2014", proficiency_bonus: 2, class_choices: {}, str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10, level_choices: {} } as const;
+    const base = { id: "m", ruleset: "2014", proficiency_bonus: 2, class_choices: {}, str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10, level_choices: {}, rule_effects: [] } as const;
     const held = { ...base, level: 5, unspent_levels: 2 } as unknown as Parameters<typeof memberD20Extras>[0];
     expect(memberD20Extras(held, [], null, { worn: [], ready: true }).level).toBe(3);
     // The AC reads the same subject: a calculation over a held-level member equals one over a member of the levels spent.

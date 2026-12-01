@@ -226,7 +226,7 @@ describe("meleeReachFeet", () => {
 // (Str 10, so 1) damage. The sheet holds no weapon.
 const SAM: PlayerSheets = sheetsOf({
   members: [{
-    id: "pm-pc", ruleset: "2014", class_choices: {},
+    id: "pm-pc", ruleset: "2014", class_choices: {}, rule_effects: [],
     str: 10, dex: 16, con: 12, int: 10, wis: 10, cha: 10, proficiency_bonus: 2, saving_throw_proficiencies: [], speed: 25, levels_spent: 1, custom_attacks: [], spell_slots: [], resources_used: {},
     wildshape_state: null,
   }],

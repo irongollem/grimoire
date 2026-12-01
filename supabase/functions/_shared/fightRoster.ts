@@ -82,7 +82,7 @@ export function assembleRoster(rows: RosterRows, playedMemberId: string | null):
     // The hit point maximum the sheet shows, less its conditions (the fight puts a combatant's own on it): the stored hit dice number plus what the features and worn gear add. A form is not applied: the character's own maximum is the one a form uses (2024), or the pool is its own (2014).
     maxHpFor: (member) => rosterHpMax({
       member,
-      creature: ownHpExtras({ member, levelsSpent: levelsSpentOf(member), features: engineFeaturesOf(rows.granted[member.id] ?? []), gear: rows.wornGear[member.id] ?? [] }),
+      creature: ownHpExtras({ member, levelsSpent: levelsSpentOf(member), features: engineFeaturesOf(rows.granted[member.id] ?? []), gear: rows.wornGear[member.id] ?? [], rules: member.rule_effects }),
       ruleset: member.ruleset,
     }),
   });
@@ -115,7 +115,7 @@ export async function loadRoster(
   playedMemberId: string | null,
 ): Promise<{ combatants: RunCombatant[]; legendaryCaps: Record<string, number> }> {
   const { campaignId, userId, encounter } = ctx;
-  const partyRes = await admin.from("party_members").select("*, level, proficiency_bonus, origin_grants, spell_slots, unspent_levels, level_choices").eq("campaign_id", campaignId).order("sort_order", { ascending: true });
+  const partyRes = await admin.from("party_members").select("*, level, proficiency_bonus, origin_grants, spell_slots, unspent_levels, level_choices, rule_effects").eq("campaign_id", campaignId).order("sort_order", { ascending: true });
   if (partyRes.error) throw new Error(`party_members: ${partyRes.error.message}`);
   const party = partyRes.data as PartyMember[];
   const memorialRes = await admin.from("character_memorials").select("party_member_id, restored_at").eq("campaign_id", campaignId);

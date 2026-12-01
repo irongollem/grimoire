@@ -34,13 +34,13 @@
     </div>
 
     <!-- Active effects -->
-    <div v-if="activeEffects.length" class="flex flex-wrap gap-1 mt-0.5">
+    <div v-if="effectLines.length" class="flex flex-wrap gap-1 mt-0.5">
       <span
-        v-for="(effect, i) in activeEffects"
+        v-for="(line, i) in effectLines"
         :key="i"
         class="text-caption-sm italic text-destructive/80"
       >
-        {{ effectLabel(effect) }}
+        {{ line }}
       </span>
     </div>
   </div>
@@ -48,7 +48,8 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
-import type { TrackerDef, TrackerEffect, TrackerLevel, AbilityCode } from "@/types/rule.types";
+import { describePassive } from "@/components/features/mechanics/passiveKinds";
+import type { TrackerDef, TrackerLevel, AbilityCode } from "@/types/rule.types";
 
 type AbilityScores = Record<Lowercase<AbilityCode>, number>;
 
@@ -72,9 +73,10 @@ const currentLevel = computed<TrackerLevel | undefined>(() => {
     .sort((a, b) => resolveThreshold(b.value) - resolveThreshold(a.value))[0];
 });
 
-const activeEffects = computed<TrackerEffect[]>(() => {
-  if (!currentLevel.value?.effects) return [];
-  return currentLevel.value.effects;
+/** What the level does, one line each as the feature editor words it; a note reads as its own text. */
+const effectLines = computed<string[]>(() => {
+  const effects = currentLevel.value?.effects;
+  return effects === undefined ? [] : effects.map(describePassive);
 });
 
 const LEVEL_COLORS: Record<string, { badge: string; bar: string }> = {
@@ -92,19 +94,5 @@ function levelColorClass(color?: string): string {
 
 function levelBarColorClass(color?: string): string {
   return LEVEL_COLORS[color ?? ""]?.bar ?? "bg-primary";
-}
-
-const ABILITY_NAMES: Record<string, string> = {
-  STR: "Strength", DEX: "Dexterity", CON: "Constitution",
-  INT: "Intelligence", WIS: "Wisdom", CHA: "Charisma",
-};
-
-function effectLabel(effect: TrackerEffect): string {
-  if (effect.type === "save") {
-    const name = ABILITY_NAMES[effect.ability ?? ""] ?? effect.ability ?? "?";
-    const dc = (effect.dcBase ?? 0) + (effect.dcAddTracker ? props.value : 0);
-    return effect.label || `${name} save DC ${dc}`;
-  }
-  return effect.label;
 }
 </script>

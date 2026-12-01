@@ -30,6 +30,7 @@ import { restoreLevelGrants } from "@/lib/campaign/restoreLevelGrants";
 import { upgradePartyMemberSpellSlots } from "@/lib/campaign/legacySpellSlots";
 import { upgradePartyMemberResources } from "@/lib/campaign/legacyResources";
 import { upgradeEncounterCoins, upgradeLootTableCoins, upgradePartyMemberCoins } from "@/lib/campaign/legacyCoins";
+import { upgradeTrackerStateRows } from "@/lib/campaign/legacyTrackerState";
 import { upgradeLegacyGameSystem } from "@/lib/campaign/legacyGameSystem";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -1204,7 +1205,7 @@ export async function executeImport(
     // 25. Tracker state, pinned forms, store items, chronicler images
     await batchInsert(
       "party_member_tracker_state",
-      backup.party_member_tracker_state.map((ts) => ({
+      upgradeTrackerStateRows(backup.party_member_tracker_state).map((ts) => ({
         ...ts,
         id: r(ts.id, idMap),
         campaign_id: newCampaignId,
