@@ -352,7 +352,7 @@ describe("DamageRiderPicker", () => {
     it("offers an extra against one kind of creature unticked, saying which", () => {
       const w = mount(DamageRiderPicker, { props: { ...props, extra: [slaying] } });
       expect(boxes(w)).toEqual([false, false]);
-      expect(w.text()).toContain("Only against dragon creatures");
+      expect(w.text()).toContain("Only against dragons");
     });
 
     // Bug: a weapon's switched-on extra (a command word) fired without the wielder saying so.

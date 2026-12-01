@@ -44,3 +44,11 @@ export function kindAllowed(kind: string | null, limit: readonly string[]): bool
 export function kindPhrase(limit: readonly string[]): string {
   return limit.map((k) => `${/^[aeiou]/.test(k) ? "an" : "a"} ${k}`).join(" or ");
 }
+
+const SAME_PLURAL = new Set(["fey", "undead"]);
+const pluralOf = (kind: string) => (SAME_PLURAL.has(kind) ? kind : kind === "monstrosity" ? "monstrosities" : `${kind}s`);
+
+/** "dragons", "fiends or undead": the kinds as a weapon's extra damage names them. */
+export function kindsPlural(kinds: readonly string[]): string {
+  return kinds.map(pluralOf).join(" or ");
+}

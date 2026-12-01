@@ -67,6 +67,7 @@ import { slotPool, spellSlotKey } from "@/rules/spellSlots";
 import type { SpellSlotEntry } from "@/types/party.types";
 import type { OfferedRider } from "@/rules/features/characterFeatures";
 import { martialArtsDieOf, poolLabel } from "@/rules/features/characterFeatures";
+import { kindsPlural } from "@/rules/fight/spells/creatureKind";
 import { assembleDamage, unarmedDamageBase } from "@/rules/features/damageRoll";
 import { riderFlatValue, type AddContext, type AttackShape } from "@/rules/features/resolve";
 import type { PartyMember } from "@/types/party.types";
@@ -193,7 +194,7 @@ function extraLabel(e: WeaponExtraDamage): string {
 }
 function extraHint(e: WeaponExtraDamage): string | undefined {
   const bits: string[] = [];
-  if (e.against !== undefined) bits.push(`Only against ${e.against.join(" or ")} creatures`);
+  if (e.against !== undefined) bits.push(`Only against ${kindsPlural(e.against)}`);
   if (e.on === "natural_20") bits.push("On a natural 20");
   if (e.choice === true) bits.push("When you choose to use it");
   return bits.length > 0 ? bits.join(". ") : undefined;

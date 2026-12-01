@@ -58,3 +58,11 @@ describe("the extras a hit adds", () => {
     expect(choiceExtras([{ label: "Slay", dice: "1d4", choice: true, against: ["undead"] }], { targetKind: "beast", natural: 3 }, "piercing")).toEqual([]);
   });
 });
+
+describe("weaponMagicOf on a player's projection", () => {
+  // Bug caught: reading `mechanics.weapon` before asking whether the bearer knows the item threw on an unidentified sword, and the combat tab with it.
+  it("asks whether the item is identified before reading its magic", () => {
+    const hidden = { requires_attunement: false } as unknown as Parameters<typeof weaponMagicOf>[0];
+    expect(weaponMagicOf(hidden, { is_identified: false, is_attuned: false })).toEqual(NO_WEAPON_BONUSES);
+  });
+});

@@ -32,8 +32,10 @@ export const NO_WEAPON_BONUSES: WeaponBonuses = { attack: 0, damage: 0, magical:
  * that its damage is magical, which is what the weapon is and not a benefit it gives.
  */
 export function weaponMagicOf(item: MagicWeaponItem | null | undefined, held: HeldState): WeaponBonuses {
-  const magic: WeaponMagic | undefined = item?.mechanics.weapon;
-  if (item === null || item === undefined || magic === undefined || !held.is_identified) return NO_WEAPON_BONUSES;
+  // Identification first: a player's projection of an unidentified item carries no `mechanics` at all.
+  if (item === null || item === undefined || !held.is_identified) return NO_WEAPON_BONUSES;
+  const magic: WeaponMagic | undefined = item.mechanics.weapon;
+  if (magic === undefined) return NO_WEAPON_BONUSES;
   const magical = magic.magical === true;
   if (item.requires_attunement && !held.is_attuned) return { ...NO_WEAPON_BONUSES, magical };
   return {
