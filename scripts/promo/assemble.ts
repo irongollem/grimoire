@@ -10,7 +10,7 @@ import { backdropCard, baseCard, captionCard, introCard, maskCard, outroCard, re
 import { levelGains } from "./compose/level";
 import { audibleEnd, durationOf, ffmpeg, hasAudio, INTERMEDIATE, leadingSilence, loudnessOf, STEREO_48K, TO_TV_RANGE, voicedSpansOf } from "./compose/ffmpeg";
 import { popCards, popCenterY, textAndPops } from "./compose/popLayers";
-import { halvesOf, renderSplitVideo, splitCards } from "./compose/splitVideo";
+import { halvesOf, renderSplitVideo, splitCards, splitCrop } from "./compose/splitVideo";
 import { loopInput } from "./compose/textLayers";
 import { planPops, type PlannedPop } from "./pops";
 import { playedInBody, validateShotRules } from "./shotRules";
@@ -343,7 +343,7 @@ async function main() {
     const other = pairOf(shot);
     if (other) {
       renderSplitVideo({
-        p, shot, halves: halvesOf(shot, other), work, out: v, pops: popPlans[i],
+        p, shot, halves: halvesOf(shot, other), crops: [splitCrop(shot), splitCrop(other)], work, out: v, pops: popPlans[i],
         clips: [
           { file: join(dir, shot.file), duration: durationOf(join(dir, shot.file)) },
           { file: join(dir, other.file), duration: durationOf(join(dir, other.file)) },

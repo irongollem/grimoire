@@ -310,7 +310,9 @@ whole screen.
 The arithmetic is `camera.ts` (tested): the view is padded, fitted to the
 window's shape, centred and clamped inside the canvas, and never closer than
 2.6x the full view. Each move eases with a smoothstep over 0.7 s and the
-camera holds still between moves.
+camera holds still between moves. A first move within 0.3 s of the shot's first frame
+(`START_SNAP`) is where the shot starts: call `focus` before anything else and the
+camera is already there, with no glide in from the whole screen.
 
 A desktop stays landscape, in a browser window (a title bar with the app's
 address, rounded and shadowed like the phone) whose page area is 4:3, which
@@ -417,7 +419,7 @@ is seconds into the shot and fixes the moment. A word that is not in the
 narration needs an `at`, or `promo:record` and the assembler refuse it. Without
 a take yet, a draft leaves out the pops that have no `at` and says so. A pop is
 cut at the next one's start or the shot's end. It sits under the caption band
-(on the gap of a split, below the title on a scene), inside Instagram's safe
+(in the top half of a split, below the title on a scene), inside Instagram's safe
 area. Reels only.
 
 ## Picture-book scenes

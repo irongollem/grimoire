@@ -10,16 +10,19 @@ import { loopInput, textLayers } from "./textLayers";
 export const POP_CARD = { width: 900, height: 280 };
 /** Where the word's centre sits: Instagram's top 250 px and bottom 340 px are covered by its own interface. */
 const SLOT_X = 540;
+/** In a split the word sits right of centre: the laptop half's map keeps its action on the left and fog on the right. */
+export const SPLIT_POP_X = 720;
 const FADE_OUT = 0.15;
 const START_SCALE = 0.55;
 
 /**
  * The slot's vertical centre. Under the caption band on a screen (the page's header, rarely what the line is
- * about), lower on a painted scene (whose caption and wordmark fill the top, and whose tagline sits below), and on
- * the gap between the two halves of a split screen.
+ * about), lower on a painted scene (whose caption and wordmark fill the top, and whose tagline sits below). On a
+ * split screen it sits in the top half, to the right (`SPLIT_POP_X`), where a map's fog is black and the walker is not:
+ * on the gap between the halves it covered the phone's header, the turn line the viewer reads there (1 Dec 2026).
  */
 export function popCenterY(surface: string | undefined, split: boolean): number {
-  if (split) return 1112;
+  if (split) return 560;
   return surface === "scene" ? 1060 : 700;
 }
 
@@ -49,7 +52,7 @@ export const popCards = (work: string, shotId: string, pops: Pop[]): Card[] => p
  * Lays the pops over `base` (a label such as `tv`) and ends in `[v]`. `first` is the index of the first pop input.
  * Each pop's stream is shifted to start at its own moment, so `t` in the scale expression is shot time.
  */
-export function popLayers(pops: PlannedPop[], base: string, first: number, work: string, shotId: string, cy: number): { inputs: string[]; graph: string } {
+export function popLayers(pops: PlannedPop[], base: string, first: number, work: string, shotId: string, cy: number, cx = SLOT_X): { inputs: string[]; graph: string } {
   const inputs = pops.flatMap((p) => loopInput(popFile(work, shotId, p.index), p.end - p.start));
   const parts: string[] = [];
   pops.forEach((p, i) => {
@@ -63,15 +66,15 @@ export function popLayers(pops: PlannedPop[], base: string, first: number, work:
     );
     const from = i === 0 ? base : `p${i - 1}`;
     const last = i === pops.length - 1;
-    parts.push(`[${from}][pop${i}]overlay=x='${SLOT_X}-w/2':y='${cy}-h/2':eof_action=pass:format=auto${last ? ",format=yuv420p[v]" : `[p${i}]`}`);
+    parts.push(`[${from}][pop${i}]overlay=x='${cx}-w/2':y='${cy}-h/2':eof_action=pass:format=auto${last ? ",format=yuv420p[v]" : `[p${i}]`}`);
   });
   return { inputs, graph: parts.join(";") };
 }
 
 /** A shot's caption layers with its pops over them: the graph from `[a]` to `[v]`, and the inputs it reads from `first`. */
-export function textAndPops(layout: Layout, p: PlannedShot, shot: RecordedShot, work: string, first: number, pops: PlannedPop[], cy: number): { inputs: string[]; graph: string } {
+export function textAndPops(layout: Layout, p: PlannedShot, shot: RecordedShot, work: string, first: number, pops: PlannedPop[], cy: number, cx?: number): { inputs: string[]; graph: string } {
   const text = textLayers(layout, p, shot, work, first, pops.length > 0 ? "tv" : "v");
   if (pops.length === 0) return text;
-  const pop = popLayers(pops, "tv", first + text.count, work, p.id, cy);
+  const pop = popLayers(pops, "tv", first + text.count, work, p.id, cy, cx);
   return { inputs: [...text.inputs, ...pop.inputs], graph: `${text.graph};${pop.graph}` };
 }

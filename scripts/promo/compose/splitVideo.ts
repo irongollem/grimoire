@@ -3,10 +3,11 @@ import { join } from "node:path";
 import { layoutFor, type Layout } from "../layouts";
 import type { PlannedShot } from "../timeline";
 import { snapToFrame } from "../timeline";
+import { START_SNAP } from "../camera";
 import type { RecordedShot } from "../types";
 import type { Card } from "./cards";
 import { ffmpeg, INTERMEDIATE } from "./ffmpeg";
-import { popCenterY, textAndPops } from "./popLayers";
+import { popCenterY, SPLIT_POP_X, textAndPops } from "./popLayers";
 import { loopInput } from "./textLayers";
 import { splitHalves, type Half } from "./splitLayout";
 import type { PlannedPop } from "../pops";
@@ -14,10 +15,22 @@ import type { PlannedPop } from "../pops";
 /** A split shot's caption sits where a phone Reel's does: the band. */
 export const splitCaptionLayout = (): Layout => layoutFor("reel", "phone");
 
+/**
+ * A laptop clip in a split is shown whole, a third of it panels. The part of the screen the shot pointed the camera at
+ * from its first frame (a `focus` before anything else) is cut out of it instead, so the map fills the half; a camera
+ * that moves on in a split is still ignored. Null for a clip that did not do that, or is not a laptop.
+ */
+export function splitCrop(shot: RecordedShot): { x: number; y: number; width: number; height: number } | null {
+  const first = [...(shot.camera ?? [])].sort((a, b) => a.t - b.t)[0];
+  if (shot.device !== "desktop" || !first || first.t > START_SNAP || first.rect === null) return null;
+  const even = (n: number) => 2 * Math.round(n / 2);
+  return { x: even(first.rect.x), y: even(first.rect.y), width: even(first.rect.width), height: even(first.rect.height) };
+}
+
 export const halvesOf = (top: RecordedShot, bottom: RecordedShot): [Half, Half] =>
   splitHalves(
-    { surface: top.device ?? "phone", size: sizeOf(top) },
-    { surface: bottom.device ?? "phone", size: sizeOf(bottom) },
+    { surface: top.device ?? "phone", size: splitCrop(top) ?? sizeOf(top) },
+    { surface: bottom.device ?? "phone", size: splitCrop(bottom) ?? sizeOf(bottom) },
   );
 
 function sizeOf(shot: RecordedShot): { width: number; height: number } {
@@ -51,11 +64,13 @@ export function renderSplitVideo(opts: {
   shot: RecordedShot;
   halves: [Half, Half];
   clips: [{ file: string; duration: number }, { file: string; duration: number }];
+  /** The crops of the two clips (`splitCrop`), null for a whole clip. */
+  crops?: [ReturnType<typeof splitCrop>, ReturnType<typeof splitCrop>];
   work: string;
   out: string;
   pops: PlannedPop[];
 }): void {
-  const { p, shot, halves, clips, work, out, pops } = opts;
+  const { p, shot, halves, clips, work, out, pops, crops = [null, null] } = opts;
   const L = p.length;
   const layout = splitCaptionLayout();
   const halfGraph = (i: 0 | 1, label: string) => {
@@ -64,12 +79,13 @@ export function renderSplitVideo(opts: {
     const pad = hold > 0 ? `tpad=stop_mode=clone:stop_duration=${hold},` : "";
     const fill = `scale=${h.w}:${h.h}:force_original_aspect_ratio=increase:out_range=tv,crop=${h.w}:${h.h}`;
     const fit = { contain: `scale=${h.w}:${h.h}:out_range=tv`, cover: fill, top: `${fill}:0:0` }[h.fit];
+    const c = crops[i];
     return (
-      `[${1 + i}:v]fps=30,${fit},${pad}trim=duration=${L},setpts=PTS-STARTPTS,format=yuva420p[c${i}];` +
+      `[${1 + i}:v]fps=30,${c ? `crop=${c.width}:${c.height}:${c.x}:${c.y},` : ""}${fit},${pad}trim=duration=${L},setpts=PTS-STARTPTS,format=yuva420p[c${i}];` +
       `[${3 + i}:v]format=gray[m${i}];[c${i}][m${i}]alphamerge[${label}]`
     );
   };
-  const text = textAndPops(layout, p, shot, work, 5, pops, popCenterY(undefined, true));
+  const text = textAndPops(layout, p, shot, work, 5, pops, popCenterY(undefined, true), SPLIT_POP_X);
   ffmpeg([
     ...loopInput(join(work, `base-split-${p.id}.png`), L),
     "-i", clips[0].file,
