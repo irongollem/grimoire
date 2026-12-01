@@ -55,6 +55,14 @@ describe("RunnerPendingEvents", () => {
     expect(mount(RunnerPendingEvents).find("[data-testid=pending-events]").exists()).toBe(false);
   });
 
+  // Bug caught: one malformed rule from an imported event threw while the card was drawn, and the DM had no way past it.
+  it("leaves out a rule it cannot read and keeps the rest", () => {
+    store.pendingEvents = [pending({ effects: [{ kind: "prompt_save", on_fail: "1d6" }, { kind: "condition", name: "Prone" }] as unknown as PendingEvent["effects"] })];
+    const w = mount(RunnerPendingEvents);
+    expect(w.get("[data-testid=pending-what]").text()).toContain("Prone");
+    expect(button(w, "Skip")).toBeDefined();
+  });
+
   // Bug caught: Apply sent every creature in the event, ignoring the ones the DM unticked.
   it("without a save, Apply sends only the creatures left ticked", async () => {
     const w = mount(RunnerPendingEvents);
