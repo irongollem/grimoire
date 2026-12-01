@@ -4,29 +4,12 @@
  * then he comes to the bars. Painted in ~/Desktop/art-955/scenes/out (the trk2-* files); the tail is the first
  * episode's. Told by the Narrator (`promo:speak`, one take cut by its pauses and levelled to -14.5 LUFS a line).
  */
-import type { Point } from "../../../src/lib/bookNook/scene.ts";
 import type { ReelScene } from "./reel.ts";
-
-const FRAME = { width: 1080, height: 1920 };
-const PLATE = { width: 1024, height: 1536 };
-const PLATE_DRAWN = 2048;
-const k = PLATE_DRAWN / PLATE.width;
-
-/** A point on the plate, in its own pixels, as a point in the frame (before the camera moves it). */
-const on = (x: number, y: number): Point => ({
-  x: FRAME.width / 2 + (x - PLATE.width / 2) * k,
-  y: FRAME.height / 2 + (y - PLATE.height / 2) * k,
-});
+import { CELLS, FRAME, spoken, stage } from "./stage.ts";
 
 const LOOP = 30;
 const PUSH = 0.05;
-const scaleAt = (t: number) => 1 + PUSH * (0.5 - 0.5 * Math.cos((2 * Math.PI * t) / LOOP));
-/** Centres plate point (x, y) at `t`: the path is applied before the push scales the room. */
-const lookAt = (t: number, x: number, y: number) => ({
-  at: t,
-  x: (x - PLATE.width / 2) * k * scaleAt(t),
-  y: (y - PLATE.height / 2) * k * scaleAt(t),
-});
+const { on, lookAt, drawn, k } = stage({ k: 2, push: PUSH, loop: LOOP });
 
 // Measured with a grid on the painted pictures (1 Dec 2026), in their own pixels. The table's top edge runs along
 // y 435 from x 0 to 160; the floor is open from y 940 down.
@@ -79,7 +62,7 @@ export const turnkey2: ReelScene = {
   captionAt: [12.2, 15],
   coverAt: 13.4,
   stack: [
-    { kind: "layer", id: "plate", src: "trk2-plate.png", depth: 1, anchor: { x: 0.5, y: 0.5 }, at: on(512, 768), width: PLATE_DRAWN },
+    { kind: "layer", id: "plate", src: "trk2-plate.png", depth: 1, anchor: { x: 0.5, y: 0.5 }, at: on(512, 768), width: drawn },
     { kind: "light", at: on(40, 260), depth: 1, radius: 950, color: [255, 170, 90], intensity: 0.2 },
     {
       kind: "layer",
@@ -130,17 +113,18 @@ export const turnkey2: ReelScene = {
   grade: { tint: { color: [210, 180, 150], amount: 0.06 }, vignette: 0.32 },
   sound: {
     ambience: [
-      { src: "https://cdn.dungeongrimoire.com/sounds/library/dungeon/dungeon-ambience-loop.ogg", gain: 0.2 },
-      { src: "https://cdn.dungeongrimoire.com/sounds/library/dungeon/water-drip-loop.ogg", gain: 0.12 },
+      ...CELLS,
       { src: "https://cdn.dungeongrimoire.com/sounds/library/fire/fireplace-loop.ogg", gain: 0.04 },
       // His keys: a touch as the view comes back to him, and again as he steps up.
       { src: "https://cdn.dungeongrimoire.com/sounds/library/town/metal-wood-sfx-pack--keys-03.ogg", gain: 0.25, clip: [0, 0.48], at: 8.9 },
       { src: "https://cdn.dungeongrimoire.com/sounds/library/town/metal-wood-sfx-pack--keys-01.ogg", gain: 0.4, clip: [0, 0.6], at: STEP + 0.2 },
-      { src: "trk2-line-1.wav", gain: 1, clip: [0, 3.06], at: 0.3 },
-      { src: "trk2-line-2.wav", gain: 1, clip: [0, 2.78], at: 4.0 },
-      { src: "trk2-line-3.wav", gain: 1, clip: [0, 1.38], at: 7.6 },
-      { src: "trk2-line-4.wav", gain: 1, clip: [0, 2.15], at: 9.9 },
-      { src: "trk2-line-5.wav", gain: 1, clip: [0, 1.14], at: 12.4 },
+      ...spoken([
+        { src: "trk2-line-1.wav", at: 0.3, lasts: 3.06 },
+        { src: "trk2-line-2.wav", at: 4.0, lasts: 2.78 },
+        { src: "trk2-line-3.wav", at: 7.6, lasts: 1.38 },
+        { src: "trk2-line-4.wav", at: 9.9, lasts: 2.15 },
+        { src: "trk2-line-5.wav", at: 12.4, lasts: 1.14 },
+      ]),
     ],
   },
 };

@@ -4,27 +4,12 @@
  * (the trk3-* files). The lock's pictures are mirrored copies (`trk3-mirrored-*`): they were painted with the bolt
  * shooting left, and on this door the jamb is on the right. Told by the Narrator, levelled to -14.5 LUFS a line.
  */
-import type { Point } from "../../../src/lib/bookNook/scene.ts";
 import type { ReelScene } from "./reel.ts";
+import { CELLS, FRAME, spoken, stage } from "./stage.ts";
 
-const FRAME = { width: 1080, height: 1920 };
-const PLATE = { width: 1024, height: 1536 };
-const k = 1.6;
 const LOOP = 26;
 const PUSH = 0.06;
-
-/** A point on the plate, in its own pixels, as a point in the frame (before the camera moves it). */
-const on = (x: number, y: number): Point => ({
-  x: FRAME.width / 2 + (x - PLATE.width / 2) * k,
-  y: FRAME.height / 2 + (y - PLATE.height / 2) * k,
-});
-const scaleAt = (t: number) => 1 + PUSH * (0.5 - 0.5 * Math.cos((2 * Math.PI * t) / LOOP));
-/** Centres plate point (x, y) at `t`: the path is applied before the push scales the room. */
-const lookAt = (t: number, x: number, y: number) => ({
-  at: t,
-  x: (x - PLATE.width / 2) * k * scaleAt(t),
-  y: (y - PLATE.height / 2) * k * scaleAt(t),
-});
+const { on, lookAt, drawn, k } = stage({ k: 1.6, push: PUSH, loop: LOOP });
 
 /** Where the view rests: on the keys, and as far right along the door as the plate lets it. */
 const AT_KEYS = 352;
@@ -60,7 +45,7 @@ export const turnkey3: ReelScene = {
   captionAt: [7.0, 13],
   coverAt: 1.5,
   stack: [
-    { kind: "layer", id: "plate", src: "trk3-plate.png", depth: 1, anchor: { x: 0.5, y: 0.5 }, at: on(512, 768), width: PLATE.width * k },
+    { kind: "layer", id: "plate", src: "trk3-plate.png", depth: 1, anchor: { x: 0.5, y: 0.5 }, at: on(512, 768), width: drawn },
     { kind: "light", at: on(90, 260), depth: 1, radius: 700, color: [255, 170, 90], intensity: 0.2 },
     // One lock, three pictures: empty, then with the key in, then turned with the bolt drawn back.
     { kind: "layer", id: "empty", src: "trk3-mirrored-lock-empty.png", ...lock, moment: { change: { kind: "become", src: "blank-tall.png", reveal: { kind: "fade" } }, duration: 0.1, hold: 15, at: IN + 0.25 } },
@@ -91,16 +76,17 @@ export const turnkey3: ReelScene = {
   grade: { tint: { color: [210, 180, 150], amount: 0.06 }, vignette: 0.34 },
   sound: {
     ambience: [
-      { src: "https://cdn.dungeongrimoire.com/sounds/library/dungeon/dungeon-ambience-loop.ogg", gain: 0.2 },
-      { src: "https://cdn.dungeongrimoire.com/sounds/library/dungeon/water-drip-loop.ogg", gain: 0.12 },
+      ...CELLS,
       { src: "https://cdn.dungeongrimoire.com/sounds/library/town/metal-wood-sfx-pack--keys-03.ogg", gain: 0.3, clip: [0, 0.48], at: 0.05 },
       // The loud ones, right after he says so.
       { src: "https://cdn.dungeongrimoire.com/sounds/library/town/metal-wood-sfx-pack--keys-01.ogg", gain: 0.6, clip: [0, 0.7], at: 5.0 },
       { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--key-open-01.ogg", gain: 0.5, clip: [0, 0.8], at: IN },
       { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-v2-pack--sfx100v2-lock-open-01.ogg", gain: 0.9, clip: [0, 1], at: TURN - 0.1 },
-      { src: "trk3-line-1.wav", gain: 1, clip: [0, 2.48], at: 0.4 },
-      { src: "trk3-line-2.wav", gain: 1, clip: [0, 1.62], at: 3.3 },
-      { src: "trk3-line-3.wav", gain: 1, clip: [0, 1.54], at: 7.2 },
+      ...spoken([
+        { src: "trk3-line-1.wav", at: 0.4, lasts: 2.48 },
+        { src: "trk3-line-2.wav", at: 3.3, lasts: 1.62 },
+        { src: "trk3-line-3.wav", at: 7.2, lasts: 1.54 },
+      ]),
     ],
   },
 };

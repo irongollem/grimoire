@@ -1,0 +1,147 @@
+/**
+ * The three episodes of Turnkey whose pictures were made before the story was (1 Dec 2026): the prison cell, the mimic
+ * and the night watch, told by the Narrator and given the story's lines. The silent Reels keep their own scenes.
+ */
+import type { Layer } from "../../../src/lib/bookNook/scene.ts";
+import { mimic } from "./mimic.ts";
+import { prisonCell } from "./prison-cell.ts";
+import type { ReelScene } from "./reel.ts";
+import { CELLS, FRAME, sound, spoken } from "./stage.ts";
+import { watch } from "./watch.ts";
+
+const cellPath = prisonCell.camera.path ?? [];
+/** The cell's own path up to the dog; the story stays with him instead of going on to the door. */
+const atDog = cellPath[2];
+
+/** 1: the keys are right there. */
+export const turnkey1: ReelScene = {
+  ...prisonCell,
+  id: "turnkey-1",
+  duration: 16,
+  camera: {
+    ...prisonCell.camera,
+    path: [cellPath[0], { ...cellPath[1], at: 1.2 }, { ...atDog, at: 8.2 }, { ...atDog, at: 20 }],
+  },
+  // The collar his name is on, which episode two reads.
+  stack: prisonCell.stack.map((item) => (item.kind === "layer" && item.id === "dog" ? { ...item, src: "trk1-dog.png" } : item)),
+  story: [
+    { text: "Night in the cells. The torch has burned low.", at: [0.2, 4.2] },
+    { text: "The jailer's chair is empty.", at: [4.4, 6.8] },
+    { text: "But you are not alone.", at: [7.0, 8.9] },
+    { text: "A dog. It has the keys in its mouth.", at: [9.1, 12.6] },
+  ],
+  caption: "How do you get them?",
+  captionAt: [12.8, 16],
+  tagline: undefined,
+  coverAt: 11,
+  sound: {
+    ambience: [
+      ...CELLS,
+      { src: sound("town/metal-wood-sfx-pack--keys-03.ogg"), gain: 0.35, clip: [0, 0.48], at: 8.5 },
+      ...spoken([
+        { src: "trk1-line-1.wav", at: 0.3, lasts: 3.7 },
+        { src: "trk1-line-2.wav", at: 4.5, lasts: 2.12 },
+        { src: "trk1-line-3.wav", at: 7.0, lasts: 1.62 },
+        { src: "trk1-line-4.wav", at: 9.1, lasts: 3.2 },
+        { src: "trk1-line-5.wav", at: 13.0, lasts: 1.15 },
+      ]),
+    ],
+  },
+};
+
+/** 5: do you trust that chest? The bite comes on the Narrator's last word before it. */
+export const turnkey5: ReelScene = {
+  ...mimic,
+  id: "turnkey-5",
+  story: [
+    { text: "Everything they took from you is in this room.", at: [0.2, 3.4] },
+    { text: "In a chest.", at: [3.7, 5.1] },
+    { text: "Unlocked.", at: [5.4, 7.1] },
+    { text: "It opens first.", at: [7.4, 10.2] },
+  ],
+  caption: "Roll initiative.",
+  captionAt: [11.0, 15],
+  sound: {
+    ambience: [
+      ...CELLS,
+      ...(mimic.sound?.ambience ?? []).slice(3).map((s) => ({ ...s, gain: s.src.includes("/ai/") ? 0.2 : s.gain * 0.45 })),
+      ...spoken([
+        { src: "trk5-line-1.wav", at: 0.3, lasts: 2.92 },
+        { src: "trk5-line-2.wav", at: 3.8, lasts: 0.96 },
+        { src: "trk5-line-3.wav", at: 5.5, lasts: 1.02 },
+        { src: "trk5-line-4.wav", at: 7.4, lasts: 1.36 },
+        { src: "trk5-line-5.wav", at: 11.2, lasts: 1.58 },
+      ]),
+    ],
+  },
+};
+
+/** How much sooner the eyes open than on the silent watch, so they open on his words. */
+const SOONER = 1.0;
+const WAKES = 8.2;
+/** The camp's depth, so the dog lies in it. */
+const CAMP_DEPTH = 1.22;
+
+const watchStack = watch.stack.map((item) =>
+  item.kind === "layer" && item.id.startsWith("eyes-") && item.moment?.at !== undefined ? { ...item, moment: { ...item.moment, at: item.moment.at - SOONER } } : item,
+);
+const dog: Layer = {
+  kind: "layer",
+  id: "dog",
+  src: "trk10-dog.png",
+  depth: CAMP_DEPTH + 0.06,
+  anchor: { x: 0.5, y: 0.97 },
+  at: { x: 245, y: 1850 },
+  width: 470,
+  shadow: { rx: 180, ry: 18, opacity: 0.45 },
+  moment: { change: { kind: "become", src: "trk10-dog-up.png", reveal: { kind: "fade" } }, duration: 0.25, hold: 15, onTap: true, at: WAKES },
+};
+const lantern: Layer = {
+  kind: "layer",
+  id: "lantern",
+  src: "trk10-lantern-soft.png",
+  depth: 1,
+  anchor: { x: 600 / 1254, y: 620 / 1254 },
+  at: { x: FRAME.width / 2 + 120, y: 800 },
+  width: 210,
+  motions: [
+    { kind: "bob", dy: 5, period: 1.4 },
+    { kind: "flicker", amount: 0.05, speed: 2 },
+  ],
+  moment: { change: { kind: "appear", reveal: { kind: "fade" } }, duration: 0.8, hold: 20, onTap: true, at: 12.1 },
+};
+const treesAt = watchStack.findIndex((item) => item.kind === "layer" && item.id === "trees");
+
+/** 10: roll for perception, and the end of it: eyes, and one lantern among them. */
+export const turnkey10: ReelScene = {
+  ...watch,
+  id: "turnkey-10",
+  loop: 34,
+  duration: 17,
+  // Less of a climb than the silent watch, so the dog stays in the picture.
+  camera: { ...watch.camera, path: (watch.camera.path ?? []).map((p) => ({ ...p, y: Math.max(p.y, 70) })) },
+  stack: [...watchStack.slice(0, treesAt), lantern, ...watchStack.slice(treesAt), dog],
+  story: [
+    { text: "You made it. The fire burns low.", at: [0.2, 4.4] },
+    { text: "Turnkey is asleep on your boots.", at: [4.7, 7.4] },
+    { text: "Then he isn't.", at: [7.7, 9.3] },
+    { text: "Eyes, in the trees. And a lantern.", at: [9.5, 13.5] },
+  ],
+  caption: "Roll for perception.",
+  captionAt: [13.8, 17],
+  coverAt: 13,
+  sound: {
+    ambience: [
+      // The night insects stop as he lifts his head.
+      { src: sound("night/cicadas-bed.ogg"), gain: 0.13, clip: [0, 8.1], at: 0 },
+      { src: sound("fire/fireplace-loop.ogg"), gain: 0.06 },
+      ...spoken([
+        { src: "trk10-line-1.wav", at: 0.3, lasts: 4.05 },
+        { src: "trk10-line-2.wav", at: 4.9, lasts: 2.3 },
+        { src: "trk10-line-3.wav", at: 7.8, lasts: 0.88 },
+        { src: "trk10-line-4.wav", at: 9.6, lasts: 3.65 },
+        { src: "trk10-line-5.wav", at: 14.1, lasts: 1.15 },
+      ]),
+    ],
+  },
+};
