@@ -3,7 +3,7 @@ import { supabase } from "@/lib/supabase";
 import { onCampaignReconcile, onCampaignRing } from "@/lib/campaignLiveSync/rings";
 import { useCampaignStore } from "@/stores/campaign";
 import { useFightEffectsStore } from "@/stores/fightEffects";
-import { heldEffectsByMember } from "@/rules/fight/fightEffects";
+import { heldEffectsByMember } from "@/rules/fight/heldEffects";
 import type { EncounterState, MagicalDarknessZone, RunningEncounterState } from "@/types/encounter.types";
 
 // ── Module-level singleton for running encounters ──────────────────────────────
