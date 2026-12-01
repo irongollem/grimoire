@@ -180,6 +180,10 @@ function parseUses(value: unknown, errors: string[]): FeatureUses | null {
     if (isCount(value.short_rest_regain)) uses.short_rest_regain = value.short_rest_regain;
     else errors.push(`${path}.short_rest_regain: expected a non-negative whole number`);
   }
+  if (value.free_spell !== undefined) {
+    if (isNonEmptyString(value.free_spell)) uses.free_spell = value.free_spell;
+    else errors.push(`${path}.free_spell: expected a spell id`);
+  }
   return uses;
 }
 
@@ -194,7 +198,13 @@ function parseScaling(value: unknown, errors: string[]): FeatureScaling | null {
   }
   // Display values ("+2", "d8", "3d6"): not necessarily rollable, so any text is fine.
   const values = parseByLevel(value.values, "scaling.values", errors, isNonEmptyString, "a non-empty string");
-  return values ? { label: value.label, values } : null;
+  if (!values) return null;
+  if (value.use === undefined) return { label: value.label, values };
+  if (value.use !== "unarmed_die") {
+    errors.push(`scaling.use: unknown use '${String(value.use)}'`);
+    return { label: value.label, values };
+  }
+  return { label: value.label, values, use: "unarmed_die" };
 }
 
 function parseRiderDice(value: unknown, path: string, errors: string[]): RiderDice | null {
@@ -290,6 +300,22 @@ function parseRider(value: unknown, path: string, errors: string[]): DamageRider
       return null;
     }
   }
+  if (value.auto !== undefined) {
+    if (value.auto === true) rider.auto = true;
+    else errors.push(`${path}.auto: expected true or left out`);
+  }
+  if (value.needs !== undefined) {
+    if (value.needs === "advantage_or_adjacent_ally") rider.needs = value.needs;
+    else errors.push(`${path}.needs: unknown condition '${String(value.needs)}'`);
+  }
+  if (value.against !== undefined) {
+    if (Array.isArray(value.against) && value.against.length > 0 && value.against.every(isNonEmptyString)) rider.against = value.against;
+    else errors.push(`${path}.against: expected a list of creature types`);
+  }
+  if (value.with !== undefined) {
+    if (isNonEmptyString(value.with)) rider.with = value.with;
+    else errors.push(`${path}.with: expected the label of another rider`);
+  }
   if (value.cost !== undefined) {
     const cost = value.cost;
     if (isRecord(cost) && cost.kind === "spell_slot") rider.cost = { kind: "spell_slot" };
@@ -322,6 +348,10 @@ function parseToggle(value: unknown, errors: string[]): FeatureToggle | null {
   if (value.spends !== undefined) {
     const spends = parseUsesCost(value.spends, "toggle.spends", errors);
     if (spends) toggle.spends = spends;
+  }
+  if (value.condition !== undefined) {
+    if (isNonEmptyString(value.condition)) toggle.condition = value.condition;
+    else errors.push("toggle.condition: expected a condition name");
   }
   return toggle;
 }

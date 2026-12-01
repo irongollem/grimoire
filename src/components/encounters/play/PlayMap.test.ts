@@ -59,6 +59,14 @@ vi.mock("@/composables/table/useTableChannel", async () => {
     }),
   };
 });
+vi.mock("@/composables/features/useGrantedClassFeatures", async (orig) => {
+  const { ref: r } = await import("vue");
+  return { ...(await orig<object>()), useCampaignGrants: () => ({ ready: r(true), grantedFor: () => [], settled: () => Promise.resolve() }) };
+});
+vi.mock("@/composables/party/useWornGear", async () => {
+  const { ref: r } = await import("vue");
+  return { useWornGear: () => ({ wornGearFor: () => [], isReady: r(true) }) };
+});
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ user: { id: "dm-1" }, publicName: "Mira" }) }));
 vi.mock("@/composables/encounters/useMapCanvas", async () => {
   const { ref: r } = await import("vue");

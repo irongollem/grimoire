@@ -75,6 +75,7 @@ function sources(overrides: Partial<RunCombatantSources> = {}): RunCombatantSour
     species: [],
     acFor: () => 10,
     jackFor: () => NO_JACK,
+    maxHpFor: (member) => member.max_hp,
     ...overrides,
   };
 }
@@ -169,6 +170,19 @@ describe("buildRunCombatants", () => {
       party: [{ ...member, wildshape_state: null }],
     }));
     expect(plain?.wildshape).toBeUndefined();
+  });
+
+  // Bug: the roster seeded the stored hit dice number, so Dwarven Toughness never reached the fight; or it seeded the composed number into hp too.
+  it("seeds the maximum it is handed, and the current hit points the sheet had", () => {
+    const member = {
+      id: "pm-briar", name: "Briar", current_hp: 7, max_hp: 24, temp_hp: 0, conditions: [], curses: [],
+      death_save_successes: 0, death_save_failures: 0, str: 10, dex: 14, con: 12, int: 10, wis: 10, cha: 8,
+      species_id: null, subrace: null, ruleset: "2014" as const, level: 1, unspent_levels: 0, class_choices: {},
+      portrait_url: null, portrait_focal_point: null, wildshape_state: null, initiative_bonus: 0, proficiency_bonus: 2,
+    };
+    const encounter = { party_member_ids: ["pm-briar"], companion_ids: [], party_member_factions: {}, combatants: [] };
+    const [pc] = buildRunCombatants(sources({ encounter, party: [member], maxHpFor: (m) => m.max_hp + 5 }));
+    expect(pc).toMatchObject({ hp: 7, max_hp: 29 });
   });
 
   it("walks a party member in with the HP, temp HP, death saves and faction the sheet had", () => {

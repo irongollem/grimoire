@@ -102,6 +102,7 @@
 </template>
 
 <script setup lang="ts">
+import { useCombatantHpMax } from "@/composables/party/useHpMax";
 import FocalImage from "@/components/common/media/FocalImage.vue";
 import { useLowArt } from "@/composables/useLowArt";
 import type { RunCombatant, HealthVisibility } from "@/types/encounter.types";
@@ -152,19 +153,21 @@ function portraitOf(c: RunCombatant) {
 }
 
 // HP helpers
+// A character's maximum is what the rules make of the stored number; any other combatant's is the one it was seeded with, with its conditions.
+const { maxOf, hpOf } = useCombatantHpMax();
 function displayHp(c: RunCombatant): number {
   if (c.type === "player") {
     const m = partyMap.get(c.party_member_id ?? "");
-    if (m) return m.wildshape_state?.beast_hp ?? m.current_hp;
+    if (m) return m.wildshape_state?.beast_hp ?? hpOf({ hp: m.current_hp, max_hp: c.max_hp, conditions: c.conditions }).hp;
   }
   return c.wildshape?.beast_hp ?? c.hp;
 }
 function displayMaxHp(c: RunCombatant): number {
   if (c.type === "player") {
     const m = partyMap.get(c.party_member_id ?? "");
-    if (m) return m.wildshape_state?.beast_max_hp ?? m.max_hp;
+    if (m) return m.wildshape_state?.beast_max_hp ?? maxOf(c);
   }
-  return c.wildshape?.beast_max_hp ?? c.max_hp;
+  return c.wildshape?.beast_max_hp ?? maxOf(c);
 }
 // Temp HP applies in beast form too (it absorbs damage before the beast's HP),
 // so it is not zeroed while wildshaped.

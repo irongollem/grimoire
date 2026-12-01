@@ -522,3 +522,34 @@ describe("parseMechanics the reserved wild_shape key", () => {
     expect(errors.join(" ")).toContain("reserved");
   });
 });
+
+describe("parseMechanics: what a creature the app plays reads (#911 wave 8)", () => {
+  const full = {
+    uses: { key: "smite", label: "Smite", amount: { kind: "fixed", value: 1 }, recharge: "long", pool: false, free_spell: "srd_srd_2024_divine_smite" },
+    scaling: { label: "Hands", values: { "1": "1d6" }, use: "unarmed_die" },
+    toggle: { key: "rage", label: "Rage", ends_on: "short_rest", condition: "Raging" },
+    riders: [{ label: "Smite", dice: { kind: "fixed", expression: "1d8" }, applies_to: "melee_weapon", once_per_turn: false, auto: true, needs: "advantage_or_adjacent_ally", against: ["fiend", "undead"], with: "Divine Smite" }],
+    actions: [{ name: "Flurry", activation: "bonus_action", effect: { kind: "unarmed_strikes", count: { "2": 2, "10": 3 } } }],
+    effect: { kind: "extra_action" },
+  };
+
+  // Bug caught: a field the fight reads dropped by the parser, so a row that holds it reads as a row without it.
+  it("keeps every new field a feature can carry", () => {
+    const { mechanics, errors } = parseMechanics(full);
+    expect(errors).toEqual([]);
+    expect(mechanics).toEqual(full);
+  });
+
+  // Bug caught: a bad value accepted (it would read as a rule), or an unarmed strikes effect with no count (it would make none).
+  it.each([
+    { name: "a free spell that is not text", patch: { uses: { ...full.uses, free_spell: 3 } }, path: "uses.free_spell" },
+    { name: "a scaling use the app does not know", patch: { scaling: { ...full.scaling, use: "other" } }, path: "scaling.use" },
+    { name: "a toggle condition that is not text", patch: { toggle: { ...full.toggle, condition: 3 } }, path: "toggle.condition" },
+    { name: "a rider auto that is not true", patch: { riders: [{ ...full.riders[0], auto: false }] }, path: "riders[0].auto" },
+    { name: "a rider condition the app does not know", patch: { riders: [{ ...full.riders[0], needs: "always" }] }, path: "riders[0].needs" },
+    { name: "an empty list of creature types", patch: { riders: [{ ...full.riders[0], against: [] }] }, path: "riders[0].against" },
+    { name: "unarmed strikes with no count", patch: { actions: [{ ...full.actions[0], effect: { kind: "unarmed_strikes" } }] }, path: "actions[0].effect.count" },
+  ])("reports $name", ({ patch, path }) => {
+    expect(parseMechanics({ ...full, ...patch }).errors.join("\n")).toContain(path);
+  });
+});

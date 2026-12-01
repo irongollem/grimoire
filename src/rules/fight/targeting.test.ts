@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  combatantDefenses,
+  defenseBlockOf,
   attackedArmorClass,
   effectiveArmorClass,
   filterImmuneConditions,
@@ -85,24 +85,31 @@ describe("withinFiveFeet", () => {
   });
 });
 
-describe("combatantDefenses", () => {
+describe("defenseBlockOf", () => {
   const fire: Defenses = { ...emptyDefenses(), immunities: [{ types: ["fire"] }] };
+  const form = { defenses: { ...emptyDefenses(), resistances: [{ types: ["cold" as const] }] } };
   const lookup = {
     monsters: [{ id: "m1", stat_block: { defenses: fire } }] as unknown as Monster[],
     npcs: [{ id: "n1", stat_block: { defenses: fire } }, { id: "n2", stat_block: null }] as unknown as NpcListRow[],
     companions: [{ id: "k1", stat_block: { defenses: fire } }] as unknown as Companion[],
+    form: (id: string) => (id === "bear" ? form : null),
   };
 
   it("reads the block each combatant came from", () => {
-    expect(combatantDefenses(c("a", { monster_id: "m1" }), lookup)).toBe(fire);
-    expect(combatantDefenses(c("a", { npc_id: "n1" }), lookup)).toBe(fire);
-    expect(combatantDefenses(c("a", { companion_id: "k1" }), lookup)).toBe(fire);
+    expect(defenseBlockOf(c("a", { monster_id: "m1" }), lookup)?.defenses).toBe(fire);
+    expect(defenseBlockOf(c("a", { npc_id: "n1" }), lookup)?.defenses).toBe(fire);
+    expect(defenseBlockOf(c("a", { companion_id: "k1" }), lookup)?.defenses).toBe(fire);
   });
 
-  it("is empty for party members, missing sources and blockless NPCs", () => {
-    expect(combatantDefenses(c("a", { party_member_id: "pm" }), lookup)).toEqual(emptyDefenses());
-    expect(combatantDefenses(c("a", { monster_id: "gone" }), lookup)).toEqual(emptyDefenses());
-    expect(combatantDefenses(c("a", { npc_id: "n2" }), lookup)).toEqual(emptyDefenses());
+  // Bug caught: a Wild Shape form's resistances were read from nowhere, so a druid in a polar bear form took cold damage in full.
+  it("gives a character in a Wild Shape form the form's block, and a character in its own shape none", () => {
+    expect(defenseBlockOf(c("a", { party_member_id: "pm", wildshape: { monster_id: "bear", beast_ac: "12", beast_dex: 10 } as RunCombatant["wildshape"] }), lookup)).toBe(form);
+    expect(defenseBlockOf(c("a", { party_member_id: "pm" }), lookup)).toBeNull();
+  });
+
+  it("is null for missing sources and blockless NPCs", () => {
+    expect(defenseBlockOf(c("a", { monster_id: "gone" }), lookup)).toBeNull();
+    expect(defenseBlockOf(c("a", { npc_id: "n2" }), lookup)).toBeNull();
   });
 });
 

@@ -22,7 +22,7 @@
           <PeopleLedgerRow
             :npc="npc"
             :rating="getRating(npc.id)"
-            :is-new="isNew(npc.id, npc.updated_at)"
+            :is-new="isNew(npc.id)"
             :selected="npc.id === selectedId"
             @open="emit('open', npc.id)"
           />
@@ -34,7 +34,7 @@
           :key="npc.id"
           :npc="npc"
           :location="place(npc)?.name"
-          :is-new="isNew(npc.id, npc.updated_at)"
+          :is-new="isNew(npc.id)"
           @click="emit('open', npc.id)"
         />
       </div>
@@ -55,7 +55,7 @@ defineProps<{
   view: "ledger" | "portraits";
   selectedId?: string | null;
   getRating: (npcId: string) => number;
-  isNew: (npcId: string, updatedAt?: string) => boolean;
+  isNew: (npcId: string) => boolean;
   place: (npc: PlayerNpc) => { name: string } | null;
 }>();
 

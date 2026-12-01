@@ -376,4 +376,13 @@ describe("validateInvention passive effects", () => {
     expect(d.item.new?.passive).toEqual([]);
     expect(d.adjustments.join(" ")).toContain("Advantage on attacks against goblins is in the item's text only");
   });
+  // Bug caught: a "nonmagical" resistance authored for an invention lost its qualifier on the way to the item, so it resisted magic as well.
+  it("carries a resistance's `unless` onto the effect, and refuses a damage type the rules do not have", () => {
+    const smith = ctx({ discipline: "smithing", bench: [row("rare", "500 gp", 3)] });
+    const item = { item_type: "shield", rarity: "rare", value_cp: 100000, armor: { kind: "shield", bonus: 2 } };
+    const d = draft(raw({ mechanics: [{ kind: "resistance", damage_type: "Slashing", unless: ["magical"] }] }, item), smith);
+    expect(d.item.new?.passive).toEqual([{ kind: "defense", level: "resistance", damage_types: ["slashing"], unless: ["magical"] }]);
+    expect(errors(raw({ mechanics: [{ kind: "resistance", damage_type: "nonmagical" }] }, item), smith).join(" ")).toContain("not a damage type");
+    expect(errors(raw({ mechanics: [{ kind: "resistance", damage_type: "fire", unless: ["blessed"] }] }, item), smith).join(" ")).toContain("unless");
+  });
 });

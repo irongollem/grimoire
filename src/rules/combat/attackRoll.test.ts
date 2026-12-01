@@ -127,7 +127,9 @@ describe("resolveAttack", () => {
     expect(resolveAttack({ d20: 20, bonus: 0, targetAc: 30 })).toMatchObject({ hit: true, critical: true });
   });
   it("widened crit range", () => {
-    expect(resolveAttack({ d20: 19, bonus: 0, targetAc: 30, critOn: 19 })).toMatchObject({ hit: true, critical: true });
+    expect(resolveAttack({ d20: 19, bonus: 11, targetAc: 30, critOn: 19 })).toMatchObject({ hit: true, critical: true });
+    // Bug: a wider critical range making a 19 hit whatever the armor class, which only a 20 does.
+    expect(resolveAttack({ d20: 19, bonus: 0, targetAc: 30, critOn: 19 })).toMatchObject({ hit: false, critical: false });
   });
   it("autoCrit only on a hit", () => {
     expect(resolveAttack({ d20: 15, bonus: 0, targetAc: 10, autoCrit: true }).critical).toBe(true);

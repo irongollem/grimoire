@@ -5,6 +5,7 @@ import { wholePartyAudience } from "@/lib/reveal";
 import { useAutoDiscoverMonsters } from "@/composables/encounters/useDiscoveredMonsters";
 import { useConcentration } from "@/composables/party/useConcentration";
 import { useArmorClass } from "@/composables/party/useArmorClass";
+import { useCombatantHpMax } from "@/composables/party/useHpMax";
 import { boonArmorClass } from "@/rules/fight/boons";
 import { attackedArmorClass, effectiveArmorClass } from "@/rules/fight/targeting";
 import { applyDamage, displayTempHp as calcDisplayTempHp, formHpPools } from "@/rules/hitPoints";
@@ -24,6 +25,8 @@ export function useRunnerCombatant(getCombatant: MaybeRefOrGetter<RunCombatant>)
   const { mutateAsync: autoDiscover } = useAutoDiscoverMonsters();
   const { rollConcentrationSave, endConcentration } = useConcentration();
   const { acFor } = useArmorClass();
+  // A combatant's maximum is the one the fight holds (a character's seeded from its rules, or set by the DM), with its own conditions on it.
+  const { maxOf, hpOf } = useCombatantHpMax();
   const toast = useToast();
 
   const partyMap = computed(
@@ -45,7 +48,7 @@ export function useRunnerCombatant(getCombatant: MaybeRefOrGetter<RunCombatant>)
     const c = combatant.value;
     if (c.type === "player") {
       const m = partyMap.value.get(c.party_member_id ?? "");
-      if (m) return m.wildshape_state?.beast_hp ?? m.current_hp;
+      if (m) return m.wildshape_state?.beast_hp ?? hpOf({ hp: m.current_hp, max_hp: c.max_hp, conditions: c.conditions }).hp;
     }
     return c.wildshape?.beast_hp ?? c.hp;
   });
@@ -54,9 +57,9 @@ export function useRunnerCombatant(getCombatant: MaybeRefOrGetter<RunCombatant>)
     const c = combatant.value;
     if (c.type === "player") {
       const m = partyMap.value.get(c.party_member_id ?? "");
-      if (m) return m.wildshape_state?.beast_max_hp ?? m.max_hp;
+      if (m) return m.wildshape_state?.beast_max_hp ?? maxOf(c);
     }
-    return c.wildshape?.beast_max_hp ?? c.max_hp;
+    return c.wildshape?.beast_max_hp ?? maxOf(c);
   });
 
   // Temp HP survives Wild Shape and is spent before the beast's HP, so it is

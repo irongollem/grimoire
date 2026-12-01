@@ -16,6 +16,9 @@
 //
 // Pure: no I/O.
 
+import { combatantHpMax } from "../../../../src/rules/hpMax.ts";
+import type { AppliedCondition } from "../../../../src/types/condition.types.ts";
+import type { RulesetKey } from "../../../../src/types/ruleset.types.ts";
 import { followersOf, pursuitLines } from "./pursuit.ts";
 import type { AgentTool } from "./types.ts";
 import { isRecord, refuse, UUID_RE } from "./parse.ts";
@@ -226,14 +229,17 @@ function started(name: string): string {
 
 
 /** One live combatant as the fight holds it (jsonb), or null when it is not one. */
-export function asFighter(raw: unknown): Fighter | null {
+export function asFighter(raw: unknown, ruleset: RulesetKey): Fighter | null {
   if (!isRecord(raw) || typeof raw.name !== "string" || raw.name === "") return null;
-  const { hp, max_hp: maxHp, faction_id: faction, type } = raw;
-  if (typeof hp !== "number" || typeof maxHp !== "number" || !Number.isFinite(hp) || !Number.isFinite(maxHp)) return null;
+  const { hp, faction_id: faction, type } = raw;
+  const seeded = raw.max_hp;
+  if (typeof hp !== "number" || typeof seeded !== "number" || !Number.isFinite(hp) || !Number.isFinite(seeded)) return null;
+  // The maximum with the creature's own conditions on it (2014 Exhaustion 4 halves it), and no hit points above it.
+  const maxHp = combatantHpMax({ max_hp: seeded, conditions: Array.isArray(raw.conditions) ? (raw.conditions as AppliedCondition[]) : [] }, ruleset);
   // The party is whoever fights for the players: the characters themselves and the players' faction.
   // A helper (no stat block) is nobody's fighter by the rules, though they stand in the party's faction.
   const side = raw.bystander === true ? "other" : type === "player" || faction === "players" ? "party" : faction === "enemy" ? "enemy" : "other";
-  return { name: raw.name, side, hp: Math.max(0, Math.round(hp)), maxHp: Math.max(0, Math.round(maxHp)) };
+  return { name: raw.name, side, hp: Math.max(0, Math.round(Math.min(hp, maxHp))), maxHp: Math.max(0, Math.round(maxHp)) };
 }
 
 /**
@@ -244,10 +250,12 @@ export function fightStateOf(input: {
   encounterId: string;
   name: string;
   finished: boolean;
+  /** The table's edition, for each combatant's maximum with its conditions. */
+  ruleset: RulesetKey;
   live: { isRunning: boolean; endedAt: string | null; round: number; combatants: unknown } | null;
 }): FightState {
   const { live } = input;
-  const fighters = live !== null && Array.isArray(live.combatants) ? live.combatants.map(asFighter).filter((f): f is Fighter => f !== null) : [];
+  const fighters = live !== null && Array.isArray(live.combatants) ? live.combatants.map((c) => asFighter(c, input.ruleset)).filter((f): f is Fighter => f !== null) : [];
   const over = input.finished || (live !== null && live.endedAt !== null);
   // A fight at the AI table is never shared with players ("live"), so `isRunning` alone would leave it waiting for
   // good: a fight whose first round has begun is being fought, shared or not.

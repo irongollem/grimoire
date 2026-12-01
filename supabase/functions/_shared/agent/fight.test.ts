@@ -112,7 +112,7 @@ describe("planFight", () => {
 });
 
 describe("fightStateOf", () => {
-  const base = { encounterId: PREPARED, name: "The Watching Pack", finished: false };
+  const base = { encounterId: PREPARED, name: "The Watching Pack", finished: false, ruleset: "2014" as const };
   const live = (over: Partial<{ isRunning: boolean; endedAt: string | null; round: number; combatants: unknown }> = {}) => ({
     isRunning: true, endedAt: null, round: 2, combatants: [], ...over,
   });
@@ -136,13 +136,20 @@ describe("fightStateOf", () => {
 
 describe("asFighter", () => {
   it("puts a character on the party's side whatever faction row it carries, and a hostile on the enemy's", () => {
-    expect(asFighter({ name: "Rosie", type: "player", faction_id: "neutral", hp: 5, max_hp: 9 })?.side).toBe("party");
-    expect(asFighter({ name: "Sentry", type: "monster", faction_id: "enemy", hp: 5, max_hp: 9 })?.side).toBe("enemy");
-    expect(asFighter({ name: "Cat", type: "monster", faction_id: "neutral", hp: 5, max_hp: 9 })?.side).toBe("other");
+    expect(asFighter({ name: "Rosie", type: "player", faction_id: "neutral", hp: 5, max_hp: 9 }, "2014")?.side).toBe("party");
+    expect(asFighter({ name: "Sentry", type: "monster", faction_id: "enemy", hp: 5, max_hp: 9 }, "2014")?.side).toBe("enemy");
+    expect(asFighter({ name: "Cat", type: "monster", faction_id: "neutral", hp: 5, max_hp: 9 }, "2014")?.side).toBe("other");
+  });
+
+  // Bug: the narrator was told "40 of 45" for a creature that 2014 Exhaustion 4 had left with 22.
+  it("reads the maximum with the creature's own conditions on it, and hit points never above it", () => {
+    const tired = { name: "Rosie", type: "player", faction_id: "players", hp: 40, max_hp: 45, conditions: [{ name: "Exhaustion", level: 4 }] };
+    expect(asFighter(tired, "2014")).toMatchObject({ hp: 22, maxHp: 22 });
+    expect(asFighter(tired, "2024")).toMatchObject({ hp: 40, maxHp: 45 });
   });
 
   it("never reports hit points below zero", () => {
-    expect(asFighter({ name: "Sentry", type: "monster", faction_id: "enemy", hp: -4, max_hp: 9 })?.hp).toBe(0);
+    expect(asFighter({ name: "Sentry", type: "monster", faction_id: "enemy", hp: -4, max_hp: 9 }, "2014")?.hp).toBe(0);
   });
 });
 
@@ -160,9 +167,9 @@ describe("fightStateOf: a fight at the table is never shared with players", () =
   // Bug caught: the narrator told for a whole fight that it is "about to begin", and offered no way to rule on it,
   // because only a fight shared with players counted as being fought.
   it("is being fought once its first round has begun, shared or not", () => {
-    expect(fightStateOf({ encounterId: "e", name: "n", finished: false, live: live(1) }).phase).toBe("running");
-    expect(fightStateOf({ encounterId: "e", name: "n", finished: false, live: live(0) }).phase).toBe("waiting");
-    expect(fightStateOf({ encounterId: "e", name: "n", finished: false, live: live(0, true) }).phase).toBe("running");
+    expect(fightStateOf({ encounterId: "e", name: "n", finished: false, ruleset: "2014", live: live(1) }).phase).toBe("running");
+    expect(fightStateOf({ encounterId: "e", name: "n", finished: false, ruleset: "2014", live: live(0) }).phase).toBe("waiting");
+    expect(fightStateOf({ encounterId: "e", name: "n", finished: false, ruleset: "2014", live: live(0, true) }).phase).toBe("running");
   });
 });
 

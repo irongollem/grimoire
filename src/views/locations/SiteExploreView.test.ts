@@ -35,6 +35,7 @@ const h = await vi.hoisted(async () => {
   };
 });
 
+vi.mock("@/composables/party/useHpMax", async () => (await import("@/test/hpMaxFake")).hpMaxFake());
 vi.mock("vue-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("vue-router")>()),
   useRoute: () => ({ params: { id: "s1" } }),

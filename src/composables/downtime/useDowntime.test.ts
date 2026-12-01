@@ -8,6 +8,8 @@ const { fake } = await vi.hoisted(async () => {
   const { createSupabaseFake } = await import("@/test/supabaseFake");
   return { fake: createSupabaseFake() };
 });
+vi.mock("@/composables/party/useHpMax", async () => { const kit = await import("@/test/hpMaxFake"); return kit.hpMaxFake({ features: [kit.TOUGHNESS] }); });
+vi.mock("@/composables/party/useParty", () => ({ useParty: () => ({ data: ref([{ id: "m1", current_hp: 10, max_hp: 12, conditions: [{ name: "Prone" }] }]) }) }));
 vi.mock("@/lib/supabase", () => ({ supabase: fake.client, getCurrentUser: () => ({ id: "u1" }) }));
 vi.mock("@/composables/currency/useCurrency", () => ({
   useCurrency: () => ({
@@ -66,6 +68,12 @@ describe("useApplyEffects", () => {
       ],
     ]);
     expect(fake.calls.filter((c) => c.kind === "table" && c.op !== "select")).toEqual([]);
+  });
+
+  // Bug: a rest's healing stopped at the stored hit dice number, so a character with Dwarven Toughness could never be healed to full.
+  it("heals up to the maximum the rules give, not the stored number", async () => {
+    await mountApply().mutateAsync({ partyMemberId: "m1", effects: [{ kind: "hp", applied: true, note: null, delta: 20 }] });
+    expect(fake.calls.filter((c) => c.kind === "rpc").map((c) => c.payload)).toMatchObject([{ p_current_hp: 17 }]);
   });
 
   it("surfaces the server's refusal of an unaffordable cost", async () => {

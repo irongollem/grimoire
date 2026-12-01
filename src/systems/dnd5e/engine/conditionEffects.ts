@@ -37,9 +37,11 @@ const SHARED: Record<string, PassiveEffect[]> = {
   ],
   Restrained: [attackDis, { kind: "d20_mode", test: { roll: "save", abilities: ["dex"] }, mode: "disadvantage" }, attackedAdv, speedZero],
   Paralyzed: [attackedAdv, autoCrit, speedZero],
-  Petrified: [attackedAdv, speedZero],
   Unconscious: [attackedAdv, autoCrit, speedZero],
   Grappled: [speedZero],
+  // PHB 2014 and 2024 "Rage": resistance to bludgeoning, piercing and slashing damage, and the benefits need no heavy armor.
+  // The table is keyed by name, so a Raging record put on a creature (the Barbarian's Rage, a DM's own) is all it takes.
+  Raging: [{ kind: "defense", level: "resistance", damage_types: ["bludgeoning", "piercing", "slashing"], when: { armor: "not_heavy" } }],
   Invisible: [
     { kind: "d20_mode", test: { roll: "attack" }, mode: "advantage" },
     { kind: "d20_mode", side: "against", test: { roll: "attack" }, mode: "disadvantage" },
@@ -63,10 +65,22 @@ const SPELL_EFFECTS: Record<SpellEffectCondition, PassiveEffect[]> = {
   "Mage Armor": [{ kind: "ac_base", label: "Mage Armor", base: 13, add: [{ kind: "ability", ability: "dex" }], allows_shield: true, when: { armor: "none" } }],
 };
 
-/** Stunned stops movement in 2014 only (SRD 5.1 "can't move"; SRD 5.2 says nothing of movement); in both it is attacked with advantage. */
+/** SRD 5.1 and 5.2 Petrified: attacks against it have advantage, it cannot move, and it has resistance to all damage. */
+const PETRIFIED: PassiveEffect[] = [attackedAdv, speedZero, { kind: "defense", level: "resistance", damage_types: ["all"] }];
+
+/**
+ * Stunned stops movement in 2014 only (SRD 5.1 "can't move"; SRD 5.2 says nothing of movement); in both it is attacked with advantage.
+ * Petrified differs too: 2014 (SRD 5.1) is "immune to poison and disease", read here as immunity to poison damage and to the
+ * Poisoned condition; 2024 (SRD 5.2) is immunity to the Poisoned condition and no more.
+ */
 const BY_RULESET: Record<RulesetKey, Record<string, readonly PassiveEffect[]>> = {
-  "2014": { ...SHARED, ...SPELL_EFFECTS, Stunned: [attackedAdv, speedZero] },
-  "2024": { ...SHARED, ...SPELL_EFFECTS, Stunned: [attackedAdv] },
+  "2014": {
+    ...SHARED,
+    ...SPELL_EFFECTS,
+    Stunned: [attackedAdv, speedZero],
+    Petrified: [...PETRIFIED, { kind: "defense", level: "immunity", damage_types: ["poison"] }, { kind: "condition_immunity", conditions: ["Poisoned"] }],
+  },
+  "2024": { ...SHARED, ...SPELL_EFFECTS, Stunned: [attackedAdv], Petrified: [...PETRIFIED, { kind: "condition_immunity", conditions: ["Poisoned"] }] },
 };
 
 /**
@@ -84,6 +98,7 @@ export function exhaustionEffects(ruleset: RulesetKey, level: number): PassiveEf
   const out: PassiveEffect[] = [checkDis];
   if (level >= 2) out.push({ kind: "speed", mode: "all", op: "multiply", value: [flat(0.5)] });
   if (level >= 3) out.push(attackDis, saveDis);
+  if (level >= 4) out.push({ kind: "hp_max_multiply", factor: 0.5 });
   if (level >= 5) out.push(speedZero);
   return out;
 }

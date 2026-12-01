@@ -1,5 +1,11 @@
+import type { PassiveEffect } from "../systems/dnd5e/engine/effects.types.ts"
+
 export interface EldritchInvocation {
   name: string
+  /** Stable, for the id the invocation is granted under; with `passive`. */
+  key?: string
+  /** What the invocation does as an effect the engine can read (Thirsting Blade's second attack). Absent: it does nothing the engine can do. */
+  passive?: readonly PassiveEffect[]
   min_level: number
   prerequisites?: string
   description: string
@@ -120,6 +126,8 @@ export const ELDRITCH_INVOCATIONS: EldritchInvocation[] = [
   },
   {
     name: "Thirsting Blade",
+    key: "thirsting-blade",
+    passive: [{ kind: "attacks_per_action", count: { "5": 2 }, only: "pact_weapon" }],
     min_level: 5,
     prerequisites: "Pact of the Blade",
     description: "You can attack with your pact weapon twice instead of once when you take the Attack action on your turn.",

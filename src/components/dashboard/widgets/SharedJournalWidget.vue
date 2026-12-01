@@ -51,7 +51,7 @@
  * `player_read_items` is keyed `(user_id, campaign_id, entity_type, entity_id)`
  * and gated by four plain `auth.uid() = user_id` policies — nothing in it is
  * player-specific but the name. The DM is an authenticated user who owns the
- * campaign, so a DM row is an ordinary row, and `useReadItems("journal_entry")`
+ * campaign, so a DM row is an ordinary row, and `useReadItems("player_journal")`
  * is the "DM has seen" marker the issue thought had to be built. The table's
  * name is now slightly wrong and that is written down rather than migrated.
  *
@@ -69,7 +69,8 @@ import { useReadItems, useMarkRead } from "@/composables/player/useReadItems";
 import { buildSharedJournalRows, toSharedJournalInput } from "@/lib/dashboard/sharedJournal";
 import { timeAgo } from "@/lib/utils";
 
-const ENTITY_TYPE = "journal_entry";
+// The marker the party tracker's journal writes too: an entry read in either place is read.
+const ENTITY_TYPE = "player_journal";
 const LIMIT = 6;
 
 const { data: entries } = useSharedJournalEntries();
@@ -106,10 +107,7 @@ const rows = computed(() => {
   return buildSharedJournalRows(
     loaded.map(toSharedJournalInput),
     authorNames.value,
-    // `isNew` needs the edit time: an entry the DM read and the player then
-    // revised is unread again, which is the behaviour the player portal's own
-    // unread dots already have.
-    (entry) => isNew(entry.id, entry.updated_at),
+    (entry) => isNew(entry.id),
     LIMIT,
   );
 });

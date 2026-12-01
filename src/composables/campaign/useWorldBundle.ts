@@ -1,3 +1,5 @@
+import { onlyExistingColumns } from "@/lib/campaign/existingColumns";
+import { upgradeItemArmor } from "@/lib/campaign/legacyItems";
 import { stripRetiredQuestColumns } from "@/lib/quests/retiredQuestColumns";
 import { CHAPTER_EXPORT_STRIP, remapBooksForImport } from "@/scriptorium/lib/bookTransfer";
 import { ref } from "vue";
@@ -836,9 +838,10 @@ export function remapScriptoriumBooksForImport(
 async function batchInsert(table: string, rows: Row[]): Promise<void> {
   if (rows.length === 0) return;
   const BATCH = 100;
-  for (let i = 0; i < rows.length; i += BATCH) {
+  const current = await onlyExistingColumns(table, rows);
+  for (let i = 0; i < current.length; i += BATCH) {
     const { error } = await fromDynamicTable(table)
-      .insert(rows.slice(i, i + BATCH));
+      .insert(current.slice(i, i + BATCH));
     if (error) throw new Error(`Insert into ${table} failed: ${error.message}`);
   }
 }
@@ -1127,7 +1130,7 @@ export async function executeImport(opts: ImportBundleOptions): Promise<ImportRe
   }
 
   if (includeTypes.has("items") && bundle.items?.length) {
-    await batchInsert("items", bundle.items.map((item) => remapLibraryRowForImport(item, ctx)));
+    await batchInsert("items", bundle.items.map((item) => remapLibraryRowForImport(upgradeItemArmor(item), ctx)));
   }
 
   // Imported whenever characters import, even if not explicitly toggled —

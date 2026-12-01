@@ -67,6 +67,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import FocalImage from "@/components/common/media/FocalImage.vue";
 import { IconAdd } from "@/lib/icons";
 import { useLowArt } from "@/composables/useLowArt";
+import { useHpMax } from "@/composables/party/useHpMax";
 import HearthSection from "@/components/player/hearth/HearthSection.vue";
 import type { PartyEntry } from "@/components/player/people/peopleParty";
 import { placeholderUrl } from "@/lib/placeholderFocalPoints";
@@ -92,6 +93,7 @@ const { entries, groupPortraitUrl = null, viewerMemberId, showHp, spread = false
 }>();
 
 const { lowArt } = useLowArt();
+const { hpFor } = useHpMax();
 const plateHeight = computed(() => (spread ? "md:h-36" : "md:h-28"));
 
 const emit = defineEmits<{
@@ -111,7 +113,7 @@ const portraitOf = useFormPortraits(() => entries.map((e) => (e.kind === "member
 
 const tiles = computed(() =>
   entries.map((entry) => {
-    const hp = showHp(entry) ? hpBar(entry.data.current_hp, entry.data.max_hp) : null;
+    const hp = showHp(entry) ? (entry.kind === "member" ? hpBar(hpFor(entry.data).current, hpFor(entry.data).max) : hpBar(entry.data.current_hp, entry.data.max_hp)) : null;
     if (entry.kind === "member") {
       const member = entry.data;
       const portrait = portraitOf(member, member.wildshape_state);

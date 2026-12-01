@@ -4,7 +4,7 @@
 // blow that knocks the Barbarian out, an attack it makes and the damage it takes all arrive through different commands.
 //
 // Only a Rage the server started for an ally is judged (`ragingOf`: the condition `ragingCondition` makes, sourced on its own bearer
-// with the spell "Rage"). A "Raging" the DM typed onto a player by hand is the table's, and a human-played Barbarian's attacks are
+// with the label of the toggle that gave it). A "Raging" the DM typed onto a player by hand is the table's, and a human-played Barbarian's attacks are
 // rolled at the table, not seen here, so judging it would end a Rage that is going fine.
 //
 // Pure and edge-importable (relative `.ts` imports only).
@@ -22,7 +22,7 @@ export const RAGE_STARTED = "rage/started";
 /** The Rage the server runs for this ally, or null: not a party member, not raging, or a Raging that is not the one `ragingCondition` makes. */
 export function ragingOf(c: RunCombatant): AppliedCondition | null {
   if (c.type !== "player" || c.party_member_id === undefined) return null;
-  return c.conditions.find((x) => x.name === RAGING && x.source !== undefined && x.source.spell === "Rage" && x.source.id === c.instance_id) ?? null;
+  return c.conditions.find((x) => x.name === RAGING && x.source !== undefined && x.source.spell !== undefined && x.source.id === c.instance_id) ?? null;
 }
 
 /** 2024 Rage lasts "until the end of your next turn" and is carried by that rule (a `turn` end); the 2014 Rage is a minute (rounds). */

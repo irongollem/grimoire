@@ -17,7 +17,7 @@ import { ingestPartyRows, partyMemberIdsOf } from "../_shared/fightPartyIngest.t
 import { statBlockIdsOf, statBlockOf, type StatBlockSources } from "../_shared/fightStatBlocks.ts";
 import { ALLY_NEVER_OFFERED } from "../../../src/rules/fight/allies/profile.ts";
 import { allyStatBlock } from "../../../src/rules/fight/allies/statBlock.ts";
-import type { PlayerSheets } from "../../../src/rules/fight/playerSheet.ts";
+import { playerD20Extras, type PlayerSheets } from "../../../src/rules/fight/playerSheet.ts";
 import { assembleTurnOptions } from "../_shared/turnOptionsFor.ts";
 import { listedSpellNames } from "../../../src/rules/fight/spells/castNow.ts";
 import type { SpellRecord } from "../../../src/rules/fight/spells/spellChoice.ts";
@@ -119,7 +119,8 @@ export async function computeOptions(request: OptionsRequest, deps: OptionsDeps)
   // A party member is listed the way `take_turn` plays them (#1021): through the block their own sheet makes, and never
   // offered a flee. Nobody else's options change.
   const ally = mover.type === "player" && mover.party_member_id !== undefined;
-  const allyBlock = ally ? allyStatBlock(await deps.loadPlayerSheets([mover.party_member_id as string]), mover.party_member_id as string, mover.action_uses, false, mover.conditions) : null;
+  const sheets = ally ? await deps.loadPlayerSheets([mover.party_member_id as string]) : null;
+  const allyBlock = sheets === null ? null : allyStatBlock(sheets, mover.party_member_id as string, mover.action_uses, false, mover.conditions);
   const sources: StatBlockSources = allyBlock === null ? loaded : { ...loaded, allies: { ...loaded.allies, [mover.party_member_id as string]: allyBlock } };
   const memberIds = combatants.flatMap((c) => (c.party_member_id ? [c.party_member_id] : []));
   const members = memberIds.length === 0 ? [] : await deps.loadMemberSpeeds(memberIds);
@@ -136,6 +137,8 @@ export async function computeOptions(request: OptionsRequest, deps: OptionsDeps)
     ruleset: fight.ruleset,
     sources,
     members,
+    // The speed carries the features and gear the sheet read already gave the ally's block.
+    extras: sheets === null ? {} : playerD20Extras(sheets, mover.party_member_id as string),
     map: mapInput === null ? null : fightMapOf(mapInput),
     factions: fight.factions,
     round: fight.round,

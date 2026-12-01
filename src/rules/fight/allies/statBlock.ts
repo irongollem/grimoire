@@ -13,10 +13,12 @@ import { abilityMod } from "../../abilityScore.ts";
 import { attackEntryOf, UNARMED_KEY } from "../pcAttacks/entry.ts";
 import { pcAttackRowsOf } from "../pcAttacks/rows.ts";
 import type { AppliedCondition } from "../../../types/condition.types.ts";
-import { playerArmorClass, type PlayerSheets } from "../playerSheet.ts";
+import { playerArmorClass, playerD20Extras, type PlayerSheets } from "../playerSheet.ts";
+import { sheetSpeeds, speedText } from "../creatureSpeed.ts";
 import { allySpellcastingEntries, type CastTally } from "./spells.ts";
 import { availableAmmoFor, carriedGearOf, rangedAttackAvailable, rangedSpend, remainingOf, thrownAttackAvailable, thrownSpend, weaponChargesLeft, type AllySpend, type CarriedGear } from "../pcAttacks/gear.ts";
-import { attacksPerAttackAction, bestOfStrAndDex, featureReady, featureUse, memberClasses, monkTraining, sneakAttackFor, type AllyFeature, type MonkTraining, type SneakAttack } from "./features.ts";
+import { attacksPerAttackAction, bestOfStrAndDex, extraActionFeature, heldFeatures, monkTraining, type FeatureRef, type MonkTraining } from "./features.ts";
+import { oncePerTurnRiders, type OncePerTurnRider } from "./riders.ts";
 import type { AttackShape } from "../../features/resolve.ts";
 import { unarmedDamageBase } from "../../features/damageRoll.ts";
 import { parseExpression } from "../../../lib/dice/dice.ts";
@@ -28,7 +30,7 @@ const IMPROVISED_KEY = "improvised";
 /**
  * RULE martial-arts (PHB 2014 "Monk: Martial Arts"; PHB 2024 "Martial Arts"): a Monk's Unarmed Strike and monk weapons use Dexterity or Strength, whichever is better, for
  * the attack and the damage, and may roll the Martial Arts die in place of the normal damage ("in place of" is a choice: the greater of the weapon's own die and the Martial Arts die
- * is rolled). It applies only while `monkTraining` holds (no armor or shield, no weapon that is not a monk weapon). The die is the sheet's catalogue `scaling` and the unarmed damage
+ * is rolled). It applies only while `monkTraining` holds (no armor or shield, no weapon that is not a monk weapon). The die is the held feature's `scaling` (`use: "unarmed_die"`) and the unarmed damage
  * is the sheet's own `unarmedDamageBase`. Any other member's strike is the row as listed (a Wild Shaped member's attacks are the form's, so this is never reached for one).
  */
 function martialArtsRow(member: PlayerSheets["members"][number], row: AllyRow, training: MonkTraining): AllyRow {
@@ -190,46 +192,47 @@ function extraAttackEntries(attacks: readonly AllyAttack[], perAction: (attack: 
   }));
 }
 
-const ACTION_SURGE = "Action Surge";
-
-/** The class feature a Multiattack entry of this block stands for (Action Surge), or null: what `take_turn` spends the sheet's use for. */
-export function allyEntryFeature(action: string): AllyFeature | null {
-  return action.startsWith(`${ACTION_SURGE} (`) ? "action_surge" : null;
+/** The held feature whose extra action a Multiattack entry of this block stands for (the entry is named `<feature> (<swings>)`), or null: what `take_turn` spends the sheet's use for. */
+export function allyEntryFeature(sheets: PlayerSheets, memberId: string, action: string): FeatureRef | null {
+  const surge = heldFeatures(sheets, memberId).find((g) => g.mechanics.effect?.kind === "extra_action" && action.startsWith(`${g.feature.name} (`));
+  return surge === undefined ? null : { featureId: surge.feature.id, action: null };
 }
 
 /**
- * RULE action-surge (PHB 2014 "Fighter: Action Surge"; PHB 2024 "Action Surge"): on their turn the Fighter takes one additional action, once
- * per short rest (two uses from 17th level). The extra action is spent attacking: each set of swings that can be made twice over (the Attack action's
+ * RULE extra-action (PHB 2014 "Fighter: Action Surge"; PHB 2024 "Action Surge"; a held feature whose `effect` is `extra_action`): on their turn the creature takes one additional action,
+ * limited by the feature's uses. The extra action is spent attacking: each set of swings that can be made twice over (the Attack action's
  * swings, mixed weapons too: `swingSets`) is offered as one more Multiattack entry, so the tactics weigh it by its expected damage
  * like any other attack (and so use it whenever an attack is in reach and a use is left). It is on the block only while the sheet
  * holds a use. A spell carried by the extra action is the tactics' (`surgeCast.ts`; 2014 only).
  */
 function actionSurgeEntries(sheets: PlayerSheets, memberId: string, attacks: readonly AllyAttack[], perAction: (attack: AllyAttack) => number, gear: CarriedGear): StatBlockEntry[] {
-  if (!featureReady(featureUse(sheets, memberId, "action_surge"))) return [];
+  const surge = extraActionFeature(sheets, memberId);
+  if (surge === null) return [];
+  const surgeName = surge.granted.feature.name;
   // A set that cannot swing more than the plain Attack action does is not worth the use (a mixed set short of pieces to throw).
   const worthIt = (set: SwingSet): boolean => {
     const lead = attacks.find((a) => a.entry.name === set.steps[0].action);
     return lead !== undefined && set.steps.reduce((sum, st) => sum + st.count, 0) > perAction(lead);
   };
   return swingSets(attacks, (a) => perAction(a) * 2, gear).filter(worthIt).map((set): StatBlockEntry => ({
-    name: `${ACTION_SURGE} (${set.label})`,
+    name: `${surgeName} (${set.label})`,
     description: `Takes an additional action: ${set.steps.map((st) => `${st.action} x${st.count}`).join(", ")}.`,
     structured: { kind: "multiattack", source: "manual", multiattack: set.steps },
   }));
 }
 
 /**
- * Sneak Attack on the attack named `action` of this member (`sneakAttackFor`: the dice and whether this attack is one it rides, both
- * the sheet's feature rules), or null: no Rogue levels, an attack it does not ride, a Wild Shaped member (the form's attacks are
- * the beast's, not a weapon the Rogue holds) or a name not on the block. Whether this swing meets the advantage or the
- * adjacent-enemy condition, and whether the turn's one use is spent, are the fight's to say (`resolve_attack`).
+ * The once-per-turn riders (Sneak Attack, `oncePerTurnRiders`) of the attack named `action` of this member, or null: none held that ride this attack, a Wild Shaped
+ * member (the form's attacks are the beast's, not a weapon it holds) or a name not on the block. Whether this swing meets a rider's `needs`,
+ * and whether the turn's one use is spent, are the fight's to say (`resolve_attack`).
  */
-export function allySneakAttack(sheets: PlayerSheets, memberId: string, action: string): SneakAttack | null {
+export function allySneakAttack(sheets: PlayerSheets, memberId: string, action: string): OncePerTurnRider[] | null {
   const member = sheets.members.find((m) => m.id === memberId);
   if (member === undefined || member.wildshape_state !== null) return null;
   const found = (allyAttacks(sheets, memberId) ?? []).find((a) => a.entry.name === action);
   if (found === undefined) return null;
-  return sneakAttackFor(sheets.casting.classes.filter((c) => c.party_member_id === memberId), member.ruleset, found.row.shape);
+  const riders = oncePerTurnRiders(sheets, memberId, found.row.shape);
+  return riders.length === 0 ? null : riders;
 }
 
 /** The sheet's shape of the attack named `action` on this member's block (weapon, finesse, Strength, unarmed), or null for a Wild Shaped member and for a name not on the block. */
@@ -292,9 +295,8 @@ export function allyStatBlock(sheets: PlayerSheets, memberId: string, tally?: Ca
   }
   const attacks = allyAttacks(sheets, memberId);
   if (attacks === null) return null;
-  // How many swings one Attack action holds for an attack: the class table's, and for a Warlock's pact weapon the Thirsting Blade's.
-  const classes = memberClasses(sheets, memberId);
-  const perAction = (a: AllyAttack) => attacksPerAttackAction(classes, { ruleset: member.ruleset, classChoices: member.class_choices }, { pactWeapon: a.row.kind === "melee" && a.row.key !== UNARMED_KEY });
+  // How many swings one Attack action holds for an attack: the best the held features give, and for a pact weapon the ones that name it.
+  const perAction = (a: AllyAttack) => attacksPerAttackAction(sheets, memberId, { pactWeapon: a.row.kind === "melee" && a.row.key !== UNARMED_KEY });
   // RULE rage (PHB 2014 "Rage"; PHB 2024 "Rage"): you can't cast spells or concentrate on them while raging, so a raging member's block lists none.
   const spellcasting = raging ? [] : allySpellcastingEntries(sheets, memberId, tally);
 
@@ -302,7 +304,8 @@ export function allyStatBlock(sheets: PlayerSheets, memberId: string, tally?: Ca
     armor_class: armorClass,
     // Not read by a turn: the fight holds the character's real hit points.
     hit_points: "1",
-    speed: `${member.speed} ft.`,
+    // The speed as the sheet states it: Fast Movement, armor's penalty and the rest in it, no conditions (the fight puts those on).
+    speed: speedText(sheetSpeeds({ member: { speed: member.speed, origin_grants: { species: null } }, creature: playerD20Extras(sheets, memberId), ruleset: member.ruleset }).speeds),
     str: member.str, dex: member.dex, con: member.con, int: member.int, wis: member.wis, cha: member.cha,
     challenge_rating: "0",
     proficiency_bonus: proficiencyBonusOf(member),

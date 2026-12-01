@@ -1,8 +1,23 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyCampaignFilter, audioRefusal, callTool, listTools, resolveImageColumn, validateFields } from "./tools.ts";
 import { emptyDefenses, type Defenses, type StatBlockEntry } from "../../../../src/types/statBlock.types.ts";
 import { CREATABLE_TYPES, ENTITY_REGISTRY, ENTITY_TYPES, fullColumns } from "./registry.ts";
+import { NO_CASTING, type PlayerSheets } from "../../../../src/rules/fight/playerSheet.ts";
+import { grantedOf } from "../../../../src/test/playerSheets";
 import { createSupabaseFake, type SupabaseFake } from "../../../../src/test/supabaseFake.ts";
+
+// The sheet loader is the fight's own (`loadPlayerSheets`), read once for the whole party; here it hands back what the test states.
+const sheetRead = vi.hoisted(() => ({ calls: [] as string[][] }));
+vi.mock("../fightPlayerSheets.ts", () => ({
+  loadPlayerSheets: async (_client: unknown, _campaign: string, ids: string[]): Promise<PlayerSheets> => {
+    sheetRead.calls.push(ids);
+    const toughness = { feature: { id: "dwarven-toughness", name: "Dwarven Toughness" }, mechanics: { passive: [{ kind: "hp_max", add: [{ kind: "level", of: "character", per: 1 }] }] } };
+    return {
+      members: ids.map((id) => ({ id, ruleset: "2014" as const, class_choices: {}, str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10, proficiency_bonus: 3, saving_throw_proficiencies: [], wildshape_state: null, speed: 30, levels_spent: 5, custom_attacks: [], spell_slots: [] })),
+      inventory: [], items: [], beasts: [], casting: NO_CASTING, granted: { m1: grantedOf(toughness as never) },
+    };
+  },
+}));
 
 /**
  * A tool context over the fake: `from` is the fake's, plus the one thing it does
@@ -806,5 +821,21 @@ describe("party_member — ruleset and creation", () => {
 
   it("reads a character with its derived level", () => {
     expect(fullColumns(ENTITY_REGISTRY.party_member)).toMatch(/^\*,level,/);
+  });
+});
+
+describe("campaign_overview: the party's hit points", () => {
+  // Bug: the overview told the stored hit dice number, so an AI client saw 40 where the sheet shows 45; and one read per member.
+  it("prints the maximum the rules give in one batch, with current hit points never above it", async () => {
+    const fake = createSupabaseFake();
+    fake.seed("campaigns", [{ id: CAMPAIGN, name: "C", setting: null }]);
+    fake.seed("party_members", [
+      { id: "m1", campaign_id: CAMPAIGN, name: "Wren", level: 5, current_hp: 40, max_hp: 40, conditions: [], classes: [] },
+      { id: "m2", campaign_id: CAMPAIGN, name: "Bo", level: 5, current_hp: 44, max_hp: 40, conditions: [{ name: "Exhaustion", level: 4 }], classes: [] },
+    ]);
+    sheetRead.calls.length = 0;
+    const out = await callTool(mcpCtx(fake), "campaign_overview", { campaign_id: CAMPAIGN }) as { party: { id: string; max_hp: number; current_hp: number }[] };
+    expect(out.party.map((m) => [m.id, m.current_hp, m.max_hp])).toEqual([["m1", 40, 45], ["m2", 20, 20]]);
+    expect(sheetRead.calls).toHaveLength(1);
   });
 });

@@ -70,6 +70,26 @@
       />
     </div>
 
+    <MechField label="Only when the target is" hint="Creature types separated by commas, like fiend, undead. Empty for any creature.">
+      <AppInput :model-value="(rider.against ?? []).join(', ')" tone="card" size="body" placeholder="fiend, undead" @update:model-value="setAgainst(String($event))" />
+    </MechField>
+    <MechField label="Added together with" hint="The shown name of another extra damage of this feature: this one is added only where that one is.">
+      <AppInput :model-value="rider.with ?? ''" tone="card" size="body" placeholder="Divine Smite" @update:model-value="setWith(String($event))" />
+    </MechField>
+    <AppCheckbox
+      :model-value="rider.auto === true"
+      label="Applies by itself"
+      label-role="caption"
+      @update:model-value="setAuto($event)"
+    />
+    <p class="text-caption text-muted-foreground -mt-2">For a fight the app runs: only when the rule says it always happens.</p>
+    <AppCheckbox
+      :model-value="rider.needs === 'advantage_or_adjacent_ally'"
+      label="Only with advantage, or an enemy of the target within 5 feet of it"
+      label-role="caption"
+      @update:model-value="setNeeds($event)"
+    />
+
     <MechField label="What adding it spends">
       <AppSelect :model-value="costKind" tone="card" size="body" weight="normal" block @update:model-value="setCostKind($event)">
         <option value="free">Nothing</option>
@@ -143,6 +163,27 @@ function setFlatMin(value: string) {
 function setDamageType(value: string) {
   const { damage_type: _type, ...rest } = rider;
   emit("update:rider", value.trim() === "" ? rest : { ...rest, damage_type: value });
+}
+
+function setAgainst(value: string) {
+  const { against: _against, ...rest } = rider;
+  const types = value.split(",").map((t) => t.trim().toLowerCase()).filter((t) => t !== "");
+  emit("update:rider", types.length === 0 ? rest : { ...rest, against: types });
+}
+
+function setWith(value: string) {
+  const { with: _with, ...rest } = rider;
+  emit("update:rider", value.trim() === "" ? rest : { ...rest, with: value.trim() });
+}
+
+function setAuto(on: boolean) {
+  const { auto: _auto, ...rest } = rider;
+  emit("update:rider", on ? { ...rest, auto: true } : rest);
+}
+
+function setNeeds(on: boolean) {
+  const { needs: _needs, ...rest } = rider;
+  emit("update:rider", on ? { ...rest, needs: "advantage_or_adjacent_ally" } : rest);
 }
 
 function setRequiresToggle(on: boolean) {

@@ -13,6 +13,7 @@ import type { CharacterClass } from "../../types/multiclass.types.ts";
 import type { SpellcastingClassDefinitions } from "../spellcastingByClass.ts";
 import type { SaveAbility } from "../../types/statBlock.types.ts";
 import type { EngineFeature } from "../../systems/dnd5e/engine/subject.types.ts";
+import { engineFeaturesOf } from "../features/classEngine.ts";
 import type { AppliedCondition } from "../../types/condition.types.ts";
 import { boonArmorClass } from "./boons.ts";
 import { monsterArmorClass } from "./targeting.ts";
@@ -21,7 +22,8 @@ import { effectiveAbilityScores, savingThrowEntries } from "../characterChecks.t
 import { abilityMod } from "../abilityScore.ts";
 import { NO_JACK, skillCheckBonus } from "../skillCheck.ts";
 import type { D20Extras } from "../d20.ts";
-import { activeToggles } from "../features/characterFeatures.ts";
+import { activeToggles, type GrantedFeature } from "../features/characterFeatures.ts";
+import { characterHpMax, ownHpExtras, type HpMax } from "../hpMax.ts";
 
 /**
  * The `party_members` columns this module reads, and no others. A character's classes are not among them: they are the
@@ -107,19 +109,24 @@ export interface PlayerSheets {
   /** The spells, classes and class definitions the allies cast from. */
   casting: AllyCasting;
   /**
-   * The features each member holds (`engineFeaturesOf` over `grantedFeatures`), by member id: what their AC and their d20 rolls are
-   * worked out from (#911 wave 5a). Required: a loader that forgets it is a type error. A member the server could not read has none.
+   * The features each member holds (`grantedFeatures`), by member id: what their AC, their d20 rolls and everything they do in a
+   * fight is read from (#911 wave 5a, 8). Required: a loader that forgets it is a type error. A member the server could not read has none.
    */
-  features: Readonly<Record<string, readonly EngineFeature[]>>;
+  granted: Readonly<Record<string, readonly GrantedFeature[]>>;
 }
 
 /** No one in the fight (or a read that has no use for sheets). */
-export const NO_SHEETS: PlayerSheets = { members: [], inventory: [], items: [], beasts: [], casting: NO_CASTING, features: {} };
+export const NO_SHEETS: PlayerSheets = { members: [], inventory: [], items: [], beasts: [], casting: NO_CASTING, granted: {} };
 
-/** The features this member holds. */
+/** The features this member holds, as granted. */
+export function memberGranted(sheets: PlayerSheets, memberId: string): readonly GrantedFeature[] {
+  if (!Object.hasOwn(sheets.granted, memberId)) return [];
+  return sheets.granted[memberId];
+}
+
+/** What the engine reads of the features this member holds. */
 export function memberFeatures(sheets: PlayerSheets, memberId: string): readonly EngineFeature[] {
-  if (!Object.hasOwn(sheets.features, memberId)) return [];
-  return sheets.features[memberId];
+  return engineFeaturesOf(memberGranted(sheets, memberId));
 }
 
 function memberRow(sheets: PlayerSheets, memberId: string): PlayerSheetRow | null {
@@ -209,4 +216,16 @@ export function playerD20Extras(sheets: PlayerSheets, memberId: string): D20Extr
     abilityScores: effectiveAbilityScores(member, { active: form !== null, statBlock: beast }),
     toggles: [...activeToggles(member.class_choices)],
   };
+}
+
+/**
+ * A character's hit point maximum on the server: the stored `max_hp`, what the features and worn gear the sheets hold add, and the
+ * conditions it carries (2014 Exhaustion 4 halves it). Null for a character whose row was not read: the caller then has only the stored number.
+ */
+export function playerHpMax(sheets: PlayerSheets, memberId: string, stored: { max_hp: number; conditions: readonly AppliedCondition[] }): HpMax | null {
+  const member = memberRow(sheets, memberId);
+  if (!member) return null;
+  const gear = wornGearByMember(sheets.inventory, sheets.items)[member.id] ?? [];
+  const extras = ownHpExtras({ member, levelsSpent: member.levels_spent, features: memberFeatures(sheets, memberId), gear });
+  return characterHpMax({ member: stored, creature: { ...extras, conditions: stored.conditions }, ruleset: member.ruleset });
 }

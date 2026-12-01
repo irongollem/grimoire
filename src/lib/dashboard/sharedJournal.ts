@@ -9,7 +9,7 @@ import type { PlayerJournalEntry } from "@/composables/notes/usePlayerJournal";
  * entity_id)` and its four RLS policies are plain `auth.uid() = user_id`.
  * Nothing in it is player-specific except its name. The DM is an authenticated
  * user who owns the campaign, so a DM row is an ordinary row, and the marker
- * this widget needs already exists under `entity_type: "journal_entry"`.
+ * this widget needs already exists under `entity_type: "player_journal"`.
  *
  * The name is now slightly wrong — it is a per-*user* read marker, not a
  * per-player one — and that is not worth a migration to fix. It is written

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PlayerSheetRow } from "../../../../src/rules/fight/playerSheet";
 import type { EngineFeature } from "../../../../src/systems/dnd5e/engine/subject.types";
-import { sheetsOf } from "../../../../src/test/playerSheets";
+import { grantedOf, sheetsOf } from "../../../../src/test/playerSheets";
 import type { PendingRoll } from "./playerRoll";
 import { boundedFloor, ownFloor, trustedFloor } from "./rollFloor";
 
@@ -14,7 +14,7 @@ const row = (over: Partial<PlayerSheetRow> = {}): PlayerSheetRow => ({
 const RELIABLE: EngineFeature = { feature: { id: "rt", name: "Reliable Talent" }, mechanics: { passive: [{ kind: "d20_floor", test: { roll: "check" }, min_die: 10 }] } };
 const PROFICIENT_ONLY: EngineFeature = { feature: { id: "rt", name: "Reliable Talent" }, mechanics: { passive: [{ kind: "d20_floor", test: { roll: "check", skills: ["stealth"] }, min_die: 10 }] } };
 const check = (over: Partial<PendingRoll> = {}): PendingRoll => ({ label: "Dexterity (Stealth)", kind: "check", ability: "dex", skill: "stealth", dc: 15, ...over });
-const held = (...features: EngineFeature[]) => sheetsOf({ members: [row({ skill_proficiencies: { stealth: "proficient" } })], inventory: [], items: [], beasts: [], casting: { spells: [], classes: [], definitions: { system: [], custom: [], subclasses: [] } }, features: { pm1: features } });
+const held = (...features: EngineFeature[]) => sheetsOf({ members: [row({ skill_proficiencies: { stealth: "proficient" } })], inventory: [], items: [], beasts: [], casting: { spells: [], classes: [], definitions: { system: [], custom: [], subclasses: [] } }, granted: { pm1: grantedOf(...features) } });
 
 describe("ownFloor", () => {
   // Bug caught: the server took the client's floor, so floor 20 passed every DC; it must come from the character's own features.

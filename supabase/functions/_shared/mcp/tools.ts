@@ -7,6 +7,9 @@
 //
 // Kept deliberately transport-agnostic so a future in-app agent can reuse it.
 
+import { loadPlayerSheets } from "../fightPlayerSheets.ts";
+import { playerHpMax } from "../../../../src/rules/fight/playerSheet.ts";
+import type { AppliedCondition } from "../../../../src/types/condition.types.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { base64FromBytes } from "../base64.ts";
 import {
@@ -1087,13 +1090,15 @@ async function campaignOverview(ctx: ToolContext, args: Record<string, unknown>)
     // No `ac`: Armour Class is calculated from worn gear in the app (src/rules/armorClass.ts)
     // and the stored column is only a retired number. Reporting a gear-blind figure here
     // would contradict the sheet, so the tool leaves it out rather than guess.
-    ctx.supabase.from("party_members").select("id, name, level, current_hp, max_hp, classes:character_classes!character_classes_party_member_id_fkey(class_name,subclass_name,levels,is_primary,sort_order)").eq("campaign_id", campaignId),
+    ctx.supabase.from("party_members").select("id, name, level, current_hp, max_hp, conditions, classes:character_classes!character_classes_party_member_id_fkey(class_name,subclass_name,levels,is_primary,sort_order)").eq("campaign_id", campaignId),
     ctx.supabase.from("quests").select("id, title, summary, status").eq("campaign_id", campaignId).eq("status", "active"),
     ctx.supabase.from("notes").select("id, title, session_id, updated_at").eq("campaign_id", campaignId).order("updated_at", { ascending: false }).limit(5),
   ]);
 
   if (campaign.error) throw new Error(campaign.error.message);
   if (!campaign.data) throw new Error(`No campaign found with id ${campaignId} (it may not exist or you may not have access).`);
+
+  const sheets = await loadPlayerSheets(ctx.supabase, campaignId, (party.data ?? []).map((m) => m.id as string));
 
   // The world block the AI generators read (#1226): premise, tone, lines and veils, and the truths known to all.
   const world = await loadWorldBlock(ctx.supabase, campaignId);
@@ -1102,7 +1107,12 @@ async function campaignOverview(ctx: ToolContext, args: Record<string, unknown>)
     campaign: campaign.data,
     world,
     // Each character's `class` is worked out from its class rows: no column of `party_members` holds it.
-    party: (party.data ?? []).map(({ classes, ...member }) => ({ ...member, class: classLabel(classes as ClassLabelRow[], { subclass: true }) || null })),
+    // `max_hp` is the maximum the rules give (the stored hit dice number plus what features and worn gear add, halved by 2014 Exhaustion 4), read for the whole party in one batch of sheet reads; `current_hp` is never above it.
+    party: (party.data ?? []).map(({ classes, conditions, ...member }) => {
+      const hp = playerHpMax(sheets, member.id as string, { max_hp: member.max_hp as number, conditions: conditions as AppliedCondition[] });
+      const max = hp === null ? (member.max_hp as number) : hp.max;
+      return { ...member, max_hp: max, current_hp: Math.min(member.current_hp as number, max), class: classLabel(classes as ClassLabelRow[], { subclass: true }) || null };
+    }),
     active_quests: quests.data ?? [],
     recent_notes: notes.data ?? [],
   };

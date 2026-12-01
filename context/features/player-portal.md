@@ -433,7 +433,7 @@ Some vault items carry their own in-world writing — a ledger's pages, a contra
 - The inventory item detail panel opens on an item that has content (`ItemDetailPanel.vue`, watched on the panel's open item id).
 - The journal's tome tab is opened, and again on every change to that tome's entries — which also covers a player's own new post, since `ItemDocumentSection` emits no distinct "posted" signal; the tab just watches the live entries query and re-marks read on any change while mounted.
 
-The tome-tab strip's own unread dot (`EntityNewDot`) is only an approximation of that: the exact rule would be the later of `content_updated_at` and the newest entry's `created_at`, but that needs a live `useItemEntries` query per tome held in the journal's parent view — an unbounded number of query hooks driven by a `v-for`, which fights Vue's one-composable-call-per-component-instance model. So the strip's dot keys off `content_updated_at` alone; opening the tab is what re-marks read against the live entries query, the accurate check.
+A tome is new until it is first opened; a later edit or entry does not light it again (#1318).
 
 ## Level-Up Wizard
 

@@ -1,7 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createSupabaseFake, type SupabaseFake } from "@/test/supabaseFake";
+import { NO_CASTING, type PlayerSheets } from "../../../../src/rules/fight/playerSheet";
+import { grantedOf } from "../../../../src/test/playerSheets";
 import { loadPartyMember } from "./characterIo";
+
+// The sheet loader is the rolls' and the fight's own (`loadPlayerSheets`); here it hands back what the test states of the character.
+const h = vi.hoisted(() => ({ features: [] as unknown[], levels: 5 }));
+vi.mock("../fightPlayerSheets.ts", () => ({
+  loadPlayerSheets: async (): Promise<PlayerSheets> => ({
+    members: [{ id: "m1", ruleset: "2014", class_choices: {}, str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10, proficiency_bonus: 3, saving_throw_proficiencies: [], wildshape_state: null, speed: 30, levels_spent: h.levels, custom_attacks: [], spell_slots: [] }],
+    inventory: [], items: [], beasts: [], casting: NO_CASTING, granted: { m1: grantedOf(...(h.features as never[])) },
+  }),
+}));
 
 // Whether the Narrator is told the played character may level up (#1021 row 27) is read by the campaign's own way of
 // levelling, as the sheet reads it. What would go wrong silently: a milestone campaign told by XP (or the reverse), or
@@ -73,5 +84,24 @@ describe("loadPartyMember: the character's classes", () => {
     expect([one?.className, one?.subclass]).toEqual(["Fighter", "Champion"]);
     const none = await load([]);
     expect([none?.className, none?.subclass]).toEqual([null, null]);
+  });
+});
+
+// The hit points the Narrator is told are the maximum the rules give, never the stored hit dice number, and the current never above it.
+describe("loadPartyMember: hit points", () => {
+  const toughness = { feature: { id: "dwarven-toughness", name: "Dwarven Toughness" }, mechanics: { passive: [{ kind: "hp_max", add: [{ kind: "level", of: "character", per: 1 }] }] } };
+  function load(row: Record<string, unknown>) {
+    const fake = createSupabaseFake();
+    fake.seed("party_members", [{ id: "m1", campaign_id: "c1", name: "Wren", level: 5, experience_points: 0, max_hp: 40, current_hp: 40, conditions: [], ...row }]);
+    fake.seed("campaigns", [{ id: "c1", party_level: null }]);
+    fake.seed("campaign_rules", []);
+    return loadPartyMember(fake.client as unknown as SupabaseClient, "c1", "m1");
+  }
+
+  it("adds what the features give, and halves it under 2014 Exhaustion 4", async () => {
+    h.features = [toughness];
+    expect((await load({}))?.hitPoints).toEqual({ current: 40, max: 45 });
+    expect((await load({ current_hp: 44, conditions: [{ name: "Exhaustion", level: 4 }] }))?.hitPoints).toEqual({ current: 22, max: 22 });
+    h.features = [];
   });
 });

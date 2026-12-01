@@ -66,6 +66,7 @@ function divineStrike(die: string, damageType?: string): FeatureMechanics {
         ...(damageType ? { damage_type: damageType } : {}),
         applies_to: "weapon",
         once_per_turn: true,
+        auto: true,
       },
     ],
   };

@@ -31,6 +31,8 @@ import { useUpdatePartyMember } from "@/composables/party/useParty";
 import { useConcentration } from "@/composables/party/useConcentration";
 import { sameConditions } from "@/rules/conditions";
 import { betterTempHp, formHpPools } from "@/rules/hitPoints";
+import { ownPools } from "@/rules/hpMax";
+import { useMemberHpMax } from "@/composables/party/useHpMax";
 import { damageOutcome, describeDamageOutcome, healingOutcome } from "@/rules/dying";
 import { useToast } from "@/composables/useToast";
 import type { PartyMember, PartyMemberUpdate } from "@/types/party.types";
@@ -73,7 +75,9 @@ function takeHpAmount(): number | null {
   return Number.isFinite(amount) && amount > 0 ? amount : null;
 }
 
-const hpPools = computed(() => formHpPools(member, wildshape));
+// The hit point maximum is the rules' answer, not the stored number: a heal stops at it and massive damage is measured against it.
+const { hp: memberHp } = useMemberHpMax(() => member);
+const hpPools = computed(() => formHpPools(ownPools(member, memberHp.value.max), wildshape));
 const criticalHit = ref(false);
 /** The critical-hit choice shows only for a character at 0 HP and not in a beast form. */
 const hitsDyingBody = computed(() => member.current_hp <= 0 && !wildshape);

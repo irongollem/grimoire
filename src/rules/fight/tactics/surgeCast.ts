@@ -13,7 +13,6 @@
 // Attack action made from the square it is on, never a walk (a walk after a cast is a different turn).
 // Pure and edge-importable (relative `.ts` imports only).
 
-import { allyEntryFeature } from "../allies/statBlock.ts";
 import type { TurnOption } from "../terrain/options/types.ts";
 
 /** How many first casts are weighed against what could follow them: the options assembly runs once for each. */
@@ -39,18 +38,18 @@ const isSafeCast = (o: TurnOption): boolean => o.kind === "spell" && o.spell !==
  * Whether `o` can be the extra action after a cast: another safe cast, or an Attack action (not the Action Surge entry itself: one surge is one extra
  * action) made without moving.
  */
-function isSecondAction(o: TurnOption): boolean {
+function isSecondAction(o: TurnOption, isSurgeEntry: (action: string) => boolean): boolean {
   if (isSafeCast(o)) return true;
-  if (o.kind !== "attack" || o.attack === null || o.attack.list !== "actions" || allyEntryFeature(o.attack.action) !== null) return false;
+  if (o.kind !== "attack" || o.attack === null || o.attack.list !== "actions" || isSurgeEntry(o.attack.action)) return false;
   return o.feet === null || o.feet === 0;
 }
 
 /**
  * The composite turns to add to the options: for each of the best `MAX_SURGE_FIRST_CASTS` safe casts, the cast followed by the best extra action
- * `after` finds (`after(first)` is every option the mover has once `first` is cast: the slot it takes is already spent there, and each option carries
+ * `after` finds (`isSurgeEntry` says which attack entries are the extra action itself: one surge is one extra action; `after(first)` is every option the mover has once `first` is cast: the slot it takes is already spent there, and each option carries
  * its numbers). Only a second action that adds value makes a composite; a cast whose surge would add nothing is not offered one.
  */
-export function surgeCasts(options: readonly TurnOption[], after: (first: TurnOption) => readonly TurnOption[]): TurnOption[] {
+export function surgeCasts(options: readonly TurnOption[], after: (first: TurnOption) => readonly TurnOption[], isSurgeEntry: (action: string) => boolean): TurnOption[] {
   const firsts = options
     .filter(isSafeCast)
     .map((option, order) => ({ option, order, value: unknownAddsNothing(valueOf(option)) }))
@@ -59,7 +58,7 @@ export function surgeCasts(options: readonly TurnOption[], after: (first: TurnOp
   const out: TurnOption[] = [];
   for (const { option: first } of firsts) {
     if (first.spell === undefined || first.spell === null) continue;
-    const seconds = after(first).filter(isSecondAction).map((option, order) => ({ option, order, value: unknownAddsNothing(valueOf(option)) })).sort((a, b) => b.value - a.value || a.order - b.order);
+    const seconds = after(first).filter((o) => isSecondAction(o, isSurgeEntry)).map((option, order) => ({ option, order, value: unknownAddsNothing(valueOf(option)) })).sort((a, b) => b.value - a.value || a.order - b.order);
     const best = seconds[0];
     if (best === undefined || best.value <= 0) continue;
     const secondDamage = best.option.kind === "spell" && best.option.spell ? unknownAddsNothing(best.option.spell.expectedDamage) : unknownAddsNothing(best.option.attack === null ? null : best.option.attack.expectedDamage);

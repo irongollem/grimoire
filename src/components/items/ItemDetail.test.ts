@@ -42,7 +42,7 @@ function base(over: Partial<Item> = {}): Item {
     armor: null, mechanics: {}, properties: [], charges: null, recharge: null, spell_ids: [], description: "",
     source: null, tags: [], bundle_items: null, image_url: null, is_arcane_focus: false, mundane_description: null,
     mundane_image_url: null, curse_description: null, campaign_id: null, dm_notes: null, content: null,
-    content_player_writable: false, content_updated_at: null, created_at: "", updated_at: "", ...over,
+    content_player_writable: false, created_at: "", updated_at: "", ...over,
   } as unknown as Item;
 }
 

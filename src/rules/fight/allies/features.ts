@@ -1,180 +1,95 @@
-// The class features a party member the AI plays (an ally, #1021) fights with, read from the sheet's own class rows and
-// the sheet's own feature catalogue (`SRD_2014_FEATURES`, `SRD_2024_FEATURES`), so a rule is written once: Sneak Attack's
-// dice are the catalogue's `scaling` at the class level, and which attacks it rides on is the catalogue rider's
-// `applies_to` read through `ridersFor` over the sheet's own `AttackShape`. Only what the catalogue cannot say lives here:
-// how many attacks the Attack action holds (no catalogue row carries Extra Attack; the sheet leaves it to the player).
-// Pure and edge-importable (relative `.ts` imports only).
+// What a party member the AI plays (an ally, #1021) does in a fight, read from the features it HOLDS (the granted `class_features` rows and
+// their `mechanics`, `PlayerSheets.granted`), never from a class, subclass or feature name: a homebrew class with the same data gets the same
+// thing (#911 wave 8). A feature says it is a self heal (a bonus action whose effect heals), a toggle that gives a condition, an extra action,
+// a bonus action of unarmed strikes, or the die of bare hands (`scaling.use`); this file finds those roles and pays their uses.
+// The riders that add damage to a hit are `riders.ts`. Pure and edge-importable (relative `.ts` imports only).
 
 import type { AppliedCondition } from "../../../types/condition.types.ts";
-import type { CharacterClass } from "../../../types/multiclass.types.ts";
 import type { RulesetKey } from "../../../types/ruleset.types.ts";
-import type { AttackShape } from "../../features/resolve.ts";
-import { ridersFor, scalingAt } from "../../features/resolve.ts";
-import { SRD_2014_FEATURES } from "../../features/catalogue/srd2014.ts";
-import { SRD_2024_FEATURES } from "../../features/catalogue/srd2024.ts";
-import type { FeatureMechanics, FeatureUses, UsesCost } from "../../features/mechanics.types.ts";
-import { rechargeAt, riderDice, usesMaxAt } from "../../features/resolve.ts";
+import type { Item } from "../../../types/item.types.ts";
+import { ridersFor, rechargeAt, scalingAt, sumAdds, usesMaxAt, valueAtLevel, type AttackShape } from "../../features/resolve.ts";
+import type { FeatureUses, UsesCost } from "../../features/mechanics.types.ts";
 import { payCost, remainingUses, type Remaining } from "../../features/uses.ts";
-import type { ResourcePool, StoredClassResources } from "../../features/characterFeatures.ts";
+import { activeToggles, isClassGrant, type GrantedFeature, type ResourcePool, type StoredClassResources } from "../../features/characterFeatures.ts";
+import { has, resolveAttacksPerAction } from "../../../systems/dnd5e/engine/resolve.ts";
+import type { DieSize } from "../../../lib/dice/dice.ts";
+import { parseExpression } from "../../../lib/dice/dice.ts";
 import { abilityMod } from "../../abilityScore.ts";
 import { proficiencyBonusOf } from "../../proficiencyBonus.ts";
-import type { PlayerSheetRow, PlayerSheets } from "../playerSheet.ts";
-import type { Item } from "../../../types/item.types.ts";
+import { d20Subject } from "../../d20.ts";
+import { memberGranted, playerD20Extras, type PlayerSheetRow, type PlayerSheets } from "../playerSheet.ts";
 import { isRangedWeaponItem } from "../../ammunition.ts";
 import { wornGearByMember } from "../../armorClass.ts";
 import { inventoryItemRef } from "../../../lib/itemRef.ts";
 
-/** The rows of a member's classes that the book's own class features hang on: the SRD classes, not a homebrew one that shares a name. */
-function systemClasses(classes: readonly CharacterClass[]): CharacterClass[] {
-  return classes.filter((c) => c.class_definition_kind === "system");
+const memberOf = (sheets: PlayerSheets, memberId: string): PlayerSheetRow | undefined => sheets.members.find((m) => m.id === memberId);
+
+/**
+ * The features a member fights with: those it holds, none while it is Wild Shaped (the form's body fights, PHB 2014 "Wild Shape") or
+ * when its row was not read.
+ */
+export function heldFeatures(sheets: PlayerSheets, memberId: string): readonly GrantedFeature[] {
+  const member = memberOf(sheets, memberId);
+  return member === undefined || member.wildshape_state !== null ? [] : memberGranted(sheets, memberId);
 }
 
-const levelIn = (classes: readonly CharacterClass[], name: string): number =>
-  systemClasses(classes).filter((c) => c.class_name.trim().toLowerCase() === name).reduce((sum, c) => sum + c.levels, 0);
+/** The level a held feature's numbers read: the granting class's, or the character's for a feat or a trait. */
+export const levelOfHeld = (granted: GrantedFeature, member: PlayerSheetRow): number => (isClassGrant(granted.grant) ? granted.grant.classLevel : member.levels_spent);
 
-/** What the sheet says beyond a class's level that Extra Attack reads: the edition, and the choices the sheet keeps (`class_choices`). */
-export interface ExtraAttackFacts {
-  ruleset: RulesetKey;
-  classChoices: Record<string, unknown>;
-}
+// ── Extra Attack ────────────────────────────────────────────────────────────────
 
-/** A name or names the sheet stored under a `class_choices` key (a pick is one string or a list of them), lower case. */
-function pickedIn(choices: Record<string, unknown>, key: string): string[] {
-  if (!Object.hasOwn(choices, key)) return [];
-  const value = choices[key];
-  const names = typeof value === "string" ? [value] : Array.isArray(value) ? value : [];
-  return names.filter((v): v is string => typeof v === "string").map((v) => v.trim().toLowerCase());
-}
-
-/** The level of the Bard's class row whose subclass is one of the colleges that gives Extra Attack (0 when there is none). */
-function extraAttackCollegeLevel(classes: readonly CharacterClass[], ruleset: RulesetKey): number {
-  // PHB 2014 College of Valor and Xanathar's College of Swords; the 2024 Player's Handbook has Valor and no Swords.
-  const colleges = ruleset === "2024" ? ["valor"] : ["valor", "swords"];
-  return systemClasses(classes)
-    .filter((c) => c.class_name.trim().toLowerCase() === "bard" && c.subclass_name !== null && colleges.includes(c.subclass_name.trim().toLowerCase().replace(/^college of /, "")))
-    .reduce((sum, c) => sum + c.levels, 0);
-}
-
-/** What one attack is, as far as Extra Attack cares: whether it is made with a weapon the Warlock's pact can bind (a held melee weapon, never bare hands). */
+/** What one attack is, as far as the attacks per action care: whether it is made with a weapon a pact could bind (a held melee weapon, never bare hands). */
 export interface ExtraAttackAttack {
   pactWeapon: boolean;
 }
 
 /**
- * RULE extra-attack (PHB 2014 "Extra Attack" of the Barbarian, Fighter, Monk, Paladin and Ranger; the 2024 Player's Handbook
- * gives the same classes the same feature): at 5th level the Attack action makes two attacks instead of one, and a Fighter makes
- * three at 11th and four at 20th level. The feature does not stack between classes ("if you gain Extra Attack from more than
- * one source, the extra attacks don't add"), so the best one counts. A level of Fighter counts only the Fighter's own levels,
- * and a homebrew class is not read. Also read here, each from the sheet's own record of the choice:
- * a Bard of the College of Valor (PHB 2014 and 2024) or the College of Swords (Xanathar's, 2014 only) makes two attacks from 6th Bard
- * level (the class row's `subclass_name`); a Warlock with the Thirsting Blade invocation (PHB 2014 "Eldritch Invocations", 5th-level
- * Warlock with the Pact of the Blade; PHB 2024 the same) attacks twice with the pact weapon, which is the one attack the Invocation
- * names, so it counts for `pactWeapon` attacks only. APP CONVENTION: the sheet does not record which weapon is the pact weapon, so
- * every held melee weapon of a Warlock with Pact of the Blade stands for it. Pact of the Blade is read from `pact_boon` (the 2014 Pact
- * Boon) or from `eldritch_invocations` (where the 2024 Pact of the Blade is an invocation); Thirsting Blade from `eldritch_invocations`.
- * Returns the attacks one Attack action holds for this attack, 1 when there is no Extra Attack.
+ * RULE extra-attack (PHB 2014 "Extra Attack"; PHB 2024 "Extra Attack", "Two Extra Attacks", "Three Extra Attacks"): the Attack action makes as many
+ * attacks as the best `attacks_per_action` effect the member holds gives at that feature's class level; "if you gain Extra Attack from more than one
+ * source, the extra attacks don't add", so the best counts (the engine's `resolveAttacksPerAction`). An effect limited to the pact weapon (Thirsting Blade)
+ * counts for an attack a pact could bind only when the member holds a feature that unlocks the pact weapon (Pact of the Blade). APP CONVENTION: the sheet
+ * does not record which weapon is the pact weapon, so every held melee weapon of such a member stands for it. 1 when nothing gives more.
  */
-export function attacksPerAttackAction(classes: readonly CharacterClass[], facts: ExtraAttackFacts, attack: ExtraAttackAttack): number {
-  let attacks = 1;
-  for (const name of ["barbarian", "monk", "paladin", "ranger"]) if (levelIn(classes, name) >= 5) attacks = Math.max(attacks, 2);
-  const fighter = levelIn(classes, "fighter");
-  if (fighter >= 20) attacks = Math.max(attacks, 4);
-  else if (fighter >= 11) attacks = Math.max(attacks, 3);
-  else if (fighter >= 5) attacks = Math.max(attacks, 2);
-  if (extraAttackCollegeLevel(classes, facts.ruleset) >= 6) attacks = Math.max(attacks, 2);
-  if (attack.pactWeapon && levelIn(classes, "warlock") >= 5) {
-    const invocations = pickedIn(facts.classChoices, "eldritch_invocations");
-    const blade = pickedIn(facts.classChoices, "pact_boon").includes("pact of the blade") || invocations.includes("pact of the blade");
-    if (blade && invocations.includes("thirsting blade")) attacks = Math.max(attacks, 2);
-  }
-  return attacks;
+export function attacksPerAttackAction(sheets: PlayerSheets, memberId: string, attack: ExtraAttackAttack): number {
+  const member = memberOf(sheets, memberId);
+  if (member === undefined) return 1;
+  const subject = d20Subject({ ...playerD20Extras(sheets, memberId), conditions: [] });
+  const ctx = { ruleset: member.ruleset };
+  const bound = attack.pactWeapon && has("pact_weapon", subject, ctx).value;
+  return resolveAttacksPerAction(subject, bound ? { ...ctx, attacksWith: "pact_weapon" } : ctx).value;
 }
 
-/** A catalogue feature's mechanics for this edition: the one the sheet itself resolves a character's feature to. */
-function catalogueRow(ruleset: RulesetKey, key2014: string, key2024: string): FeatureMechanics | undefined {
-  return ruleset === "2024" ? SRD_2024_FEATURES[key2024] : SRD_2014_FEATURES[key2014];
+// ── limited uses: the one mechanism every feature below spends through ──────────────────────────────
+
+/** Which held feature, and which of its sub-actions (null: the feature itself), a use is of. */
+export interface FeatureRef {
+  featureId: string;
+  action: string | null;
 }
 
-/** What Sneak Attack adds on a hit: its dice and the weapon-damage rule it rides, both the sheet's own. */
-export interface SneakAttack {
-  dice: string;
-}
-
-/**
- * RULE sneak-attack (PHB 2014 "Rogue: Sneak Attack"; PHB 2024 "Sneak Attack"): once per turn, a hit with a finesse or ranged
- * weapon adds the Rogue's Sneak Attack dice (1d6 at 1st level, one more every two levels) when the attacker has advantage
- * on the roll, or another enemy of the target is within 5 feet of it, is not incapacitated, and the attacker has no
- * disadvantage. The dice are the catalogue's `scaling` at the Rogue's level; the attacks it rides are the catalogue
- * rider's `applies_to` over the attack's sheet shape (`ridersFor`). Null when the member has no Rogue levels or this
- * attack is not one it rides (a spell, Unarmed Strike, a heavy melee weapon, a custom attack the sheet gave no shape).
- */
-export function sneakAttackFor(classes: readonly CharacterClass[], ruleset: RulesetKey, shape: AttackShape | null): SneakAttack | null {
-  const level = levelIn(classes, "rogue");
-  if (level < 1 || shape === null) return null;
-  const row = catalogueRow(ruleset, "srd_rogue_sneak-attack", "srd-2024_rogue_sneak-attack");
-  if (row === undefined || row.scaling === undefined || row.riders === undefined) return null;
-  if (ridersFor(row.riders, shape, new Set()).length === 0) return null;
-  const dice = scalingAt(row.scaling, level);
-  return dice === null ? null : { dice };
-}
-
-// ── limited uses: the one mechanism every class feature below spends through ────────────────────────────────
-
-/**
- * The features an ally spends a limited use of, each tied to the sheet's own catalogue row (the same `uses`, `toggle` and
- * `actions` the sheet resolves for a player) and the class level it is gained at. `minLevel` is the class table's: the
- * catalogue's by-level amounts already read 0 below it for Action Surge, but Rage and Second Wind are level 1 and the Monk's
- * Ki and Focus points begin at 2nd level (the catalogue gives `class_level`, which would read 1 at 1st level).
- */
-export type AllyFeature = "second_wind" | "action_surge" | "rage" | "flurry" | "paladins_smite";
-
-interface FeatureSource {
-  className: string;
-  minLevel: number;
-  key2014: string;
-  key2024: string;
-  /** The row's own action that carries the cost (Flurry of Blows spends Ki); absent: the use is spent by the feature itself. */
-  action?: string;
-}
-
-const SOURCES: Record<AllyFeature, FeatureSource> = {
-  second_wind: { className: "fighter", minLevel: 1, key2014: "srd_fighter_second-wind", key2024: "srd-2024_fighter_second-wind" },
-  action_surge: { className: "fighter", minLevel: 2, key2014: "srd_fighter_action-surge", key2024: "srd-2024_fighter_action-surge" },
-  rage: { className: "barbarian", minLevel: 1, key2014: "srd_barbarian_rage", key2024: "srd-2024_barbarian_rage" },
-  flurry: { className: "monk", minLevel: 2, key2014: "srd_monk_ki", key2024: "srd-2024_monk_monks-focus", action: "Flurry of Blows" },
-  // 2024 only: the 2014 catalogue has no such row, so a 2014 member reads no use of it (`featureUse` is null).
-  paladins_smite: { className: "paladin", minLevel: 2, key2014: "srd_paladin_paladins-smite", key2024: "srd-2024_paladin_paladins-smite" },
-};
-
-/** A feature the member has, with the pool it spends and what is left of it. */
+/** A feature the member holds, with the pool it spends and what is left of it. */
 export interface FeatureUse {
-  feature: AllyFeature;
+  ref: FeatureRef;
+  granted: GrantedFeature;
   classLevel: number;
   pool: ResourcePool;
   cost: UsesCost;
   /** What the sheet holds now: the stored entry, or the pool's maximum when none is stored (the sheet's own reading). */
   remaining: Remaining;
-  /** The catalogue row, for what the feature adds besides its cost (Rage's damage, the Martial Arts die). */
-  row: FeatureMechanics;
 }
 
-const classesOf = (sheets: PlayerSheets, memberId: string): CharacterClass[] => sheets.casting.classes.filter((c) => c.party_member_id === memberId);
-
 /**
- * The member's use of `feature`, or null when they do not have it: no book class levels at its level, a Wild Shaped member (the
- * form's body fights, PHB 2014 "Wild Shape"), or a row the catalogue does not hold. The pool's maximum is the sheet's own
- * `usesMaxAt` over the class level, so it follows the edition's table.
+ * The member's use of the feature `ref` names, or null when it does not hold it, is Wild Shaped, or the feature has no uses. The pool's maximum
+ * is the sheet's own `usesMaxAt` over the class level; the cost is the sub-action's, else the toggle's, else one use of the feature's own pool.
  */
-export function featureUse(sheets: PlayerSheets, memberId: string, feature: AllyFeature): FeatureUse | null {
-  const member = sheets.members.find((m) => m.id === memberId);
-  if (member === undefined || member.wildshape_state !== null) return null;
-  const source = SOURCES[feature];
-  const classLevel = levelIn(classesOf(sheets, memberId), source.className);
-  if (classLevel < source.minLevel) return null;
-  const row = catalogueRow(member.ruleset, source.key2014, source.key2024);
-  const uses: FeatureUses | undefined = row === undefined ? undefined : row.uses;
-  if (row === undefined || uses === undefined) return null;
-  const spends = source.action === undefined ? row.toggle?.spends : row.actions?.find((a) => a.name === source.action)?.spends;
+export function featureUse(sheets: PlayerSheets, memberId: string, ref: FeatureRef): FeatureUse | null {
+  const member = memberOf(sheets, memberId);
+  const granted = heldFeatures(sheets, memberId).find((g) => g.feature.id === ref.featureId);
+  if (member === undefined || granted === undefined) return null;
+  const uses: FeatureUses | undefined = granted.mechanics.uses;
+  if (uses === undefined) return null;
+  const classLevel = levelOfHeld(granted, member);
+  const spends = ref.action === null ? granted.mechanics.toggle?.spends : granted.mechanics.actions?.find((a) => a.name === ref.action)?.spends;
   const cost: UsesCost = spends === undefined ? { key: uses.key, amount: 1 } : spends;
   const scores = { str: member.str, dex: member.dex, con: member.con, int: member.int, wis: member.wis, cha: member.cha };
   const pool: ResourcePool = {
@@ -186,7 +101,7 @@ export function featureUse(sheets: PlayerSheets, memberId: string, feature: Ally
     pool: uses.pool,
     sources: [],
   };
-  return { feature, classLevel, pool, cost, remaining: remainingUses(member.class_resources === undefined ? {} : member.class_resources, [pool], cost.key), row };
+  return { ref, granted, classLevel, pool, cost, remaining: remainingUses(member.class_resources === undefined ? {} : member.class_resources, [pool], cost.key) };
 }
 
 /** Whether the use can be paid now. */
@@ -194,13 +109,19 @@ export function featureReady(use: FeatureUse | null): use is FeatureUse {
   return use !== null && use.remaining !== null && (use.remaining === "unlimited" || use.remaining >= use.cost.amount);
 }
 
+/** The ready use of a feature, or null: the question every role below asks. */
+const readyUse = (sheets: PlayerSheets, memberId: string, ref: FeatureRef): FeatureUse | null => {
+  const use = featureUse(sheets, memberId, ref);
+  return featureReady(use) ? use : null;
+};
+
 /**
  * The sheet's `class_resources` after the feature is used once (`payCost`, the sheet's own spend), or null when nothing is
  * written: the pool is unlimited (2014 Rage at 20th level) or cannot be paid.
  */
-export function featureSpend(sheets: PlayerSheets, memberId: string, feature: AllyFeature): StoredClassResources | null {
-  const use = featureUse(sheets, memberId, feature);
-  const member = sheets.members.find((m) => m.id === memberId);
+export function featureSpend(sheets: PlayerSheets, memberId: string, ref: FeatureRef): StoredClassResources | null {
+  const use = featureUse(sheets, memberId, ref);
+  const member = memberOf(sheets, memberId);
   if (!featureReady(use) || member === undefined || use.remaining === "unlimited" || use.remaining === null) return null;
   return payCost(member.class_resources === undefined ? {} : member.class_resources, [use.pool], use.cost);
 }
@@ -211,127 +132,147 @@ export function settleFeatureSpend(sheets: PlayerSheets, memberId: string, resou
   if (at !== -1) sheets.members[at] = { ...sheets.members[at], class_resources: resources };
 }
 
-/** The member's class rows, for a rule that reads levels (a bonus action, a die): the same rows `attacksPerAttackAction` reads. */
-export function memberClasses(sheets: PlayerSheets, memberId: string): CharacterClass[] {
-  return classesOf(sheets, memberId);
+// ── what a feature is for, read from its data ──────────────────────────────────────────────────────
+
+/** A bonus action that heals the creature itself and has a use left: its dice and what is added, rolled by the fight. */
+export interface SelfHeal {
+  ref: FeatureRef;
+  name: string;
+  counts: Partial<Record<DieSize, number>>;
+  modifier: number;
 }
 
-/** The Martial Arts die the Monk's catalogue row gives at this level ("d4" in 2014, "1d6" in 2024), or null for a member with no Monk levels. */
-export function martialArtsDie(sheets: PlayerSheets, memberId: string): string | null {
-  const member = sheets.members.find((m) => m.id === memberId);
-  const level = levelIn(classesOf(sheets, memberId), "monk");
-  if (member === undefined || member.wildshape_state !== null || level < 1) return null;
-  const row = catalogueRow(member.ruleset, "srd_monk_martial-arts", "srd-2024_monk_martial-arts");
-  return row === undefined || row.scaling === undefined ? null : scalingAt(row.scaling, level);
+/**
+ * RULE self-heal (PHB 2014 "Fighter: Second Wind"; PHB 2024 "Second Wind", and any feature whose row says so): a held feature that is a Bonus Action whose
+ * `effect` heals, with a use left, restores the dice at the class level plus what the effect adds (1d10 + the class level). Null when none is held
+ * and ready.
+ */
+export function selfHeal(sheets: PlayerSheets, memberId: string): SelfHeal | null {
+  const member = memberOf(sheets, memberId);
+  if (member === undefined) return null;
+  for (const g of heldFeatures(sheets, memberId)) {
+    const effect = g.mechanics.effect;
+    if (g.mechanics.activation !== "bonus_action" || effect === undefined || effect.kind !== "heal" || effect.dice === undefined) continue;
+    const ref: FeatureRef = { featureId: g.feature.id, action: null };
+    const use = readyUse(sheets, memberId, ref);
+    if (use === null) continue;
+    const dice = valueAtLevel(effect.dice, use.classLevel);
+    const parsed = parseExpression(dice);
+    if (parsed === null) continue;
+    const counts: Partial<Record<DieSize, number>> = {};
+    for (const t of parsed.terms) counts[t.sides as DieSize] = (counts[t.sides as DieSize] ?? 0) + t.count;
+    const mods = { str: abilityMod(member.str), dex: abilityMod(member.dex), con: abilityMod(member.con), int: abilityMod(member.int), wis: abilityMod(member.wis), cha: abilityMod(member.cha) };
+    const modifier = parsed.modifier + sumAdds(effect.add ?? [], effect.min, { classLevel: use.classLevel, proficiencyBonus: proficiencyBonusOf(member), abilityMods: mods });
+    return { ref, name: g.feature.name, counts, modifier };
+  }
+  return null;
 }
 
-/** The Strength and Dexterity modifiers, for the unarmed strike of a Monk (the better of the two). */
+/** A held feature's toggle that puts a condition on the creature when switched on in a fight (Rage: "Raging"). */
+export interface ConditionToggle {
+  ref: FeatureRef;
+  granted: GrantedFeature;
+  /** The toggle's key: the riders that need it name it (`requires_toggle`), and the sheet keeps it on as `<key>_active`. */
+  key: string;
+  label: string;
+  condition: string;
+}
+
+/** The held toggle that gives a condition, or null. Whether it can be paid is `featureReady`. */
+export function conditionToggle(sheets: PlayerSheets, memberId: string): ConditionToggle | null {
+  for (const g of heldFeatures(sheets, memberId)) {
+    const toggle = g.mechanics.toggle;
+    if (toggle === undefined || toggle.condition === undefined || g.mechanics.uses === undefined) continue;
+    return { ref: { featureId: g.feature.id, action: null }, granted: g, key: toggle.key, label: toggle.label, condition: toggle.condition };
+  }
+  return null;
+}
+
+/** Whether a rider of the toggle's feature (or another's that needs the toggle) rides this attack: the reason to switch it on for it. */
+export function toggleRides(sheets: PlayerSheets, memberId: string, toggle: ConditionToggle, shape: AttackShape | null): boolean {
+  if (shape === null) return false;
+  const on = new Set([toggle.key]);
+  return heldFeatures(sheets, memberId).some((g) => ridersFor(g.mechanics.riders ?? [], shape, on).some((r) => r.requires_toggle === toggle.key));
+}
+
+/**
+ * The condition `toggle` puts on `moverId`. The book's Rage lasts one minute (ten rounds) in 2014 and until the end of the bearer's next turn in 2024
+ * (`ragingCondition`); any other toggle's condition lasts a minute. Sourced on its own bearer with the toggle's label, which marks the condition as the one the
+ * server runs for this combatant.
+ */
+export function toggleCondition(toggle: Pick<ConditionToggle, "condition" | "label">, moverId: string, ruleset: RulesetKey): AppliedCondition {
+  return toggle.condition === RAGING ? ragingCondition(moverId, ruleset, toggle.label) : { name: toggle.condition, source: { id: moverId, spell: toggle.label }, ends: { kind: "rounds", remaining: 10 } };
+}
+
+/**
+ * The toggle the sheet says is already on (`class_choices.<key>_active`, switched on when a player starts it by hand, `withToggle`): a creature whose
+ * player started it before the fight. Null for a member with no such toggle, or Wild Shaped. The sheet keeps no time left, so the fight gives it the full duration.
+ */
+export function toggleOnSheet(sheets: PlayerSheets, memberId: string): ConditionToggle | null {
+  const member = memberOf(sheets, memberId);
+  const toggle = conditionToggle(sheets, memberId);
+  return member !== undefined && toggle !== null && activeToggles(member.class_choices).has(toggle.key) ? toggle : null;
+}
+
+/** A feature that gives one more action this turn (its `effect` is `extra_action`) and has a use left. */
+export function extraActionFeature(sheets: PlayerSheets, memberId: string): FeatureUse | null {
+  for (const g of heldFeatures(sheets, memberId)) {
+    if (g.mechanics.effect?.kind !== "extra_action") continue;
+    const use = readyUse(sheets, memberId, { featureId: g.feature.id, action: null });
+    if (use !== null) return use;
+  }
+  return null;
+}
+
+/** A Bonus Action of unarmed strikes (a sub-action whose effect is `unarmed_strikes`): how many, and what it spends (null: nothing, the free strike). */
+export interface StrikeAction {
+  ref: FeatureRef;
+  name: string;
+  count: number;
+  /** Whether it spends from a pool (it is ready only while one is left). */
+  costed: boolean;
+}
+
+/**
+ * The Bonus Actions of unarmed strikes the member can take now: each held feature's sub-action that is a Bonus Action whose effect is `unarmed_strikes`, with the count at
+ * its class level. A costed one needs its pool to have enough left. A free one (Martial Arts' bonus strike) is offered only while the member's bare hands are
+ * trained (`monkTraining`) when it holds the die of bare hands; one that holds none has nothing to ask.
+ */
+export function strikeActions(sheets: PlayerSheets, memberId: string): StrikeAction[] {
+  const member = memberOf(sheets, memberId);
+  if (member === undefined) return [];
+  const out: StrikeAction[] = [];
+  for (const g of heldFeatures(sheets, memberId)) {
+    for (const action of g.mechanics.actions ?? []) {
+      const effect = action.effect;
+      if (action.activation !== "bonus_action" || effect === undefined || effect.kind !== "unarmed_strikes" || effect.count === undefined) continue;
+      const level = levelOfHeld(g, member);
+      const count = valueAtLevel(effect.count, level);
+      if (count === null) continue;
+      const ref: FeatureRef = { featureId: g.feature.id, action: action.name };
+      const costed = action.spends !== undefined;
+      if (costed ? readyUse(sheets, memberId, ref) === null : unarmedDie(sheets, memberId) !== null && monkTraining(sheets, memberId) === null) continue;
+      out.push({ ref, name: action.name, count, costed });
+    }
+  }
+  return out;
+}
+
+// ── the die of bare hands ─────────────────────────────────────────────────────────────────────────
+
+/** The die the member's bare hands deal at its level ("d4" in 2014, "1d6" in 2024: the held scaling whose `use` is `unarmed_die`), or null for a member that has none. */
+export function unarmedDie(sheets: PlayerSheets, memberId: string): string | null {
+  const member = memberOf(sheets, memberId);
+  if (member === undefined) return null;
+  for (const g of heldFeatures(sheets, memberId)) {
+    const scaling = g.mechanics.scaling;
+    if (scaling !== undefined && scaling.use === "unarmed_die") return scalingAt(scaling, levelOfHeld(g, member));
+  }
+  return null;
+}
+
+/** The Strength and Dexterity modifiers, for the unarmed strike of a creature with the die of bare hands (the better of the two). */
 export const bestOfStrAndDex = (member: Pick<PlayerSheetRow, "str" | "dex">): number => Math.max(abilityMod(member.str), abilityMod(member.dex));
-
-/**
- * RULE rage (PHB 2014 "Barbarian: Rage"; PHB 2024 "Rage"): while raging, a Strength weapon attack adds the Rage Damage (+2 at 1st
- * level, +3 at 9th, +4 at 16th) and the Barbarian has resistance to bludgeoning, piercing and slashing damage. The damage is the
- * catalogue's `scaling`, and the attacks it rides are the catalogue riders' `applies_to` over the attack's sheet shape with the
- * `rage` toggle on (`ridersFor`); the 2024 rider also rides an Unarmed Strike. Null when the member has no Rage, or the attack is not one
- * it rides.
- */
-export function rageDamageFor(sheets: PlayerSheets, memberId: string, shape: AttackShape | null): number | null {
-  const use = featureUse(sheets, memberId, "rage");
-  if (use === null || shape === null || use.row.riders === undefined || use.row.scaling === undefined) return null;
-  if (ridersFor(use.row.riders, shape, new Set(["rage"])).length === 0) return null;
-  const dice = scalingAt(use.row.scaling, use.classLevel);
-  const amount = dice === null ? Number.NaN : Number(dice);
-  return Number.isInteger(amount) ? amount : null;
-}
-
-/** The damage a Rage resists (PHB 2014 and 2024 "Rage"). */
-export const RAGE_RESISTANCES = ["bludgeoning", "piercing", "slashing"] as const;
-
-/** The name of the condition a Rage puts on the Barbarian (and the one the damage and the resistance read). */
-export const RAGING = "Raging";
-
-/** What a Divine Smite adds to a hit: the slot it spends (null for the free cast of 2024's Paladin's Smite) and the radiant dice, as separate parts of the hit. */
-export interface DivineSmite {
-  slotLevel: number | null;
-  dice: string[];
-  /** 2024: the smite is a spell cast as a Bonus Action after the hit, so it needs the Bonus Action. 2014: a feature, no action. */
-  needsBonusAction: boolean;
-}
-
-/**
- * RULE divine-smite (PHB 2014 "Paladin: Divine Smite", from 2nd level; PHB 2024 "Divine Smite", a spell the Paladin always has prepared from
- * 2nd level): on a hit with a melee weapon attack, spend a spell slot for 2d8 radiant damage plus 1d8 for each slot level above 1st (at most
- * 5d8), and 1d8 more against a fiend or an undead. In 2014 it costs nothing but the slot; in 2024 it is cast as a Bonus Action after the
- * hit. The dice are the catalogue rider's own (`riderDice` over the slot spent, the fixed die of its fiend and undead rider); the attacks it rides are its
- * `applies_to` over the attack's sheet shape (`ridersFor`). The 2024 spell uses the same dice, so the one catalogue row serves both editions.
- * RULE paladins-smite (PHB 2024 "Paladin's Smite", 2nd level): the 2024 Paladin "can cast it once without expending a spell slot" and regains that on a Long Rest: a 1st-level cast
- * (2d8, the spell's base) that spends the sheet's `paladins_smite` use, not a slot. APP CONVENTION: it is the cast taken first while the use is left, as it costs no slot.
- * APP CONVENTION otherwise, the ally's tactic and not a rule of the book: it spends the lowest slot the Paladin has unspent (the thrifty choice, the slots being what its spells want too).
- * Not modelled: Pact Magic slots for a smite as a separate choice (the lowest slot of either pool is taken).
- */
-export function divineSmiteFor(sheets: PlayerSheets, memberId: string, shape: AttackShape | null, againstFiendOrUndead: boolean): DivineSmite | null {
-  const member = sheets.members.find((m) => m.id === memberId);
-  if (member === undefined || member.wildshape_state !== null || shape === null) return null;
-  if (levelIn(classesOf(sheets, memberId), "paladin") < 2) return null;
-  const riders = SRD_2014_FEATURES["srd_paladin_divine-smite"]?.riders;
-  if (riders === undefined || ridersFor(riders, shape, new Set()).length === 0) return null;
-  const slotted = riders.find((r) => r.dice.kind === "slot");
-  const fixed = riders.find((r) => r.dice.kind === "fixed");
-  if (slotted === undefined) return null;
-  // Only 2024 has the use (the 2014 catalogue holds no `paladins_smite` row, so a 2014 member reads none).
-  const free = featureReady(featureUse(sheets, memberId, "paladins_smite"));
-  const slot = free ? undefined : member.spell_slots.filter((s) => s.level >= 1 && s.used < s.max).sort((a, b) => a.level - b.level)[0];
-  if (!free && slot === undefined) return null;
-  const base = riderDice(slotted, { scalingValue: null, slotLevel: slot === undefined ? 1 : slot.level });
-  if (base === null) return null;
-  const extra = againstFiendOrUndead && fixed !== undefined ? riderDice(fixed, { scalingValue: null }) : null;
-  return { slotLevel: slot === undefined ? null : slot.level, dice: extra === null ? [base] : [base, extra], needsBonusAction: member.ruleset === "2024" };
-}
-
-/**
- * RULE improved-divine-smite (PHB 2014 "Paladin: Improved Divine Smite", 11th level: "Whenever you hit a creature with a melee weapon, the creature takes an extra 1d8 radiant
- * damage"; PHB 2024 "Radiant Strikes", 11th level: the same extra 1d8 Radiant damage "when you hit a target with a melee weapon or an Unarmed Strike"). No slot, no use, no
- * limit of once a turn: it rides every melee hit, and a critical doubles its die like any other. The die is the 2014 catalogue row's (`srd_paladin_improved-divine-smite`: the 2024
- * catalogue has no row for Radiant Strikes, and the dice are the same). Null for a member under 11th Paladin level, a Wild Shaped one, or an attack it does not ride.
- */
-export function improvedSmiteFor(sheets: PlayerSheets, memberId: string, shape: AttackShape | null): string | null {
-  const member = sheets.members.find((m) => m.id === memberId);
-  // A Wild Shaped member has no attack shape (`allyAttackShape`), so it reads null here too.
-  if (member === undefined || shape === null) return null;
-  if (levelIn(classesOf(sheets, memberId), "paladin") < 11) return null;
-  const rider = SRD_2014_FEATURES["srd_paladin_improved-divine-smite"]?.riders?.[0];
-  if (rider === undefined) return null;
-  // 2024 adds the Unarmed Strike to the melee weapon the 2014 rider rides.
-  const rides = ridersFor([rider], shape, new Set()).length > 0 || (member.ruleset === "2024" && shape.kind === "unarmed");
-  return rides ? riderDice(rider, { scalingValue: null }) : null;
-}
-
-/**
- * The Raging condition. PHB 2014 "Rage": one minute, ten rounds, which also ends it with the fight (`conditionsAfterFight` drops a condition with an end).
- * PHB 2024 "Rage": it lasts until the end of the Barbarian's next turn, so it is a `turn` end on the bearer, and the Barbarian carries it on by
- * attacking on that turn (`rage.ts`). A condition applied during the bearer's own turn survives that turn's end, so a Rage started this turn lasts
- * through the next one, as the book says.
- */
-export function ragingCondition(moverId: string, ruleset: RulesetKey): AppliedCondition {
-  const ends: AppliedCondition["ends"] = ruleset === "2024" ? { kind: "turn", at: "end", of: "self" } : { kind: "rounds", remaining: 10 };
-  return { name: RAGING, source: { id: moverId, spell: "Rage" }, ends };
-}
-
-/** The Rage condition for this member's edition (their sheet's ruleset): what starting a Rage, or the sheet's own rage, puts on them. */
-export function ragingConditionFor(sheets: PlayerSheets, memberId: string, instanceId: string): AppliedCondition | null {
-  const member = sheets.members.find((m) => m.id === memberId);
-  return member === undefined ? null : ragingCondition(instanceId, member.ruleset);
-}
-
-/**
- * Whether the sheet says this member is already raging (`class_choices.rage_active`, the feature toggle the sheet switches on when a player
- * starts a Rage, `withToggle`): a Barbarian whose player raged by hand before the fight. False for a member with no Rage, or Wild Shaped.
- * The sheet keeps no time left, so the fight gives it the full minute.
- */
-export function rageStartedOnSheet(sheets: PlayerSheets, memberId: string): boolean {
-  const member = sheets.members.find((m) => m.id === memberId);
-  return member !== undefined && member.class_choices.rage_active === true && featureUse(sheets, memberId, "rage") !== null;
-}
 
 /**
  * RULE monk-weapons (PHB 2014 "Monk: Martial Arts", "Monk Weapons": shortswords and any simple melee weapons that don't have the two-handed or heavy property;
@@ -350,7 +291,7 @@ export function isMonkWeapon(item: Item, ruleset: RulesetKey): boolean {
   return shortsword || (simple && !properties.includes("two-handed") && !properties.includes("heavy"));
 }
 
-/** What a Monk's Martial Arts gives this member right now: the die, or null when it does not apply (`monkTraining`). */
+/** What a creature's bare-hands training gives it right now: the die, or null when it does not apply (`monkTraining`). */
 export interface MonkTraining {
   die: string;
   ruleset: RulesetKey;
@@ -359,11 +300,11 @@ export interface MonkTraining {
 /**
  * RULE martial-arts-conditions (PHB 2014 "Monk: Martial Arts": the benefits apply "while you are unarmed or wielding only monk weapons, and you aren't wearing
  * armor or wielding a shield"; PHB 2024 "Martial Arts": "while you are unarmed or using only Monk weapons and you aren't wearing armor or wielding a Shield").
- * Null for a member with no Monk levels (`martialArtsDie`), a Wild Shaped one, one wearing body armor or holding a shield, or holding a weapon that is not a monk weapon.
+ * Null for a member that holds no die of bare hands (`unarmedDie`), a Wild Shaped one, one wearing body armor or holding a shield, or holding a weapon that is not a monk weapon.
  */
 export function monkTraining(sheets: PlayerSheets, memberId: string): MonkTraining | null {
-  const member = sheets.members.find((m) => m.id === memberId);
-  const die = martialArtsDie(sheets, memberId);
+  const member = memberOf(sheets, memberId);
+  const die = unarmedDie(sheets, memberId);
   if (member === undefined || die === null) return null;
   const worn = wornGearByMember(sheets.inventory, sheets.items)[memberId] ?? [];
   if (worn.some((g) => (g.slot === "body" && g.item.item_type === "armor") || g.item.item_type === "shield")) return null;
@@ -374,4 +315,23 @@ export function monkTraining(sheets: PlayerSheets, memberId: string): MonkTraini
     if (item !== undefined && item.item_type === "weapon" && !isMonkWeapon(item, member.ruleset)) return null;
   }
   return { die, ruleset: member.ruleset };
+}
+
+// ── the Raging condition ──────────────────────────────────────────────────────────────────────────
+
+/**
+ * The name of the condition a Rage puts on a creature: the one condition whose end the book states by edition (`ragingCondition`) and whose damage
+ * and resistance the engine's condition table gives. Keyed on the condition, not on a class or a feature: any toggle that gives it ends the same way.
+ */
+export const RAGING = "Raging";
+
+/**
+ * The Raging condition. PHB 2014 "Rage": one minute, ten rounds, which also ends it with the fight (`conditionsAfterFight` drops a condition with an end).
+ * PHB 2024 "Rage": it lasts until the end of the bearer's next turn, so it is a `turn` end on the bearer, and it is carried on by
+ * attacking on that turn (`rage.ts`). A condition applied during the bearer's own turn survives that turn's end, so a Rage started this turn lasts
+ * through the next one, as the book says. `label` is the toggle's, which marks the condition as the one the server runs.
+ */
+export function ragingCondition(moverId: string, ruleset: RulesetKey, label: string): AppliedCondition {
+  const ends: AppliedCondition["ends"] = ruleset === "2024" ? { kind: "turn", at: "end", of: "self" } : { kind: "rounds", remaining: 10 };
+  return { name: RAGING, source: { id: moverId, spell: label }, ends };
 }

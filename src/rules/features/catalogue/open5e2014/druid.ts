@@ -385,6 +385,7 @@ export const DRUID_FEATURES: FeatureCatalogue = {
         damage_type: "acid",
         applies_to: "melee_weapon",
         once_per_turn: false,
+        auto: true,
         requires_toggle: "ooze_form",
       },
     ],
