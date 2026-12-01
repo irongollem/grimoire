@@ -23,7 +23,7 @@ export const turnkey9: ReelScene = {
   camera: {
     drift: 0.004,
     push: PUSH,
-    path: [lookAt(0, 512, 900), lookAt(2.4, 512, 900), lookAt(5.4, 530, 620), lookAt(8.4, 530, 620), lookAt(10.4, 512, 672), lookAt(20, 512, 672)],
+    path: [lookAt(0, 512, 900), lookAt(2.4, 512, 900), lookAt(5.4, 530, 690), lookAt(8.4, 530, 690), lookAt(10.4, 520, 705), lookAt(20, 520, 705)],
   },
   seed: 1276,
   story: [

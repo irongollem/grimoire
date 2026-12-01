@@ -26,7 +26,7 @@ export const turnkey6: ReelScene = {
   size: FRAME,
   loop: LOOP,
   duration: 13,
-  camera: { drift: 0.004, push: PUSH, path: [lookAt(0, 512, 800), lookAt(1.5, 512, 800), lookAt(7, 514, 600), lookAt(19, 514, 590)] },
+  camera: { drift: 0.004, push: PUSH, path: [lookAt(0, 512, 800), lookAt(1.5, 512, 800), lookAt(7, 514, 535), lookAt(9, 514, 500), lookAt(19, 514, 500)] },
   seed: 1276,
   story: [
     { text: "Psst. I heard the teeth.", at: [0.6, 4.0] },
