@@ -147,12 +147,13 @@ const lantern: Layer[] = [
 ];
 const treesAt = watchStack.findIndex((item) => item.kind === "layer" && item.id === "trees");
 
-/** 10: roll for perception, and the end of it: eyes, and one lantern among them. */
+/** 10: the night watch, and the end of the escape: eyes, and one lantern among them. */
 export const turnkey10: ReelScene = {
   ...watch,
   id: "turnkey-10",
-  loop: 34,
-  duration: 17,
+  title: "Eyes in the trees",
+  loop: 36,
+  duration: 18,
   // Less of a climb and less of a push than the silent watch, and a little to the left, so the dog stays in the picture.
   camera: { ...watch.camera, push: 0.07, path: (watch.camera.path ?? []).map((p) => ({ ...p, x: p.x - 105, y: Math.max(p.y, 70) })) },
   stack: [...watchStack.slice(0, treesAt), ...lantern, ...watchStack.slice(treesAt), ...ground, dog],
@@ -162,8 +163,9 @@ export const turnkey10: ReelScene = {
     { text: "Then he isn't.", at: [7.7, 9.3] },
     { text: "Eyes, in the trees. And a lantern.", at: [9.5, 13.5] },
   ],
-  caption: "Roll for perception.",
-  captionAt: [13.8, 17],
+  // Not a perception roll: they have been seen. The fire and the sword are both in the picture.
+  caption: "Do you douse the fire, or draw your sword?",
+  captionAt: [13.7, 18],
   coverAt: 13,
   sound: {
     ambience: [
@@ -175,7 +177,7 @@ export const turnkey10: ReelScene = {
         { src: "trk10-line-2.wav", at: 4.9, lasts: 2.3 },
         { src: "trk10-line-3.wav", at: 7.8, lasts: 0.88 },
         { src: "trk10-line-4.wav", at: 9.6, lasts: 3.65 },
-        { src: "trk10-line-5.wav", at: 14.1, lasts: 1.15 },
+        { src: "trk10-line-5.wav", at: 14.0, lasts: 2.74 },
       ]),
     ],
   },
