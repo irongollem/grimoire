@@ -336,4 +336,10 @@ describe("thrownDropOf", () => {
   it("describes a weapon its wielder knows, and says they knew it", () => {
     expect(thrownDropOf(row(true), dagger)).toMatchObject({ rarity: "rare", imageUrl: "/true.webp", description: "It drinks blood.", identified: true });
   });
+
+  // Bug caught (#1372): a thrown +1 dagger coming back unattuned, or a weapon nobody was attuned to coming back attuned.
+  it("says who was attuned to it", () => {
+    const thrown = (is_attuned: boolean) => thrownDropOf({ ...row(true), is_attuned, carried_by: "pm-1" }, dagger).attunedMemberId;
+    expect([thrown(true), thrown(false)]).toEqual(["pm-1", null]);
+  });
 });
