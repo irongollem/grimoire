@@ -6435,7 +6435,6 @@ export type Database = {
           conceptual_key: string | null
           content: string | null
           content_player_writable: boolean
-          content_updated_at: string | null
           cost: string | null
           created_at: string
           curse_description: string | null
@@ -6485,7 +6484,6 @@ export type Database = {
           conceptual_key?: string | null
           content?: string | null
           content_player_writable?: boolean
-          content_updated_at?: string | null
           cost?: string | null
           created_at?: string
           curse_description?: string | null
@@ -6535,7 +6533,6 @@ export type Database = {
           conceptual_key?: string | null
           content?: string | null
           content_player_writable?: boolean
-          content_updated_at?: string | null
           cost?: string | null
           created_at?: string
           curse_description?: string | null
@@ -17173,7 +17170,6 @@ export type Database = {
           conceptual_key: string | null
           content: string | null
           content_player_writable: boolean
-          content_updated_at: string | null
           cost: string | null
           created_at: string
           curse_description: string | null

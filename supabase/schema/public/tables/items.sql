@@ -50,7 +50,6 @@ CREATE TABLE public.items (
     ai_provenance jsonb,
     content text,
     content_player_writable boolean DEFAULT false NOT NULL,
-    content_updated_at timestamp with time zone,
     armor jsonb,
     mechanics jsonb DEFAULT '{}'::jsonb NOT NULL,
     CONSTRAINT items_armor_object CHECK (((armor IS NULL) OR (jsonb_typeof(armor) = 'object'::text))),
@@ -95,11 +94,6 @@ ALTER TABLE ONLY public.items
 --
 ALTER TABLE ONLY public.items
     ADD CONSTRAINT items_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
-
---
--- Name: items items_content_updated_at; Type: TRIGGER; Schema: public; Owner: -
---
-CREATE TRIGGER items_content_updated_at BEFORE INSERT OR UPDATE ON public.items FOR EACH ROW EXECUTE FUNCTION public.items_touch_content_updated_at();
 
 --
 -- Name: items items_guard_content_author; Type: TRIGGER; Schema: public; Owner: -
@@ -175,11 +169,6 @@ COMMENT ON COLUMN public.items.content IS 'In-world written content (Tiptap JSON
 -- Name: COLUMN items.content_player_writable; Type: COMMENT; Schema: public; Owner: -
 --
 COMMENT ON COLUMN public.items.content_player_writable IS 'When true, campaign members may append item_entries to this item.';
-
---
--- Name: COLUMN items.content_updated_at; Type: COMMENT; Schema: public; Owner: -
---
-COMMENT ON COLUMN public.items.content_updated_at IS 'Bumped by trigger when content changes; player unread dots key on this rather than updated_at so unrelated item edits do not re-flag.';
 
 --
 -- Name: COLUMN items.mechanics; Type: COMMENT; Schema: public; Owner: -

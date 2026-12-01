@@ -442,11 +442,6 @@ export function buildCopyPlan(
     delete payload.source_revision;
   }
 
-  if (table === "items") {
-    // Trigger-owned (items_touch_content_updated_at) — never write it from the client.
-    delete payload.content_updated_at;
-  }
-
   payload.campaign_id = targetCampaignId;
   // The copying account owns its copy, not the source row's owner — a co-DM
   // copying the campaign owner's row must end up owning the copy, and RLS

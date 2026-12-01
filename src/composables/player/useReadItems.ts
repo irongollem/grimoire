@@ -1,4 +1,4 @@
-import { computed } from "vue";
+import { computed, onBeforeUnmount } from "vue";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
 import { MY_UNREAD_KEY, UNREAD_KINDS, type UnreadRow } from "@/composables/player/useMyUnread";
@@ -105,5 +105,16 @@ export function useMarkRead() {
     onSettled: (_data, _err, { entityType }) => {
       if ((UNREAD_KINDS as readonly string[]).includes(entityType)) void qc.invalidateQueries({ queryKey: MY_UNREAD_KEY });
     },
+  });
+}
+
+/**
+ * Marks read, as the page is left, what it showed that was new: for a page whose things are read in full without a click. On the
+ * way out and not on sight, so the dot is still there to be seen. `isNew` is the caller's, from the markers it already reads.
+ */
+export function useReadOnLeave(entityType: string, shownIds: () => readonly string[], isNew: (id: string) => boolean): void {
+  const { mutate } = useMarkRead();
+  onBeforeUnmount(() => {
+    for (const entityId of shownIds()) if (isNew(entityId)) mutate({ entityType, entityId });
   });
 }

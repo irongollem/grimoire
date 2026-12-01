@@ -134,7 +134,7 @@ Costs inherent to that shape:
 ## 5. Naming and conventions (A-)
 
 - No `srd_*` tables, columns or functions in `public`; shared content is `library_*` throughout. Pass.
-- `updated_at` triggers: 139 use `update_updated_at()` (the sanctioned form). Two tables carry an `updated_at` column with no trigger: `ai_model_pricing` and `encounter_state_player_updates`. The latter is an append-style table so the column may be insert-only; `ai_model_pricing` is admin-edited config where a stale `updated_at` is misleading. One additional trigger function, `items_touch_content_updated_at`, is a deliberate per-column variant.
+- `updated_at` triggers: 139 use `update_updated_at()` (the sanctioned form). Two tables carry an `updated_at` column with no trigger: `ai_model_pricing` and `encounter_state_player_updates`. The latter is an append-style table so the column may be insert-only; `ai_model_pricing` is admin-edited config where a stale `updated_at` is misleading.
 - RLS: every table has RLS enabled (zero without). 168 tables carry policies; the 8 embedding tables, `parental_consent_requests` and `session_proposal_invites` are deny-all by design (documented in CLAUDE.md as the `rls_enabled_no_policy` category). The CRUD four-policy pattern is not universal: 50-odd tables have fewer than four commands. Spot checks show these are server-written tables (ledgers, jobs, config) where writes go through RPCs; that is a convention variance and not a hole.
 - Types: no `timestamp without time zone`, no `uuid_generate_*`, 6 enums against 251 CHECK constraints (CHECK is the dominant idiom, which is consistent).
 - Outliers: 24 tables use text PKs (all shared content, expected). `library_art_staging`, `library_art_defaults`, `*_art_canonical` follow the `library_*` rule.

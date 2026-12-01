@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, computed, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import DowntimeActivityCard from "@/components/downtime/DowntimeActivityCard.vue";
 import DowntimeOutcomeVignette from "@/components/downtime/DowntimeOutcomeVignette.vue";
@@ -11,7 +11,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useSharedNpcs } from "@/composables/npcs/useNpcs";
 import { usePlayerItemProjection } from "@/composables/items/useItems";
 import { useStoredItemRefs } from "@/composables/items/useStoredItemRefs";
-import { useReadItems, useMarkRead } from "@/composables/player/useReadItems";
+import { useReadItems, useMarkRead, useReadOnLeave } from "@/composables/player/useReadItems";
 import {
   useDowntimeBalance,
   useDowntimeDraws,
@@ -171,11 +171,8 @@ function onOpenOutcome(outcomeId: string) {
   markRead.mutate({ entityType: "downtime_outcome", entityId: outcomeId });
 }
 
-// The vignette is readable without a click, so seeing it is reading it. Marked on the way out, not on sight: a dot that
-// went as the page opened would never be seen.
-onBeforeUnmount(() => {
-  for (const { outcome } of myOutcomes.value) if (isNew(outcome.id)) markRead.mutate({ entityType: "downtime_outcome", entityId: outcome.id });
-});
+// The vignette is readable without a click, so seeing it is reading it.
+useReadOnLeave("downtime_outcome", () => myOutcomes.value.map((entry) => entry.outcome.id), isNew);
 </script>
 
 <template>

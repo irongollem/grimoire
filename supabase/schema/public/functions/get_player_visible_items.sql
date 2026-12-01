@@ -76,7 +76,6 @@ begin
     i.ai_provenance,
     case when v.item_id is not null and not v.all_identified then null else private.withhold_secret_blocks(i.content) end,
     i.content_player_writable,
-    i.content_updated_at,
     i.armor,
     case when v.item_id is not null and not v.all_identified then '{}'::jsonb else i.mechanics end
   from items i
