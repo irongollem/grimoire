@@ -1,7 +1,6 @@
 <template>
   <div class="rounded-lg border border-border bg-card/50 p-3 flex flex-col gap-2" data-test="comes-on">
     <h3 class="text-eyebrow font-bold text-muted-foreground">Comes on</h3>
-    <p class="font-stat text-base" data-test="comes-on-line">{{ line }}</p>
     <ul class="flex flex-wrap gap-2">
       <li v-for="b in bases.items" :key="b.item">
         <button
@@ -22,7 +21,6 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
 import FocalImage from "@/components/common/media/FocalImage.vue";
 import { useItemsByIds } from "@/composables/items/useItemsByIds";
 import type { ItemBases } from "@/types/itemRules.types";
@@ -33,5 +31,4 @@ const picked = defineModel<string | null>("picked", { required: true });
 
 const { data: rows } = useItemsByIds(() => bases.items.map((b) => b.item));
 const nameOf = (id: string) => rows.value.get(id)?.name ?? id;
-const line = computed(() => bases.items.map((b) => nameOf(b.item)).join(", "));
 </script>

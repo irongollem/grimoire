@@ -1,20 +1,17 @@
 import type { CurrencyConfig } from "@/lib/currency/currency";
-import type { ItemRarity } from "@/types/item.types";
+import { RARITY_VALUE_GP } from "@/rules/items/magicItemPrice";
+import { ITEM_RARITIES, ITEM_RARITY_LABELS, type ItemRarity } from "@/types/item.types";
 
 /**
- * DMG Table 7-1 price guidance, keyed by rarity. This is 5e data and it is
- * written in gold pieces, so it is text rather than a `Coins` map: it is
- * guidance for a DM to read, not a price anyone pays.
+ * What a magic item is worth by rarity (`RARITY_VALUE_GP`: the 2024 values, used for both editions), as guidance for a DM to read. It is 5e data
+ * written in gold pieces, so it is text rather than a `Coins` map: it is guidance, not a price anyone pays.
  */
-export const DND5E_RARITY_PRICE_HINTS: Partial<Record<ItemRarity, string>> = {
-  mundane:   "Mundane: market price",
-  common:    "Common: ~50–100 gp",
-  uncommon:  "Uncommon: ~101–500 gp",
-  rare:      "Rare: ~501–5,000 gp",
-  very_rare: "Very Rare: ~5,001–50,000 gp",
-  legendary: "Legendary: 50,000+ gp",
-  artifact:  "Artifact: priceless",
-};
+function hintFor(rarity: ItemRarity): string {
+  if (rarity === "mundane") return "Mundane: market price";
+  if (rarity === "artifact") return "Artifact: priceless";
+  const value = RARITY_VALUE_GP[rarity];
+  return value === undefined ? "" : `${ITEM_RARITY_LABELS[rarity]}: ${value.toLocaleString("en-US")} gp, half that if it is used up`;
+}
 
 /**
  * The hint for a rarity, or "" when the campaign's currency has no gold piece:
@@ -22,5 +19,6 @@ export const DND5E_RARITY_PRICE_HINTS: Partial<Record<ItemRarity, string>> = {
  */
 export function rarityPriceHint(rarity: string | null | undefined, currency: CurrencyConfig): string {
   if (!currency.denominations.some((d) => d.key === "gp")) return "";
-  return DND5E_RARITY_PRICE_HINTS[(rarity ?? "") as ItemRarity] ?? "";
+  const known = ITEM_RARITIES.find((r) => r === rarity);
+  return known === undefined ? "" : hintFor(known);
 }

@@ -170,7 +170,7 @@ describe("ItemSheet on bases (#1359)", () => {
   it("an entry lists the bases it comes on, with their names", () => {
     baseRows.map = new Map([["srd_longsword", row("srd_longsword", "Longsword")], ["srd_greatsword", row("srd_greatsword", "Greatsword")]]);
     const w = mountEntry();
-    expect(w.get("[data-test=comes-on-line]").text()).toBe("Longsword, Greatsword");
+    expect(w.findAll("[data-test=comes-on-base]").map((b) => b.text())).toEqual(["Longsword", "Greatsword"]);
     expect(w.findAll("[data-test=comes-on-base]")).toHaveLength(2);
   });
 

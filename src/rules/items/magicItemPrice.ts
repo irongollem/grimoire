@@ -5,7 +5,7 @@ import type { Item, ItemRarity } from "../../types/item.types.ts";
  * it is made from; a consumable's is half its rarity's. Used for both editions: 2014 prices magic items too vaguely to play with
  * (the maintainer, 1 Dec 2026). A cost the entry states itself is the DM's own and stands.
  */
-const RARITY_VALUE_GP: Partial<Record<ItemRarity, number>> = { common: 100, uncommon: 400, rare: 4000, very_rare: 40000, legendary: 200000 };
+export const RARITY_VALUE_GP: Partial<Record<ItemRarity, number>> = { common: 100, uncommon: 400, rare: 4000, very_rare: 40000, legendary: 200000 };
 
 const GP_PER: Record<string, number> = { cp: 0.01, sp: 0.1, ep: 0.5, gp: 1, pp: 10 };
 
