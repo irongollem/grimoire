@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { pinnedCliVersion, sameSignature, splitDump, throwawayConfig } from "./snapshot.mjs";
+import { pinnedCliVersion, sameSignature, splitDump, tableColumnsModule, throwawayConfig } from "./snapshot.mjs";
 
 const block = (name: string, type: string, schema: string, sql: string) =>
   `--\n-- Name: ${name}; Type: ${type}; Schema: ${schema}; Owner: -\n--\n\n${sql}\n\n`;
@@ -139,5 +139,46 @@ describe("splitDump", () => {
     expect(() =>
       splitDump(dump(block("Foo", "TABLE", "public", "CREATE TABLE public.\"Foo\" ();"), block("foo", "TABLE", "public", "CREATE TABLE public.foo ();"))),
     ).toThrow(/case-insensitive/);
+  });
+});
+
+describe("tableColumnsModule", () => {
+  const types = `export type Database = {
+  graphql_public: {
+    Tables: {
+      other: {
+        Insert: {
+          nope?: string
+        }
+      }
+    }
+  }
+  public: {
+    Tables: {
+      items: {
+        Row: {
+          id: string
+          worked_out: Json | null
+        }
+        Insert: {
+          id?: string
+          name: string
+          total?: never
+        }
+        Update: {
+          id?: string
+        }
+      }
+    }
+  }
+}`;
+  // Bug: a computed field or a generated column listed as one to insert, so a file that carries it is refused; or another schema's table.
+  it("lists what a row can be inserted with, and nothing else", () => {
+    const text = tableColumnsModule(types);
+    expect(text).toContain('  items: "id name",\n');
+    expect(text).not.toMatch(/worked_out|total|nope|other/);
+  });
+  it("refuses types it cannot read, rather than writing an empty list that drops every column", () => {
+    expect(() => tableColumnsModule("export type Database = {}")).toThrow(/no public Tables/);
   });
 });
