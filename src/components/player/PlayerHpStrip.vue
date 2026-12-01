@@ -13,7 +13,7 @@
     >
       <div class="flex items-baseline gap-1.5">
         <span class="text-title font-bold leading-none" :class="hpColor">{{ displayHp }}</span>
-        <span class="text-body text-muted-foreground">/ {{ displayMaxHp }} HP</span>
+        <span class="text-body text-muted-foreground" :title="wildshape ? '' : memberHp.tip">/ {{ displayMaxHp }} HP</span>
         <span v-if="member.temp_hp" class="text-label text-tone-info">+{{ member.temp_hp }} temp</span>
       </div>
       <PlayerHpControls :member="member" :wildshape="wildshape" compact />
@@ -25,6 +25,7 @@
 import { computed, useTemplateRef, watch } from "vue";
 import { useElementSize } from "@vueuse/core";
 import { hpTextClass } from "@/components/player/hpDisplay";
+import { useMemberHpMax } from "@/composables/party/useHpMax";
 import PlayerHpControls from "@/components/player/PlayerHpControls.vue";
 import type { PartyMember } from "@/types/party.types";
 import type { WildshapeState } from "@/types/encounter.types";
@@ -45,7 +46,8 @@ const strip = useTemplateRef<HTMLElement>("strip");
 const { height: measured } = useElementSize(strip, undefined, { box: "border-box" });
 watch([measured, () => visible], () => { stripHeight.value = visible ? measured.value : 0; }, { immediate: true });
 
-const displayHp = computed(() => wildshape?.beast_hp ?? member.current_hp);
-const displayMaxHp = computed(() => wildshape?.beast_max_hp ?? member.max_hp);
+const { hp: memberHp } = useMemberHpMax(() => member);
+const displayHp = computed(() => wildshape?.beast_hp ?? memberHp.value.current);
+const displayMaxHp = computed(() => wildshape?.beast_max_hp ?? memberHp.value.max);
 const hpColor = computed(() => hpTextClass(displayHp.value, displayMaxHp.value));
 </script>

@@ -107,6 +107,14 @@ describe("computeOptions", () => {
     expect(dash?.distanceFeet).toBe(15);
   });
 
+  // Bug caught: the budget put the conditions on a second time (a speed already halved by Exhaustion halved again), so a creature that could
+  // reach its target was offered a Dash instead. Exhaustion 2 under 2014 halves 30 to 15: the squares beside a hero 4 away are 15 ft off.
+  it("puts a condition on the speed once", async () => {
+    const tired = wolf({ conditions: [{ name: "Exhaustion", level: 2 }] });
+    const r = await ask({ combatants: [tired, hero(4, 0)] });
+    expect(ids(r)).toContain("attack:actions:Bite:pc");
+  });
+
   it("gives a player Dodge and movement only, at the sheet's speed", async () => {
     // The hero (0,3) has speed 25 on the sheet; the wolf is at (3,3). No stat block, so no attack. A Dash (50 ft) reaches the
     // squares beside the wolf at x=2: 2 steps, 10 ft; the top row (2,2). A player is also offered Flee (the farthest square from the wolf).
@@ -214,6 +222,16 @@ describe("computeOptions for an ally", () => {
   it("fails if an ally with a sheet is not offered the attacks that sheet makes", async () => {
     const r = await ask({ combatants: [hero(0, 3, { faction_id: "m" }), wolf({ faction_id: "p", position: { x: 1, y: 3 } })], sheets: SAM, speeds: [{ id: "pm-pc", speed: 25 }] }, "pc");
     expect(ids(r)).toContain("attack:actions:Unarmed Strike:wolf");
+  });
+
+  // Bug caught: an ally walked at the stored 25 ft, so the speed its Fast Movement makes (35) never reached the options. The wolf stands 8 away:
+  // the squares beside it are 7 steps, 35 ft off.
+  it("works an ally's reach out from the features its sheet holds", async () => {
+    const fast = { feature: { id: "fm", name: "Fast Movement" }, mechanics: { passive: [{ kind: "speed", mode: "walk", op: "add", value: [{ kind: "flat", value: 10 }] }] } };
+    const combatants = [hero(0, 3, { faction_id: "m" }), wolf({ faction_id: "p", position: { x: 8, y: 3 } })];
+    const fastSheets = { ...SAM, features: { "pm-pc": [fast] } } as unknown as PlayerSheets;
+    expect(ids(await ask({ combatants, sheets: fastSheets, speeds: [{ id: "pm-pc", speed: 25 }] }, "pc"))).toContain("attack:actions:Unarmed Strike:wolf");
+    expect(ids(await ask({ combatants, sheets: SAM, speeds: [{ id: "pm-pc", speed: 25 }] }, "pc"))).not.toContain("attack:actions:Unarmed Strike:wolf");
   });
 
   // Bug caught: the DM's list for a caster ally leaving out its spells, or counting a cast the fight already tallied twice. Level 5 Wizard

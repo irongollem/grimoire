@@ -4,7 +4,7 @@ import type { RulesetKey } from "../../../types/ruleset.types.ts";
 import type { RollMode } from "../dice/rollMode.ts";
 import type { AbilityKey, D20Roll } from "./effects.types.ts";
 import { boonAc, SPELL_EFFECT_CONDITIONS } from "./conditionEffects.ts";
-import { resolveAc, resolveAutoCrit, resolveD20, resolveSpeed, speedIsStopped } from "./resolve.ts";
+import { resolveAc, resolveAutoCrit, resolveD20, resolveHpMax, resolveSpeed, speedIsStopped } from "./resolve.ts";
 import type { EngineSubject } from "./subject.types.ts";
 
 /**
@@ -125,6 +125,13 @@ describe("Speed", () => {
   }
 
   // PHB 2014 Appendix A: level 2 halves the speed, level 5 sets it to 0. SRD 5.2: -5 feet per level.
+  // Bug: Exhaustion 4 left the maximum whole, or halved it in 2024, where level 4 is only a -8 on d20 Tests.
+  it("2014 Exhaustion halves the hit point maximum from 4 on; 2024 never does", () => {
+    const at = (ruleset: RulesetKey, level: number) => resolveHpMax(creature([{ name: "Exhaustion", level }]), { ruleset }, 40).value;
+    expect([1, 2, 3, 4, 5, 6].map((l) => at("2014", l))).toEqual([40, 40, 40, 20, 20, 20]);
+    expect([4, 5, 6].map((l) => at("2024", l))).toEqual([40, 40, 40]);
+  });
+
   it("2014 Exhaustion halves the speed at 2 and stops it at 5; 2024 takes 5 feet per level and never stops it by itself", () => {
     const at = (ruleset: RulesetKey, level: number) => resolveSpeed(creature([{ name: "Exhaustion", level }]), { ruleset }).value;
     expect([1, 2, 3, 4, 5, 6].map((l) => at("2014", l))).toEqual([30, 15, 15, 15, 0, 0]);

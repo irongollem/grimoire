@@ -19,6 +19,15 @@ vi.mock("@/composables/party/useCharacterClasses", async (orig) => ({
   useAllCampaignCharacterClasses: (await import("@/test/classRowsByIds")).campaignClassRows(() => mocks.classes as never[]),
 }));
 
+vi.mock("@/composables/features/useGrantedClassFeatures", async (orig) => {
+  const { ref: r } = await import("vue");
+  return { ...(await orig<object>()), useCampaignGrants: () => ({ ready: r(true), grantedFor: () => [], settled: () => Promise.resolve() }) };
+});
+vi.mock("@/composables/party/useWornGear", async () => {
+  const { ref: r } = await import("vue");
+  return { useWornGear: () => ({ wornGearFor: () => [], isReady: r(true) }) };
+});
+
 function c(id: string, over: Partial<RunCombatant> = {}): RunCombatant {
   return {
     instance_id: id, type: "monster", name: id, faction_id: "enemy", initiative: 10, hp: 12, max_hp: 20, ac: "14",
@@ -114,7 +123,7 @@ describe("PlayTurnCard", () => {
   });
 
   it("lists a character's attacks on the card, under their own name, not a pointer to the sheet", async () => {
-    const pm = { id: "pm", level: 5, speed: 30 } as PartyMember;
+    const pm = { id: "pm", level: 5, speed: 30, class_choices: {}, origin_grants: { species: null, background: null }, unspent_levels: 0, proficiency_bonus: 2, str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10, conditions: [] } as unknown as PartyMember;
     const { w } = setup({ type: "player", party_member_id: "pm", monster_id: undefined }, [pm]);
     expect(w.get("[data-testid=pc-attacks]").text()).toBe("pm Ogre");
     expect(w.text()).not.toContain("on the full sheet");
@@ -122,13 +131,13 @@ describe("PlayTurnCard", () => {
 
   // Bug caught: the card's attacks rolled without the combatant, so a poisoned character attacked at no disadvantage.
   it("hands the character's attacks the combatant, so its conditions bear on the roll", () => {
-    const pm = { id: "pm", level: 5, speed: 30 } as PartyMember;
+    const pm = { id: "pm", level: 5, speed: 30, class_choices: {}, origin_grants: { species: null, background: null }, unspent_levels: 0, proficiency_bonus: 2, str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10, conditions: [] } as unknown as PartyMember;
     const { w } = setup({ type: "player", party_member_id: "pm", monster_id: undefined, conditions: [{ name: "Poisoned" }] }, [pm]);
     expect(w.get("[data-testid=pc-attacks-conditions]").text()).toBe("Poisoned");
   });
 
   it("describes a character by every class they hold, not the primary alone (#1284)", () => {
-    const pm = { id: "pm", level: 7, speed: 30 } as PartyMember;
+    const pm = { id: "pm", level: 7, speed: 30, class_choices: {}, origin_grants: { species: null, background: null }, unspent_levels: 0, proficiency_bonus: 2, str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10, conditions: [] } as unknown as PartyMember;
     const row = (class_name: string, levels: number, is_primary: boolean, sort_order: number) => ({ party_member_id: "pm", class_name, levels, is_primary, sort_order });
     const turn = { type: "player" as const, party_member_id: "pm", monster_id: undefined };
     mocks.classes = [row("Fighter", 4, true, 0), row("Wizard", 3, false, 1)];

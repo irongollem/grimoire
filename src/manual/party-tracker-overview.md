@@ -30,17 +30,18 @@ Note: the tracker sorts by rolled initiative once **every** member has one recor
 On each character's card:
 
 1. Enter an amount in the numeric field and click **Damage** or **Heal** to adjust current HP (damage draws from temporary HP first). **Heal** also clears recorded death saves.
+Hit points are measured against the maximum the rules give: the hit dice number plus what the character's features and gear add, halved while a 2014 character has Exhaustion level 4 or more. Hover the maximum to see where it comes from. A **Heal** and a long rest stop at it, and the hit points shown never pass it.
 2. Click **+Temp** to grant temporary HP: it takes whichever is higher, the existing amount or the new one, rather than stacking them.
 3. When a character drops to 0 HP, three success pips and three failure pips appear: click them to record death saves. Three successes shows **Stable**. Three failures shows **Dead** with two buttons: **Revive**, and **Mark as fallen…**, which opens the Hall of the Fallen dialog. Nobody is marked fallen on their own: see [Hall of the Fallen](#hall-of-the-fallen). A **Critical hit** checkbox appears beside the HP controls while a character is at 0 HP, so a hit that counts double adds two failures.
 4. Click **Condition** to open the list of conditions not already applied, and add one. Under the heading **Spell effects**, the list also offers **Mage Armor**: put it on a character and their Armor Class becomes 13 plus Dexterity while they wear no armor (a shield is fine), and the Armor Class breakdown says so. Taking the chip off ends it. Pick **Cursed…** from the bottom of that list to name a custom curse and add it as its own chip.
 5. Toggle **Inspiration** with the sparkle icon on the card.
 6. Under the character's name, a **with [name]** tag shows when another player is looking after the character for the evening, and the eye icon previews the player's view (see [Inviting Players](#inviting-players)).
 
-Passive skills (AC, Speed, Perception, Insight, Investigation, Arcana, History, Nature, Religion) and any saving-throw proficiencies are shown read-only on the card: they're calculated from the character sheet, not edited here.
+Passive skills (AC, Speed, Perception, Insight, Investigation, Arcana, History, Nature, Religion) and any saving-throw proficiencies are shown read-only on the card: they're calculated from the character sheet, not edited here. Speed counts what the character wears and holds (Fast Movement, heavy armor that is too heavy for them, a species' wings or fins) and any condition on them; hover it to see why, and a shaped druid shows the beast's speeds.
 
 ## Editing a character
 
-Click a hero's name to open their character sheet, the same sheet the player sees plus your own **DM notes** box, the character's connections and everything that mentions them. From there **Edit** opens the full editor across four tabs: **Identity**, **Stats**, **Proficiencies**, **Persona** (**Export Sheet** prints it, and the **⋯** menu has **Retire…** and **Mark as fallen…**). The Stats tab is where you set ability scores, max/current/temp HP, AC, speed, initiative bonus, a carry-capacity override, and spell slots.
+Click a hero's name to open their character sheet, the same sheet the player sees plus your own **DM notes** box, the character's connections and everything that mentions them. From there **Edit** opens the full editor across four tabs: **Identity**, **Stats**, **Proficiencies**, **Persona** (**Export Sheet** prints it, and the **⋯** menu has **Retire…** and **Mark as fallen…**). The Stats tab is where you set ability scores, max HP from hit dice (what a feature or an item adds, such as Dwarven Toughness or Tough, is added on top wherever hit points are shown, so type only the hit dice part), current and temp HP, AC, speed, initiative bonus, a carry-capacity override, and spell slots.
 
 - Save with **Save Changes** (editing) or **Add to Party** (creating).
 - **Detach from party** appears instead of **Remove from party** when the character is a durable one a player owns: detaching hands it back to them rather than deleting it.

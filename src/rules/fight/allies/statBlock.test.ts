@@ -48,7 +48,16 @@ describe("allyStatBlock", () => {
   // one (PHB 2014 "Armor Class": 10 + Dexterity modifier unarmoured, Dex 16 is +3).
   it("carries the sheet's scores, speed and armour class", () => {
     const block = allyStatBlock(sheets(), "pm-1");
-    expect(block).toMatchObject({ armor_class: 13, speed: "25 ft.", str: 8, dex: 16, int: 14 });
+    expect(block).toMatchObject({ armor_class: 13, speed: "25 ft", str: 8, dex: 16, int: 14 });
+  });
+
+  // Bug caught: an ally the server plays walked at the stored number, so Fast Movement never reached the Narrator's moves; and the block
+  // carried a condition (Grappled) the fight puts on again, so the speed was stopped twice.
+  it("states the speed the features and gear make, and leaves conditions to the fight", () => {
+    const fast = { feature: { id: "fm", name: "Fast Movement" }, mechanics: { passive: [{ kind: "speed", mode: "walk", op: "add", value: [{ kind: "flat", value: 10 }] }] } };
+    const withFeature = { ...sheets(), features: { "pm-1": [fast] } } as unknown as PlayerSheets;
+    expect(allyStatBlock(withFeature, "pm-1")?.speed).toBe("35 ft");
+    expect(allyStatBlock(withFeature, "pm-1", undefined, false, [{ name: "Grappled" }])?.speed).toBe("35 ft");
   });
 
   // Bug caught: the Improvised Weapon row (no proficiency, any object) turned into an attack the ally can make.

@@ -104,7 +104,7 @@
             <span class="text-label-lg font-semibold text-muted-foreground flex-1">
               HP
               <span class="ml-2 text-sm font-bold" :class="hpColor(displayHp, displayMaxHp)">{{ displayHp }}</span>
-              <span class="text-muted-foreground font-normal"> / {{ displayMaxHp }}</span>
+              <span class="text-muted-foreground font-normal" :title="member.wildshape_state ? '' : memberHp.tip"> / {{ displayMaxHp }}</span>
               <span v-if="member.temp_hp > 0" class="ml-1 text-ink-info font-bold">+{{ member.temp_hp }} tmp</span>
               <span
                 v-if="member.wildshape_state"
@@ -178,7 +178,7 @@
         <!-- Key stats grid -->
         <KeyStatGrid>
           <KeyStat label="AC" :value="displayAc" :title="acTitle" />
-          <KeyStat label="Speed" :value="`${displaySpeed} ft`" />
+          <KeyStat label="Speed" :value="displaySpeed.text" :title="displaySpeed.tip" />
           <KeyStat label="Perception" :value="passivePerception">
             <AwarenessRollButton
               v-if="awarenessOn"
@@ -264,7 +264,7 @@ import { useToast } from "@/composables/useToast";
 import { sameConditions } from "@/rules/conditions";
 import { damageOutcome, describeDamageOutcome, healingOutcome } from "@/rules/dying";
 import { useUpdatePartyMember } from "@/composables/party/useParty";
-import { provideCharacterRuleset } from "@/composables/rules/useRuleset";
+import { provideCharacterRuleset, useTableRuleset } from "@/composables/rules/useRuleset";
 import { useArmorClass } from "@/composables/party/useArmorClass";
 import { describeAc } from "@/rules/armorClass";
 import { useReadItems } from "@/composables/player/useReadItems";
@@ -282,7 +282,10 @@ import { placeRoute } from "@/lib/locations/placeRoute";
 import FocalImage from "@/components/common/media/FocalImage.vue";
 import { useLowArt } from "@/composables/useLowArt";
 import { formPortrait } from "@/lib/wildshapePortrait";
-import { walkingSpeed } from "@/lib/movement";
+import { characterSpeeds, speedLine } from "@/rules/fight/creatureSpeed";
+import { memberD20Extras } from "@/composables/encounters/runnerD20";
+import { useCampaignGrants } from "@/composables/features/useGrantedClassFeatures";
+import { useWornGear } from "@/composables/party/useWornGear";
 import DollAskNotice from "./DollAskNotice.vue";
 import CompanionCard from "./CompanionCard.vue";
 import KeyStat from "./KeyStat.vue";
@@ -290,6 +293,8 @@ import KeyStatGrid from "./KeyStatGrid.vue";
 import PartyConditionsPanel from "./PartyConditionsPanel.vue";
 import PartyDeathSaves from "./PartyDeathSaves.vue";
 import { betterTempHp, formHpPools } from "@/rules/hitPoints";
+import { ownPools } from "@/rules/hpMax";
+import { useHpMax } from "@/composables/party/useHpMax";
 import type { PartyMember, PartyMemberUpdate } from "@/types/party.types";
 import { passiveScore } from "@/rules/skillCheck";
 import { useCampaignJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
@@ -373,18 +378,35 @@ const portrait = computed(() => {
   const form = member.wildshape_state;
   return formPortrait(member, form, form ? storedMonsters.value.get(form.monster_id)?.image_url : null);
 });
-// A wild-shaped member moves at the beast's walking speed.
+// How fast the member is: the rules' answer, with features, worn gear and conditions in it; a wild-shaped member moves at the beast's
+// speeds, with its gear left out, as the sheet does.
+const speedGrants = useCampaignGrants();
+const speedGear = useWornGear();
+const { ruleset: speedRuleset } = useTableRuleset();
 const displaySpeed = computed(() => {
   const form = member.wildshape_state;
-  const beast = form ? storedMonsters.value.get(form.monster_id) : undefined;
-  return walkingSpeed(beast?.stat_block.speed) ?? member.speed;
+  const block = form ? storedMonsters.value.get(form.monster_id)?.stat_block : undefined;
+  const extras = speedGrants.ready.value
+    ? memberD20Extras(member, speedGrants.grantedFor(member), block ?? null, { worn: speedGear.wornGearFor(member.id), ready: speedGear.isReady.value })
+    : {};
+  return speedLine(
+    characterSpeeds({
+      member,
+      form: form ? { speed: block?.speed } : null,
+      creature: { conditions: member.conditions, ...extras },
+      ruleset: speedRuleset.value,
+    }),
+  );
 });
-const displayHp = computed(() => member.wildshape_state?.beast_hp ?? member.current_hp);
-const displayMaxHp = computed(() => member.wildshape_state?.beast_max_hp ?? member.max_hp);
+// The maximum is the rules' answer (the stored hit dice number plus what its features and gear add, halved by 2014 Exhaustion 4).
+const { hpFor } = useHpMax();
+const memberHp = computed(() => hpFor(member));
+const displayHp = computed(() => member.wildshape_state?.beast_hp ?? memberHp.value.current);
+const displayMaxHp = computed(() => member.wildshape_state?.beast_max_hp ?? memberHp.value.max);
 
 /** HP pools as the shared arithmetic sees them — beast form included, so a
  *  wildshaped druid takes damage on the beast's HP here too, not their own. */
-const hpPools = computed(() => formHpPools(member, member.wildshape_state));
+const hpPools = computed(() => formHpPools(ownPools(member, memberHp.value.max), member.wildshape_state));
 
 const toast = useToast();
 const criticalHit = ref(false);

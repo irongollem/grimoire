@@ -10,6 +10,7 @@
  */
 import type { ByLevel } from "../../../rules/features/mechanics.types.ts";
 import type { SkillKey } from "../../../types/party.types.ts";
+import type { DefenseBypass } from "../../../types/statBlock.types.ts";
 
 /** The six abilities (the same union as `AbilityKey` in rules/characterCreation.ts). */
 export type AbilityKey = "str" | "dex" | "con" | "int" | "wis" | "cha";
@@ -55,8 +56,11 @@ export type D20Roll =
   | { roll: "death_save" }
   | { roll: "concentration" };
 
-/** The body armour a `when` can ask about: a kind, "not_heavy" (none, light or medium), or "any" (some body armour is worn: Defense). */
-export const WHEN_ARMORS = ["none", "light", "medium", "heavy", "not_heavy", "any"] as const;
+/**
+ * The body armour a `when` can ask about: a kind, "not_heavy" (none, light or medium), "light_or_none" (none or light: "you cannot
+ * fly while wearing medium or heavy armor"), or "any" (some body armour is worn: Defense).
+ */
+export const WHEN_ARMORS = ["none", "light", "medium", "heavy", "not_heavy", "light_or_none", "any"] as const;
 export type WhenArmor = (typeof WHEN_ARMORS)[number];
 
 /**
@@ -74,6 +78,8 @@ export type When = {
   /** The granting item is equipped / attuned. */
   equipped?: boolean;
   attuned?: boolean;
+  /** The bearer's Strength score is below this (heavy armour that asks for more than the wearer has). */
+  strength_below?: number;
   /** The edition the effect belongs to, for a rule that differs between 2014 and 2024. */
   ruleset?: "2014" | "2024";
 };
@@ -86,6 +92,8 @@ export const SENSES = ["darkvision", "blindsight", "tremorsense", "truesight", "
 export type SenseKind = (typeof SENSES)[number];
 export const DEFENSE_LEVELS = ["resistance", "immunity", "vulnerability"] as const;
 export type DefenseLevel = (typeof DEFENSE_LEVELS)[number];
+/** The word a `defense` uses for every damage type at once ("resistance to all damage"); `except` then names the types it leaves out. */
+export const ALL_DAMAGE = "all";
 export const PROMPT_TRIGGERS = ["turn_start", "turn_end", "short_rest", "long_rest"] as const;
 export type PromptTrigger = (typeof PROMPT_TRIGGERS)[number];
 /** What a feature, spell or item can switch on for its bearer. */
@@ -115,12 +123,22 @@ export type PassiveEffect = { when?: When; side?: Side } & (
   | { kind: "armor_restriction"; forbids: RestrictedGear[] }
   /** `mode` is the movement it is about, or all of them. `value` is summed; `as_walk` takes none. */
   | { kind: "speed"; mode: Movement | "all"; op: SpeedOp; value: Amount[] }
+  /** Added: armour never slows the bearer (2014 Dwarf): a negative speed `add` from an item that asks for Strength does not count. */
+  | { kind: "armor_speed_exempt" }
   /** Counts as this many size categories larger for carrying (Powerful Build: 1). */
   | { kind: "size"; purpose: "carry"; steps: number }
   | { kind: "sense"; sense: SenseKind; feet: number }
-  | { kind: "defense"; level: DefenseLevel; damage_types: string[] }
+  /**
+   * `damage_types` are damage types, or `["all"]` for every one except those in `except` (Petrified: resistance to all damage;
+   * Rage-like "all damage except psychic"). `unless`: the defense does not count against damage with that property
+   * ("nonmagical attacks" is `unless: ["magical"]`, as a stat block's printed defenses say it).
+   */
+  | { kind: "defense"; level: DefenseLevel; damage_types: string[]; unless?: DefenseBypass[]; except?: string[] }
+  /** SRD condition names ("Poisoned"): the bearer cannot be given them by a save-imposed effect. */
   | { kind: "condition_immunity"; conditions: string[] }
   | { kind: "hp_max"; add: Amount[] }
+  /** Added: the hit point maximum, after every `hp_max` add, is multiplied by `factor` (2014 Exhaustion 4: 0.5), rounded down. Factors multiply. */
+  | { kind: "hp_max_multiply"; factor: number }
   /** The count at the nearest level at or below the granting class level; `only` limits it to one kind of attack. */
   | { kind: "attacks_per_action"; count: ByLevel<number>; only?: "pact_weapon" }
   /** A natural roll this high or higher is a critical hit (Champion: 19). */
@@ -146,11 +164,13 @@ export const PASSIVE_EFFECT_KINDS = [
   "ac_floor",
   "armor_restriction",
   "speed",
+  "armor_speed_exempt",
   "size",
   "sense",
   "defense",
   "condition_immunity",
   "hp_max",
+  "hp_max_multiply",
   "attacks_per_action",
   "crit_range",
   "condition",

@@ -108,7 +108,7 @@
         <div class="flex items-baseline gap-1.5">
           <span class="text-label text-muted-foreground">Hit points</span>
           <span class="text-title font-bold leading-none" :class="hpColor">{{ displayHp }}</span>
-          <span class="text-body text-muted-foreground">/ {{ displayMaxHp }}</span>
+          <span class="text-body text-muted-foreground" :title="wildshape ? '' : memberHp.tip">/ {{ displayMaxHp }}</span>
           <AppButton
             v-if="member.temp_hp"
             variant="link"
@@ -228,7 +228,7 @@
         <dt class="text-center text-label leading-tight text-muted-foreground">
           <span class="@3xl:hidden">{{ cs.short }}</span><span class="@max-3xl:hidden">{{ cs.label }}</span>
         </dt>
-        <dd class="relative flex h-12 w-full items-center justify-center text-heading font-bold leading-none text-foreground @3xl:w-16">
+        <dd class="relative flex h-12 w-full items-center justify-center text-heading font-bold leading-none text-foreground @3xl:w-16" :title="cs.title">
           <svg
             v-if="cs.shield"
             viewBox="0 0 40 48"
@@ -258,6 +258,10 @@
     <p v-if="sensesText" class="basis-full text-caption text-muted-foreground @3xl:basis-auto @3xl:max-w-48 @3xl:pt-1">
       <span class="font-semibold">Senses:</span> {{ sensesText }}
     </p>
+    <p v-if="speed.others" class="basis-full text-caption text-muted-foreground @3xl:basis-auto @3xl:max-w-48 @3xl:pt-1" data-testid="other-speeds">
+      <span class="font-semibold">Also moves:</span> {{ speed.others }}
+    </p>
+    <CharacterDefenses :grants="defenseGrants" class="basis-full" />
   </div>
   </div>
 </template>
@@ -294,14 +298,18 @@ import type { PartyMember } from "@/types/party.types";
 import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
 import { xpForNextLevel, xpForLevel } from "@/types/party.types";
 import { useLevelUp } from "@/composables/party/useLevelUp";
+import { useMemberHpMax } from "@/composables/party/useHpMax";
 import type { WildshapeState } from "@/types/encounter.types";
 import { useFormPortraits } from "@/composables/party/useFormPortraits";
-import { walkingSpeed } from "@/lib/movement";
 import { useAllSpecies } from "@/composables/rules/useSpecies";
 import { useIsRuleEnabled } from "@/composables/rules/useOptionalRules";
 import FocalImage from "@/components/common/media/FocalImage.vue";
 import { useLowArt } from "@/composables/useLowArt";
 import AcBreakdownPopover from "@/components/player/AcBreakdownPopover.vue";
+import CharacterDefenses from "@/components/common/statblock/CharacterDefenses.vue";
+import { creatureDefenses } from "@/rules/fight/creatureDefenses";
+import { characterSpeeds, speedLine } from "@/rules/fight/creatureSpeed";
+import { useMonstersByIds } from "@/composables/monsters/useMonstersByIds";
 import SubclassVariantControl from "@/components/player/SubclassVariantControl.vue";
 import RestButtons from "@/components/player/RestButtons.vue";
 import MiniPortraitOverlay from "@/components/simulacrum/MiniPortraitOverlay.vue";
@@ -314,7 +322,7 @@ import type { AppInputHandle } from "@/components/common/controls/fieldVariants"
 const props = defineProps<{
   member: PartyMember;
   wildshape?: WildshapeState;
-  /** The beast's speed string while wild-shaped; its walking speed replaces the character's. */
+  /** The beast's speed string while wild-shaped; its speeds replace the character's. */
   beastSpeed?: string | null;
   hidePlayerActions?: boolean;
   /** The character's d20 answers: what conditions and features add to every roll is read from them. */
@@ -456,8 +464,10 @@ const hitDiceRemaining = computed(() =>
 // replaces it.
 const { ac: memberAc, breakdown: acBreakdown } = useMemberArmorClass(() => props.member);
 
-const displayHp    = computed(() => props.wildshape?.beast_hp    ?? props.member.current_hp);
-const displayMaxHp = computed(() => props.wildshape?.beast_max_hp ?? props.member.max_hp);
+// The maximum is the rules' answer (hit dice plus what its features and gear add), and the hit points shown never pass it.
+const { hp: memberHp } = useMemberHpMax(() => props.member);
+const displayHp    = computed(() => props.wildshape?.beast_hp    ?? memberHp.value.current);
+const displayMaxHp = computed(() => props.wildshape?.beast_max_hp ?? memberHp.value.max);
 const displayAc    = computed(() => props.wildshape?.beast_ac     ?? memberAc.value);
 
 // The one initiative rule (#1149): the form's DEX while shaped, plus bonus and Jack of All Trades.
@@ -466,10 +476,23 @@ const initiativeDisplay = computed(() => {
   return total >= 0 ? `+${total}` : `${total}`;
 });
 
+// How fast, as the rules work it out for the creature the rolls are judged by: Fast Movement, heavy armor and conditions are in it, and a
+// Wild Shape form's own speeds replace the character's. The tile has room for the walk; the other movements go in the line under the boxes.
+const speed = computed(() =>
+  speedLine(
+    characterSpeeds({
+      member: props.member,
+      form: props.wildshape ? { speed: props.beastSpeed } : null,
+      creature: props.rolls.creature(),
+      ruleset: ruleset.value,
+    }),
+  ),
+);
+
 const combatStats = computed(() => [
   { label: "Armor Class", short: "AC",       value: displayAc.value, suffix: "", shield: true, rolls: false },
   { label: "Initiative",  short: "Init",     value: initiativeDisplay.value, suffix: "", shield: false, rolls: true },
-  { label: "Speed",       short: "Speed",    value: (props.wildshape ? walkingSpeed(props.beastSpeed) : null) ?? props.member.speed, suffix: "ft", shield: false, rolls: false },
+  { label: "Speed",       short: "Speed",    value: speed.value.walkFeet === null ? speed.value.walk : speed.value.walkFeet, suffix: speed.value.walkFeet === null ? "" : "ft", shield: false, rolls: false, title: speed.value.tip },
   { label: "Proficiency", short: "Prof",     value: `+${props.member.proficiency_bonus}`, suffix: "", shield: false, rolls: false },
   { label: "Hit Dice",    short: "Hit Dice", value: `${hitDiceRemaining.value}/${memberTotalLevel.value}`, suffix: hitDicePoolLabel.value, shield: false, rolls: false },
 ]);
@@ -516,6 +539,18 @@ const hpBarColor = computed(() => {
 });
 
 const { ruleset } = useTableRuleset();
+
+// What the character resists, is immune to and is vulnerable to: the rules' own answer for the creature the rolls are judged by, so
+// the sheet says what the fight does. While Wild Shaped the form's own defenses come with it.
+const { data: forms } = useMonstersByIds(() => (props.wildshape ? [props.wildshape.monster_id] : []));
+const defenseGrants = computed(() =>
+  creatureDefenses({
+    block: props.wildshape ? (forms.value.get(props.wildshape.monster_id)?.stat_block ?? null) : null,
+    blockLabel: "Wild Shape form",
+    creature: props.rolls.creature(),
+    ruleset: ruleset.value,
+  }).grants,
+);
 // What the character's conditions and features add to a d20 (the 2024 Exhaustion penalty, a feature's bonus), asked of
 // the engine as an attack roll: the number is the same on every kind of roll the Exhaustion rule covers.
 const d20Bonus = computed(() => {

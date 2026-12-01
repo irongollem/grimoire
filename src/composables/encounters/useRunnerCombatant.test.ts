@@ -14,6 +14,7 @@ const store = vi.hoisted(() => ({
   availableMonsters: [] as unknown[],
 }));
 
+vi.mock("@/composables/party/useHpMax", async () => (await import("@/test/hpMaxFake")).hpMaxFake());
 vi.mock("@/stores/encounterRun", () => ({ useEncounterRunStore: () => store }));
 vi.mock("@/composables/party/useParty", async () => {
   const { ref: r } = await import("vue");

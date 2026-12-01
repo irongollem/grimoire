@@ -183,8 +183,9 @@ export function has(unlock: Unlock, subject: EngineSubject, ctx: EngineContext):
   return { value: reasons.length > 0, reasons };
 }
 
-export function resolveHpMax(subject: EngineSubject, ctx: EngineContext): Resolved<number> {
-  return composeHpMax(own(subject, ctx), subject);
+/** The hit point maximum from the stored `base`: what its rules add, then what multiplies it. */
+export function resolveHpMax(subject: EngineSubject, ctx: EngineContext, base: number): Resolved<number> {
+  return composeHpMax(own(subject, ctx), subject, base);
 }
 
 /**

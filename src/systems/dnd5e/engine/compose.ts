@@ -1,4 +1,5 @@
 import type { RollMode } from "../dice/rollMode.ts";
+import type { DefenseBypass } from "../../../types/statBlock.types.ts";
 import type { AbilityKey, Amount, D20Roll, D20Test, DefenseLevel, EffectSource, Movement, SenseKind, Sourced, When } from "./effects.types.ts";
 import { SIZE_CATEGORIES, type EngineSubject, type SizeCategory } from "./subject.types.ts";
 
@@ -55,9 +56,16 @@ export function holds(when: When | undefined, subject: EngineSubject, ruleset?: 
   if (subject.wornUnknown === true && (when.armor !== undefined || when.shield !== undefined)) return false;
   if (when.armor !== undefined) {
     const ok =
-      when.armor === "not_heavy" ? subject.armor !== "heavy" : when.armor === "any" ? subject.armor !== "none" : when.armor === subject.armor;
+      when.armor === "not_heavy"
+        ? subject.armor !== "heavy"
+        : when.armor === "light_or_none"
+          ? subject.armor === "none" || subject.armor === "light"
+          : when.armor === "any"
+            ? subject.armor !== "none"
+            : when.armor === subject.armor;
     if (!ok) return false;
   }
+  if (when.strength_below !== undefined && !(subject.abilityScores.str < when.strength_below)) return false;
   if (when.shield !== undefined && when.shield !== (subject.shield !== null)) return false;
   if (when.toggle !== undefined && !subject.toggles.includes(when.toggle)) return false;
   if (when.condition !== undefined && !subject.conditions.some((c) => c.name === when.condition)) return false;
@@ -291,25 +299,47 @@ export function composeAc(effects: readonly Sourced[], subject: EngineSubject): 
 // ── Speed ─────────────────────────────────────────────────────────────────────
 
 /**
- * Speed by phase: the base, then `as_walk` (a movement that is at least the walking speed), then every `add`, then
- * every `multiply`, then the lowest `cap`, never below 0. The result is whole feet, rounded down.
+ * Speed by phase: the base, then `as_walk`, then every `add`, then every `multiply`, then the lowest `cap`, never below 0.
+ * The result is whole feet, rounded down.
+ *
+ * `as_walk` ("a climb speed equal to your Speed") follows the walking speed WITH the adds that apply to walking (an `add` of
+ * mode "walk" or "all"), and those adds are not counted a second time on top of it. A movement with a better base of its own
+ * keeps it: the composed walk is compared with the movement's own base plus its adds, and the higher wins. An add of the
+ * movement's own mode (a climb-only bonus) still joins afterwards.
+ *
+ * `armor_speed_exempt` (2014 Dwarf) drops a negative `add` that is conditioned on Strength (`when.strength_below`) and comes
+ * from an item: the speed penalty of heavy armour the wearer is too weak for.
  */
 export function composeSpeed(effects: readonly Sourced[], subject: EngineSubject, movement: Movement): { value: number; reasons: Sourced[] } {
-  const speedEffects = effects.filter((s) => s.effect.kind === "speed" && (s.effect.mode === movement || s.effect.mode === "all"));
-  const walk = subject.speeds.walk ?? 0;
+  const exempt = effects.find((s) => s.effect.kind === "armor_speed_exempt");
+  let exemptUsed = false;
+  const speedOnly = effects.filter((s) => {
+    if (s.effect.kind !== "speed") return false;
+    if (exempt !== undefined && s.effect.op === "add" && s.source.kind === "item" && s.effect.when?.strength_below !== undefined && sumAmounts(s.effect.value, subject, s.source) < 0) {
+      exemptUsed = true;
+      return false;
+    }
+    return true;
+  });
+  const addsOf = (list: readonly Sourced[], modes: readonly (Movement | "all")[]): Sourced[] => list.filter((s) => s.effect.kind === "speed" && s.effect.op === "add" && modes.includes(s.effect.mode));
+  const total = (list: readonly Sourced[]): number => list.reduce((sum, s) => sum + (s.effect.kind === "speed" ? sumAmounts(s.effect.value, subject, s.source) : 0), 0);
+  const speedEffects = speedOnly.filter((s) => s.effect.kind === "speed" && (s.effect.mode === movement || s.effect.mode === "all"));
   let value = subject.speeds[movement] ?? 0;
   const reasons: Sourced[] = [];
-  for (const s of speedEffects) {
-    if (s.effect.kind === "speed" && s.effect.op === "as_walk" && s.effect.mode === movement && walk > value) {
-      value = walk;
-      reasons.push(s);
+  let adds = addsOf(speedEffects, [movement, "all"]);
+  const asWalk = movement === "walk" ? undefined : speedEffects.find((s) => s.effect.kind === "speed" && s.effect.op === "as_walk" && s.effect.mode === movement);
+  if (asWalk !== undefined) {
+    const walkAdds = addsOf(speedOnly, ["walk", "all"]);
+    const walkTotal = (subject.speeds.walk ?? 0) + total(walkAdds);
+    if (walkTotal > value + total(adds)) {
+      value = walkTotal;
+      reasons.push(asWalk, ...walkAdds);
+      adds = addsOf(speedEffects, [movement]);
     }
   }
-  for (const s of speedEffects) {
-    if (s.effect.kind === "speed" && s.effect.op === "add") {
-      value += sumAmounts(s.effect.value, subject, s.source);
-      reasons.push(s);
-    }
+  for (const s of adds) {
+    value += total([s]);
+    reasons.push(s);
   }
   for (const s of speedEffects) {
     if (s.effect.kind === "speed" && s.effect.op === "multiply") {
@@ -328,6 +358,7 @@ export function composeSpeed(effects: readonly Sourced[], subject: EngineSubject
     value = Math.min(value, cap.value);
     reasons.push(cap.source);
   }
+  if (exempt !== undefined && exemptUsed) reasons.push(exempt);
   return { value: Math.max(0, value), reasons };
 }
 
@@ -405,34 +436,59 @@ export function composeCarrySize(effects: readonly Sourced[], size: SizeCategory
   return { value: SIZE_CATEGORIES[index] ?? size, reasons };
 }
 
-/** Hit points added to the maximum, each source once. */
-export function composeHpMax(effects: readonly Sourced[], subject: EngineSubject): { value: number; reasons: Sourced[] } {
-  const reasons = dedupeBySource(effects.filter((s) => s.effect.kind === "hp_max"));
-  let value = 0;
+/**
+ * The hit point maximum by phase: the `base` (hit dice and Constitution, as stored), then every `hp_max` add, each source once,
+ * then every `hp_max_multiply`, rounded down and never below 1. Halving after the adds is the rule: Exhaustion halves the whole maximum.
+ */
+export function composeHpMax(effects: readonly Sourced[], subject: EngineSubject, base: number): { value: number; reasons: Sourced[] } {
+  const reasons = dedupeBySource(effects.filter((s) => s.effect.kind === "hp_max" || s.effect.kind === "hp_max_multiply"));
+  let value = base;
   for (const { effect, source } of reasons) if (effect.kind === "hp_max") value += sumAmounts(effect.add, subject, source);
-  return { value, reasons };
+  for (const { effect } of reasons) if (effect.kind === "hp_max_multiply") value *= effect.factor;
+  return { value: Math.max(1, Math.floor(value)), reasons };
 }
 
 // ── Union ─────────────────────────────────────────────────────────────────────
 
+/** One damage defense a source gives, qualifiers kept: `damage_types` may be `["all"]`, `except` and `unless` as the effect says them. */
+export type DamageDefenseGrant = {
+  level: DefenseLevel;
+  damage_types: string[];
+  unless?: DefenseBypass[];
+  except?: string[];
+  source: EffectSource;
+};
+
+/** One condition a source makes the bearer immune to. */
+export type ConditionImmunityGrant = { name: string; source: EffectSource };
+
+/**
+ * Every defense any source gives, one grant per source and effect, never merged: the qualifiers differ ("nonmagical" or not) and a
+ * screen names the source of each. Several sources of one resistance still count once, which is `applyDefenses`' business.
+ */
 export interface Defenses {
-  damage: Record<DefenseLevel, string[]>;
-  conditions: string[];
+  damage: DamageDefenseGrant[];
+  conditions: ConditionImmunityGrant[];
 }
 
-/** Every resistance, vulnerability, immunity and condition immunity any source gives, each once. */
+/** Every resistance, vulnerability, immunity and condition immunity any source gives, a source's same effect once. */
 export function composeDefenses(effects: readonly Sourced[]): { value: Defenses; reasons: Sourced[] } {
-  const value: Defenses = { damage: { resistance: [], vulnerability: [], immunity: [] }, conditions: [] };
-  const reasons: Sourced[] = [];
-  for (const s of effects) {
-    const e = s.effect;
-    if (e.kind === "defense") {
-      for (const type of e.damage_types) if (!value.damage[e.level].includes(type)) value.damage[e.level].push(type);
-      reasons.push(s);
-    } else if (e.kind === "condition_immunity") {
-      for (const name of e.conditions) if (!value.conditions.includes(name)) value.conditions.push(name);
-      reasons.push(s);
+  const value: Defenses = { damage: [], conditions: [] };
+  const reasons = dedupeBySource(effects.filter((s) => s.effect.kind === "defense" || s.effect.kind === "condition_immunity"));
+  for (const { effect, source } of reasons) {
+    if (effect.kind === "defense") {
+      value.damage.push({
+        level: effect.level,
+        damage_types: [...effect.damage_types],
+        ...(effect.unless === undefined ? {} : { unless: [...effect.unless] }),
+        ...(effect.except === undefined ? {} : { except: [...effect.except] }),
+        source,
+      });
+    } else if (effect.kind === "condition_immunity") {
+      for (const name of effect.conditions) if (!value.conditions.some((c) => c.name === name && sameSource(c.source, source))) value.conditions.push({ name, source });
     }
   }
   return { value, reasons };
 }
+
+const sameSource = (a: EffectSource, b: EffectSource): boolean => a.kind === b.kind && a.id === b.id;

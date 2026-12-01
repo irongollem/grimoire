@@ -176,7 +176,7 @@ Workflow:
 
 1. Invoke `/new-migration <name>`
 2. Write the SQL body into the created file
-3. Run `npm run db:types` and commit the regenerated `src/types/database.generated.ts` and `supabase/schema/` with the migration; CI regenerates both from a fresh database and fails on any difference (#1328)
+3. Run `npm run db:types` and commit the regenerated `src/types/database.generated.ts`, `src/lib/campaign/tableColumns.generated.ts` (what an imported file's rows are cut down to) and `supabase/schema/` with the migration; CI regenerates them from a fresh database and fails on any difference (#1328). Dropping a column that held something a bundle or backup carries needs its translation on import (`src/lib/campaign/legacyItems.ts` is one)
 4. Push to main — **migrations auto-apply from CI**. Do NOT run `supabase db push` by hand: it applies every pending migration in your working tree, including other sessions' unmerged ones.
 
 ## Client Reads — scope to the caller in the query, and read the error

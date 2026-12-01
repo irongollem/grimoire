@@ -1,3 +1,5 @@
+import { atTheirMaximum } from "@/rules/hpMax";
+import type { RulesetKey } from "@/types/ruleset.types";
 import type { FactionDef, RunCombatant } from "@/types/encounter.types";
 import { healthWord } from "@/lib/encounters/healthWord";
 import { areHostile } from "@/rules/fight/sides";
@@ -25,10 +27,12 @@ export function asThePlayerSees(
   combatants: readonly RunCombatant[],
   playedInstanceId: string,
   factions: readonly Pick<FactionDef, "id" | "hostile_to">[],
+  ruleset: RulesetKey,
 ): SeenCombatant[] {
   const played = combatants.find((c) => c.instance_id === playedInstanceId);
   const seen: SeenCombatant[] = [];
-  for (const c of combatants) {
+  // Hit points are read against each maximum with its own conditions on it (2014 Exhaustion 4 halves it).
+  for (const c of atTheirMaximum(combatants, ruleset)) {
     if (c.reveal_state === "hidden") continue;
     // A foe that took the Hide action is left out until it is found (#1021 row 13).
     if (hiddenFromPlayers(c)) continue;

@@ -218,6 +218,7 @@ import { damageAll } from "./playArea";
 import { footprintOf } from "./playRoster";
 import { usePlayMapState } from "./usePlayMapState";
 import { usePlayTokenMoves } from "./usePlayTokenMoves";
+import { useCombatantSpeeds } from "@/composables/encounters/useCombatantSpeeds";
 import { isClick, resolvePointerAction } from "./playPointer";
 import { cellOnMap, dropCell } from "./playRoster";
 import {
@@ -260,7 +261,7 @@ const {
   /** Several tokens selected to move together (Shift); empty when only `selectedId` is. */
   groupIds?: string[];
   /** Read for each character's speed. */
-  partyMembers?: readonly Pick<PartyMember, "id" | "speed">[];
+  partyMembers?: readonly PartyMember[];
 }>();
 
 const emit = defineEmits<{
@@ -374,12 +375,13 @@ const brushKind = computed(() => (fogKind.value === "hide" ? "hide" : "reveal"))
 const size = ref<BrushSize>(3);
 const radius = ref<DarknessRadius>(15);
 
+const { walkingFeetOf } = useCombatantSpeeds({ members: () => partyMembers, monsters: () => store.availableMonsters, npcs: () => store.availableNpcs });
 const moves = usePlayTokenMoves({
   state,
   store,
   selectedId: () => selectedId,
   groupIds: () => groupIds,
-  partyMembers: () => partyMembers,
+  speedOf: walkingFeetOf,
   canEdit,
   tool,
   placing: () => placingId !== null,

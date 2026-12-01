@@ -124,7 +124,7 @@ describe("the picks of a level", () => {
       selectedSpellIds: new Set(), selectedCantripIds: new Set(), newClassName: "", newClassDefinitionId: null,
       newClassDefinitionKind: null, subclassVariant: null, existingSpellIds: new Set(),
       featureGrants: [], featureSpells: { due: [], values: {}, isFeat: () => false, classHasSpellcasting: false },
-      firstClass: null,
+      hpMaxRise: 0, firstClass: null,
     };
   }
 

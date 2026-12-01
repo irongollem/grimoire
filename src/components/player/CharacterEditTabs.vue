@@ -94,7 +94,7 @@
 
       <p class="text-label-lg font-semibold text-muted-foreground uppercase mt-2">Combat</p>
       <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        <label class="block"><span class="field-label">Max HP</span><AppInput v-model.number="f.max_hp" type="number" min="1" tone="filled" size="body" /></label>
+        <label class="block"><span class="field-label">Max HP from hit dice</span><AppInput v-model.number="f.max_hp" type="number" min="1" tone="filled" size="body" title="The hit dice and Constitution part. What its features and gear add (Dwarven Toughness, Tough) is added on top wherever hit points are shown." /></label>
         <label class="block"><span class="field-label">Current HP</span><AppInput v-model.number="f.current_hp" type="number" tone="filled" size="body" /></label>
         <label class="block"><span class="field-label">Temp HP</span><AppInput v-model.number="f.temp_hp" type="number" min="0" tone="filled" size="body" /></label>
         <AcBreakdownField class="col-span-2 sm:col-span-3" :breakdown="acBreakdown" />

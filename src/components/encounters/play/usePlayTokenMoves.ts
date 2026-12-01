@@ -11,11 +11,9 @@ import {
 } from "@/lib/battlemap/movement";
 import type { useEncounterRunStore } from "@/stores/encounterRun";
 import type { RunCombatant } from "@/types/encounter.types";
-import type { PartyMember } from "@/types/party.types";
 import type { PathLine } from "./PlayMovePath.vue";
 import type { usePlayMapState } from "./usePlayMapState";
 import { footprintOf, movementUsedOf } from "./playRoster";
-import { combatantSpeed } from "@/lib/encounters/combatantSpeed";
 import type { PlayTool } from "./playTypes";
 
 /** What token moves read of the map's state: a fight's (`usePlayMapState`) or an exploring party's. */
@@ -48,7 +46,8 @@ export function usePlayTokenMoves(input: {
   store: MoveTurnBook;
   selectedId: MaybeRefOrGetter<string | null>;
   groupIds: MaybeRefOrGetter<readonly string[]>;
-  partyMembers: MaybeRefOrGetter<readonly Pick<PartyMember, "id" | "speed">[]>;
+  /** A combatant's walking speed in feet (`useCombatantSpeeds`), or null when nothing says: the counter then shows feet only. */
+  speedOf: (c: RunCombatant) => number | null;
   canEdit: Ref<boolean>;
   tool: Ref<PlayTool>;
   placing: MaybeRefOrGetter<boolean>;
@@ -137,10 +136,6 @@ export function usePlayTokenMoves(input: {
     dragPreview.value = to ? { id: instanceId, to } : null;
   }
 
-  function speedOf(c: RunCombatant): number | null {
-    return combatantSpeed(c, { monsters: store.availableMonsters, npcs: store.availableNpcs, members: toValue(input.partyMembers) });
-  }
-
   /** Feet this token has already moved this turn: only the one whose turn it is has a turn to count against. */
   function usedFeet(c: RunCombatant): number {
     if (c.instance_id !== state.activeInstanceId.value) return 0;
@@ -155,7 +150,7 @@ export function usePlayTokenMoves(input: {
   }
 
   function lineOf(c: RunCombatant, plan: MovePlan): PathLine {
-    const speed = speedOf(c);
+    const speed = input.speedOf(c);
     return {
       id: c.instance_id,
       footprint: footprintFor(c),
@@ -191,7 +186,7 @@ export function usePlayTokenMoves(input: {
     const plan = planFor(leader, target, waypoints.value);
     if (!plan || plan.steps.length === 0) return null;
     const line = lineOf(leader, plan);
-    return { lines: [line], text: moveLabel(plan, usedFeet(leader), speedOf(leader)), state: line.states[line.states.length - 1], labelAt };
+    return { lines: [line], text: moveLabel(plan, usedFeet(leader), input.speedOf(leader)), state: line.states[line.states.length - 1], labelAt };
   }
 
   const preview = computed<MovePreview | null>(() => {

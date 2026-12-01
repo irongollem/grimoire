@@ -2,6 +2,8 @@ import { computed, type Ref } from "vue";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
 import { useCampaignStore } from "@/stores/campaign";
+import { useParty } from "@/composables/party/useParty";
+import { useHpMax } from "@/composables/party/useHpMax";
 import { useCurrency } from "@/composables/currency/useCurrency";
 import { createNpc, queueNpcEmbedding } from "@/composables/npcs/useNpcs";
 import { createItem, queueItemEmbedding } from "@/composables/items/useItems";
@@ -350,6 +352,9 @@ export function useResolveDraw() {
 export function useApplyEffects() {
   const queryClient = useQueryClient();
   const { currency } = useCurrency();
+  // A bruise or a rest heals up to the maximum the rules give, so the character comes from the party the screen already holds.
+  const party = useParty();
+  const { hpMaxFor, settled } = useHpMax();
   return useMutation({
     mutationFn: async (args: {
       partyMemberId: string;
@@ -375,6 +380,11 @@ export function useApplyEffects() {
       if (readError) throw readError;
 
       const row = member;
+      // The row's `max_hp` is only the hit dice part; the clamp is the maximum its features and gear make of it, with the conditions just read.
+      await settled();
+      const character = party.data.value?.find((m) => m.id === args.partyMemberId);
+      if (character === undefined) throw new Error("The character is not in the loaded party.");
+      const maxHp = hpMaxFor(character, row.conditions).max;
 
       // One statement carries the lot: the server adds the gain, pays the cost with
       // change (refusing an unaffordable price, "Insufficient funds", before anything
@@ -384,7 +394,7 @@ export function useApplyEffects() {
         p_member_id: args.partyMemberId,
         p_gain: coinGain(args.effects),
         p_spend: coinSpend(args.effects),
-        p_current_hp: applyHpEffects(row.current_hp, row.max_hp, args.effects),
+        p_current_hp: applyHpEffects(row.current_hp, maxHp, args.effects),
         p_conditions: applyConditionEffects(row.conditions, args.effects),
       });
       if (applyError) throw applyError;

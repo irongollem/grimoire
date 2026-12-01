@@ -1,4 +1,5 @@
 import {
+  ALL_DAMAGE,
   DEFENSE_LEVELS,
   MOVEMENTS,
   PROMPT_TRIGGERS,
@@ -14,6 +15,9 @@ import {
   type When,
 } from "@/systems/dnd5e/engine/effects.types";
 import { ABILITY_KEYS, ABILITY_LABELS } from "@/types/card.types";
+import { formatDefenseList } from "@/rules/statBlock/parseDefenses";
+import { DAMAGE_TYPES, type DamageType } from "@/types/damage.types";
+import { DEFENSE_BYPASSES, SRD_CONDITION_NAMES } from "@/types/statBlock.types";
 
 /**
  * The passive effects the mechanics editor can author (#911), as a registry: one entry per kind, with its label, its
@@ -34,7 +38,7 @@ const ability = (key: string): string => ABILITY_LABELS[key] ?? key;
 
 export type FieldSpec = { key: string; label: string; hint?: string; showIf?: (effect: Rec) => boolean } & (
   | { type: "select"; options: Option[]; /** A blank choice: the key is left off. */ optional?: boolean }
-  | { type: "number"; min?: number; max?: number; optional?: boolean }
+  | { type: "number"; min?: number; max?: number; optional?: boolean; /** Any number, not only a whole one (a factor such as 0.5). */ decimal?: boolean }
   | { type: "text"; placeholder?: string; optional?: boolean }
   | { type: "strings"; placeholder?: string }
   | { type: "boolean" }
@@ -140,8 +144,32 @@ export const ARMOR_OPTIONS: Option[] = [
   { value: "medium", label: "Medium armor" },
   { value: "heavy", label: "Heavy armor" },
   { value: "not_heavy", label: "Any but heavy armor" },
+  { value: "light_or_none", label: "Light armor or none" },
   { value: "any", label: "Any armor" },
 ];
+
+const DEFENSE_DAMAGE_OPTIONS: Option[] = [{ value: ALL_DAMAGE, label: "All damage" }, ...options(DAMAGE_TYPES)];
+const BYPASS_LABELS: Record<(typeof DEFENSE_BYPASSES)[number], string> = {
+  magical: "Magical attacks",
+  silvered: "Silvered weapons",
+  adamantine: "Adamantine weapons",
+};
+const DEFENSE_BYPASS_OPTIONS: Option[] = DEFENSE_BYPASSES.map((value) => ({ value, label: BYPASS_LABELS[value] }));
+const isDamageType = (value: string): value is DamageType => (DAMAGE_TYPES as readonly string[]).includes(value);
+
+/** "Resistance to fire damage", "Resistance to all damage except psychic", "Resistance to bludgeoning, piercing, and slashing from nonmagical attacks". */
+function describeDefense(e: Extract<PassiveEffect, { kind: "defense" }>): string {
+  if (e.damage_types.length === 0) return "";
+  const head = titleCase(e.level);
+  if (e.damage_types.includes(ALL_DAMAGE)) {
+    const left = e.except === undefined ? [] : e.except;
+    const bypass = e.unless === undefined ? "" : formatDefenseList([{ types: [], unless: e.unless }]).trim();
+    return `${head} to all damage${left.length > 0 ? ` except ${left.join(", ")}` : ""}${bypass === "" ? "" : ` ${bypass}`}`;
+  }
+  const types = e.damage_types.filter(isDamageType);
+  if (e.unless === undefined || e.unless.length === 0) return `${head} to ${types.join(", ")} damage`;
+  return `${head} to ${formatDefenseList([{ types, unless: e.unless }])}`;
+}
 
 /** What an `armor_restriction` can forbid, as the editor words it. */
 export const RESTRICTED_GEAR_OPTIONS: Option[] = RESTRICTED_GEAR.map((value) => ({
@@ -154,6 +182,7 @@ export function describeWhen(when: When | undefined): string {
   const parts: string[] = [];
   if (when.armor) parts.push(`armor: ${ARMOR_OPTIONS.find((o) => o.value === when.armor)?.label.toLowerCase() ?? when.armor}`);
   if (when.shield !== undefined) parts.push(when.shield ? "with a shield" : "without a shield");
+  if (when.strength_below !== undefined) parts.push(`Strength below ${when.strength_below}`);
   if (when.toggle) parts.push(`while ${when.toggle} is on`);
   if (when.condition) parts.push(`while ${when.condition}`);
   if (when.ruleset) parts.push(`${when.ruleset} rules`);
@@ -277,6 +306,13 @@ const SPECS: Record<PassiveEffectKind, Omit<PassiveKindSpec, "kind">> = {
       }
     },
   },
+  armor_speed_exempt: {
+    label: "Armor never slows",
+    hint: "Heavy armor that asks for more Strength than the bearer has does not reduce speed (2014 Dwarf).",
+    fields: [],
+    blank: () => ({ kind: "armor_speed_exempt" }),
+    describe: (e) => (e.kind === "armor_speed_exempt" ? "Speed is not reduced by wearing heavy armor" : ""),
+  },
   size: {
     label: "Counts as larger for carrying",
     hint: "Powerful Build: one size larger.",
@@ -296,18 +332,20 @@ const SPECS: Record<PassiveEffectKind, Omit<PassiveKindSpec, "kind">> = {
   },
   defense: {
     label: "Resistance, vulnerability or immunity",
-    hint: "To damage types, separated by commas.",
+    hint: "To damage types. Tick All damage for every type, then untick the ones it leaves out under Except. Tick a way past it for a defense that magic or a silvered weapon gets through.",
     fields: [
       { key: "level", label: "Is", type: "select", options: options(DEFENSE_LEVELS) },
-      { key: "damage_types", label: "Damage types", type: "strings", placeholder: "fire, cold" },
+      { key: "damage_types", label: "Damage", type: "checks", options: DEFENSE_DAMAGE_OPTIONS },
+      { key: "except", label: "Except", type: "checks", options: options(DAMAGE_TYPES), showIf: (e) => Array.isArray(e.damage_types) && e.damage_types.includes(ALL_DAMAGE) },
+      { key: "unless", label: "Does not count against", type: "checks", options: DEFENSE_BYPASS_OPTIONS },
     ],
     blank: () => ({ kind: "defense", level: "resistance", damage_types: [] }),
-    describe: (e) => (e.kind === "defense" && e.damage_types.length > 0 ? `${titleCase(e.level)} to ${e.damage_types.join(", ")} damage` : ""),
+    describe: (e) => (e.kind === "defense" ? describeDefense(e) : ""),
   },
   condition_immunity: {
     label: "Immune to a condition",
-    hint: "Conditions like Poisoned or Frightened, separated by commas.",
-    fields: [{ key: "conditions", label: "Conditions", type: "strings", placeholder: "Poisoned" }],
+    hint: "A condition a save or an attack could impose.",
+    fields: [{ key: "conditions", label: "Conditions", type: "checks", options: options(SRD_CONDITION_NAMES, (n) => n) }],
     blank: () => ({ kind: "condition_immunity", conditions: [] }),
     describe: (e) => (e.kind === "condition_immunity" && e.conditions.length > 0 ? `Immune to ${e.conditions.join(", ")}` : ""),
   },
@@ -317,6 +355,13 @@ const SPECS: Record<PassiveEffectKind, Omit<PassiveKindSpec, "kind">> = {
     fields: [{ key: "add", label: "Adds", type: "amounts" }],
     blank: () => ({ kind: "hp_max", add: [{ kind: "level", of: "character", per: 1 }] }),
     describe: (e) => (e.kind === "hp_max" ? `Hit point maximum + ${describeAmounts(e.add)}` : ""),
+  },
+  hp_max_multiply: {
+    label: "Hit point maximum multiplied",
+    hint: "Applied after every addition, rounded down: 0.5 halves it (2014 Exhaustion 4).",
+    fields: [{ key: "factor", label: "Factor", type: "number", min: 0.1, decimal: true }],
+    blank: () => ({ kind: "hp_max_multiply", factor: 0.5 }),
+    describe: (e) => (e.kind === "hp_max_multiply" ? `Hit point maximum x ${e.factor}` : ""),
   },
   attacks_per_action: {
     label: "Attacks per Attack action",
@@ -464,6 +509,12 @@ export function blankToUndefined(value: unknown): string | undefined {
 export function wholeNumberOrUndefined(value: unknown): number | undefined {
   const n = Number(value);
   return String(value).trim() === "" || !Number.isInteger(n) ? undefined : n;
+}
+
+/** A number typed in a decimal field: blank or not a number is undefined, which the parser then reports. */
+export function numberOrUndefined(value: unknown): number | undefined {
+  const n = Number(value);
+  return String(value).trim() === "" || !Number.isFinite(n) ? undefined : n;
 }
 
 /** Splits "fire, cold" into names; blanks are dropped. */

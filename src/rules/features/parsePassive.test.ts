@@ -12,10 +12,12 @@ const SAMPLES: Record<(typeof PASSIVE_EFFECT_KINDS)[number], PassiveEffect> = {
   ac_bonus: { kind: "ac_bonus", add: [{ kind: "flat", value: 1 }] },
   ac_floor: { kind: "ac_floor", value: 13 },
   speed: { kind: "speed", mode: "all", op: "add", value: [{ kind: "flat", value: 10 }] },
+  armor_speed_exempt: { kind: "armor_speed_exempt" },
   size: { kind: "size", purpose: "carry", steps: 1 },
   sense: { kind: "sense", sense: "devils_sight", feet: 120 },
   defense: { kind: "defense", level: "resistance", damage_types: ["fire", "cold"] },
   condition_immunity: { kind: "condition_immunity", conditions: ["Poisoned"] },
+  hp_max_multiply: { kind: "hp_max_multiply", factor: 0.5 },
   hp_max: { kind: "hp_max", add: [{ kind: "level", of: "class", per: 2 }] },
   attacks_per_action: { kind: "attacks_per_action", count: { "5": 2, "11": 3 }, only: "pact_weapon" },
   crit_range: { kind: "crit_range", from: 19 },
@@ -50,6 +52,16 @@ describe("mechanics.passive", () => {
     expect(bad.errors.join()).toContain("skill_only");
   });
 
+  // Bug: a `when` with a Strength limit or the light-or-none armor was dropped on save, so a dwarf's armor exemption could never be written.
+  it("keeps `strength_below` and `light_or_none` in a `when`, and refuses a limit that is not a whole number above 0", () => {
+    const read = (when: unknown) => parseMechanics({ passive: [{ kind: "speed", mode: "fly", op: "add", value: [{ kind: "flat", value: -10 }], when }] });
+    expect(read({ strength_below: 13, armor: "light_or_none" }).mechanics.passive?.[0]).toMatchObject({ when: { strength_below: 13, armor: "light_or_none" } });
+    for (const bad of [0, -3, 1.5, "13"]) {
+      expect(read({ strength_below: bad }).mechanics.passive).toBeUndefined();
+      expect(read({ strength_below: bad }).errors.join()).toContain("strength_below");
+    }
+  });
+
   it("drops an unknown kind and reports it, keeping the valid ones around it", () => {
     const parse = () => parseMechanics({ passive: [SAMPLES.ac_bonus, { kind: "levitate", height: 5 }, SAMPLES.size] });
     expect(parse).not.toThrow();
@@ -81,6 +93,7 @@ describe("mechanics.passive", () => {
     [{ kind: "d20_mode", mode: "advantage", test: { roll: "luck" } }, "roll"],
     [{ kind: "d20_bonus", test: { roll: "any" }, add: [{ kind: "ability", ability: "luck" }] }, "ability"],
     [{ kind: "hp_max", add: "lots" }, "add"],
+    [{ kind: "hp_max_multiply", factor: 0 }, "factor"],
     [{ kind: "ac_bonus", add: [{ kind: "flat", value: 1 }], when: { armor: "plate" } }, "armor"],
     [{ kind: "ac_bonus", add: [{ kind: "flat", value: 1 }], side: "sideways" }, "side"],
     [{ kind: "ac_base", label: "x", base: 10, add: [] }, "allows_shield"],
@@ -121,5 +134,37 @@ describe("prompt_save failure list", () => {
     expect(bad.mechanics.passive).toBeUndefined();
     expect(bad.errors.join()).toContain("on_fail");
     expect(parseMechanics({ passive: [{ ...SAMPLES.prompt_save, on_fail: [] }] }).mechanics.passive?.[0]).toMatchObject({ kind: "prompt_save", on_fail: [] });
+  });
+});
+
+describe("defense and condition_immunity vocabulary (#911 wave 6)", () => {
+  const parse = (effect: unknown) => parseMechanics({ passive: [effect] });
+  const defense = (over: Record<string, unknown>) => ({ kind: "defense", level: "resistance", damage_types: ["fire"], ...over });
+
+  // Bug caught: `unless` and `except` were dropped on read, so a "nonmagical" or "all but psychic" resistance loaded as a plain one.
+  it("reads `unless` and `except`, and keeps them", () => {
+    const nonmagical = defense({ damage_types: ["bludgeoning", "piercing", "slashing"], unless: ["magical", "silvered"] });
+    const allButPsychic = defense({ damage_types: ["all"], except: ["psychic"] });
+    for (const effect of [nonmagical, allButPsychic]) {
+      const parsed = parse(effect);
+      expect(parsed.errors).toEqual([]);
+      expect(parsed.mechanics.passive).toEqual([effect]);
+    }
+  });
+
+  // Bug caught: free text was accepted as a damage type ("nonmagical", "Fire "), so the effect loaded and matched nothing at the table.
+  it.each([
+    ["an unknown damage type", defense({ damage_types: ["nonmagical"] }), "damage_types"],
+    ["an unknown bypass", defense({ unless: ["blessed"] }), "unless"],
+    ["`except` without all", defense({ except: ["psychic"] }), "except"],
+    ["an unknown excepted type", defense({ damage_types: ["all"], except: ["sonic"] }), "except"],
+    ["all beside another type", defense({ damage_types: ["all", "fire"] }), "all"],
+    ["an empty `unless`", defense({ unless: [] }), "unless"],
+    ["an unknown condition", { kind: "condition_immunity", conditions: ["Dazed"] }, "conditions"],
+    ["a condition spelled in lower case", { kind: "condition_immunity", conditions: ["frightened"] }, "conditions"],
+  ])("refuses %s", (_what, effect, field) => {
+    const parsed = parse(effect);
+    expect(parsed.mechanics.passive).toBeUndefined();
+    expect(parsed.errors.join()).toContain(field);
   });
 });

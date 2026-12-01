@@ -61,6 +61,7 @@ function baseInput(overrides: Partial<BuildLevelUpPayloadInput> = {}): BuildLeve
     existingSpellIds: new Set(),
     featureGrants: [],
     featureSpells: { due: [], values: {}, isFeat: () => false, classHasSpellcasting: false },
+    hpMaxRise: 0,
     firstClass: null,
     ...overrides,
   };
@@ -179,6 +180,13 @@ describe("buildLevelUpPayload", () => {
     expect((memberUpdate.level_choices as Record<number, unknown>)[4]).toMatchObject({
       record: { abilityIncreases: { dex: 2 } },
     });
+  });
+
+  // Bug: a level that Tough or Dwarven Toughness gave +2 maximum left the character two points short of full, or the +2 was written into the stored max.
+  it("raises current hit points by what the features add to the maximum, and leaves the stored maximum to the hit dice", () => {
+    const { memberUpdate } = buildLevelUpPayload(baseInput({ hpMaxRise: 2 }));
+    expect(memberUpdate.max_hp).toBe(26); // 20 + 6: the stored number only
+    expect(memberUpdate.current_hp).toBe(28); // 20 + 6 + 2
   });
 
   it("retroactively raises max HP when a CON ASI bumps the modifier", () => {

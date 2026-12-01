@@ -237,6 +237,40 @@ describe("hit points and dying", () => {
     expect(find(run(stateOf([combatant("m", { hp: 8, max_hp: 10 })]), { type: "set_max_hp", instanceId: "m", value: 5 }).state, "m")).toMatchObject({ hp: 5, max_hp: 5 });
   });
 
+  // Bug: the DM's max-HP edit on a character persisted the fight's number over the stored hit dice maximum on its row, or changed nothing.
+  it("set_max_hp on a character sets the fight's own maximum, clamps current hit points and writes no maximum to its row", () => {
+    const lowered = run(stateOf([pc("p-1", { hp: 40, max_hp: 45 })]), { type: "set_max_hp", instanceId: "p-1", value: 30 });
+    expect(find(lowered.state, "p-1")).toMatchObject({ hp: 30, max_hp: 30 });
+    const patches = lowered.events.flatMap((e) => (e.type === "player_persist" ? [e.patch] : []));
+    expect(patches).toEqual([{ current_hp: 30 }]);
+    expect(find(run(stateOf([pc("p-1", { hp: 45, max_hp: 45 })]), { type: "set_max_hp", instanceId: "p-1", value: 50 }).state, "p-1")).toMatchObject({ hp: 50, max_hp: 50 });
+  });
+
+  // Bug: a heal on a character with 2014 Exhaustion 4 filled it to the seeded 45 instead of its halved 22.
+  it("a heal stops at the maximum the combatant's own conditions leave it", () => {
+    const exhausted = pc("p-1", { hp: 10, max_hp: 45, conditions: [{ name: "Exhaustion", level: 4 }] });
+    const { state } = run(stateOf([exhausted]), { type: "adjust_hp", instanceId: "p-1", delta: 40 });
+    expect(find(state, "p-1").hp).toBe(22);
+    // The seeded number is the fight's, not the row's: nothing in the persisted patch carries a maximum.
+    const { events } = run(stateOf([exhausted]), { type: "adjust_hp", instanceId: "p-1", delta: 40 });
+    expect(events.flatMap((e) => (e.type === "player_persist" ? Object.keys(e.patch) : []))).not.toContain("max_hp");
+    expect(find(run(stateOf([pc("p-2", { hp: 10, max_hp: 45 })]), { type: "adjust_hp", instanceId: "p-2", delta: 40 }).state, "p-2").hp).toBe(45);
+  });
+
+  // Bug: massive damage was measured against the seeded maximum, so a halved character survived a blow that kills it.
+  it("massive damage at 0 hit points is measured against the maximum with its conditions", () => {
+    const down = pc("p-1", { hp: 0, max_hp: 45, conditions: [{ name: "Exhaustion", level: 4 }, { name: "Unconscious" }] });
+    expect(find(run(stateOf([down]), { type: "adjust_hp", instanceId: "p-1", delta: -22 }).state, "p-1").death_saves.failures).toBe(3);
+    const whole = pc("p-2", { hp: 0, max_hp: 45, conditions: [{ name: "Unconscious" }] });
+    expect(find(run(stateOf([whole]), { type: "adjust_hp", instanceId: "p-2", delta: -22 }).state, "p-2").death_saves.failures).toBe(1);
+  });
+
+  // Bug: set_hp clamped to the seeded maximum with Exhaustion on.
+  it("set_hp clamps to the maximum with the combatant's conditions", () => {
+    const exhausted = pc("p-1", { hp: 10, max_hp: 45, conditions: [{ name: "Exhaustion", level: 4 }] });
+    expect(find(run(stateOf([exhausted]), { type: "set_hp", instanceId: "p-1", value: 40 }).state, "p-1").hp).toBe(22);
+  });
+
   it("set_max_hp never goes below 1", () => {
     const { state } = run(stateOf([combatant("m", { hp: 5, max_hp: 10 })]), { type: "set_max_hp", instanceId: "m", value: 0 });
     expect(find(state, "m")).toMatchObject({ hp: 1, max_hp: 1 });

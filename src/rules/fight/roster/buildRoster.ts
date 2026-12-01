@@ -80,6 +80,12 @@ export interface RunCombatantSources {
    * load, so the caller builds only once they have.
    */
   jackFor: (member: RunPartyMember) => JackOfAllTrades;
+  /**
+   * A hero's hit point maximum with what its features and gear add and NO conditions (`rosterHpMax`), seeded into the combatant. The
+   * fight puts the combatant's own conditions on it (`combatantHpMax`), so a condition here would count twice. The party row's
+   * `max_hp` stays the stored hit dice number; the fight never writes its own over it.
+   */
+  maxHpFor: (member: RunPartyMember) => number;
 }
 
 /** A character's size: their subrace's if it sets one, else the species', else Medium (app convention). */
@@ -99,6 +105,7 @@ export function buildRunCombatants({
   species,
   acFor,
   jackFor,
+  maxHpFor,
 }: RunCombatantSources): RunCombatant[] {
   const combatants: RunCombatant[] = [];
 
@@ -117,7 +124,7 @@ export function buildRunCombatants({
       // stale values between encounters. See #504.
       initiative: null,
       hp: member.current_hp,
-      max_hp: member.max_hp,
+      max_hp: maxHpFor(member),
       // Temp HP the character walked in with (Aid, Inspiring Leader, a fiend
       // warlock's kills) has to come along, or the runner shows none and the
       // first HP write persists temp_hp: 0 back over it.

@@ -19,7 +19,7 @@ The **Character** tab is the player's full sheet, one tab along from **Hearth** 
 
 ## The Character sheet
 
-Always visible at the top: portrait, name, class/subclass/level/species/background, an HP bar (colour-coded green → amber → red → grey at 0, with current/max/temp HP), AC, active condition badges, a tappable ability-score table with save-proficiency indicators, any custom trackers you've shared (Bardic Inspiration, Ki points…), and shapeshifter appearance controls if the character is one.
+Always visible at the top: portrait, name, class/subclass/level/species/background, an HP bar (colour-coded green → amber → red → grey at 0, with current/max/temp HP), AC, active condition badges, a **Defenses** line when the character has any (resistances, immunities, vulnerabilities and conditions it cannot be given, from its species, class features, worn items and conditions such as Rage; hover an item to see what gives it), a tappable ability-score table with save-proficiency indicators, any custom trackers you've shared (Bardic Inspiration, Ki points…), and shapeshifter appearance controls if the character is one.
 
 Below that, a row of tabs: **Skills**, **Features**, **Combat**, **Lore**, and **Wild Shape** for druids. (A fixed **Inventory** tab also appears when the sheet is opened from the party page.) The tabs are:
 

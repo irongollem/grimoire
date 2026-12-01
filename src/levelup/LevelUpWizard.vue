@@ -369,7 +369,7 @@ const weaponProficiencies = computed(() => {
 
 const {
   featuresById, isLoading: featuresLoading, gained, scaling, pools, due, swapOffers, optionContext, resolved, classResources,
-  spellVariantFor, featureGrants, featureSpells,
+  spellVariantFor, featureGrants, featureSpells, hpMaxRise,
 } = useLevelUpFeatures({
   member: () => props.member,
   creation: false,
@@ -520,6 +520,7 @@ const { confirm, error, isPending } = useLevelUpConfirm({
   existingSpellIds: alreadyKnownIds,
   featureGrants,
   featureSpells,
+  hpMaxRise,
   firstClass: computed(() => (firstClass.value
     ? { savingThrows: exactClassDefinition.value?.value.saving_throws ?? [], skillPicks: skillPicks.value }
     : null)),

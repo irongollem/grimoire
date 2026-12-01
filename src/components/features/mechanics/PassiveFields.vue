@@ -15,7 +15,7 @@
       </MechField>
 
       <MechField v-else-if="f.type === 'number'" :label="f.label" :hint="f.hint">
-        <AppInput :model-value="text(f.key)" type="number" step="1" tone="card" size="body" :min="f.min" :max="f.max" @update:model-value="setField(f.key, wholeNumberOrUndefined($event))" />
+        <AppInput :model-value="text(f.key)" type="number" :step="f.decimal === true ? 'any' : '1'" tone="card" size="body" :min="f.min" :max="f.max" @update:model-value="setField(f.key, f.decimal === true ? numberOrUndefined($event) : wholeNumberOrUndefined($event))" />
       </MechField>
 
       <MechField v-else-if="f.type === 'text'" :label="f.label" :hint="f.hint">
@@ -89,7 +89,7 @@ import PassiveAmounts from "./PassiveAmounts.vue";
 import PassiveStrings from "./PassiveStrings.vue";
 import PassiveTestFields from "./PassiveTestFields.vue";
 import PassiveWhenFields from "./PassiveWhenFields.vue";
-import { blankToUndefined, newPassive, PASSIVE_KIND_OPTIONS, PASSIVE_KIND_SPECS, passiveOfKind, SIDE_OPTIONS, toggleInList, wholeNumberOrUndefined, withPassiveField, withWhen } from "./passiveKinds";
+import { blankToUndefined, newPassive, numberOrUndefined, PASSIVE_KIND_OPTIONS, PASSIVE_KIND_SPECS, passiveOfKind, SIDE_OPTIONS, toggleInList, wholeNumberOrUndefined, withPassiveField, withWhen } from "./passiveKinds";
 // Recursive: a prompted save holds the effects of a failure. Imported explicitly although Vue would resolve the
 // self-reference, because crossArtifactInvariants.test.ts holds every component in a template to a real import.
 import PassiveFields from "./PassiveFields.vue";
