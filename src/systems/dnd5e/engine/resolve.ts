@@ -32,6 +32,11 @@ import type { EngineCondition, EngineContext, EngineSubject, SizeCategory } from
  * Pure, and the same module in the browser and in the edge functions.
  */
 
+/** A condition held with no level is at its first. */
+function levelOf(condition: Pick<EngineCondition, "level">): number {
+  return condition.level === undefined ? 1 : condition.level;
+}
+
 /**
  * Everything a creature carries that applies right now, worked out once: its restrictions first (gear it may not count is taken off
  * the subject, so a creature whose body armour is forbidden counts as wearing none for every `when`), then the effects whose `when`
@@ -53,13 +58,13 @@ function prepared(subject: EngineSubject, ctx: Pick<EngineContext, "ruleset">): 
     if (stored !== undefined) {
       // The same condition twice is one condition at its higher level (a rule's Exhaustion 3 over a stored Exhaustion 1), so the
       // question is asked again with it raised. It cannot be raised twice by the same effect, so this ends.
-      if (level !== undefined && (stored.level === undefined ? 1 : stored.level) < level) {
+      if (level !== undefined && levelOf(stored) < level) {
         return prepared({ ...subject, conditions: subject.conditions.map((c) => (c === stored ? { ...c, level } : c)) }, ctx);
       }
       continue;
     }
     const already = imposed.get(name);
-    if (already !== undefined && (already.level === undefined || level === undefined || already.level >= level)) continue;
+    if (already !== undefined && levelOf(already) >= levelOf({ level })) continue;
     imposed.set(name, { name, ...(level === undefined ? {} : { level }) });
   }
   const fromImposed = conditionEffects([...imposed.values()], ctx.ruleset).filter((s) => holds(s.effect.when, effective, ctx.ruleset));

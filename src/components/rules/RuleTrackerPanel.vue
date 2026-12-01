@@ -34,22 +34,16 @@
     </div>
 
     <!-- Active effects -->
-    <div v-if="effectLines.length" class="flex flex-wrap gap-1 mt-0.5">
-      <span
-        v-for="(line, i) in effectLines"
-        :key="i"
-        class="text-caption-sm italic text-destructive/80"
-      >
-        {{ line }}
-      </span>
-    </div>
+    <RuleEffectLines v-if="currentLevel?.effects?.length" :effects="currentLevel.effects" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
-import { describePassive } from "@/components/features/mechanics/passiveKinds";
+import { computed, defineAsyncComponent } from "vue";
 import type { TrackerDef, TrackerLevel, AbilityCode } from "@/types/rule.types";
+
+// Loaded when a level does something: the words for effects are the feature editor's, which the dashboard loads for nothing else.
+const RuleEffectLines = defineAsyncComponent(() => import("@/components/rules/RuleEffectLines.vue"));
 
 type AbilityScores = Record<Lowercase<AbilityCode>, number>;
 
@@ -71,12 +65,6 @@ const currentLevel = computed<TrackerLevel | undefined>(() => {
   return [...props.tracker.levels]
     .filter((l) => resolveThreshold(l.value) <= props.value)
     .sort((a, b) => resolveThreshold(b.value) - resolveThreshold(a.value))[0];
-});
-
-/** What the level does, one line each as the feature editor words it; a note reads as its own text. */
-const effectLines = computed<string[]>(() => {
-  const effects = currentLevel.value?.effects;
-  return effects === undefined ? [] : effects.map(describePassive);
 });
 
 const LEVEL_COLORS: Record<string, { badge: string; bar: string }> = {

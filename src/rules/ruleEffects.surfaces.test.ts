@@ -152,12 +152,12 @@ describe("the roll prompt", () => {
 });
 
 describe("one condition from two places is one condition at its higher level", () => {
-  const maxAt = (stored: number | null, ...ruled: number[]) =>
+  const maxAt = (stored: number | null, ...ruled: (number | undefined)[]) =>
     characterHpMax({
       member: { max_hp: 40 },
       creature: {
         conditions: stored === null ? [] : [{ name: "Exhaustion", level: stored } as never],
-        rules: ruled.map((level, i) => ({ effect: { kind: "condition", name: "Exhaustion", level }, source: { kind: "rule", id: `r${i}`, label: "Cold" } })),
+        rules: ruled.map((level, i) => ({ effect: { kind: "condition", name: "Exhaustion", ...(level === undefined ? {} : { level }) }, source: { kind: "rule", id: `r${i}`, label: "Cold" } })),
       },
       ruleset: "2014",
     }).max;
@@ -170,5 +170,10 @@ describe("one condition from two places is one condition at its higher level", (
   // Bug: the last rule in the list deciding, so a lower level undid a higher one.
   it("the highest of several rules stands, in any order", () => {
     expect([maxAt(null, 4, 1), maxAt(null, 1, 4)]).toEqual([20, 20]);
+  });
+
+  // Bug: a condition given with no level (its first) shutting out a higher level that came after it.
+  it("a condition given with no level is its first level", () => {
+    expect([maxAt(null, undefined, 4), maxAt(null, 4, undefined), maxAt(null, undefined)]).toEqual([20, 20, 40]);
   });
 });

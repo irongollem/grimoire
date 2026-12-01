@@ -78,7 +78,7 @@ defineOptions({ inheritAttrs: false });
 // to accept string[] in its ref, which is a lie at 97 of the 100 sites.
 //
 // The model stays strictly `boolean | string[]` — NOT `| undefined`. Call
-// sites that bind an optional flag (`fx.dcAddTracker?`, `d.isLeapOnly?`)
+// sites that bind an optional flag (`d.isLeapOnly?`)
 // spell the tri-state → binary conversion out at the
 // site with `:model-value="x ?? false"` rather than having it widen the emit
 // payload here, which would hand every one of the other sites a
