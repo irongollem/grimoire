@@ -126,6 +126,22 @@ describe("promptRoll", () => {
     expect(r).toMatchObject({ total: 17 + 1 + 3, manual: true });
   });
 
+  // Bug: the range was dropped between the caller and the scorer, so a Champion's 19 never showed as a critical.
+  it("passes a critical range to a digital roll and to a typed-in one", async () => {
+    const { promptRoll, pending, answerRollPrompt } = usePromptedRoll();
+    queue(0.9); // d20 -> 19
+    const digital = await promptRoll({ counts: { 20: 1 }, modifier: 0, label: "Attack", critFrom: 19 });
+    expect(digital?.isCrit).toBe(true);
+    queue(0.9);
+    expect((await promptRoll({ counts: { 20: 1 }, modifier: 0, label: "Attack" }))?.isCrit).toBe(false);
+
+    useDicePrefs().setDiceMode("physical");
+    const promise = promptRoll({ counts: { 20: 1 }, modifier: 0, label: "Attack", critFrom: 19 });
+    expect(pending.value).not.toBeNull();
+    answerRollPrompt({ accepted: [], faces: { 20: [19] } });
+    expect((await promise)?.isCrit).toBe(true);
+  });
+
   it("applies a floor to the natural d20 and adds the bonus die digitally", async () => {
     const { promptRoll } = usePromptedRoll();
     queue(0.1, 0.99); // d20 -> 3, d4 -> 4

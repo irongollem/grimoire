@@ -2,10 +2,11 @@
 import type { RollResult } from "../../../lib/dice/dice.ts";
 import type { RollMode } from "../../../systems/dnd5e/dice/rollMode.ts";
 import type { RunCombatant } from "../../../types/encounter.types.ts";
-import type { DamagePart, StatBlockEntry } from "../../../types/statBlock.types.ts";
+import type { AttackStructure, DamagePart, StatBlockEntry } from "../../../types/statBlock.types.ts";
 import type { Sourced } from "../../../systems/dnd5e/engine/effects.types.ts";
 import { reasonLabels } from "../../../systems/dnd5e/engine/reasons.ts";
 import { attackRollMode, entryWith, autoCritOnHit, resolveAttack as resolveAttackRoll } from "../../combat/attackRoll.ts";
+import { automaticExtra } from "../../items/weaponMagic.ts";
 import { d20Subject, flooredDie } from "../../d20.ts";
 import { resolveCritRange } from "../../../systems/dnd5e/engine/resolve.ts";
 import type { ResolvedAction } from "../fightState.ts";
@@ -113,7 +114,8 @@ export async function rollToHit(ctx: ResolutionContext, input: AttackInput): Pro
   // RULE critical-range (PHB 2014 "Champion: Improved Critical": weapon attacks score a critical hit on a 19 or 20): the lowest natural roll that is a
   // critical hit is the attacker's own, from the crit_range effects of the features it holds, for the kind of attack this one is.
   const made = input.with === undefined ? entryWith(entry) : input.with;
-  const critOn = resolveCritRange(d20Subject(d20CreatureOf(ctx, attacker)), { ruleset: ctx.ruleset, ...(made === undefined ? {} : { attackWith: made }) }).value;
+  const own = resolveCritRange(d20Subject(d20CreatureOf(ctx, attacker)), { ruleset: ctx.ruleset, ...(made === undefined ? {} : { attackWith: made }) }).value;
+  const critOn = attack.weapon === undefined ? own : Math.min(own, attack.weapon.critFrom);
   const autoCrit = autoCritOnHit(d20CreatureOf(ctx, target), input.withinFiveFeet, ctx.ruleset);
   const fumble = natural === 1;
   // RULE bless (PHB "Bless"): the d4 is added to the attack roll after the d20, so the natural 1 and 20 are still read on the d20 alone.
@@ -154,22 +156,33 @@ export async function rollToHit(ctx: ResolutionContext, input: AttackInput): Pro
     critical,
     fumble,
     autoCrit,
-    damageParts: hit === true ? attack.hit : null,
+    damageParts: hit === true ? hitPartsFor(ctx, target, attack, natural) : null,
     roll,
     ...(reaction !== undefined ? { reaction } : {}),
   };
 }
 
 /**
+ * The damage a hit deals: the entry's own, and what the weapon's magic adds by itself to this hit on this creature (#1359).
+ * `natural` null asks before the die is thrown: a natural 20's damage is then left out.
+ */
+export function hitPartsFor(ctx: Pick<ResolutionContext, "kindOf">, target: RunCombatant, attack: AttackStructure, natural: number | null): DamagePart[] {
+  if (attack.weapon === undefined || attack.weapon.extra.length === 0) return attack.hit;
+  const ownType = attack.hit[0] === undefined ? null : attack.hit[0].type;
+  const targetKind = ctx.kindOf === undefined ? null : ctx.kindOf(target);
+  return [...attack.hit, ...automaticExtra(attack.weapon.extra, { targetKind, natural }, ownType)];
+}
+
+/**
  * The outcome after the DM overrides `hit` or `critical`: a hit the dice
  * missed still has damage to roll, and a critical is only ever a hit.
  */
-export function overrideAttack(outcome: AttackOutcome, over: { hit?: boolean; critical?: boolean }): AttackOutcome {
+export function overrideAttack(ctx: Pick<ResolutionContext, "kindOf">, outcome: AttackOutcome, over: { hit?: boolean; critical?: boolean }): AttackOutcome {
   const attack = outcome.entry.structured.attack;
   if (!attack) throw new Error(`"${outcome.entry.name}" has no structured attack`);
   const hit = over.hit !== undefined ? over.hit : outcome.hit;
   const critical = hit === true && (over.critical !== undefined ? over.critical : outcome.critical);
-  return { ...outcome, hit, critical, damageParts: hit === true ? attack.hit : null };
+  return { ...outcome, hit, critical, damageParts: hit === true ? hitPartsFor(ctx, outcome.target, attack, outcome.natural) : null };
 }
 
 export interface AttackResolved {
@@ -194,6 +207,8 @@ export async function resolveAttackOn(
 ): Promise<AttackResolved> {
   const { ctx, issued } = tracked(base);
   const { attacker, entry, target } = input;
+  // A person says whether it is magical; unsaid, the weapon does.
+  const magical = input.magical === undefined ? entry.structured.attack?.weapon?.magical === true : input.magical;
   const outcome = await rollToHit(ctx, input);
   if (!outcome) throw new ActionRefused(`The attack of "${entry.name}" was not rolled.`);
   if (outcome.targetAc === null) throw new ActionRefused(`${target.name}'s armour class has no number in it, so there is nothing to roll against.`);
@@ -209,12 +224,12 @@ export async function resolveAttackOn(
       silent: input.silent,
     });
     if (!amounts) throw new ActionRefused(`The damage of "${entry.name}" was not rolled.`);
-    damage = applyDamage(ctx, { target, parts: amounts, defenses: ctx.defensesFor(target), magical: input.magical, critical: outcome.critical, attacker });
+    damage = applyDamage(ctx, { target, parts: amounts, defenses: ctx.defensesFor(target), magical, critical: outcome.critical, attacker });
   }
 
   const rider =
     outcome.hit === true && entry.structured.save
-      ? await resolveSaveOn(ctx, { attacker, entry, targets: [ctx.live(target)], magical: input.magical, silent: input.silent })
+      ? await resolveSaveOn(ctx, { attacker, entry, targets: [ctx.live(target)], magical, silent: input.silent })
       : null;
 
   return {

@@ -30,6 +30,11 @@ export interface RollExtras {
   /** One face per bonus die, in the same order. */
   bonusFaces?: readonly number[];
   floor?: number | null;
+  /**
+   * The lowest face of the roll's d20 that counts as a critical (5e: 20, or 19 for a Champion or a keen blade). Omitted: the
+   * system's own top face. A system that has no critical range ignores it.
+   */
+  critFrom?: number;
 }
 
 /**
@@ -90,7 +95,7 @@ export function rollWithRules(
   mode: RollModeKey,
   /** The die source. Defaults to the browser's `Math.random`; the server passes a CSPRNG die (#1204). */
   roll: (sides: number) => number = rollDie,
-  extras: Pick<RollExtras, "bonus" | "floor"> = {},
+  extras: Pick<RollExtras, "bonus" | "floor" | "critFrom"> = {},
 ): RollResult {
   const faces: RolledFaces = {};
   for (const sides of ALL_DICE) {

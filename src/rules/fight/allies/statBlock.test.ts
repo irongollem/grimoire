@@ -282,3 +282,35 @@ describe("allySneakAttack", () => {
     expect(allySneakAttack(withGranted([homebrew(sneakRow({ riders: [{ label: "Sneak Attack", dice: { kind: "scaling" }, applies_to: "finesse_or_ranged", once_per_turn: false }] }))]), "pm-1", "Dagger")).toBeNull();
   });
 });
+
+describe("an ally's weapon carries its own magic (#1359)", () => {
+  const magicItem = (over: Record<string, unknown>) => ({ requires_attunement: false, mechanics: {}, ...over }) as unknown as Item;
+  const knownRow = (id: string, itemId: string, name: string, over: Partial<PartyInventoryItem> = {}) => held(id, itemId, name, { is_identified: true, is_attuned: false, ...over });
+  const attackOf = (block: ReturnType<typeof allyStatBlock>, name: string) => block?.actions?.find((a) => a.name === name)?.structured.attack;
+
+  // PHB 2014 "Monk: Martial Arts": the monk weapon uses the better of Strength and Dexterity; what else the bonus holds (a +1 quarterstaff's) stays.
+  // Str 8 (-1), Dex 16 (+3), proficiency +2: the staff alone is -1 + 2 + 1 = +2 to hit and 1d6 + (-1 + 1); with Martial Arts it is +3 + 2 + 1 = +6 and 1d6+4.
+  // Bug caught: the Martial Arts swap rebuilt the numbers from the abilities and dropped the +1, or lost the entry's magic.
+  it("keeps a monk weapon's bonus and magic when Martial Arts changes the ability", () => {
+    const staff = magicItem({ id: "qs", name: "Quarterstaff +1", item_type: "weapon", properties: ["versatile"], tags: [], subtype: "Simple Melee Weapons", charges: null, weapon_range: null, damage_rolls: [{ dice: "1d6", type: "bludgeoning" }], mechanics: { weapon: { attack: 1, damage: 1, magical: true } } });
+    const base = sheets({ inventory: [knownRow("i1", "qs", "Quarterstaff +1")], items: [staff] });
+    expect(attackOf(allyStatBlock(base, "pm-1"), "Quarterstaff +1")).toMatchObject({ bonus: 2, hit: [{ dice: "1d6+0" }], weapon: { magical: true } });
+    const artsFeature = { feature: catalogueRow("hb-ma", "Martial Arts", { scaling: { label: "Martial Arts Die", values: { "1": "1d4" }, use: "unarmed_die" } }), mechanics: { scaling: { label: "Martial Arts Die", values: { "1": "1d4" }, use: "unarmed_die" } }, scalingValue: "1d4", grant: { kind: "class", className: "Wayfarer", subclassName: null, classLevel: 1, levelsGained: [1] } } as unknown as GrantedFeature;
+    const monk = { ...base, granted: { "pm-1": [artsFeature] } } as unknown as PlayerSheets;
+    expect(attackOf(allyStatBlock(monk, "pm-1"), "Quarterstaff +1")).toMatchObject({ bonus: 6, hit: [{ dice: "1d6+4" }], weapon: { magical: true } });
+  });
+
+  // The stack that gives its magic is the stack the shot is spent from: arrows on the belt before the backpack (`availableAmmoFor`). Dex 16 (+3), proficiency +2, a plain bow:
+  // +5 to hit with the belt's plain arrows and +6 with a +1 arrow stack there, whichever stack the backpack holds. Bug caught: the first +1 stack found read, not the one a shot draws.
+  it("adds the magic of the ammunition stack a shot draws from, and no other", () => {
+    const bow = magicItem({ id: "bow", name: "Shortbow", item_type: "weapon", properties: ["ammunition", "two-handed"], tags: [], subtype: "Shortbow", charges: null, weapon_range: "80/320", damage_rolls: [{ dice: "1d6", type: "piercing" }] });
+    const magicArrow = magicItem({ id: "arrow1", name: "Arrow +1", item_type: "gear", properties: [], tags: ["arrow"], mechanics: { weapon: { attack: 1, damage: 1, magical: true } } });
+    const bowRow = knownRow("i1", "bow", "Shortbow", { location: "equipped" });
+    const plainBelt = stack("a1", "Arrows", 5, "belt");
+    const magicPack = knownRow("a2", "arrow1", "Arrow +1", { slot: null, location: "backpack", quantity: 5, is_container: false, container_id: null, current_charges: null });
+    const magicBelt = knownRow("a3", "arrow1", "Arrow +1", { slot: null, location: "belt", quantity: 5, is_container: false, container_id: null, current_charges: null });
+    const shot = (inventory: PartyInventoryItem[]) => attackOf(allyStatBlock(sheets({ inventory, items: [bow, magicArrow] }), "pm-1"), "Shortbow");
+    expect(shot([bowRow, plainBelt, magicPack])).toMatchObject({ bonus: 5, weapon: { magical: false } });
+    expect(shot([bowRow, magicBelt, magicPack])).toMatchObject({ bonus: 6, hit: [{ dice: "1d6+4" }], weapon: { magical: true } });
+  });
+});

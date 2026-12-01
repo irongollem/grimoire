@@ -149,11 +149,19 @@
           />
         </div>
 
+        <!-- A weapon's own magic (hidden, and not saved, once the type is no longer a weapon) -->
+        <WeaponMagicBlock
+          v-if="isWeapon && !isArtObject"
+          :mechanics="mechanics"
+          :errors="mechanicsErrors.filter((e) => e.startsWith('mechanics.weapon'))"
+          @update:mechanics="mechanics = $event"
+        />
+
         <!-- What it does while held -->
         <ItemEffectsBlock
           v-if="!isArtObject"
           :mechanics="mechanics"
-          :errors="mechanicsErrors"
+          :errors="mechanicsErrors.filter((e) => !e.startsWith('mechanics.weapon'))"
           @update:mechanics="mechanics = $event"
         />
 
@@ -386,6 +394,7 @@ import EntityImageBlock from "@/components/common/entity/EntityImageBlock.vue";
 import ItemWeaponBlock from "@/components/items/ItemWeaponBlock.vue";
 import ItemArmorBlock from "@/components/items/ItemArmorBlock.vue";
 import ItemEffectsBlock from "@/components/items/ItemEffectsBlock.vue";
+import WeaponMagicBlock from "@/components/items/WeaponMagicBlock.vue";
 import { armorOfType } from "@/components/items/itemArmorDraft";
 import { parseItemArmor, parseItemMechanics } from "@/rules/items/itemRules";
 import type { ItemArmor, ItemMechanics } from "@/types/itemRules.types";
@@ -632,7 +641,9 @@ const isMagic = computed(() => rarity.value !== "mundane");
 // The armour and effects as the rules would read them: a draft that does not parse is not saved (parseItemArmor / parseItemMechanics).
 const heldArmor = computed(() => (isArmor.value ? armorOfType(itemType.value, armor.value) : null));
 const armorErrors = computed(() => parseItemArmor(heldArmor.value).errors);
-const mechanicsErrors = computed(() => parseItemMechanics(mechanics.value).errors);
+// A weapon's magic belongs to a weapon or ammunition: of any other type it is not saved, as armour is not (see buildPayload).
+const heldMechanics = computed(() => mechanicsOfType(itemType.value, mechanics.value));
+const mechanicsErrors = computed(() => parseItemMechanics(heldMechanics.value).errors);
 
 const { currency } = useCurrency();
 const defaultAbbr = computed(
@@ -666,6 +677,14 @@ const isDeleting = ref(false);
 const isCloning = ref(false);
 const saveError = ref("");
 
+/** The mechanics an item of this type keeps: an art object none, and only a weapon or ammunition its weapon magic. */
+function mechanicsOfType(type: ItemType, value: ItemMechanics): ItemMechanics {
+  if (type === "art_object") return {};
+  if (isWeaponType(type)) return value;
+  const { weapon: _dropped, ...rest } = value;
+  return rest;
+}
+
 function buildPayload(d: ItemDraft) {
   const isWeapon = isWeaponType(d.itemType);
   const isArmor = isArmorType(d.itemType);
@@ -683,7 +702,7 @@ function buildPayload(d: ItemDraft) {
     cost: d.cost.trim() || null,
     damage_rolls: isWeapon && d.damageRolls.length ? d.damageRolls : null,
     armor: isArmor ? armorOfType(d.itemType, d.armor) : null,
-    mechanics: d.itemType === "art_object" ? {} : d.mechanics,
+    mechanics: mechanicsOfType(d.itemType, d.mechanics),
     properties: isWeapon ? d.properties : [],
     mastery: isWeapon ? d.mastery : null,
     weapon_range: isWeapon ? d.weaponRange.trim() || null : null,
@@ -736,7 +755,7 @@ async function save() {
         (cost.value.trim() || null) !== props.item.cost ||
         !deepEqual(isWeapon.value && damageRolls.value.length ? damageRolls.value : null, props.item.damage_rolls) ||
         !deepEqual(heldArmor.value, props.item.armor) ||
-        !deepEqual(isArtObject.value ? {} : mechanics.value, props.item.mechanics) ||
+        !deepEqual(heldMechanics.value, props.item.mechanics) ||
         !deepEqual(isWeapon.value ? properties.value : [], props.item.properties) ||
         (isWeapon.value ? weaponRange.value.trim() || null : null) !== props.item.weapon_range ||
         (isWeapon.value ? versatileDamage.value.trim() || null : null) !== props.item.versatile_damage ||

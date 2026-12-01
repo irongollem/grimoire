@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { attackSummary } from "./attackLabel";
+import { NO_WEAPON_BONUSES } from "@/rules/items/weaponMagic";
 import type { PcAttackRow } from "@/types/pcAttack.types";
 
 const row = (over: Partial<PcAttackRow>): PcAttackRow => ({
@@ -8,6 +9,7 @@ const row = (over: Partial<PcAttackRow>): PcAttackRow => ({
   baseDice: null,
   modifier: 0,
   shape: null,
+  magic: NO_WEAPON_BONUSES,
   damageType: "piercing",
   kind: "melee",
   attackBonus: 7,

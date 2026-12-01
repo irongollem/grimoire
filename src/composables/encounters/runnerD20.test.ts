@@ -3,7 +3,7 @@ import { saveRollMode } from "@/rules/combat/savingThrow";
 import type { WornGear } from "@/rules/armorClass";
 import type { Item } from "@/types/item.types";
 import type { Monster } from "@/types/monster.types";
-import { abilityCheckAsk, abilityKeyOf, memberD20Extras, modeLine, statBlockSkillAsk, wornForm } from "./runnerD20";
+import { abilityCheckAsk, abilityKeyOf, attackAsk, composeD20, memberD20Extras, modeLine, statBlockSkillAsk, wornForm } from "./runnerD20";
 
 const member = { class_choices: {}, level: 5, unspent_levels: 0, proficiency_bonus: 3, str: 8, dex: 14, con: 12, int: 10, wis: 10, cha: 10 };
 const NO_GEAR = { worn: [], ready: true };
@@ -90,5 +90,28 @@ describe("memberD20Extras worn gear", () => {
   it("says the gear is unknown until the inventory has loaded", () => {
     expect(memberD20Extras(member, [], null, { worn: [], ready: false }).wearing).toBe("unknown");
     expect(memberD20Extras(member, [], null, { worn: [], ready: true }).wearing).toMatchObject({ armor: "none" });
+  });
+});
+
+describe("an attack's critical range", () => {
+  const champion = { feature: { id: "c", name: "Improved Critical" }, mechanics: { passive: [{ kind: "crit_range", from: 19, with: ["weapon"] }] } };
+  const compose = (ask: ReturnType<typeof attackAsk>, features: unknown[] = []) =>
+    composeD20({ ask, creature: { conditions: [], features: features as never }, ruleset: "2014", dmMode: "normal" });
+
+  // Bug: the runner's PC attack never asked for a range, so a Champion's 19 and a keen blade's 19 were no critical on the DM's side.
+  it("takes the character's weapon range and the weapon's own magic, the wider of the two", () => {
+    expect(compose(attackAsk("Sword", 5, { with: "weapon" }), [champion]).critFrom).toBe(19);
+    expect(compose(attackAsk("Sword", 5, { with: "weapon" }, undefined, 19)).critFrom).toBe(19);
+    expect(compose(attackAsk("Sword", 5, { with: "weapon" })).critFrom).toBe(20);
+  });
+
+  // Bug: a Champion's weapon range applied to a spell attack, or a keen weapon's to nothing it was made with.
+  it("gives a weapon-only range to no spell attack", () => {
+    expect(compose(attackAsk("Firebolt", 5, { with: "spell" }), [champion]).critFrom).toBe(20);
+  });
+
+  // Bug: a save or a check carried an attack's range, so a Champion's 19 critted a Dexterity save.
+  it("leaves a check or a save at 20", () => {
+    expect(compose(abilityCheckAsk("dex", "DEX", 3), [champion]).critFrom).toBeUndefined();
   });
 });

@@ -83,6 +83,13 @@ describe("rarity, budget and adjustments", () => {
     expect(ok.item.rarity).toBe("uncommon");
     expect(ok.adjustments.join(" ")).toContain("Rarity lowered to uncommon");
   });
+  // Bug caught: weapon magic worked out in passive.ts but never written to the draft, so approval could not carry it.
+  it("carries a declared weapon's attack bonus into the draft's weapon, and not into passive", () => {
+    const c = ctx({ bench: [row("uncommon", "200 gp", 2)] });
+    const d = draft(raw({ mechanics: [{ kind: "attack_bonus", value: 1 }] }, { item_type: "weapon", rarity: "uncommon", value_cp: 20000 }), c);
+    expect(d.item.new?.weapon).toEqual({ attack: 1, magical: true });
+    expect(d.item.new?.passive).toEqual([]);
+  });
   it("rejects an existing candidate over the ceiling", () => {
     const c = ctx({ outputCandidates: [cand("o1", "Rare Gizmo", "rare")] });
     expect(errors({ ...raw(), output: { candidate_id: "o1" } }, c).join(" ")).toContain("rarer than these materials allow");

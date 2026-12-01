@@ -8,10 +8,12 @@ import type { PartyInventoryItem } from "../../../types/inventory.types.ts";
 import type { PartyMember } from "../../../types/party.types.ts";
 import type { PcCustomAttackRow, PcMeleeAttackRow, PcRangedAttackRow, PcThrownAttackRow } from "../../../types/pcAttack.types.ts";
 import { abilityMod } from "../../abilityScore.ts";
-import { weaponAmmoTag, weaponUsesChargesAsAmmo, isRangedWeaponItem } from "../../ammunition.ts";
+import { weaponAmmoTag, weaponUsesChargesAsAmmo, isRangedWeaponItem, type WeaponAmmoTag } from "../../ammunition.ts";
 import { proficiencyBonusOf } from "../../proficiencyBonus.ts";
 import { isThrownWeapon } from "../../thrownWeapon.ts";
-import { weaponAttackMod, weaponAbilityMod, weaponDamageType } from "../../weaponAttack.ts";
+import { weaponMagicFor } from "../../items/carriedWeaponMagic.ts";
+import { NO_WEAPON_BONUSES, weaponMagicOf } from "../../items/weaponMagic.ts";
+import { weaponAttackMod, weaponDamageMod, weaponDamageType } from "../../weaponAttack.ts";
 
 /** The member fields the weapon rules read; a server sheet row fits (it holds no level or custom attacks). */
 export type PcAttackMember = Pick<PartyMember, "str" | "dex" | "proficiency_bonus"> & {
@@ -22,7 +24,7 @@ export type PcAttackMember = Pick<PartyMember, "str" | "dex" | "proficiency_bonu
 };
 
 /** A carried inventory row: what the rules read of it. */
-export type PcCarriedRow = Pick<PartyInventoryItem, "id" | "name" | "slot"> & ItemRefColumns;
+export type PcCarriedRow = Pick<PartyInventoryItem, "id" | "name" | "slot" | "is_identified" | "is_attuned"> & ItemRefColumns;
 
 export interface CarriedWeapon {
   /** The party inventory row. */
@@ -36,6 +38,8 @@ export interface PcAttackRowsInput {
   inventory: readonly PcCarriedRow[];
   /** The item a carried row points at, through its campaign or library id; undefined when it cannot be resolved. */
   itemOf: (inv: PcCarriedRow) => Item | undefined;
+  /** The stack a shot of this kind draws from (`availableAmmoFor`): a magic piece adds its own magic to the attack it is fired with. */
+  ammoFor: (tag: WeaponAmmoTag) => PcCarriedRow | null;
   /** Defaults to the member's proficiency bonus. */
   profBonus?: number;
   /** Defaults to the 5e ability modifier. */
@@ -98,7 +102,8 @@ export function pcAttackRowsOf(input: PcAttackRowsInput): PcAttackRowGroups {
     const weapons = heldInventory.flatMap((inv): PcMeleeAttackRow[] => {
       const item = heldItem(inv);
       if (!item || item.item_type !== "weapon" || isRangedWeaponItem(item) || weaponUsesChargesAsAmmo(item)) return [];
-      const dmgMod = weaponAbilityMod(item, scores);
+      const magic = weaponMagicOf(item, inv);
+      const dmgMod = weaponDamageMod(item, scores, magic);
       const base = item.damage_rolls?.[0]?.dice ?? "1d4";
       const damageDice = `${base}${signed(dmgMod)}`;
       const props = item.properties;
@@ -109,9 +114,10 @@ export function pcAttackRowsOf(input: PcAttackRowsInput): PcAttackRowGroups {
         baseDice: base,
         modifier: dmgMod,
         shape: { kind: "weapon", melee: true, ranged: false, finesse: props.includes("finesse"), usesStrength },
+        magic,
         damageType: weaponDamageType(item),
         name: inv.name,
-        attackBonus: weaponAttackMod(item, scores),
+        attackBonus: weaponAttackMod(item, scores, magic),
         damageDice,
         damageFixed: null,
         description: `Melee attack. Hit: ${damageDice} ${weaponDamageType(item)} damage.`,
@@ -128,6 +134,7 @@ export function pcAttackRowsOf(input: PcAttackRowsInput): PcAttackRowGroups {
         modifier: 0,
         // The picker works out the damage itself (1 + Strength, or the Martial Arts die).
         shape: { kind: "unarmed" },
+        magic: NO_WEAPON_BONUSES,
         damageType: "bludgeoning",
         name: "Unarmed Strike",
         attackBonus: strMod + prof,
@@ -143,6 +150,7 @@ export function pcAttackRowsOf(input: PcAttackRowsInput): PcAttackRowGroups {
         baseDice: "1d4",
         modifier: bestMod,
         shape: { kind: "weapon", melee: true, finesse: false, ranged: false, usesStrength: strMod >= dexMod },
+        magic: NO_WEAPON_BONUSES,
         damageType: "damage",
         name: "Improvised Weapon",
         attackBonus: bestMod,
@@ -166,8 +174,9 @@ export function pcAttackRowsOf(input: PcAttackRowsInput): PcAttackRowGroups {
       const ammoTag = isSelfCharged ? null : weaponAmmoTag(item);
       if (!item.properties.includes("ammunition") && !isSelfCharged && !ammoTag) return [];
       const usesStr = item.properties.includes("finesse") && strMod > dexMod;
-      const atkMod = (usesStr ? strMod : dexMod) + prof;
-      const dmgMod = usesStr ? strMod : dexMod;
+      const magic = weaponMagicFor(inv, item, input.ammoFor, heldItem).fired;
+      const atkMod = (usesStr ? strMod : dexMod) + prof + magic.attack;
+      const dmgMod = (usesStr ? strMod : dexMod) + magic.damage;
       let damageDice: string | null = null;
       if (item.damage_rolls?.length) {
         damageDice = `${item.damage_rolls[0].dice}${signed(dmgMod)}`;
@@ -183,6 +192,7 @@ export function pcAttackRowsOf(input: PcAttackRowsInput): PcAttackRowGroups {
           finesse: item.properties.includes("finesse"),
           usesStrength: usesStr,
         },
+        magic,
         damageType: item.damage_rolls?.[0]?.type ?? "damage",
         name: item.name,
         attackBonus: atkMod,
@@ -206,7 +216,8 @@ export function pcAttackRowsOf(input: PcAttackRowsInput): PcAttackRowGroups {
     return heldInventory.flatMap((inv): PcThrownAttackRow[] => {
       const item = heldItem(inv) ?? null;
       if (!isThrownWeapon(inv.name, item)) return [];
-      const dmgMod = weaponAbilityMod(item, scores);
+      const magic = weaponMagicOf(item, inv);
+      const dmgMod = weaponDamageMod(item, scores, magic);
       const base = item?.damage_rolls?.[0]?.dice ?? "1d4";
       const damageDice = `${base}${signed(dmgMod)}`;
       const isRanged = item !== null && isRangedWeaponItem(item);
@@ -219,9 +230,10 @@ export function pcAttackRowsOf(input: PcAttackRowsInput): PcAttackRowGroups {
         baseDice: base,
         modifier: dmgMod,
         shape: { kind: "weapon", melee: !isRanged, ranged: isRanged, finesse: props.includes("finesse"), usesStrength },
+        magic,
         damageType: weaponDamageType(item),
         name: inv.name,
-        attackBonus: weaponAttackMod(item, scores),
+        attackBonus: weaponAttackMod(item, scores, magic),
         damageDice,
         damageFixed: null,
         description: "Thrown attack. The weapon lands on the ground, recoverable from chat.",
@@ -239,6 +251,7 @@ export function pcAttackRowsOf(input: PcAttackRowsInput): PcAttackRowGroups {
       baseDice: null,
       modifier: 0,
       shape: null,
+      magic: NO_WEAPON_BONUSES,
       damageType: "damage",
       name: atk.name,
       attackBonus: atk.attack_bonus ?? null,

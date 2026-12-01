@@ -85,6 +85,23 @@ describe("ItemDetail armour and effects (#911 wave 5b)", () => {
     expect(h.update.mock.calls[0][0].update.mechanics).toEqual({ passive: [{ kind: "d20_mode", test: { roll: "any" }, mode: "advantage" }] });
   });
 
+  // Bug caught: weapon magic edited and lost, or kept hidden on an item that is no longer a weapon (as armour once was).
+  it("saves a weapon's magic, and drops it when the type is no longer a weapon", async () => {
+    const w = open(base({ item_type: "weapon", rarity: "uncommon", mechanics: { weapon: { attack: 1, damage: 1, magical: true } } }));
+    expect(w.text()).toContain("Weapon magic");
+    await w.findAll("button").find((b) => b.text() === "+2")?.trigger("click");
+    await (w.vm as unknown as { save: () => Promise<void> }).save();
+    await flushPromises();
+    expect(h.update.mock.calls[0][0].update.mechanics).toEqual({ weapon: { attack: 2, damage: 2, magical: true } });
+    vi.clearAllMocks();
+    h.update.mockResolvedValue(undefined);
+    await w.findAll("select").find((s) => s.text().includes("Wondrous"))?.setValue("ring");
+    expect(w.text()).not.toContain("Weapon magic");
+    await (w.vm as unknown as { save: () => Promise<void> }).save();
+    await flushPromises();
+    expect(h.update.mock.calls[0][0].update).toMatchObject({ item_type: "ring", mechanics: {} });
+  });
+
   // Bug caught: an item whose armour or effects do not parse being saved anyway: it would wear as something other than what was written.
   it("refuses to save armour or effects the rules would refuse, and says why", async () => {
     const bad = open(base({ item_type: "armor", armor: { ...CHAIN, base: 99 } as never }));

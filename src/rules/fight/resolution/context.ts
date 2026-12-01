@@ -93,6 +93,8 @@ export interface ResolutionContext {
    * creature, a roll is judged by the conditions alone.
    */
   creatureFor?(c: RunCombatant): D20Extras;
+  /** The creature kind of a combatant (`creatureKindOf`), or null when the fight cannot tell. Absent: never known, so damage limited to a kind is not added. */
+  kindOf?(c: RunCombatant): string | null;
   /** The combatant as the fight holds it now: a held reference goes stale the moment a command is applied. */
   live(c: RunCombatant): RunCombatant;
   /** Puts a command into the fight and returns what the rules raised (a dying player's outcome, a concentration check owed ...). */

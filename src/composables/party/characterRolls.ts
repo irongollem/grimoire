@@ -10,7 +10,7 @@ import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
 import type { AbilityKey, Sourced } from "@/systems/dnd5e/engine/effects.types";
 import { reasonLines } from "@/systems/dnd5e/engine/reasons";
 import { situational } from "@/systems/dnd5e/engine/situation";
-import { askD20, type D20Answer } from "@/systems/dnd5e/engine/resolve";
+import { askD20, resolveCritRange, type D20Answer } from "@/systems/dnd5e/engine/resolve";
 import type { EngineFeature } from "@/systems/dnd5e/engine/subject.types";
 import type { AbilityScores } from "@/types/multiclass.types";
 import type { D20Gear } from "@/composables/party/d20Gear";
@@ -49,6 +49,12 @@ export interface CharacterRolls {
     /** Facts of this roll the character's own rows do not carry (Innate Sorcery's advantage on a spell attack), composed with the rest. */
     situation?: readonly Sourced[];
   }): D20Answer;
+  /**
+   * The lowest d20 face that is a critical hit for an attack made as `facts` says (a Champion's 19, a keen blade's own range:
+   * `weaponCritFrom`). The character's features limited to some kind of attack count only when the attack is stated to be it,
+   * so a custom attack that may be a spell gets no weapon range unless `with` is given.
+   */
+  critFrom(facts: { with?: "weapon" | "spell" | "unarmed" }, weaponCritFrom?: number): number;
   /** The initiative roll: `modifier` is the whole number added. */
   initiative(): D20Answer & { modifier: number };
   /** Resolves once the features that decide these answers have loaded. A roll awaits it first. */
@@ -144,6 +150,10 @@ export function characterRolls(src: CharacterRollsSource): CharacterRolls {
         ...(opts.delivery === undefined ? {} : { delivery: opts.delivery }),
         ...(opts.with === undefined ? {} : { with: opts.with }),
       });
+    },
+    critFrom(facts, weaponCritFrom = 20) {
+      const own = resolveCritRange(d20Subject(creature()), { ruleset: src.ruleset(), ...(facts.with === undefined ? {} : { attackWith: facts.with }) }).value;
+      return Math.min(own, weaponCritFrom);
     },
     initiative() {
       const member = src.member();

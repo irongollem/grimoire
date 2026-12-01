@@ -53,4 +53,34 @@ describe("parseItemMechanics", () => {
     expect(parseItemMechanics({ passive: [], uses: 3 }).errors).toEqual(["mechanics.uses: unknown key"]);
     expect(parseItemMechanics(null).errors).toEqual(["mechanics: expected an object"]);
   });
+
+  it("reads a weapon's magic, beside the passive effects", () => {
+    const weapon = { attack: 1, damage: 1, magical: true, crit_from: 19, extra: [{ label: "Bane", dice: "3d6", type: "fire", against: ["dragon"], on: "natural_20", choice: true }] };
+    const passive = [{ kind: "ac_bonus", add: [{ kind: "flat", value: 1 }] }];
+    expect(parseItemMechanics({ passive, weapon })).toEqual({ value: { passive, weapon }, errors: [] });
+  });
+
+  // Bug caught: a weapon saved with a value no roll can use (a critical on 1, dice that are not dice) crashed or was ignored in a fight.
+  it.each([
+    [{ attack: 1.5 }, "mechanics.weapon.attack"],
+    [{ damage: 11 }, "mechanics.weapon.damage"],
+    [{ magical: false }, "mechanics.weapon.magical"],
+    [{ crit_from: 1 }, "mechanics.weapon.crit_from"],
+    [{ keen: true }, "mechanics.weapon.keen: unknown key"],
+    [{ extra: {} }, "mechanics.weapon.extra"],
+    [{ extra: [{ label: " ", dice: "1d6" }] }, "mechanics.weapon.extra[0].label"],
+    [{ extra: [{ label: "Fire", dice: "lots" }] }, "mechanics.weapon.extra[0].dice"],
+    [{ extra: [{ label: "Fire", dice: "1d6", type: "warm" }] }, "mechanics.weapon.extra[0].type"],
+    [{ extra: [{ label: "Fire", dice: "1d6", against: ["Dragon"] }] }, "mechanics.weapon.extra[0].against"],
+    [{ extra: [{ label: "Fire", dice: "1d6", against: [] }] }, "mechanics.weapon.extra[0].against"],
+    [{ extra: [{ label: "Fire", dice: "1d6", on: "hit" }] }, "mechanics.weapon.extra[0].on"],
+    [{ extra: [{ label: "Fire", dice: "1d6", choice: false }] }, "mechanics.weapon.extra[0].choice"],
+    [{ extra: [{ label: "Fire", dice: "1d6", once: true }] }, "mechanics.weapon.extra[0].once: unknown key"],
+    ["sharp", "mechanics.weapon: expected an object"],
+  ])("refuses %j whole", (weapon, error) => {
+    const r = parseItemMechanics({ weapon });
+    expect(r.value).toEqual({});
+    expect(r.errors).toHaveLength(1);
+    expect(r.errors[0].startsWith(error)).toBe(true);
+  });
 });

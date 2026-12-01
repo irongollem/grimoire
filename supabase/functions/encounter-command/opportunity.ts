@@ -38,6 +38,7 @@ import type { StatBlockListKey } from "../../../src/rules/statBlock/parseAction.
 import { statBlockOf } from "../_shared/fightStatBlocks.ts";
 import { meleeReachFeet } from "../_shared/turnOptionsFor.ts";
 import { FightCommandError } from "./commandError.ts";
+import { creatureKindOf } from "../../../src/rules/fight/spells/creatureKind.ts";
 import { playerPlayedByRules } from "../../../src/rules/fight/spells/reactionCast.ts";
 import { applyResolvingCommand, creatureExtrasOf, knownArmorClass, whoPlaysIn, type ResolveEnv } from "./resolve.ts";
 
@@ -127,6 +128,7 @@ function chooseStrike(state: FightState, attacker: RunCombatant, mover: RunComba
     attacks: usable, combatants: state.combatants, moverId: attacker.instance_id,
     armorClassOf: (t) => knownArmorClass(t, env.players), ruleset: state.ruleset, factions: env.factions,
     creatureFor: (c) => creatureExtrasOf(c, env.players),
+    kindOf: (c) => creatureKindOf(c, env.sources),
     // RULE sneak-attack-once-per-turn: an ally Rogue's Reaction in a foe's turn has its own use, weighed as `resolve_attack` will apply it.
     ...(attacker.type === "player" && attacker.party_member_id !== undefined ? { sneakDiceOf: (name: string) => {
       if (!limitAvailability(attacker, sneakUseKey(state), { per_day: 1 }).available) return null;

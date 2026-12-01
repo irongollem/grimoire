@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { PcAttackRow } from "@/types/pcAttack.types";
+import { NO_WEAPON_BONUSES } from "@/rules/items/weaponMagic";
 import { attackEntryOf, d20FromFaces, damageDicePlan, damageFromFaces, facesFit } from "./entry";
 
 function row(extra: Partial<PcAttackRow> & Record<string, unknown> = {}): PcAttackRow {
   return {
     key: "melee:1", name: "Longsword", kind: "melee", attackBonus: 5, damageDice: "1d8+3", damageFixed: null, modifier: 3,
-    damageType: "slashing", baseDice: "1d8", shape: null, description: "", ammoTag: null, weaponInvId: "inv",
+    damageType: "slashing", magic: NO_WEAPON_BONUSES, baseDice: "1d8", shape: null, description: "", ammoTag: null, weaponInvId: "inv",
     ...extra,
   } as PcAttackRow;
 }
@@ -62,15 +63,23 @@ describe("damageDicePlan", () => {
     // SRD 5.1 "Critical Hits": roll all of the attack's damage dice twice. Bug caught: a critical that doubled the +3, or none at all.
     const entry = attackEntryOf(row({ damageDice: "2d6+3" }));
     if (!entry) throw new Error("entry");
-    expect(damageDicePlan(entry, false)).toEqual([6, 6]);
-    expect(damageDicePlan(entry, true)).toEqual([6, 6, 6, 6]);
+    expect(damageDicePlan(entry.structured.attack?.hit ?? [], false)).toEqual([6, 6]);
+    expect(damageDicePlan(entry.structured.attack?.hit ?? [], true)).toEqual([6, 6, 6, 6]);
   });
 
   it("asks for no dice for a flat damage", () => {
     // Bug caught: an unarmed strike asking the player to roll a die it does not have.
     const entry = attackEntryOf(row({ damageDice: null, damageFixed: "4 bludgeoning" }));
     if (!entry) throw new Error("entry");
-    expect(damageDicePlan(entry, false)).toEqual([]);
+    expect(damageDicePlan(entry.structured.attack?.hit ?? [], false)).toEqual([]);
+  });
+});
+
+describe("a weapon's magic on the entry", () => {
+  // Bug caught: the row's magic never reaching the entry, so the fight could not weigh "nonmagical" resistance or add the extra.
+  it("carries the weapon's magic as the attack's weapon", () => {
+    const entry = attackEntryOf(row({ magic: { ...NO_WEAPON_BONUSES, magical: true, critFrom: 19, extra: [{ label: "Flames", dice: "2d6", type: "fire" }] } }));
+    expect(entry?.structured.attack?.weapon).toEqual({ magical: true, critFrom: 19, extra: [{ label: "Flames", dice: "2d6", type: "fire" }] });
   });
 });
 

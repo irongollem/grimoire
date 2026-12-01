@@ -577,6 +577,8 @@ export async function applyResolvingCommand(state: FightState, command: Resolvin
     saveBonusFor: (c, ability) => saveBonusOf(c, ability, env),
     // What a player's features do to their d20 rolls (#911 wave 5a): the sheets carry each member's granted features, as the browser's table has them.
     creatureFor: (c) => creatureExtrasOf(c, env.players),
+    // What damage limited to a kind of creature ("an extra 3d6 against dragons") is judged by: the monster row behind it.
+    kindOf: (c) => creatureKindOf(c, env.sources),
     live: (c) => holder.state.combatants.find((x) => x.instance_id === c.instance_id) ?? c,
     factionOf: (id) => holder.state.combatants.find((x) => x.instance_id === id)?.faction_id ?? null,
     // Positions are read from the fight as it stands now: an earlier command in the batch may have moved a creature.

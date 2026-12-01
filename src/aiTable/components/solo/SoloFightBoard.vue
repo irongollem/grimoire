@@ -119,6 +119,10 @@
     />
     <section v-else-if="attack.state.value.step === 'damage'" class="mx-auto mb-2 flex w-full max-w-176 flex-col gap-2 rounded-md border border-border bg-card px-3.5 py-3" aria-label="Your damage" data-testid="solo-damage-ask">
       <span class="text-eyebrow text-primary">{{ attack.state.value.critical ? "A critical hit: your damage" : "A hit: your damage" }}</span>
+      <!-- Extra damage the wielder decides on (a Flame Tongue's command word): ticked before the dice, so the dice asked for match what is rolled. -->
+      <div v-if="attack.state.value.choices.length > 0" class="flex flex-wrap gap-x-4 gap-y-1" data-testid="solo-damage-choices">
+        <AppCheckbox v-for="(choice, i) in attack.state.value.choices" :key="i" v-model="ticked" :value="String(i)" :label="`${choice.label} (${choice.part.dice}${choice.part.type ? ` ${choice.part.type}` : ''})`" :disabled="resolving" />
+      </div>
       <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
         <AppButton variant="primary" size="md" label="Roll it here" :disabled="resolving" @click="onDamage(null)" />
         <template v-if="damagePlan.length > 0">
@@ -140,6 +144,7 @@ import type { FoeMoment } from "@/aiTable/public/foeLine";
 import { computed, ref, watch } from "vue";
 import BannerLoader from "@/components/brand/BannerLoader.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
+import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
 import { useCombatantHpMax } from "@/composables/party/useHpMax";
@@ -165,7 +170,7 @@ import type { BoardLine } from "@/aiTable/lib/fight/boardLines";
 import { useTableHelpers } from "@/aiTable/composables/useTableHelpers";
 import { useTableFoes } from "@/aiTable/composables/useTableFoes";
 import type { FightChange, FightTurn } from "@/aiTable/lib/fight/fightChange";
-import { attackEntryOf, damageDicePlan } from "@/rules/fight/pcAttacks/entry";
+import { damageDicePlan } from "@/rules/fight/pcAttacks/entry";
 import type { RollAnswer, RollAsk, RollPick } from "@/aiTable/lib/soloTypes";
 import { answerTotal } from "@/aiTable/lib/tableRoll";
 import { HIDDEN } from "@/rules/fight/stances";
@@ -263,14 +268,20 @@ const busy = computed(() => resolving.value || attack.state.value.step === "to_h
 const armedKey = computed(() => (attack.state.value.step === "aiming" ? attack.state.value.row.key : null));
 
 // The dice the damage asks for, so a player who rolled at the table has one field per die.
+// The extras the player ticked (by place in the step's choices): their dice are asked for with the rest, and rolled with them.
+const ticked = ref<string[]>([]);
+const chosenParts = computed(() => {
+  const s = attack.state.value;
+  return s.step === "damage" ? s.choices.filter((_, i) => ticked.value.includes(String(i))).map((c) => c.part) : [];
+});
 const damagePlan = computed(() => {
   const s = attack.state.value;
   if (s.step !== "damage") return [];
-  const entry = attackEntryOf(s.row);
-  return entry ? damageDicePlan(entry, s.critical) : [];
+  return damageDicePlan([...s.parts, ...chosenParts.value], s.critical);
 });
 const typedDamage = ref<number[]>([]);
 watch(damagePlan, (plan) => (typedDamage.value = plan.map(() => Number.NaN)));
+watch(() => attack.state.value.step, () => (ticked.value = []));
 const typedDamageOk = computed(() =>
   damagePlan.value.length > 0 && damagePlan.value.every((sides, i) => Number.isInteger(typedDamage.value[i]) && typedDamage.value[i] >= 1 && typedDamage.value[i] <= sides),
 );
@@ -306,7 +317,7 @@ async function settle(run: () => Promise<BoardLine[]>): Promise<void> {
 
 // The engine composes every source once, with the player's pick: the card's combined mode only counted the dice.
 const onToHit = (answer: RollAnswer, pick: RollPick) => settle(() => attack.rollToHit({ faces: answer.faces, atTable: answer.atTable, mode: pick.chosen, accepted: pick.accepted }));
-const onDamage = (faces: number[] | null) => settle(() => attack.rollDamage(faces === null ? { roll: true } : { faces: [...faces], atTable: true }));
+const onDamage = (faces: number[] | null) => settle(() => attack.rollDamage(faces === null ? { roll: true } : { faces: [...faces], atTable: true }, chosenParts.value));
 
 // What the turn holds, told to the page whenever it changes: sent to the Narrator with every message, and
 // what the composer opens and closes on.

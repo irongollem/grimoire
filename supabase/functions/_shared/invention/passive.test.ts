@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inventionPassive } from "./passive.ts";
+import { inventionPassive, inventionWeaponMagic } from "./passive.ts";
 
 const held = { attuned: false };
 
@@ -49,5 +49,26 @@ describe("inventionPassive", () => {
       held,
     );
     expect(out).toEqual({ passive: [], unmapped: [] });
+  });
+});
+
+describe("inventionWeaponMagic", () => {
+  // Bug caught: a declared +1 to hit staying prose on a weapon, so the approved item attacked like a mundane one.
+  it("maps attack_bonus and extra_damage on a weapon to mechanics.weapon, magical", () => {
+    const out = inventionWeaponMagic([{ kind: "attack_bonus", value: 1 }, { kind: "extra_damage", dice: "1d6", damage_type: "Fire" }], "weapon");
+    expect(out.weapon).toEqual({ attack: 1, magical: true, extra: [{ label: "Extra damage", dice: "1d6", type: "fire" }] });
+    expect(inventionWeaponMagic([{ kind: "attack_bonus", value: 1 }], "ammunition").weapon).toEqual({ attack: 1, magical: true });
+  });
+
+  // Bug caught: a ring's attack bonus becoming weapon magic it could never use.
+  it("gives nothing to an item that is not a weapon or ammunition", () => {
+    expect(inventionWeaponMagic([{ kind: "attack_bonus", value: 1 }], "ring")).toEqual({ weapon: null, unmapped: [] });
+  });
+
+  // Bug caught: an invented damage type written to the row, which the rules would refuse to read.
+  it("keeps a damage type the engine does not know in the text and says so", () => {
+    const out = inventionWeaponMagic([{ kind: "extra_damage", dice: "1d6", damage_type: "sunlight" }], "weapon");
+    expect(out.weapon).toBeNull();
+    expect(out.unmapped).toHaveLength(1);
   });
 });

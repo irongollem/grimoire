@@ -2,6 +2,7 @@ import { ref, type Ref } from "vue";
 import type { RunnerCheckResult } from "@/components/encounters/RunnerRollBanner.vue";
 import type { CheckMode } from "@/components/encounters/RunnerRollModeToggle.vue";
 import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
+import { landedOn20 } from "@/systems/dnd5e/dice/d20Roll";
 import { composeD20, modeLine, type RunnerD20Ask } from "@/composables/encounters/runnerD20";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
 import { useEncounterRunStore } from "@/stores/encounterRun";
@@ -87,9 +88,10 @@ export function useRunnerRolls(opts: {
       senderName: opts.senderName(),
       silent: opts.silent(),
       ...composed.prompt,
+      ...(composed.critFrom === undefined ? {} : { critFrom: composed.critFrom }),
     });
     if (r) show(r, ask.label, composed.modifier, modeLine(composed.mode, composed.reasons));
-    ask.onResolved?.(r !== null, r?.isCrit);
+    ask.onResolved?.(r !== null, r?.isCrit, r === null ? undefined : landedOn20(r));
     return r;
   }
 

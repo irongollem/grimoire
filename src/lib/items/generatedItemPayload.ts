@@ -1,5 +1,5 @@
 import type { ItemAiGenerated } from "@/ai/types";
-import type { ItemInsert } from "@/types/item.types";
+import { isWeaponType, type ItemInsert } from "@/types/item.types";
 import { vetGeneratedItemRules } from "@/ai/itemRulesPrompt";
 import type { ItemArmor } from "@/types/itemRules.types";
 import { toTiptapJson } from "@/lib/tiptap/markdownToTiptap";
@@ -13,7 +13,7 @@ function armorForType(armor: ItemArmor | null, itemType: ItemInsert["item_type"]
 
 export function generatedItemPayload(result: ItemAiGenerated, campaignId: string | null): ItemInsert {
   // The server vets already; the same rule runs here because the answer arrives over the wire and `item_type` can be overridden after it.
-  const rules = vetGeneratedItemRules({ armor: result.armor, effects: result.effects });
+  const rules = vetGeneratedItemRules({ armor: result.armor, effects: result.effects, weapon: result.weapon });
   return {
     name: result.name,
     item_type: result.item_type,
@@ -25,7 +25,11 @@ export function generatedItemPayload(result: ItemAiGenerated, campaignId: string
     cost: result.cost ?? null,
     damage_rolls: result.damage_rolls ?? null,
     armor: armorForType(rules.armor, result.item_type),
-    mechanics: rules.effects.length > 0 ? { passive: rules.effects } : {},
+    mechanics: {
+      ...(rules.effects.length > 0 ? { passive: rules.effects } : {}),
+      // Weapon magic goes only on a weapon or ammunition, as armour goes only on armour.
+      ...(rules.weapon !== null && isWeaponType(result.item_type) ? { weapon: rules.weapon } : {}),
+    },
     properties: result.properties ?? [],
     weapon_range: result.weapon_range ?? null,
     versatile_damage: result.versatile_damage ?? null,

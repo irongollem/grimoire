@@ -16,7 +16,7 @@ import { rollPromptArgs, type RollPromptArgs } from "@/rules/rollPrompt";
 import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
 import type { AbilityKey, D20Roll } from "@/systems/dnd5e/engine/effects.types";
 import { reasonLabels } from "@/systems/dnd5e/engine/reasons";
-import { askD20, type D20Answer } from "@/systems/dnd5e/engine/resolve";
+import { askD20, resolveCritRange, type D20Answer } from "@/systems/dnd5e/engine/resolve";
 import { pickedModes } from "@/systems/dnd5e/engine/situation";
 import type { RulesetKey } from "@/types/ruleset.types";
 import { levelsSpentOf } from "@/rules/levelsSpent";
@@ -34,8 +34,10 @@ export interface RunnerD20Ask {
   /** The number added to the die before conditions and features: the stat block's, or the sheet's (ability modifier and proficiency, never Jack of All Trades or Exhaustion, which the answer adds). */
   base: number;
   label: string;
-  /** Run when the prompt closes: whether the roll was made (false for a cancelled prompt) and whether it was a natural critical. */
-  onResolved?: (rolled: boolean, crit?: boolean) => void;
+  /** An attack only: the lowest face its weapon's own magic makes a critical (a keen blade's 19), met with the character's own range. */
+  critFrom?: number;
+  /** Run when the prompt closes: whether the roll was made (false for a cancelled prompt), whether it is a critical if it hits, and whether the d20 fell on 20. */
+  onResolved?: (rolled: boolean, crit?: boolean, natural20?: boolean) => void;
 }
 
 const ABILITY_KEYS: readonly AbilityKey[] = ["str", "dex", "con", "int", "wis", "cha"];
@@ -88,11 +90,13 @@ export function attackAsk(
   base: number,
   facts: { delivery?: "melee" | "ranged"; with?: "weapon" | "spell" | "unarmed" } = {},
   onResolved?: RunnerD20Ask["onResolved"],
+  critFrom?: number,
 ): RunnerD20Ask {
   return {
     test: { roll: "attack", ...(facts.delivery === undefined ? {} : { delivery: facts.delivery }), ...(facts.with === undefined ? {} : { with: facts.with }) },
     base,
     label: `${name} Attack`,
+    ...(critFrom === undefined ? {} : { critFrom }),
     ...(onResolved === undefined ? {} : { onResolved }),
   };
 }
@@ -104,8 +108,17 @@ export interface ComposedD20 {
   modifier: number;
   prompt: RollPromptArgs;
   mode: RollMode;
+  /** An attack's critical range: the lowest face that is a critical if the attack hits. Unset for a check or a save, which keep 20. */
+  critFrom?: number;
   /** Why the roll is as it is, for the result banner. */
   reasons: string[];
+}
+
+/** The character's own range for this kind of attack (a Champion's 19 on a weapon attack only), met with the weapon's. A spell, an attack of unstated kind, gets no weapon range. */
+function critRangeOf(ask: RunnerD20Ask, creature: D20Creature, ruleset: RulesetKey): number {
+  const attackWith = ask.test.roll === "attack" ? ask.test.with : undefined;
+  const own = resolveCritRange(d20Subject(creature), { ruleset, ...(attackWith === undefined ? {} : { attackWith }) }).value;
+  return Math.min(own, ask.critFrom === undefined ? 20 : ask.critFrom);
 }
 
 /**
@@ -121,6 +134,7 @@ export function composeD20(input: { ask: RunnerD20Ask; creature: D20Creature; ru
     modifier: ask.base + answer.bonus,
     prompt: rollPromptArgs(answer, creature),
     mode: answer.mode,
+    ...(ask.test.roll === "attack" ? { critFrom: critRangeOf(ask, creature, ruleset) } : {}),
     reasons: reasonLabels(answer.reasons, answer.mode),
   };
 }

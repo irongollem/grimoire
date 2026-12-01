@@ -151,6 +151,22 @@ export function magicArmorMechanics(name: string): ItemMechanics {
   return { passive: [{ kind: "ac_bonus", add: [{ kind: "flat", value: Number(bonus[1]) }] }] };
 }
 
+/**
+ * What a magic weapon's own magic is, read from the name, the only place Open5e states a "+N" (#1359): `+N` to its attacks and
+ * damage, which are magical. A magic weapon with no bonus in its name still deals magical damage. Every other effect of a magic
+ * weapon is prose the importer does not read (a hand-filled `mechanics` is protected on re-import, see importBaseline).
+ */
+export function magicWeaponMechanics(name: string): ItemMechanics {
+  const bonus = name.match(/\+\s*(\d)\b/);
+  return { weapon: bonus ? { attack: Number(bonus[1]), damage: Number(bonus[1]), magical: true } : { magical: true } };
+}
+
+/** A "+N" piece of ammunition: the bonus on the attack it is fired with, and magical damage. Plain magic ammunition states nothing here. */
+export function magicAmmunitionMechanics(name: string): ItemMechanics {
+  const bonus = name.match(/\+\s*(\d)\b/);
+  return bonus ? { weapon: { attack: Number(bonus[1]), damage: Number(bonus[1]), magical: true } } : {};
+}
+
 function weaponProperties(record: Open5eV2EmbeddedWeapon): WeaponProperty[] {
   const allowed = new Set<string>(WEAPON_PROPERTIES);
   return record.properties
@@ -295,7 +311,7 @@ export function mapOpen5eV2MagicItem(
       : null,
     armor,
     // The bonus is on top of armour that has data: a "+1" item with no armour to add to gets no effect to hang it on.
-    mechanics: armor === null ? {} : magicArmorMechanics(record.name),
+    mechanics: armor !== null ? magicArmorMechanics(record.name) : record.weapon ? magicWeaponMechanics(record.name) : itemType === "ammunition" ? magicAmmunitionMechanics(record.name) : {},
     properties: record.weapon ? weaponProperties(record.weapon) : [],
     mastery: record.weapon ? weaponMastery(record.weapon) : null,
     charges: null,

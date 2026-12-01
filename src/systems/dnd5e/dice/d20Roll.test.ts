@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { rollWithRules, type RollModeKey } from "@/lib/dice/diceRules";
 import type { DieSize } from "@/lib/dice/dice";
-import { scoreRoll } from "./d20Roll";
+import { landedOn20, scoreRoll } from "./d20Roll";
 import { dnd5eDiceRules } from "./rules";
 
 /** A digital 5e roll, through the same contract the neutral surfaces use. */
@@ -172,5 +172,45 @@ describe("a 5e roll with bonus dice and a floor", () => {
     const r = rollWithRules(dnd5eDiceRules, { 20: 1 }, 0, "normal", undefined, { bonus: [bonus(4, 1), bonus(4, 1)] });
     expect(r.breakdown.map((d) => d.val)).toEqual([11, 1, 4]);
     vi.restoreAllMocks();
+  });
+});
+
+describe("the critical range of a d20", () => {
+  const score = (face: number, critFrom?: number, mode: RollModeKey = "normal", faces = [face]) =>
+    scoreRoll({ 20: 1 }, 0, mode, { 20: faces }, critFrom === undefined ? {} : { critFrom });
+
+  // Bug: a Champion's 19 (or a keen blade's) showed no critical, because only a natural 20 ever counted.
+  it("counts a kept d20 at or above the asked face as a crit, and one below it as none", () => {
+    expect(score(19, 19).isCrit).toBe(true);
+    expect(score(18, 19).isCrit).toBe(false);
+    expect(score(19).isCrit).toBe(false);
+  });
+
+  // Bug: a range of 19 swallowed the natural 20, or a nonsense face above 20 made a 20 stop being a crit.
+  it("always counts a natural 20, whatever range is asked", () => {
+    expect(score(20, 19).isCrit).toBe(true);
+    expect(score(20, 25).isCrit).toBe(true);
+  });
+
+  // Bug: the range read the dropped die of an advantage roll, so a dropped 19 made a crit.
+  it("reads only the kept die under advantage and disadvantage", () => {
+    expect(score(19, 19, "advantage", [5, 19]).isCrit).toBe(true);
+    expect(score(19, 19, "advantage", [19, 5]).isCrit).toBe(true);
+    expect(score(19, 19, "disadvantage", [19, 5]).isCrit).toBe(false);
+  });
+
+  // Bug: a typed-in physical roll was scored by its own copy of the rule and ignored the range.
+  it("scores a typed-in physical roll by the same range", () => {
+    expect(scoreRoll({ 20: 1 }, 4, "normal", { 20: [19] }, { critFrom: 19 }).isCrit).toBe(true);
+  });
+
+  // Bug: the roll could not say its d20 was a 20, so an extra that waits on a natural 20 guessed from isCrit (a 19 crit lit it).
+  it("says whether the kept d20 fell on 20, apart from whether it is a crit", () => {
+    expect(landedOn20(score(20, 19))).toBe(true);
+    const nineteen = score(19, 19);
+    expect(nineteen.isCrit).toBe(true);
+    expect(landedOn20(nineteen)).toBe(false);
+    // The dropped 20 of a disadvantage roll does not count.
+    expect(landedOn20(score(5, undefined, "disadvantage", [5, 20]))).toBe(false);
   });
 });

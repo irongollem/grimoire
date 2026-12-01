@@ -10,6 +10,7 @@ import { parseExpression } from "../lib/dice/dice.ts";
 import type { ParsedExpression } from "../lib/dice/dice.ts";
 import type { DamageRoll } from "../systems/dnd5e/dice/damageExpression.ts";
 import { abilityMod } from "./abilityScore.ts";
+import type { WeaponBonuses } from "./items/weaponMagic.ts";
 
 // Other folders still import `abilityMod` from here.
 export { abilityMod };
@@ -50,22 +51,27 @@ export function weaponAbilityMod(item: WeaponLike | null, scores: Pick<WeaponAtt
   return strMod;
 }
 
-/** Attack roll modifier: weapon ability mod + proficiency bonus (equipped weapons are assumed proficient). */
-export function weaponAttackMod(item: WeaponLike | null, scores: WeaponAttackScores): number {
-  return weaponAbilityMod(item, scores) + scores.proficiencyBonus;
+/** Attack roll modifier: weapon ability mod + proficiency bonus (equipped weapons are assumed proficient) + the weapon's magic. */
+export function weaponAttackMod(item: WeaponLike | null, scores: WeaponAttackScores, magic: WeaponBonuses): number {
+  return weaponAbilityMod(item, scores) + scores.proficiencyBonus + magic.attack;
+}
+
+/** What a weapon's damage adds to its dice: the ability modifier and the weapon's magic. */
+export function weaponDamageMod(item: WeaponLike | null, scores: Pick<WeaponAttackScores, "str" | "dex">, magic: WeaponBonuses): number {
+  return weaponAbilityMod(item, scores) + magic.damage;
 }
 
 /**
  * Display string for a weapon's damage expression, e.g. "1d8+2". A weapon
  * with no vault stats (`item === null`) is treated as improvised: base "1d4".
  */
-export function weaponDamageExpr(item: WeaponLike | null, scores: Pick<WeaponAttackScores, "str" | "dex">): string {
+export function weaponDamageExpr(item: WeaponLike | null, scores: Pick<WeaponAttackScores, "str" | "dex">, magic: WeaponBonuses): string {
   const raw = item?.damage_rolls?.[0]?.dice ?? "1d4"; // custom weapon → improvised 1d4
-  const abilMod = weaponAbilityMod(item, scores);
-  if (abilMod === 0) return raw;
+  const mod = weaponDamageMod(item, scores, magic);
+  if (mod === 0) return raw;
   const parsed = parseExpression(raw);
   if (!parsed) return raw;
-  const totalMod = parsed.modifier + abilMod;
+  const totalMod = parsed.modifier + mod;
   const parts: string[] = parsed.terms.map((t) => `${t.count}d${t.sides}`);
   if (totalMod > 0) parts.push(`+${totalMod}`);
   else if (totalMod < 0) parts.push(String(totalMod));

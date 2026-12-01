@@ -7,6 +7,7 @@ import type { GrantedFeature, OfferedRider, ResourcePool } from "@/rules/feature
 import { riderDice } from "@/rules/features/resolve";
 import type { DamageRider } from "@/rules/features/mechanics.types";
 import type { PartyMember } from "@/types/party.types";
+import type { WeaponExtraDamage } from "@/types/itemRules.types";
 
 const sneak: DamageRider = {
   label: "Sneak Attack", dice: { kind: "scaling" }, applies_to: "finesse_or_ranged", once_per_turn: true,
@@ -325,6 +326,58 @@ describe("DamageRiderPicker", () => {
       await rollButton(w).trigger("click");
       await flushPromises();
       expect(promptRoll).toHaveBeenCalledWith(expect.objectContaining({ counts: { 6: 1 }, modifier: 3 }));
+    });
+  });
+
+  describe("a weapon's extra damage", () => {
+    const flames: WeaponExtraDamage = { label: "Flames", dice: "2d6", type: "fire" };
+    const slaying: WeaponExtraDamage = { label: "Dragon slaying", dice: "3d6", against: ["dragon"] };
+    const vicious: WeaponExtraDamage = { label: "Vicious", dice: "7", on: "natural_20" };
+    const command: WeaponExtraDamage = { label: "Burning", dice: "1d6", type: "fire", choice: true };
+    const rollButton = (w: ReturnType<typeof mount>) => w.findAll("button").find(b => b.text().startsWith("Roll"))!;
+    const boxes = (w: ReturnType<typeof mount>) => w.findAll('input[type="checkbox"]').map(b => (b.element as HTMLInputElement).checked);
+    beforeEach(() => { offered.value = []; });
+
+    // Bug: an extra the weapon always adds is left for the player to remember, so a +1d6 weapon rolls as a plain one.
+    it("starts an always-on extra ticked and rolls it with the weapon, doubling its dice on a critical hit", async () => {
+      const w = mount(DamageRiderPicker, { props: { ...props, extra: [flames], defaultCritical: true } });
+      expect(w.text()).toContain("Flames 2d6 fire");
+      expect(boxes(w)).toEqual([true, true]);
+      await rollButton(w).trigger("click");
+      await flushPromises();
+      expect(promptRoll).toHaveBeenCalledWith(expect.objectContaining({ counts: { 8: 2, 6: 4 }, label: "Rapier · Damage (piercing) + Flames (Critical)" }));
+    });
+
+    // Bug: a limited extra added itself against any creature, since the sheet cannot know the target.
+    it("offers an extra against one kind of creature unticked, saying which", () => {
+      const w = mount(DamageRiderPicker, { props: { ...props, extra: [slaying] } });
+      expect(boxes(w)).toEqual([false, false]);
+      expect(w.text()).toContain("Only against dragon creatures");
+    });
+
+    // Bug: a weapon's switched-on extra (a command word) fired without the wielder saying so.
+    it("offers a choice extra unticked", () => {
+      const w = mount(DamageRiderPicker, { props: { ...props, extra: [command] } });
+      expect(boxes(w)).toEqual([false, false]);
+    });
+
+    // Bug: a natural 20 extra ticked on a roll that was not a 20 (or never ticked on one that was).
+    it("ticks a natural 20 extra only when the last d20 fell on 20, and adds a plain number once, never doubled", async () => {
+      const off = mount(DamageRiderPicker, { props: { ...props, extra: [vicious], natural20: false } });
+      expect(boxes(off)).toEqual([false, false]);
+      const w = mount(DamageRiderPicker, { props: { ...props, extra: [vicious], natural20: true, defaultCritical: true } });
+      expect(boxes(w)).toEqual([true, true]);
+      await rollButton(w).trigger("click");
+      await flushPromises();
+      expect(promptRoll).toHaveBeenCalledWith(expect.objectContaining({ counts: { 8: 2 }, modifier: 10 }));
+    });
+
+    // Bug: ticking an extra also toggled a rider (shared ids).
+    it("keeps the extras' ticks apart from the riders'", async () => {
+      offered.value = [{ featureId: "rogue", rider: sneak, dice: "3d6", classLevel: 5 }];
+      const w = mount(DamageRiderPicker, { props: { ...props, extra: [command] } });
+      await w.findAll('input[type="checkbox"]')[1].setValue(true);
+      expect(boxes(w)).toEqual([false, true, false]);
     });
   });
 });

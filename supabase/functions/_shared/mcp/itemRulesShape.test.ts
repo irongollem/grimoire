@@ -45,4 +45,11 @@ describe("item armor and mechanics over MCP", () => {
     expect(item.create?.fields.armor?.description).toContain('"kind":"body"');
     expect(item.create?.fields.mechanics?.description).toContain("ac_bonus");
   });
+
+  // Bug caught: weapon magic undocumented for an agent, or accepted malformed over MCP.
+  it("documents and validates mechanics.weapon", () => {
+    expect(item.create?.fields.mechanics?.description).toContain('"weapon"');
+    expect(() => validateFields(item, { name: "x", mechanics: { weapon: { attack: 1, damage: 1, magical: true } } }, { partial: false })).not.toThrow();
+    expect(() => validateFields(item, { name: "x", mechanics: { weapon: { bonus: 1 } } }, { partial: false })).toThrow(/mechanics\.weapon\.bonus: unknown key/);
+  });
 });

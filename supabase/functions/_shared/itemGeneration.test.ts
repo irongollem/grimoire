@@ -19,4 +19,10 @@ describe("vetGeneratedItem", () => {
     expect(lines).toHaveLength(1);
     expect(lines[0]).toContain("effects[0]");
   });
+
+  // Bug caught: weapon magic stripped on the server (the vet not passing `weapon` through), or a bad one let through.
+  it("keeps a valid weapon and nulls an invalid one", () => {
+    expect(vetGeneratedItem({ weapon: { attack: 2 } }, () => undefined).weapon).toEqual({ attack: 2 });
+    expect(vetGeneratedItem({ weapon: { attack: "2" } }, () => undefined).weapon).toBeNull();
+  });
 });

@@ -19,7 +19,7 @@ import { DAMAGE_TYPES } from "../../../../src/types/damage.types.ts";
 import { DEFENSE_BYPASSES, type DefenseBypass } from "../../../../src/types/statBlock.types.ts";
 import { formatCost, unitValue } from "./price.ts";
 import { scanProse } from "./prose.ts";
-import { inventionPassive } from "./passive.ts";
+import { inventionPassive, inventionWeaponMagic } from "./passive.ts";
 import { parseItemArmor } from "../../../../src/rules/items/itemRules.ts";
 import {
   ITEM_RARITIES,
@@ -642,6 +642,8 @@ export function validateInvention(raw: unknown, ctx: InventionContext): Inventio
 
       const { passive: passiveEffects, unmapped } = inventionPassive(mechanics, { attuned: attune });
       adjustments.push(...unmapped);
+      const { weapon: weaponMagic, unmapped: weaponUnmapped } = inventionWeaponMagic(mechanics, type);
+      adjustments.push(...weaponUnmapped);
 
       const item: InventionNewItem = {
         name,
@@ -661,6 +663,7 @@ export function validateInvention(raw: unknown, ctx: InventionContext): Inventio
         damage_rolls: damageRolls,
         armor,
         passive: passiveEffects,
+        ...(weaponMagic === null ? {} : { weapon: weaponMagic }),
         properties,
         tags: [],
       };

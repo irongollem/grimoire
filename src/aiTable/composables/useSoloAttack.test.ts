@@ -6,6 +6,9 @@ import type { PcAttackRow } from "@/types/pcAttack.types";
 import type { RunCombatant } from "@/types/encounter.types";
 import { useSoloAttack } from "./useSoloAttack";
 import type { D20Extras } from "@/rules/d20";
+import { NO_WEAPON_BONUSES } from "@/rules/items/weaponMagic";
+import type { Monster } from "@/types/monster.types";
+import { damageDicePlan } from "@/rules/fight/pcAttacks/entry";
 import { effectiveMode, facesToRoll } from "@/aiTable/lib/tableRoll";
 
 const AC = 17;
@@ -20,7 +23,7 @@ function combatant(id: string, extra: Partial<RunCombatant> = {}): RunCombatant 
 
 const sword = {
   key: "melee:1", name: "Longsword", kind: "melee", attackBonus: 5, damageDice: "1d8+3", damageFixed: null, modifier: 3,
-  damageType: "slashing", baseDice: "1d8", shape: null, description: "", ammoTag: null, weaponInvId: "inv",
+  damageType: "slashing", magic: NO_WEAPON_BONUSES, baseDice: "1d8", shape: null, description: "", ammoTag: null, weaponInvId: "inv",
 } as PcAttackRow;
 
 function setup(extras: D20Extras | null = {}) {
@@ -174,6 +177,74 @@ describe("useSoloAttack damage", () => {
   });
 });
 
+describe("useSoloAttack: a weapon's magic (#1359)", () => {
+  const flaming = { ...sword, magic: { ...NO_WEAPON_BONUSES, magical: true, extra: [{ label: "Flames", dice: "1d6", type: "fire" as const, choice: true as const }] } };
+  const slayer = { ...sword, magic: { ...NO_WEAPON_BONUSES, magical: true, extra: [{ label: "Dragon Slayer", dice: "1d6", against: ["dragon"] }] } };
+  const vicious = { ...sword, magic: { ...NO_WEAPON_BONUSES, extra: [{ label: "Vicious", dice: "2d6", on: "natural_20" as const }] } };
+  const dragon = { id: "m-dragon", monster_type: "dragon" } as unknown as Monster;
+
+  // Bug caught: the board asking for the dice of the weapon's own damage only, so the extra die the engine then rolls had no face to take.
+  it("asks for the dice of the extra a hit on a dragon adds, and not on another creature", async () => {
+    const a = setup();
+    a.store.availableMonsters = [dragon];
+    a.orc()!.monster_id = "m-dragon";
+    await a.toHit([14], false, slayer);
+    const state = a.attack.state.value;
+    expect(state.step === "damage" && damageDicePlan(state.parts, state.critical)).toEqual([8, 6]);
+    await a.attack.rollDamage({ faces: [4, 5], atTable: true });
+    expect(a.orc()?.hp).toBe(HP - 12);
+    const b = setup();
+    await b.toHit([14], false, slayer);
+    const other = b.attack.state.value;
+    expect(other.step === "damage" && damageDicePlan(other.parts, other.critical)).toEqual([8]);
+  });
+
+  // Bug caught: a natural 20 extra (Vicious) added to a 19 that is critical by a wider range, or left out of a real 20 (its dice doubled with the critical).
+  it("adds a natural 20 extra only when the d20 fell on 20, with its dice doubled", async () => {
+    const a = setup();
+    await a.toHit([20], false, vicious);
+    const state = a.attack.state.value;
+    expect(state.step === "damage" && damageDicePlan(state.parts, state.critical)).toEqual([8, 8, 6, 6, 6, 6]);
+    const b = setup();
+    await b.toHit([14], false, vicious);
+    const plain = b.attack.state.value;
+    expect(plain.step === "damage" && damageDicePlan(plain.parts, plain.critical)).toEqual([8]);
+  });
+
+  // Bug caught: a choice extra (a command word) added by itself, or ticked but not rolled.
+  it("offers a choice extra, and rolls it only when the player ticked it", async () => {
+    const a = setup();
+    await a.toHit([14], false, flaming);
+    const state = a.attack.state.value;
+    expect(state.step === "damage" && state.choices.map((c) => c.label)).toEqual(["Flames"]);
+    expect(state.step === "damage" && state.parts).toHaveLength(1);
+    const chosen = state.step === "damage" ? state.choices.map((c) => c.part) : [];
+    await a.attack.rollDamage({ faces: [4, 3], atTable: true }, chosen);
+    expect(a.orc()?.hp).toBe(HP - 10);
+    const b = setup();
+    await b.toHit([14], false, flaming);
+    await b.attack.rollDamage({ faces: [4], atTable: true });
+    expect(b.orc()?.hp).toBe(HP - 7);
+  });
+
+  // PHB 2014 ch. 9 "Damage Resistance": a magical weapon's damage is not stopped by "nonmagical" resistance. Bug caught: solo applyDamage never told the weapon is magical.
+  it("deals a magical weapon's damage in full to a creature resistant to nonmagical attacks", async () => {
+    const resist = { id: "m-ghost", stat_block: { defenses: { resistances: [{ types: ["slashing"], unless: ["magical"] }], immunities: [], vulnerabilities: [], condition_immunities: [] } } } as unknown as Monster;
+    const plain = setup();
+    plain.store.availableMonsters = [resist];
+    plain.orc()!.monster_id = "m-ghost";
+    await plain.toHit([14]);
+    await plain.attack.rollDamage({ faces: [4], atTable: true });
+    expect(plain.orc()?.hp).toBe(HP - 3); // positive control: 7 halved, rounded down
+    const magic = setup();
+    magic.store.availableMonsters = [resist];
+    magic.orc()!.monster_id = "m-ghost";
+    await magic.toHit([14], false, { ...sword, magic: { ...NO_WEAPON_BONUSES, magical: true } });
+    await magic.attack.rollDamage({ faces: [4], atTable: true });
+    expect(magic.orc()?.hp).toBe(HP - 7);
+  });
+});
+
 describe("useSoloAttack aiming", () => {
   it("cannot target oneself and can be cancelled", () => {
     // Bug caught: a character swinging at themself, or a cancelled attack still armed.
@@ -221,7 +292,7 @@ describe("useSoloAttack: an opportunity attack", () => {
 describe("useSoloAttack: ranged attacks", () => {
   const bow = {
     key: "bow", name: "Longbow", kind: "ranged", attackBonus: 5, damageDice: "1d8+3", damageFixed: null, modifier: 3,
-    damageType: "piercing", baseDice: "1d8", shape: null, description: "", ammoTag: null, weaponInvId: "inv", range: { normal: 150, long: 600 },
+    damageType: "piercing", magic: NO_WEAPON_BONUSES, baseDice: "1d8", shape: null, description: "", ammoTag: null, weaponInvId: "inv", range: { normal: 150, long: 600 },
   } as PcAttackRow;
 
   /** The archer stands at the origin, the orc 50 feet off; a second foe may stand next to the archer. */
@@ -303,7 +374,7 @@ describe("useSoloAttack: the card and the engine decide from the same sources", 
   beforeEach(() => setActivePinia(createPinia()));
   const bow = {
     key: "bow", name: "Longbow", kind: "ranged", attackBonus: 5, damageDice: "1d8+3", damageFixed: null, modifier: 3,
-    damageType: "piercing", baseDice: "1d8", shape: null, description: "", ammoTag: null, weaponInvId: "inv", range: { normal: 150, long: 600 },
+    damageType: "piercing", magic: NO_WEAPON_BONUSES, baseDice: "1d8", shape: null, description: "", ammoTag: null, weaponInvId: "inv", range: { normal: 150, long: 600 },
   } as PcAttackRow;
 
   function far() {

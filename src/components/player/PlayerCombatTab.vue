@@ -204,7 +204,7 @@
               @click="toggleDamage(inv.id)"
             >
               <IconLightning class="h-3.5 w-3.5 text-muted-foreground group-hover:text-ink-caution transition-colors" />
-              <span class="text-label-lg text-foreground">{{ weaponDamageExpr(item) }}</span>
+              <span class="text-label-lg text-foreground">{{ weaponDamageExpr(inv, item) }}</span>
               <span class="text-label-lg text-muted-foreground">{{ item?.damage_rolls?.[0]?.type ?? 'bludgeoning' }}</span>
             </AppButton>
             <span
@@ -223,9 +223,11 @@
             :features="features"
             :attack="attackShapeFor(item)"
             :base="weaponBaseDice(item)"
-            :modifier="weaponAbilityMod(item)"
+            :modifier="weaponDamageModFor(inv, item)"
             :label="`${inv.name} · Damage (${libWeaponDamageType(item)})`"
             :default-critical="lastAttackCrit[inv.id] === true"
+            :extra="damageMagic(inv).extra"
+            :natural20="lastNatural20[inv.id] === true"
             @rolled="onDamageRolled(inv.id, $event)"
             @cancel="damageOpenFor = null"
           />
@@ -342,6 +344,9 @@ import { usePartyInventory } from "@/composables/items/usePartyInventory";
 import { usePlayerItemProjection } from "@/composables/items/useItems";
 import { useStoredItemRefs } from "@/composables/items/useStoredItemRefs";
 import { inventoryItemRef } from "@/lib/itemRef";
+import { useEquippedWeaponMagic } from "@/composables/items/useEquippedWeaponMagic";
+import { landedOn20 } from "@/systems/dnd5e/dice/d20Roll";
+import type { WeaponBonuses } from "@/rules/items/weaponMagic";
 import { useAmmoConsumption } from "@/composables/encounters/useAmmoConsumption";
 import { useThrownWeapon } from "@/composables/encounters/useThrownWeapon";
 import { weaponAmmoTag, weaponUsesChargesAsAmmo } from "@/rules/ammunition";
@@ -377,9 +382,9 @@ import { combineDamageParts, structuredAttackBonus, structuredDamageParts, struc
 import type { CombinedDamage } from "@/lib/statBlock/structuredRolls";
 import {
   signedNum,
-  weaponAbilityMod as libWeaponAbilityMod,
   weaponAttackMod as libWeaponAttackMod,
   weaponDamageExpr as libWeaponDamageExpr,
+  weaponDamageMod as libWeaponDamageMod,
   weaponDamageType as libWeaponDamageType,
   unarmedAttackMod as libUnarmedAttackMod,
   improvisedAttackMod as libImprovisedAttackMod,
@@ -521,6 +526,13 @@ const { availableAmmoFor, ammoRemainingCount, consumeAmmo, weaponSelfChargesRema
   useAmmoConsumption(myInventory, vaultItemMap);
 const { throwWeapon } = useThrownWeapon();
 
+// Each equipped weapon's magic, once: what its buttons show and what its rolls use (#1359). A weapon that fires ammunition
+// adds the magic of the piece it will draw, which is what `consumeAmmo` takes after the shot.
+const magicOf = useEquippedWeaponMagic(equippedWeapons, availableAmmoFor, (inv) => {
+  const ref = inventoryItemRef(inv);
+  return ref === null ? undefined : vaultItemMap.value.get(ref);
+});
+
 interface WeaponAmmoInfo {
   /** True for ranged weapons that draw from ammo or an internal charge. */
   needsAmmo: boolean;
@@ -623,26 +635,29 @@ function rollEntryAttack(entry: { name: string; attackBonus: number | null; fact
 function memberScores() {
   return { str: props.member.str, dex: props.member.dex, proficiencyBonus: props.member.proficiency_bonus };
 }
-function weaponAbilityMod(item: Item | null): number {
-  return libWeaponAbilityMod(item, memberScores());
+function weaponDamageModFor(inv: PartyInventoryItem, item: Item | null): number {
+  return libWeaponDamageMod(item, memberScores(), damageMagic(inv));
 }
-function weaponAttackMod(item: Item | null): number {
-  return libWeaponAttackMod(item, memberScores());
+function weaponDamageExpr(inv: PartyInventoryItem, item: Item | null): string {
+  return libWeaponDamageExpr(item, memberScores(), damageMagic(inv));
 }
-function weaponDamageExpr(item: Item | null): string {
-  return libWeaponDamageExpr(item, memberScores());
+/** The to-hit of a weapon's attack: a shot adds the piece it fires, a thrown weapon only its own magic. */
+function weaponAttackMod(item: Item | null, magic: WeaponBonuses): number {
+  return libWeaponAttackMod(item, memberScores(), magic);
 }
-const weaponShown = computed(() => Object.fromEntries(equippedWeapons.value.map(({ inv, item }) => [inv.id, attackShown(weaponAttackMod(item), weaponFacts(item))])));
-const throwShown = computed(() => Object.fromEntries(equippedWeapons.value.map(({ inv, item }) => [inv.id, attackShown(weaponAttackMod(item), THROWN_ATTACK)])));
+const weaponShown = computed(() => Object.fromEntries(equippedWeapons.value.map(({ inv, item }) => [inv.id, attackShown(weaponAttackMod(item, magicOf.value[inv.id].fired), weaponFacts(item))])));
+const throwShown = computed(() => Object.fromEntries(equippedWeapons.value.map(({ inv, item }) => [inv.id, attackShown(weaponAttackMod(item, magicOf.value[inv.id].held), THROWN_ATTACK)])));
 
 /** Resolves an attack roll; returns the result, or null when the prompt was cancelled. */
-async function rollAttackWith(mod: number, baseLabel: string, override: RollMode | null, facts: AttackFacts): Promise<RollResult | null> {
+async function rollAttackWith(mod: number, baseLabel: string, override: RollMode | null, facts: AttackFacts, weaponCritFrom?: number): Promise<RollResult | null> {
   // The features decide the roll; it waits for them rather than score on half of them.
   await props.rolls.settled();
   // The engine's answer (the character's conditions and features; the target is unknown from here, so what depends on it
   // is offered) with every mode undecided, so the player's pick and the sources cancel once in the dice rules.
   const args = props.rolls.args(props.rolls.attack(facts), mod, override);
-  const result = await promptRoll({ counts: { 20: 1 }, label: `${baseLabel} · Attack`, ...args });
+  // The critical range: the character's (a Champion's 19 on a weapon attack) met with the weapon's own. A natural 20 always counts.
+  const critFrom = props.rolls.critFrom(facts, weaponCritFrom);
+  const result = await promptRoll({ counts: { 20: 1 }, label: `${baseLabel} · Attack`, ...args, critFrom });
   if (!result) return null;
   const kept = result.breakdown.find(d => !d.dropped)!;
   emit("roll", { label: result.label, dice: kept.val, modifier: result.modifier, total: result.total });
@@ -653,12 +668,13 @@ async function rollAttackWith(mod: number, baseLabel: string, override: RollMode
 
 async function rollUnarmedAttack(override: RollMode | null = null) {
   const rolled = await rollAttackWith(unarmedAttackMod.value, "Unarmed Strike", override, UNARMED_ATTACK);
-  if (rolled) lastAttackCrit.value = { ...lastAttackCrit.value, unarmed: rolled.isCrit };
+  if (rolled) noteAttack("unarmed", rolled);
 }
 function rollImprovisedAttack(override: RollMode | null = null) { return rollAttackWith(improvisedAttackMod.value, "Improvised Weapon", override, IMPROVISED_ATTACK); }
 async function rollWeaponAttack(inv: PartyInventoryItem, item: Item | null, override: RollMode | null = null) {
-  const rolled = await rollAttackWith(weaponAttackMod(item), inv.name, override, weaponFacts(item));
-  if (rolled) lastAttackCrit.value = { ...lastAttackCrit.value, [inv.id]: rolled.isCrit };
+  const magic = magicOf.value[inv.id].fired;
+  const rolled = await rollAttackWith(weaponAttackMod(item, magic), inv.name, override, weaponFacts(item), magic.critFrom);
+  if (rolled) noteAttack(inv.id, rolled, magic);
   // Only deplete ammo once the attack has actually been made.
   if (!rolled || !item) return;
   if (weaponUsesChargesAsAmmo(item)) {
@@ -676,9 +692,10 @@ function weaponIsThrowable(inv: PartyInventoryItem, item: Item | null): boolean 
   return isThrownWeapon(inv.name, item);
 }
 async function rollThrowAttack(inv: PartyInventoryItem, item: Item | null, override: RollMode | null = null) {
-  const rolled = await rollAttackWith(weaponAttackMod(item), `${inv.name} (Thrown)`, override, THROWN_ATTACK);
+  const magic = magicOf.value[inv.id].held;
+  const rolled = await rollAttackWith(weaponAttackMod(item, magic), `${inv.name} (Thrown)`, override, THROWN_ATTACK, magic.critFrom);
   if (!rolled) return; // cancelled physical-dice prompt spends nothing
-  lastAttackCrit.value = { ...lastAttackCrit.value, [inv.id]: rolled.isCrit };
+  noteAttack(inv.id, rolled, magic);
   await throwWeapon(inv, item, props.member.name);
 }
 
@@ -712,6 +729,22 @@ function rollImprovisedDamage() {
 const damageOpenFor = ref<string | null>(null);
 /** Whether the last attack roll with each weapon was a natural 20, so the panel starts with Critical ticked. */
 const lastAttackCrit = ref<Record<string, boolean>>({});
+/** Whether the last attack roll's d20 fell on 20, which a weapon's extra damage that waits on one reads. */
+const lastNatural20 = ref<Record<string, boolean>>({});
+/** The magic the last attack was made with, until its damage is rolled: the arrow that gave a +1 is already spent by then. */
+const lastMagic = ref<Record<string, WeaponBonuses>>({});
+/** What the weapon's damage is worked out with: the attack just made, else the next one. */
+function damageMagic(inv: PartyInventoryItem): WeaponBonuses {
+  const last = lastMagic.value[inv.id];
+  return last === undefined ? magicOf.value[inv.id].fired : last;
+}
+
+/** Remembers how an attack landed for its damage panel: critical if it hits (the weapon's or the character's range), and whether the d20 was a 20. */
+function noteAttack(key: string, rolled: RollResult, magic?: WeaponBonuses) {
+  lastAttackCrit.value = { ...lastAttackCrit.value, [key]: rolled.isCrit };
+  lastNatural20.value = { ...lastNatural20.value, [key]: landedOn20(rolled) };
+  if (magic !== undefined) lastMagic.value = { ...lastMagic.value, [key]: magic };
+}
 
 function toggleDamage(invId: string) {
   damageOpenFor.value = damageOpenFor.value === invId ? null : invId;
@@ -721,6 +754,9 @@ function onDamageRolled(invId: string, result: RollResult) {
   emit("roll", { label: result.label, dice: result.total - result.modifier, modifier: result.modifier, total: result.total });
   // The next attack decides the next crit.
   lastAttackCrit.value = { ...lastAttackCrit.value, [invId]: false };
+  lastNatural20.value = { ...lastNatural20.value, [invId]: false };
+  const { [invId]: _rolled, ...others } = lastMagic.value;
+  lastMagic.value = others;
   damageOpenFor.value = null;
 }
 

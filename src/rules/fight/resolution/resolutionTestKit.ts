@@ -44,6 +44,8 @@ export interface Setup {
   cover?: Record<string, Cover>;
   /** What the rules know of a combatant besides its conditions (its features ...), by instance id; supplying this installs the context's `creatureFor` hook. */
   creature?: Record<string, D20Extras>;
+  /** The creature kind by instance id (`ResolutionContext.kindOf`); supplying this installs the hook, a combatant not listed is of no known kind. */
+  kinds?: Record<string, string>;
   /** "unknown" leaves out the context's `factionOf`, as a context that cannot tell sides does. */
   sides?: "unknown";
 }
@@ -59,6 +61,7 @@ export function table(combatants: RunCombatant[], setup: Setup) {
     defensesFor: (c) => setup.defenses?.[c.instance_id] ?? emptyDefenses(),
     saveBonusFor: (c) => setup.bonus?.[c.instance_id] ?? null,
     creatureFor: setup.creature ? (c) => setup.creature?.[c.instance_id] ?? {} : undefined,
+    kindOf: setup.kinds ? (c) => setup.kinds?.[c.instance_id] ?? null : undefined,
     live: (c) => current.combatants.find((x) => x.instance_id === c.instance_id) ?? c,
     factionOf: setup.sides === "unknown" ? undefined : (id) => current.combatants.find((x) => x.instance_id === id)?.faction_id ?? null,
     coverFor: setup.cover

@@ -3,6 +3,7 @@ import { usePartyInventory } from "@/composables/items/usePartyInventory";
 import { useStoredItemRefs } from "@/composables/items/useStoredItemRefs";
 import { abilityModOf } from "@/composables/encounters/useRunnerPcAttacks";
 import { inventoryItemRef } from "@/lib/itemRef";
+import { availableAmmoFor, type CarriedGear } from "@/rules/fight/pcAttacks/gear";
 import { pcAttackRowsOf, type CarriedWeapon } from "@/rules/fight/pcAttacks/rows";
 import type { PcAttackRow, PcMeleeAttackRow, PcRangedAttackRow, PcThrownAttackRow, PcCustomAttackRow } from "@/types/pcAttack.types";
 import type { Item } from "@/types/item.types";
@@ -58,13 +59,19 @@ export function usePcAttackRows(
   const groups = computed(() => {
     const m = toValue(member);
     if (!m) return null;
-    return pcAttackRowsOf({
-      member: m,
+    const gear: CarriedGear = {
       inventory: memberInventory.value,
       itemOf: (inv) => {
         const ref = inventoryItemRef(inv);
         return ref === null ? undefined : vaultItemMap.value.get(ref);
       },
+    };
+    return pcAttackRowsOf({
+      member: m,
+      inventory: gear.inventory,
+      itemOf: gear.itemOf,
+      // The stack that gives its magic is the stack a shot is drawn from (the same choice `useAmmoConsumption` makes).
+      ammoFor: (tag) => availableAmmoFor(tag, gear),
       profBonus: options.profBonus !== undefined ? toValue(options.profBonus) : undefined,
       abilityMod: options.abilityMod ?? abilityModOf,
     });

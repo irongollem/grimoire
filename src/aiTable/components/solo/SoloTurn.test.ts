@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mount } from "@vue/test-utils";
+import { NO_WEAPON_BONUSES } from "@/rules/items/weaponMagic";
 import type { PcAttackRow } from "@/types/pcAttack.types";
 import type { PartyMember } from "@/types/party.types";
 
@@ -17,6 +18,7 @@ const attack = (over: Partial<PcAttackRow>): PcAttackRow => ({
   baseDice: null,
   modifier: 4,
   shape: null,
+  magic: NO_WEAPON_BONUSES,
   damageType: "piercing",
   kind: "melee",
   attackBonus: 7,

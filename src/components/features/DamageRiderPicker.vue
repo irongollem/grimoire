@@ -13,6 +13,17 @@
       </div>
     </div>
 
+    <div v-if="extra.length" class="flex flex-col gap-1.5">
+      <AppCheckbox
+        v-for="(e, i) in extra"
+        :key="extraId(i)"
+        :model-value="isExtraPicked(i)"
+        :label="extraLabel(e)"
+        :hint="extraHint(e)"
+        @update:model-value="(on: boolean) => setExtraPicked(i, on)"
+      />
+    </div>
+
     <label v-if="slotRiderPicked" class="flex items-center gap-2">
       <span class="text-body text-foreground shrink-0">Spell slot</span>
       <AppSelect v-model="slotKey" size="sm" class="min-w-0 flex-1" aria-label="Spell slot to spend">
@@ -59,6 +70,7 @@ import { martialArtsDieOf, poolLabel } from "@/rules/features/characterFeatures"
 import { assembleDamage, unarmedDamageBase } from "@/rules/features/damageRoll";
 import { riderFlatValue, type AddContext, type AttackShape } from "@/rules/features/resolve";
 import type { PartyMember } from "@/types/party.types";
+import type { WeaponExtraDamage } from "@/types/itemRules.types";
 
 /**
  * The damage roll for one attack, with the riders the character's features
@@ -73,7 +85,7 @@ import type { PartyMember } from "@/types/party.types";
  * An Unarmed Strike passes no `base`/`modifier`: the picker works them out from
  * the character (1 + Strength, or a Monk's Martial Arts die).
  */
-const { member, features, attack, base, modifier, label, defaultCritical = false, senderName, silent = false } = defineProps<{
+const { member, features, attack, base, modifier, label, defaultCritical = false, extra = [], natural20 = false, senderName, silent = false } = defineProps<{
   member: PartyMember;
   /** The member's resolved features, owned by the parent so the graph is built once. */
   features: CharacterFeatures;
@@ -86,6 +98,10 @@ const { member, features, attack, base, modifier, label, defaultCritical = false
   label: string;
   /** Whether the last attack roll with this weapon was a critical hit. */
   defaultCritical?: boolean;
+  /** The weapon's own extra damage ("an extra 2d6 fire"), offered beside the features' riders. Unarmed strikes pass none. */
+  extra?: readonly WeaponExtraDamage[];
+  /** Whether the last attack's d20 fell on 20, which an extra that waits on one (Vicious Weapon) starts ticked for. */
+  natural20?: boolean;
   senderName?: string;
   silent?: boolean;
 }>();
@@ -157,6 +173,33 @@ function setPicked(i: number, on: boolean) {
   overrides.value = { ...overrides.value, [riderId(i)]: on };
 }
 
+// ── The weapon's own extra damage ────────────────────────────────────────────
+// An extra with nothing to decide (no command word, no creature type, a natural 20 that fell) starts ticked, since the
+// weapon says it adds itself; one that waits on a fact only the table knows (the target's type, a natural 20 on physical
+// dice) is offered unticked, so the player says it applies.
+const extraOverrides = ref<Record<string, boolean>>({});
+const extraId = (i: number): string => `extra:${i}`;
+function isExtraPicked(i: number): boolean {
+  const chosenByPlayer = extraOverrides.value[extraId(i)];
+  if (chosenByPlayer !== undefined) return chosenByPlayer;
+  const e = extra[i];
+  return e.choice !== true && e.against === undefined && (e.on === undefined || natural20);
+}
+function setExtraPicked(i: number, on: boolean) {
+  extraOverrides.value = { ...extraOverrides.value, [extraId(i)]: on };
+}
+function extraLabel(e: WeaponExtraDamage): string {
+  return `${e.label} ${e.dice}${e.type === undefined ? "" : ` ${e.type}`}`;
+}
+function extraHint(e: WeaponExtraDamage): string | undefined {
+  const bits: string[] = [];
+  if (e.against !== undefined) bits.push(`Only against ${e.against.join(" or ")} creatures`);
+  if (e.on === "natural_20") bits.push("On a natural 20");
+  if (e.choice === true) bits.push("When you choose to use it");
+  return bits.length > 0 ? bits.join(". ") : undefined;
+}
+const chosenExtra = computed(() => extra.filter((_, i) => isExtraPicked(i)));
+
 const critical = ref(defaultCritical);
 watch(() => defaultCritical, next => { critical.value = next; });
 
@@ -226,7 +269,7 @@ function assemble() {
       const expression = expressionOf(entry);
       // A flat 0 adds nothing; "+0" is not an expression the roller parses.
       return expression && flatOf(entry) !== 0 ? [{ dice: expression }] : [];
-    }),
+    }).concat(chosenExtra.value.map(e => ({ dice: e.dice }))),
     critical: critical.value,
   });
 }
@@ -271,7 +314,7 @@ async function roll() {
 
     const slot = slotRiderPicked.value ? chosenSlot.value : null;
     const { counts, modifier: total } = assemble();
-    const names = chosen.value.map(entry => entry.rider.label);
+    const names = [...chosen.value.map(entry => entry.rider.label), ...chosenExtra.value.map(e => e.label)];
     const text = [label, ...names].join(" + ") + (critical.value ? " (Critical)" : "");
     const result = Object.keys(counts).length === 0
       ? await rollFlat(total, text)

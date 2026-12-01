@@ -1,4 +1,6 @@
-import { ARMOR_CATEGORIES, type ArmorCategory, type ItemArmor, type ItemMechanics } from "../../types/itemRules.types.ts";
+import { parseExpression } from "../../lib/dice/dice.ts";
+import { DAMAGE_TYPES } from "../../types/damage.types.ts";
+import { ARMOR_CATEGORIES, type ArmorCategory, type ItemArmor, type ItemMechanics, type WeaponExtraDamage, type WeaponMagic } from "../../types/itemRules.types.ts";
 import { parsePassive } from "../features/parsePassive.ts";
 import { isMember, isRecord, type Rec } from "../features/parsePrimitives.ts";
 
@@ -57,13 +59,55 @@ export function parseItemArmor(value: unknown): ParsedItemArmor {
   };
 }
 
+const CREATURE_WORD = /^[a-z][a-z ]*$/;
+
+function parseExtra(value: unknown, path: string, errors: string[]): WeaponExtraDamage | null {
+  if (!isRecord(value)) {
+    errors.push(`${path}: expected an object`);
+    return null;
+  }
+  const before = errors.length;
+  unknownKeys(value, ["label", "dice", "type", "against", "on", "choice"], path, errors);
+  if (typeof value.label !== "string" || value.label.trim() === "") errors.push(`${path}.label: expected a name`);
+  if (typeof value.dice !== "string" || parseExpression(value.dice) === null) errors.push(`${path}.dice: expected dice or a number`);
+  if (value.type !== undefined && !isMember(DAMAGE_TYPES, value.type)) errors.push(`${path}.type: not a damage type`);
+  const against = value.against;
+  if (against !== undefined && !(Array.isArray(against) && against.length > 0 && against.every((k) => typeof k === "string" && CREATURE_WORD.test(k)))) {
+    errors.push(`${path}.against: expected creature types in lower case`);
+  }
+  if (value.on !== undefined && value.on !== "natural_20") errors.push(`${path}.on: expected natural_20`);
+  if (value.choice !== undefined && value.choice !== true) errors.push(`${path}.choice: expected true, or leave it out`);
+  return errors.length > before ? null : (value as WeaponExtraDamage);
+}
+
+/** A weapon's magic read from untrusted jsonb; null with the reasons in `errors` when any part is unreadable. */
+function parseWeaponMagic(value: unknown, errors: string[]): WeaponMagic | null {
+  const path = "mechanics.weapon";
+  if (!isRecord(value)) {
+    errors.push(`${path}: expected an object`);
+    return null;
+  }
+  const before = errors.length;
+  unknownKeys(value, ["attack", "damage", "magical", "crit_from", "extra"], path, errors);
+  for (const key of ["attack", "damage"] as const) {
+    if (value[key] !== undefined && !isInt(value[key], -10, 10)) errors.push(`${path}.${key}: expected a whole number from -10 to 10`);
+  }
+  if (value.magical !== undefined && value.magical !== true) errors.push(`${path}.magical: expected true, or leave it out`);
+  if (value.crit_from !== undefined && !isInt(value.crit_from, 2, 20)) errors.push(`${path}.crit_from: expected a whole number from 2 to 20`);
+  if (value.extra !== undefined) {
+    if (!Array.isArray(value.extra)) errors.push(`${path}.extra: expected a list`);
+    else value.extra.forEach((e, i) => parseExtra(e, `${path}.extra[${i}]`, errors));
+  }
+  return errors.length > before ? null : (value as WeaponMagic);
+}
+
 /** An item's `mechanics`. A bad effect is reported and the whole value refused: an item with half its magic is worse than one with none. */
 export function parseItemMechanics(value: unknown): ParsedItemMechanics {
   const errors: string[] = [];
   if (!isRecord(value)) return { value: {}, errors: ["mechanics: expected an object"] };
-  unknownKeys(value, ["passive"], "mechanics", errors);
-  if (value.passive === undefined) return { value: {}, errors };
-  const passive = parsePassive(value.passive, errors, "mechanics.passive");
-  if (errors.length > 0 || passive === null) return { value: {}, errors };
-  return { value: { passive }, errors };
+  unknownKeys(value, ["passive", "weapon"], "mechanics", errors);
+  const passive = value.passive === undefined ? undefined : parsePassive(value.passive, errors, "mechanics.passive");
+  const weapon = value.weapon === undefined ? undefined : parseWeaponMagic(value.weapon, errors);
+  if (errors.length > 0 || passive === null || weapon === null) return { value: {}, errors };
+  return { value: { ...(passive === undefined ? {} : { passive }), ...(weapon === undefined ? {} : { weapon }) }, errors };
 }

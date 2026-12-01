@@ -200,7 +200,8 @@ const effectiveDelivery = computed<"melee" | "ranged">(() =>
 );
 const within = computed(() => placed.value ?? manualWithin.value ?? effectiveDelivery.value === "melee");
 
-const magical = ref(false);
+// A weapon's own magic starts it ticked (a +1 sword's damage is magical, PHB 2014 ch. 9 "Damage Resistance"); the DM may still untick it.
+const magical = ref(attack.weapon?.magical === true);
 
 // PHB 2014 ch. 9 "Ranged Attacks in Close Combat" and "Long Range": worked out from the map, so the DM does not have to remember them.
 const rangedFacts = computed(() =>

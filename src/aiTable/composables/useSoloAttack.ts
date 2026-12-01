@@ -14,6 +14,8 @@ import type { BoardLine } from "@/aiTable/lib/fight/boardLines";
 import { ActionRefused, type DiceAsk, type ResolutionContext } from "@/rules/fight/resolution/context";
 import { applyDamage, rollDamageParts } from "@/rules/fight/resolution/damage";
 import { rollToHit } from "@/rules/fight/resolution/attack";
+import { choiceExtras } from "@/rules/items/weaponMagic";
+import { creatureKindOf } from "@/rules/fight/spells/creatureKind";
 import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
 import { attackRollMode } from "@/rules/combat/attackRoll";
 import type { D20Extras } from "@/rules/d20";
@@ -21,7 +23,7 @@ import { rollPromptArgs } from "@/rules/rollPrompt";
 import { sourceKey } from "@/systems/dnd5e/engine/compose";
 import type { RollOffer } from "@/lib/dice/diceRules";
 import type { RunCombatant } from "@/types/encounter.types";
-import type { StatBlockEntry } from "@/types/statBlock.types";
+import type { DamagePart, StatBlockEntry } from "@/types/statBlock.types";
 import type { RulesetKey } from "@/types/ruleset.types";
 
 /**
@@ -37,7 +39,18 @@ export type SoloAttackState =
   | { step: "idle" }
   | { step: "aiming"; row: PcAttackRow }
   | { step: "to_hit"; row: PcAttackRow; targetId: string }
-  | { step: "damage"; row: PcAttackRow; targetId: string; critical: boolean; natural: number; total: number }
+  | {
+      step: "damage";
+      row: PcAttackRow;
+      targetId: string;
+      critical: boolean;
+      natural: number;
+      total: number;
+      /** What this hit deals: the attack's own damage and what the weapon's magic adds by itself to it (the dice the board asks for are these). */
+      parts: DamagePart[];
+      /** Extra damage the wielder decides on (a Flame Tongue's command word), offered as a tick before the dice. */
+      choices: { label: string; part: DamagePart }[];
+    }
   | { step: "resolving" };
 
 export interface ToHitAnswer {
@@ -104,6 +117,8 @@ export function useSoloAttack(options: SoloAttackOptions) {
       // The played character's features join its d20 rolls; nobody else in a solo fight has any.
       creatureFor: (c) => (c.instance_id === options.attackerId() ? (options.extras() ?? {}) : {}),
       live: (c) => store.combatants.find((x) => x.instance_id === c.instance_id) ?? c,
+      // What a hit's damage limited to a kind of creature ("an extra 3d6 against dragons") is judged by: the monster row behind the creature.
+      kindOf: (c) => creatureKindOf(c, { monsters: store.availableMonsters }),
       factionOf: (id) => store.combatants.find((x) => x.instance_id === id)?.faction_id ?? null,
       apply(command) {
         if (command.type === "remove_condition") {
@@ -262,7 +277,11 @@ export function useSoloAttack(options: SoloAttackOptions) {
         atTable: answer.atTable,
       });
       if (hit) {
-        state.value = { step: "damage", row: before.row, targetId: before.targetId, critical: outcome.critical, natural: outcome.natural, total: outcome.total };
+        const weapon = entry.structured.attack?.weapon;
+        const own = entry.structured.attack?.hit[0];
+        const choices = weapon === undefined ? [] : choiceExtras(weapon.extra, { targetKind: ctx.kindOf === undefined ? null : ctx.kindOf(target), natural: outcome.natural }, own === undefined ? null : own.type);
+        if (outcome.damageParts === null) throw new Error("A hit came back with no damage to roll");
+        state.value = { step: "damage", row: before.row, targetId: before.targetId, critical: outcome.critical, natural: outcome.natural, total: outcome.total, parts: outcome.damageParts, choices };
       } else {
         spend(attacker.instance_id);
         state.value = { step: "idle" };
@@ -276,17 +295,18 @@ export function useSoloAttack(options: SoloAttackOptions) {
 
   /**
    * Roll the damage of a hit (a critical rolls the dice twice over, never the modifier), take it off the target
-   * through its defenses, and spend the Action. Typed faces must be one per die, in `damageDicePlan` order.
+   * through its defenses, and spend the Action. Typed faces must be one per die, in `damageDicePlan` order, of the parts the hit
+   * deals and the `chosen` extras the player ticked (`choices` of the damage step).
    */
-  async function rollDamageWith(answer: DamageAnswer): Promise<BoardLine[]> {
+  async function rollDamageWith(answer: DamageAnswer, chosen: readonly DamagePart[] = []): Promise<BoardLine[]> {
     const before = state.value;
     if (before.step !== "damage") return [];
     const entry = attackEntryOf(before.row);
-    const parts = entry?.structured.attack?.hit;
-    if (!entry || !parts) throw new ActionRefused(`${before.row.name} has no damage to roll`);
+    if (!entry || !entry.structured.attack) throw new ActionRefused(`${before.row.name} has no damage to roll`);
+    const parts = [...before.parts, ...chosen];
     const attacker = combatant(options.attackerId());
     const target = combatant(before.targetId);
-    const plan: DieSize[] = damageDicePlan(entry, before.critical);
+    const plan: DieSize[] = damageDicePlan(parts, before.critical);
     const supplied = "faces" in answer ? answer.faces : null;
     if (supplied !== null && !facesFit(supplied, plan)) throw new ActionRefused("Those dice do not match the damage to roll");
     let used = 0;
@@ -310,7 +330,7 @@ export function useSoloAttack(options: SoloAttackOptions) {
       });
       const amounts = await rollDamageParts(ctx, { parts, critical: before.critical, label: `${before.row.name} damage`, senderName: attacker.name, silent: true });
       if (!amounts) throw new Error("The damage roll came back empty");
-      const applied = applyDamage(ctx, { target, parts: amounts, defenses: ctx.defensesFor(target), critical: before.critical, attacker });
+      const applied = applyDamage(ctx, { target, parts: amounts, defenses: ctx.defensesFor(target), magical: entry.structured.attack.weapon?.magical, critical: before.critical, attacker });
       spend(attacker.instance_id);
       state.value = { step: "idle" };
       return [damageLine(attacker.name, applied.parts, math)];

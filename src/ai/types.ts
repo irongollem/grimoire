@@ -6,7 +6,7 @@ import type { SpellSchool } from "@/types/spell.types";
 import type { DamageRoll } from "@/systems/dnd5e/dice/damageExpression";
 import type { TrapType, TrapTrigger, TrapResetType, TrapSaveType, DamageEntry } from "@/types/trap.types";
 import type { AiProvenance } from "@/ai/provenance";
-import type { ItemArmor } from "@/types/itemRules.types";
+import type { ItemArmor, WeaponMagic } from "@/types/itemRules.types";
 import type { PassiveEffect } from "@/systems/dnd5e/engine/effects.types";
 
 export interface NpcAiResult {
@@ -100,6 +100,8 @@ export interface ItemAiResult {
   armor: ItemArmor | null;
   /** What the item does while held: the passive effects that survived `vetGeneratedItemRules`. */
   effects: PassiveEffect[];
+  /** A weapon's or ammunition's own magic, vetted by `generate-entity-text`; null for anything else. */
+  weapon?: WeaponMagic | null;
   properties: string[];
   /** 2024 PHB Weapon Mastery property (weapons only) — normalized via normalizeAiItemMastery before use */
   mastery?: string | null;

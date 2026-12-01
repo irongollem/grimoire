@@ -68,6 +68,7 @@ import { assembleTurnOptions } from "../_shared/turnOptionsFor.ts";
 import { FightCommandError } from "./commandError.ts";
 import { strikeOnLeaving } from "./opportunity.ts";
 import { playerPlayedByRules } from "../../../src/rules/fight/spells/reactionCast.ts";
+import { creatureKindOf } from "../../../src/rules/fight/spells/creatureKind.ts";
 import { applyResolvingCommand, creatureExtrasOf, knownArmorClass, whoPlaysIn, type ResolveEnv } from "./resolve.ts";
 
 /** `optionId` left out: the server picks by the rules. Named: it must be one of the options on offer right now. */
@@ -279,6 +280,7 @@ export async function applyTakeTurn(fightState: FightState, command: TakeTurnCom
   const numbersFor = (from: RunCombatant, roster: readonly RunCombatant[], offered: readonly TurnOption[], attacksOf: typeof attacks, spellsOf: typeof spells): TurnOption[] => withNumbers(gateOptions(offered, profile, from, roster), {
     attacks: attacksOf, combatants: roster, moverId: from.instance_id, armorClassOf, ruleset: state.ruleset, spells: spellsOf, saveBonusOf, factions: env.factions,
     creatureFor: (c: RunCombatant) => creatureExtrasOf(c, env.players),
+    kindOf: (c: RunCombatant) => creatureKindOf(c, env.sources),
     // RULE sneak-attack (the tactics weigh it as `resolve_attack` will apply it): an ally Rogue's dice on an attack it rides, until the turn's one use is spent.
     ...(ally ? { sneakDiceOf: (name: string) => {
       const useKey = sneakUseKey(state);

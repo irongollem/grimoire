@@ -38,6 +38,8 @@ export interface PromptedRollArgs {
   bonusDice?: readonly string[];
   /** A natural d20 below this counts as this (5e Reliable Talent). */
   floor?: number | null;
+  /** The lowest d20 face that is a critical hit when the attack lands (a Champion's 19, a keen blade). Omit for the system's top face; death saves and checks never pass it. */
+  critFrom?: number;
   recipientUserId?: string | null;
   senderName?: string;
   /** Skip posting to chat (e.g. internal mechanics rolls). Default false. */
@@ -173,6 +175,7 @@ export function usePromptedRoll() {
           bonus: plan.bonus,
           bonusFaces: answer.bonusFaces,
           floor: plan.floor,
+          ...(args.critFrom === undefined ? {} : { critFrom: args.critFrom }),
         }),
         manual: true,
       };
@@ -184,6 +187,7 @@ export function usePromptedRoll() {
         mute: true,
         bonus: plan.bonus,
         floor: plan.floor,
+        ...(args.critFrom === undefined ? {} : { critFrom: args.critFrom }),
       });
       playDiceRollSound(result.isCrit, isHidden ? false : result.isFumble);
     }

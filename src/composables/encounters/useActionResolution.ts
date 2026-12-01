@@ -15,7 +15,8 @@ import type { D20Extras } from "@/rules/d20";
 import type { Sourced } from "@/systems/dnd5e/engine/effects.types";
 import { applyDamage as applyDamageTo, rollDamageParts, type DamageAmount, type DamageApplied } from "@/rules/fight/resolution/damage";
 import { applySaveOutcome as applySaveOutcomeTo, rollSaves, saveBonusFromBlock, settleSave, type SaveApplied, type SaveTargetResult } from "@/rules/fight/resolution/saves";
-import { overrideAttack, rollToHit, type AttackOutcome } from "@/rules/fight/resolution/attack";
+import { overrideAttack as overrideAttackWith, rollToHit, type AttackOutcome } from "@/rules/fight/resolution/attack";
+import { creatureKindOf } from "@/rules/fight/spells/creatureKind";
 import { rollConcentrationCheck, rollConditionSaveFor, type ConcentrationCheck, type ConditionSaveRoll } from "@/rules/fight/resolution/conditionSaves";
 import { type ResolutionContext, type RollOptions } from "@/rules/fight/resolution/context";
 import type { Companion } from "@/types/companion.types";
@@ -133,6 +134,8 @@ export function useActionResolution(options: { companions?: MaybeRefOrGetter<Com
       defensesFor,
       saveBonusFor,
       creatureFor,
+      // What damage limited to a kind of creature is judged by: the monster row behind it (a character is a humanoid).
+      kindOf: (c) => creatureKindOf(c, { monsters: store.availableMonsters }),
       live,
       factionOf: (id) => store.combatants.find((x) => x.instance_id === id)?.faction_id ?? null,
       apply(command) {
@@ -267,6 +270,11 @@ export function useActionResolution(options: { companions?: MaybeRefOrGetter<Com
     magical?: boolean;
   }): SaveApplied[] {
     return applySaveOutcomeTo(context(), input);
+  }
+
+  /** The outcome after the DM overrides `hit` or `critical`, with the damage of the new hit worked out against what the fight knows of the target. */
+  function overrideAttack(outcome: AttackOutcome, over: { hit?: boolean; critical?: boolean }): AttackOutcome {
+    return overrideAttackWith(context(), outcome, over);
   }
 
   return {

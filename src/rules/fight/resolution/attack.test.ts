@@ -8,7 +8,7 @@ import type { RunCombatant } from "@/types/encounter.types";
 import { emptyDefenses, type StatBlockEntry } from "@/types/statBlock.types";
 import { combatant } from "../fightTestKit";
 import type { Cover } from "../terrain/sight";
-import { resolveAttackOn } from "./attack";
+import { overrideAttack, resolveAttackOn, rollToHit } from "./attack";
 import { ActionRefused } from "./context";
 import { bite, scripted, table, victim, wolf } from "./resolutionTestKit";
 
@@ -363,5 +363,96 @@ describe("rollToHit: a Reaction after the hit (reactToHit)", () => {
     const done = await swing(withHook(t, async () => ({ spell: "Shield", armorClass: 30 })), t);
     expect(done.summary).toMatchObject({ hit: true, critical: true, damageTotal: 9 });
     expect(t.hp("victim")).toBe(31);
+  });
+});
+
+describe("a weapon's own magic in an attack (#1359)", () => {
+  const withWeapon = (weapon: NonNullable<NonNullable<StatBlockEntry["structured"]["attack"]>["weapon"]>): StatBlockEntry => {
+    const base = bite("1d6+2");
+    const attack = base.structured.attack;
+    if (attack === undefined) throw new Error("no attack");
+    return { ...base, structured: { ...base.structured, attack: { ...attack, weapon } } };
+  };
+  const dragonSlayer = withWeapon({ magical: false, critFrom: 20, extra: [{ label: "Dragon Slayer", dice: "1d6", against: ["dragon"] }] });
+  const aim = (t: ReturnType<typeof table>, entry: StatBlockEntry) => ({ attacker: t.get("wolf"), entry, target: t.get("victim"), withinFiveFeet: true });
+
+  // An extra "against dragons" is added to a hit on a dragon and to no other creature, nor to one whose kind the fight cannot tell.
+  // d20 9 + 4 = 13 hits AC 13; 1d6+2 with a 5 is 7 and the extra d6 with a 2 is 2: 9 on the dragon (40 -> 31), 7 elsewhere.
+  // Bug caught: the extra added to every target, or never.
+  it("adds an extra against a kind to a creature of that kind only", async () => {
+    const onDragon = table([wolf(), victim()], { dice: scripted([[9], [5], [2]]).dice, kinds: { victim: "dragon" } });
+    await resolveAttackOn(onDragon.ctx, aim(onDragon, dragonSlayer));
+    expect(onDragon.hp("victim")).toBe(31);
+    const onOx = table([wolf(), victim()], { dice: scripted([[9], [5]]).dice, kinds: { victim: "beast" } });
+    await resolveAttackOn(onOx.ctx, aim(onOx, dragonSlayer));
+    expect(onOx.hp("victim")).toBe(33);
+    const unknown = table([wolf(), victim()], { dice: scripted([[9], [5]]).dice });
+    await resolveAttackOn(unknown.ctx, aim(unknown, dragonSlayer));
+    expect(unknown.hp("victim")).toBe(33);
+  });
+
+  // A weapon that scores a critical on 19 or 20: a 19 that hits doubles the dice (PHB 2014 "Champion: Improved Critical" reads the same for a weapon's own range).
+  // d20 19 + 4 = 23 hits; 1d6+2 doubled is 2d6+2: faces 3 + 4 + 2 = 9 (40 -> 31). Bug caught: the weapon's critical range ignored.
+  it("is a critical hit on the weapon's lower critical roll", async () => {
+    const keen = withWeapon({ magical: false, critFrom: 19, extra: [] });
+    const t = table([wolf(), victim()], { dice: scripted([[19], [3, 4]]).dice });
+    const done = await resolveAttackOn(t.ctx, aim(t, keen));
+    expect(done.summary).toMatchObject({ hit: true, critical: true, damageTotal: 9 });
+  });
+
+  // An extra on a natural 20 (a Vicious Weapon) is added when the d20 fell on 20 and not to a 19 that is critical by a wider range.
+  // Critical 1d6+2 with 6+5 = 13, plus the extra 2d6 doubled to 4d6 with 3+3+3+3 = 12: 25 (40 -> 15).
+  // Bug caught: the extra added to every critical, or to none.
+  it("adds a natural 20 extra only when the d20 fell on 20", async () => {
+    const vicious = withWeapon({ magical: false, critFrom: 19, extra: [{ label: "Vicious", dice: "2d6", on: "natural_20" }] });
+    const twenty = table([wolf(), victim()], { dice: scripted([[20], [6, 5], [3, 3, 3, 3]]).dice });
+    await resolveAttackOn(twenty.ctx, aim(twenty, vicious));
+    expect(twenty.hp("victim")).toBe(15);
+    const nineteen = table([wolf(), victim()], { dice: scripted([[19], [6, 5]]).dice });
+    await resolveAttackOn(nineteen.ctx, aim(nineteen, vicious));
+    expect(nineteen.hp("victim")).toBe(40 - 13);
+  });
+
+  // A choice extra is the wielder's to switch on, never added by itself.
+  // Bug caught: a Flame Tongue's flames added to every hit.
+  it("never adds an extra the wielder chooses", async () => {
+    const flaming = withWeapon({ magical: false, critFrom: 20, extra: [{ label: "Flames", dice: "2d6", type: "fire", choice: true }] });
+    const t = table([wolf(), victim()], { dice: scripted([[9], [5]]).dice });
+    await resolveAttackOn(t.ctx, aim(t, flaming));
+    expect(t.hp("victim")).toBe(33);
+  });
+
+  // PHB 2014 ch. 9 "Damage Resistance": a magical weapon's damage is not stopped by resistance to nonmagical attacks. The wolf's bite is magical through its weapon
+  // and the victim resists piercing unless magical: 7 whole (40 -> 33), where the plain bite is halved to 3 (40 -> 37). Bug caught: a weapon's own magic ignored.
+  it("takes the weapon's magic as the damage's unless the caller says otherwise", async () => {
+    const resists = { ...emptyDefenses(), resistances: [{ types: ["piercing" as const], unless: ["magical" as const] }] };
+    const run = async (entry: StatBlockEntry, magical?: boolean) => {
+      const t = table([wolf(), victim()], { dice: scripted([[9], [5]]).dice, defenses: { victim: resists } });
+      await resolveAttackOn(t.ctx, { ...aim(t, entry), ...(magical === undefined ? {} : { magical }) });
+      return t.hp("victim");
+    };
+    expect(await run(bite("1d6+2"))).toBe(37);
+    expect(await run(withWeapon({ magical: true, critFrom: 20, extra: [] }))).toBe(33);
+    expect(await run(withWeapon({ magical: true, critFrom: 20, extra: [] }), false)).toBe(37);
+  });
+});
+
+describe("overrideAttack with a weapon's extras", () => {
+  // The DM turns a miss into a hit: the damage of the new hit holds the extras that apply to this target and the natural roll the d20 showed.
+  // Bug caught: the override handing back the entry's plain damage, losing the extra a hit on a dragon adds.
+  it("adds what the weapon's magic adds to the overridden hit", async () => {
+    const entry = bite("1d6+2");
+    const attack = entry.structured.attack;
+    if (attack === undefined) throw new Error("no attack");
+    const slayer: StatBlockEntry = { ...entry, structured: { ...entry.structured, attack: { ...attack, weapon: { magical: false, critFrom: 20, extra: [{ label: "Slayer", dice: "1d6", against: ["dragon"] }] } } } };
+    const t = table([wolf(), victim()], { dice: scripted([[3]]).dice, kinds: { victim: "dragon" } });
+    const missed = await rollToHit(t.ctx, { attacker: t.get("wolf"), entry: slayer, target: t.get("victim"), withinFiveFeet: true });
+    if (missed === null) throw new Error("no outcome");
+    expect(missed.damageParts).toBeNull();
+    expect(overrideAttack(t.ctx, missed, { hit: true }).damageParts).toEqual([{ dice: "1d6+2", type: "piercing" }, { dice: "1d6", type: "piercing" }]);
+    const elsewhere = table([wolf(), victim()], { dice: scripted([[3]]).dice, kinds: { victim: "beast" } });
+    const other = await rollToHit(elsewhere.ctx, { attacker: elsewhere.get("wolf"), entry: slayer, target: elsewhere.get("victim"), withinFiveFeet: true });
+    if (other === null) throw new Error("no outcome");
+    expect(overrideAttack(elsewhere.ctx, other, { hit: true }).damageParts).toEqual([{ dice: "1d6+2", type: "piercing" }]);
   });
 });

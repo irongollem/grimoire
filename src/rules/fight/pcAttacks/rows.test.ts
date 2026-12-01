@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseWeaponRange, pcAttackRowsOf } from "./rows";
+import { parseWeaponRange, pcAttackRowsOf, type PcAttackRowsInput } from "./rows";
+import { NO_WEAPON_BONUSES } from "../../items/weaponMagic.ts";
 import { inventoryItemRef } from "../../../lib/itemRef.ts";
 import type { Item } from "@/types/item.types";
 import type { PartyInventoryItem } from "@/types/inventory.types";
@@ -13,15 +14,15 @@ function member(scores: { str: number; dex: number }, extra: Partial<PartyMember
 function weapon(id: string, name: string, properties: string[], dice: string, extra: Partial<Item> = {}): Item {
   return {
     id, name, item_type: "weapon", properties, tags: [], subtype: null, charges: null, weapon_range: null,
-    damage_rolls: [{ dice, type: "piercing" }], ...extra,
+    damage_rolls: [{ dice, type: "piercing" }], mechanics: {}, requires_attunement: false, ...extra,
   } as unknown as Item;
 }
 
 function hold(id: string, itemId: string | null, name: string, extra: Partial<PartyInventoryItem> = {}): PartyInventoryItem {
-  return { id, item_id: itemId, library_item_id: null, name, quantity: 1, carried_by: "m1", slot: "main_hand", ...extra } as unknown as PartyInventoryItem;
+  return { id, item_id: itemId, library_item_id: null, name, quantity: 1, carried_by: "m1", slot: "main_hand", is_identified: true, is_attuned: false, ...extra } as unknown as PartyInventoryItem;
 }
 
-function setup(m: PartyMember, held: PartyInventoryItem[], defs: Item[], options: { profBonus?: number } = {}) {
+function setup(m: PartyMember, held: PartyInventoryItem[], defs: Item[], options: { profBonus?: number; ammoFor?: PcAttackRowsInput["ammoFor"] } = {}) {
   const byId = new Map(defs.map((d) => [d.id, d]));
   return pcAttackRowsOf({
     member: m,
@@ -30,6 +31,7 @@ function setup(m: PartyMember, held: PartyInventoryItem[], defs: Item[], options
       const ref = inventoryItemRef(inv);
       return ref === null ? undefined : byId.get(ref);
     },
+    ammoFor: () => null,
     ...options,
   });
 }
@@ -163,13 +165,13 @@ describe("pcAttackRowsOf", () => {
   // The server's sheet row holds no level and no custom attacks. Bug caught: the rules reading `level` or
   // `custom_attacks` unguarded and throwing for the one caller the module was made pure for.
   it("works from a sheet row that carries no level and no custom attacks", () => {
-    const rows = pcAttackRowsOf({ member: { str: 10, dex: 10, proficiency_bonus: 3 }, inventory: [], itemOf: () => undefined });
+    const rows = pcAttackRowsOf({ member: { str: 10, dex: 10, proficiency_bonus: 3 }, inventory: [], itemOf: () => undefined, ammoFor: () => null });
     expect(rows.custom).toEqual([]);
     expect(rows.melee.find((r) => r.key === "unarmed")?.attackBonus).toBe(3);
   });
 
   describe("carriedWeapons", () => {
-    const defs = [weapon("rapier", "Rapier", ["finesse"], "1d8"), weapon("bow", "Longbow", ["ammunition"], "1d8"), { id: "rope", name: "Rope", item_type: "gear", properties: [], tags: [] } as unknown as Item];
+    const defs = [weapon("rapier", "Rapier", ["finesse"], "1d8"), weapon("bow", "Longbow", ["ammunition"], "1d8"), { id: "rope", name: "Rope", item_type: "gear", properties: [], tags: [], mechanics: {} } as unknown as Item];
 
     // Bug caught live: Rosie carried a longbow and had no way to use it, so the list was empty for a carried, unheld weapon.
     it("lists a weapon in the pack that is not held", () => {
@@ -188,5 +190,55 @@ describe("pcAttackRowsOf", () => {
       const rows = setup(member({ str: 10, dex: 10 }), [hold("i3", "rope", "Rope", { slot: null }), hold("i4", "bow", "Longbow", { slot: null, carried_by: "someone-else" })], defs);
       expect(rows.carriedWeapons).toEqual([]);
     });
+  });
+});
+
+describe("a weapon's own magic in the rows (#1359)", () => {
+  const ident = { is_identified: true, is_attuned: false };
+  const sword = weapon("sw", "Longsword +1", [], "1d8", { mechanics: { weapon: { attack: 1, damage: 1, magical: true } } as Item["mechanics"] });
+  const m = member({ str: 16, dex: 10 });
+
+  // Bug caught: a +1 sword listed with the plain numbers (the magic never reached the row, so the fight rolled +5 and 1d8+3).
+  it("puts a melee weapon's bonus in its attack and damage and carries the magic on the row", () => {
+    const row = setup(m, [hold("i1", "sw", "Longsword +1", ident)], [sword]).melee.find((r) => r.name === "Longsword +1");
+    expect(row?.attackBonus).toBe(6); // +3 Str, +2 proficiency, +1
+    expect(row?.damageDice).toBe("1d8+4");
+    expect(row?.modifier).toBe(4);
+    expect(row?.magic).toMatchObject({ attack: 1, damage: 1, magical: true });
+  });
+
+  // Bug caught: an unidentified weapon giving its bonus to someone who does not know what it is.
+  it("gives nothing while the weapon is unidentified", () => {
+    const row = setup(m, [hold("i1", "sw", "Longsword +1", { is_identified: false, is_attuned: false })], [sword]).melee.find((r) => r.name === "Longsword +1");
+    expect(row?.attackBonus).toBe(5);
+    expect(row?.magic).toEqual(NO_WEAPON_BONUSES);
+  });
+
+  // Bug caught: the thrown row built from the plain numbers, so a thrown +1 dagger lost its bonus.
+  it("gives a thrown weapon's row its bonus too", () => {
+    const dagger = weapon("dg", "Dagger +1", ["thrown", "finesse"], "1d4", { mechanics: { weapon: { attack: 1, damage: 1 } } as Item["mechanics"] });
+    const row = setup(member({ str: 10, dex: 16 }), [hold("i1", "dg", "Dagger +1", ident)], [dagger]).thrown[0];
+    expect(row.attackBonus).toBe(6); // +3 Dex, +2, +1
+    expect(row.damageDice).toBe("1d4+4");
+    expect(row.magic.damage).toBe(1);
+  });
+
+  // Bug caught: the stack a shot draws from not adding its own +1 to a plain bow (or the bow's own bonus dropped).
+  it("adds the fired piece's magic to a ranged row, and the bow's own", () => {
+    const bow = weapon("bow", "Longbow +1", ["ammunition"], "1d8", { mechanics: { weapon: { attack: 1, damage: 1 } } as Item["mechanics"] });
+    const arrow = { id: "arr", name: "Arrow +1", item_type: "gear", properties: [], tags: ["arrow"], requires_attunement: false, mechanics: { weapon: { attack: 1, damage: 1, magical: true } } } as unknown as Item;
+    const stack = hold("a1", "arr", "Arrow +1", { ...ident, slot: null, location: "backpack" });
+    const rows = setup(member({ str: 10, dex: 14 }), [hold("i1", "bow", "Longbow +1", ident), stack], [bow, arrow], { ammoFor: () => stack });
+    const row = rows.ranged[0];
+    expect(row.attackBonus).toBe(6); // +2 Dex, +2 proficiency, +1 bow, +1 arrow
+    expect(row.damageDice).toBe("1d8+4");
+    expect(row.magic.magical).toBe(true);
+  });
+
+  // Bug caught: magic read from an empty quiver (no stack drawn) or invented for the unarmed strike and custom attacks.
+  it("gives unarmed, improvised and custom attacks none", () => {
+    const rows = setup(member({ str: 10, dex: 10 }, { custom_attacks: [{ id: "c", name: "Bite", attack_bonus: 4, damage: "1d6", damage_type: "piercing" }] }), [], []);
+    expect(rows.melee.map((r) => r.magic)).toEqual([NO_WEAPON_BONUSES, NO_WEAPON_BONUSES]);
+    expect(rows.custom[0].magic).toEqual(NO_WEAPON_BONUSES);
   });
 });

@@ -1,5 +1,6 @@
 import type { WeaponAmmoTag } from "../rules/ammunition.ts";
 import type { AttackShape } from "../rules/features/resolve.ts";
+import type { WeaponBonuses } from "../rules/items/weaponMagic.ts";
 
 /** What the damage-rider picker needs from any weapon row. */
 export interface PcAttackPickerFields {
@@ -10,6 +11,8 @@ export interface PcAttackPickerFields {
   baseDice: string | null;
   modifier: number;
   shape: AttackShape | null;
+  /** The weapon's own magic; its attack and damage bonus are already in the row's numbers. `NO_WEAPON_BONUSES` for an attack with none. */
+  magic: WeaponBonuses;
   damageType: string;
 }
 

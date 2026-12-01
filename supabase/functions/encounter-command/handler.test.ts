@@ -6337,3 +6337,60 @@ describe("the person's own Reaction: Shield and Counterspell pause the turn", ()
     });
   });
 });
+
+// ── an ally's weapon carries its own magic (#1359) ──────────────────────────────────
+
+/** A longsword with the magic `weapon` names, held and identified by Tam (so it gives what it says). */
+function magicSwordSheets(weapon: NonNullable<Item["mechanics"]["weapon"]>): PlayerSheets {
+  const sword = { ...LONGSWORD, id: "msword", name: "Longsword", mechanics: { weapon }, requires_attunement: false } as unknown as Item;
+  const held = { ...heldSword, item_id: "msword", is_identified: true, is_attuned: false } as unknown as PartyInventoryItem;
+  return tamSheets({ gear: [held], items: [sword] });
+}
+const monsterOfKind = (id: string, kind: string, over: Record<string, unknown> = {}): Monster => ({ ...monster(id, over), monster_type: kind }) as unknown as Monster;
+function fightWith(victimId: string) {
+  return row({
+    combatants_live: [
+      pc("tam", { faction_id: "p", hp: 20, max_hp: 20, initiative: 12, position: { x: 1, y: 1 } }),
+      combatant("victim", { monster_id: victimId, faction_id: "m", hp: 40, max_hp: 40, ac: "13", initiative: 5, position: { x: 2, y: 1 } }),
+    ],
+  });
+}
+
+describe("take_turn: an ally's magic weapon (#1359)", () => {
+  // DMG 2014 "Magic Weapons": a +1 weapon adds 1 to the attack and the damage rolls. d20 8 + 5 + 1 = 14, and a 4 on the d8 is 4 + 3 + 1 = 8 (40 -> 32).
+  // Bug caught: the sword's +1 left out of the ally's block, so the swing rolled +5 and dealt 7.
+  it("fails if a +1 sword does not add 1 to the ally's attack and damage", async () => {
+    const h = harness(allyFight(), { sources: SOURCES, players: magicSwordSheets({ attack: 1, damage: 1, magical: true }), map: mapOf(), dieFaces: [8, 4] });
+    await runBatch(batch("b", tamTurn()), h.deps);
+    expect(h.posted.map((p) => p.result.total)).toEqual([14, 8]);
+    expect(hpOf(stored(h), "victim")).toBe(32);
+  });
+
+  // PHB 2014 ch. 9 "Damage Resistance" and MM "Damage Resistance: nonmagical attacks": a magical weapon's damage is not stopped by it.
+  // The ghost resists slashing from nonmagical attacks: the plain sword deals 7 and takes half (3, rounded down: 40 -> 37), the +1 sword deals its 8 in full (40 -> 32).
+  // Bug caught: a magic weapon's blow still halved because the swing was never marked magical.
+  it("fails if a magical weapon is halved by a resistance to nonmagical attacks", async () => {
+    const ghost = monsterOfKind("m-ghost", "undead", { defenses: { ...emptyDefenses(), resistances: [{ types: ["slashing"], unless: ["magical"] }] } });
+    const sources: StatBlockSources = { monsters: [ghost], npcs: [], companions: [] };
+    const plain = harness(fightWith("m-ghost"), { sources, players: tamSheets(), map: mapOf(), dieFaces: [8, 4] });
+    await runBatch(batch("b", tamTurn()), plain.deps);
+    expect(hpOf(stored(plain), "victim")).toBe(37); // positive control: the unenchanted sword is resisted
+    const magic = harness(fightWith("m-ghost"), { sources, players: magicSwordSheets({ attack: 1, damage: 1, magical: true }), map: mapOf(), dieFaces: [8, 4] });
+    await runBatch(batch("b", tamTurn()), magic.deps);
+    expect(hpOf(stored(magic), "victim")).toBe(32);
+  });
+
+  // An extra "against dragons" (a Dragon Slayer) adds its die only to a creature that is one, and only when the fight can tell what it is.
+  // A 5 on the d6 on top of 7 (4 + 3) is 12 on the dragon (40 -> 28); the ox's kind is unknown, so the die is neither rolled nor added (7: 40 -> 33).
+  // Bug caught: the extra added to every target (a die thrown at the ox), or never added at all.
+  it("fails if a weapon's extra against a kind is added to a creature of another kind or an unknown one", async () => {
+    const weapon = { extra: [{ label: "Dragon Slayer", dice: "1d6", against: ["dragon"] }] };
+    const sources: StatBlockSources = { monsters: [monsterOfKind("m-dragon", "dragon"), monster("m-ox")], npcs: [], companions: [] };
+    const dragon = harness(fightWith("m-dragon"), { sources, players: magicSwordSheets(weapon), map: mapOf(), dieFaces: [8, 4, 5] });
+    await runBatch(batch("b", tamTurn()), dragon.deps);
+    expect(hpOf(stored(dragon), "victim")).toBe(28);
+    const ox = harness(fightWith("m-ox"), { sources, players: magicSwordSheets(weapon), map: mapOf(), dieFaces: [8, 4] });
+    await runBatch(batch("b", tamTurn()), ox.deps);
+    expect(hpOf(stored(ox), "victim")).toBe(33);
+  });
+});

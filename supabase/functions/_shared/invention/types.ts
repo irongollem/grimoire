@@ -7,7 +7,7 @@
 // src/lib/dice/dice.ts, held equal by src/types/inventionEnumMirror.test.ts.
 
 import type { PassiveEffect } from "../../../../src/systems/dnd5e/engine/effects.types.ts";
-import type { ItemArmor } from "../../../../src/types/itemRules.types.ts";
+import type { ItemArmor, WeaponMagic } from "../../../../src/types/itemRules.types.ts";
 import type { DefenseBypass } from "../../../../src/types/statBlock.types.ts";
 
 export const ITEM_RARITIES = [
@@ -112,6 +112,8 @@ export interface InventionNewItem {
   armor: ItemArmor | null;
   /** `mechanics` as passive effects, worked out once when the draft is built (`inventionPassive`); approve copies it to `items.mechanics.passive`. */
   passive: PassiveEffect[];
+  /** A weapon's or ammunition's own magic (`inventionWeaponMagic`), for `items.mechanics.weapon`. Absent for any other item. */
+  weapon?: WeaponMagic;
   properties: string[];
   tags: string[];
 }

@@ -70,7 +70,8 @@ function allyAttacks(sheets: PlayerSheets, memberId: string): AllyAttack[] | nul
   const member = sheets.members.find((m) => m.id === memberId);
   if (member === undefined) return null;
   const gear = carriedGearOf(sheets, memberId);
-  const rows = pcAttackRowsOf({ member, inventory: gear.inventory, itemOf: gear.itemOf });
+  // The stack a shot is drawn from gives its magic (`availableAmmoFor`, the choice `rangedSpend` spends).
+  const rows = pcAttackRowsOf({ member, inventory: gear.inventory, itemOf: gear.itemOf, ammoFor: (tag) => availableAmmoFor(tag, gear) });
   // Under a Monk's Martial Arts (`monkTraining`: no armor or shield, and every weapon held is a monk weapon) each weapon strike is a monk weapon's, as well as the Unarmed Strike.
   const training = monkTraining(sheets, memberId);
   // Entries are found by name, so a held dagger that can be stabbed and thrown names its throw apart.

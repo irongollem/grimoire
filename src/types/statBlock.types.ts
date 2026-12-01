@@ -18,6 +18,7 @@
  * This module is imported by edge functions as well as the app, so it uses
  * relative `.ts` imports only.
  */
+import type { WeaponExtraDamage } from "./itemRules.types.ts";
 import type { ConditionEnds } from "./condition.types.ts";
 import type { DamageType } from "./damage.types.ts";
 
@@ -72,6 +73,8 @@ export type AttackStructure = {
   range?: { normal: number; long?: number };
   /** Damage on a hit. The first part is the main hit; later parts are riders ("plus 7 (2d6) poison"). */
   hit: DamagePart[];
+  /** What a character's weapon adds by its own magic (`WeaponBonuses`), set by the builder of the entry and never stored. Its attack and damage bonus are already in `bonus` and `hit`. */
+  weapon?: { magical: boolean; critFrom: number; extra: WeaponExtraDamage[] };
 };
 
 export type SaveStructure = {

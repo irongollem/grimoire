@@ -58,6 +58,7 @@ export function attackEntryOf(row: PcAttackRow): StatBlockEntry | null {
         ...(isCustom(row) ? {} : { with: row.key === UNARMED_KEY ? ("unarmed" as const) : ("weapon" as const) }),
         bonus: row.attackBonus,
         hit,
+        weapon: { magical: row.magic.magical, critFrom: row.magic.critFrom, extra: [...row.magic.extra] },
         // Long range can only be judged from a range the weapon names.
         ...(row.range ? { range: row.range } : {}),
       },
@@ -65,11 +66,10 @@ export function attackEntryOf(row: PcAttackRow): StatBlockEntry | null {
   };
 }
 
-/** The faces, one per die, in the order the rules ask for them: part by part, smallest die first (as the dice are counted). */
-export function damageDicePlan(entry: StatBlockEntry, critical: boolean): DieSize[] {
-  const parts = entry.structured.attack?.hit ?? [];
+/** The faces, one per die, in the order the rules ask for them (of exactly the parts that will be rolled, extras the weapon adds included): part by part, smallest die first (as the dice are counted). */
+export function damageDicePlan(parts: readonly DamagePart[], critical: boolean): DieSize[] {
   const plan: DieSize[] = [];
-  for (const { parsed } of damageRollsFor(parts, critical)) {
+  for (const { parsed } of damageRollsFor([...parts], critical)) {
     for (const [sides, count] of Object.entries(parsedToCounts(parsed.terms))) {
       for (let i = 0; i < (count ?? 0); i++) plan.push(Number(sides) as DieSize);
     }
