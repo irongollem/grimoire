@@ -16,6 +16,7 @@ const h = await vi.hoisted(async () => {
   };
 });
 
+vi.mock("@/composables/party/useHpMax", async () => (await import("@/test/hpMaxFake")).hpMaxFake());
 vi.mock("@/composables/encounters/useEncounterRoom", () => ({ useLocationBattleSurface: () => ({ surface: h.surface }) }));
 vi.mock("@/composables/locations/useLocations", () => ({
   useLocation: () => ({ data: ref({ id: "s1", name: "The Barrow" }) }),

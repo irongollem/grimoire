@@ -10,14 +10,14 @@ CREATE FUNCTION public.origin_grants(p_row public.party_members) RETURNS jsonb
     AS $_$
   select jsonb_build_object(
     'species', (
-      select jsonb_build_object('name', s.name, 'features', s.features, 'subrace', (
-               select jsonb_build_object('name', sub.entry ->> 'name', 'features', sub.entry -> 'features')
+      select jsonb_build_object('name', s.name, 'features', s.features, 'speed', s.speed, 'subrace', (
+               select jsonb_build_object('name', sub.entry ->> 'name', 'features', sub.entry -> 'features', 'speed', sub.entry -> 'speed')
                  from jsonb_array_elements(case when jsonb_typeof(s.subraces) = 'array' then s.subraces else '[]'::jsonb end) as sub(entry)
                 where sub.entry ->> 'name' = p_row.subrace
                 limit 1))
-        from (select ls.name, ls.features, ls.subraces from public.library_species ls where ls.id = p_row.species_id
+        from (select ls.name, ls.features, ls.speed, ls.subraces from public.library_species ls where ls.id = p_row.species_id
               union all
-              select sp.name, sp.features, sp.subraces from public.species sp where sp.id = case when p_row.species_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then p_row.species_id::uuid end) s
+              select sp.name, sp.features, sp.speed, sp.subraces from public.species sp where sp.id = case when p_row.species_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then p_row.species_id::uuid end) s
        limit 1),
     'background', (
       select jsonb_build_object('name', b.name, 'features', b.features)

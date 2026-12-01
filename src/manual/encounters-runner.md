@@ -125,6 +125,8 @@ A few honest limits:
 
 Click any combatant to open its stat block on the right (drag the left edge to resize). What's shown depends on the type: full stat block with attack/damage roll buttons for monsters and NPCs with one; ability scores, saves, skills, and attacks for players; type, stats and traits for companions.
 
+A player's panel also shows a **Defenses** line when the character has any: what it resists, is immune to or is vulnerable to, and the conditions it cannot be given, from its species, class features, worn items and conditions (a raging Barbarian resists bludgeoning, piercing and slashing unless wearing heavy armor; a petrified creature resists all damage). Hover an item to see what gives it. Damage you apply from the runner is halved, doubled or removed by these automatically, the same way it is for a monster, and a save that would impose a condition the target cannot be given leaves it off. A condition you add by hand is never refused.
+
 - **Roll mode**: a three-way toggle (**DIS** / Normal / **ADV**) applies to every roll button in the panel. What the creature suffers is added for you: a Poisoned goblin rolls its checks and attacks at disadvantage without the toggle, and the result says why. Any advantage together with any disadvantage is a normal roll. When an effect depends on something Grimoire cannot see, it is offered as a tick before the roll.
 - **Chat mode**: a two-way toggle between **📢 Public** and **🔇 Silent**, controlling whether rolls post to the campaign chat.
 

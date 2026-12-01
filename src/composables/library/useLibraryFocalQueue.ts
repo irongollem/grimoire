@@ -214,7 +214,7 @@ const STAMP_TABLE = {
 /** Every query a focal point change can make stale, per kind. */
 const INVALIDATE: Record<FocalKind, readonly (readonly string[])[]> = {
   monster: [
-    ["library-monster-art"], ["library-monster-index"], ["library-monsters"],
+    ["library-monster-art"], ["library-monster-index"],
     ["monsters", "browse"], ["monsters", "by-ids"], ["resolved-monster"],
   ],
   spell: [

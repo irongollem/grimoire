@@ -64,7 +64,6 @@ function invalidateMonsterArtReaders(queryClient: QueryClient): Promise<unknown>
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: [QUERY_KEY] }),
     queryClient.invalidateQueries({ queryKey: ["library-monster-index"] }),
-    queryClient.invalidateQueries({ queryKey: ["library-monsters"] }),
     queryClient.invalidateQueries({ queryKey: ["monsters", "browse"] }),
     queryClient.invalidateQueries({ queryKey: ["monsters", "by-ids"] }),
     queryClient.invalidateQueries({ queryKey: ["resolved-monster"] }),

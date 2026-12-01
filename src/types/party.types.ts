@@ -1,3 +1,4 @@
+import type { SpeciesSpeed } from "./species.types.ts";
 import type { Json, Tables } from "./database.generated.ts";
 import type { AppliedCondition } from "./condition.types.ts";
 import type { LevelChoiceRecord } from "../rules/features/levelUpChoices.ts";
@@ -141,8 +142,10 @@ export type OriginGrants = {
   species: {
     name: string;
     features: Record<string, string[]> | null;
+    /** What it walks, flies, swims, climbs and burrows, in feet; a subrace's own replaces it mode by mode. */
+    speed: SpeciesSpeed | null;
     /** Null for no subrace, or one the species does not list. */
-    subrace: { name: string; features: Record<string, string[]> | null } | null;
+    subrace: { name: string; features: Record<string, string[]> | null; speed: SpeciesSpeed | null } | null;
   } | null;
   background: { name: string; features: Record<string, string[]> | null } | null;
 };

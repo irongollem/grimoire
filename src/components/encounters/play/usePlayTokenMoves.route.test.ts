@@ -27,7 +27,7 @@ function mover(route?: (mover: RunCombatant, to: Cell) => readonly Cell[] | null
       store: book,
       selectedId: () => "p-1",
       groupIds: () => [],
-      partyMembers: () => [],
+      speedOf: () => null,
       canEdit: computed(() => true),
       tool: ref<PlayTool>("move"),
       placing: () => false,

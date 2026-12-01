@@ -17,6 +17,7 @@
       :species-name="speciesName"
       :background-name="backgroundName"
       :ac="ac"
+      :numbers="numbers"
       :jack="jack"
       :items="items"
       :debug="debug"
@@ -32,6 +33,7 @@
       :species-name="speciesName"
       :background-name="backgroundName"
       :ac="ac"
+      :numbers="numbers"
       :jack="jack"
       :debug="debug"
     />
@@ -43,6 +45,7 @@ import type { PartyMember } from "@/types/party.types";
 import type { PartyInventoryItem } from "@/types/inventory.types";
 import type { Item } from "@/types/item.types";
 import type { JackOfAllTrades } from "@/rules/skillCheck";
+import type { SheetNumbers } from "@/rules/sheetNumbers";
 import type { SheetClassInput } from "@/rules/sheetClassData";
 import IllustratedSheet from "./IllustratedSheet.vue";
 import type { IllustratedTheme, SheetPageSize } from "./sheetTypes";
@@ -57,6 +60,8 @@ defineProps<{
   backgroundName?: string | null;
   /** The calculated Armour Class, from `useArmorClass().acFor`. */
   ac: number;
+  /** The speed and hit point maximum the sheet states (`useSheetNumbers`). */
+  numbers: SheetNumbers;
   /** Jack of All Trades, scored on the front. */
   jack: JackOfAllTrades;
   /** Vault items backing equipped weapons (real attack math on the front). */

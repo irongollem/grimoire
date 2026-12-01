@@ -161,6 +161,7 @@ import { usePartySight } from "@/composables/encounters/usePartySight";
 import { usePreparedEncounters } from "@/composables/encounters/usePreparedEncounters";
 import { useStartFight } from "@/composables/encounters/useStartFight";
 import { useActiveParty } from "@/composables/party/useActiveParty";
+import { useHpMax } from "@/composables/party/useHpMax";
 import { useExploreParty, usePartyTokenSizes } from "@/composables/locations/useExploreParty";
 import { useHealPictureShape } from "@/composables/locations/useHealPictureShape";
 import { useLocation, useLocations } from "@/composables/locations/useLocations";
@@ -244,9 +245,12 @@ const roomCells = computed(() => (surface.value ? roomBattleCells(regions.value,
 const roomIndex = computed(() => (surface.value ? roomCellIndex(regions.value, surface.value.calibration) : new Map()));
 const sizeOf = usePartyTokenSizes(party);
 const frame = ref<ExploreFrame | null>(null);
+// The party column reads each token's hit points: the maximum is what the rules make of the stored number, never the stored number.
+const { hpFor } = useHpMax();
+const partyWithHp = computed(() => party.value?.map((m) => ({ ...m, current_hp: hpFor(m).current, max_hp: hpFor(m).max })));
 const { tokens, place, seatAt } = useExploreParty({
   siteId,
-  members: () => (surface.value ? party.value : undefined),
+  members: () => (surface.value ? partyWithHp.value : undefined),
   roomCells,
   roomOrder: roomIds,
   partyRoomId: currentRoomId,

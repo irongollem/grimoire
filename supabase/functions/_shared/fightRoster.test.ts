@@ -150,6 +150,25 @@ describe("assembleRoster: the numbers a combatant carries", () => {
     expect(r.combatants.filter((c) => c.party_member_id).map((c) => c.initiative_extra)).toEqual([2, 0]);
   });
 
+  // Bug: the fight seeded the stored hit dice number, so Dwarven Toughness (and Tough, and a worn item) never reached it; or a condition the
+  // character carried was baked into the seeded number and then applied again by the fight.
+  it("seeds the maximum the rules give: the stored number plus the features, never a condition, per member", () => {
+    const toughness = {
+      feature: { id: "dwarven-toughness", name: "Dwarven Toughness" },
+      mechanics: { passive: [{ kind: "hp_max", add: [{ kind: "level", of: "character", per: 1 }] }] },
+      grant: { kind: "species", speciesName: "Dwarf" },
+      scalingValue: null,
+    } as unknown as GrantedFeature;
+    const exhausted = [{ name: "Exhaustion", level: 4 }];
+    const r = assembleRoster(rows({
+      granted: { nessa: [toughness], tam: [toughness] },
+      party: [member("nessa", { max_hp: 40, level: 5 }), member("tam", { max_hp: 40, level: 5, conditions: exhausted } as Partial<PartyMember>)],
+    }), null);
+    expect(r.combatants.filter((c) => c.party_member_id).map((c) => c.max_hp)).toEqual([45, 45]);
+    // A member with no such feature keeps the stored number.
+    expect(assembleRoster(rows({ party: [member("nessa", { max_hp: 40 }), member("tam", { max_hp: 40 })] }), null).combatants.filter((c) => c.party_member_id).map((c) => c.max_hp)).toEqual([40, 40]);
+  });
+
   // Bug: legendary caps left empty (the lair boss never gets its pool) or given to every monster.
   it("caps legendary actions at 3 for a monster with legendary actions and none for the rest", () => {
     const legendary = monster("dragon", { stat_block: statBlock({ legendary_actions: [{ name: "Tail", description: "x" }] as never }) });

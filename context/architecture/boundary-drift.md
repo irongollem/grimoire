@@ -66,9 +66,7 @@ linked issues, per the repo's work-tracking convention.
 - **Raw client calls in UI components** beyond the issues above, each small
   but each a bypass of the composable layer: `EncounterSheet.vue:454`
   (direct `encounter_state` update when stopping another run),
-  `SimulacrumWizard.vue:127` (direct `minis` read),
-  `LibraryArtRepairPanel.vue` (six raw select/delete sites — admin-only
-  tooling, lowest priority). Pre-auth flows (`SignupView.vue:126` calling
+  `SimulacrumWizard.vue:127` (direct `minis` read). Pre-auth flows (`SignupView.vue:126` calling
   `validate_app_invite`) are fine: there is no campaign context yet, which
   is what the composable layer keys on.
 

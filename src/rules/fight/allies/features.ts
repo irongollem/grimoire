@@ -244,10 +244,7 @@ export function rageDamageFor(sheets: PlayerSheets, memberId: string, shape: Att
   return Number.isInteger(amount) ? amount : null;
 }
 
-/** The damage a Rage resists (PHB 2014 and 2024 "Rage"). */
-export const RAGE_RESISTANCES = ["bludgeoning", "piercing", "slashing"] as const;
-
-/** The name of the condition a Rage puts on the Barbarian (and the one the damage and the resistance read). */
+/** The name of the condition a Rage puts on the Barbarian (and the one the damage and the resistance read: the engine's condition table gives Raging its resistance). */
 export const RAGING = "Raging";
 
 /** What a Divine Smite adds to a hit: the slot it spends (null for the free cast of 2024's Paladin's Smite) and the radiant dice, as separate parts of the hit. */

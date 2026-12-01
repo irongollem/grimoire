@@ -6,6 +6,7 @@ import type { PartyMember } from "@/types/party.types";
 
 const classes = vi.hoisted(() => ({ rows: undefined as unknown[] | undefined }));
 
+vi.mock("@/composables/party/useHpMax", async () => { const kit = await import("@/test/hpMaxFake"); return kit.hpMaxFake({ features: [kit.TOUGHNESS] }); });
 vi.mock("@/composables/party/useCharacterClasses", () => ({
   useCharacterClasses: () => ({ data: ref(classes.rows), error: ref(null) }),
 }));
@@ -48,5 +49,28 @@ describe("RestDialog before the class rows load", () => {
     const wrapper = sleep();
     await wrapper.findAll("button").find((b) => b.text() === "Sleep")?.trigger("click");
     expect(wrapper.emitted("confirm")?.[0]?.[0]).toMatchObject({ hit_dice_remaining: 4 });
+  });
+});
+
+// A long rest heals to the maximum the rules give (30 hit dice + 5 Dwarven Toughness), never to the stored 30; and a character at
+// 2014 Exhaustion 4 first falls to level 3, which no longer halves the maximum, so it heals to the whole 35, not to the halved 17.
+describe("RestDialog hit points", () => {
+  async function longRest(conditions: unknown[]) {
+    classes.rows = [{ id: "c1", levels: 4, is_primary: true }];
+    const wrapper = mount(RestDialog, {
+      props: { member: { ...member, conditions } as unknown as PartyMember, mode: "long", effectiveSpellSlots: [] },
+      global: { stubs: { AppModal: { template: "<div><slot /></div>" }, ModalHeader: true } },
+    });
+    await wrapper.findAll("button").find((b) => b.text() === "Sleep")?.trigger("click");
+    return wrapper.emitted("confirm")?.[0]?.[0];
+  }
+
+  it("heals to the composed maximum", async () => {
+    expect(await longRest([])).toMatchObject({ current_hp: 35 });
+  });
+
+  it("heals to the maximum it will have once Exhaustion eases", async () => {
+    expect(await longRest([{ name: "Exhaustion", level: 4 }])).toMatchObject({ current_hp: 35 });
+    expect(await longRest([{ name: "Exhaustion", level: 5 }])).toMatchObject({ current_hp: 17 });
   });
 });

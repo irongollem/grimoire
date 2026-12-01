@@ -16,6 +16,7 @@ import type { AppliedCondition } from "../../types/condition.types.ts";
 import type { RunCombatant, WildshapeState } from "../../types/encounter.types.ts";
 import { deepEqual } from "../../lib/deepEqual.ts";
 import { sameConditions } from "../conditions.ts";
+import { combatantHpMax } from "../hpMax.ts";
 import { applyFightCommand } from "./fightCommands.ts";
 import { checkFightEvents, type FightDeps } from "./fightEvents.ts";
 import type { FightEffect, FightState } from "./fightState.ts";
@@ -91,7 +92,8 @@ export function adoptHp(state: FightState, instanceId: string, value: number): F
       ...c,
       // Healing from 0 ends the dying state, wherever it was done.
       death_saves: c.hp <= 0 && value > 0 ? { successes: 0, failures: 0 } : c.death_saves,
-      hp: Math.min(c.max_hp, Math.max(0, value)),
+      // The row never carries the fight's maximum: the seeded number (features in it) with the combatant's own conditions is the ceiling.
+      hp: Math.min(combatantHpMax(c, state.ruleset), Math.max(0, value)),
     };
   });
 }

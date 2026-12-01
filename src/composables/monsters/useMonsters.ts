@@ -55,8 +55,6 @@ async function deleteMonster(monster: Monster): Promise<void> {
   await deleteUnreferencedByPublicUrl({ urls: [monster.image_url, monster.cutout_url] });
 }
 
-const LIBRARY_QUERY_KEY = "library-monsters";
-
 /**
  * Every `library_monsters` column a library row is read with, which is every
  * column except `description`. The lore runs to several hundred words a
@@ -81,9 +79,7 @@ async function fetchLibraryMonsterDescription(id: string): Promise<string | null
   return data.description;
 }
 
-/** A library monster's lore (Tiptap JSON), or null when it has none. Its own
- *  key prefix on purpose: everything under `library-monsters` is a whole
- *  `Monster` row. */
+/** A library monster's lore (Tiptap JSON), or null when it has none. */
 export function useLibraryMonsterDescription(id: () => string | null) {
   return useQuery({
     queryKey: computed(() => [LIBRARY_DESCRIPTION_QUERY_KEY, id()] as const),
@@ -110,24 +106,6 @@ export async function fetchPlayerVisibleMonsters(campaignId: string, playAsMembe
     .overrideTypes<Monster[], { merge: false }>();
   if (error) throw error;
   return data ?? [];
-}
-
-/** Looks up a single monster from the shared library_monsters table by its slug ID. */
-export function useLibraryMonster(id: Ref<string>) {
-  return useQuery({
-    queryKey: computed(() => [LIBRARY_QUERY_KEY, id.value] as const),
-    queryFn: async ({ queryKey: [, monsterId] }) => {
-      const { data, error } = await supabase
-        .from("library_monsters")
-        .select(LIBRARY_MONSTER_COLUMNS)
-        .eq("id", monsterId)
-        .single();
-      if (error) throw error;
-      return libraryMonsterRow(data);
-    },
-    enabled: () => !!id.value,
-    staleTime: Infinity,
-  });
 }
 
 /** The query key every "resolve this monster id" read shares. */

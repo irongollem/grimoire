@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   asked: [] as string[][],
 }));
 
+vi.mock("@/composables/party/useHpMax", async () => (await import("@/test/hpMaxFake")).hpMaxFake());
 vi.mock("@/composables/dice/usePromptedRoll", () => ({ usePromptedRoll: () => ({ promptRoll: vi.fn() }) }));
 vi.mock("@/composables/encounters/useDiscoveredMonsters", () => ({
   usePlayerDiscoveries: () => ({ data: ref(mocks.discoveries) }),

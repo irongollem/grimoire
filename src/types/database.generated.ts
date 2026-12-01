@@ -6808,30 +6808,6 @@ export type Database = {
         }
         Relationships: []
       }
-      library_art_staging: {
-        Row: {
-          created_at: string
-          entity_type: string
-          id: string
-          storage_path: string
-          user_id: string
-        }
-        Insert: {
-          created_at?: string
-          entity_type?: string
-          id?: string
-          storage_path: string
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          entity_type?: string
-          id?: string
-          storage_path?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
       library_backgrounds: {
         Row: {
           asi_ability_trio: string[] | null

@@ -2,6 +2,7 @@ import { mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import PeopleCompanyStrip from "./PeopleCompanyStrip.vue";
 
+vi.mock("@/composables/party/useHpMax", async () => (await import("@/test/hpMaxFake")).hpMaxFake());
 vi.mock("@/composables/party/useFormPortraits", () => ({
   useFormPortraits: () => () => ({ src: null, focalPoint: null, shaped: false }),
 }));

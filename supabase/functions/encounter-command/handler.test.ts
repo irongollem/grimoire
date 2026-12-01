@@ -4345,6 +4345,30 @@ describe("take_turn: an ally's Rage", () => {
   });
 });
 
+describe("a character's own defenses count on the server (#911 wave 6)", () => {
+  const wolfBitesTam = async (players: PlayerSheets, conditions: AppliedCondition[] = []) => {
+    const fight = row({ combatants_live: [combatant("wolf", { monster_id: "m-wolf", faction_id: "m", hp: 11, max_hp: 11, initiative: 12, position: { x: 0, y: 0 } }), pc("tam", { faction_id: "p", hp: 20, max_hp: 20, initiative: 5, position: { x: 1, y: 0 }, conditions })] });
+    const h = harness(fight, { sources: SOURCES, players, map: mapOf(), dieFaces: [15, 4] });
+    await runBatch(batch("b", { type: "resolve_attack", attackerId: "wolf", list: "actions", action: "Bite", targetId: "tam" } as CommandRequest["commands"][number]), h.deps);
+    return hpOf(stored(h), "tam");
+  };
+  const toughHide: EngineFeature = { feature: { id: "trait:tough_hide", name: "Tough Hide" }, mechanics: { passive: [{ kind: "defense", level: "resistance", damage_types: ["piercing"] }] } };
+
+  // The wolf's bite is 1d6+2 piercing (a 4 on the d6 = 6). Bug caught: a species trait or class feature resisted in the browser's runner and not in the fight server,
+  // so the same bite took 6 here and 3 there.
+  it("halves a bite for a character whose feature resists piercing, and not for one without it", async () => {
+    expect(await wolfBitesTam({ ...tamSheets(), features: { "pm-tam": [toughHide] } })).toBe(17);
+    expect(await wolfBitesTam(tamSheets())).toBe(14);
+  });
+
+  // PHB 2014 and 2024 "Rage": the benefits need no heavy armor. Bug caught: a raging barbarian in plate resisting (the server added the resistance without the armor rule).
+  it("does not let a Rage resist in heavy armor", async () => {
+    const inChainMail = tamSheets({ gear: [{ ...wornRow("chain", "body"), carried_by: "pm-tam" } as PartyInventoryItem], items: [CHAIN_MAIL] });
+    expect(await wolfBitesTam(inChainMail, [{ name: "Raging" }])).toBe(14);
+    expect(await wolfBitesTam(tamSheets(), [{ name: "Raging" }])).toBe(17);
+  });
+});
+
 describe("an ally's Rage ends early (#1021)", () => {
   // The Rage the server starts for an ally: sourced on its own bearer with the spell "Rage" (`ragingCondition`).
   const RAGE_2014: AppliedCondition = { name: "Raging", source: { id: "tam", spell: "Rage" }, ends: { kind: "rounds", remaining: 10 } };

@@ -87,7 +87,8 @@ begin
     wis = wis - coalesce((v_record -> 'abilityIncreases' ->> 'wis')::integer, 0),
     cha = cha - coalesce((v_record -> 'abilityIncreases' ->> 'cha')::integer, 0),
     max_hp = v_new_max,
-    current_hp = least(current_hp, v_new_max),
+    -- What its rules give (Dwarven Toughness) stands above the stored maximum: that part is not the undone level's to take.
+    current_hp = least(current_hp, v_new_max + greatest(current_hp - v_pm.max_hp, 0)),
     class_choices = v_choices,
     skill_proficiencies = v_skills,
     weapon_masteries = v_masteries,

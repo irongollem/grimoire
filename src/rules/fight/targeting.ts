@@ -1,12 +1,13 @@
-// Targeting facts a fight needs from a combatant: the AC it is attacked at, whether two are within 5 feet, the typed
-// defenses of the stat block it came from. Pure and edge-importable (relative `.ts` imports only); the runner's UI and
+// Targeting facts a fight needs from a combatant: the AC it is attacked at, whether two are within 5 feet, the stat
+// block its typed defenses are read from. Pure and edge-importable (relative `.ts` imports only); the runner's UI and
 // the server's fight resolution both read it.
 import { combatantFootprint } from "../../lib/battlemap/tokenFootprint.ts";
 import type { RunCombatant } from "../../types/encounter.types.ts";
 import type { Companion } from "../../types/companion.types.ts";
-import type { Monster, MonsterStatBlock } from "../../types/monster.types.ts";
+import type { Monster } from "../../types/monster.types.ts";
 import type { NpcListRow } from "../../types/npc.types.ts";
-import { emptyDefenses, type Defenses, type SrdConditionName } from "../../types/statBlock.types.ts";
+import type { Defenses, SrdConditionName } from "../../types/statBlock.types.ts";
+import type { DefenseBlock } from "./creatureDefenses.ts";
 import { boonArmorClass } from "./boons.ts";
 import { boxesWithinFiveFeet } from "./terrain/sight.ts";
 
@@ -60,22 +61,21 @@ export interface DefenseLookup {
   monsters: Monster[];
   npcs: NpcListRow[];
   companions: Companion[];
-}
-
-function blockDefenses(block: MonsterStatBlock | null | undefined): Defenses {
-  return block ? block.defenses : emptyDefenses();
+  /** The stat block of the Wild Shape form with this monster id, or null when it has not been read. */
+  form: (monsterId: string) => DefenseBlock | null;
 }
 
 /**
- * A combatant's typed defenses, from the stat block it was spawned from. Party
- * members (and anything whose source is gone) have none to read, so they take
- * damage as it comes.
+ * The stat block whose printed defenses a combatant takes into a fight: the one it was spawned from, or, for a character in
+ * a Wild Shape form, the form's. A character in its own shape has none to read: what it resists comes from its features, gear
+ * and conditions through the rule engine (`creatureDefenses`), which is the only thing that turns these blocks into defenses.
  */
-export function combatantDefenses(c: RunCombatant, lookup: DefenseLookup): Defenses {
-  if (c.monster_id) return blockDefenses(lookup.monsters.find((m) => m.id === c.monster_id)?.stat_block);
-  if (c.npc_id) return blockDefenses(lookup.npcs.find((n) => n.id === c.npc_id)?.stat_block);
-  if (c.companion_id) return blockDefenses(lookup.companions.find((x) => x.id === c.companion_id)?.stat_block);
-  return emptyDefenses();
+export function defenseBlockOf(c: RunCombatant, lookup: DefenseLookup): DefenseBlock | null {
+  if (c.monster_id) return lookup.monsters.find((m) => m.id === c.monster_id)?.stat_block ?? null;
+  if (c.npc_id) return lookup.npcs.find((n) => n.id === c.npc_id)?.stat_block ?? null;
+  if (c.companion_id) return lookup.companions.find((x) => x.id === c.companion_id)?.stat_block ?? null;
+  if (c.wildshape) return lookup.form(c.wildshape.monster_id);
+  return null;
 }
 
 /** Splits conditions an action would impose into the ones that land and the ones the target is immune to. */

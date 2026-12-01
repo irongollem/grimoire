@@ -17,6 +17,7 @@
 // the fight after its move and the reply says so (`leftTheMap`); that is not a defeat. A broken creature with a way out (Etherealness, Invisible
 // Passage) uses it first (`escapedWith`). A Multiattack that drops its target does not redirect the swings it has left.
 
+import { atTheirMaximum } from "../../../src/rules/hpMax.ts";
 import { losesFirstTurnToSurprise } from "../../../src/rules/initiative.ts";
 import { deathSaveRollOutcome, dyingStatus } from "../../../src/rules/dying.ts";
 import { boonDice } from "../../../src/rules/fight/boons.ts";
@@ -207,6 +208,9 @@ export async function applyTakeTurn(fightState: FightState, command: TakeTurnCom
     sheetEffects.push(...raged.effects);
   }
   const mover = state.combatants.find((c) => c.instance_id === command.instanceId) as RunCombatant;
+  // What the rules read to choose a turn (who is hurt, who breaks, what a heal restores): each maximum with its own conditions. Read-only: the fight keeps its seeded numbers.
+  const seen = atTheirMaximum(state.combatants, state.ruleset);
+  const moverSeen = seen.find((c) => c.instance_id === mover.instance_id) as RunCombatant;
   if (mover.bystander === true) return refuse(`${mover.name} is no fighter the rules can play: their turn is their own.`);
   const ally = mover.type === "player" && mover.party_member_id !== undefined;
   // APP CONVENTION (#1021 row 26): in a DM's own fight the AI plays only a character whose player let it and whose DM switched it
@@ -253,7 +257,7 @@ export async function applyTakeTurn(fightState: FightState, command: TakeTurnCom
   const listed = listedSpellNames(block);
   const spellRecords = listed.length === 0 ? [] : await env.spellsListed(listed);
   const { options, attacks, spells } = assembleTurnOptions({
-    combatants: state.combatants, mover, ruleset: state.ruleset, sources: env.sources, members: ally ? env.players.members : [], map: env.map, spellRecords, factions: env.factions, round: state.round,
+    combatants: state.combatants, mover, ruleset: state.ruleset, sources: env.sources, members: ally ? env.players.members : [], extras: creatureExtrasOf(mover, env.players), map: env.map, spellRecords, factions: env.factions, round: state.round,
   });
   if (options.length === 0) {
     // PHB 2014 ch. 9 "Surprise": a surprised creature cannot move or act on its first turn. Said for what it is.
@@ -281,7 +285,7 @@ export async function applyTakeTurn(fightState: FightState, command: TakeTurnCom
       return sneak === null ? null : sneak.dice;
     } } : {}),
   });
-  const numbered = numbersFor(mover, state.combatants, options, attacks, spells);
+  const numbered = numbersFor(moverSeen, seen, options, attacks, spells);
   // RULE action-surge-cast (PHB 2014 "Action Surge"; the 2024 surge is no Magic action, `surgeCast.ts`): with a use ready, a cast may carry the extra action.
   const surgeCasts = ally && spells.length > 0 && mover.action_used !== true && allyMayCastWithSurge(env, mover)
     ? surgeCastsOf(numbered, (first) => {
@@ -289,10 +293,10 @@ export async function applyTakeTurn(fightState: FightState, command: TakeTurnCom
       const cast = spells.find((c) => c.spell === first.spell?.name && c.castLevel === first.spell.castLevel);
       if (cast === undefined || cast.useKey === null || cast.limit === null) return [];
       const prior = mover.action_uses === undefined ? undefined : mover.action_uses[cast.useKey];
-      const tired: RunCombatant = { ...mover, action_uses: { ...mover.action_uses, [cast.useKey]: { ...cast.limit, used: (prior === undefined ? 0 : prior.used) + 1 } } };
-      const roster = state.combatants.map((c) => (c.instance_id === mover.instance_id ? tired : c));
+      const tired: RunCombatant = { ...moverSeen, action_uses: { ...mover.action_uses, [cast.useKey]: { ...cast.limit, used: (prior === undefined ? 0 : prior.used) + 1 } } };
+      const roster = seen.map((c) => (c.instance_id === mover.instance_id ? tired : c));
       const later = assembleTurnOptions({
-        combatants: roster, mover: tired, ruleset: state.ruleset, sources: env.sources, members: env.players.members, map: env.map, spellRecords, factions: env.factions, round: state.round,
+        combatants: roster, mover: tired, ruleset: state.ruleset, sources: env.sources, members: env.players.members, extras: creatureExtrasOf(mover, env.players), map: env.map, spellRecords, factions: env.factions, round: state.round,
       });
       return numbersFor(tired, roster, later.options, later.attacks, later.spells);
     })
@@ -300,9 +304,9 @@ export async function applyTakeTurn(fightState: FightState, command: TakeTurnCom
   const gated = [...numbered, ...surgeCasts];
 
   // The Bonus Action heal this turn may carry (only when the rules pick the turn: one the caller named is exactly that turn, below).
-  const bonusHeal = chooseBonusHeal(gated, state.combatants, mover);
+  const bonusHeal = chooseBonusHeal(gated, seen, moverSeen);
   // Failing that, a Bonus Action boon (Shield of Faith) may ride it: a heal first (`boonChoice.ts`).
-  const bonusBoon = bonusHeal === null ? chooseBonusBoon(gated, state.combatants, mover, state.round) : null;
+  const bonusBoon = bonusHeal === null ? chooseBonusBoon(gated, seen, moverSeen, state.round) : null;
   let chosen: { optionId: string; reason: string };
   let picked: "rules" | "rules_with_note" | "caller";
   let ruledOutByNote: { optionId: string; summary: string }[] | undefined;
@@ -314,7 +318,7 @@ export async function applyTakeTurn(fightState: FightState, command: TakeTurnCom
     // that is missing, or that would rule out every turn, leaves the list as it is (`optionsAllowedByNote`).
     let pool = gated;
     if (env.judgeNote !== undefined) {
-      const request = noteRequest({ mover, profile, combatants: state.combatants, options: gated, factions: env.factions });
+      const request = noteRequest({ mover: moverSeen, profile, combatants: seen, options: gated, factions: env.factions });
       const answer = request === null ? null : await env.judgeNote(`${mover.instance_id}|${gated.map((o) => o.id).join(",")}`, request);
       if (answer !== null) {
         pool = optionsAllowedByNote(answer, gated, NOTE_THRESHOLD);
@@ -323,7 +327,7 @@ export async function applyTakeTurn(fightState: FightState, command: TakeTurnCom
     }
     // A Bonus Action heal rides the turn (`healChoice.ts`): with someone down, the turn is chosen without a leveled cast, since only a cantrip may go with a Bonus Action spell.
     const choosable = bonusHeal !== null && bonusHeal.someoneDown ? withoutLeveledCasts(pool) : pool;
-    const pick = pickTurn(choosable, profile, { combatants: state.combatants, moverId: mover.instance_id, armorClassOf, round: state.round });
+    const pick = pickTurn(choosable, profile, { combatants: seen, moverId: mover.instance_id, armorClassOf, round: state.round });
     if (pick === null) return refuse(`${mover.name} has no turn to take.`);
     chosen = ruledOutByNote === undefined ? pick : { ...pick, reason: noteReason(gated.filter((o) => !pool.includes(o)), pick.reason) };
     picked = ruledOutByNote === undefined ? "rules" : "rules_with_note";
@@ -349,7 +353,7 @@ export async function applyTakeTurn(fightState: FightState, command: TakeTurnCom
     bonusReason = bonusBoon.reason;
     steps = [...stepsFor(bonusBoon.option, attacks), ...steps];
   } else if (ally && picked !== "caller") {
-    const bonus = allyBonusAction(mover, option, env);
+    const bonus = allyBonusAction(moverSeen, option, env);
     if (bonus !== null) {
       bonusReason = bonus.reason;
       steps = bonus.when === "before" ? [...bonus.steps, ...steps] : [...steps, ...bonus.steps];

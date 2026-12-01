@@ -39,6 +39,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 // These tests are about the card, not the awareness rule: it is off here. The composable, the buttons and the use-all control have their own tests.
+vi.mock("@/composables/party/useHpMax", async () => (await import("@/test/hpMaxFake")).hpMaxFake());
 vi.mock("@/composables/party/useAwarenessRolls", () => ({
   useAwarenessRolls: () => ({ enabled: false, rolls: undefined, isError: false }),
   useUseAwarenessRolls: () => ({ isPending: { value: false }, mutate: () => undefined }),

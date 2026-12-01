@@ -75,6 +75,19 @@ vi.mock("@/composables/locations/useLocations", async () => {
     usePlayerVisibleLocation: (id: unknown) => ({ data: computed(() => places[unref(id) as string] ?? null) }),
   };
 });
+vi.mock("@/composables/features/useGrantedClassFeatures", async (orig) => {
+  const { ref: r } = await import("vue");
+  return { ...(await orig<object>()), useCampaignGrants: () => ({ ready: r(true), grantedFor: () => [], settled: () => Promise.resolve() }) };
+});
+vi.mock("@/composables/monsters/useMonstersByIds", async () => {
+  const { computed, toValue } = await import("vue");
+  const block = { speed: "50 ft.", str: 17, dex: 15, con: 12, int: 2, wis: 12, cha: 6 };
+  return { useMonstersByIds: (ids: () => string[]) => ({ data: computed(() => new Map(toValue(ids).map((id) => [id, { id, stat_block: block }]))), isLoading: computed(() => false) }) };
+});
+vi.mock("@/composables/party/useWornGear", async () => {
+  const { ref: r } = await import("vue");
+  return { useWornGear: () => ({ wornGearFor: () => [], isReady: r(true) }) };
+});
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => ({ linkedPartyMemberId: "m1" }) }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaign: sightMock.campaign }) }));
 vi.mock("@/composables/encounters/usePartySight", async () => {
@@ -106,7 +119,7 @@ vi.mock("@/composables/locations/useMapMemory", async () => {
 });
 vi.mock("@/composables/party/useParty", async () => {
   const { ref } = await import("vue");
-  return { useParty: () => ({ data: ref([{ id: "m1", speed: 30, species_id: null }]) }) };
+  return { useParty: () => ({ data: ref([{ id: "m1", speed: 30, species_id: null, level: 5, class_choices: {}, origin_grants: { species: null, background: null }, unspent_levels: 0, proficiency_bonus: 2, str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10, conditions: [] }]) }) };
 });
 vi.mock("@/composables/rules/useSpecies", async () => {
   const { ref } = await import("vue");
@@ -135,7 +148,7 @@ const Button = defineComponent({ props: ["label", "active"], template: `<button 
 function combatant(id: string, name: string, x: number, y: number, extra: Record<string, unknown> = {}) {
   return {
     instance_id: id, party_member_id: id.startsWith("p-") ? id.slice(2) : undefined, name, type: id.startsWith("p-") ? "player" : "monster", faction_id: "f", hp: 24, max_hp: 31,
-    position: { x, y }, initiative: 10, reveal_state: "revealed", size: "medium", ...extra,
+    position: { x, y }, initiative: 10, reveal_state: "revealed", size: "medium", conditions: [], ...extra,
   };
 }
 
@@ -317,6 +330,15 @@ describe("the phone battle map", () => {
     await tapSquare(wrapper, 6, 2);
     expect(wrapper.find("[data-testid=map-move-sheet]").text()).toContain("Move here?");
     expect(wrapper.find("[data-testid=map-move-feet]").text()).toBe("20 of 30 ft");
+  });
+
+  // Bug: a shaped character's move was measured against no speed at all, because the phone never read the form.
+  it("a wild-shaped character moves at the beast's speed", async () => {
+    const state = (live.value as { value: { combatants_live: Record<string, unknown>[] } }).value;
+    state.combatants_live = [combatant("p-m1", "Wren", 2, 2, { movement_used: 0, wildshape: { monster_id: "wolf" } })];
+    const wrapper = mountView();
+    await flushPromises();
+    expect(wrapper.text()).toContain("50 ft to move");
   });
 
   it("Cancel leaves the token where it was", async () => {

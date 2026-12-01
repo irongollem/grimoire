@@ -24,7 +24,7 @@ function options(extra: Partial<ConfirmOptions> = {}): ConfirmOptions {
     selectedSpellIds: ref(new Set<string>()), selectedCantripIds: ref(new Set<string>()),
     newClassName: ref("Fighter"), newClassDefinitionId: c("def"), newClassDefinitionKind: c("system"),
     subclassVariant: c(null), existingSpellIds: c(new Set<string>()),
-    featureGrants: c([]), featureSpells: c({}) as ConfirmOptions["featureSpells"], firstClass: c(null),
+    featureGrants: c([]), featureSpells: c({}) as ConfirmOptions["featureSpells"], hpMaxRise: c(0), firstClass: c(null),
     ...extra,
   };
 }
