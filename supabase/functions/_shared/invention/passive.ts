@@ -77,8 +77,8 @@ export function inventionPassive(mechanics: InventionMechanic[], opts: { attuned
 }
 
 /**
- * A weapon's or ammunition's own magic from what the invention declared (#1359): `attack_bonus` is its bonus to the attack roll
- * and `extra_damage` damage it adds on a hit, and either makes its damage magical. Null for any other item, whose
+ * A weapon's or ammunition's own magic from what the invention declared (#1359): `attack_bonus` is its bonus to attack and damage
+ * rolls and `extra_damage` damage it adds on a hit, and either makes its damage magical. Null for any other item, whose
  * `attack_bonus` stays in the text, and for a declaration that does not parse (a damage type the engine has no name for): that
  * stays in the text too, said in `unmapped`.
  */
@@ -87,7 +87,11 @@ export function inventionWeaponMagic(mechanics: InventionMechanic[], itemType: s
   if (itemType !== "weapon" && itemType !== "ammunition") return { weapon: null, unmapped };
   const weapon: WeaponMagic = {};
   for (const m of mechanics) {
-    if (m.kind === "attack_bonus") weapon.attack = (weapon.attack === undefined ? 0 : weapon.attack) + m.value;
+    // "+N to attack and damage rolls", as the draft reads. The budget allows one such entry.
+    if (m.kind === "attack_bonus") {
+      weapon.attack = m.value;
+      weapon.damage = m.value;
+    }
     if (m.kind === "extra_damage") {
       const type = DAMAGE_TYPES.find((t) => t === m.damage_type.toLowerCase());
       if (type === undefined) unmapped.push(`Extra ${m.damage_type} damage is in the item's text only, not applied automatically.`);

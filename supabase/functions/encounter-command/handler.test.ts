@@ -3047,7 +3047,7 @@ const DAGGER = {
 const SHORTBOW_HELD = { id: "inv-bow", item_id: "bow", library_item_id: null, name: "Shortbow", quantity: 1, carried_by: "pm-tam", slot: "main_hand", location: "equipped" } as unknown as PartyInventoryItem;
 const arrows = (quantity: number) => ({ id: "inv-arrows", item_id: null, library_item_id: null, name: "Arrows", quantity, carried_by: "pm-tam", slot: null, location: "belt", is_container: false, current_charges: null }) as unknown as PartyInventoryItem;
 const ARROWS_ON_BELT = arrows(20);
-const daggers = (quantity: number) => ({ id: "inv-dagger", item_id: "dagger", library_item_id: null, name: "Dagger", quantity, carried_by: "pm-tam", slot: "main_hand", location: "equipped", quality: "standard" }) as unknown as PartyInventoryItem;
+const daggers = (quantity: number) => ({ id: "inv-dagger", item_id: "dagger", library_item_id: null, name: "Dagger", quantity, carried_by: "pm-tam", slot: "main_hand", location: "equipped", quality: "standard", is_identified: true }) as unknown as PartyInventoryItem;
 
 /** Tam: Strength 16 (+3), Dexterity 10, proficiency +2, nothing worn, 30 ft. of speed; with a longsword in hand unless `bare`. */
 function tamSheets(over: { bare?: boolean; wildshape?: boolean; bear?: boolean; gear?: PartyInventoryItem[]; items?: Item[] } = {}): PlayerSheets {

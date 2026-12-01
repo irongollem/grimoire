@@ -24,7 +24,7 @@ export function jsonEqual(a: unknown, b: unknown): boolean {
 /** A value nobody has filled in: the column default of an unedited field. */
 function isEmptyValue(value: unknown): boolean {
   if (value === null || value === undefined || value === false) return true;
-  return typeof value === "object" && !Array.isArray(value) && Object.keys(value).length === 0;
+  return typeof value === "object" && Object.keys(value).length === 0;
 }
 
 export function asRecord(value: unknown): Record<string, unknown> {
@@ -69,11 +69,11 @@ export function mergeOwnedFields(
   return { update, kept, baseline };
 }
 
-/** The `armor`, `mechanics` and `bases` (#1359: the library's folded entries come on bases the importer never reads) of a library item that a re-import protects. */
-export const ITEM_OWNED_FIELDS = ["armor", "mechanics", "bases"] as const;
+/** The fields of a library item that a re-import protects: its rules (`bases` are the library's own, #1359: the importer never reads any), and the tags the rules read (which weapons ammunition fits). */
+export const ITEM_OWNED_FIELDS = ["armor", "mechanics", "bases", "tags"] as const;
 
 /**
- * The row a re-import writes for an item that already exists: the incoming row with `armor`, `mechanics` and `bases` kept as the
+ * The row a re-import writes for an item that already exists: the incoming row with the owned fields kept as the
  * stored row has them wherever they no longer equal what the import last wrote there, and the baseline brought forward.
  * `kept` names the fields left alone, for the report. A row with no stored twin is written as it comes, with a fresh baseline.
  */
@@ -98,6 +98,7 @@ export interface StoredItemRules {
   armor: unknown;
   mechanics: unknown;
   bases: unknown;
+  tags: unknown;
   provenance: unknown;
 }
 

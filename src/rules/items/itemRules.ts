@@ -1,5 +1,6 @@
 import { parseExpression } from "../../lib/dice/dice.ts";
 import { DAMAGE_TYPES } from "../../types/damage.types.ts";
+import { MONSTER_TYPES } from "../../types/monster.types.ts";
 import { ARMOR_CATEGORIES, type ArmorCategory, type ItemArmor, type ItemBase, type ItemBases, type ItemMechanics, type WeaponExtraDamage, type WeaponMagic } from "../../types/itemRules.types.ts";
 import { parsePassive } from "../features/parsePassive.ts";
 import { isMember, isRecord, type Rec } from "../features/parsePrimitives.ts";
@@ -59,8 +60,6 @@ export function parseItemArmor(value: unknown): ParsedItemArmor {
   };
 }
 
-const CREATURE_WORD = /^[a-z][a-z ]*$/;
-
 function parseExtra(value: unknown, path: string, errors: string[]): WeaponExtraDamage | null {
   if (!isRecord(value)) {
     errors.push(`${path}: expected an object`);
@@ -72,8 +71,9 @@ function parseExtra(value: unknown, path: string, errors: string[]): WeaponExtra
   if (typeof value.dice !== "string" || parseExpression(value.dice) === null) errors.push(`${path}.dice: expected dice or a number`);
   if (value.type !== undefined && !isMember(DAMAGE_TYPES, value.type)) errors.push(`${path}.type: not a damage type`);
   const against = value.against;
-  if (against !== undefined && !(Array.isArray(against) && against.length > 0 && against.every((k) => typeof k === "string" && CREATURE_WORD.test(k)))) {
-    errors.push(`${path}.against: expected creature types in lower case`);
+  // A closed list: the extra is matched to a creature's type word for word, so "dragons" would save and never apply.
+  if (against !== undefined && !(Array.isArray(against) && against.length > 0 && against.every((k) => isMember(MONSTER_TYPES, k)))) {
+    errors.push(`${path}.against: expected creature types (${MONSTER_TYPES.join(", ")})`);
   }
   if (value.on !== undefined && value.on !== "natural_20") errors.push(`${path}.on: expected natural_20`);
   if (value.choice !== undefined && value.choice !== true) errors.push(`${path}.choice: expected true, or leave it out`);

@@ -244,6 +244,10 @@ function checkMechanicBudget(rarity: ItemRarity, mechanics: readonly InventionMe
   }
   const chargeEntries = mechanics.filter((m) => m.kind === "charges");
   if (chargeEntries.length > 1) errors.push("Declare charges once.");
+  // Bonuses of one kind add up where they apply, so a second entry would pass the rarity's limit one entry at a time.
+  for (const kind of ["attack_bonus", "ac_bonus", "save_bonus"] as const) {
+    if (mechanics.filter((m) => m.kind === kind).length > 1) errors.push(`Declare ${kind} once.`);
+  }
   let damageAvg = 0;
   let healAvg = 0;
   const resisted = new Set<string>();

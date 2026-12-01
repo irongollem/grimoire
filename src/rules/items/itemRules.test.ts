@@ -73,6 +73,7 @@ describe("parseItemMechanics", () => {
     [{ extra: [{ label: "Fire", dice: "1d6", type: "warm" }] }, "mechanics.weapon.extra[0].type"],
     [{ extra: [{ label: "Fire", dice: "1d6", against: ["Dragon"] }] }, "mechanics.weapon.extra[0].against"],
     [{ extra: [{ label: "Fire", dice: "1d6", against: [] }] }, "mechanics.weapon.extra[0].against"],
+    [{ extra: [{ label: "Fire", dice: "1d6", against: ["dragons"] }] }, "mechanics.weapon.extra[0].against"],
     [{ extra: [{ label: "Fire", dice: "1d6", on: "hit" }] }, "mechanics.weapon.extra[0].on"],
     [{ extra: [{ label: "Fire", dice: "1d6", choice: false }] }, "mechanics.weapon.extra[0].choice"],
     [{ extra: [{ label: "Fire", dice: "1d6", once: true }] }, "mechanics.weapon.extra[0].once: unknown key"],

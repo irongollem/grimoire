@@ -56,6 +56,8 @@ export interface RollResult {
   breakdown: DieResult[];
   /** Set by the game system's rules; the neutral roller never sets it true. */
   isCrit: boolean;
+  /** Set with `isCrit` by rules where it is a critical only if the roll hits (a 19 with a wider critical range). */
+  critNeedsHit?: true;
   /** Set by the game system's rules; the neutral roller never sets it true. */
   isFumble: boolean;
   manual?: boolean;

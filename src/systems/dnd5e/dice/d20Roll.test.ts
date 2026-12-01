@@ -214,3 +214,14 @@ describe("the critical range of a d20", () => {
     expect(landedOn20(score(5, undefined, "disadvantage", [5, 20]))).toBe(false);
   });
 });
+
+describe("a critical that still has to hit", () => {
+  const score = (face: number, critFrom: number) => scoreRoll({ 20: 1 }, 0, "normal", { 20: [face] }, { critFrom });
+
+  // Bug caught: a 19 inside a wider critical range read as a sure crit, so a whispered attack that missed was posted to the table.
+  it("marks a 19 as critical only if it hits, and a 20 as sure", () => {
+    expect(score(19, 19)).toMatchObject({ isCrit: true, critNeedsHit: true });
+    expect(score(20, 19).critNeedsHit).toBeUndefined();
+    expect(score(18, 19).critNeedsHit).toBeUndefined();
+  });
+});
