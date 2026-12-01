@@ -8,7 +8,8 @@ import { computeAnchoredPosition } from "@/lib/floatingPosition";
  * ancestor `overflow: hidden` — the reason inline/absolute pickers get clipped
  * inside the encounter runner's scroll panels. Repositions on scroll (capture, so
  * it also tracks the inner panel scrolling) and resize; dismisses on outside-click
- * and Escape.
+ * and Escape. A panel opened from inside another popover carries `data-nested-popover`, so using it does not dismiss
+ * the one it came from.
  */
 export function useAnchoredPopover(
   // `Element`, not `HTMLElement`: the world web anchors to an SVG node
@@ -42,6 +43,9 @@ export function useAnchoredPopover(
     const target = e.target as Node;
     if (floatingRef.value?.contains(target)) return;
     if (triggerRef.value?.contains(target)) return; // let the trigger toggle itself
+    // A panel opened from inside this one is teleported to <body>, so it is outside only in the DOM: choosing a sound
+    // effect in the mixer's picker used to close the mixer.
+    if (target instanceof Element && target.closest("[data-nested-popover]")) return;
     onDismiss();
   }
 
