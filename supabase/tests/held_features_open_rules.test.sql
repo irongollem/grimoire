@@ -2,7 +2,7 @@
 -- name that lacks the feature.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(14);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data) values
   ('91190000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'held-dm@example.invalid', '', '{}'::jsonb, '{}'::jsonb);
@@ -58,6 +58,8 @@ select is((select spell_count from public.required_level_up_spell_choices('91190
 select throws_ok($$ select set_config('request.jwt.claims', '{"sub":"91190000-0000-4000-8000-000000000001","role":"authenticated"}', true),
                     public.exchange_wild_shape('91190000-0000-4000-8000-000000000052', 'use_for_slot', null) $$,
   'P0001', 'This character cannot Wild Shape', 'a class with druid in its name and no Wild Shape is refused');
+select throws_ok($$ select public.activate_innate_sorcery('91190000-0000-4000-8000-000000000052') $$,
+  'P0001', 'This character has no Innate Sorcery', 'sorcery points alone bring no Innate Sorcery');
 select hasnt_column('public', 'species', 'is_shapeshifter', 'the species flag is gone');
 
 select * from finish();

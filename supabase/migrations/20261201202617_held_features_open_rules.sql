@@ -171,6 +171,53 @@ language sql stable set search_path to 'public' as $$
      and f.mechanics -> 'uses' ->> 'key' in ('sorcery_points', 'innate_sorcery');
 $$;
 
+-- Innate Sorcery is its own feature: the points alone do not bring it.
+create or replace function public.activate_innate_sorcery(p_party_member_id uuid) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_member public.party_members%rowtype;
+  v_level integer;
+  v_ruleset text;
+  v_resources jsonb;
+  v_choices jsonb;
+  v_uses integer;
+  v_points integer;
+begin
+  select * into v_member from public.party_members where id = p_party_member_id for update;
+  if not found then raise exception 'Party member not found'; end if;
+  if not coalesce((v_member.owner_user_id = (select auth.uid()) or (v_member.owner_user_id is null and v_member.user_id = (select auth.uid()))
+    or private.is_campaign_dm(v_member.campaign_id)
+    or exists (select 1 from public.campaign_members cm where cm.user_id = (select auth.uid()) and cm.party_member_id = v_member.id)), false)
+  then raise exception 'Access denied'; end if;
+  v_ruleset := private.party_member_ruleset(v_member.id);
+  v_level := public.sorcerer_level(v_member);
+  if v_ruleset <> '2024' or not exists (
+       select 1 from private.character_features(v_member.id) held
+         join public.class_features f on f.id = held.feature_id
+        where f.mechanics -> 'uses' ->> 'key' = 'innate_sorcery')
+  then raise exception 'This character has no Innate Sorcery'; end if;
+
+  v_resources := v_member.resources_used;
+  v_choices := coalesce(v_member.class_choices, '{}'::jsonb);
+  -- Two uses a long rest (SRD 5.2).
+  v_uses := 2 - private.slot_count(v_resources #> '{innate_sorcery,used}');
+  v_points := private.sorcery_points_left(v_member);
+  if v_uses > 0 then
+    v_resources := private.resource_spent(v_resources, 'innate_sorcery', 1, 2, 'long', null);
+  elsif v_level >= 7 and v_points >= 2 then
+    v_resources := private.resource_spent(v_resources, 'sorcery_points', 2, v_level, 'long', null);
+  else
+    raise exception 'No Innate Sorcery use remains';
+  end if;
+  v_choices := jsonb_set(jsonb_set(v_choices, '{innate_sorcery_active}', 'true'::jsonb, true),
+    '{innate_sorcery_expires_at}', to_jsonb((now() + interval '1 minute')::text), true);
+  update public.party_members set resources_used = v_resources, class_choices = v_choices where id = v_member.id;
+  return jsonb_build_object('resources_used', v_resources, 'class_choices', v_choices);
+end;
+$$;
+
 -- ── The spellbook ─────────────────────────────────────────────────────────────
 
 create or replace function public.required_level_up_spell_choices(p_member_id uuid, p_class_name text, p_new_class_level integer, p_definition_kind text DEFAULT NULL::text, p_definition_id uuid DEFAULT NULL::uuid, p_subclass_definition_id uuid DEFAULT NULL::uuid) RETURNS TABLE(spell_count integer, cantrip_count integer)

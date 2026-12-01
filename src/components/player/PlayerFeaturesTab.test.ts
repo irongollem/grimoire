@@ -66,9 +66,9 @@ describe("PlayerFeaturesTab: a rule belongs to whoever holds the feature", () =>
   beforeEach(() => { state.granted.value = []; state.pools.value = []; state.ruleset = "2024"; });
 
   // Bug caught: the Innate Sorcery card keyed on the class name "Sorcerer" (and only official ones), so a custom class that grants the pool had no card.
-  it("a custom class that grants the sorcery pool gets the Innate Sorcery card at its level", () => {
-    state.granted.value = [held("Wild Mage", 9, "sorcery_points")];
-    state.pools.value = [pool("sorcery_points", "Sorcery Points")];
+  it("a custom class that grants Innate Sorcery gets its card at its level", () => {
+    state.granted.value = [held("Wild Mage", 9, "innate_sorcery")];
+    state.pools.value = [pool("innate_sorcery", "Innate Sorcery")];
     const card = mountTab().findComponent({ name: "PlayerSorcererFeatures" });
     expect(card.exists()).toBe(true);
     expect(card.props("level")).toBe(9);
@@ -80,16 +80,22 @@ describe("PlayerFeaturesTab: a rule belongs to whoever holds the feature", () =>
     expect(mountTab().findComponent({ name: "PlayerSorcererFeatures" }).exists()).toBe(false);
   });
 
+  // Bug caught: sorcery points alone brought Innate Sorcery with them.
+  it("a class that grants only sorcery points gets no Innate Sorcery card", () => {
+    state.granted.value = [held("Wild Mage", 9, "sorcery_points")];
+    expect(mountTab().findComponent({ name: "PlayerSorcererFeatures" }).exists()).toBe(false);
+  });
+
   // Bug caught: a feat carrying a few sorcery points made its bearer a sorcerer.
-  it("a feat with sorcery points does not make a sorcerer", () => {
-    const feat = { ...held("x", 0, "sorcery_points"), grant: { kind: "feat", via: "level", atLevel: 4 } } as GrantedFeature;
+  it("a feat with a use of Innate Sorcery does not make a sorcerer", () => {
+    const feat = { ...held("x", 0, "innate_sorcery"), grant: { kind: "feat", via: "level", atLevel: 4 } } as GrantedFeature;
     state.granted.value = [feat];
     expect(mountTab().findComponent({ name: "PlayerSorcererFeatures" }).exists()).toBe(false);
   });
 
   it("the Innate Sorcery card is a 2024 rule", () => {
     state.ruleset = "2014";
-    state.granted.value = [held("Sorcerer", 9, "sorcery_points")];
+    state.granted.value = [held("Sorcerer", 9, "innate_sorcery")];
     expect(mountTab().findComponent({ name: "PlayerSorcererFeatures" }).exists()).toBe(false);
   });
 

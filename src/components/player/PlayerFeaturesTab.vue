@@ -313,7 +313,7 @@ const invocationItems = computed<ExpandableItem[]>(() =>
 // A rule belongs to whoever holds the feature (#911 wave 9): the level of the class granting the pool is the gate and the
 // number, so a custom class counts like an official one and a class that is merely called "Monk" does not.
 
-const innateSorceryLevel = computed(() => poolLevel(granted.value, ["sorcery_points", "innate_sorcery"]));
+const innateSorceryLevel = computed(() => poolLevel(granted.value, ["innate_sorcery"]));
 const kiLevel = computed(() => poolLevel(granted.value, ["ki_points"]));
 const maneuverLevel = computed(() => poolLevel(granted.value, ["superiority_dice"]));
 const infuserLevel = computed(() => poolLevel(granted.value, ["infusion_slots"]));

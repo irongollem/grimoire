@@ -118,7 +118,7 @@ select lives_ok($$
 $$, 'same-named custom classes do not inherit official preparation timing');
 select throws_matching($$
   select public.activate_innate_sorcery('00000000-0000-4000-8000-000000000563')
-$$, '.*requires a 2024 Sorcerer.*',
+$$, '.*has no Innate Sorcery.*',
   'same-named custom classes do not inherit official revised Sorcerer features');
 update public.party_members set
   class_choices = '{"metamagic_options":["Quickened Spell"]}'::jsonb
