@@ -144,4 +144,20 @@ describe("ContainerSection moving and adding", () => {
     expect(wrapper.emitted("add")).toEqual([["Flame Tongue", "srd_flame@srd_sword"]]);
     wrapper.unmount();
   });
+
+  // Bug: the box searched an entry's own name only, so nothing was found by what it is called on a base.
+  it("finds an entry by its name on a base", async () => {
+    const wrapper = mount(ContainerSection, {
+      props: {
+        label: "Sack", items: [], allContainers: [bag()], allItems: library,
+        catalogue: [{ id: "srd_flame", name: "Flame Tongue", match_text: "Flame Tongue\nFlame Tongue Longsword", subtype: null, tags: [] }] as never,
+        resolvedMemberId: "m1", location: "container", container: bag(), containerId: "bag", weight: 0,
+      },
+      attachTo: document.body,
+    });
+    await wrapper.findAll("button").find((b) => b.text() === "+ Add")!.trigger("click");
+    const text = wrapper.findComponent({ name: "EntityCombobox" }).props("matchText") as (o: unknown) => string;
+    expect(text({ name: "Flame Tongue", match_text: "Flame Tongue Longsword", subtype: null, tags: [] })).toContain("Flame Tongue Longsword");
+    wrapper.unmount();
+  });
 });

@@ -8,6 +8,7 @@ import { useCampaignStore } from "@/stores/campaign";
 import { campaignScopeFilter, ownerKnownFor } from "@/composables/campaign/campaignLibraryScope";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
 import { mergeLibraryWithCustom } from "@/lib/library/libraryShadow";
+import { hasBases, heldNames } from "@/rules/items/heldItem";
 import type { ItemIndexEntry } from "@/types/item.types";
 import type { RulesetKey } from "@/types/ruleset.types";
 
@@ -102,7 +103,9 @@ export function useItemIndex(getOptions?: () => { enabled?: boolean }) {
   const data = computed<ItemIndexEntry[] | undefined>(() => {
     const custom = customQuery.data.value;
     if (!custom) return undefined;
-    return mergeLibraryWithCustom(libraryQuery.data.value ?? [], custom);
+    const library = libraryQuery.data.value ?? [];
+    const nameOf = new Map(library.map((row) => [row.id, row.name]));
+    return mergeLibraryWithCustom(library, custom).map((row) => (hasBases(row) ? { ...row, match_text: heldNames(row, (id) => nameOf.get(id)) } : row));
   });
   const isLoading = computed(
     () => customQuery.isLoading.value || sourcesLoading.value || libraryQuery.isLoading.value,

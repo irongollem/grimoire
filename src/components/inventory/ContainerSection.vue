@@ -276,7 +276,7 @@ const heldName = useHeldName(reference);
 watch(showAdd, (v) => { if (v) void nextTick(() => addFieldRef.value?.querySelector("input")?.focus()); });
 
 // The add box finds an item by its subtype or a tag as well as its name ("potion", "ammunition").
-const catalogueText = (it: ItemIndexEntry) => [it.name, it.subtype ?? "", ...it.tags].join(" ");
+const catalogueText = (it: ItemIndexEntry) => [it.match_text ?? it.name, it.subtype ?? "", ...it.tags].join(" ");
 
 function submit() {
   const picked = props.catalogue.find((it) => it.id === entryId.value);

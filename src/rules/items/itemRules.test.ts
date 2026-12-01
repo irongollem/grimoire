@@ -98,6 +98,19 @@ describe("parseItemBases", () => {
     expect(parseItemBases({ items: [{ item: "a" }, { item: "a" }] }).errors).toEqual(["bases.items[1].item: 'a' is listed twice"]);
   });
 
+  // Bug caught: an entry's armour magic dropped when read, or a value the rules do not know accepted.
+  it("reads what an entry does to its base's armour, and refuses what it does not know", () => {
+    const mithral = { armor: { no_stealth_disadvantage: true, no_strength: true, dex: 1 } };
+    expect(parseItemMechanics(mithral)).toEqual({ value: mithral, errors: [] });
+    expect(parseItemMechanics({ armor: { no_strength: false, dex: 0, weight: 1 } }).errors).toEqual([
+      "mechanics.armor.weight: unknown key",
+      "mechanics.armor.no_strength: expected true, or leave it out",
+      "mechanics.armor.dex: expected a whole number from 1 to 10",
+    ]);
+    expect(parseItemMechanics({ armor: 1 }).errors).toEqual(["mechanics.armor: expected an object"]);
+    expect(parseItemMechanics({ weapon: { extra: [{ label: "x", dice: "1", not_against: ["Undead"] }] } }).errors).toEqual(["mechanics.weapon.extra[0].not_against: expected creature types in lower case"]);
+  });
+
   // Bug caught: an empty list parsed as valid and an entry with no base to choose was saved, which the database check then refused with no reason shown.
   it("refuses an empty list", () => {
     expect(parseItemBases({ items: [] }).errors).toEqual(["bases.items: expected a list with at least one base"]);

@@ -44,6 +44,8 @@ export type WeaponExtraDamage = {
   type?: DamageType;
   /** Only against creatures of one of these types ("dragon"). Absent: any creature. */
   against?: string[];
+  /** Not against creatures of these types ("construct"). A creature whose type is not known is not one of them. */
+  not_against?: string[];
   /** Only when the attack's d20 fell on a 20 (Vicious Weapon), however it was made critical. */
   on?: "natural_20";
   /** The wielder decides or switches it on (a Flame Tongue's command word): offered, never added by itself. */
@@ -68,6 +70,17 @@ export type WeaponMagic = {
 };
 
 /**
+ * What an entry's magic does to the body armour it is made from (#1359): a mithral chain mail has no Strength requirement. Read when
+ * the entry is held on a base (`heldItem`); an item with armour of its own says it in `armor`.
+ */
+export type ArmorMagic = {
+  no_stealth_disadvantage?: true;
+  no_strength?: true;
+  /** Added to the Dexterity the armour lets through: heavy armour's none becomes 1, medium's 2 becomes 3. */
+  dex?: number;
+};
+
+/**
  * What an item does while the person holds it, in the engine's vocabulary. A passive effect holds only while the item is
  * equipped unless its `when.equipped` is `false` (an Ioun stone orbits you); `when.attuned: true` asks for attunement.
  * `weapon` is about the attacks made with this item alone, so it is not among the bearer's passive effects.
@@ -75,6 +88,7 @@ export type WeaponMagic = {
 export type ItemMechanics = {
   passive?: PassiveEffect[];
   weapon?: WeaponMagic;
+  armor?: ArmorMagic;
 };
 
 /** One base an entry comes on: the mundane library item it is made from, and the entry's picture on it. */

@@ -69,11 +69,14 @@ export function mergeOwnedFields(
   return { update, kept, baseline };
 }
 
-/** The `armor`, `mechanics` and `bases` (#1359: the library's folded entries come on bases the importer never reads) of a library item that a re-import protects. */
-export const ITEM_OWNED_FIELDS = ["armor", "mechanics", "bases"] as const;
+/**
+ * What of a library item a re-import protects: its rules (`bases` are the library's own, #1359: the importer never reads any) and the
+ * facts the library has corrected or filled in where the source is empty or wrong.
+ */
+export const ITEM_OWNED_FIELDS = ["armor", "mechanics", "bases", "cost", "weight", "damage_rolls", "item_type", "requires_attunement"] as const;
 
 /**
- * The row a re-import writes for an item that already exists: the incoming row with `armor`, `mechanics` and `bases` kept as the
+ * The row a re-import writes for an item that already exists: the incoming row with its owned fields kept as the
  * stored row has them wherever they no longer equal what the import last wrote there, and the baseline brought forward.
  * `kept` names the fields left alone, for the report. A row with no stored twin is written as it comes, with a fresh baseline.
  */
@@ -98,7 +101,30 @@ export interface StoredItemRules {
   armor: unknown;
   mechanics: unknown;
   bases: unknown;
+  cost: unknown;
+  weight: unknown;
+  damage_rolls: unknown;
+  item_type: unknown;
+  requires_attunement: unknown;
   provenance: unknown;
+}
+
+/**
+ * The incoming rows that still have a row of their own (#1359): the library keeps one entry per magic item, so a book's "Flame Tongue
+ * (Longsword)" is one of an entry's bases, whose `provenance.folded` names the records it stands for. Importing one again would bring
+ * the repeated row back.
+ */
+export function withoutFolded<T extends { source_document_key?: string | null; source_record_key?: string | null }>(rows: readonly T[], stored: readonly StoredItemRules[]): T[] {
+  const folded = new Set(
+    stored.flatMap((s) => {
+      const keys = asRecord(s.provenance).folded;
+      return Array.isArray(keys) ? keys.map((key) => `${s.source_document_key}\u0000${String(key)}`) : [];
+    }),
+  );
+  return rows.filter((row) => {
+    const identity = identityOf(row);
+    return identity === null || !folded.has(identity);
+  });
 }
 
 /** A row's source identity, or null for a row that has none and so cannot have a stored twin. */

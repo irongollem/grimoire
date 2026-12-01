@@ -51,6 +51,13 @@ describe("the extras a hit adds", () => {
     expect(automaticExtra(extra, { targetKind: null, natural: null }, "slashing").map((p) => p.dice)).toEqual(["1"]);
   });
 
+  // RULE Sword of Life Stealing (SRD): not a construct or an undead. Bug caught: the extra taken by one of those, or withheld from a creature whose type is not known.
+  it("leaves out the creatures it does not work on", () => {
+    const steal = [{ label: "Life stealing", dice: "15", not_against: ["construct", "undead"] }];
+    const taken = (targetKind: string | null) => automaticExtra(steal, { targetKind, natural: 12 }, "slashing").length;
+    expect([taken("undead"), taken("giant"), taken(null)]).toEqual([0, 1, 1]);
+  });
+
   // Bug caught: the choices offered for a creature they cannot apply to, or the offered die typed with the wrong damage type.
   it("offers a choice extra with its own type, falling back to the weapon's", () => {
     expect(choiceExtras(extra, { targetKind: null, natural: 3 }, "slashing")).toEqual([{ label: "Flames", part: { dice: "2d6", type: "fire" } }]);

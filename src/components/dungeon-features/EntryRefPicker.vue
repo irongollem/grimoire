@@ -72,7 +72,7 @@ const monsters = useMonsterIndex(() => ({ enabled: kind.value === "monster" }));
 const items = useItemIndex(() => ({ enabled: kind.value === "item" }));
 const npcs = useNpcs(() => kind.value === "npc");
 
-const options = computed<{ id: string; name: string }[]>(() => {
+const options = computed<{ id: string; name: string; match_text?: string }[]>(() => {
   if (kind.value === "monster") return monsters.data.value ?? [];
   if (kind.value === "item") return items.data.value ?? [];
   if (kind.value === "npc") return npcs.data.value ?? [];

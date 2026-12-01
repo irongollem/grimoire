@@ -43,10 +43,10 @@ const isRecurring = ref(false);
 const errorMessage = ref<string | null>(null);
 
 /** Options for the picker, per selected reward type. Notes key off `title`. */
-const rewardOptions = computed<{ id: string; name: string }[]>(() => {
+const rewardOptions = computed<{ id: string; name: string; match_text?: string }[]>(() => {
   switch (rewardType.value) {
     case "item":
-      return (items.value ?? []).map((i) => ({ id: i.id, name: i.name }));
+      return (items.value ?? []).map((i) => ({ id: i.id, name: i.name, match_text: i.match_text }));
     case "note":
       return (notes.value ?? []).map((n) => ({ id: n.id, name: n.title }));
     case "npc":

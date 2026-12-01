@@ -73,6 +73,7 @@ export function choiceExtras(extra: readonly WeaponExtraDamage[], hit: { targetK
 
 function extraApplies(e: WeaponExtraDamage, hit: { targetKind: string | null; natural: number | null }): boolean {
   if (e.against !== undefined && !(hit.targetKind !== null && e.against.includes(hit.targetKind))) return false;
+  if (e.not_against !== undefined && hit.targetKind !== null && e.not_against.includes(hit.targetKind)) return false;
   return e.on === undefined || hit.natural === 20;
 }
 

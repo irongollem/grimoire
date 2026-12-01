@@ -324,7 +324,7 @@ const quantity = ref(1);
 const coins = ref<Coins>({});
 const { formatCoins } = useCurrency();
 // Library rows are offered as references; the index already holds only this account's own rows.
-const itemOptions = computed(() => (items.value ?? []).map((item) => ({ id: item.id, name: item.name })));
+const itemOptions = computed(() => (items.value ?? []).map((item) => ({ id: item.id, name: item.name, match_text: item.match_text })));
 
 // Objective fields
 const createObjective = useCreateObjective();

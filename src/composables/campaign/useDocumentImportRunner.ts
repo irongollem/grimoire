@@ -44,8 +44,8 @@ import { activeImportKey } from "./useDocumentImport";
 import type { NameLookupRow } from "@/lib/documentImport/importPlan";
 import type { AiDocumentImport, ImportEntityKind } from "@/types/documentImport.types";
 import type { CombatantDef } from "@/types/encounter.types";
-import { itemRefColumns } from "@/lib/itemRef";
-import type { ItemBases } from "@/types/itemRules.types";
+import { lootPlacementRows } from "@/lib/documentImport/lootPlacementRows";
+import { fetchRefsNamed } from "@/composables/items/useItemsByIds";
 
 export type { ImportSweepInput, ImportSweepProgress, ImportSweepReport } from "@/lib/documentImport/importSweep";
 
@@ -145,9 +145,7 @@ function buildDeps(
       let query =
         targetKind === "locations"
           ? fromDynamicTable(targetEntry.table).select(`id, ${targetEntry.displayField}, location_type`)
-          : targetKind === "items"
-            ? fromDynamicTable(targetEntry.table).select(`id, ${targetEntry.displayField}, bases`)
-            : fromDynamicTable(targetEntry.table).select(`id, ${targetEntry.displayField}`);
+          : fromDynamicTable(targetEntry.table).select(`id, ${targetEntry.displayField}`);
       // A DM's own global rows (null campaign_id) are exactly what their
       // list views for this kind already show alongside this campaign's
       // rows, so a link target search that skipped them would miss
@@ -171,9 +169,7 @@ function buildDeps(
         const name = row[targetEntry.displayField];
         if (typeof id !== "string" || id.length === 0 || typeof name !== "string") continue;
         const locationType = targetKind === "locations" && isLocationType(row.location_type) ? row.location_type : undefined;
-        // An item that comes on bases carries them, so loot placed from it gets one (#1359).
-        const bases = targetKind === "items" && isItemBases(row.bases) ? row.bases : undefined;
-        rows.push(locationType ? { id, name, locationType } : bases ? { id, name, bases } : { id, name });
+        rows.push(locationType ? { id, name, locationType } : { id, name });
       }
       return rows;
     },
@@ -225,23 +221,9 @@ function buildDeps(
     },
 
     insertLootPlacements: async (placements: LootPlacementWrite[]) => {
-      // `LootPlacementWrite.home` is exactly one of the two shapes
-      // `loot_placements_one_home`/`loot_placements_beat_pair` (the database)
-      // allow — a beat's own loot (`beat_id`+`quest_id`) or a room's own loot
-      // (`location_id` alone). Widened into the real row shape here, at the
-      // one place this dep actually talks to Supabase.
-      const rows = placements.map((placement) => ({
-        campaign_id: placement.campaign_id,
-        kind: placement.kind,
-        // A library pick is stored as a reference, never cloned: the picked
-        // id's shape decides which of the two columns carries it.
-        ...itemRefColumns(placement.item_ref),
-        quantity: placement.quantity,
-        label: placement.label,
-        beat_id: "beat_id" in placement.home ? placement.home.beat_id : null,
-        quest_id: "beat_id" in placement.home ? placement.home.quest_id : null,
-        location_id: "location_id" in placement.home ? placement.home.location_id : null,
-      }));
+      // A match is a row, not a base: an entry that comes on bases is placed on the one the page names (#1359).
+      const refs = await fetchRefsNamed(placements.map((p) => ({ id: p.item_ref, name: p.label })));
+      const rows = lootPlacementRows(placements, refs);
       const { error } = await supabase.from("loot_placements").insert(rows);
       if (error) throw error;
     },
@@ -302,17 +284,6 @@ function buildDeps(
       await invalidateActiveImport();
     },
   };
-}
-
-/** The `bases` column as read untyped: a list of `{ item }` entries. */
-function isItemBases(value: unknown): value is ItemBases {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "items" in value &&
-    Array.isArray(value.items) &&
-    value.items.every((b) => typeof b === "object" && b !== null && "item" in b && typeof b.item === "string")
-  );
 }
 
 export function useDocumentImportRunner() {

@@ -217,7 +217,7 @@ import EntityCombobox from '@/components/common/controls/EntityCombobox.vue';
 
 const { entries, itemOptions, entriesError, randomPoolSizes } = defineProps<{
   entries: LootEntry[];
-  itemOptions: { id: string; name: string }[];
+  itemOptions: { id: string; name: string; match_text?: string }[];
   entriesError: string | null;
   randomPoolSizes: Map<string, number>;
 }>();

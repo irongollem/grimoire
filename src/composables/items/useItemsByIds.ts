@@ -4,7 +4,9 @@ import type { QueryClient } from "@tanstack/vue-query";
 import { normaliseIds, useRowsByIds } from "@/composables/useRowsByIds";
 import { supabase } from "@/lib/supabase";
 import { isUuid } from "@/lib/library/contentIdentity";
-import { composeHeld, rowIdsOf } from "@/rules/items/heldItem";
+import { splitItemRef } from "@/lib/itemRef";
+import { composeHeld, hasBases, rowIdsOf } from "@/rules/items/heldItem";
+import { refNamed } from "@/rules/items/namedItem";
 import { normalizeLibraryItem } from "@/lib/items/normalizeLibraryItem";
 import type { Item } from "@/types/item.types";
 
@@ -37,6 +39,21 @@ export function splitItemIds(ids: readonly (string | null)[]): { libraryIds: str
 export async function fetchItemsByIds(ids: readonly (string | null)[]): Promise<Item[]> {
   const { libraryIds, customIds } = splitItemIds(ids);
   return composeHeld(normaliseIds(ids), await fetchSplit(libraryIds, customIds));
+}
+
+/**
+ * The reference each named row is written under (#1359): an entry with bases on the base its words name, else on a random one, because
+ * no one chose one. For text that became a row (an import, an AI's recipe); a picked item already says its base.
+ */
+export async function fetchRefsNamed(named: readonly { id: string; name: string }[]): Promise<string[]> {
+  const entries = new Map((await fetchItemsByIds(named.map((n) => n.id))).map((item) => [item.id, item]));
+  const bases = await fetchItemsByIds([...entries.values()].flatMap((entry) => (hasBases(entry) ? (entry.bases?.items ?? []).map((b) => b.item) : [])));
+  const nameOf = new Map(bases.map((base) => [base.id, base.name]));
+  return named.map(({ id, name }) => {
+    const entry = entries.get(id);
+    // A reference that already says its base is kept: composed, it still carries its entry's list.
+    return entry === undefined || splitItemRef(id).baseId !== null ? id : refNamed(entry, name, (base) => nameOf.get(base));
+  });
 }
 
 async function fetchSplit(libraryIds: readonly string[], customIds: readonly string[]): Promise<Map<string, Item>> {

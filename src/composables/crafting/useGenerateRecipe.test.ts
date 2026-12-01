@@ -9,7 +9,7 @@ const busy = ref(false);
 const error = ref<string | null>(null);
 
 const fetched = vi.hoisted(() => ({ items: vi.fn() }));
-vi.mock("@/composables/items/useItemsByIds", () => ({ fetchItemsByIds: fetched.items }));
+vi.mock("@/composables/items/useItemsByIds", () => ({ fetchRefsNamed: fetched.items }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: "c1" }) }));
 vi.mock("@/composables/items/useItems", () => ({ useCreateItem: () => ({ mutateAsync: mocks.createItem }) }));
 vi.mock("@/composables/crafting/useCrafting", () => ({
@@ -38,7 +38,7 @@ const recipe = (over: Record<string, unknown> = {}) => ({
 describe("useGenerateRecipe", () => {
   beforeEach(() => {
     mocks.createItem.mockReset().mockResolvedValue({ id: MADE });
-    fetched.items.mockReset().mockImplementation(async ([id]: string[]) => [{ id, bases: null }]);
+    fetched.items.mockReset().mockImplementation(async ([one]: { id: string }[]) => [one.id]);
     mocks.createRecipe.mockReset().mockResolvedValue({ id: "r1" });
     mocks.outputs.mockReset().mockResolvedValue(undefined);
     mocks.ingredients.mockReset().mockResolvedValue(undefined);
@@ -77,7 +77,7 @@ describe("useGenerateRecipe", () => {
 
   // Bug caught: an output that comes on several bases saved with none, which the database refuses, so the recipe lost its output.
   it("makes an entry with bases on one of them", async () => {
-    fetched.items.mockResolvedValue([{ id: "srd_flame", bases: { items: [{ item: "srd_longsword" }] } }]);
+    fetched.items.mockResolvedValue(["srd_flame@srd_longsword"]);
     await useGenerateRecipe().saveRecipe({ recipe: recipe(), resolution: { kind: "library", library_item_id: "srd_flame", name: "Flame Tongue" } } as never);
     expect(mocks.outputs).toHaveBeenCalledWith({ recipeId: "r1", outputs: [{ item_id: null, library_item_id: "srd_flame", base_library_item_id: "srd_longsword", quantity: 1 }] });
   });

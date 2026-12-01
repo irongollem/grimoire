@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { deriveSlotTags, withSlotTags } from "./slotTags";
-import { baseGearWeight } from "./baseGearWeights";
+import { baseGearCost, baseGearWeight } from "./baseGear";
 
 describe("deriveSlotTags", () => {
   it.each([
@@ -58,9 +58,21 @@ describe("baseGearWeight", () => {
     expect(baseGearWeight("Crossbow, Heavy")).toBe(18);
     expect(baseGearWeight("Crossbow, Light")).toBe(5);
     expect(baseGearWeight("  Dagger ")).toBe(1);
+    // SRD 5.2 prints 5 lb where 5.1 prints 2.
+    expect(baseGearWeight("Warhammer", "2024")).toBe(5);
+    expect(baseGearWeight("Warhammer", "2014")).toBe(2);
+    expect(baseGearWeight("Mace", "2024")).toBe(4);
   });
   it("is null for anything that is not a base weapon or armor", () => {
     expect(baseGearWeight("Longsword +1")).toBeNull();
     expect(baseGearWeight("Flame Tongue")).toBeNull();
+  });
+});
+
+describe("baseGearCost", () => {
+  // SRD "Weapons" and "Armor" tables. Bug caught: a held magic weapon priced without the weapon it is made from.
+  it("is the book's price across both editions' spellings, and null for anything else", () => {
+    expect([baseGearCost("Crossbow, hand"), baseGearCost("Plate Armor"), baseGearCost("Dart"), baseGearCost("Quarterstaff")]).toEqual(["75 gp", "1500 gp", "5 cp", "2 sp"]);
+    expect(baseGearCost("Flame Tongue")).toBeNull();
   });
 });

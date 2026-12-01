@@ -7,12 +7,18 @@
 CREATE FUNCTION private.held_item_name(p_name text, p_bases jsonb, p_base text) RETURNS text
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
-    AS $$
-  select case when l.id is null then p_name
-              when p_bases ->> 'name' is not null then replace(p_bases ->> 'name', '{base}', l.name)
-              else p_name || ' (' || l.name || ')' end
-    from (select 1) one left join public.library_items l on l.id = p_base;
-$$;
+    AS $_$
+  select case when made.name is null then p_name
+              when p_bases ->> 'name' is not null then replace(p_bases ->> 'name', '{base}', made.name)
+              else p_name || ' (' || made.name || ')' end
+    from (select 1) one
+    left join lateral (
+      select string_agg(upper(left(word, 1)) || substr(word, 2), ' ' order by n) as name
+        from public.library_items l
+       cross join lateral regexp_split_to_table(regexp_replace(l.name, '^([^,]+), (.+)$', '\2 \1'), ' ') with ordinality as w(word, n)
+       where l.id = p_base
+    ) made on true;
+$_$;
 
 --
 -- Name: FUNCTION held_item_name(p_name text, p_bases jsonb, p_base text); Type: ACL; Schema: private; Owner: -

@@ -333,6 +333,8 @@ export interface ItemIndexEntry {
   image_url: string | null;
   /** The bases the entry comes on, when it is chosen together with one (#1359). */
   bases?: ItemBases | null;
+  /** What a search matches when it is more than the name: an entry is found by what it is called on each of its bases. Worked out by `useItemIndex`. */
+  match_text?: string;
   /** True for a `library_items` row, false for one of the DM's own. */
   is_shared: boolean;
   /** Always null for a library row. */

@@ -166,11 +166,19 @@
           @update:mechanics="mechanics = $event"
         />
 
+        <!-- What an entry's magic does to the armour it is made from -->
+        <ArmorMagicBlock
+          v-if="itemType === 'armor' && onBases"
+          :mechanics="mechanics"
+          :errors="mechanicsErrors.filter((e) => e.startsWith('mechanics.armor'))"
+          @update:mechanics="mechanics = $event"
+        />
+
         <!-- What it does while held -->
         <ItemEffectsBlock
           v-if="!isArtObject"
           :mechanics="mechanics"
-          :errors="mechanicsErrors.filter((e) => !e.startsWith('mechanics.weapon'))"
+          :errors="mechanicsErrors.filter((e) => !e.startsWith('mechanics.weapon') && !e.startsWith('mechanics.armor'))"
           @update:mechanics="mechanics = $event"
         />
 
@@ -404,6 +412,7 @@ import ItemWeaponBlock from "@/components/items/ItemWeaponBlock.vue";
 import ItemArmorBlock from "@/components/items/ItemArmorBlock.vue";
 import ItemEffectsBlock from "@/components/items/ItemEffectsBlock.vue";
 import WeaponMagicBlock from "@/components/items/WeaponMagicBlock.vue";
+import ArmorMagicBlock from "@/components/items/ArmorMagicBlock.vue";
 import ItemBasesBlock from "@/components/items/ItemBasesBlock.vue";
 import { canHaveBases } from "@/components/items/itemBasesDraft";
 import { armorOfType } from "@/components/items/itemArmorDraft";
@@ -658,7 +667,7 @@ const basesErrors = computed(() => (onBases.value ? parseItemBases(bases.value).
 const heldArmor = computed(() => (isArmor.value && !onBases.value ? armorOfType(itemType.value, armor.value) : null));
 const armorErrors = computed(() => parseItemArmor(heldArmor.value).errors);
 // A weapon's magic belongs to a weapon or ammunition: of any other type it is not saved, as armour is not (see buildPayload).
-const heldMechanics = computed(() => mechanicsOfType(itemType.value, mechanics.value));
+const heldMechanics = computed(() => mechanicsOfType(itemType.value, mechanics.value, onBases.value));
 const mechanicsErrors = computed(() => parseItemMechanics(heldMechanics.value).errors);
 
 const { currency } = useCurrency();
@@ -693,12 +702,11 @@ const isDeleting = ref(false);
 const isCloning = ref(false);
 const saveError = ref("");
 
-/** The mechanics an item of this type keeps: an art object none, and only a weapon or ammunition its weapon magic. */
-function mechanicsOfType(type: ItemType, value: ItemMechanics): ItemMechanics {
+/** The mechanics an item of this type keeps: an art object none, only a weapon or ammunition its weapon magic, only armour that comes on bases what it does to them. */
+function mechanicsOfType(type: ItemType, value: ItemMechanics, onBases: boolean): ItemMechanics {
   if (type === "art_object") return {};
-  if (isWeaponType(type)) return value;
-  const { weapon: _dropped, ...rest } = value;
-  return rest;
+  const { weapon, armor: worn, ...rest } = value;
+  return { ...rest, ...(weapon === undefined || !isWeaponType(type) ? {} : { weapon }), ...(worn === undefined || type !== "armor" || !onBases ? {} : { armor: worn }) };
 }
 
 function buildPayload(d: ItemDraft) {
@@ -720,7 +728,7 @@ function buildPayload(d: ItemDraft) {
     cost: d.cost.trim() || null,
     damage_rolls: isWeapon && !onBases && d.damageRolls.length ? d.damageRolls : null,
     armor: isArmor && !onBases ? armorOfType(d.itemType, d.armor) : null,
-    mechanics: mechanicsOfType(d.itemType, d.mechanics),
+    mechanics: mechanicsOfType(d.itemType, d.mechanics, onBases),
     properties: isWeapon && !onBases ? d.properties : [],
     mastery: isWeapon && !onBases ? d.mastery : null,
     weapon_range: isWeapon && !onBases ? d.weaponRange.trim() || null : null,

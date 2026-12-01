@@ -1,6 +1,6 @@
 import { itemRefOn, splitItemRef } from "../../lib/itemRef.ts";
 import type { Item } from "../../types/item.types.ts";
-import type { ItemBase } from "../../types/itemRules.types.ts";
+import type { ArmorMagic, ItemArmor, ItemBase } from "../../types/itemRules.types.ts";
 import { heldPrice } from "./magicItemPrice.ts";
 
 /**
@@ -16,7 +16,36 @@ const BASE_PLACEHOLDER = "{base}";
 /** What an entry is called on a base: its `bases.name` pattern, else "Entry (Base)". */
 export function heldName(entry: Pick<Item, "name" | "bases">, base: Pick<Item, "name">): string {
   const pattern = entry.bases?.name;
-  return pattern === undefined ? `${entry.name} (${base.name})` : pattern.replaceAll(BASE_PLACEHOLDER, base.name);
+  const made = baseInName(base.name);
+  return pattern === undefined ? `${entry.name} (${made})` : pattern.replaceAll(BASE_PLACEHOLDER, made);
+}
+
+/** A base as it reads inside another name: the 2014 book's "Crossbow, hand" and "Chain mail" make a "Hand Crossbow (+1)" and an "Agile Chain Mail". */
+function baseInName(name: string): string {
+  return name.replace(/^([^,]+), (.+)$/, "$2 $1").replace(/(^|\s)(\S)/g, (_m, gap: string, first: string) => gap + first.toUpperCase());
+}
+
+/** The base's armour as the entry's magic leaves it. */
+function armorOn(magic: ArmorMagic | undefined, armor: ItemArmor | null): ItemArmor | null {
+  if (magic === undefined || armor === null || armor.kind === "shield") return armor;
+  const { strength, stealth_disadvantage, ...body } = armor;
+  const dex = magic.dex === undefined || body.dex === "full" ? body.dex : (body.dex === "none" ? 0 : body.dex) + magic.dex;
+  return {
+    ...body,
+    dex,
+    ...(strength === undefined || magic.no_strength === true ? {} : { strength }),
+    ...(stealth_disadvantage === undefined || magic.no_stealth_disadvantage === true ? {} : { stealth_disadvantage }),
+  };
+}
+
+/** Every name an entry goes by, for a search: its own, and on each base ("Flame Tongue (Longsword)", and "Flame Tongue Longsword" as people type it). */
+export function heldNames(entry: Pick<Item, "name" | "bases">, baseName: (baseId: string) => string | undefined): string {
+  const held = (entry.bases?.items ?? []).flatMap((b) => {
+    const name = baseName(b.item);
+    if (name === undefined) return [];
+    return [heldName(entry, { name }), `${entry.name} ${baseInName(name)}`];
+  });
+  return [...new Set([entry.name, ...held])].join("\n");
 }
 
 /** The entry's own listing of that base, or undefined when it does not come on it. */
@@ -44,7 +73,8 @@ export function heldItem(entry: Item, base: Item): Item {
     weight: base.weight,
     cost: heldPrice(entry, base),
     damage_rolls: base.damage_rolls,
-    armor: base.armor,
+    // A player's projection of an unidentified item carries no mechanics.
+    armor: armorOn(entry.mechanics?.armor, base.armor),
     properties: base.properties,
     mastery: base.mastery,
     weapon_range: base.weapon_range,

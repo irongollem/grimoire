@@ -9,7 +9,7 @@ import {
 import type { Open5eDocumentRef } from "@/lib/library/open5eApi";
 import type { ItemArmor, ItemMechanics } from "@/types/itemRules.types";
 import type { ItemInsert, ItemType, ItemRarity, WeaponProperty, WeaponMasteryProperty } from "@/types/item.types";
-import { baseGearWeight } from "@/lib/library/baseGearWeights";
+import { baseGearCost, baseGearWeight } from "@/lib/library/baseGear";
 import { WEAPON_PROPERTIES, WEAPON_MASTERY_PROPERTIES } from "@/types/item.types";
 
 interface Open5eV2Weapon {
@@ -232,8 +232,8 @@ export function mapOpen5eV2Weapon(
     rarity: "mundane",
     requires_attunement: false,
     attunement_requirements: null,
-    weight: baseGearWeight(record.name),
-    cost: null,
+    weight: baseGearWeight(record.name, rulesetForDocument(record.document)),
+    cost: baseGearCost(record.name),
     damage_rolls: record.damage_dice && record.damage_type
       ? [{ dice: record.damage_dice, type: record.damage_type.name.toLowerCase() }]
       : null,
@@ -261,8 +261,8 @@ export function mapOpen5eV2Armor(
     rarity: "mundane",
     requires_attunement: false,
     attunement_requirements: null,
-    weight: baseGearWeight(record.name),
-    cost: null,
+    weight: baseGearWeight(record.name, rulesetForDocument(record.document)),
+    cost: baseGearCost(record.name),
     damage_rolls: null,
     armor: armorFromOpen5e(record, record.category.toLowerCase() === "shield" || isShieldName(record.name)),
     mechanics: {},
@@ -275,6 +275,12 @@ export function mapOpen5eV2Armor(
     versatile_damage: null,
     description: "",
   };
+}
+
+/** Open5e prices a magic item it has no price for at "0.00", and the rest as a bare number of gold pieces. */
+function magicItemCost(cost: string | null): string | null {
+  const gp = Number(cost);
+  return cost === null || !(gp > 0) ? null : `${gp} gp`;
 }
 
 /**
@@ -305,7 +311,7 @@ export function mapOpen5eV2MagicItem(
     requires_attunement: record.requires_attunement,
     attunement_requirements: record.attunement_detail?.trim() || null,
     weight: record.weight ? Number(record.weight) : null,
-    cost: record.cost || null,
+    cost: magicItemCost(record.cost),
     damage_rolls: record.weapon?.damage_dice && record.weapon.damage_type
       ? [{ dice: record.weapon.damage_dice, type: record.weapon.damage_type.name.toLowerCase() }]
       : null,

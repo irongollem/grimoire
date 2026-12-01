@@ -58,6 +58,10 @@ describe("WeaponMagicBlock", () => {
     const filled = open({ weapon: { extra: [{ label: "Bane", dice: "3d6" }] } });
     await filled.find('input[placeholder="e.g. dragon, fiend"]').setValue("Dragon, fiend");
     expect(last(filled)).toEqual({ weapon: { extra: [{ label: "Bane", dice: "3d6", against: ["dragon", "fiend"] }] } });
+    // Bug caught: the second list of creature types writing over the first.
+    const spared = open({ weapon: { extra: [{ label: "Bane", dice: "3d6", against: ["dragon"] }] } });
+    await spared.find('input[placeholder="e.g. construct, undead"]').setValue("Undead");
+    expect(last(spared)).toEqual({ weapon: { extra: [{ label: "Bane", dice: "3d6", against: ["dragon"], not_against: ["undead"] }] } });
     await filled.find('button[aria-label="Remove"]').trigger("click");
     expect(last(filled)).toEqual({});
   });

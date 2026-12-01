@@ -279,7 +279,7 @@ const addableItems = computed(() =>
 
 const searchResults = computed(() => {
   const q = search.value.toLowerCase().trim();
-  return addableItems.value.filter((i) => q === "" || i.name.toLowerCase().includes(q)).slice(0, 10);
+  return addableItems.value.filter((i) => q === "" || (i.match_text ?? i.name).toLowerCase().includes(q)).slice(0, 10);
 });
 
 // An entry with bases is stocked on one the DM chooses next; the row is written once it is.

@@ -72,6 +72,18 @@ describe("resolveGeneratedLoot — item entries", () => {
     expect(entry).toMatchObject({ kind: "unresolved", reason: "the entry named no item" });
   });
 
+  // Bug caught: "Vicious Battleaxe" matching nothing once its row became an entry on bases (#1359), or two bases of one entry read as the same item twice.
+  it("finds an entry by its name on a base, and takes two bases as two items", () => {
+    const pool: LootItemPoolRow[] = [
+      { id: "srd_axe", name: "Battleaxe", rarity: "mundane", item_type: "weapon" },
+      { id: "srd_sword", name: "Longsword", rarity: "mundane", item_type: "weapon" },
+      { id: "srd_vicious", name: "Vicious Weapon", rarity: "rare", item_type: "weapon", bases: { name: "Vicious {base}", items: [{ item: "srd_axe" }, { item: "srd_sword" }] } },
+    ];
+    const named = (item_name: string) => itemEntry({ item_name });
+    const resolved = resolveGeneratedLoot([named("Vicious Battleaxe"), named("Vicious Longsword"), named("Vicious Battleaxe")], pool, DND5E_CURRENCY);
+    expect(resolved.map((r) => (r.kind === "item" ? r.reference : r.kind))).toEqual(["srd_vicious@srd_axe", "srd_vicious@srd_sword", "unresolved"]);
+  });
+
   it("marks a repeated item as unresolved instead of silently merging it", () => {
     const resolved = resolveGeneratedLoot([itemEntry(), itemEntry()], POOL, DND5E_CURRENCY);
     expect(resolved[0].kind).toBe("item");

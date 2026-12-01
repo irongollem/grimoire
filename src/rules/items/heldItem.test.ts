@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Item } from "../../types/item.types";
-import { composeHeld, hasBases, heldItem, listedBase, rowIdsOf } from "./heldItem";
+import { composeHeld, hasBases, heldItem, heldName, heldNames, listedBase, rowIdsOf } from "./heldItem";
 
 function item(over: Partial<Item> & Pick<Item, "id" | "name">): Item {
   return {
@@ -36,6 +36,31 @@ describe("heldItem", () => {
     expect(heldItem(patterned, longsword).name).toBe("Vicious Longsword");
   });
 
+  // Bug caught: the 2014 book's own spelling inside another name ("Crossbow, hand (+1)", "Agile Chain mail").
+  it("writes a base as it reads inside another name", () => {
+    expect(heldName({ name: "Weapon (+1)", bases: { name: "{base} (+1)", items: [] } }, { name: "Crossbow, hand" })).toBe("Hand Crossbow (+1)");
+    expect(heldName({ name: "Agile Armor", bases: { name: "Agile {base}", items: [] } }, { name: "Chain mail" })).toBe("Agile Chain Mail");
+  });
+
+  // RULE mithral armour (DMG): no disadvantage on Stealth, no Strength requirement. Bug caught: the base's own drawbacks kept, or lost for an entry that says nothing.
+  it("gives the base's armour as the entry's magic leaves it", () => {
+    const chain = item({ id: "srd_chain_mail", name: "Chain mail", item_type: "armor", armor: { kind: "body", category: "heavy", base: 16, dex: "none", strength: 13, stealth_disadvantage: true } });
+    const on = (armor: object | undefined) => heldItem(item({ id: "m", name: "M", rarity: "uncommon", item_type: "armor", mechanics: armor === undefined ? {} : { armor } }), chain).armor;
+    expect(on(undefined)).toEqual(chain.armor);
+    expect(on({ no_strength: true, no_stealth_disadvantage: true })).toEqual({ kind: "body", category: "heavy", base: 16, dex: "none" });
+    expect(on({ no_stealth_disadvantage: true })).toEqual({ kind: "body", category: "heavy", base: 16, dex: "none", strength: 13 });
+  });
+
+  // RULE Agile Armor (Vault of Magic): medium lets 3 Dexterity through instead of 2, heavy 1 instead of 0; light already lets all of it through.
+  it("lets more Dexterity through, and never less than all of it", () => {
+    const on = (dex: "full" | "none" | number) => {
+      const base = item({ id: "b", name: "B", item_type: "armor", armor: { kind: "body", category: "medium", base: 14, dex } });
+      const held = heldItem(item({ id: "a", name: "A", item_type: "armor", mechanics: { armor: { dex: 1 } } }), base).armor;
+      return held?.kind === "body" ? held.dex : null;
+    };
+    expect([on(2), on("none"), on("full")]).toEqual([3, 1, "full"]);
+  });
+
   // Bug caught: the base's picture shadowing the listed one, or a listing without a picture wiping the entry's.
   it("takes the listing's picture when it has one, else the entry's", () => {
     const withPicture = heldItem(flame, longsword);
@@ -55,6 +80,15 @@ describe("heldItem", () => {
     const edited = item({ ...flame, bases: { items: [{ item: "srd_greatsword" }] } });
     expect(heldItem(edited, longsword).id).toBe("srd_flame_tongue@srd_longsword");
     expect(listedBase(edited, "srd_longsword")).toBeUndefined();
+  });
+});
+
+describe("heldNames", () => {
+  // Bug caught: the folded rows' names being findable no more: "vicious battleaxe", or "flame tongue longsword" as people type it.
+  it("is every name an entry goes by, skipping a base whose name is not known", () => {
+    const names = new Map([["srd_longsword", "Longsword"]]);
+    expect(heldNames(flame, (id) => names.get(id)).split("\n")).toEqual(["Flame Tongue", "Flame Tongue (Longsword)", "Flame Tongue Longsword"]);
+    expect(heldNames({ name: "Rope" }, () => undefined)).toBe("Rope");
   });
 });
 

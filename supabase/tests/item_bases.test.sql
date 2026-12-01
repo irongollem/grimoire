@@ -11,7 +11,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(46);
+select plan(48);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
 select ('13590000-0000-4000-8000-00000000000' || n)::uuid, '00000000-0000-0000-0000-000000000000',
@@ -35,6 +35,8 @@ insert into public.library_items (id, name, item_type, rarity, source, source_do
   ('itb_longsword', 'Longsword', 'weapon', 'mundane', 'itb', 'itb-test', 'longsword'),
   ('itb_greatsword', 'Greatsword', 'weapon', 'mundane', 'itb', 'itb-test', 'greatsword'),
   ('itb_dagger', 'Dagger', 'weapon', 'mundane', 'itb', 'itb-test', 'dagger'),
+  ('itb_crossbow', 'Crossbow, hand', 'weapon', 'mundane', 'itb', 'itb-test', 'crossbow'),
+  ('itb_chain', 'Chain mail', 'armor', 'mundane', 'itb', 'itb-test', 'chain'),
   ('itb_plain', 'Plain Ingot', 'crafting_material', 'mundane', 'itb', 'itb-test', 'plain');
 insert into public.library_items (id, name, item_type, rarity, source, source_document_key, source_record_key, bases) values
   ('itb_flame', 'Flame Tongue', 'weapon', 'rare', 'itb', 'itb-test', 'flame', '{"items":[{"item":"itb_longsword"},{"item":"itb_greatsword"}]}'),
@@ -68,6 +70,11 @@ select is(private.held_item_name('Flame Tongue', '{"items":[{"item":"itb_longswo
   'with no pattern an item is named "Entry (Base)"');
 select is(private.held_item_name('Wounding', '{"name":"{base} of Wounding","items":[{"item":"itb_longsword"}]}'::jsonb, 'itb_greatsword'), 'Greatsword of Wounding',
   'the pattern places the base''s name');
+-- As heldItem's baseInName (src/rules/items/heldItem.ts): a 2014 base's own spelling never reads inside another name.
+select is(private.held_item_name('Weapon (+1)', '{"name":"{base} (+1)","items":[{"item":"itb_crossbow"}]}'::jsonb, 'itb_crossbow'), 'Hand Crossbow (+1)',
+  '"Crossbow, hand" is turned round inside a name');
+select is(private.held_item_name('Agile Armor', '{"name":"Agile {base}","items":[{"item":"itb_chain"}]}'::jsonb, 'itb_chain'), 'Agile Chain Mail',
+  'and each of its words is capitalised');
 select is(private.held_item_name('Flame Tongue', null, null), 'Flame Tongue', 'an item with no base keeps its own name');
 
 -- ── A row that holds an entry names a base it lists ──────────────────────────

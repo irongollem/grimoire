@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { baselineOf, jsonEqual, mergeImportedItem, mergeImportedItems, mergeOwnedFields } from "@/lib/library/importBaseline";
+import { baselineOf, jsonEqual, mergeImportedItem, mergeImportedItems, mergeOwnedFields, withoutFolded } from "@/lib/library/importBaseline";
 
 const PLATE = { kind: "body", category: "heavy", base: 18, dex: "none" };
 const PLATE_NOISY = { ...PLATE, strength: 15, stealth_disadvantage: true };
@@ -7,7 +7,7 @@ const PLUS_1 = { passive: [{ kind: "ac_bonus", add: [{ kind: "flat", value: 1 }]
 
 const incoming = (armor: unknown, mechanics: unknown = {}) => ({ name: "Plate", source_document_key: "srd", source_record_key: "srd_plate", armor, mechanics, provenance: { provider: "open5e-v2" }, description: "from the book" });
 const stored = (armor: unknown, mechanics: unknown, imported?: Record<string, unknown>) => ({
-  source_document_key: "srd", source_record_key: "srd_plate", armor, mechanics, bases: null as unknown, provenance: imported === undefined ? { provider: "open5e-v2" } : { provider: "open5e-v2", imported },
+  source_document_key: "srd", source_record_key: "srd_plate", armor, mechanics, bases: null as unknown, cost: null as unknown, weight: null as unknown, damage_rolls: null as unknown, item_type: "armor" as unknown, requires_attunement: false as unknown, provenance: imported === undefined ? { provider: "open5e-v2" } : { provider: "open5e-v2", imported },
 });
 
 describe("mergeImportedItem on bases (#1359)", () => {
@@ -28,7 +28,25 @@ describe("mergeImportedItem on bases (#1359)", () => {
   });
 });
 
+describe("withoutFolded (#1359)", () => {
+  const FLAME = { ...stored(null, {}), source_record_key: "srd_flame-tongue", provenance: { folded: ["srd_flame-tongue-longsword"] } };
+  const row = (doc: string, key: string | null) => ({ name: "x", source_document_key: doc, source_record_key: key });
+
+  // Bug caught: a re-import brought every folded row back beside its entry; or one book's fold hid another book's row of the same key, or a row with no identity.
+  it("leaves out what an entry of the same book stands for, and nothing else", () => {
+    const rows = [row("srd", "srd_flame-tongue-longsword"), row("srd", "srd_flame-tongue"), row("vom", "srd_flame-tongue-longsword"), row("srd", null)];
+    expect(withoutFolded(rows, [FLAME])).toEqual(rows.slice(1));
+  });
+});
+
 describe("mergeImportedItem", () => {
+  // Bug caught: a re-import blanked a price or a weight the library filled in where Open5e has none.
+  it("keeps a price, weight or damage the library corrected", () => {
+    const row = { ...stored(null, {}, { armor: null, mechanics: {} }), cost: "15 gp", weight: 5, damage_rolls: [{ dice: "1d8", type: "radiant" }], item_type: "ammunition", requires_attunement: true };
+    const result = mergeImportedItem(row, { ...incoming(null), cost: null, weight: 2, damage_rolls: [{ dice: "1d8", type: "slashing" }], item_type: "weapon", requires_attunement: false });
+    expect(result.row).toMatchObject({ cost: "15 gp", weight: 5, damage_rolls: [{ dice: "1d8", type: "radiant" }], item_type: "ammunition", requires_attunement: true });
+  });
+
   it("a new row is written as it comes, with the baseline of what the import wrote", () => {
     const { row, kept } = mergeImportedItem(null, incoming(PLATE, {}));
     expect(row.armor).toEqual(PLATE);

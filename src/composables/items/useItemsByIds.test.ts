@@ -10,7 +10,7 @@ const { fake } = await vi.hoisted(async () => {
 });
 vi.mock("@/lib/supabase", () => ({ supabase: fake.client, getCurrentUser: () => ({ id: "user-1" }) }));
 
-import { fetchItemsByIds, resolveItemById, useItemsByIds, splitItemIds } from "@/composables/items/useItemsByIds";
+import { fetchItemsByIds, fetchRefsNamed, resolveItemById, useItemsByIds, splitItemIds } from "@/composables/items/useItemsByIds";
 
 const UUID_A = "3f2b8c1e-5a4d-4e6f-9a7b-1c2d3e4f5a6b";
 const UUID_B = "4f2b8c1e-5a4d-4e6f-9a7b-1c2d3e4f5a6b";
@@ -88,6 +88,21 @@ describe("fetchItemsByIds", () => {
   it("fails on a failed read instead of answering with no items", async () => {
     fake.failNext("library_items", { message: "boom" });
     await expect(fetchItemsByIds(["srd_rope"])).rejects.toMatchObject({ message: "boom" });
+  });
+});
+
+describe("fetchRefsNamed (#1359)", () => {
+  // Bug caught: an imported entry placed with no base (the database refuses it), on a base its words do not name, or a reference that already says its base given a second one.
+  it("puts an entry on the base its words name, and leaves everything else as it is", async () => {
+    fake.seed("library_items", [
+      { id: "srd_sword", name: "Longsword", cost: null, tags: [] }, { id: "srd_axe", name: "Battleaxe" }, { id: "srd_rope", name: "Rope" },
+      { id: "srd_vicious", name: "Vicious Weapon", cost: null, tags: [], bases: { items: [{ item: "srd_sword" }, { item: "srd_axe" }] } },
+    ]);
+    const refs = await fetchRefsNamed([
+      { id: "srd_vicious", name: "a vicious battleaxe" }, { id: "srd_rope", name: "Rope" },
+      { id: "srd_vicious@srd_sword", name: "Vicious Battleaxe" }, { id: "srd_gone", name: "Gone" },
+    ]);
+    expect(refs).toEqual(["srd_vicious@srd_axe", "srd_rope", "srd_vicious@srd_sword", "srd_gone"]);
   });
 });
 

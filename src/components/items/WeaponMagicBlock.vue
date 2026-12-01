@@ -45,7 +45,11 @@
           </label>
           <label class="flex flex-col gap-1">
             <span class="text-eyebrow text-muted-foreground">Only against <span class="normal-case font-fell font-normal text-muted-foreground/60">(creature types, commas)</span></span>
-            <AppInput :model-value="againstText[index] ?? (extra.against ?? []).join(', ')" tone="filled" size="body" placeholder="e.g. dragon, fiend" @update:model-value="setAgainst(index, String($event))" />
+            <AppInput :model-value="kindsText('against', index, extra)" tone="filled" size="body" placeholder="e.g. dragon, fiend" @update:model-value="setKinds('against', index, String($event))" />
+          </label>
+          <label class="flex flex-col gap-1">
+            <span class="text-eyebrow text-muted-foreground">Not against <span class="normal-case font-fell font-normal text-muted-foreground/60">(creature types, commas)</span></span>
+            <AppInput :model-value="kindsText('not_against', index, extra)" tone="filled" size="body" placeholder="e.g. construct, undead" @update:model-value="setKinds('not_against', index, String($event))" />
           </label>
           <AppCheckbox :model-value="extra.on === 'natural_20'" label="On a natural 20" label-role="caption" @update:model-value="setExtra(index, { on: $event === true ? 'natural_20' : undefined })" />
           <AppCheckbox :model-value="extra.choice === true" label="The wielder chooses" label-role="caption" @update:model-value="setExtra(index, { choice: $event === true ? true : undefined })" />
@@ -88,8 +92,9 @@ const PRESETS = [
 
 const magic = computed<WeaponMagic>(() => (mechanics.weapon === undefined ? {} : mechanics.weapon));
 const extras = computed<WeaponExtraDamage[]>(() => (magic.value.extra === undefined ? [] : magic.value.extra));
-// The text being typed in "Only against", per row: a comma just typed would otherwise vanish when the list is read back.
-const againstText = reactive<Record<number, string>>({});
+type KindsKey = "against" | "not_against";
+// The text being typed in "Only against" and "Not against", per row: a comma just typed would otherwise vanish when the list is read back.
+const typedKinds = reactive<Record<string, string>>({});
 
 // +N lit only when attack and damage both say N and the damage is magical; anything else is a custom mix, which no segment claims.
 const presetValue = computed(() => {
@@ -138,14 +143,21 @@ function setExtra(index: number, change: Partial<Record<keyof WeaponExtraDamage,
   });
 }
 
-function setAgainst(index: number, text: string) {
-  againstText[index] = text;
+function kindsText(key: KindsKey, index: number, extra: WeaponExtraDamage): string {
+  const typed = typedKinds[`${key}:${index}`];
+  if (typed !== undefined) return typed;
+  const kinds = extra[key];
+  return kinds === undefined ? "" : kinds.join(", ");
+}
+
+function setKinds(key: KindsKey, index: number, text: string) {
+  typedKinds[`${key}:${index}`] = text;
   const kinds = text.split(",").map((k) => k.trim().toLowerCase()).filter((k) => k !== "");
-  setExtra(index, { against: kinds.length === 0 ? undefined : kinds });
+  setExtra(index, { [key]: kinds.length === 0 ? undefined : kinds });
 }
 
 function removeExtra(index: number) {
-  for (const key of Object.keys(againstText)) delete againstText[Number(key)];
+  for (const key of Object.keys(typedKinds)) delete typedKinds[key];
   update({ extra: extras.value.filter((_, i) => i !== index) });
 }
 </script>

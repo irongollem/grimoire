@@ -8,9 +8,8 @@
  * ingredients, modifiers) never throws: a failure there is `partsFailure`, so nobody is stranded without the recipe
  * and a retry cannot make a second one.
  */
-import { randomBaseRef } from "@/rules/items/randomBase";
 import { itemRefColumns, type ItemRefColumns } from "@/lib/itemRef";
-import { fetchItemsByIds } from "@/composables/items/useItemsByIds";
+import { fetchRefsNamed } from "@/composables/items/useItemsByIds";
 import { useCampaignStore } from "@/stores/campaign";
 import { useCreateItem } from "@/composables/items/useItems";
 import {
@@ -69,10 +68,10 @@ export function resolveRecipeOutputFor(
   );
 }
 
-/** What the recipe makes, as columns: an entry with bases on a random one, which the DM can change on the recipe. */
-async function onSomeBase(itemId: string): Promise<ItemRefColumns> {
-  const [entry] = await fetchItemsByIds([itemId]);
-  return itemRefColumns(entry === undefined ? itemId : randomBaseRef(entry));
+/** What the recipe makes, as columns: an entry with bases on the one the recipe names, else a random one, which the DM can change. */
+async function onSomeBase(itemId: string, named: string): Promise<ItemRefColumns> {
+  const refs = await fetchRefsNamed([{ id: itemId, name: named }]);
+  return itemRefColumns(refs[0]);
 }
 
 export function useGenerateRecipe() {
@@ -116,9 +115,9 @@ export function useGenerateRecipe() {
       });
       outputRef = itemRefColumns(created.id);
     } else if (resolution.kind === "campaign") {
-      outputRef = await onSomeBase(resolution.item_id);
+      outputRef = await onSomeBase(resolution.item_id, recipe.output.name);
     } else {
-      outputRef = await onSomeBase(resolution.library_item_id);
+      outputRef = await onSomeBase(resolution.library_item_id, recipe.output.name);
     }
 
     const created = await createRecipe({
