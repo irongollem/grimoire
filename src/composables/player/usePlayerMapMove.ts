@@ -5,12 +5,13 @@ import { useCombatantSpeeds } from "@/composables/encounters/useCombatantSpeeds"
 import type { PathLine } from "@/components/encounters/play/PlayMovePath.vue";
 import { actsBefore, moveTo, ownMove, type OwnMove } from "@/components/player/playerMapMove";
 import { liveState, updateCombatantPosition } from "@/composables/encounters/useEncounterLive";
-import { useMonstersByIds } from "@/composables/monsters/useMonstersByIds";
+import { usePlayerMonstersByIds } from "@/composables/monsters/usePlayerMonstersByIds";
 import { useParty } from "@/composables/party/useParty";
 import { useToast } from "@/composables/useToast";
 import type { Cell } from "@/lib/battlemap/movement";
 import { combatantFootprint } from "@/lib/battlemap/tokenFootprint";
 import { sortCombatantsByInitiative } from "@/rules/combatantSort";
+import type { Monster } from "@/types/monster.types";
 
 export function usePlayerMapMove(
   ownInstanceId: ComputedRef<string | null>,
@@ -31,8 +32,9 @@ export function usePlayerMapMove(
   // ── Turn and header ─────────────────────────────────────────────────────────
   const ownCombatant = computed(() => liveState.value?.combatants_live?.find((c) => c.instance_id === ownInstanceId.value) ?? null);
   // Only while shaped: the form's block is the one stat block the phone needs, for the beast's speed. No form, no request.
-  const { data: forms } = useMonstersByIds(() => (ownCombatant.value?.wildshape ? [ownCombatant.value.wildshape.monster_id] : []));
-  const { walkingFeetOf } = useCombatantSpeeds({ members: () => party.value ?? [], monsters: () => [...forms.value.values()], npcs: () => [] });
+  // Read the player's way (`monsters` is the DM's table); a form whose stat block the DM keeps hidden has no known speed.
+  const { data: forms } = usePlayerMonstersByIds(() => (ownCombatant.value?.wildshape ? [ownCombatant.value.wildshape.monster_id] : []));
+  const { walkingFeetOf } = useCombatantSpeeds({ members: () => party.value ?? [], monsters: () => [...forms.value.values()].filter((m): m is Monster => m.stat_block !== null), npcs: () => [] });
   const isMyTurn = computed(() => ownInstanceId.value !== null && activeInstanceId.value === ownInstanceId.value);
   const activeCombatant = computed(() => liveState.value?.combatants_live?.find((c) => c.instance_id === activeInstanceId.value) ?? null);
   const ownSpeed = computed(() => (ownCombatant.value ? walkingFeetOf(ownCombatant.value) : null));

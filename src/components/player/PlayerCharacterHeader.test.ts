@@ -19,7 +19,8 @@ vi.mock("@/composables/party/useCharacterClasses", () => ({ useCharacterClasses:
 vi.mock("@/composables/party/useClassHitDice", () => ({ useClassHitDice: () => ({ hitDieOf: () => null }) }));
 vi.mock("@/composables/party/useConcentration", () => ({ useConcentration: () => ({ endConcentration: vi.fn() }) }));
 vi.mock("@/composables/party/useFormPortraits", () => ({ useFormPortraits: () => () => null }));
-vi.mock("@/composables/monsters/useMonstersByIds", () => ({ useMonstersByIds: () => ({ data: ref(new Map()) }) }));
+const forms = vi.hoisted(() => ({ byId: new Map<string, unknown>() }));
+vi.mock("@/composables/monsters/usePlayerMonstersByIds", () => ({ usePlayerMonstersByIds: () => ({ data: ref(forms.byId) }) }));
 vi.mock("@/composables/party/useLevelUp", () => ({ useLevelUp: () => ({}) }));
 vi.mock("@/composables/party/useArmorClass", () => ({
   useMemberArmorClass: () => ({ ac: ref(10), breakdown: ref({ total: 10, parts: [], notes: [] }) }),
@@ -79,6 +80,20 @@ describe("PlayerCharacterHeader defenses", () => {
     wrapper.unmount();
     wrapper = mountWith(member);
     expect(wrapper.find("[data-defenses]").exists()).toBe(false);
+  });
+});
+
+// Bug: the form's block was read from `monsters`, which a player may not read, so a DM-made beast gave its player no defenses.
+describe("PlayerCharacterHeader defenses while Wild Shaped", () => {
+  afterEach(() => forms.byId.clear());
+
+  it("shows what the form read the player's way resists", () => {
+    forms.byId.set("beast-1", { id: "beast-1", stat_block: { defenses: { resistances: [{ types: ["fire"] }], immunities: [], vulnerabilities: [], condition_immunities: [] } } });
+    wrapper = mount(PlayerCharacterHeader, {
+      props: { member, rolls: testRolls(member), wildshape: { monster_id: "beast-1", beast_name: "Ash Hound", beast_hp: 10, beast_max_hp: 10, beast_ac: 12 } as never },
+      global: { stubs: { RestButtons: true, PlayerHpControls: true, AcBreakdownPopover: true, SubclassVariantControl: true, MiniPortraitOverlay: true, FocalImage: true, PlayerConditions: true } },
+    });
+    expect(wrapper.find("[data-defenses]").text()).toContain("fire");
   });
 });
 

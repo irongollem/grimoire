@@ -309,7 +309,7 @@ import AcBreakdownPopover from "@/components/player/AcBreakdownPopover.vue";
 import CharacterDefenses from "@/components/common/statblock/CharacterDefenses.vue";
 import { creatureDefenses } from "@/rules/fight/creatureDefenses";
 import { characterSpeeds, speedLine } from "@/rules/fight/creatureSpeed";
-import { useMonstersByIds } from "@/composables/monsters/useMonstersByIds";
+import { usePlayerMonstersByIds } from "@/composables/monsters/usePlayerMonstersByIds";
 import SubclassVariantControl from "@/components/player/SubclassVariantControl.vue";
 import RestButtons from "@/components/player/RestButtons.vue";
 import MiniPortraitOverlay from "@/components/simulacrum/MiniPortraitOverlay.vue";
@@ -541,8 +541,9 @@ const hpBarColor = computed(() => {
 const { ruleset } = useTableRuleset();
 
 // What the character resists, is immune to and is vulnerable to: the rules' own answer for the creature the rolls are judged by, so
-// the sheet says what the fight does. While Wild Shaped the form's own defenses come with it.
-const { data: forms } = useMonstersByIds(() => (props.wildshape ? [props.wildshape.monster_id] : []));
+// the sheet says what the fight does. While Wild Shaped the form's own defenses come with it. A player cannot read the
+// `monsters` table, so the form is read the player's way; a stat block the DM keeps hidden adds nothing here.
+const { data: forms } = usePlayerMonstersByIds(() => (props.wildshape ? [props.wildshape.monster_id] : []));
 const defenseGrants = computed(() =>
   creatureDefenses({
     block: props.wildshape ? (forms.value.get(props.wildshape.monster_id)?.stat_block ?? null) : null,

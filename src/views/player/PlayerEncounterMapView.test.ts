@@ -79,10 +79,10 @@ vi.mock("@/composables/features/useGrantedClassFeatures", async (orig) => {
   const { ref: r } = await import("vue");
   return { ...(await orig<object>()), useCampaignGrants: () => ({ ready: r(true), grantedFor: () => [], settled: () => Promise.resolve() }) };
 });
-vi.mock("@/composables/monsters/useMonstersByIds", async () => {
+vi.mock("@/composables/monsters/usePlayerMonstersByIds", async () => {
   const { computed, toValue } = await import("vue");
   const block = { speed: "50 ft.", str: 17, dex: 15, con: 12, int: 2, wis: 12, cha: 6 };
-  return { useMonstersByIds: (ids: () => string[]) => ({ data: computed(() => new Map(toValue(ids).map((id) => [id, { id, stat_block: block }]))), isLoading: computed(() => false) }) };
+  return { usePlayerMonstersByIds: (ids: () => string[]) => ({ data: computed(() => new Map(toValue(ids).map((id) => [id, { id, stat_block: block }]))), isLoading: computed(() => false) }) };
 });
 vi.mock("@/composables/party/useWornGear", async () => {
   const { ref: r } = await import("vue");
