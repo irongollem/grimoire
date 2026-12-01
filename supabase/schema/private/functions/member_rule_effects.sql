@@ -17,9 +17,8 @@ CREATE FUNCTION private.member_rule_effects(p_member_id uuid) RETURNS jsonb
     left join public.party_member_tracker_state s on s.party_member_id = pm.id and s.rule_id = r.id
     cross join lateral (select coalesce(s.value, private.tracker_start(r.tracker)) as value) v
     cross join lateral (select private.tracker_level(r.tracker, v.value, pm) as level) lv
-    cross join lateral (select jsonb_agg(e.value order by e.ord) as effects
-                          from jsonb_array_elements(private.as_array(lv.level -> 'effects')) with ordinality e(value, ord)
-                         where r.is_player_visible or e.value ->> 'kind' is distinct from 'note') fx
+    cross join lateral (select nullif(case when r.is_player_visible then private.as_array(lv.level -> 'effects')
+                                           else private.without_notes(lv.level -> 'effects') end, '[]'::jsonb) as effects) fx
    where pm.id = p_member_id and fx.effects is not null;
 $$;
 

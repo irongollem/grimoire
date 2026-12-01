@@ -199,8 +199,11 @@ const { rules: wildShapeRules } = useWildshapeDruid(
 
 const emit = defineEmits<{
   close: [];
-  /** What the rest changes on the character, and the hit dice rolled by class row id (a short rest; none on a long one). */
-  confirm: [update: PartyMemberUpdate, hitDice: Record<string, number>];
+  /**
+   * What the rest changes on the character, the hit dice rolled by class row id (a short rest; none on a long one), and how much it
+   * heals. The hit points themselves are worked out once the rest is taken: it can move a tracker that changes the maximum.
+   */
+  confirm: [update: PartyMemberUpdate, hitDice: Record<string, number>, healing: number | "full"];
 }>();
 
 const { data: characterClasses, error: classesError } = useCharacterClasses(computed(() => props.member.id));
@@ -267,7 +270,7 @@ const afterRestConditions = computed(() =>
 );
 const memberHp = computed(() => (props.mode === "long" ? hpWith(afterRestConditions.value) : ownHp.value));
 
-// A rest writes current hit points from the maximum, so it waits for the features and gear that make it, as for the class rows.
+// What is healed is written from the maximum, so it waits for the features and gear that make it, as for the class rows.
 const canConfirm = computed(() => classesReady.value && memberHp.value.known);
 
 const previewHp = computed(() => {
@@ -313,13 +316,6 @@ function confirm() {
   if (!canConfirm.value) return;
   const update: PartyMemberUpdate = {};
   if (props.mode === "short") {
-    // HP from hit dice
-    if (totalHealing.value > 0) {
-      update.current_hp = Math.min(
-        memberHp.value.max,
-        memberHp.value.current + totalHealing.value,
-      );
-    }
     // Spell slots and class resources are restored server-side by
     // useTakeSpellcastingRest (RestButtons.onRestConfirm) — not emitted here.
 
@@ -328,7 +324,6 @@ function confirm() {
     update.wildshapes_used = wildShapeRules.value.shortRestRegain === "all" ? 0 : Math.max(0, used - wildShapeRules.value.shortRestRegain);
   } else {
     // Long rest — restore everything
-    update.current_hp = memberHp.value.max;
     update.temp_hp = 0;
     update.death_save_successes = 0;
     update.death_save_failures = 0;
@@ -347,6 +342,7 @@ function confirm() {
     }
   }
 
-  emit("confirm", update, props.mode === "short" ? spentByRow.value : {});
+  if (props.mode === "short") emit("confirm", update, spentByRow.value, totalHealing.value);
+  else emit("confirm", update, {}, "full");
 }
 </script>

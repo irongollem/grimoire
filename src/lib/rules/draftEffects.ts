@@ -2,9 +2,9 @@ import type { AbilityKey, PassiveEffect } from "@/systems/dnd5e/engine/effects.t
 
 /**
  * A tracker level's effect in the plain words the rule generator writes and rules saved before #911 wave 7 held: a type, a
- * number, a scope. Not what is stored any more (levels hold the engine's `PassiveEffect`s); this is the one place the old
- * words become the new, for the generator's output and for a backup, bundle or copy written before. It mirrors the SQL
- * `pg_temp.effects` of migration `20261201181921_custom_rules_apply` exactly, which converted the stored rows.
+ * number, a scope. Not what is stored any more (levels hold the engine's `PassiveEffect`s); this turns the generator's words into
+ * them. The stored rows were converted by the SQL `pg_temp.effects` of migration `20261201181921_custom_rules_apply`, which reads
+ * them the same way; no backup, bundle or copy carries rules.
  */
 export interface DraftEffect {
   type: string;

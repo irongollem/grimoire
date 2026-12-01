@@ -5,23 +5,31 @@ import RestButtons from "./RestButtons.vue";
 import { testRolls } from "@/test/characterRolls";
 import type { PartyMember } from "@/types/party.types";
 
-const calls = vi.hoisted(() => ({ log: [] as unknown[], restFails: false, errors: [] as unknown[], rolled: [] as unknown[], total: 12 }));
+const calls = vi.hoisted(() => ({ log: [] as unknown[], restFails: false, updateFails: false, savesFail: false, afterRest: null as null | (() => void), dialog: [{}, { c1: 1 }, 5] as unknown[], hpKnown: true, errors: [] as unknown[], rolled: [] as unknown[], total: 12 }));
 
 // The character's own save roll: the real engine over the member's rules, and a prompt that answers with `calls.total`.
 vi.mock("@/composables/party/useRollsAtTheRoll", () => ({
-  useRollsAtTheRoll: () => async (member: PartyMember, roll: (r: ReturnType<typeof testRolls>) => Promise<unknown>) => roll(testRolls(member)),
+  useRollsAtTheRoll: () => async (member: PartyMember, roll: (r: ReturnType<typeof testRolls>) => Promise<unknown>) => {
+    if (calls.savesFail) throw new Error("connection dropped");
+    return roll(testRolls(member));
+  },
 }));
 vi.mock("@/composables/dice/usePromptedRoll", () => ({
   usePromptedRoll: () => ({ promptRoll: async (args: unknown) => { calls.rolled.push(args); return { total: calls.total }; } }),
 }));
+vi.mock("@/composables/party/useHpMax", async () => ({ HP_MAX_UNKNOWN: "not loaded", ...(await import("@/test/hpMaxFake")).hpMaxFake({ known: () => calls.hpKnown }) }));
 vi.mock("@/composables/rules/useRuleset", () => ({ useTableRuleset: () => ({ ruleset: { value: "2014" } }) }));
 
 vi.mock("@/composables/party/useParty", () => ({
-  useUpdatePartyMember: () => ({ mutateAsync: async (arg: unknown) => { calls.log.push({ update: arg }); } }),
+  useUpdatePartyMember: () => ({ mutateAsync: async (arg: unknown) => {
+      if (calls.updateFails) throw new Error("offline");
+      calls.log.push({ update: arg });
+    } }),
   useTakeSpellcastingRest: () => ({
     mutateAsync: async (arg: unknown) => {
       if (calls.restFails) throw new Error("Not that many hit dice left");
       calls.log.push({ rest: arg });
+      calls.afterRest?.();
     },
   }),
 }));
@@ -29,22 +37,22 @@ vi.mock("@/composables/useToast", () => ({
   useToast: () => ({ error: (m: unknown) => calls.errors.push(m), fromError: (e: Error) => e.message }),
 }));
 
-// The dialog is not under test: it confirms a short rest that rolled one die of class row c1 and healed 5.
+// The dialog is not under test: it confirms what `calls.dialog` says, by default a rest that rolled one die of class row c1 for 5.
 const Dialog = defineComponent({
   emits: ["confirm", "close"],
   setup(_p, { emit }) {
-    return () => h("button", { class: "confirm", onClick: () => emit("confirm", { current_hp: 15 }, { c1: 1 }) }, "confirm");
+    return () => h("button", { class: "confirm", onClick: () => emit("confirm", ...calls.dialog) }, "confirm");
   },
 });
 
 function mountButtons(member: Partial<PartyMember> = {}) {
   return mount(RestButtons, {
-    props: { member: { id: "pm1", rule_effects: [], saving_throw_proficiencies: [], ...member } as unknown as PartyMember },
+    props: { member: { id: "pm1", rule_effects: [], saving_throw_proficiencies: [], max_hp: 30, current_hp: 10, conditions: [], ...member } as unknown as PartyMember },
     global: { stubs: { RestDialog: Dialog } },
   });
 }
 
-beforeEach(() => { calls.log = []; calls.errors = []; calls.restFails = false; calls.rolled = []; calls.total = 12; });
+beforeEach(() => { calls.updateFails = false; calls.savesFail = false; calls.afterRest = null; calls.hpKnown = true; calls.dialog = [{}, { c1: 1 }, 5]; calls.log = []; calls.errors = []; calls.restFails = false; calls.rolled = []; calls.total = 12; });
 
 describe("RestButtons confirming a rest", () => {
   async function shortRest(w: ReturnType<typeof mountButtons>) {
@@ -67,6 +75,49 @@ describe("RestButtons confirming a rest", () => {
     await shortRest(mountButtons());
     expect(calls.log).toEqual([]);
     expect(calls.errors).toEqual(["Not that many hit dice left"]);
+  });
+
+  const written = () => calls.log.find((l): l is { update: { update: Record<string, unknown> } } => typeof l === "object" && l !== null && "update" in l)?.update.update;
+
+  // Bug caught: the number worked out from the character as it was before the rest, so a tracker that moved left it too low or too high.
+  it("heals to the maximum the rest leaves, not the one before it", async () => {
+    calls.dialog = [{}, {}, "full"];
+    const w = mountButtons({ conditions: [{ name: "Exhaustion", level: 4 }] as never });
+    calls.afterRest = () => { void w.setProps({ member: { ...w.props("member"), conditions: [] } as unknown as PartyMember }); };
+    await shortRest(w);
+    expect(written()).toMatchObject({ current_hp: 30 });
+  });
+
+  it("counts the conditions the rest itself writes", async () => {
+    calls.dialog = [{ conditions: [{ name: "Exhaustion", level: 4 }] }, {}, "full"];
+    await shortRest(mountButtons());
+    expect(written()).toMatchObject({ current_hp: 15 });
+  });
+
+  it("never heals a short rest past the maximum, and writes no hit points when nothing was healed", async () => {
+    calls.dialog = [{}, { c1: 1 }, 50];
+    await shortRest(mountButtons());
+    expect(written()).toMatchObject({ current_hp: 30 });
+    calls.log = [];
+    calls.dialog = [{}, {}, 0];
+    await shortRest(mountButtons());
+    expect(written()).toEqual({});
+  });
+
+  it("writes nothing from a maximum that is not known, and says the rest is done", async () => {
+    calls.hpKnown = false;
+    await shortRest(mountButtons());
+    expect(written()).toBeUndefined();
+    expect(String(calls.errors[0])).toContain("The rest is done");
+  });
+
+  // Bug caught: a rest that had been taken reported as not finished, so it was taken again and every tracker ticked twice.
+  it("says the rest is done when what follows it fails", async () => {
+    calls.updateFails = true;
+    calls.savesFail = true;
+    await shortRest(mountButtons());
+    expect(calls.errors).toHaveLength(2);
+    for (const e of calls.errors) expect(String(e)).toContain("The rest is done");
   });
 });
 

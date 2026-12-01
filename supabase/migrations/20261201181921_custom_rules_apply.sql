@@ -17,18 +17,22 @@ create function pg_temp.abilities(p_scope text) returns jsonb language sql as $$
     from (select lower(trim(s)) as a from regexp_split_to_table(coalesce(p_scope, ''), '[,;/ ]+') s) x
    where a in ('str', 'dex', 'con', 'int', 'wis', 'cha')
 $$;
+-- A number typed into the old editor, which took any: fractions, or nothing.
+create function pg_temp.num(p jsonb) returns numeric language sql as $$
+  select case when jsonb_typeof(p) = 'number' then (p #>> '{}')::numeric end
+$$;
 create function pg_temp.effect(e jsonb) returns jsonb language sql as $$
   select case e ->> 'type'
-    when 'speed' then case when coalesce((e ->> 'value')::numeric, 0) <> 0 then jsonb_build_object('kind', 'speed', 'mode', 'all', 'op', 'add',
-      'value', jsonb_build_array(jsonb_build_object('kind', 'flat', 'value', -abs((e ->> 'value')::numeric)))) end
+    when 'speed' then case when coalesce(pg_temp.num(e -> 'value'), 0) <> 0 then jsonb_build_object('kind', 'speed', 'mode', 'all', 'op', 'add',
+      'value', jsonb_build_array(jsonb_build_object('kind', 'flat', 'value', -abs(pg_temp.num(e -> 'value'))))) end
     when 'disadvantage_checks' then jsonb_build_object('kind', 'd20_mode', 'mode', 'disadvantage', 'test', jsonb_build_object('roll', 'check') || pg_temp.abilities(e ->> 'scope'))
     when 'disadvantage_saves' then jsonb_build_object('kind', 'd20_mode', 'mode', 'disadvantage', 'test', jsonb_build_object('roll', 'save') || pg_temp.abilities(e ->> 'scope'))
-    when 'exhaustion' then case when (e ->> 'value')::numeric between 1 and 6 then jsonb_build_object('kind', 'condition', 'name', 'Exhaustion', 'level', (e ->> 'value')::int) end
+    when 'exhaustion' then case when pg_temp.num(e -> 'value') between 1 and 6 then jsonb_build_object('kind', 'condition', 'name', 'Exhaustion', 'level', round(pg_temp.num(e -> 'value'))::int) end
     -- A save named no moment to roll it; a long rest is when a tracker of this kind is checked.
-    when 'save' then case when lower(e ->> 'ability') in ('str', 'dex', 'con', 'int', 'wis', 'cha') then jsonb_build_object('kind', 'prompt_save', 'trigger', 'long_rest',
-      'ability', lower(e ->> 'ability'), 'on_fail', '[]'::jsonb,
-      'dc', jsonb_build_array(jsonb_build_object('kind', 'flat', 'value', coalesce((e ->> 'dcBase')::int, 10)))
-            || case when (e ->> 'dcAddTracker')::boolean then '[{"kind": "tracker"}]'::jsonb else '[]'::jsonb end) end
+    when 'save' then case when lower(trim(e ->> 'ability')) in ('str', 'dex', 'con', 'int', 'wis', 'cha') then jsonb_build_object('kind', 'prompt_save', 'trigger', 'long_rest',
+      'ability', lower(trim(e ->> 'ability')), 'on_fail', '[]'::jsonb,
+      'dc', jsonb_build_array(jsonb_build_object('kind', 'flat', 'value', coalesce(round(pg_temp.num(e -> 'dcBase'))::int, 10)))
+            || case when e -> 'dcAddTracker' = 'true'::jsonb then '[{"kind": "tracker"}]'::jsonb else '[]'::jsonb end) end
     when 'note' then case when nullif(trim(e ->> 'label'), '') is not null then jsonb_build_object('kind', 'note', 'text', e ->> 'label') end
   end
 $$;
@@ -54,6 +58,31 @@ alter table public.party_member_tracker_state
 delete from public.party_member_tracker_state where rule_id is null;
 alter table public.party_member_tracker_state drop column rule_key, alter column rule_id set not null;
 
+-- The policies without the branch for a row that belongs to no rule.
+drop policy party_member_tracker_state_select on public.party_member_tracker_state;
+create policy party_member_tracker_state_select on public.party_member_tracker_state for select using (
+  private.is_campaign_dm(campaign_id)
+  or exists (select 1 from public.campaigns c where c.id = party_member_tracker_state.campaign_id and c.user_id = (select auth.uid()))
+  or (exists (select 1 from public.campaign_members cm where cm.campaign_id = party_member_tracker_state.campaign_id and cm.user_id = (select auth.uid()))
+      and exists (select 1 from public.rules r where r.id = party_member_tracker_state.rule_id and r.is_player_visible)));
+drop policy party_member_tracker_state_insert on public.party_member_tracker_state;
+create policy party_member_tracker_state_insert on public.party_member_tracker_state for insert with check (
+  private.is_campaign_dm(campaign_id)
+  or (exists (select 1 from public.campaign_members cm where cm.campaign_id = party_member_tracker_state.campaign_id
+                 and cm.user_id = (select auth.uid()) and cm.party_member_id = party_member_tracker_state.party_member_id)
+      and exists (select 1 from public.rules r where r.id = party_member_tracker_state.rule_id and r.is_player_visible)));
+drop policy party_member_tracker_state_update on public.party_member_tracker_state;
+create policy party_member_tracker_state_update on public.party_member_tracker_state for update using (
+  private.is_campaign_dm(campaign_id)
+  or (exists (select 1 from public.campaign_members cm where cm.campaign_id = party_member_tracker_state.campaign_id
+                 and cm.user_id = (select auth.uid()) and cm.party_member_id = party_member_tracker_state.party_member_id)
+      and exists (select 1 from public.rules r where r.id = party_member_tracker_state.rule_id and r.is_player_visible)))
+  with check (
+  private.is_campaign_dm(campaign_id)
+  or (exists (select 1 from public.campaign_members cm where cm.campaign_id = party_member_tracker_state.campaign_id
+                 and cm.user_id = (select auth.uid()) and cm.party_member_id = party_member_tracker_state.party_member_id)
+      and exists (select 1 from public.rules r where r.id = party_member_tracker_state.rule_id and r.is_player_visible)));
+
 -- ── What applies to a character ─────────────────────────────────────────────
 
 -- A whole number out of a rule's JSON, which is the DM's to write: anything else is the given number, never an error that fails every read.
@@ -64,13 +93,20 @@ create function private.json_int(p_value jsonb, p_else integer) returns integer
   select case when jsonb_typeof(p_value) = 'number' then greatest(-100000, least(100000, trunc((p_value #>> '{}')::numeric)))::integer else p_else end;
 $$;
 
+-- A value kept between a tracker's ends; an end that is not a number holds nothing back.
+create function private.tracker_clamp(p_tracker jsonb, p_value integer) returns integer
+    language sql immutable
+    set search_path to ''
+    as $$
+  select greatest(private.json_int(p_tracker -> 'min', null), least(private.json_int(p_tracker -> 'max', null), p_value));
+$$;
+
 -- A tracker's value for a character with no saved state: where it starts, else its lowest (the browser's trackerInitialValue).
 create function private.tracker_start(p_tracker jsonb) returns integer
     language sql immutable
     set search_path to ''
     as $$
-  select greatest(private.json_int(p_tracker -> 'min', 0), least(private.json_int(p_tracker -> 'max', 0),
-           private.json_int(p_tracker -> 'start', private.json_int(p_tracker -> 'min', 0))));
+  select private.tracker_clamp(p_tracker, private.json_int(p_tracker -> 'start', private.json_int(p_tracker -> 'min', 0)));
 $$;
 
 -- The level a value stands at: the highest threshold it reaches. A threshold is a number, or an ability whose modifier is it.
@@ -88,6 +124,20 @@ create function private.tracker_level(p_tracker jsonb, p_value integer, p_member
    order by t.threshold desc limit 1;
 $$;
 
+-- The effects without the words a DM wrote about them, inside a save's failure too.
+create function private.without_notes(p_effects jsonb) returns jsonb
+    language plpgsql immutable
+    set search_path to ''
+    as $$
+begin
+  return coalesce((
+    select jsonb_agg(case when jsonb_typeof(e.value -> 'on_fail') = 'array'
+                          then jsonb_set(e.value, '{on_fail}', private.without_notes(e.value -> 'on_fail')) else e.value end order by e.ord)
+      from jsonb_array_elements(private.as_array(p_effects)) with ordinality e(value, ord)
+     where e.value ->> 'kind' is distinct from 'note'), '[]'::jsonb);
+end;
+$$;
+
 -- The effects of every tracker of the character's table, at the value the character has. A definer, because a rule the DM keeps hidden
 -- applies to the player's rolls all the same: without its name and its notes, and without its value unless a number is made from it. Asked only about a character the caller can read (below).
 create function private.member_rule_effects(p_member_id uuid) returns jsonb
@@ -103,9 +153,8 @@ create function private.member_rule_effects(p_member_id uuid) returns jsonb
     left join public.party_member_tracker_state s on s.party_member_id = pm.id and s.rule_id = r.id
     cross join lateral (select coalesce(s.value, private.tracker_start(r.tracker)) as value) v
     cross join lateral (select private.tracker_level(r.tracker, v.value, pm) as level) lv
-    cross join lateral (select jsonb_agg(e.value order by e.ord) as effects
-                          from jsonb_array_elements(private.as_array(lv.level -> 'effects')) with ordinality e(value, ord)
-                         where r.is_player_visible or e.value ->> 'kind' is distinct from 'note') fx
+    cross join lateral (select nullif(case when r.is_player_visible then private.as_array(lv.level -> 'effects')
+                                           else private.without_notes(lv.level -> 'effects') end, '[]'::jsonb) as effects) fx
    where pm.id = p_member_id and fx.effects is not null;
 $$;
 
@@ -117,7 +166,7 @@ create function public.rule_effects(p public.party_members) returns jsonb
 $$;
 comment on function public.rule_effects(public.party_members) is 'What the custom rules of its table do to a character now: [{rule_id, label (null when the DM keeps the rule hidden), value, effects}]. Served by PostgREST as the computed field `rule_effects`.';
 
-revoke execute on function private.json_int(jsonb, integer), private.tracker_start(jsonb), private.tracker_level(jsonb, integer, public.party_members), private.member_rule_effects(uuid) from public, anon;
+revoke execute on function private.json_int(jsonb, integer), private.tracker_clamp(jsonb, integer), private.without_notes(jsonb), private.tracker_start(jsonb), private.tracker_level(jsonb, integer, public.party_members), private.member_rule_effects(uuid) from public, anon;
 grant execute on function private.member_rule_effects(uuid) to authenticated, service_role;
 revoke execute on function public.rule_effects(public.party_members) from public, anon;
 grant execute on function public.rule_effects(public.party_members) to authenticated, service_role;
@@ -129,19 +178,16 @@ create function private.tick_trackers(p_member_id uuid, p_rest text) returns voi
     set search_path to ''
     as $$
   insert into public.party_member_tracker_state (party_member_id, campaign_id, rule_id, value)
-  select pm.id, pm.campaign_id, r.id, private.tracker_start(r.tracker) + t.delta
+  select pm.id, pm.campaign_id, r.id, private.tracker_clamp(r.tracker, private.tracker_start(r.tracker) + t.delta)
     from public.party_members pm
     join public.rules r on r.campaign_id = pm.campaign_id
     cross join lateral (select private.json_int(r.tracker -> 'triggers' -> k.key, 0) as delta
                           from (select case p_rest when 'long' then 'onLongRest' else 'onShortRest' end as key) k) t
    where pm.id = p_member_id and t.delta <> 0
-  on conflict (party_member_id, rule_id) do update set value = party_member_tracker_state.value + (excluded.value
-    - (select private.tracker_start(r.tracker) from public.rules r where r.id = excluded.rule_id));
-  update public.party_member_tracker_state s
-     set value = greatest(private.json_int(r.tracker -> 'min', 0), least(private.json_int(r.tracker -> 'max', 0), s.value))
-    from public.rules r
-   where s.party_member_id = p_member_id and r.id = s.rule_id
-     and s.value not between private.json_int(r.tracker -> 'min', 0) and private.json_int(r.tracker -> 'max', 0);
+  on conflict (party_member_id, rule_id) do update set value = (
+    select private.tracker_clamp(r.tracker, party_member_tracker_state.value
+             + private.json_int(r.tracker -> 'triggers' -> (case p_rest when 'long' then 'onLongRest' else 'onShortRest' end), 0))
+      from public.rules r where r.id = excluded.rule_id);
 $$;
 revoke execute on function private.tick_trackers(uuid, text) from public, anon, authenticated;
 

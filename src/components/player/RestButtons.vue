@@ -46,6 +46,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import RestDialog from "@/components/player/RestDialog.vue";
 import RestSaveDialog from "@/components/player/RestSaveDialog.vue";
 import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
+import { HP_MAX_UNKNOWN, useMemberHpMax } from "@/composables/party/useHpMax";
 import { useRollsAtTheRoll } from "@/composables/party/useRollsAtTheRoll";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
 import { savingThrowEntries } from "@/rules/characterChecks";
@@ -67,6 +68,7 @@ const saveResults = ref<Record<string, { total: number; passed: boolean }>>({});
 const rollingSave = ref(false);
 
 const { mutateAsync: updateMember } = useUpdatePartyMember();
+const { hpWith, readyToWrite } = useMemberHpMax(() => props.member);
 const { mutateAsync: takeSpellcastingRest } = useTakeSpellcastingRest();
 const toast = useToast();
 const resting = ref(false);
@@ -98,21 +100,41 @@ async function rollSave(prompt: RestPrompt) {
   }
 }
 
-async function onRestConfirm(update: PartyMemberUpdate, hitDice: Record<string, number>) {
-  const completedRest = restDialog.value;
+/** The hit points the rest leaves, from the maximum it leaves. Null when it heals nothing. */
+async function healedHp(update: PartyMemberUpdate, healing: number | "full"): Promise<number | null> {
+  if (healing === 0) return null;
+  await nextTick();
+  if (!(await readyToWrite())) throw new Error(HP_MAX_UNKNOWN);
+  const hp = hpWith(update.conditions ?? undefined);
+  return healing === "full" ? hp.max : Math.min(hp.max, hp.current + healing);
+}
+
+async function onRestConfirm(update: PartyMemberUpdate, hitDice: Record<string, number>, healing: number | "full") {
+  const rest = restDialog.value;
+  if (rest === null) return;
   restDialog.value = null;
   resting.value = true;
   try {
-    if (completedRest) {
-      // The rest comes first: it spends the hit dice and refuses what is not there, and the healing they rolled is written only
-      // once it has succeeded (a refused die must not still heal). spell_slots/resources_used are restored server-side too, and
-      // RestDialog does not emit them: `update` carries only non-spell fields.
-      await takeSpellcastingRest({ partyMemberId: props.member.id, rest: completedRest, hitDice });
-    }
-    await updateMember({ id: props.member.id, update });
-    if (completedRest) await askRestSaves(completedRest);
+    // The rest comes first: it spends the hit dice and refuses what is not there, and the healing they rolled is written only
+    // once it has succeeded (a refused die must not still heal). spell_slots/resources_used are restored server-side too, and
+    // RestDialog does not emit them: `update` carries only non-spell fields.
+    await takeSpellcastingRest({ partyMemberId: props.member.id, rest, hitDice });
   } catch (e) {
     toast.error(toast.fromError(e, "Couldn't finish the rest."));
+    resting.value = false;
+    return;
+  }
+  // The rest is taken from here on, and taking it again would tick every tracker again, so what fails now says what is left to do.
+  try {
+    const current_hp = await healedHp(update, healing);
+    await updateMember({ id: props.member.id, update: current_hp === null ? update : { ...update, current_hp } });
+  } catch (e) {
+    toast.error(`The rest is done, but hit points and conditions were not saved. Set them on the sheet. ${toast.fromError(e, "")}`.trim());
+  }
+  try {
+    await askRestSaves(rest);
+  } catch (e) {
+    toast.error(`The rest is done, but its saves could not be asked for. ${toast.fromError(e, "")}`.trim());
   } finally {
     resting.value = false;
   }
