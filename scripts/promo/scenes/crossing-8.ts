@@ -5,7 +5,8 @@ import { FERRY_TUNE, FRAME, sound, spoken, stage } from "./stage.ts";
 const LOOP = 28;
 const PUSH = 0.3;
 const { on, lookAt, drawn, k } = stage({ k: 1.4, push: PUSH, loop: LOOP });
-const LIGHT = 6.4;
+/** Seconds the old number takes to come clear: it is done as the voice says to look. */
+const CLEARER = 8.2;
 const STONE = { depth: 1.05, anchor: { x: 0.5, y: 1490 / 1536 }, at: on(300, 1290), width: 1024 * (640 / 1343) * k } as const;
 
 export const crossing8: ReelScene = {
@@ -27,8 +28,9 @@ export const crossing8: ReelScene = {
   stack: [
     { kind: "layer", id: "plate", src: "crs8-plate.png", depth: 1, anchor: { x: 0.5, y: 0.5 }, at: on(512, 768), width: drawn },
     { kind: "layer", id: "milestone", src: "crs8-milestone.png", ...STONE, shadow: { rx: 190, ry: 20, opacity: 0.4, dx: -20 } },
-    // What was there before: rubbed out, and found again by the low light.
-    { kind: "layer", id: "old", src: "crs8-old.png", ...STONE, moment: { change: { kind: "appear", reveal: { kind: "wipe", from: "right" } }, duration: 2.2, hold: 20, onTap: true, at: LIGHT } },
+    // What was there before: on the stone from the first second, barely, and slowly clearer as the camera comes near.
+    { kind: "layer", id: "old-trace", src: "crs8-old.png", ...STONE, opacity: 0.22 },
+    { kind: "layer", id: "old", src: "crs8-old.png", ...STONE, moment: { change: { kind: "appear", reveal: { kind: "fade" } }, duration: CLEARER, hold: 9, onTap: true, at: 0.6 } },
     { kind: "layer", id: "carving", src: "crs8-carving.png", ...STONE },
     { kind: "layer", id: "reeds", src: "crs8-reeds.png", depth: 1.28, anchor: { x: 0.5, y: 1 }, at: on(600, 1600), width: 1.05 * drawn, motions: [{ kind: "sway", angle: 0.6, period: 4 }] },
   ],
