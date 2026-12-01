@@ -1,6 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CurrencyConfig } from "../currency.ts";
 import { wrapUserInput } from "../ai-prompt.ts";
+import { splitItemRef } from "../../../../src/lib/itemRef.ts";
+import { heldName } from "../../../../src/rules/items/heldItem.ts";
+import { heldPrice } from "../../../../src/rules/items/magicItemPrice.ts";
+import { randomBaseRef } from "../../../../src/rules/items/randomBase.ts";
+import type { ItemBases } from "../../../../src/types/itemRules.types.ts";
 import { budgetFor, canAttune, MAGIC_ONLY_TYPES, rarityIndex } from "./budget.ts";
 import { laneFor, rarityCeiling, RARITY_ORDER, unitValue, type InventionCandidate, type InventionDraft } from "./validate.ts";
 import {
@@ -20,7 +25,7 @@ export const MATERIAL_TYPES: readonly ItemType[] = ["crafting_material", "trade_
 // thin the pool before the cap.
 const MATCH_COUNT = 40;
 const FALLBACK_COUNT = 40;
-const ITEM_COLUMNS = "id, name, rarity, item_type, cost, requires_attunement, charges";
+const ITEM_COLUMNS = "id, name, rarity, item_type, cost, requires_attunement, charges, bases";
 
 /** One item from either catalogue, before it is keyed for the model. */
 export interface CandidateRow {
@@ -33,6 +38,15 @@ export interface CandidateRow {
   requires_attunement: boolean;
   charges: number | null;
   spell_count: number;
+  /** What the entry comes on; null for an item that is its own thing. */
+  bases: ItemBases | null;
+  /** The base it is offered on, once one is chosen (`onBase`). */
+  base_library_item_id: string | null;
+}
+
+/** The entry as offered on a base: named and priced as the thing that would be made. */
+export function onBase(row: CandidateRow, base: { id: string; name: string; cost: string | null }): CandidateRow {
+  return { ...row, name: heldName(row, base), cost: heldPrice(row, base), base_library_item_id: base.id };
 }
 
 // ── Pure: filtering and keying ──────────────────────────────────────────────
@@ -82,7 +96,10 @@ export function keyCandidates(
     seen.add(name);
     out.push({
       key: `${prefix}${out.length + 1}`,
-      ref: row.source === "custom" ? { item_id: row.id } : { library_item_id: row.id },
+      ref: {
+        ...(row.source === "custom" ? { item_id: row.id } : { library_item_id: row.id }),
+        ...(row.base_library_item_id === null ? {} : { base_library_item_id: row.base_library_item_id }),
+      },
       name: row.name,
       rarity: row.rarity,
       item_type: row.item_type,
@@ -175,6 +192,8 @@ function toRow(source: CandidateRow["source"], raw: Raw): CandidateRow | null {
     charges: typeof raw.charges === "number" ? raw.charges : null,
     // library_items has no spell_ids column; a null spell_ids on items means none.
     spell_count: Array.isArray(raw.spell_ids) ? raw.spell_ids.length : 0,
+    bases: typeof raw.bases === "object" ? (raw.bases as ItemBases | null) : null,
+    base_library_item_id: null,
   };
 }
 
@@ -230,6 +249,21 @@ async function readLibrary(admin: SupabaseClient, s: Scope, ids: string[]): Prom
   return rows("library", data as Raw[] | null);
 }
 
+/** An entry that comes on bases is offered on one of them, picked at random: a recipe makes a Flame Tongue longsword, never a bare Flame Tongue. */
+export async function chooseBases(admin: SupabaseClient, candidates: readonly CandidateRow[], rng: () => number = Math.random): Promise<CandidateRow[]> {
+  const chosen = candidates.map((row) => ({ row, baseId: splitItemRef(randomBaseRef(row, rng)).baseId }));
+  const ids = [...new Set(chosen.flatMap((c) => (c.baseId === null ? [] : [c.baseId])))];
+  if (ids.length === 0) return [...candidates];
+  const { data, error } = await admin.from("library_items").select("id, name, cost").in("id", ids);
+  if (error) throw new Error(`library_items read: ${error.message}`);
+  const bases = new Map((data as { id: string; name: string; cost: string | null }[]).map((b) => [b.id, b]));
+  return chosen.flatMap(({ row, baseId }) => {
+    if (baseId === null) return [row];
+    const base = bases.get(baseId);
+    return base === undefined ? [] : [onBase(row, base)];
+  });
+}
+
 /** The RPCs rank; the full rows are re-read here, in rank order, custom first. */
 async function matched(
   admin: SupabaseClient,
@@ -267,7 +301,7 @@ async function matched(
     libraryIds.length > 0 ? readLibrary(admin, s, libraryIds) : Promise.resolve([]),
   ]);
   const byRank = (ids: string[]) => (a: CandidateRow, b: CandidateRow) => ids.indexOf(a.id) - ids.indexOf(b.id);
-  return [...customRows.sort(byRank(customIds)), ...libraryRows.sort(byRank(libraryIds))];
+  return chooseBases(admin, [...customRows.sort(byRank(customIds)), ...libraryRows.sort(byRank(libraryIds))]);
 }
 
 /** Retrieval failed or found nothing usable: the plain filtered query, ordered by name. */
@@ -291,7 +325,7 @@ async function plain(
   const [c, l] = await Promise.all([custom.order("name").limit(FALLBACK_COUNT), library.order("name").limit(FALLBACK_COUNT)]);
   if (c.error) throw new Error(`items read: ${c.error.message}`);
   if (l.error) throw new Error(`library_items read: ${l.error.message}`);
-  return [...rows("custom", c.data as Raw[] | null), ...rows("library", l.data as Raw[] | null)];
+  return chooseBases(admin, [...rows("custom", c.data as Raw[] | null), ...rows("library", l.data as Raw[] | null)]);
 }
 
 async function enabledSourceKeys(admin: SupabaseClient, campaignId: string): Promise<string[]> {

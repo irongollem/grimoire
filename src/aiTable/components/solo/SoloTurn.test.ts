@@ -84,6 +84,14 @@ describe("SoloTurn", () => {
     expect(turn().find('[data-testid="solo-carried"]').exists()).toBe(false);
   });
 
+  // Bug caught: the off-hand attack offered as the Action, without the ability modifier on its damage.
+  it("offers the weapon and not its off-hand attack", () => {
+    rows.list = [attack({}), attack({ key: "dagger:off", name: "Dagger (off hand)", offHand: true, bonusAction: true })];
+    const w = turn();
+    expect(w.text()).toContain("Shortsword");
+    expect(w.text()).not.toContain("off hand");
+  });
+
   // Bug caught: Attack offered after the Action is spent, so the server refuses a turn the player was invited to take.
   it("offers no live attack or action button once the Action is spent", () => {
     rows.list = [attack({})];
