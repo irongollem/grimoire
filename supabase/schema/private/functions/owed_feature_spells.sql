@@ -8,8 +8,8 @@ CREATE FUNCTION private.owed_feature_spells(p_member_id uuid) RETURNS TABLE(feat
     LANGUAGE sql STABLE
     SET search_path TO ''
     AS $_$
-  select distinct on (g.entry ->> 'spell_id', f.kind = 'species_trait')
-         f.id, coalesce(nullif(btrim(f.name), ''), 'Feature'), g.entry ->> 'spell_id',
+  select distinct on (given.spell_id, f.kind = 'species_trait')
+         f.id, coalesce(nullif(btrim(f.name), ''), 'Feature'), given.spell_id,
          case when f.kind = 'species_trait' then 'racial' else 'other' end,
          case when g.entry ->> 'casting_ability' in ('int', 'wis', 'cha') then g.entry ->> 'casting_ability' end,
          case when g.entry #>> '{free_cast,uses}' ~ '^[0-9]{1,2}$' then (g.entry #>> '{free_cast,uses}')::integer end,
@@ -19,12 +19,17 @@ CREATE FUNCTION private.owed_feature_spells(p_member_id uuid) RETURNS TABLE(feat
     join public.class_features f on f.id = held.feature_id
     cross join lateral jsonb_array_elements(case when jsonb_typeof(f.mechanics #> '{grants,spells}') = 'array'
                                                  then f.mechanics #> '{grants,spells}' else '[]'::jsonb end) as g(entry)
+    cross join lateral (select coalesce(
+        (select min(t.id) from public.library_spells s join public.library_spells t
+                on t.ruleset = pm.ruleset and t.conceptual_key = s.conceptual_key and t.level = s.level
+          where s.id = g.entry ->> 'spell_id' and s.ruleset is distinct from pm.ruleset having count(*) = 1),
+        g.entry ->> 'spell_id') as spell_id) given
    where held.class_name is null and f.kind <> 'feat'
-     and (exists (select 1 from public.library_spells s where s.id = g.entry ->> 'spell_id')
+     and (exists (select 1 from public.library_spells s where s.id = given.spell_id)
        or exists (select 1 from public.spells s
-                   where s.id::text = g.entry ->> 'spell_id'
+                   where s.id::text = given.spell_id
                      and (s.user_id = f.user_id or s.user_id in (pm.user_id, pm.owner_user_id) or s.campaign_id = pm.campaign_id)))
-   order by g.entry ->> 'spell_id', f.kind = 'species_trait', f.id;
+   order by given.spell_id, f.kind = 'species_trait', f.id;
 $_$;
 
 --

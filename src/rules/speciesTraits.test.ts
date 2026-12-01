@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { featureMapOfDrafts, traitLevelsOf } from "./speciesTraits";
+import type { ClassFeature } from "@/types/feature.types";
+import { featureMapOfDrafts, refreshedFeatureMap, refreshedTraitDrafts, traitLevelsOf } from "./speciesTraits";
 
 describe("featureMapOfDrafts", () => {
   // Bug caught: every trait listed at level 1 whatever the homebrewer set, so a level 3 spell was given to a level 1 character.
@@ -28,5 +29,34 @@ describe("traitLevelsOf", () => {
 
   it("reads nothing from no map", () => {
     expect(traitLevelsOf(null).size).toBe(0);
+  });
+});
+
+describe("refreshedFeatureMap", () => {
+  // Bug caught: a library re-seed moved every trait to level 1 and dropped the spells a species gives.
+  it("keeps each row's level and the rows no book names, lists a new one at level 1 and drops what the book dropped", () => {
+    const before = { "1": ["a", "gone"], "3": ["b", "innate"] };
+    expect(refreshedFeatureMap(before, ["a", "b", "new"], (id) => id !== "innate")).toEqual({ "1": ["a", "new"], "3": ["b", "innate"] });
+    expect(refreshedFeatureMap(null, ["a"], () => true)).toEqual({ "1": ["a"] });
+  });
+});
+
+describe("refreshedTraitDrafts", () => {
+  const row = (id: string, name: string, mechanics: unknown = {}) => ({ id, name, description: "old", mechanics }) as unknown as ClassFeature;
+  const spells = { grants: { spells: [{ spell_id: "srd_hellish_rebuke" }] } };
+
+  // Bug caught: importing a species again deleted the spells its DM gave it and moved a level 3 trait to level 1.
+  it("rewrites the words, keeps what a row does and its level, and keeps a row the publisher does not name", () => {
+    const drafts = refreshedTraitDrafts(
+      [{ name: "Darkvision", description: "new", mechanics: {} }, { name: "Brand new", description: "x", mechanics: {} }],
+      [row("dv", " darkvision ", spells), row("innate", "Innate spells", spells)],
+      { "1": ["innate"], "3": ["dv"] },
+    );
+    expect(drafts).toMatchObject([
+      { id: "dv", name: "Darkvision", description: "new", level: 3, mechanics: spells },
+      { name: "Brand new", description: "x" },
+      { id: "innate", name: "Innate spells", description: "old", level: 1, mechanics: spells },
+    ]);
+    expect(drafts).toHaveLength(3);
   });
 });

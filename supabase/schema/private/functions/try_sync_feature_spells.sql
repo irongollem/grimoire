@@ -9,6 +9,10 @@ CREATE FUNCTION private.try_sync_feature_spells(p_member_id uuid) RETURNS void
     SET search_path TO ''
     AS $$
 begin
+  -- A campaign being copied inserts its rows in no order a character could be read in; the copy syncs its characters at its end.
+  if current_setting('grimoire.copying_campaign', true) = 'on' then
+    return;
+  end if;
   perform private.sync_feature_spells(p_member_id);
 exception when others then
   raise warning 'sync_feature_spells: character % not synced (%)', p_member_id, sqlerrm;

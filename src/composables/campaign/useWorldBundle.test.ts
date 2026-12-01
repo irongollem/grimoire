@@ -881,6 +881,45 @@ describe("buildBundle", () => {
   });
 });
 
+describe("the homebrew spells a species' traits give, in a bundle (#911 wave 10)", () => {
+  const SPELL = "11111111-1111-4111-8111-111111111111";
+  beforeEach(() => {
+    fake.reset();
+    auth.user = { id: "importer" };
+    fake.seed("campaigns", [{ id: "camp-new", game_system: "dnd5e-2024" }, { id: "c1", game_system: "dnd5e-2024", allows_mixed_rulesets: false }]);
+  });
+  const species = { id: "sp1", name: "Saltborn", speed: { walk: 30 }, features: { "1": ["t1"] }, subraces: null };
+  const trait = { id: "t1", name: "Born Salt", kind: "species_trait", mechanics: { passive: [], grants: { spells: [{ spell_id: SPELL, casting_ability: "cha" }, { spell_id: "srd_light" }] } } };
+  const bundle = () => emptyBundle({ game_system: "dnd5e-2024", species: [species], species_traits: [trait], spells: [{ id: SPELL, name: "Salt Light" }, { id: "22222222-2222-4222-8222-222222222222", name: "Unrelated" }] });
+
+  // Bug caught: the imported trait named the exporter's spell, so it gave nobody the spell, or gave it beside the imported one.
+  it("points the imported trait at the imported spell, which is there before it, and brings no other spell", async () => {
+    await executeImport({ bundle: bundle(), includeTypes: new Set(["species"]), campaignId: "camp-new" });
+    const spells = fake.rows("spells");
+    expect(spells.map((sp) => sp.name)).toEqual(["Salt Light"]);
+    expect(spells[0]?.id).not.toBe(SPELL);
+    expect(fake.rows("class_features")[0]?.mechanics).toEqual({ passive: [], grants: { spells: [{ spell_id: spells[0]?.id, casting_ability: "cha" }, { spell_id: "srd_light" }] } });
+    const order = fake.calls.map((c) => c.target);
+    expect(order).toContain("spells");
+    expect(order.indexOf("spells")).toBeLessThan(order.indexOf("class_features"));
+  });
+
+  it("brings no spell for a species the importer already has", async () => {
+    fake.seed("species", [{ id: "mine", user_id: "importer", name: "Saltborn" }]);
+    await executeImport({ bundle: bundle(), includeTypes: new Set(["species"]), campaignId: "camp-new" });
+    expect(fake.rows("spells")).toEqual([]);
+  });
+
+  // Bug caught: a species exported without its characters left its spells behind.
+  it("carries them with an exported species, and no library spell", async () => {
+    fake.seed("species", [{ ...species, user_id: "exporter", campaign_id: "c1" }]);
+    fake.seed("class_features", [{ ...trait, user_id: "exporter", campaign_id: "c1" }]);
+    fake.seed("spells", [{ id: SPELL, user_id: "exporter", campaign_id: "c1", name: "Salt Light" }]);
+    const made = await buildBundle({ campaignId: "c1", name: "Mere", description: "", selection: new Map([["species", ["sp1"]]]) });
+    expect(made.spells?.map((sp) => sp.id)).toEqual([SPELL]);
+  });
+});
+
 describe("deities and pantheons in a bundle (#1119)", () => {
   beforeEach(() => {
     fake.reset();

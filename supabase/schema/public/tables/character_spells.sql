@@ -90,7 +90,7 @@ CREATE TRIGGER character_spells_guard_revised_preparation BEFORE UPDATE OF is_pr
 --
 -- Name: character_spells character_spells_guard_server_columns; Type: TRIGGER; Schema: public; Owner: -
 --
-CREATE TRIGGER character_spells_guard_server_columns BEFORE INSERT OR UPDATE OF granted_by_subclass, pick_was_prepared, pick_was_always_prepared, always_prepared, spell_id, source_type, source_class_id, source_label, party_member_id ON public.character_spells FOR EACH ROW EXECUTE FUNCTION private.guard_character_spell_server_columns();
+CREATE TRIGGER character_spells_guard_server_columns BEFORE INSERT OR UPDATE OF granted_by_subclass, granted_by_feature, pick_was_prepared, pick_was_always_prepared, always_prepared, spell_id, source_type, source_class_id, source_label, party_member_id ON public.character_spells FOR EACH ROW EXECUTE FUNCTION private.guard_character_spell_server_columns();
 
 --
 -- Name: character_spells character_spells_review_content_delete; Type: TRIGGER; Schema: public; Owner: -
