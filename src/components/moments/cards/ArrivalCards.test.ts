@@ -1,6 +1,6 @@
 import { mount, RouterLinkStub } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
-import type { ArrivalCardItem } from "@/composables/player/useArrivals";
+import type { ArrivalCardItem } from "@/composables/player/useArrivalCards";
 
 vi.mock("@/composables/useLowArt", async () => {
   const { ref } = await import("vue");

@@ -17,7 +17,7 @@ import { rollInitiativeValue, adoptedStatsFor } from "@/rules/encounterCombatLog
 import type { FightCommand } from "@/rules/fight/fightCommands";
 import { applyWithRageUpkeep } from "@/rules/fight/allies/rageUpkeep";
 import type { FightDeps } from "@/rules/fight/fightEvents";
-import { heldFightEffects } from "@/rules/fight/fightEffects";
+import { heldFightEffects } from "@/rules/fight/heldEffects";
 import { isTurnEvent, type FightEffect, type FightState } from "@/rules/fight/fightState";
 import { companionCombatant, idClock, spawnMonsters, spawnNpcs } from "@/rules/fight/fightSpawn";
 import type { ConfirmedFight, FightFrame } from "@/lib/encounters/fightSync";
