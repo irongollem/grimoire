@@ -42,6 +42,7 @@ insert into definer_registry (name, kind, reason) values
   ('admin_reopen_table', 'refuses', null),
   ('admin_set_user_plan', 'refuses', null),
   ('admin_set_user_suspended', 'refuses', null),
+  ('answer_event_save', 'refuses', null),
   ('apply_de_level', 'refuses', null),
   ('apply_level_up', 'refuses', null),
   ('approve_character_content', 'refuses', null),
