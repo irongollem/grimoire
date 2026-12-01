@@ -18,7 +18,6 @@ CREATE TABLE public.library_species (
     subraces jsonb,
     image_url text,
     focal_point jsonb,
-    is_shapeshifter boolean DEFAULT false NOT NULL,
     granted_spells jsonb DEFAULT '[]'::jsonb NOT NULL,
     avg_height text,
     avg_weight text,

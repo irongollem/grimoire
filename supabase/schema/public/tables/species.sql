@@ -20,7 +20,6 @@ CREATE TABLE public.species (
     focal_point jsonb,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    is_shapeshifter boolean DEFAULT false NOT NULL,
     granted_spells jsonb DEFAULT '[]'::jsonb NOT NULL,
     avg_height text,
     avg_weight text,

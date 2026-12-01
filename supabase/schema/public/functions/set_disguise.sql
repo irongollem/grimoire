@@ -2,9 +2,9 @@
 -- Read-only: never edit, never apply. Change the schema with a migration, then regenerate.
 
 --
--- Name: set_shapeshifter_appearance(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+-- Name: set_disguise(uuid, text); Type: FUNCTION; Schema: public; Owner: -
 --
-CREATE FUNCTION public.set_shapeshifter_appearance(member_id uuid, target_species text) RETURNS void
+CREATE FUNCTION public.set_disguise(member_id uuid, target_species text) RETURNS void
     LANGUAGE plpgsql
     SET search_path TO 'public'
     AS $$
@@ -24,6 +24,9 @@ begin
   if not found then
     raise exception 'Access denied';
   end if;
+  if not private.holds_unlock(member_id, 'disguise') then
+    raise exception 'This character has nothing that changes its appearance' using errcode = '42501';
+  end if;
   if not exists (select 1 from library_species where id = target_species)
      and not exists (select 1 from species where id::text = target_species) then
     raise exception 'No such species' using errcode = '22023';
@@ -33,8 +36,8 @@ end;
 $$;
 
 --
--- Name: FUNCTION set_shapeshifter_appearance(member_id uuid, target_species text); Type: ACL; Schema: public; Owner: -
+-- Name: FUNCTION set_disguise(member_id uuid, target_species text); Type: ACL; Schema: public; Owner: -
 --
-REVOKE ALL ON FUNCTION public.set_shapeshifter_appearance(member_id uuid, target_species text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.set_shapeshifter_appearance(member_id uuid, target_species text) TO authenticated;
-GRANT ALL ON FUNCTION public.set_shapeshifter_appearance(member_id uuid, target_species text) TO service_role;
+REVOKE ALL ON FUNCTION public.set_disguise(member_id uuid, target_species text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.set_disguise(member_id uuid, target_species text) TO authenticated;
+GRANT ALL ON FUNCTION public.set_disguise(member_id uuid, target_species text) TO service_role;

@@ -7707,7 +7707,6 @@ export type Database = {
           granted_spells: Json
           id: string
           image_url: string | null
-          is_shapeshifter: boolean
           languages: string[] | null
           name: string
           provenance: Json
@@ -7738,7 +7737,6 @@ export type Database = {
           granted_spells?: Json
           id: string
           image_url?: string | null
-          is_shapeshifter?: boolean
           languages?: string[] | null
           name: string
           provenance?: Json
@@ -7769,7 +7767,6 @@ export type Database = {
           granted_spells?: Json
           id?: string
           image_url?: string | null
-          is_shapeshifter?: boolean
           languages?: string[] | null
           name?: string
           provenance?: Json
@@ -14234,7 +14231,6 @@ export type Database = {
           granted_spells: Json
           id: string
           image_url: string | null
-          is_shapeshifter: boolean
           languages: string[] | null
           name: string
           provenance: Json
@@ -14265,7 +14261,6 @@ export type Database = {
           granted_spells?: Json
           id?: string
           image_url?: string | null
-          is_shapeshifter?: boolean
           languages?: string[] | null
           name: string
           provenance?: Json
@@ -14296,7 +14291,6 @@ export type Database = {
           granted_spells?: Json
           id?: string
           image_url?: string | null
-          is_shapeshifter?: boolean
           languages?: string[] | null
           name?: string
           provenance?: Json
@@ -16425,10 +16419,7 @@ export type Database = {
         }
         Returns: number
       }
-      clear_shapeshifter_appearance: {
-        Args: { member_id: string }
-        Returns: undefined
-      }
+      clear_disguise: { Args: { member_id: string }; Returns: undefined }
       clone_party_member: {
         Args: { p_party_member_id: string }
         Returns: string
@@ -18384,6 +18375,10 @@ export type Database = {
         }
       }
       set_demo_offered: { Args: { p_offered: boolean }; Returns: boolean }
+      set_disguise: {
+        Args: { member_id: string; target_species: string }
+        Returns: undefined
+      }
       set_embedding_provider: {
         Args: { p_model: string; p_provider: string }
         Returns: undefined
@@ -18420,10 +18415,6 @@ export type Database = {
       }
       set_quest_route_gate: {
         Args: { p_conditions: Json; p_edge_id: string; p_mode: string }
-        Returns: undefined
-      }
-      set_shapeshifter_appearance: {
-        Args: { member_id: string; target_species: string }
         Returns: undefined
       }
       set_spell_slot_used: {

@@ -8,14 +8,11 @@ CREATE FUNCTION public.sorcerer_level(p_member public.party_members) RETURNS int
     LANGUAGE sql STABLE
     SET search_path TO 'public'
     AS $$
-  select coalesce(
-    (select cc.levels from public.character_classes cc
-      where cc.party_member_id = p_member.id
-        and cc.class_name = 'Sorcerer'
-        and cc.class_definition_kind = 'system'
-      limit 1),
-    0
-  );
+  select coalesce(max(held.holder_level), 0)
+    from private.character_features(p_member.id) held
+    join public.class_features f on f.id = held.feature_id
+   where held.class_name is not null
+     and f.mechanics -> 'uses' ->> 'key' in ('sorcery_points', 'innate_sorcery');
 $$;
 
 --
