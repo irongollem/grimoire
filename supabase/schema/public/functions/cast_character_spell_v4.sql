@@ -2,9 +2,9 @@
 -- Read-only: never edit, never apply. Change the schema with a migration, then regenerate.
 
 --
--- Name: cast_character_spell_v4(uuid, integer, text, jsonb, jsonb, text[], uuid, jsonb, uuid); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cast_character_spell_v4(uuid, integer, text, jsonb, text[], uuid, jsonb, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
-CREATE FUNCTION public.cast_character_spell_v4(p_party_member_id uuid, p_slot_level integer, p_slot_pool text, p_slot_template jsonb DEFAULT NULL::jsonb, p_concentration_state jsonb DEFAULT NULL::jsonb, p_metamagic_names text[] DEFAULT '{}'::text[], p_character_spell_id uuid DEFAULT NULL::uuid, p_metamagic_choices jsonb DEFAULT '{}'::jsonb, p_parent_cast_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.cast_character_spell_v4(p_party_member_id uuid, p_slot_level integer, p_slot_pool text, p_concentration_state jsonb DEFAULT NULL::jsonb, p_metamagic_names text[] DEFAULT '{}'::text[], p_character_spell_id uuid DEFAULT NULL::uuid, p_metamagic_choices jsonb DEFAULT '{}'::jsonb, p_parent_cast_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $_$
@@ -297,9 +297,9 @@ begin
   end if;
 
   if not v_reactive and p_slot_level > 0 then
-    v_slots := public.spend_spell_slot(p_party_member_id, p_slot_level, p_slot_pool, p_slot_template);
+    v_slots := public.spend_spell_slot(p_party_member_id, p_slot_level, p_slot_pool);
   else
-    v_slots := v_member.spell_slots;
+    v_slots := public.spell_slots(v_member);
   end if;
 
   if v_reactive or p_concentration_state is null then
@@ -363,8 +363,8 @@ end;
 $_$;
 
 --
--- Name: FUNCTION cast_character_spell_v4(p_party_member_id uuid, p_slot_level integer, p_slot_pool text, p_slot_template jsonb, p_concentration_state jsonb, p_metamagic_names text[], p_character_spell_id uuid, p_metamagic_choices jsonb, p_parent_cast_id uuid); Type: ACL; Schema: public; Owner: -
+-- Name: FUNCTION cast_character_spell_v4(p_party_member_id uuid, p_slot_level integer, p_slot_pool text, p_concentration_state jsonb, p_metamagic_names text[], p_character_spell_id uuid, p_metamagic_choices jsonb, p_parent_cast_id uuid); Type: ACL; Schema: public; Owner: -
 --
-REVOKE ALL ON FUNCTION public.cast_character_spell_v4(p_party_member_id uuid, p_slot_level integer, p_slot_pool text, p_slot_template jsonb, p_concentration_state jsonb, p_metamagic_names text[], p_character_spell_id uuid, p_metamagic_choices jsonb, p_parent_cast_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.cast_character_spell_v4(p_party_member_id uuid, p_slot_level integer, p_slot_pool text, p_slot_template jsonb, p_concentration_state jsonb, p_metamagic_names text[], p_character_spell_id uuid, p_metamagic_choices jsonb, p_parent_cast_id uuid) TO authenticated;
-GRANT ALL ON FUNCTION public.cast_character_spell_v4(p_party_member_id uuid, p_slot_level integer, p_slot_pool text, p_slot_template jsonb, p_concentration_state jsonb, p_metamagic_names text[], p_character_spell_id uuid, p_metamagic_choices jsonb, p_parent_cast_id uuid) TO service_role;
+REVOKE ALL ON FUNCTION public.cast_character_spell_v4(p_party_member_id uuid, p_slot_level integer, p_slot_pool text, p_concentration_state jsonb, p_metamagic_names text[], p_character_spell_id uuid, p_metamagic_choices jsonb, p_parent_cast_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.cast_character_spell_v4(p_party_member_id uuid, p_slot_level integer, p_slot_pool text, p_concentration_state jsonb, p_metamagic_names text[], p_character_spell_id uuid, p_metamagic_choices jsonb, p_parent_cast_id uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.cast_character_spell_v4(p_party_member_id uuid, p_slot_level integer, p_slot_pool text, p_concentration_state jsonb, p_metamagic_names text[], p_character_spell_id uuid, p_metamagic_choices jsonb, p_parent_cast_id uuid) TO service_role;

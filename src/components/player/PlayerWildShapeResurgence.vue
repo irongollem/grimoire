@@ -50,17 +50,14 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import PlayerWildShapeSlotTrade from "@/components/player/PlayerWildShapeSlotTrade.vue";
 import { useWildShapeExchange, type WildShapeExchangeAction } from "@/composables/player/useWildShapeExchange";
 import { useToast } from "@/composables/useToast";
-import { slotPool } from "@/rules/spellSlots";
 import type { WildShapeRules } from "@/rules/wildshape";
 import type { PartyMember, SpellSlotEntry } from "@/types/party.types";
 
 // 2024 Wild Resurgence (druid level 5): trade a spell slot for a Wild Shape use
 // when none are left, or, once per long rest, a use for a level 1 slot.
-const { member, rules, slots, canManage } = defineProps<{
+const { member, rules, canManage } = defineProps<{
   member: PartyMember;
   rules: WildShapeRules;
-  /** The character's effective spell slots, which the server spends from when none are stored yet. */
-  slots: SpellSlotEntry[];
   canManage: boolean;
 }>();
 
@@ -70,11 +67,11 @@ const { mutateAsync, isPending: pending } = useWildShapeExchange();
 const used = computed(() => member.wildshapes_used ?? 0);
 const noUsesLeft = computed(() => rules.maxUses !== null && used.value >= rules.maxUses);
 const usesLeft = computed(() => rules.maxUses === null || used.value < rules.maxUses);
-const spendableSlots = computed(() => slots.filter((slot) => slot.used < slot.max));
+const spendableSlots = computed(() => member.spell_slots.filter((slot) => slot.used < slot.max));
 const slotTaken = computed(() => member.class_choices?.wild_resurgence_slot_taken === true);
 // The restored slot is a level 1 spell slot specifically, never a Pact or created one.
 const expendedLevelOne = computed(
-  () => slots.find((slot) => slot.level === 1 && slotPool(slot) === "spellcasting" && slot.used > 0) ?? null,
+  () => member.spell_slots.find((slot) => slot.level === 1 && slot.pool === "spellcasting" && slot.used > 0) ?? null,
 );
 const canTurnUseIntoSlot = computed(() => usesLeft.value && !slotTaken.value && expendedLevelOne.value !== null);
 
@@ -84,8 +81,7 @@ async function trade(action: WildShapeExchangeAction, slot: SpellSlotEntry) {
       partyMemberId: member.id,
       action,
       slotLevel: slot.level,
-      slotPool: slotPool(slot),
-      slotTemplate: slots,
+      slotPool: slot.pool,
     });
     toast.success(action === "slot_for_use" ? "Regained a Wild Shape use." : "Regained a level 1 spell slot.");
   } catch (error) {

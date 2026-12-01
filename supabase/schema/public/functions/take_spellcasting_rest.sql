@@ -10,7 +10,6 @@ CREATE FUNCTION public.take_spellcasting_rest(p_party_member_id uuid, p_rest tex
     AS $_$
 declare
   v_member public.party_members%rowtype;
-  v_slots jsonb := '[]'::jsonb;
   v_resources jsonb := '{}'::jsonb;
   v_choices jsonb;
   v_ruleset text;
@@ -25,18 +24,14 @@ begin
       where cm.user_id = (select auth.uid()) and cm.party_member_id = v_member.id)), false)
   then raise exception 'Access denied'; end if;
 
-  select coalesce(jsonb_agg(
-    case
-      when p_rest = 'long' and coalesce(slot ->> 'pool', 'spellcasting') = 'temporary' then null
-      when p_rest = 'long' and coalesce(slot ->> 'recovery', case when slot ->> 'pool' = 'pact' then 'short' else 'long' end) <> 'none'
-        then jsonb_set(slot, '{used}', '0'::jsonb, true)
-      when p_rest = 'short' and coalesce(slot ->> 'recovery', case when slot ->> 'pool' = 'pact' then 'short' else 'long' end) = 'short'
-        then jsonb_set(slot, '{used}', '0'::jsonb, true)
-      else slot
-    end order by ordinal
-  ) filter (where not (p_rest = 'long' and coalesce(slot ->> 'pool', 'spellcasting') = 'temporary')), '[]'::jsonb)
-  into v_slots
-  from jsonb_array_elements(coalesce(v_member.spell_slots, '[]'::jsonb)) with ordinality rows(slot, ordinal);
+  -- A long rest gives every slot back and ends the ones that were made; a short rest gives Pact Magic's back.
+  if p_rest = 'long' then
+    v_member.spell_slots_used := '{}'::jsonb;
+    v_member.temporary_spell_slots := '{}'::jsonb;
+  else
+    v_member.spell_slots_used := coalesce((select jsonb_object_agg(u.key, u.value) from jsonb_each(v_member.spell_slots_used) u
+                                            where u.key not like 'pact:%'), '{}'::jsonb);
+  end if;
 
   -- A short rest refills a short-rest pool, and gives a long-rest pool back
   -- its `short_rest_regain` uses (2024 Rage, Channel Divinity, Second Wind).
@@ -87,7 +82,8 @@ begin
     and not (p_rest = 'long' and kv.key like '%\_turn' escape '\');
 
   update public.party_members set
-    spell_slots = v_slots,
+    spell_slots_used = v_member.spell_slots_used,
+    temporary_spell_slots = v_member.temporary_spell_slots,
     class_resources = v_resources,
     class_choices = v_choices
   where id = p_party_member_id;
@@ -102,7 +98,7 @@ begin
     perform public.open_spell_change_windows(p_party_member_id, 'long_rest');
   end if;
 
-  return jsonb_build_object('spell_slots', v_slots, 'class_resources', v_resources, 'class_choices', v_choices);
+  return jsonb_build_object('spell_slots', public.spell_slots(v_member), 'class_resources', v_resources, 'class_choices', v_choices);
 end;
 $_$;
 

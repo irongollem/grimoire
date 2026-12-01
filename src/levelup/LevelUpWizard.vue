@@ -172,6 +172,7 @@
 
       <!-- Error -->
       <p v-if="requirementsError" class="text-body text-destructive">{{ requirementsError }}</p>
+      <p v-if="slotChangeError" class="text-body text-destructive">{{ slotChangeError }}</p>
       <p v-if="error" class="text-body text-destructive">{{ error }}</p>
 
       <!-- Confirm / Cancel -->
@@ -242,7 +243,7 @@ const {
   newClassDefinition, newClassDefinitionId, newClassDefinitionKind, chosenExistingEntry, memberClass,
   levelInChosenClass, exactClassDefinition, customClass, systemClass, subclassDefinitionId, subclassInput, needsSubclassChoice, castingInputsLoaded,
   customSubclass, allCustomSubclasses, campaignCustomSubclasses, newClassCandidates, ignoreMulticlassPrereqs, newClassPrereq,
-  newClassProficiencyGrants, classRows, rowCasting, campaignRulesData,
+  newClassProficiencyGrants, classRows, campaignRulesData,
 } = useLevelUpClassSelection(() => props.member);
 
 // The header names what the character is now, from its class rows ("Fighter", or "Fighter 4 / Wizard 3").
@@ -311,21 +312,18 @@ const pickedSubclass = computed(() => {
 
 // ── Spell slot computation (multiclass-aware) ──────────────────────────────────
 const {
-  chosenCasting, postLevelupSpellSlots, newSpellSlotSummary, spellsKnownGain, spellsKnownTotal,
+  chosenCasting, canCastSpells, newSpellSlotSummary, slotChangeError, spellsKnownGain, spellsKnownTotal,
   cantripsKnownGain, cantripsKnownTotal, requirementsReady, requirementsError, maxCastableLevel,
 } = useLevelUpSpellSlots({
   customClass: computed(() => customClass.value ?? null),
   systemClass,
   levelInChosenClass,
-  memberClassEntries: existingClassOptions,
-  isAddingNewClass,
   newClassName,
   chosenExistingEntry,
   ruleset,
   // The subclass picked at this level, else the one held: a third caster's slots, known
   // spells and cantrips are its subclass's (the server resolves it the same way).
   chosenSubclass: customSubclass,
-  rowCasting,
   // "system" default matches the server's coalesce(p_definition_kind,
   // 'system') — see spellPreparationPolicy.ts. Only an exactly-pinned
   // definition may claim "custom", so a custom class sharing an official
@@ -387,7 +385,7 @@ const {
   nextLevel,
   newProfBonus,
   weaponProficiencies,
-  canCastSpells: computed(() => postLevelupSpellSlots.value.length > 0),
+  canCastSpells,
   classHasSpellcasting: computed(() =>
     classHasSpellcastingProgression(customClass.value ?? systemClass.value) || chosenCasting.value?.source === "subclass"),
   armorProficiencies: armorTraining,
@@ -498,7 +496,6 @@ const { confirm, error, isPending } = useLevelUpConfirm({
   characterLevelAfter: levelAfter,
   hpGain,
   newHitDiceCount,
-  postLevelupSpellSlots,
   needsSubclassChoice,
   picks: resolved,
   classResources,

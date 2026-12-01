@@ -20,7 +20,6 @@ import {
 import type {
   SkillKey,
   PartyMember,
-  SpellSlotEntry,
   LevelChoiceEntry,
   LevelChoices,
 } from "@/types/party.types";
@@ -93,7 +92,6 @@ export interface BuildLevelUpPayloadInput {
   nextLevel: number;
   hpGain: number;
   newHitDiceCount: number;
-  postLevelupSpellSlots: SpellSlotEntry[];
   needsSubclassChoice: boolean;
   isAddingNewClass: boolean;
   newClassProficiencyGrants: string[];
@@ -144,7 +142,7 @@ function isEmptyRecord(record: LevelChoiceRecord): boolean {
 export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPayload {
   const {
     member, nextLevel, hpGain, newHitDiceCount,
-    postLevelupSpellSlots, needsSubclassChoice,
+    needsSubclassChoice,
     isAddingNewClass, newClassProficiencyGrants, memberClass,
     chosenExistingEntry, existingClassOptions, picks, classResources,
     subclassInput, subclassDefinitionId,
@@ -160,14 +158,7 @@ export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPay
     hit_dice_remaining: newHitDiceCount,
   };
 
-  // Spell slots — multiclass-aware combined table, preserving used counts.
-  if (postLevelupSpellSlots.length > 0) {
-    const existing = member.spell_slots ?? [];
-    update.spell_slots = postLevelupSpellSlots.map((s) => ({
-      ...s,
-      used: existing.find((e) => e.level === s.level)?.used ?? 0,
-    }));
-  }
+  // Spell slots are never written: the database derives them from the class rows this level-up writes.
 
   // Ability increases arrive already capped (an Ability Score Improvement stops at 20,
   // a feat at its own maximum), so applying them here and subtracting them on a

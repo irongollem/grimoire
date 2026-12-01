@@ -134,6 +134,8 @@ function partyMember(over: Partial<PartyMember> = {}): PartyMember {
     languages: [],
     weapon_masteries: [],
     spell_slots: [],
+    spell_slots_used: {},
+    temporary_spell_slots: {},
     current_location_id: null,
     days_without_food: 0,
     carry_capacity_override: null,

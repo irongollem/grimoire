@@ -28,7 +28,7 @@ function isSheetSpend(value: unknown): boolean {
   if (!isRecord(value) || typeof value.memberId !== "string") return false;
   const { slots, resources, innate } = value;
   return (
-    Array.isArray(slots) && slots.every((s) => isRecord(s) && typeof s.level === "number" && (s.pool === null || typeof s.pool === "string") && isCount(s.count)) &&
+    Array.isArray(slots) && slots.every((s) => isRecord(s) && typeof s.level === "number" && typeof s.pool === "string" && isCount(s.count)) &&
     Array.isArray(resources) && resources.every((r) => isRecord(r) && typeof r.key === "string" && isCount(r.count) && isRecord(r.fresh)) &&
     Array.isArray(innate) && innate.every((i) => isRecord(i) && typeof i.spellRowId === "string" && isCount(i.count))
   );

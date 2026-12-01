@@ -51,6 +51,8 @@ function member(overrides: Partial<PartyMember> = {}): PartyMember {
     languages: [],
     weapon_masteries: [],
     spell_slots: [],
+    spell_slots_used: {},
+    temporary_spell_slots: {},
     current_location_id: null,
     days_without_food: 0,
     carry_capacity_override: null,
@@ -73,7 +75,7 @@ describe("buildTableVitalsRows", () => {
 
   it("shows a member whose slots are all spent, remaining at zero rather than hidden", () => {
     const rows = buildTableVitalsRows([
-      member({ spell_slots: [{ level: 1, max: 2, used: 2 }] }),
+      member({ spell_slots: [{ level: 1, max: 2, used: 2, pool: "spellcasting", recovery: "long" }] }),
     ]);
     expect(rows).toEqual([
       {
@@ -133,9 +135,9 @@ describe("buildTableVitalsRows", () => {
     const rows = buildTableVitalsRows([
       member({
         spell_slots: [
-          { level: 1, max: 3, used: 0, pool: "pact" },
-          { level: 2, max: 1, used: 0 },
-          { level: 1, max: 4, used: 1 },
+          { level: 1, max: 3, used: 0, pool: "pact", recovery: "short" },
+          { level: 2, max: 1, used: 0, pool: "spellcasting", recovery: "long" },
+          { level: 1, max: 4, used: 1, pool: "spellcasting", recovery: "long" },
         ],
       }),
     ]);
@@ -148,40 +150,16 @@ describe("buildTableVitalsRows", () => {
 
   it("drops zero-max slots as legacy noise, not as something to show", () => {
     const rows = buildTableVitalsRows([
-      member({ spell_slots: [{ level: 1, max: 0, used: 0 }] }),
+      member({ spell_slots: [{ level: 1, max: 0, used: 0, pool: "spellcasting", recovery: "long" }] }),
     ]);
     expect(rows).toEqual([]);
-  });
-
-  it("filters malformed slot entries instead of throwing", () => {
-    const malformed = [
-      { level: 1, max: 4, used: 1 }, // valid — proves the good entry survives
-      { level: "one", max: 4, used: 0 }, // non-numeric level
-      { level: 2, max: 4 }, // missing used
-      null,
-      "not a slot",
-    ];
-    const rows = buildTableVitalsRows([
-      member({ spell_slots: malformed as unknown as PartyMember["spell_slots"] }),
-    ]);
-    expect(rows[0]!.slots).toEqual([{ level: 1, pool: "spellcasting", remaining: 3, max: 4 }]);
-  });
-
-  it("treats a non-array spell_slots blob as no slots, not an error", () => {
-    const rows = buildTableVitalsRows([
-      member({
-        spell_slots: { level: 1, max: 4, used: 0 } as unknown as PartyMember["spell_slots"],
-        class_resources: { ki: { current: 1, max: 4, rest: "short" } },
-      }),
-    ]);
-    expect(rows[0]!.slots).toEqual([]);
   });
 
   it("treats an array class_resources blob (wrong shape) as no resources", () => {
     const rows = buildTableVitalsRows([
       member({
         class_resources: ["ki"] as unknown as PartyMember["class_resources"],
-        spell_slots: [{ level: 1, max: 2, used: 0 }],
+        spell_slots: [{ level: 1, max: 2, used: 0, pool: "spellcasting", recovery: "long" }],
       }),
     ]);
     expect(rows[0]!.resources).toEqual([]);
@@ -215,7 +193,7 @@ describe("buildTableVitalsRows", () => {
   });
 
   it("never shows negative slots remaining when used exceeds max", () => {
-    const rows = buildTableVitalsRows([member({ spell_slots: [{ level: 1, max: 2, used: 5 }] })]);
+    const rows = buildTableVitalsRows([member({ spell_slots: [{ level: 1, max: 2, used: 5, pool: "spellcasting", recovery: "long" }] })]);
     expect(rows[0]!.slots[0]!.remaining).toBe(0);
   });
 
@@ -247,7 +225,7 @@ describe("buildTableVitalsRows", () => {
     const rows = buildTableVitalsRows([
       member({
         concentration: {} as unknown as PartyMember["concentration"],
-        spell_slots: [{ level: 1, max: 2, used: 0 }],
+        spell_slots: [{ level: 1, max: 2, used: 0, pool: "spellcasting", recovery: "long" }],
       }),
     ]);
     expect(rows[0]!.concentration).toBeNull();
@@ -255,7 +233,7 @@ describe("buildTableVitalsRows", () => {
 
   it("only rows members with something to show, preserving party order", () => {
     const nothing = member({ id: "pm-empty", name: "Bystander" });
-    const caster = member({ id: "pm-caster", name: "Caster", spell_slots: [{ level: 1, max: 2, used: 1 }] });
+    const caster = member({ id: "pm-caster", name: "Caster", spell_slots: [{ level: 1, max: 2, used: 1, pool: "spellcasting", recovery: "long" }] });
     const monk = member({
       id: "pm-monk",
       name: "Monk",

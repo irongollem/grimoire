@@ -221,7 +221,6 @@ import { computeSpellcastingByClass } from "@/rules/spellcastingByClass";
 import { castingFor, castingListName, limitAtClassLevel, subclassPreparedLimit } from "@/rules/subclassCasting";
 import { provideCharacterRuleset, useRuleset } from "@/composables/rules/useRuleset";
 import { getSpellPreparationPolicy, policyValueAtLevel } from "@/rules/spellPreparationPolicy";
-import { deriveEffectiveSpellSlots } from "@/rules/spellSlots";
 import { useRulesetReviews, useAcknowledgeRulesetReviews } from "@/composables/player/useRulesetReviews";
 import { useToast } from "@/composables/useToast";
 
@@ -358,20 +357,8 @@ const browseCasterType = computed(() =>
 // levels not yet given to a class, which prepare and know nothing.
 const memberLevel = computed(() => Math.max(1, levelsSpent(characterClasses.value)));
 
-// Effective spell slots — multiclass-aware: combines class levels per PHB.
-// Falls back to per-class progression for single-class characters.
-const effectiveSpellSlots = computed(() => {
-  const m = member.value;
-  // casterType 'none' means no spellcasting class at all.
-  if (!m || casterType.value === "none") return [];
-  return deriveEffectiveSpellSlots(
-    m,
-    characterClasses.value ?? [],
-    ruleset.value,
-    (entry) => definitionFor(entry),
-    (entry) => subclassOfEntry(entry),
-  );
-});
+// The character's slots, as the database derives them from every class row (multiclass, Pact and created slots included).
+const effectiveSpellSlots = computed(() => member.value?.spell_slots ?? []);
 
 // Spell attack bonus and save DC
 

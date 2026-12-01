@@ -1,5 +1,5 @@
 import type { PartyMember, SpellSlotEntry } from "@/types/party.types";
-import { slotPool, type SpellSlotPool } from "@/rules/spellSlots";
+import type { SpellSlotPool } from "@/rules/spellSlots";
 
 /**
  * The Table Vitals dashboard card's row shape (#764): remaining spell slots,
@@ -8,13 +8,13 @@ import { slotPool, type SpellSlotPool } from "@/rules/spellSlots";
  * surface (it already owns HP, AC, conditions and passive scores).
  *
  * Kept pure and apart from the widget for the same reason as
- * `dmScreenCard.ts`: `spell_slots`, `class_resources` and `concentration` are
- * jsonb, so nothing here can trust that a row actually matches its declared
- * TypeScript shape — a hand-edited row, a pre-migration character, or a bug
- * upstream can hand back something that doesn't parse. Structural validation
- * belongs in one place that's cheap to test, not spread across a mounted
- * card. Every reducer below treats its column as `unknown` on purpose, even
- * though `PartyMember` promises a narrower type.
+ * `dmScreenCard.ts`: `class_resources` and `concentration` are stored jsonb,
+ * so nothing here can trust that a row actually matches its declared
+ * TypeScript shape — a hand-edited row or a bug upstream can hand back
+ * something that doesn't parse. Structural validation belongs in one place
+ * that's cheap to test, not spread across a mounted card. Those two reducers
+ * treat their column as `unknown` on purpose; `spell_slots` is not stored at
+ * all but derived by the database from the class rows, so it is read as typed.
  */
 
 export interface TableVitalsSlotGroup {
@@ -52,45 +52,21 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
-/**
- * `member.spell_slots` is typed as `SpellSlotEntry[]`, but that promise is
- * made by the TS layer, not the database — a jsonb column can hold anything.
- * A slot with `max <= 0` is legacy noise (`spellSlotsFromProgression` in
- * `src/rules/spellSlots.ts` never emits one), not a slot worth a row, so it
- * is dropped along with anything that fails to parse as a slot at all.
- */
-function validSlots(raw: unknown): SpellSlotEntry[] {
-  if (!Array.isArray(raw)) return [];
-  return raw.filter((entry): entry is SpellSlotEntry => {
-    if (typeof entry !== "object" || entry === null) return false;
-    const candidate = entry as Record<string, unknown>;
-    return (
-      isFiniteNumber(candidate.level) &&
-      isFiniteNumber(candidate.max) &&
-      isFiniteNumber(candidate.used) &&
-      candidate.max > 0
-    );
-  });
-}
-
 /** Matches the reading order `PlayerMySpells.vue` already uses for slot pips:
  *  by level, then the caster's default pool before any special one. */
 const POOL_ORDER: Record<SpellSlotPool, number> = {
   spellcasting: 0,
   pact: 1,
   temporary: 2,
-  feature: 3,
 };
 
-function slotGroups(raw: unknown): TableVitalsSlotGroup[] {
-  return validSlots(raw)
+/** `member.spell_slots` is derived by the database from the class rows, so it is read as typed; a pool with no slots is no row. */
+function slotGroups(slots: readonly SpellSlotEntry[]): TableVitalsSlotGroup[] {
+  return slots
+    .filter((slot) => slot.max > 0)
     .map((slot) => ({
       level: slot.level,
-      // Reuses `slotPool` (src/rules/spellSlots.ts) rather than re-deriving
-      // the "legacy rows omit `pool`" default — that interpretation already
-      // lives in one place and every other slot-consuming component reads it
-      // through this function.
-      pool: slotPool(slot),
+      pool: slot.pool,
       remaining: Math.max(0, slot.max - slot.used),
       max: slot.max,
     }))

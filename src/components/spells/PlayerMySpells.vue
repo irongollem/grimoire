@@ -370,7 +370,7 @@ import SpellUpcastPicker from "@/components/spells/SpellUpcastPicker.vue";
 import SpellEffectResolver from "@/components/spells/SpellEffectResolver.vue";
 import { countPreparedAgainstLimit } from "@/rules/preparedSpellCount";
 import { castDamageRolls } from "@/rules/spellDamageScaling";
-import { availableSlotsForSpell, canCastWithSlot, slotPool, type SpellSlotPool } from "@/rules/spellSlots";
+import { availableSlotsForSpell, canCastWithSlot, type SpellSlotPool } from "@/rules/spellSlots";
 import { useToast } from "@/composables/useToast";
 import { useRuleset } from "@/composables/rules/useRuleset";
 import { canAutoRollSpellEffect, canCastAsRitual, ROLL_BY_HAND_HINT, ROLL_BY_HAND_NOTICE } from "@/rules/spellcastingPolicy";
@@ -447,7 +447,7 @@ const pendingResolution = ref<{ spell: Spell; castLevel: number; modifier: numbe
 const { setSlotUsed: writeSlotUsed } = useSpellSlotWrite();
 async function setSlotUsed(target: SpellSlotEntry, used: number) {
   if (!props.partyMemberId) return;
-  await writeSlotUsed({ id: props.partyMemberId, spell_slots: props.spellSlots }, target, used);
+  await writeSlotUsed({ id: props.partyMemberId }, target, used);
 }
 
 // ── Multiclass-aware stat lookup ───────────────────────────────────────────────
@@ -549,7 +549,6 @@ async function applyReactiveMetamagic(entry: CharacterSpellEntry, name: string) 
       partyMemberId: props.partyMemberId,
       slotLevel: 0,
       pool: "spellcasting",
-      slotTemplate: props.spellSlots,
       metamagicName: name,
       characterSpellId: entry.id,
       parentCastId,
@@ -679,7 +678,7 @@ function startCast(entry: CharacterSpellEntry) {
   const available = availableSlotsForSpell(base, props.spellSlots);
   // One valid option uses that actual slot level (important for Pact Magic).
   if (available.length === 1) {
-    void castSpell(entry, available[0].level, { pool: slotPool(available[0]) });
+    void castSpell(entry, available[0].level, { pool: available[0].pool });
     return;
   }
   // Multiple levels available → show picker
@@ -690,7 +689,7 @@ function confirmCast(slot: SpellSlotEntry) {
   if (!pendingCastEntry.value) return;
   const entry = pendingCastEntry.value;
   pendingCastEntry.value = null;
-  void castSpell(entry, slot.level, { pool: slotPool(slot) });
+  void castSpell(entry, slot.level, { pool: slot.pool });
 }
 
 async function rollSpellDamage(entry: CharacterSpellEntry, castLevel: number, damageTypeOverride?: string | null) {
@@ -774,7 +773,6 @@ async function castSpell(
       partyMemberId: props.partyMemberId,
       slotLevel: isRitual ? 0 : castLevel,
       pool: options.pool ?? "spellcasting",
-      slotTemplate: props.spellSlots,
       concentrationState,
       metamagicNames,
       metamagicChoices: transmutedType ? { transmuted_damage_type: transmutedType } : {},

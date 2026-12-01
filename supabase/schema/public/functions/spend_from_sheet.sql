@@ -9,12 +9,12 @@ CREATE FUNCTION public.spend_from_sheet(p_campaign_id uuid, p_member_id uuid, p_
     SET search_path TO ''
     AS $$
 declare
-  v_slots jsonb;
+  v_member public.party_members%rowtype;
   v_resources jsonb;
   v_slot record;
   v_resource record;
   v_use record;
-  v_at int;
+  v_at record;
   v_entry jsonb;
   v_inserted int;
 begin
@@ -26,13 +26,14 @@ begin
   end if;
 
   -- The row is locked first, so a player's own write to it waits for this one, or this one for theirs: neither is lost.
-  select pm.spell_slots, pm.class_resources into v_slots, v_resources
+  select pm.* into v_member
     from public.party_members pm
    where pm.id = p_member_id and pm.campaign_id = p_campaign_id
      for update;
   if not found then
     raise exception 'spend_from_sheet: no such member in this campaign';
   end if;
+  v_resources := v_member.class_resources;
 
   insert into public.fight_sheet_spends (campaign_id, party_member_id, batch_id)
   values (p_campaign_id, p_member_id, p_batch_id)
@@ -49,14 +50,13 @@ begin
       raise exception 'spend_from_sheet: a slot spend needs a level and a positive count';
     end if;
     for i in 1..v_slot.count loop
-      select (e.ord - 1)::int into v_at
-        from jsonb_array_elements(v_slots) with ordinality as e(slot, ord)
-       where (e.slot ->> 'level')::int = v_slot.level
-         and coalesce((e.slot ->> 'used')::int, 0) < coalesce((e.slot ->> 'max')::int, 0)
-       order by (coalesce(e.slot ->> 'pool', 'spellcasting') = coalesce(v_slot.pool, 'spellcasting')) desc, e.ord
+      select s ->> 'pool' as pool, (s ->> 'used')::int as used into v_at
+        from jsonb_array_elements(public.spell_slots(v_member)) with ordinality as e(s, ord)
+       where (s ->> 'level')::int = v_slot.level and (s ->> 'used')::int < (s ->> 'max')::int
+       order by (s ->> 'pool' = coalesce(v_slot.pool, 'spellcasting')) desc, e.ord
        limit 1;
-      exit when v_at is null;
-      v_slots := jsonb_set(v_slots, array[v_at::text, 'used'], to_jsonb(coalesce((v_slots -> v_at ->> 'used')::int, 0) + 1));
+      exit when not found;
+      v_member.spell_slots_used := private.slots_marked(v_member.spell_slots_used, v_at.pool, v_slot.level, v_at.used + 1);
     end loop;
   end loop;
 
@@ -74,9 +74,9 @@ begin
   end loop;
 
   update public.party_members
-     set spell_slots = v_slots, class_resources = v_resources
+     set spell_slots_used = v_member.spell_slots_used, class_resources = v_resources
    where id = p_member_id and campaign_id = p_campaign_id
-     and (spell_slots is distinct from v_slots or class_resources is distinct from v_resources);
+     and (spell_slots_used is distinct from v_member.spell_slots_used or class_resources is distinct from v_resources);
 
   -- A daily grant of this member's: its uses as they stand, never below none.
   for v_use in select * from jsonb_to_recordset(p_innate) as u("spellRowId" uuid, count int) loop

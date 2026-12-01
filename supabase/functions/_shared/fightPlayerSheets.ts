@@ -52,6 +52,7 @@ export async function loadPlayerSheets(admin: SupabaseClient, campaignId: string
   // Every read is scoped to this campaign. The inventory ids come from this campaign's own rows (a database
   // trigger keeps an inventory row's item in the same campaign or a global row its owner may use), and an
   // item is read only when it is this campaign's or its Dungeon Masters' own, so a forged id names nothing of another account's.
+  // `level`, `proficiency_bonus` and `spell_slots` are computed fields (the slots are derived from the class rows, #1323), so they are named.
   const { data: members, error: memberError } = await admin
     .from("party_members")
     .select("id, ruleset, class_choices, level_choices, species_id, subrace, background_id, str, dex, con, int, wis, cha, proficiency_bonus, saving_throw_proficiencies, wildshape_state, speed, level, custom_attacks, spell_slots, class_resources, skill_proficiencies")

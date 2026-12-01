@@ -28,7 +28,7 @@
       <span class="text-body text-foreground shrink-0">Spell slot</span>
       <AppSelect v-model="slotKey" size="sm" class="min-w-0 flex-1" aria-label="Spell slot to spend">
         <option v-for="slot in spendableSlots" :key="spellSlotKey(slot)" :value="spellSlotKey(slot)">
-          Level {{ slot.level }} ({{ slot.max - slot.used }} left){{ slotPool(slot) === "pact" ? ", Pact Magic" : "" }}
+          Level {{ slot.level }} ({{ slot.max - slot.used }} left){{ slot.pool === "pact" ? ", Pact Magic" : "" }}
         </option>
       </AppSelect>
     </label>
@@ -63,7 +63,7 @@ import { useToast } from "@/composables/useToast";
 import { type RollResult } from "@/lib/dice/dice";
 import { rollDice } from "@/lib/dice/roller";
 import { abilityMod } from "@/rules/weaponAttack";
-import { slotPool, spellSlotKey } from "@/rules/spellSlots";
+import { spellSlotKey } from "@/rules/spellSlots";
 import type { SpellSlotEntry } from "@/types/party.types";
 import type { OfferedRider } from "@/rules/features/characterFeatures";
 import { martialArtsDieOf, poolLabel } from "@/rules/features/characterFeatures";
@@ -125,8 +125,8 @@ const { reportChatFailure } = useChatSendFailure();
 // ── Spell slots (Divine Smite) ───────────────────────────────────────────────
 // Only Spellcasting and Pact Magic slots with a use left can be spent by a feature.
 const spendableSlots = computed<SpellSlotEntry[]>(() =>
-  (member.spell_slots ?? [])
-    .filter(slot => (slotPool(slot) === "spellcasting" || slotPool(slot) === "pact") && slot.used < slot.max)
+  member.spell_slots
+    .filter(slot => (slot.pool === "spellcasting" || slot.pool === "pact") && slot.used < slot.max)
     .sort((a, b) => a.level - b.level),
 );
 const slotKey = ref<string | null>(null);
@@ -333,7 +333,7 @@ async function roll() {
         await spendSlot.mutateAsync({
           partyMemberId: member.id,
           slotLevel: slot.level,
-          pool: slotPool(slot) === "pact" ? "pact" : "spellcasting",
+          pool: slot.pool === "pact" ? "pact" : "spellcasting",
         });
       } catch (error) {
         toast.error(toast.fromError(error, "The roll was made, but the spell slot could not be spent."));

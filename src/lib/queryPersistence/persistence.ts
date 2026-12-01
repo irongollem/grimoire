@@ -63,8 +63,9 @@ const REFRESH_AFTER_MS = 24 * HOUR_MS;
  * 1: items carry `armor` and `mechanics`, species and backgrounds a `features` map (#911).
  * 2: a party member carries `origin_grants`, a class row its feature maps (#911).
  * 3: `origin_grants` carries the species' and subrace's speed (#911).
+ * 4: a party member's `spell_slots` is the derived list, every entry with its `pool` and `recovery`, beside `spell_slots_used` (#1323).
  */
-export const ROW_SHAPE = 3;
+export const ROW_SHAPE = 4;
 
 /** How a persisted key is trusted when it comes back from disk. See the header. */
 export type PersistClass = "static" | "live";

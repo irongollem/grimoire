@@ -94,19 +94,14 @@ const error = ref("");
 provideCharacterRuleset(() => props.member);
 const queryClient = useQueryClient();
 
-const { entry: lastChoice, classRow, ruleset, rowCasting, classResources, isLoading, notReadyReason, featuresById } =
+const { entry: lastChoice, classRow, classResources, isLoading, notReadyReason, featuresById } =
   useDeLevel(() => props.member, toRef(props, "characterClasses"));
 
-// The only two things the browser writes with a de-level; the database undoes the rest from the level's record.
+// The only thing the browser writes with a de-level (the class resource pools); the database undoes the rest from the level's record.
 const caches = computed(() => {
   if (!lastChoice.value || !classRow.value || isLoading.value) return null;
   return buildDeLevelCaches({
     member: props.member,
-    entry: lastChoice.value,
-    classRow: classRow.value,
-    characterClasses: props.characterClasses,
-    ruleset: ruleset.value,
-    rowCasting,
     classResources: classResources.value,
   });
 });
@@ -157,7 +152,7 @@ async function confirmDeLevel() {
   isPending.value = true;
   error.value = "";
   try {
-    // The database takes the top level back from its record in one transaction; only the two caches are sent, with
+    // The database takes the top level back from its record in one transaction; only the pools are sent, with
     // the top level they were worked out for, so a character that moved on since is refused rather than mis-cached.
     const { error: rpcError } = await supabase.rpc("apply_de_level", {
       p_member_id: props.member.id,

@@ -96,12 +96,11 @@ const { data: party } = useActiveParty();
 // anyway: it costs a line and it is the shape to copy if this ever grows one.
 const rows = computed(() => (party.value === undefined ? [] : buildTableVitalsRows(party.value)));
 
-/** Legacy rows with no `pool` are ordinary Spellcasting slots and get no
+/** Ordinary Spellcasting slots get no
  *  label — matches the reading `PlayerMySpells.vue` already uses for pips. */
 const POOL_LABELS: Partial<Record<SpellSlotPool, string>> = {
   pact: "PACT",
   temporary: "CREATED",
-  feature: "FEATURE",
 };
 
 // Composed here rather than in the template because `AppButton` takes its text

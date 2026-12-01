@@ -14,10 +14,10 @@ export interface SheetsRead {
   spells: Array<Pick<PlayerSheets["casting"]["spells"][number], "id" | "party_member_id" | "uses_remaining">>;
 }
 
-/** One kind of slot spent: `count` of the slots at `level` in `pool` (the entry's own pool, null for a row that names none). */
+/** One kind of slot spent: `count` of the slots at `level` in `pool` (the entry's own pool). */
 export interface SlotSpend {
   level: number;
-  pool: string | null;
+  pool: string;
   count: number;
 }
 
@@ -79,10 +79,9 @@ function slotSpends(before: Slots, after: Slots): SlotSpend[] {
   after.forEach((slot, i) => {
     const was = before[i];
     if (was === undefined || slot.used <= was.used) return;
-    const pool = slot.pool === undefined ? null : slot.pool;
-    const same = out.find((s) => s.level === slot.level && s.pool === pool);
+    const same = out.find((s) => s.level === slot.level && s.pool === slot.pool);
     if (same) same.count += slot.used - was.used;
-    else out.push({ level: slot.level, pool, count: slot.used - was.used });
+    else out.push({ level: slot.level, pool: slot.pool, count: slot.used - was.used });
   });
   return out;
 }

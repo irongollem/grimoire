@@ -51,13 +51,10 @@
           :form="abilitiesSlice"
           :ac-breakdown="acBreakdown"
           :species-darkvision-feet="speciesDarkvisionFeet"
-          :spell-slot-maxes="spellSlotMaxes"
           :skill-proficiencies="form.skill_proficiencies"
           :prof-bonus="profBonus"
           :jack="jack"
           @update:form="applyAbilitiesPatch"
-          @update:spell-slot-max="setSlotMax"
-          @reset-slots="resetSlotsToDefault"
         />
 
         <PartyMemberProficienciesTab
@@ -95,7 +92,7 @@
           <AppButton
             variant="primary"
             size="md"
-            :disabled="!form.name.trim() || saving || !slotInputsLoaded"
+            :disabled="!form.name.trim() || saving"
             label="Save Changes"
             @click="save"
           />
@@ -124,7 +121,7 @@ import CharacterAiPlay from "./CharacterAiPlay.vue";
 import { darkvisionFeet } from "@/rules/speciesStats";
 import { useSpeciesGrants } from "@/composables/features/useSpeciesGrants";
 import { proficiencyBonusAt } from "@/rules/proficiencyBonus";
-import { provideCharacterRuleset, useRuleset } from "@/composables/rules/useRuleset";
+import { provideCharacterRuleset } from "@/composables/rules/useRuleset";
 import { useCampaignSpecies } from "@/composables/rules/useSpecies";
 import {
   useUpdatePartyMember,
@@ -136,13 +133,10 @@ import {
   useCampaignMembers,
   useUpdateCampaignMember,
 } from "@/composables/campaign/useCampaignMembers";
-import { useCampaignSystemClasses, useCampaignCustomClasses } from "@/composables/rules/useCustomClasses";
-import { useAllCustomSubclasses } from "@/composables/rules/useCustomSubclasses";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { useArmorClass } from "@/composables/party/useArmorClass";
 import { classLabel, levelsSpent } from "@/lib/party/classLabel";
-import type { PartyMember, PartyMemberUpdate, SpellSlotEntry } from "@/types/party.types";
-import { deriveEffectiveSpellSlots } from "@/rules/spellSlots";
+import type { PartyMember, PartyMemberUpdate } from "@/types/party.types";
 import type { IdentityFormSlice, AbilitiesFormSlice, ProficienciesFormSlice, PersonaFormSlice } from "./partyMemberForm.types";
 
 // The AI table and what hangs off it is released to chosen accounts only (`useTableAccess`).
@@ -167,7 +161,6 @@ const emit = defineEmits<{ close: [] }>();
 
 // The species and class pickers resolve against the hero's own edition (useRuleset.ts).
 provideCharacterRuleset(() => props.member);
-const { ruleset } = useRuleset();
 
 // Multiclass / builder data
 const memberId = computed(() => props.member.id);
@@ -176,17 +169,6 @@ const { data: characterClassRows } = useCharacterClasses(memberId);
 const { jack } = useJackOfAllTrades(() => props.member);
 const multiclassLabel = computed(() => classLabel(characterClassRows.value, { subclass: true }));
 const multiclassTotal = computed(() => levelsSpent(characterClassRows.value));
-// `all` resolves the definitions a row is pinned to (a class the campaign has since disabled
-// still defines its rows) and is undefined until loaded, which the slot defaults wait for.
-const { all: allSystemClasses } = useCampaignSystemClasses();
-const { all: allCustomClasses } = useCampaignCustomClasses();
-const { data: allSubclasses } = useAllCustomSubclasses();
-// Default slots are derived from the class rows, their classes and their subclasses
-// (an Eldritch Knight casts from its subclass). Until all four have arrived a derivation
-// would read an unloaded subclass as a non-caster, so nothing is seeded or saved before then.
-const slotInputsLoaded = computed(() =>
-  !!characterClassRows.value && !!allSystemClasses.value && !!allCustomClasses.value && !!allSubclasses.value);
-
 // Pickers offer only what the campaign permits; `allSpecies` (ungated) still
 // backs name resolution below, so a member keeps their species after the DM
 // disables it (#566).
@@ -289,16 +271,12 @@ function toMemberDraft(m: PartyMember) {
     flaws: m.flaws ?? "",
     portraitUrl: m.portrait_url ?? "",
     focalPoint: m.portrait_focal_point ? { ...m.portrait_focal_point } : (null as { x: number; y: number } | null),
-    spellSlotMaxes: buildSlotMaxes(m, m.spell_slots),
-    spellSlotsUsed: Array.from({ length: 9 }, (_, i) => m.spell_slots?.find((s) => s.level === i + 1)?.used ?? 0),
   };
 }
 type MemberDraft = ReturnType<typeof toMemberDraft>;
 
 const { draft: form, changes, commit, reset, conflicts } = useRecordDraft({
-  // Depends on slotInputsLoaded so the derived slot defaults reach the draft (and its
-  // baseline) when the definitions land, without clobbering anything already edited.
-  source: () => (slotInputsLoaded.value ? { ...props.member } : props.member),
+  source: () => props.member,
   identity: (m: PartyMember) => m.id,
   toDraft: (m): MemberDraft => toMemberDraft(m ?? props.member),
 });
@@ -315,7 +293,6 @@ const CONFLICT_LABELS: Partial<Record<keyof MemberDraft, string>> = {
   deity_id: "Deity", age: "Age", born_year: "Birth date", born_month: "Birth date", born_day: "Birth date", gender: "Gender", pronouns: "Pronouns",
   physical_description: "Physical description", personality_traits: "Personality traits",
   ideals: "Ideals", bonds: "Bonds", flaws: "Flaws", portraitUrl: "Portrait", focalPoint: "Portrait",
-  spellSlotMaxes: "Spell slots", spellSlotsUsed: "Spell slots used",
 };
 const conflictLabels = computed(() => [
   ...new Set(conflicts.value.map((k) => CONFLICT_LABELS[k]).filter((l): l is string => !!l)),
@@ -331,7 +308,6 @@ const focalPoint = computed({
   get: () => form.focalPoint,
   set: (v: { x: number; y: number } | null) => { form.focalPoint = v; },
 });
-const spellSlotMaxes = computed(() => form.spellSlotMaxes);
 
 // The character's level as shown: levels spent plus unspent ones, which the database derives. The rules below read
 // `multiclassTotal` (levels spent) instead: an unspent level earns no proficiency.
@@ -413,36 +389,6 @@ function applyPersonaPatch(patch: Partial<PersonaFormSlice>) {
   Object.assign(form, patch);
 }
 
-// --- Spell slots ---
-// Defaults are derived from the character's class rows and its own edition,
-// multiclass included, the same way the sheet derives them.
-function buildSlotMaxes(member: PartyMember, existing: SpellSlotEntry[] | undefined): number[] {
-  // Stored slots are the character's own; derived ones wait for the definitions to load.
-  const slots = existing && existing.length > 0
-    ? existing
-    : !slotInputsLoaded.value
-      ? []
-      : deriveEffectiveSpellSlots(
-        { ...member, spell_slots: null },
-        characterClassRows.value ?? [],
-        ruleset.value,
-        (row) => {
-          const definitions = row.class_definition_kind === "custom" ? allCustomClasses.value : allSystemClasses.value;
-          return definitions?.find((c) => c.id === row.class_definition_id);
-        },
-        (row) => allSubclasses.value?.find((s) => s.id === row.subclass_definition_id),
-      );
-  return Array.from({ length: 9 }, (_, i) => slots.find((s) => s.level === i + 1)?.max ?? 0);
-}
-
-function resetSlotsToDefault() {
-  buildSlotMaxes(props.member, undefined).forEach((v, i) => { spellSlotMaxes.value[i] = v; });
-}
-
-function setSlotMax(index: number, value: number) {
-  spellSlotMaxes.value[index] = value;
-}
-
 // --- Proficiency bonus ---
 const profBonus = computed(() => proficiencyBonusAt(multiclassTotal.value));
 
@@ -517,14 +463,11 @@ function buildPayload(d: MemberDraft): PartyMemberUpdate {
     ideals:               d.ideals               || null,
     bonds:                d.bonds                || null,
     flaws:                d.flaws                || null,
-    spell_slots: d.spellSlotMaxes
-      .map((max, i) => ({ level: i + 1, max, used: max > 0 ? d.spellSlotsUsed[i] : 0 }))
-      .filter((s) => s.max > 0),
   };
 }
 
 async function save() {
-  if (saving.value || !slotInputsLoaded.value) return;
+  if (saving.value) return;
   saving.value = true;
   // The chosen player's display name wins over the typed one. It is the player
   // list's, not the draft's, so it lands in the draft here, before the builder runs.

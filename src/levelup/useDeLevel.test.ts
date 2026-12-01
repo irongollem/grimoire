@@ -38,7 +38,6 @@ describe("useDeLevel", () => {
     });
     expect(out.isLoading.value).toBe(true);
     await vi.waitFor(() => expect(out.isLoading.value).toBe(false));
-    expect(out.rowCasting(classRow, true)).toBeNull();
     await flushPromises();
   });
 });

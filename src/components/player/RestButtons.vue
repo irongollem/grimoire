@@ -31,23 +31,19 @@
   <RestDialog
     :member="member"
     :mode="restDialog"
-    :effective-spell-slots="effectiveSpellSlots"
+    :effective-spell-slots="member.spell_slots"
     @close="restDialog = null"
     @confirm="onRestConfirm"
   />
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from "vue";
+import { ref } from "vue";
 import { IconMoon, IconSun } from '@/lib/icons';
 import AppButton from "@/components/common/controls/AppButton.vue";
 import RestDialog from "@/components/player/RestDialog.vue";
 import { useTakeSpellcastingRest, useUpdatePartyMember } from "@/composables/party/useParty";
-import { deriveEffectiveSpellSlots } from "@/rules/spellSlots";
-import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
-import { useClassDefinitionsByIds } from "@/composables/rules/useClassDefinitionsByIds";
-import type { SpellSlotEntry, PartyMember, PartyMemberUpdate } from "@/types/party.types";
-import { useRuleset } from "@/composables/rules/useRuleset";
+import type { PartyMember, PartyMemberUpdate } from "@/types/party.types";
 
 const props = defineProps<{ member: PartyMember }>();
 
@@ -55,23 +51,6 @@ const { mutateAsync: updateMember } = useUpdatePartyMember();
 const { mutateAsync: takeSpellcastingRest } = useTakeSpellcastingRest();
 const resting = ref(false);
 const restDialog = ref<"short" | "long" | null>(null);
-
-const { ruleset } = useRuleset();
-const { data: characterClasses } = useCharacterClasses(computed(() => props.member.id));
-// The character's own definitions by id, not an edition-filtered list.
-const { definitions, loaded: definitionsLoaded } = useClassDefinitionsByIds(characterClasses);
-
-// Stored slots first, since they carry what is spent. Without any, derive the
-// maximums from the class rows (none for a classless or non-casting character).
-const effectiveSpellSlots = computed<SpellSlotEntry[]>(() => {
-  if (props.member.spell_slots?.length) return props.member.spell_slots;
-  // Slots derived from half-loaded definitions would be a guess.
-  if (!definitionsLoaded.value) return [];
-  return deriveEffectiveSpellSlots(props.member, characterClasses.value ?? [], ruleset.value, (row) => {
-    const pool = row.class_definition_kind === "custom" ? definitions.value.custom : definitions.value.system;
-    return pool.find((c) => c.id === row.class_definition_id);
-  }, (row) => definitions.value.subclasses.find((s) => s.id === row.subclass_definition_id));
-});
 
 async function onRestConfirm(update: PartyMemberUpdate) {
   const completedRest = restDialog.value;

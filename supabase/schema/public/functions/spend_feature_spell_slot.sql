@@ -12,7 +12,7 @@ begin
   if p_slot_pool not in ('spellcasting', 'pact') then
     raise exception 'A feature spends a spellcasting or pact slot';
   end if;
-  return public.spend_spell_slot(p_party_member_id, p_slot_level, p_slot_pool, null);
+  return public.spend_spell_slot(p_party_member_id, p_slot_level, p_slot_pool);
 end;
 $$;
 

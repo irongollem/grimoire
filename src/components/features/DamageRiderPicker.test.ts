@@ -60,11 +60,11 @@ const props = {
   member: {
     id: "pm", str: 16, dex: 14,
     spell_slots: [
-      { level: 1, max: 4, used: 4 },
-      { level: 2, max: 3, used: 2 },
-      { level: 3, max: 2, used: 0 },
-      { level: 4, max: 1, used: 0, pool: "temporary" },
-      { level: 2, max: 2, used: 0, pool: "pact" },
+      { level: 1, max: 4, used: 4, pool: "spellcasting", recovery: "long" },
+      { level: 2, max: 3, used: 2, pool: "spellcasting", recovery: "long" },
+      { level: 3, max: 2, used: 0, pool: "spellcasting", recovery: "long" },
+      { level: 4, max: 1, used: 0, pool: "temporary", recovery: "long" },
+      { level: 2, max: 2, used: 0, pool: "pact", recovery: "short" },
     ],
   } as unknown as PartyMember,
   attack: { kind: "weapon", melee: true, finesse: true, ranged: false, usesStrength: false, hands: 1, otherWeapon: false } as const,
@@ -336,7 +336,7 @@ describe("DamageRiderPicker", () => {
     });
 
     it("is not offered when no slot is left", () => {
-      const w = mount(DamageRiderPicker, { props: { ...props, member: { ...props.member, spell_slots: [{ level: 1, max: 1, used: 1 }] } } });
+      const w = mount(DamageRiderPicker, { props: { ...props, member: { ...props.member, spell_slots: [{ level: 1, max: 1, used: 1, pool: "spellcasting", recovery: "long" }] } } });
       expect(w.text()).toContain("No spell slots left.");
       expect((w.get('input[type="checkbox"]').element as HTMLInputElement).disabled).toBe(true);
     });

@@ -1,7 +1,6 @@
 import { computed, type Ref } from "vue";
 import { useClassDefinitionsByIds } from "@/composables/rules/useClassDefinitionsByIds";
 import { useFeaturesByIds } from "@/composables/rules/useFeatures";
-import { useRuleset } from "@/composables/rules/useRuleset";
 import { levelsSpent } from "@/lib/party/classLabel";
 import type { AbilityKey } from "@/rules/characterCreation";
 import {
@@ -13,7 +12,6 @@ import {
 import { revertAbilityScoreIncreases, revertLevelChoices } from "@/rules/features/levelUpChoices";
 import type { CharacterClass } from "@/types/multiclass.types";
 import type { LevelChoiceEntry, PartyMember } from "@/types/party.types";
-import { castingFor } from "@/rules/subclassCasting";
 import { proficiencyBonusAt } from "@/rules/proficiencyBonus";
 import { lowerClasses, type ClassRowInfo } from "./levelUpProjection";
 
@@ -24,7 +22,6 @@ import { lowerClasses, type ClassRowInfo } from "./levelUpProjection";
  * pools hold, so the de-level never leaves a maximum from a level that is gone.
  */
 export function useDeLevel(member: () => PartyMember, characterClasses: Ref<CharacterClass[]>) {
-  const { ruleset } = useRuleset();
   // The character's own definitions by id, whatever edition the table plays (a list would drop another edition's).
   const defs = useClassDefinitionsByIds(characterClasses);
   const systemClasses = computed(() => defs.definitions.value.system);
@@ -112,16 +109,6 @@ export function useDeLevel(member: () => PartyMember, characterClasses: Ref<Char
   return {
     entry,
     classRow,
-    ruleset,
-    /** What a class row casts with, leaving its subclass out when this de-level clears it. */
-    rowCasting: (row: CharacterClass, withSubclass: boolean) => {
-      const defs = row.class_definition_kind === "system" ? systemClasses.value : customClasses.value;
-      const def = (defs ?? []).find((d) => d.id === row.class_definition_id);
-      const sub = withSubclass && row.subclass_definition_id
-        ? (subclasses.value ?? []).find((d) => d.id === row.subclass_definition_id)
-        : undefined;
-      return castingFor(def, sub);
-    },
     classResources,
     // Resources are read off the lower state's definitions and features, so wait until they are in.
     isLoading,

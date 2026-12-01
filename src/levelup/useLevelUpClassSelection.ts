@@ -7,7 +7,6 @@ import { meetsMulticlassPrereq } from "@/types/multiclass.types";
 import type { CharacterClass } from "@/types/multiclass.types";
 import type { PartyMember } from "@/types/party.types";
 import type { ClassRowInfo } from "./levelUpProjection";
-import { castingFor, type EffectiveCasting } from "@/rules/subclassCasting";
 import { subclassChoiceDue } from "./subclassChoice";
 
 /**
@@ -162,24 +161,14 @@ export function useLevelUpClassSelection(member: () => PartyMember) {
 
   /**
    * Whether everything a casting derivation reads has arrived. An unloaded
-   * subclass or class reads as a non-caster, and the slots built from that are
-   * written to the character, so the wizard confirms nothing before this.
+   * subclass or class reads as a non-caster, and the pick counts and
+   * feature grants built from that are written to the character, so the wizard confirms nothing before this.
    */
   const castingInputsLoaded = computed(() =>
     characterClasses.value !== undefined
     && allSystemClasses.value !== undefined
     && allCustomClasses.value !== undefined
     && allCustomSubclasses.value !== undefined);
-
-  /** What a held class row casts with: its class, or its subclass when the class does not. */
-  function rowCasting(row: CharacterClass): EffectiveCasting | null {
-    const definitions = row.class_definition_kind === "system" ? allSystemClasses.value : allCustomClasses.value;
-    const classDef = (definitions ?? []).find((d) => d.id === row.class_definition_id);
-    const subclassDef = row.subclass_definition_id
-      ? (allCustomSubclasses.value ?? []).find((d) => d.id === row.subclass_definition_id)
-      : undefined;
-    return castingFor(classDef, subclassDef);
-  }
 
   /** The character's class rows with the feature tables they were pinned to, for the sheet's own feature maths. */
   const classRows: ComputedRef<ClassRowInfo[]> = computed(() =>
@@ -230,7 +219,6 @@ export function useLevelUpClassSelection(member: () => PartyMember) {
     newClassPrereq,
     newClassProficiencyGrants,
     classRows,
-    rowCasting,
     campaignRulesData,
   };
 }

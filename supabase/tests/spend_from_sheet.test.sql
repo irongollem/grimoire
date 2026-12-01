@@ -12,10 +12,14 @@ insert into public.campaigns (id, user_id, name, game_system) values
   ('12640000-0000-4000-8000-000000000010', '12640000-0000-4000-8000-000000000001', 'Here', 'dnd5e-2024'),
   ('12640000-0000-4000-8000-000000000011', '12640000-0000-4000-8000-000000000001', 'Elsewhere', 'dnd5e-2024');
 
-insert into public.party_members (id, user_id, campaign_id, name, spell_slots, class_resources, ruleset) values
+insert into public.party_members (id, user_id, campaign_id, name, spell_slots_used, class_resources, ruleset) values
   ('12640000-0000-4000-8000-000000000020', '12640000-0000-4000-8000-000000000001', '12640000-0000-4000-8000-000000000010', 'Tam',
-   '[{"level":1,"max":2,"used":0},{"level":3,"max":2,"used":0,"pool":"spellcasting"},{"level":3,"max":2,"used":0,"pool":"pact","recovery":"short"}]'::jsonb,
+   '{"spellcasting:1":2}'::jsonb,
    '{"second_wind":{"current":2,"max":2,"rest":"short"}}'::jsonb, '2024');
+-- Wizard 5 / Warlock 5: 1st x4, 2nd x3, 3rd x2 in Spellcasting, and two 3rd-level Pact Magic slots.
+insert into public.character_classes (party_member_id, class_name, levels, is_primary, class_definition_id, class_definition_kind)
+select '12640000-0000-4000-8000-000000000020', c.class_name, 5, c.class_name = 'Wizard', c.id, 'system'
+  from public.system_classes c where c.ruleset = '2024' and c.class_name in ('Wizard', 'Warlock');
 
 insert into public.spells (id, user_id, campaign_id, name, level, casting_time, range, duration, description, classes, attack_type, target_description) values
   ('12640000-0000-4000-8000-000000000030', '12640000-0000-4000-8000-000000000001', '12640000-0000-4000-8000-000000000010',
@@ -28,7 +32,7 @@ returns boolean language sql as $$
   select public.spend_from_sheet(p_campaign, '12640000-0000-4000-8000-000000000020', p_batch, p_slots, p_resources, p_innate)
 $$;
 create function pg_temp.slots() returns jsonb language sql as $$
-  select spell_slots from public.party_members where id = '12640000-0000-4000-8000-000000000020'
+  select public.spell_slots(pm) from public.party_members pm where id = '12640000-0000-4000-8000-000000000020'
 $$;
 
 -- ── Who may call it ─────────────────────────────────────────────────────────
@@ -43,24 +47,24 @@ select ok(has_function_privilege('service_role', 'public.spend_from_sheet(uuid, 
 set local role service_role;
 
 -- ── The bug: an edit between the fight's read and its write stands ────────────
--- The fight read the 1st-level slots at 0 used and cast with one; meanwhile the player marked one on their sheet.
-update public.party_members set spell_slots = jsonb_set(spell_slots, '{0,used}', '1') where id = '12640000-0000-4000-8000-000000000020';
+-- The fight read the 1st-level slots at 2 used and cast with one; meanwhile the player marked one on their sheet.
+update public.party_members set spell_slots_used = '{"spellcasting:1":3}' where id = '12640000-0000-4000-8000-000000000020';
 select ok(pg_temp.spend('batch-a', '[{"level":1,"pool":null,"count":1}]'), 'a first spend under a batch is applied');
-select is((pg_temp.slots() -> 0 ->> 'used')::int, 2, 'the cast is taken off the sheet as it is now: the player''s marked slot and the cast are both spent');
+select is((pg_temp.slots() -> 0 ->> 'used')::int, 4, 'the cast is taken off the sheet as it is now: the player''s marked slot and the cast are both spent');
 
 -- ── Once per batch ──────────────────────────────────────────────────────────
 select ok(not pg_temp.spend('batch-a', '[{"level":1,"pool":null,"count":1}]'), 'the same batch sent again reports it was already spent');
-select is((pg_temp.slots() -> 0 ->> 'used')::int, 2, 'a retried spend takes nothing a second time');
+select is((pg_temp.slots() -> 0 ->> 'used')::int, 4, 'a retried spend takes nothing a second time');
 
 -- ── Which slot ───────────────────────────────────────────────────────────────
 select ok(pg_temp.spend('batch-b', '[{"level":3,"pool":"pact","count":1}]'), 'a pact spend is applied');
-select is(array[(pg_temp.slots() -> 1 ->> 'used')::int, (pg_temp.slots() -> 2 ->> 'used')::int], array[0, 1],
+select is(array[(pg_temp.slots() -> 2 ->> 'used')::int, (pg_temp.slots() -> 3 ->> 'used')::int], array[0, 1],
   'a slot cast from the Pact Magic pool comes off that pool, not the first 3rd-level row');
 select ok(pg_temp.spend('batch-c', '[{"level":3,"pool":"pact","count":2}]'), 'a spend larger than the pool left is applied');
-select is(array[(pg_temp.slots() -> 1 ->> 'used')::int, (pg_temp.slots() -> 2 ->> 'used')::int], array[1, 2],
+select is(array[(pg_temp.slots() -> 2 ->> 'used')::int, (pg_temp.slots() -> 3 ->> 'used')::int], array[1, 2],
   'when the pool it was cast from is spent, the other pool at that level pays (as allySlotSpend picks)');
 select ok(pg_temp.spend('batch-d', '[{"level":1,"pool":null,"count":1}]'), 'a spend at a level with nothing left is still recorded');
-select is((pg_temp.slots() -> 0 ->> 'used')::int, 2, 'a level with no unspent slot takes nothing, never more than max');
+select is((pg_temp.slots() -> 0 ->> 'used')::int, 4, 'a level with no unspent slot takes nothing, never more than max');
 
 -- ── Class resources and innate uses ─────────────────────────────────────────
 select ok(pg_temp.spend('batch-e', '[]',

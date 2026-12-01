@@ -37,7 +37,6 @@ CREATE TABLE public.party_members (
     tool_proficiencies text[] DEFAULT '{}'::text[] NOT NULL,
     languages text[] DEFAULT '{}'::text[] NOT NULL,
     portrait_focal_point jsonb,
-    spell_slots jsonb DEFAULT '[]'::jsonb NOT NULL,
     current_location_id uuid,
     carry_capacity_override text,
     class_resources jsonb DEFAULT '{}'::jsonb NOT NULL,
@@ -85,6 +84,8 @@ CREATE TABLE public.party_members (
     ai_stands_in boolean DEFAULT false NOT NULL,
     days_without_food smallint DEFAULT 0 NOT NULL,
     unspent_levels integer DEFAULT 0 NOT NULL,
+    spell_slots_used jsonb DEFAULT '{}'::jsonb NOT NULL,
+    temporary_spell_slots jsonb DEFAULT '{}'::jsonb NOT NULL,
     CONSTRAINT party_members_born_shape CHECK ((((born_month IS NULL) = (born_day IS NULL)) AND ((born_month IS NULL) OR (born_year IS NOT NULL)) AND ((born_month IS NULL) OR (born_month >= 1)) AND ((born_day IS NULL) OR (born_day >= 1)))),
     CONSTRAINT party_members_coins_valid CHECK (private.valid_coins(coins)),
     CONSTRAINT party_members_conditions_are_records CHECK (((jsonb_typeof(conditions) = 'array'::text) AND (NOT jsonb_path_exists(conditions, '$[*]?((@.type() != "object" || !(exists (@."name"))) || @."name".type() != "string")'::jsonpath)))),
@@ -92,6 +93,8 @@ CREATE TABLE public.party_members (
     CONSTRAINT party_members_doll_is_object CHECK (((doll IS NULL) OR (jsonb_typeof(doll) = 'object'::text))),
     CONSTRAINT party_members_ruleset_check CHECK ((ruleset = ANY (ARRAY['2014'::text, '2024'::text]))),
     CONSTRAINT party_members_senses_length CHECK (((senses IS NULL) OR (char_length(senses) <= 200))),
+    CONSTRAINT party_members_spell_slots_used_object CHECK ((jsonb_typeof(spell_slots_used) = 'object'::text)),
+    CONSTRAINT party_members_temporary_spell_slots_object CHECK ((jsonb_typeof(temporary_spell_slots) = 'object'::text)),
     CONSTRAINT party_members_unspent_levels_check CHECK (((unspent_levels >= 0) AND (unspent_levels <= 20)))
 );
 
@@ -397,6 +400,16 @@ COMMENT ON COLUMN public.party_members.ruleset IS 'The edition this character is
 -- Name: COLUMN party_members.senses; Type: COMMENT; Schema: public; Owner: -
 --
 COMMENT ON COLUMN public.party_members.senses IS 'Senses the character has from anything but its species (#1073), as a stat block writes them: "darkvision 60 ft., blindsight 10 ft.". Species darkvision is read from the species, not stored here.';
+
+--
+-- Name: COLUMN party_members.spell_slots_used; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.party_members.spell_slots_used IS 'Spell slots spent, by "pool:level" ("spellcasting:1", "pact:3", "temporary:2"). The maxima are derived: public.spell_slots.';
+
+--
+-- Name: COLUMN party_members.temporary_spell_slots; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.party_members.temporary_spell_slots IS 'Spell slots made until the next long rest (Flexible Casting), by slot level.';
 
 --
 -- Name: COLUMN party_members.unspent_levels; Type: COMMENT; Schema: public; Owner: -

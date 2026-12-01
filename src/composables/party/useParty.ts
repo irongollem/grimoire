@@ -15,7 +15,7 @@ const QUERY_KEY = "party";
 async function fetchParty(campaignId: string): Promise<PartyMember[]> {
   const { data, error } = await supabase
     .from("party_members")
-    .select("*, level, proficiency_bonus, origin_grants")
+    .select("*, level, proficiency_bonus, origin_grants, spell_slots")
     .eq("campaign_id", campaignId)
     .order("sort_order", { ascending: true })
     .overrideTypes<PartyMember[], { merge: false }>();
@@ -29,7 +29,7 @@ async function createPartyMember(member: PartyMemberInsert): Promise<PartyMember
     .from("party_members")
     .insert({ ...member, user_id: user!.id })
     // `level` is a computed field, so the returned row carries it only when asked.
-    .select("*, level, proficiency_bonus, origin_grants")
+    .select("*, level, proficiency_bonus, origin_grants, spell_slots")
     .single()
     .overrideTypes<PartyMember, { merge: false }>();
   if (error) throw error;
@@ -41,7 +41,7 @@ async function updatePartyMember(id: string, update: PartyMemberUpdate): Promise
     .from("party_members")
     .update(update)
     .eq("id", id)
-    .select("*, level, proficiency_bonus, origin_grants")
+    .select("*, level, proficiency_bonus, origin_grants, spell_slots")
     .single()
     .overrideTypes<PartyMember, { merge: false }>();
   if (error) throw error;
@@ -105,6 +105,42 @@ export function useUpdatePartyMember() {
   });
 }
 
+/**
+ * One spell slot's spent count (`set_spell_slot_used`): the only way a pip is written, since the slots are derived from the
+ * class rows and `party_members` has no column for them. The server sets one slot's count, so two tabs marking different
+ * slots cannot overwrite each other; it answers with the character's complete slots, which go straight into the cached rows.
+ */
+export function useSetSpellSlotUsed() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      partyMemberId,
+      pool,
+      level,
+      used,
+    }: {
+      partyMemberId: string;
+      pool: SpellSlotEntry["pool"];
+      level: number;
+      used: number;
+    }) => {
+      const { data, error } = await supabase
+        .rpc("set_spell_slot_used", { p_member_id: partyMemberId, p_pool: pool, p_level: level, p_used: used })
+        .overrideTypes<SpellSlotEntry[], { merge: false }>();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (slots, { partyMemberId }) => {
+      const put = (rows: unknown) =>
+        Array.isArray(rows) ? rows.map((row: PartyMember) => (row.id === partyMemberId ? { ...row, spell_slots: slots } : row)) : rows;
+      queryClient.setQueriesData({ queryKey: [QUERY_KEY] }, put);
+      queryClient.setQueriesData({ queryKey: [MY_CHARS_KEY] }, put);
+      void queryClient.invalidateQueries({ queryKey: [QUERY_KEY] });
+      void queryClient.invalidateQueries({ queryKey: [MY_CHARS_KEY] });
+    },
+  });
+}
+
 /** Atomic cast mutation: slot, Metamagic, and concentration commit together. */
 export function useCastCharacterSpell() {
   const queryClient = useQueryClient();
@@ -113,7 +149,6 @@ export function useCastCharacterSpell() {
       partyMemberId,
       slotLevel,
       pool,
-      slotTemplate,
       concentrationState = null,
       metamagicName = null,
       metamagicNames,
@@ -123,8 +158,7 @@ export function useCastCharacterSpell() {
     }: {
       partyMemberId: string;
       slotLevel: number;
-      pool: "spellcasting" | "pact" | "temporary" | "feature";
-      slotTemplate: SpellSlotEntry[];
+      pool: "spellcasting" | "pact" | "temporary";
       concentrationState?: PartyMember["concentration"];
       metamagicName?: string | null;
       metamagicNames?: string[];
@@ -136,7 +170,6 @@ export function useCastCharacterSpell() {
         p_party_member_id: partyMemberId,
         p_slot_level: slotLevel,
         p_slot_pool: pool,
-        p_slot_template: slotTemplate,
         p_concentration_state: concentrationState ?? undefined,
         p_metamagic_names: metamagicNames ?? (metamagicName ? [metamagicName] : []),
         p_character_spell_id: characterSpellId ?? undefined,
@@ -200,7 +233,7 @@ export function useConvertSorceryPoints() {
       partyMemberId: string;
       direction: "points_to_slot" | "slot_to_points";
       slotLevel: number;
-      pool?: "spellcasting" | "pact" | "temporary" | "feature";
+      pool?: "spellcasting" | "pact" | "temporary";
     }) => {
       const { data, error } = await supabase.rpc("convert_sorcery_points", {
         p_party_member_id: partyMemberId,
@@ -242,7 +275,7 @@ async function fetchMyCharacters(
 
   const { data, error } = await supabase
     .from("party_members")
-    .select("*, level, proficiency_bonus, origin_grants")
+    .select("*, level, proficiency_bonus, origin_grants, spell_slots")
     .eq("campaign_id", campaignId)
     .or(orParts.join(","))
     .order("created_at", { ascending: true })
@@ -325,7 +358,7 @@ const OFFERED_KEY = "offered-characters";
 async function fetchOfferedCharacters(campaignId: string): Promise<PartyMember[]> {
   const { data, error } = await supabase
     .from("party_members")
-    .select("*, level, proficiency_bonus, origin_grants")
+    .select("*, level, proficiency_bonus, origin_grants, spell_slots")
     .eq("campaign_id", campaignId)
     .eq("is_dm_managed", true)
     .is("owner_user_id", null)

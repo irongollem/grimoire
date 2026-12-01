@@ -568,7 +568,7 @@ Full spell management tailored to the character's caster type:
 - **Innate** tab — Always present; shows racial/feat/item spells that aren't slot-based; players can add innate spells manually
 - **All [Class] Spells** browse tab — Paginated spell browser with search, level filter, school filter, class filter; prepared/known status shown inline
 
-Multiclass support: spell slots computed via PHB multiclassing rules across all character class rows. Spell attack bonus and save DC computed from the correct ability modifier per class.
+Multiclass support: spell slots derived by the database via PHB multiclassing rules across all character class rows (the computed field `spell_slots`, #1323). Spell attack bonus and save DC computed from the correct ability modifier per class.
 
 ### Factions
 

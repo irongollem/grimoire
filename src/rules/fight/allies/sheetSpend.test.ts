@@ -19,15 +19,19 @@ function sheets(members: Array<Pick<Member, "id" | "spell_slots"> & Partial<Memb
   });
 }
 
+const entry = (level: number, max: number, used: number, pool: "spellcasting" | "pact" = "spellcasting") => ({
+  level, max, used, pool, recovery: pool === "pact" ? "short" as const : "long" as const,
+});
+
 describe("sheetSpends (#1264)", () => {
   // Two casts at 3rd level from one row, and one more from a second row of the same level and pool (a sheet can hold two), are one spend of 3;
   // a pact slot is its own spend, so the database takes it from that pool.
   // Bugs caught: a cast in the batch lost (the last row counted wins), a pact slot charged to the ordinary pool.
   it("fails if casts are not counted per level and pool", () => {
-    const now = sheets([{ id: "pm", spell_slots: [{ level: 3, max: 2, used: 0 }, { level: 3, max: 2, used: 0, pool: "pact" }, { level: 3, max: 1, used: 0 }] }]);
+    const now = sheets([{ id: "pm", spell_slots: [entry(3, 2, 0), entry(3, 2, 0, "pact"), entry(3, 1, 0)] }]);
     const read = sheetsRead(now);
-    settleSlotSpend(now, "pm", [{ level: 3, max: 2, used: 2 }, { level: 3, max: 2, used: 1, pool: "pact" }, { level: 3, max: 1, used: 1 }]);
-    expect(sheetSpends(read, now)).toEqual([{ memberId: "pm", slots: [{ level: 3, pool: null, count: 3 }, { level: 3, pool: "pact", count: 1 }], resources: [], innate: [] }]);
+    settleSlotSpend(now, "pm", [entry(3, 2, 2), entry(3, 2, 1, "pact"), entry(3, 1, 1)]);
+    expect(sheetSpends(read, now)).toEqual([{ memberId: "pm", slots: [{ level: 3, pool: "spellcasting", count: 3 }, { level: 3, pool: "pact", count: 1 }], resources: [], innate: [] }]);
   });
 
   // Second Wind stored at 1 of 2, spent to 0: one use. Action Surge never stored (the sheet reads it as full, 1 of 1) and written at 0: one use, with the
@@ -61,16 +65,16 @@ describe("sheetSpends (#1264)", () => {
 
   // A member the batch spent nothing from sends nothing. Bug caught: every ally in the fight getting a spend call (and a ring) on every batch.
   it("fails if a member nothing was spent from is sent a spend", () => {
-    const now = sheets([{ id: "pm", spell_slots: [{ level: 1, max: 2, used: 1 }], class_resources: { rage: { current: 2, max: 3, rest: "long" } } }]);
+    const now = sheets([{ id: "pm", spell_slots: [entry(1, 2, 1)], class_resources: { rage: { current: 2, max: 3, rest: "long" } } }]);
     expect(sheetSpends(sheetsRead(now), now)).toEqual([]);
   });
 
   // The read is a copy: a sheet changed in place after it was taken still counts from what was read.
   // Bug caught: the read sharing the slot objects, so an in-place spend shows in both and the difference is nothing.
   it("fails if the read follows a later in-place change to the sheet", () => {
-    const now = sheets([{ id: "pm", spell_slots: [{ level: 1, max: 2, used: 0 }] }]);
+    const now = sheets([{ id: "pm", spell_slots: [entry(1, 2, 0)] }]);
     const read = sheetsRead(now);
     now.members[0].spell_slots[0].used = 1;
-    expect(sheetSpends(read, now)).toEqual([{ memberId: "pm", slots: [{ level: 1, pool: null, count: 1 }], resources: [], innate: [] }]);
+    expect(sheetSpends(read, now)).toEqual([{ memberId: "pm", slots: [{ level: 1, pool: "spellcasting", count: 1 }], resources: [], innate: [] }]);
   });
 });

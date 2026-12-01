@@ -21,9 +21,6 @@ vi.mock("@/composables/monsters/usePlayerMonstersByIds", () => ({
     return { data: computed(() => new Map()), isLoading: ref(false) };
   },
 }));
-vi.mock("@/composables/party/useClassDefinitionLookup", () => ({
-  useClassDefinitionLookup: () => ({ characterClasses: ref([]), classDefinitionFor: vi.fn(), subclassDefinitionFor: vi.fn() }),
-}));
 vi.mock("@/composables/party/useParty", () => ({ useUpdatePartyMember: () => ({ mutateAsync: vi.fn() }) }));
 vi.mock("@/composables/player/usePinnedForms", () => ({ usePinnedForms: () => ({ data: ref([]) }) }));
 vi.mock("@/composables/player/useWildShapeExchange", () => ({ useWildShapeExchange: () => ({ mutateAsync: vi.fn(), isPending: ref(false) }) }));

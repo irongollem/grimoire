@@ -337,8 +337,7 @@ async function castSpell(entry: CharacterSpellEntry) {
     await commitCast({
       partyMemberId: props.partyMemberId,
       slotLevel: 0,
-      pool: "feature",
-      slotTemplate: thisMember.value?.spell_slots ?? [],
+      pool: "spellcasting",
       concentrationState,
       characterSpellId: entry.id,
     });

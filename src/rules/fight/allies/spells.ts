@@ -22,7 +22,6 @@ import { proficiencyBonusOf } from "../../proficiencyBonus.ts";
 import { computeSpellcastingByClass } from "../../spellcastingByClass.ts";
 import { grantAttackBonus, grantSaveDc } from "../../spellGrantStats.ts";
 import { pickSpellcastingStats } from "../../../types/multiclass.types.ts";
-import { getCasterCategory } from "../../../types/spell.types.ts";
 import { spellKey } from "../spells/castLimit.ts";
 import type { AllySpellRow, PlayerSheetRow, PlayerSheets } from "../playerSheet.ts";
 
@@ -143,8 +142,9 @@ export function slotPoolFor(sheets: PlayerSheets, memberId: string, spellName: s
   const row = sheets.casting.spells.find((r) => r.party_member_id === memberId && r.source_type === "class" && spellKey(r.name) === wanted);
   const source = row === undefined ? undefined : sheets.casting.classes.find((c) => c.party_member_id === memberId && c.id === row.source_class_id);
   if (source === undefined) return "spellcasting";
-  if (source.class_definition_kind === "system") return getCasterCategory(source.class_name) === "pact" ? "pact" : "spellcasting";
-  const definition = sheets.casting.definitions.custom.find((d) => d.id === source.class_definition_id);
+  // Read off the definition's own recovery, system or custom alike, never off a class name: a class whose slots come back on a short rest is Pact Magic.
+  const definitions = source.class_definition_kind === "system" ? sheets.casting.definitions.system : sheets.casting.definitions.custom;
+  const definition = definitions.find((d) => d.id === source.class_definition_id);
   return definition !== undefined && definition.slot_recovery === "short" ? "pact" : "spellcasting";
 }
 

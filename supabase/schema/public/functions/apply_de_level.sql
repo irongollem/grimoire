@@ -23,9 +23,8 @@ begin
     raise exception 'apply_de_level: not authorized for member %', p_member_id using errcode = '42501';
   end if;
 
-  if (p_caches ? 'spell_slots' and jsonb_typeof(p_caches -> 'spell_slots') <> 'array')
-     or (p_caches ? 'class_resources' and jsonb_typeof(p_caches -> 'class_resources') <> 'object') then
-    raise exception 'apply_de_level: spell_slots must be an array and class_resources an object' using errcode = '22023';
+  if p_caches ? 'class_resources' and jsonb_typeof(p_caches -> 'class_resources') <> 'object' then
+    raise exception 'apply_de_level: class_resources must be an object' using errcode = '22023';
   end if;
   select coalesce(sum(levels), 0) into v_spent from public.character_classes where party_member_id = p_member_id;
   if v_spent is distinct from p_expected_spent then
@@ -40,7 +39,6 @@ begin
   end if;
 
   update public.party_members set
-    spell_slots = case when p_caches ? 'spell_slots' then p_caches -> 'spell_slots' else spell_slots end,
     class_resources = case when p_caches ? 'class_resources' then p_caches -> 'class_resources' else class_resources end
   where id = p_member_id;
 end;

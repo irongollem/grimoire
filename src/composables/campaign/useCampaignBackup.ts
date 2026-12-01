@@ -25,6 +25,7 @@ import { disposeHomebrewAndDeleteCampaign } from "@/composables/campaign/useCamp
 import { downloadBlob } from "@/lib/downloadBlob";
 import { isGameSystemKey } from "@/systems/registry";
 import { membersLosingTheirClass, withoutDroppedLevel } from "@/lib/campaign/legacyClassMirror";
+import { upgradePartyMemberSpellSlots } from "@/lib/campaign/legacySpellSlots";
 import { upgradeEncounterCoins, upgradeLootTableCoins, upgradePartyMemberCoins } from "@/lib/campaign/legacyCoins";
 import { upgradeLegacyGameSystem } from "@/lib/campaign/legacyGameSystem";
 
@@ -598,10 +599,11 @@ export async function executeImport(
 
   try {
     // 2. Party members. A backup taken before `class` and `subclass` left `party_members` still carries both keys, so they are
-    // dropped here: the insert would be refused with columns the table no longer has.
+    // dropped here: the insert would be refused with columns the table no longer has. The same for the stored slot list of a backup
+    // taken before slots were derived: its spent slots move to `spell_slots_used`.
     await batchInsert(
       "party_members",
-      backup.party_members.map(({ class: _class, subclass: _subclass, ...ownRow }) => fromV2 ? upgradePartyMemberCoins(ownRow) : ownRow).map((own) => withoutDroppedLevel(own, backup.character_classes)).map((own) => ({
+      backup.party_members.map(({ class: _class, subclass: _subclass, ...ownRow }) => upgradePartyMemberSpellSlots(fromV2 ? upgradePartyMemberCoins(ownRow) : ownRow)).map((own) => withoutDroppedLevel(own, backup.character_classes)).map((own) => ({
         // A character's own edition rides along in this spread, including one
         // the restored campaign would not admit at its door: a table that
         // switched edition keeps its characters, flagged, and a restore puts

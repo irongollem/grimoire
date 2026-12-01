@@ -3,7 +3,7 @@ import { ref } from "vue";
 import { useRouter } from "vue-router";
 import { useQueryClient } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
-import type { PartyMember, SpellSlotEntry } from "@/types/party.types";
+import type { PartyMember } from "@/types/party.types";
 import type { StoredClassResources } from "@/rules/features/characterFeatures";
 import { buildLevelUpPayload, type BuildLevelUpPayloadInput } from "./buildLevelUpPayload";
 import type { ResolvedPicks } from "./levelPicks";
@@ -24,7 +24,6 @@ export interface ConfirmOptions {
   characterLevelAfter: ComputedRef<number>;
   hpGain: ComputedRef<number>;
   newHitDiceCount: ComputedRef<number>;
-  postLevelupSpellSlots: ComputedRef<SpellSlotEntry[]>;
   needsSubclassChoice: ComputedRef<boolean>;
   /** What the level's choices resolved to, and the class_resources once they land. */
   picks: ComputedRef<ResolvedPicks>;
@@ -76,7 +75,7 @@ export function useLevelUpConfirm(opts: ConfirmOptions) {
     const {
       member, targetLevel, backRoute, onDone,
       nextLevel, characterLevelAfter, hpGain, newHitDiceCount,
-      postLevelupSpellSlots, needsSubclassChoice, picks, classResources,
+      needsSubclassChoice, picks, classResources,
       isAddingNewClass,
       newClassProficiencyGrants, memberClass, chosenExistingEntry,
       existingClassOptions,
@@ -105,7 +104,6 @@ export function useLevelUpConfirm(opts: ConfirmOptions) {
         nextLevel: nextLevel.value,
         hpGain: hpGain.value,
         newHitDiceCount: newHitDiceCount.value,
-        postLevelupSpellSlots: postLevelupSpellSlots.value,
         needsSubclassChoice: needsSubclassChoice.value,
         picks: picks.value,
         classResources: classResources.value,

@@ -55,7 +55,7 @@ import type { PartyMember } from "@/types/party.types";
 import { pickSpellcastingStats, type SpellcastingClassStats } from "@/types/multiclass.types";
 import { signedNum } from "@/lib/utils";
 import { castDamageRolls } from "@/rules/spellDamageScaling";
-import { availableSlotsForSpell, slotPool } from "@/rules/spellSlots";
+import { availableSlotsForSpell } from "@/rules/spellSlots";
 import { grantAttackBonus, grantSaveDc } from "@/rules/spellGrantStats";
 import { useCastCharacterSpell } from "@/composables/party/useParty";
 import { useConcentration } from "@/composables/party/useConcentration";
@@ -113,11 +113,11 @@ function castSlot(entry: CharacterSpellEntry) {
   if (entry.source_type !== "class") {
     return entry.uses_per_day !== null && !entry.uses_remaining
       ? null
-      : { level: 0, max: 0, used: 0, pool: "feature" as const };
+      : { level: 0, max: 0, used: 0, pool: "spellcasting" as const, recovery: "none" as const };
   }
   const spell = entry.spell;
-  if (spell.level === 0) return { level: 0, max: 0, used: 0, pool: "spellcasting" as const };
-  return availableSlotsForSpell(spell.level, props.member.spell_slots ?? [])[0] ?? null;
+  if (spell.level === 0) return { level: 0, max: 0, used: 0, pool: "spellcasting" as const, recovery: "none" as const };
+  return availableSlotsForSpell(spell.level, props.member.spell_slots)[0] ?? null;
 }
 
 function castTitle(entry: CharacterSpellEntry): string {
@@ -125,7 +125,7 @@ function castTitle(entry: CharacterSpellEntry): string {
   if (!slot) return entry.source_type === "class" ? "No suitable spell slot remaining" : "No uses remaining";
   if (entry.source_type !== "class") return `Cast from ${entry.source_label ?? entry.source_type}`;
   const spell = entry.spell;
-  return spell.level === 0 ? "Cast cantrip" : `Cast using a level ${slot.level} ${slotPool(slot)} slot`;
+  return spell.level === 0 ? "Cast cantrip" : `Cast using a level ${slot.level} ${slot.pool} slot`;
 }
 
 async function cast(entry: CharacterSpellEntry) {
@@ -142,8 +142,7 @@ async function cast(entry: CharacterSpellEntry) {
     await commitCast({
       partyMemberId: props.member.id,
       slotLevel: slot.level,
-      pool: slotPool(slot),
-      slotTemplate: props.member.spell_slots ?? [],
+      pool: slot.pool,
       concentrationState,
       characterSpellId: entry.id,
     });

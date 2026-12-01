@@ -256,7 +256,7 @@ describe("computeOptions for an ally", () => {
     const wizard = { id: "cls-wiz", party_member_id: "pm-pc", class_name: "Wizard", class_definition_id: "def-wiz", class_definition_kind: "system", subclass_name: null, subclass_definition_id: null, subclass_variant: null, levels: 5, is_primary: true, hit_dice_used: 0, sort_order: 0 } as unknown as CharacterClass;
     const sheets: PlayerSheets = {
       ...SAM,
-      members: [{ ...SAM.members[0], int: 16, levels_spent: 5, proficiency_bonus: 3, spell_slots: [{ level: 3, max: 2, used: 1 }] }],
+      members: [{ ...SAM.members[0], int: 16, levels_spent: 5, proficiency_bonus: 3, spell_slots: [{ level: 3, max: 2, used: 1, pool: "spellcasting" as const, recovery: "long" as const }] }],
       casting: {
         spells: [{ id: "fb-row", party_member_id: "pm-pc", name: "Fireball", level: 3, is_known: true, is_prepared: true, always_prepared: false, source_type: "class", source_class_id: "cls-wiz", casting_ability: null, uses_per_day: null, uses_remaining: null }],
         classes: [wizard],

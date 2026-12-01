@@ -1,13 +1,12 @@
 import { computed } from "vue";
 import type { ComputedRef, Ref } from "vue";
-import { getMulticlassSpellSlots } from "@/types/spell.types";
-import type { CasterCategory, CasterClassEntry, CasterType } from "@/types/spell.types";
-import { castingFor, type EffectiveCasting, type SubclassCastingLike } from "@/rules/subclassCasting";
+import type { CasterType } from "@/types/spell.types";
+import { castingFor, type SubclassCastingLike } from "@/rules/subclassCasting";
 import type { CharacterClass } from "@/types/multiclass.types";
-import type { SpellSlotEntry } from "@/types/party.types";
 import type { RulesetKey } from "@/types/ruleset.types";
 import { getSpellPreparationPolicy, type SpellDefinitionKind } from "@/rules/spellPreparationPolicy";
 import { useLevelUpSpellRequirements, type LevelUpSpellRequirementArgs } from "./useLevelUpSpellRequirements";
+import { slotChangeSummary, useLevelUpSlotChange } from "./useLevelUpSlotChange";
 
 interface ClassDataRef {
   spell_slots?: number[][] | null;
@@ -22,8 +21,6 @@ export function useLevelUpSpellSlots(opts: {
   customClass: ComputedRef<ClassDataRef | null | undefined>;
   systemClass: ComputedRef<ClassDataRef | null | undefined>;
   levelInChosenClass: ComputedRef<number>;
-  memberClassEntries: ComputedRef<ClassEntry[]>;
-  isAddingNewClass: ComputedRef<boolean>;
   newClassName: Readonly<Ref<string>>;
   chosenExistingEntry: ComputedRef<ClassEntry | null>;
   ruleset: ComputedRef<RulesetKey>;
@@ -33,8 +30,6 @@ export function useLevelUpSpellSlots(opts: {
    * (`required_level_up_spell_choices(.., p_subclass_definition_id)`).
    */
   chosenSubclass: ComputedRef<SubclassCastingLike | null | undefined>;
-  /** What each OTHER held class row casts with (its class, or its subclass). */
-  rowCasting: (entry: ClassEntry) => EffectiveCasting | null;
   /**
    * Whether the pinned class definition for this level-up is the official
    * system class or a campaign's custom class. Only "system" may use the
@@ -45,14 +40,14 @@ export function useLevelUpSpellSlots(opts: {
   /**
    * What `apply_level_up` will be handed for the class row. The spell and
    * cantrip pick COUNTS are read from the server with these (#1287); the class
-   * tables here only supply display totals.
+   * tables here only supply display totals. The slot change is read with the same arguments.
    */
   requirementArgs: ComputedRef<LevelUpSpellRequirementArgs>;
 }) {
   const {
     customClass, systemClass, levelInChosenClass,
-    memberClassEntries, isAddingNewClass, newClassName, chosenExistingEntry, ruleset,
-    chosenSubclass, rowCasting,
+    newClassName, chosenExistingEntry, ruleset,
+    chosenSubclass,
   } = opts;
   const definitionKind = opts.definitionKind ?? computed<SpellDefinitionKind>(() => "system");
 
@@ -72,70 +67,31 @@ export function useLevelUpSpellSlots(opts: {
     definitionKind.value === "system" ? getSpellPreparationPolicy(chosenClassName.value, ruleset.value) : null,
   );
 
-  function dbSlots(level: number): SpellSlotEntry[] {
+  function dbSlots(level: number): { level: number; max: number }[] {
     const row = chosenCasting.value?.spellSlots?.[Math.min(level, 20) - 1];
     if (!row) return [];
-    return row.map((max, i) => ({ level: i + 1, max, used: 0 })).filter(s => s.max > 0);
+    return row.map((max, i) => ({ level: i + 1, max })).filter(s => s.max > 0);
   }
 
-  const prevSpellSlots = computed<SpellSlotEntry[]>(() => dbSlots(prevLevelInChosenClass.value));
-  const newSpellSlots  = computed<SpellSlotEntry[]>(() => dbSlots(levelInChosenClass.value));
+  // The chosen class's own table: what it alone can cast (the highest level a spell pick may be). What the CHARACTER
+  // gets once other classes add in is the database's answer, below.
+  const newSpellSlots = computed(() => dbSlots(levelInChosenClass.value));
 
-  /** A held row that casts only through its subclass counts as a third caster in the multiclass sum. */
-  function categoryOf(casting: EffectiveCasting | null): { category?: CasterCategory } {
-    return casting?.source === "subclass" ? { category: "third" } : {};
-  }
-
-  const postLevelupClassList = computed<CasterClassEntry[]>(() => {
-    const entries = memberClassEntries.value;
-    if (isAddingNewClass.value && newClassName.value) {
-      return [
-        ...entries.map(e => ({ class_name: e.class_name, levels: e.levels, ...categoryOf(rowCasting(e)) })),
-        // 1 for a further class; a classless character's first class carries the
-        // member's whole new level (see `levelInChosenClass`).
-        { class_name: newClassName.value, levels: levelInChosenClass.value, ...categoryOf(chosenCasting.value) },
-      ];
-    }
-    if (chosenExistingEntry.value) {
-      const chosenId = chosenExistingEntry.value.id;
-      return entries.map(e => e.id === chosenId
-        ? { class_name: e.class_name, levels: e.levels + 1, ...categoryOf(chosenCasting.value) }
-        : { class_name: e.class_name, levels: e.levels, ...categoryOf(rowCasting(e)) });
-    }
-    return [];
-  });
-
-  const preLevelupClassList = computed<CasterClassEntry[]>(() =>
-    memberClassEntries.value.map(e => ({ class_name: e.class_name, levels: e.levels, ...categoryOf(rowCasting(e)) })),
-  );
-
-  const postLevelupSpellSlots = computed<SpellSlotEntry[]>(() => {
-    if (postLevelupClassList.value.length > 1) {
-      return getMulticlassSpellSlots(postLevelupClassList.value, ruleset.value);
-    }
-    return newSpellSlots.value;
-  });
-
-  const preLevelupSpellSlots = computed<SpellSlotEntry[]>(() => {
-    if (preLevelupClassList.value.length > 1) {
-      return getMulticlassSpellSlots(preLevelupClassList.value, ruleset.value);
-    }
-    return prevSpellSlots.value;
-  });
-
+  // The multiclass sum, Pact Magic and a subclass's table are worked out by `level_up_spell_slots`, the function that
+  // derives every character's slots; this only words the difference. It is information, so Confirm never waits on it.
+  const slotChange = useLevelUpSlotChange(opts.requirementArgs);
   const newSpellSlotSummary = computed(() => {
-    const prev = preLevelupSpellSlots.value;
-    const next = postLevelupSpellSlots.value;
-    if (next.length === 0) return null;
-    const gains: string[] = [];
-    for (const slot of next) {
-      const old = prev.find(s => s.level === slot.level);
-      if (!old) gains.push(`${slot.max}× level-${slot.level}`);
-      else if (slot.max > old.max) gains.push(`+${slot.max - old.max} level-${slot.level}`);
-    }
-    if (gains.length === 0) return null;
-    return `Spell slots: ${gains.join(", ")}`;
+    const change = slotChange.change.value;
+    return change ? slotChangeSummary(change) : null;
   });
+  const slotChangeError = computed(() => {
+    const e = slotChange.error.value;
+    if (!e) return "";
+    return e instanceof Error ? e.message : "Could not load this level's spell slots.";
+  });
+  /** Whether the character casts once this level is taken: the class on its own, or through the classes it holds. */
+  const canCastSpells = computed(() =>
+    newSpellSlots.value.length > 0 || (slotChange.change.value?.after.length ?? 0) > 0);
 
   // The picks owed come from the function `apply_level_up` enforces with, never from the
   // cached class tables: a data fix to those tables left open tabs disagreeing with the server.
@@ -177,8 +133,9 @@ export function useLevelUpSpellSlots(opts: {
   return {
     chosenCasting,
     prevLevelInChosenClass,
-    postLevelupSpellSlots,
+    canCastSpells,
     newSpellSlotSummary,
+    slotChangeError,
     spellsKnownGain,
     spellsKnownTotal,
     cantripsKnownGain,

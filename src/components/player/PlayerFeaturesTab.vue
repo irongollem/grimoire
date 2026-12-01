@@ -23,7 +23,7 @@
       v-if="sorceryResource && sorceryResource.max > 0"
       :party-member-id="member.id"
       :sorcery-points="sorceryResource"
-      :spell-slots="effectiveSlots"
+      :spell-slots="member.spell_slots"
     />
 
     <PlayerSorcererFeatures
@@ -150,10 +150,9 @@ import { useCharacterFeatures } from "@/composables/features/useCharacterFeature
 import { useFeatureUses } from "@/composables/features/useFeatureUses";
 import { useUpdatePartyMember } from "@/composables/party/useParty";
 import { useAllSpecies } from "@/composables/rules/useSpecies";
-import type { PartyMember, SaveKey, SpellSlotEntry } from "@/types/party.types";
+import type { PartyMember, SaveKey } from "@/types/party.types";
 import type { PlayerVisibleMonster } from "@/types/monster.types";
 import { useRuleset } from "@/composables/rules/useRuleset";
-import { deriveEffectiveSpellSlots } from "@/rules/spellSlots";
 import { useBackground } from "@/composables/rules/useBackgrounds";
 import { abilityBonusesForChoice, parseBackgroundAsiChoice } from "@/rules/backgroundAsi";
 import { useRulesetReviews, useAcknowledgeRulesetReviews } from "@/composables/player/useRulesetReviews";
@@ -192,7 +191,7 @@ const speciesTraitRows = useSpeciesTraits(() => (linkedSpecies.value ? [linkedSp
 
 // ── Features, pools and uses ──────────────────────────────────────────────────
 
-const { characterClasses, classDefinitionFor, subclassDefinitionFor } = useClassDefinitionLookup(memberRef);
+const { characterClasses } = useClassDefinitionLookup(memberRef);
 const { granted, pools, isPending, complete, error } = useCharacterFeatures(memberRef);
 const { remaining, spend, restore, reconcile, needsReconcile, isSaving } = useFeatureUses(memberRef, pools);
 
@@ -232,18 +231,6 @@ const sorceryResource = computed(() => {
   if (!pool || pool.max === "unlimited" || typeof left !== "number") return null;
   return { current: left, max: pool.max };
 });
-
-// Spell slots — single source of truth: TanStack Query cache via props.member.spell_slots.
-// Falls back to multiclass or per-class defaults when DB has no stored slots yet.
-const effectiveSlots = computed((): SpellSlotEntry[] =>
-  deriveEffectiveSpellSlots(
-    props.member,
-    characterClasses.value ?? [],
-    ruleset.value,
-    classDefinitionFor,
-    subclassDefinitionFor,
-  ),
-);
 
 /**
  * Keys a feature card already lists under its own name, so the generic Choices

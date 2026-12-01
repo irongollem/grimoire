@@ -159,9 +159,8 @@ $$, '42501', null, 'nor up');
 -- ── A feature spends a spell slot (2014 Divine Smite) ────────────────────────
 
 reset role;
-update public.party_members
-   set spell_slots = '[{"level": 1, "max": 2, "used": 0, "pool": "spellcasting", "recovery": "long"}]'::jsonb
- where id = '97602000-0000-4000-8000-0000000000e1';
+insert into public.character_classes (party_member_id, class_name, levels, is_primary, class_definition_id, class_definition_kind)
+select '97602000-0000-4000-8000-0000000000e1', 'Paladin', 2, false, id, 'system' from public.system_classes where ruleset = '2024' and class_name = 'Paladin';
 set local role authenticated;
 
 select pg_temp.as_user(3);
@@ -173,7 +172,7 @@ select pg_temp.as_user(1);
 select lives_ok($$
   select public.spend_feature_spell_slot('97602000-0000-4000-8000-0000000000e1', 1, 'spellcasting')
 $$, 'the owner spends one');
-select is(((pg_temp.pm()).spell_slots -> 0 ->> 'used')::int, 1, 'and exactly one is used');
+select is((pg_temp.pm()).spell_slots_used, '{"spellcasting:1": 1}'::jsonb, 'and exactly one is used');
 select throws_ok($$
   select public.spend_feature_spell_slot('97602000-0000-4000-8000-0000000000e1', 1, 'temporary')
 $$, 'P0001', 'A feature spends a spellcasting or pact slot', 'a feature cannot invent a pool');

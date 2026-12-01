@@ -50,7 +50,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import { useConvertSorceryPoints } from "@/composables/party/useParty";
 import { useToast } from "@/composables/useToast";
-import { spellSlotKey, slotPool } from "@/rules/spellSlots";
+import { spellSlotKey } from "@/rules/spellSlots";
 import type { SpellSlotEntry } from "@/types/party.types";
 
 const SLOT_COSTS: Record<number, number> = { 1: 2, 2: 3, 3: 5, 4: 6, 5: 7 };
@@ -82,7 +82,7 @@ watchEffect(() => {
 });
 
 function poolLabel(slot: SpellSlotEntry): string {
-  const pool = slotPool(slot);
+  const pool = slot.pool;
   if (pool === "pact") return "Pact";
   if (pool === "temporary") return "Created";
   return "Spell";
@@ -97,7 +97,7 @@ async function convert(direction: "points_to_slot" | "slot_to_points") {
       partyMemberId: props.partyMemberId,
       direction,
       slotLevel: slot?.level ?? createLevel.value,
-      pool: slot ? slotPool(slot) : "spellcasting",
+      pool: slot ? slot.pool : "spellcasting",
     });
   } catch (error) {
     toast.error(toast.fromError(error));

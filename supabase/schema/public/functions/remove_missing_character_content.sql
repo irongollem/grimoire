@@ -81,9 +81,9 @@ begin
       delete from public.character_classes
        where party_member_id = v_review.party_member_id
          and class_definition_id = private.try_uuid(v_review.ref);
-      -- With no class left, the derived caches have nothing to derive from; otherwise the sheet rebuilds them.
+      -- With no class left there is nothing to have spent from.
       if not exists (select 1 from public.character_classes where party_member_id = v_review.party_member_id) then
-        update public.party_members set spell_slots = '[]'::jsonb, class_resources = '{}'::jsonb
+        update public.party_members set spell_slots_used = '{}'::jsonb, temporary_spell_slots = '{}'::jsonb, class_resources = '{}'::jsonb
          where id = v_review.party_member_id;
       end if;
     when 'subclass' then

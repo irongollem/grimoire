@@ -1,25 +1,20 @@
-import { useUpdatePartyMember } from "@/composables/party/useParty";
+import { useSetSpellSlotUsed } from "@/composables/party/useParty";
 import { useToast } from "@/composables/useToast";
-import { spellSlotKey } from "@/rules/spellSlots";
 import type { SpellSlotEntry } from "@/types/party.types";
 
 /**
  * The one place a spell slot's `used` count is written, shared by the player
- * spell list and the Hearth so both save the same way and report the same
- * error. Writes the whole `spell_slots` array with the matching slot changed.
+ * spell list, the Hearth and the table sheet so all save the same way and report
+ * the same error. One call per pip, naming the pool and level, so a pact slot
+ * and a spellcasting slot of the same level are never confused.
  */
 export function useSpellSlotWrite() {
-  const { mutateAsync: updateMember } = useUpdatePartyMember();
+  const { mutateAsync: setUsed } = useSetSpellSlotUsed();
   const toast = useToast();
 
-  async function setSlotUsed(
-    member: { id: string; spell_slots: readonly SpellSlotEntry[] },
-    slot: SpellSlotEntry,
-    used: number,
-  ): Promise<void> {
-    const updated = member.spell_slots.map((s) => (spellSlotKey(s) === spellSlotKey(slot) ? { ...s, used } : s));
+  async function setSlotUsed(member: { id: string }, slot: SpellSlotEntry, used: number): Promise<void> {
     try {
-      await updateMember({ id: member.id, update: { spell_slots: updated } });
+      await setUsed({ partyMemberId: member.id, pool: slot.pool, level: slot.level, used });
     } catch (error) {
       toast.error(toast.fromError(error, "Couldn't update your spell slots."));
     }

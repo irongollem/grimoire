@@ -43,7 +43,7 @@ function partyMemberSelects(text: string): { columns: string; line: number }[] {
   return found;
 }
 
-const COMPUTED = ["level", "proficiency_bonus", "origin_grants"];
+const COMPUTED = ["level", "proficiency_bonus", "origin_grants", "spell_slots"];
 
 /** A read returns whole rows when it says `*` or names no columns at all (`.select()`). */
 function dropsLevel(columns: string): boolean {
@@ -52,18 +52,18 @@ function dropsLevel(columns: string): boolean {
   return whole && COMPUTED.some((name) => !list.includes(name));
 }
 
-describe("party member reads select the computed level, proficiency_bonus and origin_grants (#1291, #911)", () => {
-  it("flags a whole-row read that leaves level out, and passes one that names it", () => {
+describe("party member reads select the computed level, proficiency_bonus, origin_grants and spell_slots (#1291, #911)", () => {
+  it("flags a whole-row read that leaves level or spell_slots out, and passes one that names them", () => {
     const reads = (text: string) => partyMemberSelects(text).map((s) => dropsLevel(s.columns));
     expect(reads(`supabase.from("party_members").select("*").eq("id", id);`)).toEqual([true]);
     expect(reads(`supabase.from("party_members").insert(row).select().single();`)).toEqual([true]);
     expect(reads(`supabase.from("items").select("*, owner:party_members(*)");`)).toEqual([true]);
-    expect(reads(`supabase.from("party_members").select("*, level, proficiency_bonus, origin_grants").eq("id", id);`)).toEqual([false]);
+    expect(reads(`supabase.from("party_members").select("*, level, proficiency_bonus, origin_grants, spell_slots").eq("id", id);`)).toEqual([false]);
     expect(reads(`supabase.from("party_members").select("*, level").eq("id", id);`)).toEqual([true]);
     expect(reads(`supabase.from("party_members").select("id, name");`)).toEqual([false]);
   });
 
-  it("every whole-row read in the app and the edge functions names level, proficiency_bonus and origin_grants", () => {
+  it("every whole-row read in the app and the edge functions names level, proficiency_bonus, origin_grants and spell_slots", () => {
     const offenders = ROOTS.flatMap((root) =>
       sourceFiles(root).flatMap((file) =>
         partyMemberSelects(readFileSync(file, "utf8"))

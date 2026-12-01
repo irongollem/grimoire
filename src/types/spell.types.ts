@@ -592,18 +592,27 @@ const WARLOCK_PACT_SLOTS: [number, number][] = [
   [5,3],[5,3],[5,3],[5,3],[5,3],[5,3],[5,4],[5,4],[5,4],[5,4],
 ];
 
-function slotsFromRow(row: number[]): import("./party.types.ts").SpellSlotEntry[] {
+/** One slot level and how many slots of it a table gives. */
+export interface DefaultSlotCount {
+  level: number;
+  max: number;
+}
+
+function slotsFromRow(row: number[]): DefaultSlotCount[] {
   return row
-    .map((max, i) => ({ level: i + 1, max, used: 0, pool: "spellcasting" as const, recovery: "long" as const }))
+    .map((max, i) => ({ level: i + 1, max }))
     .filter((s) => s.max > 0);
 }
 
-/** Returns the default spell slots for a given class and level per 5e rules. */
+/**
+ * The slot counts a class's published table gives at a class level. This is a template for the class editor and the
+ * class AI (`slotGridFor`), never what a character has: a character's slots are derived by the database (`spell_slots`).
+ */
 export function getDefaultSpellSlots(
   cls: string | null | undefined,
   level: number,
   ruleset: RulesetKey,
-): import("./party.types.ts").SpellSlotEntry[] {
+): DefaultSlotCount[] {
   const l = Math.max(1, Math.min(20, Math.round(level)));
   const idx = l - 1;
   switch (cls) {
@@ -621,114 +630,11 @@ export function getDefaultSpellSlots(
       return slotsFromRow(ARTIFICER_SLOTS[idx]);
     case "Warlock": {
       const [slotLevel, count] = WARLOCK_PACT_SLOTS[idx];
-      return count > 0 ? [{ level: slotLevel, max: count, used: 0, pool: "pact", recovery: "short" }] : [];
+      return count > 0 ? [{ level: slotLevel, max: count }] : [];
     }
     default:
       return [];
   }
-}
-
-/**
- * How a class contributes to the multiclass caster-level sum (PHB page 164).
- *
- * - `full`       — full caster: +1 caster level per class level (Bard, Cleric, Druid, Sorcerer, Wizard)
- * - `half_down`  — half caster (round down): Paladin, Ranger
- * - `half_up`    — half caster (round up): Artificer
- * - `third`      — third caster: a class whose subclass casts (Eldritch Knight, Arcane Trickster)
- * - `pact`       — warlock pact magic — tracked separately, not part of the sum
- * - `none`       — non-caster
- */
-export type CasterCategory = "full" | "half_down" | "half_up" | "third" | "pact" | "none";
-
-/** A class entry as the multiclass sum reads it. `category` overrides the class-name lookup: a subclass caster is "third". */
-export interface CasterClassEntry {
-  class_name: string;
-  levels: number;
-  category?: CasterCategory;
-}
-
-function categoryOf(entry: CasterClassEntry): CasterCategory {
-  return entry.category ?? getCasterCategory(entry.class_name);
-}
-
-export function getCasterCategory(cls: string | null | undefined): CasterCategory {
-  switch (cls) {
-    case "Bard":
-    case "Cleric":
-    case "Druid":
-    case "Sorcerer":
-    case "Wizard":
-      return "full";
-    case "Paladin":
-    case "Ranger":
-      return "half_down";
-    case "Artificer":
-      return "half_up";
-    case "Warlock":
-      return "pact";
-    default:
-      return "none";
-  }
-}
-
-/**
- * Multiclass caster level per PHB: full = 1x, half_down = floor(L/2),
- * half_up = ceil(L/2), third = floor(L/3). Pact and non-casters don't count.
- */
-export function multiclassCasterLevel(
-  classes: CasterClassEntry[],
-  ruleset: RulesetKey,
-): number {
-  let sum = 0;
-  for (const c of classes) {
-    const cat = categoryOf(c);
-    if (cat === "full") sum += c.levels;
-    else if (cat === "half_down") {
-      // The 2024 multiclass rules changed Paladin/Ranger contributions to round up.
-      sum += ruleset === "2024" ? Math.ceil(c.levels / 2) : Math.floor(c.levels / 2);
-    }
-    else if (cat === "half_up") sum += Math.ceil(c.levels / 2);
-    else if (cat === "third") sum += Math.floor(c.levels / 3);
-  }
-  return Math.min(20, sum);
-}
-
-/**
- * Slot layout for a multiclass character. Combines classes into a single set
- * of leveled slots from the full-caster table, plus separate pact slots from
- * the warlock table (if the character has warlock levels).
- *
- * Falls back to `getDefaultSpellSlots(class, level)` for single-class
- * characters so single-class casters keep their class-specific progression
- * (Artificer's round-up half-caster table, etc.).
- */
-export function getMulticlassSpellSlots(
-  classes: CasterClassEntry[],
-  ruleset: RulesetKey,
-): import("./party.types.ts").SpellSlotEntry[] {
-  if (classes.length === 0) return [];
-  if (classes.length === 1) {
-    const only = classes[0];
-    if (only.category === "third") return slotsFromRow(THIRD_CASTER_SLOTS[Math.max(1, Math.min(20, only.levels)) - 1]);
-    return getDefaultSpellSlots(only.class_name, only.levels, ruleset);
-  }
-
-  const out: import("./party.types.ts").SpellSlotEntry[] = [];
-
-  const casterLevel = multiclassCasterLevel(classes, ruleset);
-  if (casterLevel > 0) {
-    out.push(...slotsFromRow(FULL_CASTER_SLOTS[casterLevel - 1]));
-  }
-
-  const warlock = classes.find((c) => c.class_name === "Warlock");
-  if (warlock) {
-    const [slotLevel, count] = WARLOCK_PACT_SLOTS[Math.min(20, warlock.levels) - 1];
-    if (count > 0) {
-      out.push({ level: slotLevel, max: count, used: 0, pool: "pact", recovery: "short" });
-    }
-  }
-
-  return out;
 }
 
 export const SCHOOL_BG: Record<SpellSchool, string> = {

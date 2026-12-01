@@ -10720,10 +10720,11 @@ export type Database = {
           sort_order: number
           species_id: string | null
           speed: number
-          spell_slots: Json
+          spell_slots_used: Json
           str: number
           subrace: string | null
           temp_hp: number
+          temporary_spell_slots: Json
           tool_proficiencies: string[]
           unspent_levels: number
           updated_at: string
@@ -10802,10 +10803,11 @@ export type Database = {
           sort_order?: number
           species_id?: string | null
           speed?: number
-          spell_slots?: Json
+          spell_slots_used?: Json
           str?: number
           subrace?: string | null
           temp_hp?: number
+          temporary_spell_slots?: Json
           tool_proficiencies?: string[]
           unspent_levels?: number
           updated_at?: string
@@ -10884,10 +10886,11 @@ export type Database = {
           sort_order?: number
           species_id?: string | null
           speed?: number
-          spell_slots?: Json
+          spell_slots_used?: Json
           str?: number
           subrace?: string | null
           temp_hp?: number
+          temporary_spell_slots?: Json
           tool_proficiencies?: string[]
           unspent_levels?: number
           updated_at?: string
@@ -16215,7 +16218,6 @@ export type Database = {
           p_party_member_id: string
           p_slot_level: number
           p_slot_pool: string
-          p_slot_template?: Json
         }
         Returns: Json
       }
@@ -16537,7 +16539,6 @@ export type Database = {
           p_party_member_id: string
           p_slot_level: number
           p_slot_pool?: string
-          p_slot_template?: Json
         }
         Returns: Json
       }
@@ -17698,6 +17699,16 @@ export type Database = {
           spell_count: number
         }[]
       }
+      level_up_spell_slots: {
+        Args: {
+          p_definition_id: string
+          p_definition_kind: string
+          p_member_id: string
+          p_new_class_level: number
+          p_subclass_definition_id?: string
+        }
+        Returns: Json
+      }
       list_campaign_secrets: {
         Args: { p_campaign_id: string }
         Returns: {
@@ -18313,6 +18324,15 @@ export type Database = {
         Args: { member_id: string; target_species: string }
         Returns: undefined
       }
+      set_spell_slot_used: {
+        Args: {
+          p_level: number
+          p_member_id: string
+          p_pool: string
+          p_used: number
+        }
+        Returns: Json
+      }
       settle_ai_generation_job: {
         Args: { p_job_id: string; p_result_json: Json }
         Returns: undefined
@@ -18339,6 +18359,10 @@ export type Database = {
       sorcerer_level: {
         Args: { p_member: Database["public"]["Tables"]["party_members"]["Row"] }
         Returns: number
+      }
+      spell_slots: {
+        Args: { p: Database["public"]["Tables"]["party_members"]["Row"] }
+        Returns: Json
       }
       spend_credits: {
         Args: {
@@ -18393,7 +18417,6 @@ export type Database = {
           p_party_member_id: string
           p_slot_level: number
           p_slot_pool: string
-          p_slot_template?: Json
         }
         Returns: Json
       }

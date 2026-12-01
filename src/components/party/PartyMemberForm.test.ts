@@ -9,8 +9,6 @@ import type { RulesetKey } from "@/types/ruleset.types";
 import { jackByMode } from "@/test/jackOfAllTrades";
 
 const rows = ref<CharacterClass[]>([]);
-const systemDefs = ref<unknown[] | undefined>([]);
-const subclassDefs = ref<unknown[] | undefined>([]);
 const update = vi.fn();
 
 // The AI table is released to chosen accounts only; these tests are not about it, so it is closed here.
@@ -26,11 +24,6 @@ vi.mock("@/composables/party/useCharacterClasses", () => ({ useCharacterClasses:
 vi.mock("@/composables/party/useJackOfAllTrades", () => ({
   useJackOfAllTrades: () => ({ jack: { value: jackByMode("none") }, settledJack: () => Promise.resolve(jackByMode("none")) }),
 }));
-vi.mock("@/composables/rules/useCustomClasses", () => ({
-  useCampaignSystemClasses: () => ({ data: ref([]), all: systemDefs }),
-  useCampaignCustomClasses: () => ({ data: ref([]), all: ref([]) }),
-}));
-vi.mock("@/composables/rules/useCustomSubclasses", () => ({ useAllCustomSubclasses: () => ({ data: subclassDefs }) }));
 vi.mock("@/composables/rules/useSpecies", () => ({
   useCampaignSpecies: () => ({ data: ref([]), all: ref([]) }),
 }));
@@ -78,41 +71,14 @@ function mountForm(m: PartyMember) {
         PartyMemberPersonaTab: true,
         TabBar: { template: "<div />" },
         AppButton: true,
-        PartyMemberAbilitiesTab: { name: "PartyMemberAbilitiesTab", props: ["spellSlotMaxes"], template: "<div />" },
+        PartyMemberAbilitiesTab: true,
       },
     },
   });
 }
 
-async function slotsAfterReset(m: PartyMember): Promise<number[]> {
-  const wrapper = mountForm(m);
-  (wrapper.vm as unknown as { activeTab: string }).activeTab = "stats";
-  await wrapper.vm.$nextTick();
-  const tab = wrapper.findComponent({ name: "PartyMemberAbilitiesTab" });
-  tab.vm.$emit("reset-slots");
-  await wrapper.vm.$nextTick();
-  return tab.props("spellSlotMaxes");
-}
-
-describe("PartyMemberForm default spell slots", () => {
-  beforeEach(() => { rows.value = []; systemDefs.value = []; subclassDefs.value = []; update.mockReset(); });
-
-  // Paladin 1 / Cleric 1: the 2024 multiclass rules round the half-caster up, so
-  // the combined caster level is 2 (three first-level slots); 2014 rounds it down.
-  it("derive from the character's own edition", async () => {
-    rows.value = [row("Paladin", 1, true), row("Cleric", 1, false)];
-    expect((await slotsAfterReset(member("2024")))[0]).toBe(3);
-    expect((await slotsAfterReset(member("2014")))[0]).toBe(2);
-  });
-
-  it("give a classless character none", async () => {
-    const slots = await slotsAfterReset(member("2024"));
-    expect(slots.every((v) => v === 0)).toBe(true);
-  });
-});
-
 describe("PartyMemberForm class line", () => {
-  beforeEach(() => { rows.value = []; systemDefs.value = []; subclassDefs.value = []; update.mockReset(); });
+  beforeEach(() => { rows.value = []; update.mockReset(); });
 
   // #1284: the line read the primary class only; a Paladin 1 / Cleric 1 must show both.
   it("shows every class of a multiclass character, and none for a classless one", async () => {
@@ -125,42 +91,8 @@ describe("PartyMemberForm class line", () => {
   });
 });
 
-describe("PartyMemberForm slots wait for the subclass definitions", () => {
-  const fighter = { id: "def-Fighter", caster_type: "none", spell_slots: null };
-  const knight = {
-    id: "sub-ek",
-    spellcasting: {
-      ability: "int", list: "Wizard", caster_type: "known",
-      spell_slots: Array.from({ length: 20 }, (_, i) => (i >= 2 ? [2] : [])),
-      spells_known: Array.from({ length: 20 }, () => 0), cantrips_known: Array.from({ length: 20 }, () => 0),
-    },
-  };
-
-  beforeEach(() => {
-    update.mockReset();
-    systemDefs.value = [fighter];
-    rows.value = [{ ...row("Fighter", 3, true), subclass_definition_id: "sub-ek" }];
-  });
-
-  it("does not seed non-caster slots, or save, before the subclass loads, then seeds the third-caster slots", async () => {
-    subclassDefs.value = undefined;
-    const wrapper = mountForm(member("2014"));
-    const vm = wrapper.vm as unknown as { spellSlotMaxes: number[]; save: () => Promise<void> };
-    expect(vm.spellSlotMaxes.every((v) => v === 0)).toBe(true);
-    await vm.save();
-    expect(update).not.toHaveBeenCalled();
-
-    subclassDefs.value = [knight];
-    await wrapper.vm.$nextTick();
-    await wrapper.vm.$nextTick();
-    expect(vm.spellSlotMaxes[0]).toBe(2);
-    subclassDefs.value = [];
-    systemDefs.value = [];
-  });
-});
-
 describe("PartyMemberForm save (#946)", () => {
-  beforeEach(() => { rows.value = []; systemDefs.value = []; subclassDefs.value = []; update.mockReset(); });
+  beforeEach(() => { rows.value = []; update.mockReset(); });
 
   it("sends only the fields the user touched, not ones the server moved meanwhile", async () => {
     const base = { ...member("2024"), name: "Mira", current_hp: 20, max_hp: 20, proficiency_bonus: 2 } as PartyMember;
@@ -179,6 +111,17 @@ describe("PartyMemberForm save (#946)", () => {
     const wrapper = mountForm(base);
     await (wrapper.vm as unknown as { save: () => Promise<void> }).save();
     expect(update).not.toHaveBeenCalled();
+  });
+
+  // spell_slots is derived by the database from the class rows; a write that names it is refused (PGRST204) and loses every other edit.
+  it("never sends the spell slots, even for a caster whose form was edited", async () => {
+    const slots = [{ level: 1, max: 2, used: 1, pool: "spellcasting" as const, recovery: "long" as const }];
+    const base = { ...member("2024"), name: "Mira", proficiency_bonus: 2, spell_slots: slots } as PartyMember;
+    const wrapper = mountForm(base);
+    const vm = wrapper.vm as unknown as { form: { name: string }; save: () => Promise<void> };
+    vm.form.name = "Mira the Bold";
+    await vm.save();
+    expect(update.mock.calls[0][0].update).not.toHaveProperty("spell_slots");
   });
 
   it("saves the name without surrounding whitespace", async () => {

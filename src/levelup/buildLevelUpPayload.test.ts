@@ -23,7 +23,6 @@ function member(overrides: Partial<PartyMember> = {}): PartyMember {
     max_hp: 20,
     current_hp: 20,
     str: 10, dex: 12, con: 14, int: 8, wis: 13, cha: 11,
-    spell_slots: [],
     class_resources: {},
     class_choices: {},
     level_choices: {},
@@ -41,7 +40,6 @@ function baseInput(overrides: Partial<BuildLevelUpPayloadInput> = {}): BuildLeve
     nextLevel: 4,
     hpGain: 6,
     newHitDiceCount: 4,
-    postLevelupSpellSlots: [],
     needsSubclassChoice: false,
     picks: noPicks,
     classResources: {},
@@ -93,17 +91,11 @@ describe("buildLevelUpPayload", () => {
     expect(classOp).toEqual({ op: "update", id: "cc1", levels: 4 });
   });
 
-  it("keeps the slots already spent when the new slot table is written", () => {
-    const { memberUpdate } = buildLevelUpPayload(
-      baseInput({
-        member: member({ spell_slots: [{ level: 1, total: 3, used: 2 }] } as unknown as Partial<PartyMember>),
-        postLevelupSpellSlots: [{ level: 1, total: 4 }, { level: 2, total: 2 }] as unknown as BuildLevelUpPayloadInput["postLevelupSpellSlots"],
-      }),
-    );
-    expect(memberUpdate.spell_slots).toEqual([
-      { level: 1, total: 4, used: 2 },
-      { level: 2, total: 2, used: 0 },
-    ]);
+  // Bug caught: the browser wrote a slot table of its own beside the class rows, which is how a character kept its old maxima.
+  it("never writes spell slots: the database derives them from the class rows", () => {
+    const { memberUpdate } = buildLevelUpPayload(baseInput({ member: member({ spell_slots_used: { "spellcasting:1": 2 } } as unknown as Partial<PartyMember>) }));
+    expect(memberUpdate).not.toHaveProperty("spell_slots");
+    expect(memberUpdate).not.toHaveProperty("spell_slots_used");
   });
 
   it("bumps the existing class entry by one level (classOp update)", () => {
