@@ -126,6 +126,11 @@ CREATE TRIGGER guard_party_inventory_reveal BEFORE UPDATE ON public.party_invent
 CREATE TRIGGER party_inventory_clear_infusion AFTER DELETE ON public.party_inventory FOR EACH ROW EXECUTE FUNCTION public.clear_infusion_on_item_delete();
 
 --
+-- Name: party_inventory party_inventory_drop_unheld_disguise; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER party_inventory_drop_unheld_disguise AFTER DELETE OR UPDATE OF is_equipped, is_attuned, carried_by ON public.party_inventory FOR EACH ROW WHEN (((old.carried_by IS NOT NULL) AND old.is_equipped)) EXECUTE FUNCTION private.worn_item_drops_unheld_disguise();
+
+--
 -- Name: party_inventory party_inventory_keeps_campaign; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER party_inventory_keeps_campaign BEFORE UPDATE OF campaign_id ON public.party_inventory FOR EACH ROW EXECUTE FUNCTION private.guard_party_inventory_campaign();

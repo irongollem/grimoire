@@ -25,7 +25,7 @@ insert into public.party_members (id, user_id, campaign_id, name, player_name, r
   ('91110000-0000-4000-8000-000000000051', '91110000-0000-4000-8000-000000000001', '91110000-0000-4000-8000-000000000010', 'Sal', 'x', '2024', '91110000-0000-4000-8000-000000000041');
 
 create function pg_temp.rows() returns text language sql as $$
-  select string_agg(s.name || ':' || cs.source_type || ':' || cs.source_label || ':' || coalesce(cs.uses_per_day::text, '-') || ':' || (cs.granted_by_feature is not null), ', ' order by s.name)
+  select string_agg(s.name || ':' || cs.source_type || ':' || cs.source_label || ':' || coalesce(cs.uses_per_day::text, '-') || ':' || (cs.granted_by_feature is not null), ', ' order by s.name, cs.source_type)
     from public.character_spells cs join public.spells s on s.id::text = cs.spell_id
    where cs.party_member_id = '91110000-0000-4000-8000-000000000051';
 $$;

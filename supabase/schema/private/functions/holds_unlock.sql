@@ -8,11 +8,21 @@ CREATE FUNCTION private.holds_unlock(p_member_id uuid, p_system text) RETURNS bo
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO ''
     AS $$
-  select coalesce(exists (
-    select 1 from private.character_features(p_member_id) held
-      join public.class_features f on f.id = held.feature_id
-     where f.mechanics -> 'passive' @> jsonb_build_array(jsonb_build_object('kind', 'unlocks', 'system', p_system))
-  ), false);
+  with wanted as (select jsonb_build_array(jsonb_build_object('kind', 'unlocks', 'system', p_system)) as fx)
+  select coalesce(
+    exists (select 1 from private.character_features(p_member_id) held
+              join public.class_features f on f.id = held.feature_id, wanted
+             where f.mechanics -> 'passive' @> wanted.fx)
+    or exists (select 1 from public.party_members pm, jsonb_array_elements(pm.active_effects) as e(entry), wanted
+                where pm.id = p_member_id and e.entry -> 'effects' @> wanted.fx)
+    or exists (select 1 from public.party_inventory inv
+                 left join public.items i on i.id = inv.item_id
+                 left join public.library_items li on li.id = inv.library_item_id
+                 cross join lateral jsonb_array_elements(private.as_array(coalesce(i.mechanics, li.mechanics) -> 'passive')) as p(effect)
+                where inv.carried_by = p_member_id and inv.is_equipped
+                  and p.effect ->> 'kind' = 'unlocks' and p.effect ->> 'system' = p_system
+                  and (inv.is_attuned or not coalesce((p.effect #>> '{when,attuned}')::boolean, false))),
+    false);
 $$;
 
 --

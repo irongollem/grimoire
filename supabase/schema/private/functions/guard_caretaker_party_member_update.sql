@@ -26,7 +26,7 @@ begin
        'current_hp', 'temp_hp', 'current_initiative', 'conditions', 'inspiration',
        'death_save_successes', 'death_save_failures', 'coins',
        'spell_slots_used', 'temporary_spell_slots', 'resources_used', 'class_choices',
-       'concentration', 'wildshape_state', 'wildshapes_used',
+       'concentration', 'wildshape_state', 'wildshapes_used', 'active_effects',
        'disguise_species_id', 'disguise_subrace', 'updated_at'
      ]);
   if v_changed is not null then
