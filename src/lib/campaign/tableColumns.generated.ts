@@ -118,7 +118,6 @@ export const TABLE_COLUMNS: Readonly<Record<string, string>> = {
   level_milestone_steps: "campaign_id created_at id milestone_id objective_id quest_id updated_at user_id",
   level_milestones: "campaign_id created_at id level needs note reached_at updated_at user_id",
   library_art_defaults: "content_name content_type focal_point_checked_at id image_focal_point image_url updated_at",
-  library_art_staging: "created_at entity_type id storage_path user_id",
   library_backgrounds: "asi_ability_trio conceptual_key created_at description equipment features focal_point focal_point_checked_at id image_url languages name origin_feat origin_feat_unresolved provenance ruleset skill_proficiencies source source_document_key source_license source_record_key source_revision source_title source_url suggested_characteristics tags tool_proficiencies updated_at",
   library_dressing: "created_at flat footprint_h footprint_w group_key id image_url light name source sway tags updated_at",
   library_dungeon_features: "arcana_dc break_dc contents_description created_at damage_threshold description feature_glyph feature_type id image_focal_point image_url investigation_dc lock_dc name notes object_ac object_hp object_material object_size perception_dc source tags trigger_description trigger_type updated_at",
