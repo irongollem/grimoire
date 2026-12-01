@@ -82,6 +82,7 @@ export async function accountSummary(token: string, igId: string): Promise<{ fol
 }
 
 export interface RecentMedia {
+  id: string;
   permalink: string;
   timestamp: string;
   caption: string | null;
@@ -94,6 +95,7 @@ export interface RecentMedia {
 export async function recentMedia(token: string, igId: string, limit = 12): Promise<RecentMedia[]> {
   const res = await graph<{
     data: {
+      id: string;
       caption?: string;
       permalink: string;
       timestamp: string;
@@ -104,9 +106,10 @@ export async function recentMedia(token: string, igId: string, limit = 12): Prom
       comments_count?: number;
     }[];
   }>(token, `${igId}/media`, {
-    params: { fields: "caption,permalink,timestamp,thumbnail_url,media_url,media_type,like_count,comments_count", limit: String(limit) },
+    params: { fields: "id,caption,permalink,timestamp,thumbnail_url,media_url,media_type,like_count,comments_count", limit: String(limit) },
   });
   return res.data.map((m) => ({
+    id: m.id,
     permalink: m.permalink,
     timestamp: m.timestamp,
     caption: m.caption ?? null,
