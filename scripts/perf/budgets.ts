@@ -1,15 +1,20 @@
 import type { NumericMetric, ResultsFile, StepResult } from "./results";
 
 /**
- * Only counts are gated, and only counts the code under test decides. Bytes and
- * times move with the machine. Fonts and images are left out too: whether a web
+ * Counts, and the JavaScript a cold start downloads (`SIZE_METRICS`, for the steps that name it): both are decided by the
+ * code under test. Times, and the bytes of an answer, move with the machine. Fonts and images are left out too: whether a web
  * font or the loading flag's image loads inside the window depends on what is
  * painted while it is open, so `totalRequests` moved by one between runs of the
  * same commit (#1146). `codeRequests` (chunks and stylesheets) is the number
  * that rises when the chunk graph fragments again (#999 2.14).
  */
 export const GATED_METRICS = ["apiRequests", "codeRequests", "serialDepth"] as const satisfies readonly NumericMetric[];
-export type GatedMetric = (typeof GATED_METRICS)[number];
+/**
+ * Gated only where budgets.json gives the step one (a warm step downloads none). The built files are the same in every run of a
+ * commit, so the median is any run; a few kilobytes of headroom keep a rename or a dependency's patch from asking for an edit.
+ */
+export const SIZE_METRICS = ["jsBytes"] as const satisfies readonly NumericMetric[];
+export type GatedMetric = (typeof GATED_METRICS)[number] | (typeof SIZE_METRICS)[number];
 
 /**
  * How the runs of a step become the one number compared to its ceiling, and how
@@ -33,6 +38,7 @@ export const GATES: Record<GatedMetric, { combine: "median" | "min"; headroom: n
   apiRequests: { combine: "median", headroom: 0 },
   codeRequests: { combine: "median", headroom: 0 },
   serialDepth: { combine: "min", headroom: 2 },
+  jsBytes: { combine: "median", headroom: 8_000 },
 };
 
 /** Each run's value of a metric, leaving out runs that did not record it (a file written before the metric existed). */
@@ -55,7 +61,7 @@ export function gatedValue(step: StepResult, metric: GatedMetric): number | null
 
 /** journey -> step label -> metric -> ceiling. */
 export interface Budgets {
-  journeys: Record<string, Record<string, Record<GatedMetric, number>>>;
+  journeys: Record<string, Record<string, Record<(typeof GATED_METRICS)[number], number> & Partial<Record<(typeof SIZE_METRICS)[number], number>>>>;
 }
 
 export interface Breach {
@@ -109,7 +115,7 @@ export function checkBudgets(results: ResultsFile, budgets: Budgets): BudgetRepo
         report.missingSteps.push(`${journeyName} ${stepLabel}`);
         continue;
       }
-      for (const metric of GATED_METRICS) {
+      for (const metric of [...GATED_METRICS, ...SIZE_METRICS.filter((m) => metrics[m] !== undefined)]) {
         const actual = gatedValue(step, metric);
         if (actual === null) {
           report.missingSteps.push(`${journeyName} ${stepLabel}: ${metric} was not measured`);
