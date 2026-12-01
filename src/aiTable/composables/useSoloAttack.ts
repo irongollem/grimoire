@@ -20,6 +20,9 @@ import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
 import { attackRollMode, entryWeapon } from "@/rules/combat/attackRoll";
 import { useFlanking } from "@/composables/encounters/useFlanking";
 import type { D20Extras } from "@/rules/d20";
+import type { WeaponDiceRules } from "@/rules/features/resolve";
+import { applyDieRules } from "@/lib/dice/dieRules";
+import type { RolledFaces } from "@/lib/dice/diceRules";
 import { rollPromptArgs } from "@/rules/rollPrompt";
 import { sourceKey } from "@/systems/dnd5e/engine/compose";
 import type { RollOffer } from "@/lib/dice/diceRules";
@@ -76,6 +79,8 @@ export interface SoloAttackOptions {
    * until they have loaded, when nothing can be rolled (`toHitCard` is null).
    */
   extras: () => D20Extras | null;
+  /** What the features the played character holds do to the dice of this attack's damage (Great Weapon Fighting, `weaponDiceFor`); null for none. */
+  weaponDice?: (row: PcAttackRow) => WeaponDiceRules | null;
 }
 
 export function useSoloAttack(options: SoloAttackOptions) {
@@ -324,20 +329,24 @@ export function useSoloAttack(options: SoloAttackOptions) {
     const faceFor = (sides: DieSize): number => {
       const face = supplied === null ? rollDie(sides) : supplied[used];
       used += 1;
-      math.dice.push({ sides, face });
       return face;
     };
     state.value = { step: "resolving" };
     try {
       const ctx = context(async (ask) => {
-        const faces: number[] = [];
-        for (const [sides, count] of Object.entries(ask.counts)) {
-          for (let i = 0; i < (count ?? 0); i++) faces.push(faceFor(Number(sides) as DieSize));
+        const thrown: RolledFaces = {};
+        for (const [size, count] of Object.entries(ask.counts)) {
+          const sides = Number(size) as DieSize;
+          thrown[sides] = Array.from({ length: count ?? 0 }, () => faceFor(sides));
         }
+        // Dice rolled here are rerolled here. Dice thrown at the table are what stands after the player rerolled them by hand (the board
+        // says which), so only a floor is laid over those.
+        const ruled = applyDieRules(thrown, ask.dieRules ?? [], supplied === null ? rollDie : null);
+        for (const [size, faces] of Object.entries(ruled.faces)) for (const face of faces ?? []) math.dice.push({ sides: Number(size) as DieSize, face });
         math.modifier += ask.modifier;
-        return { result: damageFromFaces(faces, ask.modifier, ask.label), byPerson: supplied !== null };
+        return { result: damageFromFaces(Object.values(ruled.faces).flatMap((faces) => faces ?? []), ask.modifier, ask.label), byPerson: supplied !== null };
       });
-      const amounts = await rollDamageParts(ctx, { parts, critical: before.critical, label: `${before.row.name} damage`, senderName: attacker.name, silent: true });
+      const amounts = await rollDamageParts(ctx, { parts, critical: before.critical, label: `${before.row.name} damage`, senderName: attacker.name, silent: true, diceRules: options.weaponDice === undefined ? null : options.weaponDice(before.row) });
       if (!amounts) throw new Error("The damage roll came back empty");
       const applied = applyDamage(ctx, { target, parts: amounts, defenses: ctx.defensesFor(target), magical: entry.structured.attack.weapon?.magical, critical: before.critical, attacker });
       spend(attacker.instance_id);
