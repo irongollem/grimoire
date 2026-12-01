@@ -32,6 +32,16 @@ describe("captionProblems", () => {
   });
 });
 
+describe("the AI label", () => {
+  it("is set on a Reel whose caption says it speaks with an AI voice, and on no other", () => {
+    const params = (caption: string) => reelContainerParams({ caption, cover: { atMs: 0 } });
+    expect(params("Told by the Narrator, an AI voice.").is_ai_generated).toBe("true");
+    expect(params("The Narrator and the prisoner are both AI voices.").is_ai_generated).toBe("true");
+    expect(params("Roll for perception.").is_ai_generated).toBeUndefined();
+    expect(params("A main voice in the choir.").is_ai_generated).toBeUndefined();
+  });
+});
+
 describe("reelContainerParams", () => {
   it("sends a title cover as cover_url and no frame offset, so the grid shows the designed cover", () => {
     const p = reelContainerParams({ caption: OK, cover: { url: "https://cdn.example/promo/ep/abc-title-cover.jpg" } });

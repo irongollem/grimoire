@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 
 /**
@@ -529,6 +529,30 @@ describe("auth listener reloads", () => {
     await vi.waitFor(() => expect(auth.childLinkLoaded).toBe(true));
     expect(reads.n).toBe(2);
     errorSpy.mockRestore();
+  });
+});
+
+describe("a session that ends while the app is open", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    window.history.replaceState(null, "", "/");
+  });
+
+  async function endSessionAt(path: string) {
+    window.history.replaceState(null, "", path);
+    await useAuthStore().initialize();
+    const href = vi.spyOn(window.location, "href", "set").mockImplementation(() => {});
+    authState.listener?.("SIGNED_OUT", null);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    return href;
+  }
+
+  it("goes to the login page", async () => {
+    expect(await endSessionAt("/npcs")).toHaveBeenCalledWith("/login");
+  });
+
+  it("does not reload the login page it is already on", async () => {
+    expect(await endSessionAt("/login")).not.toHaveBeenCalled();
   });
 });
 

@@ -8,6 +8,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { tellsAiVoice } from "./instagram";
 import { readYoutubeClient } from "./youtubeAuth";
 import type { PostedRecord } from "./publishing";
 
@@ -133,7 +134,7 @@ export async function uploadShort(access: string, up: ShortUpload, io: YoutubeIo
     },
     body: JSON.stringify({
       snippet: { title: up.title, description: up.description, tags: up.tags, categoryId: "20" },
-      status: { privacyStatus: "public", selfDeclaredMadeForKids: false },
+      status: { privacyStatus: "public", selfDeclaredMadeForKids: false, ...(tellsAiVoice(up.description) ? { containsSyntheticMedia: true } : {}) },
     }),
   });
   const session = start.headers.get("location");

@@ -396,7 +396,8 @@ export const useAuthStore = defineStore("auth", () => {
       // the next navigation; if we're mid-session we do it immediately.
       if (event === "SIGNED_OUT" && initialized.value) {
         setTimeout(() => {
-          if (!user.value) window.location.href = "/login";
+          // Not from the login page itself: assigning it there reloads it, and whatever ended the session may run again.
+          if (!user.value && window.location.pathname !== "/login") window.location.href = "/login";
         }, 0);
       }
     }
