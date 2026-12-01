@@ -55,12 +55,15 @@
       </div>
     </div>
 
-    <div v-if="exhaustion > 0 || otherConditions.length || slotGroups.length" class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border/60 pt-2.5 text-caption">
+    <div v-if="exhaustion > 0 || otherConditions.length || lasting.length || slotGroups.length" class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border/60 pt-2.5 text-caption">
       <span v-if="exhaustion > 0" class="inline-flex items-center gap-1.5 text-ink-caution">
         <i class="inline-block h-1.5 w-1.5 rotate-45 bg-current" aria-hidden="true" />Exhaustion {{ exhaustion }}
       </span>
       <span v-for="c in otherConditions" :key="c.name" class="inline-flex items-center gap-1.5 text-ink-caution">
         <i class="inline-block h-1.5 w-1.5 rotate-45 bg-current" aria-hidden="true" />{{ c.name }}
+      </span>
+      <span v-for="e in lasting" :key="e.id" class="inline-flex items-center gap-1.5 text-ink-arcane" :title="endsText(e.ends)">
+        <i class="inline-block h-1.5 w-1.5 rotate-45 bg-current" aria-hidden="true" />{{ e.label }}
       </span>
       <span v-if="slotGroups.length" class="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
         <span class="text-eyebrow text-muted-foreground">Slots</span>
@@ -101,6 +104,7 @@ import { characterSummary } from "@/lib/partyMemberDisplay";
 import { slotShortName, spellSlotKey } from "@/rules/spellSlots";
 import { formPortrait } from "@/lib/wildshapePortrait";
 import { getExhaustionLevel, isExhaustion } from "@/rules/conditions";
+import { activeEffectsOf, endsText } from "@/rules/activeEffects";
 import type { PartyMember } from "@/types/party.types";
 
 /**
@@ -131,6 +135,8 @@ const summary = computed(() =>
 );
 
 const exhaustion = computed(() => getExhaustionLevel(member.conditions));
+/** What a spell has put on the character, by name; the sheet says what it does and ends it. */
+const lasting = computed(() => activeEffectsOf(member));
 const otherConditions = computed(() =>
   member.conditions.filter((c) => !isExhaustion(c)),
 );

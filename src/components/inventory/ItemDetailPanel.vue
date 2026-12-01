@@ -389,6 +389,7 @@
         </div>
       </div>
     </template>
+    <PutItOnDialog v-bind="putOnDialog" @confirm="confirmPutOn" @close="dismissPutOn" />
   </AppModal>
 </template>
 
@@ -416,6 +417,10 @@ import { itemSummaryLine, type EquipOption } from "@/components/inventory/itemDe
 import ItemDocumentSection from "@/components/items/ItemDocumentSection.vue";
 import { tiptapToPlainText } from "@/lib/tiptap/tiptapText";
 import { useUpdateInventoryItem } from "@/composables/items/usePartyInventory";
+import PutItOnDialog from "@/components/spells/PutItOnDialog.vue";
+import { useParty } from "@/composables/party/useParty";
+import { useConcentration } from "@/composables/party/useConcentration";
+import { useSpellEffectOffer } from "@/composables/party/useSpellEffectOffer";
 import { useToast } from "@/composables/useToast";
 import { useCampaignMessages } from "@/composables/campaign/useCampaignMessages";
 import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
@@ -746,11 +751,17 @@ const castButtonTitle = computed(() => {
 });
 
 const isCasting = ref(false);
+const { data: party } = useParty();
+const { startConcentration } = useConcentration();
+const { afterCast: putOnAfterCast, confirm: confirmPutOn, dismiss: dismissPutOn, dialog: putOnDialog } = useSpellEffectOffer();
 
 async function castFromItem(spell: Spell) {
   if (!props.inv || !canCastSpell.value || isCasting.value) return;
   isCasting.value = true;
   try {
+    // A concentration spell is concentrated on whether the caster or an item casts it (DMG "Spells Cast from Items").
+    const caster = props.inv.carried_by === null || party.value === undefined ? undefined : party.value.find((m) => m.id === props.inv?.carried_by);
+    if (spell.concentration && caster !== undefined && !(await startConcentration(caster, spell, { castAtLevel: spell.level }))) return;
     // Flavor message
     await sendFlavorMessage(`casts ${spell.name} from ${props.inv.name}`, "spell").catch((e) => reportChatFailure(e, "announce the cast in the chat"));
 
@@ -785,6 +796,9 @@ async function castFromItem(spell: Spell) {
         }
       }
     }
+
+    // What the spell does while it lasts goes on somebody before a scroll is used up, which closes this panel and the question with it.
+    if (props.inv.carried_by !== null) await putOnAfterCast(spell, props.inv.carried_by);
 
     // Consume: scroll = remove/decrement qty; charged item = spend 1 charge
     if (isScrollType.value) {

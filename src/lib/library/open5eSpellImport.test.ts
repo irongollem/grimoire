@@ -618,6 +618,13 @@ describe("planLibrarySpellImport", () => {
     };
   }
 
+  // Bug caught: the import sending `while_active` (an empty list is the column's default), so a re-seed of the library blanked what the
+  // first spells do while they last (#911 wave 10), which no importer reads.
+  it("never carries what a spell does while it lasts, so a re-import leaves it where it is", () => {
+    const [row] = planLibrarySpellImport([spell], [existingRow()]).rows;
+    expect(row).not.toHaveProperty("while_active");
+  });
+
   it("inserts a spell with no existing row unchanged", () => {
     const plan = planLibrarySpellImport([spell], []);
     expect(plan.rows).toEqual([spell]);

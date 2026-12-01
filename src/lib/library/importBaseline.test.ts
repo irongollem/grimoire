@@ -128,3 +128,19 @@ describe("the shared helpers", () => {
     expect(baselineOf(["armor"], {})).toEqual({ armor: null });
   });
 });
+
+describe("mergeImportedItem on the Hat of Disguise (#911 wave 10)", () => {
+  const HAT = { passive: [{ kind: "unlocks", system: "disguise", when: { attuned: true } }] };
+
+  // Bug caught: a refresh of the library's items writing the importer's empty mechanics over the Hat's unlock, so its wearer lost the disguise.
+  it("a re-import keeps the unlock the library put on the hat, and says so", () => {
+    const { row, kept } = mergeImportedItem(stored(null, HAT, { armor: null, mechanics: {} }), incoming(null, {}));
+    expect((row as { mechanics: unknown }).mechanics).toEqual(HAT);
+    expect(kept).toContain("mechanics");
+  });
+
+  // Bug caught: the same refresh on a hat whose stored row has no baseline yet (the migration wrote it before anything recorded one).
+  it("and so does one that has no baseline", () => {
+    expect((mergeImportedItem(stored(null, HAT), incoming(null, {})).row as { mechanics: unknown }).mechanics).toEqual(HAT);
+  });
+});

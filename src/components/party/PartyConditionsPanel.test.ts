@@ -12,9 +12,11 @@ import type { RulesetKey } from "@/types/ruleset.types";
 import { editionGameSystem } from "@/systems/registry";
 
 const update = vi.hoisted(() => vi.fn());
-vi.mock("@/composables/party/useParty", () => ({
-  useUpdatePartyMember: () => ({ mutateAsync: update }),
-}));
+const endEffect = vi.hoisted(() => vi.fn());
+vi.mock("@/composables/party/useParty", async () => {
+  const { ref } = await import("vue");
+  return { useUpdatePartyMember: () => ({ mutateAsync: update }), useEndActiveEffect: () => ({ mutateAsync: endEffect, isPending: ref(false) }) };
+});
 
 const CAMPAIGN_ID = "c1";
 
@@ -95,6 +97,16 @@ describe("PartyConditionsPanel edits", () => {
     (([...document.querySelectorAll("[role=dialog] button")].find((b) => b.textContent?.trim() === "Cursed…")) as HTMLElement).click();
     await flushPromises();
   }
+
+  // Bug caught: a spell on a character the DM could not see here, or see and not end (the DM may end anything that lasts on a character).
+  it("shows what lasts on the character and lets the DM end it", async () => {
+    endEffect.mockResolvedValue(undefined);
+    const lasting = [{ id: "e1", label: "Barkskin", spell_id: "s", by_member: "m2", ends: "concentration", effects: [] }];
+    const w = panel({ active_effects: lasting } as Partial<PartyMember>);
+    expect(w.text()).toContain("Barkskin");
+    await w.findAll("button").find((b) => b.text() === "End")!.trigger("click");
+    expect(endEffect).toHaveBeenCalledWith({ memberId: "m1", effectId: "e1" });
+  });
 
   it("removing one condition writes the list without it and keeps the others", async () => {
     const w = panel({ conditions: [{ name: "Poisoned" }, { name: "Prone" }] } as Partial<PartyMember>);

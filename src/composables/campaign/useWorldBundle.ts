@@ -297,6 +297,8 @@ function stripLibraryRow(row: Row): Row {
 export function stripPartyMemberRow(row: Row): Row {
   const copy = stripCampaignRow(row);
   delete copy.owner_user_id;
+  // What lasts on a character names the characters of this table that cast it: a bundle carries none of it.
+  delete copy.active_effects;
   return copy;
 }
 
@@ -742,6 +744,7 @@ export const remapSpellForImport = remapLibraryRowForImport;
  * the destination's DM, whom the database lets place a roster character as it
  * is (#943); it shows in that list and is converted from there.
  *
+ * What lasts on a character (`active_effects`, #911 wave 10) is dropped: it names characters of the table it was written at.
  * `class` and `subclass` are dropped: a bundle written before those columns left
  * `party_members` still carries them, and the insert would be refused. A
  * character's classes are its `character_classes` rows, and its levels (a bundle written before `level`, `unspent_levels` and
@@ -750,7 +753,7 @@ export const remapSpellForImport = remapLibraryRowForImport;
  * whose spent uses move to `resources_used` (`legacyResources`).
  */
 export function remapPartyMemberForImport(pm: Row, ctx: ImportRemapCtx): Row {
-  const { class: _class, subclass: _subclass, level: _level, unspent_levels: _unspent, level_choices: _choices, ...own } = upgradePartyMemberResources(upgradePartyMemberSpellSlots(pm));
+  const { class: _class, subclass: _subclass, level: _level, unspent_levels: _unspent, level_choices: _choices, active_effects: _lasting, ...own } = upgradePartyMemberResources(upgradePartyMemberSpellSlots(pm));
   return {
     ...own,
     id: freshId(pm.id, ctx.idMap),

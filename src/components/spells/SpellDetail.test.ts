@@ -195,6 +195,38 @@ describe("SpellDetail saved content", () => {
   });
 });
 
+describe("SpellDetail: what the spell does while it lasts (#911 wave 10)", () => {
+  type Vm = Record<string, unknown> & { save: () => Promise<void>; saveError: string };
+  const SPEED = { kind: "speed", mode: "fly", op: "add", value: [{ kind: "flat", value: 60 }] };
+  const stored = { id: "sp7", campaign_id: null, name: "Wings", level: 3, classes: [], components: [], tags: [], while_active: [] } as unknown as Spell;
+  const edit = async (spell: Spell, change: (vm: Vm) => void) => {
+    mocks.update.mockClear();
+    const vm = mountDetail(spell).vm as unknown as Vm;
+    change(vm);
+    await vm.save();
+    return { vm, updated: mocks.update.mock.calls[0]?.[0]?.update };
+  };
+
+  // Bug caught: the effect added in the editor never reaching the column, so the spell still did nothing when cast.
+  it("saves an effect added to it", async () => {
+    const { updated } = await edit(stored, (vm) => { vm.whileActive = [SPEED]; });
+    expect(updated).toEqual({ while_active: [SPEED] });
+  });
+
+  // Bug caught: the column sent on every save (a stale cached copy writing the old list back over a newer one).
+  it("sends nothing when it was not touched", async () => {
+    const { updated } = await edit({ ...stored, while_active: [SPEED] } as unknown as Spell, (vm) => { vm.name = "Wings"; });
+    expect(updated).toBeUndefined();
+  });
+
+  // Bug caught: an unfinished effect saved, which the app then leaves out on read and never says why.
+  it("will not save an effect that is not finished, and says which", async () => {
+    const { vm, updated } = await edit(stored, (vm) => { vm.whileActive = [{ kind: "speed", mode: "fly", op: "add", value: [{ kind: "flat", value: Number.NaN }] }]; });
+    expect(updated).toBeUndefined();
+    expect(vm.saveError).toContain("not finished");
+  });
+});
+
 describe("SpellDetail level advisor pre-fill", () => {
   type Vm = Record<string, unknown> & { adv: Record<string, unknown>; advisorOpen: boolean };
   const open = async (set: (vm: Vm) => void) => {

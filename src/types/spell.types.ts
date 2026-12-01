@@ -1,6 +1,7 @@
 import type { Json, Tables } from "./database.generated.ts";
 import type { RulesetKey } from "./ruleset.types.ts";
 import type { AiProvenance } from "../ai/provenance.ts";
+import type { PassiveEffect } from "../systems/dnd5e/engine/effects.types.ts";
 import { ordinal } from "../lib/ordinal.ts";
 
 /** The conditions of the rules, by their book names. Both editions use these names. */
@@ -319,7 +320,8 @@ type SpellNarrowed =
   | "provenance"
   | "conceptual_key"
   | "source_document_key"
-  | "source_record_key";
+  | "source_record_key"
+  | "while_active";
 
 /** Columns a hand-built `Spell` may leave out; the database returns them as `null` or a default. */
 type SpellLoose =
@@ -332,6 +334,7 @@ type SpellLoose =
   | "ai_provenance"
   | "ruleset"
   | "provenance"
+  | "while_active"
   | "condition_effect";
 
 /**
@@ -376,6 +379,11 @@ export type Spell = Omit<SpellRow, SpellNarrowed | SpellLoose> &
     condition_effect?: SpellConditionEffect | null;
     image_focal_point?: { x: number; y: number } | null;
     ai_provenance?: AiProvenance | null;
+    /**
+     * What the spell does to its target for as long as it lasts (#911 wave 10): `PassiveEffect`s the rules read off the target while it
+     * is on. Empty: nothing the rules can do. Read it with `whileActiveOf`, which parses what a DM's JSON holds.
+     */
+    while_active?: PassiveEffect[];
   };
 
 /** A condition reading as stored: the entry without the sentence that proved it. */

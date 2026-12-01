@@ -3,6 +3,9 @@ import type { ClassFeature } from "@/types/feature.types";
 import type { FeatureMechanics } from "./mechanics.types";
 import { grantedFeatures } from "./characterFeatures";
 import { engineFeaturesOf } from "./classEngine";
+import type { WornGear } from "../armorClass";
+import type { ActiveEffect } from "@/types/party.types";
+import type { Item } from "@/types/item.types";
 import { holdsUnlock } from "./unlocks";
 
 function trait(id: string, name: string, mechanics: FeatureMechanics): ClassFeature {
@@ -38,5 +41,54 @@ describe("holdsUnlock", () => {
 
   it("an unlock names one system: the disguise does not open Wild Shape", () => {
     expect(holdsUnlock(featuresOf([loom]), "wild_shape", "2024")).toBe(false);
+  });
+});
+
+// The three sources `private.holds_unlock` reads on the server (#911 wave 10): a feature, what lasts on the character, a worn item.
+describe("holdsUnlock: what lasts on the character", () => {
+  const entry = (effects: unknown): ActiveEffect => ({ id: "e1", label: "Disguise Self", spell_id: "s", by_member: null, ends: "short_rest", effects });
+
+  // Bug caught: a character under Disguise Self shown no Appearance section, because only features were asked.
+  it("a spell on the character that unlocks the disguise gives it", () => {
+    expect(holdsUnlock([], "disguise", "2024", { active: [entry([{ kind: "unlocks", system: "disguise" }])] })).toBe(true);
+  });
+
+  // Bug caught: any active effect counting, so Longstrider opened the disguise.
+  it("a spell that unlocks something else, or nothing readable, does not", () => {
+    expect(holdsUnlock([], "disguise", "2024", { active: [entry([{ kind: "speed", mode: "all", op: "add", value: [] }]), entry("not a list")] })).toBe(false);
+    expect(holdsUnlock([], "disguise", "2024", { active: [entry([{ kind: "unlocks", system: "wild_shape" }])] })).toBe(false);
+  });
+});
+
+describe("holdsUnlock: an item the character wears", () => {
+  const hat = (when?: { attuned?: boolean }) =>
+    ({ id: "hat", name: "Hat of Disguise", mechanics: { passive: [{ kind: "unlocks", system: "disguise", ...(when === undefined ? {} : { when }) }] } }) as unknown as Item;
+  const gear = (over: Partial<WornGear>): WornGear => ({ slot: "head", attuned: false, item: hat({ attuned: true }), equipped: true, identified: true, ...over });
+  const holds = (g: WornGear) => holdsUnlock([], "disguise", "2024", { gear: [g] });
+
+  // Bug caught: a worn Hat of Disguise giving nothing, because items were never asked.
+  it("a worn, attuned item that unlocks it gives it", () => {
+    expect(holds(gear({ attuned: true }))).toBe(true);
+  });
+
+  // Bug caught: the disguise given before the attunement the effect asks for (the server refuses it until then).
+  it("an item that asks for attunement gives nothing until attuned", () => {
+    expect(holds(gear({ attuned: false }))).toBe(false);
+  });
+
+  // Bug caught: an item that does not ask for attunement wrongly needing it.
+  it("an item that does not ask for attunement gives it worn", () => {
+    expect(holds(gear({ item: hat(), attuned: false }))).toBe(true);
+  });
+
+  // Bug caught: any worn item's unlock counting, so a worn item that opens Wild Shape gave the disguise.
+  it("an item that unlocks something else gives nothing", () => {
+    const other = { id: "ring", name: "Ring", mechanics: { passive: [{ kind: "unlocks", system: "wild_shape" }] } } as unknown as Item;
+    expect(holds(gear({ item: other, attuned: true }))).toBe(false);
+  });
+
+  // Bug caught: a hat in the pack giving the disguise (the server counts what is equipped).
+  it("an item carried but not worn gives nothing", () => {
+    expect(holds(gear({ attuned: true, equipped: false }))).toBe(false);
   });
 });

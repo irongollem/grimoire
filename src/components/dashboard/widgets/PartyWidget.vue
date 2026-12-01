@@ -77,9 +77,10 @@
           <span v-if="member.inspiration" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-primary/20 border border-primary/40 text-label text-primary">★ Insp.</span>
         </div>
         <!-- Conditions + Curses -->
-        <div v-if="member.conditions?.length || member.curses?.length" class="flex flex-wrap gap-1">
+        <div v-if="member.conditions?.length || member.curses?.length || activeEffectsOf(member).length" class="flex flex-wrap gap-1">
           <span v-for="cond in member.conditions" :key="cond.name" class="px-1.5 py-0.5 rounded bg-destructive/10 border border-destructive/20 text-label text-destructive">{{ cond.name }}</span>
           <span v-for="curse in member.curses" :key="curse" class="px-1.5 py-0.5 rounded bg-tone-arcane/10 border border-tone-arcane/30 text-label text-ink-arcane">Cursed: {{ curse }}</span>
+          <span v-for="entry in activeEffectsOf(member)" :key="entry.id" class="px-1.5 py-0.5 rounded bg-tone-arcane/10 border border-tone-arcane/30 text-label text-ink-arcane">{{ entry.label }}</span>
         </div>
         <!-- DM tracker buttons -->
         <DmTrackerButtons
@@ -102,6 +103,7 @@ import { useRules } from "@/composables/rules/useRules";
 import { useArmorClass } from "@/composables/party/useArmorClass";
 import { useHpMax } from "@/composables/party/useHpMax";
 import { passiveScore } from "@/rules/skillCheck";
+import { activeEffectsOf } from "@/rules/activeEffects";
 import { useCampaignJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
 import { useAwarenessRolls, useUseAwarenessRolls } from "@/composables/party/useAwarenessRolls";
 import { describeAc } from "@/rules/armorClass";

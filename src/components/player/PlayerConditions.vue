@@ -40,6 +40,9 @@
       <span class="text-label-lg text-ink-arcane leading-none">{{ curse }}</span>
     </div>
 
+    <!-- What a spell has put on the character, until it ends -->
+    <ActiveEffectChips v-if="activeEffectsOf(member).length" :member="member" :mode="props.effects === 'detail' ? 'detail' : 'end'" />
+
   </div>
 
   <!-- Death saves (shown only at 0 HP) -->
@@ -95,7 +98,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, defineAsyncComponent } from "vue";
 import { useUpdatePartyMember } from "@/composables/party/useParty";
 import { useCampaignMessages } from "@/composables/campaign/useCampaignMessages";
 import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
@@ -110,13 +113,17 @@ import {
   withoutCondition,
 } from "@/rules/conditions";
 import { describeConditionEnd, describeOngoing } from "@/rules/conditionLabels";
+import { activeEffectsOf } from "@/rules/activeEffects";
 import ExhaustionChip from "@/components/common/statblock/ExhaustionChip.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import type { PartyMember, PartyMemberUpdate } from "@/types/party.types";
 import { deathSaveRollOutcome, dyingStatus } from "@/rules/dying";
 import { boonDice } from "@/rules/fight/boons";
 
-const props = defineProps<{ member: PartyMember }>();
+/** `effects`: whether what lasts on the character can be ended here (`end`) or only read (`detail`). */
+// Loaded only for a character something lasts on: the chips read the effects' words from the mechanics editor's table, which a cold start has no use for.
+const ActiveEffectChips = defineAsyncComponent(() => import("@/components/party/ActiveEffectChips.vue"));
+const props = defineProps<{ member: PartyMember; effects?: "end" | "detail" }>();
 const emit = defineEmits<{ roll: [result: { label: string; dice: number; modifier: number; total: number }] }>();
 
 const { mutateAsync: updateMember } = useUpdatePartyMember();

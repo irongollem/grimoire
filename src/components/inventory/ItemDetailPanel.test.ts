@@ -6,13 +6,19 @@ import type { PartyInventoryItem } from "@/types/inventory.types";
 import type { Item } from "@/types/item.types";
 import { useLowArt } from "@/composables/useLowArt";
 
-const mocks = vi.hoisted(() => ({ updateItem: vi.fn(), isDM: false }));
+const mocks = vi.hoisted(() => ({
+  updateItem: vi.fn(),
+  isDM: false,
+  spells: [] as unknown[],
+  afterCast: vi.fn(),
+  startConcentration: vi.fn(),
+}));
 
 vi.mock("@/composables/items/usePartyInventory", () => ({
   useUpdateInventoryItem: () => ({ mutateAsync: mocks.updateItem }),
 }));
 vi.mock("@/composables/campaign/useCampaignMessages", () => ({
-  useCampaignMessages: () => ({ sendFlavorMessage: vi.fn(), sendRoll: vi.fn() }),
+  useCampaignMessages: () => ({ sendFlavorMessage: vi.fn(() => Promise.resolve()), sendRoll: vi.fn(() => Promise.resolve()) }),
 }));
 vi.mock("@/composables/dice/usePromptedRoll", () => ({
   usePromptedRoll: () => ({ promptRoll: vi.fn() }),
@@ -20,9 +26,19 @@ vi.mock("@/composables/dice/usePromptedRoll", () => ({
 vi.mock("@/composables/player/useReadItems", () => ({
   useMarkRead: () => ({ mutate: vi.fn() }),
 }));
-vi.mock("@tanstack/vue-query", () => ({
-  useQuery: () => ({ data: { value: [] } }),
-}));
+vi.mock("@tanstack/vue-query", async () => {
+  const { ref: refOf } = await import("vue");
+  return { useQuery: () => ({ data: refOf(mocks.spells) }) };
+});
+vi.mock("@/composables/party/useParty", async () => {
+  const { ref: refOf } = await import("vue");
+  return { useParty: () => ({ data: refOf([{ id: "pm-1", name: "Ayla" }]) }) };
+});
+vi.mock("@/composables/party/useConcentration", () => ({ useConcentration: () => ({ startConcentration: mocks.startConcentration }) }));
+vi.mock("@/composables/party/useSpellEffectOffer", async () => {
+  const { ref: refOf } = await import("vue");
+  return { useSpellEffectOffer: () => ({ afterCast: mocks.afterCast, confirm: vi.fn(), dismiss: vi.fn(), dialog: refOf({ open: false, spellName: "", candidates: [], busy: false }) }) };
+});
 // The stores below are plain reactive stubs, not Pinia stores, so storeToRefs has to be handed refs.
 vi.mock("pinia", async (importOriginal) => ({
   ...(await importOriginal<typeof import("pinia")>()),
@@ -72,7 +88,7 @@ function makeInv(overrides: Partial<PartyInventoryItem> = {}): PartyInventoryIte
 function mountPanel(inv: PartyInventoryItem, extra: Record<string, unknown> = {}) {
   return mount(ItemDetailPanel, {
     props: { inv, vaultItem: null, attunedCount: 0, equipOptions: [], ...extra },
-    global: { stubs: { RichTextEditor: true, RichTextViewer: true } },
+    global: { stubs: { RichTextEditor: true, RichTextViewer: true, ItemDocumentSection: true } },
   });
 }
 
@@ -90,6 +106,11 @@ beforeEach(() => {
   mocks.isDM = false;
   mocks.updateItem.mockReset();
   mocks.updateItem.mockResolvedValue(undefined);
+  mocks.spells = [];
+  mocks.afterCast.mockReset();
+  mocks.afterCast.mockResolvedValue(undefined);
+  mocks.startConcentration.mockReset();
+  mocks.startConcentration.mockResolvedValue(true);
 });
 
 it("omits the stat block when an inventory row has no catalogue details", () => {
@@ -359,5 +380,67 @@ describe("ItemDetailPanel on a held item (#1359)", () => {
     const plain = { ...held, id: "11111111-2222-4333-8444-555555555555" };
     const w = mountWith(makeInv({}), plain);
     expect(w.findComponent({ name: "ItemDocumentSection" }).props("item")).toBe(plain);
+  });
+});
+
+describe("ItemDetailPanel: casting a spell from an item (#911 wave 10)", () => {
+  const spell = (over: Record<string, unknown> = {}) => ({ id: "srd_srd_fly", name: "Fly", level: 3, school: "transmutation", concentration: true, damage_rolls: null, healing_dice: null, while_active: [{ kind: "speed", mode: "fly", op: "add", value: [{ kind: "flat", value: 60 }] }], ...over });
+  const cast = (wrapper: VueWrapper) => findButton(wrapper, "Cast").trigger("click");
+
+  // Bug caught: a spell cast from an item putting its effect on nobody, because only the spell lists asked.
+  it("puts what the spell does on somebody, from its carrier", async () => {
+    mocks.spells = [spell({ concentration: false })];
+    const wrapper = mountPanel(makeInv({ carried_by: "pm-1" }));
+    await cast(wrapper);
+    await flushPromises();
+    expect(mocks.afterCast).toHaveBeenCalledWith(expect.objectContaining({ id: "srd_srd_fly" }), "pm-1");
+  });
+
+  // Bug caught: a concentration spell put on before its caster concentrates, which the database refuses; an item's cast never set it.
+  it("has the carrier concentrate first when the spell asks for it", async () => {
+    mocks.spells = [spell()];
+    const wrapper = mountPanel(makeInv({ carried_by: "pm-1" }));
+    await cast(wrapper);
+    await flushPromises();
+    expect(mocks.startConcentration).toHaveBeenCalledWith(expect.objectContaining({ id: "pm-1" }), expect.objectContaining({ id: "srd_srd_fly" }), { castAtLevel: 3 });
+    expect(mocks.startConcentration.mock.invocationCallOrder[0]).toBeLessThan(mocks.afterCast.mock.invocationCallOrder[0]);
+  });
+
+  // Bug caught: a cast carried on after the player declined to drop their other concentration.
+  it("casts nothing when the carrier will not drop the concentration they have", async () => {
+    mocks.spells = [spell()];
+    mocks.startConcentration.mockResolvedValue(false);
+    const wrapper = mountPanel(makeInv({ carried_by: "pm-1" }));
+    await cast(wrapper);
+    await flushPromises();
+    expect(mocks.afterCast).not.toHaveBeenCalled();
+    expect(mocks.updateItem).not.toHaveBeenCalled();
+  });
+
+  // Bug caught: an item's cast of a concentration spell left the old concentration running beside it, whenever the spell puts nothing on anybody.
+  it("has the carrier concentrate on any concentration spell, and on no other", async () => {
+    mocks.spells = [spell({ while_active: [] })];
+    await cast(mountPanel(makeInv({ carried_by: "pm-1" })));
+    await flushPromises();
+    expect(mocks.startConcentration).toHaveBeenCalledTimes(1);
+    mocks.startConcentration.mockClear();
+    mocks.spells = [spell({ concentration: false, while_active: [] })];
+    await cast(mountPanel(makeInv({ carried_by: "pm-1" })));
+    await flushPromises();
+    expect(mocks.startConcentration).not.toHaveBeenCalled();
+  });
+
+  // Bug caught: a scroll used up (its row removed, its panel closed) under the question of whom the spell is on.
+  it("waits for the question before a scroll is used up", async () => {
+    mocks.spells = [spell({ concentration: false })];
+    let answer = () => {};
+    mocks.afterCast.mockReturnValue(new Promise<void>((resolve) => (answer = resolve)));
+    const wrapper = mountPanel(makeInv({ carried_by: "pm-1", quantity: 1 }), { vaultItem: { id: "scroll-1", name: "Scroll of Fly", item_type: "scroll", spell_ids: ["srd_srd_fly"], charges: null } });
+    await cast(wrapper);
+    await flushPromises();
+    expect(wrapper.emitted("consume")).toBeUndefined();
+    answer();
+    await flushPromises();
+    expect(wrapper.emitted("consume")).toEqual([["inv-1"]]);
   });
 });

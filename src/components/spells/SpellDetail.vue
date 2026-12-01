@@ -161,6 +161,8 @@
           @update:condition-effect="conditionEffect = $event"
         />
 
+        <SpellWhileActiveSection :effects="whileActive" @update:effects="whileActive = $event" />
+
         <!-- Description -->
         <div class="flex flex-col gap-1">
           <span class="text-label-lg text-muted-foreground uppercase">Description</span>
@@ -246,6 +248,9 @@ import SpellLevelAdvisorModal from "./SpellLevelAdvisorModal.vue";
 import SpellLevelAdvisorPanel from "./SpellLevelAdvisorPanel.vue";
 import SpellComponentsSection from "./SpellComponentsSection.vue";
 import SpellMechanicsSection from "./SpellMechanicsSection.vue";
+import SpellWhileActiveSection from "./SpellWhileActiveSection.vue";
+import { whileActiveError } from "@/rules/activeEffects";
+import type { PassiveEffect } from "@/systems/dnd5e/engine/effects.types";
 import SpellClassesSection from "./SpellClassesSection.vue";
 import SpellTimingSection from "./SpellTimingSection.vue";
 import SpellDetailHeader from "./SpellDetailHeader.vue";
@@ -356,6 +361,7 @@ function toDraft(spell: Spell | null) {
     aoeShape: spell?.aoe_shape ?? "",
     aoeSize: spell?.aoe_size ?? "",
     conditionEffect: cloneDraftValue(spell?.condition_effect ?? null) as SpellConditionEffect | null,
+    whileActive: (spell?.while_active === undefined ? [] : cloneDraftValue(spell.while_active)) as PassiveEffect[],
   };
 }
 type SpellDraft = ReturnType<typeof toDraft>;
@@ -374,7 +380,7 @@ const {
   description, higherLevels, classes, source, imageUrl, imageFocalPoint,
   aiProvenance, tags, campaignId, attackType, saveAttribute, saveEffect,
   damageRolls, healingDice, targetDescription, aoeShape, aoeSize,
-  conditionEffect,
+  conditionEffect, whileActive,
 } = toRefs(draft);
 
 const CONFLICT_LABELS: Record<keyof SpellDraft, string> = {
@@ -409,6 +415,7 @@ const CONFLICT_LABELS: Record<keyof SpellDraft, string> = {
   aoeShape: "Area",
   aoeSize: "Area",
   conditionEffect: "Condition",
+  whileActive: "While it lasts",
 };
 const conflictLabels = computed(() => [...new Set(conflicts.value.map((k) => CONFLICT_LABELS[k]))]);
 
@@ -608,12 +615,18 @@ function buildPayload(d: SpellDraft) {
     aoe_shape: d.aoeShape || null,
     aoe_size: d.aoeSize || null,
     condition_effect: d.conditionEffect,
+    while_active: d.whileActive,
     ai_provenance: d.aiProvenance,
   };
 }
 
 async function save() {
   if (!name.value.trim()) return;
+  const unfinished = whileActiveError(whileActive.value);
+  if (unfinished !== null) {
+    saveError.value = unfinished;
+    return;
+  }
   isSaving.value = true;
   saveError.value = "";
   try {
@@ -647,7 +660,8 @@ async function save() {
         targetDescription.value !== (props.spell.target_description ?? "") ||
         aoeShape.value !== (props.spell.aoe_shape ?? "") ||
         aoeSize.value !== (props.spell.aoe_size ?? "") ||
-        !deepEqual(conditionEffect.value, props.spell.condition_effect ?? null);
+        !deepEqual(conditionEffect.value, props.spell.condition_effect ?? null) ||
+        !deepEqual(whileActive.value, props.spell.while_active === undefined ? [] : props.spell.while_active);
       if (contentChanged) aiProvenance.value = markEdited(aiProvenance.value);
       // Only the columns this edit changed, so a stale cached copy cannot write
       // untouched fields back at old values (#946).

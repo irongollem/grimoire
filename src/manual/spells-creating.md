@@ -41,6 +41,8 @@ Use the Spell Editor to write a homebrew spell. Open the **Spellbook** (**Compen
 - **AoE Shape** and **AoE Size**: for area spells (cone, sphere, cube, line, cylinder, etc. with a size like "20-foot radius").
 - **Besides damage, this spell**: tells the Encounter Runner what the spell does to a creature beyond damage. Choose **Not said yet**, **Does nothing a fight needs to know**, **Imposes a condition**, or **Is too involved to state; rule it at the table**. With **Imposes a condition** you then pick the **Conditions** (a creature can get several), whether it **Stops spellcasting** or **Their speed becomes 0**, **It lands** (on a hit, on a failed save, automatically), **Who it reaches** (one creature, several, an area), **Only these kinds of creature**, and **How long** it lasts, plus how it ends.
 
+- **While it lasts**: what the spell does to its target for as long as it lasts, written as the effects a feature can have ("Always in effect"): a speed, a sense, a resistance, an Armor Class floor, a capability such as the disguise. After a cast the caster is asked who it is on (a spell of range Self goes on its caster without asking), the target's sheet follows it, and it ends with the caster's concentration, at a rest long enough to outlast it, or when someone ends it. A spell with nothing here changes no sheet. An unfinished effect stops the save and says which.
+
 **Description**: rich text. This is the spell text players and DMs see. Write it in plain prose, not stat-block notation.
 
 **At Higher Levels**: rich text describing how the spell scales when cast with a higher-level slot.

@@ -1,20 +1,32 @@
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { ref } from "vue";
 import { describe, expect, it, vi } from "vitest";
 
 const entries = ref<Record<string, unknown>[]>([]);
+const calls = vi.hoisted(() => ({ order: [] as string[], afterCast: vi.fn() }));
 vi.mock("@/composables/party/useCharacterSpells", () => ({
   useCharacterSpellsWithDetails: () => ({ data: entries }),
   useRemoveCharacterSpellById: () => ({ mutate: vi.fn(), isPending: ref(false) }),
 }));
-vi.mock("@/composables/party/useParty", () => ({ useParty: () => ({ data: ref([]) }), useCastCharacterSpell: () => ({ mutateAsync: vi.fn(), isPending: ref(false) }) }));
+vi.mock("@/composables/party/useParty", () => ({ useParty: () => ({ data: ref([]) }), useCastCharacterSpell: () => ({ mutateAsync: vi.fn(() => { calls.order.push("cast"); return Promise.resolve({}); }), isPending: ref(false) }), usePutSpellEffect: () => ({ mutateAsync: vi.fn(), isPending: ref(false) }) }));
 vi.mock("@/composables/party/useCharacterClasses", () => ({ useCharacterClasses: () => ({ data: ref([]) }) }));
-vi.mock("@/composables/campaign/useCampaignMessages", () => ({ useCampaignMessages: () => ({ sendFlavorMessage: vi.fn(), sendRoll: vi.fn() }) }));
+vi.mock("@/composables/campaign/useCampaignMessages", () => ({ useCampaignMessages: () => ({ sendFlavorMessage: vi.fn(() => Promise.resolve()), sendRoll: vi.fn() }) }));
 vi.mock("@/composables/campaign/chatSendErrors", () => ({ useChatSendFailure: () => ({ reportChatFailure: vi.fn() }) }));
-vi.mock("@/composables/party/useConcentration", () => ({ useConcentration: () => ({ prepareConcentration: vi.fn() }) }));
+vi.mock("@/composables/party/useConcentration", () => ({ useConcentration: () => ({ prepareConcentration: vi.fn(() => Promise.resolve({ spellId: "srd_srd_fly", spellName: "Fly", castAtLevel: 3, startedRound: null, appliedEffectIds: [] })) }) }));
 vi.mock("@/composables/dice/usePromptedRoll", () => ({ usePromptedRoll: () => ({ promptRoll: vi.fn() }) }));
 vi.mock("@/stores/ui/player", () => ({ usePlayerUiStore: () => ({ playerInnateOpenSources: ["Born Salt"] }) }));
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: vi.fn() }) }));
+vi.mock("@/composables/party/useSpellEffectOffer", async () => {
+  const { ref: refOf } = await import("vue");
+  return {
+    useSpellEffectOffer: () => ({
+      afterCast: (...args: unknown[]) => { calls.order.push("put on"); return calls.afterCast(...args); },
+      confirm: vi.fn(),
+      dismiss: vi.fn(),
+      dialog: refOf({ open: false, spellName: "", candidates: [], busy: false }),
+    }),
+  };
+});
 vi.mock("@/components/spells/PlayerSpellModal.vue", () => ({ default: { template: "<i />" } }));
 vi.mock("@/components/spells/SpellEffectResolver.vue", () => ({ default: { template: "<i />" } }));
 
@@ -38,5 +50,20 @@ describe("PlayerInnateSpells", () => {
   it("offers no removal for a spell a trait gives, and does for one somebody added", () => {
     expect(removes("trait-1")).toBe(0);
     expect(removes(null)).toBe(1);
+  });
+
+  // Bug caught: the effect put on before the cast commits, which the database refuses for a concentration spell (the caster is not yet concentrating).
+  it("puts what a spell does while it lasts on somebody only after the cast has gone through", async () => {
+    calls.order.length = 0;
+    calls.afterCast.mockResolvedValue(undefined);
+    entries.value = [{ ...entry(null), spell: { ...(entry(null).spell as Record<string, unknown>), id: "srd_srd_fly", name: "Fly", level: 3, concentration: true, while_active: [{ kind: "speed", mode: "fly", op: "add", value: [{ kind: "flat", value: 60 }] }] } }];
+    const w = mount(PlayerInnateSpells, {
+      props: { partyMemberId: "pm", memberName: "Sal", spellAttackBonus: null, spellSaveDc: null },
+      global: { stubs: { AppButton: { props: ["label"], template: "<button>{{ label }}</button>" } } },
+    });
+    await w.findAll("button").find((b) => b.text() === "Cast")!.trigger("click");
+    await flushPromises();
+    expect(calls.order).toEqual(["cast", "put on"]);
+    expect(calls.afterCast).toHaveBeenCalledWith(expect.objectContaining({ id: "srd_srd_fly" }), "pm");
   });
 });

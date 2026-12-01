@@ -645,10 +645,11 @@ export async function executeImport(
     // 2. Party members. A backup taken before `class` and `subclass` left `party_members` still carries both keys, so they are
     // dropped here: the insert would be refused with columns the table no longer has. The same for the stored slot list of a backup
     // taken before slots were derived: its spent slots move to `spell_slots_used`; and the stored pools of one taken before they were derived:
-    // what is spent of each moves to `resources_used`.
+    // what is spent of each moves to `resources_used`. What lasted on a character (`active_effects`, #911 wave 10) is not restored: it names the
+    // characters of the old table that cast it, a restored character starts with nothing on it, and the database blanks the column anyway.
     await batchInsert(
       "party_members",
-      backup.party_members.map(({ class: _class, subclass: _subclass, ...ownRow }) => upgradePartyMemberResources(upgradePartyMemberSpellSlots(fromV2 ? upgradePartyMemberCoins(ownRow) : ownRow))).map((own) => ({
+      backup.party_members.map(({ class: _class, subclass: _subclass, active_effects: _lasting, ...ownRow }) => upgradePartyMemberResources(upgradePartyMemberSpellSlots(fromV2 ? upgradePartyMemberCoins(ownRow) : ownRow))).map((own) => ({
         // A character's own edition rides along in this spread, including one
         // the restored campaign would not admit at its door: a table that
         // switched edition keeps its characters, flagged, and a restore puts

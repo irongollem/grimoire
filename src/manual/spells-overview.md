@@ -53,7 +53,7 @@ Only your own custom spells are selectable this way: shared/library spells have 
 
 ## Viewing a spell
 
-Click a spell to open its **read view**: a compact stat-block summary (level, school, ritual, concentration) followed by the full description and higher-level text. Below the source line, two reverse-lookup sections tell you who already uses this spell without you searching for them:
+Click a spell to open its **read view**: a compact stat-block summary (level, school, ritual, concentration) followed by the full description and higher-level text. A spell that changes something about its target for as long as it lasts also lists it under **While it lasts**. Below the source line, two reverse-lookup sections tell you who already uses this spell without you searching for them:
 
 - **Known By**: every party member with the spell in their own spellbook or known-spells list (a "prepared" marker shows if it's currently prepared).
 - **Cast By**: every NPC in the active campaign whose stat block lists this spell among its spellcasting.

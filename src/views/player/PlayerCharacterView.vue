@@ -207,6 +207,8 @@ import PlayerSkillsTab from "@/components/player/PlayerSkillsTab.vue";
 import { useCharacterFeatures } from "@/composables/features/useCharacterFeatures";
 import { engineFeaturesOf } from "@/rules/features/classEngine";
 import { holdsUnlock } from "@/rules/features/unlocks";
+import { activeEffectsOf } from "@/rules/activeEffects";
+import { useWornGear } from "@/composables/party/useWornGear";
 import OverflowMenu from "@/components/common/overlays/OverflowMenu.vue";
 import MemorialBanner from "@/components/memorials/MemorialBanner.vue";
 import { useCampaignMemorials } from "@/composables/memorials/useMemorials";
@@ -325,11 +327,14 @@ function onOwnerMenu(key: string) {
 }
 
 // ── Disguise ───────────────────────────────────────────────────────────────────
-// Whoever holds a feature that unlocks a disguise may take another species' appearance (#911 wave 9): a species trait, a
-// class feature or a feat, never a flag on the species.
+// Whoever holds something that unlocks a disguise may take another species' appearance (#911 waves 9 and 10): a species trait, a
+// class feature or a feat, a spell on the character, or an item it wears (attuned where it asks), never a flag on the species.
 const { granted: grantedFeatures } = useCharacterFeatures(member);
+const { wornGearFor } = useWornGear();
 const canShapeshift = computed(
-  () => member.value !== null && holdsUnlock(engineFeaturesOf(grantedFeatures.value), "disguise", member.value.ruleset),
+  () =>
+    member.value !== null &&
+    holdsUnlock(engineFeaturesOf(grantedFeatures.value), "disguise", member.value.ruleset, { active: activeEffectsOf(member.value), gear: wornGearFor(member.value.id) }),
 );
 
 // ── Tabs ───────────────────────────────────────────────────────────────────────

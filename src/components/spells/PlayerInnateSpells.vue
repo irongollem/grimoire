@@ -161,6 +161,7 @@
       :spellcasting-modifier="pendingResolution?.modifier ?? 0"
       @close="pendingResolution = null"
     />
+    <PutItOnDialog v-bind="putOnDialog" @confirm="confirmPutOn" @close="dismissPutOn" />
   </div>
 </template>
 
@@ -189,6 +190,8 @@ import type { CharacterSpellEntry, Spell } from "@/types/spell.types";
 import type { ConcentrationState } from "@/types/party.types";
 import PlayerSpellModal from "@/components/spells/PlayerSpellModal.vue";
 import SpellEffectResolver from "@/components/spells/SpellEffectResolver.vue";
+import PutItOnDialog from "@/components/spells/PutItOnDialog.vue";
+import { useSpellEffectOffer } from "@/composables/party/useSpellEffectOffer";
 import { canAutoRollSpellEffect, ROLL_BY_HAND_HINT, ROLL_BY_HAND_NOTICE } from "@/rules/spellcastingPolicy";
 import { useToast } from "@/composables/useToast";
 import { grantAttackBonus, grantSaveDc } from "@/rules/spellGrantStats";
@@ -215,6 +218,7 @@ const { data: allEntries } = useCharacterSpellsWithDetails(
 );
 const { mutate: removeById, isPending: isRemoving } = useRemoveCharacterSpellById();
 const { mutateAsync: commitCast, isPending: isCasting } = useCastCharacterSpell();
+const { afterCast: putOnAfterCast, confirm: confirmPutOn, dismiss: dismissPutOn, dialog: putOnDialog } = useSpellEffectOffer();
 const { sendFlavorMessage, sendRoll } = useCampaignMessages();
 const { reportChatFailure } = useChatSendFailure();
 const { promptRoll } = usePromptedRoll();
@@ -356,6 +360,8 @@ async function castSpell(entry: CharacterSpellEntry) {
     if (entry.source_label) text += ` [${entry.source_label}]`;
     await sendFlavorMessage(text, "spell").catch((e) => reportChatFailure(e, "announce the cast in the chat"));
     if (concentrationState) await sendFlavorMessage(`begins concentrating on ${spell.name}`, spell.name).catch((e) => reportChatFailure(e, "announce the cast in the chat"));
+    // What the spell does while it lasts goes on somebody once the cast has set the concentration it asks for.
+    await putOnAfterCast(spell, props.partyMemberId);
 
     if (spell.mechanics_reviewed !== false && spell.effects?.length) {
       openEffectResolution(entry);
