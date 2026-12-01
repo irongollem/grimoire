@@ -7,7 +7,7 @@ import { mimic } from "./mimic.ts";
 import { prisonCell } from "./prison-cell.ts";
 import type { ReelScene } from "./reel.ts";
 import { CELLS, FRAME, sound, spoken } from "./stage.ts";
-import { watch } from "./watch.ts";
+import { onCamp, watch } from "./watch.ts";
 
 const cellPath = prisonCell.camera.path ?? [];
 /** The cell's own path up to the dog; the story stays with him instead of going on to the door. */
@@ -79,7 +79,7 @@ export const turnkey5: ReelScene = {
 /** How much sooner the eyes open than on the silent watch, so they open on his words. */
 const SOONER = 1.0;
 const WAKES = 8.2;
-/** The camp's depth, so the dog lies in it. */
+/** The camp's depth: he lies in its grass, so he shares it, or the camera's climb lifts him off the ground. */
 const CAMP_DEPTH = 1.22;
 
 const watchStack = watch.stack.map((item) =>
@@ -89,11 +89,11 @@ const dog: Layer = {
   kind: "layer",
   id: "dog",
   src: "trk10-dog.png",
-  depth: CAMP_DEPTH + 0.06,
-  anchor: { x: 0.5, y: 0.97 },
-  at: { x: 245, y: 1850 },
-  width: 470,
-  shadow: { rx: 180, ry: 18, opacity: 0.45 },
+  depth: CAMP_DEPTH,
+  anchor: { x: 0.5, y: 0.96 },
+  at: onCamp(350, 994),
+  width: 440,
+  shadow: { rx: 205, ry: 26, opacity: 0.7, dy: -22 },
   moment: { change: { kind: "become", src: "trk10-dog-up.png", reveal: { kind: "fade" } }, duration: 0.25, hold: 15, onTap: true, at: WAKES },
 };
 const lantern: Layer = {
@@ -102,7 +102,7 @@ const lantern: Layer = {
   src: "trk10-lantern-soft.png",
   depth: 1,
   anchor: { x: 600 / 1254, y: 620 / 1254 },
-  at: { x: FRAME.width / 2 + 120, y: 800 },
+  at: { x: FRAME.width / 2 + 40, y: 800 },
   width: 210,
   motions: [
     { kind: "bob", dy: 5, period: 1.4 },
@@ -118,8 +118,8 @@ export const turnkey10: ReelScene = {
   id: "turnkey-10",
   loop: 34,
   duration: 17,
-  // Less of a climb than the silent watch, so the dog stays in the picture.
-  camera: { ...watch.camera, path: (watch.camera.path ?? []).map((p) => ({ ...p, y: Math.max(p.y, 70) })) },
+  // Less of a climb and less of a push than the silent watch, and a little to the left, so the dog stays in the picture.
+  camera: { ...watch.camera, push: 0.07, path: (watch.camera.path ?? []).map((p) => ({ ...p, x: p.x - 105, y: Math.max(p.y, 70) })) },
   stack: [...watchStack.slice(0, treesAt), lantern, ...watchStack.slice(treesAt), dog],
   story: [
     { text: "You made it. The fire burns low.", at: [0.2, 4.4] },

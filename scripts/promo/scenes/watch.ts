@@ -36,7 +36,7 @@ const kc = CAMP_DRAWN / 1536;
 /** Where the camp picture's centre lands in the frame: its grass edge (y 1016 of 1024) at about frame y 1760. */
 const CAMP_CENTRE = { x: FRAME.width / 2, y: 1760 - (1016 - 512) * kc };
 /** A point on the camp picture, in its pixels, as a frame point. */
-const onCamp = (x: number, y: number): Point => ({ x: CAMP_CENTRE.x + (x - 768) * kc, y: CAMP_CENTRE.y + (y - 512) * kc });
+export const onCamp = (x: number, y: number): Point => ({ x: CAMP_CENTRE.x + (x - 768) * kc, y: CAMP_CENTRE.y + (y - 512) * kc });
 /** The glowing coals of the fire ring are at about (756, 880) in the camp picture. */
 const FIRE_BASE = { x: 756, y: 880 };
 /** The flame picture's body is about 670 wide, its base at (505, 1100); the ring takes about 270 camp pixels of it. */

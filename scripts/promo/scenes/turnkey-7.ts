@@ -56,7 +56,7 @@ export const turnkey7: ReelScene = {
       anchor: { x: 0.5, y: 1385 / 1536 },
       at: { x: 305, y: 1790 },
       width: 720,
-      shadow: { rx: 250, ry: 26, opacity: 0.5 },
+      shadow: { rx: 250, ry: 24, opacity: 0.5, dy: -26 },
       motions: [{ kind: "sway", angle: 0.4, period: 3.5 }],
       moment: { change: { kind: "become", src: "trk7-dog-up.png", reveal: { kind: "fade" } }, duration: 0.18, hold: 15, onTap: true, at: EARS },
     },
