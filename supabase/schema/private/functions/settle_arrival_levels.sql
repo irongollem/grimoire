@@ -19,6 +19,8 @@ begin
   if v_level = 0 then
     perform private.add_levels(v_member.id, 1, 'start', null);
     v_level := 1;
+  elsif tg_op = 'INSERT' then
+    return null;
   end if;
   select c.party_level into v_party from public.campaigns c where c.id = v_member.campaign_id;
   if v_party > v_level then
