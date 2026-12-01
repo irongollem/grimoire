@@ -88,7 +88,7 @@ const SECTIONS = [
 
 function mountView() {
   return mount(PlayerHearthView, {
-    global: { stubs: Object.fromEntries(SECTIONS.map((name) => [name, { template: `<div data-section="${name}" />` }])) },
+    global: { stubs: { HearthLevelToSpend: true, ...Object.fromEntries(SECTIONS.map((name) => [name, { template: `<div data-section="${name}" />` }])) } },
   });
 }
 

@@ -31,7 +31,6 @@ import {
   takeNoticeBoardPin,
   usePlayerNoticeBoards,
   usePlayerNoticeBoard,
-  usePresentedNoticeBoard,
   useTakeNoticePin,
 } from "./usePlayerNoticeBoards";
 
@@ -44,8 +43,8 @@ function mountWith<T>(setup: () => T, qc = new QueryClient({ defaultOptions: { q
 }
 
 const boards = [
-  { id: "b1", name: "The Rusty Flagon's board", presented_at: null, pins: [] },
-  { id: "b2", name: "Guildhall", presented_at: "2026-01-01T00:00:00Z", pins: [] },
+  { id: "b1", name: "The Rusty Flagon's board", pins: [] },
+  { id: "b2", name: "Guildhall", pins: [] },
 ];
 
 beforeEach(() => {
@@ -79,10 +78,9 @@ describe("player notice boards", () => {
     expect(dm.data.value).toBeUndefined();
   });
 
-  it("finds the one board the DM is presenting, and one board by id", async () => {
-    const found = mountWith(() => ({ presented: usePresentedNoticeBoard(), one: usePlayerNoticeBoard(ref("b1")), gone: usePlayerNoticeBoard(ref("b9")) }));
+  it("finds one board by id", async () => {
+    const found = mountWith(() => ({ one: usePlayerNoticeBoard(ref("b1")), gone: usePlayerNoticeBoard(ref("b9")) }));
     await flushPromises();
-    expect(found.presented.value?.id).toBe("b2");
     expect(found.one.value?.id).toBe("b1");
     expect(found.gone.value).toBeNull();
   });

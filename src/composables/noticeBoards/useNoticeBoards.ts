@@ -185,22 +185,12 @@ export function useDeleteNoticeBoard() {
   });
 }
 
-/** Revealing shares the board; hiding it must also take it off the table, because presented_at requires is_revealed (a check constraint). */
+/** Revealing shares the board; hiding it also takes it off the table, which the database does (a hidden board cannot be presented). */
 export function useSetNoticeBoardRevealed() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ boardId, revealed }: { boardId: string; revealed: boolean }) =>
-      updateNoticeBoard(boardId, revealed ? { is_revealed: true } : { is_revealed: false, presented_at: null }),
-    onSettled: () => invalidateAll(queryClient),
-  });
-}
-
-/** Presenting opens the board for taking; the database takes down any other presented board in the campaign. */
-export function usePresentNoticeBoard() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ boardId, present }: { boardId: string; present: boolean }) =>
-      updateNoticeBoard(boardId, { presented_at: present ? new Date().toISOString() : null }),
+      updateNoticeBoard(boardId, { is_revealed: revealed }),
     onSettled: () => invalidateAll(queryClient),
   });
 }

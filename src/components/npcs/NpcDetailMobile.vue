@@ -113,6 +113,7 @@
     <template #bottom-bar>
       <!-- `button` form: there is room here to name the audience outright. -->
       <NpcRevealControl :npc="npc" />
+      <PresentControl kind="npc" :id="npc.id" />
 
       <AppButton
         :to="`/npcs/${npc.id}?edit=true`"
@@ -196,6 +197,7 @@ import NpcRelationsTab from "@/components/npcs/NpcRelationsTab.vue";
 import QuickFact from "@/components/common/entity/QuickFact.vue";
 import NpcMemoryTab from "@/components/npcs/NpcMemoryTab.vue";
 import AccordionSection from "@/components/common/AccordionSection.vue";
+import PresentControl from "@/components/moments/presented/PresentControl.vue";
 import NpcRevealControl from "@/components/npcs/NpcRevealControl.vue";
 import NpcSpokenVoice from "@/components/npcs/NpcSpokenVoice.vue";
 import NpcVoiceCoach from "@/components/npcs/NpcVoiceCoach.vue";

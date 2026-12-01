@@ -53,12 +53,6 @@ export function usePlayerNoticeBoard(id: Ref<string>) {
   return computed(() => data.value?.find((b) => b.id === id.value) ?? null);
 }
 
-/** The board the DM is presenting (the database allows at most one), or null. */
-export function usePresentedNoticeBoard() {
-  const { data } = usePlayerNoticeBoards();
-  return computed(() => data.value?.find((b) => b.presented_at !== null) ?? null);
-}
-
 /** Tears a notice down. A take can grant a quest and a handout, so those lists refresh with the boards. */
 export function useTakeNoticePin() {
   const queryClient = useQueryClient();

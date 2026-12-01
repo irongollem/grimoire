@@ -108,18 +108,15 @@ describe("notice board writes", () => {
     expect(fake.calls).toEqual([]);
   });
 
-  // presented_at requires is_revealed (a check constraint), so hiding a board must also take it off the table.
-  it("hiding a revealed, presented board takes it off the table in the same write", async () => {
-    fake.seed("notice_boards", [{ id: "b1", is_revealed: true, presented_at: "2026-01-01T00:00:00Z" }]);
+  // The database takes a hidden board off the table (a trigger on the campaign row), so the write is only the reveal.
+  it("hiding a board writes only is_revealed, and revealing writes only is_revealed", async () => {
+    fake.seed("notice_boards", [{ id: "b1", is_revealed: true, scatter: [] }]);
     const qc = new QueryClient();
-    await mountWith(qc, () => useSetNoticeBoardRevealed()).mutateAsync({ boardId: "b1", revealed: false });
-    expect(fake.rows("notice_boards")).toMatchObject([{ id: "b1", is_revealed: false, presented_at: null }]);
-  });
-
-  it("revealing a board leaves it as presented as it was", async () => {
-    fake.seed("notice_boards", [{ id: "b1", is_revealed: false, presented_at: null }]);
-    await mountWith(new QueryClient(), () => useSetNoticeBoardRevealed()).mutateAsync({ boardId: "b1", revealed: true });
-    expect(fake.rows("notice_boards")).toMatchObject([{ id: "b1", is_revealed: true, presented_at: null }]);
+    const reveal = mountWith(qc, () => useSetNoticeBoardRevealed());
+    await reveal.mutateAsync({ boardId: "b1", revealed: false });
+    expect(fake.rows("notice_boards")).toMatchObject([{ id: "b1", is_revealed: false }]);
+    await reveal.mutateAsync({ boardId: "b1", revealed: true });
+    expect(fake.rows("notice_boards")).toMatchObject([{ id: "b1", is_revealed: true }]);
   });
 
   // status 'taken' requires taken_at (a check constraint), so the taken fields clear together.

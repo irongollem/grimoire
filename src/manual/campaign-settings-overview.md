@@ -135,6 +135,10 @@ The **AI Assistant** tab configures in-app AI generation for this campaign, sepa
    - **Chronicler Promotion**: an opt-in checkbox allowing Grimoire to feature your campaign's AI-generated Chronicler scene images in its gallery or marketing. Off by default; your campaign name, notes, and player data are never shared either way.
 4. Click **Save**.
 
+## Showing presentations on the Table screen
+
+When you **Present to the table** (a person, a place, a handout or a notice board), it appears on the phones of the players who already have it. Turn on **Show what I present on the Table screen** in the Details tab to put it on the Table screen as well, for a TV the whole room can see. It only shows what the whole party may see, a running fight always comes first, and it goes away when you press **Stop**. It is off until you turn it on.
+
 ## What your players see
 
 Players never see Campaign Settings: the route is DM-only. They do see the *effects* of some tabs: enabled optional rules appear in their Rules Reliquary, session proposals and confirmations show up in their calendar/chat, and a changed theme changes the whole app's look for everyone in the campaign.

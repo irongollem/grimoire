@@ -31,6 +31,9 @@
         </component>
       </li>
     </ul>
+
+    <!-- What is on the players' screens, with or without a session (#1299). -->
+    <PresentingRow />
   </div>
 </template>
 
@@ -45,6 +48,7 @@ import { useCampaignSession } from "@/composables/campaign/useCampaignSession";
 import { useCampaignLiveQuests } from "@/composables/quests/useQuestFlow";
 import { useSoundboardStore } from "@/stores/soundboard";
 import { useSpotifyStore } from "@/stores/spotify";
+import PresentingRow from "@/components/moments/presented/PresentingRow.vue";
 import SessionControl from "./SessionControl.vue";
 
 const { size = "sm" } = defineProps<{ size?: "sm" | "md" }>();

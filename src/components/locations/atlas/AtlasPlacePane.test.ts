@@ -29,6 +29,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 const playingOwner = ref<string | null>(null);
+// The present control reads the campaign and the party; it has its own test.
+vi.mock("@/components/moments/presented/PresentControl.vue", () => ({ default: { name: "PresentControl", render: () => null } }));
 vi.mock("@/composables/locations/useAmbiencePlayback", () => ({
   useAmbiencePlayback: () => ({
     targetFor: (theme: string) => (mocks.answered.value ? { playlistId: `${theme}-scene` } : null),

@@ -271,8 +271,9 @@
        account discovers it needs to become parent-managed. -->
   <TermsGate />
 
-  <!-- "Present now" (#1064): the board the DM brings the table to opens on every player's screen. -->
-  <NoticeBoardPresenter />
+  <!-- What happens to a player while they look (#1299): what the DM presents, a level gained, a reveal's quiet card.
+       Silent while a DM plays a character. A level waits for a running fight to end. -->
+  <MomentsHost :level-held="anyRunning" />
 
   <!-- The death notice (#982): once per person, never over a live encounter. -->
   <MemorialTolling :suppressed="anyRunning" />
@@ -356,7 +357,7 @@
 
 <script setup lang="ts">
 import MemorialTolling from "@/components/memorials/MemorialTolling.vue";
-import NoticeBoardPresenter from "@/components/player/noticeBoard/NoticeBoardPresenter.vue";
+import MomentsHost from "@/components/moments/MomentsHost.vue";
 import AnnouncementBanner from "@/components/announcements/AnnouncementBanner.vue";
 import BrandLogo from "@/components/brand/BrandLogo.vue";
 import { ref, computed, watch, defineAsyncComponent, useTemplateRef } from "vue";

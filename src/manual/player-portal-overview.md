@@ -63,7 +63,8 @@ A few surfaces aren't tabs at all. They're reached from inside another page: **C
 - **In the realm**: today's in-game date and the current tenday (or week), with days that have a shared event marked, and the next two events.
 - **Their character**: portrait, level and class, hit points, AC, speed, initiative and passive Perception, any conditions and the spell slots left. A tap away from the full sheet.
 - **Next session**: the next date on the schedule, how many players are coming, and their own **I'm in** / **Can't make it** answer, right there.
-- **New for you**: handouts, quests, puzzles and notes you've shared that they haven't opened yet. It reads the same "unread" as the red dot on the Journal tab, so the two always agree.
+- **A level to spend**: appears when you have given a character a level and they haven't chosen what it brings yet, with a button straight into the level-up.
+- **New for you**: people, places, handouts, quests, puzzles and notes you've shared that they haven't opened yet, each with a small picture where there is one and the day it arrived ("Person, Thursday"). It reads the same "unread" as the red dot on the Journal tab, so the two always agree.
 - **Your quests**: each active quest with what is happening on it right now.
 - **Your notes**: the notes and journal entries they wrote most recently, with a pad to jot something down and **Add to journal**.
 
@@ -79,6 +80,12 @@ A few surfaces aren't tabs at all. They're reached from inside another page: **C
 - **While you're away** and **Your DM asks…** appear here as well when they apply.
 
 A player with no character yet gets a welcome instead: make a character (or claim one you prepared), answer the first session date, and a list of what will gather on Hearth once you start sharing.
+
+## When something is revealed while they are playing
+
+If a player has the app open when you reveal a person, a place, a handout, a quest or anything else, a small card slides up at the bottom of their screen ("You met Mira Vance") with a link to read about it. It stays until they touch it, and closing it doesn't mark the thing as read: it still waits on their Hearth and the red dots. If several things arrive together they gather into one card ("3 people, 1 place") with a link for each.
+
+When you give a character a level, the player sees "You've gained a level": a full screen on a phone, a window on a tablet or laptop. **Choose what it brings** takes them to the level-up; **Later** puts it off and it waits on the character sheet and the Hearth. Someone who wasn't in the app gets no pop-ups; they find it all on the Hearth when they come back. When you play a character yourself, none of this pops up for you.
 
 ## Real-time sync
 

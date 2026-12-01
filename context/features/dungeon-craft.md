@@ -529,11 +529,11 @@ A pin has a style (note, wanted poster, sealed letter, picture), a headline, a b
 
 ### Showing and presenting
 
-**Hidden from players / Shown to players** reveals the board for reading in the portal. **Present now** (only when shown) opens the board on every player's screen at the table until **Stop presenting**; the tooltip says so. Hiding a board also stops presenting it. Presenting a board takes down any other presented board of the campaign.
+**Hidden from players / Shown to players** reveals the board for reading in the portal. **Present to the table** (the one presenting action every kind of thing has, #1299; disabled until the board is shown) opens the board on the screens of the players who have it until you press **Stop**. What is presented is the campaign's one entry (`campaigns.presented_notice_board_id`), so presenting anything else takes the board down, and hiding a board stops presenting it. A card on a phone stays until its player closes it.
 
 ### The take rule
 
-A player can take a notice only while its board is presented, and only a notice that offers something. The take happens in one transaction: the quest becomes visible to the party and moves undiscovered to active the same way `unlock_quest` does it, the handout is shared through `share_handout`, the pin is marked taken by that character in the current session, and a line goes to campaign chat. Two players tapping at once resolve to one take; the second sees who got there first and the handout opens for them anyway. A taken pin leaves a stub (its tack and a torn corner) until the DM pins it back up.
+A player can take a notice only while its board is presented (`campaigns.presented_notice_board_id`), and only a notice that offers something. The take happens in one transaction: the quest becomes visible to the party and moves undiscovered to active the same way `unlock_quest` does it, the handout is shared through `share_handout`, the pin is marked taken by that character in the current session, and a line goes to campaign chat. Two players tapping at once resolve to one take; the second sees who got there first and the handout opens for them anyway. A taken pin leaves a stub (its tack and a torn corner) until the DM pins it back up.
 
 ### Placement
 
@@ -663,7 +663,6 @@ A board can hang at a place (`<EntityPlacements kind="notice_board" />`, "Hangs 
 | `surface`      | cork\|planks   | Cork hangs in an oak frame, planks in a pine one             |
 | `campaign_id`  | string         | Required: a board is never account-wide                      |
 | `is_revealed`  | boolean        | Readable by players in the portal                            |
-| `presented_at` | string\|null   | Set while presenting; taking works only then. Needs `is_revealed` |
 | `scatter`      | jsonb          | `[{art, x, y, r, tack}]`, the decoration behind the pins; `[]` until the DM adds it (at most 60) |
 
 ### NoticeBoardPin (`notice_board_pins` table)

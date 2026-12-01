@@ -6,6 +6,8 @@
       <MapTableExplore v-else-if="thisSurface || !hasMap" key="map" :place-id="placeId" class="absolute inset-0" />
       <MapTablePlainMap v-else key="plain" :place-id="placeId" class="absolute inset-0" />
     </Transition>
+    <!-- What the DM presents to the table (#1299), over the map or the picture; a fight is decided above and wins. -->
+    <MapTablePresented />
   </div>
 </template>
 
@@ -13,13 +15,15 @@
 /**
  * One Table screen per map (epic #1133 decision 6), open on the TV for the whole session. It follows the party while
  * they explore and shows a fight on this map (ribbon, monsters, whose turn) while one is live, then goes back to
- * exploring: the switch is the campaign's running encounter appearing on, or leaving, this map. It never writes.
+ * exploring: the switch is the campaign's running encounter appearing on, or leaving, this map. A presentation the DM
+ * sends to this screen (#1299) lies over the map or the picture, never over a fight. It never writes.
  */
 import { computed, onBeforeUnmount, onMounted } from "vue";
 import { useRoute } from "vue-router";
 import MapTableExplore from "@/components/table/MapTableExplore.vue";
 import MapTablePlainMap from "@/components/table/MapTablePlainMap.vue";
 import MapTablePicture from "@/components/table/MapTablePicture.vue";
+import MapTablePresented from "@/components/table/MapTablePresented.vue";
 import MapTableFight from "@/components/table/MapTableFight.vue";
 import { useEncounterRoom, useLocationBattleSurface } from "@/composables/encounters/useEncounterRoom";
 import { useRunningEncounters } from "@/composables/encounters/useEncounterLive";

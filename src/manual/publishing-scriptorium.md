@@ -178,6 +178,8 @@ The **Published** setting in Book settings marks a document with a green badge i
 
 A handout belongs to a campaign. **Give to players** in the header of a handout (or **Share** on a book) opens a dialog with two ways: hand it to chosen party members, or **Pin it on a board**, a notice board your players read, finished with **Pin it up**. Before anything is shared, you see what it will reveal (for example an NPC's name) and what players will not see. Each linked entry decides its own reveal, which you set in the panel's **Linked entry** section. A banner tells you when a linked entry would still be hidden from the people who hold the handout.
 
+Beside **Give to players** sits **Present to the table**: it opens the handout on the screen of every player who holds it, so the table reads it together. It is greyed out until someone has the handout. **Stop** takes it off the table, and a handout already open on a phone stays there until its player closes it.
+
 ### Campaign scope
 
 Every document belongs to one campaign, or to none. A new document defaults to your active campaign; the **Campaign** setting in Book settings lets you switch it to **All my campaigns** instead, which makes it account-wide and visible no matter which campaign you have open. A document you wrote while a different campaign was active keeps showing that campaign's name there, so saving it never quietly moves it somewhere else.

@@ -40,7 +40,7 @@
           <p class="text-caption text-muted-foreground">{{ countLine(board.id) }}</p>
         </template>
         <template #foot>
-          <NoticeBoardStateChip v-if="board.is_revealed" :state="board.presented_at ? 'presenting' : 'shown'" />
+          <NoticeBoardStateChip v-if="board.is_revealed" :state="isPresenting(board.id) ? 'presenting' : 'shown'" />
         </template>
       </EntityGridCard>
       <RouterLink
@@ -59,8 +59,8 @@
         </div>
         <div class="flex flex-wrap items-center gap-1.5 px-1 pb-1">
           <span class="text-caption-sm text-muted-foreground">{{ countLine(board.id) }}</span>
-          <!-- Presenting implies revealed (a check constraint), so this one test covers both states. -->
-          <NoticeBoardStateChip v-if="board.is_revealed" :state="board.presented_at ? 'presenting' : 'shown'" />
+          <!-- Presenting implies revealed (the database takes a hidden board off the table), so this one test covers both states. -->
+          <NoticeBoardStateChip v-if="board.is_revealed" :state="isPresenting(board.id) ? 'presenting' : 'shown'" />
         </div>
       </RouterLink>
     </template>
@@ -85,6 +85,7 @@ import { useCampaignNoticeBoardPins, useNoticeBoards } from "@/composables/notic
 import { useDungeonFeaturesUiStore } from "@/stores/ui/dungeonFeatures";
 import { IconNoticeBoard } from "@/lib/icons";
 import { toPinFace } from "@/lib/noticeBoard/faces";
+import { usePresented } from "@/composables/campaign/usePresentation";
 import { NOTICE_BOARD_STATE_LABELS, noticeBoardState } from "@/lib/noticeBoard/state";
 import type { NoticeBoard, NoticeBoardPin as PinRow } from "@/types/noticeBoard.types";
 import AppButton from "@/components/common/controls/AppButton.vue";
@@ -98,6 +99,8 @@ import DungeonCraftEntityGrid from "./DungeonCraftEntityGrid.vue";
 
 const router = useRouter();
 const { lowArt } = useLowArt();
+const presented = usePresented();
+const isPresenting = (boardId: string) => presented.value?.kind === "noticeBoard" && presented.value.id === boardId;
 
 // Low art's ledger (#1179, frame 03): the pin count, then the board's state.
 const BOARD_LEDGER = [
@@ -140,7 +143,7 @@ function countLine(boardId: string): string {
 }
 
 function stateTags(board: NoticeBoard): string[] {
-  const state = noticeBoardState(board);
+  const state = noticeBoardState(board, isPresenting(board.id));
   return state ? [NOTICE_BOARD_STATE_LABELS[state]] : [];
 }
 </script>

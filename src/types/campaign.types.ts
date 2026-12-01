@@ -46,6 +46,10 @@ export type { ExploreParty };
  *   (#1142).
  * - `explore_party` is where each character stands on a site's grid while the party explores it (#1125 decision 9).
  *   Null until a site is explored.
+ * - `presented_npc_id`, `presented_location_id`, `presented_document_id` and `presented_notice_board_id` hold what the
+ *   DM is showing the players right now (#1299): at most one of them is set, and `presented_at` is the moment the
+ *   server stamped it, so presenting the same thing again is a new moment. `presents_on_table_screen` sends it to the
+ *   Table screen as well. `src/lib/moments/presented.ts` reads and writes them as one entry.
  * - `climate` is the weather's climate wherever no Atlas place names one (#1086); `weather_pins` the DM's
  *   overrides of the generated weather, for every climate source.
  * - `currency` is the denominations this campaign counts money in (#934).
@@ -86,11 +90,28 @@ export type CampaignInsert = Omit<
   | "demo_version"
   | "demo_source"
   | "demo_offered"
+  // A new campaign shows nobody anything: a trigger clears these, and the server stamps the moment (#1299).
+  | "presented_npc_id"
+  | "presented_location_id"
+  | "presented_document_id"
+  | "presented_notice_board_id"
+  | "presented_at"
   | CampaignNarrowedKey
 > &
   Partial<CampaignNarrowed>;
 export type CampaignUpdate = Partial<CampaignInsert> &
-  Pick<TablesUpdate<"campaigns">, "opening_quest_id" | "party_level" | "ical_token" | "group_portrait_url">;
+  Pick<
+    TablesUpdate<"campaigns">,
+    | "opening_quest_id"
+    | "party_level"
+    | "ical_token"
+    | "group_portrait_url"
+    | "presented_npc_id"
+    | "presented_location_id"
+    | "presented_document_id"
+    | "presented_notice_board_id"
+    | "presented_at"
+  >;
 
 export type CampaignRole = "dm" | "player";
 

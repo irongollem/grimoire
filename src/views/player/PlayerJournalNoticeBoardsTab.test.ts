@@ -1,7 +1,13 @@
 import { mount, RouterLinkStub } from "@vue/test-utils";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import PlayerJournalNoticeBoardsTab from "./PlayerJournalNoticeBoardsTab.vue";
+import { computed } from "vue";
 import { board } from "@/components/player/noticeBoard/fixtures";
+
+// Which board the campaign presents is the campaign row's (#1299); the first board is the one on the table.
+vi.mock("@/composables/campaign/usePresentation", () => ({
+  useIsPresented: (_kind: string, id: () => string) => computed(() => id() === "board-1"),
+}));
 
 function mountTab(props: { isLoading?: boolean; boards: ReturnType<typeof board>[]; isNew?: (id: string) => boolean }) {
   return mount(PlayerJournalNoticeBoardsTab, {
@@ -20,7 +26,7 @@ function mountTab(props: { isLoading?: boolean; boards: ReturnType<typeof board>
 describe("PlayerJournalNoticeBoardsTab", () => {
   it("lists each board by name, linked to its page, flagging Presenting now and new", () => {
     const w = mountTab({
-      boards: [board({ presented_at: "2026-10-15T20:00:00Z" }), board({ id: "board-2", name: "Chapel door" })],
+      boards: [board(), board({ id: "board-2", name: "Chapel door" })],
       isNew: (id) => id === "board-2",
     });
     expect(w.text()).toContain("The Notice Board at The Pulled Sugar Inn");

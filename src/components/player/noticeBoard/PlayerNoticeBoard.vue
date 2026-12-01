@@ -27,6 +27,7 @@ import { useRouter } from "vue-router";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import NoticeBoardViewport from "@/components/noticeBoard/NoticeBoardViewport.vue";
 import NoticePinReader from "@/components/noticeBoard/NoticePinReader.vue";
+import { useIsPresented } from "@/composables/campaign/usePresentation";
 import { useTakeNoticePin } from "@/composables/noticeBoards/usePlayerNoticeBoards";
 import { useToast } from "@/composables/useToast";
 import { noticePhrase } from "@/lib/noticeBoard/faces";
@@ -43,7 +44,9 @@ const router = useRouter();
 const toast = useToast();
 const { mutateAsync: takePin, isPending: taking } = useTakeNoticePin();
 
-const presented = computed(() => board.presented_at !== null);
+// Taking works only while the DM presents this board (campaigns.presented_notice_board_id); a held card that the DM has
+// since stopped is still readable and no longer takes.
+const presented = useIsPresented("noticeBoard", () => board.id);
 const pins = computed(() => inReadingOrder(board.pins));
 
 const selectedId = ref<string | null>(null);
