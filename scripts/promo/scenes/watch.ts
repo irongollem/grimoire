@@ -15,7 +15,7 @@ const LOOP = 30;
 const PUSH = 0.2;
 
 /** A point on the plate, in the plate image's own pixels, as a point in the frame (before the camera moves it). */
-const on = (x: number, y: number): Point => ({
+export const onWood = (x: number, y: number): Point => ({
   x: FRAME.width / 2 + (x - PLATE.width / 2) * k,
   y: FRAME.height / 2 + (y - PLATE.height / 2) * k,
 });
@@ -47,7 +47,19 @@ const EYES = {
   slit: { src: "watch-eyes.png", box: 521, centre: { x: 510 / 1024, y: 518 / 1024 } },
   round: { src: "watch-eyes-2.png", box: 433, centre: { x: 505 / 1024, y: 506 / 1024 } },
 } as const;
-const PAIRS: { kind: keyof typeof EYES; x: number; y: number; width: number; at: number }[] = [
+export interface Pair {
+  kind: keyof typeof EYES;
+  /** The middle of the pair, on the plate. */
+  x: number;
+  y: number;
+  /** Frame pixels across. */
+  width: number;
+  /** The second it opens. */
+  at: number;
+  /** Fainter for a pair deeper in the wood; 1 when absent. */
+  opacity?: number;
+}
+const PAIRS: Pair[] = [
   { kind: "slit", x: 540, y: 520, width: 112, at: 11.0 },
   { kind: "round", x: 400, y: 610, width: 92, at: 11.8 },
   { kind: "round", x: 690, y: 470, width: 70, at: 12.4 },
@@ -61,20 +73,23 @@ const PAIRS: { kind: keyof typeof EYES; x: number; y: number; width: number; at:
 ];
 /** The pairs were placed in the gaps by eye; this lowers them so they open in the screen's middle, under the lines, once the view has climbed. */
 const DOWN = (y: number) => 500 + (y - 410) * 0.9;
-const eyes: Layer[] = PAIRS.map((p, i) => {
-  const e = EYES[p.kind];
-  return {
-    kind: "layer",
-    id: `eyes-${i + 1}`,
-    src: e.src,
-    depth: 1,
-    anchor: e.centre,
-    at: on(p.x, DOWN(p.y)),
-    width: (1024 * p.width) / e.box,
-    // They open: a fade, then they stay open to the end.
-    moment: { change: { kind: "appear", reveal: { kind: "fade" } }, duration: 0.4, hold: 15, onTap: true, at: p.at },
-  };
-});
+/** Pairs of eyes that open one after another and stay open. */
+export const eyesOf = (pairs: Pair[]): Layer[] =>
+  pairs.map((p, i) => {
+    const e = EYES[p.kind];
+    return {
+      kind: "layer",
+      id: `eyes-${i + 1}`,
+      src: e.src,
+      depth: 1,
+      anchor: e.centre,
+      at: onWood(p.x, p.y),
+      width: (1024 * p.width) / e.box,
+      ...(p.opacity === undefined ? {} : { opacity: p.opacity }),
+      moment: { change: { kind: "appear", reveal: { kind: "fade" } }, duration: 0.4, hold: 15, onTap: true, at: p.at },
+    };
+  });
+const eyes = eyesOf(PAIRS.map((p) => ({ ...p, y: DOWN(p.y) })));
 
 export const watch: ReelScene = {
   id: "watch",
@@ -99,10 +114,10 @@ export const watch: ReelScene = {
   // All the eyes are open by here.
   coverAt: 14,
   stack: [
-    { kind: "layer", id: "plate", src: "watch-plate.png", depth: 1, anchor: { x: 0.5, y: 0.5 }, at: on(512, 768), width: PLATE_DRAWN },
+    { kind: "layer", id: "plate", src: "watch-plate.png", depth: 1, anchor: { x: 0.5, y: 0.5 }, at: onWood(512, 768), width: PLATE_DRAWN },
     ...eyes,
     // The three near trunks, nearer than the wood: they slide past as the view climbs.
-    { kind: "layer", id: "trees", src: "watch-trees.png", depth: 1.15, anchor: { x: 0.5, y: 0.5 }, at: on(512, 768), width: PLATE_DRAWN },
+    { kind: "layer", id: "trees", src: "watch-trees.png", depth: 1.15, anchor: { x: 0.5, y: 0.5 }, at: onWood(512, 768), width: PLATE_DRAWN },
     { kind: "layer", id: "camp", src: "watch-camp.png", depth: 1.22, anchor: { x: 0.5, y: 0.5 }, at: CAMP_CENTRE, width: CAMP_DRAWN },
     {
       kind: "layer",

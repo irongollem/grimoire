@@ -2,12 +2,12 @@
  * The three episodes of Turnkey whose pictures were made before the story was (1 Dec 2026): the prison cell, the mimic
  * and the night watch, told by the Narrator and given the story's lines. The silent Reels keep their own scenes.
  */
-import type { Layer } from "../../../src/lib/bookNook/scene.ts";
+import type { Item, Layer } from "../../../src/lib/bookNook/scene.ts";
 import { mimic } from "./mimic.ts";
 import { prisonCell } from "./prison-cell.ts";
 import type { ReelScene } from "./reel.ts";
-import { CELLS, FRAME, sound, spoken } from "./stage.ts";
-import { onCamp, watch } from "./watch.ts";
+import { CELLS, sound, spoken } from "./stage.ts";
+import { eyesOf, onCamp, onWood, type Pair, watch } from "./watch.ts";
 
 const cellPath = prisonCell.camera.path ?? [];
 /** The cell's own path up to the dog; the story stays with him instead of going on to the door. */
@@ -76,15 +76,32 @@ export const turnkey5: ReelScene = {
   },
 };
 
-/** How much sooner the eyes open than on the silent watch, so they open on his words. */
-const SOONER = 1.0;
 const WAKES = 8.2;
 /** The camp's depth: he lies in its grass, so he shares it, or the camera's climb lifts him off the ground. */
 const CAMP_DEPTH = 1.22;
 
-const watchStack = watch.stack.map((item) =>
-  item.kind === "layer" && item.id.startsWith("eyes-") && item.moment?.at !== undefined ? { ...item, moment: { ...item.moment, at: item.moment.at - SOONER } } : item,
-);
+/**
+ * In the dark between the painted trunks only (the clear gaps are x 460..640, 305..345, 375..395 and 672..692): over a
+ * trunk they float in front of it. The farther, the smaller and fainter (the maintainer, 1 Dec 2026).
+ */
+const EYES: Pair[] = [
+  { kind: "slit", x: 505, y: 600, width: 92, at: 9.9, opacity: 0.95 },
+  { kind: "round", x: 598, y: 708, width: 112, at: 10.6 },
+  { kind: "round", x: 323, y: 640, width: 48, at: 11.1, opacity: 0.55 },
+  { kind: "slit", x: 520, y: 752, width: 92, at: 11.3, opacity: 0.9 },
+  { kind: "round", x: 488, y: 690, width: 60, at: 11.5, opacity: 0.55 },
+  { kind: "slit", x: 682, y: 625, width: 30, at: 11.6, opacity: 0.4 },
+  { kind: "round", x: 575, y: 592, width: 44, at: 11.7, opacity: 0.4 },
+  { kind: "slit", x: 616, y: 772, width: 54, at: 11.8, opacity: 0.6 },
+  { kind: "round", x: 484, y: 795, width: 70, at: 11.9, opacity: 0.75 },
+  { kind: "slit", x: 386, y: 610, width: 28, at: 12.0, opacity: 0.32 },
+  { kind: "round", x: 626, y: 592, width: 32, at: 12.0, opacity: 0.28 },
+];
+const watchStack: Item[] = [
+  ...watch.stack.slice(0, 1),
+  ...eyesOf(EYES),
+  ...watch.stack.slice(1).filter((item) => !(item.kind === "layer" && item.id.startsWith("eyes-"))),
+];
 const dog: Layer = {
   kind: "layer",
   id: "dog",
@@ -100,20 +117,34 @@ const dog: Layer = {
 };
 /** The clearing's own grass, carried forward over the camp's cut edge, under him and across to the log. */
 const ground = [330, 1010].map((x, i): Layer => ({ kind: "layer", id: `ground-${i + 1}`, src: "trk10-ground.png", depth: CAMP_DEPTH, anchor: { x: 0.5, y: 0.5 }, at: onCamp(x, 1142), width: 1150 }));
-const lantern: Layer = {
-  kind: "layer",
-  id: "lantern",
-  src: "trk10-lantern-soft.png",
-  depth: 1,
-  anchor: { x: 600 / 1254, y: 620 / 1254 },
-  at: { x: FRAME.width / 2 + 40, y: 800 },
-  width: 210,
-  motions: [
-    { kind: "bob", dy: 5, period: 1.4 },
-    { kind: "flicker", amount: 0.05, speed: 2 },
-  ],
-  moment: { change: { kind: "appear", reveal: { kind: "fade" } }, duration: 0.8, hold: 20, onTap: true, at: 12.1 },
-};
+const LANTERN = { x: 556, y: 648 };
+const lanternComes = { change: { kind: "appear", reveal: { kind: "fade" } }, duration: 0.8, hold: 20, at: 12.1 } as const;
+const lantern: Layer[] = [
+  {
+    kind: "layer",
+    id: "lantern-glow",
+    src: "trk10-glow.png",
+    depth: 1,
+    anchor: { x: 0.5, y: 0.5 },
+    at: onWood(LANTERN.x, LANTERN.y + 8),
+    width: 330,
+    blend: "screen",
+    opacity: 0.6,
+    motions: [{ kind: "bob", dy: 5, period: 1.4 }],
+    moment: lanternComes,
+  },
+  {
+    kind: "layer",
+    id: "lantern",
+    src: "trk10-lantern-soft.png",
+    depth: 1,
+    anchor: { x: 630 / 1254, y: 620 / 1254 },
+    at: onWood(LANTERN.x, LANTERN.y),
+    width: 200,
+    motions: [{ kind: "bob", dy: 5, period: 1.4 }],
+    moment: { ...lanternComes, onTap: true },
+  },
+];
 const treesAt = watchStack.findIndex((item) => item.kind === "layer" && item.id === "trees");
 
 /** 10: roll for perception, and the end of it: eyes, and one lantern among them. */
@@ -124,7 +155,7 @@ export const turnkey10: ReelScene = {
   duration: 17,
   // Less of a climb and less of a push than the silent watch, and a little to the left, so the dog stays in the picture.
   camera: { ...watch.camera, push: 0.07, path: (watch.camera.path ?? []).map((p) => ({ ...p, x: p.x - 105, y: Math.max(p.y, 70) })) },
-  stack: [...watchStack.slice(0, treesAt), lantern, ...watchStack.slice(treesAt), ...ground, dog],
+  stack: [...watchStack.slice(0, treesAt), ...lantern, ...watchStack.slice(treesAt), ...ground, dog],
   story: [
     { text: "You made it. The fire burns low.", at: [0.2, 4.4] },
     { text: "Turnkey is asleep on your boots.", at: [4.7, 7.4] },
