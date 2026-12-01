@@ -1,6 +1,9 @@
 import { ref, watch, nextTick, onBeforeUnmount, type Ref, type CSSProperties } from "vue";
 import { computeAnchoredPosition } from "@/lib/floatingPosition";
 
+/** The open panels, in the order they opened: Escape closes the last one only. */
+const openPanels: symbol[] = [];
+
 /**
  * Drives a body-teleported floating panel anchored to a trigger element.
  *
@@ -8,7 +11,7 @@ import { computeAnchoredPosition } from "@/lib/floatingPosition";
  * ancestor `overflow: hidden` — the reason inline/absolute pickers get clipped
  * inside the encounter runner's scroll panels. Repositions on scroll (capture, so
  * it also tracks the inner panel scrolling) and resize; dismisses on outside-click
- * and Escape. A panel opened from inside another popover carries `data-nested-popover`, so using it does not dismiss
+ * and Escape (the last panel opened, so a picker opened from the mixer closes before the mixer does). A panel opened from inside another popover carries `data-nested-popover`, so using it does not dismiss
  * the one it came from.
  */
 export function useAnchoredPopover(
@@ -49,11 +52,13 @@ export function useAnchoredPopover(
     onDismiss();
   }
 
+  const self = Symbol("panel");
   function onKeydown(e: KeyboardEvent) {
-    if (e.key === "Escape") onDismiss();
+    if (e.key === "Escape" && openPanels[openPanels.length - 1] === self) onDismiss();
   }
 
   function attach() {
+    if (!openPanels.includes(self)) openPanels.push(self);
     // Capture phase so scrolling of the inner detail panel (not just window) repositions us.
     window.addEventListener("scroll", onScrollOrResize, true);
     window.addEventListener("resize", onScrollOrResize);
@@ -62,6 +67,8 @@ export function useAnchoredPopover(
   }
 
   function detach() {
+    const at = openPanels.lastIndexOf(self);
+    if (at >= 0) openPanels.splice(at, 1);
     window.removeEventListener("scroll", onScrollOrResize, true);
     window.removeEventListener("resize", onScrollOrResize);
     document.removeEventListener("pointerdown", onOutsidePointer, true);
