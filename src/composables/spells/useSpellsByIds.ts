@@ -1,4 +1,5 @@
 import { computed, toValue, type MaybeRefOrGetter } from "vue";
+import { librarySpellRow } from "@/lib/library/librarySpellRow";
 import { normaliseIds, useRowsByIds } from "@/composables/useRowsByIds";
 import { supabase } from "@/lib/supabase";
 import type { Spell } from "@/types/spell.types";
@@ -38,7 +39,7 @@ async function fetchNormalised(libraryIds: string[], customIds: string[]): Promi
   ]);
 
   const map = new Map<string, Spell>();
-  for (const row of libraryRows.flat()) map.set(row.id, { ...row, user_id: "" } as Spell);
+  for (const row of libraryRows.flat()) map.set(row.id, librarySpellRow(row));
   // A custom row wins over a library row with the same id, as before.
   for (const row of customRows.flat()) map.set(row.id, row as Spell);
   return map;

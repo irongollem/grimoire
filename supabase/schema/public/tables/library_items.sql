@@ -46,6 +46,7 @@ CREATE TABLE public.library_items (
     armor jsonb,
     mechanics jsonb DEFAULT '{}'::jsonb NOT NULL,
     bases jsonb,
+    focal_point_checked_at timestamp with time zone,
     CONSTRAINT library_items_armor_object CHECK (((armor IS NULL) OR (jsonb_typeof(armor) = 'object'::text))),
     CONSTRAINT library_items_bases_shape CHECK (((bases IS NULL) OR ((jsonb_typeof(bases) = 'object'::text) AND (jsonb_typeof((bases -> 'items'::text)) = 'array'::text) AND (jsonb_array_length((bases -> 'items'::text)) > 0)))),
     CONSTRAINT library_items_mechanics_object CHECK ((jsonb_typeof(mechanics) = 'object'::text)),
@@ -112,6 +113,11 @@ COMMENT ON COLUMN public.library_items.armor IS 'See items.armor.';
 -- Name: COLUMN library_items.bases; Type: COMMENT; Schema: public; Owner: -
 --
 COMMENT ON COLUMN public.library_items.bases IS 'See items.bases.';
+
+--
+-- Name: COLUMN library_items.focal_point_checked_at; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.library_items.focal_point_checked_at IS 'See library_monsters.focal_point_checked_at.';
 
 --
 -- Name: COLUMN library_items.mechanics; Type: COMMENT; Schema: public; Owner: -

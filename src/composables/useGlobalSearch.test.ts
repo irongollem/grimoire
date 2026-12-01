@@ -30,9 +30,9 @@ const { fake } = await vi.hoisted(async () => {
   return { fake: createSupabaseFake() };
 });
 
-vi.mock("@/composables/library/useLibraryMonsterArt", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/composables/library/useLibraryMonsterArt")>()),
-  fetchLibraryMonsterArtEntries: mocks.fetchArt,
+vi.mock("@/composables/library/useLibraryArtOverrides", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/composables/library/useLibraryArtOverrides")>()),
+  fetchLibraryArtOverrideEntries: mocks.fetchArt,
 }));
 vi.mock("@/lib/observability/sentry", () => ({ reportHandledError: mocks.report }));
 
@@ -471,7 +471,7 @@ describe("useGlobalSearch", () => {
         n1: { src: "queen.webp", focalPoint: { x: 40, y: 20 } },
         srd_goblin: { src: "mine.webp", focalPoint: { x: 10, y: 10 } },
       });
-      expect(mocks.fetchArt).toHaveBeenCalledWith(["srd_goblin"]);
+      expect(mocks.fetchArt).toHaveBeenCalledWith("monster", ["srd_goblin"]);
     });
 
     it("reads nothing when no NPC or monster is on screen", async () => {

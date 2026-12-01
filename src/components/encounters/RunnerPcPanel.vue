@@ -143,7 +143,7 @@ import { wildshapeStateFor } from "@/rules/wildshape";
 import { useWildshapeDruid } from "@/composables/player/useWildshapeDruid";
 import { useFormPortraits } from "@/composables/party/useFormPortraits";
 import { useToast } from "@/composables/useToast";
-import { fetchLibraryMonsterArtEntry } from "@/composables/library/useLibraryMonsterArt";
+import { fetchLibraryArtOverrideEntry } from "@/composables/library/useLibraryArtOverrides";
 import { withLibraryArt } from "@/lib/library/monsterArtLayers";
 import { pickSpellcastingStats } from "@/types/multiclass.types";
 import { computeSpellcastingByClass } from "@/rules/spellcastingByClass";
@@ -317,7 +317,7 @@ async function handleWildshape(monster: Monster) {
   let beast = monster;
   if (monster.is_shared) {
     try {
-      beast = withLibraryArt(monster, (await fetchLibraryMonsterArtEntry(monster.id)) ?? undefined);
+      beast = withLibraryArt(monster, (await fetchLibraryArtOverrideEntry("monster", monster.id)) ?? undefined);
     } catch (error) {
       toast.error(toast.fromError(error));
       return;

@@ -8,31 +8,24 @@ const libraryRows = [
   { id: "bare", image_url: null },
   { id: "bare_too", image_url: null },
 ];
-const canonicalRows = [
-  { entry_id: "worg", image_url: "wolf.webp" },
-  { entry_id: "bear", image_url: "bear.webp" },
-  { entry_id: "unpainted", image_url: null },
-];
 
 describe("planCanonicalArtWrite", () => {
-  it("includes every library and canonical row showing the same picture", () => {
+  it("includes every library row showing the same picture", () => {
     const plan = planCanonicalArtWrite({
       entryId: "wolf",
       edit: { portrait_focal_point: { x: 0.2, y: 0.4 } },
       currentImageUrl: "wolf.webp",
       libraryRows,
-      canonicalRows,
     });
-    expect(plan.ids).toEqual(["wolf", "dire_wolf", "worg"]);
+    expect(plan.ids).toEqual(["wolf", "dire_wolf"]);
   });
 
-  it("plans only the edited id when it has no picture, even if other library and canonical rows have none either", () => {
+  it("plans only the edited id when it has no picture, even if other library rows have none either", () => {
     const plan = planCanonicalArtWrite({
       entryId: "bare",
       edit: { image_url: "new.webp" },
       currentImageUrl: null,
       libraryRows,
-      canonicalRows,
     });
     expect(plan.ids).toEqual(["bare"]);
   });
@@ -43,7 +36,6 @@ describe("planCanonicalArtWrite", () => {
       edit: { cutout_url: "c.webp" },
       currentImageUrl: "bear.webp",
       libraryRows,
-      canonicalRows,
     });
     expect(plan.ids).toEqual(["bear"]);
   });
@@ -54,7 +46,6 @@ describe("planCanonicalArtWrite", () => {
       edit: { image_url: null, cutout_url: undefined, portrait_focal_point: { x: 0, y: 0 } },
       currentImageUrl: "wolf.webp",
       libraryRows,
-      canonicalRows,
     });
     expect(plan.fields).toEqual(["image_url", "portrait_focal_point"]);
   });

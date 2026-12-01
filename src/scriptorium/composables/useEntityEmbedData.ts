@@ -28,7 +28,7 @@
  * A shared (library) monster's row comes back as-stored, with no DM art
  * override applied — `fetchResolvedMonsterRow` mirrors `useResolvedMonster`,
  * not `useMonsterWithArt`. #917 story 1 closed that gap: the DM's merged art
- * layers (`useLibraryMonsterArt.ts`'s canonical+own merge, `withLibraryArt`)
+ * layers (`useLibraryArtOverrides.ts`'s own override, `withLibraryArt`)
  * are fetched here too, under the exact same query key, and applied onto a
  * shared monster before formatting — a DM's own monster is untouched, since
  * its art already lives on its own row.
@@ -39,7 +39,7 @@ import { useQueries, useQuery } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
 import { isUuid } from "@/lib/library/contentIdentity";
 import { formatEntityEmbedBodyHtml } from "@/scriptorium/lib/scriptoriumImport";
-import { fetchLibraryMonsterArtEntries, LIBRARY_MONSTER_ART_STALE_TIME } from "@/composables/library/useLibraryMonsterArt";
+import { fetchLibraryArtOverrideEntries, LIBRARY_ART_STALE_TIME } from "@/composables/library/useLibraryArtOverrides";
 import { withLibraryArt } from "@/lib/library/monsterArtLayers";
 import { entityRefKey, type EntityRef, type EntityEmbedLookup } from "@/scriptorium/lib/entityEmbeds";
 import type { EntityEmbedType } from "@/lib/tiptap/nodeViewTypes";
@@ -223,15 +223,15 @@ export function useEntityEmbedData(
   // one shape whichever side fills it first.
   const monsters = useRowsById(monsterIds, RESOLVED_MONSTER_QUERY_KEY, fetchResolvedMonster);
   // The art of just the embedded library monsters, under the same
-  // `library-monster-art/entries` key the by-id readers use, so an art write's
+  // `library-art-overrides/monster/entries` key the by-id readers use, so an art write's
   // prefix invalidation reaches it. A DM's own monster carries its art on its
   // row, so only library ids (text, not uuid) are asked for. Disabled when
   // there are none.
   const libraryMonsterIds = computed(() => monsterIds().filter((id) => !isUuid(id)).sort());
   const libraryArt = useQuery({
-    queryKey: computed(() => ["library-monster-art", "entries", libraryMonsterIds.value] as const),
-    queryFn: ({ queryKey: [, , ids] }) => fetchLibraryMonsterArtEntries(ids),
-    staleTime: LIBRARY_MONSTER_ART_STALE_TIME,
+    queryKey: computed(() => ["library-art-overrides", "monster", "entries", libraryMonsterIds.value] as const),
+    queryFn: ({ queryKey: [, , , ids] }) => fetchLibraryArtOverrideEntries("monster", ids),
+    staleTime: LIBRARY_ART_STALE_TIME,
     enabled: () => libraryMonsterIds.value.length > 0,
   });
   const items = useRowsById(itemIdsFn, "items", fetchItemRow);

@@ -32,6 +32,8 @@ CREATE TABLE public.library_monsters (
     provenance jsonb DEFAULT '{}'::jsonb NOT NULL,
     description text,
     travel jsonb,
+    cutout_url text,
+    focal_point_checked_at timestamp with time zone,
     CONSTRAINT library_monsters_is_shared_true CHECK (is_shared),
     CONSTRAINT library_monsters_ruleset_check CHECK ((ruleset = ANY (ARRAY['2014'::text, '2024'::text]))),
     CONSTRAINT library_monsters_travel_check CHECK (((travel IS NULL) OR ((jsonb_typeof(travel) = 'object'::text) AND (jsonb_typeof((travel -> 'ridden'::text)) = 'boolean'::text) AND (jsonb_typeof((travel -> 'pulls'::text)) = 'boolean'::text) AND (jsonb_typeof((travel -> 'at_home'::text)) = 'array'::text))))
@@ -94,9 +96,19 @@ CREATE POLICY library_monsters_select ON public.library_monsters FOR SELECT USIN
 CREATE POLICY library_monsters_update ON public.library_monsters FOR UPDATE USING (private.is_app_admin());
 
 --
+-- Name: COLUMN library_monsters.cutout_url; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.library_monsters.cutout_url IS 'The picture without its background (#917), for a Table token.';
+
+--
 -- Name: COLUMN library_monsters.description; Type: COMMENT; Schema: public; Owner: -
 --
 COMMENT ON COLUMN public.library_monsters.description IS 'Tiptap JSON. Open5e v1 lore where the book is open content, otherwise original text written for Grimoire. Not written by the Open5e seed.';
+
+--
+-- Name: COLUMN library_monsters.focal_point_checked_at; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.library_monsters.focal_point_checked_at IS 'When an admin last looked at the focal point of this picture; null: not yet.';
 
 --
 -- Name: COLUMN library_monsters.is_shared; Type: COMMENT; Schema: public; Owner: -

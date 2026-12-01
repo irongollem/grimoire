@@ -85,7 +85,7 @@ export const IMAGE_REFERENCES = [
   ["sounds", ["file_url", "thumbnail_url"]],
   ["sound_library", ["file_url"]],
   ["soundboard_broadcast", ["track_url", "thumbnail_url"]],
-  ["library_monsters", ["image_url"]],
+  ["library_monsters", ["image_url", "cutout_url"]],
   ["library_items", ["image_url", "mundane_image_url"]],
   ["library_spells", ["image_url"]],
   ["library_species", ["image_url"]],
@@ -96,11 +96,7 @@ export const IMAGE_REFERENCES = [
   ["library_puzzles", ["image_url"]],
   // Dressing (#1062): canonical art under srd/ must never be swept either.
   ["library_dressing", ["image_url"]],
-  ["library_monster_art", ["image_url", "cutout_url"]],
-  ["library_monster_art_canonical", ["image_url", "cutout_url"]],
-  ["library_spell_art", ["image_url"]],
-  ["library_spell_art_canonical", ["image_url"]],
-  ["library_art_defaults", ["image_url"]],
+  ["library_art_overrides", ["image_url", "cutout_url"]],
   // The Gallery's log: AI-generated art stays until its Gallery entry goes.
   ["image_generation_jobs", ["image_url"]],
 ] as const satisfies ReadonlyArray<readonly [string, readonly string[]]>;

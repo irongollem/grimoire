@@ -14,7 +14,7 @@ vi.mock("@/composables/dice/usePromptedRoll", () => ({ usePromptedRoll: () => ({
 vi.mock("@/composables/encounters/useDiscoveredMonsters", () => ({
   usePlayerDiscoveries: () => ({ data: ref(mocks.discoveries) }),
 }));
-vi.mock("@/composables/library/useLibraryMonsterArt", () => ({ fetchLibraryMonsterArtEntry: vi.fn() }));
+vi.mock("@/composables/library/useLibraryArtOverrides", () => ({ fetchLibraryArtOverrideEntry: vi.fn() }));
 vi.mock("@/composables/monsters/usePlayerMonstersByIds", () => ({
   usePlayerMonstersByIds: (ids: MaybeRefOrGetter<string[]>) => {
     mocks.asked.push(toValue(ids));

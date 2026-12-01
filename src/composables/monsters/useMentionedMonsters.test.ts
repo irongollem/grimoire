@@ -14,18 +14,17 @@ const UUID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 beforeEach(() => {
   fake.reset();
   fake.seed("library_monsters", [
-    { id: "srd_wolf", name: "Wolf", description: "lore", image_url: "row.webp" },
+    { id: "srd_wolf", name: "Wolf", description: "lore", image_url: "art.webp" },
     { id: "srd_bear", name: "Bear", description: "other", image_url: "bear.webp" },
   ]);
   fake.seed("monsters", [
     { id: UUID, name: "Gnarl", description: null, image_url: "own.webp" },
     { id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", name: "Other", description: null, image_url: null },
   ]);
-  fake.seed("library_monster_art_canonical", [{ entry_id: "srd_wolf", image_url: "art.webp", cutout_url: null, portrait_focal_point: null }]);
 });
 
 describe("fetchMentionedMonsters", () => {
-  it("returns only the named rows, with the library lore and the art tables' picture over the row's own", async () => {
+  it("returns only the named rows, with the library lore and the row's own picture", async () => {
     const out = await fetchMentionedMonsters(["srd_wolf", UUID]);
     expect([...out.keys()].sort()).toEqual([UUID, "srd_wolf"]);
     expect(out.get("srd_wolf")).toEqual({ name: "Wolf", description: "lore", image_url: "art.webp" });

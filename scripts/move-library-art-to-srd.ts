@@ -11,8 +11,8 @@
  *
  * ## What it does
  *
- * Reads the source rows (`library_art_defaults.image_url` for items,
- * `library_monster_art_canonical.image_url` and `.cutout_url` for monsters,
+ * Reads the source rows (`library_items.image_url` for items,
+ * `library_monsters.image_url` and `.cutout_url` for monsters (a library picture is on the row it shows, #1292),
  * `library_backgrounds.image_url` for backgrounds, `library_species.image_url`
  * for species, `library_traps` / `library_dungeon_features` / `library_puzzles`
  * `.image_url` for Dungeon Craft, #1060, and `library_dressing.image_url`, #1062; an `app-art/` URL is already canonical and ignored), keeps those whose URL sits
@@ -30,7 +30,7 @@
  *    so an interrupted run resumes by running again. An object already there at
  *    another size is a failure, never an overwrite: `srd/` holds live art;
  * 6. only once every object is confirmed present by HEAD, updates the shared
- *    copies (`library_items`, `library_monsters`; backgrounds and species have none) whose
+ *    copies (`library_items.mundane_image_url`; every other table is its own only copy) whose
  *    URL equals the old one exactly, and the source row last. The source row is what makes an image a
  *    job, so it must be the last thing to change: updated first, a failure
  *    before the copies would leave them stale with no job left to finish them.
@@ -106,9 +106,9 @@ interface ColumnSpec {
 
 /** Where the canonical URL is the source of truth, and the page key of the table. */
 export const SOURCE_COLUMNS: readonly (ColumnSpec & { orderBy: string })[] = [
-  { table: "library_art_defaults", column: "image_url", kind: "item", orderBy: "id" },
-  { table: "library_monster_art_canonical", column: "image_url", kind: "monster", orderBy: "entry_id" },
-  { table: "library_monster_art_canonical", column: "cutout_url", kind: "monster", orderBy: "entry_id" },
+  { table: "library_items", column: "image_url", kind: "item", orderBy: "id" },
+  { table: "library_monsters", column: "image_url", kind: "monster", orderBy: "id" },
+  { table: "library_monsters", column: "cutout_url", kind: "monster", orderBy: "id" },
   { table: "library_backgrounds", column: "image_url", kind: "background", orderBy: "id" },
   { table: "library_species", column: "image_url", kind: "species", orderBy: "id" },
   // Dungeon Craft library (#1060): like backgrounds, each row is both the source and the only copy.
@@ -125,10 +125,7 @@ export const SOURCE_COLUMNS: readonly (ColumnSpec & { orderBy: string })[] = [
  * are each both the source and the only copy.
  */
 export const SHARED_COLUMNS: readonly ColumnSpec[] = [
-  { table: "library_items", column: "image_url", kind: "item" },
   { table: "library_items", column: "mundane_image_url", kind: "item" },
-  { table: "library_monsters", column: "image_url", kind: "monster" },
-  { table: "library_monsters", column: "cutout_url", kind: "monster" },
 ];
 
 // ---------------------------------------------------------------------------

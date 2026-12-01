@@ -1,13 +1,14 @@
 #!/usr/bin/env tsx
 /**
  * Seeds the shared library_spells table from Open5e v2 — dual-edition by default
- * (SRD 5.1 "srd-2014" + SRD 5.2 "srd-2024") — then backfills image_url +
- * image_focal_point from library_spell_art_canonical (the one source of spell art).
+ * (SRD 5.1 "srd-2014" + SRD 5.2 "srd-2024"). A spell's picture is on its row
+ * (image_url, image_focal_point, #1292); after the upsert a spell with no picture takes the one of a
+ * same-named spell.
  *
  * Reuses src/lib/library/open5eSpellImport.ts's fetchOpen5eSpells(), the single source
  * of truth for the Open5e v2 → row mapping (shared with the in-app admin
  * import flow). This script only adds CLI plumbing, the Supabase upsert, and
- * the SRD art backfill — it does not re-implement any field mapping.
+ * the namesake art fill — it does not re-implement any field mapping.
  *
  * Run (seeds both 2014 + 2024 by default):
  *   npx tsx --tsconfig tsconfig.node.json --env-file=.env.local scripts/seed-library-spells.ts
@@ -65,12 +66,13 @@ interface LibrarySpellRow {
   image_url: string | null;
 }
 
-// ── art backfill from library_spell_art_canonical ────────────────────────────────
+// ── art from a same-named spell ───────────────────────────────────────────────────
 
-interface CanonicalArtRow {
-  entry_id: string;
-  image_url: string;
-  portrait_focal_point: { x: number; y: number } | null;
+export interface SpellArtRow {
+  id: string;
+  name: string;
+  image_url: string | null;
+  image_focal_point: { x: number; y: number } | null;
 }
 
 export interface ResolvedSpellArt {
@@ -80,60 +82,54 @@ export interface ResolvedSpellArt {
 }
 
 /**
- * The same rule as sync_library_spell_art(): a spell takes its own canonical row,
- * and without one the canonical art of a same-named spell (the other ruleset's
- * copy), the lowest entry_id deciding when several share a name. A spell with
- * neither is not in the result.
+ * The namesake rule: a spell that has no picture takes the picture of a same-named spell
+ * (the other ruleset's copy), the lowest id deciding when several share a name. A spell
+ * that has a picture is never in the result, and neither is one with no pictured namesake.
  */
-export function resolveSpellArt(
-  spells: ReadonlyArray<{ id: string; name: string }>,
-  canonical: ReadonlyArray<CanonicalArtRow>,
-): ResolvedSpellArt[] {
-  const artById = new Map(canonical.map((row) => [row.entry_id, row]));
-  const nameById = new Map(spells.map((s) => [s.id, s.name.toLowerCase()]));
-
-  const byName = new Map<string, CanonicalArtRow>();
-  for (const row of canonical) {
-    const name = nameById.get(row.entry_id);
-    if (name === undefined) continue;
+export function resolveSpellArt(spells: ReadonlyArray<SpellArtRow>): ResolvedSpellArt[] {
+  const byName = new Map<string, SpellArtRow & { image_url: string }>();
+  for (const spell of spells) {
+    if (spell.image_url === null) continue;
+    const name = spell.name.toLowerCase();
     const held = byName.get(name);
-    if (!held || row.entry_id < held.entry_id) byName.set(name, row);
+    if (!held || spell.id < held.id) byName.set(name, { ...spell, image_url: spell.image_url });
   }
-
   const resolved: ResolvedSpellArt[] = [];
-  for (const { id, name } of spells) {
-    const art = artById.get(id) ?? byName.get(name.toLowerCase());
+  for (const spell of spells) {
+    if (spell.image_url !== null) continue;
+    const art = byName.get(spell.name.toLowerCase());
     if (!art) continue;
-    resolved.push({ id, image_url: art.image_url, image_focal_point: art.portrait_focal_point });
+    resolved.push({ id: spell.id, image_url: art.image_url, image_focal_point: art.image_focal_point });
   }
   return resolved;
 }
 
-async function backfillArt(supabase: SupabaseClient, spells: ReadonlyArray<{ id: string; name: string }>): Promise<void> {
-  const canonical = await fetchAllRows<CanonicalArtRow>((from, to) =>
+async function backfillArt(supabase: SupabaseClient): Promise<void> {
+  const spells = await fetchAllRows<SpellArtRow>((from, to) =>
     supabase
-      .from("library_spell_art_canonical")
-      .select("entry_id,image_url,portrait_focal_point")
-      .not("image_url", "is", null)
-      .order("entry_id")
+      .from("library_spells")
+      .select("id,name,image_url,image_focal_point")
+      .order("id")
       .range(from, to)
-      .returns<CanonicalArtRow[]>(),
+      .returns<SpellArtRow[]>(),
   );
-  if (!canonical.length) {
-    console.log("  No canonical spell art found: skipping the art backfill.");
+  const resolved = resolveSpellArt(spells);
+  if (!resolved.length) {
+    console.log("  No spell lacks a picture a namesake has: nothing to fill.");
     return;
   }
-  const resolved = resolveSpellArt(spells, canonical);
-  console.log(`  Found ${canonical.length} canonical spell art rows, backfilling ${resolved.length} library_spells…`);
+  console.log(`  Filling ${resolved.length} library_spells from a same-named spell…`);
 
   const PATCH_BATCH = 25;
   for (let i = 0; i < resolved.length; i += PATCH_BATCH) {
     await Promise.all(
       resolved.slice(i, i + PATCH_BATCH).map(async ({ id, image_url, image_focal_point }) => {
+        // `is null` again in the write: a picture set since the read is never replaced.
         const { error } = await supabase
           .from("library_spells")
           .update({ image_url, image_focal_point })
-          .eq("id", id);
+          .eq("id", id)
+          .is("image_url", null);
         if (error) throw error;
       }),
     );
@@ -222,15 +218,8 @@ async function main(): Promise<void> {
   await upsertBatch(supabase, "library_spells", plan.rows, "source_document_key,source_record_key", { insertOnly: parsed.insertOnly });
   console.log(`  Done — ${plan.rows.length} rows upserted.\n`);
 
-  console.log("Step 3: Backfilling art from library_spell_art_canonical…");
-  // Names for the art name-map: `existing` (pre-upsert) covers every row
-  // already in the table; `plan.rows` covers anything just upserted,
-  // including brand-new spells `existing` couldn't have seen yet. A Map
-  // keyed by id lets the freshly-upserted name win over the pre-upsert one.
-  const idToName = new Map(existing.map((row) => [row.id, row.name]));
-  for (const row of plan.rows) idToName.set(row.id, row.name);
-  const spellIdentities = [...idToName.entries()].map(([id, name]) => ({ id, name }));
-  await backfillArt(supabase, spellIdentities);
+  console.log("Step 3: Filling pictures from same-named spells…");
+  await backfillArt(supabase);
   console.log("  Art backfill complete.\n");
 
   console.log("=== Seeding complete ===");

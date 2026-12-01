@@ -53,6 +53,7 @@ CREATE TABLE public.library_spells (
     effect_schema_version integer DEFAULT 1 NOT NULL,
     effects jsonb,
     condition_effect jsonb,
+    focal_point_checked_at timestamp with time zone,
     CONSTRAINT library_spells_condition_effect_shape CHECK (((condition_effect IS NULL) OR ((jsonb_typeof(condition_effect) = 'object'::text) AND ((condition_effect ->> 'verdict'::text) = ANY (ARRAY['condition'::text, 'no_condition'::text, 'not_simple'::text]))))),
     CONSTRAINT library_spells_effect_schema_version_check CHECK ((effect_schema_version > 0)),
     CONSTRAINT library_spells_effects_array_check CHECK (((effects IS NULL) OR (jsonb_typeof(effects) = 'array'::text))),
@@ -120,6 +121,11 @@ COMMENT ON COLUMN public.library_spells.condition_effect IS 'What the spell does
 -- Name: COLUMN library_spells.effects; Type: COMMENT; Schema: public; Owner: -
 --
 COMMENT ON COLUMN public.library_spells.effects IS 'Outcome- and phase-gated mechanics. Never execute when mechanics_reviewed is false.';
+
+--
+-- Name: COLUMN library_spells.focal_point_checked_at; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.library_spells.focal_point_checked_at IS 'See library_monsters.focal_point_checked_at.';
 
 --
 -- Name: COLUMN library_spells.mechanics_reviewed; Type: COMMENT; Schema: public; Owner: -

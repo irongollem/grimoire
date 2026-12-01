@@ -65,8 +65,7 @@ async function fetchCustomIndex(
  * rows the enabled books offer, an own row shadowing its library twin) as
  * slim rows. Pick a row, then read it with `useItemsByIds`.
  *
- * Library art needs no `library_art_defaults` stamp here: `sync_library_item_art()`
- * bakes it into `library_items.image_url` server side.
+ * Library art is on `library_items.image_url` itself; nothing is stamped on here.
  */
 export function useItemIndex(getOptions?: () => { enabled?: boolean }) {
   const isEnabled = () => getOptions?.().enabled !== false;

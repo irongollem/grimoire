@@ -99,8 +99,8 @@ export async function resolveItemById(
  * keeps resolving after its book is disabled or the table switches edition (#961).
  * Own rows come from `items` and are scoped by RLS to what the caller may read, so
  * a player gets nothing for a DM-owned uuid; their surfaces resolve through the
- * gated projection instead. Library rows carry their art already
- * (`sync_library_item_art()`), custom rows their own.
+ * gated projection instead. Library rows carry their art on the row, custom rows
+ * their own.
  */
 export function useItemsByIds(
   ids: MaybeRefOrGetter<readonly (string | null)[]>,

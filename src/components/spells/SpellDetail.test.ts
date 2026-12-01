@@ -53,8 +53,8 @@ vi.mock("@/composables/useBreakpoint", async (importOriginal) => ({
   useIsMobile: () => isMobile,
 }));
 vi.mock("@/composables/useConfirm", () => ({ useConfirm: () => ({ confirm: vi.fn(() => true) }) }));
-vi.mock("@/composables/library/useLibrarySpellArt", () => ({
-  useUpsertLibrarySpellArt: () => ({ mutateAsync: vi.fn() }),
+vi.mock("@/composables/library/useLibraryArtOverrides", () => ({
+  useUpsertLibraryArtOverride: () => ({ mutateAsync: vi.fn() }),
 }));
 vi.mock("@/scriptorium/composables/useScriptorium", () => ({
   useCreateScriptoriumBook: () => ({ mutateAsync: vi.fn() }),

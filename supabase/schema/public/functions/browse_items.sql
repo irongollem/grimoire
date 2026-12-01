@@ -55,16 +55,11 @@ CREATE FUNCTION public.browse_items(p_slugs text[], p_ruleset text, p_campaign_i
   ),
   merged as (
     select m.*,
-           -- Default art by name, only for a row with a source and no image.
-           case when m.source is not null and nullif(m.image_url, '') is null then d.image_url else m.image_url end as card_image_url,
-           case when m.source is not null and nullif(m.image_url, '') is null and d.image_url is not null
-                then d.image_focal_point else m.image_focal_point end as card_focal_point,
            case when m.is_shared then 'library'
                 when m.campaign_id is null then 'general'
                 when m.campaign_id = p_campaign_id then 'campaign'
                 else 'other_campaign' end as scope
       from (select * from lib union all select * from own) m
-      left join public.library_art_defaults d on d.content_type = 'item' and d.content_name = lower(m.name)
   ),
   filtered as (
     select f.* from merged f, pat
@@ -88,7 +83,7 @@ CREATE FUNCTION public.browse_items(p_slugs text[], p_ruleset text, p_campaign_i
     'rows', coalesce((
       select jsonb_agg(jsonb_build_object(
                'id', id, 'name', name, 'item_type', item_type, 'rarity', rarity, 'tags', tags,
-               'image_url', card_image_url, 'image_focal_point', card_focal_point,
+               'image_url', image_url, 'image_focal_point', image_focal_point,
                'damage_rolls', damage_rolls, 'armor', armor, 'charges', charges,
                'requires_attunement', requires_attunement, 'base_count', coalesce(jsonb_array_length(bases -> 'items'), 0),
                'has_content', has_content, 'campaign_id', campaign_id, 'is_shared', is_shared,

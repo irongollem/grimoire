@@ -1,7 +1,7 @@
 import { computed, toValue, type ComputedRef, type MaybeRefOrGetter } from "vue";
 import { keepPreviousData, useQuery } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
-import { fetchLibraryMonsterArtEntries } from "@/composables/library/useLibraryMonsterArt";
+import { fetchLibraryArtOverrideEntries } from "@/composables/library/useLibraryArtOverrides";
 import { withLibraryArtAll } from "@/lib/library/monsterArtLayers";
 import { normaliseIds, useRowsByIds } from "@/composables/useRowsByIds";
 import { createIdBatcher } from "@/lib/batchById";
@@ -13,7 +13,7 @@ import type { Monster } from "@/types/monster.types";
 /** Under the "monsters" root so an edit's `invalidateQueries({ queryKey: ["monsters"] })` reaches it. */
 const BY_IDS_KEY = ["monsters", "by-ids"] as const;
 /** Under the art root so every art write's prefix invalidation reaches it. */
-const ART_ENTRIES_KEY = ["library-monster-art", "entries"] as const;
+const ART_ENTRIES_KEY = ["library-art-overrides", "monster", "entries"] as const;
 /**
  * `PartyTrackerRow` and its kin call `useMonstersByIds` once per row, so N rows
  * are N concurrent fetches. Batching sits here, in the fetch layer: ids asked
@@ -92,7 +92,7 @@ export function useMonstersByIds(
 
   const artQuery = useQuery({
     queryKey: computed(() => [...ART_ENTRIES_KEY, split.value.libraryIds] as const),
-    queryFn: ({ queryKey: [, , libraryIds] }) => fetchLibraryMonsterArtEntries(libraryIds),
+    queryFn: ({ queryKey: [, , , libraryIds] }) => fetchLibraryArtOverrideEntries("monster", libraryIds),
     enabled: () => opts?.withArt === true && split.value.libraryIds.length > 0,
     staleTime: 1000 * 60 * 30,
     // So a refetch never briefly yields art-less monsters.

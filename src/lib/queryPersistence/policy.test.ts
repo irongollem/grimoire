@@ -14,7 +14,7 @@ describe("isStaticContent", () => {
   it("does not match a different root", () => {
     expect(isStaticContent(["monsters"])).toBe(false);
     expect(isStaticContent(["plans"])).toBe(false);
-    expect(isStaticContent(["library-monster-art"])).toBe(false);
+    expect(isStaticContent(["library-art-overrides"])).toBe(false);
     expect(isStaticContent(["library-spells", "srd_fireball"])).toBe(false);
   });
 

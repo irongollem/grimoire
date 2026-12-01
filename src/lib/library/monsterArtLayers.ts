@@ -1,6 +1,6 @@
 // Pure art-layer rules for library monsters, in a module the edge functions can import (relative `.ts` imports only, see
-// `src/rules/edgeImportable.test.ts`): the browser's reads (`useLibraryMonsterArt.ts`) and the server's fight roster
-// (`supabase/functions/_shared/fightRoster.ts`) apply the same merge, so it lives once.
+// `src/rules/edgeImportable.test.ts`): the browser's reads (`useLibraryArtOverrides.ts`) and the server's fight roster
+// (`supabase/functions/_shared/fightRoster.ts`) apply the same override, so it lives once.
 import type { Monster } from "../../types/monster.types.ts";
 
 export interface LibraryArtEntry {
@@ -20,45 +20,23 @@ export interface LibraryArtRow {
   portrait_focal_point: { x: number; y: number } | null;
 }
 
-export const ART_COLUMNS = "entry_id, image_url, cutout_url, portrait_focal_point";
-
-function toEntry(row: LibraryArtRow): LibraryArtEntry {
-  return { image_url: row.image_url, cutout_url: row.cutout_url, portrait_focal_point: row.portrait_focal_point };
-}
+export const ART_OVERRIDE_COLUMNS = "entry_id, image_url, cutout_url, portrait_focal_point";
 
 /**
- * Canonical art (library_monster_art_canonical — unowned, admin-managed) and a
- * user's private overrides (library_monster_art) are fetched from separate
- * tables. This is the override-precedence resolution — but PER FIELD rather
- * than per whole row (#917 story 1): a DM who overrides only the cutout
- * (leaving image_url null on their own row) still gets the canonical picture
- * for the fields they didn't touch, rather than losing it because *an*
- * override row exists. A null on the own row means "no override for this
- * field", never "clear this field" — there is no way to blank a canonical
- * field from a private override today.
+ * A person's own overrides (`library_art_overrides`, one kind of them) keyed by the library id they sit over. The library row
+ * itself already carries the picture, cutout and focal point, so there is one layer left and `withLibraryArt` lays it on.
  */
-export function mergeLibraryMonsterArtLayers(
-  canonicalRows: readonly LibraryArtRow[],
-  ownRows: readonly LibraryArtRow[],
-): LibraryArtMap {
+export function overridesByEntry(rows: readonly LibraryArtRow[]): LibraryArtMap {
   const map: LibraryArtMap = {};
-  for (const row of canonicalRows) {
-    map[row.entry_id] = toEntry(row);
-  }
-  for (const row of ownRows) {
-    const canonical = map[row.entry_id];
-    map[row.entry_id] = {
-      image_url: row.image_url ?? canonical?.image_url ?? null,
-      cutout_url: row.cutout_url ?? canonical?.cutout_url ?? null,
-      portrait_focal_point: row.portrait_focal_point ?? canonical?.portrait_focal_point ?? null,
-    };
+  for (const row of rows) {
+    map[row.entry_id] = { image_url: row.image_url, cutout_url: row.cutout_url, portrait_focal_point: row.portrait_focal_point };
   }
   return map;
 }
 
 /**
- * Applies a merged art-layer entry onto a shared (library) monster row, per
- * field — an art field the entry leaves null falls back to the row's own
+ * Applies a person's override onto a shared (library) monster row, per
+ * field (override ?? row) — an art field the override leaves null falls back to the row's own
  * value rather than blanking it. Pure so it's usable both by
  * `useMonsterWithArt` (a live shared row) and by the Scriptorium embed
  * fetcher (`useEntityEmbedData.ts`), which needs the exact same merge without

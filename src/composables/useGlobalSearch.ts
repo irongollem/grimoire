@@ -15,7 +15,7 @@ import { useRuleset, useTableRuleset } from "@/composables/rules/useRuleset";
 import type { RulesetKey } from "@/types/ruleset.types";
 import type { Json } from "@/types/database.generated";
 import { isUuid } from "@/lib/library/contentIdentity";
-import { fetchLibraryMonsterArtEntries } from "@/composables/library/useLibraryMonsterArt";
+import { fetchLibraryArtOverrideEntries } from "@/composables/library/useLibraryArtOverrides";
 import { withLibraryArtAll } from "@/lib/library/monsterArtLayers";
 import { reportHandledError } from "@/lib/observability/sentry";
 import type { SearchGroup, SearchHit } from "@/lib/search/mergeSearchHits";
@@ -85,7 +85,7 @@ async function fetchThumbnails(campaignId: string, npcIds: string[], monsterIds:
       ? supabase.from("monsters").select("id, image_url, portrait_focal_point").in("id", customIds)
       : null,
     libraryIds.length > 0
-      ? supabase.from("library_monsters").select("id, image_url, portrait_focal_point").in("id", libraryIds)
+      ? supabase.from("library_monsters").select("id, image_url, cutout_url, portrait_focal_point").in("id", libraryIds)
       : null,
   ]);
   if (npcs?.error) throw npcs.error;
@@ -104,9 +104,8 @@ async function fetchThumbnails(campaignId: string, npcIds: string[], monsterIds:
     }
   }
   if (library?.data && library.data.length > 0) {
-    const art = await fetchLibraryMonsterArtEntries(libraryIds);
-    // `library_monsters` has no cutout column; the merge only needs the key.
-    const merged = withLibraryArtAll(library.data.map((row) => ({ ...row, cutout_url: null, portrait_focal_point: focalPointOf(row.portrait_focal_point) })), art);
+    const art = await fetchLibraryArtOverrideEntries("monster", libraryIds);
+    const merged = withLibraryArtAll(library.data.map((row) => ({ ...row, portrait_focal_point: focalPointOf(row.portrait_focal_point) })), art);
     for (const row of merged) {
       if (row.image_url) out[row.id] = { src: row.image_url, focalPoint: row.portrait_focal_point ?? null };
     }

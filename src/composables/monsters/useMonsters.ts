@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { computed, type Ref } from "vue";
 import { storeToRefs } from "pinia";
 import { supabase, getCurrentUser } from "@/lib/supabase";
-import { useLibraryMonsterArtEntry } from "@/composables/library/useLibraryMonsterArt";
+import { useLibraryArtOverrideEntry } from "@/composables/library/useLibraryArtOverrides";
 import { withLibraryArt } from "@/lib/library/monsterArtLayers";
 import { useCampaignStore } from "@/stores/campaign";
 import type { Monster, MonsterInsert, MonsterUpdate } from "@/types/monster.types";
@@ -66,7 +66,7 @@ async function deleteMonster(monster: Monster): Promise<void> {
  */
 export const LIBRARY_MONSTER_COLUMNS = [
   "id", "name", "monster_type", "size", "alignment", "habitat", "source", "source_title", "source_url",
-  "is_shared", "open5e_import", "tags", "stat_block", "notes", "image_url", "portrait_focal_point",
+  "is_shared", "open5e_import", "tags", "stat_block", "notes", "image_url", "cutout_url", "portrait_focal_point",
   "created_at", "updated_at", "ruleset", "conceptual_key", "source_document_key", "source_record_key",
   "source_revision", "source_license", "provenance", "travel",
 ].join(",");
@@ -149,7 +149,7 @@ export function useResolvedMonster(id: Ref<string>) {
 /**
  * A monster with the DM's own art applied over the canonical library image.
  *
- * The override lives in `library_monster_art`, keyed by the shared row's id, so
+ * The override lives in `library_art_overrides`, keyed by the shared row's id, so
  * resolving it needs both queries and a rule about which wins — and `MonsterSheet`
  * takes a finished monster and does not know the art tables exist. Every host of
  * that sheet therefore needs this exact merge, which is why it is here rather
@@ -169,7 +169,7 @@ export function useMonsterWithArt(id: Ref<string>) {
   // Custom monsters are uuids and carry their art on their own row; only a
   // library id can have art layers, so only it asks. Gated on the id rather
   // than on `isShared` so the art read runs beside the row read, not after it.
-  const { data: art } = useLibraryMonsterArtEntry(id, () => !isUuid(id.value));
+  const { data: art } = useLibraryArtOverrideEntry("monster", id, () => !isUuid(id.value));
   const { data, isLoading } = useResolvedMonster(id);
 
   const isShared = computed(() => data.value?.isShared === true);

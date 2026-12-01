@@ -67,8 +67,8 @@ export function createIdentityChangeGate(): (
  *
  * Reset, not invalidate. Invalidation keeps the old data on screen until the
  * refetch replaces it, and many keys say nothing about who asked:
- * `["library-monster-art", "entries", ids]` merges the caller's own art
- * overrides over the canonical rows, `["monsters", "by-ids", ...]` returns
+ * `["library-art-overrides", "monster", "entries", ids]` holds the caller's own art
+ * overrides, `["monsters", "by-ids", ...]` returns
  * custom monsters under the caller's RLS. So when account B signs in on a tab
  * where account A just was, invalidating showed B A's private rows for the
  * length of the refetch, and for good if the refetch failed (#981). Resetting

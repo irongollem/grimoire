@@ -21,8 +21,8 @@ describe("LIBRARY_TABLES", () => {
 
   it("never mirrors per-account art overrides", () => {
     const names = LIBRARY_TABLES.map((t) => t.table);
-    expect(names).not.toContain("library_monster_art");
-    expect(names).not.toContain("library_spell_art");
+    // Bug: the personal override table mirrored from production into every dev stack (it belongs to accounts).
+    expect(names).not.toContain("library_art_overrides");
   });
 });
 

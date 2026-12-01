@@ -102,8 +102,8 @@ vi.mock("@/composables/monsters/useMonsters", () => ({
   useCloneLibraryMonster: () => ({ mutateAsync: cloneLibraryMonster }),
 }));
 
-vi.mock("@/composables/library/useLibraryMonsterArt", () => ({
-  useUpsertLibraryMonsterArt: () => ({ mutateAsync: vi.fn() }),
+vi.mock("@/composables/library/useLibraryArtOverrides", () => ({
+  useUpsertLibraryArtOverride: () => ({ mutateAsync: vi.fn() }),
 }));
 
 vi.mock("@/scriptorium/composables/useScriptorium", () => ({

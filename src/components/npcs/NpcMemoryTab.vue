@@ -46,7 +46,6 @@ import { useCampaignSessions } from "@/composables/sessions/useCampaignSessions"
 import { useCreateNpcMemory, useNpcMemories } from "@/composables/npcs/useNpcMemories";
 import { useParty } from "@/composables/party/useParty";
 import { useToast } from "@/composables/useToast";
-import { getNpcDisplayName } from "@/lib/npcDisplay";
 import { groupMemoriesBySession } from "@/lib/npcs/npcMemories";
 import { sessionLabel } from "@/lib/sessions/sessionLabel";
 import { formatSessionDay } from "@/lib/sessions/sessionPrefill";

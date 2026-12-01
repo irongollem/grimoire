@@ -8,7 +8,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(27);
+select plan(18);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
 select ('93660000-0000-4000-8000-00000000000' || n)::uuid, '00000000-0000-0000-0000-000000000000',
@@ -104,26 +104,6 @@ select throws_ok($$ select public.get_prompt_screening_hints(30, 0.05, null) $$,
 select pg_temp.as_user(5, true);
 select isnt_empty($$ select public.get_prompt_screening_hints(30, 0.05, null) $$,
   'the admin can read the prompt screening hints');
-
--- ── sync_library_*_art (admin only) ──────────────────────────────────────────
-select pg_temp.as_user(1);
-select throws_ok($$ select public.sync_library_item_art() $$,
-  'P0001', 'Unauthorized', 'a DM cannot sync library item art');
-select throws_ok($$ select public.sync_library_monster_art() $$,
-  'P0001', 'Unauthorized', 'a DM cannot sync library monster art');
-select throws_ok($$ select public.sync_library_spell_art() $$,
-  'P0001', 'Unauthorized', 'a DM cannot sync library spell art');
-select pg_temp.as_user(4);
-select throws_ok($$ select public.sync_library_item_art() $$,
-  'P0001', 'Unauthorized', 'a stranger cannot sync library item art');
-select throws_ok($$ select public.sync_library_monster_art() $$,
-  'P0001', 'Unauthorized', 'a stranger cannot sync library monster art');
-select throws_ok($$ select public.sync_library_spell_art() $$,
-  'P0001', 'Unauthorized', 'a stranger cannot sync library spell art');
-select pg_temp.as_user(5, true);
-select lives_ok($$ select public.sync_library_item_art() $$, 'the admin can sync library item art');
-select lives_ok($$ select public.sync_library_monster_art() $$, 'the admin can sync library monster art');
-select lives_ok($$ select public.sync_library_spell_art() $$, 'the admin can sync library spell art');
 
 -- ── resolve_item_references / resolve_monster_references (campaign DM) ───────
 -- Eve is a DM, but of another table: naming Dana's campaign answers nothing,
