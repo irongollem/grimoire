@@ -11,6 +11,7 @@ import type { Monster } from "@/types/monster.types";
 import type { RunCombatant } from "@/types/encounter.types";
 import { ruleExtrasOf } from "@/rules/ruleEffects";
 import { d20GearOf } from "@/composables/party/d20Gear";
+import type { BurdenLevel } from "@/lib/inventory/pack";
 import type { WornGear } from "@/rules/armorClass";
 import { effectiveAbilityScores } from "@/rules/characterChecks";
 import { rollPromptArgs, type RollPromptArgs } from "@/rules/rollPrompt";
@@ -168,7 +169,7 @@ export function memberD20Extras(
   member: Pick<PartyMember, "level" | "unspent_levels" | "proficiency_bonus" | "str" | "dex" | "con" | "int" | "wis" | "cha" | "class_choices" | "rule_effects">,
   granted: readonly GrantedFeature[] | undefined,
   form: Pick<AbilityScores, "str" | "dex" | "con"> | null,
-  gear: { worn: readonly WornGear[]; ready: boolean },
+  gear: { worn: readonly WornGear[]; ready: boolean; /** How burdened the character is under the Encumbrance rule (`useCarryBurden`); absent: the rule is off or the pack could not be weighed. */ burden?: BurdenLevel | undefined },
 ): D20Extras {
   return {
     features: granted === undefined ? [] : engineFeaturesOf(granted),
@@ -177,7 +178,7 @@ export function memberD20Extras(
     // The toggles the character has switched on (Rage, Draw In): an effect whose `when.toggle` names one applies only while it is on.
     toggles: [...activeToggles(member.class_choices)],
     abilityScores: effectiveAbilityScores(member, { active: form !== null, statBlock: form }),
-    ...d20GearOf(gear.worn, { ready: gear.ready, shaped: form !== null }),
+    ...d20GearOf(gear.worn, { ready: gear.ready, shaped: form !== null, burden: gear.burden }),
     // A custom rule is on the person, not on what they wear, so a Wild Shape form keeps it.
     ...ruleExtrasOf(member.rule_effects),
   };

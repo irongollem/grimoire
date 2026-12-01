@@ -9,6 +9,7 @@ import type { MonsterSize } from "../../../../types/monster.types.ts";
 import type { RulesetKey } from "../../../../types/ruleset.types.ts";
 import { isStanding } from "../../standing.ts";
 import type { FightMap } from "../battleMap.ts";
+import type { FactionSides } from "../../sides.ts";
 import type { ReachCell, ReachResult } from "../reach.ts";
 import { coverBetween, opportunityAttacks, type Box, type Cover, type OpportunityEnemy, type ProvokedAttack } from "../sight.ts";
 import type { TurnOption, TurnOptionExposure } from "./types.ts";
@@ -59,6 +60,8 @@ export interface Scene {
   hostiles: RunCombatant[];
   enemies: OpportunityEnemy[];
   ruleset: RulesetKey;
+  /** Who fights whom, when the table plays with Flanking (`TurnOptionsInput.flanking`): a melee attack then prefers a square that flanks. Absent: the rule is off. */
+  flanking?: FactionSides;
   exposureMemo: Map<string, TurnOptionExposure[]>;
   /** The map's ways off by cell; a square that is both an entrance and an edge says the entrance (it may carry a name). */
   exitsByCell: ReadonlyMap<string, MapExit>;

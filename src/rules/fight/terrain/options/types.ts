@@ -45,6 +45,8 @@ export interface TurnOptionAttack {
   cover: Cover | null;
   longRange: boolean | null;
   closeCombat: boolean | null;
+  /** The ally that flanks the target with the mover from the square the attack is made from (the Flanking rule, DMG 2014 ch. 8): it gives advantage on a melee attack. Absent or null: none, or the table plays without the rule. */
+  flankedBy?: string | null;
   /** Chance one attack hits, 0 to 1 (a Multiattack: the mean over its attacks). Null until `withNumbers` fills it. */
   hitChance: number | null;
   /** Expected damage of the whole option against the target's armor. Null until `withNumbers` fills it. */
@@ -210,6 +212,8 @@ export interface TurnOptionsInput {
    * fight declares no faction and a different faction is an opponent.
    */
   factions?: FactionSides;
+  /** The table plays with the Flanking rule: a square that flanks the target is preferred for a melee attack, and its hit chance counts the advantage. Left out, the rule is off. */
+  flanking?: boolean;
   /**
    * The fight's current round. Left out, a creature is never held back by surprise, which only the first round can
    * cost it (`losesFirstTurnToSurprise`).

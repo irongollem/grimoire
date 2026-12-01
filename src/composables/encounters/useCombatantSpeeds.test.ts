@@ -5,6 +5,7 @@ import type { Monster } from "@/types/monster.types";
 import type { PartyMember } from "@/types/party.types";
 import type { RunCombatant } from "@/types/encounter.types";
 
+vi.mock("@/composables/party/useCarryBurden", async () => (await import("@/test/optionalRulesFake")).carryBurdenFake());
 const h = vi.hoisted(() => ({ grantsReady: true, gear: [] as unknown[] }));
 vi.mock("@/composables/features/useGrantedClassFeatures", async () => {
   const { ref: r } = await import("vue");

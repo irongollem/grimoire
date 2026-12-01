@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import type { PartyMember } from "@/types/party.types";
 
+vi.mock("@/composables/party/useCarryBurden", async () => (await import("@/test/optionalRulesFake")).carryBurdenFake());
 const g = vi.hoisted(() => ({
   features: undefined as unknown,
   level: undefined as number | undefined,

@@ -11,6 +11,8 @@ import { gearSettled } from "@/composables/party/d20Gear";
 import { useArmorClass } from "@/composables/party/useArmorClass";
 import { useCampaignGrants } from "@/composables/features/useGrantedClassFeatures";
 import { memberD20Extras, wornForm } from "@/composables/encounters/runnerD20";
+import { useCarryBurden } from "@/composables/party/useCarryBurden";
+import { useFlanking } from "@/composables/encounters/useFlanking";
 import type { D20Extras } from "@/rules/d20";
 import type { Sourced } from "@/systems/dnd5e/engine/effects.types";
 import { applyDamage as applyDamageTo, rollDamageParts, type DamageAmount, type DamageApplied } from "@/rules/fight/resolution/damage";
@@ -50,6 +52,8 @@ export function useActionResolution(options: { companions?: MaybeRefOrGetter<Com
   const { data: partyList } = useParty();
   const { acFor, wornGearFor, gearReady } = useArmorClass();
   const grants = useCampaignGrants();
+  const { burdenOfGranted } = useCarryBurden();
+  const { flanking } = useFlanking();
 
   /** What an action roll waits for: the features and the worn gear it is scored with. */
   async function rollReady(): Promise<void> {
@@ -111,7 +115,7 @@ export function useActionResolution(options: { companions?: MaybeRefOrGetter<Com
   function creatureFor(c: RunCombatant): D20Extras {
     if (!grants.ready.value) return {};
     const m = partyList.value?.find((p) => p.id === c.party_member_id);
-    return m ? memberD20Extras(m, grants.grantedFor(m), wornForm(c, store.availableMonsters), { worn: wornGearFor(m.id), ready: gearReady.value }) : {};
+    return m ? memberD20Extras(m, grants.grantedFor(m), wornForm(c, store.availableMonsters), { worn: wornGearFor(m.id), ready: gearReady.value, burden: burdenOfGranted(m, grants.grantedFor(m)) }) : {};
   }
 
   /** The live copy of a combatant: the store replaces objects on every change, so a held reference goes stale. */
@@ -137,6 +141,7 @@ export function useActionResolution(options: { companions?: MaybeRefOrGetter<Com
       // What damage limited to a kind of creature is judged by: the monster row behind it (a character is a humanoid).
       kindOf: (c) => creatureKindOf(c, { monsters: store.availableMonsters }),
       live,
+      ...flanking,
       factionOf: (id) => store.combatants.find((x) => x.instance_id === id)?.faction_id ?? null,
       apply(command) {
         switch (command.type) {

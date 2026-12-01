@@ -52,6 +52,8 @@ export interface TurnOptionsFacts {
   factions: FactionSides;
   /** The fight's round, for what only the first round changes (a surprised creature under the 2014 rules has no turn in it). */
   round: number;
+  /** The table plays with the Flanking rule (`TableRules`): the options prefer a square that flanks, and weigh the advantage. */
+  flanking?: boolean;
   combatants: readonly RunCombatant[];
   mover: RunCombatant;
   ruleset: RulesetKey;
@@ -97,6 +99,7 @@ export function assembleTurnOptions(given: TurnOptionsFacts): { options: TurnOpt
     breakFreeAbility: (way) => strongestBreakFreeAbility(block, way),
     factions: facts.factions,
     round: facts.round,
+    ...(facts.flanking === true ? { flanking: true } : {}),
   });
   return { options, attacks, spells };
 }

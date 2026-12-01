@@ -9,6 +9,8 @@
 // with no stamp.
 
 import { rangedAttackFacts } from "../../../src/rules/fight/terrain/sight.ts";
+import { flankingOffer } from "../../../src/rules/fight/terrain/flanking.ts";
+import type { TableRules } from "../../../src/systems/dnd5e/optionalRules/tableRules.ts";
 import { NO_OCCLUDERS } from "../../../src/lib/battlemap/occlusion.ts";
 import type { FactionSides } from "../../../src/rules/fight/sides.ts";
 import { ALL_DICE, parseExpression, parsedToCounts, type RollResult } from "../../../src/lib/dice/dice.ts";
@@ -435,6 +437,8 @@ export interface ResolveEnv {
   sources: StatBlockSources;
   /** The encounter's factions: who fights whom (`src/rules/fight/sides.ts`). */
   factions: FactionSides;
+  /** The optional rules the table plays with (`tableRulesOf`): Flanking gives a melee attack advantage from opposite an ally. */
+  rules: TableRules;
   /** What the server read of the fight's player characters: their armour class and saves are worked out from it. */
   players: PlayerSheets;
   rollDie: (sides: number) => number;
@@ -586,6 +590,8 @@ export async function applyResolvingCommand(state: FightState, command: Resolvin
     factionOf: (id) => holder.state.combatants.find((x) => x.instance_id === id)?.faction_id ?? null,
     // Positions are read from the fight as it stands now: an earlier command in the batch may have moved a creature.
     coverFor: (attacker, target) => coverOf(env.map, holder.state, ctx.live(attacker), ctx.live(target)),
+    // Flanking (DMG 2014 ch. 8), for a table that plays with it: read from the fight as it stands now, with the map's walls when it has them.
+    ...(env.rules.flanking ? { flankingFor: (attacker: RunCombatant, target: RunCombatant) => flankingOffer({ attacker, target, combatants: holder.state.combatants, factions: env.factions, occluders: env.map === null ? null : env.map.occluders }) } : {}),
     reactToHit: (target, roll, by) => shieldReaction(target, roll, by),
     apply(cmd) {
       const result = applyFightCommand(holder.state, cmd, env.fightDeps);
@@ -844,9 +850,12 @@ export async function applyResolvingCommand(state: FightState, command: Resolvin
     const useKey = sneakUseKey(holder.state);
     if (!limitAvailability(attacker, useKey, { per_day: 1 }).available) return null;
     const delivery = attack.delivery === "melee_or_ranged" ? (near ? "melee" : "ranged") : attack.delivery;
+    const flank = delivery === "melee" && ctx.flankingFor !== undefined ? ctx.flankingFor(ctx.live(attacker), ctx.live(target)) : undefined;
     const { mode } = attackRollMode({
       attacker: d20CreatureOf(ctx, attacker), target: d20CreatureOf(ctx, target), delivery, withinFiveFeet: near,
       hostileWithinFiveFeetOfAttacker: facts.hostileWithinFiveFeetOfAttacker, longRange: facts.longRange, ruleset: holder.state.ruleset,
+      // Flanking is advantage too, so a Sneak Attack it makes possible is counted as the roll to hit will be (`rollToHit`).
+      ...(flank === undefined ? {} : { flanking: flank }),
     });
     const flanked = enemyBesideTarget(holder.state.combatants, attacker.instance_id, target, env.factions);
     const met = mode === "advantage" || (mode === "normal" && flanked);

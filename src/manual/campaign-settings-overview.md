@@ -97,8 +97,8 @@ In the same way, **Campaign Settings** drops the **Classes** and **Species** tab
 | Awareness Rolls | Rolls a secret Perception d20 for each character when a session starts and keeps it until a Perception check is due. The DM sees it beside passive Perception; players never do. See [Party Tracker](#party-tracker). | Off |
 | **Crafting** | Turns on the **Workshop**: players gather recipes and craft items between sessions. See [Workshop Overview](#workshop-overview). | **On** |
 | **The Interlude** | Turns on downtime draws and activity cards between sessions. See [The Interlude: Downtime](#the-interlude-downtime). | **On** |
-| Encumbrance | Carried weight affects speed and imposes penalties past STR-based thresholds. | Off |
-| Flanking | Two allies on opposite sides of an enemy grant each other advantage. | Off |
+| Encumbrance | The variant rule: a heavy pack slows a character (10 ft past 5 x Strength, 20 ft past 10 x Strength, none over capacity) and, from 10 x Strength, gives disadvantage on Strength, Dexterity and Constitution checks, weapon attacks and saves. It reaches every roll and speed, with the reason named, and only then does the Inventory show the burden. Characters only. | Off |
+| Flanking | A creature has advantage on melee attacks against an enemy when an ally of its stands on the opposite side. On a map with places it applies by itself and the roll names the ally; with no map, the attack's roll prompt offers it as a tick. Monsters flank too, and the AI looks for a flanking square. | Off |
 | Massive Damage | A single hit for half max HP or more forces a CON save against the System Shock table. | Off |
 | Morale | NPCs/monsters may flee or surrender when a fight turns against them. | Off |
 | Lingering Injuries | Crits and drops to 0 HP can roll a lasting injury from the DMG table. | Off |

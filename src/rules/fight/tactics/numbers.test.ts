@@ -141,6 +141,14 @@ describe("the roll mode", () => {
     expect(numbersOf(bowOption({ closeCombat: true }), { attacks: [bow] }).hit).toBeCloseTo(0.36, 10);
   });
 
+  // DMG 2014 ch. 8 "Flanking": from a square that flanks, the melee attack has advantage: 1 - 0.4 x 0.4 = 0.84 against the straight 0.6.
+  // Bug caught: the options found the flank but the hit chance weighed the plain d20, so moving into it was never worth it.
+  it("is advantage for a melee attack made from a flanking square, and straight when the advantage is cancelled", () => {
+    expect(numbersOf(option({ flankedBy: "Brenna" })).hit).toBeCloseTo(0.84, 10);
+    expect(numbersOf(option({ flankedBy: null })).hit).toBeCloseTo(0.6, 10);
+    expect(numbersOf(option({ flankedBy: "Brenna" }), { mover: { conditions: [cond("Poisoned")] } }).hit).toBeCloseTo(0.6, 10);
+  });
+
   it("is not disadvantage for a melee attack just because an enemy is near (close combat is a ranged rule)", () => {
     expect(numbersOf(option({ closeCombat: true })).hit).toBeCloseTo(0.6, 10);
   });

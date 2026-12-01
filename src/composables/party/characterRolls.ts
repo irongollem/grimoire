@@ -94,6 +94,12 @@ export interface CharacterRollsSource {
    * player's own phone learns of them. Absent where no fight is read (a sheet outside one).
    */
   fightEffects?: () => readonly FightEffectOnCombatant[];
+  /**
+   * The Flanking rule for an attack made from the sheet (DMG 2014 ch. 8): "unknown" while the table plays with it and the character is in a
+   * live fight, so a melee attack offers the advantage to tick (the sheet knows no target and no places). Absent: the rule is off or no
+   * fight is on, and an attack is as it always was.
+   */
+  flanking?: () => "unknown" | undefined;
   settled: () => Promise<void>;
 }
 
@@ -167,6 +173,7 @@ export function characterRolls(src: CharacterRollsSource): CharacterRolls {
         attacker: creature(),
         target: { conditions: [] },
         ruleset: src.ruleset(),
+        ...(src.flanking === undefined || src.flanking() === undefined ? {} : { flanking: "unknown" as const }),
         ...(opts.delivery === undefined ? {} : { delivery: opts.delivery }),
         ...(opts.with === undefined ? {} : { with: opts.with }),
         ...(opts.weapon === undefined ? {} : { weapon: opts.weapon }),

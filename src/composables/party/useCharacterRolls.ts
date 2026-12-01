@@ -14,6 +14,8 @@ import type { AbilityKey } from "@/systems/dnd5e/engine/effects.types";
 import { effectiveAbilityScores, savingThrowEntries, savingThrowShown } from "@/rules/characterChecks";
 import { d20GearOf, gearSettled } from "@/composables/party/d20Gear";
 import { useWornGear } from "@/composables/party/useWornGear";
+import { useCarryBurden } from "@/composables/party/useCarryBurden";
+import { useIsRuleEnabled } from "@/composables/rules/useOptionalRules";
 import { useFightEffectsStore } from "@/stores/fightEffects";
 import { characterRolls, type CharacterRolls } from "@/composables/party/characterRolls";
 import { jackOfAllTradesBonus } from "@/rules/skillCheck";
@@ -36,6 +38,9 @@ export function useCharacterD20(member: MaybeRefOrGetter<PartyMember | null | un
   // What worn gear does (a Ring of Protection's +1 to saves, noisy armour's Stealth disadvantage), handed to every d20 once.
   // Not while a Wild Shape form is worn: the form wears nothing, as for armour class.
   const { wornGearFor, isReady } = useWornGear();
+  // How burdened the character is, when the table plays with Encumbrance and the pack can be weighed: handed to every d20 with the gear.
+  const { burdenFor } = useCarryBurden();
+  const flankingOn = useIsRuleEnabled("flanking");
 
   // Beast's ability scores override STR/DEX/CON; player keeps INT/WIS/CHA.
   const effectiveScores = computed(() =>
@@ -56,9 +61,14 @@ export function useCharacterD20(member: MaybeRefOrGetter<PartyMember | null | un
     ruleset: () => ruleset.value,
     // What the fight's applied events do to this character, held by the player's own phone (never on the sheet).
     fightEffects: () => fightEffects.forMember(toValue(member)?.id ?? ""),
+    // Flanking, offered to tick on a melee attack while the character is in a fight that is live.
+    flanking: () => {
+      const id = toValue(member)?.id;
+      return flankingOn.value && id !== undefined && liveState.value?.is_running === true && liveState.value.combatants_live.some((c) => c.party_member_id === id) ? "unknown" : undefined;
+    },
     gear: () => {
       const m = toValue(member);
-      return m ? d20GearOf(wornGearFor(m.id), { ready: isReady.value, shaped: activeWildshape.value !== null }) : {};
+      return m ? d20GearOf(wornGearFor(m.id), { ready: isReady.value, shaped: activeWildshape.value !== null, burden: burdenFor(m, features.value === undefined ? [] : features.value) }) : {};
     },
     settled: async () => {
       await settled();

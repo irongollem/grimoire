@@ -45,7 +45,8 @@ function useWornGearImpl() {
       (inventoryLoaded.value && !dmLoading.value && !playerLoading.value && !dmFailed.value && !playerFailed.value && (auth.isDM || projection.value !== undefined)),
   );
 
-  return { gearByMember, wornGearFor, isReady };
+  // The rows and the items they resolve to, for the one read that weighs the pack (`useCarryBurden`).
+  return { gearByMember, wornGearFor, isReady, inventory, items: mergedItems };
 }
 
 export const useWornGear = createSharedComposable(useWornGearImpl);

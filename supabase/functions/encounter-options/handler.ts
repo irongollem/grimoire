@@ -57,6 +57,8 @@ export interface OptionsFight {
   factions: FactionSides;
   /** The fight's round, so the options shown match the turn the server would take (surprise, round 1). */
   round: number;
+  /** The table plays with the Flanking rule (`tableRulesOf`): the options prefer a square that flanks and weigh its advantage. Absent: the rule is off. */
+  flanking?: boolean;
   /** Whether the players' screens are in this fight (the lobby included): the row's `is_running`. */
   live: boolean;
 }
@@ -143,6 +145,7 @@ export async function computeOptions(request: OptionsRequest, deps: OptionsDeps)
     map: mapInput === null ? null : fightMapOf(mapInput),
     factions: fight.factions,
     round: fight.round,
+    ...(fight.flanking === true ? { flanking: true } : {}),
     spellRecords,
   });
   const options = allyBlock === null ? assembled.options : assembled.options.filter((o) => !ALLY_NEVER_OFFERED.includes(o.kind));

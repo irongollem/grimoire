@@ -1,5 +1,5 @@
 import type { PassiveEffect } from "@/systems/dnd5e/engine/effects.types";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPinia, setActivePinia } from "pinia";
 import { useEncounterRunStore } from "@/stores/encounterRun";
 import type { PcAttackRow } from "@/types/pcAttack.types";
@@ -41,6 +41,7 @@ function setup(extras: D20Extras | null = {}) {
   return { store, attack, orc, mira, toHit };
 }
 
+vi.mock("@/composables/encounters/useFlanking", async () => (await import("@/test/optionalRulesFake")).flankingFake());
 describe("useSoloAttack roll to hit", () => {
   beforeEach(() => setActivePinia(createPinia()));
 

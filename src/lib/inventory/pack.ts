@@ -1,7 +1,7 @@
-import type { PartyInventoryItem } from "@/types/inventory.types";
-import type { Item } from "@/types/item.types";
-import { inventoryItemRef } from "@/lib/itemRef";
-import { parseWeightLb } from "@/lib/utils";
+import type { PartyInventoryItem } from "../../types/inventory.types.ts";
+import type { Item } from "../../types/item.types.ts";
+import { inventoryItemRef } from "../itemRef.ts";
+import { parseWeightLb } from "../weightLb.ts";
 
 /**
  * A character's pack, cut out of the campaign's inventory rows. Pure so the character
@@ -105,6 +105,11 @@ export type BurdenLevel = "unencumbered" | "encumbered" | "heavily_encumbered" |
 /** Bands are proportional thirds of the effective capacity (which honours an override). */
 export const ENCUMBERED_AT = 33.33;
 export const HEAVY_AT = 66.67;
+
+/** How full the pack is, 0 to 100, against the effective capacity (which honours an override); 0 where the capacity is not above 0. */
+export function carryPercent(weight: number, capacity: number): number {
+  return capacity > 0 ? Math.min(100, (weight / capacity) * 100) : 0;
+}
 
 export function burdenLevel(percent: number): BurdenLevel {
   if (percent >= 100) return "over_encumbered";

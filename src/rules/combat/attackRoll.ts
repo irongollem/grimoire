@@ -30,6 +30,12 @@ export interface AttackRollModeInput {
    * target. Ranged attacks only. Omitted means not known to be so. Worked out by `closeCombatThreat` in terrain/sight.ts.
    */
   hostileWithinFiveFeetOfAttacker?: boolean;
+  /**
+   * Flanking (the optional rule, DMG 2014 ch. 8), for a melee attack: `{ ally }` names the ally the map shows opposite the attacker
+   * (`flankingAlly`), which gives advantage with the reason "Flanking: <ally>"; "unknown" is a table with no positions to read, where
+   * it is offered to the person to tick instead. Absent: the rule is off, and nothing changes.
+   */
+  flanking?: { ally: string } | "unknown";
   /** The target is beyond the weapon's or spell's normal range (the "long range" band). Ranged attacks only. */
   longRange?: boolean;
   ruleset: RulesetKey;
@@ -39,6 +45,11 @@ export interface AttackRollModeInput {
   playerMode?: RollMode;
   /** Offers the person accepted from an earlier answer (`withOffers`). */
   accepted?: readonly Sourced[];
+}
+
+/** Flanking as an effect of one roll: advantage on a melee attack. Its id is the rule's, so the person's tick and the map's answer are one source and count once. */
+function flankingEffect(label: string): Sourced {
+  return situational("flanking", label, "advantage", { roll: "attack", delivery: "melee" }, "optional_rule");
 }
 
 /** The roll an attack is, as the engine's filters read it. */
@@ -110,12 +121,17 @@ export function attackRollMode(input: AttackRollModeInput): D20Answer {
     situation.push(situational("long-range", "Long range", "disadvantage", { roll: "attack", delivery: "ranged" }));
   }
   situation.push(...pickedModes({ dm: input.dmMode, player: input.playerMode }));
+  // DMG 2014 ch. 8 "Flanking": advantage on a melee attack roll. Worked out by the map where it has positions, else offered.
+  // The effect's own filter is the melee one, so a ranged attack is neither helped nor offered it.
+  const { flanking } = input;
+  if (flanking !== undefined && flanking !== "unknown") situation.push(flankingEffect(`Flanking: ${flanking.ally}`));
 
   return askD20(d20Subject(attacker), {
     ruleset,
     test: attackTest(input),
     target: d20Subject(target),
     situation,
+    ...(flanking === "unknown" ? { offerable: [flankingEffect("Flanking")] } : {}),
     ...(input.accepted === undefined ? {} : { accepted: input.accepted }),
   });
 }

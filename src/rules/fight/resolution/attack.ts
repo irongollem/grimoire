@@ -81,6 +81,8 @@ export async function rollToHit(ctx: ResolutionContext, input: AttackInput): Pro
   const delivery =
     attack.delivery === "melee_or_ranged" ? (input.delivery ?? (input.withinFiveFeet ? "melee" : "ranged")) : attack.delivery;
 
+  // The Flanking rule, when the table has it on: only a melee attack is asked.
+  const flanking = delivery === "melee" && ctx.flankingFor !== undefined ? ctx.flankingFor(ctx.live(attacker), ctx.live(target)) : undefined;
   const d20 = attackRollMode({
     attacker: d20CreatureOf(ctx, attacker),
     target: d20CreatureOf(ctx, target),
@@ -91,6 +93,7 @@ export async function rollToHit(ctx: ResolutionContext, input: AttackInput): Pro
     withinFiveFeet: input.withinFiveFeet,
     hostileWithinFiveFeetOfAttacker: input.hostileWithinFiveFeetOfAttacker,
     longRange: input.longRange,
+    ...(flanking === undefined ? {} : { flanking }),
     ruleset: ctx.ruleset,
     dmMode: input.dmMode,
   });

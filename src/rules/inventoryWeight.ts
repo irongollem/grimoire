@@ -1,4 +1,4 @@
-import { inventoryItemRef, type ItemRefColumns } from "@/lib/itemRef";
+import { inventoryItemRef, type ItemRefColumns } from "../lib/itemRef.ts";
 
 /**
  * Per-unit weight (lb) of an inventory row, resolved through its catalogue

@@ -17,6 +17,8 @@ import type { CharacterSpell } from "../../../src/types/spell.types.ts";
 import { loadCustomItems } from "./fightItems.ts";
 import { loadBackgrounds, loadGranted, loadSpecies, type GrantedMember } from "./fightGranted.ts";
 import { customContentScope } from "./fightStatBlocks.ts";
+import { playerBurdens } from "../../../src/rules/fight/playerBurdens.ts";
+import { ENCUMBRANCE_RULE } from "../../../src/systems/dnd5e/optionalRules/memberBurden.ts";
 
 /**
  * The campaign's inventory rows the members carry and the items those name: what worn gear (and so armour class) is worked out
@@ -55,7 +57,7 @@ export async function loadPlayerSheets(admin: SupabaseClient, campaignId: string
   // `level`, `proficiency_bonus` and `spell_slots` are computed fields (the slots are derived from the class rows, #1323), and so is `rule_effects` (what its table's custom rules do to it now), so they are named.
   const { data: members, error: memberError } = await admin
     .from("party_members")
-    .select("id, ruleset, class_choices, level_choices, species_id, subrace, background_id, str, dex, con, int, wis, cha, proficiency_bonus, saving_throw_proficiencies, wildshape_state, speed, level, custom_attacks, spell_slots, resources_used, skill_proficiencies, rule_effects")
+    .select("id, ruleset, class_choices, level_choices, species_id, subrace, background_id, str, dex, con, int, wis, cha, proficiency_bonus, saving_throw_proficiencies, wildshape_state, speed, level, custom_attacks, spell_slots, resources_used, skill_proficiencies, rule_effects, carry_capacity_override")
     .eq("campaign_id", campaignId)
     .in("id", memberIds);
   if (memberError) throw new Error(`party_members: ${memberError.message}`);
@@ -89,7 +91,12 @@ export async function loadPlayerSheets(admin: SupabaseClient, campaignId: string
     ...m,
     levels_spent: casting.classes.filter((c) => c.party_member_id === m.id).reduce((sum, c) => sum + c.levels, 0),
   }));
-  return { members: sheetRows, inventory: rows, items, beasts, casting, granted };
+  // The Encumbrance variant (#911 wave 10b): a table that plays with it has every member's pack weighed with the rows read above, so the
+  // fight server and the AI table judge a heavy character as the sheet does. No row means the rule's default, which is off.
+  const rule = await admin.from("campaign_rules").select("enabled").eq("campaign_id", campaignId).eq("rule_key", ENCUMBRANCE_RULE).maybeSingle();
+  if (rule.error) throw new Error(`campaign_rules: ${rule.error.message}`);
+  const burdens = rule.data !== null && rule.data.enabled === true ? playerBurdens({ members: readRows, rows, items, species, granted }) : undefined;
+  return { members: sheetRows, inventory: rows, items, beasts, casting, granted, ...(burdens === undefined ? {} : { burdens }) };
 }
 
 const CLASS_DEFINITION_COLUMNS = "id, caster_type, spell_slots, spells_known, cantrips_known, slot_recovery, prepared_ability, primary_ability";

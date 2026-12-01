@@ -108,7 +108,7 @@ export function checkAnswer(input: {
   situation?: readonly Sourced[];
   accepted?: readonly Sourced[];
   /** What the worn gear does and what it wears (`d20GearOf`): noisy armour's Stealth disadvantage, and the armour an effect's `when` asks about. */
-  gear?: Pick<D20Creature, "items" | "wearing" | "rules" | "trackers">;
+  gear?: Pick<D20Creature, "items" | "wearing" | "rules" | "trackers" | "burden">;
 }): CheckAnswer {
   const { source, jack, ability, skill } = input;
   const level = skill === undefined ? "none" : source.skill_proficiencies?.[skill] ?? "none";
