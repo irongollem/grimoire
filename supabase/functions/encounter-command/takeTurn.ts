@@ -300,12 +300,16 @@ export async function applyTakeTurn(fightState: FightState, command: TakeTurnCom
       const cast = spells.find((c) => c.spell === first.spell?.name && c.castLevel === first.spell.castLevel);
       if (cast === undefined || cast.useKey === null || cast.limit === null) return [];
       const prior = mover.action_uses === undefined ? undefined : mover.action_uses[cast.useKey];
-      const tired: RunCombatant = { ...moverSeen, action_uses: { ...mover.action_uses, [cast.useKey]: { ...cast.limit, used: (prior === undefined ? 0 : prior.used) + 1 } } };
-      const roster = seen.map((c) => (c.instance_id === mover.instance_id ? tired : c));
+      // Built from the fight's own numbers: `assembleTurnOptions` puts the conditions on the maximums itself, and putting them on
+      // `seen` again halved a 2014 level 4 exhaustion twice.
+      const tired: RunCombatant = { ...mover, action_uses: { ...mover.action_uses, [cast.useKey]: { ...cast.limit, used: (prior === undefined ? 0 : prior.used) + 1 } } };
+      const roster = state.combatants.map((c) => (c.instance_id === mover.instance_id ? tired : c));
       const later = assembleTurnOptions({
         combatants: roster, mover: tired, ruleset: state.ruleset, sources: env.sources, members: env.players.members, extras: creatureExtrasOf(mover, env.players), map: env.map, spellRecords, factions: env.factions, round: state.round,
       });
-      return numbersFor(tired, roster, later.options, later.attacks, later.spells);
+      const rosterSeen = atTheirMaximum(roster, state.ruleset);
+      const tiredSeen = rosterSeen.find((c) => c.instance_id === mover.instance_id) as RunCombatant;
+      return numbersFor(tiredSeen, rosterSeen, later.options, later.attacks, later.spells);
     }, (action) => allyEntryFeature(env.players, mover.party_member_id as string, action) !== null)
     : [];
   const gated = [...numbered, ...surgeCasts];
