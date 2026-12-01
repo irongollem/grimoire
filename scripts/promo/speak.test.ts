@@ -7,7 +7,7 @@ describe("what a line costs", () => {
     expect(spoken("ooru", "Hoo.")).toBe("Hoo.");
   });
   it("refuses a voice it does not know rather than speak in another", () => {
-    expect(() => spoken("crumble", "Onward.")).toThrow(/No voice/);
+    expect(() => spoken("nobody", "Onward.")).toThrow(/No voice/);
   });
   it("counts only what was spent under this proposal", () => {
     const row = (at: string, chars: number) => ({ at, chars, voice: "narrator", text: "", file: "" });
