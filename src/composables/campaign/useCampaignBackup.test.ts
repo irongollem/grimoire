@@ -204,6 +204,35 @@ describe("executeImport restored campaign", () => {
   });
 });
 
+describe("executeImport custom rules and their tracker values", () => {
+  beforeEach(() => {
+    inserted.length = 0;
+    fake.reset();
+    rpcCalls.length = 0;
+  });
+  const value = (id: string, rule_id: string) => ({ id, party_member_id: "pm-1", campaign_id: "old-camp", rule_id, value: 3 });
+  const rowsOf = (table: string) => inserted.filter((i) => i.table === table).flatMap((i) => i.rows);
+
+  // Bug caught: the rules not in the backup, so a value pointed at the old campaign's rule and the whole restore was refused.
+  it("restores the rules first and puts each value on its restored rule", async () => {
+    await executeImport(backupWith({ party_members: [member], rules: [{ id: "r-1", campaign_id: "old-camp", user_id: "the-dm", title: "Cold" }], party_member_tracker_state: [value("s-1", "r-1")] }), "Restored");
+    const [rule] = rowsOf("rules");
+    const [state] = rowsOf("party_member_tracker_state");
+    expect(rule).toMatchObject({ title: "Cold", user_id: "restorer" });
+    expect(rule?.id).not.toBe("r-1");
+    expect(state).toMatchObject({ rule_id: rule?.id, value: 3, campaign_id: rule?.campaign_id });
+    const order = inserted.map((i) => i.table);
+    expect(order.indexOf("rules")).toBeLessThan(order.indexOf("party_member_tracker_state"));
+  });
+
+  // Bug caught: a backup from before rules were carried refused, or a value on an account's own general rule lost.
+  it("leaves out a value whose rule did not come, and keeps one on a rule in no campaign", async () => {
+    fake.seed("rules", [{ id: "r-general", campaign_id: null }, { id: "r-old", campaign_id: "old-camp" }]);
+    await executeImport(backupWith({ party_members: [member], rules: undefined, party_member_tracker_state: [value("s-1", "r-old"), value("s-2", "r-general"), value("s-3", "r-gone")] }), "Restored");
+    expect(rowsOf("party_member_tracker_state").map((row) => row.rule_id)).toEqual(["r-general"]);
+  });
+});
+
 describe("executeImport levels as grants (#1298)", () => {
   beforeEach(() => {
     inserted.length = 0;
@@ -933,6 +962,13 @@ describe("exporting a campaign", () => {
     ]);
     const backup = await exportBackup("c1");
     expect(backup.level_grants).toEqual([{ party_member_id: "pm1", source: "dm", taken_back_at: null, level: null, record: null, created_at: "t" }]);
+  });
+
+  it("carries this campaign's custom rules", async () => {
+    fake.seed("campaigns", [campaignRow("c1", "The Mere")]);
+    fake.seed("rules", [{ id: "r1", campaign_id: "c1", title: "Cold" }, { id: "r2", campaign_id: "c2", title: "Other" }]);
+    const backup = await exportBackup("c1");
+    expect(backup.rules).toEqual([expect.objectContaining({ id: "r1", title: "Cold" })]);
   });
 
   it("never carries the campaign's Spotify client, feed token or owner, which the file is shared with other people", async () => {

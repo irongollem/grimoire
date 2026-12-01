@@ -106,6 +106,8 @@ export interface GrimoireBackup {
   party_inventory: Row[];
   sounds: Row[];
   campaign_rules: Row[];
+  /** The campaign's custom rules, which its tracker values belong to. Absent in a backup taken before they were carried. */
+  rules?: Row[];
   crafting_recipes: Row[];
   crafting_recipe_ingredients: Row[];
   crafting_recipe_modifiers: Row[];
@@ -229,6 +231,7 @@ async function buildExport(campaignId: string): Promise<GrimoireBackup> {
     encounters,
     sounds,
     campaignRules,
+    customRules,
     craftingRecipes,
     rollTables,
     lootTables,
@@ -263,6 +266,7 @@ async function buildExport(campaignId: string): Promise<GrimoireBackup> {
     qByCampaign("encounters", campaignId),
     qByCampaign("sounds", campaignId),
     qByCampaign("campaign_rules", campaignId),
+    qByCampaign("rules", campaignId),
     qByCampaign("crafting_recipes", campaignId),
     qByCampaign("roll_tables", campaignId),
     qByCampaign("loot_tables", campaignId),
@@ -368,6 +372,7 @@ async function buildExport(campaignId: string): Promise<GrimoireBackup> {
     quests: quests.length,
     encounters: encounters.length,
     sounds: sounds.length,
+    rules: customRules.length,
     crafting_recipes: craftingRecipes.length,
     roll_tables: rollTables.length,
     loot_tables: lootTables.length,
@@ -413,6 +418,7 @@ async function buildExport(campaignId: string): Promise<GrimoireBackup> {
     party_inventory: partyInventory,
     sounds,
     campaign_rules: campaignRules,
+    rules: customRules,
     crafting_recipes: craftingRecipes,
     crafting_recipe_ingredients: recipeIngredients,
     crafting_recipe_modifiers: recipeModifiers,
@@ -481,6 +487,7 @@ function buildIdMap(backup: GrimoireBackup): IdMap {
     backup.discovered_monsters,
     backup.party_inventory,
     backup.sounds,
+    backup.rules ?? [],
     backup.crafting_recipes,
     backup.crafting_recipe_ingredients,
     backup.crafting_recipe_modifiers,
@@ -555,6 +562,31 @@ async function restoredWorldLinks(links: Row[], idMap: IdMap, campaignId: string
     });
   }
   return rows;
+}
+
+/**
+ * The tracker values of a backup, each on its own rule: a rule the backup carries, or one of the account's that is in no campaign
+ * (kept as it is). A value whose rule is neither, as in a backup taken before rules were carried, belongs to nothing here and is left out.
+ */
+async function restoredTrackerValues(backup: GrimoireBackup, idMap: IdMap, campaignId: string): Promise<Row[]> {
+  const values = upgradeTrackerStateRows(backup.party_member_tracker_state);
+  const carried = new Set((backup.rules ?? []).map((rule) => rule.id));
+  const elsewhere = [...new Set(values.map((value) => value.rule_id as string).filter((id) => !carried.has(id)))];
+  const general = new Set<string>();
+  if (elsewhere.length > 0) {
+    const { data, error } = await supabase.from("rules").select("id").is("campaign_id", null).in("id", elsewhere);
+    if (error) throw error;
+    for (const row of data) general.add(row.id);
+  }
+  return values
+    .filter((value) => carried.has(value.rule_id) || general.has(value.rule_id as string))
+    .map((value) => ({
+      ...value,
+      id: r(value.id, idMap),
+      campaign_id: campaignId,
+      party_member_id: r(value.party_member_id, idMap),
+      rule_id: r(value.rule_id, idMap),
+    }));
 }
 
 /** Of the items or deities the links name as one end, the ids that belong to no campaign (so are the account's). */
@@ -852,6 +884,18 @@ export async function executeImport(
       backup.campaign_rules.map((cr) => ({
         ...cr,
         campaign_id: newCampaignId,
+      })),
+    );
+
+    // Custom rules, before the tracker values that belong to them.
+    await batchInsert(
+      "rules",
+      (backup.rules ?? []).map((rule) => ({
+        ...rule,
+        id: r(rule.id, idMap),
+        campaign_id: newCampaignId,
+        user_id: userId,
+        content: rMention(rule.content, idMap),
       })),
     );
 
@@ -1209,13 +1253,7 @@ export async function executeImport(
     // 25. Tracker state, pinned forms, store items, chronicler images
     await batchInsert(
       "party_member_tracker_state",
-      upgradeTrackerStateRows(backup.party_member_tracker_state).map((ts) => ({
-        ...ts,
-        id: r(ts.id, idMap),
-        campaign_id: newCampaignId,
-        party_member_id: r(ts.party_member_id, idMap),
-        // rule_id kept as-is (user-library ref)
-      })),
+      await restoredTrackerValues(backup, idMap, newCampaignId),
     );
     await batchInsert(
       "pinned_forms",

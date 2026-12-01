@@ -3,8 +3,8 @@
  * which there has never been one). The column is gone: a value belongs to a custom rule, by `rule_id`. A file's row loses the
  * column on the way in; a row with no `rule_id` has nothing to belong to and is left out, as the migration deleted such rows.
  *
- * The rules themselves (`rules`, with their levels' effects) are in no backup or bundle, so there are no old-shape effects to
- * translate here: the database translated the stored ones in the same migration.
+ * The rules themselves (`rules`, with their levels' effects) are in a backup only since after that migration, which translated the
+ * stored ones, so there are no old-shape effects to translate here. No bundle carries them.
  */
 type Row = Record<string, unknown>;
 
