@@ -5,6 +5,7 @@ import { useWildshapeForm } from "@/composables/party/useWildshapeForm";
 import { useWornGear } from "@/composables/party/useWornGear";
 import { levelsSpent } from "@/lib/party/classLabel";
 import { d20GearOf } from "@/composables/party/d20Gear";
+import { ruleExtrasOf } from "@/rules/ruleEffects";
 import type { D20Extras } from "@/rules/d20";
 import { activeToggles } from "@/rules/features/characterFeatures";
 import type { PartyMember } from "@/types/party.types";
@@ -29,6 +30,7 @@ export function useTableD20Extras(member: MaybeRefOrGetter<PartyMember | null | 
       proficiencyBonus: m.proficiency_bonus,
       toggles: [...activeToggles(m.class_choices)],
       abilityScores: { str: m.str, dex: m.dex, con: m.con, int: m.int, wis: m.wis, cha: m.cha },
+      ...ruleExtrasOf(m.rule_effects),
       ...d20GearOf(wornGearFor(m.id), { ready: true, shaped: activeWildshape.value !== null }),
     };
   });

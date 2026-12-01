@@ -10,16 +10,17 @@ insert into auth.users (id, instance_id, aud, role, email, encrypted_password, r
    'hpmax-1@example.invalid', '', '{}'::jsonb, '{}'::jsonb);
 create function pg_temp.hero(p_id uuid, p_current integer) returns integer language plpgsql as $$
 begin
-  insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset, max_hp, current_hp, level_choices) values
-    (p_id, '91106d00-0000-4000-8000-000000000001', '91106d00-0000-4000-8000-000000000001', null, 'Hero', '2024', 20, p_current,
-     jsonb_build_object('2', jsonb_build_object('class_name', 'Fighter',
+  insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset, max_hp, current_hp) values
+    (p_id, '91106d00-0000-4000-8000-000000000001', '91106d00-0000-4000-8000-000000000001', null, 'Hero', '2024', 20, p_current);
+  insert into public.level_grants (party_member_id, source, level, record) values
+    (p_id, 'start', 2, jsonb_build_object('class_name', 'Fighter',
        'class_definition_id', (select id::text from public.system_classes where ruleset = '2024' and class_name = 'Fighter'),
        'is_new_class', false, 'hp_gained', 8,
        'record', '{"choices":{},"abilityIncreases":{},"feats":[],"swaps":{}}'::jsonb, 'skills', '{}'::jsonb,
-       'masteries', '{"added":[],"removed":[]}'::jsonb)));
+       'masteries', '{"added":[],"removed":[]}'::jsonb));
   insert into public.character_classes (party_member_id, class_name, levels, is_primary, sort_order, class_definition_id, class_definition_kind)
   values (p_id, 'Fighter', 2, true, 0, (select id from public.system_classes where ruleset = '2024' and class_name = 'Fighter'), 'system');
-  perform private.undo_top_level(p_id, true);
+  perform private.undo_top_level(p_id);
   return (select current_hp from public.party_members where id = p_id);
 end;
 $$;

@@ -105,9 +105,9 @@ describe("resolveLevelPicks", () => {
 
 describe("the picks of a level", () => {
   const before = {
-    id: "m1", level: 3, proficiency_bonus: 2, max_hp: 28, current_hp: 28, hit_dice_remaining: 3,
+    id: "m1", level: 3, proficiency_bonus: 2, max_hp: 28, current_hp: 28,
     str: 15, dex: 12, con: 15, int: 8, wis: 13, cha: 11,
-    spell_slots: [], class_resources: {}, tool_proficiencies: ["Smith's Tools"], languages: [],
+    resources_used: {}, tool_proficiencies: ["Smith's Tools"], languages: [],
     class_choices: { fighting_style: ["Defense"], feats: ["tough"] },
     skill_proficiencies: { stealth: "proficient", athletics: "proficient" },
     weapon_masteries: ["w-longsword", "w-handaxe"],
@@ -116,11 +116,11 @@ describe("the picks of a level", () => {
 
   function input(picks: BuildLevelUpPayloadInput["picks"]): BuildLevelUpPayloadInput {
     return {
-      member: before, nextLevel: 4, hpGain: 7, newHitDiceCount: 4, postLevelupSpellSlots: [],
+      member: before, nextLevel: 4, hpGain: 7,
       needsSubclassChoice: false, isAddingNewClass: false, newClassProficiencyGrants: [], memberClass: "Fighter",
       chosenExistingEntry: { id: "cc1", levels: 3, class_definition_id: "fighter-def", is_primary: true },
       existingClassOptions: [{ id: "cc1", class_name: "Fighter", levels: 3, is_primary: true }],
-      picks, classResources: {}, subclassInput: "", subclassDefinitionId: null,
+      picks, subclassInput: "", subclassDefinitionId: null,
       selectedSpellIds: new Set(), selectedCantripIds: new Set(), newClassName: "", newClassDefinitionId: null,
       newClassDefinitionKind: null, subclassVariant: null, existingSpellIds: new Set(),
       featureGrants: [], featureSpells: { due: [], values: {}, isFeat: () => false, classHasSpellcasting: false },
@@ -153,7 +153,7 @@ describe("the picks of a level", () => {
       ...base, isAddingNewClass: true, chosenExistingEntry: null, newClassName: "Rogue", newClassDefinitionId: "rogue-def",
       newClassDefinitionKind: "system", memberClass: "Rogue", newClassProficiencyGrants: ["Smith's Tools", "Thieves' Tools"],
     }).memberUpdate;
-    const entry = (up.level_choices as PartyMember["level_choices"])[4];
+    const entry = up.level_record as PartyMember["level_choices"][number];
     expect(entry.new_class_profs).toEqual(["Thieves' Tools"]);
   });
 });

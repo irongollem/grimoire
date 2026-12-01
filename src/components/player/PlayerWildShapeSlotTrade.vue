@@ -22,7 +22,7 @@
 import { computed, ref, watchEffect } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
-import { slotPool, spellSlotKey } from "@/rules/spellSlots";
+import { spellSlotKey } from "@/rules/spellSlots";
 import type { SpellSlotEntry } from "@/types/party.types";
 
 // The slot picker shared by Wild Resurgence and Combat Wild Shape: choose one of
@@ -44,7 +44,7 @@ watchEffect(() => {
 const picked = computed(() => slots.find((slot) => spellSlotKey(slot) === pickedKey.value) ?? null);
 
 function poolLabel(slot: SpellSlotEntry): string {
-  const pool = slotPool(slot);
+  const pool = slot.pool;
   if (pool === "pact") return "Pact";
   if (pool === "temporary") return "Created";
   return "Spell";

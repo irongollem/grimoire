@@ -34,21 +34,16 @@
     </div>
 
     <!-- Active effects -->
-    <div v-if="activeEffects.length" class="flex flex-wrap gap-1 mt-0.5">
-      <span
-        v-for="(effect, i) in activeEffects"
-        :key="i"
-        class="text-caption-sm italic text-destructive/80"
-      >
-        {{ effectLabel(effect) }}
-      </span>
-    </div>
+    <RuleEffectLines v-if="currentLevel?.effects?.length" :effects="currentLevel.effects" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
-import type { TrackerDef, TrackerEffect, TrackerLevel, AbilityCode } from "@/types/rule.types";
+import { computed, defineAsyncComponent } from "vue";
+import type { TrackerDef, TrackerLevel, AbilityCode } from "@/types/rule.types";
+
+// Loaded when a level does something: the words for effects are the feature editor's, which the dashboard loads for nothing else.
+const RuleEffectLines = defineAsyncComponent(() => import("@/components/rules/RuleEffectLines.vue"));
 
 type AbilityScores = Record<Lowercase<AbilityCode>, number>;
 
@@ -72,11 +67,6 @@ const currentLevel = computed<TrackerLevel | undefined>(() => {
     .sort((a, b) => resolveThreshold(b.value) - resolveThreshold(a.value))[0];
 });
 
-const activeEffects = computed<TrackerEffect[]>(() => {
-  if (!currentLevel.value?.effects) return [];
-  return currentLevel.value.effects;
-});
-
 const LEVEL_COLORS: Record<string, { badge: string; bar: string }> = {
   green:  { badge: "bg-tone-success/20 text-ink-success",   bar: "bg-tone-success" },
   yellow: { badge: "bg-tone-caution/20 text-ink-caution", bar: "bg-tone-caution" },
@@ -92,19 +82,5 @@ function levelColorClass(color?: string): string {
 
 function levelBarColorClass(color?: string): string {
   return LEVEL_COLORS[color ?? ""]?.bar ?? "bg-primary";
-}
-
-const ABILITY_NAMES: Record<string, string> = {
-  STR: "Strength", DEX: "Dexterity", CON: "Constitution",
-  INT: "Intelligence", WIS: "Wisdom", CHA: "Charisma",
-};
-
-function effectLabel(effect: TrackerEffect): string {
-  if (effect.type === "save") {
-    const name = ABILITY_NAMES[effect.ability ?? ""] ?? effect.ability ?? "?";
-    const dc = (effect.dcBase ?? 0) + (effect.dcAddTracker ? props.value : 0);
-    return effect.label || `${name} save DC ${dc}`;
-  }
-  return effect.label;
 }
 </script>

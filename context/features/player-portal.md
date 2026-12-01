@@ -441,7 +441,7 @@ Route: `/play/character/levelup` (`PlayerLevelUpView.vue`)
 
 Hosts `LevelUpWizard` (from `src/levelup/`) which guides the player through gaining a level:
 
-- Target level derived from `?targetLevel=` query param (defaults to current + 1)
+- Spends a level the character holds (`unspent_levels`), one pass after another while it holds more; with none held it says so (a character in no campaign can take one)
 - Shows class feature gains for the new level with expandable rich text descriptions (from `class_features` table, including Open5e-imported entries)
 - ASI/Feat choice at appropriate levels ("Ability Score Increase" wording throughout)
 - Spell slot progression update
@@ -568,7 +568,7 @@ Full spell management tailored to the character's caster type:
 - **Innate** tab — Always present; shows racial/feat/item spells that aren't slot-based; players can add innate spells manually
 - **All [Class] Spells** browse tab — Paginated spell browser with search, level filter, school filter, class filter; prepared/known status shown inline
 
-Multiclass support: spell slots computed via PHB multiclassing rules across all character class rows. Spell attack bonus and save DC computed from the correct ability modifier per class.
+Multiclass support: spell slots derived by the database via PHB multiclassing rules across all character class rows (the computed field `spell_slots`, #1323). Spell attack bonus and save DC computed from the correct ability modifier per class.
 
 ### Factions
 

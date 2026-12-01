@@ -16,14 +16,17 @@ insert into auth.users (id, instance_id, aud, role, email, encrypted_password, r
   ('91100000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
    'prof-1@example.invalid', '', '{}'::jsonb, '{}'::jsonb);
 
-insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset, max_hp, current_hp, unspent_levels) values
-  ('91100000-0000-4000-8000-0000000000e1', '91100000-0000-4000-8000-000000000001', '91100000-0000-4000-8000-000000000001', null, 'One', '2024', 10, 10, 0),
-  ('91100000-0000-4000-8000-0000000000e2', '91100000-0000-4000-8000-000000000001', '91100000-0000-4000-8000-000000000001', null, 'Four', '2024', 10, 10, 0),
-  ('91100000-0000-4000-8000-0000000000e3', '91100000-0000-4000-8000-000000000001', '91100000-0000-4000-8000-000000000001', null, 'Multi', '2024', 10, 10, 0),
-  ('91100000-0000-4000-8000-0000000000e4', '91100000-0000-4000-8000-000000000001', '91100000-0000-4000-8000-000000000001', null, 'Nine', '2024', 10, 10, 0),
-  ('91100000-0000-4000-8000-0000000000e5', '91100000-0000-4000-8000-000000000001', '91100000-0000-4000-8000-000000000001', null, 'Seventeen', '2024', 10, 10, 0),
-  ('91100000-0000-4000-8000-0000000000e6', '91100000-0000-4000-8000-000000000001', '91100000-0000-4000-8000-000000000001', null, 'Unspent', '2024', 10, 10, 12),
-  ('91100000-0000-4000-8000-0000000000e7', '91100000-0000-4000-8000-000000000001', '91100000-0000-4000-8000-000000000001', null, 'Walker', '2024', 10, 10, 0);
+insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset, max_hp, current_hp) values
+  ('91100000-0000-4000-8000-0000000000e1', '91100000-0000-4000-8000-000000000001', '91100000-0000-4000-8000-000000000001', null, 'One', '2024', 10, 10),
+  ('91100000-0000-4000-8000-0000000000e2', '91100000-0000-4000-8000-000000000001', '91100000-0000-4000-8000-000000000001', null, 'Four', '2024', 10, 10),
+  ('91100000-0000-4000-8000-0000000000e3', '91100000-0000-4000-8000-000000000001', '91100000-0000-4000-8000-000000000001', null, 'Multi', '2024', 10, 10),
+  ('91100000-0000-4000-8000-0000000000e4', '91100000-0000-4000-8000-000000000001', '91100000-0000-4000-8000-000000000001', null, 'Nine', '2024', 10, 10),
+  ('91100000-0000-4000-8000-0000000000e5', '91100000-0000-4000-8000-000000000001', '91100000-0000-4000-8000-000000000001', null, 'Seventeen', '2024', 10, 10),
+  ('91100000-0000-4000-8000-0000000000e6', '91100000-0000-4000-8000-000000000001', '91100000-0000-4000-8000-000000000001', null, 'Unspent', '2024', 10, 10),
+  ('91100000-0000-4000-8000-0000000000e7', '91100000-0000-4000-8000-000000000001', '91100000-0000-4000-8000-000000000001', null, 'Walker', '2024', 10, 10);
+-- Twelve levels the character holds and has not spent; the walker holds one, which the level-up below spends.
+select private.add_levels('91100000-0000-4000-8000-0000000000e6', 12, 'start', null);
+select private.add_levels('91100000-0000-4000-8000-0000000000e7', 1, 'start', null);
 insert into public.character_classes (id, party_member_id, class_name, levels, is_primary, class_definition_id, class_definition_kind)
 select v.id::uuid, v.pm::uuid, v.cls, v.lvl, v.cls = 'Fighter', sc.id, 'system'
   from (values ('91100000-0000-4000-8000-0000000000a1', '91100000-0000-4000-8000-0000000000e1', 'Fighter', 1),
@@ -63,10 +66,11 @@ $$, 'a level-up with a stale proficiency_bonus key still applies');
 select is(pg_temp.pb('e7'), 3, 'the fifth class level raises the bonus to +3 with nothing written');
 
 reset role;
-update public.party_members pm set level_choices = jsonb_build_object('5', jsonb_build_object(
+-- The level-up recorded no choices (it sent none); the record a de-level reads is put in.
+update public.level_grants set record = jsonb_build_object(
   'class_name', 'Fighter', 'class_definition_id', (select id::text from public.system_classes where ruleset = '2024' and class_name = 'Fighter'),
-  'is_new_class', false, 'hp_gained', 0, 'record', jsonb_build_object('choices', '{}'::jsonb, 'abilityIncreases', '{}'::jsonb, 'feats', '[]'::jsonb, 'swaps', '{}'::jsonb)))
- where id = '91100000-0000-4000-8000-0000000000e7';
+  'is_new_class', false, 'hp_gained', 0, 'record', jsonb_build_object('choices', '{}'::jsonb, 'abilityIncreases', '{}'::jsonb, 'feats', '[]'::jsonb, 'swaps', '{}'::jsonb))
+ where party_member_id = '91100000-0000-4000-8000-0000000000e7' and level = 5;
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"91100000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 select lives_ok($$ select public.apply_de_level('91100000-0000-4000-8000-0000000000e7', 5) $$, 'the fifth level is taken back');
@@ -75,11 +79,10 @@ select is(pg_temp.pb('e7'), 2, 'taking the fifth level back lowers the bonus to 
 
 reset role;
 -- Removing a class refunds its levels: the spent total falls, so the bonus does.
-update public.party_members set level_choices = jsonb_build_object(
-  '1', jsonb_build_object('class_name', 'Fighter', 'class_definition_id', (select id::text from public.system_classes where ruleset = '2024' and class_name = 'Fighter'),
-    'is_new_class', true, 'hp_gained', 0, 'record', jsonb_build_object('choices', '{}'::jsonb, 'abilityIncreases', '{}'::jsonb, 'feats', '[]'::jsonb, 'swaps', '{}'::jsonb)))
- where id = '91100000-0000-4000-8000-0000000000e1';
-select ok((select private.undo_top_level('91100000-0000-4000-8000-0000000000e1', true)), 'the only level is undone with a refund');
+insert into public.level_grants (party_member_id, source, level, record) values ('91100000-0000-4000-8000-0000000000e1', 'start', 1, jsonb_build_object(
+  'class_name', 'Fighter', 'class_definition_id', (select id::text from public.system_classes where ruleset = '2024' and class_name = 'Fighter'),
+  'is_new_class', true, 'hp_gained', 0, 'record', jsonb_build_object('choices', '{}'::jsonb, 'abilityIncreases', '{}'::jsonb, 'feats', '[]'::jsonb, 'swaps', '{}'::jsonb)));
+select ok((select private.undo_top_level('91100000-0000-4000-8000-0000000000e1')), 'the only level is undone with a refund');
 select is(pg_temp.pb('e1'), 2, 'a character left with 0 spent levels has +2');
 
 select * from finish();

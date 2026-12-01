@@ -135,7 +135,6 @@
       v-if="rules.wildResurgence"
       :member="member"
       :rules="rules"
-      :slots="effectiveSlots"
       :can-manage="canManage"
     />
   </div>
@@ -161,17 +160,14 @@ import { usePlayerDiscoveries } from "@/composables/encounters/useDiscoveredMons
 import { fetchArtOverrideEntry } from "@/composables/library/useLibraryArtOverrides";
 import { withLibraryArt } from "@/lib/library/monsterArtLayers";
 import { usePlayerMonstersByIds } from "@/composables/monsters/usePlayerMonstersByIds";
-import { useClassDefinitionLookup } from "@/composables/party/useClassDefinitionLookup";
 import { useUpdatePartyMember } from "@/composables/party/useParty";
 import { useMemberHpMax } from "@/composables/party/useHpMax";
 import { usePinnedForms } from "@/composables/player/usePinnedForms";
 import { useWildShapeExchange } from "@/composables/player/useWildShapeExchange";
 import { useWildshapeDruid } from "@/composables/player/useWildshapeDruid";
-import { useRuleset } from "@/composables/rules/useRuleset";
 import { useToast } from "@/composables/useToast";
 import { drawerTransition } from "@/lib/motion";
 import { betterTempHp } from "@/rules/hitPoints";
-import { deriveEffectiveSpellSlots, slotPool } from "@/rules/spellSlots";
 import { availableWildShapeForms, knownFormIds, wildshapeCrDisplay, wildshapeStateFor } from "@/rules/wildshape";
 import type { WildshapeState } from "@/types/encounter.types";
 import type { PlayerVisibleMonster } from "@/types/monster.types";
@@ -189,7 +185,6 @@ const { member, canManage } = defineProps<{
 const toast = useToast();
 const { mutateAsync: updateMember } = useUpdatePartyMember();
 const { promptRoll } = usePromptedRoll();
-const { ruleset } = useRuleset();
 // A 2024 form uses the character's own hit points, so its label reads the composed maximum.
 const { hp: ownHp } = useMemberHpMax(() => member);
 // Wildshape resolves stored discovery/pinned-form/wildshape_state monster ids,
@@ -316,13 +311,7 @@ async function doRevertWildshape() {
 }
 
 // ── Spell slots (Combat Wild Shape, Wild Resurgence) ──────────────────────────
-// Same derivation as the Features tab, so the slots offered here are the ones
-// the character sees there; the server spends from them when none are stored.
-const { characterClasses, classDefinitionFor, subclassDefinitionFor } = useClassDefinitionLookup(computed(() => member));
-const effectiveSlots = computed<SpellSlotEntry[]>(() =>
-  deriveEffectiveSpellSlots(member, characterClasses.value ?? [], ruleset.value, classDefinitionFor, subclassDefinitionFor),
-);
-const spendableSlots = computed(() => effectiveSlots.value.filter((slot) => slot.used < slot.max));
+const spendableSlots = computed(() => member.spell_slots.filter((slot) => slot.used < slot.max));
 
 // Combat Wild Shape needs a beast pool to heal; a 2024 form has none.
 const canCombatHeal = computed(() => rules.value.slotHealing && activeWildshape.value?.beast_hp !== null);
@@ -341,8 +330,7 @@ async function healWithSlot(slot: SpellSlotEntry) {
       partyMemberId: member.id,
       action: "slot_for_healing",
       slotLevel: slot.level,
-      slotPool: slotPool(slot),
-      slotTemplate: effectiveSlots.value,
+      slotPool: slot.pool,
       healing: result.total,
     });
     toast.success(`${activeWildshape.value?.beast_name ?? "Your form"} heals up to ${result.total} hit points.`);

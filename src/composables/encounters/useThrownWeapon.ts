@@ -38,6 +38,7 @@ export function useThrownWeapon() {
         quality: drop.quality,
         thrown: true,
         isIdentified: drop.identified,
+        attunedMemberId: drop.attunedMemberId,
       });
     } catch (e) {
       reportChatFailure(e, "drop the thrown weapon to the chat");

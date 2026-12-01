@@ -213,119 +213,45 @@
                 />
               </div>
 
-              <!-- Effects on this level -->
-              <div class="pl-14 space-y-1">
-                <div
-                  v-for="(fx, fi) in (lvl.effects ?? [])"
-                  :key="fi"
-                  class="flex items-center gap-1.5"
-                >
-                  <AppSelect v-model="fx.type" size="xs" tone="filled">
-                    <option value="note">Note</option>
-                    <option value="speed">Speed penalty</option>
-                    <option value="disadvantage_checks">Disadv. ability checks</option>
-                    <option value="disadvantage_saves">Disadv. saving throws</option>
-                    <option value="exhaustion">Exhaustion level</option>
-                    <option value="save">Saving throw</option>
-                  </AppSelect>
-                  <AppInput
-                    v-if="fx.type === 'speed'"
-                    :model-value="fx.value ?? null"
-                    type="number"
-                    size="xs"
-                    tone="muted"
-                    :block="false"
-                    class="w-16 text-right"
-                    placeholder="−10"
-                    @update:model-value="(v) => (fx.value = numOrUndef(v))"
-                  />
-                  <AppInput
-                    v-if="fx.type === 'exhaustion'"
-                    :model-value="fx.value ?? null"
-                    type="number"
-                    size="xs"
-                    tone="muted"
-                    align="center"
-                    :block="false"
-                    class="w-14"
-                    min="1"
-                    max="6"
-                    placeholder="1"
-                    @update:model-value="(v) => (fx.value = numOrUndef(v))"
-                  />
-                  <AppInput
-                    v-if="fx.type === 'disadvantage_checks' || fx.type === 'disadvantage_saves'"
-                    :model-value="fx.scope ?? null"
-                    type="text"
-                    size="xs"
-                    tone="muted"
-                    :block="false"
-                    class="w-36"
-                    placeholder="STR,DEX (blank = all)"
-                    @update:model-value="(v) => (fx.scope = strOrUndef(v))"
-                  />
-                  <!-- Save type: ability + DC formula -->
-                  <template v-if="fx.type === 'save'">
-                    <AppSelect
-                      :model-value="fx.ability ?? null"
-                      size="xs"
-                      tone="filled"
-                      class="w-16"
-                      @update:model-value="(v) => (fx.ability = v ?? undefined)"
-                    >
-                      <option :value="null">Ability</option>
-                      <option v-for="ab in SAVE_ABILITIES" :key="ab.value" :value="ab.value">{{ ab.label }}</option>
-                    </AppSelect>
-                    <span class="text-label text-muted-foreground shrink-0">DC</span>
-                    <AppInput
-                      :model-value="fx.dcBase ?? null"
-                      type="number"
-                      size="xs"
-                      tone="muted"
-                      align="center"
-                      :block="false"
-                      class="w-14"
-                      min="1"
-                      placeholder="10"
-                      title="Base DC value"
-                      @update:model-value="(v) => (fx.dcBase = numOrUndef(v))"
-                    />
-                    <AppCheckbox
-                      :model-value="fx.dcAddTracker ?? false"
-                      label-role="label"
-                      label="+VAL"
-                      title="Add current tracker value to DC"
-                      @update:model-value="fx.dcAddTracker = $event"
-                    />
-                  </template>
-                  <AppInput
-                    v-if="fx.type !== 'save'"
-                    v-model="fx.label"
-                    type="text"
-                    size="xs"
-                    tone="muted"
-                    :block="false"
-                    class="flex-1"
-                    placeholder="Shown on player sheet"
-                  />
-                  <AppButton
-                    variant="ghost"
-                    tone="danger"
-                    size="icon-xs"
-                    class="shrink-0"
-                    :icon="IconClose"
-                    @click="removeEffect(lvl, fi)"
-                  />
-                </div>
-                <AppButton
-                  variant="ghost"
-                  size="inline-caption"
-                  label="+ add effect"
-                  class="italic"
-                  @click="addEffect(lvl)"
+              <!-- Effects on this level: the engine's own, the editor features use -->
+              <div class="pl-14">
+                <PassiveListEditor
+                  :effects="lvl.effects ?? []"
+                  add-label="Add an effect to this level"
+                  @update:effects="(next) => (lvl.effects = next)"
                 />
               </div>
             </div>
+          </div>
+
+          <!-- ── Rests ────────────────────────────────────────────────────── -->
+          <div class="space-y-1.5">
+            <label class="text-eyebrow font-semibold text-muted-foreground">RESTS</label>
+            <div class="grid grid-cols-2 gap-3">
+              <div class="space-y-1.5">
+                <label class="text-label font-semibold text-muted-foreground">On a long rest, change by</label>
+                <AppInput
+                  :model-value="tracker.triggers?.onLongRest ?? null"
+                  type="number"
+                  tone="default"
+                  size="body"
+                  placeholder="No change"
+                  @update:model-value="(v) => setRestChange('onLongRest', v)"
+                />
+              </div>
+              <div class="space-y-1.5">
+                <label class="text-label font-semibold text-muted-foreground">On a short rest, change by</label>
+                <AppInput
+                  :model-value="tracker.triggers?.onShortRest ?? null"
+                  type="number"
+                  tone="default"
+                  size="body"
+                  placeholder="No change"
+                  @update:model-value="(v) => setRestChange('onShortRest', v)"
+                />
+              </div>
+            </div>
+            <p class="text-caption text-muted-foreground italic">Each character's value moves by this much when they take that rest, within the min and max. Leave blank for no change.</p>
           </div>
 
           <!-- ── DM Buttons ───────────────────────────────────────────────── -->
@@ -459,7 +385,9 @@ import RuleSheet from "@/components/rules/RuleSheet.vue";
 import { RULE_CATEGORIES } from "@/types/rule.types";
 import { markEdited } from "@/ai/provenance";
 import { deepEqual } from "@/lib/utils";
-import type { TrackerDef, TrackerLevel, DmButton, AbilityCode } from "@/types/rule.types";
+import { levelEffectsError } from "@/lib/rules/levelEffects";
+import { useToast } from "@/composables/useToast";
+import type { TrackerDef, DmButton, AbilityCode } from "@/types/rule.types";
 import PageHeader from "@/components/common/list/PageHeader.vue";
 import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
 import RichTextEditor from "@/components/common/richtext/RichTextEditor.vue";
@@ -468,16 +396,8 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
+import PassiveListEditor from "@/components/features/mechanics/PassiveListEditor.vue";
 import SegmentedControl from "@/components/common/controls/SegmentedControl.vue";
-
-const SAVE_ABILITIES = [
-  { value: "STR", label: "STR" },
-  { value: "DEX", label: "DEX" },
-  { value: "CON", label: "CON" },
-  { value: "INT", label: "INT" },
-  { value: "WIS", label: "WIS" },
-  { value: "CHA", label: "CHA" },
-] as const;
 
 const LEVEL_COLORS = [
   { value: "green",  label: "Green"  },
@@ -507,6 +427,7 @@ const createRule = useCreateRule();
 const updateRule = useUpdateRule();
 const deleteRule = useDeleteRule();
 const { confirm } = useConfirm();
+const toast = useToast();
 const saving = ref(false);
 
 const form = ref({
@@ -555,18 +476,23 @@ function onTypeChange() {
   }
 }
 
-// AppInput's model is fixed to `string | number | null` (no `undefined`), while
-// several tracker-effect fields are optional. These bridge AppInput's "no value"
-// sentinel (`null`, or `""` when the .number modifier isn't in play) back to the
-// `undefined` the domain types actually use.
+// AppInput's model is fixed to `string | number | null` (no `undefined`), while some
+// tracker fields are optional. This bridges AppInput's "no value" sentinel (`null`, or
+// `""` when the .number modifier isn't in play) back to the `undefined` the domain types use.
 function numOrUndef(v: string | number | null): number | undefined {
   if (v === null || v === "") return undefined;
   return Number(v);
 }
 
-function strOrUndef(v: string | number | null): string | undefined {
-  if (v === null || v === "") return undefined;
-  return String(v);
+// A rest's change is a whole number; blank is no change, which leaves the key off the saved tracker.
+function setRestChange(key: "onLongRest" | "onShortRest", v: string | number | null): void {
+  if (!tracker.value) return;
+  const next: NonNullable<TrackerDef["triggers"]> = { ...tracker.value.triggers };
+  const change = numOrUndef(v);
+  if (change === undefined || !Number.isFinite(change) || Math.trunc(change) === 0) delete next[key];
+  else next[key] = Math.trunc(change);
+  if (Object.keys(next).length === 0) delete tracker.value.triggers;
+  else tracker.value.triggers = next;
 }
 
 // Blank means "start at Min" (`start: undefined`), same reading
@@ -603,15 +529,6 @@ function removeLevel(idx: number) {
   tracker.value?.levels?.splice(idx, 1);
 }
 
-function addEffect(lvl: TrackerLevel) {
-  lvl.effects ??= [];
-  lvl.effects.push({ type: "note", label: "" });
-}
-
-function removeEffect(lvl: TrackerLevel, idx: number) {
-  lvl.effects?.splice(idx, 1);
-}
-
 function addButton() {
   if (!tracker.value) return;
   tracker.value.dmButtons ??= [];
@@ -625,6 +542,11 @@ function removeButton(idx: number) {
 // ── Save / Delete ────────────────────────────────────────────────────────────
 
 async function handleSave() {
+  const effectsError = levelEffectsError(tracker.value);
+  if (effectsError !== null) {
+    toast.error(effectsError);
+    return;
+  }
   saving.value = true;
   try {
     // Material edit to AI-drafted content flips the provenance flag.

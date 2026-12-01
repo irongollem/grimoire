@@ -57,11 +57,15 @@ export type SpellSlotEntry = {
   level: number; // 1–9
   max: number;
   used: number;
-  /** Legacy rows omit this and are treated as ordinary long-rest Spellcasting slots. */
-  pool?: "spellcasting" | "pact" | "temporary" | "feature";
-  /** Explicit recovery cadence for nonstandard pools. */
-  recovery?: "short" | "long" | "none";
+  pool: "spellcasting" | "pact" | "temporary";
+  recovery: "short" | "long" | "none";
 };
+
+/** One custom rule's current effects on a character, as `public.rule_effects` answers them. */
+export type RuleEffectsRow = { rule_id: string; label: string | null; value: number | null; effects: unknown };
+
+/** What is spent of one feature pool, and how it comes back: all on a short or long rest, `short_rest_regain` of a long-rest pool on a short one. */
+export type ResourceUse = { used: number; rest: "short" | "long"; short_rest_regain?: number };
 
 /** What one skill's proficiency was before a level changed it; `null` when the skill had no entry. */
 export type LevelSkillChange = {
@@ -157,12 +161,12 @@ type PartyMemberNarrowed =
   | "saving_throw_proficiencies"
   | "conditions"
   | "coins"
-  | "spell_slots"
-  | "class_resources"
+  | "spell_slots_used"
+  | "temporary_spell_slots"
+  | "resources_used"
   | "class_choices"
   | "active_infusions"
   | "custom_attacks"
-  | "level_choices"
   | "concentration"
   | "wildshape_state"
   | "portrait_focal_point"
@@ -195,17 +199,13 @@ type PartyMemberLoose =
   | "physical_description"
   | "player_description"
   | "experience_points"
-  | "hit_dice_remaining"
-  | "wildshapes_used"
-  | "wildshape_reset";
+  | "wildshapes_used";
 
 type PartyMemberRow = Tables<"party_members">;
 
 /**
  * What the columns mean beyond their type:
  * - `assumed_from_id`: The DM-offered character this one was copied from by "Play this character"; null otherwise.
- * - `unspent_levels`: Levels the character holds and has not given to a class (a classless character's, a removed
- *   class's).
  * - `doll_requested_at`: When the player asked the DM to draw their doll (#975); null = no open ask.
  * - `senses`: Senses beyond the species' own ("darkvision 60 ft., blindsight 10 ft."); the battle map reads the
  *   ranges.
@@ -244,6 +244,11 @@ export type PartyMember = Omit<PartyMemberRow, PartyMemberNarrowed | PartyMember
      * select it by name; `*` does not include it. Never written.
      */
     origin_grants: OriginGrants;
+    /**
+     * What the custom rules of its table do to the character now (`public.rule_effects`, a computed field like `level`). The effects are
+     * a DM's JSON: read them with `parseRuleEffects`. `label` is null for a rule the DM keeps hidden. Never written.
+     */
+    rule_effects: RuleEffectsRow[];
     /** Generated paper doll (jsonb, shape in @edge-shared/paperDoll/types.ts); never trust it, read with parseDollSheets. */
     doll?: unknown;
     portrait_focal_point?: { x: number; y: number } | null;
@@ -252,17 +257,28 @@ export type PartyMember = Omit<PartyMemberRow, PartyMemberNarrowed | PartyMember
     conditions: AppliedCondition[];
     /** The purse, in the campaign's own denominations (#934). */
     coins: Coins;
+    /**
+     * The character's slots: maxima from its class rows, what is spent from the row (`public.spell_slots`, a computed field like
+     * `level`), so a query must select it by name; `*` does not include it. Never written: a pip is `set_spell_slot_used`, a cast
+     * or a rest its own function.
+     */
     spell_slots: SpellSlotEntry[];
-    /** Keyed by `FeatureUses.key`. `short_rest_regain` is what a short rest returns to a long-rest pool. */
-    class_resources: Record<
-      string,
-      { current: number; max: number; rest: "short" | "long" | "none"; short_rest_regain?: number }
-    >;
+    /** What `spell_slots` reads, by "pool:level" and by slot level. Read `spell_slots`. */
+    spell_slots_used: Record<string, number>;
+    temporary_spell_slots: Record<string, number>;
+    /**
+     * Feature uses spent, by `FeatureUses.key`; no entry is none spent. Written by `use_resource`, a cast or a rest, never with the
+     * row. How the uses come back is recorded when they are spent; the maxima are the pools the held features give (`resourcePools`).
+     */
+    resources_used: Record<string, ResourceUse>;
     class_choices: Record<string, Json | undefined>;
     active_infusions: { name: string; inv_item_id: string | null }[];
     /** Player-defined attack buttons not derived from equipment (companion attacks, etc. — #568). */
     custom_attacks: CustomAttack[];
+    /** What each spent level gave, from its grant (`public.level_choices`, a computed field like `level`). Never written: a level-up records it. */
     level_choices: LevelChoices;
+    /** Levels the character holds and has not spent (`public.unspent_levels`, a computed field like `level`). Never written: the DM grants them. */
+    unspent_levels: number;
     concentration?: ConcentrationState | null;
     wildshape_state?: WildshapeState | null;
   };
@@ -276,15 +292,13 @@ export type ConcentrationState = {
 };
 
 /**
- * `level` is derived (the class rows plus `unspent_levels`), so it is never written; a character's classes are its
- * `character_classes` rows. `unspent_levels` defaults to 0 and is set only for a character created without a class.
+ * `level` is derived (the class rows plus the levels held unspent), so it is never written; a character's classes are its
+ * `character_classes` rows and its levels its `level_grants` (the database gives a new character its first).
  */
-export type PartyMemberInsert = Omit<PartyMember, "id" | "user_id" | "owner_user_id" | "is_dm_managed" | "assumed_from_id" | "created_at" | "updated_at" | "level_choices" | "ruleset" | "level" | "proficiency_bonus" | "origin_grants" | "unspent_levels" | "days_without_food" | "doll"> & {
-  unspent_levels?: number;
+export type PartyMemberInsert = Omit<PartyMember, "id" | "user_id" | "owner_user_id" | "is_dm_managed" | "assumed_from_id" | "created_at" | "updated_at" | "level_choices" | "ruleset" | "level" | "proficiency_bonus" | "origin_grants" | "spell_slots" | "spell_slots_used" | "temporary_spell_slots" | "resources_used" | "rule_effects" | "unspent_levels" | "days_without_food" | "doll"> & {
   owner_user_id?: string | null;
   /** The column's default (0) for a new character: nobody starts out hungry. */
   days_without_food?: number;
-  level_choices?: LevelChoices;
   ruleset: RulesetKey;
 };
 /**

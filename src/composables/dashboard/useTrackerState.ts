@@ -19,11 +19,9 @@ async function fetchTrackerStates(campaignId: string): Promise<TrackerState[]> {
 async function upsertTrackerState(
   state: Omit<TrackerState, "id" | "updated_at">,
 ): Promise<TrackerState> {
-  // Use the appropriate unique constraint depending on the source
-  const conflictCol = state.rule_key ? "party_member_id,rule_key" : "party_member_id,rule_id";
   const { data, error } = await supabase
     .from("party_member_tracker_state")
-    .upsert(state, { onConflict: conflictCol })
+    .upsert(state, { onConflict: "party_member_id,rule_id" })
     .select()
     .single();
   if (error) throw error;
@@ -44,15 +42,8 @@ export function useTrackerStates(enabled: () => boolean = () => true) {
   });
 }
 
-function findTrackerRow(
-  rows: TrackerState[],
-  partyMemberId: string,
-  ruleKey?: string | null,
-  ruleId?: string | null,
-): TrackerState | undefined {
-  return ruleKey
-    ? rows.find((r) => r.party_member_id === partyMemberId && r.rule_key === ruleKey)
-    : rows.find((r) => r.party_member_id === partyMemberId && r.rule_id === ruleId);
+function findTrackerRow(rows: TrackerState[], partyMemberId: string, ruleId: string): TrackerState | undefined {
+  return rows.find((r) => r.party_member_id === partyMemberId && r.rule_id === ruleId);
 }
 
 /** Set a tracker value (upsert). Used by DM buttons and trigger hooks. */
@@ -61,8 +52,13 @@ export function useSetTrackerValue() {
   const campaign = useCampaignStore();
   return useMutation({
     mutationFn: (state: Omit<TrackerState, "id" | "updated_at">) => upsertTrackerState(state),
+    // The character's `rule_effects` follow the value, so the party reads that carry them are read again.
     onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: [KEY, campaign.activeCampaignId] }),
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: [KEY, campaign.activeCampaignId] }),
+        queryClient.invalidateQueries({ queryKey: ["party"] }),
+        queryClient.invalidateQueries({ queryKey: ["my-characters"] }),
+      ]),
   });
 }
 
@@ -74,8 +70,7 @@ export function useApplyTrackerDelta() {
 
   return async (opts: {
     partyMemberId: string;
-    ruleKey?: string;
-    ruleId?: string;
+    ruleId: string;
     delta: number;
     setValue?: number;
     min: number;
@@ -92,15 +87,14 @@ export function useApplyTrackerDelta() {
       // delta button press counts up from its starting value, not from min
       // (and never from a bare 0 — a Lucidity track starting at 8 pressing
       // "-1" must land on 7, not -1).
-      const current = findTrackerRow(rows, opts.partyMemberId, opts.ruleKey, opts.ruleId)?.value
+      const current = findTrackerRow(rows, opts.partyMemberId, opts.ruleId)?.value
         ?? trackerInitialValue({ min: opts.min, max: opts.max, start: opts.start });
       clamped = Math.max(opts.min, Math.min(opts.max, current + opts.delta));
     }
     await set({
       party_member_id: opts.partyMemberId,
       campaign_id: campaign.activeCampaignId!,
-      rule_key: opts.ruleKey ?? null,
-      rule_id: opts.ruleId ?? null,
+      rule_id: opts.ruleId,
       value: clamped,
     });
   };

@@ -73,7 +73,7 @@ Gaps found:
 
 **Duplicated data.** `ai_provenance` appears on 30 tables and `provenance` on 18, and `image_provenance` also records by storage key (epic #935). That is intentional (registry by key, column by row) but is the largest duplication. `portrait_focal_point`/`image_focal_point`/`focal_point` are three names for the same shape on about 30 tables; naming only, no cost.
 
-**Bulky documents that rows carry.** `encounters.combatants` and `.events`, `encounter_state.combatants_live`, `party_members` (11 jsonb columns on a warm table), `ai_generation_jobs.request_json/result_json`, `document_imports.extracted`, `dungeon_maps.layers`. `party_members` is the one worth watching: any list that selects `*` pulls `doll`, `class_resources`, `level_choices`, `wildshape_state`. The 2.2 slim-list pattern (narrow select) is the answer, not a schema change.
+**Bulky documents that rows carry.** `encounters.combatants` and `.events`, `encounter_state.combatants_live`, `party_members` (11 jsonb columns on a warm table), `ai_generation_jobs.request_json/result_json`, `document_imports.extracted`, `dungeon_maps.layers`. `party_members` is the one worth watching: any list that selects `*` pulls `doll`, `resources_used`, `level_choices`, `wildshape_state`. The 2.2 slim-list pattern (narrow select) is the answer, not a schema change.
 
 ## 3. Indexes (B)
 

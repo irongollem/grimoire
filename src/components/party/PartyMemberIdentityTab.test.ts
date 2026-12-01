@@ -31,6 +31,7 @@ function mountTab(multiclassLabel: string, level: number, over: Record<string, u
       disguiseSubraceOptions: [],
       multiclassLabel,
       level,
+      unspentLevels: 1,
       memberId: "m1",
       profBonus: 2,
       allSpeciesMap: {},
@@ -60,10 +61,16 @@ describe("PartyMemberIdentityTab class display", () => {
     expect(wrapper.findAll("option").map((o) => o.text())).not.toContain("— None —");
   });
 
-  it("says plainly that a classless character has no class yet and points at Level Up", () => {
+  it("says plainly that a classless character has no class yet and points at Level Up while it holds a level", () => {
     const wrapper = mountTab("", 1);
     expect(wrapper.text()).toContain("No class yet");
     expect(wrapper.text()).toContain("Level Up");
+  });
+
+  // Bug caught: the link was always on, so a character with no level to spend opened a level-up that could not run.
+  it("offers no Level Up link when the character holds no level", () => {
+    const wrapper = mountTab("Fighter 3", 3, { unspentLevels: 0 });
+    expect(wrapper.text()).not.toContain("Level Up");
   });
 });
 

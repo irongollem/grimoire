@@ -71,6 +71,8 @@ insert into public.custom_subclasses (id, user_id, campaign_id, class_name, subc
 insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset, max_hp, current_hp)
 select pg_temp.u(v.id), pg_temp.u('01'), pg_temp.u('01'), pg_temp.u('c1'), 'Zzs ' || v.id, '2024', 20, 20
 from (values ('e1', 1), ('e3', 1), ('e4', 2), ('e5', 1), ('e6', 1), ('e7', 1)) as v(id, lvl);
+-- e4 holds the level its level-up spends.
+select private.add_levels(pg_temp.u('e4'), 1, 'start', null);
 
 insert into public.character_classes (id, party_member_id, class_name, levels, is_primary, class_definition_id, class_definition_kind)
 select pg_temp.u(replace(v.m, 'e', 'a')), pg_temp.u(v.m), v.cls, v.lvl, true, sc.id, 'system'
@@ -243,6 +245,8 @@ insert into public.custom_subclasses (id, user_id, campaign_id, class_name, subc
                       'Arctic', jsonb_build_object('3', jsonb_build_array(pg_temp.t('b3')))));
 insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset, max_hp, current_hp)
 select pg_temp.u(v), pg_temp.u('01'), pg_temp.u('01'), pg_temp.u('c1'), 'Zzs ' || v, '2024', 20, 20 from unnest(array['e8', 'e9']) v;
+-- Both hold the level their level-up would spend.
+select private.add_levels(pg_temp.u(v), 1, 'start', null) from unnest(array['e8', 'e9']) v;
 insert into public.character_classes (id, party_member_id, class_name, levels, is_primary, class_definition_id, class_definition_kind,
   subclass_name, subclass_definition_id)
 select pg_temp.u(replace(m, 'e', 'a')), pg_temp.u(m), 'Cleric', 2, true, sc.id, 'system', 'Zzs Land', pg_temp.u('d6')
@@ -254,8 +258,9 @@ insert into public.custom_subclasses (id, user_id, campaign_id, class_name, subc
   (pg_temp.u('d7'), null, null, 'Cleric', 'Zzs Lords', '2024',
    jsonb_build_object('Air', jsonb_build_object('1', jsonb_build_array(pg_temp.t('b4')))),
    jsonb_build_object('Air', jsonb_build_object('1', jsonb_build_array(pg_temp.t('b7')))));
-insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, unspent_levels, ruleset, max_hp, current_hp)
-values (pg_temp.u('ea'), pg_temp.u('01'), pg_temp.u('01'), pg_temp.u('c1'), 'Zzs ea', 1, '2024', 20, 20);
+insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset, max_hp, current_hp)
+values (pg_temp.u('ea'), pg_temp.u('01'), pg_temp.u('01'), pg_temp.u('c1'), 'Zzs ea', '2024', 20, 20);
+select private.add_levels(pg_temp.u('ea'), 1, 'start', null);
 
 -- A grant the class cannot hold yet (a level-9 spell on a Wizard subclass tier 3).
 insert into public.spells (id, user_id, campaign_id, name, level, classes, ruleset)
@@ -267,6 +272,7 @@ insert into public.custom_subclasses (id, user_id, campaign_id, class_name, subc
 insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset, max_hp, current_hp)
 select pg_temp.u(v.id), pg_temp.u('01'), pg_temp.u('01'), pg_temp.u('c1'), 'Zzs ' || v.id, '2024', 20, 20
 from (values ('eb', 2), ('ec', 1), ('ed', 17)) as v(id, lvl);
+select private.add_levels(pg_temp.u('eb'), 1, 'start', null);
 insert into public.character_classes (id, party_member_id, class_name, levels, is_primary, class_definition_id, class_definition_kind,
   subclass_name, subclass_definition_id)
 select pg_temp.u(replace(v.m, 'e', 'a')), pg_temp.u(v.m), 'Wizard', v.lvl, true, sc.id, 'system', 'Zzs ' || v.sub, pg_temp.u(v.d)
@@ -316,7 +322,8 @@ select throws_like(format($$
     jsonb_build_object('op', 'update', 'id', %L, 'levels', 3, 'subclass_variant', 'Nope'),
     jsonb_build_array(jsonb_build_object('spell_id', %L, 'is_prepared', true)))
 $$, pg_temp.t('e9'), pg_temp.t('a9'), pg_temp.t('bb')), '%not an option%', 'an invalid variant through the RPC is refused');
-select is((select public.level(pm) from public.party_members pm where pm.id = pg_temp.u('e9')), 2, 'and the character is still level 2');
+select is((select public.level(pm)::text || ' / ' || public.unspent_levels(pm) from public.party_members pm where pm.id = pg_temp.u('e9')), '3 / 1',
+  'and the character is still level 2 spent, with its level unspent');
 select is((select count(*) from public.character_spells where party_member_id = pg_temp.u('e9')), 0::bigint, 'with no spell written');
 
 -- ── A grant the class cannot hold yet ────────────────────────────────────────
@@ -384,10 +391,10 @@ select ok((select not always_prepared from pg_temp.rows_of('ea') where spell_id 
 -- A de-level never takes a character's last level, so the Cleric is given a second, which chose the option.
 reset role;
 update public.character_classes set levels = 2 where party_member_id = pg_temp.u('ea');
-update public.party_members set level_choices = jsonb_build_object('2', jsonb_build_object(
+insert into public.level_grants (party_member_id, source, level, record)
+values (pg_temp.u('ea'), 'start', 2, jsonb_build_object(
   'class_name', 'Cleric', 'is_new_class', false, 'hp_gained', 0, 'subclass_variant', 'Air',
-  'class_definition_id', (select class_definition_id::text from public.character_classes where party_member_id = pg_temp.u('ea'))))
- where id = pg_temp.u('ea');
+  'class_definition_id', (select class_definition_id::text from public.character_classes where party_member_id = pg_temp.u('ea'))));
 set local role authenticated;
 select pg_temp.as_user();
 select lives_ok(format($$ select public.apply_de_level(%L, (select sum(levels)::int from public.character_classes where party_member_id = %L)) $$, pg_temp.t('ea'), pg_temp.t('ea')),

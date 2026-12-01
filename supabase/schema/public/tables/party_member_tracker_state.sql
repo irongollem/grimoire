@@ -8,11 +8,9 @@ CREATE TABLE public.party_member_tracker_state (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     party_member_id uuid NOT NULL,
     campaign_id uuid NOT NULL,
-    rule_key text,
-    rule_id uuid,
+    rule_id uuid NOT NULL,
     value integer DEFAULT 0 NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT tracker_state_source_check CHECK (((rule_key IS NOT NULL) <> (rule_id IS NOT NULL)))
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 --
@@ -20,12 +18,6 @@ CREATE TABLE public.party_member_tracker_state (
 --
 ALTER TABLE ONLY public.party_member_tracker_state
     ADD CONSTRAINT party_member_tracker_state_party_member_id_rule_id_key UNIQUE (party_member_id, rule_id);
-
---
--- Name: party_member_tracker_state party_member_tracker_state_party_member_id_rule_key_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-ALTER TABLE ONLY public.party_member_tracker_state
-    ADD CONSTRAINT party_member_tracker_state_party_member_id_rule_key_key UNIQUE (party_member_id, rule_key);
 
 --
 -- Name: party_member_tracker_state party_member_tracker_state_pkey; Type: CONSTRAINT; Schema: public; Owner: -
@@ -100,34 +92,34 @@ CREATE POLICY party_member_tracker_state_delete ON public.party_member_tracker_s
 -- Name: party_member_tracker_state party_member_tracker_state_insert; Type: POLICY; Schema: public; Owner: -
 --
 CREATE POLICY party_member_tracker_state_insert ON public.party_member_tracker_state FOR INSERT WITH CHECK ((private.is_campaign_dm(campaign_id) OR ((EXISTS ( SELECT 1
-   FROM public.campaign_members
-  WHERE ((campaign_members.campaign_id = party_member_tracker_state.campaign_id) AND (campaign_members.user_id = ( SELECT auth.uid() AS uid)) AND (campaign_members.party_member_id = party_member_tracker_state.party_member_id)))) AND ((rule_id IS NULL) OR (EXISTS ( SELECT 1
-   FROM public.rules
-  WHERE ((rules.id = party_member_tracker_state.rule_id) AND rules.is_player_visible)))))));
+   FROM public.campaign_members cm
+  WHERE ((cm.campaign_id = party_member_tracker_state.campaign_id) AND (cm.user_id = ( SELECT auth.uid() AS uid)) AND (cm.party_member_id = party_member_tracker_state.party_member_id)))) AND (EXISTS ( SELECT 1
+   FROM public.rules r
+  WHERE ((r.id = party_member_tracker_state.rule_id) AND r.is_player_visible))))));
 
 --
 -- Name: party_member_tracker_state party_member_tracker_state_select; Type: POLICY; Schema: public; Owner: -
 --
 CREATE POLICY party_member_tracker_state_select ON public.party_member_tracker_state FOR SELECT USING ((private.is_campaign_dm(campaign_id) OR (EXISTS ( SELECT 1
-   FROM public.campaigns
-  WHERE ((campaigns.id = party_member_tracker_state.campaign_id) AND (campaigns.user_id = ( SELECT auth.uid() AS uid))))) OR ((EXISTS ( SELECT 1
-   FROM public.campaign_members
-  WHERE ((campaign_members.campaign_id = party_member_tracker_state.campaign_id) AND (campaign_members.user_id = ( SELECT auth.uid() AS uid))))) AND ((rule_id IS NULL) OR (EXISTS ( SELECT 1
-   FROM public.rules
-  WHERE ((rules.id = party_member_tracker_state.rule_id) AND rules.is_player_visible)))))));
+   FROM public.campaigns c
+  WHERE ((c.id = party_member_tracker_state.campaign_id) AND (c.user_id = ( SELECT auth.uid() AS uid))))) OR ((EXISTS ( SELECT 1
+   FROM public.campaign_members cm
+  WHERE ((cm.campaign_id = party_member_tracker_state.campaign_id) AND (cm.user_id = ( SELECT auth.uid() AS uid))))) AND (EXISTS ( SELECT 1
+   FROM public.rules r
+  WHERE ((r.id = party_member_tracker_state.rule_id) AND r.is_player_visible))))));
 
 --
 -- Name: party_member_tracker_state party_member_tracker_state_update; Type: POLICY; Schema: public; Owner: -
 --
 CREATE POLICY party_member_tracker_state_update ON public.party_member_tracker_state FOR UPDATE USING ((private.is_campaign_dm(campaign_id) OR ((EXISTS ( SELECT 1
-   FROM public.campaign_members
-  WHERE ((campaign_members.campaign_id = party_member_tracker_state.campaign_id) AND (campaign_members.user_id = ( SELECT auth.uid() AS uid)) AND (campaign_members.party_member_id = party_member_tracker_state.party_member_id)))) AND ((rule_id IS NULL) OR (EXISTS ( SELECT 1
-   FROM public.rules
-  WHERE ((rules.id = party_member_tracker_state.rule_id) AND rules.is_player_visible))))))) WITH CHECK ((private.is_campaign_dm(campaign_id) OR ((EXISTS ( SELECT 1
-   FROM public.campaign_members
-  WHERE ((campaign_members.campaign_id = party_member_tracker_state.campaign_id) AND (campaign_members.user_id = ( SELECT auth.uid() AS uid)) AND (campaign_members.party_member_id = party_member_tracker_state.party_member_id)))) AND ((rule_id IS NULL) OR (EXISTS ( SELECT 1
-   FROM public.rules
-  WHERE ((rules.id = party_member_tracker_state.rule_id) AND rules.is_player_visible)))))));
+   FROM public.campaign_members cm
+  WHERE ((cm.campaign_id = party_member_tracker_state.campaign_id) AND (cm.user_id = ( SELECT auth.uid() AS uid)) AND (cm.party_member_id = party_member_tracker_state.party_member_id)))) AND (EXISTS ( SELECT 1
+   FROM public.rules r
+  WHERE ((r.id = party_member_tracker_state.rule_id) AND r.is_player_visible)))))) WITH CHECK ((private.is_campaign_dm(campaign_id) OR ((EXISTS ( SELECT 1
+   FROM public.campaign_members cm
+  WHERE ((cm.campaign_id = party_member_tracker_state.campaign_id) AND (cm.user_id = ( SELECT auth.uid() AS uid)) AND (cm.party_member_id = party_member_tracker_state.party_member_id)))) AND (EXISTS ( SELECT 1
+   FROM public.rules r
+  WHERE ((r.id = party_member_tracker_state.rule_id) AND r.is_player_visible))))));
 
 --
 -- Name: TABLE party_member_tracker_state; Type: ACL; Schema: public; Owner: -

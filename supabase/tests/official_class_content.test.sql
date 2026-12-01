@@ -56,9 +56,9 @@ insert into public.custom_subclasses (id, user_id, class_name, subclass_name, so
   ('97600000-0000-4000-8000-0000000000b4', null, 'Wizard', 'Official 2014 School', 'srd-2014', '2014');
 
 -- A 2014 character of Ann's, a Wizard on the built-in class.
-insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset, class_choices, level_choices) values
+insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset, class_choices) values
   ('97600000-0000-4000-8000-0000000000e1', '97600000-0000-4000-8000-000000000001', '97600000-0000-4000-8000-000000000001',
-   null, 'Ann''s wizard', '2014', '{}'::jsonb, '{}'::jsonb);
+   null, 'Ann''s wizard', '2014', '{}'::jsonb);
 insert into public.character_classes (id, party_member_id, class_name, levels, is_primary, class_definition_id, class_definition_kind)
 values ('97600000-0000-4000-8000-0000000000d1', '97600000-0000-4000-8000-0000000000e1', 'Wizard', 3, true,
   (select id from public.system_classes where ruleset = '2014' and class_name = 'Wizard'), 'system');

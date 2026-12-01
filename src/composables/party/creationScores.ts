@@ -54,9 +54,10 @@ export function scoresAfterBonuses(input: ScoreBonusInput): Record<AbilityKey, n
 export const CLASSLESS_HP = 8;
 
 /**
- * What a new character is saved with before it has a class: its final scores, 8 hit points and its one level held
- * unspent. No class row and no `level_choices` come with it: the level-up that spends the level writes both, so a
- * character made as a Fighter and one who took Fighter later are the same character.
+ * What a new character is saved with before it has a class: its final scores and 8 hit points. Its first level is not
+ * written here: the database gives every new character one, held unspent. No class row and no level record come with
+ * it: the level-up that spends the level writes both, so a character made as a Fighter and one who took Fighter later
+ * are the same character.
  */
 export function classlessStart(input: { scores: Record<AbilityKey, number>; speed: number }) {
   return {
@@ -66,7 +67,5 @@ export function classlessStart(input: { scores: Record<AbilityKey, number>; spee
     speed: input.speed,
     // The EXTRA on top of the DEX mod (feat or special bonuses), not the total: a fresh character has none.
     initiative_bonus: 0,
-    hit_dice_remaining: 1,
-    unspent_levels: 1,
   };
 }

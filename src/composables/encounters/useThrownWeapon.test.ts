@@ -21,4 +21,11 @@ describe("throwing a weapon held on a base (#1359)", () => {
     await useThrownWeapon().throwWeapon(axe, null);
     expect(mocks.sendItemDrop.mock.calls[0][1]).toBe("srd_flame_tongue@srd_handaxe");
   });
+
+  // Bug caught (#1372): the drop not saying who was attuned, so the weapon came back without its magic.
+  it("says who stays attuned to it", async () => {
+    const axe = { id: "a1", name: "Flame Tongue", quantity: 1, item_id: null, library_item_id: "srd_flame_tongue", base_library_item_id: "srd_handaxe", quality: "standard", is_attuned: true, carried_by: "pm-1" } as PartyInventoryItem;
+    await useThrownWeapon().throwWeapon(axe, null);
+    expect(mocks.sendItemDrop.mock.calls[0][4]).toMatchObject({ attunedMemberId: "pm-1" });
+  });
 });

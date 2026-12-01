@@ -3,19 +3,20 @@ import type { GrantedFeature } from "@/rules/features/characterFeatures";
 import type { DamageRider, FeatureMechanics } from "@/rules/features/mechanics.types";
 import type { AttackShape } from "@/rules/features/resolve";
 import type { RulesetKey } from "@/types/ruleset.types";
+import type { SpellSlotEntry } from "@/types/party.types";
 import type { Json } from "@/types/database.generated";
 import { NO_CASTING, type PlayerSheets } from "../playerSheet";
 import { sheetsOf } from "@/test/playerSheets";
 import { catalogueRow, grantedFromCatalogue, type ClassHeld } from "@/test/catalogueGrants";
 import { allyWeaponDice, alwaysOnRiders, oncePerTurnRiders, smiteFor, unconditionalOnceDice, weighedSneakDice } from "./riders";
 
-function sheetOf(granted: readonly GrantedFeature[], over: { ruleset?: RulesetKey; slots?: { level: number; max: number; used: number }[]; resources?: Record<string, Json | undefined> } = {}): PlayerSheets {
+function sheetOf(granted: readonly GrantedFeature[], over: { ruleset?: RulesetKey; slots?: SpellSlotEntry[]; resources?: Record<string, Json | undefined> } = {}): PlayerSheets {
   return sheetsOf({
     members: [{
-      id: "pm-1", ruleset: over.ruleset ?? "2014", class_choices: {},
+      id: "pm-1", ruleset: over.ruleset ?? "2014", class_choices: {}, rule_effects: [],
       str: 16, dex: 14, con: 12, int: 10, wis: 10, cha: 14, proficiency_bonus: 4, saving_throw_proficiencies: [], speed: 30, levels_spent: 11, custom_attacks: [],
-      spell_slots: over.slots ?? [{ level: 1, max: 4, used: 0 }, { level: 2, max: 3, used: 0 }],
-      wildshape_state: null, ...(over.resources === undefined ? {} : { class_resources: over.resources as never }),
+      spell_slots: over.slots ?? [{ level: 1, max: 4, used: 0, pool: "spellcasting", recovery: "long" }, { level: 2, max: 3, used: 0, pool: "spellcasting", recovery: "long" }],
+      wildshape_state: null, resources_used: over.resources === undefined ? {} : over.resources as never,
     }],
     inventory: [], items: [], beasts: [], casting: NO_CASTING,
     granted: { "pm-1": granted },
@@ -129,7 +130,7 @@ describe("oncePerTurnRiders: Sneak Attack and its kind", () => {
 describe("smiteFor: a rider that costs a spell slot", () => {
   // PHB 2014 "Divine Smite": 2d8 at a 1st-level slot, +1d8 per level above, +1d8 against a fiend or an undead. Bug caught: the undead die on every hit, or the lowest slot not taken.
   it("spends the lowest unspent slot for the slot dice and adds the rider that rides with it against the right target", () => {
-    const sheets = sheetOf(official("2014", [{ className: "Paladin", levels: 5 }]), { slots: [{ level: 1, max: 2, used: 2 }, { level: 2, max: 2, used: 0 }] });
+    const sheets = sheetOf(official("2014", [{ className: "Paladin", levels: 5 }]), { slots: [{ level: 1, max: 2, used: 2, pool: "spellcasting", recovery: "long" }, { level: 2, max: 2, used: 0, pool: "spellcasting", recovery: "long" }] });
     expect(smiteFor(sheets, "pm-1", melee, "humanoid")).toEqual({ slotLevel: 2, dice: [{ dice: "3d8", type: "radiant" }], needsBonusAction: false, free: null });
     expect(smiteFor(sheets, "pm-1", melee, "undead")?.dice).toEqual([{ dice: "3d8", type: "radiant" }, { dice: "1d8", type: "radiant" }]);
     expect(smiteFor(sheets, "pm-1", { kind: "unarmed" }, "undead")).toBeNull();
@@ -139,21 +140,21 @@ describe("smiteFor: a rider that costs a spell slot", () => {
   it("casts the 2024 smite free while the use is left and with a slot after, needing the Bonus Action", () => {
     const fresh = sheetOf(official("2024", [{ className: "Paladin", levels: 5 }]), { ruleset: "2024" });
     expect(smiteFor(fresh, "pm-1", melee, null)).toMatchObject({ slotLevel: null, dice: [{ dice: "2d8", type: "radiant" }], needsBonusAction: true, free: expect.objectContaining({ action: null }) });
-    const used = sheetOf(official("2024", [{ className: "Paladin", levels: 5 }]), { ruleset: "2024", resources: { paladins_smite: { current: 0, max: 1, rest: "long" } } });
+    const used = sheetOf(official("2024", [{ className: "Paladin", levels: 5 }]), { ruleset: "2024", resources: { paladins_smite: { used: 1, rest: "long" } } });
     expect(smiteFor(used, "pm-1", melee, null)).toMatchObject({ slotLevel: 1, free: null });
   });
 
   // Bug caught: any ready free cast paying for the smite, so a free Misty Step bought a smite with no slot left and spent its own use.
   it("does not let a free cast of another spell pay for a smite", () => {
     const step = homebrew("Fey Step", { uses: { key: "fey_step", label: "Fey Step", amount: { kind: "fixed", value: 1 }, recharge: "long", pool: false, free_spell: "srd_misty-step" } });
-    const spent = { paladins_smite: { current: 0, max: 1, rest: "long" } };
-    const sheets = sheetOf([...official("2024", [{ className: "Paladin", levels: 5 }]), step], { ruleset: "2024", resources: spent, slots: [{ level: 1, max: 2, used: 2 }] });
+    const spent = { paladins_smite: { used: 1, rest: "long" } };
+    const sheets = sheetOf([...official("2024", [{ className: "Paladin", levels: 5 }]), step], { ruleset: "2024", resources: spent, slots: [{ level: 1, max: 2, used: 2, pool: "spellcasting", recovery: "long" }] });
     expect(smiteFor(sheets, "pm-1", melee, null)).toBeNull();
   });
 
   // No slot and no free cast: no smite. Bug caught: a smite offered with nothing to pay it.
   it("is none with no slot left and no free cast", () => {
-    expect(smiteFor(sheetOf(official("2014", [{ className: "Paladin", levels: 5 }]), { slots: [{ level: 1, max: 2, used: 2 }] }), "pm-1", melee, null)).toBeNull();
+    expect(smiteFor(sheetOf(official("2014", [{ className: "Paladin", levels: 5 }]), { slots: [{ level: 1, max: 2, used: 2, pool: "spellcasting", recovery: "long" }] }), "pm-1", melee, null)).toBeNull();
   });
 
   // A smite and the rider that rides with it are the ally's choice and follow the smite: neither needs `auto`.

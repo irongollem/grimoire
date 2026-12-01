@@ -19,6 +19,8 @@ declare
   -- refuse anything else anyway.
   v_quality text := case when p_meta->>'quality' in ('ruined', 'poor', 'standard', 'fine', 'masterwork')
                          then p_meta->>'quality' else 'standard' end;
+  -- Throwing a weapon does not end attunement, so the character who was attuned to it still is when they pick it up.
+  v_attuned boolean := coalesce(p_party_member_id::text = p_meta->>'attuned_member_id', false);
   v_existing uuid;
 begin
   if v_item_id is not null or v_library_item_id is not null then
@@ -33,6 +35,7 @@ begin
       and quality = v_quality
       and not is_equipped
       and is_identified = v_identified
+      and is_attuned = v_attuned
       and is_container = v_container
     limit 1;
   end if;
@@ -44,11 +47,11 @@ begin
   else
     insert into public.party_inventory
       (campaign_id, user_id, item_id, library_item_id, base_library_item_id, name, quantity, carried_by, location,
-       is_container, is_identified, quality)
+       is_container, is_identified, is_attuned, quality)
     values (
       p_campaign_id, p_user_id, v_item_id, v_library_item_id, v_base,
       p_meta->>'item_name', p_qty, p_party_member_id, 'backpack',
-      v_container, v_identified, v_quality
+      v_container, v_identified, v_attuned, v_quality
     );
   end if;
 end;

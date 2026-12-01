@@ -18,15 +18,12 @@ export function useWildShapeExchange() {
       action,
       slotLevel,
       slotPool = "spellcasting",
-      slotTemplate,
       healing = null,
     }: {
       partyMemberId: string;
       action: WildShapeExchangeAction;
       slotLevel: number;
-      slotPool?: NonNullable<SpellSlotEntry["pool"]>;
-      /** The effective slots, which the server spends from when the character has none stored yet. */
-      slotTemplate: SpellSlotEntry[];
+      slotPool?: SpellSlotEntry["pool"];
       healing?: number | null;
     }) => {
       const { data, error } = await supabase.rpc("exchange_wild_shape", {
@@ -34,7 +31,6 @@ export function useWildShapeExchange() {
         p_action: action,
         p_slot_level: slotLevel,
         p_slot_pool: slotPool,
-        p_slot_template: slotTemplate,
         p_healing: healing ?? undefined,
       });
       if (error) throw error;

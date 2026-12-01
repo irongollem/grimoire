@@ -5,7 +5,7 @@ import type { Item } from "@/types/item.types";
 import type { Monster } from "@/types/monster.types";
 import { abilityCheckAsk, abilityKeyOf, attackAsk, composeD20, memberD20Extras, modeLine, statBlockSkillAsk, wornForm } from "./runnerD20";
 
-const member = { class_choices: {}, level: 5, unspent_levels: 0, proficiency_bonus: 3, str: 8, dex: 14, con: 12, int: 10, wis: 10, cha: 10 };
+const member = { class_choices: {}, rule_effects: [], level: 5, unspent_levels: 0, proficiency_bonus: 3, str: 8, dex: 14, con: 12, int: 10, wis: 10, cha: 10 };
 const NO_GEAR = { worn: [], ready: true };
 const bear = { id: "bear", stat_block: { str: 19, dex: 10, con: 14 } } as unknown as Monster;
 

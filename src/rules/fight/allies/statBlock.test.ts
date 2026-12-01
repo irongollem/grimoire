@@ -35,9 +35,9 @@ const held = (id: string, itemId: string, name: string, over: Partial<PartyInven
 function sheets(over: { member?: Partial<PlayerSheetRow>; inventory?: PartyInventoryItem[]; items?: Item[] } = {}): PlayerSheets {
   return sheetsOf({
     members: [{
-      id: "pm-1", ruleset: "2014", class_choices: {},
+      id: "pm-1", ruleset: "2014", class_choices: {}, rule_effects: [],
       str: 8, dex: 16, con: 12, int: 14, wis: 10, cha: 10, proficiency_bonus: 2, saving_throw_proficiencies: [], speed: 25, levels_spent: 1, custom_attacks: [], spell_slots: [],
-      wildshape_state: null, ...over.member,
+      wildshape_state: null, resources_used: {}, ...over.member,
     }],
     inventory: over.inventory ?? [],
     items: over.items ?? [],
@@ -343,5 +343,11 @@ describe("thrownDropOf", () => {
 
   it("describes a weapon its wielder knows, and says they knew it", () => {
     expect(thrownDropOf(row(true), dagger)).toMatchObject({ rarity: "rare", imageUrl: "/true.webp", description: "It drinks blood.", identified: true });
+  });
+
+  // Bug caught (#1372): a thrown +1 dagger coming back unattuned, or a weapon nobody was attuned to coming back attuned.
+  it("says who was attuned to it", () => {
+    const thrown = (is_attuned: boolean) => thrownDropOf({ ...row(true), is_attuned, carried_by: "pm-1" }, dagger).attunedMemberId;
+    expect([thrown(true), thrown(false)]).toEqual(["pm-1", null]);
   });
 });

@@ -32,9 +32,7 @@ import { computed, ref } from "vue";
 import RuleTrackerPanel from "@/components/rules/RuleTrackerPanel.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { useTrackerStates, useApplyTrackerDelta } from "@/composables/dashboard/useTrackerState";
-import { useOptionalRules, isRuleEffectivelyEnabled } from "@/composables/rules/useOptionalRules";
 import { useParty } from "@/composables/party/useParty";
-import { listOptionalRules } from "@/rules/optionalRules";
 import { trackerInitialValue } from "@/lib/rules/trackerValue";
 import type { TrackerDef, TrackerState, DmButton } from "@/types/rule.types";
 import { useToast } from "@/composables/useToast";
@@ -45,7 +43,6 @@ const props = defineProps<{
   customTrackers: { ruleId: string; def: TrackerDef }[];
 }>();
 
-const { data: campaignRules } = useOptionalRules();
 const { data: trackerStates } = useTrackerStates();
 const { data: party } = useParty();
 const applyDelta = useApplyTrackerDelta();
@@ -57,12 +54,6 @@ const abilityScores = computed(() => {
   if (!m) return undefined;
   return { str: m.str, dex: m.dex, con: m.con, int: m.int, wis: m.wis, cha: m.cha };
 });
-
-const enabledBuiltInTrackers = computed(() =>
-  listOptionalRules()
-    .filter((def) => def.tracker && isRuleEffectivelyEnabled(campaignRules.value, def.key))
-    .map((def) => ({ ruleKey: def.key, def: def.tracker! as TrackerDef })),
-);
 
 /**
  * A member with no state row has never touched this tracker, and that reads as
@@ -80,15 +71,8 @@ const enabledBuiltInTrackers = computed(() =>
  * `trackerInitialValue`, which reads the def's own `start` when the rule
  * author set one.
  */
-function stateValue(
-  rows: TrackerState[],
-  ruleKey: string | null,
-  ruleId: string | null,
-  def: TrackerDef,
-): number {
-  const row = ruleKey
-    ? rows.find((r) => r.party_member_id === props.memberId && r.rule_key === ruleKey)
-    : rows.find((r) => r.party_member_id === props.memberId && r.rule_id === ruleId);
+function stateValue(rows: TrackerState[], ruleId: string, def: TrackerDef): number {
+  const row = rows.find((r) => r.party_member_id === props.memberId && r.rule_id === ruleId);
   return row === undefined ? trackerInitialValue(def) : row.value;
 }
 
@@ -96,19 +80,15 @@ interface TrackerEntry {
   key: string;
   def: TrackerDef;
   value: number;
-  ruleKey?: string;
-  ruleId?: string;
+  ruleId: string;
 }
 
 const activeTrackers = computed<TrackerEntry[]>(() => {
   const rows = trackerStates.value ?? [];
   const items: TrackerEntry[] = [];
 
-  for (const t of enabledBuiltInTrackers.value) {
-    items.push({ key: `builtin:${t.ruleKey}`, def: t.def, value: stateValue(rows, t.ruleKey, null, t.def), ruleKey: t.ruleKey });
-  }
   for (const t of props.customTrackers) {
-    items.push({ key: `custom:${t.ruleId}`, def: t.def, value: stateValue(rows, null, t.ruleId, t.def), ruleId: t.ruleId });
+    items.push({ key: t.ruleId, def: t.def, value: stateValue(rows, t.ruleId, t.def), ruleId: t.ruleId });
   }
   return items;
 });
@@ -122,7 +102,6 @@ async function applyButton(t: TrackerEntry, btn: DmButton) {
   try {
     await applyDelta({
       partyMemberId: props.memberId,
-      ruleKey:       t.ruleKey,
       ruleId:        t.ruleId,
       delta:         btn.delta,
       setValue:      btn.mode === "set" ? btn.setValue : undefined,

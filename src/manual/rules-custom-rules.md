@@ -25,7 +25,7 @@ If your campaign has any of Grimoire's built-in optional rules switched on (Camp
    - **Tags**: freeform labels for searching.
    - **Visible to Players**: tick it and players can read this rule in their portal. It starts unticked.
    - **Content**: rich text. Write the full rule text here. Use headings, lists, and bold text to make it scannable.
-3. Optionally attach a **Tracker** to the rule: see [Custom Rule Trackers](#custom-rule-trackers).
+3. Optionally attach a **Tracker** to the rule: see [Custom Rule Trackers](#custom-rule-trackers). Its levels can change the character's rolls, Speed, Armor Class and hit points for real, not only remind the table.
 4. Click **Save Rule**. **Cancel** leaves without saving.
 
 ## Drafting a house rule with AI

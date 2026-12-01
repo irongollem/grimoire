@@ -95,6 +95,9 @@ insert into definer_registry (name, kind, reason) values
   ('get_my_unread', 'refuses', null),
   -- #1292 6e: the newcomer prompt; proof in newcomer_gaps.test.sql.
   ('get_newcomer_gaps', 'refuses', null),
+  ('grant_level_to_party', 'refuses', null),
+  ('grant_levels', 'refuses', null),
+  ('restore_level_grants', 'refuses', null),
   ('share_with_newcomer', 'refuses', null),
   ('get_player_notice_boards', 'refuses', null),
   -- #1292 PR 2d: audience reads for a character; proof in player_audience_reads.test.sql.
@@ -157,6 +160,7 @@ insert into definer_registry (name, kind, reason) values
   ('spend_downtime_draw', 'refuses', null),
   ('spend_feature_spell_slot', 'refuses', null),
   ('submit_crafting_invention', 'refuses', null),
+  ('take_back_level', 'refuses', null),
   ('take_notice_board_pin', 'refuses', null),
   ('take_spellcasting_rest', 'refuses', null),
   ('tell_party_canon_truth', 'refuses', null),

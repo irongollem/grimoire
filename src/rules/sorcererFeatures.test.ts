@@ -4,6 +4,7 @@ import {
   metamagicLimit,
   sorcerousRestorationAmount,
   sorceryPointMaximum,
+  sorceryUses,
 } from "@/rules/sorcererFeatures";
 
 describe("2024 Sorcerer features", () => {
@@ -43,3 +44,25 @@ describe("2024 Sorcerer features", () => {
   });
 });
 
+describe("sorceryUses", () => {
+  const spent = (innate: number, points: number) => ({
+    resources_used: {
+      ...(innate > 0 ? { innate_sorcery: { used: innate, rest: "long" as const } } : {}),
+      ...(points > 0 ? { sorcery_points: { used: points, rest: "long" as const } } : {}),
+    },
+  });
+
+  // Bug caught: the sheet read "0/2" for a Sorcerer who had spent nothing, because the pool was only there once stored.
+  it("a Sorcerer who has spent nothing has every use and every point", () => {
+    expect(sorceryUses(spent(0, 0), 5)).toEqual({ innate: { current: 2, max: 2 }, points: { current: 5, max: 5 } });
+  });
+
+  it("subtracts what is spent", () => {
+    expect(sorceryUses(spent(1, 3), 5)).toEqual({ innate: { current: 1, max: 2 }, points: { current: 2, max: 5 } });
+  });
+
+  // Bug caught: points spent at level 6 read negative after a level was taken back to 4.
+  it("shows none, not a negative count, when the level fell below what was spent", () => {
+    expect(sorceryUses(spent(0, 6), 4).points).toEqual({ current: 0, max: 4 });
+  });
+});

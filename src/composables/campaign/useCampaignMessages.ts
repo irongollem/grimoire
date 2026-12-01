@@ -574,6 +574,8 @@ export function useCampaignMessages() {
     thrown?: boolean;
     /** Set for a drop that left someone's pack: whether they knew what it was, which recovering it keeps. */
     isIdentified?: boolean;
+    /** A thrown weapon's: the character it stays attuned to. */
+    attunedMemberId?: string | null;
     /** The DM's answer to the Need or Greed prompt; `give` goes through `giveTo` instead. */
     rollMode?: "roll" | "free";
     /** A party member id: the drop is posted already claimed for them (`give_item_drop`). */
@@ -588,7 +590,7 @@ export function useCampaignMessages() {
    * every other write path does.
    */
   async function sendItemDrop(itemName: string, itemId: string | null, quantity: number, rarity: string | null, opts: ItemDropOptions = {}) {
-    const { senderName, imageUrl, description, isContainer, quality, thrown, isIdentified, rollMode, giveTo } = opts;
+    const { senderName, imageUrl, description, isContainer, quality, thrown, isIdentified, attunedMemberId, rollMode, giveTo } = opts;
     const cid = campaign.activeCampaignId;
     if (!cid || !auth.user?.id) return;
     const speaker = senderName === undefined ? currentSpeaker() : speakerForName(senderName);
@@ -598,6 +600,7 @@ export function useCampaignMessages() {
       ...(quality ? { quality } : {}),
       ...(thrown ? { thrown: true } : {}),
       ...(isIdentified === undefined ? {} : { is_identified: isIdentified }),
+      ...(attunedMemberId ? { attuned_member_id: attunedMemberId } : {}),
       ...(rollMode ? { roll_mode: rollMode } : {}),
       quantity_remaining: quantity,
       claims: [],

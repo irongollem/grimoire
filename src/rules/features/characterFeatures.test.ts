@@ -7,8 +7,6 @@ import {
   actionsByActivation,
   chosenFeatAbility,
   activeToggles,
-  classResourcesChanged,
-  classResourcesFor,
   damageRidersFor,
   featIdsOf,
   featureIdsNeeded,
@@ -252,49 +250,10 @@ describe("resourcePools", () => {
   });
 
   // SRD 5.1 "Barbarian" Rage: unlimited rages at 20th level
-  it("Barbarian 20 Rage is unlimited and left out of class_resources", () => {
+  it("Barbarian 20 Rage is unlimited", () => {
     const g = grant([rage], [klass({ className: "Barbarian", levels: 20, classMap: { "1": ["rage"] } })], 20);
     const pools = resourcePools(g, ctx({}, 20));
     expect(pools[0].max).toBe("unlimited");
-    expect(classResourcesFor(pools, {})).toEqual({});
-  });
-});
-
-describe("classResourcesFor", () => {
-  const pools = [
-    { key: "rage", label: "Rage", max: 3, recharge: "long" as const, shortRestRegain: 1, pool: false, sources: ["Rage"] },
-    { key: "ki", label: "Ki", max: 5, recharge: "short" as const, shortRestRegain: null, pool: true, sources: ["Ki"] },
-  ];
-
-  it("starts a new key full, clamps current to a lowered max, and keeps a key no pool produces", () => {
-    const next = classResourcesFor(pools, {
-      rage: { current: 9, max: 9, rest: "long" },
-      gone: { current: 1, max: 1, rest: "short" },
-    });
-    expect(next).toEqual({
-      rage: { current: 3, max: 3, rest: "long", short_rest_regain: 1 },
-      ki: { current: 5, max: 5, rest: "short" },
-      gone: { current: 1, max: 1, rest: "short" },
-    });
-  });
-
-  it("a per-turn pool is restored on a short rest, and a stored negative count reads as empty", () => {
-    const perTurn = [{ key: "f", label: "F", max: 3, recharge: "turn" as const, shortRestRegain: null, pool: false, sources: ["F"] }];
-    expect(classResourcesFor(perTurn, { f: { current: -2, max: 3, rest: "long" } }).f).toEqual({ current: 0, max: 3, rest: "short" });
-  });
-
-  it("keeps spent uses", () => {
-    expect(classResourcesFor(pools, { ki: { current: 2, max: 4, rest: "short" } }).ki.current).toBe(2);
-  });
-
-  it("classResourcesChanged compares deeply", () => {
-    const a = classResourcesFor(pools, {});
-    expect(classResourcesChanged(a, classResourcesFor(pools, a))).toBe(false);
-    expect(classResourcesChanged(a, { ...a, ki: { ...a.ki, current: 1 } })).toBe(true);
-    expect(classResourcesChanged(a, { rage: a.rage })).toBe(true);
-    expect(classResourcesChanged(a, { ...a, extra: { current: 1, max: 1, rest: "long" } })).toBe(true);
-    expect(classResourcesChanged(a, { ...a, ki: { ...a.ki, rest: "long" } })).toBe(true);
-    expect(classResourcesChanged(a, { ...a, rage: { ...a.rage, short_rest_regain: 2 } })).toBe(true);
   });
 });
 

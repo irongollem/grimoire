@@ -25,8 +25,13 @@ import type { JSONContent } from "@tiptap/core";
 import { disposeHomebrewAndDeleteCampaign } from "@/composables/campaign/useCampaigns";
 import { downloadBlob } from "@/lib/downloadBlob";
 import { isGameSystemKey } from "@/systems/registry";
-import { membersLosingTheirClass, withoutDroppedLevel } from "@/lib/campaign/legacyClassMirror";
+import { membersLosingTheirClass } from "@/lib/campaign/legacyClassMirror";
+import { exportedLevelGrant, levelGrantsOfFile } from "@/lib/campaign/legacyLevelGrants";
+import { restoreLevelGrants } from "@/lib/campaign/restoreLevelGrants";
+import { upgradePartyMemberSpellSlots } from "@/lib/campaign/legacySpellSlots";
+import { upgradePartyMemberResources } from "@/lib/campaign/legacyResources";
 import { upgradeEncounterCoins, upgradeLootTableCoins, upgradePartyMemberCoins } from "@/lib/campaign/legacyCoins";
+import { upgradeTrackerStateRows } from "@/lib/campaign/legacyTrackerState";
 import { upgradeLegacyGameSystem } from "@/lib/campaign/legacyGameSystem";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -47,6 +52,9 @@ export interface GrimoireBackup {
   /** The private backstory openings (#1290), one per character that has one. Absent from a backup taken before they
    *  had a table of their own: there the opening is the character's `player_description`, and is restored as private. */
   party_member_backstories?: Row[];
+  /** The levels each character has been given and what each spent one gave (#1298), as `exportedLevelGrant` writes them.
+   *  Absent from a backup taken before levels were grants: there they are built from the characters' own columns and class rows. */
+  level_grants?: Row[];
   character_classes: Row[];
   /** The class and subclass definitions the characters are pinned to: the
    *  campaign's own, plus any campaign-less one a character plays. */
@@ -284,6 +292,7 @@ async function buildExport(campaignId: string): Promise<GrimoireBackup> {
   const [
     characterClasses,
     partyMemberBackstories,
+    levelGrants,
     characterSpells,
     factionNpcs,
     factionPartyMembers,
@@ -299,6 +308,7 @@ async function buildExport(campaignId: string): Promise<GrimoireBackup> {
   ] = await Promise.all([
     qByIds("character_classes", "party_member_id", pmIds),
     qByIds("party_member_backstories", "party_member_id", pmIds),
+    qByIds("level_grants", "party_member_id", pmIds),
     qByIds("character_spells", "party_member_id", pmIds),
     qByIds("faction_npcs", "faction_id", factionIds),
     qByIds("faction_party_members", "faction_id", factionIds),
@@ -375,6 +385,7 @@ async function buildExport(campaignId: string): Promise<GrimoireBackup> {
     campaign: campaignExport,
     party_members: partyMembers,
     party_member_backstories: partyMemberBackstories,
+    level_grants: levelGrants.map(exportedLevelGrant),
     character_classes: characterClasses,
     custom_classes: customClasses,
     custom_subclasses: customSubclasses,
@@ -599,10 +610,12 @@ export async function executeImport(
 
   try {
     // 2. Party members. A backup taken before `class` and `subclass` left `party_members` still carries both keys, so they are
-    // dropped here: the insert would be refused with columns the table no longer has.
+    // dropped here: the insert would be refused with columns the table no longer has. The same for the stored slot list of a backup
+    // taken before slots were derived: its spent slots move to `spell_slots_used`; and the stored pools of one taken before they were derived:
+    // what is spent of each moves to `resources_used`.
     await batchInsert(
       "party_members",
-      backup.party_members.map(({ class: _class, subclass: _subclass, ...ownRow }) => fromV2 ? upgradePartyMemberCoins(ownRow) : ownRow).map((own) => withoutDroppedLevel(own, backup.character_classes)).map((own) => ({
+      backup.party_members.map(({ class: _class, subclass: _subclass, ...ownRow }) => upgradePartyMemberResources(upgradePartyMemberSpellSlots(fromV2 ? upgradePartyMemberCoins(ownRow) : ownRow))).map((own) => ({
         // A character's own edition rides along in this spread, including one
         // the restored campaign would not admit at its door: a table that
         // switched edition keeps its characters, flagged, and a restore puts
@@ -1134,6 +1147,12 @@ export async function executeImport(
       backup.custom_subclasses.map((cs) => ({ ...cs, id: r(cs.id, idMap), ...definitionScope })),
       ["created_at", "updated_at"],
     );
+    // Their own levels in place of the ones arrival gave them, before their class rows: arrival levels and class rows together would
+    // pass level 20 and the class rows would be refused.
+    await restoreLevelGrants(
+      levelGrantsOfFile({ members: backup.party_members, classRows: backup.character_classes, levelGrants: backup.level_grants }),
+      idMap,
+    );
     await batchInsert(
       "character_classes",
       backup.character_classes.map((cc) => ({
@@ -1188,7 +1207,7 @@ export async function executeImport(
     // 25. Tracker state, pinned forms, store items, chronicler images
     await batchInsert(
       "party_member_tracker_state",
-      backup.party_member_tracker_state.map((ts) => ({
+      upgradeTrackerStateRows(backup.party_member_tracker_state).map((ts) => ({
         ...ts,
         id: r(ts.id, idMap),
         campaign_id: newCampaignId,

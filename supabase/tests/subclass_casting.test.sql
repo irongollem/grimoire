@@ -104,12 +104,13 @@ insert into public.custom_subclasses (id, user_id, campaign_id, class_name, subc
 select pg_temp.u('d3'), null, null, 'Wizard', 'Zzk Divine Mage', '2014', jsonb_set(spellcasting, '{list}', '"Cleric"')
   from public.custom_subclasses where id = pg_temp.u('d1');
 
-insert into public.party_members (id, user_id, campaign_id, name, "int", ruleset, spell_slots) values
-  (pg_temp.u('e1'), pg_temp.u('01'), pg_temp.u('c1'), 'Zzk Knight', 16, '2014',
-   '[{"level":1,"max":2,"used":0,"pool":"spellcasting","recovery":"long"}]'::jsonb),
-  (pg_temp.u('e2'), pg_temp.u('01'), pg_temp.u('c1'), 'Zzk Soldier', 16, '2014', '[]'::jsonb),
-  (pg_temp.u('e3'), pg_temp.u('01'), pg_temp.u('c1'), 'Zzk Plain', 16, '2014', '[]'::jsonb),
-  (pg_temp.u('e4'), pg_temp.u('01'), pg_temp.u('c1'), 'Zzk Mage', 16, '2014', '[]'::jsonb);
+insert into public.party_members (id, user_id, campaign_id, name, "int", ruleset) values
+  (pg_temp.u('e1'), pg_temp.u('01'), pg_temp.u('c1'), 'Zzk Knight', 16, '2014'),
+  (pg_temp.u('e2'), pg_temp.u('01'), pg_temp.u('c1'), 'Zzk Soldier', 16, '2014'),
+  (pg_temp.u('e3'), pg_temp.u('01'), pg_temp.u('c1'), 'Zzk Plain', 16, '2014'),
+  (pg_temp.u('e4'), pg_temp.u('01'), pg_temp.u('c1'), 'Zzk Mage', 16, '2014');
+-- The soldier and the plain fighter each hold the level their level-up would spend.
+select private.add_levels(pg_temp.u(m), 1, 'start', null) from unnest(array['e2', 'e3']) m;
 
 insert into public.character_classes
   (id, party_member_id, class_name, levels, is_primary, class_definition_id, class_definition_kind, subclass_name, subclass_definition_id) values
@@ -236,14 +237,14 @@ select ok(private.subclass_casting(pg_temp.u('e1'), 'Fighter', 'system', '0eeb0c
 -- ── Casting ─────────────────────────────────────────────────────────────────
 
 select lives_ok($$
-  select public.cast_character_spell_v4(pg_temp.u('e1'), 1, 'spellcasting', '[]'::jsonb, null, '{}'::text[],
+  select public.cast_character_spell_v4(pg_temp.u('e1'), 1, 'spellcasting', null, '{}'::text[],
     (select id from public.character_spells where party_member_id = pg_temp.u('e1') and spell_id = pg_temp.t('b2')),
     '{}'::jsonb)
 $$, 'a known caster casts a spell it never prepared');
 update public.custom_subclasses set spellcasting = jsonb_set(spellcasting, '{caster_type}', '"prepared"') where id = pg_temp.u('d1');
 update public.character_spells set is_prepared = false where party_member_id = pg_temp.u('e1');
 select throws_matching($$
-  select public.cast_character_spell_v4(pg_temp.u('e1'), 1, 'spellcasting', '[]'::jsonb, null, '{}'::text[],
+  select public.cast_character_spell_v4(pg_temp.u('e1'), 1, 'spellcasting', null, '{}'::text[],
     (select id from public.character_spells where party_member_id = pg_temp.u('e1') and spell_id = pg_temp.t('b3')),
     '{}'::jsonb)
 $$, '.*must be prepared before it can be cast.*', 'a prepared caster must prepare it first');

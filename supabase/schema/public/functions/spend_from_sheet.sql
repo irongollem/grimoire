@@ -9,13 +9,11 @@ CREATE FUNCTION public.spend_from_sheet(p_campaign_id uuid, p_member_id uuid, p_
     SET search_path TO ''
     AS $$
 declare
-  v_slots jsonb;
-  v_resources jsonb;
+  v_member public.party_members%rowtype;
   v_slot record;
   v_resource record;
   v_use record;
-  v_at int;
-  v_entry jsonb;
+  v_at record;
   v_inserted int;
 begin
   if p_batch_id is null or length(p_batch_id) = 0 then
@@ -26,7 +24,7 @@ begin
   end if;
 
   -- The row is locked first, so a player's own write to it waits for this one, or this one for theirs: neither is lost.
-  select pm.spell_slots, pm.class_resources into v_slots, v_resources
+  select pm.* into v_member
     from public.party_members pm
    where pm.id = p_member_id and pm.campaign_id = p_campaign_id
      for update;
@@ -49,34 +47,29 @@ begin
       raise exception 'spend_from_sheet: a slot spend needs a level and a positive count';
     end if;
     for i in 1..v_slot.count loop
-      select (e.ord - 1)::int into v_at
-        from jsonb_array_elements(v_slots) with ordinality as e(slot, ord)
-       where (e.slot ->> 'level')::int = v_slot.level
-         and coalesce((e.slot ->> 'used')::int, 0) < coalesce((e.slot ->> 'max')::int, 0)
-       order by (coalesce(e.slot ->> 'pool', 'spellcasting') = coalesce(v_slot.pool, 'spellcasting')) desc, e.ord
+      select s ->> 'pool' as pool, (s ->> 'used')::int as used into v_at
+        from jsonb_array_elements(public.spell_slots(v_member)) with ordinality as e(s, ord)
+       where (s ->> 'level')::int = v_slot.level and (s ->> 'used')::int < (s ->> 'max')::int
+       order by (s ->> 'pool' = coalesce(v_slot.pool, 'spellcasting')) desc, e.ord
        limit 1;
-      exit when v_at is null;
-      v_slots := jsonb_set(v_slots, array[v_at::text, 'used'], to_jsonb(coalesce((v_slots -> v_at ->> 'used')::int, 0) + 1));
+      exit when not found;
+      v_member.spell_slots_used := private.slots_marked(v_member.spell_slots_used, v_at.pool, v_slot.level, v_at.used + 1);
     end loop;
   end loop;
 
-  -- Uses come off the pool as it stands, never below none; a pool never stored starts full.
-  for v_resource in select * from jsonb_to_recordset(p_resources) as r(key text, count int, fresh jsonb) loop
-    if v_resource.key is null or v_resource.count is null or v_resource.count < 1 or jsonb_typeof(v_resource.fresh) is distinct from 'object' then
-      raise exception 'spend_from_sheet: a resource spend needs a key, a positive count and a fresh entry';
+  -- Uses are added to what is spent as it stands, never past the pool.
+  for v_resource in select * from jsonb_to_recordset(p_resources) as r(key text, count int, max int, rest text, short_rest_regain int) loop
+    if v_resource.key is null or v_resource.count is null or v_resource.count < 1 or v_resource.max is null
+       or v_resource.rest is null or v_resource.rest not in ('short', 'long') then
+      raise exception 'spend_from_sheet: a resource spend needs a key, a positive count, a maximum and how it returns';
     end if;
-    v_entry := coalesce(v_resources -> v_resource.key, v_resource.fresh);
-    v_resources := jsonb_set(
-      v_resources,
-      array[v_resource.key],
-      jsonb_set(v_entry, '{current}', to_jsonb(greatest(coalesce((v_entry ->> 'current')::int, 0) - v_resource.count, 0)))
-    );
+    v_member.resources_used := private.resource_spent(v_member.resources_used, v_resource.key, v_resource.count, v_resource.max, v_resource.rest, v_resource.short_rest_regain);
   end loop;
 
   update public.party_members
-     set spell_slots = v_slots, class_resources = v_resources
+     set spell_slots_used = v_member.spell_slots_used, resources_used = v_member.resources_used
    where id = p_member_id and campaign_id = p_campaign_id
-     and (spell_slots is distinct from v_slots or class_resources is distinct from v_resources);
+     and (spell_slots_used is distinct from v_member.spell_slots_used or resources_used is distinct from v_member.resources_used);
 
   -- A daily grant of this member's: its uses as they stand, never below none.
   for v_use in select * from jsonb_to_recordset(p_innate) as u("spellRowId" uuid, count int) loop

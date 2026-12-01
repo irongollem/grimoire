@@ -23,6 +23,7 @@ declare
   v_definition_kind text;
   v_member public.party_members%rowtype;
   v_bad_feat text;
+  v_grant uuid;
 begin
   select * into v_member from public.party_members
   where id = p_member_id
@@ -31,18 +32,20 @@ begin
   if not found then
     raise exception 'apply_level_up: not authorized for member %', p_member_id using errcode = '42501';
   end if;
-  -- The level is not the client's to say. A level the character holds unspent is
-  -- spent here; with none, a level is added (level at will, until #1298 has the
-  -- DM hand levels out). Either way one class gains exactly one level below.
+  -- The level is one the character was given and has not spent; the client says what it becomes, never that there is one.
   if p_member_update is null then
     raise exception 'apply_level_up: a member update is required';
   end if;
   select coalesce(sum(levels), 0) into v_spent from public.character_classes where party_member_id = p_member_id;
-  -- Judged on the level after this pass, held or not: spending a held level leaves the total where it was, adding one
-  -- raises it by one. So a row already past 20 (which guard_level_cap refuses, but older data may hold) is stopped
-  -- here with this error instead of passing to the commit-time cap.
-  if v_spent + greatest(v_member.unspent_levels, 1) > 20 then
+  if v_spent >= 20 then
     raise exception 'apply_level_up: a character cannot pass level 20';
+  end if;
+  perform private.free_levels_above(p_member_id, v_spent);
+  select g.id into v_grant from public.level_grants g
+   where g.party_member_id = p_member_id and g.level is null and g.taken_back_at is null
+   order by g.created_at, g.id limit 1 for update;
+  if not found then
+    raise exception 'This character has no level to spend' using errcode = '22023';
   end if;
   if p_class_op is null then
     raise exception 'apply_level_up: a source class operation is required';
@@ -149,20 +152,15 @@ begin
   end if;
 
   update public.party_members set
-    unspent_levels = greatest(unspent_levels - 1, 0),
     max_hp = case when p_member_update ? 'max_hp' then (p_member_update->>'max_hp')::int else max_hp end,
     current_hp = case when p_member_update ? 'current_hp' then (p_member_update->>'current_hp')::int else current_hp end,
-    hit_dice_remaining = case when p_member_update ? 'hit_dice_remaining' then (p_member_update->>'hit_dice_remaining')::int else hit_dice_remaining end,
     str = case when p_member_update ? 'str' then (p_member_update->>'str')::int else str end,
     dex = case when p_member_update ? 'dex' then (p_member_update->>'dex')::int else dex end,
     con = case when p_member_update ? 'con' then (p_member_update->>'con')::int else con end,
     "int" = case when p_member_update ? 'int' then (p_member_update->>'int')::int else "int" end,
     wis = case when p_member_update ? 'wis' then (p_member_update->>'wis')::int else wis end,
     cha = case when p_member_update ? 'cha' then (p_member_update->>'cha')::int else cha end,
-    spell_slots = case when p_member_update ? 'spell_slots' then p_member_update->'spell_slots' else spell_slots end,
-    class_resources = case when p_member_update ? 'class_resources' then p_member_update->'class_resources' else class_resources end,
     class_choices = case when p_member_update ? 'class_choices' then p_member_update->'class_choices' else class_choices end,
-    level_choices = case when p_member_update ? 'level_choices' then p_member_update->'level_choices' else level_choices end,
     skill_proficiencies = case when p_member_update ? 'skill_proficiencies' then p_member_update->'skill_proficiencies' else skill_proficiencies end,
     saving_throw_proficiencies = case when p_member_update ? 'saving_throw_proficiencies'
       then array(select jsonb_array_elements_text(p_member_update->'saving_throw_proficiencies')) else saving_throw_proficiencies end,
@@ -174,15 +172,18 @@ begin
       then array(select jsonb_array_elements_text(p_member_update->'languages')) else languages end
   where id = p_member_id;
 
+  update public.level_grants set level = v_spent + 1, record = case when jsonb_typeof(p_member_update -> 'level_record') = 'object' then p_member_update -> 'level_record' end
+   where id = v_grant;
+
   if p_class_op->>'op' = 'add' then
     insert into public.character_classes
       (party_member_id, class_name, class_definition_id, class_definition_kind,
-       subclass_name, subclass_definition_id, subclass_variant, levels, is_primary, hit_dice_used, sort_order)
+       subclass_name, subclass_definition_id, subclass_variant, levels, is_primary, sort_order)
     values (p_member_id, v_class_name, v_definition_id, v_definition_kind,
       p_class_op->>'subclass_name', nullif(p_class_op->>'subclass_definition_id', '')::uuid,
       nullif(p_class_op->>'subclass_variant', ''), v_new_class_level,
       coalesce((p_class_op->>'is_primary')::boolean, false),
-      coalesce((p_class_op->>'hit_dice_used')::int, 0), coalesce((p_class_op->>'sort_order')::int, 0))
+      coalesce((p_class_op->>'sort_order')::int, 0))
     returning id into v_source_class_id;
   else
     update public.character_classes set levels = v_new_class_level,

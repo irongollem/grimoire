@@ -2,9 +2,9 @@
 -- Read-only: never edit, never apply. Change the schema with a migration, then regenerate.
 
 --
--- Name: cast_character_spell_v4(uuid, integer, text, jsonb, jsonb, text[], uuid, jsonb, uuid); Type: FUNCTION; Schema: public; Owner: -
+-- Name: cast_character_spell_v4(uuid, integer, text, jsonb, text[], uuid, jsonb, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
-CREATE FUNCTION public.cast_character_spell_v4(p_party_member_id uuid, p_slot_level integer, p_slot_pool text, p_slot_template jsonb DEFAULT NULL::jsonb, p_concentration_state jsonb DEFAULT NULL::jsonb, p_metamagic_names text[] DEFAULT '{}'::text[], p_character_spell_id uuid DEFAULT NULL::uuid, p_metamagic_choices jsonb DEFAULT '{}'::jsonb, p_parent_cast_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.cast_character_spell_v4(p_party_member_id uuid, p_slot_level integer, p_slot_pool text, p_concentration_state jsonb DEFAULT NULL::jsonb, p_metamagic_names text[] DEFAULT '{}'::text[], p_character_spell_id uuid DEFAULT NULL::uuid, p_metamagic_choices jsonb DEFAULT '{}'::jsonb, p_parent_cast_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $_$
@@ -75,7 +75,7 @@ begin
   v_turn_key := private.active_turn_key(v_member.campaign_id);
   v_sorcerer_level := public.sorcerer_level(v_member);
   v_choices := coalesce(v_member.class_choices, '{}'::jsonb);
-  v_resources := coalesce(v_member.class_resources, '{}'::jsonb);
+  v_resources := v_member.resources_used;
   v_metamagic_count := coalesce(array_length(p_metamagic_names, 1), 0);
 
   if v_grant.source_type = 'class' then
@@ -254,10 +254,10 @@ begin
       end if;
     end loop;
 
-    v_sp_current := coalesce((v_resources #>> '{sorcery_points,current}')::integer, 0);
+    v_sp_current := private.sorcery_points_left(v_member);
     if v_sp_current < v_sp_total then raise exception 'Not enough Sorcery Points'; end if;
     if v_sp_total > 0 then
-      v_resources := jsonb_set(v_resources, '{sorcery_points,current}', to_jsonb(v_sp_current - v_sp_total), false);
+      v_resources := private.resource_spent(v_resources, 'sorcery_points', v_sp_total, v_sorcerer_level, 'long', null);
     end if;
   end if;
 
@@ -297,9 +297,9 @@ begin
   end if;
 
   if not v_reactive and p_slot_level > 0 then
-    v_slots := public.spend_spell_slot(p_party_member_id, p_slot_level, p_slot_pool, p_slot_template);
+    v_slots := public.spend_spell_slot(p_party_member_id, p_slot_level, p_slot_pool);
   else
-    v_slots := v_member.spell_slots;
+    v_slots := public.spell_slots(v_member);
   end if;
 
   if v_reactive or p_concentration_state is null then
@@ -313,14 +313,14 @@ begin
   end if;
 
   update public.party_members
-    set class_resources = v_resources,
+    set resources_used = v_resources,
         class_choices = v_choices,
         concentration = v_concentration
     where id = p_party_member_id;
 
   v_result := jsonb_build_object(
     'spell_slots', v_slots,
-    'class_resources', v_resources,
+    'resources_used', v_resources,
     'concentration', v_concentration,
     'metamagic_cost', v_sp_total,
     'arcane_apotheosis_free', v_free_used,
@@ -363,8 +363,8 @@ end;
 $_$;
 
 --
--- Name: FUNCTION cast_character_spell_v4(p_party_member_id uuid, p_slot_level integer, p_slot_pool text, p_slot_template jsonb, p_concentration_state jsonb, p_metamagic_names text[], p_character_spell_id uuid, p_metamagic_choices jsonb, p_parent_cast_id uuid); Type: ACL; Schema: public; Owner: -
+-- Name: FUNCTION cast_character_spell_v4(p_party_member_id uuid, p_slot_level integer, p_slot_pool text, p_concentration_state jsonb, p_metamagic_names text[], p_character_spell_id uuid, p_metamagic_choices jsonb, p_parent_cast_id uuid); Type: ACL; Schema: public; Owner: -
 --
-REVOKE ALL ON FUNCTION public.cast_character_spell_v4(p_party_member_id uuid, p_slot_level integer, p_slot_pool text, p_slot_template jsonb, p_concentration_state jsonb, p_metamagic_names text[], p_character_spell_id uuid, p_metamagic_choices jsonb, p_parent_cast_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.cast_character_spell_v4(p_party_member_id uuid, p_slot_level integer, p_slot_pool text, p_slot_template jsonb, p_concentration_state jsonb, p_metamagic_names text[], p_character_spell_id uuid, p_metamagic_choices jsonb, p_parent_cast_id uuid) TO authenticated;
-GRANT ALL ON FUNCTION public.cast_character_spell_v4(p_party_member_id uuid, p_slot_level integer, p_slot_pool text, p_slot_template jsonb, p_concentration_state jsonb, p_metamagic_names text[], p_character_spell_id uuid, p_metamagic_choices jsonb, p_parent_cast_id uuid) TO service_role;
+REVOKE ALL ON FUNCTION public.cast_character_spell_v4(p_party_member_id uuid, p_slot_level integer, p_slot_pool text, p_concentration_state jsonb, p_metamagic_names text[], p_character_spell_id uuid, p_metamagic_choices jsonb, p_parent_cast_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.cast_character_spell_v4(p_party_member_id uuid, p_slot_level integer, p_slot_pool text, p_concentration_state jsonb, p_metamagic_names text[], p_character_spell_id uuid, p_metamagic_choices jsonb, p_parent_cast_id uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.cast_character_spell_v4(p_party_member_id uuid, p_slot_level integer, p_slot_pool text, p_concentration_state jsonb, p_metamagic_names text[], p_character_spell_id uuid, p_metamagic_choices jsonb, p_parent_cast_id uuid) TO service_role;

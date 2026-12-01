@@ -50,7 +50,7 @@ export type UsesAmount =
 
 export type FeatureUses = {
   /**
-   * The key the character's `class_resources` entry is stored under. Stable
+   * The key the character's `resources_used` entry is stored under. Stable
    * across editions for the same idea (`rage`, `channel_divinity`, `ki`), so a
    * converted character keeps its spent count. Unique within one character.
    */

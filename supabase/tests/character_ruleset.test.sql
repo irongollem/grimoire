@@ -87,10 +87,10 @@ $$, '23502', 'A character must state its ruleset',
   'a character with no campaign cannot be created without a ruleset');
 
 insert into public.party_members (
-  id, user_id, owner_user_id, campaign_id, name, cha, class_resources, class_choices, ruleset
+  id, user_id, owner_user_id, campaign_id, name, cha, resources_used, class_choices, ruleset
 ) values
   ('94300000-0000-4000-8000-0000000000e1', '94300000-0000-4000-8000-000000000002', '94300000-0000-4000-8000-000000000002',
-   null, 'Pia 2014', 16, '{"innate_sorcery":{"current":2,"max":2,"rest":"long"}}'::jsonb, '{}'::jsonb, '2014'),
+   null, 'Pia 2014', 16, '{}'::jsonb, '{}'::jsonb, '2014'),
   ('94300000-0000-4000-8000-0000000000e2', '94300000-0000-4000-8000-000000000002', '94300000-0000-4000-8000-000000000002',
    null, 'Pia 2024', 10, '{}'::jsonb, '{"background_asi":{"str":2,"dex":1}}'::jsonb, '2024'),
   ('94300000-0000-4000-8000-0000000000e4', '94300000-0000-4000-8000-000000000002', '94300000-0000-4000-8000-000000000002',

@@ -1,5 +1,6 @@
 import type { PartyMember, SpellSlotEntry } from "@/types/party.types";
-import { slotPool, type SpellSlotPool } from "@/rules/spellSlots";
+import type { SpellSlotPool } from "@/rules/spellSlots";
+import { restOf, type ResourcePool } from "@/rules/features/characterFeatures";
 
 /**
  * The Table Vitals dashboard card's row shape (#764): remaining spell slots,
@@ -8,13 +9,15 @@ import { slotPool, type SpellSlotPool } from "@/rules/spellSlots";
  * surface (it already owns HP, AC, conditions and passive scores).
  *
  * Kept pure and apart from the widget for the same reason as
- * `dmScreenCard.ts`: `spell_slots`, `class_resources` and `concentration` are
- * jsonb, so nothing here can trust that a row actually matches its declared
- * TypeScript shape — a hand-edited row, a pre-migration character, or a bug
- * upstream can hand back something that doesn't parse. Structural validation
- * belongs in one place that's cheap to test, not spread across a mounted
- * card. Every reducer below treats its column as `unknown` on purpose, even
- * though `PartyMember` promises a narrower type.
+ * `dmScreenCard.ts`: `concentration` is stored jsonb, so nothing here can
+ * trust that a row actually matches its declared TypeScript shape — a
+ * hand-edited row or a bug upstream can hand back something that doesn't
+ * parse. Structural validation belongs in one place that's cheap to test, not
+ * spread across a mounted card. That reducer treats its column as `unknown` on
+ * purpose; `spell_slots` is not stored at all but derived by the database from
+ * the class rows, so it is read as typed. The resource maxima are not stored
+ * either: they are the pools the held features give, which the caller works out
+ * (`useCampaignGrants().poolsFor`) and passes in by member id.
  */
 
 export interface TableVitalsSlotGroup {
@@ -52,78 +55,38 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
-/**
- * `member.spell_slots` is typed as `SpellSlotEntry[]`, but that promise is
- * made by the TS layer, not the database — a jsonb column can hold anything.
- * A slot with `max <= 0` is legacy noise (`spellSlotsFromProgression` in
- * `src/rules/spellSlots.ts` never emits one), not a slot worth a row, so it
- * is dropped along with anything that fails to parse as a slot at all.
- */
-function validSlots(raw: unknown): SpellSlotEntry[] {
-  if (!Array.isArray(raw)) return [];
-  return raw.filter((entry): entry is SpellSlotEntry => {
-    if (typeof entry !== "object" || entry === null) return false;
-    const candidate = entry as Record<string, unknown>;
-    return (
-      isFiniteNumber(candidate.level) &&
-      isFiniteNumber(candidate.max) &&
-      isFiniteNumber(candidate.used) &&
-      candidate.max > 0
-    );
-  });
-}
-
 /** Matches the reading order `PlayerMySpells.vue` already uses for slot pips:
  *  by level, then the caster's default pool before any special one. */
 const POOL_ORDER: Record<SpellSlotPool, number> = {
   spellcasting: 0,
   pact: 1,
   temporary: 2,
-  feature: 3,
 };
 
-function slotGroups(raw: unknown): TableVitalsSlotGroup[] {
-  return validSlots(raw)
+/** `member.spell_slots` is derived by the database from the class rows, so it is read as typed; a pool with no slots is no row. */
+function slotGroups(slots: readonly SpellSlotEntry[]): TableVitalsSlotGroup[] {
+  return slots
+    .filter((slot) => slot.max > 0)
     .map((slot) => ({
       level: slot.level,
-      // Reuses `slotPool` (src/rules/spellSlots.ts) rather than re-deriving
-      // the "legacy rows omit `pool`" default — that interpretation already
-      // lives in one place and every other slot-consuming component reads it
-      // through this function.
-      pool: slotPool(slot),
+      pool: slot.pool,
       remaining: Math.max(0, slot.max - slot.used),
       max: slot.max,
     }))
     .sort((a, b) => a.level - b.level || POOL_ORDER[a.pool] - POOL_ORDER[b.pool]);
 }
 
-const REST_CADENCES = new Set(["short", "long"]);
-
-/** Same defensive stance as `validSlots`: `class_resources` is jsonb keyed by
- *  an arbitrary resource name, and neither the key nor the value's shape is
- *  enforced below the application layer. */
-function resourceRows(raw: unknown): TableVitalsResource[] {
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return [];
-  return Object.entries(raw as Record<string, unknown>)
-    .filter((entry): entry is [string, { current: number; max: number; rest: "short" | "long" }] => {
-      const [, value] = entry;
-      if (typeof value !== "object" || value === null) return false;
-      const candidate = value as Record<string, unknown>;
-      return (
-        isFiniteNumber(candidate.current) &&
-        isFiniteNumber(candidate.max) &&
-        candidate.max > 0 &&
-        typeof candidate.rest === "string" &&
-        REST_CADENCES.has(candidate.rest)
-      );
-    })
-    .map(([key, value]) => ({
-      key,
-      label: key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
-      current: value.current,
-      max: value.max,
-      rest: value.rest,
-    }));
+/**
+ * What is left of each limited pool a character holds: the pool's maximum (what the held features give, never stored) less
+ * what the row says is spent. An unlimited pool and one with no maximum have nothing to count, so they are no row; a spent
+ * count above a lowered maximum reads none left, never a negative.
+ */
+function resourceRows(pools: readonly ResourcePool[], used: PartyMember["resources_used"]): TableVitalsResource[] {
+  return pools.flatMap((pool) => {
+    if (pool.max === "unlimited" || pool.max <= 0) return [];
+    const spent = Object.hasOwn(used, pool.key) ? used[pool.key].used : 0;
+    return [{ key: pool.key, label: pool.label, current: Math.max(0, pool.max - spent), max: pool.max, rest: restOf(pool.recharge) }];
+  });
 }
 
 /**
@@ -152,10 +115,13 @@ function concentrationRow(raw: unknown): TableVitalsConcentration | null {
  * show. Order is preserved from `members` (already `sort_order` from
  * `useParty`) rather than re-sorted here.
  */
-export function buildTableVitalsRows(members: readonly PartyMember[]): TableVitalsRow[] {
+export function buildTableVitalsRows(
+  members: readonly PartyMember[],
+  poolsByMember: ReadonlyMap<string, readonly ResourcePool[]>,
+): TableVitalsRow[] {
   return members.flatMap((member) => {
     const slots = slotGroups(member.spell_slots);
-    const resources = resourceRows(member.class_resources);
+    const resources = resourceRows(poolsByMember.get(member.id) ?? [], member.resources_used);
     const concentration = concentrationRow(member.concentration);
     if (!slots.length && !resources.length && !concentration) return [];
     return [{ id: member.id, name: member.name, slots, resources, concentration }];

@@ -35,6 +35,8 @@ insert into public.spells (id, user_id, campaign_id, name, level, classes, rules
 insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset, max_hp, current_hp, languages) values
   ('99400000-0000-4000-8000-0000000000e1', '99400000-0000-4000-8000-000000000001', '99400000-0000-4000-8000-000000000001',
    '99400000-0000-4000-8000-0000000000c1', 'Ann''s Cleric', '2024', 20, 20, array['Common']);
+-- It holds the level the level-up below spends.
+select private.add_levels('99400000-0000-4000-8000-0000000000e1', 1, 'start', null);
 -- A domain whose level-14 feature picks one wizard cantrip (Arcane Initiate's
 -- shape): the pick the level-up below writes, and the only one it may (#1027).
 insert into public.class_features (id, user_id, campaign_id, name, kind, ruleset, mechanics) values
@@ -99,13 +101,13 @@ select is((pg_temp.spell_row('99400000-0000-4000-8000-0000000000b1')).uses_per_d
 
 -- The level just taken (14) is on record, as the level-up wizard writes it: the language and the picked spells it granted.
 reset role;
-update public.party_members set level_choices = jsonb_build_object('14', jsonb_build_object(
+update public.level_grants set record = jsonb_build_object(
   'class_name', 'Cleric',
   'class_definition_id', (select id::text from public.system_classes where ruleset = '2024' and class_name = 'Cleric'),
   'is_new_class', false, 'hp_gained', 0,
   'granted_profs', '{"languages": ["Draconic"]}'::jsonb,
-  'feature_spells', jsonb_build_array('99400000-0000-4000-8000-0000000000b0', '99400000-0000-4000-8000-0000000000b1')))
- where id = '99400000-0000-4000-8000-0000000000e1';
+  'feature_spells', jsonb_build_array('99400000-0000-4000-8000-0000000000b0', '99400000-0000-4000-8000-0000000000b1'))
+ where party_member_id = '99400000-0000-4000-8000-0000000000e1' and level = 14;
 set local role authenticated;
 select pg_temp.as_user(1);
 select lives_ok($$ select public.apply_de_level('99400000-0000-4000-8000-0000000000e1', (select sum(levels)::int from public.character_classes where party_member_id = '99400000-0000-4000-8000-0000000000e1')) $$, 'the owner levels the character down');

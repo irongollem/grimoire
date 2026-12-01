@@ -309,7 +309,7 @@ import { SKILLS, type PartyMember, type SkillProficiencies } from "@/types/party
 import type { PartyInventoryItem } from "@/types/inventory.types";
 import { passiveScore, skillCheckBonus, type JackOfAllTrades } from "@/rules/skillCheck";
 import { ownInitiativeModifier } from "@/rules/initiative";
-import { formatHitDicePool, sheetCastingAbility, sheetHitDice, type SheetClassInput } from "@/rules/sheetClassData";
+import { formatHitDiceLeft, sheetCastingAbility, sheetHitDice, type SheetClassInput } from "@/rules/sheetClassData";
 import { tiptapToPlainText } from "@/lib/tiptap/tiptapText";
 import type { SheetPageSize, SheetTheme } from "@/components/character-sheet/illustrated/sheetTypes";
 import { ordinal } from "@/lib/ordinal";
@@ -404,16 +404,11 @@ const spellSaveDC = computed(() =>
   spellAttack.value !== null ? 8 + spellAttack.value : null,
 );
 
-// A classless character has no hit dice, so the box stays empty. One die: the
-// remaining count (the member's single spend counter). Several kinds of die:
-// the whole pool, because that one counter cannot say which die was spent.
+// A classless character has no hit dice, so the box stays empty. Otherwise it says what is left of each kind of die ("2d10 + 3d6"),
+// from the class rows' own spent counts.
 const hitDiceStr = computed(() => {
   const pool = sheetHitDice(classInput);
-  if (pool.length === 0) return null;
-  if (pool.length > 1) return formatHitDicePool(pool);
-  const total = pool[0].count;
-  const rem = Math.min(total, member.hit_dice_remaining ?? total);
-  return `${rem}d${pool[0].die}`;
+  return pool.length === 0 ? null : formatHitDiceLeft(pool);
 });
 
 const equippedWeapons = computed(() =>

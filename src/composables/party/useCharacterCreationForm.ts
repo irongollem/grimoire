@@ -12,8 +12,6 @@ import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { classLabel, levelsSpent, orderedClasses } from "@/lib/party/classLabel";
 import { useCampaignMembers } from "@/composables/campaign/useCampaignMembers";
 import { useAttachCharacter } from "@/composables/party/useCharacterPool";
-import { useCampaignSystemClasses, useCampaignCustomClasses } from "@/composables/rules/useCustomClasses";
-import { useAllCustomSubclasses } from "@/composables/rules/useCustomSubclasses";
 import { useCampaignSpecies } from "@/composables/rules/useSpecies";
 import { useBackgrounds } from "@/composables/rules/useBackgrounds";
 import { useRuleset } from "@/composables/rules/useRuleset";
@@ -24,9 +22,8 @@ import { campaignToAttachAfterCreate } from "@/composables/party/characterCreati
 import { DEFAULT_WALK_SPEED, effectiveLanguages, effectiveSpeed } from "@/rules/speciesStats";
 import { proficiencyBonusAt } from "@/rules/proficiencyBonus";
 import type { SpeciesStatsSource } from "@/rules/speciesStats";
-import { deriveEffectiveSpellSlots } from "@/rules/spellSlots";
 import { applySpeciesSpellGrants } from "@/composables/party/useCharacterSpells";
-import type { PartyMember, SkillProfLevel, SaveKey, SpellSlotEntry } from "@/types/party.types";
+import type { PartyMember, SkillProfLevel, SaveKey } from "@/types/party.types";
 import { supabase } from "@/lib/supabase";
 import { useToast } from "@/composables/useToast";
 import { reportHandledError } from "@/lib/observability/sentry";
@@ -118,7 +115,6 @@ export interface CharacterEditDraft {
   form: CharacterFormState;
   portraitUrl: string;
   focalPoint: { x: number; y: number } | null;
-  slots: number[];
 }
 
 /**
@@ -129,20 +125,10 @@ export interface CharacterEditDraft {
  */
 export function buildCharacterPayload(input: {
   draft: CharacterEditDraft;
-  existingSlots: SpellSlotEntry[] | null | undefined;
   playerNameFallback: string | null;
 }) {
-  const { draft, existingSlots, playerNameFallback } = input;
+  const { draft, playerNameFallback } = input;
   const f = draft.form;
-  // Persist the player's actual slot maxima rather than re-deriving the default
-  // table (that lost multiclass/pact slots). `used` comes from the stored row so
-  // an untouched slot level round-trips.
-  const spellSlots: SpellSlotEntry[] = draft.slots
-    .map((max, i) => {
-      const existing = existingSlots?.find((e) => e.level === i + 1);
-      return { level: i + 1, max, used: max > 0 ? (existing?.used ?? 0) : 0 };
-    })
-    .filter((s) => s.max > 0);
   const { class: _class, subclass: _subclass, ...formFields } = f;
   return {
     ...formFields,
@@ -163,7 +149,6 @@ export function buildCharacterPayload(input: {
     physical_description: f.physical_description || null,
     portrait_url:         draft.portraitUrl || null,
     portrait_focal_point: draft.focalPoint,
-    spell_slots:          spellSlots,
   };
 }
 
@@ -190,18 +175,13 @@ export type CreateDestination =
   | { name: "play-champions" }
   | { path: string };
 
-/** Where a finished create lands. A benched character goes where its notice is. */
+/** Where a finished create lands. A benched character goes where its notice is, which is where every player's character goes. */
 export function createDestination(input: {
   landedCampaignId: string | null;
   isDmCreate: boolean;
-  levelUp: boolean;
-  benched: boolean;
-  characterId: string;
 }): CreateDestination {
   if (!input.landedCampaignId) return { name: "play-home" };
   if (input.isDmCreate) return { path: "/party" };
-  if (input.benched) return { name: "play-champions" };
-  if (input.levelUp) return { path: `/play/character/levelup?targetLevel=2&memberId=${input.characterId}` };
   return { name: "play-champions" };
 }
 
@@ -268,13 +248,6 @@ export function useCharacterCreationForm() {
   const backgroundOptions = computed(() => (allBackgrounds.value ?? []).map(b => ({ id: b.id, name: b.name })));
   const selectedSpecies   = computed(() => (allSpecies.value ?? []).find(s => s.id === f.species_id) ?? null);
   const subraceOptions    = computed(() => selectedSpecies.value?.subraces?.map(sr => sr.name) ?? []);
-
-  // `all` resolves the classes a character already has (a class the campaign has
-  // since disabled still defines its rows). A new character has none: its class
-  // is taken through the level-up wizard once it is saved.
-  const { all: allSystemClasses } = useCampaignSystemClasses();
-  const { all: allCustomClasses } = useCampaignCustomClasses();
-  const { data: allSubclasses } = useAllCustomSubclasses();
 
   /** The new character once it is saved (at the end of Background), a classless level 1 until a class is taken. */
   const savedMember = ref<PartyMember | null>(null);
@@ -398,7 +371,6 @@ export function useCharacterCreationForm() {
     // party". Carried through unmodified; nothing in this form edits it.
     current_location_id: m?.current_location_id ?? null,
     carry_capacity_override: m?.carry_capacity_override ?? null,
-    class_resources:  m?.class_resources ?? {},
     class_choices:    m?.class_choices ?? {},
     active_infusions: m?.active_infusions ?? [],
     custom_attacks: m?.custom_attacks ?? [],
@@ -440,41 +412,6 @@ export function useCharacterCreationForm() {
   const totalSpent      = computed(() => ABILITY_STATS.reduce((sum, stat) => sum + (POINT_BUY_COSTS[f[stat.key]] ?? 0), 0));
   const pointsRemaining = computed(() => POINT_BUY_TOTAL - totalSpent.value);
 
-  // ── Spell slots ───────────────────────────────────────────────────────────────
-
-  // Slot tables differ by edition (a level-1 2024 Paladin has two slots), so the
-  // character's own edition is passed, never assumed. Before the player has
-  // chosen one there is no class to give slots to either.
-  //
-  // Editing derives from the member's class rows, each resolved through the
-  // definition it is pinned to (multiclass-aware); the form's own class field
-  // never builds slots. Creating has no rows yet, so the one
-  // class the player picked stands in as a single row, resolved through its
-  // definition too.
-  function defaultSlots(): SpellSlotEntry[] {
-    const em = existingMember.value;
-    // A new character has no class yet; its slots arrive with the class level it takes.
-    if (!em) return [];
-    const ruleset = em.ruleset;
-    const rows = memberClassRows.value;
-    const system = allSystemClasses.value;
-    const custom = allCustomClasses.value;
-    const subclasses = allSubclasses.value;
-    if (!rows || !system || !custom || !subclasses) return []; // still loading: the watch below seeds once they land
-    return deriveEffectiveSpellSlots({ spell_slots: null }, rows, ruleset, (row) =>
-      (row.class_definition_kind === "custom" ? custom : system).find((c) => c.id === row.class_definition_id),
-      (row) => subclasses.find((s) => s.id === row.subclass_definition_id));
-  }
-
-  function buildSlotMaxes(em: PartyMember | null | undefined = existingMember.value): number[] {
-    if (em?.spell_slots?.length) {
-      return Array.from({ length: 9 }, (_, i) => em.spell_slots!.find((s) => s.level === i + 1)?.max ?? 0);
-    }
-    const defaults = defaultSlots();
-    return Array.from({ length: 9 }, (_, i) => defaults.find((s) => s.level === i + 1)?.max ?? 0);
-  }
-  const spellSlotMaxes = reactive<number[]>(buildSlotMaxes());
-
   // The scores a new character ends with, worked out once: the Done card, the
   // level-1 choices (a pool scaling with Charisma wants the final score) and the
   // save all read this.
@@ -499,27 +436,6 @@ export function useCharacterCreationForm() {
       && (originFeatChoices.isLoading.value || !originFeatChoices.complete.value));
   let serverDraft: CharacterEditDraft | null = null;
 
-  function resetSlotsToDefault() {
-    const defaults = defaultSlots();
-    Array.from({ length: 9 }, (_, i) => { spellSlotMaxes[i] = defaults.find((s) => s.level === i + 1)?.max ?? 0; });
-  }
-  // The class rows and their definitions arrive after the form is built, so an
-  // edit with no stored slots is seeded when they land, unless the player has
-  // already typed maxima of their own.
-  watch(
-    () => [memberClassRows.value, allSystemClasses.value, allCustomClasses.value, allSubclasses.value] as const,
-    () => {
-      if (existingMember.value && !spellSlotMaxes.some((v) => v !== 0)) {
-        const seeded = buildSlotMaxes();
-        seeded.forEach((max, i) => { spellSlotMaxes[i] = max; });
-        // Seeded from the member's own class rows, so it is the server's value,
-        // not an edit: the autosave must not write it back.
-        if (serverDraft && !serverDraft.slots.some((v) => v !== 0)) serverDraft.slots = [...seeded];
-      }
-    },
-  );
-  watch(() => f.class, () => { if (spellSlotMaxes.every((v) => v === 0)) resetSlotsToDefault(); });
-
   // ── Editing: the form saves itself ────────────────────────────────────────────
   // `serverDraft` is the character as the server last reported it, in the shape
   // the form binds to. The autosave writes only what differs from it, and fresh
@@ -530,10 +446,9 @@ export function useCharacterCreationForm() {
       form: buildFormState(member),
       portraitUrl: member.portrait_url ?? "",
       focalPoint: member.portrait_focal_point ?? null,
-      slots: buildSlotMaxes(member),
     };
   }
-  const liveDraft = reactive({ form: f, portraitUrl, focalPoint, slots: spellSlotMaxes }) as unknown as CharacterEditDraft;
+  const liveDraft = reactive({ form: f, portraitUrl, focalPoint }) as unknown as CharacterEditDraft;
   serverDraft = existingMember.value ? cloneDraftValue(draftOf(existingMember.value)) : null;
 
   // On a cold load (PWA restart / hard refresh) the party query hasn't resolved
@@ -548,21 +463,16 @@ export function useCharacterCreationForm() {
       Object.assign(f, incoming.form);
       portraitUrl.value = incoming.portraitUrl;
       focalPoint.value = incoming.focalPoint;
-      incoming.slots.forEach((max, i) => { spellSlotMaxes[i] = max; });
     } else {
       mergeDraft(f, serverDraft.form, incoming.form);
       if (draftValueEqual(portraitUrl.value, serverDraft.portraitUrl)) portraitUrl.value = incoming.portraitUrl;
       if (draftValueEqual(focalPoint.value, serverDraft.focalPoint)) focalPoint.value = incoming.focalPoint;
-      if (draftValueEqual(spellSlotMaxes, serverDraft.slots)) {
-        incoming.slots.forEach((max, i) => { spellSlotMaxes[i] = max; });
-      }
     }
     serverDraft = cloneDraftValue(incoming);
   });
   function editColumnsOf(d: CharacterEditDraft) {
     return buildCharacterPayload({
       draft: d,
-      existingSlots: existingMember.value?.spell_slots,
       playerNameFallback: auth.membership?.display_name ?? null,
     });
   }
@@ -736,15 +646,13 @@ export function useCharacterCreationForm() {
         picks: originFeatChoices.resolved.value,
         featureGrants: originFeatChoices.featureGrants.value,
         featureSpells: originFeatChoices.featureSpells.value,
-        classResources: originFeatChoices.classResources.value,
       });
-      const { unspent_levels, ...start } = classlessStart({ scores: origin.scores, speed: derivedSpeed.value });
+      const start = classlessStart({ scores: origin.scores, speed: derivedSpeed.value });
 
       const basePayload = buildCharacterPayload({
         // The form keeps the scores as typed: the species and background bonuses are in `start`, and added to the form
         // they would be counted a second time by everything that still reads it.
-        draft: { form: { ...f, ...start }, portraitUrl: portraitUrl.value, focalPoint: focalPoint.value, slots: spellSlotMaxes },
-        existingSlots: null,
+        draft: { form: { ...f, ...start }, portraitUrl: portraitUrl.value, focalPoint: focalPoint.value },
         playerNameFallback: auth.membership?.display_name ?? null,
       });
       const created = await create({
@@ -755,8 +663,6 @@ export function useCharacterCreationForm() {
         tool_proficiencies: origin.tool_proficiencies,
         languages: origin.languages,
         weapon_masteries: origin.weapon_masteries,
-        class_resources: origin.class_resources,
-        unspent_levels,
         ruleset,
         ...resolveCharacterPlacement({
           isDmCreate: isDmCreate.value,
@@ -764,7 +670,11 @@ export function useCharacterCreationForm() {
           creatorId,
         }),
       });
+      let readBack: PartyMember;
       try {
+        // The database gives the new character its first level when the save commits, so the row the insert returned
+        // does not hold it yet: the class step spends what this read finds.
+        readBack = await fetchMember(created.id);
         if (origin.spellRows.length > 0) {
           const { error: spellError } = await supabase
             .from("character_spells")
@@ -789,7 +699,7 @@ export function useCharacterCreationForm() {
         await supabase.from("party_members").delete().eq("id", created.id);
         throw seedErr;
       }
-      savedMember.value = created;
+      savedMember.value = readBack;
       landedCampaignId.value = created.campaign_id;
       // Seated now, so a character saved at Background is whole: at its table, with its background's equipment.
       // A failure here leaves the saved character as it is and is tried again when creation is finished.
@@ -813,14 +723,19 @@ export function useCharacterCreationForm() {
     }
   }
 
+  /** One character as it is now: the computed fields (level, unspent levels, level records) arrive with the read, not with a write. */
+  async function fetchMember(id: string): Promise<PartyMember> {
+    const { data, error } = await supabase.from("party_members").select("*, level, proficiency_bonus, origin_grants, spell_slots, unspent_levels, level_choices, rule_effects").eq("id", id).single().overrideTypes<PartyMember, { merge: false }>();
+    if (error) throw error;
+    return data;
+  }
+
   /** Reads the saved character back as it is now (its class, its table). */
   async function readSavedMember() {
     const id = savedMember.value?.id;
     if (!id) return;
     try {
-      const { data, error } = await supabase.from("party_members").select("*, level, proficiency_bonus, origin_grants").eq("id", id).single().overrideTypes<PartyMember, { merge: false }>();
-      if (error) throw error;
-      savedMember.value = data;
+      savedMember.value = await fetchMember(id);
     } catch (e) {
       reportHandledError(e, "createCharacter.readBack", { characterId: id });
       const toast = useToast();
@@ -897,7 +812,7 @@ export function useCharacterCreationForm() {
   }
 
   /** Done: the class's starting equipment joins the background's, the character is seated if it is not yet, and the player goes on. */
-  async function finish(levelUp = false) {
+  async function finish() {
     if (!savedMember.value || saving.value) return;
     saving.value = true;
     try {
@@ -943,8 +858,7 @@ export function useCharacterCreationForm() {
       }
       finished.value = true;
       void router.push(createDestination({
-        landedCampaignId: landedCampaignId.value, isDmCreate: isDmCreate.value, levelUp,
-        benched: benchedChoices > 0, characterId: created.id,
+        landedCampaignId: landedCampaignId.value, isDmCreate: isDmCreate.value,
       }));
     } catch (e) {
       reportHandledError(e, "createCharacter.finish", { ruleset: chosenRuleset.value });
@@ -964,7 +878,7 @@ export function useCharacterCreationForm() {
     f, activeTab, wizardStep, saving, finished, scoreMode,
     // edition (new characters): chosen on the first step, never written after create
     chosenRuleset, chooseRuleset, landingCampaign,
-    portraitUrl, focalPoint, spellSlotMaxes,
+    portraitUrl, focalPoint,
     importBackgroundEquipment,
     classEquipmentChoice, importClassEquipment, classEquipmentPack, startingEquipmentDeferred,
     // the saved character: classless until the level-up wizard gives it a class
@@ -992,7 +906,7 @@ export function useCharacterCreationForm() {
     // methods
     formLevel, displayLevel,
     mod, setSkillProf, skillBonus, toggleSave, saveBonus,
-    resetSlotsToDefault, onSpeciesSelect, onBackgroundSelect,
+    onSpeciesSelect, onBackgroundSelect,
     toggleBgSkillChoice,
     createCharacter, classTaken, finish,
     // editing: the form saves itself (null while creating)

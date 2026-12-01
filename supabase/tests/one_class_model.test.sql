@@ -88,10 +88,10 @@ select is((select class_name from public.character_classes where party_member_id
 -- Levelling down below the subclass level takes the subclass off: its name and
 -- its definition together, or the pair check refuses the whole de-level.
 -- The top spent level (4: Sorcerer 3 + Fighter 1, so the last is a Sorcerer level) is the one that chose the subclass.
-update public.party_members set level_choices = jsonb_build_object('4', jsonb_build_object(
+insert into public.level_grants (party_member_id, source, level, record)
+values ('94600000-0000-4000-8000-0000000000e1', 'start', 4, jsonb_build_object(
   'class_name', 'Sorcerer', 'class_definition_id', pg_temp.class_id('2014', 'Sorcerer')::text, 'is_new_class', false,
-  'hp_gained', 0, 'subclass', 'Wild Magic'))
- where id = '94600000-0000-4000-8000-0000000000e1';
+  'hp_gained', 0, 'subclass', 'Wild Magic'));
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"94600000-0000-4000-8000-000000000002","role":"authenticated"}', true);
 select lives_ok($$ select public.apply_de_level('94600000-0000-4000-8000-0000000000e1', (select sum(levels)::int from public.character_classes where party_member_id = '94600000-0000-4000-8000-0000000000e1')) $$, 'a de-level that clears a pinned subclass goes through');

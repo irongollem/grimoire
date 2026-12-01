@@ -21,12 +21,15 @@ vi.mock("@/composables/party/useParty", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/composables/party/useParty")>()),
   useCreatePartyMember: () => ({
     mutateAsync: async (member: Record<string, unknown>) => {
-      const row = { ...member, id: "pm-1", user_id: "user-1", level: 1 };
-      fake.seed("party_members", [row]);
-      return row;
+      written.push(member);
+      const row = { ...member, id: "pm-1", user_id: "user-1" };
+      // The grant of the first level arrives when the save commits: the row the insert returns does not show it, a read after does.
+      fake.seed("party_members", [{ ...row, level: 1, unspent_levels: 1 }]);
+      return { ...row, level: 0, unspent_levels: 0 };
     },
   }),
 }));
+const written = vi.hoisted(() => [] as Record<string, unknown>[]);
 const push = vi.hoisted(() => vi.fn());
 const toastError = vi.hoisted(() => vi.fn());
 vi.mock("@/composables/useToast", async (importOriginal) => ({
@@ -52,6 +55,7 @@ function mountForm() {
 describe("creating a character saves it classless, then lets the level-up give it a class", () => {
   beforeEach(() => {
     fake.reset();
+    written.length = 0;
     setActivePinia(createPinia());
   });
 
@@ -64,12 +68,14 @@ describe("creating a character saves it classless, then lets the level-up give i
     return form;
   }
 
-  it("holds the one level unspent with 8 hit points and writes no class row and no level record", async () => {
+  it("writes 8 hit points, no level, no class row and no level record: the database grants the first level", async () => {
     const form = await createdForm();
     expect(await form.createCharacter()).toBe(true);
-    const [row] = fake.rows("party_members");
-    expect(row).toMatchObject({ name: "Ayla", ruleset: "2024", unspent_levels: 1, max_hp: 8, current_hp: 8 });
+    const [row] = written;
+    expect(row).toMatchObject({ name: "Ayla", ruleset: "2024", max_hp: 8, current_hp: 8 });
     expect(row).not.toHaveProperty("level_choices");
+    // Catches a save that still writes the counter: the column is gone, so the whole insert is refused.
+    expect(row).not.toHaveProperty("unspent_levels");
     expect(row?.saving_throw_proficiencies ?? []).toEqual([]);
     expect(fake.rows("character_classes")).toEqual([]);
   });
@@ -79,6 +85,7 @@ describe("creating a character saves it classless, then lets the level-up give i
     await form.createCharacter();
     // Nothing later in creation is needed for the character to be valid: it is still there, classless, unattached.
     expect(fake.rows("party_members")).toHaveLength(1);
+    // Catches keeping the row the insert returned: it was read before the commit granted the level, so the class step found nothing to spend.
     expect(form.savedMember.value).toMatchObject({ name: "Ayla", unspent_levels: 1 });
     expect(form.firstOpenStep.value).toBe(4);
     expect(push).not.toHaveBeenCalled();

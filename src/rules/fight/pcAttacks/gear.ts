@@ -38,6 +38,8 @@ export interface ThrownDrop {
   quality: PartyInventoryItem["quality"];
   /** Whether the wielder knew what it was: whoever recovers it knows the same. */
   identified: boolean;
+  /** Who was attuned to it: throwing it does not end that, so it comes back attuned to them and to nobody else. */
+  attunedMemberId: string | null;
 }
 
 /** What one attack used up: the inventory writes it leads to and, for a thrown weapon, the one that lies on the ground. */
@@ -183,6 +185,7 @@ export function thrownDropOf(inv: PartyInventoryItem, item: Item | null): Thrown
     description: known?.description ?? null,
     quality: inv.quality,
     identified: inv.is_identified,
+    attunedMemberId: inv.is_attuned ? inv.carried_by : null,
   };
 }
 

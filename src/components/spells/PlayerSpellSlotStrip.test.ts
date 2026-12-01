@@ -4,9 +4,9 @@ import PlayerSpellSlotStrip from "@/components/spells/PlayerSpellSlotStrip.vue";
 import type { SpellSlotEntry } from "@/types/party.types";
 
 const slots: SpellSlotEntry[] = [
-  { level: 2, max: 3, used: 1 },
-  { level: 1, max: 4, used: 0 },
-  { level: 3, max: 2, used: 2, pool: "pact" },
+  { level: 2, max: 3, used: 1, pool: "spellcasting", recovery: "long" },
+  { level: 1, max: 4, used: 0, pool: "spellcasting", recovery: "long" },
+  { level: 3, max: 2, used: 2, pool: "pact", recovery: "short" },
 ];
 
 describe("PlayerSpellSlotStrip", () => {
@@ -36,7 +36,7 @@ describe("PlayerSpellSlotStrip", () => {
   });
 
   it("labels the last unspent pip as spend and the first spent one as restore", () => {
-    const wrapper = mount(PlayerSpellSlotStrip, { props: { spellSlots: [{ level: 1, max: 3, used: 1 }] } });
+    const wrapper = mount(PlayerSpellSlotStrip, { props: { spellSlots: [{ level: 1, max: 3, used: 1, pool: "spellcasting", recovery: "long" }] } });
     expect(wrapper.findAll("button").map((b) => b.attributes("aria-label"))).toEqual([
       "1st level: spend slot 1",
       "1st level: spend slot 2",
@@ -50,7 +50,7 @@ describe("PlayerSpellSlotStrip", () => {
   });
 
   it("omits a level the character has no slots at", () => {
-    const wrapper = mount(PlayerSpellSlotStrip, { props: { spellSlots: [{ level: 1, max: 2, used: 0 }, { level: 2, max: 0, used: 0 }] } });
+    const wrapper = mount(PlayerSpellSlotStrip, { props: { spellSlots: [{ level: 1, max: 2, used: 0, pool: "spellcasting", recovery: "long" }, { level: 2, max: 0, used: 0, pool: "spellcasting", recovery: "long" }] } });
     expect(wrapper.text()).not.toContain("2nd level");
   });
 });

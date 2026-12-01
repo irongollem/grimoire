@@ -12,7 +12,6 @@ const base = {
   scores: SCORES,
   featureGrants: [],
   featureSpells: { due: [], values: {}, isFeat: () => true, classHasSpellcasting: false },
-  classResources: {},
 };
 const noPicks: ResolvedPicks = {
   record: { choices: {}, feats: [], swaps: {}, abilityIncreases: {} } as ResolvedPicks["record"],

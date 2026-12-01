@@ -5,7 +5,7 @@ import { WILD_SHAPE_KEY } from "./mechanics.types";
 /**
  * Wild Shape as a pool a feature can spend ("Expend a use of your Wild Shape").
  * It is virtual: the count is `party_members.wildshapes_used` (spent), never a
- * `class_resources` entry, and rests already reset it. A character with no
+ * `resources_used` entry, and rests already reset it. A character with no
  * Wild Shape (below druid level 2) has no such pool, so a feature that spends
  * it is unusable, never free.
  */

@@ -9,8 +9,6 @@ import {
   applyLevelChoices,
   choicesDue,
   optionsFor,
-  revertAbilityScoreIncreases,
-  revertLevelChoices,
   swapsAvailableOnSheet,
   swapsOffered,
   swapsTakenOnSheet,
@@ -199,33 +197,22 @@ describe("level records", () => {
     swaps: { primeval_awareness: "natural" },
   };
 
-  it("apply then revert restores class_choices exactly", () => {
+  it("applying a record swaps the replaced picks in place and appends the new ones, leaving the input alone", () => {
     const before = { eldritch_invocations: ["A", "B", "C"], feats: ["alert"], feature_swaps: { other: "x" }, unrelated: 1 };
     const applied = applyLevelChoices(before, record);
     expect(applied.eldritch_invocations).toEqual(["A", "D", "C", "E"]);
     expect(applied.feats).toEqual(["alert", "tough"]);
     expect(applied.feature_swaps).toEqual({ other: "x", primeval_awareness: "natural" });
     expect(before.eldritch_invocations).toEqual(["A", "B", "C"]);
-    expect(revertLevelChoices(applied, record)).toEqual(before);
   });
 
-  it("round-trips from empty choices, removing the keys it created", () => {
-    const empty = {};
-    // From nothing a record can only add (there is no earlier pick to give up), so
-    // the round trip uses the additions-only part, applied and reverted alike.
-    const additions: LevelChoiceRecord = { ...record, choices: { expertise: record.choices.expertise } };
-    expect(revertLevelChoices(applyLevelChoices(empty, additions), additions)).toEqual({});
-    const only: LevelChoiceRecord = { choices: {}, abilityIncreases: {}, feats: ["tough"], swaps: { k: "v" } };
-    expect(revertLevelChoices(applyLevelChoices(empty, only), only)).toEqual({});
-  });
-
-  it("ability increases revert exactly, with the capped delta taken from the feat", () => {
+  it("a feat's increase is the capped delta: a score already at the cap gains nothing", () => {
     const f = feat("x", "Boon", { ability_increase: { abilities: ["str", "dex"], amount: 1, split: false, max: 20 } });
     const s = { ...scores, str: 20 };
     expect(abilityDeltaFor(s, f, { primary: "str" })).toEqual({});
     const delta = abilityDeltaFor(s, f, { primary: "dex" });
     expect(delta).toEqual({ dex: 1 });
-    expect(revertAbilityScoreIncreases(applyAbilityScoreIncreases(s, delta), delta)).toEqual(s);
+    expect(applyAbilityScoreIncreases(s, delta)).toEqual({ ...s, dex: s.dex + 1 });
   });
 });
 

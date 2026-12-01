@@ -7,7 +7,6 @@ import { engineFeaturesOf, wildShapeRowsOf } from "@/rules/features/classEngine"
 import { characterHpMax } from "@/rules/hpMax";
 import type { AbilityKey } from "@/rules/characterCreation";
 import {
-  classResourcesFor,
   chosenFeatAbility,
   featIdsOf,
   featureIdsNeeded,
@@ -16,7 +15,6 @@ import {
   storedPicks,
   swapsOf,
   type GrantedFeature,
-  type StoredClassResources,
 } from "@/rules/features/characterFeatures";
 import {
   applyAbilityScoreIncreases,
@@ -326,7 +324,6 @@ export function useLevelUpFeatures(input: LevelUpFeaturesInput) {
 
   const scaling = computed(() => scalingChanges(grantedBefore.value, grantedAfter.value));
   const pools = computed(() => poolChanges(poolsBefore.value, poolsAfter.value));
-  const classResources = computed<StoredClassResources>(() => classResourcesFor(poolsAfter.value, input.member().class_resources));
 
   return {
     projection,
@@ -343,7 +340,6 @@ export function useLevelUpFeatures(input: LevelUpFeaturesInput) {
     featureGrants,
     featureSpells,
     resolved,
-    classResources,
     hpMaxRise,
     masteryWeapons,
   };

@@ -152,7 +152,7 @@ describe("buildRunCombatants", () => {
     const member = {
       id: "pm-briar", name: "Briar", current_hp: 20, max_hp: 24, temp_hp: 0, conditions: [], curses: [],
       death_save_successes: 0, death_save_failures: 0, str: 10, int: 10, dex: 12, con: 12, wis: 10, cha: 8,
-      species_id: null, subrace: null, ruleset: "2014" as const, level: 1, unspent_levels: 0, class_choices: {}, portrait_url: null,
+      species_id: null, subrace: null, ruleset: "2014" as const, level: 1, unspent_levels: 0, class_choices: {}, rule_effects: [], portrait_url: null,
       portrait_focal_point: { x: 0.5, y: 0.25 }, wildshape_state: form,
       initiative_bonus: 0, proficiency_bonus: 2,
     };
@@ -177,7 +177,7 @@ describe("buildRunCombatants", () => {
     const member = {
       id: "pm-briar", name: "Briar", current_hp: 7, max_hp: 24, temp_hp: 0, conditions: [], curses: [],
       death_save_successes: 0, death_save_failures: 0, str: 10, dex: 14, con: 12, int: 10, wis: 10, cha: 8,
-      species_id: null, subrace: null, ruleset: "2014" as const, level: 1, unspent_levels: 0, class_choices: {},
+      species_id: null, subrace: null, ruleset: "2014" as const, level: 1, unspent_levels: 0, class_choices: {}, rule_effects: [],
       portrait_url: null, portrait_focal_point: null, wildshape_state: null, initiative_bonus: 0, proficiency_bonus: 2,
     };
     const encounter = { party_member_ids: ["pm-briar"], companion_ids: [], party_member_factions: {}, combatants: [] };
@@ -189,7 +189,7 @@ describe("buildRunCombatants", () => {
     const member = {
       id: "pm-briar", name: "Briar", current_hp: 7, max_hp: 24, temp_hp: 5, conditions: [{ name: "Prone" }], curses: [],
       death_save_successes: 2, death_save_failures: 1, str: 10, dex: 14, con: 12, int: 10, wis: 10, cha: 8,
-      species_id: null, subrace: null, ruleset: "2014" as const, level: 1, unspent_levels: 0, class_choices: {},
+      species_id: null, subrace: null, ruleset: "2014" as const, level: 1, unspent_levels: 0, class_choices: {}, rule_effects: [],
       portrait_url: null, portrait_focal_point: null, wildshape_state: null, initiative_bonus: 0, proficiency_bonus: 2,
     };
     const encounter = { party_member_ids: ["pm-briar"], companion_ids: [], party_member_factions: { "pm-briar": "neutral" }, combatants: [] };
@@ -245,7 +245,7 @@ describe("buildRunCombatants", () => {
     const member = {
       id: "pm-briar", name: "Briar", current_hp: 20, max_hp: 24, temp_hp: 0, conditions: [], curses: [],
       death_save_successes: 0, death_save_failures: 0, str: 10, int: 10, dex: 12, con: 12, wis: 10, cha: 8,
-      species_id: null, subrace: null, ruleset: "2014" as const, level: 1, unspent_levels: 0, class_choices: {},
+      species_id: null, subrace: null, ruleset: "2014" as const, level: 1, unspent_levels: 0, class_choices: {}, rule_effects: [],
       portrait_url: null, portrait_focal_point: null, wildshape_state: null, initiative_bonus: 0, proficiency_bonus: 2,
     };
     const [pc] = buildRunCombatants(sources({
@@ -361,7 +361,7 @@ describe("buildRunCombatants: every creature takes its size (#1125 decision 13)"
     id: "pm-1", name: "Pip", current_hp: 8, max_hp: 8, temp_hp: 0, conditions: [], curses: [],
     death_save_successes: 0, death_save_failures: 0, str: 10, int: 10, dex: 12, con: 12, wis: 10, cha: 8,
     species_id: "sp-halfling" as string | null, subrace: null as string | null,
-    ruleset: "2014" as const, level: 1, unspent_levels: 0, class_choices: {},
+    ruleset: "2014" as const, level: 1, unspent_levels: 0, class_choices: {}, rule_effects: [],
     portrait_url: null, portrait_focal_point: null, wildshape_state: null, initiative_bonus: 0, proficiency_bonus: 2,
   };
   const withMember = (over: Partial<typeof member>, species: RunCombatantSources["species"]) => buildRunCombatants(sources({
@@ -431,7 +431,7 @@ describe("buildRunCombatants: a character's initiative modifier matches their sh
     id: "pm-1", name: "Pip", current_hp: 8, max_hp: 8, temp_hp: 0, conditions: [], curses: [],
     death_save_successes: 0, death_save_failures: 0, str: 10, int: 10, dex: 14, con: 12, wis: 10, cha: 8,
     species_id: null, subrace: null,
-    ruleset: "2014" as const, level: 1, unspent_levels: 0, class_choices: {},
+    ruleset: "2014" as const, level: 1, unspent_levels: 0, class_choices: {}, rule_effects: [],
     portrait_url: null, portrait_focal_point: null, wildshape_state: null,
     initiative_bonus: 0, proficiency_bonus: 2,
   };

@@ -77,7 +77,7 @@ async function award() {
       const next = Math.max(0, (m.experience_points ?? 0) + delta);
       const leveled = levelForXp(next) > levelForXp(m.experience_points ?? 0);
       await updateMember({ id: m.id, update: { experience_points: next } });
-      if (leveled) toast.info(`${m.name || "A hero"} can now level up!`);
+      if (leveled) toast.info(`${m.name || "A hero"} has earned a level. Give it from Level up.`);
     }
     toast.success(
       targets.length === 1

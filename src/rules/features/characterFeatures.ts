@@ -16,7 +16,8 @@ import { ridersFor, riderDice, scalingAt, usesMaxAt, rechargeAt, type AttackShap
  * `parseMechanics` because the jsonb is untrusted.
  */
 
-export type StoredClassResources = PartyMember["class_resources"];
+/** What is spent of each feature pool, by `FeatureUses.key`; no entry is none spent (`party_members.resources_used`). */
+export type ResourcesUsed = PartyMember["resources_used"];
 
 export type FeatureGrant =
   | {
@@ -479,6 +480,18 @@ export interface PoolContext {
   characterLevel: number;
 }
 
+/** What a pool's maximum reads on a character: its proficiency bonus, its ability scores and the levels it has spent. */
+export function poolContextOf(
+  member: Pick<PartyMember, "proficiency_bonus" | "str" | "dex" | "con" | "int" | "wis" | "cha">,
+  characterLevel: number,
+): PoolContext {
+  return {
+    proficiencyBonus: member.proficiency_bonus,
+    abilityScores: { str: member.str, dex: member.dex, con: member.con, int: member.int, wis: member.wis, cha: member.cha },
+    characterLevel,
+  };
+}
+
 function biggerMax(a: number | "unlimited", b: number | "unlimited"): boolean {
   if (a === "unlimited") return false;
   if (b === "unlimited") return true;
@@ -530,52 +543,9 @@ export function resourcePools(granted: GrantedFeature[], ctx: PoolContext): Reso
   return [...pools.values()];
 }
 
-function restOf(recharge: Recharge): "short" | "long" {
+/** How a pool comes back: a short-rest (or per-turn) pool on a short rest, any other on a long one. */
+export function restOf(recharge: Recharge): "short" | "long" {
   return recharge === "turn" || recharge === "short" ? "short" : "long";
-}
-
-/**
- * The `class_resources` object the character should hold. Unlimited pools are
- * left out (the sheet shows "Unlimited"); `current` is kept, clamped to the new
- * max, and a new key starts full. A stored key no pool produces is KEPT as it
- * is: the derivation may simply not see that pool (a definition that did not
- * load, official features whose mechanics are not imported yet), and dropping it
- * would erase the character's spent count with no way to get it back.
- */
-export function classResourcesFor(pools: ResourcePool[], stored: StoredClassResources): StoredClassResources {
-  const next: StoredClassResources = { ...stored };
-  for (const pool of pools) {
-    if (pool.max === "unlimited") {
-      // The sheet shows "Unlimited"; a count stored from before is no longer one.
-      delete next[pool.key];
-      continue;
-    }
-    const previous = Object.hasOwn(stored, pool.key) ? stored[pool.key] : null;
-    const current = previous === null ? pool.max : Math.min(Math.max(previous.current, 0), pool.max);
-    next[pool.key] = {
-      current,
-      max: pool.max,
-      rest: restOf(pool.recharge),
-      ...(pool.shortRestRegain === null ? {} : { short_rest_regain: pool.shortRestRegain }),
-    };
-  }
-  return next;
-}
-
-export function classResourcesChanged(a: StoredClassResources, b: StoredClassResources): boolean {
-  const keysA = Object.keys(a);
-  if (keysA.length !== Object.keys(b).length) return true;
-  return keysA.some((key) => {
-    if (!Object.hasOwn(b, key)) return true;
-    const x = a[key];
-    const y = b[key];
-    return (
-      x.current !== y.current ||
-      x.max !== y.max ||
-      x.rest !== y.rest ||
-      x.short_rest_regain !== y.short_rest_regain
-    );
-  });
 }
 
 export interface ActionEntry {

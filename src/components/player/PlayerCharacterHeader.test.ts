@@ -21,7 +21,13 @@ vi.mock("@/composables/party/useConcentration", () => ({ useConcentration: () =>
 vi.mock("@/composables/party/useFormPortraits", () => ({ useFormPortraits: () => () => null }));
 const forms = vi.hoisted(() => ({ byId: new Map<string, unknown>() }));
 vi.mock("@/composables/monsters/usePlayerMonstersByIds", () => ({ usePlayerMonstersByIds: () => ({ data: ref(forms.byId) }) }));
-vi.mock("@/composables/party/useLevelUp", () => ({ useLevelUp: () => ({}) }));
+const levels = vi.hoisted(() => ({ ready: false, action: null as string | null, grantAction: null as string | null }));
+const grant = vi.hoisted(() => vi.fn());
+vi.mock("@/composables/party/useLevelUp", () => ({
+  useLevelUp: () => ({ ready: ref(levels.ready), action: ref(levels.action), grantAction: ref(levels.grantAction) }),
+}));
+vi.mock("@/composables/party/useLevelGrants", () => ({ useGrantLevels: () => ({ mutateAsync: grant, isPending: ref(false) }) }));
+vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: vi.fn(), fromError: (_e: unknown, fallback: string) => fallback }) }));
 vi.mock("@/composables/party/useArmorClass", () => ({
   useMemberArmorClass: () => ({ ac: ref(10), breakdown: ref({ total: 10, parts: [], notes: [] }) }),
 }));
@@ -34,7 +40,14 @@ const member = {
 } as unknown as PartyMember;
 
 let wrapper: ReturnType<typeof mount> | null = null;
-beforeEach(() => { setActivePinia(createPinia()); update.mockReset(); });
+beforeEach(() => {
+  setActivePinia(createPinia());
+  update.mockReset();
+  grant.mockReset().mockResolvedValue(undefined);
+  levels.ready = false;
+  levels.action = null;
+  levels.grantAction = null;
+});
 afterEach(() => { wrapper?.unmount(); wrapper = null; });
 
 async function openPicker(m: PartyMember) {
@@ -138,5 +151,42 @@ describe("PlayerCharacterHeader speed", () => {
     wrapper = mountWith(shaped, { wildshape, beastSpeed: "40 ft." });
     expect(tile(wrapper).text()).toContain("40");
     expect(wrapper.find("[data-testid=other-speeds]").exists()).toBe(false);
+  });
+});
+
+// #1298: a level is held only when the DM hands it out; the sheet says so in each viewer's terms.
+describe("PlayerCharacterHeader level grants", () => {
+  const mountSheet = (m: PartyMember) =>
+    mount(PlayerCharacterHeader, {
+      props: { member: m, rolls: testRolls(m) },
+      global: { stubs: { RestButtons: true, PlayerHpControls: true, AcBreakdownPopover: true, SubclassVariantControl: true, MiniPortraitOverlay: true, FocalImage: true, PlayerConditions: true, RouterLink: { template: "<a><slot /></a>" } } },
+    });
+
+  // Bug: a player with an earned level saw a Level Up link (or nothing) instead of being told the DM hands it out.
+  it("tells a player who has earned a level that the DM hands it out, with nothing to press", () => {
+    levels.grantAction = "wait";
+    wrapper = mountSheet(member);
+    expect(wrapper.text()).toContain("You've earned a level. Your DM hands it out.");
+    expect(wrapper.text()).not.toContain("Level up");
+  });
+
+  it("gives the DM of a character nobody else plays a Give a level button that grants one level", async () => {
+    levels.grantAction = "give";
+    wrapper = mountSheet(member);
+    const button = wrapper.findAll("button").find((b) => b.text() === "Give a level");
+    await button?.trigger("click");
+    expect(grant).toHaveBeenCalledWith({ memberId: "m1" });
+  });
+
+  // Bug: the count of held levels was lost, so a player with two to spend saw the same label as with one.
+  it("names how many levels a player holds when it is more than one", () => {
+    levels.ready = true;
+    levels.action = "player";
+    wrapper = mountSheet({ ...member, unspent_levels: 2 } as PartyMember);
+    expect(wrapper.text()).toContain("Level up (2)");
+    wrapper.unmount();
+    wrapper = mountSheet({ ...member, unspent_levels: 1 } as PartyMember);
+    expect(wrapper.text()).toContain("Level up");
+    expect(wrapper.text()).not.toContain("Level up (");
   });
 });

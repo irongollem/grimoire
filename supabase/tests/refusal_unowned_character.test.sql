@@ -35,13 +35,13 @@ on conflict (campaign_id, user_id) do update set role = excluded.role;
 
 insert into public.party_members (
   id, user_id, owner_user_id, is_dm_managed, campaign_id, name, cha,
-  spell_slots, class_resources, class_choices, ruleset
+  spell_slots_used, resources_used, class_choices, ruleset
 ) values (
   '93620000-0000-4000-8000-0000000000e1', '93620000-0000-4000-8000-000000000001',
   null, true, '93620000-0000-4000-8000-0000000000c1',
   'Unclaimed sorcerer', 18,
-  '[{"level":1,"max":4,"used":1,"pool":"spellcasting","recovery":"long"}]'::jsonb,
-  '{"sorcery_points":{"current":3,"max":7,"rest":"long"},"innate_sorcery":{"current":2,"max":2,"rest":"long"}}'::jsonb,
+  '{"spellcasting:1":1}'::jsonb,
+  '{"sorcery_points":{"used":4,"rest":"long"}}'::jsonb,
   '{"metamagic_options":["Quickened Spell"]}'::jsonb,
   '2024'
 );
@@ -76,7 +76,7 @@ $$;
 
 -- Definer, so a check reads the row whoever is signed in.
 create function pg_temp.slots_used() returns int language sql security definer as $$
-  select coalesce((spell_slots -> 0 ->> 'used')::int, 0) from public.party_members
+  select coalesce((spell_slots_used ->> 'spellcasting:1')::int, 0) from public.party_members
   where id = '93620000-0000-4000-8000-0000000000e1';
 $$;
 
@@ -98,7 +98,7 @@ select throws_ok($$ select public.restore_sorcery_points('93620000-0000-4000-800
   'P0001', 'Access denied', 'a stranger cannot restore sorcery points on an unclaimed character');
 select throws_ok($$ select public.take_spellcasting_rest('93620000-0000-4000-8000-0000000000e1', 'long') $$,
   'P0001', 'Access denied', 'a stranger cannot rest an unclaimed character');
-select throws_ok($$ select public.cast_character_spell_v4('93620000-0000-4000-8000-0000000000e1', 1, 'spellcasting', null, null, '{}'::text[], '93620000-0000-4000-8000-0000000000b1', '{}'::jsonb) $$,
+select throws_ok($$ select public.cast_character_spell_v4('93620000-0000-4000-8000-0000000000e1', 1, 'spellcasting', null, '{}'::text[], '93620000-0000-4000-8000-0000000000b1', '{}'::jsonb) $$,
   'P0001', 'Access denied', 'a stranger cannot cast an unclaimed character''s spell');
 select throws_ok($$ select public.change_prepared_spell('93620000-0000-4000-8000-0000000000e1', '93620000-0000-4000-8000-0000000000f1', '93620000-0000-4000-8000-000000000052', '93620000-0000-4000-8000-0000000000b1') $$,
   '42501', 'Not authorized', 'a stranger cannot swap an unclaimed character''s prepared spell');
@@ -114,7 +114,7 @@ select throws_ok($$ select public.activate_innate_sorcery('93620000-0000-4000-80
   'P0001', 'Access denied', 'another player cannot activate Innate Sorcery on an unclaimed character');
 select throws_ok($$ select public.take_spellcasting_rest('93620000-0000-4000-8000-0000000000e1', 'short') $$,
   'P0001', 'Access denied', 'another player cannot rest an unclaimed character');
-select throws_ok($$ select public.cast_character_spell_v4('93620000-0000-4000-8000-0000000000e1', 1, 'spellcasting', null, null, '{}'::text[], '93620000-0000-4000-8000-0000000000b1', '{}'::jsonb) $$,
+select throws_ok($$ select public.cast_character_spell_v4('93620000-0000-4000-8000-0000000000e1', 1, 'spellcasting', null, '{}'::text[], '93620000-0000-4000-8000-0000000000b1', '{}'::jsonb) $$,
   'P0001', 'Access denied', 'another player cannot cast an unclaimed character''s spell');
 
 -- spend_spell_slot and convert_sorcery_points_before_class_guard are not
@@ -123,7 +123,7 @@ select throws_ok($$ select public.cast_character_spell_v4('93620000-0000-4000-80
 reset role;
 select pg_temp.as_user(3);
 
-select throws_ok($$ select public.spend_spell_slot('93620000-0000-4000-8000-0000000000e1', 1, 'spellcasting', null) $$,
+select throws_ok($$ select public.spend_spell_slot('93620000-0000-4000-8000-0000000000e1', 1, 'spellcasting') $$,
   'P0001', 'Access denied', 'a stranger cannot spend an unclaimed character''s slot');
 select throws_ok($$ select public.convert_sorcery_points_before_class_guard('93620000-0000-4000-8000-0000000000e1', 'points_to_slot', 1, 'spellcasting') $$,
   'P0001', 'Access denied', 'the pre-class-guard conversion refuses a stranger too');
@@ -133,7 +133,7 @@ select is(pg_temp.slots_used(), 1, 'and no slot was spent by any refused call');
 
 select pg_temp.as_user(1);
 
-select throws_ok($$ select public.spend_spell_slot('93620000-0000-4000-8000-0000000000e1', 9, 'spellcasting', null) $$,
+select throws_ok($$ select public.spend_spell_slot('93620000-0000-4000-8000-0000000000e1', 9, 'spellcasting') $$,
   'P0001', null, 'the DM gets past the guard of spend_spell_slot (the later refusal is not "Access denied")');
 select lives_ok($$ select public.convert_sorcery_points_before_class_guard('93620000-0000-4000-8000-0000000000e1', 'points_to_slot', 1, 'spellcasting') $$,
   'the DM converts through the pre-class-guard function');
@@ -151,7 +151,7 @@ select throws_ok($$ select public.restore_sorcery_points('93620000-0000-4000-800
   'the DM gets past authorization (the refusal is the rule, not "Access denied")');
 select lives_ok($$ select public.take_spellcasting_rest('93620000-0000-4000-8000-0000000000e1', 'short') $$,
   'the DM takes a short rest');
-select lives_ok($$ select public.cast_character_spell_v4('93620000-0000-4000-8000-0000000000e1', 1, 'spellcasting', null, null, '{}'::text[], '93620000-0000-4000-8000-0000000000b1', '{}'::jsonb) $$,
+select lives_ok($$ select public.cast_character_spell_v4('93620000-0000-4000-8000-0000000000e1', 1, 'spellcasting', null, '{}'::text[], '93620000-0000-4000-8000-0000000000b1', '{}'::jsonb) $$,
   'the DM casts the character''s spell');
 select lives_ok($$ select public.open_spell_change_windows('93620000-0000-4000-8000-0000000000e1', 'level_up') $$,
   'the DM opens spell-change windows');

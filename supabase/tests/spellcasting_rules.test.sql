@@ -13,12 +13,12 @@ values ('00000000-0000-4000-8000-000000000543', '00000000-0000-4000-8000-0000000
 
 insert into public.party_members (
   id, user_id, campaign_id, name, cha,
-  spell_slots, class_resources, class_choices, ruleset
+  spell_slots_used, resources_used, class_choices, ruleset
 ) values (
   '00000000-0000-4000-8000-000000000544', '00000000-0000-4000-8000-000000000549',
   '00000000-0000-4000-8000-000000000543', 'Test Sorcerer', 18,
-  '[{"level":1,"max":1,"used":0,"pool":"spellcasting","recovery":"long"}]'::jsonb,
-  '{"sorcery_points":{"current":7,"max":7,"rest":"long"},"innate_sorcery":{"current":2,"max":2,"rest":"long"}}'::jsonb,
+  '{"spellcasting:1":3}'::jsonb,
+  '{}'::jsonb,
   '{"metamagic_options":["Quickened Spell","Transmuted Spell","Empowered Spell"]}'::jsonb,
   '2024'
 );
@@ -28,6 +28,8 @@ insert into public.character_classes
 values ('00000000-0000-4000-8000-000000000546', '00000000-0000-4000-8000-000000000544',
   'Sorcerer', 7, true,
   (select id from public.system_classes where ruleset = '2024' and class_name = 'Sorcerer'), 'system');
+-- It holds the level the level-up below spends.
+select private.add_levels('00000000-0000-4000-8000-000000000544', 1, 'start', null);
 
 insert into public.spells (
   id, user_id, campaign_id, name, level, casting_time, range, duration, description,
@@ -92,6 +94,7 @@ insert into public.character_classes
   (id, party_member_id, class_name, levels, is_primary, class_definition_id, class_definition_kind)
 values ('00000000-0000-4000-8000-000000000564', '00000000-0000-4000-8000-000000000563',
   'Sorcerer', 1, true, '00000000-0000-4000-8000-000000000570', 'custom');
+select private.add_levels('00000000-0000-4000-8000-000000000563', 1, 'start', null);
 select is((select spell_count from public.required_level_up_spell_choices(
   '00000000-0000-4000-8000-000000000563', 'Sorcerer', 2, 'custom',
   '00000000-0000-4000-8000-000000000570')), 2,
@@ -118,13 +121,11 @@ select throws_matching($$
 $$, '.*requires a 2024 Sorcerer.*',
   'same-named custom classes do not inherit official revised Sorcerer features');
 update public.party_members set
-  spell_slots = '[{"level":1,"max":1,"used":0,"pool":"spellcasting","recovery":"long"}]'::jsonb,
-  class_resources = '{"sorcery_points":{"current":2,"max":2,"rest":"long"}}'::jsonb,
   class_choices = '{"metamagic_options":["Quickened Spell"]}'::jsonb
 where id = '00000000-0000-4000-8000-000000000563';
 select throws_matching($$
   select public.cast_character_spell_v4(
-    '00000000-0000-4000-8000-000000000563', 1, 'spellcasting', '[]'::jsonb,
+    '00000000-0000-4000-8000-000000000563', 1, 'spellcasting',
     null, array['Quickened Spell'],
     (select id from public.character_spells
       where party_member_id = '00000000-0000-4000-8000-000000000563'
@@ -136,6 +137,10 @@ select throws_matching($$
     '00000000-0000-4000-8000-000000000563', 'points_to_slot', 1, 'spellcasting')
 $$, '.*Flexible Casting requires an eligible Sorcerer.*',
   'same-named custom classes cannot invoke Flexible Casting by fabricating resource state');
+-- Bug caught: a slot traded into points past the Sorcerer's level.
+select throws_matching($$
+  select public.convert_sorcery_points('00000000-0000-4000-8000-000000000544', 'slot_to_points', 1, 'spellcasting')
+$$, '.*Sorcery Points cannot exceed their maximum.*', 'a Sorcerer with every point left cannot make more');
 
 insert into public.character_spells (id, party_member_id, spell_id, source_type, source_class_id, is_prepared)
 values
@@ -146,13 +151,13 @@ values
 
 select throws_matching($$
   select public.cast_character_spell_v4(
-    '00000000-0000-4000-8000-000000000544', 0, 'spellcasting', '[]'::jsonb,
+    '00000000-0000-4000-8000-000000000544', 0, 'spellcasting',
     null, '{}'::text[], '00000000-0000-4000-8000-000000000555', '{}'::jsonb)
 $$, '.*does not have the Ritual tag.*', 'direct API cannot turn a leveled non-ritual spell into a free cast');
 
 select lives_ok($$
   select public.cast_character_spell_v4(
-    '00000000-0000-4000-8000-000000000544', 0, 'spellcasting', '[]'::jsonb,
+    '00000000-0000-4000-8000-000000000544', 0, 'spellcasting',
     null, '{}'::text[], '00000000-0000-4000-8000-000000000556', '{}'::jsonb)
 $$, 'eligible revised ritual cast spends no slot');
 select is((select cast_method from public.spell_cast_records where character_spell_id = '00000000-0000-4000-8000-000000000556'),
@@ -227,11 +232,11 @@ $$, 'level-up atomically accepts the exact required spell choices');
 select is((select levels from public.character_classes where id = '00000000-0000-4000-8000-000000000546'),
   8, 'level-up advances the selected source class');
 -- The level-up wizard records the level it took, with the spell it learned; the de-level reads that back.
-update public.party_members set level_choices = jsonb_build_object('8', jsonb_build_object(
+update public.level_grants set record = jsonb_build_object(
   'class_name', 'Sorcerer', 'is_new_class', false, 'hp_gained', 0,
   'class_definition_id', (select class_definition_id::text from public.character_classes where id = '00000000-0000-4000-8000-000000000546'),
-  'spells_learned', jsonb_build_array('00000000-0000-4000-8000-000000000557')))
- where id = '00000000-0000-4000-8000-000000000544';
+  'spells_learned', jsonb_build_array('00000000-0000-4000-8000-000000000557'))
+ where party_member_id = '00000000-0000-4000-8000-000000000544' and level = 8;
 select lives_ok($$ select public.apply_de_level('00000000-0000-4000-8000-000000000544', (select sum(levels)::int from public.character_classes where party_member_id = '00000000-0000-4000-8000-000000000544')) $$,
   'de-level reverses the class and learned-spell changes atomically');
 select is((select levels from public.character_classes where id = '00000000-0000-4000-8000-000000000546'),
@@ -244,33 +249,31 @@ select is((select count(*)::integer from public.character_spells
 select throws_matching($$
   select public.cast_character_spell_v4(
     '00000000-0000-4000-8000-000000000544', 1, 'spellcasting',
-    '[{"level":1,"max":1,"used":0,"pool":"spellcasting","recovery":"long"}]'::jsonb,
     null, array['Transmuted Spell'], '00000000-0000-4000-8000-000000000551', '{}'::jsonb)
 $$, '.*Choose a valid Transmuted Spell damage type.*', 'server requires the Transmuted damage choice');
 
 select lives_ok($$
   select public.cast_character_spell_v4(
     '00000000-0000-4000-8000-000000000544', 1, 'spellcasting',
-    '[{"level":1,"max":1,"used":0,"pool":"spellcasting","recovery":"long"}]'::jsonb,
     '{"spellName":"Test Flame","castAtLevel":1}'::jsonb,
     array['Quickened Spell'], '00000000-0000-4000-8000-000000000551', '{}'::jsonb)
 $$, 'valid Metamagic, slot, SP, and concentration commit together');
 
-select is((select (spell_slots #>> '{0,used}')::integer from public.party_members where id = '00000000-0000-4000-8000-000000000544'), 1, 'exactly one selected slot is spent');
-select is((select (class_resources #>> '{sorcery_points,current}')::integer from public.party_members where id = '00000000-0000-4000-8000-000000000544'), 5, 'Quickened Spell spends exactly 2 SP');
+select is((select (spell_slots_used ->> 'spellcasting:1')::integer from public.party_members where id = '00000000-0000-4000-8000-000000000544'), 4, 'exactly one selected slot is spent');
+select is((select private.sorcery_points_left(pm) from public.party_members pm where id = '00000000-0000-4000-8000-000000000544'), 5, 'Quickened Spell spends exactly 2 SP');
 select is((select concentration ->> 'spellName' from public.party_members where id = '00000000-0000-4000-8000-000000000544'), 'Test Flame', 'concentration is committed in the cast transaction');
 select is((select cast_method from public.spell_cast_records where character_spell_id = '00000000-0000-4000-8000-000000000551'),
   'slot', 'slot cast record commits with the resource spend');
 
 select lives_ok(format($sql$
   select public.cast_character_spell_v4(
-    '00000000-0000-4000-8000-000000000544', 0, 'spellcasting', '[]'::jsonb,
+    '00000000-0000-4000-8000-000000000544', 0, 'spellcasting',
     null, array['Empowered Spell'], '00000000-0000-4000-8000-000000000551', '{}'::jsonb, %L::uuid)
 $sql$, (select id from public.spell_cast_records where character_spell_id = '00000000-0000-4000-8000-000000000551')),
   'Empowered Spell binds to the exact completed cast');
 select throws_matching(format($sql$
   select public.cast_character_spell_v4(
-    '00000000-0000-4000-8000-000000000544', 0, 'spellcasting', '[]'::jsonb,
+    '00000000-0000-4000-8000-000000000544', 0, 'spellcasting',
     null, array['Empowered Spell'], '00000000-0000-4000-8000-000000000551', '{}'::jsonb, %L::uuid)
 $sql$, (select id from public.spell_cast_records where character_spell_id = '00000000-0000-4000-8000-000000000551')),
   '.*already used on this cast.*', 'the same reactive option cannot be applied twice');
@@ -278,19 +281,15 @@ $sql$, (select id from public.spell_cast_records where character_spell_id = '000
 select throws_matching($$
   select public.cast_character_spell_v4(
     '00000000-0000-4000-8000-000000000544', 1, 'spellcasting',
-    '[{"level":1,"max":99,"used":0,"pool":"spellcasting","recovery":"long"}]'::jsonb,
     null, '{}'::text[], '00000000-0000-4000-8000-000000000551', '{}'::jsonb)
-$$, '.*No level-1 spell slots remaining.*', 'an exhausted pool cannot be enlarged by a forged client template');
+$$, '.*No level-1 spell slots remaining.*', 'an exhausted pool is refused');
 
--- A legacy character with a genuinely empty spell_slots array (never
--- populated) cannot spend a slot without a template, but a trusted template
--- can fill in the missing pool for a one-time reconciliation.
+-- A character whose row has never recorded a slot still has the ones its class gives.
 insert into public.party_members (
-  id, user_id, campaign_id, name, cha, spell_slots, ruleset
+  id, user_id, campaign_id, name, cha, ruleset
 ) values (
   '00000000-0000-4000-8000-000000000575', '00000000-0000-4000-8000-000000000549',
-  '00000000-0000-4000-8000-000000000543', 'Legacy Sorcerer', 16, '[]'::jsonb,
-  '2024'
+  '00000000-0000-4000-8000-000000000543', 'Legacy Sorcerer', 16, '2024'
 );
 insert into public.character_classes
   (id, party_member_id, class_name, levels, is_primary, class_definition_id, class_definition_kind)
@@ -300,21 +299,14 @@ values ('00000000-0000-4000-8000-000000000576', '00000000-0000-4000-8000-0000000
 insert into public.character_spells (id, party_member_id, spell_id, source_type, source_class_id, is_prepared)
 values ('00000000-0000-4000-8000-000000000577', '00000000-0000-4000-8000-000000000575',
   '00000000-0000-4000-8000-000000000547', 'class', '00000000-0000-4000-8000-000000000576', true);
-select throws_matching($$
-  select public.cast_character_spell_v4(
-    '00000000-0000-4000-8000-000000000575', 1, 'spellcasting', null, null, '{}'::text[],
-    '00000000-0000-4000-8000-000000000577', '{}'::jsonb)
-$$, '.*No level-1 spell slot pool exists.*',
-  'a legacy empty pool with no client template cannot be spent');
 select lives_ok($$
   select public.cast_character_spell_v4(
     '00000000-0000-4000-8000-000000000575', 1, 'spellcasting',
-    '[{"level":1,"max":2,"pool":"spellcasting","recovery":"long"}]'::jsonb, null, '{}'::text[],
+    null, '{}'::text[],
     '00000000-0000-4000-8000-000000000577', '{}'::jsonb)
-$$, 'a legacy empty spell slot pool is filled in from a trusted client template');
-select is((select spell_slots from public.party_members where id = '00000000-0000-4000-8000-000000000575'),
-  '[{"level": 1, "max": 2, "pool": "spellcasting", "used": 1, "recovery": "long"}]'::jsonb,
-  'the reconciled pool starts from the template maximum with exactly one slot spent');
+$$, 'a row that records nothing spent casts from its class''s slots');
+select is((select spell_slots_used from public.party_members where id = '00000000-0000-4000-8000-000000000575'),
+  '{"spellcasting:1": 1}'::jsonb, 'and only what is spent is stored');
 
 -- A Wizard's long-rest-timing preparation window must exist from the moment
 -- the class is created (not only after the character's first long rest), and
@@ -336,10 +328,9 @@ insert into public.spells (
   'Test Wizard Bolt', 1, 'Action', '60 ft.', 'Instantaneous', 'A leveled spell.', array['Wizard'], 'automatic',
   '[{"dice":"2d6","type":"force"}]'::jsonb, '1 creature', null
 );
-insert into public.party_members (id, user_id, campaign_id, name, "int", spell_slots, ruleset)
+insert into public.party_members (id, user_id, campaign_id, name, "int", ruleset)
 values ('00000000-0000-4000-8000-000000000579', '00000000-0000-4000-8000-000000000549',
-  '00000000-0000-4000-8000-000000000543', 'Test Wizard', 16,
-  '[{"level":1,"max":1,"used":0,"pool":"spellcasting","recovery":"long"}]'::jsonb, '2024');
+  '00000000-0000-4000-8000-000000000543', 'Test Wizard', 16, '2024');
 insert into public.character_classes
   (id, party_member_id, class_name, levels, is_primary, class_definition_id, class_definition_kind)
 values ('00000000-0000-4000-8000-000000000580', '00000000-0000-4000-8000-000000000579',
@@ -358,7 +349,7 @@ values ('00000000-0000-4000-8000-000000000581', '00000000-0000-4000-8000-0000000
   '00000000-0000-4000-8000-000000000578', 'class', '00000000-0000-4000-8000-000000000580', true, false);
 select lives_ok($$
   select public.cast_character_spell_v4(
-    '00000000-0000-4000-8000-000000000579', 0, 'spellcasting', '[]'::jsonb,
+    '00000000-0000-4000-8000-000000000579', 0, 'spellcasting',
     null, '{}'::text[], '00000000-0000-4000-8000-000000000581', '{}'::jsonb)
 $$, 'an unprepared Wizard spellbook ritual can still be cast');
 select is((select cast_method from public.spell_cast_records where character_spell_id = '00000000-0000-4000-8000-000000000581'),
@@ -370,7 +361,7 @@ values ('00000000-0000-4000-8000-000000000585', '00000000-0000-4000-8000-0000000
   '00000000-0000-4000-8000-000000000584', 'class', '00000000-0000-4000-8000-000000000580', true, true);
 select lives_ok($$
   select public.cast_character_spell_v4(
-    '00000000-0000-4000-8000-000000000579', 1, 'spellcasting', '[]'::jsonb,
+    '00000000-0000-4000-8000-000000000579', 1, 'spellcasting',
     null, '{}'::text[], '00000000-0000-4000-8000-000000000585', '{}'::jsonb)
 $$, 'a prepared Wizard spell can be cast from a slot');
 select ok(not exists(
@@ -380,31 +371,24 @@ select ok(not exists(
     and change_timing = 'long_rest'
 ), 'casting a non-cantrip spell from a slot closes the open long-rest preparation window');
 
-update public.party_members set spell_slots = '[
-  {"level":2,"max":3,"used":2,"pool":"spellcasting","recovery":"long"},
-  {"level":2,"max":2,"used":1,"pool":"pact","recovery":"short"},
-  {"level":3,"max":1,"used":0,"pool":"temporary","recovery":"none"}
-]'::jsonb where id = '00000000-0000-4000-8000-000000000544';
+update public.party_members set spell_slots_used = '{"spellcasting:2": 2, "pact:2": 1, "temporary:3": 1}', temporary_spell_slots = '{"3": 1}'
+where id = '00000000-0000-4000-8000-000000000544';
 select public.take_spellcasting_rest('00000000-0000-4000-8000-000000000544', 'short');
-select ok((select (spell_slots #>> '{0,used}')::integer = 2
-    and (spell_slots #>> '{1,used}')::integer = 0 and jsonb_array_length(spell_slots) = 3
-  from public.party_members where id = '00000000-0000-4000-8000-000000000544'),
-  'short rest restores Pact Magic without restoring ordinary slots');
+select is((select spell_slots_used from public.party_members where id = '00000000-0000-4000-8000-000000000544'),
+  '{"spellcasting:2": 2, "temporary:3": 1}'::jsonb, 'short rest restores Pact Magic without restoring ordinary slots');
 select public.take_spellcasting_rest('00000000-0000-4000-8000-000000000544', 'long');
-select ok((select (spell_slots #>> '{0,used}')::integer = 0
-    and (spell_slots #>> '{1,used}')::integer = 0 and jsonb_array_length(spell_slots) = 2
-  from public.party_members where id = '00000000-0000-4000-8000-000000000544'),
-  'long rest restores durable pools and removes temporary slots');
+select is((select array[spell_slots_used, temporary_spell_slots] from public.party_members where id = '00000000-0000-4000-8000-000000000544'),
+  array['{}', '{}']::jsonb[], 'long rest restores every pool and ends the slots that were made');
 select ok(exists(select 1 from public.spell_change_windows
   where party_member_id = '00000000-0000-4000-8000-000000000544'
     and source_class_id = '00000000-0000-4000-8000-000000000546'
     and change_timing = 'level_up'), 'level-up opens the revised replacement window');
 
-update public.party_members set class_resources = jsonb_set(class_resources, '{sorcery_points,current}', '0'::jsonb, false),
+update public.party_members set resources_used = '{"sorcery_points":{"used":7,"rest":"long"}}',
   class_choices = jsonb_set(class_choices, '{sorcerous_restoration_available}', 'true'::jsonb, true)
 where id = '00000000-0000-4000-8000-000000000544';
 select lives_ok($$ select public.restore_sorcery_points('00000000-0000-4000-8000-000000000544') $$, 'Sorcerous Restoration succeeds after a Short Rest');
-select is((select (class_resources #>> '{sorcery_points,current}')::integer from public.party_members where id = '00000000-0000-4000-8000-000000000544'), 3, 'Restoration regains half Sorcerer level rounded down');
+select is((select private.sorcery_points_left(pm) from public.party_members pm where id = '00000000-0000-4000-8000-000000000544'), 3, 'Restoration regains half Sorcerer level rounded down');
 select throws_matching($$ select public.restore_sorcery_points('00000000-0000-4000-8000-000000000544') $$,
   '.*once per Long Rest.*', 'Restoration cannot be repeated before a Long Rest');
 
@@ -412,7 +396,7 @@ insert into public.character_spells (id, party_member_id, spell_id, source_type,
 values ('00000000-0000-4000-8000-000000000552', '00000000-0000-4000-8000-000000000544',
   '00000000-0000-4000-8000-000000000550', 'feat', 1, 1, 'long_rest', 'Test Feat');
 select lives_ok($$
-  select public.cast_character_spell_v4('00000000-0000-4000-8000-000000000544', 0, 'feature', '[]'::jsonb,
+  select public.cast_character_spell_v4('00000000-0000-4000-8000-000000000544', 0, 'feature',
     null, '{}'::text[], '00000000-0000-4000-8000-000000000552', '{}'::jsonb)
 $$, 'limited-use innate spell uses the shared cast transaction');
 select is((select uses_remaining from public.character_spells where id = '00000000-0000-4000-8000-000000000552'), 0, 'innate cast spends exactly one use');
@@ -430,11 +414,11 @@ values
   ('00000000-0000-4000-8000-000000000561', '00000000-0000-4000-8000-000000000544',
     '00000000-0000-4000-8000-000000000550', 'other', null, null, null, 'Other grant');
 select lives_ok($$
-  select public.cast_character_spell_v4('00000000-0000-4000-8000-000000000544', 0, 'feature', '[]'::jsonb,
+  select public.cast_character_spell_v4('00000000-0000-4000-8000-000000000544', 0, 'feature',
     null, '{}'::text[], '00000000-0000-4000-8000-000000000559', '{}'::jsonb);
-  select public.cast_character_spell_v4('00000000-0000-4000-8000-000000000544', 0, 'feature', '[]'::jsonb,
+  select public.cast_character_spell_v4('00000000-0000-4000-8000-000000000544', 0, 'feature',
     null, '{}'::text[], '00000000-0000-4000-8000-000000000560', '{}'::jsonb);
-  select public.cast_character_spell_v4('00000000-0000-4000-8000-000000000544', 0, 'feature', '[]'::jsonb,
+  select public.cast_character_spell_v4('00000000-0000-4000-8000-000000000544', 0, 'feature',
     null, '{}'::text[], '00000000-0000-4000-8000-000000000561', '{}'::jsonb)
 $$, 'racial, item, and other grants all use the shared casting transaction');
 select is((select uses_remaining from public.character_spells
@@ -448,7 +432,7 @@ select is((select count(*)::integer from public.spell_cast_records
   'every non-class source records its cast atomically');
 
 update public.party_members set
-  class_resources = jsonb_set(class_resources, '{sorcery_points,current}', '1'::jsonb, false),
+  resources_used = '{"sorcery_points":{"used":19,"rest":"long"}}',
   class_choices = jsonb_set(
     jsonb_set(class_choices, '{metamagic_options}', '["Subtle Spell"]'::jsonb, true),
     '{innate_sorcery_active}', 'true'::jsonb, true
@@ -458,11 +442,11 @@ update public.character_classes set levels = 20
 where id = '00000000-0000-4000-8000-000000000546';
 select lives_ok($$
   select public.cast_character_spell_v4(
-    '00000000-0000-4000-8000-000000000544', 0, 'spellcasting', '[]'::jsonb,
+    '00000000-0000-4000-8000-000000000544', 0, 'spellcasting',
     null, array['Subtle Spell'], '00000000-0000-4000-8000-000000000556', '{}'::jsonb)
 $$, 'level-20 Metamagic remains usable outside a tracked encounter');
-select is((select (class_resources #>> '{sorcery_points,current}')::integer
-  from public.party_members where id = '00000000-0000-4000-8000-000000000544'), 0,
+select is((select private.sorcery_points_left(pm)
+  from public.party_members pm where id = '00000000-0000-4000-8000-000000000544'), 0,
   'Arcane Apotheosis does not grant repeated free options without a trusted turn boundary');
 
 -- Arcane Apotheosis is a 2024 level-18 feature (not level 20); verify the
@@ -474,7 +458,7 @@ insert into public.encounter_state (id, encounter_id, campaign_id, user_id, is_r
 values ('00000000-0000-4000-8000-000000000587', '00000000-0000-4000-8000-000000000586',
   '00000000-0000-4000-8000-000000000543', '00000000-0000-4000-8000-000000000549', true);
 update public.party_members set
-  class_resources = jsonb_set(class_resources, '{sorcery_points,current}', '1'::jsonb, false),
+  resources_used = '{"sorcery_points":{"used":17,"rest":"long"}}',
   class_choices = (jsonb_set(
     jsonb_set(class_choices, '{metamagic_options}', '["Subtle Spell"]'::jsonb, true),
     '{innate_sorcery_active}', 'true'::jsonb, true
@@ -484,11 +468,11 @@ update public.character_classes set levels = 18
 where id = '00000000-0000-4000-8000-000000000546';
 select lives_ok($$
   select public.cast_character_spell_v4(
-    '00000000-0000-4000-8000-000000000544', 0, 'spellcasting', '[]'::jsonb,
+    '00000000-0000-4000-8000-000000000544', 0, 'spellcasting',
     null, array['Subtle Spell'], '00000000-0000-4000-8000-000000000556', '{}'::jsonb)
 $$, 'level-18 Metamagic triggers Arcane Apotheosis during an active encounter turn');
-select is((select (class_resources #>> '{sorcery_points,current}')::integer
-  from public.party_members where id = '00000000-0000-4000-8000-000000000544'), 1,
+select is((select private.sorcery_points_left(pm)
+  from public.party_members pm where id = '00000000-0000-4000-8000-000000000544'), 1,
   'Arcane Apotheosis grants one free Metamagic option per turn starting at level 18, not only level 20');
 
 -- #943: the table switching edition changes no character; each is converted
@@ -539,17 +523,17 @@ insert into public.encounter_state (id, encounter_id, campaign_id, user_id, is_r
 values ('00000000-0000-4000-8000-000000000568', '00000000-0000-4000-8000-000000000567',
   '00000000-0000-4000-8000-000000000543', '00000000-0000-4000-8000-000000000549', true);
 update public.party_members set
-  spell_slots = '[{"level":1,"max":2,"used":0,"pool":"spellcasting","recovery":"long"}]'::jsonb,
+  spell_slots_used = '{}'::jsonb,
   class_choices = class_choices - 'spell_slot_cast_turn' - 'noncantrip_spell_turn' - 'bonus_action_spell_turn'
 where id = '00000000-0000-4000-8000-000000000544';
 select lives_ok($$
   select public.cast_character_spell_v4(
-    '00000000-0000-4000-8000-000000000544', 1, 'spellcasting', '[]'::jsonb,
+    '00000000-0000-4000-8000-000000000544', 1, 'spellcasting',
     null, '{}'::text[], '00000000-0000-4000-8000-000000000566', '{}'::jsonb)
 $$, '2014 inherent Bonus Action spell casts normally');
 select throws_matching($$
   select public.cast_character_spell_v4(
-    '00000000-0000-4000-8000-000000000544', 1, 'spellcasting', '[]'::jsonb,
+    '00000000-0000-4000-8000-000000000544', 1, 'spellcasting',
     null, '{}'::text[], '00000000-0000-4000-8000-000000000551', '{}'::jsonb)
 $$, '.*Only an Action cantrip can follow a Bonus Action spell.*',
   '2014 inherent Bonus Action spells enforce the same-turn leveled-spell restriction');

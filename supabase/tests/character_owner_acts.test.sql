@@ -47,9 +47,11 @@ select ('94700000-0000-4000-8000-0000000000f' || right(m.id::text, 1))::uuid, m.
  where m.id::text like '94700000-%';
 
 -- Each has a third level on record, so a de-level has something to take back (apply_de_level reads the record).
-update public.party_members m set level_choices = jsonb_build_object('3', jsonb_build_object(
+insert into public.level_grants (party_member_id, source, level, record)
+select m.id, 'start', 3, jsonb_build_object(
   'class_name', 'Fighter', 'class_definition_id', (select id::text from public.system_classes where ruleset = '2014' and class_name = 'Fighter'),
-  'is_new_class', false, 'hp_gained', 1))
+  'is_new_class', false, 'hp_gained', 1)
+  from public.party_members m
  where m.id::text like '94700000-%';
 
 create function pg_temp.as_user(p_n int) returns void language sql as $$

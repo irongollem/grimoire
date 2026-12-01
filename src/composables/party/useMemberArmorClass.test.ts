@@ -21,7 +21,7 @@ import { useMemberArmorClass } from "./useArmorClass";
 
 const member = {
   id: "m1", ruleset: "2014" as const, level: 3, unspent_levels: 0, proficiency_bonus: 2, str: 10, dex: 14, con: 12, int: 10, wis: 10, cha: 10,
-  class_choices: {}, level_choices: {}, origin_grants: { species: null, background: { name: "Hermit", features: { "1": ["bf-shell"] } } }, conditions: [],
+  class_choices: {}, level_choices: {}, origin_grants: { species: null, background: { name: "Hermit", features: { "1": ["bf-shell"] } } }, rule_effects: [], conditions: [],
 };
 
 beforeEach(() => {

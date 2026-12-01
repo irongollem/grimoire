@@ -2,21 +2,19 @@
 -- Read-only: never edit, never apply. Change the schema with a migration, then regenerate.
 
 --
--- Name: exchange_wild_shape(uuid, text, integer, text, jsonb, integer); Type: FUNCTION; Schema: public; Owner: -
+-- Name: exchange_wild_shape(uuid, text, integer, text, integer); Type: FUNCTION; Schema: public; Owner: -
 --
-CREATE FUNCTION public.exchange_wild_shape(p_party_member_id uuid, p_action text, p_slot_level integer, p_slot_pool text DEFAULT 'spellcasting'::text, p_slot_template jsonb DEFAULT NULL::jsonb, p_healing integer DEFAULT NULL::integer) RETURNS jsonb
+CREATE FUNCTION public.exchange_wild_shape(p_party_member_id uuid, p_action text, p_slot_level integer, p_slot_pool text DEFAULT 'spellcasting'::text, p_healing integer DEFAULT NULL::integer) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
 declare
   v_member public.party_members%rowtype;
   v_slots jsonb;
-  v_slot jsonb;
   v_used integer;
   v_uses integer;
   v_choices jsonb;
   v_form jsonb;
-  v_found boolean := false;
 begin
   -- Total checks: `x not in (...)` is NULL for a NULL x and would not raise,
   -- so every argument is tested for absence explicitly.
@@ -50,7 +48,7 @@ begin
   v_uses := coalesce(v_member.wildshapes_used, 0);
   v_choices := coalesce(v_member.class_choices, '{}'::jsonb);
   v_form := v_member.wildshape_state;
-  v_slots := coalesce(v_member.spell_slots, '[]'::jsonb);
+  v_slots := public.spell_slots(v_member);
 
   if p_action = 'slot_for_healing' then
     -- Only a form with its own hit point pool (2014) can be healed this way.
@@ -64,7 +62,7 @@ begin
     if p_healing is null or p_healing < p_slot_level or p_healing > 8 * p_slot_level then
       raise exception 'Healing must be what 1d8 per slot level can roll';
     end if;
-    v_slots := public.spend_spell_slot(p_party_member_id, p_slot_level, p_slot_pool, p_slot_template);
+    v_slots := public.spend_spell_slot(p_party_member_id, p_slot_level, p_slot_pool);
     v_form := jsonb_set(v_form, '{beast_hp}', to_jsonb(least(
       (v_form ->> 'beast_max_hp')::integer,
       (v_form ->> 'beast_hp')::integer + p_healing
@@ -73,7 +71,7 @@ begin
 
   elsif p_action = 'slot_for_use' then
     if v_uses <= 0 then raise exception 'No Wild Shape use has been spent'; end if;
-    v_slots := public.spend_spell_slot(p_party_member_id, p_slot_level, p_slot_pool, p_slot_template);
+    v_slots := public.spend_spell_slot(p_party_member_id, p_slot_level, p_slot_pool);
     v_uses := v_uses - 1;
     update public.party_members set wildshapes_used = v_uses where id = p_party_member_id;
 
@@ -81,25 +79,15 @@ begin
     if coalesce((v_choices ->> 'wild_resurgence_slot_taken')::boolean, false) then
       raise exception 'Already regained a slot from Wild Shape this long rest';
     end if;
-    if jsonb_typeof(v_slots) <> 'array' then raise exception 'Invalid spell slot state'; end if;
-    if jsonb_array_length(v_slots) > 0 then
-      for v_index in 0..jsonb_array_length(v_slots) - 1 loop
-        v_slot := v_slots -> v_index;
-        v_used := coalesce((v_slot ->> 'used')::integer, 0);
-        if (v_slot ->> 'level')::integer = 1
-           and coalesce(v_slot ->> 'pool', 'spellcasting') = 'spellcasting'
-           and v_used > 0 then
-          v_slots := jsonb_set(v_slots, array[v_index::text, 'used'], to_jsonb(v_used - 1), false);
-          v_found := true;
-          exit;
-        end if;
-      end loop;
-    end if;
-    if not v_found then raise exception 'No expended level 1 spell slot to regain'; end if;
+    select (s ->> 'used')::integer into v_used from jsonb_array_elements(v_slots) s
+     where (s ->> 'level')::integer = 1 and s ->> 'pool' = 'spellcasting';
+    if coalesce(v_used, 0) = 0 then raise exception 'No expended level 1 spell slot to regain'; end if;
+    v_member.spell_slots_used := private.slots_marked(v_member.spell_slots_used, 'spellcasting', 1, v_used - 1);
+    v_slots := public.spell_slots(v_member);
     v_uses := v_uses + 1;
     v_choices := jsonb_set(v_choices, '{wild_resurgence_slot_taken}', 'true'::jsonb, true);
     update public.party_members
-      set spell_slots = v_slots, wildshapes_used = v_uses, class_choices = v_choices
+      set spell_slots_used = v_member.spell_slots_used, wildshapes_used = v_uses, class_choices = v_choices
       where id = p_party_member_id;
   else
     raise exception 'Invalid Wild Shape exchange';
@@ -115,8 +103,8 @@ end;
 $$;
 
 --
--- Name: FUNCTION exchange_wild_shape(p_party_member_id uuid, p_action text, p_slot_level integer, p_slot_pool text, p_slot_template jsonb, p_healing integer); Type: ACL; Schema: public; Owner: -
+-- Name: FUNCTION exchange_wild_shape(p_party_member_id uuid, p_action text, p_slot_level integer, p_slot_pool text, p_healing integer); Type: ACL; Schema: public; Owner: -
 --
-REVOKE ALL ON FUNCTION public.exchange_wild_shape(p_party_member_id uuid, p_action text, p_slot_level integer, p_slot_pool text, p_slot_template jsonb, p_healing integer) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.exchange_wild_shape(p_party_member_id uuid, p_action text, p_slot_level integer, p_slot_pool text, p_slot_template jsonb, p_healing integer) TO authenticated;
-GRANT ALL ON FUNCTION public.exchange_wild_shape(p_party_member_id uuid, p_action text, p_slot_level integer, p_slot_pool text, p_slot_template jsonb, p_healing integer) TO service_role;
+REVOKE ALL ON FUNCTION public.exchange_wild_shape(p_party_member_id uuid, p_action text, p_slot_level integer, p_slot_pool text, p_healing integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.exchange_wild_shape(p_party_member_id uuid, p_action text, p_slot_level integer, p_slot_pool text, p_healing integer) TO authenticated;
+GRANT ALL ON FUNCTION public.exchange_wild_shape(p_party_member_id uuid, p_action text, p_slot_level integer, p_slot_pool text, p_healing integer) TO service_role;

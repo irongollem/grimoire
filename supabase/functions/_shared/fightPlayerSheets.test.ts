@@ -28,8 +28,8 @@ beforeEach(() => {
   fake.seed("campaigns", [{ id: "c1", user_id: "owner" }]);
   fake.seed("campaign_members", [{ campaign_id: "c1", user_id: "dm2", role: "dm" }, { campaign_id: "c1", user_id: "p1", role: "player" }]);
   fake.seed("party_members", [
-    { id: "pm1", campaign_id: "c1", spell_slots: [{ level: 1, max: 2, used: 0 }], wildshape_state: null, class_choices: {}, level_choices: {} },
-    { id: "pmX", campaign_id: "c2", spell_slots: [{ level: 9, max: 1, used: 0 }], wildshape_state: null, class_choices: {}, level_choices: {} },
+    { id: "pm1", campaign_id: "c1", spell_slots: [{ level: 1, max: 2, used: 0, pool: "spellcasting" as const, recovery: "long" as const }], wildshape_state: null, class_choices: {}, level_choices: {} },
+    { id: "pmX", campaign_id: "c2", spell_slots: [{ level: 9, max: 1, used: 0, pool: "spellcasting" as const, recovery: "long" as const }], wildshape_state: null, class_choices: {}, level_choices: {} },
   ]);
   fake.seed("character_classes", [
     classRow("cls-sys", "pm1", "system", "sys1"),

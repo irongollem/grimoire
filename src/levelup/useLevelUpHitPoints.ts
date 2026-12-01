@@ -7,7 +7,7 @@ import { firstClassMaxHp } from "./firstClass";
 export type HpMode = "average" | "roll" | "max";
 
 /**
- * Hit points and hit dice for the level being taken. The die comes from the
+ * Hit points for the level being taken (the hit dice are the class row's levels: the level adds one, unspent). The die comes from the
  * definition the class is pinned to and nowhere else; it is null while that
  * definition loads, and the step waits (Confirm stays disabled) rather than
  * compute hit points with a guessed die.
@@ -16,8 +16,6 @@ export function useLevelUpHitPoints(input: {
   member: () => PartyMember;
   hitDie: ComputedRef<number | null>;
   subclassHpBonus: ComputedRef<number>;
-  /** The spent ordinal after this pass (levels spent on classes, plus one). */
-  nextLevel: ComputedRef<number>;
   /** The level opens the character's first class: its hit points are the creation rule, not a roll or an average. */
   firstClass: ComputedRef<boolean>;
 }) {
@@ -64,12 +62,5 @@ export function useLevelUpHitPoints(input: {
     return Math.max(1, hpAverageValue.value + conMod.value + bonus);
   });
 
-  const currentHitDice = computed(() => {
-    // A die per level spent on a class; the level this pass spends is not yet one.
-    const spent = input.nextLevel.value - 1;
-    return Math.min(spent, input.member().hit_dice_remaining ?? spent);
-  });
-  const newHitDiceCount = computed(() => Math.min(input.nextLevel.value, currentHitDice.value + 1));
-
-  return { conMod, hpAverageValue, hpMode, rolledHp, setHpMode, rollHp, hpGain, currentHitDice, newHitDiceCount };
+  return { conMod, hpAverageValue, hpMode, rolledHp, setHpMode, rollHp, hpGain };
 }

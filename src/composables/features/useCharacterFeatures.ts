@@ -9,6 +9,7 @@ import {
   damageRidersFor,
   featureIdsNeeded,
   grantedFeatures,
+  poolContextOf,
   resourcePools,
   type GrantedClassInput,
 } from "@/rules/features/characterFeatures";
@@ -38,13 +39,13 @@ export function useCharacterFeatures(member: Ref<PartyMember>) {
   );
 
   // The character's species and subrace grant their trait rows beside the classes' features (#911 wave 3a).
-  const { data: speciesById, isLoading: speciesLoading } = useSpeciesByIds(() => [member.value.species_id]);
+  const { data: speciesById } = useSpeciesByIds(() => [member.value.species_id]);
   const speciesInput = computed(() =>
     speciesInputOf(member.value.species_id ? speciesById.value.get(member.value.species_id) : null, member.value.subrace),
   );
 
   // ...and so does the background its feature row (#911 wave 3b).
-  const { data: backgroundById, isLoading: backgroundLoading } = useBackgroundsByIds(() => [member.value.background_id]);
+  const { data: backgroundById } = useBackgroundsByIds(() => [member.value.background_id]);
   const backgroundInput = computed(() =>
     backgroundInputOf(member.value.background_id ? backgroundById.value.get(member.value.background_id) : null),
   );
@@ -65,20 +66,7 @@ export function useCharacterFeatures(member: Ref<PartyMember>) {
     }),
   );
 
-  const pools = computed(() =>
-    resourcePools(granted.value, {
-      proficiencyBonus: member.value.proficiency_bonus,
-      abilityScores: {
-        str: member.value.str,
-        dex: member.value.dex,
-        con: member.value.con,
-        int: member.value.int,
-        wis: member.value.wis,
-        cha: member.value.cha,
-      },
-      characterLevel: levelsSpent.value,
-    }),
-  );
+  const pools = computed(() => resourcePools(granted.value, poolContextOf(member.value, levelsSpent.value)));
 
   // The granting class's spell save DC and attack, for an effect that says "spell" (matched by class name).
   const spellcasting = computed(() =>
@@ -108,24 +96,7 @@ export function useCharacterFeatures(member: Ref<PartyMember>) {
     () => classesQuery.isPending.value || defs.isPending.value || (featureIds.value.length > 0 && featuresQuery.isPending.value),
   );
 
-  // Pools are derived from definitions, so a derivation is only trustworthy once
-  // every class row (and its subclass) resolved to one. Callers that write what
-  // they derived (the auto-reconcile) gate on this.
-  const complete = computed(() => {
-    const rows = classesQuery.data.value;
-    if (!rows) return false;
-    const { system, custom, subclasses } = defs.definitions.value;
-    const resolved = defs.loaded.value && rows.every((cc) => {
-      const definitions = cc.class_definition_kind === "custom" ? custom : system;
-      if (!definitions.some((d) => d.id === cc.class_definition_id)) return false;
-      if (!cc.subclass_definition_id) return true;
-      return subclasses.some((d) => d.id === cc.subclass_definition_id);
-    });
-    const featuresSettled = featureIds.value.length === 0 || (!featuresQuery.isPending.value && !featuresQuery.isError.value);
-    return resolved && featuresSettled && !speciesLoading.value && !backgroundLoading.value;
-  });
-
-  return { levelsSpent, granted, pools, actions, spellcasting, activeToggles, riders, isPending, complete, error };
+  return { levelsSpent, granted, pools, actions, spellcasting, activeToggles, riders, isPending, error };
 }
 
 /**

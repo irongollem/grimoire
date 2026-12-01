@@ -4,7 +4,7 @@ import { useAllCampaignCharacterClasses, useCharacterClasses } from "@/composabl
 import { useParty } from "@/composables/party/useParty";
 import { useFeaturesByIds } from "@/composables/rules/useFeatures";
 import { levelsSpent as levelsSpentOn } from "@/lib/party/classLabel";
-import { featureIdsNeeded, grantedFeatures, type GrantedFeature } from "@/rules/features/characterFeatures";
+import { featureIdsNeeded, grantedFeatures, poolContextOf, resourcePools, type GrantedFeature, type ResourcePool } from "@/rules/features/characterFeatures";
 import { classInputsFromRows, originInputsOf } from "@/rules/features/classEngine";
 import type { CharacterClass } from "@/types/multiclass.types";
 import type { PartyMember } from "@/types/party.types";
@@ -111,13 +111,19 @@ function useCampaignGrantsImpl() {
     });
   }
 
+  /** The member's resource pools, sized as the sheet sizes them (`poolContextOf`); none until `ready`. */
+  function poolsFor(member: MemberChoices & Parameters<typeof poolContextOf>[0]): ResourcePool[] {
+    const rows = rowsByMember.value?.get(member.id) ?? [];
+    return resourcePools(grantedFor(member), poolContextOf(member, levelsSpentOn(rows)));
+  }
+
   async function settled(): Promise<void> {
     if (classesQuery.data.value === undefined) await classesQuery.suspense();
     if (partyQuery.data.value === undefined) await partyQuery.suspense();
     if (featureIds.value.length > 0 && featuresQuery.data.value === undefined) await featuresQuery.suspense();
   }
 
-  return { grantedFor, ready, settled };
+  return { grantedFor, poolsFor, ready, settled };
 }
 
 /**

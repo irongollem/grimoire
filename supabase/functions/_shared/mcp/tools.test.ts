@@ -13,7 +13,7 @@ vi.mock("../fightPlayerSheets.ts", () => ({
     sheetRead.calls.push(ids);
     const toughness = { feature: { id: "dwarven-toughness", name: "Dwarven Toughness" }, mechanics: { passive: [{ kind: "hp_max", add: [{ kind: "level", of: "character", per: 1 }] }] } };
     return {
-      members: ids.map((id) => ({ id, ruleset: "2014" as const, class_choices: {}, str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10, proficiency_bonus: 3, saving_throw_proficiencies: [], wildshape_state: null, speed: 30, levels_spent: 5, custom_attacks: [], spell_slots: [] })),
+      members: ids.map((id) => ({ id, ruleset: "2014" as const, class_choices: {}, rule_effects: [], str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10, proficiency_bonus: 3, saving_throw_proficiencies: [], wildshape_state: null, speed: 30, levels_spent: 5, custom_attacks: [], spell_slots: [], resources_used: {} })),
       inventory: [], items: [], beasts: [], casting: NO_CASTING, granted: { m1: grantedOf(toughness as never) },
     };
   },
@@ -799,10 +799,12 @@ describe("party_member — ruleset and creation", () => {
     expect(validateFields(member, { notes: "ok" }, { partial: true })).toEqual({ notes: "ok" });
   });
 
-  it("makes a classless level 1: one unspent level, no class row, no level column", async () => {
+  it("makes a classless character: no class row, no level column, and no level written (the database grants the first)", async () => {
     await make({ name: "Ayla", ruleset: "2024" });
     const [member] = fake.rows("party_members");
-    expect(member).toMatchObject({ id: MEMBER, name: "Ayla", ruleset: "2024", unspent_levels: 1, user_id: "dm-1" });
+    expect(member).toMatchObject({ id: MEMBER, name: "Ayla", ruleset: "2024", user_id: "dm-1" });
+    // Catches writing the counter: the column is gone, so the insert would be refused.
+    expect(member).not.toHaveProperty("unspent_levels");
     expect(member).not.toHaveProperty("class");
     expect(member).not.toHaveProperty("level");
     expect(fake.rows("character_classes")).toEqual([]);

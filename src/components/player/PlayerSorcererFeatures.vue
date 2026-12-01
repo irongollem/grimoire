@@ -60,7 +60,7 @@ import {
   useEndInnateSorcery,
   useRestoreSorceryPoints,
 } from "@/composables/party/useParty";
-import { isInnateSorceryActive, sorcerousRestorationAmount } from "@/rules/sorcererFeatures";
+import { isInnateSorceryActive, sorcerousRestorationAmount, sorceryUses } from "@/rules/sorcererFeatures";
 import { useToast } from "@/composables/useToast";
 
 const props = defineProps<{ member: PartyMember; level: number }>();
@@ -69,8 +69,9 @@ const { mutateAsync: activateMutation, isPending: activating } = useActivateInna
 const { mutateAsync: endMutation, isPending: ending } = useEndInnateSorcery();
 const { mutateAsync: restoreMutation, isPending: restoring } = useRestoreSorceryPoints();
 
-const innate = computed(() => props.member.class_resources?.innate_sorcery ?? { current: 0, max: 2 });
-const sorcery = computed(() => props.member.class_resources?.sorcery_points ?? { current: 0, max: 0 });
+const uses = computed(() => sorceryUses(props.member, props.level));
+const innate = computed(() => uses.value.innate);
+const sorcery = computed(() => uses.value.points);
 const now = ref(Date.now());
 let timer: ReturnType<typeof setInterval> | undefined;
 onMounted(() => { timer = setInterval(() => { now.value = Date.now(); }, 1_000); });

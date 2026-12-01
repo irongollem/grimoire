@@ -85,7 +85,7 @@
                   {{ settingActive === char.id ? 'Switching…' : 'Set active' }}
                 </AppButton>
                 <AppButton
-                  v-if="isActive(char) && char.level > 0"
+                  v-if="isActive(char) && char.unspent_levels > 0"
                   variant="primary"
                   size="md"
                   class="whitespace-nowrap"

@@ -5,29 +5,26 @@
       <p class="text-label-lg text-primary uppercase">{{ creation ? "Choose your class" : "Level Up" }}</p>
       <h2 class="text-title font-bold text-foreground">
         {{ member.name }}
-        <span v-if="!creation" class="text-muted-foreground">→ Level {{ levelAfter }}</span>
+        <span v-if="!creation && holdsLevel" class="text-muted-foreground">→ Level {{ nextLevel }}</span>
       </h2>
-      <p v-if="spendingHeldLevel && !creation" class="text-caption text-muted-foreground">
-        Putting a level the character already holds into a class.
+      <p v-if="holdsLevel && !creation" class="text-caption text-muted-foreground">
+        Putting a level the character holds into a class.
       </p>
       <p v-if="heldClassesLabel" class="text-body text-muted-foreground italic">{{ heldClassesLabel }}</p>
-      <!-- Multi-level progress indicator -->
-      <div v-if="targetLevel && targetLevel > nextLevel" class="flex items-center justify-center gap-1 mt-2 flex-wrap">
-        <template v-for="lvl in (targetLevel - spentBefore)" :key="lvl">
+      <!-- Several levels held: they are spent one after another -->
+      <div v-if="holdsLevel && member.unspent_levels > 1" class="flex items-center justify-center gap-1 mt-2 flex-wrap">
+        <template v-for="lvl in member.unspent_levels" :key="lvl">
           <span class="text-label px-1.5 py-0.5 rounded"
             :class="lvl === 1 ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'">
             {{ spentBefore + lvl }}
           </span>
-          <span v-if="lvl < (targetLevel - spentBefore)" class="text-muted-foreground/40 text-xs">→</span>
+          <span v-if="lvl < member.unspent_levels" class="text-muted-foreground/40 text-xs">→</span>
         </template>
-        <span class="text-label text-muted-foreground ml-1">({{ nextLevel - spentBefore }} of {{ targetLevel - spentBefore }})</span>
+        <span class="text-label text-muted-foreground ml-1">({{ member.unspent_levels }} held)</span>
       </div>
     </div>
 
-    <!-- Max level guard -->
-    <div v-if="levelAfter > 20" class="rounded-lg border border-border bg-card p-6 text-center">
-      <p class="text-body text-muted-foreground">{{ member.name }} has already reached level 20.</p>
-    </div>
+    <LevelUpNoLevel v-if="!holdsLevel" :member="member" />
 
     <template v-else>
       <!-- Class picker -->
@@ -172,6 +169,7 @@
 
       <!-- Error -->
       <p v-if="requirementsError" class="text-body text-destructive">{{ requirementsError }}</p>
+      <p v-if="slotChangeError" class="text-body text-destructive">{{ slotChangeError }}</p>
       <p v-if="error" class="text-body text-destructive">{{ error }}</p>
 
       <!-- Confirm / Cancel -->
@@ -197,6 +195,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import LevelUpChoices from "@/components/features/LevelUpChoices.vue";
 import type { ChoiceValue } from "@/components/features/choiceValue";
 import LevelUpClassPicker from "./LevelUpClassPicker.vue";
+import LevelUpNoLevel from "./LevelUpNoLevel.vue";
 import LevelUpFeaturesGained from "./LevelUpFeaturesGained.vue";
 import LevelUpHitPoints from "./LevelUpHitPoints.vue";
 import LevelUpSkillPicker from "./LevelUpSkillPicker.vue";
@@ -227,7 +226,6 @@ import { provideCharacterRuleset, useRuleset } from "@/composables/rules/useRule
 
 const props = defineProps<{
   member: PartyMember;
-  targetLevel?: number;
   backRoute?: string;
   /** The first class of a character being created: no level counter, no Cancel, and `done` instead of navigating away. */
   creation?: boolean;
@@ -242,7 +240,7 @@ const {
   newClassDefinition, newClassDefinitionId, newClassDefinitionKind, chosenExistingEntry, memberClass,
   levelInChosenClass, exactClassDefinition, customClass, systemClass, subclassDefinitionId, subclassInput, needsSubclassChoice, castingInputsLoaded,
   customSubclass, allCustomSubclasses, campaignCustomSubclasses, newClassCandidates, ignoreMulticlassPrereqs, newClassPrereq,
-  newClassProficiencyGrants, classRows, rowCasting, campaignRulesData,
+  newClassProficiencyGrants, classRows, campaignRulesData,
 } = useLevelUpClassSelection(() => props.member);
 
 // The header names what the character is now, from its class rows ("Fighter", or "Fighter 4 / Wizard 3").
@@ -252,12 +250,11 @@ const heldClassesLabel = computed(() => classLabel(existingClassOptions.value));
 // ordinal the proficiency bonus, hit dice, `level_choices` key and level-bound features follow.
 // `levelInChosenClass` is the new level IN THE CLASS BEING LEVELLED — used for
 // features, subclass gates, hit die, and class-specific spell/cantrip tables.
-// The character's level is not this: a character holding unspent levels keeps its level through a pass that spends
-// one, and only a pass with none left adds a level (`levelAfter`).
+// The character's level is not this: spending a held level leaves the character's level where it was.
 const spentBefore = computed(() => levelsSpent(existingClassOptions.value));
 const nextLevel = computed(() => spentBefore.value + 1);
-const spendingHeldLevel = computed(() => props.member.unspent_levels > 0);
-const levelAfter = computed(() => (spendingHeldLevel.value ? props.member.level : props.member.level + 1));
+/** A level is spent only when the character was given one; with none held the wizard has nothing to ask. */
+const holdsLevel = computed(() => props.member.unspent_levels > 0);
 const newProfBonus = computed(() => proficiencyBonusAt(nextLevel.value));
 
 // ── Hit points + hit dice ──────────────────────────────────────────────────────
@@ -266,8 +263,11 @@ const hitDie = computed<number | null>(() => (customClass.value ?? systemClass.v
 const firstClass = computed(() => isAddingNewClass.value && existingClassOptions.value.length === 0 && castingInputsLoaded.value);
 const subclassHpBonus = computed(() => customSubclass.value?.hp_per_level ?? 0);
 const {
-  conMod, hpAverageValue, hpMode, rolledHp, setHpMode, rollHp, hpGain, currentHitDice, newHitDiceCount,
-} = useLevelUpHitPoints({ member: () => props.member, hitDie, subclassHpBonus, nextLevel, firstClass });
+  conMod, hpAverageValue, hpMode, rolledHp, setHpMode, rollHp, hpGain,
+} = useLevelUpHitPoints({ member: () => props.member, hitDie, subclassHpBonus, firstClass });
+// The class's own hit dice: one per level in it, so the level adds one (unspent: a class's dice left are `hit_dice_used` on its row).
+const currentHitDice = computed(() => levelInChosenClass.value - 1);
+const newHitDiceCount = computed(() => levelInChosenClass.value);
 
 // ── The first class's skills ───────────────────────────────────────────────────
 // The rule is the class definition's, read by the definition the level is taken in and never by the class's name.
@@ -311,21 +311,18 @@ const pickedSubclass = computed(() => {
 
 // ── Spell slot computation (multiclass-aware) ──────────────────────────────────
 const {
-  chosenCasting, postLevelupSpellSlots, newSpellSlotSummary, spellsKnownGain, spellsKnownTotal,
+  chosenCasting, canCastSpells, newSpellSlotSummary, slotChangeError, spellsKnownGain, spellsKnownTotal,
   cantripsKnownGain, cantripsKnownTotal, requirementsReady, requirementsError, maxCastableLevel,
 } = useLevelUpSpellSlots({
   customClass: computed(() => customClass.value ?? null),
   systemClass,
   levelInChosenClass,
-  memberClassEntries: existingClassOptions,
-  isAddingNewClass,
   newClassName,
   chosenExistingEntry,
   ruleset,
   // The subclass picked at this level, else the one held: a third caster's slots, known
   // spells and cantrips are its subclass's (the server resolves it the same way).
   chosenSubclass: customSubclass,
-  rowCasting,
   // "system" default matches the server's coalesce(p_definition_kind,
   // 'system') — see spellPreparationPolicy.ts. Only an exactly-pinned
   // definition may claim "custom", so a custom class sharing an official
@@ -368,7 +365,7 @@ const weaponProficiencies = computed(() => {
 });
 
 const {
-  featuresById, isLoading: featuresLoading, gained, scaling, pools, due, swapOffers, optionContext, resolved, classResources,
+  featuresById, isLoading: featuresLoading, gained, scaling, pools, due, swapOffers, optionContext, resolved,
   spellVariantFor, featureGrants, featureSpells, hpMaxRise,
 } = useLevelUpFeatures({
   member: () => props.member,
@@ -387,7 +384,7 @@ const {
   nextLevel,
   newProfBonus,
   weaponProficiencies,
-  canCastSpells: computed(() => postLevelupSpellSlots.value.length > 0),
+  canCastSpells,
   classHasSpellcasting: computed(() =>
     classHasSpellcastingProgression(customClass.value ?? systemClass.value) || chosenCasting.value?.source === "subclass"),
   armorProficiencies: armorTraining,
@@ -464,7 +461,7 @@ useClassScopedReset(classIdentityKey, {
 
 // ── Validation ─────────────────────────────────────────────────────────────────
 const canConfirm = computed(() => {
-  if (levelAfter.value > 20) return false;
+  if (!holdsLevel.value) return false;
   if (!memberClass.value) return false;
   if (isAddingNewClass.value && !newClassName.value) return false;
   if (isAddingNewClass.value && !ignoreMulticlassPrereqs.value && !newClassPrereq.value.ok) return false;
@@ -491,17 +488,12 @@ const canConfirm = computed(() => {
 // ── Confirm ────────────────────────────────────────────────────────────────────
 const { confirm, error, isPending } = useLevelUpConfirm({
   member: props.member,
-  targetLevel: props.targetLevel,
   backRoute: props.backRoute,
   onDone: props.creation ? () => emit("done") : undefined,
   nextLevel,
-  characterLevelAfter: levelAfter,
   hpGain,
-  newHitDiceCount,
-  postLevelupSpellSlots,
   needsSubclassChoice,
   picks: resolved,
-  classResources,
   isAddingNewClass,
   newClassProficiencyGrants,
   memberClass,

@@ -113,7 +113,7 @@ select ok(
 );
 
 select ok(
-  has_function_privilege('authenticated', 'public.apply_de_level(uuid, integer, jsonb)', 'EXECUTE'),
+  has_function_privilege('authenticated', 'public.apply_de_level(uuid, integer)', 'EXECUTE'),
   'authenticated can still execute apply_de_level'
 );
 
@@ -126,7 +126,7 @@ select ok(
 -- the issue it re-opens instead of an unexplained set difference.
 select ok(
   not has_function_privilege('anon', 'public.apply_level_up(uuid, jsonb, jsonb, jsonb)', 'EXECUTE')
-  and not has_function_privilege('anon', 'public.apply_de_level(uuid, integer, jsonb)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.apply_de_level(uuid, integer)', 'EXECUTE')
   and not has_function_privilege('anon', 'public.acknowledge_ai_generation_job(uuid)', 'EXECUTE'),
   'anon cannot execute the three login-only RPCs from #650'
 );

@@ -81,31 +81,32 @@ insert into public.custom_classes (id, user_id, class_name, features) values
 -- e6 a species that is not there  e7 the forged Acolyte
 -- e8 Pia's Sage                   e9 Oz's Sage
 -- ea Sam's private background
-insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset, species_id, background_id, class_choices, level_choices) values
+insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset, species_id, background_id, class_choices) values
   ('94400000-0000-4000-8000-0000000000e1', '94400000-0000-4000-8000-000000000002', '94400000-0000-4000-8000-000000000002',
-   null, 'p1 tome', '2014', 'test_toh_alseid', '94400000-0000-4000-8000-0000000000b1', '{}'::jsonb, '{}'::jsonb),
+   null, 'p1 tome', '2014', 'test_toh_alseid', '94400000-0000-4000-8000-0000000000b1', '{}'::jsonb),
   ('94400000-0000-4000-8000-0000000000e2', '94400000-0000-4000-8000-000000000002', '94400000-0000-4000-8000-000000000002',
    null, 'p2 homebrew', '2014', '94400000-0000-4000-8000-000000000061', null,
-   '{"feats": ["94400000-0000-4000-8000-000000000071"]}'::jsonb,
-   -- The record a level-up writes since #976: the feat is in the level's record and its choice.
-   '{"4": {"class_name": "Hexer", "class_definition_id": "94400000-0000-4000-8000-000000000081", "is_new_class": false, "hp_gained": 5,
+   '{"feats": ["94400000-0000-4000-8000-000000000071"]}'::jsonb),
+  ('94400000-0000-4000-8000-0000000000e3', '94400000-0000-4000-8000-000000000002', '94400000-0000-4000-8000-000000000002',
+   null, 'p3 foreign spell', '2014', 'test_srd_elf', null, '{}'::jsonb),
+  ('94400000-0000-4000-8000-0000000000e4', '94400000-0000-4000-8000-000000000004', '94400000-0000-4000-8000-000000000004',
+   null, 'p4 clean', '2014', 'test_srd_elf', null, '{}'::jsonb),
+  ('94400000-0000-4000-8000-0000000000e6', '94400000-0000-4000-8000-000000000002', '94400000-0000-4000-8000-000000000002',
+   null, 'p6 ghost', '2014', '94400000-0000-4000-8000-0000000000aa', null, '{}'::jsonb),
+  ('94400000-0000-4000-8000-0000000000e7', '94400000-0000-4000-8000-000000000004', '94400000-0000-4000-8000-000000000004',
+   null, 'p7 forged', '2014', 'test_srd_elf', '94400000-0000-4000-8000-0000000000b2', '{}'::jsonb),
+  ('94400000-0000-4000-8000-0000000000e8', '94400000-0000-4000-8000-000000000002', '94400000-0000-4000-8000-000000000002',
+   null, 'p8 sage', '2014', 'test_srd_elf', '94400000-0000-4000-8000-0000000000b3', '{}'::jsonb),
+  ('94400000-0000-4000-8000-0000000000e9', '94400000-0000-4000-8000-000000000004', '94400000-0000-4000-8000-000000000004',
+   null, 'p9 sage', '2014', 'test_srd_elf', '94400000-0000-4000-8000-0000000000b4', '{}'::jsonb),
+  ('94400000-0000-4000-8000-0000000000ea', '94400000-0000-4000-8000-000000000002', '94400000-0000-4000-8000-000000000002',
+   null, 'pa foreign background', '2014', 'test_srd_elf', '94400000-0000-4000-8000-0000000000b5', '{}'::jsonb);
+-- The record a level-up writes since #976: the feat is in the level's record and its choice.
+insert into public.level_grants (party_member_id, source, level, record)
+values ('94400000-0000-4000-8000-0000000000e2', 'start', 4, '{"class_name": "Hexer", "class_definition_id": "94400000-0000-4000-8000-000000000081", "is_new_class": false, "hp_gained": 5,
            "record": {"choices": {"ability_score_improvement": {"added": ["94400000-0000-4000-8000-000000000071"], "removed": []}},
                       "abilityIncreases": {}, "feats": ["94400000-0000-4000-8000-000000000071"], "swaps": {}},
-           "skills": {}, "masteries": {"added": [], "removed": []}}}'::jsonb),
-  ('94400000-0000-4000-8000-0000000000e3', '94400000-0000-4000-8000-000000000002', '94400000-0000-4000-8000-000000000002',
-   null, 'p3 foreign spell', '2014', 'test_srd_elf', null, '{}'::jsonb, '{}'::jsonb),
-  ('94400000-0000-4000-8000-0000000000e4', '94400000-0000-4000-8000-000000000004', '94400000-0000-4000-8000-000000000004',
-   null, 'p4 clean', '2014', 'test_srd_elf', null, '{}'::jsonb, '{}'::jsonb),
-  ('94400000-0000-4000-8000-0000000000e6', '94400000-0000-4000-8000-000000000002', '94400000-0000-4000-8000-000000000002',
-   null, 'p6 ghost', '2014', '94400000-0000-4000-8000-0000000000aa', null, '{}'::jsonb, '{}'::jsonb),
-  ('94400000-0000-4000-8000-0000000000e7', '94400000-0000-4000-8000-000000000004', '94400000-0000-4000-8000-000000000004',
-   null, 'p7 forged', '2014', 'test_srd_elf', '94400000-0000-4000-8000-0000000000b2', '{}'::jsonb, '{}'::jsonb),
-  ('94400000-0000-4000-8000-0000000000e8', '94400000-0000-4000-8000-000000000002', '94400000-0000-4000-8000-000000000002',
-   null, 'p8 sage', '2014', 'test_srd_elf', '94400000-0000-4000-8000-0000000000b3', '{}'::jsonb, '{}'::jsonb),
-  ('94400000-0000-4000-8000-0000000000e9', '94400000-0000-4000-8000-000000000004', '94400000-0000-4000-8000-000000000004',
-   null, 'p9 sage', '2014', 'test_srd_elf', '94400000-0000-4000-8000-0000000000b4', '{}'::jsonb, '{}'::jsonb),
-  ('94400000-0000-4000-8000-0000000000ea', '94400000-0000-4000-8000-000000000002', '94400000-0000-4000-8000-000000000002',
-   null, 'pa foreign background', '2014', 'test_srd_elf', '94400000-0000-4000-8000-0000000000b5', '{}'::jsonb, '{}'::jsonb);
+           "skills": {}, "masteries": {"added": [], "removed": []}}'::jsonb);
 
 insert into public.character_classes (party_member_id, class_name, levels, is_primary, class_definition_id, class_definition_kind)
 select m.id, 'Wizard', 1, true, (select id from public.system_classes where ruleset = '2014' and class_name = 'Wizard'), 'system'
@@ -650,7 +651,7 @@ select is((select count(*)::int from public.character_classes where party_member
 select is((select count(*)::int from public.character_spells where party_member_id = '94400000-0000-4000-8000-0000000000ec'), 0,
   'and the spells learned through it went with it');
 -- #1291: a removed class's levels become unspent, so the character keeps its level and spends them again.
-select is((select unspent_levels from public.party_members where id = '94400000-0000-4000-8000-0000000000ec'), 3,
+select is((select public.unspent_levels(pm) from public.party_members pm where pm.id = '94400000-0000-4000-8000-0000000000ec'), 3,
   'its three Moonblade levels are kept as unspent levels');
 select is((select public.level(pm) from public.party_members pm where pm.id = '94400000-0000-4000-8000-0000000000ec'), 3,
   'so the character is still level 3');

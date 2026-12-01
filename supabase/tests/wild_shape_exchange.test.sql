@@ -26,23 +26,22 @@ insert into public.campaigns (id, user_id, name, game_system) values
 
 insert into public.party_members (
   id, user_id, owner_user_id, campaign_id, name, ruleset, wis,
-  spell_slots, wildshapes_used, wildshape_state, class_choices
+  spell_slots_used, wildshapes_used, wildshape_state, class_choices
 ) values
   ('95900000-0000-4000-8000-0000000000e1', '95900000-0000-4000-8000-000000000002',
    '95900000-0000-4000-8000-000000000002', '95900000-0000-4000-8000-0000000000c1',
    'Briar', '2014', 16,
-   '[{"level":1,"max":4,"used":2,"pool":"spellcasting","recovery":"long"},
-     {"level":2,"max":3,"used":0,"pool":"spellcasting","recovery":"long"}]'::jsonb,
+   '{"spellcasting:1":2}'::jsonb,
    2,
    '{"monster_id":"srd_wolf","beast_name":"Wolf","beast_image_url":null,"beast_hp":8,"beast_max_hp":11,"beast_ac":"13"}'::jsonb,
    '{}'::jsonb),
   ('95900000-0000-4000-8000-0000000000e2', '95900000-0000-4000-8000-000000000002',
    '95900000-0000-4000-8000-000000000002', '95900000-0000-4000-8000-0000000000c1',
-   'Wren', '2014', 10, '[]'::jsonb, 0, null, '{}'::jsonb),
+   'Wren', '2014', 10, '{}'::jsonb, 0, null, '{}'::jsonb),
   ('95900000-0000-4000-8000-0000000000e3', '95900000-0000-4000-8000-000000000002',
    '95900000-0000-4000-8000-000000000002', '95900000-0000-4000-8000-0000000000c1',
    'Moss', '2014', 14,
-   '[{"level":1,"max":4,"used":0,"pool":"spellcasting","recovery":"long"}]'::jsonb,
+   '{}'::jsonb,
    1,
    '{"monster_id":"srd_wolf","beast_name":"Wolf","beast_image_url":null,"beast_ac":"13"}'::jsonb,
    '{}'::jsonb);
@@ -76,7 +75,7 @@ create function pg_temp.briar() returns public.party_members language sql securi
 $$;
 create function pg_temp.slot_used(p_level int) returns int language sql security definer as $$
   select (s ->> 'used')::int
-  from public.party_members pm, jsonb_array_elements(pm.spell_slots) s
+  from public.party_members pm, jsonb_array_elements(public.spell_slots(pm)) s
   where pm.id = '95900000-0000-4000-8000-0000000000e1' and (s ->> 'level')::int = p_level;
 $$;
 create function pg_temp.moss() returns public.party_members language sql security definer as $$
@@ -88,7 +87,7 @@ set local role authenticated;
 -- ── Refusals ──────────────────────────────────────────────────────────────────
 
 select pg_temp.as_user(3);
-select throws_ok($$ select public.exchange_wild_shape('95900000-0000-4000-8000-0000000000e1', 'slot_for_healing', 1, 'spellcasting', null, 4) $$,
+select throws_ok($$ select public.exchange_wild_shape('95900000-0000-4000-8000-0000000000e1', 'slot_for_healing', 1, 'spellcasting', 4) $$,
   'P0001', 'Access denied', 'a stranger cannot heal another table''s druid with its slots');
 select throws_ok($$ select public.exchange_wild_shape('95900000-0000-4000-8000-0000000000e1', 'slot_for_use', 1) $$,
   'P0001', 'Access denied', 'a stranger cannot trade another table''s druid''s slot for a use');
@@ -109,17 +108,17 @@ select pg_temp.as_user(2);
 -- `not in` is NULL for NULL and would let the call fall into a branch.
 select throws_ok($$ select public.exchange_wild_shape('95900000-0000-4000-8000-0000000000e1', null, 1) $$,
   'P0001', 'Invalid Wild Shape exchange', 'an unnamed action is refused');
-select throws_ok($$ select public.exchange_wild_shape('95900000-0000-4000-8000-0000000000e1', 'slot_for_healing', null, 'spellcasting', null, 4) $$,
+select throws_ok($$ select public.exchange_wild_shape('95900000-0000-4000-8000-0000000000e1', 'slot_for_healing', null, 'spellcasting', 4) $$,
   'P0001', 'Choose a spell slot to spend', 'healing without a slot level is refused');
 select is((pg_temp.briar()).wildshapes_used, 2, 'the refused arguments changed nothing');
 
-select throws_ok($$ select public.exchange_wild_shape('95900000-0000-4000-8000-0000000000e1', 'slot_for_healing', 1, 'spellcasting', null, 9) $$,
+select throws_ok($$ select public.exchange_wild_shape('95900000-0000-4000-8000-0000000000e1', 'slot_for_healing', 1, 'spellcasting', 9) $$,
   'P0001', 'Healing must be what 1d8 per slot level can roll', 'a level 1 slot cannot heal 9');
 select throws_ok($$ select public.exchange_wild_shape('95900000-0000-4000-8000-0000000000e2', 'slot_for_use', 1) $$,
   'P0001', 'Wild Shape requires a Druid', 'a character without Wild Shape cannot trade for it');
 
 -- Combat Wild Shape: 8 + 6, capped at the beast's 11, for one level 1 slot.
-select lives_ok($$ select public.exchange_wild_shape('95900000-0000-4000-8000-0000000000e1', 'slot_for_healing', 1, 'spellcasting', null, 6) $$,
+select lives_ok($$ select public.exchange_wild_shape('95900000-0000-4000-8000-0000000000e1', 'slot_for_healing', 1, 'spellcasting', 6) $$,
   'the owner heals the beast with a slot');
 select is(((pg_temp.briar()).wildshape_state ->> 'beast_hp')::int, 11, 'healing tops the beast up to its maximum');
 select is(pg_temp.slot_used(1), 3, 'healing spent a level 1 slot');
@@ -140,10 +139,10 @@ select throws_ok($$ select public.exchange_wild_shape('95900000-0000-4000-8000-0
 
 -- A form with no hit point pool of its own: the guard must refuse while the
 -- keys are absent, not read NULL as "fine", spend the slot and null the form.
-select throws_ok($$ select public.exchange_wild_shape('95900000-0000-4000-8000-0000000000e3', 'slot_for_healing', 1, 'spellcasting', null, 5) $$,
+select throws_ok($$ select public.exchange_wild_shape('95900000-0000-4000-8000-0000000000e3', 'slot_for_healing', 1, 'spellcasting', 5) $$,
   'P0001', 'Not in a beast form with its own hit points', 'a form without beast_hp cannot be healed with a slot');
 select is((pg_temp.moss()).wildshape_state ->> 'beast_name', 'Wolf', 'the refused healing left the form in place');
-select is(((pg_temp.moss()).spell_slots -> 0 ->> 'used')::int, 0, 'the refused healing spent no slot');
+select is((pg_temp.moss()).spell_slots_used, '{}'::jsonb, 'the refused healing spent no slot');
 
 
 -- ── The DM ────────────────────────────────────────────────────────────────────

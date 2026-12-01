@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { castingFor, castingListName, classCastingAbility, limitAtClassLevel, subclassPreparedLimit } from "@/rules/subclassCasting";
 import { thirdCasterPreset } from "@/levelup/subclassSpellcasting";
-import { deriveEffectiveSpellSlots } from "@/rules/spellSlots";
 import { computeSpellcastingByClass } from "@/rules/spellcastingByClass";
-import { multiclassCasterLevel } from "@/types/spell.types";
 import type { CharacterClass } from "@/types/multiclass.types";
 
 const wizard = {
@@ -85,39 +83,6 @@ describe("subclassPreparedLimit", () => {
   });
 });
 
-describe("subclass casters in the slot rules", () => {
-  const entry = (class_name: string, levels: number) => ({ class_name, levels });
-  const lookup = (e: { class_name: string }) => (e.class_name === "Wizard" ? wizard : fighter);
-  const subLookup = (e: { class_name: string }) => (e.class_name === "Fighter" ? knight : null);
-
-  // PHB 2014 "Multiclassing" (Spellcaster level): Eldritch Knight / Arcane Trickster count one third of their levels, rounded down.
-  it("counts a third caster as floor(L/3) in the multiclass caster level", () => {
-    expect(multiclassCasterLevel([
-      { class_name: "Wizard", levels: 5 },
-      { class_name: "Fighter", levels: 6, category: "third" },
-    ], "2014")).toBe(7);
-  });
-
-  // PHB 2014 "Fighter" Eldritch Knight Spellcasting table.
-  it.each([
-    [3, [2]],
-    [7, [4, 2]],
-    [19, [4, 3, 3, 1]],
-  ])("a single-class Fighter %i has the third-caster slots", (level, row) => {
-    const slots = deriveEffectiveSpellSlots({}, [entry("Fighter", level)], "2014", lookup, subLookup);
-    expect(slots.map(s => s.max)).toEqual(row);
-  });
-
-  it("a Fighter without a casting subclass has no slots", () => {
-    expect(deriveEffectiveSpellSlots({}, [entry("Fighter", 7)], "2014", lookup, () => null)).toEqual([]);
-  });
-
-  it("Wizard 5 / Fighter 6 uses caster level 7", () => {
-    const slots = deriveEffectiveSpellSlots({}, [entry("Wizard", 5), entry("Fighter", 6)], "2014", lookup, subLookup);
-    expect(slots.map(s => [s.level, s.max])).toEqual([[1, 4], [2, 3], [3, 3], [4, 1]]);
-  });
-});
-
 describe("per-class stats for a subclass caster", () => {
   const row = {
     id: "r1", party_member_id: "m", class_name: "Fighter", class_definition_id: "fighter",
@@ -152,16 +117,5 @@ describe("limitAtClassLevel", () => {
     expect(limitAtClassLevel(table, 3)).toBe(3);
     expect(limitAtClassLevel(table, 25)).toBe(20);
     expect(limitAtClassLevel(table, 0)).toBe(1);
-  });
-});
-
-describe("a level-1 creation row with a chosen subclass", () => {
-  it("takes its slots from the subclass, as the creation form's slot defaults do", () => {
-    const eldritchKnight = { spellcasting: { ...thirdCasterPreset(), spell_slots: Array.from({ length: 20 }, (_, i) => (i >= 2 ? [2] : [])) } };
-    const row = [{ class_name: "Fighter", levels: 3, class_definition_kind: "system" as const }];
-    const withSubclass = deriveEffectiveSpellSlots({ spell_slots: null }, row, "2014", () => fighter, () => eldritchKnight);
-    const without = deriveEffectiveSpellSlots({ spell_slots: null }, row, "2014", () => fighter, () => null);
-    expect(withSubclass[0]).toMatchObject({ level: 1, max: 2 });
-    expect(without).toEqual([]);
   });
 });

@@ -58,7 +58,7 @@ import AppModal from "@/components/common/overlays/AppModal.vue";
 import { SCHOOL_BG } from "@/types/spell.types";
 import { scaleExpression } from "@/lib/dice/dice";
 import { castDamageRolls } from "@/rules/spellDamageScaling";
-import { spellSlotKey, slotPool } from "@/rules/spellSlots";
+import { spellSlotKey } from "@/rules/spellSlots";
 import type { CharacterSpellEntry } from "@/types/spell.types";
 import type { SpellSlotEntry } from "@/types/party.types";
 import { ordinal } from "@/lib/ordinal";
@@ -82,7 +82,7 @@ const upcastSlots = computed(() => {
   const base = entry.spell.level;
   return spellSlots
     .filter((slot) => slot.level >= base && slot.used < slot.max)
-    .sort((a, b) => a.level - b.level || slotPool(a).localeCompare(slotPool(b)));
+    .sort((a, b) => a.level - b.level || a.pool.localeCompare(b.pool));
 });
 
 const selectedSlot = computed(() =>
@@ -94,7 +94,7 @@ watchEffect(() => {
 });
 
 function poolLabel(slot: SpellSlotEntry): string {
-  const pool = slotPool(slot);
+  const pool = slot.pool;
   return pool === "pact" ? "Pact Magic"
     : pool === "spellcasting" ? "Spellcasting"
     : pool === "temporary" ? "Created Slot"

@@ -51,7 +51,7 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
-import { slotPool, spellSlotKey, type SpellSlotPool } from "@/rules/spellSlots";
+import { spellSlotKey, type SpellSlotPool } from "@/rules/spellSlots";
 import { usedAfterPipTap } from "@/rules/spellSlotPips";
 import type { SpellSlotEntry } from "@/types/party.types";
 import { ordinal } from "@/lib/ordinal";
@@ -63,17 +63,16 @@ const { spellSlots, disabled = false } = defineProps<{
 
 const emit = defineEmits<{ "set-used": [slot: SpellSlotEntry, used: number] }>();
 
-const POOL_ORDER: readonly SpellSlotPool[] = ["spellcasting", "pact", "feature", "temporary"];
+const POOL_ORDER: readonly SpellSlotPool[] = ["spellcasting", "pact", "temporary"];
 const POOL_NAME: Record<SpellSlotPool, string> = {
   spellcasting: "",
   pact: "Pact Magic",
-  feature: "Feature",
   temporary: "Created",
 };
 
 function labelFor(slot: SpellSlotEntry): string {
   const level = ordinal(slot.level);
-  const pool = slotPool(slot);
+  const pool = slot.pool;
   return pool === "spellcasting" ? `${level} level` : `${POOL_NAME[pool]} ${level}`;
 }
 
@@ -81,7 +80,7 @@ const rows = computed(() =>
   spellSlots
     .filter((slot) => slot.max > 0)
     .sort((a, b) =>
-      POOL_ORDER.indexOf(slotPool(a)) - POOL_ORDER.indexOf(slotPool(b)) || a.level - b.level,
+      POOL_ORDER.indexOf(a.pool) - POOL_ORDER.indexOf(b.pool) || a.level - b.level,
     )
     .map((slot) => ({
       key: spellSlotKey(slot),

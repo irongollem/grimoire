@@ -1,5 +1,5 @@
 import { computed, ref, watch, type Ref } from "vue";
-import { useUpdatePartyMember } from "@/composables/party/useParty";
+import { useResource, useUpdatePartyMember } from "@/composables/party/useParty";
 import type { PartyMember } from "@/types/party.types";
 import type { Json } from "@/types/database.generated";
 
@@ -8,12 +8,7 @@ type ClassChoices = Record<string, Json | undefined>;
 import { useWildshapeDruid } from "@/composables/player/useWildshapeDruid";
 import { WILD_SHAPE_KEY, type UsesCost } from "@/rules/features/mechanics.types";
 import { wildShapeLeft, wildShapePool } from "@/rules/features/wildShapePool";
-import {
-  classResourcesChanged,
-  classResourcesFor,
-  type ResourcePool,
-  type StoredClassResources,
-} from "@/rules/features/characterFeatures";
+import { restOf, type ResourcePool, type ResourcesUsed } from "@/rules/features/characterFeatures";
 import { canPay, payCost, remainingUses, restoreUses, withToggle, type Remaining } from "@/rules/features/uses";
 
 /**
@@ -21,60 +16,79 @@ import { canPay, payCost, remainingUses, restoreUses, withToggle, type Remaining
  * Features tab, the Actions list and the encounter runner spend Rage, Ki or
  * Channel Divinity, so two surfaces cannot disagree about what is left.
  *
- * Writes build on the last value this composable wrote until the character
- * refetches with it, so two quick taps spend two uses rather than writing the
- * same "one fewer" twice.
+ * What is spent is written by `use_resource`, which adds to the count on the
+ * server, so two tabs spending at once both land. Locally the next value builds
+ * on the last one this composable wrote until the character refetches with it,
+ * so two quick taps spend two uses rather than writing the same "one more" twice.
  */
 export function useFeatureUses(member: Ref<PartyMember>, pools: Ref<readonly ResourcePool[]>) {
-  const { mutateAsync: updateMember, isPending: isSaving, error } = useUpdatePartyMember();
+  const { mutateAsync: updateMember, isPending: isUpdating } = useUpdatePartyMember();
+  const { mutateAsync: useResourceCall, isPending: isSpending } = useResource();
+  const isSaving = computed(() => isUpdating.value || isSpending.value);
 
   // Wild Shape is a pool a feature may spend, but its count is `wildshapes_used`
-  // on the character (the Wild Shape tab's own write), not a class resource.
+  // on the character (the Wild Shape tab's own write), not a `resources_used` entry.
   const druid = useWildshapeDruid(computed(() => member.value.id), () => member.value);
   const wildPool = computed(() => wildShapePool(druid.rules.value));
   const allPools = computed<readonly ResourcePool[]>(() => (wildPool.value ? [...pools.value, wildPool.value] : pools.value));
   const wildUsed = ref(member.value.wildshapes_used ?? 0);
   watch(() => member.value.wildshapes_used, next => { wildUsed.value = next ?? 0; });
 
-  const resources = ref<StoredClassResources>(member.value.class_resources);
+  const used = ref<ResourcesUsed>(member.value.resources_used);
   const choices = ref<ClassChoices>(member.value.class_choices);
-  watch(() => member.value.class_resources, next => { resources.value = next; });
+  watch(() => member.value.resources_used, next => { used.value = next; });
   watch(() => member.value.class_choices, next => { choices.value = next; });
 
-  // The refs are applied before the write so quick taps build on each other; a
-  // failed write puts the previous values back, otherwise the sheet would show a
-  // spend the database never took. The error is rethrown so callers still toast.
-  async function writeResources(next: StoredClassResources) {
-    const previous = resources.value;
-    resources.value = next;
+  /**
+   * Adds `by` to one pool's spent count on the server, with the toggle switched in the same call when given. The refs are
+   * applied before the write so quick taps build on each other; a failed write puts the previous values back, otherwise the
+   * sheet would show a spend the database never took. The error is rethrown so callers still toast. A pool with no maximum
+   * (unlimited, or not held) has nothing to write.
+   */
+  async function writeUse(
+    key: string,
+    by: number,
+    nextUsed: ResourcesUsed,
+    toggle: { key: string; on: boolean } | null,
+  ) {
+    const pool = pools.value.find(p => p.key === key);
+    if (!pool || pool.max === "unlimited") return;
+    const entry = Object.hasOwn(used.value, key) ? used.value[key] : undefined;
+    const previousUsed = used.value;
+    const previousChoices = choices.value;
+    used.value = nextUsed;
+    if (toggle) choices.value = withToggle(choices.value, toggle.key, toggle.on);
     try {
-      await updateMember({ id: member.value.id, update: { class_resources: next } });
+      await useResourceCall({
+        partyMemberId: member.value.id,
+        key,
+        by,
+        max: pool.max,
+        rest: entry ? entry.rest : restOf(pool.recharge),
+        ...(pool.shortRestRegain === null ? {} : { shortRestRegain: pool.shortRestRegain }),
+        ...(toggle ? { toggle: `${toggle.key}_active`, on: toggle.on } : {}),
+      });
     } catch (e) {
-      resources.value = previous;
+      used.value = previousUsed;
+      choices.value = previousChoices;
       throw e;
     }
   }
 
-  async function writeChoicesAndResources(nextChoices: ClassChoices, nextResources: StoredClassResources) {
-    const previousChoices = choices.value;
-    const previousResources = resources.value;
+  async function writeChoices(nextChoices: ClassChoices) {
+    const previous = choices.value;
     choices.value = nextChoices;
-    resources.value = nextResources;
     try {
-      await updateMember({
-        id: member.value.id,
-        update: { class_choices: nextChoices, class_resources: nextResources },
-      });
+      await updateMember({ id: member.value.id, update: { class_choices: nextChoices } });
     } catch (e) {
-      choices.value = previousChoices;
-      resources.value = previousResources;
+      choices.value = previous;
       throw e;
     }
   }
 
   function remaining(key: string): Remaining {
     if (key === WILD_SHAPE_KEY) return wildPool.value ? wildShapeLeft(wildPool.value, wildUsed.value) : null;
-    return remainingUses(resources.value, pools.value, key);
+    return remainingUses(used.value, pools.value, key);
   }
 
   function payable(cost: UsesCost | null): boolean {
@@ -83,7 +97,7 @@ export function useFeatureUses(member: Ref<PartyMember>, pools: Ref<readonly Res
       const left = remaining(cost.key);
       return left !== null && (left === "unlimited" || left >= cost.amount);
     }
-    return canPay(resources.value, pools.value, cost);
+    return canPay(used.value, pools.value, cost);
   }
 
   /** The spent Wild Shape count after paying `cost`; throws when it cannot be paid. */
@@ -109,7 +123,7 @@ export function useFeatureUses(member: Ref<PartyMember>, pools: Ref<readonly Res
       await writeWildUsed(wildUsedAfter(cost));
       return;
     }
-    await writeResources(payCost(resources.value, pools.value, cost));
+    await writeUse(cost.key, cost.amount, payCost(used.value, pools.value, cost), null);
   }
 
   async function restore(key: string, amount = 1) {
@@ -117,7 +131,8 @@ export function useFeatureUses(member: Ref<PartyMember>, pools: Ref<readonly Res
       if (wildPool.value) await writeWildUsed(Math.max(0, wildUsed.value - amount));
       return;
     }
-    await writeResources(restoreUses(resources.value, pools.value, key, amount));
+    const next = restoreUses(used.value, pools.value, key, amount);
+    if (next !== used.value) await writeUse(key, -amount, next, null);
   }
 
   /** Switches a toggle. Switching it on pays its cost in the same write. */
@@ -138,26 +153,18 @@ export function useFeatureUses(member: Ref<PartyMember>, pools: Ref<readonly Res
       }
       return;
     }
-    const nextResources = on && cost ? payCost(resources.value, pools.value, cost) : resources.value;
-    await writeChoicesAndResources(withToggle(choices.value, key, on), nextResources);
-  }
-
-  /**
-   * The stored pools as the character's features say they should be: a new
-   * pool appears full, a max follows a level or an ability score, a pool no
-   * feature grants any more goes. Written only when something differs, and
-   * only by someone who may write the character (the caller decides).
-   */
-  const reconciled = computed(() => classResourcesFor([...pools.value], resources.value));
-  const needsReconcile = computed(() => classResourcesChanged(reconciled.value, resources.value));
-
-  async function reconcile() {
-    if (needsReconcile.value) await writeResources(reconciled.value);
+    // The cost and the switch are one call, so a toggle cannot pay without switching or switch without paying. An unlimited
+    // pool has nothing to pay, so that switch is a plain choices write.
+    if (on && cost && remaining(cost.key) !== "unlimited") {
+      await writeUse(cost.key, cost.amount, payCost(used.value, pools.value, cost), { key, on });
+      return;
+    }
+    await writeChoices(withToggle(choices.value, key, on));
   }
 
   function isOn(key: string): boolean {
     return choices.value[`${key}_active`] === true;
   }
 
-  return { remaining, payable, spend, restore, setToggle, isOn, reconcile, needsReconcile, isSaving, error, pools: allPools };
+  return { remaining, payable, spend, restore, setToggle, isOn, isSaving, pools: allPools };
 }

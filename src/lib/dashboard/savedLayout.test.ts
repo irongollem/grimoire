@@ -248,6 +248,30 @@ describe("mergeDashboardLayout case 1 — widgets the registry no longer offers"
   });
 });
 
+// #1298: existing DMs find the level-up tool once, so they learn it exists; once removed it stays removed.
+describe("mergeDashboardLayout: the Level up widget", () => {
+  const knewEverythingEarlier = (surface: "prep" | "session") => {
+    const saved = savedWithout(surface, "level-up");
+    saved.known = KNOWN_WIDGET_IDS.filter((id) => id !== "level-up");
+    return saved;
+  };
+
+  it.each(["prep", "session"] as const)("adds it to a %s layout that knew every earlier widget, exactly once", (surface) => {
+    const merged = mergeDashboardLayout(knewEverythingEarlier(surface), surface);
+    expect(merged.widgets.filter((entry) => entry.id === "level-up")).toHaveLength(1);
+    expect(merged.newWidgetIds).toEqual(["level-up"]);
+  });
+
+  // Bug fixed by `known`: a removed widget coming back on every load.
+  it.each(["prep", "session"] as const)("keeps it off a %s layout the DM removed it from after learning of it", (surface) => {
+    const saved = savedWithout(surface, "level-up");
+    saved.known = [...KNOWN_WIDGET_IDS];
+    const merged = mergeDashboardLayout(saved, surface);
+    expect(merged.widgets.some((entry) => entry.id === "level-up")).toBe(false);
+    expect(merged.newWidgetIds).toEqual([]);
+  });
+});
+
 describe("mergeDashboardLayout case 2 — widgets that shipped after the save", () => {
   // The whole point of the merge: a DM who arranged their screen in August
   // must still find out about the widget that ships in October.

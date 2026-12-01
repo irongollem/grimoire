@@ -191,7 +191,7 @@ const usesView = computed(() => {
   const pool = pools.find((p) => p.key === uses.key);
   if (!pool) return null;
   const left = remaining(pool.key);
-  // A pool the rest handler has not written yet is full, as reconcile will make it.
+  // A pool nothing was spent from has no entry and reads full.
   return {
     key: pool.key,
     label: pool.label,

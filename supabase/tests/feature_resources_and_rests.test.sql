@@ -23,19 +23,20 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(19);
+select plan(27);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
 select ('97601000-0000-4000-8000-00000000000' || n)::uuid, '00000000-0000-0000-0000-000000000000',
        'authenticated', 'authenticated', 'feature-rests-' || n || '@example.invalid', '', '{}'::jsonb, '{}'::jsonb
 from generate_series(1, 2) as n;
 
-insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset, class_resources, class_choices)
+insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset, resources_used, class_choices)
 values ('97601000-0000-4000-8000-0000000000e1', '97601000-0000-4000-8000-000000000001', '97601000-0000-4000-8000-000000000001',
   null, 'Ann''s barbarian', '2014',
-  '{"rage_uses":   {"current": 0, "max": 3, "rest": "long", "short_rest_regain": 1},
-    "wild_uses":   {"current": 0, "max": 2, "rest": "long"},
-    "ki":          {"current": 0, "max": 4, "rest": "short"}}'::jsonb,
+  '{"rage_uses":   {"used": 3, "rest": "long", "short_rest_regain": 1},
+    "wild_uses":   {"used": 2, "rest": "long"},
+    "ki":          {"used": 4, "rest": "short"},
+    "odd":         "not a pool"}'::jsonb,
   '{"rage_active": true, "innate_sorcery_active": true, "fighting_style": "defense", "sneak_turn": true}'::jsonb);
 
 create function pg_temp.as_user(p_n int) returns void language sql as $$
@@ -44,7 +45,7 @@ create function pg_temp.as_user(p_n int) returns void language sql as $$
 $$;
 -- Definers, so a check reads the row whoever is signed in.
 create function pg_temp.pool(p_key text) returns int language sql security definer as $$
-  select (class_resources -> p_key ->> 'current')::int from public.party_members
+  select coalesce((resources_used -> p_key ->> 'used')::int, 0) from public.party_members
    where id = '97601000-0000-4000-8000-0000000000e1';
 $$;
 create function pg_temp.choice(p_key text) returns text language sql security definer as $$
@@ -57,7 +58,7 @@ create function pg_temp.has_choice(p_key text) returns boolean language sql secu
 $$;
 create function pg_temp.set_state(p_resources jsonb, p_choices jsonb) returns void language sql security definer as $$
   update public.party_members
-     set class_resources = class_resources || p_resources, class_choices = class_choices || p_choices
+     set resources_used = resources_used || p_resources, class_choices = class_choices || p_choices
    where id = '97601000-0000-4000-8000-0000000000e1';
 $$;
 
@@ -88,9 +89,9 @@ set local role authenticated;
 select pg_temp.as_user(1);
 
 select public.take_spellcasting_rest('97601000-0000-4000-8000-0000000000e1', 'short');
-select is(pg_temp.pool('rage_uses'), 1, 'a short rest gives a long-rest pool its short_rest_regain back');
-select is(pg_temp.pool('ki'), 4, 'a short rest refills a short-rest pool');
-select is(pg_temp.pool('wild_uses'), 0, 'a long-rest pool with no short_rest_regain is unchanged by a short rest');
+select is(pg_temp.pool('rage_uses'), 2, 'a short rest gives a long-rest pool its short_rest_regain back');
+select is(pg_temp.pool('ki'), 0, 'a short rest refills a short-rest pool');
+select is(pg_temp.pool('wild_uses'), 2, 'a long-rest pool with no short_rest_regain is unchanged by a short rest');
 select is(pg_temp.choice('rage_active'), 'false', 'a short rest ends Rage');
 select is(pg_temp.choice('innate_sorcery_active'), 'false', 'a short rest ends Innate Sorcery');
 select is(pg_temp.choice('fighting_style'), 'defense', 'a choice that is no toggle is untouched by a short rest');
@@ -98,15 +99,15 @@ select ok(pg_temp.has_choice('sneak_turn'), 'a turn-scoped key survives a short 
 
 select public.take_spellcasting_rest('97601000-0000-4000-8000-0000000000e1', 'short');
 select public.take_spellcasting_rest('97601000-0000-4000-8000-0000000000e1', 'short');
-select is(pg_temp.pool('rage_uses'), 3, 'the regained uses stack across short rests up to the max');
+select is(pg_temp.pool('rage_uses'), 0, 'the regained uses stack across short rests up to the max');
 select public.take_spellcasting_rest('97601000-0000-4000-8000-0000000000e1', 'short');
-select is(pg_temp.pool('rage_uses'), 3, 'a short rest never takes a pool above its max');
+select is(pg_temp.pool('rage_uses'), 0, 'a short rest never takes a pool above its max');
 
-select pg_temp.set_state('{"rage_uses": {"current": 0, "max": 3, "rest": "long", "short_rest_regain": 1}}'::jsonb,
+select pg_temp.set_state('{"rage_uses": {"used": 3, "rest": "long", "short_rest_regain": 1}}'::jsonb,
   '{"rage_active": true}'::jsonb);
 select public.take_spellcasting_rest('97601000-0000-4000-8000-0000000000e1', 'long');
-select is(pg_temp.pool('rage_uses'), 3, 'a long rest refills a pool that has a short_rest_regain');
-select is(pg_temp.pool('wild_uses'), 2, 'a long rest refills a long-rest pool');
+select is(pg_temp.pool('rage_uses'), 0, 'a long rest refills a pool that has a short_rest_regain');
+select is(pg_temp.pool('wild_uses'), 0, 'a long rest refills a long-rest pool');
 select is(pg_temp.choice('rage_active'), 'false', 'a long rest ends a toggle too');
 select ok(not pg_temp.has_choice('sneak_turn'), 'a long rest drops the turn-scoped keys');
 select is(pg_temp.choice('fighting_style'), 'defense', 'a choice that is no toggle is untouched by a long rest');
@@ -116,6 +117,26 @@ select is(pg_temp.choice('fighting_style'), 'defense', 'a choice that is no togg
 select pg_temp.as_user(2);
 select throws_ok($$ select public.take_spellcasting_rest('97601000-0000-4000-8000-0000000000e1', 'short') $$,
   'P0001', 'Access denied', 'a stranger cannot rest another account''s character');
+
+-- ── Spending from the sheet (#1323) ──────────────────────────────────────────
+
+select throws_ok($$ select public.use_resource('97601000-0000-4000-8000-0000000000e1', 'ki', 1, 4, 'short') $$,
+  '42501', 'Not authorized', 'a stranger cannot spend another account''s uses');
+select pg_temp.as_user(1);
+select lives_ok($$ select public.use_resource('97601000-0000-4000-8000-0000000000e1', 'rage_uses', 1, 3, 'long', 1, 'rage_active', true) $$,
+  'the owner spends a use and turns its toggle on');
+select is((select resources_used -> 'rage_uses' from public.party_members where id = '97601000-0000-4000-8000-0000000000e1'),
+  '{"used": 1, "rest": "long", "short_rest_regain": 1}'::jsonb, 'with how it comes back');
+select is(pg_temp.choice('rage_active'), 'true', 'and the toggle is on');
+-- Bug caught: spending past the pool, which would leave a rest's regain paying off a debt.
+select throws_ok($$ select public.use_resource('97601000-0000-4000-8000-0000000000e1', 'rage_uses', 3, 3, 'long', 1) $$,
+  '22023', 'Not enough uses left', 'more than is left is refused');
+-- Bug caught: the toggle argument writing any of the character's choices.
+select throws_ok($$ select public.use_resource('97601000-0000-4000-8000-0000000000e1', 'rage_uses', 0, 3, 'long', 1, 'fighting_style', true) $$,
+  '22023', 'use_resource: a pool needs a key, a change, a maximum and how it returns', 'only a toggle can be written');
+select lives_ok($$ select public.use_resource('97601000-0000-4000-8000-0000000000e1', 'rage_uses', -5, 3, 'long', 1) $$, 'uses are given back');
+select is((select resources_used from public.party_members where id = '97601000-0000-4000-8000-0000000000e1'), '{}'::jsonb,
+  'and nothing spent leaves nothing stored');
 
 select * from finish();
 rollback;

@@ -38,6 +38,7 @@ import EncounterGapsWidget from "@/components/dashboard/widgets/EncounterGapsWid
 import StoreRestockWidget from "@/components/dashboard/widgets/StoreRestockWidget.vue";
 import RecentMonstersWidget from "@/components/dashboard/widgets/RecentMonstersWidget.vue";
 import WeatherWidget from "@/components/dashboard/widgets/WeatherWidget.vue";
+import LevelUpWidget from "@/components/dashboard/widgets/LevelUpWidget.vue";
 import RuleTrackerCardSettings from "@/components/dashboard/settings/RuleTrackerCardSettings.vue";
 
 /**
@@ -84,6 +85,7 @@ export const WIDGET_COMPONENTS: Record<DashboardWidgetId, Component> = {
   "store-restock": StoreRestockWidget,
   "recent-monsters": RecentMonstersWidget,
   weather: WeatherWidget,
+  "level-up": LevelUpWidget,
 };
 
 /**

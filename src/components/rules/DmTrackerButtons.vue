@@ -2,7 +2,7 @@
   <div v-if="activeRulesWithButtons.length" class="flex flex-col gap-2">
     <div
       v-for="entry in activeRulesWithButtons"
-      :key="entry.ruleId ?? entry.ruleKey"
+      :key="entry.ruleId"
       class="flex flex-col gap-1"
     >
       <!-- Rule name + tracker value -->
@@ -51,8 +51,7 @@ const applyDelta = useApplyTrackerDelta();
 const applying   = ref(false);
 
 interface ButtonEntry {
-  ruleId?: string;
-  ruleKey?: string;
+  ruleId: string;
   label: string;
   dmButtons: DmButton[];
   value: number;
@@ -90,7 +89,6 @@ async function apply(entry: ButtonEntry, btn: DmButton) {
   try {
     await applyDelta({
       partyMemberId: props.partyMemberId,
-      ruleKey:       entry.ruleKey,
       ruleId:        entry.ruleId,
       delta:         btn.delta,
       setValue:      btn.mode === "set" ? btn.setValue : undefined,

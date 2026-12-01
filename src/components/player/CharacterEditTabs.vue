@@ -113,17 +113,6 @@
         <div><p class="text-eyebrow text-muted-foreground">PASSIVE INS.</p><p class="text-heading-sm font-bold">{{ passiveInsight }}</p></div>
         <div><p class="text-eyebrow text-muted-foreground">PASSIVE INV.</p><p class="text-heading-sm font-bold">{{ passiveInvestigation }}</p></div>
       </div>
-
-      <div class="flex items-center justify-between mt-2">
-        <p class="text-label-lg font-semibold text-muted-foreground uppercase">Spell Slots (Max per Level)</p>
-        <button type="button" class="text-label text-primary/70 hover:text-primary transition-colors" @click="resetSlotsToDefault">Reset to class defaults</button>
-      </div>
-      <div class="grid grid-cols-3 gap-2">
-        <label v-for="lvl in 9" :key="lvl" class="flex flex-col items-center gap-1">
-          <span class="text-label font-semibold text-muted-foreground">{{ ordinal(lvl) }}</span>
-          <AppInput v-model.number="spellSlotMaxes[lvl - 1]" type="number" min="0" max="9" tone="filled" size="body" align="center" class="px-1" />
-        </label>
-      </div>
     </div>
 
     <!-- Proficiencies -->
@@ -184,7 +173,6 @@ import { darkvisionFeet } from "@/rules/speciesStats";
 import { DEFAULT_RULESET } from "@/types/ruleset.types";
 import { useSpeciesGrants } from "@/composables/features/useSpeciesGrants";
 import { EDIT_TABS, ABILITY_STATS, SAVE_STATS, PROF_LEVELS } from "@/rules/characterCreation";
-import { ordinal } from "@/lib/ordinal";
 import { SKILLS } from "@/types/party.types";
 import { TOOL_PROFICIENCY_GROUPS, LANGUAGE_GROUPS } from "@/lib/proficiency-lists";
 import AutosaveStatus from "@/components/common/feedback/AutosaveStatus.vue";
@@ -201,12 +189,11 @@ const form = inject(CHARACTER_FORM_KEY)!;
 const {
   auth, f, displayLevel,
   activeTab,
-  portraitUrl, focalPoint, spellSlotMaxes,
+  portraitUrl, focalPoint,
   existingMember, memberClassRows, chosenRuleset,
   backgroundOptions, selectedSpecies,
   passivePerception, passiveInsight, passiveInvestigation,
   mod, setSkillProf, skillBonus, toggleSave, saveBonus,
-  resetSlotsToDefault,
   autosave, finishEditing, freeSpeciesPicks,
 } = form;
 // What the character is, read from its class rows ("Fighter (Champion)", or "Fighter 4 / Wizard 3" for several).
@@ -264,6 +251,8 @@ const { breakdown: acBreakdown } = useMemberArmorClass(
       level_choices: saved ? saved.level_choices : {},
       // A character not created yet has no row to say: its species' traits come in as `features` below.
       origin_grants: saved ? saved.origin_grants : { species: null, background: null },
+      // Nor do the table's custom rules act on one that does not exist yet.
+      rule_effects: saved ? saved.rule_effects : [],
       conditions: f.conditions,
     };
   },

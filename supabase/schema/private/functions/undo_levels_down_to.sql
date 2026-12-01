@@ -14,7 +14,7 @@ begin
   loop
     select coalesce(sum(levels), 0) into v_spent from public.character_classes where party_member_id = p_member_id;
     exit when v_spent < p_floor;
-    exit when not private.undo_top_level(p_member_id, true);
+    exit when not private.undo_top_level(p_member_id);
   end loop;
   return v_spent;
 end;

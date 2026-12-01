@@ -33,19 +33,21 @@ on conflict (campaign_id, user_id) do update set role = excluded.role;
 
 insert into public.party_members (
   id, user_id, owner_user_id, campaign_id, name, cha,
-  spell_slots, class_resources, class_choices, ruleset, level_choices
+  spell_slots_used, resources_used, class_choices, ruleset
 ) values (
   '93610000-0000-4000-8000-0000000000e1', '93610000-0000-4000-8000-000000000002',
   '93610000-0000-4000-8000-000000000002', '93610000-0000-4000-8000-0000000000c1',
   'Pia''s sorcerer', 18,
-  '[{"level":1,"max":2,"used":1,"pool":"spellcasting","recovery":"long"}]'::jsonb,
-  '{"sorcery_points":{"current":3,"max":7,"rest":"long"},"innate_sorcery":{"current":2,"max":2,"rest":"long"}}'::jsonb,
+  '{"spellcasting:1":1}'::jsonb,
+  '{"sorcery_points":{"used":4,"rest":"long"}}'::jsonb,
   '{"metamagic_options":["Quickened Spell"]}'::jsonb,
-  '2024',
-  -- Level 7 (the Sorcerer row below) is on record, which is what a de-level takes back.
-  jsonb_build_object('7', jsonb_build_object('class_name', 'Sorcerer', 'is_new_class', false, 'hp_gained', 0,
-    'class_definition_id', (select id::text from public.system_classes where ruleset = '2024' and class_name = 'Sorcerer')))
+  '2024'
 );
+-- Level 7 (the Sorcerer row below) is on record, which is what a de-level takes back; one more level is held unspent, for the level-up.
+insert into public.level_grants (party_member_id, source, level, record)
+values ('93610000-0000-4000-8000-0000000000e1', 'start', 7, jsonb_build_object('class_name', 'Sorcerer', 'is_new_class', false, 'hp_gained', 0,
+    'class_definition_id', (select id::text from public.system_classes where ruleset = '2024' and class_name = 'Sorcerer')));
+select private.add_levels('93610000-0000-4000-8000-0000000000e1', 1, 'start', null);
 
 -- Linking goes through the admission path, as a join does.
 select set_config('grimoire.pm_campaign_transition', 'on', true);
@@ -111,7 +113,7 @@ select throws_ok($$ select public.restore_sorcery_points('93610000-0000-4000-800
   'P0001', 'Access denied', 'a stranger cannot restore another character''s sorcery points');
 select throws_ok($$ select public.take_spellcasting_rest('93610000-0000-4000-8000-0000000000e1', 'long') $$,
   'P0001', 'Access denied', 'a stranger cannot rest another character');
-select throws_ok($$ select public.cast_character_spell_v4('93610000-0000-4000-8000-0000000000e1', 1, 'spellcasting', null, null, '{}'::text[], '93610000-0000-4000-8000-0000000000b1', '{}'::jsonb) $$,
+select throws_ok($$ select public.cast_character_spell_v4('93610000-0000-4000-8000-0000000000e1', 1, 'spellcasting', null, '{}'::text[], '93610000-0000-4000-8000-0000000000b1', '{}'::jsonb) $$,
   'P0001', 'Access denied', 'a stranger cannot cast another character''s spell');
 select throws_ok($$ select public.change_prepared_spell('93610000-0000-4000-8000-0000000000e1', '93610000-0000-4000-8000-0000000000f1', '93610000-0000-4000-8000-000000000052', '93610000-0000-4000-8000-0000000000b1') $$,
   '42501', 'Not authorized', 'a stranger cannot swap another character''s prepared spell');
@@ -143,7 +145,7 @@ select throws_ok($$ select public.activate_innate_sorcery('93610000-0000-4000-80
   'P0001', 'Access denied', 'another player at the table cannot activate Innate Sorcery');
 select throws_ok($$ select public.take_spellcasting_rest('93610000-0000-4000-8000-0000000000e1', 'short') $$,
   'P0001', 'Access denied', 'another player at the table cannot rest the character');
-select throws_ok($$ select public.cast_character_spell_v4('93610000-0000-4000-8000-0000000000e1', 1, 'spellcasting', null, null, '{}'::text[], '93610000-0000-4000-8000-0000000000b1', '{}'::jsonb) $$,
+select throws_ok($$ select public.cast_character_spell_v4('93610000-0000-4000-8000-0000000000e1', 1, 'spellcasting', null, '{}'::text[], '93610000-0000-4000-8000-0000000000b1', '{}'::jsonb) $$,
   'P0001', 'Access denied', 'another player at the table cannot cast the character''s spell');
 select throws_ok($$ select public.open_spell_change_windows('93610000-0000-4000-8000-0000000000e1', 'level_up') $$,
   '42501', 'Not authorized', 'another player at the table cannot open the character''s windows');
@@ -193,7 +195,7 @@ select throws_ok($$ select public.restore_sorcery_points('93610000-0000-4000-800
   'the owner gets past authorization (the refusal is the rule, not "Access denied")');
 select lives_ok($$ select public.take_spellcasting_rest('93610000-0000-4000-8000-0000000000e1', 'short') $$,
   'the owner takes a short rest');
-select lives_ok($$ select public.cast_character_spell_v4('93610000-0000-4000-8000-0000000000e1', 1, 'spellcasting', null, null, '{}'::text[], '93610000-0000-4000-8000-0000000000b1', '{}'::jsonb) $$,
+select lives_ok($$ select public.cast_character_spell_v4('93610000-0000-4000-8000-0000000000e1', 1, 'spellcasting', null, '{}'::text[], '93610000-0000-4000-8000-0000000000b1', '{}'::jsonb) $$,
   'the owner casts their own spell');
 select lives_ok($$ select public.open_spell_change_windows('93610000-0000-4000-8000-0000000000e1', 'level_up') $$,
   'the owner opens spell-change windows');

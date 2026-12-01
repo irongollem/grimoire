@@ -155,12 +155,24 @@ describe("remapCustomSubclassForImport", () => {
 });
 
 describe("remapPartyMemberForImport level", () => {
-  // `party_members.level` is derived now: a bundle that still carries it must not insert it, and the levels no class row holds stay with the character.
-  it("turns an old bundle's level into the levels its class rows do not hold", () => {
+  // `party_members.level`, `unspent_levels` and `level_choices` are gone: an old bundle that still carries them must not insert them
+  // (the insert is refused); its levels are restored as grants (`legacyLevelGrants`).
+  it("carries none of the level columns an old bundle held", () => {
     const ctx = { idMap: new Map(), campaignId: "c", userId: "u" } as unknown as Parameters<typeof remapPartyMemberForImport>[1];
-    const out = remapPartyMemberForImport({ id: "pm-1", name: "Brannor", level: 7 }, ctx, [{ party_member_id: "pm-1", levels: 4 }]);
+    const out = remapPartyMemberForImport({ id: "pm-1", name: "Brannor", level: 7, unspent_levels: 3, level_choices: { 1: {} } }, ctx);
     expect(out).not.toHaveProperty("level");
-    expect(out.unspent_levels).toBe(3);
+    expect(out).not.toHaveProperty("unspent_levels");
+    expect(out).not.toHaveProperty("level_choices");
+  });
+});
+
+describe("remapPartyMemberForImport class_resources", () => {
+  // Bug caught: an old bundle's stored pools were inserted into a column that is gone, which refused the whole character.
+  it("moves an old bundle's spent pool uses to resources_used and drops the old column", () => {
+    const ctx = { idMap: new Map(), campaignId: "c", userId: "u" } as unknown as Parameters<typeof remapPartyMemberForImport>[1];
+    const out = remapPartyMemberForImport({ id: "pm-1", name: "Brannor", class_resources: { rage: { current: 1, max: 3, rest: "long" } } }, ctx);
+    expect(out).not.toHaveProperty("class_resources");
+    expect(out.resources_used).toEqual({ rage: { used: 2, rest: "long" } });
   });
 });
 
@@ -170,12 +182,12 @@ describe("remapPartyMemberForImport ruleset", () => {
   it("carries the character's own edition, whatever the destination plays", () => {
     // Dropping it had the database stamp the destination's edition on a
     // character whose classes were still the other's.
-    expect(remapPartyMemberForImport({ id: "pm-1", name: "Brannor", ruleset: "2014" }, ctx, []).ruleset).toBe("2014");
-    expect(remapPartyMemberForImport({ id: "pm-1", name: "Brannor", ruleset: "2024" }, ctx, []).ruleset).toBe("2024");
+    expect(remapPartyMemberForImport({ id: "pm-1", name: "Brannor", ruleset: "2014" }, ctx).ruleset).toBe("2014");
+    expect(remapPartyMemberForImport({ id: "pm-1", name: "Brannor", ruleset: "2024" }, ctx).ruleset).toBe("2024");
   });
 
   it("never sends class or subclass: an old bundle carries them and the columns are gone", () => {
-    const out = remapPartyMemberForImport({ id: "pm-1", name: "Brannor", ruleset: "2014", class: "Wizard", subclass: "Evocation" }, ctx, []);
+    const out = remapPartyMemberForImport({ id: "pm-1", name: "Brannor", ruleset: "2014", class: "Wizard", subclass: "Evocation" }, ctx);
     expect("class" in out).toBe(false);
     expect("subclass" in out).toBe(false);
   });
@@ -315,6 +327,52 @@ describe("a bundle written before a column was dropped", () => {
   });
 });
 
+describe("a character's levels in an imported bundle (#1298)", () => {
+  const cleric = { id: "cc1", party_member_id: "pm1", class_name: "Cleric", class_definition_id: "sys-cleric", class_definition_kind: "system", levels: 2, is_primary: true };
+
+  async function importWith(bundle: GrimoireBundle): Promise<{ args: Record<string, unknown> }[]> {
+    auth.user = { id: "importer" };
+    fake.reset();
+    fake.seed("campaigns", [{ id: "camp-new", game_system: "dnd5e-2014" }]);
+    fake.onRpc("restore_level_grants", () => null);
+    await executeImport({ bundle, includeTypes: new Set(["party_members"]), campaignId: "camp-new" });
+    return fake.calls.filter((c) => c.kind === "rpc" && c.target === "restore_level_grants").map((c) => ({ args: c.payload as Record<string, unknown> }));
+  }
+
+  // Bug caught: arrival gives an imported character a start level beside its class rows, so a Cleric 2 came in holding a third level to spend.
+  it("replaces what arrival gave with the levels an old bundle's columns and class rows say", async () => {
+    const bundle = emptyBundle({
+      party_members: [{ id: "pm1", name: "Ayla", ruleset: "2014", unspent_levels: 1, level_choices: { "2": { class_name: "Cleric", hp_gained: 5 } } }],
+      character_classes: [cleric],
+    });
+    const calls = await importWith(bundle);
+    expect(calls).toHaveLength(1);
+    const [{ args }] = calls;
+    const [restored] = fake.rows("party_members");
+    expect(args.p_member_id).toBe(restored?.id);
+    expect(args.p_member_id).not.toBe("pm1");
+    expect((args.p_grants as { level: number | null }[]).map((g) => g.level)).toEqual([1, 2, null]);
+    expect((args.p_grants as { record: unknown }[])[1]?.record).toEqual({ class_name: "Cleric", hp_gained: 5 });
+  });
+
+  it("restores a new bundle's own grants as they are", async () => {
+    const bundle = emptyBundle({
+      party_members: [{ id: "pm1", name: "Ayla", ruleset: "2014" }],
+      character_classes: [cleric],
+      level_grants: [
+        { party_member_id: "pm1", source: "dm", taken_back_at: null, level: 1, record: null },
+        { party_member_id: "pm1", source: "dm", taken_back_at: null, level: 2, record: null },
+      ],
+    });
+    const [{ args }] = await importWith(bundle);
+    expect((args.p_grants as { source: string }[]).map((g) => g.source)).toEqual(["dm", "dm"]);
+    // Bug caught: class rows inserted on top of the levels arrival gave, which passes level 20 and aborts the import.
+    const order = fake.calls.map((c) => c.target);
+    expect(order.indexOf("restore_level_grants")).toBeGreaterThan(order.indexOf("party_members"));
+    expect(order.indexOf("restore_level_grants")).toBeLessThan(order.indexOf("character_classes"));
+  });
+});
+
 describe("scriptorium books in a bundle", () => {
   const doc = (over: Record<string, unknown> = {}) => ({
     id: "doc-1", title: "Session 1 Recap", kind: "book", word_count: 9, audience: "members", audience_members: ["pm-source"], drawn_for: "players", page_furniture: [], ...over,
@@ -436,7 +494,6 @@ describe("character round-trip (export → import)", () => {
       created_at: "2026-01-01",
       updated_at: "2026-01-02",
       name: "Brannor Vex",
-      unspent_levels: 0,
       species_id: "sp-1",
       disguise_species_id: "sp-2",
       current_location_id: "loc-not-bundled",
@@ -479,7 +536,7 @@ describe("character round-trip (export → import)", () => {
 
     const species = bundle.species!.map((s) => remapSpeciesForImport(s, ctx));
     const spells = bundle.spells!.map((s) => remapSpellForImport(s, ctx));
-    const member = remapPartyMemberForImport(bundle.party_members![0], ctx, bundle.character_classes!);
+    const member = remapPartyMemberForImport(bundle.party_members![0], ctx);
     const classes = bundle.character_classes!.map((c) => remapCharacterClassForImport(c, ctx));
     const customClasses = bundle.custom_classes!.map((c) => remapCustomClassForImport(c, ctx));
     const customSubs = bundle.custom_subclasses!.map((c) => remapCustomSubclassForImport(c, ctx));
@@ -501,9 +558,9 @@ describe("character round-trip (export → import)", () => {
     expect(member.user_id).toBe("dm-importer");
     expect(member.id).toBe(idMap.get("pm-1"));
     expect(member.name).toBe("Brannor Vex");
-    // The level is derived (5 + 2 spent, 0 unspent): neither a level nor a changed unspent count rides along.
+    // The level is derived (from the class rows and the levels it holds): none of the columns it was once kept in rides along.
     expect(member).not.toHaveProperty("level");
-    expect(member.unspent_levels).toBe(0);
+    expect(member).not.toHaveProperty("unspent_levels");
     expect(member.max_hp).toBe(58);
 
     // species_id + disguise_species_id remap to the imported species rows.
@@ -705,6 +762,17 @@ describe("buildBundle", () => {
     expect(bundle).not.toHaveProperty("factions");
   });
 
+  // Bug caught: the bundle carried the account that handed each level out, an id the importer has no business holding.
+  it("carries a character's levels as grants, and never who gave them", async () => {
+    fake.seed("party_members", [owned("pm1")]);
+    fake.seed("level_grants", [
+      { id: "g1", party_member_id: "pm1", granted_by: "dm-account", source: "dm", taken_back_at: null, level: 1, record: { class_name: "Cleric" }, created_at: "t", updated_at: "u" },
+      { id: "g2", party_member_id: "pm-other", granted_by: null, source: "start", taken_back_at: null, level: null, record: null, created_at: "t", updated_at: "u" },
+    ]);
+    const bundle = await buildBundle({ campaignId: "c1", name: "Mere", description: "", selection: new Map([["party_members", ["pm1"]]]) });
+    expect(bundle.level_grants).toEqual([{ party_member_id: "pm1", source: "dm", taken_back_at: null, level: 1, record: { class_name: "Cleric" }, created_at: "t" }]);
+  });
+
   it("keeps a family link only when both its people travel", async () => {
     fake.seed("npcs", [owned("n1"), owned("n2"), owned("n3")]);
     fake.seed("kin_links", [
@@ -785,6 +853,7 @@ describe("deities and pantheons in a bundle (#1119)", () => {
   it("importing only the characters still brings their god and its pantheon, and points the character at the imported god", async () => {
     auth.user = { id: "importer" };
     fake.seed("campaigns", [{ id: "camp-new", game_system: "dnd5e-2024" }]);
+    fake.onRpc("restore_level_grants", () => null);
     const bundle = emptyBundle({
       game_system: "dnd5e-2024",
       party_members: [{ id: "pm1", name: "Pip", ruleset: "2024", deity_id: "d1" }],
@@ -804,7 +873,7 @@ describe("deities and pantheons in a bundle (#1119)", () => {
 
   it("a character whose god did not travel imports with no god, never the exporter's row", () => {
     const ctx: ImportRemapCtx = { idMap: buildIdMap(emptyBundle()), campaignId: "camp-new", userId: "importer" };
-    expect(remapPartyMemberForImport({ id: "pm1", ruleset: "2024", deity_id: "d-exporters" }, ctx, []).deity_id).toBeNull();
+    expect(remapPartyMemberForImport({ id: "pm1", ruleset: "2024", deity_id: "d-exporters" }, ctx).deity_id).toBeNull();
   });
 });
 

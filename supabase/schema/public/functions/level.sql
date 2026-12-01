@@ -8,7 +8,7 @@ CREATE FUNCTION public.level(p public.party_members) RETURNS integer
     LANGUAGE sql STABLE
     SET search_path TO ''
     AS $$
-  select p.unspent_levels + coalesce((select sum(cc.levels) from public.character_classes cc where cc.party_member_id = p.id), 0)::integer;
+  select public.unspent_levels(p) + coalesce((select sum(cc.levels) from public.character_classes cc where cc.party_member_id = p.id), 0)::integer;
 $$;
 
 --

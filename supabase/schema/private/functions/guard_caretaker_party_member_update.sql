@@ -25,8 +25,8 @@ begin
      and k <> all (array[
        'current_hp', 'temp_hp', 'current_initiative', 'conditions', 'inspiration',
        'death_save_successes', 'death_save_failures', 'coins',
-       'spell_slots', 'class_resources', 'class_choices', 'hit_dice_remaining',
-       'concentration', 'wildshape_state', 'wildshapes_used', 'wildshape_reset',
+       'spell_slots_used', 'temporary_spell_slots', 'resources_used', 'class_choices',
+       'concentration', 'wildshape_state', 'wildshapes_used',
        'disguise_species_id', 'disguise_subrace', 'updated_at'
      ]);
   if v_changed is not null then

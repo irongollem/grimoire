@@ -36,7 +36,7 @@ const HOMEBREW_NATURAL: PassiveEffect = { kind: "ac_base", label: "Natural Armor
 const GLAZED_SKIN: PassiveEffect = { kind: "ac_bonus", add: [{ kind: "flat", value: 1 }], when: { armor: "none" } };
 
 const feature = (name: string, passive: PassiveEffect[]): EngineFeature => ({ feature: { id: name, name }, mechanics: { passive } });
-const member = (over: Partial<AcMember> = {}): AcMember => ({ id: "m", ruleset: "2014", level: 5, unspent_levels: 0, proficiency_bonus: 3, class_choices: {}, str: 10, dex: 14, con: 16, int: 10, wis: 10, cha: 10, ...over });
+const member = (over: Partial<AcMember> = {}): AcMember => ({ id: "m", rule_effects: [], ruleset: "2014", level: 5, unspent_levels: 0, proficiency_bonus: 3, class_choices: {}, str: 10, dex: 14, con: 16, int: 10, wis: 10, cha: 10, ...over });
 const item = (over: Partial<Item>): Item => ({ id: "i", user_id: "u", name: "Item", item_type: "armor", rarity: "mundane", armor: null, mechanics: {}, tags: [], description: "", ...over }) as Item;
 const worn = (it: Item, slot: InventorySlot): WornGear => ({ item: it, slot, attuned: false, equipped: true, identified: true });
 const LEATHER = worn(item({ name: "Leather Armor", armor: { kind: "body", category: "light", base: 11, dex: "full" } }), "body");

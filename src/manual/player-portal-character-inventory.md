@@ -38,7 +38,7 @@ Two buttons sit above the tabs: **My Characters** (opens Champions, below) and *
 Lists every party member row the player has created in this campaign: useful for "my wizard died, now I play a rogue" continuity. Each card shows portrait, name, species/class/subclass/level, and:
 
 - **Set active**: switches which character the player's session controls (only shown on a non-active character). The current one is marked **Active**.
-- **Level up**: only on the active character, once it's above level 0.
+- **Level up**: only on the active character, and only while it holds a level to spend (your DM hands them out).
 - **Edit**: opens the character editor.
 - **More actions** menu: **Copy to my pool** (duplicates the character as a fresh one in the player's own pool) and **Leave campaign** (detaches that character from the campaign entirely).
 - **New Character**: starts the creation wizard for another character in this campaign.

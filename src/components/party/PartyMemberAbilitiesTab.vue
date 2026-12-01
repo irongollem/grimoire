@@ -135,53 +135,16 @@
     </div>
   </div>
 
-  <!-- Spell slots -->
-  <div class="flex items-center justify-between mt-2">
-    <p class="text-label-lg font-semibold text-muted-foreground uppercase">
-      Spell Slots (Max per Level)
-    </p>
-    <AppButton
-      variant="ghost"
-      tone="primary"
-      size="inline-xs"
-      label="Reset to class defaults"
-      class="text-primary/70"
-      @click="emit('resetSlots')"
-    />
-  </div>
-  <div class="grid grid-cols-3 gap-2">
-    <label
-      v-for="lvl in 9"
-      :key="lvl"
-      class="flex flex-col items-center gap-1"
-    >
-      <span class="text-label font-semibold text-muted-foreground">
-        {{ ordinal(lvl) }}
-      </span>
-      <AppInput
-        :model-value="spellSlotMaxes[lvl - 1]"
-        type="number"
-        min="0"
-        max="9"
-        tone="filled"
-        size="body-xs"
-        align="center"
-        @update:model-value="(v) => emit('update:spellSlotMax', lvl - 1, Number(v))"
-      />
-    </label>
-  </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from "vue";
-import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import type { AbilitiesFormSlice } from "./partyMemberForm.types";
 import type { SkillProficiencies } from "@/types/party.types";
 import { passiveScore, type JackOfAllTrades } from "@/rules/skillCheck";
 import type { AcBreakdown } from "@/rules/armorClass";
 import AcBreakdownField from "./AcBreakdownField.vue";
-import { ordinal } from "@/lib/ordinal";
 
 const ABILITY_STATS = [
   { key: "str" as const, label: "STR" },
@@ -192,13 +155,12 @@ const ABILITY_STATS = [
   { key: "cha" as const, label: "CHA" },
 ];
 
-const { form, spellSlotMaxes, skillProficiencies, profBonus, jack, acBreakdown, speciesDarkvisionFeet = 0 } = defineProps<{
+const { form, skillProficiencies, profBonus, jack, acBreakdown, speciesDarkvisionFeet = 0 } = defineProps<{
   form: AbilitiesFormSlice;
   /** The AC as the character is right now, from `useArmorClass().acBreakdownFor`. */
   acBreakdown: AcBreakdown;
   /** What the species already grants, shown so nobody types it again (0 for none). */
   speciesDarkvisionFeet?: number;
-  spellSlotMaxes: number[];
   skillProficiencies: SkillProficiencies;
   profBonus: number;
   jack: JackOfAllTrades;
@@ -206,8 +168,6 @@ const { form, spellSlotMaxes, skillProficiencies, profBonus, jack, acBreakdown, 
 
 const emit = defineEmits<{
   "update:form": [patch: Partial<AbilitiesFormSlice>];
-  "update:spellSlotMax": [index: number, value: number];
-  resetSlots: [];
 }>();
 
 function patch(p: Partial<AbilitiesFormSlice>) {

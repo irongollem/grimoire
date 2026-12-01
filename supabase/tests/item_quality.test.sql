@@ -7,7 +7,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(34);
+select plan(37);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
 select ('11020000-0000-4000-8000-00000000000' || n)::uuid, '00000000-0000-0000-0000-000000000000',
@@ -75,6 +75,13 @@ select ('11020000-0000-4000-8000-00000000004' || n)::uuid, '11020000-0000-4000-8
        jsonb_build_object('item_id', '11020000-0000-4000-8000-0000000000b6', 'item_name', 'Thrown ' || n, 'quantity', 1, 'thrown', true,
                           'is_identified', n = 6, 'item_rarity', case when n = 6 then 'rare' end)
 from generate_series(6, 7) as n;
+-- Two of one attuned weapon: 8 was Pat's, 9 another character's.
+insert into public.campaign_messages (id, campaign_id, user_id, sender_name, message, type, metadata)
+select ('11020000-0000-4000-8000-00000000004' || n)::uuid, '11020000-0000-4000-8000-0000000000c1',
+       '11020000-0000-4000-8000-000000000001', 'Pat', 'dropped Gem', 'item_drop',
+       jsonb_build_object('item_id', '11020000-0000-4000-8000-0000000000b3', 'item_name', 'Attuned ' || n, 'quantity', 1, 'thrown', true, 'is_identified', true,
+                          'attuned_member_id', '11020000-0000-4000-8000-0000000000e' || case n when 8 then 2 else 9 end)
+from generate_series(8, 9) as n;
 
 create function pg_temp.as_user(p_n int) returns void language sql as $$
   select set_config('request.jwt.claims',
@@ -202,16 +209,25 @@ select results_eq(
   'a drop naming an unknown quality reads as standard and merges into the standard stack');
 
 select public.claim_item_drop('11020000-0000-4000-8000-000000000045', 'Pat', '11020000-0000-4000-8000-0000000000e2', null);
-select is((select count(*)::int from public.party_inventory where item_id = '11020000-0000-4000-8000-0000000000b5' and quality = 'fine' and quantity = 1),
-  1, 'a claimed fine drop carries its quality onto the new row');
+select is((select quantity from public.party_inventory where item_id = '11020000-0000-4000-8000-0000000000b5' and quality = 'fine'),
+  3, 'a claimed fine drop joins the fine stack');
 
 -- Bug caught: an identified magic weapon coming back from its own throw unidentified, so its bonus was gone.
+select coalesce(sum(quantity), 0)::int as known from public.party_inventory where item_id = '11020000-0000-4000-8000-0000000000b6' and is_identified \gset
 select public.claim_item_drop('11020000-0000-4000-8000-000000000046', 'Pat', '11020000-0000-4000-8000-0000000000e2', null);
-select is((select is_identified from public.party_inventory where name = 'Thrown 6'), true,
+select is((select sum(quantity)::int - :known from public.party_inventory where item_id = '11020000-0000-4000-8000-0000000000b6' and is_identified), 1,
   'a claimed throw of a weapon its thrower knew comes back identified, whatever its rarity');
 select public.grab_item_drop('11020000-0000-4000-8000-000000000047', -1, null, 'Pat', '11020000-0000-4000-8000-0000000000e2');
 select is((select count(*)::int from public.party_inventory where item_id = '11020000-0000-4000-8000-0000000000b6' and name = 'Thrown 7' and not is_identified), 1,
   'control: a grabbed throw of an unidentified one stays unidentified');
+
+-- Bug caught (#1372): a weapon its thrower was attuned to coming back unattuned; or anybody who picks it up getting the attunement.
+select public.claim_item_drop('11020000-0000-4000-8000-000000000049', 'Pat', '11020000-0000-4000-8000-0000000000e2', null);
+select is((select is_attuned from public.party_inventory where name = 'Attuned 9'), false, 'another character''s attunement is not the claimer''s');
+select public.claim_item_drop('11020000-0000-4000-8000-000000000048', 'Pat', '11020000-0000-4000-8000-0000000000e2', null);
+-- Bug caught: the attuned weapon merged into the unattuned stack of the same item.
+select is((select is_attuned and quantity = 1 from public.party_inventory where name = 'Attuned 8'), true, 'the thrower''s own comes back attuned, as its own row');
+select is((select quantity from public.party_inventory where name = 'Attuned 9'), 1, 'and the unattuned one is as it was');
 
 select * from finish();
 rollback;

@@ -43,10 +43,6 @@ export function useArtificerState(
       .map(i => ({ ...i, description: infusionTexts.value.get(i.name) ?? null }));
   });
 
-  const infusionSlotsMax = computed(() =>
-    member.value.class_resources?.infusion_slots?.max ?? 0,
-  );
-
   const localActiveInfusions = ref<{ name: string; inv_item_id: string | null }[]>([]);
 
   watch(
@@ -106,7 +102,6 @@ export function useArtificerState(
     artificerLevel,
     memberInventoryItems,
     knownInfusions,
-    infusionSlotsMax,
     localActiveInfusions,
     availableInfusionsToLearn,
     learnInfusion,

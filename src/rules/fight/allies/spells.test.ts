@@ -12,7 +12,7 @@ import { sheetsOf } from "@/test/playerSheets";
 import { allyInnateSpend, allySlotSpend, allySpellcastingEntries, settleInnateSpend, settleSlotSpend, slotPoolFor, slotsLeftAt } from "./spells";
 import { allyStatBlock } from "./statBlock";
 
-const slot = (level: number, max: number, used = 0, over: Partial<SpellSlotEntry> = {}): SpellSlotEntry => ({ level, max, used, ...over });
+const slot = (level: number, max: number, used = 0, over: Partial<SpellSlotEntry> = {}): SpellSlotEntry => ({ level, max, used, pool: "spellcasting", recovery: "long", ...over });
 
 const classRow = (id: string, name: string, definitionId: string): CharacterClass =>
   ({ id, party_member_id: "pm-1", class_name: name, class_definition_id: definitionId, class_definition_kind: "system", subclass_name: null, subclass_definition_id: null, subclass_variant: null, levels: 5, is_primary: true, hit_dice_used: 0, sort_order: 0 }) as unknown as CharacterClass;
@@ -40,9 +40,9 @@ const grant = (name: string, level: number, over: Partial<AllySpellRow> = {}): A
 function sheets(over: { spells?: AllySpellRow[]; classes?: CharacterClass[]; slots?: SpellSlotEntry[]; member?: Partial<PlayerSheetRow> } = {}): PlayerSheets {
   return sheetsOf({
     members: [{
-      id: "pm-1", ruleset: "2014", class_choices: {},
+      id: "pm-1", ruleset: "2014", class_choices: {}, rule_effects: [],
       str: 8, dex: 14, con: 12, int: 16, wis: 14, cha: 18, proficiency_bonus: 3, saving_throw_proficiencies: [], speed: 30, levels_spent: 5, custom_attacks: [],
-      spell_slots: over.slots ?? [slot(1, 4), slot(2, 3), slot(3, 2)], wildshape_state: null, ...over.member,
+      spell_slots: over.slots ?? [slot(1, 4), slot(2, 3), slot(3, 2)], wildshape_state: null, resources_used: {}, ...over.member,
     }],
     inventory: [], items: [], beasts: [],
     casting: { spells: over.spells ?? [], classes: over.classes ?? [WIZARD], definitions: DEFINITIONS },
@@ -239,7 +239,7 @@ describe("Pact Magic slots", () => {
   const pactSlots = (over: Partial<SpellSlotEntry> = {}) => slot(2, 2, 0, { pool: "pact", recovery: "short", ...over });
   const withPact = (slots: SpellSlotEntry[], spells: AllySpellRow[] = []) => {
     const s = sheets({ classes: [WIZARD, WARLOCK], slots, spells });
-    s.casting.definitions.system.push({ id: "def-wl", caster_type: "known" as const, prepared_ability: "cha" as const });
+    s.casting.definitions.system.push({ id: "def-wl", caster_type: "known" as const, prepared_ability: "cha" as const, slot_recovery: "short" as const });
     return s;
   };
 
@@ -265,6 +265,17 @@ describe("Pact Magic slots", () => {
   it("falls back to the other pool when the preferred one has none at the level", () => {
     const s = withPact([pactSlots({ used: 2 }), slot(2, 3)]);
     expect(allySlotSpend(s, "pm-1", 2, "pact")).toEqual([pactSlots({ used: 2 }), slot(2, 3, 1)]);
+  });
+
+  // Bug caught: a system class was read as Pact Magic by its NAME, so a system class whose slots do not come back on a short rest
+  // (or a renamed copy of one that does) was sorted into the wrong pool.
+  it("reads a system class as a pact class by its slot recovery, never by its name", () => {
+    const s = withPact([pactSlots(), slot(2, 3)], [grant("Hex", 1, { source_class_id: "cls-wl" })]);
+    s.casting.definitions.system.find((d) => d.id === "def-wl")!.slot_recovery = "long";
+    expect(slotPoolFor(s, "pm-1", "Hex")).toBe("spellcasting");
+    const renamed = sheets({ classes: [classRow("cls-x", "Hexer", "def-x")], spells: [grant("Hex", 1, { source_class_id: "cls-x" })] });
+    renamed.casting.definitions.system.push({ id: "def-x", caster_type: "known" as const, prepared_ability: "cha" as const, slot_recovery: "short" as const });
+    expect(slotPoolFor(renamed, "pm-1", "Hex")).toBe("pact");
   });
 
   // A custom class that recovers its slots on a short rest is a pact class too.

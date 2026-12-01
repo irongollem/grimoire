@@ -233,7 +233,7 @@ describe("DashboardView", () => {
     await customizeButton(wrapper).trigger("click");
     wrapper.findAllComponents(DashboardCustomizeFrame)[0]?.vm.$emit("move", "prep-gaps", 1);
     await nextTick();
-    expect(wrapper.find("[aria-live]").text()).toBe("Needs prep moved to position 2 of 7.");
+    expect(wrapper.find("[aria-live]").text()).toBe("Needs prep moved to position 2 of 8.");
   });
 
   // Removing takes the widget off the grid; nothing is deleted, so it has to

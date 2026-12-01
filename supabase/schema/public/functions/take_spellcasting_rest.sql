@@ -2,16 +2,16 @@
 -- Read-only: never edit, never apply. Change the schema with a migration, then regenerate.
 
 --
--- Name: take_spellcasting_rest(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+-- Name: take_spellcasting_rest(uuid, text, jsonb); Type: FUNCTION; Schema: public; Owner: -
 --
-CREATE FUNCTION public.take_spellcasting_rest(p_party_member_id uuid, p_rest text) RETURNS jsonb
+CREATE FUNCTION public.take_spellcasting_rest(p_party_member_id uuid, p_rest text, p_hit_dice jsonb DEFAULT '{}'::jsonb) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
-    AS $_$
+    AS $$
 declare
   v_member public.party_members%rowtype;
-  v_slots jsonb := '[]'::jsonb;
   v_resources jsonb := '{}'::jsonb;
+  v_hit_dice integer;
   v_choices jsonb;
   v_ruleset text;
   v_sorcerer_level integer;
@@ -25,42 +25,52 @@ begin
       where cm.user_id = (select auth.uid()) and cm.party_member_id = v_member.id)), false)
   then raise exception 'Access denied'; end if;
 
-  select coalesce(jsonb_agg(
-    case
-      when p_rest = 'long' and coalesce(slot ->> 'pool', 'spellcasting') = 'temporary' then null
-      when p_rest = 'long' and coalesce(slot ->> 'recovery', case when slot ->> 'pool' = 'pact' then 'short' else 'long' end) <> 'none'
-        then jsonb_set(slot, '{used}', '0'::jsonb, true)
-      when p_rest = 'short' and coalesce(slot ->> 'recovery', case when slot ->> 'pool' = 'pact' then 'short' else 'long' end) = 'short'
-        then jsonb_set(slot, '{used}', '0'::jsonb, true)
-      else slot
-    end order by ordinal
-  ) filter (where not (p_rest = 'long' and coalesce(slot ->> 'pool', 'spellcasting') = 'temporary')), '[]'::jsonb)
-  into v_slots
-  from jsonb_array_elements(coalesce(v_member.spell_slots, '[]'::jsonb)) with ordinality rows(slot, ordinal);
+  -- A long rest gives every slot back and ends the ones that were made; a short rest gives Pact Magic's back.
+  if p_rest = 'long' then
+    v_member.spell_slots_used := '{}'::jsonb;
+    v_member.temporary_spell_slots := '{}'::jsonb;
+  else
+    v_member.spell_slots_used := coalesce((select jsonb_object_agg(u.key, u.value) from jsonb_each(v_member.spell_slots_used) u
+                                            where u.key not like 'pact:%'), '{}'::jsonb);
+  end if;
 
-  -- A short rest refills a short-rest pool, and gives a long-rest pool back
-  -- its `short_rest_regain` uses (2024 Rage, Channel Divinity, Second Wind).
-  select coalesce(jsonb_object_agg(key,
-    case
-      when (p_rest = 'long' and coalesce(value ->> 'rest', 'long') <> 'none')
-        or (p_rest = 'short' and value ->> 'rest' = 'short')
-        then jsonb_set(value, '{current}', coalesce(value -> 'max', value -> 'current', '0'::jsonb), true)
-      -- The owner writes class_resources freely, so a value that is not a whole
-      -- number is skipped rather than allowed to fail every rest of the character.
-      when p_rest = 'short' and value ->> 'rest' = 'long'
-           and coalesce(value ->> 'short_rest_regain', '') ~ '^[0-9]+$'
-           and coalesce(value ->> 'current', '') ~ '^[0-9]+$'
-           and coalesce(value ->> 'max', '') ~ '^[0-9]+$'
-        then jsonb_set(value, '{current}', to_jsonb(least(
-          (value ->> 'max')::int,
-          (value ->> 'current')::int + (value ->> 'short_rest_regain')::int)), true)
-      else value
-    end
-  ), '{}'::jsonb) into v_resources
-  from jsonb_each(coalesce(v_member.class_resources, '{}'::jsonb));
+  -- A long rest gives every use back. A short rest gives a short-rest pool's back, and a long-rest pool its `short_rest_regain`
+  -- (2024 Rage, Channel Divinity, Second Wind). The owner writes the column, so a value that is not a number counts as none.
+  if p_rest = 'short' then
+    select coalesce(jsonb_object_agg(r.key, jsonb_set(r.value, '{used}', to_jsonb(r.left_spent))), '{}'::jsonb) into v_resources
+      from (select e.key, e.value, private.slot_count(e.value -> 'used') - private.slot_count(e.value -> 'short_rest_regain') as left_spent
+              from jsonb_each(v_member.resources_used) e
+             where e.value ->> 'rest' is distinct from 'short') r
+     where r.left_spent > 0;
+  end if;
+
+  v_ruleset := private.party_member_ruleset(v_member.id);
+  if p_rest = 'short' then
+    -- The dice rolled, by class row: {"<class row id>": 2}.
+    if jsonb_typeof(p_hit_dice) is distinct from 'object' or exists (
+      select 1 from jsonb_each(p_hit_dice) d
+       where not exists (select 1 from public.character_classes cc
+                          where cc.party_member_id = p_party_member_id and cc.id::text = d.key
+                            and jsonb_typeof(d.value) = 'number' and (d.value #>> '{}')::numeric between 0 and cc.levels - cc.hit_dice_used)
+    ) then raise exception 'Not that many hit dice left' using errcode = '22023'; end if;
+    update public.character_classes cc set hit_dice_used = cc.hit_dice_used + private.slot_count(p_hit_dice -> cc.id::text)
+     where cc.party_member_id = p_party_member_id and p_hit_dice ? cc.id::text;
+  elsif v_ruleset = '2024' then
+    update public.character_classes set hit_dice_used = 0 where party_member_id = p_party_member_id and hit_dice_used > 0;
+  else
+    -- 2014: half the character's hit dice, at least one, the largest dice first.
+    select greatest(1, sum(cc.levels) / 2)::integer into v_hit_dice from public.character_classes cc where cc.party_member_id = p_party_member_id;
+    update public.character_classes cc set hit_dice_used = cc.hit_dice_used - back.n
+      from (select o.id, least(o.hit_dice_used, greatest(0, v_hit_dice - (sum(o.hit_dice_used) over (order by d.hit_die desc nulls last, o.sort_order, o.id) - o.hit_dice_used))) as n
+              from public.character_classes o
+              left join lateral (select c.hit_die from public.system_classes c where o.class_definition_kind = 'system' and c.id = o.class_definition_id
+                            union all
+                            select c.hit_die from public.custom_classes c where o.class_definition_kind = 'custom' and c.id = o.class_definition_id) d on true
+             where o.party_member_id = p_party_member_id) back
+     where back.id = cc.id and back.n > 0;
+  end if;
 
   v_choices := coalesce(v_member.class_choices, '{}'::jsonb);
-  v_ruleset := private.party_member_ruleset(v_member.id);
   v_sorcerer_level := public.sorcerer_level(v_member);
   if v_ruleset = '2024' and v_sorcerer_level >= 5 then
     if p_rest = 'short' and coalesce((v_choices ->> 'sorcerous_restoration_used')::boolean, false) is not true then
@@ -87,8 +97,9 @@ begin
     and not (p_rest = 'long' and kv.key like '%\_turn' escape '\');
 
   update public.party_members set
-    spell_slots = v_slots,
-    class_resources = v_resources,
+    spell_slots_used = v_member.spell_slots_used,
+    temporary_spell_slots = v_member.temporary_spell_slots,
+    resources_used = v_resources,
     class_choices = v_choices
   where id = p_party_member_id;
 
@@ -96,19 +107,21 @@ begin
   where party_member_id = p_party_member_id and source_type <> 'class' and uses_per_day is not null
     and (resets_on = 'short_rest' or (p_rest = 'long' and resets_on = 'long_rest'));
 
+  perform private.tick_trackers(p_party_member_id, p_rest);
+
   if p_rest = 'long' then
     -- Every rest surface opens the edition-defined preparation window as part
     -- of this transaction; it cannot be skipped by a second client request.
     perform public.open_spell_change_windows(p_party_member_id, 'long_rest');
   end if;
 
-  return jsonb_build_object('spell_slots', v_slots, 'class_resources', v_resources, 'class_choices', v_choices);
+  return jsonb_build_object('spell_slots', public.spell_slots(v_member), 'resources_used', v_resources, 'class_choices', v_choices);
 end;
-$_$;
+$$;
 
 --
--- Name: FUNCTION take_spellcasting_rest(p_party_member_id uuid, p_rest text); Type: ACL; Schema: public; Owner: -
+-- Name: FUNCTION take_spellcasting_rest(p_party_member_id uuid, p_rest text, p_hit_dice jsonb); Type: ACL; Schema: public; Owner: -
 --
-REVOKE ALL ON FUNCTION public.take_spellcasting_rest(p_party_member_id uuid, p_rest text) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.take_spellcasting_rest(p_party_member_id uuid, p_rest text) TO authenticated;
-GRANT ALL ON FUNCTION public.take_spellcasting_rest(p_party_member_id uuid, p_rest text) TO service_role;
+REVOKE ALL ON FUNCTION public.take_spellcasting_rest(p_party_member_id uuid, p_rest text, p_hit_dice jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.take_spellcasting_rest(p_party_member_id uuid, p_rest text, p_hit_dice jsonb) TO authenticated;
+GRANT ALL ON FUNCTION public.take_spellcasting_rest(p_party_member_id uuid, p_rest text, p_hit_dice jsonb) TO service_role;

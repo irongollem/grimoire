@@ -2,19 +2,15 @@
 -- Read-only: never edit, never apply. Change the schema with a migration, then regenerate.
 
 --
--- Name: spend_spell_slot(uuid, integer, text, jsonb); Type: FUNCTION; Schema: public; Owner: -
+-- Name: spend_spell_slot(uuid, integer, text); Type: FUNCTION; Schema: public; Owner: -
 --
-CREATE FUNCTION public.spend_spell_slot(p_party_member_id uuid, p_slot_level integer, p_slot_pool text, p_slot_template jsonb DEFAULT NULL::jsonb) RETURNS jsonb
+CREATE FUNCTION public.spend_spell_slot(p_party_member_id uuid, p_slot_level integer, p_slot_pool text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
 declare
   v_member public.party_members%rowtype;
-  v_slots jsonb;
   v_slot jsonb;
-  v_used integer;
-  v_max integer;
-  v_template_slot jsonb;
 begin
   if p_slot_level < 1 or p_slot_level > 9 then
     raise exception 'Spell slot level must be between 1 and 9';
@@ -36,59 +32,23 @@ begin
     )
   ), false) then raise exception 'Access denied'; end if;
 
-  v_slots := coalesce(v_member.spell_slots, '[]'::jsonb);
-  if jsonb_typeof(v_slots) <> 'array' then raise exception 'Invalid spell slot state'; end if;
-
-  if p_slot_template is not null then
-    if jsonb_typeof(p_slot_template) <> 'array' then
-      raise exception 'Invalid spell slot template';
-    end if;
-    for v_template_slot in select value from jsonb_array_elements(p_slot_template) loop
-      if coalesce((v_template_slot ->> 'level')::integer, 0) not between 1 and 9
-         or coalesce((v_template_slot ->> 'max')::integer, -1) < 0 then
-        raise exception 'Invalid spell slot template entry';
-      end if;
-      if not exists (
-        select 1 from jsonb_array_elements(v_slots) existing
-        where (existing.value ->> 'level')::integer = (v_template_slot ->> 'level')::integer
-          and coalesce(existing.value ->> 'pool', 'spellcasting') = coalesce(v_template_slot ->> 'pool', 'spellcasting')
-      ) then
-        v_slots := v_slots || jsonb_build_array(jsonb_build_object(
-          'level', (v_template_slot ->> 'level')::integer,
-          'max', (v_template_slot ->> 'max')::integer,
-          'pool', coalesce(v_template_slot ->> 'pool', 'spellcasting'),
-          'recovery', coalesce(v_template_slot ->> 'recovery',
-            case when v_template_slot ->> 'pool' = 'pact' then 'short' else 'long' end),
-          'used', least(coalesce((v_template_slot ->> 'used')::integer, 0), (v_template_slot ->> 'max')::integer)
-        ));
-      end if;
-    end loop;
-  end if;
-
-  if jsonb_array_length(v_slots) = 0 then
+  select s into v_slot from jsonb_array_elements(public.spell_slots(v_member)) s
+   where (s ->> 'level')::integer = p_slot_level and s ->> 'pool' = p_slot_pool;
+  if v_slot is null then
     raise exception 'No level-% spell slot pool exists', p_slot_level;
   end if;
-
-  for v_index in 0..jsonb_array_length(v_slots) - 1 loop
-    v_slot := v_slots -> v_index;
-    if (v_slot ->> 'level')::integer = p_slot_level
-       and coalesce(v_slot ->> 'pool', 'spellcasting') = p_slot_pool then
-      v_used := coalesce((v_slot ->> 'used')::integer, 0);
-      v_max := coalesce((v_slot ->> 'max')::integer, 0);
-      if v_used >= v_max then
-        raise exception 'No level-% spell slots remaining', p_slot_level;
-      end if;
-      v_slots := jsonb_set(v_slots, array[v_index::text, 'used'], to_jsonb(v_used + 1), false);
-      update public.party_members set spell_slots = v_slots where id = p_party_member_id;
-      return v_slots;
-    end if;
-  end loop;
-  raise exception 'No level-% spell slot pool exists', p_slot_level;
+  if (v_slot ->> 'used')::integer >= (v_slot ->> 'max')::integer then
+    raise exception 'No level-% spell slots remaining', p_slot_level;
+  end if;
+  update public.party_members
+     set spell_slots_used = private.slots_marked(spell_slots_used, p_slot_pool, p_slot_level, (v_slot ->> 'used')::integer + 1)
+   where id = p_party_member_id returning * into v_member;
+  return public.spell_slots(v_member);
 end;
 $$;
 
 --
--- Name: FUNCTION spend_spell_slot(p_party_member_id uuid, p_slot_level integer, p_slot_pool text, p_slot_template jsonb); Type: ACL; Schema: public; Owner: -
+-- Name: FUNCTION spend_spell_slot(p_party_member_id uuid, p_slot_level integer, p_slot_pool text); Type: ACL; Schema: public; Owner: -
 --
-REVOKE ALL ON FUNCTION public.spend_spell_slot(p_party_member_id uuid, p_slot_level integer, p_slot_pool text, p_slot_template jsonb) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.spend_spell_slot(p_party_member_id uuid, p_slot_level integer, p_slot_pool text, p_slot_template jsonb) TO service_role;
+REVOKE ALL ON FUNCTION public.spend_spell_slot(p_party_member_id uuid, p_slot_level integer, p_slot_pool text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.spend_spell_slot(p_party_member_id uuid, p_slot_level integer, p_slot_pool text) TO service_role;

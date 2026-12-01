@@ -31,7 +31,7 @@ async function fetchMyCharacters(userId: string): Promise<PartyMember[]> {
   // them, so a character could be created, levelled, and then vanish.
   const { data, error } = await supabase
     .from("party_members")
-    .select("*, level, proficiency_bonus, origin_grants")
+    .select("*, level, proficiency_bonus, origin_grants, spell_slots, unspent_levels, level_choices, rule_effects")
     .or(
       `owner_user_id.eq.${userId},` +
       `and(owner_user_id.is.null,user_id.eq.${userId},campaign_id.is.null)`,

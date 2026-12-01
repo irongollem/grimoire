@@ -19,7 +19,11 @@ import { withWalkSpeed } from "@/rules/speciesStats";
 import { isUuid } from "@/lib/library/contentIdentity";
 import { downloadBlob } from "@/lib/downloadBlob";
 import { legacyTiesToLinks, linkEnd, remapLinkEnds } from "@/lib/campaign/worldLinkTransfer";
-import { membersLosingTheirClass, withoutDroppedLevel } from "@/lib/campaign/legacyClassMirror";
+import { membersLosingTheirClass } from "@/lib/campaign/legacyClassMirror";
+import { exportedLevelGrant, levelGrantsOfFile } from "@/lib/campaign/legacyLevelGrants";
+import { restoreLevelGrants } from "@/lib/campaign/restoreLevelGrants";
+import { upgradePartyMemberSpellSlots } from "@/lib/campaign/legacySpellSlots";
+import { upgradePartyMemberResources } from "@/lib/campaign/legacyResources";
 import { upgradeEncounterCoins, upgradePartyMemberCoins } from "@/lib/campaign/legacyCoins";
 import { upgradeLegacyGameSystem } from "@/lib/campaign/legacyGameSystem";
 import { clearedAudience, clearedDocumentAudience } from "@/lib/campaign/audienceUpgrade";
@@ -111,6 +115,8 @@ export interface GrimoireBundle {
   calendar_events?: Row[];
   party_members?: Row[];
   character_classes?: Row[];
+  /** The levels each character was given and what each spent one gave (#1298). Absent from a bundle written before levels were grants. */
+  level_grants?: Row[];
   character_spells?: Row[];
   custom_classes?: Row[];
   custom_subclasses?: Row[];
@@ -390,11 +396,13 @@ export async function buildBundle(opts: BuildBundleOptions): Promise<GrimoireBun
       const members = await fetchByIds("party_members", ids);
       bundle.party_members = members.map(stripPartyMemberRow);
       entityCounts.party_members = members.length;
-      const [classes, charSpells] = await Promise.all([
+      const [classes, charSpells, levelGrants] = await Promise.all([
         qByIds("character_classes", "party_member_id", ids),
         qByIds("character_spells", "party_member_id", ids),
+        qByIds("level_grants", "party_member_id", ids),
       ]);
       bundle.character_classes = classes.map(stripLibraryRow);
+      bundle.level_grants = levelGrants.map(exportedLevelGrant);
       bundle.character_spells = charSpells.map(stripLibraryRow);
     })(),
 
@@ -735,11 +743,13 @@ export const remapSpellForImport = remapLibraryRowForImport;
  *
  * `class` and `subclass` are dropped: a bundle written before those columns left
  * `party_members` still carries them, and the insert would be refused. A
- * character's classes are its `character_classes` rows. A bundle written before `level` left the table
- * carries it, and `classRows` (the bundle's own) say how much of it is spent.
+ * character's classes are its `character_classes` rows, and its levels (a bundle written before `level`, `unspent_levels` and
+ * `level_choices` left the table carries them) are restored as grants from the bundle's own rows (`legacyLevelGrants`). A bundle written before slots were derived carries
+ * the stored `spell_slots` list, whose spent slots move to `spell_slots_used` (`legacySpellSlots`), and the stored `class_resources`,
+ * whose spent uses move to `resources_used` (`legacyResources`).
  */
-export function remapPartyMemberForImport(pm: Row, ctx: ImportRemapCtx, classRows: readonly Row[]): Row {
-  const { class: _class, subclass: _subclass, ...own } = withoutDroppedLevel(pm, classRows);
+export function remapPartyMemberForImport(pm: Row, ctx: ImportRemapCtx): Row {
+  const { class: _class, subclass: _subclass, level: _level, unspent_levels: _unspent, level_choices: _choices, ...own } = upgradePartyMemberResources(upgradePartyMemberSpellSlots(pm));
   return {
     ...own,
     id: freshId(pm.id, ctx.idMap),
@@ -978,7 +988,13 @@ export async function executeImport(opts: ImportBundleOptions): Promise<ImportRe
   if (includeTypes.has("party_members") && bundle.party_members?.length) {
     await batchInsert(
       "party_members",
-      bundle.party_members.map((pm) => remapPartyMemberForImport(pm, ctx, bundle.character_classes ?? [])),
+      bundle.party_members.map((pm) => remapPartyMemberForImport(pm, ctx)),
+    );
+    // Their own levels in place of the ones arrival gave them (the first, and the table's), before the class rows: arrival levels and class
+    // rows together would pass level 20 and the class rows would be refused.
+    await restoreLevelGrants(
+      levelGrantsOfFile({ members: bundle.party_members, classRows: bundle.character_classes ?? [], levelGrants: bundle.level_grants }),
+      ctx.idMap,
     );
     if (bundle.character_classes?.length) {
       await batchInsert(

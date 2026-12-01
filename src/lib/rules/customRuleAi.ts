@@ -4,11 +4,10 @@ import {
   type DmButton,
   type RuleCategory,
   type TrackerDef,
-  type TrackerEffect,
-  type TrackerItemTag,
   type TrackerLevel,
   type TrackerTriggers,
 } from "@/types/rule.types";
+import { passiveEffectsFromDraft, type DraftEffect } from "@/lib/rules/draftEffects";
 
 /**
  * Turns the custom_rule generator's raw JSON into what the `rules` table
@@ -34,7 +33,6 @@ export type RuleContentDoc = {
 const EFFECT_TYPES = ["speed", "disadvantage_checks", "disadvantage_saves", "exhaustion", "note", "save"] as const;
 const ABILITIES = ["STR", "DEX", "CON", "INT", "WIS", "CHA"] as const;
 const LEVEL_COLORS = ["green", "yellow", "orange", "red", "blue", "purple"] as const;
-const ITEM_TAG_MODES = ["on_consume", "suppresses_rest_tick"] as const;
 
 const MAX_TAGS = 8;
 const MAX_LEVELS = 8;
@@ -56,12 +54,13 @@ function oneOf<T extends string>(list: readonly T[], v: unknown): T | null {
   return typeof v === "string" ? (list.find((x) => x === v) ?? null) : null;
 }
 
-function normalizeEffect(raw: unknown): TrackerEffect | null {
+/** One effect as the model words it (type, value, scope, label, ability, dcBase, dcAddTracker): checked here, made the engine's by `passiveEffectsFromDraft`. */
+function normalizeEffect(raw: unknown): DraftEffect | null {
   if (!isRecord(raw)) return null;
   const type = oneOf(EFFECT_TYPES, raw.type);
   const label = text(raw.label);
   if (!type || !label) return null;
-  const effect: TrackerEffect = { type, label };
+  const effect: DraftEffect = { type, label };
   if (type === "speed") {
     const value = int(raw.value);
     if (value === null) return null;
@@ -104,7 +103,7 @@ function normalizeLevels(raw: unknown, min: number, max: number): TrackerLevel[]
     const color = oneOf(LEVEL_COLORS, item.color);
     if (color) level.color = color;
     if (Array.isArray(item.effects)) {
-      const effects = item.effects.map(normalizeEffect).filter((e): e is TrackerEffect => e !== null);
+      const effects = passiveEffectsFromDraft(item.effects.map(normalizeEffect).filter((e): e is DraftEffect => e !== null));
       if (effects.length > 0) level.effects = effects;
     }
     levels.push(level);
@@ -119,17 +118,6 @@ function normalizeTriggers(raw: unknown): TrackerTriggers | undefined {
   const shortRest = int(raw.onShortRest);
   if (longRest !== null) triggers.onLongRest = longRest;
   if (shortRest !== null) triggers.onShortRest = shortRest;
-  if (Array.isArray(raw.itemTags)) {
-    const itemTags: TrackerItemTag[] = [];
-    for (const item of raw.itemTags) {
-      if (!isRecord(item)) continue;
-      const tag = text(item.tag);
-      const delta = int(item.delta);
-      const mode = oneOf(ITEM_TAG_MODES, item.mode);
-      if (tag && delta !== null && mode) itemTags.push({ tag, delta, mode });
-    }
-    if (itemTags.length > 0) triggers.itemTags = itemTags;
-  }
   return Object.keys(triggers).length > 0 ? triggers : undefined;
 }
 

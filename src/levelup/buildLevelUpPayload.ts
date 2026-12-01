@@ -9,8 +9,6 @@ import { ELDRITCH_INVOCATIONS_MAP } from "@/data/eldritchInvocations";
 import type { AbilityKey } from "@/rules/characterCreation";
 import type { FeatureGrants } from "@/rules/features/mechanics.types";
 import {
-  classResourcesChanged,
-  type StoredClassResources,
 } from "@/rules/features/characterFeatures";
 import {
   applyAbilityScoreIncreases,
@@ -20,9 +18,7 @@ import {
 import type {
   SkillKey,
   PartyMember,
-  SpellSlotEntry,
   LevelChoiceEntry,
-  LevelChoices,
 } from "@/types/party.types";
 import type { CharacterSpell } from "@/types/spell.types";
 import type { Json } from "@/types/database.generated";
@@ -56,7 +52,6 @@ export type ClassOp =
       /** Always 1: every new class starts at its first level, a classless character's first class included. */
       levels: 1;
       is_primary: boolean;
-      hit_dice_used: number;
       sort_order: number;
       /** The option picked from the subclass's `spell_variants`; omitted when none was asked. */
       subclass_variant?: string;
@@ -86,14 +81,12 @@ type ClassEntryRef = {
 export interface BuildLevelUpPayloadInput {
   member: PartyMember;
   /**
-   * The spent ordinal this pass reaches: levels spent on classes before it, plus one. It keys `level_choices` and
+   * The spent ordinal this pass reaches: levels spent on classes before it, plus one. It names the level whose record this is and
    * sets hit dice and retroactive CON hit points. The character's own level is never sent:
    * the database derives it, and a spend of an unspent level leaves it where it was.
    */
   nextLevel: number;
   hpGain: number;
-  newHitDiceCount: number;
-  postLevelupSpellSlots: SpellSlotEntry[];
   needsSubclassChoice: boolean;
   isAddingNewClass: boolean;
   newClassProficiencyGrants: string[];
@@ -102,8 +95,6 @@ export interface BuildLevelUpPayloadInput {
   existingClassOptions: { id: string; class_name: string; levels: number; is_primary?: boolean }[];
   /** Everything the level's choices resolved to; see `resolveLevelPicks`. */
   picks: ResolvedPicks;
-  /** The `class_resources` the character holds once the level lands, from the projected pools. */
-  classResources: StoredClassResources;
   subclassInput: string;
   subclassDefinitionId: string | null;
   selectedSpellIds: Set<string>;
@@ -143,10 +134,10 @@ function isEmptyRecord(record: LevelChoiceRecord): boolean {
 
 export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPayload {
   const {
-    member, nextLevel, hpGain, newHitDiceCount,
-    postLevelupSpellSlots, needsSubclassChoice,
+    member, nextLevel, hpGain,
+    needsSubclassChoice,
     isAddingNewClass, newClassProficiencyGrants, memberClass,
-    chosenExistingEntry, existingClassOptions, picks, classResources,
+    chosenExistingEntry, existingClassOptions, picks,
     subclassInput, subclassDefinitionId,
     selectedSpellIds, selectedCantripIds, newClassName,
     newClassDefinitionId, newClassDefinitionKind,
@@ -157,17 +148,9 @@ export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPay
     max_hp: member.max_hp + hpGain,
     // A first class sets max HP to the hit die's maximum, which can be below a classless character's 8.
     current_hp: Math.max(0, member.current_hp + hpGain + hpMaxRise),
-    hit_dice_remaining: newHitDiceCount,
   };
 
-  // Spell slots — multiclass-aware combined table, preserving used counts.
-  if (postLevelupSpellSlots.length > 0) {
-    const existing = member.spell_slots ?? [];
-    update.spell_slots = postLevelupSpellSlots.map((s) => ({
-      ...s,
-      used: existing.find((e) => e.level === s.level)?.used ?? 0,
-    }));
-  }
+  // Spell slots are never written: the database derives them from the class rows this level-up writes.
 
   // Ability increases arrive already capped (an Ability Score Improvement stops at 20,
   // a feat at its own maximum), so applying them here and subtracting them on a
@@ -188,8 +171,6 @@ export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPay
     update.max_hp = (update.max_hp as number) + retroHp;
     update.current_hp = (update.current_hp as number) + retroHp;
   }
-
-  if (classResourcesChanged(member.class_resources, classResources)) update.class_resources = classResources;
 
   // A subclass is its definition: a name with no definition id cannot be
   // stored, so it stays out of level_choices as well as the class row. The pick
@@ -258,8 +239,8 @@ export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPay
   if (selectedCantripIds.size > 0) choiceEntry.cantrips_learned = [...selectedCantripIds];
   if (newProfsGranted.length > 0) choiceEntry.new_class_profs = newProfsGranted;
   if (savesAdded.length > 0) choiceEntry.saves = savesAdded;
-  const level_choices: LevelChoices = { ...member.level_choices, [nextLevel]: choiceEntry };
-  update.level_choices = level_choices;
+  // The one level's entry: the database files it under the level it becomes (its grant), never the whole history.
+  update.level_record = choiceEntry as unknown as Json;
 
   // character_classes op.
   let classOp: ClassOp | null = null;
@@ -279,7 +260,6 @@ export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPay
       subclass_definition_id: needsSubclassChoice && subclass && subclassDefinitionId ? subclassDefinitionId : null,
       levels: 1,
       is_primary: existingClassOptions.length === 0,
-      hit_dice_used: 0,
       sort_order: existingClassOptions.length,
       ...(subclassVariant ? { subclass_variant: subclassVariant } : {}),
     };

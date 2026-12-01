@@ -66,6 +66,10 @@ begin
    where cs.party_member_id = p_source_id;
   perform set_config('grimoire.spell_limits', coalesce(v_prev_limits, ''), true);
 
+  insert into public.level_grants (party_member_id, source, granted_by, taken_back_at, level, record, created_at)
+  select v_new_id, g.source, g.granted_by, g.taken_back_at, g.level, g.record, g.created_at
+    from public.level_grants g where g.party_member_id = p_source_id;
+
   -- The private opening of the backstory goes with the character (#1290).
   insert into public.party_member_backstories (party_member_id, opening)
   select v_new_id, b.opening

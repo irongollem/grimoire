@@ -10,7 +10,9 @@ import { extname, join, relative } from "node:path";
  * rule is held here, over the source: every `*` read of a party member, direct or embedded, names `level`.
  * `proficiency_bonus` is the same kind of field (`public.proficiency_bonus(party_members)`, #911 wave 2a), and a row
  * read without it gives NaN in every roll and DC. `origin_grants` (wave 5a) is what the species, subrace and background grant:
- * without it a character has no traits. The rule covers all three names.
+ * without it a character has no traits. `unspent_levels` and `level_choices` (#1298) are computed from the character's
+ * `level_grants`: a row read without them has no levels to spend and no history to take back. `rule_effects` (#911 wave 7) is what
+ * the table's custom rules do to the character now: a row read without it rolls, walks and counts as if no rule applied. The rule covers every name.
  */
 const ROOTS = ["src", "supabase/functions"];
 const SOURCE = new Set([".ts", ".vue"]);
@@ -43,7 +45,7 @@ function partyMemberSelects(text: string): { columns: string; line: number }[] {
   return found;
 }
 
-const COMPUTED = ["level", "proficiency_bonus", "origin_grants"];
+const COMPUTED = ["level", "proficiency_bonus", "origin_grants", "spell_slots", "unspent_levels", "level_choices", "rule_effects"];
 
 /** A read returns whole rows when it says `*` or names no columns at all (`.select()`). */
 function dropsLevel(columns: string): boolean {
@@ -52,18 +54,18 @@ function dropsLevel(columns: string): boolean {
   return whole && COMPUTED.some((name) => !list.includes(name));
 }
 
-describe("party member reads select the computed level, proficiency_bonus and origin_grants (#1291, #911)", () => {
-  it("flags a whole-row read that leaves level out, and passes one that names it", () => {
+describe("party member reads select the computed level, proficiency_bonus, origin_grants, spell_slots, unspent_levels, level_choices and rule_effects (#1291, #911, #1298)", () => {
+  it("flags a whole-row read that leaves level, spell_slots or the held levels out, and passes one that names them", () => {
     const reads = (text: string) => partyMemberSelects(text).map((s) => dropsLevel(s.columns));
     expect(reads(`supabase.from("party_members").select("*").eq("id", id);`)).toEqual([true]);
     expect(reads(`supabase.from("party_members").insert(row).select().single();`)).toEqual([true]);
     expect(reads(`supabase.from("items").select("*, owner:party_members(*)");`)).toEqual([true]);
-    expect(reads(`supabase.from("party_members").select("*, level, proficiency_bonus, origin_grants").eq("id", id);`)).toEqual([false]);
+    expect(reads(`supabase.from("party_members").select("*, level, proficiency_bonus, origin_grants, spell_slots, unspent_levels, level_choices, rule_effects").eq("id", id);`)).toEqual([false]);
     expect(reads(`supabase.from("party_members").select("*, level").eq("id", id);`)).toEqual([true]);
     expect(reads(`supabase.from("party_members").select("id, name");`)).toEqual([false]);
   });
 
-  it("every whole-row read in the app and the edge functions names level, proficiency_bonus and origin_grants", () => {
+  it("every whole-row read in the app and the edge functions names level, proficiency_bonus, origin_grants, spell_slots, unspent_levels, level_choices and rule_effects", () => {
     const offenders = ROOTS.flatMap((root) =>
       sourceFiles(root).flatMap((file) =>
         partyMemberSelects(readFileSync(file, "utf8"))

@@ -17,6 +17,11 @@ const WEAR: Record<string, { hp: number; used?: Record<number, number> }> = {
   "Vellum Ochre": { hp: 19, used: { 1: 2, 2: 1 } },
 };
 
+/** The spent slots as the column keeps them: `{"spellcasting:1": 2}`, by pool and level. */
+function spent(used: Record<number, number>): Record<string, number> {
+  return Object.fromEntries(Object.entries(used).map(([level, count]) => [`spellcasting:${level}`, count]));
+}
+
 export function setupSheets(): void {
   const campaignId = demoCampaignId();
   const chicory = playerCharacter(campaignId);
@@ -29,9 +34,7 @@ export function setupSheets(): void {
      where campaign_id = ${c} and name = ${quote(name)};
     ${
       w.used
-        ? `update public.party_members set spell_slots = (
-             select coalesce(jsonb_agg(jsonb_set(s, '{used}', to_jsonb(coalesce((${quote(JSON.stringify(w.used))}::jsonb ->> (s ->> 'level'))::int, 0)))), '[]'::jsonb)
-               from jsonb_array_elements(spell_slots) s)
+        ? `update public.party_members set spell_slots_used = ${quote(JSON.stringify(spent(w.used)))}::jsonb
            where campaign_id = ${c} and name = ${quote(name)};`
         : ""
     }`,
@@ -44,7 +47,7 @@ export function setupSheets(): void {
         set current_hp = max_hp, temp_hp = 0, conditions = '[]'::jsonb, concentration = null,
             inspiration = false, death_save_successes = 0, death_save_failures = 0,
             coins = '{"gp": 87}'::jsonb,
-            spell_slots = (select coalesce(jsonb_agg(jsonb_set(s, '{used}', '0'::jsonb)), '[]'::jsonb) from jsonb_array_elements(spell_slots) s)
+            spell_slots_used = '{}'::jsonb, temporary_spell_slots = '{}'::jsonb
       where id = ${pm};
      update public.party_members set conditions = '[]'::jsonb, concentration = null
       where campaign_id = ${c} and id <> ${pm};

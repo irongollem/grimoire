@@ -2,6 +2,8 @@
 // is in it), then what its rules add (Dwarven Toughness, Tough, a worn item), then what multiplies it (2014 Exhaustion 4 halves it).
 // One answer for the sheet, the party screens, the rests, the fight's roster and its clamps. Pure and edge-importable (relative
 // `.ts` imports only). Nothing here is ever written back to `party_members.max_hp`: that column stays the stored part.
+import type { RuleEffectsRow } from "../types/party.types.ts";
+import { ruleExtrasOf } from "./ruleEffects.ts";
 import { amountValue } from "../systems/dnd5e/engine/compose.ts";
 import { gearEffects, wearingOf, type WornGear } from "./armorClass.ts";
 import { effectiveAbilityScores } from "./characterChecks.ts";
@@ -92,12 +94,15 @@ export function ownHpExtras(input: {
   levelsSpent: number;
   features: readonly EngineFeature[];
   gear: readonly WornGear[];
+  /** The member's `rule_effects`: a custom rule's level can raise or halve the maximum. */
+  rules: readonly RuleEffectsRow[];
 }): D20Extras {
-  const { member, levelsSpent, features, gear } = input;
+  const { member, levelsSpent, features, gear, rules } = input;
   return {
     features,
     items: gearEffects(gear).effects,
     wearing: wearingOf(gear),
+    ...ruleExtrasOf(rules),
     level: levelsSpent,
     proficiencyBonus: member.proficiency_bonus,
     abilityScores: effectiveAbilityScores(member, { active: false, statBlock: null }),

@@ -59,7 +59,7 @@ describe("resolveCharacterPlacement", () => {
 });
 
 describe("createDestination", () => {
-  const base = { landedCampaignId: "c1", isDmCreate: false, levelUp: false, benched: false, characterId: "m1" };
+  const base = { landedCampaignId: "c1", isDmCreate: false };
 
   it("sends a character that stayed in the pool to the pool", () => {
     expect(createDestination({ ...base, landedCampaignId: null })).toEqual({ name: "play-home" });
@@ -69,14 +69,8 @@ describe("createDestination", () => {
     expect(createDestination({ ...base, isDmCreate: true })).toEqual({ path: "/party" });
   });
 
-  it("levels up a seated character on request", () => {
-    expect(createDestination({ ...base, levelUp: true })).toEqual({
-      path: "/play/character/levelup?targetLevel=2&memberId=m1",
-    });
-  });
-
-  it("sends a benched character to Champions, where its notice is, even when a level up was asked for", () => {
-    expect(createDestination({ ...base, levelUp: true, benched: true })).toEqual({ name: "play-champions" });
+  it("sends a player's seated character to Champions, where a benched one's notice is", () => {
+    expect(createDestination(base)).toEqual({ name: "play-champions" });
   });
 });
 
@@ -87,9 +81,9 @@ describe("editing a saved character", () => {
     speed: 30, initiative_bonus: 0, str: 10, dex: 10, con: 10, int: 10, wis: 16, cha: 10,
     sort_order: 0, notes: "", alignment: "", ...over,
   } as CharacterFormState);
-  const draftOf = (form: CharacterFormState, slots = [0, 0, 0, 0, 0, 0, 0, 0, 0]): CharacterEditDraft =>
-    ({ form, portraitUrl: "", focalPoint: null, slots });
-  const build = (d: CharacterEditDraft) => buildCharacterPayload({ draft: d, existingSlots: null, playerNameFallback: null });
+  const draftOf = (form: CharacterFormState): CharacterEditDraft =>
+    ({ form, portraitUrl: "", focalPoint: null });
+  const build = (d: CharacterEditDraft) => buildCharacterPayload({ draft: d, playerNameFallback: null });
 
   it("writes only the columns the player changed", () => {
     const server = draftOf(baseForm());
@@ -99,7 +93,7 @@ describe("editing a saved character", () => {
     expect(columns).toEqual({ player_name: "Samantha", wis: 18 });
   });
 
-  it("never writes a level: it is derived from the class rows and unspent levels, and the column does not exist", () => {
+  it("never writes a level: it is derived from the class rows and the levels held, and the column does not exist", () => {
     // `level` left party_members; a payload that carries it fails the whole write (PGRST204).
     expect(build(draftOf(baseForm()))).not.toHaveProperty("level");
     expect(changedEditColumns(draftOf(baseForm({ wis: 18 })), draftOf(baseForm()), build)).not.toHaveProperty("level");
@@ -115,39 +109,28 @@ describe("editing a saved character", () => {
     expect(changedEditColumns(draftOf(baseForm()), draftOf(baseForm()), build)).toEqual({});
   });
 
-  it("keeps the used slots of a level whose maximum is saved, and drops a level with none", () => {
-    const payload = buildCharacterPayload({
-      draft: draftOf(baseForm(), [4, 0, 2, 0, 0, 0, 0, 0, 0]),
-      existingSlots: [{ level: 1, max: 4, used: 3 }, { level: 2, max: 2, used: 2 }, { level: 3, max: 2, used: 1 }],
-      playerNameFallback: null,
-    });
-    // Level 2 now has no maximum, so it goes (its two used slots with it); level 3 is read by its own level, not its neighbour's.
-    expect(payload.spell_slots).toEqual([{ level: 1, max: 4, used: 3 }, { level: 3, max: 2, used: 1 }]);
-  });
-
   it("trims the name, falls back to the account's player name, and turns a blank portrait into null", () => {
     const blank = buildCharacterPayload({
       draft: draftOf(baseForm({ name: "  Chicory ", player_name: "" })),
-      existingSlots: null,
       playerNameFallback: "Sam (account)",
     });
     expect(blank).toMatchObject({ name: "Chicory", player_name: "Sam (account)", portrait_url: null });
 
     const named = buildCharacterPayload({
       draft: { ...draftOf(baseForm({ player_name: "Sam" })), portraitUrl: "https://img.test/c.png" },
-      existingSlots: null,
       playerNameFallback: "Sam (account)",
     });
     expect(named).toMatchObject({ player_name: "Sam", portrait_url: "https://img.test/c.png" });
-    expect(buildCharacterPayload({ draft: draftOf(baseForm({ player_name: "" })), existingSlots: null, playerNameFallback: null }).player_name).toBeNull();
+    expect(buildCharacterPayload({ draft: draftOf(baseForm({ player_name: "" })), playerNameFallback: null }).player_name).toBeNull();
   });
 
-  it("includes spell slots only when the maxima moved", () => {
-    const server = draftOf(baseForm());
-    const mine = draftOf(baseForm(), [4, 3, 3, 0, 0, 0, 0, 0, 0]);
-    expect(changedEditColumns(mine, server, build).spell_slots).toEqual([
-      { level: 1, max: 4, used: 0 }, { level: 2, max: 3, used: 0 }, { level: 3, max: 3, used: 0 },
-    ]);
+  it("never writes the spell slots: they are derived from the class rows, and the column does not exist", () => {
+    // `spell_slots` left party_members; a payload that carries it (or the spent counts it is read from) fails the whole write (PGRST204).
+    const payload = build(draftOf(baseForm({ wis: 18 })));
+    expect(payload).not.toHaveProperty("spell_slots");
+    expect(payload).not.toHaveProperty("spell_slots_used");
+    expect(payload).not.toHaveProperty("temporary_spell_slots");
+    expect(changedEditColumns(draftOf(baseForm({ wis: 18 })), draftOf(baseForm()), build)).not.toHaveProperty("spell_slots");
   });
 });
 
@@ -166,7 +149,7 @@ describe("the edit form's autosave", () => {
           equal: draftValueEqual,
           save: async (snapshot) => {
             const columns = changedEditColumns(snapshot, server.value, (d) =>
-              buildCharacterPayload({ draft: d, existingSlots: null, playerNameFallback: null }));
+              buildCharacterPayload({ draft: d, playerNameFallback: null }));
             if (Object.keys(columns).length === 0) return;
             await save(columns);
             server.value = cloneDraftValue(snapshot);
@@ -181,7 +164,7 @@ describe("the edit form's autosave", () => {
   function draftOf2(): CharacterEditDraft {
     return {
       form: { campaign_id: "c1", name: "Chicory", player_name: "Sam", class: "Cleric", subclass: "", wis: 16 } as CharacterFormState,
-      portraitUrl: "", focalPoint: null, slots: [0, 0, 0, 0, 0, 0, 0, 0, 0],
+      portraitUrl: "", focalPoint: null,
     };
   }
 

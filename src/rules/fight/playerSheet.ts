@@ -23,6 +23,7 @@ import { abilityMod } from "../abilityScore.ts";
 import { NO_JACK, skillCheckBonus } from "../skillCheck.ts";
 import type { D20Extras } from "../d20.ts";
 import { activeToggles, type GrantedFeature } from "../features/characterFeatures.ts";
+import { ruleExtrasOf } from "../ruleEffects.ts";
 import { characterHpMax, ownHpExtras, type HpMax } from "../hpMax.ts";
 
 /**
@@ -38,15 +39,17 @@ export type PlayerSheetRow = Pick<
   | "speed" | "custom_attacks"
   // The slots an ally casts with, spent as they cast (#1021).
   | "spell_slots"
+  // What the custom rules of its table do to the character now; every d20, the speed, the AC and the maximum read it.
+  | "rule_effects"
 > & {
   /** The levels the character has spent on classes: the sum of its `character_classes.levels`. The proficiency bonus falls back on it, and the spellcaster level an ally reads. */
   levels_spent: number;
   wildshape_state: WildshapeState | null;
   /**
-   * The limited uses the sheet keeps (`class_resources`: Rage, Second Wind, Action Surge, Ki), spent by the features an ally fights
-   * with (#1021). Absent reads as no entry stored, which the sheet itself reads as every pool full.
+   * The limited uses spent from the sheet (`resources_used`: Rage, Second Wind, Action Surge, Ki), spent by the features an ally
+   * fights with (#1021). No entry is none spent; the maxima are the pools the held features give, never stored.
    */
-  class_resources?: PartyMember["class_resources"];
+  resources_used: PartyMember["resources_used"];
   /** The skills the character is proficient in: what a Stealth or Perception check adds (`playerSkillBonus`). Absent reads as none. */
   skill_proficiencies?: PartyMember["skill_proficiencies"];
 };
@@ -113,6 +116,12 @@ export interface PlayerSheets {
    * fight is read from (#911 wave 5a, 8). Required: a loader that forgets it is a type error. A member the server could not read has none.
    */
   granted: Readonly<Record<string, readonly GrantedFeature[]>>;
+  /**
+   * The maximum of each pool a feature spent from in this request, by member id then pool key (`settleFeatureSpend`). The sheet's
+   * `resources_used` holds only what is spent, but the server needs the maximum to write it (`spend_from_sheet`), and the
+   * spending feature is where it is known. Absent until something is spent.
+   */
+  poolMax?: Record<string, Record<string, number>>;
 }
 
 /** No one in the fight (or a read that has no use for sheets). */
@@ -209,6 +218,7 @@ export function playerD20Extras(sheets: PlayerSheets, memberId: string): D20Extr
   return {
     features: memberFeatures(sheets, memberId),
     items: gearEffects(gear).effects,
+    ...ruleExtrasOf(member.rule_effects),
     // What they wear, so an effect that asks about armour or a shield is judged true to life; nothing while Wild Shaped (the form wears none).
     ...(form ? {} : { wearing: wearingOf(gear) }),
     level: member.levels_spent,
@@ -226,6 +236,6 @@ export function playerHpMax(sheets: PlayerSheets, memberId: string, stored: { ma
   const member = memberRow(sheets, memberId);
   if (!member) return null;
   const gear = wornGearByMember(sheets.inventory, sheets.items)[member.id] ?? [];
-  const extras = ownHpExtras({ member, levelsSpent: member.levels_spent, features: memberFeatures(sheets, memberId), gear });
+  const extras = ownHpExtras({ member, levelsSpent: member.levels_spent, features: memberFeatures(sheets, memberId), gear, rules: member.rule_effects });
   return characterHpMax({ member: stored, creature: { ...extras, conditions: stored.conditions }, ruleset: member.ruleset });
 }

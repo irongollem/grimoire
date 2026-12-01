@@ -65,6 +65,8 @@ insert into public.custom_subclasses
 
 insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset, max_hp, current_hp)
 values (pg_temp.u('e1'), pg_temp.u('02'), pg_temp.u('02'), pg_temp.u('c1'), 'Zzq Cleric', '2024', 20, 20);
+-- It holds the level the level-ups below spend.
+select private.add_levels(pg_temp.u('e1'), 1, 'start', null);
 insert into public.campaign_members (campaign_id, user_id, role, display_name, party_member_id)
 values (pg_temp.u('c1'), pg_temp.u('02'), 'player', 'Bea', pg_temp.u('e1'));
 insert into public.character_classes
@@ -191,7 +193,8 @@ select throws_ok($$
       jsonb_build_object('spell_id', pg_temp.t('b7'), 'is_prepared', true),
       jsonb_build_object('spell_id', pg_temp.t('b2'), 'is_prepared', true, 'always_prepared', true)))
 $$, '42501', null, 'apply_level_up refuses an always-prepared row no feature grants');
-select is((select public.level(pm) from public.party_members pm where pm.id = pg_temp.u('e1')), 1, 'and the level-up rolled back whole');
+select is((select (select sum(levels) from public.character_classes where party_member_id = pm.id) || ' spent, ' || public.unspent_levels(pm) || ' unspent'
+            from public.party_members pm where pm.id = pg_temp.u('e1')), '1 spent, 1 unspent', 'and the level-up rolled back whole, its level still unspent');
 select lives_ok($$
   select public.apply_level_up(pg_temp.u('e1'), '{"level": 2}'::jsonb,
     jsonb_build_object('op', 'update', 'id', pg_temp.u('a1'), 'levels', 2),
