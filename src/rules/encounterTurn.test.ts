@@ -188,6 +188,8 @@ describe("turn order", () => {
     expect(events).toEqual([
       { type: "round_started", round: 1 },
       { type: "turn_started", instanceId: "a" },
+      // Bug caught: an event set for round 1 waited until the first creature had had its turn.
+      { type: "check_events", reason: "turn" },
     ]);
   });
 });

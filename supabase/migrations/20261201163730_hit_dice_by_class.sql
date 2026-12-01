@@ -12,11 +12,17 @@
 -- A rest spends and returns them in the database, with the edition's rule: a 2024 long rest gives every die back, where the dialog gave
 -- half in both editions.
 
+-- The one count becomes a count per class: the primary class's dice are the first spent, the rest spill over to the other classes, so
+-- nobody gets a spent die back.
 update public.character_classes cc
-   set hit_dice_used = least(cc.levels, greatest(0, t.levels - pm.hit_dice_remaining))
-  from public.party_members pm,
-       lateral (select sum(levels)::integer as levels from public.character_classes o where o.party_member_id = pm.id) t
- where cc.party_member_id = pm.id and cc.is_primary and pm.hit_dice_remaining < t.levels;
+   set hit_dice_used = least(cc.levels, greatest(0, s.spent - s.earlier))
+  from (select o.id,
+               sum(o.levels) over (partition by o.party_member_id) - pm.hit_dice_remaining as spent,
+               coalesce(sum(o.levels) over (partition by o.party_member_id order by o.is_primary desc, o.levels desc, o.id
+                                            rows between unbounded preceding and 1 preceding), 0) as earlier
+          from public.character_classes o
+          join public.party_members pm on pm.id = o.party_member_id) s
+ where cc.id = s.id and s.spent > s.earlier;
 
 alter table public.party_members drop column hit_dice_remaining;
 

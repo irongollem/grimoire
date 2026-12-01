@@ -3,7 +3,7 @@
   <HearthSection v-if="owed.length" title="A level to spend">
     <ul class="flex flex-col gap-3">
       <li v-for="c in owed" :key="c.id" class="flex items-center gap-3" data-testid="hearth-level">
-        <p class="font-cinzel text-display leading-none text-primary" aria-hidden="true">{{ c.level }}</p>
+        <p class="text-display leading-none text-primary" aria-hidden="true">{{ c.level }}</p>
         <p class="min-w-0 flex-1 text-body font-semibold text-foreground">{{ c.name }}, level {{ c.level }}</p>
         <AppButton
           variant="primary"

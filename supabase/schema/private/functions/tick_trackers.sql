@@ -9,19 +9,16 @@ CREATE FUNCTION private.tick_trackers(p_member_id uuid, p_rest text) RETURNS voi
     SET search_path TO ''
     AS $$
   insert into public.party_member_tracker_state (party_member_id, campaign_id, rule_id, value)
-  select pm.id, pm.campaign_id, r.id, private.tracker_start(r.tracker) + t.delta
+  select pm.id, pm.campaign_id, r.id, private.tracker_clamp(r.tracker, private.tracker_start(r.tracker) + t.delta)
     from public.party_members pm
     join public.rules r on r.campaign_id = pm.campaign_id
     cross join lateral (select private.json_int(r.tracker -> 'triggers' -> k.key, 0) as delta
                           from (select case p_rest when 'long' then 'onLongRest' else 'onShortRest' end as key) k) t
    where pm.id = p_member_id and t.delta <> 0
-  on conflict (party_member_id, rule_id) do update set value = party_member_tracker_state.value + (excluded.value
-    - (select private.tracker_start(r.tracker) from public.rules r where r.id = excluded.rule_id));
-  update public.party_member_tracker_state s
-     set value = greatest(private.json_int(r.tracker -> 'min', 0), least(private.json_int(r.tracker -> 'max', 0), s.value))
-    from public.rules r
-   where s.party_member_id = p_member_id and r.id = s.rule_id
-     and s.value not between private.json_int(r.tracker -> 'min', 0) and private.json_int(r.tracker -> 'max', 0);
+  on conflict (party_member_id, rule_id) do update set value = (
+    select private.tracker_clamp(r.tracker, party_member_tracker_state.value
+             + private.json_int(r.tracker -> 'triggers' -> (case p_rest when 'long' then 'onLongRest' else 'onShortRest' end), 0))
+      from public.rules r where r.id = excluded.rule_id);
 $$;
 
 --

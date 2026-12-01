@@ -2,7 +2,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(20);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
 select ('91170000-0000-4000-8000-00000000000' || n)::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
@@ -27,7 +27,8 @@ $$;
 insert into public.rules (id, user_id, campaign_id, title, category, is_player_visible, tracker) values
   ('91170000-0000-4000-8000-0000000000a1', '91170000-0000-4000-8000-000000000001', '91170000-0000-4000-8000-0000000000c1', 'Cold', 'Environment', true, pg_temp.cold('{"triggers": {"onLongRest": -2, "onShortRest": -1}}')),
   ('91170000-0000-4000-8000-0000000000a2', '91170000-0000-4000-8000-000000000001', '91170000-0000-4000-8000-0000000000c1', 'Secret dread', 'Other', false,
-   pg_temp.cold('{"start": 1, "triggers": {"onLongRest": 4}}') || '{"levels": [{"value": 1, "label": "Dread", "effects": [{"kind": "note", "text": "it watches"}, {"kind": "speed", "mode": "all", "op": "add", "value": [{"kind": "flat", "value": -5}]}]}]}'::jsonb),
+   pg_temp.cold('{"start": 1, "triggers": {"onLongRest": 4}}') || '{"levels": [{"value": 1, "label": "Dread", "effects": [{"kind": "note", "text": "it watches"}, {"kind": "speed", "mode": "all", "op": "add", "value": [{"kind": "flat", "value": -5}]},
+     {"kind": "prompt_save", "trigger": "long_rest", "ability": "con", "dc": [{"kind": "flat", "value": 10}], "on_fail": [{"kind": "note", "text": "it takes hold"}, {"kind": "condition", "name": "Poisoned"}]}]}]}'::jsonb),
   ('91170000-0000-4000-8000-0000000000a3', '91170000-0000-4000-8000-000000000003', '91170000-0000-4000-8000-0000000000c2', 'Other table', 'Other', true, pg_temp.cold('{"start": 6}')),
   ('91170000-0000-4000-8000-0000000000a4', '91170000-0000-4000-8000-000000000001', '91170000-0000-4000-8000-0000000000c1', 'Words only', 'Other', true, null);
 
@@ -53,6 +54,10 @@ select is(pg_temp.now_at('a1'), null, 'a level with no effects does nothing');
 -- Bug caught: a hidden rule's name, value or notes on the player's screen, or a hidden rule that does not act because the player
 -- cannot read it.
 select is(pg_temp.now_at('a2'), '? (hidden) speed', 'a hidden rule acts from where its tracker starts, with nothing said about it');
+-- Bug caught: the words about a hidden rule's failed save shown to the player who rolls it.
+select is((select e -> 'effects' -> 1 -> 'on_fail' from public.party_members pm, jsonb_array_elements(public.rule_effects(pm)) e
+            where pm.id = '91170000-0000-4000-8000-0000000000e1' and e ->> 'rule_id' = '91170000-0000-4000-8000-0000000000a2'),
+  '[{"kind": "condition", "name": "Poisoned"}]'::jsonb, 'nor about what its failed save does, which still does it');
 select is(pg_temp.now_at('a3'), null, 'another table''s rule does not');
 select pg_temp.put('a1', 2);
 select is(pg_temp.now_at('a1'), '2 Cold: Chilled note', 'the highest level the value reaches');
@@ -78,6 +83,14 @@ select is(pg_temp.value('a2'), 5, 'a tracker never touched ticks from where it s
 select lives_ok($$ select public.take_spellcasting_rest('91170000-0000-4000-8000-0000000000e1', 'long') $$, 'and another');
 select is(array[pg_temp.value('a1'), pg_temp.value('a2')], array[0, 6], 'never past its ends');
 reset role;
+
+-- Bug caught: a rest wiping the saved value of a tracker it does not tick (its rule's tracker switched off), or one with no top.
+insert into public.rules (id, user_id, campaign_id, title, category, is_player_visible, tracker) values
+  ('91170000-0000-4000-8000-0000000000a5', '91170000-0000-4000-8000-000000000001', '91170000-0000-4000-8000-0000000000c1', 'No top', 'Other', true,
+   '{"type": "level", "levels": [], "min": 0, "triggers": {"onLongRest": 2}}');
+select pg_temp.put('a4', 7), pg_temp.put('a5', 7);
+select lives_ok($$ select private.tick_trackers('91170000-0000-4000-8000-0000000000e1', 'long') $$, 'a rest with a tracker switched off and one with no top');
+select is(array[pg_temp.value('a4'), pg_temp.value('a5')], array[7, 9], 'leaves the first alone and ticks the second by its amount');
 
 -- ── The shape ───────────────────────────────────────────────────────────────
 -- Bug caught: one malformed tracker failing every read of the party.

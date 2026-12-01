@@ -1147,6 +1147,12 @@ export async function executeImport(
       backup.custom_subclasses.map((cs) => ({ ...cs, id: r(cs.id, idMap), ...definitionScope })),
       ["created_at", "updated_at"],
     );
+    // Their own levels in place of the ones arrival gave them, before their class rows: arrival levels and class rows together would
+    // pass level 20 and the class rows would be refused.
+    await restoreLevelGrants(
+      levelGrantsOfFile({ members: backup.party_members, classRows: backup.character_classes, levelGrants: backup.level_grants }),
+      idMap,
+    );
     await batchInsert(
       "character_classes",
       backup.character_classes.map((cc) => ({
@@ -1158,11 +1164,6 @@ export async function executeImport(
           : cc.class_definition_id,
         subclass_definition_id: r(cc.subclass_definition_id, idMap),
       })),
-    );
-    // Their own levels in place of the ones arrival gave them, now their class rows are in.
-    await restoreLevelGrants(
-      levelGrantsOfFile({ members: backup.party_members, classRows: backup.character_classes, levelGrants: backup.level_grants }),
-      idMap,
     );
     await batchInsert(
       "character_spells",

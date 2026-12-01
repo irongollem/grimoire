@@ -395,6 +395,10 @@ describe("a character's levels in an imported bundle (#1298)", () => {
     });
     const [{ args }] = await importWith(bundle);
     expect((args.p_grants as { source: string }[]).map((g) => g.source)).toEqual(["dm", "dm"]);
+    // Bug caught: class rows inserted on top of the levels arrival gave, which passes level 20 and aborts the import.
+    const order = fake.calls.map((c) => c.target);
+    expect(order.indexOf("restore_level_grants")).toBeGreaterThan(order.indexOf("party_members"));
+    expect(order.indexOf("restore_level_grants")).toBeLessThan(order.indexOf("character_classes"));
   });
 });
 

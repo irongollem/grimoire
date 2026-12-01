@@ -990,17 +990,18 @@ export async function executeImport(opts: ImportBundleOptions): Promise<ImportRe
       "party_members",
       bundle.party_members.map((pm) => remapPartyMemberForImport(pm, ctx)),
     );
+    // Their own levels in place of the ones arrival gave them (the first, and the table's), before the class rows: arrival levels and class
+    // rows together would pass level 20 and the class rows would be refused.
+    await restoreLevelGrants(
+      levelGrantsOfFile({ members: bundle.party_members, classRows: bundle.character_classes ?? [], levelGrants: bundle.level_grants }),
+      ctx.idMap,
+    );
     if (bundle.character_classes?.length) {
       await batchInsert(
         "character_classes",
         bundle.character_classes.map((cc) => remapCharacterClassForImport(cc, ctx)),
       );
     }
-    // Their own levels in place of the ones arrival gave them (the first, and the table's), now the class rows are in.
-    await restoreLevelGrants(
-      levelGrantsOfFile({ members: bundle.party_members, classRows: bundle.character_classes ?? [], levelGrants: bundle.level_grants }),
-      ctx.idMap,
-    );
     if (bundle.character_spells?.length) {
       const referenced = [...new Set(bundle.character_spells
         .map((row) => row.spell_id as string | null)
