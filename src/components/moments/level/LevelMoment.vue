@@ -10,7 +10,7 @@
   >
     <div class="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 overflow-y-auto px-6 py-10 text-center" data-testid="level-moment">
       <h1 class="text-heading-lg font-bold text-foreground">You've gained a level</h1>
-      <p class="font-cinzel text-display leading-none text-primary" data-testid="level-number" aria-hidden="true">{{ moment.level }}</p>
+      <p class="text-display leading-none text-primary" data-testid="level-number" aria-hidden="true">{{ moment.level }}</p>
       <p class="text-heading-sm font-bold text-foreground">{{ moment.name }}</p>
       <p class="text-body text-foreground">{{ levelSentence(moment.level) }}</p>
       <div class="mt-6 flex w-full max-w-xs flex-col items-center gap-2">
