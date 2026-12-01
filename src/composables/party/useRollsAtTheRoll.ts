@@ -6,6 +6,10 @@ import { useWornGear } from "@/composables/party/useWornGear";
 import { useTableRuleset } from "@/composables/rules/useRuleset";
 import { d20GearOf, gearSettled } from "@/composables/party/d20Gear";
 import type { PartyMember } from "@/types/party.types";
+import type { RunCombatant } from "@/types/encounter.types";
+
+/** The character as the fight holds it: its conditions and what the fight's events put on it. */
+export type InFight = Pick<RunCombatant, "conditions" | "fight_effects">;
 
 /**
  * A character's d20 answers for a roll made by a caller that is mounted everywhere (the HP controls, the spell lists, the runner's
@@ -20,7 +24,12 @@ export function useRollsAtTheRoll() {
   const { ruleset } = useTableRuleset();
   const fightEffects = app.runWithContext(() => useFightEffectsStore());
 
-  return async function withRolls<T>(member: PartyMember, roll: (rolls: CharacterRolls) => Promise<T>): Promise<T> {
+  /**
+   * `inFight` is the character's combatant, for a screen that runs the fight (the DM's): its conditions and effects are the ones that
+   * count there. A player's own phone passes none and reads what the fight's projection gave it.
+   */
+  return async function withRolls<T>(sheet: PartyMember, roll: (rolls: CharacterRolls) => Promise<T>, inFight?: InFight): Promise<T> {
+    const member = inFight === undefined ? sheet : { ...sheet, conditions: inFight.conditions };
     const scope = effectScope(true);
     try {
       // The queries are made under the app's context, as they would be in a component, and stopped with the scope.
@@ -35,7 +44,7 @@ export function useRollsAtTheRoll() {
         scores: () => member,
         gear: () => d20GearOf(gear.wornGearFor(member.id), { ready: gear.isReady.value, shaped: member.wildshape_state !== null && member.wildshape_state !== undefined }),
         ruleset: () => ruleset.value,
-        fightEffects: () => fightEffects.forMember(member.id),
+        fightEffects: () => (inFight === undefined ? fightEffects.forMember(member.id) : (inFight.fight_effects ?? [])),
         settled: grants.settled,
       });
       return await roll(rolls);

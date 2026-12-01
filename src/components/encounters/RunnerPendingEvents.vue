@@ -150,7 +150,7 @@ async function rollFor(event: PendingEvent, instanceId: string) {
   try {
     const member = memberOf(instanceId);
     if (member !== undefined) {
-      const total = await rollOwn(member, save.ability);
+      const total = await rollOwn(member, save.ability, c);
       if (total !== null) store.dispatch({ type: "set_event_result", id: event.id, instanceId, total, passed: total >= save.dc });
       return;
     }
