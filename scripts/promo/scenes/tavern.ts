@@ -148,17 +148,18 @@ export const tavern: ReelScene = {
     ambience: [
       { src: "https://cdn.dungeongrimoire.com/sounds/library/tavern/tavern-music-loop.ogg", gain: 0.13 },
       { src: "https://cdn.dungeongrimoire.com/sounds/library/fire/fireplace-loop.ogg", gain: 0.08 },
-      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--dishes-02.ogg", gain: 0.3, clip: [0, 0.8], at: 2.2 },
-      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--dishes-04.ogg", gain: 0.3, clip: [0, 0.8], at: 6.1 },
+      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--dishes-02.ogg", gain: 0.2, clip: [0, 0.8], at: 2.2 },
+      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--dishes-04.ogg", gain: 0.2, clip: [0, 0.8], at: 6.1 },
       // The chair creaks as he lifts his head, a good deal louder than the room.
-      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--door-01.ogg", gain: 1.1, clip: [0.4, 1.2], at: LOOK_UP },
+      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--door-01.ogg", gain: 0.45, clip: [0.4, 1.2], at: LOOK_UP },
+      // Each phrase levelled to -14.5 LUFS: the raw takes ran from -16 to -25, and the creak was louder than the words.
       // The table's own Narrator (promo:speak; the maintainer's budget of 1 Dec 2026). His last line waits for the
       // chair's creak and the lifted head before "has been waiting".
-      { src: "tavern-voice-1.mp3", gain: 1, clip: [5.0, 6.95], at: 0.3 },
-      { src: "tavern-voice-2.mp3", gain: 1, clip: [0, 3.5], at: 2.8 },
-      { src: "tavern-voice-2.mp3", gain: 1, clip: [3.75, 5.7], at: 6.6 },
-      { src: "tavern-voice-2.mp3", gain: 1, clip: [5.95, 7.9], at: 9.2 },
-      { src: "tavern-voice-2.mp3", gain: 1, clip: [8.15, 9.28], at: 12.0 },
+      { src: "tavern-told-1.wav", gain: 1, clip: [0, 1.95], at: 0.3 },
+      { src: "tavern-told-2.wav", gain: 1, clip: [0, 3.5], at: 2.8 },
+      { src: "tavern-told-3.wav", gain: 1, clip: [0, 1.95], at: 6.6 },
+      { src: "tavern-told-4.wav", gain: 1, clip: [0, 1.95], at: 9.2 },
+      { src: "tavern-told-5.wav", gain: 1, clip: [0, 1.13], at: 12.0 },
     ],
   },
 };
