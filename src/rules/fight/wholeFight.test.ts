@@ -49,7 +49,7 @@ describe("a whole fight, with no browser", () => {
     let r = applyFightCommand(s.state, { type: "start_combat" }, d);
     s = step(r.state, r.effects);
     expect(s.state).toMatchObject({ started: true, round: 1, activeIndex: 0 });
-    expect(s.effects.filter(isTurnEvent).map((e) => e.type)).toEqual(["round_started", "turn_started"]);
+    expect(s.effects.filter(isTurnEvent).map((e) => e.type)).toEqual(["round_started", "turn_started", "check_events"]);
 
     // 3. Nessa's turn ends, Brug's begins (index 1 in the order 15, 10). Round 1 is under the event's round 2: it holds back.
     r = applyFightCommand(s.state, { type: "next_turn" }, d);
