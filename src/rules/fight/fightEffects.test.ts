@@ -54,6 +54,14 @@ describe("withFightEffects and effectiveConditions", () => {
     expect(effectiveConditions(ended).map((x) => x.name)).toEqual(["Poisoned"]);
   });
 
+  // Bug caught: an event's condition with no level (its first) shutting out a higher one from another event.
+  it("keeps the higher of two imposed levels, in either order, where none is the first", () => {
+    const none = { kind: "condition", name: "Exhaustion" };
+    const four = { kind: "condition", name: "Exhaustion", level: 4 };
+    expect(effectiveConditions(bearer([none, four]))).toEqual([{ name: "Exhaustion", level: 4 }]);
+    expect(effectiveConditions(bearer([four, none]))).toEqual([{ name: "Exhaustion", level: 4 }]);
+  });
+
   it("raises a stored condition to the higher level an event imposes", () => {
     const c = bearer([{ kind: "condition", name: "Exhaustion", level: 3 }], { conditions: [{ name: "Exhaustion", level: 1 }] });
     expect(effectiveConditions(c)).toEqual([{ name: "Exhaustion", level: 3 }]);

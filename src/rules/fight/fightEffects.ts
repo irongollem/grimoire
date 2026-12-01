@@ -53,13 +53,18 @@ export function effectiveConditions(c: { conditions: readonly AppliedCondition[]
     if (!isImposedCondition(effect)) continue;
     const held = c.conditions.find((x) => x.name === effect.name);
     const already = imposed.get(effect.name);
-    if (held !== undefined && (effect.level === undefined || (held.level === undefined ? 1 : held.level) >= effect.level)) continue;
-    if (already !== undefined && (effect.level === undefined || already.level === undefined || already.level >= effect.level)) continue;
+    if (held !== undefined && (effect.level === undefined || levelOf(held) >= effect.level)) continue;
+    if (already !== undefined && levelOf(already) >= levelOf(effect)) continue;
     imposed.set(effect.name, { name: effect.name, ...(effect.level === undefined ? {} : { level: effect.level }) });
   }
   if (imposed.size === 0) return c.conditions;
   const names = new Set(imposed.keys());
   return [...c.conditions.filter((x) => !names.has(x.name)), ...imposed.values()];
+}
+
+/** A condition with no level is at its first. */
+function levelOf(condition: { level?: number }): number {
+  return condition.level === undefined ? 1 : condition.level;
 }
 
 function isImposedCondition(effect: PassiveEffect): effect is Extract<PassiveEffect, { kind: "condition" }> {
