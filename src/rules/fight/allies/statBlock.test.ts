@@ -64,6 +64,14 @@ describe("allyStatBlock", () => {
     expect(allyStatBlock(withFeature, "pm-1", undefined, false, [{ name: "Grappled" }])?.speed).toBe("35 ft");
   });
 
+  // Bug caught: a lantern carried in hand as free text offered to the AI as a proficient 1d4 weapon.
+  it("never offers something held in free text", () => {
+    const inventory = [held("inv-1", "dagger", "Dagger"), stack("inv-2", "Lantern", 1, "equipped", { slot: "off_hand" })];
+    const names = namesOf(allyStatBlock(sheets({ inventory, items: [DAGGER] }), "pm-1"));
+    expect(names).toContain("Dagger");
+    expect(names).not.toContain("Lantern");
+  });
+
   // Bug caught: the Improvised Weapon row (no proficiency, any object) turned into an attack the ally can make.
   it("offers Unarmed Strike and never the Improvised Weapon", () => {
     expect(namesOf(allyStatBlock(sheets(), "pm-1"))).toEqual(["Unarmed Strike"]);

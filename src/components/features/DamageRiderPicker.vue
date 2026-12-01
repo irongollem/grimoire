@@ -186,7 +186,7 @@ function isExtraPicked(i: number): boolean {
   const chosenByPlayer = extraOverrides.value[extraId(i)];
   if (chosenByPlayer !== undefined) return chosenByPlayer;
   const e = extra[i];
-  return e.choice !== true && e.against === undefined && (e.on === undefined || natural20);
+  return e.choice !== true && e.against === undefined && e.not_against === undefined && (e.on === undefined || natural20);
 }
 function setExtraPicked(i: number, on: boolean) {
   extraOverrides.value = { ...extraOverrides.value, [extraId(i)]: on };
@@ -197,6 +197,7 @@ function extraLabel(e: WeaponExtraDamage): string {
 function extraHint(e: WeaponExtraDamage): string | undefined {
   const bits: string[] = [];
   if (e.against !== undefined) bits.push(`Only against ${kindsPlural(e.against)}`);
+  if (e.not_against !== undefined) bits.push(`Not against ${kindsPlural(e.not_against)}`);
   if (e.on === "natural_20") bits.push("On a natural 20");
   if (e.choice === true) bits.push("When you choose to use it");
   return bits.length > 0 ? bits.join(". ") : undefined;

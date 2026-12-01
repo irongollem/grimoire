@@ -1316,17 +1316,44 @@ update public.library_items l
  where l.id = b.id or (b.id = 'srd_a5e_weapon_1' and l.id in ('srd_a5e_weapon_2', 'srd_a5e_weapon_3'));
 
 -- ── Everything that names a member names the entry on its base ───────────────
+-- `ref` is the entry on its base. `open` is what a list that may leave the base to chance (a loot or roll table) names.
 create temporary table fold_refs on commit drop as
-select f.old, f.entry, case when e.on_bases then f.base end as base, f.entry || case when e.on_bases then '@' || f.base else '' end as ref
+select f.old, f.entry, case when e.on_bases then f.base end as base,
+       f.entry || case when e.on_bases then '@' || f.base else '' end as ref, f.entry || case when e.on_bases then '@' || f.base else '' end as open
   from fold_map f join fold_entries e using (entry);
+-- An entry that was there already and now comes on bases: what holds it has none yet, and a copy of that row would be refused.
+insert into fold_refs (old, entry, base, ref, open)
+select l.id, l.id, b.item, l.id || '@' || b.item, l.id
+  from public.library_items l
+ cross join lateral (
+   select x ->> 'item' as item from jsonb_array_elements(l.bases -> 'items') x
+    order by (x ->> 'item' like '%longsword') desc, (x ->> 'item' like '%breastplate') desc, x ->> 'item' limit 1
+ ) b
+ where l.bases is not null;
 alter table fold_refs add primary key (old);
+
+-- These refuse a change to what was handed out, asked or sent. A row's item is renamed here, not changed.
+alter table public.loot_placements disable trigger validate_loot_placement;
+alter table public.table_questions disable trigger table_questions_guard;
+alter table public.crafting_inventions disable trigger crafting_inventions_freeze_draft;
+
+-- Two old rows can land on one entry and base; a shop and a species list it once.
+delete from public.store_items s
+ using (select t.id, row_number() over (partition by t.location_id, r.entry, r.base order by t.sort_order, t.created_at, t.id) as n
+          from public.store_items t join fold_refs r on r.old = t.library_item_id) twice
+ where twice.id = s.id and twice.n > 1;
+delete from public.campaign_species_yields s
+ using (select t.id, row_number() over (partition by t.species_id, r.entry, r.base order by t.sort_order, t.created_at, t.id) as n
+          from public.campaign_species_yields t join fold_refs r on r.old = t.library_item_id) twice
+ where twice.id = s.id and twice.n > 1;
 
 do $$
 declare
   v_table text;
 begin
   foreach v_table in array array['party_inventory', 'npc_inventory', 'store_items', 'loot_placements', 'crafting_recipe_outputs', 'crafting_recipe_ingredients', 'campaign_species_yields'] loop
-    execute format('update public.%I t set library_item_id = r.entry, base_library_item_id = r.base from fold_refs r where t.library_item_id = r.old', v_table);
+    -- An ingredient without a base means any base will do, so an entry's own ingredient rows stay open.
+    execute format('update public.%I t set library_item_id = r.entry, base_library_item_id = r.base from fold_refs r where t.library_item_id = r.old and (r.old <> r.entry or %L <> ''crafting_recipe_ingredients'')', v_table, v_table);
   end loop;
 end;
 $$;
@@ -1341,28 +1368,51 @@ update public.party_members t
 update public.downtime_outcomes t set reward_id = r.ref from fold_refs r where t.reward_id = r.old;
 update public.downtime_deck_backs t set reward_id = r.ref from fold_refs r where t.reward_id = r.old;
 
--- References inside documents: a string that is exactly a member's id.
-create function pg_temp.fold_json(p jsonb) returns jsonb language plpgsql stable as $$
+-- References inside documents. A `library_item_id` key names the entry, with its base in `base_library_item_id` beside it; any other
+-- string that is exactly a member's id is a reference to an item ("entry@base").
+create function pg_temp.fold_json(p jsonb, p_open boolean) returns jsonb language plpgsql stable as $$
 declare
-  v_text text := p::text;
-  r record;
+  v jsonb;
+  r fold_refs%rowtype;
 begin
-  for r in select old, ref from fold_refs where position('"' || old || '"' in v_text) > 0 loop
-    v_text := replace(v_text, '"' || r.old || '"', '"' || r.ref || '"');
-  end loop;
-  return v_text::jsonb;
+  case jsonb_typeof(p)
+    when 'string' then
+      select * into r from fold_refs f where f.old = p #>> '{}';
+      return case when found then to_jsonb(case when p_open then r.open else r.ref end) else p end;
+    when 'array' then
+      select coalesce(jsonb_agg(pg_temp.fold_json(e.value, p_open) order by e.n), '[]') into v from jsonb_array_elements(p) with ordinality as e(value, n);
+      return v;
+    when 'object' then
+      select coalesce(jsonb_object_agg(coalesce(f.ref, e.key), case when e.key = 'library_item_id' then e.value else pg_temp.fold_json(e.value, p_open) end), '{}') into v
+        from jsonb_each(p) e left join fold_refs f on f.old = e.key;
+      if jsonb_typeof(p -> 'library_item_id') = 'string' then
+        select * into r from fold_refs f where f.old = p ->> 'library_item_id';
+        if found then
+          v := v || jsonb_build_object('library_item_id', r.entry) || case when r.base is null then '{}'::jsonb else jsonb_build_object('base_library_item_id', r.base) end;
+        end if;
+      end if;
+      return v;
+    else
+      return p;
+  end case;
 end;
 $$;
 do $$
 declare
   v_spot text[];
 begin
-  foreach v_spot slice 1 in array array[['roll_tables', 'entries'], ['library_roll_tables', 'entries'], ['loot_tables', 'entries'], ['table_questions', 'options'],
-      ['campaign_messages', 'metadata'], ['scriptorium_chapters', 'content'], ['crafting_inventions', 'bench'], ['items', 'bundle_items'], ['library_items', 'bundle_items']] loop
-    execute format('update public.%1$I set %2$I = pg_temp.fold_json(%2$I) where %2$I::text ~ ''"srd_(srd|vom)_'' and %2$I is distinct from pg_temp.fold_json(%2$I)', v_spot[1], v_spot[2]);
+  foreach v_spot slice 1 in array array[['roll_tables', 'entries', 'open'], ['library_roll_tables', 'entries', 'open'], ['loot_tables', 'entries', 'open'],
+      ['table_questions', 'options', ''], ['campaign_messages', 'metadata', ''], ['loot_placements', 'payload', ''], ['scriptorium_chapters', 'content', ''],
+      ['crafting_inventions', 'bench', ''], ['crafting_inventions', 'draft', ''], ['items', 'bundle_items', ''], ['library_items', 'bundle_items', '']] loop
+    execute format('update public.%1$I set %2$I = pg_temp.fold_json(%2$I, %3$L) where %2$I::text ~ ''"srd_'' and %2$I is distinct from pg_temp.fold_json(%2$I, %3$L)',
+      v_spot[1], v_spot[2], v_spot[3] = 'open');
   end loop;
 end;
 $$;
+
+alter table public.loot_placements enable trigger validate_loot_placement;
+alter table public.table_questions enable trigger table_questions_guard;
+alter table public.crafting_inventions enable trigger crafting_inventions_freeze_draft;
 
 -- Their search vectors go with them (on delete cascade); the entries' are written by the embed pass after release.
 delete from public.library_items l using fold_map f where l.id = f.old;
