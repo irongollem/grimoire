@@ -8,14 +8,22 @@
       <div class="min-w-0">
         <h2 class="truncate text-heading-sm font-bold text-foreground">{{ displayName }}</h2>
         <p class="text-caption text-muted-foreground">Level {{ member.level }}</p>
-        <!-- When the party level (or the character's XP) has passed it, Level Up is taken from here; the sitting stays
-             open meanwhile and goes on at the new level (#1021 row 27). -->
+        <!-- A level the table holds is spent from here; the sitting stays open meanwhile and goes on at the new level
+             (#1298). At the solo table the player is the DM, so a level earned but not held is taken, then spent. -->
         <AppButton
           v-if="!readonly && levelUp !== null"
           :to="{ name: 'play-character-levelup', query: { memberId: member.id } }"
           variant="link"
           size="inline-caption"
-          label="Ready to level up"
+          :label="member.unspent_levels > 1 ? `Level up (${member.unspent_levels})` : 'Level up'"
+        />
+        <AppButton
+          v-else-if="!readonly && !ready && earned !== null"
+          variant="link"
+          size="inline-caption"
+          label="Take the level"
+          :disabled="grantLevels.isPending.value"
+          @click="takeLevel"
         />
       </div>
     </header>
@@ -77,7 +85,10 @@ import FocalImage from "@/components/common/media/FocalImage.vue";
 import PlayerHpControls from "@/components/player/PlayerHpControls.vue";
 import PlayerSpellSlotStrip from "@/components/spells/PlayerSpellSlotStrip.vue";
 import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
+import { useGrantLevels } from "@/composables/party/useLevelGrants";
 import { useLevelUp } from "@/composables/party/useLevelUp";
+import { useToast } from "@/composables/useToast";
+import { useRouter } from "vue-router";
 import { useMemberVitals } from "@/composables/party/useMemberVitals";
 import { useSpellSlotWrite } from "@/composables/spells/useSpellSlotWrite";
 import { useLowArt } from "@/composables/useLowArt";
@@ -99,7 +110,20 @@ const emit = defineEmits<{ "hit-points": [now: { current: number; max: number }]
 const { lowArt } = useLowArt();
 const { wildshape, beastMonster, armorClass, initiative, speed, hp } = useMemberVitals(() => member);
 const { jack } = useJackOfAllTrades(() => member);
-const { action: levelUp } = useLevelUp(() => member);
+const { action: levelUp, ready, earned } = useLevelUp(() => member);
+const grantLevels = useGrantLevels();
+const router = useRouter();
+const toast = useToast();
+
+/** Grants the level the table has earned, then opens the level-up that spends it. */
+async function takeLevel() {
+  try {
+    await grantLevels.mutateAsync({ memberId: member.id });
+    await router.push({ name: "play-character-levelup", query: { memberId: member.id } });
+  } catch (error) {
+    toast.error(toast.fromError(error, "Could not take the level."));
+  }
+}
 const { setSlotUsed: writeSlot } = useSpellSlotWrite();
 
 watch(() => [hp.value.current, hp.value.max], () => emit("hit-points", { current: hp.value.current, max: hp.value.max }), { immediate: true });

@@ -175,18 +175,13 @@ export type CreateDestination =
   | { name: "play-champions" }
   | { path: string };
 
-/** Where a finished create lands. A benched character goes where its notice is. */
+/** Where a finished create lands. A benched character goes where its notice is, which is where every player's character goes. */
 export function createDestination(input: {
   landedCampaignId: string | null;
   isDmCreate: boolean;
-  levelUp: boolean;
-  benched: boolean;
-  characterId: string;
 }): CreateDestination {
   if (!input.landedCampaignId) return { name: "play-home" };
   if (input.isDmCreate) return { path: "/party" };
-  if (input.benched) return { name: "play-champions" };
-  if (input.levelUp) return { path: `/play/character/levelup?targetLevel=2&memberId=${input.characterId}` };
   return { name: "play-champions" };
 }
 
@@ -652,7 +647,7 @@ export function useCharacterCreationForm() {
         featureGrants: originFeatChoices.featureGrants.value,
         featureSpells: originFeatChoices.featureSpells.value,
       });
-      const { unspent_levels, ...start } = classlessStart({ scores: origin.scores, speed: derivedSpeed.value });
+      const start = classlessStart({ scores: origin.scores, speed: derivedSpeed.value });
 
       const basePayload = buildCharacterPayload({
         // The form keeps the scores as typed: the species and background bonuses are in `start`, and added to the form
@@ -668,7 +663,6 @@ export function useCharacterCreationForm() {
         tool_proficiencies: origin.tool_proficiencies,
         languages: origin.languages,
         weapon_masteries: origin.weapon_masteries,
-        unspent_levels,
         ruleset,
         ...resolveCharacterPlacement({
           isDmCreate: isDmCreate.value,
@@ -676,7 +670,11 @@ export function useCharacterCreationForm() {
           creatorId,
         }),
       });
+      let readBack: PartyMember;
       try {
+        // The database gives the new character its first level when the save commits, so the row the insert returned
+        // does not hold it yet: the class step spends what this read finds.
+        readBack = await fetchMember(created.id);
         if (origin.spellRows.length > 0) {
           const { error: spellError } = await supabase
             .from("character_spells")
@@ -701,7 +699,7 @@ export function useCharacterCreationForm() {
         await supabase.from("party_members").delete().eq("id", created.id);
         throw seedErr;
       }
-      savedMember.value = created;
+      savedMember.value = readBack;
       landedCampaignId.value = created.campaign_id;
       // Seated now, so a character saved at Background is whole: at its table, with its background's equipment.
       // A failure here leaves the saved character as it is and is tried again when creation is finished.
@@ -725,14 +723,19 @@ export function useCharacterCreationForm() {
     }
   }
 
+  /** One character as it is now: the computed fields (level, unspent levels, level records) arrive with the read, not with a write. */
+  async function fetchMember(id: string): Promise<PartyMember> {
+    const { data, error } = await supabase.from("party_members").select("*, level, proficiency_bonus, origin_grants, spell_slots, unspent_levels, level_choices").eq("id", id).single().overrideTypes<PartyMember, { merge: false }>();
+    if (error) throw error;
+    return data;
+  }
+
   /** Reads the saved character back as it is now (its class, its table). */
   async function readSavedMember() {
     const id = savedMember.value?.id;
     if (!id) return;
     try {
-      const { data, error } = await supabase.from("party_members").select("*, level, proficiency_bonus, origin_grants, spell_slots").eq("id", id).single().overrideTypes<PartyMember, { merge: false }>();
-      if (error) throw error;
-      savedMember.value = data;
+      savedMember.value = await fetchMember(id);
     } catch (e) {
       reportHandledError(e, "createCharacter.readBack", { characterId: id });
       const toast = useToast();
@@ -809,7 +812,7 @@ export function useCharacterCreationForm() {
   }
 
   /** Done: the class's starting equipment joins the background's, the character is seated if it is not yet, and the player goes on. */
-  async function finish(levelUp = false) {
+  async function finish() {
     if (!savedMember.value || saving.value) return;
     saving.value = true;
     try {
@@ -855,8 +858,7 @@ export function useCharacterCreationForm() {
       }
       finished.value = true;
       void router.push(createDestination({
-        landedCampaignId: landedCampaignId.value, isDmCreate: isDmCreate.value, levelUp,
-        benched: benchedChoices > 0, characterId: created.id,
+        landedCampaignId: landedCampaignId.value, isDmCreate: isDmCreate.value,
       }));
     } catch (e) {
       reportHandledError(e, "createCharacter.finish", { ruleset: chosenRuleset.value });

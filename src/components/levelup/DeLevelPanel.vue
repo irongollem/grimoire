@@ -28,7 +28,8 @@
             {{ lastChoice.class_name }} class entry removed
           </p>
           <p class="text-caption text-muted-foreground italic">
-            Spell slots and class resources are recalculated for the lower level.
+            The level is not lost: it comes back unspent, to put into a class again. Spell slots and class resources are
+            recalculated for the classes that remain.
           </p>
         </div>
 
@@ -44,7 +45,7 @@
           tone="danger"
           size="inline"
           @click="showConfirmation = true"
-        >← Back to level {{ member.level - 1 }}</AppButton>
+        >← Take back level {{ levelsSpentOnClasses }}</AppButton>
         <div v-else class="flex items-center gap-3">
           <AppButton
             variant="ghost"

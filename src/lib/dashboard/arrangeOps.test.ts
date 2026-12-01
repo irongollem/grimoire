@@ -44,6 +44,7 @@ describe("moveEntry", () => {
       "quests",
       "unidentified",
       "party",
+      "level-up",
       "pinned-notes",
       "stats",
     ]);
@@ -66,7 +67,7 @@ describe("moveEntry", () => {
   // The aria-live region is the only feedback a screen-reader user gets, so it
   // has to name the widget and say where it landed.
   it("announces the widget's title and its new position", () => {
-    expect(moveEntry(prep(), "quests", 1).announcement).toBe("Quests moved to position 3 of 7.");
+    expect(moveEntry(prep(), "quests", 1).announcement).toBe("Quests moved to position 3 of 8.");
   });
 
   it("leaves an unknown key alone", () => {
@@ -136,7 +137,7 @@ describe("addWidget", () => {
     const result = addWidget(prep(), "live-encounter", "prep");
     expect(keys(result.entries).at(-1)).toBe("live-encounter");
     expect(result.entries.at(-1)?.width).toBe("full");
-    expect(result.announcement).toBe("Live encounter added at position 8.");
+    expect(result.announcement).toBe("Live encounter added at position 9.");
   });
 
   it("refuses a widget already at its instance limit", () => {

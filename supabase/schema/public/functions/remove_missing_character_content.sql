@@ -7,7 +7,7 @@
 CREATE FUNCTION public.remove_missing_character_content(p_review_id uuid) RETURNS integer
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
-    AS $_$
+    AS $$
 declare
   v_uid uuid := (select auth.uid());
   v_review public.character_content_reviews%rowtype;
@@ -15,6 +15,7 @@ declare
   v_a record;
   v_pending integer;
   v_floor integer;
+  v_lost integer;
 begin
   if v_uid is null then
     raise exception 'Not authenticated';
@@ -55,23 +56,19 @@ begin
     when 'class' then
       -- Its levels come off from the top, down to and including this class's first level, each from its record and
       -- each refunded (private.undo_levels_down_to). The floor is the level that opened the class.
-      v_floor := (select min(e.key::integer) from jsonb_each(v_pm.level_choices) e
-                   where e.key ~ '^[0-9]+$'
-                     and e.value ->> 'class_definition_id' = v_review.ref
-                     and coalesce((e.value ->> 'is_new_class')::boolean, false));
+      v_floor := (select min(e.level) from public.level_grants e
+                   where e.party_member_id = v_review.party_member_id
+                     and e.record ->> 'class_definition_id' = v_review.ref
+                     and coalesce((e.record ->> 'is_new_class')::boolean, false));
       if v_floor is not null then
         perform private.undo_levels_down_to(v_review.party_member_id, v_floor);
       end if;
       -- What the records could not account for (an old character, a level with no record): the class's remaining
       -- levels are refunded and its row goes, with nothing else touched. Its class spells go first: a spell learned
       -- through a class that no longer exists has no source, and the spell triggers would raise on a class they
-      -- cannot read. Capped at 20 for a character whose rows drifted.
-      update public.party_members pm
-         set unspent_levels = least(20, pm.unspent_levels + coalesce((
-               select sum(cc.levels) from public.character_classes cc
-                where cc.party_member_id = pm.id
-                  and cc.class_definition_id = private.try_uuid(v_review.ref)), 0))
-       where pm.id = v_review.party_member_id;
+      -- cannot read.
+      select coalesce(sum(cc.levels), 0) into v_lost from public.character_classes cc
+       where cc.party_member_id = v_review.party_member_id and cc.class_definition_id = private.try_uuid(v_review.ref);
       delete from public.character_spells
        where party_member_id = v_review.party_member_id
          and source_class_id in (
@@ -81,6 +78,11 @@ begin
       delete from public.character_classes
        where party_member_id = v_review.party_member_id
          and class_definition_id = private.try_uuid(v_review.ref);
+      v_lost := v_lost - private.free_levels_above(v_review.party_member_id,
+        (select coalesce(sum(cc.levels), 0)::integer from public.character_classes cc where cc.party_member_id = v_review.party_member_id));
+      if v_lost > 0 then
+        perform private.add_levels(v_review.party_member_id, v_lost, 'start', null);
+      end if;
       -- With no class left there is nothing to have spent from.
       if not exists (select 1 from public.character_classes where party_member_id = v_review.party_member_id) then
         update public.party_members set spell_slots_used = '{}'::jsonb, temporary_spell_slots = '{}'::jsonb, resources_used = '{}'::jsonb
@@ -88,10 +90,10 @@ begin
       end if;
     when 'subclass' then
       -- The levels from the one that chose this subclass come off the same way, so what its levels gave goes too.
-      v_floor := (select min(e.key::integer) from jsonb_each(v_pm.level_choices) e
-                   where e.key ~ '^[0-9]+$'
-                     and e.value ? 'subclass'
-                     and e.value ->> 'class_definition_id' in (
+      v_floor := (select min(e.level) from public.level_grants e
+                   where e.party_member_id = v_review.party_member_id
+                     and e.record ? 'subclass'
+                     and e.record ->> 'class_definition_id' in (
                        select cc.class_definition_id::text from public.character_classes cc
                         where cc.party_member_id = v_review.party_member_id
                           and cc.subclass_definition_id = private.try_uuid(v_review.ref)));
@@ -105,9 +107,10 @@ begin
          and subclass_definition_id = private.try_uuid(v_review.ref);
     when 'feat' then
       update public.party_members pm set
-        class_choices = private.class_choices_feat_mapped(pm.class_choices, v_review.ref, null),
-        level_choices = private.level_choices_feat_mapped(pm.level_choices, v_review.ref, null)
+        class_choices = private.class_choices_feat_mapped(pm.class_choices, v_review.ref, null)
        where pm.id = v_review.party_member_id;
+      update public.level_grants g set record = private.level_record_feat_mapped(g.record, v_review.ref, null)
+       where g.party_member_id = v_review.party_member_id and g.record is not null;
     else
       -- A background is never missing: one somebody owns is cleared from the
       -- character by cleanup_background_references when its row goes, and a
@@ -119,7 +122,7 @@ begin
   perform private.seat_cleared_party_member(v_review.party_member_id);
   return v_pending;
 end;
-$_$;
+$$;
 
 --
 -- Name: FUNCTION remove_missing_character_content(p_review_id uuid); Type: ACL; Schema: public; Owner: -

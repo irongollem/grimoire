@@ -6,6 +6,15 @@
 
     <template #actions>
       <AppButton
+        v-if="auth.isDM"
+        variant="subtle"
+        size="md"
+        surface="card"
+        :icon="IconLevel"
+        label="Level up"
+        @click="levelGrantOpen = true"
+      />
+      <AppButton
         to="/party/fallen"
         variant="subtle"
         size="md"
@@ -31,6 +40,9 @@
     <NewcomerGapsNotice v-if="auth.isDM" class="mb-6" />
 
     <PartyTracker ref="tracker" />
+
+    <!-- The DM's level-up tool (#1298): the same one the dashboard widget holds. -->
+    <LevelGrantDialog v-if="auth.isDM" :open="levelGrantOpen" @close="levelGrantOpen = false" />
 
     <!-- What the next level waits on, in a campaign that levels by milestone (#1021 row 27). The DM's alone. -->
     <LevelMilestonesPanel v-if="auth.isDM && !xpLevellingEnabled" class="mt-6" />
@@ -108,7 +120,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from "vue";
-import { IconBeast, IconGenerate, IconNavFallen, IconUpload } from '@/lib/icons';
+import { IconBeast, IconGenerate, IconLevel, IconNavFallen, IconUpload } from '@/lib/icons';
 import AiImageBadge from "@/components/common/ai/AiImageBadge.vue";
 import PortraitOnRequest from "@/components/common/media/PortraitOnRequest.vue";
 import { useLowArt } from "@/composables/useLowArt";
@@ -118,6 +130,7 @@ import ManualHelpLink from "@/components/common/ManualHelpLink.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import CharacterApprovalQueue from "@/components/campaign/CharacterApprovalQueue.vue";
 import NewcomerGapsNotice from "@/components/party/NewcomerGapsNotice.vue";
+import LevelGrantDialog from "@/components/party/LevelGrantDialog.vue";
 import PartyTracker from "@/components/party/PartyTracker.vue";
 import PartyDeedsPanel from "@/components/party/PartyDeedsPanel.vue";
 import LevelMilestonesPanel from "@/components/party/LevelMilestonesPanel.vue";
@@ -136,6 +149,7 @@ const isAiEnabled = computed(() => campaignStore.isAiEnabled);
 
 const tracker     = ref<InstanceType<typeof PartyTracker> | null>(null);
 const uploadInput = ref<HTMLInputElement | null>(null);
+const levelGrantOpen = ref(false);
 
 const {
   groupPortraitUrl,

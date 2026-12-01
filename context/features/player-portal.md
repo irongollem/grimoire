@@ -441,7 +441,7 @@ Route: `/play/character/levelup` (`PlayerLevelUpView.vue`)
 
 Hosts `LevelUpWizard` (from `src/levelup/`) which guides the player through gaining a level:
 
-- Target level derived from `?targetLevel=` query param (defaults to current + 1)
+- Spends a level the character holds (`unspent_levels`), one pass after another while it holds more; with none held it says so (a character in no campaign can take one)
 - Shows class feature gains for the new level with expandable rich text descriptions (from `class_features` table, including Open5e-imported entries)
 - ASI/Feat choice at appropriate levels ("Ability Score Increase" wording throughout)
 - Spell slot progression update

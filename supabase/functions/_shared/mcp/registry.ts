@@ -202,7 +202,7 @@ export interface EntityDef {
 }
 
 /** The named type-specific create steps tools.ts implements. */
-export type CreateStepName = "classless_character" | "npc_memory_session";
+export type CreateStepName = "npc_memory_session";
 
 /** Which embedding edge function owns an entity's corpus — see `EntityDef.embedOnWrite`. */
 export type EmbedOnWriteTarget =
@@ -1117,13 +1117,12 @@ export const ENTITY_REGISTRY: Record<string, EntityDef> = {
     ],
     searchChildren: { table: "character_classes", parentColumn: "party_member_id", fields: ["class_name", "subclass_name"] },
     extraListColumns: ["level"],
-    // A character's level and proficiency bonus are derived (from the levels spent on classes + the levels it holds
-    // unspent), so `*` does not carry them.
-    computedColumns: ["level", "proficiency_bonus"],
+    // A character's level, proficiency bonus, held levels and level records are derived (from its class rows and its
+    // `level_grants`), so `*` does not carry them.
+    computedColumns: ["level", "proficiency_bonus", "unspent_levels", "level_choices"],
     campaignScope: "owned",
     imageFields: { portrait: "portrait_url" },
-    // A new character is a classless level 1 (`unspent_levels: 1`), as in the web; the player picks the class in the app.
-    createStep: "classless_character",
+    // A new character is a classless level 1 as in the web: the database grants its first level, and the player picks the class in the app.
     refusedFields: {
       create: {
         class: CLASS_CREATE_REFUSAL,
@@ -1182,7 +1181,7 @@ export const ENTITY_REGISTRY: Record<string, EntityDef> = {
         notes: { type: "text" },
         // Not writable: `skill_proficiencies`, `spell_slots_used`, `temporary_spell_slots` (`spell_slots` is a computed field:
         // the database derives the maxima from the class rows and nothing writes it), `resources_used` (spent feature uses, written by `use_resource`),
-        // `class_choices`, `level_choices`, `custom_attacks`, `wildshape_state`.
+        // `class_choices`, `level_choices` (a computed field of `level_grants`), `custom_attacks`, `wildshape_state`.
         // These are live sheet state the runner and the level-up flow own, and a
         // blind overwrite of one desynchronises a character mid-session.
         // `owner_user_id`/`is_dm_managed` are likewise UI-only — they decide who

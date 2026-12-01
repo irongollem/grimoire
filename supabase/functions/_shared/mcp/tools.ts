@@ -1023,14 +1023,6 @@ const CREATE_STEPS: Record<CreateStepName, CreateStep> = {
       return { columns, after: () => Promise.resolve() };
     },
   },
-  // The MCP makes the character the web makes: a classless level 1, its one level held unspent. The class is
-  // taken in the app through the level-up wizard, which records everything a first class gives; a class row
-  // written here would be a character the level-up record knows nothing about.
-  classless_character: {
-    prepare(_ctx, fields) {
-      return Promise.resolve({ columns: { ...fields, unspent_levels: 1 }, after: () => Promise.resolve() });
-    },
-  },
 };
 
 async function create(ctx: ToolContext, args: Record<string, unknown>) {

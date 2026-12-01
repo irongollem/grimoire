@@ -9,7 +9,7 @@ select plan(1);
 
 select is(
   (select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind in ('r', 'p')),
-  242,
+  243,
   'the number of tables in public is the one written here'
 );
 

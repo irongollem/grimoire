@@ -36,6 +36,7 @@
           :is-shapeshifter="!!selectedSpecies?.is_shapeshifter"
           :multiclass-label="multiclassLabel"
           :level="level"
+          :unspent-levels="member.unspent_levels"
           :member-id="memberId"
           :prof-bonus="profBonus"
           :all-species-map="allSpeciesMap"

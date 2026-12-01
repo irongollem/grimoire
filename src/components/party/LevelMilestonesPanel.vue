@@ -16,6 +16,15 @@
       </label>
     </div>
 
+    <!-- The party has reached a level some characters are still below (#1298): the DM hands the levels out from Level up. -->
+    <div v-if="partyLevel !== null && behind > 0" class="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5" data-testid="party-ahead">
+      <p class="text-body text-foreground">
+        The party has reached level {{ partyLevel }}. {{ pluralizeCount(behind, "character is", "characters are") }} below it.
+      </p>
+      <AppButton variant="subtle" size="sm" surface="card" label="Level up" @click="levelGrantOpen = true" />
+    </div>
+    <LevelGrantDialog :open="levelGrantOpen" @close="levelGrantOpen = false" />
+
     <div class="space-y-2 p-4">
       <p v-if="!milestones?.length && editing === null" class="text-body italic text-muted-foreground">
         No milestones yet. Add one to say which quests bring the next level.
@@ -90,6 +99,10 @@ import { IconCheck, IconCircle, IconClose, IconEdit } from "@/lib/icons";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import LevelMilestoneEditor from "./LevelMilestoneEditor.vue";
+import LevelGrantDialog from "./LevelGrantDialog.vue";
+import { useActiveParty } from "@/composables/party/useActiveParty";
+import { levelsBehindParty } from "@/rules/levelReadiness";
+import { pluralizeCount } from "@/lib/utils";
 import { useConfirm } from "@/composables/useConfirm";
 import { useToast } from "@/composables/useToast";
 import { useCampaignStore } from "@/stores/campaign";
@@ -109,6 +122,13 @@ const updateCampaign = useUpdateCampaign();
 
 /** The milestone open in the editor, `new` for one being made, or null. */
 const editing = ref<string | null>(null);
+
+const levelGrantOpen = ref(false);
+const { data: party } = useActiveParty();
+/** How many characters are below the party level: the ones the DM has not yet brought up to it. */
+const behind = computed(
+  () => (party.value ?? []).filter((m) => levelsBehindParty({ level: m.level, partyLevel: partyLevel.value }) > 0).length,
+);
 
 const takenLevels = computed(() => (milestones.value ?? []).map((m) => m.level));
 

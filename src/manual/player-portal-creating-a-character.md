@@ -21,7 +21,7 @@ A character belongs to you, not to a campaign. You can build one before you have
 
 1. On Adventurer's Rest, click **New Character**. If you have none yet, click **Create your first character**. (From inside a campaign, **Create Character** on your champions page does the same.)
 2. Work through the steps along the top: **Edition**, **Basics**, **Abilities**, **Background**, **Class**, **Equipment**, **Done**. Go on with **Next →**, back with **← Back**, and click a step you have already passed to return to it. **Skip** leaves a step for later.
-3. On the last step, click **Begin My Adventure**, or **Begin + Level Up to 2** to start at level 2 straight away.
+3. On the last step, click **Begin My Adventure**. A new character starts with one level, which the Class step spends; further levels are handed out by your DM (a character not yet in a campaign can take its own with **Take a level** on the Level Up page).
 
 If you leave before saving, Grimoire asks whether you want to lose what you have entered, so a stray tap does not throw your work away.
 

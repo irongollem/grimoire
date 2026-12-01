@@ -56,6 +56,9 @@ create function pg_temp.reset_e1(p_old jsonb) returns void language sql security
          skill_proficiencies = '[]'::jsonb, weapon_masteries = '{}', tool_proficiencies = '{}'
    where id = '97602000-0000-4000-8000-0000000000e1';
   update public.character_classes set levels = 3 where id = '97602000-0000-4000-8000-0000000000a1';
+  -- Its three levels are spent and unrecorded, and it holds the one level the level-up spends.
+  delete from public.level_grants where party_member_id = '97602000-0000-4000-8000-0000000000e1';
+  select private.add_levels('97602000-0000-4000-8000-0000000000e1', 1, 'start', null);
 $$;
 create function pg_temp.up(p_old jsonb, p_update jsonb) returns void language plpgsql as $$
 begin
@@ -126,15 +129,16 @@ select pg_temp.reset_e1('["97602000-0000-4000-8000-0000000000f1"]');
 reset role;
 -- Level 3 is on record with what it gave: the feat, a skill, a weapon mastery and a tool. apply_de_level reads it back.
 update public.party_members set skill_proficiencies = '{"athletics": "proficient"}'::jsonb,
-       weapon_masteries = array['Longsword', 'Handaxe'], tool_proficiencies = array['Smith''s Tools'],
-       level_choices = jsonb_build_object('3', jsonb_build_object('class_name', 'Fighter',
+       weapon_masteries = array['Longsword', 'Handaxe'], tool_proficiencies = array['Smith''s Tools']
+ where id = '97602000-0000-4000-8000-0000000000e1';
+insert into public.level_grants (party_member_id, source, level, record)
+values ('97602000-0000-4000-8000-0000000000e1', 'start', 3, jsonb_build_object('class_name', 'Fighter',
          'class_definition_id', (select id::text from public.system_classes where ruleset = '2024' and class_name = 'Fighter'),
          'is_new_class', false, 'hp_gained', 0,
          'record', '{"choices": {}, "abilityIncreases": {}, "feats": ["97602000-0000-4000-8000-0000000000f1"], "swaps": {}}'::jsonb,
          'skills', '{"athletics": {"from": null, "to": "proficient"}}'::jsonb,
          'masteries', '{"added": ["Handaxe"], "removed": []}'::jsonb,
-         'granted_profs', '{"tools": ["Smith''s Tools"]}'::jsonb))
- where id = '97602000-0000-4000-8000-0000000000e1';
+         'granted_profs', '{"tools": ["Smith''s Tools"]}'::jsonb));
 update public.character_classes set levels = 3 where id = '97602000-0000-4000-8000-0000000000a1';
 set local role authenticated;
 select pg_temp.as_user(1);

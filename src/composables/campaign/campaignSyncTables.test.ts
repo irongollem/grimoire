@@ -17,6 +17,7 @@ import {
   PLAYER_NPCS_KEY,
   PLAYER_KIN_KEY,
   LEVEL_MILESTONES_KEY,
+  LEVEL_GRANTS_KEY,
   CONNECTIONS_KEY,
   THREADS_KEY,
   REVEALS_KEY,
@@ -108,6 +109,11 @@ describe("live sync registries", () => {
     );
     // A deleted or departed character leaves every member's party lists.
     expect(SIGNAL_KEYS.get("party_members")).toEqual(["party", "my-characters", "offered-characters", CONNECTIONS_KEY]);
+  });
+
+  // Bug: a DM's grant never reached the player's open sheet, which showed no level to spend until a reload.
+  it("refreshes the party, the player's characters and the grant history when a level is granted or taken back", () => {
+    expect(SIGNAL_KEYS.get("level_grants")).toEqual(["party", "my-characters", LEVEL_GRANTS_KEY]);
   });
 
   it("tells players to re-read the running session and the session labels", () => {

@@ -164,7 +164,6 @@ type PartyMemberNarrowed =
   | "class_choices"
   | "active_infusions"
   | "custom_attacks"
-  | "level_choices"
   | "concentration"
   | "wildshape_state"
   | "portrait_focal_point"
@@ -204,8 +203,6 @@ type PartyMemberRow = Tables<"party_members">;
 /**
  * What the columns mean beyond their type:
  * - `assumed_from_id`: The DM-offered character this one was copied from by "Play this character"; null otherwise.
- * - `unspent_levels`: Levels the character holds and has not given to a class (a classless character's, a removed
- *   class's).
  * - `doll_requested_at`: When the player asked the DM to draw their doll (#975); null = no open ask.
  * - `senses`: Senses beyond the species' own ("darkvision 60 ft., blindsight 10 ft."); the battle map reads the
  *   ranges.
@@ -270,7 +267,10 @@ export type PartyMember = Omit<PartyMemberRow, PartyMemberNarrowed | PartyMember
     active_infusions: { name: string; inv_item_id: string | null }[];
     /** Player-defined attack buttons not derived from equipment (companion attacks, etc. — #568). */
     custom_attacks: CustomAttack[];
+    /** What each spent level gave, from its grant (`public.level_choices`, a computed field like `level`). Never written: a level-up records it. */
     level_choices: LevelChoices;
+    /** Levels the character holds and has not spent (`public.unspent_levels`, a computed field like `level`). Never written: the DM grants them. */
+    unspent_levels: number;
     concentration?: ConcentrationState | null;
     wildshape_state?: WildshapeState | null;
   };
@@ -284,15 +284,13 @@ export type ConcentrationState = {
 };
 
 /**
- * `level` is derived (the class rows plus `unspent_levels`), so it is never written; a character's classes are its
- * `character_classes` rows. `unspent_levels` defaults to 0 and is set only for a character created without a class.
+ * `level` is derived (the class rows plus the levels held unspent), so it is never written; a character's classes are its
+ * `character_classes` rows and its levels its `level_grants` (the database gives a new character its first).
  */
 export type PartyMemberInsert = Omit<PartyMember, "id" | "user_id" | "owner_user_id" | "is_dm_managed" | "assumed_from_id" | "created_at" | "updated_at" | "level_choices" | "ruleset" | "level" | "proficiency_bonus" | "origin_grants" | "spell_slots" | "spell_slots_used" | "temporary_spell_slots" | "resources_used" | "unspent_levels" | "days_without_food" | "doll"> & {
-  unspent_levels?: number;
   owner_user_id?: string | null;
   /** The column's default (0) for a new character: nobody starts out hungry. */
   days_without_food?: number;
-  level_choices?: LevelChoices;
   ruleset: RulesetKey;
 };
 /**

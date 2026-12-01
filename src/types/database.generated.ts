@@ -6699,6 +6699,50 @@ export type Database = {
           },
         ]
       }
+      level_grants: {
+        Row: {
+          created_at: string
+          granted_by: string | null
+          id: string
+          level: number | null
+          party_member_id: string
+          record: Json | null
+          source: string
+          taken_back_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          granted_by?: string | null
+          id?: string
+          level?: number | null
+          party_member_id: string
+          record?: Json | null
+          source: string
+          taken_back_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          granted_by?: string | null
+          id?: string
+          level?: number | null
+          party_member_id?: string
+          record?: Json | null
+          source?: string
+          taken_back_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "level_grants_party_member_id_fkey"
+            columns: ["party_member_id"]
+            isOneToOne: false
+            referencedRelation: "party_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       level_milestone_steps: {
         Row: {
           campaign_id: string
@@ -10699,7 +10743,6 @@ export type Database = {
           int: number
           is_dm_managed: boolean
           languages: string[]
-          level_choices: Json
           max_hp: number
           name: string
           notes: string | null
@@ -10725,7 +10768,6 @@ export type Database = {
           temp_hp: number
           temporary_spell_slots: Json
           tool_proficiencies: string[]
-          unspent_levels: number
           updated_at: string
           user_id: string
           weapon_masteries: string[]
@@ -10780,7 +10822,6 @@ export type Database = {
           int?: number
           is_dm_managed?: boolean
           languages?: string[]
-          level_choices?: Json
           max_hp?: number
           name: string
           notes?: string | null
@@ -10806,7 +10847,6 @@ export type Database = {
           temp_hp?: number
           temporary_spell_slots?: Json
           tool_proficiencies?: string[]
-          unspent_levels?: number
           updated_at?: string
           user_id: string
           weapon_masteries?: string[]
@@ -10861,7 +10901,6 @@ export type Database = {
           int?: number
           is_dm_managed?: boolean
           languages?: string[]
-          level_choices?: Json
           max_hp?: number
           name?: string
           notes?: string | null
@@ -10887,7 +10926,6 @@ export type Database = {
           temp_hp?: number
           temporary_spell_slots?: Json
           tool_proficiencies?: string[]
-          unspent_levels?: number
           updated_at?: string
           user_id?: string
           weapon_masteries?: string[]
@@ -17628,6 +17666,11 @@ export type Database = {
         }
         Returns: Json
       }
+      grant_level_to_party: { Args: { p_campaign_id: string }; Returns: number }
+      grant_levels: {
+        Args: { p_count?: number; p_member_id: string }
+        Returns: undefined
+      }
       improvise_quest_runtime: {
         Args: {
           p_campaign_id: string
@@ -17678,6 +17721,10 @@ export type Database = {
       level: {
         Args: { p: Database["public"]["Tables"]["party_members"]["Row"] }
         Returns: number
+      }
+      level_choices: {
+        Args: { p: Database["public"]["Tables"]["party_members"]["Row"] }
+        Returns: Json
       }
       level_up_spell_requirements: {
         Args: {
@@ -18170,6 +18217,10 @@ export type Database = {
         Args: { p_party_member_id: string }
         Returns: undefined
       }
+      restore_level_grants: {
+        Args: { p_grants: Json; p_member_id: string }
+        Returns: undefined
+      }
       restore_sorcery_points: {
         Args: { p_party_member_id: string }
         Returns: Json
@@ -18464,6 +18515,7 @@ export type Database = {
         }
         Returns: number
       }
+      take_back_level: { Args: { p_member_id: string }; Returns: undefined }
       take_notice_board_pin: { Args: { p_pin_id: string }; Returns: Json }
       take_spellcasting_rest: {
         Args: { p_hit_dice?: Json; p_party_member_id: string; p_rest: string }
@@ -18523,6 +18575,10 @@ export type Database = {
       }
       unseen_credit_gifts: {
         Args: { s: Database["public"]["Tables"]["user_subscriptions"]["Row"] }
+        Returns: number
+      }
+      unspent_levels: {
+        Args: { p: Database["public"]["Tables"]["party_members"]["Row"] }
         Returns: number
       }
       update_combatant_position: {

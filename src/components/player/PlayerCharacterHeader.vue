@@ -66,9 +66,9 @@
           </p>
           <SubclassVariantControl v-if="!wildshape" :member-id="member.id" />
           <p v-if="inGameDate" class="text-caption text-muted-foreground">{{ inGameDate }}</p>
-          <!-- XP progress, and Level Up once the character may take it: by XP, or by the party level a milestone
-               raised (#1021 row 27). The player presses it; the DM only for a character nobody plays. -->
-          <div v-if="!wildshape && (showXpBar || readyToLevelUp)" class="mt-1 flex items-center gap-1.5">
+          <!-- XP progress, and Level Up once the character holds a level to spend (#1298). The player presses it; the DM
+               only for a character nobody plays. A level earned but not yet handed out is the DM's to give. -->
+          <div v-if="!wildshape && (showXpBar || readyToLevelUp || grantAction !== null)" class="mt-1 flex flex-wrap items-center gap-1.5">
             <template v-if="showXpBar">
               <span class="text-eyebrow text-muted-foreground">XP</span>
               <div class="flex-1 max-w-32 h-1 rounded-full bg-muted overflow-hidden">
@@ -98,6 +98,18 @@
               :to="`/play/character/levelup?memberId=${member.id}`"
               :label="levelUpLabel"
             />
+            <AppButton
+              v-else-if="grantAction === 'give'"
+              variant="link"
+              size="inline-xs"
+              class="ml-0.5"
+              label="Give a level"
+              :disabled="grantLevels.isPending.value"
+              @click="giveLevel"
+            />
+            <span v-else-if="grantAction === 'wait'" class="text-caption italic text-muted-foreground">
+              You've earned a level. Your DM hands it out.
+            </span>
           </div>
         </div>
 
@@ -298,6 +310,8 @@ import type { PartyMember } from "@/types/party.types";
 import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
 import { xpForNextLevel, xpForLevel } from "@/types/party.types";
 import { useLevelUp } from "@/composables/party/useLevelUp";
+import { useGrantLevels } from "@/composables/party/useLevelGrants";
+import { useToast } from "@/composables/useToast";
 import { useMemberHpMax } from "@/composables/party/useHpMax";
 import type { WildshapeState } from "@/types/encounter.types";
 import { useFormPortraits } from "@/composables/party/useFormPortraits";
@@ -496,9 +510,18 @@ const xpPct = computed(() => {
   if (next <= floor) return 0;
   return Math.max(0, Math.min(100, ((xp - floor) / (next - floor)) * 100));
 });
-const { ready: readyToLevelUp, action: levelUp } = useLevelUp(() => props.member, () => props.hidePlayerActions);
+const { ready: readyToLevelUp, action: levelUp, grantAction } = useLevelUp(() => props.member, () => props.hidePlayerActions);
+const grantLevels = useGrantLevels();
+const toast = useToast();
+async function giveLevel() {
+  try {
+    await grantLevels.mutateAsync({ memberId: props.member.id });
+  } catch (error) {
+    toast.error(toast.fromError(error, "Could not give the level."));
+  }
+}
 const showXpBar = computed(() => xpLevellingEnabled.value && ((props.member.experience_points ?? 0) > 0 || readyToLevelUp.value));
-const levelUpLabel = computed(() => (xpLevellingEnabled.value ? "Ready ↑" : "Ready to level up"));
+const levelUpLabel = computed(() => (props.member.unspent_levels > 1 ? `Level up (${props.member.unspent_levels})` : "Level up"));
 const hpColor = computed(() => hpTextClass(displayHp.value, displayMaxHp.value));
 const hpBarColor = computed(() => {
   const p = hpPct.value;

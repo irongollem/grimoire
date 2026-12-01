@@ -108,17 +108,7 @@
         class="flex-1"
         :disabled="saving"
         :label="saving ? 'Creating…' : 'Begin My Adventure'"
-        @click="finish(false)"
-      />
-      <AppButton
-        variant="tinted"
-        tone="primary"
-        emphasis="outline"
-        size="lg"
-        class="flex-1"
-        :disabled="saving"
-        label="Begin + Level Up to 2"
-        @click="finish(true)"
+        @click="finish()"
       />
     </div>
   </div>

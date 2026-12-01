@@ -16,6 +16,8 @@ import { SESSION_LEARNED_KEY } from "@/lib/sessions/learned";
 export const NPC_MEMORIES_KEY = "npc-memories";
 /** Root of every level milestone query (#1021 row 27): the milestones and their items ring the same key. */
 export const LEVEL_MILESTONES_KEY = "level-milestones";
+/** Root of every level grant query (#1298): the DM's recent grants; the table rings the `level_grants` signal through its character. */
+export const LEVEL_GRANTS_KEY = "level-grants";
 /** Root of every party-member memory query (#1021 row 26); the table rings the `party_member_memories` signal. */
 export const PARTY_MEMBER_MEMORIES_KEY = "party-member-memories";
 /** Root of every hand-over query (#1059); the table rings the `character_caretakers` signal. */
@@ -246,6 +248,9 @@ export const SIGNAL_SOURCE_ENTRIES: ReadonlyArray<readonly [string, readonly str
   // A character's private backstory opening (#1290): readable only by its owner, the seated player and the DM, so a
   // ring tells everyone and only they read anything back.
   ["party_member_backstories", ["partyMemberBackstory"]],
+  // The levels a character holds to spend (#1298) are `party_members.unspent_levels`, derived from this table, so a
+  // grant or a take-back rings the character's lists and the DM's history of grants.
+  ["level_grants", ["party", "my-characters", LEVEL_GRANTS_KEY]],
   ["character_spells", ["characterSpells", "characterSpellsDetails", "spellChangeWindows", "spellKnowers"]],
   // Play state (#1033). The rows are owner-only, readable by the DM and one
   // player, DM-only, or carry no campaign_id (places and characters ring

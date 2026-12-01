@@ -84,7 +84,7 @@ begin
                               order by cc.is_primary desc, cc.sort_order, cc.created_at, cc.id)
             end
        from public.character_classes cc where cc.party_member_id = v_pm.id),
-    v_pm.unspent_levels + coalesce((select sum(cc.levels) from public.character_classes cc where cc.party_member_id = v_pm.id), 0),
+    public.level(v_pm),
     (select c.name from public.campaigns c where c.id = v_pm.campaign_id)
   on conflict (party_member_id) do update set
     campaign_id          = excluded.campaign_id,

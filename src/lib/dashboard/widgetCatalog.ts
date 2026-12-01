@@ -75,7 +75,8 @@ export type DashboardWidgetId =
   | "monster-pull"
   | "quest-consequences"
   | "shared-journal"
-  | "weather";
+  | "weather"
+  | "level-up";
 
 export interface DashboardWidgetDef {
   id: DashboardWidgetId;
@@ -205,6 +206,16 @@ export const DASHBOARD_WIDGETS: readonly DashboardWidgetDef[] = [
     description: "The party roster at a glance.",
     widths: FULL_ONLY,
     defaultWidth: "full",
+    surfaces: BOTH_SURFACES,
+    maxInstances: 1,
+  },
+  {
+    id: "level-up",
+    feature: "party",
+    title: "Level up",
+    description: "Give a character a level, or the whole party at once, and see who has earned one.",
+    widths: LIST_WIDTHS,
+    defaultWidth: "wide",
     surfaces: BOTH_SURFACES,
     maxInstances: 1,
   },

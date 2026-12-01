@@ -50,7 +50,7 @@ function aboutOf(row: Record<string, unknown>): string | null {
 export async function loadPartyMember(admin: SupabaseClient, campaignId: string, id: string): Promise<PlayerCharacter | null> {
   const { data, error } = await admin
     .from("party_members")
-    .select("id, name, pronouns, level, experience_points, subrace, species_id, max_hp, current_hp, conditions, physical_description, personality_traits, ideals, bonds, flaws, player_description, notes")
+    .select("id, name, pronouns, level, unspent_levels, experience_points, subrace, species_id, max_hp, current_hp, conditions, physical_description, personality_traits, ideals, bonds, flaws, player_description, notes")
     .eq("id", id)
     .eq("campaign_id", campaignId)
     .maybeSingle();
@@ -81,9 +81,10 @@ export async function loadPartyMember(admin: SupabaseClient, campaignId: string,
   const composed = typeof stored === "number" ? playerHpMax(sheets, id, { max_hp: stored, conditions: Array.isArray(data.conditions) ? (data.conditions as AppliedCondition[]) : [] }) : null;
   const max = composed === null ? stored : composed.max;
   let mayLevelUp: PlayerCharacter["mayLevelUp"] = null;
-  if (typeof level === "number" && level > 0) {
+  // Told ready only when the character holds a level to spend (#1298); experience and the party level are the DM's cue.
+  if (typeof level === "number" && level > 0 && readyToLevelUp(typeof data.unspent_levels === "number" ? data.unspent_levels : 0)) {
     try {
-      mayLevelUp = await levelUpReason(admin, campaignId, level, typeof data.experience_points === "number" ? data.experience_points : 0);
+      mayLevelUp = await levelUpReason(admin, campaignId);
     } catch (err) {
       // A turn goes on without it: the sheet still offers Level Up, the Narrator only misses marking the moment.
       console.error("agent-turn: reading whether the character may level up failed:", err);
@@ -103,16 +104,10 @@ export async function loadPartyMember(admin: SupabaseClient, campaignId: string,
   };
 }
 
-/** Whether a character may level up, by the campaign's own way of levelling: the same rule the sheet reads. */
-async function levelUpReason(admin: SupabaseClient, campaignId: string, level: number, experiencePoints: number): Promise<"milestone" | "experience" | null> {
-  const [campaign, rule] = await Promise.all([
-    admin.from("campaigns").select("party_level").eq("id", campaignId).maybeSingle(),
-    admin.from("campaign_rules").select("enabled").eq("campaign_id", campaignId).eq("rule_key", "xp_levelling").maybeSingle(),
-  ]);
-  if (campaign.error) throw campaign.error;
+/** The campaign's own way of levelling, which the Narrator words a held level by: the same rule the sheet reads. */
+async function levelUpReason(admin: SupabaseClient, campaignId: string): Promise<"milestone" | "experience"> {
+  const rule = await admin.from("campaign_rules").select("enabled").eq("campaign_id", campaignId).eq("rule_key", "xp_levelling").maybeSingle();
   if (rule.error) throw rule.error;
   // No rule row means the rule's default, which is off: the campaign levels by milestone.
-  const mode = rule.data?.enabled === true ? "experience" : "milestone";
-  const partyLevel = typeof campaign.data?.party_level === "number" ? campaign.data.party_level : null;
-  return readyToLevelUp({ mode, level, experiencePoints, partyLevel }) ? mode : null;
+  return rule.data?.enabled === true ? "experience" : "milestone";
 }

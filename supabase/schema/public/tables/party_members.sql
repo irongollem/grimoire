@@ -57,7 +57,6 @@ CREATE TABLE public.party_members (
     gender text,
     pronouns text,
     physical_description text,
-    level_choices jsonb DEFAULT '{}'::jsonb NOT NULL,
     owner_user_id uuid,
     is_dm_managed boolean DEFAULT false NOT NULL,
     wildshape_state jsonb,
@@ -80,7 +79,6 @@ CREATE TABLE public.party_members (
     ai_speaks boolean DEFAULT false NOT NULL,
     ai_stands_in boolean DEFAULT false NOT NULL,
     days_without_food smallint DEFAULT 0 NOT NULL,
-    unspent_levels integer DEFAULT 0 NOT NULL,
     spell_slots_used jsonb DEFAULT '{}'::jsonb NOT NULL,
     temporary_spell_slots jsonb DEFAULT '{}'::jsonb NOT NULL,
     resources_used jsonb DEFAULT '{}'::jsonb NOT NULL,
@@ -93,8 +91,7 @@ CREATE TABLE public.party_members (
     CONSTRAINT party_members_ruleset_check CHECK ((ruleset = ANY (ARRAY['2014'::text, '2024'::text]))),
     CONSTRAINT party_members_senses_length CHECK (((senses IS NULL) OR (char_length(senses) <= 200))),
     CONSTRAINT party_members_spell_slots_used_object CHECK ((jsonb_typeof(spell_slots_used) = 'object'::text)),
-    CONSTRAINT party_members_temporary_spell_slots_object CHECK ((jsonb_typeof(temporary_spell_slots) = 'object'::text)),
-    CONSTRAINT party_members_unspent_levels_check CHECK (((unspent_levels >= 0) AND (unspent_levels <= 20)))
+    CONSTRAINT party_members_temporary_spell_slots_object CHECK ((jsonb_typeof(temporary_spell_slots) = 'object'::text))
 );
 
 --
@@ -185,6 +182,16 @@ ALTER TABLE ONLY public.party_members
     ADD CONSTRAINT party_members_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 --
+-- Name: party_members party_members_arrival_levels_insert; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE CONSTRAINT TRIGGER party_members_arrival_levels_insert AFTER INSERT ON public.party_members DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION private.settle_arrival_levels();
+
+--
+-- Name: party_members party_members_arrival_levels_move; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE CONSTRAINT TRIGGER party_members_arrival_levels_move AFTER UPDATE OF campaign_id ON public.party_members DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((new.campaign_id IS NOT NULL) AND (new.campaign_id IS DISTINCT FROM old.campaign_id))) EXECUTE FUNCTION private.settle_arrival_levels();
+
+--
 -- Name: party_members party_members_entity_mentions; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER party_members_entity_mentions AFTER INSERT OR DELETE OR UPDATE OF physical_description, personality_traits, ideals, bonds, flaws, notes, campaign_id ON public.party_members FOR EACH ROW EXECUTE FUNCTION private.sync_entity_mentions('party-member', 'physical_description', 'personality_traits', 'ideals', 'bonds', 'flaws', 'notes');
@@ -240,11 +247,6 @@ CREATE TRIGGER party_members_inherit_truths_insert AFTER INSERT ON public.party_
 CREATE TRIGGER party_members_inherit_truths_move AFTER UPDATE OF campaign_id ON public.party_members FOR EACH ROW WHEN ((new.campaign_id IS DISTINCT FROM old.campaign_id)) EXECUTE FUNCTION private.party_inherits_truths();
 
 --
--- Name: party_members party_members_level_cap; Type: TRIGGER; Schema: public; Owner: -
---
-CREATE CONSTRAINT TRIGGER party_members_level_cap AFTER INSERT OR UPDATE OF unspent_levels ON public.party_members DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION private.guard_level_cap();
-
---
 -- Name: party_members party_members_reset_ai_play; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER party_members_reset_ai_play BEFORE UPDATE OF campaign_id, owner_user_id ON public.party_members FOR EACH ROW EXECUTE FUNCTION private.reset_party_member_ai_play();
@@ -257,7 +259,7 @@ CREATE TRIGGER party_members_review_content_insert AFTER INSERT ON public.party_
 --
 -- Name: party_members party_members_review_content_update; Type: TRIGGER; Schema: public; Owner: -
 --
-CREATE TRIGGER party_members_review_content_update AFTER UPDATE ON public.party_members FOR EACH ROW WHEN (((new.campaign_id IS DISTINCT FROM old.campaign_id) OR (new.owner_user_id IS DISTINCT FROM old.owner_user_id) OR (new.species_id IS DISTINCT FROM old.species_id) OR (new.background_id IS DISTINCT FROM old.background_id) OR ((new.class_choices -> 'feats'::text) IS DISTINCT FROM (old.class_choices -> 'feats'::text)) OR ((new.class_choices -> 'granted_features'::text) IS DISTINCT FROM (old.class_choices -> 'granted_features'::text)) OR (new.level_choices IS DISTINCT FROM old.level_choices))) EXECUTE FUNCTION public.review_content_of_party_member();
+CREATE TRIGGER party_members_review_content_update AFTER UPDATE ON public.party_members FOR EACH ROW WHEN (((new.campaign_id IS DISTINCT FROM old.campaign_id) OR (new.owner_user_id IS DISTINCT FROM old.owner_user_id) OR (new.species_id IS DISTINCT FROM old.species_id) OR (new.background_id IS DISTINCT FROM old.background_id) OR ((new.class_choices -> 'feats'::text) IS DISTINCT FROM (old.class_choices -> 'feats'::text)) OR ((new.class_choices -> 'granted_features'::text) IS DISTINCT FROM (old.class_choices -> 'granted_features'::text)))) EXECUTE FUNCTION public.review_content_of_party_member();
 
 --
 -- Name: party_members party_members_set_ruleset; Type: TRIGGER; Schema: public; Owner: -
@@ -414,11 +416,6 @@ COMMENT ON COLUMN public.party_members.spell_slots_used IS 'Spell slots spent, b
 -- Name: COLUMN party_members.temporary_spell_slots; Type: COMMENT; Schema: public; Owner: -
 --
 COMMENT ON COLUMN public.party_members.temporary_spell_slots IS 'Spell slots made until the next long rest (Flexible Casting), by slot level.';
-
---
--- Name: COLUMN party_members.unspent_levels; Type: COMMENT; Schema: public; Owner: -
---
-COMMENT ON COLUMN public.party_members.unspent_levels IS 'Levels the character holds and has not given to a class. Its level is the sum of its character_classes rows plus this (public.level).';
 
 --
 -- Name: TABLE party_members; Type: ACL; Schema: public; Owner: -

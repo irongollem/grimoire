@@ -31,7 +31,7 @@ begin
     raise exception 'apply_de_level: a character''s last class level is not taken back here' using errcode = '22023';
   end if;
 
-  if not private.undo_top_level(p_member_id, false) then
+  if not private.undo_top_level(p_member_id) then
     raise exception 'apply_de_level: level % has no record to take back', v_spent using errcode = '22023';
   end if;
 end;

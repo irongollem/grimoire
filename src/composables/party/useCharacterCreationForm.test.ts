@@ -59,7 +59,7 @@ describe("resolveCharacterPlacement", () => {
 });
 
 describe("createDestination", () => {
-  const base = { landedCampaignId: "c1", isDmCreate: false, levelUp: false, benched: false, characterId: "m1" };
+  const base = { landedCampaignId: "c1", isDmCreate: false };
 
   it("sends a character that stayed in the pool to the pool", () => {
     expect(createDestination({ ...base, landedCampaignId: null })).toEqual({ name: "play-home" });
@@ -69,14 +69,8 @@ describe("createDestination", () => {
     expect(createDestination({ ...base, isDmCreate: true })).toEqual({ path: "/party" });
   });
 
-  it("levels up a seated character on request", () => {
-    expect(createDestination({ ...base, levelUp: true })).toEqual({
-      path: "/play/character/levelup?targetLevel=2&memberId=m1",
-    });
-  });
-
-  it("sends a benched character to Champions, where its notice is, even when a level up was asked for", () => {
-    expect(createDestination({ ...base, levelUp: true, benched: true })).toEqual({ name: "play-champions" });
+  it("sends a player's seated character to Champions, where a benched one's notice is", () => {
+    expect(createDestination(base)).toEqual({ name: "play-champions" });
   });
 });
 
@@ -99,7 +93,7 @@ describe("editing a saved character", () => {
     expect(columns).toEqual({ player_name: "Samantha", wis: 18 });
   });
 
-  it("never writes a level: it is derived from the class rows and unspent levels, and the column does not exist", () => {
+  it("never writes a level: it is derived from the class rows and the levels held, and the column does not exist", () => {
     // `level` left party_members; a payload that carries it fails the whole write (PGRST204).
     expect(build(draftOf(baseForm()))).not.toHaveProperty("level");
     expect(changedEditColumns(draftOf(baseForm({ wis: 18 })), draftOf(baseForm()), build)).not.toHaveProperty("level");

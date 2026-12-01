@@ -11,7 +11,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(29);
+select plan(30);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data) values
   ('91306000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
@@ -26,15 +26,21 @@ create function pg_temp.entry(p_class text, p_new boolean, p_hp integer, p_extra
     'swaps', '{}'::jsonb), 'skills', '{}'::jsonb, 'masteries', jsonb_build_object('added', '[]'::jsonb, 'removed', '[]'::jsonb)) || p_extra;
 $$;
 
+-- The records of the levels a character has spent, by level.
+create function pg_temp.spent(p_member uuid, p_levels jsonb) returns void language sql as $$
+  insert into public.level_grants (party_member_id, source, level, record)
+  select p_member, 'start', k::smallint, v from jsonb_each(p_levels) as e(k, v);
+$$;
+
 -- e1. Level 1 Wizard (saves int, wis; arcana); 2 Fighter (new: athletics, a mastery); 3 Wizard; 4 Fighter (+2 STR, a
 -- feat, a pick); 5 Wizard (a learned spell).
 insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset, max_hp, current_hp, str, "int",
-  saving_throw_proficiencies, skill_proficiencies, weapon_masteries, class_choices, level_choices) values
+  saving_throw_proficiencies, skill_proficiencies, weapon_masteries, class_choices) values
   ('91306000-0000-4000-8000-0000000000e1', '91306000-0000-4000-8000-000000000001', '91306000-0000-4000-8000-000000000001', null,
    'Mixed', '2024', 30, 30, 16, 14, array['int', 'wis'],
    '{"arcana": "proficient", "athletics": "proficient"}'::jsonb, array['longsword'],
-   '{"feats": ["origin-feat", "tough"], "fighting_style": ["defense"]}'::jsonb,
-   jsonb_build_object(
+   '{"feats": ["origin-feat", "tough"], "fighting_style": ["defense"]}'::jsonb);
+select pg_temp.spent('91306000-0000-4000-8000-0000000000e1', jsonb_build_object(
      '1', pg_temp.entry('Wizard', true, -2, '{"saves": ["int", "wis"], "skills": {"arcana": {"from": null, "to": "proficient"}}}'),
      '2', pg_temp.entry('Fighter', true, 8, '{"skills": {"athletics": {"from": null, "to": "proficient"}}, "masteries": {"added": ["longsword"], "removed": []}}'),
      '3', pg_temp.entry('Wizard', false, 5),
@@ -55,7 +61,7 @@ select is(private.undo_levels_down_to('91306000-0000-4000-8000-0000000000e1', 2)
 -- Bug caught: only the removed class's levels coming off, leaving the later Wizard levels built on top of it.
 select is((select array_agg(class_name || ' ' || levels) from public.character_classes
             where party_member_id = '91306000-0000-4000-8000-0000000000e1'), array['Wizard 1'], 'the character is Wizard 1');
-select is((select unspent_levels from public.party_members where id = '91306000-0000-4000-8000-0000000000e1'), 4,
+select is((select public.unspent_levels(pm) from public.party_members pm where pm.id = '91306000-0000-4000-8000-0000000000e1'), 4,
   'its four undone levels are unspent, so it keeps its level');
 select is((select public.level(pm) from public.party_members pm where pm.id = '91306000-0000-4000-8000-0000000000e1'), 5,
   'and is still level 5');
@@ -92,10 +98,10 @@ select is((select max_hp from public.party_members where id = '91306000-0000-400
   'and touches nothing it has no record of');
 
 -- e3. Cleric 3 with a subclass chosen at level 1.
-insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset, max_hp, current_hp, level_choices) values
+insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset, max_hp, current_hp) values
   ('91306000-0000-4000-8000-0000000000e3', '91306000-0000-4000-8000-000000000001', '91306000-0000-4000-8000-000000000001', null,
-   'Priest', '2024', 20, 20,
-   jsonb_build_object('1', pg_temp.entry('Cleric', true, 0, '{"subclass": "Zzs Domain"}'),
+   'Priest', '2024', 20, 20);
+select pg_temp.spent('91306000-0000-4000-8000-0000000000e3', jsonb_build_object('1', pg_temp.entry('Cleric', true, 0, '{"subclass": "Zzs Domain"}'),
                       '2', pg_temp.entry('Cleric', false, 5), '3', pg_temp.entry('Cleric', false, 5)));
 insert into public.character_classes (id, party_member_id, class_name, levels, is_primary, class_definition_id, class_definition_kind) values
   ('91306000-0000-4000-8000-0000000000a4', '91306000-0000-4000-8000-0000000000e3', 'Cleric', 3, true, pg_temp.def('Cleric'), 'system');
@@ -106,23 +112,24 @@ select ok(not exists (select 1 from public.character_classes where party_member_
 -- ── apply_de_level: the same undo, without the refund ────────────────────────
 -- e4 Fighter 1 (its record is there)        e5 Fighter 2, level 2 has no record
 -- e6 Fighter 3 with a record on 3 (+5 HP), 1 unspent level, two Second Winds spent
-insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset, max_hp, current_hp, unspent_levels,
-  resources_used, level_choices) values
+insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset, max_hp, current_hp,
+  resources_used) values
   ('91306000-0000-4000-8000-0000000000e4', '91306000-0000-4000-8000-000000000001', '91306000-0000-4000-8000-000000000001', null,
-   'One', '2024', 10, 10, 0, '{}'::jsonb, jsonb_build_object('1', pg_temp.entry('Fighter', true, 10))),
+   'One', '2024', 10, 10, '{}'::jsonb),
   ('91306000-0000-4000-8000-0000000000e5', '91306000-0000-4000-8000-000000000001', '91306000-0000-4000-8000-000000000001', null,
-   'Unrecorded', '2024', 20, 20, 0, '{}'::jsonb, jsonb_build_object('1', pg_temp.entry('Fighter', true, 10))),
+   'Unrecorded', '2024', 20, 20, '{}'::jsonb),
   ('91306000-0000-4000-8000-0000000000e6', '91306000-0000-4000-8000-000000000001', '91306000-0000-4000-8000-000000000001', null,
-   'Three', '2024', 30, 30, 1,
-   '{"second_wind": {"used": 2, "rest": "short"}}'::jsonb,
-   jsonb_build_object('1', pg_temp.entry('Fighter', true, 10), '2', pg_temp.entry('Fighter', false, 5), '3', pg_temp.entry('Fighter', false, 5)));
+   'Three', '2024', 30, 30,
+   '{"second_wind": {"used": 2, "rest": "short"}}'::jsonb);
+select pg_temp.spent('91306000-0000-4000-8000-0000000000e4', jsonb_build_object('1', pg_temp.entry('Fighter', true, 10)));
+-- e5's level 2 has no record: it is spent, and nothing says what it gave.
+select pg_temp.spent('91306000-0000-4000-8000-0000000000e5', jsonb_build_object('1', pg_temp.entry('Fighter', true, 10)));
+select pg_temp.spent('91306000-0000-4000-8000-0000000000e6', jsonb_build_object('1', pg_temp.entry('Fighter', true, 10), '2', pg_temp.entry('Fighter', false, 5), '3', pg_temp.entry('Fighter', false, 5)));
+select private.add_levels('91306000-0000-4000-8000-0000000000e6', 1, 'start', null);
 insert into public.character_classes (id, party_member_id, class_name, levels, is_primary, class_definition_id, class_definition_kind) values
   ('91306000-0000-4000-8000-0000000000a5', '91306000-0000-4000-8000-0000000000e4', 'Fighter', 1, true, pg_temp.def('Fighter'), 'system'),
   ('91306000-0000-4000-8000-0000000000a6', '91306000-0000-4000-8000-0000000000e5', 'Fighter', 2, true, pg_temp.def('Fighter'), 'system'),
   ('91306000-0000-4000-8000-0000000000a7', '91306000-0000-4000-8000-0000000000e6', 'Fighter', 3, true, pg_temp.def('Fighter'), 'system');
--- e5's level 2 has no record.
-update public.party_members set level_choices = level_choices - '2' where id = '91306000-0000-4000-8000-0000000000e5';
-
 set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"91306000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 
@@ -146,11 +153,15 @@ select is((select levels from public.character_classes where id = '91306000-0000
 select lives_ok($$
   select public.apply_de_level('91306000-0000-4000-8000-0000000000e6', (select sum(levels)::int from public.character_classes where party_member_id = '91306000-0000-4000-8000-0000000000e6'))
 $$, 'a de-level of a recorded level runs');
--- Bug caught: the de-level refunding the level as unspent, as a class removal does; a de-level is a correction.
-select is((select unspent_levels from public.party_members where id = '91306000-0000-4000-8000-0000000000e6'), 1,
-  'the level is taken away, not refunded');
-select is((select public.level(pm) from public.party_members pm where pm.id = '91306000-0000-4000-8000-0000000000e6'), 3,
-  'so the character is one level lower (Fighter 2 and the unspent level it already held)');
+-- Bug caught: a de-level that drops the level for good. A level taken back off the sheet is the character's still, unspent
+-- (#1298); the DM takes it back from the character separately.
+select is((select public.unspent_levels(pm) from public.party_members pm where pm.id = '91306000-0000-4000-8000-0000000000e6'), 2,
+  'the level comes back unspent, beside the one the character already held');
+select is((select public.level(pm) from public.party_members pm where pm.id = '91306000-0000-4000-8000-0000000000e6'), 4,
+  'so the character is still level 4 (Fighter 2 and two unspent levels)');
+-- Bug caught: the freed level keeping the record of what it gave, so spending it again would undo the old level's picks twice.
+select is((select count(*)::int from public.level_grants where party_member_id = '91306000-0000-4000-8000-0000000000e6' and level is null and record is not null), 0,
+  'and the level given back carries no record');
 select is((select max_hp from public.party_members where id = '91306000-0000-4000-8000-0000000000e6'), 25,
   'the HP the level recorded comes off, not a number the client picked');
 -- Bug caught: a level taken back giving the character its spent uses again.

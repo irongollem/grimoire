@@ -63,6 +63,8 @@ insert into live_sync_doorbell (name) values
   ('quest_clocks'), ('character_classes'), ('character_spells'),
   -- The private backstory opening rings its character's campaign (#1290).
   ('party_member_backstories'),
+  -- The levels a character holds, spent and unspent, ring its campaign (#1298).
+  ('level_grants'),
   -- Play state (#1033 wave 1).
   ('reveals'),
   ('player_npc_ratings'), ('npc_favors'), ('faction_party_members'),

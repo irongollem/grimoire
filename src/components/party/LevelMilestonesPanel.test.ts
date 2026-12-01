@@ -10,7 +10,13 @@ const mocks = vi.hoisted(() => ({
   confirmResult: true,
   partyLevel: 3 as number | null,
   toastError: vi.fn(),
+  levels: [] as number[],
 }));
+
+vi.mock("@/composables/party/useActiveParty", async () => {
+  const { computed } = await import("vue");
+  return { useActiveParty: () => ({ data: computed(() => mocks.levels.map((level, i) => ({ id: `m${i}`, level }))) }) };
+});
 
 vi.mock("@/composables/party/useLevelMilestones", async () => {
   const { computed } = await import("vue");
@@ -48,7 +54,7 @@ const level4: LevelMilestone = {
 
 const mountPanel = () =>
   mount(LevelMilestonesPanel, {
-    global: { stubs: { RouterLink: RouterLinkStub, LevelMilestoneEditor: true } },
+    global: { stubs: { RouterLink: RouterLinkStub, LevelMilestoneEditor: true, LevelGrantDialog: true } },
   });
 
 describe("LevelMilestonesPanel", () => {
@@ -59,6 +65,7 @@ describe("LevelMilestonesPanel", () => {
     mocks.toastError.mockReset();
     mocks.confirmResult = true;
     mocks.partyLevel = 3;
+    mocks.levels = [];
   });
 
   it("counts done items against what the milestone needs, not against the whole list", () => {
@@ -94,5 +101,21 @@ describe("LevelMilestonesPanel", () => {
     (select.element as HTMLSelectElement).selectedIndex = 0;
     await select.trigger("change");
     expect(mocks.updateCampaign).toHaveBeenCalledWith({ id: "c1", update: { party_level: null } });
+  });
+
+  // Bug: the panel never said the party had moved on, so a DM who hit a milestone had no pointer to the tool.
+  it("says the party has reached its level and how many characters are below it", () => {
+    mocks.levels = [2, 3, 5];
+    const text = mountPanel().get('[data-testid="party-ahead"]').text();
+    expect(text).toContain("The party has reached level 3.");
+    expect(text).toContain("1 character is below it");
+  });
+
+  it("says nothing when no one is below the party level or none is set", () => {
+    mocks.levels = [3, 4];
+    expect(mountPanel().find('[data-testid="party-ahead"]').exists()).toBe(false);
+    mocks.partyLevel = null;
+    mocks.levels = [1];
+    expect(mountPanel().find('[data-testid="party-ahead"]').exists()).toBe(false);
   });
 });

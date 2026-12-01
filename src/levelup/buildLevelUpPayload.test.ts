@@ -64,7 +64,7 @@ function baseInput(overrides: Partial<BuildLevelUpPayloadInput> = {}): BuildLeve
 }
 
 describe("buildLevelUpPayload", () => {
-  it("sets core party_members fields and always records level_choices", () => {
+  it("sets core party_members fields and always records the level", () => {
     const { memberUpdate } = buildLevelUpPayload(baseInput());
     // `level` is derived by the database; sending it would fail the write (the column does not exist).
     expect(memberUpdate).not.toHaveProperty("level");
@@ -74,19 +74,19 @@ describe("buildLevelUpPayload", () => {
     expect(memberUpdate.current_hp).toBe(26);
     // The hit dice are the class rows' (levels less hit_dice_used), which the database keeps: neither the member update nor an added class carries them.
     expect(memberUpdate).not.toHaveProperty("hit_dice_remaining");
-    // level_choices is folded into the single atomic update, keyed by new level.
-    expect(memberUpdate.level_choices).toMatchObject({
-      4: { class_name: "Ranger", is_new_class: false, hp_gained: 6 },
-    });
+    // The level's entry is folded into the single atomic update; the database files it under the grant it spends.
+    expect(memberUpdate.level_record).toMatchObject({ class_name: "Ranger", is_new_class: false, hp_gained: 6 });
+    // Catches sending the whole history again: the column is gone, so the write would be refused.
+    expect(memberUpdate).not.toHaveProperty("level_choices");
   });
 
-  it("spends a held level: keys level_choices by the spent ordinal and leaves the level to the database", () => {
+  it("spends a held level: sends that level's one record and leaves the level to the database", () => {
     // Level 5 with 2 unspent: three levels sit on class rows, so this pass spends the fourth.
     const { memberUpdate, classOp } = buildLevelUpPayload(
       baseInput({ member: member({ level: 5, unspent_levels: 2 } as unknown as Partial<PartyMember>), nextLevel: 4 }),
     );
     expect(memberUpdate).not.toHaveProperty("level");
-    expect(Object.keys(memberUpdate.level_choices as object)).toEqual(["4"]);
+    expect(memberUpdate.level_record).toMatchObject({ class_name: "Ranger" });
     expect(classOp).toEqual({ op: "update", id: "cc1", levels: 4 });
   });
 
@@ -167,7 +167,7 @@ describe("buildLevelUpPayload", () => {
   it("applies the capped ability increases and keeps them in the level's record", () => {
     const { memberUpdate } = buildLevelUpPayload(baseInput({ picks: increase({ dex: 2 }) }));
     expect(memberUpdate.dex).toBe(14); // 12 + 2
-    expect((memberUpdate.level_choices as Record<number, unknown>)[4]).toMatchObject({
+    expect((memberUpdate.level_record as unknown)).toMatchObject({
       record: { abilityIncreases: { dex: 2 } },
     });
   });
@@ -188,7 +188,7 @@ describe("buildLevelUpPayload", () => {
     expect(memberUpdate.max_hp).toBe(30); // 20 + 6 hpGain + 4 retro
     expect(memberUpdate.current_hp).toBe(30);
     // Bug caught (#1309): the record held the roll alone, so taking the level back left the retro HP on the sheet.
-    const entry = (memberUpdate.level_choices as Record<number, LevelChoiceEntry>)[4];
+    const entry = (memberUpdate.level_record as LevelChoiceEntry);
     expect(entry.hp_gained).toBe(10);
   });
 
@@ -233,9 +233,9 @@ describe("buildLevelUpPayload", () => {
     expect(classOp).toEqual({ op: "update", id: "cc1", levels: 3 });
     // Nor does the name leak into the choice records, where it would outlive no definition.
     const classChoices = memberUpdate.class_choices as { subclass?: string } | undefined;
-    const levelChoices = memberUpdate.level_choices as Record<number, { subclass?: string }>;
+    const levelRecord = memberUpdate.level_record as { subclass?: string };
     expect(classChoices?.subclass).toBeUndefined();
-    expect(levelChoices[4].subclass).toBeUndefined();
+    expect(levelRecord.subclass).toBeUndefined();
   });
 
   it("adds a classless character's first class at level 1, however many levels it holds", () => {
@@ -264,7 +264,7 @@ describe("buildLevelUpPayload", () => {
       sort_order: 0,
     });
     expect(memberUpdate).not.toHaveProperty("level");
-    expect(Object.keys(memberUpdate.level_choices as object)).toEqual(["1"]);
+    expect(memberUpdate.level_record).toMatchObject({ class_name: "Fighter", is_new_class: true });
   });
 
   it("refuses to add a class that resolved to no definition", () => {
@@ -302,10 +302,10 @@ describe("buildLevelUpPayload", () => {
 
   // Bug caught (#1309): a variant outlived the level that chose it, because the level did not record it.
   it("records the subclass option chosen at this level, so a de-level clears it", () => {
-    const withVariant = buildLevelUpPayload(baseInput({ subclassVariant: "Forest" })).memberUpdate.level_choices as Record<number, LevelChoiceEntry>;
-    expect(withVariant[4].subclass_variant).toBe("Forest");
-    const without = buildLevelUpPayload(baseInput()).memberUpdate.level_choices as Record<number, LevelChoiceEntry>;
-    expect(without[4]).not.toHaveProperty("subclass_variant");
+    const withVariant = buildLevelUpPayload(baseInput({ subclassVariant: "Forest" })).memberUpdate.level_record as LevelChoiceEntry;
+    expect(withVariant.subclass_variant).toBe("Forest");
+    const without = buildLevelUpPayload(baseInput()).memberUpdate.level_record as LevelChoiceEntry;
+    expect(without).not.toHaveProperty("subclass_variant");
   });
 
   it("never writes the subclass into class_choices; the class row is its home", () => {
@@ -341,7 +341,7 @@ describe("buildLevelUpPayload", () => {
     expect(memberUpdate.skill_proficiencies).toEqual({ stealth: "expertise", nature: "proficient" });
     expect(memberUpdate.tool_proficiencies).toEqual(["Thieves' Tools", "Herbalism Kit"]);
     expect(memberUpdate.languages).toEqual(["Common", "Elvish"]);
-    const entry = (memberUpdate.level_choices as Record<number, { skills: unknown; granted_profs?: unknown }>)[4];
+    const entry = (memberUpdate.level_record as { skills: unknown; granted_profs?: unknown });
     expect(entry.skills).toEqual({ nature: { from: null, to: "proficient" } });
     expect(entry.granted_profs).toEqual({ tools: ["Herbalism Kit"], languages: ["Elvish"] });
   });
@@ -369,13 +369,13 @@ describe("buildLevelUpPayload", () => {
   // Bug caught (#1309): an invocation's spell stayed on the sheet after its level was taken back, unrecorded.
   it("records the spell an invocation added with the level, unless the sheet already held it", () => {
     const pick = { ...noPicks, record: { ...noPicks.record, choices: { eldritch_invocations: { added: ["Armor of Shadows"], removed: [] } } } };
-    const fresh = buildLevelUpPayload(baseInput({ picks: pick })).memberUpdate.level_choices as Record<number, LevelChoiceEntry>;
-    expect(fresh[4].feature_spells).toEqual(["srd_srd_mage_armor"]);
-    const held = buildLevelUpPayload(baseInput({ picks: pick, existingSpellIds: new Set(["srd_srd_mage_armor"]) })).memberUpdate.level_choices as Record<number, LevelChoiceEntry>;
-    expect(held[4]).not.toHaveProperty("feature_spells");
+    const fresh = buildLevelUpPayload(baseInput({ picks: pick })).memberUpdate.level_record as LevelChoiceEntry;
+    expect(fresh.feature_spells).toEqual(["srd_srd_mage_armor"]);
+    const held = buildLevelUpPayload(baseInput({ picks: pick, existingSpellIds: new Set(["srd_srd_mage_armor"]) })).memberUpdate.level_record as LevelChoiceEntry;
+    expect(held).not.toHaveProperty("feature_spells");
   });
 
-  it("records the subclass taken at this level in its level_choices entry", () => {
+  it("records the subclass taken at this level in its level record", () => {
     const { memberUpdate } = buildLevelUpPayload(
       baseInput({
         needsSubclassChoice: true,
@@ -384,7 +384,7 @@ describe("buildLevelUpPayload", () => {
         chosenExistingEntry: { id: "cc1", levels: 2, class_definition_id: "def-existing", subclass_name: null, is_primary: true },
       }),
     );
-    expect((memberUpdate.level_choices as Record<number, { subclass?: string }>)[4].subclass).toBe("Beast Master");
+    expect((memberUpdate.level_record as { subclass?: string }).subclass).toBe("Beast Master");
   });
 
   it("does not add a feature's spell pick that an invocation granted this level", () => {
@@ -426,7 +426,7 @@ describe("buildLevelUpPayload", () => {
       }),
     );
     expect(spellRows).toContainEqual({ spell_id: "srd_guidance", is_prepared: true, always_prepared: true });
-    const entry = (memberUpdate.level_choices as Record<number, { feature_spells?: string[] }>)[4];
+    const entry = (memberUpdate.level_record as { feature_spells?: string[] });
     expect(entry.feature_spells).toEqual(["srd_guidance"]);
   });
 });
@@ -517,21 +517,21 @@ describe("a first class", () => {
   it("applies the definition's saves the character lacks and records exactly those", () => {
     const { memberUpdate } = buildLevelUpPayload(firstClassInput());
     expect(memberUpdate.saving_throw_proficiencies).toEqual(["wis", "str"]);
-    expect((memberUpdate.level_choices as Record<number, { saves?: string[] }>)[1].saves).toEqual(["str"]);
+    expect((memberUpdate.level_record as { saves?: string[] }).saves).toEqual(["str"]);
   });
 
   // Bug caught (#1309): a later class's level handed out saving throws (5e gives them to the first class only).
   it("gives a multiclass level no saves", () => {
     const { memberUpdate } = buildLevelUpPayload(baseInput({ firstClass: null }));
     expect(memberUpdate).not.toHaveProperty("saving_throw_proficiencies");
-    expect((memberUpdate.level_choices as Record<number, { saves?: string[] }>)[4].saves).toBeUndefined();
+    expect((memberUpdate.level_record as { saves?: string[] }).saves).toBeUndefined();
   });
 
   // Bug caught (#1309): the picks were applied but not recorded, so a de-level left the class's skills behind.
   it("applies the skill picks and records them as proficient from nothing", () => {
     const { memberUpdate } = buildLevelUpPayload(firstClassInput());
     expect(memberUpdate.skill_proficiencies).toEqual({ perception: "proficient", athletics: "proficient", history: "proficient" });
-    const entry = (memberUpdate.level_choices as Record<number, { skills: Record<string, unknown> }>)[1];
+    const entry = (memberUpdate.level_record as { skills: Record<string, unknown> });
     expect(entry.skills).toEqual({ athletics: { from: null, to: "proficient" }, history: { from: null, to: "proficient" } });
   });
 
@@ -540,7 +540,7 @@ describe("a first class", () => {
   it("records the change from the classless max HP so the de-level lands on it", () => {
     const { memberUpdate } = buildLevelUpPayload(firstClassInput());
     expect(memberUpdate.max_hp).toBe(12);
-    expect((memberUpdate.level_choices as Record<number, { hp_gained: number }>)[1].hp_gained).toBe(4);
+    expect((memberUpdate.level_record as { hp_gained: number }).hp_gained).toBe(4);
   });
 
   // Bug caught (#1309): a first class whose hit die is smaller than 8 + CON drove current HP below zero.

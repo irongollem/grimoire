@@ -8,18 +8,49 @@ import { levelForXp } from "../types/party.types.ts";
  */
 export type LevellingMode = "experience" | "milestone";
 
-export interface LevelReadinessInput {
+export interface LevelEarnedInput {
   mode: LevellingMode;
+  /** The character's level, with any level it holds and has not spent: a level the DM has granted stops the prompt. */
   level: number;
   experiencePoints: number | null | undefined;
   /** The campaign's party level; null until the DM sets one or a milestone is reached. */
   partyLevel: number | null;
 }
 
-/** Whether a character may level up now. */
-export function readyToLevelUp(input: LevelReadinessInput): boolean {
-  if (input.mode === "experience") return levelForXp(input.experiencePoints ?? 0) > input.level;
-  return input.partyLevel !== null && input.level < input.partyLevel;
+/**
+ * Whether a character may level up now: only when it holds a level to spend (#1298). Experience and milestones do not
+ * make it ready; they are reasons for the DM to grant one (`levelEarned`).
+ */
+export function readyToLevelUp(unspentLevels: number): boolean {
+  return unspentLevels > 0;
+}
+
+/**
+ * Why the DM might grant this character a level, or null when there is no reason. A prompt for the DM, never
+ * readiness: by XP the table's advancement is past the level, by milestone the party level is.
+ */
+export function levelEarned(input: LevelEarnedInput): LevellingMode | null {
+  if (input.mode === "experience") return levelForXp(input.experiencePoints ?? 0) > input.level ? "experience" : null;
+  return input.partyLevel !== null && input.level < input.partyLevel ? "milestone" : null;
+}
+
+/** How many levels a character is below the party level; 0 when it is level with it or the party level is unset. */
+export function levelsBehindParty(input: { level: number; partyLevel: number | null }): number {
+  return input.partyLevel === null ? 0 : Math.max(0, input.partyLevel - input.level);
+}
+
+/** The most levels a character can hold, spent or not. */
+export const MAX_CHARACTER_LEVEL = 20;
+
+/**
+ * The state a character shows in the DM's level-up tool, in words: a level it holds, a level it earned by experience,
+ * how far it is below the party level, or nothing.
+ */
+export function grantNote(input: { unspent: number; earned: LevellingMode | null; behind: number; partyLevel: number | null }): string | null {
+  if (input.unspent > 0) return input.unspent === 1 ? "1 level to spend" : `${input.unspent} levels to spend`;
+  if (input.earned === "experience") return "Earned a level (experience)";
+  if (input.behind > 0 && input.partyLevel !== null) return `Below the party's level ${input.partyLevel}`;
+  return null;
 }
 
 /**
@@ -45,4 +76,21 @@ export function levelUpAction(input: {
   if (!input.ready) return null;
   if (input.viewerIsDm) return dmLevelsUp(input.member, input.viewerId) ? "dm" : null;
   return input.hidePlayerActions ? null : "player";
+}
+
+/**
+ * What a sheet offers when the character has earned a level it does not yet hold (#1298): the DM of a character
+ * nobody else plays gives it ("give"); a player is told their DM hands it out ("wait"); anyone else sees nothing.
+ */
+export function levelGrantAction(input: {
+  ready: boolean;
+  earned: LevellingMode | null;
+  viewerIsDm: boolean;
+  viewerId: string | null;
+  member: { owner_user_id: string | null };
+  hidePlayerActions: boolean;
+}): "give" | "wait" | null {
+  if (input.ready || input.earned === null) return null;
+  if (input.viewerIsDm) return dmLevelsUp(input.member, input.viewerId) ? "give" : null;
+  return input.hidePlayerActions ? null : "wait";
 }

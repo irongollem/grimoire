@@ -109,6 +109,8 @@ insert into public.party_members (id, user_id, campaign_id, name, "int", ruleset
   (pg_temp.u('e2'), pg_temp.u('01'), pg_temp.u('c1'), 'Zzk Soldier', 16, '2014'),
   (pg_temp.u('e3'), pg_temp.u('01'), pg_temp.u('c1'), 'Zzk Plain', 16, '2014'),
   (pg_temp.u('e4'), pg_temp.u('01'), pg_temp.u('c1'), 'Zzk Mage', 16, '2014');
+-- The soldier and the plain fighter each hold the level their level-up would spend.
+select private.add_levels(pg_temp.u(m), 1, 'start', null) from unnest(array['e2', 'e3']) m;
 
 insert into public.character_classes
   (id, party_member_id, class_name, levels, is_primary, class_definition_id, class_definition_kind, subclass_name, subclass_definition_id) values

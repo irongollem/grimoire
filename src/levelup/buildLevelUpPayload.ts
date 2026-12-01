@@ -19,7 +19,6 @@ import type {
   SkillKey,
   PartyMember,
   LevelChoiceEntry,
-  LevelChoices,
 } from "@/types/party.types";
 import type { CharacterSpell } from "@/types/spell.types";
 import type { Json } from "@/types/database.generated";
@@ -82,7 +81,7 @@ type ClassEntryRef = {
 export interface BuildLevelUpPayloadInput {
   member: PartyMember;
   /**
-   * The spent ordinal this pass reaches: levels spent on classes before it, plus one. It keys `level_choices` and
+   * The spent ordinal this pass reaches: levels spent on classes before it, plus one. It names the level whose record this is and
    * sets hit dice and retroactive CON hit points. The character's own level is never sent:
    * the database derives it, and a spend of an unspent level leaves it where it was.
    */
@@ -240,8 +239,8 @@ export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPay
   if (selectedCantripIds.size > 0) choiceEntry.cantrips_learned = [...selectedCantripIds];
   if (newProfsGranted.length > 0) choiceEntry.new_class_profs = newProfsGranted;
   if (savesAdded.length > 0) choiceEntry.saves = savesAdded;
-  const level_choices: LevelChoices = { ...member.level_choices, [nextLevel]: choiceEntry };
-  update.level_choices = level_choices;
+  // The one level's entry: the database files it under the level it becomes (its grant), never the whole history.
+  update.level_record = choiceEntry as unknown as Json;
 
   // character_classes op.
   let classOp: ClassOp | null = null;

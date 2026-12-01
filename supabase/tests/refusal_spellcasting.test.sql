@@ -33,7 +33,7 @@ on conflict (campaign_id, user_id) do update set role = excluded.role;
 
 insert into public.party_members (
   id, user_id, owner_user_id, campaign_id, name, cha,
-  spell_slots_used, resources_used, class_choices, ruleset, level_choices
+  spell_slots_used, resources_used, class_choices, ruleset
 ) values (
   '93610000-0000-4000-8000-0000000000e1', '93610000-0000-4000-8000-000000000002',
   '93610000-0000-4000-8000-000000000002', '93610000-0000-4000-8000-0000000000c1',
@@ -41,11 +41,13 @@ insert into public.party_members (
   '{"spellcasting:1":1}'::jsonb,
   '{"sorcery_points":{"used":4,"rest":"long"}}'::jsonb,
   '{"metamagic_options":["Quickened Spell"]}'::jsonb,
-  '2024',
-  -- Level 7 (the Sorcerer row below) is on record, which is what a de-level takes back.
-  jsonb_build_object('7', jsonb_build_object('class_name', 'Sorcerer', 'is_new_class', false, 'hp_gained', 0,
-    'class_definition_id', (select id::text from public.system_classes where ruleset = '2024' and class_name = 'Sorcerer')))
+  '2024'
 );
+-- Level 7 (the Sorcerer row below) is on record, which is what a de-level takes back; one more level is held unspent, for the level-up.
+insert into public.level_grants (party_member_id, source, level, record)
+values ('93610000-0000-4000-8000-0000000000e1', 'start', 7, jsonb_build_object('class_name', 'Sorcerer', 'is_new_class', false, 'hp_gained', 0,
+    'class_definition_id', (select id::text from public.system_classes where ruleset = '2024' and class_name = 'Sorcerer')));
+select private.add_levels('93610000-0000-4000-8000-0000000000e1', 1, 'start', null);
 
 -- Linking goes through the admission path, as a join does.
 select set_config('grimoire.pm_campaign_transition', 'on', true);

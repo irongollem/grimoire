@@ -153,7 +153,7 @@ describe("the picks of a level", () => {
       ...base, isAddingNewClass: true, chosenExistingEntry: null, newClassName: "Rogue", newClassDefinitionId: "rogue-def",
       newClassDefinitionKind: "system", memberClass: "Rogue", newClassProficiencyGrants: ["Smith's Tools", "Thieves' Tools"],
     }).memberUpdate;
-    const entry = (up.level_choices as PartyMember["level_choices"])[4];
+    const entry = up.level_record as PartyMember["level_choices"][number];
     expect(entry.new_class_profs).toEqual(["Thieves' Tools"]);
   });
 });

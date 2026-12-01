@@ -11,7 +11,6 @@ import { LEVEL_UP_SPELL_REQUIREMENTS_KEY } from "./useLevelUpSpellRequirements";
 
 export interface ConfirmOptions {
   member: PartyMember;
-  targetLevel?: number;
   backRoute?: string;
   /** Called instead of navigating once the level is applied (character creation takes its first class here). */
   onDone?: () => void | Promise<void>;
@@ -19,8 +18,6 @@ export interface ConfirmOptions {
   // Derived state
   /** The spent ordinal after this pass (levels spent on classes, plus one). */
   nextLevel: ComputedRef<number>;
-  /** The character's level once this pass lands: unchanged when it spends a held level. */
-  characterLevelAfter: ComputedRef<number>;
   hpGain: ComputedRef<number>;
   needsSubclassChoice: ComputedRef<boolean>;
   /** What the level's choices resolved to. */
@@ -70,8 +67,8 @@ export function useLevelUpConfirm(opts: ConfirmOptions) {
   async function confirm() {
     error.value = "";
     const {
-      member, targetLevel, backRoute, onDone,
-      nextLevel, characterLevelAfter, hpGain,
+      member, backRoute, onDone,
+      nextLevel, hpGain,
       needsSubclassChoice, picks,
       isAddingNewClass,
       newClassProficiencyGrants, memberClass, chosenExistingEntry,
@@ -146,15 +143,15 @@ export function useLevelUpConfirm(opts: ConfirmOptions) {
         queryClient.invalidateQueries({ queryKey: ["characterSpellsDetails", member.id] }),
       ]);
 
-      // Multi-level loop or done. The parent route refetches the (now updated)
-      // member and re-mounts the wizard for the next level.
+      // Done, or the next held level. The parent route refetches the (now updated)
+      // member and re-mounts the wizard for it.
       if (onDone) {
         await onDone();
-      } else if (targetLevel && characterLevelAfter.value < targetLevel) {
-        // Preserve memberId across the loop — without it the next hop falls back
-        // to auth.linkedPartyMemberId and a DM's XP catch-up jumps to the wrong
-        // (or no) character after level 1.
-        void router.push(`/play/character/levelup?targetLevel=${targetLevel}&memberId=${member.id}`);
+      } else if (member.unspent_levels > 1) {
+        // The character holds more levels (it joined a table above level 1, or the DM gave several): they are spent
+        // one after another. Preserve memberId across the loop — without it the next hop falls back to
+        // auth.linkedPartyMemberId and a DM's catch-up jumps to the wrong (or no) character.
+        void router.push(`/play/character/levelup?memberId=${member.id}`);
       } else {
         void router.push(backRoute ?? "/play/character");
       }

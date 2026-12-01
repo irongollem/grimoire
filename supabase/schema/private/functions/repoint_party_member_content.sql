@@ -40,10 +40,11 @@ begin
       perform set_config('grimoire.spell_limits', coalesce(v_prev_limits, ''), true);
     when 'feat' then
       update public.party_members pm set
-        class_choices = private.class_choices_feat_mapped(pm.class_choices, p_old, p_new),
-        level_choices = private.level_choices_feat_mapped(pm.level_choices, p_old, p_new)
+        class_choices = private.class_choices_feat_mapped(pm.class_choices, p_old, p_new)
        where pm.id = p_party_member_id;
       get diagnostics v_moved = row_count;
+      update public.level_grants g set record = private.level_record_feat_mapped(g.record, p_old, p_new)
+       where g.party_member_id = p_party_member_id and g.record is not null;
     else
       raise exception 'Unknown content kind %', p_kind;
   end case;

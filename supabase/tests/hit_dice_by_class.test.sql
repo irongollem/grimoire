@@ -57,10 +57,10 @@ select is(pg_temp.spent('13233000-0000-4000-8000-0000000000e2'), 'Wizard 0, Figh
 -- ── Taking a level back ─────────────────────────────────────────────────────
 reset role;
 update public.character_classes set hit_dice_used = levels where id = '13233000-0000-4000-8000-0000000000a4';
-update public.party_members set level_choices = jsonb_build_object('6', jsonb_build_object('class_name', 'Fighter', 'is_new_class', false, 'hp_gained', 5,
-  'class_definition_id', (select class_definition_id::text from public.character_classes where id = '13233000-0000-4000-8000-0000000000a4')))
- where id = '13233000-0000-4000-8000-0000000000e2';
-select ok(private.undo_top_level('13233000-0000-4000-8000-0000000000e2', false), 'a level is taken back');
+insert into public.level_grants (party_member_id, source, level, record)
+values ('13233000-0000-4000-8000-0000000000e2', 'start', 6, jsonb_build_object('class_name', 'Fighter', 'is_new_class', false, 'hp_gained', 5,
+  'class_definition_id', (select class_definition_id::text from public.character_classes where id = '13233000-0000-4000-8000-0000000000a4')));
+select ok(private.undo_top_level('13233000-0000-4000-8000-0000000000e2'), 'a level is taken back');
 -- Bug caught: more dice spent than the class has left, which a short rest would read as a negative number.
 select is(pg_temp.spent('13233000-0000-4000-8000-0000000000e2'), 'Wizard 0, Fighter 2', 'and a spent die goes with it when none are left');
 

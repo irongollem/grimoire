@@ -14,44 +14,40 @@ vi.mock("../fightPlayerSheets.ts", () => ({
   }),
 }));
 
-// Whether the Narrator is told the played character may level up (#1021 row 27) is read by the campaign's own way of
-// levelling, as the sheet reads it. What would go wrong silently: a milestone campaign told by XP (or the reverse), or
-// another campaign's party level counted.
+// Whether the Narrator is told the played character may level up (#1298) is read from the levels it holds to spend,
+// worded by the campaign's own way of levelling. What would go wrong silently: XP or a party level above the character
+// read as readiness (they are only the DM's cue), or a held level worded by the wrong rule.
 describe("loadPartyMember: whether the character may level up", () => {
   let fake: SupabaseFake;
   const load = () => loadPartyMember(fake.client as unknown as SupabaseClient, "c1", "m1");
 
-  /** Seeds once per test: the fake adds rows on every seed. Campaign c2 is another campaign at a higher level. */
-  function setup(o: { partyLevel: number | null; xpRule?: boolean; xp?: number }) {
+  function setup(o: { unspent?: number; xpRule?: boolean; xp?: number; partyLevel?: number | null }) {
     fake = createSupabaseFake();
-    fake.seed("party_members", [{ id: "m1", campaign_id: "c1", name: "Wren", level: 3, experience_points: o.xp ?? 0, max_hp: 20, current_hp: 20 }]);
-    fake.seed("campaigns", [
-      { id: "c1", party_level: o.partyLevel },
-      { id: "c2", party_level: 9 },
-    ]);
+    fake.seed("party_members", [{ id: "m1", campaign_id: "c1", name: "Wren", level: 3, unspent_levels: o.unspent ?? 0, experience_points: o.xp ?? 0, max_hp: 20, current_hp: 20 }]);
+    fake.seed("campaigns", [{ id: "c1", party_level: o.partyLevel ?? null }]);
     fake.seed("campaign_rules", o.xpRule === undefined ? [] : [{ campaign_id: "c1", rule_key: "xp_levelling", enabled: o.xpRule }]);
   }
 
-  it("with no rule row the campaign levels by milestone, and a party level above the character makes it ready", async () => {
-    setup({ partyLevel: 4 });
+  it("a held level is told as ready, worded as a milestone when the rule row is absent", async () => {
+    setup({ unspent: 1 });
     expect((await load())?.mayLevelUp).toBe("milestone");
   });
 
-  it("another campaign's party level does not count", async () => {
-    setup({ partyLevel: null });
-    expect((await load())?.mayLevelUp).toBeNull();
-  });
-
-  it("an Experience campaign reads the character's XP and ignores the party level", async () => {
-    setup({ partyLevel: 9, xpRule: true });
-    expect((await load())?.mayLevelUp).toBeNull();
-    // PHB 2014 advancement: 2,700 XP is 4th level.
-    setup({ partyLevel: 9, xpRule: true, xp: 2700 });
+  it("a held level in an Experience campaign is worded by experience", async () => {
+    setup({ unspent: 1, xpRule: true });
     expect((await load())?.mayLevelUp).toBe("experience");
   });
 
+  // Bug: the party level (or the XP) above the character told the Narrator a level was ready that the DM had not given.
+  it("a party level and XP above the character are not readiness without a held level", async () => {
+    setup({ unspent: 0, partyLevel: 9 });
+    expect((await load())?.mayLevelUp).toBeNull();
+    setup({ unspent: 0, xpRule: true, xp: 6500 });
+    expect((await load())?.mayLevelUp).toBeNull();
+  });
+
   it("a failed read leaves the turn its character, only without the level-up line", async () => {
-    setup({ partyLevel: 4 });
+    setup({ unspent: 1 });
     fake.failNext("campaign_rules", { message: "down" });
     const loaded = await load();
     expect(loaded?.name).toBe("Wren");

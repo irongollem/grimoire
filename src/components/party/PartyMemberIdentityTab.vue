@@ -117,10 +117,11 @@
         <p class="text-caption text-muted-foreground/70 italic mt-0.5">
           {{ multiclassLabel
             ? "Class and subclass change by levelling up or down."
-            : "Choose a class by levelling up." }}
+            : "A class is chosen when a level is spent on it." }}
         </p>
       </div>
       <RouterLink
+        v-if="unspentLevels > 0"
         :to="{ name: 'play-character-levelup', query: { memberId } }"
         class="shrink-0 text-caption text-gold-400 hover:text-gold-300 underline italic transition-colors"
         @click="emit('close')"
@@ -193,6 +194,7 @@ const {
   isShapeshifter = false,
   multiclassLabel,
   level,
+  unspentLevels,
   memberId = null,
   profBonus,
   allSpeciesMap,
@@ -210,6 +212,8 @@ const {
   multiclassLabel: string;
   /** The character's level (its class rows plus its unspent levels). */
   level: number;
+  /** The levels it holds and has not spent: the link to spend one shows only while there is one. */
+  unspentLevels: number;
   memberId?: string | null;
   profBonus: number;
   /** map of species id → name for disguise lookup */

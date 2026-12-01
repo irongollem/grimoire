@@ -799,10 +799,12 @@ describe("party_member — ruleset and creation", () => {
     expect(validateFields(member, { notes: "ok" }, { partial: true })).toEqual({ notes: "ok" });
   });
 
-  it("makes a classless level 1: one unspent level, no class row, no level column", async () => {
+  it("makes a classless character: no class row, no level column, and no level written (the database grants the first)", async () => {
     await make({ name: "Ayla", ruleset: "2024" });
     const [member] = fake.rows("party_members");
-    expect(member).toMatchObject({ id: MEMBER, name: "Ayla", ruleset: "2024", unspent_levels: 1, user_id: "dm-1" });
+    expect(member).toMatchObject({ id: MEMBER, name: "Ayla", ruleset: "2024", user_id: "dm-1" });
+    // Catches writing the counter: the column is gone, so the insert would be refused.
+    expect(member).not.toHaveProperty("unspent_levels");
     expect(member).not.toHaveProperty("class");
     expect(member).not.toHaveProperty("level");
     expect(fake.rows("character_classes")).toEqual([]);

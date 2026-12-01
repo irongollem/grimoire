@@ -28,6 +28,8 @@ insert into public.character_classes
 values ('00000000-0000-4000-8000-000000000546', '00000000-0000-4000-8000-000000000544',
   'Sorcerer', 7, true,
   (select id from public.system_classes where ruleset = '2024' and class_name = 'Sorcerer'), 'system');
+-- It holds the level the level-up below spends.
+select private.add_levels('00000000-0000-4000-8000-000000000544', 1, 'start', null);
 
 insert into public.spells (
   id, user_id, campaign_id, name, level, casting_time, range, duration, description,
@@ -92,6 +94,7 @@ insert into public.character_classes
   (id, party_member_id, class_name, levels, is_primary, class_definition_id, class_definition_kind)
 values ('00000000-0000-4000-8000-000000000564', '00000000-0000-4000-8000-000000000563',
   'Sorcerer', 1, true, '00000000-0000-4000-8000-000000000570', 'custom');
+select private.add_levels('00000000-0000-4000-8000-000000000563', 1, 'start', null);
 select is((select spell_count from public.required_level_up_spell_choices(
   '00000000-0000-4000-8000-000000000563', 'Sorcerer', 2, 'custom',
   '00000000-0000-4000-8000-000000000570')), 2,
@@ -229,11 +232,11 @@ $$, 'level-up atomically accepts the exact required spell choices');
 select is((select levels from public.character_classes where id = '00000000-0000-4000-8000-000000000546'),
   8, 'level-up advances the selected source class');
 -- The level-up wizard records the level it took, with the spell it learned; the de-level reads that back.
-update public.party_members set level_choices = jsonb_build_object('8', jsonb_build_object(
+update public.level_grants set record = jsonb_build_object(
   'class_name', 'Sorcerer', 'is_new_class', false, 'hp_gained', 0,
   'class_definition_id', (select class_definition_id::text from public.character_classes where id = '00000000-0000-4000-8000-000000000546'),
-  'spells_learned', jsonb_build_array('00000000-0000-4000-8000-000000000557')))
- where id = '00000000-0000-4000-8000-000000000544';
+  'spells_learned', jsonb_build_array('00000000-0000-4000-8000-000000000557'))
+ where party_member_id = '00000000-0000-4000-8000-000000000544' and level = 8;
 select lives_ok($$ select public.apply_de_level('00000000-0000-4000-8000-000000000544', (select sum(levels)::int from public.character_classes where party_member_id = '00000000-0000-4000-8000-000000000544')) $$,
   'de-level reverses the class and learned-spell changes atomically');
 select is((select levels from public.character_classes where id = '00000000-0000-4000-8000-000000000546'),

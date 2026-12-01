@@ -2,12 +2,12 @@
 -- Read-only: never edit, never apply. Change the schema with a migration, then regenerate.
 
 --
--- Name: undo_top_level(uuid, boolean); Type: FUNCTION; Schema: private; Owner: -
+-- Name: undo_top_level(uuid); Type: FUNCTION; Schema: private; Owner: -
 --
-CREATE FUNCTION private.undo_top_level(p_member_id uuid, p_refund boolean) RETURNS boolean
+CREATE FUNCTION private.undo_top_level(p_member_id uuid) RETURNS boolean
     LANGUAGE plpgsql
     SET search_path TO ''
-    AS $_$
+    AS $$
 declare
   v_pm public.party_members%rowtype;
   v_spent integer;
@@ -30,8 +30,8 @@ begin
   select * into v_pm from public.party_members where id = p_member_id;
   select coalesce(sum(levels), 0) into v_spent from public.character_classes where party_member_id = p_member_id;
   if v_spent = 0 then return false; end if;
-  v_entry := v_pm.level_choices -> v_spent::text;
-  if v_entry is null or jsonb_typeof(v_entry) <> 'object' then return false; end if;
+  select g.record into v_entry from public.level_grants g where g.party_member_id = p_member_id and g.level = v_spent;
+  if v_entry is null then return false; end if;
   select * into v_row from public.character_classes
    where party_member_id = p_member_id and class_definition_id = private.try_uuid(v_entry ->> 'class_definition_id')
    limit 1;
@@ -71,10 +71,10 @@ begin
   v_learned := private.json_text_array(v_entry -> 'spells_learned') || private.json_text_array(v_entry -> 'cantrips_learned')
             || private.json_text_array(v_entry -> 'feature_spells');
   select coalesce(array_agg(s), '{}') into v_kept
-    from jsonb_each(v_pm.level_choices) e,
-         unnest(private.json_text_array(e.value -> 'spells_learned') || private.json_text_array(e.value -> 'cantrips_learned')
-                || private.json_text_array(e.value -> 'feature_spells')) s
-   where e.key ~ '^[0-9]+$' and e.key::integer < v_spent;
+    from public.level_grants e,
+         unnest(private.json_text_array(e.record -> 'spells_learned') || private.json_text_array(e.record -> 'cantrips_learned')
+                || private.json_text_array(e.record -> 'feature_spells')) s
+   where e.party_member_id = p_member_id and e.level < v_spent;
   delete from public.character_spells
    where party_member_id = p_member_id and spell_id = any (v_learned) and spell_id <> all (v_kept)
      and (source_type = 'feat' or (source_type = 'class' and source_class_id = v_row.id));
@@ -94,11 +94,11 @@ begin
     weapon_masteries = v_masteries,
     tool_proficiencies = v_tools,
     languages = v_languages,
-    saving_throw_proficiencies = v_saves,
-    level_choices = level_choices - v_spent::text,
-    -- Capped at 20, so a character whose rows drifted past it can still have a class removed.
-    unspent_levels = least(20, unspent_levels + case when p_refund then 1 else 0 end)
+    saving_throw_proficiencies = v_saves
   where id = p_member_id;
+
+  -- The level is the character's still, to spend again.
+  perform private.free_levels_above(p_member_id, v_spent - 1);
 
   -- The class row loses the level; an emptied class goes, and a new primary is named if it was the primary.
   if v_row.levels <= 1 then
@@ -122,9 +122,9 @@ begin
   end if;
   return true;
 end;
-$_$;
+$$;
 
 --
--- Name: FUNCTION undo_top_level(p_member_id uuid, p_refund boolean); Type: ACL; Schema: private; Owner: -
+-- Name: FUNCTION undo_top_level(p_member_id uuid); Type: ACL; Schema: private; Owner: -
 --
-REVOKE ALL ON FUNCTION private.undo_top_level(p_member_id uuid, p_refund boolean) FROM PUBLIC;
+REVOKE ALL ON FUNCTION private.undo_top_level(p_member_id uuid) FROM PUBLIC;

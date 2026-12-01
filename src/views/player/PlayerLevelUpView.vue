@@ -8,7 +8,6 @@
       <LevelUpWizard
         :key="`${member.level}:${member.unspent_levels}`"
         :member="member"
-        :target-level="targetLevel"
         :back-route="backRoute"
       />
       <DeLevelPanel
@@ -50,12 +49,6 @@ const { characters: playable } = usePlayableCharacters();
 const minded = computed(() => playable.value.find((c) => c.kind === "minding" && c.member.id === memberId.value) ?? null);
 
 const { data: characterClasses } = useCharacterClasses(memberId);
-
-const targetLevel = computed(() => {
-  const raw = route.query.targetLevel as string | undefined;
-  const n = raw ? parseInt(raw, 10) : NaN;
-  return isNaN(n) ? undefined : n;
-});
 
 // Decide the return route by ROLE, not by memberId presence: a regular player
 // levelling their own character also carries a memberId (their own, and it's

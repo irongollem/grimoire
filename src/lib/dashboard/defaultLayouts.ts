@@ -103,6 +103,7 @@ export const DEFAULT_LAYOUTS: Record<DashboardSurface, DashboardLayout> = {
       entry("next-session", "cell"),
       entry("unidentified", "cell"),
       entry("party", "full"),
+      entry("level-up", "wide"),
       entry("pinned-notes", "full"),
       entry("stats", "full"),
     ],
@@ -111,6 +112,7 @@ export const DEFAULT_LAYOUTS: Record<DashboardSurface, DashboardLayout> = {
     widgets: [
       entry("live-encounter", "full"),
       entry("party", "full"),
+      entry("level-up", "wide"),
       entry("quests", "cell"),
       entry("session", "cell"),
       entry("unidentified", "cell"),

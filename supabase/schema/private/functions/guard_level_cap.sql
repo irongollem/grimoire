@@ -9,19 +9,9 @@ CREATE FUNCTION private.guard_level_cap() RETURNS trigger
     SET search_path TO ''
     AS $$
 declare
-  v_pm uuid;
   v_level integer;
 begin
-  -- Two statements, not a CASE: PL/pgSQL resolves every field a CASE names, and a party_members row has no
-  -- party_member_id.
-  if tg_table_name = 'party_members' then
-    v_pm := new.id;
-  else
-    v_pm := new.party_member_id;
-  end if;
-  select pm.unspent_levels + coalesce((select sum(cc.levels) from public.character_classes cc where cc.party_member_id = pm.id), 0)
-    into v_level
-    from public.party_members pm where pm.id = v_pm;
+  select public.level(pm) into v_level from public.party_members pm where pm.id = new.party_member_id;
   if v_level > 20 then
     raise exception 'A character cannot pass level 20 (this one would be level %)', v_level using errcode = '23514';
   end if;

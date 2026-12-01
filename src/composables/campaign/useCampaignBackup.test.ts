@@ -7,6 +7,7 @@ const { fake } = await vi.hoisted(async () => {
 
 type Inserted = { table: string; rows: Record<string, unknown>[] };
 const inserted: Inserted[] = [];
+const rpcCalls = vi.hoisted(() => [] as { name: string; args: Record<string, unknown>; insertedBefore: string[] }[]);
 const downloads: { blob: Blob; name: string }[] = [];
 
 // The restore writes through supabase; the fake stores what is inserted and the
@@ -14,6 +15,10 @@ const downloads: { blob: Blob; name: string }[] = [];
 vi.mock("@/lib/supabase", () => ({
   getCurrentUser: () => ({ id: "restorer" }),
   supabase: {
+    rpc: (name: string, args: Record<string, unknown>) => {
+      rpcCalls.push({ name, args, insertedBefore: inserted.map((i) => i.table) });
+      return Promise.resolve({ data: null, error: null });
+    },
     from: (table: string) => {
       const query = fake.client.from(table);
       const insert = query.insert.bind(query);
@@ -188,11 +193,51 @@ describe("executeImport restored campaign", () => {
   // Bug caught: a backup from before #1291 carrying `level`, which the restore would send to a column that no longer
   // exists (refused), or drop, losing a classless character's level.
   it("restores an older backup's level as unspent levels, and never writes `level`", async () => {
-    const backup = backupWith({ party_members: [{ ...member, level: 7 }] });
+    rpcCalls.length = 0;
+    const backup = backupWith({ party_members: [{ ...member, level: 7 }], level_grants: undefined });
     await executeImport(backup, "Restored");
     const restored = inserted.find((i) => i.table === "party_members")!.rows[0];
     expect(restored).not.toHaveProperty("level");
-    expect(restored.unspent_levels).toBe(7);
+    expect(restored).not.toHaveProperty("unspent_levels");
+    const call = rpcCalls.find((c) => c.name === "restore_level_grants")!;
+    expect((call.args as { p_grants: unknown[] }).p_grants).toHaveLength(7);
+  });
+});
+
+describe("executeImport levels as grants (#1298)", () => {
+  beforeEach(() => {
+    inserted.length = 0;
+    fake.reset();
+    rpcCalls.length = 0;
+  });
+
+  const classRow = { id: "cc-1", party_member_id: "pm-1", class_name: "Fighter", class_definition_id: "sys-fighter", class_definition_kind: "system", levels: 2, is_primary: true };
+  const grantCalls = () => rpcCalls.filter((c) => c.name === "restore_level_grants");
+
+  // Bug caught: arrival gives a restored character a start level beside its class rows; without the restore it held a third level to spend.
+  it("restores a character's own grants under its new id once its class rows are in", async () => {
+    const grants = [
+      { party_member_id: "pm-1", source: "dm", taken_back_at: null, level: 1, record: null },
+      { party_member_id: "pm-1", source: "dm", taken_back_at: null, level: 2, record: null },
+    ];
+    await executeImport(backupWith({ party_members: [member], character_classes: [classRow], level_grants: grants }), "Restored");
+    const [call] = grantCalls();
+    const restored = inserted.find((i) => i.table === "party_members")!.rows[0];
+    expect(grantCalls()).toHaveLength(1);
+    expect((call!.args as { p_member_id: string }).p_member_id).toBe(restored!.id);
+    expect((call!.args as { p_grants: { level: number }[] }).p_grants.map((g) => g.level)).toEqual([1, 2]);
+    // The grants go in after the class rows they name levels of.
+    expect(call!.insertedBefore).toContain("character_classes");
+  });
+
+  it("restores a backup from before grants from its characters' columns and class rows", async () => {
+    await executeImport(
+      backupWith({ party_members: [{ ...member, unspent_levels: 1, level_choices: { "1": { class_name: "Fighter" } } }], character_classes: [classRow], level_grants: undefined }),
+      "Restored",
+    );
+    const grants = (grantCalls()[0]!.args as { p_grants: { level: number | null; record: unknown }[] }).p_grants;
+    expect(grants.map((g) => g.level)).toEqual([1, 2, null]);
+    expect(grants[0]!.record).toEqual({ class_name: "Fighter" });
   });
 });
 
@@ -851,6 +896,18 @@ describe("exporting a campaign", () => {
     user_id: "the-dm",
     spotify_client_id: "sp-secret",
     ical_token: "feed-secret",
+  });
+
+  // Bug caught: the backup lost who was given which level and what each spent level gave, and carried the account that handed one out.
+  it("carries this campaign's characters' levels as grants, and never who gave them", async () => {
+    fake.seed("campaigns", [campaignRow("c1", "The Mere")]);
+    fake.seed("party_members", [{ id: "pm1", campaign_id: "c1", name: "Ayla" }, { id: "pm2", campaign_id: "c2", name: "Other" }]);
+    fake.seed("level_grants", [
+      { id: "g1", party_member_id: "pm1", granted_by: "the-dm", source: "dm", taken_back_at: null, level: null, record: null, created_at: "t" },
+      { id: "g2", party_member_id: "pm2", granted_by: null, source: "start", taken_back_at: null, level: null, record: null, created_at: "t" },
+    ]);
+    const backup = await exportBackup("c1");
+    expect(backup.level_grants).toEqual([{ party_member_id: "pm1", source: "dm", taken_back_at: null, level: null, record: null, created_at: "t" }]);
   });
 
   it("never carries the campaign's Spotify client, feed token or owner, which the file is shared with other people", async () => {
