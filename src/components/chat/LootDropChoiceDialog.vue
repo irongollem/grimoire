@@ -43,7 +43,8 @@ import { useLootDropChoice } from "@/composables/campaign/useLootDropChoice";
 import { useParty } from "@/composables/party/useParty";
 
 const { request, resolve } = useLootDropChoice();
-const { data: party } = useParty();
+// Only once there is a question: this dialog is mounted on every page, the login page included.
+const { data: party } = useParty(() => request.value !== null);
 
 const choosingCharacter = ref(false);
 // The next question must not open with the previous one's list already unfolded.

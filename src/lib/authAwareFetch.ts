@@ -13,18 +13,23 @@
  *
  * The one *response* that speaks up is an RPC `anon` may not execute:
  * PostgREST maps `42501 insufficient_privilege` to **401 when the caller is
- * unauthenticated** (403 once it is authenticated). Nothing on a logged-out
- * path 401s under `/rest/v1/` — `validate_app_invite` and the four
- * `get_library_*_sources` are deliberately anon-executable and answer 200 — so
- * a 401 there means exactly one thing: we believed we were signed in and we
- * are not. That feeds `sessionRecovery`.
+ * unauthenticated** (403 once it is authenticated). When the app believed it was
+ * signed in as it sent the request, a 401 means it is not. That feeds
+ * `sessionRecovery`.
+ *
+ * Only then. A signed-out request can draw a 401 too (a table read that selects a
+ * computed field `anon` may not execute, such as `party_members.level`), and this
+ * file once assumed none could. Signed out there is no session to recover, and
+ * feeding the ladder signed the nobody out, which reloaded the login page, which
+ * sent the read again: an endless reload for anyone whose session had ended in a
+ * browser that remembered a campaign (found live, 1 Dec 2026).
  *
  * This wrapper deliberately ignores `/auth/v1/`, where a 401 is an ordinary
  * failed refresh that supabase-js already reports through SIGNED_OUT.
  *
  * ## 2. The anon key on the way out
  *
- * A 401 can only ever catch the RPC case. A plain table read *cannot* produce
+ * A 401 can only ever catch those. A plain table read *cannot* produce
  * one — it produces `200 []` — so for months the commonest shape of this bug
  * was undetectable by design, and an earlier revision of this file said so:
  * "an empty result ... is indistinguishable from a new account at this layer".
@@ -115,8 +120,8 @@ export interface AuthAwareFetchOptions {
 }
 
 /**
- * Wraps `baseFetch` so that an unauthenticated PostgREST response invokes
- * `onUnauthenticated`, and an unauthenticated PostgREST *request* is refused
+ * Wraps `baseFetch` so that an unauthenticated PostgREST response to a request sent
+ * while signed in invokes `onUnauthenticated`, and an unauthenticated PostgREST *request* is refused
  * outright. Responses are passed through untouched — the caller still sees the
  * 401 and fails normally; that path only adds the notification.
  */
@@ -126,7 +131,9 @@ export function createAuthAwareFetch(
   options?: AuthAwareFetchOptions,
 ): typeof fetch {
   return async (input, init) => {
-    if (options && isDataRequest(input) && options.believesSignedIn()) {
+    // Asked as the request goes out: the answer is judged by who sent it, not by who is signed in when it lands.
+    const sentSignedIn = options?.believesSignedIn() ?? true;
+    if (options && isDataRequest(input) && sentSignedIn) {
       const bearer = outgoingBearer(input, init);
       if (bearer === null || bearer === options.anonKey) {
         options.onRefused?.();
@@ -134,7 +141,7 @@ export function createAuthAwareFetch(
       }
     }
     const response = await baseFetch(input, init);
-    if (response.status === 401 && isDataRequest(input)) onUnauthenticated();
+    if (response.status === 401 && isDataRequest(input) && sentSignedIn) onUnauthenticated();
     return response;
   };
 }

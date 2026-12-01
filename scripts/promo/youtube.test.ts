@@ -115,6 +115,17 @@ describe("uploads without a network", () => {
 
   // A /shorts/ link to a long landscape video opens nothing useful (yt-scriptorium's first record had one); youtu.be
   // opens either kind.
+  it("declares synthetic speech when the description says the Reel has an AI voice, and not otherwise", async () => {
+    const sent = async (description: string) => {
+      const bodies: string[] = [];
+      const io = fakeIo([]);
+      await uploadShort("t", { title: "T", description, tags: [], videoPath: "x" }, { ...io, fetch: (u, init) => { if (typeof init?.body === "string") bodies.push(init.body); return io.fetch(u, init); } });
+      return JSON.parse(bodies[0]).status.containsSyntheticMedia;
+    };
+    expect(await sent("Told by an AI voice.")).toBe(true);
+    expect(await sent("Roll for perception.")).toBeUndefined();
+  });
+
   it("returns a link that opens the video whether or not YouTube made it a Short", async () => {
     const out = await uploadShort("t", { title: "T", description: "d", tags: [], videoPath: "x" }, fakeIo([]));
     expect(out).toEqual({ videoId: "vid123", url: "https://youtu.be/vid123" });

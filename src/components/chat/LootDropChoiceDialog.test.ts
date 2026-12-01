@@ -1,9 +1,10 @@
 import { mount, flushPromises } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+const partyRead = vi.hoisted(() => ({ enabled: undefined as undefined | (() => boolean) }));
 vi.mock("@/composables/party/useParty", async () => {
   const { ref } = await import("vue");
-  return { useParty: () => ({ data: ref([{ id: "pm1", name: "Brienne" }, { id: "pm2", name: "Tarn" }]) }) };
+  return { useParty: (enabled?: () => boolean) => (partyRead.enabled = enabled, { data: ref([{ id: "pm1", name: "Brienne" }, { id: "pm2", name: "Tarn" }]) }) };
 });
 
 import LootDropChoiceDialog from "./LootDropChoiceDialog.vue";
@@ -30,6 +31,14 @@ const button = (text: string) =>
   Array.from(document.body.querySelectorAll("button")).find((b) => b.textContent?.includes(text));
 
 describe("LootDropChoiceDialog", () => {
+  // It is mounted on every page: read eagerly, the login page sent the read with nobody signed in (1 Dec 2026).
+  it("reads the party only once there is a question", async () => {
+    wrapper = mountDialog();
+    expect(partyRead.enabled?.()).toBe(false);
+    void useLootDropChoice().ask("Rope");
+    expect(partyRead.enabled?.()).toBe(true);
+  });
+
   it("picking Give to and then a character answers with that character's id", async () => {
     const { answer } = await open();
     button("Give to")?.click();

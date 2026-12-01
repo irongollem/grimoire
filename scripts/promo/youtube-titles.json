@@ -31,5 +31,15 @@
   "mimic": { "title": "Do you trust that chest? A D&D mimic to steal" },
   "steal-blinkhill-reel": { "title": "Steal this D&D monster: the hill you stopped on for lunch" },
   "steal-hand-from-the-closet-reel": { "title": "Steal this D&D monster: a wardrobe door in the wilderness" },
-  "steal-sinkmouth-reel": { "title": "Steal this D&D monster: the hole in the road that smells of bread" }
+  "steal-sinkmouth-reel": { "title": "Steal this D&D monster: the hole in the road that smells of bread" },
+  "turnkey-1": { "title": "A dog has the keys to your cell. How do you get them? Turnkey, part 1" },
+  "turnkey-2": { "title": "The dog with the keys takes one step closer. What do you do? Turnkey, part 2" },
+  "turnkey-3": { "title": "Three keys, and two of them are loud. Which one do you try? Turnkey, part 3" },
+  "turnkey-4": { "title": "Someone left the door open. Do you hide, or run? Turnkey, part 4" },
+  "turnkey-5": { "title": "Your gear is in that chest. It opens first. Turnkey, part 5" },
+  "turnkey-6": { "title": "He knows the way out. Do you turn the key? Turnkey, part 6" },
+  "turnkey-7": { "title": "The jailer is whistling for his dog. Where do you hide? Turnkey, part 7" },
+  "turnkey-8": { "title": "Nine sleeping dogs. One eye opens. Turnkey, part 8" },
+  "turnkey-9": { "title": "Forty feet of open yard, and then the bell rings. Turnkey, part 9" },
+  "turnkey-10": { "title": "You escaped. Then the dog lifts its head. Turnkey, part 10" }
 }

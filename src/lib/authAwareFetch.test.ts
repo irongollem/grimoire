@@ -185,6 +185,15 @@ describe("createAuthAwareFetch — anon-key reads while signed in", () => {
     expect(onRefused).not.toHaveBeenCalled();
   });
 
+  // Signed out there is no session to lose: feeding the ladder reloaded the login page forever (1 Dec 2026).
+  it("does not call a signed-out 401 a lost session, and does call a signed-in one that", async () => {
+    const onUnauthenticated = vi.fn();
+    await createAuthAwareFetch(fetchReturning(401), onUnauthenticated, signedIn(() => false))(REST, bearing(ANON));
+    expect(onUnauthenticated).not.toHaveBeenCalled();
+    await createAuthAwareFetch(fetchReturning(401), onUnauthenticated, signedIn())(REST, bearing("a-user-token"));
+    expect(onUnauthenticated).toHaveBeenCalledTimes(1);
+  });
+
   // The sign-out ladder in sessionRecovery gives up after three failures in 30s.
   // A wake burst is dozens of requests, so feeding it from here would boot a user
   // whose refresh token is still valid — recovery rides on TOKEN_REFRESHED instead.

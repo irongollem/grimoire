@@ -12,7 +12,7 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { hostJpeg } from "./cdn";
-import { captionProblems, findAccount, postsLeft, publish, uploadReel } from "./instagram";
+import { captionProblems, findAccount, postsLeft, publish, recentMedia, uploadReel, type RecentMedia } from "./instagram";
 import { parseSchedule, type ScheduleEntry } from "./schedule";
 import type { EpisodeManifest } from "./types";
 
@@ -118,6 +118,38 @@ export function checkReel(root: string, id: string, captionText: string | null =
   return result(coverAt);
 }
 
+/** How far back an unrecorded live post can still be this one's lost answer. A missed post is retried within hours or the next day. */
+const LOST_ANSWER_DAYS = 3;
+
+/**
+ * The live post that is already `caption`, though no posted.json says so: Instagram published it and the answer was
+ * lost (the Mac slept between the two, 29 Nov 2026), so the job believed it failed and `ferry` went out twice. The
+ * caption alone is not enough, since two cuts of one scene may share it (cup-town and cup-town-told), so a post any
+ * Reel has recorded as its own never matches.
+ */
+export function lostPost(live: RecentMedia[], caption: string, recorded: ReadonlySet<string>, now: Date): RecentMedia | null {
+  const since = now.getTime() - LOST_ANSWER_DAYS * 86_400_000;
+  return live.find((m) => m.caption?.trim() === caption.trim() && !recorded.has(m.permalink) && Date.parse(m.timestamp) >= since) ?? null;
+}
+
+/** Records a post whose answer was lost and returns it, or null when it really has not been posted. */
+export async function recoverLostPost(
+  token: string,
+  root: string,
+  id: string,
+  caption: string,
+  account: { id: string; username: string },
+  log: (line: string) => void,
+): Promise<PostedRecord | null> {
+  const recorded = new Set(readdirSync(root).flatMap((d) => readPosted(root, d)?.permalink ?? []));
+  const found = lostPost(await recentMedia(token, account.id), caption, recorded, new Date());
+  if (!found) return null;
+  const record: PostedRecord = { id, account: account.username, mediaId: found.id, permalink: found.permalink, postedAt: new Date(found.timestamp).toISOString() };
+  writeFileSync(join(root, id, "posted.json"), JSON.stringify(record, null, 2) + "\n");
+  log(`already live, recorded instead of posting again: ${found.permalink}`);
+  return record;
+}
+
 /** Posts a ready Reel at once. Refuses before touching the network if it is not ready, or already posted without `again`. */
 export async function postReel(
   token: string,
@@ -133,6 +165,10 @@ export async function postReel(
   const coverAt = check.coverAt as number;
 
   const account = await findAccount(token);
+  if (!opts.again) {
+    const lost = await recoverLostPost(token, root, id, caption, account, log);
+    if (lost) return lost;
+  }
   const quota = await postsLeft(token, account.id);
   if (quota.used >= quota.total) throw new Error(`No posts left: ${quota.used} of ${quota.total} used in the last 24 hours.`);
   const bytes = readFileSync(check.video);
