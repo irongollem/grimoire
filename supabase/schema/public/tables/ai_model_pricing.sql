@@ -10,7 +10,6 @@ CREATE TABLE public.ai_model_pricing (
     input_cost_per_million_tokens numeric,
     output_cost_per_million_tokens numeric,
     cost_per_image_usd numeric,
-    cost_per_audio_second_usd numeric,
     notes text,
     updated_at timestamp with time zone DEFAULT now(),
     model_type text DEFAULT 'text'::text NOT NULL,

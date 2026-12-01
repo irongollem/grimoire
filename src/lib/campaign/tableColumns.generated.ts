@@ -14,7 +14,7 @@ export const TABLE_COLUMNS: Readonly<Record<string, string>> = {
   ai_credit_ledger: "anonymized_at bucket created_at delta id image_count input_image_tokens input_tokens is_byok model note output_tokens pending provider quality reason refunded_payment_intent_id size stripe_payment_intent_id stripe_refund_id subscription_period_start user_id",
   ai_generation_credit_costs: "created_at credit_cost generation_type image_quality_tier label sort_order updated_at",
   ai_generation_jobs: "artifact_metadata artifact_mime_type artifact_storage_path artifact_url billing_context campaign_id completed_at consumed_at created_at error generator_type id idempotency_key request_json result_json stale_after started_at status updated_at user_id",
-  ai_model_pricing: "cached_input_cost_per_million_tokens cost_per_audio_second_usd cost_per_image_usd cost_per_million_characters_usd image_input_cost_per_million_tokens image_output_cost_per_million_tokens input_cost_per_million_tokens last_verified_at model model_type notes output_cost_per_million_tokens provider updated_at",
+  ai_model_pricing: "cached_input_cost_per_million_tokens cost_per_image_usd cost_per_million_characters_usd image_input_cost_per_million_tokens image_output_cost_per_million_tokens input_cost_per_million_tokens last_verified_at model model_type notes output_cost_per_million_tokens provider updated_at",
   ai_system_prompts: "content created_at generator_type id label updated_at",
   announcement_dismissals: "announcement_id dismissed_at user_id",
   app_invites: "created_at expires_at granted_plan id label max_uses token use_count",

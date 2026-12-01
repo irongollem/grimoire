@@ -610,7 +610,6 @@ export type Database = {
       ai_model_pricing: {
         Row: {
           cached_input_cost_per_million_tokens: number | null
-          cost_per_audio_second_usd: number | null
           cost_per_image_usd: number | null
           cost_per_million_characters_usd: number | null
           image_input_cost_per_million_tokens: number | null
@@ -626,7 +625,6 @@ export type Database = {
         }
         Insert: {
           cached_input_cost_per_million_tokens?: number | null
-          cost_per_audio_second_usd?: number | null
           cost_per_image_usd?: number | null
           cost_per_million_characters_usd?: number | null
           image_input_cost_per_million_tokens?: number | null
@@ -642,7 +640,6 @@ export type Database = {
         }
         Update: {
           cached_input_cost_per_million_tokens?: number | null
-          cost_per_audio_second_usd?: number | null
           cost_per_image_usd?: number | null
           cost_per_million_characters_usd?: number | null
           image_input_cost_per_million_tokens?: number | null
