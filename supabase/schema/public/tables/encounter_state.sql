@@ -25,8 +25,10 @@ CREATE TABLE public.encounter_state (
     xp_awarded_at timestamp with time zone,
     pending_reaction jsonb,
     owed_writes jsonb,
+    pending_events jsonb DEFAULT '[]'::jsonb NOT NULL,
     CONSTRAINT encounter_state_conditions_are_records CHECK ((NOT jsonb_path_exists(combatants_live, '$[*]."conditions"[*]?((@.type() != "object" || !(exists (@."name"))) || @."name".type() != "string")'::jsonpath))),
-    CONSTRAINT encounter_state_magical_darkness_shape CHECK (private.is_magical_darkness_list(magical_darkness))
+    CONSTRAINT encounter_state_magical_darkness_shape CHECK (private.is_magical_darkness_list(magical_darkness)),
+    CONSTRAINT encounter_state_pending_events_list CHECK ((jsonb_typeof(pending_events) = 'array'::text))
 );
 
 --
@@ -149,6 +151,11 @@ COMMENT ON COLUMN public.encounter_state.magical_darkness IS 'Spheres of magical
 -- Name: COLUMN encounter_state.owed_writes; Type: COMMENT; Schema: public; Owner: -
 --
 COMMENT ON COLUMN public.encounter_state.owed_writes IS 'Sheet spends the batch that answered the played character''s Reaction still owes (#1021, #1264): { batchId, spends }, applied once per batch through spend_from_sheet. Saved with the fight, cleared by encounter-command once they landed; null when nothing is owed.';
+
+--
+-- Name: COLUMN encounter_state.pending_events; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.encounter_state.pending_events IS 'Events that came up and wait for the DM (#911): [{id, event_id, label, shown, instance_ids, save: {ability, dc}|null, effects, asked, results: {<instance id>: {total, passed}}}]. Players read their own part through get_player_encounter_state.';
 
 --
 -- Name: COLUMN encounter_state.pending_reaction; Type: COMMENT; Schema: public; Owner: -

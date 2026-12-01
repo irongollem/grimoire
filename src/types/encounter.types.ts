@@ -1,4 +1,5 @@
 import type { AppliedCondition } from "./condition.types.ts";
+import type { AbilityKey, PassiveEffect } from "../systems/dnd5e/engine/effects.types.ts";
 import type { RewardCurrencyPool } from "./quest.types.ts";
 import type { AiProvenance } from "../ai/provenance.ts";
 import type { MonsterSize } from "./monster.types.ts";
@@ -162,18 +163,48 @@ export type EventAction =
   | { type: "broadcast_message"; message: string }
   /**
    * A hazard or terrain change that stays in play once fired (#604) — a
-   * collapsing floor, rising water, choking smoke.
-   *
-   * It deliberately carries no mechanical payload: no conditions, no damage,
-   * no forced movement. Firing it posts the description and pins a hazard
-   * entry in the runner for the rest of the fight; WHICH creatures the
-   * collapsing floor actually restrains stays a DM decision made with the
-   * ConditionPicker that already exists. An AI button that silently applies
-   * conditions to combatants is the failure mode this design exists to avoid
-   * — the DM asked for a complication, not for the app to start playing their
-   * encounter for them.
+   * collapsing floor, rising water, choking smoke. It only says so: firing it
+   * posts the description and pins a hazard entry in the runner for the rest
+   * of the fight. What a hazard DOES is an `effect` action, which a DM writes
+   * and confirms; the complication generator writes only this one, so an AI
+   * button never applies anything to a combatant.
    */
-  | { type: "environment_effect"; label: string; description: string };
+  | { type: "environment_effect"; label: string; description: string }
+  /**
+   * Rules an event puts on creatures (#911 wave 7). Firing it changes nothing: it waits in the fight's `pending_events` until the DM
+   * applies or skips it. With a `save`, the players roll their own and the DM rolls for the rest, and it lands on those who failed;
+   * without one it lands on everyone left in.
+   */
+  | { type: "effect"; targets: EventTargets; save: EventSave | null; effects: PassiveEffect[] };
+
+export type EventTargets = "everyone" | "party" | "enemies";
+export interface EventSave { ability: AbilityKey; dc: number }
+
+/** An event that came up and waits for the DM (`encounter_state.pending_events`). */
+export interface PendingEvent {
+  /** This coming-up's own id: an event that fires twice waits twice. */
+  id: string;
+  event_id: string;
+  label: string;
+  /** Whether the players may read its name (the event's `is_player_visible`). */
+  shown: boolean;
+  instance_ids: string[];
+  save: EventSave | null;
+  effects: PassiveEffect[];
+  /** The DM has asked for the saves: the players can roll theirs. */
+  asked: boolean;
+  /** What was rolled, by instance id: `total` null when the DM only said passed or failed. */
+  results: Record<string, { total: number | null; passed: boolean }>;
+}
+
+/** What an applied event does to a combatant, until the DM ends it or the fight does. Kept on the combatant, never on a sheet. */
+export interface FightEffectOnCombatant {
+  /** The `PendingEvent` id it came from: ending it ends it everywhere. */
+  id: string;
+  label: string;
+  shown: boolean;
+  effects: PassiveEffect[];
+}
 
 /** A fired, player-visible scripted beat as the player-safe projection carries it: no trigger, no other actions. */
 export type FiredPlayerEvent = {
@@ -267,6 +298,8 @@ export type RunCombatant = {
    * creature is worth only through this. DM-only: left out of the players' projection.
    */
   shown_deeds?: ShownDeeds;
+  /** What the fight's applied events do to it (#911 wave 7). */
+  fight_effects?: FightEffectOnCombatant[];
   death_saves: { successes: number; failures: number };
   // back-references
   monster_id?: string;

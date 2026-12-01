@@ -5621,6 +5621,7 @@ export type Database = {
           lair_fired_rounds: number[]
           magical_darkness: Json
           owed_writes: Json | null
+          pending_events: Json
           pending_reaction: Json | null
           session_id: string | null
           started_at: string | null
@@ -5643,6 +5644,7 @@ export type Database = {
           lair_fired_rounds?: number[]
           magical_darkness?: Json
           owed_writes?: Json | null
+          pending_events?: Json
           pending_reaction?: Json | null
           session_id?: string | null
           started_at?: string | null
@@ -5665,6 +5667,7 @@ export type Database = {
           lair_fired_rounds?: number[]
           magical_darkness?: Json
           owed_writes?: Json | null
+          pending_events?: Json
           pending_reaction?: Json | null
           session_id?: string | null
           started_at?: string | null
@@ -16113,6 +16116,15 @@ export type Database = {
           usd_per_credit: number
         }[]
       }
+      answer_event_save: {
+        Args: {
+          p_encounter_id: string
+          p_instance_id: string
+          p_pending_id: string
+          p_total: number
+        }
+        Returns: undefined
+      }
       append_agent_turns: {
         Args: {
           p_after_seq: number
@@ -16944,6 +16956,7 @@ export type Database = {
           is_running: boolean
           location_id: string
           magical_darkness: Json
+          pending_saves: Json
           started_at: string
           updated_at: string
           user_id: string
