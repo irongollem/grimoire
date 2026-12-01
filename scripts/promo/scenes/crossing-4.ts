@@ -15,7 +15,7 @@ export const crossing4: ReelScene = {
   size: FRAME,
   loop: LOOP,
   duration: 15.5,
-  camera: { drift: 0.004, push: PUSH, path: [lookAt(0, 512, 768), lookAt(8, 512, 768), lookAt(10.5, 600, 640), lookAt(22, 600, 640)] },
+  camera: { drift: 0.004, push: PUSH, path: [lookAt(0, 512, 768), lookAt(8, 512, 768), lookAt(10.5, 650, 640), lookAt(22, 655, 640)] },
   seed: 1276,
   story: [
     { text: "Turn it the right way up, and it is good.", at: [0.2, 3.8] },
