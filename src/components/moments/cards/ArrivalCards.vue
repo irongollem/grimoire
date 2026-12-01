@@ -95,7 +95,7 @@ import { RouterLink } from "vue-router";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import FocalImage from "@/components/common/media/FocalImage.vue";
 import { useLowArt } from "@/composables/useLowArt";
-import type { ArrivalCardItem } from "@/composables/player/useArrivals";
+import type { ArrivalCardItem } from "@/composables/player/useArrivalCards";
 import { ARRIVAL_NOUN, arrivalSummary } from "@/lib/moments/arrivalCopy";
 import { IconClose } from "@/lib/icons";
 import { canAnimate, REST_TRANSFORM, whenSettled } from "@/lib/motion";

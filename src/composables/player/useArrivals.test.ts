@@ -49,11 +49,15 @@ vi.mock("@/aiTable/public/table", async () => {
   return { useTableUiStore: () => store };
 });
 import { effectScope } from "vue";
-import { describeArrival, useArrivals } from "./useArrivals";
+import { describeArrival, useArrivalCards } from "./useArrivalCards";
+import { useArrivals } from "./useArrivals";
 
 const row = (id: string, kind: UnreadRow["kind"] = "npc", at = "2026-12-01T10:00:00Z"): UnreadRow => ({ kind, entity_id: id, revealed_at: at, read_at: null, title: null });
 const member = (id: string, unspent: number, level = 4) => ({ kind: "own", member: { id, name: `Hero ${id}`, level, unspent_levels: unspent } });
-const mountIt = () => effectScope().run(() => useArrivals())!;
+const mountIt = () => effectScope().run(() => {
+  const arrivals = useArrivals();
+  return { ...arrivals, cards: useArrivalCards(() => arrivals.queue.value) };
+})!;
 
 beforeEach(() => {
   h.unread = undefined;

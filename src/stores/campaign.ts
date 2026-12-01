@@ -130,6 +130,9 @@ export const useCampaignStore = defineStore("campaign", () => {
    * network sends after it holds what the DM has changed since (what is presented, what the Table screen shows), so it
    * is taken too. A row of another campaign than the one on screen is not.
    */
+  /** Whether the DM is presenting something: on the row every screen holds, so a layout can ask without loading the presenter. */
+  const isPresenting = computed(() => activeCampaign.value?.presented_at != null);
+
   function takeCampaignRow(campaign: Campaign) {
     if (!activeCampaign.value) switchToCampaign(campaign);
     else if (activeCampaign.value.id === campaign.id) activeCampaign.value = { ...activeCampaign.value, ...campaign };
@@ -288,6 +291,7 @@ export const useCampaignStore = defineStore("campaign", () => {
     isOwner,
     switchToCampaign,
     takeCampaignRow,
+    isPresenting,
     clearActiveCampaign,
     switchUserMode,
     todayYear,
