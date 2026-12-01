@@ -177,6 +177,15 @@ export function resolveCritRange(subject: EngineSubject, ctx: EngineContext): Re
   return composeCritRange(own(subject, ctx), ctx.attackWith);
 }
 
+/**
+ * Whether the creature adds its ability modifier to the damage of the off-hand attack of two-weapon fighting (the Two-Weapon Fighting style): any
+ * `offhand_damage` effect it holds that applies. Without one, the modifier is added only when negative (PHB 2014 "Two-Weapon Fighting").
+ */
+export function resolveOffhandAbilityDamage(subject: EngineSubject, ctx: EngineContext): Resolved<boolean> {
+  const reasons = own(subject, ctx).filter((s) => s.effect.kind === "offhand_damage");
+  return { value: reasons.length > 0, reasons };
+}
+
 /** Whether something the creature holds switches this on (a disguise), and what does. */
 export function has(unlock: Unlock, subject: EngineSubject, ctx: EngineContext): Resolved<boolean> {
   const reasons = own(subject, ctx).filter((s) => s.effect.kind === "unlocks" && s.effect.system === unlock);

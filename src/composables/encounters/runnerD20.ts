@@ -88,12 +88,12 @@ export function characterSkillAsk(source: SkillCheckSource, key: keyof SkillProf
 export function attackAsk(
   name: string,
   base: number,
-  facts: { delivery?: "melee" | "ranged"; with?: "weapon" | "spell" | "unarmed" } = {},
+  facts: { delivery?: "melee" | "ranged"; with?: "weapon" | "spell" | "unarmed"; weapon?: "melee" | "ranged" } = {},
   onResolved?: RunnerD20Ask["onResolved"],
   critFrom?: number,
 ): RunnerD20Ask {
   return {
-    test: { roll: "attack", ...(facts.delivery === undefined ? {} : { delivery: facts.delivery }), ...(facts.with === undefined ? {} : { with: facts.with }) },
+    test: { roll: "attack", ...(facts.delivery === undefined ? {} : { delivery: facts.delivery }), ...(facts.with === undefined ? {} : { with: facts.with }), ...(facts.weapon === undefined ? {} : { weapon: facts.weapon }) },
     base,
     label: `${name} Attack`,
     ...(critFrom === undefined ? {} : { critFrom }),

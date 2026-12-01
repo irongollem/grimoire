@@ -167,4 +167,63 @@ describe("PlayerCombatTab weapon magic", () => {
     await button(w, "1d6").trigger("click");
     expect(picker().props("modifier")).toBe(2);
   });
+
+  // RULE versatile and Dueling (PHB 2014 "Weapons: Versatile"): a free other hand offers the two-handed grip as a line of its own, and its damage panel is told the grip.
+  // Bug caught: the tab listing only the one-handed strike (it kept its own copy of the weapon rules), or opening the panel of one grip with the other's dice.
+  it("lists a versatile weapon's two-handed grip as its own line, with its own dice and grip", async () => {
+    inventory.value = [row({ item_id: "sword", name: "Sword" })];
+    stored.value = [item({ id: "sword", name: "Sword", properties: ["versatile"], versatile_damage: "1d10", mechanics: {} })];
+    const w = mountTab();
+    expect(w.text()).toContain("Sword (two hands)");
+    await button(w, "1d10").trigger("click");
+    expect(w.findComponent(DamageRiderPicker).props()).toMatchObject({ base: "1d10", modifier: 3 });
+    expect((w.findComponent(DamageRiderPicker).props("attack") as { hands: number }).hands).toBe(2);
+    await button(w, "1d10").trigger("click"); // close
+    await button(w, "1d8").trigger("click");
+    expect((w.findComponent(DamageRiderPicker).props("attack") as { hands: number }).hands).toBe(1);
+  });
+
+  // RULE two-weapon fighting (PHB 2014): the off-hand attack is a bonus action. Bug caught: the tab never offering it, or without saying it takes the bonus action.
+  it("lists the off-hand attack of two light weapons, as a bonus action", () => {
+    inventory.value = [row({ id: "w1", item_id: "ss", name: "Shortsword" }), row({ id: "w2", item_id: "dg", name: "Dagger", slot: "off_hand" })];
+    stored.value = [
+      item({ id: "ss", name: "Shortsword", properties: ["finesse", "light"] }),
+      item({ id: "dg", name: "Dagger", properties: ["finesse", "light"], damage_rolls: [{ dice: "1d4", type: "piercing" }] }),
+    ];
+    const w = mountTab();
+    expect(w.text()).toContain("Dagger (off hand) · Bonus action");
+  });
+
+  // Bug caught: a custom-named item in a weapon hand losing its attack row when the tab moved onto the shared rows (it rolls as an improvised 1d4).
+  it("keeps a custom-named weapon rolling as an improvised 1d4", async () => {
+    inventory.value = [row({ id: "c1", item_id: null, name: "Table leg" })];
+    stored.value = [];
+    const w = mountTab();
+    expect(w.text()).toContain("Custom");
+    expect(button(w, "1d4").text()).toContain("1d4+3");
+    await button(w, "Attack").trigger("click");
+    await flushPromises();
+    expect(promptRoll).toHaveBeenCalledWith(expect.objectContaining({ modifier: 5 }));
+  });
+
+  // SRD 5.1 Archery: +2 to attack rolls with ranged weapons. Bug caught: the bonus dropped from a bow when the weapon's kind became a fact of the roll (it was offered, never applied),
+  // or given to a thrown dagger, which is a melee weapon delivered at range.
+  const archery = { feature: { id: "option:fighting_style:archery", name: "Archery" }, mechanics: { passive: [{ kind: "d20_bonus", test: { roll: "attack", weapon: "ranged", with: "weapon" }, add: [{ kind: "flat", value: 2 }] }] } };
+  it("adds Archery to a bow's shot and not to a thrown dagger", async () => {
+    bow({});
+    const rolls = () => testRolls(member, { ruleset: "2014", features: [archery] as never });
+    let w = mountTab(rolls());
+    expect(button(w, "Attack").text()).toContain("+6"); // +2 DEX +2 PB +2 Archery
+    await button(w, "Attack").trigger("click");
+    await flushPromises();
+    expect(promptRoll).toHaveBeenCalledWith(expect.objectContaining({ modifier: 6 }));
+    promptRoll.mockClear();
+    inventory.value = [row({ item_id: "dg", name: "Dagger", quantity: 2 })];
+    stored.value = [item({ id: "dg", name: "Dagger", properties: ["finesse", "light", "thrown"], damage_rolls: [{ dice: "1d4", type: "piercing" }] })];
+    w = mountTab(rolls());
+    await button(w, "Throw").trigger("click");
+    await flushPromises();
+    expect(promptRoll).toHaveBeenCalledWith(expect.objectContaining({ modifier: 5 })); // +3 STR +2 PB, no Archery
+    expect(button(w, "Throw").text()).toContain("+5");
+  });
 });

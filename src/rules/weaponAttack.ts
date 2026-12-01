@@ -7,7 +7,6 @@
 // this is a pure extraction, not a redesign.
 
 import { parseExpression } from "../lib/dice/dice.ts";
-import type { ParsedExpression } from "../lib/dice/dice.ts";
 import type { DamageRoll } from "../systems/dnd5e/dice/damageExpression.ts";
 import { abilityMod } from "./abilityScore.ts";
 import type { WeaponBonuses } from "./items/weaponMagic.ts";
@@ -81,32 +80,4 @@ export function weaponDamageExpr(item: WeaponLike | null, scores: Pick<WeaponAtt
 /** Damage type label for a weapon, defaulting to bludgeoning for improvised/custom weapons. */
 export function weaponDamageType(item: WeaponLike | null): string {
   return item?.damage_rolls?.[0]?.type ?? "bludgeoning";
-}
-
-/**
- * Parsed damage expression used for the live dice roller (counts + modifier
- * separately, rather than the pre-rendered display string). A weapon with no
- * vault stats rolls as an improvised 1d4. Returns `null` when the item has
- * real damage_rolls but its dice string fails to parse — callers should bail
- * out of the roll in that case, matching the original inline behavior.
- */
-export function weaponDamageParsedExpression(item: WeaponLike | null): ParsedExpression | null {
-  if (!item?.damage_rolls?.length) return { terms: [{ count: 1, sides: 4 }], modifier: 0 };
-  return parseExpression(item.damage_rolls[0].dice);
-}
-
-// ── Unarmed / improvised — always-available combat options, not tied to an equipped item ──
-
-/** Unarmed strike attack modifier: STR + proficiency bonus (always proficient). */
-export function unarmedAttackMod(str: number, proficiencyBonus: number): number {
-  return abilityMod(str) + proficiencyBonus;
-}
-
-/**
- * Improvised weapon attack modifier: better of STR/DEX, with NO proficiency
- * bonus (unlike an equipped custom weapon via `weaponAttackMod(null, …)`,
- * which is assumed proficient because it's equipped in a weapon-hand slot).
- */
-export function improvisedAttackMod(str: number, dex: number): number {
-  return weaponAbilityMod(null, { str, dex });
 }

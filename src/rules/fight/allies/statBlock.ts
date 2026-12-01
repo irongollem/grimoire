@@ -87,7 +87,9 @@ function allyAttacks(sheets: PlayerSheets, memberId: string): AllyAttack[] | nul
     named.add(name);
     attacks.push({ entry: { ...entry, name }, row });
   };
-  for (const row of rows.melee) take(row, "");
+  // The off-hand attack of two-weapon fighting is a Bonus Action after the Attack action (RULE two-weapon fighting, `pcAttackRowsOf`); the fight models no
+  // Bonus Action attack for a creature it plays, so it is never offered as a main attack (and Nick's, part of the Attack action, is no choice of its own either).
+  for (const row of rows.melee) if (row.offHand !== true) take(row, "");
   for (const row of rows.ranged) if (rangedAttackAvailable(row, gear)) take(row, " (ranged)");
   for (const row of rows.thrown) if (thrownAttackAvailable(row, gear)) take(row, " (thrown)");
   for (const row of rows.custom) take(row, " (custom)");

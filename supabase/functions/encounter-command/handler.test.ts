@@ -3278,7 +3278,7 @@ describe("take_turn: an ally's ammunition and thrown weapons", () => {
   // so the style applies to the shortbow and to nothing else. Tam's +2 and a 9 is 11 against AC 13 (a miss); Archery makes it 13 (a hit).
   // Bug caught: the style only ever "offered" (the entry said nothing of what it was made with), or applied to a melee weapon or a spell attack.
   it("gives an ally with Archery +2 on a bow, and not on a sword or a spell", async () => {
-    const archery: EngineFeature = { feature: { id: "option:fighting_style:archery", name: "Archery" }, classLevel: 3, mechanics: { passive: [...(FIGHTING_STYLES_2014.Fighter[0].passive ?? [])] } };
+    const archery: EngineFeature = { feature: { id: "option:fighting_style:archery", name: "Archery" }, classLevel: 3, mechanics: { passive: [...(FIGHTING_STYLES_2014.Fighter[0].mechanics?.passive ?? [])] } };
     const run = async (fight: ReturnType<typeof archerFight>, optionId: string, base: PlayerSheets, dieFaces: number[], spells: ReturnType<typeof fireBolt>[] = []) => {
       const h = harness(fight, { sources: SOURCES, players: { ...base, granted: { "pm-tam": grantedOf(archery) } }, map: mapOf(), dieFaces, spells });
       await runBatch(batch("b", tamTurn({ optionId })), h.deps);
@@ -3288,6 +3288,30 @@ describe("take_turn: an ally's ammunition and thrown weapons", () => {
     expect(await run(archerFight(), SHOOT, tamSheets(gear), [9, 4])).toBeLessThan(40);
     expect(await run(allyFight(), "attack:actions:Longsword:victim", tamSheets(), [6, 4])).toBe(40);
     expect(await run(archerFight(), BOLT, wizardTamSheets(), [6, 4, 4], [fireBolt(), fireball()])).toBe(40);
+  });
+
+  // SRD 5.1 Archery is for "ranged weapons": a thrown dagger is a melee weapon delivered at range. Tam's +5 and a 7 is 12 against AC 13 (a miss); with Archery's +2 it would be 14 (a hit). Bug caught: the style applied to a thrown dagger, because the entry said only that it was delivered at range.
+  it("gives an ally with Archery nothing on a thrown dagger", async () => {
+    const archery: EngineFeature = { feature: { id: "option:fighting_style:archery", name: "Archery" }, classLevel: 3, mechanics: { passive: [...(FIGHTING_STYLES_2014.Fighter[0].mechanics?.passive ?? [])] } };
+    const h = harness(archerFight(), { sources: SOURCES, players: { ...tamSheets({ gear: [daggers(2)], items: [DAGGER] }), granted: { "pm-tam": grantedOf(archery) } }, map: mapOf(), dieFaces: [7] });
+    await runBatch(batch("b", tamTurn({ optionId: THROW })), h.deps);
+    expect(hpOf(stored(h), "victim")).toBe(40);
+  });
+
+  // RULE Great Weapon Fighting 2014 (SRD 5.1): "When you roll a 1 or 2 on a damage die for an attack you make with a melee weapon that you are wielding with two hands, you can reroll the die and must use the
+  // new roll". Tam swings a greatsword (2d6, two-handed) with nothing in the other hand: d20 15 + 5 = 20 hits AC 13; the damage dice show 1 and 4, the 1 is rolled again to a 6: 6 + 4 + 3 (Strength) = 13, 40 - 13 = 27.
+  // Bug caught: the server never applying the style to the dice it throws for an ally (a 1 stays a 1: 8 damage, 32 left), or to a one-handed grip.
+  it("rerolls a 1 on the greatsword's damage die for an ally with Great Weapon Fighting", async () => {
+    const GREATSWORD = { id: "gs", name: "Greatsword", item_type: "weapon", armor: null, mechanics: {}, properties: ["heavy", "two-handed"], tags: [], subtype: null, charges: null, weapon_range: null, damage_rolls: [{ dice: "2d6", type: "slashing" }] } as unknown as Item;
+    const held = { id: "inv-gs", item_id: "gs", library_item_id: null, name: "Greatsword", quantity: 1, carried_by: "pm-tam", slot: "main_hand" } as unknown as PartyInventoryItem;
+    const gwf: EngineFeature = { feature: { id: "option:fighting_style:great-weapon-fighting", name: "Great Weapon Fighting" }, classLevel: 3, mechanics: { ...FIGHTING_STYLES_2014.Fighter[3].mechanics } } as EngineFeature;
+    const swing = async (feature: EngineFeature[], dieFaces: number[]) => {
+      const h = harness(allyFight(), { sources: SOURCES, players: { ...tamSheets({ gear: [held], items: [GREATSWORD] }), granted: { "pm-tam": grantedOf(...feature) } }, map: mapOf(), dieFaces });
+      await runBatch(batch("b", tamTurn({ optionId: "attack:actions:Greatsword:victim" })), h.deps);
+      return { hp: hpOf(stored(h), "victim"), sides: h.dieSides };
+    };
+    expect(await swing([gwf], [15, 1, 4, 6])).toMatchObject({ hp: 27, sides: [20, 6, 6, 6] });
+    expect(await swing([], [15, 1, 4])).toMatchObject({ hp: 32, sides: [20, 6, 6] });
   });
 
   // Bug caught: a miss costing nothing (the arrow flies either way).

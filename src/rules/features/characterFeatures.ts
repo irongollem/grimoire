@@ -2,7 +2,6 @@ import type { AbilityKey } from "../characterCreation.ts";
 import { ELDRITCH_INVOCATIONS_MAP } from "../../data/eldritchInvocations.ts";
 import { fightingStyleOption } from "../../data/fightingStyles.ts";
 import { PACT_BOON_OPTIONS_2014 } from "../../data/pactBoons.ts";
-import type { PassiveEffect } from "../../systems/dnd5e/engine/effects.types.ts";
 import type { ClassFeature } from "../../types/feature.types.ts";
 import type { PartyMember } from "../../types/party.types.ts";
 import type { Activation, DamageRider, FeatureEffect, FeatureMechanics, Recharge, UsesCost } from "./mechanics.types.ts";
@@ -363,7 +362,7 @@ export function fightingStyleFeatureId(key: string): string {
 }
 
 /** An option as the feature it grants: a name and its effects, with no row behind it. */
-function optionFeature(id: string, name: string, passive: readonly PassiveEffect[] | undefined): ClassFeature {
+function optionFeature(id: string, name: string, effects: Pick<FeatureMechanics, "passive" | "riders" | "weapon_dice"> | undefined): ClassFeature {
   return {
     id,
     user_id: null,
@@ -375,7 +374,7 @@ function optionFeature(id: string, name: string, passive: readonly PassiveEffect
     prerequisites: null,
     repeatable: false,
     ability_increase: null,
-    mechanics: passive === undefined ? {} : { passive: [...passive] },
+    mechanics: effects === undefined ? {} : { ...effects },
     source: null,
     prerequisite: null,
     tags: [],
@@ -398,7 +397,7 @@ function fightingStyleGrants(classes: readonly GrantedClassInput[], classChoices
     for (const cls of classes) {
       const option = fightingStyleOption(cls.className, picked);
       if (option === null) continue;
-      const feature = optionFeature(fightingStyleFeatureId(option.key), option.name, option.passive);
+      const feature = optionFeature(fightingStyleFeatureId(option.key), option.name, option.mechanics);
       if (seen.has(feature.id)) break;
       seen.add(feature.id);
       out.push({
@@ -436,7 +435,7 @@ function optionGrants(granted: readonly GrantedFeature[], classChoices: Record<s
         const id = `option:${set}:${found.key}`;
         if (seen.has(id)) continue;
         seen.add(id);
-        const feature = optionFeature(id, picked, found.passive);
+        const feature = optionFeature(id, picked, found.passive === undefined ? undefined : { passive: [...found.passive] });
         out.push({ feature, mechanics: feature.mechanics, grant: { ...offer.grant, levelsGained: [] }, scalingValue: null });
       }
     }

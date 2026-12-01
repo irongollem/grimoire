@@ -4,7 +4,7 @@
       <option v-for="o in ROLL_OPTIONS" :key="o.value" :value="o.value">{{ o.label }}</option>
     </AppSelect>
 
-    <div v-if="test.roll === 'attack'" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+    <div v-if="test.roll === 'attack'" class="grid grid-cols-1 sm:grid-cols-4 gap-2">
       <MechField label="Delivery">
         <AppSelect :model-value="test.delivery ?? ''" tone="card" size="body" weight="normal" block @update:model-value="setPart('delivery', blankToUndefined($event))">
           <option value="">Either</option>
@@ -18,6 +18,13 @@
           <option value="weapon">A weapon</option>
           <option value="spell">A spell</option>
           <option value="unarmed">Unarmed</option>
+        </AppSelect>
+      </MechField>
+      <MechField label="Kind of weapon" hint="What the weapon is, not how the attack is made: a thrown dagger is a melee weapon.">
+        <AppSelect :model-value="test.weapon ?? ''" tone="card" size="body" weight="normal" block @update:model-value="setPart('weapon', blankToUndefined($event))">
+          <option value="">Any</option>
+          <option value="melee">Melee weapon</option>
+          <option value="ranged">Ranged weapon</option>
         </AppSelect>
       </MechField>
       <MechField label="Attacker's distance">

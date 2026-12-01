@@ -67,7 +67,7 @@ const props = {
       { level: 2, max: 2, used: 0, pool: "pact" },
     ],
   } as unknown as PartyMember,
-  attack: { kind: "weapon", melee: true, finesse: true, ranged: false, usesStrength: false } as const,
+  attack: { kind: "weapon", melee: true, finesse: true, ranged: false, usesStrength: false, hands: 1, otherWeapon: false } as const,
   base: "1d8",
   modifier: 3,
   label: "Rapier · Damage (piercing)",
@@ -110,6 +110,42 @@ describe("DamageRiderPicker", () => {
     await w.findAll("button").find(b => b.text().startsWith("Roll"))!.trigger("click");
     await flushPromises();
     expect(promptRoll).toHaveBeenCalledWith(expect.objectContaining({ counts: { 8: 1 }, modifier: 5 }));
+  });
+
+  // RULE Dueling (SRD 5.1): the +2 applies whenever its conditions hold, and `auto` says it applies by itself. Bug caught: Dueling offered unticked, so
+  // the player who forgot to tick it lost 2 damage a hit. The player may still clear it; one that waits on the table (once per turn, a target type) stays unticked.
+  it("starts an auto rider with no condition of the table's ticked, and lets it be cleared", async () => {
+    const dueling: DamageRider = { label: "Dueling", dice: { kind: "fixed", expression: "2" }, applies_to: "one_handed_alone", once_per_turn: false, auto: true };
+    offered.value = [{ featureId: "duel", rider: dueling, dice: "2", classLevel: 1 }];
+    const w = mount(DamageRiderPicker, { props });
+    expect((w.get('input[type="checkbox"]').element as HTMLInputElement).checked).toBe(true);
+    await w.findAll("button").find(b => b.text().startsWith("Roll"))!.trigger("click");
+    await flushPromises();
+    expect(promptRoll).toHaveBeenCalledWith(expect.objectContaining({ modifier: 5 }));
+    await w.get('input[type="checkbox"]').setValue(false);
+    expect((w.get('input[type="checkbox"]').element as HTMLInputElement).checked).toBe(false);
+    for (const waits of [{ once_per_turn: true }, { against: ["fiend"] }, { needs: "advantage_or_adjacent_ally" as const }, { with: "Other" }, { cost: { kind: "spell_slot" as const } }]) {
+      offered.value = [{ featureId: "x", rider: { ...dueling, ...waits }, dice: "2", classLevel: 1 }];
+      expect((mount(DamageRiderPicker, { props }).get('input[type="checkbox"]').element as HTMLInputElement).checked).toBe(false);
+    }
+  });
+
+  // RULE Great Weapon Fighting (SRD 5.1): the weapon's dice of a two-handed attack are rerolled when low. Bug caught: the held style never reaching the roll, so a Great Weapon Fighter
+  // rolled its 1s as 1s; or reaching a one-handed swing.
+  it("rolls under the dice rules of the held features, for the attack's grip only", async () => {
+    granted.value = [{ feature: { id: "gwf", name: "Great Weapon Fighting" }, mechanics: { weapon_dice: [{ applies_to: "melee_two_hands", which: "weapon", reroll_up_to: 2 }] } } as unknown as GrantedFeature];
+    offered.value = [];
+    const twoHands = { ...props.attack, hands: 2 } as const;
+    const w = mount(DamageRiderPicker, { props: { ...props, attack: twoHands, base: "2d6", defaultCritical: true } });
+    await w.findAll("button").find(b => b.text().startsWith("Roll"))!.trigger("click");
+    await flushPromises();
+    expect(promptRoll).toHaveBeenCalledWith(expect.objectContaining({ counts: { 6: 4 }, dieRules: [{ sides: 6, count: 4, rerollUpTo: 2 }], reasons: [expect.stringContaining("Reroll")] }));
+    promptRoll.mockClear();
+    const oneHand = mount(DamageRiderPicker, { props: { ...props, base: "2d6" } });
+    await oneHand.findAll("button").find(b => b.text().startsWith("Roll"))!.trigger("click");
+    await flushPromises();
+    expect(promptRoll.mock.calls[0][0]).not.toHaveProperty("dieRules");
+    granted.value = [];
   });
 
   it("spends a rider's use after the roll is made", async () => {

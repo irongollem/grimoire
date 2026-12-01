@@ -156,4 +156,16 @@ describe("SRD 2024 AC features", () => {
     expect(parseMechanics(entry.mechanics).mechanics.passive).toEqual([{ kind: "ac_bonus", add: [{ kind: "flat", value: 1 }], when: { armor: "any" } }]);
     expect(entry.category).toBe("fighting_style");
   });
+
+  // SRD 5.2 feats "Great Weapon Fighting", "Two-Weapon Fighting" and "Archery". Bug caught: the three feats empty (taking them changed nothing), or a mechanic the parser would refuse
+  // when it is written to the row (the catalogue is the seed of `class_features.mechanics`, so what it holds must survive `parseMechanics` whole).
+  it("the fighting style feats carry their rules, and the parser reads every one back whole", () => {
+    const of = (key: string) => SRD_2024_FEATS[key]!.mechanics;
+    expect(of("srd-2024_great-weapon-fighting").weapon_dice).toEqual([{ applies_to: "melee_two_hands", which: "all", treat_below_as: 3 }]);
+    expect(of("srd-2024_two-weapon-fighting").passive).toEqual([{ kind: "offhand_damage" }]);
+    expect(of("srd-2024_archery").passive).toEqual([{ kind: "d20_bonus", test: { roll: "attack", weapon: "ranged", with: "weapon" }, add: [{ kind: "flat", value: 2 }] }]);
+    for (const key of ["srd-2024_great-weapon-fighting", "srd-2024_two-weapon-fighting", "srd-2024_archery"]) {
+      expect(parseMechanics(of(key))).toEqual({ mechanics: of(key), errors: [] });
+    }
+  });
 });

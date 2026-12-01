@@ -26,7 +26,7 @@ vi.mock("@/composables/party/useParty", () => ({ useUpdatePartyMember: () => ({ 
 function mountAttacks(customAttacks: unknown[]) {
   const member = { id: "m1", name: "Tamsin", conditions: [], custom_attacks: customAttacks } as unknown as PartyMember;
   return mount(RunnerPcAttacks, {
-    props: { member, features: {} as CharacterFeatures, profBonus: 2, abilityMod: () => 0 },
+    props: { member, features: { granted: { value: [] } } as unknown as CharacterFeatures, profBonus: 2, abilityMod: () => 0 },
     global: { stubs: { DamageRiderPicker: true } },
   });
 }
@@ -136,5 +136,26 @@ describe("RunnerPcAttacks weapon magic and library weapons", () => {
     bow().vm.$emit("damage");
     await w.vm.$nextTick();
     expect(w.findComponent(DamageRiderPicker).props("modifier")).toBe(0);
+  });
+});
+
+// SRD 5.1 Archery: the runner's roll states what the weapon is, so the character's +2 on "ranged weapons" applies to the bow and not to a thrown javelin.
+// Bug caught: the facts of a bow's or a throw's roll carrying only how it is delivered, so Archery was offered and never applied, or applied to a thrown melee weapon.
+describe("RunnerPcAttacks states the kind of weapon on every attack roll", () => {
+  const rowNamed = (w: ReturnType<typeof mountAttacks>, name: string, thrown: boolean) =>
+    w.findAllComponents(RunnerPcAttackRow).find((r) => r.props("name") === name && r.text().includes("× 1") === thrown)!;
+
+  it("a bow's shot is a ranged weapon, a thrown javelin a melee weapon delivered at range, and a swing a melee weapon", () => {
+    hold({ library_item_id: "lib_bow", name: "Longbow" }, { id: "lib_bow", name: "Longbow", properties: ["ammunition"], weapon_range: "150/600", charges: 5, subtype: "ranged" });
+    let w = mountAttacks([]);
+    rowNamed(w, "Longbow", false).vm.$emit("attack");
+    expect(lastAsk(w).test).toEqual({ roll: "attack", delivery: "ranged", with: "weapon", weapon: "ranged" });
+
+    hold({ library_item_id: "lib_javelin", name: "Javelin" }, { id: "lib_javelin", name: "Javelin", properties: ["thrown"] });
+    w = mountAttacks([]);
+    rowNamed(w, "Javelin", true).vm.$emit("attack");
+    expect(lastAsk(w).test).toEqual({ roll: "attack", delivery: "ranged", with: "weapon", weapon: "melee" });
+    rowNamed(w, "Javelin", false).vm.$emit("attack");
+    expect(lastAsk(w).test).toEqual({ roll: "attack", delivery: "melee", with: "weapon", weapon: "melee" });
   });
 });

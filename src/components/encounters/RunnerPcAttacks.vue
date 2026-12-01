@@ -10,7 +10,7 @@
     :attack-bonus="atk.attackBonus"
     :damage-label="atk.damageDice ? actionDiceLabel(atk.damageDice) : atk.shape?.kind === 'unarmed' ? atk.damageFixed : null"
     :description="atk.description"
-    @attack="emit('roll-d20', attackAsk(atk.name, atk.attackBonus, { delivery: 'melee', with: atk.shape?.kind === 'unarmed' ? 'unarmed' : 'weapon' }, resolvedFor(atk), atk.magic.critFrom))"
+    @attack="emit('roll-d20', attackAsk(atk.name, atk.attackBonus, { delivery: 'melee', with: atk.shape?.kind === 'unarmed' ? 'unarmed' : 'weapon', ...(atk.shape?.kind === 'weapon' ? { weapon: 'melee' as const } : {}) }, resolvedFor(atk), atk.magic.critFrom))"
     @damage="toggleDamage(atk.key)"
   >
     <template #below>
@@ -154,7 +154,7 @@ const {
   custom: customAttacks,
   memberInventory,
   vaultItemMap,
-} = usePcAttackRows(() => member, { profBonus: () => profBonus, abilityMod: (score) => abilityMod(score) });
+} = usePcAttackRows(() => member, { profBonus: () => profBonus, abilityMod: (score) => abilityMod(score), features });
 
 const {
   availableAmmoFor,
@@ -252,7 +252,7 @@ function rangedBlocked(atk: PcRangedAttackRow): string | null {
 
 function fireRangedAttack(atk: PcRangedAttackRow) {
   const remember = resolvedFor(atk);
-  emit("roll-d20", attackAsk(atk.name, atk.attackBonus, { delivery: "ranged", with: "weapon" }, (rolled, crit, natural20) => {
+  emit("roll-d20", attackAsk(atk.name, atk.attackBonus, { delivery: "ranged", with: "weapon", weapon: "ranged" }, (rolled, crit, natural20) => {
     remember(rolled, crit, natural20);
     if (!rolled) return; // cancelled physical-dice prompt spends nothing
     if (atk.ammoTag) {
@@ -279,7 +279,7 @@ function throwCountFor(weaponInvId: string): number {
 
 function fireThrownAttack(atk: PcThrownAttackRow) {
   const remember = resolvedFor(atk);
-  emit("roll-d20", attackAsk(atk.name, atk.attackBonus, { delivery: "ranged", with: "weapon" }, (rolled, crit, natural20) => {
+  emit("roll-d20", attackAsk(atk.name, atk.attackBonus, { delivery: "ranged", with: "weapon", weapon: atk.shape?.kind === "weapon" && atk.shape.ranged ? "ranged" : "melee" }, (rolled, crit, natural20) => {
     remember(rolled, crit, natural20);
     if (!rolled) return; // cancelled physical-dice prompt throws nothing
     const inv = memberInventory.value.find((i) => i.id === atk.weaponInvId);

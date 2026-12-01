@@ -1,10 +1,12 @@
-import { computed, toValue, type ComputedRef, type MaybeRefOrGetter } from "vue";
+import { computed, toRef, toValue, type ComputedRef, type MaybeRefOrGetter, type Ref } from "vue";
 import { usePartyInventory } from "@/composables/items/usePartyInventory";
 import { useStoredItemRefs } from "@/composables/items/useStoredItemRefs";
 import { abilityModOf } from "@/composables/encounters/useRunnerPcAttacks";
 import { inventoryItemRef } from "@/lib/itemRef";
 import { availableAmmoFor, type CarriedGear } from "@/rules/fight/pcAttacks/gear";
-import { pcAttackRowsOf, type CarriedWeapon } from "@/rules/fight/pcAttacks/rows";
+import { offhandAbilityDamageOf, pcAttackRowsOf, type CarriedWeapon } from "@/rules/fight/pcAttacks/rows";
+import { useCharacterFeatures, type CharacterFeatures } from "@/composables/features/useCharacterFeatures";
+import { engineFeaturesOf } from "@/rules/features/classEngine";
 import type { PcAttackRow, PcMeleeAttackRow, PcRangedAttackRow, PcThrownAttackRow, PcCustomAttackRow } from "@/types/pcAttack.types";
 import type { Item } from "@/types/item.types";
 import type { PartyInventoryItem } from "@/types/inventory.types";
@@ -15,6 +17,10 @@ export interface PcAttackRowOptions {
   profBonus?: MaybeRefOrGetter<number>;
   /** Defaults to the 5e ability modifier. */
   abilityMod?: (score: number) => number;
+  /** The items the carried rows resolve in, when the caller holds a list gated for its viewer (a player's projection: an unidentified item has no `mechanics`). Absent: the named ids are read. */
+  source?: Ref<Item[] | undefined>;
+  /** The member's resolved features, when the caller already built them; absent, they are resolved here (the same cached reads). */
+  features?: CharacterFeatures;
 }
 
 export interface PcAttackRows {
@@ -43,7 +49,14 @@ export function usePcAttackRows(
 ): PcAttackRows {
   const { data: inventoryItems } = usePartyInventory();
   // Carried rows resolve by id, not through the edition-narrowed browse list (#961).
-  const { items: vaultItems } = useStoredItemRefs(() => (inventoryItems.value ?? []).map(inventoryItemRef));
+  const { items: vaultItems } = useStoredItemRefs(() => (inventoryItems.value ?? []).map(inventoryItemRef), options.source);
+
+  // The features say whether the off-hand attack adds its ability modifier (Two-Weapon Fighting); `features` is built once per caller when it has them.
+  const features = options.features ?? useCharacterFeatures(toRef(() => toValue(member) as PartyMember));
+  const offhandAbilityDamage = computed(() => {
+    const m = toValue(member);
+    return m !== null && m !== undefined && offhandAbilityDamageOf(engineFeaturesOf(features.granted.value), m.ruleset);
+  });
 
   const vaultItemMap = computed<Map<string, Item>>(() => {
     const map = new Map<string, Item>();
@@ -74,6 +87,7 @@ export function usePcAttackRows(
       ammoFor: (tag) => availableAmmoFor(tag, gear),
       profBonus: options.profBonus !== undefined ? toValue(options.profBonus) : undefined,
       abilityMod: options.abilityMod ?? abilityModOf,
+      offhandAbilityDamage: offhandAbilityDamage.value,
     });
   });
 

@@ -9,6 +9,7 @@ const inventory = ref<PartyInventoryItem[]>([]);
 const items = ref<Item[]>([]);
 
 vi.mock("@/composables/items/usePartyInventory", () => ({ usePartyInventory: () => ({ data: inventory }) }));
+vi.mock("@/composables/features/useCharacterFeatures", () => ({ useCharacterFeatures: () => ({ granted: { value: [] } }) }));
 vi.mock("@/composables/items/useStoredItemRefs", () => ({ useStoredItemRefs: () => ({ items }) }));
 
 function member(scores: { str: number; dex: number }, extra: Partial<PartyMember> = {}): PartyMember {

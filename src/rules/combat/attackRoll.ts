@@ -17,6 +17,8 @@ export interface AttackRollModeInput {
   delivery?: "melee" | "ranged";
   /** What the attack is made with, when the structure says it. Unstated, an effect that waits on it is offered. */
   with?: "weapon" | "spell" | "unarmed";
+  /** What the weapon is, when the attack is made with one and the caller knows it (a thrown dagger: melee). Unstated, an effect that waits on it (Archery) is offered. */
+  weapon?: "melee" | "ranged";
   /**
    * The attacker is within 5 feet of the TARGET (vs. Prone: advantage there, disadvantage beyond; the caller decides).
    * It is not the ranged close-combat fact, which is about a hostile next to the ATTACKER (`hostileWithinFiveFeetOfAttacker`).
@@ -40,13 +42,20 @@ export interface AttackRollModeInput {
 }
 
 /** The roll an attack is, as the engine's filters read it. */
-function attackTest(input: Pick<AttackRollModeInput, "delivery" | "with" | "withinFiveFeet">): D20Roll {
+function attackTest(input: Pick<AttackRollModeInput, "delivery" | "with" | "weapon" | "withinFiveFeet">): D20Roll {
   return {
     roll: "attack",
     ...(input.delivery === undefined ? {} : { delivery: input.delivery }),
     ...(input.with === undefined ? {} : { with: input.with }),
+    ...(input.weapon === undefined ? {} : { weapon: input.weapon }),
     ...(input.withinFiveFeet === undefined ? {} : { within_five_feet: input.withinFiveFeet }),
   };
+}
+
+/** What kind of weapon an attack entry is made with, where its builder knew (`AttackStructure.weapon.ranged`): a thrown dagger is a melee weapon, a dart a ranged one. Unstated, an effect that waits on it (Archery) is offered. */
+export function entryWeapon(entry: { structured: { attack?: { weapon?: { ranged?: boolean } } } }): "melee" | "ranged" | undefined {
+  const ranged = entry.structured.attack?.weapon?.ranged;
+  return ranged === undefined ? undefined : ranged ? "ranged" : "melee";
 }
 
 /** What an attack entry is made with: its structure says so when its builder knew (`AttackStructure.with`), else its printed line does (`attackWith`). */

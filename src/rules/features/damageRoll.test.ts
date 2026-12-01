@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assembleDamage, unarmedDamageBase, unarmedDamageText } from "./damageRoll";
+import { assembleDamage, dieRuleNotes, dieRulesFor, unarmedDamageBase, unarmedDamageText } from "./damageRoll";
 import { rollDice } from "@/lib/dice/dice";
 
 describe("assembleDamage", () => {
@@ -80,5 +80,33 @@ describe("unarmedDamageText", () => {
     expect(unarmedDamageText(unarmedDamageBase({ strMod: -1, dexMod: 0, martialArtsDie: null }))).toBe("0");
     expect(unarmedDamageText(unarmedDamageBase({ strMod: 0, dexMod: 3, martialArtsDie: "d6" }))).toBe("1d6 + 3");
     expect(unarmedDamageText({ base: "1d6", modifier: -1 })).toBe("1d6 − 1");
+  });
+});
+
+describe("dieRulesFor", () => {
+  const gwf2014 = { weapon: { rerollUpTo: 2, treatBelowAs: null }, all: { rerollUpTo: null, treatBelowAs: null } };
+  const gwf2024 = { weapon: { rerollUpTo: null, treatBelowAs: null }, all: { rerollUpTo: null, treatBelowAs: 3 } };
+
+  // RULE Great Weapon Fighting 2014 (SRD 5.1) with Sage Advice: the weapon's own dice, not a rider's. Bug caught: Sneak Attack-sized riders (6d6) rerolled with the greatsword's 2d6.
+  it("covers only the weapon's own dice, the first of their size, when the rule is on the weapon", () => {
+    const damage = assembleDamage({ base: "2d6", modifier: 3, riders: [{ dice: "3d6" }], critical: false });
+    expect(dieRulesFor(gwf2014, "2d6", damage.counts, false)).toEqual([{ sides: 6, count: 2, rerollUpTo: 2 }]);
+  });
+  // RULE critical hits (PHB 2014 "Critical Hits"): the weapon's dice are rolled twice, and each is a damage die for the style. Bug caught: only the first two of four dice covered.
+  it("covers the doubled weapon dice of a critical hit", () => {
+    const damage = assembleDamage({ base: "2d6", modifier: 0, riders: [{ dice: "1d8" }], critical: true });
+    expect(dieRulesFor(gwf2014, "2d6", damage.counts, true)).toEqual([{ sides: 6, count: 4, rerollUpTo: 2 }]);
+  });
+  // RULE Great Weapon Fighting 2024 (SRD 5.2): "any damage die". Bug caught: the floor limited to the weapon's dice.
+  it("covers every die of that size when the rule is on every die", () => {
+    const damage = assembleDamage({ base: "1d12", modifier: 0, riders: [{ dice: "2d6" }, { dice: "1d12" }], critical: false });
+    expect(dieRulesFor(gwf2024, "1d12", damage.counts, false)).toEqual([{ sides: 6, count: 2, minFace: 3 }, { sides: 12, count: 2, minFace: 3 }]);
+  });
+  it("gives no rule for no feature, and words the rules for a physical roll", () => {
+    const none = { weapon: { rerollUpTo: null, treatBelowAs: null }, all: { rerollUpTo: null, treatBelowAs: null } };
+    expect(dieRulesFor(none, "2d6", { 6: 2 }, false)).toEqual([]);
+    expect(dieRuleNotes(none)).toEqual([]);
+    expect(dieRuleNotes(gwf2014)).toEqual(["Reroll a die of 2 or less once on the weapon's own dice and type the new face."]);
+    expect(dieRuleNotes(gwf2024)).toEqual(["Count a die below 3 as 3 on every damage die."]);
   });
 });

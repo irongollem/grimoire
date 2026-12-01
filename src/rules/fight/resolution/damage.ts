@@ -3,6 +3,8 @@ import { parsedToCounts } from "../../../lib/dice/dice.ts";
 import type { RunCombatant } from "../../../types/encounter.types.ts";
 import type { DamageType } from "../../../types/damage.types.ts";
 import type { DamagePart, DefenseBypass, Defenses } from "../../../types/statBlock.types.ts";
+import { dieRulesFor } from "../../features/damageRoll.ts";
+import type { WeaponDiceRules } from "../../features/resolve.ts";
 import { concentrationDc } from "../../combat/concentration.ts";
 import { applyDefenses, damageRollsFor, type AppliedPart } from "../../combat/typedDamage.ts";
 import type { DyingOutcome } from "../../dying.ts";
@@ -42,7 +44,7 @@ function bypasses(magical: boolean | undefined, properties: DefenseBypass[] | un
  */
 export async function rollDamageParts(
   ctx: ResolutionContext,
-  input: { parts: DamagePart[]; critical: boolean; label: string; senderName?: string } & RollOptions,
+  input: { parts: DamagePart[]; critical: boolean; label: string; senderName?: string; /** What the attacker's features do to the dice (Great Weapon Fighting): `which: "weapon"` covers the first part, the attack's own damage, and `"all"` every die of the hit. */ diceRules?: WeaponDiceRules | null } & RollOptions,
 ): Promise<DamageAmount[] | null> {
   const amounts: DamageAmount[] = [];
   for (const { part, parsed } of damageRollsFor(input.parts, input.critical)) {
@@ -52,7 +54,10 @@ export async function rollDamageParts(
       amounts.push({ amount: Math.max(0, parsed.modifier), type: part.type });
       continue;
     }
+    // The weapon's own dice are the first part's (the main hit); the rest are riders and the weapon's extras, which only a rule on every die touches.
+    const dieRules = input.diceRules === undefined || input.diceRules === null ? [] : dieRulesFor(input.diceRules, part === input.parts[0] ? part.dice : "0", counts, input.critical);
     const rolled = await ctx.dice({
+      ...(dieRules.length === 0 ? {} : { dieRules }),
       counts,
       modifier: parsed.modifier,
       label: part.type ? `${input.label} (${part.type})` : input.label,

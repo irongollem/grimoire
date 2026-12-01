@@ -5,7 +5,7 @@ import type { RunCombatant } from "../../../types/encounter.types.ts";
 import type { AttackStructure, DamagePart, StatBlockEntry } from "../../../types/statBlock.types.ts";
 import type { Sourced } from "../../../systems/dnd5e/engine/effects.types.ts";
 import { reasonLabels } from "../../../systems/dnd5e/engine/reasons.ts";
-import { attackRollMode, entryWith, autoCritOnHit, resolveAttack as resolveAttackRoll } from "../../combat/attackRoll.ts";
+import { attackRollMode, entryWeapon, entryWith, autoCritOnHit, resolveAttack as resolveAttackRoll } from "../../combat/attackRoll.ts";
 import { automaticExtra } from "../../items/weaponMagic.ts";
 import { d20Subject, flooredDie } from "../../d20.ts";
 import { resolveCritRange } from "../../../systems/dnd5e/engine/resolve.ts";
@@ -86,6 +86,7 @@ export async function rollToHit(ctx: ResolutionContext, input: AttackInput): Pro
     target: d20CreatureOf(ctx, target),
     delivery,
     with: input.with === undefined ? entryWith(entry) : input.with,
+    ...(entryWeapon(entry) === undefined ? {} : { weapon: entryWeapon(entry) }),
     ...(input.accepted === undefined ? {} : { accepted: input.accepted }),
     withinFiveFeet: input.withinFiveFeet,
     hostileWithinFiveFeetOfAttacker: input.hostileWithinFiveFeetOfAttacker,
@@ -222,6 +223,8 @@ export async function resolveAttackOn(
       label: `${entry.name} damage vs ${target.name}`,
       senderName: attacker.name,
       silent: input.silent,
+      // What the attacker's features do to the weapon's dice (Great Weapon Fighting), where the context can tell.
+      diceRules: ctx.weaponDiceFor === undefined ? null : ctx.weaponDiceFor(attacker, entry),
     });
     if (!amounts) throw new ActionRefused(`The damage of "${entry.name}" was not rolled.`);
     damage = applyDamage(ctx, { target, parts: amounts, defenses: ctx.defensesFor(target), magical, critical: outcome.critical, attacker });

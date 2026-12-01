@@ -74,7 +74,7 @@ export type AttackStructure = {
   /** Damage on a hit. The first part is the main hit; later parts are riders ("plus 7 (2d6) poison"). */
   hit: DamagePart[];
   /** What a character's weapon adds by its own magic (`WeaponBonuses`), set by the builder of the entry and never stored. Its attack and damage bonus are already in `bonus` and `hit`. */
-  weapon?: { magical: boolean; critFrom: number; extra: WeaponExtraDamage[] };
+  weapon?: { magical: boolean; critFrom: number; extra: WeaponExtraDamage[]; /** What the weapon is (Archery: "ranged weapons"): true for a bow, a sling or a dart, false for a dagger or a javelin, thrown or not. Absent where the builder does not know. */ ranged?: boolean };
 };
 
 export type SaveStructure = {

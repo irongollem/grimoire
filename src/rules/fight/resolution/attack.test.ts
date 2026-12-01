@@ -456,3 +456,36 @@ describe("overrideAttack with a weapon's extras", () => {
     expect(overrideAttack(elsewhere.ctx, other, { hit: true }).damageParts).toEqual([{ dice: "1d6+2", type: "piercing" }]);
   });
 });
+
+describe("resolveAttackOn: the dice rules of the attacker's features", () => {
+  const none = { rerollUpTo: null, treatBelowAs: null };
+  const sword = (): StatBlockEntry => ({ ...bite("2d6+3"), structured: { ...bite("2d6+3").structured, attack: { ...bite("2d6+3").structured.attack!, hit: [{ dice: "2d6+3", type: "slashing" }, { dice: "1d8", type: "fire" }] } } });
+
+  // RULE Great Weapon Fighting 2014 (SRD 5.1) with Sage Advice: the weapon's own dice only. The sword's 2d6 carry the rule; the 1d8 rider of another part does not.
+  // Bug caught: the rule on every part of the hit, or on none (the ask carrying no rules, so the server never rerolls).
+  it("asks for the weapon's own dice to be rerolled, never a rider part's, doubled on a critical hit", async () => {
+    const s = scripted([[20], [5, 5, 5, 5], [4, 4]]);
+    const t = table([wolf(), victim({ ac: "30" })], { dice: s.dice, weaponDice: { weapon: { rerollUpTo: 2, treatBelowAs: null }, all: none } });
+    await resolveAttackOn(t.ctx, { attacker: t.get("wolf"), entry: sword(), target: t.get("victim"), withinFiveFeet: true });
+    expect(s.asks[1].dieRules).toEqual([{ sides: 6, count: 4, rerollUpTo: 2 }]);
+    expect(s.asks[2].dieRules).toBeUndefined();
+    expect(s.asks[2].counts).toEqual({ 8: 2 });
+  });
+
+  // RULE Great Weapon Fighting 2024 (SRD 5.2): any damage die, so the rider part too.
+  it("asks for every part's dice to be raised when the rule is on every die", async () => {
+    const s = scripted([[15], [4, 4], [4]]);
+    const t = table([wolf(), victim()], { dice: s.dice, weaponDice: { weapon: none, all: { rerollUpTo: null, treatBelowAs: 3 } } });
+    await resolveAttackOn(t.ctx, { attacker: t.get("wolf"), entry: sword(), target: t.get("victim"), withinFiveFeet: true });
+    expect(s.asks[1].dieRules).toEqual([{ sides: 6, count: 2, minFace: 3 }]);
+    expect(s.asks[2].dieRules).toEqual([{ sides: 8, count: 1, minFace: 3 }]);
+  });
+
+  // Bug caught: a context with no such hook (a monster, the DM's browser) asking for rules, or a creature with none.
+  it("asks for no rules when the context has none to give", async () => {
+    const s = scripted([[15], [4, 4], [4]]);
+    const t = table([wolf(), victim()], { dice: s.dice });
+    await resolveAttackOn(t.ctx, { attacker: t.get("wolf"), entry: sword(), target: t.get("victim"), withinFiveFeet: true });
+    expect(s.asks.every((a) => a.dieRules === undefined)).toBe(true);
+  });
+});

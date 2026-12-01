@@ -126,7 +126,17 @@ export function riderFlatValue(rider: DamageRider, ctx: AddContext): number | nu
 }
 
 export type AttackShape =
-  | { kind: "weapon"; melee: boolean; finesse: boolean; ranged: boolean; usesStrength: boolean }
+  | {
+      kind: "weapon";
+      melee: boolean;
+      finesse: boolean;
+      ranged: boolean;
+      usesStrength: boolean;
+      /** How many hands wield the weapon for this attack: 2 for a two-handed weapon, or a versatile one held in both. */
+      hands: 1 | 2;
+      /** The wielder holds another weapon in the other hand (a shield or an empty hand is not one). */
+      otherWeapon: boolean;
+    }
   | { kind: "unarmed" }
   | { kind: "spell" };
 
@@ -140,6 +150,14 @@ function targetMatches(target: DamageRider["applies_to"], attack: AttackShape): 
       return attack.kind === "weapon" && attack.melee && attack.usesStrength;
     case "finesse_or_ranged":
       return attack.kind === "weapon" && (attack.finesse || attack.ranged);
+    // RULE Dueling (SRD 5.1 "Fighting Style: Dueling"): "When you are wielding a melee weapon in one hand and no other weapons". A shield is fine; a thrown
+    // melee weapon is still wielded in one hand when it is thrown (Sage Advice), so the thrown row of a melee weapon counts.
+    case "one_handed_alone":
+      return attack.kind === "weapon" && attack.melee && attack.hands === 1 && !attack.otherWeapon;
+    // RULE Great Weapon Fighting (SRD 5.1): "a melee weapon that you are wielding with two hands ... the weapon must have the two-handed or versatile property".
+    // The grip is two hands only for such a weapon (the attack rows set it from those two properties), so the shape alone says it.
+    case "melee_two_hands":
+      return attack.kind === "weapon" && attack.melee && attack.hands === 2;
     case "unarmed":
       return attack.kind === "unarmed";
     case "spell":
@@ -158,6 +176,36 @@ export function ridersFor(
       targetMatches(r.applies_to, attack) &&
       (r.requires_toggle === undefined || activeToggles.has(r.requires_toggle)),
   );
+}
+
+/**
+ * What the held features do to the damage dice of this attack (Great Weapon Fighting): the rules whose target the attack
+ * meets, folded into one. The reroll takes the highest threshold and the floor the highest minimum, so two features that
+ * say the same thing never stack; a rule on "all" dice covers the weapon's own dice too, and `weapon` is what covers
+ * only the weapon's own (Sage Advice: 2014 Great Weapon Fighting rerolls the weapon's dice, never a rider's).
+ */
+export interface WeaponDiceRules {
+  /** Rules for the weapon's own dice. */
+  weapon: { rerollUpTo: number | null; treatBelowAs: number | null };
+  /** Rules for every damage die of the roll, the weapon's included. */
+  all: { rerollUpTo: number | null; treatBelowAs: number | null };
+}
+
+export function weaponDiceFor(granted: readonly { mechanics: FeatureMechanics }[], attack: AttackShape): WeaponDiceRules {
+  const out: WeaponDiceRules = {
+    weapon: { rerollUpTo: null, treatBelowAs: null },
+    all: { rerollUpTo: null, treatBelowAs: null },
+  };
+  const higher = (a: number | null, b: number | undefined): number | null => (b === undefined ? a : a === null ? b : Math.max(a, b));
+  for (const g of granted) {
+    for (const rule of g.mechanics.weapon_dice ?? []) {
+      if (!targetMatches(rule.applies_to, attack)) continue;
+      const into = out[rule.which];
+      into.rerollUpTo = higher(into.rerollUpTo, rule.reroll_up_to);
+      into.treatBelowAs = higher(into.treatBelowAs, rule.treat_below_as);
+    }
+  }
+  return out;
 }
 
 /** How many new picks level-up owes when the granting class goes from `fromLevel` (0 = new) to `toLevel`. */

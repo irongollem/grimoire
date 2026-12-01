@@ -30,6 +30,10 @@ export interface PcAttackRow extends PcAttackPickerFields {
   ammoTag: WeaponAmmoTag | null;
   /** Ranged and thrown weapons: the weapon's normal and long range in feet, null when its item names none. Unset for melee and custom rows. */
   range?: { normal: number; long?: number } | null;
+  /** The attack is made as a bonus action (two-weapon fighting's off-hand attack). */
+  bonusAction?: true;
+  /** The off-hand attack of two-weapon fighting: an extra attack of the turn, never the main one a creature the app plays chooses. */
+  offHand?: true;
   /** The party inventory row the weapon comes from; null for unarmed, improvised and custom attacks. */
   weaponInvId: string | null;
 }

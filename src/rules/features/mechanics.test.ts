@@ -566,3 +566,23 @@ describe("the spell a rider's slot casts", () => {
     expect(parseMechanics(rider(3)).errors).toEqual([expect.stringContaining("cost.spell")]);
   });
 });
+
+describe("weapon_dice", () => {
+  // Bug caught: a damage dice rule read with a typo'd target or no effect, doing nothing and saying nothing (the parser's job is to refuse it).
+  it("reads a rule and refuses an unknown target, an unknown key, a bad number and a rule that does nothing", () => {
+    expect(parseMechanics({ weapon_dice: [{ applies_to: "melee_two_hands", which: "weapon", reroll_up_to: 2 }] })).toEqual({ mechanics: { weapon_dice: [{ applies_to: "melee_two_hands", which: "weapon", reroll_up_to: 2 }] }, errors: [] });
+    expect(parseMechanics({ weapon_dice: [{ applies_to: "melee_two_hands", which: "all", treat_below_as: 3 }] }).errors).toEqual([]);
+    expect(parseMechanics({ weapon_dice: [{ applies_to: "two_hands", which: "weapon", reroll_up_to: 2 }] }).errors[0]).toMatch(/applies_to/);
+    expect(parseMechanics({ weapon_dice: [{ applies_to: "melee_two_hands", which: "weapon", reroll_up_to: 2, reroll: 1 }] }).errors[0]).toMatch(/unknown key/);
+    expect(parseMechanics({ weapon_dice: [{ applies_to: "melee_two_hands", which: "most", reroll_up_to: 2 }] }).errors[0]).toMatch(/which/);
+    expect(parseMechanics({ weapon_dice: [{ applies_to: "melee_two_hands", which: "weapon", reroll_up_to: 0 }] }).errors[0]).toMatch(/reroll_up_to/);
+    expect(parseMechanics({ weapon_dice: [{ applies_to: "melee_two_hands", which: "weapon" }] }).errors[0]).toMatch(/does nothing/);
+    expect(parseMechanics({ weapon_dice: "x" }).errors[0]).toMatch(/expected a list/);
+  });
+  // The new rider targets are accepted by the rider parser, the one place an AI or an editor's JSON meets them.
+  it("accepts the grip targets on a rider", () => {
+    for (const applies_to of ["one_handed_alone", "melee_two_hands"]) {
+      expect(parseMechanics({ riders: [{ label: "x", dice: { kind: "fixed", expression: "2" }, applies_to, once_per_turn: false, auto: true }] }).errors).toEqual([]);
+    }
+  });
+});

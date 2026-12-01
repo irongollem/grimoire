@@ -21,6 +21,7 @@ const SAMPLES: Record<(typeof PASSIVE_EFFECT_KINDS)[number], PassiveEffect> = {
   hp_max: { kind: "hp_max", add: [{ kind: "level", of: "class", per: 2 }] },
   attacks_per_action: { kind: "attacks_per_action", count: { "5": 2, "11": 3 }, only: "pact_weapon" },
   crit_range: { kind: "crit_range", from: 19, with: ["weapon", "unarmed"] },
+  offhand_damage: { kind: "offhand_damage" },
   condition: { kind: "condition", name: "Exhaustion", level: 1 },
   prompt_save: {
     kind: "prompt_save",

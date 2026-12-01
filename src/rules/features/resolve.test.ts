@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DamageRider, FeatureChoice, FeatureMechanics, FeatureUses } from "./mechanics.types";
 import {
+  weaponDiceFor,
   choicePicksDue,
   costsOf,
   rechargeAt,
@@ -164,15 +165,15 @@ describe("ridersFor", () => {
   const none = new Set<string>();
 
   it("a Strength melee weapon", () => {
-    const a = { kind: "weapon", melee: true, finesse: false, ranged: false, usesStrength: true } as const;
+    const a = { kind: "weapon", melee: true, finesse: false, ranged: false, usesStrength: true, hands: 1, otherWeapon: false } as const;
     expect(labels(ridersFor(all, a, none))).toEqual(["weapon", "melee_weapon", "melee_strength"]);
   });
   it("a finesse weapon used with Dexterity", () => {
-    const a = { kind: "weapon", melee: true, finesse: true, ranged: false, usesStrength: false } as const;
+    const a = { kind: "weapon", melee: true, finesse: true, ranged: false, usesStrength: false, hands: 1, otherWeapon: false } as const;
     expect(labels(ridersFor(all, a, none))).toEqual(["weapon", "melee_weapon", "finesse_or_ranged"]);
   });
   it("a ranged weapon", () => {
-    const a = { kind: "weapon", melee: false, finesse: false, ranged: true, usesStrength: false } as const;
+    const a = { kind: "weapon", melee: false, finesse: false, ranged: true, usesStrength: false, hands: 1, otherWeapon: false } as const;
     expect(labels(ridersFor(all, a, none))).toEqual(["weapon", "finesse_or_ranged"]);
   });
   it("unarmed and spell", () => {
@@ -181,9 +182,52 @@ describe("ridersFor", () => {
   });
   it("hides riders whose toggle is off", () => {
     const rage = mk("melee_strength", "rage");
-    const a = { kind: "weapon", melee: true, finesse: false, ranged: false, usesStrength: true } as const;
+    const a = { kind: "weapon", melee: true, finesse: false, ranged: false, usesStrength: true, hands: 1, otherWeapon: false } as const;
     expect(ridersFor([rage], a, none)).toEqual([]);
     expect(ridersFor([rage], a, new Set(["rage"]))).toEqual([rage]);
+  });
+});
+
+describe("grip targets", () => {
+  const rider = (applies_to: DamageRider["applies_to"]): DamageRider => ({ label: applies_to, dice: { kind: "fixed", expression: "2" }, applies_to, once_per_turn: false });
+  const sword = { kind: "weapon", melee: true, finesse: false, ranged: false, usesStrength: true } as const;
+  const labels = (a: Parameters<typeof ridersFor>[1], target: DamageRider["applies_to"]) => ridersFor([rider(target)], a, new Set()).length;
+
+  // RULE Dueling (SRD 5.1 "Fighting Style: Dueling"): "wielding a melee weapon in one hand and no other weapons".
+  // Bug caught: Dueling riding a weapon with another weapon in the other hand (it must not), or a shield taking it away (it must not).
+  it("one_handed_alone: a melee weapon in one hand with no other weapon held", () => {
+    expect(labels({ ...sword, hands: 1, otherWeapon: false }, "one_handed_alone")).toBe(1);
+    expect(labels({ ...sword, hands: 1, otherWeapon: true }, "one_handed_alone")).toBe(0);
+    expect(labels({ ...sword, hands: 2, otherWeapon: false }, "one_handed_alone")).toBe(0);
+    expect(labels({ ...sword, melee: false, ranged: true, hands: 1, otherWeapon: false }, "one_handed_alone")).toBe(0);
+    expect(labels({ kind: "unarmed" }, "one_handed_alone")).toBe(0);
+  });
+  // RULE Great Weapon Fighting (SRD 5.1): a melee weapon "wielded with two hands". Bug caught: the style riding a one-handed swing.
+  it("melee_two_hands: a melee weapon held in both hands", () => {
+    expect(labels({ ...sword, hands: 2, otherWeapon: false }, "melee_two_hands")).toBe(1);
+    expect(labels({ ...sword, hands: 1, otherWeapon: false }, "melee_two_hands")).toBe(0);
+    expect(labels({ ...sword, melee: false, ranged: true, hands: 2, otherWeapon: false }, "melee_two_hands")).toBe(0);
+  });
+});
+
+describe("weaponDiceFor", () => {
+  const gwf: { mechanics: FeatureMechanics } = { mechanics: { weapon_dice: [{ applies_to: "melee_two_hands", which: "weapon", reroll_up_to: 2 }] } };
+  const twoHanded = { kind: "weapon", melee: true, finesse: false, ranged: false, usesStrength: true, hands: 2, otherWeapon: false } as const;
+
+  // RULE Great Weapon Fighting 2014 (SRD 5.1): reroll a 1 or 2 on a die of a two-handed melee attack; the weapon's dice only (Sage Advice).
+  // Bug caught: the reroll applied to a one-handed swing, or put on every die of the roll.
+  it("hands the reroll to the weapon's own dice of a two-handed melee attack only", () => {
+    expect(weaponDiceFor([gwf], twoHanded).weapon.rerollUpTo).toBe(2);
+    expect(weaponDiceFor([gwf], twoHanded).all.rerollUpTo).toBeNull();
+    expect(weaponDiceFor([gwf], { ...twoHanded, hands: 1 }).weapon.rerollUpTo).toBeNull();
+    expect(weaponDiceFor([gwf], { kind: "unarmed" }).weapon.rerollUpTo).toBeNull();
+  });
+  // 2024 Great Weapon Fighting: treat a 1 or 2 as a 3 on any damage die.
+  it("carries the 2024 floor on every die, and takes the stronger of two sources instead of adding them", () => {
+    const floor: { mechanics: FeatureMechanics } = { mechanics: { weapon_dice: [{ applies_to: "melee_two_hands", which: "all", treat_below_as: 3 }] } };
+    const stronger: { mechanics: FeatureMechanics } = { mechanics: { weapon_dice: [{ applies_to: "melee_two_hands", which: "all", treat_below_as: 4 }] } };
+    expect(weaponDiceFor([floor], twoHanded).all.treatBelowAs).toBe(3);
+    expect(weaponDiceFor([floor, stronger], twoHanded).all.treatBelowAs).toBe(4);
   });
 });
 

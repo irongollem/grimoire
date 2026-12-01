@@ -58,7 +58,7 @@ export function attackEntryOf(row: PcAttackRow): StatBlockEntry | null {
         ...(isCustom(row) ? {} : { with: row.key === UNARMED_KEY ? ("unarmed" as const) : ("weapon" as const) }),
         bonus: row.attackBonus,
         hit,
-        weapon: { magical: row.magic.magical, critFrom: row.magic.critFrom, extra: [...row.magic.extra] },
+        weapon: { magical: row.magic.magical, critFrom: row.magic.critFrom, extra: [...row.magic.extra], ...(row.shape !== null && row.shape.kind === "weapon" ? { ranged: row.shape.ranged } : {}) },
         // Long range can only be judged from a range the weapon names.
         ...(row.range ? { range: row.range } : {}),
       },

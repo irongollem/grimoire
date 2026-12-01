@@ -27,6 +27,15 @@ describe("attackEntryOf", () => {
     expect(attackEntryOf(row({ kind: "custom", customDamage: "1d10", customDamageType: "fire" }))?.structured.attack).not.toHaveProperty("with");
   });
 
+  // Archery is for "ranged weapons" (SRD 5.1). Bug caught: an entry that says only how it is delivered, so a thrown dagger (delivered at range) took the bonus.
+  it("says what kind of weapon the attack is made with, apart from how it is delivered", () => {
+    const shape = (ranged: boolean) => ({ kind: "weapon", melee: !ranged, ranged, finesse: false, usesStrength: true, hands: 1, otherWeapon: false }) as const;
+    expect(attackEntryOf(row({ kind: "ranged", shape: shape(true) }))?.structured.attack?.weapon?.ranged).toBe(true);
+    expect(attackEntryOf(row({ kind: "thrown", shape: shape(false) }))?.structured.attack).toMatchObject({ delivery: "ranged", weapon: { ranged: false } });
+    expect(attackEntryOf(row({ kind: "thrown", shape: shape(true) }))?.structured.attack?.weapon?.ranged).toBe(true);
+    expect(attackEntryOf(row())?.structured.attack?.weapon).not.toHaveProperty("ranged");
+  });
+
   it("hands the weapon's range to the attack, and none when the row has none", () => {
     // Bug caught: the range dropped here, so a shot at 500 ft was never long range.
     expect(attackEntryOf(row({ kind: "ranged", range: { normal: 80, long: 320 } }))?.structured.attack?.range).toEqual({ normal: 80, long: 320 });

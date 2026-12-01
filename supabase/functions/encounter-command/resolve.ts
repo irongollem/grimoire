@@ -27,7 +27,7 @@ import { allyInnateSpend, allySlotSpend, settleInnateSpend, settleSlotSpend, slo
 import { enemyBesideTarget, sneakUseKey } from "../../../src/rules/fight/allies/sneak.ts";
 import { allyAttackShape, allySneakAttack } from "../../../src/rules/fight/allies/statBlock.ts";
 import { featureSpend, settleFeatureSpend, type FeatureRef } from "../../../src/rules/fight/allies/features.ts";
-import { alwaysOnRiders, smiteFor } from "../../../src/rules/fight/allies/riders.ts";
+import { allyWeaponDice, alwaysOnRiders, smiteFor } from "../../../src/rules/fight/allies/riders.ts";
 import type { D20Extras } from "../../../src/rules/d20.ts";
 import { attackedArmorClass, withinFiveFeet, type DefenseLookup } from "../../../src/rules/fight/targeting.ts";
 import { combatantDefenses } from "../../../src/rules/fight/resolution/combatantDefenses.ts";
@@ -330,7 +330,7 @@ function makeDice(rollDie: (sides: number) => number, supply: Supply, posted: Po
     // A person's faces are scored and never re-rolled; the roll is theirs (`manual`), and carries no stamp.
     const result: RollResult = flat
       ? { ...dnd5eDiceRules.score(ask.counts, ask.modifier, mode, toRolledFaces(ask, flat)), manual: true }
-      : rollWithRules(dnd5eDiceRules, ask.counts, ask.modifier, mode, rollDie);
+      : rollWithRules(dnd5eDiceRules, ask.counts, ask.modifier, mode, rollDie, ask.dieRules === undefined ? {} : { dieRules: ask.dieRules });
     result.label = dnd5eDiceRules.tagLabel(ask.label, mode, ask.counts);
     if (ask.isDamage) result.isDamage = true;
     posted.push({ result, speaker: ask.senderName ?? "", serverRolled: flat === null });
@@ -579,6 +579,8 @@ export async function applyResolvingCommand(state: FightState, command: Resolvin
     creatureFor: (c) => creatureExtrasOf(c, env.players),
     // What damage limited to a kind of creature ("an extra 3d6 against dragons") is judged by: the monster row behind it.
     kindOf: (c) => creatureKindOf(c, env.sources),
+    // What a player's features do to the dice of their weapon's damage (Great Weapon Fighting): the same sheet shape the riders read, a person's hit and an ally's alike.
+    weaponDiceFor: (attacker, entry) => (attacker.type === "player" && attacker.party_member_id !== undefined ? allyWeaponDice(env.players, attacker.party_member_id, allyAttackShape(env.players, attacker.party_member_id, entry.name)) : null),
     live: (c) => holder.state.combatants.find((x) => x.instance_id === c.instance_id) ?? c,
     factionOf: (id) => holder.state.combatants.find((x) => x.instance_id === id)?.faction_id ?? null,
     // Positions are read from the fight as it stands now: an earlier command in the batch may have moved a creature.

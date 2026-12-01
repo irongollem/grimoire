@@ -7,6 +7,9 @@
  * (held by `src/systems/systemBoundary.test.ts`).
  */
 
+import { applyDieRules, showRerolls, type DieRule } from "./dieRules.ts";
+import type { RolledFaces } from "./diceRules.ts";
+
 /** A whole word of letters only; dice tokens like "2d6" contain digits so never match. */
 const LABEL_WORD = /\b[a-z]+\b/gi;
 
@@ -107,18 +110,24 @@ export function rollDice(
   modifier: number,
   /** The die source; the server passes a CSPRNG die (#1204). */
   roll: (sides: number) => number = rollDie,
+  /** Rules over some of the pool's dice (a reroll, a floor): see `DieRule`. */
+  dieRules: readonly DieRule[] = [],
 ): RollResult {
   const breakdown: DieResult[] = [];
   let sum = 0;
+  const thrown: RolledFaces = {};
   for (const sides of ALL_DICE) {
     const n = counts[sides] ?? 0;
-    for (let i = 0; i < n; i++) {
-      const r = roll(sides);
+    if (n > 0) thrown[sides] = Array.from({ length: n }, () => roll(sides));
+  }
+  const { faces, rerolled } = applyDieRules(thrown, dieRules, roll);
+  for (const sides of ALL_DICE) {
+    for (const r of faces[sides] ?? []) {
       breakdown.push({ val: r, dropped: false });
       sum += r;
     }
   }
-  return {
+  const scored: RollResult = {
     total: sum + modifier,
     label: formatCounts(counts, modifier),
     modifier,
@@ -126,6 +135,7 @@ export function rollDice(
     isCrit: false,
     isFumble: false,
   };
+  return showRerolls(scored, faces, rerolled);
 }
 
 // ── Simple expression parser (used by DiceExprInput for avg + roll button) ────

@@ -549,10 +549,14 @@ describe("a floor on the natural roll (#911)", () => {
   // Archery (+2 to attack rolls with ranged weapons): +6 against AC 15 is 0.60, +8 is 0.70. Bug caught: the estimate ignoring what the attack is made
   // with, so a bow was weighed without Archery (offered, never applied), or a ranged spell attack was credited with it.
   it("a ranged-weapon style applies to a ranged weapon attack and not to a spell attack or a melee one", () => {
-    const archery: EngineFeature[] = [{ feature: { id: "a", name: "Archery" }, mechanics: { passive: [{ kind: "d20_bonus", test: { roll: "attack", delivery: "ranged", with: "weapon" }, add: [{ kind: "flat", value: 2 }] }] } }];
-    const made = (delivery: "melee" | "ranged", withWhat?: "weapon" | "spell") => attackEntry("Greatclub", { delivery, ...(withWhat === undefined ? {} : { with: withWhat }) });
+    const archery: EngineFeature[] = [{ feature: { id: "a", name: "Archery" }, mechanics: { passive: [{ kind: "d20_bonus", test: { roll: "attack", weapon: "ranged", with: "weapon" }, add: [{ kind: "flat", value: 2 }] }] } }];
+    const made = (delivery: "melee" | "ranged", withWhat?: "weapon" | "spell", ranged?: boolean) =>
+      attackEntry("Greatclub", { delivery, ...(withWhat === undefined ? {} : { with: withWhat }), ...(ranged === undefined ? {} : { weapon: { magical: false, critFrom: 20, extra: [], ranged } }) });
     const hit = (a: UsableAttack) => numbersOf(option(), { attacks: [a], features: archery }).hit;
-    expect(hit(made("ranged", "weapon"))).toBeCloseTo(0.7, 10);
+    expect(hit(made("ranged", "weapon", true))).toBeCloseTo(0.7, 10);
+    // A thrown dagger is delivered at range but is a melee weapon; a bow used at melee range is still a ranged one.
+    expect(hit(made("ranged", "weapon", false))).toBeCloseTo(0.6, 10);
+    expect(hit(made("melee", "weapon", true))).toBeCloseTo(0.7, 10);
     expect(hit(made("ranged", "spell"))).toBeCloseTo(0.6, 10);
     expect(hit(made("melee", "weapon"))).toBeCloseTo(0.6, 10);
     expect(hit(made("ranged"))).toBeCloseTo(0.6, 10);

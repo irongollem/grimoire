@@ -7,6 +7,7 @@ import { dnd5eDiceRules } from "@/systems/dnd5e/dice/rules";
 import type { RunCombatant } from "@/types/encounter.types";
 import { emptyDefenses, type Defenses, type StatBlockEntry } from "@/types/statBlock.types";
 import type { D20Extras } from "@/rules/d20";
+import type { WeaponDiceRules } from "@/rules/features/resolve";
 import type { DiceAsk, DiceSource, ResolutionContext } from "./context";
 import { attackedArmorClass } from "../targeting";
 import { applyFightCommand } from "../fightCommands";
@@ -46,6 +47,8 @@ export interface Setup {
   creature?: Record<string, D20Extras>;
   /** The creature kind by instance id (`ResolutionContext.kindOf`); supplying this installs the hook, a combatant not listed is of no known kind. */
   kinds?: Record<string, string>;
+  /** What the attacker's features do to the weapon's dice (`ResolutionContext.weaponDiceFor`); supplying this installs the hook for every attacker. */
+  weaponDice?: WeaponDiceRules;
   /** "unknown" leaves out the context's `factionOf`, as a context that cannot tell sides does. */
   sides?: "unknown";
 }
@@ -62,6 +65,7 @@ export function table(combatants: RunCombatant[], setup: Setup) {
     saveBonusFor: (c) => setup.bonus?.[c.instance_id] ?? null,
     creatureFor: setup.creature ? (c) => setup.creature?.[c.instance_id] ?? {} : undefined,
     kindOf: setup.kinds ? (c) => setup.kinds?.[c.instance_id] ?? null : undefined,
+    weaponDiceFor: setup.weaponDice ? () => setup.weaponDice ?? null : undefined,
     live: (c) => current.combatants.find((x) => x.instance_id === c.instance_id) ?? c,
     factionOf: setup.sides === "unknown" ? undefined : (id) => current.combatants.find((x) => x.instance_id === id)?.faction_id ?? null,
     coverFor: setup.cover

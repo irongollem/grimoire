@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseWeaponRange, pcAttackRowsOf, type PcAttackRowsInput } from "./rows";
+import { offhandAbilityDamageOf, parseWeaponRange, pcAttackRowsOf, type PcAttackRowsInput } from "./rows";
 import { NO_WEAPON_BONUSES } from "../../items/weaponMagic.ts";
 import { inventoryItemRef } from "../../../lib/itemRef.ts";
 import type { Item } from "@/types/item.types";
@@ -22,7 +22,7 @@ function hold(id: string, itemId: string | null, name: string, extra: Partial<Pa
   return { id, item_id: itemId, library_item_id: null, name, quantity: 1, carried_by: "m1", slot: "main_hand", is_identified: true, is_attuned: false, ...extra } as unknown as PartyInventoryItem;
 }
 
-function setup(m: PartyMember, held: PartyInventoryItem[], defs: Item[], options: { profBonus?: number; ammoFor?: PcAttackRowsInput["ammoFor"] } = {}) {
+function setup(m: PartyMember, held: PartyInventoryItem[], defs: Item[], options: { profBonus?: number; ammoFor?: PcAttackRowsInput["ammoFor"]; offhandAbilityDamage?: boolean } = {}) {
   const byId = new Map(defs.map((d) => [d.id, d]));
   return pcAttackRowsOf({
     member: m,
@@ -240,5 +240,109 @@ describe("a weapon's own magic in the rows (#1359)", () => {
     const rows = setup(member({ str: 10, dex: 10 }, { custom_attacks: [{ id: "c", name: "Bite", attack_bonus: 4, damage: "1d6", damage_type: "piercing" }] }), [], []);
     expect(rows.melee.map((r) => r.magic)).toEqual([NO_WEAPON_BONUSES, NO_WEAPON_BONUSES]);
     expect(rows.custom[0].magic).toEqual(NO_WEAPON_BONUSES);
+  });
+
+  describe("grip", () => {
+    const longsword = weapon("ls", "Longsword", ["versatile"], "1d8", { versatile_damage: "1d10" } as Partial<Item>);
+    const dagger = weapon("dg", "Dagger", ["finesse", "light", "thrown"], "1d4");
+    const shield = { id: "sh", name: "Shield", item_type: "shield", properties: [], tags: [], mechanics: {}, requires_attunement: false } as unknown as Item;
+    const grips = (rows: ReturnType<typeof setup>, key: string) => {
+      const shape = [...rows.melee, ...rows.thrown, ...rows.ranged].find((r) => r.key === key)?.shape;
+      return shape?.kind === "weapon" ? { hands: shape.hands, otherWeapon: shape.otherWeapon } : null;
+    };
+
+    // RULE versatile (PHB 2014 "Weapons: Versatile"): two hands deal the damage in parentheses. Bug caught: no second row for the two-handed grip.
+    it("offers a second row for a versatile weapon with nothing else held, with its own key and the two-handed die", () => {
+      const rows = setup(member({ str: 16, dex: 10 }), [hold("i1", "ls", "Longsword")], [longsword]);
+      const two = rows.melee.find((r) => r.key === "melee:i1:two");
+      expect(two).toMatchObject({ name: "Longsword (two hands)", baseDice: "1d10", damageDice: "1d10+3", weaponInvId: "i1" });
+      expect(grips(rows, "melee:i1")).toEqual({ hands: 1, otherWeapon: false });
+      expect(grips(rows, "melee:i1:two")).toEqual({ hands: 2, otherWeapon: false });
+    });
+    // Bug caught: the two-handed row offered with a shield or a weapon in the other hand (both hands are not free).
+    it("offers no two-handed row while the other hand holds a shield or a weapon, and a shield does not count as a weapon", () => {
+      const withShield = setup(member({ str: 16, dex: 10 }), [hold("i1", "ls", "Longsword"), hold("i2", "sh", "Shield", { slot: "off_hand" })], [longsword, shield]);
+      expect(withShield.melee.some((r) => r.key === "melee:i1:two")).toBe(false);
+      expect(grips(withShield, "melee:i1")).toEqual({ hands: 1, otherWeapon: false });
+      const withDagger = setup(member({ str: 16, dex: 10 }), [hold("i1", "ls", "Longsword"), hold("i2", "dg", "Dagger", { slot: "off_hand" })], [longsword, dagger]);
+      expect(withDagger.melee.some((r) => r.key === "melee:i1:two")).toBe(false);
+      expect(grips(withDagger, "melee:i1")).toEqual({ hands: 1, otherWeapon: true });
+      expect(grips(withDagger, "melee:i2")).toEqual({ hands: 1, otherWeapon: true });
+      // The thrown row of a dagger is the same weapon in the same grip.
+      expect(grips(withDagger, "i2")).toEqual({ hands: 1, otherWeapon: true });
+    });
+    // RULE two-handed (PHB 2014 "Weapons: Two-Handed"). Bug caught: a greatsword or a longbow read as a one-handed weapon.
+    it("reads a two-handed weapon as held in two hands, melee or ranged", () => {
+      const greatsword = weapon("gs", "Greatsword", ["heavy", "two-handed"], "2d6");
+      const longbow = weapon("lb", "Longbow", ["ammunition", "heavy", "two-handed"], "1d8", { weapon_range: "150/600" });
+      const rows = setup(member({ str: 16, dex: 14 }), [hold("i1", "gs", "Greatsword"), hold("i2", "lb", "Longbow", { slot: "off_hand" })], [greatsword, longbow]);
+      expect(grips(rows, "melee:i1")?.hands).toBe(2);
+      expect(grips(rows, "i2")?.hands).toBe(2);
+    });
+    // Bug caught: a custom-named item in a weapon hand vanishing from the attacks (the combat tab shows it as an improvised 1d4).
+    it("lists a custom-named item in a weapon hand as an improvised weapon, and nothing for a reference that does not resolve", () => {
+      const rows = setup(member({ str: 16, dex: 10 }), [hold("c1", null, "Table leg"), hold("l1", null, "Ghost", { library_item_id: "gone", slot: "off_hand" })], []);
+      expect(rows.melee.find((r) => r.key === "melee:c1")).toMatchObject({ name: "Table leg", baseDice: "1d4", damageDice: "1d4+3", attackBonus: 5, damageType: "bludgeoning" });
+      expect(rows.melee.some((r) => r.name === "Ghost")).toBe(false);
+    });
+  });
+
+  describe("two-weapon fighting", () => {
+    const shortsword = weapon("ss", "Shortsword", ["finesse", "light"], "1d6");
+    const dagger = weapon("dg", "Dagger", ["finesse", "light", "thrown"], "1d4", { mastery: "nick" } as Partial<Item>);
+    const longsword = weapon("ls", "Longsword", [], "1d8");
+    const both = [hold("i1", "ss", "Shortsword"), hold("i2", "dg", "Dagger", { slot: "off_hand" })];
+    const offhand = (rows: ReturnType<typeof setup>) => rows.melee.find((r) => r.key === "melee:i2:offhand");
+
+    // RULE two-weapon fighting (PHB 2014 "Two-Weapon Fighting"; PHB 2024 "Light"): the off-hand attack does not add the ability modifier to damage unless it is negative.
+    // Bug caught: the off-hand row adding its +3, or the row missing.
+    it("offers the off-hand attack as a bonus action without the positive ability modifier", () => {
+      const row = offhand(setup(member({ str: 10, dex: 16 }), both, [shortsword, dagger]));
+      expect(row).toMatchObject({ name: "Dagger (off hand)", bonusAction: true, offHand: true, modifier: 0, damageDice: "1d4+0", attackBonus: 5, weaponInvId: "i2" });
+      expect(row?.description).toContain("Bonus action");
+      expect(row?.shape).toMatchObject({ hands: 1, otherWeapon: true });
+    });
+    // The style (an `offhand_damage` effect) gives the modifier back; a negative one is always paid (PHB 2014 "unless that modifier is negative").
+    it("adds the modifier when the character holds the style, and always pays a negative one", () => {
+      expect(offhand(setup(member({ str: 10, dex: 16 }), both, [shortsword, dagger], { offhandAbilityDamage: true }))?.modifier).toBe(3);
+      expect(offhand(setup(member({ str: 8, dex: 8 }), both, [shortsword, dagger]))?.modifier).toBe(-1);
+      expect(offhand(setup(member({ str: 8, dex: 8 }), both, [shortsword, dagger], { offhandAbilityDamage: true }))?.modifier).toBe(-1);
+    });
+    // RULE Two-Weapon Fighting (SRD 5.1): the style is held as a feature. Bug caught: the rows told by a feature name instead of the effect it carries.
+    it("reads the style from the effect a held feature carries", () => {
+      const held = [{ feature: { id: "x", name: "Homebrew style" }, mechanics: { passive: [{ kind: "offhand_damage" as const }] } }];
+      expect(offhandAbilityDamageOf(held, "2014")).toBe(true);
+      expect(offhandAbilityDamageOf([{ feature: { id: "two-weapon-fighting", name: "Two-Weapon Fighting" }, mechanics: {} }], "2014")).toBe(false);
+    });
+    // RULE Weapon Mastery (PHB 2024): by kind of weapon, stored under the mundane kind. Bug caught: a magic dagger (an entry on the dagger as its base) missed because only its own id was looked for.
+    it("counts mastery of a weapon's kind for an entry on a base, and not another kind's", () => {
+      const magicDagger = weapon("ft@dg", "Flame Dagger", ["finesse", "light"], "1d4", { mastery: "nick" } as Partial<Item>);
+      const off = (masteries: string[]) => offhand(setup(member({ str: 10, dex: 16 }, { ruleset: "2024", weapon_masteries: masteries }), [both[0], hold("i2", "ft@dg", "Flame Dagger", { slot: "off_hand" })], [shortsword, magicDagger]))?.bonusAction;
+      expect(off(["dg"])).toBeUndefined();
+      expect(off(["rapier"])).toBe(true);
+    });
+    // Bug caught: a magic bonus to damage lost on the off-hand attack (the rule removes the ability modifier only).
+    it("keeps the weapon's magic damage on the off-hand attack", () => {
+      const magic = weapon("dg", "Dagger +2", ["finesse", "light"], "1d4", { mechanics: { weapon: { damage: 2 } } as Item["mechanics"] });
+      expect(offhand(setup(member({ str: 10, dex: 16 }), both, [shortsword, magic]))?.modifier).toBe(2);
+    });
+    // Bug caught: the row offered for a heavier main weapon or one that is not light, which the rule does not allow.
+    it("offers it only when both hands hold a light melee weapon", () => {
+      expect(offhand(setup(member({ str: 10, dex: 16 }), [hold("i1", "ls", "Longsword"), both[1]], [longsword, dagger]))).toBeUndefined();
+      expect(offhand(setup(member({ str: 10, dex: 16 }), [both[0], hold("i2", "ls", "Longsword", { slot: "off_hand" })], [shortsword, longsword]))).toBeUndefined();
+      expect(offhand(setup(member({ str: 10, dex: 16 }), [both[1]], [dagger]))).toBeUndefined();
+      // The plain row of the off-hand weapon stays: it can be the main attack.
+      expect(setup(member({ str: 10, dex: 16 }), both, [shortsword, dagger]).melee.some((r) => r.key === "melee:i2")).toBe(true);
+    });
+    // RULE Nick (PHB 2024 "Mastery Properties"): the Light extra attack is made as part of the Attack action. Known only for a 2024 member with the mastery.
+    it("says a Nick weapon's off-hand attack is part of the Attack action, only for a 2024 member with the mastery", () => {
+      const nick = offhand(setup(member({ str: 10, dex: 16 }, { ruleset: "2024", weapon_masteries: ["dg"] }), both, [shortsword, dagger]));
+      expect(nick?.description).toContain("Part of the Attack action");
+      expect(nick?.bonusAction).toBeUndefined();
+      expect(nick?.offHand).toBe(true);
+      for (const m of [member({ str: 10, dex: 16 }, { ruleset: "2024", weapon_masteries: [] }), member({ str: 10, dex: 16 }, { ruleset: "2014", weapon_masteries: ["dg"] })]) {
+        expect(offhand(setup(m, both, [shortsword, dagger]))?.bonusAction).toBe(true);
+      }
+    });
   });
 });

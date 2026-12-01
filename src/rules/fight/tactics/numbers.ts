@@ -208,6 +208,7 @@ function answerOf(attack: AttackStructure, facts: TurnOptionAttack, mover: RunCo
     delivery,
     // What the structure says it is made with (a character's weapon, a cast spell); a monster's prose line is not read here.
     ...(attack.with === undefined ? {} : { with: attack.with }),
+    ...(attack.weapon === undefined || attack.weapon.ranged === undefined ? {} : { weapon: attack.weapon.ranged ? ("ranged" as const) : ("melee" as const) }),
     // Prone asks whether the attacker is within 5 ft of the target; a ranged attack's close combat and long range are
     // their own facts (`attackFrom` worked them out for this square).
     withinFiveFeet: near,

@@ -68,8 +68,8 @@ import type { SpellSlotEntry } from "@/types/party.types";
 import type { OfferedRider } from "@/rules/features/characterFeatures";
 import { martialArtsDieOf, poolLabel } from "@/rules/features/characterFeatures";
 import { kindsPlural } from "@/rules/fight/spells/creatureKind";
-import { assembleDamage, unarmedDamageBase } from "@/rules/features/damageRoll";
-import { riderFlatValue, type AddContext, type AttackShape } from "@/rules/features/resolve";
+import { assembleDamage, dieRuleNotes, dieRulesFor, unarmedDamageBase } from "@/rules/features/damageRoll";
+import { riderFlatValue, weaponDiceFor, type AddContext, type AttackShape } from "@/rules/features/resolve";
 import type { PartyMember } from "@/types/party.types";
 import type { WeaponExtraDamage } from "@/types/itemRules.types";
 
@@ -159,16 +159,18 @@ function riderId(i: number): string {
   return `${offered.value[i].featureId}:${i}`;
 }
 
-// A rider that rides on a switched-on state (Rage) starts ticked, since the
-// player already said they are raging; the others start clear and the player
-// decides (Sneak Attack depends on the table, not the sheet).
+// A rider that rides on a switched-on state (Rage), or that applies by itself (Dueling), starts ticked, since the
+// sheet already says it holds; the others start clear and the player decides (Sneak Attack depends on the table, not the sheet).
 const overrides = ref<Record<string, boolean>>({});
 function isPicked(i: number): boolean {
   if (unavailable(offered.value[i]) !== null) return false;
   const chosen = overrides.value[riderId(i)];
   if (chosen !== undefined) return chosen;
   const { rider } = offered.value[i];
-  return rider.requires_toggle !== undefined && rider.cost === undefined;
+  // A rider that rides a switched-on state, or one that `auto` says applies by itself whenever what it states holds (Dueling's +2): nothing in
+  // it waits on the table, so it starts ticked, and the player may still clear it.
+  const byItself = rider.auto === true && !rider.once_per_turn && rider.against === undefined && rider.needs === undefined && rider.with === undefined;
+  return (rider.requires_toggle !== undefined || byItself) && rider.cost === undefined;
 }
 function setPicked(i: number, on: boolean) {
   overrides.value = { ...overrides.value, [riderId(i)]: on };
@@ -315,11 +317,15 @@ async function roll() {
 
     const slot = slotRiderPicked.value ? chosenSlot.value : null;
     const { counts, modifier: total } = assemble();
+    // Great Weapon Fighting and its kin: what the held features do to the dice this attack throws (an unarmed strike has none to give).
+    const diceRules = attack.kind === "weapon" ? weaponDiceFor(features.granted.value, attack) : null;
+    const dieRules = diceRules === null ? [] : dieRulesFor(diceRules, weaponDamage.value.base, counts, critical.value);
+    const dieNotes = diceRules === null ? [] : dieRuleNotes(diceRules);
     const names = [...chosen.value.map(entry => entry.rider.label), ...chosenExtra.value.map(e => e.label)];
     const text = [label, ...names].join(" + ") + (critical.value ? " (Critical)" : "");
     const result = Object.keys(counts).length === 0
       ? await rollFlat(total, text)
-      : await promptRoll({ counts, modifier: total, label: text, isDamage: true, senderName, silent });
+      : await promptRoll({ counts, modifier: total, label: text, isDamage: true, senderName, silent, ...(dieRules.length === 0 ? {} : { dieRules, reasons: dieNotes }) });
     if (!result) return;
 
     if (slot) {

@@ -54,6 +54,20 @@
       </ListEditor>
     </MechSection>
 
+    <MechSection v-if="mechanics.weapon_dice" title="Weapon damage dice" hint="What the feature does to the dice a weapon deals: reroll low dice, or count them as higher (Great Weapon Fighting)." :removable="false">
+      <ListEditor
+        :items="mechanics.weapon_dice"
+        item-label="Damage dice rule"
+        add-label="Add another damage dice rule"
+        @add="set('weapon_dice', [...mechanics.weapon_dice, newWeaponDice()])"
+        @remove="(i) => set('weapon_dice', mechanics.weapon_dice?.filter((_, j) => j !== i))"
+      >
+        <template #default="{ item, index }">
+          <WeaponDiceFields :rule="item" @update:rule="(r) => set('weapon_dice', mechanics.weapon_dice?.map((x, j) => (j === index ? r : x)))" />
+        </template>
+      </ListEditor>
+    </MechSection>
+
     <MechSection v-if="mechanics.effect" title="Rolls" hint="What the sheet rolls when the feature is used: an attack, a saving throw it forces, damage or healing." @remove="set('effect', undefined)">
       <EffectFields :effect="mechanics.effect" :feat="feat" @update:effect="set('effect', $event)" />
     </MechSection>
@@ -133,6 +147,7 @@ import {
   newEffect,
   newGrants,
   newRider,
+  newWeaponDice,
   newSubAction,
   newToggle,
   newUses,
@@ -151,6 +166,7 @@ import MechField from "./MechField.vue";
 import MechSection from "./MechSection.vue";
 import ReplacesField from "./ReplacesField.vue";
 import RiderFields from "./RiderFields.vue";
+import WeaponDiceFields from "./WeaponDiceFields.vue";
 import SubActionFields from "./SubActionFields.vue";
 import ToggleFields from "./ToggleFields.vue";
 import UsesCostFields from "./UsesCostFields.vue";
@@ -220,6 +236,7 @@ const addable = computed(() => {
   if (!mechanics.scaling) out.push({ label: "Add a level table", add: () => set("scaling", { label: "", values: { "1": "" } }) });
   if (!mechanics.toggle) out.push({ label: "Add a toggle", add: () => set("toggle", newToggle()) });
   if (!mechanics.riders) out.push({ label: "Add a damage rider", add: () => set("riders", [newRider()]) });
+  if (!mechanics.weapon_dice) out.push({ label: "Add a weapon damage dice rule", add: () => set("weapon_dice", [newWeaponDice()]) });
   if (!mechanics.effect) out.push({ label: "Add a roll", add: () => set("effect", newEffect()) });
   if (!mechanics.actions) out.push({ label: "Add actions it allows", add: () => set("actions", [newSubAction()]) });
   if (!mechanics.passive) out.push({ label: "Add an effect that is always on", add: () => set("passive", [newPassive("d20_mode")]) });

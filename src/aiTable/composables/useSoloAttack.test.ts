@@ -439,6 +439,8 @@ describe("useSoloAttack: the card and the engine decide from the same sources", 
     expect(t.attack.toHitCard.value).toBeNull();
   });
 
+  // A typed-in attack is whatever the player wrote down (a weapon, a cantrip): it states nothing of what it is made with, so a spell effect is offered.
+  const typedIn = { ...sword, key: "custom", kind: "custom", customDamage: "1d8", customDamageType: null } as unknown as PcAttackRow;
   const spellAdvantage = { feature: { id: "ar", name: "Arcane Eye" }, mechanics: { passive: [{ kind: "d20_mode", test: { roll: "attack", with: "spell" }, mode: "advantage" }] as PassiveEffect[] } };
   const spellBonus = { feature: { id: "sb", name: "Spell Focus" }, mechanics: { passive: [{ kind: "d20_bonus", test: { roll: "attack", with: "spell" }, add: [{ kind: "flat", value: 3 }] }] as PassiveEffect[] } };
 
@@ -446,7 +448,7 @@ describe("useSoloAttack: the card and the engine decide from the same sources", 
   // Bug caught: a ticked advantage offer that never reaches the engine, so the card rolls two dice and the engine keeps the first.
   it("offers an advantage, takes two faces when it is ticked, and the engine keeps the higher; unticked it is one face", async () => {
     const ticked = setup({ features: [spellAdvantage], level: 1 });
-    ticked.attack.aim(sword);
+    ticked.attack.aim(typedIn);
     ticked.attack.pickTarget("orc");
     const offer = ticked.attack.toHitCard.value!.offers[0];
     expect(ticked.attack.toHitCard.value!.modes).toEqual([]);
@@ -457,7 +459,7 @@ describe("useSoloAttack: the card and the engine decide from the same sources", 
     expect(ticked.attack.state.value.step).toBe("damage");
 
     const plain = setup({ features: [spellAdvantage], level: 1 });
-    plain.attack.aim(sword);
+    plain.attack.aim(typedIn);
     plain.attack.pickTarget("orc");
     await plain.attack.rollToHit({ faces: [3], atTable: false, mode: "normal" });
     expect(plain.attack.state.value.step).toBe("idle");
@@ -466,7 +468,7 @@ describe("useSoloAttack: the card and the engine decide from the same sources", 
   // Bug caught: an accepted flat bonus added by the card as well as by the engine, so the line reads + 11 for a +8 attack.
   it("applies a ticked flat bonus once, in the engine", async () => {
     const t = setup({ features: [spellBonus], level: 1 });
-    t.attack.aim(sword);
+    t.attack.aim(typedIn);
     t.attack.pickTarget("orc");
     expect(t.attack.toHitCard.value!.bonus).toBe(5);
     const offer = t.attack.toHitCard.value!.offers[0];
@@ -477,9 +479,43 @@ describe("useSoloAttack: the card and the engine decide from the same sources", 
   // Bug caught: a tick for an offer that is not there any more applied anyway, or throwing.
   it("drops a tick it cannot map back to an offer", async () => {
     const t = setup({ features: [spellBonus], level: 1 });
-    t.attack.aim(sword);
+    t.attack.aim(typedIn);
     t.attack.pickTarget("orc");
     const lines = await t.attack.rollToHit({ faces: [8], atTable: false, mode: "normal", accepted: ["nothing:there"] });
     expect(lines[0]).toMatchObject({ detail: "d20 (8) + 5" });
+  });
+});
+
+describe("useSoloAttack: Archery", () => {
+  // SRD 5.1 Archery: +2 to attack rolls with ranged weapons. The orc's AC is 17: a bow at +5 needs a 12; with Archery's +2, a 10.
+  // Bug caught: the solo board's roll never stating the weapon's kind, so the style was only offered (a 10 missed); or applied to a thrown dagger (a melee weapon delivered at range).
+  const shapeOf = (ranged: boolean) => ({ kind: "weapon", melee: !ranged, ranged, finesse: false, usesStrength: true, hands: 1, otherWeapon: false }) as PcAttackRow["shape"];
+  const bow = { key: "bow", name: "Longbow", kind: "ranged", attackBonus: 5, damageDice: "1d8+3", damageFixed: null, modifier: 3, damageType: "piercing", magic: NO_WEAPON_BONUSES, baseDice: "1d8", shape: shapeOf(true), description: "", ammoTag: null, weaponInvId: "inv", range: { normal: 150, long: 600 } } as PcAttackRow;
+  const dagger = { ...bow, key: "inv", name: "Dagger", kind: "thrown", baseDice: "1d4", damageDice: "1d4+3", shape: shapeOf(false), range: { normal: 20, long: 60 } } as PcAttackRow;
+  const archery: D20Extras = { features: [{ feature: { id: "archery", name: "Archery" }, mechanics: { passive: [{ kind: "d20_bonus", test: { roll: "attack", weapon: "ranged", with: "weapon" }, add: [{ kind: "flat", value: 2 }] }] } }] };
+  const at = (row: PcAttackRow) => {
+    const t = setup(archery);
+    t.mira()!.position = { x: 0, y: 0 };
+    t.orc()!.position = { x: 6, y: 0 };
+    return t.toHit([10], false, row).then(() => t.attack.state.value.step);
+  };
+
+  it("hits with a bow on a 10 and misses with a thrown dagger on the same roll", async () => {
+    expect(await at(bow)).toBe("damage");
+    expect(await at(dagger)).toBe("idle");
+  });
+
+  // Bug caught: the card showing the bow without Archery's +2 while the engine rolls it with (the card and the roll decide from the same sources).
+  it("shows Archery on the card for a bow and not for a thrown dagger", () => {
+    const card = (row: PcAttackRow) => {
+      const t = setup(archery);
+      t.mira()!.position = { x: 0, y: 0 };
+      t.orc()!.position = { x: 6, y: 0 };
+      t.attack.aim(row);
+      t.attack.pickTarget("orc");
+      return t.attack.toHitCard.value!.bonus;
+    };
+    expect(card(bow)).toBe(7);
+    expect(card(dagger)).toBe(5);
   });
 });

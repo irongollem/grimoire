@@ -550,10 +550,15 @@ export const SRD_2024_FEATS: FeatCatalogue = {
       },
     ],
   }),
-  "srd-2024_archery": fightingStyleFeat,
+  // SRD 5.2 Archery: "You gain a +2 bonus to attack rolls you make with Ranged weapons."
+  "srd-2024_archery": { ...fightingStyleFeat, mechanics: { passive: [{ kind: "d20_bonus", test: { roll: "attack", weapon: "ranged", with: "weapon" }, add: [{ kind: "flat", value: 2 }] }] } },
   "srd-2024_defense": { ...fightingStyleFeat, mechanics: { passive: [DEFENSE_EFFECT] } },
-  "srd-2024_great-weapon-fighting": fightingStyleFeat,
-  "srd-2024_two-weapon-fighting": fightingStyleFeat,
+  // SRD 5.2 Great Weapon Fighting: "When you roll damage for an attack you make with a Melee weapon that you are holding with two hands, you can treat any 1 or 2 on a damage die as a 3.
+  // The weapon must have the Two-Handed or Versatile property to gain this benefit."
+  "srd-2024_great-weapon-fighting": { ...fightingStyleFeat, mechanics: { weapon_dice: [{ applies_to: "melee_two_hands", which: "all", treat_below_as: 3 }] } },
+  // SRD 5.2 Two-Weapon Fighting: "When you make an extra attack as a result of using a weapon that has the Light property, you can add your ability modifier to the damage of that attack
+  // if you aren't already adding it to the damage of that attack."
+  "srd-2024_two-weapon-fighting": { ...fightingStyleFeat, mechanics: { passive: [{ kind: "offhand_damage" }] } },
   "srd-2024_boon-of-combat-prowess": boon(
     { uses: { key: "boon_of_combat_prowess", label: "Combat Prowess", amount: { kind: "fixed", value: 1 }, recharge: "turn", pool: false } },
     anyBoonIncrease,

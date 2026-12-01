@@ -17,7 +17,7 @@ import { rollToHit } from "@/rules/fight/resolution/attack";
 import { choiceExtras } from "@/rules/items/weaponMagic";
 import { creatureKindOf } from "@/rules/fight/spells/creatureKind";
 import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
-import { attackRollMode } from "@/rules/combat/attackRoll";
+import { attackRollMode, entryWeapon } from "@/rules/combat/attackRoll";
 import type { D20Extras } from "@/rules/d20";
 import { rollPromptArgs } from "@/rules/rollPrompt";
 import { sourceKey } from "@/systems/dnd5e/engine/compose";
@@ -218,6 +218,9 @@ export function useSoloAttack(options: SoloAttackOptions) {
       attacker,
       target: { conditions: facts.target.conditions },
       delivery: facts.delivery,
+      // What the attack is made with and of what kind of weapon, as `rollToHit` reads them from the entry, so the card shows the number the engine rolls (Archery).
+      ...(facts.attack.with === undefined ? {} : { with: facts.attack.with }),
+      ...(entryWeapon(facts.entry) === undefined ? {} : { weapon: entryWeapon(facts.entry) }),
       withinFiveFeet: facts.near,
       hostileWithinFiveFeetOfAttacker: facts.ranged.hostileWithinFiveFeetOfAttacker,
       longRange: facts.ranged.longRange,

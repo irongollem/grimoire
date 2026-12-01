@@ -6,9 +6,6 @@ import {
   weaponAttackMod,
   weaponDamageExpr,
   weaponDamageType,
-  weaponDamageParsedExpression,
-  unarmedAttackMod,
-  improvisedAttackMod,
   type WeaponLike,
 } from "@/rules/weaponAttack";
 import { NO_WEAPON_BONUSES } from "@/rules/items/weaponMagic";
@@ -135,39 +132,6 @@ describe("weaponDamageType", () => {
 
   it("defaults to bludgeoning for a custom weapon with no vault stats", () => {
     expect(weaponDamageType(null)).toBe("bludgeoning");
-  });
-});
-
-describe("weaponDamageParsedExpression", () => {
-  it("parses the real weapon's dice string", () => {
-    const w = weapon({ damage_rolls: [{ dice: "2d6", type: "slashing" }] });
-    expect(weaponDamageParsedExpression(w)).toEqual({ terms: [{ count: 2, sides: 6 }], modifier: 0 });
-  });
-
-  it("falls back to a bare 1d4 for a custom/no-vault-stats weapon", () => {
-    expect(weaponDamageParsedExpression(null)).toEqual({ terms: [{ count: 1, sides: 4 }], modifier: 0 });
-    expect(weaponDamageParsedExpression(weapon({ damage_rolls: [] }))).toEqual({
-      terms: [{ count: 1, sides: 4 }],
-      modifier: 0,
-    });
-  });
-
-  it("returns null when the item has real damage_rolls but the dice string is unparseable", () => {
-    const w = weapon({ damage_rolls: [{ dice: "bogus", type: "fire" }] });
-    expect(weaponDamageParsedExpression(w)).toBeNull();
-  });
-});
-
-describe("unarmed / improvised", () => {
-  it("unarmedAttackMod adds STR + proficiency", () => {
-    expect(unarmedAttackMod(16, 3)).toBe(6);
-    expect(unarmedAttackMod(8, 2)).toBe(1); // negative STR mod plus PB
-  });
-
-  // PHB 2014 "Improvised Weapons": no proficiency unless it resembles a weapon.
-  it("improvisedAttackMod is the better of STR/DEX with NO proficiency bonus", () => {
-    expect(improvisedAttackMod(8, 14)).toBe(2); // DEX mod, no PB added
-    expect(improvisedAttackMod(16, 10)).toBe(3); // STR mod, no PB added
   });
 });
 
