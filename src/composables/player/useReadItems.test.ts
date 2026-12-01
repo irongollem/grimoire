@@ -58,10 +58,10 @@ describe("useReadItems", () => {
     await vi.waitFor(() => expect(r.readAt.value).toBeDefined());
     // Keyed by the bare id: the People page looked a bare id up in a `type:id` map once and kept every revealed person face down.
     expect([...(r.readAt.value?.keys() ?? [])]).toEqual(["q1"]);
-    expect(r.isNew("q1", "2026-09-01T00:00:00Z")).toBe(false);
+    expect(r.isNew("q1")).toBe(false);
     const other = mountWith(new QueryClient(), () => useReadItems("puzzle"));
     await vi.waitFor(() => expect(other.readAt.value).toBeDefined());
-    expect(other.isNew("q1", "2026-09-01T00:00:00Z")).toBe(true);
+    expect(other.isNew("q1")).toBe(true);
   });
 
   it("a failed read is an error, not 'nothing is read'", async () => {
@@ -70,20 +70,14 @@ describe("useReadItems", () => {
     await vi.waitFor(() => expect(r.isError.value).toBe(true));
   });
 
-  // The read-state rules: an item is new once it changed after the player last read it.
-  it.each([
-    ["an unread item changed after the feature launched", undefined, "2026-09-01T00:00:00Z", true],
-    ["an unread item last changed before the feature launched", undefined, "2026-04-01T00:00:00Z", false],
-    ["an item read before it was edited", "2026-10-01T00:00:00Z", "2026-10-02T00:00:00Z", true],
-    ["an item edited before it was read", "2026-10-01T00:00:00Z", "2026-09-30T00:00:00Z", false],
-    ["an item edited at the very moment it was read", "2026-10-01T00:00:00Z", "2026-10-01T00:00:00Z", false],
-    ["an unread item with no edit date", undefined, undefined, false],
-    ["a read item with no edit date", "2026-10-01T00:00:00Z", undefined, false],
-  ])("isNew: %s", async (_label, readAt, updatedAt, expected) => {
-    if (readAt) fake.seed("player_read_items", [marker("quest", "q1", { read_at: readAt })]);
+  // Bug: an edit lit a thing again after it was read (#1318).
+  it("a thing is new until it is opened, and an unread set that has not loaded lights nothing", async () => {
+    fake.seed("player_read_items", [marker("quest", "q1", { read_at: "2020-01-01T00:00:00Z" })]);
     const r = mountWith(new QueryClient(), () => useReadItems("quest"));
+    expect(r.isNew("q2")).toBe(false);
     await vi.waitFor(() => expect(r.readAt.value).toBeDefined());
-    expect(r.isNew("q1", updatedAt)).toBe(expected);
+    expect(r.isNew("q1")).toBe(false);
+    expect(r.isNew("q2")).toBe(true);
   });
 });
 

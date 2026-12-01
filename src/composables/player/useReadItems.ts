@@ -6,10 +6,6 @@ import { useCampaignStore } from "@/stores/campaign";
 
 const KEY = "player_read_items";
 /** The kinds `get_my_unread` judges: marking one read refreshes that set. */
-// Items not updated after this date are considered pre-read for existing users,
-// preventing everything from appearing as "new" on first feature deployment.
-// The kinds `get_my_unread` does not judge (journal entries, tomes, downtime outcomes) still use it.
-const FEATURE_LAUNCH = new Date("2026-05-03");
 
 /** The markers of one entity type, keyed by the bare entity id. */
 type ReadMap = Map<string, Date>;
@@ -30,8 +26,9 @@ async function fetchReadMap(campaignId: string, entityType: string): Promise<Rea
 }
 
 /**
- * Read markers for one entity type: `readAt` is keyed by the bare entity id, and `isNew(id, updatedAt)` says whether the
- * thing changed after the player last read it (`updatedAt` omitted: "never read" only, as the bestiary asks).
+ * Read markers for one entity type: `readAt` is keyed by the bare entity id, and `isNew(id)` says whether the caller has
+ * never opened the thing. An edit does not make it new again (#1292: "new" means newly shown to you). False until the markers have
+ * loaded, so a page does not light up and go dark.
  */
 export function useReadItems(entityType: string) {
   const campaign = useCampaignStore();
@@ -47,14 +44,9 @@ export function useReadItems(entityType: string) {
     enabled: () => !!campaignId.value,
   });
 
-  function isNew(entityId: string, updatedAt?: string): boolean {
-    const readAt = query.data.value?.get(entityId);
-    if (!readAt) {
-      if (!updatedAt) return false;
-      return new Date(updatedAt) > FEATURE_LAUNCH;
-    }
-    if (!updatedAt) return false;
-    return new Date(updatedAt) > readAt;
+  function isNew(entityId: string): boolean {
+    const markers = query.data.value;
+    return markers !== undefined && !markers.has(entityId);
   }
 
   return { ...query, readAt: query.data, isNew };

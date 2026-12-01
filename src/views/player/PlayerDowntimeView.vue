@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { onBeforeUnmount, computed, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import DowntimeActivityCard from "@/components/downtime/DowntimeActivityCard.vue";
 import DowntimeOutcomeVignette from "@/components/downtime/DowntimeOutcomeVignette.vue";
@@ -171,16 +171,11 @@ function onOpenOutcome(outcomeId: string) {
   markRead.mutate({ entityType: "downtime_outcome", entityId: outcomeId });
 }
 
-// The vignette is fully readable without any click affordance, so clear the
-// unread dot when the outcomes come into view (on mount / as they load) rather
-// than only on click — otherwise the dots stick forever.
-watch(myOutcomes, (list) => {
-  for (const entry of list) {
-    if (isNew(entry.outcome.id)) {
-      markRead.mutate({ entityType: "downtime_outcome", entityId: entry.outcome.id });
-    }
-  }
-}, { immediate: true });
+// The vignette is readable without a click, so seeing it is reading it. Marked on the way out, not on sight: a dot that
+// went as the page opened would never be seen.
+onBeforeUnmount(() => {
+  for (const { outcome } of myOutcomes.value) if (isNew(outcome.id)) markRead.mutate({ entityType: "downtime_outcome", entityId: outcome.id });
+});
 </script>
 
 <template>
@@ -277,7 +272,7 @@ watch(myOutcomes, (list) => {
               :activity-key="entry.draw.activity_key"
               :reward-name="rewardName(entry.outcome.reward_type, entry.outcome.reward_id)"
               :reward-pending="rewardPending(entry.outcome.reward_type, entry.outcome.reward_id)"
-              :is-new="isNew(entry.outcome.id, entry.outcome.updated_at)"
+              :is-new="isNew(entry.outcome.id)"
             />
           </div>
         </div>

@@ -185,7 +185,7 @@ const { data: companions } = useCompanions();
 const { data: allSharedNpcs, isLoading: npcsLoading } = useSharedNpcs();
 const { data: revealMoments, isLoading: revealsLoading } = useMyNpcRevealMoments();
 const { data: unreadRows, isError: unreadError } = useMyUnread();
-const { isNew: isNpcNew, readAt: readMap, isError: readMapError } = useReadItems("npc");
+const { readAt: readMap, isError: readMapError } = useReadItems("npc");
 const { mutate: markNpcRead } = useMarkRead();
 
 // `useSharedNpcs` reads `get_player_visible_npcs` as this character (play-as for a DM at the AI table), so the rows are
@@ -206,6 +206,8 @@ const { ready, entries: newToYouEntries, ledger, turn } = useNewToYou(
   // Face down means the same as the People nav dot: revealed to you and not read since.
   () => (unreadRows.value === undefined ? undefined : unreadIdsOf(unreadRows.value, "npc")),
 );
+const newPeople = computed(() => unreadIdsOf(unreadRows.value, "npc"));
+const isNpcNew = (id: string) => newPeople.value.has(id);
 const {
   getRating,
   place,

@@ -349,7 +349,7 @@ const locationLabel = computed(() => {
 const showJournalModal = ref(false);
 const { isNew: isJournalNew } = useReadItems("player_journal");
 const unreadJournalCount = computed(() =>
-  dmSharedJournal.filter((e) => isJournalNew(e.id, e.updated_at)).length,
+  dmSharedJournal.filter((e) => isJournalNew(e.id)).length,
 );
 // Resolves a companion's stored source_monster_id (same reason as PartyTracker)
 // and the wild shape beast, both stored ids, by id and unscoped.
