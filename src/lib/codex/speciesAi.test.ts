@@ -41,7 +41,6 @@ describe("speciesInsertFromAi", () => {
     expect(s.source).toBe("Grimoire:AI");
     expect(s.ruleset).toBe("2014");
     expect(s.campaign_id).toBe("c1");
-    expect(s.granted_spells).toEqual([]);
   });
 
   it("nulls ASI and subraces for 2024", () => {

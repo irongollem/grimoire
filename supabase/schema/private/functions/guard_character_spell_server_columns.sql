@@ -13,12 +13,18 @@ begin
     return new;
   end if;
   if tg_op = 'INSERT' then
-    if new.granted_by_subclass or new.pick_was_prepared is not null or new.pick_was_always_prepared is not null then
-      raise exception 'Subclass grants are written by the server' using errcode = '42501';
+    if new.granted_by_subclass or new.granted_by_feature is not null or new.pick_was_prepared is not null or new.pick_was_always_prepared is not null then
+      raise exception 'Granted spells are written by the server' using errcode = '42501';
     end if;
     return new;
   end if;
   if new.granted_by_subclass is distinct from old.granted_by_subclass
+     or new.granted_by_feature is distinct from old.granted_by_feature
+     or (old.granted_by_feature is not null and (
+           new.spell_id is distinct from old.spell_id
+           or new.source_type is distinct from old.source_type
+           or new.source_label is distinct from old.source_label
+           or new.party_member_id is distinct from old.party_member_id))
      or new.pick_was_prepared is distinct from old.pick_was_prepared
      or new.pick_was_always_prepared is distinct from old.pick_was_always_prepared
      or (old.granted_by_subclass and (
@@ -28,7 +34,7 @@ begin
            or new.source_class_id is distinct from old.source_class_id
            or new.source_label is distinct from old.source_label
            or new.party_member_id is distinct from old.party_member_id)) then
-    raise exception 'Subclass grants are written by the server' using errcode = '42501';
+    raise exception 'Granted spells are written by the server' using errcode = '42501';
   end if;
   return new;
 end;

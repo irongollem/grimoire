@@ -37,7 +37,7 @@ describe("splitForReseed", () => {
     );
     expect(fresh).toEqual([]);
     expect(refresh).toHaveLength(1);
-    for (const column of ["image_url", "focal_point", "avg_height", "avg_weight", "granted_spells"]) {
+    for (const column of ["image_url", "focal_point", "avg_height", "avg_weight"]) {
       expect(refresh[0]).not.toHaveProperty(column);
     }
     expect(refresh[0]).toMatchObject({ speed: { walk: 25 }, subraces: null });

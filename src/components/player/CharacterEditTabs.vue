@@ -148,11 +148,6 @@
       <TagPickerInput :model-value="f.languages" :groups="LANGUAGE_GROUPS" placeholder="Search languages…" @update:model-value="f.languages = $event" />
     </div>
 
-    <p v-if="freeSpeciesPicks.length > 0" class="text-body text-muted-foreground">
-      Your species lets you choose {{ freeSpeciesPicks.length === 1 ? "a spell" : "spells" }} of your own.
-      <AppButton :to="{ path: '/play/spells', query: { tab: 'innate' } }" variant="link" size="inline" label="Choose species spells" />
-    </p>
-
     <div class="flex items-center justify-end gap-3 pt-2 border-t border-border">
       <AppButton variant="primary" size="md" class="min-w-28" label="Done" @click="finishEditing()" />
     </div>
@@ -194,7 +189,7 @@ const {
   backgroundOptions, selectedSpecies,
   passivePerception, passiveInsight, passiveInvestigation,
   mod, setSkillProf, skillBonus, toggleSave, saveBonus,
-  autosave, finishEditing, freeSpeciesPicks,
+  autosave, finishEditing,
 } = form;
 // What the character is, read from its class rows ("Fighter (Champion)", or "Fighter 4 / Wizard 3" for several).
 const classText = computed(() => classLabel(memberClassRows.value, { subclass: true }));

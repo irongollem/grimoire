@@ -75,6 +75,11 @@ ALTER TABLE ONLY public.backgrounds
 CREATE TRIGGER backgrounds_cleanup_references AFTER DELETE ON public.backgrounds FOR EACH ROW EXECUTE FUNCTION public.cleanup_background_references();
 
 --
+-- Name: backgrounds backgrounds_resync_feature_spells; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER backgrounds_resync_feature_spells AFTER UPDATE OF features ON public.backgrounds FOR EACH ROW WHEN ((old.features IS DISTINCT FROM new.features)) EXECUTE FUNCTION private.origin_resyncs_feature_spells();
+
+--
 -- Name: backgrounds backgrounds_updated_at; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER backgrounds_updated_at BEFORE UPDATE ON public.backgrounds FOR EACH ROW EXECUTE FUNCTION public.update_updated_at();

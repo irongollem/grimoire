@@ -274,7 +274,7 @@ watch(
     planning.value = true;
     planError.value = "";
     try {
-      const notice = await resolveUnenabledSources(table, currentSources.sourceRows, resolvedTargetId.value);
+      const notice = await resolveUnenabledSources(currentSources.traitRows, resolvedTargetId.value);
       if (generation !== planGeneration) return; // stale — target (or the dialog) moved on
       needsSources.value = notice;
     } catch (e) {

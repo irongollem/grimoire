@@ -2,9 +2,9 @@
 -- Read-only: never edit, never apply. Change the schema with a migration, then regenerate.
 
 --
--- Name: clear_shapeshifter_appearance(uuid); Type: FUNCTION; Schema: public; Owner: -
+-- Name: clear_disguise(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
-CREATE FUNCTION public.clear_shapeshifter_appearance(member_id uuid) RETURNS void
+CREATE FUNCTION public.clear_disguise(member_id uuid) RETURNS void
     LANGUAGE plpgsql
     SET search_path TO 'public'
     AS $$
@@ -29,8 +29,8 @@ end;
 $$;
 
 --
--- Name: FUNCTION clear_shapeshifter_appearance(member_id uuid); Type: ACL; Schema: public; Owner: -
+-- Name: FUNCTION clear_disguise(member_id uuid); Type: ACL; Schema: public; Owner: -
 --
-REVOKE ALL ON FUNCTION public.clear_shapeshifter_appearance(member_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.clear_shapeshifter_appearance(member_id uuid) TO authenticated;
-GRANT ALL ON FUNCTION public.clear_shapeshifter_appearance(member_id uuid) TO service_role;
+REVOKE ALL ON FUNCTION public.clear_disguise(member_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.clear_disguise(member_id uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.clear_disguise(member_id uuid) TO service_role;

@@ -11,7 +11,7 @@ CREATE FUNCTION private.content_nested_refs(p_kind text, p_id uuid) RETURNS TABL
 declare
   v_table text := case p_kind
     when 'species' then 'species' when 'background' then 'backgrounds' when 'class' then 'custom_classes'
-    when 'subclass' then 'custom_subclasses' end;
+    when 'subclass' then 'custom_subclasses' when 'feat' then 'class_features' end;
   v_row jsonb;
 begin
   if v_table is null or p_id is null then
@@ -49,12 +49,25 @@ begin
                case when jsonb_typeof(m.ids) = 'array' then m.ids else '[]'::jsonb end) as g(ref)
        where private.try_uuid(g.ref) is not null;
   end if;
-  if p_kind = 'species' and jsonb_typeof(v_row -> 'granted_spells') = 'array' then
-    return query
-      select 'spell'::text, private.try_uuid(g.entry ->> 'spell_id'), g.entry ->> 'min_level'
-        from jsonb_array_elements(v_row -> 'granted_spells') as g(entry)
-       where private.try_uuid(g.entry ->> 'spell_id') is not null;
-  end if;
+  -- The spells its features give, whichever map lists them: a reader of the species sees the spells its traits bring.
+  return query
+    select 'spell'::text, private.try_uuid(g.entry ->> 'spell_id'), held.lvl
+      from (
+        select m.lvl, f.ref
+          from jsonb_each(case when jsonb_typeof(v_row -> 'features') = 'object' then v_row -> 'features' else '{}'::jsonb end) as m(lvl, ids),
+               jsonb_array_elements_text(case when jsonb_typeof(m.ids) = 'array' then m.ids else '[]'::jsonb end) as f(ref)
+        union all
+        select m.lvl, f.ref
+          from jsonb_array_elements(case when p_kind = 'species' and jsonb_typeof(v_row -> 'subraces') = 'array' then v_row -> 'subraces' else '[]'::jsonb end) as sub(entry),
+               jsonb_each(case when jsonb_typeof(sub.entry -> 'features') = 'object' then sub.entry -> 'features' else '{}'::jsonb end) as m(lvl, ids),
+               jsonb_array_elements_text(case when jsonb_typeof(m.ids) = 'array' then m.ids else '[]'::jsonb end) as f(ref)
+        union all
+        select null, p_id::text where p_kind = 'feat'
+      ) held
+      join public.class_features feature on feature.id = private.try_uuid(held.ref)
+      cross join lateral jsonb_array_elements(case when jsonb_typeof(feature.mechanics #> '{grants,spells}') = 'array'
+                                                   then feature.mechanics #> '{grants,spells}' else '[]'::jsonb end) as g(entry)
+     where private.try_uuid(g.entry ->> 'spell_id') is not null;
 end;
 $_$;
 

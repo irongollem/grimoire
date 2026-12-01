@@ -46,4 +46,20 @@ describe("SpeciesTraitSection", () => {
     expect(add([], 1)).toBe(true);
     expect(add([heft])).toBe(true);
   });
+
+  // Bug caught: no way to put a trait at level 3 or 5, so a species' later spells could not be made; and a background's
+  // feature, which has no level, offered one.
+  it("offers a level per trait only where asked, and keeps what is typed to a whole level from 1 to 20", () => {
+    const base = { label: "Racial Trait", modelValue: [heft], ruleset: "2014" as const };
+    const plain = mount(SpeciesTraitSection, { props: base, global: { stubs } });
+    expect(plain.findAllComponents({ name: "AppInput" }).some((c) => c.props("type") === "number")).toBe(false);
+
+    const wrapper = mount(SpeciesTraitSection, { props: { ...base, leveled: true }, global: { stubs } });
+    const level = wrapper.findAllComponents({ name: "AppInput" }).find((c) => c.props("type") === "number")!;
+    expect(level.props("modelValue")).toBe(1);
+    level.vm.$emit("update:modelValue", "3");
+    expect((wrapper.emitted("update:modelValue")!.at(-1)![0] as SpeciesTraitDraft[])[0]).toEqual({ ...heft, level: 3 });
+    level.vm.$emit("update:modelValue", 99);
+    expect((wrapper.emitted("update:modelValue")!.at(-1)![0] as SpeciesTraitDraft[])[0]!.level).toBe(20);
+  });
 });

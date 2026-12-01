@@ -17,7 +17,7 @@ import type { BulkScopeTable } from "@/composables/campaign/useBulkCampaignScope
  * named. A reference whose row the copying account cannot read at all (absent
  * from `referenced` — RLS hid it, not just campaign scope) is also dropped.
  *
- * Library slugs (`species.granted_spells[].spell_id` may hold one) are shared
+ * Library slugs (a species trait's `mechanics.grants.spells[].spell_id` may hold one) are shared
  * content, not a user's row: they always travel and are never looked up.
  *
  * ## No suffix
@@ -174,16 +174,13 @@ function referenceName(id: string, referenced: ReadonlyMap<string, ReferencedRow
   return "a row you no longer have access to";
 }
 
-/** `species.granted_spells[].spell_id` on an object element, or the bare id on
- *  a legacy string element (`content_integrity.sql`'s "may be a bare string
- *  instead of an object" case). Null for a free player pick or malformed entry. */
-function grantedSpellId(entry: unknown): string | null {
-  if (typeof entry === "string") return entry || null;
-  if (entry && typeof entry === "object" && "spell_id" in entry) {
-    const id = (entry as { spell_id?: unknown }).spell_id;
-    return isNonEmptyString(id) ? id : null;
-  }
-  return null;
+/** The `spell_id`s a trait row's `mechanics.grants.spells` names (a species' spells live on its traits, #911). */
+function traitSpellIds(row: Record<string, unknown>): string[] {
+  const grants = (row.mechanics as { grants?: { spells?: unknown } } | null | undefined)?.grants;
+  return unknownArray(grants?.spells).flatMap((entry) => {
+    const id = entry && typeof entry === "object" ? (entry as { spell_id?: unknown }).spell_id : undefined;
+    return isNonEmptyString(id) ? [id] : [];
+  });
 }
 
 function filterArrayRef(
@@ -250,12 +247,6 @@ export function referencedIds(table: BulkScopeTable, row: Record<string, unknown
       const id = row.lair_location_id;
       return isNonEmptyString(id) ? { locations: [id] } : {};
     }
-    case "species": {
-      const ids = unknownArray(row.granted_spells)
-        .map(grantedSpellId)
-        .filter((id): id is string => id !== null && isUserRowId(id));
-      return ids.length ? { spells: ids } : {};
-    }
     case "puzzle_rooms": {
       const out: Record<string, string[]> = {};
       if (isNonEmptyString(row.location_id)) out.locations = [row.location_id];
@@ -282,6 +273,8 @@ export function referencedIds(table: BulkScopeTable, row: Record<string, unknown
         .filter(isNonEmptyString);
       return ids.length ? { encounters: ids } : {};
     }
+    // A species points at spells only through its trait rows (`traitReferencedIds`).
+    case "species":
     case "spells":
     case "traps":
       return {};
@@ -300,29 +293,25 @@ export function referencedIds(table: BulkScopeTable, row: Record<string, unknown
   }
 }
 
+/** The spell rows a species' trait rows give, to look up: only a row of the account's own can be out of the target's sight. */
+export function traitReferencedIds(traitRows: readonly Record<string, unknown>[]): Record<string, string[]> {
+  const ids = [...new Set(traitRows.flatMap(traitSpellIds).filter(isUserRowId))];
+  return ids.length ? { spells: ids } : {};
+}
+
 /**
- * Shared-library ids this row points at, keyed by the library table that holds
- * them. Deliberately separate from `referencedIds` above, because a library row
- * is a different kind of thing: it belongs to no campaign, so it can never
+ * Shared-library ids the trait rows point at, keyed by the library table that holds them. Deliberately separate from
+ * `traitReferencedIds`, because a library row is a different kind of thing: it belongs to no campaign, so it can never
  * dangle and is never dropped.
  *
- * It can still fail to resolve, though. A campaign sees a library source only
- * once the DM has enabled it (`campaign_enabled_sources`), so a species copied
- * into a campaign that has not enabled, say, Kobold Press arrives granting a
- * spell that campaign cannot look up. #598's acceptance criteria call for that
- * to be *reported, not silently broken* — and reporting is the right verb
- * rather than dropping, because the fix is one toggle in the target campaign's
- * settings and silently losing the grant would be the worse outcome.
- *
- * Only `species.granted_spells[].spell_id` can hold a library slug among the
- * eight tables; `items.spell_ids` and `loot_tables.monster_ids` are `uuid[]`
- * and cannot hold one by construction.
+ * It can still fail to resolve, though. A campaign sees a library source only once the DM has enabled it
+ * (`campaign_enabled_sources`), so a species copied into a campaign that has not enabled, say, Kobold Press arrives
+ * granting a spell that campaign cannot look up. #598's acceptance criteria call for that to be *reported, not
+ * silently broken* — and reporting is the right verb rather than dropping, because the fix is one toggle in the target
+ * campaign's settings and silently losing the grant would be the worse outcome.
  */
-export function libraryReferencedIds(table: BulkScopeTable, row: Record<string, unknown>): Record<string, string[]> {
-  if (table !== "species") return {};
-  const slugs = unknownArray(row.granted_spells)
-    .map(grantedSpellId)
-    .filter((id): id is string => id !== null && !isUserRowId(id));
+export function libraryReferencedIds(traitRows: readonly Record<string, unknown>[]): Record<string, string[]> {
+  const slugs = [...new Set(traitRows.flatMap(traitSpellIds).filter((id) => !isUserRowId(id)))];
   return slugs.length ? { library_spells: slugs } : {};
 }
 
@@ -360,7 +349,9 @@ export function copySpeciesTraits(
   traitRows: readonly Record<string, unknown>[],
   targetCampaignId: string | null,
   userId: string,
-): { payload: Record<string, unknown>; rows: Record<string, unknown>[] } {
+  referenced: ReadonlyMap<string, ReferencedRow>,
+): { payload: Record<string, unknown>; rows: Record<string, unknown>[]; dropped: DroppedReference[] } {
+  const droppedNames: string[] = [];
   const wanted = new Set(speciesTraitIds(payload));
   const minted = new Map<string, string>();
   const rows: Record<string, unknown>[] = [];
@@ -374,6 +365,7 @@ export function copySpeciesTraits(
     delete row.source_document_key;
     delete row.source_record_key;
     delete row.source_revision;
+    if ("mechanics" in source) row.mechanics = withVisibleSpells(source.mechanics, targetCampaignId, referenced, droppedNames);
     rows.push(row);
   }
   const remap = (map: unknown) =>
@@ -391,7 +383,32 @@ export function copySpeciesTraits(
       sub && typeof sub === "object" ? { ...sub, features: remap((sub as Record<string, unknown>).features) } : sub,
     );
   }
-  return { payload: next, rows };
+  const dropped: DroppedReference[] = droppedNames.length
+    ? [{ label: "Granted spells", names: droppedNames, removedEntries: true, entryNoun: { singular: "granted spell", plural: "granted spells" } }]
+    : [];
+  return { payload: next, rows, dropped };
+}
+
+/**
+ * The mechanics with the spells the target campaign cannot see taken out of `grants.spells`. An entry that loses its spell
+ * is removed, never blanked: it names nothing without one. A library slug travels unchanged (see `libraryReferencedIds`).
+ */
+function withVisibleSpells(
+  mechanics: unknown,
+  targetCampaignId: string | null,
+  referenced: ReadonlyMap<string, ReferencedRow>,
+  droppedNames: string[],
+): unknown {
+  const grants = (mechanics as { grants?: { spells?: unknown } } | null | undefined)?.grants;
+  if (!mechanics || typeof mechanics !== "object" || !grants || !Array.isArray(grants.spells)) return mechanics;
+  const kept = grants.spells.filter((entry) => {
+    const id = entry && typeof entry === "object" ? (entry as { spell_id?: unknown }).spell_id : undefined;
+    if (!isNonEmptyString(id) || !isUserRowId(id) || isVisible(id, targetCampaignId, referenced)) return true;
+    droppedNames.push(referenceName(id, referenced));
+    return false;
+  });
+  const { spells: _spells, ...rest } = grants;
+  return { ...mechanics, grants: kept.length ? { ...rest, spells: kept } : rest };
 }
 
 // ── buildCopyPlan ────────────────────────────────────────────────────────────
@@ -469,37 +486,9 @@ export function buildCopyPlan(
       clearScalarRef(payload, "lair_location_id", targetCampaignId, referenced, "Lair location", dropped);
       break;
     }
-    case "species": {
-      // A grant that loses its spell is removed, never blanked. `spell_id:
-      // null` is NOT absence on this type — `SpeciesSpellGrant` in
-      // species.types.ts documents it as "free player pick (e.g. High Elf
-      // cantrip)". Nulling the field would therefore turn "this species grants
-      // Chill Touch at level 1" into "the player picks any spell at level 1",
-      // a materially more generous rule that reads as intentional on the
-      // copy's editor and would only surface at a table, mid-level-up. The
-      // same reasoning as the loot entry below: when a field's absence already
-      // means something else, the entry goes rather than the field.
-      const grants = unknownArray(row.granted_spells);
-      const droppedNames: string[] = [];
-      const nextGrants = grants.filter((el) => {
-        const id = grantedSpellId(el);
-        // Slug, free pick (null), or malformed entry — always travels unchanged.
-        if (id === null || !isUserRowId(id)) return true;
-        if (isVisible(id, targetCampaignId, referenced)) return true;
-        droppedNames.push(referenceName(id, referenced));
-        return false;
-      });
-      payload.granted_spells = nextGrants;
-      if (droppedNames.length) {
-        dropped.push({
-          label: "Granted spells",
-          names: droppedNames,
-          removedEntries: true,
-          entryNoun: { singular: "granted spell", plural: "granted spells" },
-        });
-      }
+    case "species":
+      // Its spells are on its trait rows, planned with them (`copySpeciesTraits`).
       break;
-    }
     case "puzzle_rooms": {
       clearScalarRef(payload, "location_id", targetCampaignId, referenced, "Location", dropped);
       clearScalarRef(payload, "dungeon_feature_id", targetCampaignId, referenced, "Dungeon feature", dropped);

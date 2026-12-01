@@ -261,6 +261,42 @@ describe("remapSpeciesForImport", () => {
     expect((flagged!.features as Record<string, string[]>)["1"]).toEqual(["t", up.species_traits![0]!.id]);
   });
 
+  // Bug caught: an old file's `granted_spells` inserted as it came (the column is gone: the whole import fails) or dropped, which
+  // loses every innate spell the species gave.
+  it("turns an old file's granted_spells into trait rows holding the spells, at their level and on their subrace", () => {
+    const up = upgradeBundleSpecies(emptyBundle({
+      species: [{
+        id: "tief",
+        speed: { walk: 30 },
+        features: { "1": ["t"] },
+        subraces: [{ name: "Fenborn", description: "", features: {} }],
+        granted_spells: [
+          { spell_id: "srd_thaumaturgy", spell_name: "Thaumaturgy", uses_per_day: null, min_level: 1, source_label: "Infernal Legacy", subrace: null },
+          { spell_id: "srd_hellish-rebuke", uses_per_day: 1, resets_on: "short_rest", min_level: 3, source_label: "Infernal Legacy", subrace: null, casting_ability: "cha" },
+          { spell_id: null, spell_name: "Any cantrip", min_level: 1, source_label: "Cantrip", subrace: null },
+          { spell_id: "srd_entangle", min_level: 5, source_label: "Fen Magic", subrace: "Fenborn" },
+          { spell_id: "srd_gone", min_level: 1, source_label: "Lost", subrace: "No Such Variant" },
+        ],
+      }],
+    }));
+    const species = up.species![0]!;
+    expect(species).not.toHaveProperty("granted_spells");
+    const byId = new Map(up.species_traits!.map((t) => [t.id as string, t]));
+    const at = (map: unknown, level: string) => ((map as Record<string, string[]>)[level] ?? []).map((id) => byId.get(id)!);
+    expect(at(species.features, "1").slice(1).map((t) => [t.name, t.mechanics])).toEqual([
+      ["Infernal Legacy", { grants: { spells: [{ spell_id: "srd_thaumaturgy" }] } }],
+      ["Cantrip", {}],
+    ]);
+    expect(at(species.features, "1")[2]!.description).toContain("a spell of your choice");
+    expect(at(species.features, "3").map((t) => [t.name, t.mechanics])).toEqual([
+      ["Infernal Legacy", { grants: { spells: [{ spell_id: "srd_hellish-rebuke", casting_ability: "cha", free_cast: { uses: 1, resets_on: "short_rest" } }] } }],
+    ]);
+    const sub = (species.subraces as Row[])[0]!;
+    expect(at(sub.features, "5").map((t) => [t.name, t.mechanics])).toEqual([["Fen Magic", { grants: { spells: [{ spell_id: "srd_entangle" }] } }]]);
+    // A variant the species no longer has gives its spells to nobody, as the old list did.
+    expect(up.species_traits!.some((t) => t.name === "Lost")).toBe(false);
+  });
+
   it("adds no second trait to a flagged species whose bundled trait already unlocks the disguise", () => {
     const loom = { id: "t", name: "Face Loom", kind: "species_trait", mechanics: { passive: [{ kind: "unlocks", system: "disguise" }] } };
     const up = upgradeBundleSpecies(emptyBundle({
@@ -580,6 +616,7 @@ describe("character round-trip (export → import)", () => {
         return sharedSpellIds.has(sid) || idMap.has(sid); // bundled custom spell
       })
       .map((cs) => remapCharacterSpellForImport(cs, ctx));
+
 
     // Lands unassigned (DM character), in the new campaign, owned by importer.
     expect(member.owner_user_id).toBeNull();

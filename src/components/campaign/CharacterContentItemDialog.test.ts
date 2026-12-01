@@ -85,16 +85,11 @@ describe("CharacterContentItemDialog", () => {
     expect(wrapper.text()).toContain("A small light.");
   });
 
-  it("shows what a species changes on the sheet: bonuses, its trait rows, innate spells and variants", () => {
+  it("shows what a species changes on the sheet: bonuses, its trait rows and variants", () => {
     setQuery({
       name: "Mossling",
       ability_score_increases: { description: "+2 WIS, +1 CON" },
       nested_features: [{ level: "1", name: "Scaled Hide", description: "Your AC is 13 plus Dex." }],
-      granted_spells: [
-        { spell_id: "x", spell_name: "Druidcraft", uses_per_day: null, min_level: 1, subrace: null },
-        { spell_id: "y", spell_name: "Entangle", uses_per_day: 1, min_level: 3, subrace: "Fenborn" },
-        { spell_id: "z", spell_name: "", uses_per_day: 1, min_level: 1, subrace: null },
-      ],
       subraces: [
         {
           name: "Fenborn",
@@ -107,8 +102,6 @@ describe("CharacterContentItemDialog", () => {
     expect(text).toContain("+2 WIS, +1 CON");
     expect(text).toContain("Level 1: Scaled Hide");
     expect(text).toContain("Your AC is 13 plus Dex.");
-    expect(text).toContain("Druidcraft (at will)");
-    expect(text).toContain("Entangle (1/day, from level 3), Fenborn only");
     expect(text).toContain("Fenborn (STR +1)");
     expect(text).not.toContain("DEX");
   });

@@ -147,27 +147,27 @@ select is((select count(*) from pg_temp.rows_of(pg_temp.u('e1'), 'b4') where gra
 select throws_ok($$
   insert into public.character_spells (party_member_id, spell_id, source_type, source_class_id, is_prepared, always_prepared, granted_by_subclass)
   values (pg_temp.u('e1'), pg_temp.t('b7'), 'class', pg_temp.u('a1'), true, true, true)
-$$, '42501', 'Subclass grants are written by the server', 'a client cannot write a row as a subclass grant');
+$$, '42501', 'Granted spells are written by the server', 'a client cannot write a row as a subclass grant');
 select throws_ok($$
   insert into public.character_spells (party_member_id, spell_id, source_type, source_class_id, is_known, pick_was_prepared, pick_was_always_prepared)
   values (pg_temp.u('e1'), pg_temp.t('b8'), 'class', pg_temp.u('a1'), true, true, true)
-$$, '42501', 'Subclass grants are written by the server', 'nor write what a grant remembers of a pick');
+$$, '42501', 'Granted spells are written by the server', 'nor write what a grant remembers of a pick');
 select throws_ok($$
   update public.character_spells set granted_by_subclass = false
    where party_member_id = pg_temp.u('e1') and spell_id = pg_temp.t('b4')
-$$, '42501', 'Subclass grants are written by the server', 'nor unflag a grant');
+$$, '42501', 'Granted spells are written by the server', 'nor unflag a grant');
 select throws_ok($$
   update public.character_spells set always_prepared = false
    where party_member_id = pg_temp.u('e1') and spell_id = pg_temp.t('b4')
-$$, '42501', 'Subclass grants are written by the server', 'nor take always-prepared off a grant');
+$$, '42501', 'Granted spells are written by the server', 'nor take always-prepared off a grant');
 select throws_ok($$
   update public.character_spells set spell_id = pg_temp.t('b2')
    where party_member_id = pg_temp.u('e1') and spell_id = pg_temp.t('b4')
-$$, '42501', 'Subclass grants are written by the server', 'nor point a grant at another spell');
+$$, '42501', 'Granted spells are written by the server', 'nor point a grant at another spell');
 select throws_ok($$
   update public.character_spells set source_type = 'other', source_class_id = null, source_label = 'Mine now'
    where party_member_id = pg_temp.u('e1') and spell_id = pg_temp.t('b4')
-$$, '42501', 'Subclass grants are written by the server', 'nor move a grant off its class, out of the sync''s reach');
+$$, '42501', 'Granted spells are written by the server', 'nor move a grant off its class, out of the sync''s reach');
 select lives_ok($$
   update public.character_spells set uses_remaining = null
    where party_member_id = pg_temp.u('e1') and spell_id = pg_temp.t('b4')

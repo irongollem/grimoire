@@ -153,16 +153,15 @@ Seven decisions worth keeping:
   some *other* campaign is dropped, and the DM is told which by name **before**
   confirming, never after. Measured against production the day it was built,
   nothing would be dropped at all: 5 items carry `spell_ids`, 4 species carry
-  `granted_spells`, and zero spells are campaign-scoped. So the report renders
+  species spells, and zero spells are campaign-scoped. So the report renders
   only when it has something to say — an empty "nothing will be dropped" panel
   on every copy would be ceremony.
 - **Two references cannot be nulled, and are removed instead.** A loot entry
   without `item_id` fails `validateEntries`, so a dangling item entry goes
-  whole. A species grant is the sharper case: `SpeciesSpellGrant` documents
-  `spell_id: null` as *free player pick*, so nulling a dropped grant would
-  silently turn "grants Chill Touch" into "picks any spell" — a materially more
-  generous rule that reads as deliberate on the copy and would surface at a
-  table, mid-level-up. A `RollTableEntry` keeps its `label` without its
+  whole. A species grant is the sharper case: a spell a trait gives
+  (`mechanics.grants.spells`, copied with the species' trait rows) is removed
+  from the list whole, because an entry with no `spell_id` names nothing, and
+  the text beside it would not say what is gone. A `RollTableEntry` keeps its `label` without its
   encounter, so there only the link clears. The test: when a field's absence
   already means something else, the entry goes rather than the field.
 - **Shared-library content is reported, never dropped.** A library row belongs
@@ -171,8 +170,8 @@ Seven decisions worth keeping:
   that has not enabled, say, Tome of Heroes arrives granting a spell it cannot
   look up. That gets its own panel, toned as a note rather than a loss, because
   the fix is one toggle in the target campaign and losing the grant would be
-  worse. Only `species.granted_spells[].spell_id` can hold a library slug among
-  the eight; `items.spell_ids` and `loot_tables.monster_ids` are `uuid[]` and
+  worse. Only a species trait's `mechanics.grants.spells[].spell_id` can hold a
+  library slug among the eight; `items.spell_ids` and `loot_tables.monster_ids` are `uuid[]` and
   cannot. The question is not asked at all when the target is "all campaigns",
   since there is no one campaign whose enabled sources could answer it.
 - **The copy clears `source_document_key`, `source_record_key` and

@@ -18,8 +18,6 @@ CREATE TABLE public.library_species (
     subraces jsonb,
     image_url text,
     focal_point jsonb,
-    is_shapeshifter boolean DEFAULT false NOT NULL,
-    granted_spells jsonb DEFAULT '[]'::jsonb NOT NULL,
     avg_height text,
     avg_weight text,
     ruleset text NOT NULL,
@@ -55,6 +53,11 @@ CREATE INDEX library_species_ruleset_concept_idx ON public.library_species USING
 -- Name: library_species_source_identity_unique; Type: INDEX; Schema: public; Owner: -
 --
 CREATE UNIQUE INDEX library_species_source_identity_unique ON public.library_species USING btree (source_document_key, source_record_key);
+
+--
+-- Name: library_species library_species_resync_feature_spells; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER library_species_resync_feature_spells AFTER UPDATE OF features, subraces ON public.library_species FOR EACH ROW WHEN (((old.features IS DISTINCT FROM new.features) OR (old.subraces IS DISTINCT FROM new.subraces))) EXECUTE FUNCTION private.origin_resyncs_feature_spells();
 
 --
 -- Name: library_species library_species_updated_at; Type: TRIGGER; Schema: public; Owner: -

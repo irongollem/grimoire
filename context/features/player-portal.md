@@ -565,7 +565,7 @@ Full spell management tailored to the character's caster type:
 
 - **Prepared** tab — Active prepared spells with slot tracking and cast buttons. One slot strip (`PlayerSpellSlotStrip`, from `spellSlotPips.ts`) shows every slot level, Pact Magic and other pools labelled apart, touch-sized, filled meaning still available as on the sheet, so a slot spent on an upcast can be seen and put back. The Prepared badge and the banner both show the same count (`preparedSpellCount.ts`, what the limit counts, with the limit visible from the start as "4 / 10"), and the upcast picker says how many slots of each level remain
 - **Spellbook/Known** tab — Full spell list (Wizards see spellbook; Sorcerers/Bards see known spells with count vs max)
-- **Innate** tab — Always present; shows racial/feat/item spells that aren't slot-based; players can add innate spells manually
+- **Innate** tab — Always present; shows racial/feat/item spells that aren't slot-based; players can add innate spells manually; a spell a species trait (or other feature) gives is the database's (`granted_by_feature`) and has no remove button
 - **All [Class] Spells** browse tab — Paginated spell browser with search, level filter, school filter, class filter; prepared/known status shown inline
 
 Multiclass support: spell slots derived by the database via PHB multiclassing rules across all character class rows (the computed field `spell_slots`, #1323). Spell attack bonus and save DC computed from the correct ability modifier per class.

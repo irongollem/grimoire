@@ -7,6 +7,8 @@ import {
   JOIN_TABLES_FOR_ENTITY,
   joinRowReferencedIds,
   libraryReferencedIds,
+  traitReferencedIds,
+  copySpeciesTraits,
   referencedIds,
   type CopyJoinTable,
   type CopySetJoinRow,
@@ -172,44 +174,36 @@ describe("buildCopyPlan — monsters", () => {
   });
 });
 
-describe("buildCopyPlan — species (slug vs uuid split)", () => {
+/** A species trait row giving these spells (`mechanics.grants.spells`), as the table holds it. */
+function trait(...spellIds: string[]): Record<string, unknown> {
+  return {
+    id: "t1",
+    user_id: USER_ID,
+    name: "Innate magic",
+    mechanics: { grants: { spells: spellIds.map((spell_id) => ({ spell_id })) } },
+  };
+}
+const SPECIES_ROW = { id: "sp1", features: { "1": ["t1"] }, subraces: [{ name: "Fenborn", features: {} }] };
+const grantedIds = (rows: Record<string, unknown>[]) =>
+  (rows[0]!.mechanics as { grants: { spells: Array<{ spell_id: string }> } }).grants.spells.map((g) => g.spell_id);
+
+describe("copySpeciesTraits: the spells a trait gives", () => {
   it("a library slug always travels and is never looked up", () => {
-    const row = {
-      id: "sp1",
-      granted_spells: [{ spell_id: LIBRARY_SLUG, spell_name: "Fireball", min_level: 1, source_label: "x" }],
-    };
-    // Empty referenced map — if the slug were looked up it would be treated
-    // as unreadable and dropped. It must not be.
-    const { payload, dropped } = buildCopyPlan("species", row, TARGET_CAMPAIGN, USER_ID, new Map());
-    expect((payload.granted_spells as Array<{ spell_id: string }>)[0].spell_id).toBe(LIBRARY_SLUG);
+    // Empty referenced map: were the slug looked up it would read as unreadable and be dropped.
+    const { rows, dropped } = copySpeciesTraits(SPECIES_ROW, [trait(LIBRARY_SLUG)], TARGET_CAMPAIGN, USER_ID, new Map());
+    expect(grantedIds(rows)).toEqual([LIBRARY_SLUG]);
     expect(dropped).toEqual([]);
   });
 
-  it("a free-pick null spell_id always travels unchanged", () => {
-    const row = { id: "sp1", granted_spells: [{ spell_id: null, spell_name: "Any cantrip", min_level: 1 }] };
-    const { payload, dropped } = buildCopyPlan("species", row, TARGET_CAMPAIGN, USER_ID, new Map());
-    expect((payload.granted_spells as Array<{ spell_id: string | null }>)[0].spell_id).toBeNull();
-    expect(dropped).toEqual([]);
-  });
-
-  // Read this one against the test directly above it: there, `spell_id: null`
-  // is a *free player pick*, which is what `SpeciesSpellGrant` documents it as.
-  // So nulling the field here cannot mean "the link was dropped" — it would
-  // mean "the player picks any spell", a strictly more generous rule that
-  // reads as deliberate on the copy. The grant is removed instead.
-  it("removes a grant whose spell the target campaign cannot see, rather than nulling it into a free pick", () => {
-    const row = {
-      id: "sp1",
-      granted_spells: [
-        { spell_id: SPELL_OTHER_CAMPAIGN, spell_name: "Mage Hand", min_level: 1 },
-        { spell_id: SPELL_VISIBLE, spell_name: "Chill Touch", min_level: 1 },
-      ],
-    };
-    const { payload, dropped } = buildCopyPlan("species", row, TARGET_CAMPAIGN, USER_ID, REFERENCED);
-    const grants = payload.granted_spells as Array<{ spell_id: string | null; spell_name: string }>;
-    expect(grants).toHaveLength(1);
-    expect(grants[0].spell_id).toBe(SPELL_VISIBLE);
-    expect(grants.some((g) => g.spell_id === null)).toBe(false);
+  it("removes a grant whose spell the target campaign cannot see, and says so", () => {
+    const { rows, dropped } = copySpeciesTraits(
+      SPECIES_ROW,
+      [trait(SPELL_OTHER_CAMPAIGN, SPELL_VISIBLE)],
+      TARGET_CAMPAIGN,
+      USER_ID,
+      REFERENCED,
+    );
+    expect(grantedIds(rows)).toEqual([SPELL_VISIBLE]);
     expect(dropped).toEqual([
       {
         label: "Granted spells",
@@ -220,25 +214,16 @@ describe("buildCopyPlan — species (slug vs uuid split)", () => {
     ]);
   });
 
-  it("a uuid spell_id the target campaign can see travels unchanged", () => {
-    const row = { id: "sp1", granted_spells: [{ spell_id: SPELL_VISIBLE, spell_name: "Chill Touch" }] };
-    const { payload, dropped } = buildCopyPlan("species", row, TARGET_CAMPAIGN, USER_ID, REFERENCED);
-    expect((payload.granted_spells as Array<{ spell_id: string }>)[0].spell_id).toBe(SPELL_VISIBLE);
+  it("a spell the target campaign can see travels unchanged", () => {
+    const { rows, dropped } = copySpeciesTraits(SPECIES_ROW, [trait(SPELL_VISIBLE)], TARGET_CAMPAIGN, USER_ID, REFERENCED);
+    expect(grantedIds(rows)).toEqual([SPELL_VISIBLE]);
     expect(dropped).toEqual([]);
   });
 
-  it("a bare legacy string element is removed outright when its target can't travel", () => {
-    const row = { id: "sp1", granted_spells: [SPELL_OTHER_CAMPAIGN, LIBRARY_SLUG] };
-    const { payload, dropped } = buildCopyPlan("species", row, TARGET_CAMPAIGN, USER_ID, REFERENCED);
-    expect(payload.granted_spells).toEqual([LIBRARY_SLUG]);
-    expect(dropped).toEqual([
-      {
-        label: "Granted spells",
-        names: ["Mage Hand"],
-        removedEntries: true,
-        entryNoun: { singular: "granted spell", plural: "granted spells" },
-      },
-    ]);
+  it("leaves the trait's other mechanics when its last spell goes", () => {
+    const source = { ...trait(SPELL_OTHER_CAMPAIGN), mechanics: { passive: [{ kind: "sense" }], grants: { spells: [{ spell_id: SPELL_OTHER_CAMPAIGN }] } } };
+    const { rows } = copySpeciesTraits(SPECIES_ROW, [source], TARGET_CAMPAIGN, USER_ID, REFERENCED);
+    expect(rows[0]!.mechanics).toEqual({ passive: [{ kind: "sense" }], grants: {} });
   });
 });
 
@@ -388,17 +373,8 @@ describe("referencedIds", () => {
     expect(referencedIds("monsters", { lair_location_id: null })).toEqual({});
   });
 
-  it("species: granted_spells excludes slugs, includes uuids from both object and bare-string elements", () => {
-    const row = {
-      granted_spells: [
-        { spell_id: SPELL_VISIBLE },
-        { spell_id: LIBRARY_SLUG },
-        { spell_id: null },
-        SPELL_OTHER_CAMPAIGN,
-        LIBRARY_SLUG,
-      ],
-    };
-    expect(referencedIds("species", row)).toEqual({ spells: [SPELL_VISIBLE, SPELL_OTHER_CAMPAIGN] });
+  it("species: its spells are on its trait rows, so the row itself points at none", () => {
+    expect(referencedIds("species", { features: { "1": ["t1"] } })).toEqual({});
   });
 
   it("puzzle_rooms: location_id + dungeon_feature_id, never the audience", () => {
@@ -445,40 +421,16 @@ describe("referencedIds", () => {
 // only *sees* a source it has enabled, so a copy can carry a grant the target
 // cannot resolve. That is reported, never dropped: the fix is one toggle in the
 // target campaign, and silently losing the grant would be the worse outcome.
-describe("libraryReferencedIds", () => {
-  it("names a species' library-slug grants, and never its uuid ones", () => {
-    const row = {
-      granted_spells: [
-        { spell_id: LIBRARY_SLUG, spell_name: "Fireball" },
-        { spell_id: SPELL_VISIBLE, spell_name: "Chill Touch" },
-        { spell_id: null, spell_name: "Any cantrip" },
-      ],
-    };
-    expect(libraryReferencedIds("species", row)).toEqual({ library_spells: [LIBRARY_SLUG] });
-    // The uuid grant is `referencedIds`' business, not this one's — the two
-    // lists are disjoint by construction.
-    expect(referencedIds("species", row)).toEqual({ spells: [SPELL_VISIBLE] });
+describe("traitReferencedIds and libraryReferencedIds", () => {
+  it("name a species' library-slug grants and its uuid ones apart, once each", () => {
+    const rows = [trait(LIBRARY_SLUG, SPELL_VISIBLE), trait(SPELL_VISIBLE)];
+    expect(libraryReferencedIds(rows)).toEqual({ library_spells: [LIBRARY_SLUG] });
+    expect(traitReferencedIds(rows)).toEqual({ spells: [SPELL_VISIBLE] });
   });
 
-  it("finds nothing for a species with no library grants", () => {
-    expect(libraryReferencedIds("species", { granted_spells: [{ spell_id: SPELL_VISIBLE }] })).toEqual({});
-    expect(libraryReferencedIds("species", {})).toEqual({});
-  });
-
-  it("finds nothing on the other seven tables — only granted_spells can hold a slug", () => {
-    // items.spell_ids and loot_tables.monster_ids are uuid[] columns and cannot
-    // hold a text slug at all, so there is no library reference to look for.
-    const tables: BulkScopeTable[] = ["items", "spells", "monsters", "traps", "puzzle_rooms", "loot_tables", "roll_tables"];
-    for (const table of tables) {
-      expect(libraryReferencedIds(table, { spell_ids: [LIBRARY_SLUG], monster_ids: [LIBRARY_SLUG] })).toEqual({});
-    }
-  });
-
-  it("still carries a library grant through the copy untouched", () => {
-    const row = { id: "sp1", granted_spells: [{ spell_id: LIBRARY_SLUG, spell_name: "Fireball" }] };
-    const { payload, dropped } = buildCopyPlan("species", row, TARGET_CAMPAIGN, USER_ID, new Map());
-    expect((payload.granted_spells as Array<{ spell_id: string }>)[0].spell_id).toBe(LIBRARY_SLUG);
-    expect(dropped).toEqual([]);
+  it("find nothing for a trait that gives no spell", () => {
+    expect(libraryReferencedIds([{ id: "t", mechanics: {} }])).toEqual({});
+    expect(traitReferencedIds([{ id: "t", mechanics: null }])).toEqual({});
   });
 });
 

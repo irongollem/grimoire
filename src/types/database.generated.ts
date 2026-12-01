@@ -3844,6 +3844,7 @@ export type Database = {
           always_prepared: boolean
           casting_ability: string | null
           created_at: string
+          granted_by_feature: string | null
           granted_by_subclass: boolean
           id: string
           is_known: boolean
@@ -3864,6 +3865,7 @@ export type Database = {
           always_prepared?: boolean
           casting_ability?: string | null
           created_at?: string
+          granted_by_feature?: string | null
           granted_by_subclass?: boolean
           id?: string
           is_known?: boolean
@@ -3884,6 +3886,7 @@ export type Database = {
           always_prepared?: boolean
           casting_ability?: string | null
           created_at?: string
+          granted_by_feature?: string | null
           granted_by_subclass?: boolean
           id?: string
           is_known?: boolean
@@ -3901,6 +3904,13 @@ export type Database = {
           uses_remaining?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "character_spells_granted_by_feature_fkey"
+            columns: ["granted_by_feature"]
+            isOneToOne: false
+            referencedRelation: "class_features"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "character_spells_party_member_id_fkey"
             columns: ["party_member_id"]
@@ -7704,10 +7714,8 @@ export type Database = {
           features: Json
           focal_point: Json | null
           focal_point_checked_at: string | null
-          granted_spells: Json
           id: string
           image_url: string | null
-          is_shapeshifter: boolean
           languages: string[] | null
           name: string
           provenance: Json
@@ -7735,10 +7743,8 @@ export type Database = {
           features?: Json
           focal_point?: Json | null
           focal_point_checked_at?: string | null
-          granted_spells?: Json
           id: string
           image_url?: string | null
-          is_shapeshifter?: boolean
           languages?: string[] | null
           name: string
           provenance?: Json
@@ -7766,10 +7772,8 @@ export type Database = {
           features?: Json
           focal_point?: Json | null
           focal_point_checked_at?: string | null
-          granted_spells?: Json
           id?: string
           image_url?: string | null
-          is_shapeshifter?: boolean
           languages?: string[] | null
           name?: string
           provenance?: Json
@@ -14231,10 +14235,8 @@ export type Database = {
           description: string | null
           features: Json
           focal_point: Json | null
-          granted_spells: Json
           id: string
           image_url: string | null
-          is_shapeshifter: boolean
           languages: string[] | null
           name: string
           provenance: Json
@@ -14262,10 +14264,8 @@ export type Database = {
           description?: string | null
           features?: Json
           focal_point?: Json | null
-          granted_spells?: Json
           id?: string
           image_url?: string | null
-          is_shapeshifter?: boolean
           languages?: string[] | null
           name: string
           provenance?: Json
@@ -14293,10 +14293,8 @@ export type Database = {
           description?: string | null
           features?: Json
           focal_point?: Json | null
-          granted_spells?: Json
           id?: string
           image_url?: string | null
-          is_shapeshifter?: boolean
           languages?: string[] | null
           name?: string
           provenance?: Json
@@ -16316,6 +16314,7 @@ export type Database = {
           always_prepared: boolean
           casting_ability: string | null
           created_at: string
+          granted_by_feature: string | null
           granted_by_subclass: boolean
           id: string
           is_known: boolean
@@ -16425,10 +16424,7 @@ export type Database = {
         }
         Returns: number
       }
-      clear_shapeshifter_appearance: {
-        Args: { member_id: string }
-        Returns: undefined
-      }
+      clear_disguise: { Args: { member_id: string }; Returns: undefined }
       clone_party_member: {
         Args: { p_party_member_id: string }
         Returns: string
@@ -18360,6 +18356,7 @@ export type Database = {
           always_prepared: boolean
           casting_ability: string | null
           created_at: string
+          granted_by_feature: string | null
           granted_by_subclass: boolean
           id: string
           is_known: boolean
@@ -18384,6 +18381,10 @@ export type Database = {
         }
       }
       set_demo_offered: { Args: { p_offered: boolean }; Returns: boolean }
+      set_disguise: {
+        Args: { member_id: string; target_species: string }
+        Returns: undefined
+      }
       set_embedding_provider: {
         Args: { p_model: string; p_provider: string }
         Returns: undefined
@@ -18420,10 +18421,6 @@ export type Database = {
       }
       set_quest_route_gate: {
         Args: { p_conditions: Json; p_edge_id: string; p_mode: string }
-        Returns: undefined
-      }
-      set_shapeshifter_appearance: {
-        Args: { member_id: string; target_species: string }
         Returns: undefined
       }
       set_spell_slot_used: {

@@ -38,12 +38,9 @@ begin
     )
   ), false) then raise exception 'Access denied'; end if;
 
-  -- The same test as the client's `druidProfile`: a druid class row. The class
-  -- rows are the only record of a character's classes.
-  if not exists (
-    select 1 from public.character_classes cc
-    where cc.party_member_id = v_member.id and cc.class_name ilike '%druid%'
-  ) then raise exception 'Wild Shape requires a Druid'; end if;
+  -- The same test as the client's `canWildShape`: a feature the character has unlocks it, whatever its class is called.
+  if not private.holds_unlock(v_member.id, 'wild_shape') then
+    raise exception 'This character cannot Wild Shape'; end if;
 
   v_uses := coalesce(v_member.wildshapes_used, 0);
   v_choices := coalesce(v_member.class_choices, '{}'::jsonb);

@@ -58,7 +58,7 @@ fail() { echo "FAIL: $1" >&2; exit 1; }
 U='e0000000-0000-4000-8000-000000000001'  # auth.users
 C='e0000000-0000-4000-8000-000000000002'  # campaigns
 E='e0000000-0000-4000-8000-000000000003'  # encounters
-S='e0000000-0000-4000-8000-000000000004'  # species
+S='e0000000-0000-4000-8000-000000000004'  # species trait (a class_features row)
 
 # ---------------------------------------------------------------------------
 # Case 1 — real damage must be reported.
@@ -94,10 +94,11 @@ values ('$E', '$C', '$U',
   jsonb_build_array(jsonb_build_object(
     'id', 'guard-test-combatant', 'name', 'Guard', 'monster_id', 'srd_guard_test_missing')));
 
--- granted_spells on a species, pointing at a spell that does not exist.
-insert into species (id, user_id, name, granted_spells)
-values ('$S', '$U', 'Guard Test Species',
-  jsonb_build_array(jsonb_build_object('spell_id', 'srd_guard_test_missing_spell', 'min_level', 1)));
+-- A species trait giving a spell that does not exist (a species' spells are on its trait rows).
+insert into class_features (id, user_id, name, kind, mechanics)
+values ('$S', '$U', 'Guard Test Trait', 'species_trait',
+  jsonb_build_object('grants', jsonb_build_object('spells',
+    jsonb_build_array(jsonb_build_object('spell_id', 'srd_guard_test_missing_spell')))));
 
 -- A note hanging off a shared monster that is no longer there.
 insert into entity_notes (user_id, entity_type, entity_id, is_private, shared_with_dm)
@@ -114,7 +115,7 @@ for expected in \
   'encounters.events\[\].actions\[\].spawns\[\].monster_id' \
   'entity_notes.entity_id' \
   'encounters.item_ids' \
-  'species.granted_spells\[\].spell_id'
+  'class_features.mechanics.grants.spells\[\].spell_id'
 do
   echo "$caught" | grep -q "$expected" \
     || fail "guard did not report a planted violation of: $(echo "$expected" | tr -d '\\')"

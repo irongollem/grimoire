@@ -20,8 +20,6 @@ CREATE TABLE public.species (
     focal_point jsonb,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    is_shapeshifter boolean DEFAULT false NOT NULL,
-    granted_spells jsonb DEFAULT '[]'::jsonb NOT NULL,
     avg_height text,
     avg_weight text,
     campaign_id uuid,
@@ -86,6 +84,11 @@ CREATE TRIGGER species_cleanup_references AFTER DELETE ON public.species FOR EAC
 -- Name: species species_guard_content_author; Type: TRIGGER; Schema: public; Owner: -
 --
 CREATE TRIGGER species_guard_content_author BEFORE UPDATE ON public.species FOR EACH ROW WHEN (((new.user_id IS DISTINCT FROM old.user_id) OR (new.campaign_id IS DISTINCT FROM old.campaign_id))) EXECUTE FUNCTION private.guard_content_author();
+
+--
+-- Name: species species_resync_feature_spells; Type: TRIGGER; Schema: public; Owner: -
+--
+CREATE TRIGGER species_resync_feature_spells AFTER UPDATE OF features, subraces ON public.species FOR EACH ROW WHEN (((old.features IS DISTINCT FROM new.features) OR (old.subraces IS DISTINCT FROM new.subraces))) EXECUTE FUNCTION private.origin_resyncs_feature_spells();
 
 --
 -- Name: species species_signal_delete; Type: TRIGGER; Schema: public; Owner: -

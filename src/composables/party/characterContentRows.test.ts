@@ -55,25 +55,6 @@ describe("contentRows", () => {
     ).toEqual({ label: "Traits", kind: "traits", traits: [{ name: "Level 1: Scaled Hide", description: "AC 13." }] });
   });
 
-  it("says how often an innate spell can be cast, from which level, and for which variant", () => {
-    const grants = row(
-      contentRows("species", {
-        granted_spells: [
-          { spell_name: "Druidcraft", uses_per_day: null, min_level: 1, subrace: null },
-          { spell_name: "Entangle", uses_per_day: 1, min_level: 3, subrace: "Fenborn" },
-          { spell_name: "", uses_per_day: 1 },
-          "not a grant",
-        ],
-      }),
-      "Spells it grants",
-    );
-    expect(grants).toEqual({
-      label: "Spells it grants",
-      kind: "list",
-      entries: ["Druidcraft (at will)", "Entangle (1/day, from level 3), Fenborn only"],
-    });
-  });
-
   it("flattens a variant into one readable list; its traits are listed with the species'", () => {
     const variants = row(
       contentRows("species", {

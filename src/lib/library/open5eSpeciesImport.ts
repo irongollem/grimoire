@@ -225,7 +225,6 @@ export function buildCreateOnlyDefaults() {
     focal_point: null,
     avg_height: null,
     avg_weight: null,
-    granted_spells: [],
   };
 }
 

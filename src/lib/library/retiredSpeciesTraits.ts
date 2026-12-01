@@ -1,6 +1,6 @@
 import { withStatedSenses } from "@/lib/library/traitSenses";
 import { tiptapToPlainText } from "@/lib/tiptap/tiptapText";
-import type { FeatureMechanics } from "@/rules/features/mechanics.types";
+import type { FeatureMechanics, FeatureSpellGrant } from "@/rules/features/mechanics.types";
 import type { PassiveEffect } from "@/systems/dnd5e/engine/effects.types";
 
 type Row = Record<string, unknown>;
@@ -80,9 +80,9 @@ function hasProseTraits(row: Row): boolean {
     || (Array.isArray(row.subraces) && (row.subraces as Row[]).some((sub) => "traits" in sub));
 }
 
-/** True for a species row written before traits were feature rows, or before the disguise was a trait's effect (#911 wave 9). */
+/** True for a species row written before traits were feature rows, before the disguise was a trait's effect, or before its spells were on its traits (#911 wave 9, 10). */
 export function isRetiredSpecies(row: Row): boolean {
-  return hasProseTraits(row) || "is_shapeshifter" in row;
+  return hasProseTraits(row) || "is_shapeshifter" in row || "granted_spells" in row;
 }
 
 const DISGUISE_UNLOCK: PassiveEffect = { kind: "unlocks", system: "disguise" };
@@ -116,6 +116,82 @@ function withoutShapeshifterFlag(row: Row, known: readonly Row[], traits: Row[])
   const features = typeof rest.features === "object" && rest.features !== null ? (rest.features as Record<string, unknown>) : {};
   const levelOneIds = Array.isArray(features["1"]) ? features["1"] : [];
   return { ...rest, features: { ...features, "1": [...levelOneIds, made.id] } };
+}
+
+const FREE_PICK_TEXT = "You also learn a spell of your choice: add it on your spell list under Innate.";
+
+interface SpellGroup {
+  label: string;
+  level: number;
+  subrace: string | null;
+  spells: FeatureSpellGrant[];
+  freePick: boolean;
+}
+
+/**
+ * A species of a file that still carries `granted_spells` (the column is gone, #911 wave 10): the spells a species gives are
+ * on its trait rows now. Each group of entries sharing a source label, level and subrace becomes a trait row holding them as
+ * `grants.spells` and is listed at that level on the species' map, or on its subrace's; as the migration
+ * `20261201222233` did for the stored rows. A group with a free pick says so in the trait's words, and a subrace the species
+ * no longer has gives its spells to nobody, as the old list did.
+ */
+function withoutGrantedSpells(row: Row, traits: Row[]): Row {
+  if (!("granted_spells" in row)) return row;
+  const { granted_spells: old, ...rest } = row;
+  const groups = new Map<string, SpellGroup>();
+  for (const entry of Array.isArray(old) ? old : []) {
+    const grant: Row = typeof entry === "string" ? { spell_id: entry } : typeof entry === "object" && entry !== null ? (entry as Row) : {};
+    const label = typeof grant.source_label === "string" && grant.source_label.trim() ? grant.source_label.trim() : "Innate spells";
+    const level = typeof grant.min_level === "number" && grant.min_level >= 1 ? Math.trunc(grant.min_level) : 1;
+    const subrace = typeof grant.subrace === "string" && grant.subrace.trim() ? grant.subrace.trim() : null;
+    const key = JSON.stringify([label, level, subrace]);
+    const group = groups.get(key) ?? { label, level, subrace, spells: [], freePick: false };
+    groups.set(key, group);
+    if (typeof grant.spell_id !== "string" || !grant.spell_id) {
+      group.freePick = true;
+      continue;
+    }
+    group.spells.push({
+      spell_id: grant.spell_id,
+      ...(grant.casting_ability === "int" || grant.casting_ability === "wis" || grant.casting_ability === "cha" ? { casting_ability: grant.casting_ability } : {}),
+      ...(typeof grant.uses_per_day === "number" && grant.uses_per_day >= 1
+        ? { free_cast: { uses: grant.uses_per_day, resets_on: grant.resets_on === "short_rest" ? "short_rest" : "long_rest" } }
+        : {}),
+    });
+  }
+  const features: Record<string, string[]> = {};
+  const subraceMaps = new Map<string, Record<string, string[]>>();
+  const list = (map: Record<string, string[]>, level: number, id: string) => {
+    map[String(level)] = [...(map[String(level)] ?? []), id];
+  };
+  const subraces = Array.isArray(rest.subraces) ? (rest.subraces as Row[]) : null;
+  for (const group of groups.values()) {
+    const sub = group.subrace === null ? null : subraces?.find((candidate) => candidate.name === group.subrace);
+    if (group.subrace !== null && !sub) continue;
+    const made = traitRow(
+      {
+        name: group.label,
+        description: group.freePick ? JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: FREE_PICK_TEXT }] }] }) : "",
+      },
+      group.spells.length > 0 ? { grants: { spells: group.spells } } : {},
+      rest,
+    );
+    traits.push(made);
+    if (sub && group.subrace !== null) {
+      const map = subraceMaps.get(group.subrace) ?? { ...(typeof sub.features === "object" && sub.features !== null ? (sub.features as Record<string, string[]>) : {}) };
+      list(map, group.level, made.id as string);
+      subraceMaps.set(group.subrace, map);
+    } else {
+      list(features, group.level, made.id as string);
+    }
+  }
+  const own: Record<string, string[]> = typeof rest.features === "object" && rest.features !== null ? { ...(rest.features as Record<string, string[]>) } : {};
+  for (const [level, ids] of Object.entries(features)) own[level] = [...(own[level] ?? []), ...ids];
+  return {
+    ...rest,
+    features: own,
+    ...(subraces ? { subraces: subraces.map((candidate) => (subraceMaps.has(String(candidate.name)) ? { ...candidate, features: subraceMaps.get(String(candidate.name)) } : candidate)) } : {}),
+  };
 }
 
 /**
@@ -160,6 +236,6 @@ export function upgradeRetiredSpecies(rows: readonly Row[], known: readonly Row[
       : row.subraces;
     return { ...rest, features: levelOne(ids), subraces };
   };
-  const species = rows.map((row) => withoutShapeshifterFlag(upgradeProse(row), known, traits));
+  const species = rows.map((row) => withoutGrantedSpells(withoutShapeshifterFlag(upgradeProse(row), known, traits), traits));
   return { species, traits };
 }

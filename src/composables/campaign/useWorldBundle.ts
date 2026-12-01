@@ -1,3 +1,4 @@
+import { settleTraitSpells } from "@/lib/campaign/restoreTraitSpells";
 import { onlyExistingColumns } from "@/lib/campaign/existingColumns";
 import { upgradeFoldedItems } from "@/lib/campaign/foldedItems";
 import { upgradeItemArmor } from "@/lib/campaign/legacyItems";
@@ -1020,7 +1021,7 @@ export async function executeImport(opts: ImportBundleOptions): Promise<ImportRe
           return sharedIds.has(sid) || ctx.idMap.has(sid);
         })
         .map((cs) => remapCharacterSpellForImport(cs, ctx));
-      await batchInsert("character_spells", spellsToInsert);
+      await batchInsert("character_spells", await settleTraitSpells(spellsToInsert));
     }
   }
 

@@ -16,7 +16,8 @@ declare
   v_cantrips_known integer[];
   v_current integer;
   v_previous integer;
-  v_wizard_spell_count integer;
+  v_spellbook_count integer;
+  v_features jsonb;
   v_subclass jsonb;
 begin
   if p_new_class_level < 1 or p_new_class_level > 20 then
@@ -28,11 +29,30 @@ begin
   end if;
   v_ruleset := private.party_member_ruleset(p_member_id);
 
-  -- The Wizard spellbook's 6-at-level-1 / 2-per-level-thereafter acquisition
-  -- rule is identical whether resolved via the pinned system policy below or
-  -- the system/custom-class fallback; compute it once instead of twice.
-  if p_class_name = 'Wizard' and coalesce(p_definition_kind, 'system') = 'system' then
-    v_wizard_spell_count := case when p_new_class_level = 1 then 6 else 2 end;
+  -- A spellbook (the `spellbook` unlock on a feature the class has by this level) takes 6 spells at level 1 and 2 a
+  -- level after that, whichever class it is, however the class's other numbers are resolved below.
+  select sc.features into v_features from public.system_classes sc
+   where sc.class_name = p_class_name
+     and (sc.id = p_definition_id or (p_definition_id is null and sc.ruleset = v_ruleset))
+     and coalesce(p_definition_kind, 'system') = 'system' limit 1;
+  if not found then
+    select cc.features into v_features
+      from public.custom_classes cc
+      join public.party_members pm on pm.id = p_member_id
+     where cc.class_name = p_class_name
+       and (p_definition_id is null or cc.id = p_definition_id)
+       and coalesce(p_definition_kind, 'custom') = 'custom'
+       and (cc.campaign_id = pm.campaign_id
+         or (cc.campaign_id is null
+           and (cc.user_id is null or cc.user_id in (pm.user_id, pm.owner_user_id))))
+     order by (cc.campaign_id is not null) desc, (cc.user_id is not null) desc limit 1;
+  end if;
+  if exists (
+    select 1 from private.features_by_level(v_features, p_new_class_level) g
+      join public.class_features f on f.id = g.feature_id
+     where f.mechanics -> 'passive' @> '[{"kind":"unlocks","system":"spellbook"}]'
+  ) then
+    v_spellbook_count := case when p_new_class_level = 1 then 6 else 2 end;
   end if;
 
   select * into v_policy from public.class_spellcasting_policies
@@ -40,8 +60,8 @@ begin
     and coalesce(p_definition_kind, 'system') = 'system';
 
   if found then
-    if v_wizard_spell_count is not null then
-      spell_count := v_wizard_spell_count;
+    if v_spellbook_count is not null then
+      spell_count := v_spellbook_count;
     elsif v_policy.prepared_limit is not null then
       v_current := coalesce(v_policy.prepared_limit[p_new_class_level], 0);
       v_previous := case when p_new_class_level = 1 then 0
@@ -91,8 +111,8 @@ begin
     end if;
   end if;
 
-  if v_wizard_spell_count is not null then
-    spell_count := v_wizard_spell_count;
+  if v_spellbook_count is not null then
+    spell_count := v_spellbook_count;
   elsif v_caster_type = 'known' and v_spells_known is not null then
     v_current := coalesce((v_spells_known ->> (p_new_class_level - 1))::integer, 0);
     v_previous := case when p_new_class_level = 1 then 0

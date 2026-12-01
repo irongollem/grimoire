@@ -3,8 +3,8 @@ title: Species and Backgrounds
 section: Characters
 section_order: 11
 order: 2
-summary: Add custom species (with subraces, spells, and a shapeshifter disguise) and backgrounds, including 2024 PHB ability scores and origin feats.
-keywords: species, race, subrace, lineage, variant, background, proficiency, trait, shapeshifter, disguise, ability score increase, origin feat, tool proficiency, homebrew, sources, library, clone, open5e, spell grants
+summary: Add custom species (with subraces, traits that give spells, and a shapeshifter disguise) and backgrounds, including 2024 PHB ability scores and origin feats.
+keywords: species, race, subrace, lineage, variant, background, proficiency, trait, shapeshifter, disguise, ability score increase, origin feat, tool proficiency, homebrew, sources, library, clone, open5e, spell grants, trait level
 ---
 
 ## Species
@@ -26,9 +26,8 @@ Click **New Species**. A new species opens as a form with **Create** at the top;
 - **Ability Score Increases**: free text (e.g. "+2 STR, +1 to any ability score of your choice").
 - **Languages**: tag list.
 - **Description**: rich text.
-- **Traits**: a list of named racial traits, each with a rich-text description. These appear on the player's **Features** tab. What a trait does is set on the trait itself, in its **Always in effect** section, the same fields a class feature has: counting as one size larger for carrying (Powerful Build), a darkvision range, a natural armor formula (Tortle, Lizardfolk), a resistance, and so on. A trait with nothing set there is words only. An import, and the AI generator, set a darkvision (or blindsight, tremorsense, truesight) range there themselves when the trait's text states one.
+- **Traits**: a list of named racial traits, each with a rich-text description. These appear on the player's **Features** tab. Each trait has a **Gained at level** (1 unless you change it), and a subrace's traits have one too: the character gets the trait, and what it does, from that level. What a trait does is set on the trait itself, in its **Always in effect** section, the same fields a class feature has: counting as one size larger for carrying (Powerful Build), a darkvision range, a natural armor formula (Tortle, Lizardfolk), a resistance, and so on. A trait with nothing set there is words only. To give the species a spell, add **Spells granted** to the trait: pick the spell, set its casting ability, and optionally give it free casts that come back after a short or long rest (leave them off for a spell cast with slots). The character has the spell from the trait's level, and loses it with the trait; it shows on their Innate spells tab with the trait's name, and cannot be removed by hand. For a spell of the player's choice (a High Elf's bonus cantrip), say so in the trait's text: the player adds it themselves on the Innate tab. An import, and the AI generator, set a darkvision (or blindsight, tremorsense, truesight) range there themselves when the trait's text states one.
 - **Subraces / Lineages**: sub-options (e.g. High Elf, Wood Elf for "Elf"), each with its own name, ability bonus text, description, and traits.
-- **Spell Grants**: spells a character of this species knows automatically. Either pick a specific spell (optionally scoped to one subrace), or check **Player chooses spell** for a free pick (e.g. a High Elf's bonus cantrip). Each grant can be limited to a minimum character level and a uses-per-day allowance that resets on a short or long rest, leave uses per day blank for an at-will spell.
 - **DM notes**: not a field on this form. Your own species has a **DM notes** box on its page, private to you and saved as you type; see [DM Notes and the Scratchpad](#dm-notes-and-the-scratchpad).
 
 ### Generating with AI
@@ -81,7 +80,7 @@ Backgrounds come from the books you switch on. Click the library icon at the top
 
 ## What your players see
 
-During character creation, a player's species and background choices apply their traits, spell grants, and (for a 2024-ruleset background with an ability trio set) an ASI pick directly to the new character: the picker shows only species and backgrounds visible in the active campaign (per your per-campaign content gate, Campaign Settings). Species traits and the background feature both surface on the character sheet **Features** tab. In the player's own Reliquary → Codex tab, species and backgrounds are also browsable read-only, with the same traits, ability bonuses, and feature text.
+During character creation, a player's species and background choices apply their traits (and the spells those give), and (for a 2024-ruleset background with an ability trio set) an ASI pick directly to the new character: the picker shows only species and backgrounds visible in the active campaign (per your per-campaign content gate, Campaign Settings). Species traits and the background feature both surface on the character sheet **Features** tab. In the player's own Reliquary → Codex tab, species and backgrounds are also browsable read-only, with the same traits, ability bonuses, and feature text.
 
 ## Tips
 

@@ -136,8 +136,9 @@
               @click="castSpell(entry)"
             />
 
-            <!-- Remove button -->
+            <!-- Remove button. A spell a trait gives is the trait's: the database would give it back, so it has none. -->
             <AppButton
+              v-if="!entry.granted_by_feature"
               variant="ghost"
               tone="danger"
               size="icon-xs"

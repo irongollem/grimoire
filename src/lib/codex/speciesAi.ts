@@ -242,7 +242,6 @@ export function speciesInsertFromAi(ai: SpeciesAiResult, ctx: SpeciesDraftContex
     subraces,
     image_url: ctx.imageUrl ?? null,
     focal_point: null,
-    granted_spells: [],
     ruleset: ctx.ruleset,
     campaign_id: ctx.campaignId,
     ai_provenance: ai.ai_provenance ?? null,

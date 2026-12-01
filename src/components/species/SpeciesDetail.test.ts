@@ -54,7 +54,6 @@ const stubs = {
   CampaignScopeField: true,
   TagInput: true,
   SpeciesTraitSection: true,
-  SpeciesSpellGrants: true,
   AppButton: true,
   AppInput: true,
   AppSelect: true,
@@ -136,8 +135,10 @@ describe("SpeciesDetail scope default", () => {
   });
 
   // Bug caught (#1288 in its new form): the editor held a trait as words only, so a save wrote back a row without the effect
-  // that makes it Powerful Build, or as a new row (losing the old one's id), and the species stopped carrying double.
-  it("saves each loaded trait row back with its id and its effects, on the species and on a subrace", async () => {
+  // that makes it Powerful Build, or as a new row (losing the old one's id), and the species stopped carrying double. And the level
+  // each trait is listed at (#911 wave 10, so a trait's spells come at the level the homebrewer set): a save that flattened the
+  // map to level 1 gave a level 3 spell to a level 1 character.
+  it("saves each loaded trait row back with its id, its level and its effects, on the species and on a subrace", async () => {
     traits.rows = new Map([
       ["t1", { id: "t1", name: "Heft", description: "", mechanics: { passive: [{ kind: "size", purpose: "carry", steps: 1 }] } }],
       ["t2", { id: "t2", name: "Eyes", description: "", mechanics: {} }],
@@ -148,17 +149,17 @@ describe("SpeciesDetail scope default", () => {
       campaign_id: null,
       name: "Stoutfolk",
       speed: { walk: 30 },
-      features: { "1": ["t1", "t2"] },
-      subraces: [{ name: "Big", description: "", features: { "1": ["t3"] } }],
+      features: { "1": ["t1"], "3": ["t2"] },
+      subraces: [{ name: "Big", description: "", features: { "5": ["t3"] } }],
     } as unknown as Species);
     await (wrapper.vm as unknown as { save: () => Promise<void> }).save();
     const update = mocks.update.mock.calls[0][0].update;
     expect(update.traits).toEqual([
-      { id: "t1", name: "Heft", description: "", mechanics: { passive: [{ kind: "size", purpose: "carry", steps: 1 }] } },
-      { id: "t2", name: "Eyes", description: "", mechanics: {} },
+      { id: "t1", level: 1, name: "Heft", description: "", mechanics: { passive: [{ kind: "size", purpose: "carry", steps: 1 }] } },
+      { id: "t2", level: 3, name: "Eyes", description: "", mechanics: {} },
     ]);
     expect(update.subraces[0].traits).toEqual([
-      { id: "t3", name: "Big Heft", description: "", mechanics: { passive: [{ kind: "size", purpose: "carry", steps: 1 }] } },
+      { id: "t3", level: 5, name: "Big Heft", description: "", mechanics: { passive: [{ kind: "size", purpose: "carry", steps: 1 }] } },
     ]);
     expect(update.subraces[0]).not.toHaveProperty("features");
   });
@@ -268,7 +269,7 @@ describe("SpeciesDetail scope default", () => {
     });
 
     it("leaves the AI mark alone when only tags change, and marks the entry edited when its content does", async () => {
-      const ai = { ...base, ai_provenance: { model: "gpt", edited: false }, tags: [], features: {}, languages: [], subraces: null, granted_spells: [], description: null, size: null, ability_score_increases: null } as unknown as Species;
+      const ai = { ...base, ai_provenance: { model: "gpt", edited: false }, tags: [], features: {}, languages: [], subraces: null, description: null, size: null, ability_score_increases: null } as unknown as Species;
       expect((await saved(ai, (f) => { f.tags = ["owls"]; })).ai_provenance).toEqual({ model: "gpt", edited: false });
       expect((await saved(ai, (f) => { f.name = "Owlkin"; })).ai_provenance).toEqual({ model: "gpt", edited: true });
       expect((await saved(ai, (f) => { f.languages = ["Elvish"]; })).ai_provenance).toEqual({ model: "gpt", edited: true });
