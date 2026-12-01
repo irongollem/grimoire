@@ -33,13 +33,13 @@
     </ul>
 
     <!-- What is on the players' screens, with or without a session (#1299). -->
-    <PresentingRow />
+    <PresentingRow v-if="campaign.isPresenting" />
   </div>
 </template>
 
 <script setup lang="ts">
 import BannerLoader from "@/components/brand/BannerLoader.vue";
-import { computed, type Component } from "vue";
+import { computed, defineAsyncComponent, type Component } from "vue";
 import { RouterLink } from "vue-router";
 import { IconEncounter, IconNavQuests, IconNavSoundboard } from "@/lib/icons";
 import { isAnyAiGenerating } from "@/ai/aiGeneratorRegistry";
@@ -48,7 +48,11 @@ import { useCampaignSession } from "@/composables/campaign/useCampaignSession";
 import { useCampaignLiveQuests } from "@/composables/quests/useQuestFlow";
 import { useSoundboardStore } from "@/stores/soundboard";
 import { useSpotifyStore } from "@/stores/spotify";
-import PresentingRow from "@/components/moments/presented/PresentingRow.vue";
+import { useCampaignStore } from "@/stores/campaign";
+
+// Loaded once something is presented: most sittings never present, and the rail is in the boot.
+const campaign = useCampaignStore();
+const PresentingRow = defineAsyncComponent(() => import("@/components/moments/presented/PresentingRow.vue"));
 import SessionControl from "./SessionControl.vue";
 
 const { size = "sm" } = defineProps<{ size?: "sm" | "md" }>();
