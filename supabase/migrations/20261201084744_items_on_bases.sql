@@ -132,6 +132,10 @@ create trigger zz_item_base before insert or update of item_id, library_item_id,
 drop index public.npc_inventory_npc_item_unique;
 create unique index npc_inventory_npc_item_unique on public.npc_inventory (npc_id, item_id, base_library_item_id) nulls not distinct where item_id is not null;
 alter table public.store_items drop constraint store_items_location_item_unique;
+-- The old rule never covered library items, so a shop may stock one twice: the row that stands first stays.
+delete from public.store_items s
+ using (select id, row_number() over (partition by location_id, item_id, library_item_id order by sort_order, created_at, id) as n from public.store_items) twice
+ where twice.id = s.id and twice.n > 1;
 alter table public.store_items add constraint store_items_location_item_unique unique nulls not distinct (location_id, item_id, library_item_id, base_library_item_id);
 drop index public.campaign_species_yields_item_once;
 drop index public.campaign_species_yields_library_once;
