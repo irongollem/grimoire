@@ -12,7 +12,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { hostJpeg } from "./cdn";
 import { captionProblems, createCarousel, findAccount, postsLeft, publish } from "./instagram";
-import { readCaption, readPosted, type PostedRecord } from "./publishing";
+import { readCaption, readPosted, recoverLostPost, type PostedRecord } from "./publishing";
 
 export const MIN_SLIDES = 2;
 export const MAX_SLIDES = 20;
@@ -99,6 +99,10 @@ export async function postCarousel(
   if (check.posted && !opts.again) throw new Error(`${id} was already posted on ${check.posted.postedAt}: ${check.posted.permalink}`);
   if (check.problems.length > 0) throw new Error(`${id} is not ready to post:\n  ${check.problems.join("\n  ")}`);
   const account = await findAccount(token);
+  if (!opts.again) {
+    const lost = await recoverLostPost(token, root, id, check.caption as string, account, log);
+    if (lost) return lost;
+  }
   const quota = await postsLeft(token, account.id);
   if (quota.used >= quota.total) throw new Error(`No posts left: ${quota.used} of ${quota.total} used in the last 24 hours.`);
   const imageUrls = await hostSlides(id, check.slides, log);

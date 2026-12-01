@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { checkReel, postReel, readSchedule, setScheduled, TITLE_COVER } from "./publishing";
+import { checkReel, lostPost, postReel, readSchedule, setScheduled, TITLE_COVER } from "./publishing";
 
 let root: string;
 const CAPTION = "Combat in Dungeon Grimoire.\n\n#dnd #ttrpg";
@@ -84,6 +84,42 @@ describe("postReel", () => {
     vi.stubGlobal("fetch", fetch);
     await expect(postReel("token", root, "ep", () => undefined)).rejects.toThrow(/already posted/);
     expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("a post whose answer was lost", () => {
+  const now = new Date("2026-11-30T00:18:00Z");
+  const live = { id: "m1", permalink: "https://instagram.com/reel/a", timestamp: "2026-11-29T22:19:34+0000", caption: "Ferry.\n\n#dnd", thumbnail: null, likes: null, comments: null };
+
+  it("finds the live post with this caption", () => {
+    expect(lostPost([live], "Ferry.\n\n#dnd\n", new Set(), now)?.id).toBe("m1");
+  });
+  it("leaves a post another cut with the same caption recorded as its own", () => {
+    expect(lostPost([live], "Ferry.\n\n#dnd", new Set([live.permalink]), now)).toBeNull();
+  });
+  it("leaves an old post with the same caption, and one with another caption", () => {
+    expect(lostPost([{ ...live, timestamp: "2026-11-20T22:00:00+0000" }], "Ferry.\n\n#dnd", new Set(), now)).toBeNull();
+    expect(lostPost([live], "Watch.", new Set(), now)).toBeNull();
+  });
+  it("records it and posts nothing when the Reel is tried again", async () => {
+    // Under a real Reel's id, because postReel reads the caption file committed for it.
+    renameSync(reel(["a", "b"]), join(root, "mimic"));
+    const dir = join(root, "mimic");
+    renameSync(join(dir, "ep.mp4"), join(dir, "mimic.mp4"));
+    const { caption } = checkReel(root, "mimic");
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", (url: URL | string, init?: RequestInit) => {
+      calls.push(`${init?.method} ${new URL(url).pathname}`);
+      const path = new URL(url).pathname;
+      const body = path.endsWith("/media")
+        ? { data: [{ ...live, caption, timestamp: new Date().toISOString() }] }
+        : { data: [{ instagram_business_account: { id: "ig", username: "dg" } }] };
+      return Promise.resolve(new Response(JSON.stringify(body)));
+    });
+    const r = await postReel("token", root, "mimic", () => undefined);
+    expect(r.permalink).toBe(live.permalink);
+    expect(calls.filter((c) => c.startsWith("POST"))).toEqual([]);
+    expect(JSON.parse(readFileSync(join(dir, "posted.json"), "utf8"))).toMatchObject({ id: "mimic", mediaId: "m1" });
   });
 });
 

@@ -82,6 +82,7 @@ export async function accountSummary(token: string, igId: string): Promise<{ fol
 }
 
 export interface RecentMedia {
+  id: string;
   permalink: string;
   timestamp: string;
   caption: string | null;
@@ -94,6 +95,7 @@ export interface RecentMedia {
 export async function recentMedia(token: string, igId: string, limit = 12): Promise<RecentMedia[]> {
   const res = await graph<{
     data: {
+      id: string;
       caption?: string;
       permalink: string;
       timestamp: string;
@@ -104,9 +106,10 @@ export async function recentMedia(token: string, igId: string, limit = 12): Prom
       comments_count?: number;
     }[];
   }>(token, `${igId}/media`, {
-    params: { fields: "caption,permalink,timestamp,thumbnail_url,media_url,media_type,like_count,comments_count", limit: String(limit) },
+    params: { fields: "id,caption,permalink,timestamp,thumbnail_url,media_url,media_type,like_count,comments_count", limit: String(limit) },
   });
   return res.data.map((m) => ({
+    id: m.id,
     permalink: m.permalink,
     timestamp: m.timestamp,
     caption: m.caption ?? null,
@@ -150,6 +153,15 @@ export async function mediaInsights(token: string, mediaId: string, kind: "reel"
 export type ReelCover = { atMs: number } | { url: string };
 
 /**
+ * Whether a caption says the Reel speaks with a generated voice. Meta asks for a label on realistic-sounding generated
+ * audio and YouTube on realistic synthetic speech, so the one sentence a viewer reads also sets both platforms' own
+ * labels, and the two can never disagree.
+ */
+export function tellsAiVoice(caption: string): boolean {
+  return /\bAI voices?\b/i.test(caption);
+}
+
+/**
  * The Reel container's fields. A cover image goes as `cover_url` and no frame
  * offset: Instagram would take the image anyway, and sending both hides which
  * one the post was meant to have.
@@ -160,6 +172,7 @@ export function reelContainerParams(input: { caption: string; cover: ReelCover }
     upload_type: "resumable",
     caption: input.caption,
     share_to_feed: "true",
+    ...(tellsAiVoice(input.caption) ? { is_ai_generated: "true" } : {}),
     ...("url" in input.cover ? { cover_url: input.cover.url } : { thumb_offset: String(Math.round(input.cover.atMs)) }),
   };
 }
