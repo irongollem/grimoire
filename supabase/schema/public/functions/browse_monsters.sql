@@ -13,14 +13,13 @@ CREATE FUNCTION public.browse_monsters(p_slugs text[], p_ruleset text, p_campaig
   lib as (
     select lm.id, lm.name, lm.size, lm.monster_type, lm.habitat, lm.source, lm.source_title,
            true as is_shared, lm.tags,
-           coalesce(own.image_url, can.image_url, lm.image_url) as image_url,
-           coalesce(own.portrait_focal_point, can.portrait_focal_point, lm.portrait_focal_point) as portrait_focal_point,
+           coalesce(own.image_url, lm.image_url) as image_url,
+           coalesce(own.portrait_focal_point, lm.portrait_focal_point) as portrait_focal_point,
            null::timestamptz as created_at,
            0 as origin,
            lm.id as lib_id, null::uuid as own_id, null::uuid as campaign_id
       from public.library_monsters lm
-      left join public.library_monster_art_canonical can on can.entry_id = lm.id
-      left join public.library_monster_art own on own.entry_id = lm.id and own.user_id = auth.uid()
+      left join public.library_art_overrides own on own.kind = 'monster' and own.entry_id = lm.id and own.user_id = (select auth.uid())
      where lm.source = any (p_slugs) and lm.ruleset = p_ruleset
   ),
   own as (

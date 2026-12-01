@@ -12,20 +12,20 @@ import type { EntityRef } from "@/scriptorium/lib/entityEmbeds";
 const mocks = vi.hoisted(() => ({
   tables: {} as Record<string, Record<string, unknown>>,
   objectivesByQuest: {} as Record<string, unknown[]>,
-  // library_monster_art / library_monster_art_canonical are selected in full
-  // by `.in("entry_id", ids)` (fetchLibraryMonsterArtEntries), unlike every
-  // other table here — a separate row-list store, keyed by table name, matches that shape.
+  // library_art_overrides is selected as a list by `.eq("kind"/"user_id").in("entry_id", ids)`
+  // (fetchArtOverrideEntries), unlike every other table here — a separate row-list store matches that shape.
   artRows: {} as Record<string, unknown[]>,
 }));
 
-const ART_TABLES = ["library_monster_art", "library_monster_art_canonical"];
+const ART_TABLES = ["library_art_overrides"];
 
 function makeBuilder(table: string) {
   if (ART_TABLES.includes(table)) {
-    // The own-override read adds `.eq("user_id", ...)` after the `.in`, and every read ends in `.overrideTypes()`
-    // (type-level only, so it answers with the same result).
-    const result = () => Object.assign(Promise.resolve({ data: mocks.artRows[table] ?? [], error: null }), { overrideTypes: result });
-    return { select: () => ({ in: () => Object.assign(result(), { eq: result }) }) };
+    // The read chains `.eq(kind).eq(user_id).in(entry_id)` and ends in `.overrideTypes()` (type-level only, so it answers
+    // with the same result).
+    const result = (): Promise<unknown> =>
+      Object.assign(Promise.resolve({ data: mocks.artRows[table] ?? [], error: null }), { overrideTypes: result, eq: result, in: result });
+    return { select: result };
   }
   const filters: Record<string, string> = {};
   const builder = {
@@ -58,8 +58,7 @@ vi.mock("@/lib/supabase", () => ({
   supabase: {
     from: (table: string) => makeBuilder(table),
   },
-  // useLibraryMonsterArt.ts imports this too (for its upsert/bulk mutations,
-  // neither of which this composable calls) and by the own-override art read.
+  // useLibraryArtOverrides.ts imports this too (for its upsert, which this composable does not call) and for the own-override read.
   getCurrentUser: () => ({ id: "user-1" }),
 }));
 
@@ -85,7 +84,7 @@ function open(refs: EntityRef[], seed?: (queryClient: QueryClient) => void) {
 beforeEach(() => {
   mocks.tables = { npcs: {}, monsters: {}, library_monsters: {}, spells: {}, items: {}, library_items: {}, locations: {} };
   mocks.objectivesByQuest = {};
-  mocks.artRows = { library_monster_art: [], library_monster_art_canonical: [] };
+  mocks.artRows = { library_art_overrides: [] };
 });
 
 const WAND = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
@@ -154,19 +153,19 @@ describe("useEntityEmbedData", () => {
         cha: 7,
       },
     };
-    mocks.artRows.library_monster_art = [
+    mocks.artRows.library_art_overrides = [
       { entry_id: "srd_owlbear", image_url: null, cutout_url: "https://example.test/mine-cut.webp", portrait_focal_point: null },
     ];
     const { api } = open([{ type: "monster", id: "srd_owlbear" }]);
     await flushPromises();
     const html = api().lookup.value["monster:srd_owlbear"];
     expect(html).toContain("https://example.test/mine-cut.webp");
-    // The own row left image_url null, so the canonical picture survives —
+    // The override left image_url null, so the row's picture survives —
     // withLibraryArt merges per field rather than replacing the whole row.
     expect(html).toContain("https://example.test/canonical.webp");
   });
 
-  it("leaves a DM's own (non-shared) monster's art untouched by the library layers", async () => {
+  it("leaves a DM's own (non-shared) monster's art untouched by the library override", async () => {
     const ownId = "11111111-1111-4111-8111-111111111111";
     mocks.tables.monsters[ownId] = {
       id: ownId,
@@ -189,7 +188,7 @@ describe("useEntityEmbedData", () => {
         cha: 6,
       },
     };
-    mocks.artRows.library_monster_art_canonical = [
+    mocks.artRows.library_art_overrides = [
       { entry_id: ownId, image_url: "https://example.test/should-not-apply.webp", cutout_url: null, portrait_focal_point: null },
     ];
     const { api } = open([{ type: "monster", id: ownId }]);

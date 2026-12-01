@@ -1,4 +1,5 @@
 import type { RouteLocationRaw } from "vue-router";
+import { isUuid } from "@/lib/library/contentIdentity";
 import { placeRoute } from "@/lib/locations/placeRoute";
 
 /**
@@ -77,6 +78,16 @@ export const DM_NOTE_ENTITIES: Readonly<Record<DmNoteEntityType, DmNoteEntry>> =
 
 export function dmNoteEntry(type: DmNoteEntityType): DmNoteEntry {
   return DM_NOTE_ENTITIES[type];
+}
+
+/** Where the entity's name is read: its table, and the column that holds it. Null for an id its table cannot hold. */
+export function dmNoteNameSource(type: DmNoteEntityType, id: string): { table: string; column: "name" | "title" } | null {
+  // A species page shows the shared library's too, and a note on one is the DM's like any other.
+  if (!isUuid(id)) return type === "species" ? { table: "library_species", column: "name" } : null;
+  const { store } = dmNoteEntry(type);
+  const table = store.kind === "column" ? store.table : store.campaignTable;
+  // A hero has no campaign table: it is everyone's.
+  return { table: table === null ? "hall_of_heroes" : table, column: type === "quest" ? "title" : "name" };
 }
 
 /** Tables whose rows carry a DM note column; a change to one refreshes its `["dm-note", table, id]` read. */

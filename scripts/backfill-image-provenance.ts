@@ -113,16 +113,10 @@ export const IMAGE_COLUMNS: readonly ImageColumn[] = [
   col("species", "image_url"),
   col("backgrounds", "image_url"),
   col("minis", "stylized_image_url"),
-  col("library_art_defaults", "image_url", false),
-  col("library_monster_art", "image_url"),
-  col("library_monster_art", "cutout_url"),
-  col("library_monster_art_canonical", "image_url", false, false),
-  col("library_monster_art_canonical", "cutout_url", false, false),
-  col("library_spell_art", "image_url"),
-  col("library_spell_art_canonical", "image_url", false, false),
-  // The shared content tables hold their own copy of the art URL (seeded from
-  // the defaults and canonical tables above, and edited since), so they are
-  // read too rather than assumed equal to their sources.
+  col("library_art_overrides", "image_url"),
+  col("library_art_overrides", "cutout_url"),
+  // The shared content tables hold the one copy of the art URL (#1292), on the row it shows.
+  col("library_monsters", "cutout_url", false),
   col("library_monsters", "image_url", false),
   col("library_spells", "image_url", false),
   col("library_items", "image_url", false),

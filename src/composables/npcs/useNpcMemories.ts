@@ -42,7 +42,7 @@ export function useCreateNpcMemory() {
   const auth = useAuthStore();
   const campaign = useCampaignStore();
   return useMutation({
-    mutationFn: async ({ memory }: { memory: NpcMemoryInsert; npcLabel: string }): Promise<NpcMemory> => {
+    mutationFn: async ({ memory }: { memory: NpcMemoryInsert }): Promise<NpcMemory> => {
       // The normalize trigger overwrites it with the NPC's own campaign; the insert type still asks for one.
       const campaignId = campaign.activeCampaignId;
       if (campaignId === null) throw new Error("useCreateNpcMemory wrote without a campaign");
@@ -54,14 +54,13 @@ export function useCreateNpcMemory() {
       if (error) throw error;
       return data as NpcMemory;
     },
-    onSuccess: (row, { npcLabel }) => {
+    onSuccess: (row) => {
       void qc.invalidateQueries({ queryKey: [NPC_MEMORIES_KEY] });
       void recordDmNoteTouch(qc, {
         userId: auth.user?.id,
         campaignId: campaign.activeCampaignId,
         type: "npc",
         id: row.npc_id,
-        label: npcLabel,
       });
     },
   });

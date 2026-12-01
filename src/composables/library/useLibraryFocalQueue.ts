@@ -45,36 +45,38 @@ async function fetchAll<T>(page: (from: number, to: number) => PromiseLike<Page<
   }
 }
 
-interface CanonicalRow {
-  entry_id: string;
-  image_url: string | null;
-  portrait_focal_point: FocalPointValue | null;
-  focal_point_checked_at: string | null;
-}
-interface DefaultsRow {
-  content_name: string;
-  image_url: string | null;
-  image_focal_point: FocalPointValue | null;
-  focal_point_checked_at: string | null;
-}
-interface MonsterRow {
+/** A library monster, spell or item: the picture, its point and when a person last looked, all on the row. */
+interface EntityRow {
+  id: string;
   name: string;
   image_url: string | null;
-  portrait_focal_point: FocalPointValue | null;
-}
-interface ImageFocalRow {
-  name: string;
-  image_url: string | null;
-  image_focal_point: FocalPointValue | null;
+  focal_point: FocalPointValue | null;
+  focal_point_checked_at: string | null;
 }
 
-function canonicalArt(row: CanonicalRow): QueueArtRow {
-  return {
-    key: row.entry_id,
-    imageUrl: row.image_url,
-    focalPoint: row.portrait_focal_point,
-    checkedAt: row.focal_point_checked_at,
-  };
+const ENTITY_TABLE = { monster: "library_monsters", spell: "library_spells", item: "library_items" } as const;
+/** The focal point column is named differently per table; aliased to `focal_point` on read. */
+const ENTITY_FOCAL_COLUMN = { monster: "portrait_focal_point", spell: "image_focal_point", item: "image_focal_point" } as const;
+
+async function loadEntityQueue(kind: "monster" | "spell" | "item"): Promise<FocalQueueEntry[]> {
+  const rows = await fetchAll<EntityRow>((from, to) =>
+    fromDynamicTable(ENTITY_TABLE[kind])
+      .select(`id, name, image_url, focal_point:${ENTITY_FOCAL_COLUMN[kind]}, focal_point_checked_at`)
+      .order("id")
+      .range(from, to)
+      .overrideTypes<EntityRow[], { merge: false }>(),
+  );
+  // The row is both the art and the name that shows it; rows sharing an image_url are one entry.
+  return buildFocalQueue(
+    kind,
+    rows.map((row): QueueArtRow => ({
+      key: row.id,
+      imageUrl: row.image_url,
+      focalPoint: row.focal_point,
+      checkedAt: row.focal_point_checked_at,
+    })),
+    rows.map((row): QueueLibraryRow => ({ name: row.name, imageUrl: row.image_url, focalPoint: row.focal_point })),
+  );
 }
 
 /**
@@ -134,95 +136,21 @@ async function loadNamedQueue(kind: NamedFocalKind): Promise<FocalQueueEntry[]> 
 
 async function loadQueue(kind: FocalKind): Promise<FocalQueueEntry[]> {
   if (isNamedKind(kind)) return loadNamedQueue(kind);
-  if (kind === "item") {
-    const [defaults, items] = await Promise.all([
-      fetchAll<DefaultsRow>((from, to) =>
-        supabase
-          .from("library_art_defaults")
-          .select("content_name, image_url, image_focal_point, focal_point_checked_at")
-          .eq("content_type", "item")
-          .order("content_name")
-          .range(from, to)
-          .overrideTypes<DefaultsRow[], { merge: false }>(),
-      ),
-      fetchAll<ImageFocalRow>((from, to) =>
-        supabase.from("library_items").select("id, name, image_url, image_focal_point").order("id").range(from, to)
-          .overrideTypes<ImageFocalRow[], { merge: false }>(),
-      ),
-    ]);
-    return buildFocalQueue(
-      "item",
-      defaults.map((row) => ({
-        key: row.content_name,
-        imageUrl: row.image_url,
-        focalPoint: row.image_focal_point,
-        checkedAt: row.focal_point_checked_at,
-      })),
-      items.map((row): QueueLibraryRow => ({ name: row.name, imageUrl: row.image_url, focalPoint: row.image_focal_point })),
-    );
-  }
-
-  if (kind === "spell") {
-    const [canonical, spells] = await Promise.all([
-      fetchAll<CanonicalRow>((from, to) =>
-        supabase
-          .from("library_spell_art_canonical")
-          .select("entry_id, image_url, portrait_focal_point, focal_point_checked_at")
-          .order("entry_id")
-          .range(from, to)
-          .overrideTypes<CanonicalRow[], { merge: false }>(),
-      ),
-      fetchAll<ImageFocalRow>((from, to) =>
-        supabase.from("library_spells").select("id, name, image_url, image_focal_point").order("id").range(from, to)
-          .overrideTypes<ImageFocalRow[], { merge: false }>(),
-      ),
-    ]);
-    return buildFocalQueue(
-      "spell",
-      canonical.map(canonicalArt),
-      spells.map((row): QueueLibraryRow => ({ name: row.name, imageUrl: row.image_url, focalPoint: row.image_focal_point })),
-    );
-  }
-
-  const [canonical, monsters] = await Promise.all([
-    fetchAll<CanonicalRow>((from, to) =>
-      supabase
-        .from("library_monster_art_canonical")
-        .select("entry_id, image_url, portrait_focal_point, focal_point_checked_at")
-        .order("entry_id")
-        .range(from, to)
-        .overrideTypes<CanonicalRow[], { merge: false }>(),
-    ),
-    fetchAll<MonsterRow>((from, to) =>
-      supabase.from("library_monsters").select("id, name, image_url, portrait_focal_point").order("id").range(from, to)
-        .overrideTypes<MonsterRow[], { merge: false }>(),
-    ),
-  ]);
-  return buildFocalQueue(
-    "monster",
-    canonical.map(canonicalArt),
-    monsters.map((row): QueueLibraryRow => ({ name: row.name, imageUrl: row.image_url, focalPoint: row.portrait_focal_point })),
-  );
+  return loadEntityQueue(kind);
 }
-
-const STAMP_TABLE = {
-  monster: "library_monster_art_canonical",
-  spell: "library_spell_art_canonical",
-  item: "library_art_defaults",
-} as const;
 
 /** Every query a focal point change can make stale, per kind. */
 const INVALIDATE: Record<FocalKind, readonly (readonly string[])[]> = {
   monster: [
-    ["library-monster-art"], ["library-monster-index"],
+    ["library-art-overrides"], ["library-monster-index"],
     ["monsters", "browse"], ["monsters", "by-ids"], ["resolved-monster"],
   ],
   spell: [
-    ["library-spell-art"], ["library-spell-index"], ["library-spells"],
+    ["library-art-overrides"], ["library-spell-index"], ["library-spells"],
     ["spells", "browse"], ["spells", "by-ids"],
   ],
   item: [
-    ["library-art-defaults"], ["library-item-index"], ["items", "browse"], ["items", "by-ids"],
+    ["library-item-index"], ["items", "browse"], ["items", "by-ids"],
     ["resolved-library-items"], ["resolved-item"],
   ],
   species: [["species"], ["library-species"], ["species-by-ids"]],
@@ -235,7 +163,7 @@ function pictureOf(entry: FocalQueueEntry): string {
   return entry.imageUrl;
 }
 
-/** Marks every art row of the picture as seen by a person. */
+/** Marks every library row of the picture as seen by a person. */
 async function stampChecked(entry: FocalQueueEntry): Promise<void> {
   const { kind } = entry;
   if (isNamedKind(kind)) {
@@ -245,27 +173,16 @@ async function stampChecked(entry: FocalQueueEntry): Promise<void> {
     if (error) throw error;
     return;
   }
-  const imageUrl = pictureOf(entry);
-  const base = fromDynamicTable(STAMP_TABLE[kind])
+  const { error } = await fromDynamicTable(ENTITY_TABLE[kind])
     .update({ focal_point_checked_at: new Date().toISOString() })
-    .eq("image_url", imageUrl);
-  const { error } = await (kind === "item" ? base.eq("content_type", "item") : base);
+    .eq("image_url", pictureOf(entry));
   if (error) throw error;
 }
 
-/**
- * Items have no canonical-art writer: the point lives on the defaults row and
- * on every library item showing the picture, so both are written here.
- */
+/** Items have no art writer of their own: the point goes on every library item showing the picture. */
 async function writeItemFocalPoint(imageUrl: string, point: FocalPointValue): Promise<void> {
-  const defaults = await supabase
-    .from("library_art_defaults")
-    .update({ image_focal_point: point })
-    .eq("content_type", "item")
-    .eq("image_url", imageUrl);
-  if (defaults.error) throw defaults.error;
-  const items = await supabase.from("library_items").update({ image_focal_point: point }).eq("image_url", imageUrl);
-  if (items.error) throw items.error;
+  const { error } = await supabase.from("library_items").update({ image_focal_point: point }).eq("image_url", imageUrl);
+  if (error) throw error;
 }
 
 async function writeFocalPoint(entry: FocalQueueEntry, point: FocalPointValue): Promise<void> {

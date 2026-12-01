@@ -334,8 +334,7 @@ select is(
         'library_monsters', 'library_puzzles', 'library_roll_tables', 'library_rules',
         'library_species', 'library_traps',
         'library_spells', 'library_tile_packs', 'library_nook_parts',
-        'library_art_defaults', 'library_monster_art_canonical',
-        'library_spell_art_canonical', 'library_item_embeddings',
+        'library_item_embeddings',
         'library_monster_embeddings', 'sound_library',
         -- Ask's documentation gaps (20261123194159): no account, campaign or
         -- session column, and the question is reworded without names, so it

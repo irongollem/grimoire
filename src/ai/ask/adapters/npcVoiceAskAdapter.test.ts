@@ -164,7 +164,6 @@ describe("useNpcVoiceAskAdapter", () => {
         npc_id: ID, kind: "revealed", body: "Move along.", session_id: "run-1", party_member_ids: [],
         ai_provenance: expect.objectContaining({ generatorType: "npc_voice" }),
       }),
-      npcLabel: "Johnny Reed",
     });
     // DM-only: the filed line names no audience, so the column default (nobody) holds.
     const filed = mocks.createMemory.mock.calls[0][0].memory;

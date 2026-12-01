@@ -1,14 +1,14 @@
 #!/usr/bin/env tsx
 /**
  * Seeds the shared library_monsters table from Open5e v2 — dual-edition by
- * default (SRD 5.1 "srd-2014" + SRD 5.2 "srd-2024") — then backfills
- * image_url + portrait_focal_point from library_monster_art_canonical.
+ * default (SRD 5.1 "srd-2014" + SRD 5.2 "srd-2024"). The picture lives on the
+ * row (image_url, cutout_url, portrait_focal_point, #1292), and a re-run never
+ * sends those columns, so an upsert keeps what is stored.
  *
  * Reuses src/lib/library/open5eMonsterImport.ts's fetchOpen5eMonsters(), the single
  * source of truth for the Open5e v2 → row mapping (shared with the in-app
  * admin import flow). This script only adds CLI plumbing, the library_monsters.id
- * derivation (MonsterInsert has no `id`), the Supabase upsert, and the SRD
- * art backfill — it does not re-implement any field mapping.
+ * derivation (MonsterInsert has no `id`), and the Supabase upsert — it does not re-implement any field mapping.
  *
  * Run (seeds both 2014 + 2024 by default):
  *   npx tsx --tsconfig tsconfig.node.json --env-file=.env.local scripts/seed-library-monsters.ts
@@ -81,9 +81,8 @@ type SeededMonster = Omit<MappedMonster, "habitat" | "tags" | "notes" | "image_u
  * block and source metadata and leaves everything the library owns alone
  * (docs/library-reimport.md). The mapper fills `habitat`, `tags`, `notes` and
  * `image_url` with empties because it builds a whole `MonsterInsert`; sent as
- * they are, an upsert wiped them on every re-run, and `cutout_url` (which lives
- * in library_monster_art_canonical, not on this table) failed the whole batch
- * with PGRST204. `description` never comes from the mapper at all.
+ * they are, an upsert wiped them on every re-run, and `cutout_url` is a stored
+ * picture too (it once failed the batch with PGRST204, when it lived on another table); the picture columns are never sent. `description` never comes from the mapper at all.
  */
 export function seedRow(monster: MappedMonster, id: string): SeededMonster {
   const { habitat: _habitat, tags: _tags, notes: _notes, image_url: _imageUrl, cutout_url: _cutoutUrl, ...open5eFields } = monster;
@@ -161,49 +160,6 @@ async function fetchExistingStatBlocks(
       .returns<ExistingStatBlockRow[]>(),
   );
   return new Map(rows.map((row) => [row.source_record_key, row.stat_block]));
-}
-
-// ── art backfill from library_monster_art_canonical ───────────────────────────────
-// Reads the dedicated canonical table, not library_monster_art. Canonical art was
-// split out of that per-user table in 20260730000010 (#584) so it is no longer
-// owned by whoever uploaded it — library_monster_art now holds only private per-DM
-// overrides, which must never be baked into the shared library_monsters rows, and
-// its `is_canonical` discriminator is gone.
-
-interface MonsterArtRow {
-  entry_id: string;
-  image_url: string;
-  portrait_focal_point: { x: number; y: number } | null;
-}
-
-async function backfillArt(supabase: SupabaseClient): Promise<void> {
-  const art = await fetchAllRows<MonsterArtRow>((from, to) =>
-    supabase
-      .from("library_monster_art_canonical")
-      .select("entry_id,image_url,portrait_focal_point")
-      .not("image_url", "is", null)
-      .range(from, to)
-      .returns<MonsterArtRow[]>(),
-  );
-  if (!art.length) {
-    console.log("  No canonical art found — skipping art backfill.");
-    return;
-  }
-  console.log(`  Found ${art.length} canonical art rows — backfilling library_monsters…`);
-  const PATCH_BATCH = 25;
-  for (let i = 0; i < art.length; i += PATCH_BATCH) {
-    await Promise.all(
-      art.slice(i, i + PATCH_BATCH).map(async ({ entry_id, image_url, portrait_focal_point }) => {
-        const { error } = await supabase
-          .from("library_monsters")
-          .update({ image_url, portrait_focal_point })
-          .eq("id", entry_id);
-        if (error) throw error;
-      }),
-    );
-    process.stdout.write(`\r  Art patched ${Math.min(i + PATCH_BATCH, art.length)} / ${art.length}`);
-  }
-  console.log();
 }
 
 // ── dry run ───────────────────────────────────────────────────────────────────
@@ -292,10 +248,6 @@ async function main(): Promise<void> {
   }));
   await upsertBatch(supabase, "library_monsters", seeded, "source_document_key,source_record_key", { insertOnly: parsed.insertOnly });
   console.log(`  Done — ${rows.length} rows upserted.\n`);
-
-  console.log("Step 3: Backfilling art from library_monster_art_canonical…");
-  await backfillArt(supabase);
-  console.log("  Art backfill complete.\n");
 
   console.log("=== Seeding complete ===");
 }

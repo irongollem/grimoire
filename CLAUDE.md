@@ -421,7 +421,7 @@ unanimated.
 
 ## Shared-Content Naming — say `library`, never `srd`
 
-The shared/admin-provided content tables are `library_monsters`, `library_spells`, `library_items`, `library_species`, `library_rules`, plus the art tables `library_monster_art{,_canonical}`, `library_spell_art{,_canonical}` and `library_art_defaults`.
+The shared/admin-provided content tables are `library_monsters`, `library_spells`, `library_items`, `library_species`, `library_rules`, and a library picture is on the row it shows. The one art table is `library_art_overrides`, a person's own picture over a library monster or spell.
 
 **Do not call any of this "SRD."** Only ~660 of 3,541 `library_monsters` rows are WotC SRD. The rest is Kobold Press (OGL 1.0a; Black Flag under ORC) and EN Publishing. Labelling another publisher's book "SRD" misdescribes its licence — that is what #567 and #583 fixed. Name new shared-content tables, columns, RPCs, composables and types `library_*` / `Library*`. Per-source truth (title, publisher, licence) lives in `content_sources`, never in a name.
 
@@ -439,20 +439,20 @@ Three things still legitimately say "srd", and none of them is a mistake to fix:
 
 Images for entities that are **shared/canonical** (SRD content managed by admin) and **private** (user-created content) live under different prefixes in the same bucket. Mixing them up risks wiping all canonical art when clearing a user's files, or exposing a user's private art to everyone.
 
-| Entity type                         | Storage prefix | `is_canonical` | Example path                          |
-| ----------------------------------- | -------------- | -------------- | ------------------------------------- |
-| Canonical/SRD (admin-managed)       | `srd/`         | `true`         | `monster-images/srd/{uuid}.webp`      |
-| DM personal override of SRD content | `{userId}/`    | `false`        | `monster-images/{userId}/{uuid}.webp` |
-| User-created private entity         | `{userId}/`    | n/a            | `monster-images/{userId}/{uuid}.webp` |
+| Entity type                         | Storage prefix | Example path                          |
+| ----------------------------------- | -------------- | ------------------------------------- |
+| Canonical/SRD (admin-managed)       | `srd/`         | `monster-images/srd/{uuid}.webp`      |
+| DM personal override of SRD content | `{userId}/`    | `monster-images/{userId}/{uuid}.webp` |
+| User-created private entity         | `{userId}/`    | `monster-images/{userId}/{uuid}.webp` |
 
-A DM can replace a canonical SRD image with their own — that override lives in `library_monster_art` / `library_spell_art` under their `user_id` with `is_canonical: false`. It does **not** touch the `srd/` canonical file and does not affect other users.
+A DM can replace a canonical SRD image with their own — that override lives in `library_art_overrides` under their `user_id`. It does **not** touch the `srd/` canonical file and does not affect other users.
 
 **Note on the `srd/` storage prefix.** #583 renamed the shared-content tables from `srd_*` to `library_*` but deliberately left this storage prefix — and the storage policies keyed on it — alone: 1,193 objects across three buckets, 1,073 art-row `image_url`s, and public URLs already handed out. The mismatch between `library_*` tables and `srd/` folders is intentional. Do not "align" them without a migration that also moves the objects and rewrites the URLs.
 
 **Rules:**
 
-- Admin canonical uploads → `folderPrefix: "srd"`, `is_canonical: true`. Use the admin panel only.
-- DM overrides of SRD content → default `{userId}/` folder, `is_canonical: false`. Never write to `srd/`.
+- Admin canonical uploads → `folderPrefix: "srd"`. Use the admin panel only.
+- DM overrides of SRD content → default `{userId}/` folder. Never write to `srd/`.
 - User-created entities → default `{userId}/` folder, no art table override needed.
 - Every bucket that holds canonical art needs a storage policy for the `srd/` prefix gated on `is_app_admin()`. See migrations `20260514000003` (monster-images) and `20260514000004` (spell-images) as the reference pattern.
 - Never store canonical art under a user UUID — if that account changes, every canonical URL in the DB breaks.

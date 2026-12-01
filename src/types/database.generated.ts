@@ -5097,7 +5097,6 @@ export type Database = {
           campaign_id: string
           created_at: string
           entity_id: string
-          entity_label: string
           entity_type: string
           id: string
           touched_at: string
@@ -5108,7 +5107,6 @@ export type Database = {
           campaign_id: string
           created_at?: string
           entity_id: string
-          entity_label: string
           entity_type: string
           id?: string
           touched_at?: string
@@ -5119,7 +5117,6 @@ export type Database = {
           campaign_id?: string
           created_at?: string
           entity_id?: string
-          entity_label?: string
           entity_type?: string
           id?: string
           touched_at?: string
@@ -6811,33 +6808,36 @@ export type Database = {
           },
         ]
       }
-      library_art_defaults: {
+      library_art_overrides: {
         Row: {
-          content_name: string
-          content_type: string
-          focal_point_checked_at: string | null
+          cutout_url: string | null
+          entry_id: string
           id: string
-          image_focal_point: Json | null
           image_url: string | null
+          kind: string
+          portrait_focal_point: Json | null
           updated_at: string
+          user_id: string
         }
         Insert: {
-          content_name: string
-          content_type: string
-          focal_point_checked_at?: string | null
+          cutout_url?: string | null
+          entry_id: string
           id?: string
-          image_focal_point?: Json | null
           image_url?: string | null
+          kind: string
+          portrait_focal_point?: Json | null
           updated_at?: string
+          user_id: string
         }
         Update: {
-          content_name?: string
-          content_type?: string
-          focal_point_checked_at?: string | null
+          cutout_url?: string | null
+          entry_id?: string
           id?: string
-          image_focal_point?: Json | null
           image_url?: string | null
+          kind?: string
+          portrait_focal_point?: Json | null
           updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -7130,6 +7130,7 @@ export type Database = {
           curse_description: string | null
           damage_rolls: Json | null
           description: string
+          focal_point_checked_at: string | null
           id: string
           image_focal_point: Json | null
           image_url: string | null
@@ -7173,6 +7174,7 @@ export type Database = {
           curse_description?: string | null
           damage_rolls?: Json | null
           description?: string
+          focal_point_checked_at?: string | null
           id: string
           image_focal_point?: Json | null
           image_url?: string | null
@@ -7216,6 +7218,7 @@ export type Database = {
           curse_description?: string | null
           damage_rolls?: Json | null
           description?: string
+          focal_point_checked_at?: string | null
           id?: string
           image_focal_point?: Json | null
           image_url?: string | null
@@ -7246,63 +7249,6 @@ export type Database = {
           versatile_damage?: string | null
           weapon_range?: string | null
           weight?: number | null
-        }
-        Relationships: []
-      }
-      library_monster_art: {
-        Row: {
-          cutout_url: string | null
-          entry_id: string
-          id: string
-          image_url: string | null
-          portrait_focal_point: Json | null
-          updated_at: string
-          user_id: string
-        }
-        Insert: {
-          cutout_url?: string | null
-          entry_id: string
-          id?: string
-          image_url?: string | null
-          portrait_focal_point?: Json | null
-          updated_at?: string
-          user_id: string
-        }
-        Update: {
-          cutout_url?: string | null
-          entry_id?: string
-          id?: string
-          image_url?: string | null
-          portrait_focal_point?: Json | null
-          updated_at?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
-      library_monster_art_canonical: {
-        Row: {
-          cutout_url: string | null
-          entry_id: string
-          focal_point_checked_at: string | null
-          image_url: string | null
-          portrait_focal_point: Json | null
-          updated_at: string
-        }
-        Insert: {
-          cutout_url?: string | null
-          entry_id: string
-          focal_point_checked_at?: string | null
-          image_url?: string | null
-          portrait_focal_point?: Json | null
-          updated_at?: string
-        }
-        Update: {
-          cutout_url?: string | null
-          entry_id?: string
-          focal_point_checked_at?: string | null
-          image_url?: string | null
-          portrait_focal_point?: Json | null
-          updated_at?: string
         }
         Relationships: []
       }
@@ -7346,7 +7292,9 @@ export type Database = {
           alignment: string | null
           conceptual_key: string
           created_at: string
+          cutout_url: string | null
           description: string | null
+          focal_point_checked_at: string | null
           habitat: string | null
           id: string
           image_url: string | null
@@ -7375,7 +7323,9 @@ export type Database = {
           alignment?: string | null
           conceptual_key: string
           created_at?: string
+          cutout_url?: string | null
           description?: string | null
+          focal_point_checked_at?: string | null
           habitat?: string | null
           id: string
           image_url?: string | null
@@ -7404,7 +7354,9 @@ export type Database = {
           alignment?: string | null
           conceptual_key?: string
           created_at?: string
+          cutout_url?: string | null
           description?: string | null
+          focal_point_checked_at?: string | null
           habitat?: string | null
           id?: string
           image_url?: string | null
@@ -7746,57 +7698,6 @@ export type Database = {
         }
         Relationships: []
       }
-      library_spell_art: {
-        Row: {
-          entry_id: string
-          id: string
-          image_url: string | null
-          portrait_focal_point: Json | null
-          updated_at: string
-          user_id: string
-        }
-        Insert: {
-          entry_id: string
-          id?: string
-          image_url?: string | null
-          portrait_focal_point?: Json | null
-          updated_at?: string
-          user_id: string
-        }
-        Update: {
-          entry_id?: string
-          id?: string
-          image_url?: string | null
-          portrait_focal_point?: Json | null
-          updated_at?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
-      library_spell_art_canonical: {
-        Row: {
-          entry_id: string
-          focal_point_checked_at: string | null
-          image_url: string | null
-          portrait_focal_point: Json | null
-          updated_at: string
-        }
-        Insert: {
-          entry_id: string
-          focal_point_checked_at?: string | null
-          image_url?: string | null
-          portrait_focal_point?: Json | null
-          updated_at?: string
-        }
-        Update: {
-          entry_id?: string
-          focal_point_checked_at?: string | null
-          image_url?: string | null
-          portrait_focal_point?: Json | null
-          updated_at?: string
-        }
-        Relationships: []
-      }
       library_spells: {
         Row: {
           aoe_shape: string | null
@@ -7817,6 +7718,7 @@ export type Database = {
           duration_custom: string | null
           effect_schema_version: number
           effects: Json | null
+          focal_point_checked_at: string | null
           healing_dice: string | null
           higher_level_damage: Json | null
           higher_level_healing: string | null
@@ -7867,6 +7769,7 @@ export type Database = {
           duration_custom?: string | null
           effect_schema_version?: number
           effects?: Json | null
+          focal_point_checked_at?: string | null
           healing_dice?: string | null
           higher_level_damage?: Json | null
           higher_level_healing?: string | null
@@ -7917,6 +7820,7 @@ export type Database = {
           duration_custom?: string | null
           effect_schema_version?: number
           effects?: Json | null
+          focal_point_checked_at?: string | null
           healing_dice?: string | null
           higher_level_damage?: Json | null
           higher_level_healing?: string | null
@@ -18546,9 +18450,6 @@ export type Database = {
         }
         Returns: number
       }
-      sync_library_item_art: { Args: never; Returns: number }
-      sync_library_monster_art: { Args: never; Returns: number }
-      sync_library_spell_art: { Args: never; Returns: number }
       take_notice_board_pin: { Args: { p_pin_id: string }; Returns: Json }
       take_spellcasting_rest: {
         Args: { p_party_member_id: string; p_rest: string }

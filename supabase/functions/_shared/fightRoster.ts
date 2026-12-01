@@ -7,7 +7,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isUuid } from "../../../src/lib/library/contentIdentity.ts";
-import { ART_COLUMNS, mergeLibraryMonsterArtLayers, withLibraryArtAll, type LibraryArtRow } from "../../../src/lib/library/monsterArtLayers.ts";
+import { ART_OVERRIDE_COLUMNS, overridesByEntry, withLibraryArtAll } from "../../../src/lib/library/monsterArtLayers.ts";
 import { activeMembers } from "../../../src/lib/party/activeMembers.ts";
 import { rosterArmorClass, wornGearByMember, type WornGear } from "../../../src/rules/armorClass.ts";
 import { ownHpExtras, rosterHpMax } from "../../../src/rules/hpMax.ts";
@@ -96,14 +96,12 @@ async function loadMonstersWithArt(admin: SupabaseClient, campaignId: string, us
   const monsters = await loadMonsters(admin, campaignId, ids);
   const libraryIds = monsters.filter((m) => !isUuid(m.id)).map((m) => m.id);
   if (libraryIds.length === 0) return monsters;
-  const canonical = await admin.from("library_monster_art_canonical").select(ART_COLUMNS).in("entry_id", libraryIds);
-  if (canonical.error) throw new Error(`library_monster_art_canonical: ${canonical.error.message}`);
-  // The override is the caller's own row, named in the query: the service role would otherwise read everyone's.
-  const own = await admin.from("library_monster_art").select(ART_COLUMNS).in("entry_id", libraryIds).eq("user_id", userId);
-  if (own.error) throw new Error(`library_monster_art: ${own.error.message}`);
-  // The caller's own override lays over the canonical art field by field. The map holds only library ids, so a custom monster
-  // (a uuid, carrying its own art) has no entry and is left alone.
-  const art = mergeLibraryMonsterArtLayers(canonical.data as LibraryArtRow[], own.data as LibraryArtRow[]);
+  // The picture, cutout and focal point are on the library row `loadMonsters` read. What lays over them is the caller's own
+  // override, named in the query: the service role would otherwise read everyone's.
+  const own = await admin.from("library_art_overrides").select(ART_OVERRIDE_COLUMNS).eq("kind", "monster").in("entry_id", libraryIds).eq("user_id", userId);
+  if (own.error) throw new Error(`library_art_overrides: ${own.error.message}`);
+  // Field by field; the map holds only library ids, so a custom monster (a uuid, carrying its own art) has no entry and is left alone.
+  const art = overridesByEntry(own.data as Parameters<typeof overridesByEntry>[0]);
   return withLibraryArtAll(monsters, art);
 }
 

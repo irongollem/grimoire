@@ -13,12 +13,11 @@ CREATE FUNCTION public.browse_spells(p_slugs text[], p_ruleset text, p_campaign_
   lib as (
     select s.id, s.name, s.level, s.school, s.ritual, s.casting_time, s.range, s.components,
            s.concentration, s.classes, s.tags, s.source, s.source_title, s.source_url,
-           coalesce(mine.image_url, can.image_url, s.image_url) as image_url,
-           coalesce(mine.portrait_focal_point, can.portrait_focal_point, s.image_focal_point) as image_focal_point,
+           coalesce(mine.image_url, s.image_url) as image_url,
+           coalesce(mine.portrait_focal_point, s.image_focal_point) as image_focal_point,
            true as is_shared, false as is_own, 0 as origin
       from public.library_spells s
-      left join public.library_spell_art_canonical can on can.entry_id = s.id
-      left join public.library_spell_art mine on mine.entry_id = s.id and mine.user_id = (select auth.uid())
+      left join public.library_art_overrides mine on mine.kind = 'spell' and mine.entry_id = s.id and mine.user_id = (select auth.uid())
      where s.source = any (p_slugs) and s.ruleset = p_ruleset
   ),
   -- No user filter, on purpose: spells_select lets a player read the custom

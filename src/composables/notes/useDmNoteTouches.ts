@@ -5,7 +5,37 @@ import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
 import { useCampaignSession } from "@/composables/campaign/useCampaignSession";
 import { useCampaignSessions } from "@/composables/sessions/useCampaignSessions";
+import { fromDynamicTable } from "@/lib/supabaseDynamic";
+import { dmNoteNameSource } from "@/lib/dmNotes/registry";
 import type { DmNoteTouch } from "@/types/dmNote.types";
+
+type TouchRow = Omit<DmNoteTouch, "name">;
+
+/** The touches whose entity is still there, each with its name as it is now. */
+async function named(rows: readonly TouchRow[]): Promise<DmNoteTouch[]> {
+  const sources = new Map<string, { table: string; column: "name" | "title"; ids: string[] }>();
+  for (const { entity_type, entity_id } of rows) {
+    const source = dmNoteNameSource(entity_type, entity_id);
+    if (source === null) continue;
+    const key = `${entity_type}:${source.table}`;
+    const known = sources.get(key);
+    if (known === undefined) sources.set(key, { ...source, ids: [entity_id] });
+    else known.ids.push(entity_id);
+  }
+  const names = new Map<string, string>();
+  await Promise.all(
+    [...sources].map(async ([key, { table, column, ids }]) => {
+      const { data, error } = await fromDynamicTable(table).select(`id, ${column}`).in("id", ids);
+      if (error) throw error;
+      const type = key.slice(0, key.indexOf(":"));
+      for (const row of data as unknown as Record<string, string>[]) names.set(`${type}:${row.id}`, row[column]);
+    }),
+  );
+  return rows.flatMap((row) => {
+    const name = names.get(`${row.entity_type}:${row.entity_id}`);
+    return name === undefined ? [] : [{ ...row, name }];
+  });
+}
 
 const NONE: readonly DmNoteTouch[] = Object.freeze([]);
 
@@ -62,7 +92,7 @@ export function useDmNoteTouches(enabled: () => boolean = () => true) {
       if (end) q = q.lte("touched_at", end);
       const { data, error } = await q.order("touched_at", { ascending: false });
       if (error) throw error;
-      return data as DmNoteTouch[];
+      return named(data as TouchRow[]);
     },
     enabled: () => enabled() && !!auth.user?.id && !!campaign.activeCampaignId && window.value.start !== null,
   });

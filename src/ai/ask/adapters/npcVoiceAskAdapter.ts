@@ -164,7 +164,6 @@ export function useNpcVoiceAskAdapter(): AskPreviewAdapter {
                 party_member_ids: [],
                 ai_provenance: held.provenance,
               },
-              npcLabel: getNpcDisplayName(npc) ?? npc.name,
             });
             filed.add(i);
           } catch (e) {

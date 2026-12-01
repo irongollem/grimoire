@@ -298,7 +298,7 @@ import {
   useDeleteMonster,
   useCloneLibraryMonster,
 } from "@/composables/monsters/useMonsters";
-import { useUpsertLibraryMonsterArt } from "@/composables/library/useLibraryMonsterArt";
+import { useUpsertLibraryArtOverride } from "@/composables/library/useLibraryArtOverrides";
 import { useArtTabs, type ArtTab } from "@/composables/useArtTabs";
 import { useCreateScriptoriumBook } from "@/scriptorium/composables/useScriptorium";
 import { bookInsertFromImport, formatMonsterForScriptorium } from "@/scriptorium/lib/scriptoriumImport";
@@ -371,7 +371,7 @@ function onCancel() {
   }
 }
 
-const { mutateAsync: upsertLibraryArt } = useUpsertLibraryMonsterArt();
+const { mutateAsync: upsertLibraryArt } = useUpsertLibraryArtOverride("monster");
 const { artTab, isCutoutTab, variants: artTabVariants } = useArtTabs();
 
 type LocationOption = LocationSummary & { depth: number };

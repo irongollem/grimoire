@@ -15,8 +15,8 @@ vi.mock("@/composables/spells/useSpells", () => ({
     error: { value: null },
   }),
 }));
-vi.mock("@/composables/library/useLibrarySpellArt", () => ({
-  useLibrarySpellArtEntry: (_id: unknown, enabled: () => boolean) => {
+vi.mock("@/composables/library/useLibraryArtOverrides", () => ({
+  useLibraryArtOverrideEntry: (_kind: unknown, _id: unknown, enabled: () => boolean) => {
     mocks.artEnabled = enabled;
     return { data: { get value() { return mocks.art.value; } } };
   },

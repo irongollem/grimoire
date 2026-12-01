@@ -1334,6 +1334,10 @@ $$;
 update public.encounters t
    set item_ids = (select array_agg(coalesce(r.ref, i.id) order by i.n) from unnest(t.item_ids) with ordinality as i(id, n) left join fold_refs r on r.old = i.id)
  where t.item_ids && (select array_agg(old) from fold_refs);
+-- A mastery is of a kind of weapon: the base is the kind.
+update public.party_members t
+   set weapon_masteries = (select array_agg(distinct coalesce(f.base, i.id)) from unnest(t.weapon_masteries) as i(id) left join fold_map f on f.old = i.id)
+ where t.weapon_masteries && (select array_agg(old) from fold_map);
 update public.downtime_outcomes t set reward_id = r.ref from fold_refs r where t.reward_id = r.old;
 update public.downtime_deck_backs t set reward_id = r.ref from fold_refs r where t.reward_id = r.old;
 

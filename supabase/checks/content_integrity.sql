@@ -84,23 +84,14 @@ select check_name, cnt from (
     (select count(*) from companions c where c.source_monster_id is not null
        and c.source_monster_id !~ '^[0-9a-f]{8}-'
        and not exists (select 1 from library_monsters s where s.id = c.source_monster_id))
-  union all select 'library_monster_art.entry_id -> library_monsters',
-    (select count(*) from library_monster_art a
-       where not exists (select 1 from library_monsters s where s.id = a.entry_id))
-  -- The two *_canonical tables (20260730000010) hold what library_monster_art /
-  -- library_spell_art used to keep behind is_canonical, so they carry the same
-  -- dangling-text-id risk and need the same check.
-  union all select 'library_monster_art_canonical.entry_id -> library_monsters',
-    (select count(*) from library_monster_art_canonical a
-       where not exists (select 1 from library_monsters s where s.id = a.entry_id))
+  union all select 'library_art_overrides.entry_id (monster) -> library_monsters',
+    (select count(*) from library_art_overrides a
+       where a.kind = 'monster' and not exists (select 1 from library_monsters s where s.id = a.entry_id))
 
   -- ---- spells -------------------------------------------------------------
-  union all select 'library_spell_art.entry_id -> library_spells',
-    (select count(*) from library_spell_art a
-       where not exists (select 1 from library_spells s where s.id = a.entry_id))
-  union all select 'library_spell_art_canonical.entry_id -> library_spells',
-    (select count(*) from library_spell_art_canonical a
-       where not exists (select 1 from library_spells s where s.id = a.entry_id))
+  union all select 'library_art_overrides.entry_id (spell) -> library_spells',
+    (select count(*) from library_art_overrides a
+       where a.kind = 'spell' and not exists (select 1 from library_spells s where s.id = a.entry_id))
   union all select 'character_spells.spell_id (slug) -> library_spells',
     (select count(*) from character_spells cs where cs.spell_id !~ '^[0-9a-f]{8}-'
        and not exists (select 1 from library_spells s where s.id = cs.spell_id))

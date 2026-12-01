@@ -88,7 +88,7 @@
                 >
                   <span class="flex w-full min-w-0 items-baseline gap-2">
                     <span class="min-w-0 flex-1">
-                      <span class="block truncate text-body text-foreground">{{ touch.entity_label }}</span>
+                      <span class="block truncate text-body text-foreground">{{ touch.name }}</span>
                       <span class="block text-caption text-muted-foreground">
                         {{ isShown(touch) ? "Showing now" : dmNoteEntry(touch.entity_type).label }}
                       </span>

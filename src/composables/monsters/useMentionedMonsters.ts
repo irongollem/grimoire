@@ -1,7 +1,7 @@
 import { computed, type ComputedRef } from "vue";
 import { keepPreviousData, useQuery } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
-import { fetchLibraryMonsterArtEntries } from "@/composables/library/useLibraryMonsterArt";
+import { fetchArtOverrideEntries } from "@/composables/library/useLibraryArtOverrides";
 import { isUuid } from "@/lib/library/contentIdentity";
 import { mentionedMonsterIds, type SceneMonster } from "@/ai/sceneEntities";
 
@@ -14,7 +14,7 @@ const CHUNK = 100;
  *  whole bestiary is 2 MB to read two fields of a handful of rows.
  *
  *  Library rows are read from `library_monsters` (the lore lives there, and a
- *  by-id row elsewhere carries none) with the art tables' picture laid over the
+ *  by-id row elsewhere carries none) with the caller's own override picture laid over the
  *  row's own, the same precedence `withLibraryArt` applies. A DM's own rows come
  *  from `monsters`. No source, ruleset or campaign filter: the ids come from the
  *  index, which already scoped them. */
@@ -27,7 +27,7 @@ export async function fetchMentionedMonsters(ids: readonly string[]): Promise<Ma
     const chunk = libraryIds.slice(start, start + CHUNK);
     const [rows, art] = await Promise.all([
       supabase.from("library_monsters").select("id, name, description, image_url").in("id", chunk),
-      fetchLibraryMonsterArtEntries(chunk),
+      fetchArtOverrideEntries("monster", chunk),
     ]);
     if (rows.error) throw rows.error;
     for (const row of rows.data) {

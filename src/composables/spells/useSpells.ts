@@ -1,4 +1,5 @@
 import { computed } from "vue";
+import { librarySpellRow } from "@/lib/library/librarySpellRow";
 import type { Ref } from "vue";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/vue-query";
 import { supabase, getCurrentUser } from "@/lib/supabase";
@@ -55,7 +56,7 @@ export function useLibrarySpell(id: Ref<string>) {
         .eq("id", spellId)
         .single();
       if (error) throw error;
-      return { ...data, user_id: "" } as Spell;
+      return librarySpellRow(data);
     },
     enabled: () => !!id.value,
     staleTime: Infinity,
@@ -67,7 +68,7 @@ export async function fetchResolvedSpell(spellId: string): Promise<{ spell: Spel
   const { data: shared, error: sharedError } = await supabase
     .from("library_spells").select("*").eq("id", spellId).maybeSingle();
   if (sharedError) throw sharedError;
-  if (shared) return { spell: { ...shared, user_id: "" } as Spell, isShared: true };
+  if (shared) return { spell: librarySpellRow(shared), isShared: true };
   if (!isUuid(spellId)) throw new Error("Spell not found");
   return { spell: await fetchSpell(spellId), isShared: false };
 }

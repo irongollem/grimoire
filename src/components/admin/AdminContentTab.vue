@@ -21,9 +21,6 @@
     <!-- Official classes, subclasses, features and feats (#976) -->
     <OfficialClassContentPanel />
 
-    <!-- Library art defaults -->
-    <LibraryArtPublishPanel />
-
     <!-- Library Sets — tile pack authoring (#889 S4/S5) -->
     <LibraryTilePackPanel />
 
@@ -104,7 +101,6 @@ import NpcStarterPacksPanel from "@/components/admin/NpcStarterPacksPanel.vue";
 import MonsterEmbeddingBackfill from "@/components/admin/MonsterEmbeddingBackfill.vue";
 import LibraryFocalQueuePanel from "@/components/admin/LibraryFocalQueuePanel.vue";
 import VariantSweepPanel from "@/components/admin/VariantSweepPanel.vue";
-import LibraryArtPublishPanel from "@/components/admin/LibraryArtPublishPanel.vue";
 import LibraryTilePackPanel from "@/components/admin/LibraryTilePackPanel.vue";
 import OfficialClassContentPanel from "@/components/admin/OfficialClassContentPanel.vue";
 import { useAdminPlaceholderFocalPoints } from "@/composables/admin/useAdminPlaceholderFocalPoints";

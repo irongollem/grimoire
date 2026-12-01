@@ -46,7 +46,6 @@ import { useCampaignSessions } from "@/composables/sessions/useCampaignSessions"
 import { useCreateNpcMemory, useNpcMemories } from "@/composables/npcs/useNpcMemories";
 import { useParty } from "@/composables/party/useParty";
 import { useToast } from "@/composables/useToast";
-import { getNpcDisplayName } from "@/lib/npcDisplay";
 import { groupMemoriesBySession } from "@/lib/npcs/npcMemories";
 import { sessionLabel } from "@/lib/sessions/sessionLabel";
 import { formatSessionDay } from "@/lib/sessions/sessionPrefill";
@@ -74,7 +73,7 @@ function groupTitle(sessionId: string | null): string {
 
 async function add(draft: NpcMemoryDraft): Promise<boolean> {
   try {
-    await create.mutateAsync({ memory: { npc_id: npc.id, ...draft }, npcLabel: getNpcDisplayName(npc) ?? "Unnamed NPC" });
+    await create.mutateAsync({ memory: { npc_id: npc.id, ...draft } });
     return true;
   } catch (e) {
     toast.error(toast.fromError(e, "Could not save that line."));
