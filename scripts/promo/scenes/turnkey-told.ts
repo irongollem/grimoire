@@ -93,10 +93,13 @@ const dog: Layer = {
   src: "trk10-dog-grounded.png",
   depth: CAMP_DEPTH,
   anchor: { x: 0.5, y: 983 / 1114 },
-  at: onCamp(280, 1000),
-  width: 380,
+  // Nearer than the fire, or the two lie along one line and the clearing goes flat.
+  at: onCamp(298, 1128),
+  width: 425,
   moment: { change: { kind: "become", src: "trk10-dog-up-grounded.png", reveal: { kind: "fade" } }, duration: 0.25, hold: 15, onTap: true, at: WAKES },
 };
+/** The clearing's own grass, carried forward over the camp's cut edge, under him and across to the log. */
+const ground = [330, 1010].map((x, i): Layer => ({ kind: "layer", id: `ground-${i + 1}`, src: "trk10-ground.png", depth: CAMP_DEPTH, anchor: { x: 0.5, y: 0.5 }, at: onCamp(x, 1142), width: 1150 }));
 const lantern: Layer = {
   kind: "layer",
   id: "lantern",
@@ -121,7 +124,7 @@ export const turnkey10: ReelScene = {
   duration: 17,
   // Less of a climb and less of a push than the silent watch, and a little to the left, so the dog stays in the picture.
   camera: { ...watch.camera, push: 0.07, path: (watch.camera.path ?? []).map((p) => ({ ...p, x: p.x - 105, y: Math.max(p.y, 70) })) },
-  stack: [...watchStack.slice(0, treesAt), lantern, ...watchStack.slice(treesAt), dog],
+  stack: [...watchStack.slice(0, treesAt), lantern, ...watchStack.slice(treesAt), ...ground, dog],
   story: [
     { text: "You made it. The fire burns low.", at: [0.2, 4.4] },
     { text: "Turnkey is asleep on your boots.", at: [4.7, 7.4] },
