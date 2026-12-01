@@ -1,5 +1,6 @@
 import { computed, shallowRef, watch } from "vue";
 import { useMyUnread, type UnreadRow } from "@/composables/player/useMyUnread";
+import { useParty } from "@/composables/party/useParty";
 import { usePlayableCharacters } from "@/composables/party/usePlayableCharacters";
 import { useAuthStore } from "@/stores/auth";
 import { useCampaignStore } from "@/stores/campaign";
@@ -29,6 +30,7 @@ export function useArrivals() {
   const tableUi = useTableUiStore();
   const { data: unread, isFetching, dataUpdatedAt } = useMyUnread();
   const { characters } = usePlayableCharacters();
+  const { dataUpdatedAt: partyReadAt } = useParty();
 
   // The character is in the scope because the unread set is the seat's: another character is another baseline.
   const scope = computed(() => `${campaign.activeCampaignId}:${auth.linkedPartyMemberId}:${tableUi.playingAsMemberId}`);
@@ -51,7 +53,8 @@ export function useArrivals() {
   );
 
   const members = computed(() =>
-    preview.value || characters.value.length === 0
+    // The party saved by the last visit is not a baseline: a level given since would read as given just now.
+    preview.value || characters.value.length === 0 || partyReadAt.value < performance.timeOrigin
       ? undefined
       : characters.value.filter((c) => c.kind === "own").map((c) => ({ id: c.member.id, name: c.member.name, level: c.member.level, unspent_levels: c.member.unspent_levels })),
   );
