@@ -1,12 +1,13 @@
-import { computed } from "vue";
+import { computed, shallowRef, watch } from "vue";
 import { createSharedComposable } from "@vueuse/core";
+import { reportAsync } from "@/lib/campaignLiveSync/reportAsync";
 import { useIsRuleEnabled } from "@/composables/rules/useOptionalRules";
 import { useParty } from "@/composables/party/useParty";
 import { useWornGear } from "@/composables/party/useWornGear";
 import { useSpeciesByIds } from "@/composables/rules/useSpecies";
 import { effectiveSize } from "@/rules/speciesStats";
 import type { BurdenLevel } from "@/lib/inventory/pack";
-import { burdenOfWeight, carriedWeight, ENCUMBRANCE_RULE } from "@/systems/dnd5e/optionalRules/memberBurden";
+import { ENCUMBRANCE_RULE } from "@/systems/dnd5e/optionalRules/encumbranceEffects";
 import type { EngineFeature } from "@/systems/dnd5e/engine/subject.types";
 import { engineFeaturesOf } from "@/rules/features/classEngine";
 import type { GrantedFeature } from "@/rules/features/characterFeatures";
@@ -24,17 +25,23 @@ import type { PartyMember } from "@/types/party.types";
  */
 function useCarryBurdenImpl() {
   const on = useIsRuleEnabled(ENCUMBRANCE_RULE);
+  // The weighing is loaded when the table plays with the rule: the sheet's dice are in every start, and most tables do not.
+  const weighing = shallowRef<typeof import("@/systems/dnd5e/optionalRules/memberBurden") | null>(null);
+  watch(on, (now) => {
+    if (now && weighing.value === null) reportAsync(import("@/systems/dnd5e/optionalRules/memberBurden").then((module) => { weighing.value = module; }));
+  }, { immediate: true });
   const worn = useWornGear();
   const { data: party } = useParty();
   const { data: speciesById } = useSpeciesByIds(() => (on.value ? (party.value ?? []).map((m) => m.species_id) : []));
 
   function burdenFor(member: Pick<PartyMember, "id" | "str" | "ruleset" | "carry_capacity_override" | "species_id" | "subrace">, features: readonly EngineFeature[]): BurdenLevel | undefined {
-    if (!on.value || !worn.isReady.value || worn.inventory.value === undefined) return undefined;
+    const weigh = weighing.value;
+    if (!on.value || weigh === null || !worn.isReady.value || worn.inventory.value === undefined) return undefined;
     const species = member.species_id === null ? null : speciesById.value.get(member.species_id);
     // A species that has not loaded is not a Medium one: the capacity would be a guess.
     if (member.species_id !== null && species === undefined) return undefined;
-    const weight = carriedWeight(worn.inventory.value, worn.items.value, member.id);
-    return burdenOfWeight(weight, { member, baseSize: species === null || species === undefined ? null : effectiveSize(species, member.subrace), features });
+    const weight = weigh.carriedWeight(worn.inventory.value, worn.items.value, member.id);
+    return weigh.burdenOfWeight(weight, { member, baseSize: species === null || species === undefined ? null : effectiveSize(species, member.subrace), features });
   }
 
   /** `burdenFor` for a caller that holds the character's granted features (`grantedFor`), which are none until they load. */

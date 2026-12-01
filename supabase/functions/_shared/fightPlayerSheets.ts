@@ -18,7 +18,7 @@ import { loadCustomItems } from "./fightItems.ts";
 import { loadBackgrounds, loadGranted, loadSpecies, type GrantedMember } from "./fightGranted.ts";
 import { customContentScope } from "./fightStatBlocks.ts";
 import { playerBurdens } from "../../../src/rules/fight/playerBurdens.ts";
-import { ENCUMBRANCE_RULE } from "../../../src/systems/dnd5e/optionalRules/memberBurden.ts";
+import { ENCUMBRANCE_RULE } from "../../../src/systems/dnd5e/optionalRules/encumbranceEffects.ts";
 
 /**
  * The campaign's inventory rows the members carry and the items those name: what worn gear (and so armour class) is worked out

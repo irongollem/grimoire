@@ -7,9 +7,6 @@ import { inventoryItemWeight } from "../../../rules/inventoryWeight.ts";
 import { carryCapacity, carrySizeFactor } from "../../../rules/carryCapacity.ts";
 import type { EngineFeature } from "../engine/subject.types.ts";
 
-/** The `campaign_rules` key of the Encumbrance variant. */
-export const ENCUMBRANCE_RULE = "encumbrance";
-
 /** What one character carries, in pounds, from the campaign's inventory rows and the items they name: the pack's own sum (`packWeights`), the one the inventory screen shows. */
 export function carriedWeight(rows: PartyInventoryItem[], items: readonly Item[], memberId: string): number {
   const weights = itemWeightMap(items);

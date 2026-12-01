@@ -194,7 +194,7 @@ import { inventoryItemRef } from "@/lib/itemRef";
 import { uniqueCatalogueMatch } from "@/lib/items/itemCatalogueNames";
 import { extradimensionalCheck, itemWeightMap, packSlices, packWeights, stashRows } from "@/lib/inventory/pack";
 import { useIsRuleEnabled } from "@/composables/rules/useOptionalRules";
-import { ENCUMBRANCE_RULE } from "@/systems/dnd5e/optionalRules/memberBurden";
+import { ENCUMBRANCE_RULE } from "@/systems/dnd5e/optionalRules/encumbranceEffects";
 import { equipSlotOptions, type EquipOption } from "@/components/inventory/itemDetailSummary";
 import { inventoryItemWeight, inventoryItemWeightPerUnit } from "@/rules/inventoryWeight";
 import type { InventorySlot, PartyInventoryItem } from "@/types/inventory.types";

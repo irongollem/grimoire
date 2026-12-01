@@ -41,11 +41,14 @@ const carrying = (pounds: number) => {
 };
 
 describe("useCarryBurden", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     on().value = true;
     ready().value = true;
     species().value = new Map([["human", { id: "human", size: "medium", subraces: null }]]);
     carrying(120);
+    // The weighing is loaded once the rule is on; a test that expects nothing must not pass for want of it.
+    useCarryBurden();
+    await vi.dynamicImportSettled();
   });
 
   it("weighs the pack against the capacity the sheet shows", () => {

@@ -16,7 +16,8 @@ import type { PassiveEffect, Sourced } from "../engine/effects.types.ts";
  * Characters only: monsters carry no weight in this app.
  */
 
-const SOURCE_ID = "encumbrance";
+/** The `campaign_rules` key of the Encumbrance variant, and the id its effects are sourced to. */
+export const ENCUMBRANCE_RULE = "encumbrance";
 const PHYSICAL = ["str", "dex", "con"] as const;
 
 const LABELS: Record<Exclude<BurdenLevel, "unencumbered">, string> = {
@@ -40,5 +41,5 @@ export function encumbranceEffects(level: BurdenLevel): Sourced[] {
   const effects: PassiveEffect[] = [{ kind: "speed", mode: "all", op: "add", value: [flat(level === "encumbered" ? -10 : -20)] }];
   if (level !== "encumbered") effects.push(...HAMPERED);
   if (level === "over_encumbered") effects.push({ kind: "speed", mode: "all", op: "cap", value: [flat(0)] });
-  return effects.map((effect) => ({ effect, source: { kind: "optional_rule", id: SOURCE_ID, label: LABELS[level] } }));
+  return effects.map((effect) => ({ effect, source: { kind: "optional_rule", id: ENCUMBRANCE_RULE, label: LABELS[level] } }));
 }
