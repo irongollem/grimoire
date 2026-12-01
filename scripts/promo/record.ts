@@ -10,12 +10,15 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { EPISODES } from "./episodes/index.ts";
+import { checkFootageShot, filmFootage } from "./footage.ts";
+import { formatCanvas } from "./layouts.ts";
+import { validateShotRules } from "./shotRules.ts";
 import { demoCampaignId, settleAiChoice } from "./setup/demo.ts";
 import { kindCountryCampaignId } from "./setup/kind-country.ts";
 import { startPromoServer } from "./server.ts";
 import { DEVICES } from "./devices.ts";
 import { launch, launchOffstage, openOffstage, openStage, type Stage } from "./stage.ts";
-import type { Account, Device, EpisodeManifest, Offstage, RecordedShot } from "./types.ts";
+import type { Account, Device, EpisodeManifest, Offstage, RecordedShot, Shot } from "./types.ts";
 import type { Browser } from "playwright";
 
 /** Words a narrator says per second at an easy pace; sizes the target length in the script. */
@@ -44,6 +47,14 @@ for (const s of episode.shots.filter((x) => x.hookOnly)) {
     console.error(`${episode.id}: shot ${s.id} is hook-only, so the hook must name it and it has no narration.`);
     process.exit(1);
   }
+}
+
+try {
+  validateShotRules(episode.shots, episode.format, episode.hook?.shot);
+  for (const s of episode.shots) checkFootageShot(s);
+} catch (e) {
+  console.error(`${episode.id}: ${e instanceof Error ? e.message : e}`);
+  process.exit(1);
 }
 
 const dir = resolve(values.root, episode.id);
@@ -106,6 +117,16 @@ const recorded: RecordedShot[] = [];
 try {
   await episode.prepare?.({ offstage });
   for (const shot of episode.shots) {
+    if (shot.footage) {
+      // Real camera footage is cut from its file, not filmed: no page, no stage, no sound cues.
+      const out = join(dir, "shots", `${shot.id}.mp4`);
+      console.log(`cutting ${shot.id} (footage ${shot.footage.file})`);
+      const { duration, size } = filmFootage(dir, shot.footage, formatCanvas(episode.format), out);
+      recorded.push({ ...recordedFields(shot), file: `shots/${shot.id}.mp4`, device: "footage", size, duration, cues: [] });
+      continue;
+    }
+    if (!shot.run) throw new Error(`Shot "${shot.id}" has no run and no footage.`);
+    const run = shot.run;
     const device = shot.device ?? episode.device ?? "phone";
     const account = shot.account ?? filmedAs;
     const stage = await stageFor(device, account);
@@ -117,16 +138,12 @@ try {
     const out = join(dir, "shots", `${shot.id}.mp4`);
     const keep = values.shot && values.shot !== shot.id ? previous?.shots.find((s) => s.id === shot.id) : undefined;
     console.log(`${keep ? "running" : "filming"} ${shot.id} (${account}, ${device})`);
-    const { duration, size, camera, cues } = await stage.film(keep ? join(dir, ".scratch", "discard.mp4") : out, shot.run);
+    const { duration, size, camera, cues } = await stage.film(keep ? join(dir, ".scratch", "discard.mp4") : out, run);
     recorded.push(
       keep
-        ? { ...keep, caption: shot.caption, narration: shot.narration, chapter: shot.chapter }
+        ? { ...keep, ...recordedFields(shot) }
         : {
-            id: shot.id,
-            ...(shot.hookOnly ? { hookOnly: true as const } : {}),
-            caption: shot.caption,
-            narration: shot.narration,
-            chapter: shot.chapter,
+            ...recordedFields(shot),
             file: `shots/${shot.id}.mp4`,
             device,
             size,
@@ -164,6 +181,20 @@ const manifest: EpisodeManifest = {
 writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
 writeFileSync(join(dir, "script.md"), scriptMarkdown(manifest));
 console.log(`\nWrote ${dir}\nRecord the narration into vo/<shot id>.m4a (or .wav/.mp3), then: npm run promo:assemble -- ${episode.id}`);
+
+/** What a recorded shot says about itself, whether it was filmed or cut from footage. */
+function recordedFields(shot: Shot): Pick<RecordedShot, "id" | "hookOnly" | "splitOnly" | "split" | "pops" | "caption" | "narration" | "chapter"> {
+  return {
+    id: shot.id,
+    ...(shot.hookOnly ? { hookOnly: true as const } : {}),
+    ...(shot.splitOnly ? { splitOnly: true as const } : {}),
+    ...(shot.split ? { split: shot.split } : {}),
+    ...(shot.pops ? { pops: shot.pops } : {}),
+    caption: shot.caption,
+    narration: shot.narration,
+    chapter: shot.chapter,
+  };
+}
 
 function scriptMarkdown(m: EpisodeManifest): string {
   const lines = [`# ${m.title}`, "", `Episode \`${m.id}\`${m.pairedWith ? `, paired with \`${m.pairedWith}\`` : ""}. One take per shot, saved as \`vo/<shot>.m4a\`.`, ""];

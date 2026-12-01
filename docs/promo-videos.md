@@ -376,6 +376,50 @@ Assembling a YouTube episode also writes two files beside the `.mp4`:
 
 The arithmetic is `sidecars.ts` (tested).
 
+## Camera footage
+
+A shot can be a real clip from a camera instead of a filmed screen: set
+`footage: { file, from?, to?, speed? }` on it, with no `run`, `startAt`, `device`
+or `account`. The file is read from `promo-out/<id>/real/<file>` (a missing file
+is an error that names the path). `promo:record` does not film it: it cuts
+`from` to `to` (the whole clip by default) at `speed`, turns a phone's rotated
+clip upright, cover-fits it to the format's frame with no device around it and
+writes `shots/<shot>.mp4` at 30 fps, recorded as the surface `footage`
+(`footage.ts`). The camera's own sound is always dropped, because a child may
+be in it, and every tag of the original is stripped, the place it was filmed
+included. Captions and narration work as on a scene (the caption sits in the
+title hand, without the wordmark); a camera move does not apply.
+
+## Split screen
+
+`split: { with: <shot id> }` on a shot plays its clip above another recorded
+shot's clip, at the same time, with a thin gap between: the DM ticks a box and
+the player's phone updates. A laptop is shown whole at full width, a phone takes
+the rest wide enough to read and is cut at the bottom, and footage and scenes
+fill their half. The caption and narration are the top shot's, and
+the shot lasts as long as the longer clip; the shorter one holds its last
+frame, as a short clip does anywhere. Mark the paired shot `splitOnly: true` so
+it is recorded but not played on its own, as `hookOnly` does for the hook. Both
+clips start together, so film each so the moment lines up. Reels only: a YouTube
+video with a split is an error, as is a `splitOnly` shot nothing pairs with, and
+the hook may not name a split shot. The rules are in `shotRules.ts`, run by both
+`promo:record` and the assembler; the layout is `compose/splitLayout.ts`.
+
+## Word pops
+
+`pops: [{ word, at? }]` on a shot pops key words big over it as they are spoken,
+each on a vellum pill for about 0.9 s, scaling in over 120 ms. With no `at`, the
+word is timed from the shot's voice take with no network or model: ffmpeg's
+silencedetect finds where the take is voiced, the narration's words are spread
+over that voiced time in proportion to their letters, and the pop starts where
+its word does (`pops.ts`). That is within a word or so, not a transcript. `at`
+is seconds into the shot and fixes the moment. A word that is not in the
+narration needs an `at`, or `promo:record` and the assembler refuse it. Without
+a take yet, a draft leaves out the pops that have no `at` and says so. A pop is
+cut at the next one's start or the shot's end. It sits under the caption band
+(on the gap of a split, below the title on a scene), inside Instagram's safe
+area. Reels only.
+
 ## Picture-book scenes
 
 A scene is a painting that moves a little, in the manner of a picture

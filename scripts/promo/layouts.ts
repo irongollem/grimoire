@@ -31,7 +31,7 @@ export interface Layout {
      * A painted scene: a line of text over the picture itself, shown from..to seconds into the shot, and a
      * slot for a second, quieter line that a shot may time on its own (`RecordedShot.tagline`).
      */
-    | { kind: "title"; x: number; y: number; w: number; h: number; from: number; to: number; tagline?: { x: number; y: number; w: number; h: number } };
+    | { kind: "title"; x: number; y: number; w: number; h: number; from: number; to: number; tagline?: { x: number; y: number; w: number; h: number }; mark?: false };
   /**
    * Where the shot's narration is written out, below the window, for a layout
    * whose window leaves room for it. Most Reels play muted, and a desktop's
@@ -57,6 +57,17 @@ const REEL_SCENE: Layout = {
   caption: { kind: "title", x: 90, y: 230, w: 900, h: 420, from: 0.8, to: 7, tagline: { x: 90, y: 1290, w: 900, h: 200 } },
 };
 
+/**
+ * A real camera clip fills the frame like a scene. Its caption is the scene's hand without the wordmark (the brand
+ * card already carries it) and stays on from the first beat, since footage has no picture of its own to wait for.
+ */
+const REEL_FOOTAGE: Layout = {
+  canvas: REEL_CANVAS,
+  window: { x: 0, y: 0, w: REEL_CANVAS.width, h: REEL_CANVAS.height, radius: 0 },
+  frame: "none",
+  caption: { kind: "title", x: 90, y: 230, w: 900, h: 260, from: 0.3, to: 3600, mark: false },
+};
+
 export const LAYOUTS: Record<Format, Record<Surface, Layout>> = {
   reel: {
     phone: { canvas: REEL_CANVAS, window: { x: 150, y: 430, w: 780, h: 1387, radius: 44 }, frame: "device", caption: REEL_CAPTION },
@@ -74,6 +85,7 @@ export const LAYOUTS: Record<Format, Record<Surface, Layout>> = {
       subtitles: { y: 1290, h: 250 },
     },
     scene: REEL_SCENE,
+    footage: REEL_FOOTAGE,
   },
   youtube: {
     // The window is 16:10, the shape of the whole 1440x900 screen, so the resting view is the whole screen,
@@ -104,6 +116,12 @@ export const LAYOUTS: Record<Format, Record<Surface, Layout>> = {
       window: { x: 0, y: 0, w: YOUTUBE_CANVAS.width, h: YOUTUBE_CANVAS.height, radius: 0 },
       frame: "none",
       caption: { kind: "title", x: 260, y: 700, w: 1400, h: 330, from: 0.8, to: 7 },
+    },
+    footage: {
+      canvas: YOUTUBE_CANVAS,
+      window: { x: 0, y: 0, w: YOUTUBE_CANVAS.width, h: YOUTUBE_CANVAS.height, radius: 0 },
+      frame: "none",
+      caption: { kind: "title", x: 260, y: 700, w: 1400, h: 330, from: 0.3, to: 3600, mark: false },
     },
   },
 };
