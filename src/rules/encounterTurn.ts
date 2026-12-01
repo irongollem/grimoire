@@ -664,6 +664,8 @@ export function reduceEncounterTurn(
         next.combatants = replaceCombatant(next.combatants, { ...first, ...turnCounted(first) });
         next.combatants = runEdge(next.combatants, "start", first.instance_id, events);
       }
+      // An event set for round 1 comes up now, not after the first turn.
+      events.push({ type: "check_events", reason: "turn" });
       return done(next);
     }
     case "next_turn":
