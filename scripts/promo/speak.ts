@@ -19,6 +19,8 @@ import { NARRATOR_CUE } from "../../supabase/functions/_shared/narratorVoice.ts"
 export const PROMO_VOICES: Record<string, { id: string; cue: string | null }> = {
   narrator: { id: "uT0AExtVkYtYQMNBHqmV", cue: NARRATOR_CUE },
   ooru: { id: "kGl89T0PY344jeMOzVyf", cue: null },
+  // From the table's cast: a husky, sly man, for the prisoner in Turnkey's cell nine.
+  callum: { id: "N2lVS1w4EtoT3dr4eOWO", cue: null },
 };
 
 export interface LedgerRow {
