@@ -11,7 +11,6 @@ import { calculateAc } from "./armorClass";
 import { d20Subject } from "./d20";
 import { characterHpMax, ownHpExtras } from "./hpMax";
 import { initiativeRoll } from "./initiative";
-import { jackOfAllTrades } from "./skillCheck";
 import { sheetSpeeds } from "./fight/creatureSpeed";
 import { NO_CASTING, playerD20Extras, playerHpMax, playerArmorClass, type PlayerSheetRow } from "./fight/playerSheet";
 import { rollPromptArgs } from "./rollPrompt";
