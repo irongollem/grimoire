@@ -8,14 +8,14 @@ import { CELLS, FRAME, sound, spoken, stage } from "./stage.ts";
 
 const LOOP = 26;
 const PUSH = 0.8;
-const { on, lookAt, drawn, k } = stage({ k: 1.3, push: PUSH, loop: LOOP });
+const { on, lookAt, drawn, k } = stage({ k: 1.38, push: PUSH, loop: LOOP });
 const EYES = 2.4;
 // Measured on the painted plate: the hatch's opening is x 414..614, y 395..587. His eyes are 608 of his picture's
 // pixels apart, outer corner to outer corner, centred at (623, 526).
 const PRISONER_SCALE = 178 / 608;
 /** Wider than his hands' picture, so each eye looks through a gap between the bars instead of hiding behind one. */
 const EYES_SCALE = 0.45;
-const DOG_SCALE = 420 / 1441;
+const DOG_SCALE = 480 / 1441;
 
 const prisoner = { kind: "layer", depth: 1, anchor: { x: 623 / 1254, y: 526 / 1254 }, at: on(514, 462), width: 1254 * PRISONER_SCALE * k } as const;
 const shows: Moment = { change: { kind: "appear", reveal: { kind: "fade" } }, duration: 0.6, hold: 15, onTap: true };
@@ -26,7 +26,7 @@ export const turnkey6: ReelScene = {
   size: FRAME,
   loop: LOOP,
   duration: 13,
-  camera: { drift: 0.004, push: PUSH, path: [lookAt(0, 512, 800), lookAt(1.5, 512, 800), lookAt(7, 514, 535), lookAt(9, 514, 500), lookAt(19, 514, 500)] },
+  camera: { drift: 0.004, push: PUSH, path: [lookAt(0, 512, 800), lookAt(1.5, 512, 800), lookAt(5, 514, 690), lookAt(7, 514, 570), lookAt(9, 514, 500), lookAt(19, 514, 500)] },
   seed: 1276,
   story: [
     { text: "Psst. I heard the teeth.", at: [0.6, 4.0] },
@@ -46,11 +46,13 @@ export const turnkey6: ReelScene = {
       kind: "layer",
       id: "dog",
       src: "trk6-dog.png",
-      depth: 1.2,
+      // On the floor before the door, whose threshold is at y 1385: nearer, and at the door's own depth but for a hair,
+      // or the camera's move lifts his paws into the wood.
+      depth: 1.03,
       anchor: { x: 0.46, y: 1500 / 1536 },
-      at: on(400, 1390),
+      at: on(400, 1478),
       width: 1024 * DOG_SCALE * k,
-      shadow: { rx: 150, ry: 18, opacity: 0.45 },
+      shadow: { rx: 190, ry: 24, opacity: 0.6 },
       motions: [{ kind: "sway", angle: 0.5, period: 3.25 }],
     },
   ],
