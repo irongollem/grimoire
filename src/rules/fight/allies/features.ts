@@ -10,7 +10,7 @@ import type { Item } from "../../../types/item.types.ts";
 import { ridersFor, rechargeAt, scalingAt, sumAdds, usesMaxAt, valueAtLevel, type AttackShape } from "../../features/resolve.ts";
 import type { FeatureUses, UsesCost } from "../../features/mechanics.types.ts";
 import { payCost, remainingUses, type Remaining } from "../../features/uses.ts";
-import { activeToggles, isClassGrant, type GrantedFeature, type ResourcePool, type StoredClassResources } from "../../features/characterFeatures.ts";
+import { activeToggles, isClassGrant, type GrantedFeature, type ResourcePool, type ResourcesUsed } from "../../features/characterFeatures.ts";
 import { has, resolveAttacksPerAction } from "../../../systems/dnd5e/engine/resolve.ts";
 import type { DieSize } from "../../../lib/dice/dice.ts";
 import { parseExpression } from "../../../lib/dice/dice.ts";
@@ -101,7 +101,7 @@ export function featureUse(sheets: PlayerSheets, memberId: string, ref: FeatureR
     pool: uses.pool,
     sources: [],
   };
-  return { ref, granted, classLevel, pool, cost, remaining: remainingUses(member.class_resources === undefined ? {} : member.class_resources, [pool], cost.key) };
+  return { ref, granted, classLevel, pool, cost, remaining: remainingUses(member.resources_used, [pool], cost.key) };
 }
 
 /** Whether the use can be paid now. */
@@ -115,21 +115,35 @@ const readyUse = (sheets: PlayerSheets, memberId: string, ref: FeatureRef): Feat
   return featureReady(use) ? use : null;
 };
 
+/** What using a feature once leaves spent on the sheet, and the maximum of the pool it came from. */
+export interface FeatureSpend {
+  used: ResourcesUsed;
+  key: string;
+  max: number;
+}
+
 /**
- * The sheet's `class_resources` after the feature is used once (`payCost`, the sheet's own spend), or null when nothing is
- * written: the pool is unlimited (2014 Rage at 20th level) or cannot be paid.
+ * The sheet's `resources_used` after the feature is used once (`payCost`, the sheet's own spend), with the pool's maximum, or
+ * null when nothing is written: the pool is unlimited (2014 Rage at 20th level) or cannot be paid.
  */
-export function featureSpend(sheets: PlayerSheets, memberId: string, ref: FeatureRef): StoredClassResources | null {
+export function featureSpend(sheets: PlayerSheets, memberId: string, ref: FeatureRef): FeatureSpend | null {
   const use = featureUse(sheets, memberId, ref);
   const member = memberOf(sheets, memberId);
   if (!featureReady(use) || member === undefined || use.remaining === "unlimited" || use.remaining === null) return null;
-  return payCost(member.class_resources === undefined ? {} : member.class_resources, [use.pool], use.cost);
+  if (use.pool.max === "unlimited") return null;
+  return { used: payCost(member.resources_used, [use.pool], use.cost), key: use.pool.key, max: use.pool.max };
 }
 
-/** `featureSpend`'s write, kept in the sheet in memory so a second turn in the same request finds the use the first left. */
-export function settleFeatureSpend(sheets: PlayerSheets, memberId: string, resources: StoredClassResources): void {
+/**
+ * `featureSpend`'s write, kept in the sheet in memory so a second turn in the same request finds the use the first left. The
+ * pool's maximum is kept beside the sheet, not in its entries, for the write to the database (`sheetSpends`).
+ */
+export function settleFeatureSpend(sheets: PlayerSheets, memberId: string, spend: FeatureSpend): void {
   const at = sheets.members.findIndex((m) => m.id === memberId);
-  if (at !== -1) sheets.members[at] = { ...sheets.members[at], class_resources: resources };
+  if (at === -1) return;
+  sheets.members[at] = { ...sheets.members[at], resources_used: spend.used };
+  const maxima = sheets.poolMax ?? (sheets.poolMax = {});
+  maxima[memberId] = { ...(Object.hasOwn(maxima, memberId) ? maxima[memberId] : {}), [spend.key]: spend.max };
 }
 
 // ── what a feature is for, read from its data ──────────────────────────────────────────────────────

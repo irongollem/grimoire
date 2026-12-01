@@ -10668,7 +10668,6 @@ export type Database = {
           carry_capacity_override: string | null
           cha: number
           class_choices: Json
-          class_resources: Json
           coins: Json
           con: number
           concentration: Json | null
@@ -10713,6 +10712,7 @@ export type Database = {
           portrait_focal_point: Json | null
           portrait_url: string | null
           pronouns: string | null
+          resources_used: Json
           ruleset: string
           saving_throw_proficiencies: string[]
           senses: string | null
@@ -10730,7 +10730,6 @@ export type Database = {
           updated_at: string
           user_id: string
           weapon_masteries: string[]
-          wildshape_reset: string | null
           wildshape_state: Json | null
           wildshapes_used: number
           wis: number
@@ -10751,7 +10750,6 @@ export type Database = {
           carry_capacity_override?: string | null
           cha?: number
           class_choices?: Json
-          class_resources?: Json
           coins?: Json
           con?: number
           concentration?: Json | null
@@ -10796,6 +10794,7 @@ export type Database = {
           portrait_focal_point?: Json | null
           portrait_url?: string | null
           pronouns?: string | null
+          resources_used?: Json
           ruleset: string
           saving_throw_proficiencies?: string[]
           senses?: string | null
@@ -10813,7 +10812,6 @@ export type Database = {
           updated_at?: string
           user_id: string
           weapon_masteries?: string[]
-          wildshape_reset?: string | null
           wildshape_state?: Json | null
           wildshapes_used?: number
           wis?: number
@@ -10834,7 +10832,6 @@ export type Database = {
           carry_capacity_override?: string | null
           cha?: number
           class_choices?: Json
-          class_resources?: Json
           coins?: Json
           con?: number
           concentration?: Json | null
@@ -10879,6 +10876,7 @@ export type Database = {
           portrait_focal_point?: Json | null
           portrait_url?: string | null
           pronouns?: string | null
+          resources_used?: Json
           ruleset?: string
           saving_throw_proficiencies?: string[]
           senses?: string | null
@@ -10896,7 +10894,6 @@ export type Database = {
           updated_at?: string
           user_id?: string
           weapon_masteries?: string[]
-          wildshape_reset?: string | null
           wildshape_state?: Json | null
           wildshapes_used?: number
           wis?: number
@@ -16094,7 +16091,7 @@ export type Database = {
         Returns: number
       }
       apply_de_level: {
-        Args: { p_caches?: Json; p_expected_spent: number; p_member_id: string }
+        Args: { p_expected_spent: number; p_member_id: string }
         Returns: undefined
       }
       apply_downtime_effects: {
@@ -18561,6 +18558,19 @@ export type Database = {
           used_d20: number
           used_d20_second: number
         }[]
+      }
+      use_resource: {
+        Args: {
+          p_by: number
+          p_key: string
+          p_max: number
+          p_member_id: string
+          p_on?: boolean
+          p_rest: string
+          p_short_rest_regain?: number
+          p_toggle?: string
+        }
+        Returns: Json
       }
       validate_app_invite: { Args: { p_token: string }; Returns: boolean }
       write_last_words: {

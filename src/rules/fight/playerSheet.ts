@@ -43,10 +43,10 @@ export type PlayerSheetRow = Pick<
   levels_spent: number;
   wildshape_state: WildshapeState | null;
   /**
-   * The limited uses the sheet keeps (`class_resources`: Rage, Second Wind, Action Surge, Ki), spent by the features an ally fights
-   * with (#1021). Absent reads as no entry stored, which the sheet itself reads as every pool full.
+   * The limited uses spent from the sheet (`resources_used`: Rage, Second Wind, Action Surge, Ki), spent by the features an ally
+   * fights with (#1021). No entry is none spent; the maxima are the pools the held features give, never stored.
    */
-  class_resources?: PartyMember["class_resources"];
+  resources_used: PartyMember["resources_used"];
   /** The skills the character is proficient in: what a Stealth or Perception check adds (`playerSkillBonus`). Absent reads as none. */
   skill_proficiencies?: PartyMember["skill_proficiencies"];
 };
@@ -113,6 +113,12 @@ export interface PlayerSheets {
    * fight is read from (#911 wave 5a, 8). Required: a loader that forgets it is a type error. A member the server could not read has none.
    */
   granted: Readonly<Record<string, readonly GrantedFeature[]>>;
+  /**
+   * The maximum of each pool a feature spent from in this request, by member id then pool key (`settleFeatureSpend`). The sheet's
+   * `resources_used` holds only what is spent, but the server needs the maximum to write it (`spend_from_sheet`), and the
+   * spending feature is where it is known. Absent until something is spent.
+   */
+  poolMax?: Record<string, Record<string, number>>;
 }
 
 /** No one in the fight (or a read that has no use for sheets). */

@@ -32,10 +32,10 @@ values ('$spell_test_user', '00000000-0000-0000-0000-000000000000', 'authenticat
   'spell-concurrency@example.invalid', '', '{}'::jsonb, '{}'::jsonb);
 insert into public.campaigns (id, user_id, name, game_system)
 values ('$spell_test_campaign', '$spell_test_user', 'Spell concurrency', 'dnd5e-2024');
-insert into public.party_members (id, user_id, campaign_id, name, ruleset, cha, spell_slots_used, class_resources, class_choices)
+insert into public.party_members (id, user_id, campaign_id, name, ruleset, cha, spell_slots_used, resources_used, class_choices)
 values ('$spell_test_member', '$spell_test_user', '$spell_test_campaign', 'Concurrent Sorcerer', '2024', 18,
   '{"spellcasting:1":3}'::jsonb,
-  '{"sorcery_points":{"current":1,"max":7,"rest":"long"},"innate_sorcery":{"current":2,"max":2,"rest":"long"}}'::jsonb,
+  '{"sorcery_points":{"used":6,"rest":"long"}}'::jsonb,
   '{"metamagic_options":["Empowered Spell"],"sorcerous_restoration_available":true}'::jsonb);
 -- The class is a row pinned to the official definition; it is also the character's
 -- level (7) and its slots (four of level 1, three spent above), so nothing on party_members says so.
@@ -104,8 +104,8 @@ uses_left="$(psql "$spell_test_db" -Atq -c "select uses_remaining from public.ch
 
 parent_cast_id="$(psql "$spell_test_db" -Atq -c "select id from public.spell_cast_records where character_spell_id='$spell_test_grant' order by created_at desc limit 1")"
 race sorcery_points "select public.cast_character_spell_v4('$spell_test_member',0,'spellcasting',null,array['Empowered Spell'],'$spell_test_grant','{}'::jsonb,'$parent_cast_id');"
-points_left="$(psql "$spell_test_db" -Atq -c "select class_resources #>> '{sorcery_points,current}' from public.party_members where id='$spell_test_member'")"
-[[ "$points_left" == "0" ]] || { echo "SP race left $points_left points" >&2; exit 1; }
+points_spent="$(psql "$spell_test_db" -Atq -c "select resources_used #>> '{sorcery_points,used}' from public.party_members where id='$spell_test_member'")"
+[[ "$points_spent" == "7" ]] || { echo "SP race left $points_spent points spent of 7" >&2; exit 1; }
 
 # One Warlock level gives one Pact slot (pact:1), beside the Sorcerer's four spellcasting slots of level 1, all spent.
 psql "$spell_test_db" -v ON_ERROR_STOP=1 -q -c "insert into public.character_classes (party_member_id, class_name, class_definition_id, class_definition_kind, levels, is_primary, sort_order) values ('$spell_test_member', 'Warlock', (select id from public.system_classes where ruleset = '2024' and class_name = 'Warlock'), 'system', 1, false, 1); update public.party_members set spell_slots_used='{\"spellcasting:1\":4,\"pact:1\":1}'::jsonb where id='$spell_test_member';"
@@ -113,9 +113,9 @@ race_all_succeed rests "select public.take_spellcasting_rest('$spell_test_member
 rest_state="$(psql "$spell_test_db" -Atq -c "select coalesce(spell_slots_used ->> 'spellcasting:1', '0') || ':' || coalesce(spell_slots_used ->> 'pact:1', '0') from public.party_members where id='$spell_test_member'")"
 [[ "$rest_state" == "4:0" ]] || { echo "rest race restored incorrect pools: $rest_state" >&2; exit 1; }
 
-psql "$spell_test_db" -q -c "update public.party_members set class_resources=jsonb_set(class_resources,'{sorcery_points,current}','0'::jsonb,false), class_choices=jsonb_set(class_choices,'{sorcerous_restoration_available}','true'::jsonb,true) where id='$spell_test_member';"
+psql "$spell_test_db" -q -c "update public.party_members set resources_used=jsonb_set(resources_used,'{sorcery_points,used}','7'::jsonb,true), class_choices=jsonb_set(class_choices,'{sorcerous_restoration_available}','true'::jsonb,true) where id='$spell_test_member';"
 race restoration "select public.restore_sorcery_points('$spell_test_member');"
-restored_points="$(psql "$spell_test_db" -Atq -c "select class_resources #>> '{sorcery_points,current}' from public.party_members where id='$spell_test_member'")"
-[[ "$restored_points" == "3" ]] || { echo "Restoration race produced $restored_points points" >&2; exit 1; }
+restored_spent="$(psql "$spell_test_db" -Atq -c "select resources_used #>> '{sorcery_points,used}' from public.party_members where id='$spell_test_member'")"
+[[ "$restored_spent" == "4" ]] || { echo "Restoration race left $restored_spent points spent, not 4 (3 given back of 7)" >&2; exit 1; }
 
 echo "Spell transaction concurrency checks passed (slots, uses, Sorcery Points, rests, Restoration)."

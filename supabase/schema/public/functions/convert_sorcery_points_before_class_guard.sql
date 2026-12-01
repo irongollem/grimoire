@@ -11,9 +11,8 @@ CREATE FUNCTION public.convert_sorcery_points_before_class_guard(p_party_member_
 declare
   v_member public.party_members%rowtype;
   v_resources jsonb;
-  v_resource jsonb;
   v_current integer;
-  v_max integer;
+  v_level integer;
   v_cost integer;
   v_slot jsonb;
 begin
@@ -32,31 +31,28 @@ begin
       where cm.user_id = (select auth.uid()) and cm.party_member_id = v_member.id)
   ), false) then raise exception 'Access denied'; end if;
 
-  v_resources := coalesce(v_member.class_resources, '{}'::jsonb);
-  v_resource := v_resources -> 'sorcery_points';
-  if v_resource is null then raise exception 'Character has no Sorcery Points resource'; end if;
-  v_current := coalesce((v_resource ->> 'current')::integer, 0);
-  v_max := coalesce((v_resource ->> 'max')::integer, 0);
+  v_level := public.sorcerer_level(v_member);
+  if v_level < 2 then raise exception 'Character has no Sorcery Points resource'; end if;
+  v_current := private.sorcery_points_left(v_member);
   if p_direction = 'points_to_slot' then
     v_cost := (array[2,3,5,6,7])[p_slot_level];
     if v_current < v_cost then raise exception 'Not enough Sorcery Points'; end if;
-    v_current := v_current - v_cost;
     v_member.temporary_spell_slots := v_member.temporary_spell_slots || jsonb_build_object(
       p_slot_level::text, private.slot_count(v_member.temporary_spell_slots -> p_slot_level::text) + 1);
   else
-    if v_current + p_slot_level > v_max then raise exception 'Sorcery Points cannot exceed their maximum'; end if;
+    if v_current + p_slot_level > v_level then raise exception 'Sorcery Points cannot exceed their maximum'; end if;
     select s into v_slot from jsonb_array_elements(public.spell_slots(v_member)) s
      where (s ->> 'level')::integer = p_slot_level and s ->> 'pool' = p_slot_pool;
     if v_slot is null then raise exception 'Selected spell slot pool does not exist'; end if;
     if (v_slot ->> 'used')::integer >= (v_slot ->> 'max')::integer then raise exception 'No selected spell slot remains'; end if;
     v_member.spell_slots_used := private.slots_marked(v_member.spell_slots_used, p_slot_pool, p_slot_level, (v_slot ->> 'used')::integer + 1);
-    v_current := v_current + p_slot_level;
+    v_cost := -p_slot_level;
   end if;
 
-  v_resources := jsonb_set(v_resources, '{sorcery_points,current}', to_jsonb(v_current), false);
-  update public.party_members set spell_slots_used = v_member.spell_slots_used, temporary_spell_slots = v_member.temporary_spell_slots, class_resources = v_resources
+  v_resources := private.resource_spent(v_member.resources_used, 'sorcery_points', v_cost, v_level, 'long', null);
+  update public.party_members set spell_slots_used = v_member.spell_slots_used, temporary_spell_slots = v_member.temporary_spell_slots, resources_used = v_resources
   where id = p_party_member_id;
-  return jsonb_build_object('spell_slots', public.spell_slots(v_member), 'class_resources', v_resources);
+  return jsonb_build_object('spell_slots', public.spell_slots(v_member), 'resources_used', v_resources);
 end;
 $$;
 

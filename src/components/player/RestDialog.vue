@@ -118,7 +118,7 @@
           <span class="text-elven-green">✓</span> Full HP restored
         </p>
         <p
-          v-if="hasShortRestResources || hasLongRestResources"
+          v-if="hasSpentResources"
           class="flex items-center gap-1.5"
         >
           <span class="text-elven-green">✓</span> All class resources
@@ -296,16 +296,8 @@ const hpBarColor = computed(() => {
 
 // ── Resource checks ───────────────────────────────────────────────────────────
 
-const hasShortRestResources = computed(() =>
-  Object.values(props.member.class_resources ?? {}).some(
-    (r) => r.rest === "short",
-  ),
-);
-const hasLongRestResources = computed(() =>
-  Object.values(props.member.class_resources ?? {}).some(
-    (r) => r.rest === "long",
-  ),
-);
+// A long rest gives back every use spent, whichever rest each one comes back on, so the line is for a character that spent any (an entry exists only while something is spent).
+const hasSpentResources = computed(() => Object.keys(props.member.resources_used).length > 0);
 const exhaustionLevel = computed(() => getExhaustionLevel(props.member.conditions));
 const hasSpellSlots = computed(() => props.effectiveSpellSlots.length > 0);
 

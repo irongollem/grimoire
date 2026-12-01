@@ -32,7 +32,6 @@
           </p>
         </div>
 
-        <p v-if="notReadyReason" class="text-caption text-muted-foreground">{{ notReadyReason }}…</p>
         <p v-if="error" class="text-caption text-destructive">{{ error }}</p>
       </div>
 
@@ -57,7 +56,7 @@
             tone="danger"
             emphasis="solid"
             size="sm"
-            :disabled="isPending || !caches"
+            :disabled="isPending"
             :label="isPending ? 'Applying…' : `Confirm: remove level ${levelsSpentOnClasses}`"
             @click="confirmDeLevel"
           />
@@ -77,7 +76,6 @@ import { SKILLS } from "@/types/party.types";
 import type { PartyMember } from "@/types/party.types";
 import type { CharacterClass } from "@/types/multiclass.types";
 import { provideCharacterRuleset } from "@/composables/rules/useRuleset";
-import { buildDeLevelCaches } from "@/levelup/deLevelCaches";
 import { proficiencyBonusAt } from "@/rules/proficiencyBonus";
 import { useDeLevel } from "@/levelup/useDeLevel";
 import { fightingStyleName } from "@/components/features/featurePicks";
@@ -94,17 +92,8 @@ const error = ref("");
 provideCharacterRuleset(() => props.member);
 const queryClient = useQueryClient();
 
-const { entry: lastChoice, classRow, classResources, isLoading, notReadyReason, featuresById } =
+const { entry: lastChoice, featuresById } =
   useDeLevel(() => props.member, toRef(props, "characterClasses"));
-
-// The only thing the browser writes with a de-level (the class resource pools); the database undoes the rest from the level's record.
-const caches = computed(() => {
-  if (!lastChoice.value || !classRow.value || isLoading.value) return null;
-  return buildDeLevelCaches({
-    member: props.member,
-    classResources: classResources.value,
-  });
-});
 
 /** The level taken back is the last one spent on a class; the character's own level is derived from the rows. */
 const levelsSpentOnClasses = computed(() => levelsSpent(props.characterClasses));
@@ -146,18 +135,14 @@ const revertedLines = computed<string[]>(() => {
 });
 
 async function confirmDeLevel() {
-  const built = caches.value;
-  if (!built) return;
-
   isPending.value = true;
   error.value = "";
   try {
-    // The database takes the top level back from its record in one transaction; only the pools are sent, with
-    // the top level they were worked out for, so a character that moved on since is refused rather than mis-cached.
+    // The database takes the top level back from its record in one transaction. The top level it was shown is sent, so a
+    // character that moved on since is refused rather than losing a different level.
     const { error: rpcError } = await supabase.rpc("apply_de_level", {
       p_member_id: props.member.id,
       p_expected_spent: levelsSpentOnClasses.value,
-      p_caches: built,
     });
     if (rpcError) throw rpcError;
 

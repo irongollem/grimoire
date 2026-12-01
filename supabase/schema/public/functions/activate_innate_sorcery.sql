@@ -27,21 +27,22 @@ begin
   v_level := public.sorcerer_level(v_member);
   if v_ruleset <> '2024' or v_level < 1 then raise exception 'Innate Sorcery requires a 2024 Sorcerer'; end if;
 
-  v_resources := coalesce(v_member.class_resources, '{}'::jsonb);
+  v_resources := v_member.resources_used;
   v_choices := coalesce(v_member.class_choices, '{}'::jsonb);
-  v_uses := coalesce((v_resources #>> '{innate_sorcery,current}')::integer, 0);
-  v_points := coalesce((v_resources #>> '{sorcery_points,current}')::integer, 0);
+  -- Two uses a long rest (SRD 5.2).
+  v_uses := 2 - private.slot_count(v_resources #> '{innate_sorcery,used}');
+  v_points := private.sorcery_points_left(v_member);
   if v_uses > 0 then
-    v_resources := jsonb_set(v_resources, '{innate_sorcery,current}', to_jsonb(v_uses - 1), false);
+    v_resources := private.resource_spent(v_resources, 'innate_sorcery', 1, 2, 'long', null);
   elsif v_level >= 7 and v_points >= 2 then
-    v_resources := jsonb_set(v_resources, '{sorcery_points,current}', to_jsonb(v_points - 2), false);
+    v_resources := private.resource_spent(v_resources, 'sorcery_points', 2, v_level, 'long', null);
   else
     raise exception 'No Innate Sorcery use remains';
   end if;
   v_choices := jsonb_set(jsonb_set(v_choices, '{innate_sorcery_active}', 'true'::jsonb, true),
     '{innate_sorcery_expires_at}', to_jsonb((now() + interval '1 minute')::text), true);
-  update public.party_members set class_resources = v_resources, class_choices = v_choices where id = v_member.id;
-  return jsonb_build_object('class_resources', v_resources, 'class_choices', v_choices);
+  update public.party_members set resources_used = v_resources, class_choices = v_choices where id = v_member.id;
+  return jsonb_build_object('resources_used', v_resources, 'class_choices', v_choices);
 end;
 $$;
 

@@ -107,7 +107,7 @@ describe("the picks of a level", () => {
   const before = {
     id: "m1", level: 3, proficiency_bonus: 2, max_hp: 28, current_hp: 28, hit_dice_remaining: 3,
     str: 15, dex: 12, con: 15, int: 8, wis: 13, cha: 11,
-    class_resources: {}, tool_proficiencies: ["Smith's Tools"], languages: [],
+    resources_used: {}, tool_proficiencies: ["Smith's Tools"], languages: [],
     class_choices: { fighting_style: ["Defense"], feats: ["tough"] },
     skill_proficiencies: { stealth: "proficient", athletics: "proficient" },
     weapon_masteries: ["w-longsword", "w-handaxe"],
@@ -120,7 +120,7 @@ describe("the picks of a level", () => {
       needsSubclassChoice: false, isAddingNewClass: false, newClassProficiencyGrants: [], memberClass: "Fighter",
       chosenExistingEntry: { id: "cc1", levels: 3, class_definition_id: "fighter-def", is_primary: true },
       existingClassOptions: [{ id: "cc1", class_name: "Fighter", levels: 3, is_primary: true }],
-      picks, classResources: {}, subclassInput: "", subclassDefinitionId: null,
+      picks, subclassInput: "", subclassDefinitionId: null,
       selectedSpellIds: new Set(), selectedCantripIds: new Set(), newClassName: "", newClassDefinitionId: null,
       newClassDefinitionKind: null, subclassVariant: null, existingSpellIds: new Set(),
       featureGrants: [], featureSpells: { due: [], values: {}, isFeat: () => false, classHasSpellcasting: false },

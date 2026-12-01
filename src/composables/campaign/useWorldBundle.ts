@@ -20,6 +20,7 @@ import { downloadBlob } from "@/lib/downloadBlob";
 import { legacyTiesToLinks, linkEnd, remapLinkEnds } from "@/lib/campaign/worldLinkTransfer";
 import { membersLosingTheirClass, withoutDroppedLevel } from "@/lib/campaign/legacyClassMirror";
 import { upgradePartyMemberSpellSlots } from "@/lib/campaign/legacySpellSlots";
+import { upgradePartyMemberResources } from "@/lib/campaign/legacyResources";
 import { upgradeEncounterCoins, upgradePartyMemberCoins } from "@/lib/campaign/legacyCoins";
 import { upgradeLegacyGameSystem } from "@/lib/campaign/legacyGameSystem";
 import { clearedAudience, clearedDocumentAudience } from "@/lib/campaign/audienceUpgrade";
@@ -737,10 +738,11 @@ export const remapSpellForImport = remapLibraryRowForImport;
  * `party_members` still carries them, and the insert would be refused. A
  * character's classes are its `character_classes` rows. A bundle written before `level` left the table
  * carries it, and `classRows` (the bundle's own) say how much of it is spent. A bundle written before slots were derived carries
- * the stored `spell_slots` list, whose spent slots move to `spell_slots_used` (`legacySpellSlots`).
+ * the stored `spell_slots` list, whose spent slots move to `spell_slots_used` (`legacySpellSlots`), and the stored `class_resources`,
+ * whose spent uses move to `resources_used` (`legacyResources`).
  */
 export function remapPartyMemberForImport(pm: Row, ctx: ImportRemapCtx, classRows: readonly Row[]): Row {
-  const { class: _class, subclass: _subclass, ...own } = upgradePartyMemberSpellSlots(withoutDroppedLevel(pm, classRows));
+  const { class: _class, subclass: _subclass, ...own } = upgradePartyMemberResources(upgradePartyMemberSpellSlots(withoutDroppedLevel(pm, classRows)));
   return {
     ...own,
     id: freshId(pm.id, ctx.idMap),

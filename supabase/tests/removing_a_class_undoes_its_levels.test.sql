@@ -11,7 +11,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(31);
+select plan(29);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data) values
   ('91306000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
@@ -105,16 +105,16 @@ select ok(not exists (select 1 from public.character_classes where party_member_
 
 -- ── apply_de_level: the same undo, without the refund ────────────────────────
 -- e4 Fighter 1 (its record is there)        e5 Fighter 2, level 2 has no record
--- e6 Fighter 3 with a record on 3 (+5 HP), 1 unspent level, a stale resource cache
+-- e6 Fighter 3 with a record on 3 (+5 HP), 1 unspent level, two Second Winds spent
 insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, ruleset, max_hp, current_hp, unspent_levels,
-  class_resources, level_choices) values
+  resources_used, level_choices) values
   ('91306000-0000-4000-8000-0000000000e4', '91306000-0000-4000-8000-000000000001', '91306000-0000-4000-8000-000000000001', null,
    'One', '2024', 10, 10, 0, '{}'::jsonb, jsonb_build_object('1', pg_temp.entry('Fighter', true, 10))),
   ('91306000-0000-4000-8000-0000000000e5', '91306000-0000-4000-8000-000000000001', '91306000-0000-4000-8000-000000000001', null,
    'Unrecorded', '2024', 20, 20, 0, '{}'::jsonb, jsonb_build_object('1', pg_temp.entry('Fighter', true, 10))),
   ('91306000-0000-4000-8000-0000000000e6', '91306000-0000-4000-8000-000000000001', '91306000-0000-4000-8000-000000000001', null,
    'Three', '2024', 30, 30, 1,
-   '{"second_wind": {"current": 1, "max": 3, "rest": "short"}}'::jsonb,
+   '{"second_wind": {"used": 2, "rest": "short"}}'::jsonb,
    jsonb_build_object('1', pg_temp.entry('Fighter', true, 10), '2', pg_temp.entry('Fighter', false, 5), '3', pg_temp.entry('Fighter', false, 5)));
 insert into public.character_classes (id, party_member_id, class_name, levels, is_primary, class_definition_id, class_definition_kind) values
   ('91306000-0000-4000-8000-0000000000a5', '91306000-0000-4000-8000-0000000000e4', 'Fighter', 1, true, pg_temp.def('Fighter'), 'system'),
@@ -135,20 +135,16 @@ select throws_ok($$ select public.apply_de_level('91306000-0000-4000-8000-000000
 select is((select levels from public.character_classes where id = '91306000-0000-4000-8000-0000000000a6'), 2,
   'and the refusal changed nothing');
 
--- Bug caught (the #1287 lesson): caches worked out for a top level the character no longer has (another tab levelled
--- it, or took a level back) written over the real ones.
-select throws_ok($$ select public.apply_de_level('91306000-0000-4000-8000-0000000000e6', 4, '{"class_resources": {}}'::jsonb) $$,
+-- Bug caught (the #1287 lesson): a de-level chosen for a top level the character no longer has (another tab levelled
+-- it, or took a level back) taking the wrong one.
+select throws_ok($$ select public.apply_de_level('91306000-0000-4000-8000-0000000000e6', 4) $$,
   '40001', 'This character changed since the page was opened. Reload it and try again.',
   'a de-level for a top level the character no longer has is refused');
--- Bug caught: a malformed cache stored, breaking every sheet that reads the pools as a map.
-select throws_ok($$ select public.apply_de_level('91306000-0000-4000-8000-0000000000e6', 3, '{"class_resources": []}'::jsonb) $$,
-  '22023', 'apply_de_level: class_resources must be an object', 'pools that are not a map are refused');
 select is((select levels from public.character_classes where id = '91306000-0000-4000-8000-0000000000a7'), 3,
-  'and those refusals changed nothing');
+  'and that refusal changed nothing');
 
 select lives_ok($$
-  select public.apply_de_level('91306000-0000-4000-8000-0000000000e6', (select sum(levels)::int from public.character_classes where party_member_id = '91306000-0000-4000-8000-0000000000e6'),
-    '{"class_resources": {"second_wind": {"current": 1, "max": 2, "rest": "short"}}}'::jsonb)
+  select public.apply_de_level('91306000-0000-4000-8000-0000000000e6', (select sum(levels)::int from public.character_classes where party_member_id = '91306000-0000-4000-8000-0000000000e6'))
 $$, 'a de-level of a recorded level runs');
 -- Bug caught: the de-level refunding the level as unspent, as a class removal does; a de-level is a correction.
 select is((select unspent_levels from public.party_members where id = '91306000-0000-4000-8000-0000000000e6'), 1,
@@ -157,12 +153,10 @@ select is((select public.level(pm) from public.party_members pm where pm.id = '9
   'so the character is one level lower (Fighter 2 and the unspent level it already held)');
 select is((select max_hp from public.party_members where id = '91306000-0000-4000-8000-0000000000e6'), 25,
   'the HP the level recorded comes off, not a number the client picked');
-select is((select class_resources -> 'second_wind' ->> 'max' from public.party_members where id = '91306000-0000-4000-8000-0000000000e6'), '2',
-  'the class resources the browser derived are written');
--- Bug caught: a call without caches overwriting the stored ones with null or empty.
-select lives_ok($$ select public.apply_de_level('91306000-0000-4000-8000-0000000000e6', (select sum(levels)::int from public.character_classes where party_member_id = '91306000-0000-4000-8000-0000000000e6')) $$, 'a de-level with no caches runs');
-select is((select class_resources -> 'second_wind' ->> 'max' from public.party_members where id = '91306000-0000-4000-8000-0000000000e6'), '2',
-  'and leaves the stored caches as they were');
+-- Bug caught: a level taken back giving the character its spent uses again.
+select is((select resources_used from public.party_members where id = '91306000-0000-4000-8000-0000000000e6'), '{"second_wind": {"used": 2, "rest": "short"}}'::jsonb,
+  'what was spent stays spent');
+select lives_ok($$ select public.apply_de_level('91306000-0000-4000-8000-0000000000e6', (select sum(levels)::int from public.character_classes where party_member_id = '91306000-0000-4000-8000-0000000000e6')) $$, 'and so does the next one');
 reset role;
 
 -- The list twin of revertLevelChoices: a replaced pick returns to its slot.

@@ -61,6 +61,9 @@ export type SpellSlotEntry = {
   recovery: "short" | "long" | "none";
 };
 
+/** What is spent of one feature pool, and how it comes back: all on a short or long rest, `short_rest_regain` of a long-rest pool on a short one. */
+export type ResourceUse = { used: number; rest: "short" | "long"; short_rest_regain?: number };
+
 /** What one skill's proficiency was before a level changed it; `null` when the skill had no entry. */
 export type LevelSkillChange = {
   from: SkillProfLevel | null;
@@ -157,7 +160,7 @@ type PartyMemberNarrowed =
   | "coins"
   | "spell_slots_used"
   | "temporary_spell_slots"
-  | "class_resources"
+  | "resources_used"
   | "class_choices"
   | "active_infusions"
   | "custom_attacks"
@@ -195,8 +198,7 @@ type PartyMemberLoose =
   | "player_description"
   | "experience_points"
   | "hit_dice_remaining"
-  | "wildshapes_used"
-  | "wildshape_reset";
+  | "wildshapes_used";
 
 type PartyMemberRow = Tables<"party_members">;
 
@@ -260,11 +262,11 @@ export type PartyMember = Omit<PartyMemberRow, PartyMemberNarrowed | PartyMember
     /** What `spell_slots` reads, by "pool:level" and by slot level. Read `spell_slots`. */
     spell_slots_used: Record<string, number>;
     temporary_spell_slots: Record<string, number>;
-    /** Keyed by `FeatureUses.key`. `short_rest_regain` is what a short rest returns to a long-rest pool. */
-    class_resources: Record<
-      string,
-      { current: number; max: number; rest: "short" | "long" | "none"; short_rest_regain?: number }
-    >;
+    /**
+     * Feature uses spent, by `FeatureUses.key`; no entry is none spent. Written by `use_resource`, a cast or a rest, never with the
+     * row. How the uses come back is recorded when they are spent; the maxima are the pools the held features give (`resourcePools`).
+     */
+    resources_used: Record<string, ResourceUse>;
     class_choices: Record<string, Json | undefined>;
     active_infusions: { name: string; inv_item_id: string | null }[];
     /** Player-defined attack buttons not derived from equipment (companion attacks, etc. — #568). */
@@ -286,7 +288,7 @@ export type ConcentrationState = {
  * `level` is derived (the class rows plus `unspent_levels`), so it is never written; a character's classes are its
  * `character_classes` rows. `unspent_levels` defaults to 0 and is set only for a character created without a class.
  */
-export type PartyMemberInsert = Omit<PartyMember, "id" | "user_id" | "owner_user_id" | "is_dm_managed" | "assumed_from_id" | "created_at" | "updated_at" | "level_choices" | "ruleset" | "level" | "proficiency_bonus" | "origin_grants" | "spell_slots" | "spell_slots_used" | "temporary_spell_slots" | "unspent_levels" | "days_without_food" | "doll"> & {
+export type PartyMemberInsert = Omit<PartyMember, "id" | "user_id" | "owner_user_id" | "is_dm_managed" | "assumed_from_id" | "created_at" | "updated_at" | "level_choices" | "ruleset" | "level" | "proficiency_bonus" | "origin_grants" | "spell_slots" | "spell_slots_used" | "temporary_spell_slots" | "resources_used" | "unspent_levels" | "days_without_food" | "doll"> & {
   unspent_levels?: number;
   owner_user_id?: string | null;
   /** The column's default (0) for a new character: nobody starts out hungry. */

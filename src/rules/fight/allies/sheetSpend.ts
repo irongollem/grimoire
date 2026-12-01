@@ -10,7 +10,7 @@ import type { PlayerSheets } from "../playerSheet.ts";
 
 /** The parts of the sheets a fight spends from, as they were read: kept before anything is spent from them. */
 export interface SheetsRead {
-  members: Array<Pick<PlayerSheets["members"][number], "id" | "spell_slots" | "class_resources">>;
+  members: Array<Pick<PlayerSheets["members"][number], "id" | "spell_slots" | "resources_used">>;
   spells: Array<Pick<PlayerSheets["casting"]["spells"][number], "id" | "party_member_id" | "uses_remaining">>;
 }
 
@@ -22,13 +22,15 @@ export interface SlotSpend {
 }
 
 /**
- * Uses spent from one `class_resources` pool. `fresh` is the entry with every use left, for a sheet that has never stored the pool
- * (a feature's pool is written the first time it is spent).
+ * Uses spent from one `resources_used` pool: `count` more of `max`, which comes back on `rest` (and `short_rest_regain` of it on a
+ * short rest, for a long-rest pool). The server needs the maximum to refuse a spend past it (`use_resource`'s own check).
  */
 export interface ResourceSpend {
   key: string;
   count: number;
-  fresh: Record<string, unknown> & { current: number; max: number };
+  max: number;
+  rest: "short" | "long";
+  short_rest_regain?: number;
 }
 
 /** Uses spent from one daily-limited innate grant (`character_spells.uses_remaining`). */
@@ -48,7 +50,7 @@ export interface SheetSpend {
 /** A copy of what `sheetSpends` compares against, taken when the sheets are read and before anything is spent from them. */
 export function sheetsRead(sheets: PlayerSheets): SheetsRead {
   return structuredClone({
-    members: sheets.members.map((m) => ({ id: m.id, spell_slots: m.spell_slots, class_resources: m.class_resources })),
+    members: sheets.members.map((m) => ({ id: m.id, spell_slots: m.spell_slots, resources_used: m.resources_used })),
     spells: sheets.casting.spells.map((r) => ({ id: r.id, party_member_id: r.party_member_id, uses_remaining: r.uses_remaining })),
   });
 }
@@ -60,7 +62,7 @@ export function sheetSpends(read: SheetsRead, now: PlayerSheets): SheetSpend[] {
     const after = now.members.find((m) => m.id === before.id);
     if (after === undefined) continue;
     const slots = slotSpends(before.spell_slots, after.spell_slots);
-    const resources = resourceSpends(storedPools(before.class_resources), storedPools(after.class_resources));
+    const resources = resourceSpends(before.resources_used, after.resources_used, now.poolMax === undefined || !Object.hasOwn(now.poolMax, before.id) ? {} : now.poolMax[before.id]);
     const innate = read.spells.flatMap((was): InnateUseSpend[] => {
       if (was.party_member_id !== before.id || was.uses_remaining === null) return [];
       const left = now.casting.spells.find((r) => r.id === was.id)?.uses_remaining;
@@ -86,16 +88,21 @@ function slotSpends(before: Slots, after: Slots): SlotSpend[] {
   return out;
 }
 
-type Resources = NonNullable<SheetsRead["members"][number]["class_resources"]>;
+type Resources = SheetsRead["members"][number]["resources_used"];
 
-/** A sheet row read without `class_resources` has no pool stored, which the sheet reads as every pool full (`PlayerSheetRow`). */
-const storedPools = (resources: Resources | undefined): Resources => (resources === undefined ? {} : resources);
-
-/** The uses taken from each pool since the read; a pool first written by the spend counts from full. */
-function resourceSpends(before: Resources, after: Resources): ResourceSpend[] {
+/** The uses added to each pool's spent count since the read, with the maximum `settleFeatureSpend` recorded for it. */
+function resourceSpends(before: Resources, after: Resources, maxima: Record<string, number>): ResourceSpend[] {
   return Object.entries(after).flatMap(([key, entry]): ResourceSpend[] => {
-    const was = Object.hasOwn(before, key) ? before[key].current : entry.max;
-    if (entry.current >= was) return [];
-    return [{ key, count: was - entry.current, fresh: { ...entry, current: entry.max } }];
+    const was = Object.hasOwn(before, key) ? before[key].used : 0;
+    if (entry.used <= was) return [];
+    // Only a feature's spend writes `resources_used`, and it records the maximum beside it: an entry without one is a bug, not a spend to guess at.
+    if (!Object.hasOwn(maxima, key)) throw new Error(`The ${key} pool was spent from with no maximum recorded.`);
+    return [{
+      key,
+      count: entry.used - was,
+      max: maxima[key],
+      rest: entry.rest,
+      ...(entry.short_rest_regain === undefined ? {} : { short_rest_regain: entry.short_rest_regain }),
+    }];
   });
 }

@@ -263,24 +263,23 @@ export type LevelChoiceRecord = {
   swaps: Record<string, string>;
 };
 
-function removeOne(list: string[], value: string, fromEnd = false): void {
-  const i = fromEnd ? list.lastIndexOf(value) : list.indexOf(value);
+function removeOne(list: string[], value: string): void {
+  const i = list.indexOf(value);
   if (i >= 0) list.splice(i, 1);
 }
 
 /**
  * Swaps `from[k]` for `to[k]` in place, so a replaced pick keeps its slot; any
- * surplus `from` is deleted and any surplus `to` appended. Reverting calls it
- * with the lists exchanged, which restores the original order for replacements.
+ * surplus `from` is deleted and any surplus `to` appended.
  */
-function transform(list: string[], from: string[], to: string[], surplusFromEnd: boolean): void {
+function transform(list: string[], from: string[], to: string[]): void {
   const pairs = Math.min(from.length, to.length);
   for (let k = 0; k < pairs; k++) {
     const i = list.indexOf(from[k]);
     if (i >= 0) list[i] = to[k];
     else list.push(to[k]);
   }
-  for (const v of from.slice(pairs)) removeOne(list, v, surplusFromEnd);
+  for (const v of from.slice(pairs)) removeOne(list, v);
   for (const v of to.slice(pairs)) list.push(v);
 }
 
@@ -291,39 +290,11 @@ export function applyLevelChoices(
   const next: Record<string, Json | undefined> = { ...classChoices };
   for (const [key, delta] of Object.entries(record.choices)) {
     const list = storedPicks(next, key);
-    transform(list, delta.removed, delta.added, false);
+    transform(list, delta.removed, delta.added);
     next[key] = list;
   }
   if (record.feats.length > 0) next.feats = [...storedPicks(next, "feats"), ...record.feats];
   if (Object.keys(record.swaps).length > 0) next.feature_swaps = { ...swapsOf(next), ...record.swaps };
-  return next;
-}
-
-export function revertLevelChoices(
-  classChoices: Record<string, Json | undefined>,
-  record: LevelChoiceRecord,
-): Record<string, Json | undefined> {
-  const next: Record<string, Json | undefined> = { ...classChoices };
-  for (const [key, delta] of Object.entries(record.choices)) {
-    const list = storedPicks(next, key);
-    // Additions were appended, so surplus ones come off the end.
-    transform(list, delta.added, delta.removed, true);
-    if (list.length === 0) delete next[key];
-    else next[key] = list;
-  }
-  if (record.feats.length > 0) {
-    const feats = storedPicks(next, "feats");
-    // Appended last, so the newest occurrences are this level's.
-    for (const id of record.feats) removeOne(feats, id, true);
-    if (feats.length === 0) delete next.feats;
-    else next.feats = feats;
-  }
-  if (Object.keys(record.swaps).length > 0) {
-    const swaps = swapsOf(next);
-    for (const key of Object.keys(record.swaps)) delete swaps[key];
-    if (Object.keys(swaps).length === 0) delete next.feature_swaps;
-    else next.feature_swaps = swaps;
-  }
   return next;
 }
 
@@ -333,16 +304,6 @@ export function applyAbilityScoreIncreases(
 ): Record<AbilityKey, number> {
   const next = { ...scores };
   for (const [ability, by] of Object.entries(increases) as [AbilityKey, number][]) next[ability] += by;
-  return next;
-}
-
-/** Subtracts exactly what was added, with no cap logic: the record already holds the capped amounts. */
-export function revertAbilityScoreIncreases(
-  scores: Record<AbilityKey, number>,
-  increases: Partial<Record<AbilityKey, number>>,
-): Record<AbilityKey, number> {
-  const next = { ...scores };
-  for (const [ability, by] of Object.entries(increases) as [AbilityKey, number][]) next[ability] -= by;
   return next;
 }
 

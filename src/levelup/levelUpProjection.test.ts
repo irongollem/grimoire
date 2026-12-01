@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GrantedFeature, ResourcePool } from "@/rules/features/characterFeatures";
 import type { ClassFeature } from "@/types/feature.types";
-import { featsTakenNow, gainedAtLevel, lowerClasses, poolChanges, projectClasses, projectWildShapeRows, scalingChanges, type ClassRowInfo } from "./levelUpProjection";
+import { featsTakenNow, gainedAtLevel, poolChanges, projectClasses, projectWildShapeRows, scalingChanges, type ClassRowInfo } from "./levelUpProjection";
 
 const row = (over: Partial<ClassRowInfo> = {}): ClassRowInfo => ({
   id: "r1", className: "Rogue", subclassName: null, levels: 4, classFeatures: { "5": ["a"] }, subclassFeatures: null, armorProficiencies: [], ...over,
@@ -76,15 +76,6 @@ describe("poolChanges", () => {
       { key: "rage", label: "rage", from: 3, to: 4 },
       { key: "ki", label: "ki", from: null, to: 2 },
     ]);
-  });
-});
-
-describe("lowerClasses", () => {
-  it("drops a class that empties and clears a subclass the level chose", () => {
-    const rows = [row({ subclassName: "Thief", subclassFeatures: { "3": ["t"] } }), row({ id: "r2", className: "Wizard", levels: 1 })];
-    expect(lowerClasses(rows, "r2", false).map((c) => c.className)).toEqual(["Rogue"]);
-    const cleared = lowerClasses(rows, "r1", true);
-    expect(cleared[0]).toMatchObject({ levels: 3, subclassName: null, subclassMap: null });
   });
 });
 

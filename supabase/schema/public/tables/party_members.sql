@@ -39,7 +39,6 @@ CREATE TABLE public.party_members (
     portrait_focal_point jsonb,
     current_location_id uuid,
     carry_capacity_override text,
-    class_resources jsonb DEFAULT '{}'::jsonb NOT NULL,
     class_choices jsonb DEFAULT '{}'::jsonb NOT NULL,
     hit_dice_remaining integer,
     subrace text,
@@ -64,7 +63,6 @@ CREATE TABLE public.party_members (
     is_dm_managed boolean DEFAULT false NOT NULL,
     wildshape_state jsonb,
     wildshapes_used integer DEFAULT 0 NOT NULL,
-    wildshape_reset timestamp with time zone,
     player_description text,
     height text,
     active_infusions jsonb DEFAULT '[]'::jsonb NOT NULL,
@@ -86,11 +84,13 @@ CREATE TABLE public.party_members (
     unspent_levels integer DEFAULT 0 NOT NULL,
     spell_slots_used jsonb DEFAULT '{}'::jsonb NOT NULL,
     temporary_spell_slots jsonb DEFAULT '{}'::jsonb NOT NULL,
+    resources_used jsonb DEFAULT '{}'::jsonb NOT NULL,
     CONSTRAINT party_members_born_shape CHECK ((((born_month IS NULL) = (born_day IS NULL)) AND ((born_month IS NULL) OR (born_year IS NOT NULL)) AND ((born_month IS NULL) OR (born_month >= 1)) AND ((born_day IS NULL) OR (born_day >= 1)))),
     CONSTRAINT party_members_coins_valid CHECK (private.valid_coins(coins)),
     CONSTRAINT party_members_conditions_are_records CHECK (((jsonb_typeof(conditions) = 'array'::text) AND (NOT jsonb_path_exists(conditions, '$[*]?((@.type() != "object" || !(exists (@."name"))) || @."name".type() != "string")'::jsonpath)))),
     CONSTRAINT party_members_days_without_food_check CHECK (((days_without_food >= 0) AND (days_without_food <= 365))),
     CONSTRAINT party_members_doll_is_object CHECK (((doll IS NULL) OR (jsonb_typeof(doll) = 'object'::text))),
+    CONSTRAINT party_members_resources_used_object CHECK ((jsonb_typeof(resources_used) = 'object'::text)),
     CONSTRAINT party_members_ruleset_check CHECK ((ruleset = ANY (ARRAY['2014'::text, '2024'::text]))),
     CONSTRAINT party_members_senses_length CHECK (((senses IS NULL) OR (char_length(senses) <= 200))),
     CONSTRAINT party_members_spell_slots_used_object CHECK ((jsonb_typeof(spell_slots_used) = 'object'::text)),
@@ -390,6 +390,11 @@ COMMENT ON COLUMN public.party_members.experience_points IS 'Total XP earned. Ig
 -- Name: COLUMN party_members.player_description; Type: COMMENT; Schema: public; Owner: -
 --
 COMMENT ON COLUMN public.party_members.player_description IS 'The public About: how the character presents to the party. Every campaign member reads it. The private backstory opening is party_member_backstories.opening (#1290).';
+
+--
+-- Name: COLUMN party_members.resources_used; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.party_members.resources_used IS 'Feature uses spent, by pool key: {used, rest: short|long, short_rest_regain?}. No entry is none spent. The maxima are derived from the features held.';
 
 --
 -- Name: COLUMN party_members.ruleset; Type: COMMENT; Schema: public; Owner: -

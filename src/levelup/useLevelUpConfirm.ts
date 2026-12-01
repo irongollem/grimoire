@@ -4,7 +4,6 @@ import { useRouter } from "vue-router";
 import { useQueryClient } from "@tanstack/vue-query";
 import { supabase } from "@/lib/supabase";
 import type { PartyMember } from "@/types/party.types";
-import type { StoredClassResources } from "@/rules/features/characterFeatures";
 import { buildLevelUpPayload, type BuildLevelUpPayloadInput } from "./buildLevelUpPayload";
 import type { ResolvedPicks } from "./levelPicks";
 import { isPickCountMismatch, levelUpErrorMessage } from "./levelUpErrorMessage";
@@ -25,9 +24,8 @@ export interface ConfirmOptions {
   hpGain: ComputedRef<number>;
   newHitDiceCount: ComputedRef<number>;
   needsSubclassChoice: ComputedRef<boolean>;
-  /** What the level's choices resolved to, and the class_resources once they land. */
+  /** What the level's choices resolved to. */
   picks: ComputedRef<ResolvedPicks>;
-  classResources: ComputedRef<StoredClassResources>;
   isAddingNewClass: ComputedRef<boolean>;
   newClassProficiencyGrants: ComputedRef<string[]>;
   memberClass: ComputedRef<string>;
@@ -75,7 +73,7 @@ export function useLevelUpConfirm(opts: ConfirmOptions) {
     const {
       member, targetLevel, backRoute, onDone,
       nextLevel, characterLevelAfter, hpGain, newHitDiceCount,
-      needsSubclassChoice, picks, classResources,
+      needsSubclassChoice, picks,
       isAddingNewClass,
       newClassProficiencyGrants, memberClass, chosenExistingEntry,
       existingClassOptions,
@@ -106,7 +104,6 @@ export function useLevelUpConfirm(opts: ConfirmOptions) {
         newHitDiceCount: newHitDiceCount.value,
         needsSubclassChoice: needsSubclassChoice.value,
         picks: picks.value,
-        classResources: classResources.value,
         isAddingNewClass: isAddingNewClass.value,
         newClassProficiencyGrants: newClassProficiencyGrants.value,
         memberClass: memberClass.value,

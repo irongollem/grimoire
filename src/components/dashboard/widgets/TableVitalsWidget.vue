@@ -69,6 +69,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useActiveParty } from "@/composables/party/useActiveParty";
+import { useCampaignGrants } from "@/composables/features/useGrantedClassFeatures";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import {
   buildTableVitalsRows,
@@ -89,12 +90,19 @@ import DashboardWidget from "../DashboardWidget.vue";
  * full party tracker, which is what the header link goes to.
  */
 const { data: party } = useActiveParty();
+const grants = useCampaignGrants();
 
 // Unloaded and "loaded, nobody has anything to track" both render nothing,
 // because the widget is self-hiding — so unlike a card with an empty state,
 // this one loses nothing by treating them alike. The explicit branch is kept
 // anyway: it costs a line and it is the shape to copy if this ever grows one.
-const rows = computed(() => (party.value === undefined ? [] : buildTableVitalsRows(party.value)));
+// The resource maxima are what the features give, so they wait for the class rows and features to load; until then a resource
+// row would read as nothing rather than as a guess.
+const rows = computed(() => {
+  if (party.value === undefined) return [];
+  const poolsByMember = new Map(grants.ready.value ? party.value.map((m) => [m.id, grants.poolsFor(m)] as const) : []);
+  return buildTableVitalsRows(party.value, poolsByMember);
+});
 
 /** Ordinary Spellcasting slots get no
  *  label — matches the reading `PlayerMySpells.vue` already uses for pips. */

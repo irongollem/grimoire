@@ -9,8 +9,6 @@ import { ELDRITCH_INVOCATIONS_MAP } from "@/data/eldritchInvocations";
 import type { AbilityKey } from "@/rules/characterCreation";
 import type { FeatureGrants } from "@/rules/features/mechanics.types";
 import {
-  classResourcesChanged,
-  type StoredClassResources,
 } from "@/rules/features/characterFeatures";
 import {
   applyAbilityScoreIncreases,
@@ -100,8 +98,6 @@ export interface BuildLevelUpPayloadInput {
   existingClassOptions: { id: string; class_name: string; levels: number; is_primary?: boolean }[];
   /** Everything the level's choices resolved to; see `resolveLevelPicks`. */
   picks: ResolvedPicks;
-  /** The `class_resources` the character holds once the level lands, from the projected pools. */
-  classResources: StoredClassResources;
   subclassInput: string;
   subclassDefinitionId: string | null;
   selectedSpellIds: Set<string>;
@@ -144,7 +140,7 @@ export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPay
     member, nextLevel, hpGain, newHitDiceCount,
     needsSubclassChoice,
     isAddingNewClass, newClassProficiencyGrants, memberClass,
-    chosenExistingEntry, existingClassOptions, picks, classResources,
+    chosenExistingEntry, existingClassOptions, picks,
     subclassInput, subclassDefinitionId,
     selectedSpellIds, selectedCantripIds, newClassName,
     newClassDefinitionId, newClassDefinitionKind,
@@ -179,8 +175,6 @@ export function buildLevelUpPayload(input: BuildLevelUpPayloadInput): LevelUpPay
     update.max_hp = (update.max_hp as number) + retroHp;
     update.current_hp = (update.current_hp as number) + retroHp;
   }
-
-  if (classResourcesChanged(member.class_resources, classResources)) update.class_resources = classResources;
 
   // A subclass is its definition: a name with no definition id cannot be
   // stored, so it stays out of level_choices as well as the class row. The pick

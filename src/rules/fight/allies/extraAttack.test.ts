@@ -18,7 +18,7 @@ function sheetOf(granted: readonly GrantedFeature[], ruleset: RulesetKey, choice
     members: [{
       id: "pm-1", ruleset, class_choices: choices,
       str: 14, dex: 14, con: 12, int: 10, wis: 10, cha: 16, proficiency_bonus: 3, saving_throw_proficiencies: [], speed: 30, levels_spent: levels, custom_attacks: [], spell_slots: [],
-      wildshape_state: null,
+      wildshape_state: null, resources_used: {},
     }],
     inventory: [], items: [], beasts: [], casting: NO_CASTING,
     granted: { "pm-1": granted },

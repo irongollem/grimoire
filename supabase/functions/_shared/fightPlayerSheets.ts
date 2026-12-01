@@ -55,7 +55,7 @@ export async function loadPlayerSheets(admin: SupabaseClient, campaignId: string
   // `level`, `proficiency_bonus` and `spell_slots` are computed fields (the slots are derived from the class rows, #1323), so they are named.
   const { data: members, error: memberError } = await admin
     .from("party_members")
-    .select("id, ruleset, class_choices, level_choices, species_id, subrace, background_id, str, dex, con, int, wis, cha, proficiency_bonus, saving_throw_proficiencies, wildshape_state, speed, level, custom_attacks, spell_slots, class_resources, skill_proficiencies")
+    .select("id, ruleset, class_choices, level_choices, species_id, subrace, background_id, str, dex, con, int, wis, cha, proficiency_bonus, saving_throw_proficiencies, wildshape_state, speed, level, custom_attacks, spell_slots, resources_used, skill_proficiencies")
     .eq("campaign_id", campaignId)
     .in("id", memberIds);
   if (memberError) throw new Error(`party_members: ${memberError.message}`);

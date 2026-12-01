@@ -15,7 +15,7 @@ function sheetOf(granted: readonly GrantedFeature[], over: { ruleset?: RulesetKe
     members: [{
       id: "pm-1", ruleset: over.ruleset ?? "2014", class_choices: over.choices ?? {},
       str: over.str ?? 16, dex: over.dex ?? 14, con: 12, int: 10, wis: 10, cha: 10, proficiency_bonus: 3, saving_throw_proficiencies: [], speed: 30, levels_spent: over.levels ?? 5, custom_attacks: [], spell_slots: [],
-      wildshape_state: null, ...(over.resources === undefined ? {} : { class_resources: over.resources as never }),
+      wildshape_state: null, resources_used: over.resources === undefined ? {} : over.resources as never,
     }],
     inventory: [], items: [], beasts: [], casting: NO_CASTING,
     granted: { "pm-1": granted },
@@ -47,7 +47,7 @@ describe("selfHeal: a Bonus Action whose effect heals", () => {
   // Bug caught: the heal found by name (a row named Second Wind with no effect healing), or offered with no use left, or for an Action rather than a Bonus Action.
   it("offers nothing for the name without the data, with no use left, or for another kind of action", () => {
     expect(selfHeal(sheetOf([homebrew("Second Wind", { activation: "bonus_action", uses: uses("sw", 1) }, 5)]), "pm-1")).toBeNull();
-    expect(selfHeal(sheetOf(official("2014", [{ className: "Fighter", levels: 5 }]), { resources: { second_wind: { current: 0, max: 1, rest: "short" } } }), "pm-1")).toBeNull();
+    expect(selfHeal(sheetOf(official("2014", [{ className: "Fighter", levels: 5 }]), { resources: { second_wind: { used: 1, rest: "short" } } }), "pm-1")).toBeNull();
     expect(selfHeal(sheetOf([homebrew("Mend", { activation: "action", uses: uses("mend", 1), effect: { kind: "heal", dice: { "1": "1d8" } } }, 5)]), "pm-1")).toBeNull();
   });
 });
@@ -63,7 +63,7 @@ describe("extraActionFeature: an effect that is one more action", () => {
   it("is the data's, with a use left", () => {
     expect(extraActionFeature(sheetOf([homebrew("Surge of Will", { uses: uses("will", 1), effect: { kind: "extra_action" } }, 2)]), "pm-1")?.granted.feature.name).toBe("Surge of Will");
     expect(extraActionFeature(sheetOf([homebrew("Action Surge", { uses: uses("surge", 1) }, 2)]), "pm-1")).toBeNull();
-    expect(extraActionFeature(sheetOf([homebrew("Surge of Will", { uses: uses("will", 1), effect: { kind: "extra_action" } }, 2)], { resources: { will: { current: 0, max: 1, rest: "short" } } }), "pm-1")).toBeNull();
+    expect(extraActionFeature(sheetOf([homebrew("Surge of Will", { uses: uses("will", 1), effect: { kind: "extra_action" } }, 2)], { resources: { will: { used: 1, rest: "short" } } }), "pm-1")).toBeNull();
   });
 });
 
@@ -78,7 +78,7 @@ describe("strikeActions: Bonus Actions of unarmed strikes", () => {
 
   // The costed one needs its pool: no Ki left, no Flurry. Bug caught: the pool ignored.
   it("offers the costed strikes only while the pool has points", () => {
-    const spent = sheetOf(official("2014", [{ className: "Monk", levels: 5 }]), { resources: { ki_points: { current: 0, max: 5, rest: "short" } } });
+    const spent = sheetOf(official("2014", [{ className: "Monk", levels: 5 }]), { resources: { ki_points: { used: 5, rest: "short" } } });
     expect(strikeActions(spent, "pm-1").map((a) => a.name)).toEqual(["Martial Arts"]);
   });
 
@@ -91,8 +91,8 @@ describe("strikeActions: Bonus Actions of unarmed strikes", () => {
     }, 3);
     const sheets = sheetOf([dear]);
     const ref = { featureId: dear.feature.id, action: "Dear Strike" };
-    expect(featureSpend(sheets, "pm-1", ref)).toMatchObject({ ki_points: { current: 2, max: 4 } });
-    const low = sheetOf([dear], { resources: { ki_points: { current: 1, max: 4, rest: "short" } } });
+    expect(featureSpend(sheets, "pm-1", ref)).toEqual({ used: { ki_points: { used: 2, rest: "short" } }, key: "ki_points", max: 4 });
+    const low = sheetOf([dear], { resources: { ki_points: { used: 3, rest: "short" } } });
     expect(featureReady(featureUse(low, "pm-1", ref))).toBe(false);
   });
 
@@ -147,8 +147,8 @@ describe("conditionToggle: a toggle that gives a condition", () => {
     expect(toggle).not.toBeNull();
     const ref = (toggle as NonNullable<typeof toggle>).ref;
     expect(featureReady(featureUse(sheets, "pm-1", ref))).toBe(true);
-    expect(featureSpend(sheets, "pm-1", ref)).toMatchObject({ rage_uses: { current: 2 } });
-    const empty = rageSheet("2014", { resources: { rage_uses: { current: 0, max: 3, rest: "long" } } });
+    expect(featureSpend(sheets, "pm-1", ref)).toMatchObject({ used: { rage_uses: { used: 1 } }, key: "rage_uses", max: 3 });
+    const empty = rageSheet("2014", { resources: { rage_uses: { used: 3, rest: "long" } } });
     expect(featureReady(featureUse(empty, "pm-1", ref))).toBe(false);
   });
 

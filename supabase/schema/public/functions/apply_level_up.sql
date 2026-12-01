@@ -159,7 +159,6 @@ begin
     "int" = case when p_member_update ? 'int' then (p_member_update->>'int')::int else "int" end,
     wis = case when p_member_update ? 'wis' then (p_member_update->>'wis')::int else wis end,
     cha = case when p_member_update ? 'cha' then (p_member_update->>'cha')::int else cha end,
-    class_resources = case when p_member_update ? 'class_resources' then p_member_update->'class_resources' else class_resources end,
     class_choices = case when p_member_update ? 'class_choices' then p_member_update->'class_choices' else class_choices end,
     level_choices = case when p_member_update ? 'level_choices' then p_member_update->'level_choices' else level_choices end,
     skill_proficiencies = case when p_member_update ? 'skill_proficiencies' then p_member_update->'skill_proficiencies' else skill_proficiencies end,

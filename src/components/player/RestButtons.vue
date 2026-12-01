@@ -58,7 +58,7 @@ async function onRestConfirm(update: PartyMemberUpdate) {
   resting.value = true;
   try {
     if (completedRest) {
-      // spell_slots/class_resources are restored server-side by takeSpellcastingRest,
+      // spell_slots/resources_used are restored server-side by takeSpellcastingRest,
       // and RestDialog no longer emits them — update carries only non-spell fields.
       await updateMember({ id: props.member.id, update });
       await takeSpellcastingRest({ partyMemberId: props.member.id, rest: completedRest });

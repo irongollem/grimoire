@@ -75,7 +75,7 @@ begin
   v_turn_key := private.active_turn_key(v_member.campaign_id);
   v_sorcerer_level := public.sorcerer_level(v_member);
   v_choices := coalesce(v_member.class_choices, '{}'::jsonb);
-  v_resources := coalesce(v_member.class_resources, '{}'::jsonb);
+  v_resources := v_member.resources_used;
   v_metamagic_count := coalesce(array_length(p_metamagic_names, 1), 0);
 
   if v_grant.source_type = 'class' then
@@ -254,10 +254,10 @@ begin
       end if;
     end loop;
 
-    v_sp_current := coalesce((v_resources #>> '{sorcery_points,current}')::integer, 0);
+    v_sp_current := private.sorcery_points_left(v_member);
     if v_sp_current < v_sp_total then raise exception 'Not enough Sorcery Points'; end if;
     if v_sp_total > 0 then
-      v_resources := jsonb_set(v_resources, '{sorcery_points,current}', to_jsonb(v_sp_current - v_sp_total), false);
+      v_resources := private.resource_spent(v_resources, 'sorcery_points', v_sp_total, v_sorcerer_level, 'long', null);
     end if;
   end if;
 
@@ -313,14 +313,14 @@ begin
   end if;
 
   update public.party_members
-    set class_resources = v_resources,
+    set resources_used = v_resources,
         class_choices = v_choices,
         concentration = v_concentration
     where id = p_party_member_id;
 
   v_result := jsonb_build_object(
     'spell_slots', v_slots,
-    'class_resources', v_resources,
+    'resources_used', v_resources,
     'concentration', v_concentration,
     'metamagic_cost', v_sp_total,
     'arcane_apotheosis_free', v_free_used,

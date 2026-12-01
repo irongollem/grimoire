@@ -141,6 +141,72 @@ export function useSetSpellSlotUsed() {
   });
 }
 
+type ResourceAnswer = Pick<PartyMember, "resources_used" | "class_choices">;
+
+function isResourceAnswer(value: Json | null): value is Json & ResourceAnswer {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    && typeof value.resources_used === "object" && value.resources_used !== null && !Array.isArray(value.resources_used)
+    && typeof value.class_choices === "object" && value.class_choices !== null && !Array.isArray(value.class_choices);
+}
+
+/**
+ * What a character has spent of one feature pool (`use_resource`): the only way a use is written, since `resources_used` is not
+ * writable with the row. `by` is added to what is spent (negative gives back); the server refuses a spend past `max`, adds to the
+ * count under a row lock so two tabs spending at once both land, and, with `toggle`, switches that `<key>_active` choice in the
+ * same call so a toggle that costs uses cannot pay without switching or switch without paying. It answers with the spent uses
+ * and the class choices, which go straight into the cached rows.
+ */
+export function useResource() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      partyMemberId,
+      key,
+      by,
+      max,
+      rest,
+      shortRestRegain,
+      toggle,
+      on,
+    }: {
+      partyMemberId: string;
+      key: string;
+      by: number;
+      max: number;
+      rest: "short" | "long";
+      shortRestRegain?: number;
+      toggle?: string;
+      on?: boolean;
+    }) => {
+      const { data, error } = await supabase
+        .rpc("use_resource", {
+          p_member_id: partyMemberId,
+          p_key: key,
+          p_by: by,
+          p_max: max,
+          p_rest: rest,
+          p_short_rest_regain: shortRestRegain,
+          p_toggle: toggle,
+          p_on: on,
+        });
+      if (error) throw error;
+      if (!isResourceAnswer(data)) throw new Error("use_resource answered with something else than the spent uses and the class choices.");
+      return data;
+    },
+    onSuccess: (answer, { partyMemberId }) => {
+      const put = (rows: unknown) =>
+        Array.isArray(rows)
+          ? rows.map((row: PartyMember) =>
+              row.id === partyMemberId ? { ...row, resources_used: answer.resources_used, class_choices: answer.class_choices } : row)
+          : rows;
+      queryClient.setQueriesData({ queryKey: [QUERY_KEY] }, put);
+      queryClient.setQueriesData({ queryKey: [MY_CHARS_KEY] }, put);
+      void queryClient.invalidateQueries({ queryKey: [QUERY_KEY] });
+      void queryClient.invalidateQueries({ queryKey: [MY_CHARS_KEY] });
+    },
+  });
+}
+
 /** Atomic cast mutation: slot, Metamagic, and concentration commit together. */
 export function useCastCharacterSpell() {
   const queryClient = useQueryClient();
@@ -241,7 +307,7 @@ export function useConvertSorceryPoints() {
         p_slot_level: slotLevel,
         p_slot_pool: pool,
       }).overrideTypes<
-        { spell_slots: SpellSlotEntry[]; class_resources: PartyMember["class_resources"] },
+        { spell_slots: SpellSlotEntry[]; resources_used: PartyMember["resources_used"] },
         { merge: false }
       >();
       if (error) throw error;

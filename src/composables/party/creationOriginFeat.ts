@@ -1,5 +1,4 @@
 import { applyLevelChoices } from "@/rules/features/levelUpChoices";
-import type { StoredClassResources } from "@/rules/features/characterFeatures";
 import type { AbilityKey } from "@/rules/characterCreation";
 import type { FeatureGrants } from "@/rules/features/mechanics.types";
 import { applyMasteryChanges, applySkillChanges, type ResolvedPicks } from "@/levelup/levelPicks";
@@ -25,7 +24,6 @@ export interface OriginFeatInput {
   /** Fixed grants of the origin feat. */
   featureGrants: readonly (FeatureGrants | undefined)[];
   featureSpells: Omit<FeatureSpellInput, "existingSpellIds">;
-  classResources: StoredClassResources;
 }
 
 export interface OriginFeatWrites {
@@ -34,7 +32,6 @@ export interface OriginFeatWrites {
   tool_proficiencies: string[];
   languages: string[];
   weapon_masteries: string[];
-  class_resources: StoredClassResources;
   scores: Record<AbilityKey, number>;
   /** `character_spells` rows (feat source), written after the character row exists. */
   spellRows: SpellRow[];
@@ -59,7 +56,6 @@ export function originFeatWrites(input: OriginFeatInput): OriginFeatWrites {
     tool_proficiencies: grants.tools,
     languages: grants.languages,
     weapon_masteries: applyMasteryChanges(input.masteries, picks.masteries, "apply"),
-    class_resources: input.classResources,
     scores,
     spellRows: featureSpellRows({ ...input.featureSpells, existingSpellIds: new Set() }).rows,
   };

@@ -376,7 +376,6 @@ export function useCharacterCreationForm() {
     // party". Carried through unmodified; nothing in this form edits it.
     current_location_id: m?.current_location_id ?? null,
     carry_capacity_override: m?.carry_capacity_override ?? null,
-    class_resources:  m?.class_resources ?? {},
     class_choices:    m?.class_choices ?? {},
     active_infusions: m?.active_infusions ?? [],
     custom_attacks: m?.custom_attacks ?? [],
@@ -652,7 +651,6 @@ export function useCharacterCreationForm() {
         picks: originFeatChoices.resolved.value,
         featureGrants: originFeatChoices.featureGrants.value,
         featureSpells: originFeatChoices.featureSpells.value,
-        classResources: originFeatChoices.classResources.value,
       });
       const { unspent_levels, ...start } = classlessStart({ scores: origin.scores, speed: derivedSpeed.value });
 
@@ -670,7 +668,6 @@ export function useCharacterCreationForm() {
         tool_proficiencies: origin.tool_proficiencies,
         languages: origin.languages,
         weapon_masteries: origin.weapon_masteries,
-        class_resources: origin.class_resources,
         unspent_levels,
         ruleset,
         ...resolveCharacterPlacement({

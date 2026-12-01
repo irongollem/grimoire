@@ -1,5 +1,5 @@
 import type { UsesCost } from "./mechanics.types.ts";
-import type { ResourcePool, StoredClassResources } from "./characterFeatures.ts";
+import { restOf, type ResourcePool, type ResourcesUsed } from "./characterFeatures.ts";
 
 /**
  * Spending and restoring a feature's uses (#976). Pure: the sheet, the Actions
@@ -15,16 +15,17 @@ import type { ResourcePool, StoredClassResources } from "./characterFeatures.ts"
 export type Remaining = number | "unlimited" | null;
 
 /** What is left of a pool: a number, "unlimited", or null when the character has no such pool. */
-export function remainingUses(stored: StoredClassResources, pools: readonly ResourcePool[], key: string): Remaining {
+export function remainingUses(used: ResourcesUsed, pools: readonly ResourcePool[], key: string): Remaining {
   const pool = pools.find(p => p.key === key);
   if (!pool) return null;
   if (pool.max === "unlimited") return "unlimited";
-  const entry = stored[key];
-  return entry ? entry.current : pool.max;
+  const entry = Object.hasOwn(used, key) ? used[key] : undefined;
+  // A max lowered below what was spent (a level undone) leaves nothing, never a negative count.
+  return entry ? Math.max(0, pool.max - entry.used) : pool.max;
 }
 
-export function canPay(stored: StoredClassResources, pools: readonly ResourcePool[], cost: UsesCost): boolean {
-  const left = remainingUses(stored, pools, cost.key);
+export function canPay(used: ResourcesUsed, pools: readonly ResourcePool[], cost: UsesCost): boolean {
+  const left = remainingUses(used, pools, cost.key);
   if (left === null) return false;
   return left === "unlimited" || left >= cost.amount;
 }
@@ -40,37 +41,34 @@ export function unpayableReason(left: Remaining, label: string): string {
   return left === null ? `${label} not available` : `No ${label} left`;
 }
 
-/** The stored resources after paying `cost`. Throws when it cannot be paid, so a caller cannot spend into the negative. */
-export function payCost(stored: StoredClassResources, pools: readonly ResourcePool[], cost: UsesCost): StoredClassResources {
-  if (!canPay(stored, pools, cost)) {
+/** What is spent after paying `cost`. Throws when it cannot be paid, so a caller cannot spend past the max. */
+export function payCost(used: ResourcesUsed, pools: readonly ResourcePool[], cost: UsesCost): ResourcesUsed {
+  if (!canPay(used, pools, cost)) {
     throw new Error(`Not enough ${pools.find(p => p.key === cost.key)?.label ?? cost.key} left`);
   }
   const pool = pools.find(p => p.key === cost.key);
-  if (!pool || pool.max === "unlimited") return stored;
-  const entry = stored[cost.key];
-  const current = entry ? entry.current : pool.max;
+  if (!pool || pool.max === "unlimited") return used;
+  const entry = Object.hasOwn(used, cost.key) ? used[cost.key] : undefined;
   return {
-    ...stored,
+    ...used,
     [cost.key]: {
-      current: current - cost.amount,
-      max: pool.max,
-      rest: entry ? entry.rest : pool.recharge === "short" || pool.recharge === "turn" ? "short" : "long",
+      used: (entry ? entry.used : 0) + cost.amount,
+      rest: entry ? entry.rest : restOf(pool.recharge),
       ...(pool.shortRestRegain !== null ? { short_rest_regain: pool.shortRestRegain } : {}),
     },
   };
 }
 
-/** Gives back `amount` uses, never above the pool's max. A pool the character lacks is left alone. */
-export function restoreUses(
-  stored: StoredClassResources,
-  pools: readonly ResourcePool[],
-  key: string,
-  amount: number,
-): StoredClassResources {
+/** Gives back `amount` uses, never below none spent; the entry goes when nothing is spent. A pool the character lacks is left alone. */
+export function restoreUses(used: ResourcesUsed, pools: readonly ResourcePool[], key: string, amount: number): ResourcesUsed {
   const pool = pools.find(p => p.key === key);
-  const entry = stored[key];
-  if (!pool || pool.max === "unlimited" || !entry) return stored;
-  return { ...stored, [key]: { ...entry, current: Math.min(pool.max, entry.current + amount) } };
+  const entry = Object.hasOwn(used, key) ? used[key] : undefined;
+  if (!pool || pool.max === "unlimited" || !entry) return used;
+  const left = entry.used - amount;
+  if (left <= 0) {
+    return Object.fromEntries(Object.entries(used).filter(([k]) => k !== key));
+  }
+  return { ...used, [key]: { ...entry, used: left } };
 }
 
 /** The class choices with a toggle switched. The rest RPC switches every `<key>_active` off. */

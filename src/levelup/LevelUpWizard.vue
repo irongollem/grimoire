@@ -366,7 +366,7 @@ const weaponProficiencies = computed(() => {
 });
 
 const {
-  featuresById, isLoading: featuresLoading, gained, scaling, pools, due, swapOffers, optionContext, resolved, classResources,
+  featuresById, isLoading: featuresLoading, gained, scaling, pools, due, swapOffers, optionContext, resolved,
   spellVariantFor, featureGrants, featureSpells, hpMaxRise,
 } = useLevelUpFeatures({
   member: () => props.member,
@@ -498,7 +498,6 @@ const { confirm, error, isPending } = useLevelUpConfirm({
   newHitDiceCount,
   needsSubclassChoice,
   picks: resolved,
-  classResources,
   isAddingNewClass,
   newClassProficiencyGrants,
   memberClass,

@@ -7,7 +7,7 @@ import { boundedFloor, ownFloor, trustedFloor } from "./rollFloor";
 
 const row = (over: Partial<PlayerSheetRow> = {}): PlayerSheetRow => ({
   id: "pm1", ruleset: "2014", class_choices: {},
-  str: 10, dex: 14, con: 14, int: 10, wis: 10, cha: 10, proficiency_bonus: 2, saving_throw_proficiencies: [], wildshape_state: null, speed: 30, levels_spent: 11, custom_attacks: [], spell_slots: [],
+  str: 10, dex: 14, con: 14, int: 10, wis: 10, cha: 10, proficiency_bonus: 2, saving_throw_proficiencies: [], wildshape_state: null, speed: 30, levels_spent: 11, custom_attacks: [], spell_slots: [], resources_used: {},
   ...over,
 });
 // Reliable Talent (PHB 2014 Rogue 11): a roll of 9 or lower on a check made with a proficient skill counts as 10.

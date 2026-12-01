@@ -19,7 +19,7 @@ import { occluders } from "../../../src/lib/battlemap/occlusion";
 import type { Item } from "../../../src/types/item.types";
 import type { PartyInventoryItem } from "../../../src/types/inventory.types";
 import type { SpellSlotEntry } from "../../../src/types/party.types";
-import type { StoredClassResources } from "../../../src/rules/features/characterFeatures";
+import type { ResourcesUsed } from "../../../src/rules/features/characterFeatures";
 import type { FeatureMechanics } from "../../../src/rules/features/mechanics.types.ts";
 import type { CharacterClass } from "../../../src/types/multiclass.types";
 import type { AllySpellRow } from "../../../src/rules/fight/playerSheet";
@@ -97,8 +97,8 @@ interface Harness {
   slotWrites: Array<{ memberId: string; slots: SpellSlotEntry[] }>;
   /** The uses each spend left on an ally's innate spell row, in order. */
   innateWrites: Array<{ memberId: string; spellRowId: string; remaining: number }>;
-  /** The `class_resources` each spend left on an ally's sheet, in order. */
-  resourceWrites: Array<{ memberId: string; resources: StoredClassResources }>;
+  /** The `resources_used` each spend left on an ally's sheet, in order. */
+  resourceWrites: Array<{ memberId: string; resources: ResourcesUsed }>;
   /** Swaps what the server reads of the player characters from now on (their sheet edited between two batches). */
   replacePlayers: (players: PlayerSheets) => void;
   /** The next `writes` writes of an ally's spell slots fail, then the sheet is back. */
@@ -368,12 +368,12 @@ function harness(
           slots[i] = { ...slots[i], used: slots[i].used + 1 };
         }
       }
-      const resources = structuredClone(member.class_resources === undefined ? {} : member.class_resources);
-      for (const { key: pool, count, fresh } of spend.resources) {
-        const entry = Object.hasOwn(resources, pool) ? resources[pool] : (fresh as StoredClassResources[string]);
-        resources[pool] = { ...entry, current: Math.max(entry.current - count, 0) };
+      const resources = structuredClone(member.resources_used);
+      for (const { key: pool, count, max, rest, short_rest_regain } of spend.resources) {
+        const before = Object.hasOwn(resources, pool) ? resources[pool].used : 0;
+        resources[pool] = { used: Math.min(before + count, max), rest, ...(short_rest_regain === undefined ? {} : { short_rest_regain }) };
       }
-      sheets.members[at] = { ...member, spell_slots: slots, ...(spend.resources.length > 0 ? { class_resources: resources } : {}) };
+      sheets.members[at] = { ...member, spell_slots: slots, ...(spend.resources.length > 0 ? { resources_used: resources } : {}) };
       if (spend.slots.length > 0) {
         h.log.push("slots");
         h.slotWrites.push({ memberId: spend.memberId, slots: structuredClone(slots) });
@@ -1082,7 +1082,7 @@ const wornRow = (itemId: string, slot: string) =>
 const NESSA_IN_PLATE: PlayerSheets = sheetsOf({
   members: [{
     id: "pm-nessa", ruleset: "2014", class_choices: {},
-    str: 10, dex: 14, con: 14, int: 10, wis: 10, cha: 10, proficiency_bonus: 2, saving_throw_proficiencies: ["con"], wildshape_state: null, speed: 30, levels_spent: 1, custom_attacks: [], spell_slots: [],
+    str: 10, dex: 14, con: 14, int: 10, wis: 10, cha: 10, proficiency_bonus: 2, saving_throw_proficiencies: ["con"], wildshape_state: null, speed: 30, levels_spent: 1, custom_attacks: [], spell_slots: [], resources_used: {},
   }],
   inventory: [wornRow("chain", "body"), wornRow("shield", "off_hand")],
   items: [CHAIN_MAIL, SHIELD],
@@ -3054,7 +3054,7 @@ function tamSheets(over: { bare?: boolean; wildshape?: boolean; bear?: boolean; 
   return sheetsOf({
     members: [{
       id: "pm-tam", ruleset: "2014", class_choices: {},
-      str: 16, dex: 10, con: 12, int: 10, wis: 10, cha: 10, proficiency_bonus: 2, saving_throw_proficiencies: [], speed: 30, levels_spent: 1, custom_attacks: [], spell_slots: [],
+      str: 16, dex: 10, con: 12, int: 10, wis: 10, cha: 10, proficiency_bonus: 2, saving_throw_proficiencies: [], speed: 30, levels_spent: 1, custom_attacks: [], spell_slots: [], resources_used: {},
       wildshape_state: over.wildshape ? { monster_id: "m-bear", beast_name: "Brown Bear", beast_image_url: null, beast_hp: 34, beast_max_hp: 34, beast_ac: "11", beast_dex: 10 } : null,
     }],
     inventory: over.gear ?? (over.bare ? [] : [heldSword]),
@@ -3969,10 +3969,10 @@ const withClasses = (sheets: PlayerSheets, ...classes: CharacterClass[]): Player
   const withRows = { ...sheets, casting: { ...sheets.casting, classes } };
   return { ...withRows, granted: grantedForSheet(withRows) };
 };
-/** What the sheet's `class_resources` hold for one pool: `current` of `max`. */
-const pool = (key: string, current: number, max: number, rest: "short" | "long" = "short") => ({ [key]: { current, max, rest } });
-/** The sheet with the pools it holds (a feature with no pool stored reads full, as on the sheet). */
-const withResources = (sheets: PlayerSheets, resources: NonNullable<PlayerSheets["members"][number]["class_resources"]>): PlayerSheets => ({ ...sheets, members: sheets.members.map((m) => ({ ...m, class_resources: resources })) });
+/** What the sheet's `resources_used` hold for one pool that has `current` of `max` left. */
+const pool = (key: string, current: number, max: number, rest: "short" | "long" = "short") => ({ [key]: { used: max - current, rest } });
+/** The sheet with the uses it has spent (a feature with nothing spent reads full, as on the sheet). */
+const withResources = (sheets: PlayerSheets, resources: ResourcesUsed): PlayerSheets => ({ ...sheets, members: sheets.members.map((m) => ({ ...m, resources_used: resources })) });
 /** Extra Attack tests are about the Attack action: the Fighter's Action Surge is spent so the picker does not double the turn. */
 const noSurge = { ...pool("action_surge", 0, 1), ...pool("second_wind", 0, 1) };
 const rogueSheets = (...classes: CharacterClass[]) => withClasses(tamSheets({ gear: [daggers(1)], items: [DAGGER] }), ...classes);
@@ -4023,7 +4023,9 @@ describe("take_turn: an ally's Extra Attack", () => {
 
   // PHB 2014 "Fighter" table: four attacks at 20th level. Bug caught: the cap stopping at three.
   it("fails if a 20th-level Fighter does not make four attacks", async () => {
-    const h = harness(allyFight(), { sources: SOURCES, players: withResources(withClasses(tamSheets(), classRow("Fighter", 20)), noSurge), map: mapOf(), dieFaces: [8, 4, 9, 3, 10, 2, 11, 1] });
+    // A 20th-level Fighter holds two Action Surges (PHB 2014, from 17th level): both spent, or the picker would surge.
+    const bothSurgesSpent = { ...noSurge, ...pool("action_surge", 0, 2) };
+    const h = harness(allyFight(), { sources: SOURCES, players: withResources(withClasses(tamSheets(), classRow("Fighter", 20)), bothSurgesSpent), map: mapOf(), dieFaces: [8, 4, 9, 3, 10, 2, 11, 1] });
     await runBatch(batch("b", tamTurn()), h.deps);
     expect(hpOf(stored(h), "victim")).toBe(40 - 7 - 6 - 5 - 4);
   });
@@ -4159,8 +4161,8 @@ describe("take_turn: an ally's Sneak Attack", () => {
 
 /** Tam's turn with a free Action and Bonus Action, hurt to `hp` of 20. */
 const hurtFight = (hp: number, over: Partial<RunCombatant> = {}) => allyFight({ hp, ...over });
-/** The written `class_resources` of Tam, the last write. */
-const writtenResources = (h: { resourceWrites: Array<{ memberId: string; resources: StoredClassResources }> }) => h.resourceWrites.at(-1)?.resources;
+/** The written `resources_used` of Tam, the last write. */
+const writtenResources = (h: { resourceWrites: Array<{ memberId: string; resources: ResourcesUsed }> }) => h.resourceWrites.at(-1)?.resources;
 
 describe("take_turn: an ally's critical range", () => {
   const row = (from: number, only: ("weapon" | "unarmed" | "spell")[] | undefined): PlayerSheets["granted"] => ({
@@ -4195,7 +4197,7 @@ describe("take_turn: an ally's Second Wind", () => {
     expect(result.effectFailures).toEqual([]);
     expect(combatantOf(stored(h), "tam")).toMatchObject({ hp: 15, bonus_used: true, action_used: true });
     expect(hpOf(stored(h), "victim")).toBe(33);
-    expect(writtenResources(h)).toEqual({ second_wind: { current: 0, max: 1, rest: "short" } });
+    expect(writtenResources(h)).toEqual({ second_wind: { used: 1, rest: "short" } });
     expect(h.log.indexOf("save")).toBeLessThan(h.log.indexOf("resources"));
   });
 
@@ -4207,7 +4209,7 @@ describe("take_turn: an ally's Second Wind", () => {
     sheets.granted = grantedForSheet(sheets);
     const h = harness(hurtFight(8), { sources: SOURCES, players: sheets, map: mapOf(), dieFaces: [6, 8, 4] });
     await runBatch(batch("b", tamTurn()), h.deps);
-    expect(writtenResources(h)).toEqual({ second_wind: { current: 1, max: 2, rest: "long", short_rest_regain: 1 } });
+    expect(writtenResources(h)).toEqual({ second_wind: { used: 1, rest: "long", short_rest_regain: 1 } });
   });
 
   // PHB 2014 "Exhaustion" 4: hit point maximum halved. Tam is at 8 of 20 (below half, so Second Wind, the control above), but with Exhaustion 4 his maximum is 10 and 8 is not below half
@@ -4235,7 +4237,7 @@ describe("take_turn: an ally's Second Wind", () => {
     };
     const healed = await run(held("Catch Breath", heal));
     expect(combatantOf(stored(healed), "tam")).toMatchObject({ hp: 16, bonus_used: true });
-    expect(writtenResources(healed)).toEqual({ catch_breath: { current: 0, max: 1, rest: "short" } });
+    expect(writtenResources(healed)).toEqual({ catch_breath: { used: 1, rest: "short" } });
     const nothing = await run(held("Second Wind", named));
     expect(combatantOf(stored(nothing), "tam")).toMatchObject({ hp: 8 });
     expect(writtenResources(nothing)).toBeUndefined();
@@ -4287,7 +4289,7 @@ describe("take_turn: an ally's Action Surge", () => {
     const result = await runBatch(batch("b", tamTurn()), h.deps);
     expect(result.effects[0]).toMatchObject({ turn: { optionId: "attack:actions:Action Surge (Longsword):victim" } });
     expect(hpOf(stored(h), "victim")).toBe(27);
-    expect(writtenResources(h)).toEqual({ action_surge: { current: 0, max: 1, rest: "short" } });
+    expect(writtenResources(h)).toEqual({ action_surge: { used: 1, rest: "short" } });
     expect(h.log.indexOf("save")).toBeLessThan(h.log.indexOf("resources"));
   });
 
@@ -4314,7 +4316,7 @@ describe("take_turn: an ally's Action Surge", () => {
   // (`Second Surge (Longsword)`), and pays its own pool. A row NAMED Action Surge with no such effect, on a class named Fighter, takes no additional action.
   // Bug caught: the surge found by the feature's name or the Fighter class.
   it.each([
-    { name: "a homebrew feature with the effect", feature: "Second Surge", effect: { kind: "extra_action" as const }, hp: 27, option: "attack:actions:Second Surge (Longsword):victim", written: { second_surge: { current: 0, max: 1, rest: "short" } } },
+    { name: "a homebrew feature with the effect", feature: "Second Surge", effect: { kind: "extra_action" as const }, hp: 27, option: "attack:actions:Second Surge (Longsword):victim", written: { second_surge: { used: 1, rest: "short" } } },
     { name: "a feature named Action Surge with no effect", feature: "Action Surge", effect: undefined, hp: 33, option: undefined, written: undefined },
   ])("takes the additional action of $name", async ({ feature, effect, hp, option, written }) => {
     const mechanics: FeatureMechanics = {
@@ -4347,7 +4349,7 @@ describe("take_turn: an ally's Rage", () => {
     await runBatch(batch("b", tamTurn()), h.deps);
     expect(combatantOf(stored(h), "tam")).toMatchObject({ bonus_used: true, conditions: [{ name: "Raging", ends: { kind: "rounds", remaining: 10 } }] });
     expect(hpOf(stored(h), "victim")).toBe(31);
-    expect(writtenResources(h)).toEqual({ rage_uses: { current: 1, max: 2, rest: "long" } });
+    expect(writtenResources(h)).toEqual({ rage_uses: { used: 1, rest: "long" } });
     expect(h.log.indexOf("save")).toBeLessThan(h.log.indexOf("resources"));
   });
 
@@ -4769,7 +4771,7 @@ describe("take_turn: an ally's Attack action with a mixed set of weapons", () =>
     const result = await runBatch(batch("b", tamTurn()), h.deps);
     expect(result.effects[0]).toMatchObject({ turn: { optionId: "attack:actions:Action Surge (Handaxe (thrown) + Dagger (thrown)):victim" } });
     expect(hpOf(stored(h), "victim")).toBe(29);
-    expect(writtenResources(h)).toEqual({ action_surge: { current: 0, max: 1, rest: "short" } });
+    expect(writtenResources(h)).toEqual({ action_surge: { used: 1, rest: "short" } });
   });
 });
 
@@ -4794,7 +4796,7 @@ describe("take_turn: an ally's Action Surge carries a cast", () => {
     expect(result.effects[0]).toMatchObject({ turn: { kind: "spell", optionId: "surge:spell:Fireball:3:victim+spell:Fireball:3:victim" } });
     expect(hpOf(stored(h), "victim")).toBe(24);
     expect(h.slotWrites.at(-1)).toEqual({ memberId: "pm-tam", slots: [{ level: 3, max: 2, used: 2, pool: "spellcasting" as const, recovery: "long" as const }] });
-    expect(writtenResources(h)).toEqual({ action_surge: { current: 0, max: 1, rest: "short" } });
+    expect(writtenResources(h)).toEqual({ action_surge: { used: 1, rest: "short" } });
     expect(combatantOf(stored(h), "tam").action_used).toBe(true);
   });
 
@@ -4844,7 +4846,7 @@ describe("take_turn: an ally Monk's Martial Arts and Flurry of Blows", () => {
     await runBatch(batch("b", tamTurn()), h.deps);
     expect(hpOf(stored(h), "victim")).toBe(25);
     expect(combatantOf(stored(h), "tam").bonus_used).toBe(true);
-    expect(writtenResources(h)).toEqual({ ki_points: { current: 1, max: 2, rest: "short" } });
+    expect(writtenResources(h)).toEqual({ ki_points: { used: 1, rest: "short" } });
     expect(h.log.indexOf("save")).toBeLessThan(h.log.indexOf("resources"));
   });
 
@@ -4853,7 +4855,7 @@ describe("take_turn: an ally Monk's Martial Arts and Flurry of Blows", () => {
   // that carry no such data (a label on the scaling, no effect on the action) leave the plain Strength strike: Str 10 is +2 to hit, d20 8 -> 10 misses AC 13 (40 stays), nothing written.
   // Bug caught: the die found by its label, or Flurry by its name, or the pool key hardcoded.
   it.each([
-    { name: "rows with the data", marked: true, hp: 25, written: { focus: { current: 1, max: 2, rest: "short" } } },
+    { name: "rows with the data", marked: true, hp: 25, written: { focus: { used: 1, rest: "short" } } },
     { name: "rows with only the names", marked: false, hp: 40, written: undefined },
   ])("strikes by the Martial Arts die and Flurry of $name", async ({ marked, hp, written }) => {
     const grant = (name: string, mechanics: FeatureMechanics, scalingValue: string | null) => ({ feature: { id: `hb-${name}`, name } as never, mechanics, scalingValue, grant: { kind: "class" as const, className: "Wayfarer", subclassName: null, classLevel: 2, levelsGained: [1] } });
@@ -4902,7 +4904,7 @@ describe("take_turn: an ally Monk's Martial Arts and Flurry of Blows", () => {
     const h = harness(allyFight(), { sources: SOURCES, players: withResources(withClasses(tamSheets(), classRow("Monk", 2)), {}), map: mapOf(), dieFaces: [8, 4, 9, 10] });
     await runBatch(batch("b", tamTurn()), h.deps);
     expect(hpOf(stored(h), "victim")).toBe(25);
-    expect(writtenResources(h)).toEqual({ ki_points: { current: 1, max: 2, rest: "short" } });
+    expect(writtenResources(h)).toEqual({ ki_points: { used: 1, rest: "short" } });
   });
 
   // The Flurry follows a strike that landed on someone: with the foe already down after the Attack action (5 hit points, a 5), no Ki is spent.
@@ -5015,7 +5017,7 @@ describe("take_turn: an ally Paladin's Divine Smite", () => {
     await runBatch(batch("b", tamTurn()), h.deps);
     expect(hpOf(stored(h), "victim")).toBe(25);
     expect(h.slotWrites).toEqual([]);
-    expect(writtenResources(h)).toEqual({ paladins_smite: { current: 0, max: 1, rest: "long" } });
+    expect(writtenResources(h)).toEqual({ paladins_smite: { used: 1, rest: "long" } });
     expect(combatantOf(stored(h), "tam").bonus_used).toBe(true);
   });
 

@@ -1181,7 +1181,7 @@ export const ENTITY_REGISTRY: Record<string, EntityDef> = {
         flaws: { type: "text" },
         notes: { type: "text" },
         // Not writable: `skill_proficiencies`, `spell_slots_used`, `temporary_spell_slots` (`spell_slots` is a computed field:
-        // the database derives the maxima from the class rows and nothing writes it), `class_resources`,
+        // the database derives the maxima from the class rows and nothing writes it), `resources_used` (spent feature uses, written by `use_resource`),
         // `class_choices`, `level_choices`, `custom_attacks`, `wildshape_state`.
         // These are live sheet state the runner and the level-up flow own, and a
         // blind overwrite of one desynchronises a character mid-session.

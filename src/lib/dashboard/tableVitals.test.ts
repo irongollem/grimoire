@@ -1,6 +1,16 @@
 import { describe, it, expect } from "vitest";
 import type { PartyMember } from "@/types/party.types";
-import { buildTableVitalsRows } from "./tableVitals";
+import type { ResourcePool } from "@/rules/features/characterFeatures";
+import { buildTableVitalsRows as build } from "./tableVitals";
+
+const pool = (key: string, label: string, max: number | "unlimited", recharge: ResourcePool["recharge"] = "long"): ResourcePool =>
+  ({ key, label, max, recharge, shortRestRegain: null, pool: false, sources: [label] });
+const bardic = pool("bardic_inspiration", "Bardic Inspiration", 3, "short");
+const ki = pool("ki", "Ki", 5, "short");
+
+/** The rows with the pools each member holds, by member id. */
+const buildTableVitalsRows = (members: PartyMember[], pools: Record<string, ResourcePool[]> = {}) =>
+  build(members, new Map(Object.entries(pools)));
 
 /** A minimally valid `PartyMember` — every required column filled with an
  *  inert default so each test only has to override the jsonb fields it's
@@ -56,7 +66,7 @@ function member(overrides: Partial<PartyMember> = {}): PartyMember {
     current_location_id: null,
     days_without_food: 0,
     carry_capacity_override: null,
-    class_resources: {},
+    resources_used: {},
     class_choices: {},
     active_infusions: [],
     custom_attacks: [],
@@ -89,11 +99,10 @@ describe("buildTableVitalsRows", () => {
   });
 
   it("shows a member with resources but no spell slots", () => {
-    const rows = buildTableVitalsRows([
-      member({
-        class_resources: { bardic_inspiration: { current: 2, max: 3, rest: "short" } },
-      }),
-    ]);
+    const rows = buildTableVitalsRows(
+      [member({ resources_used: { bardic_inspiration: { used: 1, rest: "short" } } })],
+      { "pm-1": [bardic] },
+    );
     expect(rows).toEqual([
       {
         id: "pm-1",
@@ -155,41 +164,33 @@ describe("buildTableVitalsRows", () => {
     expect(rows).toEqual([]);
   });
 
-  it("treats an array class_resources blob (wrong shape) as no resources", () => {
-    const rows = buildTableVitalsRows([
-      member({
-        class_resources: ["ki"] as unknown as PartyMember["class_resources"],
-        spell_slots: [{ level: 1, max: 2, used: 0, pool: "spellcasting", recovery: "long" }],
-      }),
-    ]);
-    expect(rows[0]!.resources).toEqual([]);
+  // Bug caught: the DM's card showed nothing for a pool nobody had spent from, because the maximum came from what the row stored.
+  it("shows a pool nothing has been spent from at its full maximum", () => {
+    const rows = buildTableVitalsRows([member()], { "pm-1": [ki] });
+    expect(rows[0]!.resources).toEqual([{ key: "ki", label: "Ki", current: 5, max: 5, rest: "short" }]);
   });
 
-  it("filters a class_resources entry with a malformed value", () => {
-    const rows = buildTableVitalsRows([
-      member({
-        class_resources: {
-          ki: { current: 2, max: 4, rest: "short" },
-          rage: { current: "two", max: 3, rest: "long" } as unknown as { current: number; max: number; rest: "short" | "long" },
-          uses: { current: 1, max: 2, rest: "weekly" as unknown as "short" | "long" },
-        },
-      }),
-    ]);
-    expect(rows[0]!.resources).toEqual([{ key: "ki", label: "Ki", current: 2, max: 4, rest: "short" }]);
+  // Bug caught: a level taken back left "-1 / 4" on the DM's card, because the spent count outlived the maximum.
+  it("reads none left, not a negative count, when more is spent than the maximum", () => {
+    const rows = buildTableVitalsRows([member({ resources_used: { ki: { used: 7, rest: "short" } } })], { "pm-1": [{ ...ki, max: 4 }] });
+    expect(rows[0]!.resources[0]!.current).toBe(0);
   });
 
-  it("labels every underscore in a resource key as a space", () => {
-    const rows = buildTableVitalsRows([
-      member({ class_resources: { second_wind_charges: { current: 1, max: 1, rest: "short" } } }),
-    ]);
-    expect(rows[0]!.resources[0]!.label).toBe("Second Wind Charges");
-  });
-
-  it("drops a resource whose max is zero, like a zero-max slot", () => {
-    const rows = buildTableVitalsRows([
-      member({ class_resources: { ki: { current: 0, max: 0, rest: "short" } } }),
-    ]);
+  // Bug caught: unlimited Rage (2014 level 20) had no number to show and printed "NaN" or "0/0".
+  it("shows no row for an unlimited pool, nor for one with a maximum of zero", () => {
+    const rows = buildTableVitalsRows([member()], { "pm-1": [pool("rage", "Rage", "unlimited", "long"), pool("none", "None", 0)] });
     expect(rows).toEqual([]);
+  });
+
+  it("labels a pool by its own label and records the rest it comes back on", () => {
+    const rows = buildTableVitalsRows([member()], { "pm-1": [pool("second_wind_charges", "Second Wind", 1, "short"), pool("rage", "Rage", 3)] });
+    expect(rows[0]!.resources.map((r) => [r.label, r.rest])).toEqual([["Second Wind", "short"], ["Rage", "long"]]);
+  });
+
+  // Bug caught: one member's pools were shown on another's row.
+  it("gives each member only the pools held under its own id", () => {
+    const rows = buildTableVitalsRows([member({ id: "a", name: "A" }), member({ id: "b", name: "B" })], { b: [ki] });
+    expect(rows.map((r) => r.id)).toEqual(["b"]);
   });
 
   it("never shows negative slots remaining when used exceeds max", () => {
@@ -234,12 +235,8 @@ describe("buildTableVitalsRows", () => {
   it("only rows members with something to show, preserving party order", () => {
     const nothing = member({ id: "pm-empty", name: "Bystander" });
     const caster = member({ id: "pm-caster", name: "Caster", spell_slots: [{ level: 1, max: 2, used: 1, pool: "spellcasting", recovery: "long" }] });
-    const monk = member({
-      id: "pm-monk",
-      name: "Monk",
-      class_resources: { ki: { current: 3, max: 5, rest: "short" } },
-    });
-    const rows = buildTableVitalsRows([nothing, caster, monk]);
+    const monk = member({ id: "pm-monk", name: "Monk", resources_used: { ki: { used: 2, rest: "short" } } });
+    const rows = buildTableVitalsRows([nothing, caster, monk], { "pm-monk": [ki] });
     expect(rows.map((r) => r.id)).toEqual(["pm-caster", "pm-monk"]);
   });
 });

@@ -12,10 +12,10 @@ insert into public.campaigns (id, user_id, name, game_system) values
   ('12640000-0000-4000-8000-000000000010', '12640000-0000-4000-8000-000000000001', 'Here', 'dnd5e-2024'),
   ('12640000-0000-4000-8000-000000000011', '12640000-0000-4000-8000-000000000001', 'Elsewhere', 'dnd5e-2024');
 
-insert into public.party_members (id, user_id, campaign_id, name, spell_slots_used, class_resources, ruleset) values
+insert into public.party_members (id, user_id, campaign_id, name, spell_slots_used, resources_used, ruleset) values
   ('12640000-0000-4000-8000-000000000020', '12640000-0000-4000-8000-000000000001', '12640000-0000-4000-8000-000000000010', 'Tam',
    '{"spellcasting:1":2}'::jsonb,
-   '{"second_wind":{"current":2,"max":2,"rest":"short"}}'::jsonb, '2024');
+   '{"second_wind":{"used":1,"rest":"short"}}'::jsonb, '2024');
 -- Wizard 5 / Warlock 5: 1st x4, 2nd x3, 3rd x2 in Spellcasting, and two 3rd-level Pact Magic slots.
 insert into public.character_classes (party_member_id, class_name, levels, is_primary, class_definition_id, class_definition_kind)
 select '12640000-0000-4000-8000-000000000020', c.class_name, 5, c.class_name = 'Wizard', c.id, 'system'
@@ -68,11 +68,11 @@ select is((pg_temp.slots() -> 0 ->> 'used')::int, 4, 'a level with no unspent sl
 
 -- ── Class resources and innate uses ─────────────────────────────────────────
 select ok(pg_temp.spend('batch-e', '[]',
-  '[{"key":"second_wind","count":3,"fresh":{"current":2,"max":2,"rest":"short"}},{"key":"action_surge","count":1,"fresh":{"current":1,"max":1,"rest":"short"}}]',
+  '[{"key":"second_wind","count":3,"max":2,"rest":"short"},{"key":"rage","count":1,"max":3,"rest":"long","short_rest_regain":1}]',
   '[{"spellRowId":"12640000-0000-4000-8000-000000000031","count":1}]'), 'resources and innate uses are spent');
-select is((select class_resources from public.party_members where id = '12640000-0000-4000-8000-000000000020'),
-  '{"second_wind":{"current":0,"max":2,"rest":"short"},"action_surge":{"current":0,"max":1,"rest":"short"}}'::jsonb,
-  'a stored pool loses its uses as it stands, never below none, and a pool never stored starts full');
+select is((select resources_used from public.party_members where id = '12640000-0000-4000-8000-000000000020'),
+  '{"second_wind":{"used":2,"rest":"short"},"rage":{"used":1,"rest":"long","short_rest_regain":1}}'::jsonb,
+  'uses are added to what is spent as it stands, never past the pool, and say how they come back');
 select is((select uses_remaining from public.character_spells where id = '12640000-0000-4000-8000-000000000031'), 1,
   'an innate grant loses a use from what it has now');
 

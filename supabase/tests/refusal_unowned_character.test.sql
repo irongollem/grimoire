@@ -35,13 +35,13 @@ on conflict (campaign_id, user_id) do update set role = excluded.role;
 
 insert into public.party_members (
   id, user_id, owner_user_id, is_dm_managed, campaign_id, name, cha,
-  spell_slots_used, class_resources, class_choices, ruleset
+  spell_slots_used, resources_used, class_choices, ruleset
 ) values (
   '93620000-0000-4000-8000-0000000000e1', '93620000-0000-4000-8000-000000000001',
   null, true, '93620000-0000-4000-8000-0000000000c1',
   'Unclaimed sorcerer', 18,
   '{"spellcasting:1":1}'::jsonb,
-  '{"sorcery_points":{"current":3,"max":7,"rest":"long"},"innate_sorcery":{"current":2,"max":2,"rest":"long"}}'::jsonb,
+  '{"sorcery_points":{"used":4,"rest":"long"}}'::jsonb,
   '{"metamagic_options":["Quickened Spell"]}'::jsonb,
   '2024'
 );

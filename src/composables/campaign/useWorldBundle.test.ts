@@ -164,6 +164,16 @@ describe("remapPartyMemberForImport level", () => {
   });
 });
 
+describe("remapPartyMemberForImport class_resources", () => {
+  // Bug caught: an old bundle's stored pools were inserted into a column that is gone, which refused the whole character.
+  it("moves an old bundle's spent pool uses to resources_used and drops the old column", () => {
+    const ctx = { idMap: new Map(), campaignId: "c", userId: "u" } as unknown as Parameters<typeof remapPartyMemberForImport>[1];
+    const out = remapPartyMemberForImport({ id: "pm-1", name: "Brannor", class_resources: { rage: { current: 1, max: 3, rest: "long" } } }, ctx, []);
+    expect(out).not.toHaveProperty("class_resources");
+    expect(out.resources_used).toEqual({ rage: { used: 2, rest: "long" } });
+  });
+});
+
 describe("remapPartyMemberForImport ruleset", () => {
   const ctx: ImportRemapCtx = { idMap: new Map([["pm-1", "pm-fresh"]]), campaignId: "camp-new", userId: "dm-importer" };
 

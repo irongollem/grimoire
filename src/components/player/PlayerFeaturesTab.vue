@@ -117,7 +117,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from "vue";
+import { ref, computed } from "vue";
 import { useRouter } from "vue-router";
 import { useToast } from "@/composables/useToast";
 import { rulesetRules } from "@/composables/party/useCharacterRuleset";
@@ -159,7 +159,7 @@ import { useRulesetReviews, useAcknowledgeRulesetReviews } from "@/composables/p
 
 // `canManage` is the page's write signal: the character's owner, or the DM
 // managing it (the same signal the Wild Shape tab gets). Only then does the tab
-// spend uses or reconcile pools; anyone else reads.
+// spend uses; anyone else reads.
 const props = defineProps<{
   member: PartyMember;
   wildshapeMonster?: PlayerVisibleMonster;
@@ -192,21 +192,8 @@ const speciesTraitRows = useSpeciesTraits(() => (linkedSpecies.value ? [linkedSp
 // ── Features, pools and uses ──────────────────────────────────────────────────
 
 const { characterClasses } = useClassDefinitionLookup(memberRef);
-const { granted, pools, isPending, complete, error } = useCharacterFeatures(memberRef);
-const { remaining, spend, restore, reconcile, needsReconcile, isSaving } = useFeatureUses(memberRef, pools);
-
-// Pools are derived from the features, so while those are still loading the
-// pool list is empty and "reconciling" would delete every stored pool. Wait for
-// a settled, error-free read in which every class and subclass definition
-// resolved (`complete`), and only write when this viewer may.
-watch(
-  [needsReconcile, isPending, complete, error, canWrite, isSaving],
-  () => {
-    if (!canWrite.value || isPending.value || !complete.value || error.value || isSaving.value || !needsReconcile.value) return;
-    reconcile().catch((e: unknown) => toast.error(toast.fromError(e, "Couldn't update feature uses.")));
-  },
-  { immediate: true },
-);
+const { granted, pools, isPending, error } = useCharacterFeatures(memberRef);
+const { remaining, spend, restore } = useFeatureUses(memberRef, pools);
 
 async function spendFromPool(key: string, amount: number) {
   try {

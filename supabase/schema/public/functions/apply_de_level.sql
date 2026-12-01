@@ -2,9 +2,9 @@
 -- Read-only: never edit, never apply. Change the schema with a migration, then regenerate.
 
 --
--- Name: apply_de_level(uuid, integer, jsonb); Type: FUNCTION; Schema: public; Owner: -
+-- Name: apply_de_level(uuid, integer); Type: FUNCTION; Schema: public; Owner: -
 --
-CREATE FUNCTION public.apply_de_level(p_member_id uuid, p_expected_spent integer, p_caches jsonb DEFAULT '{}'::jsonb) RETURNS void
+CREATE FUNCTION public.apply_de_level(p_member_id uuid, p_expected_spent integer) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
     AS $$
@@ -23,9 +23,6 @@ begin
     raise exception 'apply_de_level: not authorized for member %', p_member_id using errcode = '42501';
   end if;
 
-  if p_caches ? 'class_resources' and jsonb_typeof(p_caches -> 'class_resources') <> 'object' then
-    raise exception 'apply_de_level: class_resources must be an object' using errcode = '22023';
-  end if;
   select coalesce(sum(levels), 0) into v_spent from public.character_classes where party_member_id = p_member_id;
   if v_spent is distinct from p_expected_spent then
     raise exception 'This character changed since the page was opened. Reload it and try again.' using errcode = '40001';
@@ -37,16 +34,12 @@ begin
   if not private.undo_top_level(p_member_id, false) then
     raise exception 'apply_de_level: level % has no record to take back', v_spent using errcode = '22023';
   end if;
-
-  update public.party_members set
-    class_resources = case when p_caches ? 'class_resources' then p_caches -> 'class_resources' else class_resources end
-  where id = p_member_id;
 end;
 $$;
 
 --
--- Name: FUNCTION apply_de_level(p_member_id uuid, p_expected_spent integer, p_caches jsonb); Type: ACL; Schema: public; Owner: -
+-- Name: FUNCTION apply_de_level(p_member_id uuid, p_expected_spent integer); Type: ACL; Schema: public; Owner: -
 --
-REVOKE ALL ON FUNCTION public.apply_de_level(p_member_id uuid, p_expected_spent integer, p_caches jsonb) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.apply_de_level(p_member_id uuid, p_expected_spent integer, p_caches jsonb) TO authenticated;
-GRANT ALL ON FUNCTION public.apply_de_level(p_member_id uuid, p_expected_spent integer, p_caches jsonb) TO service_role;
+REVOKE ALL ON FUNCTION public.apply_de_level(p_member_id uuid, p_expected_spent integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.apply_de_level(p_member_id uuid, p_expected_spent integer) TO authenticated;
+GRANT ALL ON FUNCTION public.apply_de_level(p_member_id uuid, p_expected_spent integer) TO service_role;

@@ -171,18 +171,3 @@ export function poolChanges(before: ResourcePool[], after: ResourcePool[]): Pool
   }
   return out;
 }
-
-/** The class list once a level is taken back: the row loses one level (and vanishes at none), and its subclass goes with the level that chose it. */
-export function lowerClasses(rows: ClassRowInfo[], classRowId: string, clearSubclass: boolean): GrantedClassInput[] {
-  return rows
-    .map((row): ClassRowInfo => {
-      if (row.id !== classRowId) return row;
-      return {
-        ...row,
-        levels: row.levels - 1,
-        ...(clearSubclass ? { subclassName: null, subclassFeatures: null } : {}),
-      };
-    })
-    .filter((row) => row.levels > 0)
-    .map(asInput);
-}

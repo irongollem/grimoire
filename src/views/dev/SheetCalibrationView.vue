@@ -386,9 +386,7 @@ const sampleMember: PartyMember = {
   days_without_food: 0,
   carry_capacity_override: null,
   hit_dice_remaining: 9,
-  class_resources: {
-    "Arcane Recovery": { current: 1, max: 1, rest: "long" },
-  },
+  resources_used: {},
   class_choices: {},
   active_infusions: [],
   custom_attacks: [],
@@ -396,7 +394,6 @@ const sampleMember: PartyMember = {
   concentration: null,
   wildshape_state: null,
   wildshapes_used: 0,
-  wildshape_reset: null,
   created_at: nowIso,
   updated_at: nowIso,
 };

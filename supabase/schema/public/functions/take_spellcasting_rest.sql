@@ -7,7 +7,7 @@
 CREATE FUNCTION public.take_spellcasting_rest(p_party_member_id uuid, p_rest text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
-    AS $_$
+    AS $$
 declare
   v_member public.party_members%rowtype;
   v_resources jsonb := '{}'::jsonb;
@@ -33,26 +33,15 @@ begin
                                             where u.key not like 'pact:%'), '{}'::jsonb);
   end if;
 
-  -- A short rest refills a short-rest pool, and gives a long-rest pool back
-  -- its `short_rest_regain` uses (2024 Rage, Channel Divinity, Second Wind).
-  select coalesce(jsonb_object_agg(key,
-    case
-      when (p_rest = 'long' and coalesce(value ->> 'rest', 'long') <> 'none')
-        or (p_rest = 'short' and value ->> 'rest' = 'short')
-        then jsonb_set(value, '{current}', coalesce(value -> 'max', value -> 'current', '0'::jsonb), true)
-      -- The owner writes class_resources freely, so a value that is not a whole
-      -- number is skipped rather than allowed to fail every rest of the character.
-      when p_rest = 'short' and value ->> 'rest' = 'long'
-           and coalesce(value ->> 'short_rest_regain', '') ~ '^[0-9]+$'
-           and coalesce(value ->> 'current', '') ~ '^[0-9]+$'
-           and coalesce(value ->> 'max', '') ~ '^[0-9]+$'
-        then jsonb_set(value, '{current}', to_jsonb(least(
-          (value ->> 'max')::int,
-          (value ->> 'current')::int + (value ->> 'short_rest_regain')::int)), true)
-      else value
-    end
-  ), '{}'::jsonb) into v_resources
-  from jsonb_each(coalesce(v_member.class_resources, '{}'::jsonb));
+  -- A long rest gives every use back. A short rest gives a short-rest pool's back, and a long-rest pool its `short_rest_regain`
+  -- (2024 Rage, Channel Divinity, Second Wind). The owner writes the column, so a value that is not a number counts as none.
+  if p_rest = 'short' then
+    select coalesce(jsonb_object_agg(r.key, jsonb_set(r.value, '{used}', to_jsonb(r.left_spent))), '{}'::jsonb) into v_resources
+      from (select e.key, e.value, private.slot_count(e.value -> 'used') - private.slot_count(e.value -> 'short_rest_regain') as left_spent
+              from jsonb_each(v_member.resources_used) e
+             where e.value ->> 'rest' is distinct from 'short') r
+     where r.left_spent > 0;
+  end if;
 
   v_choices := coalesce(v_member.class_choices, '{}'::jsonb);
   v_ruleset := private.party_member_ruleset(v_member.id);
@@ -84,7 +73,7 @@ begin
   update public.party_members set
     spell_slots_used = v_member.spell_slots_used,
     temporary_spell_slots = v_member.temporary_spell_slots,
-    class_resources = v_resources,
+    resources_used = v_resources,
     class_choices = v_choices
   where id = p_party_member_id;
 
@@ -98,9 +87,9 @@ begin
     perform public.open_spell_change_windows(p_party_member_id, 'long_rest');
   end if;
 
-  return jsonb_build_object('spell_slots', public.spell_slots(v_member), 'class_resources', v_resources, 'class_choices', v_choices);
+  return jsonb_build_object('spell_slots', public.spell_slots(v_member), 'resources_used', v_resources, 'class_choices', v_choices);
 end;
-$_$;
+$$;
 
 --
 -- Name: FUNCTION take_spellcasting_rest(p_party_member_id uuid, p_rest text); Type: ACL; Schema: public; Owner: -

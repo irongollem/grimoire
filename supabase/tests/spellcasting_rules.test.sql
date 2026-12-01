@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(65);
+select plan(66);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
 values ('00000000-0000-4000-8000-000000000549', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
@@ -13,12 +13,12 @@ values ('00000000-0000-4000-8000-000000000543', '00000000-0000-4000-8000-0000000
 
 insert into public.party_members (
   id, user_id, campaign_id, name, cha,
-  spell_slots_used, class_resources, class_choices, ruleset
+  spell_slots_used, resources_used, class_choices, ruleset
 ) values (
   '00000000-0000-4000-8000-000000000544', '00000000-0000-4000-8000-000000000549',
   '00000000-0000-4000-8000-000000000543', 'Test Sorcerer', 18,
   '{"spellcasting:1":3}'::jsonb,
-  '{"sorcery_points":{"current":7,"max":7,"rest":"long"},"innate_sorcery":{"current":2,"max":2,"rest":"long"}}'::jsonb,
+  '{}'::jsonb,
   '{"metamagic_options":["Quickened Spell","Transmuted Spell","Empowered Spell"]}'::jsonb,
   '2024'
 );
@@ -118,7 +118,6 @@ select throws_matching($$
 $$, '.*requires a 2024 Sorcerer.*',
   'same-named custom classes do not inherit official revised Sorcerer features');
 update public.party_members set
-  class_resources = '{"sorcery_points":{"current":2,"max":2,"rest":"long"}}'::jsonb,
   class_choices = '{"metamagic_options":["Quickened Spell"]}'::jsonb
 where id = '00000000-0000-4000-8000-000000000563';
 select throws_matching($$
@@ -135,6 +134,10 @@ select throws_matching($$
     '00000000-0000-4000-8000-000000000563', 'points_to_slot', 1, 'spellcasting')
 $$, '.*Flexible Casting requires an eligible Sorcerer.*',
   'same-named custom classes cannot invoke Flexible Casting by fabricating resource state');
+-- Bug caught: a slot traded into points past the Sorcerer's level.
+select throws_matching($$
+  select public.convert_sorcery_points('00000000-0000-4000-8000-000000000544', 'slot_to_points', 1, 'spellcasting')
+$$, '.*Sorcery Points cannot exceed their maximum.*', 'a Sorcerer with every point left cannot make more');
 
 insert into public.character_spells (id, party_member_id, spell_id, source_type, source_class_id, is_prepared)
 values
@@ -254,7 +257,7 @@ select lives_ok($$
 $$, 'valid Metamagic, slot, SP, and concentration commit together');
 
 select is((select (spell_slots_used ->> 'spellcasting:1')::integer from public.party_members where id = '00000000-0000-4000-8000-000000000544'), 4, 'exactly one selected slot is spent');
-select is((select (class_resources #>> '{sorcery_points,current}')::integer from public.party_members where id = '00000000-0000-4000-8000-000000000544'), 5, 'Quickened Spell spends exactly 2 SP');
+select is((select private.sorcery_points_left(pm) from public.party_members pm where id = '00000000-0000-4000-8000-000000000544'), 5, 'Quickened Spell spends exactly 2 SP');
 select is((select concentration ->> 'spellName' from public.party_members where id = '00000000-0000-4000-8000-000000000544'), 'Test Flame', 'concentration is committed in the cast transaction');
 select is((select cast_method from public.spell_cast_records where character_spell_id = '00000000-0000-4000-8000-000000000551'),
   'slot', 'slot cast record commits with the resource spend');
@@ -378,11 +381,11 @@ select ok(exists(select 1 from public.spell_change_windows
     and source_class_id = '00000000-0000-4000-8000-000000000546'
     and change_timing = 'level_up'), 'level-up opens the revised replacement window');
 
-update public.party_members set class_resources = jsonb_set(class_resources, '{sorcery_points,current}', '0'::jsonb, false),
+update public.party_members set resources_used = '{"sorcery_points":{"used":7,"rest":"long"}}',
   class_choices = jsonb_set(class_choices, '{sorcerous_restoration_available}', 'true'::jsonb, true)
 where id = '00000000-0000-4000-8000-000000000544';
 select lives_ok($$ select public.restore_sorcery_points('00000000-0000-4000-8000-000000000544') $$, 'Sorcerous Restoration succeeds after a Short Rest');
-select is((select (class_resources #>> '{sorcery_points,current}')::integer from public.party_members where id = '00000000-0000-4000-8000-000000000544'), 3, 'Restoration regains half Sorcerer level rounded down');
+select is((select private.sorcery_points_left(pm) from public.party_members pm where id = '00000000-0000-4000-8000-000000000544'), 3, 'Restoration regains half Sorcerer level rounded down');
 select throws_matching($$ select public.restore_sorcery_points('00000000-0000-4000-8000-000000000544') $$,
   '.*once per Long Rest.*', 'Restoration cannot be repeated before a Long Rest');
 
@@ -426,7 +429,7 @@ select is((select count(*)::integer from public.spell_cast_records
   'every non-class source records its cast atomically');
 
 update public.party_members set
-  class_resources = jsonb_set(class_resources, '{sorcery_points,current}', '1'::jsonb, false),
+  resources_used = '{"sorcery_points":{"used":19,"rest":"long"}}',
   class_choices = jsonb_set(
     jsonb_set(class_choices, '{metamagic_options}', '["Subtle Spell"]'::jsonb, true),
     '{innate_sorcery_active}', 'true'::jsonb, true
@@ -439,8 +442,8 @@ select lives_ok($$
     '00000000-0000-4000-8000-000000000544', 0, 'spellcasting',
     null, array['Subtle Spell'], '00000000-0000-4000-8000-000000000556', '{}'::jsonb)
 $$, 'level-20 Metamagic remains usable outside a tracked encounter');
-select is((select (class_resources #>> '{sorcery_points,current}')::integer
-  from public.party_members where id = '00000000-0000-4000-8000-000000000544'), 0,
+select is((select private.sorcery_points_left(pm)
+  from public.party_members pm where id = '00000000-0000-4000-8000-000000000544'), 0,
   'Arcane Apotheosis does not grant repeated free options without a trusted turn boundary');
 
 -- Arcane Apotheosis is a 2024 level-18 feature (not level 20); verify the
@@ -452,7 +455,7 @@ insert into public.encounter_state (id, encounter_id, campaign_id, user_id, is_r
 values ('00000000-0000-4000-8000-000000000587', '00000000-0000-4000-8000-000000000586',
   '00000000-0000-4000-8000-000000000543', '00000000-0000-4000-8000-000000000549', true);
 update public.party_members set
-  class_resources = jsonb_set(class_resources, '{sorcery_points,current}', '1'::jsonb, false),
+  resources_used = '{"sorcery_points":{"used":17,"rest":"long"}}',
   class_choices = (jsonb_set(
     jsonb_set(class_choices, '{metamagic_options}', '["Subtle Spell"]'::jsonb, true),
     '{innate_sorcery_active}', 'true'::jsonb, true
@@ -465,8 +468,8 @@ select lives_ok($$
     '00000000-0000-4000-8000-000000000544', 0, 'spellcasting',
     null, array['Subtle Spell'], '00000000-0000-4000-8000-000000000556', '{}'::jsonb)
 $$, 'level-18 Metamagic triggers Arcane Apotheosis during an active encounter turn');
-select is((select (class_resources #>> '{sorcery_points,current}')::integer
-  from public.party_members where id = '00000000-0000-4000-8000-000000000544'), 1,
+select is((select private.sorcery_points_left(pm)
+  from public.party_members pm where id = '00000000-0000-4000-8000-000000000544'), 1,
   'Arcane Apotheosis grants one free Metamagic option per turn starting at level 18, not only level 20');
 
 -- #943: the table switching edition changes no character; each is converted

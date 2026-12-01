@@ -8,7 +8,7 @@ CREATE FUNCTION public.restore_sorcery_points(p_party_member_id uuid) RETURNS js
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-declare v_member public.party_members%rowtype; v_level integer; v_ruleset text; v_resources jsonb; v_choices jsonb; v_current integer; v_max integer; v_gain integer;
+declare v_member public.party_members%rowtype; v_level integer; v_ruleset text; v_resources jsonb; v_choices jsonb; v_gain integer;
 begin
   select * into v_member from public.party_members where id = p_party_member_id for update;
   if not found then raise exception 'Party member not found'; end if;
@@ -23,15 +23,12 @@ begin
   if coalesce((v_choices ->> 'sorcerous_restoration_available')::boolean, false) is not true then
     raise exception 'Sorcerous Restoration requires a Short Rest and is once per Long Rest';
   end if;
-  v_resources := coalesce(v_member.class_resources, '{}'::jsonb);
-  v_current := coalesce((v_resources #>> '{sorcery_points,current}')::integer, 0);
-  v_max := coalesce((v_resources #>> '{sorcery_points,max}')::integer, v_level);
-  v_gain := least(floor(v_level / 2.0)::integer, greatest(v_max - v_current, 0));
-  v_resources := jsonb_set(v_resources, '{sorcery_points,current}', to_jsonb(v_current + v_gain), false);
+  v_gain := least(v_level / 2, v_level - private.sorcery_points_left(v_member));
+  v_resources := private.resource_spent(v_member.resources_used, 'sorcery_points', -v_gain, v_level, 'long', null);
   v_choices := jsonb_set(v_choices, '{sorcerous_restoration_available}', 'false'::jsonb, true);
   v_choices := jsonb_set(v_choices, '{sorcerous_restoration_used}', 'true'::jsonb, true);
-  update public.party_members set class_resources = v_resources, class_choices = v_choices where id = v_member.id;
-  return jsonb_build_object('class_resources', v_resources, 'class_choices', v_choices, 'restored', v_gain);
+  update public.party_members set resources_used = v_resources, class_choices = v_choices where id = v_member.id;
+  return jsonb_build_object('resources_used', v_resources, 'class_choices', v_choices, 'restored', v_gain);
 end;
 $$;
 

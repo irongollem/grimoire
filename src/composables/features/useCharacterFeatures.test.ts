@@ -48,21 +48,19 @@ function setup<T>(use: () => T): T {
 
 describe("useCharacterFeatures reads a character's own class definitions by id", () => {
   // Bug caught: definitions came from lists filtered by the table's edition, so a character whose class is of another edition lost its features.
-  it("grants a feature from a definition of another edition than the table's, and is complete", async () => {
+  it("grants a feature from a definition of another edition than the table's", async () => {
     fake.seed("character_classes", [classRow({})]);
     const fx = setup(() => useCharacterFeatures(ref(member)));
-    await vi.waitFor(() => expect(fx.complete.value).toBe(true));
+    await vi.waitFor(() => expect(fx.granted.value.map((g) => g.feature.id)).toEqual(["f-2024"]));
     await flushPromises();
-    expect(fx.granted.value.map((g) => g.feature.id)).toEqual(["f-2024"]);
     expect(fx.isPending.value).toBe(false);
   });
 
   // Bug caught: a disabled query (a classless character, no ids) reads as pending forever, so a sheet shows a spinner.
-  it("is not pending, and is complete, for a character with no class rows", async () => {
+  it("is not pending for a character with no class rows", async () => {
     fake.seed("character_classes", []);
     const fx = setup(() => useCharacterFeatures(ref(member)));
     await vi.waitFor(() => expect(fx.isPending.value).toBe(false));
-    expect(fx.complete.value).toBe(true);
     expect(fx.granted.value).toEqual([]);
   });
 });

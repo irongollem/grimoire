@@ -1,4 +1,4 @@
-// The cost of the played character's Reaction (a spell slot, a daily use of an innate spell, a class resource) is taken from their sheet AFTER the
+// The cost of the played character's Reaction (a spell slot, a daily use of an innate spell, a class resource use) is taken from their sheet AFTER the
 // fight is saved, as every ally's cost is, and a write that fails there is only reported. For an ordinary ally that is the existing rule: their
 // sheet is the DM's to mend. For the person's own Reaction it would leave the fight with Shield up and the slot unspent for good, because the
 // retried batch is answered as already applied before any write runs. So the answer's save carries what it still owes in the same update
@@ -23,13 +23,14 @@ export function owedOf(batchId: string, spends: SheetSpend[]): OwedWrites | null
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const isCount = (value: unknown): boolean => typeof value === "number" && Number.isInteger(value) && value > 0;
+const isMaximum = (value: unknown): boolean => typeof value === "number" && Number.isInteger(value) && value >= 0;
 
 function isSheetSpend(value: unknown): boolean {
   if (!isRecord(value) || typeof value.memberId !== "string") return false;
   const { slots, resources, innate } = value;
   return (
     Array.isArray(slots) && slots.every((s) => isRecord(s) && typeof s.level === "number" && typeof s.pool === "string" && isCount(s.count)) &&
-    Array.isArray(resources) && resources.every((r) => isRecord(r) && typeof r.key === "string" && isCount(r.count) && isRecord(r.fresh)) &&
+    Array.isArray(resources) && resources.every((r) => isRecord(r) && typeof r.key === "string" && isCount(r.count) && isMaximum(r.max) && (r.rest === "short" || r.rest === "long") && (r.short_rest_regain === undefined || isCount(r.short_rest_regain))) &&
     Array.isArray(innate) && innate.every((i) => isRecord(i) && typeof i.spellRowId === "string" && isCount(i.count))
   );
 }

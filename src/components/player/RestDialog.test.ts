@@ -18,7 +18,7 @@ vi.mock("@/composables/player/useWildshapeDruid", () => ({
 }));
 
 const member = {
-  id: "pm1", con: 12, max_hp: 30, current_hp: 10, hit_dice_remaining: 2, conditions: [], wildshapes_used: 0, wildshape_state: null,
+  id: "pm1", con: 12, max_hp: 30, current_hp: 10, hit_dice_remaining: 2, conditions: [], wildshapes_used: 0, wildshape_state: null, resources_used: {},
 } as unknown as PartyMember;
 
 function sleep() {
@@ -87,5 +87,22 @@ describe("RestDialog before the maximum is known", () => {
     expect(button?.attributes("disabled")).toBeDefined();
     await button?.trigger("click");
     expect(wrapper.emitted("confirm")).toBeUndefined();
+  });
+});
+
+// The long rest summary promises "All class resources restored"; it must not promise it to a character that spent none.
+describe("RestDialog class resources line", () => {
+  const linesOf = (resources_used: PartyMember["resources_used"]) => mount(RestDialog, {
+    props: { member: { ...member, resources_used } as unknown as PartyMember, mode: "long", effectiveSpellSlots: [] },
+    global: { stubs: { AppModal: { template: "<div><slot /></div>" }, ModalHeader: true } },
+  }).text();
+
+  it("is shown when a use is spent", () => {
+    expect(linesOf({ ki_points: { used: 2, rest: "short" } })).toContain("All class resources");
+  });
+
+  // Bug caught: the line was shown for any stored pool, so a character with Ki it never spent was told it was restored.
+  it("is not shown when nothing is spent", () => {
+    expect(linesOf({})).not.toContain("All class resources");
   });
 });

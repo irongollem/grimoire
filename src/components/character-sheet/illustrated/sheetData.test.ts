@@ -66,7 +66,7 @@ function member(overrides: Partial<PartyMember> = {}): PartyMember {
     current_location_id: null,
     days_without_food: 0,
     carry_capacity_override: null,
-    class_resources: {},
+    resources_used: {},
     class_choices: {},
     active_infusions: [],
     custom_attacks: [],

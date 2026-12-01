@@ -16,7 +16,7 @@ function sheetOf(granted: readonly GrantedFeature[], over: { ruleset?: RulesetKe
       id: "pm-1", ruleset: over.ruleset ?? "2014", class_choices: {},
       str: 16, dex: 14, con: 12, int: 10, wis: 10, cha: 14, proficiency_bonus: 4, saving_throw_proficiencies: [], speed: 30, levels_spent: 11, custom_attacks: [],
       spell_slots: over.slots ?? [{ level: 1, max: 4, used: 0, pool: "spellcasting", recovery: "long" }, { level: 2, max: 3, used: 0, pool: "spellcasting", recovery: "long" }],
-      wildshape_state: null, ...(over.resources === undefined ? {} : { class_resources: over.resources as never }),
+      wildshape_state: null, resources_used: over.resources === undefined ? {} : over.resources as never,
     }],
     inventory: [], items: [], beasts: [], casting: NO_CASTING,
     granted: { "pm-1": granted },
@@ -140,14 +140,14 @@ describe("smiteFor: a rider that costs a spell slot", () => {
   it("casts the 2024 smite free while the use is left and with a slot after, needing the Bonus Action", () => {
     const fresh = sheetOf(official("2024", [{ className: "Paladin", levels: 5 }]), { ruleset: "2024" });
     expect(smiteFor(fresh, "pm-1", melee, null)).toMatchObject({ slotLevel: null, dice: [{ dice: "2d8", type: "radiant" }], needsBonusAction: true, free: expect.objectContaining({ action: null }) });
-    const used = sheetOf(official("2024", [{ className: "Paladin", levels: 5 }]), { ruleset: "2024", resources: { paladins_smite: { current: 0, max: 1, rest: "long" } } });
+    const used = sheetOf(official("2024", [{ className: "Paladin", levels: 5 }]), { ruleset: "2024", resources: { paladins_smite: { used: 1, rest: "long" } } });
     expect(smiteFor(used, "pm-1", melee, null)).toMatchObject({ slotLevel: 1, free: null });
   });
 
   // Bug caught: any ready free cast paying for the smite, so a free Misty Step bought a smite with no slot left and spent its own use.
   it("does not let a free cast of another spell pay for a smite", () => {
     const step = homebrew("Fey Step", { uses: { key: "fey_step", label: "Fey Step", amount: { kind: "fixed", value: 1 }, recharge: "long", pool: false, free_spell: "srd_misty-step" } });
-    const spent = { paladins_smite: { current: 0, max: 1, rest: "long" } };
+    const spent = { paladins_smite: { used: 1, rest: "long" } };
     const sheets = sheetOf([...official("2024", [{ className: "Paladin", levels: 5 }]), step], { ruleset: "2024", resources: spent, slots: [{ level: 1, max: 2, used: 2, pool: "spellcasting", recovery: "long" }] });
     expect(smiteFor(sheets, "pm-1", melee, null)).toBeNull();
   });
