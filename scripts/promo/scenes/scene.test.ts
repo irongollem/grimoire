@@ -23,7 +23,10 @@ function stateAt(scene: Scene, t: number) {
 }
 
 /** Rounds every number so two states compare equal up to floating error. */
-const settle = (v: unknown): unknown => JSON.parse(JSON.stringify(v, (_, x) => (typeof x === "number" ? Math.round(x * 1e6) / 1e6 : x)));
+const round = (x: number) => Math.round(x * 1e6) / 1e6 + 0;
+const settle = (v: unknown): unknown =>
+  // A phase is an angle: nought and a hair under a full turn are the same place.
+  JSON.parse(JSON.stringify(v, (key, x) => (typeof x !== "number" ? x : key === "phase" ? [round(Math.sin(x)), round(Math.cos(x))] : round(x))));
 
 describe.each(SCENES.map((s) => [s.id, s] as const))("scene %s", (_, scene) => {
   // Decision 3 of #1139: loops that repeat without a seam. A period that is not a whole number of cycles
