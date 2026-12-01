@@ -21,6 +21,11 @@ export const PROMO_VOICES: Record<string, { id: string; cue: string | null }> = 
   ooru: { id: "kGl89T0PY344jeMOzVyf", cue: null },
   // From the table's cast: the prisoner in Turnkey's cell nine, who sounds as if he is going to cross you (chosen by ear, 1 Dec 2026).
   callum: { id: "N2lVS1w4EtoT3dr4eOWO", cue: null },
+  // The Crossing's cast, chosen by ear on 1 Dec 2026: Tippin, Mayor Pim, the voice in the kettle, Crumble.
+  tippin: { id: "FGY2WhTYpPnrIDTdsKH5", cue: null },
+  pim: { id: "fJ6WxrQ2OJfbyLOgB9TA", cue: null },
+  kettle: { id: "Iw1Hi2QNIinufz838gvL", cue: null },
+  crumble: { id: "IKne3meq5aSn9XLyUdCD", cue: null },
 };
 
 export interface LedgerRow {
