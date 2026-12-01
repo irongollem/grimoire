@@ -413,20 +413,10 @@ const { hitDieOf } = useClassHitDice(characterClasses);
 // has not loaded has no die yet, so it adds nothing to the label.
 const hitDice = computed(() => hitDicePools(characterClasses.value ?? [], hitDieOf));
 
-/**
- * Compact label for the HD chip. One kind of die shows the bare die size ("d10") so the count can be read from the chip value; a
- * multiclass with several kinds shows what is left of each ("2d10+3d6"), since one count cannot say which die is left.
- */
+/** The die beside the count, when there is one kind. A multiclass's dice do not fit the chip: the rest dialog and the printed sheet list them. */
 const hitDicePoolLabel = computed(() => {
-  const left = new Map<number, number>();
-  for (const pool of hitDice.value.pools) {
-    if (pool.die === null) continue;
-    left.set(pool.die, (left.has(pool.die) ? left.get(pool.die) as number : 0) + pool.left);
-  }
-  const kinds = Array.from(left.entries()).sort((a, b) => b[0] - a[0]);
-  if (kinds.length === 0) return "";
-  if (kinds.length === 1) return `d${kinds[0][0]}`;
-  return kinds.map(([die, n]) => `${n}d${die}`).join("+");
+  const kinds = new Set(hitDice.value.pools.flatMap((pool) => (pool.die === null ? [] : [pool.die])));
+  return kinds.size === 1 ? `d${[...kinds][0]}` : "";
 });
 
 /** Species / class line and total level (class rows summed; a classless character keeps its own level). */

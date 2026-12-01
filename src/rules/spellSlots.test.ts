@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { availableSlotsForSpell, canCastWithSlot } from "@/rules/spellSlots";
+import { availableSlotsForSpell, canCastWithSlot, slotShortName } from "@/rules/spellSlots";
 import type { SpellSlotEntry } from "@/types/party.types";
 
 const slot = (level: number, max: number, used: number): SpellSlotEntry => ({ level, max, used, pool: "spellcasting", recovery: "long" });
@@ -27,4 +27,9 @@ describe("spell slot eligibility", () => {
     const slots = [slot(1, 4, 0), slot(3, 2, 2)];
     expect(canCastWithSlot(2, slots)).toBe(false);
   });
+});
+
+// Bug: a Warlock multiclass showed two rows both named "2nd", so the player could not tell which one a short rest returns.
+it("names the pool of a slot that is not Spellcasting's", () => {
+  expect((["spellcasting", "pact", "temporary"] as const).map((pool) => slotShortName({ level: 2, pool }))).toEqual(["2nd", "Pact 2nd", "Created 2nd"]);
 });

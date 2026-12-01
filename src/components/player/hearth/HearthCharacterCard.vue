@@ -98,7 +98,7 @@ import { useMemberVitals } from "@/composables/party/useMemberVitals";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { useSpeciesByIds } from "@/composables/rules/useSpecies";
 import { characterSummary } from "@/lib/partyMemberDisplay";
-import { ordinal } from "@/lib/ordinal";
+import { slotShortName, spellSlotKey } from "@/rules/spellSlots";
 import { formPortrait } from "@/lib/wildshapePortrait";
 import { getExhaustionLevel, isExhaustion } from "@/rules/conditions";
 import type { PartyMember } from "@/types/party.types";
@@ -138,14 +138,14 @@ const otherConditions = computed(() =>
 const slotGroups = computed(() =>
   member.spell_slots
     .filter((s) => s.max > 0)
-    .map((s, i) => {
-      const levelOrdinal = ordinal(s.level);
+    .map((s) => {
+      const name = slotShortName(s);
       return {
-        key: `${s.level}-${s.pool ?? "spellcasting"}-${i}`,
-        ordinal: levelOrdinal,
+        key: spellSlotKey(s),
+        ordinal: name,
         max: s.max,
         used: Math.min(s.used, s.max),
-        label: `${levelOrdinal} level slots, ${s.max - Math.min(s.used, s.max)} of ${s.max} left`,
+        label: `${name} level slots, ${s.max - Math.min(s.used, s.max)} of ${s.max} left`,
       };
     }),
 );
