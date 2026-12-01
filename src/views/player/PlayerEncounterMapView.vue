@@ -153,8 +153,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, toRaw } from "vue";
-import { usePlayerVisibleLocation } from "@/composables/locations/useLocations";
+import { computed, ref } from "vue";
+import { usePlayerBattleSurface } from "@/composables/encounters/usePlayerBattleSurface";
 import { liveState } from "@/composables/encounters/useEncounterLive";
 import { useMapCanvas } from "@/composables/encounters/useMapCanvas";
 import { useAuthStore } from "@/stores/auth";
@@ -168,8 +168,6 @@ import { useMapDoors } from "@/composables/locations/useMapDoors";
 import { NO_ZONES, type DarknessZone } from "@/lib/battlemap/illumination";
 import { imageGrid, type MapGrid } from "@/lib/battlemap/imageGrid";
 import { partyVisibleCombatants, shownCells } from "@/lib/battlemap/partySight";
-import { resolveBattleSurface } from "@/lib/battlemap/roomBridge";
-import { isInteriorType } from "@/lib/locations/tiers";
 import { usePlayerMapFollow } from "@/composables/player/usePlayerMapFollow";
 import { usePlayerMapPointer } from "@/composables/player/usePlayerMapPointer";
 import { usePlayerMapMove } from "@/composables/player/usePlayerMapMove";
@@ -198,21 +196,12 @@ const isPhone = useIsMobile();
 
 // The battle location and the token ring colours come from the player-safe projection: players cannot read the
 // encounter row itself.
-const locationIdRef = computed(() => liveState.value?.location_id ?? "");
 const factionColors = computed<readonly FactionColor[]>(() =>
   liveState.value?.faction_colors ? liveState.value.faction_colors : [],
 );
-const { data: encounterLocation } = usePlayerVisibleLocation(locationIdRef);
-// A room with no map of its own is drawn on its site's plan, exactly as on the DM's screen (`resolveBattleSurface`).
-// The parent is read through the same player-safe projection, which hands back a place whose map is shared.
-const parentIdRef = computed(() =>
-  encounterLocation.value && isInteriorType(encounterLocation.value.location_type) ? (encounterLocation.value.parent_id ?? "") : "",
-);
-const { data: parentLocation } = usePlayerVisibleLocation(parentIdRef);
-// The room's traced cells only focus the DM's camera; the phone draws the whole plan, so it needs no regions.
-const surface = computed(() =>
-  resolveBattleSurface({ encounterLocation: encounterLocation.value, parent: parentLocation.value, regions: [], plain: toRaw }),
-);
+// The map a room's fight is drawn on is found by `usePlayerBattleSurface`: the room's own, or its site's plan, even
+// when the room is not listed for this player (#1383).
+const { surface, message: surfaceMessage } = usePlayerBattleSurface();
 // The place whose map is on screen: the memory is read, and the snapshot taken, for this place and not the encounter's.
 const location = computed(() => surface.value?.mapLocation ?? null);
 const image = computed(() => (surface.value ? { url: surface.value.imageUrl, calibration: surface.value.calibration } : null));
@@ -328,14 +317,7 @@ const table = useTableChannel(() => campaignStore.activeCampaign?.id ?? null, {
   identity: () => (auth.user ? { id: auth.user.id, name: auth.publicName ?? "A player", color: senderColor(auth.user.id) } : null),
 });
 
-const loadingState = computed(() => {
-  if (!liveState.value) return "No live encounter right now.";
-  if (!liveState.value) return "Loading encounter…";
-  if (!liveState.value.location_id) return "This encounter has no battle map.";
-  if (!encounterLocation.value || (parentIdRef.value && !parentLocation.value)) return "Loading location…";
-  if (!image.value) return "The DM hasn't calibrated this map yet.";
-  return null;
-});
+const loadingState = surfaceMessage;
 
 const cellPx = computed(() =>
   image.value
