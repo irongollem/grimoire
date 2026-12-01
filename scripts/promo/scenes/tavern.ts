@@ -155,11 +155,11 @@ export const tavern: ReelScene = {
       // Each phrase levelled to -14.5 LUFS: the raw takes ran from -16 to -25, and the creak was louder than the words.
       // The table's own Narrator (promo:speak; the maintainer's budget of 1 Dec 2026). His last line waits for the
       // chair's creak and the lifted head before "has been waiting".
-      { src: "tavern-told-1.wav", gain: 1, clip: [0, 1.95], at: 0.3 },
-      { src: "tavern-told-2.wav", gain: 1, clip: [0, 3.5], at: 2.8 },
-      { src: "tavern-told-3.wav", gain: 1, clip: [0, 1.95], at: 6.6 },
-      { src: "tavern-told-4.wav", gain: 1, clip: [0, 1.95], at: 9.2 },
-      { src: "tavern-told-5.wav", gain: 1, clip: [0, 1.13], at: 12.0 },
+      { src: "tavern-act-1.wav", gain: 1, clip: [0, 2.3], at: 0.3 },
+      { src: "tavern-act-2.wav", gain: 1, clip: [0, 3.5], at: 2.8 },
+      { src: "tavern-act-3.wav", gain: 1, clip: [0, 1.85], at: 6.6 },
+      { src: "tavern-act-4.wav", gain: 1, clip: [0, 2.05], at: 9.2 },
+      { src: "tavern-act-5.wav", gain: 1, clip: [0, 1.24], at: 12.0 },
     ],
   },
 };

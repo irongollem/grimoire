@@ -69,7 +69,7 @@ export const hospice: ReelScene = {
   size: FRAME,
   loop: 30,
   // As long as the Narrator's last line needs, not a round fifteen.
-  duration: 17,
+  duration: 18,
   camera: {
     drift: 0.004,
     push: 0.01,
@@ -83,12 +83,12 @@ export const hospice: ReelScene = {
   },
   seed: 1276,
   story: [
-    { text: "Out on the marsh, great teapots are moored together.", at: [0.2, 4.4] },
-    { text: "This one is a house for the end of the leaf.", at: [4.6, 7.6] },
-    { text: "The old ones sit by the window, and watch the water.", at: [7.8, 11.3] },
+    { text: "Out on the marsh, great teapots are moored together.", at: [0.2, 4.9] },
+    { text: "This one is a house for the end of the leaf.", at: [5.1, 8.3] },
+    { text: "The old ones sit by the window, and watch the water.", at: [8.5, 12.6] },
   ],
   caption: "And there is always a cup poured for whoever comes next.",
-  captionAt: [11.5, 17],
+  captionAt: [12.8, 18],
   coverAt: 13,
   stack: [
     { kind: "layer", id: "plate", src: "hospice-plate.png", depth: 1, anchor: { x: 0.5, y: 0.5 }, at: on(768, 512), width: PLATE_DRAWN },
@@ -136,7 +136,7 @@ export const hospice: ReelScene = {
       {
         src: "https://cdn.dungeongrimoire.com/sounds/fc8ae595-641f-4127-87ad-03588f3710d1/9841ee61-5f07-40e1-b827-c89f53eb38fe.mp3",
         gain: 0.13,
-        clip: [0.9, 17.9],
+        clip: [0.9, 18.9],
         at: 0,
       },
       // The hearth, very low.
@@ -152,7 +152,7 @@ export const hospice: ReelScene = {
       { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--door-01.ogg", gain: 0.22, clip: [0.5, 1.5], at: 13.25 },
       { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--door-01.ogg", gain: 0.22, clip: [0.5, 1.5], at: 15.9 },
       // The table's own Narrator, one block cut at nothing: his own pauses set the Reel's pace.
-      { src: "hospice-told.wav", gain: 1, clip: [0, 14.96], at: 0.4 },
+      { src: "hospice-act.wav", gain: 1, clip: [0, 16.48], at: 0.4 },
     ],
   },
 };
