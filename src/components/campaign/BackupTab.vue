@@ -16,7 +16,7 @@
           <li>Party members, character classes &amp; spells</li>
           <li>NPCs, factions, locations, quests, encounters</li>
           <li>Notes, calendar events, party inventory</li>
-          <li>Crafting recipes, roll tables, loot tables</li>
+          <li>Crafting recipes, roll tables, loot tables, custom rules</li>
           <li>Session scheduling, puzzle rooms, sounds</li>
         </ul>
         <p class="text-eyebrow font-semibold text-muted-foreground mt-2">Not included</p>
