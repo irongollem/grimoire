@@ -17,7 +17,6 @@ interface ColumnDraft {
   // subject changes lands on the entity it was typed about.
   type: DmNoteEntityType;
   id: string;
-  label: string;
   /** Hydrated from the server, so a save cannot overwrite a note nobody has read yet. */
   ready: boolean;
 }
@@ -34,9 +33,9 @@ function sameContent(a: string | null, b: string | null): boolean {
  */
 export async function recordDmNoteTouch(
   qc: QueryClient,
-  touch: { userId: string | undefined; campaignId: string | null; type: DmNoteEntityType; id: string; label: string },
+  touch: { userId: string | undefined; campaignId: string | null; type: DmNoteEntityType; id: string },
 ) {
-  const { userId, campaignId, type, id, label } = touch;
+  const { userId, campaignId, type, id } = touch;
   if (!userId || !campaignId) return;
   try {
     const { error } = await supabase.from("dm_note_touches").upsert(
@@ -45,7 +44,6 @@ export async function recordDmNoteTouch(
         campaign_id: campaignId,
         entity_type: type,
         entity_id: id,
-        entity_label: label,
         touched_at: new Date().toISOString(),
       },
       { onConflict: "user_id,campaign_id,entity_type,entity_id" },
@@ -111,17 +109,8 @@ export function useDmNote(subject: MaybeRefOrGetter<DmNoteSubject | null>) {
     return s && dmNoteEntry(s.type).store.kind === "entity_note" ? s : null;
   });
 
-  const labels = new Map<string, string>();
-  watch(
-    () => toValue(subject),
-    (s) => {
-      if (s) labels.set(`${s.type}:${s.id}`, s.label);
-    },
-    { immediate: true },
-  );
-
-  function recordTouch(type: DmNoteEntityType, id: string, label: string) {
-    return recordDmNoteTouch(qc, { userId: auth.user?.id, campaignId: campaign.activeCampaignId, type, id, label });
+  function recordTouch(type: DmNoteEntityType, id: string) {
+    return recordDmNoteTouch(qc, { userId: auth.user?.id, campaignId: campaign.activeCampaignId, type, id });
   }
 
   // ---- Column kind --------------------------------------------------------
@@ -141,8 +130,8 @@ export function useDmNote(subject: MaybeRefOrGetter<DmNoteSubject | null>) {
   const columnFromServer = (): ColumnDraft => {
     const s = columnSubject.value;
     // No column subject: an inert draft (empty id) that never saves.
-    if (!s) return { content: null, type: "npc", id: "", label: "", ready: false };
-    return { content: columnQuery.data.value ?? null, type: s.type, id: s.id, label: s.label, ready: columnLoaded.value };
+    if (!s) return { content: null, type: "npc", id: "", ready: false };
+    return { content: columnQuery.data.value ?? null, type: s.type, id: s.id, ready: columnLoaded.value };
   };
   const columnDraft = reactive<ColumnDraft>(columnFromServer());
 
@@ -163,7 +152,7 @@ export function useDmNote(subject: MaybeRefOrGetter<DmNoteSubject | null>) {
     // reads it here, so refetching the entity's lists after each autosave would
     // cost a full list read every few seconds of typing at the table.
     qc.setQueryData(["dm-note", store.table, snapshot.id], value);
-    await recordTouch(snapshot.type, snapshot.id, snapshot.label);
+    await recordTouch(snapshot.type, snapshot.id);
   }
 
   const columnAutosave = useAutosave({
@@ -223,8 +212,7 @@ export function useDmNote(subject: MaybeRefOrGetter<DmNoteSubject | null>) {
     campaignFor: (snapshot) => entityCampaign(snapshot.entityType as DmNoteEntityType, snapshot.entityId),
     onSaved: (snapshot) => {
       const type = snapshot.entityType as DmNoteEntityType;
-      const label = labels.get(`${type}:${snapshot.entityId}`) ?? dmNoteEntry(type).label;
-      void recordTouch(type, snapshot.entityId, label);
+      void recordTouch(type, snapshot.entityId);
     },
   });
 

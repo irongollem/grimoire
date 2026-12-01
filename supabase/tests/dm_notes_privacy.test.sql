@@ -62,8 +62,8 @@ on conflict (campaign_id, user_id) do update set role = excluded.role;
 -- same entity (the transfer below must not collide with it), the co-DM's own
 -- private note on it (which the outgoing DM's must join, not sit beside), and
 -- the player's own private note (which the transfer must leave alone).
-insert into public.dm_note_touches (user_id, campaign_id, entity_type, entity_id, entity_label) values
-  ('98300000-0000-4000-8000-000000000004', '98300000-0000-4000-8000-000000000010', 'faction', 'f-1', 'The Zhentarim');
+insert into public.dm_note_touches (user_id, campaign_id, entity_type, entity_id) values
+  ('98300000-0000-4000-8000-000000000004', '98300000-0000-4000-8000-000000000010', 'faction', 'f-1');
 insert into public.entity_notes (user_id, campaign_id, entity_type, entity_id, content, is_private, shared_with_dm) values
   ('98300000-0000-4000-8000-000000000004', '98300000-0000-4000-8000-000000000010', 'faction', 'f-1',
    '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"The co-DM saw it coming."}]}]}', true, false),
@@ -77,8 +77,8 @@ select set_config('request.jwt.claim.role', 'authenticated', true);
 select set_config('request.jwt.claim.sub', '98300000-0000-4000-8000-000000000001', true);
 
 select lives_ok(
-  $$ insert into public.dm_note_touches (user_id, campaign_id, entity_type, entity_id, entity_label)
-     values ('98300000-0000-4000-8000-000000000001', '98300000-0000-4000-8000-000000000010', 'faction', 'f-1', 'The Zhentarim') $$,
+  $$ insert into public.dm_note_touches (user_id, campaign_id, entity_type, entity_id)
+     values ('98300000-0000-4000-8000-000000000001', '98300000-0000-4000-8000-000000000010', 'faction', 'f-1') $$,
   'the DM records a touch in their campaign');
 
 select lives_ok(
@@ -104,8 +104,8 @@ select is(
   'the DM reads their co-DM''s DM note on the same entity');
 
 select throws_ok(
-  $$ insert into public.dm_note_touches (user_id, campaign_id, entity_type, entity_id, entity_label)
-     values ('98300000-0000-4000-8000-000000000004', '98300000-0000-4000-8000-000000000010', 'npc', 'n-9', 'Forged') $$,
+  $$ insert into public.dm_note_touches (user_id, campaign_id, entity_type, entity_id)
+     values ('98300000-0000-4000-8000-000000000004', '98300000-0000-4000-8000-000000000010', 'npc', 'n-9') $$,
   '42501', null,
   'a DM cannot write a touch in another user''s name');
 
@@ -116,8 +116,8 @@ select set_config('request.jwt.claim.sub', '98300000-0000-4000-8000-000000000002
 -- A member is inside every campaign-scoped read path already, which is what
 -- makes them the case worth testing rather than a stranger.
 select throws_ok(
-  $$ insert into public.dm_note_touches (user_id, campaign_id, entity_type, entity_id, entity_label)
-     values ('98300000-0000-4000-8000-000000000002', '98300000-0000-4000-8000-000000000010', 'npc', 'n-1', 'Durnan') $$,
+  $$ insert into public.dm_note_touches (user_id, campaign_id, entity_type, entity_id)
+     values ('98300000-0000-4000-8000-000000000002', '98300000-0000-4000-8000-000000000010', 'npc', 'n-1') $$,
   '42501', null,
   'a player cannot write the session log of a campaign they only play in');
 
@@ -138,8 +138,8 @@ select is_empty(
   'a stranger reads no session log of the campaign');
 
 select throws_ok(
-  $$ insert into public.dm_note_touches (user_id, campaign_id, entity_type, entity_id, entity_label)
-     values ('98300000-0000-4000-8000-000000000003', '98300000-0000-4000-8000-000000000010', 'npc', 'n-1', 'Durnan') $$,
+  $$ insert into public.dm_note_touches (user_id, campaign_id, entity_type, entity_id)
+     values ('98300000-0000-4000-8000-000000000003', '98300000-0000-4000-8000-000000000010', 'npc', 'n-1') $$,
   '42501', null,
   'a DM of another campaign cannot write this campaign''s session log');
 

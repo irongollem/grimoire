@@ -110,14 +110,14 @@ describe("npc memories", () => {
       audience: "members" as const,
       audience_members: ["pm-1"],
     };
-    await result().mutateAsync({ memory, npcLabel: "Mira" });
+    await result().mutateAsync({ memory });
     const [saved] = fake.rows("npc_memories");
     expect(saved).toMatchObject(memory);
     expect(saved).toHaveProperty("campaign_id", "c-1");
     expect(saved).not.toHaveProperty("user_id");
     expect(mocks.touch).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ type: "npc", id: "npc-1", label: "Mira", campaignId: "c-1", userId: "u-1" }),
+      expect.objectContaining({ type: "npc", id: "npc-1", campaignId: "c-1", userId: "u-1" }),
     );
   });
 });

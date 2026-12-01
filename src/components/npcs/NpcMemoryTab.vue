@@ -74,7 +74,7 @@ function groupTitle(sessionId: string | null): string {
 
 async function add(draft: NpcMemoryDraft): Promise<boolean> {
   try {
-    await create.mutateAsync({ memory: { npc_id: npc.id, ...draft }, npcLabel: getNpcDisplayName(npc) ?? "Unnamed NPC" });
+    await create.mutateAsync({ memory: { npc_id: npc.id, ...draft } });
     return true;
   } catch (e) {
     toast.error(toast.fromError(e, "Could not save that line."));

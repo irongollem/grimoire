@@ -111,8 +111,8 @@ describe("DmScratchpad", () => {
     store.register({ ...npc });
     touchState.label = ref("This session");
     touchState.touches = ref([
-      { id: "t1", entity_type: "npc", entity_id: "n1", entity_label: "Brenna", touched_at: new Date().toISOString() },
-      { id: "t2", entity_type: "monster", entity_id: "m1", entity_label: "Owlbear", touched_at: new Date().toISOString() },
+      { id: "t1", entity_type: "npc", entity_id: "n1", name: "Brenna", touched_at: new Date().toISOString() },
+      { id: "t2", entity_type: "monster", entity_id: "m1", name: "Owlbear", touched_at: new Date().toISOString() },
     ]);
     const w = mountPanel();
     expect(w.find("[data-test=touched]").text()).toContain("This session");
@@ -161,7 +161,7 @@ describe("DmScratchpad", () => {
     store.register({ ...npc });
     touchState.label = ref("This session");
     touchState.touches = ref([
-      { id: "t1", entity_type: "npc", entity_id: "n2", entity_label: "Tam", touched_at: new Date().toISOString() },
+      { id: "t1", entity_type: "npc", entity_id: "n2", name: "Tam", touched_at: new Date().toISOString() },
     ]);
     expect(mountPanel().find("[data-test=touch]").text()).not.toContain("Showing now");
   });

@@ -59,7 +59,7 @@ Surfaces: NPC, monster, item, trap, dungeon feature, puzzle, loot table and roll
 | Table | Notes |
 | --- | --- |
 | `entity_notes` | Existing. Private rows (`is_private`) carry the DM note for deity, species, faction, companion, quest, encounter, party member, hero and spell. |
-| `dm_note_touches` | New. One row per (user, campaign, entity type, entity id), upserted with a fresh `touched_at` on each save; keeps the entity's label so a deleted entity still reads. RLS on `user_id`. `src/composables/notes/useDmNoteTouches.ts` reads it. |
+| `dm_note_touches` | New. One row per (user, campaign, entity type, entity id), upserted with a fresh `touched_at` on each save. The name is read from the entity (`dmNoteNameSource`), so a rename shows and a deleted entity leaves the list (until #1292 the row kept a copy of the label). RLS on `user_id`. `src/composables/notes/useDmNoteTouches.ts` reads it. |
 | notes columns | `npcs.notes`, `monsters.notes`, `items.dm_notes`, `traps.notes`, `puzzle_rooms.notes`, `dungeon_features.notes`, `loot_tables.notes`, `roll_tables.notes`, `locations.notes`. |
 | dropped | `deities.dm_notes`, `species.notes`. |
 
