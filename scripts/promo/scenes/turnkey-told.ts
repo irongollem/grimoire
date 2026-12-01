@@ -91,9 +91,9 @@ const dog: Layer = {
   src: "trk10-dog.png",
   depth: CAMP_DEPTH,
   anchor: { x: 0.5, y: 0.96 },
-  at: onCamp(350, 994),
-  width: 440,
-  shadow: { rx: 205, ry: 26, opacity: 0.7, dy: -22 },
+  at: onCamp(250, 1014),
+  width: 380,
+  shadow: { rx: 180, ry: 24, opacity: 0.7, dy: -22 },
   moment: { change: { kind: "become", src: "trk10-dog-up.png", reveal: { kind: "fade" } }, duration: 0.25, hold: 15, onTap: true, at: WAKES },
 };
 const lantern: Layer = {

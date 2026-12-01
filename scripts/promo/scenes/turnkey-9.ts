@@ -8,7 +8,7 @@ import { FRAME, sound, spoken, stage } from "./stage.ts";
 const LOOP = 28;
 const PUSH = 0.12;
 const { on, lookAt, drawn, k } = stage({ k: 1.6, push: PUSH, loop: LOOP });
-const RING = 7.5;
+const RING = 7.2;
 // Measured on the painted plate: the bell arch's opening is x 470..610, y 120..405. The bell's picture is 1254 square
 // with the headstock's middle at (625, 100); the bell is drawn 130 plate pixels wide.
 const BELL_WIDTH = (112 / (772 / 1254)) * k;
@@ -28,11 +28,11 @@ export const turnkey9: ReelScene = {
   seed: 1276,
   story: [
     { text: "Rain. Forty feet of open yard.", at: [0.2, 4.1] },
-    { text: "And a bell that has not rung yet.", at: [4.3, 7.2] },
-    { text: "It rings.", at: [7.5, 9.6] },
+    { text: "And a bell that has not rung yet.", at: [4.3, 7.1] },
+    { text: "It rings.", at: [7.4, 9.8] },
   ],
   caption: "What do you do?",
-  captionAt: [9.9, 13.5],
+  captionAt: [10.0, 13.5],
   coverAt: 9.2,
   stack: [
     {
@@ -60,14 +60,15 @@ export const turnkey9: ReelScene = {
   grade: { tint: { color: [170, 180, 210], amount: 0.05 }, vignette: 0.36 },
   sound: {
     ambience: [
-      { src: "trk9-rain.wav", gain: 0.1 },
+      { src: "trk9-rain.wav", gain: 0.06 },
       { src: sound("foley/sfx-100-v2-pack--sfx100v2-thunder-01.ogg"), gain: 0.2, clip: [0, 2.4], at: 3.4 },
-      { src: "trk9-bell-strokes.wav", gain: 0.2, clip: [0, 4.9], at: RING },
+      // The first stroke rings alone, louder than anything; the Narrator speaks over its tail.
+      { src: "trk9-bell-strokes.wav", gain: 0.62, clip: [0, 6.3], at: RING },
       ...spoken([
         { src: "trk9-line-1.wav", at: 0.4, lasts: 3.56 },
         { src: "trk9-line-2.wav", at: 4.6, lasts: 2.46 },
-        { src: "trk9-line-3.wav", at: 8.1, lasts: 0.98 },
-        { src: "trk9-line-4.wav", at: 10.3, lasts: 1.02 },
+        { src: "trk9-line-3.wav", at: 8.25, lasts: 0.98 },
+        { src: "trk9-line-4.wav", at: 10.35, lasts: 1.02 },
       ]),
     ],
   },
