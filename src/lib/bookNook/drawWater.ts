@@ -1,6 +1,6 @@
 /** Draws a water touch: takes what is painted under its box and lays it back, moved (./water.ts). */
 import type { Scene } from "./scene.ts";
-import { glintAlpha, glintAt, rippleAt, rippleReach, rowAt, swellsAt, type Water } from "./water.ts";
+import { glintAlpha, glintAt, rippleAt, rippleReach, rollAt, rowAt, swellsAt, type Water } from "./water.ts";
 
 /** Rows the water is moved in, at most: a television's is moved three pixels at a time, which nobody sees. */
 const ROWS = 360;
@@ -57,7 +57,8 @@ export function drawWater(ctx: CanvasRenderingContext2D, scene: Scene, water: Wa
   const top = box.y - y;
 
   const lay = (row: number, f: number, d: number, dx: number, dy: number) => {
-    const { from, scale: nearer } = rowAt(f, d);
+    const { from: at, scale: nearer } = rowAt(f, d);
+    const from = rollAt(scene, water, at, t);
     // A hair wider than it must be, so a row pushed sideways never uncovers the box's edge.
     const scale = nearer * (1 + (2 * rippleReach(water, f) * box.h) / w);
     const sw = w / scale;
@@ -69,7 +70,7 @@ export function drawWater(ctx: CanvasRenderingContext2D, scene: Scene, water: Wa
   for (let row = 0; row < h; row += rowHeight) {
     const f = Math.min(1, Math.max(0, (row + rowHeight / 2 - top) / box.h));
     const push = rippleAt(scene, water, f, t) * box.h;
-    const glint = glintAt(scene, f, t);
+    const glint = glintAt(scene, water, f, t);
     c.globalCompositeOperation = "source-over";
     for (const swell of swells) {
       c.globalAlpha = swell.alpha;

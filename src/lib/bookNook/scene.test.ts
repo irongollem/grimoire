@@ -63,7 +63,7 @@ function stateAt(scene: Scene, t: number) {
       if (item.kind === "steam") return steamAt(scene, item, t, i);
       if (item.kind === "motes") return motesAt(scene, item, t, i);
       if (item.kind === "particles") return particlesAt(scene, item, t, i);
-      if (item.kind === "water") return [swellsAt(scene, item.flow, t), rippleAt(scene, item, 0.7, t), glintAt(scene, 0.7, t)];
+      if (item.kind === "water") return [swellsAt(scene, item.flow, t), rippleAt(scene, item, 0.7, t), glintAt(scene, item, 0.7, t)];
       return lightAt(scene, item, t);
     }),
   };

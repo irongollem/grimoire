@@ -12,13 +12,19 @@ export type Water = Extract<Effect, { kind: "water" }>;
 export type WaterFlow = Water["flow"];
 
 const TAU = Math.PI * 2;
-/** Sideways push at the box's foot, as a share of its height, at a strength of 1. */
-const RIPPLE = 0.009;
+/**
+ * How far things go at the box's foot, as shares of its height, at a strength of 1. Water that stays has only its waves
+ * to be seen by, so they roll in and everything on them moves more (the maintainer, 1 Dec 2026: the first still water
+ * was "too subtle to really notice"); water that travels is already moving.
+ */
+const REACH = {
+  stays: { ripple: 0.016, glint: 0.04, roll: 0.022 },
+  travels: { ripple: 0.009, glint: 0.02, roll: 0 },
+};
+const reachOf = (flow: WaterFlow) => (flow === "still" ? REACH.stays : REACH.travels);
 /** How tightly the waves stand: they close up towards the line, as waves on a lake do. */
 const CREST = 9;
 const PERIOD = 3;
-/** How far the glints slide over the water, as a share of the box's height. */
-const GLINT = 0.02;
 const GLINT_PERIOD = 4.5;
 /** How long one swell takes to come in, and how far it carries the water (1 doubles the foot's size). */
 const FLOW_PERIOD = 14;
@@ -56,19 +62,31 @@ export function rowAt(f: number, d: number): { from: number; scale: number } {
 }
 
 /** How far a row is pushed sideways, as a share of the box's height. */
-export function rippleAt(scene: Pick<Scene, "loop">, water: Pick<Water, "strength">, f: number, t: number): number {
+export function rippleAt(scene: Pick<Scene, "loop">, water: Pick<Water, "strength" | "flow">, f: number, t: number): number {
   const w = TAU * loopFrequency(scene.loop, PERIOD) * t;
   const crest = CREST * Math.log(f + 0.04);
   return rippleReach(water, f) * (0.7 * Math.sin(w + crest) + 0.3 * Math.sin(2 * w + 2.3 * crest));
 }
 
 /** The furthest a row is ever pushed. */
-export const rippleReach = (water: Pick<Water, "strength">, f: number) => water.strength * RIPPLE * f;
+export const rippleReach = (water: Pick<Water, "strength" | "flow">, f: number) => water.strength * reachOf(water.flow).ripple * f;
+
+/**
+ * Where a row of water that stays is read from as its waves roll in: the paint is drawn out and pressed together row by
+ * row, and the crests travel from the line to the foot. Never past `f`, so nothing is read from below the box.
+ */
+export function rollAt(scene: Pick<Scene, "loop">, water: Pick<Water, "strength" | "flow">, f: number, t: number): number {
+  const roll = water.strength * reachOf(water.flow).roll;
+  if (roll === 0) return f;
+  const w = TAU * loopFrequency(scene.loop, PERIOD) * t;
+  return f * (1 - roll + roll * Math.sin(w - CREST * Math.log(f + 0.04)));
+}
 
 /** How far the glints over a row have slid, as a share of the box's height, sideways and down. */
-export function glintAt(scene: Pick<Scene, "loop">, f: number, t: number): { dx: number; dy: number } {
+export function glintAt(scene: Pick<Scene, "loop">, water: Pick<Water, "flow">, f: number, t: number): { dx: number; dy: number } {
   const w = TAU * loopFrequency(scene.loop, GLINT_PERIOD) * t;
-  return { dx: GLINT * f * Math.sin(w), dy: 0.4 * GLINT * f * Math.cos(w) };
+  const { glint } = reachOf(water.flow);
+  return { dx: glint * f * Math.sin(w), dy: 0.4 * glint * f * Math.cos(w) };
 }
 
 /** How brightly the glints lie on it. */
