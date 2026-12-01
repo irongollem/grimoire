@@ -97,6 +97,9 @@
         <option value="spell_slot">A spell slot</option>
       </AppSelect>
     </MechField>
+    <MechField v-if="rider.cost?.kind === 'spell_slot'" label="The spell it casts" hint="A spell id, so a free cast of that spell can pay for it. Empty when it is not a spell.">
+      <AppInput :model-value="rider.cost.spell ?? ''" tone="card" size="body" @update:model-value="setCostSpell(String($event))" />
+    </MechField>
     <UsesCostFields
       v-if="rider.cost?.kind === 'uses'"
       :cost="{ key: rider.cost.key, amount: rider.cost.amount }"
@@ -196,6 +199,11 @@ function setCostKind(kind: CostKind) {
   if (kind === "free") emit("update:rider", rest);
   else if (kind === "spell_slot") emit("update:rider", { ...rest, cost: { kind: "spell_slot" } });
   else emit("update:rider", { ...rest, cost: { kind: "uses", key: "", amount: 1 } });
+}
+
+function setCostSpell(value: string) {
+  const spell = value.trim();
+  emit("update:rider", { ...rider, cost: spell === "" ? { kind: "spell_slot" } : { kind: "spell_slot", spell } });
 }
 
 function setUsesCost(cost: UsesCost | undefined) {

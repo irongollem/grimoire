@@ -5,7 +5,6 @@ import { MY_UNREAD_KEY, UNREAD_KINDS, type UnreadRow } from "@/composables/playe
 import { useCampaignStore } from "@/stores/campaign";
 
 const KEY = "player_read_items";
-/** The kinds `get_my_unread` judges: marking one read refreshes that set. */
 
 /** The markers of one entity type, keyed by the bare entity id. */
 type ReadMap = Map<string, Date>;

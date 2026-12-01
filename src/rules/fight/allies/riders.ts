@@ -124,7 +124,7 @@ export interface Smite {
  * a melee weapon hit and, spending a slot, adds its `slot` dice (2d8 radiant plus 1d8 for each slot level above 1st, at most 5d8), with the held riders that ride `with` it whose
  * `against` creature types the target is (1d8 more against a fiend or an undead). In 2014 it costs nothing but the slot; in 2024 it is cast as a Bonus Action after the hit.
  * RULE free smite (PHB 2024 "Paladin's Smite": "can cast it once without expending a spell slot", regained on a Long Rest): a held feature whose `uses.free_spell` names the spell
- * lets the cast be made without a slot, at the rider's base level, while a use is left; APP CONVENTION: it is the cast taken first, as it costs no slot.
+ * lets the cast of the spell the rider's cost names (`cost.spell`) be made without a slot, at the rider's base level, while a use is left; APP CONVENTION: it is the cast taken first, as it costs no slot.
  * APP CONVENTION otherwise, the ally's tactic and not a rule of the book: it spends the lowest slot the member has unspent (the thrifty choice, the slots being what its spells want too).
  * Not modelled: Pact Magic slots for a smite as a separate choice (the lowest slot of either pool is taken). Null for a member with no such rider, one that rides no part of this attack, or one with no slot and no free cast.
  */
@@ -135,7 +135,8 @@ export function smiteFor(sheets: PlayerSheets, memberId: string, shape: AttackSh
   for (const g of held) {
     const rider = ridersFor(g.mechanics.riders ?? [], shape, new Set()).find((r) => r.cost !== undefined && r.cost.kind === "spell_slot" && r.dice.kind === "slot");
     if (rider === undefined || rider.dice.kind !== "slot") continue;
-    const freeOf = held.find((h) => h.mechanics.uses?.free_spell !== undefined && featureReady(featureUse(sheets, memberId, { featureId: h.feature.id, action: null })));
+    const spell = rider.cost?.kind === "spell_slot" ? rider.cost.spell : undefined;
+    const freeOf = spell === undefined ? undefined : held.find((h) => h.mechanics.uses?.free_spell === spell && featureReady(featureUse(sheets, memberId, { featureId: h.feature.id, action: null })));
     const free: FeatureRef | null = freeOf === undefined ? null : { featureId: freeOf.feature.id, action: null };
     const slot = free !== null ? undefined : member.spell_slots.filter((s) => s.level >= 1 && s.used < s.max).sort((a, b) => a.level - b.level)[0];
     if (free === null && slot === undefined) return null;

@@ -318,8 +318,13 @@ function parseRider(value: unknown, path: string, errors: string[]): DamageRider
   }
   if (value.cost !== undefined) {
     const cost = value.cost;
-    if (isRecord(cost) && cost.kind === "spell_slot") rider.cost = { kind: "spell_slot" };
-    else if (isRecord(cost) && cost.kind === "uses") {
+    if (isRecord(cost) && cost.kind === "spell_slot") {
+      rider.cost = { kind: "spell_slot" };
+      if (cost.spell !== undefined) {
+        if (isNonEmptyString(cost.spell)) rider.cost.spell = cost.spell;
+        else errors.push(`${path}.cost.spell: expected a spell id`);
+      }
+    } else if (isRecord(cost) && cost.kind === "uses") {
       const spent = parseUsesCost(cost, `${path}.cost`, errors);
       if (spent) rider.cost = { kind: "uses", ...spent };
     } else errors.push(`${path}.cost: expected spell_slot or uses`);

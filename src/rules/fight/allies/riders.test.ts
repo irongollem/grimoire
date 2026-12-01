@@ -143,6 +143,14 @@ describe("smiteFor: a rider that costs a spell slot", () => {
     expect(smiteFor(used, "pm-1", melee, null)).toMatchObject({ slotLevel: 1, free: null });
   });
 
+  // Bug caught: any ready free cast paying for the smite, so a free Misty Step bought a smite with no slot left and spent its own use.
+  it("does not let a free cast of another spell pay for a smite", () => {
+    const step = homebrew("Fey Step", { uses: { key: "fey_step", label: "Fey Step", amount: { kind: "fixed", value: 1 }, recharge: "long", pool: false, free_spell: "srd_misty-step" } });
+    const spent = { paladins_smite: { current: 0, max: 1, rest: "long" } };
+    const sheets = sheetOf([...official("2024", [{ className: "Paladin", levels: 5 }]), step], { ruleset: "2024", resources: spent, slots: [{ level: 1, max: 2, used: 2 }] });
+    expect(smiteFor(sheets, "pm-1", melee, null)).toBeNull();
+  });
+
   // No slot and no free cast: no smite. Bug caught: a smite offered with nothing to pay it.
   it("is none with no slot left and no free cast", () => {
     expect(smiteFor(sheetOf(official("2014", [{ className: "Paladin", levels: 5 }]), { slots: [{ level: 1, max: 2, used: 2 }] }), "pm-1", melee, null)).toBeNull();

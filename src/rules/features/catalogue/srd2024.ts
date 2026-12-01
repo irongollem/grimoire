@@ -304,18 +304,17 @@ export const SRD_2024_FEATURES: FeatureCatalogue = {
   },
   "srd-2024_paladin_fighting-style": withChoice(FIGHTING_STYLE),
   "srd-2024_paladin_weapon-mastery": weaponMastery({ "1": 2 }),
-  // 2024 Divine Smite is a spell, so Paladin's Smite is a free cast per long rest rather than a damage rider.
   "srd-2024_paladin_extra-attack": extraAttack(),
   "srd-2024_ranger_extra-attack": extraAttack(),
   // The free cast of Divine Smite (SRD 5.2 "Paladin's Smite"), and the smite itself: 2d8 radiant at 1st level, +1d8 for each slot level above, at most 5d8, +1d8 against a Fiend or an Undead.
   "srd-2024_paladin_paladins-smite": {
     uses: { ...oncePerLongRest("paladins_smite", "Paladin's Smite"), free_spell: "srd_srd_2024_divine_smite" },
     riders: [
-      { label: "Divine Smite", dice: { kind: "slot", base: "2d8", base_level: 1, per_level: "1d8", max_dice: 5 }, damage_type: "radiant", applies_to: "melee_weapon", once_per_turn: false, cost: { kind: "spell_slot" } },
+      { label: "Divine Smite", dice: { kind: "slot", base: "2d8", base_level: 1, per_level: "1d8", max_dice: 5 }, damage_type: "radiant", applies_to: "melee_weapon", once_per_turn: false, cost: { kind: "spell_slot", spell: "srd_srd_2024_divine_smite" } },
       { label: "Divine Smite (Fiend or Undead)", dice: { kind: "fixed", expression: "1d8" }, damage_type: "radiant", applies_to: "melee_weapon", once_per_turn: false, with: "Divine Smite", against: ["fiend", "undead"] },
     ],
   },
-  // Radiant Strikes (SRD 5.2): "Once on each of your turns when you hit a creature with a ..." in 5.2 it is every hit with a melee weapon or an Unarmed Strike: +1d8 Radiant.
+  // Radiant Strikes (SRD 5.2): every hit with a Melee weapon or an Unarmed Strike adds 1d8 Radiant.
   "srd-2024_paladin_radiant-strikes": {
     riders: [
       { label: "Radiant Strikes", dice: { kind: "fixed", expression: "1d8" }, damage_type: "radiant", applies_to: "melee_weapon", once_per_turn: false, auto: true },

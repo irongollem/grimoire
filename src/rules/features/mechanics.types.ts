@@ -159,7 +159,10 @@ export type DamageRider = {
    */
   requires_toggle?: string;
   /** What adding it spends. Absent means free. */
-  cost?: ({ kind: "uses" } & UsesCost) | { kind: "spell_slot" };
+  cost?:
+    | ({ kind: "uses" } & UsesCost)
+    /** `spell` is the id of the spell the slot casts (2024's Divine Smite): a feature's free cast of that spell (`FeatureUses.free_spell`) pays for it, and of no other. Absent: no spell, only a slot pays. */
+    | { kind: "spell_slot"; spell?: string };
   /**
    * What a creature the app plays for the character (an ally in a fight) must see before it adds the rider. The one condition the app can
    * check is Sneak Attack's: advantage on the roll, or another enemy of the target within 5 feet of it. Absent: the rider needs nothing.
