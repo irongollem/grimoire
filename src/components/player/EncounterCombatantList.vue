@@ -67,6 +67,12 @@
                 class="shrink-0 text-label px-1.5 py-0.5 rounded bg-tone-caution/15 text-ink-caution"
                 :title="describeConditionEnd(cond, nameOf) ?? undefined"
               >{{ cond.name }}</span>
+              <span
+                v-for="fx in fightEffectChips(combatant, isOwnCombatant(combatant))"
+                :key="fx.id"
+                class="shrink-0 text-label px-1.5 py-0.5 rounded bg-tone-caution/15 text-ink-caution"
+                data-testid="fight-effect-chip"
+              >{{ fx.label }}</span>
             </div>
             <div
               v-if="healthVis === 'strategic' || (healthVis === 'immersive' && combatant.type === 'player')"
@@ -114,6 +120,8 @@ import { placeholderKind } from "@/lib/wildshapePortrait";
 import { describeConditionEnd, type NameOf } from "@/rules/conditionLabels";
 import { combatantKindLabel } from "@/lib/encounters/combatantKind";
 import { healthWord } from "@/lib/encounters/healthWord";
+import { fightEffectChips } from "@/components/player/fightEffectChips";
+import { useAuthStore } from "@/stores/auth";
 
 const { lowArt } = useLowArt();
 
@@ -131,6 +139,10 @@ const {
   healthVis: HealthVisibility;
   partyMap: Map<string, PartyMember>;
 }>();
+
+const auth = useAuthStore();
+/** The viewer's own character: an effect with no readable name still tells them something is on them. */
+const isOwnCombatant = (c: RunCombatant): boolean => c.party_member_id !== undefined && c.party_member_id === auth.linkedPartyMemberId;
 
 /** A source that is hidden from this viewer is absent from the list, so it stays unnamed. */
 const nameOf: NameOf = (id) => visibleCombatants.find((c) => c.instance_id === id)?.name ?? null;

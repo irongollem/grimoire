@@ -128,3 +128,20 @@ describe("tableVisible and the Hide action", () => {
     expect(shown.map((c) => c.name)).toEqual(["Tamsin", "Ogre"]);
   });
 });
+
+// get_player_encounter_state names an applied event only when the DM let the players read it, and gives its rules to no one here.
+describe("tableVisible and the effects on a creature", () => {
+  const effect = (id: string, shown: boolean) => ({ id, label: `Event ${id}`, shown, effects: [{ kind: "note", text: "secret rule" }] as never });
+
+  it("fails if a hidden event's name, or any event's rules, reach the shared screen", () => {
+    const [ogre] = tableVisible([creature({ instance_id: "m1", name: "Ogre", fight_effects: [effect("a", true), effect("b", false)] })], []);
+    expect(ogre.fight_effects).toEqual([{ id: "a", label: "Event a", shown: true, effects: [] }]);
+    const [tam] = tableVisible([hero({ fight_effects: [effect("a", false)] })], []);
+    expect("fight_effects" in tam).toBe(false);
+  });
+
+  it("fails if an unseen creature's opaque token carries an effect that would say who is behind the ???", () => {
+    const [unseen] = tableVisible([creature({ instance_id: "m1", name: "Lurker", reveal_state: "unseen", fight_effects: [effect("a", true)] })], []);
+    expect(unseen.fight_effects).toBeUndefined();
+  });
+});

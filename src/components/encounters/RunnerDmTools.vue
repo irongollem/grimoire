@@ -73,6 +73,21 @@
         <span class="text-muted-foreground">{{ effect.description }}</span>
       </li>
     </ul>
+
+    <!-- What applied events are doing to creatures until the DM ends them or the fight does (#911 wave 7). -->
+    <ul v-if="store.fightEffects.length" class="flex flex-col gap-0.5" data-testid="runner-fight-effects">
+      <li
+        v-for="fx in store.fightEffects"
+        :key="fx.id"
+        class="flex flex-wrap items-center gap-1.5"
+        :class="layout === 'stack' ? 'text-label' : 'text-caption'"
+        data-testid="runner-fight-effect"
+      >
+        <span class="font-semibold text-ink-caution">{{ fx.label }}</span>
+        <span class="min-w-0 truncate text-muted-foreground">{{ fx.names.join(", ") }}</span>
+        <AppButton variant="ghost" tone="danger" :size="chipSize" label="End" :aria-label="`End ${fx.label}`" @click="store.dispatch({ type: 'end_fight_effect', id: fx.id })" />
+      </li>
+    </ul>
   </section>
 </template>
 
@@ -103,8 +118,8 @@ const selectedTrapId = defineModel<string | null>("selectedTrapId", { required: 
 
 const store = useEncounterRunStore();
 
-// A hazard in play comes from a fired event, so events cover it.
-const hasContent = computed(() => store.events.length > 0 || store.traps.length > 0);
+// A hazard in play comes from a fired event, so events cover it; effects an applied event left on creatures are listed too.
+const hasContent = computed(() => store.events.length > 0 || store.traps.length > 0 || store.fightEffects.length > 0);
 
 const chipSize = computed(() => (layout === "stack" ? "md" : "xs"));
 // On the phone each group's name heads its own line of chips.

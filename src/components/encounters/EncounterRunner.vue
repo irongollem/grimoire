@@ -153,6 +153,8 @@
 
     <!-- Rolls the turn hooks left to the DM, and conditions that just ended -->
     <RunnerDueConditions v-if="isMobile || !canOpenBattleMap" />
+    <!-- Events that came up and wait for the DM to apply or skip them -->
+    <RunnerPendingEvents v-if="isMobile || !canOpenBattleMap" />
 
     <!-- Phone: one column, the list owns the screen. Surprise, events, traps,
          spawn and the DM note live in the tools sheet; the stat block is a
@@ -283,6 +285,7 @@ import { useEvergreenWildShape } from "@/composables/encounters/useEvergreenWild
 import RunnerCombatantList from "./RunnerCombatantList.vue";
 import RunnerUnsavedNotice from "./RunnerUnsavedNotice.vue";
 import RunnerDueConditions from "./RunnerDueConditions.vue";
+import RunnerPendingEvents from "./RunnerPendingEvents.vue";
 import RunnerEntityDetail from "./RunnerEntityDetail.vue";
 import RunnerDmTools from "./RunnerDmTools.vue";
 import RunnerGenerateMenu from "./RunnerGenerateMenu.vue";

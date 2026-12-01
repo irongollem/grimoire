@@ -15,6 +15,8 @@ import { resolveHpMax } from "../systems/dnd5e/engine/resolve.ts";
 import type { AppliedCondition } from "../types/condition.types.ts";
 import type { RulesetKey } from "../types/ruleset.types.ts";
 import { d20Subject, type D20Creature, type D20Extras } from "./d20.ts";
+import type { RunCombatant } from "../types/encounter.types.ts";
+import { withFightEffects } from "./fight/fightEffects.ts";
 
 export interface HpMax {
   /** The maximum: the stored base, plus what the rules add, times what they multiply by, rounded down, never below 1. */
@@ -47,12 +49,13 @@ export function rosterHpMax(input: { member: { max_hp: number }; creature: D20Ex
 }
 
 /**
- * A combatant's maximum right now: the one it was seeded with (`rosterHpMax`, features already in) with its own conditions on it.
- * No features are read, so the seeded number never gets them a second time.
+ * A combatant's maximum right now: the one it was seeded with (`rosterHpMax`, features already in) with its own conditions on it,
+ * and what the fight's applied events do to it (#911 wave 7). No features are read, so the seeded number never gets them a second time.
  */
-export function combatantHpMax(c: { max_hp: number; conditions: readonly AppliedCondition[] }, ruleset: RulesetKey): number {
-  if (c.conditions.length === 0) return c.max_hp;
-  return characterHpMax({ member: { max_hp: c.max_hp }, creature: { conditions: c.conditions }, ruleset }).max;
+export function combatantHpMax(c: { max_hp: number; conditions: readonly AppliedCondition[]; fight_effects?: RunCombatant["fight_effects"] }, ruleset: RulesetKey): number {
+  const held = c.fight_effects === undefined || c.fight_effects.length === 0;
+  if (c.conditions.length === 0 && held) return c.max_hp;
+  return characterHpMax({ member: { max_hp: c.max_hp }, creature: withFightEffects({ conditions: c.conditions }, c), ruleset }).max;
 }
 
 /**
@@ -60,7 +63,7 @@ export function combatantHpMax(c: { max_hp: number; conditions: readonly Applied
  * (`combatantHpMax`) and its `hp` no higher. A read-only view for a decision (who is hurt, who breaks, how much a heal restores):
  * never hand it back to the fight as state, which keeps the seeded numbers.
  */
-export function atTheirMaximum<T extends { hp: number; max_hp: number; conditions: readonly AppliedCondition[] }>(combatants: readonly T[], ruleset: RulesetKey): T[] {
+export function atTheirMaximum<T extends { hp: number; max_hp: number; conditions: readonly AppliedCondition[]; fight_effects?: RunCombatant["fight_effects"] }>(combatants: readonly T[], ruleset: RulesetKey): T[] {
   return combatants.map((c) => {
     const max = combatantHpMax(c, ruleset);
     return max === c.max_hp && c.hp <= max ? c : { ...c, max_hp: max, hp: shownHp(c.hp, max) };

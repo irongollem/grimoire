@@ -39,6 +39,7 @@ export function fight(combatants: RunCombatant[], events: EncounterEvent[] = [],
     lairFiredRounds: [],
     events,
     eventsFired: [],
+    pendingEvents: [],
     ...over,
   };
 }

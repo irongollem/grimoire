@@ -33,7 +33,7 @@ function creature(id: string, over: Partial<RunCombatant> = {}): RunCombatant {
 }
 
 function confirmed(version: number, combatants: RunCombatant[], over: Partial<ConfirmedFight> = {}): ConfirmedFight {
-  return { combatants, round: 1, activeIndex: 0, eventsFired: [], lairFiredRounds: [], version, ...over };
+  return { combatants, round: 1, activeIndex: 0, eventsFired: [], lairFiredRounds: [], pendingEvents: [], version, ...over };
 }
 
 const meta = { encounterId: "enc-1", encounterName: "Ambush", factions: [], events: [], traps: [] };

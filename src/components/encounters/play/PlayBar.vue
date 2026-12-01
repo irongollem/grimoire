@@ -164,9 +164,9 @@ const store = useEncounterRunStore();
 const site = useEncounterSite(() => encounterId);
 const appUi = useAppUiStore();
 
-/** Events not yet fired plus traps: what the DM may still need from the Tools sheet. */
+/** Events not yet fired, traps, and events waiting for an answer: what the DM may still need from the Tools sheet. */
 const toolsBadge = computed(
-  () => store.events.filter((e) => !store.eventsFired.includes(e.id)).length + store.traps.length,
+  () => store.events.filter((e) => !store.eventsFired.includes(e.id)).length + store.traps.length + store.pendingEvents.length,
 );
 
 const overflowItems = computed<OverflowMenuEntry[]>(() => {

@@ -21,6 +21,9 @@
       </div>
     </div>
 
+    <!-- A save the DM asked of the player's character, over the map as it is beside the list. -->
+    <PlayerEventSave class="mx-3 my-2 shrink-0" />
+
     <div
       ref="canvasHost"
       class="map-canvas-host"
@@ -175,6 +178,7 @@ import PlayMovePath from "@/components/encounters/play/PlayMovePath.vue";
 import PlayTableMarks from "@/components/encounters/play/PlayTableMarks.vue";
 import { useTableChannel } from "@/composables/table/useTableChannel";
 import { senderColor } from "@/lib/table/identity";
+import PlayerEventSave from "@/components/player/PlayerEventSave.vue";
 import PlayerMapTurnHeader from "@/components/player/PlayerMapTurnHeader.vue";
 import PlayerMapMoveSheet from "@/components/player/PlayerMapMoveSheet.vue";
 import PlayerMapNav from "@/components/player/PlayerMapNav.vue";

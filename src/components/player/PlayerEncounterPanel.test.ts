@@ -168,3 +168,35 @@ describe("the player's own initiative roll (#1149)", () => {
     expect([...h.promptRoll.mock.calls[0][0].modes].sort()).toEqual(["advantage", "disadvantage"]);
   });
 });
+
+describe("the saves a turn calls for (#911 wave 7)", () => {
+  const save = (trigger: string, ability: string) => ({ kind: "prompt_save", trigger, ability, on_fail: [], dc: [{ kind: "flat", value: 13 }] });
+  const hero = (over: Record<string, unknown> = {}) => ({
+    instance_id: "p-pm-1", type: "player", name: "Toddy", faction_id: "f", initiative: 15, hp: 10, max_hp: 10, ac: "12", conditions: [],
+    curses: [], death_saves: { successes: 0, failures: 0 }, party_member_id: "pm-1", dex_mod: 2, ...over,
+  });
+  const goblin = { instance_id: "g1", type: "monster", name: "Goblin", faction_id: "e", initiative: 20, hp: 7, max_hp: 7, ac: "13", conditions: [], curses: [], death_saves: { successes: 0, failures: 0 }, dex_mod: 1, reveal_state: "revealed" };
+
+  function seatAt(activeId: string) {
+    h.memberId = "pm-1";
+    h.features = [{ feature: { id: "cold", name: "Cold" }, mechanics: { passive: [save("turn_start", "con"), save("turn_end", "wis")] } }];
+    (h.live as { value: object }).value = {
+      ...(h.live as { value: object }).value,
+      current_round: 1, active_combatant_instance_id: activeId, combatants_live: [goblin, hero()],
+    } as never;
+  }
+
+  // Bug caught: a character's turn saves showed while a goblin was acting, or never showed on its own turn.
+  it("lists the start and end saves on the player's own turn, and nothing while someone else acts", async () => {
+    seatAt("p-pm-1");
+    const own = mountPanel();
+    await vi.waitFor(() => expect(own.find("[data-testid=turn-start-saves]").exists()).toBe(true));
+    expect(own.get("[data-testid=turn-start-saves]").text()).toContain("Constitution save, DC 13, from Cold");
+    expect(own.get("[data-testid=turn-end-saves]").text()).toContain("At the end of this turn");
+
+    seatAt("g1");
+    const other = mountPanel();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(other.find("[data-testid=turn-save-prompts]").exists()).toBe(false);
+  });
+});

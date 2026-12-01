@@ -4,7 +4,7 @@
  * Every expected value is worked out from the rules in the comment above it.
  */
 import { describe, expect, it } from "vitest";
-import type { EncounterEvent, RunCombatant } from "../../../src/types/encounter.types";
+import type { EncounterEvent, PendingEvent, RunCombatant } from "../../../src/types/encounter.types";
 import type { PartyIngestRow } from "../../../src/rules/fight/partyIngest";
 import type { Monster, MonsterStatBlock } from "../../../src/types/monster.types";
 import { emptyDefenses, type StatBlockEntry } from "../../../src/types/statBlock.types";
@@ -59,6 +59,7 @@ function row(over: Partial<FightRow> = {}): FightRow {
     active_combatant_index: 0,
     events_fired: [],
     lair_fired_rounds: [],
+    pending_events: [],
     applied_command_ids: [],
     is_running: false,
     ended_at: null,
@@ -748,13 +749,14 @@ describe("fight lifecycle", () => {
   it("fails if open on an ended fight carries anything of the old one over", async () => {
     const old = row({
       ended_at: "2026-11-14T10:00:00.000Z", current_round: 4, active_combatant_index: 1, events_fired: ["r2"], lair_fired_rounds: [20],
+      pending_events: [{ id: "gas:0", event_id: "gas", label: "Gas", shown: true, instance_ids: ["ogre"], save: null, effects: [], asked: false, results: {} }],
       applied_command_ids: ["old-1"], combatants_live: [combatant("ogre", { hp: 0, max_hp: 59 })],
     });
     const h = harness(old);
     const result = await runBatch(batch("o9", { type: "open" }), h.deps);
     // Round 0, turn 0, no fired events, no lair rounds, only this batch's id, the new roster, not ended, not shown.
     expect(stored(h)).toMatchObject({
-      current_round: 0, active_combatant_index: 0, events_fired: [], lair_fired_rounds: [], applied_command_ids: ["o9"], ended_at: null, is_running: false,
+      current_round: 0, active_combatant_index: 0, events_fired: [], lair_fired_rounds: [], pending_events: [], applied_command_ids: ["o9"], ended_at: null, is_running: false,
     });
     expect(stored(h).combatants_live.map((c) => c.instance_id)).toEqual(["nessa", "goblin"]);
     expect(result.applied).toBe(true);
@@ -6418,5 +6420,133 @@ describe("take_turn: an ally's magic weapon (#1359)", () => {
     const ox = harness(fightWith("m-ox"), { sources, players: magicSwordSheets(weapon), map: mapOf(), dieFaces: [8, 4] });
     await runBatch(batch("b", tamTurn()), ox.deps);
     expect(hpOf(stored(ox), "victim")).toBe(33);
+  });
+});
+
+
+// ── Events with effects (#911 wave 7) ─────────────────────────────────────────────────────────────────────────────
+
+const slow = { kind: "d20_mode", test: { roll: "save" }, mode: "disadvantage" } as const;
+const waitingGas = (over: Partial<PendingEvent> = {}): PendingEvent => ({
+  id: "gas:0", event_id: "gas", label: "Poison gas", shown: true, instance_ids: ["nessa", "goblin"],
+  save: { ability: "con", dc: 12 }, effects: [slow], asked: false, results: {}, ...over,
+});
+const gasField = (over: Partial<FightRow> = {}) =>
+  row({ combatants_live: [pc("nessa", { hp: 20, max_hp: 20, initiative: 15 }), combatant("goblin", { hp: 7, max_hp: 7, initiative: 5 })], current_round: 1, pending_events: [waitingGas()], ...over });
+
+describe("events with effects", () => {
+  it("fails if firing an event with an effect action changes a creature, or does not save the waiting entry", async () => {
+    const event: EncounterEvent = {
+      id: "gas", name: "Poison gas", trigger: { type: "manual" }, fire_once: false, is_player_visible: true,
+      actions: [{ type: "effect", targets: "everyone", save: { ability: "con", dc: 12 }, effects: [slow] }],
+    };
+    const h = harness(gasField({ pending_events: [] }), { events: [event] });
+    const result = await runBatch(batch("b1", { type: "fire_event", eventId: "gas" }), h.deps);
+    expect(stored(h).pending_events.map((p) => [p.id, p.instance_ids, p.asked])).toEqual([["gas:0", ["nessa", "goblin"], false]]);
+    expect(result.state.pending_events).toHaveLength(1);
+    expect(stored(h).combatants_live.every((c) => c.fight_effects === undefined)).toBe(true);
+  });
+
+  it("fails if asking for saves, marking a result and applying do not each land, in order, in one batch", async () => {
+    const h = harness(gasField());
+    await runBatch(
+      batch("b1",
+        { type: "ask_event_saves", id: "gas:0", instanceIds: ["nessa", "goblin"] },
+        { type: "set_event_result", id: "gas:0", instanceId: "goblin", total: null, passed: false },
+        { type: "apply_event", id: "gas:0", instanceIds: ["goblin"] }),
+      h.deps,
+    );
+    expect(stored(h).pending_events).toEqual([]);
+    expect(stored(h).combatants_live.find((c) => c.instance_id === "goblin")?.fight_effects).toEqual([{ id: "gas:0", label: "Poison gas", shown: true, effects: [slow] }]);
+    expect(stored(h).combatants_live.find((c) => c.instance_id === "nessa")?.fight_effects).toBeUndefined();
+  });
+
+  it("fails if skipping an event leaves it waiting, or ending an effect leaves it on the creature", async () => {
+    const skipped = harness(gasField());
+    await runBatch(batch("b1", { type: "skip_event", id: "gas:0" }), skipped.deps);
+    expect(stored(skipped).pending_events).toEqual([]);
+    const onGoblin = { ...combatant("goblin", { hp: 7, max_hp: 7, initiative: 5 }), fight_effects: [{ id: "gas:0", label: "Poison gas", shown: true, effects: [slow] }] };
+    const ended = harness(gasField({ pending_events: [], combatants_live: [onGoblin] }));
+    await runBatch(batch("b1", { type: "end_fight_effect", id: "gas:0" }), ended.deps);
+    expect(stored(ended).combatants_live[0].fight_effects).toBeUndefined();
+  });
+
+  // The database writes a player's roll on the row and raises its version. The batch read the row before it, so its save is refused,
+  // it reads the row again and applies the DM's mark on top: the player's roll stays, and so does the mark.
+  it("fails if a player's roll written between the read and the save is lost under the DM's own mark", async () => {
+    const h = harness(gasField({ pending_events: [waitingGas({ asked: true })] }));
+    h.rival.run = rivalEdit(h, (r) => {
+      r.pending_events = [waitingGas({ asked: true, results: { nessa: { total: 9, passed: false } } })];
+    });
+    await runBatch(batch("b1", { type: "set_event_result", id: "gas:0", instanceId: "goblin", total: null, passed: true }), h.deps);
+    expect(h.loads).toBe(2);
+    expect(stored(h).pending_events[0].results).toEqual({ nessa: { total: 9, passed: false }, goblin: { total: null, passed: true } });
+  });
+
+  // Chain mail 16 + shield 2 = 18 from the sheet; a +1 from the event is 19. The wolf's d20 14 + 4 = 18 would hit the sheet's alone.
+  it("fails if the server rolls an attack on a character against the sheet's armour class without an event's bonus", async () => {
+    const fight = arena();
+    fight.combatants_live[1] = pc("nessa", { hp: 40, max_hp: 40, ac: "12", position: { x: 2, y: 1 }, fight_effects: [{ id: "ward:0", label: "Ward", shown: true, effects: [{ kind: "ac_bonus", add: [{ kind: "flat", value: 1 }] }] }] });
+    const h = harness(fight, { sources: SOURCES, players: NESSA_IN_PLATE, dieFaces: [14] });
+    const result = await runBatch(batch("b", attack({ targetId: "nessa" })), h.deps);
+    expect(result.effects.find((e) => e.type === "resolved")).toMatchObject({ resolved: { targetAc: 19, total: 18, hit: false } });
+  });
+
+  it("fails if ending or abandoning a fight leaves its waiting events on the row", async () => {
+    for (const command of [{ type: "end_combat" }, { type: "abandon" }] as const) {
+      const h = harness(gasField({ is_running: true }));
+      await runBatch(batch("e1", command), h.deps);
+      expect(stored(h).pending_events).toEqual([]);
+    }
+  });
+
+  it("fails if a creature removed from the fight stays in a waiting event", async () => {
+    const h = harness(gasField());
+    await runBatch(batch("b1", { type: "remove_combatant", instanceId: "goblin" }), h.deps);
+    expect(stored(h).pending_events[0].instance_ids).toEqual(["nessa"]);
+  });
+
+  // PHB 2014 "Making an Attack": d20 9 + 4 = 13 hits AC 13, but a +2 from the event makes it 15, and 13 misses: the victim keeps its 40.
+  it("fails if the server rolls an attack against the armour class without an event's bonus", async () => {
+    const bonus = { kind: "ac_bonus", add: [{ kind: "flat", value: 2 }] };
+    const guarded = arena({ combatants_live: arena().combatants_live.map((c) => (c.instance_id === "victim" ? { ...c, fight_effects: [{ id: "ward:0", label: "Ward", shown: true, effects: [bonus] }] } : c)) as RunCombatant[] });
+    const h = harness(guarded, { sources: SOURCES, dieFaces: [9] });
+    const result = await runBatch(batch("b1", attack()), h.deps);
+    expect(hpOf(stored(h), "victim")).toBe(40);
+    expect(result.effects.find((e) => e.type === "resolved")).toMatchObject({ resolved: { targetAc: 15, hit: false } });
+  });
+
+  // SRD "Restrained": attacks against it have advantage, though the creature stores no condition. Faces 4 and 12 keep 12; 12 + 4 hits.
+  it("fails if the server attacks a creature an event restrains without advantage", async () => {
+    const bound = arena({ combatants_live: arena().combatants_live.map((c) => (c.instance_id === "victim" ? { ...c, fight_effects: [{ id: "net:0", label: "Net", shown: true, effects: [{ kind: "condition", name: "Restrained" }] }] } : c)) as RunCombatant[] });
+    const h = harness(bound, { sources: SOURCES, dieFaces: [4, 12, 5] });
+    await runBatch(batch("b1", attack()), h.deps);
+    expect(h.dieCalls).toBe(3);
+    expect(hpOf(stored(h), "victim")).toBe(33);
+  });
+
+  it("refuses a malformed command for a waiting event", () => {
+    const ok = { encounterId: "e", batchId: "b" };
+    const refused = (command: Record<string, unknown>) => expect(() => validateRequest({ ...ok, commands: [command] })).toThrow(FightCommandError);
+    refused({ type: "ask_event_saves", id: "gas:0" });
+    refused({ type: "ask_event_saves", id: "", instanceIds: [] });
+    refused({ type: "apply_event", id: "gas:0", instanceIds: [3] });
+    refused({ type: "apply_event", id: "gas:0", instanceIds: Array.from({ length: 61 }, (_, i) => `c${i}`) });
+    refused({ type: "set_event_result", id: "gas:0", instanceId: "a", total: 81, passed: true });
+    refused({ type: "set_event_result", id: "gas:0", instanceId: "a", total: 1.5, passed: true });
+    refused({ type: "set_event_result", id: "gas:0", instanceId: "a", total: 5, passed: "yes" });
+    refused({ type: "set_event_result", id: "gas:0", instanceId: "a", passed: true });
+    refused({ type: "skip_event" });
+    refused({ type: "end_fight_effect", id: 4 });
+    for (const command of [
+      { type: "ask_event_saves", id: "gas:0", instanceIds: ["a"] },
+      { type: "set_event_result", id: "gas:0", instanceId: "a", total: -20, passed: false },
+      { type: "set_event_result", id: "gas:0", instanceId: "a", total: null, passed: true },
+      { type: "apply_event", id: "gas:0", instanceIds: [] },
+      { type: "skip_event", id: "gas:0" },
+      { type: "end_fight_effect", id: "gas:0" },
+    ]) {
+      expect(validateRequest({ ...ok, commands: [command] }).commands).toHaveLength(1);
+    }
   });
 });

@@ -41,6 +41,18 @@ Everything on the panel is what the DM has shown the party:
 - How much health you see depends on the campaign's **Health Visibility** setting. On **Strategic** (the default) your party shows exact hit points with a colour bar, and monsters show a word with a bar: **Healthy**, **Hurt**, **Wounded**, **Bloodied** or **Dead**. On **Immersive** the party shows a bar with no numbers and monsters show only the word. On **Unknown** monsters and other non-player creatures show no health at all.
 - You can open the stat block of a monster only once the DM has shared it with you.
 
+## When the DM asks for a save
+
+Sometimes something happens in the fight (a cave-in, a cloud of gas) and the DM asks your character for a saving throw. A card appears at the top of the Encounter panel, and over the battle map, named after the event and the ability: "Cave-in: Dexterity save". If the DM keeps the event's name to themselves it just says "Dexterity save".
+
+Press **Roll**. The roll is yours, made the way you make any save: your own modifiers and advantages count, and if you roll physical dice you can type the result in. Only the total goes to the DM, and the card then says "You rolled 15." You are never shown the DC or whether you passed: the DM decides that.
+
+If the total could not be sent (a bad connection), the card says so and offers **Send again**. It keeps your roll, so you do not roll twice.
+
+An effect that lands on your character shows as a small label on your row in the list. If the DM keeps its name hidden, your own row reads "Something in this fight" and nobody else sees a label at all.
+
+Some rules ask for a save at the start or the end of your turn. On your turn the Encounter panel lists them ("Constitution save, DC 13, from Cold: Frozen") with a **Roll** button, and the saves for the end of the turn under "At the end of this turn". What a failure does is written out for you; the DM applies it.
+
 ## The battle map
 
 If the fight is on a place with a map, **View battle map** appears on the panel. It works on a phone as well as a tablet.

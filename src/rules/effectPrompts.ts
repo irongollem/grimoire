@@ -1,16 +1,17 @@
 import { amountValue, holds } from "../systems/dnd5e/engine/compose.ts";
 import { collectEffects } from "../systems/dnd5e/engine/collect.ts";
-import type { AbilityKey, PassiveEffect, Sourced } from "../systems/dnd5e/engine/effects.types.ts";
+import type { AbilityKey, PassiveEffect, PromptTrigger, Sourced } from "../systems/dnd5e/engine/effects.types.ts";
 import type { EngineSubject } from "../systems/dnd5e/engine/subject.types.ts";
 import type { RulesetKey } from "../types/ruleset.types.ts";
 
 /**
- * The saves a rest calls for (#911 wave 7): every `prompt_save` effect the character holds whose trigger is the rest just taken,
- * from its features, its conditions and the custom rules of its table. A long rest asks only for the long rest's saves and a short
- * rest only for the short rest's, so a rule that checks "at a long rest" never fires twice. Pure and edge-importable.
+ * The saves a moment calls for (#911 wave 7): every `prompt_save` effect the character holds whose trigger is the moment that just came
+ * (a rest, the start or end of its turn), from its features, its conditions and the custom rules of its table. A long rest asks only
+ * for the long rest's saves and a short rest only for the short rest's, so a rule that checks "at a long rest" never fires twice.
+ * Pure and edge-importable.
  */
-export interface RestPrompt {
-  /** Stable among one rest's prompts: where it came from and its place in that source. */
+export interface EffectPrompt {
+  /** Stable among one moment's prompts: where it came from and its place in that source. */
   key: string;
   ability: AbilityKey;
   /** The DC the amounts come to, a tracker amount reading the rule's own value. */
@@ -21,9 +22,8 @@ export interface RestPrompt {
   onFail: readonly PassiveEffect[];
 }
 
-export function restPrompts(subject: EngineSubject, rest: "short" | "long", ruleset: RulesetKey): RestPrompt[] {
-  const trigger = rest === "long" ? "long_rest" : "short_rest";
-  const out: RestPrompt[] = [];
+export function effectPrompts(subject: EngineSubject, trigger: PromptTrigger, ruleset: RulesetKey): EffectPrompt[] {
+  const out: EffectPrompt[] = [];
   collectEffects(subject, { ruleset }).forEach(({ effect, source }: Sourced, index) => {
     if (effect.kind !== "prompt_save" || effect.trigger !== trigger || effect.side === "against" || !holds(effect.when, subject, ruleset)) return;
     out.push({

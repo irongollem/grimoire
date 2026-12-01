@@ -14,6 +14,9 @@
       </div>
     </header>
 
+    <!-- Saves its own rules ask for at the edges of this turn (#911 wave 7): a character rolls its own, any other creature is rolled here. -->
+    <TurnSavePrompts :prompts="turnPrompts" :results="turnResults" :rolling="rollingTurnSave" @roll="rollTurnSave" />
+
     <section aria-labelledby="turn-move">
       <div class="flex items-baseline justify-between gap-2">
         <h3 id="turn-move" class="text-label-lg font-bold text-foreground">1 · Move</h3>
@@ -99,6 +102,11 @@ import { useEncounterRunStore } from "@/stores/encounterRun";
 import { MONSTER_SIZES } from "@/types/monster.types";
 import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
 import type { PartyMember } from "@/types/party.types";
+import TurnSavePrompts from "@/components/player/TurnSavePrompts.vue";
+import { useActionResolution } from "@/composables/encounters/useActionResolution";
+import { useCompanions } from "@/composables/encounters/useCompanions";
+import { useTurnPrompts } from "@/composables/encounters/useEventSaves";
+import type { SaveAbility } from "@/types/statBlock.types";
 import PlayPcAttacks from "./PlayPcAttacks.vue";
 import PlayPortrait from "./PlayPortrait.vue";
 import { adjacentFoes, movementUsedOf } from "./playRoster";
@@ -126,6 +134,33 @@ const monster = computed(() => store.availableMonsters.find((m) => m.id === c.va
 const npc = computed(() => store.availableNpcs.find((n) => n.id === c.value?.npc_id) ?? null);
 const member = computed(() => partyMembers.find((m) => m.id === c.value?.party_member_id) ?? null);
 const classLabels = useMemberClassLabels(() => partyMembers);
+
+// The turn's saves: read for the active combatant, so they show on its turn and no other.
+const { data: companions } = useCompanions();
+const resolution = useActionResolution({ companions: () => (companions.value ? companions.value : []) });
+const {
+  prompts: turnPrompts,
+  results: turnResults,
+  rolling: rollingTurnSave,
+  roll: rollTurnSave,
+} = useTurnPrompts({
+  combatant: () => c.value,
+  member: () => member.value,
+  effectsOnCombatant: true,
+  creatureFor: (combatant) => resolution.creatureFor(combatant),
+  rollOther: async (combatant, prompt) => {
+    const rolled = await resolution.rollConditionSave({
+      target: combatant,
+      ability: prompt.ability as SaveAbility,
+      dc: prompt.dc,
+      label: `${prompt.from}: ${prompt.ability.toUpperCase()} save (DC ${prompt.dc})`,
+      silent: true,
+    });
+    // A creature that automatically fails rolled no die: it counts as the lowest total.
+    return rolled === null ? null : (rolled.total ?? 0);
+  },
+  turnKey: () => `${store.round}:${store.activeIndex}`,
+});
 
 const descriptor = computed(() => {
   if (member.value) {

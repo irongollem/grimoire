@@ -178,7 +178,8 @@ export type EventAction =
   | { type: "effect"; targets: EventTargets; save: EventSave | null; effects: PassiveEffect[] };
 
 export type EventTargets = "everyone" | "party" | "enemies";
-export interface EventSave { ability: AbilityKey; dc: number }
+// A type alias, not an interface: it is stored inside `encounters.events` (jsonb), and only an alias is assignable to `Json`.
+export type EventSave = { ability: AbilityKey; dc: number };
 
 /** An event that came up and waits for the DM (`encounter_state.pending_events`). */
 export interface PendingEvent {
@@ -195,6 +196,20 @@ export interface PendingEvent {
   asked: boolean;
   /** What was rolled, by instance id: `total` null when the DM only said passed or failed. */
   results: Record<string, { total: number | null; passed: boolean }>;
+}
+
+/** A save the DM asked a player's character for, as the player-safe fight row carries it: never the DC, never a verdict. */
+export interface PendingSave {
+  /** The `PendingEvent` id the save belongs to. */
+  id: string;
+  /** The event's name when its players may read it, else null. */
+  label: string | null;
+  ability: AbilityKey;
+  instance_id: string;
+  name: string;
+  party_member_id: string | null;
+  /** What the player already sent; null while they have not. */
+  total: number | null;
 }
 
 /** What an applied event does to a combatant, until the DM ends it or the fight does. Kept on the combatant, never on a sheet. */
@@ -600,8 +615,12 @@ export type EncounterState = Pick<
     active_combatant_instance_id?: PlayerEncounterStateRow["active_combatant_instance_id"] | null;
     location_id?: PlayerEncounterStateRow["location_id"] | null;
     fired_player_events?: FiredPlayerEvent[];
+    /** The saves the DM asked for that a player may answer (`get_player_encounter_state`); the DM's own row has none. */
+    pending_saves?: PendingSave[];
     faction_colors?: FactionColor[];
     combatants_live: RunCombatant[];
     events_fired?: string[];
+    /** The DM's own read of the row only: the events that came up and wait for the DM (#911 wave 7). */
+    pending_events?: PendingEvent[];
     magical_darkness: MagicalDarknessZone[];
   };

@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { EncounterState } from "@/types/encounter.types";
+import type { EncounterState, PendingEvent } from "@/types/encounter.types";
 
 const net = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@/lib/supabase", () => ({ supabase: { functions: { invoke: net.invoke } } }));
 
-import { FightRequestError, isRetryable, observedFromRow, postFightBatch, retryDelayMs, sendAlone } from "./fightWire";
+import { confirmedFromAnswer, FightRequestError, isRetryable, observedFromRow, postFightBatch, retryDelayMs, sendAlone } from "./fightWire";
 
 const refusal = (status: number, error: string) => ({ data: null, error: { message: "non-2xx", context: new Response(JSON.stringify({ error }), { status }) } });
 const offline = () => ({ data: null, error: { message: "Failed to send a request", context: new TypeError("fetch failed") } });
@@ -100,7 +100,7 @@ describe("observedFromRow", () => {
   const row = {
     id: "r", encounter_id: "e", campaign_id: "c", user_id: "u", is_running: true, current_round: 2, active_combatant_index: 1,
     combatants_live: [], events_fired: ["x"], magical_darkness: [], started_at: null, updated_at: "",
-    version: 9, applied_command_ids: ["a"], lair_fired_rounds: [1],
+    version: 9, applied_command_ids: ["a"], lair_fired_rounds: [1], pending_events: [],
   } satisfies EncounterState;
 
   it("reads the DM's row into the shape the sync keeps", () => {
@@ -110,5 +110,23 @@ describe("observedFromRow", () => {
   it("fails if a row without a version (the players' projection) is taken for the DM's", () => {
     const { version: _version, ...projection } = row;
     expect(observedFromRow(projection)).toBeNull();
+  });
+
+  const waiting: PendingEvent = { id: "gas:0", event_id: "gas", label: "Gas", shown: true, instance_ids: ["a"], save: null, effects: [], asked: false, results: {} };
+
+  // A fight whose row holds a waiting event but whose sync does not carry it would show the DM an empty list, and a batch
+  // saved from it would write the list back empty.
+  it("fails if the waiting events of the DM's row are dropped on the way into the sync", () => {
+    expect(observedFromRow({ ...row, pending_events: [waiting] })?.pendingEvents).toEqual([waiting]);
+  });
+
+  it("fails if a row that predates waiting events is taken for the DM's", () => {
+    const { pending_events: _pending, ...older } = row;
+    expect(observedFromRow(older)).toBeNull();
+  });
+
+  it("fails if the waiting events of a reply are dropped on the way into the sync", () => {
+    const answer = { applied: true, version: 3, is_running: true, ended_at: null, state: { combatants_live: [], current_round: 1, active_combatant_index: 0, events_fired: [], lair_fired_rounds: [], pending_events: [waiting] }, effects: [], effectFailures: [] };
+    expect(confirmedFromAnswer(answer).pendingEvents).toEqual([waiting]);
   });
 });

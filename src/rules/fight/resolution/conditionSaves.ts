@@ -7,6 +7,7 @@ import { resolveConcentration } from "../../combat/concentration.ts";
 import { autoFailsSave, resolveSave, saveRollMode } from "../../combat/savingThrow.ts";
 import type { ResolvedAction } from "../fightState.ts";
 import { rollBoons } from "./boonRolls.ts";
+import { effectiveConditions } from "../fightEffects.ts";
 import { ActionRefused, d20CreatureOf, keptD20, rollD20, tracked, type ResolutionCommand, type ResolutionContext, type RollOptions } from "./context.ts";
 
 export interface ConcentrationCheck {
@@ -61,7 +62,7 @@ export async function rollConditionSaveFor(
   const target = ctx.live(input.target);
   const bonus = ctx.saveBonusFor(target, input.ability);
   if (bonus === null) return null;
-  if (autoFailsSave(target.conditions, input.ability)) return { total: null, success: false };
+  if (autoFailsSave(effectiveConditions(target), input.ability)) return { total: null, success: false };
   const d20 = saveRollMode({ creature: d20CreatureOf(ctx, target), ability: input.ability, ruleset: ctx.ruleset, against: input.against });
   const d20Bonus = d20.bonus;
   const roll = await rollD20(ctx, input.label, bonus + d20Bonus, d20, target, input);

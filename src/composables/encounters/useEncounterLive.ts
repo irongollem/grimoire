@@ -2,6 +2,8 @@ import { ref, computed, watch, onUnmounted, toValue, type MaybeRefOrGetter } fro
 import { supabase } from "@/lib/supabase";
 import { onCampaignReconcile, onCampaignRing } from "@/lib/campaignLiveSync/rings";
 import { useCampaignStore } from "@/stores/campaign";
+import { useFightEffectsStore } from "@/stores/fightEffects";
+import { heldEffectsByMember } from "@/rules/fight/fightEffects";
 import type { EncounterState, MagicalDarknessZone, RunningEncounterState } from "@/types/encounter.types";
 
 // ── Module-level singleton for running encounters ──────────────────────────────
@@ -388,6 +390,7 @@ export function refreshLiveState(encounterId: string): void {
 // ── Player composable ──────────────────────────────────────────────────────────
 export function usePlayerEncounterLive(campaignId: MaybeRefOrGetter<string | null>) {
   let subscribedCampaignId: string | null = null;
+  const fightEffects = useFightEffectsStore();
 
   async function fetchRunning(id: string) {
     const { data, error } = await supabase.rpc("get_player_encounter_state", {
@@ -406,6 +409,9 @@ export function usePlayerEncounterLive(campaignId: MaybeRefOrGetter<string | nul
     if (followers.size > 0) return;
     liveState.value = (data ?? [])[0] ?? null;
     liveStateLoaded.value = true;
+    // What an applied event does to the characters this player plays, for their own rolls (#911 wave 7).
+    if (liveState.value === null) fightEffects.clear();
+    else fightEffects.set(heldEffectsByMember(liveState.value.combatants_live));
   }
 
   function subscribe(id: string): void {
@@ -461,6 +467,7 @@ export function usePlayerEncounterLive(campaignId: MaybeRefOrGetter<string | nul
       else {
         unsubscribe();
         liveState.value = null;
+        fightEffects.clear();
       }
     },
     { immediate: true },

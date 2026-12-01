@@ -110,8 +110,8 @@ export function useMemberHpMax(member: MaybeRefOrGetter<PartyMember>) {
  */
 export function useCombatantHpMax() {
   const { ruleset } = useTableRuleset();
-  const maxOf = (c: Pick<RunCombatant, "max_hp" | "conditions">): number => combatantHpMax(c, ruleset.value);
-  const hpOf = (c: Pick<RunCombatant, "hp" | "max_hp" | "conditions">): { hp: number; max: number } => {
+  const maxOf = (c: Pick<RunCombatant, "max_hp" | "conditions" | "fight_effects">): number => combatantHpMax(c, ruleset.value);
+  const hpOf = (c: Pick<RunCombatant, "hp" | "max_hp" | "conditions" | "fight_effects">): { hp: number; max: number } => {
     const max = maxOf(c);
     return { hp: shownHp(c.hp, max), max };
   };

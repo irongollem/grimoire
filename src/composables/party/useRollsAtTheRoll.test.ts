@@ -1,6 +1,7 @@
 import { defineComponent, h, ref } from "vue";
 import { mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
 import type { PartyMember } from "@/types/party.types";
 
 const g = vi.hoisted(() => ({
@@ -52,6 +53,11 @@ beforeEach(() => {
   g.level = 4;
   g.gear = [];
   g.gearReady = true;
+});
+
+// A roll reads what the fight's events do to the character from a store, which a test of the roll holds empty.
+beforeEach(() => {
+  setActivePinia(createPinia());
 });
 
 describe("useRollsAtTheRoll", () => {

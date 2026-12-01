@@ -48,6 +48,12 @@ vi.mock("@/composables/encounters/useCombatExploration", () => ({
 }));
 vi.mock("@/composables/campaign/useCampaignSession", () => ({ ensureCampaignSession: h.ensureSession }));
 vi.mock("@/composables/party/useActiveParty", () => ({ useActiveParty: () => ({ data: ref([]) }) }));
+// The Play screen's turn card reads the turn's saves; this file is about the runner around it.
+vi.mock("@/composables/encounters/useActionResolution", () => ({ useActionResolution: () => ({ creatureFor: () => ({}), rollConditionSave: vi.fn() }) }));
+vi.mock("@/composables/encounters/useEventSaves", () => ({
+  useTurnPrompts: () => ({ prompts: ref({ start: [], end: [] }), results: ref({}), rolling: ref(false), roll: vi.fn() }),
+  useOwnSaveRoll: () => vi.fn(),
+}));
 vi.mock("@/composables/encounters/useCompanions", () => ({ useCompanions: () => ({ data: ref([]) }) }));
 vi.mock("@/composables/npcs/useNpcs", () => ({ useUpdateNpc: () => ({ mutateAsync: vi.fn() }) }));
 // The point of the test: not live, and not able to go live.
@@ -109,7 +115,7 @@ function combatant(id: string): RunCombatant {
 const stubs = {
   RouterLink: { template: "<a><slot /></a>" },
   ManualHelpLink: true, TurnTimer: true, FocalImage: true,
-  RunnerDueConditions: true, RunnerBossMechanics: true, RunnerSurprisePanel: true,
+  RunnerDueConditions: true, RunnerPendingEvents: true, RunnerBossMechanics: true, RunnerSurprisePanel: true,
   RunnerCombatantList: true, RunnerSpawnPanel: true, RunnerDmTools: true,
   RunnerToolsSheet: true, DmNoteBox: true, PlayMap: true, PlayPhoneMap: true,
   RunnerEntityDetail: { template: "<div data-testid='detail' />" },

@@ -95,9 +95,9 @@ const emit = defineEmits<{
 const store = useEncounterRunStore();
 const router = useRouter();
 
-/** Events not yet fired plus traps: what the DM may still need from the sheet. */
+/** Events not yet fired, traps, and events waiting for an answer: what the DM may still need from the sheet. */
 const toolsBadge = computed(
-  () => store.events.filter((e) => !store.eventsFired.includes(e.id)).length + store.traps.length,
+  () => store.events.filter((e) => !store.eventsFired.includes(e.id)).length + store.traps.length + store.pendingEvents.length,
 );
 
 const menuItems = computed<OverflowMenuEntry[]>(() => {

@@ -46,7 +46,7 @@ function creature(id: string, over: Partial<RunCombatant> = {}): RunCombatant {
 function answer(hp: number, version: number, over: Partial<FightAnswer> = {}): FightAnswer {
   return {
     applied: true, version, is_running: false, ended_at: null,
-    state: { combatants_live: [creature("ogre", { hp })], current_round: 1, active_combatant_index: 0, events_fired: [], lair_fired_rounds: [] },
+    state: { combatants_live: [creature("ogre", { hp })], current_round: 1, active_combatant_index: 0, events_fired: [], lair_fired_rounds: [], pending_events: [] },
     effects: [], effectFailures: [], ...over,
   };
 }
@@ -75,7 +75,7 @@ function attach() {
   const store = useEncounterRunStore();
   store.startFight(
     { encounterId: "enc-1", encounterName: "Ambush", factions: [], events: [], traps: [] },
-    { combatants: [creature("ogre")], round: 1, activeIndex: 0, eventsFired: [], lairFiredRounds: [], version: 5 },
+    { combatants: [creature("ogre")], round: 1, activeIndex: 0, eventsFired: [], lairFiredRounds: [], pendingEvents: [], version: 5 },
   );
   return store;
 }
@@ -104,7 +104,7 @@ function store2() {
   store.reset();
   store.startFight(
     { encounterId: "enc-2", encounterName: "Other", factions: [], events: [], traps: [] },
-    { combatants: [creature("ogre")], round: 1, activeIndex: 0, eventsFired: [], lairFiredRounds: [], version: 1 },
+    { combatants: [creature("ogre")], round: 1, activeIndex: 0, eventsFired: [], lairFiredRounds: [], pendingEvents: [], version: 1 },
   );
   store.adjustHp("ogre", -2);
 }
@@ -231,7 +231,7 @@ describe("useFightCommands", () => {
     liveState.value = {
       id: "row", encounter_id: "enc-1", campaign_id: "campaign-1", user_id: "u", is_running: true, current_round: 1, active_combatant_index: 0,
       combatants_live: [creature("ogre", { hp: 9 })], events_fired: [], magical_darkness: [], started_at: null, updated_at: "",
-      version: 6, applied_command_ids: [], lair_fired_rounds: [],
+      version: 6, applied_command_ids: [], lair_fired_rounds: [], pending_events: [],
     } satisfies EncounterState;
     liveRevision.value++;
     await flushPromises();

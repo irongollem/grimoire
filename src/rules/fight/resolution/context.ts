@@ -37,6 +37,7 @@ import type { FightCommand } from "../fightCommands.ts";
 import type { FightEffect } from "../fightState.ts";
 import type { Cover } from "../terrain/sight.ts";
 import type { D20Creature, D20Extras } from "../../d20.ts";
+import { withFightEffects } from "../fightEffects.ts";
 
 // ── the outside world ───────────────────────────────────────────────────────────
 
@@ -157,9 +158,12 @@ export function keptD20(roll: RollResult): number {
   return kept.val;
 }
 
-/** A combatant as the d20 rules see it: what the context knows of it, and its conditions as the fight holds them now. */
+/**
+ * A combatant as the d20 rules see it: what the context knows of it, its conditions as the fight holds them now, and what the
+ * fight's applied events do to it (#911 wave 7), which no sheet and no `creatureFor` knows.
+ */
 export function d20CreatureOf(ctx: ResolutionContext, c: RunCombatant): D20Creature {
-  return { ...(ctx.creatureFor === undefined ? {} : ctx.creatureFor(c)), conditions: c.conditions };
+  return withFightEffects({ ...(ctx.creatureFor === undefined ? {} : ctx.creatureFor(c)), conditions: c.conditions }, c);
 }
 
 export async function rollD20(

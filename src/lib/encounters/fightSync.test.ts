@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { EncounterEvent } from "@/types/encounter.types";
+import type { EncounterEvent, PendingEvent } from "@/types/encounter.types";
 import type { FightCommand } from "@/rules/fight/fightCommands";
 import type { FightEffect, FightState } from "@/rules/fight/fightState";
 import { RAGING, ragingCondition } from "@/rules/fight/allies/features";
@@ -29,7 +29,7 @@ function confirmedWith(hp: number, version: number): ConfirmedFight {
     round: state.round,
     activeIndex: state.activeIndex,
     eventsFired: state.eventsFired,
-    lairFiredRounds: state.lairFiredRounds,
+    lairFiredRounds: state.lairFiredRounds, pendingEvents: state.pendingEvents,
     version,
   };
 }
@@ -243,7 +243,7 @@ describe("a Rage the server keeps, shown before it answers (#1021)", () => {
       combatant("tam", { type: "player", party_member_id: "pm-tam", initiative: 15, hp: 30, max_hp: 30, conditions: [ragingCondition("tam", "2014", "Rage")] }),
       combatant("ogre", { initiative: 5 }),
     ]);
-    return { combatants: state.combatants, round: state.round, activeIndex: state.activeIndex, eventsFired: state.eventsFired, lairFiredRounds: state.lairFiredRounds, version: 1 };
+    return { combatants: state.combatants, round: state.round, activeIndex: state.activeIndex, eventsFired: state.eventsFired, lairFiredRounds: state.lairFiredRounds, pendingEvents: state.pendingEvents, version: 1 };
   };
   const ragingNow = (state: FightState | null) => state?.combatants.find((c) => c.instance_id === "tam")?.conditions.some((c) => c.name === RAGING);
 
@@ -256,5 +256,26 @@ describe("a Rage the server keeps, shown before it answers (#1021)", () => {
   it("fails if a Rage kept going by damage taken is shown gone when the turn ends", () => {
     const hurt = make(startSync(raging()), { type: "adjust_hp", instanceId: "tam", delta: -4 });
     expect(ragingNow(make(hurt.sync, { type: "next_turn" }).shown)).toBe(true);
+  });
+});
+
+describe("a waiting event", () => {
+  const waiting: PendingEvent = { id: "gas:0", event_id: "gas", label: "Gas", shown: true, instance_ids: ["ogre"], save: { ability: "con", dc: 12 }, effects: [], asked: true, results: {} };
+  const withWaiting = (version: number, results: PendingEvent["results"] = {}): ConfirmedFight => ({ ...confirmedWith(30, version), pendingEvents: [{ ...waiting, results }] });
+
+  // The screen shows the saved fight with the DM's unanswered commands on top; the list of waiting events is part of that fight.
+  it("fails if the confirmed fight's waiting events are missing from what is shown", () => {
+    expect(replay(startSync(withWaiting(1)), frame, deps()).pendingEvents).toEqual([{ ...waiting, results: {} }]);
+  });
+
+  // A player's roll lands on the row (version 2) while the DM's own mark for another creature is still unanswered: the next read
+  // brings the player's roll, the replay lays the DM's mark over it, and neither is lost.
+  it("fails if a player's roll that arrives with a read is lost under the DM's own unanswered mark", () => {
+    const mark: FightCommand = { type: "set_event_result", id: "gas:0", instanceId: "ogre", total: null, passed: true };
+    const shown = replay(startSync(withWaiting(1)), frame, deps());
+    const queued = queueCommand(startSync(withWaiting(1)), shown, mark, deps(), newId);
+    expect(queued.shown?.pendingEvents[0].results).toEqual({ ogre: { total: null, passed: true } });
+    const read = observeRow(queued.sync, { ...withWaiting(2, { nessa: { total: 11, passed: false } }), appliedIds: [] });
+    expect(replay(read, frame, deps()).pendingEvents[0].results).toEqual({ nessa: { total: 11, passed: false }, ogre: { total: null, passed: true } });
   });
 });
