@@ -417,7 +417,8 @@ function ideaIngredients(
 
 function refKey(r: InventionItemRef | null): string | null {
   if (r === null) return null;
-  return "item_id" in r ? `i:${r.item_id}` : `l:${r.library_item_id}`;
+  const on = r.base_library_item_id === undefined ? "" : `@${r.base_library_item_id}`;
+  return ("item_id" in r ? `i:${r.item_id}` : `l:${r.library_item_id}`) + on;
 }
 function sameIngredient(a: InventionIngredient, b: InventionIngredient): boolean {
   const ka = refKey(a.ref);

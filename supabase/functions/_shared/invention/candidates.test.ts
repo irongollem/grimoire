@@ -1,10 +1,10 @@
 import { DND5E_CURRENCY } from "../../../../src/systems/dnd5e/currency/dnd5eCurrency";
 import { describe, it, expect } from "vitest";
-import { acceptsAsMaterial, acceptsAsOutput, benchBudget, buildUserContent, draftView, keyCandidates, rarityBand, type CandidateRow } from "./candidates.ts";
+import { acceptsAsMaterial, acceptsAsOutput, benchBudget, buildUserContent, chooseBases, draftView, keyCandidates, rarityBand, type CandidateRow } from "./candidates.ts";
 import type { InventionBenchEntry, InventionDraft } from "./types.ts";
 
 function row(over: Partial<CandidateRow> & { name: string }): CandidateRow {
-  return { source: "custom", id: `id-${over.name}`, rarity: "common", item_type: "gear", cost: "10 gp", requires_attunement: false, charges: null, spell_count: 0, ...over };
+  return { source: "custom", id: `id-${over.name}`, rarity: "common", item_type: "gear", cost: "10 gp", requires_attunement: false, charges: null, spell_count: 0, bases: null, base_library_item_id: null, ...over };
 }
 function bench(over: Partial<InventionBenchEntry> = {}): InventionBenchEntry {
   return { row_id: "r1", dishes: 2, item_id: "it1", library_item_id: null, name: "Silver dust", rarity: "uncommon", item_type: "crafting_material", cost: "50 gp", tags: [], ...over };
@@ -74,6 +74,26 @@ describe("keyCandidates", () => {
     const [c] = keyCandidates([row({ name: "Rope", source: "library", id: "srd_rope" })], () => true, "m");
     expect(c.key).toBe("m1");
     expect(c.ref).toEqual({ library_item_id: "srd_rope" });
+  });
+});
+
+describe("chooseBases", () => {
+  const flame = row({ name: "Flame Tongue", source: "library", id: "srd_flame", rarity: "rare", item_type: "weapon", cost: null, bases: { name: "Flame Tongue {base}", items: [{ item: "srd_dagger" }, { item: "srd_longsword" }] } });
+  const admin = (found: object[], asked: string[][] = []) => ({ from: () => ({ select: () => ({ in: (_c: string, ids: string[]) => { asked.push(ids); return Promise.resolve({ data: found, error: null }); } }) }) }) as never;
+
+  // Bug: the draft named the bare entry, and accepting it was refused ("This item comes on several bases").
+  it("offers an entry on one of its bases, named, priced and referred to as that", async () => {
+    const asked: string[][] = [];
+    const chosen = await chooseBases(admin([{ id: "srd_longsword", name: "Longsword", cost: "15 gp" }], asked), [flame, row({ name: "Lamp", id: "c1" })], () => 0.99);
+    expect(asked).toEqual([["srd_longsword"]]);
+    expect(keyCandidates(chosen, () => true, "o")).toMatchObject([
+      { name: "Flame Tongue Longsword", cost: "4,015 gp", ref: { library_item_id: "srd_flame", base_library_item_id: "srd_longsword" } },
+      { name: "Lamp", ref: { item_id: "c1" } },
+    ]);
+  });
+  // Bug: an entry whose base is gone offered without one, the same refusal.
+  it("does not offer an entry whose base cannot be read", async () => {
+    expect(await chooseBases(admin([]), [flame])).toEqual([]);
   });
 });
 

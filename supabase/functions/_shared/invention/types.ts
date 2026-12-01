@@ -85,7 +85,8 @@ export type InventionMechanic =
   | { kind: "resistance"; damage_type: string; unless?: DefenseBypass[] }
   | { kind: "advantage"; on: string };
 
-export type InventionItemRef = { item_id: string } | { library_item_id: string };
+/** An entry that comes on bases names the one it is made on, as every row that holds it does. */
+export type InventionItemRef = ({ item_id: string } | { library_item_id: string }) & { base_library_item_id?: string };
 
 export interface InventionNewItem {
   name: string;
