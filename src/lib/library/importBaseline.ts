@@ -24,7 +24,7 @@ export function jsonEqual(a: unknown, b: unknown): boolean {
 /** A value nobody has filled in: the column default of an unedited field. */
 function isEmptyValue(value: unknown): boolean {
   if (value === null || value === undefined || value === false) return true;
-  return typeof value === "object" && !Array.isArray(value) && Object.keys(value).length === 0;
+  return typeof value === "object" && Object.keys(value).length === 0;
 }
 
 export function asRecord(value: unknown): Record<string, unknown> {
@@ -70,10 +70,11 @@ export function mergeOwnedFields(
 }
 
 /**
- * What of a library item a re-import protects: its rules (`bases` are the library's own, #1359: the importer never reads any) and the
+ * What of a library item a re-import protects: its rules (`bases` are the library's own, #1359: the importer never reads any), the tags the
+ * rules read (which weapons ammunition fits), and the
  * facts the library has corrected or filled in where the source is empty or wrong.
  */
-export const ITEM_OWNED_FIELDS = ["armor", "mechanics", "bases", "cost", "weight", "damage_rolls", "item_type", "requires_attunement"] as const;
+export const ITEM_OWNED_FIELDS = ["armor", "mechanics", "bases", "tags", "cost", "weight", "damage_rolls", "item_type", "requires_attunement"] as const;
 
 /**
  * The row a re-import writes for an item that already exists: the incoming row with its owned fields kept as the
@@ -101,6 +102,7 @@ export interface StoredItemRules {
   armor: unknown;
   mechanics: unknown;
   bases: unknown;
+  tags: unknown;
   cost: unknown;
   weight: unknown;
   damage_rolls: unknown;

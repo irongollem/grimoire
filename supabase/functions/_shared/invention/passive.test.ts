@@ -56,8 +56,8 @@ describe("inventionWeaponMagic", () => {
   // Bug caught: a declared +1 to hit staying prose on a weapon, so the approved item attacked like a mundane one.
   it("maps attack_bonus and extra_damage on a weapon to mechanics.weapon, magical", () => {
     const out = inventionWeaponMagic([{ kind: "attack_bonus", value: 1 }, { kind: "extra_damage", dice: "1d6", damage_type: "Fire" }], "weapon");
-    expect(out.weapon).toEqual({ attack: 1, magical: true, extra: [{ label: "Extra damage", dice: "1d6", type: "fire" }] });
-    expect(inventionWeaponMagic([{ kind: "attack_bonus", value: 1 }], "ammunition").weapon).toEqual({ attack: 1, magical: true });
+    expect(out.weapon).toEqual({ attack: 1, damage: 1, magical: true, extra: [{ label: "Extra damage", dice: "1d6", type: "fire" }] });
+    expect(inventionWeaponMagic([{ kind: "attack_bonus", value: 1 }], "ammunition").weapon).toEqual({ attack: 1, damage: 1, magical: true });
   });
 
   // Bug caught: a ring's attack bonus becoming weapon magic it could never use.

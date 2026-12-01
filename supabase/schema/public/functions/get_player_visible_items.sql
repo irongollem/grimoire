@@ -23,7 +23,9 @@ begin
   with vault as (
     select pi.item_id,
            bool_and(pi.is_identified)  as all_identified,
-           bool_and(pi.curse_revealed) as all_curse_revealed
+           bool_and(pi.curse_revealed) as all_curse_revealed,
+           -- Whether the character being read for carries a copy they have identified.
+           bool_or(pi.is_identified and pi.carried_by = coalesce(v_play_as, private.my_party_member_id(pi.campaign_id))) as own_identified
     from party_inventory pi
     join campaign_members cm on cm.campaign_id = pi.campaign_id
     where cm.user_id = (select auth.uid())
@@ -77,7 +79,9 @@ begin
     case when v.item_id is not null and not v.all_identified then null else private.withhold_secret_blocks(i.content) end,
     i.content_player_writable,
     i.armor,
-    case when v.item_id is not null and not v.all_identified then '{}'::jsonb else i.mechanics end,
+    -- The item's rules follow the reader's own copy: another copy still unidentified (in the party's loot) must not take the
+    -- bonus off the one they know. Every reader of the rules asks each row whether it is identified.
+    case when v.item_id is not null and not v.all_identified and v.own_identified is not true then '{}'::jsonb else i.mechanics end,
     case when v.item_id is not null and not v.all_identified then null else i.bases end
   from items i
   left join vault v on v.item_id = i.id

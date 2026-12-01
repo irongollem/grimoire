@@ -5,9 +5,9 @@ const PLATE = { kind: "body", category: "heavy", base: 18, dex: "none" };
 const PLATE_NOISY = { ...PLATE, strength: 15, stealth_disadvantage: true };
 const PLUS_1 = { passive: [{ kind: "ac_bonus", add: [{ kind: "flat", value: 1 }] }] };
 
-const incoming = (armor: unknown, mechanics: unknown = {}) => ({ name: "Plate", source_document_key: "srd", source_record_key: "srd_plate", armor, mechanics, provenance: { provider: "open5e-v2" }, description: "from the book" });
+const incoming = (armor: unknown, mechanics: unknown = {}) => ({ name: "Plate", source_document_key: "srd", source_record_key: "srd_plate", armor, mechanics, tags: [] as string[], provenance: { provider: "open5e-v2" }, description: "from the book" });
 const stored = (armor: unknown, mechanics: unknown, imported?: Record<string, unknown>) => ({
-  source_document_key: "srd", source_record_key: "srd_plate", armor, mechanics, bases: null as unknown, cost: null as unknown, weight: null as unknown, damage_rolls: null as unknown, item_type: "armor" as unknown, requires_attunement: false as unknown, provenance: imported === undefined ? { provider: "open5e-v2" } : { provider: "open5e-v2", imported },
+  source_document_key: "srd", source_record_key: "srd_plate", armor, mechanics, bases: null as unknown, tags: [] as string[], cost: null as unknown, weight: null as unknown, damage_rolls: null as unknown, item_type: "armor" as unknown, requires_attunement: false as unknown, provenance: imported === undefined ? { provider: "open5e-v2" } : { provider: "open5e-v2", imported },
 });
 
 describe("mergeImportedItem on bases (#1359)", () => {
@@ -50,7 +50,7 @@ describe("mergeImportedItem", () => {
   it("a new row is written as it comes, with the baseline of what the import wrote", () => {
     const { row, kept } = mergeImportedItem(null, incoming(PLATE, {}));
     expect(row.armor).toEqual(PLATE);
-    expect(row.provenance).toEqual({ provider: "open5e-v2", imported: { armor: PLATE, mechanics: {} } });
+    expect(row.provenance).toEqual({ provider: "open5e-v2", imported: { armor: PLATE, mechanics: {}, tags: [] } });
     expect(kept).toEqual([]);
   });
 
@@ -67,7 +67,7 @@ describe("mergeImportedItem", () => {
     expect(row.mechanics).toEqual(PLUS_1);
     expect(row.armor).toEqual(PLATE_NOISY);
     expect(kept).toEqual(["mechanics"]);
-    expect((row.provenance as unknown as { imported: unknown }).imported).toEqual({ armor: PLATE_NOISY, mechanics: {} });
+    expect((row.provenance as unknown as { imported: unknown }).imported).toEqual({ armor: PLATE_NOISY, mechanics: {}, tags: [] });
   });
 
   it("with no baseline, keeps what is filled in and fills what is empty", () => {
@@ -96,6 +96,21 @@ describe("mergeImportedItems", () => {
     const row = { name: "Homebrew", armor: PLATE, mechanics: {}, provenance: {} };
     const nameless = { source_document_key: null, source_record_key: null, armor: null, mechanics: PLUS_1, provenance: {} } as unknown as Parameters<typeof mergeImportedItems>[1][number];
     expect(mergeImportedItems([row], [stored(null, PLUS_1), nameless]).rows[0]).toMatchObject({ armor: PLATE, mechanics: {} });
+  });
+});
+
+describe("the tags of an item", () => {
+  const row = (tags: string[], imported?: Record<string, unknown>) => ({ ...stored(null, {}, imported), tags });
+  const fresh = (tags: string[]) => ({ ...incoming(null), tags });
+
+  // Bug caught: a re-import emptying the ammunition tags a migration wrote, because the name it reads says no kind.
+  it("keeps tags set since the import, where the import now reads none", () => {
+    expect(mergeImportedItem(row(["arrow"], { tags: [] }), fresh([])).row.tags).toEqual(["arrow"]);
+    expect(mergeImportedItem(row(["arrow"]), fresh([])).row.tags).toEqual(["arrow"]);
+  });
+
+  it("gives a row with no tags and no record of any the ones the import reads", () => {
+    expect(mergeImportedItem(row([]), fresh(["bolt"])).row.tags).toEqual(["bolt"]);
   });
 });
 

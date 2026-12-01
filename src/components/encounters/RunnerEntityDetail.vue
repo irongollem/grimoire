@@ -47,6 +47,7 @@
     <!-- Player -->
     <RunnerPcPanel
       v-else-if="selectedCombatant.type === 'player' && selectedMember"
+      :key="selectedMember.id"
       :combatant="selectedCombatant"
       :member="selectedMember"
       :monsters="props.monsters"

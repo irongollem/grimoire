@@ -117,7 +117,9 @@ function update(change: Partial<Record<keyof WeaponMagic, WeaponMagic[keyof Weap
 
 function choosePreset(value: string) {
   const n = Number(value);
-  update(n === 0 ? { attack: undefined, damage: undefined } : { attack: n, damage: n, magical: true });
+  if (n !== 0) return update({ attack: n, damage: n, magical: true });
+  // "None" takes back what a preset gave, "magical" included. With no preset chosen it leaves a tick the DM set alone.
+  update(presetValue.value === "0" ? { attack: undefined, damage: undefined } : { attack: undefined, damage: undefined, magical: undefined });
 }
 
 function setNumber(key: "attack" | "damage", value: unknown) {

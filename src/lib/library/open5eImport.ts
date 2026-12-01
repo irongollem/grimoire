@@ -11,6 +11,7 @@ import type { ItemArmor, ItemMechanics } from "@/types/itemRules.types";
 import type { ItemInsert, ItemType, ItemRarity, WeaponProperty, WeaponMasteryProperty } from "@/types/item.types";
 import { baseGearCost, baseGearWeight } from "@/lib/library/baseGear";
 import { WEAPON_PROPERTIES, WEAPON_MASTERY_PROPERTIES } from "@/types/item.types";
+import type { AmmoTag } from "@/rules/ammunition";
 
 interface Open5eV2Weapon {
   key: string;
@@ -103,11 +104,29 @@ function isShieldName(name: string): boolean {
   return /\bshield\b/i.test(name);
 }
 
+/** The 2024 SRD files its magic ammunition under a `Weapon` category with no weapon on it, so the name decides. */
+function isAmmunitionName(name: string): boolean {
+  return /\bammunition\b|\bphase arrow\b/i.test(name);
+}
+
+/**
+ * The weapons a piece of ammunition can be loaded into, as the tags a stack is matched by, read from its name once, here.
+ * "Ammunition" names no kind and fits every one. Empty when the name says neither: the tags are then set by hand, which a
+ * re-import keeps (`ITEM_OWNED_FIELDS`).
+ */
+export function ammunitionTags(name: string): AmmoTag[] {
+  if (/\b(arrows?)\b/i.test(name)) return ["arrow"];
+  if (/\b(bolts?)\b/i.test(name)) return ["bolt"];
+  if (/\b(bullets?|sling stones?)\b/i.test(name)) return ["bullet"];
+  if (/\b(needles?)\b/i.test(name)) return ["needle"];
+  return /\bammunition\b/i.test(name) ? ["arrow", "bolt", "bullet", "needle", "firearm-bullet"] : [];
+}
+
 function magicItemType(category: string, name: string): ItemType {
   const value = category.toLowerCase();
   // The 2014 SRD files its magic shields under a `Shield` category of their own.
   if (value.includes("shield") || (value.includes("armor") && isShieldName(name))) return "shield";
-  if (value.includes("ammunition")) return "ammunition";
+  if (value.includes("ammunition") || isAmmunitionName(name)) return "ammunition";
   if (value.includes("armor")) return "armor";
   if (value.includes("weapon")) return "weapon";
   if (value.includes("ring")) return "ring";
@@ -325,6 +344,7 @@ export function mapOpen5eV2MagicItem(
     spell_ids: [],
     weapon_range: baseWeapon ? weaponRange(baseWeapon) : null,
     versatile_damage: record.weapon ? versatileDamage(record.weapon) : null,
+    tags: itemType === "ammunition" ? ammunitionTags(record.name) : [],
     description: record.desc,
   };
 }

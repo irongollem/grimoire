@@ -10,6 +10,7 @@ import type { FeatureMechanics } from "@/rules/features/mechanics.types";
 import { catalogueRow, grantedFromCatalogue } from "@/test/catalogueGrants";
 import { settleSpend } from "../pcAttacks/gear";
 import type { StatBlockEntry } from "@/types/statBlock.types";
+import { thrownDropOf } from "@/rules/fight/pcAttacks/gear";
 
 const DAGGER = {
   id: "dagger", name: "Dagger", item_type: "weapon", armor: null, mechanics: {}, properties: ["finesse", "light", "thrown"], tags: [], subtype: null, charges: null,
@@ -312,5 +313,27 @@ describe("an ally's weapon carries its own magic (#1359)", () => {
     const shot = (inventory: PartyInventoryItem[]) => attackOf(allyStatBlock(sheets({ inventory, items: [bow, magicArrow] }), "pm-1"), "Shortbow");
     expect(shot([bowRow, plainBelt, magicPack])).toMatchObject({ bonus: 5, weapon: { magical: false } });
     expect(shot([bowRow, magicBelt, magicPack])).toMatchObject({ bonus: 6, hit: [{ dice: "1d6+4" }], weapon: { magical: true } });
+  });
+
+  // Bug caught: only a stack's first ammunition tag read, so "Ammunition +1" (it names no kind) could be fired by a bow and by nothing else.
+  it("fires ammunition that fits several kinds from any weapon that draws one of them", () => {
+    const crossbow = magicItem({ id: "xbow", name: "Light Crossbow", item_type: "weapon", properties: ["ammunition", "two-handed"], tags: [], subtype: "Simple Ranged Weapons", charges: null, weapon_range: "80/320", damage_rolls: [{ dice: "1d8", type: "piercing" }] });
+    const anyAmmo = magicItem({ id: "any1", name: "Ammunition +1", item_type: "ammunition", properties: [], tags: ["arrow", "bolt", "bullet", "needle", "firearm-bullet"], mechanics: { weapon: { attack: 1, damage: 1, magical: true } } });
+    const inventory = [knownRow("i1", "xbow", "Light Crossbow", { location: "equipped" }), knownRow("a1", "any1", "Ammunition +1", { slot: null, location: "belt", quantity: 5, is_container: false, container_id: null, current_charges: null })];
+    expect(attackOf(allyStatBlock(sheets({ inventory, items: [crossbow, anyAmmo] }), "pm-1"), "Light Crossbow")).toMatchObject({ bonus: 6, weapon: { magical: true } });
+  });
+});
+
+describe("thrownDropOf", () => {
+  const dagger = { rarity: "rare", image_url: "/true.webp", description: "It drinks blood." } as unknown as Item;
+  const row = (is_identified: boolean) => ({ name: "Odd Dagger", item_id: null, library_item_id: "lib_dagger", quality: "standard", is_identified }) as unknown as PartyInventoryItem;
+
+  // Bug caught: the DM's runner, which reads the whole item, posting an unidentified weapon's rarity, picture and text to the table's chat.
+  it("says only what the row is called while the weapon is unidentified", () => {
+    expect(thrownDropOf(row(false), dagger)).toMatchObject({ name: "Odd Dagger", rarity: null, imageUrl: null, description: null, identified: false });
+  });
+
+  it("describes a weapon its wielder knows, and says they knew it", () => {
+    expect(thrownDropOf(row(true), dagger)).toMatchObject({ rarity: "rare", imageUrl: "/true.webp", description: "It drinks blood.", identified: true });
   });
 });

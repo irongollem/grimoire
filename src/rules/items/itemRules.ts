@@ -1,5 +1,6 @@
 import { parseExpression } from "../../lib/dice/dice.ts";
 import { DAMAGE_TYPES } from "../../types/damage.types.ts";
+import { MONSTER_TYPES } from "../../types/monster.types.ts";
 import { ARMOR_CATEGORIES, type ArmorCategory, type ArmorMagic, type ItemArmor, type ItemBase, type ItemBases, type ItemMechanics, type WeaponExtraDamage, type WeaponMagic } from "../../types/itemRules.types.ts";
 import { parsePassive } from "../features/parsePassive.ts";
 import { isMember, isRecord, type Rec } from "../features/parsePrimitives.ts";
@@ -59,8 +60,6 @@ export function parseItemArmor(value: unknown): ParsedItemArmor {
   };
 }
 
-const CREATURE_WORD = /^[a-z][a-z ]*$/;
-
 function parseExtra(value: unknown, path: string, errors: string[]): WeaponExtraDamage | null {
   if (!isRecord(value)) {
     errors.push(`${path}: expected an object`);
@@ -71,10 +70,11 @@ function parseExtra(value: unknown, path: string, errors: string[]): WeaponExtra
   if (typeof value.label !== "string" || value.label.trim() === "") errors.push(`${path}.label: expected a name`);
   if (typeof value.dice !== "string" || parseExpression(value.dice) === null) errors.push(`${path}.dice: expected dice or a number`);
   if (value.type !== undefined && !isMember(DAMAGE_TYPES, value.type)) errors.push(`${path}.type: not a damage type`);
+  // A closed list: the extra is matched to a creature's type word for word, so "dragons" would save and never apply.
   for (const key of ["against", "not_against"] as const) {
     const kinds = value[key];
-    if (kinds !== undefined && !(Array.isArray(kinds) && kinds.length > 0 && kinds.every((k) => typeof k === "string" && CREATURE_WORD.test(k)))) {
-      errors.push(`${path}.${key}: expected creature types in lower case`);
+    if (kinds !== undefined && !(Array.isArray(kinds) && kinds.length > 0 && kinds.every((k) => isMember(MONSTER_TYPES, k)))) {
+      errors.push(`${path}.${key}: expected creature types (${MONSTER_TYPES.join(", ")})`);
     }
   }
   if (value.on !== undefined && value.on !== "natural_20") errors.push(`${path}.on: expected natural_20`);

@@ -1,3 +1,4 @@
+import { MONSTER_TYPES } from "../../types/monster.types";
 import { describe, expect, it } from "vitest";
 import { parseItemArmor, parseItemBases, parseItemMechanics } from "./itemRules";
 
@@ -73,6 +74,7 @@ describe("parseItemMechanics", () => {
     [{ extra: [{ label: "Fire", dice: "1d6", type: "warm" }] }, "mechanics.weapon.extra[0].type"],
     [{ extra: [{ label: "Fire", dice: "1d6", against: ["Dragon"] }] }, "mechanics.weapon.extra[0].against"],
     [{ extra: [{ label: "Fire", dice: "1d6", against: [] }] }, "mechanics.weapon.extra[0].against"],
+    [{ extra: [{ label: "Fire", dice: "1d6", against: ["dragons"] }] }, "mechanics.weapon.extra[0].against"],
     [{ extra: [{ label: "Fire", dice: "1d6", on: "hit" }] }, "mechanics.weapon.extra[0].on"],
     [{ extra: [{ label: "Fire", dice: "1d6", choice: false }] }, "mechanics.weapon.extra[0].choice"],
     [{ extra: [{ label: "Fire", dice: "1d6", once: true }] }, "mechanics.weapon.extra[0].once: unknown key"],
@@ -108,7 +110,7 @@ describe("parseItemBases", () => {
       "mechanics.armor.dex: expected a whole number from 1 to 10",
     ]);
     expect(parseItemMechanics({ armor: 1 }).errors).toEqual(["mechanics.armor: expected an object"]);
-    expect(parseItemMechanics({ weapon: { extra: [{ label: "x", dice: "1", not_against: ["Undead"] }] } }).errors).toEqual(["mechanics.weapon.extra[0].not_against: expected creature types in lower case"]);
+    expect(parseItemMechanics({ weapon: { extra: [{ label: "x", dice: "1", not_against: ["Undead"] }] } }).errors).toEqual([`mechanics.weapon.extra[0].not_against: expected creature types (${MONSTER_TYPES.join(", ")})`]);
   });
 
   // Bug caught: an empty list parsed as valid and an entry with no base to choose was saved, which the database check then refused with no reason shown.
