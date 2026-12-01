@@ -18,7 +18,7 @@ const on = (x: number, y: number): Point => ({
   y: FRAME.height / 2 + (y - PLATE.height / 2) * k,
 });
 
-const LOOP = 28;
+const LOOP = 30;
 const PUSH = 0.05;
 const scaleAt = (t: number) => 1 + PUSH * (0.5 - 0.5 * Math.cos((2 * Math.PI * t) / LOOP));
 /** Centres plate point (x, y) at `t`: the path is applied before the push scales the room. */
@@ -50,7 +50,7 @@ export const turnkey2: ReelScene = {
   title: "What a dog wants",
   size: FRAME,
   loop: LOOP,
-  duration: 14,
+  duration: 15,
   camera: {
     drift: 0.004,
     push: PUSH,
@@ -63,7 +63,7 @@ export const turnkey2: ReelScene = {
       lookAt(8.6, 560, 950),
       lookAt(10.6, 560, 950),
       lookAt(12.2, 560, 960),
-      lookAt(22, 560, 960),
+      lookAt(23, 560, 960),
     ],
   },
   seed: 1276,
@@ -71,11 +71,13 @@ export const turnkey2: ReelScene = {
   story: [
     { text: "His name is on the collar. Turnkey.", at: [0.2, 3.6] },
     { text: "The jailer's bread is just out of reach.", at: [3.9, 7.0] },
-    { text: "So is the dog.", at: [7.4, 9.8] },
+    { text: "So is the dog.", at: [7.4, 9.6] },
+    { text: "He takes one step closer.", at: [9.9, 12.0] },
   ],
-  caption: "He takes one step closer.",
-  captionAt: [10.1, 14],
-  coverAt: 12.6,
+  // Every episode hands the viewer the turn, as a DM does (the maintainer, 1 Dec 2026), never ends on a description.
+  caption: "What do you do?",
+  captionAt: [12.2, 15],
+  coverAt: 13.4,
   stack: [
     { kind: "layer", id: "plate", src: "trk2-plate.png", depth: 1, anchor: { x: 0.5, y: 0.5 }, at: on(512, 768), width: PLATE_DRAWN },
     { kind: "light", at: on(40, 260), depth: 1, radius: 950, color: [255, 170, 90], intensity: 0.2 },
@@ -134,10 +136,11 @@ export const turnkey2: ReelScene = {
       // His keys: a touch as the view comes back to him, and again as he steps up.
       { src: "https://cdn.dungeongrimoire.com/sounds/library/town/metal-wood-sfx-pack--keys-03.ogg", gain: 0.25, clip: [0, 0.48], at: 8.9 },
       { src: "https://cdn.dungeongrimoire.com/sounds/library/town/metal-wood-sfx-pack--keys-01.ogg", gain: 0.4, clip: [0, 0.6], at: STEP + 0.2 },
-      { src: "trk2-line-1.wav", gain: 1, clip: [0, 3.1], at: 0.3 },
-      { src: "trk2-line-2.wav", gain: 1, clip: [0, 2.8], at: 4.0 },
-      { src: "trk2-line-3.wav", gain: 1, clip: [0, 1.68], at: 7.6 },
-      { src: "trk2-line-4.wav", gain: 1, clip: [0, 2.06], at: 10.3 },
+      { src: "trk2-line-1.wav", gain: 1, clip: [0, 3.06], at: 0.3 },
+      { src: "trk2-line-2.wav", gain: 1, clip: [0, 2.78], at: 4.0 },
+      { src: "trk2-line-3.wav", gain: 1, clip: [0, 1.38], at: 7.6 },
+      { src: "trk2-line-4.wav", gain: 1, clip: [0, 2.15], at: 9.9 },
+      { src: "trk2-line-5.wav", gain: 1, clip: [0, 1.14], at: 12.4 },
     ],
   },
 };
