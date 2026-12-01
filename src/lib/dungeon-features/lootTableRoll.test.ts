@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import {
   knownCoins,
+  rebaseRolled,
+  type RolledLootEntry,
   rollLootTable as rollUnder,
   type RolledItemEntry,
   type RolledCurrencyEntry,
@@ -373,6 +375,55 @@ describe("rollLootTable — dangling item references", () => {
   it("names the removed item from the entry's own note when it has one", () => {
     const entry = makeLootEntry({ id: "e1", type: "item", item_id: "deleted-item", notes: "  Ruby ring  " });
     expect((rollLootTable(makeLootTable([entry]), new Map())[0] as RolledUnresolvedEntry).wanted).toBe("Ruby ring");
+  });
+});
+
+describe("rollLootTable — entries on bases (#1359)", () => {
+  const flame = makeItem({
+    id: "srd_flame_tongue",
+    name: "Flame Tongue",
+    rarity: "rare",
+    bases: { items: [{ item: "srd_longsword" }, { item: "srd_greatsword", image_url: "great.webp" }] },
+  });
+  const pool = new Map<string, LootPoolItem>([
+    ["srd_flame_tongue", flame],
+    ["srd_longsword", makeItem({ id: "srd_longsword", name: "Longsword", rarity: "mundane" })],
+    ["srd_greatsword", makeItem({ id: "srd_greatsword", name: "Greatsword", rarity: "mundane" })],
+  ]);
+
+  it("rolls a random base for an entry with bases and names the drop on it", () => {
+    // Fails on a drop of the bare entry (the chest would hold something no row can store).
+    const entry = makeLootEntry({ id: "e1", type: "item", item_id: "srd_flame_tongue", fixed_qty: 1 });
+    const [drop] = rollUnder(makeLootTable([entry]), pool, DND5E_CURRENCY, () => 0.9) as RolledItemEntry[];
+    expect(drop.item_id).toBe("srd_flame_tongue@srd_greatsword");
+    expect(drop.item_name).toBe("Flame Tongue (Greatsword)");
+    expect(drop.item_image_url).toBe("great.webp");
+  });
+
+  it("rebases the rolled drops of one reference and nothing else", () => {
+    // Fails on a change of base that leaves the roll as it was, or moves a different item's drops too.
+    const rolled = [
+      { type: "item", entry_id: "a", item_id: "srd_flame_tongue@srd_longsword", item_name: "x", item_image_url: null, qty: 1 },
+      { type: "item", entry_id: "b", item_id: "srd_rope", item_name: "Rope", item_image_url: null, qty: 1 },
+    ] as RolledLootEntry[];
+    const next = rebaseRolled(rolled, "srd_flame_tongue@srd_longsword", "srd_flame_tongue@srd_greatsword");
+    expect(next.map((e) => e.type === "item" && e.item_id)).toEqual(["srd_flame_tongue@srd_greatsword", "srd_rope"]);
+  });
+
+  it("keeps the base a table names", () => {
+    // Fails on a roll that re-randomises a base the DM chose in the table.
+    const entry = makeLootEntry({ id: "e1", type: "item", item_id: "srd_flame_tongue@srd_longsword", fixed_qty: 1 });
+    const [drop] = rollUnder(makeLootTable([entry]), pool, DND5E_CURRENCY, () => 0.9) as RolledItemEntry[];
+    expect(drop.item_id).toBe("srd_flame_tongue@srd_longsword");
+    expect(drop.item_name).toBe("Flame Tongue (Longsword)");
+  });
+
+  it("gives a random-rarity pick a base too, and never counts a composed item twice", () => {
+    // Fails on a pool that holds the entry and its composed twin (a doubled chance) or a pick left without a base.
+    const withComposed = new Map(pool).set("srd_flame_tongue@srd_longsword", { ...flame, id: "srd_flame_tongue@srd_longsword" });
+    const entry = makeLootEntry({ id: "e1", type: "random", rarity: "rare", fixed_qty: 1 });
+    const [drop] = rollUnder(makeLootTable([entry]), withComposed, DND5E_CURRENCY, () => 0.99) as RolledItemEntry[];
+    expect(drop.item_id).toBe("srd_flame_tongue@srd_greatsword");
   });
 });
 

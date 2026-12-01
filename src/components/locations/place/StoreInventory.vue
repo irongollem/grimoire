@@ -153,6 +153,15 @@
       </div>
     </div>
 
+    <!-- The second step for an entry with bases: choosing one stocks it (#1359) -->
+    <div v-if="pending" class="flex flex-col gap-1.5 rounded-md border border-border bg-card/50 p-2">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-caption font-semibold">{{ pending.name }}</span>
+        <AppButton variant="ghost" size="icon-xs" :icon="IconClose" aria-label="Cancel" @click="pending = null" />
+      </div>
+      <BasePicker v-model="pendingBase" :entry-id="pending.id" :bases="pending.bases" />
+    </div>
+
     <!-- Quick fill -->
     <div class="flex items-center gap-1.5 flex-wrap">
       <AppInput
@@ -213,8 +222,10 @@ import AppInput from "@/components/common/controls/AppInput.vue";
 import AppModal from "@/components/common/overlays/AppModal.vue";
 import ModalHeader from "@/components/common/overlays/ModalHeader.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
+import BasePicker from "@/components/items/BasePicker.vue";
 import ItemSheet from "@/components/items/ItemSheet.vue";
 import { useItemIndex } from "@/composables/items/useItemIndex";
+import { useBasePick } from "@/composables/items/useBasePick";
 import {
   useStoreItems,
   useAddStoreItem,
@@ -224,6 +235,8 @@ import {
 } from "@/composables/items/useStoreItems";
 import type { StoreItem } from "@/composables/items/useStoreItems";
 import { inventoryItemRef, itemRefColumns } from "@/lib/itemRef";
+import { addableOn } from "@/lib/items/addableBases";
+import { randomBaseRef } from "@/rules/items/randomBase";
 import type { ItemIndexEntry } from "@/types/item.types";
 import { ITEM_TYPE_LABELS, ITEM_RARITIES, ITEM_RARITY_LABELS, ITEM_TYPES } from "@/types/item.types";
 import { useCampaignMessages } from "@/composables/campaign/useCampaignMessages";
@@ -251,23 +264,35 @@ const { currency, parsePrice } = useCurrency();
 const search = ref("");
 const dropdownOpen = ref(false);
 
+// Whole references (#1359): a Flame Tongue on a longsword is stocked, so the same entry on a greatsword is a second line.
 const existingItemIds = computed(() =>
   new Set((items.value ?? []).map((si) => inventoryItemRef(si)).filter((id): id is string => id !== null)),
 );
 
+/** The entries that can still be stocked, each with only its free bases. */
+const addableItems = computed(() =>
+  (allItems.value ?? []).flatMap((i) => {
+    const left = addableOn(i, existingItemIds.value);
+    return left === null ? [] : [left];
+  }),
+);
+
 const searchResults = computed(() => {
   const q = search.value.toLowerCase().trim();
-  return (allItems.value ?? [])
-    .filter((i) => !existingItemIds.value.has(i.id) && (q === "" || i.name.toLowerCase().includes(q)))
-    .slice(0, 10);
+  return addableItems.value.filter((i) => q === "" || i.name.toLowerCase().includes(q)).slice(0, 10);
 });
+
+// An entry with bases is stocked on one the DM chooses next; the row is written once it is.
+const { pending, pick, chosen: pendingBase } = useBasePick((reference) =>
+  // Library content is referenced directly (#819) rather than cloned into
+  // the vault first — itemRefColumns routes to whichever column applies.
+  add({ location_id: props.locationId, ...itemRefColumns(reference) }),
+);
 
 function addItem(item: ItemIndexEntry) {
   search.value = "";
   dropdownOpen.value = false;
-  // Library content is referenced directly (#819) rather than cloned into
-  // the vault first — itemRefColumns routes to whichever column applies.
-  add({ location_id: props.locationId, ...itemRefColumns(item.id) });
+  pick(item);
 }
 
 function onSearchBlur() {
@@ -303,9 +328,8 @@ const fillRarity = ref("uncommon");
 const fillType   = ref("");
 
 const fillPool = computed(() =>
-  (allItems.value ?? []).filter(
+  addableItems.value.filter(
     (i) =>
-      !existingItemIds.value.has(i.id) &&
       i.rarity === fillRarity.value &&
       (fillType.value === "" || i.item_type === fillType.value),
   ),
@@ -323,8 +347,8 @@ function quickFill() {
   const count = Math.min(Math.max(1, Math.floor(fillCount.value || 1)), 20);
   const picks = pool.slice(0, count);
   if (picks.length === 0) return;
-  // Library rows reference directly now (#819) — no clone-to-vault step.
-  addMany(picks.map((item) => ({ location_id: props.locationId, ...itemRefColumns(item.id) })));
+  // Library rows reference directly now (#819) — no clone-to-vault step. An entry with bases gets a random free one (#1359).
+  addMany(picks.map((item) => ({ location_id: props.locationId, ...itemRefColumns(randomBaseRef(item)) })));
 }
 
 // ── Vendor offer form ───────────────────────────────────────────────────────────
@@ -353,7 +377,7 @@ async function postOffer(si: StoreItem) {
     await sendVendorOffer(
       offerDesc.value.trim(),
       si.item.name,
-      si.item_id,
+      inventoryItemRef(si),
       offerPrice.value,
       props.ownerNpcName ?? undefined,
     );

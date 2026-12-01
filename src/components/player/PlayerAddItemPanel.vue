@@ -41,16 +41,20 @@
         variant="primary"
         size="sm"
         label="Add"
-        :disabled="!newItemSelectedId"
+        :disabled="!reference"
       />
     </div>
+    <BasePicker v-if="needsBase" v-model="chosen" :entry-id="entryId" :bases="bases" class="mt-3" />
   </form>
 </template>
 
 <script setup lang="ts">
 import { ref } from "vue";
+import { useBaseChoice } from "@/composables/items/useBaseChoice";
+import { useHeldName } from "@/composables/items/useHeldName";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
+import BasePicker from "@/components/items/BasePicker.vue";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
 import type { ItemIndexEntry } from "@/types/item.types";
 
@@ -65,14 +69,18 @@ const emit = defineEmits<{
 
 const newItemQty = ref(1);
 const newItemSelectedId = ref("");
+// An entry with bases is added on one of them (#1359): the whole reference goes where the id went.
+const { entryId, bases, needsBase, reference, chosen } = useBaseChoice(newItemSelectedId, () => allItems);
+const heldName = useHeldName(reference);
 
 function submit() {
-  const picked = allItems.find((it) => it.id === newItemSelectedId.value);
-  if (!picked) return;
+  const picked = allItems.find((it) => it.id === entryId.value);
+  if (!picked || reference.value === null) return;
   // Clamp to a positive integer — a cleared field submits "" (silent insert
   // failure) and 0 / -3 create bad inventory rows.
   const qty = Math.max(1, Math.floor(Number(newItemQty.value) || 1));
-  emit("submit", picked.id, picked.name, qty);
+  const name = heldName.value ?? picked.name;
+  emit("submit", reference.value, name, qty);
   newItemSelectedId.value = "";
   newItemQty.value = 1;
 }

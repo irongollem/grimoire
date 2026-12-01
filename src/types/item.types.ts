@@ -201,6 +201,8 @@ export interface ItemBrowseRow {
   has_content: boolean;
   /** Whether the item must be attuned to; low art's ledger and card show it (#1179). */
   requires_attunement: boolean;
+  /** How many bases the entry comes on; 0 for an item that is its own thing. */
+  base_count: number;
   campaign_id: string | null;
   /** A shared library row rather than one of the DM's own. */
   is_shared: boolean;
@@ -329,6 +331,8 @@ export interface ItemIndexEntry {
   source_document_key: string | null;
   source_record_key: string | null;
   image_url: string | null;
+  /** The bases the entry comes on, when it is chosen together with one (#1359). */
+  bases?: ItemBases | null;
   /** True for a `library_items` row, false for one of the DM's own. */
   is_shared: boolean;
   /** Always null for a library row. */

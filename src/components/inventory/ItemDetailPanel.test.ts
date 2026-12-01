@@ -48,6 +48,7 @@ function makeInv(overrides: Partial<PartyInventoryItem> = {}): PartyInventoryIte
     user_id: "dm-1",
     item_id: "item-1",
     library_item_id: null,
+    base_library_item_id: null,
     name: "Bag of Holding",
     quantity: 1,
     carried_by: null,
@@ -313,7 +314,7 @@ describe("ItemDetailPanel in low art (#1179)", () => {
   afterEach(() => {
     setLowArt(false);
   });
-  const vaultItem = { image_url: "https://cdn.test/bag.webp", image_focal_point: null, requires_attunement: false } as unknown as Item;
+  const vaultItem = { id: "bag-1", image_url: "https://cdn.test/bag.webp", image_focal_point: null, requires_attunement: false } as unknown as Item;
   // The panel sits in a modal that teleports to the body, so its markup is read from there.
   const open = () =>
     mount(ItemDetailPanel, {
@@ -342,5 +343,21 @@ describe("ItemDetailPanel in low art (#1179)", () => {
     expect(document.body.querySelector("img")).not.toBeNull();
     expect(document.body.textContent).not.toContain("Portrait");
     w.unmount();
+  });
+});
+
+describe("ItemDetailPanel on a held item (#1359)", () => {
+  const held = { id: "11111111-2222-4333-8444-555555555555@srd_longsword", item_type: "weapon", rarity: "rare", tags: [], name: "Longsword of Wounding", content: "{}" };
+
+  // Bug caught: written entries players add to a held item were filed under `entry@base`, a key no item_entries row can hold, so they were lost or refused.
+  it("hands the written-contents section the entry's id, not the held reference", () => {
+    const w = mountWith(makeInv({}), held);
+    expect(w.findComponent({ name: "ItemDocumentSection" }).props("item")).toMatchObject({ id: "11111111-2222-4333-8444-555555555555", name: "Longsword of Wounding" });
+  });
+
+  it("leaves an item that is not held on a base as it is", () => {
+    const plain = { ...held, id: "11111111-2222-4333-8444-555555555555" };
+    const w = mountWith(makeInv({}), plain);
+    expect(w.findComponent({ name: "ItemDocumentSection" }).props("item")).toBe(plain);
   });
 });

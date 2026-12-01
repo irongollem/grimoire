@@ -16,7 +16,7 @@
           v-if="inventoryItemRef(item)"
           variant="link"
           size="inline-xs"
-          :to="`/vault/${inventoryItemRef(item)}`"
+          :to="`/vault/${vaultIdOf(item)}`"
           tooltip="View in vault"
           label="Vault"
           class="shrink-0"
@@ -47,7 +47,7 @@
     <p v-else class="text-caption text-muted-foreground italic">No items on this NPC.</p>
 
     <!-- Add from vault -->
-    <div class="flex items-center gap-2">
+    <div class="flex flex-wrap items-center gap-2">
       <EntityCombobox
         v-model="selectedVaultId"
         :options="vaultItems ?? []"
@@ -60,10 +60,11 @@
         :icon="IconAdd"
         icon-size="xs"
         label="Add"
-        :disabled="!selectedVaultId || adding"
+        :disabled="!reference || adding"
         class="shrink-0"
         @click="addFromVault"
       />
+      <BasePicker v-if="needsBase" v-model="chosen" :entry-id="entryId" :bases="bases" class="basis-full" />
     </div>
   </section>
 </template>
@@ -72,12 +73,15 @@
 import { ref, computed } from "vue";
 import { IconAdd, IconDelete, IconLoot } from '@/lib/icons';
 import AppButton from "@/components/common/controls/AppButton.vue";
+import BasePicker from "@/components/items/BasePicker.vue";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
 import { useNpcInventory, useAddNpcInventoryItem, useRemoveNpcInventoryItem } from "@/composables/items/useNpcInventory";
 import { useItemIndex } from "@/composables/items/useItemIndex";
+import { useBaseChoice } from "@/composables/items/useBaseChoice";
+import { useHeldName } from "@/composables/items/useHeldName";
 import { useDropItem } from "@/composables/campaign/useLootDropChoice";
 import { useChatSendFailure } from "@/composables/campaign/chatSendErrors";
-import { inventoryItemRef, itemRefColumns } from "@/lib/itemRef";
+import { entryIdOf, inventoryItemRef, itemRefColumns } from "@/lib/itemRef";
 import type { NpcInventoryItem } from "@/types/npc-inventory.types";
 
 /** `npcName` is the players' name for this NPC — an unrevealed alter ego's
@@ -96,22 +100,29 @@ const { reportChatFailure } = useChatSendFailure();
 const { data: vaultItems } = useItemIndex();
 
 const selectedVaultId = ref("");
+// An entry with bases is added on one of them (#1359).
+const { entryId, bases, needsBase, reference, chosen } = useBaseChoice(selectedVaultId, () => vaultItems.value);
+const heldName = useHeldName(reference);
 const adding = ref(false);
 
 async function addFromVault() {
-  if (!selectedVaultId.value) return;
-  const vaultItem = vaultItems.value?.find((i) => i.id === selectedVaultId.value);
-  if (!vaultItem) return;
+  const vaultItem = vaultItems.value?.find((i) => i.id === entryId.value);
+  if (!vaultItem || reference.value === null) return;
   adding.value = true;
   try {
     // The picker offers vault items and shared library content in one list —
     // itemRefColumns routes to whichever column the picked id actually is
     // (#819), rather than cloning library content into the vault first.
-    await addItem({ npc_id: props.npcId, ...itemRefColumns(vaultItem.id), name: vaultItem.name, quantity: 1, notes: null });
+    await addItem({ npc_id: props.npcId, ...itemRefColumns(reference.value), name: heldName.value ?? vaultItem.name, quantity: 1, notes: null });
     selectedVaultId.value = "";
   } finally {
     adding.value = false;
   }
+}
+
+/** The vault page is the entry's: a held item on a base links to the entry it is made from (#1359). */
+function vaultIdOf(item: NpcInventoryItem): string {
+  return entryIdOf(inventoryItemRef(item) ?? "");
 }
 
 async function remove(item: NpcInventoryItem) {

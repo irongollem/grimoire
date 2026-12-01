@@ -160,6 +160,7 @@ function loot(over: Partial<LootPlacement> = {}): LootPlacement {
     kind: "item",
     item_id: null,
     library_item_id: null,
+    base_library_item_id: null,
     quantity: 1,
     label: "Tithe-box remnants",
     payload: {},

@@ -73,6 +73,7 @@
     @close="closeDropDialog"
     @drop="onDrop"
     @reroll="reroll"
+    @rebase="(from, to) => (dropPreview = rebaseRolled(dropPreview, from, to))"
     @update:claims-dice="claimsDice = $event"
     @update:chest-image-url="chestImageUrl = $event"
   />
@@ -94,6 +95,7 @@ import { ref, computed, watch } from "vue";
 import { IconDiceRoll, IconPackageOpen } from "@/lib/icons";
 import CoinAmount from "@/components/currency/CoinAmount.vue";
 import {
+  rebaseRolled,
   rollLootTable,
   unresolvedReasonLabel,
   type RolledLootEntry,

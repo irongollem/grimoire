@@ -1,4 +1,4 @@
-import { inventoryItemRef } from "@/lib/itemRef";
+import { entryIdOf, inventoryItemRef, splitItemRef } from "@/lib/itemRef";
 import type { CraftingIngredient } from "@/types/crafting.types";
 import type { PartyInventoryItem } from "@/types/inventory.types";
 import type { Item } from "@/types/item.types";
@@ -28,7 +28,7 @@ export interface SlotCandidate {
 
 export type IngredientRequirement = Pick<
   CraftingIngredient,
-  "item_id" | "library_item_id" | "tags" | "quantity"
+  "item_id" | "library_item_id" | "base_library_item_id" | "tags" | "quantity"
 >;
 
 export interface IngredientSlot {
@@ -51,7 +51,19 @@ export function resolveItemName(
   allItems: readonly Item[],
   itemNameMap?: ReadonlyMap<string, string>,
 ): string | undefined {
-  return allItems.find((i) => i.id === ref)?.name ?? itemNameMap?.get(ref);
+  // A requirement with no base names the entry alone, which the held (composed) list does not carry by that id.
+  return allItems.find((i) => i.id === ref)?.name ?? itemNameMap?.get(ref) ?? allItems.find((i) => i.id === entryIdOf(ref))?.name;
+}
+
+/**
+ * Whether a held reference fills a required one (the same rule as SQL `craft_experiment`): a requirement naming a base needs
+ * that base, one naming none takes any base of its entry (#1359).
+ */
+export function fillsRequirement(held: string | null, required: string): boolean {
+  if (held === null) return false;
+  const need = splitItemRef(required);
+  const have = splitItemRef(held);
+  return need.entryId === have.entryId && (need.baseId === null || need.baseId === have.baseId);
 }
 
 /** An inventory row's name, falling back to its catalogue item's; "Item" is label text, not data. */
@@ -76,7 +88,7 @@ export function buildIngredientSlots(
     // A requirement with neither a reference nor tags matches nothing.
     const tags = ref ? null : req.tags;
     const matches = (inv: PartyInventoryItem, def: Item | null): boolean => {
-      if (ref) return inventoryItemRef(inv) === ref;
+      if (ref) return fillsRequirement(inventoryItemRef(inv), ref);
       if (!tags) return false;
       // Tag-based: any inventory item whose catalogue item has ALL required tags.
       return tags.every((t) => def?.tags?.includes(t) ?? false);

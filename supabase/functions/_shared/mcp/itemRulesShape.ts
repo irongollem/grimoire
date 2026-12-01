@@ -6,7 +6,7 @@
 // something other than what was written would give a wrong AC with nothing to say so, which is what `parseItemArmor`
 // and `parseItemMechanics` refuse. The parsers are strict (no unknown key survives), so the checked value is the stored one.
 
-import { parseItemArmor, parseItemMechanics } from "../../../../src/rules/items/itemRules.ts";
+import { parseItemArmor, parseItemBases, parseItemMechanics } from "../../../../src/rules/items/itemRules.ts";
 
 const FIRST_PROBLEMS = 3;
 
@@ -17,6 +17,11 @@ function sentence(errors: string[]): string {
 
 export const ITEM_ARMOR_SHAPE = '{kind:"body",category:"light|medium|heavy",base#,dex:"full|none|#",strength#?,stealth_disadvantage:true?} or {kind:"shield",bonus#}';
 export const ITEM_MECHANICS_SHAPE = '{passive:[effect,…]?,weapon:{attack#?,damage#?,magical:true?,crit_from#?,extra:[{label,dice,type?,against:[kind]?,on:"natural_20"?,choice:true?}]?}?}';
+
+export const ITEM_BASES_SHAPE = '{name:"…{base}…"?,items:[{item:"library item id",image_url?,focal_point:{x#,y#}?}]}';
+
+export const ITEM_BASES_DESCRIPTION =
+  'The library items this entry comes on, for ONE item that is held on any of several bases (a Flame Tongue on a longsword, a greatsword, a scimitar) instead of one row per base: {"items":[{"item":"srd_longsword"},{"item":"srd_greatsword","image_url":"https://…"}]}. Each "item" is the id of a mundane library item of the same kind (weapon, armor, shield or ammunition), never another entry with bases, listed at most once; the name an item is held under is "<name> (<base>)", or "name":"{base} of Wounding" with {base} where the base\'s name goes. An entry with bases has NO damage_rolls, armor, properties or weight of its own (the base held gives them), so leave those out; a character holding it picks one of the listed bases. Ids that are not library items are refused when it is saved. On update it REPLACES the whole object; taking the bases away again is done in the Vault, not here.';
 
 export const ITEM_ARMOR_DESCRIPTION =
   'The mundane armour or shield the item is, as data, never text. Body armour: {"kind":"body","category":"light"|"medium"|"heavy","base":14,"dex":"full"|"none"|2} where base is the AC before Dexterity and dex is "full" (light), "none" (heavy) or the cap (medium: 2); optional "strength" (the Strength score it asks for) and "stealth_disadvantage": true. A shield: {"kind":"shield","bonus":2}. A magic bonus (+1) is NOT part of armor: it is an ac_bonus effect in `mechanics`. Unknown keys are refused. Leave it out for an item that is not armour.';
@@ -32,4 +37,9 @@ export function itemArmorProblem(value: object): string | null {
 export function itemMechanicsProblem(value: object): string | null {
   const parsed = parseItemMechanics(value);
   return parsed.errors.length > 0 ? sentence(parsed.errors) : null;
+}
+
+export function itemBasesProblem(value: object): string | null {
+  const parsed = parseItemBases(value);
+  return parsed.value === null ? sentence(parsed.errors) : null;
 }

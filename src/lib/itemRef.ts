@@ -40,8 +40,9 @@ export interface ItemRefColumns {
 const BASE_SEAM = "@";
 
 /** The reference to an entry on a base (null: an entry with none). */
-export function itemRefOn(entryId: string, baseId: string | null): string {
-  return baseId === null ? entryId : `${entryId}${BASE_SEAM}${baseId}`;
+export function itemRefOn(entryId: string, baseId: string | null | undefined): string {
+  // A row read before the column existed (a cached copy, an old chat message) has no base at all, which is no base.
+  return baseId === null || baseId === undefined ? entryId : `${entryId}${BASE_SEAM}${baseId}`;
 }
 
 /** A reference as its entry and its base: what a query by id, a link or an edit needs of it. */

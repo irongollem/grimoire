@@ -46,6 +46,9 @@ import type { EntityEmbedType } from "@/lib/tiptap/nodeViewTypes";
 import type { Npc } from "@/types/npc.types";
 import type { Spell } from "@/types/spell.types";
 import type { Item } from "@/types/item.types";
+import { fetchItemsByIds } from "@/composables/items/useItemsByIds";
+import { hasBases } from "@/rules/items/heldItem";
+import { entryIdOf } from "@/lib/itemRef";
 import type { Location } from "@/types/location.types";
 import type { Quest, QuestObjective } from "@/types/quest.types";
 import type { Deity, Pantheon } from "@/types/deity.types";
@@ -72,10 +75,9 @@ async function fetchSpellRow(id: string): Promise<Spell> {
   return data as Spell;
 }
 
+/** An embedded item by its reference: an entry, or a held one (`entry@base`) composed on its base (#1359). */
 async function fetchItemRow(id: string): Promise<Item | null> {
-  const { data, error } = await supabase.from("items").select("*").eq("id", id).maybeSingle();
-  if (error) throw error;
-  return data as Item | null;
+  return (await fetchItemsByIds([id]))[0] ?? null;
 }
 
 async function fetchLocationRow(id: string): Promise<Location> {
@@ -233,6 +235,9 @@ export function useEntityEmbedData(
     enabled: () => libraryMonsterIds.value.length > 0,
   });
   const items = useRowsById(itemIdsFn, "items", fetchItemRow);
+  // The names of the bases an embedded entry comes on, for its "Comes on" line.
+  const baseIds = () => uniqueIds([...items.byId.value.entries()].flatMap(([ref, item]) => (item !== null && ref === entryIdOf(ref) && hasBases(item) ? item.bases!.items.map((b) => b.item) : [])));
+  const bases = useRowsById(baseIds, "items", fetchItemRow);
   const quests = useRowsById(questIdsFn, "quests", fetchQuestRow);
   const objectives = useRowsById(questIdsFn, "quest_objectives", fetchQuestObjectivesRow);
 
@@ -325,7 +330,8 @@ export function useEntityEmbedData(
         const itemSpells = (item.spell_ids ?? [])
           .map((id) => spells.byId.value.get(id))
           .filter((s): s is Spell => !!s);
-        return formatEntityEmbedBodyHtml({ type: "item", item, spells: itemSpells });
+        const baseNames = ref.id === entryIdOf(ref.id) && hasBases(item) ? item.bases!.items.map((b) => bases.byId.value.get(b.item)?.name ?? b.item) : [];
+        return formatEntityEmbedBodyHtml({ type: "item", item, spells: itemSpells, baseNames });
       }
       case "location": {
         const location = locations.byId.value.get(ref.id);
@@ -397,6 +403,7 @@ export function useEntityEmbedData(
       libraryArt.isLoading.value ||
       spells.isLoading.value ||
       items.isLoading.value ||
+      bases.isLoading.value ||
       locations.isLoading.value ||
       quests.isLoading.value ||
       objectives.isLoading.value ||

@@ -140,10 +140,16 @@ select check_name, cnt from (
   -- an own item the DM deleted leaves a uuid behind that readers skip, and an
   -- ordinary deletion must never fail a deploy. Anything not shaped like a uuid,
   -- in either case, is a library id.
+  -- An element may be a held item, `entry@base` (#1359): the entry half is judged as an id was before, and the base half is
+  -- always a library item.
   union all select 'encounters.item_ids (library elements) -> library_items',
     (select count(*) from encounters e, unnest(e.item_ids) as el
-       where el !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-         and not exists (select 1 from library_items li where li.id = el))
+       where split_part(el, '@', 1) !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+         and not exists (select 1 from library_items li where li.id = split_part(el, '@', 1)))
+  union all select 'encounters.item_ids (base of entry@base) -> library_items',
+    (select count(*) from encounters e, unnest(e.item_ids) as el
+       where position('@' in el) > 0
+         and not exists (select 1 from library_items li where li.id = split_part(el, '@', 2)))
   -- #1060: library traps sit in their own array beside trap_ids, so every
   -- element is a library id. A trigger checks them on write; this catches a
   -- library trap deleted or re-keyed afterwards, which no array can refuse.
@@ -272,8 +278,63 @@ select check_name, cnt from (
        cross join lateral jsonb_array_elements(
          case when jsonb_typeof(rt.entries) = 'array' then rt.entries else '[]'::jsonb end) as e
        where e->'ref'->>'kind' = 'item'
-         and e->'ref'->>'id' !~ '^[0-9a-f]{8}-'
-         and not exists (select 1 from library_items s where s.id = e->'ref'->>'id'))
+         and split_part(e->'ref'->>'id', '@', 1) !~ '^[0-9a-f]{8}-'
+         and not exists (select 1 from library_items s where s.id = split_part(e->'ref'->>'id', '@', 1)))
+  union all select 'roll_tables.entries[].ref (base of entry@base) -> library_items',
+    (select count(*) from roll_tables rt
+       cross join lateral jsonb_array_elements(
+         case when jsonb_typeof(rt.entries) = 'array' then rt.entries else '[]'::jsonb end) as e
+       where e->'ref'->>'kind' = 'item'
+         and position('@' in e->'ref'->>'id') > 0
+         and not exists (select 1 from library_items s where s.id = split_part(e->'ref'->>'id', '@', 2)))
+
+  -- ---- items on bases (#1359) -----------------------------------------------
+  -- Every base an entry lists is a library item. A trigger judges the list on write (private.validate_item_bases); this
+  -- catches a base deleted or re-keyed afterwards, which a jsonb list cannot refuse.
+  union all select 'items.bases[].item -> library_items',
+    (select count(*) from items i
+       cross join lateral jsonb_array_elements(i.bases -> 'items') as b
+       where i.bases is not null
+         and not exists (select 1 from library_items li where li.id = b->>'item'))
+  union all select 'library_items.bases[].item -> library_items',
+    (select count(*) from library_items l
+       cross join lateral jsonb_array_elements(l.bases -> 'items') as b
+       where l.bases is not null
+         and not exists (select 1 from library_items li where li.id = b->>'item'))
+  -- A base chosen on a row (`base_library_item_id` on party_inventory, npc_inventory, store_items, loot_placements,
+  -- crafting_recipe_outputs, crafting_recipe_ingredients and campaign_species_yields) is a foreign key to library_items,
+  -- so it needs no check here.
+  --
+  -- Id lists in jsonb hold the same `entry@base` string as the arrays above. These three were never checked for the library
+  -- half of an entry, so only a held reference (one with a base) is judged: both halves must exist.
+  union all select 'loot_tables.entries[].item_id (entry@base) -> library_items',
+    (select count(*) from loot_tables lt
+       cross join lateral jsonb_array_elements(
+         case when jsonb_typeof(lt.entries) = 'array' then lt.entries else '[]'::jsonb end) as e
+       where position('@' in coalesce(e->>'item_id', '')) > 0
+         and ((split_part(e->>'item_id', '@', 1) !~ '^[0-9a-f]{8}-'
+               and not exists (select 1 from library_items li where li.id = split_part(e->>'item_id', '@', 1)))
+              or not exists (select 1 from library_items li where li.id = split_part(e->>'item_id', '@', 2))))
+  union all select 'downtime_outcomes.reward_id (item entry@base) -> library_items',
+    (select count(*) from downtime_outcomes o
+       where o.reward_type = 'item' and position('@' in o.reward_id) > 0
+         and ((split_part(o.reward_id, '@', 1) !~ '^[0-9a-f]{8}-'
+               and not exists (select 1 from library_items li where li.id = split_part(o.reward_id, '@', 1)))
+              or not exists (select 1 from library_items li where li.id = split_part(o.reward_id, '@', 2))))
+  union all select 'downtime_deck_backs.reward_id (item entry@base) -> library_items',
+    (select count(*) from downtime_deck_backs d
+       where d.reward_type = 'item' and position('@' in d.reward_id) > 0
+         and ((split_part(d.reward_id, '@', 1) !~ '^[0-9a-f]{8}-'
+               and not exists (select 1 from library_items li where li.id = split_part(d.reward_id, '@', 1)))
+              or not exists (select 1 from library_items li where li.id = split_part(d.reward_id, '@', 2))))
+  union all select 'table_questions.options[].ref (item entry@base) -> library_items',
+    (select count(*) from table_questions q
+       cross join lateral jsonb_array_elements(
+         case when jsonb_typeof(q.options) = 'array' then q.options else '[]'::jsonb end) as o
+       where o->'ref'->>'kind' = 'item' and position('@' in o->'ref'->>'id') > 0
+         and ((split_part(o->'ref'->>'id', '@', 1) !~ '^[0-9a-f]{8}-'
+               and not exists (select 1 from library_items li where li.id = split_part(o->'ref'->>'id', '@', 1)))
+              or not exists (select 1 from library_items li where li.id = split_part(o->'ref'->>'id', '@', 2))))
 ) checks
 where cnt > 0
 order by cnt desc;

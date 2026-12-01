@@ -227,8 +227,8 @@ const {
 
 const { lowArt } = useLowArt();
 
-/** The catalogue entry behind the drop: a vault uuid or a shared library id. */
-const itemRef = computed(() => inventoryItemRef({ item_id: meta.item_id, library_item_id: meta.library_item_id ?? null }));
+/** The catalogue entry behind the drop, on its base when it has one: a vault uuid or a shared library id. */
+const itemRef = computed(() => inventoryItemRef({ item_id: meta.item_id, library_item_id: meta.library_item_id ?? null, base_library_item_id: meta.base_library_item_id ?? null }));
 
 /** A Need or Greed window is open: grabbing and claiming wait for it. */
 const rollOpen = computed(() => meta.roll !== undefined && meta.roll.resolved_at === null);

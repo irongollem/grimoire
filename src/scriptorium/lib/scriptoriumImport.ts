@@ -953,8 +953,8 @@ const spellFormatter: AssetFormatter<Spell> = {
 
 // ── Item formatter ────────────────────────────────────────────────────────────
 
-const itemFormatter: AssetFormatter<{ item: Item; spells: Spell[] }> = {
-  format({ item, spells }): ScriptoriumImportData {
+const itemFormatter: AssetFormatter<{ item: Item; spells: Spell[]; baseNames?: readonly string[] }> = {
+  format({ item, spells, baseNames }): ScriptoriumImportData {
     // A treasure entry the way a Dungeon Master's Guide sets one: the name as
     // a small heading, an italic type line, the numbers, then the text, with
     // the art floated beside it. This used to open with an <h1>, which in a
@@ -978,6 +978,8 @@ const itemFormatter: AssetFormatter<{ item: Item; spells: Spell[] }> = {
         `<strong>Damage</strong> ${item.damage_rolls.map((r) => (r.type ? `${r.dice} ${r.type}` : r.dice)).join(" + ")}`,
       item.armor && `<strong>Armor Class</strong> ${escapeHtml(armorText(item.armor))}`,
       item.properties.length && `<strong>Properties</strong> ${escapeHtml(item.properties.join(", "))}`,
+      // An entry with bases (#1359) has no damage or armor of its own: it says which items it goes on.
+      baseNames?.length && `<strong>Comes on</strong> ${escapeHtml(baseNames.join(", "))}`,
     ].filter(Boolean) as string[];
 
     if (item.rarity !== "mundane") {
@@ -1191,8 +1193,8 @@ export function formatSpellForScriptorium(spell: Spell): ScriptoriumImportData {
   return spellFormatter.format(spell);
 }
 
-export function formatItemForScriptorium(item: Item, spells: Spell[] = []): ScriptoriumImportData {
-  return itemFormatter.format({ item, spells });
+export function formatItemForScriptorium(item: Item, spells: Spell[] = [], baseNames: readonly string[] = []): ScriptoriumImportData {
+  return itemFormatter.format({ item, spells, baseNames });
 }
 
 export function formatLocationForScriptorium(location: Location): ScriptoriumImportData {
@@ -1373,7 +1375,7 @@ export type EntityEmbedInput =
   | { type: "npc"; npc: Npc; locationName?: string | null }
   | { type: "monster"; monster: Monster }
   | { type: "spell"; spell: Spell }
-  | { type: "item"; item: Item; spells: Spell[] }
+  | { type: "item"; item: Item; spells: Spell[]; baseNames?: readonly string[] }
   | { type: "location"; location: Location }
   | {
       type: "quest";
@@ -1400,7 +1402,7 @@ export function formatEntityEmbedBodyHtml(
     case "spell":
       return spellFormatter.format(input.spell).content;
     case "item":
-      return itemFormatter.format({ item: input.item, spells: input.spells }).content;
+      return itemFormatter.format({ item: input.item, spells: input.spells, baseNames: input.baseNames }).content;
     case "location":
       return locationFormatter.format(input.location).content;
     case "quest":

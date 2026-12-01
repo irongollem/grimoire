@@ -196,6 +196,31 @@ describe("executeImport restored campaign", () => {
   });
 });
 
+describe("executeImport items on bases (#1359)", () => {
+  beforeEach(() => {
+    inserted.length = 0;
+    fake.reset();
+  });
+
+  // Bug caught: the restore writing only the columns it knew (item_id, library_item_id), so a restored Flame Tongue lost its
+  // base and the database refused the row, failing the whole restore.
+  it("restores the base of what a character carries, an NPC holds and a shop stocks", async () => {
+    const held = { item_id: null, library_item_id: "srd_flame_tongue", base_library_item_id: "srd_greatsword" };
+    const backup = backupWith({
+      party_members: [member],
+      npcs: [{ id: "npc-1", name: "Mara" }],
+      locations: [{ id: "loc-1", campaign_id: "old-camp", name: "Shop" }],
+      party_inventory: [{ id: "inv-1", name: "Flame Tongue", quantity: 1, carried_by: "pm-1", container_id: null, ...held }],
+      npc_inventory: [{ id: "ni-1", npc_id: "npc-1", name: "Flame Tongue", quantity: 1, ...held }],
+      store_items: [{ id: "si-1", location_id: "loc-1", visible: true, sort_order: 0, ...held }],
+    });
+    await executeImport(backup, "Restored");
+    for (const table of ["party_inventory", "npc_inventory", "store_items"]) {
+      expect(inserted.find((i) => i.table === table)!.rows[0], table).toMatchObject(held);
+    }
+  });
+});
+
 describe("executeImport backstory openings (#1290)", () => {
   beforeEach(() => {
     inserted.length = 0;

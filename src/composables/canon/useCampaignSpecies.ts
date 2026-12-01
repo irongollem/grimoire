@@ -140,6 +140,7 @@ export interface LinkPatch {
 export interface NewYield {
   itemId?: string | null;
   libraryItemId?: string | null;
+  baseLibraryItemId?: string | null;
   note?: string | null;
 }
 
@@ -284,6 +285,7 @@ export function useSpeciesEditing(wanted: () => boolean = () => true) {
         species_id: speciesId,
         item_id: item.itemId ?? null,
         library_item_id: item.libraryItemId ?? null,
+        base_library_item_id: item.baseLibraryItemId ?? null,
         note: item.note ?? null,
         sort_order: await nextYieldOrder(cid, speciesId),
       }).select("id").single());

@@ -204,7 +204,7 @@
         <RouterLink
           v-for="it in lootItems"
           :key="it.id"
-          :to="`/vault/${it.id}`"
+          :to="`/vault/${entryIdOf(it.id)}`"
           class="inline-flex items-center gap-2 rounded-md border border-border bg-card px-2.5 py-1.5 hover:border-primary/50 transition-colors"
         >
           <IconPackage class="h-3.5 w-3.5 text-muted-foreground" />
@@ -235,6 +235,7 @@
 </template>
 
 <script setup lang="ts">
+import { entryIdOf } from "@/lib/itemRef";
 import TagChip from "@/components/common/TagChip.vue";
 import { computed } from "vue";
 import { useRoute, useRouter, RouterLink } from "vue-router";

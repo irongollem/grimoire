@@ -227,6 +227,7 @@ interface YieldRow {
   species_id: string;
   item_id: string | null;
   library_item_id: string | null;
+  base_library_item_id: string | null;
   note: string | null;
   sort_order: number;
 }
@@ -234,11 +235,11 @@ interface YieldRow {
 export async function fetchSpeciesYields(campaignId: string): Promise<SpeciesYield[]> {
   const { data, error } = await supabase
     .from("campaign_species_yields")
-    .select("id, species_id, item_id, library_item_id, note, sort_order")
+    .select("id, species_id, item_id, library_item_id, base_library_item_id, note, sort_order")
     .eq("campaign_id", campaignId)
     .order("sort_order", { ascending: true });
   if (error) throw error;
-  return (data as YieldRow[]).map((r) => ({ id: r.id, speciesId: r.species_id, itemId: r.item_id, libraryItemId: r.library_item_id, note: r.note, sortOrder: r.sort_order }));
+  return (data as YieldRow[]).map((r) => ({ id: r.id, speciesId: r.species_id, itemId: r.item_id, libraryItemId: r.library_item_id, baseLibraryItemId: r.base_library_item_id, note: r.note, sortOrder: r.sort_order }));
 }
 
 /** The names of the stat blocks a set of forms point at; an id this reader cannot read is absent from the map (the caller reads that as null). */

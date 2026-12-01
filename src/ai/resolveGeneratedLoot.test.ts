@@ -25,6 +25,21 @@ function itemEntry(overrides: Partial<LootEntryAiResult> = {}): LootEntryAiResul
   return { type: "item", item_name: "Flame Tongue", drop_chance: 40, dice: null, fixed_qty: 1, ...overrides };
 }
 
+describe("resolveGeneratedLoot — entries on bases (#1359)", () => {
+  const bladed: LootItemPoolRow[] = [
+    { id: "srd_flame", name: "Flame Tongue", rarity: "rare", item_type: "weapon", bases: { items: [{ item: "srd_longsword" }, { item: "srd_greatsword" }] } },
+    { id: "srd_rope", name: "Rope", rarity: "mundane", item_type: "gear" },
+  ];
+
+  it("gives an item with bases one of them at random, and a plain item its own id", () => {
+    // Fails on a table entry saved with the bare entry id (the DM never saw a base, and the stored shape lacks one).
+    const [flame] = resolveGeneratedLoot([itemEntry()], bladed, DND5E_CURRENCY, () => 0.99);
+    expect(flame.kind === "item" && flame.reference).toBe("srd_flame@srd_greatsword");
+    const [rope] = resolveGeneratedLoot([itemEntry({ item_name: "Rope" })], bladed, DND5E_CURRENCY, () => 0.99);
+    expect(rope.kind === "item" && rope.reference).toBe("srd_rope");
+  });
+});
+
 describe("resolveGeneratedLoot — item entries", () => {
   it("resolves a name to its vault row", () => {
     const [entry] = resolveGeneratedLoot([itemEntry()], POOL, DND5E_CURRENCY);

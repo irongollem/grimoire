@@ -330,8 +330,8 @@ const { mutateAsync: replaceOutputs } = useReplaceOutputs();
 const saving = ref(false);
 const saveError = ref("");
 
-type IngredientRow = { item_id: string | null; library_item_id: string | null; tags: string[] | null; quantity: number };
-type OutputRow = { item_id: string | null; library_item_id: string | null; quantity: number };
+type IngredientRow = { item_id: string | null; library_item_id: string | null; base_library_item_id: string | null; tags: string[] | null; quantity: number };
+type OutputRow = { item_id: string | null; library_item_id: string | null; base_library_item_id: string | null; quantity: number };
 type ModifierRow = { description: string; bonus: number };
 
 // One draft for the recipe row and its three child lists, so autosave watches a
@@ -401,9 +401,9 @@ function toDraft(r: RecipeSource | null): RecipeDraft {
     audience_members: [...r.recipe.audience_members],
     image_url: r.recipe.image_url,
     image_focal_point: r.recipe.image_focal_point ? { ...r.recipe.image_focal_point } : null,
-    ingredients: r.ingredients.map((i) => ({ item_id: i.item_id, library_item_id: i.library_item_id, tags: i.tags ? [...i.tags] : null, quantity: i.quantity })),
+    ingredients: r.ingredients.map((i) => ({ item_id: i.item_id, library_item_id: i.library_item_id, base_library_item_id: i.base_library_item_id, tags: i.tags ? [...i.tags] : null, quantity: i.quantity })),
     modifiers: r.modifiers.map((m) => ({ description: m.description, bonus: m.bonus })),
-    outputs: r.outputs.map((o) => ({ item_id: o.item_id, library_item_id: o.library_item_id, quantity: o.quantity })),
+    outputs: r.outputs.map((o) => ({ item_id: o.item_id, library_item_id: o.library_item_id, base_library_item_id: o.base_library_item_id, quantity: o.quantity })),
   };
 }
 
@@ -517,12 +517,12 @@ function itemById(id: string | null) {
   return id ? findStoredItem(id) : undefined;
 }
 
-function addOutput(itemId: string) {
+function addOutput(reference: string) {
   outputSearch.value = "";
   // A vault (uuid) id and a library (text) id route to different columns —
   // itemRefColumns is the one place that decides which (#819). Referencing
   // shared content directly beats cloning it into the vault first.
-  const ref = itemRefColumns(itemId);
+  const ref = itemRefColumns(reference);
   const existing = outputs.value.find((o) => sameItemRef(o, ref));
   if (existing) {
     existing.quantity += 1;
@@ -531,9 +531,9 @@ function addOutput(itemId: string) {
   }
 }
 
-function addIngredient(itemId: string) {
+function addIngredient(reference: string) {
   ingredientSearch.value = "";
-  const ref = itemRefColumns(itemId);
+  const ref = itemRefColumns(reference);
   const existing = ingredients.value.find((i) => sameItemRef(i, ref));
   if (existing) {
     existing.quantity += 1;
@@ -557,7 +557,8 @@ function addTagIngredient() {
   if (existing) {
     existing.quantity += 1;
   } else {
-    ingredients.value.push({ item_id: null, library_item_id: null, tags, quantity: 1 });
+    // A tag stands for no item, so there is no base to choose.
+    ingredients.value.push({ item_id: null, library_item_id: null, base_library_item_id: null, tags, quantity: 1 });
   }
   tagIngredientInput.value = "";
 }

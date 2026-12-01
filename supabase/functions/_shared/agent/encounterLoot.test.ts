@@ -9,8 +9,18 @@ describe("encounterLootRows", () => {
   // library item (its id is text, not a uuid) written to the uuid column, which the database refuses for the lot.
   it("counts an item named twice as two of it, and tells a campaign item from a library one", () => {
     expect(encounterLootRows([ITEM, "srd_potion-of-healing", ITEM], [], "fallen", "The Pack")).toEqual([
-      { kind: "item", item_id: ITEM, library_item_id: null, quantity: 2, label: "", payload: { held: "fallen", fight: "The Pack" } },
-      { kind: "item", item_id: null, library_item_id: "srd_potion-of-healing", quantity: 1, label: "", payload: { held: "fallen", fight: "The Pack" } },
+      { kind: "item", item_id: ITEM, library_item_id: null, base_library_item_id: null, quantity: 2, label: "", payload: { held: "fallen", fight: "The Pack" } },
+      { kind: "item", item_id: null, library_item_id: "srd_potion-of-healing", base_library_item_id: null, quantity: 1, label: "", payload: { held: "fallen", fight: "The Pack" } },
+    ]);
+  });
+
+  // Bug caught: `entry@base` written whole into library_item_id (the foreign key refuses it and the fight's loot is lost), or
+  // two bases of one entry counted as one stack.
+  it("keeps the base of an entry on a base, one row per base (#1359)", () => {
+    const rows = encounterLootRows(["srd_flame_tongue@srd_longsword", "srd_flame_tongue@srd_greatsword", "srd_flame_tongue@srd_longsword"], [], "fallen", "x");
+    expect(rows.map((r) => [r.library_item_id, r.base_library_item_id, r.quantity])).toEqual([
+      ["srd_flame_tongue", "srd_longsword", 2],
+      ["srd_flame_tongue", "srd_greatsword", 1],
     ]);
   });
 
@@ -23,7 +33,7 @@ describe("encounterLootRows", () => {
       { id: "c", label: "No coins" },
       "nonsense",
     ];
-    expect(encounterLootRows([], pools, "yielded", "The Pack")).toEqual([{ kind: "currency", item_id: null, library_item_id: null, quantity: 1, label: "The captain's purse", payload: { coins: { gp: 12 }, held: "yielded", fight: "The Pack" } }]);
+    expect(encounterLootRows([], pools, "yielded", "The Pack")).toEqual([{ kind: "currency", item_id: null, library_item_id: null, base_library_item_id: null, quantity: 1, label: "The captain's purse", payload: { coins: { gp: 12 }, held: "yielded", fight: "The Pack" } }]);
   });
 
   // Bug caught: loot notes that are not lists (null on an old row) throwing, which would cost the turn.

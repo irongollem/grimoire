@@ -83,10 +83,12 @@ function open(refs: EntityRef[], seed?: (queryClient: QueryClient) => void) {
 }
 
 beforeEach(() => {
-  mocks.tables = { npcs: {}, monsters: {}, library_monsters: {}, spells: {}, items: {}, locations: {} };
+  mocks.tables = { npcs: {}, monsters: {}, library_monsters: {}, spells: {}, items: {}, library_items: {}, locations: {} };
   mocks.objectivesByQuest = {};
   mocks.artRows = { library_monster_art: [], library_monster_art_canonical: [] };
 });
+
+const WAND = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 
 describe("useEntityEmbedData", () => {
   it("resolves an npc ref into formatted body HTML", async () => {
@@ -198,8 +200,8 @@ describe("useEntityEmbedData", () => {
   });
 
   it("resolves an item's granted spells through a secondary fetch", async () => {
-    mocks.tables.items["item-1"] = {
-      id: "item-1",
+    mocks.tables.items[WAND] = {
+      id: WAND,
       name: "Wand of Magic Missile",
       item_type: "wand",
       rarity: "uncommon",
@@ -222,9 +224,37 @@ describe("useEntityEmbedData", () => {
       classes: [],
       components: ["V", "S"],
     };
-    const { api } = open([{ type: "item", id: "item-1" }]);
+    const { api } = open([{ type: "item", id: WAND }]);
     await flushPromises();
-    expect(api().lookup.value["item:item-1"]).toContain("Force Dart");
+    expect(api().lookup.value[`item:${WAND}`]).toContain("Force Dart");
+  });
+
+  describe("an item on bases (#1359)", () => {
+    const ENTRY = "11111111-2222-4333-8444-555555555555";
+    const fullItem = (over: Record<string, unknown>) => ({ item_type: "weapon", rarity: "rare", subtype: null, cost: null, weight: null, damage_rolls: null, armor: null, mechanics: {}, properties: [], requires_attunement: false, spell_ids: [], tags: [], description: "", ...over });
+    beforeEach(() => {
+      mocks.tables.items[ENTRY] = fullItem({ id: ENTRY, name: "Wounding", bases: { name: "{base} of Wounding", items: [{ item: "srd_longsword" }, { item: "srd_greatsword" }] } });
+      mocks.tables.library_items.srd_longsword = fullItem({ id: "srd_longsword", name: "Longsword", rarity: "mundane", weight: 3, properties: ["versatile"], damage_rolls: [{ dice: "1d8", type: "slashing" }] });
+      mocks.tables.library_items.srd_greatsword = fullItem({ id: "srd_greatsword", name: "Greatsword", rarity: "mundane" });
+    });
+
+    // Bug caught: an embedded entry printed as a weapon with no damage and no base, saying nothing of what it goes on.
+    it("an entry prints the bases it comes on", async () => {
+      const { api } = open([{ type: "item", id: ENTRY }]);
+      await flushPromises();
+      expect(api().lookup.value[`item:${ENTRY}`]).toContain("<strong>Comes on</strong> Longsword, Greatsword");
+    });
+
+    // Bug caught: a held reference (`entry@base`) was fetched by that whole string, which is no row id, and printed "no longer available".
+    it("a held reference prints the composed item", async () => {
+      const ref = `${ENTRY}@srd_longsword`;
+      const { api } = open([{ type: "item", id: ref }]);
+      await flushPromises();
+      const html = api().lookup.value[`item:${ref}`];
+      expect(html).toContain("Longsword of Wounding");
+      expect(html).toContain("1d8 slashing");
+      expect(html).not.toContain("Comes on");
+    });
   });
 
   it("resolves a quest's objectives, giver name and location name", async () => {

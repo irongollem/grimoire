@@ -20,7 +20,7 @@
       >
         <IconPackage class="h-3.5 w-3.5 text-muted-foreground shrink-0" />
         <AppButton
-          :to="`/vault/${item.id}`"
+          :to="`/vault/${entryIdOf(item.id)}`"
           variant="ghost"
           tone="primary"
           size="inline-body"
@@ -117,12 +117,13 @@
             size="inline"
             :icon="IconAdd"
             icon-size="md"
-            :disabled="!selectedItemId"
+            :disabled="!reference"
             aria-label="Add loot item"
             class="shrink-0"
             @click="addItem"
           />
         </div>
+        <BasePicker v-if="needsBase" v-model="chosen" :entry-id="entryId" :bases="bases" />
         <!-- Add currency pool -->
         <AppButton
           variant="subtle"
@@ -139,10 +140,13 @@
 </template>
 
 <script setup lang="ts">
+import { entryIdOf } from "@/lib/itemRef";
 import { ref, computed } from "vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import { IconAdd, IconClose, IconCoins, IconLoot, IconMinus, IconPackage } from '@/lib/icons';
 import AppButton from "@/components/common/controls/AppButton.vue";
+import BasePicker from "@/components/items/BasePicker.vue";
+import { useBaseChoice } from "@/composables/items/useBaseChoice";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
 import type { Item, ItemIndexEntry } from "@/types/item.types";
 import type { RewardCurrencyPool } from "@/types/quest.types";
@@ -187,15 +191,16 @@ const linkedItemGroups = computed(() => {
 const totalCount = computed(() => linkedItemGroups.value.length + currencyPools.value.length);
 
 const selectedItemId = ref("");
+// An entry with bases is added on one of them (#1359): item_ids holds whole references.
+const { entryId, bases, needsBase, reference, chosen } = useBaseChoice(selectedItemId, () => props.allItems);
 
 function addItem() {
-  if (!selectedItemId.value) return;
-  const picked = props.allItems.find((i) => i.id === selectedItemId.value);
-  if (!picked) return;
+  if (reference.value === null) return;
+  const added = reference.value;
   selectedItemId.value = "";
   // encounter.item_ids is text[]: an own item's uuid or a library item's text
-  // id, stored as picked. The library row is referenced, never cloned.
-  itemIds.value = [...itemIds.value, picked.id];
+  // id, stored as picked (with `@base` for an entry on a base). The library row is referenced, never cloned.
+  itemIds.value = [...itemIds.value, added];
 }
 
 function incrementItem(id: string) {

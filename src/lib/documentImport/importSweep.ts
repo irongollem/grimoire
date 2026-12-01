@@ -47,6 +47,7 @@
  * via `ImportSweepDeps`. `useDocumentImportRunner.ts` is the Supabase-backed
  * half.
  */
+import type { ItemBases } from "@/types/itemRules.types";
 import type { AiProvenance } from "@/ai/provenance";
 import type { QuestObjectiveResult, QuestSpineRouteResult } from "@/ai/types";
 import {
@@ -334,6 +335,8 @@ export interface SourcedRow {
   id: string;
   name: string;
   source: EntityMatchSource;
+  /** The bases of an item entry (#1359). */
+  bases?: ItemBases;
 }
 
 function registryToSourcedRows(registry: Map<string, RegistryEntry> | undefined): SourcedRow[] {

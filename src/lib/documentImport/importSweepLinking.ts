@@ -12,6 +12,7 @@
 import { normalizeEntityName } from "./entityName";
 import { resolveEncounterCombatants } from "./normalize";
 import type { NameLookupRow } from "./importPlan";
+import { randomBaseRef } from "@/rules/items/randomBase";
 import type { ImportEntityKind, ExtractedQuestBeat } from "@/types/documentImport.types";
 import type { CombatantDef } from "@/types/encounter.types";
 import type { QuestBeatAttachmentType, QuestRefType } from "@/types/quest.types";
@@ -261,7 +262,7 @@ function planItemLoot(
   }
   addSweepRef("item", match.id);
   return {
-    row: { home, campaign_id: campaignId, kind: "item", item_ref: match.id, quantity: 1, label: name },
+    row: { home, campaign_id: campaignId, kind: "item", item_ref: randomBaseRef(match), quantity: 1, label: name },
     label: `${contextLabel} → item "${name}"`,
   };
 }

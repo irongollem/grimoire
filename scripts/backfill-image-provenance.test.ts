@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
+import { urlsIn,
   candidateUrls,
   categorizeUnreadable,
   deadExitCode,
@@ -315,5 +315,15 @@ describe("dead image reporting (#952)", () => {
     expect(deadExitCode(true, [renamed])).toBe(1);
     expect(deadExitCode(true, [])).toBe(0);
     expect(deadExitCode(false, [dead, restorable])).toBe(0);
+  });
+});
+
+describe("urlsIn", () => {
+  // Bug: the pictures an item entry has per base are inside a jsonb list, so the scan never marked an AI-made one.
+  it("reads a text column, and every picture in a list of bases", () => {
+    expect(urlsIn("https://x/a.webp")).toEqual(["https://x/a.webp"]);
+    expect(urlsIn("")).toEqual([]);
+    expect(urlsIn(null)).toEqual([]);
+    expect(urlsIn({ items: [{ item: "a", image_url: "https://x/a.webp" }, { item: "b" }, { item: "c", image_url: "" }] })).toEqual(["https://x/a.webp"]);
   });
 });

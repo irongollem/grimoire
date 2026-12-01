@@ -6,6 +6,8 @@ import { parseEquipmentList } from "@/rules/characterCreation";
 import type { BundleItemEntry } from "@/types/item.types";
 import type { PartyInventoryInsert } from "@/types/inventory.types";
 import { itemRefColumns } from "@/lib/itemRef";
+import { randomBaseRef } from "@/rules/items/randomBase";
+import type { ItemBases } from "@/types/itemRules.types";
 import { itemCatalogueNames } from "@/lib/items/itemCatalogueNames";
 import { likeLiteral, orFilterValue } from "@/lib/postgrestFilter";
 import { isRulesetKey, type RulesetKey } from "@/types/ruleset.types";
@@ -17,13 +19,15 @@ interface LibraryGear {
   name: string;
   bundle_items: BundleItemEntry[] | null;
   ruleset: RulesetKey | null;
+  /** An entry that comes on bases is granted on a random one (#1359). */
+  bases: ItemBases | null;
 }
 
 type InventoryRow = Omit<PartyInventoryInsert, "campaign_id">;
 
 function equipmentRow(item: LibraryGear, quantity: number, carrierId: string): InventoryRow {
   return {
-    ...itemRefColumns(item.id), name: item.name, quantity,
+    ...itemRefColumns(randomBaseRef(item)), name: item.name, quantity,
     carried_by: carrierId, location: "backpack",
     slot: null, is_container: false, container_id: null,
     is_attuned: false, is_equipped: false, notes: null,
@@ -100,7 +104,7 @@ async function lookupLibraryGear(names: string[], ruleset: RulesetKey): Promise<
   if (keys.length === 0) return new Map();
   const filter = keys.map((key) => `name.ilike.${orFilterValue(likeLiteral(key))}`).join(",");
   const { data, error } = await supabase.from("library_items")
-    .select("id, name, bundle_items, ruleset")
+    .select("id, name, bundle_items, ruleset, bases")
     .in("source_document_key", [`srd-${ruleset}`, "grimoire-bundled"])
     .or(`ruleset.is.null,ruleset.eq.${ruleset}`)
     .or(filter)

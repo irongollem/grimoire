@@ -10,6 +10,7 @@ function makeItem(overrides: Partial<PartyInventoryItem> = {}): PartyInventoryIt
     user_id: "dm",
     item_id: "item-1",
     library_item_id: null,
+    base_library_item_id: null,
     name: "Bag of Holding",
     quantity: 1,
     carried_by: null,

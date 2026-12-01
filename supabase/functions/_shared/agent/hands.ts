@@ -15,6 +15,7 @@
 //
 // Pure: no I/O. `handsIo.ts` reads what is carried and stocked, and carries the changes out.
 
+import { splitItemRef } from "../../../../src/lib/itemRef.ts";
 import type { AgentTool } from "./types.ts";
 import type { Parsed } from "./parse.ts";
 import { isRecord, refuse, UUID_RE } from "./parse.ts";
@@ -127,10 +128,11 @@ export const BUY_TOOL: AgentTool = {
 /** A coin purse or a price: how many of each coin, by the campaign's own coin keys. */
 export type Coins = Record<string, number>;
 
-/** A reference to an item the campaign or the shared library holds; neither for a plain named thing. */
+/** A reference to an item the campaign or the shared library holds; neither for a plain named thing. An entry with bases (a Flame Tongue) is held on one of them (#1359). */
 export interface ItemRef {
   itemId: string | null;
   libraryItemId: string | null;
+  baseLibraryItemId: string | null;
 }
 
 export type HandsChange =
@@ -243,11 +245,13 @@ export function chestOf(payload: unknown): Chest | null {
       const coins: Coins = {};
       if (isRecord(atom.coins)) for (const [key, n] of Object.entries(atom.coins)) if (typeof n === "number" && Number.isInteger(n) && n > 0) coins[key] = n;
       if (Object.keys(coins).length === 0) return [];
-      return [{ atomId: atom.atom_id, name: typeof atom.currency_label === "string" ? atom.currency_label.trim() : "", ref: { itemId: null, libraryItemId: null }, coins }];
+      return [{ atomId: atom.atom_id, name: typeof atom.currency_label === "string" ? atom.currency_label.trim() : "", ref: { itemId: null, libraryItemId: null, baseLibraryItemId: null }, coins }];
     }
     if (typeof atom.item_id !== "string" || typeof atom.item_name !== "string" || atom.item_name.trim() === "") return [];
-    const own = UUID_RE.test(atom.item_id);
-    return [{ atomId: atom.atom_id, name: atom.item_name.trim(), ref: { itemId: own ? atom.item_id : null, libraryItemId: own ? null : atom.item_id }, coins: null }];
+    // The atom's id is the whole reference: `entry` or `entry@base`.
+    const { entryId, baseId } = splitItemRef(atom.item_id);
+    const own = UUID_RE.test(entryId);
+    return [{ atomId: atom.atom_id, name: atom.item_name.trim(), ref: { itemId: own ? entryId : null, libraryItemId: own ? null : entryId, baseLibraryItemId: baseId }, coins: null }];
   });
   const total = payload.claims_total;
   const picks = typeof total === "number" && Number.isInteger(total) ? Math.min(total, things.length, CHEST_PICKS_MAX) : 0;

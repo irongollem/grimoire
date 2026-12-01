@@ -8,7 +8,7 @@ import type { CraftingAttemptResult, CraftingRecipe } from "@/types/crafting.typ
 const recipe = { id: "r1", name: "Longsword", discipline: "smithing", dc: 15, crafting_time: 2, crafting_time_unit: "days", requires_proficiency: false, requires_tools: false } as CraftingRecipe;
 
 function slot(met: boolean): IngredientSlot {
-  return { index: 0, requirement: { item_id: "i", library_item_id: null, tags: null, quantity: 2 }, ref: "i", tags: null, name: "Iron Ingot", needed: 2, available: met ? 2 : 0, met, candidates: [] };
+  return { index: 0, requirement: { item_id: "i", library_item_id: null, base_library_item_id: null, tags: null, quantity: 2 }, ref: "i", tags: null, name: "Iron Ingot", needed: 2, available: met ? 2 : 0, met, candidates: [] };
 }
 
 function mountLedger(over: Record<string, unknown> = {}) {

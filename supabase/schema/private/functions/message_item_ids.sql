@@ -19,7 +19,8 @@ begin
     -- A JSON null reads as SQL NULL here: no item, not an unshown one.
     continue when v is null;
     begin
-      return next v::uuid;
+      -- A rolled atom holds the reference, which may be an entry on a base (`entry@base`): the entry is what was shown.
+      return next split_part(v, '@', 1)::uuid;
     exception when invalid_text_representation then
       null;
     end;

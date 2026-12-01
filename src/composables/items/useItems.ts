@@ -61,7 +61,7 @@ async function deleteItem(item: Item): Promise<void> {
   // #917: a same-account campaign copy (copyToCampaign's buildCopyPlan) or a
   // cloneItem() duplicate can point at this same image_url/mundane_image_url —
   // only remove the files nothing else still references.
-  await deleteUnreferencedByPublicUrl({ urls: [item.image_url, item.mundane_image_url] });
+  await deleteUnreferencedByPublicUrl({ urls: [item.image_url, item.mundane_image_url, ...(item.bases?.items.map((b) => b.image_url) ?? [])] });
 }
 
 /** The player-visible custom items (their vault + shared store items) via the
@@ -282,6 +282,7 @@ export function useCustomizeLibraryItem() {
       cost: item.cost,
       damage_rolls: item.damage_rolls,
       armor: item.armor,
+      bases: item.bases,
       mechanics: item.mechanics,
       properties: item.properties,
       mastery: item.mastery,

@@ -666,7 +666,7 @@ export function useCampaignMessages() {
     const cleanPrice = wholeCoins(price);
     const priceText = formatCoins(cleanPrice);
     const metadata: VendorOfferMetadata = {
-      description, item_name: itemName, item_id: itemId,
+      description, item_name: itemName, ...itemRefColumns(itemId),
       price: cleanPrice,
       paid_by_user_id: null, paid_by_name: null, paid_party_member_id: null,
     };
@@ -862,7 +862,7 @@ export function useCampaignMessages() {
     const cleanPrice = wholeCoins(price);
     const priceText = formatCoins(cleanPrice);
     const metadata: PlayerOfferMetadata = {
-      item_name: itemName, item_id: itemId, inventory_item_id: inventoryItemId,
+      item_name: itemName, ...itemRefColumns(itemId), inventory_item_id: inventoryItemId,
       quantity, price: cleanPrice,
       seller_party_member_id: sellerPartyMemberId,
       sold_to_user_id: null, sold_to_name: null, sold_to_party_member_id: null,

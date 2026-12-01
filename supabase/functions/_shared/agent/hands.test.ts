@@ -67,8 +67,8 @@ describe("parseCoins", () => {
 });
 
 describe("parseBuy", () => {
-  const lantern: Ware = { name: "Lantern", ref: { itemId: HONEYCOMB, libraryItemId: null }, price: { gp: 3 }, priceText: "3 gp" };
-  const heirloom: Ware = { name: "Heirloom", ref: { itemId: null, libraryItemId: "lib_heirloom" }, price: null, priceText: "priceless" };
+  const lantern: Ware = { name: "Lantern", ref: { itemId: HONEYCOMB, libraryItemId: null, baseLibraryItemId: null }, price: { gp: 3 }, priceText: "3 gp" };
+  const heirloom: Ware = { name: "Heirloom", ref: { itemId: null, libraryItemId: "lib_heirloom", baseLibraryItemId: null }, price: null, priceText: "priceless" };
   const ctx = { wares: [lantern, heirloom], coinValues: VALUES, purse: { gp: 7 } };
 
   // Bug caught: the price for one charged for two; a purchase the purse cannot cover going through.
@@ -112,7 +112,7 @@ describe("what the page and the narrator are told", () => {
     const bare = possessionsSection({ carried: [], more: 0, purse: {}, wares: [], loot: [] }, text);
     expect(bare).toContain("Purse: empty.");
     expect(bare).not.toContain("For sale here");
-    const shop = possessionsSection({ carried: [{ name: "Rope", quantity: 2 }], more: 0, purse: { gp: 5 }, wares: [{ name: "Lantern", ref: { itemId: null, libraryItemId: null }, price: { gp: 3 }, priceText: "3 gp" }], loot: [] }, text);
+    const shop = possessionsSection({ carried: [{ name: "Rope", quantity: 2 }], more: 0, purse: { gp: 5 }, wares: [{ name: "Lantern", ref: { itemId: null, libraryItemId: null, baseLibraryItemId: null }, price: { gp: 3 }, priceText: "3 gp" }], loot: [] }, text);
     expect(shop).toContain("Rope (2)");
     expect(shop).toContain("- Lantern: 3 gp");
     expect(possessionsSection(null, text)).toBe("");
@@ -124,8 +124,8 @@ describe("what the page and the narrator are told", () => {
     const section = possessionsSection({
       carried: [], more: 0, purse: {}, wares: [],
       loot: [
-        { id: "p-key", name: "Tower-Door Key", quantity: 1, ref: { itemId: "i1", libraryItemId: null }, coins: null, beat: "The Landing" },
-        { id: "p-purse", name: "The sentry's purse", quantity: 1, ref: { itemId: null, libraryItemId: null }, coins: { gp: 12 }, beat: null },
+        { id: "p-key", name: "Tower-Door Key", quantity: 1, ref: { itemId: "i1", libraryItemId: null, baseLibraryItemId: null }, coins: null, beat: "The Landing" },
+        { id: "p-purse", name: "The sentry's purse", quantity: 1, ref: { itemId: null, libraryItemId: null, baseLibraryItemId: null }, coins: { gp: 12 }, beat: null },
       ],
     }, text);
     expect(section).toContain('- Tower-Door Key, at "The Landing" [placement_id p-key]');
@@ -134,8 +134,8 @@ describe("what the page and the narrator are told", () => {
 
   // Bug caught: found coins told as an item, or a found item told without what it was.
   it("tells a find in the margin: coins as coins, a thing by its name", () => {
-    expect(handsLine({ kind: "loot", placementId: "p", thing: "Tower-Door Key", quantity: 1, ref: { itemId: "i1", libraryItemId: null }, coins: null }, "Rosie", text)).toBe("Rosie finds: Tower-Door Key");
-    expect(handsLine({ kind: "loot", placementId: "p", thing: "The sentry's purse", quantity: 1, ref: { itemId: null, libraryItemId: null }, coins: { gp: 12 } }, "Rosie", text)).toBe("Rosie finds 12 gp: The sentry's purse");
+    expect(handsLine({ kind: "loot", placementId: "p", thing: "Tower-Door Key", quantity: 1, ref: { itemId: "i1", libraryItemId: null, baseLibraryItemId: null }, coins: null }, "Rosie", text)).toBe("Rosie finds: Tower-Door Key");
+    expect(handsLine({ kind: "loot", placementId: "p", thing: "The sentry's purse", quantity: 1, ref: { itemId: null, libraryItemId: null, baseLibraryItemId: null }, coins: { gp: 12 } }, "Rosie", text)).toBe("Rosie finds 12 gp: The sentry's purse");
   });
 });
 
@@ -161,11 +161,18 @@ describe("a chest rolled from a loot table", () => {
     expect(chestOf(payload)).toEqual({
       picks: 2,
       things: [
-        { atomId: "a1", name: "Silvered Dagger", ref: { itemId: ITEM, libraryItemId: null }, coins: null },
-        { atomId: "a2", name: "Loose coin", ref: { itemId: null, libraryItemId: null }, coins: { gp: 30 } },
-        { atomId: "a3", name: "Potion of Healing", ref: { itemId: null, libraryItemId: "srd_potion-of-healing" }, coins: null },
+        { atomId: "a1", name: "Silvered Dagger", ref: { itemId: ITEM, libraryItemId: null, baseLibraryItemId: null }, coins: null },
+        { atomId: "a2", name: "Loose coin", ref: { itemId: null, libraryItemId: null, baseLibraryItemId: null }, coins: { gp: 30 } },
+        { atomId: "a3", name: "Potion of Healing", ref: { itemId: null, libraryItemId: "srd_potion-of-healing", baseLibraryItemId: null }, coins: null },
       ],
     });
+  });
+
+  // Bug caught: a chest atom naming `entry@base` written as one library id with the seam in it, so the base is lost and
+  // the pack insert names an entry that does not exist.
+  it("keeps the base of an entry on a base (#1359)", () => {
+    const flame = chestOf({ claims_total: 1, rolled_atoms: [{ atom_id: "a7", type: "item", item_id: "srd_flame_tongue@srd_longsword", item_name: "Flame Tongue" }] });
+    expect(flame?.things[0].ref).toEqual({ itemId: null, libraryItemId: "srd_flame_tongue", baseLibraryItemId: "srd_longsword" });
   });
 
   // Bug caught: a chest that gives up nothing (cap 0, or nothing left that can be taken) listed as a find; a cap
@@ -208,7 +215,7 @@ describe("a chest rolled from a loot table", () => {
 
   // Bug caught: a chest listed like a single item, so the narrator cannot say what is in it or name what is taken.
   it("is listed with what it holds, each thing's atom id, and how much it gives up", () => {
-    const section = possessionsSection({ carried: [], more: 0, purse: {}, wares: [], loot: [{ id: "p-chest", name: "Smuggler's cache", quantity: 1, ref: { itemId: null, libraryItemId: null }, coins: null, beat: null, chest }] }, coinsText);
+    const section = possessionsSection({ carried: [], more: 0, purse: {}, wares: [], loot: [{ id: "p-chest", name: "Smuggler's cache", quantity: 1, ref: { itemId: null, libraryItemId: null, baseLibraryItemId: null }, coins: null, beat: null, chest }] }, coinsText);
     expect(section).toContain("- A chest (Smuggler's cache), opened once, gives up 2 of these, the player's choice (chest_things): Silvered Dagger [atom a1]; 30 gp (Loose coin) [atom a2]; Potion of Healing [atom a3] [placement_id p-chest]");
   });
 
@@ -222,7 +229,7 @@ describe("a chest rolled from a loot table", () => {
 
 describe("the loot of a fight that is over", () => {
   const text = (c: Coins): string => Object.entries(c).map(([k, n]) => `${n} ${k}`).join(", ");
-  const none = { itemId: null, libraryItemId: null };
+  const none = { itemId: null, libraryItemId: null, baseLibraryItemId: null };
   // Bug caught: a slain captain's purse read as lying on the floor, or the purse of one who gave in (alive, in the
   // room) read as free for the taking.
   it("says who has it: the fallen, or those who gave in", () => {
@@ -237,7 +244,7 @@ describe("the loot of a fight that is over", () => {
 
 describe("what is cut from a body", () => {
   const text = (c: Coins): string => Object.entries(c).map(([k, n]) => `${n} ${k}`).join(", ");
-  const none = { itemId: null, libraryItemId: null };
+  const none = { itemId: null, libraryItemId: null, baseLibraryItemId: null };
   const P = "11111111-2222-4333-8444-555555555555";
 
   // Bug caught: a part "cut" from something the campaign placed (a chest, a purse), which is loot and not a body.

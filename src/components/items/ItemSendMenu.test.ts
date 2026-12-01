@@ -18,6 +18,10 @@ vi.mock("@/composables/party/useActiveParty", async () => {
   const { ref } = await import("vue");
   return { useActiveParty: () => ({ data: ref([{ id: "pm-1", name: "Tamsin" }]) }) };
 });
+vi.mock("@/composables/items/useItemsByIds", async () => {
+  const { ref } = await import("vue");
+  return { useItemsByIds: () => ({ data: ref(new Map([["flame@sword", { id: "flame@sword", name: "Flame Tongue (Sword)", rarity: "rare", tags: [], mundane_image_url: null, mundane_description: null }]])) }) };
+});
 vi.mock("@/stores/ui/app", () => ({ useAppUiStore: () => ({ openChat: mocks.openChat }) }));
 
 const item = { id: "item-1", name: "Longsword", rarity: "mundane", tags: [] } as unknown as Item;
@@ -46,6 +50,20 @@ function button(wrapper: Awaited<ReturnType<typeof openMenu>>, label: string) {
   if (!b) throw new Error(`no button ${label}`);
   return b;
 }
+
+// Bug: an entry with bases was handed out bare (no base, which the database refuses) or before the base was chosen.
+describe("an entry that comes on bases", () => {
+  const entry = { id: "flame", name: "Flame Tongue", rarity: "rare", tags: [], bases: { items: [{ item: "sword" }] } } as unknown as Item;
+
+  it("hands nothing out until a base is chosen, then the whole reference", async () => {
+    const wrapper = await openMenu(entry);
+    expect(button(wrapper, "Add to Party Stash").props("disabled")).toBe(true);
+    await wrapper.get("[data-testid=base-option]").setValue(true);
+    await button(wrapper, "Add to Party Stash").trigger("click");
+    await flushPromises();
+    expect(mocks.add).toHaveBeenCalledWith(expect.objectContaining({ library_item_id: "flame", base_library_item_id: "sword", name: "Flame Tongue (Sword)" }));
+  });
+});
 
 beforeEach(() => {
   mocks.add.mockReset().mockResolvedValue(undefined);

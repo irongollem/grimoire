@@ -5,10 +5,10 @@ import { mount } from "@vue/test-utils";
 import type { Item } from "@/types/item.types";
 import ChatItemDropDetails from "./ChatItemDropDetails.vue";
 
-const h = vi.hoisted(() => ({ item: null as unknown }));
+const h = vi.hoisted(() => ({ item: null as unknown, library: {} as Record<string, unknown> }));
 vi.mock("@/composables/items/useItems", () => ({
   useItem: () => ({ data: ref(h.item), isPending: ref(false) }),
-  useResolvedItem: () => ({ data: ref(null), isPending: ref(false) }),
+  useResolvedItem: (id: { value: string }) => ({ data: ref(h.library[id.value] === undefined ? null : { item: h.library[id.value], isShared: true }), isPending: ref(false) }),
   usePlayerItemProjection: () => ({ data: ref([]), isLoading: ref(false) }),
 }));
 
@@ -22,5 +22,22 @@ describe("ChatItemDropDetails armor class", () => {
   it("words the armor class from the structured armor, and shows none for an item without armor", () => {
     expect(show({ armor: { kind: "body", category: "heavy", base: 18, dex: "none" } }).text()).toContain("18");
     expect(show({ armor: null }).text()).not.toContain("AC");
+  });
+});
+
+describe("ChatItemDropDetails on a base (#1359)", () => {
+  // Bug caught: the details card looking up the whole reference `entry@base` as an entry id, so a dropped Flame Tongue
+  // longsword resolved to nothing (or to the bare entry with no weapon of its own).
+  it("shows the entry composed on its base, not the bare entry", () => {
+    h.library = {
+      srd_flame_tongue: { id: "srd_flame_tongue", name: "Flame Tongue", item_type: "weapon", rarity: "rare", tags: [], description: "", cost: null, bases: { items: [{ item: "srd_longsword" }] } },
+      srd_longsword: { id: "srd_longsword", name: "Longsword", item_type: "weapon", rarity: "mundane", tags: [], description: "", cost: "15 gp", weight: 3 },
+    };
+    h.item = null;
+    const wrapper = mount(ChatItemDropDetails, { props: { itemId: "srd_flame_tongue@srd_longsword" }, global: { stubs: { RichTextViewer: true } } });
+    // The subtype is the base's name, the price the rarity's plus the base's.
+    expect(wrapper.text()).toContain("Weapon, Longsword");
+    expect(wrapper.text()).toContain("4,015 gp");
+    h.library = {};
   });
 });

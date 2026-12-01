@@ -20,10 +20,13 @@ import { classLabel, type ClassLabelRow } from "../../../../src/lib/party/classL
 import { monsterStatBlockProblem } from "./statBlockShape.ts";
 import {
   ITEM_ARMOR_DESCRIPTION,
+  ITEM_BASES_DESCRIPTION,
+  ITEM_BASES_SHAPE,
   ITEM_ARMOR_SHAPE,
   ITEM_MECHANICS_DESCRIPTION,
   ITEM_MECHANICS_SHAPE,
   itemArmorProblem,
+  itemBasesProblem,
   itemMechanicsProblem,
 } from "./itemRulesShape.ts";
 import { resolveMonsterSpellcasting } from "./monsterSpellcasting.ts";
@@ -662,6 +665,12 @@ export const ENTITY_REGISTRY: Record<string, EntityDef> = {
           shape: ITEM_ARMOR_SHAPE,
           check: itemArmorProblem,
           description: ITEM_ARMOR_DESCRIPTION,
+        },
+        bases: {
+          type: "json",
+          shape: ITEM_BASES_SHAPE,
+          check: itemBasesProblem,
+          description: ITEM_BASES_DESCRIPTION,
         },
         mechanics: {
           type: "json",

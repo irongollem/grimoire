@@ -58,7 +58,7 @@
           variant="menu"
           size="body"
           block
-          @click="emit('add', item.id)"
+          @click="pick(item)"
         >
           <span class="text-caption font-semibold text-foreground flex-1 truncate">{{ item.name }}</span>
           <span class="text-caption-sm text-muted-foreground capitalize shrink-0">{{ item.item_type.replace(/_/g, " ") }}</span>
@@ -66,6 +66,11 @@
         <p v-if="filteredItems.length === 0" class="px-3 py-2 text-caption text-muted-foreground italic">
           No items found.
         </p>
+      </div>
+      <!-- An output that comes on bases is made on one of them (#1359) -->
+      <div v-if="pending" class="flex flex-col gap-1.5 rounded-md border border-border bg-muted/20 p-2">
+        <span class="text-caption font-semibold">{{ pending.name }}</span>
+        <BasePicker v-model="chosen" :entry-id="pending.id" :bases="pending.bases" />
       </div>
     </div>
   </div>
@@ -75,6 +80,8 @@
 import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
+import BasePicker from "@/components/items/BasePicker.vue";
+import { useBasePick } from "@/composables/items/useBasePick";
 import { IconDelete, IconSearch } from "@/lib/icons";
 import { inventoryItemRef } from "@/lib/itemRef";
 import type { ItemRefColumns } from "@/lib/itemRef";
@@ -96,10 +103,12 @@ const {
 }>();
 
 const emit = defineEmits<{
-  add: [itemId: string];
+  add: [reference: string];
   remove: [idx: number];
   "update:search": [value: string];
 }>();
+
+const { pending, pick, chosen } = useBasePick((reference) => emit("add", reference));
 
 const searchModel = computed({
   get: () => search,

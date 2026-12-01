@@ -69,7 +69,7 @@
           variant="menu"
           size="md"
           block
-          @click="emit('addItem', item.id)"
+          @click="pick(item)"
         >
           <span class="text-caption font-semibold text-foreground flex-1 truncate">{{ item.name }}</span>
           <span class="text-caption-sm text-muted-foreground capitalize shrink-0">{{ item.item_type.replace(/_/g, " ") }}</span>
@@ -77,6 +77,11 @@
         <p v-if="filteredItems.length === 0" class="px-3 py-2 text-caption text-muted-foreground italic">
           No items found.
         </p>
+      </div>
+      <!-- An ingredient that comes on bases: one base, or any of them (#1359) -->
+      <div v-if="pending" class="flex flex-col gap-1.5 rounded-md border border-border bg-muted/20 p-2">
+        <span class="text-caption font-semibold">{{ pending.name }}</span>
+        <BasePicker v-model="chosen" :entry-id="pending.id" :bases="pending.bases" any-option legend="Which base? Any base takes whichever is held" />
       </div>
 
       <!-- Add by tag -->
@@ -112,13 +117,14 @@
 <script setup lang="ts">
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
+import BasePicker from "@/components/items/BasePicker.vue";
+import { useBasePick } from "@/composables/items/useBasePick";
 import { IconAdd, IconDelete, IconSearch, IconTag } from "@/lib/icons";
 import { inventoryItemRef } from "@/lib/itemRef";
+import type { ItemRefColumns } from "@/lib/itemRef";
 import type { Item, ItemIndexEntry } from "@/types/item.types";
 
-interface IngredientEntry {
-  item_id: string | null;
-  library_item_id: string | null;
+interface IngredientEntry extends ItemRefColumns {
   tags: string[] | null;
   quantity: number;
 }
@@ -137,10 +143,12 @@ const {
 }>();
 
 const emit = defineEmits<{
-  addItem: [itemId: string];
+  addItem: [reference: string];
   addTag: [];
   remove: [idx: number];
   "update:itemSearch": [value: string];
   "update:tagInput": [value: string];
 }>();
+
+const { pending, pick, chosen } = useBasePick((reference) => emit("addItem", reference));
 </script>

@@ -174,6 +174,24 @@ describe("coin messages carry whole, non-negative coins", () => {
   });
 });
 
+describe("offers keep the whole item reference (#1359)", () => {
+  beforeEach(() => {
+    mocks.campaignStore.activeCampaignId = "c1";
+  });
+
+  // Bug caught: a library item sold or offered through chat keeping only `item_id`, so its library half and its base were
+  // lost and the buyer's row was a Flame Tongue with no base (or free text).
+  it("vendor and player offers write the entry, the library item and the base", async () => {
+    const { sendVendorOffer, sendPlayerOffer } = useCampaignMessages();
+    await sendVendorOffer("A sword", "Flame Tongue", "srd_flame_tongue@srd_longsword", { gp: 1 });
+    await sendPlayerOffer("Flame Tongue", "srd_flame_tongue@srd_greatsword", "inv1", 1, "pm1", { gp: 1 });
+    expect(fake.rows("campaign_messages")).toMatchObject([
+      { type: "vendor_offer", metadata: { item_id: null, library_item_id: "srd_flame_tongue", base_library_item_id: "srd_longsword" } },
+      { type: "player_offer", metadata: { item_id: null, library_item_id: "srd_flame_tongue", base_library_item_id: "srd_greatsword" } },
+    ]);
+  });
+});
+
 describe("useCampaignMessages history (#999)", () => {
   it("reads only a narrow probe while the chat has never been opened, then the full window once", async () => {
     mocks.campaignStore.activeCampaignId = "c-probe";

@@ -1,6 +1,6 @@
 import { ref, computed, type Ref, type ComputedRef } from "vue";
 import { useConfirm } from "@/composables/useConfirm";
-import { inventoryItemRef, itemRefColumns } from "@/lib/itemRef";
+import { entryIdOf, inventoryItemRef, itemRefColumns } from "@/lib/itemRef";
 import {
   useAddInventoryItem,
   useAddInventoryItems,
@@ -16,7 +16,7 @@ import type {
   InventoryLocation,
 } from "@/types/inventory.types";
 import { isUuid } from "@/lib/library/contentIdentity";
-import { fetchResolvedItem } from "@/composables/items/useItems";
+import { fetchItemsByIds } from "@/composables/items/useItemsByIds";
 import type { Coins } from "@/lib/currency/currency";
 import type { Item, ItemIndexEntry } from "@/types/item.types";
 import type { PartyMember } from "@/types/party.types";
@@ -131,8 +131,11 @@ export function useInventoryMutations({
     if (!itemId) return null;
     const known = allItems.value?.find((it) => it.id === itemId);
     if (known) return known;
-    if (isUuid(itemId)) return null;
-    return (await fetchResolvedItem(itemId)).item;
+    if (isUuid(entryIdOf(itemId))) return null;
+    // Composed on its base when the reference names one, under the whole reference as its id.
+    const [item] = await fetchItemsByIds([itemId]);
+    if (!item) throw new Error("Item not found");
+    return item;
   }
 
   function isContainerVaultItem(item: Item | null): boolean {
@@ -241,10 +244,12 @@ export function useInventoryMutations({
     await addInventoryItem({
       name: inv.name,
       quantity: n,
-      // Both halves keep whichever reference the original carried; copying only
-      // item_id would quietly strip a library-referenced stack on every split.
+      // Both halves keep the whole reference the original carried: copying only
+      // item_id would strip a library-referenced stack, and dropping the base would
+      // turn half of a Flame Tongue longsword stack into an entry with no base.
       item_id: inv.item_id,
       library_item_id: inv.library_item_id,
+      base_library_item_id: inv.base_library_item_id,
       carried_by: inv.carried_by,
       location: inv.location,
       slot: inv.slot,

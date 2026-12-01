@@ -7,7 +7,25 @@ const PLUS_1 = { passive: [{ kind: "ac_bonus", add: [{ kind: "flat", value: 1 }]
 
 const incoming = (armor: unknown, mechanics: unknown = {}) => ({ name: "Plate", source_document_key: "srd", source_record_key: "srd_plate", armor, mechanics, provenance: { provider: "open5e-v2" }, description: "from the book" });
 const stored = (armor: unknown, mechanics: unknown, imported?: Record<string, unknown>) => ({
-  source_document_key: "srd", source_record_key: "srd_plate", armor, mechanics, provenance: imported === undefined ? { provider: "open5e-v2" } : { provider: "open5e-v2", imported },
+  source_document_key: "srd", source_record_key: "srd_plate", armor, mechanics, bases: null as unknown, provenance: imported === undefined ? { provider: "open5e-v2" } : { provider: "open5e-v2", imported },
+});
+
+describe("mergeImportedItem on bases (#1359)", () => {
+  const BASES = { items: [{ item: "srd_longsword" }, { item: "srd_greatsword" }] };
+
+  // Bug caught: a re-import of the book's rows wrote `bases: null` over an entry the library had folded onto bases, so every held base went stale.
+  it("a re-import never overwrites the bases an entry has, and says so", () => {
+    const row = { ...stored(PLATE, {}, { armor: PLATE, mechanics: {} }), bases: BASES };
+    const result = mergeImportedItem(row, { ...incoming(PLATE, {}), bases: null });
+    expect((result.row as { bases?: unknown }).bases).toEqual(BASES);
+    expect(result.kept).toEqual(["bases"]);
+  });
+
+  // Bug caught: with no `bases` in the incoming row the stored list was still blanked, because the merge wrote the incoming shape whole.
+  it("an incoming row with no opinion on bases leaves them as they are", () => {
+    const row = { ...stored(PLATE, {}, { armor: PLATE, mechanics: {} }), bases: BASES };
+    expect((mergeImportedItem(row, incoming(PLATE, {})).row as { bases?: unknown }).bases).toEqual(BASES);
+  });
 });
 
 describe("mergeImportedItem", () => {

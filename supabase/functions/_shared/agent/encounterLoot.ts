@@ -1,5 +1,6 @@
 import type { FightState } from "./fight.ts";
-import { isRecord, UUID_RE } from "./parse.ts";
+import { itemRefColumns } from "../../../../src/lib/itemRef.ts";
+import { isRecord } from "./parse.ts";
 
 /**
  * The loot notes on an encounter, as things lying where it was fought.
@@ -13,6 +14,7 @@ export interface LootRow {
   kind: "item" | "currency";
   item_id: string | null;
   library_item_id: string | null;
+  base_library_item_id: string | null;
   quantity: number;
   label: string;
   payload: { coins?: Record<string, number>; held: LootHeld; fight: string };
@@ -30,7 +32,7 @@ export const MAX_LOOT_ROWS = 40;
 
 /**
  * The rows an encounter's loot notes come to. An item named twice is two of it (that is how the encounter editor
- * counts); an id that is not a uuid names a shared library item; a purse with no coins in it is not a purse.
+ * counts); an id that is not a uuid names a shared library item, and `entry@base` an entry on a base; a purse with no coins in it is not a purse.
  */
 export function encounterLootRows(itemIds: unknown, pools: unknown, held: LootHeld, fight: string): LootRow[] {
   const counts = new Map<string, number>();
@@ -42,8 +44,8 @@ export function encounterLootRows(itemIds: unknown, pools: unknown, held: LootHe
   }
   const rows: LootRow[] = [...counts].map(([id, quantity]) => ({
     kind: "item",
-    item_id: UUID_RE.test(id) ? id : null,
-    library_item_id: UUID_RE.test(id) ? null : id,
+    // An id is the whole reference: `entry` or `entry@base`, so one entry on two bases is two rows.
+    ...itemRefColumns(id),
     quantity,
     label: "",
     payload: { held, fight },
@@ -56,7 +58,7 @@ export function encounterLootRows(itemIds: unknown, pools: unknown, held: LootHe
         if (typeof count === "number" && Number.isInteger(count) && count > 0) coins[key] = count;
       }
       if (Object.keys(coins).length === 0) continue;
-      rows.push({ kind: "currency", item_id: null, library_item_id: null, quantity: 1, label: typeof pool.label === "string" ? pool.label.trim() : "", payload: { coins, held, fight } });
+      rows.push({ kind: "currency", item_id: null, library_item_id: null, base_library_item_id: null, quantity: 1, label: typeof pool.label === "string" ? pool.label.trim() : "", payload: { coins, held, fight } });
     }
   }
   return rows.slice(0, MAX_LOOT_ROWS);

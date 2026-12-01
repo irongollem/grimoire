@@ -909,9 +909,9 @@ export async function executeImport(opts: ImportBundleOptions): Promise<ImportRe
         id: idMap.get(si.id as string) ?? crypto.randomUUID(),
         user_id: userId,
         location_id: rCamp(si.location_id, idMap),
-        // library_item_id kept as-is via the spread (#819) — it names shared
-        // content by a stable id every account resolves the same way, unlike
-        // item_id's importer-owned uuid.
+        // library_item_id and base_library_item_id kept as-is via the spread
+        // (#819, #1359) — they name shared content by a stable id every
+        // account resolves the same way, unlike item_id's importer-owned uuid.
       })));
     }
   }

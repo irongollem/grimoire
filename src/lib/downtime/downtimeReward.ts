@@ -9,6 +9,7 @@
  * never tell. Centralised here so the next reward kind is a case, not a fourth
  * copy of the same switch.
  */
+import { entryIdOf } from "@/lib/itemRef";
 import type { DowntimeRewardType } from "@/types/downtime.types";
 
 /**
@@ -40,7 +41,7 @@ export function downtimeRewardHref(type: DowntimeRewardType, id: string): string
     case "npc":
       return `/npcs/${id}`;
     case "item":
-      return `/vault/${id}`;
+      return `/vault/${entryIdOf(id)}`;
     case "note":
       return `/notes/${id}`;
     case "spell":

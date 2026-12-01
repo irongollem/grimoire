@@ -44,6 +44,7 @@
  * Supabase, still decides how to issue the write, but it doesn't have to
  * re-derive which of the four cases is the odd one out.
  */
+import type { ItemBases } from "@/types/itemRules.types";
 import type { AiProvenance } from "@/ai/provenance";
 import type {
   ExtractedEncounter,
@@ -262,6 +263,8 @@ export interface NameLookupRow {
    * rather than widening every caller's shape.
    */
   locationType?: LocationType;
+  /** Only ever populated for an item that comes on bases (#1359): placed loot is one of them, chosen at random. */
+  bases?: ItemBases;
 }
 
 /** How a resolved link becomes a write — see the file header for why NPC →

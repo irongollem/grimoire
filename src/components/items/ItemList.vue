@@ -151,6 +151,7 @@
                 class="line-clamp-2 text-heading-xs font-bold leading-tight text-white transition-colors group-hover:text-primary/90"
               >
                 {{ item.name }}
+                <span v-if="item.base_count > 0" class="block text-caption font-normal text-white/70">Comes on {{ item.base_count }} kinds</span>
               </span>
             </div>
           </template>

@@ -1,5 +1,5 @@
 <template>
-  <div class="flex items-center gap-2 min-w-0">
+  <div class="flex flex-wrap items-center gap-2 min-w-0">
     <!-- FocalImage fills its parent, so the parent sets the size. -->
     <div v-if="modelValue && picture?.image_url" class="size-10 shrink-0 overflow-hidden rounded-md">
       <FocalImage :src="picture.image_url" :alt="picture.name" format="square" :focal-point="picture.focal" record />
@@ -13,11 +13,21 @@
     <EntityCombobox
       v-if="kind !== ''"
       :key="kind"
-      :model-value="modelValue?.id ?? ''"
+      :model-value="entryIdOf(modelValue?.id ?? '')"
       :options="options"
       :selected-label="picture?.name ?? null"
       placeholder="This entry is…"
       @update:model-value="onPick"
+    />
+    <!-- An item that comes on bases can name one, for its picture; none stands for the entry itself (#1359) -->
+    <BasePicker
+      v-if="itemBases && modelValue"
+      v-model="itemRef"
+      :entry-id="entryIdOf(modelValue.id)"
+      :bases="itemBases"
+      any-option
+      legend="On which base?"
+      class="basis-full"
     />
   </div>
 </template>
@@ -30,6 +40,8 @@
  * no index at all.
  */
 import { computed, ref, watch } from "vue";
+import BasePicker from "@/components/items/BasePicker.vue";
+import { entryIdOf } from "@/lib/itemRef";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
 import SegmentedControl, { type SegmentedOption } from "@/components/common/controls/SegmentedControl.vue";
 import FocalImage from "@/components/common/media/FocalImage.vue";
@@ -65,6 +77,18 @@ const options = computed<{ id: string; name: string }[]>(() => {
   if (kind.value === "item") return items.data.value ?? [];
   if (kind.value === "npc") return npcs.data.value ?? [];
   return [];
+});
+
+const itemBases = computed(() => {
+  if (modelValue.value?.kind !== "item") return null;
+  const found = items.data.value?.find((i) => i.id === entryIdOf(modelValue.value?.id ?? ""))?.bases;
+  return found === undefined || found === null || found.items.length === 0 ? null : found;
+});
+const itemRef = computed<string>({
+  get: () => modelValue.value?.id ?? "",
+  set: (id) => {
+    if (modelValue.value) modelValue.value = { kind: modelValue.value.kind, id };
+  },
 });
 
 function onKind(next: Kind) {

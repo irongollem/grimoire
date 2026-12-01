@@ -24,12 +24,40 @@ import { rollDie } from "@/lib/dice/dice";
 import { rollParsed } from "@/lib/dice/roller";
 import { parseExpression } from "@/lib/dice/dice";
 import { hasCoins, type Coins, type CurrencyConfig } from "@/lib/currency/currency";
+import { splitItemRef } from "@/lib/itemRef";
+import { heldName, listedBase } from "@/rules/items/heldItem";
+import { randomBaseRef } from "@/rules/items/randomBase";
 import type { Item } from "@/types/item.types";
 import { ITEM_RARITY_LABELS, ITEM_TYPE_LABELS } from "@/types/item.types";
 import type { LootEntry, LootTable } from "@/types/lootTable.types";
 
 /** What a roll reads from an item: the slim index entry satisfies it, a full row too. */
-export type LootPoolItem = Pick<Item, "id" | "name" | "image_url" | "rarity" | "item_type">;
+export type LootPoolItem = Pick<Item, "id" | "name" | "image_url" | "rarity" | "item_type" | "bases">;
+
+/**
+ * What a roll drops for an item (#1359): an entry that comes on bases drops on one, chosen at random here when the table names
+ * none (the DM can change it before sending), and a whole reference in the table (`entry@base`) is dropped as it is. The name
+ * and picture are those of the entry on that base, from the pool's own rows (the bases are library items the index holds).
+ */
+function dropOf(
+  entryId: string,
+  item: LootPoolItem,
+  itemsById: Map<string, LootPoolItem>,
+  rng: () => number,
+): { item_id: string; item_name: string; item_image_url: string | null } {
+  // A stored composed item (its entry is not in the pool) already carries its own name and picture.
+  if (item.id !== splitItemRef(entryId).entryId) return { item_id: entryId, item_name: item.name, item_image_url: item.image_url };
+  const reference = splitItemRef(entryId).baseId === null ? randomBaseRef({ id: entryId, bases: item.bases }, rng) : entryId;
+  const baseId = splitItemRef(reference).baseId;
+  if (baseId === null) return { item_id: reference, item_name: item.name, item_image_url: item.image_url };
+  const base = itemsById.get(baseId);
+  const picture = listedBase(item, baseId)?.image_url;
+  return {
+    item_id: reference,
+    item_name: base === undefined ? item.name : heldName(item, base),
+    item_image_url: picture === undefined ? (base?.image_url ?? item.image_url) : picture,
+  };
+}
 
 // ── Result types ──────────────────────────────────────────────────────────────
 
@@ -103,6 +131,7 @@ export function rollLootTable(
   table: LootTable,
   itemsById: Map<string, LootPoolItem>,
   currency: CurrencyConfig,
+  rng: () => number = Math.random,
 ): RolledLootEntry[] {
   const results: RolledLootEntry[] = [];
 
@@ -111,7 +140,8 @@ export function rollLootTable(
     const type = entry.type ?? "item";
 
     if (type === "item") {
-      const item = itemsById.get(entry.item_id ?? "");
+      // The plain entry composes a name on its base; only an entry the pool lacks falls back to the stored composed item.
+      const item = itemsById.get(splitItemRef(entry.item_id ?? "").entryId) ?? itemsById.get(entry.item_id ?? "");
       if (!item) {
         results.push(unresolved(entry, "item_deleted", entry.notes?.trim() || "A removed item"));
         continue;
@@ -124,16 +154,16 @@ export function rollLootTable(
       results.push({
         type: "item",
         entry_id: entry.id,
-        item_id: entry.item_id!,
-        item_name: item.name,
-        item_image_url: item.image_url,
+        ...dropOf(entry.item_id!, item, itemsById, rng),
         qty,
         notes: entry.notes ?? null,
       });
     } else if (type === "random") {
       // Build a pool of matching vault items then pick one at random.
+      // Entries only: a composed item (`entry@base`) in the map is the same entry again.
       const pool = [...itemsById.values()].filter(
         (it) =>
+          splitItemRef(it.id).baseId === null &&
           it.rarity === entry.rarity &&
           (!entry.item_type_filter || it.item_type === entry.item_type_filter),
       );
@@ -141,7 +171,7 @@ export function rollLootTable(
         results.push(unresolved(entry, "no_matching_items", randomWantedLabel(entry)));
         continue;
       }
-      const item = pool[Math.floor(Math.random() * pool.length)];
+      const item = pool[Math.floor(rng() * pool.length)];
       const qty = rollQuantity(entry);
       if (qty <= 0) {
         results.push(unresolved(entry, "non_positive_quantity", item.name));
@@ -150,9 +180,7 @@ export function rollLootTable(
       results.push({
         type: "item",
         entry_id: entry.id,
-        item_id: item.id,
-        item_name: item.name,
-        item_image_url: item.image_url,
+        ...dropOf(item.id, item, itemsById, rng),
         qty,
         notes: entry.notes ?? null,
       });
@@ -171,6 +199,14 @@ export function rollLootTable(
   }
 
   return results;
+}
+
+/**
+ * The roll with one item reference swapped for another: the DM changing the base of a rolled item before the chest is sent
+ * (#1359). Every rolled entry that dropped `from` takes `to`; the name and picture are read afresh from the reference.
+ */
+export function rebaseRolled(entries: readonly RolledLootEntry[], from: string, to: string): RolledLootEntry[] {
+  return entries.map((entry) => (entry.type === "item" && entry.item_id === from ? { ...entry, item_id: to } : entry));
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────

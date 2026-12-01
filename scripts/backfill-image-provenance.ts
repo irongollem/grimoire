@@ -93,6 +93,7 @@ export const IMAGE_COLUMNS: readonly ImageColumn[] = [
   col("monsters", "cutout_url"),
   col("items", "image_url"),
   col("items", "mundane_image_url"),
+  col("items", "bases"),
   col("spells", "image_url"),
   col("locations", "image_url"),
   col("locations", "map_url"),
@@ -125,6 +126,7 @@ export const IMAGE_COLUMNS: readonly ImageColumn[] = [
   col("library_monsters", "image_url", false),
   col("library_spells", "image_url", false),
   col("library_items", "image_url", false),
+  col("library_items", "bases", false),
   col("library_items", "mundane_image_url", false),
   col("library_species", "image_url", false),
   col("library_backgrounds", "image_url", false),
@@ -449,6 +451,13 @@ async function fetchOriginal(target: Target): Promise<FetchOutcome> {
   return lastError ?? { kind: "missing" };
 }
 
+/** The image URLs a column's value holds: the text itself, or the picture per base of an item's `bases` (#1359). */
+export function urlsIn(value: unknown): string[] {
+  if (typeof value === "string") return value === "" ? [] : [value];
+  if (typeof value !== "object" || value === null || !("items" in value) || !Array.isArray(value.items)) return [];
+  return (value.items as { image_url?: unknown }[]).flatMap((base) => (typeof base.image_url === "string" && base.image_url !== "" ? [base.image_url] : []));
+}
+
 async function readImageUrls(client: SupabaseClient): Promise<{ rows: UrlRow[]; missingColumns: string[] }> {
   const rows: UrlRow[] = [];
   const missingColumns: string[] = [];
@@ -470,10 +479,9 @@ async function readImageUrls(client: SupabaseClient): Promise<{ rows: UrlRow[]; 
         }
         throw new Error(`Could not read ${spec.table}.${spec.column}: ${error.message}`);
       }
-      const page = data as unknown as Record<string, string | null>[];
+      const page = data as unknown as ({ user_id: string | null } & Record<string, unknown>)[];
       for (const row of page) {
-        const url = row[spec.column];
-        if (typeof url === "string" && url !== "") {
+        for (const url of urlsIn(row[spec.column])) {
           rows.push({ url, userId: spec.owned ? row.user_id : null, source: `${spec.table}.${spec.column}` });
         }
       }

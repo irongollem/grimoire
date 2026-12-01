@@ -59,6 +59,7 @@
             :options="itemOptions"
             placeholder="Find an Item Vault item…"
           />
+          <BasePicker v-if="activeQuickAdd === 'item' && needsBase" v-model="chosen" :entry-id="entryId" :bases="bases" />
           <div v-if="activeQuickAdd === 'item'" class="grid grid-cols-2 gap-2">
             <label class="text-caption text-muted-foreground">Quantity <AppInput v-model.number="quantity" type="number" min="1" /></label>
             <label class="text-caption text-muted-foreground">Table label <AppInput v-model="label" placeholder="Optional label" /></label>
@@ -164,6 +165,7 @@ import { computed, ref, watch, type Component } from "vue";
 import { useCreateLootPlacement, useCreateQuestConsequence, useDeleteLootPlacement, useDeleteQuestConsequence } from "@/composables/quests/useQuestFlow";
 import { useCreateObjective, useQuestObjectives, useQuests } from "@/composables/quests/useQuests";
 import { useUnlockEntryPicker } from "@/composables/quests/useUnlockEntryPicker";
+import { useBaseChoice } from "@/composables/items/useBaseChoice";
 import { useItemIndex } from "@/composables/items/useItemIndex";
 import { itemRefColumns } from "@/lib/itemRef";
 import { useHandoutPayoff } from "@/composables/quests/useHandoutPayoff";
@@ -183,6 +185,7 @@ import CoinInput from "@/components/currency/CoinInput.vue";
 import { useCurrency } from "@/composables/currency/useCurrency";
 import { hasCoins, type Coins } from "@/lib/currency/currency";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
+import BasePicker from "@/components/items/BasePicker.vue";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
 import QuestWorldVerbFields from "./QuestWorldVerbFields.vue";
 
@@ -314,6 +317,8 @@ const error = ref("");
 const { data: items } = useItemIndex();
 const createLoot = useCreateLootPlacement();
 const itemId = ref("");
+// A payoff item that comes on bases names one (#1359).
+const { entryId, bases, needsBase, reference, chosen } = useBaseChoice(itemId, () => items.value);
 const label = ref("");
 const quantity = ref(1);
 const coins = ref<Coins>({});
@@ -405,7 +410,7 @@ const canAdd = computed(() => {
   switch (activeQuickAdd.value) {
     case "newObjective": return !!newObjectiveText.value.trim();
     case "objective": return !!targetObjectiveId.value;
-    case "item": return !!itemId.value && quantity.value > 0;
+    case "item": return reference.value !== null && quantity.value > 0;
     case "riches": return hasCoins(coins.value);
     case "influence": return !!targetNpcId.value && relationshipShiftPayload(relationshipShiftKey.value) !== null;
     case "knowledge": return !!knowledgeText.value.trim();
@@ -433,7 +438,7 @@ async function submit() {
         quest_id: beat.quest_id,
         campaign_id: beat.campaign_id,
         kind: activeQuickAdd.value === "item" ? "item" : "currency",
-        ...itemRefColumns(activeQuickAdd.value === "item" ? itemId.value : null),
+        ...itemRefColumns(activeQuickAdd.value === "item" ? reference.value : null),
         quantity: activeQuickAdd.value === "item" ? Math.max(1, Math.floor(quantity.value)) : 1,
         label: label.value.trim(),
         payload: activeQuickAdd.value === "riches" ? { coins: coins.value } : {},

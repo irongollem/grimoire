@@ -91,9 +91,9 @@ describe("useSharedStoreItems", () => {
     fake.reset();
     serveStores();
     fake.seed("store_items", [
-      { id: "row-owned", location_id: "loc-1", item_id: OWNED, sort_order: 0 },
-      { id: "row-ware", location_id: "loc-1", item_id: WARE, sort_order: 1 },
-      { id: "row-elsewhere", location_id: "loc-2", item_id: WARE, sort_order: 0 },
+      { id: "row-owned", location_id: "loc-1", item_id: OWNED, base_library_item_id: null, sort_order: 0 },
+      { id: "row-ware", location_id: "loc-1", item_id: WARE, base_library_item_id: null, sort_order: 1 },
+      { id: "row-elsewhere", location_id: "loc-2", item_id: WARE, base_library_item_id: null, sort_order: 0 },
     ]);
     // The snapshot a player's page loaded with: their vault, and no shop.
     mocks.projection!.value = [{ id: OWNED, name: "Tanned Leather" }];
@@ -102,7 +102,7 @@ describe("useSharedStoreItems", () => {
   });
 
   it("lists this shop's wares in sort order, and not another shop's", async () => {
-    fake.seed("store_items", [{ id: "row-first", location_id: "loc-1", item_id: OWNED, sort_order: -1 }]);
+    fake.seed("store_items", [{ id: "row-first", location_id: "loc-1", item_id: OWNED, base_library_item_id: null, sort_order: -1 }]);
     let ids: string[] = [];
     mount(
       defineComponent({
@@ -166,7 +166,7 @@ describe("useSharedStoreItems refetch rules", () => {
 
   it("does not refetch the projection for a library ware it cannot resolve, which the projection never holds", async () => {
     fake.seed("store_items", [
-      { id: "row-library", location_id: "loc-1", item_id: null, library_item_id: "srd_unknown_ware", sort_order: 0 },
+      { id: "row-library", location_id: "loc-1", item_id: null, base_library_item_id: null, library_item_id: "srd_unknown_ware", sort_order: 0 },
     ]);
     mountPanel();
     await flushPromises();
@@ -175,7 +175,7 @@ describe("useSharedStoreItems refetch rules", () => {
 
   it("waits for the projection to finish loading before judging a ware unresolved", async () => {
     mocks.loading!.value = true;
-    fake.seed("store_items", [{ id: "row-ware", location_id: "loc-1", item_id: WARE, sort_order: 0 }]);
+    fake.seed("store_items", [{ id: "row-ware", location_id: "loc-1", item_id: WARE, base_library_item_id: null, sort_order: 0 }]);
     mountPanel();
     await flushPromises();
     expect(mocks.refetches).toBe(0);
@@ -224,15 +224,15 @@ describe("store item writes and counts", () => {
 
   it("stocks a ware as the signed-in user", async () => {
     const add = inClient(() => useAddStoreItem());
-    await add.mutateAsync({ location_id: "loc-1", item_id: WARE, library_item_id: null });
+    await add.mutateAsync({ location_id: "loc-1", item_id: WARE, library_item_id: null, base_library_item_id: null });
     expect(fake.rows("store_items").find((r) => r.item_id === WARE)).toMatchObject({ location_id: "loc-1", user_id: "player-1" });
   });
 
   it("quick-fills a shop with every row stamped with the signed-in user", async () => {
     const add = inClient(() => useAddStoreItems());
     await add.mutateAsync([
-      { location_id: "loc-1", item_id: OWNED, library_item_id: null },
-      { location_id: "loc-1", item_id: WARE, library_item_id: null },
+      { location_id: "loc-1", item_id: OWNED, library_item_id: null, base_library_item_id: null },
+      { location_id: "loc-1", item_id: WARE, library_item_id: null, base_library_item_id: null },
     ]);
     const added = fake.rows("store_items").filter((r) => r.item_id === OWNED || r.item_id === WARE);
     expect(added).toHaveLength(2);
@@ -258,11 +258,12 @@ describe("resolveStoreItemRow", () => {
   function vaultRow(): RawStoreItemRow {
     return {
       id: "row-1", user_id: "u1", location_id: "loc-1",
-      item_id: "item-1", library_item_id: null,
+      item_id: "item-1", library_item_id: null, base_library_item_id: null,
       price_override: null, visible: true, sort_order: 0,
       created_at: "", updated_at: "",
       item: { id: "item-1", name: "Tanned Leather" } as unknown as RawStoreItemRow["item"],
       library_item: null,
+      base_item: null,
     };
   }
 
@@ -286,6 +287,24 @@ describe("resolveStoreItemRow", () => {
     // normalizeLibraryItem's patch — proves the merge routes through it
     // rather than casting the raw library row directly.
     expect(resolved.item?.user_id).toBe("");
+  });
+
+  it("stocks an entry on its base as the composed ware, under the whole reference (#1359)", () => {
+    // Fails if the base embed is ignored: a Flame Tongue shelf would show the bare entry with no base weight or price.
+    const row: RawStoreItemRow = {
+      ...vaultRow(),
+      item_id: null,
+      library_item_id: "srd_flame_tongue",
+      base_library_item_id: "srd_longsword",
+      item: null,
+      library_item: { id: "srd_flame_tongue", name: "Flame Tongue", rarity: "rare", cost: null, tags: [], bases: { items: [{ item: "srd_longsword" }] } },
+      base_item: { id: "srd_longsword", name: "Longsword", cost: "15 gp", weight: 3, tags: [] },
+    };
+    const resolved = resolveStoreItemRow(row);
+    expect(resolved.item?.id).toBe("srd_flame_tongue@srd_longsword");
+    expect(resolved.item?.name).toBe("Flame Tongue (Longsword)");
+    expect(resolved.item?.cost).toBe("4,015 gp");
+    expect(resolved.item?.weight).toBe(3);
   });
 
   it("never renders a library-stocked row blank — both embeds null only means neither resolved yet, not that the item is missing", () => {

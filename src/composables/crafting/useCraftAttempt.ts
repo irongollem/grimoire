@@ -143,6 +143,7 @@ export function useCraftAttempt(inputs: CraftAttemptInputs) {
               // library reference instead of losing it.
               item_id: primary.item_id,
               library_item_id: primary.library_item_id,
+              base_library_item_id: primary.base_library_item_id,
               name: rowDisplayName(primary, allItems),
               carried_by: primary.carried_by,
               campaign_id: primary.campaign_id,

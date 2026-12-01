@@ -37,11 +37,11 @@ function roll(natural: number, total: number) {
 function params(over: Record<string, unknown> = {}) {
   return {
     recipe: { dc: 12, campaign_id: "c" },
-    outputs: [{ item_id: "dagger", library_item_id: null, quantity: 1 }],
+    outputs: [{ item_id: "dagger", library_item_id: null, base_library_item_id: null, quantity: 1 }],
     outputItemNames: { dagger: "Iron Dagger" },
     ingredientConsumption: [{ id: "r1", qty: 2 }, { id: "r2", qty: 1 }],
     primaryConsumption: [{ id: "r1", qty: 2 }],
-    primaryInventoryItem: { id: "r1", item_id: "iron", library_item_id: null, name: "Iron Ingot", carried_by: "m", campaign_id: "c" },
+    primaryInventoryItem: { id: "r1", item_id: "iron", library_item_id: null, base_library_item_id: null, name: "Iron Ingot", carried_by: "m", campaign_id: "c" },
     modifierBonuses: [],
     abilityMod: 0,
     profBonus: 0,
@@ -88,6 +88,19 @@ describe("useAttemptCraft", () => {
     roll(20, 22);
     await run(params());
     expect(rpc.mock.calls[0][1].p_success_rows[0].quality).toBe("fine");
+  });
+
+  // Bug caught: the made item (or the ruined one) written with its entry alone, so a crafted Flame Tongue greatsword arrived
+  // with no base and the database refused the whole craft.
+  it("keeps the base on what is made and on the wreckage (#1359)", async () => {
+    const flame = { item_id: null, library_item_id: "srd_flame_tongue", base_library_item_id: "srd_greatsword" };
+    roll(14, 14);
+    await run(params({ outputs: [{ ...flame, quantity: 1 }], outputItemNames: { "srd_flame_tongue@srd_greatsword": "Flame Tongue (Greatsword)" } }));
+    expect(rpc.mock.calls[0][1].p_success_rows[0]).toMatchObject({ ...flame, name: "Flame Tongue (Greatsword)" });
+    rpc.mockClear();
+    roll(1, 1);
+    await run(params({ primaryInventoryItem: { id: "r1", ...flame, name: "Flame Tongue", carried_by: "m", campaign_id: "c" } }));
+    expect(rpc.mock.calls[0][1].p_ruined_row).toMatchObject(flame);
   });
 
   it("returns the wreckage under the plain name on a critical failure", async () => {

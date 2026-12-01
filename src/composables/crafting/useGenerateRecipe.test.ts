@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
 const busy = ref(false);
 const error = ref<string | null>(null);
 
+const fetched = vi.hoisted(() => ({ items: vi.fn() }));
+vi.mock("@/composables/items/useItemsByIds", () => ({ fetchItemsByIds: fetched.items }));
 vi.mock("@/stores/campaign", () => ({ useCampaignStore: () => ({ activeCampaignId: "c1" }) }));
 vi.mock("@/composables/items/useItems", () => ({ useCreateItem: () => ({ mutateAsync: mocks.createItem }) }));
 vi.mock("@/composables/crafting/useCrafting", () => ({
@@ -25,6 +27,7 @@ vi.mock("@/ai/aiGeneratorRegistry", () => ({ isAnyAiGenerating: busy }));
 const { useGenerateRecipe, resolveRecipeOutputFor } = await import("./useGenerateRecipe");
 
 const UUID = "11111111-1111-4111-8111-111111111111";
+const MADE = "22222222-2222-4222-8222-222222222222";
 const recipe = (over: Record<string, unknown> = {}) => ({
   name: "Dragonbreath Draught", description: "", discipline: "alchemy", dc: 14, crafting_time: 1, crafting_time_unit: "hours",
   requires_proficiency: false, requires_tools: false, ingredients: [{ tags: ["herb"], quantity: 2 }], modifiers: [],
@@ -34,7 +37,8 @@ const recipe = (over: Record<string, unknown> = {}) => ({
 
 describe("useGenerateRecipe", () => {
   beforeEach(() => {
-    mocks.createItem.mockReset().mockResolvedValue({ id: "item1" });
+    mocks.createItem.mockReset().mockResolvedValue({ id: MADE });
+    fetched.items.mockReset().mockImplementation(async ([id]: string[]) => [{ id, bases: null }]);
     mocks.createRecipe.mockReset().mockResolvedValue({ id: "r1" });
     mocks.outputs.mockReset().mockResolvedValue(undefined);
     mocks.ingredients.mockReset().mockResolvedValue(undefined);
@@ -57,7 +61,7 @@ describe("useGenerateRecipe", () => {
     if (!draft) throw new Error("a draft");
     const saved = await useGenerateRecipe().saveRecipe(draft);
     expect(mocks.createItem).toHaveBeenCalledWith(expect.objectContaining({ name: "Fire Draught", source: "Grimoire:AI", campaign_id: "c1" }));
-    expect(mocks.outputs).toHaveBeenCalledWith({ recipeId: "r1", outputs: [{ item_id: "item1", library_item_id: null, quantity: 1 }] });
+    expect(mocks.outputs).toHaveBeenCalledWith({ recipeId: "r1", outputs: [{ item_id: MADE, library_item_id: null, base_library_item_id: null, quantity: 1 }] });
     expect(mocks.createRecipe).toHaveBeenCalledWith(expect.objectContaining({ audience: "nobody", audience_members: [] }));
     expect(saved).toMatchObject({ id: "r1", name: "Dragonbreath Draught", partsFailure: null });
   });
@@ -68,7 +72,14 @@ describe("useGenerateRecipe", () => {
     if (!draft) throw new Error("a draft");
     await useGenerateRecipe().saveRecipe(draft);
     expect(mocks.createItem).not.toHaveBeenCalled();
-    expect(mocks.outputs).toHaveBeenCalledWith({ recipeId: "r1", outputs: [{ item_id: UUID, library_item_id: null, quantity: 1 }] });
+    expect(mocks.outputs).toHaveBeenCalledWith({ recipeId: "r1", outputs: [{ item_id: UUID, library_item_id: null, base_library_item_id: null, quantity: 1 }] });
+  });
+
+  // Bug caught: an output that comes on several bases saved with none, which the database refuses, so the recipe lost its output.
+  it("makes an entry with bases on one of them", async () => {
+    fetched.items.mockResolvedValue([{ id: "srd_flame", bases: { items: [{ item: "srd_longsword" }] } }]);
+    await useGenerateRecipe().saveRecipe({ recipe: recipe(), resolution: { kind: "library", library_item_id: "srd_flame", name: "Flame Tongue" } } as never);
+    expect(mocks.outputs).toHaveBeenCalledWith({ recipeId: "r1", outputs: [{ item_id: null, library_item_id: "srd_flame", base_library_item_id: "srd_longsword", quantity: 1 }] });
   });
 
   // Bug caught: the DM's Output item ignored in favour of the model's own, or its name not told to the model.
@@ -79,7 +90,7 @@ describe("useGenerateRecipe", () => {
     if (!draft) throw new Error("a draft");
     await useGenerateRecipe().saveRecipe(draft);
     expect(mocks.createItem).not.toHaveBeenCalled();
-    expect(mocks.outputs).toHaveBeenCalledWith({ recipeId: "r1", outputs: [{ item_id: UUID, library_item_id: null, quantity: 1 }] });
+    expect(mocks.outputs).toHaveBeenCalledWith({ recipeId: "r1", outputs: [{ item_id: UUID, library_item_id: null, base_library_item_id: null, quantity: 1 }] });
   });
 
   it("throws, writing no recipe, when the output item cannot be made", async () => {

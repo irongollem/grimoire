@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseItemArmor, parseItemMechanics } from "./itemRules";
+import { parseItemArmor, parseItemBases, parseItemMechanics } from "./itemRules";
 
 describe("parseItemArmor", () => {
   it("reads body armour with all its parts, and a shield", () => {
@@ -82,5 +82,49 @@ describe("parseItemMechanics", () => {
     expect(r.value).toEqual({});
     expect(r.errors).toHaveLength(1);
     expect(r.errors[0].startsWith(error)).toBe(true);
+  });
+});
+
+describe("parseItemBases", () => {
+  const full = { name: "{base} of Wounding", items: [{ item: "srd_longsword", image_url: "https://x/a.webp", focal_point: { x: 50, y: 30 } }, { item: "srd_greatsword" }] };
+
+  it("reads a list with its pictures and name pattern, and null as no bases", () => {
+    expect(parseItemBases(full)).toEqual({ value: full, errors: [] });
+    expect(parseItemBases(null)).toEqual({ value: null, errors: [] });
+  });
+
+  // Bug caught: the same base listed twice let a shop stock one thing in two identical lines.
+  it("refuses a base listed twice", () => {
+    expect(parseItemBases({ items: [{ item: "a" }, { item: "a" }] }).errors).toEqual(["bases.items[1].item: 'a' is listed twice"]);
+  });
+
+  // Bug caught: an empty list parsed as valid and an entry with no base to choose was saved, which the database check then refused with no reason shown.
+  it("refuses an empty list", () => {
+    expect(parseItemBases({ items: [] }).errors).toEqual(["bases.items: expected a list with at least one base"]);
+  });
+
+  // Bug caught: a held reference (`entry@base`) listed as a base would nest an entry inside an entry.
+  it("refuses a base that is itself a reference", () => {
+    expect(parseItemBases({ items: [{ item: "a@b" }] }).errors).toEqual(["bases.items[0].item: expected a library item id"]);
+  });
+
+  // Bug caught: a name pattern without the placeholder named every held item the same.
+  it("refuses a name pattern that cannot place the base's name", () => {
+    expect(parseItemBases({ name: "Wounding", items: [{ item: "a" }] }).errors).toEqual(["bases.name: expected text containing {base}, or leave it out"]);
+  });
+
+  it("refuses unknown keys, bad pictures and bad focal points, and keeps nothing", () => {
+    const r = parseItemBases({ items: [{ item: "a", image: "x", image_url: "", focal_point: { x: 120, y: 1 } }], extra: 1 });
+    expect(r.value).toBeNull();
+    expect(r.errors).toEqual([
+      "bases.extra: unknown key",
+      "bases.items[0].image: unknown key",
+      "bases.items[0].image_url: expected an address, or leave it out",
+      "bases.items[0].focal_point: expected x and y as percentages from 0 to 100",
+    ]);
+  });
+
+  it("refuses what is not an object", () => {
+    expect(parseItemBases([]).errors).toEqual(["bases: expected an object or null"]);
   });
 });

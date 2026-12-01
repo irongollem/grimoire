@@ -484,6 +484,8 @@ declare
   v_item_name text;
   v_item_rarity text;
   v_image_url text;
+  -- Not yet identified, an entry on a base looks like the base.
+  v_base_image text;
   v_tags text[];
   v_message_id uuid;
   v_metadata jsonb;
@@ -552,6 +554,7 @@ begin
     );
 
     if v_entry.kind = 'item' then
+      select l.image_url into v_base_image from public.library_items l where l.id = v_entry.base_library_item_id;
       if v_entry.library_item_id is not null then
         select * into v_lib from public.library_items li where li.id = v_entry.library_item_id;
         if v_lib is null then
@@ -559,7 +562,7 @@ begin
         end if;
         v_item_name := private.held_item_name(v_lib.name, v_lib.bases, v_entry.base_library_item_id);
         v_item_rarity := v_lib.rarity;
-        v_image_url := case when v_lib.rarity = 'mundane' then v_lib.image_url else v_lib.mundane_image_url end;
+        v_image_url := case when v_lib.rarity = 'mundane' then v_lib.image_url else coalesce(v_lib.mundane_image_url, v_base_image) end;
         v_tags := v_lib.tags;
       else
         select * into v_item from public.items i where i.id = v_entry.item_id;
@@ -568,7 +571,7 @@ begin
         end if;
         v_item_name := private.held_item_name(v_item.name, v_item.bases, v_entry.base_library_item_id);
         v_item_rarity := v_item.rarity;
-        v_image_url := case when v_item.rarity = 'mundane' then v_item.image_url else v_item.mundane_image_url end;
+        v_image_url := case when v_item.rarity = 'mundane' then v_item.image_url else coalesce(v_item.mundane_image_url, v_base_image) end;
         v_tags := v_item.tags;
       end if;
       v_metadata := v_metadata || jsonb_build_object(
@@ -1473,3 +1476,132 @@ begin
     );
 end;
 $$;
+
+-- The Vault's list: an entry with bases is found by a base's name, shows a base's picture when it has none of its own, and says how many it comes on.
+create or replace function public.browse_items(p_slugs text[], p_ruleset text, p_campaign_id uuid DEFAULT NULL::uuid, p_search text DEFAULT NULL::text, p_type text DEFAULT NULL::text, p_rarity text DEFAULT NULL::text, p_source text DEFAULT NULL::text, p_scope text DEFAULT NULL::text, p_limit integer DEFAULT 48, p_offset integer DEFAULT 0) RETURNS jsonb
+    LANGUAGE sql STABLE
+    SET search_path TO ''
+    AS $$
+  with
+  pat as (select private.contains_pattern(p_search) as p),
+  own as (
+    select i.id::text as id, i.name, i.item_type, i.rarity, i.subtype, i.tags, i.source, i.source_title,
+           i.source_document_key, i.source_record_key, coalesce(nullif(i.image_url, ''), i.bases -> 'items' -> 0 ->> 'image_url') as image_url,
+           case when nullif(i.image_url, '') is null and i.bases is not null then i.bases -> 'items' -> 0 -> 'focal_point' else i.image_focal_point end as image_focal_point,
+           i.damage_rolls, i.armor, i.charges, i.requires_attunement, i.bases, i.content is not null as has_content,
+           i.campaign_id, false as is_shared, 1 as origin
+      from public.items i
+     -- The caller's own rows (other campaigns' too, for the 'other_campaign'
+     -- scope), plus this campaign's rows whoever wrote them and the owner's
+     -- library, which a co-DM reads (#590) and the item view marks read-only.
+     where (i.ruleset is null or i.ruleset = p_ruleset)
+       and ((i.user_id = auth.uid()
+             and (p_scope = 'other_campaign' or i.campaign_id is null or i.campaign_id = p_campaign_id))
+            or i.campaign_id = p_campaign_id
+            or (i.campaign_id is null
+                and i.user_id = (select c.user_id from public.campaigns c where c.id = p_campaign_id)))
+  ),
+  lib as (
+    select l.id, l.name, l.item_type, l.rarity, l.subtype, l.tags, l.source, l.source_title,
+           l.source_document_key, l.source_record_key, coalesce(nullif(l.image_url, ''), l.bases -> 'items' -> 0 ->> 'image_url') as image_url,
+           case when nullif(l.image_url, '') is null and l.bases is not null then l.bases -> 'items' -> 0 -> 'focal_point' else l.image_focal_point end as image_focal_point,
+           l.damage_rolls, l.armor, l.charges, l.requires_attunement, l.bases, false as has_content,
+           null::uuid as campaign_id, true as is_shared, 0 as origin
+      from public.library_items l
+     where l.source_document_key = any (array['grimoire-bundled'] || p_slugs)
+       and (l.ruleset is null or l.ruleset = p_ruleset)
+       -- An own row shadows its library twin: by identity when it carries
+       -- both keys, else by name when it has a source; homebrew never does.
+       -- Two anti-joins rather than one with an OR: each is an equality the
+       -- planner can hash, where the OR forced a nested loop of every library
+       -- row against every own row (#999 6.1).
+       and not exists (
+         select 1 from own o
+          where o.source_document_key = l.source_document_key
+            and o.source_record_key = l.source_record_key
+       )
+       and not exists (
+         select 1 from own o
+          where o.source is not null
+            and not (o.source_document_key is not null and o.source_record_key is not null)
+            and lower(o.name) = lower(l.name)
+       )
+  ),
+  merged as (
+    select m.*,
+           -- Default art by name, only for a row with a source and no image.
+           case when m.source is not null and nullif(m.image_url, '') is null then d.image_url else m.image_url end as card_image_url,
+           case when m.source is not null and nullif(m.image_url, '') is null and d.image_url is not null
+                then d.image_focal_point else m.image_focal_point end as card_focal_point,
+           case when m.is_shared then 'library'
+                when m.campaign_id is null then 'general'
+                when m.campaign_id = p_campaign_id then 'campaign'
+                else 'other_campaign' end as scope
+      from (select * from lib union all select * from own) m
+      left join public.library_art_defaults d on d.content_type = 'item' and d.content_name = lower(m.name)
+  ),
+  filtered as (
+    select f.* from merged f, pat
+     where (p_type is null or f.item_type = p_type)
+       and (p_rarity is null or f.rarity = p_rarity)
+       and (p_source is null or coalesce(f.source_document_key, f.source) = p_source)
+       and (p_scope is null or f.scope = p_scope)
+       and (pat.p is null
+            or f.name ilike pat.p
+            or f.subtype ilike pat.p
+            or exists (select 1 from unnest(f.tags) t where t ilike pat.p)
+            -- "longsword" finds what comes on one.
+            or exists (select 1 from jsonb_array_elements(f.bases -> 'items') b join public.library_items bl on bl.id = b ->> 'item' where bl.name ilike pat.p))
+  ),
+  page as (
+    select * from filtered
+     order by lower(name), name, origin, id
+     limit greatest(p_limit, 0) offset greatest(p_offset, 0)
+  )
+  select jsonb_build_object(
+    'rows', coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'id', id, 'name', name, 'item_type', item_type, 'rarity', rarity, 'tags', tags,
+               'image_url', card_image_url, 'image_focal_point', card_focal_point,
+               'damage_rolls', damage_rolls, 'armor', armor, 'charges', charges,
+               'requires_attunement', requires_attunement, 'base_count', coalesce(jsonb_array_length(bases -> 'items'), 0),
+               'has_content', has_content, 'campaign_id', campaign_id, 'is_shared', is_shared,
+               'source', source, 'source_title', source_title, 'source_document_key', source_document_key)
+             order by lower(name), name, origin, id)
+        from page), '[]'::jsonb)
+  ) || case when greatest(p_offset, 0) = 0 then jsonb_build_object(
+    'total', (select count(*) from filtered),
+    'selectable_ids', coalesce((select jsonb_agg(id order by id) from filtered where not is_shared), '[]'::jsonb),
+    -- The Source filter's options: the books and sources of what the page can show.
+    'sources', coalesce((
+      select jsonb_agg(jsonb_build_object('slug', source, 'title', title) order by lower(coalesce(title, source)))
+        from (select coalesce(source_document_key, source) as source, max(source_title) as title
+                from merged where coalesce(source_document_key, source) is not null
+               group by coalesce(source_document_key, source)) s
+    ), '[]'::jsonb)
+  ) else '{}'::jsonb end
+$$;
+
+create or replace function private.message_item_ids(p_metadata jsonb) RETURNS SETOF uuid
+    LANGUAGE plpgsql IMMUTABLE
+    SET search_path TO 'public', 'private'
+    AS $_$
+declare
+  v text;
+begin
+  for v in
+    select jsonb_path_query(p_metadata, '$.item_id') #>> '{}'
+    union
+    select jsonb_path_query(p_metadata, '$.rolled_atoms[*].item_id') #>> '{}'
+  loop
+    -- A JSON null reads as SQL NULL here: no item, not an unshown one.
+    continue when v is null;
+    begin
+      -- A rolled atom holds the reference, which may be an entry on a base (`entry@base`): the entry is what was shown.
+      return next split_part(v, '@', 1)::uuid;
+    exception when invalid_text_representation then
+      null;
+    end;
+  end loop;
+end;
+$_$;

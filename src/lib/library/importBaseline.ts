@@ -3,7 +3,7 @@ import type { Json } from "../../types/database.generated.ts";
 /**
  * Protecting what an admin (or a later enhancement pass) wrote over an imported row. A re-import refreshes an owned field
  * only while the row still holds what the import last wrote there, which the row remembers in `provenance.imported`.
- * One implementation for every importer: the class features' `mechanics` and an item's `armor` and `mechanics` both
+ * One implementation for every importer: the class features' `mechanics` and an item's `armor`, `mechanics` and `bases` both
  * use it, so the rule cannot drift between them. Pure; relative imports only.
  */
 
@@ -69,11 +69,11 @@ export function mergeOwnedFields(
   return { update, kept, baseline };
 }
 
-/** The `armor` and `mechanics` of a library item that a re-import protects. */
-export const ITEM_OWNED_FIELDS = ["armor", "mechanics"] as const;
+/** The `armor`, `mechanics` and `bases` (#1359: the library's folded entries come on bases the importer never reads) of a library item that a re-import protects. */
+export const ITEM_OWNED_FIELDS = ["armor", "mechanics", "bases"] as const;
 
 /**
- * The row a re-import writes for an item that already exists: the incoming row with `armor` and `mechanics` kept as the
+ * The row a re-import writes for an item that already exists: the incoming row with `armor`, `mechanics` and `bases` kept as the
  * stored row has them wherever they no longer equal what the import last wrote there, and the baseline brought forward.
  * `kept` names the fields left alone, for the report. A row with no stored twin is written as it comes, with a fresh baseline.
  */
@@ -82,7 +82,7 @@ export function mergeImportedItem<T extends Record<string, unknown>>(
   incoming: T,
 ): { row: T; kept: string[] } {
   if (current === null) {
-    return { row: { ...incoming, provenance: { ...asRecord(incoming.provenance), imported: baselineOf(ITEM_OWNED_FIELDS, incoming) } }, kept: [] };
+    return { row: { ...incoming, provenance: { ...asRecord(incoming.provenance), imported: baselineOf(ITEM_OWNED_FIELDS.filter((f) => f in incoming), incoming) } }, kept: [] };
   }
   const { update, kept, baseline } = mergeOwnedFields(ITEM_OWNED_FIELDS, current, incoming);
   const row: Record<string, unknown> = { ...incoming };
@@ -97,6 +97,7 @@ export interface StoredItemRules {
   source_record_key: string;
   armor: unknown;
   mechanics: unknown;
+  bases: unknown;
   provenance: unknown;
 }
 

@@ -45,6 +45,7 @@ import type { NameLookupRow } from "@/lib/documentImport/importPlan";
 import type { AiDocumentImport, ImportEntityKind } from "@/types/documentImport.types";
 import type { CombatantDef } from "@/types/encounter.types";
 import { itemRefColumns } from "@/lib/itemRef";
+import type { ItemBases } from "@/types/itemRules.types";
 
 export type { ImportSweepInput, ImportSweepProgress, ImportSweepReport } from "@/lib/documentImport/importSweep";
 
@@ -144,7 +145,9 @@ function buildDeps(
       let query =
         targetKind === "locations"
           ? fromDynamicTable(targetEntry.table).select(`id, ${targetEntry.displayField}, location_type`)
-          : fromDynamicTable(targetEntry.table).select(`id, ${targetEntry.displayField}`);
+          : targetKind === "items"
+            ? fromDynamicTable(targetEntry.table).select(`id, ${targetEntry.displayField}, bases`)
+            : fromDynamicTable(targetEntry.table).select(`id, ${targetEntry.displayField}`);
       // A DM's own global rows (null campaign_id) are exactly what their
       // list views for this kind already show alongside this campaign's
       // rows, so a link target search that skipped them would miss
@@ -168,7 +171,9 @@ function buildDeps(
         const name = row[targetEntry.displayField];
         if (typeof id !== "string" || id.length === 0 || typeof name !== "string") continue;
         const locationType = targetKind === "locations" && isLocationType(row.location_type) ? row.location_type : undefined;
-        rows.push(locationType ? { id, name, locationType } : { id, name });
+        // An item that comes on bases carries them, so loot placed from it gets one (#1359).
+        const bases = targetKind === "items" && isItemBases(row.bases) ? row.bases : undefined;
+        rows.push(locationType ? { id, name, locationType } : bases ? { id, name, bases } : { id, name });
       }
       return rows;
     },
@@ -297,6 +302,17 @@ function buildDeps(
       await invalidateActiveImport();
     },
   };
+}
+
+/** The `bases` column as read untyped: a list of `{ item }` entries. */
+function isItemBases(value: unknown): value is ItemBases {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "items" in value &&
+    Array.isArray(value.items) &&
+    value.items.every((b) => typeof b === "object" && b !== null && "item" in b && typeof b.item === "string")
+  );
 }
 
 export function useDocumentImportRunner() {

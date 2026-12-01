@@ -38,6 +38,7 @@
  * counts as a reference to its own file.
  */
 
+import type { ItemBases } from "@/types/itemRules.types";
 import { supabase } from "@/lib/supabase";
 import { deleteByPublicUrl } from "./remove";
 
@@ -140,6 +141,17 @@ async function referencedUrls(urls: readonly string[]): Promise<Set<string>> {
         const value = row[column];
         if (typeof value === "string") found.add(value);
       }
+    }
+    // Pictures an item entry has per base (#1359) sit inside a jsonb list, so the lists themselves are read; only entries with bases have one.
+    const lists = await Promise.all(
+      (["items", "library_items"] as const).map(async (table) => {
+        const { data, error } = await supabase.from(table).select("bases").not("bases", "is", null);
+        if (error) throw error;
+        return data as { bases: ItemBases }[];
+      }),
+    );
+    for (const { bases } of lists.flat()) {
+      for (const base of bases.items) if (base.image_url !== undefined && chunk.includes(base.image_url)) found.add(base.image_url);
     }
     // Releases: one RPC for the chunk's candidates not already known to be in use.
     const open = chunk.filter((url) => !found.has(url));

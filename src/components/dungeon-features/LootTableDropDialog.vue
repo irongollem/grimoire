@@ -59,8 +59,10 @@
           Preview ({{ atoms.length }} {{ atoms.length === 1 ? "item" : "items" }})
         </span>
         <ul v-if="atoms.length" class="flex flex-col gap-0.5">
-          <li v-for="atom in atoms" :key="atom.atom_id" class="text-body text-foreground truncate">
-            <template v-if="(atom.type ?? 'item') === 'item'">· {{ atom.item_name }}</template>
+          <li v-for="atom in atoms" :key="atom.atom_id" class="text-body text-foreground">
+            <template v-if="(atom.type ?? 'item') === 'item'">· {{ atom.item_name }}
+              <LootAtomBase v-if="atom.item_id" :reference="atom.item_id" @change="(from, to) => emit('rebase', from, to)" />
+            </template>
             <template v-else-if="atom.type === 'currency'">
               💰 {{ atom.currency_label ? atom.currency_label + ': ' : '' }}<CoinAmount :coins="atom.coins ?? {}" size="sm" />
             </template>
@@ -107,6 +109,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { IconClose, IconPackageOpen, IconWarning } from '@/lib/icons';
+import LootAtomBase from '@/components/dungeon-features/LootAtomBase.vue';
 import CoinAmount from '@/components/currency/CoinAmount.vue';
 import { useImageUpload } from '@/composables/useImageUpload';
 import FocalImage from '@/components/common/media/FocalImage.vue';
@@ -140,6 +143,8 @@ const emit = defineEmits<{
   close: [];
   drop: [];
   reroll: [];
+  /** The DM changed the base of a rolled item (#1359). */
+  rebase: [from: string, to: string];
   'update:claimsDice': [value: string];
   'update:chestImageUrl': [value: string | null];
 }>();

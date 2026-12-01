@@ -389,13 +389,13 @@ describe("makeTurnTools", () => {
     const COIN_VALUES = new Map([["gp", 100], ["sp", 10], ["cp", 1]]);
     const coinsText = (coins: Coins) => Object.entries(coins).map(([k, n]) => `${n} ${k}`).join(" ");
     const hands = (over: Partial<HandsFixture> = {}): HandsFixture => ({
-      possessions: { carried: [{ name: "Rope", quantity: 1 }], more: 0, purse: { gp: 5 }, wares: [{ name: "Lantern", ref: { itemId: "00000000-0000-4000-8000-0000000000a9", libraryItemId: null }, price: { gp: 3 }, priceText: "3 gp" }], loot: [{ id: PLACED, name: "Tower-Door Key", quantity: 1, ref: { itemId: "00000000-0000-4000-8000-0000000000aa", libraryItemId: null }, coins: null, beat: "The Landing" }] },
+      possessions: { carried: [{ name: "Rope", quantity: 1 }], more: 0, purse: { gp: 5 }, wares: [{ name: "Lantern", ref: { itemId: "00000000-0000-4000-8000-0000000000a9", libraryItemId: null, baseLibraryItemId: null }, price: { gp: 3 }, priceText: "3 gp" }], loot: [{ id: PLACED, name: "Tower-Door Key", quantity: 1, ref: { itemId: "00000000-0000-4000-8000-0000000000aa", libraryItemId: null, baseLibraryItemId: null }, coins: null, beat: "The Landing" }] },
       coinValues: COIN_VALUES,
       coinsText,
       store: {
-        belonging: async (_c, id, thing) => (id === HONEYCOMB_ID && thing === "Workshop Keys" ? { rowId: "r1", name: "Workshop Keys", quantity: 1, ref: { itemId: null, libraryItemId: null }, owner: "Honeycomb" } : null),
+        belonging: async (_c, id, thing) => (id === HONEYCOMB_ID && thing === "Workshop Keys" ? { rowId: "r1", name: "Workshop Keys", quantity: 1, ref: { itemId: null, libraryItemId: null, baseLibraryItemId: null }, owner: "Honeycomb" } : null),
         characterName: async (_c, id) => (id === HONEYCOMB_ID ? "Honeycomb" : null),
-        carried: async (_c, _m, thing) => (thing === "Rope" ? { rowId: "r2", name: "Rope", quantity: 1, ref: { itemId: null, libraryItemId: null } } : null),
+        carried: async (_c, _m, thing) => (thing === "Rope" ? { rowId: "r2", name: "Rope", quantity: 1, ref: { itemId: null, libraryItemId: null, baseLibraryItemId: null } } : null),
         item: async () => null,
       },
       ...over,
@@ -440,14 +440,14 @@ describe("makeTurnTools", () => {
       expect((await turn.callTool("take", { placement_id: PLACED })).isError).toBe(false);
       expect((await turn.callTool("take", { placement_id: PLACED })).isError).toBe(true);
       expect((await turn.callTool("take", { placement_id: "00000000-0000-4000-8000-0000000000ff" })).isError).toBe(true);
-      expect(handed).toEqual([{ kind: "loot", placementId: PLACED, thing: "Tower-Door Key", quantity: 1, ref: { itemId: "00000000-0000-4000-8000-0000000000aa", libraryItemId: null }, coins: null }]);
+      expect(handed).toEqual([{ kind: "loot", placementId: PLACED, thing: "Tower-Door Key", quantity: 1, ref: { itemId: "00000000-0000-4000-8000-0000000000aa", libraryItemId: null, baseLibraryItemId: null }, coins: null }]);
     });
 
     // Bug caught: a chest holding more than it gives up emptied whole by its placement_id alone; chest_things sent
     // for an ordinary find taken as one; a refused opening counted as the chest's one opening.
     it("opens a chest once, for the things named, and takes chest_things for nothing but a chest", async () => {
       const CHEST = "00000000-0000-4000-8000-0000000000c1";
-      const none = { itemId: null, libraryItemId: null };
+      const none = { itemId: null, libraryItemId: null, baseLibraryItemId: null };
       const dagger = { atomId: "a1", name: "Silvered Dagger", ref: none, coins: null };
       const coin = { atomId: "a2", name: "", ref: none, coins: { gp: 30 } };
       const base = hands();

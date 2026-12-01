@@ -51,7 +51,7 @@
         <template v-if="(entry.type ?? 'item') === 'item'">
           <div class="grid grid-cols-[1fr_5.625rem_7.5rem_auto] gap-2 items-center">
             <EntityCombobox
-              :model-value="entry.item_id ?? ''"
+              :model-value="entryIdOf(entry.item_id ?? '')"
               :options="itemOptions"
               placeholder="Pick an item from the Vault…"
               @update:model-value="onPickItem(entry, $event)"
@@ -76,6 +76,16 @@
             />
             <AppButton variant="ghost" tone="danger" size="icon-xs" :icon="IconDelete" @click="emit('remove', idx)" />
           </div>
+          <!-- An entry with bases drops on the one named here, or on a random one (#1359) -->
+          <BasePicker
+            v-if="basesOf(entry)"
+            :model-value="entry.item_id ?? ''"
+            :entry-id="entryIdOf(entry.item_id ?? '')"
+            :bases="basesOf(entry)"
+            any-option
+            legend="On which base? Any base rolls one at random"
+            @update:model-value="(v) => (entry.item_id = v)"
+          />
         </template>
 
         <!-- ── Currency entry ───────────────────────────────────── -->
@@ -196,6 +206,9 @@ import {
   ITEM_RARITY_LABELS,
 } from '@/types/item.types';
 import type { LootEntry, LootEntryType } from '@/types/lootTable.types';
+import BasePicker from '@/components/items/BasePicker.vue';
+import { useItemIndex } from '@/composables/items/useItemIndex';
+import { entryIdOf } from '@/lib/itemRef';
 import CoinInput from '@/components/currency/CoinInput.vue';
 import AppButton from '@/components/common/controls/AppButton.vue';
 import AppInput from '@/components/common/controls/AppInput.vue';
@@ -209,9 +222,16 @@ const { entries, itemOptions, entriesError, randomPoolSizes } = defineProps<{
   randomPoolSizes: Map<string, number>;
 }>();
 
+const { data: index } = useItemIndex();
+const basesOf = (entry: LootEntry) => {
+  const found = index.value?.find((i) => i.id === entryIdOf(entry.item_id ?? ''))?.bases;
+  return found === undefined || found === null || found.items.length === 0 ? null : found;
+};
+
 /** The picked id goes into `entry.item_id` as-is: a vault uuid or a library
  *  text id, both of which the loot readers resolve. Nothing is cloned. */
 function onPickItem(entry: LootEntry, itemId: string) {
+  // A new pick starts on any base; the base step below names one (#1359).
   entry.item_id = itemId;
 }
 

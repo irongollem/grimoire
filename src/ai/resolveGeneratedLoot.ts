@@ -2,6 +2,8 @@ import type { LootEntryAiResult } from "./types";
 import { ITEM_RARITIES, ITEM_TYPES, type ItemRarity, type ItemType } from "@/types/item.types";
 import { parseExpression, maxExpression } from "@/lib/dice/dice";
 import type { Coins, CurrencyConfig } from "@/lib/currency/currency";
+import { randomBaseRef } from "@/rules/items/randomBase";
+import type { ItemBases } from "@/types/itemRules.types";
 
 /**
  * App-side half of #602: the loot generator returns item *names*, not ids.
@@ -27,6 +29,8 @@ export interface LootItemPoolRow {
   name: string;
   rarity: string;
   item_type: string;
+  /** The bases an entry comes on (#1359): the table gets one of them, chosen at random, which the DM can change. */
+  bases?: ItemBases | null;
 }
 
 export type ResolvedLootEntry =
@@ -34,6 +38,8 @@ export type ResolvedLootEntry =
     kind: "item";
     /** The vault row the model's `item_name` matched. */
     item: LootItemPoolRow;
+    /** The reference the table stores: the entry, on a random base when it has bases. */
+    reference: string;
     /** The name as the model wrote it — may differ in case/whitespace from `item.name`. */
     generatedName: string;
     dropChance: number;
@@ -149,6 +155,7 @@ function resolveEntry(
   entry: LootEntryAiResult,
   nameIndex: Map<string, LootItemPoolRow>,
   currency: CurrencyConfig,
+  rng: () => number,
 ): ResolvedLootEntry {
   const dropChance = normalizeDropChance(entry.drop_chance);
   const notes = cleanString(entry.notes);
@@ -203,7 +210,7 @@ function resolveEntry(
     };
   }
 
-  return { kind: "item", item, generatedName, dropChance, dice, fixedQty, notes };
+  return { kind: "item", item, reference: randomBaseRef(item, rng), generatedName, dropChance, dice, fixedQty, notes };
 }
 
 /**
@@ -215,12 +222,13 @@ export function resolveGeneratedLoot(
   entries: LootEntryAiResult[],
   pool: LootItemPoolRow[],
   currency: CurrencyConfig,
+  rng: () => number = Math.random,
 ): ResolvedLootEntry[] {
   const nameIndex = buildNameIndex(pool);
   const seenItemIds = new Set<string>();
 
   return entries.map((entry) => {
-    const resolved = resolveEntry(entry, nameIndex, currency);
+    const resolved = resolveEntry(entry, nameIndex, currency, rng);
     // A model that lists the same sword twice produces two entries that each
     // roll independently — which reads as a bug in the table, not as variety.
     // The duplicate is surfaced rather than merged: the DM may well have

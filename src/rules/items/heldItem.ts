@@ -13,7 +13,8 @@ import { heldPrice } from "./magicItemPrice.ts";
 /** What `bases.name` puts the base's name in for. */
 const BASE_PLACEHOLDER = "{base}";
 
-function heldName(entry: Item, base: Item): string {
+/** What an entry is called on a base: its `bases.name` pattern, else "Entry (Base)". */
+export function heldName(entry: Pick<Item, "name" | "bases">, base: Pick<Item, "name">): string {
   const pattern = entry.bases?.name;
   return pattern === undefined ? `${entry.name} (${base.name})` : pattern.replaceAll(BASE_PLACEHOLDER, base.name);
 }
@@ -49,6 +50,9 @@ export function heldItem(entry: Item, base: Item): Item {
     weapon_range: base.weapon_range,
     versatile_damage: base.versatile_damage,
     tags: [...new Set([...entry.tags, ...base.tags])],
+    // Not yet identified, it looks like what it is made from.
+    mundane_image_url: entry.mundane_image_url ?? base.image_url,
+    mundane_image_focal_point: entry.mundane_image_url === null ? base.image_focal_point : entry.mundane_image_focal_point,
     ...(listed?.image_url === undefined ? {} : { image_url: listed.image_url, image_focal_point: listed.focal_point === undefined ? null : listed.focal_point }),
   };
 }

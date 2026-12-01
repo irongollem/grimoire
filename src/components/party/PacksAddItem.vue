@@ -48,6 +48,7 @@
         </template>
       </EntityCombobox>
     </div>
+    <BasePicker v-if="needsBase" v-model="chosen" :entry-id="entryId" :bases="bases" class="basis-full" />
     <AppInput
       v-model.number="draft.quantity"
       type="number"
@@ -80,12 +81,12 @@
         variant="tinted"
         size="sm"
         label="Drop in Chat"
-        :disabled="!itemName"
+        :disabled="!itemName || !baseSettled"
         tone="caution"
         emphasis="soft"
         @click="dropToChat"
       />
-      <AppButton type="submit" variant="primary" size="sm" label="Add" :disabled="adding" />
+      <AppButton type="submit" variant="primary" size="sm" label="Add" :disabled="adding || !baseSettled" />
     </div>
   </form>
 </template>
@@ -96,11 +97,14 @@ import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
+import BasePicker from "@/components/items/BasePicker.vue";
 import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import { IconClose, IconExternalLink } from "@/lib/icons";
 import { useAddInventoryItem } from "@/composables/items/usePartyInventory";
 import { useItemIndex } from "@/composables/items/useItemIndex";
+import { useBaseChoice } from "@/composables/items/useBaseChoice";
+import { useHeldName } from "@/composables/items/useHeldName";
 import { useItemsByIds } from "@/composables/items/useItemsByIds";
 import { sendCampaignAnnouncement } from "@/composables/campaign/useCampaignBroadcast";
 import { useDropItem } from "@/composables/campaign/useLootDropChoice";
@@ -126,16 +130,20 @@ const nameField = ref<HTMLElement | null>(null);
 const draft = reactive({ customName: "", quantity: 1, carriedBy: "", notes: "", selectedItemId: "", isAttuned: false });
 // The picker lists slim index rows; the one picked is read in full for what the index
 // leaves out (whether it needs attunement).
-const { data: pickedItems } = useItemsByIds(() => [draft.selectedItemId]);
+const { entryId, bases, needsBase, reference, chosen } = useBaseChoice(() => draft.selectedItemId, () => catalogItems.value);
+// An entry with bases is added on one of them, so the pick is incomplete until it is chosen (#1359).
+const baseSettled = computed(() => draft.customName !== "" || draft.selectedItemId === "" || reference.value !== null);
+const { data: pickedItems } = useItemsByIds(() => [reference.value]);
 watch(
-  () => pickedItems.value.get(draft.selectedItemId)?.requires_attunement,
+  () => (reference.value === null ? undefined : pickedItems.value.get(reference.value)?.requires_attunement),
   (requires) => {
     if (requires !== undefined) draft.isAttuned = requires;
   },
 );
 
 const picked = computed(() => (catalogItems.value ?? []).find((i) => i.id === draft.selectedItemId));
-const itemName = computed(() => draft.customName || picked.value?.name || "");
+const heldName = useHeldName(reference);
+const itemName = computed(() => draft.customName || heldName.value || picked.value?.name || "");
 
 const focusName = () => void nextTick(() => nameField.value?.querySelector("input")?.focus());
 onMounted(focusName);
@@ -161,6 +169,8 @@ async function submit() {
     focusName();
     return;
   }
+  // Enter submits past a disabled button: an entry on bases is never added without its base (#1359).
+  if (!baseSettled.value) return;
   const vaultItem = picked.value;
   try {
     await addInventoryItem({
@@ -169,7 +179,7 @@ async function submit() {
       carried_by: draft.carriedBy || null,
       notes: draft.notes.trim() || null,
       is_attuned: draft.isAttuned,
-      ...itemRefColumns(vaultItem?.id),
+      ...itemRefColumns(reference.value),
       is_equipped: false,
       location: "backpack",
       slot: null,
@@ -193,7 +203,7 @@ async function dropToChat() {
   const rarity = picked.value?.rarity ?? null;
   try {
     // False: the DM cancelled the Need or Greed prompt; keep the form as typed.
-    if (!(await dropItem(name, draft.selectedItemId || null, draft.quantity, rarity))) return;
+    if (!(await dropItem(name, reference.value, draft.quantity, rarity))) return;
   } catch (e) {
     // Keep the form as typed so the DM can retry.
     reportChatFailure(e, "drop the item to the chat");

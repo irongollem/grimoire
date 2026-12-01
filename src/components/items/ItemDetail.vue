@@ -89,9 +89,18 @@
           </template>
         </div>
 
+        <!-- Which items it comes on: an entry with bases takes its weight, damage and armor from the base held -->
+        <ItemBasesBlock
+          v-if="canHaveBases(itemType) && !isArtObject"
+          v-model:bases="bases"
+          :item-type="itemType"
+          :entry-name="name"
+          :errors="basesErrors"
+        />
+
         <!-- Physical: Weight + Cost -->
-        <div class="grid grid-cols-2 gap-3">
-          <label class="flex flex-col gap-1">
+        <div class="grid gap-3" :class="onBases ? 'grid-cols-1' : 'grid-cols-2'">
+          <label v-if="!onBases" class="flex flex-col gap-1">
             <span class="text-label-lg text-muted-foreground uppercase">Weight</span>
             <WeightInput v-model="weight" />
           </label>
@@ -109,7 +118,7 @@
 
         <!-- Weapon stats (damage + properties) -->
         <ItemWeaponBlock
-          v-if="isWeapon && !isArtObject"
+          v-if="isWeapon && !isArtObject && !onBases"
           :damage-rolls="damageRolls"
           :properties="properties"
           :versatile-damage="versatileDamage"
@@ -124,7 +133,7 @@
 
         <!-- Armor stats -->
         <ItemArmorBlock
-          v-if="isArmor && !isArtObject"
+          v-if="isArmor && !isArtObject && !onBases"
           :item-type="itemType"
           :armor="armor"
           :errors="armorErrors"
@@ -395,9 +404,11 @@ import ItemWeaponBlock from "@/components/items/ItemWeaponBlock.vue";
 import ItemArmorBlock from "@/components/items/ItemArmorBlock.vue";
 import ItemEffectsBlock from "@/components/items/ItemEffectsBlock.vue";
 import WeaponMagicBlock from "@/components/items/WeaponMagicBlock.vue";
+import ItemBasesBlock from "@/components/items/ItemBasesBlock.vue";
+import { canHaveBases } from "@/components/items/itemBasesDraft";
 import { armorOfType } from "@/components/items/itemArmorDraft";
-import { parseItemArmor, parseItemMechanics } from "@/rules/items/itemRules";
-import type { ItemArmor, ItemMechanics } from "@/types/itemRules.types";
+import { parseItemArmor, parseItemBases, parseItemMechanics } from "@/rules/items/itemRules";
+import type { ItemArmor, ItemBases, ItemMechanics } from "@/types/itemRules.types";
 import ItemEditorCard from "@/components/items/ItemEditorCard.vue";
 import ItemWrittenContentsCard from "@/components/items/ItemWrittenContentsCard.vue";
 import { useCreateItem, useUpdateItem, useDeleteItem } from "@/composables/items/useItems";
@@ -493,6 +504,7 @@ function toDraft(item: Item | null) {
     mastery: (item?.mastery ?? null) as WeaponMasteryProperty | null,
     armor: cloneDraftValue(item?.armor ?? null) as ItemArmor | null,
     mechanics: cloneDraftValue(item?.mechanics ?? {}) as ItemMechanics,
+    bases: cloneDraftValue(item?.bases ?? null) as ItemBases | null,
     isArcaneFocus: item?.is_arcane_focus ?? false,
     bundleItems: (item?.bundle_items ?? []).map((e) => ({ name: e.name, quantity: e.quantity ?? 1 })),
     isCursed: !!item?.curse_description,
@@ -521,7 +533,7 @@ const {
   contentPlayerWritable, hasWrittenContent, mundaneDescription, source,
   imageUrl, imageFocalPoint, mundaneImageUrl, mundaneImageFocalPoint, tags,
   aiProvenance, damageRolls, properties, weaponRange, versatileDamage, mastery,
-  armor, mechanics, isArcaneFocus, bundleItems, isCursed, curseDescription,
+  armor, mechanics, bases, isArcaneFocus, bundleItems, isCursed, curseDescription,
   campaignId, requiresAttunement, attunementRequirements, charges,
   rechargeRoll, rechargeWhen, spellIds,
 } = toRefs(draft);
@@ -553,6 +565,7 @@ const CONFLICT_LABELS: Record<keyof ItemDraft, string> = {
   mastery: "Mastery",
   armor: "Armor",
   mechanics: "Effects",
+  bases: "Comes on",
   isArcaneFocus: "Arcane focus",
   bundleItems: "Bundle Contents",
   isCursed: "Curse",
@@ -639,7 +652,10 @@ const isWeapon = computed(() => isWeaponType(itemType.value));
 const isArmor = computed(() => isArmorType(itemType.value));
 const isMagic = computed(() => rarity.value !== "mundane");
 // The armour and effects as the rules would read them: a draft that does not parse is not saved (parseItemArmor / parseItemMechanics).
-const heldArmor = computed(() => (isArmor.value ? armorOfType(itemType.value, armor.value) : null));
+// An entry that comes on bases has no stats of its own (the base held gives them): its armour, damage, properties and weight are saved empty.
+const onBases = computed(() => canHaveBases(itemType.value) && bases.value !== null);
+const basesErrors = computed(() => (onBases.value ? parseItemBases(bases.value).errors : []));
+const heldArmor = computed(() => (isArmor.value && !onBases.value ? armorOfType(itemType.value, armor.value) : null));
 const armorErrors = computed(() => parseItemArmor(heldArmor.value).errors);
 // A weapon's magic belongs to a weapon or ammunition: of any other type it is not saved, as armour is not (see buildPayload).
 const heldMechanics = computed(() => mechanicsOfType(itemType.value, mechanics.value));
@@ -689,6 +705,7 @@ function buildPayload(d: ItemDraft) {
   const isWeapon = isWeaponType(d.itemType);
   const isArmor = isArmorType(d.itemType);
   const isMagic = d.rarity !== "mundane";
+  const onBases = canHaveBases(d.itemType) && d.bases !== null;
   return {
     name: d.name.trim(),
     item_type: d.itemType,
@@ -698,15 +715,16 @@ function buildPayload(d: ItemDraft) {
     attunement_requirements: d.requiresAttunement
       ? d.attunementRequirements.trim() || null
       : null,
-    weight: d.weight,
+    bases: onBases ? d.bases : null,
+    weight: onBases ? null : d.weight,
     cost: d.cost.trim() || null,
-    damage_rolls: isWeapon && d.damageRolls.length ? d.damageRolls : null,
-    armor: isArmor ? armorOfType(d.itemType, d.armor) : null,
+    damage_rolls: isWeapon && !onBases && d.damageRolls.length ? d.damageRolls : null,
+    armor: isArmor && !onBases ? armorOfType(d.itemType, d.armor) : null,
     mechanics: mechanicsOfType(d.itemType, d.mechanics),
-    properties: isWeapon ? d.properties : [],
-    mastery: isWeapon ? d.mastery : null,
-    weapon_range: isWeapon ? d.weaponRange.trim() || null : null,
-    versatile_damage: isWeapon ? d.versatileDamage.trim() || null : null,
+    properties: isWeapon && !onBases ? d.properties : [],
+    mastery: isWeapon && !onBases ? d.mastery : null,
+    weapon_range: isWeapon && !onBases ? d.weaponRange.trim() || null : null,
+    versatile_damage: isWeapon && !onBases ? d.versatileDamage.trim() || null : null,
     charges: d.charges ?? null,
     recharge: d.rechargeRoll
       ? `${d.rechargeRoll} charges${d.rechargeWhen ? ` at ${d.rechargeWhen}` : ""}`.trim()
@@ -733,7 +751,7 @@ function buildPayload(d: ItemDraft) {
 }
 
 async function save() {
-  if (!name.value.trim() || armorErrors.value.length > 0 || mechanicsErrors.value.length > 0) return;
+  if (!name.value.trim() || armorErrors.value.length > 0 || mechanicsErrors.value.length > 0 || basesErrors.value.length > 0) return;
   isSaving.value = true;
   saveError.value = "";
   try {
@@ -751,14 +769,15 @@ async function save() {
           requiresAttunement.value ? attunementRequirements.value.trim() || null : null,
           props.item.attunement_requirements,
         ) ||
-        weight.value !== props.item.weight ||
+        !deepEqual(onBases.value ? bases.value : null, props.item.bases ?? null) ||
+        (onBases.value ? null : weight.value) !== props.item.weight ||
         (cost.value.trim() || null) !== props.item.cost ||
-        !deepEqual(isWeapon.value && damageRolls.value.length ? damageRolls.value : null, props.item.damage_rolls) ||
+        !deepEqual(isWeapon.value && !onBases.value && damageRolls.value.length ? damageRolls.value : null, props.item.damage_rolls) ||
         !deepEqual(heldArmor.value, props.item.armor) ||
         !deepEqual(heldMechanics.value, props.item.mechanics) ||
-        !deepEqual(isWeapon.value ? properties.value : [], props.item.properties) ||
-        (isWeapon.value ? weaponRange.value.trim() || null : null) !== props.item.weapon_range ||
-        (isWeapon.value ? versatileDamage.value.trim() || null : null) !== props.item.versatile_damage ||
+        !deepEqual(isWeapon.value && !onBases.value ? properties.value : [], props.item.properties) ||
+        (isWeapon.value && !onBases.value ? weaponRange.value.trim() || null : null) !== props.item.weapon_range ||
+        (isWeapon.value && !onBases.value ? versatileDamage.value.trim() || null : null) !== props.item.versatile_damage ||
         charges.value !== props.item.charges ||
         (rechargeRoll.value
           ? `${rechargeRoll.value} charges${rechargeWhen.value ? ` at ${rechargeWhen.value}` : ""}`.trim()
@@ -866,7 +885,7 @@ defineExpose({
   isDeleting,
   isCloning,
   isSendingToScriptorium,
-  canSave: computed(() => !!name.value.trim() && armorErrors.value.length === 0 && mechanicsErrors.value.length === 0),
+  canSave: computed(() => !!name.value.trim() && armorErrors.value.length === 0 && mechanicsErrors.value.length === 0 && basesErrors.value.length === 0),
   save,
   confirmDelete,
   cloneItem,

@@ -1,3 +1,4 @@
+import { inventoryItemRef } from "@/lib/itemRef";
 import type { PartyInventoryItem } from "@/types/inventory.types";
 import type { Item } from "@/types/item.types";
 import type { PartyMember } from "@/types/party.types";
@@ -49,7 +50,7 @@ export function isHiddenCurse(inv: Pick<PartyInventoryItem, "curse_revealed">, i
  * told about, joined against the roster and the vault catalogue.
  *
  * "Cursed" is `vaultItem.curse_description` being non-null — a row with no
- * `item_id` (a custom-named entry with no vault item) can never match, since
+ * item reference (a custom-named entry with no catalogue item) can never match, since
  * there is no curse text to have. Already-revealed curses are excluded on
  * purpose: once `curse_revealed` is true the party knows, so it stops being
  * this widget's business — see `ItemDetailPanel`'s own reveal toggle, which is
@@ -70,7 +71,11 @@ export function buildCursedItems(
   const itemsById = new Map(items.map((item) => [item.id, item] as const));
 
   return inventory
-    .filter((inv) => isHiddenCurse(inv, inv.item_id ? itemsById.get(inv.item_id) : undefined))
+    .filter((inv) => {
+      // Through the whole reference: a library entry's curse counts, and an entry on a base is looked up under its composed id (#1359).
+      const ref = inventoryItemRef(inv);
+      return isHiddenCurse(inv, ref === null ? undefined : itemsById.get(ref));
+    })
     .map((inv) => {
       const member = inv.carried_by ? membersById.get(inv.carried_by) : undefined;
       return {

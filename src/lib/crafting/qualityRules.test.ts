@@ -33,12 +33,12 @@ describe("qualityRules", () => {
 
   it("reads the roll's rows from the consumption plan, skipping an id no slot holds", () => {
     const row = (id: string, name: string, quality: PartyInventoryItem["quality"], ref: string): PartyInventoryItem => ({
-      id, campaign_id: "c", user_id: "u", item_id: null, library_item_id: ref, name, quantity: 3,
+      id, campaign_id: "c", user_id: "u", item_id: null, library_item_id: ref, base_library_item_id: null, name, quantity: 3,
       carried_by: "m", location: "backpack", slot: null, is_container: false, container_id: null,
       is_attuned: false, is_equipped: false, notes: null, current_charges: null, updated_at: "",
       is_identified: true, quality, sort_order: 0, curse_revealed: false,
     });
-    const need = (ref: string) => ({ item_id: null, library_item_id: ref, tags: null, quantity: 1 });
+    const need = (ref: string) => ({ item_id: null, library_item_id: ref, base_library_item_id: null, tags: null, quantity: 1 });
     const slots = buildIngredientSlots([need("hide"), need("ore")], [row("a", "Leather", "poor", "hide"), row("b", "Ingot", "fine", "ore")], []);
     expect(spentRows(slots, [{ id: "b", qty: 2 }, { id: "gone", qty: 1 }, { id: "a", qty: 1 }])).toEqual([
       { name: "Ingot", quality: "fine", qty: 2 },

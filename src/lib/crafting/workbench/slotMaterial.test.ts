@@ -11,7 +11,7 @@ function cand(id: string, quantity: number, reason: SlotCandidate["reason"] = nu
 function slot(over: Partial<IngredientSlot>): IngredientSlot {
   return {
     index: 0,
-    requirement: { item_id: null, library_item_id: null, tags: null, quantity: 2 },
+    requirement: { item_id: null, library_item_id: null, base_library_item_id: null, tags: null, quantity: 2 },
     ref: null,
     tags: null,
     name: "Iron",

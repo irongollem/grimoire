@@ -1,6 +1,6 @@
 import { parseExpression } from "../../lib/dice/dice.ts";
 import { DAMAGE_TYPES } from "../../types/damage.types.ts";
-import { ARMOR_CATEGORIES, type ArmorCategory, type ItemArmor, type ItemMechanics, type WeaponExtraDamage, type WeaponMagic } from "../../types/itemRules.types.ts";
+import { ARMOR_CATEGORIES, type ArmorCategory, type ItemArmor, type ItemBase, type ItemBases, type ItemMechanics, type WeaponExtraDamage, type WeaponMagic } from "../../types/itemRules.types.ts";
 import { parsePassive } from "../features/parsePassive.ts";
 import { isMember, isRecord, type Rec } from "../features/parsePrimitives.ts";
 
@@ -110,4 +110,58 @@ export function parseItemMechanics(value: unknown): ParsedItemMechanics {
   const weapon = value.weapon === undefined ? undefined : parseWeaponMagic(value.weapon, errors);
   if (errors.length > 0 || passive === null || weapon === null) return { value: {}, errors };
   return { value: { ...(passive === undefined ? {} : { passive }), ...(weapon === undefined ? {} : { weapon }) }, errors };
+}
+
+export interface ParsedItemBases {
+  value: ItemBases | null;
+  errors: string[];
+}
+
+const inPercent = (v: unknown): v is number => typeof v === "number" && v >= 0 && v <= 100;
+const BASE_NAME_PLACEHOLDER = "{base}";
+
+/**
+ * An item's `bases` (#1359): the library items an entry comes on, each with the entry's picture on it. `null` is valid and means
+ * "no bases". Strict like the rest: a base that is listed twice, an unknown key, or a name pattern that cannot place the base's
+ * name would give a held item that is not what was written. Whether each id is a library item with no bases of its own is
+ * the database's to judge (private.validate_item_bases); this reads the shape.
+ */
+export function parseItemBases(value: unknown): ParsedItemBases {
+  if (value === null) return { value: null, errors: [] };
+  const errors: string[] = [];
+  if (!isRecord(value)) return { value: null, errors: ["bases: expected an object or null"] };
+  unknownKeys(value, ["name", "items"], "bases", errors);
+  if (value.name !== undefined && (typeof value.name !== "string" || !value.name.includes(BASE_NAME_PLACEHOLDER))) {
+    errors.push(`bases.name: expected text containing ${BASE_NAME_PLACEHOLDER}, or leave it out`);
+  }
+  const listed = value.items;
+  if (!Array.isArray(listed) || listed.length === 0) {
+    errors.push("bases.items: expected a list with at least one base");
+    return { value: null, errors };
+  }
+  const items: ItemBase[] = [];
+  const seen = new Set<string>();
+  listed.forEach((raw, i) => {
+    const path = `bases.items[${i}]`;
+    if (!isRecord(raw)) {
+      errors.push(`${path}: expected an object`);
+      return;
+    }
+    unknownKeys(raw, ["item", "image_url", "focal_point"], path, errors);
+    const id = raw.item;
+    if (typeof id !== "string" || id.trim() === "" || id.includes("@")) errors.push(`${path}.item: expected a library item id`);
+    else if (seen.has(id)) errors.push(`${path}.item: '${id}' is listed twice`);
+    else seen.add(id);
+    if (raw.image_url !== undefined && (typeof raw.image_url !== "string" || raw.image_url === "")) errors.push(`${path}.image_url: expected an address, or leave it out`);
+    const focal = raw.focal_point;
+    if (focal !== undefined) {
+      const ok = isRecord(focal) && Object.keys(focal).length === 2 && inPercent(focal.x) && inPercent(focal.y);
+      if (!ok) errors.push(`${path}.focal_point: expected x and y as percentages from 0 to 100`);
+    }
+    if (typeof id === "string") {
+      items.push({ item: id, ...(raw.image_url === undefined ? {} : { image_url: raw.image_url as string }), ...(focal === undefined ? {} : { focal_point: focal as { x: number; y: number } }) });
+    }
+  });
+  if (errors.length > 0) return { value: null, errors };
+  return { value: { ...(value.name === undefined ? {} : { name: value.name as string }), items }, errors };
 }

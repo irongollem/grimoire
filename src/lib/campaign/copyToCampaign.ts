@@ -1,5 +1,6 @@
 import { reMintSecretIds } from "@/lib/tiptap/secretIds";
 import { nobodyAudience } from "@/lib/reveal";
+import { entryIdOf } from "@/lib/itemRef";
 import type { BulkScopeTable } from "@/composables/campaign/useBulkCampaignScope";
 
 /**
@@ -269,7 +270,9 @@ export function referencedIds(table: BulkScopeTable, row: Record<string, unknown
         .map((e) => (e && typeof e === "object" ? (e as Record<string, unknown>) : null))
         .filter((e): e is Record<string, unknown> => e !== null && (e.type ?? "item") === "item")
         .map((e) => e.item_id)
-        .filter(isNonEmptyString);
+        .filter(isNonEmptyString)
+        // An entry may be held on a base (`entry@base`, #1359): the row to look up is the entry's; the base is a library item, shared and public.
+        .map(entryIdOf);
       if (itemIds.length) out.items = itemIds;
       return out;
     }
@@ -528,7 +531,7 @@ export function buildCopyPlan(
         if (!entry || typeof entry !== "object") return true;
         const rec = entry as Record<string, unknown>;
         if ((rec.type ?? "item") !== "item") return true;
-        const itemId = rec.item_id;
+        const itemId = isNonEmptyString(rec.item_id) ? entryIdOf(rec.item_id) : rec.item_id;
         if (!isNonEmptyString(itemId)) return true; // already invalid — not this planner's problem
         if (isVisible(itemId, targetCampaignId, referenced)) return true;
         // validateEntries (src/types/lootTable.types.ts:139) rejects an item
@@ -1000,13 +1003,16 @@ function buildJoinRowPayload(
       // inventory entry has its own name/quantity (unlike a
       // world link, which has no identity beyond its two ends), so a
       // dangling link clears the field (rule 2) rather than dropping the
-      // entry. library_item_id, shared content, always travels — the spread
-      // above already carried it through untouched, and is never looked up.
+      // entry. library_item_id and base_library_item_id (a base is a library
+      // item too), shared content, always travel — the spread above already
+      // carried them through untouched, and they are never looked up.
       const itemId = row.item_id;
       if (isNonEmptyString(itemId)) {
         const resolvedItem = resolveEndpoint(itemId, idMap, targetCampaignId, referenced);
         if (resolvedItem === null) {
           payload.item_id = null;
+          // A base without an entry means nothing (the database clears it too); said here so the copy never sends the pair.
+          payload.base_library_item_id = null;
           dropped.push({
             label: "Linked item",
             name: referenceName(itemId, referenced),

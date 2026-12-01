@@ -37,6 +37,7 @@ const mocks = vi.hoisted(() => ({
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
   customize: vi.fn(),
+  resolved: vi.fn(),
 }));
 
 vi.mock("vue-router", () => ({
@@ -45,8 +46,8 @@ vi.mock("vue-router", () => ({
 }));
 
 vi.mock("@/composables/items/useItems", () => ({
-  useResolvedItem: () => ({
-    data: ref({ item: mocks.item, isShared: mocks.isShared }),
+  useResolvedItem: (id: { value: string }) => ({
+    data: ref((mocks.resolved(id.value), { item: mocks.item, isShared: mocks.isShared })),
     isLoading: ref(false),
   }),
   useCustomizeLibraryItem: () => ({ customizeLibraryItem: mocks.customize }),
@@ -314,5 +315,17 @@ describe("ItemDetailView — view and edit toggle the address, keeping the rest 
     mocks.route.query = {};
     const wrapper = await mountView();
     expect(wrapper.text()).toContain("Weapon · Uncommon");
+  });
+});
+
+describe("ItemDetailView on a held item (#1359)", () => {
+  // Bug caught: a link to a held item (`entry@base`) asked for a row with that id, found none, and opened an empty page.
+  it("reads the entry a held reference names", async () => {
+    mocks.route.name = "item-detail";
+    mocks.route.params = { id: "11111111-2222-4333-8444-555555555555@srd_longsword" };
+    mocks.route.query = {};
+    mocks.resolved.mockClear();
+    await mountView();
+    expect(mocks.resolved).toHaveBeenCalledWith("11111111-2222-4333-8444-555555555555");
   });
 });
