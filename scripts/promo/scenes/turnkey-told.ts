@@ -88,13 +88,14 @@ const watchStack = watch.stack.map((item) =>
 const dog: Layer = {
   kind: "layer",
   id: "dog",
-  src: "trk10-dog.png",
+  // With a contact shadow along his own outline: the engine's oval sat under the keys, his lowest point, and left the
+  // rest of him floating above it (the maintainer, 1 Dec 2026).
+  src: "trk10-dog-grounded.png",
   depth: CAMP_DEPTH,
-  anchor: { x: 0.5, y: 0.96 },
-  at: onCamp(250, 1014),
+  anchor: { x: 0.5, y: 983 / 1114 },
+  at: onCamp(280, 1000),
   width: 380,
-  shadow: { rx: 180, ry: 24, opacity: 0.7, dy: -22 },
-  moment: { change: { kind: "become", src: "trk10-dog-up.png", reveal: { kind: "fade" } }, duration: 0.25, hold: 15, onTap: true, at: WAKES },
+  moment: { change: { kind: "become", src: "trk10-dog-up-grounded.png", reveal: { kind: "fade" } }, duration: 0.25, hold: 15, onTap: true, at: WAKES },
 };
 const lantern: Layer = {
   kind: "layer",
