@@ -8,10 +8,11 @@ const { on, lookAt, drawn, k } = stage({ k: 1.4, push: PUSH, loop: LOOP });
 const RIPPLE = 6.8;
 const PELLAM = { src: "crs6-pellam.png", depth: 1, anchor: { x: 0.36, y: 1150 / 1254 } } as const;
 /** Three of them, and all three are Pellam: the same picture, as the read-aloud says. */
+// Back to front, so the nearer is drawn over the farther.
 const PELLAMS = [
-  { id: "pellam-1", x: 190, y: 1000, height: 300, phase: 0 },
-  { id: "pellam-2", x: 330, y: 760, height: 230, phase: 0.33 },
-  { id: "pellam-3", x: 480, y: 1120, height: 330, phase: 0.66 },
+  { id: "pellam-1", x: 505, y: 748, height: 220, phase: 0.33 },
+  { id: "pellam-2", x: 190, y: 985, height: 300, phase: 0 },
+  { id: "pellam-3", x: 470, y: 1140, height: 340, phase: 0.66 },
 ];
 
 export const crossing6: ReelScene = {
@@ -20,7 +21,7 @@ export const crossing6: ReelScene = {
   size: FRAME,
   loop: LOOP,
   duration: 14,
-  camera: { drift: 0.004, push: PUSH, path: [lookAt(0, 470, 705), lookAt(2.5, 470, 800), lookAt(6, 470, 845), lookAt(20, 470, 845)] },
+  camera: { drift: 0.004, push: PUSH, path: [lookAt(0, 470, 705), lookAt(2.5, 470, 750), lookAt(6, 470, 780), lookAt(20, 470, 780)] },
   seed: 1276,
   story: [
     { text: "They have put a rope round it, and a sign.", at: [0.2, 3.6] },

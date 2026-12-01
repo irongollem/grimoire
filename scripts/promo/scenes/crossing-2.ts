@@ -29,16 +29,16 @@ export const crossing2: ReelScene = {
   coverAt: 5.5,
   stack: [
     { kind: "layer", id: "plate", src: "crs2-plate-cleared.png", depth: 1, anchor: { x: 0.5, y: 0.5 }, at: on(512, 768), width: drawn },
-    // The stone in the dent, until it is picked up.
-    { ...stone, id: "picked", at: on(502, 1128), width: ((262 * 1254) / 1071) * k, moment: { change: { kind: "become", src: "blank-tall.png", reveal: { kind: "fade" } }, duration: 0.3, hold: 20, at: PICK } },
     // The next one slides up to fill the gap it left.
     {
       ...stone,
       id: "next",
       at: on(532, 1006),
-      width: ((215 * 1254) / 1071) * k,
+      width: ((200 * 1254) / 1071) * k,
       moment: { change: { kind: "travel", points: [{ x: 0, y: 0 }, { x: -18 * k, y: 58 * k }, { x: -30 * k, y: 122 * k }] }, duration: 2.0, hold: 20, at: SLIDE },
     },
+    // The stone in the dent, until it is picked up.
+    { ...stone, id: "picked", at: on(502, 1128), width: ((262 * 1254) / 1071) * k, moment: { change: { kind: "become", src: "blank-tall.png", reveal: { kind: "fade" } }, duration: 0.3, hold: 20, at: PICK } },
     {
       kind: "layer",
       id: "biscuit",

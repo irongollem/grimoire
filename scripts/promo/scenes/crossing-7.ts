@@ -5,8 +5,9 @@ import { FRAME, sound, spoken, stage } from "./stage.ts";
 const LOOP = 30;
 const PUSH = 0.2;
 const { on, lookAt, drawn, k } = stage({ k: 1.6, push: PUSH, loop: LOOP });
-const SPEAKS = 6.9;
-const KETTLE_WIDTH = (330 * 1254) / 1170;
+const SPEAKS = 7.2;
+/** Big enough for a Sippet to sit in, as it is in the book. */
+const KETTLE_WIDTH = (480 * 1254) / 1170;
 
 export const crossing7: ReelScene = {
   id: "crossing-7",
@@ -14,12 +15,12 @@ export const crossing7: ReelScene = {
   size: FRAME,
   loop: LOOP,
   duration: 14.5,
-  camera: { drift: 0.004, push: PUSH, path: [lookAt(0, 470, 600), lookAt(1.5, 470, 600), lookAt(6, 685, 740), lookAt(10, 705, 750), lookAt(22, 712, 750)] },
+  camera: { drift: 0.004, push: PUSH, path: [lookAt(0, 470, 615), lookAt(1.5, 470, 615), lookAt(6, 690, 622), lookAt(10, 700, 628), lookAt(22, 705, 630)] },
   seed: 1276,
   story: [
     { text: "The curtains are drawn. The stove is cold.", at: [0.2, 4.4] },
-    { text: "Something speaks from inside.", at: [4.6, 6.6] },
-    { text: "The mayor's crown was different yesterday.", at: [6.9, 10.9] },
+    { text: "Something speaks from inside.", at: [4.5, 7.0] },
+    { text: "The mayor's crown was different yesterday.", at: [7.2, 11.0] },
   ],
   caption: "Do you answer it?",
   captionAt: [11.2, 14.5],
@@ -32,9 +33,9 @@ export const crossing7: ReelScene = {
       src: "crs7-kettle.png",
       depth: 1,
       anchor: { x: 0.48, y: 1165 / 1254 },
-      at: on(800, 845),
+      at: on(745, 862),
       width: KETTLE_WIDTH * k,
-      shadow: { rx: 150, ry: 16, opacity: 0.5 },
+      shadow: { rx: 250, ry: 22, opacity: 0.55 },
       moment: { change: { kind: "become", src: "crs7-kettle-lid.png", reveal: { kind: "fade" } }, leadIn: 0.5, duration: 0.4, hold: 20, onTap: true, at: SPEAKS - 0.7 },
     },
     { kind: "motes", area: { ...on(560, 430), w: 260 * k, h: 400 * k }, depth: 1, count: 26, size: [1.4, 3], opacity: 0.5, color: [255, 226, 214] },
@@ -45,9 +46,9 @@ export const crossing7: ReelScene = {
       { src: sound("wind/park-wind.ogg"), gain: 0.05 },
       { src: sound("foley/sfx-100-pack--dishes-02.ogg"), gain: 0.3, clip: [0, 0.6], at: SPEAKS - 0.5 },
       ...spoken([
-        { src: "crs7-line-1.wav", at: 0.5, lasts: 3.52 },
-        { src: "crs7-line-2.wav", at: 4.8, lasts: 1.46 },
-        { src: "crs7-line-3.wav", at: 7.0, lasts: 4.0 },
+        { src: "crs7-line-1.wav", at: 0.5, lasts: 3.72 },
+        { src: "crs7-line-2.wav", at: 4.6, lasts: 2.2 },
+        { src: "crs7-line-3.wav", at: 7.3, lasts: 4.0 },
         { src: "crs7-line-4.wav", at: 11.5, lasts: 1.08 },
       ]),
     ],
