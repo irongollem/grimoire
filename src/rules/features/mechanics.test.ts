@@ -553,3 +553,16 @@ describe("parseMechanics: what a creature the app plays reads (#911 wave 8)", ()
     expect(parseMechanics({ ...full, ...patch }).errors.join("\n")).toContain(path);
   });
 });
+
+// A smite's free cast is matched by this id: dropped by the parser, the free cast never pays; kept when it is not text, it matches nothing silently.
+describe("the spell a rider's slot casts", () => {
+  const rider = (spell: unknown) => ({ riders: [{ label: "Blow", dice: { kind: "fixed", expression: "1d8" }, applies_to: "melee_weapon", once_per_turn: false, cost: { kind: "spell_slot", spell } }] });
+
+  it("is kept", () => {
+    expect(parseMechanics(rider("srd_x")).mechanics.riders?.[0].cost).toEqual({ kind: "spell_slot", spell: "srd_x" });
+  });
+
+  it("is refused when it is not text", () => {
+    expect(parseMechanics(rider(3)).errors).toEqual([expect.stringContaining("cost.spell")]);
+  });
+});

@@ -43,7 +43,7 @@ import { listedSpellNames } from "../../../src/rules/fight/spells/castNow.ts";
 import { takesTurnsInFight } from "../../../src/rules/fight/standing.ts";
 import { boonRidesTurn, chooseBonusBoon } from "../../../src/rules/fight/tactics/boonChoice.ts";
 import { chooseBonusHeal, isLeveledCast, withoutLeveledCasts } from "../../../src/rules/fight/tactics/healChoice.ts";
-import { surgeCasts as surgeCastsOf } from "../../../src/rules/fight/tactics/surgeCast.ts";
+import { afterFirstCast, surgeCasts as surgeCastsOf } from "../../../src/rules/fight/tactics/surgeCast.ts";
 import { stepsFor, type TurnStep } from "../../../src/rules/fight/tactics/carryOut.ts";
 import { DODGING, HIDDEN, disengagedCondition, dodgingCondition, hiddenCondition, isHidden } from "../../../src/rules/fight/stances.ts";
 import { searchFinds } from "../../../src/rules/hide.ts";
@@ -300,16 +300,12 @@ export async function applyTakeTurn(fightState: FightState, command: TakeTurnCom
       const cast = spells.find((c) => c.spell === first.spell?.name && c.castLevel === first.spell.castLevel);
       if (cast === undefined || cast.useKey === null || cast.limit === null) return [];
       const prior = mover.action_uses === undefined ? undefined : mover.action_uses[cast.useKey];
-      // Built from the fight's own numbers: `assembleTurnOptions` puts the conditions on the maximums itself, and putting them on
-      // `seen` again halved a 2014 level 4 exhaustion twice.
       const tired: RunCombatant = { ...mover, action_uses: { ...mover.action_uses, [cast.useKey]: { ...cast.limit, used: (prior === undefined ? 0 : prior.used) + 1 } } };
-      const roster = state.combatants.map((c) => (c.instance_id === mover.instance_id ? tired : c));
+      const after = afterFirstCast(state.combatants, tired, state.ruleset);
       const later = assembleTurnOptions({
-        combatants: roster, mover: tired, ruleset: state.ruleset, sources: env.sources, members: env.players.members, extras: creatureExtrasOf(mover, env.players), map: env.map, spellRecords, factions: env.factions, round: state.round,
+        combatants: after.combatants, mover: after.mover, ruleset: state.ruleset, sources: env.sources, members: env.players.members, extras: creatureExtrasOf(mover, env.players), map: env.map, spellRecords, factions: env.factions, round: state.round,
       });
-      const rosterSeen = atTheirMaximum(roster, state.ruleset);
-      const tiredSeen = rosterSeen.find((c) => c.instance_id === mover.instance_id) as RunCombatant;
-      return numbersFor(tiredSeen, rosterSeen, later.options, later.attacks, later.spells);
+      return numbersFor(after.seenMover, after.seen, later.options, later.attacks, later.spells);
     }, (action) => allyEntryFeature(env.players, mover.party_member_id as string, action) !== null)
     : [];
   const gated = [...numbered, ...surgeCasts];

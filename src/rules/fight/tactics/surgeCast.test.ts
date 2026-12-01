@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { TurnOption, TurnOptionSpell } from "../terrain/options/types";
 import { isLeveledCast } from "./healChoice";
-import { surgeCasts } from "./surgeCast";
+import { afterFirstCast, surgeCasts } from "./surgeCast";
 
 const base = { destination: null, path: null, feet: null, attack: null, distanceFeet: null, provokes: [], exposure: [] } satisfies Pick<TurnOption, "destination" | "path" | "feet" | "attack" | "distanceFeet" | "provokes" | "exposure">;
 const cast = (name: string, level: number, damage: number | null, over: Partial<TurnOptionSpell> = {}): TurnOption => ({
@@ -67,5 +67,17 @@ describe("surgeCasts: the options an Action Surge carries a cast with", () => {
     const cantripThenBall = surgeCasts([cast("Fire Bolt", 0, 11)], only(cast("Fireball", 3, 28)), surgeEntry)[0];
     expect(isLeveledCast(cantripThenBlow)).toBe(false);
     expect(isLeveledCast(cantripThenBall)).toBe(true);
+  });
+});
+
+describe("afterFirstCast: what the options after a surged cast read", () => {
+  // PHB 2014 "Exhaustion", level 4: the maximum is halved. Bug caught: the assembly handed numbers that already had it, so 40 was judged as 10.
+  it("halves an exhausted maximum for the numbers and leaves it whole for the assembly", () => {
+    const tired = { instance_id: "me", hp: 40, max_hp: 40, conditions: [{ name: "Exhaustion", level: 4 }] };
+    const after = afterFirstCast([{ ...tired }], tired, "2014");
+    expect(after.combatants[0]).toMatchObject({ max_hp: 40, hp: 40 });
+    expect(after.mover.max_hp).toBe(40);
+    expect(after.seen[0]).toMatchObject({ max_hp: 20, hp: 20 });
+    expect(after.seenMover.max_hp).toBe(20);
   });
 });

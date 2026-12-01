@@ -13,7 +13,24 @@
 // Attack action made from the square it is on, never a walk (a walk after a cast is a different turn).
 // Pure and edge-importable (relative `.ts` imports only).
 
+import { atTheirMaximum } from "../../hpMax.ts";
+import type { AppliedCondition } from "../../../types/condition.types.ts";
+import type { RulesetKey } from "../../../types/ruleset.types.ts";
 import type { TurnOption } from "../terrain/options/types.ts";
+
+/**
+ * The fight as the mover's first cast leaves it (`tired` has paid for it), in both readings. `combatants` and `mover` keep the
+ * fight's own numbers, for the options assembly, which puts each one's conditions on its maximum itself; `seen` and `seenMover`
+ * already have them on, for the gates and the numbers. Never hand the `seen` pair to the assembly: 2014 Exhaustion 4 would
+ * halve a maximum twice.
+ */
+export function afterFirstCast<T extends { instance_id: string; hp: number; max_hp: number; conditions: readonly AppliedCondition[] }>(
+  stored: readonly T[], tired: T, ruleset: RulesetKey,
+): { combatants: T[]; mover: T; seen: T[]; seenMover: T } {
+  const combatants = stored.map((c) => (c.instance_id === tired.instance_id ? tired : c));
+  const seen = atTheirMaximum(combatants, ruleset);
+  return { combatants, mover: tired, seen, seenMover: seen.find((c) => c.instance_id === tired.instance_id) as T };
+}
 
 /** How many first casts are weighed against what could follow them: the options assembly runs once for each. */
 export const MAX_SURGE_FIRST_CASTS = 3;

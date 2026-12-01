@@ -3,6 +3,7 @@ import { createSharedComposable } from "@vueuse/core";
 import { usePartyInventory } from "@/composables/items/usePartyInventory";
 import { usePlayerItemProjection } from "@/composables/items/useItems";
 import { useAuthStore } from "@/stores/auth";
+import { useCampaignStore } from "@/stores/campaign";
 import { useStoredItemRefs } from "@/composables/items/useStoredItemRefs";
 import { inventoryItemRef } from "@/lib/itemRef";
 import { wornGearByMember, type WornGear } from "@/rules/armorClass";
@@ -20,10 +21,11 @@ import { wornGearByMember, type WornGear } from "@/rules/armorClass";
 function useWornGearImpl() {
   const { data: inventory, isSuccess: inventoryLoaded } = usePartyInventory();
   const auth = useAuthStore();
+  const campaign = useCampaignStore();
   const refs = computed(() => (inventory.value ?? []).map(inventoryItemRef));
-  const { items: dmItems, isLoading: dmLoading } = useStoredItemRefs(() => (auth.isDM ? refs.value : []));
+  const { items: dmItems, isLoading: dmLoading, isError: dmFailed } = useStoredItemRefs(() => (auth.isDM ? refs.value : []));
   const { data: projection } = usePlayerItemProjection(() => ({ enabled: !auth.isDM }));
-  const { items: playerItems, isLoading: playerLoading } = useStoredItemRefs(() => (auth.isDM ? [] : refs.value), projection);
+  const { items: playerItems, isLoading: playerLoading, isError: playerFailed } = useStoredItemRefs(() => (auth.isDM ? [] : refs.value), projection);
   const mergedItems = computed(() => (auth.isDM ? dmItems.value : playerItems.value));
 
   const gearByMember = computed(() => wornGearByMember(inventory.value ?? [], mergedItems.value));
@@ -33,9 +35,14 @@ function useWornGearImpl() {
     return gearByMember.value[memberId] ?? [];
   }
 
-  /** True once the gear is known. Until then every character reads as wearing nothing. */
+  /**
+   * True once the gear is known. Until then every character reads as wearing nothing, and a failed item read leaves it unknown.
+   * With no campaign there is no party inventory to read (a character built before joining a table), so there is nothing to wait for.
+   */
   const isReady = computed(
-    () => inventoryLoaded.value && !dmLoading.value && !playerLoading.value && (auth.isDM || projection.value !== undefined),
+    () =>
+      campaign.activeCampaignId === null ||
+      (inventoryLoaded.value && !dmLoading.value && !playerLoading.value && !dmFailed.value && !playerFailed.value && (auth.isDM || projection.value !== undefined)),
   );
 
   return { gearByMember, wornGearFor, isReady };

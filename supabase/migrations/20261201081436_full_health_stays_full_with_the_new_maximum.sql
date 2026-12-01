@@ -13,6 +13,7 @@
 with species_hp as (
   select cf.id::text as id from public.class_features cf
    where cf.user_id is null and cf.kind = 'species_trait' and cf.name in ('Dwarven Toughness', 'Dwarven Stoutness')
+     and cf.mechanics -> 'passive' @> '[{"kind":"hp_max"}]'
 ), class_hp(id) as (
   values ('1ac8b33e-33d3-4e5b-a251-d6cc72db3aab'), ('38956c6f-a00b-4493-99d8-2831f4458714')
 ), spent as (

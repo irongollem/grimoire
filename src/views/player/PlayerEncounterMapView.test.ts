@@ -82,7 +82,7 @@ vi.mock("@/composables/features/useGrantedClassFeatures", async (orig) => {
 vi.mock("@/composables/monsters/usePlayerMonstersByIds", async () => {
   const { computed, toValue } = await import("vue");
   const block = { speed: "50 ft.", str: 17, dex: 15, con: 12, int: 2, wis: 12, cha: 6 };
-  return { usePlayerMonstersByIds: (ids: () => string[]) => ({ data: computed(() => new Map(toValue(ids).map((id) => [id, { id, stat_block: block }]))), isLoading: computed(() => false) }) };
+  return { usePlayerMonstersByIds: (ids: () => string[]) => ({ data: computed(() => new Map(toValue(ids).map((id) => [id, { id, stat_block: id === "hidden-beast" ? null : block }]))), isLoading: computed(() => false) }) };
 });
 vi.mock("@/composables/party/useWornGear", async () => {
   const { ref: r } = await import("vue");
@@ -339,6 +339,15 @@ describe("the phone battle map", () => {
     const wrapper = mountView();
     await flushPromises();
     expect(wrapper.text()).toContain("50 ft to move");
+  });
+
+  // The DM may keep a form's stat block hidden: the player's read hands it over empty, and the phone must not invent a speed.
+  it("a form whose stat block is hidden shows no movement budget", async () => {
+    const state = (live.value as { value: { combatants_live: Record<string, unknown>[] } }).value;
+    state.combatants_live = [combatant("p-m1", "Wren", 2, 2, { movement_used: 0, wildshape: { monster_id: "hidden-beast" } })];
+    const wrapper = mountView();
+    await flushPromises();
+    expect(wrapper.text()).not.toContain("ft to move");
   });
 
   it("Cancel leaves the token where it was", async () => {
