@@ -68,7 +68,8 @@ export const hospice: ReelScene = {
   title: "A house for the end of the leaf",
   size: FRAME,
   loop: 30,
-  duration: 15,
+  // As long as the Narrator's last line needs, not a round fifteen.
+  duration: 17,
   camera: {
     drift: 0.004,
     push: 0.01,
@@ -82,13 +83,13 @@ export const hospice: ReelScene = {
   },
   seed: 1276,
   story: [
-    { text: "Out on the marsh, great teapots are moored together.", at: [0.2, 3.4] },
-    { text: "This one is a house for the end of the leaf.", at: [3.6, 6.9] },
-    { text: "The old ones sit by the window, and watch the water.", at: [7.1, 10.3] },
+    { text: "Out on the marsh, great teapots are moored together.", at: [0.2, 4.4] },
+    { text: "This one is a house for the end of the leaf.", at: [4.6, 7.6] },
+    { text: "The old ones sit by the window, and watch the water.", at: [7.8, 11.3] },
   ],
   caption: "And there is always a cup poured for whoever comes next.",
-  captionAt: [10.5, 15],
-  coverAt: 12,
+  captionAt: [11.5, 17],
+  coverAt: 13,
   stack: [
     { kind: "layer", id: "plate", src: "hospice-plate.png", depth: 1, anchor: { x: 0.5, y: 0.5 }, at: on(768, 512), width: PLATE_DRAWN },
     // Marmalade light from the window onto the floor, and the hearth's glow on the table.
@@ -134,8 +135,8 @@ export const hospice: ReelScene = {
       // soundboard pages), from its first notes at 0.9 s.
       {
         src: "https://cdn.dungeongrimoire.com/sounds/fc8ae595-641f-4127-87ad-03588f3710d1/9841ee61-5f07-40e1-b827-c89f53eb38fe.mp3",
-        gain: 0.5,
-        clip: [0.9, 15.9],
+        gain: 0.15,
+        clip: [0.9, 17.9],
         at: 0,
       },
       // The hearth, very low.
@@ -144,11 +145,14 @@ export const hospice: ReelScene = {
       // forward at 0.75 s and fully back at 2.25 s, every 3 s, so the creak plays across each roll back. Only the
       // creak's body is used (0.5 to 1.5 s of the file; before 0.5 s it is all but silent). A cup set down at 10.5 s
       // sounded like metal and was taken out (the maintainer, 25 Nov 2026).
-      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--door-01.ogg", gain: 1.5, clip: [0.5, 1.5], at: 1.25 },
-      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--door-01.ogg", gain: 1.5, clip: [0.5, 1.5], at: 4.25 },
-      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--door-01.ogg", gain: 1.5, clip: [0.5, 1.5], at: 7.25 },
-      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--door-01.ogg", gain: 1.5, clip: [0.5, 1.5], at: 10.25 },
-      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--door-01.ogg", gain: 1.5, clip: [0.5, 1.5], at: 13.25 },
+      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--door-01.ogg", gain: 0.8, clip: [0.5, 1.5], at: 1.25 },
+      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--door-01.ogg", gain: 0.8, clip: [0.5, 1.5], at: 4.25 },
+      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--door-01.ogg", gain: 0.8, clip: [0.5, 1.5], at: 7.25 },
+      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--door-01.ogg", gain: 0.8, clip: [0.5, 1.5], at: 10.25 },
+      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--door-01.ogg", gain: 0.8, clip: [0.5, 1.5], at: 13.25 },
+      { src: "https://cdn.dungeongrimoire.com/sounds/library/foley/sfx-100-pack--door-01.ogg", gain: 0.8, clip: [0.5, 1.5], at: 15.9 },
+      // The table's own Narrator, one block cut at nothing: his own pauses set the Reel's pace.
+      { src: "hospice-voice.mp3", gain: 1, clip: [0, 14.96], at: 0.4 },
     ],
   },
 };
