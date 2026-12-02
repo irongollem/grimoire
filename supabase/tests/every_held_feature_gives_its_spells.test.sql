@@ -1,7 +1,7 @@
 -- #1305 wave 4: a class feature's granted spells reach whoever holds it, and a grant "from level N" waits for that level.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(7);
+select plan(9);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data) values
   ('91305000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'w4-dm@example.invalid', '', '{}'::jsonb, '{}'::jsonb);
@@ -9,16 +9,25 @@ insert into public.campaigns (id, user_id, name, game_system) values
   ('91305000-0000-4000-8000-000000000010', '91305000-0000-4000-8000-000000000001', 'Wave four', 'dnd5e-2024');
 insert into public.spells (id, user_id, campaign_id, name, level, casting_time, range, duration, description, classes) values
   ('91305000-0000-4000-8000-000000000021', '91305000-0000-4000-8000-000000000001', '91305000-0000-4000-8000-000000000010', 'Early Gift', 1, 'Action', 'Self', 'x', 'x', array['Wizard']),
-  ('91305000-0000-4000-8000-000000000022', '91305000-0000-4000-8000-000000000001', '91305000-0000-4000-8000-000000000010', 'Late Gift', 2, 'Action', 'Self', 'x', 'x', array['Wizard']);
+  ('91305000-0000-4000-8000-000000000022', '91305000-0000-4000-8000-000000000001', '91305000-0000-4000-8000-000000000010', 'Late Gift', 2, 'Action', 'Self', 'x', 'x', array['Wizard']),
+  ('91305000-0000-4000-8000-000000000023', '91305000-0000-4000-8000-000000000001', '91305000-0000-4000-8000-000000000010', 'Path Gift', 1, 'Action', 'Self', 'x', 'x', array['Wizard']),
+  ('91305000-0000-4000-8000-000000000024', '91305000-0000-4000-8000-000000000001', '91305000-0000-4000-8000-000000000010', 'Added Gift', 1, 'Action', 'Self', 'x', 'x', array['Wizard']);
 insert into public.class_features (id, user_id, campaign_id, name, kind, mechanics) values
   ('91305000-0000-4000-8000-000000000031', '91305000-0000-4000-8000-000000000001', '91305000-0000-4000-8000-000000000010', 'Gifted', 'feat',
    '{"grants":{"spells":[{"spell_id":"91305000-0000-4000-8000-000000000022"}]}}'),
-  ('91305000-0000-4000-8000-000000000032', '91305000-0000-4000-8000-000000000001', '91305000-0000-4000-8000-000000000010', 'Warden''s Gift', 'feature', '{}');
+  ('91305000-0000-4000-8000-000000000032', '91305000-0000-4000-8000-000000000001', '91305000-0000-4000-8000-000000000010', 'Warden''s Gift', 'feature', '{}'),
+  ('91305000-0000-4000-8000-000000000033', '91305000-0000-4000-8000-000000000001', '91305000-0000-4000-8000-000000000010', 'Path Gift', 'feature',
+   '{"grants":{"spells":[{"spell_id":"91305000-0000-4000-8000-000000000023"}]}}'),
+  ('91305000-0000-4000-8000-000000000034', '91305000-0000-4000-8000-000000000001', '91305000-0000-4000-8000-000000000010', 'Added Gift', 'feature',
+   '{"grants":{"spells":[{"spell_id":"91305000-0000-4000-8000-000000000024"}]}}');
 -- A class of this test's own, so the fixture needs no library: its level-1 feature carries the grant.
 insert into public.custom_classes (id, user_id, campaign_id, class_name, features) values
   ('91305000-0000-4000-8000-000000000071', '91305000-0000-4000-8000-000000000001', '91305000-0000-4000-8000-000000000010', 'Warden',
    '{"1":["91305000-0000-4000-8000-000000000032"]}'),
   ('91305000-0000-4000-8000-000000000072', '91305000-0000-4000-8000-000000000001', '91305000-0000-4000-8000-000000000010', 'Rover', '{}');
+insert into public.custom_subclasses (id, user_id, campaign_id, class_name, subclass_name, features) values
+  ('91305000-0000-4000-8000-000000000073', '91305000-0000-4000-8000-000000000001', '91305000-0000-4000-8000-000000000010', 'Warden', 'Pathfinder',
+   '{"3":["91305000-0000-4000-8000-000000000033"]}');
 insert into public.party_members (id, user_id, campaign_id, name, player_name, ruleset) values
   ('91305000-0000-4000-8000-000000000051', '91305000-0000-4000-8000-000000000001', '91305000-0000-4000-8000-000000000010', 'Wren', 'x', '2024');
 insert into public.character_classes (id, party_member_id, class_name, levels, is_primary, class_definition_id, class_definition_kind) values
@@ -53,6 +62,14 @@ select is(pg_temp.rows() like '%Late Gift%', false, 'levels in another class do 
 -- A feat's spells stay the level-up wizard's: its casting ability is the player's pick there.
 update public.party_members set class_choices = '{"feats":["91305000-0000-4000-8000-000000000031"]}' where id = '91305000-0000-4000-8000-000000000051';
 select is(pg_temp.rows() like '%Late Gift%', false, 'a feat''s grant is not synced');
+-- Bug caught: a subclass set without a level change (a DM's correction) brought none of its features' spells.
+update public.character_classes set subclass_name = 'Pathfinder', subclass_definition_id = '91305000-0000-4000-8000-000000000073'
+ where id = '91305000-0000-4000-8000-000000000061';
+select is(pg_temp.rows() like '%Path Gift%', true, 'a subclass set without a level change gives its features'' spells');
+-- Bug caught: a feature added to the class's own list reached nobody until their next level change.
+update public.custom_classes set features = '{"1":["91305000-0000-4000-8000-000000000032","91305000-0000-4000-8000-000000000034"]}'
+ where id = '91305000-0000-4000-8000-000000000071';
+select is(pg_temp.rows() like '%Added Gift%', true, 'a feature added to a class''s list gives its spells to who holds the class');
 delete from public.character_classes where party_member_id = '91305000-0000-4000-8000-000000000051';
 select is(pg_temp.rows(), null, 'losing the class takes its feature''s spells along');
 

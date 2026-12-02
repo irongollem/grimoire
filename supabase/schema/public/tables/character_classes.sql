@@ -101,7 +101,7 @@ CREATE TRIGGER character_classes_signal_update AFTER UPDATE ON public.character_
 --
 -- Name: character_classes character_classes_sync_feature_spells; Type: TRIGGER; Schema: public; Owner: -
 --
-CREATE TRIGGER character_classes_sync_feature_spells AFTER INSERT OR DELETE OR UPDATE OF levels ON public.character_classes FOR EACH ROW EXECUTE FUNCTION private.class_row_syncs_feature_spells();
+CREATE TRIGGER character_classes_sync_feature_spells AFTER INSERT OR DELETE OR UPDATE OF levels, subclass_definition_id ON public.character_classes FOR EACH ROW EXECUTE FUNCTION private.class_row_syncs_feature_spells();
 
 --
 -- Name: character_classes character_classes_sync_subclass_spells; Type: TRIGGER; Schema: public; Owner: -

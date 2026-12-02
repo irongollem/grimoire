@@ -92,3 +92,46 @@ begin
     perform private.try_sync_feature_spells(v_member);
   end loop;
 end $$;
+
+-- What a class row holds also changes when its subclass is set without a level change (a DM correcting a character),
+-- and when the class's or subclass's own feature list is edited. Both now resync, as a level change does.
+-- Not `class_definition_id`: only an edition conversion (private.convert_party_member_ruleset) swaps it, and that
+-- converts the character's spells in place afterwards, keeping spent uses; a resync at the swap would refill them first
+-- (species_spells_on_their_traits.test.sql).
+drop trigger character_classes_sync_feature_spells on public.character_classes;
+create trigger character_classes_sync_feature_spells
+  after insert or delete or update of levels, subclass_definition_id on public.character_classes
+  for each row execute function private.class_row_syncs_feature_spells();
+
+create function private.class_definition_resyncs_feature_spells()
+returns trigger
+language plpgsql
+security definer
+set search_path to ''
+as $$
+declare
+  v_member uuid;
+begin
+  for v_member in
+    select distinct cc.party_member_id from public.character_classes cc
+     where cc.class_definition_id = new.id or cc.subclass_definition_id = new.id
+  loop
+    perform private.try_sync_feature_spells(v_member);
+  end loop;
+  return null;
+end;
+$$;
+revoke all on function private.class_definition_resyncs_feature_spells() from public;
+
+create trigger custom_classes_resync_feature_spells
+  after update of features on public.custom_classes
+  for each row when (old.features is distinct from new.features)
+  execute function private.class_definition_resyncs_feature_spells();
+create trigger custom_subclasses_resync_feature_spells
+  after update of features on public.custom_subclasses
+  for each row when (old.features is distinct from new.features)
+  execute function private.class_definition_resyncs_feature_spells();
+create trigger system_classes_resync_feature_spells
+  after update of features on public.system_classes
+  for each row when (old.features is distinct from new.features)
+  execute function private.class_definition_resyncs_feature_spells();
