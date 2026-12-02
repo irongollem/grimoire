@@ -19,6 +19,9 @@
         :picks="picksOf(g)"
         :variant="variantOf(g)"
         :readonly="readonly"
+        :gaps="gaps?.get(g.feature.id) ?? []"
+        :choosable="choosable"
+        @choose="(gap: ChoiceGap) => emit('choose', gap)"
         @spend="(key: string, amount: number) => emit('spend', key, amount)"
         @restore="(key: string, amount: number) => emit('restore', key, amount)"
         @navigate-spells="emit('navigate-spells')"
@@ -29,12 +32,13 @@
 
 <script setup lang="ts">
 import CharacterFeatureCard from "@/components/features/CharacterFeatureCard.vue";
+import type { ChoiceGap } from "@/components/features/choiceGaps";
 import { grantsPick, picksFor, type FeaturePick, type PickNames } from "@/components/features/featurePicks";
 import type { GrantedFeature, ResourcePool } from "@/rules/features/characterFeatures";
 import type { Remaining } from "@/rules/features/uses";
 
 /** A titled list of feature cards: one class (with its subclass) or the feats. */
-const { title, subtitle = null, features, pools, remaining, classChoices, names, readonly = false, emptyText = "Nothing here yet." } = defineProps<{
+const { title, subtitle = null, features, pools, remaining, classChoices, names, readonly = false, gaps, choosable = false, emptyText = "Nothing here yet." } = defineProps<{
   title: string;
   subtitle?: string | null;
   features: GrantedFeature[];
@@ -43,6 +47,9 @@ const { title, subtitle = null, features, pools, remaining, classChoices, names,
   classChoices: Record<string, unknown>;
   names: PickNames;
   readonly?: boolean;
+  /** Choices owed and not made, by the feature that asks. */
+  gaps?: ReadonlyMap<string, ChoiceGap[]>;
+  choosable?: boolean;
   emptyText?: string;
 }>();
 
@@ -50,6 +57,7 @@ const emit = defineEmits<{
   spend: [key: string, amount: number];
   restore: [key: string, amount: number];
   "navigate-spells": [];
+  choose: [gap: ChoiceGap];
 }>();
 
 function picksOf(g: GrantedFeature): FeaturePick[] {
