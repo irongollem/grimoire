@@ -83,7 +83,7 @@
             <template v-if="!wildshapeRules.flyAllowed || !wildshapeRules.swimAllowed"> · no {{ wildshapeRules.swimAllowed ? "fly" : wildshapeRules.flyAllowed ? "swim" : "fly/swim" }} speed</template>
           </p>
         </div>
-        <span v-if="isDruid && isCircleOfMoon" class="text-eyebrow px-1.5 py-0.5 rounded border border-primary/40 text-primary bg-primary/10">MOON</span>
+        <span v-if="isDruid && hasCircleForms" class="text-eyebrow px-1.5 py-0.5 rounded border border-primary/40 text-primary bg-primary/10">Circle Forms</span>
       </div>
 
       <!-- DM: share all eligible beasts with this druid -->
@@ -416,22 +416,18 @@ const member = computed(() => partyMembers.value?.find((m) => m.id === memberId.
 const speakerNameOf = (m: { id: string; name: string } | null) => (m ? speakerName(m) : undefined);
 
 // ── Class detection ───────────────────────────────────────────────────────────
-// Druid and ranger are read from the class rows: party_members.class only
+// Druid is read from the class rows: party_members.class only
 // mirrors the primary row, so a Fighter 6 / Druid 2 would otherwise never see
 // the Wild Forms tab.
 const {
   isDruid,
-  isCircleOfMoon,
+  hasCircleForms,
   rules: wildshapeRules,
   maxCrDisplay: maxWildshapeCrDisplay,
 } = useWildshapeDruid(memberId, () => member.value);
 const { is2024 } = useRuleset();
 const { data: characterClasses } = useCharacterClasses(memberId);
-const isRanger   = computed(() =>
-  (characterClasses.value ?? []).some((cc) => cc.class_name.toLowerCase().includes("ranger")),
-);
-
-const showFormTab = computed(() => isDruid.value || isRanger.value);
+const showFormTab = isDruid;
 
 const visibleTabs = computed(() => {
   const tabs: { id: string; label: string }[] = [{ id: "bestiary", label: "Bestiary" }];

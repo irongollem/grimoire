@@ -35,7 +35,7 @@
     </div>
     <div class="flex shrink-0 justify-end gap-2 px-5 pb-5 pt-2">
       <AppButton variant="subtle" size="sm" label="Cancel" @click="emit('close')" />
-      <AppButton variant="primary" size="sm" :label="busy ? 'Setting out…' : 'Set out'" :disabled="busy || going.length === 0" data-testid="set-out-confirm" @click="confirm" />
+      <AppButton variant="primary" size="sm" :label="busy ? 'Setting out…' : 'Set out'" :disabled="busy || going.length === 0 || loadingItems" data-testid="set-out-confirm" @click="confirm" />
     </div>
   </AppModal>
 </template>
@@ -48,13 +48,14 @@ import AppModal from "@/components/common/overlays/AppModal.vue";
 import ModalHeader from "@/components/common/overlays/ModalHeader.vue";
 import { useSetOut } from "@/composables/locations/useSetOut";
 import { usePartyInventory } from "@/composables/items/usePartyInventory";
+import { useItemsByIds } from "@/composables/items/useItemsByIds";
 import { useParty } from "@/composables/party/useParty";
 import { useIsRuleEnabled } from "@/composables/rules/useOptionalRules";
 import { addDays } from "@/lib/calendar/dayMath";
 import { rollDie } from "@/lib/dice/dice";
 import { IconAddEvent } from "@/lib/icons";
 import { formatDistance } from "@/lib/locations/mapScale";
-import { FORAGE_TERRAINS, isRationRow, planProvisions, type ForageTerrainId } from "@/lib/travel/provisions";
+import { FORAGE_TERRAINS, isRationRow, planProvisions, rationItemIds, type ForageTerrainId } from "@/lib/travel/provisions";
 import { daysWithoutFoodAllowed } from "@/rules/rations";
 import { getExhaustionLevel } from "@/rules/conditions";
 import { abilityMod } from "@/rules/abilityScore";
@@ -106,7 +107,11 @@ const arrivesOn = computed(() => {
 const isSlow = computed(() => journey.summary.paceId === "slow");
 
 // ── Food ──────────────────────────────────────────────────────────────────────
-const rationRows = computed(() => (inventory.value ?? []).filter(isRationRow));
+// A ration is an item marked as one (is_ration), never a row's name: read the items the rows link to.
+const linkedIds = computed(() => (inventory.value ?? []).map((r) => r.item_id ?? r.library_item_id));
+const { data: linkedItems, isLoading: loadingItems } = useItemsByIds(linkedIds, () => ({ enabled: countsFood.value && open }));
+const rationIds = computed(() => rationItemIds(linkedItems.value.values()));
+const rationRows = computed(() => (inventory.value ?? []).filter((r) => isRationRow(r, rationIds.value)));
 const carriedBy = (id: string): number => rationRows.value.filter((r) => r.carried_by === id).reduce((n, r) => n + r.quantity, 0);
 const stash = computed(() => rationRows.value.filter((r) => r.carried_by === null).reduce((n, r) => n + r.quantity, 0));
 
@@ -208,7 +213,7 @@ async function confirm(): Promise<void> {
       travellers: travellers.value,
       movesParty,
       adapter: calendar.adapter,
-      provisions: provisions.value ? { plan: provisions.value, inventory: inventory.value ?? [] } : null,
+      provisions: provisions.value ? { plan: provisions.value, inventory: inventory.value ?? [], rationIds: rationIds.value } : null,
     });
     emit("close");
   } catch (cause) {

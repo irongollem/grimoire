@@ -15,6 +15,12 @@ const plate = { kind: "body", category: "heavy", base: 18, dex: "none" } as cons
 const plusOne: PassiveEffect = { kind: "ac_bonus", add: [{ kind: "flat", value: 1 }] };
 
 describe("generatedItemPayload", () => {
+  // Bug caught: a generated Cloak of the Stag saved with no worn_slot, so it fitted no doll slot.
+  it("sets worn_slot from the generated name once (#1305)", () => {
+    expect(generatedItemPayload(result({ name: "Cloak of the Stag", item_type: "wondrous_item" }), null).worn_slot).toBe("shoulders");
+    expect(generatedItemPayload(result({ name: "Orb of Stars", item_type: "wondrous_item" }), null).worn_slot).toBeNull();
+  });
+
   // Bug caught: the armour or its effects not reaching the row, so a generated +1 plate wore as nothing.
   it("writes armor and the effects as mechanics.passive", () => {
     const row = generatedItemPayload(result({ armor: plate, effects: [plusOne] }), null);

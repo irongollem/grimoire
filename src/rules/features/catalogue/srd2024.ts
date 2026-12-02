@@ -464,7 +464,17 @@ export const SRD_2024_FEATURES: FeatureCatalogue = {
 
   // Wizard
   // A spellbook (#911 wave 9): the class learns two spells into it each level, whatever the class is called.
-  "srd-2024_wizard_spellcasting": { passive: [{ kind: "unlocks", system: "spellbook" }] },
+  "srd-2024_wizard_spellcasting": {
+    passive: [{ kind: "unlocks", system: "spellcasting" }, { kind: "unlocks", system: "spellbook" }],
+  },
+  // Casting spells at all (#1305): what the sheet reads to link the feature to the spells page, never its name.
+  "srd-2024_bard_spellcasting": { passive: [{ kind: "unlocks", system: "spellcasting" }] },
+  "srd-2024_cleric_spellcasting": { passive: [{ kind: "unlocks", system: "spellcasting" }] },
+  "srd-2024_druid_spellcasting": { passive: [{ kind: "unlocks", system: "spellcasting" }] },
+  "srd-2024_paladin_spellcasting": { passive: [{ kind: "unlocks", system: "spellcasting" }] },
+  "srd-2024_ranger_spellcasting": { passive: [{ kind: "unlocks", system: "spellcasting" }] },
+  "srd-2024_sorcerer_spellcasting": { passive: [{ kind: "unlocks", system: "spellcasting" }] },
+  "srd-2024_warlock_pact-magic": { passive: [{ kind: "unlocks", system: "spellcasting" }] },
   "srd-2024_wizard_arcane-recovery": { uses: oncePerLongRest("arcane_recovery", "Arcane Recovery") },
   "srd-2024_wizard_scholar": expertise(1),
   "srd-2024_wizard_ability-score-improvement": asi(),

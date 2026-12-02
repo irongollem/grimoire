@@ -27,7 +27,7 @@ vi.mock("@/composables/player/useWildShapeExchange", () => ({ useWildShapeExchan
 vi.mock("@/composables/player/useWildshapeDruid", () => ({
   useWildshapeDruid: () => ({
     isDruid: ref(true),
-    isCircleOfMoon: ref(false),
+    hasCircleForms: ref(false),
     rules: ref({ maxUses: 2, maxCr: 0.25, flyAllowed: false, swimAllowed: false, bonusAction: false, durationHours: 1, shortRestRegain: 1, slotHealing: false }),
   }),
 }));

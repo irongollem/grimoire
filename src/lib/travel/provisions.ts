@@ -1,6 +1,7 @@
 import { hungerExhaustion } from "@/rules/rations";
 import { MAX_EXHAUSTION } from "@/rules/conditions";
 import type { PartyInventoryItem } from "@/types/inventory.types";
+import type { Item } from "@/types/item.types";
 import type { RulesetKey } from "@/types/ruleset.types";
 
 /**
@@ -16,23 +17,33 @@ export const FORAGE_TERRAINS = [
 ] as const;
 export type ForageTerrainId = (typeof FORAGE_TERRAINS)[number]["id"];
 
-/** A row that is a day's ration: named for it (library ids vary), still there and not ruined (#1102). */
-export function isRationRow(row: Pick<PartyInventoryItem, "name" | "quantity" | "quality">): boolean {
-  const name = row.name.trim().toLowerCase();
-  return (name === "rations (1 day)" || name.startsWith("rations")) && row.quantity > 0 && row.quality !== "ruined";
+/** The ids (library text ids and own uuids alike) of the items, among those given, that are a day's ration (`is_ration`); a row is never recognised by its name or a tag (#1305). */
+export function rationItemIds(items: Iterable<Pick<Item, "id" | "is_ration">>): Set<string> {
+  const ids = new Set<string>();
+  for (const item of items) if (item.is_ration === true) ids.add(item.id);
+  return ids;
+}
+
+type RationRowFields = Pick<PartyInventoryItem, "quantity" | "quality" | "item_id" | "library_item_id">;
+
+/** A row that is a day's ration: linked to an item tagged as one (`rationIds`), still there and not ruined (#1102). Free text is never one. */
+export function isRationRow(row: RationRowFields, rationIds: ReadonlySet<string>): boolean {
+  const itemId = row.item_id ?? row.library_item_id;
+  return itemId !== null && rationIds.has(itemId) && row.quantity > 0 && row.quality !== "ruined";
 }
 
 /**
  * Which ration rows to draw `count` from, and what is left of each (0 means the row goes). Smallest stacks first,
  * so stray single rations are used up before a full bundle is broken into. Takes what there is if `count` is more.
  */
-export function takeFromRows<T extends Pick<PartyInventoryItem, "id" | "name" | "quantity" | "quality">>(
+export function takeFromRows<T extends RationRowFields & Pick<PartyInventoryItem, "id">>(
   rows: readonly T[],
   count: number,
+  rationIds: ReadonlySet<string>,
 ): { id: string; newQuantity: number }[] {
   const out: { id: string; newQuantity: number }[] = [];
   let left = Math.max(0, Math.floor(count));
-  const stacks = rows.filter(isRationRow).sort((a, b) => a.quantity - b.quantity);
+  const stacks = rows.filter((r) => isRationRow(r, rationIds)).sort((a, b) => a.quantity - b.quantity);
   for (const row of stacks) {
     if (left <= 0) break;
     const taken = Math.min(row.quantity, left);

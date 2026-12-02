@@ -145,3 +145,24 @@ describe("CharacterFeatureCard effects", () => {
     warn.mockRestore();
   });
 });
+
+describe("CharacterFeatureCard spellcasting link", () => {
+  const grantOf = (name: string, mechanics: FeatureMechanics, description: string | null) =>
+    ({ feature: feature(name, mechanics, description), mechanics, grant: classGrant([1]), scalingValue: null }) as GrantedFeature;
+
+  // Bug: the link was decided by "spellcasting" in the name, so a Cleric's damage feature "Potent Spellcasting"
+  // opened the spells page instead of expanding, and a renamed casting feature did not link at all.
+  it("links the feature that unlocks spellcasting, by its effect and not its name", async () => {
+    const casts: FeatureMechanics = { passive: [{ kind: "unlocks", system: "spellcasting" }] };
+    const w = mountCard(grantOf("Arcane Craft", casts, "words"));
+    await w.find("button").trigger("click");
+    expect(w.emitted("navigate-spells")).toBeTruthy();
+  });
+
+  it("does not link a feature that only has spellcasting in its name", async () => {
+    const w = mountCard(grantOf("Potent Spellcasting", {}, "words"));
+    await w.find("button").trigger("click");
+    expect(w.emitted("navigate-spells")).toBeFalsy();
+    expect(w.find("button").attributes("aria-expanded")).toBe("true");
+  });
+});

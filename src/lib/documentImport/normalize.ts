@@ -91,6 +91,7 @@ import type { MonsterInsert, MonsterSize, MonsterStatBlock, MonsterType } from "
 import { MONSTER_SIZES, MONSTER_TYPES } from "@/types/monster.types";
 import type { NpcInsert } from "@/types/npc.types";
 import type { QuestInsert } from "@/types/quest.types";
+import { deriveWornSlot } from "@/lib/inventory/wornSlot";
 import { armorFromImportedText } from "@/lib/items/armorFromText";
 import { splitQuestSummary } from "@/lib/quests/summary";
 import { toTiptapJson } from "@/lib/tiptap/markdownToTiptap";
@@ -565,6 +566,8 @@ export function mapExtractedItem(
     name: payload.name,
     item_type: itemType,
     subtype: payload.subtype ?? null,
+    // The book says what it is called, not always where it is worn; read from the words once, here (#1305).
+    worn_slot: deriveWornSlot({ name: payload.name, item_type: itemType, subtype: payload.subtype ?? null, tags: [] }),
     rarity: resolveEnum(payload.rarity, ITEM_RARITIES, "mundane"),
     requires_attunement: payload.requires_attunement ?? false, // schema default
     attunement_requirements: payload.attunement_requirements ?? null,

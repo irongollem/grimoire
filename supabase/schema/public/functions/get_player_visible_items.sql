@@ -82,7 +82,9 @@ begin
     -- The item's rules follow the reader's own copy: another copy still unidentified (in the party's loot) must not take the
     -- bonus off the one they know. Every reader of the rules asks each row whether it is identified.
     case when v.item_id is not null and not v.all_identified and v.own_identified is not true then '{}'::jsonb else i.mechanics end,
-    case when v.item_id is not null and not v.all_identified then null else i.bases end
+    case when v.item_id is not null and not v.all_identified then null else i.bases end,
+    i.worn_slot,
+    i.is_ration
   from items i
   left join vault v on v.item_id = i.id
   where

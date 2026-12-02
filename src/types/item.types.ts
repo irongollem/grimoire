@@ -3,6 +3,7 @@ import type { DamageRoll } from "../systems/dnd5e/dice/damageExpression.ts";
 import type { VersionedContentMetadata } from "./content.types.ts";
 import type { AiProvenance } from "../ai/provenance.ts";
 import type { RulesetKey } from "./ruleset.types.ts";
+import type { InventorySlot } from "./inventory.types.ts";
 import type { ItemArmor, ItemBases, ItemMechanics } from "./itemRules.types.ts";
 
 export const ITEM_TYPES = [
@@ -252,6 +253,8 @@ type ItemNarrowed =
 
 /** Columns a hand-built `Item` (a static data file, a draft) may leave out; the database always returns them. */
 type ItemLoose =
+  | "worn_slot"
+  | "is_ration"
   | "mastery"
   | "weapon_range"
   | "versatile_damage"
@@ -331,6 +334,8 @@ export interface ItemIndexEntry {
   source_document_key: string | null;
   source_record_key: string | null;
   image_url: string | null;
+  /** Where the paper doll wears it; null when it is not worn on one of the seven slots. */
+  worn_slot?: InventorySlot | null;
   /** The bases the entry comes on, when it is chosen together with one (#1359). */
   bases?: ItemBases | null;
   /** What a search matches when it is more than the name: an entry is found by what it is called on each of its bases. Worked out by `useItemIndex`. */

@@ -1,7 +1,7 @@
 import { settleTraitSpells } from "@/lib/campaign/restoreTraitSpells";
 import { onlyExistingColumns } from "@/lib/campaign/existingColumns";
 import { upgradeFoldedItems } from "@/lib/campaign/foldedItems";
-import { upgradeItemArmor } from "@/lib/campaign/legacyItems";
+import { upgradeItemArmor, upgradeItemWornSlot } from "@/lib/campaign/legacyItems";
 import { stripRetiredQuestColumns } from "@/lib/quests/retiredQuestColumns";
 import { CHAPTER_EXPORT_STRIP, remapBooksForImport } from "@/scriptorium/lib/bookTransfer";
 import { ref } from "vue";
@@ -1151,7 +1151,7 @@ export async function executeImport(opts: ImportBundleOptions): Promise<ImportRe
   }
 
   if (includeTypes.has("items") && bundle.items?.length) {
-    await batchInsert("items", bundle.items.map((item) => remapLibraryRowForImport(upgradeItemArmor(item), ctx)));
+    await batchInsert("items", bundle.items.map((item) => remapLibraryRowForImport(upgradeItemWornSlot(upgradeItemArmor(item)), ctx)));
   }
 
   // Imported whenever characters import, even if not explicitly toggled —

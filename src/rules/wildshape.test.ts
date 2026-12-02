@@ -46,9 +46,19 @@ function beast(overrides: Partial<Monster["stat_block"]> & { monster_type?: Mons
   };
 }
 
-function rulesFor(edition: "2014" | "2024", druidLevel: number, isCircleOfMoon = false, wisMod = 0) {
-  return wildShapeRules({ edition, druidLevel, isCircleOfMoon, wisMod });
+/** `moon` stands for a druid that holds the Moon unlocks (the 2024 circle holds only Circle Forms). */
+function rulesFor(edition: "2014" | "2024", druidLevel: number, moon = false, wisMod = 0) {
+  return wildShapeRules({
+    edition,
+    druidLevel,
+    circleForms: moon,
+    combatWildShape: moon && edition === "2014",
+    elementalWildShape: moon && edition === "2014",
+    wisMod,
+  });
 }
+
+const NO_UNLOCKS = { circleForms: false, combatWildShape: false, elementalWildShape: false, wisMod: 0 };
 
 // PHB 2014 "Druid" Wild Shape and "Circle of the Moon" (Combat Wild Shape, Elemental Wild Shape).
 describe("wildShapeRules 2014", () => {
@@ -82,7 +92,19 @@ describe("wildShapeRules 2014", () => {
     expect(base).toMatchObject({ slotHealing: false, elementalForms: false, wildResurgence: false, evergreen: false });
     const moon = rulesFor("2014", 10, true);
     expect(moon).toMatchObject({ bonusAction: true, slotHealing: true, elementalForms: true });
-    expect(rulesFor("2014", 9, true).elementalForms).toBe(false);
+  });
+
+  // Bug: Combat Wild Shape was read off a subclass NAME containing "moon", so a homebrew circle that grants it got neither.
+  it("Combat Wild Shape alone gives the bonus action and slot healing, nothing else of the Moon", () => {
+    const rules = wildShapeRules({ edition: "2014", druidLevel: 4, ...NO_UNLOCKS, combatWildShape: true });
+    expect(rules).toMatchObject({ bonusAction: true, slotHealing: true, elementalForms: false, maxCr: 0.5 });
+  });
+
+  // Bug: Elemental Wild Shape was gated on "Moon and level 10"; holding the feature is the gate now.
+  it("Elemental Wild Shape alone gives the elemental forms", () => {
+    const rules = wildShapeRules({ edition: "2014", druidLevel: 10, ...NO_UNLOCKS, elementalWildShape: true });
+    expect(rules).toMatchObject({ elementalForms: true, bonusAction: false, slotHealing: false });
+    expect(wildShapeRules({ edition: "2014", druidLevel: 10, ...NO_UNLOCKS }).elementalForms).toBe(false);
   });
 
   it("lasts half the druid level in hours", () => {
@@ -123,8 +145,8 @@ describe("wildShapeRules 2024", () => {
   it("Moon from level 3: CR level/3, temp HP 3x level, AC floor 13 + WIS", () => {
     const moon = rulesFor("2024", 6, true, 3);
     expect(moon).toMatchObject({ maxCr: 2, tempHpOnShape: 18, acFloor: 16 });
-    // Level 2 is not yet a Moon druid.
-    expect(rulesFor("2024", 2, true, 3)).toMatchObject({ maxCr: 0.25, tempHpOnShape: 2, acFloor: null });
+    // Without Circle Forms the same level is a plain druid.
+    expect(rulesFor("2024", 6, false, 3)).toMatchObject({ maxCr: 0.5, tempHpOnShape: 6, acFloor: null });
   });
 
   it("Wild Resurgence from 5, Evergreen at 20, no slot healing or elementals", () => {
@@ -261,11 +283,33 @@ describe("availableWildShapeForms", () => {
 // The feature row Wild Shape rides on (`mechanics.passive: [{ kind: "unlocks", system: "wild_shape" }]`).
 const WILD = [{ feature: { id: "ws", name: "Wild Shape" }, classLevel: 2, mechanics: { passive: [{ kind: "unlocks" as const, system: "wild_shape" as const }] } }];
 
+const PLAIN = { circleForms: false, combatWildShape: false, elementalWildShape: false };
+const unlock = (system: "circle_forms" | "combat_wild_shape" | "elemental_wild_shape") => ({
+  feature: { id: system, name: system },
+  classLevel: 2,
+  mechanics: { passive: [{ kind: "unlocks" as const, system }] },
+});
+
 describe("druidProfile", () => {
+  // Bug: the circle was recognised by "moon" in the subclass name, so a Moon druid whose subclass has no such
+  // feature got Circle Forms, and a homebrew circle that grants it never did.
+  it("reads Circle Forms from the features, not the subclass name", () => {
+    const named = { class_name: "Druid", features: WILD, subclass_name: "Circle of the Moon", levels: 6 };
+    expect(druidProfile([named], "2014").circleForms).toBe(false);
+    const homebrew = { class_name: "Druid", features: [...WILD, unlock("circle_forms"), unlock("elemental_wild_shape")], subclass_name: "Circle of Antlers", levels: 6 };
+    expect(druidProfile([homebrew], "2014")).toEqual({
+      isDruid: true,
+      druidLevel: 6,
+      circleForms: true,
+      combatWildShape: false,
+      elementalWildShape: true,
+    });
+  });
+
   it("reads a single-class druid from its class row", () => {
     expect(
-      druidProfile([{ class_name: "Druid", features: WILD, subclass_name: "Circle of the Moon", levels: 4 }], "2014"),
-    ).toEqual({ isDruid: true, druidLevel: 4, isCircleOfMoon: true });
+      druidProfile([{ class_name: "Druid", features: WILD, subclass_name: "Circle of the Land", levels: 4 }], "2014"),
+    ).toEqual({ isDruid: true, druidLevel: 4, ...PLAIN });
   });
 
   it("finds Druid taken as a second class, and uses its class level rather than the total", () => {
@@ -274,16 +318,16 @@ describe("druidProfile", () => {
         { class_name: "Fighter", features: [], subclass_name: "Champion", levels: 6 },
         { class_name: "Druid", features: WILD, subclass_name: "Circle of the Land", levels: 2 },
       ], "2014"),
-    ).toEqual({ isDruid: true, druidLevel: 2, isCircleOfMoon: false });
+    ).toEqual({ isDruid: true, druidLevel: 2, ...PLAIN });
   });
 
   it("is not a druid for any other class, or with no class at all", () => {
     expect(druidProfile([{ class_name: "Fighter", features: [], subclass_name: null, levels: 4 }], "2014")).toEqual({
       isDruid: false,
       druidLevel: 0,
-      isCircleOfMoon: false,
+      ...PLAIN,
     });
-    expect(druidProfile([], "2014")).toEqual({ isDruid: false, druidLevel: 0, isCircleOfMoon: false });
+    expect(druidProfile([], "2014")).toEqual({ isDruid: false, druidLevel: 0, ...PLAIN });
   });
 
   // Bug: matching the class NAME made a homebrew class called "Druid" shapeshift without the Wild Shape feature,
@@ -292,7 +336,7 @@ describe("druidProfile", () => {
     const named = { class_name: "Druid", features: [], subclass_name: null, levels: 5 };
     expect(druidProfile([named], "2014").isDruid).toBe(false);
     const grovewarden = { class_name: "Grovewarden", features: WILD, subclass_name: null, levels: 5 };
-    expect(druidProfile([grovewarden], "2014")).toEqual({ isDruid: true, druidLevel: 5, isCircleOfMoon: false });
+    expect(druidProfile([grovewarden], "2014")).toEqual({ isDruid: true, druidLevel: 5, ...PLAIN });
   });
 });
 
@@ -321,7 +365,7 @@ describe("wildShapeRulesFor", () => {
       { wis: 16 },
       [
         { class_name: "Fighter", features: [], subclass_name: null, levels: 6 },
-        { class_name: "Druid", features: WILD, subclass_name: "Circle of the Moon", levels: 3 },
+        { class_name: "Druid", features: [...WILD, unlock("circle_forms")], subclass_name: "Circle of the Moon", levels: 3 },
       ],
       "2024",
     );

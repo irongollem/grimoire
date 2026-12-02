@@ -162,6 +162,74 @@ describe("ItemDetail armour and effects (#911 wave 5b)", () => {
   });
 });
 
+describe("ItemDetail worn slot (#1305)", () => {
+  const wornSelect = (w: ReturnType<typeof open>) => w.findAll("select").find((s) => s.text().includes("Not worn"))!;
+  const save = async (w: ReturnType<typeof open>) => {
+    await (w.vm as unknown as { save: () => Promise<void> }).save();
+    await flushPromises();
+  };
+
+  // Bug caught: a new "Boots of Speed" saved with no worn_slot, so it fitted no foot until the DM found the select.
+  it("starts a new item's select from its name and saves that slot", async () => {
+    const w = open(null);
+    await w.find('input[placeholder="Item name…"]').setValue("Boots of Speed");
+    expect(wornSelect(w).element.value).toBe("feet");
+    await save(w);
+    expect(h.create.mock.calls[0][0]).toMatchObject({ worn_slot: "feet" });
+  });
+
+  // Bug caught: the suggestion kept overwriting a slot the DM had chosen as they went on typing the name.
+  it("stops suggesting once the DM has chosen", async () => {
+    const w = open(null);
+    await w.find('input[placeholder="Item name…"]').setValue("Boots of Speed");
+    await wornSelect(w).setValue("hands");
+    await w.find('input[placeholder="Item name…"]').setValue("Boots of Speed Mk II");
+    await save(w);
+    expect(h.create.mock.calls[0][0]).toMatchObject({ worn_slot: "hands" });
+  });
+
+  // Bug caught: an existing item re-derived from its name on open, wearing a "Belt of Hill Giant Strength" the DM had set to Not worn.
+  it("never re-derives the slot of an existing item", async () => {
+    const w = open(base({ name: "Boots of Speed", item_type: "wondrous_item", worn_slot: null }));
+    expect(wornSelect(w).element.value).toBe("");
+    await w.find('input[placeholder="Item name…"]').setValue("Boots of Speed II");
+    expect(wornSelect(w).element.value).toBe("");
+  });
+
+  it("writes the chosen slot to worn_slot and leaves the tags alone", async () => {
+    const w = open(base({ tags: ["magic"], worn_slot: null }));
+    await wornSelect(w).setValue("neck");
+    await save(w);
+    expect(h.update.mock.calls[0][0].update).toEqual({ worn_slot: "neck" });
+  });
+});
+
+describe("ItemDetail ration (#1305)", () => {
+  const save = async (w: ReturnType<typeof open>) => {
+    await (w.vm as unknown as { save: () => Promise<void> }).save();
+    await flushPromises();
+  };
+
+  // Bug caught: a DM's own travel food could only count by its name or a tag; the checkbox is what marks it a ration.
+  it("marks a provision as a day's ration", async () => {
+    const w = open(base({ item_type: "provision", is_ration: false }));
+    await w.get("input[data-testid=item-is-ration]").setValue(true);
+    await save(w);
+    expect(h.update.mock.calls[0][0].update).toEqual({ is_ration: true });
+  });
+
+  // Bug caught: an item changed from a provision to gear kept counting as food on the road.
+  it("is never a ration once it is not a provision", async () => {
+    const w = open(base({ item_type: "provision", is_ration: true }));
+    expect(w.find("[data-testid=item-is-ration]").exists()).toBe(true);
+    (w.vm as unknown as { itemType: string }).itemType = "gear";
+    await flushPromises();
+    expect(w.find("[data-testid=item-is-ration]").exists()).toBe(false);
+    await save(w);
+    expect(h.update.mock.calls[0][0].update).toMatchObject({ is_ration: false });
+  });
+});
+
 describe("ItemDetail on bases (#1359)", () => {
   const WOUNDING = { name: "{base} of Wounding", items: [{ item: "srd_longsword" }, { item: "srd_greatsword" }] };
   const save = async (w: ReturnType<typeof open>) => {

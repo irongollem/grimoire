@@ -80,6 +80,20 @@ describe("weapon mastery extraction", () => {
     const item = mapOpen5eV2MagicItem(ring, new Map());
     expect(item.mastery).toBeNull();
   });
+
+  // Bug caught: Open5e files every worn wondrous item as plain "Wondrous Item", so Boots of Speed imported with no worn_slot and fitted no foot.
+  it("mapOpen5eV2MagicItem sets worn_slot from the name once, at import (#1305)", () => {
+    const boots = {
+      key: "srd-2024_boots-of-speed", name: "Boots of Speed", desc: "Fast.",
+      category: { name: "Wondrous Item", key: "wondrous-item" },
+      rarity: { name: "Rare", key: "rare" },
+      weapon: null, armor: null, weight: null, cost: null,
+      requires_attunement: true, attunement_detail: null,
+      document: srd2024Document,
+    };
+    expect(mapOpen5eV2MagicItem(boots, new Map()).worn_slot).toBe("feet");
+    expect(mapOpen5eV2MagicItem({ ...boots, name: "Orb of Dragonkind" }, new Map()).worn_slot).toBeNull();
+  });
 });
 
 describe("shield, ammunition and magic armor classification (#956)", () => {

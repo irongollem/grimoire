@@ -6529,6 +6529,7 @@ export type Database = {
           image_focal_point: Json | null
           image_url: string | null
           is_arcane_focus: boolean
+          is_ration: boolean
           item_type: string
           mastery: string | null
           mechanics: Json
@@ -6557,6 +6558,7 @@ export type Database = {
           versatile_damage: string | null
           weapon_range: string | null
           weight: number | null
+          worn_slot: Database["public"]["Enums"]["inventory_slot"] | null
         }
         Insert: {
           ai_provenance?: Json | null
@@ -6579,6 +6581,7 @@ export type Database = {
           image_focal_point?: Json | null
           image_url?: string | null
           is_arcane_focus?: boolean
+          is_ration?: boolean
           item_type?: string
           mastery?: string | null
           mechanics?: Json
@@ -6607,6 +6610,7 @@ export type Database = {
           versatile_damage?: string | null
           weapon_range?: string | null
           weight?: number | null
+          worn_slot?: Database["public"]["Enums"]["inventory_slot"] | null
         }
         Update: {
           ai_provenance?: Json | null
@@ -6629,6 +6633,7 @@ export type Database = {
           image_focal_point?: Json | null
           image_url?: string | null
           is_arcane_focus?: boolean
+          is_ration?: boolean
           item_type?: string
           mastery?: string | null
           mechanics?: Json
@@ -6657,6 +6662,7 @@ export type Database = {
           versatile_damage?: string | null
           weapon_range?: string | null
           weight?: number | null
+          worn_slot?: Database["public"]["Enums"]["inventory_slot"] | null
         }
         Relationships: [
           {
@@ -7235,6 +7241,7 @@ export type Database = {
           image_focal_point: Json | null
           image_url: string | null
           is_arcane_focus: boolean
+          is_ration: boolean
           item_type: string
           mastery: string | null
           mechanics: Json
@@ -7261,6 +7268,7 @@ export type Database = {
           versatile_damage: string | null
           weapon_range: string | null
           weight: number | null
+          worn_slot: Database["public"]["Enums"]["inventory_slot"] | null
         }
         Insert: {
           armor?: Json | null
@@ -7279,6 +7287,7 @@ export type Database = {
           image_focal_point?: Json | null
           image_url?: string | null
           is_arcane_focus?: boolean
+          is_ration?: boolean
           item_type?: string
           mastery?: string | null
           mechanics?: Json
@@ -7305,6 +7314,7 @@ export type Database = {
           versatile_damage?: string | null
           weapon_range?: string | null
           weight?: number | null
+          worn_slot?: Database["public"]["Enums"]["inventory_slot"] | null
         }
         Update: {
           armor?: Json | null
@@ -7323,6 +7333,7 @@ export type Database = {
           image_focal_point?: Json | null
           image_url?: string | null
           is_arcane_focus?: boolean
+          is_ration?: boolean
           item_type?: string
           mastery?: string | null
           mechanics?: Json
@@ -7349,6 +7360,7 @@ export type Database = {
           versatile_damage?: string | null
           weapon_range?: string | null
           weight?: number | null
+          worn_slot?: Database["public"]["Enums"]["inventory_slot"] | null
         }
         Relationships: []
       }
@@ -17231,6 +17243,7 @@ export type Database = {
           image_focal_point: Json | null
           image_url: string | null
           is_arcane_focus: boolean
+          is_ration: boolean
           item_type: string
           mastery: string | null
           mechanics: Json
@@ -17259,6 +17272,7 @@ export type Database = {
           versatile_damage: string | null
           weapon_range: string | null
           weight: number | null
+          worn_slot: Database["public"]["Enums"]["inventory_slot"] | null
         }[]
         SetofOptions: {
           from: "*"

@@ -1,15 +1,10 @@
 /**
- * Where an item is worn on the paper doll: the one rule for the seven slots an
- * item reaches by its words (head, neck, shoulders, hands, waist, feet, clothes).
+ * Where an item is worn on the paper doll (#1305). The seven slots an item reaches (head, neck, shoulders, hands,
+ * waist, feet, clothes) are a field of the item, `worn_slot`; nothing is recognised by name at runtime.
  *
- * An item is worn where it says so, in this order of authority:
- *  1. an explicit slot-id tag ("feet") is the DM's word and wins outright;
- *  2. a tag or the subtype that is one of the slot's words ("boots", "helm");
- *  3. its name, for wondrous items and gear only ("Boots of the Winterlands"),
- *     so a "Belt Pouch" weapon or a potion labelled "Boots of Speed" is never worn.
- *
- * `NAME_TERMS` is also the list the seed script and its SQL twin tag library rows
- * with (`src/lib/library/slotTags.ts`), so it must not change on its own.
+ * Words only come in once, when an item is created from text that does not say where it is worn (a library import,
+ * the seed, a generated item): `deriveWornSlot` reads them and the result is stored. The editor shows that result
+ * as a suggestion the DM can change.
  */
 import type { InventorySlot } from "@/types/inventory.types";
 
@@ -42,33 +37,22 @@ export const WORN_SLOT_EXAMPLES: Record<WornSlot, string> = {
   clothes: "Robes, vestments and clothes",
 };
 
-/** What the seed and its SQL twin tag by. Insertion order is `SLOT_TAG_ORDER`. */
-export const NAME_TERMS = {
+/** The words that place an item on a slot. Only `deriveWornSlot` reads them. */
+const SLOT_WORDS: Record<WornSlot, readonly string[]> = {
+  head: ["helms?", "hats?", "circlets?", "headbands?", "crowns?", "diadems?", "goggles", "eyes of", "lenses", "helmets?", "hoods?"],
   neck: ["amulets?", "necklaces?", "periapts?", "medallions?", "pendants?", "talismans?", "scarabs?", "brooch(?:es)?"],
-  shoulders: ["cloaks?", "capes?", "mantles?", "wings of flying"],
-  feet: ["boots", "slippers?"],
+  shoulders: ["cloaks?", "capes?", "mantles?", "wings of flying", "pauldrons"],
   hands: ["gloves", "gauntlets", "bracers"],
-  waist: ["belts?", "girdles?"],
-  head: ["helms?", "hats?", "circlets?", "headbands?", "crowns?", "diadems?", "goggles", "eyes of", "lenses"],
-  clothes: ["robes?", "vestments?", "clothes"],
-} as const satisfies Record<WornSlot, readonly string[]>;
-
-/** Further words that place an item on the doll but are not part of the seed's list. */
-const EXTRA_WORDS: Record<WornSlot, readonly string[]> = {
-  head: ["helmets?", "hoods?"],
-  neck: [],
-  shoulders: ["pauldrons"],
-  hands: [],
-  waist: ["sash(?:es)?"],
-  feet: ["shoes", "sandals", "footwear"],
-  clothes: ["clothing"],
+  waist: ["belts?", "girdles?", "sash(?:es)?"],
+  feet: ["boots", "slippers?", "shoes", "sandals", "footwear"],
+  clothes: ["robes?", "vestments?", "clothes", "clothing"],
 };
 
-/** Only these kinds of item are worn by name. */
+/** Only these kinds of item are worn by name; a "Belt Pouch" weapon or a "Boots of Speed" potion never is. */
 const WORN_BY_NAME_TYPES: ReadonlySet<string> = new Set(["wondrous_item", "gear"]);
 
 const COMPILED = WORN_SLOTS.map((slot) => {
-  const alternation = [...NAME_TERMS[slot], ...EXTRA_WORDS[slot]].join("|");
+  const alternation = SLOT_WORDS[slot].join("|");
   return {
     slot,
     whole: new RegExp(`^(?:${alternation})$`, "i"),
@@ -76,44 +60,43 @@ const COMPILED = WORN_SLOTS.map((slot) => {
   };
 });
 
-export interface WornSlotSubject {
+export function isWornSlot(slot: string): slot is WornSlot {
+  return (WORN_SLOTS as readonly string[]).includes(slot);
+}
+
+export interface WornSlotSource {
   name: string;
   item_type: string;
   subtype?: string | null;
   tags: readonly string[];
 }
 
-function isWornSlot(tag: string): tag is WornSlot {
-  return (WORN_SLOTS as readonly string[]).includes(tag);
-}
-
-/** The slot a DM set on the item by tag, if any. */
-export function explicitWornSlot(tags: readonly string[]): WornSlot | null {
-  return tags.find(isWornSlot) ?? null;
-}
-
-/** The tags with the worn-on slot replaced (or removed, for null), other tags and their order kept. */
-export function withWornSlot(tags: readonly string[], slot: WornSlot | null): string[] {
-  const rest = tags.filter((t) => !isWornSlot(t));
-  return slot ? [...rest, slot] : rest;
-}
-
-/** Every doll slot the item is worn on. */
-export function wornSlotsOf(item: WornSlotSubject): WornSlot[] {
-  const explicit = item.tags.filter(isWornSlot);
-  if (explicit.length > 0) return WORN_SLOTS.filter((s) => explicit.includes(s));
+/**
+ * The slot an item described only in words is worn on, for an item being created from outside text: a tag or the
+ * subtype that is a slot word ("boots", "helm"), else its name for wondrous items and gear ("Boots of the
+ * Winterlands"). An item that fits several takes the first in the doll's order, so a "Winter Cloak" tagged as
+ * clothing is worn on the shoulders. Null when no word places it.
+ */
+export function deriveWornSlot(item: WornSlotSource): WornSlot | null {
   const subtype = item.subtype ?? "";
   const byName = WORN_BY_NAME_TYPES.has(item.item_type);
-  return COMPILED.filter(
+  const hit = COMPILED.find(
     ({ whole, within }) =>
       item.tags.some((t) => whole.test(t.trim())) || within.test(subtype) || (byName && within.test(item.name)),
-  ).map(({ slot }) => slot);
+  );
+  return hit?.slot ?? null;
 }
 
-/** Whether the item may be put in the slot. Body and ring go by type; hands and the extra slots take anything. */
+/** What the doll asks of an item: its type, and the slot it says it is worn on. */
+export interface WornSlotSubject {
+  item_type: string;
+  worn_slot?: InventorySlot | null;
+}
+
+/** Whether the item may be put in the slot. Body and ring go by type; a worn slot goes by the item's `worn_slot`; hands and the extra slots take anything. */
 export function itemFitsSlot(item: WornSlotSubject, slot: InventorySlot): boolean {
   if (slot === "body") return item.item_type === "armor";
   if (slot === "ring") return item.item_type === "ring";
-  if (isWornSlot(slot)) return wornSlotsOf(item).includes(slot);
+  if (isWornSlot(slot)) return item.worn_slot === slot;
   return true;
 }

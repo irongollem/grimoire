@@ -376,6 +376,12 @@ describe("mapExtractedLocation", () => {
 // ── Items ────────────────────────────────────────────────────────────────────
 
 describe("mapExtractedItem", () => {
+  // Bug caught: an imported "Cloak of the Stag" got no worn_slot, so it fitted no doll slot until the DM set it by hand (#1305).
+  it("sets worn_slot from the printed name once", () => {
+    expect(mapExtractedItem({ name: "Cloak of the Stag", item_type: "wondrous_item" }, CAMPAIGN_ID, PROVENANCE).row.worn_slot).toBe("shoulders");
+    expect(mapExtractedItem({ name: "Orb of Stars", item_type: "wondrous_item" }, CAMPAIGN_ID, PROVENANCE).row.worn_slot).toBeNull();
+  });
+
   // Regression, kept at the mapper level rather than only on `resolveEnum`:
   // "very rare" contains "rare" and "uncommon" contains "common", so a
   // first-match scan silently downgraded both. The helper is covered in

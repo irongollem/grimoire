@@ -33,15 +33,15 @@ export interface WildShapeRules {
   tempHpOnShape: number;
   /** 2024 Circle of the Moon (level 3+): AC is at least 13 + WIS mod. null otherwise. */
   acFloor: number | null;
-  /** Bonus action: always in 2024; 2014 only for Circle of the Moon. */
+  /** Bonus action: always in 2024; 2014 only with Combat Wild Shape. */
   bonusAction: boolean;
   /** floor(druidLevel / 2), both editions. */
   durationHours: number;
-  /** 2014 Circle of the Moon, level 2+: Combat Wild Shape slot healing. */
+  /** 2014 Combat Wild Shape: slot healing. */
   slotHealing: boolean;
   /** 2024, druid level 5+. */
   wildResurgence: boolean;
-  /** 2014 Circle of the Moon, level 10+: Elemental Wild Shape. */
+  /** 2014 Elemental Wild Shape. */
   elementalForms: boolean;
   /** 2024, druid level 20: Evergreen Wild Shape. */
   evergreen: boolean;
@@ -50,13 +50,16 @@ export interface WildShapeRules {
 export function wildShapeRules(input: {
   edition: RulesetKey;
   druidLevel: number;
-  isCircleOfMoon: boolean;
+  /** Holds the Circle Forms unlock: the Moon CR, temp hit points and AC floor. Holding the feature is the level gate. */
+  circleForms: boolean;
+  /** Holds the Combat Wild Shape unlock (2014): bonus action and slot healing. */
+  combatWildShape: boolean;
+  /** Holds the Elemental Wild Shape unlock (2014). */
+  elementalWildShape: boolean;
   wisMod: number;
 }): WildShapeRules {
-  const { edition, druidLevel: L, isCircleOfMoon, wisMod } = input;
+  const { edition, druidLevel: L, circleForms: moon, combatWildShape, elementalWildShape, wisMod } = input;
   const is2024 = edition === "2024";
-  // 2014 Moon gets Circle Forms at 2; 2024 Moon at 3.
-  const moon = isCircleOfMoon && L >= (is2024 ? 3 : 2);
   const baseCr = L < 4 ? 0.25 : L < 8 ? 0.5 : 1;
   const moonCr = is2024 ? Math.floor(L / 3) : Math.max(1, Math.floor(L / 3));
 
@@ -76,11 +79,11 @@ export function wildShapeRules(input: {
     hpModel: is2024 ? "own" : "beast",
     tempHpOnShape: is2024 && L >= 2 ? (moon ? 3 * L : L) : 0,
     acFloor: is2024 && moon ? 13 + wisMod : null,
-    bonusAction: is2024 || isCircleOfMoon,
+    bonusAction: is2024 || combatWildShape,
     durationHours: Math.floor(L / 2),
-    slotHealing: !is2024 && isCircleOfMoon && L >= 2,
+    slotHealing: !is2024 && combatWildShape,
     wildResurgence: is2024 && L >= 5,
-    elementalForms: !is2024 && isCircleOfMoon && L >= 10,
+    elementalForms: !is2024 && elementalWildShape,
     evergreen: is2024 && L >= 20,
   };
 }
@@ -100,7 +103,9 @@ export function wildShapeRulesFor(
   return wildShapeRules({
     edition,
     druidLevel: profile.druidLevel,
-    isCircleOfMoon: profile.isCircleOfMoon,
+    circleForms: profile.circleForms,
+    combatWildShape: profile.combatWildShape,
+    elementalWildShape: profile.elementalWildShape,
     wisMod: wis === null || wis === undefined ? 0 : abilityMod(wis),
   });
 }
@@ -112,7 +117,10 @@ export interface DruidProfile {
   isDruid: boolean;
   /** Levels in the Druid CLASS, not the character's total level. 0 if none. */
   druidLevel: number;
-  isCircleOfMoon: boolean;
+  /** The druid class's features carry the Circle Forms unlock (Circle of the Moon, or any homebrew circle that grants it). */
+  circleForms: boolean;
+  combatWildShape: boolean;
+  elementalWildShape: boolean;
 }
 
 /**
@@ -138,8 +146,10 @@ export function druidProfile(
   return {
     isDruid: !!druidRow,
     druidLevel: druidRow?.levels ?? 0,
-    // Stays on the name: a subclass may be free text with no definition to hold a flag (#934).
-    isCircleOfMoon: (druidRow?.subclass_name ?? "").toLowerCase().includes("moon"),
+    // Read from what the class grants, never from the subclass's name (#1305).
+    circleForms: !!druidRow && holdsUnlock(druidRow.features, "circle_forms", edition),
+    combatWildShape: !!druidRow && holdsUnlock(druidRow.features, "combat_wild_shape", edition),
+    elementalWildShape: !!druidRow && holdsUnlock(druidRow.features, "elemental_wild_shape", edition),
   };
 }
 

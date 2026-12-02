@@ -204,8 +204,8 @@ const usesView = computed(() => {
 
 const isSpellcasting = computed(() => {
   if (!isClassGrant(granted.grant)) return false;
-  const name = feature.value.name.toLowerCase();
-  return name.includes("spellcasting") || name === "pact magic";
+  // What the feature does, not what it is called: "Potent Spellcasting" casts nothing (#1305).
+  return (granted.mechanics.passive ?? []).some((e) => e.kind === "unlocks" && e.system === "spellcasting");
 });
 
 const canExpand = computed(() => !isSpellcasting.value && !!description.value);

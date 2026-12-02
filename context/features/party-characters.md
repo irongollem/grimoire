@@ -1283,7 +1283,7 @@ A rule is gated by a feature the character holds, never by what a class is calle
 
 - **Innate Sorcery** boosts the spells of the class row that holds the pool, by `character_classes.id` (`innateSorceryBoosts`, `PlayerMySpells` `sorceryClassId`), so a multiclass character's other spells are not boosted.
 - **A spellbook** is a class whose feature map grants an `unlocks: spellbook` row by the level (the Wizard's Spellcasting row in both editions; `mapsUnlock`). The level-up wizard no longer counts it by the name "Wizard": the picks owed come from `required_level_up_spell_choices` (6 at level 1, 2 a level after), and a spellbook shows no "spells known" total.
-- **Still on a name, on purpose:** `PlayerBestiaryView` `isRanger` (whether the Wild Forms tab also shows for a ranger: no feature says it) and Circle of the Moon (`druidProfile`, a subclass that may be free text).
+- **Nothing is recognised by its name any more (#1305 wave 1, 2 Dec 2026).** Circle of the Moon is three unlocks on its features (`circle_forms`, `combat_wild_shape`, `elemental_wild_shape`, read by `druidProfile`), so a homebrew circle gets the same rules by carrying them; the Spellcasting and Pact Magic features carry `unlocks: spellcasting`, which is what links their card to the spells page (the name match also caught Potent Spellcasting); the Wild Forms tab no longer opens for every Ranger (the companion templates it was for were never built; pinned forms still open it).
 
 ## Shapeshifter Disguise Feature
 

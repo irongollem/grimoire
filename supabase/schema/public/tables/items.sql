@@ -53,10 +53,13 @@ CREATE TABLE public.items (
     armor jsonb,
     mechanics jsonb DEFAULT '{}'::jsonb NOT NULL,
     bases jsonb,
+    worn_slot public.inventory_slot,
+    is_ration boolean DEFAULT false NOT NULL,
     CONSTRAINT items_armor_object CHECK (((armor IS NULL) OR (jsonb_typeof(armor) = 'object'::text))),
     CONSTRAINT items_bases_shape CHECK (((bases IS NULL) OR ((jsonb_typeof(bases) = 'object'::text) AND (jsonb_typeof((bases -> 'items'::text)) = 'array'::text) AND (jsonb_array_length((bases -> 'items'::text)) > 0)))),
     CONSTRAINT items_mechanics_object CHECK ((jsonb_typeof(mechanics) = 'object'::text)),
-    CONSTRAINT items_ruleset_check CHECK (((ruleset IS NULL) OR (ruleset = ANY (ARRAY['2014'::text, '2024'::text]))))
+    CONSTRAINT items_ruleset_check CHECK (((ruleset IS NULL) OR (ruleset = ANY (ARRAY['2014'::text, '2024'::text])))),
+    CONSTRAINT items_worn_slot_is_worn CHECK ((worn_slot = ANY (ARRAY['head'::public.inventory_slot, 'neck'::public.inventory_slot, 'shoulders'::public.inventory_slot, 'hands'::public.inventory_slot, 'waist'::public.inventory_slot, 'feet'::public.inventory_slot, 'clothes'::public.inventory_slot])))
 );
 
 --
@@ -183,9 +186,19 @@ COMMENT ON COLUMN public.items.content IS 'In-world written content (Tiptap JSON
 COMMENT ON COLUMN public.items.content_player_writable IS 'When true, campaign members may append item_entries to this item.';
 
 --
+-- Name: COLUMN items.is_ration; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.items.is_ration IS 'One unit is a day''s food for one traveller (setting out, #1102).';
+
+--
 -- Name: COLUMN items.mechanics; Type: COMMENT; Schema: public; Owner: -
 --
 COMMENT ON COLUMN public.items.mechanics IS '{passive: [...]}: what it does while worn (and attuned, where an effect asks it), in the engine''s vocabulary. A player''s vault read leaves it out until every copy they carry is identified; that keeps the sheet honest and is no secret for a copy of a library item, whose row everyone may read.';
+
+--
+-- Name: COLUMN items.worn_slot; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.items.worn_slot IS 'The paper-doll slot the item is worn in (head, neck, shoulders, hands, waist, feet, clothes); null when it is not worn there. Armour and rings go by item_type.';
 
 --
 -- Name: TABLE items; Type: ACL; Schema: public; Owner: -

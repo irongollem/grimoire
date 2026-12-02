@@ -196,7 +196,7 @@ const { data: discoveries } = usePlayerDiscoveries(() => member.id);
 const { data: pinnedForms } = usePinnedForms();
 
 const memberId = computed(() => member.id);
-const { isDruid, isCircleOfMoon, rules } = useWildshapeDruid(memberId, () => member);
+const { isDruid, hasCircleForms, rules } = useWildshapeDruid(memberId, () => member);
 
 const activeWildshape = computed<WildshapeState | null>(() => (member.wildshape_state as WildshapeState | null) ?? null);
 
@@ -238,7 +238,7 @@ const canWildshape = computed(() => canSpend(1));
 /** The edition facts a player reads at a glance: cap, movement, action type, duration. */
 const wildshapeFacts = computed(() => {
   const r = rules.value;
-  const parts = [`Max CR ${wildshapeCrDisplay(r.maxCr)}${isCircleOfMoon.value ? " (Moon)" : ""}`];
+  const parts = [`Max CR ${wildshapeCrDisplay(r.maxCr)}${hasCircleForms.value ? " (Circle Forms)" : ""}`];
   if (!r.flyAllowed && !r.swimAllowed) parts.push("No flying or swimming");
   else if (!r.flyAllowed) parts.push("No flying");
   else if (!r.swimAllowed) parts.push("No swimming");

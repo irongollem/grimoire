@@ -39,21 +39,31 @@ describe("useInventorySlots", () => {
     add.mockReset();
   });
 
-  it("fits a wondrous item to the slot its library tag names", () => {
+  it("fits a wondrous item to the slot its worn_slot names", () => {
     const { candidatesForSlot } = setup(
       [inv({ id: "i1", item_id: "v1", name: "Cloak of Protection" })],
-      [{ id: "v1", item_type: "wondrous_item", subtype: "Wondrous Item", tags: ["shoulders"] }],
+      [{ id: "v1", item_type: "wondrous_item", subtype: "Wondrous Item", tags: [], worn_slot: "shoulders" }],
     );
     expect(candidatesForSlot("shoulders").map((i) => i.name)).toEqual(["Cloak of Protection"]);
     expect(candidatesForSlot("feet")).toEqual([]);
   });
 
-  it("fits an untagged vault item named for boots to the feet", () => {
+  // Bug caught: the name still deciding at runtime, so an item the DM left Not worn was offered for the feet.
+  it("does not fit an item named for boots to the feet while its worn_slot is null", () => {
     const { candidatesForSlot } = setup(
       [inv({ id: "i1", item_id: "v1", name: "Boots of the Winterlands" })],
-      [{ id: "v1", item_type: "wondrous_item", subtype: null, tags: [], name: "Boots of the Winterlands" }],
+      [{ id: "v1", item_type: "wondrous_item", subtype: null, tags: [], name: "Boots of the Winterlands", worn_slot: null }],
     );
-    expect(candidatesForSlot("feet").map((i) => i.name)).toEqual(["Boots of the Winterlands"]);
+    expect(candidatesForSlot("feet")).toEqual([]);
+  });
+
+  it("fits an item to a slot its name never mentions, by worn_slot (the catalogue entry carries it too)", () => {
+    const { candidatesForSlot } = setup(
+      [inv({ id: "i1", item_id: null, name: "Stormcrown" })],
+      [],
+      [{ id: "c1", name: "Stormcrown", item_type: "wondrous_item", subtype: null, tags: [], worn_slot: "head" }],
+    );
+    expect(candidatesForSlot("head").map((i) => i.name)).toEqual(["Stormcrown"]);
   });
 
   it("opens an empty slot even when nothing fits, so the modal can say what goes there", () => {

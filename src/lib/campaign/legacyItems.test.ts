@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { upgradeItemArmor } from "./legacyItems";
+import { upgradeItemArmor, upgradeItemWornSlot } from "./legacyItems";
 
 const armor = (armor_class: unknown, over: Record<string, unknown> = {}) => upgradeItemArmor({ id: "i", name: "Coat", item_type: "armor", armor_class, ...over });
 
@@ -32,5 +32,24 @@ describe("upgradeItemArmor", () => {
     expect(armor(null)).toEqual({ id: "i", name: "Coat", item_type: "armor" });
     const current = { id: "i", name: "Coat" };
     expect(upgradeItemArmor(current)).toBe(current);
+  });
+});
+
+describe("upgradeItemWornSlot", () => {
+  it("turns a slot tag into worn_slot and drops the tag, keeping the other tags (an old bundle's Boots lost their slot on import)", () => {
+    expect(upgradeItemWornSlot({ name: "Boots", tags: ["magic", "feet"] })).toEqual({ name: "Boots", tags: ["magic"], worn_slot: "feet" });
+  });
+
+  it("takes the first slot in the doll's order when several tags name one", () => {
+    expect(upgradeItemWornSlot({ tags: ["feet", "head"] })).toMatchObject({ worn_slot: "head", tags: [] });
+  });
+
+  it("keeps a worn_slot the file already has", () => {
+    expect(upgradeItemWornSlot({ tags: ["feet"], worn_slot: "hands" })).toMatchObject({ worn_slot: "hands", tags: [] });
+  });
+
+  it("returns an item with no slot tag as it is, and never reads its name", () => {
+    const plain = { name: "Boots of Speed", tags: ["magic"] };
+    expect(upgradeItemWornSlot(plain)).toBe(plain);
   });
 });

@@ -9,6 +9,7 @@ import {
 import type { Open5eDocumentRef } from "@/lib/library/open5eApi";
 import type { ItemArmor, ItemMechanics } from "@/types/itemRules.types";
 import type { ItemInsert, ItemType, ItemRarity, WeaponProperty, WeaponMasteryProperty } from "@/types/item.types";
+import { deriveWornSlot } from "@/lib/inventory/wornSlot";
 import { baseGearCost, baseGearWeight } from "@/lib/library/baseGear";
 import { WEAPON_PROPERTIES, WEAPON_MASTERY_PROPERTIES } from "@/types/item.types";
 import type { AmmoTag } from "@/rules/ammunition";
@@ -326,6 +327,8 @@ export function mapOpen5eV2MagicItem(
     ...baseItem(record, documentMetadata),
     item_type: itemType,
     subtype: record.category.name,
+    // Open5e says only "Wondrous Item"; where it is worn is read from its name once, here (#1305).
+    worn_slot: deriveWornSlot({ name: record.name, item_type: itemType, subtype: record.category.name, tags: [] }),
     rarity: mapRarity(record.rarity.name),
     requires_attunement: record.requires_attunement,
     attunement_requirements: record.attunement_detail?.trim() || null,

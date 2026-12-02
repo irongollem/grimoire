@@ -2,6 +2,7 @@ import type { ItemAiGenerated } from "@/ai/types";
 import { isWeaponType, type ItemInsert } from "@/types/item.types";
 import { vetGeneratedItemRules } from "@/ai/itemRulesPrompt";
 import type { ItemArmor } from "@/types/itemRules.types";
+import { deriveWornSlot } from "@/lib/inventory/wornSlot";
 import { toTiptapJson } from "@/lib/tiptap/markdownToTiptap";
 
 /** An armour kind goes only on an item of that type: a shield's bonus on a "armor" row, or body armour on a ring, would wear as something it is not. */
@@ -18,6 +19,8 @@ export function generatedItemPayload(result: ItemAiGenerated, campaignId: string
     name: result.name,
     item_type: result.item_type,
     subtype: result.subtype ?? null,
+    // The model names the item; where it is worn is read from the words once, here (#1305).
+    worn_slot: deriveWornSlot({ name: result.name, item_type: result.item_type, subtype: result.subtype ?? null, tags: result.tags ?? [] }),
     rarity: result.rarity,
     requires_attunement: result.requires_attunement ?? false,
     attunement_requirements: result.attunement_requirements ?? null,

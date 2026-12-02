@@ -75,7 +75,8 @@ import CharacterFeatureGroup from "@/components/features/CharacterFeatureGroup.v
 import { pickIdsOf, spellPickIdsOf, type PickNames } from "@/components/features/featurePicks";
 import { useFeaturesByIds } from "@/composables/rules/useFeatures";
 import { useSpellsByIds } from "@/composables/spells/useSpellsByIds";
-import { isClassGrant, type GrantedFeature, type ResourcePool } from "@/rules/features/characterFeatures";
+import { isClassGrant, isFightingStyleOptionFeature, type GrantedFeature, type ResourcePool } from "@/rules/features/characterFeatures";
+import { isFightingStyleChoice } from "@/rules/features/fightingStyle";
 import type { Remaining } from "@/rules/features/uses";
 
 /**
@@ -108,9 +109,15 @@ interface ClassGroup {
 
 const classGroups = computed<ClassGroup[]>(() => {
   const groups = new Map<string, ClassGroup>();
+  // A class that has its Fighting Style card shows the pick there; the style's own card would say it twice (#1391).
+  const classesWithStyleCard = new Set<string>();
+  for (const g of granted) {
+    if (isClassGrant(g.grant) && g.mechanics.choices?.some(isFightingStyleChoice) === true) classesWithStyleCard.add(g.grant.className);
+  }
   for (const g of granted) {
     // A species' traits are shown with the racial traits, not under a class.
     if (!isClassGrant(g.grant)) continue;
+    if (isFightingStyleOptionFeature(g.feature.id) && classesWithStyleCard.has(g.grant.className)) continue;
     const existing = groups.get(g.grant.className);
     if (existing) {
       existing.features.push(g);

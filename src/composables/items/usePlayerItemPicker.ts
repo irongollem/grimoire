@@ -23,6 +23,7 @@ export function projectionIndexEntry(item: Item): ItemIndexEntry {
     source_record_key: item.source_record_key ?? null,
     image_url: item.image_url,
     bases: item.bases,
+    worn_slot: item.worn_slot,
     is_shared: false,
     campaign_id: item.campaign_id,
     user_id: item.user_id,

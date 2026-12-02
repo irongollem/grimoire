@@ -45,7 +45,7 @@
       <p class="detail-section-label">Wildshape</p>
       <div class="flex items-center gap-1.5">
         <span class="text-caption-sm text-muted-foreground">Max CR {{ wildshapeCrDisplay }}</span>
-        <span v-if="isCircleOfMoon" class="text-label px-1 py-0.5 rounded border border-primary/40 text-primary bg-primary/10">MOON</span>
+        <span v-if="hasCircleForms" class="text-label px-1 py-0.5 rounded border border-primary/40 text-primary bg-primary/10">Circle Forms</span>
         <button
           ref="triggerRef"
           type="button"
@@ -165,7 +165,7 @@ const abilityCheckBonus = computed(() => {
 
 const {
   isDruid,
-  isCircleOfMoon,
+  hasCircleForms,
   rules,
   maxCrDisplay: wildshapeCrDisplay,
 } = useWildshapeDruid(memberId, () => member);

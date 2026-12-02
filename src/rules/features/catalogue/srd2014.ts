@@ -641,7 +641,17 @@ export const SRD_2014_FEATURES: FeatureCatalogue = {
 
   // Wizard
   // A spellbook (#911 wave 9): the class learns two spells into it each level, whatever the class is called.
-  "srd_wizard_spellcasting": { passive: [{ kind: "unlocks", system: "spellbook" }] },
+  "srd_wizard_spellcasting": {
+    passive: [{ kind: "unlocks", system: "spellcasting" }, { kind: "unlocks", system: "spellbook" }],
+  },
+  // Casting spells at all (#1305): what the sheet reads to link the feature to the spells page, never its name.
+  "srd_bard_spellcasting": { passive: [{ kind: "unlocks", system: "spellcasting" }] },
+  "srd_cleric_spellcasting": { passive: [{ kind: "unlocks", system: "spellcasting" }] },
+  "srd_druid_spellcasting": { passive: [{ kind: "unlocks", system: "spellcasting" }] },
+  "srd_paladin_spellcasting": { passive: [{ kind: "unlocks", system: "spellcasting" }] },
+  "srd_ranger_spellcasting": { passive: [{ kind: "unlocks", system: "spellcasting" }] },
+  "srd_sorcerer_spellcasting": { passive: [{ kind: "unlocks", system: "spellcasting" }] },
+  "srd_warlock_pact-magic": { passive: [{ kind: "unlocks", system: "spellcasting" }] },
   "srd_wizard_ability-score-improvement": asiFeature,
   "srd_wizard_arcane-recovery": {
     activation: "special",
