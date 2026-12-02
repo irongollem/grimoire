@@ -12,6 +12,7 @@ const row = (over: Partial<FeatureText> = {}): FeatureText => ({
   toggle: null,
   activation: null,
   species: null,
+  attunement: null,
   ...over,
 });
 const once: CuratedUses = {

@@ -6,7 +6,7 @@
  *   uses     `mechanics.uses`, how often the row can be used (wave 3; brief: scripts/features/READING-uses.md)
  *   spells   `mechanics.grants.spells`, the named spells the row gives (wave 4; brief: scripts/features/READING-spells.md)
  *
- *   npm run features:rules -- worklist --rule <passive|uses|spells> --out <file.json> [--all] [--kinds feat,background_feature]
+ *   npm run features:rules -- worklist --rule <passive|uses|spells> --out <file.json> [--all] [--kinds feat,background_feature | --kinds item]
  *       The library rows (`class_features`, kinds feature and species_trait, `user_id is null`) that lack the rule, each
  *       with its plain text. Without --all, only rows whose text names something the pass can write.
  *
@@ -16,6 +16,9 @@
  *   npm run features:rules -- sql --rule <...> --a <reading.json> --b <reading.json> [--settled <file.json>] --out <body.sql>
  *       The migration body for the entries both readings agree on (or a person settled). Nothing is written to any
  *       database: the migration carries the data, so it reaches production with a push like any other change.
+ *
+ * `--kinds item` reads `library_items` instead (#1305 wave 6), for the passive pass only: an item's effects hold while it is
+ * attuned, or equipped when it needs no attunement.
  *
  * Local stack only: the library is the same shared content everywhere (its row ids match production's).
  */
@@ -27,6 +30,7 @@ import * as passives from "./curatedPassives.ts";
 import * as spellsPass from "./curatedSpells.ts";
 import * as uses from "./curatedUses.ts";
 import { FEATURE_KINDS } from "../../src/rules/features/mechanics.types.ts";
+import { itemTexts, type ItemRow } from "./libraryRows.ts";
 import { featureTexts, type CheckReport, type FeatureRow, type FeatureText, type SpeciesRow } from "./libraryRows.ts";
 
 const PAGE = 1000;
@@ -102,12 +106,20 @@ async function main(): Promise<void> {
   const [command] = positionals;
   const rule = values.rule;
   if (rule !== "passive" && rule !== "uses" && rule !== "spells") throw new Error("Say --rule passive, uses or spells.");
-  const { features, species } = await libraryOf(resolveServiceTarget(false), values.kinds);
+  const items = values.kinds === "item";
+  if (items && rule !== "passive") throw new Error("--kinds item reads only --rule passive: items carry no uses or spell grants yet.");
+  const target = resolveServiceTarget(false);
+  const { features, species } = items ? { features: [], species: [] } : await libraryOf(target, values.kinds);
+  const itemRows = items ? await readAll<ItemRow>(target, "library_items", "select=id,name,item_type,rarity,requires_attunement,source,ruleset,description,mechanics") : [];
+  /** The rows a pass reads, before its own filter: every library item, or every feature row of the kinds asked for. */
+  const allTexts = (): FeatureText[] => (items ? itemTexts(itemRows) : featureTexts(features, species));
   const toggles = new Set(features.flatMap((f) => (f.mechanics?.toggle?.key ? [f.mechanics.toggle.key] : [])));
 
   if (command === "worklist") {
     if (!values.out) throw new Error("worklist needs --out <file.json>.");
-    const list = worklistOf(rule, features, species, values.all);
+    const list = items
+      ? itemTexts(itemRows.filter((i) => i.mechanics?.passive === undefined)).filter((i) => values.all || PASSIVE_WORDS.test(i.text))
+      : worklistOf(rule, features, species, values.all);
     writeFileSync(values.out, `${JSON.stringify(list, null, 2)}\n`);
     const traits = list.filter((r) => r.kind === "species_trait").length;
     console.log(`${list.length} rows (${list.length - traits} features, ${traits} species traits) written to ${values.out}.`);
@@ -119,7 +131,7 @@ async function main(): Promise<void> {
     if (!values.a || !values.b) throw new Error(`${command} needs --a <reading.json> and --b <reading.json>.`);
     // Every library row, whatever it holds now: a reading is checked against the row's text, and `sql` only ever writes
     // a row that still lacks the rule.
-    const rows = new Map(featureTexts(features, species).map((r) => [r.id, r]));
+    const rows = new Map(allTexts().map((r) => [r.id, r]));
     const read = (path: string): unknown => JSON.parse(readFileSync(path, "utf8"));
     const settledRaw = values.settled ? read(values.settled) : {};
     let report: CheckReport;
@@ -130,7 +142,7 @@ async function main(): Promise<void> {
       const settled = settledRaw as passives.CuratedPassivesFile;
       report = passives.checkReadings(a, read(values.b) as passives.CuratedPassivesFile, rows, toggles, settled);
       const writes = passives.planWrites(report, a, settled);
-      [body, written] = [passives.writesSql(writes), writes.length];
+      [body, written] = [passives.writesSql(writes, items ? "library_items" : "class_features"), writes.length];
     } else if (rule === "spells") {
       const library = await readAll<spellsPass.LibrarySpell>(resolveServiceTarget(false), "library_spells", "select=id,name,ruleset,source");
       const a = read(values.a) as spellsPass.CuratedSpellsFile;

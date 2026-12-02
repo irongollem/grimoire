@@ -1,0 +1,4293 @@
+{
+ "srd_a5e_aerodite_the_autumn_queen_s_true_name": {
+  "verdict": "none",
+  "evidence": "This slip of parchment contains the magically bound name “Airy Nightengale” surrounded by shifting autumn leaves.",
+  "unsaid": null
+ },
+ "srd_a5e_angel_eyes": {
+  "verdict": "none",
+  "evidence": "Both the frame and lenses of these magnificent spectacles are made of the finest crystal.",
+  "unsaid": null
+ },
+ "srd_a5e_bubble_wand": {
+  "verdict": "none",
+  "evidence": "This slender timber wand has a wooden ring at its tip.",
+  "unsaid": null
+ },
+ "srd_a5e_circlet_of_the_apprentice": {
+  "verdict": "not_simple",
+  "evidence": "While attuned to this circlet, you gain a +1 bonus to all _saving throws_ .",
+  "unsaid": null
+ },
+ "srd_a5e_devil_s_eye_ring": {
+  "verdict": "effects",
+  "evidence": "While you are wearing the ring and it is uncovered, you have _disadvantage_  on Persuasion checks but gain an expertise die on Intimidation checks.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "sense",
+    "sense": "darkvision",
+    "feet": 120,
+    "when": {
+     "equipped": true
+    }
+   },
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "check",
+     "skills": [
+      "persuasion"
+     ]
+    },
+    "mode": "disadvantage",
+    "when": {
+     "equipped": true
+    }
+   }
+  ]
+ },
+ "srd_a5e_dread_caduceus": {
+  "verdict": "effects",
+  "evidence": "You also have _disadvantage_  on initiative rolls as you are distracted by this tangible shifting within.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "initiative"
+    },
+    "mode": "disadvantage",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_a5e_earth_charm": {
+  "verdict": "none",
+  "evidence": "While wearing this charm you gain an expertise die on checks and _saving throws_  to avoid falling _prone_ , or you can break the charm to release its power, destroying it to activate one of the following effects.",
+  "unsaid": null
+ },
+ "srd_a5e_excalibur_s_scabbard": {
+  "verdict": "effects",
+  "evidence": "While wearing this longsword scabbard, you have resistance to piercing and slashing damage from nonmagical weapons.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "piercing"
+    ],
+    "unless": [
+     "magical"
+    ],
+    "when": {
+     "attuned": true
+    }
+   },
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "slashing"
+    ],
+    "unless": [
+     "magical"
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_a5e_faerie_love_letter": {
+  "verdict": "none",
+  "evidence": "This miniature private correspondence, which smells of floral perfume, is proof of a particularly scandalous dalliance between two noble fey which you can exploit for a favor.",
+  "unsaid": null
+ },
+ "srd_a5e_fellow_candlestick": {
+  "verdict": "none",
+  "evidence": "This golden candlestick is sentient but will only light when held by someone it is friendly with—perhaps that someone is you.",
+  "unsaid": null
+ },
+ "srd_a5e_gauntlets_of_summer": {
+  "verdict": "none",
+  "evidence": "These finely crafted gold-embossed white leather gauntlets are shaped to mimic the hooves of a stag.",
+  "unsaid": null
+ },
+ "srd_a5e_goblin_mask": {
+  "verdict": "effects",
+  "evidence": "You can see in dim light within 60 feet of you as if it were bright light, and in darkness as if it were dim light.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "sense",
+    "sense": "darkvision",
+    "feet": 60,
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_a5e_hand_of_the_night": {
+  "verdict": "none",
+  "evidence": "Thin ridges of ivory trace the fingers of this supple leather glove, yet they never restrict the movement or flexibility of the hand.",
+  "unsaid": null
+ },
+ "srd_a5e_heaven_s_roof_ring": {
+  "verdict": "none",
+  "evidence": "Awarded to those who have performed some great service to the cloud elves, this silver band of this ring is set with a flat gray stone etched with a wing.",
+  "unsaid": null
+ },
+ "srd_a5e_j_rngreipr": {
+  "verdict": "none",
+  "evidence": "These iron gauntlets are required in order to handle the mighty _Mjölnir_ .",
+  "unsaid": null
+ },
+ "srd_a5e_mask_of_relentless_fury": {
+  "verdict": "effects",
+  "evidence": "While wearing this mask, you can’t be _blinded_ , _charmed_ , or _frightened_ , and you are immune to any effect that could be avoided by averting your eyes, such as a _medusa’s_ _Petrifying Gaze_.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "condition_immunity",
+    "conditions": [
+     "Blinded",
+     "Charmed",
+     "Frightened"
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_a5e_mask_of_the_white_stag": {
+  "verdict": "none",
+  "evidence": "This white leather mask is shaped into the visage of a stag with golden horns.",
+  "unsaid": null
+ },
+ "srd_a5e_megingj_r": {
+  "verdict": "effects",
+  "evidence": "In addition, you have _advantage_  on Strength _ability checks_  and Strength _saving throws_ , and your Carrying Capacity is determined as if your size is Gargantuan(8 times as much as normal).",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "check",
+     "abilities": [
+      "str"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   },
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "abilities": [
+      "str"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_a5e_plague_doctor_s_mask": {
+  "verdict": "none",
+  "evidence": "This waxed leather mask covers an entire humanoid face and resembles the beak of a bird.",
+  "unsaid": null
+ },
+ "srd_a5e_raiment_of_the_devouring_king": {
+  "verdict": "none",
+  "evidence": "Ancient beyond meaning, the Devouring King known as Nyth’Zerogg spreads across the multiverse, infecting a plane with a portion of himself before consuming it.",
+  "unsaid": null
+ },
+ "srd_a5e_red_cloak_of_riding": {
+  "verdict": "effects",
+  "evidence": "While wearing this scarlet cloak, you gain a +2 bonus to AC but have _disadvantage_  on Insight and Perception checks.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "ac_bonus",
+    "add": [
+     {
+      "kind": "flat",
+      "value": 2
+     }
+    ],
+    "when": {
+     "equipped": true
+    }
+   },
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "check",
+     "skills": [
+      "insight"
+     ]
+    },
+    "mode": "disadvantage",
+    "when": {
+     "equipped": true
+    }
+   },
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "check",
+     "skills": [
+      "perception"
+     ]
+    },
+    "mode": "disadvantage",
+    "when": {
+     "equipped": true
+    }
+   }
+  ]
+ },
+ "srd_a5e_ring_of_battered_courage": {
+  "verdict": "effects",
+  "evidence": "While wearing this ring, you are immune to the _frightened_  condition.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "condition_immunity",
+    "conditions": [
+     "Frightened"
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_a5e_sail_of_the_black_opal": {
+  "verdict": "none",
+  "evidence": "Rumored to be crafted from the sailcloth of the notorious Black Opal, this heavy black canvas has been roughly sewn with human hair into a cloak.",
+  "unsaid": null
+ },
+ "srd_a5e_satyr_boots": {
+  "verdict": "none",
+  "evidence": "You gain an expertise die on Performance checks made to dance while you wear these finely-crafted boots.",
+  "unsaid": null
+ },
+ "srd_a5e_serveros_war_engine": {
+  "verdict": "none",
+  "evidence": "In size and shape this massive construct is not unlike a squat _hill giant_ —if hill giants were made of metal, leather, wood, and glass.",
+  "unsaid": null
+ },
+ "srd_a5e_shackle_of_the_ghostheart_covenant": {
+  "verdict": "not_simple",
+  "evidence": "The only way to end your attunement to this item is to cut off the limb it’s attached to, which the spirit takes it as tribute.",
+  "unsaid": null
+ },
+ "srd_a5e_spellcasting_symphony": {
+  "verdict": "none",
+  "evidence": "A noted bard created these flawless instruments to be exemplary examples of their kind.",
+  "unsaid": null
+ },
+ "srd_a5e_staff_of_gravity_bending": {
+  "verdict": "effects",
+  "evidence": "In addition, while holding it you gain a +2 bonus to _spell attack rolls_ .",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_bonus",
+    "test": {
+     "roll": "attack",
+     "with": "spell"
+    },
+    "add": [
+     {
+      "kind": "flat",
+      "value": 2
+     }
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_a5e_staff_of_the_web_tender": {
+  "verdict": "effects",
+  "evidence": "Additionally, while holding it you gain a +2 bonus to _spell attack rolls_ .",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_bonus",
+    "test": {
+     "roll": "attack",
+     "with": "spell"
+    },
+    "add": [
+     {
+      "kind": "flat",
+      "value": 2
+     }
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_a5e_subtle_mage_gloves": {
+  "verdict": "effects",
+  "evidence": "While wearing these gloves, you gain a +1 bonus to AC.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "ac_bonus",
+    "add": [
+     {
+      "kind": "flat",
+      "value": 1
+     }
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_a5e_that_which_spies_from_infinity_s_true_name": {
+  "verdict": "none",
+  "evidence": "This slip of parchment contains the magically bound name “Holtrathamogg” surrounded by eldritch symbols that defy all translation.",
+  "unsaid": null
+ },
+ "srd_a5e_the_song_of_creation": {
+  "verdict": "none",
+  "evidence": "This golden tome is a written record of the divine dance which brought the world into being.",
+  "unsaid": null
+ },
+ "srd_a5e_transforming_cloak": {
+  "verdict": "none",
+  "evidence": "While you are attuned to and wearing a _transforming cloak_, you gain _resistance_  to a type of damage and you can use an action to activate an elemental form that lasts for 1 hour, until you fall _unconscious_ , or you use a bonus action to end it.",
+  "unsaid": null
+ },
+ "srd_a5e_veil_of_fate": {
+  "verdict": "none",
+  "evidence": "Few powers are more coveted than the ability to examine and manipulate the threads of fate, and yet destiny is a mystery that most have yet to fully comprehend.",
+  "unsaid": null
+ },
+ "srd_a5e_wand_of_cobwebs": {
+  "verdict": "none",
+  "evidence": "A convincing way to cover one’s tracks is to create the appearance that an area hasn’t been disturbed in a long time.",
+  "unsaid": null
+ },
+ "srd_a5e_wand_of_elocution": {
+  "verdict": "none",
+  "evidence": "While holding this wand, you can use an action to expend 1 charge and touch it to one willing beast or humanoid.",
+  "unsaid": null
+ },
+ "srd_a5e_wand_of_erudition": {
+  "verdict": "none",
+  "evidence": "While holding this wand, you can use an action to expend 1 charge and target one willing humanoid you can see within 30 feet.",
+  "unsaid": null
+ },
+ "srd_a5e_wand_of_magic_missile": {
+  "verdict": "none",
+  "evidence": "While holding this wand, you can use an action to expend 1 or more of its charges to cast __magic missile ._ For 1 charge, you cast the 1st-level version of the spell.",
+  "unsaid": null
+ },
+ "srd_a5e_wand_of_the_war_mage_1": {
+  "verdict": "effects",
+  "evidence": "While holding this wand, you gain a bonus to _spell attack rolls_  (uncommon +1), and you ignore _half cover_  when making spell attacks.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_bonus",
+    "test": {
+     "roll": "attack",
+     "with": "spell"
+    },
+    "add": [
+     {
+      "kind": "flat",
+      "value": 1
+     }
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_a5e_wand_of_the_war_mage_2": {
+  "verdict": "effects",
+  "evidence": "You must be a spellcaster to attune to this wand. While holding this wand, you gain a bonus to _spell attack rolls_  (rare +2), and you ignore _half cover_  when making spell attacks.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_bonus",
+    "test": {
+     "roll": "attack",
+     "with": "spell"
+    },
+    "add": [
+     {
+      "kind": "flat",
+      "value": 2
+     }
+    ],
+    "when": {
+     "equipped": true
+    }
+   }
+  ]
+ },
+ "srd_a5e_wand_of_the_war_mage_3": {
+  "verdict": "effects",
+  "evidence": "You must be a spellcaster to attune to this wand. While holding this wand, you gain a bonus to _spell attack rolls_  (very rare +3), and you ignore _half cover_  when making spell attacks.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_bonus",
+    "test": {
+     "roll": "attack",
+     "with": "spell"
+    },
+    "add": [
+     {
+      "kind": "flat",
+      "value": 3
+     }
+    ],
+    "when": {
+     "equipped": true
+    }
+   }
+  ]
+ },
+ "srd_a5e_water_charm": {
+  "verdict": "effects",
+  "evidence": "While wearing this charm you gain a swim speed equal to your Speed, or you can break the charm to release its power, destroying it to activate one of the following effects.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "speed",
+    "mode": "swim",
+    "op": "as_walk",
+    "value": [],
+    "when": {
+     "equipped": true
+    }
+   }
+  ]
+ },
+ "srd_a5e_whispering_stones": {
+  "verdict": "none",
+  "evidence": "Just as a fortune teller’s scrying ball is crystal clear, _Whispering Stones_ are orbs of inky blackness.",
+  "unsaid": null
+ },
+ "srd_a5e_wings_of_icarus": {
+  "verdict": "none",
+  "evidence": "12 lbs.",
+  "unsaid": null
+ },
+ "srd_srd_2024_adamantine_armor": {
+  "verdict": "none",
+  "evidence": "This suit of armor is reinforced with adamantine, one of the hardest substances in existence.",
+  "unsaid": null
+ },
+ "srd_srd_2024_armor_of_resistance": {
+  "verdict": "none",
+  "evidence": "You have Resistance to one type of damage while you wear this armor.",
+  "unsaid": null
+ },
+ "srd_srd_2024_armor_of_vulnerability": {
+  "verdict": "not_simple",
+  "evidence": "While cursed, you have Vulnerability to two of the three damage types associated with the armor (not the one to which it grants Resistance).",
+  "unsaid": null
+ },
+ "srd_srd_2024_belt_of_dwarvenkind": {
+  "verdict": "none",
+  "evidence": "While wearing this belt, you gain the following benefits:",
+  "unsaid": null
+ },
+ "srd_srd_2024_boots_of_elvenkind": {
+  "verdict": "effects",
+  "evidence": "You also have Advantage on Dexterity (Stealth) checks.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "check",
+     "skills": [
+      "stealth"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "equipped": true
+    }
+   }
+  ]
+ },
+ "srd_srd_2024_boots_of_speed": {
+  "verdict": "none",
+  "evidence": "While you wear these boots, you can take a Bonus Action to click the boots' heels together.",
+  "unsaid": null
+ },
+ "srd_srd_2024_boots_of_striding_and_springing": {
+  "verdict": "effects",
+  "evidence": "While you wear these boots, your Speed becomes 30 feet unless your Speed is higher, and your Speed isn't reduced by you carrying weight in excess of your carrying capacity or wearing Heavy Armor.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "armor_speed_exempt",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_2024_boots_of_the_winterlands": {
+  "verdict": "effects",
+  "evidence": "You have Resistance to Cold damage and can tolerate temperatures of 0 degrees Fahrenheit or lower without any additional protection.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "cold"
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_2024_bracers_of_archery": {
+  "verdict": "none",
+  "evidence": "While wearing these bracers, you have proficiency with the Longbow and Shortbow, and you gain a +2 bonus to damage rolls made with such weapons.",
+  "unsaid": null
+ },
+ "srd_srd_2024_brooch_of_shielding": {
+  "verdict": "effects",
+  "evidence": "While wearing this brooch, you have Resistance to Force damage, and you have Immunity to damage from the Magic Missile spell.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "force"
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_2024_broom_of_flying": {
+  "verdict": "none",
+  "evidence": "This wooden broom functions like a mundane broom until you stand astride it and take a Magic action to make it hover beneath you, at which time it can be ridden in the air.",
+  "unsaid": null
+ },
+ "srd_srd_2024_cloak_of_arachnida": {
+  "verdict": "effects",
+  "evidence": "You have Resistance to Poison damage.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "poison"
+    ],
+    "when": {
+     "attuned": true
+    }
+   },
+   {
+    "kind": "speed",
+    "mode": "climb",
+    "op": "as_walk",
+    "value": [],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_2024_cloak_of_displacement": {
+  "verdict": "effects",
+  "evidence": "While you wear this cloak, it magically projects an illusion that makes you appear to be standing in a place near your actual location, causing any creature to have Disadvantage on attack rolls against you.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "attack"
+    },
+    "mode": "disadvantage",
+    "side": "against",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_2024_cloak_of_elvenkind": {
+  "verdict": "effects",
+  "evidence": "While you wear this cloak, Wisdom (Perception) checks made to perceive you have Disadvantage, and you have Advantage on Dexterity (Stealth) checks.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "check",
+     "skills": [
+      "stealth"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_2024_cloak_of_the_bat": {
+  "verdict": "effects",
+  "evidence": "While wearing this cloak, you have Advantage on Dexterity (Stealth) checks.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "check",
+     "skills": [
+      "stealth"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_2024_cloak_of_the_manta_ray": {
+  "verdict": "none",
+  "evidence": "While wearing this cloak, you can breathe underwater, and you have a Swim Speed of 60 feet.",
+  "unsaid": null
+ },
+ "srd_srd_2024_dragon_orb": {
+  "verdict": "none",
+  "evidence": "An orb is an etched crystal globe about 10 inches in diameter.",
+  "unsaid": null
+ },
+ "srd_srd_2024_eyes_of_minute_seeing": {
+  "verdict": "effects",
+  "evidence": "These crystal lenses fit over the eyes. While wearing them, your vision improves significantly out to a range of 1 foot, granting you Darkvision within that range and Advantage on Intelligence (Investigation) checks made to examine something within that range.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "sense",
+    "sense": "darkvision",
+    "feet": 1,
+    "when": {
+     "equipped": true
+    }
+   }
+  ]
+ },
+ "srd_srd_2024_eyes_of_the_eagle": {
+  "verdict": "none",
+  "evidence": "These crystal lenses fit over the eyes.",
+  "unsaid": null
+ },
+ "srd_srd_2024_gem_of_brightness": {
+  "verdict": "none",
+  "evidence": "This prism has 50 charges.",
+  "unsaid": null
+ },
+ "srd_srd_2024_gloves_of_swimming_and_climbing": {
+  "verdict": "effects",
+  "evidence": "While wearing these gloves, you have a Climb Speed and a Swim Speed equal to your Speed, and you gain a +5 bonus to Strength (Athletics) checks made to climb or swim.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "speed",
+    "mode": "climb",
+    "op": "as_walk",
+    "value": [],
+    "when": {
+     "attuned": true
+    }
+   },
+   {
+    "kind": "speed",
+    "mode": "swim",
+    "op": "as_walk",
+    "value": [],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_2024_goggles_of_night": {
+  "verdict": "none",
+  "evidence": "While wearing these dark lenses, you have Darkvision out to 60 feet.",
+  "unsaid": null
+ },
+ "srd_srd_2024_helm_of_brilliance": {
+  "verdict": "none",
+  "evidence": "This helm is set with 1d10 diamonds, 2d10 rubies, 3d10 fire opals, and 4d10 opals.",
+  "unsaid": null
+ },
+ "srd_srd_2024_iron_flask": {
+  "verdict": "none",
+  "evidence": "While holding this brass-stoppered iron flask, you can take a Magic action to target a creature that you can see within 60 feet of yourself.",
+  "unsaid": null
+ },
+ "srd_srd_2024_mantle_of_spell_resistance": {
+  "verdict": "effects",
+  "evidence": "You have Advantage on saving throws against spells while you wear this cloak.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "magic"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_2024_necklace_of_adaptation": {
+  "verdict": "effects",
+  "evidence": "While wearing this necklace, you can breathe normally in any environment, and you have Advantage on saving throws made to avoid or end the Poisoned condition.",
+  "unsaid": "breathe normally in any environment",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "Poisoned"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_2024_periapt_of_health": {
+  "verdict": "effects",
+  "evidence": "In addition, you have Advantage on saving throws to avoid or end the Poisoned condition while you wear this pendant.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "Poisoned"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_2024_periapt_of_proof_against_poison": {
+  "verdict": "effects",
+  "evidence": "While you wear it, you have Immunity to the Poisoned condition and Poison damage.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "condition_immunity",
+    "conditions": [
+     "Poisoned"
+    ],
+    "when": {
+     "attuned": true
+    }
+   },
+   {
+    "kind": "defense",
+    "level": "immunity",
+    "damage_types": [
+     "poison"
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_2024_periapt_of_wound_closure": {
+  "verdict": "effects",
+  "evidence": "Whenever you make a Death Saving Throw, you can change a roll of 9 or lower to a 10, turning a failed save into a successful one.",
+  "unsaid": "Hit Point Die healing doubled",
+  "passive": [
+   {
+    "kind": "d20_floor",
+    "test": {
+     "roll": "death_save"
+    },
+    "min_die": 10,
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_2024_ring_of_elemental_command": {
+  "verdict": "not_simple",
+  "evidence": "While wearing the ring, you have Advantage on attack rolls against Elementals and they have Disadvantage on attack rolls against you.",
+  "unsaid": "linked plane properties"
+ },
+ "srd_srd_2024_ring_of_evasion": {
+  "verdict": "none",
+  "evidence": "When you fail a Dexterity saving throw while wearing the ring, you can take a Reaction to expend 1 charge to succeed on that save instead.",
+  "unsaid": null
+ },
+ "srd_srd_2024_ring_of_free_action": {
+  "verdict": "not_simple",
+  "evidence": "In addition, magic can neither reduce any of your Speeds nor cause you to have the Paralyzed or Restrained condition.",
+  "unsaid": "Difficult Terrain costs no extra movement"
+ },
+ "srd_srd_2024_ring_of_mind_shielding": {
+  "verdict": "none",
+  "evidence": "While wearing this ring, you are immune to magic that allows other creatures to read your thoughts, determine whether you are lying, know your alignment, or know your creature type.",
+  "unsaid": null
+ },
+ "srd_srd_2024_ring_of_resistance": {
+  "verdict": "not_simple",
+  "evidence": "You have Resistance to one damage type while wearing this ring.",
+  "unsaid": null
+ },
+ "srd_srd_2024_ring_of_spell_turning": {
+  "verdict": "effects",
+  "evidence": "While wearing this ring, you have Advantage on saving throws against spells.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "magic"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_2024_ring_of_swimming": {
+  "verdict": "none",
+  "evidence": "You have a Swim Speed of 40 feet while wearing this ring.",
+  "unsaid": "swim speed of 40 feet (no shape sets a speed)"
+ },
+ "srd_srd_2024_ring_of_x_ray_vision": {
+  "verdict": "none",
+  "evidence": "While wearing this ring, you can take a Magic action to gain X-ray vision with a range of 30 feet for 1 minute.",
+  "unsaid": null
+ },
+ "srd_srd_2024_robe_of_eyes": {
+  "verdict": "effects",
+  "evidence": "Special Senses. You have Darkvision and Truesight, both with a range of 120 feet.",
+  "unsaid": "advantage on Perception checks that rely on sight",
+  "passive": [
+   {
+    "kind": "sense",
+    "sense": "darkvision",
+    "feet": 120,
+    "when": {
+     "attuned": true
+    }
+   },
+   {
+    "kind": "sense",
+    "sense": "truesight",
+    "feet": 120,
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_2024_robe_of_scintillating_colors": {
+  "verdict": "none",
+  "evidence": "This robe has 3 charges, and it regains 1d3 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_srd_2024_robe_of_stars": {
+  "verdict": "effects",
+  "evidence": "You gain a +1 bonus to saving throws while you wear it.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_bonus",
+    "test": {
+     "roll": "save"
+    },
+    "add": [
+     {
+      "kind": "flat",
+      "value": 1
+     }
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_2024_rod_of_alertness": {
+  "verdict": "effects",
+  "evidence": "While holding the rod, you have Advantage on Wisdom (Perception) checks and on Initiative rolls.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "check",
+     "skills": [
+      "perception"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   },
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "initiative"
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_2024_rod_of_lordly_might": {
+  "verdict": "not_simple",
+  "evidence": "This rod has a flanged head, and it functions as a magic Mace that grants a +3 bonus to attack rolls and damage rolls made with it.",
+  "unsaid": null
+ },
+ "srd_srd_2024_rope_of_climbing": {
+  "verdict": "none",
+  "evidence": "This 60-foot length of rope can hold up to 3,000 pounds.",
+  "unsaid": null
+ },
+ "srd_srd_2024_rope_of_entanglement": {
+  "verdict": "none",
+  "evidence": "This rope is 30 feet long.",
+  "unsaid": null
+ },
+ "srd_srd_2024_scarab_of_protection": {
+  "verdict": "effects",
+  "evidence": "You gain a +1 bonus to Armor Class.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "ac_bonus",
+    "add": [
+     {
+      "kind": "flat",
+      "value": 1
+     }
+    ],
+    "when": {
+     "attuned": true
+    }
+   },
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "magic"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_2024_shield_of_missile_attraction": {
+  "verdict": "not_simple",
+  "evidence": "Curse. This Shield is cursed.",
+  "unsaid": null
+ },
+ "srd_srd_2024_slippers_of_spider_climbing": {
+  "verdict": "effects",
+  "evidence": "You have a Climb Speed equal to your Speed.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "speed",
+    "mode": "climb",
+    "op": "as_walk",
+    "value": [],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_2024_staff_of_charming": {
+  "verdict": "none",
+  "evidence": "This staff has 10 charges.",
+  "unsaid": null
+ },
+ "srd_srd_2024_staff_of_fire": {
+  "verdict": "effects",
+  "evidence": "You have Resistance to Fire damage while you hold this staff.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "fire"
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_2024_staff_of_frost": {
+  "verdict": "effects",
+  "evidence": "You have Resistance to Cold damage while you hold this staff.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "cold"
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_2024_staff_of_the_magi": {
+  "verdict": "effects",
+  "evidence": "While you hold it, you gain a +2 bonus to spell attack rolls.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_bonus",
+    "test": {
+     "roll": "attack",
+     "with": "spell"
+    },
+    "add": [
+     {
+      "kind": "flat",
+      "value": 2
+     }
+    ],
+    "when": {
+     "attuned": true
+    }
+   },
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "magic"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_2024_staff_of_the_woodlands": {
+  "verdict": "effects",
+  "evidence": "While holding it, you have a +2 bonus to spell attack rolls.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_bonus",
+    "test": {
+     "roll": "attack",
+     "with": "spell"
+    },
+    "add": [
+     {
+      "kind": "flat",
+      "value": 2
+     }
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_2024_talisman_of_pure_good": {
+  "verdict": "effects",
+  "evidence": "You gain a +2 bonus to spell attack rolls while you wear or hold it.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_bonus",
+    "test": {
+     "roll": "attack",
+     "with": "spell"
+    },
+    "add": [
+     {
+      "kind": "flat",
+      "value": 2
+     }
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_2024_talisman_of_the_sphere": {
+  "verdict": "none",
+  "evidence": "While holding or wearing this talisman, you have Advantage on any Intelligence (Arcana) check you make to control a Sphere of Annihilation.",
+  "unsaid": null
+ },
+ "srd_srd_2024_talisman_of_ultimate_evil": {
+  "verdict": "effects",
+  "evidence": "You gain a +2 bonus to spell attack rolls while you wear or hold it.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_bonus",
+    "test": {
+     "roll": "attack",
+     "with": "spell"
+    },
+    "add": [
+     {
+      "kind": "flat",
+      "value": 2
+     }
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_2024_wand_of_paralysis": {
+  "verdict": "none",
+  "evidence": "This wand has 7 charges.",
+  "unsaid": null
+ },
+ "srd_srd_2024_wand_of_the_war_mage_plus_1": {
+  "verdict": "effects",
+  "evidence": "While holding this wand, you gain a bonus to spell attack rolls determined by the wand's rarity (Uncommon +1, Rare +2, Very Rare +3).",
+  "unsaid": "ignore Half Cover on spell attacks",
+  "passive": [
+   {
+    "kind": "d20_bonus",
+    "test": {
+     "roll": "attack",
+     "with": "spell"
+    },
+    "add": [
+     {
+      "kind": "flat",
+      "value": 1
+     }
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_2024_wand_of_the_war_mage_plus_2": {
+  "verdict": "effects",
+  "evidence": "While holding this wand, you gain a bonus to spell attack rolls determined by the wand's rarity (Uncommon +1, Rare +2, Very Rare +3).",
+  "unsaid": "ignore Half Cover on spell attacks",
+  "passive": [
+   {
+    "kind": "d20_bonus",
+    "test": {
+     "roll": "attack",
+     "with": "spell"
+    },
+    "add": [
+     {
+      "kind": "flat",
+      "value": 2
+     }
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_2024_wand_of_the_war_mage_plus_3": {
+  "verdict": "effects",
+  "evidence": "While holding this wand, you gain a bonus to spell attack rolls determined by the wand's rarity (Uncommon +1, Rare +2, Very Rare +3).",
+  "unsaid": "ignore Half Cover on spell attacks",
+  "passive": [
+   {
+    "kind": "d20_bonus",
+    "test": {
+     "roll": "attack",
+     "with": "spell"
+    },
+    "add": [
+     {
+      "kind": "flat",
+      "value": 3
+     }
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_2024_wand_of_wonder": {
+  "verdict": "none",
+  "evidence": "This wand has 7 charges.",
+  "unsaid": null
+ },
+ "srd_srd_2024_winged_boots": {
+  "verdict": "none",
+  "evidence": "These boots have 4 charges and regain 1d4 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_srd_2024_wings_of_flying": {
+  "verdict": "none",
+  "evidence": "The wings give you a Fly Speed of 60 feet.",
+  "unsaid": null
+ },
+ "srd_srd_adamantine_armor": {
+  "verdict": "none",
+  "evidence": "This suit of armor is reinforced with adamantine, one of the hardest substances in existence.",
+  "unsaid": null
+ },
+ "srd_srd_armor_of_invulnerability": {
+  "verdict": "effects",
+  "evidence": "You have resistance to nonmagical damage while you wear this armor.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "all"
+    ],
+    "unless": [
+     "magical"
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_armor_of_resistance": {
+  "verdict": "none",
+  "evidence": "You have resistance to one type of damage while you wear this armor.",
+  "unsaid": null
+ },
+ "srd_srd_armor_of_vulnerability": {
+  "verdict": "not_simple",
+  "evidence": "While cursed, you have vulnerability to two of the three damage types associated with the armor (not the one to which it grants resistance).",
+  "unsaid": null
+ },
+ "srd_srd_belt_of_dwarvenkind": {
+  "verdict": "none",
+  "evidence": "While wearing this belt, you gain the following benefits:\r",
+  "unsaid": null
+ },
+ "srd_srd_boots_of_elvenkind": {
+  "verdict": "none",
+  "evidence": "While you wear these boots, your steps make no sound, regardless of the surface you are moving across.",
+  "unsaid": null
+ },
+ "srd_srd_boots_of_speed": {
+  "verdict": "none",
+  "evidence": "While you wear these boots, you can use a bonus action and click the boots' heels together.",
+  "unsaid": null
+ },
+ "srd_srd_boots_of_striding_and_springing": {
+  "verdict": "effects",
+  "evidence": "While you wear these boots, your walking speed becomes 30 feet, unless your walking speed is higher, and your speed isn't reduced if you are encumbered or wearing heavy armor.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "armor_speed_exempt",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_boots_of_the_winterlands": {
+  "verdict": "effects",
+  "evidence": "You have resistance to cold damage.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "cold"
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_bracers_of_archery": {
+  "verdict": "none",
+  "evidence": "While wearing these bracers, you have proficiency with the longbow and shortbow, and you gain a +2 bonus to damage rolls on ranged attacks made with such weapons.",
+  "unsaid": null
+ },
+ "srd_srd_brooch_of_shielding": {
+  "verdict": "effects",
+  "evidence": "While wearing this brooch, you have resistance to force damage, and you have immunity to damage from the _magic missile_ spell.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "force"
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_broom_of_flying": {
+  "verdict": "none",
+  "evidence": "This wooden broom, which weighs 3 pounds, functions like a mundane broom until you stand astride it and speak its command word.",
+  "unsaid": null
+ },
+ "srd_srd_cloak_of_arachnida": {
+  "verdict": "effects",
+  "evidence": "You have resistance to poison damage.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "poison"
+    ],
+    "when": {
+     "attuned": true
+    }
+   },
+   {
+    "kind": "speed",
+    "mode": "climb",
+    "op": "as_walk",
+    "value": [],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_cloak_of_displacement": {
+  "verdict": "effects",
+  "evidence": "While you wear this cloak, it projects an illusion that makes you appear to be standing in a place near your actual location, causing any creature to have disadvantage on attack rolls against you.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "attack"
+    },
+    "mode": "disadvantage",
+    "side": "against",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_cloak_of_elvenkind": {
+  "verdict": "none",
+  "evidence": "While you wear this cloak with its hood up, Wisdom (Perception) checks made to see you have disadvantage, and you have advantage on Dexterity (Stealth) checks made to hide, as the cloak's color shifts to camouflage you.",
+  "unsaid": null
+ },
+ "srd_srd_cloak_of_the_bat": {
+  "verdict": "effects",
+  "evidence": "While wearing this cloak, you have advantage on Dexterity (Stealth) checks.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "check",
+     "skills": [
+      "stealth"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_cloak_of_the_manta_ray": {
+  "verdict": "none",
+  "evidence": "While wearing this cloak with its hood up, you can breathe underwater, and you have a swimming speed of 60 feet.",
+  "unsaid": null
+ },
+ "srd_srd_decanter_of_endless_water": {
+  "verdict": "none",
+  "evidence": "This stoppered flask sloshes when shaken, as if it contains water.",
+  "unsaid": null
+ },
+ "srd_srd_eyes_of_minute_seeing": {
+  "verdict": "none",
+  "evidence": "These crystal lenses fit over the eyes.",
+  "unsaid": null
+ },
+ "srd_srd_eyes_of_the_eagle": {
+  "verdict": "none",
+  "evidence": "These crystal lenses fit over the eyes.",
+  "unsaid": null
+ },
+ "srd_srd_gem_of_brightness": {
+  "verdict": "none",
+  "evidence": "This prism has 50 charges.",
+  "unsaid": null
+ },
+ "srd_srd_gloves_of_swimming_and_climbing": {
+  "verdict": "none",
+  "evidence": "While wearing these gloves, climbing and swimming don't cost you extra movement, and you gain a +5 bonus to Strength (Athletics) checks made to climb or swim.",
+  "unsaid": null
+ },
+ "srd_srd_goggles_of_night": {
+  "verdict": "none",
+  "evidence": "While wearing these dark lenses, you have darkvision out to a range of 60 feet.",
+  "unsaid": null
+ },
+ "srd_srd_helm_of_brilliance": {
+  "verdict": "none",
+  "evidence": "This dazzling helm is set with 1d10 diamonds, 2d10 rubies, 3d10 fire opals, and 4d10 opals.",
+  "unsaid": null
+ },
+ "srd_srd_mantle_of_spell_resistance": {
+  "verdict": "effects",
+  "evidence": "You have advantage on saving throws against spells while you wear this cloak.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "magic"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_necklace_of_adaptation": {
+  "verdict": "none",
+  "evidence": "While wearing this necklace, you can breathe normally in any environment, and you have advantage on saving throws made against harmful gases and vapors (such as _cloudkill_ and _stinking cloud_ effects, inhaled poisons, and the breath weapons of some dragons).",
+  "unsaid": null
+ },
+ "srd_srd_orb_of_dragonkind": {
+  "verdict": "none",
+  "evidence": "Ages past, elves and humans waged a terrible war against evil dragons.",
+  "unsaid": null
+ },
+ "srd_srd_periapt_of_health": {
+  "verdict": "none",
+  "evidence": "You are immune to contracting any disease while you wear this pendant.",
+  "unsaid": null
+ },
+ "srd_srd_periapt_of_proof_against_poison": {
+  "verdict": "effects",
+  "evidence": "You are immune to the poisoned condition and have immunity to poison damage.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "condition_immunity",
+    "conditions": [
+     "Poisoned"
+    ],
+    "when": {
+     "equipped": true
+    }
+   },
+   {
+    "kind": "defense",
+    "level": "immunity",
+    "damage_types": [
+     "poison"
+    ],
+    "when": {
+     "equipped": true
+    }
+   }
+  ]
+ },
+ "srd_srd_ring_of_elemental_command": {
+  "verdict": "none",
+  "evidence": "This ring is linked to one of the four Elemental Planes.",
+  "unsaid": null
+ },
+ "srd_srd_ring_of_evasion": {
+  "verdict": "none",
+  "evidence": "This ring has 3 charges, and it regains 1d3 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_srd_ring_of_free_action": {
+  "verdict": "none",
+  "evidence": "While you wear this ring, difficult terrain doesn't cost you extra movement.",
+  "unsaid": null
+ },
+ "srd_srd_ring_of_mind_shielding": {
+  "verdict": "none",
+  "evidence": "While wearing this ring, you are immune to magic that allows other creatures to read your thoughts, determine whether you are lying, know your alignment, or know your creature type.",
+  "unsaid": null
+ },
+ "srd_srd_ring_of_resistance": {
+  "verdict": "none",
+  "evidence": "You have resistance to one damage type while wearing this ring.",
+  "unsaid": null
+ },
+ "srd_srd_ring_of_shooting_stars": {
+  "verdict": "none",
+  "evidence": "While wearing this ring in dim light or darkness, you can cast _dancing lights_ and _light_ from the ring at will.",
+  "unsaid": null
+ },
+ "srd_srd_ring_of_spell_turning": {
+  "verdict": "none",
+  "evidence": "While wearing this ring, you have advantage on saving throws against any spell that targets only you (not in an area of effect).",
+  "unsaid": null
+ },
+ "srd_srd_ring_of_swimming": {
+  "verdict": "none",
+  "evidence": "You have a swimming speed of 40 feet while wearing this ring.",
+  "unsaid": null
+ },
+ "srd_srd_ring_of_warmth": {
+  "verdict": "effects",
+  "evidence": "While wearing this ring, you have resistance to cold damage.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "cold"
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_ring_of_x_ray_vision": {
+  "verdict": "none",
+  "evidence": "While wearing this ring, you can use an action to speak its command word.",
+  "unsaid": null
+ },
+ "srd_srd_robe_of_eyes": {
+  "verdict": "effects",
+  "evidence": "You have darkvision out to a range of 120 feet.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "sense",
+    "sense": "darkvision",
+    "feet": 120,
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_robe_of_scintillating_colors": {
+  "verdict": "none",
+  "evidence": "This robe has 3 charges, and it regains 1d3 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_srd_robe_of_stars": {
+  "verdict": "effects",
+  "evidence": "You gain a +1 bonus to saving throws while you wear it.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_bonus",
+    "test": {
+     "roll": "save"
+    },
+    "add": [
+     {
+      "kind": "flat",
+      "value": 1
+     }
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_rod_of_alertness": {
+  "verdict": "effects",
+  "evidence": "While holding the rod, you have advantage on Wisdom (Perception) checks and on rolls for initiative.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "check",
+     "skills": [
+      "perception"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   },
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "initiative"
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_rod_of_lordly_might": {
+  "verdict": "none",
+  "evidence": "This rod has a flanged head, and it functions as a magic mace that grants a +3 bonus to attack and damage rolls made with it.",
+  "unsaid": null
+ },
+ "srd_srd_scarab_of_protection": {
+  "verdict": "effects",
+  "evidence": "You have advantage on saving throws against spells.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "magic"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_shield_of_missile_attraction": {
+  "verdict": "not_simple",
+  "evidence": "While holding this shield, you have resistance to damage from ranged weapon attacks.",
+  "unsaid": null
+ },
+ "srd_srd_slippers_of_spider_climbing": {
+  "verdict": "effects",
+  "evidence": "You have a climbing speed equal to your walking speed.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "speed",
+    "mode": "climb",
+    "op": "as_walk",
+    "value": [],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_staff_of_charming": {
+  "verdict": "none",
+  "evidence": "While holding this staff, you can use an action to expend 1 of its 10 charges to cast _charm person_, _command_, _or comprehend languages_ from it using your spell save DC.",
+  "unsaid": null
+ },
+ "srd_srd_staff_of_fire": {
+  "verdict": "effects",
+  "evidence": "You have resistance to fire damage while you hold this staff.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "fire"
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_staff_of_frost": {
+  "verdict": "effects",
+  "evidence": "You have resistance to cold damage while you hold this staff.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "cold"
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_staff_of_the_magi": {
+  "verdict": "effects",
+  "evidence": "While you hold it, you gain a +2 bonus to spell attack rolls.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_bonus",
+    "test": {
+     "roll": "attack",
+     "with": "spell"
+    },
+    "add": [
+     {
+      "kind": "flat",
+      "value": 2
+     }
+    ],
+    "when": {
+     "attuned": true
+    }
+   },
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "magic"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_staff_of_the_woodlands": {
+  "verdict": "effects",
+  "evidence": "While holding it, you have a +2 bonus to spell attack rolls.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_bonus",
+    "test": {
+     "roll": "attack",
+     "with": "spell"
+    },
+    "add": [
+     {
+      "kind": "flat",
+      "value": 2
+     }
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_talisman_of_pure_good": {
+  "verdict": "none",
+  "evidence": "This talisman is a mighty symbol of goodness.",
+  "unsaid": null
+ },
+ "srd_srd_talisman_of_the_sphere": {
+  "verdict": "none",
+  "evidence": "When you make an Intelligence (Arcana) check to control a _sphere of annihilation_ while you are holding this talisman, you double your proficiency bonus on the check.",
+  "unsaid": null
+ },
+ "srd_srd_talisman_of_ultimate_evil": {
+  "verdict": "none",
+  "evidence": "This item symbolizes unrepentant evil.",
+  "unsaid": null
+ },
+ "srd_srd_wand_of_binding": {
+  "verdict": "none",
+  "evidence": "This wand has 7 charges for the following properties.",
+  "unsaid": null
+ },
+ "srd_srd_wand_of_fear": {
+  "verdict": "none",
+  "evidence": "This wand has 7 charges for the following properties.",
+  "unsaid": null
+ },
+ "srd_srd_wand_of_paralysis": {
+  "verdict": "none",
+  "evidence": "This wand has 7 charges.",
+  "unsaid": null
+ },
+ "srd_srd_wand_of_the_war_mage_1": {
+  "verdict": "none",
+  "evidence": "While holding this wand, you gain a bonus to spell attack rolls determined by the wand's rarity.",
+  "unsaid": null
+ },
+ "srd_srd_wand_of_the_war_mage_2": {
+  "verdict": "none",
+  "evidence": "While holding this wand, you gain a bonus to spell attack rolls determined by the wand's rarity.",
+  "unsaid": null
+ },
+ "srd_srd_wand_of_the_war_mage_3": {
+  "verdict": "none",
+  "evidence": "While holding this wand, you gain a bonus to spell attack rolls determined by the wand's rarity.",
+  "unsaid": null
+ },
+ "srd_srd_wand_of_wonder": {
+  "verdict": "none",
+  "evidence": "This wand has 7 charges.",
+  "unsaid": null
+ },
+ "srd_srd_winged_boots": {
+  "verdict": "effects",
+  "evidence": "While you wear these boots, you have a flying speed equal to your walking speed.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "speed",
+    "mode": "fly",
+    "op": "as_walk",
+    "value": [],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_srd_wings_of_flying": {
+  "verdict": "none",
+  "evidence": "While wearing this cloak, you can use an action to speak its command word.",
+  "unsaid": null
+ },
+ "srd_toh_argent_mantle": {
+  "verdict": "none",
+  "evidence": "While wearing this mantle, you can use an action to increase your Charisma score to 20 for 10 minutes.",
+  "unsaid": "Charisma score raised (action)"
+ },
+ "srd_toh_beads_of_contemplation": {
+  "verdict": "none",
+  "evidence": "The beads can store up to 8 ki points.",
+  "unsaid": null
+ },
+ "srd_toh_cestus": {
+  "verdict": "not_simple",
+  "evidence": "You have a bonus to attack and damage rolls made with unarmed strikes while wearing these hand wraps.",
+  "unsaid": null
+ },
+ "srd_toh_cloak_of_tentacles": {
+  "verdict": "none",
+  "evidence": "Once used, this property of the cloak can't be used again until the next dawn.",
+  "unsaid": null
+ },
+ "srd_toh_heartglow_lantern": {
+  "verdict": "none",
+  "evidence": "Each lantern can hold any number of charges from any number of creatures, but each creature can infuse a lantern with vitality only once between long rests.",
+  "unsaid": null
+ },
+ "srd_toh_knight_sergeant_s_surcoat": {
+  "verdict": "none",
+  "evidence": "While wearing this surcoat, you have advantage on Wisdom (Animal Handling) checks when interacting with horses, and you have advantage on Charisma (Persuasion) checks made to interact with humanoids of a higher social rank than you, such as an army’s general or a region’s monarch.",
+  "unsaid": "situational advantages; Charisma score 20 with the argent mantle"
+ },
+ "srd_toh_medic_s_sash": {
+  "verdict": "not_simple",
+  "evidence": "While wearing this sash, your carrying capacity doubles.",
+  "unsaid": "no opportunity attacks while carrying a friendly creature at 0 hit points"
+ },
+ "srd_toh_serpentine_sandals": {
+  "verdict": "none",
+  "evidence": "In addition, you have advantage on ability checks and saving throws made to escape a grapple or the restrained condition while wearing these sandals.",
+  "unsaid": "ignore difficult terrain from marsh; situational advantage"
+ },
+ "srd_toh_soulbound_wraps": {
+  "verdict": "none",
+  "evidence": "When you hit a creature with an unarmed strike while wearing these wraps, you can choose to reduce the damage you deal by up to 10, pulling some of the energy of the hit back into you through the wraps.",
+  "unsaid": null
+ },
+ "srd_vom_accursed_idol": {
+  "verdict": "none",
+  "evidence": "While attuned to the idol and holding it, you gain the following benefits:",
+  "unsaid": null
+ },
+ "srd_vom_agile_armor": {
+  "verdict": "not_simple",
+  "evidence": "While wearing a suit of medium agile armor, the maximum Dexterity modifier you can add to determine your Armor Class is 3, instead of 2.",
+  "unsaid": null
+ },
+ "srd_vom_amulet_of_memory": {
+  "verdict": "none",
+  "evidence": "In addition, you have advantage on any skill check related to details or knowledge of the stored memory.",
+  "unsaid": null
+ },
+ "srd_vom_amulet_of_sustaining_health": {
+  "verdict": "effects",
+  "evidence": "In addition, you have advantage on saving throws against effects that would cause you to suffer a level of exhaustion.",
+  "unsaid": "eat and drink once every 7 days",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "Exhaustion"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_angelic_earrings": {
+  "verdict": "none",
+  "evidence": "While wearing these earrings, you have advantage on Wisdom (Insight) checks to determine if a creature is lying or if it has an evil alignment.",
+  "unsaid": "situational Insight advantage"
+ },
+ "srd_vom_ankh_of_aten": {
+  "verdict": "none",
+  "evidence": "This golden ankh is about 12 inches long and has 5 charges.",
+  "unsaid": null
+ },
+ "srd_vom_arcanaphage_stone": {
+  "verdict": "effects",
+  "evidence": "While you hold or wear the stone, you have advantage on saving throws against spells.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "magic"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_armor_of_cushioning": {
+  "verdict": "effects",
+  "evidence": "While wearing this armor, you have resistance to bludgeoning damage.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "bludgeoning"
+    ],
+    "when": {
+     "equipped": true
+    }
+   }
+  ]
+ },
+ "srd_vom_armor_of_spite": {
+  "verdict": "effects",
+  "evidence": "While wearing the armor, you gain a +1 bonus to your AC.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "ac_bonus",
+    "add": [
+     {
+      "kind": "flat",
+      "value": 1
+     }
+    ],
+    "when": {
+     "equipped": true
+    }
+   }
+  ]
+ },
+ "srd_vom_armor_of_the_leaf": {
+  "verdict": "none",
+  "evidence": "While wearing this armor in forest terrain, you have advantage on\nStrength (Athletics) and Dexterity (Stealth) checks.",
+  "unsaid": "advantage only in forest terrain"
+ },
+ "srd_vom_armor_of_warding_1": {
+  "verdict": "not_simple",
+  "evidence": "While wearing this armor, you have a bonus to AC against attacks from creatures of the type the armor wards against.",
+  "unsaid": null
+ },
+ "srd_vom_armor_of_warding_2": {
+  "verdict": "not_simple",
+  "evidence": "While wearing this armor, you have a bonus to AC against attacks from creatures of the type the armor wards against.",
+  "unsaid": null
+ },
+ "srd_vom_armor_of_warding_3": {
+  "verdict": "not_simple",
+  "evidence": "While wearing this armor, you have a bonus to AC against attacks from creatures of the type the armor wards against.",
+  "unsaid": null
+ },
+ "srd_vom_aurochs_bracers": {
+  "verdict": "none",
+  "evidence": "Your Strength score is 19 while you wear these bracers.",
+  "unsaid": "Strength score set to 19; advantage on shove checks"
+ },
+ "srd_vom_baba_yagas_cinderskull": {
+  "verdict": "none",
+  "evidence": "While attuned to the skull, you only require half of the daily food and water a creature of your size and type normally requires.",
+  "unsaid": null
+ },
+ "srd_vom_badger_hide": {
+  "verdict": "none",
+  "evidence": "While wearing this hairy, black and white armor, you have a burrowing speed of 20 feet, and you have advantage on Wisdom (Perception) checks that rely on smell.",
+  "unsaid": "burrow speed 20 ft (no shape sets a speed); smell-based Perception advantage"
+ },
+ "srd_vom_band_of_iron_thorns": {
+  "verdict": "none",
+  "evidence": "While wearing the band, after you roll a saving throw but before the GM reveals if the roll is a success or failure, you can use your reaction to expend one Hit Die.",
+  "unsaid": null
+ },
+ "srd_vom_bandana_of_brachiation": {
+  "verdict": "none",
+  "evidence": "While wearing this bright yellow bandana, you have a climbing speed of 30 feet, and you gain a +5 bonus to Strength (Athletics) and Dexterity (Acrobatics) checks to jump over obstacles, to land on your feet, and to land safely on a breakable or unstable surface, such as a tree branch or rotting wooden rafters.",
+  "unsaid": "climb speed 30 ft; situational +5 to jump checks"
+ },
+ "srd_vom_bandana_of_bravado": {
+  "verdict": "effects",
+  "evidence": "While wearing this bright red bandana, you have advantage on Charisma (Intimidation) checks and on saving throws against being frightened.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "check",
+     "skills": [
+      "intimidation"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   },
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "Frightened"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_banner_of_the_fortunate": {
+  "verdict": "none",
+  "evidence": "The banner can't be used this way again until the next dawn.",
+  "unsaid": null
+ },
+ "srd_vom_bear_paws": {
+  "verdict": "none",
+  "evidence": "While wearing these gloves, you have advantage on grapple checks.",
+  "unsaid": "advantage on grapple checks; grappled creatures have disadvantage to escape"
+ },
+ "srd_vom_belt_of_the_wilds": {
+  "verdict": "none",
+  "evidence": "While wearing the cord, you have advantage on Wisdom (Survival) checks to follow tracks left by beasts, giants, and humanoids.",
+  "unsaid": "situational Survival advantage"
+ },
+ "srd_vom_berserkers_kilt_bear": {
+  "verdict": "not_simple",
+  "evidence": "While wearing this kilt, your Unarmored Defense increases by 1, and you gain additional benefits while raging, depending on the type of kilt you are wearing.",
+  "unsaid": null
+ },
+ "srd_vom_berserkers_kilt_elk": {
+  "verdict": "not_simple",
+  "evidence": "While wearing this kilt, your Unarmored Defense increases by 1, and you gain additional benefits while raging, depending on the type of kilt you are wearing.",
+  "unsaid": null
+ },
+ "srd_vom_berserkers_kilt_wolf": {
+  "verdict": "not_simple",
+  "evidence": "While wearing this kilt, your Unarmored Defense increases by 1, and you gain additional benefits while raging, depending on the type of kilt you are wearing.",
+  "unsaid": null
+ },
+ "srd_vom_bituminous_orb": {
+  "verdict": "effects",
+  "evidence": "While attuned to the orb, you have darkvision out to a range of 60 feet.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "sense",
+    "sense": "darkvision",
+    "feet": 60,
+    "when": {
+     "attuned": true
+    }
+   },
+   {
+    "kind": "defense",
+    "level": "immunity",
+    "damage_types": [
+     "necrotic"
+    ],
+    "when": {
+     "attuned": true
+    }
+   },
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "radiant"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_blood_mark": {
+  "verdict": "none",
+  "evidence": "It holds 1 charge, visible as a red glow in the center of the coin.",
+  "unsaid": null
+ },
+ "srd_vom_bloodprice_armor": {
+  "verdict": "none",
+  "evidence": "When a melee attack would hit you while you are wearing this armor, you can use your reaction to increase your Armor Class by up to 10 against that attack.",
+  "unsaid": null
+ },
+ "srd_vom_bone_skeleton_key": {
+  "verdict": "none",
+  "evidence": "Bone (Rare). While this key is on your person, you have advantage on ability checks made to disarm traps or open locks.",
+  "unsaid": "situational advantage on trap and lock checks"
+ },
+ "srd_vom_boots_of_pouncing": {
+  "verdict": "none",
+  "evidence": "While you wear these boots, your walking speed becomes 40 feet, unless your walking speed is higher.",
+  "unsaid": "walking speed becomes 40 feet"
+ },
+ "srd_vom_boots_of_quaking": {
+  "verdict": "none",
+  "evidence": "If you move at least 15 feet in a single turn, all creatures within 10 feet of you at any point during your movement must make a DC 16 Strength saving throw or take 1d6 force damage and fall prone.",
+  "unsaid": null
+ },
+ "srd_vom_boots_of_the_grandmother": {
+  "verdict": "none",
+  "evidence": "While wearing these boots, you have proficiency in the Stealth skill if you don't already have it, and you double your proficiency bonus on Dexterity (Stealth) checks.",
+  "unsaid": null
+ },
+ "srd_vom_boots_of_the_swift_striker": {
+  "verdict": "effects",
+  "evidence": "While you wear these boots, your walking speed increases by 10 feet.",
+  "unsaid": "a weapon attack at the end of a Dash",
+  "passive": [
+   {
+    "kind": "speed",
+    "mode": "walk",
+    "op": "add",
+    "value": [
+     {
+      "kind": "flat",
+      "value": 10
+     }
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_bracelet_of_the_fire_tender": {
+  "verdict": "none",
+  "evidence": "While wearing this bracelet, you don't have disadvantage on Wisdom (Perception) checks that rely on sight when looking in areas lightly obscured by nonmagical smoke or fog.",
+  "unsaid": null
+ },
+ "srd_vom_briarthorn_bracers": {
+  "verdict": "effects",
+  "evidence": "While wearing these bracers, you gain a +1 bonus to AC if you are using no shield.",
+  "unsaid": "nonmagical difficult terrain costs no extra movement in a forest",
+  "passive": [
+   {
+    "kind": "ac_bonus",
+    "add": [
+     {
+      "kind": "flat",
+      "value": 1
+     }
+    ],
+    "when": {
+     "equipped": true,
+     "shield": false
+    }
+   }
+  ]
+ },
+ "srd_vom_buckle_of_blasting": {
+  "verdict": "effects",
+  "evidence": "While wearing this buckle, you have resistance to force damage.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "force"
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_cape_of_targeting": {
+  "verdict": "effects",
+  "evidence": "You gain a +1 bonus to AC while wearing this long, flowing cloak.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "ac_bonus",
+    "add": [
+     {
+      "kind": "flat",
+      "value": 1
+     }
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_charlatans_veneer": {
+  "verdict": "none",
+  "evidence": "When in an area containing 12 or more humanoids, Wisdom (Perception) checks to spot you have disadvantage.",
+  "unsaid": null
+ },
+ "srd_vom_chronomancers_pocket_clock": {
+  "verdict": "none",
+  "evidence": "This golden pocketwatch has 3 charges and regains 1d3 expended charges daily at midnight.",
+  "unsaid": null
+ },
+ "srd_vom_cinch_of_the_wolfmother": {
+  "verdict": "none",
+  "evidence": "In addition, you have advantage on Wisdom (Perception) checks that rely on hearing or smell.",
+  "unsaid": "situational Perception advantage"
+ },
+ "srd_vom_circlet_of_holly": {
+  "verdict": "none",
+  "evidence": "While wearing this circlet, you gain the following benefits:",
+  "unsaid": "advantage on social checks with fey"
+ },
+ "srd_vom_circlet_of_persuasion": {
+  "verdict": "effects",
+  "evidence": "While wearing this circlet, you have advantage on Charisma (Persuasion) checks.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "check",
+     "skills": [
+      "persuasion"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "equipped": true
+    }
+   }
+  ]
+ },
+ "srd_vom_clacking_teeth": {
+  "verdict": "none",
+  "evidence": "The jaw has 3 charges and regains 1d3 expended charges daily at dusk.",
+  "unsaid": null
+ },
+ "srd_vom_clarifying_goggles": {
+  "verdict": "none",
+  "evidence": "While wearing these goggles above water, your vision is lightly obscured.",
+  "unsaid": null
+ },
+ "srd_vom_cloak_of_petals": {
+  "verdict": "none",
+  "evidence": "While wearing this cloak, you have advantage on Dexterity (Stealth) checks made to hide in areas containing flowering plants.",
+  "unsaid": "situational Stealth advantage"
+ },
+ "srd_vom_cloak_of_sails": {
+  "verdict": "effects",
+  "evidence": "While wearing this cloak, you gain a +1 bonus to AC and saving throws.",
+  "unsaid": "bonus is lost while using the Sailcloth property",
+  "passive": [
+   {
+    "kind": "ac_bonus",
+    "add": [
+     {
+      "kind": "flat",
+      "value": 1
+     }
+    ],
+    "when": {
+     "attuned": true
+    }
+   },
+   {
+    "kind": "d20_bonus",
+    "test": {
+     "roll": "save"
+    },
+    "add": [
+     {
+      "kind": "flat",
+      "value": 1
+     }
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_cloak_of_the_eel": {
+  "verdict": "none",
+  "evidence": "While wearing this rough, blue-gray leather cloak, you have a swimming speed of 40 feet.",
+  "unsaid": "swim speed 40 ft"
+ },
+ "srd_vom_cloak_of_the_inconspicuous_rake": {
+  "verdict": "none",
+  "evidence": "This cloak is spun from simple gray wool and closed with a plain, triangular copper clasp.",
+  "unsaid": null
+ },
+ "srd_vom_cloak_of_the_rat": {
+  "verdict": "not_simple",
+  "evidence": "While wearing this gray garment, you have a +5 bonus to your passive Wisdom (Perception) score.",
+  "unsaid": null
+ },
+ "srd_vom_clockwork_gauntlet": {
+  "verdict": "none",
+  "evidence": "It has 3 charges and regains 1d3 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_clockwork_hand": {
+  "verdict": "none",
+  "evidence": "While wearing this hand, you gain a +2 bonus to damage with melee weapon attacks made with this hand or weapons wielded in this hand.",
+  "unsaid": "damage bonus"
+ },
+ "srd_vom_clockwork_pendant": {
+  "verdict": "none",
+  "evidence": "This pendant resembles an ornate, miniature clock and has 3 charges.",
+  "unsaid": null
+ },
+ "srd_vom_clockwork_spider_cloak": {
+  "verdict": "effects",
+  "evidence": "While wearing the cloak, you gain a +2 bonus on Dexterity (Stealth) checks.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_bonus",
+    "test": {
+     "roll": "check",
+     "skills": [
+      "stealth"
+     ]
+    },
+    "add": [
+     {
+      "kind": "flat",
+      "value": 2
+     }
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_commanders_plate": {
+  "verdict": "none",
+  "evidence": "While wearing this armor, your voice can be clearly heard by all friendly creatures within 300 feet of you if you so choose.",
+  "unsaid": "friendly creatures advantage on saves against frightened"
+ },
+ "srd_vom_commanders_visage": {
+  "verdict": "effects",
+  "evidence": "While wearing this mask, you have advantage on saving throws against being frightened.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "Frightened"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_copper_skeleton_key": {
+  "verdict": "none",
+  "evidence": "Copper (Common). While this key is on your person, you have advantage on ability checks made to disarm traps or open locks.",
+  "unsaid": "situational advantage on trap and lock checks"
+ },
+ "srd_vom_coral_of_enchanted_colors": {
+  "verdict": "none",
+  "evidence": "Each color can be used only once.",
+  "unsaid": null
+ },
+ "srd_vom_corpsehunters_medallion": {
+  "verdict": "effects",
+  "evidence": "While wearing it, you have resistance to necrotic damage.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "necrotic"
+    ],
+    "when": {
+     "equipped": true
+    }
+   }
+  ]
+ },
+ "srd_vom_crab_gloves": {
+  "verdict": "not_simple",
+  "evidence": "While wearing the gloves, you have disadvantage on Charisma and Dexterity checks, but you have advantage on checks while operating an apparatus of the crab and on attack rolls with the apparatus' claws.",
+  "unsaid": null
+ },
+ "srd_vom_crown_of_the_pharaoh": {
+  "verdict": "effects",
+  "evidence": "While you are wearing no armor and not wielding a shield, your Armor Class equals 16 + your Dexterity modifier.",
+  "unsaid": "Intelligence score 25",
+  "passive": [
+   {
+    "kind": "speed",
+    "mode": "fly",
+    "op": "as_walk",
+    "value": [],
+    "when": {
+     "attuned": true
+    }
+   },
+   {
+    "kind": "ac_base",
+    "label": "Crown of the Pharaoh",
+    "base": 16,
+    "add": [
+     {
+      "kind": "ability",
+      "ability": "dex"
+     }
+    ],
+    "allows_shield": false,
+    "when": {
+     "attuned": true,
+     "armor": "none",
+     "shield": false
+    }
+   }
+  ]
+ },
+ "srd_vom_crystal_skeleton_key": {
+  "verdict": "none",
+  "evidence": "Crystal (Very Rare). While this key is on your person, you have advantage on ability checks made to disarm traps or open locks.",
+  "unsaid": "situational advantage on trap and lock checks"
+ },
+ "srd_vom_dancing_floret": {
+  "verdict": "none",
+  "evidence": "While attuned to the floret, you have proficiency in the Performance skill, and you double your proficiency bonus on Charisma (Performance) checks made while dancing.",
+  "unsaid": null
+ },
+ "srd_vom_deserters_boots": {
+  "verdict": "effects",
+  "evidence": "While you wear these boots, your walking speed increases by 10 feet, and you gain a +1 bonus to Dexterity saving throws.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "speed",
+    "mode": "walk",
+    "op": "add",
+    "value": [
+     {
+      "kind": "flat",
+      "value": 10
+     }
+    ],
+    "when": {
+     "attuned": true
+    }
+   },
+   {
+    "kind": "d20_bonus",
+    "test": {
+     "roll": "save",
+     "abilities": [
+      "dex"
+     ]
+    },
+    "add": [
+     {
+      "kind": "flat",
+      "value": 1
+     }
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_devil_shark_mask": {
+  "verdict": "effects",
+  "evidence": "In addition, you have advantage on Charisma (Intimidation) checks while wearing this mask.",
+  "unsaid": "magic bite unarmed strike with +1 attack and damage",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "check",
+     "skills": [
+      "intimidation"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_devils_barb": {
+  "verdict": "effects",
+  "evidence": "While attuned to it, you have resistance to cold damage.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "cold"
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_dread_scarab": {
+  "verdict": "effects",
+  "evidence": "You have advantage on saving throws against spells.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "magic"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_eagle_cape": {
+  "verdict": "none",
+  "evidence": "When you fall while wearing this cape, you descend 60 feet per round, take no damage from falling, and always land on your feet.",
+  "unsaid": null
+ },
+ "srd_vom_earrings_of_the_eclipse": {
+  "verdict": "none",
+  "evidence": "While you are wearing these earrings, you can take the Hide action while you are motionless in an area of dim light or darkness even when a creature can see you or when you have nothing to obscure you from the sight of a creature that can see you.",
+  "unsaid": null
+ },
+ "srd_vom_earrings_of_the_storm_oyster": {
+  "verdict": "effects",
+  "evidence": "You have resistance to lightning and thunder damage.",
+  "unsaid": "breathe air and water; understand Primordial",
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "lightning",
+     "thunder"
+    ],
+    "when": {
+     "attuned": true
+    }
+   },
+   {
+    "kind": "condition_immunity",
+    "conditions": [
+     "Deafened"
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_ebon_shards": {
+  "verdict": "none",
+  "evidence": "The shards have 10 charges and give you access to a powerful array of Void magic spells.",
+  "unsaid": null
+ },
+ "srd_vom_eldritch_rod": {
+  "verdict": "none",
+  "evidence": "The rod has 3 charges and regains all expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_elemental_wraps": {
+  "verdict": "not_simple",
+  "evidence": "You have resistance to acid, cold, fire, lightning, or thunder damage while you wear these arm wraps.",
+  "unsaid": null
+ },
+ "srd_vom_eye_of_horus": {
+  "verdict": "effects",
+  "evidence": "While wearing it, you have advantage on saving throws against illusion spells and against being frightened.",
+  "unsaid": "advantage on saving throws against illusion spells",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "Frightened"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "equipped": true
+    }
+   }
+  ]
+ },
+ "srd_vom_eye_of_the_golden_god": {
+  "verdict": "effects",
+  "evidence": "While wearing this amulet, you can't be frightened and you don't suffer from exhaustion.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "condition_immunity",
+    "conditions": [
+     "Frightened"
+    ],
+    "when": {
+     "attuned": true
+    }
+   },
+   {
+    "kind": "condition_immunity",
+    "conditions": [
+     "Exhaustion"
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_eyes_of_the_outer_dark": {
+  "verdict": "not_simple",
+  "evidence": "While wearing these lenses, you have darkvision out to a range of 60 feet. If you already have darkvision, its range is extended by 60 feet.",
+  "unsaid": null
+ },
+ "srd_vom_fear_eaters_mask": {
+  "verdict": "none",
+  "evidence": "While wearing the mask, you can use a bonus action to feed on the fear of a frightened creature within 30 feet of you.",
+  "unsaid": null
+ },
+ "srd_vom_feather_token": {
+  "verdict": "none",
+  "evidence": "The following are additional feather token options.",
+  "unsaid": null
+ },
+ "srd_vom_firebird_feather": {
+  "verdict": "none",
+  "evidence": "While holding the feather, you can tolerate temperatures as low as –50 degrees Fahrenheit.",
+  "unsaid": null
+ },
+ "srd_vom_fleshspurned_mask": {
+  "verdict": "none",
+  "evidence": "While wearing this mask, you can use its teeth to make unarmed strikes.",
+  "unsaid": null
+ },
+ "srd_vom_freerunner_rod": {
+  "verdict": "none",
+  "evidence": "The rod has 10 charges, and it regains 1d6 + 4 expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_frungilator": {
+  "verdict": "none",
+  "evidence": "The wand has 5 charges and regains 1d4 + 1 charges daily at dusk.",
+  "unsaid": null
+ },
+ "srd_vom_fulminar_bracers": {
+  "verdict": "effects",
+  "evidence": "While wearing these bracers, lightning crackles harmless down your hands, and you have resistance to lightning damage and thunder damage.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "lightning",
+     "thunder"
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_garments_of_winters_knight": {
+  "verdict": "effects",
+  "evidence": "You can't be charmed, and you are immune to cold damage.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "ac_base",
+    "label": "Garments of Winter's Knight",
+    "base": 15,
+    "add": [
+     {
+      "kind": "ability",
+      "ability": "dex"
+     }
+    ],
+    "allows_shield": true,
+    "when": {
+     "attuned": true,
+     "armor": "none"
+    }
+   },
+   {
+    "kind": "condition_immunity",
+    "conditions": [
+     "Charmed"
+    ],
+    "when": {
+     "attuned": true
+    }
+   },
+   {
+    "kind": "defense",
+    "level": "immunity",
+    "damage_types": [
+     "cold"
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_gauntlet_of_the_iron_sphere": {
+  "verdict": "effects",
+  "evidence": "While wearing this gauntlet, your unarmed strikes deal 1d8 bludgeoning damage, instead of the damage normal for an unarmed strike, and you gain a +1 bonus to attack and damage rolls with unarmed strikes.",
+  "unsaid": "unarmed damage 1d8 and +1 damage",
+  "passive": [
+   {
+    "kind": "d20_bonus",
+    "test": {
+     "roll": "attack",
+     "with": "unarmed"
+    },
+    "add": [
+     {
+      "kind": "flat",
+      "value": 1
+     }
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_ghost_dragon_horn": {
+  "verdict": "none",
+  "evidence": "Once you use the horn, it can't be used again until the next dawn.",
+  "unsaid": null
+ },
+ "srd_vom_glass_wand_of_leng": {
+  "verdict": "none",
+  "evidence": "This wand has 5 charges and regains 1d4 + 1 charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_gloomflower_corsage": {
+  "verdict": "effects",
+  "evidence": "While wearing it, you have advantage on saving throws against being blinded, deafened, or frightened.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "Blinded",
+      "Deafened",
+      "Frightened"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_gloves_of_the_walking_shade": {
+  "verdict": "effects",
+  "evidence": "You have resistance to necrotic damage.",
+  "unsaid": "Hit Die spent to remove exhaustion; shadow form is an action",
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "necrotic"
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_goggles_of_firesight": {
+  "verdict": "none",
+  "evidence": "When you fail a saving throw against being blinded, you can use a reaction to call on the power within the goggles.",
+  "unsaid": "Sees through obscurement by fire, smoke or fog"
+ },
+ "srd_vom_goggles_of_shade": {
+  "verdict": "effects",
+  "evidence": "While wearing these dark lenses, you have advantage on Charisma (Deception) checks.",
+  "unsaid": "Negates Sunlight Sensitivity penalties",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "check",
+     "skills": [
+      "deception"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "equipped": true
+    }
+   }
+  ]
+ },
+ "srd_vom_grasping_cap": {
+  "verdict": "not_simple",
+  "evidence": "While wearing this cap, you have advantage on Strength (Athletics) checks made to climb, and the cap deflects the first ranged attack made against you each round.",
+  "unsaid": "Athletics advantage only to climb; deflects first ranged attack each round"
+ },
+ "srd_vom_grasping_cloak": {
+  "verdict": "none",
+  "evidence": "While wearing this cloak, you can use a bonus action to command the strips to grapple a creature no more than one size larger than you within 5 feet of you.",
+  "unsaid": null
+ },
+ "srd_vom_grave_ward_armor": {
+  "verdict": "not_simple",
+  "evidence": "While wearing this armor, your maximum hit points can't be reduced.",
+  "unsaid": "Hit point maximum can't be reduced"
+ },
+ "srd_vom_green_mantle": {
+  "verdict": "effects",
+  "evidence": "If you aren't wearing armor, your base Armor Class is 13 + your Dexterity modifier.",
+  "unsaid": "Immunity to poisoned condition and poison damage only from plant, moss, fungus or plant creature",
+  "passive": [
+   {
+    "kind": "hp_max",
+    "add": [
+     {
+      "kind": "flat",
+      "value": -5
+     }
+    ],
+    "when": {
+     "attuned": true
+    }
+   },
+   {
+    "kind": "ac_base",
+    "label": "Green Mantle",
+    "base": 13,
+    "add": [
+     {
+      "kind": "ability",
+      "ability": "dex"
+     }
+    ],
+    "allows_shield": true,
+    "when": {
+     "armor": "none",
+     "attuned": true
+    }
+   },
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "radiant"
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_gremlins_paw": {
+  "verdict": "none",
+  "evidence": "While holding the wand, you can use an action to expend 1 or more of its charges to cast one of the following spells (save DC 15): bane (1 charge), bestow curse (3 charges), or hideous laughter (1 charge).",
+  "unsaid": null
+ },
+ "srd_vom_hair_pick_of_protection": {
+  "verdict": "effects",
+  "evidence": "While wearing this pick, you gain a +2 bonus to AC, and you have advantage on saving throws against spells.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "ac_bonus",
+    "add": [
+     {
+      "kind": "flat",
+      "value": 2
+     }
+    ],
+    "when": {
+     "equipped": true
+    }
+   },
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "magic"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "equipped": true
+    }
+   },
+   {
+    "kind": "condition_immunity",
+    "conditions": [
+     "Frightened"
+    ],
+    "when": {
+     "equipped": true
+    }
+   }
+  ]
+ },
+ "srd_vom_hammer_of_decrees": {
+  "verdict": "not_simple",
+  "evidence": "While attuned to this hammer, you have advantage on ability checks using smith's tools, and the time it takes you to craft an item with your smith's tools is halved.",
+  "unsaid": "Advantage on checks using smith's tools; crafting time halved"
+ },
+ "srd_vom_hat_of_mental_acuity": {
+  "verdict": "effects",
+  "evidence": "While wearing the hat, you have advantage on all Intelligence and Wisdom checks.",
+  "unsaid": "Doubles proficiency bonus for Int or Wis skills you are proficient in",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "check",
+     "abilities": [
+      "int",
+      "wis"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_headdress_of_majesty": {
+  "verdict": "effects",
+  "evidence": "While you wear this headdress, you have advantage on Charisma (Intimidation) and Charisma (Persuasion) checks.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "check",
+     "skills": [
+      "intimidation",
+      "persuasion"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_headscarf_of_the_oasis": {
+  "verdict": "effects",
+  "evidence": "While wearing this headscarf over your mouth and nose, you have advantage on ability checks and saving throws against being blinded and against extended exposure to hot weather and hot environments.",
+  "unsaid": "Advantage on ability checks against being blinded and on checks and saves against hot weather",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "Blinded"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "equipped": true
+    }
+   }
+  ]
+ },
+ "srd_vom_heliotrope_heart": {
+  "verdict": "not_simple",
+  "evidence": "While attuned to this orb, your hit point maximum can't be reduced by the bite of a vampire, vampire spawn, or other vampiric creature.",
+  "unsaid": "HP maximum can't be reduced by vampiric bites"
+ },
+ "srd_vom_honey_trap": {
+  "verdict": "none",
+  "evidence": "While holding the jar, you can use an action to expend 1 charge to hurl a glob of honey at a target within 30 feet of you.",
+  "unsaid": null
+ },
+ "srd_vom_hunters_charm_1": {
+  "verdict": "not_simple",
+  "evidence": "While wearing or carrying this charm, you have a bonus to attack and damage rolls made against your favored enemies.",
+  "unsaid": "Bonus to attack and damage rolls against favored enemies, set by rarity"
+ },
+ "srd_vom_hunters_charm_2": {
+  "verdict": "not_simple",
+  "evidence": "While wearing or carrying this charm, you have a bonus to attack and damage rolls made against your favored enemies.",
+  "unsaid": "Bonus to attack and damage rolls against favored enemies, set by rarity"
+ },
+ "srd_vom_hunters_charm_3": {
+  "verdict": "not_simple",
+  "evidence": "While wearing or carrying this charm, you have a bonus to attack and damage rolls made against your favored enemies.",
+  "unsaid": "Bonus to attack and damage rolls against favored enemies, set by rarity"
+ },
+ "srd_vom_justicars_mask": {
+  "verdict": "none",
+  "evidence": "When a creature that can see the mask starts its turn within 30 feet of you, you can use a reaction to force it to make a DC 15 Wisdom saving throw, if you can see the creature and aren't incapacitated.",
+  "unsaid": null
+ },
+ "srd_vom_kraken_clutch_ring": {
+  "verdict": "not_simple",
+  "evidence": "If the ring has at least 1 charge, you have advantage on grapple checks.",
+  "unsaid": "Advantage on grapple checks only while the ring has a charge"
+ },
+ "srd_vom_lantern_of_judgment": {
+  "verdict": "effects",
+  "evidence": "While holding the lantern, you have advantage on Wisdom (Insight) and Intelligence (Investigation) checks.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "check",
+     "skills": [
+      "insight",
+      "investigation"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_leonino_wings": {
+  "verdict": "none",
+  "evidence": "The wings give you a flying speed equal to your walking speed, and you have advantage on Dexterity (Stealth) checks made while flying in forests and urban settings.",
+  "unsaid": null
+ },
+ "srd_vom_lightning_rod": {
+  "verdict": "not_simple",
+  "evidence": "While holding it, you are immune to lightning damage, and each creature within 5 feet of you has resistance to lightning damage.",
+  "unsaid": "Immunity to lightning becomes resistance at 6 charges; +1 javelin"
+ },
+ "srd_vom_locket_of_dragon_vitality": {
+  "verdict": "none",
+  "evidence": "When you reach 0 hit points, but do not die outright, the vial breaks and the dragon heart stops pulsing, rendering the item broken and irreparable.",
+  "unsaid": null
+ },
+ "srd_vom_lodestone_caltrops": {
+  "verdict": "none",
+  "evidence": "As an action, you can upend the bag and spread the metal balls to cover a square area that is 5 feet on a side.",
+  "unsaid": null
+ },
+ "srd_vom_lucky_charm_of_the_monkey_king": {
+  "verdict": "none",
+  "evidence": "While attuned to this charm, you can use a bonus action to gain a +1 bonus on your next ability check, attack roll, or saving throw.",
+  "unsaid": null
+ },
+ "srd_vom_lucky_eyepatch": {
+  "verdict": "effects",
+  "evidence": "You gain a +1 bonus to saving throws while you wear this simple, black eyepatch.",
+  "unsaid": "Reroll a 1 on a saving throw once per day",
+  "passive": [
+   {
+    "kind": "d20_bonus",
+    "test": {
+     "roll": "save"
+    },
+    "add": [
+     {
+      "kind": "flat",
+      "value": 1
+     }
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_lupine_crown": {
+  "verdict": "effects",
+  "evidence": "While wearing this helm, you gain a +1 bonus to AC, and you have advantage on Dexterity (Stealth) and Wisdom (Survival) checks.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "ac_bonus",
+    "add": [
+     {
+      "kind": "flat",
+      "value": 1
+     }
+    ],
+    "when": {
+     "attuned": true
+    }
+   },
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "check",
+     "skills": [
+      "stealth",
+      "survival"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_magma_mantle": {
+  "verdict": "effects",
+  "evidence": "While wearing this cloak, you have resistance to cold damage.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "cold"
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_mail_of_the_sword_master": {
+  "verdict": "not_simple",
+  "evidence": "While wearing this armor, the maximum Dexterity modifier you can add to determine your Armor Class is 4, instead of 2.",
+  "unsaid": "Max Dex modifier 4 instead of 2; +2 damage with a sword when wielding no other weapons"
+ },
+ "srd_vom_mantle_of_blood_vengeance": {
+  "verdict": "none",
+  "evidence": "When you take piercing, slashing, or necrotic damage from a creature, you can use a reaction to expend 1 charge to turn your blood into a punishing spray.",
+  "unsaid": null
+ },
+ "srd_vom_mantle_of_the_lion": {
+  "verdict": "effects",
+  "evidence": "While wearing this mantle, your speed increases by 10 feet, and the mantle's lion jaws are a natural melee weapon, which you can use to make unarmed strikes.",
+  "unsaid": "Lion jaw bite as an unarmed strike; charge knock prone",
+  "passive": [
+   {
+    "kind": "speed",
+    "mode": "walk",
+    "op": "add",
+    "value": [
+     {
+      "kind": "flat",
+      "value": 10
+     }
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_mantle_of_the_void": {
+  "verdict": "effects",
+  "evidence": "While wearing this midnight-blue mantle covered in writhing runes, you gain a +1 bonus to saving throws, and if you succeed on a saving throw against a spell that allows you to make a saving throw to take only half the damage or suffer partial effects, you instead take no damage and suffer none of the spell's effects.",
+  "unsaid": "Evasion-like effect against spells on a successful save",
+  "passive": [
+   {
+    "kind": "d20_bonus",
+    "test": {
+     "roll": "save"
+    },
+    "add": [
+     {
+      "kind": "flat",
+      "value": 1
+     }
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_mask_of_the_leaping_gazelle": {
+  "verdict": "effects",
+  "evidence": "While wearing this mask, your walking speed increases by 10 feet, and your long jump is up to 25 feet with a 10-foot running start.",
+  "unsaid": "Long jump is up to 25 feet",
+  "passive": [
+   {
+    "kind": "speed",
+    "mode": "walk",
+    "op": "add",
+    "value": [
+     {
+      "kind": "flat",
+      "value": 10
+     }
+    ],
+    "when": {
+     "equipped": true
+    }
+   }
+  ]
+ },
+ "srd_vom_mask_of_the_war_chief": {
+  "verdict": "not_simple",
+  "evidence": "Carved from the wood of alpine trees, each mask bears the image of a different creature native to those regions.",
+  "unsaid": "Four variants with different effects"
+ },
+ "srd_vom_mayhem_mask": {
+  "verdict": "none",
+  "evidence": "While wearing this mask, you can use its horns to make unarmed strikes.",
+  "unsaid": "Horn unarmed strikes; gaze confusion once per dawn"
+ },
+ "srd_vom_medal_of_valor": {
+  "verdict": "effects",
+  "evidence": "You are immune to the frightened condition while you wear this medal.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "condition_immunity",
+    "conditions": [
+     "Frightened"
+    ],
+    "when": {
+     "equipped": true
+    }
+   }
+  ]
+ },
+ "srd_vom_meteoric_plate": {
+  "verdict": "none",
+  "evidence": "When you fall while wearing this armor, you can tuck your knees against your chest and curl into a ball.",
+  "unsaid": null
+ },
+ "srd_vom_mirror_of_eavesdropping": {
+  "verdict": "none",
+  "evidence": "While holding the mirror of eavesdropping within 1 mile of its connected mirror, you can use an action to speak its command word and activate it.",
+  "unsaid": null
+ },
+ "srd_vom_mock_box": {
+  "verdict": "none",
+  "evidence": "While you hold this small, square contraption, you can use an action to target a creature within 60 feet of you that can hear you.",
+  "unsaid": null
+ },
+ "srd_vom_molten_hellfire_armor": {
+  "verdict": "none",
+  "evidence": "You are immune to the armor’s heat while wearing it.",
+  "unsaid": null
+ },
+ "srd_vom_muffled_armor": {
+  "verdict": "not_simple",
+  "evidence": "While wearing this armor, you don't have disadvantage on Dexterity (Stealth) checks as a result of wearing the armor, but you might still have disadvantage on such checks from other effects.",
+  "unsaid": "Removes the armor's own Stealth disadvantage"
+ },
+ "srd_vom_nameless_cults": {
+  "verdict": "none",
+  "evidence": "While attuned to the book, you can reference it whenever you make an Intelligence check to recall information about any aspect of evil or the occult, such as lore about Great Old Ones, mythos creatures, or the cults that worship them.",
+  "unsaid": "Doubled proficiency only on Intelligence checks to recall evil or occult lore"
+ },
+ "srd_vom_orb_of_enthralling_patterns": {
+  "verdict": "none",
+  "evidence": "While holding this orb, you can use an action to speak its command word, which causes it to levitate and emit multicolored light.",
+  "unsaid": null
+ },
+ "srd_vom_ouroboros_amulet": {
+  "verdict": "effects",
+  "evidence": "While wearing this amulet, you have advantage on saving throws against being charmed.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "Charmed"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_phoenix_ember": {
+  "verdict": "effects",
+  "evidence": "While you are carrying the stone, you have resistance to fire damage.",
+  "unsaid": "Fiery Rebirth at 0 hit points",
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "fire"
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_primordial_scale": {
+  "verdict": "effects",
+  "evidence": "While wearing it, you have darkvision out to a range of 60 feet.",
+  "unsaid": "If you already have darkvision its range increases by 60 feet; disadvantage on sight attack and Perception rolls in sunlight; advantage on saves against spells cast by agents of the gods",
+  "passive": [
+   {
+    "kind": "sense",
+    "sense": "darkvision",
+    "feet": 60,
+    "when": {
+     "equipped": true
+    }
+   }
+  ]
+ },
+ "srd_vom_radiant_bracers": {
+  "verdict": "effects",
+  "evidence": "While wearing these bracers, you have resistance to necrotic damage, and you can use an action to speak the command word while crossing the bracers over your chest.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "necrotic"
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_revenants_shawl": {
+  "verdict": "none",
+  "evidence": "When you are reduced to 0 hit points while wearing the shawl, it explodes in a burst of freezing wind.",
+  "unsaid": null
+ },
+ "srd_vom_ring_of_bravado": {
+  "verdict": "none",
+  "evidence": "When you choose a course of action that could result in serious harm or possible death (your GM has final say in if an action qualifies), you can expend 1 of the ring's charges to roll a d10 and add the number rolled to any d20 roll you make to achieve success or avoid damage, such as a Strength (Athletics) check to scale a sheer cliff and avoid falling or a Dexterity saving throw made to run through a hallway filled with swinging blades.",
+  "unsaid": null
+ },
+ "srd_vom_ring_of_dragons_discernment": {
+  "verdict": "effects",
+  "evidence": "You have advantage on Intelligence (Investigation) and Wisdom (Perception) checks, and you can take the Search action as a bonus action.",
+  "unsaid": "Search action as a bonus action; discern value of objects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "check",
+     "skills": [
+      "investigation",
+      "perception"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "equipped": true
+    }
+   }
+  ]
+ },
+ "srd_vom_ring_of_featherweight_weapons": {
+  "verdict": "not_simple",
+  "evidence": "If you normally have disadvantage on attack rolls made with weapons with the Heavy property due to your size, you don't have disadvantage on those attack rolls while you wear this ring.",
+  "unsaid": "Removes size-based disadvantage with Heavy weapons"
+ },
+ "srd_vom_ring_of_hoarded_life": {
+  "verdict": "none",
+  "evidence": "While wearing this ring, you can use an action to spend one or more Hit Dice, up to your maximum Hit Dice.",
+  "unsaid": null
+ },
+ "srd_vom_ring_of_imperious_command": {
+  "verdict": "effects",
+  "evidence": "While wearing this ring, you have advantage on Charisma (Intimidation) checks, and you can project your voice up to 300 feet with perfect clarity.",
+  "unsaid": "Project voice up to 300 feet",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "check",
+     "skills": [
+      "intimidation"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_ring_of_lights_comfort": {
+  "verdict": "not_simple",
+  "evidence": "In addition, you can't be charmed, frightened, or possessed by undead or lycanthropes.",
+  "unsaid": "Can't be charmed, frightened or possessed by undead or lycanthropes"
+ },
+ "srd_vom_ring_of_nights_solace": {
+  "verdict": "effects",
+  "evidence": "In addition, you have advantage on saving throws against being blinded.",
+  "unsaid": "No Sunlight Sensitivity effects while wearing the ring",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "Blinded"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_ring_of_powerful_summons": {
+  "verdict": "none",
+  "evidence": "When you summon a creature with a conjuration spell while wearing this ring, the creature gains a +1 bonus to attack and damage rolls and 1d4 + 4 temporary hit points.",
+  "unsaid": null
+ },
+ "srd_vom_ring_of_remembrance": {
+  "verdict": "none",
+  "evidence": "While wearing it, you can use an action to invoke its power by twisting it on your finger.",
+  "unsaid": null
+ },
+ "srd_vom_ring_of_sealing": {
+  "verdict": "none",
+  "evidence": "When you hit a creature with a melee attack while wearing this ring, you can use a bonus action and expend 1 of the ring's charges to cause mystical golden chains to spring from the ground and wrap around the creature.",
+  "unsaid": null
+ },
+ "srd_vom_ring_of_shadows": {
+  "verdict": "not_simple",
+  "evidence": "While wearing this ebony ring in dim light or darkness, you have advantage on Dexterity (Stealth) checks.",
+  "unsaid": "Advantage on Stealth only in dim light or darkness"
+ },
+ "srd_vom_ring_of_the_dolphin": {
+  "verdict": "not_simple",
+  "evidence": "While wearing this ring, you have a swimming speed of 40 feet.",
+  "unsaid": "Swimming speed 40 feet; hold breath twice as long"
+ },
+ "srd_vom_ring_of_the_frog": {
+  "verdict": "not_simple",
+  "evidence": "While wearing this ring, you have a swimming speed of 20 feet, and you can jump three times the normal distance, though you can't jump farther than your remaining movement would allow.",
+  "unsaid": "Swimming speed 20 feet; jump three times the distance"
+ },
+ "srd_vom_ring_of_the_frost_knight": {
+  "verdict": "none",
+  "evidence": "While wearing the ring, you can use an action to expend 1 charge to surround yourself in a suit of enchanted ice that resembles plate armor.",
+  "unsaid": null
+ },
+ "srd_vom_ring_of_the_groves_guardian": {
+  "verdict": "effects",
+  "evidence": "While wearing this ring, you have advantage on Wisdom (Perception) checks.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "check",
+     "skills": [
+      "perception"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_ring_of_the_jarl": {
+  "verdict": "effects",
+  "evidence": "While you wear it, you have resistance to cold damage.",
+  "unsaid": "Immune to cold damage instead if also wearing boots of the winterlands",
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "cold"
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_ring_of_the_water_dancer": {
+  "verdict": "not_simple",
+  "evidence": "In addition, while walking atop any liquid, your movement speed increases by 10 feet and you gain a +1 bonus to your AC.",
+  "unsaid": "Speed +10 and AC +1 only while walking atop liquid; walk on liquid surfaces"
+ },
+ "srd_vom_ring_of_ursa": {
+  "verdict": "not_simple",
+  "evidence": "If you aren't a bearfolk, you gain the following benefits while wearing the ring:",
+  "unsaid": "Strength score increases by 2; advantage on Persuasion checks with bearfolk; non-bearfolk gain powerful build and a bite attack"
+ },
+ "srd_vom_rod_of_blade_bending": {
+  "verdict": "none",
+  "evidence": "This simple iron rod functions as a magic mace that grants a +1 bonus to attack and damage rolls made with it.",
+  "unsaid": null
+ },
+ "srd_vom_rod_of_bubbles": {
+  "verdict": "none",
+  "evidence": "While holding it, you can use an action to expend 1 of its charges to conjure a bubble around a creature or object within 30 feet.",
+  "unsaid": null
+ },
+ "srd_vom_rod_of_deflection": {
+  "verdict": "none",
+  "evidence": "While holding the rod, you can use a reaction to deflect a ranged weapon attack against you.",
+  "unsaid": null
+ },
+ "srd_vom_rod_of_ghastly_might": {
+  "verdict": "not_simple",
+  "evidence": "While holding the rod, you and any undead allies within 30 feet of you have advantage on saving throws against effects that turn undead.",
+  "unsaid": "Advantage on saves against effects that turn undead for you and undead allies within 30 feet"
+ },
+ "srd_vom_rod_of_hellish_grounding": {
+  "verdict": "effects",
+  "evidence": "While holding or carrying the rod, you have darkvision out to a range of 30 feet, and you have advantage on Dexterity (Acrobatics) checks.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "sense",
+    "sense": "darkvision",
+    "feet": 30,
+    "when": {
+     "attuned": true
+    }
+   },
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "check",
+     "skills": [
+      "acrobatics"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_rod_of_icicles": {
+  "verdict": "none",
+  "evidence": "If you take fire damage while holding this rod, you become immune to fire damage for 1 minute, and the rod loses 2 charges.",
+  "unsaid": null
+ },
+ "srd_vom_rod_of_reformation": {
+  "verdict": "none",
+  "evidence": "If you are holding the rod and fail a saving throw against a transmutation spell or other effect that would change your body or remove or alter parts of you, you can choose to succeed instead.",
+  "unsaid": null
+ },
+ "srd_vom_rod_of_swarming_skulls": {
+  "verdict": "none",
+  "evidence": "While holding the rod, you can use an action and expend 1 of the rod's charges to unleash a swarm of miniature spectral blue skulls at a target within 30 feet.",
+  "unsaid": null
+ },
+ "srd_vom_rod_of_the_infernal_realms": {
+  "verdict": "effects",
+  "evidence": "While holding this rod, you gain a +2 bonus to spell attack rolls, and the save DC for your spells increases by 2.",
+  "unsaid": "Spell save DC increases by 2",
+  "passive": [
+   {
+    "kind": "d20_bonus",
+    "test": {
+     "roll": "attack",
+     "with": "spell"
+    },
+    "add": [
+     {
+      "kind": "flat",
+      "value": 2
+     }
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_rod_of_the_jester": {
+  "verdict": "none",
+  "evidence": "While holding the rod, you can dance and perform general antics that attract attention.",
+  "unsaid": null
+ },
+ "srd_vom_rod_of_the_wastes": {
+  "verdict": "not_simple",
+  "evidence": "While holding or carrying the rod, you have advantage on Wisdom (Perception) and Wisdom (Survival) checks made in badlands and wasteland terrain, and you have advantage on saving throws against being charmed or otherwise compelled by aberrations and fiends.",
+  "unsaid": "Advantage on Perception and Survival in badlands and wasteland; advantage on saves against charm or compulsion by aberrations and fiends"
+ },
+ "srd_vom_rod_of_thorns": {
+  "verdict": "none",
+  "evidence": "While holding the rod, you can use an action to expend 1 of its charges to cast the spike growth spell (save DC 15) from it.",
+  "unsaid": null
+ },
+ "srd_vom_rowdys_ring": {
+  "verdict": "none",
+  "evidence": "While wearing the ring, your unarmed strike uses a d4 for damage and attacks made with the ring hand count as magical for the purpose of overcoming resistance and immunity to nonmagical attacks and damage.",
+  "unsaid": null
+ },
+ "srd_vom_sandals_of_sand_skating": {
+  "verdict": "not_simple",
+  "evidence": "While you wear these sandals in a desert, on a beach, or in an otherwise sandy environment, your walking speed becomes 30 feet, unless your walking speed is higher, and your speed isn't reduced while in nonmagical difficult terrain made of sand.",
+  "unsaid": "Only on sand; walking speed becomes 30 feet; Dash on sand doubles"
+ },
+ "srd_vom_sandals_of_the_desert_wanderer": {
+  "verdict": "effects",
+  "evidence": "While you wear these soft leather sandals, you have resistance to fire damage.",
+  "unsaid": "Ignore difficult terrain from loose or deep sand; tolerate up to 150 degrees Fahrenheit",
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "fire"
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_scarf_of_deception": {
+  "verdict": "none",
+  "evidence": "While wearing this scarf, you appear different to everyone who looks upon you for less than 1 minute.",
+  "unsaid": null
+ },
+ "srd_vom_scepter_of_majesty": {
+  "verdict": "none",
+  "evidence": "While holding this bejeweled, golden rod, you can use an action to cast the enthrall spell (save DC 15) from it, exhorting those in range to follow you and obey your commands.",
+  "unsaid": null
+ },
+ "srd_vom_scorpion_feet": {
+  "verdict": "effects",
+  "evidence": "You have immunity to poison damage and advantage on saving throws against being poisoned.",
+  "unsaid": "No speed reduction in sandy difficult terrain; advantage on checks and saves against natural sand hazards; leaves no tracks in sand",
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "immunity",
+    "damage_types": [
+     "poison"
+    ],
+    "when": {
+     "attuned": true
+    }
+   },
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "Poisoned"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_selkets_bracer": {
+  "verdict": "effects",
+  "evidence": "While wearing this bracer, you are immune to the poisoned condition.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "condition_immunity",
+    "conditions": [
+     "Poisoned"
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_serpentine_bracers": {
+  "verdict": "effects",
+  "evidence": "While wearing both bracers, you gain a +1 bonus to AC if you are wearing no armor and using no shield.",
+  "unsaid": "Bracers become constrictor snakes",
+  "passive": [
+   {
+    "kind": "ac_bonus",
+    "add": [
+     {
+      "kind": "flat",
+      "value": 1
+     }
+    ],
+    "when": {
+     "armor": "none",
+     "shield": false,
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_shark_tooth_crown": {
+  "verdict": "not_simple",
+  "evidence": "While wearing this headband, you have advantage on Wisdom (Survival) checks to find your way when in a large body of saltwater or pilot a vessel on a large body of saltwater.",
+  "unsaid": "Advantage on Survival only in or on a large body of saltwater"
+ },
+ "srd_vom_shimmer_ring": {
+  "verdict": "none",
+  "evidence": "While wearing the ring, you can use an action to speak a command word and cause the ring to shed white and sparkling bright light in a 20-foot radius and dim light for an additional 20 feet.",
+  "unsaid": null
+ },
+ "srd_vom_signaling_compass": {
+  "verdict": "none",
+  "evidence": "As an action while holding the compass, you can flash a concentrated beam of light at a creature you can see within 60 feet of you.",
+  "unsaid": null
+ },
+ "srd_vom_signet_of_the_magister": {
+  "verdict": "not_simple",
+  "evidence": "While wearing the ring, you have advantage on saving throws against enchantment spells and effects.",
+  "unsaid": "Advantage on saves against enchantment spells and effects"
+ },
+ "srd_vom_silver_skeleton_key": {
+  "verdict": "not_simple",
+  "evidence": "While this key is on your person, you have advantage on ability checks made to disarm traps or open locks.",
+  "unsaid": "Advantage on checks to disarm traps or open locks"
+ },
+ "srd_vom_skullcap_of_deep_wisdom": {
+  "verdict": "none",
+  "evidence": "While wearing it, you can use an action and expend 1 or more of its charges to cast one of the following spells, using your spell save DC or save DC 15, whichever is higher: destructive resonance (2 charges), nether weapon (4 charges), protection from the void (1 charge), or void strike (3 charges).",
+  "unsaid": null
+ },
+ "srd_vom_slatelight_ring": {
+  "verdict": "effects",
+  "evidence": "While wearing this ring, you have darkvision out to a range of 60 feet.",
+  "unsaid": "If you already have darkvision its range increases by 60 feet",
+  "passive": [
+   {
+    "kind": "sense",
+    "sense": "darkvision",
+    "feet": 60,
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_slick_cuirass": {
+  "verdict": "not_simple",
+  "evidence": "While wearing the armor, you have advantage on ability checks and saving throws made to escape a grapple.",
+  "unsaid": "Advantage on checks and saves to escape a grapple; no disadvantage while squeezing through a smaller space"
+ },
+ "srd_vom_slippers_of_the_cat": {
+  "verdict": "not_simple",
+  "evidence": "While you wear these fine, black cloth slippers, you have advantage on Dexterity (Acrobatics) checks to keep your balance.",
+  "unsaid": "Advantage on Acrobatics only to keep your balance; land on your feet and halve falling damage on a Dexterity save"
+ },
+ "srd_vom_steadfast_splint": {
+  "verdict": "effects",
+  "evidence": "While wearing this armor, you have advantage on saving throws against being charmed or frightened, and you have advantage on ability checks and saving throws against spells and effects that would move you against your will.",
+  "unsaid": "Advantage on checks and saves against spells and effects that move you against your will",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "Charmed",
+      "Frightened"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_stolen_thunder": {
+  "verdict": "not_simple",
+  "evidence": "While holding the drum, you are immune to thunder damage.",
+  "unsaid": "Immune to thunder damage while held, resistance while on your person but not held"
+ },
+ "srd_vom_swolbold_wraps": {
+  "verdict": "effects",
+  "evidence": "You gain a +1 bonus to attack and damage rolls made with unarmed strikes while wearing these wraps.",
+  "unsaid": "+1 to unarmed damage rolls; unarmed strike uses a d4 and counts as magical",
+  "passive": [
+   {
+    "kind": "d20_bonus",
+    "test": {
+     "roll": "attack",
+     "with": "unarmed"
+    },
+    "add": [
+     {
+      "kind": "flat",
+      "value": 1
+     }
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_talisman_of_the_snow_queen": {
+  "verdict": "effects",
+  "evidence": "You have resistance to cold damage.",
+  "unsaid": "Advantage on Charisma checks when interacting socially with creatures that live in cold environments",
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "cold"
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_tenebrous_mantle": {
+  "verdict": "effects",
+  "evidence": "You have advantage on Dexterity (Stealth) checks.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "check",
+     "skills": [
+      "stealth"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "attuned": true
+    }
+   },
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "necrotic"
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_tick_stop_watch": {
+  "verdict": "none",
+  "evidence": "While holding this silver pocketwatch, you can use an action to magically stop a single clockwork device or construct within 10 feet of you.",
+  "unsaid": null
+ },
+ "srd_vom_timeworn_timepiece": {
+  "verdict": "none",
+  "evidence": "While holding the timepiece, you can use your reaction to expend 1 charge after you or a creature you can see within 30 feet of you makes an attack roll, an ability check, or a saving throw to force the creature to reroll.",
+  "unsaid": null
+ },
+ "srd_vom_torc_of_the_comet": {
+  "verdict": "effects",
+  "evidence": "While wearing the torc, you have resistance to cold damage, and you can use an action to speak the command word, causing the torc to shed bluish-white bright light in a 20-foot radius and dim light for an additional 20 feet.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "cold"
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_trick_shot_mirror": {
+  "verdict": "none",
+  "evidence": "Each mirror has 3 charges, and it regains all expended charges daily at dawn.",
+  "unsaid": null
+ },
+ "srd_vom_umbral_band": {
+  "verdict": "effects",
+  "evidence": "While wearing this ring, you have darkvision out to a range of 30 feet, and you have advantage on Dexterity (Stealth) checks while in an area of dim light or darkness.",
+  "unsaid": "Advantage on Stealth checks only in dim light or darkness",
+  "passive": [
+   {
+    "kind": "sense",
+    "sense": "darkvision",
+    "feet": 30,
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_undine_plate": {
+  "verdict": "not_simple",
+  "evidence": "While wearing this armor, you have a swimming speed of 40 feet, and you don't have disadvantage on Dexterity (Stealth) checks while underwater.",
+  "unsaid": "Swimming speed 40 feet; no Stealth disadvantage underwater"
+ },
+ "srd_vom_vengeful_coat": {
+  "verdict": "effects",
+  "evidence": "While wearing this coat, you have resistance to slashing damage from nonmagical attacks.",
+  "unsaid": "Chosen damage type grants advantage on attack rolls and a reaction resistance",
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "slashing"
+    ],
+    "unless": [
+     "magical"
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_venomous_fangs": {
+  "verdict": "not_simple",
+  "evidence": "You gain a +1 bonus to attack and damage rolls made with this magic bite.",
+  "unsaid": "+1 to attack and damage with the bite only; bite is an unarmed strike dealing 1d4 piercing"
+ },
+ "srd_vom_vestments_of_the_bleak_shinobi": {
+  "verdict": "effects",
+  "evidence": "You have advantage on Dexterity (Stealth) checks while you wear this armor.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "check",
+     "skills": [
+      "stealth"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "equipped": true
+    }
+   }
+  ]
+ },
+ "srd_vom_voidskin_cloak": {
+  "verdict": "effects",
+  "evidence": "While you wear this cloak, you have resistance to necrotic damage.",
+  "unsaid": null,
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "necrotic"
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_voidwalker": {
+  "verdict": "not_simple",
+  "evidence": "While wearing Voidwalker, you gain the benefits of a ring of free action and a ring of resistance (cold).",
+  "unsaid": "Benefits of a ring of free action and a ring of resistance (cold)"
+ },
+ "srd_vom_wand_of_accompaniment": {
+  "verdict": "none",
+  "evidence": "Each creature in the area that can hear the music has advantage on saving throws against being deafened and against spells and effects that deal thunder damage.",
+  "unsaid": null
+ },
+ "srd_vom_wand_of_bristles": {
+  "verdict": "none",
+  "evidence": "While holding the wand, you can use your action to remove bristles to cause one of the following effects.",
+  "unsaid": null
+ },
+ "srd_vom_wand_of_drowning": {
+  "verdict": "none",
+  "evidence": "While holding this wand, you can use an action to expend 1 charge to cause a thin stream of seawater to spray toward a creature you can see within 60 feet of you.",
+  "unsaid": null
+ },
+ "srd_vom_wand_of_giggles": {
+  "verdict": "none",
+  "evidence": "While holding it, you can use an action to expend 1 of its charges and point the wand at a humanoid you can see within 30 feet of you.",
+  "unsaid": null
+ },
+ "srd_vom_wand_of_guidance": {
+  "verdict": "none",
+  "evidence": "While holding it, you can use an action to expend 1 of its charges to cast the guidance spell from it.",
+  "unsaid": null
+ },
+ "srd_vom_wand_of_harrowing": {
+  "verdict": "none",
+  "evidence": "While holding the wand, you can use an action to expend 1 charge to cause a creature you can see within 60 feet of you to become afflicted with unsightly, weeping sores.",
+  "unsaid": null
+ },
+ "srd_vom_wand_of_plant_destruction": {
+  "verdict": "none",
+  "evidence": "While holding it, you can use an action to expend up to 3 of its charges to harm a plant or plant creature you can see within 30 feet of you.",
+  "unsaid": null
+ },
+ "srd_vom_wand_of_resistance": {
+  "verdict": "none",
+  "evidence": "While holding it, you can use an action to expend 1 of its charges to cast the resistance spell.",
+  "unsaid": null
+ },
+ "srd_vom_wand_of_revealing": {
+  "verdict": "none",
+  "evidence": "While holding it, you can use an action to expend 1 of the wand's charges to reveal one creature or object within 120 feet of you that is either invisible or ethereal.",
+  "unsaid": null
+ },
+ "srd_vom_wand_of_tears": {
+  "verdict": "none",
+  "evidence": "While holding it, you can use an action to expend 1 of its charges and point the wand at a humanoid you can see within 30 feet of you.",
+  "unsaid": null
+ },
+ "srd_vom_wand_of_the_timekeeper": {
+  "verdict": "none",
+  "evidence": "When you use it while playing a drum, you have advantage on Charisma (Performance) checks.",
+  "unsaid": null
+ },
+ "srd_vom_wand_of_vapors": {
+  "verdict": "none",
+  "evidence": "While holding the wand, you can use an action to expend 1 or more of its charges to cast the fog cloud spell from it.",
+  "unsaid": null
+ },
+ "srd_vom_warding_icon": {
+  "verdict": "effects",
+  "evidence": "While wearing the stone, you have brief premonitions of danger and gain a +2 bonus to initiative if you aren't incapacitated.",
+  "unsaid": "Bonus applies only if you aren't incapacitated",
+  "passive": [
+   {
+    "kind": "d20_bonus",
+    "test": {
+     "roll": "initiative"
+    },
+    "add": [
+     {
+      "kind": "flat",
+      "value": 2
+     }
+    ],
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_warlocks_aegis": {
+  "verdict": "none",
+  "evidence": "While wearing this armor, you can use an action and expend a spell slot to increase your AC by an amount equal to your Charisma modifier for the next 8 hours.",
+  "unsaid": null
+ },
+ "srd_vom_whispering_cloak": {
+  "verdict": "effects",
+  "evidence": "While wearing it, you have blindsight out to a range of 60 feet.",
+  "unsaid": "Shadow form with hood up: AC +2, Stealth advantage, narrow squeezing",
+  "passive": [
+   {
+    "kind": "sense",
+    "sense": "blindsight",
+    "feet": 60,
+    "when": {
+     "attuned": true
+    }
+   }
+  ]
+ },
+ "srd_vom_white_dandelion": {
+  "verdict": "none",
+  "evidence": "When you are attacked or are the target of a spell while holding this magically enhanced flower, you can use a reaction to blow on the flower.",
+  "unsaid": null
+ },
+ "srd_vom_windwalker_boots": {
+  "verdict": "none",
+  "evidence": "While you wear these boots, you can walk on air as if it were solid ground.",
+  "unsaid": null
+ },
+ "srd_vom_witch_hunter_s_armor": {
+  "verdict": "effects",
+  "evidence": "While wearing this armor, you gain a +1 bonus to AC, and you have advantage on saving throws against spells.",
+  "unsaid": "Choose to succeed on a failed save against a spell once until dawn",
+  "passive": [
+   {
+    "kind": "ac_bonus",
+    "add": [
+     {
+      "kind": "flat",
+      "value": 1
+     }
+    ],
+    "when": {
+     "equipped": true
+    }
+   },
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "magic"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "equipped": true
+    }
+   }
+  ]
+ },
+ "srd_vom_wolfbite_ring": {
+  "verdict": "none",
+  "evidence": "When you make a melee weapon attack while wearing this ring, you can use a bonus action to expend 1 of the ring's charges to deal an extra 2d6 piercing damage to the target.",
+  "unsaid": null
+ },
+ "srd_vom_ziphian_eye_amulet": {
+  "verdict": "none",
+  "evidence": "While wearing this amulet, you can use a bonus action to speak its command word and expend 1 of its charges to create a brief magical bond with a creature you can see within 60 feet of you.",
+  "unsaid": null
+ }
+}
