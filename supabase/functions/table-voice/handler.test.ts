@@ -60,8 +60,13 @@ function harness() {
     synthThrows: false,
     spent: false,
     kept: new Map<string, string>(),
+    keptAudio: [] as string[],
     turns: [] as Array<{ role: string; blocks: unknown }>,
     storeThrows: false,
+    /** The audio the service streams, in the chunks it arrives in; and whether it dies after them. */
+    pieces: ["AU", "DIO"] as string[],
+    breaksMidway: false,
+    background: [] as Promise<unknown>[],
     spoken: [] as Array<{ voiceId: string; service: string; text: string }>,
     // 40 USD per million characters on ElevenLabs, 10 on Inworld; a credit worth 0.0066 USD at a margin of 2.
     rates: { elevenlabs: 40, inworld: 10 } as Record<string, number | null>,
@@ -101,6 +106,7 @@ function harness() {
     },
     keepClip: async (_at, line, audio) => {
       h.kept.set(`${line.role}:${line.speaker.name}:${line.text}`, audio);
+      h.keptAudio.push(audio);
     },
     findShown: async (_sessionId, line) => shownInTurns(h.turns, line),
     loadPlayerTraits: async () => ({ ...NO_TRAITS, sex: "man" }),
@@ -143,13 +149,21 @@ function harness() {
       h.accrued.push(credits);
       return h.due;
     },
-    synthesize: async (voice, line) => {
+    speak: async (voice, line) => {
       if (h.spent) throw new VoicesSpent("spent");
       if (h.synthThrows) throw new Error("upstream");
       // The text as ElevenLabs would be sent it, so the cue's place in front of the words stays under test.
       h.spoken.push({ voiceId: voice.id, service: voice.service, text: speechText(line.text, line.how) });
-      return "AUDIO";
+      const encoder = new TextEncoder();
+      return new ReadableStream<Uint8Array>({
+        start(controller) {
+          for (const piece of h.pieces) controller.enqueue(encoder.encode(piece));
+          if (h.breaksMidway) controller.error(new Error("stream cut"));
+          else controller.close();
+        },
+      });
     },
+    background: (work) => void h.background.push(work),
   };
   return h;
 }
@@ -173,9 +187,12 @@ const SWEEPER = {
   text: "Mind your feet.",
   key: lineKey(SECRET, SESSION, { speaker: { id: null, name: "A sweeper" }, text: "Mind your feet." }),
 };
+// An audio answer is read as the page reads it (its bytes, as text here); a refusal is JSON.
 const speak = async (h: ReturnType<typeof harness>, over: { userId?: string; body?: unknown } = {}) => {
   const response = await speakLine({ userId: over.userId ?? DM, body: over.body ?? BODY, deps: h.deps });
-  return { ok: response.ok, status: response.status, ...((await response.json()) as { audio?: string; mime?: string; error?: string }) };
+  const type = response.headers.get("Content-Type");
+  if (type === "audio/mpeg") return { ok: response.ok, status: response.status, audio: await response.text(), mime: type };
+  return { ok: response.ok, status: response.status, ...((await response.json()) as { error?: string }) };
 };
 
 describe("speakLine", () => {
@@ -186,6 +203,63 @@ describe("speakLine", () => {
     expect(h.spoken).toHaveLength(1);
     expect(h.spoken[0].text).toBe("[furious, shouting] Get out!");
     expect([SLOTS.womanA.voiceId, SLOTS.womanB.voiceId]).toContain(h.spoken[0].voiceId);
+  });
+
+  // Bug caught: the answer going back to a JSON envelope, so the page waits for the whole clip before any sound.
+  it("answers audio/mpeg with the bytes as they arrive, uncached, and charges the line once", async () => {
+    const h = harness();
+    const response = await speakLine({ userId: DM, body: BODY, deps: h.deps });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Type")).toBe("audio/mpeg");
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(await response.text()).toBe("AUDIO");
+    expect(h.charged).toHaveLength(1);
+    expect(h.accrued).toEqual([expect.any(Number)]);
+  });
+
+  // Bug caught: a spent allowance answered as audio (or after a 200 was promised), so the page cannot say "voices spent".
+  it("refuses with 402 voices_spent as JSON before any audio, and charges nothing", async () => {
+    const h = harness();
+    h.spent = true;
+    const response = await speakLine({ userId: DM, body: BODY, deps: h.deps });
+    expect(response.status).toBe(402);
+    expect(response.headers.get("Content-Type")).toBe("application/json");
+    expect(await response.json()).toMatchObject({ error: "voices_spent" });
+    expect(h.charged).toEqual([]);
+    expect(h.background).toEqual([]);
+  });
+
+  // Bug caught: the clip kept inside the stream's end (delaying it), or a half clip kept after a cut stream, so a
+  // later replay answers a truncated line forever.
+  it("keeps the whole clip in the background once the stream has ended, and nothing when it breaks midway", async () => {
+    const h = harness();
+    const response = await speakLine({ userId: DM, body: BODY, deps: h.deps });
+    // Nothing is kept before the listener has read the stream to its end.
+    expect(h.keptAudio).toEqual([]);
+    await response.text();
+    expect(h.background).toHaveLength(1);
+    await Promise.all(h.background);
+    expect(h.keptAudio).toEqual([btoa("AUDIO")]);
+
+    const broken = harness();
+    broken.breaksMidway = true;
+    const cut = await speakLine({ userId: DM, body: BODY, deps: broken.deps });
+    await expect(cut.text()).rejects.toThrow();
+    await Promise.all(broken.background);
+    expect(broken.keptAudio).toEqual([]);
+    expect(broken.background).toEqual([]);
+  });
+
+  // Bug caught: a kept clip answered as base64 text (or JSON) instead of the bytes the page plays.
+  it("answers a kept clip as the decoded bytes, with the same headers", async () => {
+    const h = harness();
+    h.kept.set(`character:Alda:Get out!`, btoa("KEPT"));
+    const response = await speakLine({ userId: DM, body: BODY, deps: h.deps });
+    expect(response.headers.get("Content-Type")).toBe("audio/mpeg");
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(await response.text()).toBe("KEPT");
+    expect(h.spoken).toEqual([]);
+    expect(h.charged).toEqual([]);
   });
 
   // Casting from the registry (#1272). Each test names the bug it fails on.

@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { hasSpeechService, speechEnvFrom, voicesOn } from "./speech.ts";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { hasSpeechService, speechEnvFrom, streamSpeech, synthesizeSpeech, VoicesSpent, voicesOn } from "./speech.ts";
 
 const noEnv = () => undefined;
 
@@ -15,5 +15,48 @@ describe("speechEnvFrom (#1021): the admin's keys turn voices on", () => {
     const env = speechEnvFrom({ elevenlabs: "el" }, noEnv);
     expect(voicesOn(env)).toBe(true);
     expect(hasSpeechService(env, "inworld")).toBe(false);
+  });
+});
+
+describe("streamSpeech (#1021): refusals throw before any byte is promised", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const env = speechEnvFrom({ elevenlabs: "el", inworld: "iw" }, noEnv);
+  const voice = { service: "elevenlabs" as const, id: "v1" };
+  const streamOf = (...pieces: string[]) =>
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const p of pieces) controller.enqueue(new TextEncoder().encode(p));
+        controller.close();
+      },
+    });
+
+  // Bug caught: calling the non-streaming endpoint, so the first byte still waits for the whole clip.
+  it("asks ElevenLabs' stream endpoint and hands back its body unread", async () => {
+    const fetchMock = vi.fn(async () => new Response(streamOf("A", "B"), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const stream = await streamSpeech(env, voice, "hello");
+    expect((fetchMock.mock.calls[0] as unknown as [string])[0]).toBe("https://api.elevenlabs.io/v1/text-to-speech/v1/stream?output_format=mp3_44100_128");
+    expect(await new Response(stream).text()).toBe("AB");
+  });
+
+  // Bug caught: a spent allowance handed on as an audio stream, which the table then shows as a broken line.
+  it("throws VoicesSpent for quota_exceeded and a plain error for any other failure", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ detail: { status: "quota_exceeded" } }), { status: 401 })));
+    await expect(streamSpeech(env, voice, "hi")).rejects.toBeInstanceOf(VoicesSpent);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("no", { status: 500 })));
+    await expect(streamSpeech(env, voice, "hi")).rejects.not.toBeInstanceOf(VoicesSpent);
+  });
+
+  // Bug caught: Inworld's whole-clip answer dropped or not decoded when it is passed on as a stream.
+  it("hands Inworld's whole clip back as one chunk of its decoded bytes", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ audioContent: btoa("WHOLE") }), { status: 200 })));
+    const stream = await streamSpeech(env, { service: "inworld", id: "i1" }, "hi");
+    expect(await new Response(stream).text()).toBe("WHOLE");
+  });
+
+  // Bug caught: the note reader (a caller that needs every byte) losing the tail when it moved onto the stream.
+  it("synthesizeSpeech reads the stream to its end", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(streamOf("one", "two", "three"), { status: 200 })));
+    expect(new TextDecoder().decode(await synthesizeSpeech(env, voice, "hi"))).toBe("onetwothree");
   });
 });

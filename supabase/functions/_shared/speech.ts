@@ -50,7 +50,7 @@ export const hasSpeechService = (env: SpeechEnv, service: SpeechService): boolea
 /** The model a service speaks with, which is also the row its price is kept under. */
 export const speechModelOf = (env: SpeechEnv, service: SpeechService): string => (service === "inworld" ? INWORLD_MODEL : env.elevenModel);
 
-export function bytesFromBase64(text: string): Uint8Array {
+export function bytesFromBase64(text: string): Uint8Array<ArrayBuffer> {
   const binary = atob(text);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
@@ -58,11 +58,14 @@ export function bytesFromBase64(text: string): Uint8Array {
 }
 
 /**
- * Speaks the text in the voice and answers the audio (MP3). The text is sent as given: how a cue is put to each
- * service is the caller's (`voicePick.ts`). Throws `VoicesSpent` when the account's allowance is used up, and an
- * ordinary error when the service fails.
+ * Speaks the text in the voice and answers the audio (MP3) as a stream, so a caller can pass the first bytes on while
+ * the rest is still being made. The text is sent as given: how a cue is put to each service is the caller's
+ * (`voicePick.ts`). Every refusal throws BEFORE the stream is returned, so nothing has been promised to anyone when it
+ * does: `VoicesSpent` when the account's allowance is used up, an ordinary error when the service fails. ElevenLabs
+ * streams; Inworld answers the whole clip in one call, which comes back as a stream of one chunk. The timeout covers
+ * the wait for the service's answer only: a long line's audio keeps arriving after it.
  */
-export async function synthesizeSpeech(env: SpeechEnv, voice: { service: SpeechService; id: string }, text: string): Promise<Uint8Array> {
+export async function streamSpeech(env: SpeechEnv, voice: { service: SpeechService; id: string }, text: string): Promise<ReadableStream<Uint8Array>> {
   if (voice.service === "inworld") {
     const response = await fetch("https://api.inworld.ai/tts/v1/voice", {
       method: "POST",
@@ -73,21 +76,41 @@ export async function synthesizeSpeech(env: SpeechEnv, voice: { service: SpeechS
     if (!response.ok) throw new Error(`inworld answered ${response.status}`);
     const body = (await response.json().catch(() => null)) as { audioContent?: unknown } | null;
     if (!body || typeof body.audioContent !== "string" || body.audioContent === "") throw new Error("inworld answered without audio");
-    return bytesFromBase64(body.audioContent);
+    const bytes = bytesFromBase64(body.audioContent);
+    return new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(bytes);
+        controller.close();
+      },
+    });
   }
-  const response = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice.id)}?output_format=mp3_44100_128`, {
-    method: "POST",
-    headers: { "xi-api-key": env.elevenKey ?? "", "Content-Type": "application/json" },
-    body: JSON.stringify({ text, model_id: env.elevenModel }),
-    signal: AbortSignal.timeout(SPEECH_TIMEOUT_MS),
-  });
-  if (!response.ok) {
-    // Only the service's own status word is read, never its message.
-    const detail = (await response.json().catch(() => null)) as { detail?: { status?: unknown } } | null;
-    if (detail?.detail?.status === "quota_exceeded") throw new VoicesSpent("the speech allowance is used up");
-    throw new Error(`speech service answered ${response.status}`);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), SPEECH_TIMEOUT_MS);
+  try {
+    const response = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice.id)}/stream?output_format=mp3_44100_128`, {
+      method: "POST",
+      headers: { "xi-api-key": env.elevenKey ?? "", "Content-Type": "application/json" },
+      body: JSON.stringify({ text, model_id: env.elevenModel }),
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      // Only the service's own status word is read, never its message.
+      const detail = (await response.json().catch(() => null)) as { detail?: { status?: unknown } } | null;
+      if (detail?.detail?.status === "quota_exceeded") throw new VoicesSpent("the speech allowance is used up");
+      throw new Error(`speech service answered ${response.status}`);
+    }
+    if (response.body === null) throw new Error("speech service answered without audio");
+    return response.body;
+  } finally {
+    // The answer has come (or failed): the stream that follows is not held to the wait for it.
+    clearTimeout(timer);
   }
-  return new Uint8Array(await response.arrayBuffer());
+}
+
+/** The whole clip: `streamSpeech` read to its end, for the callers that need every byte before they go on (a note read aloud). */
+export async function synthesizeSpeech(env: SpeechEnv, voice: { service: SpeechService; id: string }, text: string): Promise<Uint8Array> {
+  const stream = await streamSpeech(env, voice, text);
+  return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
 /** The admin's numbers: what the service's model costs by the character, and what a credit is worth. Null when either is not set. */

@@ -10,7 +10,7 @@ import { getObject, putObject } from "../_shared/r2/client.ts";
 import { clipKey, voiceStoreFrom } from "../_shared/agent/voiceClips.ts";
 import { NO_TRAITS, shownInTurns, speakLine, VOICE_MESSAGES, voiceRates, type TableVoiceDeps } from "./handler.ts";
 import { base64FromBytes } from "../_shared/base64.ts";
-import { bytesFromBase64, hasSpeechService, loadSpeechRate, speechModelOf, synthesizeSpeech, voicesOn } from "../_shared/speech.ts";
+import { bytesFromBase64, hasSpeechService, loadSpeechRate, speechModelOf, streamSpeech, voicesOn } from "../_shared/speech.ts";
 import { serveUser } from "../_shared/pipeline/serveUser.ts";
 import { json, jsonError, readJsonBody } from "../_shared/pipeline/respond.ts";
 import { loadAiCampaign } from "../_shared/pipeline/aiCampaign.ts";
@@ -220,10 +220,20 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
     hasService: (service) => hasSpeechService(speech, service),
 
     // Each service takes a cue its own way (`voicePick.ts`); the call itself is everyone's (`_shared/speech.ts`).
-    async synthesize(voice, line) {
+    async speak(voice, line) {
       const max = line.narration ? NARRATION_MAX_CHARS : undefined;
       const text = voice.service === "inworld" ? inworldText(line.text, line.how, max) : speechText(line.text, line.how, max);
-      return base64FromBytes(await synthesizeSpeech(speech, voice, text));
+      return streamSpeech(speech, voice, text);
+    },
+
+    // The isolate stays alive for a clip still being kept after the audio has ended.
+    background(work) {
+      try {
+        // @ts-ignore EdgeRuntime is a Deno Deploy global, not in Deno's type defs; it keeps the isolate alive for the work.
+        EdgeRuntime.waitUntil(work);
+      } catch (error) {
+        console.error("table-voice: waitUntil failed; the clip is kept while the isolate lives:", error);
+      }
     },
   };
 

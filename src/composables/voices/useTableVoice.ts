@@ -6,6 +6,7 @@ import { safeLocalStorage } from "@/lib/safeLocalStorage";
 import { NO_VOICES, type SpokenLine, type VoicePart, type VoiceParts } from "@/aiTable/public/voiceLines";
 import { useAuthStore } from "@/stores/auth";
 import { useClipQueue, type VoicePlayer } from "@/composables/voices/useClipQueue";
+import { reusableClip, type ReusableClip, type StreamedClip } from "@/composables/voices/streamedClip";
 
 /** A line of the sitting to be voiced, as the page knows it (`voiceLines.ts`). */
 export type VoiceLine = SpokenLine;
@@ -75,23 +76,23 @@ export function useTableVoice(options: {
   const enabled = computed(() => parts.value.narrator || parts.value.characters || parts.value.player);
 
   // A voice already made is kept for as long as this screen lives, so hearing a line again costs nothing.
-  const made = new Map<string, Promise<string | null>>();
+  // The first play streams from a one-shot URL; a replay waits for the whole clip (`reusableClip`).
+  const made = new Map<string, ReusableClip>();
 
   /** The line's clip, made once: asked for the first time it is wanted and kept unless it could not be voiced. */
-  function clipOf(line: VoiceLine): Promise<string | null> {
+  function clipOf(line: VoiceLine): Promise<StreamedClip | null> {
     // By its key when it has one; a stored line is known by who said what.
     const name = line.key !== null ? line.key : `${line.role}:${line.speakerName}:${line.text}`;
     const kept = made.get(name);
-    if (kept) return kept;
-    const clip = fetchClip(line);
-    made.set(name, clip);
-    void clip.then((src) => {
-      if (src === null && made.get(name) === clip) made.delete(name);
+    if (kept) return kept.take();
+    const entry: ReusableClip = reusableClip(fetchClip(line), () => {
+      if (made.get(name) === entry) made.delete(name);
     });
-    return clip;
+    made.set(name, entry);
+    return entry.take();
   }
 
-  function fetchClip(line: VoiceLine): Promise<string | null> {
+  function fetchClip(line: VoiceLine): Promise<StreamedClip | null> {
     const campaignId = options.campaignId();
     const sessionId = options.sessionId();
     if (campaignId === null || sessionId === null) return Promise.resolve(null);

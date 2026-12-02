@@ -25,7 +25,8 @@
 // a plain version of it (`spokenFromMarkdown`); the clip is still kept and named by the words as shown. Billed under
 // `ask_voice`, accrued on the conversation like the table's.
 
-import { VoicesSpent, type SpeechService } from "../_shared/speech.ts";
+import { bytesFromBase64, VoicesSpent, type SpeechService } from "../_shared/speech.ts";
+import { base64FromBytes } from "../_shared/base64.ts";
 import { creditsForSpeech, creditsPerMinute, speechChars } from "../_shared/agent/voiceCost.ts";
 import type { CreditCalibration } from "../_shared/agent/metering.ts";
 import { NARRATOR_CUE, narratorSpeaker, type AgeBand, type NarratorVoice, type Sex } from "./voicePick.ts";
@@ -36,7 +37,7 @@ import { familiarVoice, type AppVoices } from "../_shared/narratorVoice.ts";
 import { UUID_RE } from "../_shared/agent/parse.ts";
 import type { BaseCampaign, CampaignLoad } from "../_shared/pipeline/aiCampaign.ts";
 import type { CreditHold } from "../_shared/pipeline/creditHold.ts";
-import { json, jsonError, rateLimited } from "../_shared/pipeline/respond.ts";
+import { jsonError, rateLimited } from "../_shared/pipeline/respond.ts";
 
 /** The ledger lines a spoken line may queue; the hold itself (reserve, release, write) is `withCreditHold`'s. */
 export type VoiceHold = Pick<CreditHold, "charge" | "free">;
@@ -113,10 +114,13 @@ export interface TableVoiceDeps {
   /** Whether this stack can speak through the service (its key is set). */
   hasService(service: VoiceService): boolean;
   /**
-   * Speaks the line in the voice and answers the audio (mp3, base64). The words and the cue are given apart: each
-   * service takes a cue its own way. Throws when the speech service fails.
+   * Speaks the line in the voice and answers the audio (mp3) as a stream of bytes, as the service makes them. The
+   * words and the cue are given apart: each service takes a cue its own way. Throws, before any byte is answered,
+   * when the speech service refuses or fails (`VoicesSpent` when its allowance is used up).
    */
-  synthesize(voice: VoiceRef, line: { text: string; how: string | null; narration: boolean }): Promise<string>;
+  speak(voice: VoiceRef, line: { text: string; how: string | null; narration: boolean }): Promise<ReadableStream<Uint8Array>>;
+  /** Lets work outlive the answer (`EdgeRuntime.waitUntil`): keeping a clip must not hold back the end of the audio. */
+  background(work: Promise<unknown>): void;
   /**
    * What the service's speech costs, in USD per million characters, and what a credit is worth: the admin's
    * numbers (`ai_model_pricing`, the credit calibration). Null when either is not on file: speech is then not made,
@@ -134,6 +138,36 @@ export interface TableVoiceDeps {
    * Billing those is the hold's: `table_voice` lines are charged by accrual, not per line.
    */
   accrue(sessionId: string, credits: number): Promise<number>;
+}
+
+/** What every spoken answer is: the mp3's bytes, not JSON. Refusals stay JSON (`jsonError`). */
+const AUDIO_HEADERS = { "Content-Type": "audio/mpeg", "Cache-Control": "no-store" };
+const audioResponse = (body: BodyInit): Response => new Response(body, { status: 200, headers: AUDIO_HEADERS });
+
+/**
+ * The bytes passed on as they arrive, and handed whole to `whenWhole` once the stream has ended in full. A stream that
+ * errors midway or is cancelled by the listener never reaches `flush`, so it hands over nothing: no half clip is kept.
+ * `whenWhole` is not awaited, so the end of the audio is never held back by it.
+ */
+function passThrough(source: ReadableStream<Uint8Array>, whenWhole: (bytes: Uint8Array) => void): ReadableStream<Uint8Array> {
+  const chunks: Uint8Array[] = [];
+  return source.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        chunks.push(chunk);
+        controller.enqueue(chunk);
+      },
+      flush() {
+        const whole = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
+        let at = 0;
+        for (const c of chunks) {
+          whole.set(c, at);
+          at += c.length;
+        }
+        whenWhole(whole);
+      },
+    }),
+  );
 }
 
 /** A line as it is signed, kept and spoken. */
@@ -367,7 +401,7 @@ export async function speakLine(input: {
   // A clip made before is answered as it was made. A store that cannot be read costs a new clip, never the line.
   try {
     const kept = await deps.loadClip(at, line);
-    if (kept !== null) return json({ audio: kept, mime: "audio/mpeg" });
+    if (kept !== null) return audioResponse(bytesFromBase64(kept));
   } catch (error) {
     console.error("table-voice: reading the kept clip failed:", error);
   }
@@ -411,19 +445,17 @@ export async function speakLine(input: {
   return deps.withHold(userId, Math.max(1, Math.ceil(credits)), reason, async (hold) => {
     // The judgment model was paid for by the platform, not the player: a free line keeps that spend visible.
     if (cast.inputTokens > 0) hold.free("entity_judgment", { model: JEV_MODEL, provider: "typesafe", input_tokens: cast.inputTokens });
-    let audio: string;
+    let audio: ReadableStream<Uint8Array>;
     try {
       // The words and the cue are the ones under the key: the page could not have changed either.
-      audio = await deps.synthesize(voice, { text: said, how, narration: line.role === "narrator" });
+      audio = await deps.speak(voice, { text: said, how, narration: line.role === "narrator" });
     } catch (error) {
       // Out of allowance is told apart, so the page can say so once and stop asking for every line.
       if (error instanceof VoicesSpent) return jsonError(402, "voices_spent", VOICE_MESSAGES.spent);
       console.error("table-voice: the speech service failed:", error);
       return jsonError(502, "generation_failed", VOICE_MESSAGES.failed);
     }
-    // Kept before it is answered, but a clip that cannot be kept is still heard.
-    await deps.keepClip(at, line, audio).catch((error) => console.error("table-voice: keeping the clip failed:", error));
-    // Accrued once it exists: the exact cost goes on the conversation and only the whole credits it newly crossed are
+    // Accrued once the service has accepted the line (the audio is on its way): the exact cost goes on the conversation and only the whole credits it newly crossed are
     // billed. An accrual that fails is logged and the line is still heard: the player is never made to pay twice by
     // asking again, since the clip is kept.
     try {
@@ -432,7 +464,13 @@ export async function speakLine(input: {
     } catch (error) {
       console.error("table-voice: charging the line failed:", error);
     }
-    return json({ audio, mime: "audio/mpeg" });
+    // The clip is kept once the whole of it has gone out, in the background: a clip that cannot be kept is still heard,
+    // and one cut short midway is never kept.
+    return audioResponse(
+      passThrough(audio, (whole) =>
+        deps.background(deps.keepClip(at, line, base64FromBytes(whole)).catch((error) => console.error("table-voice: keeping the clip failed:", error))),
+      ),
+    );
   });
 }
 
@@ -474,16 +512,16 @@ async function speakVoiceLine(input: { userId: string; app: AppVoices; body: { c
   const credits = Math.max(1, Math.ceil(creditsForSpeech(speechChars(body.text, null), rate.usdPerMillionChars, rate.calibration)));
   return deps.withHold(userId, credits, "ask_voice", async (hold) => {
     if (cast.inputTokens > 0) hold.free("entity_judgment", { model: JEV_MODEL, provider: "typesafe", input_tokens: cast.inputTokens });
-    let audio: string;
+    let audio: ReadableStream<Uint8Array>;
     try {
-      audio = await deps.synthesize(voice, { text: body.text, how: null, narration: false });
+      audio = await deps.speak(voice, { text: body.text, how: null, narration: false });
     } catch (error) {
       if (error instanceof VoicesSpent) return jsonError(402, "voices_spent", VOICE_MESSAGES.spent);
       console.error("table-voice: the speech service failed:", error);
       return jsonError(502, "generation_failed", VOICE_MESSAGES.failed);
     }
     hold.charge("ask_voice", { cost: credits, log: { provider: voice.service, model: deps.modelOf(voice.service) } });
-    return json({ audio, mime: "audio/mpeg" });
+    return audioResponse(audio);
   });
 }
 
