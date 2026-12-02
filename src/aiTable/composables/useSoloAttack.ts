@@ -358,5 +358,11 @@ export function useSoloAttack(options: SoloAttackOptions) {
     }
   }
 
-  return { state: readonly(state), toHitCard, aim, strike, cancel, pickTarget, rollToHit: rollToHitWith, rollDamage: rollDamageWith };
+  /** What the character's features do to the dice of the hit waiting for its damage (Great Weapon Fighting); null for none, or no hit waiting. */
+  const damageDiceRules = computed<WeaponDiceRules | null>(() => {
+    const s = state.value;
+    return s.step === "damage" && options.weaponDice !== undefined ? options.weaponDice(s.row) : null;
+  });
+
+  return { state: readonly(state), damageDiceRules, toHitCard, aim, strike, cancel, pickTarget, rollToHit: rollToHitWith, rollDamage: rollDamageWith };
 }
