@@ -1,4 +1,6 @@
 import { describe, it, expect } from "vitest";
+import { characterScores } from "@/rules/armorClass";
+import { scoreGear } from "@/test/wornScoreGear";
 import { buildRunCombatants, legendaryActionCaps, type RunCombatantSources } from "./buildRoster";
 import type { CombatantDef } from "@/types/encounter.types";
 import type { Monster } from "@/types/monster.types";
@@ -75,6 +77,7 @@ function sources(overrides: Partial<RunCombatantSources> = {}): RunCombatantSour
     species: [],
     acFor: () => 10,
     jackFor: () => NO_JACK,
+    scoresFor: (member) => characterScores(member),
     maxHpFor: (member) => member.max_hp,
     ...overrides,
   };
@@ -183,6 +186,22 @@ describe("buildRunCombatants", () => {
     const encounter = { party_member_ids: ["pm-briar"], companion_ids: [], party_member_factions: {}, combatants: [] };
     const [pc] = buildRunCombatants(sources({ encounter, party: [member], maxHpFor: (m) => m.max_hp + 5 }));
     expect(pc).toMatchObject({ hp: 7, max_hp: 29 });
+  });
+
+  // Bug caught: the combatant's Dexterity modifier read the stored column, so Gloves of Dexterity changed AC and nothing the fight rolled for initiative.
+  it("seeds the Dexterity modifier from the scores in effect, not the stored column", () => {
+    const member = {
+      id: "pm-briar", name: "Briar", current_hp: 7, max_hp: 24, temp_hp: 0, conditions: [], curses: [],
+      death_save_successes: 0, death_save_failures: 0, str: 10, dex: 12, con: 12, int: 10, wis: 10, cha: 8,
+      species_id: null, subrace: null, ruleset: "2014" as const, level: 1, unspent_levels: 0, class_choices: {}, rule_effects: [],
+      portrait_url: null, portrait_focal_point: null, wildshape_state: null, initiative_bonus: 0, proficiency_bonus: 2,
+    };
+    const encounter = { party_member_ids: ["pm-briar"], companion_ids: [], party_member_factions: {}, combatants: [] };
+    const gloves = scoreGear("Gloves of Dexterity", "dex", 20, true);
+    const [pc] = buildRunCombatants(sources({ encounter, party: [member], scoresFor: (m) => characterScores(m, { worn: [gloves] }) }));
+    expect(pc?.dex_mod).toBe(5);
+    const [bare] = buildRunCombatants(sources({ encounter, party: [member] }));
+    expect(bare?.dex_mod).toBe(1);
   });
 
   it("walks a party member in with the HP, temp HP, death saves and faction the sheet had", () => {

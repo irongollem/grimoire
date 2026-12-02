@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   calculateAc as calculateAcWith,
+  characterScores,
   describeAc,
   rosterArmorClass,
   gearEffects,
@@ -23,6 +24,7 @@ import {
   MONK_UNARMORED_DEFENSE_EFFECT,
 } from "@/rules/features/catalogue/passives";
 import { engineFeaturesOf } from "@/rules/features/classEngine";
+import { scoreGear } from "@/test/wornScoreGear";
 import { grantedFeatures } from "@/rules/features/characterFeatures";
 import type { ClassFeature } from "@/types/feature.types";
 import type { InventorySlot, PartyInventoryItem } from "@/types/inventory.types";
@@ -509,5 +511,48 @@ describe("rosterArmorClass", () => {
     const conditions: EngineCondition[] = [MAGE_ARMOR, { name: "Shield of Faith", grants: { ac: 2 } }];
     expect(calculateAc(member({ dex: 14 }), [], [], conditions).total).toBe(15 + 2);
     expect(rosterArmorClass(member({ dex: 14 }), [], [], conditions)).toBe(15);
+  });
+});
+
+describe("characterScores: the one path to a character's scores", () => {
+  const stored = member({ con: 12, str: 8, dex: 10 });
+  // Bug caught: the Con save, the HP and the AC all read the stored column, so an attuned Amulet of Health changed nothing.
+  it("raises a score to what an attuned item sets, and ignores the item until it is attuned", () => {
+    expect(characterScores(stored, { worn: [scoreGear("Amulet of Health", "con", 19, true)] }).con).toBe(19);
+    expect(characterScores(stored, { worn: [scoreGear("Amulet of Health", "con", 19, false)] }).con).toBe(12);
+  });
+
+  // Bug caught: gear that lifts a score while Wild Shaped, when the form wears nothing and brings its own Str, Dex and Con.
+  it("a Wild Shape form's Str, Dex and Con replace the result, and the gear lifts nothing in a form", () => {
+    const belt = scoreGear("Belt of Hill Giant Strength", "str", 21, true);
+    expect(characterScores(stored, { worn: [belt], form: { str: 15, dex: 12, con: 14 } })).toMatchObject({ str: 15, dex: 12, con: 14 });
+    expect(characterScores(stored, { worn: [scoreGear("Headband of Intellect", "int", 19, true)], form: { str: 15, dex: 12, con: 14 } }).int).toBe(10);
+  });
+
+  it("raises a score from a held feature's effect", () => {
+    const boon = feature("Boon", { kind: "ability_score", ability: "wis", op: "at_least", value: 18 });
+    expect(characterScores(stored, { features: [boon] }).wis).toBe(18);
+  });
+
+  // The levelling, editing and multiclass paths read the stored columns and must keep doing so: this path never writes them back.
+  it("leaves the stored columns alone", () => {
+    const row = member({ con: 12 });
+    characterScores(row, { worn: [scoreGear("Amulet of Health", "con", 19, true)] });
+    expect(row.con).toBe(12);
+  });
+
+  // Bug caught: heavy armour's Strength requirement read the stored Strength, so a Belt of Giant Strength still cost the 10 ft of speed.
+  it("a Belt of Giant Strength meets heavy armour's Strength requirement", () => {
+    const belt = scoreGear("Belt of Hill Giant Strength", "str", 21, true);
+    const asks = "Your strength is below the 13 this armour asks: your speed drops by 10 ft.";
+    expect(calculateAc(member({ str: 8 }), [worn(CHAIN_MAIL, "body")]).notes).toContain(asks);
+    expect(calculateAc(member({ str: 8 }), [worn(CHAIN_MAIL, "body"), belt]).notes).not.toContain(asks);
+    expect(calculateAc(member({ str: 8 }), [worn(CHAIN_MAIL, "body"), scoreGear("Belt of Hill Giant Strength", "str", 21, false)]).notes).toContain(asks);
+  });
+
+  // Bug caught: Dexterity for AC read the stored score, so Gloves of Dexterity raised initiative and attacks but not armour class.
+  it("Dexterity from an item reaches armour class", () => {
+    expect(calculateAc(member({ dex: 10 }), [scoreGear("Gloves of Dexterity", "dex", 20, true)]).total).toBe(15);
+    expect(calculateAc(member({ dex: 10 }), [scoreGear("Gloves of Dexterity", "dex", 20, false)]).total).toBe(10);
   });
 });

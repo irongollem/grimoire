@@ -23,6 +23,7 @@ vi.mock("@/composables/campaign/useCampaignMessages", () => ({ useCampaignMessag
 vi.mock("@/composables/campaign/chatSendErrors", () => ({ useChatSendFailure: () => ({ reportChatFailure: vi.fn() }) }));
 vi.mock("@/composables/items/usePartyInventory", () => ({ usePartyInventory: () => ({ data: ref([]) }) }));
 vi.mock("@/composables/items/useItems", () => ({ usePlayerItemProjection: () => ({ data: ref(null) }) }));
+vi.mock("@/composables/party/useWornGear", () => ({ useWornGear: () => ({ wornGearFor: () => [] }) }));
 vi.mock("@/composables/items/useStoredItemRefs", () => ({ useStoredItemRefs: () => ({ data: ref([]) }) }));
 vi.mock("@/composables/encounters/useAmmoConsumption", () => ({ useAmmoConsumption: () => ({ consumeAmmo: vi.fn(), consumeWeaponCharge: vi.fn() }) }));
 vi.mock("@/composables/encounters/useThrownWeapon", () => ({ useThrownWeapon: () => ({ throwWeapon: vi.fn() }) }));

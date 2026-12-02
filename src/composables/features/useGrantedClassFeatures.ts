@@ -5,7 +5,9 @@ import { useParty } from "@/composables/party/useParty";
 import { useFeaturesByIds } from "@/composables/rules/useFeatures";
 import { levelsSpent as levelsSpentOn } from "@/lib/party/classLabel";
 import { featureIdsNeeded, grantedFeatures, poolContextOf, resourcePools, type GrantedFeature, type ResourcePool } from "@/rules/features/characterFeatures";
-import { classInputsFromRows, originInputsOf } from "@/rules/features/classEngine";
+import { classInputsFromRows, engineFeaturesOf, originInputsOf } from "@/rules/features/classEngine";
+import { characterScores } from "@/rules/armorClass";
+import { useWornGear } from "@/composables/party/useWornGear";
 import type { CharacterClass } from "@/types/multiclass.types";
 import type { PartyMember } from "@/types/party.types";
 
@@ -62,6 +64,7 @@ export function useMemberGrants(member: MaybeRefOrGetter<MemberChoices | null | 
 function useCampaignGrantsImpl() {
   const classesQuery = useAllCampaignCharacterClasses();
   const partyQuery = useParty();
+  const { wornGearFor } = useWornGear();
 
   const rowsByMember = computed(() => {
     const rows = classesQuery.data.value;
@@ -112,9 +115,12 @@ function useCampaignGrantsImpl() {
   }
 
   /** The member's resource pools, sized as the sheet sizes them (`poolContextOf`); none until `ready`. */
-  function poolsFor(member: MemberChoices & Parameters<typeof poolContextOf>[0]): ResourcePool[] {
+  function poolsFor(member: MemberChoices & Parameters<typeof poolContextOf>[0] & Parameters<typeof characterScores>[0] & object): ResourcePool[] {
     const rows = rowsByMember.value?.get(member.id) ?? [];
-    return resourcePools(grantedFor(member), poolContextOf(member, levelsSpentOn(rows)));
+    const granted = grantedFor(member);
+    // The scores in effect, so a pool that scales with an ability reads the Strength a Belt of Giant Strength gives.
+    const scores = characterScores(member, { worn: wornGearFor(member.id), features: engineFeaturesOf(granted) });
+    return resourcePools(granted, poolContextOf(member, scores, levelsSpentOn(rows)));
   }
 
   async function settled(): Promise<void> {

@@ -23,7 +23,7 @@ import { computeSpellcastingByClass } from "../../spellcastingByClass.ts";
 import { grantAttackBonus, grantSaveDc } from "../../spellGrantStats.ts";
 import { pickSpellcastingStats } from "../../../types/multiclass.types.ts";
 import { spellKey } from "../spells/castLimit.ts";
-import type { AllySpellRow, PlayerSheetRow, PlayerSheets } from "../playerSheet.ts";
+import { scoresOfRow, type AllySpellRow, type PlayerSheetRow, type PlayerSheets } from "../playerSheet.ts";
 
 const ABILITY_NAMES = { int: "Intelligence", wis: "Wisdom", cha: "Charisma" } as const;
 
@@ -58,7 +58,8 @@ interface Ready {
  */
 function readySpells(sheets: PlayerSheets, member: PlayerSheetRow, tally: CastTally): Ready[] {
   const classes = sheets.casting.classes.filter((c) => c.party_member_id === member.id);
-  const caster = { ...member, proficiency_bonus: proficiencyBonusOf(member) };
+  // The scores in effect: a Headband of Intellect is the Intelligence its spell save DC reads.
+  const caster = { ...scoresOfRow(sheets, member), proficiency_bonus: proficiencyBonusOf(member) };
   const stats = computeSpellcastingByClass(caster, classes, sheets.casting.definitions, member.ruleset);
   const ready: Ready[] = [];
   for (const row of sheets.casting.spells) {

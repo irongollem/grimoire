@@ -1,6 +1,7 @@
 import { ref } from "vue";
 import { describe, expect, it, vi } from "vitest";
 import { usePcAttackRows } from "./usePcAttackRows";
+import { scoreGear } from "@/test/wornScoreGear";
 import type { Item } from "@/types/item.types";
 import type { PartyInventoryItem } from "@/types/inventory.types";
 import type { PartyMember } from "@/types/party.types";
@@ -10,6 +11,8 @@ const items = ref<Item[]>([]);
 
 vi.mock("@/composables/items/usePartyInventory", () => ({ usePartyInventory: () => ({ data: inventory }) }));
 vi.mock("@/composables/features/useCharacterFeatures", () => ({ useCharacterFeatures: () => ({ granted: { value: [] } }) }));
+const worn = vi.hoisted(() => ({ gear: [] as unknown[] }));
+vi.mock("@/composables/party/useWornGear", () => ({ useWornGear: () => ({ wornGearFor: () => worn.gear }) }));
 vi.mock("@/composables/items/useStoredItemRefs", () => ({ useStoredItemRefs: () => ({ items }) }));
 
 function member(scores: { str: number; dex: number }, extra: Partial<PartyMember> = {}): PartyMember {
@@ -43,6 +46,16 @@ describe("usePcAttackRows", () => {
       [weapon("srd_srd_rapier", "Rapier", ["finesse"], "1d8")],
     );
     expect(rows.melee.value.map((r) => r.name)).toContain("Rapier");
+  });
+
+  // Bug caught: the rows read the stored Strength, so a Belt of Giant Strength left a mace at +0 to hit instead of +5 (Strength 21), proficiency on top.
+  it("swings with the Strength an attuned belt sets", () => {
+    worn.gear = [scoreGear("Belt of Hill Giant Strength", "str", 21, true)];
+    const rows = setup(member({ str: 10, dex: 10 }), [hold("i1", "mace", "Mace")], [weapon("mace", "Mace", [], "1d6")]);
+    expect(rows.melee.value.find((r) => r.name === "Mace")?.attackBonus).toBe(5 + 2);
+    worn.gear = [scoreGear("Belt of Hill Giant Strength", "str", 21, false)];
+    expect(setup(member({ str: 10, dex: 10 }), [hold("i1", "mace", "Mace")], [weapon("mace", "Mace", [], "1d6")]).melee.value.find((r) => r.name === "Mace")?.attackBonus).toBe(2);
+    worn.gear = [];
   });
 
   // The runner and the sheet pass one proficiency bonus so they cannot disagree.

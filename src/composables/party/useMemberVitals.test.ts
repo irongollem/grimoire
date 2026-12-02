@@ -12,7 +12,20 @@ vi.mock("@/composables/monsters/usePlayerMonstersByIds", () => ({
 vi.mock("@/composables/party/useJackOfAllTrades", () => ({ useJackOfAllTrades: () => ({ jack: { value: jackByMode("none") }, settledJack: () => Promise.resolve(jackByMode("none")) }) }));
 // The creature the rolls judge the character by: its conditions and what its features and gear add (here set per test).
 const creature = ref<{ conditions: { name: string }[]; features?: unknown[] }>({ conditions: [] });
-vi.mock("@/composables/party/useCharacterRolls", () => ({ useCharacterD20: () => ({ rolls: { creature: () => creature.value } }) }));
+// The scores in effect: the character's own, with the form's three in place of them while shaped (as `useCharacterD20` has it).
+vi.mock("@/composables/party/useCharacterRolls", async () => {
+  const { computed, toValue } = await import("vue");
+  return {
+    useCharacterD20: (member: () => PartyMember) => ({
+      rolls: { creature: () => creature.value },
+      effectiveScores: computed(() => {
+        const m = toValue(member);
+        const block = beast.value?.stat_block;
+        return m.wildshape_state !== null && block !== undefined ? { ...m, str: block.str, dex: block.dex, con: block.con } : m;
+      }),
+    }),
+  };
+});
 vi.mock("@/composables/rules/useRuleset", () => ({ useTableRuleset: () => ({ ruleset: ref("2024") }) }));
 vi.mock("@/composables/party/useArmorClass", () => ({ useMemberArmorClass: () => ({ ac: { value: 15 } }) }));
 
@@ -61,7 +74,7 @@ describe("useMemberVitals", () => {
   });
 
   it("takes the form's AC, walking speed, hit points and DEX while Wild Shaped", () => {
-    beast.value = { stat_block: { str: 12, dex: 10, con: 11, speed: "40 ft." } };
+    beast.value = { stat_block: { str: 12, dex: 16, con: 11, speed: "40 ft." } };
     const v = vitals(
       character({
         dex: 8,

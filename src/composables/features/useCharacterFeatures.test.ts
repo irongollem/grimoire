@@ -10,6 +10,8 @@ const { fake } = await vi.hoisted(async () => {
 });
 vi.mock("@/lib/supabase", () => ({ supabase: fake.client, getCurrentUser: () => ({ id: "u1" }) }));
 
+vi.mock("@/composables/party/useWornGear", () => ({ useWornGear: () => ({ wornGearFor: () => [] }) }));
+
 import { useCharacterFeatures } from "./useCharacterFeatures";
 import type { PartyMember } from "@/types/party.types";
 

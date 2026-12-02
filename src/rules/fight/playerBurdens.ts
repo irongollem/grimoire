@@ -10,9 +10,10 @@ import { memberBurden } from "../../systems/dnd5e/optionalRules/memberBurden.ts"
 import { engineFeaturesOf } from "../features/classEngine.ts";
 import type { GrantedFeature } from "../features/characterFeatures.ts";
 import { effectiveSize } from "../speciesStats.ts";
+import { characterScores, wornGearByMember } from "../armorClass.ts";
 
 /** The part of a party member the burden is worked out from. */
-export type BurdenMember = Pick<PartyMember, "id" | "str" | "ruleset" | "species_id" | "subrace"> & { carry_capacity_override?: string | null };
+export type BurdenMember = Pick<PartyMember, "id" | "str" | "dex" | "con" | "int" | "wis" | "cha" | "ruleset" | "species_id" | "subrace"> & { carry_capacity_override?: string | null };
 
 /**
  * The burden of each member, by id. A member whose species the read did not find is left out: its size, and so its capacity, is not known, and
@@ -32,6 +33,8 @@ export function playerBurdens(input: {
     const features = Object.hasOwn(input.granted, member.id) ? engineFeaturesOf(input.granted[member.id]) : [];
     out[member.id] = memberBurden({
       member,
+      // The Strength in effect: what the gear they wear and the features they hold set or raise.
+      strength: characterScores(member, { worn: wornGearByMember(input.rows, [...input.items])[member.id] ?? [], features }).str,
       rows: input.rows,
       items: input.items,
       baseSize: species === null ? null : effectiveSize(species, member.subrace),

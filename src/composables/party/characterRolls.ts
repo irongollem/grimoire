@@ -33,6 +33,8 @@ export type RollArgs = Pick<PromptedRollArgs, "modifier" | "modes" | "reasons" |
 export interface CharacterRolls {
   /** The creature the engine judges these rolls by: the character's conditions, features, level and effective scores. */
   creature(): D20Creature;
+  /** The scores in effect these rolls are made with (`CharacterRollsSource.scores`): the modifier a save or check adds is read from them. */
+  scores(): AbilityScores;
   /** An ability check, or a skill check when `skill` is given. `modifier` is everything added to the die. */
   check(ability: AbilityKey, skill?: SkillKey): CheckAnswer;
   /**
@@ -127,6 +129,7 @@ export function characterRolls(src: CharacterRollsSource): CharacterRolls {
 
   return {
     creature,
+    scores: () => src.scores(),
     check(ability, skill) {
       const member = src.member();
       // A character that is not loaded has nothing to score a check by: a flat sheet, which no roll is made from.
@@ -186,7 +189,7 @@ export function characterRolls(src: CharacterRollsSource): CharacterRolls {
     initiative() {
       const member = src.member();
       if (!member) throw new Error("Initiative asked for a character that is not loaded");
-      return initiativeRoll(withFightEffects({ ...characterInitiativeSource(member, jack()), conditions: member.conditions, ...(src.gear === undefined ? {} : src.gear()), ...ruleExtrasOf(member.rule_effects) }, fromFight()), src.ruleset());
+      return initiativeRoll(withFightEffects({ ...characterInitiativeSource(member, jack(), src.scores()), conditions: member.conditions, ...(src.gear === undefined ? {} : src.gear()), ...ruleExtrasOf(member.rule_effects) }, fromFight()), src.ruleset());
     },
     settled: () => src.settled(),
     args(answer, base, override = null) {

@@ -119,7 +119,7 @@
               <div class="cs-combat-label">Armor Class</div>
             </div>
             <div class="cs-combat-stat">
-              <div class="cs-combat-value">{{ signedBonus(ownInitiativeModifier(member, jack)) }}</div>
+              <div class="cs-combat-value">{{ signedBonus(ownInitiativeModifier(member, jack, member)) }}</div>
               <div class="cs-combat-label">Initiative</div>
             </div>
             <div class="cs-combat-stat">

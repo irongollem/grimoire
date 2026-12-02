@@ -4,6 +4,9 @@ import { wildShapeRowsOf } from "@/rules/features/classEngine";
 import { useRuleset } from "@/composables/rules/useRuleset";
 import { druidProfile, wildshapeCrDisplay, wildShapeRulesFor } from "@/rules/wildshape";
 import type { PartyMember } from "@/types/party.types";
+import { characterScores } from "@/rules/armorClass";
+import { engineFeaturesOf } from "@/rules/features/classEngine";
+import { useWornGear } from "@/composables/party/useWornGear";
 
 /**
  * A character's Wild Shape standing: whether they are a druid, at what druid
@@ -26,7 +29,13 @@ export function useWildshapeDruid(
   const wildRows = computed(() => wildShapeRowsOf(classRows.value ?? [], granted.value ?? []));
   const { ruleset } = useRuleset();
   const profile = computed(() => druidProfile(wildRows.value, ruleset.value));
-  const rules = computed(() => wildShapeRulesFor(member(), wildRows.value, ruleset.value));
+  const { wornGearFor } = useWornGear();
+  // The Wisdom in effect (what the worn gear and held features set or raise), not the stored column.
+  const rules = computed(() => {
+    const m = member();
+    const scores = m ? characterScores(m, { worn: wornGearFor(m.id), features: engineFeaturesOf(granted.value ?? []) }) : null;
+    return wildShapeRulesFor(scores, wildRows.value, ruleset.value);
+  });
   const maxCr = computed(() => rules.value.maxCr);
   return {
     isDruid: computed(() => profile.value.isDruid),

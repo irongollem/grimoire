@@ -5,6 +5,7 @@
 // The riders that add damage to a hit are `riders.ts`. Pure and edge-importable (relative `.ts` imports only).
 
 import type { AppliedCondition } from "../../../types/condition.types.ts";
+import type { AbilityScores } from "../../../types/multiclass.types.ts";
 import type { RulesetKey } from "../../../types/ruleset.types.ts";
 import type { Item } from "../../../types/item.types.ts";
 import { ridersFor, rechargeAt, scalingAt, sumAdds, usesMaxAt, valueAtLevel, type AttackShape } from "../../features/resolve.ts";
@@ -17,7 +18,7 @@ import { parseExpression } from "../../../lib/dice/dice.ts";
 import { abilityMod } from "../../abilityScore.ts";
 import { proficiencyBonusOf } from "../../proficiencyBonus.ts";
 import { d20Subject } from "../../d20.ts";
-import { memberGranted, playerD20Extras, type PlayerSheetRow, type PlayerSheets } from "../playerSheet.ts";
+import { memberGranted, playerD20Extras, scoresOfRow, type PlayerSheetRow, type PlayerSheets } from "../playerSheet.ts";
 import { isRangedWeaponItem } from "../../ammunition.ts";
 import { wornGearByMember } from "../../armorClass.ts";
 import { inventoryItemRef } from "../../../lib/itemRef.ts";
@@ -91,7 +92,7 @@ export function featureUse(sheets: PlayerSheets, memberId: string, ref: FeatureR
   const classLevel = levelOfHeld(granted, member);
   const spends = ref.action === null ? granted.mechanics.toggle?.spends : granted.mechanics.actions?.find((a) => a.name === ref.action)?.spends;
   const cost: UsesCost = spends === undefined ? { key: uses.key, amount: 1 } : spends;
-  const scores = { str: member.str, dex: member.dex, con: member.con, int: member.int, wis: member.wis, cha: member.cha };
+  const scores = scoresOfRow(sheets, member);
   const pool: ResourcePool = {
     key: uses.key,
     label: uses.label,
@@ -175,7 +176,8 @@ export function selfHeal(sheets: PlayerSheets, memberId: string): SelfHeal | nul
     if (parsed === null) continue;
     const counts: Partial<Record<DieSize, number>> = {};
     for (const t of parsed.terms) counts[t.sides as DieSize] = (counts[t.sides as DieSize] ?? 0) + t.count;
-    const mods = { str: abilityMod(member.str), dex: abilityMod(member.dex), con: abilityMod(member.con), int: abilityMod(member.int), wis: abilityMod(member.wis), cha: abilityMod(member.cha) };
+    const scores = scoresOfRow(sheets, member);
+    const mods = { str: abilityMod(scores.str), dex: abilityMod(scores.dex), con: abilityMod(scores.con), int: abilityMod(scores.int), wis: abilityMod(scores.wis), cha: abilityMod(scores.cha) };
     const modifier = parsed.modifier + sumAdds(effect.add ?? [], effect.min, { classLevel: use.classLevel, proficiencyBonus: proficiencyBonusOf(member), abilityMods: mods });
     return { ref, name: g.feature.name, counts, modifier };
   }
@@ -286,7 +288,7 @@ export function unarmedDie(sheets: PlayerSheets, memberId: string): string | nul
 }
 
 /** The Strength and Dexterity modifiers, for the unarmed strike of a creature with the die of bare hands (the better of the two). */
-export const bestOfStrAndDex = (member: Pick<PlayerSheetRow, "str" | "dex">): number => Math.max(abilityMod(member.str), abilityMod(member.dex));
+export const bestOfStrAndDex = (scores: Pick<AbilityScores, "str" | "dex">): number => Math.max(abilityMod(scores.str), abilityMod(scores.dex));
 
 /**
  * RULE monk-weapons (PHB 2014 "Monk: Martial Arts", "Monk Weapons": shortswords and any simple melee weapons that don't have the two-handed or heavy property;

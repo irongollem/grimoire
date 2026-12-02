@@ -8,6 +8,7 @@ import type { RulesetKey } from "@/types/ruleset.types";
 import type { GrantedFeature } from "@/rules/features/characterFeatures";
 import type { FeatureMechanics } from "@/rules/features/mechanics.types";
 import { catalogueRow, grantedFromCatalogue } from "@/test/catalogueGrants";
+import { scoreGear } from "@/test/wornScoreGear";
 import { settleSpend } from "../pcAttacks/gear";
 import type { StatBlockEntry } from "@/types/statBlock.types";
 import { thrownDropOf } from "@/rules/fight/pcAttacks/gear";
@@ -46,6 +47,21 @@ function sheets(over: { member?: Partial<PlayerSheetRow>; inventory?: PartyInven
 }
 
 const namesOf = (block: ReturnType<typeof allyStatBlock>) => (block?.actions ?? []).map((a) => a.name);
+
+describe("allyStatBlock scores", () => {
+  const MACE = { id: "mace", name: "Mace", item_type: "weapon", armor: null, mechanics: {}, properties: [], tags: [], subtype: null, charges: null, weapon_range: null, damage_rolls: [{ dice: "1d6", type: "bludgeoning" }] } as unknown as Item;
+  const belt = scoreGear("Belt of Hill Giant Strength", "str", 21, true).item;
+  const wearBelt = (attuned: boolean) => ({ id: "inv-belt", item_id: belt.id, library_item_id: null, carried_by: "pm-1", location: "equipped", slot: "belt", is_attuned: attuned, is_identified: true, quality: "standard" }) as unknown as PartyInventoryItem;
+  const swing = (attuned: boolean) => allyStatBlock(sheets({ inventory: [held("inv-mace", "mace", "Mace"), wearBelt(attuned)], items: [MACE, belt] }), "pm-1");
+  // Bug caught: the ally's block and its swings read the stored Strength 8, so a Belt of Giant Strength left the mace at -1 to hit instead of +5 (21 is +5, proficiency +2 on top).
+  it("swings with the Strength an attuned Belt of Giant Strength sets", () => {
+    expect(swing(true)).toMatchObject({ str: 21 });
+    const mace = swing(true)?.actions?.find((a) => a.name === "Mace");
+    expect(mace?.structured.attack?.bonus).toBe(7);
+    expect(swing(false)).toMatchObject({ str: 8 });
+    expect(swing(false)?.actions?.find((a) => a.name === "Mace")?.structured.attack?.bonus).toBe(1);
+  });
+});
 
 describe("allyStatBlock", () => {
   // Bug caught: the block ignoring the sheet's speed, so an ally walked at a stand-in speed. Armour class is the sheet's worked-out

@@ -147,7 +147,7 @@ export function toFront(
       };
     }),
     ac: String(ac),
-    init: signed(ownInitiativeModifier(m, jack)),
+    init: signed(ownInitiativeModifier(m, jack, m)),
     speed: numbers.speed.walkFeet === null ? "" : String(numbers.speed.walkFeet),
     hp: { max: numbers.hpMax },
     hitdice: hitDicePool.length === 0

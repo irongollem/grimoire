@@ -5,9 +5,12 @@ import { levelsSpentOf } from "./levelsSpent.ts";
 import { inventoryItemRef } from "../lib/itemRef.ts";
 import type { AcPart } from "../systems/dnd5e/engine/compose.ts";
 import type { EffectSource, PassiveEffect, Sourced } from "../systems/dnd5e/engine/effects.types.ts";
+import { featureEffects } from "../systems/dnd5e/engine/collect.ts";
 import { resolveAc } from "../systems/dnd5e/engine/resolve.ts";
 import type { EngineCondition, EngineFeature, EngineSubject, Wearing, WornArmor, WornShield } from "../systems/dnd5e/engine/subject.types.ts";
 import { abilityMod } from "./abilityScore.ts";
+import { effectiveAbilityScores } from "./characterChecks.ts";
+import type { AbilityScores } from "../types/multiclass.types.ts";
 import type { RuleEffectsRow } from "../types/party.types.ts";
 import { ruleExtrasOf } from "./ruleEffects.ts";
 import { activeToggles } from "./features/characterFeatures.ts";
@@ -192,6 +195,23 @@ export function gearEffects(gear: readonly WornGear[]): { effects: Sourced[]; no
 }
 
 /**
+ * The six scores a character rolls, fights and wears armour with: the stored ones, raised or set by what they wear (an Amulet of
+ * Health, a Belt of Giant Strength) and by the features they hold, then a Wild Shape form's Str, Dex and Con over them (the form wears nothing, so its gear lifts no score). The one
+ * path every rules reader takes; only what edits or levels a character (level-up, multiclass prerequisites, the editing forms,
+ * the prepared-spell count the server also checks) reads the stored columns. Gear counts only as `gearEffects` lets it (equipped,
+ * attuned, identified); an effect gated on a toggle or condition does not apply here, where no such subject is known.
+ */
+export function characterScores(
+  member: (AbilityScores & { ruleset?: RulesetKey | null }) | null | undefined,
+  from: { worn?: readonly WornGear[] | undefined; features?: readonly EngineFeature[] | undefined; form?: Pick<AbilityScores, "str" | "dex" | "con"> | null | undefined } = {},
+): AbilityScores {
+  const form = from.form ?? null;
+  // A Wild Shape form wears nothing that counts (as for AC and every d20), so the gear lifts no score while one is worn.
+  const effects = [...(from.worn === undefined || form !== null ? [] : gearEffects(from.worn).effects), ...featureEffects(from.features ?? [])];
+  return effectiveAbilityScores(member, { active: form !== null, statBlock: form }, effects, undefined, member?.ruleset ?? undefined);
+}
+
+/**
  * The AC a roster bakes into a hero's combatant (`RunCombatant.ac`): everything the character carries that cannot be added later (armour,
  * features, a Mage Armor base) but NOT the boons the conditions grant (Shield of Faith's `grants.ac`). `attackedArmorClass` adds those from the
  * combatant's live conditions on top of a printed AC, so a boon baked in here would count twice, and would stay in the AC after the spell ended.
@@ -220,13 +240,14 @@ export function calculateAc(
 ): AcBreakdown {
   const notes: string[] = [];
 
+  const scores = characterScores(member, { worn: gear, features });
   const bodyItem = bodyGear(gear);
   const armor = bodyItem ? wornArmorOf(bodyItem.item) : null;
   const bodyArmor = bodyItem?.item.armor ?? null;
   if (!bodyItem && gear.some((g) => g.slot === "body" && g.item.item_type === "armor")) {
     notes.push("Your body armor has no armor class listed, so it adds nothing yet.");
   }
-  if (bodyItem && bodyArmor !== null && bodyArmor.kind === "body" && bodyArmor.strength !== undefined && member.str < bodyArmor.strength) {
+  if (bodyItem && bodyArmor !== null && bodyArmor.kind === "body" && bodyArmor.strength !== undefined && scores.str < bodyArmor.strength) {
     notes.push(`Your strength is below the ${bodyArmor.strength} this armour asks: your speed drops by 10 ft.`);
   }
   const shieldGear = shieldGearOf(gear);
@@ -241,7 +262,7 @@ export function calculateAc(
   const subject: EngineSubject = {
     level: levelsSpentOf(member),
     proficiencyBonus: member.proficiency_bonus,
-    abilityScores: { str: member.str, dex: member.dex, con: member.con, int: member.int, wis: member.wis, cha: member.cha },
+    abilityScores: scores,
     conditions,
     features,
     extra: fromRules.rules === undefined ? items.effects : [...items.effects, ...fromRules.rules],

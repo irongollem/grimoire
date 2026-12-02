@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { saveRollMode } from "@/rules/combat/savingThrow";
 import type { WornGear } from "@/rules/armorClass";
 import type { Item } from "@/types/item.types";
+import { scoreGear } from "@/test/wornScoreGear";
 import type { Monster } from "@/types/monster.types";
 import { abilityCheckAsk, abilityKeyOf, attackAsk, composeD20, memberD20Extras, modeLine, statBlockSkillAsk, wornForm } from "./runnerD20";
 
@@ -84,6 +85,13 @@ describe("memberD20Extras worn gear", () => {
   it("leaves the gear out while a Wild Shape form is worn", () => {
     const form = wornForm({ wildshape: { monster_id: "bear" } as never }, [bear]);
     expect(saveBonusOf(memberD20Extras(member, [], form, { worn: [ring], ready: true }))).toBe(0);
+  });
+
+  // Bug caught: the runner's Con save and every ability amount read the stored Constitution, so an attuned Amulet of Health changed nothing.
+  it("rolls with the scores the worn gear sets, only while attuned", () => {
+    const amulet = (attuned: boolean) => ({ worn: [scoreGear("Amulet of Health", "con", 19, attuned)], ready: true });
+    expect(memberD20Extras(member, [], null, amulet(true)).abilityScores?.con).toBe(19);
+    expect(memberD20Extras(member, [], null, amulet(false)).abilityScores?.con).toBe(12);
   });
 
   // Bug caught: an inventory still loading read as "wears nothing", so an effect that asks about armour was judged on an empty wardrobe.

@@ -4,6 +4,8 @@ import type { PassiveEffect } from "../systems/dnd5e/engine/effects.types.ts";
 import { jackOfAllTrades } from "./skillCheck.ts";
 import { characterInitiativeSource, initiativeModifier, initiativeRoll, cannotReactWhileSurprised, losesFirstTurnToSurprise, ownInitiativeModifier } from "@/rules/initiative";
 import { NO_JACK, ANY_CHECK, SKILL_CHECK } from "@/test/jackOfAllTrades";
+import { characterScores } from "@/rules/armorClass";
+import { scoreGear } from "@/test/wornScoreGear";
 
 const form = (beast_dex: number) => ({ beast_dex });
 
@@ -75,7 +77,7 @@ describe("initiative with the character's features", () => {
 
   // Bug: a Barbarian's Feral Instinct never reached initiative, because the roll read conditions only.
   it("a feature's advantage reaches the roll, and says which feature", () => {
-    const roll = initiativeRoll(characterInitiativeSource(bard, feral), "2024");
+    const roll = initiativeRoll(characterInitiativeSource(bard, feral, bard), "2024");
     expect(roll.mode).toBe("advantage");
     expect(reasonLabels(roll.reasons, roll.mode)).toEqual(["Feral Instinct"]);
   });
@@ -83,7 +85,7 @@ describe("initiative with the character's features", () => {
   // Bug: Alert's +5 counted twice, once baked into initiative_extra when the combatant joined and once more by the roll.
   it("a flat bonus an initiative roll gets from a feature is in the baked extra and not added again", () => {
     const alert = held("Alert", { kind: "d20_bonus", test: { roll: "initiative" }, add: [{ kind: "flat", value: 5 }] });
-    const source = characterInitiativeSource(bard, alert);
+    const source = characterInitiativeSource(bard, alert, bard);
     expect(source.initiative_extra).toBe(5);
     expect(initiativeModifier(source)).toBe(8);
     expect(initiativeRoll(source, "2024").modifier).toBe(8);
@@ -94,12 +96,12 @@ describe("initiative with the character's features", () => {
   it("a worn item's bonus lands on top of a baked feature bonus", () => {
     const alert = held("Alert", { kind: "d20_bonus", test: { roll: "initiative" }, add: [{ kind: "flat", value: 5 }] });
     const items = [{ effect: { kind: "d20_bonus" as const, test: { roll: "initiative" as const }, add: [{ kind: "flat" as const, value: 3 }] }, source: { kind: "item" as const, id: "i#0", label: "Sentinel Shield" } }];
-    expect(initiativeRoll({ ...characterInitiativeSource(bard, alert), items }, "2024").modifier).toBe(3 + 5 + 3);
+    expect(initiativeRoll({ ...characterInitiativeSource(bard, alert, bard), items }, "2024").modifier).toBe(3 + 5 + 3);
   });
 
   it("the conditions' own bonus still lands on top: Alert and 2024 Exhaustion 1 is +3, not +5 and not -2", () => {
     const alert = held("Alert", { kind: "d20_bonus", test: { roll: "initiative" }, add: [{ kind: "flat", value: 5 }] });
-    const source = { ...characterInitiativeSource(bard, alert), conditions: [{ name: "Exhaustion", level: 1 }] };
+    const source = { ...characterInitiativeSource(bard, alert, bard), conditions: [{ name: "Exhaustion", level: 1 }] };
     expect(initiativeRoll(source, "2024").modifier).toBe(3 + 5 - 2);
   });
 
@@ -108,22 +110,24 @@ describe("initiative with the character's features", () => {
   it("an ability amount on an initiative bonus reads the character's real score, on the sheet and in the roll", () => {
     const stalker = held("Dread Ambusher", { kind: "d20_bonus", test: { roll: "initiative" }, add: [{ kind: "ability", ability: "wis" }] });
     const gloom = { ...bard, wis: 18 };
-    expect(characterInitiativeSource(gloom, stalker).initiative_extra).toBe(4);
-    expect(ownInitiativeModifier(gloom, stalker)).toBe(3 + 4);
-    expect(initiativeRoll(characterInitiativeSource(gloom, stalker), "2024").modifier).toBe(7);
+    expect(characterInitiativeSource(gloom, stalker, gloom).initiative_extra).toBe(4);
+    expect(ownInitiativeModifier(gloom, stalker, gloom)).toBe(3 + 4);
+    expect(initiativeRoll(characterInitiativeSource(gloom, stalker, gloom), "2024").modifier).toBe(7);
   });
   it("a Wild Shape form's Dexterity replaces the character's in an ability amount, never the other scores", () => {
     const dexterous = held("Quick Study", { kind: "d20_bonus", test: { roll: "initiative" }, add: [{ kind: "ability", ability: "dex" }] });
     const shaped = { ...bard, dex: 10, wildshape_state: { monster_id: "w", beast_name: "Wolf", beast_image_url: null, beast_hp: 11, beast_max_hp: 11, beast_ac: "13", beast_dex: 14 } };
-    expect(characterInitiativeSource(shaped, dexterous).initiative_extra).toBe(2);
-    expect(characterInitiativeSource({ ...shaped, wildshape_state: null }, dexterous).initiative_extra).toBe(0);
+    // The scores in effect carry the form (`characterScores`); the source swaps nothing in again.
+    const inForm = characterScores(shaped, { form: { str: 10, dex: 14, con: 10 } });
+    expect(characterInitiativeSource(shaped, dexterous, inForm).initiative_extra).toBe(2);
+    expect(characterInitiativeSource(shaped, dexterous, shaped).initiative_extra).toBe(0);
   });
 
   // JoaT 2014 reaches initiative as before; the 2024 skill-only reading does not.
   it("keeps Jack of All Trades exactly: 2014 adds half proficiency, 2024 adds nothing", () => {
-    expect(characterInitiativeSource(bard, ANY_CHECK).initiative_extra).toBe(1);
-    expect(characterInitiativeSource(bard, SKILL_CHECK).initiative_extra).toBe(0);
-    expect(initiativeRoll(characterInitiativeSource(bard, ANY_CHECK), "2014").modifier).toBe(4);
+    expect(characterInitiativeSource(bard, ANY_CHECK, bard).initiative_extra).toBe(1);
+    expect(characterInitiativeSource(bard, SKILL_CHECK, bard).initiative_extra).toBe(0);
+    expect(initiativeRoll(characterInitiativeSource(bard, ANY_CHECK, bard), "2014").modifier).toBe(4);
   });
 });
 
@@ -131,27 +135,38 @@ describe("characterInitiativeSource", () => {
   const bard = { str: 10, dex: 16, con: 10, int: 10, wis: 10, cha: 10, initiative_bonus: 0, proficiency_bonus: 3, wildshape_state: null, conditions: [] };
   it("adds a 2014 Bard's Jack of All Trades, initiative being a Dexterity check", () => {
     // PHB 2014 Jack of All Trades reaches any ability check: +3 DEX, half of PB 3 rounded down is 1.
-    expect(initiativeModifier(characterInitiativeSource(bard, ANY_CHECK))).toBe(4);
+    expect(initiativeModifier(characterInitiativeSource(bard, ANY_CHECK, bard))).toBe(4);
   });
   it("leaves a 2024 Bard's initiative alone, since it uses no skill", () => {
     // SRD 5.2 Bard: only a check that uses a skill proficiency the character lacks.
-    expect(initiativeModifier(characterInitiativeSource(bard, SKILL_CHECK))).toBe(3);
+    expect(initiativeModifier(characterInitiativeSource(bard, SKILL_CHECK, bard))).toBe(3);
   });
   it("adds the character's initiative_bonus with Jack of All Trades", () => {
-    expect(initiativeModifier(characterInitiativeSource({ ...bard, initiative_bonus: 5 }, ANY_CHECK))).toBe(9);
+    const bard5 = { ...bard, initiative_bonus: 5 };
+    expect(initiativeModifier(characterInitiativeSource(bard5, ANY_CHECK, bard5))).toBe(9);
   });
-  it("carries the character's Wild Shape form and conditions", () => {
-    const shaped = { ...bard, wildshape_state: { monster_id: "wolf", beast_name: "Wolf", beast_image_url: null, beast_hp: 11, beast_max_hp: 11, beast_ac: "13", beast_dex: 10 } };
-    expect(initiativeModifier(characterInitiativeSource(shaped, NO_JACK))).toBe(0);
+  it("reads the Dexterity of the scores in effect, a Wild Shape form's included", () => {
+    const inForm = characterScores(bard, { form: { str: 10, dex: 10, con: 10 } });
+    expect(initiativeModifier(characterInitiativeSource(bard, NO_JACK, inForm))).toBe(0);
+  });
+  // Bug caught: initiative read the stored Dexterity, so a Gloves of Dexterity changed AC and nothing else.
+  it("reads the Dexterity an attuned item sets, not the stored one", () => {
+    const gloves = characterScores(bard, { worn: [scoreGear("Gloves of Dexterity", "dex", 20, true)] });
+    expect(initiativeModifier(characterInitiativeSource(bard, NO_JACK, gloves))).toBe(5);
+    const unattuned = characterScores(bard, { worn: [scoreGear("Gloves of Dexterity", "dex", 20, false)] });
+    expect(initiativeModifier(characterInitiativeSource(bard, NO_JACK, unattuned))).toBe(3);
+  });
+  it("carries the character's conditions", () => {
     const poisoned = { ...bard, conditions: [{ name: "Poisoned" }] };
-    expect(initiativeRoll(characterInitiativeSource(poisoned, NO_JACK), "2014").mode).toBe("disadvantage");
+    expect(initiativeRoll(characterInitiativeSource(poisoned, NO_JACK, poisoned), "2014").mode).toBe("disadvantage");
   });
 });
 
 describe("ownInitiativeModifier", () => {
   it("prints the character's own DEX and extras, ignoring a Wild Shape form they happen to wear", () => {
     // A printed sheet is the character, not the beast: DEX 16 (+3), Alert +5, a 2014 Bard 2 at PB 2 adds 1.
-    expect(ownInitiativeModifier({ str: 10, dex: 16, con: 10, int: 10, wis: 10, cha: 10, initiative_bonus: 5, proficiency_bonus: 2 }, ANY_CHECK)).toBe(9);
+    const sheet = { str: 10, dex: 16, con: 10, int: 10, wis: 10, cha: 10, initiative_bonus: 5, proficiency_bonus: 2 };
+    expect(ownInitiativeModifier(sheet, ANY_CHECK, sheet)).toBe(9);
   });
 });
 

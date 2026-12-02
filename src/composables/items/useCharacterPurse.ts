@@ -2,6 +2,9 @@ import { computed, ref, type Ref } from "vue";
 import type { PartyMember } from "@/types/party.types";
 import { carryCapacity, carrySizeFactor, carryTraitName as carryTraitNameOf } from "@/rules/carryCapacity";
 import { effectiveSize } from "@/rules/speciesStats";
+import { characterScores } from "@/rules/armorClass";
+import { useWornGear } from "@/composables/party/useWornGear";
+import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
 import { useMemberSpeciesGrants } from "@/composables/features/useSpeciesGrants";
 import { ENCUMBERED_AT, HEAVY_AT, burdenOfLoad, carryColorClass, carryPercent as carryPercentOf } from "@/lib/inventory/pack";
 import { useUpdatePartyMember } from "@/composables/party/useParty";
@@ -35,6 +38,10 @@ export function useCharacterPurse(member: Ref<PartyMember | null>, totalCarriedW
   const { species: memberSpecies, features: speciesFeatures } = useMemberSpeciesGrants(member);
 
   // ── Carry capacity ───────────────────────────────────────────────────────────
+  const { wornGearFor } = useWornGear();
+  const { features: heldFeatures } = useJackOfAllTrades(member);
+  // The Strength in effect: a Belt of Giant Strength raises what the character can carry.
+  const strength = computed(() => (member.value ? characterScores(member.value, { worn: wornGearFor(member.value.id), features: heldFeatures.value }).str : 10));
   const baseSize = computed(() => (memberSpecies.value ? effectiveSize(memberSpecies.value, member.value?.subrace) : null));
   // The feature that counts the character as one size larger (Powerful Build and its kin) says so as an effect; the
   // line that explains the capacity names it by its own label.
@@ -45,15 +52,15 @@ export function useCharacterPurse(member: Ref<PartyMember | null>, totalCarriedW
     member.value ? carrySizeFactor(baseSize.value, speciesFeatures.value, member.value.ruleset) : 1,
   );
   const effectiveCapacity = computed(() =>
-    carryCapacity(member.value?.str ?? 10, carryFactor.value, member.value?.carry_capacity_override ?? null),
+    carryCapacity(strength.value, carryFactor.value, member.value?.carry_capacity_override ?? null),
   );
   const carryPercent = computed(() => carryPercentOf(totalCarriedWeight.value, effectiveCapacity.value));
   const carryColor = computed(() => carryColorClass(carryPercent.value));
   const encumberedThreshold = computed(() =>
-    member.value ? member.value.str * 5 * carryFactor.value : 0,
+    member.value ? strength.value * 5 * carryFactor.value : 0,
   );
   const heavyThreshold = computed(() =>
-    member.value ? member.value.str * 10 * carryFactor.value : 0,
+    member.value ? strength.value * 10 * carryFactor.value : 0,
   );
   // The bands are proportional thirds of the effective capacity (which honours
   // carry_capacity_override), so the markers sit at fixed 1/3 and 2/3 of the bar.

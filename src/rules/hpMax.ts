@@ -5,8 +5,7 @@
 import type { RuleEffectsRow } from "../types/party.types.ts";
 import { ruleExtrasOf } from "./ruleEffects.ts";
 import { amountValue } from "../systems/dnd5e/engine/compose.ts";
-import { gearEffects, wearingOf, type WornGear } from "./armorClass.ts";
-import { effectiveAbilityScores } from "./characterChecks.ts";
+import { characterScores, gearEffects, wearingOf, type WornGear } from "./armorClass.ts";
 import { activeToggles } from "./features/characterFeatures.ts";
 import type { Sourced } from "../systems/dnd5e/engine/effects.types.ts";
 import type { EngineFeature } from "../systems/dnd5e/engine/subject.types.ts";
@@ -89,7 +88,7 @@ export function hpMaxTip(hp: HpMax): string {
 
 /**
  * What a character brings to its own hit point maximum, for a server that has its features and worn gear loaded: the features and
- * what the gear does and is, the levels spent, the proficiency bonus, its own scores (a Wild Shape form does not change the
+ * what the gear does and is, the levels spent, the proficiency bonus, its own scores with what its gear and features set or raise (a Wild Shape form does not change the
  * maximum) and the toggles it has on. The browser builds the same from `memberD20Extras`.
  */
 export function ownHpExtras(input: {
@@ -108,7 +107,7 @@ export function ownHpExtras(input: {
     ...ruleExtrasOf(rules),
     level: levelsSpent,
     proficiencyBonus: member.proficiency_bonus,
-    abilityScores: effectiveAbilityScores(member, { active: false, statBlock: null }),
+    abilityScores: characterScores(member, { worn: gear, features }),
     toggles: [...activeToggles(member.class_choices)],
   };
 }

@@ -7,6 +7,8 @@ import { availableAmmoFor, type CarriedGear } from "@/rules/fight/pcAttacks/gear
 import { offhandAbilityDamageOf, pcAttackRowsOf, type CarriedWeapon } from "@/rules/fight/pcAttacks/rows";
 import { useCharacterFeatures, type CharacterFeatures } from "@/composables/features/useCharacterFeatures";
 import { engineFeaturesOf } from "@/rules/features/classEngine";
+import { characterScores } from "@/rules/armorClass";
+import { useWornGear } from "@/composables/party/useWornGear";
 import type { PcAttackRow, PcMeleeAttackRow, PcRangedAttackRow, PcThrownAttackRow, PcCustomAttackRow } from "@/types/pcAttack.types";
 import type { Item } from "@/types/item.types";
 import type { PartyInventoryItem } from "@/types/inventory.types";
@@ -48,6 +50,7 @@ export function usePcAttackRows(
   options: PcAttackRowOptions = {},
 ): PcAttackRows {
   const { data: inventoryItems } = usePartyInventory();
+  const { wornGearFor } = useWornGear();
   // Carried rows resolve by id, not through the edition-narrowed browse list (#961).
   const { items: vaultItems } = useStoredItemRefs(() => (inventoryItems.value ?? []).map(inventoryItemRef), options.source);
 
@@ -81,6 +84,8 @@ export function usePcAttackRows(
     };
     return pcAttackRowsOf({
       member: m,
+      // What the worn gear and held features set or raise: a Belt of Giant Strength is the Strength every attack here reads.
+      scores: characterScores(m, { worn: wornGearFor(m.id), features: engineFeaturesOf(features.granted.value) }),
       inventory: gear.inventory,
       itemOf: gear.itemOf,
       // The stack that gives its magic is the stack a shot is drawn from (the same choice `useAmmoConsumption` makes).

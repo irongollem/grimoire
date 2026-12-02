@@ -11,7 +11,8 @@ import { useTableRuleset } from "@/composables/rules/useRuleset";
 import type { RollToastResult } from "@/components/common/feedback/RollToast.vue";
 import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
 import type { AbilityKey } from "@/systems/dnd5e/engine/effects.types";
-import { effectiveAbilityScores, savingThrowEntries, savingThrowShown } from "@/rules/characterChecks";
+import { characterScores } from "@/rules/armorClass";
+import { savingThrowEntries, savingThrowShown } from "@/rules/characterChecks";
 import { d20GearOf, gearSettled } from "@/composables/party/d20Gear";
 import { useWornGear } from "@/composables/party/useWornGear";
 import { useCarryBurden } from "@/composables/party/useCarryBurden";
@@ -42,15 +43,16 @@ export function useCharacterD20(member: MaybeRefOrGetter<PartyMember | null | un
   const { burdenFor, settled: burdenSettled } = useCarryBurden();
   const flankingOn = useIsRuleEnabled("flanking");
 
-  // Beast's ability scores override STR/DEX/CON; player keeps INT/WIS/CHA.
-  const effectiveScores = computed(() =>
-    effectiveAbilityScores(toValue(member), {
-      active: activeWildshape.value !== null,
-      statBlock: beastMonster.value?.stat_block,
-    }),
-  );
-  /** What a skill list takes as `override-scores`: only a Wild Shape form overrides. */
-  const overrideScores = computed(() => (activeWildshape.value ? effectiveScores.value : undefined));
+  // What the worn gear and held features set or raise (`characterScores`), then the beast's ability scores over STR/DEX/CON; player keeps INT/WIS/CHA.
+  const effectiveScores = computed(() => {
+    const m = toValue(member);
+    const shaped = activeWildshape.value;
+    // The form's block gives its three scores; until it has loaded, the Dexterity the state keeps (`beast_dex`) is still the form's.
+    const beast = shaped === null ? null : (beastMonster.value?.stat_block ?? (m ? { str: m.str, dex: shaped.beast_dex, con: m.con } : null));
+    return characterScores(m, { worn: m ? wornGearFor(m.id) : [], features: features.value, form: beast });
+  });
+  /** What a skill list takes as `override-scores`: the scores in effect, which differ from the stored ones whenever gear, a feature or a Wild Shape form moves them. */
+  const overrideScores = computed(() => effectiveScores.value);
 
   const rolls: CharacterRolls = characterRolls({
     member: () => toValue(member),

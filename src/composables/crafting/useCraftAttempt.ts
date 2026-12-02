@@ -16,6 +16,9 @@ import type {
 } from "@/types/crafting.types";
 import type { Item } from "@/types/item.types";
 import type { PartyMember } from "@/types/party.types";
+import { characterScores } from "@/rules/armorClass";
+import { useWornGear } from "@/composables/party/useWornGear";
+import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
 
 export interface CraftAttemptInputs {
   recipe: MaybeRefOrGetter<CraftingRecipe>;
@@ -35,6 +38,8 @@ export interface CraftAttemptInputs {
 export function useCraftAttempt(inputs: CraftAttemptInputs) {
   const { mutateAsync: attemptCraft } = useAttemptCraft();
   const { sendMessage } = useCampaignMessages();
+  const { wornGearFor } = useWornGear();
+  const { features: heldFeatures } = useJackOfAllTrades(() => toValue(inputs.member));
 
   const result = ref<CraftingAttemptResult | null>(null);
   const attempting = ref(false);
@@ -50,7 +55,9 @@ export function useCraftAttempt(inputs: CraftAttemptInputs) {
   const discipline = computed(() => getDiscipline(toValue(inputs.recipe).discipline));
 
   const abilityMod = computed(() => {
-    const score = toValue(inputs.member)[discipline.value.ability];
+    const member = toValue(inputs.member);
+    // The score in effect: a Headband of Intellect is the Intelligence a craft rolls with.
+    const score = characterScores(member, { worn: wornGearFor(member.id), features: heldFeatures.value })[discipline.value.ability];
     return Math.floor((score - 10) / 2);
   });
   const profBonus = computed(() => toValue(inputs.member).proficiency_bonus);
