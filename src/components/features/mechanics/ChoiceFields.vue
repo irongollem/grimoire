@@ -149,7 +149,7 @@ import AppInput from "@/components/common/controls/AppInput.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import TagInput from "@/components/common/controls/TagInput.vue";
 import { SKILLS } from "@/types/party.types";
-import { SPELL_SCHOOLS } from "@/types/spell.types";
+import { SPELL_SCHOOLS } from "@/types/spellSchools";
 import type { SkillKey } from "@/types/party.types";
 import {
   FEAT_CATEGORIES,

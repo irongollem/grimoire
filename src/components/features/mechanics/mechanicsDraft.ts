@@ -20,7 +20,7 @@ import type {
 import { ACTIVATIONS } from "@/rules/features/mechanics.types";
 import { ACTIVATION_LABELS } from "@/types/feature.types";
 import { ordinal } from "@/lib/ordinal";
-import { SPELL_SCHOOLS, type SpellSchool } from "@/types/spell.types";
+import { SPELL_SCHOOLS, type SpellSchool } from "@/types/spellSchools";
 
 /**
  * What a part of the mechanics editor starts as when the DM adds it, and how it

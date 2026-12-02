@@ -1,6 +1,6 @@
 import type { AbilityKey } from "../characterCreation.ts";
 import type { SkillKey } from "../../types/party.types.ts";
-import type { SpellSchool } from "../../types/spell.types.ts";
+import type { SpellSchool } from "../../types/spellSchools.ts";
 import type { PassiveEffect } from "../../systems/dnd5e/engine/effects.types.ts";
 
 /**

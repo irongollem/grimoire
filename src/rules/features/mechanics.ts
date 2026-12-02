@@ -1,6 +1,6 @@
 import type { AbilityKey } from "../characterCreation.ts";
 import type { SkillKey } from "../../types/party.types.ts";
-import { SPELL_SCHOOLS, type SpellSchool } from "../../types/spell.types.ts";
+import { SPELL_SCHOOLS, type SpellSchool } from "../../types/spellSchools.ts";
 import {
   ACTIVATIONS,
   FEAT_CATEGORIES,
