@@ -1,12 +1,17 @@
 {
  "srd_srd_ioun_stone_absorption": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": "Settled (#1404): the Absorption stone cancels spells as a reaction and raises no score; Open5e's record carried the Fortitude stone's text, which is now its own row (srd_srd_ioun_stone_fortitude)."
+ },
+ "srd_srd_ioun_stone_agility": {
   "verdict": "effects",
-  "evidence": "Your Constitution score increases by 2, to a maximum of 20",
+  "evidence": "Your Dexterity score increases by 2, to a maximum of 20",
   "unsaid": "Settled: an Ioun stone orbits rather than being worn in a slot, so its effect holds unequipped (\"equipped\": false), as the Ioun Stone of Protection's does.",
   "passive": [
    {
     "kind": "ability_score",
-    "ability": "con",
+    "ability": "dex",
     "op": "add",
     "value": 2,
     "max": 20,
@@ -17,14 +22,14 @@
    }
   ]
  },
- "srd_srd_ioun_stone_agility": {
+ "srd_srd_ioun_stone_fortitude": {
   "verdict": "effects",
-  "evidence": "Your Dexterity score increases by 2, to a maximum of 20",
+  "evidence": "Your Constitution score increases by 2, to a maximum of 20",
   "unsaid": "Settled: an Ioun stone orbits rather than being worn in a slot, so its effect holds unequipped (\"equipped\": false), as the Ioun Stone of Protection's does.",
   "passive": [
    {
     "kind": "ability_score",
-    "ability": "dex",
+    "ability": "con",
     "op": "add",
     "value": 2,
     "max": 20,
