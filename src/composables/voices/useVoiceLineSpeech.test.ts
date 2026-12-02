@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { textsOfUrls, useBlobUrls } from "@/test/blobUrls";
 import type { VoicePlayer } from "./useClipQueue";
 
 // Reactive, so a test can sign another account in and the composable sees it, as it would the real store.
@@ -13,7 +14,7 @@ vi.mock("@/lib/supabase", () => ({ supabase: {} }));
 const { stopVoiceLines, useVoiceLineSpeech } = await import("./useVoiceLineSpeech");
 
 const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
-const clip = () => new Response(JSON.stringify({ audio: "QUJD", mime: "audio/mpeg" }), { status: 200 });
+const clip = () => new Response("QUJD", { status: 200, headers: { "content-type": "audio/mpeg" } });
 const LINES = [
   { text: "The gate shuts at dusk.", key: "k-1" },
   { text: "Move along.", key: "k-2" },
@@ -34,6 +35,7 @@ function setup(answer: () => Response = clip) {
   return { speech, transport, stops, finish };
 }
 
+useBlobUrls();
 describe("useVoiceLineSpeech", () => {
   beforeEach(() => { auth.user = { id: "u1" }; });
 
@@ -64,7 +66,7 @@ describe("useVoiceLineSpeech", () => {
     await tick();
     expect(speech.phaseOf(0)).toBe("playing");
     await speech.toggle(0);
-    expect(stops).toEqual(["data:audio/mpeg;base64,QUJD"]);
+    expect(await textsOfUrls(stops)).toEqual(["QUJD"]);
     expect(speech.phaseOf(0)).toBe("idle");
   });
 
@@ -90,7 +92,7 @@ describe("useVoiceLineSpeech", () => {
     await tick();
     void speech.toggle(1);
     await tick();
-    expect(stops).toHaveLength(1);
+    expect(await textsOfUrls(stops)).toHaveLength(1);
     expect(speech.phaseOf(0)).toBe("idle");
     expect(speech.phaseOf(1)).toBe("playing");
   });
@@ -170,7 +172,7 @@ describe("useVoiceLineSpeech", () => {
     const second = setup();
     void second.speech.toggle(1);
     await tick();
-    expect(first.stops).toEqual(["data:audio/mpeg;base64,QUJD"]);
+    expect(await textsOfUrls(first.stops)).toEqual(["QUJD"]);
     expect(first.speech.phaseOf(0)).toBe("idle");
     stopVoiceLines();
     expect(second.speech.phaseOf(1)).toBe("idle");

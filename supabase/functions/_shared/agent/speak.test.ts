@@ -283,6 +283,17 @@ describe("which recorded character a bare name means", () => {
     const got = await tools.call("speak", { speaker_name: "The sweeper", happening: "A stranger enters." });
     expect(got.isError).toBe(false);
   });
+
+  // Bug caught (#1397): a companion whose player has not let the AI speak for them was voiced by name as a stranger
+  // with no record, with words of the model's own and a voice cast from everyone (Chicory answered as a man).
+  it("refuses a line for one of the party who only acts, and asks no model", async () => {
+    const r = recorder(["SAYS: Not unless it looked lonely."]);
+    const tools = makeSpeechTools({ stored: [], loadSpeaker: async () => null, callModel: r.callModel, silentParty: ["Chicory"] });
+    const got = await tools.call("speak", { speaker_name: "chicory", happening: "Toddy asks about the cookie." });
+    expect(got.isError).toBe(true);
+    expect(got.content).toContain("only acts");
+    expect(r.requests).toHaveLength(0);
+  });
 });
 
 describe("a moment that leaves more than one thing to keep", () => {

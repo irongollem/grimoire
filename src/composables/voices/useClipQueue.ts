@@ -2,6 +2,7 @@ import { tryOnScopeDispose } from "@vueuse/core";
 import { ref, watch, type Ref } from "vue";
 import { holdReloadWhile } from "@/lib/reloadHolds";
 import { meterAudio } from "./audioMeter";
+import { clipFromResponse, type ClipEnvironment, type StreamedClip } from "./streamedClip";
 
 // The one player behind every voice that reads aloud: the AI table's lines and Ooru's replies in Ask. They used to
 // each carry a copy of this queue, and the copies had already drifted (one loop guard each, a different re-drain
@@ -12,18 +13,20 @@ import { meterAudio } from "./audioMeter";
  * or a reason to stop asking: voices are not switched on (503), the caller's credits do not cover a line (402
  * `insufficient_credits`), or the speech service's allowance is used up (any other 402).
  */
-export type VoiceAnswer = { kind: "clip"; src: string } | { kind: "skip" } | { kind: "unavailable" | "broke" | "spent" };
+export type VoiceAnswer = { kind: "clip"; clip: StreamedClip } | { kind: "skip" } | { kind: "unavailable" | "broke" | "spent" };
 
-export async function readVoiceResponse(response: Response): Promise<VoiceAnswer> {
+export async function readVoiceResponse(response: Response, env?: ClipEnvironment): Promise<VoiceAnswer> {
   if (response.status === 503) return { kind: "unavailable" };
   if (response.status === 402) {
     const refusal = (await response.json().catch(() => null)) as { error?: unknown } | null;
     return { kind: refusal !== null && refusal.error === "insufficient_credits" ? "broke" : "spent" };
   }
   if (!response.ok) return { kind: "skip" };
-  const body = (await response.json().catch(() => null)) as { audio?: unknown; mime?: unknown } | null;
-  if (!body || typeof body.audio !== "string" || body.audio === "") return { kind: "skip" };
-  return { kind: "clip", src: `data:${typeof body.mime === "string" ? body.mime : "audio/mpeg"};base64,${body.audio}` };
+  // A voiced line is `audio/*` bytes, streamed; anything else on a 200 is not a clip.
+  const type = response.headers.get("content-type");
+  if (type === null || !type.startsWith("audio/")) return { kind: "skip" };
+  const clip = await clipFromResponse(response, env);
+  return clip === null ? { kind: "skip" } : { kind: "clip", clip };
 }
 
 /**
@@ -35,7 +38,11 @@ export type VoicePlayer = (src: string, onLevel?: (level: number) => void) => { 
 export const playClip: VoicePlayer = (src, onLevel) => {
   // Where there is no audio at all (a test DOM, a stripped-down webview) a clip is simply over at once.
   if (typeof Audio === "undefined") return { done: Promise.resolve(), stop: () => {} };
-  const audio = new Audio(src);
+  // Safari's ManagedMediaSource (iOS 17.1+) refuses an element that may still be cast, so casting is off for every clip,
+  // and off before the source is set: the attach must never meet an element that could still be cast.
+  const audio = new Audio();
+  audio.disableRemotePlayback = true;
+  audio.src = src;
   const done = new Promise<void>((resolve) => {
     audio.addEventListener("ended", () => resolve(), { once: true });
     audio.addEventListener("error", () => resolve(), { once: true });
@@ -55,7 +62,7 @@ export const playClip: VoicePlayer = (src, onLevel) => {
 
 /** One waiting clip: being made already, and whose voice it is (a change of voice gets a breath). */
 export interface QueuedClip {
-  clip: Promise<string | null>;
+  clip: Promise<StreamedClip | null>;
   voice: string;
 }
 
@@ -108,7 +115,7 @@ export function useClipQueue(options: {
   const refused = (): boolean => unavailable.value || spent.value || broke.value;
 
   /** The clip from the server's answer, or null to skip it. A reason to stop asking is remembered, once. */
-  async function fetchClip(send: () => Promise<Response>): Promise<string | null> {
+  async function fetchClip(send: () => Promise<Response>): Promise<StreamedClip | null> {
     const mine = generation;
     let response: Response;
     try {
@@ -117,14 +124,23 @@ export function useClipQueue(options: {
       return null;
     }
     const read = await readVoiceResponse(response);
-    if (read.kind === "clip") return read.src;
+    if (read.kind === "clip") return read.clip;
     if (read.kind !== "skip" && mine === generation) {
       if (read.kind === "unavailable") unavailable.value = true;
       else if (read.kind === "broke") broke.value = true;
       else spent.value = true;
-      queue = [];
+      dropWaiting();
     }
     return null;
+  }
+
+  /**
+   * Empties the queue, freeing what was made for it: each waiting clip holds a MediaSource URL and its bytes, and one
+   * that never plays would otherwise keep them for as long as the page lives.
+   */
+  function dropWaiting(): void {
+    for (const waiting of queue) void waiting.clip.then((clip) => clip?.release());
+    queue = [];
   }
 
   async function drain(): Promise<void> {
@@ -136,21 +152,29 @@ export function useClipQueue(options: {
       let last: string | null = null;
       while (queue.length > 0 && mine === generation) {
         const next = queue.shift()!;
-        const src = await next.clip;
-        if (mine !== generation || src === null) continue;
+        const clip = await next.clip;
+        if (clip === null) continue;
+        if (mine !== generation) {
+          clip.release();
+          continue;
+        }
         if (changePauseMs > 0 && last !== null && last !== next.voice) {
           await pause(changePauseMs);
-          if (mine !== generation) continue;
+          if (mine !== generation) {
+            clip.release();
+            continue;
+          }
         }
         last = next.voice;
         speaking.value = true;
-        const clip = player(src, (l) => (level.value = l));
+        const playing = player(clip.src, (l) => (level.value = l));
         metered.value = false;
-        void clip.metered?.then((m) => {
-          if (current === clip) metered.value = m;
+        void playing.metered?.then((m) => {
+          if (current === playing) metered.value = m;
         });
-        current = clip;
-        await clip.done;
+        current = playing;
+        await playing.done;
+        clip.release();
         current = null;
         speaking.value = false;
         level.value = 0;
@@ -174,7 +198,7 @@ export function useClipQueue(options: {
   /** Silence, now: what is playing stops and what was waiting is dropped. */
   function stop(): void {
     generation += 1;
-    queue = [];
+    dropWaiting();
     current?.stop();
     current = null;
   }

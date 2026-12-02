@@ -25,7 +25,8 @@
 // a plain version of it (`spokenFromMarkdown`); the clip is still kept and named by the words as shown. Billed under
 // `ask_voice`, accrued on the conversation like the table's.
 
-import { VoicesSpent, type SpeechService } from "../_shared/speech.ts";
+import { bytesFromBase64, VoicesSpent, type SpeechService } from "../_shared/speech.ts";
+import { base64FromBytes } from "../_shared/base64.ts";
 import { creditsForSpeech, creditsPerMinute, speechChars } from "../_shared/agent/voiceCost.ts";
 import type { CreditCalibration } from "../_shared/agent/metering.ts";
 import { NARRATOR_CUE, narratorSpeaker, type AgeBand, type NarratorVoice, type Sex } from "./voicePick.ts";
@@ -36,7 +37,7 @@ import { familiarVoice, type AppVoices } from "../_shared/narratorVoice.ts";
 import { UUID_RE } from "../_shared/agent/parse.ts";
 import type { BaseCampaign, CampaignLoad } from "../_shared/pipeline/aiCampaign.ts";
 import type { CreditHold } from "../_shared/pipeline/creditHold.ts";
-import { json, jsonError, rateLimited } from "../_shared/pipeline/respond.ts";
+import { jsonError, rateLimited } from "../_shared/pipeline/respond.ts";
 
 /** The ledger lines a spoken line may queue; the hold itself (reserve, release, write) is `withCreditHold`'s. */
 export type VoiceHold = Pick<CreditHold, "charge" | "free">;
@@ -113,10 +114,13 @@ export interface TableVoiceDeps {
   /** Whether this stack can speak through the service (its key is set). */
   hasService(service: VoiceService): boolean;
   /**
-   * Speaks the line in the voice and answers the audio (mp3, base64). The words and the cue are given apart: each
-   * service takes a cue its own way. Throws when the speech service fails.
+   * Speaks the line in the voice and answers the audio (mp3) as a stream of bytes, as the service makes them. The
+   * words and the cue are given apart: each service takes a cue its own way. Throws, before any byte is answered,
+   * when the speech service refuses or fails (`VoicesSpent` when its allowance is used up).
    */
-  synthesize(voice: VoiceRef, line: { text: string; how: string | null; narration: boolean }): Promise<string>;
+  speak(voice: VoiceRef, line: { text: string; how: string | null; narration: boolean }): Promise<ReadableStream<Uint8Array>>;
+  /** Lets work outlive the answer (`EdgeRuntime.waitUntil`): keeping a clip must not hold back the end of the audio. */
+  background(work: Promise<unknown>): void;
   /**
    * What the service's speech costs, in USD per million characters, and what a credit is worth: the admin's
    * numbers (`ai_model_pricing`, the credit calibration). Null when either is not on file: speech is then not made,
@@ -134,6 +138,105 @@ export interface TableVoiceDeps {
    * Billing those is the hold's: `table_voice` lines are charged by accrual, not per line.
    */
   accrue(sessionId: string, credits: number): Promise<number>;
+}
+
+/** What every spoken answer is: the mp3's bytes, not JSON. Refusals stay JSON (`jsonError`). */
+const AUDIO_HEADERS = { "Content-Type": "audio/mpeg", "Cache-Control": "no-store" };
+const audioResponse = (body: BodyInit): Response => new Response(body, { status: 200, headers: AUDIO_HEADERS });
+
+/**
+ * The bytes passed on as the listener reads them, and the whole clip handed to `ended` once every byte has gone out;
+ * `ended(null)` when the stream broke midway or the listener went away (a closed tab, a lost connection), so no half
+ * clip is kept and nothing is charged for it. Called once.
+ */
+function passThrough(source: ReadableStream<Uint8Array>, ended: (bytes: Uint8Array | null) => void): ReadableStream<Uint8Array> {
+  const reader = source.getReader();
+  const chunks: Uint8Array[] = [];
+  let over = false;
+  const finish = (bytes: Uint8Array | null): void => {
+    if (over) return;
+    over = true;
+    ended(bytes);
+  };
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        const { done, value } = await reader.read();
+        if (done) {
+          controller.close();
+          const whole = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
+          let at = 0;
+          for (const c of chunks) {
+            whole.set(c, at);
+            at += c.length;
+          }
+          finish(whole);
+          return;
+        }
+        chunks.push(value);
+        controller.enqueue(value);
+      } catch (error) {
+        finish(null);
+        controller.error(error);
+      }
+    },
+    cancel(reason) {
+      finish(null);
+      return reader.cancel(reason);
+    },
+  });
+}
+
+/**
+ * A line spoken under a credit hold that lasts as long as its audio is going out. The answer streams at once; the
+ * hold's work waits in the background (`deps.background`) until the whole clip has gone out, and only then does
+ * `whole` keep and charge it. A line cut short is charged nothing (review of #1397's streaming: charging when the
+ * service accepted the line billed a dropped line, and the retry, which found no kept clip, billed it again).
+ * A refusal from `open` (the allowance spent, the service failing) is answered as it is, before any audio; one from
+ * the hold itself (credits that do not cover the line) too.
+ */
+function speakUnderHold(
+  deps: Pick<TableVoiceDeps, "withHold" | "background">,
+  hold: { userId: string; credits: number; reason: VoiceReason },
+  run: { open(hold: VoiceHold): Promise<ReadableStream<Uint8Array> | Response>; whole(hold: VoiceHold, bytes: Uint8Array): Promise<void> },
+): Promise<Response> {
+  let answer!: (response: Response) => void;
+  const answered = new Promise<Response>((resolve) => (answer = resolve));
+  const held = deps.withHold(hold.userId, hold.credits, hold.reason, async (h) => {
+    const opened = await run.open(h);
+    if (opened instanceof Response) {
+      answer(opened);
+      return opened;
+    }
+    let ended!: (bytes: Uint8Array | null) => void;
+    const whole = new Promise<Uint8Array | null>((resolve) => (ended = resolve));
+    const response = audioResponse(passThrough(opened, ended));
+    answer(response);
+    const bytes = await whole;
+    if (bytes !== null) await run.whole(h, bytes);
+    return response;
+  });
+  // Whatever the hold answers is the answer when the work never ran (a refusal of the credits); after the audio has
+  // started, the first answer stands.
+  deps.background(
+    held.then(answer, (error) => {
+      console.error("table-voice: the line's hold failed:", error);
+      answer(jsonError(502, "generation_failed", VOICE_MESSAGES.failed));
+    }),
+  );
+  return answered;
+}
+
+/** The speech service's refusal as the page reads it, or the stream it opened. */
+async function openSpeech(open: () => Promise<ReadableStream<Uint8Array>>): Promise<ReadableStream<Uint8Array> | Response> {
+  try {
+    return await open();
+  } catch (error) {
+    // Out of allowance is told apart, so the page can say so once and stop asking for every line.
+    if (error instanceof VoicesSpent) return jsonError(402, "voices_spent", VOICE_MESSAGES.spent);
+    console.error("table-voice: the speech service failed:", error);
+    return jsonError(502, "generation_failed", VOICE_MESSAGES.failed);
+  }
 }
 
 /** A line as it is signed, kept and spoken. */
@@ -256,6 +359,9 @@ async function voiceFor(deps: TableVoiceDeps, app: AppVoices, session: Pick<Voic
   if (line.speaker.id !== null) {
     try {
       traits = line.role === "player" ? await deps.loadPlayerTraits(campaignId, line.speaker.id) : await deps.loadTraits(campaignId, line.speaker.id);
+      // A character with no record of the campaign's may be one of the rest of the party, played while their player is
+      // away: cast from their sheet like the player's own character, or a woman's sheet got a voice cast from everyone (#1397).
+      if (line.role === "character" && !traits.hasRecord) traits = await deps.loadPlayerTraits(campaignId, line.speaker.id);
     } catch (error) {
       console.error("table-voice: reading the speaker's record failed:", error);
     }
@@ -290,9 +396,10 @@ async function voiceFor(deps: TableVoiceDeps, app: AppVoices, session: Pick<Voic
   // Nothing filled on any service this stack has: the narrator's voice rather than silence.
   if (pool.length === 0) return { voice: narrator(), inputTokens: 0 };
 
-  // A player's character and someone with no record keep to the old, cheap way: the same voice every time from a key.
+  // A player's character, one of the party and someone with no record keep to the old, cheap way: the same voice
+  // every time from a key, narrowed by what a sheet says (a stranger has no sheet, so `traits` says nothing).
   if (npcId === null) {
-    const slot = pickByKey(line.speaker.id ?? line.speaker.name, pool, line.role === "player" ? traits : { sex: null, age: null });
+    const slot = pickByKey(line.speaker.id ?? line.speaker.name, pool, traits);
     return { voice: ref(slot), inputTokens: 0 };
   }
 
@@ -363,7 +470,7 @@ export async function speakLine(input: {
   // A clip made before is answered as it was made. A store that cannot be read costs a new clip, never the line.
   try {
     const kept = await deps.loadClip(at, line);
-    if (kept !== null) return json({ audio: kept, mime: "audio/mpeg" });
+    if (kept !== null) return audioResponse(bytesFromBase64(kept));
   } catch (error) {
     console.error("table-voice: reading the kept clip failed:", error);
   }
@@ -404,31 +511,26 @@ export async function speakLine(input: {
   const chars = speechChars(said, how);
   const credits = creditsForSpeech(chars, rate.usdPerMillionChars, rate.calibration);
   const reason: VoiceReason = familiar ? "ask_voice" : "table_voice";
-  return deps.withHold(userId, Math.max(1, Math.ceil(credits)), reason, async (hold) => {
-    // The judgment model was paid for by the platform, not the player: a free line keeps that spend visible.
-    if (cast.inputTokens > 0) hold.free("entity_judgment", { model: JEV_MODEL, provider: "typesafe", input_tokens: cast.inputTokens });
-    let audio: string;
-    try {
+  return speakUnderHold(deps, { userId, credits: Math.max(1, Math.ceil(credits)), reason }, {
+    open: async (hold) => {
+      // The judgment model was paid for by the platform, not the player: a free line keeps that spend visible.
+      if (cast.inputTokens > 0) hold.free("entity_judgment", { model: JEV_MODEL, provider: "typesafe", input_tokens: cast.inputTokens });
       // The words and the cue are the ones under the key: the page could not have changed either.
-      audio = await deps.synthesize(voice, { text: said, how, narration: line.role === "narrator" });
-    } catch (error) {
-      // Out of allowance is told apart, so the page can say so once and stop asking for every line.
-      if (error instanceof VoicesSpent) return jsonError(402, "voices_spent", VOICE_MESSAGES.spent);
-      console.error("table-voice: the speech service failed:", error);
-      return jsonError(502, "generation_failed", VOICE_MESSAGES.failed);
-    }
-    // Kept before it is answered, but a clip that cannot be kept is still heard.
-    await deps.keepClip(at, line, audio).catch((error) => console.error("table-voice: keeping the clip failed:", error));
-    // Accrued once it exists: the exact cost goes on the conversation and only the whole credits it newly crossed are
-    // billed. An accrual that fails is logged and the line is still heard: the player is never made to pay twice by
-    // asking again, since the clip is kept.
-    try {
-      const due = await deps.accrue(session.id, credits);
-      if (due > 0) hold.charge(reason, { cost: due, log: { provider: voice.service, model: deps.modelOf(voice.service) } });
-    } catch (error) {
-      console.error("table-voice: charging the line failed:", error);
-    }
-    return json({ audio, mime: "audio/mpeg" });
+      return openSpeech(() => deps.speak(voice, { text: said, how, narration: line.role === "narrator" }));
+    },
+    whole: async (hold, bytes) => {
+      // Kept first: asking for the line again then plays this clip and costs nothing. A clip that cannot be kept was
+      // still heard, and is still charged.
+      await deps.keepClip(at, line, base64FromBytes(bytes)).catch((error) => console.error("table-voice: keeping the clip failed:", error));
+      // The exact cost goes on the conversation and only the whole credits it newly crossed are billed. An accrual
+      // that fails is logged: the line was heard.
+      try {
+        const due = await deps.accrue(session.id, credits);
+        if (due > 0) hold.charge(reason, { cost: due, log: { provider: voice.service, model: deps.modelOf(voice.service) } });
+      } catch (error) {
+        console.error("table-voice: charging the line failed:", error);
+      }
+    },
   });
 }
 
@@ -468,18 +570,15 @@ async function speakVoiceLine(input: { userId: string; app: AppVoices; body: { c
   const rate = await deps.loadRate(voice.service);
   if (rate === null) return jsonError(503, "metering_unavailable", VOICE_MESSAGES.unpriced);
   const credits = Math.max(1, Math.ceil(creditsForSpeech(speechChars(body.text, null), rate.usdPerMillionChars, rate.calibration)));
-  return deps.withHold(userId, credits, "ask_voice", async (hold) => {
-    if (cast.inputTokens > 0) hold.free("entity_judgment", { model: JEV_MODEL, provider: "typesafe", input_tokens: cast.inputTokens });
-    let audio: string;
-    try {
-      audio = await deps.synthesize(voice, { text: body.text, how: null, narration: false });
-    } catch (error) {
-      if (error instanceof VoicesSpent) return jsonError(402, "voices_spent", VOICE_MESSAGES.spent);
-      console.error("table-voice: the speech service failed:", error);
-      return jsonError(502, "generation_failed", VOICE_MESSAGES.failed);
-    }
-    hold.charge("ask_voice", { cost: credits, log: { provider: voice.service, model: deps.modelOf(voice.service) } });
-    return json({ audio, mime: "audio/mpeg" });
+  return speakUnderHold(deps, { userId, credits, reason: "ask_voice" }, {
+    open: async (hold) => {
+      if (cast.inputTokens > 0) hold.free("entity_judgment", { model: JEV_MODEL, provider: "typesafe", input_tokens: cast.inputTokens });
+      return openSpeech(() => deps.speak(voice, { text: body.text, how: null, narration: false }));
+    },
+    // Charged once the whole line has gone out, never for one cut short.
+    whole: async (hold) => {
+      hold.charge("ask_voice", { cost: credits, log: { provider: voice.service, model: deps.modelOf(voice.service) } });
+    },
   });
 }
 

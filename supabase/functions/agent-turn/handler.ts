@@ -15,6 +15,7 @@
 //
 // The shapes, the limits and the fixed sentences live in `turnTypes.ts`; callers import them from there.
 
+import { companionSpeaks } from "../_shared/agent/companions.ts";
 import { LISTENING_TEXT } from "../_shared/agent/floor.ts";
 import { NARRATOR_SPEAKER } from "../_shared/agent/lineKey.ts";
 import { prologueText } from "../_shared/agent/prologue.ts";
@@ -105,6 +106,7 @@ export async function beginTurn(input: {
           playerName: character ? character.name : undefined,
           playedId: character ? character.id : undefined,
           partyIds: companions.map((c) => c.id),
+          silentParty: companions.filter((c) => !companionSpeaks(c)).map((c) => c.name),
           peoples,
           canon: {
             here: canonHere,

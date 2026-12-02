@@ -201,6 +201,12 @@ export type ResolvedAction =
   | { kind: "condition_save"; instanceId: string; name: string; dc: number; total: number | null; success: boolean }
   /** A creature spent its Action on an ability check to get free of a condition a spell holds it in (Black Tentacles). */
   | { kind: "break_free"; instanceId: string; name: string; ability: SaveAbility; natural: number; total: number; dc: number; success: boolean }
+  /**
+   * An optional rule's card (Massive Damage, Morale, Lingering Injuries) the server settled by rolling its saves and applying it (#1393).
+   * `ability` and `dc` are null for a card with no save (it landed on everyone it names); `total` is null for a creature that had no bonus
+   * to roll with or failed automatically. A creature that did not pass now holds the mark; `note` is the mark's own text.
+   */
+  | { kind: "rule_event"; label: string; ability: SaveAbility | null; dc: number | null; targets: { instanceId: string; total: number | null; passed: boolean }[]; note: string }
   | { kind: "ongoing_damage"; instanceId: string; name: string; damage: ResolvedDamage[]; damageTotal: number; dying: DyingOutcome };
 
 /** A fight is under way once its round counter has left the lobby's 0 (the live row stores no separate flag). */

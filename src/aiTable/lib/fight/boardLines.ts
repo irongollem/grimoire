@@ -102,3 +102,22 @@ export function linesOfReaction(offer: ReactionOffer, answer: ReactionAnswer, na
   if (offer.kind === "shield") return [{ kind: "margin", text: `${who} casts ${offer.spell}: armour class ${offer.shieldedArmorClass}` }];
   return [{ kind: "margin", text: `${who} casts ${offer.counterSpell} at ${nameOf(offer.casterId)}'s ${offer.spell}` }];
 }
+
+const ABILITY_NAME: Record<string, string> = { str: "Strength", dex: "Dexterity", con: "Constitution", int: "Intelligence", wis: "Wisdom", cha: "Charisma" };
+
+/**
+ * What the server's settling of an optional rule's card (Massive Damage, Morale, Lingering Injuries) says in the margin, one line a creature:
+ * the save and its total against the DC, and when it failed the mark it left ("System Shock: ..."). The card's label already names the creature.
+ * A card with no save landed on everyone it names, so it says the mark alone (#1393).
+ */
+export function linesOfRuleEvent(done: Extract<ResolvedAction, { kind: "rule_event" }>): BoardLine[] {
+  if (done.ability === null || done.dc === null) return [{ kind: "margin", text: `${done.label}. ${done.note}`, tone: "harm" }];
+  const ability = ABILITY_NAME[done.ability] ?? done.ability;
+  const against = done.dc;
+  return done.targets.map((t): BoardLine => {
+    const roll = t.total === null ? `${ability} save against ${against}` : `${ability} ${t.total} against ${against}`;
+    return t.passed
+      ? { kind: "margin", text: `${done.label} · ${roll}: holds` }
+      : { kind: "margin", text: `${done.label} · ${roll}: fails. ${done.note}`, tone: "harm" };
+  });
+}

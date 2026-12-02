@@ -97,6 +97,12 @@ export interface SpeechToolsDeps {
   playerName?: string;
   /** The names of the world's peoples, told to every character as common knowledge. */
   peoples?: readonly string[];
+  /**
+   * The rest of the party who only act (`companionSpeaks` false). Their player has not let the AI speak for them, so
+   * speaker_name naming one is refused: the call by id already is, and by name it was played as a stranger with no
+   * record, a made-up voice cast from everyone (#1397: Chicory answered in a man's voice).
+   */
+  silentParty?: readonly string[];
 }
 
 export interface SpeechToolResult {
@@ -316,6 +322,9 @@ export function makeSpeechTools(deps: SpeechToolsDeps) {
       profile = record.profile;
       memories = record.memories;
     } else {
+      const named = (input.name as string).trim().toLowerCase();
+      const silent = (deps.silentParty ?? []).find((n) => n.trim().toLowerCase() === named);
+      if (silent !== undefined) return failure(`${silent} is one of the party and only acts: tell what ${silent} does in your own narration, with no words of theirs.`);
       const recorded = await recordedBy(input.name as string);
       if (recorded) return failure(useTheRecord(recorded));
       shownName = input.name as string;

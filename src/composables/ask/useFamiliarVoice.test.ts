@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { textsOfUrls, useBlobUrls } from "@/test/blobUrls";
 import { createPinia, setActivePinia } from "pinia";
 import type { User } from "@supabase/supabase-js";
 
@@ -10,7 +11,7 @@ import type { VoiceRequest } from "@/composables/voices/useTableVoice";
 import type { VoicePlayer } from "@/composables/voices/useClipQueue";
 import { useFamiliarVoice } from "./useFamiliarVoice";
 
-const ok = (audio = "AAAA") => new Response(JSON.stringify({ audio, mime: "audio/mpeg" }), { status: 200 });
+const ok = (audio = "AAAA") => new Response(audio, { status: 200, headers: { "content-type": "audio/mpeg" } });
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
 function manualPlayer() {
@@ -36,6 +37,7 @@ beforeEach(() => {
 
 const input = (...texts: string[]) => ({ campaignId: "c1", sessionId: "s1", texts });
 
+useBlobUrls();
 describe("useFamiliarVoice", () => {
   // Bug caught: Ooru talking (and spending credits) before anyone switched it on.
   it("is off by default and asks for nothing while off", async () => {
@@ -46,7 +48,7 @@ describe("useFamiliarVoice", () => {
     voice.say(input("Hello."));
     await tick();
     expect(sent).toEqual([]);
-    expect(p.played).toEqual([]);
+    expect(await textsOfUrls(p.played)).toEqual([]);
   });
 
   // Bug caught: the request carrying a key or a role the server does not prove, so every reply was refused as unprovable.
@@ -70,10 +72,10 @@ describe("useFamiliarVoice", () => {
     voice.setOn(true);
     voice.say(input("First.", "Second."));
     await new Promise((r) => setTimeout(r, 30));
-    expect(p.played).toEqual(["data:audio/mpeg;base64,ONE"]);
+    expect(await textsOfUrls(p.played)).toEqual(["ONE"]);
     p.finish[0]!();
     await tick();
-    expect(p.played).toEqual(["data:audio/mpeg;base64,ONE", "data:audio/mpeg;base64,TWO"]);
+    expect(await textsOfUrls(p.played)).toEqual(["ONE", "TWO"]);
   });
 
   // Bug caught: a second turn's reply asked for while the first clip was still being made started a loop of its own,
@@ -89,10 +91,10 @@ describe("useFamiliarVoice", () => {
     release();
     await tick();
     await tick();
-    expect(p.played).toEqual(["data:audio/mpeg;base64,ONE"]);
+    expect(await textsOfUrls(p.played)).toEqual(["ONE"]);
     p.finish[0]!();
     await tick();
-    expect(p.played).toEqual(["data:audio/mpeg;base64,ONE", "data:audio/mpeg;base64,TWO"]);
+    expect(await textsOfUrls(p.played)).toEqual(["ONE", "TWO"]);
   });
 
   // Bug caught: the owl still moving after the clip ended, or never moving with the audio.
@@ -117,8 +119,8 @@ describe("useFamiliarVoice", () => {
     await tick();
     voice.setOn(false);
     await tick();
-    expect(p.stopped).toHaveLength(1);
-    expect(p.played).toHaveLength(1);
+    expect(await textsOfUrls(p.stopped)).toHaveLength(1);
+    expect(await textsOfUrls(p.played)).toHaveLength(1);
     expect(voice.speaking.value).toBe(false);
   });
 
@@ -133,7 +135,7 @@ describe("useFamiliarVoice", () => {
     voice.stop();
     release();
     await tick();
-    expect(p.played).toEqual([]);
+    expect(await textsOfUrls(p.played)).toEqual([]);
   });
 
   // Bug caught: asking again for every reply after the server said voices are off, or the owner never told why.
@@ -174,7 +176,7 @@ describe("useFamiliarVoice", () => {
     voice.setOn(true);
     voice.say(input("Bad.", "Good."));
     await tick();
-    expect(p.played).toEqual(["data:audio/mpeg;base64,GOOD"]);
+    expect(await textsOfUrls(p.played)).toEqual(["GOOD"]);
   });
 
   // Bug caught: one account's choice switching voices on for another account on the same device.

@@ -720,9 +720,12 @@ async function search(ctx: ToolContext, args: Record<string, unknown>) {
       if (def.searchChildren) {
         const { table, parentColumn, fields } = def.searchChildren;
         // The parent's own campaign is joined in, so a campaign-scoped search only collects this campaign's matches.
+        // The join is named by the child's own column: `character_classes` also reaches `party_members` many-to-many
+        // through `character_spells`, and an unnamed join was refused as ambiguous, so the narrator's search for a
+        // party member failed outright (#1397).
         let childQuery = ctx.supabase
           .from(table)
-          .select(`${parentColumn},parent:${def.table}!inner(campaign_id)`)
+          .select(`${parentColumn},parent:${def.table}!${parentColumn}!inner(campaign_id)`)
           .or(fields.map((f) => `${f}.ilike.${pattern}`).join(","));
         if (campaignId) childQuery = childQuery.eq("parent.campaign_id", campaignId);
         const child = await childQuery.limit(MAX_LIMIT * 4).overrideTypes<Record<string, unknown>[]>();
