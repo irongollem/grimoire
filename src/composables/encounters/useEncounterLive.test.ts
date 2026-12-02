@@ -243,6 +243,17 @@ describe("usePlayerEncounterLive", () => {
     expect(useFightEffectsStore().byMember).toEqual({});
   });
 
+  // Bug caught: the fight's effects kept on the character's rolls after the player screens closed, with nothing left to end them.
+  it("drops the effects when the reader goes away", async () => {
+    const mine = { instance_id: "c1", party_member_id: "pm-1", fight_effects: [{ id: "gas:0", label: "Gas", effects: [{ kind: "note", text: "x" }] }] };
+    fake.onRpc("get_player_encounter_state", () => [stateRow("e1", { combatants_live: [mine] })]);
+    const { wrapper } = mountPlayer(() => "campaign-1");
+    await flushPromises();
+    expect(Object.keys(useFightEffectsStore().byMember)).toEqual(["pm-1"]);
+    wrapper.unmount();
+    expect(useFightEffectsStore().byMember).toEqual({});
+  });
+
   it("reads the player-safe projection of the campaign and re-reads on that campaign's ring, not another's", async () => {
     let served = [playerView("e1")];
     fake.onRpc("get_player_encounter_state", () => served);

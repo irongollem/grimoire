@@ -9,6 +9,7 @@ const h = await vi.hoisted(async () => {
     fetching: false,
     updatedAt: 1,
     characters: [] as unknown[],
+    partyAt: 0,
     npcs: undefined as unknown,
     npcsFetching: false,
     playingAs: false,
@@ -28,6 +29,10 @@ vi.mock("@/composables/tableQuestions/useTableQuestions", () => ({ useTableQuest
 vi.mock("@/composables/party/usePlayableCharacters", async () => {
   const { computed } = await import("vue");
   return { usePlayableCharacters: () => ({ characters: computed(() => h.characters) }) };
+});
+vi.mock("@/composables/party/useParty", async () => {
+  const { computed } = await import("vue");
+  return { useParty: () => ({ dataUpdatedAt: computed(() => h.partyAt) }) };
 });
 vi.mock("@/composables/npcs/useNpcs", async () => {
   const { computed } = await import("vue");
@@ -64,6 +69,7 @@ beforeEach(() => {
   h.fetching = false;
   h.updatedAt = 1;
   h.characters = [];
+  h.partyAt = Date.now();
   h.npcs = undefined;
   h.npcsFetching = false;
   h.playingAs = false;
@@ -153,6 +159,20 @@ describe("useArrivals", () => {
     expect(a.levelMoment.value).toEqual({ memberId: "m1", name: "Hero m1", level: 6 });
     a.dismissLevelMoment("m1");
     expect(a.levelMoment.value).toBeNull();
+  });
+
+  // Bug caught: the party saved by the last visit taken as the baseline, so a level given while the player was away popped as news.
+  it("takes no baseline from the party the last visit saved", async () => {
+    h.partyAt = performance.timeOrigin - 60_000;
+    h.characters = [member("m1", 0, 4)];
+    const a = mountIt();
+    h.partyAt = Date.now();
+    h.characters = [member("m1", 1, 5)];
+    await nextTick();
+    expect(a.levelMoment.value).toBeNull();
+    h.characters = [member("m1", 2, 6)];
+    await nextTick();
+    expect(a.levelMoment.value?.level).toBe(6);
   });
 
   // Bug caught: a character the player only minds was announced as the player's own level.

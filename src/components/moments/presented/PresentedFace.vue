@@ -1,6 +1,7 @@
 <template>
   <div class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto" data-presented-face>
-    <div class="mx-auto w-full max-w-80">
+    <!-- Never taller than half the screen, so the name and the line under it are in view on a phone. -->
+    <div class="mx-auto w-[min(100%,20rem,40dvh)]">
       <PortraitOnRequest v-if="lowArt" :src="face.portrait" :alt="face.name" />
       <div v-else class="aspect-4/5 w-full overflow-hidden rounded-sm border border-border bg-muted">
         <FocalImage :src="face.portrait" :alt="face.name" format="portrait" :focal-point="face.focalPoint" :placeholder="placeholder" record />

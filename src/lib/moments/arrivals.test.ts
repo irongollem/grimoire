@@ -101,6 +101,21 @@ describe("trackLevels", () => {
     expect(s.queue).toEqual([]);
   });
 
+  // Bug caught: undoing a spent level, which gives it back to spend, popped "You've gained a level".
+  it("does not announce a spent level undone", () => {
+    let s = trackLevels(emptyLevels(), "c1", [member("m1", 0, 5)]);
+    s = trackLevels(s, "c1", [member("m1", 1, 5)]);
+    expect(s.queue).toEqual([]);
+  });
+
+  // Bug caught: a level the DM took back stayed on the player's screen beside another still held.
+  it("withdraws a moment for a level taken back", () => {
+    let s = trackLevels(emptyLevels(), "c1", [member("m1", 1, 5)]);
+    s = trackLevels(s, "c1", [member("m1", 2, 6)]);
+    s = trackLevels(s, "c1", [member("m1", 1, 5)]);
+    expect(s.queue).toEqual([]);
+  });
+
   // Bug caught: creating a character with starting levels popped "You've gained a level".
   it("does not announce a character it has not seen", () => {
     let s = trackLevels(emptyLevels(), "c1", [member("m1", 0)]);
@@ -126,7 +141,7 @@ describe("trackLevels", () => {
   // Bug caught: the Later button left the moment queued, so it came straight back.
   it("dismisses one character's moment", () => {
     let s = trackLevels(emptyLevels(), "c1", [member("m1", 0), member("m2", 0)]);
-    s = trackLevels(s, "c1", [member("m1", 1), member("m2", 1)]);
+    s = trackLevels(s, "c1", [member("m1", 1, 5), member("m2", 1, 5)]);
     expect(dismissLevel(s, "m1").queue.map((q) => q.memberId)).toEqual(["m2"]);
   });
 });

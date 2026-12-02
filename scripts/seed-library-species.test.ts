@@ -153,6 +153,14 @@ describe("saveTraitRows (a species' traits are feature rows, #911 wave 3a)", () 
     expect(saved).not.toHaveProperty("traits");
   });
 
+  // Bug caught: a re-seed moved a level 3 trait to level 1, and dropped the row that gives the species its spells.
+  it("keeps a row's level and a row that is not the book's", async () => {
+    const fake = setup();
+    await fake.client.from("library_species").update({ features: { "1": ["f-spines", "f-gone"], "3": ["f-curl", "f-innate"] } }).eq("id", "ls-erina");
+    const saved = await saveTraitRows(fake.client as unknown as SupabaseClient, row());
+    expect(saved.features).toEqual({ "1": ["f-spines"], "3": ["f-curl", "f-innate"] });
+  });
+
   // Bug caught: a trait the book dropped staying behind as an official row no species lists; and the delete reaching a row
   // of another species whose record key merely starts with this one's.
   it("deletes the species' own row the book no longer lists, and never another species'", async () => {

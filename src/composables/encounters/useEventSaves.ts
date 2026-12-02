@@ -1,7 +1,7 @@
 import { computed, ref, watch } from "vue";
 import { usePromptedRoll } from "@/composables/dice/usePromptedRoll";
 import { liveState } from "@/composables/encounters/useEncounterLive";
-import { useRollsAtTheRoll } from "@/composables/party/useRollsAtTheRoll";
+import { useRollsAtTheRoll, type InFight } from "@/composables/party/useRollsAtTheRoll";
 import { useToast } from "@/composables/useToast";
 import { supabase } from "@/lib/supabase";
 import { savingThrowEntries } from "@/rules/characterChecks";
@@ -18,19 +18,20 @@ import type { PendingSave, RunCombatant } from "@/types/encounter.types";
 /**
  * A character's own saving throw, rolled as the sheet rolls it: its ability modifier and proficiency, then what the engine adds, with
  * every roll mode it has, through the prompt that takes physical dice as well as digital. Null when the roll is cancelled or the
- * character has no such entry. Used by a rest's saves, a fight's event saves and a turn's saves.
+ * character has no such entry. Used by a rest's saves, a fight's event saves and a turn's saves. `inFight` is its combatant, on the
+ * DM's screen (see `useRollsAtTheRoll`).
  */
 export function useOwnSaveRoll() {
   const withRolls = useRollsAtTheRoll();
   const { promptRoll } = usePromptedRoll();
-  return (member: PartyMember, ability: AbilityKey): Promise<number | null> =>
+  return (member: PartyMember, ability: AbilityKey, inFight?: InFight): Promise<number | null> =>
     withRolls(member, async (rolls) => {
       const scores = rolls.creature().abilityScores;
       const entry = scores === undefined ? undefined : savingThrowEntries(member, scores)?.[ability];
       if (entry === undefined) return null;
       const result = await promptRoll({ counts: { 20: 1 }, label: `${ability.toUpperCase()} Save`, ...rolls.args(rolls.save(ability as SaveAbility), entry.bonus) });
       return result ? result.total : null;
-    });
+    }, inFight);
 }
 
 const keyOf = (save: Pick<PendingSave, "id" | "instance_id">) => `${save.id}:${save.instance_id}`;
@@ -135,6 +136,9 @@ export function useTurnPrompts(input: {
   const results = ref<Record<string, { total: number; passed: boolean }>>({});
   const rolling = ref(false);
 
+  // On the DM's screen the fight's effects are on the combatant, as every fight roll reads them; a player's own phone holds them apart.
+  const inFight = (c: RunCombatant): InFight | undefined => (input.effectsOnCombatant === true ? c : undefined);
+
   async function read() {
     const c = input.combatant();
     if (c === null) {
@@ -146,12 +150,9 @@ export function useTurnPrompts(input: {
       const subject = d20Subject(creature);
       return { start: effectPrompts(subject, "turn_start", ruleset.value), end: effectPrompts(subject, "turn_end", ruleset.value) };
     };
-    // On the DM's screen the fight's effects are on the combatant, as every fight roll reads them. A player's own phone holds
-    // them apart from the fight and `rolls.creature()` already merges them, so they are not added a second time there.
-    const held = (creature: D20Creature): D20Creature => (input.effectsOnCombatant === true ? withFightEffects({ ...creature, conditions: c.conditions }, c) : creature);
     const next =
       member !== null
-        ? await withRolls(member, async (rolls) => of(held(rolls.creature())))
+        ? await withRolls(member, async (rolls) => of(rolls.creature()), inFight(c))
         : of(withFightEffects({ ...(input.creatureFor === undefined ? {} : input.creatureFor(c)), conditions: c.conditions }, c));
     // The turn may have moved on while the character's grants loaded.
     if (input.combatant()?.instance_id === c.instance_id) prompts.value = next;
@@ -172,7 +173,7 @@ export function useTurnPrompts(input: {
     rolling.value = true;
     try {
       const member = input.member();
-      const total = member !== null ? await rollOwn(member, prompt.ability) : input.rollOther === undefined ? null : await input.rollOther(c, prompt);
+      const total = member !== null ? await rollOwn(member, prompt.ability, inFight(c)) : input.rollOther === undefined ? null : await input.rollOther(c, prompt);
       if (total !== null) results.value = { ...results.value, [prompt.key]: { total, passed: total >= prompt.dc } };
     } catch (e) {
       toast.error(toast.fromError(e, "Couldn't roll the save."));

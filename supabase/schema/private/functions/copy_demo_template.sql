@@ -81,6 +81,9 @@ begin
     );
   end loop;
 
+  -- A spell a feature gives is not copied: the copied characters' own features give it again at the end.
+  delete from pg_temp.demo_rows where tbl = 'character_spells' and data ->> 'granted_by_feature' is not null;
+
   insert into pg_temp.demo_map (old_id, new_id)
   select old_id, gen_random_uuid() from pg_temp.demo_rows where old_id is not null
   on conflict (old_id) do nothing;
@@ -318,6 +321,9 @@ begin
   end if;
 
   perform set_config('grimoire.copying_campaign', 'off', true);
+
+  -- The characters are whole now, so what their features give them can be read.
+  perform private.try_sync_feature_spells(pm.id) from public.party_members pm where pm.campaign_id = v_new_campaign;
   perform set_config('grimoire.bypass_quota', 'off', true);
 
   return v_new_campaign;
