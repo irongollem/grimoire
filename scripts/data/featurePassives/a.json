@@ -1,0 +1,3497 @@
+{
+ "004562a9-b13d-477c-aa8f-014955581bb2": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "00de5deb-ccc1-4547-acd9-3f76d58b75d4": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "Charmed"
+     ]
+    },
+    "mode": "advantage"
+   }
+  ],
+  "evidence": "You have Advantage on saving throws against the Charmed condition.",
+  "unsaid": null
+ },
+ "01049a93-d439-43d5-84ed-9a4c7b63adc0": {
+  "verdict": "not_simple",
+  "evidence": "At 3rd level, you gain darkvision out to a range of 60 feet.",
+  "unsaid": null
+ },
+ "010db229-0b53-44f7-bc97-51fe76982578": {
+  "verdict": "none",
+  "evidence": "At 15th level, when you hit a creature with a weapon attack, you can instantly open a rupture in spacetime to swallow the target.",
+  "unsaid": null
+ },
+ "01709303-7ded-4761-b537-6a0f2d9650e0": {
+  "verdict": "none",
+  "evidence": "Beginning at 10th level, your faith and training make you a daunting foe of dark creatures.",
+  "unsaid": null
+ },
+ "028990f5-e4bc-4745-85e9-4c8008130e49": {
+  "verdict": "none",
+  "evidence": "At 14th level, while in your ooze form, you can use an action to move into the space of a creature within 5 feet of you that is your size or smaller and try to engulf it.",
+  "unsaid": null
+ },
+ "02e0e224-588e-4127-a270-18b3317e52f2": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "death_save"
+    },
+    "mode": "advantage"
+   }
+  ],
+  "evidence": "You have Advantage on Death Saving Throws.",
+  "unsaid": "18-20 on a death save counts as a 20; Heroic Rally healing"
+ },
+ "02f435b1-4d1c-4ec0-b3c4-f978c230e3c8": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "03274237-257d-420d-b04f-2af9c5eb3ba7": {
+  "verdict": "none",
+  "evidence": "When you choose this circle at 2nd level, you learn to create a special crystal that can take on different harmonic frequencies and properties.",
+  "unsaid": null
+ },
+ "032a6d31-f90d-4a45-b73b-a41ee346c93b": {
+  "verdict": "none",
+  "evidence": "At 10th level, your bond with your patron protects you by adapting itself when you are injured.",
+  "unsaid": null
+ },
+ "034c17c1-7d02-4180-8a2c-3a16fd222fde": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "036f3837-c9bd-4cc3-a024-75ca80fd7d08": {
+  "verdict": "not_simple",
+  "evidence": null,
+  "unsaid": null
+ },
+ "038ecf47-677f-422c-80f9-04e84aef4cd6": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "abilities": [
+      "int",
+      "wis",
+      "cha"
+     ],
+     "against": [
+      "magic"
+     ]
+    },
+    "mode": "advantage"
+   }
+  ],
+  "evidence": "You have advantage on Wisdom, Intelligence, and Charisma saving throws against spells.",
+  "unsaid": null
+ },
+ "040848df-b2db-44a4-959f-34a2e9e77c9e": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "044c4573-9486-4720-9bf6-9969adc2a217": {
+  "verdict": "none",
+  "evidence": "Starting when you choose this archetype at 3rd level, you can use a bonus action to see into the Ethereal Plane for 1 minute.",
+  "unsaid": null
+ },
+ "046e8606-28a4-4419-8639-d28c0e02db8c": {
+  "verdict": "none",
+  "evidence": "When you take this oath at 3rd level, you gain the following two Channel Divinity options.",
+  "unsaid": null
+ },
+ "04a59224-99de-4194-9841-e154e9426ca8": {
+  "verdict": "not_simple",
+  "evidence": "At 3rd level, alert to the dangers posed by hidden traps and wards, you have advantage on saving throws made to avoid or resist a trap or a magic effect with a trigger, such as the *glyph of warding* spell, and you have resistance to the damage dealt by such effects.",
+  "unsaid": null
+ },
+ "04b9d12c-c47b-4343-be43-d569ac985a65": {
+  "verdict": "none",
+  "evidence": "Starting at 10th level, if you cast a cantrip that doesn't deal damage or a cantrip that has an effect in addition to damage, such as the speed reduction of the *ray of frost* spell, that cantrip or effect has twice the normal duration.",
+  "unsaid": null
+ },
+ "06cfb1ee-c7fe-413c-ab5d-4e316ea43ded": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "071a6b47-90aa-41fd-aed5-a90c1a6485bd": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "immunity",
+    "damage_types": [
+     "bludgeoning",
+     "piercing",
+     "slashing"
+    ],
+    "when": {
+     "toggle": "full_metal"
+    }
+   },
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "all"
+    ],
+    "except": [
+     "bludgeoning",
+     "piercing",
+     "slashing"
+    ],
+    "when": {
+     "toggle": "full_metal"
+    }
+   }
+  ],
+  "evidence": "While this state is active, you are immune to bludgeoning, piercing, and slashing damage, and you have resistance to all other damage types.",
+  "unsaid": null
+ },
+ "0726c006-ffd3-421b-85e1-00ca68197434": {
+  "verdict": "none",
+  "evidence": "Starting at 6th level, the spores connecting you and the target of your Spore Transmission enhance your metamagic effects on the linked target.",
+  "unsaid": null
+ },
+ "0746104a-2a43-49a9-a584-cf42c9a29acc": {
+  "verdict": "none",
+  "evidence": "Starting at 10th level, when you use the Attack action while raging, you can make one attack against each creature within 5 feet of you in place of one of your attacks.",
+  "unsaid": null
+ },
+ "074fa070-00a4-4123-b0b5-d3bb23f503c7": {
+  "verdict": "none",
+  "evidence": "At 17th level, you can create a 20-foot-radius tornado of swirling wind and debris at a point you can see within 120 feet.",
+  "unsaid": null
+ },
+ "080aa088-930c-47ea-8d82-f46544e601dd": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "Frightened"
+     ]
+    },
+    "mode": "advantage"
+   }
+  ],
+  "evidence": "At 10th level, you have advantage on saving throws against effects that cause the frightened condition and effects that would move you against your will, including teleportation effects.",
+  "unsaid": "advantage against forced movement"
+ },
+ "095cff67-f1db-4c8d-818c-111abbf8dc94": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "09b647ff-050e-4ab0-8427-35b83b3ac854": {
+  "verdict": "none",
+  "evidence": "Starting at 14th level, if you spend an hour in a location, familiarizing yourself with its features and noting its peculiarities, you can use an action to teleport yourself and a number of willing creatures equal to your Charisma modifier (minimum of 1) within 30 feet of you and that you can see to the location.",
+  "unsaid": null
+ },
+ "09f0823b-d052-4711-b805-524572b6cd77": {
+  "verdict": "none",
+  "evidence": "Starting at 14th level, your very presence spins probability.",
+  "unsaid": null
+ },
+ "0a10a247-b125-41ab-8f64-dd34df58782f": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "0a126659-d2ff-43fd-8f4e-666e73703b73": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "0a782472-cdd1-4c2a-b1a4-6abfaf78b51f": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "0b2d42d4-9f5e-4ef6-bac1-fd4ad5598c0b": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "0b4e3f81-84f2-47a2-8524-e5db2d7f81f4": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "0b6b568c-1ae4-4851-96b3-a275d0b0f40e": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "0b6efaf9-1fea-4e6b-a247-f481f6a6fb91": {
+  "verdict": "not_simple",
+  "evidence": "You gain a +1 bonus to your saves for each effect from your Augment feature currently active on items within 60 feet of you.",
+  "unsaid": null
+ },
+ "0be23372-dab9-45ee-b3a8-ac560ef6be82": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "Charmed",
+      "Frightened"
+     ]
+    },
+    "mode": "advantage"
+   }
+  ],
+  "evidence": "You have advantage on saving throws against being charmed or frightened and on ability checks and saving throws to discern illusions.",
+  "unsaid": "advantage to discern illusions"
+ },
+ "0c50545a-a554-4fdd-9a63-7ed2397d6171": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "0c7259fb-33ea-4b8a-94f8-eb2a029345cb": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "0cf89818-52ad-4ee8-8e35-b863ce06edbc": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "0d4d9457-9e61-4994-bc72-4f852494f73e": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "0eaea8c8-0ab7-4187-8926-0a814e621733": {
+  "verdict": "none",
+  "evidence": "At 6th level, when a creature within 30 feet of you that you can see (including yourself) takes damage, you can use your reaction to cover the creature in magical ash, giving it temporary hit points equal to twice your proficiency bonus.",
+  "unsaid": null
+ },
+ "10053e31-4a07-49e0-8be3-09da74f7914c": {
+  "verdict": "none",
+  "evidence": "At 1st level, you gain proficiency in Survival.",
+  "unsaid": null
+ },
+ "1041d637-5a37-45fb-9a08-47abf1565b0b": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "10726762-0728-4d6b-b3d4-0bde52ac5977": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "magic"
+     ]
+    },
+    "mode": "advantage"
+   }
+  ],
+  "evidence": "Beginning at 14th level, you are resistant to all damage from spells and you gain advantage on any saving throw to resist a spell’s effects.",
+  "unsaid": "resistance to all damage from spells"
+ },
+ "10bb9592-bb7c-4dcf-88fb-4077eeb4aba8": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "10f9667f-9ac6-4e2f-860a-09337aa38501": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "11f4f8f0-dae2-4a1b-b0d9-625d4207f692": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "Charmed",
+      "Frightened"
+     ]
+    },
+    "mode": "advantage"
+   }
+  ],
+  "evidence": "You have Advantage on saving throws against the Charmed and Frightened conditions.",
+  "unsaid": null
+ },
+ "11fef778-029f-42c4-b272-494211a03bc6": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "124108ad-48b7-4e0f-b2aa-6382faa5152c": {
+  "verdict": "none",
+  "evidence": "Starting at 11th level, add half your proficiency bonus to each trained animal's AC, attack rolls, damage rolls, saving throws, and to any skills in which it is proficient, and increase each trained animal's hit point maximum by twice your proficiency bonus.",
+  "unsaid": null
+ },
+ "127272f8-f389-4f1c-b708-04821935aee1": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "12b4a326-3b20-4a8a-a1af-9c0f4beda240": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "13f639a3-bd72-4ecd-af43-3d713762c36a": {
+  "verdict": "none",
+  "evidence": "At 10th level, when you hit one target with two unarmed strikes in the same turn, you can use a bonus action to force the target to make a Constitution saving throw (DC equals 8 + your proficiency bonus + your Strength modifier).",
+  "unsaid": null
+ },
+ "13fc7705-8bff-4c97-b20c-5ffedbf98634": {
+  "verdict": "none",
+  "evidence": "At 14th level, your Bardic Inspiration infuses your allies' weapon attacks with sonic power.",
+  "unsaid": null
+ },
+ "1548a5c4-5adc-4c9e-b88e-4d90f2af7607": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "15c72cc3-140d-4aa3-9529-8d8dfda008fc": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "magic"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "toggle": "rage"
+    }
+   }
+  ],
+  "evidence": "while raging, you have advantage on saving throws against spells and other magical effects",
+  "unsaid": null
+ },
+ "166e1cc8-f214-48ed-9a2f-9d94dc839d1e": {
+  "verdict": "not_simple",
+  "evidence": "Starting at 9th level, you have advantage on Wisdom (Perception) checks that rely on sight or hearing, and you can-t be surprised while you are conscious.",
+  "unsaid": null
+ },
+ "16740672-a5d9-4ae2-b189-a87a77aad24d": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "18a112c8-8fcc-463d-ae72-791f6c8c3c20": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "18c22380-a212-4590-87a7-69c2a6941bc6": {
+  "verdict": "not_simple",
+  "evidence": "In addition, you have advantage on saving throws against plants that are magically created or manipulated to impede movement, such those created by the entangle spell.",
+  "unsaid": "difficult terrain costs no extra movement"
+ },
+ "19bf80d2-32b6-47eb-9116-3e7de379bb32": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_bonus",
+    "test": {
+     "roll": "save"
+    },
+    "add": [
+     {
+      "kind": "ability",
+      "ability": "cha"
+     }
+    ]
+   }
+  ],
+  "evidence": "Starting at 6th level, whenever you or a friendly creature within 10 feet of you must make a saving throw, the creature gains a bonus to the saving throw equal to your Charisma modifier (with a minimum bonus of +1).",
+  "unsaid": "aura to allies; minimum bonus +1"
+ },
+ "1a3f425f-767a-4f53-93b3-8d5566af759c": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "1a91bb54-8e86-4c86-942b-17f293bfee7b": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "1ad355be-098f-4222-96e4-b660d673900e": {
+  "verdict": "none",
+  "evidence": "Beginning at 7th level, when a creature within 30 feet of you, including yourself, is targeted by a ranged weapon attack, you can use your reaction to summon a magical canopy of glowing leaves and branches over the target.",
+  "unsaid": null
+ },
+ "1ae65a1f-b4ae-4509-9fc9-ac1b3aba6d31": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "1d15515b-50de-44d5-8704-22d13977afee": {
+  "verdict": "none",
+  "evidence": "Starting when you choose this tradition at 3rd level, you feel an affinity for one type of dragon, which you choose from the Draconic Affiliation table.",
+  "unsaid": null
+ },
+ "1dd88109-1fbe-4c7f-a0b8-1e81bdde64d8": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "1e17aa59-3804-42f3-90cb-4f014e747342": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "1ed799f0-deb2-4c7f-b584-68767f77b84e": {
+  "verdict": "none",
+  "evidence": "Starting at 11th level, when you take no damage after succeeding on a Dexterity saving throw as a result of the Evasion monk class feature, you can use your reaction to move up to half your speed toward the source of the effect, such as the dragon or spellcaster that exhaled the lightning or cast the *fireball* that you avoided.",
+  "unsaid": null
+ },
+ "1f0485d1-056a-4a1d-9261-c3c7e8d96747": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "1f51fce8-a1b4-4532-ba19-92354c6b94af": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "1f7a2f75-e7d2-4e13-9869-7d93aec5aea8": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "abilities": [
+      "int",
+      "wis",
+      "cha"
+     ],
+     "against": [
+      "magic"
+     ]
+    },
+    "mode": "advantage"
+   }
+  ],
+  "evidence": "You have advantage on all Intelligence, Wisdom, and Charisma saving throws against magic.",
+  "unsaid": null
+ },
+ "20875893-bf6d-4892-8d3f-690f45e8d985": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "219fd3b9-3ace-426b-8128-92b8a5e5b882": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "221b7627-5226-41a6-aa5f-a1c8c04ad2bb": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "241aa7c4-bcc4-46a9-b20b-eaf50f10428f": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "248d7f0b-c810-459c-aa30-d723e2e9653f": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "magic"
+     ]
+    },
+    "mode": "advantage"
+   }
+  ],
+  "evidence": "You have Resistance to all damage from spells and you gain Advantage on any saving throw to resist a spell’s effects.",
+  "unsaid": "resistance to all damage from spells"
+ },
+ "24989c60-756a-41cd-85e7-e5494207f890": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "24faf69d-90d5-45d8-8ae9-26ad955418cf": {
+  "verdict": "none",
+  "evidence": "At 6th level, the thorns you grow while raging become more powerful and count as magical for the purpose of overcoming resistance and immunity to nonmagical attacks and damage.",
+  "unsaid": null
+ },
+ "25027667-bf59-4413-82b5-4c6446217dba": {
+  "verdict": "not_simple",
+  "evidence": null,
+  "unsaid": null
+ },
+ "251ddaaa-1688-42c7-bd8a-01381e56d812": {
+  "verdict": "none",
+  "evidence": "Starting when you choose this tradition at 3rd level, when you spend ki on certain features, you can share some of the effects with your allies.",
+  "unsaid": null
+ },
+ "2555c2f9-c639-4c5b-83e7-076ae4a24a3a": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "2623adb2-cc49-41f8-bdab-fbf4e6c1d165": {
+  "verdict": "none",
+  "evidence": "Also at 2nd level, you can use an action and expend one use of your Wild Shape to grow a bee's stinger, typically growing from your wrist, which you can use to make unarmed strikes.",
+  "unsaid": null
+ },
+ "2765d01a-059f-4a50-81a9-37168aaedebe": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "27dc9fb9-4f4c-4829-a409-42256bc5aa19": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "280ddae5-0902-4864-8a5c-820fe1cd05ca": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "2852124a-12ab-46b1-b4e0-45c8448803a3": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "28a190ac-0f2c-4cdb-a414-6cecd2875b41": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "29a7e5cd-b3f0-4490-b496-0c41718dacb8": {
+  "verdict": "not_simple",
+  "evidence": "Monks of the Way of the Tipsy Monkey keep their foes off-balance by using unexpected things as weapons.",
+  "unsaid": null
+ },
+ "2a8f5bb2-158e-446f-83f7-d65a74e9561f": {
+  "verdict": "none",
+  "evidence": "When you choose this tradition at 3rd level, you gain proficiency in the Acrobatics skill if you don't already have it.",
+  "unsaid": null
+ },
+ "2b471a39-0d8f-4de3-a979-9f8e334b368f": {
+  "verdict": "none",
+  "evidence": "At 20th level, you can charge your allies with divine heroism.",
+  "unsaid": null
+ },
+ "2c087d76-d724-443a-a31f-fb79c7996718": {
+  "verdict": "none",
+  "evidence": "When you take this oath at 3rd level, you gain the following two Channel Divinity options.",
+  "unsaid": null
+ },
+ "2c3fe7a6-f277-4b7e-bf73-7128cc588916": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "2cc3a124-3594-47fc-b14b-f464304cff92": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "initiative"
+    },
+    "mode": "advantage"
+   }
+  ],
+  "evidence": "You and friendly creatures within 10 feet of you have advantage on initiative rolls.",
+  "unsaid": "can't be surprised"
+ },
+ "2d74a876-3aa0-4239-a940-5e83e69b39b1": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "2e0d1ba2-0df2-4e4f-8bfe-d0686120d3a3": {
+  "verdict": "none",
+  "evidence": "At 2nd level, you can expend one use of your Wild Shape and, rather than assuming a beast form, create a small, brief volcanic eruption beneath the ground, causing it to spew out an ash cloud.",
+  "unsaid": null
+ },
+ "2e1bef69-ec30-417f-ba3c-534bc2a93e73": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "2e816db1-12bf-44ff-8c63-82a05589f0fa": {
+  "verdict": "not_simple",
+  "evidence": null,
+  "unsaid": null
+ },
+ "2f0479f8-88f8-4c5f-8127-8d36135251f0": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "3197a3ef-f7ff-4e10-b220-5c9e4afbd30b": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "31a41027-7f61-4bcb-aa61-2ef9e1f10793": {
+  "verdict": "none",
+  "evidence": "Beginning at 15th level, when a friendly creature you can see takes damage, you can use your reaction to move that creature up to its speed toward you.",
+  "unsaid": null
+ },
+ "323a0af7-a4d3-4063-980c-6d28e5e6029d": {
+  "verdict": "not_simple",
+  "evidence": null,
+  "unsaid": null
+ },
+ "3253247c-19a1-4ee6-ae3b-681862b59195": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "bludgeoning",
+     "piercing",
+     "slashing"
+    ],
+    "when": {
+     "toggle": "rage"
+    }
+   },
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "check",
+     "abilities": [
+      "str"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "toggle": "rage"
+    }
+   },
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "abilities": [
+      "str"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "toggle": "rage"
+    }
+   }
+  ],
+  "evidence": "You have Advantage on Strength checks and Strength saving throws.",
+  "unsaid": "rage damage bonus; no spells or concentration while raging"
+ },
+ "331529b1-4a17-45cf-b6ab-1492544510aa": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "334f5220-2eb6-45a1-a6e4-f9f037bf43ec": {
+  "verdict": "none",
+  "evidence": "Starting at 2nd level, you can use your Channel Divinity to turn a creature's shadow against them.",
+  "unsaid": null
+ },
+ "338c33a8-95bb-4552-85ec-891423a62497": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "magic"
+     ]
+    },
+    "mode": "advantage"
+   }
+  ],
+  "evidence": "You have Advantage on saving throws against spells and other magical effects.",
+  "unsaid": null
+ },
+ "34638cb2-1a21-4868-b837-bb5749ee6530": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "348a82b1-61dd-498b-88ac-10f03d25f335": {
+  "verdict": "none",
+  "evidence": "At 3rd level, you can manipulate the sounds of your speech to mimic any sounds you've heard, including voices.",
+  "unsaid": null
+ },
+ "34a26b2d-ca92-4c5f-9505-b9075e0047e9": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "bludgeoning",
+     "piercing",
+     "slashing"
+    ],
+    "when": {
+     "toggle": "thick_hide"
+    }
+   }
+  ],
+  "evidence": "At 17th level, you can spend 5 ki points as a bonus action to gain resistance to bludgeoning, piercing, and slashing damage for 10 minutes.",
+  "unsaid": null
+ },
+ "34f8e530-d6ac-478e-bda5-d57d242a2920": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "36b7fced-a719-4d38-9021-a03fd5b0ffbd": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "37285867-f05b-4b74-9b4c-fc4ef670adcc": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "383d4bb4-4200-4960-823d-dca964a180a6": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "39b97b53-6d45-4365-8b17-29a68b2686e4": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "39e46561-203f-4ca6-bbbc-bfbc247e1542": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "39f8ac7e-9366-4e9d-9748-1bf4da2d0028": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "39fe6769-1bc5-4b21-84d8-e73acdcead79": {
+  "verdict": "not_simple",
+  "evidence": "When you attack a creature you can't see, your inability to see it doesn't impose disadvantage on your attack rolls against it.",
+  "unsaid": null
+ },
+ "3b1a9f41-66c2-47d2-9659-4c7948633e4e": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "3b9a97c2-cdc4-4064-b0bc-f0454034d48a": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "speed",
+    "mode": "climb",
+    "op": "add",
+    "value": [
+     {
+      "kind": "flat",
+      "value": 30
+     }
+    ],
+    "when": {
+     "toggle": "spirit_symbiosis"
+    }
+   },
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "abilities": [
+      "con"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "toggle": "spirit_symbiosis"
+    }
+   }
+  ],
+  "evidence": "You gain a climbing speed of 30 feet.",
+  "unsaid": "temporary hit points; difficult terrain for hostiles"
+ },
+ "3bc0ec5a-3c89-4cbc-a7bb-c60d9bf1a22b": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "3c197ac8-29d8-496e-b093-b4641df00c5d": {
+  "verdict": "not_simple",
+  "evidence": "You have Advantage on attack rolls against the creature currently marked by your *Hunter's Mark*.",
+  "unsaid": null
+ },
+ "3c6fb203-3c2b-4c2d-b974-d18acb6e7307": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "3cf06177-f898-437c-bb37-0a3c8b6a8f22": {
+  "verdict": "none",
+  "evidence": "When you choose this tradition at 3rd level, your particular martial arts training guides you to master the use of bows.",
+  "unsaid": null
+ },
+ "3dd1a656-dc2b-4e1b-850c-2a164b49199a": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "3dfa5f29-eff2-433a-a96b-0a43cf0d6e20": {
+  "verdict": "not_simple",
+  "evidence": null,
+  "unsaid": null
+ },
+ "3e33f060-97de-44e0-884f-ee66e0dd5b07": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "3e7f0bd4-8f39-458f-9e4d-674838923836": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "Frightened"
+     ]
+    },
+    "mode": "advantage"
+   }
+  ],
+  "evidence": "You have advantage on saving throws against being frightened.",
+  "unsaid": null
+ },
+ "3f514ead-046a-4652-8b8d-16b529fbf4cd": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "3fb1f341-7cf6-4e02-b1bf-077e5d29602e": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "3fd20e6b-fd00-41e0-a48c-0e36f8474488": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "4016600a-49e5-4e9d-b200-2198d7c0f90d": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "40474b6e-c242-4d19-b249-ab01c945b573": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "40717387-79dd-4cc7-8065-66c798712f08": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "409d1dd4-d400-44ae-a00b-6ffcbc524a59": {
+  "verdict": "none",
+  "evidence": "Also at 1st level, when you use magic to trick or deceive, the residual energy of your spell subtly alters how others perceive you.",
+  "unsaid": null
+ },
+ "40de583e-397b-4982-b6fb-fcc6b96ddb8a": {
+  "verdict": "not_simple",
+  "evidence": "You have advantage on Dexterity saving throws against effects that you can see, such as traps and spells.",
+  "unsaid": null
+ },
+ "418747ab-c132-4a01-92c7-b76db351e718": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "431fe461-44ff-4570-adcb-57f712d5a9db": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "Charmed"
+     ]
+    },
+    "mode": "advantage"
+   }
+  ],
+  "evidence": "You have Advantage on saving throws against the Charmed condition.",
+  "unsaid": null
+ },
+ "43592c91-909d-4821-bbc9-012059171761": {
+  "verdict": "not_simple",
+  "evidence": null,
+  "unsaid": null
+ },
+ "43d358f6-248d-4cf8-8f51-dca5a3de393e": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "4414f578-8838-485e-bc75-a4b96bc30e5c": {
+  "verdict": "not_simple",
+  "evidence": null,
+  "unsaid": null
+ },
+ "4418a99a-7327-4fde-aae0-768716c807ce": {
+  "verdict": "not_simple",
+  "evidence": "Starting at 9th level, you have advantage on Wisdom (Perception) or Intelligence (Investigation) checks made to find or disarm traps, locate secret or hidden doors, discern the existence of an illusion, or spot a *glyph of warding*.",
+  "unsaid": null
+ },
+ "443878fa-e81d-4d1c-a840-05a005a4c0a9": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "444f1b9e-7ca8-40f3-8cc8-64cb114ef68f": {
+  "verdict": "none",
+  "evidence": "As a bonus action, you can use your Channel Divinity to magically imbue one weapon you are holding with the power of the elements.",
+  "unsaid": null
+ },
+ "4507b9f1-b711-495f-9f52-2664a56fc14b": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "45a14f28-bdc2-42b3-8642-aac41616d7da": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "45ea2c8c-72cd-4bd6-b75d-58047c006d4d": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "46372d2b-88e9-4611-a799-671a16200363": {
+  "verdict": "none",
+  "evidence": "At 10th level, your connection to your draconic patron or patrons grows stronger, granting you more powerful blessings.",
+  "unsaid": null
+ },
+ "474de33e-9bfe-4a7e-a664-518ba6a759ee": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "47aaa9ca-de64-4471-9bc9-daff1b8ce332": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "47e69c7d-22e6-4910-bbe0-b27b6e9adeca": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "47fe156d-1902-44e4-b60d-2477fedf6aa7": {
+  "verdict": "not_simple",
+  "evidence": "At 2nd level, you can use an action to inscribe a small rune on a corpse.",
+  "unsaid": null
+ },
+ "484e04ac-8b53-4643-b258-2c32ce9a7cf4": {
+  "verdict": "none",
+  "evidence": "At 6th level, your attacks with shortbows and longbows count as magical for the purpose of overcoming resistance and immunity to nonmagical attacks and damage.",
+  "unsaid": null
+ },
+ "49618f77-7292-4e87-9975-812c6c4e9c7b": {
+  "verdict": "none",
+  "evidence": "At 10th level, your connection with sand deepens, and you can call on the power of the deep dunes to do one of the following: ",
+  "unsaid": null
+ },
+ "4ad121da-a657-4ebb-aad4-c87eb110401f": {
+  "verdict": "not_simple",
+  "evidence": "Starting at 3rd level, you learn techniques and strategies for close-quarter combat.",
+  "unsaid": null
+ },
+ "4b4822ba-ed60-4cd9-8bcf-1a67a5c877ab": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "4bb82bdd-e2b5-4774-b0c5-e844ffd86e29": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "4be7a338-256b-4c82-901b-0d234da21d50": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "initiative"
+    },
+    "mode": "advantage"
+   },
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "check",
+     "skills": [
+      "athletics"
+     ]
+    },
+    "mode": "advantage"
+   }
+  ],
+  "evidence": "Thanks to your athleticism, you have Advantage on Initiative rolls and Strength (Athletics) checks.",
+  "unsaid": null
+ },
+ "4bf30dc3-c802-4f93-8c20-4cdd1afca618": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "4c153b03-3d1d-4fae-8124-42a4805748b9": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "4c460175-1fe7-4b73-8097-de452b5d928b": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "4c793f01-7baf-4e5c-a61c-e45e420a43d0": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "4c94cdae-d8e0-4bc7-abe1-86a6c8ee7686": {
+  "verdict": "not_simple",
+  "evidence": "Starting at 14th level, while a creature has one of your Bardic Inspiration dice, it has advantage on Dexterity (Stealth) checks.",
+  "unsaid": null
+ },
+ "4d2bd992-2348-48a6-92ec-af9a2b5b9b7d": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "4d7fa7cc-c7f5-4ce2-ab70-bb231bea8397": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "4d812deb-dbc0-4aa9-884d-b8229548e4a0": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "4dc54af7-dccd-4074-9b51-6d09ffaa88ea": {
+  "verdict": "not_simple",
+  "evidence": "Also at 3rd level, you learn to stalk unsuspecting foes engaged in combat with your allies.",
+  "unsaid": null
+ },
+ "4e039d83-4ded-4ff6-a78e-26fce35c8116": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "Charmed",
+      "Frightened"
+     ]
+    },
+    "mode": "advantage"
+   }
+  ],
+  "evidence": "You have Advantage on saving throws against the Charmed and Frightened conditions.",
+  "unsaid": null
+ },
+ "4ea2cd15-7e96-4a81-8f4a-28e5b07beef2": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "4eca4bf8-66ea-4809-849e-a373cf010bc5": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "size",
+    "purpose": "carry",
+    "steps": 1
+   }
+  ],
+  "evidence": "Moreover, when determining your carrying capacity, you are considered one size category larger than your actual size.",
+  "unsaid": null
+ },
+ "4f88ec13-ef48-4f89-92a4-e6b486aa835f": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "4fdf4896-b043-40a3-bc89-aa2759e03e4f": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "5044e3f1-7e46-4de4-b158-2977fefd4c38": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "509b6f95-902e-41c0-9e69-421546e1f050": {
+  "verdict": "none",
+  "evidence": "Also at 3rd level, when you cast an enchantment spell, such as *charm person*, your target remains unaware of your attempt to affect its mind, regardless of the result of its saving throw.",
+  "unsaid": null
+ },
+ "5268b209-d159-4432-9c8d-0756182c783c": {
+  "verdict": "none",
+  "evidence": "At 20th level, you can take on the appearance of justice itself.",
+  "unsaid": null
+ },
+ "536e815f-9b6d-46d7-ae6a-9f8f2c4585d3": {
+  "verdict": "not_simple",
+  "evidence": "Starting at 3rd level, you learn to endure great amounts of physical punishment.",
+  "unsaid": null
+ },
+ "53c493b9-8acd-4c72-959d-dd2952d2fd4f": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "53c50600-95c9-43e5-b8af-54794239a413": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "551fc54e-2f08-4144-aec5-724dfb7840bf": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "cold",
+     "radiant"
+    ],
+    "when": {
+     "toggle": "crystalline_form"
+    }
+   },
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "bludgeoning",
+     "piercing",
+     "slashing"
+    ],
+    "unless": [
+     "magical"
+    ],
+    "when": {
+     "toggle": "crystalline_form"
+    }
+   },
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "magic"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "toggle": "crystalline_form"
+    }
+   }
+  ],
+  "evidence": "You have resistance to cold damage, radiant damage, and bludgeoning, piercing, and slashing damage from nonmagical attacks.",
+  "unsaid": null
+ },
+ "552274bb-1119-43a8-a3e0-39c39a747461": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "55fad602-0cd8-4975-8572-938da0bc34c2": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "57c8ba8d-e37c-4e76-b143-885ede65265e": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "57d8d26c-ccf2-4c09-a6ed-1da14a7f880c": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "581701c0-7c50-47b1-b497-29a637d1c875": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "585f09b4-e0d3-4367-b4b4-7c12c6a3087e": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "5892caa5-6873-41eb-a20c-94eab93a321c": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "Charmed",
+      "Frightened"
+     ]
+    },
+    "mode": "advantage"
+   }
+  ],
+  "evidence": "You have Advantage on saving throws against the Charmed and Frightened conditions.",
+  "unsaid": null
+ },
+ "5937de21-3939-40c1-9eaf-56f07f040335": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_bonus",
+    "test": {
+     "roll": "save"
+    },
+    "add": [
+     {
+      "kind": "ability",
+      "ability": "cha"
+     }
+    ]
+   }
+  ],
+  "evidence": "You and your allies in the aura gain a bonus to saving throws equal to your Charisma modifier (minimum bonus of +1).",
+  "unsaid": "aura to allies; inactive while Incapacitated; minimum bonus +1"
+ },
+ "5962c308-0a7a-48bf-9045-c1aa3218958f": {
+  "verdict": "none",
+  "evidence": "Starting at 2nd level, when you use your Wild Shape to magically assume the shape of a beast, it can have a flying speed (you ignore “no flying speed” in the Limitations column of the Beast Shapes table but must abide by the other limitations there).",
+  "unsaid": null
+ },
+ "599ba2f3-12ac-47f0-adc7-f62aca21f7b5": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "cold"
+     ]
+    },
+    "mode": "advantage"
+   }
+  ],
+  "evidence": "you and friendly creatures within 10 feet of you have advantage on saving throws against spells and effects that deal cold damage.",
+  "unsaid": "cold exposure; no damage on success"
+ },
+ "5aa633fd-c33e-4eed-a37e-ecf822d3983d": {
+  "verdict": "not_simple",
+  "evidence": null,
+  "unsaid": null
+ },
+ "5c927281-13e8-496d-9bb6-797a571777e4": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "5c9d1a62-7e48-4c22-897a-c9cf95bd05e9": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "5cdf67c2-ed08-41e5-be5b-893cbc0d319e": {
+  "verdict": "not_simple",
+  "evidence": "Starting at 2nd level, your vision can't be obscured by ash, fire, smoke, fog, or the cloud created by your Ash Cloud feature, but it can still be obscured by other effects, such as dim light, dense foliage, or rain.",
+  "unsaid": null
+ },
+ "5cfb286e-7157-4e62-b648-aed08793dd80": {
+  "verdict": "none",
+  "evidence": "Starting at 2nd level, you can use your Channel Divinity to inflict grievous wounds.",
+  "unsaid": null
+ },
+ "5d8c36ce-718d-4feb-88e6-546f239008e9": {
+  "verdict": "not_simple",
+  "evidence": "Starting at 7th level, you can use an action to cause your spirit usher to join its essence with you for 1 minute.",
+  "unsaid": null
+ },
+ "5df71d5c-24bd-4669-a859-7d855ff8fd1d": {
+  "verdict": "not_simple",
+  "evidence": "In addition, you have advantage on saving throws against plants that are magically created or manipulated to impede movement, such those created by the entangle spell.",
+  "unsaid": "difficult terrain costs no extra movement"
+ },
+ "5e0cc0e9-3022-4a22-ae0f-7fb38650897f": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "5f5c9630-6cd0-4adf-aa58-9ceb79b4f5b6": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "initiative"
+    },
+    "mode": "advantage"
+   }
+  ],
+  "evidence": "Your instincts are so honed that you have Advantage on Initiative rolls.",
+  "unsaid": null
+ },
+ "5fd1bc67-266c-4d14-b8d2-fc97e173d9c2": {
+  "verdict": "none",
+  "evidence": "At 1st level, you learn to shift the weaves of fate to aid allies and hinder foes.",
+  "unsaid": null
+ },
+ "60626bec-f7f6-4c9c-9e93-08dcc2a6b21b": {
+  "verdict": "none",
+  "evidence": "When you choose this circle at 2nd level, you gain proficiency in the Acrobatics or Stealth skill (your choice), and you can speak and understand Bee Dance, a language shared by bees that involves flying in dance-like patterns.",
+  "unsaid": null
+ },
+ "606dcd84-4ff2-44ac-ab2b-6753f105a679": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "Charmed"
+     ]
+    },
+    "mode": "advantage"
+   }
+  ],
+  "evidence": "You have Advantage on saving throws you make to avoid or end the Charmed condition.",
+  "unsaid": null
+ },
+ "60958767-be4c-4b5e-aa5c-3ab3421aa4fa": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "60c5a78e-1ca1-4a52-8592-1c70e425a9f3": {
+  "verdict": "none",
+  "evidence": "Starting at 15th level, the land around you comes to your aid when you are in danger, interposing rocks, branches, vines, roots, or even the ground itself between you and your foes.",
+  "unsaid": null
+ },
+ "6150409e-b886-4a6f-8d6d-7d17f9cf4c58": {
+  "verdict": "not_simple",
+  "evidence": "While you wear the armor, your AC equals 13 + your INT modifier.",
+  "unsaid": null
+ },
+ "62192a71-f1cc-4a79-9d42-fe1ce1e29a65": {
+  "verdict": "not_simple",
+  "evidence": "No attack roll can have Advantage against you unless you have the Incapacitated condition.",
+  "unsaid": null
+ },
+ "62308ad2-cb21-45a2-b2bc-5e79e69f02b3": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "6570a3db-b767-471f-9842-a10542a1258d": {
+  "verdict": "none",
+  "evidence": "Starting at 3rd level, you gain proficiency in Animal Handling.",
+  "unsaid": null
+ },
+ "65aa2b28-178d-4fff-af85-b5e974310755": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "65b5a094-a59c-4eb1-b50a-9778975aea45": {
+  "verdict": "not_simple",
+  "evidence": "While wearing the armor from your Mystic Metal feature, you have proficiency in the Athletics skill, and you have advantage on any check made to initiate a grapple or shove, or to perform any weapon option that requires a STR check.",
+  "unsaid": null
+ },
+ "65ce82ea-6db9-4773-b884-c5570ee36c73": {
+  "verdict": "none",
+  "evidence": "At 10th level, when you hit a creature with an arrow imbued by your Spell Arrow feature, your next ranged weapon attack against that creature has advantage.",
+  "unsaid": null
+ },
+ "661f857a-97da-4bb6-8377-88ae7277dbac": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "66719167-42e2-4b27-ab2f-505d59b2e552": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "667ef90f-08df-4627-a64d-b4b9a53c09b7": {
+  "verdict": "none",
+  "evidence": "Starting at 14th level, when a creature fails a saving throw against one of your bard spells, you can designate it as your mark for 24 hours.",
+  "unsaid": null
+ },
+ "6695780e-acbe-490d-90e4-0a284e4491f5": {
+  "verdict": "none",
+  "evidence": "At 6th level, you can send hundreds of spectral vermin to assail an enemy and aid your allies.",
+  "unsaid": null
+ },
+ "67519442-0f0b-4701-b3a8-26b7477c4351": {
+  "verdict": "none",
+  "evidence": "Starting at 15th level, once on each of your turns when you use the Attack action, you can replace one of your attacks with a strike against a wall or ceiling within your weapon's reach or range.",
+  "unsaid": null
+ },
+ "678ac95d-f0d1-44e9-851c-8dbb6c0989bd": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "abilities": [
+      "int",
+      "wis",
+      "cha"
+     ]
+    },
+    "mode": "advantage"
+   }
+  ],
+  "evidence": "You have Advantage on Intelligence, Wisdom, and Charisma saving throws.",
+  "unsaid": null
+ },
+ "67c63e6f-5883-4a05-b238-1abaa117df54": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "6887b423-8002-4eb1-9e99-4490c62cfbfd": {
+  "verdict": "none",
+  "evidence": "At 13th level, when you make an attack against a door, gate, window, shutters, bars, or similar object or structure that is blocking or barring an egress, you have advantage on the attack roll, and you can add your Sneak Attack damage on a hit.",
+  "unsaid": null
+ },
+ "68a13451-efb1-4a5e-bd94-809c7d37f8b2": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "692ee4fa-4b31-4922-bb78-3b285ba36051": {
+  "verdict": "not_simple",
+  "evidence": "At 10th level, your patron has suffused your body with a portion of its ability to withstand harmful magic.",
+  "unsaid": null
+ },
+ "69480c7e-f286-4074-a3fe-8773738c537b": {
+  "verdict": "none",
+  "evidence": "Starting at 3rd level, a creature that you hit with a melee weapon attack has its speed reduced by 5 feet and can't use the Disengage action until the start of your next turn.",
+  "unsaid": null
+ },
+ "6a1892e7-7162-4bd6-bd22-42f543b1b43f": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "6a808a2d-b67e-40e6-9968-6e1955912973": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "6b0c537f-8443-4819-8670-a79a25cf1f10": {
+  "verdict": "none",
+  "evidence": "At 2nd level, you can control the moment between an attempt at something and the result of that attempt to shift the flow of battle in your favor.",
+  "unsaid": null
+ },
+ "6b309912-3e61-42a0-9a72-72b8d9b067c6": {
+  "verdict": "none",
+  "evidence": "At 6th level, you can use a bonus action to create a small portal in a space you can see within 30 feet of you.",
+  "unsaid": null
+ },
+ "6b43d989-d4fc-4363-b427-0367b326da70": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "6b92a88a-f9f1-490a-b86b-d14a05da4651": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "check",
+     "abilities": [
+      "str"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "toggle": "rage",
+     "armor": "not_heavy"
+    }
+   },
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "abilities": [
+      "str"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "toggle": "rage",
+     "armor": "not_heavy"
+    }
+   },
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "bludgeoning",
+     "piercing",
+     "slashing"
+    ],
+    "when": {
+     "toggle": "rage",
+     "armor": "not_heavy"
+    }
+   }
+  ],
+  "evidence": "* You have advantage on Strength checks and Strength saving throws.",
+  "unsaid": "rage damage bonus; cannot cast or concentrate while raging"
+ },
+ "6bda6080-ce51-4628-a85d-62b8ed59b5ed": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "6bef239f-eab8-44d8-837b-fbb0d706fe54": {
+  "verdict": "not_simple",
+  "evidence": "Your illusion can disorient foes, so you gain advantage on attack rolls against any creature that can see the illusion if both you and the illusion are within 5 feet of the creature.",
+  "unsaid": null
+ },
+ "6c0fd8c1-eabf-485c-bb6f-0db355c3e1f8": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "6d1d21df-e75a-4aa8-a799-c2803a85a5f2": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "6d8d69d7-e92e-47b6-9c38-300eaaacd5f4": {
+  "verdict": "not_simple",
+  "evidence": "Starting at 9th level, you have advantage on a Dexterity (Stealth) check if you move no more than half your speed on the same turn.",
+  "unsaid": null
+ },
+ "6e0e9900-99dc-4f74-a511-811a58de8ff7": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "6e4b6c99-e0dd-4dc5-8f28-b96f43b5e8c5": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "6ec0d538-d788-4fe7-9912-6eb7352781c5": {
+  "verdict": "none",
+  "evidence": "Starting at 14th level, if you reduce a target to 0 hp with a weapon attack, you can use a bonus action to force each ally of the target within 30 feet of you to make a Wisdom saving throw against your warlock spell save DC.",
+  "unsaid": null
+ },
+ "6f26f391-10ab-4867-936d-9cdd57c46954": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "6fae3e1d-9469-4404-a37f-26846857c677": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "6fc59e86-0049-4fd6-aab8-b0a1f80c65bd": {
+  "verdict": "not_simple",
+  "evidence": null,
+  "unsaid": null
+ },
+ "6fd05aa1-ceb8-4e8a-8f2f-049ef033d7b1": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "6fd822a6-4139-4951-8c6e-d58ace0a68c4": {
+  "verdict": "none",
+  "evidence": "At 7th level, you can command the land around you to come to your aid.",
+  "unsaid": null
+ },
+ "6ff126b3-0e17-4902-bee4-2276ebbda26a": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "703ced10-100e-401c-a892-572a0dc15fb6": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "707d32b4-50a1-4682-a375-aa1c73dd8cb0": {
+  "verdict": "none",
+  "evidence": "Starting at 14th level, when you are concentrating on a spell of 3rd level or lower, you can use an action to draw on your connection with your familiar to pass the burden of concentration onto it, freeing you up to concentrate on a different spell.",
+  "unsaid": null
+ },
+ "70c1273e-c738-4115-ad1c-eac96ade7a9c": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "70d6a141-ca04-4802-9e7f-2fb7c7f3c8ce": {
+  "verdict": "not_simple",
+  "evidence": "Starting at 7th level, you can add half your proficiency bonus (round up) to any Strength, Dexterity, or Constitution check you make that doesn't already use your proficiency bonus.",
+  "unsaid": null
+ },
+ "70e1a70b-393c-4d81-a6d7-6ce93630cb09": {
+  "verdict": "not_simple",
+  "evidence": "If your total for a Strength check or Strength saving throw is less than your Strength score, you can use that score in place of the total.",
+  "unsaid": null
+ },
+ "7107eb15-d944-4d0d-8ca2-84e524c189a0": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "714471a8-afdd-4942-ba89-f2551c26e9f5": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "necrotic"
+    ]
+   }
+  ],
+  "evidence": "you and your allies within 10 feet of you have resistance to necrotic damage.",
+  "unsaid": null
+ },
+ "715a16c4-f2d0-4e6c-8a96-b88d01db6db0": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "71b406ef-9f21-4326-907e-bbd2af30f1cc": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "71fba7af-8789-4307-8731-55d9c0e74e79": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "725d157e-4287-4b60-bca0-189226b37155": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "72bf3e1b-361d-4287-9ac4-8da089e68a88": {
+  "verdict": "not_simple",
+  "evidence": null,
+  "unsaid": null
+ },
+ "7305dab6-e191-4b9e-8f30-02917c81b9a5": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "736a2b52-a9b2-46f4-ba95-e93dd1083507": {
+  "verdict": "none",
+  "evidence": "Beginning at 6th level, mist and fog don't hinder your vision.",
+  "unsaid": null
+ },
+ "73eff5e9-84ae-4864-959f-b7a3031c240a": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "7484e106-1178-42fd-8168-6b8619b46e41": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "poison",
+      "Poisoned"
+     ]
+    },
+    "mode": "advantage"
+   }
+  ],
+  "evidence": "You also have advantage on saving throws against poison and disease.",
+  "unsaid": "advantage against disease; food days"
+ },
+ "75e2f0c9-8089-46fa-b152-92e34ff1f961": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "770e3b61-a693-4b66-b391-a4c1e7d9e567": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "cold"
+     ]
+    },
+    "mode": "advantage"
+   }
+  ],
+  "evidence": "You have advantage on saving throws against spells and other effects that deal cold damage.",
+  "unsaid": null
+ },
+ "77791773-92a6-4679-b5eb-450bbe3a088a": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "777d1e57-5c27-4b3c-8d35-3610dc59bfdf": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "7810f0f8-22d9-43e9-8e12-9ae4ae1b4ec5": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "785347a0-b1c8-458d-a986-40c474152dc0": {
+  "verdict": "none",
+  "evidence": "At 3rd level, your knowledge of underhanded tactics allows you to gain insight into your foes' strategies.",
+  "unsaid": null
+ },
+ "78d93053-bb1d-485c-8a30-be7532b686a2": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "7a7c54db-b44f-4192-98f1-a932f8c80df3": {
+  "verdict": "not_simple",
+  "evidence": "When you choose this domain at 1st level, you gain proficiency in the Stealth skill and darkvision out to a range of 60 feet.",
+  "unsaid": null
+ },
+ "7b65c3d4-a1d7-4c0b-b103-fd92daa03069": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "7ca8c26d-792a-4162-8919-230354ba55b5": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "7d4f2787-e726-42ef-882d-85a6fea59a90": {
+  "verdict": "none",
+  "evidence": "At 6th level, your increase in power also increases the concentration of raw magical energy in your blood, further altering your body.",
+  "unsaid": null
+ },
+ "7d8c1873-c4aa-4acd-a7b9-ff1589021257": {
+  "verdict": "not_simple",
+  "evidence": "Beginning at 6th level, when an attacker that you can see hits you with a weapon attack, you can use your reaction to halve the damage that you take.",
+  "unsaid": null
+ },
+ "7ee21574-0a99-4baf-8a72-56de83f09578": {
+  "verdict": "none",
+  "evidence": "Starting at 14th level, you can use your reaction to intentionally fail a saving throw against a spell that deals damage and that was cast by a hostile creature.",
+  "unsaid": null
+ },
+ "7f2af0fb-53f7-402b-a1e3-92446ccb1a2e": {
+  "verdict": "none",
+  "evidence": "Beginning when you select this arcane tradition at 2nd level, you learn the *find familiar* spell if you don't know it already.",
+  "unsaid": null
+ },
+ "7f39c323-f328-4c44-a973-6433f171f6b3": {
+  "verdict": "none",
+  "evidence": "At 6th level, you gain the ability to manipulate a portion of the lifeforce that escapes a creature as it perishes.",
+  "unsaid": null
+ },
+ "7f6eee0c-e818-4d17-a03c-01ea1202ac6b": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "7f72f295-1fc8-46ff-9da3-b9518de5e819": {
+  "verdict": "none",
+  "evidence": "When you join the College of Tactics at 3rd level, you gain proficiency with medium armor, shields, and one martial weapon of your choice.",
+  "unsaid": null
+ },
+ "802a5986-bf72-4a0b-9c67-a38865f56e4c": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "8030dcb0-abd7-4a6d-b3de-00618855f0da": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "80ed7ea3-4cf0-425f-84a1-98d8be75d8d6": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "80fcfa77-caf6-4bbc-8f17-ef04d77775ad": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "8124d97c-6682-4f40-8a26-dada5f89b1ad": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "immunity",
+    "damage_types": [
+     "thunder"
+    ]
+   }
+  ],
+  "evidence": "At 14th level, your resistance to thunder damage becomes immunity.",
+  "unsaid": null
+ },
+ "81377e94-f284-45ab-845c-af40d1d6efdf": {
+  "verdict": "none",
+  "evidence": "At 10th level, you can use your bond to your patron to tap into the innate connection between all animals.",
+  "unsaid": null
+ },
+ "81a7f684-e2ca-43bc-9d2e-8489cf53fda6": {
+  "verdict": "none",
+  "evidence": "Beginning at 7th level, your power over the elements forms a magical ward around you.",
+  "unsaid": null
+ },
+ "81aa7234-46ca-4e93-90e3-e17478e9923c": {
+  "verdict": "not_simple",
+  "evidence": "Whenever you make an ability check that lets you add your proficiency bonus, you can treat a d20 roll of 9 or lower as a 10.",
+  "unsaid": null
+ },
+ "81b94c4e-7927-4e76-b133-3550cf272a41": {
+  "verdict": "none",
+  "evidence": "At 6th level, you begin to take on draconic aspects.",
+  "unsaid": null
+ },
+ "83aa6ce9-93ff-47d6-8a41-b09cef237274": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "83ad9ed8-a04f-4c8f-9b9b-6d527334baaa": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "magic"
+     ]
+    },
+    "mode": "advantage"
+   }
+  ],
+  "evidence": "You have Advantage on saving throws against spells and other magical effects.",
+  "unsaid": null
+ },
+ "84698857-27d1-45cc-b6f9-da4ecc83815f": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "84a5cca2-cab1-4c18-8ca1-71a36ddf2304": {
+  "verdict": "none",
+  "evidence": "At 10th level, when you cast *telepathic bond*, each creature in the link has advantage on Intelligence, Wisdom, and Charisma checks if at least one creature in the link has proficiency in a skill that applies to that check.",
+  "unsaid": null
+ },
+ "852186c4-3b25-46c9-8407-bfec54409e3d": {
+  "verdict": "not_simple",
+  "evidence": "Starting at 2nd level, you learn to adopt an ooze form.",
+  "unsaid": null
+ },
+ "85c423f9-8f7b-4626-bde4-6ff6493e356e": {
+  "verdict": "none",
+  "evidence": "Starting at 18th level, when you fail a saving throw against being charmed, frightened, paralyzed, restrained, or stunned by a spell or other magical effect, you can use your reaction to force the creature that cast the spell or created the magical effect to succeed on a saving throw against your spell save DC or suffer the same condition for the same duration.",
+  "unsaid": null
+ },
+ "86241030-fede-4b2c-948b-92ee5a30221f": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "86b0457a-c6dc-458c-925d-5decbac2e3e8": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "abilities": [
+      "dex"
+     ]
+    },
+    "mode": "advantage"
+   }
+  ],
+  "evidence": "You have Advantage on Dexterity saving throws unless you have the Incapacitated condition.",
+  "unsaid": "not while Incapacitated"
+ },
+ "86ceb5c1-639d-463c-99b0-920f114e2db3": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "874ec2b1-c12f-48b9-97b1-17134d6baca5": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "speed",
+    "mode": "fly",
+    "op": "add",
+    "value": [
+     {
+      "kind": "flat",
+      "value": 40
+     }
+    ],
+    "when": {
+     "toggle": "arcane_exemplar_form"
+    }
+   }
+  ],
+  "evidence": "* You have a flying speed of 40 feet.",
+  "unsaid": "spell save DC +2; resistance to spell damage; heal on casting"
+ },
+ "878c24e9-9b85-46f4-9f1d-4430e4fe78de": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "87c70cd0-7e7d-4e1d-8b04-34b106cd5b98": {
+  "verdict": "none",
+  "evidence": "At 7th level, you can bend the laws of magic to parallel the laws of civilization.",
+  "unsaid": null
+ },
+ "887067a8-3036-411e-8925-b25e0133c445": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "89696154-3af6-4822-883f-b384e19592a4": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "89977e98-ee8d-4420-a489-2e86e9467b7a": {
+  "verdict": "none",
+  "evidence": "Starting at 10th level, you can add your Intelligence modifier to one damage roll of any wizard spell you cast through your familiar.",
+  "unsaid": null
+ },
+ "89aba58f-0733-48d6-ac3b-706755b18ba3": {
+  "verdict": "none",
+  "evidence": "Beginning at 14th level, when you succeed on a saving throw against a spell or effect that deals lightning damage, you take no damage and instead regain a number of hit points equal to the lightning damage dealt.",
+  "unsaid": null
+ },
+ "89b312e2-b899-4f63-96a9-4badd1162642": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "89eecf0b-1e4c-47f9-84bd-cb4c6d7f8859": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "8c6f6997-3903-4366-bb6e-4bf086cd6db9": {
+  "verdict": "none",
+  "evidence": "At 14th level, you learn to direct the weight of your patron's infinite gaze onto the unworthy.",
+  "unsaid": null
+ },
+ "8c9b6ef9-23d9-4e3f-9cdc-c30a831e81d0": {
+  "verdict": "none",
+  "evidence": "Starting at 14th level, when you succeed on a saving throw against a spell that would deal damage to you, you can use your reaction and spend a number of sorcery points equal to the spell's level to reduce the damage to 0.",
+  "unsaid": null
+ },
+ "8cd12905-d7d0-43c8-b8b0-6e7ae8801bf2": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "sense",
+    "sense": "blindsight",
+    "feet": 30
+   }
+  ],
+  "evidence": "Your connection to the forces of nature grants you Blindsight with a range of 30 feet.",
+  "unsaid": null
+ },
+ "8dbc2b88-77f6-4ff2-a33c-5b242b0c9c51": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "8f4522d7-c187-411f-bdef-ea1a9eaa0b68": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "8f5344b8-024a-4285-810c-b85a3337281d": {
+  "verdict": "none",
+  "evidence": "Starting at 1st level, you gain the ability to manipulate probability.",
+  "unsaid": null
+ },
+ "8fcc89b5-3787-4e5d-b75b-081a06623a3e": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "8fdbb675-c356-4185-8927-4c0d3f02b8a0": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "8fefb221-b927-4bcb-ab05-ad05eae57c07": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "9037435b-9af5-4e32-886d-f8d98a87ca96": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "9059202c-002b-48cd-ad46-5bd8f27d4f70": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "917d1626-39b3-4714-9479-60b372c6c761": {
+  "verdict": "none",
+  "evidence": "At 7th level, when you hit a creature, you can choose one of your trained animals you can see within 30 feet of you.",
+  "unsaid": null
+ },
+ "9188406b-ff1a-461c-b159-39416a160b30": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "91f8cf0e-cd50-4104-b9fe-3cb0b170370c": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "92be1606-eb86-4ac3-a9bd-452f19dd4851": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "92bf1443-1633-4bde-94ae-49f890e38223": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "939698f5-e5d1-4123-bb1d-ed656a7dd4c1": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "93ccc0e1-0490-4262-8109-e8fca0bb3e94": {
+  "verdict": "none",
+  "evidence": "At 15th level, after you make a successful melee weapon attack with your weald spear against a creature, you can use a bonus action to make one ranged weapon attack with it against a different creature.",
+  "unsaid": null
+ },
+ "943f428e-31dd-480a-9fcc-c345e2a38128": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "94d8dca8-5d34-48a3-8af4-92d699a65be8": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "96d2d6c4-9c42-496a-96e9-823067c7bc3b": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "972ba7d1-d922-4715-9dfc-eaff05659337": {
+  "verdict": "none",
+  "evidence": "Starting at 14th level, once per turn, when you cast a wizard cantrip that deals damage, you can deal maximum damage with that spell.",
+  "unsaid": null
+ },
+ "9739e121-a89b-4574-8f1c-c9c6104209c3": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "98c135f2-65a7-4219-99e5-799e5578f7e8": {
+  "verdict": "none",
+  "evidence": "At 6th level, when an ally you can see within 30 feet is hit by a melee attack, you can spend 2 ki points as a reaction to move up to half your speed toward the ally.",
+  "unsaid": null
+ },
+ "9902254e-adf6-465d-93dc-06934d24fadc": {
+  "verdict": "none",
+  "evidence": "At 3rd level, at any point while moving on your turn, you can command a number of willing, friendly creatures within 5 feet of you up to your proficiency bonus to move with you.",
+  "unsaid": null
+ },
+ "993e7f3a-4aaa-4f89-b257-cb92203bb216": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "993f9e1a-d1d2-47fd-b24a-132e8a7ad949": {
+  "verdict": "none",
+  "evidence": "At 17th level, you can use an action to describe or name a creature that is familiar to you or that you can see within 120 feet.",
+  "unsaid": null
+ },
+ "99fd3b05-288a-47b5-ae49-085d8bbf5b1b": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "9a316645-701a-4bd7-89c8-5ccada5c516c": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "9a8aac61-2a50-41e7-a23e-015b7dc74080": {
+  "verdict": "not_simple",
+  "evidence": "When you join the College of Echoes at 3rd level, you learn how to see with your ears as well as your eyes.",
+  "unsaid": null
+ },
+ "9c1fe357-15cd-4fee-bd1e-0a61e67ffb35": {
+  "verdict": "none",
+  "evidence": "At 15th level, you can turn an ally's success into an opportunity.",
+  "unsaid": null
+ },
+ "9c2f9a9f-69a2-4353-9412-19aa11d4b2ab": {
+  "verdict": "none",
+  "evidence": "At 17th level, you imbue the two sides of mercy into your spellcasting.",
+  "unsaid": null
+ },
+ "9c5257c4-9949-4ddc-b3d4-c485b5200109": {
+  "verdict": "none",
+  "evidence": "At 13th level, to further facilitate your extralegal activities, you learn a second illusion or transmutation spell, which must be one of the following: *arcanist-s magic aura*, *blur*, *darkvision*, *enlarge/reduce*, *invisibility*, *knock*, *levitate*, *magic mouth*, *mirror image*, *rope trick*, or *spider climb*.",
+  "unsaid": null
+ },
+ "9ca99d48-90aa-45ef-a4ed-2533174df35b": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": "immune to disease"
+ },
+ "9d4dc3e1-5ed8-4d34-a58e-4e974aec9f6d": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "check",
+     "skills": [
+      "stealth"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "toggle": "mantle_of_shadows"
+    }
+   }
+  ],
+  "evidence": "For the duration, you have advantage on Dexterity (Stealth) checks, and you can take the Dash action as a bonus action on each of your turns.",
+  "unsaid": null
+ },
+ "9e01af6d-de70-4cd3-95c1-6a5e8023f982": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "9e35f358-595f-4258-b83a-027794c81b2e": {
+  "verdict": "not_simple",
+  "evidence": null,
+  "unsaid": null
+ },
+ "9e4a1cb6-032d-4197-b52a-8ae807715cd9": {
+  "verdict": "not_simple",
+  "evidence": null,
+  "unsaid": null
+ },
+ "9e4dbd8a-1a18-43d4-9e41-e424dc8b694e": {
+  "verdict": "none",
+  "evidence": "At 3rd level, you gain the following two Channel Divinity options.",
+  "unsaid": null
+ },
+ "9e51c859-894f-46fb-bf83-171e31a5ffa8": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "ac_base",
+    "label": "Avatar of the Wood",
+    "base": 16,
+    "add": [
+     {
+      "kind": "ability",
+      "ability": "dex"
+     }
+    ],
+    "allows_shield": true,
+    "when": {
+     "toggle": "avatar_of_the_wood"
+    }
+   },
+   {
+    "kind": "sense",
+    "sense": "tremorsense",
+    "feet": 30,
+    "when": {
+     "toggle": "avatar_of_the_wood"
+    }
+   }
+  ],
+  "evidence": "Your Armor Class is 16 plus your Dexterity modifier.",
+  "unsaid": null
+ },
+ "9ec2f42d-967f-439b-97ff-302948b6f704": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "9fa78862-3ebc-4bc2-a4d2-d62d9bc33dad": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "a07ebcff-c926-480b-9554-138133a352a8": {
+  "verdict": "none",
+  "evidence": "When you adopt this path at 3rd level, you gain proficiency in History and Performance.",
+  "unsaid": null
+ },
+ "a117055c-865d-4950-a716-47ca31675f30": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "a11d4e0a-b4bb-4f88-8ebb-4a0d5110708e": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "a156f78b-7dcc-4c74-83e8-664289d9be3e": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "magic"
+     ]
+    },
+    "mode": "advantage"
+   }
+  ],
+  "evidence": "At 18th level, you have advantage on saving throws against spells.",
+  "unsaid": null
+ },
+ "a168262a-b1d9-47f6-bf58-3fe61cee80f9": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "poison",
+      "Poisoned"
+     ]
+    },
+    "mode": "advantage"
+   },
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "poison"
+    ]
+   }
+  ],
+  "evidence": "You have advantage on saving throws against poison, and you have resistance against poison damage.",
+  "unsaid": null
+ },
+ "a21a659b-27c5-41bd-863a-037d464e91e8": {
+  "verdict": "none",
+  "evidence": "Starting at 6th level, when an ally within 30 feet of you makes a weapon attack roll against a creature you attacked within this round, you can use your reaction to grant that ally advantage on the attack roll.",
+  "unsaid": null
+ },
+ "a24f8f72-21d3-42f4-a606-1eb077755142": {
+  "verdict": "none",
+  "evidence": "At 15th level, you have learned to slip briefly between worlds.",
+  "unsaid": null
+ },
+ "a2c9ac80-fda6-44a9-8000-85bf1c533935": {
+  "verdict": "none",
+  "evidence": "Starting at 15th level, you learn to magically shed your skin and use it as an animate decoy.",
+  "unsaid": null
+ },
+ "a2eabcd2-df5b-4b56-b54b-58d2278af5be": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "a31eac87-f513-4b0b-ba99-34746713d2c4": {
+  "verdict": "not_simple",
+  "evidence": "Starting at 15th level, you can expend only 1 hit point from your lay on hands pool to cure the target of a disease.",
+  "unsaid": null
+ },
+ "a3822d15-28ab-4cf8-abd7-7eb12ce3ae26": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "a3cabcf0-b13f-42de-ba2b-cb43437f0838": {
+  "verdict": "none",
+  "evidence": "Also at 2nd level, when you are hit by a weapon attack while in your Sand Form, you can use your reaction to gain resistance to nonmagical bludgeoning, piercing, and slashing damage until the start of your next turn.",
+  "unsaid": null
+ },
+ "a3ccf726-2834-4cab-bcdf-787c736367b9": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "a470462a-60dc-4d6d-b918-89f547402b88": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "a4f1a12b-374c-452f-acee-482026094bc3": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "a5220360-6a15-4b72-b8e8-07e448b81819": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "a5647c35-2898-4538-99f4-5e60396ce769": {
+  "verdict": "none",
+  "evidence": "At 1st level, your patron bestows upon you the ability to discern your foe's flaws to aid in its downfall.",
+  "unsaid": null
+ },
+ "a59cb5b8-39c8-447c-bd30-69ac8703cee5": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "a5e683f8-509b-42f3-b54c-925cd29dec4b": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "a6582c7b-69d2-41d2-a8ca-799df42eecd6": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "a6833a26-bd6e-4ad0-a200-70cfa8bc85b4": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "a77d06d3-5805-477b-92bd-295893fde7b4": {
+  "verdict": "none",
+  "evidence": "Starting at 6th level, you know exactly where to hit your enemies.",
+  "unsaid": null
+ },
+ "a78de03a-2e0b-4ba9-9005-7c105fea0236": {
+  "verdict": "not_simple",
+  "evidence": "When you make a weapon attack, you score a critical hit on a roll of 19 or 20.",
+  "unsaid": null
+ },
+ "a7d17e0a-87c2-4dd9-8386-5e663fd5616f": {
+  "verdict": "not_simple",
+  "evidence": "You have advantage on Wisdom (Survival) checks to track your favored enemies, as well as on Intelligence checks to recall information about them.",
+  "unsaid": null
+ },
+ "a7e0eb27-6218-4182-b5e5-ecc277dfdf71": {
+  "verdict": "none",
+  "evidence": "At 10th level, you take on additional draconic features while raging.",
+  "unsaid": null
+ },
+ "a844a910-3f25-415c-a04a-2fdbc0c456ba": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "a91c5c33-0941-411b-9d38-1f99e4e37fe0": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "a9236cc3-bd75-4046-9736-7c3469833cd7": {
+  "verdict": "none",
+  "evidence": "At 3rd level, you can magically draw on the living essence of the land to hamper your foes.",
+  "unsaid": null
+ },
+ "a9466b83-cc25-4be7-b186-cd66694fc2a0": {
+  "verdict": "none",
+  "evidence": "At 6th level, you can take the Dash action as a bonus action.",
+  "unsaid": null
+ },
+ "aae42cf2-bb9f-4192-838c-cd4cd16e7388": {
+  "verdict": "not_simple",
+  "evidence": null,
+  "unsaid": null
+ },
+ "aafef6aa-764a-4f65-9920-e7d4d0ed08bc": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "ac_bonus",
+    "add": [
+     {
+      "kind": "flat",
+      "value": 2
+     }
+    ],
+    "when": {
+     "toggle": "mantle_of_bees"
+    }
+   },
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "check",
+     "skills": [
+      "intimidation"
+     ]
+    },
+    "mode": "advantage",
+    "when": {
+     "toggle": "mantle_of_bees"
+    }
+   }
+  ],
+  "evidence": "While you are covered in a mantle of bees, you gain a +2 bonus to AC, and you have advantage on Charisma (Intimidation) checks.",
+  "unsaid": null
+ },
+ "ab272d73-86db-46f0-a0d6-eee887315303": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "ab957741-7a21-4df5-a7c3-374ce0898c20": {
+  "verdict": "none",
+  "evidence": "Starting at 6th level, when you enter your rage, you can choose a number of allies that can see you equal to your Charisma modifier (minimum 1).",
+  "unsaid": null
+ },
+ "abaa4afa-7731-41ed-9fc4-44d3dfac1fb2": {
+  "verdict": "none",
+  "evidence": "Beginning at 14th level, when you are reduced to 0 hit points, your body is consumed in a fiery explosion.",
+  "unsaid": null
+ },
+ "ac32deec-1aa9-44c8-bee3-9fad24ab56fc": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "ad73eae5-0579-45bb-b39c-e5314213d69c": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "Charmed",
+      "Frightened"
+     ]
+    },
+    "mode": "advantage"
+   }
+  ],
+  "evidence": "You have Advantage on saving throws against the Charmed and Frightened conditions.",
+  "unsaid": null
+ },
+ "ad93aeda-335b-4dba-9e0b-fdae00dd7e1a": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "ad95a9f7-a051-4855-a2c5-1fef84a64238": {
+  "verdict": "none",
+  "evidence": "When you take this oath at 3rd level, you gain the following two Channel Divinity options.",
+  "unsaid": null
+ },
+ "ae1b9afd-ce57-4f9f-a767-307c72304fa8": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "Charmed"
+     ]
+    },
+    "mode": "advantage"
+   }
+  ],
+  "evidence": "You have Advantage on saving throws against the Charmed condition.",
+  "unsaid": null
+ },
+ "b0078e6f-5f2c-4559-a724-9e7cefb52ea6": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "b0197f76-9989-49e8-bf1d-08c1388eec34": {
+  "verdict": "none",
+  "evidence": "Beginning when you reach 18th level, any of your cantrips that deal thunder damage affect even those creatures that avoid the brunt of the effect.",
+  "unsaid": null
+ },
+ "b06a5d7d-a080-45f7-b330-efc4a28455bc": {
+  "verdict": "none",
+  "evidence": "At 17th level, you can manipulate multiple shadows simultaneously.",
+  "unsaid": null
+ },
+ "b2a81d51-2d62-4c19-8034-06f925549088": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "b2b1e088-51b6-4a96-90f6-7428f46831d5": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "b3577189-c463-4d4f-8051-a985b429a60e": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "b413777e-d9a9-4b22-a6af-aebd33e99a27": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "b4e6c766-be90-457b-8c0e-61ea3816d09b": {
+  "verdict": "none",
+  "evidence": "At 15th level, when you command your trained animals to use the Attack action, you can choose for one trained animal to attack all creatures within 5 feet of it, making one attack against each creature.",
+  "unsaid": null
+ },
+ "b4e97460-233d-4e9a-a88a-3de9df2478d9": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "Frightened"
+     ]
+    },
+    "mode": "advantage"
+   }
+  ],
+  "evidence": "You have Advantage on saving throws you make to avoid or end the Frightened condition.",
+  "unsaid": null
+ },
+ "b507c81c-464e-4205-8610-673c4f1d0eea": {
+  "verdict": "not_simple",
+  "evidence": null,
+  "unsaid": null
+ },
+ "b5b99cf4-3c82-40c6-bfd8-c1a2a8e35b55": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "b5fed5e7-9c2c-4997-b89c-25a98efcc262": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "b64fb302-07be-49dd-8816-443dae7ecad7": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "b65c8f78-5253-483a-ab96-54f8417bb0f5": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "b7757993-fd93-4011-8669-55560e23c995": {
+  "verdict": "none",
+  "evidence": "Beginning at 3rd level, when you deal radiant damage to a creature with a melee weapon attack, you can use a bonus action to throw a portion of that radiant energy at a different creature you can see within 30 feet of you.",
+  "unsaid": null
+ },
+ "b78d347d-3c93-458a-9798-82129bd1b11e": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "b89c1b46-ab30-4e63-94c8-0791efcdd466": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "b92b3a9a-7325-4337-a400-a353551c6732": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "b9b57c47-a708-4500-b46a-e29f04525d3e": {
+  "verdict": "none",
+  "evidence": "At 1st level, you can use an action to call upon the bond between your primordial patron and the world it created to ripple shockwaves through the ground.",
+  "unsaid": null
+ },
+ "ba4c923a-7a67-47d8-8fd3-ae6547ae11fa": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "ba9dffa1-4312-4f30-b0a4-fcbffc18e8e2": {
+  "verdict": "not_simple",
+  "evidence": "No attack roll has advantage against you while you aren't incapacitated.",
+  "unsaid": null
+ },
+ "baa596d4-6067-47fa-8df7-8fd1fd2a82a7": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "bbba4fee-adc2-49af-a6cc-ac9e9dab86e8": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "bde6798d-dfc0-48ca-b089-2ccf9385b261": {
+  "verdict": "not_simple",
+  "evidence": "Starting at 10th level, add your proficiency bonus to any ability checks made as part of the casting of an abjuration spell (as with the spells *counterspell* and *dispel magic*).",
+  "unsaid": null
+ },
+ "be48c15c-926b-43e4-9ba8-b66689981076": {
+  "verdict": "none",
+  "evidence": "At 14th level, you can use your action to envelope yourself in a shroud of golden flames for 1 minute.",
+  "unsaid": null
+ },
+ "be816683-b6a0-419a-a886-5866da5883b7": {
+  "verdict": "none",
+  "evidence": "At 6th level, if you spend 1 minute meditating and expanding your senses outward, you can sense those not of this world—those who slip through the cracks of the in-between to wreak havoc on the unsuspecting.",
+  "unsaid": null
+ },
+ "befadf81-ad79-4e8d-9239-e92627cfc5e6": {
+  "verdict": "none",
+  "evidence": "When you select this archetype at 3rd level, you gain proficiency in alchemist's supplies, carpenter's tools, mason's tools, and tinker's tools.",
+  "unsaid": null
+ },
+ "c07a6cc7-99e9-4e6a-ac49-25b0838cb232": {
+  "verdict": "not_simple",
+  "evidence": "Starting at 14th level, you can attack twice, instead of once, whenever you take the Attack action with a longbow or shortbow on your turn.",
+  "unsaid": null
+ },
+ "c0b8a88e-0888-4beb-b70d-5be047117f52": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "c10bb186-0887-4f5c-b4ca-f8b058b2658e": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "abilities": [
+      "con"
+     ],
+     "against": [
+      "magic"
+     ]
+    },
+    "mode": "advantage"
+   }
+  ],
+  "evidence": "You have advantage on Constitution saving throws against spells.",
+  "unsaid": null
+ },
+ "c19c0129-1eee-4480-a2ef-51914894b92b": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "c1c36b5f-e0f6-4de2-b006-2b1e832070c5": {
+  "verdict": "none",
+  "evidence": "Starting at 2nd level, you can use your Channel Divinity to harness the magic of portals and teleportation.",
+  "unsaid": null
+ },
+ "c1d1efa8-3164-4dac-a1d1-6e574039ff66": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "c2c6b141-b669-483e-a35a-6e17bf9a6c63": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "c3549441-468a-48e6-b4e5-1986c0fac166": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "c493e381-fd89-4d5e-9310-cadc62afbb5b": {
+  "verdict": "not_simple",
+  "evidence": "When you choose this path at 3rd level, you can't be surprised unless you are incapacitated, and attacks against you before your first turn have disadvantage.",
+  "unsaid": null
+ },
+ "c4e12a11-7a5b-4547-b26a-041f4dcbc5b5": {
+  "verdict": "none",
+  "evidence": "Beginning at 18th level, when you use the Attack action and hit more than one creature with a weapon on your turn, you can use a bonus action to gain resistance to bludgeoning, piercing, and slashing damage until the start of your next turn.",
+  "unsaid": null
+ },
+ "c4e707e2-7a77-4c2b-bea5-58270b888430": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "c4f66464-0a20-4928-832f-5fb497331b3c": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "c638af5f-42dc-4e53-af98-9a3a2e33fd64": {
+  "verdict": "not_simple",
+  "evidence": "At 13th level, you have advantage on checks to disarm traps.",
+  "unsaid": null
+ },
+ "c6f3cdb8-8c7b-48d7-a7b8-5850b247b322": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "c83ca41b-18aa-47fa-af41-12634b8ca792": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "Charmed"
+     ]
+    },
+    "mode": "advantage"
+   }
+  ],
+  "evidence": "You have Advantage on saving throws you make to avoid or end the Charmed condition.",
+  "unsaid": null
+ },
+ "c86155bb-8376-4e9f-a739-8e169c17df18": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "c9d3534e-15a8-45b6-a0da-777242dc1d32": {
+  "verdict": "none",
+  "evidence": "Starting at 3rd level, you can use the Reckless Attack feature on ranged weapon attacks with thrown weapons, and, while you aren't within melee range of a hostile creature that isn't incapacitated, you can draw and throw a thrown weapon as a bonus action.",
+  "unsaid": null
+ },
+ "cab09755-1c33-493f-8f62-fc9a04efab7f": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "caf166b0-9680-4018-a72b-e3377f0d7bd2": {
+  "verdict": "none",
+  "evidence": "Starting at 6th level, when you take damage, you can use a reaction to cause your skin to become crystalline until the end of your next turn.",
+  "unsaid": null
+ },
+ "cc2ed247-fe8f-4d8d-98bb-50b54a112cd8": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "cceda57c-dd89-4e0e-87a5-88b5c801981a": {
+  "verdict": "none",
+  "evidence": "Beginning at 6th level, when you are hit by an attack while raging, you can use your reaction to move 5 feet.",
+  "unsaid": null
+ },
+ "cd66d22d-2e16-4da1-bca7-243acdf9da06": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "cd6bb994-f478-4837-a886-f54607e28244": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "cdbba728-dad6-42b8-9f65-b27de08f2dbd": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "cfadf4a9-ea96-4991-9176-6b38df3b4f03": {
+  "verdict": "not_simple",
+  "evidence": "Beginning at 11th level, when you have no Turbulence dice, you have advantage on saving throws against being frightened, and you have resistance to fire damage.",
+  "unsaid": null
+ },
+ "d042e39b-73b3-491d-928a-5018345e514a": {
+  "verdict": "not_simple",
+  "evidence": null,
+  "unsaid": null
+ },
+ "d056b395-bc35-45a0-b15c-21dbf858557e": {
+  "verdict": "none",
+  "evidence": "Starting when you choose this path at 3rd level, when you enter a rage, you can expend one additional daily use of rage to allow a number of willing creatures equal to half your proficiency bonus (minimum of 1) within 30 feet of you to enter a rage as well.",
+  "unsaid": null
+ },
+ "d0767be4-91c3-409d-a258-7bc0e51a9301": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "d097a175-1bba-42a9-8155-daec2aec2b1f": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "d0a7d22b-8491-4e2d-b799-b11e800909e7": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "d0b56820-84b6-4e55-add3-cef717467ec7": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "defense",
+    "level": "resistance",
+    "damage_types": [
+     "acid",
+     "cold",
+     "fire",
+     "lightning",
+     "thunder"
+    ],
+    "when": {
+     "toggle": "elemental_champion"
+    }
+   }
+  ],
+  "evidence": "You have resistance to acid, cold, fire, lightning, and thunder damage.",
+  "unsaid": null
+ },
+ "d0f7ef43-652e-4ae7-a1bd-42ff35a8f794": {
+  "verdict": "none",
+  "evidence": "Beginning at 2nd level, you can use your Channel Divinity to help your allies move undetected.",
+  "unsaid": null
+ },
+ "d1298010-576b-4f99-a783-0342fe669124": {
+  "verdict": "none",
+  "evidence": "At 17th level, when you use your Dawn Strike feature to deal radiant damage to a creature that can't see you, the creature must make a Constitution saving throw (DC equal to 8 + your proficiency bonus + your Wisdom modifier).",
+  "unsaid": null
+ },
+ "d14bd0a2-525e-40cd-9ea6-43b942b28348": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "d1822f81-8232-4fc2-b664-25b148f82f73": {
+  "verdict": "not_simple",
+  "evidence": null,
+  "unsaid": null
+ },
+ "d1aaa443-2941-4402-87dd-55342a1eb41d": {
+  "verdict": "none",
+  "evidence": "At 1st level, you can sense when a creature is nearing death.",
+  "unsaid": null
+ },
+ "d257fd1c-f016-43f0-889f-3089824ef27c": {
+  "verdict": "not_simple",
+  "evidence": "Starting at 17th level, you gain a flying speed whenever you are outdoors.",
+  "unsaid": null
+ },
+ "d31ebee3-d04e-466b-9b0d-70054af5e6ec": {
+  "verdict": "none",
+  "evidence": "Beginning at 3rd level, you can announce your presence by unleashing a thunderous roar as part of the bonus action you take to enter your rage.",
+  "unsaid": null
+ },
+ "d39288e0-6bb1-45bf-b673-8b98dd7bfb19": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "d3aaa850-e09e-4b85-9b32-d515bcb16198": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "d404498f-0ad6-4c7c-857c-096c554723b6": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "initiative"
+    },
+    "mode": "advantage"
+   }
+  ],
+  "evidence": "By 7th level, your instincts are so honed that you have advantage on initiative rolls.",
+  "unsaid": "act normally if surprised while raging"
+ },
+ "d418e263-e3fa-40d5-b82f-9c6c26f80994": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "d5805d1b-1beb-44e5-a41f-4426f41baabe": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "d5e92245-e21a-4dde-8b8b-cc37eed5d91e": {
+  "verdict": "none",
+  "evidence": "Your affinity with the natural world and the spores that exist between all plants and creatures allows you to learn spells from the druid class.",
+  "unsaid": null
+ },
+ "d672b875-297d-4b7f-886c-1289d492503e": {
+  "verdict": "none",
+  "evidence": "At 2nd level, you can use your Channel Divinity to end the grappled condition on yourself and gain a flying speed equal to your walking speed until the end of your turn.",
+  "unsaid": null
+ },
+ "d6aa446e-1b44-41ac-840c-5c3c1c9e92e2": {
+  "verdict": "none",
+  "evidence": "At 20th level, as an action, you can touch your charge, typically a creature or structure, and create a magical link between you, which appears as a razor-thin, ghostly silver tether.",
+  "unsaid": null
+ },
+ "d6b081e8-c625-4f6e-bab6-932f7a345110": {
+  "verdict": "none",
+  "evidence": "Starting at 6th level, even when a creature resists your unsettling allure, your presence gets under their skin.",
+  "unsaid": null
+ },
+ "d73b41ca-bb94-4502-b23d-39584611c1f6": {
+  "verdict": "none",
+  "evidence": "Starting at 6th level, if a creature fails a saving throw against an enchantment or illusion spell you cast, it has disadvantage on subsequent saving throws it makes to overcome the effects of your spell.",
+  "unsaid": null
+ },
+ "d7d622c0-42c3-44e9-833f-d67a20731d27": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "d90b34fd-71ec-40b5-8daf-cef4ed20988f": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "da31c912-8dc2-4df1-982d-cb7254473aa8": {
+  "verdict": "none",
+  "evidence": "Also at 2nd level, whenever you cast a wizard cantrip that has a casting time of an action, you can change the casting time to a bonus action for that casting.",
+  "unsaid": null
+ },
+ "da3a2329-3c86-4008-9fd8-3e0cf28c7339": {
+  "verdict": "none",
+  "evidence": "Starting when you choose this tradition at 3rd level, when you spend a ki point on Flurry of Blows, Patient Defense, or Step of the Wind, you also have advantage on one saving throw of your choice that you make before the end of your next turn.",
+  "unsaid": null
+ },
+ "da858abb-e100-431c-ac7b-3d41c6e06d79": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "speed",
+    "mode": "swim",
+    "op": "add",
+    "value": [
+     {
+      "kind": "flat",
+      "value": 25
+     }
+    ]
+   }
+  ],
+  "evidence": "You have a swimming speed of 25 feet.",
+  "unsaid": "mud and shallow water not difficult terrain"
+ },
+ "db1c399a-52e5-4233-94f4-a0f84d9a3178": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "dbd97d31-e735-44b0-b04e-d505387687f6": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "dbf8110d-6350-4942-abac-cf3188a1c4b3": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "dcff7f7b-224d-4746-8ef4-2f6f9e6ff5df": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "de4b4507-7bbe-433d-816f-9b80c73014e9": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "de86438d-6a6a-41b7-a6ba-b06933a64984": {
+  "verdict": "not_simple",
+  "evidence": null,
+  "unsaid": null
+ },
+ "dfbdefa7-8dc9-43b6-ae8c-e345ebd7ea85": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "dfecda13-e6c6-40dc-9671-6e9eb20f2974": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "initiative"
+    },
+    "mode": "advantage"
+   }
+  ],
+  "evidence": "You have advantage on initiative rolls.",
+  "unsaid": null
+ },
+ "e0545081-b342-4f5a-ad1a-68ae9268619e": {
+  "verdict": "none",
+  "evidence": "At 10th level, when you use your Temporal Strike feature, you can choose one of the following additional options: ",
+  "unsaid": null
+ },
+ "e0804b63-3c6d-47ea-ac1d-51bed16ac38e": {
+  "verdict": "none",
+  "evidence": "At 1st level, the influence of raw magical energy in your bloodline remodeled your form.",
+  "unsaid": null
+ },
+ "e12c096b-6560-4681-9a51-f401faab7705": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "e14e5dce-3743-4986-91be-88649a4997e5": {
+  "verdict": "none",
+  "evidence": "When you take this oath at 3rd level, you gain the following two Channel Divinity options.",
+  "unsaid": null
+ },
+ "e1c0f3bf-d3de-4390-b984-a94531b038f2": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "e288915b-079c-4ebc-a563-b90e9c825afc": {
+  "verdict": "none",
+  "evidence": "At 6th level, you can use your hellfire to punish enemies.",
+  "unsaid": null
+ },
+ "e29951b8-6787-42f4-94eb-768dc8371421": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "e2da7e7f-d94c-44c2-a191-6633a807345e": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "e3e9a5c8-00b8-4220-85b7-9239f344459e": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "e513a60d-1b1b-400d-81b3-4cde054fc693": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "e56a99b4-2bd6-48bd-a071-57cab20f86a0": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "ac_bonus",
+    "add": [
+     {
+      "kind": "flat",
+      "value": 2
+     }
+    ],
+    "when": {
+     "toggle": "scales_of_the_wyrm"
+    }
+   },
+   {
+    "kind": "condition_immunity",
+    "conditions": [
+     "Frightened"
+    ],
+    "when": {
+     "toggle": "scales_of_the_wyrm"
+    }
+   }
+  ],
+  "evidence": "On your turn, you can spend 4 ki points to increase your Armor Class by 2, gain temporary hit points equal to your monk level, and gain immunity to the frightened condition for 10 minutes.",
+  "unsaid": "temporary hit points"
+ },
+ "e5fc6c0c-821a-496e-8a3a-066890ba3650": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "e661c651-1f5f-4694-a7b4-e4afc8e5923a": {
+  "verdict": "not_simple",
+  "evidence": null,
+  "unsaid": null
+ },
+ "e6c4ad55-4821-48c1-b96a-f6d218777d99": {
+  "verdict": "none",
+  "evidence": "At 6th level, you can conceal yourself in shadow.",
+  "unsaid": null
+ },
+ "e733be44-545f-4759-8a10-09a742c8d09d": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "e7571024-e47a-410c-a7fd-61c5e0ab81d3": {
+  "verdict": "none",
+  "evidence": "At 10th level, your Ash Cloud feature becomes more potent.",
+  "unsaid": null
+ },
+ "e777f5ad-6b39-4d2f-b21d-86e896cfbc4e": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "e8523372-3609-466e-aff9-842746e50a33": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "e92ec827-7177-4cde-a756-14a509ff00a4": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "e9e3f9f0-56d0-4575-8a8c-d46e6f813384": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "ea934fa0-513e-4555-b4dd-2b7971020308": {
+  "verdict": "none",
+  "evidence": "Starting at 2nd level, you can use your Channel Divinity to wrest the lifeforce from an injured creature and use it to heal allies.",
+  "unsaid": null
+ },
+ "eb2ef3a0-8c88-4dad-a896-07346b9b6fda": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "eba054c9-33e9-4621-a647-aaee1510caf9": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "ebe45799-d21a-4062-8b69-0fd6e257e99e": {
+  "verdict": "none",
+  "evidence": "At 1st level, you learn to forge a bond between yourself and another creature.",
+  "unsaid": null
+ },
+ "ec32aea8-c98e-4814-bef8-bbb21aa73149": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "ec9710e2-21ed-40c8-ae8b-c419ca29d6f4": {
+  "verdict": "none",
+  "evidence": "At 17th level, you can slip past a fire-breathing statue unscathed or tread lightly enough to not set off a pressure plate.",
+  "unsaid": null
+ },
+ "ed1bce86-0123-4369-8b77-8eef3fdf7d3a": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "Charmed"
+     ]
+    },
+    "mode": "advantage"
+   }
+  ],
+  "evidence": "You have Advantage on saving throws against the Charmed condition.",
+  "unsaid": null
+ },
+ "eddeff9d-08c8-4362-bfce-c04293a45c13": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "edf64450-bc93-499e-bc1f-a261c7a4245d": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "ef2a1051-2c4a-4fc6-962e-1288a490518a": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "f25b2b7b-d4ba-4c68-81b6-a1198ac15c3f": {
+  "verdict": "none",
+  "evidence": "At 11th level, when you take damage that would reduce you to 0 hit points, you can use your reaction to call out to your spirit usher.",
+  "unsaid": null
+ },
+ "f2ecdc40-409c-4403-b9ed-bd5898e7a56d": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "Frightened"
+     ]
+    },
+    "mode": "advantage"
+   }
+  ],
+  "evidence": "You have advantage on saving throws against being frightened.",
+  "unsaid": null
+ },
+ "f3cb4952-c386-40ca-a8f4-88d9f68aba69": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "f41f69f4-e5a7-4d2d-9a94-cff953bf299a": {
+  "verdict": "none",
+  "evidence": "When you take this oath at 3rd level, you gain the following two Channel Divinity options.",
+  "unsaid": null
+ },
+ "f45867eb-91db-4d56-ab7e-34b70a097dc7": {
+  "verdict": "none",
+  "evidence": "At 3rd level, you get additional reactions equal to your proficiency bonus, but these reactions can be used only for your Deflect Missiles monk class feature.",
+  "unsaid": null
+ },
+ "f470dff4-ba70-461c-aa78-cc4f5c3629a6": {
+  "verdict": "effects",
+  "passive": [
+   {
+    "kind": "d20_mode",
+    "test": {
+     "roll": "save",
+     "against": [
+      "Charmed",
+      "Frightened"
+     ]
+    },
+    "mode": "advantage"
+   }
+  ],
+  "evidence": "You have advantage on saving throws against being charmed or frightened.",
+  "unsaid": null
+ },
+ "f4b9bdd4-fa57-45dd-bfe1-fc589905ee02": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "f4ed62ac-381c-46a3-86f8-598e66696bb9": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "f527e59a-81c7-4cd1-90cb-050e340611e8": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "f5386071-bdba-4400-b6ec-0019ef46834e": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "f5672f71-6cff-45bf-a686-d34e16c60595": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "f5699758-c3ac-4f53-b689-cbf5b7f36bb1": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "f5e86109-b60c-42f0-b464-10081979541f": {
+  "verdict": "none",
+  "evidence": "Starting at 10th level, when you hit a creature with a weapon attack while raging, up to two creatures of your choice who can see and hear you can each use a reaction to immediately move up to half its speed toward the creature you hit and make a single melee or ranged weapon attack against that creature.",
+  "unsaid": null
+ },
+ "f6946306-a6fc-47cc-97b3-148d0df04185": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "f6a1ccfc-fb7a-479a-8daa-75ba8d34eeb9": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "f72095c4-ed2a-427d-99c1-7795589234a0": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "f940816c-f148-47a6-b2ae-40cc819ccdf5": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "fa5d1a7b-2604-4cd2-876f-80146dadf9a2": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "fa76be9a-0043-40b0-86b9-2b7a23e5b78c": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "fb31134c-6a43-439e-a723-60992e50eb6f": {
+  "verdict": "none",
+  "evidence": "Starting at 11th level, when you use your Cooperative Ki feature to share your Patient Defense or Step of the Wind, you can target a number of allies equal to your proficiency bonus.",
+  "unsaid": null
+ },
+ "fb72e5e5-8e30-4b00-a597-5647899e9f21": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "fc074a6d-f4d0-4549-8df4-d6ffa2988e3b": {
+  "verdict": "none",
+  "evidence": "Starting at 6th level, if you fail a saving throw, you can choose to succeed instead.",
+  "unsaid": null
+ },
+ "fc1e2360-c33e-482a-8513-dd7f18721731": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "fc8073ba-4a3a-4fb6-ad35-bf0de3d461a5": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "fd39fc1a-5dc6-422d-951a-078f92a649a4": {
+  "verdict": "not_simple",
+  "evidence": "Beginning at 7th level, you emit an aura of safety while you're not incapacitated.",
+  "unsaid": null
+ },
+ "fdc59beb-9f74-4c55-a28f-5dd238254559": {
+  "verdict": "none",
+  "evidence": "Also at 3rd level, the inner power infusing your reflexes augments your nimbleness and makes it harder to hit you.",
+  "unsaid": null
+ },
+ "fee044e5-2f4b-4905-aabc-c30c411c733b": {
+  "verdict": "none",
+  "evidence": "Beginning at 13th level, when you move at least 10 feet underground toward a target, your next attack against the target with your *shillelagh* weapon has advantage.",
+  "unsaid": null
+ },
+ "ff4276b3-792b-46dd-8e73-310d0d730386": {
+  "verdict": "not_simple",
+  "evidence": "Starting at 7th level, you learn better techniques and strategies for fighting closely alongside your allies.",
+  "unsaid": null
+ },
+ "ffd5ae41-7843-4d18-9d7c-f6aff7e13623": {
+  "verdict": "none",
+  "evidence": null,
+  "unsaid": null
+ },
+ "fffb5cf0-53bb-4578-818a-09dba0b381cc": {
+  "verdict": "none",
+  "evidence": "Also at 2nd level, when you cast *find familiar*, your familiar gains the following additional benefits: ",
+  "unsaid": null
+ }
+}

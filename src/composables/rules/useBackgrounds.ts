@@ -246,7 +246,7 @@ export function useBackgroundsByIds(ids: MaybeRefOrGetter<readonly (string | nul
   async function settled(): Promise<void> {
     if (wanted() && query.data.value === undefined) await query.suspense();
   }
-  return { data, isLoading: query.isLoading, settled };
+  return { data, isLoading: query.isLoading, error: query.error, settled };
 }
 
 /** Returns a Map<background_id, background_name> for the given characters' backgrounds. */
