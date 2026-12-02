@@ -1,7 +1,7 @@
 -- #1305 wave 4: a class feature's granted spells reach whoever holds it, and a grant "from level N" waits for that level.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(9);
+select plan(13);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data) values
   ('91305000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'w4-dm@example.invalid', '', '{}'::jsonb, '{}'::jsonb);
@@ -70,6 +70,41 @@ select is(pg_temp.rows() like '%Path Gift%', true, 'a subclass set without a lev
 update public.custom_classes set features = '{"1":["91305000-0000-4000-8000-000000000032","91305000-0000-4000-8000-000000000034"]}'
  where id = '91305000-0000-4000-8000-000000000071';
 select is(pg_temp.rows() like '%Added Gift%', true, 'a feature added to a class''s list gives its spells to who holds the class');
+-- One spell, one row: a grant with no limited use takes a class pick's place, and is not picked again; a limited free
+-- cast leaves the pick, which casts with slots.
+insert into public.spells (id, user_id, campaign_id, name, level, casting_time, range, duration, description, classes) values
+  ('91305000-0000-4000-8000-000000000025', '91305000-0000-4000-8000-000000000001', '91305000-0000-4000-8000-000000000010', 'Hum', 0, 'Action', 'Self', 'x', 'x', array['Chanter']),
+  ('91305000-0000-4000-8000-000000000026', '91305000-0000-4000-8000-000000000001', '91305000-0000-4000-8000-000000000010', 'Drone', 0, 'Action', 'Self', 'x', 'x', array['Chanter']);
+insert into public.class_features (id, user_id, campaign_id, name, kind, mechanics) values
+  ('91305000-0000-4000-8000-000000000035', '91305000-0000-4000-8000-000000000001', '91305000-0000-4000-8000-000000000010', 'Chanter''s Voice', 'feature', '{}');
+insert into public.custom_classes (id, user_id, campaign_id, class_name, features, caster_type, spell_slots, cantrips_known) values
+  ('91305000-0000-4000-8000-000000000074', '91305000-0000-4000-8000-000000000001', '91305000-0000-4000-8000-000000000010', 'Chanter',
+   '{"1":["91305000-0000-4000-8000-000000000035"]}', 'known',
+   (select jsonb_agg('[2]'::jsonb) from generate_series(1, 20)), array_fill(2, array[20]));
+insert into public.party_members (id, user_id, campaign_id, name, player_name, ruleset) values
+  ('91305000-0000-4000-8000-000000000052', '91305000-0000-4000-8000-000000000001', '91305000-0000-4000-8000-000000000010', 'Lark', 'x', '2024');
+insert into public.character_classes (id, party_member_id, class_name, levels, is_primary, class_definition_id, class_definition_kind) values
+  ('91305000-0000-4000-8000-000000000063', '91305000-0000-4000-8000-000000000052', 'Chanter', 3, true, '91305000-0000-4000-8000-000000000074', 'custom');
+insert into public.character_spells (party_member_id, spell_id, source_type, source_class_id) values
+  ('91305000-0000-4000-8000-000000000052', '91305000-0000-4000-8000-000000000025', 'class', '91305000-0000-4000-8000-000000000063');
+update public.class_features set mechanics = '{"grants":{"spells":[{"spell_id":"91305000-0000-4000-8000-000000000025"},{"spell_id":"91305000-0000-4000-8000-000000000026","free_cast":{"uses":1,"resets_on":"long_rest"}}]}}'
+ where id = '91305000-0000-4000-8000-000000000035';
+create function pg_temp.lark(p_spell text) returns text language sql as $$
+  select string_agg(cs.source_type, ', ' order by cs.source_type) from public.character_spells cs
+   where cs.party_member_id = '91305000-0000-4000-8000-000000000052' and cs.spell_id = p_spell;
+$$;
+-- Bug caught: a grant arriving after the player had picked the same cantrip left both on the sheet, the pick still spending a slot.
+select is(pg_temp.lark('91305000-0000-4000-8000-000000000025'), 'other', 'a grant takes the place of the class pick of the same spell');
+-- Bug caught: the sheet's Learn put a class pick beside a spell a feature already gives.
+select throws_ok($$insert into public.character_spells (party_member_id, spell_id, source_type, source_class_id) values
+  ('91305000-0000-4000-8000-000000000052', '91305000-0000-4000-8000-000000000025', 'class', '91305000-0000-4000-8000-000000000063')$$,
+  '23505', 'Chanter''s Voice already gives this spell', 'a spell a feature gives outright is not picked again');
+-- A limited free cast is not what a pick gives: the pick casts with slots, so it may stand beside it.
+select lives_ok($$insert into public.character_spells (party_member_id, spell_id, source_type, source_class_id) values
+  ('91305000-0000-4000-8000-000000000052', '91305000-0000-4000-8000-000000000026', 'class', '91305000-0000-4000-8000-000000000063')$$,
+  'a spell a feature gives only as a free cast can still be picked');
+select is(pg_temp.lark('91305000-0000-4000-8000-000000000026'), 'class, other', 'and the free cast and the pick both stay');
+
 delete from public.character_classes where party_member_id = '91305000-0000-4000-8000-000000000051';
 select is(pg_temp.rows(), null, 'losing the class takes its feature''s spells along');
 
