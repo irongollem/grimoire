@@ -1,6 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { ref } from "vue";
 import { describe, expect, it, vi } from "vitest";
+vi.mock("@/composables/party/useMemberScores", async () => (await import("@/test/memberScoresFake")).memberScoresFake());
 
 const entries = ref<Record<string, unknown>[]>([]);
 const calls = vi.hoisted(() => ({ order: [] as string[], afterCast: vi.fn() }));

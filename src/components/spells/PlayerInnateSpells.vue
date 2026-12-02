@@ -195,6 +195,7 @@ import { useSpellEffectOffer } from "@/composables/party/useSpellEffectOffer";
 import { canAutoRollSpellEffect, ROLL_BY_HAND_HINT, ROLL_BY_HAND_NOTICE } from "@/rules/spellcastingPolicy";
 import { useToast } from "@/composables/useToast";
 import { grantAttackBonus, grantSaveDc } from "@/rules/spellGrantStats";
+import { useMemberScores } from "@/composables/party/useMemberScores";
 
 const SOURCE_TYPE_LABELS: Record<string, string> = {
   racial: "Racial",
@@ -229,6 +230,9 @@ const { prepareConcentration } = useConcentration();
 const { data: memberClasses } = useCharacterClasses(computed(() => props.partyMemberId));
 const levelsSpentByMember = computed(() => levelsSpent(memberClasses.value));
 
+// The scores in effect (gear and features over the stored ones): an innate spell casts off the ability the character has, not the one written.
+const { castingOf } = useMemberScores();
+
 const thisMember = computed(() =>
   props.partyMemberId && partyList.value
     ? (partyList.value.find((m) => m.id === props.partyMemberId) ?? null)
@@ -238,10 +242,10 @@ const thisMember = computed(() =>
 const selectedSpell = ref<Spell | null>(null);
 const pendingResolution = ref<{ spell: Spell; castLevel: number; modifier: number } | null>(null);
 function attackBonusFor(entry: CharacterSpellEntry): number | null {
-  return grantAttackBonus(entry, thisMember.value, null, props.spellAttackBonus);
+  return grantAttackBonus(entry, castingOf(thisMember.value), null, props.spellAttackBonus);
 }
 function saveDcFor(entry: CharacterSpellEntry): number | null {
-  return grantSaveDc(entry, thisMember.value, null, props.spellSaveDc);
+  return grantSaveDc(entry, castingOf(thisMember.value), null, props.spellSaveDc);
 }
 function openEffectResolution(entry: CharacterSpellEntry) {
   pendingResolution.value = {

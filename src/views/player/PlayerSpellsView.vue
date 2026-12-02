@@ -222,6 +222,7 @@ import { poolHolder, poolLevel } from "@/rules/features/characterFeatures";
 import { useCharacterClasses } from "@/composables/party/useCharacterClasses";
 import { levelsSpent } from "@/lib/party/classLabel";
 import { computeSpellcastingByClass } from "@/rules/spellcastingByClass";
+import { useMemberScores } from "@/composables/party/useMemberScores";
 import { castingFor, castingListName, limitAtClassLevel, subclassPreparedLimit } from "@/rules/subclassCasting";
 import { provideCharacterRuleset, useRuleset } from "@/composables/rules/useRuleset";
 import { getSpellPreparationPolicy, policyValueAtLevel } from "@/rules/spellPreparationPolicy";
@@ -384,12 +385,15 @@ const spellSaveDc = computed(() => casterType.value === "none" ? null : primaryS
 // the right row for each spell entry via source_class_id. Empty for single-
 // class characters — the legacy spellAttackBonus / spellSaveDc props remain
 // the source of truth in that case.
+// The scores in effect (gear and features over the stored ones): each class's save DC and attack read these. The prepared-spell count stays on the stored ones, as the server checks it.
+const { scoresOf } = useMemberScores();
+
 const spellcastingByClass = computed(() => {
   const m = member.value;
   const list = characterClasses.value ?? [];
   if (!m || list.length === 0) return [];
   return computeSpellcastingByClass(
-    m,
+    { ...m, ...scoresOf(m) },
     list,
     classDefinitions.value,
     ruleset.value,

@@ -1,5 +1,6 @@
 import { mount } from "@vue/test-utils";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+vi.mock("@/composables/party/useMemberScores", async () => (await import("@/test/memberScoresFake")).memberScoresFake());
 import UnarmedDamageLabel from "./UnarmedDamageLabel.vue";
 import type { PartyMember } from "@/types/party.types";
 

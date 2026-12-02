@@ -7,8 +7,9 @@ vi.mock("@/composables/party/useJackOfAllTrades", () => ({ useJackOfAllTrades: (
 
 const h = vi.hoisted(() => ({ gear: [] as unknown[], ready: true, shaped: false }));
 vi.mock("@/composables/party/useWornGear", () => ({ useWornGear: () => ({ wornGearFor: () => h.gear, isReady: { get value() { return h.ready; } } }) }));
-vi.mock("@/composables/party/useWildshapeForm", () => ({ useWildshapeForm: () => ({ activeWildshape: { get value() { return h.shaped ? { beast_name: "Wolf" } : null; } } }) }));
+vi.mock("@/composables/party/useWildshapeForm", () => ({ useWildshapeForm: () => ({ activeWildshape: { get value() { return h.shaped ? { beast_name: "Wolf" } : null; } }, beastMonster: { value: null } }) }));
 
+import { scoreGear } from "@/test/wornScoreGear";
 import { saveRollMode } from "@/rules/combat/savingThrow";
 import { useTableD20Extras } from "./useTableD20Extras";
 
@@ -46,5 +47,15 @@ describe("useTableD20Extras worn gear", () => {
     h.ready = false;
     expect(useTableD20Extras(() => ({ ...member, class_choices: {} }) as never).value).toBeNull();
     h.ready = true;
+  });
+});
+
+describe("useTableD20Extras scores", () => {
+  // Bug caught: the solo table's d20 read the stored Constitution, so an attuned Amulet of Health changed nothing it rolled.
+  it("carries the scores worn gear sets, not the stored ones", () => {
+    h.gear = [scoreGear("Amulet of Health", "con", 19, true)];
+    h.shaped = false;
+    expect(useTableD20Extras(() => ({ ...member, class_choices: {} }) as never).value?.abilityScores?.con).toBe(19);
+    h.gear = [];
   });
 });

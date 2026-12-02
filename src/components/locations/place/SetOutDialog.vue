@@ -60,6 +60,7 @@ import { daysWithoutFoodAllowed } from "@/rules/rations";
 import { getExhaustionLevel } from "@/rules/conditions";
 import { abilityMod } from "@/rules/abilityScore";
 import { skillCheckBonus } from "@/rules/skillCheck";
+import { useMemberScores } from "@/composables/party/useMemberScores";
 import { useCampaignJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
 import { formatTravelTime } from "@/rules/travelPace";
 import { useCalendarStore } from "@/stores/calendar";
@@ -144,6 +145,8 @@ watch(isSlow, (slow) => {
 
 const dc = computed(() => FORAGE_TERRAINS.find((t) => t.id === terrain.value)?.dc ?? FORAGE_TERRAINS[1].dc);
 const { jackFor: jackOf } = useCampaignJackOfAllTrades();
+// The scores in effect (gear and features over the stored ones): Constitution and Wisdom here are what the character has, not what is written.
+const { scoresOf } = useMemberScores();
 
 const provisions = computed(() => {
   if (!countsFood.value) return null;
@@ -157,7 +160,7 @@ const provisions = computed(() => {
       carried: carriedBy(m.id),
       daysWithoutFood: m.days_without_food,
       exhaustion: getExhaustionLevel(m.conditions),
-      conModifier: abilityMod(m.con),
+      conModifier: abilityMod(scoresOf(m).con),
       ruleset: m.ruleset,
     })),
     stash: stash.value,
@@ -166,7 +169,7 @@ const provisions = computed(() => {
           dc: dc.value,
           foragers: travellers.value
             .filter((m) => foragerIds.value.includes(m.id))
-            .map((m) => ({ id: m.id, survivalBonus: skillCheckBonus(m, "survival", jackOf(m)), wisModifier: abilityMod(m.wis) })),
+            .map((m) => ({ id: m.id, survivalBonus: skillCheckBonus({ ...m, ...scoresOf(m) }, "survival", jackOf(m)), wisModifier: abilityMod(scoresOf(m).wis) })),
         }
       : null,
     roll,
@@ -185,7 +188,7 @@ const lines = computed(() =>
       if (p.fromOwn > 0) parts.push(`${plural(p.fromOwn, "day", "days")} from the pack`);
       if (p.fromStash > 0) parts.push(`${plural(p.fromStash, "day", "days")} from the stash`);
       if (p.hungryDays > 0) {
-        const free = daysWithoutFoodAllowed(abilityMod(m.con), m.ruleset);
+        const free = daysWithoutFoodAllowed(abilityMod(scoresOf(m).con), m.ruleset);
         const cost = p.exhaustionGained > 0 ? `${plural(p.exhaustionGained, "level", "levels")} of Exhaustion` : `no Exhaustion yet, ${free} days are free`;
         parts.push(`goes without for ${plural(p.hungryDays, "day", "days")}: ${cost}`);
       }

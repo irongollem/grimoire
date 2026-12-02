@@ -382,6 +382,7 @@ import { useMetamagicOptions } from "@/composables/party/useMetamagic";
 import type { MetamagicOption } from "@/rules/metamagic";
 import { getSpellPreparationPolicy } from "@/rules/spellPreparationPolicy";
 import { grantAttackBonus, grantSaveDc } from "@/rules/spellGrantStats";
+import { useMemberScores } from "@/composables/party/useMemberScores";
 import { useSpellReplacement } from "@/composables/party/useSpellReplacement";
 import { innateSorceryBoosts, isInnateSorceryActive, metamagicLimit } from "@/rules/sorcererFeatures";
 import { isMetamagicEligible, TRANSMUTABLE_DAMAGE_TYPES } from "@/rules/metamagicPolicy";
@@ -433,6 +434,9 @@ const { reportChatFailure } = useChatSendFailure();
 const { promptRoll } = usePromptedRoll();
 const { data: partyList } = useParty();
 const { prepareConcentration } = useConcentration();
+// The scores in effect (gear and features over the stored ones): an innate spell casts off the ability the character has, not the one written.
+const { castingOf } = useMemberScores();
+
 const thisMember = computed(() =>
   props.partyMemberId && partyList.value
     ? (partyList.value.find((m) => m.id === props.partyMemberId) ?? null)
@@ -463,10 +467,10 @@ function statsFor(entry: CharacterSpellEntry): SpellcastingClassStats | null {
   return pickSpellcastingStats(props.spellcastingByClass ?? [], entry.source_class_id);
 }
 function attackBonusFor(entry: CharacterSpellEntry): number | null {
-  return grantAttackBonus(entry, thisMember.value, statsFor(entry), props.spellAttackBonus);
+  return grantAttackBonus(entry, castingOf(thisMember.value), statsFor(entry), props.spellAttackBonus);
 }
 function saveDcFor(entry: CharacterSpellEntry): number | null {
-  const base = grantSaveDc(entry, thisMember.value, statsFor(entry), props.spellSaveDc);
+  const base = grantSaveDc(entry, castingOf(thisMember.value), statsFor(entry), props.spellSaveDc);
   return base === null ? null : base + (innateActive.value && isSorcererSpell(entry) ? 1 : 0);
 }
 

@@ -3,6 +3,8 @@ import { memberD20Extras } from "@/composables/encounters/runnerD20";
 import { useMemberGrants } from "@/composables/features/useGrantedClassFeatures";
 import { gearSettled } from "@/composables/party/d20Gear";
 import { useWornGear } from "@/composables/party/useWornGear";
+import { characterScores } from "@/rules/armorClass";
+import { engineFeaturesOf } from "@/rules/features/classEngine";
 import { sheetNumbers, type SheetNumbers } from "@/rules/sheetNumbers";
 import type { PartyMember } from "@/types/party.types";
 
@@ -18,7 +20,8 @@ export function useSheetNumbers(member: MaybeRefOrGetter<PartyMember>) {
   const numbers = computed<SheetNumbers>(() => {
     const m = toValue(member);
     const extras = memberD20Extras(m, grants.granted.value, null, { worn: gear.wornGearFor(m.id), ready: gear.isReady.value });
-    return sheetNumbers({ member: m, creature: extras, ruleset: m.ruleset });
+    const scores = characterScores(m, { worn: gear.wornGearFor(m.id), features: engineFeaturesOf(grants.granted.value ?? []) });
+    return sheetNumbers({ member: m, creature: extras, scores, ruleset: m.ruleset });
   });
 
   async function settled(): Promise<void> {

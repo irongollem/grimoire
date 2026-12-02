@@ -33,6 +33,7 @@ import RuleTrackerPanel from "@/components/rules/RuleTrackerPanel.vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import { useTrackerStates, useApplyTrackerDelta } from "@/composables/dashboard/useTrackerState";
 import { useParty } from "@/composables/party/useParty";
+import { useMemberScores } from "@/composables/party/useMemberScores";
 import { trackerInitialValue } from "@/lib/rules/trackerValue";
 import type { TrackerDef, TrackerState, DmButton } from "@/types/rule.types";
 import { useToast } from "@/composables/useToast";
@@ -49,10 +50,12 @@ const applyDelta = useApplyTrackerDelta();
 const toast = useToast();
 const applying = ref(false);
 
+// The scores in effect (gear and features over the stored ones), as a tracker that scales with an ability reads them.
+const { scoresOf } = useMemberScores();
 const abilityScores = computed(() => {
   const m = party.value?.find((p) => p.id === props.memberId);
   if (!m) return undefined;
-  return { str: m.str, dex: m.dex, con: m.con, int: m.int, wis: m.wis, cha: m.cha };
+  return scoresOf(m);
 });
 
 /**

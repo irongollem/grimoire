@@ -54,6 +54,7 @@ import AppButton from "@/components/common/controls/AppButton.vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import type { CharacterFeatures } from "@/composables/features/useCharacterFeatures";
+import { useMemberScores } from "@/composables/party/useMemberScores";
 import { useFeatureUses } from "@/composables/features/useFeatureUses";
 import { useSpendFeatureSpellSlot } from "@/composables/features/useSpendFeatureSpellSlot";
 import { useCampaignMessages } from "@/composables/campaign/useCampaignMessages";
@@ -140,6 +141,9 @@ function isSlotRider(entry: OfferedRider): boolean {
   return entry.rider.cost?.kind === "spell_slot" || entry.rider.dice.kind === "slot";
 }
 
+// The scores in effect (gear and features over the stored ones), never the stored columns.
+const { scoresOf } = useMemberScores();
+
 const offered = computed(() => features.riders(attack, chosenSlot.value?.level));
 const slotRiderPicked = computed(() => chosen.value.some(isSlotRider));
 
@@ -147,8 +151,8 @@ const slotRiderPicked = computed(() => chosen.value.some(isSlotRider));
 const weaponDamage = computed(() => {
   if (attack.kind === "unarmed") {
     return unarmedDamageBase({
-      strMod: abilityMod(member.str),
-      dexMod: abilityMod(member.dex),
+      strMod: abilityMod(scoresOf(member).str),
+      dexMod: abilityMod(scoresOf(member).dex),
       martialArtsDie: martialArtsDieOf(features.granted.value),
     });
   }
@@ -226,12 +230,12 @@ const addContext = computed<AddContext>(() => ({
   classLevel: 0,
   proficiencyBonus: member.proficiency_bonus,
   abilityMods: {
-    str: abilityMod(member.str),
-    dex: abilityMod(member.dex),
-    con: abilityMod(member.con),
-    int: abilityMod(member.int),
-    wis: abilityMod(member.wis),
-    cha: abilityMod(member.cha),
+    str: abilityMod(scoresOf(member).str),
+    dex: abilityMod(scoresOf(member).dex),
+    con: abilityMod(scoresOf(member).con),
+    int: abilityMod(scoresOf(member).int),
+    wis: abilityMod(scoresOf(member).wis),
+    cha: abilityMod(scoresOf(member).cha),
   },
 }));
 

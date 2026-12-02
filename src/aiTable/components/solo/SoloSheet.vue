@@ -85,6 +85,7 @@ import FocalImage from "@/components/common/media/FocalImage.vue";
 import PlayerHpControls from "@/components/player/PlayerHpControls.vue";
 import PlayerSpellSlotStrip from "@/components/spells/PlayerSpellSlotStrip.vue";
 import { useJackOfAllTrades } from "@/composables/party/useJackOfAllTrades";
+import { useMemberScores } from "@/composables/party/useMemberScores";
 import { useGrantLevels } from "@/composables/party/useLevelGrants";
 import { useLevelUp } from "@/composables/party/useLevelUp";
 import { useToast } from "@/composables/useToast";
@@ -110,6 +111,8 @@ const emit = defineEmits<{ "hit-points": [now: { current: number; max: number }]
 const { lowArt } = useLowArt();
 const { wildshape, beastMonster, armorClass, initiative, speed, hp } = useMemberVitals(() => member);
 const { jack } = useJackOfAllTrades(() => member);
+// The scores in effect (gear and features over the stored ones), as the skill bonuses below read them.
+const { scoresOf } = useMemberScores();
 const { action: levelUp, ready, earned } = useLevelUp(() => member);
 const grantLevels = useGrantLevels();
 const router = useRouter();
@@ -149,7 +152,7 @@ const skills = computed(() =>
   SKILLS.filter((s) => (member.skill_proficiencies?.[s.key] ?? "none") !== "none").map((s) => ({
     key: s.key,
     label: s.label,
-    bonus: skillCheckBonus(member, s.key, jack.value),
+    bonus: skillCheckBonus(member, s.key, jack.value, scoresOf(member)),
   })),
 );
 </script>

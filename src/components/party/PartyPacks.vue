@@ -104,6 +104,7 @@ import PackColumn, { type PackColumnData } from "./PackColumn.vue";
 import type { PackGiveTarget } from "./PackRowMenu.vue";
 import PacksAddItem from "./PacksAddItem.vue";
 import PacksAnswer from "./PacksAnswer.vue";
+import { useMemberScores } from "@/composables/party/useMemberScores";
 
 /** Packs that share the width; more than this scroll sideways inside the section. */
 const SHARED_COLUMNS = 6;
@@ -186,10 +187,13 @@ const weightMap = computed(() => itemWeightMap(resolved.value));
 const isExtradimensional = computed(() => extradimensionalCheck(resolved.value));
 const things = (list: readonly PartyInventoryItem[]) => list.reduce((n, r) => n + r.quantity, 0);
 
+// The Strength in effect: a Belt of Giant Strength raises what a character carries.
+const { scoresOf } = useMemberScores();
+
 function memberSubline(member: PartyMember, slices: ReturnType<typeof packSlices>): string {
   const weights = packWeights(slices, (inv) => inventoryItemWeight(inv, weightMap.value), isExtradimensional.value);
   const capacity = carryCapacity(
-    member.str,
+    scoresOf(member).str,
     carrySizeFactor(
       member.species_id ? effectiveSize(speciesById.value.get(member.species_id) ?? EMPTY_SPECIES, member.subrace) : null,
       speciesFeaturesOf.value(member),

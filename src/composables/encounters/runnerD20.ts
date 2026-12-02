@@ -13,6 +13,7 @@ import { ruleExtrasOf } from "@/rules/ruleEffects";
 import { d20GearOf } from "@/composables/party/d20Gear";
 import type { BurdenLevel } from "@/lib/inventory/pack";
 import { characterScores, type WornGear } from "@/rules/armorClass";
+import { constitutionHpEffects } from "@/rules/hpMax";
 import { rollPromptArgs, type RollPromptArgs } from "@/rules/rollPrompt";
 import type { RollMode } from "@/systems/dnd5e/dice/rollMode";
 import type { AbilityKey, D20Roll } from "@/systems/dnd5e/engine/effects.types";
@@ -171,14 +172,19 @@ export function memberD20Extras(
   gear: { worn: readonly WornGear[]; ready: boolean; /** How burdened the character is under the Encumbrance rule (`useCarryBurden`); absent: the rule is off or the pack could not be weighed. */ burden?: BurdenLevel | undefined },
 ): D20Extras {
   const features = granted === undefined ? [] : engineFeaturesOf(granted);
+  const levelsSpent = levelsSpentOf(member);
+  // The Constitution a worn item or feature raises moves the maximum even in a Wild Shape form (which leaves the gear itself out).
+  const gearOf = d20GearOf(gear.worn, { ready: gear.ready, shaped: form !== null, burden: gear.burden });
+  const conHp = constitutionHpEffects(member, { worn: gear.worn, features, levelsSpent });
   return {
     features,
-    level: levelsSpentOf(member),
+    level: levelsSpent,
     proficiencyBonus: member.proficiency_bonus,
     // The toggles the character has switched on (Rage, Draw In): an effect whose `when.toggle` names one applies only while it is on.
     toggles: [...activeToggles(member.class_choices)],
     abilityScores: characterScores(member, { worn: gear.worn, features, form }),
-    ...d20GearOf(gear.worn, { ready: gear.ready, shaped: form !== null, burden: gear.burden }),
+    ...gearOf,
+    ...(conHp.length === 0 ? {} : { items: [...(gearOf.items ?? []), ...conHp] }),
     // A custom rule is on the person, not on what they wear, so a Wild Shape form keeps it.
     ...ruleExtrasOf(member.rule_effects),
   };
