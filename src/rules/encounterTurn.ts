@@ -408,7 +408,13 @@ function startTurn(
   return { ...next, activeIndex: step.sortedIndex };
 }
 
+/** What a character's sheet loses when the fight drops it to 0: its concentration, so what the spell holds on anybody (Fly on a friend) ends too. */
+function downed(before: number, c: RunCombatant): PartyMemberUpdate {
+  return before > 0 && c.hp <= 0 ? { concentration: null } : {};
+}
+
 function adjustHp(c: RunCombatant, delta: number, critical: boolean | undefined, ruleset: RulesetKey, events: EncounterTurnEvent[]) {
+  const hpBefore = c.hp;
   // The maximum is the one the combatant was seeded with, with its own conditions on it (2014 Exhaustion 4 halves it): a heal stops there
   // and massive damage is measured against it. It is never written back.
   const pools = formHpPools(ownPools({ current_hp: c.hp, temp_hp: c.temp_hp ?? 0 }, combatantHpMax(c, ruleset)), c.wildshape);
@@ -450,6 +456,7 @@ function adjustHp(c: RunCombatant, delta: number, critical: boolean | undefined,
       temp_hp: c.temp_hp ?? 0,
       wildshape_state: c.wildshape ?? null,
       ...dyingPatch,
+      ...downed(hpBefore, c),
     });
   }
   if (outcome !== null) events.push({ type: "dying_outcome", instanceId: c.instance_id, outcome });
@@ -480,7 +487,7 @@ function setHp(c: RunCombatant, value: number, ruleset: RulesetKey, events: Enco
       }
     }
   }
-  persist(events, c, { current_hp: c.hp, wildshape_state: c.wildshape ?? null, ...dyingPatch });
+  persist(events, c, { current_hp: c.hp, wildshape_state: c.wildshape ?? null, ...dyingPatch, ...downed(before, c) });
   events.push({ type: "check_events", reason: "hp" });
 }
 
@@ -549,7 +556,7 @@ function afterHpEdit(
     endSourcedConditions(after.combatants, instanceId, "source_down", { concentrationOnly: true }),
     events,
   );
-  // A stat-block creature's own record of the spell goes with it; a party member's is on `party_members`.
+  // A stat-block creature's own record of the spell goes with it; a party member's is on `party_members` (`downed` writes it there).
   const combatants = !now.party_member_id && now.concentration
     ? replaceCombatant(ended, { ...(ended.find((c) => c.instance_id === instanceId) ?? now), concentration: null })
     : ended;

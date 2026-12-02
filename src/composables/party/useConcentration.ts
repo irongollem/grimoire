@@ -53,6 +53,7 @@ export function useConcentration() {
       castAtLevel: opts.castAtLevel ?? spell.level ?? 0,
       startedRound: opts.round ?? null,
       appliedEffectIds: [],
+      castAt: new Date().toISOString(),
     };
   }
 

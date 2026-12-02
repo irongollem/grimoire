@@ -5,7 +5,7 @@ begin;
 set constraints all immediate;
 
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(15);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
 values
@@ -44,11 +44,16 @@ select is(
   0, 'before the fight the site is not readable by id');
 
 reset role;
-insert into public.encounter_state (encounter_id, campaign_id, user_id, is_running, combatants_live, started_at)
-values ('13830000-0000-4000-8000-000000000020', '13830000-0000-4000-8000-000000000010', '13830000-0000-4000-8000-000000000001', true, '[]'::jsonb, now());
+insert into public.encounter_state (encounter_id, campaign_id, user_id, is_running, combatants_live, started_at, events_fired)
+values ('13830000-0000-4000-8000-000000000020', '13830000-0000-4000-8000-000000000010', '13830000-0000-4000-8000-000000000001', true, '[]'::jsonb, now(),
+        '["ev-1", "rule:morale:half:goblin-2"]'::jsonb);
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '13830000-0000-4000-8000-000000000002', true);
 
+-- Bug caught: the built-in rules' memory sent to players, telling that a creature they may not see fell below half its hit points.
+select is(
+  (select events_fired from public.get_player_encounter_state('13830000-0000-4000-8000-000000000010')),
+  '["ev-1"]'::jsonb, 'a player is told which events fired, and nothing of what the rules remember');
 select is(
   (select location_type from public.get_player_encounter_state('13830000-0000-4000-8000-000000000010')),
   'room', 'during the fight a member is given the battle place''s type');

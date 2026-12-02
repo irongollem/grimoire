@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PartyInventoryItem } from "@/types/inventory.types";
-import { burdenLevel, carryColorClass, packSections, packSlices, packWeights, stashRows } from "./pack";
+import { burdenOfLoad, carryColorClass, packSections, packSlices, packWeights, stashRows } from "./pack";
 
 let n = 0;
 function row(over: Partial<PartyInventoryItem>): PartyInventoryItem {
@@ -130,6 +130,25 @@ describe("packWeights", () => {
   });
 });
 
+describe("burdenOfLoad", () => {
+  // PHB 2014 Variant: Encumbrance, "in excess of" 5 x and 10 x Strength. STR 10 carries 150: 50 and 100 are the lines.
+  // Bug caught: a load exactly at a line counted as past it, so exactly 50 lb cost 10 ft and exactly 150 lb stopped the character.
+  it.each([
+    [50, "unencumbered"],
+    [50.5, "encumbered"],
+    [100, "encumbered"],
+    [100.5, "heavily_encumbered"],
+    [150, "heavily_encumbered"],
+    [150.5, "over_encumbered"],
+  ] as const)("%s lb of 150 is %s", (weight, level) => {
+    expect(burdenOfLoad(weight, 150)).toBe(level);
+  });
+
+  it("is unencumbered with no capacity to measure", () => {
+    expect(burdenOfLoad(10, 0)).toBe("unencumbered");
+  });
+});
+
 describe("burden", () => {
   // Thirds of capacity: from 33.33 encumbered, from 66.67 heavily, from 100 over.
   it.each([
@@ -140,8 +159,7 @@ describe("burden", () => {
     [66.67, "heavily_encumbered", "bg-tone-caution"],
     [99.99, "heavily_encumbered", "bg-tone-caution"],
     [100, "over_encumbered", "bg-destructive"],
-  ] as const)("%s%% reads %s and the bar agrees", (percent, level, colour) => {
-    expect(burdenLevel(percent)).toBe(level);
+  ] as const)("%s%% reads %s and the bar agrees", (percent, _level, colour) => {
     expect(carryColorClass(percent)).toBe(colour);
   });
 });

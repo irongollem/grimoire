@@ -8,7 +8,10 @@ const state = vi.hoisted(() => ({ on: null as unknown, ready: null as unknown, i
 vi.mock("@/composables/rules/useOptionalRules", async () => {
   const { ref } = await import("vue");
   state.on = ref(true);
-  return { useIsRuleEnabled: () => state.on };
+  return {
+    useOptionalRules: () => ({ data: ref([]), suspense: async () => undefined }),
+    isRuleEffectivelyEnabled: () => (state.on as { value: boolean }).value,
+  };
 });
 vi.mock("@/composables/party/useWornGear", async () => {
   const { ref } = await import("vue");
@@ -20,12 +23,12 @@ vi.mock("@/composables/party/useWornGear", async () => {
 vi.mock("@/composables/party/useParty", async () => {
   const { ref } = await import("vue");
   state.party = ref([]);
-  return { useParty: () => ({ data: state.party }) };
+  return { useParty: () => ({ data: state.party, suspense: async () => undefined }) };
 });
 vi.mock("@/composables/rules/useSpecies", async () => {
   const { ref } = await import("vue");
   state.species = ref(new Map());
-  return { useSpeciesByIds: () => ({ data: state.species }) };
+  return { useSpeciesByIds: () => ({ data: state.species, settled: async () => undefined }) };
 });
 
 const on = () => state.on as ReturnType<typeof ref<boolean>>;
@@ -79,6 +82,16 @@ describe("useCarryBurden", () => {
     expect(useCarryBurden().burdenFor(member, [])).toBeUndefined();
     species().value = new Map([["human", { id: "human", size: "large", subraces: null }]]);
     expect(useCarryBurden().burdenFor(member, [])).toBe("encumbered");
+  });
+
+  // Bug caught: a roll made before the weighing had loaded went without the burden, so a heavy character's concentration save was straight.
+  it("answers once it has settled, which a roll waits for", async () => {
+    // A fresh instance, as a roll made where no screen has weighed the pack yet gets.
+    vi.resetModules();
+    const carry = (await import("./useCarryBurden")).useCarryBurden();
+    expect(carry.burdenFor(member, [])).toBeUndefined();
+    await carry.settled();
+    expect(carry.burdenFor(member, [])).toBe("heavily_encumbered");
   });
 
   it("weighs a character with no species as Medium", () => {

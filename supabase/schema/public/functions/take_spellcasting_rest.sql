@@ -107,6 +107,8 @@ begin
     temporary_spell_slots = v_member.temporary_spell_slots,
     resources_used = v_resources,
     class_choices = v_choices,
+    -- A long rest is a sleep, and concentration ends with it (and what it holds on others, by the trigger above).
+    concentration = case when p_rest = 'long' then null else concentration end,
     -- What a spell or the DM put on the character and a rest of this length outlasts.
     active_effects = private.effects_without(active_effects, case when p_rest = 'short' then array['short_rest'] else array['short_rest', 'long_rest'] end)
   where id = p_party_member_id;
