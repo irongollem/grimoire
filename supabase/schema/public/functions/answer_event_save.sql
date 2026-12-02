@@ -14,13 +14,15 @@ declare
   v_at integer;
   v_entry jsonb;
 begin
-  select * into v_state from public.encounter_state where encounter_id = p_encounter_id for update;
+  -- A fight that is not there, a creature that is nobody's, and a character the caller does not play are refused alike, before the
+  -- fight is locked. The creature's character does not change while the fight runs.
   select private.try_uuid(c ->> 'party_member_id') into v_member
-    from jsonb_array_elements(v_state.combatants_live) c where c ->> 'instance_id' = p_instance_id limit 1;
-  -- A fight that is not there, a creature that is nobody's, and a character the caller does not play are refused alike.
+    from public.encounter_state s, jsonb_array_elements(s.combatants_live) c
+   where s.encounter_id = p_encounter_id and c ->> 'instance_id' = p_instance_id limit 1;
   if v_member is null or not private.acts_for_member(v_member) then
     raise exception 'Not authorized' using errcode = '42501';
   end if;
+  select * into v_state from public.encounter_state where encounter_id = p_encounter_id for update;
   select e.ord - 1, e.value into v_at, v_entry
     from jsonb_array_elements(v_state.pending_events) with ordinality e(value, ord) where e.value ->> 'id' = p_pending_id limit 1;
   if v_entry is null or not v_state.is_running or not coalesce((v_entry ->> 'asked')::boolean, false)

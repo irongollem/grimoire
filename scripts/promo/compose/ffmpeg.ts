@@ -1,4 +1,12 @@
 import { execFileSync, spawnSync } from "node:child_process";
+import { voicedSpans, type Span } from "../pops";
+
+// Every piece in the standard video range, tagged so. The recordings come from the browser in full range, and a
+// card after a full-range shot was squeezed into the video range a second time when the pieces were joined: the
+// end card came out about 8% darker than the start card (10 Nov 2026).
+export const INTERMEDIATE = ["-c:v", "libx264", "-crf", "14", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-color_range", "tv", "-r", "30", "-g", "30", "-an"];
+/** Converts a recording to the standard video range, as every other piece already is. */
+export const TO_TV_RANGE = "scale=out_range=tv";
 
 /** Runs ffmpeg with an argument array (paths contain spaces). */
 export function ffmpeg(args: string[]): void {
@@ -41,6 +49,12 @@ export function audibleEnd(file: string): number {
   // A trailing silence either never logs an end or ends at the end of the file.
   const trailing = last !== undefined && (ends.length < starts.length || length - ends[ends.length - 1] < 0.05);
   return trailing ? last : length;
+}
+
+/** Where a take is voiced, for timing word pops (pops.ts): pauses of 0.15 s or more at -35 dB split it. */
+export function voicedSpansOf(file: string): Span[] {
+  const length = durationOf(file);
+  return voicedSpans(analyse(["-hide_banner", "-i", file, "-af", "silencedetect=n=-35dB:d=0.15", "-f", "null", "-"]), length);
 }
 
 /** Integrated loudness (LUFS) of an audio file. */

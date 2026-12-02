@@ -31,6 +31,8 @@ export interface Canvas extends Size {
 
 /** A glide between two views takes this long. */
 export const GLIDE = 0.7;
+/** A first move this soon after a shot's first frame is where the shot starts, not a glide in from the whole screen. */
+export const START_SNAP = 0.3;
 /** The camera never looks closer than this many times the full view. */
 export const MAX_ZOOM = 2.6;
 /** Default breathing room around a target, as a share of its longer side. */
@@ -144,7 +146,8 @@ export function planCamera(
     const next = sorted[i + 1]?.t;
     const t1 = next === undefined ? t0 + GLIDE : Math.min(t0 + GLIDE, next);
     if (k.rect === null && k.homeInset !== undefined) inset = k.homeInset;
-    const glide: Glide = { t0, t1, from: resting, to: k.overview ? viewFor(null, canvas) : k.rect === null ? (k.homeInset !== undefined && homeWithInset ? homeWithInset(k.homeInset) : home) : viewFor(k.rect, canvas, k.padding, inset) };
+    const to = k.overview ? viewFor(null, canvas) : k.rect === null ? (k.homeInset !== undefined && homeWithInset ? homeWithInset(k.homeInset) : home) : viewFor(k.rect, canvas, k.padding, inset);
+    const glide: Glide = { t0, t1, from: i === 0 && t0 <= START_SNAP ? to : resting, to };
     glides.push(glide);
     resting = lerpRect(glide.from, glide.to, smoothstep((t1 - t0) / GLIDE));
   });

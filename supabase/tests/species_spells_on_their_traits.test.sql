@@ -1,7 +1,7 @@
 -- #911 wave 10: a spell on a species trait is had by whoever holds the trait, from the level that grants it, and goes with it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(16);
+select plan(23);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data) values
   ('91110000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'trait-dm@example.invalid', '', '{}'::jsonb, '{}'::jsonb);
@@ -69,6 +69,59 @@ select throws_ok($$ insert into public.character_spells (party_member_id, spell_
                     values ('91110000-0000-4000-8000-000000000051', '91110000-0000-4000-8000-000000000021', 'racial', 'x', '91110000-0000-4000-8000-000000000031') $$,
   '42501', 'Granted spells are written by the server', 'nobody writes a granted spell themselves');
 reset role;
+-- Bug caught: the guard not fired by the one column it was widened for.
+update public.party_members set class_choices = '{"granted_features":["91110000-0000-4000-8000-000000000033"]}' where id = '91110000-0000-4000-8000-000000000051';
+insert into public.campaign_members (campaign_id, user_id, role, display_name, party_member_id) values
+  ('91110000-0000-4000-8000-000000000010', '91110000-0000-4000-8000-000000000001', 'dm', 'Dana', '91110000-0000-4000-8000-000000000051')
+on conflict (campaign_id, user_id) do update set party_member_id = excluded.party_member_id;
+set local role authenticated;
+select throws_ok($$ update public.character_spells set granted_by_feature = null where party_member_id = '91110000-0000-4000-8000-000000000051' and granted_by_feature is not null $$,
+  '42501', 'Granted spells are written by the server', 'nor makes a granted one their own');
+reset role;
+update public.campaign_members set party_member_id = null where campaign_id = '91110000-0000-4000-8000-000000000010';
+
+-- Bug caught: copying a character whose trait gives a spell refused, because its copy was given the spell before the original's was copied.
+update public.species set features = '{"1":["91110000-0000-4000-8000-000000000031"]}' where id = '91110000-0000-4000-8000-000000000041';
+update public.character_spells set uses_remaining = 0 where party_member_id = '91110000-0000-4000-8000-000000000051';
+create function pg_temp.spells_of(p_member uuid) returns text language sql as $$
+  select string_agg(s.name || ':' || cs.source_type || ':' || (cs.granted_by_feature is not null), ', ' order by s.name, cs.source_type)
+    from public.character_spells cs join public.spells s on s.id::text = cs.spell_id where cs.party_member_id = p_member;
+$$;
+create temp table copied on commit drop as
+  select private.copy_party_member('91110000-0000-4000-8000-000000000051', '{"name":"Sal (copy)"}'::jsonb) as id;
+select is(pg_temp.spells_of((select id from copied)), 'Salt Light:racial:true, Tide Step:other:true, Tide Step:racial:false',
+  'a copy of a character has its spells, the given ones still given');
+delete from public.party_members where id = (select id from copied);
+
+-- Bug caught: the demo refused for every new account once a character of its template had a trait spell.
+update public.campaigns set demo_template = true where id = '91110000-0000-4000-8000-000000000010';
+create temp table demo on commit drop as
+  select private.copy_demo_template('91110000-0000-4000-8000-000000000010', '91110000-0000-4000-8000-000000000002', 'v-test') as id;
+select is(pg_temp.spells_of((select pm.id from public.party_members pm, demo where pm.campaign_id = demo.id)),
+  'Salt Light:racial:true, Tide Step:other:true, Tide Step:racial:false', 'the demo''s copy has them too');
+select is((select count(*)::integer from public.character_spells cs join public.party_members pm on pm.id = cs.party_member_id, demo
+            where pm.campaign_id = demo.id and cs.granted_by_feature in ('91110000-0000-4000-8000-000000000031', '91110000-0000-4000-8000-000000000033')), 0,
+  'from its own copy of the traits');
+
+-- Bug caught: a converted character's trait spell put back to the other edition by the next sync, with its uses refilled.
+insert into public.library_spells (id, name, level, school, casting_time, range, duration, conceptual_key, ruleset, source, source_title, source_document_key, source_record_key) values
+  ('zz_tide_2024', 'Zz Tide', 1, 'evocation', 'Action', 'Self', 'x', 'zz_tide', '2024', 'zz', 'Zz', 'zz-2024', 'zz_tide_2024'),
+  ('zz_tide_2014', 'Zz Tide', 1, 'evocation', 'Action', 'Self', 'x', 'zz_tide', '2014', 'zz', 'Zz', 'zz-2014', 'zz_tide_2014');
+select set_config('test.old', 'zz_tide_2024', true), set_config('test.new', 'zz_tide_2014', true);
+update public.class_features set mechanics = jsonb_build_object('grants', jsonb_build_object('spells', jsonb_build_array(
+    jsonb_build_object('spell_id', current_setting('test.old'), 'free_cast', jsonb_build_object('uses', 1, 'resets_on', 'long_rest')))))
+ where id = '91110000-0000-4000-8000-000000000031';
+update public.character_spells set uses_remaining = 0 where party_member_id = '91110000-0000-4000-8000-000000000051' and spell_id = current_setting('test.old');
+select private.convert_party_member_ruleset('91110000-0000-4000-8000-000000000051', '2014');
+create function pg_temp.converted() returns text language sql as $$
+  select string_agg(cs.spell_id || ' ' || cs.uses_remaining, ', ') from public.character_spells cs
+   where cs.party_member_id = '91110000-0000-4000-8000-000000000051' and cs.granted_by_feature = '91110000-0000-4000-8000-000000000031';
+$$;
+select is(pg_temp.converted(), current_setting('test.new') || ' 0', 'a conversion gives a trait''s spell as the new edition has it');
+update public.character_classes set levels = 4 where id = '91110000-0000-4000-8000-000000000061';
+select is(pg_temp.converted(), current_setting('test.new') || ' 0', 'and the next level leaves it there, its use still spent');
+update public.party_members set class_choices = '{}' where id = '91110000-0000-4000-8000-000000000051';
+select is(pg_temp.converted(), current_setting('test.new') || ' 0', 'as does any other change');
 select is((select count(*)::integer from private.content_nested_refs('feat', '91110000-0000-4000-8000-000000000032') where kind = 'spell'), 1,
   'a trait''s spell is something it points at');
 select hasnt_column('public', 'species', 'granted_spells', 'the species keeps no list of its own');

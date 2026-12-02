@@ -1,8 +1,6 @@
 {
-  // The picture-book scene renderer (#1139) runs in a browser page that
-  // scripts/promo/scenes/film.ts serves, not in Node, so it is checked with the
-  // DOM types tsconfig.node.json leaves out on purpose. Its pure maths
-  // (src/lib/bookNook/scene.ts) has no DOM and is checked by both.
+  // Pages that run in a browser a script serves, not in Node, so they are checked with the DOM types tsconfig.node.json leaves
+  // out on purpose. (The promo pipeline's scene pages are not checked at all: scripts/promo is outside CI, see vitest.config.ts.)
   // The Scriptorium print test's page (#1176) lays the fixture book out in the
   // browser, like the scene renderer, so it is here too.
   // The promo inn map's test is here too: it measures props with the
@@ -11,5 +9,5 @@
   "compilerOptions": {
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.scenes.tsbuildinfo"
   },
-  "include": ["src/vite-env.d.ts", "src/types/pagedjs.d.ts", "scripts/promo/scenes/browser/**/*.ts", "scripts/scriptorium/browser/**/*.ts", "src/lib/bookNook/render.ts", "scripts/lib/demo-inn-map.test.ts"]
+  "include": ["src/vite-env.d.ts", "src/types/pagedjs.d.ts", "scripts/scriptorium/browser/**/*.ts", "src/lib/bookNook/render.ts", "scripts/lib/demo-inn-map.test.ts"]
 }

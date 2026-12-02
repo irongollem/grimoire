@@ -4,7 +4,7 @@ import {
   reorderWithinDepth, resizeLayer, setAnchor, setBreathing, setDepth, setLoop, setMood, effectPoint,
   reorderTo, newLayerId, layerName, withHidden, layerKey, effectKey, pictureOf, PICTURE_ID,
   renameItem, effectLabel, holdOf, setHold, addMotionChoice, setMotionAt, setShadowOn, setThrowsLight, lightOf, setCast, surfaceOf, setPlane,
-  setTouchAmount, amountOf, setGlowFollows, depthSentence, glowIdOf, setFrame,
+  addTouchPlaced, hiddenAfterInsert, setTouchAmount, amountOf, setGlowFollows, depthSentence, glowIdOf, setFrame,
 } from "./edit.ts";
 import { windowFor } from "./framing.ts";
 import { layersOf, uncovered, type Layer, type Scene } from "./scene.ts";
@@ -522,5 +522,60 @@ describe("stacked motion ops", () => {
     expect(first(s, "a").phase).toBe(0.25);
     s = applyOp(s, { op: "unsharePath", id: "b", index: 0 });
     expect(first(s, "b").group).toBeUndefined();
+  });
+});
+
+describe("water", () => {
+  const wet = () => addTouchPlaced(addCutout(base(), cut("boat"), { x: 1, y: 1 }), "water", { x: 5, y: 6 });
+
+  // Bug: water landed over the boat standing on it, and the boat rippled with it.
+  it("lands right above the picture, under every cut-out", () => {
+    const { scene, index } = wet();
+    expect(scene.stack.map((i) => (i.kind === "layer" ? i.id : i.kind))).toEqual(["plate", "water", "boat"]);
+    expect(index).toBe(1);
+  });
+
+  it("keeps a cut-out added later above it", () => {
+    const s = addCutout(addTouch(base(), "water", { x: 0, y: 0 }), cut("boat"), { x: 1, y: 1 });
+    expect(s.stack.map((i) => (i.kind === "layer" ? i.id : i.kind))).toEqual(["plate", "water", "boat"]);
+  });
+
+  it("does not leave the picture's depth", () => {
+    expect(() => setDepth(wet().scene, { kind: "effect", index: 1 }, 0.5)).toThrow(/picture's depth/);
+  });
+
+  it("stops when hidden, and takes its amount and flow", () => {
+    const { scene } = wet();
+    expect(withHidden(scene, new Set([effectKey(1)])).stack[1]).toMatchObject({ strength: 0 });
+    const lots = applyOp(scene, { op: "touchAmount", index: 1, amount: "lots" }).stack[1];
+    if (lots.kind === "layer") throw new Error("expected water");
+    expect(amountOf(lots)).toBe("lots");
+    expect(applyOp(scene, { op: "waterFlow", index: 1, flow: "towards" }).stack[1]).toMatchObject({ flow: "towards" });
+  });
+
+  it("moves the hidden marks of the touches it lands under, and no others", () => {
+    expect([...hiddenAfterInsert(new Set(["fx:1", "fx:4", "layer:boat"]), 2)]).toEqual(["fx:1", "fx:5", "layer:boat"]);
+  });
+});
+
+describe("setAreaEdge", () => {
+  const rainy = () => addTouch(base(), "rain", { x: 1200, y: 675 });
+  const boxOf = (s: Scene) => {
+    const item = s.stack.find((i) => i.kind === "particles");
+    if (item?.kind !== "particles") throw new Error("expected rain");
+    return item.area;
+  };
+
+  it("moves one edge and leaves the others where they are", () => {
+    const before = boxOf(rainy());
+    const after = boxOf(applyOp(rainy(), { op: "areaEdge", index: 1, edge: "n", to: before.y + 20 }));
+    expect(after).toEqual({ ...before, y: before.y + 20, h: before.h - 20 });
+  });
+
+  it("never turns a box inside out", () => {
+    const before = boxOf(rainy());
+    const after = boxOf(applyOp(rainy(), { op: "areaEdge", index: 1, edge: "e", to: before.x - 500 }));
+    expect(after.x).toBe(before.x);
+    expect(after.w).toBeGreaterThan(0);
   });
 });
