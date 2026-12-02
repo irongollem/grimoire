@@ -549,10 +549,16 @@ describe("composeAbilityScores", () => {
     expect(str([add("tome", 2, 22)], 23).value).toBe(23);
     expect(str([add("tome", 2)], 21).value).toBe(23);
   });
-  // Bug: the adds were not summed, or one source's cap was ignored once another uncapped add came along.
-  it("sums adds under the smallest maximum among them", () => {
+  // Bug: the adds were not summed, or one source's cap was ignored.
+  it("sums adds, each under its own maximum", () => {
     expect(str([add("a", 2), add("b", 2)]).value).toBe(14);
-    expect(str([add("a", 2, 12), add("b", 2)]).value).toBe(12);
+    expect(str([add("a", 2, 11), add("b", 2, 11)]).value).toBe(11);
+  });
+  // Bug: an Ioun stone's "to a maximum of 20" held back another item's uncapped +2 (18 read 20, not 22).
+  it("caps an add by its own maximum, not another's", () => {
+    expect(str([add("ioun", 2, 20), add("armor", 2)], 18).value).toBe(22);
+    expect(str([add("armor", 2), add("ioun", 2, 20)], 18).value).toBe(22);
+    expect(str([add("ioun", 2, 20), add("armor", 2)], 18).reasons.map((r) => r.source.id).sort()).toEqual(["armor", "ioun"]);
   });
   // Bug: the floor was applied before the adds, so a belt of 21 plus a +2 tome read 23 instead of the larger of 21 and 12.
   it("takes the larger of the capped add and every at least", () => {

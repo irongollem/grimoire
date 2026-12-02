@@ -456,24 +456,25 @@ export function composeHpMax(effects: readonly Sourced[], subject: EngineSubject
 const ABILITIES: readonly AbilityKey[] = ["str", "dex", "con", "int", "wis", "cha"];
 
 /**
- * One ability's score from the stored `base`: every `add` summed and capped by the smallest `max` among them (an add never
- * lowers a score already above that cap), then the largest of that and every `at_least` value. Each source counts once.
- * Takes effects already known to hold (`composeAbilityScores` filters them).
+ * One ability's score from the stored `base`: each `add` raises it up to its own `max` (an item's "to a maximum of 20" limits
+ * that item's increase, not another's), taken from the lowest cap up so every add gives what it can, and none lowers a score
+ * already above its cap; then the largest of that and every `at_least` value. Each source counts once. Takes effects already
+ * known to hold (`composeAbilityScores` filters them).
  */
 export function composeAbilityScore(effects: readonly Sourced[], ability: AbilityKey, base: number): { value: number; reasons: Sourced[] } {
   const reasons = dedupeBySource(effects.filter((s) => s.effect.kind === "ability_score" && s.effect.ability === ability));
-  let added = base;
-  let cap = Infinity;
-  const moved: Sourced[] = [];
-  for (const s of reasons) {
-    if (s.effect.kind !== "ability_score" || s.effect.op !== "add") continue;
-    added += s.effect.value;
-    if (s.effect.max !== undefined) cap = Math.min(cap, s.effect.max);
-    moved.push(s);
-  }
-  let value = Math.max(base, Math.min(added, cap));
+  const capOf = (s: Sourced): number => (s.effect.kind === "ability_score" && s.effect.max !== undefined ? s.effect.max : Infinity);
+  const adds = reasons.filter((s) => s.effect.kind === "ability_score" && s.effect.op === "add").sort((x, y) => capOf(x) - capOf(y));
+  let value = base;
   // Only what moved the number is a reason: an amulet the score already beat, or an add its cap swallowed, explains nothing.
-  let because: Sourced[] = value > base ? moved : [];
+  const moved: Sourced[] = [];
+  for (const s of adds) {
+    if (s.effect.kind !== "ability_score") continue;
+    const next = Math.max(value, Math.min(value + s.effect.value, capOf(s)));
+    if (next > value) moved.push(s);
+    value = next;
+  }
+  let because: Sourced[] = moved;
   for (const s of reasons) {
     if (s.effect.kind === "ability_score" && s.effect.op === "at_least" && s.effect.value > value) {
       value = s.effect.value;

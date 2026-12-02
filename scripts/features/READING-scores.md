@@ -29,6 +29,7 @@ pass writes **only** `ability_score` effects; anything else the item does was re
 - `not_simple`: the score it gives depends on something these fields cannot say (a choice made later, a curse, a score
   that changes over time).
 
-An Ioun stone orbits your head while attuned: `"when": { "attuned": true }`.
+An Ioun stone orbits your head while attuned, and is never worn in a slot: `"when": { "attuned": true, "equipped": false }`
+(without `"equipped": false` an effect counts only while the item is equipped, `gearEffects` in src/rules/armorClass.ts).
 
 Write the file as valid JSON with every row of your batch present, nothing else in it.
