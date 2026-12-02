@@ -133,10 +133,6 @@ vi.mock("@/composables/rules/useSpecies", async () => {
   const { ref } = await import("vue");
   return { useSpeciesByIds: () => ({ data: ref(new Map()) }) };
 });
-vi.mock("@/composables/encounters/useCombatantDollFigures", async () => {
-  const { ref } = await import("vue");
-  return { useCombatantDollFigures: () => ref(new Map()) };
-});
 vi.mock("@/composables/useBreakpoint", async () => {
   const { computed } = await import("vue");
   return { useIsMobile: () => computed(() => h.phone) };

@@ -1,6 +1,5 @@
 import { sizeToFootprint } from "../../../lib/battlemap/tokenFootprint.ts";
 import { findSubrace } from "../../speciesStats.ts";
-import { resolveTokenArt } from "../../../lib/battlemap/tokenArt.ts";
 import { combatStats } from "../../encounterCombatLogic.ts";
 import { takesPartInCombat } from "../../../lib/encounters/companionCombat.ts";
 import type { Encounter, RunCombatant } from "../../../types/encounter.types.ts";
@@ -206,7 +205,6 @@ export function buildRunCombatants({
           reveal_state: "hidden",
           portrait_url: monster.image_url ?? null,
           portrait_focal_point: monster.portrait_focal_point ?? null,
-          token_url: resolveTokenArt(monster)?.tokenUrl,
           position: entry.starting_positions?.[i] ?? null,
           size: monster.size,
           footprint: sizeToFootprint(monster.size),
@@ -236,7 +234,6 @@ export function buildRunCombatants({
           reveal_state: "hidden",
           portrait_url: npc.portrait_url ?? null,
           portrait_focal_point: npc.portrait_focal_point ?? null,
-          token_url: resolveTokenArt(npc)?.tokenUrl,
           position: entry.starting_positions?.[i] ?? null,
           size: npc.size,
           footprint: sizeToFootprint(npc.size),

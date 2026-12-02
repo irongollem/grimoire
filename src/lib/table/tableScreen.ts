@@ -55,7 +55,6 @@ function asTheTableSees(raw: RunCombatant, npcs: ReadonlyMap<string, Disguisable
       name: UNSEEN_NAME,
       portrait_url: null,
       portrait_focal_point: null,
-      token_url: null,
       monster_id: undefined,
       npc_id: undefined,
       wildshape: undefined,
@@ -69,7 +68,7 @@ function asTheTableSees(raw: RunCombatant, npcs: ReadonlyMap<string, Disguisable
     ...base,
     name: npc.disguise_name ?? c.name,
     ...(portrait
-      ? { portrait_url: portrait, portrait_focal_point: npc.disguise_portrait_focal_point ?? null, token_url: null }
+      ? { portrait_url: portrait, portrait_focal_point: npc.disguise_portrait_focal_point ?? null }
       : {}),
   };
 }

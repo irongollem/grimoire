@@ -176,6 +176,38 @@ describe("BattleMapTokenLayer — render-key memoization", () => {
   });
 });
 
+describe("BattleMapTokenLayer: a token is the creature's face (2 Dec 2026)", () => {
+  // Bug caught: a baked cutout (`token_url`, still inside stored fights' jsonb) or a doll
+  // beating the portrait, so the map showed a small whole figure instead of the face.
+  it("draws the portrait, cropped to cover with its focal point, even when a stored combatant still carries a cutout", async () => {
+    const stored = {
+      ...combatant("m-1-0", "goblin"),
+      portrait_url: "face.png",
+      portrait_focal_point: { x: 40, y: 20 },
+      token_url: "cutout.png",
+    } as RunCombatant;
+    mount(BattleMapTokenLayer, { props: { ...baseProps(), combatants: [stored] } });
+    await nextTick();
+    await nextTick();
+
+    const entity = drawTokenMock.mock.calls[0][1];
+    expect(entity.imageUrl).toBe("face.png");
+    expect(entity.imageFit).toBe("cover");
+    expect(entity.focalPoint).toEqual({ x: 40, y: 20 });
+    expect(entity.figure).toBeUndefined();
+  });
+
+  it("drops the portrait's focal point for a mini override, which is another picture", async () => {
+    const withPortrait: RunCombatant = { ...combatant("m-1-0", "goblin"), portrait_url: "face.png", portrait_focal_point: { x: 40, y: 20 } };
+    mount(BattleMapTokenLayer, {
+      props: { ...baseProps(), combatants: [withPortrait], portraitOverrides: new Map([["m-1-0", "mini.png"]]) },
+    });
+    await nextTick();
+    await nextTick();
+    expect(drawTokenMock.mock.calls[0][1].focalPoint).toBeNull();
+  });
+});
+
 describe("BattleMapTokenLayer — mini portrait overrides (frame 13)", () => {
   it("prefers a portrait override over the combatant's own portrait_url", async () => {
     const withPortrait: RunCombatant = { ...combatant("m-1-0", "goblin"), portrait_url: "npc.png" };

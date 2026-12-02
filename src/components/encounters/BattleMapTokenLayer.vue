@@ -30,8 +30,7 @@
 import { computed, nextTick, ref, watch } from "vue";
 import { IconHide } from "@/lib/icons";
 import { HIDDEN, hiddenFromPlayers } from "@/rules/fight/stances";
-import { drawToken, type TokenEntity, type TokenFigure } from "@/lib/tokenRenderer";
-import { dollFigureKey } from "@/lib/paperDoll/dollTokenFigure";
+import { drawToken, type TokenEntity } from "@/lib/tokenRenderer";
 import { combatantFootprint } from "@/lib/battlemap/tokenFootprint";
 import { cellToPixel, snapPixelToCell } from "@/lib/battlemap/tokenSnap";
 import { DEFAULT_FACTIONS, type RunCombatant, type FactionColor } from "@/types/encounter.types";
@@ -53,7 +52,6 @@ const {
   hideHidden = false,
   silhouetteUnseen = false,
   portraitOverrides = null,
-  figures = null,
   selectedInstanceIds = null,
   onPositionChange,
   onSelect,
@@ -74,9 +72,6 @@ const {
    *  (frame 13: "A `minis` row with `format:'vtt'` is the portrait"). Takes
    *  priority over the combatant's own `portrait_url` when present. */
   portraitOverrides?: Map<string, string> | null;
-  /** instance_id -> a character's own paper-doll figure, dressed as it is now
-   *  (#975). Beats the cutout and portrait, never a beast form or a mini. */
-  figures?: Map<string, TokenFigure> | null;
   /** If null, all tokens are draggable. Pass an empty Set to make all
    *  read-only, or a specific set to limit drag to one combatant (player
    *  view: their own PC). */
@@ -139,15 +134,10 @@ interface RenderedToken {
    *  `title` still says "Ash-wight" hands the name to any player who hovers.
    *  Found by the #884 review pass. */
   silhouette: boolean;
-  /** Resolved once here — the mini override, the baked cutout (token_url),
-   *  or the combatant's own portrait_url — so rendering never has to
-   *  re-decide the precedence. */
+  /** Resolved once here — the beast form, the mini override, or the
+   *  combatant's own portrait_url — so rendering never has to re-decide the
+   *  precedence. */
   imageUrl: string | null;
-  /** "contain" for a cutout (token_url); "cover" for a mini override or a
-   *  plain portrait. Drives drawToken's imageFit. */
-  imageFit: "cover" | "contain";
-  /** The character's own doll, when it has one: wins over imageUrl. */
-  figure: TokenFigure | null;
   selected: boolean;
 }
 
@@ -178,32 +168,26 @@ function getFactionColor(factionId: string): string {
   return factionColorById.value.get(factionId) ?? "#3b82f6";
 }
 
-/** Beast form → mini override → own doll figure → baked cutout (`token_url`) →
- *  portrait → nothing. Doll figures and cutouts use "contain"; beast images,
- *  mini overrides, and portraits use "cover". The
- *  mini, cutout and portrait are all the character's own, so a wild-shaped
- *  druid shows the beast or, for a beast without art, no picture at all. */
+/** A token is the creature's face (2 Dec 2026): beast form → mini override →
+ *  portrait → nothing, always drawn "cover" and cropped close on the focal
+ *  point. The paper doll and the cutout are the inventory's, not the map's. A
+ *  wild-shaped druid shows the beast or, for a beast without art, no picture
+ *  at all. */
 function resolveTokenImage(
   c: RunCombatant,
   /** The beast's picture as it reads now (see `useFormPortraits`); only used while shaped. */
   beastImageUrl: string | null,
   portraitOverride: string | undefined,
-  figure: TokenFigure | undefined,
-): { imageUrl: string | null; imageFit: "cover" | "contain"; figure: TokenFigure | null } {
-  if (c.wildshape) return { imageUrl: beastImageUrl, imageFit: "cover", figure: null };
-  if (portraitOverride) return { imageUrl: portraitOverride, imageFit: "cover", figure: null };
-  if (figure) return { imageUrl: null, imageFit: "contain", figure };
-  if (c.token_url) return { imageUrl: c.token_url, imageFit: "contain", figure: null };
-  if (c.portrait_url) return { imageUrl: c.portrait_url, imageFit: "cover", figure: null };
-  return { imageUrl: null, imageFit: "cover", figure: null };
+): string | null {
+  if (c.wildshape) return beastImageUrl;
+  if (portraitOverride) return portraitOverride;
+  return c.portrait_url ?? null;
 }
 
-/** Build renderer input, retaining the portrait focal point only for a cover image matching its URL. */
+/** Build renderer input, retaining the portrait focal point only for an image matching its URL. */
 function combatantToEntity(
   c: RunCombatant,
   imageUrl: string | null,
-  imageFit: "cover" | "contain",
-  figure: TokenFigure | null,
   withParty: boolean,
 ): TokenEntity {
   return {
@@ -211,9 +195,8 @@ function combatantToEntity(
     name: c.name,
     subtitle: "",
     imageUrl,
-    imageFit,
-    ...(figure ? { figure } : {}),
-    focalPoint: imageFit === "cover" && imageUrl === c.portrait_url ? (c.portrait_focal_point ?? null) : null,
+    imageFit: "cover",
+    focalPoint: imageUrl === c.portrait_url ? (c.portrait_focal_point ?? null) : null,
     bgGradient:
       // Someone on the party's side (an ally, a helper) is not a foe, so they do not get the foe's red.
       c.type === "monster" && !withParty
@@ -260,11 +243,10 @@ const renderedTokens = computed<RenderedToken[]>(() => {
     }
     const anchor = cellToPixel({ cellX, cellY, cellPx, originX, originY });
     const dragMatch = override && override.instanceId === c.instance_id ? override : null;
-    const { imageUrl, imageFit, figure } = resolveTokenImage(
+    const imageUrl = resolveTokenImage(
       c,
       c.wildshape ? formPortraitOf(c, c.wildshape).src : null,
       portraitOverrides?.get(c.instance_id),
-      figures?.get(c.instance_id),
     );
     result.push({
       combatant: c,
@@ -279,8 +261,6 @@ const renderedTokens = computed<RenderedToken[]>(() => {
       selected: selectedInstanceIds?.has(c.instance_id) ?? false,
       silhouette: silhouetteUnseen && (c.reveal_state ?? "revealed") === "unseen",
       imageUrl,
-      imageFit,
-      figure,
     });
   }
   return result;
@@ -315,7 +295,7 @@ async function renderTokenCanvas(tok: RenderedToken) {
   const controller = new AbortController();
   renderControllers.set(tok.combatant.instance_id, controller);
 
-  await drawToken(canvas, combatantToEntity(tok.combatant, tok.imageUrl, tok.imageFit, tok.figure, partyFactions.value.has(tok.combatant.faction_id)), {
+  await drawToken(canvas, combatantToEntity(tok.combatant, tok.imageUrl, partyFactions.value.has(tok.combatant.faction_id)), {
     ringColor: tok.factionColor,
     activeTurn: tok.active,
     revealState: tok.silhouette ? "unseen" : "revealed",
@@ -334,10 +314,6 @@ function renderKey(tok: RenderedToken): string {
     tok.active ? "1" : "0",
     tok.silhouette ? "1" : "0",
     tok.imageUrl ?? "",
-    tok.imageFit,
-    // Gear changes the figure's layers, so the key carries them: putting on
-    // plate redraws the mini.
-    tok.figure ? dollFigureKey(tok.figure) : "",
     tok.footprint,
     tok.combatant.name,
   ].join("|");

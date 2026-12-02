@@ -188,16 +188,6 @@ describe("buildMonsterCombatants", () => {
     expect(out[0].name).toBe("Grix");
   });
 
-  it("bakes token_url from the monster's cutout, leaving it unset when there is none", () => {
-    const withCutout = buildMonsterCombatants(
-      monster({ cutout_url: "https://example.com/goblin-cutout.webp" }),
-      { factionId: "f1", count: 1, started: false },
-    );
-    expect(withCutout[0].token_url).toBe("https://example.com/goblin-cutout.webp");
-
-    const withoutCutout = buildMonsterCombatants(monster(), { factionId: "f1", count: 1, started: false });
-    expect(withoutCutout[0].token_url).toBeUndefined();
-  });
 
   it("bakes the monster's size beside its footprint so a later resize has something to start from", () => {
     const [dragon] = buildMonsterCombatants(monster({ size: "gargantuan" }), { factionId: "f1", count: 1, started: false });
@@ -230,16 +220,6 @@ describe("buildNpcCombatants", () => {
     expect(out[0].initiative_bonus).toBe(4);
   });
 
-  it("bakes token_url from the NPC's cutout, leaving it unset when there is none", () => {
-    const withCutout = buildNpcCombatants(
-      npc({ cutout_url: "https://example.com/bartender-cutout.webp" }),
-      { factionId: "f1", count: 1, started: false },
-    );
-    expect(withCutout[0].token_url).toBe("https://example.com/bartender-cutout.webp");
-
-    const withoutCutout = buildNpcCombatants(npc(), { factionId: "f1", count: 1, started: false });
-    expect(withoutCutout[0].token_url).toBeUndefined();
-  });
 });
 
 // app convention: a monster or NPC with no hit points to read joins on stand-ins

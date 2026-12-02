@@ -89,7 +89,6 @@
         :active-instance-id="state.activeInstanceId.value"
         :draggable-instance-ids="canEdit ? null : READ_ONLY"
         :portrait-overrides="portraitOverrides"
-        :figures="dollFigures"
         :selected-instance-ids="selection"
         :on-position-change="moves.commitMove"
         :on-select="moves.onTokenSelect"
@@ -190,7 +189,6 @@
 import { computed, ref, watch } from "vue";
 import { useMapCanvas } from "@/composables/encounters/useMapCanvas";
 import { useCombatantMinis } from "@/composables/encounters/useCombatantMinis";
-import { useCombatantDollFigures } from "@/composables/encounters/useCombatantDollFigures";
 import { useHotkeys } from "@/composables/useHotkeys";
 import { useTableChannel } from "@/composables/table/useTableChannel";
 import { useAuthStore } from "@/stores/auth";
@@ -309,7 +307,6 @@ const FIGHT_LABEL = "Fight here";
 const { surface, location } = state;
 
 const portraitOverrides = useCombatantMinis(state.combatants);
-const dollFigures = useCombatantDollFigures(state.combatants);
 
 // ── Geometry ──────────────────────────────────────────────────────────────
 

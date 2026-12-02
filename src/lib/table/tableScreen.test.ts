@@ -38,10 +38,10 @@ describe("tableVisible", () => {
 
   it("names an unseen monster ??? and takes its face and identity away", () => {
     const [shadow] = tableVisible(
-      [creature({ instance_id: "m1", name: "Ash-wight", reveal_state: "unseen", portrait_url: "https://x/wight.webp", token_url: "https://x/t.webp", monster_id: "mon-1" })],
+      [creature({ instance_id: "m1", name: "Ash-wight", reveal_state: "unseen", portrait_url: "https://x/wight.webp", monster_id: "mon-1" })],
       [],
     );
-    expect([shadow.name, shadow.portrait_url, shadow.token_url, shadow.monster_id]).toEqual([UNSEEN_NAME, null, null, undefined]);
+    expect([shadow.name, shadow.portrait_url, shadow.monster_id]).toEqual([UNSEEN_NAME, null, undefined]);
   });
 
   // Mirrors pgTAP "unseen combatant identity is opaque": the server builds an unseen monster at hp 1/1, whatever it
@@ -66,8 +66,8 @@ describe("tableVisible", () => {
   // Mirrors pgTAP "concealed NPCs use their cover name / portrait": each disguise part swaps only when it exists.
   it("swaps only the disguise parts that exist: a name-only disguise keeps the true face", () => {
     const npc: DisguisableNpc = { id: "n1", disguise_name: "Old Tom", disguise_portrait_url: null, disguise_portrait_focal_point: null, is_revealed: false };
-    const [seen] = tableVisible([creature({ instance_id: "m1", name: "Vex", npc_id: "n1", portrait_url: "https://x/vex.webp", token_url: "https://x/t.webp" })], [npc]);
-    expect([seen.name, seen.portrait_url, seen.token_url]).toEqual(["Old Tom", "https://x/vex.webp", "https://x/t.webp"]);
+    const [seen] = tableVisible([creature({ instance_id: "m1", name: "Vex", npc_id: "n1", portrait_url: "https://x/vex.webp" })], [npc]);
+    expect([seen.name, seen.portrait_url]).toEqual(["Old Tom", "https://x/vex.webp"]);
   });
 
   it("never touches a player's own hit points", () => {
@@ -77,9 +77,9 @@ describe("tableVisible", () => {
 
   it("gives a concealed NPC its disguise name and face, and the true name once revealed", () => {
     const npc: DisguisableNpc = { id: "n1", disguise_name: "Old Tom", disguise_portrait_url: "https://x/tom.webp", disguise_portrait_focal_point: null, is_revealed: false };
-    const spy = creature({ instance_id: "m1", name: "Vex the Spymaster", type: "monster", npc_id: "n1", token_url: "https://x/true.webp" });
+    const spy = creature({ instance_id: "m1", name: "Vex the Spymaster", type: "monster", npc_id: "n1" });
     const [hidden] = tableVisible([spy], [npc]);
-    expect([hidden.name, hidden.portrait_url, hidden.token_url]).toEqual(["Old Tom", "https://x/tom.webp", null]);
+    expect([hidden.name, hidden.portrait_url]).toEqual(["Old Tom", "https://x/tom.webp"]);
     const [open] = tableVisible([spy], [{ ...npc, is_revealed: true }]);
     expect(open.name).toBe("Vex the Spymaster");
   });
