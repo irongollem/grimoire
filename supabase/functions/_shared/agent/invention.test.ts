@@ -44,7 +44,7 @@ describe("inventionsSection", () => {
 
 describe("pendingFrom", () => {
   const draft = (over: Partial<InventionDraft["item"]> = {}): InventionDraft => ({
-    item: { ref: null, new: { name: "Lamp", item_type: "wondrous_item", subtype: null, rarity: "uncommon", cost: "40 gp", value_cp: 4000, weight: null, flavor: "", rules_text: "Line one.\n\nLine two.", description: "", requires_attunement: false, attunement_requirements: null, charges: null, recharge: null, damage_rolls: null, armor: null, passive: [], properties: [], tags: [] }, name: "Lamp", rarity: "uncommon", item_type: "wondrous_item", value_cp: 4000, ...over },
+    item: { ref: null, new: { name: "Lamp", item_type: "wondrous_item", subtype: null, rarity: "uncommon", cost: "40 gp", value_cp: 4000, weight: null, flavor: "", rules_text: "Line one.\n\nLine two.", description: "", requires_attunement: false, attunement_requirements: null, charges: null, recharge: null, damage_rolls: null, armor: null, passive: [], properties: [], tags: [], worn_slot: null, is_ration: false }, name: "Lamp", rarity: "uncommon", item_type: "wondrous_item", value_cp: 4000, ...over },
     mechanics: [{ kind: "ac_bonus", value: 1 }, { kind: "spell", name: "Light", level: 0 }],
     quantity: 1,
     recipe: { name: "Lamp", description: "", dc: 12, requires_proficiency: false, requires_tools: true, special_requirement: null, crafting_time: 1, crafting_time_unit: "hours" },

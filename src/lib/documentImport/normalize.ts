@@ -92,6 +92,7 @@ import { MONSTER_SIZES, MONSTER_TYPES } from "@/types/monster.types";
 import type { NpcInsert } from "@/types/npc.types";
 import type { QuestInsert } from "@/types/quest.types";
 import { deriveWornSlot } from "@/lib/inventory/wornSlot";
+import { isRationName, withLauncherAmmoTag } from "@/lib/library/open5eImport";
 import { armorFromImportedText } from "@/lib/items/armorFromText";
 import { splitQuestSummary } from "@/lib/quests/summary";
 import { toTiptapJson } from "@/lib/tiptap/markdownToTiptap";
@@ -584,7 +585,9 @@ export function mapExtractedItem(
     versatile_damage: payload.versatile_damage ?? null,
     description: payload.description ?? "", // schema default ''; MECHANICAL — never capped, see file header of documentImport.types.ts
     source: sourceTitle,
-    tags: [], // not extracted
+    // Not extracted, except a launcher's ammo tag, which `weaponAmmoTag` no longer reads from the name (#1305).
+    tags: withLauncherAmmoTag([], payload.properties ?? [], payload.name),
+    is_ration: isRationName(payload.name),
     image_url: null,
     is_arcane_focus: false, // schema default
     curse_description: null, // no schema default; not extracted

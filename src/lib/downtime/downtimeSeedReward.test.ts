@@ -65,6 +65,11 @@ describe("npcInsertFromSeed", () => {
     expect(npcInsertFromSeed(npc)).toMatchObject({ status: "alive", is_revealed: true, audience: "nobody", audience_members: [], player_visible_fields: [], stat_block: null });
   });
 
+  it("reads where a seed item is worn once, from its words (a seed Cloak minted with no slot never reached the doll)", () => {
+    expect(itemInsertFromSeed({ ...item, name: "Traveller's Cloak", item_type: "gear", subtype: null, tags: [] }).worn_slot).toBe("shoulders");
+    expect(itemInsertFromSeed(item).worn_slot).toBeNull();
+  });
+
   it("copies tags rather than aliasing the seed array", () => {
     const out = npcInsertFromSeed(npc);
     expect(out.tags).not.toBe(npc.tags);

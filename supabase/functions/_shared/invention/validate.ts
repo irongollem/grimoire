@@ -20,6 +20,7 @@ import { DEFENSE_BYPASSES, type DefenseBypass } from "../../../../src/types/stat
 import { formatCost, unitValue } from "./price.ts";
 import { scanProse } from "./prose.ts";
 import { inventionPassive, inventionWeaponMagic } from "./passive.ts";
+import { deriveWornSlot } from "../../../../src/lib/inventory/wornSlot.ts";
 import { parseItemArmor } from "../../../../src/rules/items/itemRules.ts";
 import {
   ITEM_RARITIES,
@@ -671,6 +672,9 @@ export function validateInvention(raw: unknown, ctx: InventionContext): Inventio
         ...(weaponMagic === null ? {} : { weapon: weaponMagic }),
         properties,
         tags: [],
+        worn_slot: deriveWornSlot({ name, item_type: type, subtype, tags: [] }),
+        // Only a provision whose name says "Rations": the model never states it, so nothing else is a day's food.
+        is_ration: type === "provision" && /^\s*rations\b/i.test(name),
       };
       output = { ref: null, new: item, name, rarity, item_type: type, value_cp: finalValue };
     }

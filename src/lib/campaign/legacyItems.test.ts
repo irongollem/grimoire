@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { upgradeItemArmor, upgradeItemWornSlot } from "./legacyItems";
+import { upgradeItemArmor, upgradeItemRation, upgradeItemWornSlot } from "./legacyItems";
 
 const armor = (armor_class: unknown, over: Record<string, unknown> = {}) => upgradeItemArmor({ id: "i", name: "Coat", item_type: "armor", armor_class, ...over });
 
@@ -48,8 +48,33 @@ describe("upgradeItemWornSlot", () => {
     expect(upgradeItemWornSlot({ tags: ["feet"], worn_slot: "hands" })).toMatchObject({ worn_slot: "hands", tags: [] });
   });
 
-  it("returns an item with no slot tag as it is, and never reads its name", () => {
-    const plain = { name: "Boots of Speed", tags: ["magic"] };
-    expect(upgradeItemWornSlot(plain)).toBe(plain);
+  it("reads the words once for a file item with no slot tag and no worn_slot key, as the migration did for stored rows", () => {
+    expect(upgradeItemWornSlot({ name: "Boots of Speed", item_type: "wondrous_item", tags: ["magic"] })).toMatchObject({ worn_slot: "feet" });
+  });
+
+  it("gives null to a file item whose words place it nowhere", () => {
+    expect(upgradeItemWornSlot({ name: "Rope", item_type: "gear", tags: [] })).toMatchObject({ worn_slot: null });
+  });
+
+  it("keeps a worn_slot of null the file wrote, even when the name says boots (the DM cleared it)", () => {
+    expect(upgradeItemWornSlot({ name: "Boots of Speed", item_type: "wondrous_item", tags: [], worn_slot: null })).toMatchObject({ worn_slot: null });
+  });
+});
+
+describe("upgradeItemRation", () => {
+  it("turns the ration tag into is_ration and drops the tag", () => {
+    expect(upgradeItemRation({ name: "Hardtack", tags: ["food", "ration"] })).toEqual({ name: "Hardtack", tags: ["food"], is_ration: true });
+  });
+
+  it("reads a name starting Rations as a ration, as the old setting-out rule did", () => {
+    expect(upgradeItemRation({ name: "Rations (1 day)", tags: [] })).toMatchObject({ is_ration: true });
+  });
+
+  it("does not read a name that merely begins with the letters", () => {
+    expect(upgradeItemRation({ name: "Rationsmith Ledger", tags: [] })).toMatchObject({ is_ration: false });
+  });
+
+  it("keeps an is_ration the file already has", () => {
+    expect(upgradeItemRation({ name: "Rations", tags: [], is_ration: false })).toMatchObject({ is_ration: false });
   });
 });

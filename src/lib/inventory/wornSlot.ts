@@ -6,7 +6,7 @@
  * the seed, a generated item): `deriveWornSlot` reads them and the result is stored. The editor shows that result
  * as a suggestion the DM can change.
  */
-import type { InventorySlot } from "@/types/inventory.types";
+import type { InventorySlot } from "../../types/inventory.types.ts";
 
 export type WornSlot = Extract<
   InventorySlot,

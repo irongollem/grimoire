@@ -31,7 +31,7 @@ begin
     insert into items (
       user_id, campaign_id, name, item_type, subtype, rarity, requires_attunement,
       attunement_requirements, weight, cost, damage_rolls, armor, mechanics, properties,
-      charges, recharge, description, tags, ai_provenance)
+      charges, recharge, description, tags, worn_slot, is_ration, ai_provenance)
     values (
       v_owner, v_row.campaign_id, v_new ->> 'name', v_new ->> 'item_type', v_new ->> 'subtype',
       v_new ->> 'rarity', coalesce((v_new ->> 'requires_attunement')::boolean, false),
@@ -43,6 +43,10 @@ begin
       coalesce(array(select jsonb_array_elements_text(coalesce(v_new -> 'properties', '[]'::jsonb))), '{}'::text[]),
       (v_new ->> 'charges')::int, v_new ->> 'recharge', coalesce(v_new ->> 'description', ''),
       coalesce(array(select jsonb_array_elements_text(coalesce(v_new -> 'tags', '[]'::jsonb))), '{}'::text[]),
+      -- Where it is worn and whether it feeds a traveller, as the validator read them from the draft's words once (#1305).
+      case when v_new ->> 'worn_slot' in ('head', 'neck', 'shoulders', 'hands', 'waist', 'feet', 'clothes')
+           then (v_new ->> 'worn_slot')::public.inventory_slot end,
+      coalesce((v_new ->> 'is_ration')::boolean, false),
       v_row.ai_provenance)
     returning id into v_output_item;
   else

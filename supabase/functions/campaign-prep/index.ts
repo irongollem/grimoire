@@ -11,6 +11,7 @@ import { loadAiCampaign } from "../_shared/pipeline/aiCampaign.ts";
 import { withCreditHold } from "../_shared/pipeline/creditHold.ts";
 import { loadAgentCalibration, loadModelPrice, resolveAgentProvider } from "../_shared/agent/providerIo.ts";
 import { closedLevels, questIdsForTitles, rollTableEntries, type PrepDigest } from "../_shared/campaignPrep.ts";
+import { deriveWornSlot } from "../../../src/lib/inventory/wornSlot.ts";
 import { prepCampaign, type PrepCampaign, type PrepDeps } from "./handler.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -195,6 +196,8 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
       fail((await supabase.from("items").insert({
         user_id: userId, campaign_id: campaign.id, name: proposal.name, item_type: proposal.itemType, rarity: proposal.rarity,
         description: proposal.description, ai_provenance: mark,
+        // Read from its words once, here, as every creation path does (#1305).
+        worn_slot: deriveWornSlot({ name: proposal.name, item_type: proposal.itemType, subtype: null, tags: [] }),
       })).error);
     },
   };

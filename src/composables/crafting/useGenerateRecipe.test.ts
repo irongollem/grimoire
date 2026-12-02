@@ -56,6 +56,14 @@ describe("useGenerateRecipe", () => {
     expect(mocks.createRecipe).not.toHaveBeenCalled();
   });
 
+  it("derives where an invented wondrous item is worn when it is created (an invented Cloak never reached the doll)", async () => {
+    mocks.generate.mockResolvedValue(recipe({ output: { name: "Cloak of Embers", quantity: 1, item_type: "wondrous_item", rarity: "rare", description: "" } }));
+    const { draft } = await useGenerateRecipe().generateRecipeDraft("a cloak", { items: [] });
+    if (!draft) throw new Error("a draft");
+    await useGenerateRecipe().saveRecipe(draft);
+    expect(mocks.createItem).toHaveBeenCalledWith(expect.objectContaining({ worn_slot: "shoulders" }));
+  });
+
   it("makes the output item the model invented, then the recipe, then points the recipe's outputs at that item", async () => {
     const { draft } = await useGenerateRecipe().generateRecipeDraft("a draught", { items: [] });
     if (!draft) throw new Error("a draft");

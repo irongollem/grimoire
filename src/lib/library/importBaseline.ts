@@ -71,10 +71,11 @@ export function mergeOwnedFields(
 
 /**
  * What of a library item a re-import protects: its rules (`bases` are the library's own, #1359: the importer never reads any), the tags the
- * rules read (which weapons ammunition fits), and the
+ * rules read (which weapons ammunition fits), where the item is worn and whether it is a day's food (both read from words once, so an
+ * admin's correction must outlive the next import), and the
  * facts the library has corrected or filled in where the source is empty or wrong.
  */
-export const ITEM_OWNED_FIELDS = ["armor", "mechanics", "bases", "tags", "cost", "weight", "damage_rolls", "item_type", "requires_attunement"] as const;
+export const ITEM_OWNED_FIELDS = ["armor", "mechanics", "bases", "tags", "cost", "weight", "damage_rolls", "item_type", "requires_attunement", "worn_slot", "is_ration"] as const;
 
 /**
  * The row a re-import writes for an item that already exists: the incoming row with its owned fields kept as the
@@ -108,6 +109,8 @@ export interface StoredItemRules {
   damage_rolls: unknown;
   item_type: unknown;
   requires_attunement: unknown;
+  worn_slot: unknown;
+  is_ration: unknown;
   provenance: unknown;
 }
 

@@ -7,7 +7,7 @@ const PLUS_1 = { passive: [{ kind: "ac_bonus", add: [{ kind: "flat", value: 1 }]
 
 const incoming = (armor: unknown, mechanics: unknown = {}) => ({ name: "Plate", source_document_key: "srd", source_record_key: "srd_plate", armor, mechanics, tags: [] as string[], provenance: { provider: "open5e-v2" }, description: "from the book" });
 const stored = (armor: unknown, mechanics: unknown, imported?: Record<string, unknown>) => ({
-  source_document_key: "srd", source_record_key: "srd_plate", armor, mechanics, bases: null as unknown, tags: [] as string[], cost: null as unknown, weight: null as unknown, damage_rolls: null as unknown, item_type: "armor" as unknown, requires_attunement: false as unknown, provenance: imported === undefined ? { provider: "open5e-v2" } : { provider: "open5e-v2", imported },
+  source_document_key: "srd", source_record_key: "srd_plate", armor, mechanics, bases: null as unknown, tags: [] as string[], cost: null as unknown, weight: null as unknown, damage_rolls: null as unknown, item_type: "armor" as unknown, requires_attunement: false as unknown, worn_slot: null as unknown, is_ration: false as unknown, provenance: imported === undefined ? { provider: "open5e-v2" } : { provider: "open5e-v2", imported },
 });
 
 describe("mergeImportedItem on bases (#1359)", () => {
@@ -45,6 +45,14 @@ describe("mergeImportedItem", () => {
     const row = { ...stored(null, {}, { armor: null, mechanics: {} }), cost: "15 gp", weight: 5, damage_rolls: [{ dice: "1d8", type: "radiant" }], item_type: "ammunition", requires_attunement: true };
     const result = mergeImportedItem(row, { ...incoming(null), cost: null, weight: 2, damage_rolls: [{ dice: "1d8", type: "slashing" }], item_type: "weapon", requires_attunement: false });
     expect(result.row).toMatchObject({ cost: "15 gp", weight: 5, damage_rolls: [{ dice: "1d8", type: "radiant" }], item_type: "ammunition", requires_attunement: true });
+  });
+
+  // Bug caught: a re-import read Boots from their name again and put an admin's corrected slot back, or turned a curated ration off (#1305).
+  it("keeps a worn slot and a ration flag the library corrected, and fills them where they are empty", () => {
+    const corrected = { ...stored(null, {}, { armor: null, mechanics: {} }), worn_slot: "hands", is_ration: true };
+    expect(mergeImportedItem(corrected, { ...incoming(null), worn_slot: "feet", is_ration: false })).toMatchObject({ row: { worn_slot: "hands", is_ration: true }, kept: ["worn_slot", "is_ration"] });
+    const empty = stored(null, {}, { armor: null, mechanics: {} });
+    expect(mergeImportedItem(empty, { ...incoming(null), worn_slot: "feet", is_ration: true }).row).toMatchObject({ worn_slot: "feet", is_ration: true });
   });
 
   it("a new row is written as it comes, with the baseline of what the import wrote", () => {

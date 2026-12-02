@@ -5,7 +5,7 @@
  * ("14 + Dex modifier (max 2)", "+1 (16)") in `armor_class`. It becomes `armor`, and its bonus an effect, as migration 20261130162340
  * turned the stored rows; prose is read here, once, at import. A row without the old key is returned as it is.
  */
-import { isWornSlot, WORN_SLOTS } from "@/lib/inventory/wornSlot";
+import { deriveWornSlot, isWornSlot, WORN_SLOTS } from "@/lib/inventory/wornSlot";
 
 type Row = Record<string, unknown>;
 
@@ -54,13 +54,38 @@ export function upgradeItemArmor(item: Row): Row {
 /**
  * An item of a file written before the worn slot was a column (#1305, 2 Dec 2026): the DM's word for where it is worn was a
  * tag equal to a slot id ("feet"). The first such tag in the doll's order becomes `worn_slot` and the slot tags are removed, as
- * migration 20261202090531 did to the stored rows. A `worn_slot` the file already has wins. The words in a name are not read here:
- * a file that never said where an item is worn keeps saying so.
+ * migration 20261202090531 did to the stored rows. A file item with no tag and no `worn_slot` key at all is read from its words
+ * once, here (`deriveWornSlot`), as that migration read the stored rows. A `worn_slot` the file already has, null included, wins.
  */
 export function upgradeItemWornSlot(item: Row): Row {
-  const tags = item.tags;
-  if (!Array.isArray(tags) || !tags.some((t) => typeof t === "string" && isWornSlot(t))) return item;
+  const tags = Array.isArray(item.tags) ? item.tags.filter((t): t is string => typeof t === "string") : [];
+  const hasSlotTag = tags.some(isWornSlot);
+  const kept = hasSlotTag ? tags.filter((t) => !isWornSlot(t)) : null;
+  const rest = kept === null ? item : { ...item, tags: kept };
+  if ("worn_slot" in item) return rest;
   const fromTag = WORN_SLOTS.find((slot) => tags.includes(slot)) ?? null;
-  const kept = tags.filter((t) => !(typeof t === "string" && isWornSlot(t)));
-  return { ...item, tags: kept, worn_slot: item.worn_slot ?? fromTag };
+  if (fromTag !== null) return { ...rest, worn_slot: fromTag };
+  return {
+    ...rest,
+    worn_slot: deriveWornSlot({
+      name: typeof item.name === "string" ? item.name : "",
+      item_type: typeof item.item_type === "string" ? item.item_type : "",
+      subtype: typeof item.subtype === "string" ? item.subtype : null,
+      tags,
+    }),
+  };
+}
+
+/**
+ * An item of a file written before rations were a column (#1305): the tag `ration` or a name starting "Rations" made it a day's
+ * food. It becomes `is_ration` and the tag is removed, as migration 20261202090532 did to the stored rows. A file item with no
+ * `is_ration` key and neither is not a ration. An `is_ration` the file already has wins.
+ */
+export function upgradeItemRation(item: Row): Row {
+  const tags = Array.isArray(item.tags) ? item.tags : [];
+  const tagged = tags.includes("ration");
+  const rest = tagged ? { ...item, tags: tags.filter((t) => t !== "ration") } : item;
+  if ("is_ration" in item) return rest;
+  const named = typeof item.name === "string" && /^\s*rations\b/i.test(item.name);
+  return { ...rest, is_ration: tagged || named };
 }
