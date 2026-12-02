@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RunCombatant } from "@/types/encounter.types";
+import { NO_OCCLUDERS } from "@/lib/battlemap/occlusion";
 import { useFlanking } from "./useFlanking";
 
-const state = vi.hoisted(() => ({ on: null as unknown, combatants: [] as unknown[] }));
+const state = vi.hoisted(() => ({ on: null as unknown, combatants: [] as unknown[], occluders: null as unknown }));
 
 vi.mock("@/composables/rules/useOptionalRules", async () => {
   const { ref } = await import("vue");
@@ -18,7 +19,9 @@ vi.mock("@/stores/encounterRun", () => ({
       { id: "p", hostile_to: ["m"] },
       { id: "m", hostile_to: ["p"] },
     ],
-    occluders: null,
+    get occluders() {
+      return state.occluders;
+    },
   }),
 }));
 
@@ -33,6 +36,7 @@ describe("useFlanking", () => {
   beforeEach(() => {
     (state.on as { value: boolean }).value = true;
     state.combatants = [attacker, enemy, ally];
+    state.occluders = NO_OCCLUDERS;
   });
 
   it("names the ally the fight shows opposite the attacker", () => {
@@ -43,6 +47,12 @@ describe("useFlanking", () => {
   it("says nothing at a table that does not play with the rule", () => {
     (state.on as { value: boolean }).value = false;
     expect(useFlanking().flanking.flankingFor?.(attacker, enemy)).toBeUndefined();
+  });
+
+  // Bug caught: with no map screen showing, its walls unread were taken as open ground, so an ally behind a wall gave advantage.
+  it("offers the advantage to tick when the map's walls have not been read", () => {
+    state.occluders = null;
+    expect(useFlanking().flanking.flankingFor?.(attacker, enemy)).toBe("unknown");
   });
 
   it("offers the advantage to tick when a creature has no place on the map", () => {

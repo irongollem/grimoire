@@ -5,7 +5,7 @@ import { ref } from "vue";
 
 /** `useCarryBurden` for a table with the rule off: no burden is ever claimed. */
 export function carryBurdenFake() {
-  return { useCarryBurden: () => ({ enabled: ref(false), burdenFor: () => undefined, burdenOfGranted: () => undefined }) };
+  return { useCarryBurden: () => ({ enabled: ref(false), burdenFor: () => undefined, burdenOfGranted: () => undefined, settled: async () => undefined }) };
 }
 
 /** `useFlanking` for a table with the rule off: no roll is asked about flanking. */

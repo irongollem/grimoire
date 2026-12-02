@@ -111,10 +111,16 @@ export function carryPercent(weight: number, capacity: number): number {
   return capacity > 0 ? Math.min(100, (weight / capacity) * 100) : 0;
 }
 
-export function burdenLevel(percent: number): BurdenLevel {
-  if (percent >= 100) return "over_encumbered";
-  if (percent >= HEAVY_AT) return "heavily_encumbered";
-  if (percent >= ENCUMBERED_AT) return "encumbered";
+/**
+ * The band a load is in. PHB 2014's variant counts a load "in excess of" 5 x and 10 x Strength, which are a third and two thirds of
+ * the capacity, and a character is over only past the capacity itself: exactly at a line is the band below it. Worked on the weight,
+ * never on a rounded percentage, so a load right at a line is never pushed over it.
+ */
+export function burdenOfLoad(weight: number, capacity: number): BurdenLevel {
+  if (!(capacity > 0)) return "unencumbered";
+  if (weight > capacity) return "over_encumbered";
+  if (weight * 3 > capacity * 2) return "heavily_encumbered";
+  if (weight * 3 > capacity) return "encumbered";
   return "unencumbered";
 }
 
