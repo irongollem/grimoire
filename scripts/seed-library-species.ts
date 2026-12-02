@@ -47,7 +47,7 @@ import type { Open5eDocumentRef } from "@/lib/library/open5eApi";
 import type { RulesetKey } from "@/types/ruleset.types";
 import type { SpeciesFeatureMap, SpeciesSubraceDraft, SpeciesTraitDraft } from "@/types/species.types";
 import { libraryTraitKeys } from "@/lib/library/speciesTraitKeys";
-import { featureMapOf, speciesTraitIds } from "@/rules/speciesTraits";
+import { refreshedFeatureMap, speciesTraitIds } from "@/rules/speciesTraits";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   requireEnv,
@@ -224,6 +224,10 @@ export async function saveTraitRows(supabase: SupabaseClient, row: SeededSpecies
   if (beforeError) throw beforeError;
   const listedBefore = new Set(before ? speciesTraitIds(before) : []);
   const kept = new Set([...ownIds, ...subraceIds.flat()]);
+  // A row with no key of the book's (the spells a species gives, made from its old list) is nobody's to rebuild.
+  const bookRows = new Set([...idByKey.values(), ...kept]);
+  const isBookRow = (id: string) => bookRows.has(id);
+  const subraceBefore = new Map(((before?.subraces ?? []) as { name: string; features?: SpeciesFeatureMap }[]).map((sub) => [sub.name, sub.features]));
   const stale = [...idByKey.values()].filter((id) => listedBefore.has(id) && !kept.has(id));
   if (stale.length > 0) {
     const { error } = await supabase.from("class_features").delete().in("id", stale);
@@ -232,8 +236,10 @@ export async function saveTraitRows(supabase: SupabaseClient, row: SeededSpecies
 
   return {
     ...columns,
-    features: featureMapOf(ownIds),
-    subraces: subraces ? subraces.map(({ traits: _drafts, ...sub }, j) => ({ ...sub, features: featureMapOf(subraceIds[j]!) })) : null,
+    features: refreshedFeatureMap(before?.features, ownIds, isBookRow),
+    subraces: subraces
+      ? subraces.map(({ traits: _drafts, ...sub }, j) => ({ ...sub, features: refreshedFeatureMap(subraceBefore.get(sub.name), subraceIds[j]!, isBookRow) }))
+      : null,
   };
 }
 

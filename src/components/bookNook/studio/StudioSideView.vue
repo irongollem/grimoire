@@ -251,7 +251,8 @@ const chips = computed<Chip[]>(() => {
   const rows = new Map<number, number>();
   const out: Chip[] = [];
   scene.stack.forEach((item, index) => {
-    if (item.kind === "layer") return;
+    // Water lies in the picture's own paint, so it has no depth of its own to set.
+    if (item.kind === "layer" || item.kind === "water") return;
     const target: Target = { kind: "effect", index };
     const row = rows.get(item.depth) ?? 0;
     rows.set(item.depth, row + 1);

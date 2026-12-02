@@ -124,7 +124,8 @@ export type AudioEffectPreset =
   | "distant"
   | "underwater"
   | "cave"
-  | "sewer";
+  | "sewer"
+  | "kettle";
 
 // ── Playlists ─────────────────────────────────────────────────────────────
 

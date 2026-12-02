@@ -102,7 +102,9 @@ const FLOOR_VARIANTS = 4;
 const hash = (x: number, y: number): number =>
   (x * 7 + y * 13 + x * y) % FLOOR_VARIANTS;
 
-export function buildShowcaseLayers(): DungeonMapLayers {
+/** `invisibleWall: false` leaves out the stub off the hall's north wall, which a film of the walk through the arch must not show as a notch of unlit floor. */
+export function buildShowcaseLayers(opts: { invisibleWall?: boolean } = {}): DungeonMapLayers {
+  const invisibleWall = opts.invisibleWall ?? true;
   let layers = emptyLayers();
 
   // ── Floors ────────────────────────────────────────────────────────────────
@@ -199,8 +201,10 @@ export function buildShowcaseLayers(): DungeonMapLayers {
       setWall(layers, x, y, "N", "wall", { decal: 0 });
   }
   // An invisible stub off the hall's north wall: blocks sight and light, leaves no mark on the picture.
-  setWall(layers, 8, 10, "W", "wall", { visible: false });
-  setWall(layers, 8, 11, "W", "wall", { visible: false });
+  if (invisibleWall) {
+    setWall(layers, 8, 10, "W", "wall", { visible: false });
+    setWall(layers, 8, 11, "W", "wall", { visible: false });
+  }
 
   // ── Water: the nave's river, the cistern, a pool ──────────────────────────
   const waterVariant = (x: number, y: number) => (x * 5 + y * 3) % 4;

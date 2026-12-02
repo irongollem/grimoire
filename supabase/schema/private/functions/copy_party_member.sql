@@ -47,20 +47,20 @@ begin
   -- A copy is not a new choice, so the count limit stands down: a character
   -- over its limit (a conversion can leave one there) must still be copyable.
   perform set_config('grimoire.spell_limits', 'suspended', true);
-  -- Inserting the class rows ran the subclass sync, which wrote the grants
-  -- afresh. The source's own rows say more (a grant that took over a pick
+  -- Inserting the character and its class rows ran the subclass and feature
+  -- syncs, which wrote the grants afresh. The source's own rows say more (a grant that took over a pick
   -- remembers the pick), so they replace the fresh ones rather than doubling them.
   delete from public.character_spells
-   where party_member_id = v_new_id and granted_by_subclass;
+   where party_member_id = v_new_id and (granted_by_subclass or granted_by_feature is not null);
   insert into public.character_spells
     (party_member_id, spell_id, is_known, is_prepared, source_class_id,
      source_type, uses_per_day, uses_remaining, resets_on, source_label,
-     always_prepared, casting_ability, granted_by_subclass,
+     always_prepared, casting_ability, granted_by_subclass, granted_by_feature,
      pick_was_prepared, pick_was_always_prepared)
   select v_new_id, cs.spell_id, cs.is_known, cs.is_prepared,
          (v_class_map ->> cs.source_class_id::text)::uuid,
          cs.source_type, cs.uses_per_day, cs.uses_remaining, cs.resets_on,
-         cs.source_label, cs.always_prepared, cs.casting_ability, cs.granted_by_subclass,
+         cs.source_label, cs.always_prepared, cs.casting_ability, cs.granted_by_subclass, cs.granted_by_feature,
          cs.pick_was_prepared, cs.pick_was_always_prepared
     from public.character_spells cs
    where cs.party_member_id = p_source_id;

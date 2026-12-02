@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import PlayerEncounterPanel from "./PlayerEncounterPanel.vue";
 
 const h = vi.hoisted(() => ({
-  location: null as unknown,
-  image: null as unknown,
+  /** What a read of each place id answers; an id absent here is a place withheld from this player. */
+  places: {} as Record<string, unknown>,
   live: null as unknown,
   memberId: null as string | null,
   promptRoll: vi.fn(),
@@ -30,10 +30,15 @@ vi.mock("@/composables/encounters/useEncounterLive", async () => {
 });
 vi.mock("@/composables/locations/useLocations", async () => {
   const { computed } = await import("vue");
-  return { usePlayerVisibleLocation: () => ({ data: computed(() => h.location) }) };
+  return {
+    usePlayerVisibleLocation: (id: { value: string }) => ({
+      data: computed(() => (id.value ? (h.places[id.value] ?? null) : undefined)),
+      isError: computed(() => false),
+      isLoading: computed(() => false),
+    }),
+  };
 });
 vi.mock("@/composables/rules/useRuleset", () => ({ useTableRuleset: () => ({ ruleset: { value: "2024" } }) }));
-vi.mock("@/lib/locations/mapStack", () => ({ primaryImage: () => h.image }));
 vi.mock("@/composables/dice/usePromptedRoll", () => ({ usePromptedRoll: () => ({ promptRoll: h.promptRoll }) }));
 vi.mock("@/composables/party/useParty", async () => {
   const { ref } = await import("vue");
@@ -83,15 +88,22 @@ function mountPanel() {
   });
 }
 
-const calibrated = { url: "map.png", calibration: { cells_per_image_width: 20, origin_x_pct: 0, origin_y_pct: 0 } };
+const calibration = { cells_per_image_width: 20, origin_x_pct: 0, origin_y_pct: 0 };
+/** A place as the player's read returns it: no map unless it is given one. */
+function place(over: Record<string, unknown>) {
+  return {
+    id: "loc-1", location_type: "dungeon", parent_id: null, is_battle_map: false, map_url: null, grid_calibration: null,
+    map_layer_url: null, map_layer_stand_url: null, map_layer_stand_live_url: null, map_layer_calibration: null,
+    plan_size: null, map_live: null, ...over,
+  };
+}
 
 beforeEach(() => {
   h.memberId = null;
   h.promptRoll.mockReset();
   h.features = [];
   h.grantsRead.mockClear();
-  h.location = { id: "loc-1", is_battle_map: false };
-  h.image = calibrated;
+  h.places = { "loc-1": place({ map_url: "map.png", grid_calibration: calibration }) };
 });
 
 describe("the View battle map entry", () => {
@@ -105,14 +117,22 @@ describe("the View battle map entry", () => {
   });
 
   it("stays away until the grid is calibrated, since there is nothing to play on", () => {
-    h.image = { url: "map.png", calibration: null };
+    h.places = { "loc-1": place({ map_url: "map.png" }) };
     expect(mountPanel().text()).not.toContain("View battle map");
   });
 
   it("stays away when the encounter has no location to read", () => {
-    h.location = undefined;
-    h.image = null;
+    h.places = {};
     expect(mountPanel().text()).not.toContain("View battle map");
+  });
+
+  it("shows for a fight in a room on its site's plan, whether the room is listed or withheld (#1383)", () => {
+    const state = (h.live as { value: object });
+    state.value = { ...state.value, location_type: "room", location_parent_id: "site-1" };
+    h.places = { "site-1": place({ id: "site-1", map_url: "keep.png", grid_calibration: calibration }) };
+    expect(mountPanel().text()).toContain("View battle map"); // the room is withheld: no row for loc-1
+    h.places["loc-1"] = place({ location_type: "room", parent_id: "site-1" });
+    expect(mountPanel().text()).toContain("View battle map"); // the room is listed, with no map of its own
   });
 });
 

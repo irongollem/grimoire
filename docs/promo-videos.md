@@ -6,6 +6,10 @@ app. Episodes come in pairs, one from the DM's side and one from the player's,
 posted a few days apart. The `/promo-episode` skill writes and films a new
 pair; this page is how the pipeline works.
 
+`scripts/promo` is outside CI and every check a pull request runs (the maintainer, 2 Dec 2026): no unit test, type check or lint
+of it runs there, and nothing in the app imports it. Its tests run by hand with `npm run promo:test`. An app change can break it
+without any gate noticing, so run that before filming after a big change.
+
 ## Running it
 
 Needs the local stack and the demo campaign:
@@ -310,7 +314,9 @@ whole screen.
 The arithmetic is `camera.ts` (tested): the view is padded, fitted to the
 window's shape, centred and clamped inside the canvas, and never closer than
 2.6x the full view. Each move eases with a smoothstep over 0.7 s and the
-camera holds still between moves.
+camera holds still between moves. A first move within 0.3 s of the shot's first frame
+(`START_SNAP`) is where the shot starts: call `focus` before anything else and the
+camera is already there, with no glide in from the whole screen.
 
 A desktop stays landscape, in a browser window (a title bar with the app's
 address, rounded and shadowed like the phone) whose page area is 4:3, which
@@ -375,6 +381,50 @@ Assembling a YouTube episode also writes two files beside the `.mp4`:
   voice-over yet gets no cue.
 
 The arithmetic is `sidecars.ts` (tested).
+
+## Camera footage
+
+A shot can be a real clip from a camera instead of a filmed screen: set
+`footage: { file, from?, to?, speed? }` on it, with no `run`, `startAt`, `device`
+or `account`. The file is read from `promo-out/<id>/real/<file>` (a missing file
+is an error that names the path). `promo:record` does not film it: it cuts
+`from` to `to` (the whole clip by default) at `speed`, turns a phone's rotated
+clip upright, cover-fits it to the format's frame with no device around it and
+writes `shots/<shot>.mp4` at 30 fps, recorded as the surface `footage`
+(`footage.ts`). The camera's own sound is always dropped, because a child may
+be in it, and every tag of the original is stripped, the place it was filmed
+included. Captions and narration work as on a scene (the caption sits in the
+title hand, without the wordmark); a camera move does not apply.
+
+## Split screen
+
+`split: { with: <shot id> }` on a shot plays its clip above another recorded
+shot's clip, at the same time, with a thin gap between: the DM ticks a box and
+the player's phone updates. A laptop is shown whole at full width, a phone takes
+the rest wide enough to read and is cut at the bottom, and footage and scenes
+fill their half. The caption and narration are the top shot's, and
+the shot lasts as long as the longer clip; the shorter one holds its last
+frame, as a short clip does anywhere. Mark the paired shot `splitOnly: true` so
+it is recorded but not played on its own, as `hookOnly` does for the hook. Both
+clips start together, so film each so the moment lines up. Reels only: a YouTube
+video with a split is an error, as is a `splitOnly` shot nothing pairs with, and
+the hook may not name a split shot. The rules are in `shotRules.ts`, run by both
+`promo:record` and the assembler; the layout is `compose/splitLayout.ts`.
+
+## Word pops
+
+`pops: [{ word, at? }]` on a shot pops key words big over it as they are spoken,
+each on a vellum pill for about 0.9 s, scaling in over 120 ms. With no `at`, the
+word is timed from the shot's voice take with no network or model: ffmpeg's
+silencedetect finds where the take is voiced, the narration's words are spread
+over that voiced time in proportion to their letters, and the pop starts where
+its word does (`pops.ts`). That is within a word or so, not a transcript. `at`
+is seconds into the shot and fixes the moment. A word that is not in the
+narration needs an `at`, or `promo:record` and the assembler refuse it. Without
+a take yet, a draft leaves out the pops that have no `at` and says so. A pop is
+cut at the next one's start or the shot's end. It sits under the caption band
+(in the top half of a split, below the title on a scene), inside Instagram's safe
+area. Reels only.
 
 ## Picture-book scenes
 

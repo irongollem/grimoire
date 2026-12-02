@@ -405,7 +405,7 @@ function buildActions(
       },
     ];
   } else if (data.actionType === "effect") {
-    const problem = eventEffectsError(data.name, data.effects);
+    const problem = eventEffectsError(data.name, { effects: data.effects, saveAbility: data.effectSaveAbility, saveDc: data.effectSaveDc });
     if (problem !== null) {
       errorRef.value = problem;
       toast.error(problem);

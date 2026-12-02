@@ -7,7 +7,7 @@ vi.mock("@vueuse/core", async (original) => ({ ...(await original<typeof import(
 
 import StudioStage from "./StudioStage.vue";
 import PathOverlay from "./PathOverlay.vue";
-import { addCutout, newScene } from "@/lib/bookNook/edit";
+import { addCutout, addTouch, newScene } from "@/lib/bookNook/edit";
 import type { Motion } from "@/lib/bookNook/scene";
 
 const room = newScene({ id: "n", title: "N", room: { url: "r", width: 2400, height: 1350 } });
@@ -55,5 +55,42 @@ describe("StudioStage, which path is edited", () => {
     const other = stage({ id: "someone-else", index: 2 }).findComponent(PathOverlay);
     expect(other.props("points")).toEqual(first);
     expect(other.props("drawing")).toBe(false);
+  });
+});
+
+describe("StudioStage, a touch's box", () => {
+  const wet = addTouch(room, "water", { x: 0, y: 0 });
+  const water = wet.stack[1];
+  if (water.kind !== "water") throw new Error("expected water");
+  const mounted = () =>
+    mount(StudioStage, {
+      props: {
+        scene: wet, images: new Map<string, HTMLImageElement>(), aspects: new Map(), ready: false, screen: "phone", t: 0,
+        selection: { kind: "effect", index: 1 }, hidden: new Set<string>(), drawing: null,
+      },
+    });
+
+  // Bug: a touch's box could be moved and never sized, so water kept to the lower half of the room.
+  it("sizes from an edge, in room pixels, and leaves the other edges", async () => {
+    const w = mounted();
+    const stageEl = w.get("[data-testid=stage]");
+    Object.assign(stageEl.element, { setPointerCapture: () => undefined });
+    await w.get("[data-grab=edge-n]").trigger("pointerdown", { clientX: 100, clientY: 100 });
+    await stageEl.trigger("pointermove", { clientX: 130, clientY: 90 });
+    const op = w.emitted("op")?.[0]?.[0] as { op: string; edge: string; to: number };
+    expect(op).toMatchObject({ op: "areaEdge", edge: "n", index: 1 });
+    expect(op.to).toBeLessThan(water.area.y);
+  });
+
+  // Bug: the box is as wide as the room and the phone shows a slice of it, so its handles sat off the screen.
+  it("keeps every handle on the stage when the box is larger than the screen", () => {
+    const w = mounted();
+    const stage = (w.get("[data-testid=stage]").element as HTMLElement).style;
+    for (const id of ["n", "e", "s", "w"]) {
+      const at = (w.get(`[data-grab=edge-${id}]`).element as HTMLElement).style;
+      expect(parseFloat(at.left)).toBeGreaterThan(0);
+      expect(parseFloat(at.left)).toBeLessThan(parseFloat(stage.width));
+      expect(parseFloat(at.top)).toBeLessThan(parseFloat(stage.height));
+    }
   });
 });

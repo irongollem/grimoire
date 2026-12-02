@@ -584,6 +584,8 @@ type PlayerEncounterStateRow = Database["public"]["Functions"]["get_player_encou
  *   active combatant is hidden.
  * - `location_id`: player-safe projection only: the battle location, since
  *   players cannot read the encounter row.
+ * - `location_type`, `location_parent_id`: player-safe projection only: the structure of the battle place and
+ *   nothing else, so the map can be found on a room's site when the room itself is not listed for the player (#1383).
  * - `fired_player_events`: player-safe projection only: the scripted beats
  *   marked player-visible that have fired.
  * - `faction_colors`: player-safe projection only: each faction's ring colour,
@@ -614,6 +616,8 @@ export type EncounterState = Pick<
   > & {
     active_combatant_instance_id?: PlayerEncounterStateRow["active_combatant_instance_id"] | null;
     location_id?: PlayerEncounterStateRow["location_id"] | null;
+    location_type?: PlayerEncounterStateRow["location_type"] | null;
+    location_parent_id?: PlayerEncounterStateRow["location_parent_id"] | null;
     fired_player_events?: FiredPlayerEvent[];
     /** The saves the DM asked for that a player may answer (`get_player_encounter_state`); the DM's own row has none. */
     pending_saves?: PendingSave[];
