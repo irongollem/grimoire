@@ -293,6 +293,7 @@ export function useLevelUpFeatures(input: LevelUpFeaturesInput) {
     due: due.value,
     values: input.values.value,
     isFeat: (id) => featuresById.value.get(id)?.kind === "feat",
+    featAbility: (featureId) => chosenFeatAbility(resolved.value.record, featureId) ?? undefined,
     classHasSpellcasting: input.classHasSpellcasting.value,
   }));
 

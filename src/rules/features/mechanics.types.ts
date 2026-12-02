@@ -312,7 +312,15 @@ export type ChoicePick =
    * `schools`, when given, keeps only spells of those schools (lower-case, as
    * `library_spells.school` stores them); absent means every school.
    */
-  | { kind: "spell"; lists: string[]; level: number; free_cast: boolean; schools?: SpellSchool[] };
+  | {
+      kind: "spell";
+      lists: string[];
+      level: number;
+      free_cast: boolean;
+      schools?: SpellSchool[];
+      /** The ability a picked spell is cast with; `feat_ability_increase` is the one the character raised with this feat (Fey Touched). Absent: the default. */
+      casting_ability?: "int" | "wis" | "cha" | typeof FEAT_ABILITY;
+    };
 
 export type ChoiceCount =
   /** Every level that grants this feature asks for `amount` more (ASI at 4, 8, 12; Expertise at 1 and 6). */

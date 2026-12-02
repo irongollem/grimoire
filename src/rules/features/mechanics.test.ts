@@ -330,6 +330,15 @@ describe("spell picks and grants", () => {
     expect(parseMechanics(JSON.parse(JSON.stringify(mechanics))).mechanics).toEqual(mechanics);
   });
 
+  // Bug caught: a pick's casting ability was dropped on parse (or any string kept), so a feat's chosen spell cast with the default.
+  it("keeps a pick's casting ability, the feat's raised one included, and refuses anything else", () => {
+    for (const ability of ["int", "wis", "cha", "feat_ability_increase"]) {
+      const pick = { kind: "spell", lists: [], level: 1, free_cast: true, casting_ability: ability };
+      expect(parseMechanics(spellChoice(pick)).mechanics.choices?.[0].pick).toEqual(pick);
+    }
+    expect(parseMechanics(spellChoice({ kind: "spell", lists: [], level: 1, casting_ability: "str" })).errors).toHaveLength(1);
+  });
+
   it("reads an absent free_cast as false", () => {
     const { mechanics } = parseMechanics(spellChoice({ kind: "spell", lists: ["Wizard"], level: 0 }));
     expect(mechanics.choices?.[0].pick).toEqual({ kind: "spell", lists: ["Wizard"], level: 0, free_cast: false });

@@ -49,6 +49,18 @@ describe("Grimoire Options feats (#1296)", () => {
     expect(poisoner.find((r) => r.ruleset === "2024")?.ability_increase).toEqual({ abilities: ["dex", "int"], amount: 1, split: false, max: 20 });
   });
 
+  // Bug caught: benefit text drifting back to the published feats' stock phrasing, which the authoring rule forbids.
+  it("uses none of the published feats' stock phrasings", () => {
+    const stock = /you learn the .{0,40} cantrip|choose to fail|to a maximum of 20|once (?:per|on each of your) turns?,? when you hit|telekinetic(?:ally)? shove|willingly fail|spectral hand/i;
+    for (const row of rows) expect(row.description).not.toMatch(stock);
+  });
+
+  // Bug caught: the feat's pick stored under the class Fighting Style key, so taking the feat overwrites the class pick.
+  it("keeps Fighting Initiate's pick off the class Fighting Style key", () => {
+    const row = rows.find((r) => r.name === "Fighting Initiate");
+    expect(row?.mechanics.choices?.map((c) => c.key)).toEqual(["fighting_initiate_style"]);
+  });
+
   // Bug caught: a rerun inserting every feat a second time.
   it("inserts a row only while the library does not already hold it", () => {
     expect(featsSql()).toContain("where not exists (select 1 from public.class_features f");

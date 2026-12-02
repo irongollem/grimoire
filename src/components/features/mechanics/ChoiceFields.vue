@@ -107,6 +107,15 @@
         label-role="caption"
         @update:model-value="setPick({ ...spellPick(), free_cast: $event })"
       />
+      <MechField label="Casting ability" hint="What a picked spell is cast with (a feat's: the ability it raised).">
+        <AppSelect :model-value="choice.pick.casting_ability ?? ''" tone="card" size="body" weight="normal" block @update:model-value="setPickAbility($event)">
+          <option value="">Default</option>
+          <option value="feat_ability_increase">Ability increased by this feat</option>
+          <option value="int">Intelligence</option>
+          <option value="wis">Wisdom</option>
+          <option value="cha">Charisma</option>
+        </AppSelect>
+      </MechField>
     </div>
 
     <MechField v-else-if="choice.pick.kind === 'custom'" label="Options">
@@ -223,6 +232,12 @@ function toggleCategory(category: FeatCategory, on: boolean) {
 }
 
 const newList = ref("");
+
+/** A spell pick's casting ability; Default removes the key. */
+function setPickAbility(value: string) {
+  const { casting_ability: _was, ...rest } = spellPick();
+  setPick(value === "int" || value === "wis" || value === "cha" || value === "feat_ability_increase" ? { ...rest, casting_ability: value } : rest);
+}
 
 /** The pick narrowed to spells; the spell sub-form only renders for one. */
 function spellPick(): Extract<ChoicePick, { kind: "spell" }> {

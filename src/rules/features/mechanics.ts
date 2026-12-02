@@ -522,8 +522,17 @@ function parsePick(value: unknown, path: string, errors: string[]): ChoicePick |
         }
         schools = valid;
       }
+      const ability: unknown = value.casting_ability;
+      if (ability !== undefined && ability !== FEAT_ABILITY && ability !== "int" && ability !== "wis" && ability !== "cha") {
+        errors.push(`${path}.casting_ability: expected int, wis, cha or ${FEAT_ABILITY}`);
+        return null;
+      }
       // Absent reads as false, like every other "does not do that" flag.
-      return { kind: "spell", lists, level: value.level, free_cast: value.free_cast === true, ...(schools ? { schools } : {}) };
+      return {
+        kind: "spell", lists, level: value.level, free_cast: value.free_cast === true,
+        ...(schools ? { schools } : {}),
+        ...(ability === undefined ? {} : { casting_ability: ability }),
+      };
     }
     default:
       errors.push(`${path}: unknown kind '${String(value.kind)}'`);

@@ -5,8 +5,9 @@
 --    offers spells by it (levelUpChoices.ts spellOptions). The server's check, `validate_character_spell_source`, read
 --    only `lists` through `private.feature_spell_picks`, so a pick with no lists refused every spell and schools were
 --    never checked.
--- 2. Why no new column or table: the picks are read from the same jsonb; the function returns two more facts per spell
---    level, whether any pick takes any list and which schools the level's picks allow.
+-- 2. Why no new column or table: the picks are read from the same jsonb; the function returns one row per pick (it pooled
+--    them per spell level, which with schools would admit a spell no single pick allows) with two more facts each,
+--    whether it takes any list and which schools it allows.
 -- 3. What does it replace? The lists-only check, here.
 
 drop function private.feature_spell_picks(uuid);
@@ -56,23 +57,21 @@ create function private.feature_spell_picks(p_class_row uuid) returns table(spel
       from spell_choices
      where choice -> 'count' ->> 'kind' = 'known'
   )
+  -- One row per pick, each with its own lists and schools. Pooled per spell level, two picks would admit a spell neither
+  -- does: "wizard list, divination" and "any list, enchantment" pooled say "any list, divination or enchantment", and a
+  -- cleric divination spell passes. The count check sums `picks` per level over these rows as it did over the pool.
   select counted.spell_level,
-         array(select distinct lower(list.name)
-                 from counted pooled, jsonb_array_elements_text(pooled.lists) list(name)
-                where pooled.spell_level = counted.spell_level),
-         sum(greatest(counted.picks, 0))::integer,
+         array(select distinct lower(list.name) from jsonb_array_elements_text(counted.lists) list(name)),
+         greatest(counted.picks, 0),
          -- A pick with no lists takes a spell from any class's list (#1296).
-         bool_or(jsonb_array_length(counted.lists) = 0),
-         -- A pick without schools takes any school, so the level's pool does; else the schools its picks name.
-         case when bool_or(jsonb_typeof(counted.schools) is distinct from 'array') then null
-              else array(select distinct lower(school.name)
-                           from counted pooled, jsonb_array_elements_text(pooled.schools) school(name)
-                          where pooled.spell_level = counted.spell_level) end
-    from counted
-   group by counted.spell_level;
+         jsonb_array_length(counted.lists) = 0,
+         -- A pick without schools takes any school (null); else only the schools it names.
+         case when jsonb_typeof(counted.schools) = 'array'
+              then array(select distinct lower(school.name) from jsonb_array_elements_text(counted.schools) school(name)) end
+    from counted;
 $_$;
 
-comment on function private.feature_spell_picks(uuid) is 'The always-prepared spell picks a class row''s class and subclass features grant by its level: per spell level, the lists (lower-cased), how many, whether a pick takes any class''s list, and the schools allowed (null: any). Read by validate_character_spell_source and validate_character_spell_limits (#1027, #1296).';
+comment on function private.feature_spell_picks(uuid) is 'The always-prepared spell picks a class row''s class and subclass features grant by its level, one row per pick: its spell level, its lists (lower-cased), how many, whether it takes any class''s list, and the schools it allows (null: any). A spell must fit one pick; validate_character_spell_limits sums the picks per level (#1027, #1296).';
 revoke all on function private.feature_spell_picks(uuid) from public;
 
 create or replace function public.validate_character_spell_source() RETURNS trigger
