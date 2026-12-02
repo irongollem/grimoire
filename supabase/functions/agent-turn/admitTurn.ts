@@ -14,6 +14,7 @@ import { scoreRoll, type PendingRoll } from "../_shared/agent/playerRoll.ts";
 import { trustedFloor } from "../_shared/agent/rollFloor.ts";
 import type { AgentProvider } from "../_shared/agent/providerIo.ts";
 import type { CallModel } from "../_shared/agent/types.ts";
+import { turnRunning } from "./turnRun.ts";
 import { parseBody, type AgentTurnBody } from "./turnBody.ts";
 import { MESSAGES, type AgentTurnDeps, type CampaignRow, type Refusal, type SessionRow } from "./turnTypes.ts";
 
@@ -63,6 +64,8 @@ export async function admitTurn(input: { userId: string; body: unknown; deps: Ag
         if (existing.left_at !== null) return refuse(409, MESSAGES.left);
         // A long pause ended it (`sittingEnd.ts`). Also before anything is held: the refusal costs nothing.
         if (endedByPause(existing.updated_at, deps.now())) return refuse(409, MESSAGES.sittingEnded);
+        // One turn at a time: the sitting is still answering the last one, which runs on whether or not anyone watches.
+        if (turnRunning(existing, deps.now())) return refuse(409, MESSAGES.turnRunning);
       }
       // A roll answers a request: without one there is no DC to score it against, and a made-up roll must not reach the
       // narrator as if it had been asked for.

@@ -27,7 +27,7 @@ import { screenChatText } from "../_shared/moderation.ts";
 import { callTool, listTools } from "../_shared/mcp/tools.ts";
 import type { ToolContext } from "../_shared/mcp/tools.ts";
 import { ENTITY_TYPES } from "../_shared/mcp/registry.ts";
-import { companionProfile, companionSpeaks, COMPANIONS_MAX, type Companion } from "../_shared/agent/companions.ts";
+import { companionProfile, companionSpeaks, type Companion } from "../_shared/agent/companions.ts";
 import { hazardFromRow, type KeptHazard } from "../_shared/agent/hazard.ts";
 import { agentToolsFrom, bindTools, SOLO_TABLE_TOOLS, TABLE_REFUSED_TYPES } from "../_shared/agent/mcpTools.ts";
 import { buildNpcProfile, NPC_PROFILE_COLUMNS, shownNpcName, type NpcProfileRow } from "../_shared/npcProfile.ts";
@@ -61,7 +61,8 @@ import { hitPointsWrite } from "../_shared/agent/hitPoints.ts";
 import { makeTableMap, paintTableMap, placeHasMap, writePlaceMap } from "./mapMakeIo.ts";
 import { makePaintDeps, uploadPlainMapPicture } from "./mapPaintIo.ts";
 import { travelMapFrom } from "./travelRows.ts";
-import { afterUse, asCompanion, characterInsert, characterRewrite, companionMemoriesText, companionRows, foundCharacters, isUntouchedTableCharacter, memoryRowsFor, profileWithBelongings } from "./characterRows.ts";
+import { isPresence, type Presence } from "../../../src/aiTable/public/seats.ts";
+import { afterUse, AI_SPEAKS_COLUMNS, asCompanion, characterInsert, characterRewrite, companionMemoriesText, foundCharacters, isUntouchedTableCharacter, memoryRowsFor, profileWithBelongings, seatedCompanionRows, seatRows } from "./characterRows.ts";
 import { escapeLike } from "./likeEscape.ts";
 import { nameCore } from "../_shared/agent/nameCheck.ts";
 import { nextSessionNumber, openedSession, prologueFrom, sessionRow } from "./sessionRows.ts";
@@ -69,6 +70,7 @@ import { appendAgentTurns, saveAgentSummary } from "../_shared/agent/conversatio
 import { insertAgentSession } from "../_shared/agent/conversation/session.ts";
 import { eventStreamResponse, refusalResponse } from "../_shared/agent/conversation/stream.ts";
 import type { AgentEvent, AgentTurnDeps, CampaignRow, Refusal, SessionRow } from "./turnTypes.ts";
+import { STOP_POLL_MS, stopTurn, TURN_STALE_MS } from "./turnRun.ts";
 
 /** How many of a party member's memories their own call is given: the newest. */
 const COMPANION_MEMORIES = 12;
@@ -86,11 +88,57 @@ function dateOrNull(row: Record<string, unknown>): string | null {
   }
 }
 
-const SESSION_COLUMNS = "id, user_id, kind, campaign_id, summary, summary_through_seq, scene_location_id, campaign_session_id, pressure_clock_id, party_member_id, opened_play_session, left_at, pending_roll, fight_encounter_id, pursuit_encounter_id, updated_at";
+const SESSION_COLUMNS = "id, user_id, kind, campaign_id, summary, summary_through_seq, scene_location_id, campaign_session_id, pressure_clock_id, party_member_id, opened_play_session, left_at, pending_roll, fight_encounter_id, pursuit_encounter_id, updated_at, turn_started_at, stop_requested_at";
+
+async function loadStoredSession(sessionId: string): Promise<SessionRow | null> {
+  const { data, error } = await admin.from("agent_sessions").select(SESSION_COLUMNS).eq("id", sessionId).maybeSingle();
+  if (error) throw error;
+  return data ? sessionRow(data) : null;
+}
+
+/** The sitting's mark of a turn running, written with the service role (`20261202145920`). */
+const turnRun: AgentTurnDeps["turnRun"] = {
+  pollMs: STOP_POLL_MS,
+  // One conditional write, so two turns sent at once cannot both claim the sitting; a mark older than the stale
+  // limit is a turn that died and is taken over. Also clears a Stop left over from the turn before.
+  async begin(sessionId) {
+    const now = new Date();
+    const staleBefore = new Date(now.getTime() - TURN_STALE_MS).toISOString();
+    const { data, error } = await admin
+      .from("agent_sessions")
+      .update({ turn_started_at: now.toISOString(), stop_requested_at: null })
+      .eq("id", sessionId)
+      .or(`turn_started_at.is.null,turn_started_at.lt.${staleBefore}`)
+      .select("id");
+    if (error) throw error;
+    return (data ?? []).length > 0;
+  },
+  async end(sessionId) {
+    const { error } = await admin.from("agent_sessions").update({ turn_started_at: null }).eq("id", sessionId);
+    if (error) throw error;
+  },
+  async requestStop(sessionId) {
+    const { error } = await admin.from("agent_sessions").update({ stop_requested_at: new Date().toISOString() }).eq("id", sessionId).not("turn_started_at", "is", null);
+    if (error) throw error;
+  },
+  async stopRequested(sessionId) {
+    const { data, error } = await admin.from("agent_sessions").select("stop_requested_at").eq("id", sessionId).maybeSingle();
+    if (error) throw error;
+    return data !== null && data.stop_requested_at !== null;
+  },
+};
 
 serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
   const body = await readJsonBody(req);
   if (body === null) return jsonError(400, "invalid_body", "The request is not valid.");
+
+  // Stop is a request, not the end of the connection: the turn runs to its end on the server whoever is listening,
+  // and reads this from its own sitting (`turnRun.ts`). It stays in this function because it needs the same sign-in
+  // and the same sitting row, and no model, no hold and none of the table's tools.
+  if (body.stop === true) {
+    const refusal = await stopTurn({ userId: user.id, sessionId: body.sessionId, deps: { loadSession: (id) => loadStoredSession(id), now: () => Date.now(), turnRun } });
+    return refusal === null ? new Response(null, { status: 204 }) : refusalResponse(refusal);
+  }
 
   // The tools run as the caller, through their own RLS client, exactly as the MCP server runs them. The service
   // client is made only when `roll` asks for it (its server_rolled stamp, which RLS can never let a caller write).
@@ -113,15 +161,24 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
   // The campaign the conversation is in, set when the handler loads it; the tools are pinned to it.
   let pinnedCampaignId: string | null = null;
 
-  // A party member as a speaker: only one whose player said the AI may speak for them and whose sheet says who
-  // they are (`companionSpeaks`). Anyone else is "no such speaker", and the narrator tells what they do instead.
+  // The party members of a campaign that one of its members holds (`campaign_members.party_member_id`).
+  async function claimedMembers(campaignId: string): Promise<Set<string>> {
+    const claims = await admin.from("campaign_members").select("party_member_id").eq("campaign_id", campaignId).not("party_member_id", "is", null);
+    if (claims.error) throw claims.error;
+    return new Set((claims.data ?? []).map((c) => c.party_member_id as string));
+  }
+
+  // A party member as a speaker: only one the AI may speak for (their player said so, or nobody plays them:
+  // `aiMaySpeak`) and whose sheet says who they are (`companionSpeaks`). Anyone else is "no such speaker", and the narrator tells what they do instead.
   async function loadCompanionSpeaker(campaignId: string, memberId: string) {
-    const flag = await admin.from("party_members").select("id, ai_speaks").eq("id", memberId).eq("campaign_id", campaignId).maybeSingle();
+    const flag = await admin.from("party_members").select(`id, ${AI_SPEAKS_COLUMNS}`).eq("id", memberId).eq("campaign_id", campaignId).maybeSingle();
     if (flag.error) throw flag.error;
     if (!flag.data) return null;
     const member = await loadPartyMember(admin, campaignId, memberId);
     if (member === null) return null;
-    const companion: Companion = { ...member, aiSpeaks: flag.data.ai_speaks === true };
+    const claim = await admin.from("campaign_members").select("id").eq("campaign_id", campaignId).eq("party_member_id", memberId).limit(1);
+    if (claim.error) throw claim.error;
+    const companion: Companion = asCompanion(member, flag.data, (claim.data ?? []).length > 0);
     if (!companionSpeaks(companion)) return null;
     const lived = await admin.from("party_member_memories").select("kind, body").eq("party_member_id", memberId).eq("campaign_id", campaignId).order("created_at", { ascending: false }).limit(COMPANION_MEMORIES);
     if (lived.error) throw lived.error;
@@ -228,11 +285,8 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
       if (error) throw error;
     },
 
-    async loadSession(sessionId): Promise<SessionRow | null> {
-      const { data, error } = await admin.from("agent_sessions").select(SESSION_COLUMNS).eq("id", sessionId).maybeSingle();
-      if (error) throw error;
-      return data ? sessionRow(data) : null;
-    },
+    loadSession: (sessionId) => loadStoredSession(sessionId),
+    turnRun,
 
     // Through the caller's own client: `start_campaign_session` is the function the app's Start button calls, it
     // checks that the caller is this campaign's DM, and it returns the open session untouched when there is one
@@ -374,14 +428,31 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
     loadCharacter: (campaignId, characterId) => loadPartyMember(admin, campaignId, characterId),
     loadPlayerSheets: (campaignId, memberIds) => loadPlayerSheets(admin, campaignId, memberIds),
 
-    async loadCompanions(campaignId, playedId) {
-      const { data, error } = await admin.from("party_members").select("id, ai_speaks").eq("campaign_id", campaignId).order("sort_order", { ascending: true }).limit(COMPANIONS_MAX + 1);
+    async loadCompanions(campaignId, playedId, sessionId) {
+      const { data, error } = await admin.from("party_members").select(`id, ${AI_SPEAKS_COLUMNS}`).eq("campaign_id", campaignId).order("sort_order", { ascending: true });
       if (error) throw error;
-      const loaded = await Promise.all(companionRows(data ?? [], playedId).map(async (row) => {
+      const claimed = await claimedMembers(campaignId);
+      // This sitting's seats: a member with none (a sitting from before seats) takes the default one.
+      const seats = await admin.from("agent_session_seats").select("party_member_id, presence").eq("session_id", sessionId);
+      if (seats.error) throw seats.error;
+      const seatOf = new Map<string, Presence>();
+      for (const seat of seats.data ?? []) if (isPresence(seat.presence)) seatOf.set(seat.party_member_id, seat.presence);
+      // Away members are no companions at all, so they are dropped before the cap counts them.
+      const present = seatedCompanionRows(data ?? [], playedId, claimed, seatOf);
+      const loaded = await Promise.all(present.map(async ({ row, aiSpeaks }) => {
         const member = await loadPartyMember(admin, campaignId, row.id as string);
-        return member === null ? null : asCompanion(member, row);
+        return member === null ? null : { ...member, aiSpeaks };
       }));
       return loaded.filter((c): c is Companion => c !== null);
+    },
+
+    async saveSeats({ sessionId, userId, campaignId, playedId, chosen }) {
+      const { data, error } = await admin.from("party_members").select(`id, ${AI_SPEAKS_COLUMNS}`).eq("campaign_id", campaignId);
+      if (error) throw error;
+      const rows = seatRows({ sessionId, userId, members: data ?? [], claimedIds: await claimedMembers(campaignId), playedId, chosen });
+      if (rows.length === 0) return;
+      const { error: insertError } = await admin.from("agent_session_seats").insert(rows);
+      if (insertError) throw insertError;
     },
 
     // A place of this campaign and who is in it. One more than the trim keeps of each list, so the trim can tell the
@@ -861,7 +932,6 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
     judgeCanon: await narrationJudgeFor({
       getKey: async () => (await turnKeys).typesafe,
       record: (log) => freeLine("entity_judgment", log),
-      signal: req.signal,
       timeoutMs: CANON_JUDGE_TIMEOUT_MS,
     }),
 
@@ -869,7 +939,6 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
     judgeNarration: await narrationJudgeFor({
       getKey: async () => (await turnKeys).typesafe,
       record: (log) => freeLine("entity_judgment", log),
-      signal: req.signal,
     }),
 
     // The same switch `table-voice` answers to: without it no line is given a key.
@@ -894,6 +963,18 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
   // A refused hold (no credits, a frozen account) is answered here, as JSON, before any stream opens.
   return deps.withHold(user.id, begun.reserve, async (hold) => {
     const reservationIds = hold.handOff();
-    return eventStreamResponse<AgentEvent>((send) => begun.run(send, req.signal, reservationIds));
+    // The turn belongs to the server (#1401): it is not given the request's signal, so a tab that leaves, reloads or
+    // opens another page does not end it. `waitUntil` keeps the isolate alive for it after the response is gone; a
+    // listener that throws on a closed stream costs nothing (`safeEmit`). Stop is the request handled above.
+    return eventStreamResponse<AgentEvent>((send) => {
+      const work = begun.run(send, undefined, reservationIds);
+      try {
+        // @ts-ignore EdgeRuntime is a Deno Deploy global, not in Deno's type defs; it keeps the isolate alive for the turn.
+        EdgeRuntime.waitUntil(work.catch((error) => console.error("agent-turn: the turn ended with an error:", error)));
+      } catch (error) {
+        console.error("agent-turn: waitUntil failed; the turn runs while the isolate lives:", error);
+      }
+      return work;
+    });
   });
 }));

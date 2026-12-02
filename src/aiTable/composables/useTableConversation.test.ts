@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, VueQueryPlugin } from "@tanstack/vue-query";
 import { createApp, defineComponent, h } from "vue";
 import { createPinia, setActivePinia } from "pinia";
@@ -11,7 +11,11 @@ const { fake } = await vi.hoisted(async () => {
 vi.mock("@/lib/supabase", () => ({ supabase: fake.client, getCurrentUser: () => ({ id: "u1" }) }));
 
 import { useAuthStore } from "@/stores/auth";
-import { useTableConversation } from "./useTableConversation";
+import { TURN_POLL_MS, TURN_STALE_MS, turnPollInterval, turnStillRunning, useTableConversation, type StoredConversation } from "./useTableConversation";
+
+// Unmounted after each test: a mounted sitting whose turn runs keeps polling, which would count in the next test's reads.
+const mounted: Array<{ unmount(): void }> = [];
+afterEach(() => mounted.splice(0).forEach((app) => app.unmount()));
 
 function mountWith<T>(setup: () => T): T {
   let out!: T;
@@ -25,6 +29,7 @@ function mountWith<T>(setup: () => T): T {
   );
   app.use(VueQueryPlugin, { queryClient: new QueryClient({ defaultOptions: { queries: { retry: false } } }) });
   app.mount(document.createElement("div"));
+  mounted.push(app);
   return out;
 }
 
@@ -139,5 +144,52 @@ describe("useTableConversation", () => {
     await vi.waitFor(() => expect(query.data.value).toBeDefined());
     expect(query.data.value!.items.map((i) => ("text" in i ? i.text : i.kind))).toEqual(["I draw my sword.", "Round 1 · your turn", "I catch my breath."]);
     expect(query.data.value!.turns).toBe(2);
+  });
+
+  describe("a turn still being answered on the server (#1401)", () => {
+    const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+
+    // Bug caught: a page reopened mid-turn showed a free composer over a turn the server was still answering.
+    it("reads a sitting with a turn started as running, and one without as not", async () => {
+      fake.seed("agent_sessions", [session("busy", { turn_started_at: ago(5_000) }), session("idle", { turn_started_at: null })]);
+      const busy = mountWith(() => useTableConversation("busy", "c1"));
+      const idle = mountWith(() => useTableConversation("idle", "c1"));
+      await vi.waitFor(() => expect(busy.data.value).toBeDefined());
+      await vi.waitFor(() => expect(idle.data.value).toBeDefined());
+      expect(busy.data.value?.sitting.turn_running).toBe(true);
+      expect(idle.data.value?.sitting.turn_running).toBe(false);
+    });
+
+    // Bug caught: a turn that died without clearing its mark kept the page waiting, and polling, for ever.
+    it("does not wait on a mark old enough that its turn must have died", () => {
+      expect(turnStillRunning(ago(TURN_STALE_MS - 1_000), Date.now())).toBe(true);
+      expect(turnStillRunning(ago(TURN_STALE_MS + 1_000), Date.now())).toBe(false);
+      expect(turnStillRunning(null, Date.now())).toBe(false);
+    });
+
+    const stored = (running: boolean) => ({ sitting: { turn_running: running } }) as unknown as StoredConversation;
+
+    // Bug caught: a bare refetchInterval number, which polls every idle sitting for as long as it is open.
+    it("polls while the turn runs and stops the moment it has settled", () => {
+      expect(turnPollInterval(stored(true))).toBe(TURN_POLL_MS);
+      expect(turnPollInterval(stored(false))).toBe(false);
+      expect(turnPollInterval(undefined)).toBe(false);
+    });
+
+    // Bug caught: the page re-read the sitting once and kept the composer locked after the turn was kept.
+    it("reads the sitting again until the turn clears, then shows the kept turn and stops reading", async () => {
+      fake.seed("agent_sessions", [session("s", { turn_started_at: ago(1_000) })]);
+      const r = mountWith(() => useTableConversation("s", "c1"));
+      await vi.waitFor(() => expect(r.data.value?.sitting.turn_running).toBe(true));
+      await fake.client.from("agent_sessions").update({ turn_started_at: null }).eq("id", "s");
+      fake.seed("agent_turns", [{ session_id: "s", user_id: "u1", seq: 1, role: "user", blocks: [{ type: "text", text: "for the model", player: { kind: "say", text: "Hello" } }] }]);
+      await vi.waitFor(() => expect(r.data.value?.sitting.turn_running).toBe(false), { timeout: TURN_POLL_MS * 3 });
+      expect(r.data.value?.turns).toBe(1);
+      // Let any read already scheduled land, then show that no further one is.
+      await new Promise((resolve) => setTimeout(resolve, TURN_POLL_MS + 300));
+      const reads = fake.calls.length;
+      await new Promise((resolve) => setTimeout(resolve, TURN_POLL_MS + 300));
+      expect(fake.calls.length).toBe(reads);
+    }, 15_000);
   });
 });

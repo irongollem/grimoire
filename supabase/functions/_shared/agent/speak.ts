@@ -175,7 +175,7 @@ export function makeSpeechTools(deps: SpeechToolsDeps) {
     }
   }
   const useTheRecord = (r: { id: string; shownName: string }): string =>
-    `${r.shownName} has a record in this campaign. Call again with speaker_id "${r.id}" so they speak and remember as themselves.`;
+    `${r.shownName} has a record in this campaign and decides their own deeds. Call speak with speaker_name "${r.shownName}", and describe what comes of what they try.`;
 
   // A character is read once a turn however many lines it takes part in; one that cannot be read is simply absent.
   const records = new Map<string, Promise<Speaker | null>>();
@@ -303,7 +303,21 @@ export function makeSpeechTools(deps: SpeechToolsDeps) {
   async function speak(raw: Record<string, unknown>): Promise<SpeechToolResult> {
     const parsed = parseSpeakInput(raw);
     if (!parsed.ok) return failure(parsed.error);
-    const input = parsed.value;
+    const parsedInput = parsed.value;
+
+    // A name is the way to say who speaks: a character with a record is found by it, and its record used. The model
+    // does not copy a uuid reliably (it retypes it token by token), and once one slipped it copied its own slip:
+    // Floss answered "no such character" six times in a row because her id was asked for and miscopied (2 Dec 2026).
+    // An id is still taken, for two characters of the same name.
+    let id = parsedInput.id;
+    if (!id) {
+      const named = (parsedInput.name as string).trim().toLowerCase();
+      const silent = (deps.silentParty ?? []).find((n) => n.trim().toLowerCase() === named);
+      if (silent !== undefined) return failure(`${silent} is one of the party and only acts: tell what ${silent} does in your own narration, with no words of theirs.`);
+      const recorded = await recordedBy(parsedInput.name as string);
+      if (recorded) id = recorded.id;
+    }
+    const input = { ...parsedInput, id };
     if (input.id) voices.add(input.id);
 
     let who: Who;
@@ -315,19 +329,14 @@ export function makeSpeechTools(deps: SpeechToolsDeps) {
       const record = await deps.loadSpeaker(input.id);
       if (record) records.set(input.id, Promise.resolve(record));
       if (!record) {
-        return failure("No character with that speaker_id exists in this campaign. Use speaker_name for someone with no record, or look the character up first.");
+        return failure("No character with that speaker_id exists in this campaign. Say who speaks by speaker_name instead: a character with a record is found by their name.");
       }
       who = { id: record.id, name: record.shownName };
       shownName = record.shownName;
       profile = record.profile;
       memories = record.memories;
     } else {
-      const named = (input.name as string).trim().toLowerCase();
-      const silent = (deps.silentParty ?? []).find((n) => n.trim().toLowerCase() === named);
-      if (silent !== undefined) return failure(`${silent} is one of the party and only acts: tell what ${silent} does in your own narration, with no words of theirs.`);
-      const recorded = await recordedBy(input.name as string);
-      if (recorded) return failure(useTheRecord(recorded));
-      shownName = input.name as string;
+      shownName = parsedInput.name as string;
       who = { id: null, name: shownName };
     }
 

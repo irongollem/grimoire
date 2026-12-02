@@ -108,3 +108,23 @@ describe("SoloScene", () => {
     expect(w.find('[data-testid="solo-record"]').exists()).toBe(false);
   });
 });
+
+describe("SoloScene here with you", () => {
+  const friend = { id: "m2", name: "Toddy Bellows", portrait_url: "https://cdn.example/toddy.webp", portrait_focal_point: null };
+
+  // Bug caught (2 Dec 2026): the party at the table missing from "Here with you" while an NPC of the place showed.
+  it("lists the party at the table before the people of the place", () => {
+    const w = mount(SoloScene, { props: { placeName: "Inn", here: [npc({ id: "floss", name: "Floss", disguise_name: null })], party: [friend] } });
+    const text = w.get('[data-testid="solo-scene"]').text();
+    expect(text.indexOf("Toddy Bellows")).toBeGreaterThan(-1);
+    expect(text.indexOf("Toddy Bellows")).toBeLessThan(text.indexOf("Floss"));
+  });
+
+  // Bug caught: the "No one else is here" line shown beside a party that is.
+  it("says no one is here only when neither party nor place has anyone", () => {
+    const alone = mount(SoloScene, { props: { placeName: "Inn", here: [] } });
+    expect(alone.text()).toContain("No one else is here.");
+    const withParty = mount(SoloScene, { props: { placeName: "Inn", here: [], party: [friend] } });
+    expect(withParty.text()).not.toContain("No one else is here.");
+  });
+});

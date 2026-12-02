@@ -3,7 +3,9 @@
 // (`handler.test.ts`) and `index.ts` only wires real dependencies to them.
 //
 // Gate order, like `agent-turn`: the caller from the token (in index.ts), then the conversation is the caller's own,
-// then work. A model is never called: the record of the sitting is the plain facts the narrator already filed.
+// then work. One model call, at the end: the sitting is summarised (`sittingSummary.ts`) so the note it leaves says
+// what happened even when the narrator filed no facts, because the next sitting learns what came before only from
+// that note (`previously()` in `agent-turn/canonIo.ts`). The call can fail or be refused without stopping the leaving.
 
 import { unfinishedBusiness, type Unfinished } from "../_shared/agent/unfinished.ts";
 import type { StoredTurn } from "../_shared/agent/transcript.ts";
@@ -27,6 +29,9 @@ export interface LeaveSession {
   campaign_session_id: string | null;
   opened_play_session: boolean;
   party_member_id: string | null;
+  /** The table's rolling summary so far, and the last stored message it covers. */
+  summary: string | null;
+  summary_through_seq: number;
 }
 
 export interface AgentLeaveDeps {
@@ -50,6 +55,12 @@ export interface AgentLeaveDeps {
   loadTurns(sessionId: string): Promise<StoredTurn[]>;
   /** Writes what characters were left wanting to say into their own memories. Only characters of the campaign. */
   keepUnfinished(session: LeaveSession, unfinished: Unfinished[]): Promise<void>;
+  /**
+   * One model call summarising the whole sitting, billed to the player like the table's own summary fold. Null when
+   * there is nothing to say or the call was refused; a throw is the handler's to log. Only ever called by the leave
+   * that won `markLeft`, so it runs once per sitting.
+   */
+  summariseSitting(session: LeaveSession, turns: StoredTurn[], playerName: string): Promise<string | null>;
   /** Every fact this conversation filed, in the order they were filed. The handler keeps only what the party knows. */
   loadFacts(sessionId: string): Promise<Array<{ body: string; known_to_player: boolean }>>;
   /** The played character's name, or null when there is none or it is not of this campaign. */
@@ -135,8 +146,10 @@ export async function leaveTable(input: {
 
   // What a character was about to say and never got to goes into their own memory, so it is still on their mind
   // the next time the party meets them (`unfinished.ts`). A failure costs that, never the leaving.
+  let turns: StoredTurn[] = [];
   try {
-    const unfinished = unfinishedBusiness(await deps.loadTurns(session.id));
+    turns = await deps.loadTurns(session.id);
+    const unfinished = unfinishedBusiness(turns);
     if (unfinished.length > 0) await deps.keepUnfinished(session, unfinished);
   } catch (error) {
     console.error("agent-leave: keeping what was left unsaid failed:", error);
@@ -146,22 +159,33 @@ export async function leaveTable(input: {
   try {
     // A hidden fact is the narrator's secret: it is dropped here, whatever the read returned.
     const facts = (await deps.loadFacts(session.id)).filter((f) => f.known_to_player).map((f) => f.body);
-    if (facts.length > 0) {
-      let name: string | null = null;
-      if (session.party_member_id !== null) {
-        try {
-          name = await deps.characterName(session.campaign_id, session.party_member_id);
-        } catch (error) {
-          console.error("agent-leave: reading the character's name failed:", error);
-        }
+    // A sitting with nothing said has nothing to summarise. A failed or refused call costs the summary, never the
+    // leaving and never the facts-only note.
+    // The played character's name: the note's title, and how the summary names the player's own lines.
+    let name: string | null = null;
+    if (session.party_member_id !== null) {
+      try {
+        name = await deps.characterName(session.campaign_id, session.party_member_id);
+      } catch (error) {
+        console.error("agent-leave: reading the character's name failed:", error);
       }
+    }
+    let summary: string | null = null;
+    if (turns.length > 0) {
+      try {
+        summary = await deps.summariseSitting(session, turns, name ?? "The player's character");
+      } catch (error) {
+        console.error("agent-leave: summarising the sitting failed:", error);
+      }
+    }
+    if (summary !== null || facts.length > 0) {
       noteId = await deps.writeNote({
         campaignId: session.campaign_id,
         playSessionId: session.campaign_session_id,
         title: name === null ? "At the AI table" : `At the AI table: ${name}`,
-        content: noteDocument(facts),
+        content: noteDocument(summary, facts),
         audience: audienceFromMembers(session.party_member_id === null ? [] : [session.party_member_id]),
-        // The facts were filed by the AI narrator, so the note carries the mark every AI-made note carries.
+        // The summary and the facts are the AI narrator's, so the note carries the mark every AI-made note carries.
         provenance: {
           generatorType: "agent_table_record",
           provider: session.provider,

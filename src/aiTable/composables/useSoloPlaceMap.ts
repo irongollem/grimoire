@@ -16,6 +16,8 @@ import { buildDmFogPlan } from "@/lib/locations/siteFog";
 import { partyRoomInSite, siteReachability } from "@/lib/locations/siteRun";
 import { bindableSpaces, isInteriorType } from "@/lib/locations/tiers";
 import { compareSiblings } from "@/lib/locations/tree";
+import { onlookerTokens, seatOnlookers } from "@/aiTable/lib/onlookers";
+import type { SceneNpc } from "@/aiTable/composables/useTableScene";
 import { goTarget, siteOf } from "@/aiTable/public/placeMap";
 import type { ExploreCell } from "@/rules/explore/explorePositions";
 import { useCampaignStore } from "@/stores/campaign";
@@ -33,6 +35,10 @@ import type { PartyMember } from "@/types/party.types";
 export function useSoloPlaceMap(input: {
   placeId: MaybeRefOrGetter<string | null>;
   member: MaybeRefOrGetter<PartyMember>;
+  /** The rest of the party who sit at the table: seated and drawn around the played character, never moved by the player. */
+  party?: MaybeRefOrGetter<readonly PartyMember[]>;
+  /** The people at the place: drawn as read-only tokens in the party's room. */
+  here?: MaybeRefOrGetter<readonly SceneNpc[]>;
   busy: MaybeRefOrGetter<boolean>;
   onGo: (place: { id: string; name: string }) => void;
 }) {
@@ -77,13 +83,15 @@ export function useSoloPlaceMap(input: {
   // moved the party seats it in the room on the server (`partyMoveIo.ts`), so the token follows that; this only seats
   // a character the campaign has no square for yet, and writes the player's own moves inside the room.
   const member = computed(() => toValue(input.member));
-  const sizeOf = usePartyTokenSizes(() => [member.value]);
+  // The played character first: `tokens[0]` is theirs, the only one the player may move.
+  const sitting = computed(() => [member.value, ...(input.party ? toValue(input.party) : [])]);
+  const sizeOf = usePartyTokenSizes(() => sitting.value);
   const frame = ref<ExploreFrame | null>(null);
   const roomCells = computed(() => (surface.value ? roomBattleCells(regions.value, surface.value.calibration) : null));
   const roomIndex = computed(() => (surface.value ? roomCellIndex(regions.value, surface.value.calibration) : new Map<CellKey, string>()));
   const { tokens, place } = useExploreParty({
     siteId: siteRef,
-    members: () => (surface.value && siteRef.value !== "" ? [member.value] : undefined),
+    members: () => (surface.value && siteRef.value !== "" ? sitting.value : undefined),
     roomCells,
     roomOrder: roomIds,
     partyRoomId: currentRoomId,
@@ -92,6 +100,15 @@ export function useSoloPlaceMap(input: {
     sizeOf,
   });
   const selectedId = computed(() => tokens.value[0]?.instance_id ?? null);
+
+  // The people at the place stand in the party's room on the squares the party leaves free. Not stored: worked out
+  // afresh from who is here, in a stable order, so nothing about them can disagree with the DM's own screen.
+  const onlookers = computed(() => {
+    const cells = currentRoomId.value === null ? undefined : roomCells.value?.get(currentRoomId.value);
+    const npcs = input.here ? toValue(input.here) : [];
+    if (!cells || npcs.length === 0) return [];
+    return onlookerTokens(npcs, seatOnlookers({ ids: npcs.map((n) => n.id), roomCells: cells, standing: tokens.value }));
+  });
 
   /** The map handed a move: inside the current room (or open ground) the token goes there; another room is the story's to take. */
   function onMove(moved: Record<string, ExploreCell>) {
@@ -148,6 +165,7 @@ export function useSoloPlaceMap(input: {
     reachable,
     fogGlimpsed,
     tokens,
+    onlookers,
     selectedId,
     roomLabels,
     fogMask,

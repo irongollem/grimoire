@@ -5,6 +5,10 @@ import { parseSky, type Sky } from "../_shared/agent/sky.ts";
 import type { TurnBudget } from "../_shared/agent/fightChange.ts";
 import { parseRollAnswer, type RollAnswer } from "../_shared/agent/playerRoll.ts";
 import { UUID_RE } from "../_shared/agent/parse.ts";
+import { isPresence, type Presence } from "../../../src/aiTable/public/seats.ts";
+
+/** The most seats one request names: a party is a handful, and this only stops an unbounded map becoming rows. */
+export const SEATS_MAX = 50;
 
 /** The longest message a player may send. */
 export const MAX_MESSAGE_CHARS = 4000;
@@ -28,6 +32,12 @@ export interface AgentTurnBody {
    * the table's own row afterwards). Refused together with `sessionId`, like the two above.
    */
   narratorVoice?: "male" | "female";
+  /**
+   * Who sits at a NEW conversation besides the played character: away, there, or speaking, by party member id
+   * (`src/aiTable/public/seats.ts`). Refused together with `sessionId`, like the choices above. A member the request
+   * leaves out takes the default seat.
+   */
+  seats?: Record<string, Presence>;
   message: string;
   /** Enter says it aloud, Alt+Enter does it: the player chooses, nothing guesses from the wording. */
   /** `correct`: the player overrules what was told ("That's not what happened"); what they write is true from now on. */
@@ -140,11 +150,24 @@ export function parseBody(raw: unknown): { ok: true; body: AgentTurnBody } | { o
     if (typeof r.characterId !== "string" || !UUID_RE.test(r.characterId) || r.sessionId !== undefined) return { ok: false };
   }
   if (r.narratorVoice !== undefined && ((r.narratorVoice !== "male" && r.narratorVoice !== "female") || r.sessionId !== undefined)) return { ok: false };
+  let seats: Record<string, Presence> | undefined;
+  if (r.seats !== undefined) {
+    const raw = r.seats;
+    if (typeof raw !== "object" || raw === null || Array.isArray(raw) || r.sessionId !== undefined) return { ok: false };
+    const entries = Object.entries(raw as Record<string, unknown>);
+    if (entries.length > SEATS_MAX) return { ok: false };
+    seats = {};
+    for (const [id, presence] of entries) {
+      if (!UUID_RE.test(id) || !isPresence(presence)) return { ok: false };
+      seats[id] = presence;
+    }
+  }
   return {
     ok: true,
     body: {
       campaignId: r.campaignId, sessionId: r.sessionId, startLocationId: r.startLocationId, characterId: r.characterId,
       ...(r.narratorVoice === undefined ? {} : { narratorVoice: r.narratorVoice }),
+      ...(seats === undefined ? {} : { seats }),
       message, mode: r.mode, ...(roll === undefined ? {} : { roll }), ...(opening ? { opening: true as const } : {}),
       ...(aftermath ? { aftermath: true as const } : {}),
       ...(helperTurn === undefined ? {} : { helperTurn }),

@@ -26,6 +26,33 @@ export interface StoredSitting {
   pressure: TablePressure | null;
   /** The roll the table is waiting for; never the number to beat. */
   pending_roll: RollAsk | null;
+  /** A turn of this sitting is being answered on the server right now, by this tab or another or one that was left behind (#1401). */
+  turn_running: boolean;
+}
+
+/**
+ * How long a started turn counts as running. The same limit as the server's (`TURN_STALE_MS` in
+ * `supabase/functions/agent-turn/turnRun.ts`, which has the reason): a turn that died without clearing its mark must
+ * not keep the page waiting for ever.
+ */
+export const TURN_STALE_MS = 8 * 60_000;
+/** How often a sitting whose turn is still being answered is read again. */
+export const TURN_POLL_MS = 2000;
+
+/** Whether a stored `turn_started_at` is a turn still being answered at `now`. */
+export function turnStillRunning(startedAt: string | null, now: number): boolean {
+  if (startedAt === null) return false;
+  const started = Date.parse(startedAt);
+  return Number.isFinite(started) && now - started < TURN_STALE_MS;
+}
+
+/**
+ * The poll while a turn is answered elsewhere. A sanctioned poll (CLAUDE.md "Live Data": progress of a server job
+ * the user started; no ring covers it): a FUNCTION that is `false` the moment the turn has settled, so an idle
+ * sitting sends nothing.
+ */
+export function turnPollInterval(stored: StoredConversation | undefined): number | false {
+  return stored !== undefined && stored.sitting.turn_running ? TURN_POLL_MS : false;
 }
 
 export interface StoredConversation {
@@ -65,7 +92,7 @@ export function useTableConversation(sessionId: MaybeRefOrGetter<string | null>,
       const [sitting, turns, facts, board] = await Promise.all([
         supabase
           .from("agent_sessions")
-          .select("id, party_member_id, scene_location_id, credits_spent, left_at, created_at, updated_at, pressure_clock_id, pending_roll, fight_encounter_id")
+          .select("id, party_member_id, scene_location_id, credits_spent, left_at, created_at, updated_at, pressure_clock_id, pending_roll, fight_encounter_id, turn_started_at")
           .eq("id", id)
           .eq("user_id", user)
           .eq("campaign_id", campaign)
@@ -88,10 +115,11 @@ export function useTableConversation(sessionId: MaybeRefOrGetter<string | null>,
       if (board.error) throw board.error;
       if (!sitting.data) throw new Error("This sitting could not be found in this campaign.");
       // The stored request also holds the number to beat: only what `parseRollAsk` keeps goes on.
-      const { pressure_clock_id: clockId, pending_roll: storedRoll, fight_encounter_id: fightId, ...row } = sitting.data as Omit<StoredSitting, "pressure" | "pending_roll" | "fight"> & {
+      const { pressure_clock_id: clockId, pending_roll: storedRoll, fight_encounter_id: fightId, turn_started_at: turnStartedAt, ...row } = sitting.data as Omit<StoredSitting, "pressure" | "pending_roll" | "fight" | "turn_running"> & {
         pressure_clock_id: string | null;
         pending_roll: unknown;
         fight_encounter_id: string | null;
+        turn_started_at: string | null;
       };
       // The fight the sitting is waiting on, by name, so a reload still offers the way to it. Named in the campaign.
       let fight: TableFight | null = null;
@@ -108,7 +136,7 @@ export function useTableConversation(sessionId: MaybeRefOrGetter<string | null>,
         pressure = parseTablePressure(clock.data);
       }
       return {
-        sitting: { ...row, pressure, fight, pending_roll: parseRollAsk(storedRoll) },
+        sitting: { ...row, pressure, fight, pending_roll: parseRollAsk(storedRoll), turn_running: turnStillRunning(turnStartedAt, Date.now()) },
         // The facts follow the story: a turn carries no time of its own to interleave them by, and a fact is not a
         // line anyone said, so they gather at the foot of what was already played, before anything new.
         items: [...storyFromTurns(turns.data as StoredTurn[], keptLinesOf(board.data ?? [])), ...factItems(facts.data)],
@@ -116,6 +144,8 @@ export function useTableConversation(sessionId: MaybeRefOrGetter<string | null>,
       };
     },
     enabled: () => !!toValue(sessionId) && !!toValue(campaignId) && !!userId.value,
+    // Read again only while a turn is answered elsewhere (`turnPollInterval`): the stored story then shows the kept turn.
+    refetchInterval: (query) => turnPollInterval(query.state.data),
     staleTime: Infinity,
     gcTime: 0,
     refetchOnWindowFocus: false,

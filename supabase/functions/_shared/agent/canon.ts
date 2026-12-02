@@ -26,8 +26,12 @@ export const LOOKUP_ENTRY_CHARS = 700;
 export const LOOKUP_HITS_MAX = 5;
 /** Lookups in one turn: each costs an embedding. */
 export const LOOKUPS_PER_TURN = 4;
-/** The last sitting's chronicle entry, as it is put in the standing instructions. */
-export const PREVIOUSLY_MAX = 600;
+/**
+ * The last sitting's chronicle entry, as it is put in the standing instructions. Room for a whole sitting's summary
+ * (`agent-leave` writes one of up to `SUMMARY_RESULT_CHARS`, 1,500) and the start of its facts: at 600 the next
+ * sitting read only the first few sentences of what happened (2 Dec 2026).
+ */
+export const PREVIOUSLY_MAX = 2_000;
 
 /** The parts the Narrator may look up. Never `secret`: it gets a secret's clues where the party stands, never its statement. */
 export const LOOKUP_PARTS = ["truth", "force", "question", "lore", "backstory", "premise"] as const;

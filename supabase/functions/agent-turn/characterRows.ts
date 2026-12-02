@@ -1,4 +1,5 @@
 // Rules about the characters the table speaks for and makes up (NPCs and party members), apart from the queries.
+import { aiMaySpeak, allowedPresence, defaultPresence, type Presence, type SpeechConsent } from "../../../src/aiTable/public/seats.ts";
 import { COMPANIONS_MAX, type Companion } from "../_shared/agent/companions.ts";
 import { audienceFromMembers } from "../_shared/audience.ts";
 import { shownNpcName } from "../_shared/npcProfile.ts";
@@ -68,13 +69,17 @@ export function companionMemoriesText(newestFirst: readonly Row[]): string {
   return memories.length === 0 ? "" : `What you remember of this story so far:\n${memories.join("\n")}`;
 }
 
-/** The party members who join the played one's table: everyone but them, in order, no more than `COMPANIONS_MAX`. */
-export function companionRows(rows: readonly Row[], playedId: string | null): Row[] {
-  return rows.filter((row) => row.id !== playedId).slice(0, COMPANIONS_MAX);
+/** The columns `aiMaySpeak` reads, for every query that decides whether a party member speaks. */
+export const AI_SPEAKS_COLUMNS = "ai_speaks, is_dm_managed, owner_user_id";
+
+/** A party member's row as the consent rule reads it (`src/aiTable/public/seats.ts`). */
+export function consentOf(row: Row, claimed: boolean): SpeechConsent {
+  return { aiSpeaks: row.ai_speaks === true, dmManaged: row.is_dm_managed === true, owned: typeof row.owner_user_id === "string", claimed };
 }
 
-export function asCompanion<T extends object>(member: T, row: Row): T & Pick<Companion, "aiSpeaks"> {
-  return { ...member, aiSpeaks: row.ai_speaks === true };
+/** `claimed`: a member of the campaign holds this character (`campaign_members.party_member_id`). */
+export function asCompanion<T extends object>(member: T, row: Row, claimed: boolean): T & Pick<Companion, "aiSpeaks"> {
+  return { ...member, aiSpeaks: aiMaySpeak(consentOf(row, claimed)) };
 }
 
 /** Whether a character's id is a character, or a party member, of this campaign decides where its memory is filed. */
@@ -100,4 +105,47 @@ export function memoryRowsFor(input: {
     // What one of the party lived through while their player was away: theirs to read when they are back.
     memberRows: input.memories.filter((m) => input.memberIds.has(m.characterId)).map((m) => ({ party_member_id: m.characterId, ...common(m) })),
   };
+}
+
+/**
+ * The party members who join the played one's table at this sitting, and whether each speaks for themselves: everyone
+ * but the played one and those whose seat says away, in order, no more than `COMPANIONS_MAX`. The cap counts only
+ * who is there, so an away member does not take a place from someone present. A member with no seat (a sitting from
+ * before seats) takes the default one, so an old conversation reads as it did.
+ */
+export function seatedCompanionRows(
+  rows: readonly Row[],
+  playedId: string | null,
+  claimedIds: ReadonlySet<string>,
+  seats: ReadonlyMap<string, Presence>,
+): Array<{ row: Row; aiSpeaks: boolean }> {
+  return rows
+    .filter((row) => row.id !== playedId)
+    .flatMap((row) => {
+      const consent = consentOf(row, claimedIds.has(row.id as string));
+      const presence = allowedPresence(seats.get(row.id as string) ?? defaultPresence(consent), consent);
+      return presence === "absent" ? [] : [{ row, aiSpeaks: presence === "speaking" }];
+    })
+    .slice(0, COMPANIONS_MAX);
+}
+
+/**
+ * The seat rows of a new sitting: one per party member of the campaign but the played one, each the player's choice
+ * kept within what the member's player allows (speaking for someone who has not consented is there, not speaking).
+ */
+export function seatRows(input: {
+  sessionId: string;
+  userId: string;
+  members: readonly Row[];
+  claimedIds: ReadonlySet<string>;
+  playedId: string | null;
+  chosen: Readonly<Record<string, Presence>> | undefined;
+}): Row[] {
+  return input.members
+    .filter((m) => m.id !== input.playedId)
+    .map((m) => {
+      const consent = consentOf(m, input.claimedIds.has(m.id as string));
+      const presence = allowedPresence(input.chosen?.[m.id as string] ?? defaultPresence(consent), consent);
+      return { session_id: input.sessionId, party_member_id: m.id, user_id: input.userId, presence };
+    });
 }

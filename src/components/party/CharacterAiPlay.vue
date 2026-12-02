@@ -5,8 +5,10 @@
     <AppCheckbox
       v-if="canSet"
       :model-value="member.ai_speaks === true"
-      :label="`The AI may speak for ${member.name} when ${whose} away`"
-      :hint="`At a table the Narrator runs, ${member.name} is then given lines of their own, from what this sheet says of them. Without it ${member.name} is still there and only acts: the Narrator tells what they do and gives them no words.`"
+      :label="nobodyPlays ? `The AI may speak for ${member.name} in the campaign chat` : `The AI may speak for ${member.name} when ${whose} away`"
+      :hint="nobodyPlays
+        ? `Nobody plays ${member.name}, so at a table the Narrator runs ${member.name} always has lines of their own, from what this sheet says of them. This lets the AI answer as ${member.name} in the campaign chat as well.`
+        : `At a table the Narrator runs, ${member.name} is then given lines of their own, from what this sheet says of them. Without it ${member.name} is still there and only acts: the Narrator tells what they do and gives them no words.`"
       :disabled="saving"
       data-testid="character-ai-speaks"
       @update:model-value="set"
@@ -55,6 +57,9 @@ const { member, canSet = false, canPlay = false, own = false } = defineProps<{
 }>();
 
 const whose = computed(() => (own ? "I am" : "their player is"));
+// The Dungeon Master sets the switch only for a character nobody has claimed (`PartyMemberForm`): no one else's word is
+// needed for the table then, so the switch only reaches the campaign chat (`aiMaySpeak` in agent-turn).
+const nobodyPlays = computed(() => canSet && !own);
 const memories = usePartyMemberMemories(() => member.id, () => member.campaign_id);
 const lived = computed(() => memories.data.value ?? []);
 

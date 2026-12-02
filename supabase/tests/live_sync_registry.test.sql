@@ -124,6 +124,7 @@ insert into live_sync_exempt (name, reason) values
   ('ask_pending_routes',        'Ask Grimoire''s routed turns awaiting a generator (#1253): written and settled only by the server, read only by their owner, and nothing on any page shows them'),
   ('agent_turns',               'the messages of a private conversation with the model (#1205): written once by the server, read only by their owner'),
   ('agent_board_lines',         'what the board of a fight wrote into a private conversation (#1021): written once by its owner''s own page, which already shows it, and read back only when the sitting is reopened'),
+  ('agent_session_seats',       'who of the party sits at a private sitting (2 Dec 2026): written once by agent-turn when the sitting begins, from the choice the owner''s own page already holds, and read only by that owner'),
   ('image_generation_jobs',     'server job progress, awaited by row id (waitForRow); not campaign content any member reads'),
   ('document_imports',          'server job progress: the sanctioned poll in useDocumentImport stops when extraction settles'),
   ('tile_pack_generation_runs', 'server job progress: the sanctioned poll in useTilePacks stops when no run is in flight'),

@@ -53,6 +53,17 @@ describe("makeSpeechTools", () => {
     : id === B ? { id: B, shownName: "Bren", profile: "Name: Bren", memories: "" }
     : null;
 
+  // Bug caught (2 Dec 2026): a recorded character named by name was refused and her id demanded; the model miscopied
+  // the uuid, then copied its own slip, and Floss answered "no such character" six times in a row.
+  it("speaks for a recorded character named by name, as that character, with no id to copy", async () => {
+    const r = recorder(["SAYS: Of course, dear."]);
+    const t = makeSpeechTools({ stored: [], loadSpeaker, callModel: r.callModel, findRecorded: async () => [{ id: A, shownName: "Alda" }] });
+    const got = await t.call("speak", { speaker_name: "Alda", happening: "Someone asks for tea." });
+    expect(got.isError).toBe(false);
+    expect(got.lines?.find((l) => l.kind === "spoken")?.speaker).toEqual({ id: A, name: "Alda" });
+    expect(JSON.stringify(r.requests[0])).toContain(SECRET_A);
+  });
+
   it("refuses a name outside the speech tools", async () => {
     const t = makeSpeechTools({ stored: [], loadSpeaker, callModel: recorder([]).callModel });
     expect((await t.call("roll", {})).isError).toBe(true);

@@ -69,6 +69,18 @@
         :on-select="moves.onTokenSelect"
         :on-drag-preview="moves.onDragPreview"
       />
+      <!-- People at the place, at the AI table: drawn, never selected or moved (no onSelect, nothing draggable). -->
+      <BattleMapTokenLayer
+        v-if="onlookers.length > 0 && view.showTokens && imageReady && cellPx > 0"
+        :host-w="hostW"
+        :host-h="hostH"
+        :cell-px="cellPx"
+        :origin-x="gridOrigin.x"
+        :origin-y="gridOrigin.y"
+        :combatants="onlookers"
+        :factions="DEFAULT_FACTIONS"
+        :draggable-instance-ids="NO_TOKENS"
+      />
 
       <PlayMovePath
         v-if="preview && imageReady && cellPx > 0"
@@ -178,6 +190,7 @@ const {
   fogSeen = null,
   doorStates = NO_DOOR_STATES,
   asPlayer = false,
+  onlookers = [],
 } = defineProps<{
   surface: BattleSurface;
   tokens: RunCombatant[];
@@ -199,6 +212,8 @@ const {
    * of hinting at it, the belt holds only Move and Measure in a corner, and the hint about moving a party is left out.
    */
   asPlayer?: boolean;
+  /** People at the place, drawn where they stand and never selected or moved (the AI table's onlookers, 2 Dec 2026). */
+  onlookers?: RunCombatant[];
 }>();
 
 const emit = defineEmits<{
@@ -267,6 +282,8 @@ function imageCellAt(clientX: number, clientY: number): { x: number; y: number }
 // ── Moving: the fight's own rules, with nobody's turn to charge ──────────────
 
 const placed = computed(() => tokens.filter((c) => c.position));
+/** No onlooker can be dragged. */
+const NO_TOKENS: Set<string> = new Set();
 const mapState: MoveMapState = {
   placed,
   monsters: computed<Monster[]>(() => []),

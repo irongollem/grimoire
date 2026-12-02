@@ -44,6 +44,7 @@ import { blocksOf, type StoredTurn, type TurnRow } from "../_shared/agent/transc
 import { NO_SHEETS, type PlayerSheets } from "../../../src/rules/fight/playerSheet";
 import type { CreditLogFields } from "../_shared/credits";
 import type { JudgeRequest, JudgeResult } from "../_shared/typesafe";
+import { stopTurn, TURN_STALE_MS, turnRunning } from "./turnRun";
 import { NO_CANON_HERE, type BroughtOut, type CanonHere, type CanonLookupEntry } from "../_shared/agent/canon";
 import { NO_CHECK_MATERIAL, type CanonCheckMaterial } from "../_shared/agent/canonCheck";
 
@@ -102,7 +103,7 @@ function toolStep(output: number, input: Record<string, unknown> = { expression:
   return step(output, { blocks, stop: "tool_calls" });
 }
 
-type Script = Array<ModelStep | Error | ((request: ModelRequest) => ModelStep)>;
+type Script = Array<ModelStep | Error | ((request: ModelRequest) => ModelStep | Promise<ModelStep>)>;
 
 interface Harness {
   deps: AgentTurnDeps;
@@ -280,6 +281,8 @@ interface Harness {
   facts: Array<{ id: string; campaignId: string; campaignSessionId: string | null; agentSessionId: string; body: string; hidden: boolean; closes: string | null; about: Array<{ type: string; id: string }> }>;
   recordLoads: Array<{ campaignId: string; locationId: string | null; characterIds: string[] }>;
   discards: Array<{ campaignId: string; ids: string[] }>;
+  /** Every claim of the sitting for a turn and every release of it, in order (`turnRun`). */
+  turnMarks: string[];
   script: Script;
 }
 
@@ -294,7 +297,7 @@ function harness(script: Script = [step(600)]): Harness {
     const next = h.script.shift();
     if (!next) throw new Error("script ran out");
     if (next instanceof Error) throw next;
-    return typeof next === "function" ? next(request) : next;
+    return typeof next === "function" ? await next(request) : next;
   };
   const h: Harness = {
     events: [],
@@ -425,6 +428,7 @@ function harness(script: Script = [step(600)]): Harness {
     facts: [],
     recordLoads: [],
     discards: [],
+    turnMarks: [],
     deps: undefined as unknown as AgentTurnDeps,
   };
   const accrue = (sessionId: string, credits: number): number => {
@@ -438,6 +442,30 @@ function harness(script: Script = [step(600)]): Harness {
     loadCampaign: async () => h.state.campaign,
     isDm: async () => h.state.isDm,
     now: () => NOW,
+    // The sitting's own mark of a turn running, kept on the stored row as the database keeps it.
+    turnRun: {
+      pollMs: 5,
+      begin: async (id) => {
+        const row = h.sessions.get(id);
+        if (!row) return false;
+        if (turnRunning(row, NOW)) return false;
+        row.turn_started_at = new Date(NOW).toISOString();
+        row.stop_requested_at = null;
+        h.turnMarks.push(`begin:${id}`);
+        return true;
+      },
+      end: async (id) => {
+        const row = h.sessions.get(id);
+        if (row) row.turn_started_at = null;
+        h.turnMarks.push(`end:${id}`);
+      },
+      requestStop: async (id) => {
+        const row = h.sessions.get(id);
+        if (row) row.stop_requested_at = new Date(NOW).toISOString();
+      },
+      stopRequested: async (id) => (h.sessions.get(id)?.stop_requested_at ?? null) !== null,
+    },
+    saveSeats: async () => {},
     loadCompanions: async (_campaignId, playedId) => h.state.companions.filter((c) => c.id !== playedId),
     findHazard: async (_campaignId, name) => h.state.hazards.find((k) => k.name.toLowerCase() === name.toLowerCase()) ?? null,
     makeHazard: async (_ctx, hazard) => {
@@ -2628,14 +2656,17 @@ describe("a recorded character is played as themselves, where the party is", () 
   const call = (name: string, input: Record<string, unknown>): ModelStep =>
     step(100, { blocks: [{ type: "tool_call", id: "s1", name, input }], stop: "tool_calls" });
 
-  it("refuses a nameless stand-in for someone with a record, and makes no call for them", async () => {
-    const h = harness([call("speak", { speaker_name: "Honeycomb", manner: "sweet", happening: "A stranger asks about the promise." }), step(200)]);
+  // Bug caught: someone with a record played as a nameless stand-in with none of her memories (16 Nov 2026); and,
+  // since 2 Dec 2026, her name refused and her id demanded, which the model miscopied until she could not speak at all.
+  it("plays someone with a record named by name as themselves, never as a stand-in", async () => {
+    const h = harness([
+      call("speak", { speaker_name: "Honeycomb", manner: "sweet", happening: "A stranger asks about the promise." }),
+      step(300, { blocks: [{ type: "text", text: "SAYS: I keep my promises." }] }),
+      step(200),
+    ]);
     await play(h);
-    // Two narrator calls and no third: the stand-in was never given a voice.
-    expect(h.modelCalls()).toBe(2);
-    const answer = JSON.stringify(h.requests[1].messages);
-    expect(answer).toContain(HONEYCOMB);
-    expect(h.events.some((e) => e.type === "line")).toBe(false);
+    const line = h.events.find((e) => e.type === "line") as { line: { speaker: { id: string | null } } } | undefined;
+    expect(line?.line.speaker.id).toBe(HONEYCOMB);
   });
 
   it("refuses a narrator-written deed for someone with a record named only by name", async () => {
@@ -5119,5 +5150,145 @@ describe("the name check", () => {
     h.deps.judgeNarration = nameJudge(0.9).judge;
     await play(h, { body: MOVE, nameCheck: true });
     expect(h.nameLookups).toHaveLength(0);
+  });
+});
+
+describe("seats of a new sitting", () => {
+  const START = { campaignId: CAMPAIGN, message: "I look around.", mode: "do" };
+  const MEMBER = "00000000-0000-4000-8000-0000000000d1";
+
+  // Bug caught: the door page's choice of who sits never reaching the table, or being written again on every turn.
+  it("are saved once with the new sitting, with what the player chose, and not again on a turn that follows", async () => {
+    const h = harness();
+    const saved: Array<Record<string, string> | undefined> = [];
+    h.deps.saveSeats = async (input) => {
+      saved.push(input.chosen);
+    };
+    expect(await play(h, { body: { ...START, seats: { [MEMBER]: "absent" } } })).toBeNull();
+    existingSession(h);
+    expect(await play(h, { body: { ...START, sessionId: SESSION } })).toBeNull();
+    expect(saved).toEqual([{ [MEMBER]: "absent" }]);
+  });
+
+  // Bug caught: a failure to write seats failing the player's turn.
+  it("never fail the turn when they cannot be written", async () => {
+    const h = harness();
+    h.deps.saveSeats = async () => {
+      throw new Error("down");
+    };
+    expect(await play(h, { body: START })).toBeNull();
+  });
+});
+
+// A turn belongs to the server, not to the tab that sent it (#1401 story 1, 2 Dec 2026): the sitting shows it running,
+// refuses a second one, and ends it only on an explicit Stop request.
+describe("a turn the server owns", () => {
+  const CONTINUE = { campaignId: CAMPAIGN, sessionId: SESSION, message: "go", mode: "say" };
+  const markOf = (h: Harness) => h.sessions.get(SESSION)?.turn_started_at;
+  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  it("shows the sitting as answering while the model works, and not after the turn is kept", async () => {
+    const seen: Array<string | null | undefined> = [];
+    const h = harness([() => (seen.push(markOf(h)), step(600))]);
+    existingSession(h);
+    await play(h, { body: CONTINUE });
+    // Bug caught: a page that returns mid-turn finds no mark and offers a composer over a turn still running.
+    expect(seen).toEqual([new Date(NOW).toISOString()]);
+    expect(markOf(h)).toBeNull();
+    expect(h.turnMarks).toEqual([`begin:${SESSION}`, `end:${SESSION}`]);
+  });
+
+  it("clears the mark when the turn fails", async () => {
+    const h = harness([new Error("provider down")]);
+    existingSession(h);
+    await play(h, { body: CONTINUE });
+    // Bug caught: the clear lived only on the kept path, so one failed turn locked the sitting until it went stale.
+    expect(last(h)).toMatchObject({ type: "error" });
+    expect(markOf(h)).toBeNull();
+  });
+
+  it("refuses a second turn while one is running, before the model is called", async () => {
+    const h = harness();
+    existingSession(h, { turn_started_at: new Date(NOW - 60_000).toISOString() });
+    // Bug caught: two turns of one sitting answering at once, each saving over the other's seq.
+    expect(await play(h, { body: CONTINUE })).toEqual({ status: 409, error: "turn_running" });
+    expect(h.modelCalls()).toBe(0);
+    expect(h.reserved).toEqual([]);
+  });
+
+  it("takes over a mark old enough that its turn must have died", async () => {
+    const h = harness();
+    existingSession(h, { turn_started_at: new Date(NOW - TURN_STALE_MS - 1).toISOString() });
+    // Bug caught: a turn that crashed without clearing its mark would lock the sitting for ever.
+    expect(await play(h, { body: CONTINUE })).toBeNull();
+    expect(last(h)).toMatchObject({ type: "done" });
+  });
+
+  it("still counts a mark one millisecond short of the stale limit as running", () => {
+    // Boundary of the rule: stale is "older than the limit", so one millisecond younger is running.
+    const at = (age: number) => ({ turn_started_at: new Date(NOW - age).toISOString() });
+    expect(turnRunning(at(TURN_STALE_MS - 1), NOW)).toBe(true);
+    expect(turnRunning(at(TURN_STALE_MS), NOW)).toBe(false);
+    expect(turnRunning({ turn_started_at: null }, NOW)).toBe(false);
+  });
+
+  it("does not call the model when another turn claimed the sitting first", async () => {
+    const h = harness();
+    existingSession(h);
+    const deps = { ...h.deps, turnRun: { ...h.deps.turnRun, begin: async () => false } };
+    h.deps = deps;
+    await play(h, { body: CONTINUE });
+    // Bug caught: two turns sent at once both passed the read in admission and both ran.
+    expect(h.modelCalls()).toBe(0);
+    expect(last(h)).toMatchObject({ type: "error" });
+    expect(h.turnMarks).toEqual([]);
+  });
+
+  it("ends the turn where it is when Stop is requested, keeps what was said and charges for it", async () => {
+    const h = harness([
+      async () => {
+        await stopTurn({ userId: DM, sessionId: SESSION, deps: { loadSession: h.deps.loadSession, now: h.deps.now, turnRun: h.deps.turnRun } });
+        await sleep(40);
+        return toolStep(600);
+      },
+    ]);
+    existingSession(h, {}, 0.5);
+    await play(h, { body: CONTINUE });
+    // Bug caught: Stop as a request that nothing reads, so the turn ran on and billed in full.
+    expect(last(h)).toMatchObject({ type: "done", end: "aborted", credits: 1 });
+    expect(h.appends).toHaveLength(1);
+    expect(markOf(h)).toBeNull();
+  });
+
+  describe("the Stop request", () => {
+    const stopDeps = (h: Harness) => ({ loadSession: h.deps.loadSession, now: h.deps.now, turnRun: h.deps.turnRun });
+
+    it("is not found for someone else's sitting, and writes nothing", async () => {
+      const h = harness();
+      existingSession(h, { user_id: OTHER, turn_started_at: new Date(NOW - 1000).toISOString() });
+      // Bug caught: anyone who learns a sitting's id could stop another player's turn.
+      expect(await stopTurn({ userId: DM, sessionId: SESSION, deps: stopDeps(h) })).toEqual({ status: 404, error: MESSAGES.notFound });
+      expect(h.sessions.get(SESSION)?.stop_requested_at ?? null).toBeNull();
+    });
+
+    it("marks the running turn for the owner", async () => {
+      const h = harness();
+      existingSession(h, { turn_started_at: new Date(NOW - 1000).toISOString() });
+      expect(await stopTurn({ userId: DM, sessionId: SESSION, deps: stopDeps(h) })).toBeNull();
+      expect(h.sessions.get(SESSION)?.stop_requested_at).not.toBeNull();
+    });
+
+    it("leaves a sitting with no turn running alone", async () => {
+      const h = harness();
+      existingSession(h);
+      expect(await stopTurn({ userId: DM, sessionId: SESSION, deps: stopDeps(h) })).toBeNull();
+      // Bug caught: a late Stop marked an idle sitting, and the next turn read it as its own.
+      expect(h.sessions.get(SESSION)?.stop_requested_at ?? null).toBeNull();
+    });
+
+    it("refuses an id that is not a uuid before reading anything", async () => {
+      const h = harness();
+      expect(await stopTurn({ userId: DM, sessionId: "not-an-id", deps: stopDeps(h) })).toEqual({ status: 400, error: MESSAGES.badBody });
+    });
   });
 });

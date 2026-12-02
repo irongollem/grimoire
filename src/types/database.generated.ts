@@ -192,6 +192,48 @@ export type Database = {
           },
         ]
       }
+      agent_session_seats: {
+        Row: {
+          created_at: string
+          party_member_id: string
+          presence: string
+          session_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          party_member_id: string
+          presence: string
+          session_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          party_member_id?: string
+          presence?: string
+          session_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agent_session_seats_party_member_id_fkey"
+            columns: ["party_member_id"]
+            isOneToOne: false
+            referencedRelation: "party_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agent_session_seats_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "agent_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       agent_sessions: {
         Row: {
           cache_read_tokens: number
@@ -217,9 +259,11 @@ export type Database = {
           provider: string
           pursuit_encounter_id: string | null
           scene_location_id: string | null
+          stop_requested_at: string | null
           summary: string | null
           summary_through_seq: number
           title: string | null
+          turn_started_at: string | null
           updated_at: string
           user_id: string
         }
@@ -247,9 +291,11 @@ export type Database = {
           provider: string
           pursuit_encounter_id?: string | null
           scene_location_id?: string | null
+          stop_requested_at?: string | null
           summary?: string | null
           summary_through_seq?: number
           title?: string | null
+          turn_started_at?: string | null
           updated_at?: string
           user_id: string
         }
@@ -277,9 +323,11 @@ export type Database = {
           provider?: string
           pursuit_encounter_id?: string | null
           scene_location_id?: string | null
+          stop_requested_at?: string | null
           summary?: string | null
           summary_through_seq?: number
           title?: string | null
+          turn_started_at?: string | null
           updated_at?: string
           user_id?: string
         }

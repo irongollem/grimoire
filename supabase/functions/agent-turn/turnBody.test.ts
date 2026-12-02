@@ -1,6 +1,6 @@
 import { FOE_MOMENTS as PAGE_FOE_MOMENTS } from "../../../src/aiTable/public/foeLine";
 import { describe, expect, it } from "vitest";
-import { FOE_MOMENTS, parseBody, playerText } from "./turnBody";
+import { FOE_MOMENTS, parseBody, playerText, SEATS_MAX } from "./turnBody";
 
 describe("a question to the Dungeon Master", () => {
   // Bug caught live (17 Nov 2026): "am I alone here now?" could only be sent as words the character says, and was
@@ -113,5 +113,31 @@ describe("listening while the characters go on", () => {
     ["anything but a literal true", { ...base, listening: "yes" }],
   ])("is refused with %s", (_what, body) => {
     expect(parseBody(body)).toEqual({ ok: false });
+  });
+});
+
+describe("seats of a new sitting", () => {
+  const base = { campaignId: "00000000-0000-4000-8000-0000000000c1", message: "", opening: true, mode: "do" };
+  const id = "00000000-0000-4000-8000-0000000000d1";
+  it("are read for a new conversation", () => {
+    expect(parseBody({ ...base, seats: { [id]: "absent" } })).toMatchObject({ ok: true, body: { seats: { [id]: "absent" } } });
+  });
+  // Bug caught: seats changing a conversation under way (who sits is chosen once, at the door).
+  it("are refused with a sessionId", () => {
+    const withSession = { ...base, opening: undefined, message: "hi", sessionId: "00000000-0000-4000-8000-0000000000a1", seats: { [id]: "absent" } };
+    expect(parseBody(withSession).ok).toBe(false);
+  });
+  // Bug caught: a made-up presence or a non-id key reaching the seat table.
+  it.each([
+    ["an unknown presence", { [id]: "asleep" }],
+    ["a key that is not an id", { nobody: "absent" }],
+    ["a list", [id]],
+  ])("are refused with %s", (_what, seats) => {
+    expect(parseBody({ ...base, seats }).ok).toBe(false);
+  });
+  // Bug caught: an unbounded map written as rows.
+  it("are refused beyond the party's size", () => {
+    const many = Object.fromEntries(Array.from({ length: SEATS_MAX + 1 }, (_, i) => [`00000000-0000-4000-8000-${String(i).padStart(12, "0")}`, "present"]));
+    expect(parseBody({ ...base, seats: many }).ok).toBe(false);
   });
 });

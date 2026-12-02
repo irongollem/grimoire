@@ -25,6 +25,8 @@ export function sessionRow(row: Row): SessionRow {
     pending_roll: parsePendingRoll(row.pending_roll),
     fight_encounter_id: (row.fight_encounter_id as string | null) ?? null,
     pursuit_encounter_id: (row.pursuit_encounter_id as string | null) ?? null,
+    turn_started_at: (row.turn_started_at as string | null) ?? null,
+    stop_requested_at: (row.stop_requested_at as string | null) ?? null,
   };
 }
 

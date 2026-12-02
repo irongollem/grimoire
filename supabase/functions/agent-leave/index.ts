@@ -7,6 +7,10 @@ import { serve } from "std/http/server.ts";
 import { createClient } from "@supabase/supabase-js";
 import { withCors } from "../_shared/cors.ts";
 import { setPressureClock } from "../_shared/agent/pressureClock.ts";
+import { resolveAgentProvider, loadModelPrice, loadAgentCalibration } from "../_shared/agent/providerIo.ts";
+import { saveAgentSummary } from "../_shared/agent/conversation/turnStore.ts";
+import { withCreditHold } from "../_shared/pipeline/creditHold.ts";
+import { summariseSitting, SITTING_SUMMARY_REASON, type SittingSummaryDeps } from "./sittingSummary.ts";
 import { leaveTable, type AgentLeaveDeps, type LeaveSession } from "./handler.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -39,7 +43,7 @@ serve(withCors(async (req: Request) => {
     async loadSession(sessionId): Promise<LeaveSession | null> {
       const { data, error } = await admin
         .from("agent_sessions")
-        .select("id, user_id, campaign_id, provider, model, campaign_session_id, opened_play_session, party_member_id")
+        .select("id, user_id, campaign_id, provider, model, campaign_session_id, opened_play_session, party_member_id, summary, summary_through_seq")
         .eq("id", sessionId)
         .maybeSingle();
       if (error) throw error;
@@ -53,6 +57,8 @@ serve(withCors(async (req: Request) => {
           campaign_session_id: (data.campaign_session_id as string | null) ?? null,
           opened_play_session: data.opened_play_session === true,
           party_member_id: (data.party_member_id as string | null) ?? null,
+          summary: (data.summary as string | null) ?? null,
+          summary_through_seq: Number(data.summary_through_seq),
         }
         : null;
     },
@@ -117,6 +123,37 @@ serve(withCors(async (req: Request) => {
       if (rows.length === 0) return;
       const { error } = await admin.from("npc_memories").insert(rows);
       if (error) throw error;
+    },
+
+    // The platform's text provider (the same one the table's turns use), the model's price, what a credit is worth,
+    // and a hold of one credit on the caller: a sitting's summary is a few cents at most, and the whole credits it
+    // crosses are charged after the hold is released (`withCreditHold`). The caller's credits, never the platform's.
+    async summariseSitting(session, turns, playerName) {
+      const resolved = await resolveAgentProvider(admin);
+      const withHold: SittingSummaryDeps["withHold"] = async (work) => {
+        let ran = false;
+        const response = await withCreditHold(admin, { payerId: user.id, reason: SITTING_SUMMARY_REASON, cost: 1 }, async (hold) => {
+          ran = true;
+          await work(hold);
+          return new Response(null, { status: 204 });
+        });
+        // A refused hold answers with its own error response and never runs the work.
+        return ran && response.ok;
+      };
+      return summariseSitting({
+        // The model that actually answers, so its price is the one read.
+        model: resolved === null ? session.model : resolved.provider.model,
+        session,
+        turns,
+        playerName,
+        deps: {
+          callModel: resolved === null ? null : resolved.provider.callModel,
+          loadPrice: (model) => loadModelPrice(admin, model),
+          loadCalibration: () => loadAgentCalibration(admin),
+          saveSummary: (input) => saveAgentSummary(admin, input),
+          withHold,
+        },
+      });
     },
 
     loadFacts: (sessionId) => loadSittingFacts(supabase, sessionId),

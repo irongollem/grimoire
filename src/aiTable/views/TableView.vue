@@ -55,7 +55,7 @@
             <!-- Outside a fight the place's own map stays there: "you are always somewhere". It is mounted even
                  while hidden, because it is what finds out whether the place has a map at all. -->
             <div v-if="member && !inFight && !hasLeft" v-show="placeHasMap" :class="mapBoxClass" data-testid="solo-place-map">
-              <SoloPlaceMap :place-id="sceneId" :member="member" :busy="turn.running.value || asked !== null" @go="onGo" @has-map="(shown) => (placeHasMap = shown)" />
+              <SoloPlaceMap :place-id="sceneId" :member="member" :party="atTable" :here="scene.here.data.value ?? []" :busy="turn.busy.value || asked !== null" @go="onGo" @has-map="(shown) => (placeHasMap = shown)" />
               <AppButton variant="ghost" size="icon-sm" :icon="mapLarge ? IconMinimize : IconMaximize" :tooltip="mapLarge ? 'Back to the story' : 'Larger map'" :aria-label="mapLarge ? 'Make the map small again' : 'Make the map larger'" :class="['absolute top-2 right-2 z-10', CARD_OVERLAY_ACTION, 'text-white hover:text-white']" data-testid="solo-map-size" @click="mapLarge = !mapLarge" />
             </div>
             <SoloStory
@@ -64,7 +64,7 @@
               :portraits="portraits"
               :character="characterName"
               :failure="turn.failure.value"
-              :running="turn.running.value"
+              :running="turn.busy.value"
               :doing="turn.doing.value"
               :voices="voice.parts.value"
               @replay="onReplay"
@@ -82,7 +82,7 @@
                 :offers="check?.offers"
                 :dice="check?.dice"
                 :floor="check?.floor"
-                :busy="turn.running.value"
+                :busy="turn.busy.value"
                 @roll="(answer) => sendTurn(ROLL_MODE, '', answer)"
               />
               <!-- The characters are about to go on talking among themselves: said once, with the way to take the floor. -->
@@ -95,7 +95,7 @@
               <SoloComposer
                 v-else
                 :character="characterName"
-                :running="turn.running.value"
+                :running="turn.busy.value"
                 :fight="composerFight"
                 :can-correct="turns > 0"
                 @submit="onSubmit"
@@ -112,7 +112,7 @@
                under it: whoever is in the room and not in the fight is still there, and vanished from the page when
                the list took the whole column. -->
           <div :id="FIGHT_SLOTS.roster" :class="inFight ? 'border-b border-border' : ''" />
-          <SoloScene :place-id="sceneId" :place-name="scene.place.data.value?.name ?? null" :here="scene.here.data.value ?? []" :pressure="hasLeft ? null : pressure" :after="after" :place-summary="placeSummary" :recorded="recorded" />
+          <SoloScene :place-id="sceneId" :place-name="scene.place.data.value?.name ?? null" :here="scene.here.data.value ?? []" :party="atTable" :pressure="hasLeft ? null : pressure" :after="after" :place-summary="placeSummary" :recorded="recorded" />
         </aside>
       </div>
 
@@ -170,6 +170,7 @@ import { useToast } from "@/composables/useToast";
 import { useTodayWeather, useWeatherHazards } from "@/composables/calendar/useTodayWeather";
 import { tableSky } from "@/aiTable/lib/tableSky";
 import { useTablePlays } from "@/aiTable/composables/useTablePlays";
+import { useTableSeats } from "@/aiTable/composables/useTableSeats";
 import { useTableScene } from "@/aiTable/composables/useTableScene";
 import { TABLE_SESSIONS_KEY } from "@/aiTable/composables/useTableSessions";
 import { useTableSpeech } from "@/aiTable/composables/useTableSpeech";
@@ -246,13 +247,15 @@ async function chooseNarratorVoice(next: NarratorVoice): Promise<void> {
 const { goingOn, writing, stepIn, watchOn } = useTableGoingOn({
   busy: () => inFight.value || asked.value !== null || hasLeft.value,
   speaking: () => voice.speaking.value,
-  running: () => turn.running.value,
+  running: () => turn.busy.value,
   listen: () => turn.listen(),
 });
 
 const turn = useTableTurn({
   campaignId: () => campaignId.value,
   sessionId: openedId(),
+  // A turn the server is still answering that this screen is not reading: the sitting was reopened mid-turn (#1401).
+  runningElsewhere: () => !turn.running.value && conversation.data.value?.sitting.turn_running === true,
   characterId: () => newCharacterId.value,
   startLocationId: () => newPlaceId.value,
   narratorVoice: () => narrator.voice.value,
@@ -283,6 +286,18 @@ const turn = useTableTurn({
 watch(
   () => turn.sessionId.value,
   (id) => (tableId.value = id),
+);
+
+// The turn that was being answered elsewhere has settled and the stored story now holds it: what a turn's end refreshes
+// on this screen (the scene's people, the balance, the list of sittings) is refreshed here too.
+watch(
+  () => conversation.data.value?.sitting.turn_running === true,
+  (now, before) => {
+    if (!before || now) return;
+    scene.refresh();
+    void queryClient.invalidateQueries({ queryKey: ["ai-credit-balance"] });
+    void queryClient.invalidateQueries({ queryKey: [TABLE_SESSIONS_KEY] });
+  },
 );
 
 // The map in its strip above the story, or laid over the whole screen.
@@ -364,6 +379,8 @@ const { member, characterName, after } = usePlayedCharacter({
 const knownPlaces = useSharedLocations();
 const placeSummary = computed(() => placeSummaryFor(knownPlaces.data.value, sceneId.value));
 const check = useTableCheck(member, asked);
+// The rest of the party who sit at this sitting: what the seats say, and everyone for a sitting that has none.
+const { present: atTable } = useTableSeats(() => turn.sessionId.value, () => member.value?.id ?? null);
 
 const { tab, view, tabOptions } = useTableTabs({ showAll, wide, hasSheet: () => member.value !== null, asking: () => asked.value !== null });
 
@@ -373,7 +390,7 @@ const { leaving, offersNew, putOff, leave } = useSittingLifecycle({
   sitting: () => conversation.data.value?.sitting,
   hasLeft: () => hasLeft.value,
   inFight: () => inFight.value,
-  running: () => turn.running.value,
+  running: () => turn.busy.value,
   asking: () => asked.value !== null,
   turns: () => turns.value,
   failure: () => turn.failure.value,

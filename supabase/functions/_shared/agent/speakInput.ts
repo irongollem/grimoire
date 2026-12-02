@@ -20,11 +20,11 @@ export type Volume = (typeof VOLUMES)[number];
 const SPEAKER_PROPERTIES = {
   speaker_id: {
     type: "string",
-    description: "The id of a character with a record in this campaign. Use this or speaker_name, never both.",
+    description: "Only to tell apart two characters with the same name: the id of the one who speaks. Otherwise give speaker_name. Never both.",
   },
   speaker_name: {
     type: "string",
-    description: "The name of someone with no record, for example \"The sweeper\". Use this or speaker_id, never both.",
+    description: "Who speaks, by name: a character with a record is found by the name the party knows them by (\"Floss\"), and someone with no record is named as they are seen (\"The sweeper\"). Use this or speaker_id, never both.",
   },
   present: {
     type: "array",

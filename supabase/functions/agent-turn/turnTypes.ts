@@ -40,6 +40,7 @@ import type { AgentLine, AgentTool, AgentUsage, CallTool, DmRoll } from "../_sha
 import type { JobLedger } from "../_shared/pipeline/creditHold.ts";
 import type { TextScreenIo } from "./campaignTextScreen.ts";
 import type { Refusal } from "../_shared/agent/conversation/gates.ts";
+import type { Presence } from "../../../src/aiTable/public/seats.ts";
 import type { PlayerSheets } from "../../../src/rules/fight/playerSheet.ts";
 
 // Limits of one turn. The player waits on a turn, and a model that loops on tools can spend a lot without saying
@@ -141,6 +142,10 @@ export interface SessionRow {
   updated_at: string;
   /** The roll the narrator asked the player for at the end of the last kept turn; null when none is asked. */
   pending_roll: PendingRoll | null;
+  /** When the turn now being answered began; null when none runs (`turnRun.ts`). Optional like `kind`: a fixture that never set it reads as none. */
+  turn_started_at?: string | null;
+  /** When Stop was pressed on the running turn; the turn reads it and ends there. */
+  stop_requested_at?: string | null;
   /** The encounter this conversation started and is waiting on; null when the story is not in a fight. */
   fight_encounter_id: string | null;
   /** The fight the party got away from whose creatures give chase; null when nobody follows. */
@@ -177,6 +182,12 @@ export interface AgentTurnDeps {
     narratorVoice: "male" | "female" | null;
   }): Promise<SessionRow>;
   /**
+   * Seats the rest of the party at a NEW sitting: one row per party member but the played one, the player's choice
+   * (`body.seats`) kept within what each member's player allows (`agent_session_seats`). The handler logs a failure
+   * and goes on: a table without its seats reads as the default one.
+   */
+  saveSeats(input: { sessionId: string; userId: string; campaignId: string; playedId: string | null; chosen: Record<string, Presence> | undefined }): Promise<void>;
+  /**
    * The campaign's open play session, started if there is none: sitting down at the table is the game being played.
    * `opened` says whether this call started it (false: the DM already had one running and the table joined it), which
    * is what decides at the end whether leaving the table may close it. Null when it could not be opened; the
@@ -185,6 +196,18 @@ export interface AgentTurnDeps {
   openPlaySession(campaignId: string): Promise<{ id: string; opened: boolean } | null>;
   /** The stored rows in reach of a turn (`turnsInReach.ts`): never the whole of a table that has run for months. */
   loadTurns(sessionId: string, summaryThroughSeq: number): Promise<StoredTurn[]>;
+  /**
+   * The sitting's own record of a turn running (`agent_sessions.turn_started_at`, `stop_requested_at`), written with
+   * the service role. `begin` claims the sitting for a turn (false when another began and has not ended or gone stale),
+   * clearing an old Stop; `end` clears the mark. `pollMs` is how often a running turn looks for a Stop.
+   */
+  turnRun: {
+    begin(sessionId: string): Promise<boolean>;
+    end(sessionId: string): Promise<void>;
+    requestStop(sessionId: string): Promise<void>;
+    stopRequested(sessionId: string): Promise<boolean>;
+    pollMs: number;
+  };
   rateLimit(userId: string): Promise<boolean>;
   resolveProvider(campaign: CampaignRow): Promise<AgentProvider | null>;
   loadPrice(model: string): Promise<ModelPrice | null>;
@@ -406,8 +429,11 @@ export interface AgentTurnDeps {
   /** Whether the table itself made this character's record and the DM has not edited it since: only then may the table rewrite it. */
   isTableMadeCharacter(campaignId: string, characterId: string): Promise<boolean>;
   /** A hazard of that name the campaign keeps, else one the library keeps; null when neither does. */
-  /** The rest of the party: every party member of the campaign but the played one (`companions.ts`). */
-  loadCompanions(campaignId: string, playedId: string | null): Promise<Companion[]>;
+  /**
+   * The rest of the party who are at this sitting: every party member of the campaign but the played one and the ones
+   * the sitting's seats say are away (`companions.ts`, `agent_session_seats`).
+   */
+  loadCompanions(campaignId: string, playedId: string | null, sessionId: string): Promise<Companion[]>;
   findHazard(campaignId: string, name: string): Promise<KeptHazard | null>;
   /** Writes a hazard the narrator made as a record of the campaign, marked as made by the AI table. */
   makeHazard(ctx: { campaignId: string; userId: string; provider: string; model: string }, hazard: HazardRules): Promise<void>;
@@ -443,6 +469,8 @@ export const MESSAGES = {
   left: "You left this table. Sit down again to play on.",
   // A code, not a sentence: the page leaves the table on it and says so in its own words (`turnRefusal.ts`).
   sittingEnded: "sitting_ended",
+  // A code too: another turn of this sitting is still being answered (`turnRun.ts`).
+  turnRunning: "turn_running",
   noRoll: "No roll was asked for.",
   noPlace: "That place was not found.",
   noCharacter: "That character was not found.",

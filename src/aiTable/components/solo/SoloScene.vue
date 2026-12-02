@@ -85,17 +85,20 @@ import { drawerTransition } from "@/lib/motion";
 import FocalImage from "@/components/common/media/FocalImage.vue";
 import { getNpcDisplayFocalPoint, getNpcDisplayName, getNpcDisplayPortrait } from "@/lib/npcDisplay";
 import type { SceneNpc } from "@/aiTable/composables/useTableScene";
+import type { PartyMember } from "@/types/party.types";
 import type { HearthQuestNow } from "@/lib/hearth/currentBeats";
 import type { TablePressure } from "@/aiTable/lib/soloTypes";
 import SoloPressure from "./SoloPressure.vue";
 
-const { placeId = null, here, pressure = null, after = [], placeSummary = null, recorded = [] } = defineProps<{
+const { placeId = null, here, party = [], pressure = null, after = [], placeSummary = null, recorded = [] } = defineProps<{
   placeName: string | null;
   /** The place the character is in, whose ambience the player can switch on. */
   placeId?: string | null;
   /** What the character knows of the place; null until it has been shown to them. */
   placeSummary?: string | null;
   here: readonly SceneNpc[];
+  /** The rest of the party who sit at this table, listed before the people of the place: they are here with you too. */
+  party?: readonly Pick<PartyMember, "id" | "name" | "portrait_url" | "portrait_focal_point">[];
   /** The clock the scene runs against; null when there is none. */
   pressure?: TablePressure | null;
   /** The quests the played character knows of, each with where it stands now. */
@@ -112,12 +115,13 @@ const newestFirst = computed(() => [...recorded].reverse());
 
 // A character in disguise is shown as the disguise: the same rule the DM's own screens apply for players. No
 // occupation or description is drawn: the page cannot tell which of a record's facts this character has learned.
-const people = computed(() =>
-  here.map((npc) => ({
+const people = computed(() => [
+  ...party.map((member) => ({ id: member.id, name: member.name, portrait: member.portrait_url, focalPoint: member.portrait_focal_point })),
+  ...here.map((npc) => ({
     id: npc.id,
     name: getNpcDisplayName(npc) ?? npc.name,
     portrait: getNpcDisplayPortrait(npc),
     focalPoint: getNpcDisplayFocalPoint(npc) ?? null,
   })),
-);
+]);
 </script>
