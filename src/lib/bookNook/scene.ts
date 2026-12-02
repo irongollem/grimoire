@@ -156,7 +156,7 @@ export type Reveal = { kind: "fade" } | { kind: "wipe"; from: "left" | "right" |
  * the swap stays in place); `appear` keeps the part hidden until the moment; `travel` sends it along a path once
  * (`points` are offsets from `at`, at least two; the part goes outward only and stays at the end while it holds).
  */
-export interface Moment {
+export type Moment = {
   change:
     | { kind: "become"; src: string; reveal: Reveal }
     | { kind: "appear"; reveal: Reveal }
@@ -177,7 +177,7 @@ export interface Moment {
   onTap?: boolean;
   /** Plays at this second of every loop. */
   at?: number;
-}
+};
 
 /** Periods are seconds, rounded to a whole number of cycles per loop. */
 export type Motion =
