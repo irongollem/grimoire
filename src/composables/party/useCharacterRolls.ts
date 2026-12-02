@@ -39,7 +39,7 @@ export function useCharacterD20(member: MaybeRefOrGetter<PartyMember | null | un
   // Not while a Wild Shape form is worn: the form wears nothing, as for armour class.
   const { wornGearFor, isReady } = useWornGear();
   // How burdened the character is, when the table plays with Encumbrance and the pack can be weighed: handed to every d20 with the gear.
-  const { burdenFor } = useCarryBurden();
+  const { burdenFor, settled: burdenSettled } = useCarryBurden();
   const flankingOn = useIsRuleEnabled("flanking");
 
   // Beast's ability scores override STR/DEX/CON; player keeps INT/WIS/CHA.
@@ -73,6 +73,7 @@ export function useCharacterD20(member: MaybeRefOrGetter<PartyMember | null | un
     settled: async () => {
       await settled();
       await gearSettled(isReady);
+      await burdenSettled();
     },
   });
   return { rolls, jack, effectiveScores, overrideScores, activeWildshape, beastMonster };
