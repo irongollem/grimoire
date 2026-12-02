@@ -133,14 +133,18 @@ function parseItemSpells(value: unknown, errors: string[]): ItemSpell[] | null {
       errors.push(`${path}: expected an object`);
       return;
     }
-    unknownKeys(raw, ["spell_id", "cost", "level"], path, errors);
+    unknownKeys(raw, ["spell_id", "cost", "level", "upcast"], path, errors);
     const id = raw.spell_id;
     const idOk = typeof id === "string" && id.trim() !== "";
     if (!idOk) errors.push(`${path}.spell_id: expected a spell id`);
     const costOk = isInt(raw.cost, 0, 1000);
     if (!costOk) errors.push(`${path}.cost: expected a whole number of charges, 0 or more`);
     if (raw.level !== undefined && !isInt(raw.level, 0, 9)) errors.push(`${path}.level: expected a whole number from 0 to 9, or leave it out`);
-    if (idOk && costOk) spells.push({ spell_id: id, cost: raw.cost as number, ...(raw.level === undefined ? {} : { level: raw.level as number }) });
+    const upcastOk = raw.upcast === undefined || raw.upcast === true;
+    if (!upcastOk) errors.push(`${path}.upcast: expected true, or leave it out`);
+    if (idOk && costOk && upcastOk) {
+      spells.push({ spell_id: id, cost: raw.cost as number, ...(raw.level === undefined ? {} : { level: raw.level as number }), ...(raw.upcast === true ? { upcast: true as const } : {}) });
+    }
   });
   return errors.length > before ? null : spells;
 }

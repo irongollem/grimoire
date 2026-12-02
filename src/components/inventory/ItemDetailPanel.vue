@@ -80,7 +80,7 @@
                   v-if="hasCharges"
                   variant="subtle"
                   size="md"
-                  :disabled="currentCharges <= 0 || isUpdating"
+                  :disabled="currentCharges <= 0 || isUpdating || isCasting"
                   :label="`Spend a charge (${currentCharges} left)`"
                   @click="spendOne"
                 />
@@ -138,6 +138,21 @@
                     <span class="text-body text-foreground">{{ spell.name }}</span>
                     <span class="text-label text-muted-foreground ml-1.5">{{ spellLevelText(spell, entry) }}</span>
                   </div>
+                  <!-- An entry whose extra charges raise the level: the level is picked before the cast, and costs what it costs. -->
+                  <AppSelect
+                    v-if="extraMax(spell, entry) > 0"
+                    :model-value="extraFor(spell, entry)"
+                    tone="default"
+                    size="caption"
+                    weight="normal"
+                    class="shrink-0"
+                    :aria-label="`Level to cast ${spell.name} at`"
+                    @update:model-value="setExtra(spell, $event)"
+                  >
+                    <option v-for="n in extraMax(spell, entry) + 1" :key="n" :value="n - 1">
+                      {{ ordinal(castLevelFor(spell, entry, n - 1)) }} · {{ chargesText(entry.cost + n - 1) }}
+                    </option>
+                  </AppSelect>
                   <!-- Cast button -->
                   <AppButton
                     variant="tinted"
@@ -145,9 +160,9 @@
                     emphasis="soft"
                     size="md"
                     class="shrink-0"
-                    :disabled="castBlock(spell, entry) !== null || isCasting"
-                    :tooltip="castBlock(spell, entry) ?? castButtonTitle(entry)"
-                    :label="castLabel(entry)"
+                    :disabled="castBlock(spell, entry) !== null || isCasting || isUpdating"
+                    :tooltip="castBlock(spell, entry) ?? castButtonTitle(spell, entry)"
+                    :label="castLabel(spell, entry)"
                     :icon="IconWand"
                     icon-size="xs"
                     @click="castSpell(spell, entry)"
@@ -416,9 +431,9 @@ import ItemStatBlock from "@/components/inventory/ItemStatBlock.vue";
 import { itemSummaryLine, type EquipOption } from "@/components/inventory/itemDetailSummary";
 import ItemDocumentSection from "@/components/items/ItemDocumentSection.vue";
 import { tiptapToPlainText } from "@/lib/tiptap/tiptapText";
-import { useUpdateInventoryItem } from "@/composables/items/usePartyInventory";
+import { useSpendInventoryCharges, useUpdateInventoryItem } from "@/composables/items/usePartyInventory";
 import PutItOnDialog from "@/components/spells/PutItOnDialog.vue";
-import { castBlockedReason, castCost, chargesText, useCastFromItem } from "@/composables/inventory/useCastFromItem";
+import { castBlockedReason, castCost, castLevelFor, chargesText, maxExtraCharges, useCastFromItem } from "@/composables/inventory/useCastFromItem";
 import { ordinal } from "@/lib/ordinal";
 import { useToast } from "@/composables/useToast";
 import { useMarkRead } from "@/composables/player/useReadItems";
@@ -517,7 +532,20 @@ async function updateInventoryItem(args: Parameters<typeof updateInventoryItemRa
     toast.error(toast.fromError(error, "Couldn't save that change."));
   }
 }
+const { mutateAsync: spendInventoryCharges } = useSpendInventoryCharges();
 const isUpdating = ref(false);
+
+/** Spend charges only while the row still holds what this screen shows. False (with the user told, the count back from the server) when it does not or the write failed. */
+async function spendInventoryChargesOrTell(args: { id: string; from: number | null; to: number }): Promise<boolean> {
+  try {
+    if (await spendInventoryCharges(args)) return true;
+    toast.error("The charges changed on another screen; check and try again.");
+  } catch (error) {
+    toast.error(toast.fromError(error, "Couldn't spend the charges."));
+  }
+  syncCharges(); // the spend may have changed the cache; the refetch that follows re-syncs again
+  return false;
+}
 
 /** The roll modifiers come from the same table the craft uses, so the hint cannot drift from it. */
 const qualityHint = `${ITEM_QUALITIES.flatMap((q) => {
@@ -723,6 +751,7 @@ const itemSpells = computed(() =>
 
 const { cast, spendCharges, isCasting, putOn } = useCastFromItem({
   charges: localCharges,
+  spend: spendInventoryChargesOrTell,
   save: updateInventoryItem,
   remove: (id) => emit("consume", id), // the parent removes the row
 });
@@ -733,15 +762,32 @@ function castBlock(_spell: Spell, entry: ItemSpell): string | null {
   return castBlockedReason({ inventoryRow: props.inv, item: props.vaultItem, entry }, localCharges.value);
 }
 
+// The extra charges picked per spell, for an entry whose charges raise the level.
+const extraBySpell = ref<Record<string, number>>({});
+watch(() => props.inv?.id, () => { extraBySpell.value = {}; });
+
+function extraMax(spell: Spell, entry: ItemSpell): number {
+  return props.vaultItem ? maxExtraCharges(props.vaultItem, entry, spell, localCharges.value) : 0;
+}
+
+/** The pick, held to what the charges now allow. */
+function extraFor(spell: Spell, entry: ItemSpell): number {
+  return Math.min(extraBySpell.value[spell.id] ?? 0, extraMax(spell, entry));
+}
+
+function setExtra(spell: Spell, value: unknown) {
+  extraBySpell.value = { ...extraBySpell.value, [spell.id]: Number(value) };
+}
+
 /** The cost shows on the button when casting spends charges: "Cast · 3 charges". */
-function castLabel(entry: ItemSpell): string {
-  const cost = props.vaultItem ? castCost(props.vaultItem, entry) : 0;
+function castLabel(spell: Spell, entry: ItemSpell): string {
+  const cost = props.vaultItem ? castCost(props.vaultItem, entry, extraFor(spell, entry)) : 0;
   return cost > 0 ? `Cast · ${chargesText(cost)}` : "Cast";
 }
 
-function castButtonTitle(entry: ItemSpell): string {
+function castButtonTitle(spell: Spell, entry: ItemSpell): string {
   if (props.vaultItem?.item_type === "scroll") return "Cast and consume scroll";
-  const cost = props.vaultItem ? castCost(props.vaultItem, entry) : 0;
+  const cost = props.vaultItem ? castCost(props.vaultItem, entry, extraFor(spell, entry)) : 0;
   return cost > 0 ? `Cast · spend ${chargesText(cost)} (${localCharges.value} remaining)` : "Cast (free use)";
 }
 
@@ -753,7 +799,7 @@ function spellLevelText(spell: Spell, entry: ItemSpell): string {
 
 async function castSpell(spell: Spell, entry: ItemSpell) {
   if (!props.inv || !props.vaultItem) return;
-  await cast({ inventoryRow: props.inv, item: props.vaultItem, spell, entry });
+  await cast({ inventoryRow: props.inv, item: props.vaultItem, spell, entry, extra: extraFor(spell, entry) });
 }
 
 defineExpose({ openSell });

@@ -11,6 +11,15 @@
           <span class="text-caption-sm text-muted-foreground">At level</span>
           <AppInput :model-value="entry.level ?? ''" type="number" min="0" max="9" placeholder="Its own" tone="muted" size="body" :data-testid="`item-spell-level-${entry.spell_id}`" @update:model-value="setLevel(entry.spell_id, $event)" />
         </label>
+        <AppCheckbox
+          :model-value="entry.upcast === true"
+          label="Extra charges raise the level"
+          label-role="caption"
+          label-layout="row"
+          class="col-span-3"
+          :data-testid="`item-spell-upcast-${entry.spell_id}`"
+          @update:model-value="setUpcast(entry.spell_id, $event)"
+        />
       </div>
     </div>
     <AppInput v-model="search" placeholder="Search spells…" tone="filled" size="caption" />
@@ -88,6 +97,16 @@ function setCost(id: string, value: unknown) {
   // A box emptied on the way to a new number changes nothing; the cost is always a number.
   if (cost === null) return;
   write(spells.value.map((s) => (s.spell_id === id ? { ...s, cost } : s)));
+}
+
+function setUpcast(id: string, on: boolean) {
+  write(
+    spells.value.map((s) => {
+      if (s.spell_id !== id) return s;
+      const { upcast: _was, ...rest } = s;
+      return on ? { ...rest, upcast: true as const } : rest;
+    }),
+  );
 }
 
 function setLevel(id: string, value: unknown) {

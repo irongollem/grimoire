@@ -8,6 +8,7 @@ import { useLowArt } from "@/composables/useLowArt";
 
 const mocks = vi.hoisted(() => ({
   updateItem: vi.fn(),
+  spendCharges: vi.fn(),
   isDM: false,
   spells: [] as unknown[],
   afterCast: vi.fn(),
@@ -16,6 +17,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/composables/items/usePartyInventory", () => ({
   useUpdateInventoryItem: () => ({ mutateAsync: mocks.updateItem }),
+  useSpendInventoryCharges: () => ({ mutateAsync: mocks.spendCharges }),
 }));
 vi.mock("@/composables/campaign/useCampaignMessages", () => ({
   useCampaignMessages: () => ({ sendFlavorMessage: vi.fn(() => Promise.resolve()), sendRoll: vi.fn(() => Promise.resolve()) }),
@@ -110,6 +112,8 @@ beforeEach(() => {
   mocks.isDM = false;
   mocks.updateItem.mockReset();
   mocks.updateItem.mockResolvedValue(undefined);
+  mocks.spendCharges.mockReset();
+  mocks.spendCharges.mockResolvedValue(true);
   mocks.spells = [];
   mocks.afterCast.mockReset();
   mocks.afterCast.mockResolvedValue(undefined);
@@ -400,7 +404,7 @@ describe("ItemDetailPanel: casting a spell from an item (#911 wave 10)", () => {
     const wrapper = mountPanel(makeInv({ carried_by: "pm-1", current_charges: 7 }), { vaultItem: wand });
     await findButton(wrapper, "Cast · 3 charges").trigger("click");
     await flushPromises();
-    expect(mocks.updateItem).toHaveBeenCalledWith({ id: "inv-1", update: { current_charges: 4 } });
+    expect(mocks.spendCharges).toHaveBeenCalledWith({ id: "inv-1", from: 7, to: 4 });
   });
 
   // Bug caught: a Cast button that stays live with fewer charges than the cast costs.

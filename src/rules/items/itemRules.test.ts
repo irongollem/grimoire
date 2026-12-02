@@ -159,10 +159,19 @@ describe("mechanics.spells", () => {
     ["no cost", { spell_id: "a" }, "cost"],
     ["a level above 9", { spell_id: "a", cost: 1, level: 10 }, "level"],
     ["an unknown key", { spell_id: "a", cost: 1, slots: 2 }, "slots"],
+    // Bug: "upcast": false or "yes" read as a wand that cannot upcast (or one that can), silently.
+    ["an upcast that is not true", { spell_id: "a", cost: 1, upcast: false }, "upcast"],
+    ["an upcast written as text", { spell_id: "a", cost: 1, upcast: "yes" }, "upcast"],
   ])("refuses %s, naming the field, and keeps nothing", (_, entry, field) => {
     const parsed = parseItemMechanics({ spells: [{ spell_id: "ok", cost: 1 }, entry] });
     expect(parsed.value).toEqual({});
     expect(parsed.errors.join(" ")).toContain(field);
+  });
+
+  // Bug: the upcast flag dropped on read, so a Wand of Fireballs can never take extra charges.
+  it("keeps upcast: true on an entry", () => {
+    const spells = [{ spell_id: "srd_fireball", cost: 1, level: 3, upcast: true }];
+    expect(parseItemMechanics({ spells })).toEqual({ value: { spells }, errors: [] });
   });
 
   it("refuses spells that are not a list", () => {

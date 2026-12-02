@@ -30,6 +30,8 @@ export interface ReadItemSpell {
   cost: number;
   /** The level it is cast at, when the text names one ("fireball (5th level)"). */
   level?: number;
+  /** True when each charge beyond `cost` raises the level by one ("increase the spell's level by one for each additional charge you expend"). */
+  upcast?: true;
 }
 
 export interface CuratedCharges {
@@ -64,6 +66,7 @@ export function findingsFor(entry: CuratedCharges, row: FeatureText, spells: rea
     if (resolveSpell(s.name, row, spells) === null) out.push(`charges.spells[${i}]: "${s.name}" is no library spell of the item's edition (${row.ruleset ?? "2014"})`);
     if (!isWhole(s.cost, 0, 100)) out.push(`charges.spells[${i}].cost: a whole number from 0`);
     if (s.level !== undefined && !isWhole(s.level, 0, 9)) out.push(`charges.spells[${i}].level: 0 to 9`);
+    if (s.upcast !== undefined && s.upcast !== true) out.push(`charges.spells[${i}].upcast: true, or leave it out`);
   });
   return out;
 }
@@ -96,7 +99,7 @@ export interface ChargesWrite {
   id: string;
   max: number;
   recharge: ReadRecharge | null;
-  spells: { spell_id: string; cost: number; level?: number }[];
+  spells: { spell_id: string; cost: number; level?: number; upcast?: true }[];
 }
 
 export function planWrites(
@@ -115,7 +118,7 @@ export function planWrites(
       const c = entry.charges;
       const resolved = (c.spells ?? []).flatMap((s) => {
         const found = resolveSpell(s.name, row, spells);
-        return found === null ? [] : [{ spell_id: found.id, cost: s.cost, ...(s.level === undefined ? {} : { level: s.level }) }];
+        return found === null ? [] : [{ spell_id: found.id, cost: s.cost, ...(s.level === undefined ? {} : { level: s.level }), ...(s.upcast === true ? { upcast: true as const } : {}) }];
       });
       // Destroyed on the last charge only where every reading said so (a ruling is one reading).
       const other = settled[id] === undefined ? b[id] : undefined;

@@ -6,6 +6,7 @@
  * turned the stored rows; prose is read here, once, at import. A row without the old key is returned as it is.
  */
 import { deriveWornSlot, isWornSlot, WORN_SLOTS } from "@/lib/inventory/wornSlot";
+import { appendParagraph } from "@/lib/sessions/sessionLog";
 
 type Row = Record<string, unknown>;
 
@@ -90,32 +91,62 @@ export function upgradeItemRation(item: Row): Row {
   return { ...rest, is_ration: tagged || named };
 }
 
-const RECHARGE_TIME = /\b(dawn|dusk|short rest|long rest)\b/i;
-const RECHARGE_AMOUNT = /(\d+d\d+(?:\s*[+-]\s*\d+)?|\d+)\s*(?:expended\s+)?(?:charges?\s+)?(?:daily\s+)?at/i;
+const RECHARGE_TIMES: readonly [RegExp, string][] = [
+  [/\bdusk\b|\bsunset\b/i, "dusk"],
+  [/\bshort rest\b/i, "short_rest"],
+  [/\blong rest\b/i, "long_rest"],
+  [/\bdawn\b|\bsunrise\b|\bdaily\b|\beach day\b|\bper day\b|\ba day\b/i, "dawn"],
+];
+const NUMBER_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const NO_RECHARGE = /^\s*(no|none|never|-)?\s*$/i;
 
-/** The words of an old `recharge`, read once as migration 20261202192839 read the stored rows; no time named is no recharge. */
+/** How many charges come back: the first dice anywhere ("regains 1d6 + 1 charges"), else a count of charges ("1 charge per day"), else all. */
+function rechargeAmount(text: string): string {
+  const dice = text.match(/(\d+d\d+(?:\s*[+-]\s*\d+)?)/i);
+  if (dice !== null) return dice[1]!.replace(/\s+/g, "");
+  const count = text.match(/\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:expended\s+)?charges?\b/i)
+    ?? text.match(/\b(\d+)\s+(?:daily\s+)?at\b/i);
+  if (count === null) return "all";
+  const word = count[1]!.toLowerCase();
+  return String(NUMBER_WORDS[word] ?? Number(word));
+}
+
+/**
+ * The words of an old `recharge`, read once as migration 20261202192839 read the stored rows: when (dawn, dusk, a short or long rest;
+ * "daily" is dawn) and how many. Words that name no such time are not guessed at: null, and `upgradeItemCharges` keeps them.
+ */
 function rechargeFromWords(text: string): Row | null {
-  const time = text.match(RECHARGE_TIME);
-  if (time === null) return null;
-  const when = time[1]!.toLowerCase();
-  const amount = text.match(RECHARGE_AMOUNT);
-  return {
-    when: when === "short rest" ? "short_rest" : when === "long rest" ? "long_rest" : when,
-    regain: amount === null ? "all" : amount[1]!.replace(/\s+/g, ""),
-    ...(/destroy/i.test(text) ? { destroy_on_last: true } : {}),
-  };
+  // A time the shape cannot hold wins over "each day" around it: "each day at midnight" is not dawn.
+  if (/\b(midnight|noon|moonrise|moonset|full moon|new moon)\b/i.test(text)) return null;
+  const when = RECHARGE_TIMES.find(([pattern]) => pattern.test(text))?.[1];
+  if (when === undefined) return null;
+  return { when, regain: rechargeAmount(text), ...(/destroy/i.test(text) ? { destroy_on_last: true } : {}) };
+}
+
+/** The DM's notes with one more line: a paragraph of a rich-text note, a line of a plain one. */
+function withNote(notes: unknown, line: string): string {
+  const text = typeof notes === "string" ? notes : "";
+  return appendParagraph(text, line) ?? `${text}\n\n${line}`;
 }
 
 /**
  * An item of a file written before charges were data (#1403, 2 Dec 2026): `recharge` was a line of text ("3 charges at dawn")
  * and the spells it cast were `spell_ids`, one charge each. The text becomes `{ when, regain, destroy_on_last? }` and the ids
- * become `mechanics.spells` at cost 1, as migration 20261202192839 did to the stored rows. A `recharge` that is already data is
- * kept, and so are `mechanics.spells` a file already has.
+ * become `mechanics.spells` at cost 1, as migration 20261202192839 did to the stored rows. Words that name no time a recharge
+ * can hold become no recharge, and are added to the item's `dm_notes` so the DM still has them. A `recharge` that is already
+ * data is kept, and so are `mechanics.spells` a file already has.
  */
 export function upgradeItemCharges(item: Row): Row {
   const { spell_ids: spellIds, ...rest } = item;
   let out: Row = rest;
-  if (typeof item.recharge === "string") out = { ...out, recharge: rechargeFromWords(item.recharge) };
+  if (typeof item.recharge === "string") {
+    const recharge = rechargeFromWords(item.recharge);
+    out = { ...out, recharge };
+    // Words the reader cannot turn into a time ("at midnight", "1d3") are the DM's, so they stay with the item, in its notes.
+    if (recharge === null && !NO_RECHARGE.test(item.recharge)) {
+      out = { ...out, dm_notes: withNote(item.dm_notes, `Recharge (from an older file): ${item.recharge.trim()}`) };
+    }
+  }
   const ids = Array.isArray(spellIds) ? spellIds.filter((id): id is string => typeof id === "string") : [];
   if (ids.length === 0) return out;
   const mechanics = typeof out.mechanics === "object" && out.mechanics !== null && !Array.isArray(out.mechanics) ? (out.mechanics as Row) : {};

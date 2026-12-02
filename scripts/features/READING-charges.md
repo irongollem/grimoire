@@ -41,6 +41,9 @@ come back, and which spells it casts for how many.
   - `cost`: how many charges one casting spends. "Expend 1 or more of its charges to cast fireball (3rd level) ... the
     spell's level increases by 1 for each charge beyond the first" is `cost: 1, level: 3`, with the extra charges in
     `unsaid`.
+  - `upcast`: write `"upcast": true` when the text says each extra charge raises the level ("you can increase the spell
+    slot level by one for each additional charge you expend", "the spell's level increases by 1 for each charge beyond the
+    first"). Leave it out otherwise.
   - `level`: the level it is cast at when the text names one ("cure wounds (5th level)"), else leave it out.
   - A spell cast **without** spending a charge ("you can cast light from the staff at will") is not listed here; put it
     in `unsaid`.

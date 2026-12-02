@@ -112,6 +112,8 @@ export type ItemSpell = {
   cost: number;
   /** The level it is cast at, when the item casts it above its own. */
   level?: number;
+  /** Each charge spent beyond `cost` raises the cast level by one (from `level`, else the spell's own), to at most 9th: a Wand of Fireballs. */
+  upcast?: true;
 };
 
 /** One base an entry comes on: the mundane library item it is made from, and the entry's picture on it. */

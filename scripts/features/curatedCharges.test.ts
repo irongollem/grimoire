@@ -77,6 +77,20 @@ describe("planWrites and writesSql", () => {
     ]);
   });
 
+  // Bug caught: the upcast flag lost between the reading and the migration, so the Wand of Fireballs cannot take extra charges.
+  it("carries upcast from the reading into the written spell", () => {
+    const up: CuratedCharges = { ...reading, charges: { ...reading.charges!, spells: [{ name: "fireball", cost: 1, level: 3, upcast: true }] } };
+    const rows = new Map([["srd_srd_wand_of_fireballs", wand()]]);
+    const report = checkReadings({ srd_srd_wand_of_fireballs: up }, { srd_srd_wand_of_fireballs: up }, rows, library);
+    expect(planWrites(report, rows, library, { srd_srd_wand_of_fireballs: up }, {}, { srd_srd_wand_of_fireballs: up })[0]!.spells).toEqual([{ spell_id: "srd_fireball", cost: 1, level: 3, upcast: true }]);
+  });
+
+  // Bug caught: "upcast": false or text passed through as if it were a reading's answer.
+  it("fails an upcast that is not true", () => {
+    const bad = { ...reading, charges: { ...reading.charges!, spells: [{ name: "fireball", cost: 1, upcast: false }] } } as unknown as CuratedCharges;
+    expect(findingsFor(bad, wand(), library)).toContain("charges.spells[0].upcast: true, or leave it out");
+  });
+
   // Bug caught: a rerun overwrote charges a DM or an earlier pass had already set.
   it("touches only items with no charges of their own, and keeps their other rules", () => {
     const sql = writesSql([{ id: "srd_srd_wand_of_fireballs", max: 7, recharge: null, spells: [] }]);

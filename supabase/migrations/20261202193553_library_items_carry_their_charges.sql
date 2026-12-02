@@ -15,6 +15,10 @@
 -- a week. "Destroyed on the last charge" is written only where both readings said so. Two items keep their charges but not
 -- a spell the library lacks (Bow of the Viper's thorn whip, the Staff of the Four Winds' storm god's doom).
 --
+-- Ten items let extra charges raise the spell's level ("increase the spell's level by one for each additional charge you
+-- expend": the Wands of Fireballs, Lightning Bolts and Magic Missiles in both editions, the Eyes of Charming, the Idol of
+-- Light, Blacktooth and the Wand of Vapors); their spell entry carries "upcast":true.
+--
 -- An item is written only while it has no charges of its own; its other rules are kept.
 
 update public.library_items f
@@ -41,7 +45,7 @@ update public.library_items f
   ('srd_a5e_glass_ring', 2, '{"when":"dawn","regain":"1"}'::jsonb, '[]'::jsonb),
   ('srd_a5e_goblin_mask', 5, '{"when":"dawn","regain":"1d4+1","destroy_on_last":true}'::jsonb, '[]'::jsonb),
   ('srd_a5e_handy_halter', 3, '{"when":"dawn","regain":"1d3"}'::jsonb, '[{"spell_id":"srd_srd_find_steed","cost":1}]'::jsonb),
-  ('srd_a5e_idol_of_light', 10, '{"when":"dawn","regain":"1d6+4"}'::jsonb, '[{"spell_id":"srd_srd_dispel_magic","cost":3}]'::jsonb),
+  ('srd_a5e_idol_of_light', 10, '{"when":"dawn","regain":"1d6+4"}'::jsonb, '[{"spell_id":"srd_srd_dispel_magic","cost":3,"upcast":true}]'::jsonb),
   ('srd_a5e_inkpot_of_the_thrifty_apprentice', 3, '{"when":"dawn","regain":"1d3"}'::jsonb, '[]'::jsonb),
   ('srd_a5e_inspiring_pahu', 2, '{"when":"dawn","regain":"1"}'::jsonb, '[]'::jsonb),
   ('srd_a5e_iron_foe_mace', 4, '{"when":"dawn","regain":"1d4"}'::jsonb, '[]'::jsonb),
@@ -78,7 +82,7 @@ update public.library_items f
   ('srd_srd_2024_cube_of_force', 10, '{"when":"dawn","regain":"1d6"}'::jsonb, '[{"spell_id":"srd_srd_2024_mage_armor","cost":1},{"spell_id":"srd_srd_2024_shield","cost":1},{"spell_id":"srd_srd_2024_tiny_hut","cost":3},{"spell_id":"srd_srd_2024_private_sanctum","cost":4},{"spell_id":"srd_srd_2024_resilient_sphere","cost":4},{"spell_id":"srd_srd_2024_wall_of_force","cost":5}]'::jsonb),
   ('srd_srd_2024_cubic_gate', 3, '{"when":"dawn","regain":"1d3"}'::jsonb, '[{"spell_id":"srd_srd_2024_gate","cost":1},{"spell_id":"srd_srd_2024_plane_shift","cost":1}]'::jsonb),
   ('srd_srd_2024_dragon_orb', 7, '{"when":"dawn","regain":"1d4+3"}'::jsonb, '[{"spell_id":"srd_srd_2024_cure_wounds","cost":4,"level":9},{"spell_id":"srd_srd_2024_daylight","cost":1},{"spell_id":"srd_srd_2024_death_ward","cost":2},{"spell_id":"srd_srd_2024_scrying","cost":3}]'::jsonb),
-  ('srd_srd_2024_eyes_of_charming', 3, '{"when":"dawn","regain":"all"}'::jsonb, '[{"spell_id":"srd_srd_2024_charm_person","cost":1,"level":1}]'::jsonb),
+  ('srd_srd_2024_eyes_of_charming', 3, '{"when":"dawn","regain":"all"}'::jsonb, '[{"spell_id":"srd_srd_2024_charm_person","cost":1,"level":1,"upcast":true}]'::jsonb),
   ('srd_srd_2024_gem_of_brightness', 50, null, '[]'::jsonb),
   ('srd_srd_2024_gem_of_seeing', 3, '{"when":"dawn","regain":"1d3"}'::jsonb, '[]'::jsonb),
   ('srd_srd_2024_hammer_of_thunderbolts', 5, '{"when":"dawn","regain":"1d4+1"}'::jsonb, '[]'::jsonb),
@@ -111,10 +115,10 @@ update public.library_items f
   ('srd_srd_2024_wand_of_binding', 7, '{"when":"dawn","regain":"1d6+1","destroy_on_last":true}'::jsonb, '[{"spell_id":"srd_srd_2024_hold_monster","cost":5},{"spell_id":"srd_srd_2024_hold_person","cost":2}]'::jsonb),
   ('srd_srd_2024_wand_of_enemy_detection', 7, '{"when":"dawn","regain":"1d6+1","destroy_on_last":true}'::jsonb, '[]'::jsonb),
   ('srd_srd_2024_wand_of_fear', 7, null, '[{"spell_id":"srd_srd_2024_command","cost":1},{"spell_id":"srd_srd_2024_fear","cost":3}]'::jsonb),
-  ('srd_srd_2024_wand_of_fireballs', 7, '{"when":"dawn","regain":"1d6+1","destroy_on_last":true}'::jsonb, '[{"spell_id":"srd_srd_2024_fireball","cost":1,"level":3}]'::jsonb),
-  ('srd_srd_2024_wand_of_lightning_bolts', 7, '{"when":"dawn","regain":"1d6+1","destroy_on_last":true}'::jsonb, '[{"spell_id":"srd_srd_2024_lightning_bolt","cost":1,"level":3}]'::jsonb),
+  ('srd_srd_2024_wand_of_fireballs', 7, '{"when":"dawn","regain":"1d6+1","destroy_on_last":true}'::jsonb, '[{"spell_id":"srd_srd_2024_fireball","cost":1,"level":3,"upcast":true}]'::jsonb),
+  ('srd_srd_2024_wand_of_lightning_bolts', 7, '{"when":"dawn","regain":"1d6+1","destroy_on_last":true}'::jsonb, '[{"spell_id":"srd_srd_2024_lightning_bolt","cost":1,"level":3,"upcast":true}]'::jsonb),
   ('srd_srd_2024_wand_of_magic_detection', 3, '{"when":"dawn","regain":"1d3"}'::jsonb, '[{"spell_id":"srd_srd_2024_detect_magic","cost":1}]'::jsonb),
-  ('srd_srd_2024_wand_of_magic_missiles', 7, '{"when":"dawn","regain":"1d6+1","destroy_on_last":true}'::jsonb, '[{"spell_id":"srd_srd_2024_magic_missile","cost":1,"level":1}]'::jsonb),
+  ('srd_srd_2024_wand_of_magic_missiles', 7, '{"when":"dawn","regain":"1d6+1","destroy_on_last":true}'::jsonb, '[{"spell_id":"srd_srd_2024_magic_missile","cost":1,"level":1,"upcast":true}]'::jsonb),
   ('srd_srd_2024_wand_of_paralysis', 7, '{"when":"dawn","regain":"1d6+1","destroy_on_last":true}'::jsonb, '[]'::jsonb),
   ('srd_srd_2024_wand_of_polymorph', 7, '{"when":"dawn","regain":"1d6+1","destroy_on_last":true}'::jsonb, '[{"spell_id":"srd_srd_2024_polymorph","cost":1}]'::jsonb),
   ('srd_srd_2024_wand_of_secrets', 3, '{"when":"dawn","regain":"1d3"}'::jsonb, '[]'::jsonb),
@@ -156,10 +160,10 @@ update public.library_items f
   ('srd_srd_wand_of_binding', 7, '{"when":"dawn","regain":"1d6+1","destroy_on_last":true}'::jsonb, '[{"spell_id":"srd_srd_hold_monster","cost":5},{"spell_id":"srd_srd_hold_person","cost":2}]'::jsonb),
   ('srd_srd_wand_of_enemy_detection', 7, '{"when":"dawn","regain":"1d6+1","destroy_on_last":true}'::jsonb, '[]'::jsonb),
   ('srd_srd_wand_of_fear', 7, '{"when":"dawn","regain":"1d6+1","destroy_on_last":true}'::jsonb, '[]'::jsonb),
-  ('srd_srd_wand_of_fireballs', 7, '{"when":"dawn","regain":"1d6+1","destroy_on_last":true}'::jsonb, '[{"spell_id":"srd_srd_fireball","cost":1,"level":3}]'::jsonb),
-  ('srd_srd_wand_of_lightning_bolts', 7, '{"when":"dawn","regain":"1d6+1","destroy_on_last":true}'::jsonb, '[{"spell_id":"srd_srd_lightning_bolt","cost":1,"level":3}]'::jsonb),
+  ('srd_srd_wand_of_fireballs', 7, '{"when":"dawn","regain":"1d6+1","destroy_on_last":true}'::jsonb, '[{"spell_id":"srd_srd_fireball","cost":1,"level":3,"upcast":true}]'::jsonb),
+  ('srd_srd_wand_of_lightning_bolts', 7, '{"when":"dawn","regain":"1d6+1","destroy_on_last":true}'::jsonb, '[{"spell_id":"srd_srd_lightning_bolt","cost":1,"level":3,"upcast":true}]'::jsonb),
   ('srd_srd_wand_of_magic_detection', 3, '{"when":"dawn","regain":"1d3"}'::jsonb, '[{"spell_id":"srd_srd_detect_magic","cost":1}]'::jsonb),
-  ('srd_srd_wand_of_magic_missiles', 7, '{"when":"dawn","regain":"1d6+1","destroy_on_last":true}'::jsonb, '[{"spell_id":"srd_srd_magic_missile","cost":1,"level":1}]'::jsonb),
+  ('srd_srd_wand_of_magic_missiles', 7, '{"when":"dawn","regain":"1d6+1","destroy_on_last":true}'::jsonb, '[{"spell_id":"srd_srd_magic_missile","cost":1,"level":1,"upcast":true}]'::jsonb),
   ('srd_srd_wand_of_paralysis', 7, '{"when":"dawn","regain":"1d6+1","destroy_on_last":true}'::jsonb, '[]'::jsonb),
   ('srd_srd_wand_of_polymorph', 7, '{"when":"dawn","regain":"1d6+1","destroy_on_last":true}'::jsonb, '[{"spell_id":"srd_srd_polymorph","cost":1}]'::jsonb),
   ('srd_srd_wand_of_secrets', 3, '{"when":"dawn","regain":"1d3"}'::jsonb, '[]'::jsonb),
@@ -175,7 +179,7 @@ update public.library_items f
   ('srd_vom_baleful_wardrums', 3, '{"when":"dawn","regain":"1d3"}'::jsonb, '[]'::jsonb),
   ('srd_vom_big_dipper', 7, '{"when":"dawn","regain":"1d6+1","destroy_on_last":true}'::jsonb, '[]'::jsonb),
   ('srd_vom_bituminous_orb', 6, '{"when":"dawn","regain":"1d6"}'::jsonb, '[]'::jsonb),
-  ('srd_vom_blacktooth', 7, '{"when":"dawn","regain":"1d6+1"}'::jsonb, '[{"spell_id":"srd_srd_guiding_bolt","cost":1,"level":1}]'::jsonb),
+  ('srd_vom_blacktooth', 7, '{"when":"dawn","regain":"1d6+1"}'::jsonb, '[{"spell_id":"srd_srd_guiding_bolt","cost":1,"level":1,"upcast":true}]'::jsonb),
   ('srd_vom_blood_mark', 1, null, '[]'::jsonb),
   ('srd_vom_bone_skeleton_key', 3, '{"when":"dawn","regain":"1d3","destroy_on_last":true}'::jsonb, '[{"spell_id":"srd_srd_arcane_lock","cost":2},{"spell_id":"srd_srd_detect_poison_and_disease","cost":1},{"spell_id":"srd_srd_knock","cost":1}]'::jsonb),
   ('srd_vom_brawn_armor', 3, '{"when":"dawn","regain":"all"}'::jsonb, '[]'::jsonb),
@@ -302,7 +306,7 @@ update public.library_items f
   ('srd_vom_wand_of_tears', 3, '{"when":"dawn","regain":"all"}'::jsonb, '[]'::jsonb),
   ('srd_vom_wand_of_the_timekeeper', 5, '{"when":"dawn","regain":"1d4+1"}'::jsonb, '[]'::jsonb),
   ('srd_vom_wand_of_treasure_finding', 7, '{"when":"dawn","regain":"1d6+1","destroy_on_last":true}'::jsonb, '[]'::jsonb),
-  ('srd_vom_wand_of_vapors', 7, '{"when":"dawn","regain":"1d6+1","destroy_on_last":true}'::jsonb, '[{"spell_id":"srd_srd_fog_cloud","cost":1,"level":1}]'::jsonb),
+  ('srd_vom_wand_of_vapors', 7, '{"when":"dawn","regain":"1d6+1","destroy_on_last":true}'::jsonb, '[{"spell_id":"srd_srd_fog_cloud","cost":1,"level":1,"upcast":true}]'::jsonb),
   ('srd_vom_wand_of_windows', 3, '{"when":"dawn","regain":"1d3","destroy_on_last":true}'::jsonb, '[]'::jsonb),
   ('srd_vom_webbed_staff', 10, '{"when":"dawn","regain":"1d6+4","destroy_on_last":true}'::jsonb, '[]'::jsonb),
   ('srd_vom_wolf_brush', 10, '{"when":"dawn","regain":"1d8+2"}'::jsonb, '[{"spell_id":"srd_srd_wall_of_thorns","cost":6}]'::jsonb),
