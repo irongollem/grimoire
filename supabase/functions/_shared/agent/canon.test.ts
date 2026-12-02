@@ -4,6 +4,7 @@ import {
   capCanonHere,
   CANON_LIST_MAX,
   chronicleExcerpt,
+  PREVIOUSLY_MAX,
   latestChronicle,
   LOOKUP_HITS_MAX,
   LOOKUP_PARTS,
@@ -236,7 +237,7 @@ describe("chronicleExcerpt", () => {
   });
 
   it("cuts a long entry to a few hundred characters", () => {
-    expect(chronicleExcerpt(doc(para("word ".repeat(500)))).length).toBeLessThanOrEqual(600);
+    expect(chronicleExcerpt(doc(para("word ".repeat(1000)))).length).toBeLessThanOrEqual(PREVIOUSLY_MAX);
   });
 
   it("reads plain text as it is and an empty entry as nothing", () => {

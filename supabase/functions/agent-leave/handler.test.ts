@@ -23,6 +23,8 @@ function harness(over: Partial<LeaveSession> = {}) {
     campaign_session_id: PLAY,
     opened_play_session: true,
     party_member_id: null,
+    summary: null,
+    summary_through_seq: 0,
     ...over,
   };
   const h = {
@@ -39,6 +41,9 @@ function harness(over: Partial<LeaveSession> = {}) {
     linked: [] as Array<{ sessionId: string; noteId: string }>,
     turns: [] as StoredTurn[],
     turnsThrow: false,
+    summary: null as string | null,
+    summaryThrows: false,
+    summaryCalls: 0,
     unfinished: [] as Unfinished[],
     deps: undefined as unknown as AgentLeaveDeps,
   };
@@ -64,6 +69,11 @@ function harness(over: Partial<LeaveSession> = {}) {
     },
     keepUnfinished: async (_session, unfinished) => {
       h.unfinished.push(...unfinished);
+    },
+    summariseSitting: async () => {
+      h.summaryCalls += 1;
+      if (h.summaryThrows) throw new Error("model down");
+      return h.summary;
     },
     loadFacts: async () => h.facts,
     characterName: async (_c, id) => (id === BRAM ? "Bram" : null),
@@ -252,6 +262,84 @@ describe("leaving the table", () => {
     h.facts = [{ body: "The key was found.", known_to_player: true }];
     await leave(h);
     expect(h.notes[0].audience).toEqual({ audience: "nobody", audience_members: [] });
+  });
+});
+
+describe("the sitting's summary (Summarise at leave, 2 Dec 2026)", () => {
+  const someTurns = (): StoredTurn[] => spoke(1, { speaker_id: A, happening: "h", present: [B] }, "speak", "Hello.", A);
+  const texts = (content: string): string[] =>
+    (JSON.parse(content).content as Array<{ content: Array<{ text?: string }> }>).map((n) => n.content[0].text ?? "");
+
+  // Bug caught: a sitting that filed no facts (a theft, a gift, an hour of play) leaving no note, so the next sitting
+  // opened as if nothing had happened.
+  it("writes the note from the summary when the narrator filed no facts", async () => {
+    const h = harness();
+    h.turns = someTurns();
+    h.summary = "The party stole the ledger.";
+    expect(await leave(h)).toMatchObject({ ok: true, result: { noteId: "note-1" } });
+    expect(texts(h.notes[0].content)).toEqual(["The party stole the ledger."]);
+    expect(h.notes[0].provenance.generatorType).toBe("agent_table_record");
+  });
+
+  // Bug caught: the summary replacing the record, or the record replacing the summary; and the summary not leading,
+  // when the excerpt `previously()` takes is the start of the note.
+  it("puts the summary first, then the facts the party knows, never a hidden one", async () => {
+    const h = harness();
+    h.turns = someTurns();
+    h.summary = "They crossed the river.";
+    h.facts = [{ body: "The gate was barred.", known_to_player: true }, { body: "The miller is a spy.", known_to_player: false }];
+    await leave(h);
+    expect(texts(h.notes[0].content)).toEqual([
+      "They crossed the river.",
+      "What went on the record at the AI table.",
+      "",
+    ]);
+    expect(h.notes[0].content).toContain("The gate was barred.");
+    expect(h.notes[0].content).not.toContain("miller");
+  });
+
+  // Bug caught: a failed model call (or refused hold) stopping the leaving or dropping the facts-only note.
+  it("still leaves and writes the facts-only note when the summary call throws", async () => {
+    const h = harness();
+    h.turns = someTurns();
+    h.summaryThrows = true;
+    h.facts = [{ body: "The gate was barred.", known_to_player: true }];
+    expect(await leave(h)).toMatchObject({ ok: true, result: { left: true, noteId: "note-1" } });
+    expect(h.notes[0].content).toContain("The gate was barred.");
+  });
+
+  // Bug caught: a refused call with no facts writing an empty note.
+  it("writes no note when the call gives nothing and there are no facts", async () => {
+    const h = harness();
+    h.turns = someTurns();
+    expect(await leave(h)).toMatchObject({ ok: true, result: { noteId: null } });
+    expect(h.notes).toEqual([]);
+  });
+
+  // Bug caught: paying a model to summarise a sitting where nothing was said.
+  it("calls no model when the sitting has no stored turns", async () => {
+    const h = harness();
+    h.facts = [{ body: "A fact.", known_to_player: true }];
+    await leave(h);
+    expect(h.summaryCalls).toBe(0);
+  });
+
+  // Bug caught: a double click or second tab leaving twice and paying for the summary twice.
+  it("calls the model once, however often the table is left", async () => {
+    const h = harness();
+    h.turns = someTurns();
+    h.summary = "They rested.";
+    await leave(h);
+    await leave(h);
+    expect(h.summaryCalls).toBe(1);
+  });
+
+  // Bug caught: a conversation that is not the caller's costing the caller's owner a model call.
+  it("calls no model for another account's conversation", async () => {
+    const h = harness();
+    h.turns = someTurns();
+    await leave(h, { userId: OTHER });
+    expect(h.summaryCalls).toBe(0);
   });
 });
 
