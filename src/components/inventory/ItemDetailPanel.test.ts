@@ -17,6 +17,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/composables/items/usePartyInventory", () => ({
   useUpdateInventoryItem: () => ({ mutateAsync: mocks.updateItem }),
+}));
+vi.mock("@/composables/items/useSpendInventoryCharges", () => ({
   useSpendInventoryCharges: () => ({ mutateAsync: mocks.spendCharges }),
 }));
 vi.mock("@/composables/campaign/useCampaignMessages", () => ({
