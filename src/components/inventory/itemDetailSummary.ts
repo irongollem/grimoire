@@ -56,7 +56,7 @@ const OTHER_SLOT_TYPES: ReadonlySet<ItemType> = new Set<ItemType>([
 /**
  * Where this item can be equipped, in the order to offer them. Armor goes on the
  * body, a shield in the off hand, a weapon in either hand, a ring on the ring slot;
- * anything else only where its tags place it (`fitsTagSlot` is `candidatesForSlot`
+ * anything else only where its `worn_slot` places it (`fitsTagSlot` is `candidatesForSlot`
  * from `useInventorySlots`), else "other" for wondrous kit. Returns [] for
  * something that cannot be worn at all (a potion, rations).
  */

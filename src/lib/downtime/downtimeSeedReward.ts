@@ -7,6 +7,7 @@ import type {
   DowntimeSeedNpc,
 } from "@/types/downtime.types";
 import { nobodyAudience } from "@/lib/reveal";
+import { deriveWornSlot } from "@/lib/inventory/wornSlot";
 import { markdownToTiptapJson } from "@/lib/tiptap/markdownToTiptap";
 
 /**
@@ -85,6 +86,7 @@ export function itemInsertFromSeed(item: DowntimeSeedItem): Omit<ItemInsert, "ca
     description: item.description,
     source: null,
     tags: [...item.tags],
+    worn_slot: deriveWornSlot({ name: item.name, item_type: item.item_type, subtype: item.subtype, tags: item.tags }),
     // Canonical seed art (downtime-images/srd/…). Null until the artwork ships.
     image_url: item.image_url,
     is_arcane_focus: false,

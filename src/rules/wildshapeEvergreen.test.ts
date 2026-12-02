@@ -3,7 +3,7 @@ import { wildShapeRules } from "@/rules/wildshape";
 import { evergreenWildShapeRegain } from "@/rules/wildshapeEvergreen";
 
 const rulesAt = (edition: "2014" | "2024", druidLevel: number) =>
-  wildShapeRules({ edition, druidLevel, isCircleOfMoon: false, wisMod: 3 });
+  wildShapeRules({ edition, druidLevel, circleForms: false, combatWildShape: false, elementalWildShape: false, wisMod: 3 });
 
 describe("evergreenWildShapeRegain", () => {
   // 2024 PHB "Evergreen Wild Shape" (Druid 20): regain one use when initiative is rolled with none left.

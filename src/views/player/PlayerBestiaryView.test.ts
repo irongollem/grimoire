@@ -21,7 +21,7 @@ vi.mock("@/composables/player/usePinnedForms", () => ({
 }));
 vi.mock("@/composables/rules/useRuleset", () => ({ useRuleset: () => ({ is2024: ref(false), ruleset: ref("2014") }) }));
 vi.mock("@/composables/player/useWildshapeDruid", () => ({
-  useWildshapeDruid: () => ({ isDruid: ref(false), isCircleOfMoon: ref(false), rules: ref({ maxCr: 0, flyAllowed: false, swimAllowed: false }), maxCrDisplay: ref("0") }),
+  useWildshapeDruid: () => ({ isDruid: ref(false), hasCircleForms: ref(false), rules: ref({ maxCr: 0, flyAllowed: false, swimAllowed: false }), maxCrDisplay: ref("0") }),
 }));
 vi.mock("@/composables/monsters/useWildShapeCandidates", () => ({ useWildShapeCandidates: () => ({ data: ref([]) }) }));
 vi.mock("@/composables/monsters/usePlayerMonstersByIds", () => ({

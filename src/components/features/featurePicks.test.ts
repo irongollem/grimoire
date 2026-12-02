@@ -33,9 +33,9 @@ describe("fighting styles", () => {
   const styleChoice = { key: "fighting_style", label: "Fighting Style", pick: { kind: "option" as const, set: "fighting_style" as const }, count: { kind: "per_grant" as const, amount: 1 }, replace_on_level_up: false };
   const styleMechanics = { choices: [styleChoice] } as unknown as FeatureMechanics;
 
-  // Bug caught: a picked style listed on the Fighting Style card and again as the feature it grants, or shown as its stored key.
-  it("leaves the stored style out of the picks, because the style is a feature of its own", () => {
-    expect(picksFor(styleMechanics, { fighting_style: ["archery"] }, names)).toEqual([]);
+  // Bug caught (#1391): the Fighting Style card showed nothing for a character who had picked Dueling, so it read as unpicked.
+  it("shows the stored style by its name on the Fighting Style card, never as its key", () => {
+    expect(picksFor(styleMechanics, { fighting_style: ["dueling"] }, names)).toEqual([{ key: "fighting_style", label: "Fighting Style", values: ["Dueling"] }]);
   });
 
   it("names a stored key by the option a class offers, and shows an unknown one as stored", () => {

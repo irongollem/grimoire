@@ -9,7 +9,7 @@ import {
 
 type WeaponShape = Parameters<typeof weaponAmmoTag>[0];
 function weapon(overrides: Partial<WeaponShape>): WeaponShape {
-  return { name: "", subtype: null, tags: [], properties: [], ...overrides };
+  return { subtype: null, tags: [], properties: [], ...overrides };
 }
 
 type ChargedWeaponShape = WeaponShape & { charges: number | null };
@@ -18,82 +18,78 @@ function chargedWeapon(overrides: Partial<ChargedWeaponShape>): ChargedWeaponSha
 }
 
 describe("weaponAmmoTag", () => {
-  it("classifies a shortbow by name as arrow", () => {
-    expect(weaponAmmoTag(weapon({ name: "Shortbow" }))).toBe("arrow");
-  });
-
-  it("classifies a crossbow as bolt, not arrow", () => {
-    expect(weaponAmmoTag(weapon({ name: "Heavy Crossbow" }))).toBe("bolt");
-  });
-
-  it("classifies a sling as bullet", () => {
-    expect(weaponAmmoTag(weapon({ name: "Sling" }))).toBe("bullet");
-  });
-
-  it("classifies a blowgun as needle", () => {
-    expect(weaponAmmoTag(weapon({ name: "Blowgun" }))).toBe("needle");
-  });
-
-  // The subtype is read before the name, so a weapon renamed past recognition still feeds the right stack.
   it.each([
-    ["Crossbow, Hand", "bolt"],
+    ["Shortbow", "arrow"],
+    ["Longbow", "arrow"],
+    ["Crossbow, Heavy", "bolt"],
     ["Sling", "bullet"],
     ["Blowgun", "needle"],
     ["Dart", "dart"],
-  ] as const)("reads the %s subtype of an unrecognisable weapon as %s ammunition", (subtype, tag) => {
-    expect(weaponAmmoTag(weapon({ name: "Mystery Weapon", subtype }))).toBe(tag);
+  ] as const)("reads the %s subtype as %s ammunition", (subtype, tag) => {
+    expect(weaponAmmoTag(weapon({ subtype }))).toBe(tag);
   });
 
-  it("prefers an explicit ammo tag over the name", () => {
-    expect(weaponAmmoTag(weapon({ name: "Mystery Weapon", tags: ["bolt"] }))).toBe("bolt");
+  it("classifies a crossbow subtype as bolt, not arrow", () => {
+    expect(weaponAmmoTag(weapon({ subtype: "Crossbow, Hand" }))).toBe("bolt");
+  });
+
+  it("prefers an explicit ammo tag over the subtype", () => {
+    expect(weaponAmmoTag(weapon({ subtype: "Shortbow", tags: ["bolt"] }))).toBe("bolt");
   });
 
   it("maps a firearm tag to firearm-bullet", () => {
-    expect(weaponAmmoTag(weapon({ name: "Musket", tags: ["firearm"] }))).toBe("firearm-bullet");
-  });
-
-  it("resolves from subtype before name", () => {
-    expect(weaponAmmoTag(weapon({ name: "Elvish Deathwind", subtype: "shortbow" }))).toBe("arrow");
+    expect(weaponAmmoTag(weapon({ tags: ["firearm"] }))).toBe("firearm-bullet");
   });
 
   it("returns null for a melee weapon", () => {
-    expect(weaponAmmoTag(weapon({ name: "Longsword" }))).toBeNull();
+    expect(weaponAmmoTag(weapon({ subtype: "Longsword" }))).toBeNull();
   });
 
-  it("classifies a renamed/homebrew bow with the ammunition property as the generic 'any' tag", () => {
-    expect(weaponAmmoTag(weapon({ name: "Elvish Deathwind", properties: ["ammunition"] }))).toBe(ANY_AMMO_TAG);
+  it("classifies a homebrew bow with only the ammunition property as the generic 'any' tag", () => {
+    expect(weaponAmmoTag(weapon({ properties: ["ammunition"] }))).toBe(ANY_AMMO_TAG);
+  });
+
+  // Bug caught (#1305): a weapon was recognised by its name, so a homebrew "Longbow" (or a "Bowl") that is no
+  // ranged weapon asked for arrows. The item carries no name here at all: tags and subtype decide.
+  it("has no way to read a name: a weapon with no tags, subtype or ammunition property needs no ammo", () => {
+    expect(weaponAmmoTag({ ...weapon({}), name: "Longbow" } as WeaponShape)).toBeNull();
+    expect(isRangedWeaponItem({ ...weapon({}), name: "Longbow" } as WeaponShape)).toBe(false);
+  });
+
+  it("draws any ammo for a weapon named Longbow that carries the ammunition property but no subtype or tags", () => {
+    expect(weaponAmmoTag({ ...weapon({ properties: ["ammunition"] }), name: "Longbow" } as WeaponShape)).toBe(ANY_AMMO_TAG);
   });
 });
 
 describe("isRangedWeaponItem", () => {
   it("is true for a weapon with the ammunition property", () => {
-    expect(isRangedWeaponItem(weapon({ name: "Mystery Weapon", properties: ["ammunition"] }))).toBe(true);
+    expect(isRangedWeaponItem(weapon({ properties: ["ammunition"] }))).toBe(true);
   });
 
   it("is true for a weapon whose subtype names a ranged category", () => {
-    expect(isRangedWeaponItem(weapon({ name: "Mystery Weapon", subtype: "Martial Ranged Weapons" }))).toBe(true);
+    expect(isRangedWeaponItem(weapon({ subtype: "Martial Ranged Weapons" }))).toBe(true);
   });
 
-  it("is true for a weapon recognized by weaponAmmoTag (e.g. a shortbow by name)", () => {
-    expect(isRangedWeaponItem(weapon({ name: "Shortbow" }))).toBe(true);
+  it("is true for a weapon recognized by weaponAmmoTag (e.g. a shortbow by subtype)", () => {
+    expect(isRangedWeaponItem(weapon({ subtype: "Shortbow" }))).toBe(true);
   });
 
   it("is false for a plain melee weapon", () => {
-    expect(isRangedWeaponItem(weapon({ name: "Longsword" }))).toBe(false);
+    expect(isRangedWeaponItem(weapon({ subtype: "Longsword" }))).toBe(false);
   });
 });
 
 describe("weaponUsesChargesAsAmmo", () => {
   it("is false for a charged MELEE weapon (its charges are self-charges, not ammo)", () => {
-    expect(weaponUsesChargesAsAmmo(chargedWeapon({ name: "Staff of Power", subtype: "Quarterstaff", charges: 20 }))).toBe(false);
+    expect(weaponUsesChargesAsAmmo(chargedWeapon({ subtype: "Quarterstaff", charges: 20 }))).toBe(false);
   });
 
   it("is true for a charged RANGED weapon (subtype names a ranged category)", () => {
-    expect(weaponUsesChargesAsAmmo(chargedWeapon({ name: "Laser Rifle", subtype: "Martial Ranged Weapons", charges: 30 }))).toBe(true);
+    expect(weaponUsesChargesAsAmmo(chargedWeapon({ subtype: "Martial Ranged Weapons", charges: 30 }))).toBe(true);
   });
 
   it("is false for a melee weapon with no charges at all", () => {
-    expect(weaponUsesChargesAsAmmo(chargedWeapon({ name: "Longsword", charges: null }))).toBe(false);
+    expect(weaponUsesChargesAsAmmo(chargedWeapon({ subtype: "Longsword", charges: null }))).toBe(false);
   });
 });
 

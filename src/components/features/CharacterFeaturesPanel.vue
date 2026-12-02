@@ -37,6 +37,9 @@
         :class-choices="classChoices"
         :names="names"
         :readonly="readonly"
+        :gaps="gaps"
+        :choosable="saveChoice !== undefined"
+        @choose="openGap"
         @spend="(key: string, amount: number) => emit('spend', key, amount)"
         @restore="(key: string, amount: number) => emit('restore', key, amount)"
         @navigate-spells="emit('navigate-spells')"
@@ -66,24 +69,37 @@
         @restore="(key: string, amount: number) => emit('restore', key, amount)"
       />
     </template>
+    <ChoiceGapDialog
+      v-if="ruleset !== undefined"
+      :gap="opened"
+      :ruleset="ruleset"
+      :saving="saving"
+      @close="opened = null"
+      @save="save"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
+import ChoiceGapDialog from "@/components/features/ChoiceGapDialog.vue";
+import { choiceGaps, type ChoiceGap } from "@/components/features/choiceGaps";
 import CharacterFeatureGroup from "@/components/features/CharacterFeatureGroup.vue";
 import { pickIdsOf, spellPickIdsOf, type PickNames } from "@/components/features/featurePicks";
 import { useFeaturesByIds } from "@/composables/rules/useFeatures";
 import { useSpellsByIds } from "@/composables/spells/useSpellsByIds";
-import { isClassGrant, type GrantedFeature, type ResourcePool } from "@/rules/features/characterFeatures";
+import { isClassGrant, isFightingStyleOptionFeature, type GrantedFeature, type ResourcePool } from "@/rules/features/characterFeatures";
+import { isFightingStyleChoice } from "@/rules/features/fightingStyle";
 import type { Remaining } from "@/rules/features/uses";
+import type { RulesetKey } from "@/types/ruleset.types";
+import { useToast } from "@/composables/useToast";
 
 /**
  * Everything a character's features and feats add up to, as the Features tab
  * shows it: a card list per class, then the feats. Reads only what it is given
  * (plus the names behind id-shaped picks); the tab does the spending.
  */
-const { granted, pools, remaining, classChoices, pending, error, readonly = false } = defineProps<{
+const { granted, pools, remaining, classChoices, pending, error, readonly = false, ruleset, saveChoice } = defineProps<{
   granted: GrantedFeature[];
   pools: readonly ResourcePool[];
   remaining: (key: string) => Remaining;
@@ -91,6 +107,13 @@ const { granted, pools, remaining, classChoices, pending, error, readonly = fals
   pending: boolean;
   error: Error | null;
   readonly?: boolean;
+  /** The character's ruleset; without it a choice owed is not offered (no option list to show). */
+  ruleset?: RulesetKey;
+  /**
+   * Stores picks into `class_choices[key]`. Given only to a viewer who may make the choice: the owner and the DM, never a
+   * caretaker (the server refuses them), so without it a choice owed shows as a gap with no button.
+   */
+  saveChoice?: (key: string, picks: string[]) => Promise<void>;
 }>();
 
 const emit = defineEmits<{
@@ -108,9 +131,15 @@ interface ClassGroup {
 
 const classGroups = computed<ClassGroup[]>(() => {
   const groups = new Map<string, ClassGroup>();
+  // A class that has its Fighting Style card shows the pick there; the style's own card would say it twice (#1391).
+  const classesWithStyleCard = new Set<string>();
+  for (const g of granted) {
+    if (isClassGrant(g.grant) && g.mechanics.choices?.some(isFightingStyleChoice) === true) classesWithStyleCard.add(g.grant.className);
+  }
   for (const g of granted) {
     // A species' traits are shown with the racial traits, not under a class.
     if (!isClassGrant(g.grant)) continue;
+    if (isFightingStyleOptionFeature(g.feature.id) && classesWithStyleCard.has(g.grant.className)) continue;
     const existing = groups.get(g.grant.className);
     if (existing) {
       existing.features.push(g);
@@ -125,6 +154,29 @@ const classGroups = computed<ClassGroup[]>(() => {
   }
   return [...groups.values()];
 });
+
+/** Choices owed and not made (#1391); only when the ruleset is known, so the picker can list what to pick from. */
+const gaps = computed(() => (ruleset === undefined ? new Map<string, ChoiceGap[]>() : choiceGaps(granted, classChoices)));
+const opened = ref<ChoiceGap | null>(null);
+const saving = ref(false);
+const toast = useToast();
+
+function openGap(gap: ChoiceGap) {
+  opened.value = gap;
+}
+
+async function save(key: string, picks: string[]) {
+  if (saveChoice === undefined || saving.value) return;
+  saving.value = true;
+  try {
+    await saveChoice(key, picks);
+    opened.value = null;
+  } catch (e) {
+    toast.error(toast.fromError(e, "Couldn't save that choice."));
+  } finally {
+    saving.value = false;
+  }
+}
 
 const feats = computed(() => granted.filter((g) => g.grant.kind === "feat"));
 /** What was given to this one character outside its classes (`class_choices.granted_features`), under its own heading. */

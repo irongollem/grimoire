@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
   granted: { value: [] as unknown[] },
   pools: { value: [] as unknown[] },
   ruleset: "2024",
+  updateMember: vi.fn(),
 }));
 
 vi.mock("@/composables/useToast", () => ({ useToast: () => ({ error: vi.fn(), fromError: vi.fn() }) }));
@@ -18,7 +19,7 @@ vi.mock("vue-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/composables/party/useCharacterRuleset", () => ({ rulesetRules: () => "2024 rules" }));
 vi.mock("@/composables/rules/useRuleset", () => ({ useRuleset: () => ({ ruleset: computed(() => state.ruleset) }) }));
 vi.mock("@/composables/rules/useBackgrounds", () => ({ useBackground: () => ({ data: ref(null) }) }));
-vi.mock("@/composables/party/useParty", () => ({ useUpdatePartyMember: () => ({ mutate: vi.fn() }) }));
+vi.mock("@/composables/party/useParty", () => ({ useUpdatePartyMember: () => ({ mutate: vi.fn(), mutateAsync: state.updateMember }) }));
 vi.mock("@/composables/rules/useSpecies", () => ({ useAllSpecies: () => ({ data: ref([]) }) }));
 vi.mock("@/composables/features/useSpeciesGrants", () => ({ useSpeciesTraits: () => ({ rowsOf: () => [] }) }));
 vi.mock("@/composables/party/useMetamagic", () => ({ useMetamagicOptions: () => ({ optionsByName: ref(new Map()) }) }));
@@ -122,5 +123,32 @@ describe("PlayerFeaturesTab: a rule belongs to whoever holds the feature", () =>
     expect(mountTab().findComponent({ name: "PlayerArtificerInfusions" }).exists()).toBe(false);
     state.granted.value = [held("Tinkerer", 2, "infusion_slots")];
     expect(mountTab().findComponent({ name: "PlayerArtificerInfusions" }).exists()).toBe(true);
+  });
+});
+
+describe("PlayerFeaturesTab: a choice the character was owed (#1391)", () => {
+  const rangerChoices = { feats: ["asi-feat"], subclass: "Beast Master" };
+  function mountAs(props: { canManage?: boolean; minding?: boolean }) {
+    return shallowMount(PlayerFeaturesTab, {
+      props: { member: { id: "m1", name: "Mira", class_choices: rangerChoices, ruleset: "2014" } as unknown as PartyMember, ...props },
+    });
+  }
+  const panel = (w: ReturnType<typeof mountAs>) => w.findComponent({ name: "CharacterFeaturesPanel" });
+
+  beforeEach(() => state.updateMember.mockReset());
+
+  // Bug caught: saving the pick replaced class_choices with just the new key, wiping the feat and subclass already stored.
+  it("saving a pick adds it to class_choices and keeps what is already there", async () => {
+    await panel(mountAs({ canManage: true })).props("saveChoice")!("fighting_style", ["dueling"]);
+    expect(state.updateMember).toHaveBeenCalledWith({
+      id: "m1",
+      update: { class_choices: { feats: ["asi-feat"], subclass: "Beast Master", fighting_style: ["dueling"] } },
+    });
+  });
+
+  // Bug caught: a caretaker was offered the choice, and the server then refused their write.
+  it("offers no way to choose to someone minding the character, or to a reader", () => {
+    expect(panel(mountAs({ canManage: true, minding: true })).props("saveChoice")).toBeUndefined();
+    expect(panel(mountAs({ canManage: false })).props("saveChoice")).toBeUndefined();
   });
 });

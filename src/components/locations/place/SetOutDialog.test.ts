@@ -5,16 +5,17 @@ import type { Journey } from "@/lib/travel/journey";
 import SetOutDialog from "./SetOutDialog.vue";
 import { jackByMode } from "@/test/jackOfAllTrades";
 
-const mocks = vi.hoisted(() => ({ setOut: vi.fn(), rule: { value: false } }));
+const mocks = vi.hoisted(() => ({ setOut: vi.fn(), rule: { value: false }, isRation: true }));
 
 const member = (id: string, name: string, over: Record<string, unknown> = {}) => ({
   id, name, ruleset: "2014", con: 10, wis: 10, proficiency_bonus: 2, skill_proficiencies: {}, conditions: [], days_without_food: 0, str: 10, dex: 10, int: 10, cha: 10, ...over,
 });
-const row = (id: string, carriedBy: string | null, quantity: number) => ({ id, name: "Rations (1 day)", quantity, carried_by: carriedBy, quality: "standard" });
+const row = (id: string, carriedBy: string | null, quantity: number) => ({ id, name: "Rations (1 day)", item_id: null, library_item_id: "rations", quantity, carried_by: carriedBy, quality: "standard" });
 
 vi.mock("@/composables/locations/useSetOut", () => ({ useSetOut: () => ({ setOut: mocks.setOut }) }));
 vi.mock("@/composables/party/useParty", () => ({ useParty: () => ({ data: ref([member("wren", "Wren"), member("dorn", "Dorn"), member("elsewhere", "Mira")]) }) }));
 vi.mock("@/composables/items/usePartyInventory", () => ({ usePartyInventory: () => ({ data: ref([row("r1", "wren", 1), row("r2", null, 1)]) }) }));
+vi.mock("@/composables/items/useItemsByIds", () => ({ useItemsByIds: () => ({ data: ref(new Map([["rations", { id: "rations", is_ration: mocks.isRation }]])), isLoading: ref(false) }) }));
 vi.mock("@/composables/party/useJackOfAllTrades", () => ({
   useCampaignJackOfAllTrades: () => ({ jackFor: () => jackByMode("none"), settled: () => Promise.resolve(), ready: { value: true } }),
 }));
@@ -39,6 +40,7 @@ function dialog(days = 3, paceId = "normal") {
 beforeEach(() => {
   mocks.setOut.mockReset().mockResolvedValue(undefined);
   mocks.rule.value = false;
+  mocks.isRation = true;
 });
 
 describe("SetOutDialog", () => {
@@ -75,6 +77,15 @@ describe("SetOutDialog", () => {
     await w.get("[data-testid=set-out-confirm]").trigger("click");
     await flushPromises();
     expect(mocks.setOut.mock.calls[0][0].travellers.map((t: { id: string }) => t.id)).toEqual(["wren", "dorn"]);
+  });
+
+  // Bug caught: rows recognised by their name; a stash row linking an item that is not a ration must not feed anyone.
+  it("counts no food from rows whose item is not a ration", () => {
+    mocks.rule.value = true;
+    mocks.isRation = false;
+    const w = dialog();
+    expect(w.get("[data-testid=set-out-food-dorn]").text()).not.toContain("from the stash");
+    expect(w.get("[data-testid=set-out-food-wren]").text()).toContain("carries 0");
   });
 
   it("with the rule on says who eats from where and who goes without, by name", () => {

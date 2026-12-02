@@ -1,7 +1,7 @@
 <template>
   <section class="flex flex-col gap-2 border-t border-border pt-3" data-testid="set-out-provisions">
     <p class="text-label-lg font-semibold text-foreground">Food for the road</p>
-    <p class="text-caption text-muted-foreground">Party stash: {{ stash }} {{ stash === 1 ? "ration" : "rations" }}.</p>
+    <p class="text-caption text-muted-foreground">Party stash: {{ stash }} {{ stash === 1 ? "ration" : "rations" }}. Only the Rations item counts.</p>
     <ul class="flex flex-col gap-1">
       <li v-for="line in lines" :key="line.id" class="text-body text-foreground" :data-testid="`set-out-food-${line.id}`">
         <span class="font-semibold">{{ line.name }}</span>

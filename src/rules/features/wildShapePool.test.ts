@@ -3,7 +3,7 @@ import { wildShapeRules } from "@/rules/wildshape";
 import { wildShapeLeft, wildShapePool } from "./wildShapePool";
 
 const rules = (edition: "2014" | "2024", druidLevel: number) =>
-  wildShapeRules({ edition, druidLevel, isCircleOfMoon: false, wisMod: 0 });
+  wildShapeRules({ edition, druidLevel, circleForms: false, combatWildShape: false, elementalWildShape: false, wisMod: 0 });
 
 describe("wildShapePool", () => {
   // PHB 2014 "Druid" Wild Shape (2 uses, regained on a short rest); 2024 PHB "Druid" (uses by level, one regained on a short rest)

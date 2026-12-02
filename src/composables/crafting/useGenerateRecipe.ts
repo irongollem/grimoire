@@ -9,6 +9,7 @@
  * and a retry cannot make a second one.
  */
 import { itemRefColumns, type ItemRefColumns } from "@/lib/itemRef";
+import { deriveWornSlot } from "@/lib/inventory/wornSlot";
 import { fetchRefsNamed } from "@/composables/items/useItemsByIds";
 import { useCampaignStore } from "@/stores/campaign";
 import { useCreateItem } from "@/composables/items/useItems";
@@ -106,6 +107,7 @@ export function useGenerateRecipe() {
         description: resolution.draft.description ? toTiptapJson(resolution.draft.description) : "",
         source: "Grimoire:AI",
         tags: [],
+        worn_slot: deriveWornSlot({ name: resolution.draft.name, item_type: resolution.draft.item_type, subtype: null, tags: [] }),
         image_url: null,
         image_focal_point: null,
         curse_description: null,

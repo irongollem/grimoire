@@ -9,6 +9,7 @@ import {
 import type { Open5eDocumentRef } from "@/lib/library/open5eApi";
 import type { ItemArmor, ItemMechanics } from "@/types/itemRules.types";
 import type { ItemInsert, ItemType, ItemRarity, WeaponProperty, WeaponMasteryProperty } from "@/types/item.types";
+import { deriveWornSlot } from "@/lib/inventory/wornSlot";
 import { baseGearCost, baseGearWeight } from "@/lib/library/baseGear";
 import { WEAPON_PROPERTIES, WEAPON_MASTERY_PROPERTIES } from "@/types/item.types";
 import type { AmmoTag } from "@/rules/ammunition";
@@ -120,6 +121,34 @@ export function ammunitionTags(name: string): AmmoTag[] {
   if (/\b(bullets?|sling stones?)\b/i.test(name)) return ["bullet"];
   if (/\b(needles?)\b/i.test(name)) return ["needle"];
   return /\bammunition\b/i.test(name) ? ["arrow", "bolt", "bullet", "needle", "firearm-bullet"] : [];
+}
+
+/** The ammunition a launcher fires, read from its name once, here: a bow shoots arrows, a crossbow bolts, a sling bullets, a blowgun needles. Null when the name says none of them. */
+export function launcherAmmoTag(name: string): AmmoTag | null {
+  // The same rule as migration 20261202093540, which tagged the stored launchers: any "bow" that is not a crossbow.
+  if (/crossbow/i.test(name)) return "bolt";
+  if (/bow/i.test(name)) return "arrow";
+  if (/sling/i.test(name)) return "bullet";
+  if (/blowgun/i.test(name)) return "needle";
+  return null;
+}
+
+const AMMO_OR_FIREARM_TAGS: readonly string[] = ["arrow", "bolt", "bullet", "needle", "dart", "firearm-bullet", "firearm"];
+
+/**
+ * The tags of a weapon that has the `ammunition` property: they gain the launcher's ammo tag (`launcherAmmoTag`) when they carry none,
+ * because `weaponAmmoTag` no longer reads names. A tag already there, by hand or by import, is kept as it is; so is a weapon that
+ * has no such property.
+ */
+export function withLauncherAmmoTag(tags: readonly string[], properties: readonly string[], name: string): string[] {
+  if (!properties.includes("ammunition") || tags.some((t) => AMMO_OR_FIREARM_TAGS.includes(t))) return [...tags];
+  const tag = launcherAmmoTag(name);
+  return tag === null ? [...tags] : [...tags, tag];
+}
+
+/** A day's food for one traveller by its name: "Rations", "Rations (1 day)". The words are read once, when the item is made (`is_ration`, #1305). */
+export function isRationName(name: string): boolean {
+  return /^\s*rations\b/i.test(name);
 }
 
 function magicItemType(category: string, name: string): ItemType {
@@ -259,6 +288,7 @@ export function mapOpen5eV2Weapon(
     armor: null,
     mechanics: {},
     properties: weaponProperties(record),
+    tags: withLauncherAmmoTag([], weaponProperties(record), record.name),
     mastery: weaponMastery(record),
     charges: null,
     recharge: null,
@@ -326,6 +356,8 @@ export function mapOpen5eV2MagicItem(
     ...baseItem(record, documentMetadata),
     item_type: itemType,
     subtype: record.category.name,
+    // Open5e says only "Wondrous Item"; where it is worn is read from its name once, here (#1305).
+    worn_slot: deriveWornSlot({ name: record.name, item_type: itemType, subtype: record.category.name, tags: [] }),
     rarity: mapRarity(record.rarity.name),
     requires_attunement: record.requires_attunement,
     attunement_requirements: record.attunement_detail?.trim() || null,
@@ -344,7 +376,8 @@ export function mapOpen5eV2MagicItem(
     spell_ids: [],
     weapon_range: baseWeapon ? weaponRange(baseWeapon) : null,
     versatile_damage: record.weapon ? versatileDamage(record.weapon) : null,
-    tags: itemType === "ammunition" ? ammunitionTags(record.name) : [],
+    tags: itemType === "ammunition" ? ammunitionTags(record.name) : withLauncherAmmoTag([], record.weapon ? weaponProperties(record.weapon) : [], record.name),
+    is_ration: isRationName(record.name),
     description: record.desc,
   };
 }

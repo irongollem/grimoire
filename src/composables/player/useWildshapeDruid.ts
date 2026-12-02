@@ -31,7 +31,7 @@ export function useWildshapeDruid(
   return {
     isDruid: computed(() => profile.value.isDruid),
     druidLevel: computed(() => profile.value.druidLevel),
-    isCircleOfMoon: computed(() => profile.value.isCircleOfMoon),
+    hasCircleForms: computed(() => profile.value.circleForms),
     rules,
     maxCr,
     maxCrDisplay: computed(() => wildshapeCrDisplay(maxCr.value)),

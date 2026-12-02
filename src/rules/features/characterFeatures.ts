@@ -362,6 +362,11 @@ export function fightingStyleFeatureId(key: string): string {
   return `option:fighting_style:${key}`;
 }
 
+/** True for a feature made by `fightingStyleFeatureId`: the style a character picked, which has no row of its own. */
+export function isFightingStyleOptionFeature(id: string): boolean {
+  return id.startsWith("option:fighting_style:");
+}
+
 /** An option as the feature it grants: a name and its effects, with no row behind it. */
 function optionFeature(id: string, name: string, effects: Pick<FeatureMechanics, "passive" | "riders" | "weapon_dice"> | undefined): ClassFeature {
   return {

@@ -9,7 +9,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(72);
+select plan(73);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data)
 select ('11030000-0000-4000-8000-00000000000' || n)::uuid, '00000000-0000-0000-0000-000000000000',
@@ -56,7 +56,8 @@ create function pg_temp.draft(p_new boolean) returns jsonb language sql as $$
           'rules_text', 'It chirps when a creature enters the room.',
           'description', E'A tiny brass bird.\n\nIt chirps when a creature enters the room.',
           'requires_attunement', false, 'attunement_requirements', null, 'charges', null, 'recharge', null,
-          'damage_rolls', null, 'armor', null, 'passive', '[]'::jsonb, 'weapon', '{"attack": 1, "magical": true}'::jsonb, 'properties', jsonb_build_array('tiny'), 'tags', jsonb_build_array('clockwork')),
+          'damage_rolls', null, 'armor', null, 'passive', '[]'::jsonb, 'weapon', '{"attack": 1, "magical": true}'::jsonb, 'properties', jsonb_build_array('tiny'), 'tags', jsonb_build_array('clockwork'),
+          'worn_slot', 'shoulders', 'is_ration', false),
         'name', 'Clockwork Sparrow', 'rarity', 'common', 'item_type', 'gear', 'value_cp', 4000)
       else jsonb_build_object(
         'ref', jsonb_build_object('library_item_id', 'srd_a5e_aegis_of_the_eternal_moon'), 'new', null,
@@ -281,6 +282,8 @@ select is(
 -- Bug: an invented weapon's own bonus was shown on the draft and lost on approval.
 select is((select mechanics from public.items where name = 'Clockwork Sparrow'),
   '{"weapon": {"attack": 1, "magical": true}}'::jsonb, 'the new item keeps its weapon magic, and no empty effects list');
+-- Bug (#1305 review): an invented cloak or boots lost where it is worn on approval, so it could never be put on.
+select is((select worn_slot::text from public.items where name = 'Clockwork Sparrow'), 'shoulders', 'the new item keeps where it is worn');
 select is(
   (select string_agg(g.item_id::text || 'x' || g.quantity, ',' order by g.position)
      from public.crafting_recipe_ingredients g join public.crafting_inventions v on v.recipe_id = g.recipe_id where v.id = '11030000-0000-4000-8000-0000000000f2'),

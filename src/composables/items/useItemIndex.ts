@@ -16,10 +16,10 @@ import type { RulesetKey } from "@/types/ruleset.types";
 const LIBRARY_INDEX_KEY = "library-item-index";
 /** Shape segment of the persisted library half: an entry written by an older build
  *  lacks the fields added since (#972), so a new shape starts a new key. */
-const INDEX_SHAPE = "v3";
-// `bases` tells a picker an entry is chosen with a base (#1359). `cost` and `subtype` are shown in the store's add list and Card Forge; `tags` are matched by the inventory add box.
+const INDEX_SHAPE = "v4";
+// `worn_slot` is where the paper doll wears it (#1305). `bases` tells a picker an entry is chosen with a base (#1359). `cost` and `subtype` are shown in the store's add list and Card Forge; `tags` are matched by the inventory add box.
 const INDEX_COLUMNS =
-  "id, name, item_type, subtype, tags, rarity, cost, source, source_document_key, source_record_key, image_url, ruleset, bases";
+  "id, name, item_type, subtype, tags, rarity, cost, source, source_document_key, source_record_key, image_url, ruleset, bases, worn_slot";
 const CUSTOM_INDEX_COLUMNS = `${INDEX_COLUMNS}, campaign_id, user_id`;
 
 type LibraryIndexRow = Omit<ItemIndexEntry, "is_shared" | "campaign_id" | "user_id">;

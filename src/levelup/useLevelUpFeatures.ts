@@ -24,6 +24,7 @@ import {
   type OptionContext,
   type SwapOffer,
 } from "@/rules/features/levelUpChoices";
+import { isFightingStyleChoice } from "@/rules/features/fightingStyle";
 import { parseMechanics } from "@/rules/features/mechanics";
 import type { PrerequisiteCharacter } from "@/rules/features/prerequisites";
 import { dueKey, entryTakesFeat, type ChoiceValue } from "@/components/features/choiceValue";
@@ -235,7 +236,7 @@ export function useLevelUpFeatures(input: LevelUpFeaturesInput) {
       canCastSpells: input.canCastSpells.value,
       armorProficiencies: input.armorProficiencies.value,
       hasFightingStyleFeature: grantedAfter.value.some(
-        (g) => g.mechanics.choices?.some((c) => c.pick.kind === "option" && c.pick.set === "fighting_style") === true,
+        (g) => g.mechanics.choices?.some(isFightingStyleChoice) === true,
       ),
       takenFeatIds: featIdsOf(baseChoices.value),
       feats: allFeatures.value ?? emptyFeatures,

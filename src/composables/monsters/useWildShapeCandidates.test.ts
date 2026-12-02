@@ -32,7 +32,7 @@ import { wildShapeRules } from "@/rules/wildshape";
 import { useTableUiStore } from "@/aiTable/public/table";
 import { useCampaignStore } from "@/stores/campaign";
 
-const rules = wildShapeRules({ edition: "2024", druidLevel: 4, isCircleOfMoon: false, wisMod: 0 });
+const rules = wildShapeRules({ edition: "2024", druidLevel: 4, circleForms: false, combatWildShape: false, elementalWildShape: false, wisMod: 0 });
 
 const entry = (id: string, name: string, over: Partial<MonsterIndexEntry> = {}): MonsterIndexEntry => ({
   id, name, monster_type: "beast", size: "medium", challenge_rating: "1/4", speed: "40 ft.", source: "x",

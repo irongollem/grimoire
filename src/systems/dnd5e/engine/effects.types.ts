@@ -105,7 +105,20 @@ export type PromptTrigger = (typeof PROMPT_TRIGGERS)[number];
  * whose feature holds a pool (`mechanics.uses.key`: sorcery_points, ki_points, infusion_slots, superiority_dice) is gated by
  * holding that pool, so it needs no unlock.
  */
-export const UNLOCK_SYSTEMS = ["wild_shape", "disguise", "pact_weapon", "spellbook"] as const;
+export const UNLOCK_SYSTEMS = [
+  "wild_shape",
+  "disguise",
+  "pact_weapon",
+  "spellbook",
+  /** Casting spells at all (Spellcasting, Pact Magic): what links a feature to the spells page. */
+  "spellcasting",
+  /** Circle of the Moon: the Circle Forms CR, temporary hit points and AC floor. */
+  "circle_forms",
+  /** 2014 Circle of the Moon: Wild Shape as a bonus action, and spell slots spent to heal. */
+  "combat_wild_shape",
+  /** 2014 Circle of the Moon: Elemental Wild Shape. */
+  "elemental_wild_shape",
+] as const;
 export type Unlock = (typeof UNLOCK_SYSTEMS)[number];
 /** What an `armor_restriction` can forbid the bearer to count: a kind of body armour, or a shield. */
 export const RESTRICTED_GEAR = ["light", "medium", "heavy", "shield"] as const;

@@ -76,7 +76,7 @@ vi.mock("@/composables/items/usePartyInventory", () => ({
 
 const adapter = { formatDate: (y: number, m: number, d: number) => `${y}-${m}-${d}` } as unknown as CalendarAdapter;
 const ration = (id: string, carriedBy: string | null, quantity: number): PartyInventoryItem =>
-  ({ id, campaign_id: "camp", user_id: "u", name: "Rations (1 day)", quantity, carried_by: carriedBy, quality: "standard", location: "backpack", updated_at: "x" }) as unknown as PartyInventoryItem;
+  ({ id, campaign_id: "camp", user_id: "u", name: "Rations (1 day)", item_id: null, library_item_id: "rations", quantity, carried_by: carriedBy, quality: "standard", location: "backpack", updated_at: "x" }) as unknown as PartyInventoryItem;
 
 function plan(over: Partial<SetOutPlan> = {}): SetOutPlan {
   return {
@@ -123,7 +123,7 @@ function foodPlan(days: number): SetOutPlan {
     forage: null,
     roll: () => 1,
   });
-  return plan({ travellers, summary: { ...plan().summary, time: { calendarDays: days } } as SetOutPlan["summary"], provisions: { plan: result, inventory } });
+  return plan({ travellers, summary: { ...plan().summary, time: { calendarDays: days } } as SetOutPlan["summary"], provisions: { plan: result, inventory, rationIds: new Set(["rations"]) } });
 }
 
 describe("useSetOut", () => {
@@ -195,7 +195,7 @@ describe("useSetOut", () => {
 
   it("Undo takes back hunger: the Exhaustion and the run without food go back to what they were", async () => {
     world.members.get("dorn")!.days_without_food = 3;
-    const hungry = plan({ provisions: { inventory: [], plan: planProvisions({ days: 2, travellers: [{ id: "dorn", carried: 0, daysWithoutFood: 3, exhaustion: 0, conModifier: 0, ruleset: "2014" }], stash: 0, forage: null, roll: () => 1 }) } });
+    const hungry = plan({ provisions: { inventory: [], rationIds: new Set<string>(), plan: planProvisions({ days: 2, travellers: [{ id: "dorn", carried: 0, daysWithoutFood: 3, exhaustion: 0, conModifier: 0, ruleset: "2014" }], stash: 0, forage: null, roll: () => 1 }) } });
     const before = snapshot();
     await useSetOut().setOut(hungry);
     expect(world.members.get("dorn")?.conditions).toContainEqual({ name: "Exhaustion", level: 2 });

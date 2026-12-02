@@ -29,10 +29,10 @@
           <label class="flex flex-col gap-1">
             <span class="text-label-lg text-muted-foreground uppercase">Worn on</span>
             <AppSelect v-model="wornOn" size="lg">
-              <option value="">None</option>
+              <option value="">Not worn</option>
               <option v-for="s in WORN_SLOTS" :key="s" :value="s">{{ WORN_SLOT_LABELS[s] }}</option>
             </AppSelect>
-            <span v-if="nameWornOn" class="text-caption text-muted-foreground">Worn on the {{ nameWornOn }} by its name.</span>
+            <span v-if="suggestedWornOn" class="text-caption text-muted-foreground">Suggested from its name. Change it if it is wrong.</span>
           </label>
         </div>
 
@@ -216,6 +216,7 @@
             </div>
           </div>
           <AppCheckbox v-model="isArcaneFocus" label-role="label-lg" label="ARCANE FOCUS" />
+          <AppCheckbox v-if="itemType === 'provision'" v-model="isRation" label-role="label-lg" label="A DAY'S RATION" data-testid="item-is-ration" />
           <AppCheckbox v-model="isContainer" label-role="label-lg" label="CONTAINER" />
         </div>
 
@@ -396,14 +397,14 @@ import { useConfirm } from "@/composables/useConfirm";
 const { confirm, notify } = useConfirm();
 import { isQuotaExceeded } from "@/lib/quotaError";
 import PaywallModal from "@/components/common/overlays/PaywallModal.vue";
-import { ref, computed, toRefs } from "vue";
+import { ref, computed, toRefs, watch } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppCheckbox from "@/components/common/controls/AppCheckbox.vue";
 import AppInput from "@/components/common/controls/AppInput.vue";
 import AppSelect from "@/components/common/controls/AppSelect.vue";
 import {
-  WORN_SLOTS, WORN_SLOT_LABELS, explicitWornSlot, withWornSlot, wornSlotsOf, type WornSlot,
+  WORN_SLOTS, WORN_SLOT_LABELS, deriveWornSlot, isWornSlot, type WornSlot,
 } from "@/lib/inventory/wornSlot";
 import CampaignScopeField from "@/components/common/entity/CampaignScopeField.vue";
 import DiceExprInput from "@/components/common/dice/DiceExprInput.vue";
@@ -505,6 +506,7 @@ function toDraft(item: Item | null) {
     mundaneImageUrl: item?.mundane_image_url ?? "",
     mundaneImageFocalPoint: item?.mundane_image_focal_point ?? null,
     tags: [...(item?.tags ?? [])],
+    wornSlot: (item?.worn_slot && isWornSlot(item.worn_slot) ? item.worn_slot : null) as WornSlot | null,
     aiProvenance: (item?.ai_provenance ?? null) as AiProvenance | null,
     damageRolls: cloneDraftValue(item?.damage_rolls ?? []) as DamageRoll[],
     properties: [...(item?.properties ?? [])] as string[],
@@ -515,6 +517,7 @@ function toDraft(item: Item | null) {
     mechanics: cloneDraftValue(item?.mechanics ?? {}) as ItemMechanics,
     bases: cloneDraftValue(item?.bases ?? null) as ItemBases | null,
     isArcaneFocus: item?.is_arcane_focus ?? false,
+    isRation: item?.is_ration ?? false,
     bundleItems: (item?.bundle_items ?? []).map((e) => ({ name: e.name, quantity: e.quantity ?? 1 })),
     isCursed: !!item?.curse_description,
     curseDescription: item?.curse_description ?? "",
@@ -540,9 +543,9 @@ const { draft, conflicts, changes, commit, reset } = useRecordDraft({
 const {
   name, itemType, subtype, rarity, weight, cost, description, content,
   contentPlayerWritable, hasWrittenContent, mundaneDescription, source,
-  imageUrl, imageFocalPoint, mundaneImageUrl, mundaneImageFocalPoint, tags,
+  imageUrl, imageFocalPoint, mundaneImageUrl, mundaneImageFocalPoint, tags, wornSlot,
   aiProvenance, damageRolls, properties, weaponRange, versatileDamage, mastery,
-  armor, mechanics, bases, isArcaneFocus, bundleItems, isCursed, curseDescription,
+  armor, mechanics, bases, isArcaneFocus, isRation, bundleItems, isCursed, curseDescription,
   campaignId, requiresAttunement, attunementRequirements, charges,
   rechargeRoll, rechargeWhen, spellIds,
 } = toRefs(draft);
@@ -566,6 +569,7 @@ const CONFLICT_LABELS: Record<keyof ItemDraft, string> = {
   mundaneImageUrl: "Mundane portrait",
   mundaneImageFocalPoint: "Mundane portrait focus",
   tags: "Tags",
+  wornSlot: "Worn on",
   aiProvenance: "AI provenance",
   damageRolls: "Damage",
   properties: "Properties",
@@ -576,6 +580,7 @@ const CONFLICT_LABELS: Record<keyof ItemDraft, string> = {
   mechanics: "Effects",
   bases: "Comes on",
   isArcaneFocus: "Arcane focus",
+  isRation: "A day's ration",
   bundleItems: "Bundle Contents",
   isCursed: "Curse",
   curseDescription: "Curse",
@@ -605,16 +610,27 @@ const isContainer = computed({
   },
 });
 
+// Where the item is worn is a field of the item (#1305). A new item's select starts from what its words suggest, once and
+// visibly, until the DM picks for themselves; an existing item is never re-derived.
+const wornChosen = ref(false);
+const suggestedWornOn = ref(false);
 const wornOn = computed({
-  get: () => explicitWornSlot(tags.value) ?? "",
-  set: (v) => { tags.value = withWornSlot(tags.value, v ? (v as WornSlot) : null); },
+  get: () => wornSlot.value ?? "",
+  set: (v) => {
+    wornChosen.value = true;
+    suggestedWornOn.value = false;
+    wornSlot.value = v ? (v as WornSlot) : null;
+  },
 });
-// What the name alone decides while "Worn on" is None, so the DM sees the automatic result.
-const nameWornOn = computed(() => {
-  if (wornOn.value) return "";
-  const slots = wornSlotsOf({ name: name.value, item_type: itemType.value, subtype: subtype.value, tags: tags.value });
-  return slots.map((s) => WORN_SLOT_LABELS[s].toLowerCase()).join(" and the ");
-});
+watch(
+  () => [name.value, itemType.value, subtype.value, tags.value] as const,
+  ([n, type, sub, t]) => {
+    if (props.item || wornChosen.value) return;
+    const suggestion = deriveWornSlot({ name: n, item_type: type, subtype: sub, tags: t });
+    wornSlot.value = suggestion;
+    suggestedWornOn.value = suggestion !== null;
+  },
+);
 
 // ── Pack / bundle fields ───────────────────────────────────────────────────────
 const isPack = computed(() => itemType.value === "pack");
@@ -744,11 +760,14 @@ function buildPayload(d: ItemDraft) {
     mundane_description: isMagic ? d.mundaneDescription || null : null,
     source: d.source.trim() || null,
     tags: d.tags,
+    worn_slot: d.wornSlot,
     image_url: d.imageUrl || null,
     image_focal_point: d.imageFocalPoint,
     mundane_image_url: d.mundaneImageUrl || null,
     mundane_image_focal_point: d.mundaneImageFocalPoint,
     is_arcane_focus: d.isArcaneFocus,
+    // Setting out feeds a traveller one unit of it per day (#1102); only provisions can be one.
+    is_ration: d.itemType === "provision" && d.isRation,
     curse_description: d.isCursed ? d.curseDescription || null : null,
     bundle_items: d.itemType === "pack" && d.bundleItems.length
       ? d.bundleItems.map(e => ({ name: e.name, quantity: e.quantity }))

@@ -72,6 +72,19 @@
       </div>
     </dl>
 
+    <!-- A choice this character is owed and has not made (#1391) -->
+    <div
+      v-for="gap in gaps"
+      :key="gap.due.choice.key"
+      class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/30 bg-primary/5 px-3 py-2"
+    >
+      <p class="text-caption text-foreground">
+        {{ gap.due.picks > 1 ? `Choose ${gap.due.picks}: ${gap.due.choice.label}` : `Choose your ${gap.due.choice.label}` }}
+        <span v-if="!choosable" class="text-muted-foreground">(not chosen yet)</span>
+      </p>
+      <AppButton v-if="choosable" variant="tinted" tone="primary" size="xs" label="Choose" @click="emit('choose', gap)" />
+    </div>
+
     <!-- What it does, for a feature with no rules text of its own (an extra feature, a fighting style) -->
     <ul v-if="effectLines.length > 0" class="space-y-0.5">
       <li v-for="(line, i) in effectLines" :key="`${i}:${line}`" class="text-caption text-muted-foreground">{{ line }}</li>
@@ -89,6 +102,7 @@ import { IconChevronDown, IconGenerate } from "@/lib/icons";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import RichTextViewer from "@/components/common/richtext/RichTextViewer.vue";
 import FeatureUsesControl from "@/components/features/FeatureUsesControl.vue";
+import type { ChoiceGap } from "@/components/features/choiceGaps";
 import type { FeaturePick } from "@/components/features/featurePicks";
 import { describePassive } from "@/components/features/mechanics/passiveKinds";
 import type { GrantedFeature, ResourcePool } from "@/rules/features/characterFeatures";
@@ -102,7 +116,7 @@ import type { Remaining } from "@/rules/features/uses";
  * scaling value, how it is used, where it came from, what it spends, its uses,
  * the picks made for it and its text. The DM and the player read the same card.
  */
-const { granted, pools, remaining, picks = [], variant = null, readonly = false } = defineProps<{
+const { granted, pools, remaining, picks = [], variant = null, readonly = false, gaps = [], choosable = false } = defineProps<{
   granted: GrantedFeature;
   pools: readonly ResourcePool[];
   /** What is left in a pool, as `useFeatureUses.remaining` answers. */
@@ -111,12 +125,17 @@ const { granted, pools, remaining, picks = [], variant = null, readonly = false 
   /** An origin feat's variant ("Wizard" for Magic Initiate), shown with its name. */
   variant?: string | null;
   readonly?: boolean;
+  /** Choices owed and not made, from `choiceGaps`. */
+  gaps?: ChoiceGap[];
+  /** Whether this viewer may make them; a caretaker sees the gap without the button. */
+  choosable?: boolean;
 }>();
 
 const emit = defineEmits<{
   spend: [key: string, amount: number];
   restore: [key: string, amount: number];
   "navigate-spells": [];
+  choose: [gap: ChoiceGap];
 }>();
 
 const ACTIVATION_LABEL: Record<Activation, string> = {
@@ -204,8 +223,8 @@ const usesView = computed(() => {
 
 const isSpellcasting = computed(() => {
   if (!isClassGrant(granted.grant)) return false;
-  const name = feature.value.name.toLowerCase();
-  return name.includes("spellcasting") || name === "pact magic";
+  // What the feature does, not what it is called: "Potent Spellcasting" casts nothing (#1305).
+  return (granted.mechanics.passive ?? []).some((e) => e.kind === "unlocks" && e.system === "spellcasting");
 });
 
 const canExpand = computed(() => !isSpellcasting.value && !!description.value);

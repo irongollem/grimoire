@@ -27,7 +27,7 @@ export interface SetOutPlan {
   movesParty: boolean;
   adapter: CalendarAdapter;
   /** Only where the campaign counts food (the optional rule): what the journey eats, worked out by `planProvisions`. */
-  provisions: null | { plan: ProvisionPlan; inventory: readonly PartyInventoryItem[] };
+  provisions: null | { plan: ProvisionPlan; inventory: readonly PartyInventoryItem[]; /** The ids of the items that are rations (`rationItemIds`). */ rationIds: ReadonlySet<string> };
 }
 
 /**
@@ -59,9 +59,10 @@ export function useSetOut() {
     // What the rations take, decided before anything is written so the snapshot holds every row it will touch.
     const ration = new Map<string, number>(); // row id -> quantity after
     if (plan.provisions) {
-      const rows = plan.provisions.inventory.filter(isRationRow);
+      const { rationIds } = plan.provisions;
+      const rows = plan.provisions.inventory.filter((r) => isRationRow(r, rationIds));
       const draw = (from: readonly PartyInventoryItem[], count: number): void => {
-        for (const taken of takeFromRows(from, count)) ration.set(taken.id, taken.newQuantity);
+        for (const taken of takeFromRows(from, count, rationIds)) ration.set(taken.id, taken.newQuantity);
       };
       for (const t of plan.provisions.plan.travellers) {
         draw(rows.filter((r) => r.carried_by === t.id), t.fromOwn);

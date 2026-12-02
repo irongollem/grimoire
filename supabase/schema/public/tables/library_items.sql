@@ -47,10 +47,13 @@ CREATE TABLE public.library_items (
     mechanics jsonb DEFAULT '{}'::jsonb NOT NULL,
     bases jsonb,
     focal_point_checked_at timestamp with time zone,
+    worn_slot public.inventory_slot,
+    is_ration boolean DEFAULT false NOT NULL,
     CONSTRAINT library_items_armor_object CHECK (((armor IS NULL) OR (jsonb_typeof(armor) = 'object'::text))),
     CONSTRAINT library_items_bases_shape CHECK (((bases IS NULL) OR ((jsonb_typeof(bases) = 'object'::text) AND (jsonb_typeof((bases -> 'items'::text)) = 'array'::text) AND (jsonb_array_length((bases -> 'items'::text)) > 0)))),
     CONSTRAINT library_items_mechanics_object CHECK ((jsonb_typeof(mechanics) = 'object'::text)),
-    CONSTRAINT library_items_ruleset_check CHECK (((ruleset IS NULL) OR (ruleset = ANY (ARRAY['2014'::text, '2024'::text]))))
+    CONSTRAINT library_items_ruleset_check CHECK (((ruleset IS NULL) OR (ruleset = ANY (ARRAY['2014'::text, '2024'::text])))),
+    CONSTRAINT library_items_worn_slot_is_worn CHECK ((worn_slot = ANY (ARRAY['head'::public.inventory_slot, 'neck'::public.inventory_slot, 'shoulders'::public.inventory_slot, 'hands'::public.inventory_slot, 'waist'::public.inventory_slot, 'feet'::public.inventory_slot, 'clothes'::public.inventory_slot])))
 );
 
 --
@@ -120,9 +123,19 @@ COMMENT ON COLUMN public.library_items.bases IS 'See items.bases.';
 COMMENT ON COLUMN public.library_items.focal_point_checked_at IS 'See library_monsters.focal_point_checked_at.';
 
 --
+-- Name: COLUMN library_items.is_ration; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.library_items.is_ration IS 'One unit is a day''s food for one traveller (setting out, #1102).';
+
+--
 -- Name: COLUMN library_items.mechanics; Type: COMMENT; Schema: public; Owner: -
 --
 COMMENT ON COLUMN public.library_items.mechanics IS 'See items.mechanics.';
+
+--
+-- Name: COLUMN library_items.worn_slot; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.library_items.worn_slot IS 'The paper-doll slot the item is worn in (head, neck, shoulders, hands, waist, feet, clothes); null when it is not worn there. Armour and rings go by item_type.';
 
 --
 -- Name: TABLE library_items; Type: ACL; Schema: public; Owner: -

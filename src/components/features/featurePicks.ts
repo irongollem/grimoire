@@ -38,8 +38,9 @@ export function fightingStyleName(key: string): string {
 }
 
 /**
- * The picks a feature's choices hold in `class_choices`. A 2014 fighting style is left out: the style the character
- * picked is a feature of its own on the sheet (`grantedFeatures`), so naming it here as well would list it twice. A feature-id value shows
+ * The picks a feature's choices hold in `class_choices`. A 2014 fighting style shows as the style's name on the Fighting Style card
+ * itself (#1391: the card read as unpicked while the style sat on a card of its own; the panel no longer lists that card, see
+ * `isFightingStyleOptionFeature`). A feature-id value shows
  * as that feature's name and a spell pick's values (any shape of id, a homebrew
  * spell's UUID included) as spell names; one that has not resolved yet is left
  * out rather than shown as an id a player cannot read.
@@ -51,9 +52,10 @@ export function picksFor(
 ): FeaturePick[] {
   const picks: FeaturePick[] = [];
   for (const choice of mechanics.choices ?? []) {
-    if (choice.pick.kind === "option" && choice.pick.set === "fighting_style") continue;
     const isSpell = choice.pick.kind === "spell";
+    const isStyle = choice.pick.kind === "option" && choice.pick.set === "fighting_style";
     const values = valuesOf(classChoices[choice.key]).flatMap((value) => {
+      if (isStyle) return [fightingStyleName(value)];
       if (isSpell) {
         const name = names.spell(value);
         return name === null ? [] : [name];

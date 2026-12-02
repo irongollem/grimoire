@@ -41,6 +41,8 @@
       :pending="isPending"
       :error="error"
       :readonly="!canWrite"
+      :ruleset="member.ruleset"
+      :save-choice="canWrite && !minding ? saveChoice : undefined"
       @spend="spendFromPool"
       @restore="restoreToPool"
       @navigate-spells="router.push('/play/spells')"
@@ -145,6 +147,7 @@ import { MONK_KI_ABILITIES } from "@/data/monkKiAbilities";
 import { BATTLE_MASTER_MANEUVERS, BATTLE_MASTER_MANEUVERS_MAP } from "@/data/battleMasterManeuvers";
 import type { BattleManeuver } from "@/data/battleMasterManeuvers";
 import { useArtificerState } from "@/composables/party/useArtificerState";
+import { applyLevelChoices } from "@/rules/features/levelUpChoices";
 import { poolLevel } from "@/rules/features/characterFeatures";
 import { useCharacterFeatures } from "@/composables/features/useCharacterFeatures";
 import { useFeatureUses } from "@/composables/features/useFeatureUses";
@@ -165,6 +168,8 @@ const props = defineProps<{
   wildshapeMonster?: PlayerVisibleMonster;
   isOwner?: boolean;
   canManage?: boolean;
+  /** Playing another person's character: the server stops a caretaker changing class choices, so the tab does not offer it. */
+  minding?: boolean;
 }>();
 
 const router = useRouter();
@@ -177,7 +182,7 @@ const canWrite = computed(() => props.canManage === true);
 
 const { data: linkedBackground } = useBackground(computed(() => props.member.background_id ?? ""));
 
-const { mutate: updateMember } = useUpdatePartyMember();
+const { mutate: updateMember, mutateAsync: updateMemberAsync } = useUpdatePartyMember();
 const { data: allSpecies } = useAllSpecies();
 const linkedSpecies = computed(() =>
   (allSpecies.value ?? []).find((s) => s.id === props.member.species_id) ?? null,
@@ -208,6 +213,17 @@ async function restoreToPool(key: string, amount: number) {
   } catch (e) {
     toast.error(toast.fromError(e, "Couldn't restore that."));
   }
+}
+
+/** A choice the character was owed and never made (#1391): stored the way the level-up wizard stores it. */
+async function saveChoice(key: string, picks: string[]) {
+  const next = applyLevelChoices(props.member.class_choices, {
+    choices: { [key]: { added: picks, removed: [] } },
+    abilityIncreases: {},
+    feats: [],
+    swaps: {},
+  });
+  await updateMemberAsync({ id: props.member.id, update: { class_choices: next } });
 }
 
 /** The pool as the bespoke sorcery card wants it (current / max). */

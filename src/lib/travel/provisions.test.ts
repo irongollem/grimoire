@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isRationRow, planProvisions, takeFromRows, type ProvisionTraveller } from "./provisions";
+import { isRationRow, planProvisions, rationItemIds, takeFromRows, type ProvisionTraveller } from "./provisions";
 
 const hiker = (over: Partial<ProvisionTraveller> = {}): ProvisionTraveller => ({
   id: "wren",
@@ -13,34 +13,63 @@ const hiker = (over: Partial<ProvisionTraveller> = {}): ProvisionTraveller => ({
 const never = (): number => {
   throw new Error("no dice expected");
 };
-const row = (id: string, name: string, quantity: number, quality: "standard" | "ruined" = "standard") => ({ id, name, quantity, quality });
+const RATIONS = "srd_grimoire_bundled_rations_1_day";
+const rationIds = new Set([RATIONS]);
+type RowQuality = "standard" | "ruined";
+const row = (id: string, itemId: string | null, quantity: number, quality: RowQuality = "standard") => ({
+  id,
+  item_id: null,
+  library_item_id: itemId,
+  quantity,
+  quality,
+});
+
+describe("rationItemIds", () => {
+  // Bug caught: a ration recognised by its name or a tag; the item's is_ration field is what says it is one.
+  it("keeps only the items marked as rations, whatever they are called or tagged", () => {
+    const ids = rationItemIds([
+      { id: "a", is_ration: true },
+      { id: "b", is_ration: false },
+    ]);
+    expect([...ids]).toEqual(["a"]);
+  });
+});
 
 describe("isRationRow", () => {
-  it.each([
-    ["Rations (1 day)", 1, "standard", true],
-    ["  rations (1 day) ", 1, "standard", true],
-    ["Rations, dried", 2, "standard", true],
-    ["Rations (1 day)", 0, "standard", false],
-    ["Rations (1 day)", 3, "ruined", false],
-    ["Rope", 3, "standard", false],
-  ] as const)("%s x%i (%s) is a ration: %s", (name, quantity, quality, expected) => {
-    expect(isRationRow({ name, quantity, quality })).toBe(expected);
+  it("is a ration when the linked item is one", () => {
+    expect(isRationRow(row("a", RATIONS, 1), rationIds)).toBe(true);
+  });
+  it("reads an own item (uuid) link too", () => {
+    expect(isRationRow({ ...row("a", null, 1), item_id: "own-uuid" }, new Set(["own-uuid"]))).toBe(true);
+  });
+  // Bug caught: free text named "Rations (1 day)" counted as food (name matching); with no link it is not a ration.
+  it("is not a ration when it is free text, however it is named", () => {
+    expect(isRationRow(row("a", null, 3), rationIds)).toBe(false);
+  });
+  it("is not a ration when the linked item is not one", () => {
+    expect(isRationRow(row("a", "srd_rope", 3), rationIds)).toBe(false);
+  });
+  it("is not a ration when none is left", () => {
+    expect(isRationRow(row("a", RATIONS, 0), rationIds)).toBe(false);
+  });
+  it("is not a ration when ruined", () => {
+    expect(isRationRow(row("a", RATIONS, 3, "ruined"), rationIds)).toBe(false);
   });
 });
 
 describe("takeFromRows", () => {
   it("uses the smallest stacks first so stray rations are used up before a bundle is broken", () => {
-    const rows = [row("big", "Rations (1 day)", 10), row("one", "Rations (1 day)", 1), row("three", "Rations (1 day)", 3)];
-    expect(takeFromRows(rows, 2)).toEqual([
+    const rows = [row("big", RATIONS, 10), row("one", RATIONS, 1), row("three", RATIONS, 3)];
+    expect(takeFromRows(rows, 2, rationIds)).toEqual([
       { id: "one", newQuantity: 0 },
       { id: "three", newQuantity: 2 },
     ]);
   });
   it("never touches ruined rations or other items", () => {
-    expect(takeFromRows([row("bad", "Rations (1 day)", 5, "ruined"), row("rope", "Rope", 5)], 2)).toEqual([]);
+    expect(takeFromRows([row("bad", RATIONS, 5, "ruined"), row("rope", "srd_rope", 5)], 2, rationIds)).toEqual([]);
   });
   it("takes only what there is when asked for more", () => {
-    expect(takeFromRows([row("a", "Rations (1 day)", 2)], 9)).toEqual([{ id: "a", newQuantity: 0 }]);
+    expect(takeFromRows([row("a", RATIONS, 2)], 9, rationIds)).toEqual([{ id: "a", newQuantity: 0 }]);
   });
 });
 

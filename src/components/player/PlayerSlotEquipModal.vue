@@ -48,7 +48,7 @@ import { computed } from "vue";
 import AppButton from "@/components/common/controls/AppButton.vue";
 import AppModal from "@/components/common/overlays/AppModal.vue";
 import ModalHeader from "@/components/common/overlays/ModalHeader.vue";
-import { WORN_SLOTS, WORN_SLOT_EXAMPLES, WORN_SLOT_LABELS, type WornSlot } from "@/lib/inventory/wornSlot";
+import { isWornSlot, WORN_SLOT_EXAMPLES, WORN_SLOT_LABELS } from "@/lib/inventory/wornSlot";
 import type { PartyInventoryItem, InventorySlot } from "@/types/inventory.types";
 
 const { slot, slotItem, candidates } = defineProps<{
@@ -62,10 +62,6 @@ const emit = defineEmits<{
   unequip: [];
   close: [];
 }>();
-
-function isWornSlot(s: InventorySlot): s is WornSlot {
-  return (WORN_SLOTS as readonly string[]).includes(s);
-}
 
 const SLOT_LABELS: Record<InventorySlot, string> = {
   head: "Head",
