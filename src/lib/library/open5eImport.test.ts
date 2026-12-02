@@ -94,6 +94,22 @@ describe("weapon mastery extraction", () => {
     expect(mapOpen5eV2MagicItem(boots, new Map()).worn_slot).toBe("feet");
     expect(mapOpen5eV2MagicItem({ ...boots, name: "Orb of Dragonkind" }, new Map()).worn_slot).toBeNull();
   });
+
+  // Bug caught: the import stored Open5e's Absorption record with the Fortitude stone's paragraph, undoing the library fix.
+  it("mapOpen5eV2MagicItem stores a record's text with known upstream mistakes corrected (#1404)", () => {
+    const stone = {
+      key: "srd_ioun-stone-absorption", name: "Ioun Stone (Absorption)",
+      desc: "Shared.\\n\\n**_Fortitude (Very Rare)_**. Your Constitution score increases by 2, to a maximum of 20, while this pink rhomboid orbits your head.",
+      category: { name: "Wondrous Item", key: "wondrous-item" },
+      rarity: { name: "Very Rare", key: "very-rare" },
+      weapon: null, armor: null, weight: null, cost: null,
+      requires_attunement: true, attunement_detail: null,
+      document: srd2024Document,
+    };
+    const description = mapOpen5eV2MagicItem(stone, new Map()).description;
+    expect(description).toContain("**_Absorption (Very Rare)_**");
+    expect(description).not.toContain("Constitution score");
+  });
 });
 
 describe("launcher ammo tags and rations, read once at import (#1305)", () => {

@@ -1,3 +1,4 @@
+import { correctedItemText } from "./open5eErrata.ts";
 import {
   fetchAllFromDocuments,
   fetchOpen5eDocumentRefs,
@@ -378,7 +379,8 @@ export function mapOpen5eV2MagicItem(
     versatile_damage: record.weapon ? versatileDamage(record.weapon) : null,
     tags: itemType === "ammunition" ? ammunitionTags(record.name) : withLauncherAmmoTag([], record.weapon ? weaponProperties(record.weapon) : [], record.name),
     is_ration: isRationName(record.name),
-    description: record.desc,
+    // A known upstream mistake in the text is corrected before it is stored (open5eErrata.ts, #1404).
+    description: correctedItemText(record.key, record.desc),
   };
 }
 
