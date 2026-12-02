@@ -10,8 +10,9 @@
 -- scripts/data/feature{Passives,Uses,Spells}/feats/). Most are actions, choices or advantage that hangs on a situation,
 -- and stay prose. Written: Alert 2024 (proficiency bonus to initiative), Boon of Truesight (truesight 60), Diehard
 -- (advantage on death saves and against Exhaustion), and two spell grants (Elemental Harmony's Prestidigitation, Friend of
--- the Forest's Tree Heal and Speak with Animals). No limited use was agreed: Unreliable Intelligence's "once per day" names
--- no rest. A feat's spells are written when it is taken; a background feature's reach its holders through the sync.
+-- the Forest's Tree Heal and Speak with Animals), and one limited use: Unreliable Intelligence, whose "once per day" is
+-- once per long rest (the maintainer, 2 Dec 2026: an adventuring day ends with a long rest). A feat's spells are written
+-- when it is taken; a background feature's reach its holders through the sync.
 --
 -- Rows are written only while they are library rows without the rule; `provenance.imported` is not moved, so a
 -- re-import keeps them (src/lib/library/importBaseline.ts).
@@ -36,3 +37,13 @@ update public.class_features f
  where f.id = v.id
    and f.user_id is null
    and not coalesce(f.mechanics -> 'grants' ? 'spells', false);
+
+update public.class_features f
+   set mechanics = f.mechanics || jsonb_build_object('uses', v.uses)
+         || case when v.activation is null or f.mechanics ? 'activation' then '{}'::jsonb else jsonb_build_object('activation', v.activation) end
+  from (values
+  ('eef52c69-a8ef-4f75-bf45-713be9ce579b'::uuid, '{"key":"unreliable_intelligence","label":"Unreliable Intelligence","amount":{"kind":"fixed","value":1},"recharge":"long","pool":false}'::jsonb, 'special')
+  ) as v(id, uses, activation)
+ where f.id = v.id
+   and f.user_id is null
+   and not f.mechanics ? 'uses';
