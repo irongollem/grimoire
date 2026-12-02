@@ -23,9 +23,11 @@ import {
   type Effect,
   screenFit,
   type Layer,
+  type Moment,
   type Scene,
   type View,
 } from "./scene.ts";
+import { elapsedFor, isHidden, momentAlpha, momentAt, travelAt, wipeRegions, type MomentClock, type MomentState } from "./moment.ts";
 import { frameCover, frameSlices } from "./frameSlices.ts";
 import { particlesAt, type Particles } from "./particles.ts";
 import { drawWater } from "./drawWater.ts";
@@ -35,6 +37,11 @@ export type Images = Map<string, HTMLImageElement>;
 
 /** The images-map key of a scene's ornamental frame. */
 export const FRAME_KEY = "$frame";
+
+/** The images-map key of the second picture of a layer whose moment becomes something else. */
+export function momentImageKey(layerId: string): string {
+  return `${layerId}:moment`;
+}
 
 /** The key a frame's `shape` is held under when both shapes are loaded side by side (the studio). */
 export function frameImageKey(shape: "tall" | "wide"): string {
@@ -58,7 +65,12 @@ export function framedImages(images: Images, shape: "tall" | "wide" | null): Ima
 export async function loadImages(scene: Scene, urlOf: (src: string) => string, screen: "wide" | "tall" = "wide"): Promise<Images> {
   const images: Images = new Map();
   const missing: string[] = [];
-  const wanted = layersOf(scene).map((layer) => ({ key: layer.id, src: layer.src }));
+  const layers = layersOf(scene);
+  const wanted = layers.map((layer) => ({ key: layer.id, src: layer.src }));
+  for (const layer of layers) {
+    const change = layer.moment?.change;
+    if (change?.kind === "become") wanted.push({ key: momentImageKey(layer.id), src: change.src });
+  }
   const frameSrc = scene.frame?.[screen];
   const frame = frameSrc ? [{ key: FRAME_KEY, src: frameSrc }] : [];
   await Promise.all(
@@ -85,8 +97,11 @@ export async function loadImages(scene: Scene, urlOf: (src: string) => string, s
   return images;
 }
 
-/** Paints the scene at `t` seconds, through `view` when given. */
-export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene, images: Images, t: number, view?: View): void {
+/**
+ * Paints the scene at `t` seconds, through `view` when given. `clock` (the time now and when each part was
+ * tapped) lets tap moments play; without it they stay at rest, while timed moments still play by `t`.
+ */
+export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene, images: Images, t: number, view?: View, clock?: MomentClock): void {
   const screen = view ? { width: ctx.canvas.width, height: ctx.canvas.height } : scene.size;
   const fit = screenFit(scene, screen, view);
   const camera = cameraAt(scene, t, view);
@@ -112,15 +127,50 @@ export function drawScene(ctx: CanvasRenderingContext2D, scene: Scene, images: I
     if (item.kind === "layer") {
       const img = images.get(item.id);
       if (!img) throw new Error(`No image loaded for layer ${item.id}`);
+      const moment = momentOf(item, images, t, clock);
+      // A part that has not appeared yet casts nothing either.
+      if (moment && isHidden(moment.moment, moment.state)) continue;
       const cast = item.cast;
-      if (cast) atDepth(cast.depth, () => drawCast(ctx, scene, item, img, t));
-      atDepth(item.depth, () => drawLayer(ctx, scene, item, img, t));
+      if (cast) atDepth(cast.depth, () => drawCast(ctx, scene, item, img, t, moment));
+      atDepth(item.depth, () => drawLayer(ctx, scene, item, img, t, moment));
     } else atDepth(item.depth, () => drawEffect(ctx, scene, item, t, index));
   }
   grade(ctx, scene, screen);
   const frame = scene.frame ? images.get(FRAME_KEY) : undefined;
   if (frame) drawFrame(ctx, frame, screen, view, scene.frame?.fit, frameShift(scene, t));
   ctx.restore();
+}
+
+/** A layer's moment as it stands now: what it is doing and the second picture it may swap to. */
+interface Drawn {
+  moment: Moment;
+  state: MomentState;
+  second: HTMLImageElement | null;
+}
+
+function momentOf(layer: Layer, images: Images, t: number, clock: MomentClock | undefined): Drawn | null {
+  const moment = layer.moment;
+  if (!moment) return null;
+  const state = momentAt(moment, elapsedFor(layer, t, clock), layer.width);
+  let second: HTMLImageElement | null = null;
+  if (moment.change.kind === "become") {
+    second = images.get(momentImageKey(layer.id)) ?? null;
+    if (!second) throw new Error(`No second image loaded for layer ${layer.id}`);
+  }
+  return { moment, state, second };
+}
+
+/** What a moment adds to a part's own pose: the shudder, a travel along its path (growing as it goes), and its opacity. */
+function momentPose(d: Drawn | null): { dx: number; dy: number; rotate: number; scale: number; alpha: number } {
+  if (!d) return { dx: 0, dy: 0, rotate: 0, scale: 1, alpha: 1 };
+  const travel = d.moment.change.kind === "travel" ? travelAt(d.moment.change, d.state) : { dx: 0, dy: 0, rotate: 0, scale: 1 };
+  return {
+    dx: d.state.shake.dx + travel.dx,
+    dy: d.state.shake.dy + travel.dy,
+    rotate: d.state.shake.rotate + travel.rotate,
+    scale: travel.scale,
+    alpha: momentAlpha(d.moment, d.state),
+  };
 }
 
 /** Seen through any of these the frame is a silhouette: dark, soft-edged, thrown on the room. */
@@ -153,7 +203,7 @@ function silhouetteOf(img: HTMLImageElement | HTMLCanvasElement, width: number, 
 }
 
 /** A part's shadow on the surface behind it, pinned at its anchor and leaning away from the light. */
-function drawCast(ctx: CanvasRenderingContext2D, scene: Scene, layer: Layer, img: HTMLImageElement, t: number): void {
+function drawCast(ctx: CanvasRenderingContext2D, scene: Scene, layer: Layer, img: HTMLImageElement, t: number, moment: Drawn | null): void {
   const cast = layer.cast;
   if (!cast) return;
   const { skew, scaleY, alpha } = castAt(scene, layer, t);
@@ -164,9 +214,11 @@ function drawCast(ctx: CanvasRenderingContext2D, scene: Scene, layer: Layer, img
   const pad = Math.ceil(blur * 3);
   const soft = silhouetteOf(img, img.naturalWidth, img.naturalHeight, blur, pad, 1);
   const padRoom = pad / scale;
-  ctx.translate(layer.at.x, layer.at.y);
+  const m = momentPose(moment);
+  // The shadow follows a travelling part and fades with an appearing one; it keeps the first picture's shape.
+  ctx.translate(layer.at.x + m.dx, layer.at.y + m.dy);
   ctx.transform(1, 0, -skew, scaleY, 0, 0);
-  ctx.globalAlpha = alpha;
+  ctx.globalAlpha = alpha * m.alpha;
   ctx.globalCompositeOperation = "source-over";
   ctx.drawImage(soft, -layer.anchor.x * w - padRoom, -layer.anchor.y * h - padRoom, w + 2 * padRoom, h + 2 * padRoom);
 }
@@ -219,8 +271,15 @@ function fittedFrame(frame: HTMLImageElement, width: number, height: number, fit
   return canvas;
 }
 
-function drawLayer(ctx: CanvasRenderingContext2D, scene: Scene, layer: Layer, img: HTMLImageElement, t: number): void {
+function drawLayer(ctx: CanvasRenderingContext2D, scene: Scene, layer: Layer, img: HTMLImageElement, t: number, moment: Drawn | null): void {
   const pose = poseAt(scene, layer, t);
+  const m = momentPose(moment);
+  pose.dx += m.dx;
+  pose.dy += m.dy;
+  pose.rotate += m.rotate;
+  pose.scaleX *= m.scale;
+  pose.scaleY *= m.scale;
+  pose.alpha *= m.alpha;
   const w = layer.width;
   const h = (w * img.naturalHeight) / img.naturalWidth;
   ctx.translate(layer.at.x + pose.dx, layer.at.y + pose.dy);
@@ -247,6 +306,53 @@ function drawLayer(ctx: CanvasRenderingContext2D, scene: Scene, layer: Layer, im
   ctx.globalCompositeOperation = layer.blend === "screen" ? "screen" : "source-over";
   const x0 = -layer.anchor.x * w;
   const y0 = -layer.anchor.y * h;
+  const alpha = (layer.opacity ?? 1) * pose.alpha;
+  const paintFirst = () => paintPicture(ctx, layer, img, pose, w, h, x0, y0);
+  const change = moment?.moment.change;
+  if (!moment || !change || change.kind === "travel") {
+    paintFirst();
+    return;
+  }
+  const { progress } = moment.state;
+  const reveal = change.reveal;
+  if (change.kind === "appear") {
+    if (reveal.kind === "fade") paintFirst();
+    else clipped(ctx, wipeRegions(reveal.from, progress).revealed, x0, y0, w, h, paintFirst);
+    return;
+  }
+  // become. The second picture takes the plain path only (no billow, no plane): it is a different picture of the
+  // same part, placed and sized as the first, and a swap that also had to bend would be a second cloth to author.
+  const second = moment.second;
+  if (!second) return;
+  const h2 = (w * second.naturalHeight) / second.naturalWidth;
+  const paintSecond = () => ctx.drawImage(second, x0, -layer.anchor.y * h2, w, h2);
+  if (reveal.kind === "fade") {
+    // The first picture holds solid for the first half and fades under the second for the rest. Fading both
+    // together (1 - p and p) left them each half clear at the midpoint, and the room showed through the part.
+    ctx.globalAlpha = alpha * Math.min(1, 2 * (1 - progress));
+    paintFirst();
+    ctx.globalAlpha = alpha * progress;
+    paintSecond();
+    return;
+  }
+  const regions = wipeRegions(reveal.from, progress);
+  clipped(ctx, regions.rest, x0, y0, w, h, paintFirst);
+  clipped(ctx, regions.revealed, x0, y0, w, h, paintSecond);
+}
+
+/** Runs `draw` inside `region` (fractions of the rectangle x0, y0, w, h), leaving the context as it was. */
+function clipped(ctx: CanvasRenderingContext2D, region: { x: number; y: number; w: number; h: number }, x0: number, y0: number, w: number, h: number, draw: () => void): void {
+  if (region.w <= 0 || region.h <= 0) return;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x0 + region.x * w, y0 + region.y * h, region.w * w, region.h * h);
+  ctx.clip();
+  draw();
+  ctx.restore();
+}
+
+/** The part's first picture, bent as cloth or laid on a wall when it is either. */
+function paintPicture(ctx: CanvasRenderingContext2D, layer: Layer, img: HTMLImageElement, pose: ReturnType<typeof poseAt>, w: number, h: number, x0: number, y0: number): void {
   if (!pose.billow && !layer.plane) {
     ctx.drawImage(img, x0, y0, w, h);
     return;
