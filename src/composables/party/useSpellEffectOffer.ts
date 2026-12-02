@@ -1,4 +1,4 @@
-import { computed, ref } from "vue";
+import { computed, onScopeDispose, ref } from "vue";
 import { useParty, usePutSpellEffect } from "@/composables/party/useParty";
 import { useToast } from "@/composables/useToast";
 import { putsOnCasterOnly, putsSomethingOn } from "@/rules/activeEffects";
@@ -52,6 +52,9 @@ export function useSpellEffectOffer() {
     asked.value = null;
     if (current !== null) current.settled();
   }
+
+  // A screen closed while it asks (the item panel, a route change) settles the question, so the cast that waits on it finishes.
+  onScopeDispose(close);
 
   async function confirm(targetIds: string[]): Promise<void> {
     const current = asked.value;

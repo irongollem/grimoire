@@ -2,7 +2,7 @@
 -- rest that outlasts it, or somebody's word; and a disguise lasts as long as what gives it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(29);
 
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, raw_app_meta_data, raw_user_meta_data) values
   ('91120000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'lasting-dm@example.invalid', '', '{}'::jsonb, '{}'::jsonb),
@@ -87,6 +87,35 @@ select lives_ok($$ select public.set_disguise('91120000-0000-4000-8000-000000000
 update public.party_members set concentration = null where id = '91120000-0000-4000-8000-000000000051';
 select is((select coalesce(disguise_species_id, 'none') || '/' || jsonb_array_length(active_effects) from public.party_members where id = '91120000-0000-4000-8000-000000000051'),
   'none/0', 'concentration lost: the spell ends, and the disguise with it');
+reset role;
+
+-- Bug caught: two characters in no campaign counted as one table, so anybody could put a spell on another account's character.
+insert into public.party_members (id, user_id, owner_user_id, campaign_id, name, player_name, ruleset, active_effects) values
+  ('91120000-0000-4000-8000-000000000054', '91120000-0000-4000-8000-000000000002', '91120000-0000-4000-8000-000000000002', null, 'Solo', 'x', '2024', '[]'),
+  ('91120000-0000-4000-8000-000000000055', '91120000-0000-4000-8000-000000000003', '91120000-0000-4000-8000-000000000003', null, 'Stranger', 'x', '2024', '[]');
+insert into public.spells (id, user_id, campaign_id, name, level, casting_time, range, duration, duration_custom, concentration, description, classes, while_active) values
+  ('91120000-0000-4000-8000-000000000026', '91120000-0000-4000-8000-000000000002', null, 'Hover', 3, 'Action', 'Touch', 'Concentration, up to 10 minutes', null, true, 'x', array['Wizard'],
+   '[{"kind":"speed","mode":"fly","op":"set","value":[{"kind":"flat","value":60}]}]'),
+  ('91120000-0000-4000-8000-000000000027', '91120000-0000-4000-8000-000000000002', null, 'Ward Day', 2, 'Action', 'Touch', 'Special', '24 hours', false, 'x', array['Wizard'],
+   '[{"kind":"note","text":"warded"}]');
+set local role authenticated;
+select pg_temp.act(2);
+select throws_ok($$ select public.put_spell_effect('91120000-0000-4000-8000-000000000054', '91120000-0000-4000-8000-000000000027', '91120000-0000-4000-8000-000000000055') $$,
+  '42501', 'That character is not at this table', 'a character in no campaign casts on nobody else''s');
+-- Bug caught: a spell's custom duration ("Special", "24 hours") read as its plain one, so it ended at the first short rest.
+select lives_ok($$ select public.put_spell_effect('91120000-0000-4000-8000-000000000054', '91120000-0000-4000-8000-000000000027', '91120000-0000-4000-8000-000000000054') $$, 'on itself it does');
+select is(pg_temp.held('91120000-0000-4000-8000-000000000054'), 'Ward Day:dismissed', 'and a day outlasts every rest, ended by somebody''s word');
+-- Bug caught: on a character in no campaign the concentration's end found nobody, so the spell stayed on for good.
+update public.party_members set concentration = '{"spellId":"91120000-0000-4000-8000-000000000026","spellName":"Hover","castAt":"1"}' where id = '91120000-0000-4000-8000-000000000054';
+select public.put_spell_effect('91120000-0000-4000-8000-000000000054', '91120000-0000-4000-8000-000000000026', '91120000-0000-4000-8000-000000000054');
+update public.party_members set concentration = '{"spellId":"91120000-0000-4000-8000-000000000026","spellName":"Hover","castAt":"2"}' where id = '91120000-0000-4000-8000-000000000054';
+-- Bug caught: the same spell cast again kept the first cast on, so one concentration held it twice.
+select is(pg_temp.held('91120000-0000-4000-8000-000000000054'), 'Ward Day:dismissed', 'casting it again ends what the last cast held');
+select public.put_spell_effect('91120000-0000-4000-8000-000000000054', '91120000-0000-4000-8000-000000000026', '91120000-0000-4000-8000-000000000054');
+-- Bug caught: a long rest left the caster concentrating, so a ten-minute spell outlasted a night's sleep.
+select public.take_spellcasting_rest('91120000-0000-4000-8000-000000000054', 'long');
+select is((select coalesce(concentration::text, 'none') from public.party_members where id = '91120000-0000-4000-8000-000000000054') || ' ' || pg_temp.held('91120000-0000-4000-8000-000000000054'),
+  'none Ward Day:dismissed', 'a long rest ends concentration and what it held');
 reset role;
 
 -- An item gives it while worn (and attuned, where it asks).

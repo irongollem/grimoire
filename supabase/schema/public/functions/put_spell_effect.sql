@@ -23,13 +23,16 @@ begin
   end if;
   select * into v_caster from public.party_members where id = p_caster_id;
   select * into v_target from public.party_members where id = p_target_id for update;
-  if not found or v_target.campaign_id is distinct from v_caster.campaign_id then
+  -- At its table, or, for a character in no campaign, one the caller plays too: two characters in no campaign are not at one table.
+  if not found or v_target.campaign_id is distinct from v_caster.campaign_id
+     or (v_caster.campaign_id is null and not private.plays_or_runs(p_target_id)) then
     raise exception 'That character is not at this table' using errcode = '42501';
   end if;
-  select s.name, s.duration, s.concentration, s.while_active into v_name, v_duration, v_concentration, v_effects
+  -- What a spell's duration says is its custom text where it has one ("Special" with the words beside it).
+  select s.name, coalesce(nullif(btrim(s.duration_custom), ''), s.duration), s.concentration, s.while_active into v_name, v_duration, v_concentration, v_effects
     from public.library_spells s where s.id = p_spell_id;
   if not found then
-    select s.name, s.duration, s.concentration, s.while_active into v_name, v_duration, v_concentration, v_effects
+    select s.name, coalesce(nullif(btrim(s.duration_custom), ''), s.duration), s.concentration, s.while_active into v_name, v_duration, v_concentration, v_effects
       from public.spells s
      where s.id = private.try_uuid(p_spell_id)
        and (s.user_id in (v_caster.user_id, v_caster.owner_user_id) or s.campaign_id = v_caster.campaign_id);
@@ -45,6 +48,7 @@ begin
     'id', gen_random_uuid(), 'label', v_name, 'spell_id', p_spell_id, 'by_member', p_caster_id,
     'ends', case when v_concentration then 'concentration'
                  when v_duration ~* '(day|dispelled|permanent)' then 'dismissed'
+                 when v_hours > 8 then 'dismissed'
                  when v_hours > 1 then 'long_rest' else 'short_rest' end,
     'effects', v_effects);
   update public.party_members pm

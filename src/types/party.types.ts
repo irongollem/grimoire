@@ -307,6 +307,8 @@ export type ConcentrationState = {
   castAtLevel: number;
   startedRound: number | null;
   appliedEffectIds: string[];
+  /** When this cast began: casting the same spell again is a new cast, which ends what the last one held on others. Absent on a cast from before #911 wave 10. */
+  castAt?: string;
 };
 
 /**

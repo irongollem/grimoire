@@ -14,7 +14,7 @@ begin
                                       from jsonb_array_elements(pm.active_effects) with ordinality as e(entry, n)
                                      where not (e.entry ->> 'ends' = 'concentration' and e.entry ->> 'by_member' = new.id::text
                                                 and e.entry ->> 'spell_id' = old.concentration ->> 'spellId')), '[]'::jsonb)
-   where pm.campaign_id = new.campaign_id
+   where pm.campaign_id is not distinct from new.campaign_id
      and pm.active_effects @> jsonb_build_array(jsonb_build_object('ends', 'concentration', 'by_member', new.id::text));
   return null;
 end;
