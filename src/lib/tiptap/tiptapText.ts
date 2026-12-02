@@ -1,7 +1,7 @@
 /**
  * Extract plain text from a Tiptap/ProseMirror document that is stored as a JSON
  * string in the DB. Used where a rich renderer can't run — notably the
- * html2canvas character-sheet PDF, where mounting a Tiptap viewer is unreliable
+ * character-sheet PDF's off-screen render, where mounting a Tiptap viewer is unreliable
  * and an unparsed JSON string would otherwise be printed verbatim.
  *
  * A `secretBlock` (DM-only passage, #932) is walked like any other block: this

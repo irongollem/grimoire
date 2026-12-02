@@ -1,8 +1,8 @@
 <!--
   IllustratedSheetDocument.vue — the full two-page illustrated character sheet:
   front (stats/combat) then back (roleplay/story). Each side is one IllustratedSheet
-  whose root carries `.cs-page`, so the existing html2canvas → jsPDF loop in
-  useCharacterSheetPdf captures both pages with no changes. Also used directly as
+  whose root carries `.cs-page`, so the page loop in lib/party/sheetPdf.ts
+  draws both pages with no changes. Also used directly as
   the live export preview.
 -->
 <template>

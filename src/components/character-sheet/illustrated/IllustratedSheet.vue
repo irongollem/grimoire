@@ -9,9 +9,10 @@
   They were 20 PNGs totalling 49 MB — 65% of the whole build output, and all of it
   inside swPlugin's 3 MB precache cutoff, so every first visit downloaded the lot.
   Lossy looks alarming for line art with printed labels on it, so it was measured
-  end-to-end rather than argued: useCharacterSheetPdf rasterises this page through
-  html2canvas at scale 2 and re-encodes it with `toDataURL("image/jpeg", 0.92)`, so
-  what reaches the PDF is a JPEG either way. Against a lossless final raster that
+  end-to-end rather than argued: the export (lib/party/sheetPdf.ts) rasterises this
+  page at scale 2 and re-encodes it as a JPEG at quality 0.92, so what reaches the
+  PDF is a JPEG either way. (Measured with html2canvas, which drew the page until
+  2 Dec 2026; the re-encode is the same.) Against a lossless final raster that
   JPEG step alone scores SSIM ~0.989; from a q95 plate the same output scores ~0.982.
   The plate is also upscaled 1055 -> 1588 px on the way (the source has never been
   print-resolution), and that softening dominates anything the encoder does — at 4x

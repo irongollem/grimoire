@@ -27,8 +27,9 @@ import { build as esbuildBuild } from "esbuild";
  *
  * The JS half was the worse bug, because it silently undid work done
  * elsewhere: `model-viewer` (0.98 MB), `documents` (0.97 MB) and `pdf`
- * (0.57 MB) are lazy routes, and `useCharacterSheetPdf` goes out of its way
- * to import jspdf + html2canvas only "once a user actually exports a sheet".
+ * (0.57 MB, jspdf + html2canvas until 2 Dec 2026) are lazy routes, and
+ * `useCharacterSheetPdf` goes out of its way to import its PDF code only
+ * "once a user actually exports a sheet".
  * Precaching every emitted chunk fetched them on install anyway, so the code
  * splitting bought nothing. A route-level lazy import is worthless if the
  * service worker downloads the chunk before anyone asks for it.
@@ -928,43 +929,20 @@ export default defineConfig(({ mode }) => {
               // the catch-all `vendor` rule below would put it on the boot path.
               { name: "pdf-reader", test: /node_modules[\\/]pdfjs-dist/ },
               { name: "dates", test: /node_modules[\\/]date-fns/ },
-              { name: "polyfills", test: /node_modules[\\/]core-js/ },
               // Babel's runtime helpers are shared across many packages. Left
               // unassigned, rolldown co-located them with their biggest consumer
-              // (jspdf) inside the `pdf` chunk — and then `vendor` had to import
-              // `_typeof` back out of it, making the entry statically depend on
-              // all ~590 kB of PDF code. Pin them to `vendor` so the edge only
-              // ever points the other way.
+              // (jspdf, until 2 Dec 2026) inside a lazy chunk — and then `vendor`
+              // had to import `_typeof` back out of it, making the entry statically
+              // depend on all ~590 kB of PDF code. Pin them to `vendor` so the
+              // edge only ever points the other way.
               { name: "vendor", test: /node_modules[\\/]@babel[\\/]runtime/ },
-              // fflate is ours (tile-pack upload, archive import, Markdown export)
-              // as well as a jspdf dependency. A group pulls in its members'
-              // dependencies, so the `pdf` group took fflate along with jspdf,
-              // and `packUpload`'s `unzipSync` made the Atlas route statically
-              // import the whole `pdf` chunk (canvg, fast-png: ~200 kB gzip) on
-              // every cold visit. Above `pdf` because the first match wins.
+              // fflate is ours (tile-pack upload, archive import, Markdown export).
+              // It once shared a `pdf` group with jspdf, which depended on it, and
+              // a group pulls in its members' dependencies: `packUpload`'s
+              // `unzipSync` then made the Atlas route statically import the whole
+              // PDF chunk (canvg, fast-png: ~200 kB gzip) on every cold visit.
+              // Its own group keeps it from riding along with anything again.
               { name: "zip", test: /node_modules[\\/]fflate/ },
-              // PDF/print — only needed in Card Forge and character-sheet export.
-              //
-              // `canvg` is in this list for a reason that is invisible from the
-              // name: it is jspdf's SVG renderer, and it (like jspdf itself)
-              // depends on core-js. Matched by neither `jspdf` nor
-              // `html2canvas`, it fell through to the `node_modules` catch-all
-              // and landed in `vendor` — which the entry statically imports —
-              // dragging 40,882 bytes of core-js into the boot graph for a
-              // feature almost nobody uses on first load. `useCharacterSheetPdf`
-              // defers jspdf until someone exports a sheet; that work bought
-              // nothing while a sibling of jspdf sat in `vendor` holding the
-              // door open. The `polyfills` group below still isolates core-js
-              // into its own chunk, which is not the same thing as making it
-              // lazy: a chunk is only as lazy as the chunks that import it.
-              // Measured on the build that ships (`vercel build --prod`),
-              // which is the only measurement that means anything here:
-              // deleting `canvg` from this line takes the boot payload from
-              // 608.6 kB over 28 chunks to 657.4 kB over 30, and puts
-              // `polyfills` — core-js — back in the entry's static graph,
-              // reachable from `vendor` and four route chunks. Adding it is
-              // worth 48.8 kB gzip on every first visit.
-              { name: "pdf", test: /node_modules[\\/](jspdf|html2canvas|canvg)/ },
               // Visualisation — NPC relationship web only
               { name: "viz", test: /node_modules[\\/](d3|v-network-graph)/ },
               // Supabase client
@@ -977,7 +955,7 @@ export default defineConfig(({ mode }) => {
               // WebP WASM fallback encoder (webpEncode.ts's lazy `import("@jsquash/webp/encode")`,
               // Safari doesn't encode WebP natively). Left unmatched it falls into the
               // `vendor` catch-all below, and `vendor` is part of the entry's static
-              // graph — exactly the `canvg` trap noted above: a dynamic import only
+              // graph — exactly the `canvg` trap of #897: a dynamic import only
               // stays lazy if the chunk it's grouped into isn't *also* reachable
               // eagerly. Its own chunk keeps the JS wrapper (and therefore the two
               // .wasm codecs it fetches at runtime) out of the boot payload.
