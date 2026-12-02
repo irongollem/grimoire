@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { grantAttackBonus, grantSaveDc } from "@/rules/spellGrantStats";
+import { grantAttackBonus, grantSaveDc, grantedOutright } from "@/rules/spellGrantStats";
 
 const member = { proficiency_bonus: 3, int: 10, wis: 10, cha: 16 };
 const classStats = { attack: 7, dc: 15 };
@@ -39,5 +39,18 @@ describe("grantSaveDc", () => {
 
   it("falls back to the caller-supplied fallback when there is no class stats row either", () => {
     expect(grantSaveDc({}, member, null, 12)).toBe(12);
+  });
+});
+
+describe("grantedOutright", () => {
+  // Bug caught: Browse offered Learn on a spell a feature already gives, putting it on the sheet twice.
+  it("is a feature's grant with no limited use", () => {
+    expect(grantedOutright({ granted_by_feature: "f1", uses_per_day: null })).toBe(true);
+  });
+
+  // Bug caught: a once-per-rest grant blocked learning the spell, though a pick casts it with slots.
+  it("is not a limited free cast, nor a row no feature gave", () => {
+    expect(grantedOutright({ granted_by_feature: "f1", uses_per_day: 1 })).toBe(false);
+    expect(grantedOutright({ granted_by_feature: null, uses_per_day: null })).toBe(false);
   });
 });

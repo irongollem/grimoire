@@ -39,7 +39,7 @@ vi.mock("@/composables/ask/askTransport", () => ({ sendToAskTurn: (...a: unknown
 
 const rates = ref<{ on: boolean; perMinute: { elevenlabs: number | null; inworld: number | null } } | undefined>({ on: true, perMinute: { elevenlabs: 6, inworld: null } });
 vi.mock("@/composables/voices/useTableVoice", async (importOriginal) => ({ ...(await importOriginal<object>()), useTableVoiceRates: () => ({ data: rates }) }));
-const voiceTransport = vi.fn(async () => new Response(JSON.stringify({ audio: "AAAA", mime: "audio/mpeg" })));
+const voiceTransport = vi.fn(async () => new Response("AAAA", { headers: { "content-type": "audio/mpeg" } }));
 vi.mock("@/composables/ask/useFamiliarVoice", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/composables/ask/useFamiliarVoice")>();
   return { ...real, useFamiliarVoice: () => real.useFamiliarVoice({ transport: voiceTransport as never, player: (src) => voicePlayer(src) }) };
@@ -427,7 +427,7 @@ describe("AskPanel", () => {
     expect(stoppedClips).toEqual([]);
     transport.mockResolvedValueOnce(sse([{ type: "text", delta: "And Mirel keeps the books." }, done]));
     await ask(w);
-    expect(stoppedClips).toEqual(["data:audio/mpeg;base64,AAAA"]);
+    expect(stoppedClips).toHaveLength(1);
     w.unmount();
   });
 

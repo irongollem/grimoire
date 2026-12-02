@@ -125,7 +125,7 @@ describe("useSoloFightHost: a creature's turn whose reaction answer was refused"
     const orc = { instance_id: "orc", name: "Orc", type: "monster", hp: 15, max_hp: 15, faction_id: "m", initiative: 15, reveal_state: "revealed" };
     const mira = { instance_id: "me", name: "Mira", type: "player", party_member_id: "pm-mira", hp: 20, max_hp: 20, faction_id: "p", initiative: 5 };
     const store = reactive({
-      encounterId: "enc-1", started: true, round: 1, factions: [], rollingInitiative: false, combatants: [orc, mira], sortedCombatants: [orc, mira],
+      encounterId: "enc-1", started: true, round: 1, factions: [], pendingEvents: [], rollingInitiative: false, combatants: [orc, mira], sortedCombatants: [orc, mira],
       activeIndex: 0,
       get activeCombatant() { return this.combatants[this.activeIndex]; },
       setRuleset: vi.fn(), setTableRules: vi.fn(), setRevealState: vi.fn(), startCombat: vi.fn(), setInitiative: vi.fn(), nextTurn: vi.fn(),

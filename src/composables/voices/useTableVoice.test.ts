@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { textsOfUrls, useBlobUrls } from "@/test/blobUrls";
 import { createPinia, setActivePinia } from "pinia";
 import type { User } from "@supabase/supabase-js";
 
@@ -9,7 +10,7 @@ import { useAuthStore } from "@/stores/auth";
 import { useTableVoice, VOICE_CHANGE_PAUSE_MS, type VoiceRequest } from "./useTableVoice";
 import type { VoicePlayer } from "@/composables/voices/useClipQueue";
 
-const ok = (audio = "AAAA") => new Response(JSON.stringify({ audio, mime: "audio/mpeg" }), { status: 200, headers: { "content-type": "application/json" } });
+const ok = (audio = "AAAA") => new Response(audio, { status: 200, headers: { "content-type": "audio/mpeg" } });
 const line = (text: string) => ({ role: "character" as const, speakerId: "n1", speakerName: "Honeycomb", text, how: null, key: `k:${text}` });
 
 /** A player whose clips end only when the test says so, and which records what was played and what was cut short. */
@@ -38,6 +39,7 @@ beforeEach(() => {
   setUp();
 });
 
+useBlobUrls();
 describe("useTableVoice", () => {
   // Bug caught: a page that starts talking (and spending) without anyone having asked for it.
   it("voices nothing until the player switches voices on", async () => {
@@ -60,10 +62,10 @@ describe("useTableVoice", () => {
     voice.setPart("characters", true);
     voice.say([line("First."), line("Second.")]);
     await tick();
-    expect(p.played).toEqual(["data:audio/mpeg;base64,ONE"]);
+    expect(await textsOfUrls(p.played)).toEqual(["ONE"]);
     p.finish[0]();
     await tick();
-    expect(p.played).toEqual(["data:audio/mpeg;base64,ONE", "data:audio/mpeg;base64,TWO"]);
+    expect(await textsOfUrls(p.played)).toEqual(["ONE", "TWO"]);
   });
 
   // Bug caught: the second voice only asked for once the first has finished playing, so every line after the first is late.
@@ -86,10 +88,10 @@ describe("useTableVoice", () => {
     voice.say([line("First."), line("Second.")]);
     await tick();
     expect(sent).toEqual(["First.", "Second."]);
-    expect(p.played).toEqual([]);
+    expect(await textsOfUrls(p.played)).toEqual([]);
     releaseFirst();
     await tick();
-    expect(p.played).toEqual(["data:audio/mpeg;base64,ONE"]);
+    expect(await textsOfUrls(p.played)).toEqual(["ONE"]);
   });
 
   // Bug caught: hearing a line again paying for the same voice a second time, or queueing behind what is playing.
@@ -105,8 +107,8 @@ describe("useTableVoice", () => {
     voice.replay([first]);
     await tick();
     expect(sent).toEqual(["First.", "Second."]);
-    expect(p.stopped).toEqual(["data:audio/mpeg;base64,First."]);
-    expect(p.played).toEqual(["data:audio/mpeg;base64,First.", "data:audio/mpeg;base64,First."]);
+    expect(await textsOfUrls(p.stopped)).toEqual(["First."]);
+    expect(await textsOfUrls(p.played)).toEqual(["First.", "First."]);
   });
 
   // Bug caught: a line whose voice failed once staying silent for good, because the failure was kept like a clip.
@@ -119,7 +121,7 @@ describe("useTableVoice", () => {
     await tick();
     voice.replay([line("First.")]);
     await tick();
-    expect(p.played).toEqual(["data:audio/mpeg;base64,ONE"]);
+    expect(await textsOfUrls(p.played)).toEqual(["ONE"]);
   });
 
   // Bug caught: muting that lets the line in progress finish, or lets the queued ones start afterwards.
@@ -131,8 +133,8 @@ describe("useTableVoice", () => {
     await tick();
     voice.setPart("characters", false);
     await tick();
-    expect(p.stopped).toHaveLength(1);
-    expect(p.played).toHaveLength(1);
+    expect(await textsOfUrls(p.stopped)).toHaveLength(1);
+    expect(await textsOfUrls(p.played)).toHaveLength(1);
   });
 
   // Bug caught: a server without voices being asked again for every line of the sitting.
@@ -162,7 +164,7 @@ describe("useTableVoice", () => {
     voice.say([line("One."), line("Two."), line("Three.")]);
     await tick();
     await tick();
-    expect(p.played).toEqual(["data:audio/mpeg;base64,THREE"]);
+    expect(await textsOfUrls(p.played)).toEqual(["THREE"]);
   });
 
   // Bug caught: the choice kept for the browser instead of the account, so one person's setting speaks for another.
@@ -201,7 +203,7 @@ describe("useTableVoice", () => {
     voice.replay([{ ...line("Two."), key: null }]);
     await tick();
     expect(bodies).toEqual(["One.", "Two."]);
-    expect(p.played).toEqual(["data:audio/mpeg;base64,One.", "data:audio/mpeg;base64,Two."]);
+    expect(await textsOfUrls(p.played)).toEqual(["One.", "Two."]);
   });
 
   // Bug caught (heard live): the narrator starting on the heels of a character, as if one speaker; and the other
@@ -219,7 +221,7 @@ describe("useTableVoice", () => {
       p.finish[i]?.();
     }
     await tick();
-    expect(p.played).toHaveLength(3);
+    expect(await textsOfUrls(p.played)).toHaveLength(3);
     expect(pauses).toEqual([VOICE_CHANGE_PAUSE_MS]);
   });
 

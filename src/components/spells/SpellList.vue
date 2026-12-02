@@ -102,7 +102,7 @@
             >
               <template v-if="showLearnButton" #overlay="{ artFree }">
                 <AppButton
-                  v-if="!isKnown(spell.id)"
+                  v-if="!isKnown(spell.id) && !isGranted(spell.id)"
                   variant="ghost"
                   size="xs"
                   :icon="IconAddBook"
@@ -122,9 +122,9 @@
                   variant="ghost"
                   size="xs"
                   :icon="isRemoving ? IconClose : IconCheck"
-                  :label="learnedLabel(spell.level === 0)"
-                  :disabled="isRemoving"
-                  :tooltip="casterType === 'prepared' ? 'Unprepare' : 'Remove from spellbook'"
+                  :label="isGranted(spell.id) ? 'Granted' : learnedLabel(spell.level === 0)"
+                  :disabled="isRemoving || isGranted(spell.id)"
+                  :tooltip="isGranted(spell.id) ? 'A feature already gives this spell' : casterType === 'prepared' ? 'Unprepare' : 'Remove from spellbook'"
                   :class="[
                     // The scrim darkens the plate under the button; off the plate it would be a dark patch.
                     !artFree && CARD_OVERLAY_SCRIM,
@@ -212,6 +212,7 @@ const {
   playerMemberId,
   casterType,
   knownSpellIds,
+  grantedSpellIds,
   preparedSpellIds,
   sourceClassId,
   sourceClassLevel,
@@ -234,6 +235,8 @@ const {
   casterType?: CasterType;
   /** Spell IDs already in this character's spellbook (drives button state). */
   knownSpellIds?: string[];
+  /** Spell IDs a feature already gives outright (`grantedOutright`): shown as granted, never offered to learn. */
+  grantedSpellIds?: string[];
   /** Spell IDs currently prepared (subset of knownSpellIds, for prepared casters). */
   preparedSpellIds?: string[];
   /** character_classes row for the class selected in the player browse filter. */
@@ -341,6 +344,10 @@ function learnedLabel(isCantrip: boolean) {
   if (casterType === "prepared") return "Prepared";
   if (isCantrip) return "Known";
   return casterType === "spellbook" ? "Added" : "Learned";
+}
+
+function isGranted(spellId: string): boolean {
+  return grantedSpellIds?.includes(spellId) ?? false;
 }
 
 function isKnown(spellId: string): boolean {

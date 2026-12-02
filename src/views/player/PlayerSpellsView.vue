@@ -174,6 +174,7 @@
         :player-member-id="resolvedMemberId ?? undefined"
         :caster-type="browseCasterType"
         :known-spell-ids="browseKnownSpellIds"
+        :granted-spell-ids="grantedSpellIds"
         :prepared-spell-ids="browsePreparedSpellIds"
         :source-class-id="browseSourceClassId"
         :source-class-level="browseClassEntry?.levels ?? memberLevel"
@@ -201,6 +202,7 @@ import { fetchSpellsByIds } from "@/composables/spells/useSpellsByIds";
 import { usePickerCharacter } from "@/composables/party/usePickerCharacter";
 import { useAssignCharacterSpellSource, useCharacterSpells, useCharacterSpellsWithDetails } from "@/composables/party/useCharacterSpells";
 import { countPreparedAgainstLimit } from "@/rules/preparedSpellCount";
+import { grantedOutright } from "@/rules/spellGrantStats";
 import SpellList from "@/components/spells/SpellList.vue";
 import { useClassDefinitionsByIds } from "@/composables/rules/useClassDefinitionsByIds";
 import { subclassExpandedSpellIds } from "@/levelup/subclassSpells";
@@ -461,6 +463,8 @@ const browseClassSpells = computed(() => classSpells.value.filter((spell) => {
   // character's original class until the player explicitly re-sources them.
   return !spell.source_class_id && playerUi.playerSpellsClassFilter === memberClass.value;
 }));
+// What a feature already gives outright is not learned again (the server refuses it).
+const grantedSpellIds = computed(() => characterSpells.value?.filter(grantedOutright).map((spell) => spell.spell_id));
 const browseKnownSpellIds = computed(() => browseClassSpells.value.map((spell) => spell.spell_id));
 const browsePreparedSpellIds = computed(() =>
   browseClassSpells.value.filter((spell) => spell.is_prepared).map((spell) => spell.spell_id),

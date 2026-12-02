@@ -16,7 +16,7 @@ import type { FactionSides } from "../../../src/rules/fight/sides.ts";
 import { ALL_DICE, parseExpression, parsedToCounts, type RollResult } from "../../../src/lib/dice/dice.ts";
 import { NORMAL_ROLL, rollWithRules, type RolledFaces } from "../../../src/lib/dice/diceRules.ts";
 import { dnd5eDiceRules } from "../../../src/systems/dnd5e/dice/rules.ts";
-import type { RunCombatant } from "../../../src/types/encounter.types.ts";
+import type { PendingEvent, RunCombatant } from "../../../src/types/encounter.types.ts";
 import type { MonsterStatBlock } from "../../../src/types/monster.types.ts";
 import type { SaveAbility } from "../../../src/types/statBlock.types.ts";
 import type { StatBlockEntry } from "../../../src/types/statBlock.types.ts";
@@ -40,7 +40,7 @@ import type { FightEffect, FightState, ResolvedAction } from "../../../src/rules
 import { ActionRefused, d20CreatureOf, type DiceAsk, type DiceSource, type ResolutionContext } from "../../../src/rules/fight/resolution/context.ts";
 import { resolveAttackOn } from "../../../src/rules/fight/resolution/attack.ts";
 import { breakFreeModifier, resolveBreakFreeOn } from "../../../src/rules/fight/resolution/breakFree.ts";
-import { resolveConcentrationOn, resolveConditionSaveOn } from "../../../src/rules/fight/resolution/conditionSaves.ts";
+import { resolveConcentrationOn, resolveConditionSaveOn, rollConditionSaveFor } from "../../../src/rules/fight/resolution/conditionSaves.ts";
 import { resolveOngoingDamageOn } from "../../../src/rules/fight/resolution/ongoingDamage.ts";
 import { resolveSaveOn, saveBonusFromBlock } from "../../../src/rules/fight/resolution/saves.ts";
 import { playerAbilityModifier, playerArmorClass, playerD20Extras, playerSaveBonus, type PlayerSheets } from "../../../src/rules/fight/playerSheet.ts";
@@ -137,11 +137,18 @@ export type ResolvingCommand =
    * condition: Black Tentacles). `ability` is one of those the condition allows; left out, the one the creature has the
    * higher modifier in. Refused when the Action is already spent, so trying again and again in one turn is not free.
    */
-  | { type: "break_free"; instanceId: string; name: string; ability?: string; faces?: number[] };
+  | { type: "break_free"; instanceId: string; name: string; ability?: string; faces?: number[] }
+  /**
+   * The AI table's answer to a card an optional rule raised (Massive Damage, Morale, Lingering Injuries: `rule:` events, #911 wave 10b, #1393):
+   * nobody sits in the Dungeon Master's chair, so the server rolls every save the card asks for (a player's included, from their sheet),
+   * records each result and applies the card to those who failed, or skips it when all held. A card without a save lands on everyone it names.
+   * Only a `rule:` card is settled this way; a scripted event stays the Dungeon Master's.
+   */
+  | { type: "settle_rule_event"; id: string };
 
 /** Every resolving command type. The check below fails the build when the union grows and this list does not. */
 export const RESOLVING_COMMAND_TYPES = [
-  "resolve_attack", "resolve_save", "cast_spell", "resolve_concentration", "roll_condition_save", "roll_ongoing_damage", "break_free",
+  "resolve_attack", "resolve_save", "cast_spell", "resolve_concentration", "roll_condition_save", "roll_ongoing_damage", "break_free", "settle_rule_event",
 ] as const satisfies readonly ResolvingCommand["type"][];
 
 type MissingResolvingTypes = Exclude<ResolvingCommand["type"], (typeof RESOLVING_COMMAND_TYPES)[number]>;
@@ -271,6 +278,9 @@ export function validateResolvingCommand(command: Record<string, unknown>): void
       if (command.faces !== undefined) validFaceList(command.faces, "resolve_concentration: faces");
       break;
     }
+    case "settle_rule_event":
+      validId(command.id, "the id of the waiting event", type);
+      break;
     case "break_free":
       validId(command.instanceId, "an instanceId", type);
       if (typeof command.name !== "string" || command.name.length === 0) refuse("break_free needs the name of the condition.");
@@ -377,6 +387,9 @@ function supplyFor(command: ResolvingCommand): Supply {
     case "roll_ongoing_damage":
     case "break_free":
       return () => command.faces ?? null;
+    // Server dice only: the table never supplies the faces of a rule's save.
+    case "settle_rule_event":
+      return () => null;
   }
 }
 
@@ -1225,6 +1238,32 @@ export async function applyResolvingCommand(state: FightState, command: Resolvin
         const condition = dueCondition(target, command.name, "damage");
         const done = await resolveOngoingDamageOn(ctx, { target, condition });
         collected.push({ type: "resolved", resolved: done.summary });
+        break;
+      }
+      case "settle_rule_event": {
+        const entry = state.pendingEvents.find((p) => p.id === command.id);
+        if (entry === undefined) refuse(`No waiting event "${command.id}" is in this fight.`);
+        const card = entry as PendingEvent;
+        if (!card.event_id.startsWith("rule:")) refuse(`${card.label} is an event of the Dungeon Master's, not a rule's, so it is not settled here.`);
+        const targets: Extract<ResolvedAction, { kind: "rule_event" }>["targets"] = [];
+        if (card.save !== null) {
+          const { ability, dc } = card.save;
+          for (const id of card.instance_ids) {
+            const target = state.combatants.find((c) => c.instance_id === id);
+            if (target === undefined) continue;
+            const roll = await rollConditionSaveFor(ctx, { target, ability, dc, label: `${card.label}: ${ability.toUpperCase()} save (DC ${dc})` });
+            // No bonus to roll with (a creature with no stat block): the save is failed, with no total to show.
+            const total = roll === null ? null : roll.total;
+            const passed = roll !== null && roll.success;
+            targets.push({ instanceId: id, total, passed });
+            step({ type: "set_event_result", id: card.id, instanceId: id, total, passed });
+          }
+        }
+        const landing = card.save === null ? card.instance_ids : targets.filter((t) => !t.passed).map((t) => t.instanceId);
+        if (landing.length > 0) step({ type: "apply_event", id: card.id, instanceIds: landing });
+        else step({ type: "skip_event", id: card.id });
+        const note = card.effects.flatMap((e) => (e.kind === "note" ? [e.text] : [])).join(" ");
+        collected.push({ type: "resolved", resolved: { kind: "rule_event", label: card.label, ability: card.save === null ? null : card.save.ability, dc: card.save === null ? null : card.save.dc, targets, note } });
         break;
       }
     }

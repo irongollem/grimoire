@@ -42,6 +42,11 @@ export interface Fighter {
    * whether it ever gives in or flees, and the conditions it is immune to. Absent for the party and for anyone
    * whose stat block could not be read.
    */
+  /**
+   * What an optional rule has left on it (#1393): Massive Damage's System Shock, Morale's broken nerve, a Lingering Injury, as "Massive damage:
+   * System Shock: ...". The server rolled the save and applied the mark at the table; the narrator tells what comes of it. Absent when it has none.
+   */
+  marks?: string[];
   nature?: { line: string; yields: boolean; immune: string[]; /** What it does when its quarry gets away (the temper rule). */ pursuit: "stays" | "hunts" | "judges" };
 }
 
@@ -76,7 +81,8 @@ const HEADING = "## Fights";
 function fighterLine(f: Fighter): string {
   const state = f.hp <= 0 ? "down" : `${f.hp} of ${f.maxHp} hit points`;
   const side = f.side === "party" ? "party" : f.side === "enemy" ? "enemy" : "with the party, no fighter: takes a turn of their own choosing, and the party's foes may attack them";
-  return `  - ${f.name} (${side}): ${state}${f.nature ? `. ${f.nature.line}` : ""}`;
+  const marked = f.marks === undefined || f.marks.length === 0 ? "" : `. Marked by the rules: ${f.marks.join("; ")}`;
+  return `  - ${f.name} (${side}): ${state}${f.nature ? `. ${f.nature.line}` : ""}${marked}`;
 }
 
 /** The part of the table's state about fights. Empty when there is nothing to say, so a quiet scene pays nothing. */
@@ -111,7 +117,8 @@ export function fightsSection(view: FightsInView, budget: string | null = null):
             "and pass it to fight_change as their_save in the same turn. On the turn the player's result arrives, if it succeeded and it changes the fight " +
             "(a creature hindered or hurt, the foes giving in or fleeing, the player getting away), call fight_change, " +
             "then tell it in a sentence or two; if it failed, call fight_change with only what it cost and tell how it fails. A deed dressed up as " +
-            "speech costs what the deed costs.",
+            "speech costs what the deed costs. A fighter marked by the rules (System Shock, a broken nerve, a lingering injury) was " +
+            "rolled for by the board and the mark stays on it: tell what comes of it in the story, and rule it with fight_change if it changes the fight.",
           ...(budget === null ? [] : [budget]),
           ...shown.map(fighterLine),
         );
@@ -228,6 +235,21 @@ function started(name: string): string {
 // --- reading the fight ------------------------------------------------------------------------------------------
 
 
+/** What the optional rules (`rule:` fight effects, `fightRuleEvents.ts`) have left on a combatant: the rule's name, then the note it carries. */
+function ruleMarksOf(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const marks: string[] = [];
+  for (const fx of raw) {
+    if (!isRecord(fx) || typeof fx.id !== "string" || !fx.id.startsWith("rule:") || typeof fx.label !== "string" || !Array.isArray(fx.effects)) continue;
+    const notes = fx.effects.flatMap((e) => (isRecord(e) && e.kind === "note" && typeof e.text === "string" ? [e.text] : []));
+    if (notes.length === 0) continue;
+    // The label names the creature too ("Massive damage: Goblin"); the fighter's own line already does.
+    const rule = fx.label.split(":")[0];
+    marks.push(`${rule}: ${notes.join(" ")}`);
+  }
+  return marks;
+}
+
 /** One live combatant as the fight holds it (jsonb), or null when it is not one. */
 export function asFighter(raw: unknown, ruleset: RulesetKey): Fighter | null {
   if (!isRecord(raw) || typeof raw.name !== "string" || raw.name === "") return null;
@@ -239,7 +261,8 @@ export function asFighter(raw: unknown, ruleset: RulesetKey): Fighter | null {
   // The party is whoever fights for the players: the characters themselves and the players' faction.
   // A helper (no stat block) is nobody's fighter by the rules, though they stand in the party's faction.
   const side = raw.bystander === true ? "other" : type === "player" || faction === "players" ? "party" : faction === "enemy" ? "enemy" : "other";
-  return { name: raw.name, side, hp: Math.max(0, Math.round(Math.min(hp, maxHp))), maxHp: Math.max(0, Math.round(maxHp)) };
+  const marks = ruleMarksOf(raw.fight_effects);
+  return { name: raw.name, side, hp: Math.max(0, Math.round(Math.min(hp, maxHp))), maxHp: Math.max(0, Math.round(maxHp)), ...(marks.length > 0 ? { marks } : {}) };
 }
 
 /**

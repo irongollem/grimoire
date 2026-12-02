@@ -68,6 +68,81 @@ end;
 $$;
 revoke all on function private.trait_resyncs_feature_spells() from public;
 
+-- One spell, one row. A grant with no limited use (a cantrip, or a spell always prepared) does everything a class pick
+-- of the same spell does, so the two never stand side by side:
+--   * a grant that arrives after the pick takes its place, and the pick's slot is the player's to spend again;
+--   * a class pick of a spell such a grant already gives is refused (private.refuse_granted_class_pick below);
+--   * a grant meeting a spell the class already has always prepared (a subclass grant, a feature's pick) adds nothing.
+-- A grant that is only a limited free cast ("once per long rest") leaves a class pick alone: the pick casts with slots,
+-- which the grant does not, so both are real (a tiefling warlock who also learned Darkness).
+create or replace function private.sync_feature_spells(p_member_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path to ''
+as $$
+begin
+  delete from public.character_spells cs
+   where cs.party_member_id = p_member_id and cs.granted_by_feature is not null
+     and not exists (select 1 from private.owed_feature_spells(p_member_id) o
+                      where o.feature_id = cs.granted_by_feature and o.spell_id = cs.spell_id and o.source_type = cs.source_type);
+  update public.character_spells cs
+     set source_label = o.label, casting_ability = o.casting_ability, uses_per_day = o.uses, resets_on = o.resets_on,
+         uses_remaining = case when o.uses is null then null
+                               when cs.uses_per_day is not distinct from o.uses then cs.uses_remaining else o.uses end
+    from private.owed_feature_spells(p_member_id) o
+   where cs.party_member_id = p_member_id and cs.granted_by_feature = o.feature_id and cs.spell_id = o.spell_id
+     and (cs.source_label, cs.casting_ability, cs.uses_per_day, cs.resets_on)
+         is distinct from (o.label, o.casting_ability, o.uses, o.resets_on);
+  delete from public.character_spells cs
+   using private.owed_feature_spells(p_member_id) o
+   where cs.party_member_id = p_member_id and cs.spell_id = o.spell_id and o.uses is null
+     and cs.source_type = 'class' and not cs.always_prepared and not cs.granted_by_subclass;
+  insert into public.character_spells
+    (party_member_id, spell_id, source_type, source_label, casting_ability, uses_per_day, uses_remaining, resets_on, granted_by_feature)
+  select p_member_id, o.spell_id, o.source_type, o.label, o.casting_ability, o.uses, o.uses, o.resets_on, o.feature_id
+    from private.owed_feature_spells(p_member_id) o
+   where not exists (select 1 from public.character_spells cs
+                      where cs.party_member_id = p_member_id and cs.spell_id = o.spell_id
+                        and cs.source_type = o.source_type and cs.source_class_id is null)
+     and not (o.uses is null and exists (select 1 from public.character_spells cs
+                                          where cs.party_member_id = p_member_id and cs.spell_id = o.spell_id
+                                            and cs.source_type = 'class' and cs.always_prepared));
+end;
+$$;
+revoke all on function private.sync_feature_spells(uuid) from public;
+
+create function private.refuse_granted_class_pick()
+returns trigger
+language plpgsql
+set search_path to ''
+as $$
+declare
+  v_label text;
+begin
+  if new.source_type <> 'class' or new.granted_by_subclass
+     or current_setting('grimoire.spell_limits', true) = 'suspended' then
+    return new;
+  end if;
+  if tg_op = 'UPDATE' and (old.spell_id, old.source_type, old.source_class_id)
+                          is not distinct from (new.spell_id, new.source_type, new.source_class_id) then
+    return new;
+  end if;
+  select g.source_label into v_label from public.character_spells g
+   where g.party_member_id = new.party_member_id and g.spell_id = new.spell_id
+     and g.granted_by_feature is not null and g.uses_per_day is null
+   limit 1;
+  if found then
+    raise exception '% already gives this spell', coalesce(v_label, 'A feature') using errcode = '23505';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.refuse_granted_class_pick() from public, anon, authenticated;
+create trigger character_spells_refuse_granted_pick
+  before insert or update of spell_id, source_type, source_class_id on public.character_spells
+  for each row execute function private.refuse_granted_class_pick();
+
 -- The rows the wizard wrote for a class feature the character still holds: the sync takes them over, so they follow the
 -- feature (a de-level removes them) instead of staying as rows nobody manages.
 do $$
@@ -92,3 +167,46 @@ begin
     perform private.try_sync_feature_spells(v_member);
   end loop;
 end $$;
+
+-- What a class row holds also changes when its subclass is set without a level change (a DM correcting a character),
+-- and when the class's or subclass's own feature list is edited. Both now resync, as a level change does.
+-- Not `class_definition_id`: only an edition conversion (private.convert_party_member_ruleset) swaps it, and that
+-- converts the character's spells in place afterwards, keeping spent uses; a resync at the swap would refill them first
+-- (species_spells_on_their_traits.test.sql).
+drop trigger character_classes_sync_feature_spells on public.character_classes;
+create trigger character_classes_sync_feature_spells
+  after insert or delete or update of levels, subclass_definition_id on public.character_classes
+  for each row execute function private.class_row_syncs_feature_spells();
+
+create function private.class_definition_resyncs_feature_spells()
+returns trigger
+language plpgsql
+security definer
+set search_path to ''
+as $$
+declare
+  v_member uuid;
+begin
+  for v_member in
+    select distinct cc.party_member_id from public.character_classes cc
+     where cc.class_definition_id = new.id or cc.subclass_definition_id = new.id
+  loop
+    perform private.try_sync_feature_spells(v_member);
+  end loop;
+  return null;
+end;
+$$;
+revoke all on function private.class_definition_resyncs_feature_spells() from public;
+
+create trigger custom_classes_resync_feature_spells
+  after update of features on public.custom_classes
+  for each row when (old.features is distinct from new.features)
+  execute function private.class_definition_resyncs_feature_spells();
+create trigger custom_subclasses_resync_feature_spells
+  after update of features on public.custom_subclasses
+  for each row when (old.features is distinct from new.features)
+  execute function private.class_definition_resyncs_feature_spells();
+create trigger system_classes_resync_feature_spells
+  after update of features on public.system_classes
+  for each row when (old.features is distinct from new.features)
+  execute function private.class_definition_resyncs_feature_spells();

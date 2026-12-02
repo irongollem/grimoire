@@ -2,6 +2,7 @@ import { computed, ref, watch } from "vue";
 import { useAuthStore } from "@/stores/auth";
 import { sendToTableVoice, type VoiceTransport } from "@/composables/voices/useTableVoice";
 import { useClipQueue, type VoicePlayer } from "@/composables/voices/useClipQueue";
+import { reusableClip, type ReusableClip } from "@/composables/voices/streamedClip";
 
 /** Where one line's Speak aloud stands: nothing, a clip being made, or the clip playing. */
 export type LineSpeechPhase = "idle" | "loading" | "playing";
@@ -44,7 +45,7 @@ export function useVoiceLineSpeech(options: {
   const active = ref<number | null>(null);
   const loading = ref(false);
   // The clip made for a line, kept for as long as the card lives: hearing it again costs nothing.
-  const made = new Map<number, string>();
+  const made = new Map<number, ReusableClip>();
   // Raised on every press, so a clip that arrives after its line was stopped is kept but never played.
   let turn = 0;
 
@@ -93,22 +94,28 @@ export function useVoiceLineSpeech(options: {
     playingNow = silence;
     const mine = turn;
     active.value = index;
-    let src = made.get(index);
-    if (src === undefined) {
+    let kept = made.get(index);
+    if (kept === undefined) {
       loading.value = true;
-      src =
-        (await queue.fetchClip(() =>
-          transport({ campaignId: options.campaignId, sessionId: null, role: "character", speakerId: options.speaker.id, speakerName: options.speaker.name, text: line.text, how: null, key: line.key }),
-        )) ?? undefined;
-      if (src !== undefined) made.set(index, src);
+      const first = queue.fetchClip(() =>
+        transport({ campaignId: options.campaignId, sessionId: null, role: "character", speakerId: options.speaker.id, speakerName: options.speaker.name, text: line.text, how: null, key: line.key }),
+      );
+      const entry: ReusableClip = reusableClip(first, () => {
+        if (made.get(index) === entry) made.delete(index);
+      });
+      // Kept only once there is a clip: a line that could not be voiced is asked for again next time.
+      if ((await first) !== null) {
+        made.set(index, entry);
+        kept = entry;
+      }
     }
     if (mine !== turn) return;
     loading.value = false;
-    if (src === undefined) {
+    if (kept === undefined) {
       active.value = null;
       return;
     }
-    queue.enqueue([{ clip: Promise.resolve(src), voice: options.speaker.id }]);
+    queue.enqueue([{ clip: kept.take(), voice: options.speaker.id }]);
     // The clip is over when the queue has drained it (busy is raised synchronously by enqueue).
     const stopWatching = watch(
       queue.busy,

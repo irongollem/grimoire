@@ -21,13 +21,20 @@ begin
    where cs.party_member_id = p_member_id and cs.granted_by_feature = o.feature_id and cs.spell_id = o.spell_id
      and (cs.source_label, cs.casting_ability, cs.uses_per_day, cs.resets_on)
          is distinct from (o.label, o.casting_ability, o.uses, o.resets_on);
+  delete from public.character_spells cs
+   using private.owed_feature_spells(p_member_id) o
+   where cs.party_member_id = p_member_id and cs.spell_id = o.spell_id and o.uses is null
+     and cs.source_type = 'class' and not cs.always_prepared and not cs.granted_by_subclass;
   insert into public.character_spells
     (party_member_id, spell_id, source_type, source_label, casting_ability, uses_per_day, uses_remaining, resets_on, granted_by_feature)
   select p_member_id, o.spell_id, o.source_type, o.label, o.casting_ability, o.uses, o.uses, o.resets_on, o.feature_id
     from private.owed_feature_spells(p_member_id) o
    where not exists (select 1 from public.character_spells cs
                       where cs.party_member_id = p_member_id and cs.spell_id = o.spell_id
-                        and cs.source_type = o.source_type and cs.source_class_id is null);
+                        and cs.source_type = o.source_type and cs.source_class_id is null)
+     and not (o.uses is null and exists (select 1 from public.character_spells cs
+                                          where cs.party_member_id = p_member_id and cs.spell_id = o.spell_id
+                                            and cs.source_type = 'class' and cs.always_prepared));
 end;
 $$;
 

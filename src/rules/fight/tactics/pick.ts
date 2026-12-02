@@ -40,8 +40,19 @@ const isHeld = (mover: RunCombatant): boolean => mover.conditions.some((c) => c.
 
 // ── morale ──────────────────────────────────────────────────────────────────────
 
-/** RULE morale-break: broken at or below `breaksAt` of maximum hit points; a `breaksAt` of 0 never breaks. */
+/** The mover holds the mark the optional Morale rule leaves on a creature whose save failed (`rule:morale:...`, `fightRuleEvents.ts`, #1393). */
+function failedMoraleSave(mover: RunCombatant): boolean {
+  return mover.fight_effects?.some((fx) => fx.id.startsWith("rule:morale")) === true;
+}
+
+/**
+ * RULE morale-break: broken at or below `breaksAt` of maximum hit points; a `breaksAt` of 0 never breaks.
+ * RULE morale (DMG 2014 ch. 8 "Morale", optional): a creature whose Wisdom save failed when the rule asked (the applied `rule:morale` card
+ * on it) is broken too, whatever its hit points: the AI table has nobody to rule "it flees, surrenders or is frightened", so the creature's own
+ * profile says which.
+ */
 export function isBroken(profile: TacticalProfile, mover: RunCombatant): boolean {
+  if (failedMoraleSave(mover)) return true;
   const { breaksAt } = profile.morale;
   return breaksAt > 0 && mover.max_hp > 0 && mover.hp / mover.max_hp <= breaksAt;
 }
@@ -413,7 +424,7 @@ export function pickTurn(offered: readonly TurnOption[], profile: TacticalProfil
   const find = (kind: string) => options.find((o) => o.kind === kind);
 
   if (mover !== undefined && broken) {
-    const standing = `at ${mover.hp} of ${mover.max_hp} hit points it breaks`;
+    const standing = failedMoraleSave(mover) ? "its nerve fails" : `at ${mover.hp} of ${mover.max_hp} hit points it breaks`;
     const escape = find("escape");
     const way = escape?.escape;
     if (escape !== undefined && way !== undefined) {

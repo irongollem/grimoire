@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ResolvedAction, TurnTaken } from "@/rules/fight/fightState";
 import type { CounterspellOffer, ShieldOffer } from "@/rules/fight/reactionOffer";
-import { linesOfAttacks, linesOfCreatureTurn, linesOfReaction } from "./boardLines";
+import { linesOfAttacks, linesOfCreatureTurn, linesOfReaction, linesOfRuleEvent } from "./boardLines";
 
 const names: Record<string, string> = { orc: "Orc", me: "Mira", wolf: "Wolf" };
 const nameOf = (id: string) => names[id];
@@ -182,5 +182,27 @@ describe("linesOfReaction", () => {
   it("writes nothing when the person passes", () => {
     expect(linesOfReaction(shield, "pass", nameOf)).toEqual([]);
     expect(linesOfReaction(counter, "pass", nameOf)).toEqual([]);
+  });
+});
+
+describe("linesOfRuleEvent", () => {
+  const rule = (extra: Partial<Extract<ResolvedAction, { kind: "rule_event" }>> = {}): Extract<ResolvedAction, { kind: "rule_event" }> => ({
+    kind: "rule_event", label: "Massive damage: Goblin", ability: "con", dc: 15, note: "System Shock: roll a d10", targets: [{ instanceId: "orc", total: 9, passed: false }], ...extra,
+  });
+  // Bug caught: a failed save written without the mark it left, so the story never learns of the System Shock.
+  it("says the save against its DC and, for a failure, what it left", () => {
+    expect(linesOfRuleEvent(rule())).toEqual([{ kind: "margin", text: "Massive damage: Goblin · Constitution 9 against 15: fails. System Shock: roll a d10", tone: "harm" }]);
+  });
+  // Bug caught: a held save told with the mark, so the player reads a System Shock that did not happen.
+  it("says only that it holds when the save was made", () => {
+    expect(linesOfRuleEvent(rule({ targets: [{ instanceId: "orc", total: 17, passed: true }] }))).toEqual([{ kind: "margin", text: "Massive damage: Goblin · Constitution 17 against 15: holds" }]);
+  });
+  // Bug caught: a creature with no bonus to roll with printed "null against 15".
+  it("leaves out the total when nothing was rolled", () => {
+    expect(linesOfRuleEvent(rule({ targets: [{ instanceId: "orc", total: null, passed: false }] }))[0]).toMatchObject({ text: expect.stringContaining("Constitution save against 15: fails") });
+  });
+  // Bug caught: a card with no save (Lingering Injuries) producing no line at all, since it has no target results.
+  it("tells a card without a save by its mark alone", () => {
+    expect(linesOfRuleEvent(rule({ label: "Lingering injury: Mira", ability: null, dc: null, targets: [], note: "A lasting injury" }))).toEqual([{ kind: "margin", text: "Lingering injury: Mira. A lasting injury", tone: "harm" }]);
   });
 });

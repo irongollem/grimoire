@@ -21,6 +21,7 @@ import { useTableRuleset } from "@/composables/rules/useRuleset";
 import { useOptionalRules } from "@/composables/rules/useOptionalRules";
 import { tableRulesOf } from "@/systems/dnd5e/optionalRules/tableRules";
 import { isRetryable } from "@/lib/encounters/fightWire";
+import { useRuleCardsAtTable } from "@/aiTable/composables/useRuleCardsAtTable";
 
 /** How a fight at the table ended: by itself (nobody left to fight), or by the Dungeon Master's ruling. */
 export type SoloFightEnd = "foes_out" | "you_fell" | NonNullable<FightChange["ends"]>;
@@ -161,6 +162,13 @@ export function useSoloFightHost(options: {
     },
     { immediate: true },
   );
+
+  // The cards the optional rules raise (Massive Damage, Morale, Lingering Injuries) are answered by the server; the player sees none (#1393).
+  useRuleCardsAtTable({
+    cards: () => (mine.value ? store.pendingEvents : []),
+    settle: (id) => fight.settleRuleEvent(id),
+    onLines: options.onLines,
+  });
 
   // ── Initiative: the player's roll, then everyone else's, then the fight ───────────────────────────────────────
   // A Dexterity check, answered by the engine: the modifier, and every source of the mode with its reason.

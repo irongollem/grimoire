@@ -38,9 +38,9 @@ const PLAYER = "player";
 export const HAND_OVER_TOOL: AgentTool = {
   name: HAND_OVER_TOOL_NAME,
   description:
-    "Moves a thing between a character with a record and the player's character: a gift, a loan, a key handed over, " +
-    "a thing the player gives away or is made to give up. Exactly one side is the player's character (write " +
-    "\"player\"); the other is the character's id. The thing must be among the giver's belongings, named as it is " +
+    "Moves a thing between the player's character and a character with a record or one of the rest of the party: a " +
+    "gift, a loan, a key handed over, a thing the player gives away or is made to give up. Exactly one side is the " +
+    "player's character (write \"player\"); the other is that character's id. The thing must be among the giver's belongings, named as it is " +
     "there: a character decides for itself what it gives (it says so in its own words or deed), so call this only " +
     "after the giving has happened in the story. It is moved when the turn is kept.",
   inputSchema: {
@@ -60,7 +60,8 @@ export const TAKE_TOOL: AgentTool = {
   name: TAKE_TOOL_NAME,
   description:
     "Puts a thing the player's character picks up into their pack: something found in a room, taken from a chest, " +
-    "or searched off a defeated creature. Give item_id for an item the campaign holds (look it up with search " +
+    "searched off a defeated creature, or stolen, swiped or pocketed. Call it in the same reply that tells them " +
+    "getting it: a thing only told as taken is not in their pack, and they cannot use or give it later. Give item_id for an item the campaign holds (look it up with search " +
     "first; what the campaign has written is used as written). For a plain object with no powers and no price worth " +
     "naming (a shard, a note, a ribbon) give name alone. For something the campaign itself placed here (listed " +
     "under \"Placed within reach\") give its placement_id: that is how a prepared key, book or purse is found, and " +
@@ -450,7 +451,7 @@ export function possessionsSection(p: Possessions | null, coins: (c: Coins) => s
     const hidden = p.more + Math.max(0, p.carried.length - MAX_CARRIED_SHOWN);
     if (hidden > 0) lines.push(`And ${hidden} more things.`);
   }
-  lines.push("They have nothing else: a thing they say they use, show or give must be here.");
+  lines.push("They have nothing else: a thing they say they use, show or give must be here. A thing they come to hold in the story (found, given, stolen) is here only once take or hand_over has put it here.");
   if (p.wares.length > 0) {
     lines.push("", "## For sale here");
     for (const w of p.wares.slice(0, MAX_WARES_SHOWN)) {

@@ -22,7 +22,9 @@ export type FightLifecycleCommand =
   | { type: "take_turn"; instanceId: string; optionId?: string; playedMemberId?: string }
   | { type: "provoke"; moverId: string; path: Array<{ x: number; y: number }> }
   /** The person's answer to a `reaction_offered` (`offerId` is that effect's); sent alone, it replays the paused turn with the answer (#1021). */
-  | { type: "answer_reaction"; answer: ReactionAnswer; offerId: string };
+  | { type: "answer_reaction"; answer: ReactionAnswer; offerId: string }
+  /** The AI table's answer to a `rule:` card (Massive Damage, Morale, Lingering Injuries): the server rolls its saves and applies or skips it (#1393). A resolving command, sent alone here. */
+  | { type: "settle_rule_event"; id: string };
 
 /** Everything the function accepts in `commands`: a batch of fight commands, or one of these sent alone. */
 export type WireCommand = FightCommand | FightLifecycleCommand | { type: "sync_party" };
