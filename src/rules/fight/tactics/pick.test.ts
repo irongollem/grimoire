@@ -58,6 +58,12 @@ describe("isBroken: rule morale-break", () => {
     expect(isBroken(prof({ int: 2 }), who("ogre", { hp: 1 }))).toBe(false);
     expect(isBroken(prof({ int: 2 }), who("ogre", { hp: 0 }))).toBe(false);
   });
+  // Bug caught (#1393): the optional Morale rule's failed Wisdom save applied as a card nobody reads, so the creature fought on at full health.
+  it("is broken at full health once the Morale card has been applied to it, and not for another rule's mark", () => {
+    const mark = (id: string) => ({ id, label: "x", shown: false, effects: [] });
+    expect(isBroken(p, who("ogre", { hp: 20, fight_effects: [mark("rule:morale:half:ogre")] }))).toBe(true);
+    expect(isBroken(p, who("ogre", { hp: 20, fight_effects: [mark("rule:massive:ogre:0")] }))).toBe(false);
+  });
 });
 
 describe("gateOptions", () => {

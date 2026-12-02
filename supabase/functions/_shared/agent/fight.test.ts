@@ -153,6 +153,22 @@ describe("asFighter", () => {
   });
 });
 
+describe("rule marks (#1393)", () => {
+  const shock = { id: "rule:massive:goblin:0", label: "Massive damage: Goblin", shown: false, effects: [{ kind: "note", text: "System Shock: roll a d10 on the System Shock table" }] };
+  // Bug caught: the narrator never told of a mark the board applied, so a System Shock or a broken nerve passed with no word in the story.
+  it("lists a rule's mark on the fighter and tells the narrator to tell what comes of it", () => {
+    const goblin = asFighter({ name: "Goblin", type: "monster", faction_id: "enemy", hp: 4, max_hp: 7, fight_effects: [shock] }, "2014");
+    expect(goblin?.marks).toEqual(["Massive damage: System Shock: roll a d10 on the System Shock table"]);
+    const text = fightsSection(view({ fight: fight({ fighters: [goblin as NonNullable<typeof goblin>] }) }));
+    expect(text).toContain("Marked by the rules: Massive damage: System Shock");
+    expect(text).toContain("tell what comes of it in the story");
+  });
+  // Bug caught: a scripted event's effect (the DM's own, shown to nobody here) read out as a rule's mark.
+  it("leaves out an effect that is not a rule's", () => {
+    expect(asFighter({ name: "Goblin", type: "monster", faction_id: "enemy", hp: 4, max_hp: 7, fight_effects: [{ ...shock, id: "gas:0" }] }, "2014")?.marks).toBeUndefined();
+  });
+});
+
 describe("fightIsTold", () => {
   it("lets go of a fight only once the narrator has been told it is over", () => {
     expect(fightIsTold(fight({ phase: "over" }))).toBe(true);

@@ -19,6 +19,27 @@ export function toolNote(name: string): string | null {
   return TOOL_NOTE[name] ?? null;
 }
 
+/**
+ * What the table is busy with while a tool runs, said where "Writing…" stands. The maintainer (2 Dec 2026, #1397):
+ * an opening that drew a map waited some twenty seconds behind "Writing…" with no word of why. Only the tools that
+ * take seconds are named; anything else is writing.
+ */
+const TOOL_DOING: Record<string, string> = {
+  make_map: "Drawing a map of this place…",
+  start_fight: "Setting up the fight…",
+  search: "Looking something up…",
+  get: "Looking something up…",
+  list: "Looking something up…",
+  campaign_overview: "Looking something up…",
+};
+
+export const WRITING = "Writing…";
+
+/** The line under the story while a turn runs: the tool at work, or writing. */
+export function doingOf(tool: string | null): string {
+  return tool === null ? WRITING : (TOOL_DOING[tool] ?? WRITING);
+}
+
 let counter = 0;
 /** An id for a live item. Stored items get theirs from their row, so a reload draws the same keys. */
 export function nextItemId(): string {

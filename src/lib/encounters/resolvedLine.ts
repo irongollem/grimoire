@@ -49,6 +49,12 @@ export function describeResolvedAction(resolved: ResolvedAction, nameOf: (instan
       return `${nameOf(resolved.instanceId)} ${resolved.success ? "shakes off" : "stays under"} ${resolved.name} (DC ${resolved.dc}).`;
     case "break_free":
       return `${nameOf(resolved.instanceId)} tries to break free of ${resolved.name} with a ${resolved.ability.toUpperCase()} check: ${resolved.total} (a ${resolved.natural} on the die) against DC ${resolved.dc}, ${resolved.success ? "and is free" : "and stays held"}.`;
+    case "rule_event": {
+      const saves = resolved.ability === null ? "" : resolved.targets.map((t) => ` ${nameOf(t.instanceId)} ${t.passed ? "holds" : "fails"} the ${resolved.ability?.toUpperCase()} save${t.total === null ? "" : ` (${t.total} against DC ${resolved.dc})`}.`).join("");
+      // The mark is told only when it landed on someone: a card every creature passed leaves nothing.
+      const landed = resolved.ability === null || resolved.targets.some((t) => !t.passed);
+      return `${resolved.label}.${saves}${landed ? ` ${resolved.note}` : ""}`.trim();
+    }
     case "ongoing_damage":
       return `${nameOf(resolved.instanceId)} takes ${resolved.damageTotal} damage from ${resolved.name}${dyingWords(resolved.dying)}.`;
   }

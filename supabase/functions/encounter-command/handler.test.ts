@@ -6656,3 +6656,59 @@ describe("the fight rules' waiting cards", () => {
     expect(stored(h).pending_events).toEqual([]);
   });
 });
+
+// ── The AI table settles an optional rule's card (#1393) ─────────────────────────────────────────────────────────────
+
+const massiveCard = (over: Partial<PendingEvent> = {}): PendingEvent => ({
+  id: "rule:massive:victim:0", event_id: "rule:massive", label: "Massive damage: victim", shown: false, instance_ids: ["victim", "nessa"],
+  save: { ability: "con", dc: 15 }, effects: [{ kind: "note", text: "System Shock: roll a d10 on the System Shock table" }], asked: false, results: {}, ...over,
+});
+const rulesField = (cards: PendingEvent[]) => {
+  const fight = arena({ pending_events: cards });
+  fight.combatants_live[1] = { ...fight.combatants_live[1], hp: 40, max_hp: 40 };
+  fight.combatants_live.push(pc("nessa", { hp: 20, max_hp: 20, initiative: 15 }));
+  return fight;
+};
+const settle = (id: string) => ({ type: "settle_rule_event", id }) as CommandRequest["commands"][number];
+
+describe("settle_rule_event", () => {
+  // The ox rolls a 3 (+0) against DC 15 and fails; Nessa rolls 18 (+4, Constitution proficiency) and holds.
+  // Bug caught: the mark put on everyone the card names, or on nobody, because the server did not read each save.
+  it("fails if the mark does not land on exactly the creature whose save failed, rolled by the server and posted", async () => {
+    const h = harness(rulesField([massiveCard()]), { sources: SOURCES, players: NESSA_IN_PLATE, dieFaces: [3, 18] });
+    const result = await runBatch(batch("b", settle("rule:massive:victim:0")), h.deps);
+    expect(stored(h).pending_events).toEqual([]);
+    expect(combatantOf(stored(h), "victim").fight_effects?.map((fx) => fx.id)).toEqual(["rule:massive:victim:0"]);
+    expect(combatantOf(stored(h), "nessa").fight_effects).toBeUndefined();
+    expect(h.posted.map((p) => [p.speaker, p.serverRolled])).toEqual([["victim", true], ["nessa", true]]);
+    expect(result.effects.find((e) => e.type === "resolved")).toMatchObject({
+      resolved: { kind: "rule_event", ability: "con", dc: 15, targets: [{ instanceId: "victim", total: 3, passed: false }, { instanceId: "nessa", total: 22, passed: true }] },
+    });
+  });
+
+  // Bug caught: a card every creature passed applied anyway (or left waiting for a DM who is not there).
+  it("fails if a card everyone passed is applied or left waiting", async () => {
+    const h = harness(rulesField([massiveCard()]), { sources: SOURCES, players: NESSA_IN_PLATE, dieFaces: [19, 18] });
+    await runBatch(batch("b", settle("rule:massive:victim:0")), h.deps);
+    expect(stored(h).pending_events).toEqual([]);
+    expect(stored(h).combatants_live.every((c) => c.fight_effects === undefined)).toBe(true);
+  });
+
+  // Lingering Injuries asks no save: it lands on the character it names, with no die thrown.
+  // Bug caught: a card with no save skipped because nobody failed a save that was never asked.
+  it("fails if a card without a save is skipped or rolls a die", async () => {
+    const card = massiveCard({ id: "rule:lingering:nessa:0", event_id: "rule:lingering", label: "Lingering injury: nessa", instance_ids: ["nessa"], save: null });
+    const h = harness(rulesField([card]), { sources: SOURCES, players: NESSA_IN_PLATE });
+    await runBatch(batch("b", settle("rule:lingering:nessa:0")), h.deps);
+    expect(combatantOf(stored(h), "nessa").fight_effects?.map((fx) => fx.id)).toEqual(["rule:lingering:nessa:0"]);
+    expect(h.dieCalls).toBe(0);
+  });
+
+  // Bug caught: the AI settling the Dungeon Master's own scripted event, or a card that is not there answering as success.
+  it("fails if a scripted event, or an id that is not waiting, is settled instead of refused", async () => {
+    const h = harness(rulesField([waitingGas()]), { sources: SOURCES, players: NESSA_IN_PLATE, dieFaces: [3] });
+    await expect(runBatch(batch("b", settle("gas:0")), h.deps)).rejects.toMatchObject({ status: 400, message: expect.stringMatching(/not a rule's/) });
+    await expect(runBatch(batch("c", settle("rule:massive:nobody:0")), h.deps)).rejects.toMatchObject({ status: 400, message: expect.stringMatching(/No waiting event/) });
+    expect(stored(h).pending_events.map((p) => p.id)).toEqual(["gas:0"]);
+  });
+});

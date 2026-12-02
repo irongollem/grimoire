@@ -34,6 +34,15 @@ describe("describeResolvedAction", () => {
   });
 });
 
+describe("describeResolvedAction: a rule's card", () => {
+  const card = (passed: boolean) => ({ kind: "rule_event" as const, label: "Massive damage: Fresco", ability: "con" as const, dc: 15, note: "System Shock", targets: [{ instanceId: "fresco", total: 9, passed }] });
+  // Bug caught: the mark told for a save every creature passed, so the DM's line announces a System Shock that never landed.
+  it("tells the mark only when a creature failed", () => {
+    expect(describeResolvedAction(card(false), nameOf)).toBe("Massive damage: Fresco. Fresco fails the CON save (9 against DC 15). System Shock");
+    expect(describeResolvedAction(card(true), nameOf)).toBe("Massive damage: Fresco. Fresco holds the CON save (9 against DC 15).");
+  });
+});
+
 describe("describeResolvedAction: break free", () => {
   const tried = (success: boolean) => ({ kind: "break_free" as const, instanceId: "fresco", name: "Restrained", ability: "str" as const, natural: 11, total: 14, dc: 14, success });
   // Bug caught: a freed creature and a held one read the same, so the DM cannot tell from the line whether the hold is gone.

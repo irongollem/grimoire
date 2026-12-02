@@ -164,6 +164,15 @@ export function useFightCommands(encounterId: Ref<string>, options: { onLost: ()
   }
 
   /**
+   * Asks the server to settle a card an optional rule raised (Massive Damage, Morale, Lingering Injuries): it rolls every save the
+   * card asks for, a player's included, and applies the mark to those who failed (#1393). Answers what each roll came to. Throws like `takeTurn`.
+   */
+  async function settleRuleEvent(id: string): Promise<Extract<ResolvedAction, { kind: "rule_event" }>[]> {
+    const answer = await lifecycle({ type: "settle_rule_event", id });
+    return answer.effects.flatMap((e) => (e.type === "resolved" && e.resolved.kind === "rule_event" ? [e.resolved] : []));
+  }
+
+  /**
    * Asks the server which creatures strike a mover that walks `path` (anchor cells, start and destination included) and
    * resolves their blows. It moves nothing: the caller moves the token afterwards. Throws like `takeTurn`.
    */
@@ -225,5 +234,5 @@ export function useFightCommands(encounterId: Ref<string>, options: { onLost: ()
     if (store.linkedEncounterId() === fightId) store.reset();
   }
 
-  return { lifecycle, takeTurn, answerReaction, provoke, requestPartySync, releaseFight };
+  return { lifecycle, takeTurn, answerReaction, settleRuleEvent, provoke, requestPartySync, releaseFight };
 }

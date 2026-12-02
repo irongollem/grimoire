@@ -34,7 +34,7 @@
       <SoloFailure v-if="failure" v-bind="failure" @resend="emit('resend')" @credits="emit('credits')" />
 
       <span v-if="running" class="text-eyebrow flex items-center gap-2 text-foreground" role="status">
-        <BannerLoader class="h-3.5" /> Writing…
+        <BannerLoader class="h-3.5" /> {{ doing }}
       </span>
     </div>
   </div>
@@ -47,6 +47,7 @@ import { dmRollLine } from "@/aiTable/lib/dmRoll";
 import SoloShown from "./SoloShown.vue";
 import { rollLine } from "@/aiTable/lib/tableRoll";
 import { isAtBottom } from "@/aiTable/lib/storyScroll";
+import { WRITING } from "@/aiTable/lib/storyReducer";
 import { speakerKey, type VoicePigment } from "@/aiTable/lib/speakerColours";
 import type { StoryItem, TableLine } from "@/aiTable/lib/soloTypes";
 import { NO_VOICES, type VoiceParts } from "@/aiTable/public/voiceLines";
@@ -59,7 +60,7 @@ import SoloPlayerLine from "./SoloPlayerLine.vue";
 import SoloRolled from "./SoloRolled.vue";
 import SoloSpoken from "./SoloSpoken.vue";
 
-const { items, colours, portraits, character, failure = null, running = false, voices = NO_VOICES } = defineProps<{
+const { items, colours, portraits, character, failure = null, running = false, doing = WRITING, voices = NO_VOICES } = defineProps<{
   items: readonly StoryItem[];
   colours: ReadonlyMap<string, VoicePigment>;
   /** A portrait per character record, already with a disguise applied where the character is concealed. */
@@ -68,6 +69,8 @@ const { items, colours, portraits, character, failure = null, running = false, v
   character: string;
   failure?: TurnFailure | null;
   running?: boolean;
+  /** What the running turn is busy with ("Drawing a map of this place…"), said beside the flag. */
+  doing?: string;
   /** What is read aloud. Whatever is switched on offers to be heard again, a stored line from the clip kept for it. */
   voices?: VoiceParts;
 }>();

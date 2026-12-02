@@ -65,6 +65,7 @@
               :character="characterName"
               :failure="turn.failure.value"
               :running="turn.running.value"
+              :doing="turn.doing.value"
               :voices="voice.parts.value"
               @replay="onReplay"
               @resend="turn.resend()"

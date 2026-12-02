@@ -1,7 +1,7 @@
 import { computed, ref, shallowRef, type Ref } from "vue";
 import { supabase } from "@/lib/supabase";
 import { readTableStream } from "@/aiTable/lib/readTableStream";
-import { applyTableEvent, boardItem, nextItemId, playerItem } from "@/aiTable/lib/storyReducer";
+import { applyTableEvent, boardItem, doingOf, nextItemId, playerItem } from "@/aiTable/lib/storyReducer";
 import type { TableSky } from "@/aiTable/lib/tableSky";
 import type { FoeMoment } from "@/aiTable/public/foeLine";
 import type { BoardLine } from "@/aiTable/lib/fight/boardLines";
@@ -106,6 +106,8 @@ export function useTableTurn(options: TableTurnOptions) {
   const sessionId = ref<string | null>(options.sessionId);
   const live = shallowRef<StoryItem[]>([]);
   const running = ref(false);
+  /** The tool the narrator is using right now, while a turn runs; null while it writes (`doingOf`). */
+  const tool = ref<string | null>(null);
   const failure: Ref<TurnFailure | null> = ref(null);
   /** Credits the turns of this screen billed; the stored sitting's earlier spend is the caller's to add. */
   const credits = ref(0);
@@ -197,6 +199,8 @@ export function useTableTurn(options: TableTurnOptions) {
           turnsKept.value += 1;
           credits.value += event.credits;
         } else {
+          if (event.type === "tool_start") tool.value = event.name;
+          else if (event.type === "tool_end" || event.type === "text" || event.type === "line") tool.value = null;
           if (event.type === "scene") options.onScene?.(event.scene);
           if (event.type === "pressure") options.onPressure?.(event.pressure);
           if (event.type === "fight") options.onFight?.(event.fight);
@@ -224,6 +228,7 @@ export function useTableTurn(options: TableTurnOptions) {
     } finally {
       if (mine === generation) {
         running.value = false;
+        tool.value = null;
         controller = null;
       }
     }
@@ -337,5 +342,7 @@ export function useTableTurn(options: TableTurnOptions) {
     setAsked(null);
   }
 
-  return { sessionId, live, running, failure, credits, turnsKept, turnsPlayed, send, resend, open, aftermath, helper, foe, listen, note, stop, reset, setAsked };
+  const doing = computed(() => doingOf(tool.value));
+
+  return { sessionId, live, running, doing, failure, credits, turnsKept, turnsPlayed, send, resend, open, aftermath, helper, foe, listen, note, stop, reset, setAsked };
 }
