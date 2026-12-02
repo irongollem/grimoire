@@ -767,6 +767,14 @@ describe("condition durations in the turn flow", () => {
     expect(events).toContainEqual({ type: "player_persist", partyMemberId: "pm-p-1", patch: { conditions: [] } });
   });
 
+  // Bug caught: a character dropping to 0 in a fight kept concentrating on its sheet, so a spell it held on a friend (Fly) stayed on.
+  it("a character dropping to 0 HP lets go of its concentration on its sheet", () => {
+    const start = stateOf([pc("p-1", { hp: 5 })]);
+    expect(run(start, { type: "adjust_hp", instanceId: "p-1", delta: -9 }).events).toContainEqual(expect.objectContaining({ type: "player_persist", patch: expect.objectContaining({ current_hp: 0, concentration: null }) }));
+    expect(run(start, { type: "set_hp", instanceId: "p-1", value: 0 }).events).toContainEqual(expect.objectContaining({ type: "player_persist", patch: expect.objectContaining({ concentration: null }) }));
+    expect(run(start, { type: "adjust_hp", instanceId: "p-1", delta: -2 }).events.filter((e) => e.type === "player_persist" && "concentration" in e.patch)).toEqual([]);
+  });
+
   it("a concentrating source dropping to 0 HP ends the conditions it holds on others", () => {
     const start = stateOf([
       combatant("caster", { hp: 5, concentration: null }),

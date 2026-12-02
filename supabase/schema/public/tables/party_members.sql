@@ -196,7 +196,7 @@ CREATE CONSTRAINT TRIGGER party_members_arrival_levels_move AFTER UPDATE OF camp
 --
 -- Name: party_members party_members_concentration_ends_effects; Type: TRIGGER; Schema: public; Owner: -
 --
-CREATE TRIGGER party_members_concentration_ends_effects AFTER UPDATE OF concentration ON public.party_members FOR EACH ROW WHEN ((((old.concentration ->> 'spellId'::text) IS NOT NULL) AND ((old.concentration ->> 'spellId'::text) IS DISTINCT FROM (new.concentration ->> 'spellId'::text)))) EXECUTE FUNCTION private.concentration_ends_effects();
+CREATE TRIGGER party_members_concentration_ends_effects AFTER UPDATE OF concentration ON public.party_members FOR EACH ROW WHEN ((((old.concentration ->> 'spellId'::text) IS NOT NULL) AND (((old.concentration ->> 'spellId'::text) IS DISTINCT FROM (new.concentration ->> 'spellId'::text)) OR ((old.concentration ->> 'castAt'::text) IS DISTINCT FROM (new.concentration ->> 'castAt'::text))))) EXECUTE FUNCTION private.concentration_ends_effects();
 
 --
 -- Name: party_members party_members_drop_unheld_disguise; Type: TRIGGER; Schema: public; Owner: -

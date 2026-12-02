@@ -39,6 +39,7 @@ export function useRollsAtTheRoll() {
       const carry = app.runWithContext(() => scope.run(() => useCarryBurden()))!;
       await grants.settled();
       await gearSettled(gear.isReady);
+      await carry.settled();
       const rolls = characterRolls({
         member: () => member,
         features: () => (grants.features.value === undefined ? [] : grants.features.value),

@@ -69,7 +69,7 @@ describe("a whole fight, with no browser", () => {
     expect(s.effects).toContainEqual({
       type: "player_persist",
       partyMemberId: "pm-p-nessa",
-      patch: { current_hp: 0, temp_hp: 0, wildshape_state: null, conditions: [{ name: "Unconscious" }] },
+      patch: { current_hp: 0, temp_hp: 0, wildshape_state: null, conditions: [{ name: "Unconscious" }], concentration: null },
     });
 
     // 5. Brug's turn ends: the order wraps into round 2 and the round-2 event fires. The goblin (2d6 = 7 HP on average, DEX 14 = +2)

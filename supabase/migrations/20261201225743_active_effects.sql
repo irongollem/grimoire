@@ -115,13 +115,16 @@ begin
   end if;
   select * into v_caster from public.party_members where id = p_caster_id;
   select * into v_target from public.party_members where id = p_target_id for update;
-  if not found or v_target.campaign_id is distinct from v_caster.campaign_id then
+  -- At its table, or, for a character in no campaign, one the caller plays too: two characters in no campaign are not at one table.
+  if not found or v_target.campaign_id is distinct from v_caster.campaign_id
+     or (v_caster.campaign_id is null and not private.plays_or_runs(p_target_id)) then
     raise exception 'That character is not at this table' using errcode = '42501';
   end if;
-  select s.name, s.duration, s.concentration, s.while_active into v_name, v_duration, v_concentration, v_effects
+  -- What a spell's duration says is its custom text where it has one ("Special" with the words beside it).
+  select s.name, coalesce(nullif(btrim(s.duration_custom), ''), s.duration), s.concentration, s.while_active into v_name, v_duration, v_concentration, v_effects
     from public.library_spells s where s.id = p_spell_id;
   if not found then
-    select s.name, s.duration, s.concentration, s.while_active into v_name, v_duration, v_concentration, v_effects
+    select s.name, coalesce(nullif(btrim(s.duration_custom), ''), s.duration), s.concentration, s.while_active into v_name, v_duration, v_concentration, v_effects
       from public.spells s
      where s.id = private.try_uuid(p_spell_id)
        and (s.user_id in (v_caster.user_id, v_caster.owner_user_id) or s.campaign_id = v_caster.campaign_id);
@@ -137,6 +140,7 @@ begin
     'id', gen_random_uuid(), 'label', v_name, 'spell_id', p_spell_id, 'by_member', p_caster_id,
     'ends', case when v_concentration then 'concentration'
                  when v_duration ~* '(day|dispelled|permanent)' then 'dismissed'
+                 when v_hours > 8 then 'dismissed'
                  when v_hours > 1 then 'long_rest' else 'short_rest' end,
     'effects', v_effects);
   update public.party_members pm
@@ -172,7 +176,7 @@ $$;
 revoke all on function public.end_active_effect(uuid, uuid) from public, anon;
 grant execute on function public.end_active_effect(uuid, uuid) to authenticated, service_role;
 
--- A caster who stops concentrating, or turns to another spell, ends what the old one put on anybody.
+-- A caster who stops concentrating, turns to another spell or casts the same one again ends what the old cast put on anybody.
 create function private.concentration_ends_effects() returns trigger
 language plpgsql security definer set search_path to '' as $$
 begin
@@ -181,7 +185,7 @@ begin
                                       from jsonb_array_elements(pm.active_effects) with ordinality as e(entry, n)
                                      where not (e.entry ->> 'ends' = 'concentration' and e.entry ->> 'by_member' = new.id::text
                                                 and e.entry ->> 'spell_id' = old.concentration ->> 'spellId')), '[]'::jsonb)
-   where pm.campaign_id = new.campaign_id
+   where pm.campaign_id is not distinct from new.campaign_id
      and pm.active_effects @> jsonb_build_array(jsonb_build_object('ends', 'concentration', 'by_member', new.id::text));
   return null;
 end;
@@ -189,7 +193,8 @@ $$;
 revoke all on function private.concentration_ends_effects() from public;
 create trigger party_members_concentration_ends_effects after update of concentration on public.party_members
   for each row when ((old.concentration ->> 'spellId') is not null
-                     and (old.concentration ->> 'spellId') is distinct from (new.concentration ->> 'spellId'))
+                     and ((old.concentration ->> 'spellId') is distinct from (new.concentration ->> 'spellId')
+                          or (old.concentration ->> 'castAt') is distinct from (new.concentration ->> 'castAt')))
   execute procedure private.concentration_ends_effects();
 
 -- ── The readers ───────────────────────────────────────────────────────────────
@@ -321,6 +326,8 @@ begin
     temporary_spell_slots = v_member.temporary_spell_slots,
     resources_used = v_resources,
     class_choices = v_choices,
+    -- A long rest is a sleep, and concentration ends with it (and what it holds on others, by the trigger above).
+    concentration = case when p_rest = 'long' then null else concentration end,
     -- What a spell or the DM put on the character and a rest of this length outlasts.
     active_effects = private.effects_without(active_effects, case when p_rest = 'short' then array['short_rest'] else array['short_rest', 'long_rest'] end)
   where id = p_party_member_id;

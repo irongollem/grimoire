@@ -1,6 +1,6 @@
 import { flushPromises } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ref } from "vue";
+import { effectScope, ref } from "vue";
 import type { Spell } from "@/types/spell.types";
 
 const put = vi.hoisted(() => vi.fn());
@@ -77,6 +77,18 @@ describe("useSpellEffectOffer", () => {
     await flushPromises();
     expect(settled).toBe(true);
     expect(put).not.toHaveBeenCalled();
+  });
+
+  // Bug caught: the panel closed while it asked (the item panel, a route change) left the cast waiting for good, a scroll never used up.
+  it("settles the cast when the screen that asks goes away", async () => {
+    const scope = effectScope();
+    const offer = scope.run(() => useSpellEffectOffer())!;
+    let settled = false;
+    void offer.afterCast(spell({}), "a").then(() => (settled = true));
+    await flushPromises();
+    scope.stop();
+    await flushPromises();
+    expect(settled).toBe(true);
   });
 
   // Bug caught: a refused put (the concentration was not set, the target is at another table) swallowed, so the player believed it was on.
