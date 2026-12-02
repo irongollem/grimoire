@@ -38,6 +38,11 @@ export async function openSitting(scope: TurnScope): Promise<{ session: SessionR
     partyMemberId: body.characterId === undefined ? null : body.characterId,
     narratorVoice: body.narratorVoice === undefined ? null : body.narratorVoice,
   });
+  // Who sits at a new conversation besides the player's character. A failure is logged and the table reads as the
+  // default one: seats never fail a turn.
+  if (!existing) {
+    await safely(() => deps.saveSeats({ sessionId: session.id, userId, campaignId: campaign.id, playedId: session.party_member_id, chosen: body.seats }));
+  }
   // Before the quests are read for this turn, so the narrator sees the opening quest in play. Idempotent, so
   // a first turn that is not kept and is sent again does not open it twice.
   if (prologue !== null) {

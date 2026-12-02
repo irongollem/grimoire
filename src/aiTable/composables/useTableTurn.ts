@@ -3,6 +3,8 @@ import { supabase } from "@/lib/supabase";
 import { readTableStream } from "@/aiTable/lib/readTableStream";
 import { applyTableEvent, boardItem, doingOf, nextItemId, playerItem } from "@/aiTable/lib/storyReducer";
 import type { TableSky } from "@/aiTable/lib/tableSky";
+import { useTableUiStore } from "@/aiTable/public/table";
+import type { Presence } from "@/aiTable/public/seats";
 import type { FoeMoment } from "@/aiTable/public/foeLine";
 import type { BoardLine } from "@/aiTable/lib/fight/boardLines";
 import type { FightChange, FightTurn } from "@/aiTable/lib/fight/fightChange";
@@ -17,6 +19,8 @@ export interface TurnRequest {
   startLocationId?: string;
   characterId?: string;
   narratorVoice?: "male" | "female";
+  /** Who sits at a new sitting besides the played character, by party member (`seats.ts`). New conversation only. */
+  seats?: Record<string, Presence>;
   /** The answer to a roll the table asked for. Sent only while one is asked for: the server refuses it otherwise. */
   roll?: RollAnswer;
   /** A new sitting asks the Dungeon Master to open the scene: no words, no session yet. */
@@ -168,6 +172,9 @@ export function useTableTurn(options: TableTurnOptions) {
       if (start !== null) request.startLocationId = start;
       if (character !== null) request.characterId = character;
       if (options.narratorVoice !== undefined) request.narratorVoice = options.narratorVoice();
+      // What the door page chose, without the played character (who takes no seat); none when it chose nothing.
+      const chosen = Object.entries(useTableUiStore().seatsFor(campaignId)).filter(([id]) => id !== character);
+      if (chosen.length > 0) request.seats = Object.fromEntries(chosen);
     }
 
     const mine = generation;

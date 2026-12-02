@@ -1,8 +1,9 @@
+import { aiMaySpeak } from "../../../src/aiTable/public/seats";
 import { describe, expect, it } from "vitest";
 import { COMPANIONS_MAX } from "../_shared/agent/companions.ts";
 import type { AiProvenance } from "../_shared/provenance/types.ts";
 import {
-  afterUse, aiMaySpeak, characterInsert, characterRewrite, companionMemoriesText, companionRows, foundCharacters,
+  afterUse, characterInsert, consentOf, characterRewrite, companionMemoriesText, foundCharacters, seatedCompanionRows, seatRows,
   isUntouchedTableCharacter, memoryRowsFor, profileWithBelongings,
 } from "./characterRows.ts";
 
@@ -12,13 +13,6 @@ describe("companions", () => {
   it("reads memories oldest first from newest-first rows, and says nothing for none", () => {
     expect(companionMemoriesText([{ body: "second" }, { body: "first" }])).toBe("What you remember of this story so far:\n- first\n- second");
     expect(companionMemoriesText([])).toBe("");
-  });
-  it("leaves the played member out and keeps no more than COMPANIONS_MAX", () => {
-    const rows = Array.from({ length: COMPANIONS_MAX + 3 }, (_, i) => ({ id: `m${i}` }));
-    const out = companionRows(rows, "m0");
-    expect(out).toHaveLength(COMPANIONS_MAX);
-    expect(out.map((r) => r.id)).not.toContain("m0");
-    expect(companionRows([{ id: "a" }], null)).toHaveLength(1);
   });
 });
 
@@ -79,15 +73,69 @@ describe("profileWithBelongings", () => {
   });
 });
 
-describe("aiMaySpeak", () => {
+describe("consentOf", () => {
   // Bug caught (2 Dec 2026): a party nobody plays (the DM's own, as a demo's is) kept mute because no player had ticked
-  // the switch, while the player at the table begged them for a word; or another player's character voiced without
-  // their consent.
-  it("speaks for a character nobody plays, and for a played one only with their player's word", () => {
-    expect(aiMaySpeak({ is_dm_managed: true, owner_user_id: null, ai_speaks: false }, false)).toBe(true);
-    expect(aiMaySpeak({ is_dm_managed: false, owner_user_id: null, ai_speaks: false }, false)).toBe(true);
-    expect(aiMaySpeak({ is_dm_managed: false, owner_user_id: "u2", ai_speaks: false }, false)).toBe(false);
-    expect(aiMaySpeak({ is_dm_managed: false, owner_user_id: null, ai_speaks: false }, true)).toBe(false);
-    expect(aiMaySpeak({ is_dm_managed: false, owner_user_id: "u2", ai_speaks: true }, false)).toBe(true);
+  // the switch; or another player's character, claimed but not owned, voiced without their consent.
+  it("reads the row the way the shared rule decides it", () => {
+    expect(aiMaySpeak(consentOf({ is_dm_managed: true, owner_user_id: null, ai_speaks: false }, false))).toBe(true);
+    expect(aiMaySpeak(consentOf({ is_dm_managed: false, owner_user_id: null, ai_speaks: false }, false))).toBe(true);
+    expect(aiMaySpeak(consentOf({ is_dm_managed: false, owner_user_id: "u2", ai_speaks: false }, false))).toBe(false);
+    expect(aiMaySpeak(consentOf({ is_dm_managed: false, owner_user_id: null, ai_speaks: false }, true))).toBe(false);
+    expect(aiMaySpeak(consentOf({ is_dm_managed: false, owner_user_id: "u2", ai_speaks: true }, false))).toBe(true);
+  });
+});
+
+// A party member nobody plays: the AI may speak for them without anyone's word.
+const free = { ai_speaks: false, is_dm_managed: false, owner_user_id: null };
+// A character a player owns who has not allowed the AI to speak for them.
+const owned = { ai_speaks: false, is_dm_managed: false, owner_user_id: "u9" };
+
+describe("seatedCompanionRows (who is at this sitting)", () => {
+  // Bug caught: an away member still sat at the table and spoke, which is what the Away choice exists to stop.
+  it("drops an away member and the played one", () => {
+    const rows = [{ id: "p", ...free }, { id: "a", ...free }, { id: "b", ...free }];
+    const out = seatedCompanionRows(rows, "p", new Set(), new Map([["a", "absent" as const]]));
+    expect(out.map((o) => o.row.id)).toEqual(["b"]);
+  });
+  // Bug caught: the cap counting away members, so a present member lost a place to someone who was not there.
+  it("caps only who is present", () => {
+    const rows = Array.from({ length: COMPANIONS_MAX + 2 }, (_, i) => ({ id: `m${i}`, ...free }));
+    const out = seatedCompanionRows(rows, null, new Set(), new Map([["m0", "absent" as const]]));
+    expect(out).toHaveLength(COMPANIONS_MAX);
+    expect(out[0]?.row.id).toBe("m1");
+  });
+  // Bug caught: present read as speaking, so the Narrator-told members spoke anyway.
+  it("lets a present member act without speaking and a speaking one speak", () => {
+    const out = seatedCompanionRows([{ id: "a", ...free }, { id: "b", ...free }], null, new Set(), new Map([["a", "present" as const], ["b", "speaking" as const]]));
+    expect(out.map((o) => o.aiSpeaks)).toEqual([false, true]);
+  });
+  // Bug caught: a sitting from before seats losing its companions, or an unconsented character speaking by default.
+  it("gives a member with no seat the default one", () => {
+    const out = seatedCompanionRows([{ id: "a", ...free }, { id: "b", ...owned }], null, new Set(), new Map());
+    expect(out.map((o) => o.aiSpeaks)).toEqual([true, false]);
+  });
+  // Bug caught: a stored speaking seat overriding a player's withdrawn consent.
+  it("does not let a speaking seat override a missing consent", () => {
+    const out = seatedCompanionRows([{ id: "b", ...owned }], null, new Set(), new Map([["b", "speaking" as const]]));
+    expect(out[0]?.aiSpeaks).toBe(false);
+  });
+});
+
+describe("seatRows (the rows a new sitting writes)", () => {
+  const base = { sessionId: "s", userId: "u", claimedIds: new Set<string>() };
+  // Bug caught: the played character getting a seat of their own.
+  it("writes no seat for the played member", () => {
+    const rows = seatRows({ ...base, members: [{ id: "p", ...free }, { id: "a", ...free }], playedId: "p", chosen: undefined });
+    expect(rows).toEqual([{ session_id: "s", party_member_id: "a", user_id: "u", presence: "speaking" }]);
+  });
+  // Bug caught: speaking stored for a player-owned character without consent (a claimed one counts as owned too).
+  it("clips speaking to present where the AI may not speak for them", () => {
+    const rows = seatRows({ ...base, claimedIds: new Set(["c"]), members: [{ id: "b", ...owned }, { id: "c", ...free }], playedId: null, chosen: { b: "speaking", c: "speaking" } });
+    expect(rows.map((r) => r.presence)).toEqual(["present", "present"]);
+  });
+  // Bug caught: the player's Away choice ignored.
+  it("keeps the chosen seat where it is allowed", () => {
+    const rows = seatRows({ ...base, members: [{ id: "a", ...free }], playedId: null, chosen: { a: "absent" } });
+    expect(rows[0]?.presence).toBe("absent");
   });
 });

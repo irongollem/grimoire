@@ -438,6 +438,7 @@ function harness(script: Script = [step(600)]): Harness {
     loadCampaign: async () => h.state.campaign,
     isDm: async () => h.state.isDm,
     now: () => NOW,
+    saveSeats: async () => {},
     loadCompanions: async (_campaignId, playedId) => h.state.companions.filter((c) => c.id !== playedId),
     findHazard: async (_campaignId, name) => h.state.hazards.find((k) => k.name.toLowerCase() === name.toLowerCase()) ?? null,
     makeHazard: async (_ctx, hazard) => {
@@ -2628,14 +2629,17 @@ describe("a recorded character is played as themselves, where the party is", () 
   const call = (name: string, input: Record<string, unknown>): ModelStep =>
     step(100, { blocks: [{ type: "tool_call", id: "s1", name, input }], stop: "tool_calls" });
 
-  it("refuses a nameless stand-in for someone with a record, and makes no call for them", async () => {
-    const h = harness([call("speak", { speaker_name: "Honeycomb", manner: "sweet", happening: "A stranger asks about the promise." }), step(200)]);
+  // Bug caught: someone with a record played as a nameless stand-in with none of her memories (16 Nov 2026); and,
+  // since 2 Dec 2026, her name refused and her id demanded, which the model miscopied until she could not speak at all.
+  it("plays someone with a record named by name as themselves, never as a stand-in", async () => {
+    const h = harness([
+      call("speak", { speaker_name: "Honeycomb", manner: "sweet", happening: "A stranger asks about the promise." }),
+      step(300, { blocks: [{ type: "text", text: "SAYS: I keep my promises." }] }),
+      step(200),
+    ]);
     await play(h);
-    // Two narrator calls and no third: the stand-in was never given a voice.
-    expect(h.modelCalls()).toBe(2);
-    const answer = JSON.stringify(h.requests[1].messages);
-    expect(answer).toContain(HONEYCOMB);
-    expect(h.events.some((e) => e.type === "line")).toBe(false);
+    const line = h.events.find((e) => e.type === "line") as { line: { speaker: { id: string | null } } } | undefined;
+    expect(line?.line.speaker.id).toBe(HONEYCOMB);
   });
 
   it("refuses a narrator-written deed for someone with a record named only by name", async () => {
@@ -5119,5 +5123,32 @@ describe("the name check", () => {
     h.deps.judgeNarration = nameJudge(0.9).judge;
     await play(h, { body: MOVE, nameCheck: true });
     expect(h.nameLookups).toHaveLength(0);
+  });
+});
+
+describe("seats of a new sitting", () => {
+  const START = { campaignId: CAMPAIGN, message: "I look around.", mode: "do" };
+  const MEMBER = "00000000-0000-4000-8000-0000000000d1";
+
+  // Bug caught: the door page's choice of who sits never reaching the table, or being written again on every turn.
+  it("are saved once with the new sitting, with what the player chose, and not again on a turn that follows", async () => {
+    const h = harness();
+    const saved: Array<Record<string, string> | undefined> = [];
+    h.deps.saveSeats = async (input) => {
+      saved.push(input.chosen);
+    };
+    expect(await play(h, { body: { ...START, seats: { [MEMBER]: "absent" } } })).toBeNull();
+    existingSession(h);
+    expect(await play(h, { body: { ...START, sessionId: SESSION } })).toBeNull();
+    expect(saved).toEqual([{ [MEMBER]: "absent" }]);
+  });
+
+  // Bug caught: a failure to write seats failing the player's turn.
+  it("never fail the turn when they cannot be written", async () => {
+    const h = harness();
+    h.deps.saveSeats = async () => {
+      throw new Error("down");
+    };
+    expect(await play(h, { body: START })).toBeNull();
   });
 });

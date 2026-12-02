@@ -120,7 +120,7 @@ export async function readTurnContext(scope: TurnScope, session: SessionRow) {
   // The rest of the party, played by the AI (row 26). Unreadable costs their part in the turn, never the turn.
   let companions: Companion[] = [];
   try {
-    companions = await deps.loadCompanions(campaign.id, character ? character.id : null);
+    companions = await deps.loadCompanions(campaign.id, character ? character.id : null, session.id);
   } catch (error) {
     console.error("agent-turn: reading the rest of the party failed:", error);
   }

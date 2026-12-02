@@ -27,7 +27,7 @@ import { screenChatText } from "../_shared/moderation.ts";
 import { callTool, listTools } from "../_shared/mcp/tools.ts";
 import type { ToolContext } from "../_shared/mcp/tools.ts";
 import { ENTITY_TYPES } from "../_shared/mcp/registry.ts";
-import { companionProfile, companionSpeaks, COMPANIONS_MAX, type Companion } from "../_shared/agent/companions.ts";
+import { companionProfile, companionSpeaks, type Companion } from "../_shared/agent/companions.ts";
 import { hazardFromRow, type KeptHazard } from "../_shared/agent/hazard.ts";
 import { agentToolsFrom, bindTools, SOLO_TABLE_TOOLS, TABLE_REFUSED_TYPES } from "../_shared/agent/mcpTools.ts";
 import { buildNpcProfile, NPC_PROFILE_COLUMNS, shownNpcName, type NpcProfileRow } from "../_shared/npcProfile.ts";
@@ -61,7 +61,8 @@ import { hitPointsWrite } from "../_shared/agent/hitPoints.ts";
 import { makeTableMap, paintTableMap, placeHasMap, writePlaceMap } from "./mapMakeIo.ts";
 import { makePaintDeps, uploadPlainMapPicture } from "./mapPaintIo.ts";
 import { travelMapFrom } from "./travelRows.ts";
-import { afterUse, AI_SPEAKS_COLUMNS, asCompanion, characterInsert, characterRewrite, companionMemoriesText, companionRows, foundCharacters, isUntouchedTableCharacter, memoryRowsFor, profileWithBelongings } from "./characterRows.ts";
+import { isPresence, type Presence } from "../../../src/aiTable/public/seats.ts";
+import { afterUse, AI_SPEAKS_COLUMNS, asCompanion, characterInsert, characterRewrite, companionMemoriesText, foundCharacters, isUntouchedTableCharacter, memoryRowsFor, profileWithBelongings, seatedCompanionRows, seatRows } from "./characterRows.ts";
 import { escapeLike } from "./likeEscape.ts";
 import { nameCore } from "../_shared/agent/nameCheck.ts";
 import { nextSessionNumber, openedSession, prologueFrom, sessionRow } from "./sessionRows.ts";
@@ -112,6 +113,13 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
   let rawCampaign: Record<string, unknown> | null = null;
   // The campaign the conversation is in, set when the handler loads it; the tools are pinned to it.
   let pinnedCampaignId: string | null = null;
+
+  // The party members of a campaign that one of its members holds (`campaign_members.party_member_id`).
+  async function claimedMembers(campaignId: string): Promise<Set<string>> {
+    const claims = await admin.from("campaign_members").select("party_member_id").eq("campaign_id", campaignId).not("party_member_id", "is", null);
+    if (claims.error) throw claims.error;
+    return new Set((claims.data ?? []).map((c) => c.party_member_id as string));
+  }
 
   // A party member as a speaker: only one the AI may speak for (their player said so, or nobody plays them:
   // `aiMaySpeak`) and whose sheet says who they are (`companionSpeaks`). Anyone else is "no such speaker", and the narrator tells what they do instead.
@@ -376,17 +384,31 @@ serve(serveUser(async ({ user, req, report, userClient: supabase }) => {
     loadCharacter: (campaignId, characterId) => loadPartyMember(admin, campaignId, characterId),
     loadPlayerSheets: (campaignId, memberIds) => loadPlayerSheets(admin, campaignId, memberIds),
 
-    async loadCompanions(campaignId, playedId) {
-      const { data, error } = await admin.from("party_members").select(`id, ${AI_SPEAKS_COLUMNS}`).eq("campaign_id", campaignId).order("sort_order", { ascending: true }).limit(COMPANIONS_MAX + 1);
+    async loadCompanions(campaignId, playedId, sessionId) {
+      const { data, error } = await admin.from("party_members").select(`id, ${AI_SPEAKS_COLUMNS}`).eq("campaign_id", campaignId).order("sort_order", { ascending: true });
       if (error) throw error;
-      const claims = await admin.from("campaign_members").select("party_member_id").eq("campaign_id", campaignId).not("party_member_id", "is", null);
-      if (claims.error) throw claims.error;
-      const claimed = new Set((claims.data ?? []).map((c) => c.party_member_id as string));
-      const loaded = await Promise.all(companionRows(data ?? [], playedId).map(async (row) => {
+      const claimed = await claimedMembers(campaignId);
+      // This sitting's seats: a member with none (a sitting from before seats) takes the default one.
+      const seats = await admin.from("agent_session_seats").select("party_member_id, presence").eq("session_id", sessionId);
+      if (seats.error) throw seats.error;
+      const seatOf = new Map<string, Presence>();
+      for (const seat of seats.data ?? []) if (isPresence(seat.presence)) seatOf.set(seat.party_member_id, seat.presence);
+      // Away members are no companions at all, so they are dropped before the cap counts them.
+      const present = seatedCompanionRows(data ?? [], playedId, claimed, seatOf);
+      const loaded = await Promise.all(present.map(async ({ row, aiSpeaks }) => {
         const member = await loadPartyMember(admin, campaignId, row.id as string);
-        return member === null ? null : asCompanion(member, row, claimed.has(row.id as string));
+        return member === null ? null : { ...member, aiSpeaks };
       }));
       return loaded.filter((c): c is Companion => c !== null);
+    },
+
+    async saveSeats({ sessionId, userId, campaignId, playedId, chosen }) {
+      const { data, error } = await admin.from("party_members").select(`id, ${AI_SPEAKS_COLUMNS}`).eq("campaign_id", campaignId);
+      if (error) throw error;
+      const rows = seatRows({ sessionId, userId, members: data ?? [], claimedIds: await claimedMembers(campaignId), playedId, chosen });
+      if (rows.length === 0) return;
+      const { error: insertError } = await admin.from("agent_session_seats").insert(rows);
+      if (insertError) throw insertError;
     },
 
     // A place of this campaign and who is in it. One more than the trim keeps of each list, so the trim can tell the

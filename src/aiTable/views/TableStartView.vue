@@ -15,6 +15,8 @@
 
       <div v-else class="flex max-w-2xl flex-col gap-6">
         <SoloSittingSettings />
+        <!-- Picking the story up: the lobby comes before its Sit down. The character played takes no seat. -->
+        <SoloSeats v-if="resume.kind === 'again' && !choosing" :played-id="seatedAs" />
         <!-- The story goes on where it was left: the campaign already knows who is played and where the party is. -->
         <section v-if="resume.kind === 'again'" class="flex flex-col gap-3 border border-border bg-card p-4" aria-labelledby="table-again" data-testid="table-again">
           <h2 id="table-again" class="text-heading-sm text-foreground">Pick up the story</h2>
@@ -52,6 +54,9 @@
           </div>
           <p class="text-caption text-muted-foreground">Optional. Leave it empty and the Narrator starts where the campaign says the party is.</p>
         </section>
+
+        <!-- Who else sits down depends on who is played, so the lobby follows the choice, once there is one. -->
+        <SoloSeats v-if="characterId" :played-id="seatedAs" />
 
         <div>
           <AppButton :variant="resume.kind === 'first' ? 'live' : 'outline'" size="md" label="Sit down" :disabled="!characterId" @click="sitDown" />
@@ -110,6 +115,7 @@ import EntityCombobox from "@/components/common/controls/EntityCombobox.vue";
 import ListSkeleton from "@/components/common/feedback/ListSkeleton.vue";
 import PageHeader from "@/components/common/list/PageHeader.vue";
 import SoloAiOff from "@/aiTable/components/solo/SoloAiOff.vue";
+import SoloSeats from "@/aiTable/components/solo/SoloSeats.vue";
 import SoloSittingSettings from "@/aiTable/components/solo/SoloSittingSettings.vue";
 import { useAllLocations } from "@/composables/locations/useLocations";
 import { useActiveParty } from "@/composables/party/useActiveParty";
@@ -223,6 +229,11 @@ function sitDownAgain(): void {
 // Required: a character is who the story is about. "" is the combobox's empty value.
 const characterId = ref<string | null>(null);
 const placeId = ref("");
+// Who the next sitting is played as: the picked character while choosing, else the one the story goes on with.
+const seatedAs = computed(() => {
+  if (resume.value?.kind === "again" && !choosing.value) return resume.value.characterId;
+  return characterId.value;
+});
 
 function sitDown(): void {
   if (!characterId.value) return;

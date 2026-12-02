@@ -2,6 +2,7 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import { safeSessionStorage } from "@/lib/safeLocalStorage";
+import type { Presence } from "@/aiTable/public/seats";
 
 /** Who is being played at the AI table, and in which sitting once it has an id. */
 export interface TablePlay {
@@ -72,7 +73,25 @@ export const useTableUiStore = defineStore("ui:table", () => {
     writeTablePlay(null);
   }
 
+  // Who sits at the next new sitting, by campaign and party member (`agent_session_seats`, #1021): chosen on the door
+  // page and sent with the first turn. Kept for the session of the page, not the browser: the next sitting starts from
+  // what the last one's seats were, which the door page reads from the database.
+  const seats = ref<Record<string, Record<string, Presence>>>({});
+  function seatsFor(campaignId: string): Record<string, Presence> {
+    return seats.value[campaignId] ?? {};
+  }
+  function setSeats(campaignId: string, next: Record<string, Presence>): void {
+    seats.value = { ...seats.value, [campaignId]: next };
+  }
+  function setSeat(campaignId: string, memberId: string, presence: Presence): void {
+    setSeats(campaignId, { ...seatsFor(campaignId), [memberId]: presence });
+  }
+
   return {
+    seats,
+    seatsFor,
+    setSeats,
+    setSeat,
     storyRecordSearch,
     storyRecordHasActiveFilters,
     resetStoryRecordFilters,

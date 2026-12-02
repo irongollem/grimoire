@@ -1,9 +1,13 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createPinia, setActivePinia } from "pinia";
 
 vi.mock("@/lib/supabase", () => ({ supabase: {} }));
 
 import type { RollAnswer } from "@/aiTable/lib/soloTypes";
+import { useTableUiStore } from "@/aiTable/public/table";
 import { useTableTurn, type TurnRequest, type TurnTransport } from "./useTableTurn";
+
+beforeEach(() => setActivePinia(createPinia()));
 
 const enc = new TextEncoder();
 const sse = (...events: object[]) => events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join("");
@@ -77,6 +81,32 @@ describe("useTableTurn", () => {
     await t.send("do", "Two");
     expect(seen[0].narratorVoice).toBe("female");
     expect(seen[1]).not.toHaveProperty("narratorVoice");
+  });
+
+  // Bug caught: the door page's seats never sent, the played character sent a seat of their own, or the seats sent
+  // on a continued table (which the server refuses, and the turn is lost).
+  it("sends the seats chosen at the door, without the played character, with a new conversation only", async () => {
+    useTableUiStore().setSeats("c1", { m1: "speaking", m2: "absent" });
+    const seen: TurnRequest[] = [];
+    const t = sitting(async (request) => {
+      seen.push(request);
+      return streamOf(good());
+    });
+    await t.send("say", "One");
+    await t.send("do", "Two");
+    expect(seen[0].seats).toEqual({ m2: "absent" });
+    expect(seen[1]).not.toHaveProperty("seats");
+  });
+
+  // Bug caught: an empty seats map sent when nothing was chosen, which the server would read as a choice.
+  it("sends no seats when none were chosen", async () => {
+    const seen: TurnRequest[] = [];
+    const t = sitting(async (request) => {
+      seen.push(request);
+      return streamOf(good());
+    });
+    await t.send("say", "One");
+    expect(seen[0]).not.toHaveProperty("seats");
   });
 
   // Bug caught: the cost meter forgetting turns, or counting a refused one.

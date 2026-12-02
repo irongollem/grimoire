@@ -55,7 +55,7 @@
             <!-- Outside a fight the place's own map stays there: "you are always somewhere". It is mounted even
                  while hidden, because it is what finds out whether the place has a map at all. -->
             <div v-if="member && !inFight && !hasLeft" v-show="placeHasMap" :class="mapBoxClass" data-testid="solo-place-map">
-              <SoloPlaceMap :place-id="sceneId" :member="member" :busy="turn.running.value || asked !== null" @go="onGo" @has-map="(shown) => (placeHasMap = shown)" />
+              <SoloPlaceMap :place-id="sceneId" :member="member" :party="atTable" :here="scene.here.data.value ?? []" :busy="turn.running.value || asked !== null" @go="onGo" @has-map="(shown) => (placeHasMap = shown)" />
               <AppButton variant="ghost" size="icon-sm" :icon="mapLarge ? IconMinimize : IconMaximize" :tooltip="mapLarge ? 'Back to the story' : 'Larger map'" :aria-label="mapLarge ? 'Make the map small again' : 'Make the map larger'" :class="['absolute top-2 right-2 z-10', CARD_OVERLAY_ACTION, 'text-white hover:text-white']" data-testid="solo-map-size" @click="mapLarge = !mapLarge" />
             </div>
             <SoloStory
@@ -112,7 +112,7 @@
                under it: whoever is in the room and not in the fight is still there, and vanished from the page when
                the list took the whole column. -->
           <div :id="FIGHT_SLOTS.roster" :class="inFight ? 'border-b border-border' : ''" />
-          <SoloScene :place-id="sceneId" :place-name="scene.place.data.value?.name ?? null" :here="scene.here.data.value ?? []" :pressure="hasLeft ? null : pressure" :after="after" :place-summary="placeSummary" :recorded="recorded" />
+          <SoloScene :place-id="sceneId" :place-name="scene.place.data.value?.name ?? null" :here="scene.here.data.value ?? []" :party="atTable" :pressure="hasLeft ? null : pressure" :after="after" :place-summary="placeSummary" :recorded="recorded" />
         </aside>
       </div>
 
@@ -170,6 +170,7 @@ import { useToast } from "@/composables/useToast";
 import { useTodayWeather, useWeatherHazards } from "@/composables/calendar/useTodayWeather";
 import { tableSky } from "@/aiTable/lib/tableSky";
 import { useTablePlays } from "@/aiTable/composables/useTablePlays";
+import { useTableSeats } from "@/aiTable/composables/useTableSeats";
 import { useTableScene } from "@/aiTable/composables/useTableScene";
 import { TABLE_SESSIONS_KEY } from "@/aiTable/composables/useTableSessions";
 import { useTableSpeech } from "@/aiTable/composables/useTableSpeech";
@@ -364,6 +365,8 @@ const { member, characterName, after } = usePlayedCharacter({
 const knownPlaces = useSharedLocations();
 const placeSummary = computed(() => placeSummaryFor(knownPlaces.data.value, sceneId.value));
 const check = useTableCheck(member, asked);
+// The rest of the party who sit at this sitting: what the seats say, and everyone for a sitting that has none.
+const { present: atTable } = useTableSeats(() => turn.sessionId.value, () => member.value?.id ?? null);
 
 const { tab, view, tabOptions } = useTableTabs({ showAll, wide, hasSheet: () => member.value !== null, asking: () => asked.value !== null });
 
