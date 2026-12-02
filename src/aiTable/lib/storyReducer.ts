@@ -35,6 +35,9 @@ const TOOL_DOING: Record<string, string> = {
 
 export const WRITING = "Writing…";
 
+/** The line under the story while a turn runs that this screen did not send (another tab, or before the page was left): it names no tool, since none is known. */
+export const STILL_ANSWERING = "The Narrator is still answering…";
+
 /** The line under the story while a turn runs: the tool at work, or writing. */
 export function doingOf(tool: string | null): string {
   return tool === null ? WRITING : (TOOL_DOING[tool] ?? WRITING);

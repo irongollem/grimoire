@@ -30,6 +30,10 @@ export function refusalFailure(status: number, code: string | null): TurnFailure
       action: "credits",
     };
   }
+  // The last turn of this sitting is still being answered on the server (`turn_running`), or was just stopped and is winding down.
+  if (code === "turn_running") {
+    return { message: "The Narrator is still finishing the last answer. Give it a moment, then send again.", action: "resend" };
+  }
   // A long pause ended the sitting (`sittingLength.ts`). Before the statuses: it is a 409 like any other otherwise.
   if (code === "sitting_ended") {
     return { message: "This sitting ended while you were away. Sit down again to pick the story up.", action: "ended" };

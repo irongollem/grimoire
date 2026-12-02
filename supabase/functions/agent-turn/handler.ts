@@ -33,6 +33,7 @@ import { AgentProviderError } from "../_shared/agent/types.ts";
 import { safeEmit } from "../_shared/agent/conversation/stream.ts";
 import { admitTurn } from "./admitTurn.ts";
 import { openSitting } from "./turnSitting.ts";
+import { watchForStop } from "./turnRun.ts";
 import { readTurnContext } from "./turnContext.ts";
 import { keepTurn } from "./keepTurn.ts";
 import { discardFiled, newEffects, type TurnScope } from "./turnScope.ts";
@@ -64,13 +65,30 @@ export async function beginTurn(input: {
     const emit = safeEmit(send);
     // Settled whatever the outcome (success, failure, conflict, abort): released once, then the ledger lines written.
     await deps.settle(userId, reservationIds, async (ledger) => {
-      const scope: TurnScope = { ...admitted, userId, deps, ledger, emit, signal };
+      // The turn is ended by this controller alone: a Stop that was requested (`watchForStop`) or the caller's own
+      // signal (the tests'). Never the request: the turn runs to its end whoever is still listening (#1401).
+      const stopper = new AbortController();
+      if (signal !== undefined) {
+        if (signal.aborted) stopper.abort();
+        else signal.addEventListener("abort", () => stopper.abort(), { once: true });
+      }
+      const stopSignal = stopper.signal;
+      const scope: TurnScope = { ...admitted, userId, deps, ledger, emit, signal: stopSignal };
+      let claimed: string | null = null;
+      let stopWatching: (() => void) | null = null;
       // Everything the narrator decides this turn is collected here and carried out only once the turn is kept.
       const fx = newEffects();
 
       let gate: NarrationGate | null = null;
       try {
         const { session, prologue } = await openSitting(scope);
+        // Claimed once the sitting exists and before the model is called: from here the sitting shows a turn running.
+        if (!(await deps.turnRun.begin(session.id))) {
+          emit({ type: "error", message: MESSAGES.conflict });
+          return;
+        }
+        claimed = session.id;
+        stopWatching = watchForStop({ sessionId: session.id, deps, controller: stopper });
         const ctx = await readTurnContext(scope, session);
         const { scene, character, stored, history, questState, fights, pursuitId, peoples, system, fightTurn, hands, handouts, companions, state, canonHere, inventions } = ctx;
         const fightRunning = fights !== null && fights.fight !== null && fights.fight.phase === "running";
@@ -95,7 +113,7 @@ export async function beginTurn(input: {
           provider: provider.provider,
           model: provider.model,
           callModel,
-          signal,
+          signal: stopSignal,
           onMove: (place) => emit({ type: "scene", scene: place }),
           filed: fx.filed,
           quests: questState === null ? null : { state: questState, queued: fx.queued },
@@ -261,7 +279,7 @@ export async function beginTurn(input: {
           callModel,
           callTool: turnTools.callTool,
           limits: { maxSteps: MAX_STEPS, maxOutputTokens: MAX_OUTPUT_TOKENS, tokenBudget: TOKEN_BUDGET },
-          signal,
+          signal: stopSignal,
           onEvent: narration.onEvent,
         });
         // Held narration is judged and everything queued reaches the browser before anything after it is sent.
@@ -287,6 +305,14 @@ export async function beginTurn(input: {
           message: error instanceof AgentProviderError && error.retryable ? MESSAGES.providerBusy : MESSAGES.failed,
         });
         return;
+      } finally {
+        // Whatever the outcome (kept, failed, stopped): the sitting stops showing a turn running. A failure to clear
+        // it is logged; the mark goes stale by itself (`TURN_STALE_MS`).
+        if (stopWatching !== null) stopWatching();
+        if (claimed !== null) {
+          const id = claimed;
+          await safely(() => deps.turnRun.end(id));
+        }
       }
     });
   };

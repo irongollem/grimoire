@@ -261,6 +261,57 @@ describe("TableView: leaving", () => {
   });
 });
 
+describe("TableView: a turn the server owns (#1401)", () => {
+  beforeEach(() => {
+    setUp("u1");
+    useTableDisclosure().accept();
+  });
+  const row = (id: string, over: Record<string, unknown> = {}) => ({ id, user_id: "u1", campaign_id: "c1", party_member_id: "m1", scene_location_id: null, credits_spent: 0, left_at: null, turn_started_at: null, ...over });
+  const stopsSent = () => fetchMock.mock.calls.filter(([, init]) => String(init.body).includes('"stop":true'));
+
+  // Bug caught: a player who opened another page mid-turn aborted the request, which was Stop, and lost their action.
+  it("does not stop the server's turn when the player opens another sitting while it streams", async () => {
+    fake.seed("agent_sessions", [row("s1"), row("s2")]);
+    fetchMock.mockImplementation(async (_url, init) => {
+      const stream = new ReadableStream<Uint8Array>({
+        start(c) {
+          c.enqueue(enc.encode(`data: ${JSON.stringify({ type: "session", sessionId: "s1" })}\n\n`));
+          init.signal?.addEventListener("abort", () => c.error(new DOMException("Aborted", "AbortError")));
+        },
+      });
+      return new Response(stream, { headers: { "content-type": "text/event-stream" } });
+    });
+    const { wrapper, router } = await mountTable("/play/table/s1");
+    await say(wrapper, "I open the door.");
+    await router.push("/play/table/s2");
+    await flushPromises();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(stopsSent()).toEqual([]);
+  });
+
+  // Bug caught: a sitting reopened mid-turn showing a free composer, so the next message is refused by the server.
+  it("shows the Narrator still answering and a locked composer, then frees both when the turn is kept", async () => {
+    fake.seed("agent_sessions", [row("s1", { turn_started_at: new Date().toISOString() })]);
+    const { wrapper } = await mountTable("/play/table/s1");
+    expect(wrapper.text()).toContain("The Narrator is still answering…");
+    expect(wrapper.get("textarea").attributes("readonly")).toBeDefined();
+    await fake.client.from("agent_sessions").update({ turn_started_at: null }).eq("id", "s1");
+    await vi.waitFor(() => expect(wrapper.text()).not.toContain("The Narrator is still answering…"), { timeout: 5000 });
+    expect(wrapper.get("textarea").attributes("readonly")).toBeUndefined();
+  }, 15_000);
+
+  // Bug caught: Stop doing nothing for a turn this tab is not reading.
+  it("lets Stop reach a turn that is being answered elsewhere", async () => {
+    fake.seed("agent_sessions", [row("s1", { turn_started_at: new Date().toISOString() })]);
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+    const { wrapper } = await mountTable("/play/table/s1");
+    await wrapper.findAll("button").find((b) => b.text().includes("Stop"))!.trigger("click");
+    await flushPromises();
+    expect(stopsSent()).toHaveLength(1);
+    expect(JSON.parse(String(stopsSent()[0][1].body))).toEqual({ stop: true, sessionId: "s1" });
+  });
+});
+
 describe("TableView: a sitting has an end", () => {
   const HOUR = 60 * 60 * 1000;
   const ago = (hours: number) => new Date(Date.now() - hours * HOUR).toISOString();

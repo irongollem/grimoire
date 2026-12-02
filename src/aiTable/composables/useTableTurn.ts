@@ -1,7 +1,8 @@
 import { computed, ref, shallowRef, type Ref } from "vue";
 import { supabase } from "@/lib/supabase";
+import { reportHandledError } from "@/lib/observability/sentry";
 import { readTableStream } from "@/aiTable/lib/readTableStream";
-import { applyTableEvent, boardItem, doingOf, nextItemId, playerItem } from "@/aiTable/lib/storyReducer";
+import { applyTableEvent, boardItem, doingOf, nextItemId, playerItem, STILL_ANSWERING } from "@/aiTable/lib/storyReducer";
 import type { TableSky } from "@/aiTable/lib/tableSky";
 import { useTableUiStore } from "@/aiTable/public/table";
 import type { Presence } from "@/aiTable/public/seats";
@@ -60,6 +61,24 @@ export const sendToAgentTurn: TurnTransport = async (request, signal) => {
   });
 };
 
+/** Asks the server to end the turn it is answering for this sitting (`{ stop: true }`). The seam a test replaces. */
+export type StopTransport = (sessionId: string) => Promise<void>;
+
+export const sendStopToAgentTurn: StopTransport = async (sessionId) => {
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw error;
+  const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/agent-turn`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${data.session?.access_token ?? ""}`,
+    },
+    body: JSON.stringify({ stop: true, sessionId }),
+  });
+  if (!response.ok) throw new Error(`The stop request was refused (${response.status}).`);
+};
+
 export interface TableTurnOptions {
   campaignId: () => string | null;
   /** The conversation to continue; null for a new one. */
@@ -72,6 +91,12 @@ export interface TableTurnOptions {
   /** The Narrator's voice the host chose for the new table. */
   narratorVoice?: () => "male" | "female";
   transport?: TurnTransport;
+  stopTransport?: StopTransport;
+  /**
+   * A turn of this sitting is being answered on the server that this screen is not reading: sent from another tab, or
+   * from this one before the page was left (#1401). The table is busy and Stop still reaches it.
+   */
+  runningElsewhere?: () => boolean;
   /** The conversation now has an id (a new one is created by its first turn). */
   onSession?: (sessionId: string) => void;
   /** The party arrived somewhere. */
@@ -107,6 +132,7 @@ async function refusalOf(response: Response): Promise<TurnFailure> {
  */
 export function useTableTurn(options: TableTurnOptions) {
   const transport = options.transport ?? sendToAgentTurn;
+  const stopTransport = options.stopTransport ?? sendStopToAgentTurn;
   const sessionId = ref<string | null>(options.sessionId);
   const live = shallowRef<StoryItem[]>([]);
   const running = ref(false);
@@ -118,6 +144,8 @@ export function useTableTurn(options: TableTurnOptions) {
   /** How many turns this screen has had kept. */
   const turnsKept = ref(0);
   let controller: AbortController | null = null;
+  /** Stop was pressed before the new sitting had an id to name: asked of the server as soon as the stream gives one. */
+  let stopWanted = false;
   // Bumped when the screen moves to another conversation, so a turn still winding down from the old one writes nothing.
   let generation = 0;
   let pending: { id: string | null; start: number; mode: PlayMode; text: string; roll: RollAnswer | null; wordless: Wordless | null } | null = null;
@@ -129,6 +157,8 @@ export function useTableTurn(options: TableTurnOptions) {
     options.onAskRoll?.(ask);
   }
 
+  /** Busy: a turn this screen is reading, or one the server is still answering that it is not. */
+  const busy = computed(() => running.value || (options.runningElsewhere?.() ?? false));
   const turnsPlayed = computed(() => live.value.filter((item) => item.kind === "player").length);
 
   function setUnsent(id: string, unsent: boolean): void {
@@ -181,6 +211,7 @@ export function useTableTurn(options: TableTurnOptions) {
     controller = new AbortController();
     const signal = controller.signal;
     running.value = true;
+    stopWanted = false;
     // A new turn starts writing: a tool left named by a turn that was cut off (`reset`) is not this one's.
     tool.value = null;
     failure.value = null;
@@ -198,6 +229,10 @@ export function useTableTurn(options: TableTurnOptions) {
         if (event.type === "session") {
           sessionId.value = event.sessionId;
           options.onSession?.(event.sessionId);
+          if (stopWanted) {
+            askToStop(event.sessionId);
+            controller?.abort();
+          }
         } else if (event.type === "error") {
           failure.value = event.withheld === true ? WITHHELD : NO_ANSWER;
           discardTurn(start, playerId, before);
@@ -249,7 +284,7 @@ export function useTableTurn(options: TableTurnOptions) {
    */
   async function send(mode: PlayMode, text: string, roll: RollAnswer | null = null): Promise<boolean> {
     const message = text.trim();
-    if (running.value || (message === "" && roll === null) || message.length > 4000) return false;
+    if (busy.value || (message === "" && roll === null) || message.length > 4000) return false;
     const start = live.value.length;
     const item = message === "" ? null : playerItem(mode, message);
     pending = { id: item?.id ?? null, start, mode, text: message, roll, wordless: null };
@@ -260,7 +295,7 @@ export function useTableTurn(options: TableTurnOptions) {
 
   /** Send the failed message again, in the same mode. The player's line is already on the page. */
   async function resend(): Promise<boolean> {
-    if (running.value || pending === null || failure.value === null) return false;
+    if (busy.value || pending === null || failure.value === null) return false;
     const { id, start, mode, text, roll, wordless } = pending;
     if (id !== null) setUnsent(id, false);
     await play(start, id, mode, text, roll, wordless);
@@ -272,7 +307,7 @@ export function useTableTurn(options: TableTurnOptions) {
    * the page is empty and no conversation exists. Returns false when there is nothing to open.
    */
   async function open(): Promise<boolean> {
-    if (running.value || sessionId.value !== null || live.value.length > 0) return false;
+    if (busy.value || sessionId.value !== null || live.value.length > 0) return false;
     pending = { id: null, start: 0, mode: "do", text: "", roll: null, wordless: "opening" };
     await play(0, null, "do", "", null, "opening");
     return true;
@@ -283,7 +318,7 @@ export function useTableTurn(options: TableTurnOptions) {
    * false when it cannot be asked now (a turn is running, or there is no conversation).
    */
   async function aftermath(): Promise<boolean> {
-    if (running.value || sessionId.value === null) return false;
+    if (busy.value || sessionId.value === null) return false;
     const start = live.value.length;
     pending = { id: null, start, mode: "do", text: "", roll: null, wordless: "aftermath" };
     await play(start, null, "do", "", null, "aftermath");
@@ -296,7 +331,7 @@ export function useTableTurn(options: TableTurnOptions) {
    * running, or there is no conversation): the helper then lets the moment pass.
    */
   async function helper(name: string): Promise<boolean> {
-    if (running.value || sessionId.value === null) return false;
+    if (busy.value || sessionId.value === null) return false;
     const start = live.value.length;
     pending = { id: null, start, mode: "do", text: "", roll: null, wordless: { helper: name } };
     await play(start, null, "do", "", null, { helper: name });
@@ -308,7 +343,7 @@ export function useTableTurn(options: TableTurnOptions) {
    * words of the player's. Returns false when it cannot be asked now; the foe then says nothing.
    */
   async function foe(name: string, moment: FoeMoment): Promise<boolean> {
-    if (running.value || sessionId.value === null) return false;
+    if (busy.value || sessionId.value === null) return false;
     const start = live.value.length;
     pending = { id: null, start, mode: "do", text: "", roll: null, wordless: { foe: name, moment } };
     await play(start, null, "do", "", null, { foe: name, moment });
@@ -320,7 +355,7 @@ export function useTableTurn(options: TableTurnOptions) {
    * false when it cannot be asked now (a turn is running, or there is no conversation).
    */
   async function listen(): Promise<boolean> {
-    if (running.value || sessionId.value === null) return false;
+    if (busy.value || sessionId.value === null) return false;
     const start = live.value.length;
     pending = { id: null, start, mode: "do", text: "", roll: null, wordless: "listening" };
     await play(start, null, "do", "", null, "listening");
@@ -332,14 +367,30 @@ export function useTableTurn(options: TableTurnOptions) {
     live.value = [...live.value, ...lines.map((line) => boardItem(line, byServer))];
   }
 
+  function askToStop(id: string): void {
+    stopTransport(id).catch((error: unknown) => reportHandledError(error, "table:stopTurn"));
+  }
+
+  /**
+   * Stop is a request to the server, which ends the turn where it is and keeps what was said; this screen then stops
+   * reading. A new sitting without an id yet keeps reading until its first event gives one (`stopWanted`).
+   */
   function stop(): void {
+    if (sessionId.value === null) {
+      if (controller !== null) stopWanted = true;
+      return;
+    }
+    if (controller === null && !(options.runningElsewhere?.() ?? false)) return;
+    askToStop(sessionId.value);
     controller?.abort();
   }
 
   /** Start over on another conversation (or a new one with null), as when the address changes under a mounted page. */
   function reset(next: string | null): void {
     generation += 1;
+    // Only stops READING. The turn belongs to the server and runs on: leaving a sitting is not pressing Stop (#1401).
     controller?.abort();
+    stopWanted = false;
     controller = null;
     running.value = false;
     tool.value = null;
@@ -352,7 +403,7 @@ export function useTableTurn(options: TableTurnOptions) {
     setAsked(null);
   }
 
-  const doing = computed(() => doingOf(tool.value));
+  const doing = computed(() => (running.value ? doingOf(tool.value) : busy.value ? STILL_ANSWERING : doingOf(tool.value)));
 
-  return { sessionId, live, running, doing, failure, credits, turnsKept, turnsPlayed, send, resend, open, aftermath, helper, foe, listen, note, stop, reset, setAsked };
+  return { sessionId, live, running, busy, doing, failure, credits, turnsKept, turnsPlayed, send, resend, open, aftermath, helper, foe, listen, note, stop, reset, setAsked };
 }

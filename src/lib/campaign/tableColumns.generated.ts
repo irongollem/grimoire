@@ -9,7 +9,7 @@ export const TABLE_COLUMNS: Readonly<Record<string, string>> = {
   admin_audit_log: "action admin_user_id created_at details id target_user_id",
   agent_board_lines: "after_turns by_server created_at id line session_id user_id",
   agent_session_seats: "created_at party_member_id presence session_id updated_at user_id",
-  agent_sessions: "cache_read_tokens cache_write_tokens campaign_id campaign_session_id created_at credits_spent fight_encounter_id id input_tokens kind left_at model narrator_voice note_id opened_play_session output_tokens party_member_id pending_roll pressure_clock_id pressure_clock_made provider pursuit_encounter_id scene_location_id summary summary_through_seq title updated_at user_id",
+  agent_sessions: "cache_read_tokens cache_write_tokens campaign_id campaign_session_id created_at credits_spent fight_encounter_id id input_tokens kind left_at model narrator_voice note_id opened_play_session output_tokens party_member_id pending_roll pressure_clock_id pressure_clock_made provider pursuit_encounter_id scene_location_id stop_requested_at summary summary_through_seq title turn_started_at updated_at user_id",
   agent_turns: "blocks cache_read_tokens cache_write_tokens created_at id input_tokens model output_tokens provider role seq session_id user_id",
   ai_acknowledgements: "created_at id kind updated_at user_id version",
   ai_credit_ledger: "anonymized_at bucket created_at delta id image_count input_image_tokens input_tokens is_byok model note output_tokens pending provider quality reason refunded_payment_intent_id size stripe_payment_intent_id stripe_refund_id subscription_period_start user_id",

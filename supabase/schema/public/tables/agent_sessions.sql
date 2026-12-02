@@ -33,6 +33,8 @@ CREATE TABLE public.agent_sessions (
     pursuit_encounter_id uuid,
     narrator_voice text DEFAULT 'male'::text NOT NULL,
     note_id uuid,
+    turn_started_at timestamp with time zone,
+    stop_requested_at timestamp with time zone,
     CONSTRAINT agent_sessions_cache_read_tokens_check CHECK ((cache_read_tokens >= 0)),
     CONSTRAINT agent_sessions_cache_write_tokens_check CHECK ((cache_write_tokens >= 0)),
     CONSTRAINT agent_sessions_credits_spent_check CHECK ((credits_spent >= (0)::numeric)),
@@ -233,6 +235,16 @@ COMMENT ON COLUMN public.agent_sessions.pursuit_encounter_id IS 'The encounter t
 -- Name: COLUMN agent_sessions.scene_location_id; Type: COMMENT; Schema: public; Owner: -
 --
 COMMENT ON COLUMN public.agent_sessions.scene_location_id IS 'Where the party is in this conversation. Set by the server when the narrator moves the scene; null until the story has a place.';
+
+--
+-- Name: COLUMN agent_sessions.stop_requested_at; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.agent_sessions.stop_requested_at IS 'The player pressed Stop on the running turn: agent-turn ends it there and keeps what was said. Cleared when the next turn begins.';
+
+--
+-- Name: COLUMN agent_sessions.turn_started_at; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.agent_sessions.turn_started_at IS 'When the turn now being answered began; null when none runs. Set and cleared by agent-turn; a page that comes back shows the Narrator still answering while it is set.';
 
 --
 -- Name: COLUMN agent_sessions.narrator_voice; Type: ACL; Schema: public; Owner: -

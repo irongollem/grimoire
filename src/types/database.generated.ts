@@ -259,9 +259,11 @@ export type Database = {
           provider: string
           pursuit_encounter_id: string | null
           scene_location_id: string | null
+          stop_requested_at: string | null
           summary: string | null
           summary_through_seq: number
           title: string | null
+          turn_started_at: string | null
           updated_at: string
           user_id: string
         }
@@ -289,9 +291,11 @@ export type Database = {
           provider: string
           pursuit_encounter_id?: string | null
           scene_location_id?: string | null
+          stop_requested_at?: string | null
           summary?: string | null
           summary_through_seq?: number
           title?: string | null
+          turn_started_at?: string | null
           updated_at?: string
           user_id: string
         }
@@ -319,9 +323,11 @@ export type Database = {
           provider?: string
           pursuit_encounter_id?: string | null
           scene_location_id?: string | null
+          stop_requested_at?: string | null
           summary?: string | null
           summary_through_seq?: number
           title?: string | null
+          turn_started_at?: string | null
           updated_at?: string
           user_id?: string
         }

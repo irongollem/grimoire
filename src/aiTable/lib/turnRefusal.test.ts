@@ -59,4 +59,11 @@ describe("refusalFailure", () => {
     expect(refusalFailure(409, "sitting_ended").action).toBe("ended");
     expect(refusalFailure(409, "You left this table. Sit down again to play on.").action).not.toBe("ended");
   });
+
+  // Bug caught: a send during the second a stopped turn winds down read as "the table is resting", offered a
+  // resend that cannot work, and said nothing of why.
+  it("says the last answer is still being finished, and offers to send again", () => {
+    expect(refusalFailure(409, "turn_running")).toMatchObject({ action: "resend" });
+    expect(refusalFailure(409, "turn_running").message).toContain("still finishing");
+  });
 });

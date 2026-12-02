@@ -7,7 +7,12 @@ import type { RollAnswer } from "@/aiTable/lib/soloTypes";
 import { useTableUiStore } from "@/aiTable/public/table";
 import { useTableTurn, type TurnRequest, type TurnTransport } from "./useTableTurn";
 
-beforeEach(() => setActivePinia(createPinia()));
+// The sittings a Stop request was sent for (`stopTransport`).
+const stops: string[] = [];
+beforeEach(() => {
+  setActivePinia(createPinia());
+  stops.length = 0;
+});
 
 const enc = new TextEncoder();
 const sse = (...events: object[]) => events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join("");
@@ -28,7 +33,7 @@ function streamOf(body: string, opts: { hang?: AbortSignal } = {}): Response {
 const refusal = (status: number, error: string) => new Response(JSON.stringify({ error }), { status, headers: { "content-type": "application/json" } });
 
 function sitting(transport: TurnTransport, extra: Partial<Parameters<typeof useTableTurn>[0]> = {}) {
-  return useTableTurn({ campaignId: () => "c1", sessionId: null, characterId: () => "m1", startLocationId: () => "l1", transport, ...extra });
+  return useTableTurn({ campaignId: () => "c1", sessionId: null, characterId: () => "m1", startLocationId: () => "l1", transport, stopTransport: async (id) => void stops.push(id), ...extra });
 }
 
 const good = (credits = 1) =>
@@ -187,6 +192,78 @@ describe("useTableTurn", () => {
     expect(t.live.value.map((i) => i.kind)).toEqual(["player", "narration", "margin"]);
     expect(t.live.value[1]).toMatchObject({ text: "You drop from the sill into a room" });
     expect(t.live.value[2]).toMatchObject({ text: "You stopped the answer here" });
+    // Stop is a request to the server, which owns the turn; aborting the read alone would end nothing there.
+    expect(stops).toEqual(["s1"]);
+  });
+
+  // Bug caught (#1401): leaving or switching a sitting aborted the request, which was the Stop button, so a player who
+  // opened "The story so far" mid-turn lost their action.
+  it("does not ask the server to stop when the screen only stops reading", async () => {
+    const t = sitting(async (_request, signal) =>
+      streamOf(sse({ type: "session", sessionId: "s1" }, { type: "text", delta: "Rain" }), { hang: signal }),
+    );
+    const sent = t.send("do", "I wait.");
+    await vi.waitFor(() => expect(t.live.value.some((i) => i.kind === "narration")).toBe(true));
+    t.reset("other-session");
+    await sent;
+    expect(stops).toEqual([]);
+  });
+
+  // Bug caught: a Stop press with nothing running sending a request that marks an idle sitting.
+  it("sends no stop request when nothing is running", () => {
+    const t = sitting(async () => streamOf(good()), { sessionId: "s1" });
+    t.stop();
+    expect(stops).toEqual([]);
+  });
+
+  describe("a turn the server is still answering that this screen is not reading (#1401)", () => {
+    // Bug caught: a reopened sitting offering a free composer over a turn still running, so a second turn is refused.
+    it("is busy, says the Narrator is still answering, and sends nothing", async () => {
+      let calls = 0;
+      const t = sitting(async () => (calls++, streamOf(good())), { sessionId: "s1", runningElsewhere: () => true });
+      expect(t.running.value).toBe(false);
+      expect(t.busy.value).toBe(true);
+      expect(t.doing.value).toBe("The Narrator is still answering…");
+      expect(await t.send("say", "Hello")).toBe(false);
+      expect(calls).toBe(0);
+    });
+
+    // Bug caught: Stop doing nothing for a turn this tab is not reading, leaving no way to end it.
+    it("lets Stop reach it", () => {
+      const t = sitting(async () => streamOf(good()), { sessionId: "s1", runningElsewhere: () => true });
+      t.stop();
+      expect(stops).toEqual(["s1"]);
+    });
+
+    it("is free again once it has settled", async () => {
+      let elsewhere = true;
+      const t = sitting(async () => streamOf(good()), { sessionId: "s1", runningElsewhere: () => elsewhere });
+      elsewhere = false;
+      expect(t.busy.value).toBe(false);
+      expect(await t.send("say", "Hello")).toBe(true);
+    });
+  });
+
+  // Bug caught: Stop pressed on a new sitting before its id arrived was lost, and the turn ran on to the end.
+  it("asks for the stop as soon as a new sitting's stream names it", async () => {
+    let feed!: ReadableStreamDefaultController<Uint8Array>;
+    const t = sitting(async (_request, signal) => {
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          feed = controller;
+          signal.addEventListener("abort", () => controller.error(new DOMException("Aborted", "AbortError")));
+        },
+      });
+      return new Response(stream, { headers: { "content-type": "text/event-stream" } });
+    });
+    const sent = t.send("do", "I go in.");
+    await vi.waitFor(() => expect(feed).toBeDefined());
+    t.stop();
+    expect(stops).toEqual([]);
+    feed.enqueue(enc.encode(sse({ type: "session", sessionId: "s9" })));
+    await vi.waitFor(() => expect(stops).toEqual(["s9"]));
+    await sent;
+    expect(t.running.value).toBe(false);
   });
 
   describe("when it goes wrong", () => {

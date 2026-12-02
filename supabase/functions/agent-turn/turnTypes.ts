@@ -142,6 +142,10 @@ export interface SessionRow {
   updated_at: string;
   /** The roll the narrator asked the player for at the end of the last kept turn; null when none is asked. */
   pending_roll: PendingRoll | null;
+  /** When the turn now being answered began; null when none runs (`turnRun.ts`). Optional like `kind`: a fixture that never set it reads as none. */
+  turn_started_at?: string | null;
+  /** When Stop was pressed on the running turn; the turn reads it and ends there. */
+  stop_requested_at?: string | null;
   /** The encounter this conversation started and is waiting on; null when the story is not in a fight. */
   fight_encounter_id: string | null;
   /** The fight the party got away from whose creatures give chase; null when nobody follows. */
@@ -192,6 +196,18 @@ export interface AgentTurnDeps {
   openPlaySession(campaignId: string): Promise<{ id: string; opened: boolean } | null>;
   /** The stored rows in reach of a turn (`turnsInReach.ts`): never the whole of a table that has run for months. */
   loadTurns(sessionId: string, summaryThroughSeq: number): Promise<StoredTurn[]>;
+  /**
+   * The sitting's own record of a turn running (`agent_sessions.turn_started_at`, `stop_requested_at`), written with
+   * the service role. `begin` claims the sitting for a turn (false when another began and has not ended or gone stale),
+   * clearing an old Stop; `end` clears the mark. `pollMs` is how often a running turn looks for a Stop.
+   */
+  turnRun: {
+    begin(sessionId: string): Promise<boolean>;
+    end(sessionId: string): Promise<void>;
+    requestStop(sessionId: string): Promise<void>;
+    stopRequested(sessionId: string): Promise<boolean>;
+    pollMs: number;
+  };
   rateLimit(userId: string): Promise<boolean>;
   resolveProvider(campaign: CampaignRow): Promise<AgentProvider | null>;
   loadPrice(model: string): Promise<ModelPrice | null>;
@@ -453,6 +469,8 @@ export const MESSAGES = {
   left: "You left this table. Sit down again to play on.",
   // A code, not a sentence: the page leaves the table on it and says so in its own words (`turnRefusal.ts`).
   sittingEnded: "sitting_ended",
+  // A code too: another turn of this sitting is still being answered (`turnRun.ts`).
+  turnRunning: "turn_running",
   noRoll: "No roll was asked for.",
   noPlace: "That place was not found.",
   noCharacter: "That character was not found.",
