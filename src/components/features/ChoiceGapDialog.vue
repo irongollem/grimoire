@@ -3,7 +3,7 @@
     <ModalHeader
       v-if="gap"
       :title="`Choose your ${gap.due.choice.label}`"
-      :subtitle="`${gap.className} ${gap.classLevel}: ${gap.due.featureName}`"
+      :subtitle="`${gap.className} ${gap.classLevel}`"
       closeable
       @close="emit('close')"
     />
