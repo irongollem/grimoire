@@ -27,9 +27,12 @@ export function draftOfEffect(action: Extract<EventAction, { type: "effect" }>):
   };
 }
 
-/** The first thing wrong with the effects, worded for the DM, or null when they all read. Same strict parser the app reads them back with. */
-export function eventEffectsError(name: string, effects: readonly PassiveEffect[]): string | null {
+/** The first thing wrong with the draft, worded for the DM, or null when it all reads. Same strict parser the app reads the effects back with. */
+export function eventEffectsError(name: string, draft: Pick<EffectDraft, "effects" | "saveAbility" | "saveDc">): string | null {
+  const { effects } = draft;
   if (effects.length === 0) return "Put at least one rule on the creatures.";
+  // A cleared number field holds "", which no save can be judged against.
+  if (draft.saveAbility !== "" && !(Number.isInteger(draft.saveDc) && draft.saveDc >= 1 && draft.saveDc <= 30)) return "Give the save a DC from 1 to 30.";
   const errors: string[] = [];
   parsePassive(effects, errors, "effects");
   if (errors.length === 0) return null;

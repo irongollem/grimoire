@@ -41,5 +41,16 @@
   "turnkey-7": { "title": "The jailer is whistling for his dog. Where do you hide? Turnkey, part 7" },
   "turnkey-8": { "title": "Nine sleeping dogs. One eye opens. Turnkey, part 8" },
   "turnkey-9": { "title": "Forty feet of open yard, and then the bell rings. Turnkey, part 9" },
-  "turnkey-10": { "title": "You escaped. Then the dog lifts its head. Turnkey, part 10" }
+  "turnkey-10": { "title": "You escaped. Then the dog lifts its head. Turnkey, part 10" },
+  "crossing-1": { "title": "You wake on checkered grass above a town in a teacup. The Crossing, part 1" },
+  "crossing-2": { "title": "Pick up one stone and the path moves closer. The Crossing, part 2" },
+  "crossing-3": { "title": "He is your guide. His map is upside down. The Crossing, part 3" },
+  "crossing-4": { "title": "A child's map, and one word in enormous letters. The Crossing, part 4" },
+  "crossing-5": { "title": "The mayor's crown is melting and nobody says so. The Crossing, part 5" },
+  "crossing-6": { "title": "They put a rope round it, and a sign. It ripples. The Crossing, part 6" },
+  "crossing-7": { "title": "Something in the kettle knows about the crown. The Crossing, part 7" },
+  "crossing-8": { "title": "The milestone says one mile. Look closer. The Crossing, part 8" },
+  "crossing-9": { "title": "The fare is one small thing you no longer need. The Crossing, part 9" },
+  "crossing-10": { "title": "They ring the bell every time someone goes. The Crossing, part 10" },
+  "map-table": { "title": "Still drawing the map as they walk? Move the party, the fog lifts (D&D)" }
 }

@@ -102,7 +102,7 @@ import AppInput from "@/components/common/controls/AppInput.vue";
 import LoadingSpinner from "@/components/common/feedback/LoadingSpinner.vue";
 import { buildImportedFields, buildCreateOnlyDefaults } from "@/lib/library/open5eSpeciesImport";
 import { withWalkSpeed } from "@/rules/speciesStats";
-import { traitIdsOf } from "@/rules/speciesTraits";
+import { refreshedTraitDrafts, traitIdsOf } from "@/rules/speciesTraits";
 import { fetchFeaturesByIds } from "@/composables/rules/useFeatures";
 import type { Open5eRace } from "@/lib/library/open5eSpeciesImport";
 
@@ -158,15 +158,8 @@ async function upsertRace(race: Open5eRace) {
       && species.source_record_key === race.key,
   );
   if (existing) {
-    // A refresh rewrites the publisher's words and keeps each trait row it already has, with what the row does: a
-    // trait of the same name is the same row, so a DM's effect on it survives (the import sets none of its own).
     const rows = await fetchFeaturesByIds(traitIdsOf(existing.features));
-    const rowByName = new Map(rows.map((row) => [row.name.trim().toLowerCase(), row]));
-    const traits = imported.traits.map((trait) => {
-      const row = rowByName.get(trait.name.trim().toLowerCase());
-      return row ? { ...trait, id: row.id, mechanics: row.mechanics } : trait;
-    });
-    await updateSpecies({ id: existing.id, update: { ...imported, traits } });
+    await updateSpecies({ id: existing.id, update: { ...imported, traits: refreshedTraitDrafts(imported.traits, rows, existing.features) } });
     return existing.id;
   }
   const created = await createSpecies({ ...imported, ...buildCreateOnlyDefaults() });

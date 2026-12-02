@@ -39,6 +39,14 @@
           />
         </template>
         <span
+          v-for="edge in areaEdges"
+          :key="edge.id"
+          class="pointer-events-auto absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-sm border border-primary bg-card after:absolute after:-inset-2 after:content-['']"
+          :class="edge.id === 'n' || edge.id === 's' ? 'cursor-ns-resize' : 'cursor-ew-resize'"
+          :style="{ left: `${edge.x}px`, top: `${edge.y}px` }"
+          :data-grab="`edge-${edge.id}`"
+        />
+        <span
           class="pointer-events-auto absolute size-3.5 -translate-x-1/2 -translate-y-1/2 cursor-grab rounded-full border-2 border-card bg-destructive shadow after:absolute after:-inset-2 after:rounded-full after:content-['']"
           :style="{ left: `${overlay.pin.x}px`, top: `${overlay.pin.y}px` }"
           :data-grab="overlay.kind === 'layer' ? 'pin' : 'effect'"
@@ -67,7 +75,7 @@ import { useElementSize } from "@vueuse/core";
 import PathOverlay from "@/components/bookNook/studio/PathOverlay.vue";
 import { useHotkeys } from "@/composables/useHotkeys";
 import { withPathsResting } from "@/lib/bookNook/pathEdit";
-import { effectPoint, PICTURE_ID, withHidden, type StudioOp, type Target } from "@/lib/bookNook/edit";
+import { effectPoint, PICTURE_ID, withHidden, type AreaEdge, type StudioOp, type Target } from "@/lib/bookNook/edit";
 import { windowFor } from "@/lib/bookNook/framing";
 import { drawScene, framedImages, type Images } from "@/lib/bookNook/render";
 import { layersOf, type Layer, type Point, type Rect, type Scene, type View } from "@/lib/bookNook/scene";
@@ -179,12 +187,32 @@ const overlay = computed<Overlay | null>(() => {
   return { kind: "effect", rect: { x: pin.x, y: pin.y, w: 0, h: 0 }, pin };
 });
 
+/** How far inside the stage an edge's handle is kept, so a box larger than the screen can still be taken hold of. */
+const HANDLE_IN = 10;
+/** A touch's box is sized by its edges, each taken by a handle in the middle of what shows of it. */
+const areaEdges = computed<{ id: AreaEdge; x: number; y: number }[]>(() => {
+  const o = overlay.value;
+  if (o?.kind !== "effect" || o.rect.w === 0) return [];
+  const { x, y, w, h } = o.rect;
+  const inX = (v: number) => Math.max(HANDLE_IN, Math.min(size.value.width - HANDLE_IN, v));
+  const inY = (v: number) => Math.max(HANDLE_IN, Math.min(size.value.height - HANDLE_IN, v));
+  const midX = (inX(x) + inX(x + w)) / 2;
+  const midY = (inY(y) + inY(y + h)) / 2;
+  return [
+    { id: "n", x: midX, y: inY(y) },
+    { id: "s", x: midX, y: inY(y + h) },
+    { id: "w", x: inX(x), y: midY },
+    { id: "e", x: inX(x + w), y: midY },
+  ];
+});
+
 const boxStyle = (r: Rect) => ({ left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
 
 // ── Grabbing ──────────────────────────────────────────────────────────────────────────────────────────────────
 type Grab =
   | { kind: "move"; target: Target; from: Point; origin: Point; depth: number }
   | { kind: "corner"; id: string; from: Point; pin: Point; width: number }
+  | { kind: "area"; index: number; edge: AreaEdge; from: Point; origin: number; depth: number }
   | { kind: "pin"; id: string; aspect: number };
 let grab: Grab | null = null;
 
@@ -210,6 +238,15 @@ function onPointerDown(event: PointerEvent) {
     if (corner) return begin(event, { kind: "corner", id: layer.id, from: point, pin: anchorScreenPoint(projector.value, layer), width: layer.width });
   }
   const s = selection;
+  const edge = areaEdges.value.find((e) => `edge-${e.id}` === handle)?.id;
+  if (edge && s?.kind === "effect") {
+    const effect = scene.stack[s.index];
+    if (effect && effect.kind !== "layer" && "area" in effect) {
+      const { x, y, w, h } = effect.area;
+      const origin = { n: y, s: y + h, w: x, e: x + w }[edge];
+      return begin(event, { kind: "area", index: s.index, edge, from: point, origin, depth: effect.depth });
+    }
+  }
   if (handle === "effect" && s?.kind === "effect") {
     const effect = scene.stack[s.index];
     if (effect && effect.kind !== "layer") return begin(event, { kind: "move", target: s, from: point, origin: effectPoint(effect), depth: effect.depth });
@@ -228,6 +265,9 @@ function onPointerMove(event: PointerEvent) {
   if (g.kind === "move") {
     const d = screenDeltaToRoom(projector.value, g.depth, point.x - g.from.x, point.y - g.from.y);
     emit("op", { op: "move", target: g.target, to: { x: g.origin.x + d.x, y: g.origin.y + d.y } });
+  } else if (g.kind === "area") {
+    const d = screenDeltaToRoom(projector.value, g.depth, point.x - g.from.x, point.y - g.from.y);
+    emit("op", { op: "areaEdge", index: g.index, edge: g.edge, to: g.origin + (g.edge === "n" || g.edge === "s" ? d.y : d.x) });
   } else if (g.kind === "corner") {
     // About the pin, not the opposite corner: a kettle on a table keeps its feet on the table as it is resized.
     emit("op", { op: "resize", id: g.id, width: widthFromCornerDrag(g.width, g.pin, g.from, point) });
