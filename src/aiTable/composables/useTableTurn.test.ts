@@ -130,6 +130,19 @@ describe("useTableTurn", () => {
     await again;
   });
 
+  // Bug caught (review): a turn cut off by a change of sitting while it drew a map left "Drawing a map of this place…"
+  // standing over the next sitting's turn.
+  it("forgets the tool at work when the sitting changes under a turn", async () => {
+    const t = sitting(async (_request, signal) =>
+      streamOf(sse({ type: "session", sessionId: "s1" }, { type: "tool_start", name: "make_map" }), { hang: signal }),
+    );
+    const sent = t.send("do", "We go in.");
+    await vi.waitFor(() => expect(t.doing.value).toBe("Drawing a map of this place…"));
+    t.reset("other-session");
+    await sent;
+    expect(t.doing.value).toBe("Writing…");
+  });
+
   // Bug caught: Stop discarding what was already written (it is what the player pays for), or hanging as "running".
   it("on Stop keeps what was said, notes it, and unlocks", async () => {
     const t = sitting(async (_request, signal) =>

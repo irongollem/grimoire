@@ -145,29 +145,98 @@ const AUDIO_HEADERS = { "Content-Type": "audio/mpeg", "Cache-Control": "no-store
 const audioResponse = (body: BodyInit): Response => new Response(body, { status: 200, headers: AUDIO_HEADERS });
 
 /**
- * The bytes passed on as they arrive, and handed whole to `whenWhole` once the stream has ended in full. A stream that
- * errors midway or is cancelled by the listener never reaches `flush`, so it hands over nothing: no half clip is kept.
- * `whenWhole` is not awaited, so the end of the audio is never held back by it.
+ * The bytes passed on as the listener reads them, and the whole clip handed to `ended` once every byte has gone out;
+ * `ended(null)` when the stream broke midway or the listener went away (a closed tab, a lost connection), so no half
+ * clip is kept and nothing is charged for it. Called once.
  */
-function passThrough(source: ReadableStream<Uint8Array>, whenWhole: (bytes: Uint8Array) => void): ReadableStream<Uint8Array> {
+function passThrough(source: ReadableStream<Uint8Array>, ended: (bytes: Uint8Array | null) => void): ReadableStream<Uint8Array> {
+  const reader = source.getReader();
   const chunks: Uint8Array[] = [];
-  return source.pipeThrough(
-    new TransformStream<Uint8Array, Uint8Array>({
-      transform(chunk, controller) {
-        chunks.push(chunk);
-        controller.enqueue(chunk);
-      },
-      flush() {
-        const whole = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
-        let at = 0;
-        for (const c of chunks) {
-          whole.set(c, at);
-          at += c.length;
+  let over = false;
+  const finish = (bytes: Uint8Array | null): void => {
+    if (over) return;
+    over = true;
+    ended(bytes);
+  };
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        const { done, value } = await reader.read();
+        if (done) {
+          controller.close();
+          const whole = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
+          let at = 0;
+          for (const c of chunks) {
+            whole.set(c, at);
+            at += c.length;
+          }
+          finish(whole);
+          return;
         }
-        whenWhole(whole);
-      },
+        chunks.push(value);
+        controller.enqueue(value);
+      } catch (error) {
+        finish(null);
+        controller.error(error);
+      }
+    },
+    cancel(reason) {
+      finish(null);
+      return reader.cancel(reason);
+    },
+  });
+}
+
+/**
+ * A line spoken under a credit hold that lasts as long as its audio is going out. The answer streams at once; the
+ * hold's work waits in the background (`deps.background`) until the whole clip has gone out, and only then does
+ * `whole` keep and charge it. A line cut short is charged nothing (review of #1397's streaming: charging when the
+ * service accepted the line billed a dropped line, and the retry, which found no kept clip, billed it again).
+ * A refusal from `open` (the allowance spent, the service failing) is answered as it is, before any audio; one from
+ * the hold itself (credits that do not cover the line) too.
+ */
+function speakUnderHold(
+  deps: Pick<TableVoiceDeps, "withHold" | "background">,
+  hold: { userId: string; credits: number; reason: VoiceReason },
+  run: { open(hold: VoiceHold): Promise<ReadableStream<Uint8Array> | Response>; whole(hold: VoiceHold, bytes: Uint8Array): Promise<void> },
+): Promise<Response> {
+  let answer!: (response: Response) => void;
+  const answered = new Promise<Response>((resolve) => (answer = resolve));
+  const held = deps.withHold(hold.userId, hold.credits, hold.reason, async (h) => {
+    const opened = await run.open(h);
+    if (opened instanceof Response) {
+      answer(opened);
+      return opened;
+    }
+    let ended!: (bytes: Uint8Array | null) => void;
+    const whole = new Promise<Uint8Array | null>((resolve) => (ended = resolve));
+    const response = audioResponse(passThrough(opened, ended));
+    answer(response);
+    const bytes = await whole;
+    if (bytes !== null) await run.whole(h, bytes);
+    return response;
+  });
+  // Whatever the hold answers is the answer when the work never ran (a refusal of the credits); after the audio has
+  // started, the first answer stands.
+  deps.background(
+    held.then(answer, (error) => {
+      console.error("table-voice: the line's hold failed:", error);
+      answer(jsonError(502, "generation_failed", VOICE_MESSAGES.failed));
     }),
   );
+  return answered;
+}
+
+/** The speech service's refusal as the page reads it, or the stream it opened. */
+async function openSpeech(open: () => Promise<ReadableStream<Uint8Array>>): Promise<ReadableStream<Uint8Array> | Response> {
+  try {
+    return await open();
+  } catch (error) {
+    // Out of allowance is told apart, so the page can say so once and stop asking for every line.
+    if (error instanceof VoicesSpent) return jsonError(402, "voices_spent", VOICE_MESSAGES.spent);
+    console.error("table-voice: the speech service failed:", error);
+    return jsonError(502, "generation_failed", VOICE_MESSAGES.failed);
+  }
 }
 
 /** A line as it is signed, kept and spoken. */
@@ -442,35 +511,26 @@ export async function speakLine(input: {
   const chars = speechChars(said, how);
   const credits = creditsForSpeech(chars, rate.usdPerMillionChars, rate.calibration);
   const reason: VoiceReason = familiar ? "ask_voice" : "table_voice";
-  return deps.withHold(userId, Math.max(1, Math.ceil(credits)), reason, async (hold) => {
-    // The judgment model was paid for by the platform, not the player: a free line keeps that spend visible.
-    if (cast.inputTokens > 0) hold.free("entity_judgment", { model: JEV_MODEL, provider: "typesafe", input_tokens: cast.inputTokens });
-    let audio: ReadableStream<Uint8Array>;
-    try {
+  return speakUnderHold(deps, { userId, credits: Math.max(1, Math.ceil(credits)), reason }, {
+    open: async (hold) => {
+      // The judgment model was paid for by the platform, not the player: a free line keeps that spend visible.
+      if (cast.inputTokens > 0) hold.free("entity_judgment", { model: JEV_MODEL, provider: "typesafe", input_tokens: cast.inputTokens });
       // The words and the cue are the ones under the key: the page could not have changed either.
-      audio = await deps.speak(voice, { text: said, how, narration: line.role === "narrator" });
-    } catch (error) {
-      // Out of allowance is told apart, so the page can say so once and stop asking for every line.
-      if (error instanceof VoicesSpent) return jsonError(402, "voices_spent", VOICE_MESSAGES.spent);
-      console.error("table-voice: the speech service failed:", error);
-      return jsonError(502, "generation_failed", VOICE_MESSAGES.failed);
-    }
-    // Accrued once the service has accepted the line (the audio is on its way): the exact cost goes on the conversation and only the whole credits it newly crossed are
-    // billed. An accrual that fails is logged and the line is still heard: the player is never made to pay twice by
-    // asking again, since the clip is kept.
-    try {
-      const due = await deps.accrue(session.id, credits);
-      if (due > 0) hold.charge(reason, { cost: due, log: { provider: voice.service, model: deps.modelOf(voice.service) } });
-    } catch (error) {
-      console.error("table-voice: charging the line failed:", error);
-    }
-    // The clip is kept once the whole of it has gone out, in the background: a clip that cannot be kept is still heard,
-    // and one cut short midway is never kept.
-    return audioResponse(
-      passThrough(audio, (whole) =>
-        deps.background(deps.keepClip(at, line, base64FromBytes(whole)).catch((error) => console.error("table-voice: keeping the clip failed:", error))),
-      ),
-    );
+      return openSpeech(() => deps.speak(voice, { text: said, how, narration: line.role === "narrator" }));
+    },
+    whole: async (hold, bytes) => {
+      // Kept first: asking for the line again then plays this clip and costs nothing. A clip that cannot be kept was
+      // still heard, and is still charged.
+      await deps.keepClip(at, line, base64FromBytes(bytes)).catch((error) => console.error("table-voice: keeping the clip failed:", error));
+      // The exact cost goes on the conversation and only the whole credits it newly crossed are billed. An accrual
+      // that fails is logged: the line was heard.
+      try {
+        const due = await deps.accrue(session.id, credits);
+        if (due > 0) hold.charge(reason, { cost: due, log: { provider: voice.service, model: deps.modelOf(voice.service) } });
+      } catch (error) {
+        console.error("table-voice: charging the line failed:", error);
+      }
+    },
   });
 }
 
@@ -510,18 +570,15 @@ async function speakVoiceLine(input: { userId: string; app: AppVoices; body: { c
   const rate = await deps.loadRate(voice.service);
   if (rate === null) return jsonError(503, "metering_unavailable", VOICE_MESSAGES.unpriced);
   const credits = Math.max(1, Math.ceil(creditsForSpeech(speechChars(body.text, null), rate.usdPerMillionChars, rate.calibration)));
-  return deps.withHold(userId, credits, "ask_voice", async (hold) => {
-    if (cast.inputTokens > 0) hold.free("entity_judgment", { model: JEV_MODEL, provider: "typesafe", input_tokens: cast.inputTokens });
-    let audio: ReadableStream<Uint8Array>;
-    try {
-      audio = await deps.speak(voice, { text: body.text, how: null, narration: false });
-    } catch (error) {
-      if (error instanceof VoicesSpent) return jsonError(402, "voices_spent", VOICE_MESSAGES.spent);
-      console.error("table-voice: the speech service failed:", error);
-      return jsonError(502, "generation_failed", VOICE_MESSAGES.failed);
-    }
-    hold.charge("ask_voice", { cost: credits, log: { provider: voice.service, model: deps.modelOf(voice.service) } });
-    return audioResponse(audio);
+  return speakUnderHold(deps, { userId, credits, reason: "ask_voice" }, {
+    open: async (hold) => {
+      if (cast.inputTokens > 0) hold.free("entity_judgment", { model: JEV_MODEL, provider: "typesafe", input_tokens: cast.inputTokens });
+      return openSpeech(() => deps.speak(voice, { text: body.text, how: null, narration: false }));
+    },
+    // Charged once the whole line has gone out, never for one cut short.
+    whole: async (hold) => {
+      hold.charge("ask_voice", { cost: credits, log: { provider: voice.service, model: deps.modelOf(voice.service) } });
+    },
   });
 }
 

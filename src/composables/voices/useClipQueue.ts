@@ -38,9 +38,11 @@ export type VoicePlayer = (src: string, onLevel?: (level: number) => void) => { 
 export const playClip: VoicePlayer = (src, onLevel) => {
   // Where there is no audio at all (a test DOM, a stripped-down webview) a clip is simply over at once.
   if (typeof Audio === "undefined") return { done: Promise.resolve(), stop: () => {} };
-  const audio = new Audio(src);
-  // Safari's ManagedMediaSource (iOS 17.1+) refuses an element that may still be cast, so casting is off for every clip.
+  // Safari's ManagedMediaSource (iOS 17.1+) refuses an element that may still be cast, so casting is off for every clip,
+  // and off before the source is set: the attach must never meet an element that could still be cast.
+  const audio = new Audio();
   audio.disableRemotePlayback = true;
+  audio.src = src;
   const done = new Promise<void>((resolve) => {
     audio.addEventListener("ended", () => resolve(), { once: true });
     audio.addEventListener("error", () => resolve(), { once: true });
@@ -127,9 +129,18 @@ export function useClipQueue(options: {
       if (read.kind === "unavailable") unavailable.value = true;
       else if (read.kind === "broke") broke.value = true;
       else spent.value = true;
-      queue = [];
+      dropWaiting();
     }
     return null;
+  }
+
+  /**
+   * Empties the queue, freeing what was made for it: each waiting clip holds a MediaSource URL and its bytes, and one
+   * that never plays would otherwise keep them for as long as the page lives.
+   */
+  function dropWaiting(): void {
+    for (const waiting of queue) void waiting.clip.then((clip) => clip?.release());
+    queue = [];
   }
 
   async function drain(): Promise<void> {
@@ -187,7 +198,7 @@ export function useClipQueue(options: {
   /** Silence, now: what is playing stops and what was waiting is dropped. */
   function stop(): void {
     generation += 1;
-    queue = [];
+    dropWaiting();
     current?.stop();
     current = null;
   }

@@ -86,41 +86,55 @@ function liveResponse() {
   };
 }
 
+/** The clip once its first bytes are here: `clipFromResponse` promises nothing before them. */
+async function started(env: ClipEnvironment, first: string) {
+  const live = liveResponse();
+  const pending = clipFromResponse(live.response, env);
+  live.send(first);
+  const clip = await pending;
+  return { live, clip, source: FakeMediaSource.last };
+}
+
 describe("clipFromResponse: streaming", () => {
   // Bug caught: the page waiting for the whole body before playing, which is the delay streaming exists to remove.
-  it("hands the player its URL before a byte has arrived, and appends the first chunk while the body is still open", async () => {
+  it("hands the player its URL at the first bytes, while the body is still open, and appends them", async () => {
     const { env } = environment(STREAMING);
-    const live = liveResponse();
-    const clip = await clipFromResponse(live.response, env);
+    const { clip, source } = await started(env, "AAA");
     expect(clip?.src).toBe("blob:stream");
-    FakeMediaSource.last.open();
-    live.send("AAA");
-    await tick();
-    expect(FakeMediaSource.last.buffer.appended).toEqual(["AAA"]);
+    source.open();
+    expect(source.buffer.appended).toEqual(["AAA"]);
+  });
+
+  // Bug caught (review): an empty answer queued and played as silence, a pause and an element for nothing.
+  it("has no clip for a stream that ends, or breaks, before a byte", async () => {
+    const { env } = environment(STREAMING);
+    const empty = liveResponse();
+    const pending = clipFromResponse(empty.response, env);
+    empty.end();
+    expect(await pending).toBeNull();
+    const broken = liveResponse();
+    const failing = clipFromResponse(broken.response, env);
+    broken.break();
+    expect(await failing).toBeNull();
   });
 
   // Bug caught: appending while the SourceBuffer is still updating (InvalidStateError), dropping every chunk after the first.
   it("holds a chunk back until the buffer has taken the last one, then appends it", async () => {
     const { env } = environment(STREAMING);
-    const live = liveResponse();
-    await clipFromResponse(live.response, env);
-    FakeMediaSource.last.open();
-    live.send("AAA");
+    const { live, source } = await started(env, "AAA");
+    source.open();
     live.send("BBB");
     await tick();
-    expect(FakeMediaSource.last.buffer.appended).toEqual(["AAA"]);
-    FakeMediaSource.last.buffer.finish();
-    expect(FakeMediaSource.last.buffer.appended).toEqual(["AAA", "BBB"]);
+    expect(source.buffer.appended).toEqual(["AAA"]);
+    source.buffer.finish();
+    expect(source.buffer.appended).toEqual(["AAA", "BBB"]);
   });
 
   // Bug caught: the stream never being closed, so the element waits for more audio after the last word and never ends.
   it("ends the stream once the last chunk is in, not before", async () => {
     const { env } = environment(STREAMING);
-    const live = liveResponse();
-    await clipFromResponse(live.response, env);
-    const source = FakeMediaSource.last;
+    const { live, source } = await started(env, "AAA");
     source.open();
-    live.send("AAA");
     live.end();
     await tick();
     expect(source.ended).toEqual([]);
@@ -131,24 +145,20 @@ describe("clipFromResponse: streaming", () => {
   // Bug caught: a body that finished before the element attached the URL (a kept clip arrives in one go) never being fed in.
   it("feeds a clip that was fully read before the source opened", async () => {
     const { env } = environment(STREAMING);
-    const live = liveResponse();
-    const clip = await clipFromResponse(live.response, env);
-    live.send("AAA");
+    const { live, clip, source } = await started(env, "AAA");
     live.end();
     await clip?.again;
-    FakeMediaSource.last.open();
-    FakeMediaSource.last.buffer.finish();
-    expect(FakeMediaSource.last.buffer.appended).toEqual(["AAA"]);
-    expect(FakeMediaSource.last.ended).toEqual([undefined]);
+    source.open();
+    source.buffer.finish();
+    expect(source.buffer.appended).toEqual(["AAA"]);
+    expect(source.ended).toEqual([undefined]);
   });
 
   // Bug caught: a replay being given the one-shot MediaSource URL (attachable once, so the second play is silent) or a
   // truncated copy.
   it("makes a replay URL of the whole clip once it has all arrived, different from the one-shot", async () => {
     const { env, blobs } = environment(STREAMING);
-    const live = liveResponse();
-    const clip = await clipFromResponse(live.response, env);
-    live.send("AAA");
+    const { live, clip } = await started(env, "AAA");
     live.send("BBB");
     live.end();
     const again = await clip?.again;
@@ -159,24 +169,22 @@ describe("clipFromResponse: streaming", () => {
   // Bug caught: a stream that broke half way being cached as a good clip, so every replay played half a sentence.
   it("gives no replay URL when the stream breaks, and ends the playing stream as a network failure", async () => {
     const { env } = environment(STREAMING);
-    const live = liveResponse();
-    const clip = await clipFromResponse(live.response, env);
-    FakeMediaSource.last.open();
-    live.send("AAA");
+    const { live, clip, source } = await started(env, "AAA");
+    source.open();
     await tick();
     live.break();
     expect(await clip?.again).toBeNull();
-    expect(FakeMediaSource.last.ended).toEqual(["network"]);
+    expect(source.ended).toEqual(["network"]);
   });
 
-  // Bug caught: a play cut short (source detached, append refusing) losing the clip for the replay.
-  it("still collects the whole clip when appending to the player fails", async () => {
+  // Bug caught (review): a refused append (a full buffer on iOS, bytes it cannot decode) leaving the source open, so the
+  // element waits for data forever, fires neither ended nor error, and the table stays "still reading"; or the clip lost.
+  it("ends the playing stream as an error when an append is refused, and still collects the whole clip", async () => {
     const { env, blobs } = environment(STREAMING);
-    const live = liveResponse();
-    const clip = await clipFromResponse(live.response, env);
-    FakeMediaSource.last.buffer.throwOnAppend = true;
-    FakeMediaSource.last.open();
-    live.send("AAA");
+    const { live, clip, source } = await started(env, "AAA");
+    source.buffer.throwOnAppend = true;
+    source.open();
+    expect(source.ended).toEqual(["decode"]);
     live.send("BBB");
     live.end();
     expect(await blobs.get((await clip?.again) as string)?.text()).toBe("AAABBB");
@@ -185,9 +193,7 @@ describe("clipFromResponse: streaming", () => {
   // Bug caught: the one-shot URL never revoked (a leak per line), or the replay URL revoked while a cache still holds it.
   it("release revokes the one-shot URL and leaves the replay URL alone", async () => {
     const { env, revoked } = environment(STREAMING);
-    const live = liveResponse();
-    const clip = await clipFromResponse(live.response, env);
-    live.send("AAA");
+    const { live, clip } = await started(env, "AAA");
     live.end();
     await clip?.again;
     clip?.release();

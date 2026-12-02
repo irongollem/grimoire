@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { hasSpeechService, speechEnvFrom, streamSpeech, synthesizeSpeech, VoicesSpent, voicesOn } from "./speech.ts";
+import { hasSpeechService, SPEECH_IDLE_MS, speechEnvFrom, streamSpeech, synthesizeSpeech, VoicesSpent, voicesOn } from "./speech.ts";
 
 const noEnv = () => undefined;
 
@@ -52,6 +52,32 @@ describe("streamSpeech (#1021): refusals throw before any byte is promised", () 
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ audioContent: btoa("WHOLE") }), { status: 200 })));
     const stream = await streamSpeech(env, { service: "inworld", id: "i1" }, "hi");
     expect(await new Response(stream).text()).toBe("WHOLE");
+  });
+
+  // Bug caught (review): the request's timer cleared once the headers came, so a service that sent a few bytes and went
+  // quiet held the line, and the table "still reading", until the runtime killed the function; and a note read whole hung.
+  it("errors the stream when the service stalls after its first bytes", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => {
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode("A"));
+            // A real fetch errors its body when its signal aborts; then nothing more ever comes.
+            init.signal?.addEventListener("abort", () => controller.error(new Error("aborted")));
+          },
+        });
+        return new Response(body, { status: 200 });
+      }));
+      const reader = (await streamSpeech(env, voice, "hi")).getReader();
+      expect(new TextDecoder().decode((await reader.read()).value)).toBe("A");
+      const next = reader.read();
+      next.catch(() => {});
+      await vi.advanceTimersByTimeAsync(SPEECH_IDLE_MS + 1);
+      await expect(next).rejects.toThrow();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   // Bug caught: the note reader (a caller that needs every byte) losing the tail when it moved onto the stream.

@@ -174,6 +174,8 @@ export function useTableTurn(options: TableTurnOptions) {
     controller = new AbortController();
     const signal = controller.signal;
     running.value = true;
+    // A new turn starts writing: a tool left named by a turn that was cut off (`reset`) is not this one's.
+    tool.value = null;
     failure.value = null;
     let kept = false;
     let floor: "characters" | "player" = "player";
@@ -333,6 +335,7 @@ export function useTableTurn(options: TableTurnOptions) {
     controller?.abort();
     controller = null;
     running.value = false;
+    tool.value = null;
     sessionId.value = next;
     live.value = [];
     failure.value = null;

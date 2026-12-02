@@ -107,6 +107,19 @@ describe("useClipQueue", () => {
     expect(q.speaking.value).toBe(false);
     expect(freed).toEqual(["late"]);
   });
+
+  // Bug caught (review): clips waiting behind the one playing dropped by stop (a replay, switching voices off) without
+  // being freed, so each kept its MediaSource URL and bytes for the life of the page.
+  it("frees the clips still waiting when it is stopped", async () => {
+    const freed: string[] = [];
+    const p = manualPlayer();
+    const q = useClipQueue({ owner: ref("a"), player: p.player });
+    q.enqueue(["one", "two", "three"].map((src) => ({ clip: Promise.resolve(clipOf(src, () => void freed.push(src))), voice: "x" })));
+    await tick();
+    q.stop();
+    await tick();
+    expect(freed).toEqual(expect.arrayContaining(["two", "three"]));
+  });
 });
 
 const NO_STREAMING: ClipEnvironment = { mediaSource: null, createObjectURL: () => "blob:whole", revokeObjectURL: () => {} };

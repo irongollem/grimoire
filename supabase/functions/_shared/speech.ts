@@ -100,11 +100,55 @@ export async function streamSpeech(env: SpeechEnv, voice: { service: SpeechServi
       throw new Error(`speech service answered ${response.status}`);
     }
     if (response.body === null) throw new Error("speech service answered without audio");
-    return response.body;
+    return watched(response.body, controller);
   } finally {
-    // The answer has come (or failed): the stream that follows is not held to the wait for it.
+    // The answer has come (or failed): the stream that follows has its own watch (`watched`).
     clearTimeout(timer);
   }
+}
+
+/** No new bytes for this long and the service has stalled: a line of speech arrives in a steady flow. */
+export const SPEECH_IDLE_MS = 10_000;
+/** The longest a whole clip may take to arrive: a narrated paragraph is well under a minute of speech. */
+export const SPEECH_DEADLINE_MS = 120_000;
+
+/**
+ * The service's audio, aborted when it stalls (`SPEECH_IDLE_MS` without a byte) or runs past `SPEECH_DEADLINE_MS`:
+ * then the stream errors, so the listener's player ends the line, `table-voice` keeps and charges nothing, and a note
+ * read whole (`synthesizeSpeech`) fails instead of hanging until the runtime kills the function. Without it a service
+ * that sent its headers and then went quiet held the line open, and the table "still reading", indefinitely.
+ */
+function watched(body: ReadableStream<Uint8Array>, request: AbortController): ReadableStream<Uint8Array> {
+  const reader = body.getReader();
+  const stall = (): void => request.abort(new Error("the speech service stalled"));
+  let idle = setTimeout(stall, SPEECH_IDLE_MS);
+  const deadline = setTimeout(stall, SPEECH_DEADLINE_MS);
+  const stopWatching = (): void => {
+    clearTimeout(idle);
+    clearTimeout(deadline);
+  };
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        const { done, value } = await reader.read();
+        if (done) {
+          stopWatching();
+          controller.close();
+          return;
+        }
+        clearTimeout(idle);
+        idle = setTimeout(stall, SPEECH_IDLE_MS);
+        controller.enqueue(value);
+      } catch (error) {
+        stopWatching();
+        controller.error(error);
+      }
+    },
+    cancel(reason) {
+      stopWatching();
+      return reader.cancel(reason);
+    },
+  });
 }
 
 /** The whole clip: `streamSpeech` read to its end, for the callers that need every byte before they go on (a note read aloud). */

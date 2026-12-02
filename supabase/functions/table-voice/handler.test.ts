@@ -187,12 +187,19 @@ const SWEEPER = {
   text: "Mind your feet.",
   key: lineKey(SECRET, SESSION, { speaker: { id: null, name: "A sweeper" }, text: "Mind your feet." }),
 };
-// An audio answer is read as the page reads it (its bytes, as text here); a refusal is JSON.
+/** What the handler left running once the answer went out (the hold's work: keeping and charging), run to its end. */
+const settled = async (h: ReturnType<typeof harness>): Promise<void> => {
+  for (let n = 0; n < h.background.length; n++) await h.background[n];
+};
+// An audio answer is read as the page reads it (its bytes, as text here), to its end; a refusal is JSON.
 const speak = async (h: ReturnType<typeof harness>, over: { userId?: string; body?: unknown } = {}) => {
   const response = await speakLine({ userId: over.userId ?? DM, body: over.body ?? BODY, deps: h.deps });
   const type = response.headers.get("Content-Type");
-  if (type === "audio/mpeg") return { ok: response.ok, status: response.status, audio: await response.text(), mime: type };
-  return { ok: response.ok, status: response.status, ...((await response.json()) as { error?: string }) };
+  const out = type === "audio/mpeg"
+    ? { ok: response.ok, status: response.status, audio: await response.text(), mime: type }
+    : { ok: response.ok, status: response.status, ...((await response.json()) as { error?: string }) };
+  await settled(h);
+  return out;
 };
 
 describe("speakLine", () => {
@@ -206,13 +213,15 @@ describe("speakLine", () => {
   });
 
   // Bug caught: the answer going back to a JSON envelope, so the page waits for the whole clip before any sound.
-  it("answers audio/mpeg with the bytes as they arrive, uncached, and charges the line once", async () => {
+  it("answers audio/mpeg with the bytes as they arrive, uncached, and charges the line once it has all gone out", async () => {
     const h = harness();
     const response = await speakLine({ userId: DM, body: BODY, deps: h.deps });
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Type")).toBe("audio/mpeg");
     expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(h.charged).toEqual([]);
     expect(await response.text()).toBe("AUDIO");
+    await settled(h);
     expect(h.charged).toHaveLength(1);
     expect(h.accrued).toEqual([expect.any(Number)]);
   });
@@ -225,29 +234,47 @@ describe("speakLine", () => {
     expect(response.status).toBe(402);
     expect(response.headers.get("Content-Type")).toBe("application/json");
     expect(await response.json()).toMatchObject({ error: "voices_spent" });
+    await settled(h);
     expect(h.charged).toEqual([]);
-    expect(h.background).toEqual([]);
+    expect(h.keptAudio).toEqual([]);
   });
 
-  // Bug caught: the clip kept inside the stream's end (delaying it), or a half clip kept after a cut stream, so a
-  // later replay answers a truncated line forever.
-  it("keeps the whole clip in the background once the stream has ended, and nothing when it breaks midway", async () => {
+  // Bug caught: a half clip kept after a cut stream, so a later replay answers a truncated line forever; or the clip
+  // kept before the listener had it all.
+  it("keeps the whole clip once it has all gone out, and nothing when the stream breaks midway", async () => {
     const h = harness();
     const response = await speakLine({ userId: DM, body: BODY, deps: h.deps });
-    // Nothing is kept before the listener has read the stream to its end.
+    // The hold's work waits for the listener: nothing is kept before the clip has gone out.
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(h.keptAudio).toEqual([]);
     await response.text();
-    expect(h.background).toHaveLength(1);
-    await Promise.all(h.background);
+    await settled(h);
     expect(h.keptAudio).toEqual([btoa("AUDIO")]);
 
     const broken = harness();
     broken.breaksMidway = true;
     const cut = await speakLine({ userId: DM, body: BODY, deps: broken.deps });
     await expect(cut.text()).rejects.toThrow();
-    await Promise.all(broken.background);
+    await settled(broken);
     expect(broken.keptAudio).toEqual([]);
-    expect(broken.background).toEqual([]);
+    expect(broken.charged).toEqual([]);
+  });
+
+  // Bug caught (review): a line cut short (a closed tab, a lost connection) charged though nothing was kept, so asking
+  // for it again made and charged it a second time.
+  it("charges nothing for a line the listener left midway, and once for the line heard after", async () => {
+    const h = harness();
+    const response = await speakLine({ userId: DM, body: BODY, deps: h.deps });
+    const reader = response.body!.getReader();
+    await reader.read();
+    await reader.cancel();
+    await settled(h);
+    expect(h.charged).toEqual([]);
+    expect(h.accrued).toEqual([]);
+    expect(h.keptAudio).toEqual([]);
+    await speak(h);
+    expect(h.spoken).toHaveLength(2);
+    expect(h.accrued).toHaveLength(1);
   });
 
   // Bug caught: a kept clip answered as base64 text (or JSON) instead of the bytes the page plays.

@@ -52,19 +52,48 @@ export function browserClipEnvironment(): ClipEnvironment {
   };
 }
 
-/** The clip in an `audio/*` answer, playable at once; null when there is nothing to play. */
+/**
+ * The clip in an `audio/*` answer, playable as soon as its first bytes are here; null when there is nothing to play (an
+ * empty body, or one that broke before a byte came: such a line is skipped, as an empty clip always was).
+ */
 export async function clipFromResponse(response: Response, env: ClipEnvironment = browserClipEnvironment()): Promise<StreamedClip | null> {
   const body = response.body;
   if (env.mediaSource === null || body === null) return wholeClip(response, env);
 
+  // The first bytes before anything is promised: a stream that ends or breaks with none is no clip at all.
+  const reader = body.getReader();
+  let first: Uint8Array;
+  try {
+    const read = await reader.read();
+    if (read.done || read.value.byteLength === 0) return null;
+    first = read.value;
+  } catch {
+    return null;
+  }
+
   const source = new env.mediaSource();
   const src = env.createObjectURL(source);
-  const chunks: Uint8Array[] = [];
+  const chunks: Uint8Array[] = [first];
   // Chunks read but not yet appended: a SourceBuffer takes one append at a time.
-  const waiting: Uint8Array[] = [];
+  const waiting: Uint8Array[] = [first];
   let buffer: SourceBufferLike | null = null;
   let finished = false;
   let appending = true;
+
+  /**
+   * Playing cannot go on (an append refused: a full buffer on iOS, bytes it cannot decode; or no buffer could be made).
+   * The source is ended as an error, so the element fires `error` and the queue moves on: left open, the element waits
+   * for data that never comes, fires neither `ended` nor `error`, and the table stays "still reading" for good.
+   * The clip is still collected for a replay.
+   */
+  function giveUp(): void {
+    appending = false;
+    try {
+      if (source.readyState === "open") source.endOfStream("decode");
+    } catch {
+      // Already closed or detached: nothing waits on it.
+    }
+  }
 
   function feed(): void {
     if (buffer === null || buffer.updating || !appending) return;
@@ -73,8 +102,7 @@ export async function clipFromResponse(response: Response, env: ClipEnvironment 
       if (next !== undefined) buffer.appendBuffer(next.buffer.slice(next.byteOffset, next.byteOffset + next.byteLength) as ArrayBuffer);
       else if (finished && source.readyState === "open") source.endOfStream();
     } catch {
-      // Detached (its play was cut short) or refused: playing stops, but the clip is still collected for a replay.
-      appending = false;
+      giveUp();
     }
   }
 
@@ -85,7 +113,7 @@ export async function clipFromResponse(response: Response, env: ClipEnvironment 
         buffer = source.addSourceBuffer(MIME);
         buffer.addEventListener("updateend", feed);
       } catch {
-        appending = false;
+        giveUp();
         return;
       }
       feed();
@@ -94,7 +122,6 @@ export async function clipFromResponse(response: Response, env: ClipEnvironment 
   );
 
   const again = (async (): Promise<string | null> => {
-    const reader = body.getReader();
     try {
       for (;;) {
         const { done, value } = await reader.read();
@@ -114,8 +141,6 @@ export async function clipFromResponse(response: Response, env: ClipEnvironment 
     }
     finished = true;
     feed();
-    // `chunks` is every byte, and a clip with none has nothing to play.
-    if (chunks.length === 0) return null;
     return env.createObjectURL(new Blob(chunks as BlobPart[], { type: MIME }));
   })();
 
