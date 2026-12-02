@@ -21,7 +21,7 @@ import { formatCost, unitValue } from "./price.ts";
 import { scanProse } from "./prose.ts";
 import { inventionPassive, inventionWeaponMagic } from "./passive.ts";
 import { deriveWornSlot } from "../../../../src/lib/inventory/wornSlot.ts";
-import { parseItemArmor } from "../../../../src/rules/items/itemRules.ts";
+import { parseItemArmor, parseItemRecharge } from "../../../../src/rules/items/itemRules.ts";
 import {
   ITEM_RARITIES,
   ITEM_TYPES,
@@ -199,8 +199,8 @@ function parseMechanics(raw: unknown, errors: string[]): InventionMechanic[] {
           errors.push(`${at} (charges) needs a whole number of 1 or more.`);
           break;
         }
-        const recharge = typeof entry.recharge === "string" && clip(entry.recharge, SHORT_MAX) !== "" ? clip(entry.recharge, SHORT_MAX) : null;
-        out.push({ kind: "charges", max, recharge });
+        // A recharge is data (#1403): { when, regain }. Words, or anything else the shared parser refuses, are no recharge.
+        out.push({ kind: "charges", max, recharge: parseItemRecharge(entry.recharge) });
         break;
       }
       case "resistance": {
@@ -583,7 +583,7 @@ export function validateInvention(raw: unknown, ctx: InventionContext): Inventio
     const rulesText = requiredText(n, "rules_text", PROSE_MAX, "The rules text", errors, true);
     const subtype = optionalText(n, "subtype", NAME_MAX, "The subtype", errors);
     const attunementReq = optionalText(n, "attunement_requirements", SHORT_MAX, "The attunement requirement", errors);
-    const recharge = optionalText(n, "recharge", SHORT_MAX, "The recharge", errors);
+    const recharge = parseItemRecharge(n.recharge);
     // Armour is data now: the model sends `armor` as an object, never the armour class as text.
     let armor: InventionNewItem["armor"] = null;
     if (!absent(n.armor)) {

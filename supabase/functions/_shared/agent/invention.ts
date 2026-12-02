@@ -9,6 +9,7 @@
 // Like every move at the table the ruling is queued and applied only once the turn is kept: an approval creates an
 // item and a recipe and has no undo, and a turn that was not kept is sent again by the player.
 
+import { formatItemRecharge } from "../../../../src/rules/items/itemRules.ts";
 import type { InventionDraft, InventionMechanic } from "../invention/types.ts";
 import type { AgentTool } from "./types.ts";
 import { type Parsed, refuse } from "./parse.ts";
@@ -59,7 +60,7 @@ function mechanicText(m: InventionMechanic): string {
     case "extra_damage": return `extra ${m.dice} ${m.damage_type} damage`;
     case "healing": return `heals ${m.dice}`;
     case "spell": return m.level === 0 ? `the cantrip ${m.name}` : `the level ${m.level} spell ${m.name}`;
-    case "charges": return m.recharge === null ? `${m.max} charges` : `${m.max} charges, ${m.recharge}`;
+    case "charges": return m.recharge === null ? `${m.max} charges` : `${m.max} charges, ${formatItemRecharge(m.recharge)}`;
     case "resistance": return `resistance to ${m.damage_type}${m.unless !== undefined && m.unless.includes("magical") ? " from nonmagical attacks" : ""}`;
     case "advantage": return `advantage on ${m.on}`;
   }

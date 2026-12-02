@@ -121,12 +121,17 @@ describe("rarity, budget and adjustments", () => {
     expect(d.adjustments.join(" ")).toContain("Attunement removed");
   });
   it("reconciles charges from the mechanic", () => {
-    const d = draft(raw({ mechanics: [{ kind: "charges", max: 2, recharge: "dawn" }, { kind: "minor", text: "Glows." }] }, { charges: 5 }), ctx());
+    const d = draft(raw({ mechanics: [{ kind: "charges", max: 2, recharge: { when: "dawn", regain: "all" } }, { kind: "minor", text: "Glows." }] }, { charges: 5 }), ctx());
     expect(d.item.new?.charges).toBe(2);
-    expect(d.item.new?.recharge).toBe("dawn");
+    expect(d.item.new?.recharge).toEqual({ when: "dawn", regain: "all" });
     expect(d.adjustments.join(" ")).toContain("Charges set to 2");
     const none = draft(raw({}, { charges: 3 }), ctx());
     expect(none.item.new?.charges).toBeNull();
+  });
+  // Bug caught: a model answering with words ("dawn") stored a recharge the database refuses as none, silently.
+  it("takes a recharge only as data, never words (#1403)", () => {
+    const words = draft(raw({ mechanics: [{ kind: "charges", max: 2, recharge: "regains 1d3 at dawn" }] }, { charges: 2 }), ctx());
+    expect(words.item.new?.recharge).toBeNull();
   });
   it("rejects too many effects, unknown kinds and bad dice", () => {
     expect(errors(raw({ mechanics: [{ kind: "minor", text: "a" }, { kind: "minor", text: "b" }] }), ctx()).join(" ")).toContain("at most 1 effect");

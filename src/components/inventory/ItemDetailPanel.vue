@@ -186,7 +186,7 @@
               />
 
               <p v-if="vaultItem?.recharge" class="text-caption text-muted-foreground italic">
-                {{ vaultItem.recharge }}
+                {{ formatItemRecharge(vaultItem.recharge) }}
               </p>
             </div>
 
@@ -397,7 +397,6 @@
 import { computed, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { IconAdd, IconHide, IconMinus, IconReveal, IconShop, IconWand } from '@/lib/icons';
-import { useQuery } from "@tanstack/vue-query";
 import CoinInput from "@/components/currency/CoinInput.vue";
 import { useCurrency } from "@/composables/currency/useCurrency";
 import { hasCoins, type Coins } from "@/lib/currency/currency";
@@ -429,7 +428,8 @@ import { useMarkRead } from "@/composables/player/useReadItems";
 import { useAuthStore } from "@/stores/auth";
 import { useTableUiStore } from "@/aiTable/public/table";
 import { useCampaignStore } from "@/stores/campaign";
-import { supabase } from "@/lib/supabase";
+import { useSpellsByIds } from "@/composables/spells/useSpellsByIds";
+import { formatItemRecharge, itemSpellIds } from "@/rules/items/itemRules";
 import { parseExpression, parsedToCounts } from "@/lib/dice/dice";
 import { rollParsed } from "@/lib/dice/roller";
 import { SCHOOL_BG } from "@/types/spell.types";
@@ -711,21 +711,16 @@ async function recharge() {
 
 // ── Item spells ───────────────────────────────────────────────────────────────
 
-const { data: itemSpells } = useQuery({
-  queryKey: computed(() => ["itemSpells", props.vaultItem?.spell_ids ?? []] as const),
-  queryFn: async ({ queryKey: [, ids] }) => {
-    if (!ids.length) return [] as Spell[];
-    const { data, error } = await supabase
-      .from("spells")
-      .select("*")
-      .in("id", ids)
-      .order("level")
-      .order("name");
-    if (error) throw error;
-    return data as Spell[];
-  },
-  enabled: computed(() => (props.vaultItem?.spell_ids?.length ?? 0) > 0 && localIdentified.value),
-});
+// The spells the item casts are in its rules (`mechanics.spells`, #1403); a library spell or one of the DM's own. Casting still spends one charge (cost per spell is story 3).
+const { data: itemSpellRows } = useSpellsByIds(() => (localIdentified.value ? itemSpellIds(props.vaultItem?.mechanics) : []));
+const itemSpells = computed(() =>
+  itemSpellIds(props.vaultItem?.mechanics)
+    .flatMap((id) => {
+      const spell = itemSpellRows.value.get(id);
+      return spell ? [spell] : [];
+    })
+    .sort((x, y) => x.level - y.level || x.name.localeCompare(y.name)),
+);
 
 const { sendFlavorMessage, sendRoll } = useCampaignMessages();
 const { reportChatFailure } = useChatSendFailure();

@@ -198,7 +198,7 @@
           <p class="font-stat text-base">
             {{ shown.charges
             }}<span v-if="shown.item_type !== 'ammunition'"> charges</span
-            ><span v-if="shown.recharge"> · {{ shown.recharge }}</span>
+            ><span v-if="shown.recharge"> · {{ formatItemRecharge(shown.recharge) }}</span>
           </p>
         </div>
 
@@ -302,6 +302,7 @@ import WeaponMasteryBadge from "@/components/items/WeaponMasteryBadge.vue";
 import ItemDocumentSection from "@/components/items/ItemDocumentSection.vue";
 import { entryIdOf } from "@/lib/itemRef";
 import { hasBases, heldItem } from "@/rules/items/heldItem";
+import { formatItemRecharge } from "@/rules/items/itemRules";
 import { useItemsByIds } from "@/composables/items/useItemsByIds";
 import ItemComesOn from "@/components/items/ItemComesOn.vue";
 import { useLootTablesByItem } from "@/composables/dungeon-features/useLootTables";

@@ -16,7 +16,7 @@ export const SERVICES: StaticItemData[] = [
     properties: [],
     charges: null,
     recharge: null,
-    spell_ids: [],
+   
     description:
       "You live in inhumane conditions. You lack a permanent place to sleep and eat poorly.",
     source: "srd",
@@ -39,7 +39,7 @@ export const SERVICES: StaticItemData[] = [
     properties: [],
     charges: null,
     recharge: null,
-    spell_ids: [],
+   
     description:
       "You live in a leaky stable, a mud-floored hut just outside town, or a vermin-infested boarding house in the worst part of town.",
     source: "srd",
@@ -62,7 +62,7 @@ export const SERVICES: StaticItemData[] = [
     properties: [],
     charges: null,
     recharge: null,
-    spell_ids: [],
+   
     description:
       "A poor lifestyle means going without the comforts available in a stable community. Simple food and lodgings, threadbare clothing.",
     source: "srd",
@@ -85,7 +85,7 @@ export const SERVICES: StaticItemData[] = [
     properties: [],
     charges: null,
     recharge: null,
-    spell_ids: [],
+   
     description:
       "A modest lifestyle keeps you out of the slums and ensures you can maintain your equipment. You live in an older part of town, renting a room in a boarding house.",
     source: "srd",
@@ -108,7 +108,7 @@ export const SERVICES: StaticItemData[] = [
     properties: [],
     charges: null,
     recharge: null,
-    spell_ids: [],
+   
     description:
       "Choosing a comfortable lifestyle means that you can afford nicer clothing and can easily maintain your equipment. You live in a small cottage in a middle-class neighborhood.",
     source: "srd",
@@ -131,7 +131,7 @@ export const SERVICES: StaticItemData[] = [
     properties: [],
     charges: null,
     recharge: null,
-    spell_ids: [],
+   
     description:
       "Choosing a wealthy lifestyle means living a life of luxury, though you might not have achieved the social status associated with the old money of nobility.",
     source: "srd",
@@ -154,7 +154,7 @@ export const SERVICES: StaticItemData[] = [
     properties: [],
     charges: null,
     recharge: null,
-    spell_ids: [],
+   
     description:
       "You live a life of plenty and comfort. You move in circles populated by the most powerful people in the community. You have excellent lodgings and servants.",
     source: "srd",
@@ -179,7 +179,7 @@ export const SERVICES: StaticItemData[] = [
     properties: [],
     charges: null,
     recharge: null,
-    spell_ids: [],
+   
     description:
       "A night's lodging in a flea-ridden room shared with strangers.",
     source: "srd",
@@ -202,7 +202,7 @@ export const SERVICES: StaticItemData[] = [
     properties: [],
     charges: null,
     recharge: null,
-    spell_ids: [],
+   
     description: "A night's lodging in a poor quality inn or boarding house.",
     source: "srd",
     source_title: "System Reference Document",
@@ -224,7 +224,7 @@ export const SERVICES: StaticItemData[] = [
     properties: [],
     charges: null,
     recharge: null,
-    spell_ids: [],
+   
     description: "A night's lodging in a modest inn.",
     source: "srd",
     source_title: "System Reference Document",
@@ -246,7 +246,7 @@ export const SERVICES: StaticItemData[] = [
     properties: [],
     charges: null,
     recharge: null,
-    spell_ids: [],
+   
     description:
       "A night's lodging in a comfortable inn, including a private room.",
     source: "srd",
@@ -269,7 +269,7 @@ export const SERVICES: StaticItemData[] = [
     properties: [],
     charges: null,
     recharge: null,
-    spell_ids: [],
+   
     description: "A night's lodging at a wealthy inn with fine furnishings.",
     source: "srd",
     source_title: "System Reference Document",
@@ -291,7 +291,7 @@ export const SERVICES: StaticItemData[] = [
     properties: [],
     charges: null,
     recharge: null,
-    spell_ids: [],
+   
     description:
       "A night's lodging in a suite at the finest inn, with attendants and the best food.",
     source: "srd",
@@ -316,7 +316,7 @@ export const SERVICES: StaticItemData[] = [
     properties: [],
     charges: null,
     recharge: null,
-    spell_ids: [],
+   
     description: "",
     source: "srd",
     source_title: "System Reference Document",
@@ -338,7 +338,7 @@ export const SERVICES: StaticItemData[] = [
     properties: [],
     charges: null,
     recharge: null,
-    spell_ids: [],
+   
     description: "",
     source: "srd",
     source_title: "System Reference Document",
@@ -360,7 +360,7 @@ export const SERVICES: StaticItemData[] = [
     properties: [],
     charges: null,
     recharge: null,
-    spell_ids: [],
+   
     description: "",
     source: "srd",
     source_title: "System Reference Document",
@@ -382,7 +382,7 @@ export const SERVICES: StaticItemData[] = [
     properties: [],
     charges: null,
     recharge: null,
-    spell_ids: [],
+   
     description: "",
     source: "srd",
     source_title: "System Reference Document",
@@ -404,7 +404,7 @@ export const SERVICES: StaticItemData[] = [
     properties: [],
     charges: null,
     recharge: null,
-    spell_ids: [],
+   
     description: "",
     source: "srd",
     source_title: "System Reference Document",
@@ -426,7 +426,7 @@ export const SERVICES: StaticItemData[] = [
     properties: [],
     charges: null,
     recharge: null,
-    spell_ids: [],
+   
     description: "",
     source: "srd",
     source_title: "System Reference Document",
@@ -450,7 +450,7 @@ export const SERVICES: StaticItemData[] = [
     properties: [],
     charges: null,
     recharge: null,
-    spell_ids: [],
+   
     description:
       "Skilled hirelings include anyone hired to perform a service that involves a proficiency (including weapon, tool, or skill): a mercenary, artisan, scribe, and so on. The pay shown is a minimum; some skilled hirelings require more.",
     source: "srd",
@@ -473,7 +473,7 @@ export const SERVICES: StaticItemData[] = [
     properties: [],
     charges: null,
     recharge: null,
-    spell_ids: [],
+   
     description:
       "Untrained hirelings are hired for menial work that requires no particular skill and can include laborers, porters, maids, and similar workers.",
     source: "srd",
@@ -498,7 +498,7 @@ export const SERVICES: StaticItemData[] = [
     properties: [],
     charges: null,
     recharge: null,
-    spell_ids: [],
+   
     description: "A coach cab ride within a city.",
     source: "srd",
     source_title: "System Reference Document",
@@ -520,7 +520,7 @@ export const SERVICES: StaticItemData[] = [
     properties: [],
     charges: null,
     recharge: null,
-    spell_ids: [],
+   
     description: "A coach cab ride between towns, per mile.",
     source: "srd",
     source_title: "System Reference Document",
@@ -542,7 +542,7 @@ export const SERVICES: StaticItemData[] = [
     properties: [],
     charges: null,
     recharge: null,
-    spell_ids: [],
+   
     description: "A toll paid at a road gate or bridge.",
     source: "srd",
     source_title: "System Reference Document",
@@ -564,7 +564,7 @@ export const SERVICES: StaticItemData[] = [
     properties: [],
     charges: null,
     recharge: null,
-    spell_ids: [],
+   
     description:
       "Most ships do not specialize in passenger transport, and a passage is most often 1 sp per mile. A private cabin can double the cost.",
     source: "srd",
@@ -591,7 +591,7 @@ export const SERVICES: StaticItemData[] = [
     properties: [],
     charges: null,
     recharge: null,
-    spell_ids: [],
+   
     description:
       "A cleric, druid, or other spellcaster casts cure wounds at 1st level for you.",
     source: "srd",
@@ -614,7 +614,7 @@ export const SERVICES: StaticItemData[] = [
     properties: [],
     charges: null,
     recharge: null,
-    spell_ids: [],
+   
     description: "A wizard or bard casts identify on an object for you.",
     source: "srd",
     source_title: "System Reference Document",
@@ -636,7 +636,7 @@ export const SERVICES: StaticItemData[] = [
     properties: [],
     charges: null,
     recharge: null,
-    spell_ids: [],
+   
     description:
       "A high-level cleric or paladin casts raise dead on a corpse for you. The target must have died within the last 10 days.",
     source: "srd",
@@ -659,7 +659,7 @@ export const SERVICES: StaticItemData[] = [
     properties: [],
     charges: null,
     recharge: null,
-    spell_ids: [],
+   
     description:
       "A cleric or paladin casts remove curse (3rd level) on you or a touched object, ending all curses affecting the target.",
     source: "srd",
@@ -682,7 +682,7 @@ export const SERVICES: StaticItemData[] = [
     properties: [],
     charges: null,
     recharge: null,
-    spell_ids: [],
+   
     description:
       "A cleric or druid casts lesser restoration (2nd level) to cure one disease, or end one condition (blinded, deafened, paralyzed, or poisoned) afflicting you.",
     source: "srd",
@@ -705,7 +705,7 @@ export const SERVICES: StaticItemData[] = [
     properties: [],
     charges: null,
     recharge: null,
-    spell_ids: [],
+   
     description:
       "A high-level cleric or druid casts greater restoration (5th level) to end a curse, reduce exhaustion, remove a charm or petrification, or restore ability score or hit point maximum. Requires 100 gp of diamond dust (included in price).",
     source: "srd",

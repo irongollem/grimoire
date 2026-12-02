@@ -18,7 +18,7 @@ CREATE TABLE public.library_items (
     properties text[] DEFAULT '{}'::text[] NOT NULL,
     mastery text,
     charges integer,
-    recharge text,
+    recharge jsonb,
     description text DEFAULT ''::text NOT NULL,
     source text,
     source_title text,
@@ -131,6 +131,11 @@ COMMENT ON COLUMN public.library_items.is_ration IS 'One unit is a day''s food f
 -- Name: COLUMN library_items.mechanics; Type: COMMENT; Schema: public; Owner: -
 --
 COMMENT ON COLUMN public.library_items.mechanics IS 'See items.mechanics.';
+
+--
+-- Name: COLUMN library_items.recharge; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.library_items.recharge IS 'When spent charges come back and how many (#1403): { when: dawn | dusk | short_rest | long_rest, regain: "all" | dice, destroy_on_last?: true }. Null: they do not.';
 
 --
 -- Name: COLUMN library_items.worn_slot; Type: COMMENT; Schema: public; Owner: -

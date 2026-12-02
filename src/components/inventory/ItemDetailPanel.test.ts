@@ -28,7 +28,11 @@ vi.mock("@/composables/player/useReadItems", () => ({
 }));
 vi.mock("@tanstack/vue-query", async () => {
   const { ref: refOf } = await import("vue");
-  return { useQuery: () => ({ data: refOf(mocks.spells) }) };
+  return { useQuery: () => ({ data: refOf([]) }) };
+});
+vi.mock("@/composables/spells/useSpellsByIds", async () => {
+  const { computed: computedOf } = await import("vue");
+  return { useSpellsByIds: () => ({ data: computedOf(() => new Map((mocks.spells as Array<{ id: string }>).map((s) => [s.id, s]))) }) };
 });
 vi.mock("@/composables/party/useParty", async () => {
   const { ref: refOf } = await import("vue");
@@ -386,11 +390,13 @@ describe("ItemDetailPanel on a held item (#1359)", () => {
 describe("ItemDetailPanel: casting a spell from an item (#911 wave 10)", () => {
   const spell = (over: Record<string, unknown> = {}) => ({ id: "srd_srd_fly", name: "Fly", level: 3, school: "transmutation", concentration: true, damage_rolls: null, healing_dice: null, while_active: [{ kind: "speed", mode: "fly", op: "add", value: [{ kind: "flat", value: 60 }] }], ...over });
   const cast = (wrapper: VueWrapper) => findButton(wrapper, "Cast").trigger("click");
+  // The spells an item casts are named in its rules (#1403): the panel reads them from `mechanics.spells`.
+  const wandOfFly = { id: "wand-1", name: "Wand of Flight", item_type: "wand", charges: null, mechanics: { spells: [{ spell_id: "srd_srd_fly", cost: 1 }] } };
 
   // Bug caught: a spell cast from an item putting its effect on nobody, because only the spell lists asked.
   it("puts what the spell does on somebody, from its carrier", async () => {
     mocks.spells = [spell({ concentration: false })];
-    const wrapper = mountPanel(makeInv({ carried_by: "pm-1" }));
+    const wrapper = mountPanel(makeInv({ carried_by: "pm-1" }), { vaultItem: wandOfFly });
     await cast(wrapper);
     await flushPromises();
     expect(mocks.afterCast).toHaveBeenCalledWith(expect.objectContaining({ id: "srd_srd_fly" }), "pm-1");
@@ -399,7 +405,7 @@ describe("ItemDetailPanel: casting a spell from an item (#911 wave 10)", () => {
   // Bug caught: a concentration spell put on before its caster concentrates, which the database refuses; an item's cast never set it.
   it("has the carrier concentrate first when the spell asks for it", async () => {
     mocks.spells = [spell()];
-    const wrapper = mountPanel(makeInv({ carried_by: "pm-1" }));
+    const wrapper = mountPanel(makeInv({ carried_by: "pm-1" }), { vaultItem: wandOfFly });
     await cast(wrapper);
     await flushPromises();
     expect(mocks.startConcentration).toHaveBeenCalledWith(expect.objectContaining({ id: "pm-1" }), expect.objectContaining({ id: "srd_srd_fly" }), { castAtLevel: 3 });
@@ -410,7 +416,7 @@ describe("ItemDetailPanel: casting a spell from an item (#911 wave 10)", () => {
   it("casts nothing when the carrier will not drop the concentration they have", async () => {
     mocks.spells = [spell()];
     mocks.startConcentration.mockResolvedValue(false);
-    const wrapper = mountPanel(makeInv({ carried_by: "pm-1" }));
+    const wrapper = mountPanel(makeInv({ carried_by: "pm-1" }), { vaultItem: wandOfFly });
     await cast(wrapper);
     await flushPromises();
     expect(mocks.afterCast).not.toHaveBeenCalled();
@@ -420,12 +426,12 @@ describe("ItemDetailPanel: casting a spell from an item (#911 wave 10)", () => {
   // Bug caught: an item's cast of a concentration spell left the old concentration running beside it, whenever the spell puts nothing on anybody.
   it("has the carrier concentrate on any concentration spell, and on no other", async () => {
     mocks.spells = [spell({ while_active: [] })];
-    await cast(mountPanel(makeInv({ carried_by: "pm-1" })));
+    await cast(mountPanel(makeInv({ carried_by: "pm-1" }), { vaultItem: wandOfFly }));
     await flushPromises();
     expect(mocks.startConcentration).toHaveBeenCalledTimes(1);
     mocks.startConcentration.mockClear();
     mocks.spells = [spell({ concentration: false, while_active: [] })];
-    await cast(mountPanel(makeInv({ carried_by: "pm-1" })));
+    await cast(mountPanel(makeInv({ carried_by: "pm-1" }), { vaultItem: wandOfFly }));
     await flushPromises();
     expect(mocks.startConcentration).not.toHaveBeenCalled();
   });
@@ -435,7 +441,7 @@ describe("ItemDetailPanel: casting a spell from an item (#911 wave 10)", () => {
     mocks.spells = [spell({ concentration: false })];
     let answer = () => {};
     mocks.afterCast.mockReturnValue(new Promise<void>((resolve) => (answer = resolve)));
-    const wrapper = mountPanel(makeInv({ carried_by: "pm-1", quantity: 1 }), { vaultItem: { id: "scroll-1", name: "Scroll of Fly", item_type: "scroll", spell_ids: ["srd_srd_fly"], charges: null } });
+    const wrapper = mountPanel(makeInv({ carried_by: "pm-1", quantity: 1 }), { vaultItem: { id: "scroll-1", name: "Scroll of Fly", item_type: "scroll", mechanics: { spells: [{ spell_id: "srd_srd_fly", cost: 1 }] }, charges: null } });
     await cast(wrapper);
     await flushPromises();
     expect(wrapper.emitted("consume")).toBeUndefined();

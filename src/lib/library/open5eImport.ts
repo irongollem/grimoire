@@ -293,7 +293,7 @@ export function mapOpen5eV2Weapon(
     mastery: weaponMastery(record),
     charges: null,
     recharge: null,
-    spell_ids: [],
+   
     weapon_range: weaponRange(record),
     versatile_damage: versatileDamage(record),
     description: "",
@@ -320,7 +320,7 @@ export function mapOpen5eV2Armor(
     mastery: null,
     charges: null,
     recharge: null,
-    spell_ids: [],
+   
     weapon_range: null,
     versatile_damage: null,
     description: "",
@@ -374,7 +374,7 @@ export function mapOpen5eV2MagicItem(
     mastery: record.weapon ? weaponMastery(record.weapon) : null,
     charges: null,
     recharge: null,
-    spell_ids: [],
+   
     weapon_range: baseWeapon ? weaponRange(baseWeapon) : null,
     versatile_damage: record.weapon ? versatileDamage(record.weapon) : null,
     tags: itemType === "ammunition" ? ammunitionTags(record.name) : withLauncherAmmoTag([], record.weapon ? weaponProperties(record.weapon) : [], record.name),

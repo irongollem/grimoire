@@ -178,7 +178,7 @@
         <ItemEffectsBlock
           v-if="!isArtObject"
           :mechanics="mechanics"
-          :errors="mechanicsErrors.filter((e) => !e.startsWith('mechanics.weapon') && !e.startsWith('mechanics.armor'))"
+          :errors="mechanicsErrors.filter((e) => !e.startsWith('mechanics.weapon') && !e.startsWith('mechanics.armor') && !e.startsWith('mechanics.spells'))"
           @update:mechanics="mechanics = $event"
         />
 
@@ -200,20 +200,7 @@
                 size="body"
               />
             </label>
-            <div v-if="isMagic && itemType !== 'ammunition'" class="flex flex-col gap-1">
-              <span class="text-eyebrow text-muted-foreground">Recharge</span>
-              <DiceExprInput
-                :model-value="rechargeRoll"
-                placeholder="1d6+4"
-                @update:model-value="rechargeRoll = $event"
-              />
-              <AppInput
-                v-model="rechargeWhen"
-                placeholder="dawn / short rest / long rest"
-                tone="muted"
-                size="body"
-              />
-            </div>
+            <ItemRechargeBlock v-if="isMagic && itemType !== 'ammunition'" v-model="recharge" class="sm:col-span-2" />
           </div>
           <AppCheckbox v-model="isArcaneFocus" label-role="label-lg" label="ARCANE FOCUS" />
           <AppCheckbox v-if="itemType === 'provision'" v-model="isRation" label-role="label-lg" label="A DAY'S RATION" data-testid="item-is-ration" />
@@ -263,41 +250,13 @@
           </div>
         </div>
 
-        <!-- Spell references (optional, links to Spellbook entries) -->
-        <div v-if="isMagic && !isArtObject" class="rounded-lg border border-border bg-card/50 p-4 flex flex-col gap-2">
-          <div class="flex items-center justify-between">
-            <h3 class="text-label-lg font-bold text-muted-foreground uppercase">
-              Linked Spells
-              <span class="normal-case font-fell font-normal text-muted-foreground/60">(optional)</span>
-            </h3>
-            <span v-if="selectedSpells.length" class="text-caption-sm text-muted-foreground italic">{{ selectedSpells.length }} linked</span>
-          </div>
-          <AppInput
-            v-model="spellSearch"
-            placeholder="Search your Spellbook…"
-            tone="filled"
-            size="caption"
-          />
-          <div class="max-h-40 overflow-y-auto flex flex-col gap-1 rounded border border-border/50 bg-muted/30 p-2">
-            <p v-if="!filteredSpells.length" class="text-caption text-muted-foreground italic px-1">
-              {{ spellsLoading ? 'Loading spells…' : 'No spells found. Add spells in the Spellbook.' }}
-            </p>
-            <AppCheckbox
-              v-for="spell in filteredSpells"
-              :key="spell.id"
-              v-model="spellIds"
-              :value="spell.id"
-              label-role="caption"
-              label-layout="row"
-              class="rounded py-0.5 px-1 hover:bg-muted"
-            >
-              <span class="truncate">{{ spell.name }}</span>
-              <span class="text-caption-sm text-muted-foreground ml-auto shrink-0">
-                {{ spell.level === 0 ? 'Cantrip' : `L${spell.level}` }} · {{ spell.school }}
-              </span>
-            </AppCheckbox>
-          </div>
-        </div>
+        <!-- The spells it casts, each for a number of charges -->
+        <ItemSpellsBlock
+          v-if="isMagic && !isArtObject"
+          :mechanics="mechanics"
+          :errors="mechanicsErrors.filter((e) => e.startsWith('mechanics.spells'))"
+          @update:mechanics="mechanics = $event"
+        />
 
         <!-- Mundane description (pre-identification) -->
         <div v-if="isMagic && !isArtObject" class="flex flex-col gap-1">
@@ -407,7 +366,8 @@ import {
   WORN_SLOTS, WORN_SLOT_LABELS, deriveWornSlot, isWornSlot, type WornSlot,
 } from "@/lib/inventory/wornSlot";
 import CampaignScopeField from "@/components/common/entity/CampaignScopeField.vue";
-import DiceExprInput from "@/components/common/dice/DiceExprInput.vue";
+import ItemRechargeBlock from "@/components/items/ItemRechargeBlock.vue";
+import ItemSpellsBlock from "@/components/items/ItemSpellsBlock.vue";
 import EntityImageBlock from "@/components/common/entity/EntityImageBlock.vue";
 import ItemWeaponBlock from "@/components/items/ItemWeaponBlock.vue";
 import ItemArmorBlock from "@/components/items/ItemArmorBlock.vue";
@@ -417,12 +377,11 @@ import ArmorMagicBlock from "@/components/items/ArmorMagicBlock.vue";
 import ItemBasesBlock from "@/components/items/ItemBasesBlock.vue";
 import { canHaveBases } from "@/components/items/itemBasesDraft";
 import { armorOfType } from "@/components/items/itemArmorDraft";
-import { parseItemArmor, parseItemBases, parseItemMechanics } from "@/rules/items/itemRules";
-import type { ItemArmor, ItemBases, ItemMechanics } from "@/types/itemRules.types";
+import { itemRechargeProblem, itemSpellIds, parseItemArmor, parseItemBases, parseItemMechanics } from "@/rules/items/itemRules";
+import type { ItemArmor, ItemBases, ItemMechanics, ItemRecharge } from "@/types/itemRules.types";
 import ItemEditorCard from "@/components/items/ItemEditorCard.vue";
 import ItemWrittenContentsCard from "@/components/items/ItemWrittenContentsCard.vue";
 import { useCreateItem, useUpdateItem, useDeleteItem } from "@/composables/items/useItems";
-import { useSpellIndex } from "@/composables/spells/useSpellIndex";
 import { useSpellsByIds } from "@/composables/spells/useSpellsByIds";
 import { useCampaignStore } from "@/stores/campaign";
 import { storeToRefs } from "pinia";
@@ -470,18 +429,11 @@ const sourceLabel = computed(() =>
 const router = useRouter();
 const route = useRoute();
 
-function parseRecharge(val: string | null): { roll: string | null; when: string } {
-  if (!val) return { roll: null, when: "" };
-  const m = val.match(/^(.+?)\s+charges?\s+(?:at\s+)?(.*)$/i);
-  return m ? { roll: m[1].trim(), when: m[2].trim() } : { roll: val, when: "" };
-}
-
 const { activeCampaignId } = storeToRefs(useCampaignStore());
 
 // Every editable field in one draft, so the row builder below is a pure
 // function of it and useRecordDraft can send only what this edit changed (#946).
 function toDraft(item: Item | null) {
-  const recharge = parseRecharge(item?.recharge ?? null);
   return {
     name: item?.name ?? props.prefillName ?? "",
     itemType: (item?.item_type ?? "gear") as ItemType,
@@ -525,9 +477,7 @@ function toDraft(item: Item | null) {
     requiresAttunement: item?.requires_attunement ?? false,
     attunementRequirements: item?.attunement_requirements ?? "",
     charges: (item?.charges ?? null) as number | null,
-    rechargeRoll: recharge.roll,
-    rechargeWhen: recharge.when,
-    spellIds: [...(item?.spell_ids ?? [])],
+    recharge: cloneDraftValue(item?.recharge ?? null) as ItemRecharge | null,
   };
 }
 type ItemDraft = ReturnType<typeof toDraft>;
@@ -547,7 +497,7 @@ const {
   aiProvenance, damageRolls, properties, weaponRange, versatileDamage, mastery,
   armor, mechanics, bases, isArcaneFocus, isRation, bundleItems, isCursed, curseDescription,
   campaignId, requiresAttunement, attunementRequirements, charges,
-  rechargeRoll, rechargeWhen, spellIds,
+  recharge,
 } = toRefs(draft);
 const artTab = ref<'identified' | 'mundane'>('identified');
 
@@ -577,7 +527,7 @@ const CONFLICT_LABELS: Record<keyof ItemDraft, string> = {
   versatileDamage: "Versatile damage",
   mastery: "Mastery",
   armor: "Armor",
-  mechanics: "Effects",
+  mechanics: "Effects and spells",
   bases: "Comes on",
   isArcaneFocus: "Arcane focus",
   isRation: "A day's ration",
@@ -588,9 +538,7 @@ const CONFLICT_LABELS: Record<keyof ItemDraft, string> = {
   requiresAttunement: "Attunement",
   attunementRequirements: "Attunement",
   charges: "Charges",
-  rechargeRoll: "Recharge",
-  rechargeWhen: "Recharge",
-  spellIds: "Linked Spells",
+  recharge: "Recharge",
 };
 const conflictLabels = computed(() => [...new Set(conflicts.value.map((k) => CONFLICT_LABELS[k]))]);
 
@@ -646,27 +594,12 @@ function removeBundleItem(idx: number) {
   bundleItems.value = bundleItems.value.filter((_, i) => i !== idx);
 }
 
-// ── Spell picker ──────────────────────────────────────────────────────────────
-const { data: spellIndex, isLoading: spellsLoading } = useSpellIndex();
-// The linked spells are stored ids: read as rows (the Scriptorium export needs them in full).
-const { data: linkedSpells } = useSpellsByIds(() => spellIds.value);
-const spellSearch = ref("");
-
-const filteredSpells = computed(() => {
-  const q = spellSearch.value.trim().toLowerCase();
-  // Own spells only, as before: `items.spell_ids` is a uuid[] column, so a
-  // library spell's text id could not be stored on an item.
-  return (spellIndex.value ?? []).filter(
-    (s) =>
-      !s.is_shared &&
-      (!q ||
-      s.name.toLowerCase().includes(q) ||
-      s.school.toLowerCase().includes(q)),
-  );
-});
+// ── Spells it casts ───────────────────────────────────────────────────────────
+// The ids are in the item's rules (`mechanics.spells`); the picker is ItemSpellsBlock. Rows are read here for the summary beside the form.
+const { data: linkedSpells } = useSpellsByIds(() => itemSpellIds(mechanics.value));
 
 const selectedSpells = computed(() =>
-  spellIds.value.flatMap((id) => {
+  itemSpellIds(mechanics.value).flatMap((id) => {
     const spell = linkedSpells.value.get(id);
     return spell ? [spell] : [];
   }),
@@ -685,6 +618,8 @@ const armorErrors = computed(() => parseItemArmor(heldArmor.value).errors);
 // A weapon's magic belongs to a weapon or ammunition: of any other type it is not saved, as armour is not (see buildPayload).
 const heldMechanics = computed(() => mechanicsOfType(itemType.value, mechanics.value, onBases.value));
 const mechanicsErrors = computed(() => parseItemMechanics(heldMechanics.value).errors);
+// An item that does not recharge (an art object, or none set) has nothing to check; a recharge being typed must read whole to be saved.
+const rechargeError = computed(() => itemRechargeProblem(recharge.value));
 
 const { currency } = useCurrency();
 const defaultAbbr = computed(
@@ -750,10 +685,7 @@ function buildPayload(d: ItemDraft) {
     weapon_range: isWeapon && !onBases ? d.weaponRange.trim() || null : null,
     versatile_damage: isWeapon && !onBases ? d.versatileDamage.trim() || null : null,
     charges: d.charges ?? null,
-    recharge: d.rechargeRoll
-      ? `${d.rechargeRoll} charges${d.rechargeWhen ? ` at ${d.rechargeWhen}` : ""}`.trim()
-      : null,
-    spell_ids: d.spellIds,
+    recharge: d.recharge,
     description: d.description,
     content: effectiveContentOf(d),
     content_player_writable: d.hasWrittenContent ? d.contentPlayerWritable : false,
@@ -778,7 +710,7 @@ function buildPayload(d: ItemDraft) {
 }
 
 async function save() {
-  if (!name.value.trim() || armorErrors.value.length > 0 || mechanicsErrors.value.length > 0 || basesErrors.value.length > 0) return;
+  if (!name.value.trim() || armorErrors.value.length > 0 || mechanicsErrors.value.length > 0 || basesErrors.value.length > 0 || rechargeError.value !== null) return;
   isSaving.value = true;
   saveError.value = "";
   try {
@@ -806,9 +738,7 @@ async function save() {
         (isWeapon.value && !onBases.value ? weaponRange.value.trim() || null : null) !== props.item.weapon_range ||
         (isWeapon.value && !onBases.value ? versatileDamage.value.trim() || null : null) !== props.item.versatile_damage ||
         charges.value !== props.item.charges ||
-        (rechargeRoll.value
-          ? `${rechargeRoll.value} charges${rechargeWhen.value ? ` at ${rechargeWhen.value}` : ""}`.trim()
-          : null) !== props.item.recharge ||
+        !deepEqual(recharge.value, props.item.recharge) ||
         !deepEqual(description.value, props.item.description) ||
         !deepEqual(isMagic.value ? mundaneDescription.value || null : null, props.item.mundane_description) ||
         (source.value.trim() || null) !== props.item.source ||
@@ -912,7 +842,7 @@ defineExpose({
   isDeleting,
   isCloning,
   isSendingToScriptorium,
-  canSave: computed(() => !!name.value.trim() && armorErrors.value.length === 0 && mechanicsErrors.value.length === 0 && basesErrors.value.length === 0),
+  canSave: computed(() => !!name.value.trim() && armorErrors.value.length === 0 && mechanicsErrors.value.length === 0 && basesErrors.value.length === 0 && rechargeError.value === null),
   save,
   confirmDelete,
   cloneItem,

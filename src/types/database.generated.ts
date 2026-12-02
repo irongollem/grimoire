@@ -6588,7 +6588,7 @@ export type Database = {
           properties: string[]
           provenance: Json
           rarity: string
-          recharge: string | null
+          recharge: Json | null
           requires_attunement: boolean
           ruleset: string | null
           source: string | null
@@ -6598,7 +6598,6 @@ export type Database = {
           source_revision: string | null
           source_title: string | null
           source_url: string | null
-          spell_ids: string[]
           subtype: string | null
           tags: string[]
           updated_at: string
@@ -6640,7 +6639,7 @@ export type Database = {
           properties?: string[]
           provenance?: Json
           rarity?: string
-          recharge?: string | null
+          recharge?: Json | null
           requires_attunement?: boolean
           ruleset?: string | null
           source?: string | null
@@ -6650,7 +6649,6 @@ export type Database = {
           source_revision?: string | null
           source_title?: string | null
           source_url?: string | null
-          spell_ids?: string[]
           subtype?: string | null
           tags?: string[]
           updated_at?: string
@@ -6692,7 +6690,7 @@ export type Database = {
           properties?: string[]
           provenance?: Json
           rarity?: string
-          recharge?: string | null
+          recharge?: Json | null
           requires_attunement?: boolean
           ruleset?: string | null
           source?: string | null
@@ -6702,7 +6700,6 @@ export type Database = {
           source_revision?: string | null
           source_title?: string | null
           source_url?: string | null
-          spell_ids?: string[]
           subtype?: string | null
           tags?: string[]
           updated_at?: string
@@ -7300,7 +7297,7 @@ export type Database = {
           properties: string[]
           provenance: Json
           rarity: string
-          recharge: string | null
+          recharge: Json | null
           requires_attunement: boolean
           ruleset: string | null
           source: string | null
@@ -7346,7 +7343,7 @@ export type Database = {
           properties?: string[]
           provenance?: Json
           rarity?: string
-          recharge?: string | null
+          recharge?: Json | null
           requires_attunement?: boolean
           ruleset?: string | null
           source?: string | null
@@ -7392,7 +7389,7 @@ export type Database = {
           properties?: string[]
           provenance?: Json
           rarity?: string
-          recharge?: string | null
+          recharge?: Json | null
           requires_attunement?: boolean
           ruleset?: string | null
           source?: string | null
@@ -17304,7 +17301,7 @@ export type Database = {
           properties: string[]
           provenance: Json
           rarity: string
-          recharge: string | null
+          recharge: Json | null
           requires_attunement: boolean
           ruleset: string | null
           source: string | null
@@ -17314,7 +17311,6 @@ export type Database = {
           source_revision: string | null
           source_title: string | null
           source_url: string | null
-          spell_ids: string[]
           subtype: string | null
           tags: string[]
           updated_at: string

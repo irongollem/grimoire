@@ -41,7 +41,7 @@ function base(over: Partial<Item> = {}): Item {
   return {
     id: "item-1", user_id: "me", name: "Test Item", item_type: "gear", subtype: null, rarity: "mundane",
     requires_attunement: false, attunement_requirements: null, weight: null, cost: null, damage_rolls: null,
-    armor: null, mechanics: {}, properties: [], charges: null, recharge: null, spell_ids: [], description: "",
+    armor: null, mechanics: {}, properties: [], charges: null, recharge: null, description: "",
     source: null, tags: [], bundle_items: null, image_url: null, is_arcane_focus: false, mundane_description: null,
     mundane_image_url: null, curse_description: null, campaign_id: null, dm_notes: null, content: null,
     content_player_writable: false, created_at: "", updated_at: "", ...over,
@@ -281,5 +281,69 @@ describe("ItemDetail on bases (#1359)", () => {
     await w.find('input[placeholder="Item name…"]').setValue("Renamed");
     await save(w);
     expect(h.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("ItemDetail charges as data (#1403)", () => {
+  const api = (w: ReturnType<typeof open>) => w.vm as unknown as { save: () => Promise<void>; canSave: boolean };
+  const wand = (over: Partial<Item> = {}) => base({ item_type: "wand", rarity: "rare", charges: 7, ...over });
+
+  // Bug caught: the recharge re-read from words every time the editor opened, so "Regains 1d6+1 at dawn" came back as a roll of "Regains 1d6+1".
+  it("opens a recharge as its fields and saves a changed time, keeping the amount and the destroy flag", async () => {
+    const w = open(wand({ recharge: { when: "dawn", regain: "1d6+1", destroy_on_last: true } }));
+    expect((w.find('[data-testid="item-recharge-when"]').element as HTMLSelectElement).value).toBe("dawn");
+    expect((w.find('[data-testid="item-recharge-regain"]').element as HTMLInputElement).value).toBe("1d6+1");
+    await w.find('[data-testid="item-recharge-when"]').setValue("long_rest");
+    await api(w).save();
+    await flushPromises();
+    expect(h.update.mock.calls[0][0].update).toEqual({ recharge: { when: "long_rest", regain: "1d6+1", destroy_on_last: true } });
+  });
+
+  // Bug caught: choosing a time giving a recharge with no amount, which regains nothing.
+  it("a new recharge regains all, and Never removes it", async () => {
+    const w = open(wand());
+    await w.find('[data-testid="item-recharge-when"]').setValue("dusk");
+    await api(w).save();
+    await flushPromises();
+    expect(h.update.mock.calls[0][0].update).toEqual({ recharge: { when: "dusk", regain: "all" } });
+    vi.clearAllMocks();
+    h.update.mockResolvedValue(undefined);
+    await w.find('[data-testid="item-recharge-when"]').setValue("");
+    await api(w).save();
+    await flushPromises();
+    expect(h.update.mock.calls[0][0].update).toEqual({ recharge: null });
+  });
+
+  // Bug caught: an amount like "lots" saved as the recharge, which the rules then cannot roll.
+  it("refuses to save an amount that is neither dice nor a number", async () => {
+    const w = open(wand({ recharge: { when: "dawn", regain: "all" } }));
+    await w.find('[data-testid="item-recharge-all"] input, input[data-testid="item-recharge-all"]').setValue(false);
+    await w.find('[data-testid="item-recharge-regain"]').setValue("lots");
+    expect(api(w).canSave).toBe(false);
+    expect(w.text()).toContain("dice");
+    await w.find('[data-testid="item-recharge-regain"]').setValue("3");
+    expect(api(w).canSave).toBe(true);
+  });
+
+  // Bug caught: a spell's cost lost on save (every casting costing one charge again), or the wand's other rules dropped with it.
+  it("saves the cost set on a spell and keeps the item's other rules", async () => {
+    const spells = [{ spell_id: "srd_fireball", cost: 1 }, { spell_id: "srd_fly", cost: 2, level: 4 }];
+    const w = open(wand({ mechanics: { passive: [RING_EFFECT], spells } }));
+    await w.find('[data-testid="item-spell-cost-srd_fireball"]').setValue("3");
+    await w.find('[data-testid="item-spell-level-srd_fireball"]').setValue("5");
+    await api(w).save();
+    await flushPromises();
+    expect(h.update.mock.calls[0][0].update.mechanics).toEqual({
+      passive: [RING_EFFECT],
+      spells: [{ spell_id: "srd_fireball", cost: 3, level: 5 }, { spell_id: "srd_fly", cost: 2, level: 4 }],
+    });
+  });
+
+  it("clears a level back to the spell's own", async () => {
+    const w = open(wand({ mechanics: { spells: [{ spell_id: "srd_fly", cost: 2, level: 4 }] } }));
+    await w.find('[data-testid="item-spell-level-srd_fly"]').setValue("");
+    await api(w).save();
+    await flushPromises();
+    expect(h.update.mock.calls[0][0].update.mechanics).toEqual({ spells: [{ spell_id: "srd_fly", cost: 2 }] });
   });
 });

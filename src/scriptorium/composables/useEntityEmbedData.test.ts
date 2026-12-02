@@ -209,10 +209,9 @@ describe("useEntityEmbedData", () => {
       weight: null,
       damage_rolls: [],
       armor: null,
-      mechanics: {},
+      mechanics: { spells: [{ spell_id: "spell-1", cost: 1 }] },
       properties: [],
       requires_attunement: false,
-      spell_ids: ["spell-1"],
       tags: [],
     };
     mocks.tables.spells["spell-1"] = {
@@ -230,7 +229,7 @@ describe("useEntityEmbedData", () => {
 
   describe("an item on bases (#1359)", () => {
     const ENTRY = "11111111-2222-4333-8444-555555555555";
-    const fullItem = (over: Record<string, unknown>) => ({ item_type: "weapon", rarity: "rare", subtype: null, cost: null, weight: null, damage_rolls: null, armor: null, mechanics: {}, properties: [], requires_attunement: false, spell_ids: [], tags: [], description: "", ...over });
+    const fullItem = (over: Record<string, unknown>) => ({ item_type: "weapon", rarity: "rare", subtype: null, cost: null, weight: null, damage_rolls: null, armor: null, mechanics: {}, properties: [], requires_attunement: false, tags: [], description: "", ...over });
     beforeEach(() => {
       mocks.tables.items[ENTRY] = fullItem({ id: ENTRY, name: "Wounding", bases: { name: "{base} of Wounding", items: [{ item: "srd_longsword" }, { item: "srd_greatsword" }] } });
       mocks.tables.library_items.srd_longsword = fullItem({ id: "srd_longsword", name: "Longsword", rarity: "mundane", weight: 3, properties: ["versatile"], damage_rolls: [{ dice: "1d8", type: "slashing" }] });

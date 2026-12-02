@@ -161,9 +161,9 @@ describe("inventionMechanicLine", () => {
     [{ kind: "spell", name: "fireball", level: 3 }, "Casts fireball (3rd level)"],
     [{ kind: "spell", name: "x", level: 2 }, "Casts x (2nd level)"],
     [{ kind: "spell", name: "x", level: 5 }, "Casts x (5th level)"],
-    [{ kind: "charges", max: 3, recharge: "at dawn" }, "3 charges, recharge: at dawn"],
+    [{ kind: "charges", max: 3, recharge: { when: "dawn", regain: "1d3" } }, "3 charges, regains 1d3 at dawn"],
     [{ kind: "charges", max: 2, recharge: null }, "2 charges"],
-    [{ kind: "charges", max: 1, recharge: "at dawn" }, "1 charge, recharge: at dawn"],
+    [{ kind: "charges", max: 1, recharge: { when: "long_rest", regain: "all" } }, "1 charge, regains all on a long rest"],
     [{ kind: "resistance", damage_type: "cold" }, "Resistance to cold damage"],
     [{ kind: "advantage", on: "Perception checks to hear" }, "Advantage on Perception checks to hear"],
   ];

@@ -4,7 +4,7 @@ import type { VersionedContentMetadata } from "./content.types.ts";
 import type { AiProvenance } from "../ai/provenance.ts";
 import type { RulesetKey } from "./ruleset.types.ts";
 import type { InventorySlot } from "./inventory.types.ts";
-import type { ItemArmor, ItemBases, ItemMechanics } from "./itemRules.types.ts";
+import type { ItemArmor, ItemBases, ItemMechanics, ItemRecharge } from "./itemRules.types.ts";
 
 export const ITEM_TYPES = [
   "weapon",
@@ -242,6 +242,7 @@ type ItemNarrowed =
   | "damage_rolls"
   | "armor"
   | "mechanics"
+  | "recharge"
   | "bases"
   | "mastery"
   | "bundle_items"
@@ -281,8 +282,7 @@ type ItemRow = Tables<"items">;
  * - `armor`: the mundane armour or shield this item is, as data (#911 wave 5b); a magic bonus is an effect in `mechanics`.
  * - `mechanics`: what the item does while held, in the engine's vocabulary; `{}` for one that does nothing mechanical.
  * - `charges`: max charges (staff/wand/rod) or quantity (ammunition)
- * - `recharge`: e.g. "Regains 1d6+4 charges daily at dawn"
- * - `spell_ids`: UUIDs referencing spells in the spells table.
+ * - `recharge`: when spent charges come back and how many (#1403); null: they do not. The spells an item casts are `mechanics.spells`.
  * - `weapon_range`: e.g. "80/320 ft." for ranged weapons.
  * - `versatile_damage`: e.g. "1d10" two-handed damage for versatile weapons.
  * - `source`: open5e document slug, used for filtering.
@@ -305,6 +305,7 @@ export type Item = Omit<ItemRow, ItemNarrowed | ItemLoose> &
     damage_rolls: DamageRoll[] | null;
     armor: ItemArmor | null;
     mechanics: ItemMechanics;
+    recharge: ItemRecharge | null;
     /** Set for an entry that comes on one of several bases; a held one is composed by `heldItem`. A hand-built item may leave it out. */
     bases?: ItemBases | null;
     /** 2024 PHB weapon mastery property (weapons only). */

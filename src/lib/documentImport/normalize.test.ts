@@ -453,7 +453,7 @@ describe("mapExtractedItem", () => {
     expect(row.requires_attunement).toBe(false);
     expect(row.description).toBe("");
     expect(row.properties).toEqual([]);
-    expect(row.spell_ids).toEqual([]);
+    expect(row).not.toHaveProperty("spell_ids");
     expect(row.tags).toEqual([]);
     expect(row.is_arcane_focus).toBe(false);
     expect(row.damage_rolls).toBeNull();

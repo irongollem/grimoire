@@ -149,11 +149,18 @@ describe("validateFields — create", () => {
 
   it("validates uuid arrays element by element", () => {
     const id = "123e4567-e89b-12d3-a456-426614174000";
-    expect(validateFields(item, { name: "Scroll", spell_ids: [id] }, { partial: false }).spell_ids).toEqual([id]);
-    expect(() => validateFields(item, { name: "Scroll", spell_ids: [id, "nope"] }, { partial: false }))
+    const canon = ENTITY_REGISTRY.canon;
+    expect(validateFields(canon, { audience: "members", audience_members: [id] }, { partial: true }).audience_members).toEqual([id]);
+    expect(() => validateFields(canon, { audience: "members", audience_members: [id, "nope"] }, { partial: true }))
       .toThrow(/not a valid UUID/i);
-    expect(() => validateFields(item, { name: "Scroll", spell_ids: "abc" }, { partial: false }))
+    expect(() => validateFields(canon, { audience: "members", audience_members: "abc" }, { partial: true }))
       .toThrow(/array of UUID strings/i);
+  });
+
+  // Bug caught: the item tool still took recharge as words, which the database now refuses as no recharge.
+  it("takes an item's recharge as data and refuses words", () => {
+    expect(validateFields(item, { name: "Wand", recharge: { when: "dawn", regain: "1d6+1" } }, { partial: false }).recharge).toEqual({ when: "dawn", regain: "1d6+1" });
+    expect(() => validateFields(item, { name: "Wand", recharge: { when: "noon", regain: "1d6+1" } }, { partial: false })).toThrow(/recharge/i);
   });
 
   it("passes json fields through but rejects a stringified payload", () => {

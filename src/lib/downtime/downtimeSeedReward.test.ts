@@ -106,7 +106,6 @@ describe("itemInsertFromSeed", () => {
       mechanics: {},
       properties: [],
       charges: null,
-      spell_ids: [],
       source: null,
       is_arcane_focus: false,
       curse_description: null,

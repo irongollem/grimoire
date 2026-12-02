@@ -25,7 +25,7 @@ export const MATERIAL_TYPES: readonly ItemType[] = ["crafting_material", "trade_
 // thin the pool before the cap.
 const MATCH_COUNT = 40;
 const FALLBACK_COUNT = 40;
-const ITEM_COLUMNS = "id, name, rarity, item_type, cost, requires_attunement, charges, bases";
+const ITEM_COLUMNS = "id, name, rarity, item_type, cost, requires_attunement, charges, bases, mechanics";
 
 /** One item from either catalogue, before it is keyed for the model. */
 export interface CandidateRow {
@@ -177,6 +177,13 @@ export function buildUserContent(input: UserContentInput): string {
 
 type Raw = Record<string, unknown>;
 
+/** How many spells an item's rules say it casts. */
+function spellsOf(mechanics: unknown): number {
+  if (typeof mechanics !== "object" || mechanics === null || Array.isArray(mechanics)) return 0;
+  const spells = (mechanics as { spells?: unknown }).spells;
+  return Array.isArray(spells) ? spells.length : 0;
+}
+
 function toRow(source: CandidateRow["source"], raw: Raw): CandidateRow | null {
   const rarity = (ITEM_RARITIES as readonly string[]).includes(raw.rarity as string) ? (raw.rarity as ItemRarity) : null;
   const type = (ITEM_TYPES as readonly string[]).includes(raw.item_type as string) ? (raw.item_type as ItemType) : null;
@@ -190,8 +197,8 @@ function toRow(source: CandidateRow["source"], raw: Raw): CandidateRow | null {
     cost: typeof raw.cost === "string" ? raw.cost : null,
     requires_attunement: raw.requires_attunement === true,
     charges: typeof raw.charges === "number" ? raw.charges : null,
-    // library_items has no spell_ids column; a null spell_ids on items means none.
-    spell_count: Array.isArray(raw.spell_ids) ? raw.spell_ids.length : 0,
+    // The spells an item casts are its rules' `spells`, on a library row as on a custom one (#1403).
+    spell_count: spellsOf(raw.mechanics),
     bases: typeof raw.bases === "object" ? (raw.bases as ItemBases | null) : null,
     base_library_item_id: null,
   };
@@ -233,7 +240,7 @@ const customScope = (s: Scope) => `campaign_id.eq.${s.campaignId},and(campaign_i
 const libraryScope = (s: Scope) => `ruleset.is.null,ruleset.eq.${s.ruleset}`;
 
 async function readCustom(admin: SupabaseClient, s: Scope, ids: string[]): Promise<CandidateRow[]> {
-  const { data, error } = await admin.from("items").select(`${ITEM_COLUMNS}, spell_ids`).in("id", ids).or(customScope(s));
+  const { data, error } = await admin.from("items").select(ITEM_COLUMNS).in("id", ids).or(customScope(s));
   if (error) throw new Error(`items read: ${error.message}`);
   return rows("custom", data as Raw[] | null);
 }
@@ -311,7 +318,7 @@ async function plain(
   types: readonly ItemType[],
   rarities: readonly ItemRarity[] | null,
 ): Promise<CandidateRow[]> {
-  let custom = admin.from("items").select(`${ITEM_COLUMNS}, spell_ids`).or(customScope(s)).in("item_type", [...types]);
+  let custom = admin.from("items").select(ITEM_COLUMNS).or(customScope(s)).in("item_type", [...types]);
   let library = admin
     .from("library_items")
     .select(ITEM_COLUMNS)

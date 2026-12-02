@@ -89,3 +89,36 @@ export function upgradeItemRation(item: Row): Row {
   const named = typeof item.name === "string" && /^\s*rations\b/i.test(item.name);
   return { ...rest, is_ration: tagged || named };
 }
+
+const RECHARGE_TIME = /\b(dawn|dusk|short rest|long rest)\b/i;
+const RECHARGE_AMOUNT = /(\d+d\d+(?:\s*[+-]\s*\d+)?|\d+)\s*(?:expended\s+)?(?:charges?\s+)?(?:daily\s+)?at/i;
+
+/** The words of an old `recharge`, read once as migration 20261202192839 read the stored rows; no time named is no recharge. */
+function rechargeFromWords(text: string): Row | null {
+  const time = text.match(RECHARGE_TIME);
+  if (time === null) return null;
+  const when = time[1]!.toLowerCase();
+  const amount = text.match(RECHARGE_AMOUNT);
+  return {
+    when: when === "short rest" ? "short_rest" : when === "long rest" ? "long_rest" : when,
+    regain: amount === null ? "all" : amount[1]!.replace(/\s+/g, ""),
+    ...(/destroy/i.test(text) ? { destroy_on_last: true } : {}),
+  };
+}
+
+/**
+ * An item of a file written before charges were data (#1403, 2 Dec 2026): `recharge` was a line of text ("3 charges at dawn")
+ * and the spells it cast were `spell_ids`, one charge each. The text becomes `{ when, regain, destroy_on_last? }` and the ids
+ * become `mechanics.spells` at cost 1, as migration 20261202192839 did to the stored rows. A `recharge` that is already data is
+ * kept, and so are `mechanics.spells` a file already has.
+ */
+export function upgradeItemCharges(item: Row): Row {
+  const { spell_ids: spellIds, ...rest } = item;
+  let out: Row = rest;
+  if (typeof item.recharge === "string") out = { ...out, recharge: rechargeFromWords(item.recharge) };
+  const ids = Array.isArray(spellIds) ? spellIds.filter((id): id is string => typeof id === "string") : [];
+  if (ids.length === 0) return out;
+  const mechanics = typeof out.mechanics === "object" && out.mechanics !== null && !Array.isArray(out.mechanics) ? (out.mechanics as Row) : {};
+  if ("spells" in mechanics) return out;
+  return { ...out, mechanics: { ...mechanics, spells: ids.map((spell_id) => ({ spell_id, cost: 1 })) } };
+}

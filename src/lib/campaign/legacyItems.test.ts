@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { upgradeItemArmor, upgradeItemRation, upgradeItemWornSlot } from "./legacyItems";
+import { upgradeItemArmor, upgradeItemCharges, upgradeItemRation, upgradeItemWornSlot } from "./legacyItems";
 
 const armor = (armor_class: unknown, over: Record<string, unknown> = {}) => upgradeItemArmor({ id: "i", name: "Coat", item_type: "armor", armor_class, ...over });
 
@@ -76,5 +76,49 @@ describe("upgradeItemRation", () => {
 
   it("keeps an is_ration the file already has", () => {
     expect(upgradeItemRation({ name: "Rations", tags: [], is_ration: false })).toMatchObject({ is_ration: false });
+  });
+});
+
+describe("upgradeItemCharges", () => {
+  // Bug: an old bundle's wand arriving with its recharge as text, which the jsonb column refuses, or as a string the editor cannot read.
+  it.each([
+    ["dawn", { when: "dawn", regain: "all" }],
+    ["3 charges at dawn", { when: "dawn", regain: "3" }],
+    ["up to 3 charges at dawn", { when: "dawn", regain: "3" }],
+    ["1d4 at dusk", { when: "dusk", regain: "1d4" }],
+    ["Regains 1d6+4 charges daily at dawn", { when: "dawn", regain: "1d6+4" }],
+    ["regains 1d6 + 1 charges on a long rest", { when: "long_rest", regain: "all" }],
+    ["2 charges at a short rest", { when: "short_rest", regain: "2" }],
+    ["Regains 1d6 charges at dawn. If you spend the last charge, the wand may be destroyed", { when: "dawn", regain: "1d6", destroy_on_last: true }],
+  ])("reads %j", (text, expected) => {
+    expect(upgradeItemCharges({ name: "Wand", recharge: text })).toEqual({ name: "Wand", recharge: expected });
+  });
+
+  // Bug: "no" read as a time because it contains letters, giving a wand that recharges at nothing.
+  it.each(["no", "", "  ", "never"])("reads %j as no recharge", (text) => {
+    expect(upgradeItemCharges({ recharge: text })).toEqual({ recharge: null });
+  });
+
+  it("keeps a recharge that is already data, and an item with none", () => {
+    const data = { when: "dawn", regain: "all" };
+    expect(upgradeItemCharges({ recharge: data })).toEqual({ recharge: data });
+    expect(upgradeItemCharges({ recharge: null })).toEqual({ recharge: null });
+    const bare = { name: "Rope" };
+    expect(upgradeItemCharges(bare)).toEqual(bare);
+  });
+
+  // Bug: an old file's linked spells vanishing on import, the wand arriving with nothing to cast.
+  it("turns spell_ids into mechanics.spells at one charge, beside the rules the item already has", () => {
+    expect(upgradeItemCharges({ name: "Wand", spell_ids: ["s1", "s2"], mechanics: { passive: [] } })).toEqual({
+      name: "Wand",
+      mechanics: { passive: [], spells: [{ spell_id: "s1", cost: 1 }, { spell_id: "s2", cost: 1 }] },
+    });
+    expect(upgradeItemCharges({ spell_ids: ["s1"] })).toEqual({ mechanics: { spells: [{ spell_id: "s1", cost: 1 }] } });
+  });
+
+  it("drops an empty spell_ids, and does not overwrite spells the file already has", () => {
+    expect(upgradeItemCharges({ spell_ids: [], mechanics: {} })).toEqual({ mechanics: {} });
+    const mechanics = { spells: [{ spell_id: "s1", cost: 3 }] };
+    expect(upgradeItemCharges({ spell_ids: ["s1"], mechanics })).toEqual({ mechanics });
   });
 });

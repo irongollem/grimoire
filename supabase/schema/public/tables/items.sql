@@ -18,8 +18,7 @@ CREATE TABLE public.items (
     damage_rolls jsonb,
     properties text[] DEFAULT '{}'::text[] NOT NULL,
     charges integer,
-    recharge text,
-    spell_ids uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    recharge jsonb,
     description text DEFAULT ''::text NOT NULL,
     source text,
     tags text[] DEFAULT '{}'::text[] NOT NULL,
@@ -194,6 +193,11 @@ COMMENT ON COLUMN public.items.is_ration IS 'One unit is a day''s food for one t
 -- Name: COLUMN items.mechanics; Type: COMMENT; Schema: public; Owner: -
 --
 COMMENT ON COLUMN public.items.mechanics IS '{passive: [...]}: what it does while worn (and attuned, where an effect asks it), in the engine''s vocabulary. A player''s vault read leaves it out until every copy they carry is identified; that keeps the sheet honest and is no secret for a copy of a library item, whose row everyone may read.';
+
+--
+-- Name: COLUMN items.recharge; Type: COMMENT; Schema: public; Owner: -
+--
+COMMENT ON COLUMN public.items.recharge IS 'When spent charges come back and how many (#1403): { when: dawn | dusk | short_rest | long_rest, regain: "all" | dice, destroy_on_last?: true }. Null: they do not. The maximum is `charges`; what is left is `party_inventory.current_charges`.';
 
 --
 -- Name: COLUMN items.worn_slot; Type: COMMENT; Schema: public; Owner: -

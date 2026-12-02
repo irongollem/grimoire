@@ -733,10 +733,10 @@ describe("formatItemForScriptorium — rows", () => {
       requires_attunement: true,
       attunement_requirements: "by a wizard",
       charges: 7,
-      recharge: "1d6 at dawn",
+      recharge: { when: "dawn", regain: "1d6" },
     });
     expect(magic).toContain("<strong>Attunement</strong> Required (by a wizard)");
-    expect(magic).toContain("<strong>Charges</strong> 7 · 1d6 at dawn");
+    expect(magic).toContain("<strong>Charges</strong> 7 · Regains 1d6 at dawn");
     const plain = html({ requires_attunement: true, charges: 7 });
     expect(plain).toContain("<strong>Attunement</strong> Required</p>");
     expect(plain).toContain("<strong>Charges</strong> 7</p>");

@@ -119,9 +119,10 @@ describe("buildCopyPlan — items", () => {
   });
 
   it("the visibility rule: target-scoped, general, other-campaign and unreadable spell_ids", () => {
-    const row = { id: "i1", spell_ids: [SPELL_VISIBLE, SPELL_GENERAL, SPELL_OTHER_CAMPAIGN, SPELL_UNREADABLE] };
+    const row = { id: "i1", mechanics: { spells: [SPELL_VISIBLE, SPELL_GENERAL, SPELL_OTHER_CAMPAIGN, SPELL_UNREADABLE].map((spell_id, i) => ({ spell_id, cost: i + 1 })) } };
     const { payload, dropped } = buildCopyPlan("items", row, TARGET_CAMPAIGN, USER_ID, REFERENCED);
-    expect(payload.spell_ids).toEqual([SPELL_VISIBLE, SPELL_GENERAL]);
+    // The spells the target can read stay in the item's rules, each with its own cost.
+    expect(payload.mechanics).toEqual({ spells: [{ spell_id: SPELL_VISIBLE, cost: 1 }, { spell_id: SPELL_GENERAL, cost: 2 }] });
     expect(dropped).toEqual([
       {
         label: "Linked spells",
@@ -133,7 +134,7 @@ describe("buildCopyPlan — items", () => {
   });
 
   it("no drop report when every reference travels", () => {
-    const row = { id: "i1", spell_ids: [SPELL_VISIBLE, SPELL_GENERAL] };
+    const row = { id: "i1", mechanics: { spells: [SPELL_VISIBLE, SPELL_GENERAL].map((spell_id) => ({ spell_id, cost: 1 })) } };
     const { dropped } = buildCopyPlan("items", row, TARGET_CAMPAIGN, USER_ID, REFERENCED);
     expect(dropped).toEqual([]);
   });
@@ -361,11 +362,10 @@ describe("buildCopyPlan — spells and traps have no cross-entity references", (
 });
 
 describe("referencedIds", () => {
-  it("items: spell_ids", () => {
-    expect(referencedIds("items", { spell_ids: [SPELL_VISIBLE, SPELL_GENERAL] })).toEqual({
-      spells: [SPELL_VISIBLE, SPELL_GENERAL],
-    });
-    expect(referencedIds("items", { spell_ids: [] })).toEqual({});
+  it("items: the spells in its rules", () => {
+    const spells = [SPELL_VISIBLE, SPELL_GENERAL].map((spell_id) => ({ spell_id, cost: 1 }));
+    expect(referencedIds("items", { mechanics: { spells } })).toEqual({ spells: [SPELL_VISIBLE, SPELL_GENERAL] });
+    expect(referencedIds("items", { mechanics: {} })).toEqual({});
   });
 
   it("monsters: lair_location_id", () => {
@@ -1013,7 +1013,7 @@ describe("buildCopySetPlan", () => {
     // and keeps the rule uniform rather than special-cased per table.
     const entities: CopySetSourceRow[] = [
       npcRow("npc-a", "Aldric"),
-      { table: "items", row: { id: "item-a", name: "Longsword", spell_ids: [] } },
+      { table: "items", row: { id: "item-a", name: "Longsword", mechanics: {} } },
     ];
     const plan = buildCopySetPlan(entities, [], TARGET_CAMPAIGN, USER_ID, new Map());
     const itemPayload = plan.payloads.find((p) => p.table === "items")!.payload;
@@ -1022,7 +1022,7 @@ describe("buildCopySetPlan", () => {
   });
 
   it("calling buildCopyPlan directly (no batch, no idMap) still leaves the original eight's id to Postgres", () => {
-    const row = { id: "item-a", name: "Longsword", spell_ids: [] };
+    const row = { id: "item-a", name: "Longsword", mechanics: {} };
     const { payload } = buildCopyPlan("items", row, TARGET_CAMPAIGN, USER_ID, new Map());
     expect(payload.id).toBeUndefined();
   });
